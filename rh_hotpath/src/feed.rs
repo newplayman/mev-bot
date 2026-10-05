@@ -29,6 +29,7 @@ pub fn build_tls_client_config(
     Ok(Arc::new(config))
 }
 
+#[allow(clippy::result_large_err)]
 pub fn connect_feed_ws(
     feed_url: &str,
     request: tungstenite::http::Request<()>,
@@ -168,7 +169,7 @@ pub fn run_feed_ingest(config: FeedIngestConfig) {
         Err(e) => {
             eprintln!("[feed FATAL] Failed to build TLS client config: {}", e);
             if let Some(ref h) = config.health {
-                h.report_failure();
+                h.report_failure(&format!("Failed to build TLS client config: {}", e));
             }
             return;
         }

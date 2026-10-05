@@ -56,7 +56,21 @@ pub struct IngestArgs {
     /// Interval in seconds between periodic status lines to stdout
     #[arg(long, default_value_t = 10)]
     pub stats_every_s: u64,
+
+    /// Timeout in seconds to receive first feed message before failing fast (0 to disable)
+    #[arg(long, default_value_t = 20)]
+    pub feed_first_msg_timeout_s: u64,
+
+    /// Timeout in seconds to receive node subscription ack before failing fast (0 to disable)
+    #[arg(long, default_value_t = 10)]
+    pub node_ack_timeout_s: u64,
+
+    /// Hidden flag for testing fail-fast panic behavior in worker threads
+    #[doc(hidden)]
+    #[arg(long, hide = true)]
+    pub test_panic_worker: bool,
 }
+
 
 pub fn load_and_validate_addresses(path: &Path) -> anyhow::Result<Vec<String>> {
     let content = fs::read_to_string(path)

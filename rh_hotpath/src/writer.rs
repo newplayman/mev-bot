@@ -63,6 +63,21 @@ pub fn open_file_0600(path: &Path) -> anyhow::Result<File> {
     }
 }
 
+pub fn write_fatal_marker(out_dir: &Path, msg: &str) -> anyhow::Result<()> {
+    let fatal_path = out_dir.join("FATAL");
+    let mut file = open_file_0600(&fatal_path)?;
+    let utc = chrono::Utc::now().to_rfc3339();
+    let content = format!(
+        "{{\"timestamp\":\"{}\",\"fatal\":\"{}\"}}\n{}\n",
+        utc,
+        msg.replace('"', "\\\"").replace('\n', " "),
+        msg
+    );
+    file.write_all(content.as_bytes())?;
+    file.flush()?;
+    Ok(())
+}
+
 pub fn run_writer(
     out_dir: &Path,
     writer_core: Option<usize>,
