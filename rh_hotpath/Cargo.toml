@@ -37,6 +37,7 @@ fastrand = "2.0"
 httparse = "1.8"
 http = "1.0"
 thiserror = "2.0"
+rh_fastpath = { path = "../rust_fastpath", default-features = false }
 
 [dev-dependencies]
 tempfile = "3.10"

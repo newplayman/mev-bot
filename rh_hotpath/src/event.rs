@@ -97,6 +97,48 @@ where
     decode_hex_exact::<20>(s).map_err(serde::de::Error::custom)
 }
 
+pub fn serialize_opt_hex_20<S>(opt: &Option<[u8; 20]>, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    match opt {
+        Some(bytes) => serializer.serialize_str(&encode_hex_prefixed(bytes)),
+        None => serializer.serialize_none(),
+    }
+}
+
+pub fn deserialize_opt_hex_20<'de, D>(deserializer: D) -> Result<Option<[u8; 20]>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let opt = Option::<&str>::deserialize(deserializer)?;
+    match opt {
+        Some(s) => decode_hex_exact::<20>(s).map(Some).map_err(serde::de::Error::custom),
+        None => Ok(None),
+    }
+}
+
+pub fn serialize_opt_hex_4<S>(opt: &Option<[u8; 4]>, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    match opt {
+        Some(bytes) => serializer.serialize_str(&encode_hex_prefixed(bytes)),
+        None => serializer.serialize_none(),
+    }
+}
+
+pub fn deserialize_opt_hex_4<'de, D>(deserializer: D) -> Result<Option<[u8; 4]>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let opt = Option::<&str>::deserialize(deserializer)?;
+    match opt {
+        Some(s) => decode_hex_exact::<4>(s).map(Some).map_err(serde::de::Error::custom),
+        None => Ok(None),
+    }
+}
+
 pub fn truncate_snippet(s: &str, max_bytes: usize) -> String {
     if s.len() <= max_bytes {
         s.to_string()
@@ -146,6 +188,34 @@ pub struct FeedMsgEvent {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FeedTxEvent {
+    pub seq: u64,
+    pub recv_ns: u64,
+    pub decoded_ns: u64,
+    #[serde(
+        serialize_with = "serialize_hex_32",
+        deserialize_with = "deserialize_hex_32"
+    )]
+    pub tx_hash: [u8; 32],
+    pub tx_type: u8,
+    #[serde(
+        serialize_with = "serialize_opt_hex_20",
+        deserialize_with = "deserialize_opt_hex_20",
+        default
+    )]
+    pub to: Option<[u8; 20]>,
+    #[serde(
+        serialize_with = "serialize_opt_hex_4",
+        deserialize_with = "deserialize_opt_hex_4",
+        default
+    )]
+    pub selector: Option<[u8; 4]>,
+    pub idx_in_block: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nonce: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NodeHead0Event {
     pub block: u64,
 }
@@ -170,6 +240,8 @@ pub enum HotpathEvent {
     NodeLog(NodeLogEvent),
     #[serde(rename = "feed_msg")]
     FeedMsg(FeedMsgEvent),
+    #[serde(rename = "feed_tx")]
+    FeedTx(FeedTxEvent),
     #[serde(rename = "node_head0")]
     NodeHead0(NodeHead0Event),
     #[serde(rename = "reconnect")]
@@ -267,5 +339,49 @@ mod tests {
         let json2 = serde_json::to_string(&err).unwrap();
         assert!(json2.contains(r#""kind":"parse_error""#));
         assert!(json2.contains(r#""snippet":"bad json""#));
+    }
+
+    #[test]
+    fn test_event_serde_feed_tx() {
+        let ev = HotpathEvent::FeedTx(FeedTxEvent {
+            seq: 72896474,
+            recv_ns: 1000,
+            decoded_ns: 1500,
+            tx_hash: [0x55; 32],
+            tx_type: 2,
+            to: Some([0x66; 20]),
+            selector: Some([0x12, 0x34, 0x56, 0x78]),
+            idx_in_block: 3,
+            nonce: Some(10),
+        });
+        let json = serde_json::to_string(&ev).unwrap();
+        assert!(json.contains(r#""kind":"feed_tx""#));
+        assert!(json.contains(r#""seq":72896474"#));
+        assert!(json.contains(r#""tx_type":2"#));
+        assert!(json.contains(r#""idx_in_block":3"#));
+        assert!(json.contains("0x55555555"));
+        assert!(json.contains("0x66666666"));
+        assert!(json.contains("0x12345678"));
+
+        let de: HotpathEvent = serde_json::from_str(&json).unwrap();
+        assert_eq!(ev, de);
+
+        // Test with None for to, selector, nonce
+        let ev_none = HotpathEvent::FeedTx(FeedTxEvent {
+            seq: 72896474,
+            recv_ns: 1000,
+            decoded_ns: 1500,
+            tx_hash: [0x55; 32],
+            tx_type: 0x64,
+            to: None,
+            selector: None,
+            idx_in_block: 0,
+            nonce: None,
+        });
+        let json_none = serde_json::to_string(&ev_none).unwrap();
+        assert!(json_none.contains(r#""to":null"#));
+        assert!(json_none.contains(r#""selector":null"#));
+        let de_none: HotpathEvent = serde_json::from_str(&json_none).unwrap();
+        assert_eq!(ev_none, de_none);
     }
 }

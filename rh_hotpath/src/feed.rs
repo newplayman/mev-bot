@@ -1,6 +1,5 @@
 use crate::affinity::pin_current_thread;
 use crate::clock::mono_ns;
-use crate::event::{truncate_snippet, FeedMsgEvent, HotpathEvent};
 use crate::ws::{WebSocket, WsError, WsMessage};
 use crossbeam_channel::Sender;
 use rustls_pki_types::CertificateDer;
@@ -37,25 +36,90 @@ pub fn connect_feed_ws(
     )
 }
 
+use crate::event::{decode_hex_exact, truncate_snippet, FeedMsgEvent, FeedTxEvent, HotpathEvent};
+use crate::rlp::{parse_raw_signed_tx, RawTxFields};
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
+use std::collections::HashMap;
+
 #[derive(Deserialize)]
-struct FeedFrameBorrowed {
+struct FeedFrameBorrowed<'a> {
     #[serde(default)]
     #[allow(dead_code)]
     version: Option<u64>,
-    #[serde(default)]
-    messages: Option<Vec<FeedMessageBorrowed>>,
+    #[serde(default, borrow)]
+    messages: Option<Vec<FeedMessageBorrowed<'a>>>,
 }
 
 #[derive(Deserialize)]
-struct FeedMessageBorrowed {
+struct FeedMessageBorrowed<'a> {
     #[serde(rename = "sequenceNumber")]
     sequence_number: u64,
+    #[serde(default, borrow)]
+    message: Option<FeedInnerMessage<'a>>,
+}
+
+#[derive(Deserialize)]
+struct FeedInnerMessage<'a> {
+    #[serde(default, borrow)]
+    message: Option<FeedPayload<'a>>,
+}
+
+#[derive(Deserialize)]
+struct FeedPayload<'a> {
+    #[serde(rename = "l2Msg", default)]
+    l2_msg: Option<&'a str>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FeedFrameDecoded {
+    pub msg_events: Vec<FeedMsgEvent>,
+    pub tx_events: Vec<FeedTxEvent>,
+    pub decode_errors: u64,
+    pub unsupported_kinds: HashMap<u8, u64>,
+}
+
+impl std::ops::Deref for FeedFrameDecoded {
+    type Target = [FeedMsgEvent];
+    fn deref(&self) -> &Self::Target {
+        &self.msg_events
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum FeedParseResult {
-    Messages(Vec<FeedMsgEvent>),
+    Messages(FeedFrameDecoded),
     Other,
+}
+
+pub fn extract_signed_tx_slices<'a>(
+    raw: &'a [u8],
+    depth: usize,
+    out: &mut Vec<&'a [u8]>,
+) {
+    if raw.is_empty() || depth > rh_fastpath::seq_feed::MAX_BATCH_NESTING_DEPTH {
+        return;
+    }
+    let kind = raw[0];
+    if kind == rh_fastpath::seq_feed::L2_MSG_KIND_BATCH {
+        let body = &raw[1..];
+        let mut offset = 0;
+        while offset + 8 <= body.len() {
+            let length = u64::from_be_bytes(body[offset..offset + 8].try_into().unwrap()) as usize;
+            offset += 8;
+            if offset + length > body.len() {
+                break;
+            }
+            let segment = &body[offset..offset + length];
+            offset += length;
+            extract_signed_tx_slices(segment, depth + 1, out);
+        }
+    } else if kind == rh_fastpath::seq_feed::L2_MSG_KIND_SIGNED_TX {
+        let raw_tx_bytes = &raw[1..];
+        if !raw_tx_bytes.is_empty() {
+            out.push(raw_tx_bytes);
+        }
+    }
 }
 
 pub fn parse_feed_frame(
@@ -68,17 +132,93 @@ pub fn parse_feed_frame(
     match frame.messages {
         Some(msgs) if !msgs.is_empty() => {
             let n_msgs = msgs.len();
-            let mut events = Vec::with_capacity(n_msgs);
+            let mut msg_events = Vec::with_capacity(n_msgs);
+            let mut tx_events = Vec::new();
+            let mut decode_errors = 0u64;
+            let mut unsupported_kinds: HashMap<u8, u64> = HashMap::new();
+
             for msg in msgs {
-                events.push(FeedMsgEvent {
+                let seq = msg.sequence_number;
+                msg_events.push(FeedMsgEvent {
                     recv_ns,
                     parsed_ns,
-                    seq: msg.sequence_number,
+                    seq,
                     n_msgs_in_frame: n_msgs,
                     frame_compressed_bytes: None,
                 });
+
+                if let Some(l2_msg_b64) = msg.message.and_then(|m| m.message).and_then(|p| p.l2_msg) {
+                    let raw_bytes_opt = match STANDARD.decode(l2_msg_b64.as_bytes()) {
+                        Ok(b) => Some(b),
+                        Err(_) => {
+                            let clean: String = l2_msg_b64
+                                .chars()
+                                .filter(|&c| c.is_ascii_alphanumeric() || c == '+' || c == '/' || c == '=')
+                                .collect();
+                            STANDARD.decode(&clean).ok()
+                        }
+                    };
+
+                    match raw_bytes_opt {
+                        None => {
+                            decode_errors += 1;
+                        }
+                        Some(raw) => {
+                            let decode_res = rh_fastpath::seq_feed::decode_l2_message_bytes_top(&raw);
+                            if decode_res.decode_error.is_some() {
+                                decode_errors += 1;
+                            }
+                            for (&k, &c) in &decode_res.unsupported_kinds {
+                                *unsupported_kinds.entry(k).or_insert(0) += c as u64;
+                            }
+
+                            let mut tx_slices = Vec::new();
+                            extract_signed_tx_slices(&raw, 0, &mut tx_slices);
+
+                            for (idx, raw_tx) in tx_slices.into_iter().enumerate() {
+                                let tx_hash = if idx < decode_res.tx_hashes.len() {
+                                    decode_hex_exact::<32>(&decode_res.tx_hashes[idx])
+                                        .unwrap_or_else(|_| rh_fastpath::seq_feed::keccak256(raw_tx))
+                                } else {
+                                    rh_fastpath::seq_feed::keccak256(raw_tx)
+                                };
+
+                                let fields = match parse_raw_signed_tx(raw_tx) {
+                                    Ok(f) => f,
+                                    Err(_) => {
+                                        decode_errors += 1;
+                                        RawTxFields {
+                                            tx_type: raw_tx.first().copied().unwrap_or(0),
+                                            nonce: None,
+                                            to: None,
+                                            selector: None,
+                                        }
+                                    }
+                                };
+
+                                tx_events.push(FeedTxEvent {
+                                    seq,
+                                    recv_ns,
+                                    decoded_ns: parsed_ns,
+                                    tx_hash,
+                                    tx_type: fields.tx_type,
+                                    to: fields.to,
+                                    selector: fields.selector,
+                                    idx_in_block: idx,
+                                    nonce: fields.nonce,
+                                });
+                            }
+                        }
+                    }
+                }
             }
-            Ok(FeedParseResult::Messages(events))
+
+            Ok(FeedParseResult::Messages(FeedFrameDecoded {
+                msg_events,
+                tx_events,
+                decode_errors,
+                unsupported_kinds,
+            }))
         }
         _ => Ok(FeedParseResult::Other),
     }
@@ -160,15 +300,33 @@ pub fn run_feed_ingest(config: FeedIngestConfig) {
                             let t_parsed = mono_ns();
 
                             match parsed {
-                                Ok(FeedParseResult::Messages(events)) => {
+                                Ok(FeedParseResult::Messages(decoded)) => {
                                     config.counters.feed_msgs
-                                        .fetch_add(events.len() as u64, Ordering::Relaxed);
-                                    for (idx, mut ev) in events.into_iter().enumerate() {
+                                        .fetch_add(decoded.msg_events.len() as u64, Ordering::Relaxed);
+                                    config.counters.feed_txs
+                                        .fetch_add(decoded.tx_events.len() as u64, Ordering::Relaxed);
+                                    if decoded.decode_errors > 0 {
+                                        config.counters.feed_decode_errors
+                                            .fetch_add(decoded.decode_errors, Ordering::Relaxed);
+                                    }
+                                    for (k, c) in decoded.unsupported_kinds {
+                                        config.counters.feed_unsupported_kinds[k as usize]
+                                            .fetch_add(c, Ordering::Relaxed);
+                                    }
+
+                                    for (idx, mut ev) in decoded.msg_events.into_iter().enumerate() {
                                         ev.parsed_ns = t_parsed;
                                         if idx == 0 && metrics.compressed {
                                             ev.frame_compressed_bytes = Some(metrics.compressed_wire_bytes as u64);
                                         }
                                         if config.tx.try_send(HotpathEvent::FeedMsg(ev)).is_err() {
+                                            config.counters.dropped.fetch_add(1, Ordering::Relaxed);
+                                        }
+                                    }
+
+                                    for mut ev in decoded.tx_events {
+                                        ev.decoded_ns = t_parsed;
+                                        if config.tx.try_send(HotpathEvent::FeedTx(ev)).is_err() {
                                             config.counters.dropped.fetch_add(1, Ordering::Relaxed);
                                         }
                                     }

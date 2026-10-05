@@ -5,6 +5,7 @@ pub mod event;
 pub mod feed;
 pub mod health;
 pub mod node;
+pub mod rlp;
 pub mod stats;
 pub mod writer;
 pub mod ws;
