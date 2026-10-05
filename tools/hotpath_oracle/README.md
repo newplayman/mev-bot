@@ -98,6 +98,51 @@ python3 tools/hotpath_oracle/oracle_dump.py \
 
 ---
 
+### P1-B3 追头模式（--follow）与 RPC 磁带录制/回放（--tape-out / --tape-in）
+在 Nitro 纯非归档全节点（in-memory diff layers 仅维护最新 ~128 块历史状态）环境中，离线历史语料若落后链头会导致状态调用报错。P1-B3 提供实时跟头模式与 RPC 磁带录制/回放系统：
+
+1. **链头跟随模式（--follow）**：
+   ```bash
+   python3 tools/hotpath_oracle/oracle_dump.py \
+     --follow \
+     --rpc-url http://127.0.0.1:8547 \
+     --minutes 10 \
+     --addresses-file config/addresses.json \
+     --corpus-out corpus.jsonl.gz \
+     --tape-out rpc_tape.jsonl.gz \
+     --out oracle_dump.jsonl.gz \
+     --registry-file config/pool_registry.json \
+     --liquidity-state-file state/liquidity_state.json \
+     --tax-cache-file state/tax_cache.json \
+     --pair-persistence-file config/pair_persistence.json
+   ```
+   - 轮询链头 `head = eth_blockNumber`（至多每 100 ms 轮询一次）；
+   - 处理尚未处理且 `<= head - 2` 的块范围；
+   - 采用与 `capture_corpus.py` 完全相同的地址与 topic 过滤条件采集日志，按序追加至 `--corpus-out`；
+   - 将日志输入完全一致的 Oracle 管道链路，所有链上只读调用（`eth_call`, `eth_getStorageAt`, `eth_getBlockByNumber`）均精确钉在当前日志块（且首块钉住急切引导 Eager Bootstrap）；
+   - 若处理进度落后链头超过 64 块，记录 `lag_overrun` 事件并持续处理不崩溃，在摘要中报告 overrun 计数；
+   - 运行 M 分钟后优雅退出并写入末行统计摘要。
+
+2. **RPC 磁带录制与离线确定性重放（--tape-out / --tape-in）**：
+   - **录制（Record）**：Oracle 发起的每个 RPC 请求（方法名、钉住后参数、标准 JSON）及其真实响应按序列号 `seq` 写入 `--tape-out T.jsonl.gz`。
+   - **离线回放（Replay）**：
+     ```bash
+     python3 tools/hotpath_oracle/oracle_dump.py \
+       --corpus corpus.jsonl.gz \
+       --tape-in rpc_tape.jsonl.gz \
+       --out oracle_replay.jsonl.gz \
+       --registry-file config/pool_registry.json \
+       --liquidity-state-file state/liquidity_state.json \
+       --tax-cache-file state/tax_cache.json \
+       --pair-persistence-file config/pair_persistence.json
+     ```
+     - 离线 Stub 客户端 100% 仅由磁带回答（`key = method + canonical_json_params`，相同 key 按先入先出队列顺序提供）；
+     - 若遇到任何未录制请求，立即显式报错崩溃（`TAPE_MISS`）；
+     - 基于 `--corpus C --tape-in T` 重放产生的 `oracle_replay.jsonl.gz` 与追头实时产生的 `oracle_dump.jsonl.gz` 达到 100% 字节级一致（SHA256 绝对一致，无需任何松弛判定）；
+     - 该磁带格式后续供 Rust 端口差分比对直接消费。
+
+---
+
 ## 差分测试指引与验证
 运行全套自动化测试：
 ```bash
@@ -110,4 +155,9 @@ python3 -m pytest tools/hotpath_oracle -q
 - 重放 SHA256 确定性；
 - 浮点数字段 `float.hex()` 与大数格式验证；
 - 节点后端白名单验证；
+- 节点 ~128 块历史状态缺失报错模拟（FakeNitroNode）；
+- 追头模式在 ~128 块安全窗口内运行并完成 local2 估算；
+- 追头录制磁带与批处理磁带回放的 100% SHA256 字节级一致性验证；
+- 未知请求显式抛出 `TapeMiss`（`TAPE_MISS`）验证；
+- 超过 64 块落后时的 `lag_overrun` 统计与恢复验证；
 - CLI `--help` 健全性验证。
