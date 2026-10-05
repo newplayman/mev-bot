@@ -45,19 +45,64 @@ pub struct PredictedLog {
     pub sim_log_ready_ns: u64,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum TxSimOutcome {
+    Success,
+    Revert {
+        reason: String,
+    },
+    Halt {
+        reason: String,
+        is_out_of_gas: bool,
+    },
+    FailedToExecute {
+        error: String,
+    },
+}
+
+pub fn decode_revert_output(output: &[u8]) -> String {
+    if output.is_empty() {
+        return "empty".to_string();
+    }
+    if output.len() >= 4 {
+        let sel = &output[..4];
+        // 0x08c379a0: Error(string)
+        if sel == [0x08, 0xc3, 0x79, 0xa0] && output.len() >= 68 {
+            let len_bytes = &output[36..68];
+            let len = U256::from_be_slice(len_bytes).to::<usize>();
+            let start = 68;
+            let end = (start + len).min(output.len());
+            if let Ok(s) = std::str::from_utf8(&output[start..end]) {
+                return format!("Error(\"{}\")", s.trim_matches(char::from(0)));
+            }
+        }
+        // 0x4e487b71: Panic(uint256)
+        if sel == [0x4e, 0x48, 0x7b, 0x71] && output.len() >= 36 {
+            let code = U256::from_be_slice(&output[4..36]);
+            return format!("Panic({:#x})", code);
+        }
+        return format!("custom_0x{}", alloy_primitives::hex::encode(sel));
+    }
+    format!("raw_0x{}", alloy_primitives::hex::encode(output))
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TxSimReport {
     pub tx_hash: [u8; 32],
     pub tx_index: usize,
     pub caller: [u8; 20],
     pub to: Option<[u8; 20]>,
+    pub outcome: TxSimOutcome,
     pub success: bool,
     pub reverted: bool,
     pub halted: bool,
+    pub is_out_of_gas: bool,
     pub gas_used: u64,
     pub sim_latency_ns: u64,
     pub rpc_misses: u64,
     pub is_warm: bool,
+    pub read_stale_slot: bool,
     pub has_unsupported_precompile: bool,
     pub unsupported_precompiles: Vec<([u8; 20], [u8; 4])>,
     pub predicted_watchlist_logs: Vec<PredictedLog>,
@@ -128,6 +173,11 @@ pub fn simulate_block(
         ctx.cfg.spec = SpecId::CANCUN;
         ctx.cfg.chain_id = cfg.chain_id;
         ctx.cfg.disable_nonce_check = true;
+        ctx.cfg.disable_balance_check = true;
+        ctx.cfg.disable_base_fee = true;
+        ctx.cfg.disable_block_gas_limit = true;
+        ctx.cfg.disable_priority_fee_check = true;
+        ctx.cfg.disable_fee_charge = true;
 
         let (exec_res, has_unsupported, unsupported_calls) = {
             let mut evm = ctx
@@ -154,11 +204,14 @@ pub fn simulate_block(
         let misses_after = cache_db.db.block_misses();
         let rpc_misses_tx = misses_after.saturating_sub(misses_before);
         let is_warm = rpc_misses_tx == 0;
+        let read_stale_slot = cache_db.db.take_stale_flag();
 
         let mut success = false;
         let mut reverted = false;
         let mut halted = false;
+        let mut is_out_of_gas = false;
         let mut gas_used = 0;
+        let outcome;
         let mut predicted_watchlist_logs = Vec::new();
 
         match exec_res {
@@ -167,6 +220,7 @@ pub fn simulate_block(
                 match res {
                     revm::context::result::ExecutionResult::Success { logs, .. } => {
                         success = true;
+                        outcome = TxSimOutcome::Success;
                         for (l_idx, log) in logs.into_iter().enumerate() {
                             let addr = log.address;
                             let is_watchlist = cfg.watchlist.contains(&addr)
@@ -192,16 +246,27 @@ pub fn simulate_block(
                             }
                         }
                     }
-                    revm::context::result::ExecutionResult::Revert { .. } => {
+                    revm::context::result::ExecutionResult::Revert { output, .. } => {
                         reverted = true;
+                        let reason = decode_revert_output(&output);
+                        outcome = TxSimOutcome::Revert { reason };
                     }
-                    revm::context::result::ExecutionResult::Halt { .. } => {
+                    revm::context::result::ExecutionResult::Halt { reason, .. } => {
                         halted = true;
+                        is_out_of_gas = matches!(reason, revm::context::result::HaltReason::OutOfGas(_));
+                        let r_str = format!("{:?}", reason);
+                        outcome = TxSimOutcome::Halt {
+                            reason: r_str,
+                            is_out_of_gas,
+                        };
                     }
                 }
             }
-            Err(_) => {
+            Err(e) => {
                 reverted = true;
+                outcome = TxSimOutcome::FailedToExecute {
+                    error: format!("{:?}", e),
+                };
             }
         }
 
@@ -210,13 +275,16 @@ pub fn simulate_block(
             tx_index: tx_idx,
             caller: tx.caller.0 .0,
             to: tx.to.map(|a| a.0 .0),
+            outcome,
             success,
             reverted,
             halted,
+            is_out_of_gas,
             gas_used,
             sim_latency_ns,
             rpc_misses: rpc_misses_tx,
             is_warm,
+            read_stale_slot,
             has_unsupported_precompile: has_unsupported,
             unsupported_precompiles: unsupported_calls,
             predicted_watchlist_logs,
@@ -350,6 +418,7 @@ mod tests {
                 code: Some(bytecode),
                 account_id: None,
             },
+            1000,
         );
         // Insert caller account with some ETH
         cache.insert_account(
@@ -361,6 +430,7 @@ mod tests {
                 code: None,
                 account_id: None,
             },
+            1000,
         );
 
         let mut watchlist = HashSet::new();
@@ -395,6 +465,8 @@ mod tests {
         assert_eq!(report.tx_reports.len(), 1);
         let tx_rep = &report.tx_reports[0];
         assert!(tx_rep.success, "Simulation should succeed");
+        assert_eq!(tx_rep.outcome, TxSimOutcome::Success);
+        assert!(!tx_rep.read_stale_slot);
         assert_eq!(
             tx_rep.predicted_watchlist_logs.len(),
             2,
@@ -411,5 +483,41 @@ mod tests {
         assert_eq!(swap_log.topic0, TOPIC_V2_SWAP.0);
         assert_eq!(swap_log.topics.len(), 3);
         assert_eq!(swap_log.data.len(), 128);
+    }
+
+    #[test]
+    fn test_decode_revert_strings_and_selectors() {
+        // Empty
+        assert_eq!(decode_revert_output(&[]), "empty");
+
+        // Custom selector 0x12345678
+        assert_eq!(decode_revert_output(&[0x12, 0x34, 0x56, 0x78]), "custom_0x12345678");
+
+        // Error("INSUFFICIENT_OUTPUT_AMOUNT")
+        // 08c379a0 + offset(32) + len(26) + "INSUFFICIENT_OUTPUT_AMOUNT"
+        let mut err_data = Vec::new();
+        err_data.extend_from_slice(&[0x08, 0xc3, 0x79, 0xa0]);
+        let mut offset = [0u8; 32];
+        offset[31] = 0x20;
+        err_data.extend_from_slice(&offset);
+        let msg = b"INSUFFICIENT_OUTPUT_AMOUNT";
+        let mut len = [0u8; 32];
+        len[31] = msg.len() as u8;
+        err_data.extend_from_slice(&len);
+        err_data.extend_from_slice(msg);
+        while err_data.len() % 32 != 4 {
+            err_data.push(0);
+        }
+        let decoded = decode_revert_output(&err_data);
+        assert_eq!(decoded, "Error(\"INSUFFICIENT_OUTPUT_AMOUNT\")");
+
+        // Panic(0x11) - arithmetic overflow/underflow
+        let mut panic_data = Vec::new();
+        panic_data.extend_from_slice(&[0x4e, 0x48, 0x7b, 0x71]);
+        let mut pcode = [0u8; 32];
+        pcode[31] = 0x11;
+        panic_data.extend_from_slice(&pcode);
+        let decoded_panic = decode_revert_output(&panic_data);
+        assert_eq!(decoded_panic, "Panic(0x11)");
     }
 }

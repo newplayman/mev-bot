@@ -13,7 +13,13 @@ name = "rh-preexec"
 path = "src/main.rs"
 
 [dependencies]
-revm = "43.0.3"
+revm = { version = "43.0.3", features = [
+    "optional_balance_check",
+    "optional_block_gas_limit",
+    "optional_no_base_fee",
+    "optional_priority_fee_check",
+    "optional_fee_charge",
+] }
 alloy-consensus = { version = "2.1.1", features = ["k256"] }
 alloy-primitives = { version = "1.7.3", features = ["std"] }
 alloy-rlp = "0.3.16"

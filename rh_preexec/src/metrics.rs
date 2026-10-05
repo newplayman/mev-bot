@@ -1,4 +1,4 @@
-use crate::engine::{BlockSimReport, PredictedLog};
+use crate::engine::{BlockSimReport, PredictedLog, TxSimOutcome, TxSimReport};
 use alloy_primitives::hex;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -46,6 +46,15 @@ pub struct LeadDistribution {
     pub positive_ratio_pct: f64,
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct MissingBreakdown {
+    pub missing_tx_reverted: usize,
+    pub missing_tx_succeeded_no_logs: usize,
+    pub missing_tx_succeeded_diff_logs: usize,
+    pub missing_tx_halted: usize,
+    pub missing_tx_not_in_feed: usize,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MetricsSummary {
     pub total_simulated_blocks: usize,
@@ -65,6 +74,11 @@ pub struct MetricsSummary {
     pub unsupported_precompile_calls: HashMap<String, u64>,
     pub unsupported_opcode_counts: HashMap<String, u64>,
     pub stale_cache_incidents: u64,
+    pub txs_with_stale_slot_reads_count: usize,
+    pub missing_breakdown: MissingBreakdown,
+    pub revert_reasons_missing_in_sim: HashMap<String, usize>,
+    pub state_source_effective: String,
+    pub trace_failures_count: u64,
     pub verdict: String,
     pub verdict_detail: String,
 }
@@ -73,6 +87,7 @@ pub struct MetricsSummary {
 pub struct MetricsAggregator {
     pub simulated_blocks: Vec<BlockSimReport>,
     pub predicted_logs_by_tx: HashMap<[u8; 32], Vec<PredictedLog>>,
+    pub tx_reports_by_hash: HashMap<[u8; 32], TxSimReport>,
     pub node_logs_by_tx: HashMap<[u8; 32], Vec<ActualNodeLog>>,
     pub all_sim_latencies_us: Vec<f64>,
     pub warm_sim_latencies_us: Vec<f64>,
@@ -82,11 +97,17 @@ pub struct MetricsAggregator {
     pub unsupported_precompiles: HashMap<String, u64>,
     pub unsupported_opcodes: HashMap<String, u64>,
     pub stale_cache_incidents: u64,
+    pub txs_with_stale_slot_reads: usize,
+    pub state_source_effective: String,
+    pub trace_failures_count: u64,
 }
 
 impl MetricsAggregator {
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            state_source_effective: "rpc".to_string(),
+            ..Default::default()
+        }
     }
 
     pub fn record_block_report(&mut self, report: BlockSimReport) {
@@ -95,6 +116,12 @@ impl MetricsAggregator {
         for tx_rep in &report.tx_reports {
             let lat_us = (tx_rep.sim_latency_ns as f64) / 1000.0;
             self.all_sim_latencies_us.push(lat_us);
+
+            if tx_rep.read_stale_slot {
+                self.txs_with_stale_slot_reads += 1;
+            }
+
+            self.tx_reports_by_hash.insert(tx_rep.tx_hash, tx_rep.clone());
 
             if tx_rep.is_warm {
                 self.warm_sim_latencies_us.push(lat_us);
@@ -133,6 +160,9 @@ impl MetricsAggregator {
         let mut mismatch_classes: HashMap<String, usize> = HashMap::new();
         let mut by_topic_counts: HashMap<String, (u64, u64)> = HashMap::new(); // (matched, mismatched)
         let mut lead_samples = self.lead_after_sim_samples_ms.clone();
+
+        let mut missing_breakdown = MissingBreakdown::default();
+        let mut revert_reasons_missing_in_sim: HashMap<String, usize> = HashMap::new();
 
         // Process all tx hashes that produced actual node logs
         let mut all_tx_hashes: HashSet<[u8; 32]> = self.node_logs_by_tx.keys().copied().collect();
@@ -196,6 +226,40 @@ impl MetricsAggregator {
                         *mismatch_classes.entry("missing_in_sim".to_string()).or_insert(0) += 1;
                     } else {
                         *mismatch_classes.entry("pool_mismatch".to_string()).or_insert(0) += 1;
+                    }
+
+                    // Diagnose missing_in_sim outcome for this watchlist log
+                    if let Some(tx_rep) = self.tx_reports_by_hash.get(&node_log.tx_hash) {
+                        match &tx_rep.outcome {
+                            TxSimOutcome::Revert { reason } => {
+                                missing_breakdown.missing_tx_reverted += 1;
+                                *revert_reasons_missing_in_sim.entry(reason.clone()).or_insert(0) += 1;
+                            }
+                            TxSimOutcome::Halt { reason, is_out_of_gas } => {
+                                missing_breakdown.missing_tx_halted += 1;
+                                let tag = if *is_out_of_gas {
+                                    "Halt(OutOfGas)".to_string()
+                                } else {
+                                    format!("Halt({})", reason)
+                                };
+                                *revert_reasons_missing_in_sim.entry(tag).or_insert(0) += 1;
+                            }
+                            TxSimOutcome::FailedToExecute { error } => {
+                                missing_breakdown.missing_tx_reverted += 1;
+                                *revert_reasons_missing_in_sim
+                                    .entry(format!("FailedToExecute({})", error))
+                                    .or_insert(0) += 1;
+                            }
+                            TxSimOutcome::Success => {
+                                if tx_rep.predicted_watchlist_logs.is_empty() {
+                                    missing_breakdown.missing_tx_succeeded_no_logs += 1;
+                                } else {
+                                    missing_breakdown.missing_tx_succeeded_diff_logs += 1;
+                                }
+                            }
+                        }
+                    } else {
+                        missing_breakdown.missing_tx_not_in_feed += 1;
                     }
                 }
             }
@@ -271,7 +335,7 @@ impl MetricsAggregator {
             };
 
             let detail = format!(
-                "状态: {}; 样本 n = {}; 匹配率: {:.2}% ({} / {}); 前置时间 lead_ms p50 = {:.2} ms (p10 = {:.2} ms, p90 = {:.2} ms); 阈值差值: 匹配率 - 90% = {:+.2}%, p50 - 0ms = {:+.2} ms; 冷命中 RPC misses: {}",
+                "状态: {}; 样本 n = {}; 匹配率: {:.2}% ({} / {}); 前置时间 lead_ms p50 = {:.2} ms (p10 = {:.2} ms, p90 = {:.2} ms); 阈值差值: 匹配率 - 90% = {:+.2}%, p50 - 0ms = {:+.2} ms; 冷命中 RPC misses: {}; 读过时槽的交易数: {}; 缺失分解: 回滚={}, 成功无日志={}, 成功异日志={}, 未入feed={}",
                 status,
                 total_compared,
                 match_rate_pct,
@@ -282,7 +346,12 @@ impl MetricsAggregator {
                 lead_dist.p90_ms,
                 match_rate_pct - 90.0,
                 p50,
-                self.total_rpc_misses
+                self.total_rpc_misses,
+                self.txs_with_stale_slot_reads,
+                missing_breakdown.missing_tx_reverted,
+                missing_breakdown.missing_tx_succeeded_no_logs,
+                missing_breakdown.missing_tx_succeeded_diff_logs,
+                missing_breakdown.missing_tx_not_in_feed,
             );
 
             (status.to_string(), detail)
@@ -306,6 +375,11 @@ impl MetricsAggregator {
             unsupported_precompile_calls: self.unsupported_precompiles.clone(),
             unsupported_opcode_counts: self.unsupported_opcodes.clone(),
             stale_cache_incidents,
+            txs_with_stale_slot_reads_count: self.txs_with_stale_slot_reads,
+            missing_breakdown,
+            revert_reasons_missing_in_sim,
+            state_source_effective: self.state_source_effective.clone(),
+            trace_failures_count: self.trace_failures_count,
             verdict,
             verdict_detail,
         }
@@ -443,13 +517,16 @@ mod tests {
                     tx_index: 0,
                     caller: [0; 20],
                     to: Some(addr),
+                    outcome: TxSimOutcome::Success,
                     success: true,
                     reverted: false,
                     halted: false,
+                    is_out_of_gas: false,
                     gas_used: 50000,
                     sim_latency_ns: 1_000_000,
                     rpc_misses: 0,
                     is_warm: true,
+                    read_stale_slot: false,
                     has_unsupported_precompile: false,
                     unsupported_precompiles: Vec::new(),
                     predicted_watchlist_logs: vec![cur_pred],
@@ -478,5 +555,79 @@ mod tests {
         assert_eq!(summary.match_rate_pct, 100.0);
         assert_eq!(summary.lead_after_sim_ms.p50_ms, 15.0);
         assert_eq!(summary.verdict, "FEASIBLE_POSITIVE");
+    }
+
+    #[test]
+    fn test_diagnostics_missing_breakdown_and_revert_reasons() {
+        let mut agg = MetricsAggregator::new();
+        let addr = [0xaa; 20];
+        let topic0 = [0xbb; 32];
+
+        // 1. tx that reverted with reason "TRANSFER_FAILED"
+        let hash_rev = [0x01; 32];
+        let rep_rev = BlockSimReport {
+            sequence_number: 200,
+            l1_block_number: 26000000,
+            timestamp: 1700000000,
+            t_feed_recv_ns: 0,
+            t_sim_done_ns: 1000,
+            total_sim_latency_ns: 1000,
+            tx_reports: vec![TxSimReport {
+                tx_hash: hash_rev,
+                tx_index: 0,
+                caller: [0; 20],
+                to: Some(addr),
+                outcome: TxSimOutcome::Revert {
+                    reason: "Error(\"TRANSFER_FAILED\")".to_string(),
+                },
+                success: false,
+                reverted: true,
+                halted: false,
+                is_out_of_gas: false,
+                gas_used: 21000,
+                sim_latency_ns: 1000,
+                rpc_misses: 0,
+                is_warm: true,
+                read_stale_slot: true, // test staleness tracking
+                has_unsupported_precompile: false,
+                unsupported_precompiles: Vec::new(),
+                predicted_watchlist_logs: Vec::new(),
+            }],
+            rpc_misses: 0,
+            touched_slots_invalidated: 0,
+        };
+        agg.record_block_report(rep_rev);
+        agg.record_node_log(ActualNodeLog {
+            recv_ns: 2000,
+            block: 200,
+            tx_hash: hash_rev,
+            log_index: 0,
+            address: addr,
+            topic0,
+            topics: vec![topic0],
+            data: vec![0x12],
+        });
+
+        // 2. tx not in feed at all
+        let hash_not_in_feed = [0x02; 32];
+        agg.record_node_log(ActualNodeLog {
+            recv_ns: 2000,
+            block: 200,
+            tx_hash: hash_not_in_feed,
+            log_index: 0,
+            address: addr,
+            topic0,
+            topics: vec![topic0],
+            data: vec![0x34],
+        });
+
+        let summary = agg.generate_summary(0);
+        assert_eq!(summary.txs_with_stale_slot_reads_count, 1);
+        assert_eq!(summary.missing_breakdown.missing_tx_reverted, 1);
+        assert_eq!(summary.missing_breakdown.missing_tx_not_in_feed, 1);
+        assert_eq!(
+            summary.revert_reasons_missing_in_sim.get("Error(\"TRANSFER_FAILED\")"),
+            Some(&1)
+        );
     }
 }
