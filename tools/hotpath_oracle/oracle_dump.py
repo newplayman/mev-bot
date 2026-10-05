@@ -47,6 +47,7 @@ from tools.shadow.pipeline import (  # noqa: E402
     load_default_gas_estimate,
     pool_state_snapshot,
 )
+from tools.radar_full_scanner import normalize_token_addr  # noqa: E402
 from tools.shadow.pool_watchlist import (  # noqa: E402
     V4_POOL_MANAGER_ADDRESS,
     build_runtime_watchlist,
@@ -202,6 +203,7 @@ class OracleStubClient:
         "eth_getStorageAt",
         "eth_blockNumber",
         "eth_getBlockByNumber",
+        "eth_gasPrice",
     })
 
     def __init__(
@@ -221,7 +223,17 @@ class OracleStubClient:
         self.current_log_block: Optional[int] = None
         self.lag_overrun_count = 0
 
+    def reset_for_bootstrap_round(self) -> None:
+        """Resets call meters before re-running eager bootstrap on new head."""
+        self.call_count = 0
+        self.successful_calls = 0
+        self.calls.clear()
+        self.calls_by_method = {m: 0 for m in self.ALLOWED_NODE_METHODS}
+        self.errors_by_method = {m: 0 for m in self.ALLOWED_NODE_METHODS}
+
     def pin_params(self, method: str, params: list) -> list:
+        if method == "eth_gasPrice":
+            return []
         pinned_params = list(params)
         if self.current_log_block is not None:
             blk_hex = hex(self.current_log_block)
@@ -861,6 +873,9 @@ def _peek_corpus_first_block(corpus_path: Path) -> Optional[int]:
                 except Exception:
                     continue
                 if "_corpus_meta" in obj:
+                    bpb = obj["_corpus_meta"].get("bootstrap_pinned_block")
+                    if bpb is not None:
+                        return int(bpb)
                     fb = obj["_corpus_meta"].get("from_block")
                     if fb is not None:
                         return int(fb)
@@ -897,6 +912,7 @@ def run_eager_bootstrap(
             pipeline.stats.eager_bootstrap_completed_at = time.time()
 
 
+
 def process_single_log(
     raw_obj: Dict[str, Any],
     log_i: int,
@@ -922,12 +938,21 @@ def process_single_log(
     pipeline.log_clock = blk
     interceptor.current_signals.clear()
 
+    # If eth_price_usd is not yet known, allow refresh to run immediately
+    if pipeline.config.eth_price_usd is None:
+        pipeline._last_market_refs_refresh_monotonic = None
+
     pool_key = resolve_log_pool(log)
     stale_before = pipeline.store.skipped_stale_out_of_order
     state_before = pipeline.store.states.get(pool_key)
 
     # Execute pipeline handle_log
     orders = pipeline.handle_log(log, synth_ns)
+
+    # In case the log updated a pricing pool, trigger refresh immediately if still unpriced
+    if pipeline.config.eth_price_usd is None:
+        pipeline._last_market_refs_refresh_monotonic = None
+        pipeline._maybe_refresh_market_refs()
 
     state_after = pipeline.store.states.get(pool_key)
     applied = False
@@ -1006,6 +1031,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--min-effective-excess-bps", type=float, default=3.0)
     p.add_argument("--effective-fee-hurdle", choices=["on", "off"], default="on")
     p.add_argument("--min-net-profit-usd", type=float, default=0.03)
+    p.add_argument(
+        "--market-refs-refresh-interval-seconds",
+        type=float,
+        default=60.0,
+        help="Interval in seconds to refresh market refs (ETH price from pool state). Default 60.0.",
+    )
     p.add_argument("--late-log-invalidation", choices=["on", "off"], default="on")
     p.add_argument("--max-quote-lag-blocks", type=int, default=2)
     p.add_argument("--local-bootstrap-mode", choices=["legacy", "batch"], default="batch")
@@ -1110,7 +1141,7 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
         min_effective_excess_bps=args.min_effective_excess_bps,
         async_quoting=False,
         async_side_http=False,
-        market_refs_refresh_interval_seconds=0,
+        market_refs_refresh_interval_seconds=args.market_refs_refresh_interval_seconds,
         stats_snapshot_interval_seconds=0,
         tax_cache_missing_or_empty=tax_cache_missing_or_empty,
         late_log_invalidation=args.late_log_invalidation,
@@ -1209,9 +1240,98 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
 
                 addresses, addrs_sha256 = load_addresses(args.addresses_file)
 
-                res_head = rpc_request(args.rpc_url, "eth_blockNumber", [])
-                head = int(res_head, 16) if isinstance(res_head, str) else int(res_head)
-                start_block = args.from_block if args.from_block is not None else max(0, head - 2)
+                # Bootstrap-then-follow loop
+                bootstrap_rounds = 0
+                bootstrap_history: List[Dict[str, Any]] = []
+                final_pinned_block = 0
+                head_samples: List[Dict[str, Any]] = []
+                t_bootstrap_start = clock._orig_monotonic()
+                req_id = 1000
+
+                while True:
+                    bootstrap_rounds += 1
+                    res_head = rpc_request(args.rpc_url, "eth_blockNumber", [], req_id=req_id)
+                    req_id += 1
+                    head_before = int(res_head, 16) if isinstance(res_head, str) else int(res_head)
+                    head_samples.append({
+                        "time_mono": clock._orig_monotonic(),
+                        "head": head_before,
+                        "phase": f"bootstrap_round_{bootstrap_rounds}_before",
+                    })
+
+                    pinned_block = args.from_block if (args.from_block is not None and bootstrap_rounds == 1) else max(0, head_before - 2)
+
+                    if bootstrap_rounds > 1:
+                        client.reset_for_bootstrap_round()
+                        pipeline.stats.cu_used = 0
+                        pipeline.stats.eager_bootstrap_pools_completed = 0
+                        pipeline.stats.eager_bootstrap_duration_s = None
+                        pipeline.prescreen_stats.bootstrap_requests = 0
+                        pipeline.prescreen_stats.bootstrap_jobs_ok = 0
+                        pipeline.prescreen_stats.multicall_subcalls = 0
+                        pipeline.prescreen_stats.multicall_subcall_failures = 0
+                        pipeline.prescreen_stats.multicall_rpc_failures = 0
+                        pipeline.prescreen_stats.v3_fee_read_failures = 0
+                        pipeline.prescreen_stats.v3_fee_reads_ok = 0
+                        pipeline.prescreen_stats.v3_fee_overrides = 0
+                        pipeline.prescreen_stats.bootstrap_jobs_pin_expired = 0
+                        pipeline.prescreen_stats.bootstrap_jobs_timeout_or_exception = 0
+                        pipeline._eager_todo = [pipeline.watchlist[p] for p in sorted(pipeline._eager_bootstrap_pools) if p in pipeline.watchlist]
+                        pipeline._eager_retry.clear()
+                        pipeline._eager_retries.clear()
+                        pipeline._eager_completed_pools.clear()
+                        pipeline.stats.eager_bootstrap_completed_at = None
+                        pipeline._bootstrap_fail_until.clear()
+                        if pipeline._bootstrap_queue is not None:
+                            while not pipeline._bootstrap_queue.empty():
+                                try:
+                                    if hasattr(pipeline._bootstrap_queue, "get_nowait"):
+                                        pipeline._bootstrap_queue.get_nowait()
+                                    else:
+                                        pipeline._bootstrap_queue.get()
+                                except queue.Empty:
+                                    break
+
+                    if is_rpc_mode:
+                        in_sync_request = True
+                        try:
+                            run_eager_bootstrap(pipeline, client, clock, pinned_block)
+                        finally:
+                            in_sync_request = False
+
+                    res_head_after = rpc_request(args.rpc_url, "eth_blockNumber", [], req_id=req_id)
+                    req_id += 1
+                    head_after = int(res_head_after, 16) if isinstance(res_head_after, str) else int(res_head_after)
+                    head_samples.append({
+                        "time_mono": clock._orig_monotonic(),
+                        "head": head_after,
+                        "phase": f"bootstrap_round_{bootstrap_rounds}_after",
+                    })
+
+                    lag = head_after - pinned_block
+                    bootstrap_history.append({
+                        "round": bootstrap_rounds,
+                        "pinned_block": pinned_block,
+                        "head_before": head_before,
+                        "head_after": head_after,
+                        "lag": lag,
+                    })
+                    final_pinned_block = pinned_block
+
+                    if lag > 64 and bootstrap_rounds < 3:
+                        logger.info(
+                            f"Bootstrap round {bootstrap_rounds} finished with lag {lag} > 64 ({pinned_block} vs {head_after}), re-running bootstrap pinned to new head-2"
+                        )
+                        continue
+                    else:
+                        break
+
+                t_bootstrap_end = clock._orig_monotonic()
+                bootstrap_duration_s = t_bootstrap_end - t_bootstrap_start
+
+                # Start processing logs from final_pinned_block + 1
+                start_block = final_pinned_block + 1
+                last_processed_block = final_pinned_block
 
                 rpc_host = extract_rpc_host(args.rpc_url)
                 created_utc = datetime.now(timezone.utc).isoformat()
@@ -1219,23 +1339,16 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                     "_corpus_meta": {
                         "rpc_host": rpc_host,
                         "from_block": start_block,
+                        "bootstrap_pinned_block": final_pinned_block,
                         "addresses_count": len(addresses),
                         "addresses_sha256": addrs_sha256,
                         "created_utc": created_utc,
+                        "eth_price_usd": pipeline.config.eth_price_usd,
                     }
                 }
                 open_corpus.write(json.dumps(corpus_header, separators=(",", ":")) + "\n")
                 open_corpus.flush()
 
-                # Eager bootstrap pinned to first processed block
-                if is_rpc_mode:
-                    in_sync_request = True
-                    try:
-                        run_eager_bootstrap(pipeline, client, clock, start_block)
-                    finally:
-                        in_sync_request = False
-
-                last_processed_block = start_block - 1
                 lag_overrun_count = 0
                 lag_overrun_events: List[Dict[str, Any]] = []
                 log_i = 0
@@ -1244,7 +1357,9 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                 poll_interval_s = float(args.poll_interval_ms) / 1000.0
                 chunk_size = max(1, int(args.chunk_blocks))
                 max_blocks = getattr(args, "max_blocks", None)
-                req_id = 1000
+                polls_count = 0
+                polls_with_new_blocks = 0
+                blocks_processed = 0
 
                 while True:
                     now_mono = clock._orig_monotonic()
@@ -1256,8 +1371,15 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                     req_id += 1
                     cur_head = int(res_head, 16) if isinstance(res_head, str) else int(res_head)
                     target = cur_head - 2
+                    polls_count += 1
+                    head_samples.append({
+                        "time_mono": t_poll_start,
+                        "head": cur_head,
+                        "phase": "poll",
+                    })
 
                     if target > last_processed_block:
+                        polls_with_new_blocks += 1
                         from_blk = last_processed_block + 1
                         to_blk = target
                         lag = cur_head - from_blk
@@ -1276,6 +1398,7 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                                 open_corpus.write(json.dumps(log, separators=(",", ":")) + "\n")
                                 process_single_log(log, log_i, pipeline, client, clock, interceptor, open_out)
                                 log_i += 1
+                            blocks_processed += (cur_end - cur_start + 1)
                             last_processed_block = cur_end
                             cur_start = cur_end + 1
 
@@ -1294,14 +1417,45 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                         time.sleep(actual_sleep)
 
                 pipeline.flush_pending()
-                client.lag_overrun_count = lag_overrun_count
                 summary_dict = {
                     "_oracle_summary": pipeline.stats_summary(),
                     "rpc_calls_by_method": client.calls_by_method,
                     "rpc_errors_by_method": client.errors_by_method,
-                    "lag_overrun_count": lag_overrun_count,
                 }
                 open_out.write(json.dumps(summary_dict, sort_keys=True, separators=(",", ":"), default=str) + "\n")
+
+                # Separate follow-only runtime metadata
+                follow_meta = {
+                    "lag_overrun_count": lag_overrun_count,
+                    "lag_overrun_events": lag_overrun_events,
+                    "bootstrap_rounds": bootstrap_rounds,
+                    "bootstrap_history": bootstrap_history,
+                    "final_pinned_block": final_pinned_block,
+                    "start_block": start_block,
+                    "last_processed_block": last_processed_block,
+                    "wall_timings": {
+                        "start_utc": created_utc,
+                        "end_utc": datetime.now(timezone.utc).isoformat(),
+                        "bootstrap_duration_s": round(bootstrap_duration_s, 4),
+                        "total_duration_s": round(clock._orig_monotonic() - start_mono, 4),
+                    },
+                    "poll_stats": {
+                        "polls_count": polls_count,
+                        "polls_with_new_blocks": polls_with_new_blocks,
+                        "blocks_processed": blocks_processed,
+                        "logs_processed": log_i,
+                    },
+                    "head_samples": head_samples,
+                    "eth_price_usd": pipeline.config.eth_price_usd,
+                    "last_market_refs": dict(pipeline.last_market_refs),
+                }
+                meta_out_path = Path(f"{args.out}.follow_meta.json")
+                meta_out_path.parent.mkdir(parents=True, exist_ok=True)
+                meta_out_path.write_text(json.dumps(follow_meta, indent=2, default=str), encoding="utf-8")
+                if str(args.out).endswith(".gz"):
+                    alias_meta = Path(str(args.out)[:-3] + ".follow_meta.json")
+                    if alias_meta != meta_out_path:
+                        alias_meta.write_text(json.dumps(follow_meta, indent=2, default=str), encoding="utf-8")
             else:
                 # Batch replay mode
                 is_gz_in = str(args.corpus).endswith(".gz")
@@ -1338,7 +1492,6 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                     "_oracle_summary": pipeline.stats_summary(),
                     "rpc_calls_by_method": client.calls_by_method,
                     "rpc_errors_by_method": client.errors_by_method,
-                    "lag_overrun_count": getattr(client, "lag_overrun_count", 0),
                 }
                 open_out.write(json.dumps(summary_dict, sort_keys=True, separators=(",", ":"), default=str) + "\n")
         finally:
