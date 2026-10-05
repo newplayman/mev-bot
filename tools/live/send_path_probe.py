@@ -613,10 +613,10 @@ def construct_probe_plan(
     pool_address: str,
     observed_price: int,
     *,
+    current_block: int,
+    current_time: float,
     token_quote: str = WETH_ADDR,
     token_base: str = ASSET_LABEL_TO_ADDRESS["USDG"],
-    current_block: int = 70_000_000,
-    current_time: float = 1_800_000_000,
     guard_lo: Optional[int] = None,
     guard_hi: Optional[int] = None,
 ) -> ConstructedProbeTx:
@@ -1125,8 +1125,14 @@ class SendPathProbe:
             }
 
         # Read slot0 and simulate the probe tx (F1)
+        latest_b = _read_hex_int(self.reader.post_json_rpc("eth_blockNumber", []), "block number")
         observed = fetch_slot0_sqrt_price(self.reader, self.pool_address)
-        probe_tx = construct_probe_plan(self.pool_address, observed)
+        probe_tx = construct_probe_plan(
+            self.pool_address,
+            observed,
+            current_block=latest_b,
+            current_time=time.time(),
+        )
         simulate_probe_tx(
             self.reader,
             self.signer.executor_address,

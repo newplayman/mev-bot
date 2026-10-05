@@ -107,6 +107,7 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     ("F1d", PROBE_FILE, "    if res_unguarded.http_status != 200:", "    if False:", "F1 treat transport failure of the unguarded call as a revert"),
     ("F1e", PROBE_FILE, "    if not isinstance(sender_address, str) or not re.fullmatch(", "    if False and not re.fullmatch(", "F1 allow simulation without a wallet address"),
     ("F1f", PROBE_FILE, "    if res_guarded.http_status != 200 or res_guarded.error is not None or rpc_error_present(res_guarded):", "    if False:", "F1 drop guarded-call success requirement"),
+    ("F1g", PROBE_FILE, "        probe_tx = construct_probe_plan(\n            self.pool_address,\n            observed,\n            current_block=latest_b,\n            current_time=time.time(),\n        )", "        probe_tx = construct_probe_plan(\n            self.pool_address,\n            observed,\n            current_time=time.time(),\n        )", "F1 preflight construct_probe_plan drops current_block"),
     # ------------------------------------------------------------------ F2 BlockRazor / preflight
     ("F2a", PROBE_FILE, 'headers={"Authorization": f"Bearer {blockrazor_header}"}', 'headers={"X-Blockrazor-Token": blockrazor_header}', "F2 BlockRazor uses a custom header instead of Authorization: Bearer"),
     ("F2b", PROBE_FILE, 'resp = sender.transport.post_json_rpc("eth_sendRawTransaction", ["0xdeadbeef"])', 'resp = sender.transport.post_json_rpc("eth_chainId", [])', "F2 preflight C uses eth_chainId (400 on BlockRazor)"),

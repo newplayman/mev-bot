@@ -133,13 +133,34 @@ def _raw_hash(raw_hex: str) -> str:
 class FakeTransport(ProbeTransport):
     """In-memory mock transport (no sockets). eth_call enforces from == owner (onlyOwner) like the real executor."""
 
-    def __init__(self, endpoint_url: str = SEQ_URL, owner: Optional[str] = None, **kwargs: Any) -> None:
+    def __init__(self, endpoint_url: str = SEQ_URL, owner: Optional[str] = None, current_block: Optional[int] = None, **kwargs: Any) -> None:
         self.endpoint_url = endpoint_url
         self.headers = kwargs.get("headers", {}) or {}
         self.calls: List[Tuple[str, list]] = []
         self.handlers: Dict[str, Any] = {}
         self.rate_limiter = kwargs.get("rate_limiter", None)
         self.owner = owner
+        self._current_block = current_block if current_block is not None else B0
+
+    @property
+    def current_block(self) -> int:
+        if "eth_blockNumber" in self.handlers:
+            h = self.handlers["eth_blockNumber"]
+            try:
+                res = h([])
+                if isinstance(res, RpcResponse):
+                    res = res.result
+                if isinstance(res, str):
+                    return int(res, 16)
+                if isinstance(res, int):
+                    return res
+            except Exception:
+                pass
+        return self._current_block
+
+    @current_block.setter
+    def current_block(self, val: int) -> None:
+        self._current_block = val
 
     def set_handler(self, method: str, handler: Any) -> None:
         self.handlers[method] = handler
@@ -166,7 +187,7 @@ class FakeTransport(ProbeTransport):
         if method == "eth_chainId":
             return self._ok("0x1237", 2.0)
         if method == "eth_blockNumber":
-            return self._ok(hex(B0))
+            return self._ok(hex(self.current_block))
         if method == "eth_gasPrice":
             return self._ok(hex(20_000_000))
         if method == "eth_getBalance":
@@ -181,6 +202,19 @@ class FakeTransport(ProbeTransport):
             frm = call_obj.get("from")
             if not frm or (self.owner is not None and frm.lower() != self.owner.lower()):
                 return self._revert("execution reverted: ONLY_OWNER")
+            max_block = None
+            if data.startswith("0x5e24f239"):
+                try:
+                    max_block = decode_execute_arb_calldata(data)["maxBlockNumber"]
+                except Exception:
+                    pass
+            elif data.startswith("0x38c73b70"):
+                try:
+                    max_block = decode_execute_arb_guarded_calldata(data)["maxBlockNumber"]
+                except Exception:
+                    pass
+            if max_block is not None and max_block < self.current_block:
+                return self._revert("execution reverted: BLOCK_TOO_HIGH")
             if data.startswith("0x5e24f239"):  # unguarded executeArb: INSUFFICIENT_PROFIT
                 return self._revert("execution reverted: INSUFFICIENT_PROFIT")
             if data.startswith("0x38c73b70"):  # guarded executeArbGuarded: skip path, returns 0x
@@ -582,17 +616,17 @@ def test_probe_tx_construction_and_guaranteed_skip():
     assert decoded_sim["maxBlockNumber"] - ref_block >= 30
 
     # tiny observed price (uninitialised-like): interval still excludes it
-    c2 = construct_probe_plan(POOL_V3, 50)
+    c2 = construct_probe_plan(POOL_V3, 50, current_block=ref_block, current_time=ref_time)
     assert not (c2.guard.lo <= 50 <= c2.guard.hi)
 
 
 def test_probe_plan_guard_range_strictly_excludes_observed():
     with pytest.raises(ProbeRefused, match="Safety violation: guard range"):
-        construct_probe_plan(POOL_V3, 50, guard_lo=10, guard_hi=100)
+        construct_probe_plan(POOL_V3, 50, current_block=B0, current_time=1_800_000_000.0, guard_lo=10, guard_hi=100)
     with pytest.raises(ProbeRefused, match="Safety violation: guard range"):
-        construct_probe_plan(POOL_V3, 100, guard_lo=10, guard_hi=100)  # inclusive upper bound
+        construct_probe_plan(POOL_V3, 100, current_block=B0, current_time=1_800_000_000.0, guard_lo=10, guard_hi=100)  # inclusive upper bound
     with pytest.raises(ProbeRefused, match="Safety violation: guard range"):
-        construct_probe_plan(POOL_V3, 10, guard_lo=10, guard_hi=100)  # inclusive lower bound
+        construct_probe_plan(POOL_V3, 10, current_block=B0, current_time=1_800_000_000.0, guard_lo=10, guard_hi=100)  # inclusive lower bound
 
 
 def test_dual_condition_simulation():
@@ -2225,3 +2259,104 @@ def test_probe_module_has_no_test_support_dependency():
     """F3: production code must not import the test-support module or generate throw-away keys."""
     src = Path(spp.__file__).read_text()
     assert "_live_test_support" not in src and "new_key" not in src and "Account.create" not in src
+
+
+def test_construct_probe_plan_requires_current_block_and_time():
+    """construct_probe_plan requires current_block and current_time as keyword-only arguments without defaults."""
+    with pytest.raises(TypeError):
+        construct_probe_plan(POOL_V3, 100_000_000)  # type: ignore[call-arg]
+    with pytest.raises(TypeError):
+        construct_probe_plan(POOL_V3, 100_000_000, current_time=1_800_000_000.0)  # type: ignore[call-arg]
+    with pytest.raises(TypeError):
+        construct_probe_plan(POOL_V3, 100_000_000, current_block=70_000_000)  # type: ignore[call-arg]
+
+
+def test_mock_eth_call_reverts_block_too_high_when_max_block_behind_mock_tip():
+    """Mock eth_call must revert with BLOCK_TOO_HIGH when calldata maxBlockNumber < mock current block."""
+    owner = "0x" + "11" * 20
+    reader = FakeTransport(READ_URL, owner=owner, current_block=80_500_000)
+
+    # 1. Stale plan constructed with old block (maxBlockNumber = 70_000_060 < 80_500_000)
+    stale_plan = construct_probe_plan(
+        POOL_V3,
+        100_000_000,
+        current_block=70_000_000,
+        current_time=1_800_000_000.0,
+    )
+    # Guarded call reverts BLOCK_TOO_HIGH
+    res_guarded = reader.post_json_rpc(
+        "eth_call",
+        [{"from": owner, "to": EXECUTOR, "data": stale_plan.calldata_hex}, "latest"],
+    )
+    assert res_guarded.error == "execution reverted: BLOCK_TOO_HIGH"
+
+    # Unguarded sim call also reverts BLOCK_TOO_HIGH instead of INSUFFICIENT_PROFIT
+    res_unguarded = reader.post_json_rpc(
+        "eth_call",
+        [{"from": owner, "to": EXECUTOR, "data": stale_plan.sim_calldata}, "latest"],
+    )
+    assert res_unguarded.error == "execution reverted: BLOCK_TOO_HIGH"
+
+    # simulate_probe_tx raises ProbeRefused due to BLOCK_TOO_HIGH
+    with pytest.raises(ProbeRefused, match="BLOCK_TOO_HIGH"):
+        simulate_probe_tx(reader, EXECUTOR, stale_plan.calldata_hex, stale_plan.sim_calldata, owner)
+
+    # 2. Fresh plan with current_block = 80_500_000 (maxBlockNumber = 80_500_060 >= 80_500_000)
+    fresh_plan = construct_probe_plan(
+        POOL_V3,
+        100_000_000,
+        current_block=80_500_000,
+        current_time=1_800_000_000.0,
+    )
+    res_fresh_guarded = reader.post_json_rpc(
+        "eth_call",
+        [{"from": owner, "to": EXECUTOR, "data": fresh_plan.calldata_hex}, "latest"],
+    )
+    assert res_fresh_guarded.result == "0x"
+    assert res_fresh_guarded.error is None
+
+    res_fresh_unguarded = reader.post_json_rpc(
+        "eth_call",
+        [{"from": owner, "to": EXECUTOR, "data": fresh_plan.sim_calldata}, "latest"],
+    )
+    assert res_fresh_unguarded.error == "execution reverted: INSUFFICIENT_PROFIT"
+
+    # simulate_probe_tx passes without error
+    simulate_probe_tx(reader, EXECUTOR, fresh_plan.calldata_hex, fresh_plan.sim_calldata, owner)
+
+
+def test_preflight_and_run_pass_at_mock_block_80_500_000(tmp_path: Path):
+    """Both preflight and run paths must succeed when mock current block is 80_500_000."""
+    tip = 80_500_000
+
+    # Path 1: Preflight
+    signer = make_signer(executor_version="v2")
+    reader_pre = FakeTransport(READ_URL, owner=signer.address, current_block=tip)
+    probe_pre, _, _ = make_probe(tmp_path, paths=("A",), reader=reader_pre, signer=signer)
+    rep = probe_pre.run_preflight(signer.address)
+    assert rep["balance_wei"] == 10**18
+    # Verify preflight read eth_blockNumber and constructed calldata with maxBlockNumber = tip + 60
+    guarded_calls = [
+        p[0]["data"] for m, p in reader_pre.calls
+        if m == "eth_call" and p[0].get("data", "").startswith("0x38c73b70")
+    ]
+    assert len(guarded_calls) == 1
+    decoded = decode_execute_arb_guarded_calldata(guarded_calls[0])
+    assert decoded["maxBlockNumber"] == tip + 60
+
+    # Path 2: Run
+    run_dir = tmp_path / "run_80m"
+    run_dir.mkdir()
+    reader_run = FakeTransport(READ_URL, owner=signer.address, current_block=tip)
+    probe_run, _, _ = make_probe(
+        run_dir,
+        paths=("A",),
+        reader=reader_run,
+        signer=signer,
+    )
+    skip_receipts(reader_run, [tip + 1])
+    probe_run.run_probe_loop(ListFeed([ev(tip)]), 1, 10**18)
+    lines = ledger_lines(run_dir)
+    assert len(lines) == 1
+    assert lines[0]["feed_block"] == tip
+    assert lines[0]["is_skipped"] is True
