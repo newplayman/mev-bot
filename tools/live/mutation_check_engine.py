@@ -232,6 +232,19 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     ("X32", RUN, "            self._check(\"eoa_balance_above_floor\", bal > floor if floor > 0 else True,", "            self._check(\"eoa_balance_above_floor\", True,", "review X32: the startup EOA floor check is removed"),
     ("X36", RUN, "        if age_ms > cfg.max_order_age_ms:", "        if age_ms > cfg.max_order_age_ms * 1000:", "review X36: the stale-order threshold is 1000x too lax"),
     ("X37", RUN, "        if kill_file_present(cfg.kill_file):\n            self._journal(oid, \"kill_file\")", "        if False:\n            self._journal(oid, \"kill_file\")", "review X37: the per-order kill-file check is removed"),
+    # ---- stale dequeue drop (r20/stale-dequeue) ----
+    ("SD01", ENG, "                if lag_blocks > self.max_dequeue_quote_lag_blocks:",
+     "                if lag_blocks >= self.max_dequeue_quote_lag_blocks:",
+     "dequeue stale drop: comparison > mutated to >= (boundary block dropped)"),
+    ("SD02", ENG, "                lag_blocks = head - quote_block",
+     "                lag_blocks = quote_block - head",
+     "dequeue stale drop: lag direction inverted (quote_block - head)"),
+    ("SD03", ENG, "                if not head_is_valid or quote_block is None or head - quote_block <= -2:",
+     "                if False:",
+     "dequeue stale drop: head_unknown / stale block clock allowed through"),
+    ("SD04", ENG, "                    r._journal(cur[\"oid\"], \"dropped_stale_at_dequeue\", quote_block=quote_block, head=head, lag_blocks=lag_blocks, queued_ms=queued_ms)\n                    return",
+     "                    r._journal(cur[\"oid\"], \"dropped_stale_at_dequeue\", quote_block=quote_block, head=head, lag_blocks=lag_blocks, queued_ms=queued_ms)\n                    pass",
+     "dequeue stale drop: process_order still called after stale drop"),
 ]
 
 

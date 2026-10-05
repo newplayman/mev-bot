@@ -2347,3 +2347,136 @@ def test_engine_main_persistence_args_validation(ee):
     dummy_file.write_text("{}", encoding="utf-8")
     with pytest.raises(SystemExit):
         E.main(ee.argv("refuse") + ["--pair-persistence-file", str(dummy_file)])
+
+
+# ===================================================================================================================
+# r20/stale-dequeue: --max-dequeue-quote-lag-blocks
+# ===================================================================================================================
+def test_stale_dequeue_lag_le_n_processed_normally(ee):
+    """lag <= N is processed normally (sent when in live mode)."""
+    eng = ee.live("window", max_dequeue_quote_lag_blocks=1)
+    pipe = FakePipe(L2_HEAD + 1)
+    eng._pipeline = pipe
+    anchor(eng.runner, L2_HEAD + 1)
+    run_one(eng, mk_order(1, detected_at_block=L2_HEAD))  # lag = (L2_HEAD + 1) - L2_HEAD = 1 <= 1
+    assert eng.runner.m.sent == 1
+    assert "sent" in outcomes(eng)
+    assert eng.dropped_stale_at_dequeue == 0
+
+
+def test_stale_dequeue_lag_gt_n_dropped_and_state_untouched(ee):
+    """lag > N is dropped before process_order: no Governor reserve, nonce untouched, no send, runner_orders recorded."""
+    eng = ee.live("window", max_dequeue_quote_lag_blocks=1)
+    pipe = FakePipe(L2_HEAD + 5)
+    eng._pipeline = pipe
+    anchor(eng.runner, L2_HEAD + 5)
+
+    r = eng.runner
+    nonce_before = r._nonce
+    res_before = len(r.governor.ledger.open_reservations()) if hasattr(r.governor, "ledger") else 0
+    payloads_before = len(ee.send.payloads)
+
+    o = mk_order(1, detected_at_block=L2_HEAD)  # lag = (L2_HEAD + 5) - L2_HEAD = 5 > 1
+    run_one(eng, o)
+
+    # 验证丢弃和状态不变
+    assert r.m.sent == 0
+    assert r.m.orders_seen == 0
+    assert len(ee.send.payloads) == payloads_before
+    assert r._nonce == nonce_before
+    if hasattr(r.governor, "ledger"):
+        assert len(r.governor.ledger.open_reservations()) == res_before
+
+    recs = journal(eng)
+    assert len(recs) == 1
+    rec = recs[0]
+    assert rec["outcome"] == "dropped_stale_at_dequeue"
+    assert rec["order_id"] == oid_of(o)
+    assert rec["quote_block"] == L2_HEAD
+    assert rec["head"] == L2_HEAD + 5
+    assert rec["lag_blocks"] == 5
+    assert isinstance(rec["queued_ms"], (int, float))
+    assert "reason" not in rec
+    assert eng.dropped_stale_at_dequeue == 1
+
+    summary = eng.summary()
+    assert summary["engine"]["dropped_stale_at_dequeue"] == 1
+    assert summary["dropped_stale_at_dequeue"] == 1
+    assert summary["engine"]["max_dequeue_quote_lag_blocks"] == 1
+
+
+def test_stale_dequeue_head_none_dropped(ee):
+    """head is None: dropped fail-closed with reason=head_unknown."""
+    eng = ee.live("window", max_dequeue_quote_lag_blocks=1)
+    eng._pipeline = FakePipe(head=None)
+    run_one(eng, mk_order(1, detected_at_block=L2_HEAD))
+    assert outcomes(eng) == ["dropped_stale_at_dequeue"]
+    j = journal(eng)[0]
+    assert j["reason"] == "head_unknown"
+    assert j["head"] is None
+    assert eng.dropped_stale_at_dequeue == 1
+
+
+def test_stale_dequeue_quote_block_none_dropped(ee):
+    """quote_block is None: dropped fail-closed with reason=head_unknown."""
+    eng = ee.live("window", max_dequeue_quote_lag_blocks=1)
+    eng._pipeline = FakePipe(head=L2_HEAD)
+    o = mk_order(1)
+    d = order_dict(o)
+    d.pop("quote_block_number_used", None)
+    d.pop("detected_at_block", None)
+    d["_engine_timing"] = timing()
+    eng._dispatch(d)
+    assert outcomes(eng) == ["dropped_stale_at_dequeue"]
+    j = journal(eng)[0]
+    assert j["reason"] == "head_unknown"
+    assert j["quote_block"] is None
+    assert eng.dropped_stale_at_dequeue == 1
+
+
+def test_stale_dequeue_clock_stalled_dropped(ee):
+    """feed head stalled behind quote_block (head - quote_block <= -2): dropped fail-closed with reason=head_unknown."""
+    eng = ee.live("window", max_dequeue_quote_lag_blocks=1)
+    eng._pipeline = FakePipe(head=L2_HEAD - 2)
+    run_one(eng, mk_order(1, detected_at_block=L2_HEAD))
+    assert outcomes(eng) == ["dropped_stale_at_dequeue"]
+    j = journal(eng)[0]
+    assert j["reason"] == "head_unknown"
+    assert eng.dropped_stale_at_dequeue == 1
+
+
+def test_stale_dequeue_disabled_by_default_preserves_baseline(ee):
+    """When disabled (default None), orders with large lag are processed normally without dropping."""
+    eng = ee.live("window")  # max_dequeue_quote_lag_blocks default None
+    pipe = FakePipe(L2_HEAD + 100)
+    eng._pipeline = pipe
+    anchor(eng.runner, L2_HEAD + 100)
+    run_one(eng, mk_order(1, detected_at_block=L2_HEAD))  # lag = 100
+    assert eng.runner.m.sent == 1
+    assert "sent" in outcomes(eng)
+    assert eng.dropped_stale_at_dequeue == 0
+    s = eng.summary()
+    assert "dropped_stale_at_dequeue" not in s["engine"]
+    assert "max_dequeue_quote_lag_blocks" not in s["engine"]
+
+
+def test_stale_dequeue_n0_boundary(ee):
+    """N=0 boundary: lag=0 processed normally, lag=1 dropped."""
+    eng = ee.live("window", max_dequeue_quote_lag_blocks=0)
+    pipe = FakePipe(L2_HEAD)
+    eng._pipeline = pipe
+    anchor(eng.runner, L2_HEAD)
+
+    # lag = 0 <= 0 -> 正常处理
+    run_one(eng, mk_order(1, detected_at_block=L2_HEAD))
+    assert eng.runner.m.sent == 1
+    assert "sent" in outcomes(eng)
+    assert eng.dropped_stale_at_dequeue == 0
+
+    # 链头前进到 L2_HEAD + 1, lag = 1 > 0 -> 丢弃
+    pipe.head = L2_HEAD + 1
+    anchor(eng.runner, L2_HEAD + 1)
+    run_one(eng, mk_order(2, detected_at_block=L2_HEAD))
+    assert outcomes(eng)[-1] == "dropped_stale_at_dequeue"
+    assert eng.dropped_stale_at_dequeue == 1
+

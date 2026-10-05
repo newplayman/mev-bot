@@ -39,7 +39,7 @@ from tools.live import live_submitter as ls  # noqa: E402
 from tools.live.durability import DURABILITY_MODES, MODE_STRICT  # noqa: E402
 from tools.live.live_runner import (  # noqa: E402
     BALANCE_REFRESH_MAX_PER_HOUR, EXIT_CONFIG, EXIT_FAULT, EXIT_OK, EXIT_STARTUP, ConfigError, LiveRunner, StartupCheckFailed, _pct, add_live_runner_args,
-    config_from_args, order_id_for, scrub_text,
+    config_from_args, order_id_for, quote_block_of, scrub_text,
 )
 from tools.shadow.runner import SessionHooks, build_parser as build_shadow_parser, run_session, validate_persistence_args, validate_prescreen_args  # noqa: E402
 from tools.shadow.shadow_order import ShadowOrder  # noqa: E402
@@ -69,6 +69,22 @@ def dist_ms(values: List[float]) -> Dict[str, Any]:
         status, reason = "DEGENERATE", f"n={n} < {MIN_N}"
     return {"n": n, "status": status, "reason": reason, "negative": neg, "p50": rd(_pct(values, 50)), "p90": rd(_pct(values, 90)),
             "p99": rd(_pct(values, 99)) if n >= MIN_N_P99 else None, "max": rd(max(values))}
+
+
+def _extract_order_quote_block(order: Dict[str, Any]) -> Optional[int]:
+    """Quote block N from order dict: checks quote_block_of() first, then quote_block, signal_block_number, arb_plan.target_block."""
+    qb = quote_block_of(order)
+    if qb is not None:
+        return qb
+    for key in ("quote_block", "signal_block_number"):
+        v = order.get(key)
+        if isinstance(v, int) and not isinstance(v, bool) and v > 0:
+            return v
+    plan = order.get("arb_plan") or {}
+    v = plan.get("target_block")
+    if isinstance(v, int) and not isinstance(v, bool) and v > 0:
+        return v
+    return None
 
 
 class OneSlotMailbox:
@@ -121,6 +137,8 @@ class Engine:
         # reconnecting / backfilling / an unresolved gap) NO order is processed (fail closed -- never send on a silent data gap).
         self._node_mode = getattr(args, "node_read_http", None) is not None
         self.node_feed_unhealthy_drops = 0
+        self.max_dequeue_quote_lag_blocks: Optional[int] = getattr(args, "max_dequeue_quote_lag_blocks", None)
+        self.dropped_stale_at_dequeue = 0
         def _on_mailbox_evicted(evicted_item: Dict[str, Any]) -> None:
             if hasattr(self, "late_log_tracker") and self.late_log_tracker and self.late_log_tracker.enabled:
                 self.late_log_tracker.mark_completed(order_id_for(evicted_item), invalidated=False)
@@ -369,6 +387,28 @@ class Engine:
             except Exception:
                 self._trace.write_errors += 1
         try:
+            if self.max_dequeue_quote_lag_blocks is not None:
+                head = self._feed_head()
+                quote_block = _extract_order_quote_block(d)
+                head_is_valid = isinstance(head, int) and not isinstance(head, bool) and head > 0
+                if not head_is_valid or quote_block is None or head - quote_block <= -2:
+                    self.dropped_stale_at_dequeue += 1
+                    if self.late_log_tracker and self.late_log_tracker.enabled:
+                        self.late_log_tracker.mark_completed(cur["oid"], invalidated=False)
+                    t_built = timing.get("t_order_built")
+                    queued_ms = round((t_deq - t_built) / 1e6, 3) if isinstance(t_built, int) and not isinstance(t_built, bool) else None
+                    lag_blocks = (head - quote_block) if (head_is_valid and quote_block is not None) else None
+                    r._journal(cur["oid"], "dropped_stale_at_dequeue", quote_block=quote_block, head=head, lag_blocks=lag_blocks, queued_ms=queued_ms, reason="head_unknown")
+                    return
+                lag_blocks = head - quote_block
+                if lag_blocks > self.max_dequeue_quote_lag_blocks:
+                    self.dropped_stale_at_dequeue += 1
+                    if self.late_log_tracker and self.late_log_tracker.enabled:
+                        self.late_log_tracker.mark_completed(cur["oid"], invalidated=False)
+                    t_built = timing.get("t_order_built")
+                    queued_ms = round((t_deq - t_built) / 1e6, 3) if isinstance(t_built, int) and not isinstance(t_built, bool) else None
+                    r._journal(cur["oid"], "dropped_stale_at_dequeue", quote_block=quote_block, head=head, lag_blocks=lag_blocks, queued_ms=queued_ms)
+                    return
             r.process_order(d, observed_mono=r.clock.monotonic(), backlog=0)
         except Exception as exc:  # noqa: BLE001 -- exactly run()'s handler: fail closed, stop taking orders
             r._event("internal_error", error=f"{type(exc).__name__}: {exc}"[:300])
@@ -491,6 +531,10 @@ class Engine:
         if getattr(self.args, "ws_v4_subscription", "split") != "split":
             engine_dict["ws_v4_subscription"] = self.args.ws_v4_subscription
             s["ws_v4_subscription"] = self.args.ws_v4_subscription
+        if self.max_dequeue_quote_lag_blocks is not None:
+            engine_dict["max_dequeue_quote_lag_blocks"] = self.max_dequeue_quote_lag_blocks
+            engine_dict["dropped_stale_at_dequeue"] = self.dropped_stale_at_dequeue
+            s["dropped_stale_at_dequeue"] = self.dropped_stale_at_dequeue
         s["engine"] = engine_dict
         if self._gil_switch_interval_s is not None:
             s["engine"]["gil_switch_interval_s"] = self._gil_switch_interval_s
@@ -532,6 +576,11 @@ def build_engine_parser() -> argparse.ArgumentParser:
                         "cache ages out (> 30 s = unknown) and the Governor fails closed. The reads go to the PUBLIC read RPC (--read-rpc-url), never the fast endpoint")
     p.add_argument("--gil-switch-interval-s", type=float, default=None,
                    help="engine only: set GIL switch interval in seconds via sys.setswitchinterval() (0.0001 <= v <= 0.005)")
+    getattr(p, "add_argument")(
+        "--max-dequeue-quote-lag-blocks", type=int, default=None,
+        help="engine only: max allowed lag in blocks between current block-clock head and order quote block at dequeue time. "
+             "When set, orders with lag > N or when block clock is unknown/stale are dropped before process_order (default None=off; recommended 1)",
+    )
     return p
 
 
