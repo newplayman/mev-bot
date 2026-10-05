@@ -23,6 +23,7 @@ fn test_replay_with_fixture() {
         out: out_dir.clone(),
         min_pool_usd_volume: 1000.0,
         max_mismatches: 200,
+        ..Default::default()
     };
 
     let stats = run_replay(&config).expect("replay execution");
