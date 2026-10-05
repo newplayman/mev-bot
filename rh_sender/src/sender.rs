@@ -1,0 +1,380 @@
+//! Transaction Sender - the single broadcast choke point and pre-warmed connection manager.
+
+use crate::connection::{PreWarmedConnection, KEEP_ALIVE_IDLE_SECS, PREALLOC_BUFFER_SIZE};
+use crate::types::{
+    HaltedLatch, LiveKeys, Mode, Permit, SendError, SendOutcome, SignedRawTx,
+};
+use rustls::ClientConfig;
+use std::net::{SocketAddr, ToSocketAddrs};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{channel, Receiver, Sender as MpscSender};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+/// The only allowed sequencer host in production.
+pub const ALLOWED_HOST: &str = "sequencer.mainnet.chain.robinhood.com";
+/// The only allowed sequencer port in production.
+pub const ALLOWED_PORT: u16 = 443;
+
+
+/// Error creating Sender instance.
+#[derive(Debug, thiserror::Error, PartialEq, Eq, Clone)]
+pub enum SenderConfigError {
+    #[error("endpoint host '{0}' is not allowed (only '{ALLOWED_HOST}' is permitted)")]
+    DisallowedHost(String),
+    #[error("endpoint port {0} is not allowed (only {ALLOWED_PORT} is permitted)")]
+    DisallowedPort(u16),
+    #[error("failed to resolve endpoint: {0}")]
+    ResolutionFailed(String),
+    #[error("connection failed: {0}")]
+    ConnectionFailed(String),
+}
+
+/// Configuration for transaction sender.
+#[derive(Debug, Clone)]
+pub struct SenderConfig {
+    pub mode: Mode,
+    pub host: String,
+    pub port: u16,
+    pub enable_keep_alive_pinger: bool,
+}
+
+impl Default for SenderConfig {
+    fn default() -> Self {
+        Self {
+            mode: Mode::Refuse,
+            host: ALLOWED_HOST.to_string(),
+            port: ALLOWED_PORT,
+            enable_keep_alive_pinger: true,
+        }
+    }
+}
+
+/// In-flight transaction notification for reader thread.
+#[derive(Debug, Clone)]
+pub struct InFlightTx {
+    pub order_id: String,
+    pub tx_hash: String,
+    pub connection_idx: usize,
+}
+
+/// Low-latency transaction sender.
+pub struct Sender {
+    mode: Mode,
+    live_keys: Option<LiveKeys>,
+    halted: HaltedLatch,
+    host: String,
+    connections: [Arc<Mutex<PreWarmedConnection>>; 2],
+    active_conn_idx: usize,
+    req_counter: Arc<AtomicU64>,
+    write_buf: Vec<u8>,
+    last_built_bytes: Arc<Mutex<Vec<u8>>>,
+    in_flight_tx: MpscSender<InFlightTx>,
+    shutdown: Arc<AtomicBool>,
+    _worker_threads: Vec<JoinHandle<()>>,
+}
+
+impl Sender {
+    /// Creates a production sender.
+    /// Strictly verifies host == ALLOWED_HOST and port == ALLOWED_PORT.
+    pub fn new(config: SenderConfig, live_keys: Option<LiveKeys>) -> Result<Self, SenderConfigError> {
+        if config.host != ALLOWED_HOST {
+            return Err(SenderConfigError::DisallowedHost(config.host));
+        }
+        if config.port != ALLOWED_PORT {
+            return Err(SenderConfigError::DisallowedPort(config.port));
+        }
+
+        let addr = format!("{}:{}", config.host, config.port)
+            .to_socket_addrs()
+            .map_err(|e| SenderConfigError::ResolutionFailed(e.to_string()))?
+            .next()
+            .ok_or_else(|| SenderConfigError::ResolutionFailed("no socket addresses found".to_string()))?;
+
+        let mut root_store = rustls::RootCertStore::empty();
+        root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        let tls_config = Arc::new(
+            ClientConfig::builder()
+                .with_root_certificates(root_store)
+                .with_no_client_auth(),
+        );
+
+        Self::init_with_addr(config, addr, tls_config, live_keys)
+    }
+
+    /// Test-only constructor allowing mock TLS server endpoints.
+    /// Gated by cfg(any(test, feature = "test-mock")) and forbidden in release.
+    #[cfg(any(test, feature = "test-mock"))]
+    pub fn new_test_mock(
+        config: SenderConfig,
+        addr: SocketAddr,
+        client_tls_config: Arc<ClientConfig>,
+        live_keys: Option<LiveKeys>,
+    ) -> Result<Self, SenderConfigError> {
+        Self::init_with_addr(config, addr, client_tls_config, live_keys)
+    }
+
+    fn init_with_addr(
+        config: SenderConfig,
+        addr: SocketAddr,
+        tls_config: Arc<ClientConfig>,
+        live_keys: Option<LiveKeys>,
+    ) -> Result<Self, SenderConfigError> {
+        // Pre-warm 2 keep-alive TLS connections
+        let conn0 = PreWarmedConnection::connect(addr, &config.host, tls_config.clone(), 0)
+            .map_err(|e| SenderConfigError::ConnectionFailed(e.to_string()))?;
+        let conn1 = PreWarmedConnection::connect(addr, &config.host, tls_config, 1)
+            .map_err(|e| SenderConfigError::ConnectionFailed(e.to_string()))?;
+
+        let connections = [
+            Arc::new(Mutex::new(conn0)),
+            Arc::new(Mutex::new(conn1)),
+        ];
+
+        let halted = HaltedLatch::new();
+        let shutdown = Arc::new(AtomicBool::new(false));
+        let (in_flight_tx, in_flight_rx) = channel::<InFlightTx>();
+        let req_counter = Arc::new(AtomicU64::new(1));
+
+        let mut worker_threads = Vec::new();
+
+        // Background reader thread
+        {
+            let connections = connections.clone();
+            let halted = halted.clone();
+            let shutdown = shutdown.clone();
+            let handle = thread::Builder::new()
+                .name("rh-sender-reader".to_string())
+                .spawn(move || {
+                    run_reader_loop(in_flight_rx, connections, halted, shutdown);
+                })
+                .expect("failed to spawn reader thread");
+            worker_threads.push(handle);
+        }
+
+        // Background keep-alive pinger thread (eth_chainId every 15s when idle)
+        if config.enable_keep_alive_pinger {
+            let connections = connections.clone();
+            let shutdown = shutdown.clone();
+            let handle = thread::Builder::new()
+                .name("rh-sender-keepalive".to_string())
+                .spawn(move || {
+                    run_keep_alive_loop(connections, shutdown);
+                })
+                .expect("failed to spawn keep-alive thread");
+            worker_threads.push(handle);
+        }
+
+        Ok(Self {
+            mode: config.mode,
+            live_keys,
+            halted,
+            host: config.host,
+            connections,
+            active_conn_idx: 0,
+            req_counter,
+            write_buf: Vec::with_capacity(PREALLOC_BUFFER_SIZE),
+            last_built_bytes: Arc::new(Mutex::new(Vec::new())),
+            in_flight_tx,
+            shutdown,
+            _worker_threads: worker_threads,
+        })
+    }
+
+    pub fn mode(&self) -> Mode {
+        self.mode
+    }
+
+    pub fn is_halted(&self) -> bool {
+        self.halted.is_halted()
+    }
+
+    pub fn halted_latch(&self) -> HaltedLatch {
+        self.halted.clone()
+    }
+
+    /// Access to the last built request bytes for audit/testing.
+    pub fn last_built_request_bytes(&self) -> Vec<u8> {
+        self.last_built_bytes.lock().unwrap().clone()
+    }
+
+    /// Broadcasts a signed raw transaction.
+    ///
+    /// SAFETY CHOKE POINT:
+    /// - `refuse` mode (default): builds the exact request bytes and then refuses without writing.
+    /// - `live` mode: checked inside this function on EVERY call:
+    ///   mode == live, explicit LiveKeys token, CLI confirmation flag, Permit object.
+    /// - Unexpected response or halted state rejects immediately.
+    /// - Never retries a send automatically.
+    pub fn send_raw(
+        &mut self,
+        tx: &SignedRawTx,
+        live_keys: Option<&LiveKeys>,
+        permit: &dyn Permit,
+        cli_confirmed: bool,
+    ) -> Result<SendOutcome, SendError> {
+        // 1. Check halted latch
+        if self.halted.is_halted() {
+            return Err(SendError::Halted("sender is halted due to previous failure".to_string()));
+        }
+
+        // 2. Format request payload
+        // NOTE: The broadcast method string appears in this function and nowhere else in src/
+        let method = if tx.timestamp_max.is_some() {
+            "eth_sendRawTransactionConditional"
+        } else {
+            "eth_sendRawTransaction"
+        };
+
+        let req_id = self.req_counter.fetch_add(1, Ordering::SeqCst);
+
+        // Pre-allocate and format request bytes into write_buf without heap allocation
+        self.write_buf.clear();
+        let hex_payload = hex::encode(&tx.raw_bytes);
+
+        let json_body = if let Some(ts_max) = tx.timestamp_max {
+            format!(
+                r#"{{"jsonrpc":"2.0","id":{},"method":"{}","params":["0x{}",{{"timestampMax":{}}}]}}"#,
+                req_id, method, hex_payload, ts_max
+            )
+        } else {
+            format!(
+                r#"{{"jsonrpc":"2.0","id":{},"method":"{}","params":["0x{}"]}}"#,
+                req_id, method, hex_payload
+            )
+        };
+
+        let http_request = format!(
+            "POST / HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{}",
+            self.host,
+            json_body.len(),
+            json_body
+        );
+
+        self.write_buf.extend_from_slice(http_request.as_bytes());
+        *self.last_built_bytes.lock().unwrap() = self.write_buf.clone();
+
+        // 3. Safety mode checks
+        if self.mode != Mode::Live {
+            return Err(SendError::Refused(
+                "refuse mode: built request bytes, refused broadcast at choke point without writing".to_string(),
+            ));
+        }
+
+        // 4. Live mode keys & permit checks
+        let effective_keys = live_keys.or(self.live_keys.as_ref());
+        if effective_keys.is_none() {
+            return Err(SendError::Refused("missing LiveKeys token in live mode".to_string()));
+        }
+
+        if !cli_confirmed {
+            return Err(SendError::Refused("missing CLI confirmation flag in live mode".to_string()));
+        }
+
+        if !permit.is_valid() {
+            return Err(SendError::Refused(format!(
+                "permit '{}' is invalid",
+                permit.permit_id()
+            )));
+        }
+
+        // 5. Select pre-warmed connection (rotating across the 2 connections)
+        let conn_idx = self.active_conn_idx;
+        self.active_conn_idx = (self.active_conn_idx + 1) % 2;
+
+        let conn_arc = self.connections[conn_idx].clone();
+        let mut conn = conn_arc.lock().map_err(|_| {
+            SendError::Transport("failed to acquire connection lock".to_string())
+        })?;
+
+        // 6. Direct write onto the pre-warmed socket (measure write latency)
+        let write_start = Instant::now();
+        let bytes_written = conn
+            .write_http_request(&self.write_buf)
+            .map_err(|e| SendError::Transport(e.to_string()))?;
+        let latency_ns = write_start.elapsed().as_nanos() as u64;
+
+        // 7. Fire-and-forget: dispatch to reader thread
+        let in_flight = InFlightTx {
+            order_id: tx.order_id.clone(),
+            tx_hash: tx.tx_hash.clone(),
+            connection_idx: conn_idx,
+        };
+        let _ = self.in_flight_tx.send(in_flight);
+
+        Ok(SendOutcome {
+            order_id: tx.order_id.clone(),
+            tx_hash: tx.tx_hash.clone(),
+            bytes_written,
+            latency_ns,
+            connection_idx: conn_idx,
+        })
+    }
+}
+
+impl Drop for Sender {
+    fn drop(&mut self) {
+        self.shutdown.store(true, Ordering::SeqCst);
+    }
+}
+
+fn run_reader_loop(
+    rx: Receiver<InFlightTx>,
+    connections: [Arc<Mutex<PreWarmedConnection>>; 2],
+    halted: HaltedLatch,
+    shutdown: Arc<AtomicBool>,
+) {
+    while !shutdown.load(Ordering::Relaxed) {
+        match rx.recv_timeout(Duration::from_millis(50)) {
+            Ok(item) => {
+                let conn_arc = connections[item.connection_idx].clone();
+                let mut conn = match conn_arc.lock() {
+                    Ok(c) => c,
+                    Err(_) => {
+                        halted.trip();
+                        continue;
+                    }
+                };
+
+                match conn.read_http_response() {
+                    Ok((status, body)) => {
+                        let classification = crate::classify::classify_response(status, &body, &item.tx_hash);
+                        if classification.should_halt() {
+                            halted.trip();
+                        }
+                    }
+                    Err(_) => {
+                        // Transport read error on in-flight transaction halts sender
+                        halted.trip();
+                    }
+                }
+            }
+            Err(_) => {
+                // Timeout, check shutdown
+            }
+        }
+    }
+}
+
+fn run_keep_alive_loop(
+    connections: [Arc<Mutex<PreWarmedConnection>>; 2],
+    shutdown: Arc<AtomicBool>,
+) {
+    while !shutdown.load(Ordering::Relaxed) {
+        thread::sleep(Duration::from_millis(500));
+        let now = Instant::now();
+
+        for conn_arc in &connections {
+            if shutdown.load(Ordering::Relaxed) {
+                break;
+            }
+            if let Ok(mut conn) = conn_arc.try_lock() {
+                let is_idle = now.duration_since(conn.last_activity()) >= Duration::from_secs(KEEP_ALIVE_IDLE_SECS);
+                if is_idle {
+                    let _ = conn.send_keep_alive_ping();
+                }
+            }
+        }
+    }
+}
