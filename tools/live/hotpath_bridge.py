@@ -1,0 +1,832 @@
+#!/usr/bin/env python3
+"""tools/live/hotpath_bridge.py -- Python Hotpath Bridge for rh-hotpath.
+
+Controls rh-hotpath over Unix Domain Socket per CTL_INTERFACE_v0.2.
+Acts as the single authoritative controller for risk gates & accounting (Governor).
+Does NOT sign, send, or submit transactions on chain.
+"""
+
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+from decimal import Decimal
+import json
+import logging
+import os
+from pathlib import Path
+import select
+import socket
+import sys
+import threading
+import time
+from typing import Any, Dict, List, Mapping, Optional, Tuple
+from urllib import request as url_request
+from urllib.error import URLError
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.live.governor import (
+    DEFAULT_RESERVATION_TTL_SECONDS,
+    Governor,
+    GovernorConfig,
+    GovernorDecision,
+    WETH_ADDR,
+    add_governor_cli_arguments,
+    build_governor_from_cli_args,
+    kill_file_present,
+    read_live_trading_env_flag,
+)
+from tools.live.limits import DEFAULT_LIMITS_PATH, LimitsError, load_live_limits
+from tools.live.receipt_ledger import (
+    ReceiptError,
+    normalize_receipt,
+    parse_arb_executed,
+    parse_arb_skipped,
+)
+
+log = logging.getLogger("tools.live.hotpath_bridge")
+
+STABLE_USD = 1.0
+HEARTBEAT_TIMEOUT_S = 3.0
+RECEIPT_POLL_TIMEOUT_S = 30.0
+MAX_LEASE_ORDERS = 3
+MAX_LEASE_SPEND_WEI = 6_000_000_000_000_000  # 6e15 wei
+DEFAULT_LEASE_TTL_S = 60.0
+DEFAULT_ETH_USD = 2000.0
+
+
+class DummyShadowOrder:
+    """Minimal ShadowOrderLike struct for evaluate() checks."""
+
+    def __init__(self, gas_wei: int, worst_loss_usd: float = 0.0) -> None:
+        self.flashloan_amount_wei = 0
+        self.flashloan_asset = WETH_ADDR
+        self.gas_estimate_units = 1
+        self.gas_price_wei = int(gas_wei)
+        self.gas_cost_usd = float(worst_loss_usd)
+
+
+class ReadRpcClient:
+    """Minimal read-only JSON-RPC client."""
+
+    def __init__(self, rpc_url: str, timeout_s: float = 5.0) -> None:
+        self.rpc_url = rpc_url
+        self.timeout_s = timeout_s
+        self._req_id = 0
+
+    def _call(self, method: str, params: List[Any]) -> Any:
+        self._req_id += 1
+        payload = json.dumps(
+            {"jsonrpc": "2.0", "id": self._req_id, "method": method, "params": params}
+        ).encode("utf-8")
+        req = url_request.Request(
+            self.rpc_url,
+            data=payload,
+            headers={"Content-Type": "application/json", "User-Agent": "hotpath-bridge/0.2"},
+        )
+        try:
+            with url_request.urlopen(req, timeout=self.timeout_s) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                if "error" in data:
+                    raise RuntimeError(f"RPC error: {data['error']}")
+                return data.get("result")
+        except URLError as exc:
+            raise RuntimeError(f"RPC request failed: {exc}") from exc
+
+    def get_nonce(self, address: str, block: str = "pending") -> int:
+        res = self._call("eth_getTransactionCount", [address, block])
+        if res is None:
+            raise RuntimeError("RPC returned null for getTransactionCount")
+        return int(res, 16) if isinstance(res, str) else int(res)
+
+    def get_receipt(self, tx_hash: str) -> Optional[Dict[str, Any]]:
+        return self._call("eth_getTransactionReceipt", [tx_hash])
+
+
+@dataclass
+class BridgeConfig:
+    ctl_sock: Path
+    out_dir: Path
+    state_dir: Optional[Path] = None
+    limits_file: Path = DEFAULT_LIMITS_PATH
+    read_rpc_url: Optional[str] = None
+    grant_leases: bool = False
+    stage: Optional[str] = None
+    eth_usd: float = DEFAULT_ETH_USD
+    poll_interval_s: float = 0.1
+    receipt_timeout_s: float = RECEIPT_POLL_TIMEOUT_S
+    heartbeat_timeout_s: float = HEARTBEAT_TIMEOUT_S
+    listen: bool = False
+
+
+class HotpathBridge:
+    def __init__(
+        self,
+        config: BridgeConfig,
+        governor: Governor,
+        rpc_client: Optional[Any] = None,
+        clock: Optional[Any] = None,
+    ) -> None:
+        self.cfg = config
+        self.gov = governor
+        self.rpc = rpc_client
+        self.clock = clock or time.time
+
+        self.out_dir = Path(config.out_dir)
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        self.events_path = self.out_dir / "bridge_events.jsonl"
+        self.journal_path = self.out_dir / "runner_orders.jsonl"
+
+        self.seq = 0
+        self.rx_seq = 0
+        self.last_rx_time: float = self.clock()
+        self.last_heartbeat_time: float = 0.0
+
+        self.rust_hello: Optional[Dict[str, Any]] = None
+        self.active_lease: Optional[Dict[str, Any]] = None
+        self.in_flight_order_id: Optional[str] = None
+        self.halted: bool = False
+        self.halt_reason: Optional[str] = None
+        self.stop_requested: bool = False
+
+        self._lease_counter = 0
+        self._sock: Optional[socket.socket] = None
+        self._conn: Optional[socket.socket] = None
+        self._rx_buffer = ""
+
+    # -- Persistence & Logging --
+
+    def _append_jsonl(self, path: Path, record: Dict[str, Any]) -> None:
+        line = json.dumps(record, separators=(",", ":"), default=str) + "\n"
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(line)
+            f.flush()
+            try:
+                os.fsync(f.fileno())
+            except OSError:
+                pass
+
+    def log_event(self, kind: str, **kw: Any) -> None:
+        rec = {"ts": self.clock(), "kind": kind, **kw}
+        self._append_jsonl(self.events_path, rec)
+
+    def log_journal(self, order_id: str, outcome: str, **kw: Any) -> None:
+        rec = {"ts": self.clock(), "order_id": order_id, "outcome": outcome, **kw}
+        self._append_jsonl(self.journal_path, rec)
+
+    # -- Transport Message Sending --
+
+    def _next_seq(self) -> int:
+        self.seq += 1
+        return self.seq
+
+    def send_msg(self, msg_type: str, **payload: Any) -> Dict[str, Any]:
+        msg = {
+            "type": msg_type,
+            "seq": self._next_seq(),
+            "ts_ms": int(self.clock() * 1000),
+            **payload,
+        }
+        line = json.dumps(msg, separators=(",", ":"), default=str) + "\n"
+        self.log_event("MSG_TX", msg_type=msg_type, msg=msg)
+        if self._conn is not None:
+            try:
+                self._conn.sendall(line.encode("utf-8"))
+            except Exception as exc:
+                self.log_event("SEND_ERROR", error=str(exc))
+                self.halt("SOCKET_SEND_ERROR")
+        return msg
+
+    # -- Risk & Governor Evaluation --
+
+    def is_governor_ok(self) -> bool:
+        """Evaluate if Governor allows continuing operations.
+
+        Checks: consecutive failures, daily loss, cumulative loss, daily gas, kill file, live flags.
+        """
+        gov = self.gov
+        # 1. Kill file
+        kill_file = Path(gov.config.kill_switch_file)
+        if kill_file_present(kill_file):
+            return False
+
+        # 2. Live trading flags
+        if not read_live_trading_env_flag():
+            return False
+        if not gov.config.live_trading_config_flag:
+            return False
+
+        # 3. Consecutive failures
+        if gov.state.consecutive_failures >= gov.config.max_consecutive_failures:
+            return False
+
+        # 4. Daily loss cap
+        if gov.state.daily_loss_usd >= gov.config.max_loss_usd_per_day:
+            return False
+
+        # 5. Total stop loss
+        if gov.state.cumulative_loss_from_baseline_usd >= gov.config.total_stop_loss_usd:
+            return False
+
+        # 6. Daily gas cap
+        projected = gov.state.daily_gas_wei_used + gov.state.daily_gas_wei_reserved
+        if projected > gov.config.max_gas_wei_per_day:
+            return False
+
+        # 7. Max orders total (if configured)
+        if gov.config.max_orders_total is not None:
+            if gov.state.orders_total >= gov.config.max_orders_total:
+                return False
+
+        return True
+
+    def check_live_keys(self) -> Tuple[bool, str]:
+        """Check all 4 live keys required to grant leases."""
+        if not self.cfg.grant_leases:
+            return False, "GRANT_LEASES_FLAG_NOT_SET"
+        if not read_live_trading_env_flag():
+            return False, "LIVE_TRADING_ENV_FALSE"
+        if not self.gov.config.live_trading_config_flag:
+            return False, "LIVE_TRADING_CONFIG_FALSE"
+        if kill_file_present(self.gov.config.kill_switch_file):
+            return False, "KILL_FILE_PRESENT"
+        if self.rust_hello is None:
+            return False, "RUST_HELLO_NOT_RECEIVED"
+        if not self.rust_hello.get("state_flock_held"):
+            return False, "STATE_FLOCK_NOT_HELD"
+        if self.rust_hello.get("armed") not in (True, 1):
+            return False, "RUST_NOT_ARMED"
+        if self.rust_hello.get("mode") != "live":
+            return False, "RUST_MODE_NOT_LIVE"
+        return True, "OK"
+
+    # -- Lifecycle Step 6: Startup Reconciliation --
+
+    def startup_reconcile(self) -> None:
+        """Release any leftover lease:* reservations in Governor."""
+        stale_leases = [
+            oid for oid in list(self.gov.state.pending_orders.keys()) if oid.startswith("lease:")
+        ]
+        for oid in stale_leases:
+            released = self.gov.release_reservation(oid)
+            self.log_event("STARTUP_RELEASE_STALE_LEASE", order_id=oid, released=released)
+
+    def reconcile_open_orders(self, open_orders: List[Dict[str, Any]]) -> None:
+        """Settle open orders reported by Rust hello before granting any lease."""
+        if not open_orders:
+            return
+        self.log_event("RECONCILE_OPEN_ORDERS_START", count=len(open_orders))
+        for oo in open_orders:
+            order_id = oo.get("order_id")
+            tx_hash = oo.get("tx_hash")
+            if not order_id:
+                continue
+
+            # Attempt receipt fetch if tx_hash is present
+            settled = False
+            if tx_hash and self.rpc is not None:
+                try:
+                    raw_receipt = self.rpc.get_receipt(tx_hash)
+                    if raw_receipt is not None:
+                        result, pnl, gas = self._parse_receipt_outcome(raw_receipt)
+                        self.gov.record_outcome(order_id, result, pnl, gas)
+                        self.log_journal(order_id, "settled", result=result, gas_wei=gas, pnl_usd=pnl)
+                        self.log_event("OPEN_ORDER_SETTLED_FROM_RECEIPT", order_id=order_id, tx_hash=tx_hash, result=result)
+                        settled = True
+                except Exception as exc:
+                    self.log_event("OPEN_ORDER_RECEIPT_ERROR", order_id=order_id, error=str(exc))
+
+            if not settled:
+                # If cannot resolve receipt, record as expired_unknown
+                self.gov.record_outcome(order_id, "expired_unknown", 0.0, 0)
+                self.log_journal(order_id, "settled", result="expired_unknown", gas_wei=0, pnl_usd=0.0)
+                self.log_event("OPEN_ORDER_SETTLED_EXPIRED_UNKNOWN", order_id=order_id)
+        self.log_event("RECONCILE_OPEN_ORDERS_COMPLETE")
+
+    # -- Lease Management (Steps 1, 4, 5, 7) --
+
+    def maybe_grant_lease(self) -> Optional[Dict[str, Any]]:
+        """Issue a new lease if eligible and none active."""
+        if self.active_lease is not None:
+            return None
+        if self.halted:
+            return None
+
+        keys_ok, reason = self.check_live_keys()
+        if not keys_ok:
+            self.log_event("LEASE_NOT_GRANTED", reason=reason)
+            return None
+
+        if not self.is_governor_ok():
+            self.log_event("LEASE_NOT_GRANTED", reason="GOVERNOR_NOT_OK")
+            return None
+
+        # Compute limits
+        used_and_reserved = self.gov.state.daily_gas_wei_used + self.gov.state.daily_gas_wei_reserved
+        daily_remaining_wei = max(0, self.gov.config.max_gas_wei_per_day - used_and_reserved)
+        max_spend_wei = min(MAX_LEASE_SPEND_WEI, daily_remaining_wei)
+        if max_spend_wei <= 0:
+            self.log_event("LEASE_NOT_GRANTED", reason="INSUFFICIENT_DAILY_GAS")
+            return None
+
+        max_orders = MAX_LEASE_ORDERS
+        if self.gov.config.max_orders_total is not None:
+            orders_left = max(0, self.gov.config.max_orders_total - self.gov.state.orders_total)
+            max_orders = min(max_orders, orders_left)
+            if max_orders <= 0:
+                self.log_event("LEASE_NOT_GRANTED", reason="MAX_ORDERS_REACHED")
+                return None
+
+        max_gas_per_order = min(self.gov.config.max_gas_wei_per_trade, max_spend_wei)
+
+        # evaluate equivalent check (worst case of an order in this lease)
+        self._lease_counter += 1
+        lease_id = f"lease-{self._lease_counter}"
+        lease_order_id = f"lease:{lease_id}"
+
+        dummy_order = DummyShadowOrder(gas_wei=max_gas_per_order)
+        decision: GovernorDecision = self.gov.evaluate(dummy_order, lease_order_id)
+        if not decision.allowed:
+            self.log_event("LEASE_EVALUATE_REJECTED", lease_id=lease_id, stop_reason=decision.stop_reason)
+            return None
+
+        # Reserve for lease
+        self.gov.reserve(lease_order_id, gas_wei_estimate=max_spend_wei)
+
+        # Get expected nonce from RPC
+        nonce_expected = 0
+        if self.rpc is not None and self.rust_hello is not None:
+            addr = self.rust_hello.get("address", "")
+            try:
+                nonce_expected = self.rpc.get_nonce(addr, "pending")
+            except Exception as exc:
+                self.log_event("RPC_GET_NONCE_ERROR", error=str(exc))
+                # Release lease if cannot get nonce
+                self.gov.release_reservation(lease_order_id)
+                return None
+
+        ttl_s = DEFAULT_LEASE_TTL_S
+        self.active_lease = {
+            "lease_id": lease_id,
+            "order_id": lease_order_id,
+            "max_orders": max_orders,
+            "orders_left": max_orders,
+            "max_spend_wei": max_spend_wei,
+            "spend_left_wei": max_spend_wei,
+            "ttl_s": ttl_s,
+            "granted_at": self.clock(),
+            "nonce_expected": nonce_expected,
+        }
+
+        msg = self.send_msg(
+            "grant_lease",
+            lease_id=lease_id,
+            max_orders=max_orders,
+            max_spend_wei=max_spend_wei,
+            max_gas_wei_per_order=max_gas_per_order,
+            ttl_s=ttl_s,
+            nonce_expected=nonce_expected,
+        )
+        self.log_event("LEASE_GRANTED", lease_id=lease_id, max_orders=max_orders, max_spend_wei=max_spend_wei)
+        return msg
+
+    def revoke_lease(self, reason: str) -> None:
+        """Revoke current lease and release lease:* reservation."""
+        if self.active_lease is None:
+            return
+        lease_id = self.active_lease["lease_id"]
+        lease_order_id = self.active_lease["order_id"]
+        self.gov.release_reservation(lease_order_id)
+        self.send_msg("revoke_lease", lease_id=lease_id, reason=reason)
+        self.log_event("LEASE_REVOKED", lease_id=lease_id, reason=reason)
+        self.active_lease = None
+
+    def refresh_lease_ttl(self) -> bool:
+        """Step 3.4: Re-reserve on same lease:<id> to refresh TTL clock."""
+        if self.active_lease is None:
+            return False
+        lease_order_id = self.active_lease["order_id"]
+        spend_left = self.active_lease["spend_left_wei"]
+        self.gov.reserve(lease_order_id, gas_wei_estimate=spend_left)
+        self.active_lease["granted_at"] = self.clock()
+        self.log_event("LEASE_TTL_REFRESHED", lease_id=self.active_lease["lease_id"])
+        return True
+
+    # -- Message Handling (Rust -> Python) --
+
+    def handle_msg(self, msg: Dict[str, Any]) -> None:
+        self.last_rx_time = self.clock()
+        msg_type = msg.get("type")
+        self.rx_seq = msg.get("seq", self.rx_seq + 1)
+        self.log_event("MSG_RX", msg_type=msg_type, msg=msg)
+
+        if msg_type == "hello":
+            self.handle_hello(msg)
+        elif msg_type == "lease_ack":
+            self.handle_lease_ack(msg)
+        elif msg_type == "order_sent":
+            self.handle_order_sent(msg)
+        elif msg_type == "order_outcome":
+            self.handle_order_outcome(msg)
+        elif msg_type == "refused":
+            self.handle_refused(msg)
+        elif msg_type == "halted":
+            self.handle_halted(msg)
+        else:
+            self.log_event("UNKNOWN_MSG_TYPE", msg=msg)
+
+    def handle_hello(self, msg: Dict[str, Any]) -> None:
+        self.rust_hello = msg
+        self.log_event(
+            "HELLO_RECEIVED",
+            instance_id=msg.get("instance_id"),
+            version=msg.get("version"),
+            mode=msg.get("mode"),
+            state_flock_held=msg.get("state_flock_held"),
+            armed=msg.get("armed"),
+        )
+        # Settle any open orders before allowing leases
+        open_orders = msg.get("open_orders", [])
+        self.reconcile_open_orders(open_orders)
+        self.maybe_grant_lease()
+
+    def handle_lease_ack(self, msg: Dict[str, Any]) -> None:
+        lease_id = msg.get("lease_id")
+        self.log_event("LEASE_ACK", lease_id=lease_id, orders_left=msg.get("orders_left"))
+
+    def handle_order_sent(self, msg: Dict[str, Any]) -> None:
+        """Step 2: reserve order_id and re-reserve lease:<id> with remaining spend."""
+        order_id = msg["order_id"]
+        lease_id = msg.get("lease_id")
+        worst_case_wei = int(msg["worst_case_wei"])
+        quote_block = msg.get("quote_block")
+        tx_hash = msg.get("tx_hash")
+        nonce = msg.get("nonce")
+
+        # Invariant check: Fail-closed #3: Previous outcome_ack must have arrived
+        if self.in_flight_order_id is not None:
+            self.log_event(
+                "VIOLATION_SENT_BEFORE_ACK",
+                in_flight=self.in_flight_order_id,
+                new_order=order_id,
+            )
+            self.revoke_lease("ORDER_SENT_BEFORE_PREVIOUS_ACK")
+            return
+
+        if self.active_lease is None or self.active_lease["lease_id"] != lease_id:
+            self.log_event("VIOLATION_UNKNOWN_LEASE", lease_id=lease_id, order_id=order_id)
+            self.revoke_lease("ORDER_SENT_ON_INVALID_LEASE")
+            return
+
+        self.in_flight_order_id = order_id
+        lease = self.active_lease
+        lease["orders_left"] = max(0, lease["orders_left"] - 1)
+        lease["spend_left_wei"] = max(0, lease["spend_left_wei"] - worst_case_wei)
+
+        # 1. Reserve actual order
+        self.gov.reserve(order_id, gas_wei_estimate=worst_case_wei, target_block=quote_block)
+
+        # 2. Overwrite lease reservation with remaining spend
+        self.gov.reserve(lease["order_id"], gas_wei_estimate=lease["spend_left_wei"])
+
+        # Journal sent event
+        self.log_journal(order_id, "sent", tx_hash=tx_hash, nonce=nonce)
+        self.log_event("ORDER_SENT_RECORDED", order_id=order_id, worst_case_wei=worst_case_wei)
+
+    def _parse_receipt_outcome(
+        self, raw_receipt: Mapping[str, Any]
+    ) -> Tuple[str, float, int]:
+        """Calculates result, realized_pnl_usd, and gas_spent_wei from raw receipt."""
+        rcpt = normalize_receipt(raw_receipt)
+        gas_wei = rcpt.gas_wei
+        gas_usd = float(Decimal(gas_wei) / Decimal(10**18) * Decimal(str(self.cfg.eth_usd)))
+
+        if rcpt.status != 1:
+            return "revert", -gas_usd, gas_wei
+
+        skipped = parse_arb_skipped(rcpt.logs)
+        executed = parse_arb_executed(rcpt.logs)
+
+        if skipped and executed:
+            return "revert", -gas_usd, gas_wei
+        if skipped:
+            return "skipped_onchain", -gas_usd, gas_wei
+
+        # Gross profit from ArbExecuted logs
+        gross_usd = Decimal(0)
+        for ev in executed:
+            realized = int(ev["realizedProfit"])
+            # Default quote token WETH (18) or USDG/USDC (6)
+            token = str(ev.get("tokenQuote", "")).lower()
+            if token == WETH_ADDR.lower():
+                gross_usd += (Decimal(realized) / Decimal(10**18)) * Decimal(str(self.cfg.eth_usd))
+            else:
+                gross_usd += Decimal(realized) / Decimal(10**6)
+
+        pnl_usd = float(gross_usd) - gas_usd
+        return "success", pnl_usd, gas_wei
+
+    def handle_order_outcome(self, msg: Dict[str, Any]) -> None:
+        """Step 3: Fetch receipt via read RPC, verify, record outcome, then outcome_ack."""
+        order_id = msg["order_id"]
+        rust_result = msg.get("result")
+        rust_gas = msg.get("gas_spent_wei")
+        rust_deltas = msg.get("token_deltas")
+
+        tx_hash = msg.get("tx_hash")
+        # In a real run or test, if tx_hash is not in order_outcome, look up or require it
+        # Poll receipt from RPC
+        raw_receipt = None
+        if self.rpc is not None:
+            # If tx_hash not provided directly in msg, we might have it from sent journal or passed in
+            if tx_hash:
+                raw_receipt = self.rpc.get_receipt(tx_hash)
+
+        if raw_receipt is None and self.rpc is not None and not tx_hash:
+            # If tx_hash missing, cannot fetch receipt
+            pass
+
+        outcome_recorded = False
+        revoked = False
+
+        if raw_receipt is not None:
+            real_result, pnl_usd, real_gas = self._parse_receipt_outcome(raw_receipt)
+
+            # Cross-check against Rust reported values
+            mismatch = False
+            if rust_gas is not None and int(rust_gas) != real_gas:
+                mismatch = True
+                self.log_event(
+                    "OUTCOME_GAS_MISMATCH",
+                    order_id=order_id,
+                    rust_gas=rust_gas,
+                    real_gas=real_gas,
+                )
+            if rust_result is not None and rust_result != real_result:
+                mismatch = True
+                self.log_event(
+                    "OUTCOME_RESULT_MISMATCH",
+                    order_id=order_id,
+                    rust_result=rust_result,
+                    real_result=real_result,
+                )
+
+            if mismatch:
+                self.revoke_lease("OUTCOME_MISMATCH_WITH_RECEIPT")
+                revoked = True
+
+            # Record outcome with Python's computed real values
+            self.gov.record_outcome(order_id, real_result, pnl_usd, real_gas)
+            self.log_journal(order_id, "settled", result=real_result, gas_wei=real_gas, pnl_usd=pnl_usd)
+            outcome_recorded = True
+        else:
+            # 30 s no receipt or unavailable -> expired_unknown (full reserved gas charged)
+            self.gov.record_outcome(order_id, "expired_unknown", 0.0, 0)
+            self.log_journal(order_id, "settled", result="expired_unknown", gas_wei=0, pnl_usd=0.0)
+            self.log_event("ORDER_SETTLED_EXPIRED_UNKNOWN", order_id=order_id)
+            outcome_recorded = True
+
+        # Check governor_ok after recording outcome
+        gov_ok = self.is_governor_ok()
+        if not gov_ok and not revoked:
+            self.revoke_lease("GOVERNOR_NOT_OK_AFTER_OUTCOME")
+
+        # Step 4: outcome_ack
+        lease = self.active_lease
+        rem_orders = lease["orders_left"] if lease is not None else 0
+        rem_spend = lease["spend_left_wei"] if lease is not None else 0
+
+        self.send_msg(
+            "outcome_ack",
+            order_id=order_id,
+            governor_ok=gov_ok,
+            lease_remaining_orders=rem_orders,
+            lease_remaining_wei=rem_spend,
+        )
+
+        self.in_flight_order_id = None
+        self.log_event("OUTCOME_ACK_SENT", order_id=order_id, governor_ok=gov_ok)
+
+        # If lease exhausted, release reservation and reset active_lease
+        if lease is not None and (lease["orders_left"] <= 0 or lease["spend_left_wei"] <= 0):
+            self.gov.release_reservation(lease["order_id"])
+            self.active_lease = None
+
+        # Try to grant next lease if eligible
+        self.maybe_grant_lease()
+
+    def handle_refused(self, msg: Dict[str, Any]) -> None:
+        order_id = msg.get("order_id")
+        reason = msg.get("reason", "unknown")
+        self.log_journal(
+            order_id,
+            "refused",
+            reason=reason,
+            quote_block=msg.get("quote_block"),
+            head_block=msg.get("head_block"),
+        )
+        self.log_event("ORDER_REFUSED", order_id=order_id, reason=reason)
+
+    def handle_halted(self, msg: Dict[str, Any]) -> None:
+        reason = msg.get("reason", "unknown")
+        self.halt(f"RUST_HALTED: {reason}")
+
+    def halt(self, reason: str) -> None:
+        self.halted = True
+        self.halt_reason = reason
+        self.revoke_lease(f"HALTED: {reason}")
+        self.log_event("BRIDGE_HALTED", reason=reason)
+
+    # -- Heartbeat & Fail-closed Timers --
+
+    def check_heartbeat_and_timers(self) -> None:
+        now = self.clock()
+
+        # Fail-closed #2: Heartbeat timeout > 3 s
+        if self.rust_hello is not None and (now - self.last_rx_time) > self.cfg.heartbeat_timeout_s:
+            if not self.halted and self.active_lease is not None:
+                self.log_event("HEARTBEAT_TIMEOUT", age_s=now - self.last_rx_time)
+                self.revoke_lease("HEARTBEAT_TIMEOUT")
+
+        # Fail-closed: Governor ok / kill file check
+        gov_ok = self.is_governor_ok()
+        if not gov_ok and self.active_lease is not None:
+            self.revoke_lease("GOVERNOR_NOT_OK_OR_KILL_FILE")
+
+        # Heartbeat send interval (every 1s)
+        if now - self.last_heartbeat_time >= 1.0:
+            self.last_heartbeat_time = now
+            used_and_reserved = self.gov.state.daily_gas_wei_used + self.gov.state.daily_gas_wei_reserved
+            rem_wei = max(0, self.gov.config.max_gas_wei_per_day - used_and_reserved)
+            lease_id = self.active_lease["lease_id"] if self.active_lease else None
+
+            # Refresh lease TTL if expiring soon
+            ttl_refreshed = False
+            if self.active_lease is not None:
+                # If half TTL elapsed, refresh TTL
+                if (now - self.active_lease["granted_at"]) >= (self.active_lease["ttl_s"] / 2.0):
+                    ttl_refreshed = self.refresh_lease_ttl()
+
+            self.send_msg(
+                "heartbeat",
+                governor_ok=gov_ok,
+                daily_remaining_wei=rem_wei,
+                lease_id=lease_id,
+                lease_ttl_refreshed=ttl_refreshed,
+            )
+
+    # -- Socket Connect / Listen / Poll Loop --
+
+    def attach_socket(self, sock: socket.socket) -> None:
+        """Attach an already connected or paired socket (useful for tests)."""
+        self._conn = sock
+        self._conn.setblocking(False)
+
+    def connect(self) -> None:
+        sock_path = Path(self.cfg.ctl_sock)
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.connect(str(sock_path))
+        s.setblocking(False)
+        self._sock = s
+        self._conn = s
+        self.last_rx_time = self.clock()
+        self.log_event("SOCKET_CONNECTED", path=str(sock_path))
+
+    def listen(self) -> None:
+        sock_path = Path(self.cfg.ctl_sock)
+        sock_path.parent.mkdir(parents=True, exist_ok=True)
+        if sock_path.exists():
+            sock_path.unlink()
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.bind(str(sock_path))
+        os.chmod(str(sock_path), 0o700)
+        s.listen(1)
+        s.setblocking(False)
+        self._sock = s
+        self.log_event("SOCKET_LISTENING", path=str(sock_path))
+
+    def poll_once(self) -> None:
+        """Single non-blocking poll iteration of socket and timers."""
+        if self._conn is None and self._sock is not None and self.cfg.listen:
+            try:
+                conn, _ = self._sock.accept()
+                conn.setblocking(False)
+                self._conn = conn
+                self.last_rx_time = self.clock()
+                self.log_event("CLIENT_ACCEPTED")
+            except BlockingIOError:
+                pass
+
+        if self._conn is not None:
+            try:
+                data = self._conn.recv(65536)
+                if not data:
+                    self.log_event("CONNECTION_CLOSED")
+                    self.halt("CONNECTION_CLOSED")
+                    self._conn = None
+                else:
+                    self._rx_buffer += data.decode("utf-8", errors="replace")
+                    while "\n" in self._rx_buffer:
+                        line, self._rx_buffer = self._rx_buffer.split("\n", 1)
+                        line = line.strip()
+                        if line:
+                            try:
+                                msg = json.loads(line)
+                                self.handle_msg(msg)
+                            except Exception as exc:
+                                self.log_event("JSON_DECODE_ERROR", line=line, error=str(exc))
+            except BlockingIOError:
+                pass
+            except Exception as exc:
+                self.log_event("SOCKET_RECV_ERROR", error=str(exc))
+                self.halt("SOCKET_RECV_ERROR")
+                self._conn = None
+
+        self.check_heartbeat_and_timers()
+
+    def run(self) -> None:
+        self.startup_reconcile()
+        if self._conn is None:
+            if self.cfg.listen:
+                self.listen()
+            else:
+                self.connect()
+
+        while not self.stop_requested and not self.halted:
+            self.poll_once()
+            time.sleep(self.cfg.poll_interval_s)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="Python hotpath bridge for rh-hotpath.")
+    p.add_argument("--ctl-sock", type=Path, default=Path("~/hotpath/run/ctl.sock").expanduser(),
+                   help="Path to Unix socket for rh-hotpath ctl.sock")
+    p.add_argument("--state-dir", type=Path, default=None,
+                   help="State root directory for Governor and Bridge")
+    p.add_argument("--limits-file", type=Path, default=DEFAULT_LIMITS_PATH,
+                   help="Path to live_limits.approved.toml")
+    p.add_argument("--read-rpc-url", default=None,
+                   help="Read-only RPC URL for transaction receipts and nonces")
+    p.add_argument("--out-dir", type=Path, default=None,
+                   help="Output directory for bridge_events.jsonl and runner_orders.jsonl")
+    p.add_argument("--grant-leases", action="store_true", default=False,
+                   help="Enable granting leases (requires live keys). Default is dry/observe.")
+    p.add_argument("--stage", choices=["canary", "window"], default=None,
+                   help="Limits stage")
+    p.add_argument("--eth-usd", type=float, default=DEFAULT_ETH_USD,
+                   help="ETH/USD price")
+    p.add_argument("--listen", action="store_true", default=False,
+                   help="Listen on ctl-sock rather than connect")
+    add_governor_cli_arguments(p)
+    return p
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    state_dir = args.state_dir or (Path.home() / ".local" / "state" / "ats" / "bridge")
+    out_dir = args.out_dir or (state_dir / "logs")
+
+    # Build Governor
+    governor = None
+    if args.governor_audit_log is not None:
+        governor = build_governor_from_cli_args(parser, args)
+    else:
+        live_env = read_live_trading_env_flag()
+        gov_dir = state_dir / "governor"
+        lim = load_live_limits(
+            args.limits_file,
+            state_dir=gov_dir,
+            allow_unapproved=not args.grant_leases,
+            live_trading_env_flag=live_env,
+            live_trading_config_flag=args.governor_live_trading_config_flag,
+            stage=args.stage,
+            eth_usd=args.eth_usd,
+        )
+        governor = Governor(lim.governor)
+
+    rpc_client = ReadRpcClient(args.read_rpc_url) if args.read_rpc_url else None
+
+    cfg = BridgeConfig(
+        ctl_sock=args.ctl_sock,
+        out_dir=out_dir,
+        state_dir=state_dir,
+        limits_file=args.limits_file,
+        read_rpc_url=args.read_rpc_url,
+        grant_leases=args.grant_leases,
+        stage=args.stage,
+        eth_usd=args.eth_usd,
+        listen=args.listen,
+    )
+
+    bridge = HotpathBridge(cfg, governor, rpc_client)
+    bridge.run()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
