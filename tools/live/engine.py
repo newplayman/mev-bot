@@ -540,6 +540,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = p.parse_args(argv)
     validate_prescreen_args(p, args)
     validate_persistence_args(p, args)
+    fastpath_backend = getattr(args, "fastpath", "python")
+    from tools.shadow.fastpath import enable_fastpath
+    try:
+        enable_fastpath(fastpath_backend)
+    except Exception as exc:
+        print(scrub_text(f"[engine] config error: fastpath initialization failed ({fastpath_backend}): {exc}"), file=sys.stderr)
+        return EXIT_CONFIG
     # BEFORE anything is created (a live --first-run writes its marker when the runner is built): the shadow session's own inputs must exist
     missing = [str(f) for f in (args.registry_file, args.liquidity_state_file, args.secrets_file, args.pair_persistence_file) if f is not None and not Path(f).is_file()]
     if missing:
