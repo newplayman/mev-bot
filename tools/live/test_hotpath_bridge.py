@@ -398,12 +398,14 @@ def test_violation_sent_before_ack_revokes_lease(tmp_path: Path, monkeypatch: py
     lease_id = grant["lease_id"]
 
     # Send first order
-    peer.send_order_sent(order_id="o1", lease_id=lease_id, tx_hash="0x1111", worst_case_wei=1000)
+    tx1 = "0x" + "11" * 32
+    tx2 = "0x" + "22" * 32
+    peer.send_order_sent(order_id="o1", lease_id=lease_id, tx_hash=tx1, worst_case_wei=1000)
     bridge.poll_once()
     assert bridge.in_flight_order_id == "o1"
 
     # Second order sent before outcome_ack -> violation!
-    peer.send_order_sent(order_id="o2", lease_id=lease_id, tx_hash="0x2222", worst_case_wei=1000)
+    peer.send_order_sent(order_id="o2", lease_id=lease_id, tx_hash=tx2, worst_case_wei=1000)
     bridge.poll_once()
 
     revokes = [m for m in peer.read_msgs() if m["type"] == "revoke_lease"]
@@ -581,7 +583,7 @@ def test_bridge_restart_reconcile_and_exact_match_with_python_engine(
         mode="live",
         armed=True,
         state_flock_held=True,
-        open_orders=[{"order_id": "unsettled_open_1", "tx_hash": tx_open}],
+        open_orders=[{"order_id": "unsettled_open_1", "tx_hash": tx_open, "nonce": 42}],
     )
     bridge.poll_once()
 
@@ -1143,3 +1145,160 @@ def test_missing_tx_hash_fails_closed_expired_unknown(
     assert bridge.gov.state.daily_gas_wei_used == 80000
     assert bridge.gov.state.expired_unknown_count == 1
     assert "o_notx" not in bridge.gov.state.pending_orders
+
+
+def test_order_sent_missing_or_invalid_nonce_revokes_halts_and_prevents_zero_binding(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Protocol violation: missing/non-int nonce in order_sent must revoke lease, halt, and never write nonce 0."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True)
+    bridge.poll_once()
+    grant = [m for m in peer.read_msgs() if m["type"] == "grant_lease"][0]
+    lease_id = grant["lease_id"]
+
+    # Send order_sent with missing nonce
+    tx_hash = "0x" + "aa" * 32
+    # Bypass FakeRustPeer default nonce by sending raw message
+    peer.send(
+        "order_sent",
+        order_id="bad_nonce_order",
+        lease_id=lease_id,
+        tx_hash=tx_hash,
+        worst_case_wei=200_000_000_000,
+        quote_block=1000,
+        nonce=None,  # Missing nonce
+    )
+    bridge.poll_once()
+
+    # 1. Lease must be revoked and bridge must enter halted state
+    assert bridge.halted is True
+    assert bridge.halt_reason == "PROTOCOL_VIOLATION_MISSING_NONCE"
+    assert bridge.active_lease is None
+
+    revokes = [m for m in peer.read_msgs() if m["type"] == "revoke_lease"]
+    assert len(revokes) == 1
+    assert "PROTOCOL_VIOLATION_MISSING_NONCE" in revokes[0]["reason"]
+
+    # 2. Bridge must NOT write to ledger or Governor with nonce 0
+    assert bridge.ledger.get("bad_nonce_order") is None
+    assert "bad_nonce_order" not in bridge.gov.state.pending_orders
+
+    # 3. Subsequent lease grant must be refused
+    assert bridge.maybe_grant_lease() is None
+
+    # 4. Check bridge_events.jsonl contains halted and violation events
+    events = [json.loads(line) for line in bridge.events_path.read_text().splitlines() if line]
+    violation_events = [e for e in events if e.get("kind") == "PROTOCOL_VIOLATION_MISSING_NONCE"]
+    halt_events = [e for e in events if e.get("kind") == "BRIDGE_HALTED"]
+    assert len(violation_events) == 1
+    assert len(halt_events) == 1
+
+
+def test_startup_unknown_open_order_conservative_cap_and_alert(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Unknown open_order must register with conservative cap (not 50000 wei) and emit alert event; missing config rejects startup."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    cap_spend_wei = 2_000_000_000_000_000  # 2e15
+    cap_gas_wei = 1_500_000_000_000_000    # 1.5e15
+    gov = make_test_governor(tmp_path / "gov", max_gas_wei_per_trade=cap_gas_wei)
+    rpc = FakeRpcClient(nonce=10)
+
+    s_bridge, s_peer = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+    cfg = BridgeConfig(
+        ctl_sock=tmp_path / "ctl.sock",
+        out_dir=tmp_path / "out",
+        state_dir=tmp_path,
+        grant_leases=True,
+        max_spend_wei=cap_spend_wei,
+        max_gas_wei_per_order=cap_gas_wei,
+    )
+    bridge = HotpathBridge(cfg, gov, rpc, clock=MockClock())
+    bridge.attach_socket(s_bridge)
+    peer = FakeRustPeer(s_peer)
+
+    # Unknown open order
+    tx_unk = "0x" + "bb" * 32
+    rpc.set_receipt(tx_unk, status=1, gas_used=30000, effective_gas_price=10**9)
+    peer.send_hello(
+        mode="live",
+        armed=True,
+        state_flock_held=True,
+        open_orders=[{"order_id": "unknown_ord_1", "tx_hash": tx_unk, "nonce": 12}],
+    )
+    bridge.poll_once()
+
+    # Entry must have been registered with conservative cap = max(1.5e15, 2e15) = 2e15 (NOT 50000)
+    entry = bridge.ledger.get("unknown_ord_1")
+    assert entry is not None
+    assert entry["reservation"]["gas_wei_estimate"] == max(cap_spend_wei, cap_gas_wei)
+    assert entry["reservation"]["gas_wei_estimate"] != 50000
+
+    # OPEN_ORDER_UNKNOWN_TO_LEDGER event must be logged
+    events = [json.loads(line) for line in bridge.events_path.read_text().splitlines() if line]
+    unknown_events = [e for e in events if e.get("kind") == "OPEN_ORDER_UNKNOWN_TO_LEDGER"]
+    assert len(unknown_events) == 1
+    assert unknown_events[0]["order_id"] == "unknown_ord_1"
+
+    # Test missing max_spend_wei rejects startup on unknown order
+    s_b2, s_p2 = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+    cfg_bad = BridgeConfig(
+        ctl_sock=tmp_path / "ctl2.sock",
+        out_dir=tmp_path / "out2",
+        state_dir=tmp_path / "state2",
+        grant_leases=True,
+        max_spend_wei=None,  # Missing
+    )
+    gov2 = make_test_governor(tmp_path / "gov2")
+    bridge2 = HotpathBridge(cfg_bad, gov2, rpc, clock=MockClock())
+    bridge2.attach_socket(s_b2)
+    peer2 = FakeRustPeer(s_p2)
+    peer2.send_hello(
+        mode="live",
+        armed=True,
+        state_flock_held=True,
+    )
+    with pytest.raises(RuntimeError, match="max_spend_wei missing from bridge config"):
+        bridge2.reconcile_open_orders([{"order_id": "unk_no_cap", "tx_hash": tx_unk, "nonce": 13}])
+    assert bridge2.halted is True
+    assert bridge2.maybe_grant_lease() is None
+
+
+def test_startup_bind_tx_conflict_halts_and_refuses_lease(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """bind_tx error during startup reconcile must log error, halt, and not issue lease."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
+
+    # 1. Pre-register and bind an existing order with tx_conflicting
+    tx_conflict = "0x" + "cc" * 32
+    bridge.ledger.register_order("existing_ord", gas_wei_estimate=100000, worst_loss_usd=0.1)
+    bridge.ledger.bind_tx("existing_ord", tx_conflict, nonce=50)
+
+    # 2. Rust hello reports a new open_order attempting to bind the same tx_conflict
+    peer.send_hello(
+        mode="live",
+        armed=True,
+        state_flock_held=True,
+        open_orders=[{"order_id": "conflicting_open_ord", "tx_hash": tx_conflict, "nonce": 50}],
+    )
+    bridge.poll_once()
+
+    # 3. Must enter halted state and not issue lease
+    assert bridge.halted is True
+    assert "BIND_TX_FAILED" in (bridge.halt_reason or "")
+    assert bridge.maybe_grant_lease() is None
+
+    msgs = peer.read_msgs()
+    grants = [m for m in msgs if m["type"] == "grant_lease"]
+    assert len(grants) == 0
+
+    events = [json.loads(line) for line in bridge.events_path.read_text().splitlines() if line]
+    bind_err_events = [e for e in events if e.get("kind") == "STARTUP_BIND_TX_ERROR"]
+    assert len(bind_err_events) == 1
+    assert bind_err_events[0]["order_id"] == "conflicting_open_ord"
+

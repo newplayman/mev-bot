@@ -68,3 +68,41 @@
 - **M15 [NEW]**: 恢复 NullGovernor 构造 ReceiptLedger -> KILLED (立即被账本保护与一致性测试捕获)
 - **M16 [NEW]**: 桥接额外重复调用 record_outcome -> KILLED (立即被 spy 计数与 double accounting 捕获)
 - **M17 [NEW]**: order_sent 跳过 bind_tx -> KILLED (回执结算时触发 UNKNOWN_TX_RECEIPT 捕获)
+
+---
+
+## [FIX3] 异常路径 Fail-Closed 强化与消除默认兜底报告
+
+### 1. 核心问题定位与处理
+1. **`order_sent` 与启动对账 nonce 强校验 (主脑审阅 1)**：
+   - `order_sent` 收到缺失或非整数 nonce 时，判定为协议违规：记录 `PROTOCOL_VIOLATION_MISSING_NONCE` 与 `BRIDGE_HALTED` 事件，发送 `revoke_lease` 并进入 halted 状态（停发 lease 直至人工处理），绝不调用 `ledger.register_order` 或 `bind_tx`，绝不以 nonce 0 写入账本或 Governor。
+   - 彻底移除 `bind_tx` 调用处的 `nonce if nonce is not None else 0`，强绑定严格校验通过后的非负整数 nonce。
+   - `reconcile_open_orders` 启动对账中，凡带 `tx_hash` 的订单同样严查 nonce（非空且为非负整数），违规即记录事件并 halt 停机，彻底消除 `oo.get("nonce", 0)` 掩盖。
+2. **未知 open_order 采用保守上限与告警 (主脑审阅 2)**：
+   - 彻底清除 `50000` wei 默认兜底。
+   - 启动对账中账本未知的 open_order，采用保守上限：`max(max_gas_wei_per_order, max_spend_wei)`，其中 `max_spend_wei` 从桥接配置 `self.cfg.max_spend_wei` 读取（CLI 提供 `--max-spend-wei`，默认 `1e15` 对齐 `live_runner`）。
+   - 若桥接配置缺失 `max_spend_wei`（为 None 或 <=0），记录 `RECONCILE_FAILED_MISSING_CONFIG` 并进入 halted，抛出 `RuntimeError` 拒绝启动。
+   - 账本未知订单以保守上限登记并产生告警事件 `OPEN_ORDER_UNKNOWN_TO_LEDGER`。
+3. **启动对账 bind_tx 冲突异常 fail-closed (主脑审阅 3)**：
+   - 彻底移除 `bind_tx` 处的 `except Exception: pass` 吞异常行为。
+   - 捕获异常后记录 `STARTUP_BIND_TX_ERROR` 事件并调用 `halt(f"BIND_TX_FAILED: {exc}")`，停发 lease，保留现场。
+4. **全同类排查与 fail-closed 强化 (主脑审阅 4)**：
+   - `poll_once` 中将 `json.loads` 与 `handle_msg` 解耦，遇到损坏 JSON 记录 `JSON_DECODE_ERROR` 并 halt 停机；遇到未捕获处理异常记录 `MSG_DISPATCH_ERROR` 并 halt 停机。
+   - `reconcile_open_orders` 中查询 receipt 异常记录 `OPEN_ORDER_RECEIPT_ERROR` 并 halt 停机。
+   - `maybe_grant_lease` 中消除 `nonce_expected = 0` 兜底，若缺 RPC 或 hello 缺少 address 则记录 `LEASE_NOT_GRANTED` 并释放预留，不发 lease。
+   - 全文件 `grep 'get("nonce", 0)\|else 0)\|50000\|except Exception:\s*$'` 结果为 `NONE`。
+
+### 2. 变异测试验证
+- 变异体总计 20 个，全数 **KILLED**：
+- M01-M16: KILLED
+- M17: 适配修复目标 pattern -> KILLED
+- **M18 [NEW]**: 缺 nonce 回退 0 -> KILLED
+- **M19 [NEW]**: 未知单 worst=50000 -> KILLED
+- **M20 [NEW]**: 吞掉 bind_tx 异常 -> KILLED
+- Result: 20 mutants, 20 killed; survivors/invalid: none.
+
+### 3. 验证尾部
+1. 全量 pytest: `4106 passed, 11 deselected, 1 xfailed, 4 warnings in 168.71s (0:02:48)`
+2. 单元测试: `19 passed in 0.44s`
+3. 变异测试: `20 mutants, 20 killed; survivors/invalid: none`
+4. 违禁模式 grep: `NONE`

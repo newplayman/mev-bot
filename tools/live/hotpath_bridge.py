@@ -59,7 +59,7 @@ MAX_LEASE_ORDERS = 3
 MAX_LEASE_SPEND_WEI = 6_000_000_000_000_000  # 6e15 wei
 DEFAULT_LEASE_TTL_S = 60.0
 DEFAULT_ETH_USD = 2000.0
-
+DEFAULT_MAX_SPEND_WEI = 10**15  # 1e15 wei, aligns with live_runner default
 
 
 class DummyShadowOrder:
@@ -125,6 +125,8 @@ class BridgeConfig:
     heartbeat_timeout_s: float = HEARTBEAT_TIMEOUT_S
     listen: bool = False
     executor_address: Optional[str] = None
+    max_spend_wei: Optional[int] = DEFAULT_MAX_SPEND_WEI
+    max_gas_wei_per_order: Optional[int] = None
 
 
 class HotpathBridge:
@@ -305,9 +307,20 @@ class HotpathBridge:
 
             # Ensure order is in ledger if historical/unregistered
             if order_id not in self.ledger._entries:
-                worst_wei = 50000
-                if order_id in self.gov.state.pending_orders:
-                    worst_wei = self.gov.state.pending_orders[order_id].get("gas_wei_estimate", 50000)
+                if self.cfg.max_spend_wei is None or self.cfg.max_spend_wei <= 0:
+                    self.log_event("RECONCILE_FAILED_MISSING_CONFIG", reason="MISSING_MAX_SPEND_WEI", order_id=order_id)
+                    self.halt("MISSING_MAX_SPEND_WEI")
+                    raise RuntimeError(f"Cannot reconcile unknown open order {order_id}: max_spend_wei missing from bridge config")
+
+                lease_max_gas = self.cfg.max_gas_wei_per_order or self.gov.config.max_gas_wei_per_trade
+                conservative_cap = max(int(lease_max_gas), int(self.cfg.max_spend_wei))
+
+                if order_id in self.gov.state.pending_orders and self.gov.state.pending_orders[order_id].get("gas_wei_estimate") is not None:
+                    worst_wei = self.gov.state.pending_orders[order_id]["gas_wei_estimate"]
+                else:
+                    self.log_event("OPEN_ORDER_UNKNOWN_TO_LEDGER", order_id=order_id)
+                    worst_wei = conservative_cap
+
                 worst_usd = worst_wei / 1e18 * float(self.cfg.eth_usd)
                 self.ledger.register_order(
                     order_id,
@@ -318,10 +331,17 @@ class HotpathBridge:
             if tx_hash:
                 entry = self.ledger.get(order_id)
                 if entry is not None and entry.get("tx_hash") is None:
+                    nonce = oo.get("nonce")
+                    if nonce is None or type(nonce) is not int or nonce < 0:
+                        self.log_event("PROTOCOL_VIOLATION_MISSING_NONCE", order_id=order_id, nonce=nonce)
+                        self.halt("PROTOCOL_VIOLATION_MISSING_NONCE")
+                        return
                     try:
-                        self.ledger.bind_tx(order_id, tx_hash, oo.get("nonce", 0))
-                    except Exception:
-                        pass
+                        self.ledger.bind_tx(order_id, tx_hash, nonce)
+                    except Exception as exc:
+                        self.log_event("STARTUP_BIND_TX_ERROR", order_id=order_id, tx_hash=tx_hash, error=str(exc))
+                        self.halt(f"BIND_TX_FAILED: {exc}")
+                        return
 
             # Attempt receipt fetch if tx_hash is present
             settled = False
@@ -335,6 +355,8 @@ class HotpathBridge:
                         settled = True
                 except Exception as exc:
                     self.log_event("OPEN_ORDER_RECEIPT_ERROR", order_id=order_id, error=str(exc))
+                    self.halt(f"OPEN_ORDER_RECEIPT_ERROR: {exc}")
+                    return
 
             if not settled:
                 # Settle as expired_unknown via ledger
@@ -394,16 +416,19 @@ class HotpathBridge:
         self.gov.reserve(lease_order_id, gas_wei_estimate=max_spend_wei)
 
         # Get expected nonce from RPC
-        nonce_expected = 0
-        if self.rpc is not None and self.rust_hello is not None:
-            addr = self.rust_hello.get("address", "")
-            try:
-                nonce_expected = self.rpc.get_nonce(addr, "pending")
-            except Exception as exc:
-                self.log_event("RPC_GET_NONCE_ERROR", error=str(exc))
-                # Release lease if cannot get nonce
-                self.gov.release_reservation(lease_order_id)
-                return None
+        if self.rpc is None or self.rust_hello is None or not self.rust_hello.get("address"):
+            self.log_event("LEASE_NOT_GRANTED", reason="RPC_OR_ADDRESS_MISSING")
+            self.gov.release_reservation(lease_order_id)
+            return None
+
+        addr = self.rust_hello["address"]
+        try:
+            nonce_expected = self.rpc.get_nonce(addr, "pending")
+        except Exception as exc:
+            self.log_event("RPC_GET_NONCE_ERROR", error=str(exc))
+            # Release lease if cannot get nonce
+            self.gov.release_reservation(lease_order_id)
+            return None
 
         ttl_s = DEFAULT_LEASE_TTL_S
         self.active_lease = {
@@ -522,6 +547,12 @@ class HotpathBridge:
             self.revoke_lease("ORDER_SENT_ON_INVALID_LEASE")
             return
 
+        # Fail-closed: nonce is required for order_sent
+        if nonce is None or type(nonce) is not int or nonce < 0:
+            self.log_event("PROTOCOL_VIOLATION_MISSING_NONCE", order_id=order_id, nonce=nonce)
+            self.halt("PROTOCOL_VIOLATION_MISSING_NONCE")
+            return
+
         self.in_flight_order_id = order_id
         lease = self.active_lease
         lease["orders_left"] = max(0, lease["orders_left"] - 1)
@@ -547,7 +578,7 @@ class HotpathBridge:
 
         # 2. Bind tx in ledger if tx_hash is present
         if tx_hash:
-            self.ledger.bind_tx(order_id, tx_hash, nonce if nonce is not None else 0)
+            self.ledger.bind_tx(order_id, tx_hash, nonce)
 
         # 3. Overwrite lease reservation with remaining spend
         self.gov.reserve(lease["order_id"], gas_wei_estimate=lease["spend_left_wei"])
@@ -764,9 +795,15 @@ class HotpathBridge:
                         if line:
                             try:
                                 msg = json.loads(line)
-                                self.handle_msg(msg)
                             except Exception as exc:
                                 self.log_event("JSON_DECODE_ERROR", line=line, error=str(exc))
+                                self.halt(f"JSON_DECODE_ERROR: {exc}")
+                                continue
+                            try:
+                                self.handle_msg(msg)
+                            except Exception as exc:
+                                self.log_event("MSG_DISPATCH_ERROR", line=line, error=str(exc))
+                                self.halt(f"MSG_DISPATCH_ERROR: {exc}")
             except BlockingIOError:
                 pass
             except Exception as exc:
@@ -811,6 +848,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Listen on ctl-sock rather than connect")
     p.add_argument("--executor-address", default=None,
                    help="ArbExecutor contract address for receipt log parsing")
+    p.add_argument("--max-spend-wei", type=int, default=DEFAULT_MAX_SPEND_WEI,
+                   help="Maximum spend limit in wei (aligns with live_runner)")
+    p.add_argument("--max-gas-wei-per-order", type=int, default=None,
+                   help="Maximum gas wei per order for lease")
     add_governor_cli_arguments(p)
     return p
 
@@ -853,6 +894,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         eth_usd=args.eth_usd,
         listen=args.listen,
         executor_address=args.executor_address,
+        max_spend_wei=args.max_spend_wei,
+        max_gas_wei_per_order=args.max_gas_wei_per_order,
     )
 
     bridge = HotpathBridge(cfg, governor, rpc_client)

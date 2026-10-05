@@ -146,9 +146,30 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "M17",
         BRIDGE_FILE,
-        "        # 2. Bind tx in ledger if tx_hash is present\n        if tx_hash:\n            self.ledger.bind_tx(order_id, tx_hash, nonce if nonce is not None else 0)",
+        "        # 2. Bind tx in ledger if tx_hash is present\n        if tx_hash:\n            self.ledger.bind_tx(order_id, tx_hash, nonce)",
         "        # 2. Bind tx in ledger if tx_hash is present\n        if tx_hash:\n            pass",
         "tx tracking: order_sent skips binding tx_hash and nonce into ledger",
+    ),
+    (
+        "M18",
+        BRIDGE_FILE,
+        "        # Fail-closed: nonce is required for order_sent\n        if nonce is None or type(nonce) is not int or nonce < 0:\n            self.log_event(\"PROTOCOL_VIOLATION_MISSING_NONCE\", order_id=order_id, nonce=nonce)\n            self.halt(\"PROTOCOL_VIOLATION_MISSING_NONCE\")\n            return",
+        "        # Fail-closed: nonce is required for order_sent\n        if nonce is None or type(nonce) is not int or nonce < 0:\n            nonce = 0",
+        "missing nonce: order_sent falls back to nonce 0 instead of fail-closed halt",
+    ),
+    (
+        "M19",
+        BRIDGE_FILE,
+        "                if order_id in self.gov.state.pending_orders and self.gov.state.pending_orders[order_id].get(\"gas_wei_estimate\") is not None:\n                    worst_wei = self.gov.state.pending_orders[order_id][\"gas_wei_estimate\"]\n                else:\n                    self.log_event(\"OPEN_ORDER_UNKNOWN_TO_LEDGER\", order_id=order_id)\n                    worst_wei = conservative_cap",
+        "                if order_id in self.gov.state.pending_orders and self.gov.state.pending_orders[order_id].get(\"gas_wei_estimate\") is not None:\n                    worst_wei = self.gov.state.pending_orders[order_id][\"gas_wei_estimate\"]\n                else:\n                    self.log_event(\"OPEN_ORDER_UNKNOWN_TO_LEDGER\", order_id=order_id)\n                    worst_wei = 50000",
+        "accounting: unknown open order registered with 50000 wei instead of conservative cap",
+    ),
+    (
+        "M20",
+        BRIDGE_FILE,
+        "                    try:\n                        self.ledger.bind_tx(order_id, tx_hash, nonce)\n                    except Exception as exc:\n                        self.log_event(\"STARTUP_BIND_TX_ERROR\", order_id=order_id, tx_hash=tx_hash, error=str(exc))\n                        self.halt(f\"BIND_TX_FAILED: {exc}\")\n                        return",
+        "                    try:\n                        self.ledger.bind_tx(order_id, tx_hash, nonce)\n                    except Exception:\n                        pass",
+        "startup reconcile: swallows bind_tx exception instead of halting",
     ),
 ]
 
