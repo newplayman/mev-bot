@@ -1,6 +1,9 @@
+#![allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub mod compare;
 pub mod config;
 pub mod loader;
 pub mod replay;
 pub mod report;
+pub mod rpc;
 pub mod types;
+pub mod window;
