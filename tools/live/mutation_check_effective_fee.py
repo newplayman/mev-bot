@@ -135,6 +135,134 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         'if False and cfg.v2_guard_residual_cap == "on" and cfg.v2_guard_band != "profit_band":\n        problems.append("--v2-guard-residual-cap on requires --v2-guard-band profit_band")',
         "EF13: runner does not validate that v2_guard_residual_cap requires profit_band",
     ),
+    # R1: residual ignores gas term
+    (
+        "R1",
+        LIVE_PLAN,
+        "residual_raw = _dec(est_gross_raw) - _dec(min_profit_raw) - gas_cost_raw",
+        "residual_raw = _dec(est_gross_raw) - _dec(min_profit_raw)",
+        "R1: residual ignores gas term",
+    ),
+    # R2: residual bps *1000 (unit)
+    (
+        "R2",
+        LIVE_PLAN,
+        "residual_bps = float((residual_raw / _dec(amount_in)) * Decimal(10000))",
+        "residual_bps = float((residual_raw / _dec(amount_in)) * Decimal(1000))",
+        "R2: residual bps *1000 (unit)",
+    ),
+    # R3: runner pre-send guard re-derive drops residual cap
+    (
+        "R3",
+        RUNNER,
+        "max_excess_bps=max_excess_bps,\n                        residual_cap_bps=residual_cap_bps,",
+        "max_excess_bps=max_excess_bps,\n                        residual_cap_bps=None,",
+        "R3: runner pre-send guard re-derive drops residual cap",
+    ),
+    # R4: quote margin sign negative (optimistic)
+    (
+        "R4",
+        LOCAL_QUOTE,
+        'fee_pips += int(getattr(window, "onchain_fee_margin_pips", 0))',
+        'fee_pips -= int(getattr(window, "onchain_fee_margin_pips", 0))',
+        "R4: quote margin sign negative (optimistic)",
+    ),
+    # R5: _leg_fee_fraction margin sign negative
+    (
+        "R5",
+        LOCAL_QUOTE,
+        "(int(onchain_fee) + margin)",
+        "(int(onchain_fee) - margin)",
+        "R5: _leg_fee_fraction margin sign negative",
+    ),
+    # R6: detection margin sign negative
+    (
+        "R6",
+        PIPELINE,
+        "fee_a_bps += self.config.v3_onchain_fee_margin_pips / 100.0",
+        "fee_a_bps -= self.config.v3_onchain_fee_margin_pips / 100.0",
+        "R6: detection margin sign negative",
+    ),
+    # R7: detection-layer effective fee block disabled
+    (
+        "R7",
+        PIPELINE,
+        'if self.config.effective_fee_hurdle == "on":\n            from tools.shadow.local_quote import v4_effective_fee_pips',
+        'if False:\n            from tools.shadow.local_quote import v4_effective_fee_pips',
+        "R7: detection-layer effective fee block disabled",
+    ),
+    # R8: detection V4 zero_for_one flipped
+    (
+        "R8",
+        PIPELINE,
+        "v4_effective_fee_pips(meta, state, win, zero_for_one=True)",
+        "v4_effective_fee_pips(meta, state, win, zero_for_one=False)",
+        "R8: detection V4 zero_for_one flipped",
+    ),
+    # R9: V2 reserves box ignores residual cap
+    (
+        "R9",
+        RANGE_GUARD,
+        '            d_a = min(d_a, d_res_cap)\n        # Defensive absolute cap: a <= 0.10\n',
+        '            pass\n        # Defensive absolute cap: a <= 0.10\n',
+        "R9: V2 reserves box ignores residual cap",
+    ),
+    # R10: min_effective_excess boundary < -> <=
+    (
+        "R10",
+        LIVE_PLAN,
+        "float(excess_bps) < float(cfg.min_effective_excess_bps)",
+        "float(excess_bps) <= float(cfg.min_effective_excess_bps)",
+        "R10: min_effective_excess boundary < -> <=",
+    ),
+    # R11: gas->raw ignores quote_token_usd
+    (
+        "R11",
+        LIVE_PLAN,
+        'gas_cost_raw = (_dec(breakdown["gas_cost_usd_est"]) / _dec(quote_usd) * (Decimal(10) ** decimals))',
+        'gas_cost_raw = (_dec(breakdown["gas_cost_usd_est"]) * (Decimal(10) ** decimals))',
+        "R11: gas->raw ignores quote_token_usd",
+    ),
+    # R12: gas->raw hardcodes 6 decimals
+    (
+        "R12",
+        LIVE_PLAN,
+        '* (Decimal(10) ** decimals))\n    residual_raw',
+        '* (Decimal(10) ** 6))\n    residual_raw',
+        "R12: gas->raw hardcodes 6 decimals",
+    ),
+    # R14: pipeline effective hurdle falls back on single-leg None (and)->(or)
+    (
+        "R14",
+        PIPELINE,
+        "if q_f1 is not None and q_f2 is not None:",
+        "if q_f1 is not None or q_f2 is not None:",
+        "R14: pipeline effective hurdle falls back on single-leg None (and)->(or)",
+    ),
+    # R15: margin set on window only if >1 (install margin dropped)
+    (
+        "R15",
+        PIPELINE,
+        "win.onchain_fee_margin_pips = self.config.v3_onchain_fee_margin_pips",
+        "win.onchain_fee_margin_pips = 0",
+        "R15: margin set on window only if >1 (install margin dropped)",
+    ),
+    # R16: live_plan residual cap applies only to V3 (cap none passed into build)
+    (
+        "R16",
+        LIVE_PLAN,
+        '                residual_cap_bps=residual_cap_bps,\n            )\n        except Exception as exc:\n            return _reject(PLAN_V2_GUARD_UNAVAILABLE',
+        '                residual_cap_bps=None,\n            )\n        except Exception as exc:\n            return _reject(PLAN_V2_GUARD_UNAVAILABLE',
+        "R16: live_plan residual cap applies only to V3 (cap none passed into build)",
+    ),
+    # R17: v4 detection mismatch: V3 detection margin added to non-venue pools removed
+    (
+        "R17",
+        PIPELINE,
+        "fee_pips = win.onchain_fee_pips + self.config.v3_onchain_fee_margin_pips",
+        "fee_pips = win.onchain_fee_pips",
+        "R17: v4 detection mismatch: V3 detection margin added to non-venue pools removed",
+    ),
 ]
 
 

@@ -1335,6 +1335,7 @@ class PipelineStats:
     eager_bootstrap_pools_completed: int = 0
     local2_partial_grid_interior_trusted: int = 0
     fee_hurdle_mismatch: int = 0
+    fee_hurdle_fallback_registry: int = 0
     orders_dropped_min_effective_excess: int = 0
 
 
@@ -2596,6 +2597,7 @@ class SignalPipeline:
         stats_dict.pop("market_refs_nonpositive_gas_price", None)
         if self.config.effective_fee_hurdle == "off":
             stats_dict.pop("fee_hurdle_mismatch", None)
+            stats_dict.pop("fee_hurdle_fallback_registry", None)
         if self.config.min_effective_excess_bps <= 0:
             stats_dict.pop("orders_dropped_min_effective_excess", None)
         summary = {
@@ -2676,6 +2678,7 @@ class SignalPipeline:
         if self.config.effective_fee_hurdle == "on":
             summary["effective_fee_hurdle"] = "on"
             summary["fee_hurdle_mismatch"] = self.stats.fee_hurdle_mismatch
+            summary["fee_hurdle_fallback_registry"] = self.stats.fee_hurdle_fallback_registry
         if self.config.min_effective_excess_bps > 0:
             summary["min_effective_excess_bps"] = self.config.min_effective_excess_bps
             summary["orders_dropped_min_effective_excess"] = self.stats.orders_dropped_min_effective_excess
@@ -6711,6 +6714,7 @@ class SignalPipeline:
             if q_f1 is not None and q_f2 is not None:
                 effective_hurdle_bps = (float(q_f1) + float(q_f2)) / 100.0
             else:
+                self.stats.fee_hurdle_fallback_registry += 1
                 effective_hurdle_bps = signal.hurdle_bps
             if abs(signal.hurdle_bps - effective_hurdle_bps) > 1e-4:
                 self.stats.fee_hurdle_mismatch += 1
