@@ -84,3 +84,63 @@ Oracle: `f2.oracle.jsonl.gz` (commit `a6ba740`)
 - `logs_in_block`: 10,021 / 10,063
 - `liquidity`: 9,805 / 10,063
 - `log_index`: 9,747 / 10,063
+
+---
+
+## 阶段 1: 修正 Arbitrum 代币地址常量 (WETH / USDG / USDC)
+
+日期: 2026-10-06  
+变更内容: `rh_replay/src/types.rs` 中修正 WETH/USDG/USDC 地址为 Arbitrum 实际地址，解决 WETH/stable 池筛选落空、MarketRefs 无法获取 ETH 价格、tok_quote 倒置导致的伪报错。
+
+### 1. 总体统计
+
+- **Logs Total**: 19,825
+- **Logs Compared**: 19,825
+- **Applied Matches**: 19,825 / 19,825 (100.0%)
+- **Skip Reason Matches**: 8,910 / 8,910 (100.0%)
+- **Fee/Liquidity Events**: 2,072
+- **Signals Detected**: 18,959
+- **Signal Exact Matches**: 16,723 / 19,825 (+174)
+- **Tape Miss Count**: 0
+
+### 2. 差异分类 (Mismatch Categories)
+
+- `STATE_FIELD_MISMATCH`: 562
+- `SIGNAL_COUNT_MISMATCH`: 2,257
+- `GATE_OUTCOME_MISMATCH`: 1,305 (从 2,417 降至 1,305，净减少 1,112 处不匹配)
+- `SIGNAL_FIELD_MISMATCH`: 845 (从 1,019 降至 845，净减少 174 处不匹配)
+
+### 3. Gate Outcome 混淆矩阵 (Oracle 行 vs Rust 列)
+
+总评估信号数 (对齐比较): 4,192  
+- 匹配数: 2,887 (+1,112)  
+- 不匹配数: 1,305 (-1,112)  
+
+| Oracle 判定 \ Rust 判定 | PAIR_PERSISTENCE_LOW | NO_FEASIBLE_SIZE_FOUND:... | below_min_net_profit | signals_skipped_hooked | window_missing | 总计 |
+|---|---|---|---|---|---|---|
+| **PAIR_PERSISTENCE_LOW** | 1,250 | 0 | 41 | 5 | 95 | 1,391 |
+| **PARTIAL_GRID** | 0 | 6 | 0 | 0 | 1 | 7 |
+| **below_min_net_profit** | 130 | 0 | 680 | 124 | 651 | 1,585 |
+| **order** | 0 | 0 | 0 | 0 | 7 | 7 |
+| **signals_skipped_hooked** | 6 | 0 | 102 | 583 | 53 | 744 |
+| **window_missing** | 34 | 0 | 20 | 30 | 374 | 458 |
+| **总计** | 1,420 | 6 | 843 | 742 | 1,181 | 4,192 |
+
+*注: 伪 `MISSING_ETH_PRICE` (783处) 与伪 `signals_skipped_unpriced` (567处) 完全归零。*
+
+### 4. 字段级匹配统计 (Field-level Matches)
+
+#### 预估字段 (Estimate Fields)
+- `ok`: 1,054 / 1,739
+- `reason`: 883 / 1,739
+- `tax_status`: 1,072 / 1,739
+- `tax_cost_usd`: 1,709 / 1,739
+- `amount_in`: 672 / 1,345
+- `direction`: 680 / 1,345
+- `expected_gross_profit`: 409 / 1,345
+- `expected_gross_profit_usd`: 409 / 1,345
+- `expected_net_profit_usd`: 368 / 1,345
+- `partial_grid_reason`: 414 / 1,104
+- `effective_excess`: 0 / 7
+- `residual_guard_status`: 0 / 7
+
