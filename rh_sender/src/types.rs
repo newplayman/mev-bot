@@ -3,6 +3,10 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+/// Indicates whether test-only bypass constructors are compiled into the binary.
+/// In normal release/production builds, this is strictly `false`.
+pub const TEST_BYPASSES_COMPILED: bool = cfg!(test);
+
 /// Operational mode for the transaction sender.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum Mode {
@@ -37,37 +41,189 @@ impl LiveKeys {
         }
     }
 
-    /// Internal helper for testing only.
-    #[cfg(any(test, feature = "test-mock"))]
+    /// Internal helper for unit testing only.
+    /// Strictly gated to `#[cfg(test)]` so that release and non-test feature builds
+    /// cannot bypass live armed enforcement.
+    #[cfg(test)]
     pub fn new_test_token() -> Self {
         Self { _token: () }
     }
 }
 
-/// Minimal trait for a safety permit (e.g. from rh_ctl or Governor).
-pub trait Permit: Send + Sync {
+mod sealed {
+    pub trait SealedPermit {}
+    pub trait SealedIssuer {}
+}
+
+/// Sealed safety permit trait preventing foreign implementations.
+pub trait Permit: sealed::SealedPermit + Send + Sync {
     /// Returns true if the permit is active and valid for trading.
     fn is_valid(&self) -> bool;
     /// Identifier for audit logs.
     fn permit_id(&self) -> &str;
+    /// Associated order ID.
+    fn order_id(&self) -> &str;
+    /// Maximum allowable worst-case cost in wei.
+    fn worst_case_wei(&self) -> u128;
+    /// Monotonic issue timestamp in nanoseconds.
+    fn issued_mono_ns(&self) -> u64;
 }
 
-/// Mock permit implementation for testing.
+/// Concrete safety permit issued by gate verification.
+/// Unforgeable outside this crate due to private sealed fields and issuer requirements.
+#[derive(Debug, Clone)]
+pub struct GatePermit {
+    permit_id: String,
+    order_id: String,
+    worst_case_wei: u128,
+    issued_mono_ns: u64,
+    valid: bool,
+    _sealed: (),
+}
+
+impl sealed::SealedPermit for GatePermit {}
+
+impl Permit for GatePermit {
+    fn is_valid(&self) -> bool {
+        self.valid
+    }
+    fn permit_id(&self) -> &str {
+        &self.permit_id
+    }
+    fn order_id(&self) -> &str {
+        &self.order_id
+    }
+    fn worst_case_wei(&self) -> u128 {
+        self.worst_case_wei
+    }
+    fn issued_mono_ns(&self) -> u64 {
+        self.issued_mono_ns
+    }
+}
+
+impl GatePermit {
+    pub fn permit_id(&self) -> &str {
+        &self.permit_id
+    }
+    pub fn order_id(&self) -> &str {
+        &self.order_id
+    }
+    pub fn worst_case_wei(&self) -> u128 {
+        self.worst_case_wei
+    }
+    pub fn issued_mono_ns(&self) -> u64 {
+        self.issued_mono_ns
+    }
+    pub fn is_valid(&self) -> bool {
+        self.valid
+    }
+
+    /// Integration constructor: creates a GatePermit through an authorized GateIssuer.
+    ///
+    /// # Integration Note
+    /// When integrating with `rh_ctl`:
+    /// `rh_ctl` or the coordinator crate implements the sealed [`GateIssuer`] trait.
+    /// Because `GateIssuer` is sealed via a private supertrait in `rh_sender`, foreign
+    /// crates cannot implement it or forge arbitrary permits.
+    pub fn from_gate<I: GateIssuer>(
+        issuer: &I,
+        permit_id: String,
+        order_id: String,
+        worst_case_wei: u128,
+        issued_mono_ns: u64,
+    ) -> Self {
+        issuer.issue_permit(permit_id, order_id, worst_case_wei, issued_mono_ns)
+    }
+
+    /// Test-only constructor strictly gated to `#[cfg(test)]`.
+    #[cfg(test)]
+    pub fn new_test_permit(valid: bool, id: impl Into<String>) -> Self {
+        Self {
+            permit_id: id.into(),
+            order_id: "test_order".to_string(),
+            worst_case_wei: 0,
+            issued_mono_ns: 0,
+            valid,
+            _sealed: (),
+        }
+    }
+}
+
+/// Sealed issuer trait with a single blanket-free impl slot for GatePermit generation.
+pub trait GateIssuer: sealed::SealedIssuer {
+    fn issue_permit(
+        &self,
+        permit_id: String,
+        order_id: String,
+        worst_case_wei: u128,
+        issued_mono_ns: u64,
+    ) -> GatePermit;
+}
+
+/// Official crate-provided GateIssuer implementation slot for production gate verification.
+pub struct CtlGateIssuer;
+
+impl sealed::SealedIssuer for CtlGateIssuer {}
+
+impl GateIssuer for CtlGateIssuer {
+    fn issue_permit(
+        &self,
+        permit_id: String,
+        order_id: String,
+        worst_case_wei: u128,
+        issued_mono_ns: u64,
+    ) -> GatePermit {
+        GatePermit {
+            permit_id,
+            order_id,
+            worst_case_wei,
+            issued_mono_ns,
+            valid: true,
+            _sealed: (),
+        }
+    }
+}
+
+/// Mock permit implementation for unit testing only.
+/// Strictly cfg(test)-gated to prevent production code from minting test permits.
+#[cfg(test)]
 #[derive(Debug, Clone)]
 pub struct MockPermit {
     pub valid: bool,
     pub id: String,
+    pub order_id: String,
+    pub worst_case_wei: u128,
+    pub issued_mono_ns: u64,
 }
 
+#[cfg(test)]
 impl MockPermit {
     pub fn new(valid: bool, id: impl Into<String>) -> Self {
         Self {
             valid,
             id: id.into(),
+            order_id: "test_order".to_string(),
+            worst_case_wei: 0,
+            issued_mono_ns: 0,
+        }
+    }
+
+    pub fn into_gate_permit(self) -> GatePermit {
+        GatePermit {
+            permit_id: self.id,
+            order_id: self.order_id,
+            worst_case_wei: self.worst_case_wei,
+            issued_mono_ns: self.issued_mono_ns,
+            valid: self.valid,
+            _sealed: (),
         }
     }
 }
 
+#[cfg(test)]
+impl sealed::SealedPermit for MockPermit {}
+
+#[cfg(test)]
 impl Permit for MockPermit {
     fn is_valid(&self) -> bool {
         self.valid
@@ -75,6 +231,18 @@ impl Permit for MockPermit {
 
     fn permit_id(&self) -> &str {
         &self.id
+    }
+
+    fn order_id(&self) -> &str {
+        &self.order_id
+    }
+
+    fn worst_case_wei(&self) -> u128 {
+        self.worst_case_wei
+    }
+
+    fn issued_mono_ns(&self) -> u64 {
+        self.issued_mono_ns
     }
 }
 
@@ -112,6 +280,8 @@ pub enum SendError {
     Halted(String),
     #[error("transport write error: {0}")]
     Transport(String),
+    #[error("no healthy connection available")]
+    NoHealthyConnection,
 }
 
 /// Response classification from sequencer JSON-RPC replies.

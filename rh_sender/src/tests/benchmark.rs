@@ -1,9 +1,6 @@
-//! Performance benchmark measuring send_raw call to write() return latency against mock TLS server.
-
-use rh_sender::mock_server::MockTlsServer;
-use rh_sender::{
-    LiveKeys, Mode, MockPermit, Sender, SenderConfig, SignedRawTx,
-};
+use crate::mock_server::MockTlsServer;
+use crate::types::{GatePermit, LiveKeys, Mode, SignedRawTx};
+use crate::{Sender, SenderConfig};
 use std::time::Duration;
 
 #[test]
@@ -28,7 +25,7 @@ fn test_send_raw_latency_p50_p99_against_mock() {
     // Allow mock server and client to finish warmup
     std::thread::sleep(Duration::from_millis(50));
 
-    let permit = MockPermit::new(true, "permit_bench");
+    let permit = GatePermit::new_test_permit(true, "permit_bench");
     let n_samples = 100usize;
     let mut latencies_us = Vec::with_capacity(n_samples);
 
@@ -78,8 +75,6 @@ fn test_send_raw_latency_p50_p99_against_mock() {
     let sum_us: f64 = latencies_us.iter().sum();
     let mean_us = sum_us / (n_samples as f64);
 
-    // Target PASS thresholds from RUST_HOTPATH_SPEC_CN.md §0:
-    // p50 <= 2000.0 µs (2.0 ms), p99 <= 8000.0 µs (8.0 ms)
     let p50_target_us = 2000.0;
     let p99_target_us = 8000.0;
     let p50_pass = p50_us <= p50_target_us;

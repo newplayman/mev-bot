@@ -22,6 +22,7 @@ pub struct PreWarmedConnection {
     host: String,
     last_activity: Instant,
     connection_idx: usize,
+    healthy: bool,
 }
 
 impl PreWarmedConnection {
@@ -52,6 +53,7 @@ impl PreWarmedConnection {
             host: host.to_string(),
             last_activity: Instant::now(),
             connection_idx,
+            healthy: true,
         };
 
         conn.complete_handshake()?;
@@ -85,19 +87,40 @@ impl PreWarmedConnection {
         self.last_activity
     }
 
+    /// Returns true if the connection is currently healthy and open.
+    pub fn is_healthy(&self) -> bool {
+        self.healthy
+    }
+
+    /// Marks this connection as broken/unhealthy so that maintenance can reconnect.
+    pub fn mark_broken(&mut self) {
+        self.healthy = false;
+    }
+
     /// Zero-allocation write of pre-formatted HTTP/1.1 request bytes.
     pub fn write_http_request(&mut self, request_bytes: &[u8]) -> Result<usize, std::io::Error> {
-        // 1. Push payload into TLS record layer
-        {
-            let mut writer = self.tls.writer();
-            writer.write_all(request_bytes)?;
+        if !self.healthy {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::NotConnected,
+                "connection is marked unhealthy",
+            ));
         }
 
-        // 2. Encrypt and write to socket
-        while self.tls.wants_write() {
-            self.tls.write_tls(&mut self.stream)?;
+        // 1. Push payload into TLS record layer
+        let write_res = (|| {
+            let mut writer = self.tls.writer();
+            writer.write_all(request_bytes)?;
+            while self.tls.wants_write() {
+                self.tls.write_tls(&mut self.stream)?;
+            }
+            self.stream.flush()?;
+            Ok(())
+        })();
+
+        if let Err(e) = write_res {
+            self.healthy = false;
+            return Err(e);
         }
-        self.stream.flush()?;
 
         self.last_activity = Instant::now();
         Ok(request_bytes.len())
@@ -127,6 +150,7 @@ impl PreWarmedConnection {
                 let header_part = match std::str::from_utf8(&self.read_buf[..pos]) {
                     Ok(s) => s,
                     Err(_) => {
+                        self.healthy = false;
                         return Err(std::io::Error::new(
                             std::io::ErrorKind::InvalidData,
                             "invalid HTTP headers utf8",
@@ -134,7 +158,13 @@ impl PreWarmedConnection {
                     }
                 };
 
-                let (status, content_len) = parse_http_headers(header_part)?;
+                let (status, content_len) = match parse_http_headers(header_part) {
+                    Ok(res) => res,
+                    Err(e) => {
+                        self.healthy = false;
+                        return Err(e);
+                    }
+                };
                 let total_needed = pos + content_len;
 
                 if self.read_buf.len() >= total_needed {
@@ -148,18 +178,21 @@ impl PreWarmedConnection {
             // 3. Need more data from socket
             match self.tls.read_tls(&mut self.stream) {
                 Ok(0) => {
+                    self.healthy = false;
                     return Err(std::io::Error::new(
                         std::io::ErrorKind::UnexpectedEof,
                         "connection closed by peer while reading HTTP response",
                     ));
                 }
                 Ok(_) => {
-                    self.tls
-                        .process_new_packets()
-                        .map_err(|e| std::io::Error::other(e.to_string()))?;
+                    if let Err(e) = self.tls.process_new_packets() {
+                        self.healthy = false;
+                        return Err(std::io::Error::other(e.to_string()));
+                    }
                 }
                 Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {
                     if read_start.elapsed() >= timeout {
+                        self.healthy = false;
                         return Err(std::io::Error::new(
                             std::io::ErrorKind::TimedOut,
                             "HTTP response read timed out after 5s",
@@ -167,7 +200,10 @@ impl PreWarmedConnection {
                     }
                     std::thread::sleep(Duration::from_micros(200));
                 }
-                Err(e) => return Err(e),
+                Err(e) => {
+                    self.healthy = false;
+                    return Err(e);
+                }
             }
         }
     }
@@ -182,8 +218,14 @@ impl PreWarmedConnection {
             body.len(),
             body
         );
-        self.write_http_request(req.as_bytes())?;
-        let _ = self.read_http_response()?;
+        if let Err(e) = self.write_http_request(req.as_bytes()) {
+            self.healthy = false;
+            return Err(e);
+        }
+        if let Err(e) = self.read_http_response() {
+            self.healthy = false;
+            return Err(e);
+        }
         Ok(())
     }
 }

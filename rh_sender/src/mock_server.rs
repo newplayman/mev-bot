@@ -8,7 +8,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -30,6 +30,8 @@ struct MockServerShared {
     tx_hash_map: Arc<Mutex<HashMap<String, String>>>,
     shutdown: Arc<AtomicBool>,
     response_mode: Arc<Mutex<MockServerResponse>>,
+    disconnect_clients: Arc<AtomicBool>,
+    close_idle_ms: Arc<AtomicU64>,
 }
 
 /// Offline mock TLS server.
@@ -42,6 +44,8 @@ pub struct MockTlsServer {
     tx_hash_map: Arc<Mutex<HashMap<String, String>>>,
     shutdown: Arc<AtomicBool>,
     response_mode: Arc<Mutex<MockServerResponse>>,
+    disconnect_clients: Arc<AtomicBool>,
+    close_idle_ms: Arc<AtomicU64>,
     _server_thread: Option<JoinHandle<()>>,
 }
 
@@ -89,6 +93,8 @@ impl MockTlsServer {
         let tx_hash_map = Arc::new(Mutex::new(HashMap::new()));
         let shutdown = Arc::new(AtomicBool::new(false));
         let response_mode = Arc::new(Mutex::new(MockServerResponse::EchoHash));
+        let disconnect_clients = Arc::new(AtomicBool::new(false));
+        let close_idle_ms = Arc::new(AtomicU64::new(0));
 
         let shared = MockServerShared {
             server_config,
@@ -98,6 +104,8 @@ impl MockTlsServer {
             tx_hash_map: tx_hash_map.clone(),
             shutdown: shutdown.clone(),
             response_mode: response_mode.clone(),
+            disconnect_clients: disconnect_clients.clone(),
+            close_idle_ms: close_idle_ms.clone(),
         };
 
         let server_thread = {
@@ -138,6 +146,8 @@ impl MockTlsServer {
             tx_hash_map,
             shutdown,
             response_mode,
+            disconnect_clients,
+            close_idle_ms,
             _server_thread: Some(server_thread),
         }
     }
@@ -164,6 +174,14 @@ impl MockTlsServer {
 
     pub fn set_response_mode(&self, mode: MockServerResponse) {
         *self.response_mode.lock().unwrap() = mode;
+    }
+
+    pub fn set_disconnect_clients(&self, disconnect: bool) {
+        self.disconnect_clients.store(disconnect, Ordering::SeqCst);
+    }
+
+    pub fn set_close_on_idle(&self, timeout: Duration) {
+        self.close_idle_ms.store(timeout.as_millis() as u64, Ordering::SeqCst);
     }
 
     pub fn register_tx(&self, raw_bytes: &[u8], tx_hash: &str) {
@@ -225,8 +243,17 @@ fn handle_client(
     // Keep-alive HTTP request loop on this connection
     let mut buf = Vec::with_capacity(16 * 1024);
     let mut chunk = [0u8; 4096];
+    let mut last_activity = std::time::Instant::now();
 
     while !shared.shutdown.load(Ordering::Relaxed) {
+        if shared.disconnect_clients.load(Ordering::Relaxed) {
+            break;
+        }
+        let idle_limit_ms = shared.close_idle_ms.load(Ordering::Relaxed);
+        if idle_limit_ms > 0 && last_activity.elapsed().as_millis() as u64 >= idle_limit_ms {
+            break;
+        }
+
         // Read decrypted application data
         {
             let mut reader = tls.reader();
@@ -315,6 +342,7 @@ fn handle_client(
                     }
                 }
                 let _ = stream.flush();
+                last_activity = std::time::Instant::now();
                 continue;
             }
         }

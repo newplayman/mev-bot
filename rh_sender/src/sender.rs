@@ -2,7 +2,7 @@
 
 use crate::connection::{PreWarmedConnection, KEEP_ALIVE_IDLE_SECS, PREALLOC_BUFFER_SIZE};
 use crate::types::{
-    HaltedLatch, LiveKeys, Mode, Permit, SendError, SendOutcome, SignedRawTx,
+    GatePermit, HaltedLatch, LiveKeys, Mode, SendError, SendOutcome, SignedRawTx,
 };
 use rustls::ClientConfig;
 use std::net::{SocketAddr, ToSocketAddrs};
@@ -65,9 +65,10 @@ pub struct Sender {
     live_keys: Option<LiveKeys>,
     halted: HaltedLatch,
     host: String,
-    connections: [Arc<Mutex<PreWarmedConnection>>; 2],
+    connections: [Arc<Mutex<Option<PreWarmedConnection>>>; 2],
     active_conn_idx: usize,
     req_counter: Arc<AtomicU64>,
+    no_healthy_counter: Arc<AtomicU64>,
     write_buf: Vec<u8>,
     last_built_bytes: Arc<Mutex<Vec<u8>>>,
     in_flight_tx: MpscSender<InFlightTx>,
@@ -104,8 +105,9 @@ impl Sender {
     }
 
     /// Test-only constructor allowing mock TLS server endpoints.
-    /// Gated by cfg(any(test, feature = "test-mock")) and forbidden in release.
-    #[cfg(any(test, feature = "test-mock"))]
+    /// Gated strictly by cfg(test) to prevent non-test feature or release builds
+    /// from building a sender against non-allow-listed endpoints.
+    #[cfg(test)]
     pub fn new_test_mock(
         config: SenderConfig,
         addr: SocketAddr,
@@ -124,18 +126,19 @@ impl Sender {
         // Pre-warm 2 keep-alive TLS connections
         let conn0 = PreWarmedConnection::connect(addr, &config.host, tls_config.clone(), 0)
             .map_err(|e| SenderConfigError::ConnectionFailed(e.to_string()))?;
-        let conn1 = PreWarmedConnection::connect(addr, &config.host, tls_config, 1)
+        let conn1 = PreWarmedConnection::connect(addr, &config.host, tls_config.clone(), 1)
             .map_err(|e| SenderConfigError::ConnectionFailed(e.to_string()))?;
 
         let connections = [
-            Arc::new(Mutex::new(conn0)),
-            Arc::new(Mutex::new(conn1)),
+            Arc::new(Mutex::new(Some(conn0))),
+            Arc::new(Mutex::new(Some(conn1))),
         ];
 
         let halted = HaltedLatch::new();
         let shutdown = Arc::new(AtomicBool::new(false));
         let (in_flight_tx, in_flight_rx) = channel::<InFlightTx>();
         let req_counter = Arc::new(AtomicU64::new(1));
+        let no_healthy_counter = Arc::new(AtomicU64::new(0));
 
         let mut worker_threads = Vec::new();
 
@@ -153,16 +156,26 @@ impl Sender {
             worker_threads.push(handle);
         }
 
-        // Background keep-alive pinger thread (eth_chainId every 15s when idle)
-        if config.enable_keep_alive_pinger {
+        // Background keep-alive maintenance thread (reconnects broken connections OFF hot path, pings idle)
+        {
             let connections = connections.clone();
             let shutdown = shutdown.clone();
+            let host = config.host.clone();
+            let tls_config_clone = tls_config.clone();
+            let enable_pinger = config.enable_keep_alive_pinger;
             let handle = thread::Builder::new()
-                .name("rh-sender-keepalive".to_string())
+                .name("rh-sender-maintenance".to_string())
                 .spawn(move || {
-                    run_keep_alive_loop(connections, shutdown);
+                    run_maintenance_loop(
+                        connections,
+                        addr,
+                        host,
+                        tls_config_clone,
+                        enable_pinger,
+                        shutdown,
+                    );
                 })
-                .expect("failed to spawn keep-alive thread");
+                .expect("failed to spawn maintenance thread");
             worker_threads.push(handle);
         }
 
@@ -174,6 +187,7 @@ impl Sender {
             connections,
             active_conn_idx: 0,
             req_counter,
+            no_healthy_counter,
             write_buf: Vec::with_capacity(PREALLOC_BUFFER_SIZE),
             last_built_bytes: Arc::new(Mutex::new(Vec::new())),
             in_flight_tx,
@@ -194,6 +208,23 @@ impl Sender {
         self.halted.clone()
     }
 
+    /// Test helper to simulate peer disconnections on all active connections.
+    #[cfg(test)]
+    pub fn mark_all_connections_broken_for_test(&self) {
+        for slot in &self.connections {
+            if let Ok(mut guard) = slot.lock()
+                && let Some(ref mut c) = *guard
+            {
+                c.mark_broken();
+            }
+        }
+    }
+
+    /// Count of send_raw refusals due to lack of healthy pre-warmed connections.
+    pub fn no_healthy_connection_count(&self) -> u64 {
+        self.no_healthy_counter.load(Ordering::SeqCst)
+    }
+
     /// Access to the last built request bytes for audit/testing.
     pub fn last_built_request_bytes(&self) -> Vec<u8> {
         self.last_built_bytes.lock().unwrap().clone()
@@ -206,12 +237,13 @@ impl Sender {
     /// - `live` mode: checked inside this function on EVERY call:
     ///   mode == live, explicit LiveKeys token, CLI confirmation flag, Permit object.
     /// - Unexpected response or halted state rejects immediately.
-    /// - Never retries a send automatically.
+    /// - NEVER reconnects inline and NEVER retries a send automatically.
+    /// - If no healthy connection exists, refuses with `NoHealthyConnection` (counted).
     pub fn send_raw(
         &mut self,
         tx: &SignedRawTx,
         live_keys: Option<&LiveKeys>,
-        permit: &dyn Permit,
+        permit: &GatePermit,
         cli_confirmed: bool,
     ) -> Result<SendOutcome, SendError> {
         // 1. Check halted latch
@@ -279,20 +311,70 @@ impl Sender {
             )));
         }
 
-        // 5. Select pre-warmed connection (rotating across the 2 connections)
-        let conn_idx = self.active_conn_idx;
-        self.active_conn_idx = (self.active_conn_idx + 1) % 2;
+        // 5. Select a healthy pre-warmed connection without inline reconnect
+        let mut chosen_slot = None;
+        for offset in 0..2 {
+            let idx = (self.active_conn_idx + offset) % 2;
+            let conn_arc = &self.connections[idx];
+            if let Ok(guard) = conn_arc.try_lock()
+                && let Some(ref conn) = *guard
+                && conn.is_healthy()
+            {
+                chosen_slot = Some((idx, conn_arc.clone()));
+                break;
+            }
+        }
 
-        let conn_arc = self.connections[conn_idx].clone();
-        let mut conn = conn_arc.lock().map_err(|_| {
+        let (conn_idx, conn_arc) = match chosen_slot {
+            Some(pair) => pair,
+            None => {
+                // Fallback blocking check
+                let mut found = None;
+                for offset in 0..2 {
+                    let idx = (self.active_conn_idx + offset) % 2;
+                    let conn_arc = &self.connections[idx];
+                    if let Ok(guard) = conn_arc.lock()
+                        && let Some(ref conn) = *guard
+                        && conn.is_healthy()
+                    {
+                        found = Some((idx, conn_arc.clone()));
+                        break;
+                    }
+                }
+                match found {
+                    Some(pair) => pair,
+                    None => {
+                        self.no_healthy_counter.fetch_add(1, Ordering::SeqCst);
+                        return Err(SendError::NoHealthyConnection);
+                    }
+                }
+            }
+        };
+
+        self.active_conn_idx = (conn_idx + 1) % 2;
+
+        let mut conn_guard = conn_arc.lock().map_err(|_| {
             SendError::Transport("failed to acquire connection lock".to_string())
         })?;
 
+        let conn = match conn_guard.as_mut() {
+            Some(c) if c.is_healthy() => c,
+            _ => {
+                self.no_healthy_counter.fetch_add(1, Ordering::SeqCst);
+                return Err(SendError::NoHealthyConnection);
+            }
+        };
+
         // 6. Direct write onto the pre-warmed socket (measure write latency)
+        // NEVER reconnects inline and NEVER retries a send!
         let write_start = Instant::now();
-        let bytes_written = conn
-            .write_http_request(&self.write_buf)
-            .map_err(|e| SendError::Transport(e.to_string()))?;
+        let bytes_written = match conn.write_http_request(&self.write_buf) {
+            Ok(n) => n,
+            Err(e) => {
+                conn.mark_broken();
+                return Err(SendError::Transport(e.to_string()));
+            }
+        };
         let latency_ns = write_start.elapsed().as_nanos() as u64;
 
         // 7. Fire-and-forget: dispatch to reader thread
@@ -321,7 +403,7 @@ impl Drop for Sender {
 
 fn run_reader_loop(
     rx: Receiver<InFlightTx>,
-    connections: [Arc<Mutex<PreWarmedConnection>>; 2],
+    connections: [Arc<Mutex<Option<PreWarmedConnection>>>; 2],
     halted: HaltedLatch,
     shutdown: Arc<AtomicBool>,
 ) {
@@ -329,9 +411,17 @@ fn run_reader_loop(
         match rx.recv_timeout(Duration::from_millis(50)) {
             Ok(item) => {
                 let conn_arc = connections[item.connection_idx].clone();
-                let mut conn = match conn_arc.lock() {
+                let mut conn_guard = match conn_arc.lock() {
                     Ok(c) => c,
                     Err(_) => {
+                        halted.trip();
+                        continue;
+                    }
+                };
+
+                let conn = match conn_guard.as_mut() {
+                    Some(c) => c,
+                    None => {
                         halted.trip();
                         continue;
                     }
@@ -345,6 +435,7 @@ fn run_reader_loop(
                         }
                     }
                     Err(_) => {
+                        conn.mark_broken();
                         // Transport read error on in-flight transaction halts sender
                         halted.trip();
                     }
@@ -357,23 +448,50 @@ fn run_reader_loop(
     }
 }
 
-fn run_keep_alive_loop(
-    connections: [Arc<Mutex<PreWarmedConnection>>; 2],
+fn run_maintenance_loop(
+    connections: [Arc<Mutex<Option<PreWarmedConnection>>>; 2],
+    addr: SocketAddr,
+    host: String,
+    tls_config: Arc<ClientConfig>,
+    enable_keep_alive_pinger: bool,
     shutdown: Arc<AtomicBool>,
 ) {
     while !shutdown.load(Ordering::Relaxed) {
-        thread::sleep(Duration::from_millis(500));
+        thread::sleep(Duration::from_millis(50));
+        if shutdown.load(Ordering::Relaxed) {
+            break;
+        }
+
         let now = Instant::now();
 
-        for conn_arc in &connections {
+        for (idx, conn_arc) in connections.iter().enumerate() {
             if shutdown.load(Ordering::Relaxed) {
                 break;
             }
-            if let Ok(mut conn) = conn_arc.try_lock() {
-                let is_idle = now.duration_since(conn.last_activity()) >= Duration::from_secs(KEEP_ALIVE_IDLE_SECS);
-                if is_idle {
-                    let _ = conn.send_keep_alive_ping();
+
+            let needs_reconnect = match conn_arc.try_lock() {
+                Ok(guard) => match guard.as_ref() {
+                    None => true,
+                    Some(conn) => !conn.is_healthy(),
+                },
+                Err(_) => false,
+            };
+
+            if needs_reconnect {
+                // Re-establish OFF the hot path with a fresh TLS handshake
+                if let Ok(new_conn) = PreWarmedConnection::connect(addr, &host, tls_config.clone(), idx)
+                    && let Ok(mut guard) = conn_arc.lock()
+                {
+                    *guard = Some(new_conn);
                 }
+            } else if enable_keep_alive_pinger
+                && let Ok(mut guard) = conn_arc.try_lock()
+                && let Some(ref mut conn) = *guard
+                && conn.is_healthy()
+                && now.duration_since(conn.last_activity()) >= Duration::from_secs(KEEP_ALIVE_IDLE_SECS)
+                && conn.send_keep_alive_ping().is_err()
+            {
+                conn.mark_broken();
             }
         }
     }
