@@ -154,14 +154,8 @@ impl DatabaseRef for BlockStateBackend {
         self.cache.cold_misses.fetch_add(1, Ordering::Relaxed);
         self.block_misses.fetch_add(1, Ordering::Relaxed);
 
-        let balance = rpc
-            .eth_get_balance(address, self.parent_block)
-            .map_err(|e| CacheDbError::Rpc(e.to_string()))?;
-        let nonce = rpc
-            .eth_get_transaction_count(address, self.parent_block)
-            .map_err(|e| CacheDbError::Rpc(e.to_string()))?;
-        let code_bytes = rpc
-            .eth_get_code(address, self.parent_block)
+        let (balance, nonce, code_bytes) = rpc
+            .eth_get_account_bundle(address, self.parent_block)
             .map_err(|e| CacheDbError::Rpc(e.to_string()))?;
 
         let code_hash = compute_code_hash(&code_bytes);
@@ -386,8 +380,82 @@ pub fn apply_prestate_diff(
     Ok(stats)
 }
 
+pub type TouchedBlockState = (HashSet<Address>, HashSet<(Address, U256)>);
+
+#[derive(Default)]
+pub struct RecentTouchedHistory {
+    history: parking_lot::Mutex<std::collections::VecDeque<TouchedBlockState>>,
+}
+
+impl RecentTouchedHistory {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn record_block_touched(
+        &self,
+        accounts: HashSet<Address>,
+        slots: HashSet<(Address, U256)>,
+        max_blocks: usize,
+    ) {
+        let mut h = self.history.lock();
+        h.push_back((accounts, slots));
+        while h.len() > max_blocks {
+            h.pop_front();
+        }
+    }
+
+    pub fn get_combined_touched(&self) -> (HashSet<Address>, HashSet<(Address, U256)>) {
+        let h = self.history.lock();
+        let mut all_accs = HashSet::new();
+        let mut all_slots = HashSet::new();
+        for (accs, slots) in h.iter() {
+            all_accs.extend(accs.iter().copied());
+            all_slots.extend(slots.iter().copied());
+        }
+        (all_accs, all_slots)
+    }
+}
+
+/// Prefetch accounts and storage slots touched by the previous K blocks that are missing or stale in cache.
+pub fn prefetch_touched_state(
+    cache: &PersistentStateCache,
+    rpc: &NodeRpcClient,
+    history: &RecentTouchedHistory,
+    parent_block: u64,
+) -> (usize, usize) {
+    let (accs, slots) = history.get_combined_touched();
+    let missing_accs: Vec<Address> = {
+        let blks = cache.account_blocks.read();
+        accs.into_iter()
+            .filter(|a| blks.get(a).copied().unwrap_or(0) < parent_block)
+            .collect()
+    };
+    let missing_slots: Vec<(Address, U256)> = {
+        let storage = cache.storage.read();
+        slots
+            .into_iter()
+            .filter(|k| {
+                storage
+                    .get(k)
+                    .map(|c| c.block_number)
+                    .unwrap_or(0)
+                    < parent_block
+            })
+            .collect()
+    };
+
+    if missing_accs.is_empty() && missing_slots.is_empty() {
+        return (0, 0);
+    }
+
+    rpc.warm_accounts_and_slots(cache, &missing_accs, &missing_slots, parent_block)
+        .unwrap_or((0, 0))
+}
+
 #[cfg(test)]
 mod tests {
+
     use super::*;
     use alloy_primitives::address;
     use serde_json::json;

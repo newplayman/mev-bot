@@ -32,6 +32,8 @@ pub struct DecodedTx {
     pub nonce: u64,
     pub input: Bytes,
     pub chain_id: Option<u64>,
+    pub access_list: alloy_eips::eip2930::AccessList,
+    pub authorization_list: Vec<alloy_eips::eip7702::SignedAuthorization>,
 }
 
 #[inline]
@@ -64,6 +66,12 @@ pub fn decode_and_recover_tx(raw: &[u8]) -> Result<DecodedTx, DecodeError> {
     let nonce = envelope.nonce();
     let input = envelope.input().clone();
     let chain_id = envelope.chain_id();
+    let access_list = envelope.access_list().cloned().unwrap_or_default();
+
+    let authorization_list = match &envelope {
+        TxEnvelope::Eip7702(signed_tx) => signed_tx.tx().authorization_list.clone(),
+        _ => Vec::new(),
+    };
 
     Ok(DecodedTx {
         tx_hash,
@@ -76,6 +84,8 @@ pub fn decode_and_recover_tx(raw: &[u8]) -> Result<DecodedTx, DecodeError> {
         nonce,
         input,
         chain_id,
+        access_list,
+        authorization_list,
     })
 }
 
@@ -94,14 +104,20 @@ impl DecodedTx {
             data: self.input.clone(),
             nonce: self.nonce,
             chain_id: self.chain_id,
-            access_list: Default::default(),
+            access_list: self.access_list.clone(),
             gas_priority_fee: None,
             blob_hashes: Vec::new(),
             max_fee_per_blob_gas: 0,
-            authorization_list: Vec::new(),
+            authorization_list: self
+                .authorization_list
+                .iter()
+                .cloned()
+                .map(alloy_consensus::transaction::Either::Left)
+                .collect(),
         }
     }
 }
+
 
 #[cfg(test)]
 mod tests {

@@ -79,6 +79,8 @@ pub struct MetricsSummary {
     pub revert_reasons_missing_in_sim: HashMap<String, usize>,
     pub state_source_effective: String,
     pub trace_failures_count: u64,
+    pub skipped_parent_not_ready: usize,
+    pub parent_ready_lag_ms: LeadDistribution,
     pub verdict: String,
     pub verdict_detail: String,
 }
@@ -100,6 +102,8 @@ pub struct MetricsAggregator {
     pub txs_with_stale_slot_reads: usize,
     pub state_source_effective: String,
     pub trace_failures_count: u64,
+    pub skipped_parent_not_ready: usize,
+    pub parent_ready_lags_ms: Vec<f64>,
 }
 
 impl MetricsAggregator {
@@ -109,6 +113,11 @@ impl MetricsAggregator {
             ..Default::default()
         }
     }
+
+    pub fn record_skipped_parent_not_ready(&mut self) {
+        self.skipped_parent_not_ready += 1;
+    }
+
 
     pub fn record_block_report(&mut self, report: BlockSimReport) {
         self.total_rpc_misses += report.rpc_misses;
@@ -144,8 +153,13 @@ impl MetricsAggregator {
             }
         }
 
+        if let Some(lag_ns) = report.parent_ready_lag_ns {
+            self.parent_ready_lags_ms.push((lag_ns as f64) / 1_000_000.0);
+        }
+
         self.simulated_blocks.push(report);
     }
+
 
     pub fn record_node_log(&mut self, log: ActualNodeLog) {
         self.node_logs_by_tx
@@ -303,6 +317,7 @@ impl MetricsAggregator {
         }
 
         let lead_dist = compute_lead_distribution(&lead_samples);
+        let parent_ready_lag_dist = compute_lead_distribution(&self.parent_ready_lags_ms);
         let sim_latency_all = compute_latency_distribution(&self.all_sim_latencies_us);
         let sim_latency_warm = compute_latency_distribution(&self.warm_sim_latencies_us);
         let sim_latency_cold = compute_latency_distribution(&self.cold_sim_latencies_us);
@@ -335,7 +350,7 @@ impl MetricsAggregator {
             };
 
             let detail = format!(
-                "状态: {}; 样本 n = {}; 匹配率: {:.2}% ({} / {}); 前置时间 lead_ms p50 = {:.2} ms (p10 = {:.2} ms, p90 = {:.2} ms); 阈值差值: 匹配率 - 90% = {:+.2}%, p50 - 0ms = {:+.2} ms; 冷命中 RPC misses: {}; 读过时槽的交易数: {}; 缺失分解: 回滚={}, 成功无日志={}, 成功异日志={}, 未入feed={}",
+                "状态: {}; 样本 n = {}; 匹配率: {:.2}% ({} / {}); 前置时间 lead_ms p50 = {:.2} ms (p10 = {:.2} ms, p90 = {:.2} ms); 父块就绪延迟 p50 = {:.2} ms; 跳过未就绪父块数: {}; 阈值差值: 匹配率 - 90% = {:+.2}%, p50 - 0ms = {:+.2} ms; 冷命中 RPC misses: {}; 读过时槽的交易数: {}; 缺失分解: 回滚={}, 成功无日志={}, 成功异日志={}, 未入feed={}",
                 status,
                 total_compared,
                 match_rate_pct,
@@ -344,6 +359,8 @@ impl MetricsAggregator {
                 p50,
                 lead_dist.p10_ms,
                 lead_dist.p90_ms,
+                parent_ready_lag_dist.p50_ms,
+                self.skipped_parent_not_ready,
                 match_rate_pct - 90.0,
                 p50,
                 self.total_rpc_misses,
@@ -380,11 +397,14 @@ impl MetricsAggregator {
             revert_reasons_missing_in_sim,
             state_source_effective: self.state_source_effective.clone(),
             trace_failures_count: self.trace_failures_count,
+            skipped_parent_not_ready: self.skipped_parent_not_ready,
+            parent_ready_lag_ms: parent_ready_lag_dist,
             verdict,
             verdict_detail,
         }
     }
 }
+
 
 fn compute_latency_distribution(samples: &[f64]) -> LatencyDistribution {
     if samples.is_empty() {
@@ -512,6 +532,7 @@ mod tests {
                 t_feed_recv_ns: 0,
                 t_sim_done_ns: 10_000_000,
                 total_sim_latency_ns: 10_000_000,
+                parent_ready_lag_ns: Some(5_000_000),
                 tx_reports: vec![crate::engine::TxSimReport {
                     tx_hash: cur_hash,
                     tx_index: 0,
@@ -533,7 +554,10 @@ mod tests {
                 }],
                 rpc_misses: 0,
                 touched_slots_invalidated: 0,
+                touched_accounts: Vec::new(),
+                touched_slots: Vec::new(),
             };
+
             agg.record_block_report(report);
 
             let node_log = ActualNodeLog {
@@ -572,6 +596,7 @@ mod tests {
             t_feed_recv_ns: 0,
             t_sim_done_ns: 1000,
             total_sim_latency_ns: 1000,
+            parent_ready_lag_ns: None,
             tx_reports: vec![TxSimReport {
                 tx_hash: hash_rev,
                 tx_index: 0,
@@ -595,7 +620,10 @@ mod tests {
             }],
             rpc_misses: 0,
             touched_slots_invalidated: 0,
+            touched_accounts: Vec::new(),
+            touched_slots: Vec::new(),
         };
+
         agg.record_block_report(rep_rev);
         agg.record_node_log(ActualNodeLog {
             recv_ns: 2000,

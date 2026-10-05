@@ -116,9 +116,15 @@ pub struct BlockSimReport {
     pub t_feed_recv_ns: u64,
     pub t_sim_done_ns: u64,
     pub total_sim_latency_ns: u64,
+    #[serde(default)]
+    pub parent_ready_lag_ns: Option<i64>,
     pub tx_reports: Vec<TxSimReport>,
     pub rpc_misses: u64,
     pub touched_slots_invalidated: usize,
+    #[serde(default)]
+    pub touched_accounts: Vec<Address>,
+    #[serde(default)]
+    pub touched_slots: Vec<(Address, U256)>,
 }
 
 pub struct SimulationConfig<'a> {
@@ -127,6 +133,7 @@ pub struct SimulationConfig<'a> {
     pub timestamp: u64,
     pub basefee: u64,
     pub t_feed_recv_ns: u64,
+    pub parent_ready_lag_ns: Option<i64>,
     pub watchlist: &'a HashSet<Address>,
     pub v4_pool_manager: Option<Address>,
     pub chain_id: u64,
@@ -145,7 +152,7 @@ pub fn simulate_block(
         0
     };
 
-    let backend = BlockStateBackend::new(cache.clone(), rpc, parent_block);
+    let backend = BlockStateBackend::new(cache.clone(), rpc.clone(), parent_block);
     let mut cache_db = CacheDB::new(backend);
 
     // Arbitrum EVM NUMBER opcode returns the L1 block number estimate!
@@ -164,13 +171,74 @@ pub fn simulate_block(
         let t_sim_start = Instant::now();
         let misses_before = cache_db.db.block_misses();
 
+        // 1. Tx-level cold-read batching:
+        // Prefetch caller, to, and access_list in a single batched JSON-RPC request if missing
+        if let Some(ref rpc_client) = rpc {
+            let mut need_accounts = Vec::new();
+            let mut need_slots = Vec::new();
+
+            {
+                let accs = cache.accounts.read();
+                if !accs.contains_key(&tx.caller) {
+                    need_accounts.push(tx.caller);
+                }
+                if let Some(to_addr) = tx.to {
+                    if !accs.contains_key(&to_addr) {
+                        need_accounts.push(to_addr);
+                    }
+                }
+            }
+
+            {
+                let storage = cache.storage.read();
+                for item in &tx.access_list.0 {
+                    for &slot_b256 in &item.storage_keys {
+                        let slot_u256 = U256::from_be_bytes(slot_b256.0);
+                        let key = (item.address, slot_u256);
+                        if !storage.contains_key(&key) {
+                            need_slots.push(key);
+                        }
+                    }
+                }
+            }
+
+            if !need_accounts.is_empty() || !need_slots.is_empty() {
+                let _ = rpc_client.warm_accounts_and_slots(
+                    &cache,
+                    &need_accounts,
+                    &need_slots,
+                    parent_block,
+                );
+            }
+        }
+
+        // 2. Prediction design choice for OutOfFunds handling:
+        // Arbitrum sequencer feed transactions may transfer ETH (tx.value > 0).
+        // In shadow prediction without an archive state of all wallet balances,
+        // caller balance < tx.value causes EVM's top-level call transfer to fail with HaltReason::OutOfFunds.
+        // Because prediction focuses on DEX pool swaps and contract state transitions,
+        // we ensure caller has at least tx.value to prevent artificial Halt(OutOfFunds).
+        if tx.value > U256::ZERO {
+            use revm::database_interface::Database;
+            let mut info = cache_db
+                .basic(tx.caller)
+                .ok()
+                .flatten()
+                .unwrap_or_default();
+            if info.balance < tx.value {
+                info.balance = tx.value;
+                cache_db.insert_account_info(tx.caller, info);
+            }
+        }
+
         let tx_env = tx.to_revm_tx_env();
 
         let inspector =
             ArbPrecompileInspector::new(cfg.sequence_number, cfg.chain_id, cfg.basefee);
 
         let mut ctx = Context::mainnet();
-        ctx.cfg.spec = SpecId::CANCUN;
+        // Matching Nitro ArbOS spec (Prague-equivalent incl. EIP-7702 set-code txs)
+        ctx.cfg.spec = SpecId::PRAGUE;
         ctx.cfg.chain_id = cfg.chain_id;
         ctx.cfg.disable_nonce_check = true;
         ctx.cfg.disable_balance_check = true;
@@ -198,6 +266,7 @@ pub fn simulate_block(
         };
 
         let t_sim_done = Instant::now();
+
         let sim_latency_ns = t_sim_done.duration_since(t_sim_start).as_nanos() as u64;
         let sim_log_ready_ns = cfg.t_feed_recv_ns + sim_latency_ns;
 
@@ -291,10 +360,12 @@ pub fn simulate_block(
         });
     }
 
-    // Invalidate touched storage slots in persistent cache
+    // Invalidate touched storage slots in persistent cache and track touched keys
     let mut touched_slots = HashSet::new();
+    let mut touched_accounts = HashSet::new();
     for (addr, acc) in &cache_db.cache.accounts {
         if acc.account_state != AccountState::None {
+            touched_accounts.insert(*addr);
             for slot in acc.storage.keys() {
                 touched_slots.insert((*addr, *slot));
             }
@@ -314,11 +385,15 @@ pub fn simulate_block(
         t_feed_recv_ns: cfg.t_feed_recv_ns,
         t_sim_done_ns,
         total_sim_latency_ns,
+        parent_ready_lag_ns: cfg.parent_ready_lag_ns,
         tx_reports,
         rpc_misses: total_rpc_misses,
         touched_slots_invalidated: invalidated_count,
+        touched_accounts: touched_accounts.into_iter().collect(),
+        touched_slots: touched_slots.into_iter().collect(),
     }
 }
+
 
 #[cfg(test)]
 mod tests {
@@ -447,6 +522,8 @@ mod tests {
             nonce: 0,
             input: Bytes::new(),
             chain_id: Some(4663),
+            access_list: Default::default(),
+            authorization_list: Vec::new(),
         };
 
         let cfg = SimulationConfig {
@@ -455,10 +532,12 @@ mod tests {
             timestamp: 1700000000,
             basefee: 100_000_000,
             t_feed_recv_ns: 1_000_000_000,
+            parent_ready_lag_ns: None,
             watchlist: &watchlist,
             v4_pool_manager: None,
             chain_id: 4663,
         };
+
 
         let report = simulate_block(cfg, &[tx], cache, None);
 

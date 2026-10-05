@@ -5,11 +5,13 @@ use rh_hotpath::clock::mono_ns;
 use rh_hotpath::feed::{build_tls_client_config, connect_feed_ws, extract_signed_tx_slices};
 use rh_hotpath::writer::init_out_dir;
 use rh_hotpath::ws::{WebSocket, WsError, WsMessage};
-use rh_preexec::cache::{apply_prestate_diff, PersistentStateCache};
+use rh_preexec::cache::{
+    apply_prestate_diff, prefetch_touched_state, PersistentStateCache, RecentTouchedHistory,
+};
 use rh_preexec::decoder::{decode_and_recover_tx, DecodedTx};
 use rh_preexec::engine::{simulate_block, BlockSimReport, SimulationConfig, COMPILED_TOPICS};
 use rh_preexec::metrics::{ActualNodeLog, MetricsAggregator};
-use rh_preexec::rpc::{NodeRpcClient, RpcError};
+use rh_preexec::rpc::{NodeHeadTracker, NodeRpcClient, RpcError};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs::{self, File};
@@ -18,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+
 
 #[derive(Parser, Debug)]
 #[command(
@@ -433,12 +436,16 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
     let (sim_report_tx, sim_report_rx) = bounded::<BlockSimReport>(1024);
     let (node_log_tx, node_log_rx) = bounded::<ActualNodeLog>(8192);
     let (new_head_tx, new_head_rx) = bounded::<u64>(128);
+    let (skipped_parent_tx, skipped_parent_rx) = bounded::<u64>(1024);
 
     let cache = Arc::new(PersistentStateCache::new());
     let rpc_client = NodeRpcClient::new(args.node_http.clone(), args.max_rps_node);
+    let head_tracker = Arc::new(NodeHeadTracker::new());
+    let touched_history = Arc::new(RecentTouchedHistory::new());
 
     // Warm cache at startup for watchlist pools and tokens
     if let Ok(latest_blk) = rpc_client.eth_block_number() {
+        head_tracker.update_head(latest_blk, mono_ns());
         println!(
             "[rh-preexec] Warming cache for {} watchlist contracts at block {}...",
             watchlist.len(),
@@ -468,6 +475,9 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
         let rpc = rpc_client.clone();
         let watchlist = watchlist.clone();
         let chain_id = args.chain_id;
+        let head_tracker = head_tracker.clone();
+        let touched_history = touched_history.clone();
+        let skipped_parent_tx = skipped_parent_tx;
 
         std::thread::Builder::new()
             .name("sim_worker".to_string())
@@ -475,18 +485,52 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
                 while !stop_flag.load(Ordering::Relaxed) {
                     match sim_task_rx.recv_timeout(Duration::from_millis(100)) {
                         Ok(task) => {
+                            let parent_block = if task.sequence_number > 0 {
+                                task.sequence_number - 1
+                            } else {
+                                0
+                            };
+
+                            let parent_ready_lag_ns = if parent_block > 0 {
+                                // Nitro path-scheme non-archive node rule:
+                                // Pin reads ONLY after node has reported parent_block via newHeads
+                                let (ready, maybe_ts) = head_tracker
+                                    .wait_for_head(parent_block, Duration::from_millis(150));
+                                if !ready {
+                                    // Node hasn't processed parent_block within 150ms bound.
+                                    // Skip block N to prevent "historical state not available" errors.
+                                    let _ = skipped_parent_tx.send(task.sequence_number);
+                                    continue;
+                                }
+                                maybe_ts.map(|ts| (ts as i64) - (task.t_feed_recv_ns as i64))
+                            } else {
+                                None
+                            };
+
+                            // Prefetch accounts & slots touched by previous K=20 blocks
+                            prefetch_touched_state(&cache, &rpc, &touched_history, parent_block);
+
                             let cfg = SimulationConfig {
                                 sequence_number: task.sequence_number,
                                 l1_block_number: task.l1_block_number,
                                 timestamp: task.timestamp,
                                 basefee: task.basefee,
                                 t_feed_recv_ns: task.t_feed_recv_ns,
+                                parent_ready_lag_ns,
                                 watchlist: &watchlist,
                                 v4_pool_manager,
                                 chain_id,
                             };
                             let report =
                                 simulate_block(cfg, &task.txs, cache.clone(), Some(rpc.clone()));
+
+                            // Record touched keys into K=20 history
+                            touched_history.record_block_touched(
+                                report.touched_accounts.iter().copied().collect(),
+                                report.touched_slots.iter().copied().collect(),
+                                20,
+                            );
+
                             let _ = sim_report_tx.send(report);
                         }
                         Err(crossbeam_channel::RecvTimeoutError::Timeout) => continue,
@@ -495,6 +539,7 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
                 }
             })?
     };
+
 
     // 2. Spawn Feed Ingest Thread
     let feed_handle = {
@@ -614,6 +659,7 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
         let watchlist_strs: Vec<String> = watchlist.iter().map(|a| format!("{:#x}", a)).collect();
         let node_log_tx = node_log_tx;
         let new_head_tx = new_head_tx.clone();
+        let head_tracker = head_tracker.clone();
 
         std::thread::Builder::new()
             .name("node_ingest".to_string())
@@ -667,9 +713,11 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
                                 if let WsMessage::Text(text, _) = msg {
                                     if let Some(log) = parse_node_log_event(&text, t_recv) {
                                         let blk = log.block;
+                                        head_tracker.update_head(blk, t_recv);
                                         let _ = node_log_tx.try_send(log);
                                         let _ = new_head_tx.try_send(blk);
                                     } else if let Some(blk) = parse_new_head_event(&text) {
+                                        head_tracker.update_head(blk, t_recv);
                                         let _ = new_head_tx.try_send(blk);
                                     }
                                 }
@@ -682,6 +730,7 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
                 }
             })?
     };
+
 
     // 4. Trace Maintenance Worker (runs when state_source == trace)
     let trace_handle = {
@@ -766,6 +815,9 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
                     aggregator.record_node_log(log);
                 }
             }
+            recv(skipped_parent_rx) -> _ => {
+                aggregator.record_skipped_parent_not_ready();
+            }
             default(Duration::from_millis(50)) => {}
         }
 
@@ -773,6 +825,7 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
             last_stats_print = Instant::now();
             let elapsed_s = start_time.elapsed().as_secs();
             let total_blocks = aggregator.simulated_blocks.len();
+            let skipped = aggregator.skipped_parent_not_ready;
             let total_sim_txs = aggregator.all_sim_latencies_us.len();
             let pred_logs: usize = aggregator.predicted_logs_by_tx.values().map(|v| v.len()).sum();
             let node_logs: usize = aggregator.node_logs_by_tx.values().map(|v| v.len()).sum();
@@ -780,8 +833,8 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
             let stale_txs = aggregator.txs_with_stale_slot_reads;
 
             println!(
-                "[rh-preexec] Elapsed: {}s | Blks: {} | SimTxs: {} | PredLogs: {} | NodeLogs: {} | StaleReads: {} | RPC Misses: {}",
-                elapsed_s, total_blocks, total_sim_txs, pred_logs, node_logs, stale_txs, rpc_misses
+                "[rh-preexec] Elapsed: {}s | Blks: {} (Skipped: {}) | SimTxs: {} | PredLogs: {} | NodeLogs: {} | StaleReads: {} | RPC Misses: {}",
+                elapsed_s, total_blocks, skipped, total_sim_txs, pred_logs, node_logs, stale_txs, rpc_misses
             );
         }
     }
@@ -802,6 +855,11 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
     while let Ok(log) = node_log_rx.try_recv() {
         aggregator.record_node_log(log);
     }
+    while skipped_parent_rx.try_recv().is_ok() {
+        aggregator.record_skipped_parent_not_ready();
+    }
+
+
 
     aggregator.state_source_effective = state_source_effective.read().clone();
     aggregator.trace_failures_count = trace_failures_count.load(Ordering::Relaxed);
@@ -963,6 +1021,7 @@ pub fn run_replay(args: ReplayArgs) -> anyhow::Result<()> {
             timestamp: task.timestamp,
             basefee: task.basefee,
             t_feed_recv_ns: task.t_feed_recv_ns,
+            parent_ready_lag_ns: None,
             watchlist: &watchlist,
             v4_pool_manager,
             chain_id: args.chain_id,
@@ -994,6 +1053,7 @@ fn print_summary_report(summary: &rh_preexec::metrics::MetricsSummary, summary_p
     println!("Effective State Source:  {}", summary.state_source_effective);
     println!("Trace Failures Count:    {}", summary.trace_failures_count);
     println!("Total Simulated Blocks:  {}", summary.total_simulated_blocks);
+    println!("Skipped (Parent Not Ready): {}", summary.skipped_parent_not_ready);
     println!("Total Simulated Txs:     {}", summary.total_simulated_txs);
     println!("Txs with Stale Reads:    {}", summary.txs_with_stale_slot_reads_count);
     println!("Predicted Watchlist Logs: {}", summary.total_predicted_watchlist_logs);
@@ -1016,6 +1076,13 @@ fn print_summary_report(summary: &rh_preexec::metrics::MetricsSummary, summary_p
     }
     println!("Total RPC Misses:        {}", summary.rpc_miss_count_total);
     println!(
+        "Parent Ready Lag (ms):   p10={:.2}, p50={:.2}, p90={:.2}, p99={:.2}",
+        summary.parent_ready_lag_ms.p10_ms,
+        summary.parent_ready_lag_ms.p50_ms,
+        summary.parent_ready_lag_ms.p90_ms,
+        summary.parent_ready_lag_ms.p99_ms
+    );
+    println!(
         "Lead After Sim (ms):     p10={:.2}, p50={:.2}, p90={:.2}, p99={:.2}",
         summary.lead_after_sim_ms.p10_ms,
         summary.lead_after_sim_ms.p50_ms,
@@ -1023,14 +1090,17 @@ fn print_summary_report(summary: &rh_preexec::metrics::MetricsSummary, summary_p
         summary.lead_after_sim_ms.p99_ms
     );
     println!(
-        "Sim Latency (us):        warm_p50={:.1}, warm_p90={:.1} | cold_p50={:.1}, cold_p90={:.1}",
+        "Sim Latency (us):        warm_p50={:.1}, warm_p90={:.1} (n={}) | cold_p50={:.1}, cold_p90={:.1} (n={})",
         summary.sim_latency_warm.p50_us,
         summary.sim_latency_warm.p90_us,
+        summary.sim_latency_warm.count,
         summary.sim_latency_cold.p50_us,
-        summary.sim_latency_cold.p90_us
+        summary.sim_latency_cold.p90_us,
+        summary.sim_latency_cold.count
     );
     println!("Stale Cache Incidents:   {}", summary.stale_cache_incidents);
     println!("Verdict:                 {}", summary.verdict);
     println!("Verdict Detail:          {}", summary.verdict_detail);
     println!("========================================================\n");
 }
+
