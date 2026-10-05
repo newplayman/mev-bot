@@ -938,6 +938,7 @@ BASE_LIVE_OPTIONS = sorted([
     "--gas-price-stale-ok-s",
     "--spend-cap-settle-actual",
     "--effective-fee-hurdle", "--min-effective-excess-bps", "--v2-guard-residual-cap",
+    "--v2-guard-residual-gas",
 ])  # build_arg_parser() with r20/guard-gate, r20/send-fix, r20/range-guard, r20/hook-allowlist, r20/latency-instr, r20/latency-guardrails, r20/hook-models, r20/latency2, r20/spend-settle, and r20/effective-fee options included, every option string, -h excluded
 
 

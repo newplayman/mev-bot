@@ -252,6 +252,7 @@ class RunnerConfig:
     v2_guard_favorable_bps: float = 500.0
     v2_guard_band_max_excess_bps: float = 1000.0
     v2_guard_residual_cap: str = "off"
+    v2_guard_residual_gas: str = "double"
     min_effective_excess_bps: float = 0.0
     effective_fee_hurdle: str = "off"
     v4_hook_allowlist: Optional[Path] = None
@@ -319,6 +320,8 @@ def validate_config(cfg: RunnerConfig) -> None:
         problems.append(f"--v2-guard-residual-cap must be 'off' or 'on' (got {cfg.v2_guard_residual_cap!r})")
     if cfg.v2_guard_residual_cap == "on" and cfg.v2_guard_band != "profit_band":
         problems.append("--v2-guard-residual-cap on requires --v2-guard-band profit_band")
+    if cfg.v2_guard_residual_gas not in ("double", "once"):
+        problems.append(f"--v2-guard-residual-gas must be 'double' or 'once' (got {cfg.v2_guard_residual_gas!r})")
     if cfg.effective_fee_hurdle not in ("off", "on"):
         problems.append(f"--effective-fee-hurdle must be 'off' or 'on' (got {cfg.effective_fee_hurdle!r})")
     if not (isinstance(cfg.min_effective_excess_bps, (int, float)) and not isinstance(cfg.min_effective_excess_bps, bool) and cfg.min_effective_excess_bps >= 0.0):
@@ -1296,6 +1299,7 @@ class LiveRunner:
             v2_guard_favorable_bps=cfg.v2_guard_favorable_bps,
             v2_guard_band_max_excess_bps=cfg.v2_guard_band_max_excess_bps,
             v2_guard_residual_cap=cfg.v2_guard_residual_cap,
+            v2_guard_residual_gas=cfg.v2_guard_residual_gas,
             min_effective_excess_bps=cfg.min_effective_excess_bps,
             effective_fee_hurdle=cfg.effective_fee_hurdle,
             allowed_v4_hooks=effective_allowed_v4_hooks,
@@ -3551,6 +3555,8 @@ class LiveRunner:
                 }
         if getattr(self.cfg, "v2_guard_residual_cap", "off") in ("on",):
             s["v2_guard_residual_cap"] = self.cfg.v2_guard_residual_cap
+        if getattr(self.cfg, "v2_guard_residual_gas", "double") in ("once",):
+            s["v2_guard_residual_gas"] = self.cfg.v2_guard_residual_gas
         if isinstance(getattr(self.cfg, "min_effective_excess_bps", 0.0), (int, float)) and not isinstance(getattr(self.cfg, "min_effective_excess_bps", 0.0), bool) and self.cfg.min_effective_excess_bps > 0:
             s["min_effective_excess_bps"] = self.cfg.min_effective_excess_bps
         if getattr(self.cfg, "effective_fee_hurdle", "off") in ("on",):
@@ -3989,6 +3995,7 @@ def add_live_runner_args(parser: argparse.ArgumentParser, *, include_sources: bo
     p.add_argument("--v2-guard-favorable-bps", type=float, default=500.0, help="favorable price bound in bps (default 500, 0 < v <= 2000)")
     p.add_argument("--v2-guard-band-max-excess-bps", type=float, default=1000.0, help="max excess_bps before falling back to exact guards (default 1000, 0 < v <= 2000)")
     p.add_argument("--v2-guard-residual-cap", choices=["off", "on"], default="off", help="cap guard band by residual margin ((est_gross - minProfit - gas) / 2) (default off)")
+    p.add_argument("--v2-guard-residual-gas", choices=["double", "once"], default="double", help="residual gas deduction mode in guard band calculation: double (default) or once")
     p.add_argument("--min-effective-excess-bps", type=float, default=0.0, help="reject plan if effective excess_bps < X (default 0.0=off)")
     p.add_argument("--effective-fee-hurdle", choices=["off", "on"], default="off", help="use effective fee for hurdle and excess calculation (default off)")
     p.add_argument("--latency-trace", choices=("off", "on"), default="off", help="per-order timing and latency instrumentation (default off)")
@@ -4047,6 +4054,7 @@ def config_from_args(args: argparse.Namespace) -> RunnerConfig:
         v2_guard_favorable_bps=float(getattr(args, "v2_guard_favorable_bps", 500.0)),
         v2_guard_band_max_excess_bps=float(getattr(args, "v2_guard_band_max_excess_bps", 1000.0)),
         v2_guard_residual_cap=getattr(args, "v2_guard_residual_cap", "off"),
+        v2_guard_residual_gas=getattr(args, "v2_guard_residual_gas", "double"),
         min_effective_excess_bps=float(getattr(args, "min_effective_excess_bps", 0.0)),
         effective_fee_hurdle=getattr(args, "effective_fee_hurdle", "off"),
         v4_hook_allowlist=getattr(args, "v4_hook_allowlist", None),

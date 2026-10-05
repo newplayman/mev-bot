@@ -20,6 +20,7 @@ from tools.live.live_plan import (
     LivePlanConfig,
     PLAN_GUARD_RESIDUAL_NONPOSITIVE,
     PLAN_MIN_EFFECTIVE_EXCESS,
+    PLAN_MIN_PROFIT_UNREACHABLE,
     build_live_plan,
 )
 from tools.live.live_runner import RunnerConfig, validate_config
@@ -1117,4 +1118,165 @@ def test_pipeline_pump_bootstrap_installs_margin():
 
     p.pump_bootstrap_results()
     assert win.onchain_fee_margin_pips == 20
+
+
+def test_v2_guard_residual_gas_modes():
+    """
+    Requirements:
+    1. 同一订单在 double 与 once 下 residual_bps 相差恰为 gas_cost 折算 bps; breakdown 记录 residual_gas_mode;
+    2. once 下 residual>0 但 double 下 <=0 的订单在 once 放行、守卫 cap=residual/2;
+    3. once 下 est_gross < min_profit 仍被 PLAN_MIN_PROFIT_UNREACHABLE 拒（安全底线不变）。
+    """
+    base_order = copy.deepcopy(FORENSIC_ORDER)
+    cfg_double = LivePlanConfig(
+        max_amount_in_by_asset={"0x5fc5360d0400a0fd4f2af552add042d716f1d168": 500000000},
+        quote_tokens={"0x5fc5360d0400a0fd4f2af552add042d716f1d168": 6},
+        executor_version="v2",
+        v2_guard_band="profit_band",
+        v2_guard_residual_cap="on",
+        v2_guard_residual_gas="double",
+        require_base_tax_clear=False,
+    )
+    cfg_once = LivePlanConfig(
+        max_amount_in_by_asset={"0x5fc5360d0400a0fd4f2af552add042d716f1d168": 500000000},
+        quote_tokens={"0x5fc5360d0400a0fd4f2af552add042d716f1d168": 6},
+        executor_version="v2",
+        v2_guard_band="profit_band",
+        v2_guard_residual_cap="on",
+        v2_guard_residual_gas="once",
+        require_base_tax_clear=False,
+    )
+
+    # 1. 同一订单在 double 与 once 下 residual_bps 相差恰为 gas_cost 折算 bps
+    base_order["quote_raw_gross_profit_quote_units"] = 300000
+    res_double = build_live_plan(
+        base_order,
+        l2_head_block=80507010,
+        now_unix=1791174746,
+        gas_price_wei=20126000,
+        eth_usd=2705.034872135779,
+        quote_token_usd=1.0,
+        cfg=cfg_double,
+    )
+    res_once = build_live_plan(
+        base_order,
+        l2_head_block=80507010,
+        now_unix=1791174746,
+        gas_price_wei=20126000,
+        eth_usd=2705.034872135779,
+        quote_token_usd=1.0,
+        cfg=cfg_once,
+    )
+    assert res_double.ok is True
+    assert res_once.ok is True
+    assert res_double.breakdown["residual_gas_mode"] == "double"
+    assert res_once.breakdown["residual_gas_mode"] == "once"
+
+    gas_cost_raw = (Decimal(str(res_once.breakdown["gas_cost_usd_est"])) / Decimal("1.0")) * Decimal(10**6)
+    expected_gas_bps = float((gas_cost_raw / Decimal(300000000)) * Decimal(10000))
+    diff_bps = res_once.breakdown["residual_bps"] - res_double.breakdown["residual_bps"]
+    assert math.isclose(diff_bps, expected_gas_bps, rel_tol=1e-5)
+    assert diff_bps > 0.5
+
+    # 2. once 下 residual>0 但 double 下 <=0 的订单在 once 放行、守卫 cap=residual/2
+    # min_profit_raw is ~87164, gas is ~38100.
+    # Gross 101150: > minProfit, but in double: residual = 101150 - 87164 - 38100 < 0
+    # in once: residual = 101150 - 87164 = 13986 > 0.
+    base_order["quote_raw_gross_profit_quote_units"] = 101150
+    res_double_border = build_live_plan(
+        base_order,
+        l2_head_block=80507010,
+        now_unix=1791174746,
+        gas_price_wei=20126000,
+        eth_usd=2705.034872135779,
+        quote_token_usd=1.0,
+        cfg=cfg_double,
+    )
+    assert res_double_border.ok is False
+    assert res_double_border.reject_code == PLAN_GUARD_RESIDUAL_NONPOSITIVE
+    assert res_double_border.breakdown["residual_gas_mode"] == "double"
+    assert res_double_border.breakdown["residual_bps"] <= 0.0
+
+    res_once_border = build_live_plan(
+        base_order,
+        l2_head_block=80507010,
+        now_unix=1791174746,
+        gas_price_wei=20126000,
+        eth_usd=2705.034872135779,
+        quote_token_usd=1.0,
+        cfg=cfg_once,
+    )
+    assert res_once_border.ok is True
+    assert res_once_border.breakdown["residual_gas_mode"] == "once"
+    assert res_once_border.breakdown["residual_bps"] > 0.0
+    assert "residual_cap_bps" in res_once_border.breakdown
+    assert math.isclose(res_once_border.breakdown["residual_cap_bps"], res_once_border.breakdown["residual_bps"] / 2.0, rel_tol=1e-5)
+
+    # 3. once 下 est_gross < min_profit 仍被 PLAN_MIN_PROFIT_UNREACHABLE 拒（安全底线不变）
+    base_order["quote_raw_gross_profit_quote_units"] = 50000  # < minProfit ~87164
+    res_once_unreachable = build_live_plan(
+        base_order,
+        l2_head_block=80507010,
+        now_unix=1791174746,
+        gas_price_wei=20126000,
+        eth_usd=2705.034872135779,
+        quote_token_usd=1.0,
+        cfg=cfg_once,
+    )
+    assert res_once_unreachable.ok is False
+    assert res_once_unreachable.reject_code == PLAN_MIN_PROFIT_UNREACHABLE
+
+
+def test_v2_guard_residual_gas_passthrough_and_validation(tmp_path):
+    """
+    Test default value, CLI parsing, validation, and LiveRunner plan_cfg passthrough.
+    Kills mutants:
+    - Default value changed from double to once
+    - Runner pass-through of v2_guard_residual_gas dropped
+    - Missing validation
+    """
+    from tools.live import _live_run_test_support as S
+    from tools.live.live_runner import build_arg_parser, config_from_args
+
+    # 1. Defaults are double
+    assert LivePlanConfig().v2_guard_residual_gas == "double"
+    import dataclasses
+    assert {f.name: f.default for f in dataclasses.fields(RunnerConfig)}["v2_guard_residual_gas"] == "double"
+
+    # 2. Validation
+    base = dict(
+        mode="simulate",
+        orders_path=None,
+        out_dir=Path("/tmp"),
+        tax_cache_path=Path("/tmp"),
+        executor_version="v2",
+        live_fast_path=True,
+        v2_guard_replaces_gate=True,
+        order_source="external",
+    )
+    validate_config(RunnerConfig(**base, v2_guard_residual_gas="once"))
+    validate_config(RunnerConfig(**base, v2_guard_residual_gas="double"))
+    with pytest.raises(Exception):
+        validate_config(RunnerConfig(**base, v2_guard_residual_gas="invalid"))
+
+    with pytest.raises(ValueError):
+        LivePlanConfig(v2_guard_residual_gas="invalid")
+
+    # 3. CLI parsing
+    parser = build_arg_parser()
+    args_once = parser.parse_args(["--orders-file", "/x", "--out-dir", "/y", "--tax-cache", "/z", "--v2-guard-residual-gas", "once"])
+    cfg_parsed = config_from_args(args_once)
+    assert cfg_parsed.v2_guard_residual_gas == "once"
+
+    # 4. LiveRunner passthrough to plan_cfg
+    env = S.Env(tmp_path)
+    node = S.FakeNode()
+    runner = env.runner(
+        "simulate",
+        node,
+        v2_guard_residual_gas="once",
+    )
+    assert runner.cfg.v2_guard_residual_gas == "once"
+    assert runner.plan_cfg.v2_guard_residual_gas == "once"
+
 

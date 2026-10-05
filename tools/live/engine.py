@@ -447,6 +447,8 @@ class Engine:
             engine_dict["v2_guard_band_max_excess_bps"] = self.runner.cfg.v2_guard_band_max_excess_bps
         if getattr(self.runner.cfg, "v2_guard_residual_cap", "off") in ("on",):
             engine_dict["v2_guard_residual_cap"] = self.runner.cfg.v2_guard_residual_cap
+        if getattr(self.runner.cfg, "v2_guard_residual_gas", "double") in ("once",):
+            engine_dict["v2_guard_residual_gas"] = self.runner.cfg.v2_guard_residual_gas
         if isinstance(getattr(self.runner.cfg, "min_effective_excess_bps", 0.0), (int, float)) and not isinstance(getattr(self.runner.cfg, "min_effective_excess_bps", 0.0), bool) and self.runner.cfg.min_effective_excess_bps > 0:
             engine_dict["min_effective_excess_bps"] = self.runner.cfg.min_effective_excess_bps
         if getattr(self.runner.cfg, "effective_fee_hurdle", "off") in ("on",):

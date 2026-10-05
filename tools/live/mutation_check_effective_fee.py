@@ -263,6 +263,30 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "fee_pips = win.onchain_fee_pips",
         "R17: v4 detection mismatch: V3 detection margin added to non-venue pools removed",
     ),
+    # R18: once mode still deducts gas
+    (
+        "R18",
+        LIVE_PLAN,
+        '    if cfg.v2_guard_residual_gas == "once":\n        residual_raw = _dec(est_gross_raw) - _dec(min_profit_raw)',
+        '    if cfg.v2_guard_residual_gas == "once":\n        residual_raw = _dec(est_gross_raw) - _dec(min_profit_raw) - gas_cost_raw',
+        "R18: once mode still deducts gas",
+    ),
+    # R19: default residual gas mode changed to once
+    (
+        "R19",
+        LIVE_PLAN,
+        'v2_guard_residual_gas: str = "double"',
+        'v2_guard_residual_gas: str = "once"',
+        "R19: default residual gas mode changed to once",
+    ),
+    # R20: runner pass-through of v2_guard_residual_gas dropped
+    (
+        "R20",
+        RUNNER,
+        '            v2_guard_residual_cap=cfg.v2_guard_residual_cap,\n            v2_guard_residual_gas=cfg.v2_guard_residual_gas,\n            min_effective_excess_bps=cfg.min_effective_excess_bps,',
+        '            v2_guard_residual_cap=cfg.v2_guard_residual_cap,\n            min_effective_excess_bps=cfg.min_effective_excess_bps,',
+        "R20: runner pass-through of v2_guard_residual_gas dropped",
+    ),
 ]
 
 

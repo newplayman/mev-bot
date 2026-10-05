@@ -149,6 +149,7 @@ class LivePlanConfig:
     v2_guard_favorable_bps: float = 500.0
     v2_guard_band_max_excess_bps: float = 1000.0
     v2_guard_residual_cap: str = "off"
+    v2_guard_residual_gas: str = "double"
     min_effective_excess_bps: float = 0.0
     effective_fee_hurdle: str = "off"
     # R20 hook allowlist: hook address -> HookGate(extra_gas, gate). Default empty (fail closed).
@@ -177,6 +178,8 @@ class LivePlanConfig:
             raise ValueError(f"v2_guard_band must be 'exact' or 'profit_band', got {self.v2_guard_band}")
         if self.v2_guard_residual_cap not in ("off", "on"):
             raise ValueError(f"v2_guard_residual_cap must be 'off' or 'on', got {self.v2_guard_residual_cap}")
+        if self.v2_guard_residual_gas not in ("double", "once"):
+            raise ValueError(f"v2_guard_residual_gas must be 'double' or 'once', got {self.v2_guard_residual_gas}")
         if self.effective_fee_hurdle not in ("off", "on"):
             raise ValueError(f"effective_fee_hurdle must be 'off' or 'on', got {self.effective_fee_hurdle}")
         if not (isinstance(self.min_effective_excess_bps, (int, float)) and not isinstance(self.min_effective_excess_bps, bool) and self.min_effective_excess_bps >= 0.0):
@@ -513,8 +516,11 @@ def build_live_plan(
     # -- residual margin calculation -----------------------------------------------------------------
     gas_cost_raw = (_dec(breakdown["gas_cost_usd_est"]) / _dec(quote_usd) * (Decimal(10) ** decimals))
     residual_raw = _dec(est_gross_raw) - _dec(min_profit_raw) - gas_cost_raw
+    if cfg.v2_guard_residual_gas == "once":
+        residual_raw = _dec(est_gross_raw) - _dec(min_profit_raw)
     residual_bps = float((residual_raw / _dec(amount_in)) * Decimal(10000))
     breakdown["residual_bps"] = residual_bps
+    breakdown["residual_gas_mode"] = cfg.v2_guard_residual_gas
 
     residual_cap_bps: Optional[float] = None
     if cfg.v2_guard_residual_cap == "on" and cfg.v2_guard_band == "profit_band":
