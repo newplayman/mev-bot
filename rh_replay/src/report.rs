@@ -1,0 +1,73 @@
+use crate::compare::CompareStats;
+use crate::types::MismatchEntry;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::fs::{create_dir_all, File};
+use std::io::{BufWriter, Write};
+use std::path::Path;
+
+#[derive(Debug, Serialize)]
+pub struct SummaryReport {
+    pub logs_total: u64,
+    pub logs_compared: u64,
+    pub applied_matches: u64,
+    pub applied_mismatches: u64,
+    pub skip_reason_matches: u64,
+    pub skip_reason_mismatches: u64,
+    pub fee_or_liquidity_events: u64,
+    pub signal_exact_matches: u64,
+    pub signal_mismatches: u64,
+    pub mismatch_categories: HashMap<String, u64>,
+    pub state_field_matches: HashMap<String, u64>,
+    pub state_field_totals: HashMap<String, u64>,
+}
+
+impl From<&CompareStats> for SummaryReport {
+    fn from(s: &CompareStats) -> Self {
+        Self {
+            logs_total: s.logs_total,
+            logs_compared: s.logs_compared,
+            applied_matches: s.applied_matches,
+            applied_mismatches: s.applied_mismatches,
+            skip_reason_matches: s.skip_reason_matches,
+            skip_reason_mismatches: s.skip_reason_mismatches,
+            fee_or_liquidity_events: s.fee_or_liquidity_events,
+            signal_exact_matches: s.signal_exact_matches,
+            signal_mismatches: s.signal_mismatches,
+            mismatch_categories: s.mismatch_categories.clone(),
+            state_field_matches: s.state_field_matches.clone(),
+            state_field_totals: s.state_field_totals.clone(),
+        }
+    }
+}
+
+pub fn write_reports(
+    out_dir: &Path,
+    stats: &CompareStats,
+    mismatches: &[MismatchEntry],
+) -> Result<(), String> {
+    create_dir_all(out_dir).map_err(|e| format!("Failed to create output dir {}: {}", out_dir.display(), e))?;
+
+    // 1. summary.json
+    let summary_path = out_dir.join("summary.json");
+    let summary_file = File::create(&summary_path)
+        .map_err(|e| format!("Failed to create summary.json: {}", e))?;
+    let summary_report = SummaryReport::from(stats);
+    serde_json::to_writer_pretty(BufWriter::new(summary_file), &summary_report)
+        .map_err(|e| format!("Failed to write summary.json: {}", e))?;
+
+    // 2. mismatches.jsonl
+    let mismatches_path = out_dir.join("mismatches.jsonl");
+    let mismatches_file = File::create(&mismatches_path)
+        .map_err(|e| format!("Failed to create mismatches.jsonl: {}", e))?;
+    let mut writer = BufWriter::new(mismatches_file);
+    for m in mismatches {
+        let line = serde_json::to_string(m)
+            .map_err(|e| format!("Failed to serialize mismatch: {}", e))?;
+        writeln!(writer, "{}", line)
+            .map_err(|e| format!("Failed to write to mismatches.jsonl: {}", e))?;
+    }
+    writer.flush().map_err(|e| format!("Failed to flush mismatches.jsonl: {}", e))?;
+
+    Ok(())
+}

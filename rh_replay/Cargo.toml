@@ -1,0 +1,29 @@
+[package]
+name = "rh_replay"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+
+[lib]
+name = "rh_replay"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rh-replay"
+path = "src/main.rs"
+
+[dependencies]
+rh_core = { path = "../rh_core" }
+clap = { version = "4.5", features = ["derive"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+flate2 = "1.0"
+hex = "0.4"
+smallvec = { version = "1.16", features = ["serde"] }
+ruint = { version = "1.20", features = ["serde"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"
