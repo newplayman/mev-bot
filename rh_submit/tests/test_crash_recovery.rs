@@ -31,7 +31,7 @@ fn test_crash_recovery_between_journal_and_send() {
     let journal_path = test_env.journal_path.clone();
 
     let input = load_first_golden_input();
-    test_env.gate.set_local_nonce_for_test(input.nonce);
+    test_env.align_with_input(&input);
 
     // 1. Simulate process running: check_and_reserve and commit_sent (journal fdatasync done)
     let order_id = input.order_id();
@@ -39,6 +39,7 @@ fn test_crash_recovery_between_journal_and_send() {
         order_id: order_id.clone(),
         quote_block: input.quote_block(),
         head_block: input.l2_head_block,
+        now_unix: input.now_unix,
         nonce: input.nonce,
         worst_case_wei: input.worst_case_wei(),
     };

@@ -46,6 +46,7 @@ fn test_send_raw_latency_p50_p99_against_mock() {
             order_id: tx.order_id.clone(),
             quote_block: 100,
             head_block: 100,
+        now_unix: 0.0,
             nonce: tx.nonce,
             worst_case_wei: 1000,
         };
@@ -70,6 +71,7 @@ fn test_send_raw_latency_p50_p99_against_mock() {
             order_id: tx.order_id.clone(),
             quote_block: 100,
             head_block: 100,
+        now_unix: 0.0,
             nonce: tx.nonce,
             worst_case_wei: 1000,
         };

@@ -38,6 +38,7 @@ fn test_golden_live_mode_against_mock_socket_matches_byte_exact() {
         test_env.gate.clone(),
         signer,
         sender,
+        test_env.block_clock.clone(),
         Some(keys),
         true,
         SubmitMode::Live,
@@ -65,8 +66,8 @@ fn test_golden_live_mode_against_mock_socket_matches_byte_exact() {
 
         let input = SubmitInput::from_json(inputs_val).expect("parse SubmitInput");
 
-        // Align gate nonce for each golden case
-        test_env.gate.set_local_nonce_for_test(input.nonce);
+        // Align gate clocks and nonce for each golden case (M2)
+        test_env.align_with_input(&input);
 
         // Pre-register tx with mock server to ensure successful RPC hash return
         let expected_raw_bytes = hex::decode(expected_raw_hex.trim_start_matches("0x")).unwrap();
@@ -179,6 +180,7 @@ fn test_golden_refuse_mode_writes_nothing_to_socket() {
         test_env.gate.clone(),
         signer,
         sender,
+        test_env.block_clock.clone(),
         Some(keys),
         true,
         SubmitMode::Refuse,
@@ -199,58 +201,30 @@ fn test_golden_refuse_mode_writes_nothing_to_socket() {
         }
 
         let inputs_val = &record["inputs"];
-        let expected_raw_hex = record["raw_tx_hex"].as_str().expect("missing raw_tx_hex");
         let input = SubmitInput::from_json(inputs_val).expect("parse SubmitInput");
 
-        test_env.gate.set_local_nonce_for_test(input.nonce);
+        test_env.align_with_input(&input);
 
+        let journal_len_before = std::fs::metadata(&test_env.journal_path).map(|m| m.len()).unwrap_or(0);
         let requests_before = mock_server.request_count();
 
-        // Submit in Refuse mode
+        // Submit in Refuse mode (M5: stops BEFORE commit)
         let outcome = submitter.submit_order(&input).expect("refuse mode submit_order");
 
         assert!(outcome.refused_by_mode, "must indicate refused_by_mode");
         assert!(outcome.send_outcome.is_none(), "no send outcome in refuse mode");
+        assert_eq!(outcome.raw_tx_bytes.len(), 0, "M5: no raw tx signed with real key in refuse mode");
 
-        // Crucial invariant: zero bytes written to socket!
-        let requests_after = mock_server.request_count();
-        assert_eq!(
-            requests_before, requests_after,
-            "refuse mode must NEVER write any bytes to the socket!"
-        );
-
-        // However, last_built_request_bytes must accurately contain the exact request
-        let built_req = submitter.last_built_request_bytes();
-        assert!(!built_req.is_empty(), "request bytes must be pre-formatted");
-        let built_str = String::from_utf8_lossy(&built_req);
-        let expected_clean_hex = expected_raw_hex.trim_start_matches("0x").to_lowercase();
-        assert!(
-            built_str.to_lowercase().contains(&expected_clean_hex),
-            "built request bytes must contain the formatted raw transaction hex"
-        );
-
-        // Clear in-flight and ack for next order
-        submitter
-            .report_outcome(
-                &outcome.order_id,
-                OutcomeResult::Success,
-                1000,
-                Some(input.l2_head_block),
-                Some(1),
-                Vec::new(),
-            )
-            .expect("report outcome");
-
-        submitter
-            .process_outcome_ack(&OutcomeAck {
-                seq: test_env.gate.next_seq(),
-                ts_ms: test_env.clock.wall_now_ms(),
-                order_id: outcome.order_id.clone(),
-                governor_ok: true,
-                lease_remaining_orders: 100_000,
-                lease_remaining_wei: 1_000_000_000_000_000_000_000,
-            })
-            .expect("process outcome ack");
+        // M5 Invariants:
+        // 1. Zero bytes written to socket
+        assert_eq!(mock_server.request_count(), requests_before);
+        // 2. Zero journal appends
+        let journal_len_after = std::fs::metadata(&test_env.journal_path).map(|m| m.len()).unwrap_or(0);
+        assert_eq!(journal_len_after, journal_len_before);
+        // 3. Local nonce not incremented by commit
+        assert_eq!(test_env.gate.local_nonce(), input.nonce);
+        // 4. No outcome_ack pending
+        assert!(!test_env.gate.is_outcome_ack_pending());
 
         checked_refuse_cases += 1;
         if checked_refuse_cases >= 10 {
@@ -259,5 +233,5 @@ fn test_golden_refuse_mode_writes_nothing_to_socket() {
     }
 
     assert_eq!(mock_server.request_count(), 0, "mock server received 0 requests in refuse mode");
-    println!("VERIFIED: Refuse mode verified on {} cases: 0 requests written to socket", checked_refuse_cases);
+    println!("VERIFIED: Refuse mode verified on {} cases: M5 zero commit pollution guaranteed", checked_refuse_cases);
 }

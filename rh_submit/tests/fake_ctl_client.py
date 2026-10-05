@@ -55,8 +55,9 @@ def main():
     hello_line = read_line(sock, timeout_sec=5.0)
     hello_data = json.loads(hello_line)
     assert hello_data.get("type") == "hello", f"expected hello, got {hello_data}"
+    assert hello_data.get("version") == "0.3", f"expected version 0.3, got {hello_data.get('version')}"
     local_nonce = hello_data.get("local_nonce", 0)
-    print(f"[Python] Connected, received hello with local_nonce={local_nonce}")
+    print(f"[Python] Connected, received hello v0.3 with local_nonce={local_nonce}")
 
     # 1.5 Verify v0.3 idle heartbeat while unleased (cadence 1 s ± 100 ms)
     t_wait_start = time.time()

@@ -2580,6 +2580,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror",
+ "tiny-keccak",
  "tracing",
  "trybuild",
 ]

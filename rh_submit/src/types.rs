@@ -12,6 +12,8 @@ pub enum SubmitMode {
     /// builds exact raw HTTP request bytes, and safely refuses at the socket choke point.
     #[default]
     Refuse,
+    /// Shadow mode: stops before commit, does not broadcast to sequencer.
+    Shadow,
     /// Live mode: sends transactions over pre-warmed TLS socket.
     Live,
 }
@@ -19,7 +21,7 @@ pub enum SubmitMode {
 impl From<SubmitMode> for SenderMode {
     fn from(mode: SubmitMode) -> Self {
         match mode {
-            SubmitMode::Refuse => SenderMode::Refuse,
+            SubmitMode::Refuse | SubmitMode::Shadow => SenderMode::Refuse,
             SubmitMode::Live => SenderMode::Live,
         }
     }
@@ -211,6 +213,9 @@ pub enum SubmitError {
 
     #[error("critical safety check: TEST_BYPASSES_COMPILED is compiled into rh_sender")]
     TestBypassesCompiled,
+
+    #[error("keccak(raw) tx_hash mismatch: computed={computed}, expected={expected}")]
+    TxHashMismatch { computed: String, expected: String },
 
     #[error("invalid input: {0}")]
     InvalidInput(String),

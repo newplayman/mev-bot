@@ -56,6 +56,7 @@ fn test_mock_tls_exact_request_bytes_and_keepalive_reuse() {
             order_id: tx.order_id.clone(),
             quote_block: 100,
             head_block: 100,
+        now_unix: 0.0,
             nonce: tx.nonce,
             worst_case_wei: 1000,
         };
@@ -153,6 +154,7 @@ fn test_conditional_request_bytes() {
         order_id: tx.order_id.clone(),
         quote_block: 100,
         head_block: 100,
+        now_unix: 0.0,
         nonce: tx.nonce,
         worst_case_wei: 1000,
     };
@@ -172,4 +174,35 @@ fn test_conditional_request_bytes() {
     assert!(built_str.contains(&expected_cond_method));
     assert!(built_str.contains(r#"{"timestampMax":1730000000}"#));
     assert!(built_str.contains("0x02aabb"));
+}
+
+#[test]
+fn test_negative_tls_wrong_certificate_rejected() {
+    // Negative TLS test with a real wrong-certificate server (rcgen cert for a different host)
+    // Connecting to it expecting "localhost" must fail TLS verification and be refused.
+    let mock_server = MockTlsServer::start_wrong_cert();
+    let cfg = SenderConfig {
+        mode: Mode::Live,
+        host: "localhost".to_string(),
+        port: mock_server.addr().port(),
+        enable_keep_alive_pinger: false,
+    };
+
+    let keys = LiveKeys::new_test_token();
+    let sender_res = Sender::new_test_mock(
+        cfg,
+        mock_server.addr(),
+        mock_server.client_config(),
+        Some(keys),
+    );
+
+    assert!(
+        sender_res.is_err(),
+        "Expected Sender::new_test_mock to fail TLS handshake with wrong certificate"
+    );
+    let err_str = sender_res.err().unwrap().to_string();
+    assert!(
+        err_str.contains("certificate not valid for name") || err_str.contains("invalid peer certificate") || err_str.contains("connection failed"),
+        "Unexpected error: {err_str}"
+    );
 }

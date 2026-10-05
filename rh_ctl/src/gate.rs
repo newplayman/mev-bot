@@ -56,6 +56,7 @@ pub struct CheckOrder {
     pub order_id: String,
     pub quote_block: u64,
     pub head_block: u64,
+    pub now_unix: f64,
     pub nonce: u64,
     pub worst_case_wei: u128,
 }
@@ -134,11 +135,14 @@ pub struct GateConfig {
     pub cli_confirmed: bool,
     pub max_quote_lag_blocks: u64,
     pub initial_nonce: u64,
+    pub executor: String,
 }
 
 /// Fail-closed Gate enforcing all items of §4 of RUST_HOTPATH_SPEC_CN.md & CTL_INTERFACE_DRAFT_CN.md.
 pub struct Gate {
     clock: DynClock,
+    block_clock: Option<crate::clock::DynBlockClock>,
+    last_seen_head: AtomicU64,
     config: GateConfig,
     state_flock: StateFlock,
     kill_checker: KillFileChecker,
@@ -163,7 +167,7 @@ pub struct Gate {
     outbound_tx: Mutex<Option<Sender<OutboundMessage>>>,
 
     // Observability counters per RefusalReason
-    refusal_counters: [AtomicU64; 14],
+    refusal_counters: [AtomicU64; 20],
 }
 
 impl Gate {
@@ -179,6 +183,8 @@ impl Gate {
         let initial_nonce = config.initial_nonce;
         Self {
             clock,
+            block_clock: None,
+            last_seen_head: AtomicU64::new(0),
             config,
             state_flock,
             kill_checker,
@@ -199,6 +205,11 @@ impl Gate {
             outbound_tx: Mutex::new(None),
             refusal_counters: Default::default(),
         }
+    }
+
+    pub fn with_block_clock(mut self, block_clock: crate::clock::DynBlockClock) -> Self {
+        self.block_clock = Some(block_clock);
+        self
     }
 
     pub fn set_outbound_sender(&self, tx: Sender<OutboundMessage>) {
@@ -228,6 +239,11 @@ impl Gate {
     pub fn set_local_nonce_for_test(&self, nonce: u64) {
         self.local_nonce.store(nonce, Ordering::Release);
         self.lease.modify(|l| l.nonce_expected = nonce);
+    }
+
+    #[cfg(any(test, feature = "test-helpers"))]
+    pub fn set_last_seen_head_for_test(&self, head: u64) {
+        self.last_seen_head.store(head, Ordering::Release);
     }
 
     pub fn recover_open_orders_from_journal(&self) -> Result<Vec<OrderSent>, CtlError> {
@@ -286,6 +302,27 @@ impl Gate {
             return Err(self.record_refusal(order, RefusalReason::Halted));
         }
 
+        // M2 check: wall time drift (|Δnow| <= 2.0 s)
+        if order.now_unix > 0.0 {
+            let gate_now_sec = (self.clock.wall_now_ms() as f64) / 1000.0;
+            if (order.now_unix - gate_now_sec).abs() > 2.0 {
+                return Err(self.record_refusal(order, RefusalReason::WallTimeDrift));
+            }
+        }
+
+        // M2 check: block clock monotonicity and head match
+        if let Some(ref bc) = self.block_clock {
+            let cur_head = bc.head_block();
+            let prev = self.last_seen_head.load(Ordering::Acquire);
+            if cur_head < prev {
+                return Err(self.record_refusal(order, RefusalReason::HeadNonMonotonic));
+            }
+            self.last_seen_head.fetch_max(cur_head, Ordering::AcqRel);
+            if order.head_block != cur_head {
+                return Err(self.record_refusal(order, RefusalReason::HeadBlockMismatch));
+            }
+        }
+
         // 2. Check Rust-side keys (§4 item 5)
         if self.config.mode == "live" && (!self.config.armed || !self.config.cli_confirmed) {
             return Err(self.record_refusal(order, RefusalReason::KeysNotMet));
@@ -312,7 +349,8 @@ impl Gate {
         }
 
         // 6. Check stale quote block (§4 item 6)
-        let min_quote_block = order.head_block.saturating_sub(self.config.max_quote_lag_blocks);
+        let effective_head = self.block_clock.as_ref().map(|b| b.head_block()).unwrap_or(order.head_block);
+        let min_quote_block = effective_head.saturating_sub(self.config.max_quote_lag_blocks);
         if order.quote_block < min_quote_block {
             self.in_flight.store(false, Ordering::Release);
             return Err(self.record_refusal(order, RefusalReason::StaleQuoteBlock));
@@ -473,6 +511,40 @@ impl Gate {
         Ok(())
     }
 
+    /// Refuses an order before commit (M5).
+    /// Does NOT append to journal, does NOT debit lease, does NOT increment nonce.
+    /// Emits `refused` message over control plane channel.
+    pub fn refuse_order(&self, mut permit: Permit<'_>, reason: &str) -> Result<OutboundRefused, CtlError> {
+        if permit.committed {
+            return Err(CtlError::ProtocolViolation("Cannot refuse an already committed permit".to_string()));
+        }
+        self.in_flight.store(false, Ordering::Release);
+        permit.committed = true;
+
+        let seq = self.next_seq();
+        let ts_ms = self.clock.wall_now_ms();
+        let outbound = OutboundRefused {
+            msg_type: "refused".to_string(),
+            seq,
+            ts_ms,
+            order_id: permit.order.order_id.clone(),
+            reason: reason.to_string(),
+            quote_block: permit.order.quote_block,
+            head_block: permit.order.head_block,
+        };
+
+        if reason == "refuse_mode" {
+            let idx = RefusalReason::RefuseMode as usize;
+            if idx < self.refusal_counters.len() {
+                self.refusal_counters[idx].fetch_add(1, Ordering::Relaxed);
+            }
+        }
+
+        self.events.log(ts_ms, "refused", &outbound);
+        self.send_outbound(OutboundMessage::Refused(outbound.clone()));
+        Ok(outbound)
+    }
+
     /// Reports an outcome for an order, clears in-flight, refunds lease, and pushes order_outcome.
     pub fn report_outcome(
         &self,
@@ -483,6 +555,22 @@ impl Gate {
         receipt_status: Option<u64>,
         token_deltas: Vec<TokenDelta>,
     ) -> Result<Option<OrderOutcome>, CtlError> {
+        // M6+ validation: token_deltas strictly [{token, holder == executor, amount signed decimal string}]
+        for delta in &token_deltas {
+            if !delta.token.starts_with("0x") || delta.token.len() != 42 {
+                return Err(CtlError::ProtocolViolation(format!("invalid token address: {}", delta.token)));
+            }
+            if !self.config.executor.is_empty() && !delta.holder.eq_ignore_ascii_case(&self.config.executor) {
+                return Err(CtlError::ProtocolViolation(format!(
+                    "holder {} does not match executor {}",
+                    delta.holder, self.config.executor
+                )));
+            }
+            if delta.amount.parse::<i128>().is_err() {
+                return Err(CtlError::ProtocolViolation(format!("invalid signed decimal amount: {}", delta.amount)));
+            }
+        }
+
         let seq = self.next_seq();
         let ts_ms = self.clock.wall_now_ms();
 

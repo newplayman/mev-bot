@@ -2,6 +2,10 @@ use std::ffi::CString;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
+/// Default flock file path matching Python engine (tools/live/live_submitter.py).
+pub const DEFAULT_LIVE_STATE_FILE: &str = "/home/ubuntu/rh/live_state_v2/submitter_state.json";
+pub const DEFAULT_LIVE_LOCK_PATH: &str = "/home/ubuntu/rh/live_state_v2/submitter_state.json.lock";
+
 /// RAII handle holding flock(LOCK_EX | LOCK_NB) on `<submitter_state_file>.lock`.
 /// Matches the Python convention from `tools/live/live_submitter.py`.
 #[derive(Debug)]
@@ -12,6 +16,10 @@ pub struct StateFlock {
 }
 
 impl StateFlock {
+    /// Acquires the lock on the default production flock path.
+    pub fn acquire_default_live() -> Self {
+        Self::acquire(Path::new(DEFAULT_LIVE_STATE_FILE))
+    }
     /// Attempts to acquire an exclusive non-blocking lock on `<submitter_state_file>.lock`.
     pub fn acquire(submitter_state_file: &Path) -> Self {
         let lock_path = match submitter_state_file.as_os_str().to_str() {
@@ -67,6 +75,7 @@ impl StateFlock {
     }
 
     /// For tests: create a mock handle with explicit held state.
+    #[cfg(test)]
     pub fn mock(held: bool) -> Self {
         Self {
             lock_path: PathBuf::from("/mock/state.json.lock"),

@@ -63,6 +63,19 @@ impl RedactedKey {
     }
 }
 
+#[cfg(test)]
+impl RedactedKey {
+    pub fn from_signing_key(signing_key: SigningKey) -> Self {
+        Self { signing_key }
+    }
+
+    pub fn from_bytes(bytes: &[u8; 32]) -> Result<Self, KeyFileError> {
+        let signing_key = SigningKey::from_slice(bytes)
+            .map_err(|_| KeyFileError("invalid private key".into()))?;
+        Ok(Self { signing_key })
+    }
+}
+
 pub fn check_key_file_perms(path: &Path) -> Vec<String> {
     let mut problems = Vec::new();
     let meta = match std::fs::symlink_metadata(path) {

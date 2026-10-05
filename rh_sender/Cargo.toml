@@ -2,6 +2,7 @@
 name = "rh_sender"
 version = "0.1.0"
 edition = "2024"
+build = "build.rs"
 
 [features]
 default = []
@@ -21,4 +22,6 @@ webpki-roots = "1.0.9"
 rcgen = { version = "0.14.10", optional = true }
 
 [dev-dependencies]
-rh_sender = { path = ".", features = ["test-mock"] }
+rcgen = "0.14.10"
+rh_ctl = { path = "../rh_ctl", features = ["test-helpers"] }
+rh_sender = { path = "." }

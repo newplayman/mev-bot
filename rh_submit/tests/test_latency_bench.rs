@@ -83,6 +83,7 @@ fn test_latency_p50_p99_measurement_against_mock() {
 
     for i in 0..total_runs {
         let current_nonce = input.nonce + i as u64;
+        test_env.align_with_input(&input);
         test_env.gate.set_local_nonce_for_test(current_nonce);
 
         let order_id = format!("ord_bench_{:04}", i);
@@ -90,6 +91,7 @@ fn test_latency_p50_p99_measurement_against_mock() {
             order_id: order_id.clone(),
             quote_block: input.quote_block(),
             head_block: input.l2_head_block,
+            now_unix: input.now_unix,
             nonce: current_nonce,
             worst_case_wei: input.worst_case_wei(),
         };

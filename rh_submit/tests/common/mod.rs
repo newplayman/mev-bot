@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use rh_ctl::clock::MockClock;
+use rh_ctl::clock::{MockBlockClock, MockClock};
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
 use rh_ctl::gate::{Gate, GateConfig};
@@ -108,6 +108,7 @@ pub struct TestEnv {
     pub events_path: PathBuf,
     pub sock_path: PathBuf,
     pub clock: Arc<MockClock>,
+    pub block_clock: Arc<MockBlockClock>,
     pub gate: Arc<Gate>,
 }
 
@@ -124,6 +125,7 @@ impl TestEnv {
         let sock_path = temp_dir.path().join("ctl.sock");
 
         let clock = Arc::new(MockClock::new(1_700_000_000_000));
+        let block_clock = Arc::new(MockBlockClock::new(80_507_010));
         let state_flock = StateFlock::acquire(&state_file);
         let kill_checker = KillFileChecker::new(kill_file.clone());
         let journal = Arc::new(PresendJournal::open(&journal_path).expect("open journal"));
@@ -134,19 +136,23 @@ impl TestEnv {
             mode: "live".to_string(),
             armed: true,
             cli_confirmed: true,
-            max_quote_lag_blocks: 10,
+            max_quote_lag_blocks: 100,
             initial_nonce,
+            executor: EXECUTOR_ADDRESS.to_string(),
         };
 
-        let gate = Arc::new(Gate::new(
-            clock.clone(),
-            gate_config,
-            state_flock,
-            kill_checker,
-            journal,
-            events,
-            tracker,
-        ));
+        let gate = Arc::new(
+            Gate::new(
+                clock.clone(),
+                gate_config,
+                state_flock,
+                kill_checker,
+                journal,
+                events,
+                tracker,
+            )
+            .with_block_clock(block_clock.clone()),
+        );
 
         // Initial lease grant and heartbeat so gate is ready for orders
         gate.grant_lease(&GrantLease {
@@ -178,8 +184,16 @@ impl TestEnv {
             events_path,
             sock_path,
             clock,
+            block_clock,
             gate,
         }
+    }
+
+    pub fn align_with_input(&self, input: &rh_submit::SubmitInput) {
+        self.clock.set_wall_ms((input.now_unix * 1000.0) as u64);
+        self.block_clock.set_head_block(input.l2_head_block);
+        self.gate.set_last_seen_head_for_test(0);
+        self.gate.set_local_nonce_for_test(input.nonce);
     }
 
     pub fn new_unleased(initial_nonce: u64) -> Self {
@@ -194,6 +208,7 @@ impl TestEnv {
         let sock_path = temp_dir.path().join("ctl.sock");
 
         let clock = Arc::new(MockClock::new(1_700_000_000_000));
+        let block_clock = Arc::new(MockBlockClock::new(80_507_010));
         let state_flock = StateFlock::acquire(&state_file);
         let kill_checker = KillFileChecker::new(kill_file.clone());
         let journal = Arc::new(PresendJournal::open(&journal_path).expect("open journal"));
@@ -204,19 +219,23 @@ impl TestEnv {
             mode: "live".to_string(),
             armed: true,
             cli_confirmed: true,
-            max_quote_lag_blocks: 10,
+            max_quote_lag_blocks: 100,
             initial_nonce,
+            executor: EXECUTOR_ADDRESS.to_string(),
         };
 
-        let gate = Arc::new(Gate::new(
-            clock.clone(),
-            gate_config,
-            state_flock,
-            kill_checker,
-            journal,
-            events,
-            tracker,
-        ));
+        let gate = Arc::new(
+            Gate::new(
+                clock.clone(),
+                gate_config,
+                state_flock,
+                kill_checker,
+                journal,
+                events,
+                tracker,
+            )
+            .with_block_clock(block_clock.clone()),
+        );
 
         Self {
             temp_dir,
@@ -226,6 +245,7 @@ impl TestEnv {
             events_path,
             sock_path,
             clock,
+            block_clock,
             gate,
         }
     }
@@ -239,6 +259,7 @@ pub struct TestEnvSystem {
     pub events_path: PathBuf,
     pub sock_path: PathBuf,
     pub clock: Arc<rh_ctl::clock::SystemClock>,
+    pub block_clock: Arc<MockBlockClock>,
     pub gate: Arc<Gate>,
 }
 
@@ -255,6 +276,7 @@ impl TestEnvSystem {
         let sock_path = temp_dir.path().join("ctl.sock");
 
         let clock = Arc::new(rh_ctl::clock::SystemClock::new());
+        let block_clock = Arc::new(MockBlockClock::new(80_507_010));
         let state_flock = StateFlock::acquire(&state_file);
         let kill_checker = KillFileChecker::new(kill_file.clone());
         let journal = Arc::new(PresendJournal::open(&journal_path).expect("open journal"));
@@ -265,19 +287,23 @@ impl TestEnvSystem {
             mode: "live".to_string(),
             armed: true,
             cli_confirmed: true,
-            max_quote_lag_blocks: 10,
+            max_quote_lag_blocks: 100,
             initial_nonce,
+            executor: EXECUTOR_ADDRESS.to_string(),
         };
 
-        let gate = Arc::new(Gate::new(
-            clock.clone(),
-            gate_config,
-            state_flock,
-            kill_checker,
-            journal,
-            events,
-            tracker,
-        ));
+        let gate = Arc::new(
+            Gate::new(
+                clock.clone(),
+                gate_config,
+                state_flock,
+                kill_checker,
+                journal,
+                events,
+                tracker,
+            )
+            .with_block_clock(block_clock.clone()),
+        );
 
         Self {
             temp_dir,
@@ -287,6 +313,7 @@ impl TestEnvSystem {
             events_path,
             sock_path,
             clock,
+            block_clock,
             gate,
         }
     }

@@ -50,20 +50,15 @@ pub struct MockTlsServer {
 }
 
 impl MockTlsServer {
-    /// Spawns a new mock TLS server on 127.0.0.1 with random port.
-    pub fn start() -> Self {
+    /// Spawns a new mock TLS server on 127.0.0.1 with random port and specified SAN list.
+    pub fn start_with_san(san: Vec<String>) -> Self {
         let _ = rustls::crypto::ring::default_provider().install_default();
 
         let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind mock listener");
         let addr = listener.local_addr().unwrap();
 
         // 1. Generate self-signed certificate with rcgen
-        let params = rcgen::CertificateParams::new(vec![
-            "127.0.0.1".to_string(),
-            "localhost".to_string(),
-            "sequencer.mainnet.chain.robinhood.com".to_string(),
-        ])
-        .unwrap();
+        let params = rcgen::CertificateParams::new(san).unwrap();
 
         let key_pair = rcgen::KeyPair::generate().unwrap();
         let cert = params.self_signed(&key_pair).unwrap();
@@ -150,6 +145,20 @@ impl MockTlsServer {
             close_idle_ms,
             _server_thread: Some(server_thread),
         }
+    }
+
+    /// Spawns a new mock TLS server with standard test SANs.
+    pub fn start() -> Self {
+        Self::start_with_san(vec![
+            "127.0.0.1".to_string(),
+            "localhost".to_string(),
+            "sequencer.mainnet.chain.robinhood.com".to_string(),
+        ])
+    }
+
+    /// Spawns a new mock TLS server with a cert for an untrusted/different host to test TLS rejection.
+    pub fn start_wrong_cert() -> Self {
+        Self::start_with_san(vec!["untrusted-wrong-host.invalid".to_string()])
     }
 
     pub fn addr(&self) -> SocketAddr {

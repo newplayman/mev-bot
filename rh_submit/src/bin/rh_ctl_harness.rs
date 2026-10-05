@@ -8,7 +8,7 @@
 //! 5. Logs every inbound and outbound protocol message as JSONL to `<state-dir>/ctl_trace.jsonl` (0600).
 //! 6. Exits non-zero on any fail-closed halt condition.
 
-use rh_ctl::clock::SystemClock;
+use rh_ctl::clock::{MockBlockClock, SystemClock};
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
 use rh_ctl::gate::{Gate, GateConfig};
@@ -407,6 +407,12 @@ fn main() {
         .and_then(|o| o.first().map(|first| first.nonce))
         .unwrap_or(0);
 
+    let initial_head = synthetic_orders
+        .as_ref()
+        .and_then(|o| o.first().map(|first| first.l2_head_block))
+        .unwrap_or(100);
+    let block_clock = Arc::new(MockBlockClock::new(initial_head));
+
     // 6. Build Gate
     let gate_config = GateConfig {
         mode: cli.mode.as_str().to_string(),
@@ -414,17 +420,21 @@ fn main() {
         cli_confirmed: false,
         max_quote_lag_blocks: cli.max_quote_lag_blocks,
         initial_nonce,
+        executor: EXECUTOR_ADDRESS.to_string(),
     };
 
-    let gate = Arc::new(Gate::new(
-        clock.clone(),
-        gate_config,
-        state_flock,
-        kill_checker,
-        journal,
-        events,
-        tracker,
-    ));
+    let gate = Arc::new(
+        Gate::new(
+            clock.clone(),
+            gate_config,
+            state_flock,
+            kill_checker,
+            journal,
+            events,
+            tracker,
+        )
+        .with_block_clock(block_clock.clone()),
+    );
 
     // 7. Derive test-only golden signer
     let signer = match create_test_golden_signer() {
@@ -453,6 +463,7 @@ fn main() {
         gate.clone(),
         signer,
         sender,
+        block_clock.clone(),
         None,
         false,
         SubmitMode::Refuse,
@@ -468,7 +479,7 @@ fn main() {
     let server_config = ServerConfig {
         socket_path: cli.ctl_sock.clone(),
         instance_id: format!("rh-ctl-harness-{}", cli.mode.as_str()),
-        version: "0.3.0".to_string(),
+        version: "0.3".to_string(),
         mode: cli.mode.as_str().to_string(),
         address: "0x1234567890abcdef1234567890abcdef12345678".to_string(),
         executor: EXECUTOR_ADDRESS.to_string(),
@@ -546,9 +557,13 @@ fn main() {
                 break;
             }
 
+            if order_input.l2_head_block > block_clock.head_block() {
+                block_clock.set_head_block(order_input.l2_head_block);
+            }
+
             let t_start = Instant::now();
 
-            // Execute full pipeline: plan -> gate -> sign -> journal -> commit -> send_raw (refuse mode)
+            // Execute full pipeline: plan -> gate (cross-check M2) -> refuse_order (M5 refuse mode)
             let submit_res = submitter.submit_order(&order_input);
             let outcome = match submit_res {
                 Ok(out) => out,
@@ -568,6 +583,22 @@ fn main() {
                     continue;
                 }
             };
+
+            // M5: In refuse/shadow mode, submit_order stops BEFORE commit, releases in_flight,
+            // and sends `refused` to the control plane. It does NOT commit, debit lease, increment nonce,
+            // or wait for outcome_ack.
+            if outcome.refused_by_mode {
+                tracing::info!(
+                    idx = idx + 1,
+                    order_id = %outcome.order_id,
+                    "synthetic order safely refused before commit (M5 refuse mode)"
+                );
+                let elapsed = t_start.elapsed();
+                if elapsed < order_delay {
+                    std::thread::sleep(order_delay - elapsed);
+                }
+                continue;
+            }
 
             // Synthetic outcome generation after configurable delay
             std::thread::sleep(Duration::from_millis(50));

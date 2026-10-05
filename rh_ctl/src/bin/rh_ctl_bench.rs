@@ -31,6 +31,7 @@ fn main() {
         cli_confirmed: true,
         max_quote_lag_blocks: 2,
         initial_nonce: 100,
+        executor: String::new(),
     };
 
     let gate = Gate::new(
@@ -71,6 +72,7 @@ fn main() {
         order_id: "bench-order".to_string(),
         quote_block: 5000,
         head_block: 5000,
+        now_unix: 0.0,
         nonce: 100,
         worst_case_wei: 1_000_000_000,
     };

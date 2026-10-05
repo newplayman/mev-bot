@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -54,10 +54,34 @@ struct JournalInner {
 impl PresendJournal {
     /// Opens or creates the presend journal file with 0600 permissions.
     pub fn open(path: &Path) -> Result<Self, CtlError> {
+        let current_uid = unsafe { libc::geteuid() };
+
         if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
+            if !parent.exists() {
+                std::fs::create_dir_all(parent)?;
+                let _ = std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700));
+            }
+            let p_meta = std::fs::metadata(parent)?;
+            let p_mode = p_meta.permissions().mode() & 0o777;
+            if p_mode != 0o700 {
+                return Err(CtlError::DirectoryPermission(format!(
+                    "Parent directory {:?} permissions 0{:o} != 0700",
+                    parent, p_mode
+                )));
+            }
+            if p_meta.uid() != current_uid {
+                return Err(CtlError::DirectoryPermission(format!(
+                    "Parent directory {:?} uid {} != current uid {}",
+                    parent,
+                    p_meta.uid(),
+                    current_uid
+                )));
+            }
+            let p_file = File::open(parent)?;
+            let _ = p_file.sync_all();
         }
 
+        let is_new = !path.exists();
         let file = OpenOptions::new()
             .read(true)
             .write(true)
@@ -66,7 +90,31 @@ impl PresendJournal {
             .mode(0o600)
             .open(path)?;
 
-        let current_len = file.metadata()?.len();
+        let meta = file.metadata()?;
+        let f_mode = meta.permissions().mode() & 0o777;
+        if f_mode != 0o600 {
+            return Err(CtlError::DirectoryPermission(format!(
+                "Journal file {:?} permissions 0{:o} != 0600",
+                path, f_mode
+            )));
+        }
+        if meta.uid() != current_uid {
+            return Err(CtlError::DirectoryPermission(format!(
+                "Journal file {:?} uid {} != current uid {}",
+                path,
+                meta.uid(),
+                current_uid
+            )));
+        }
+
+        if is_new {
+            if let Some(parent) = path.parent() {
+                let p_file = File::open(parent)?;
+                let _ = p_file.sync_all();
+            }
+        }
+
+        let current_len = meta.len();
 
         let mut inner = JournalInner {
             path: path.to_path_buf(),

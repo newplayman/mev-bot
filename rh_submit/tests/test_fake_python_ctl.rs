@@ -38,16 +38,23 @@ fn test_fake_python_ctl_client_over_real_uds() {
     let (sender, keys) = create_test_mock_sender(&mock_server, SenderMode::Live);
     let signer = Arc::new(create_test_signer());
 
-    let input = load_first_golden_input();
+    let mut input = load_first_golden_input();
+    // Align now_unix with current system time for SystemClock test (M2 wall clock drift <= 2.0s)
+    let current_now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("time since epoch")
+        .as_secs_f64();
+    input.now_unix = current_now;
 
     // Start gate unleased with real SystemClock and initial nonce equal to input nonce
     let test_env = TestEnvSystem::new_unleased(input.nonce);
+    test_env.block_clock.set_head_block(input.l2_head_block);
 
     // 1. Start ControlPlaneServer on the real UDS socket path
     let server_config = ServerConfig {
         socket_path: test_env.sock_path.clone(),
         instance_id: "rh-hotpath-submit-py".to_string(),
-        version: "0.3.0".to_string(),
+        version: "0.3".to_string(),
         mode: "live".to_string(),
         address: "0x1234567890abcdef1234567890abcdef12345678".to_string(),
         executor: common::EXECUTOR_ADDRESS.to_string(),
@@ -94,6 +101,7 @@ fn test_fake_python_ctl_client_over_real_uds() {
         test_env.gate.clone(),
         signer,
         sender,
+        test_env.block_clock.clone(),
         Some(keys),
         true,
         SubmitMode::Live,
@@ -145,6 +153,7 @@ fn test_fake_python_ctl_client_over_real_uds() {
         order_id: next_input.order_id(),
         quote_block: next_input.quote_block(),
         head_block: next_input.l2_head_block,
+        now_unix: next_input.now_unix,
         nonce: next_input.nonce,
         worst_case_wei: next_input.worst_case_wei(),
     };

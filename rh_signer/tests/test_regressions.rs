@@ -266,6 +266,61 @@ fn test_f4_signature_recovery_verifies_signer_address() {
     assert!(!signed.raw.is_empty());
 }
 
+#[test]
+fn test_f4_release_artifact_absence_of_test_hooks() {
+    let output = std::process::Command::new("cargo")
+        .args(["build", "--release"])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .expect("cargo build --release must succeed");
+    assert!(
+        output.status.success(),
+        "cargo build --release failed:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut candidate_paths = Vec::new();
+    if let Some(target_dir) = std::env::var_os("CARGO_TARGET_DIR") {
+        candidate_paths.push(std::path::PathBuf::from(target_dir).join("release/librh_signer.rlib"));
+    }
+    candidate_paths.push(manifest_dir.join("target/release/librh_signer.rlib"));
+    candidate_paths.push(manifest_dir.join("../target/release/librh_signer.rlib"));
+
+    let rlib = candidate_paths
+        .iter()
+        .find(|p| p.is_file())
+        .cloned()
+        .unwrap_or_else(|| {
+            panic!(
+                "Release artifact librh_signer.rlib is missing! Checked locations:\n{}",
+                candidate_paths
+                    .iter()
+                    .map(|p| format!("  - {}", p.display()))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            );
+        });
+
+    let rlib_bytes = std::fs::read(&rlib).unwrap_or_else(|e| panic!("failed to read {:?}: {}", rlib, e));
+    let forbidden_names = [
+        "test_signing_key_override",
+        "test_signature_tamper_hook",
+        "set_test_signing_key_override",
+        "set_test_signature_tamper_hook",
+        "with_test_signing_key_override",
+    ];
+
+    for name in forbidden_names {
+        assert!(
+            !rlib_bytes.windows(name.len()).any(|w| w == name.as_bytes()),
+            "Release artifact {:?} must NOT contain symbol or string '{}'",
+            rlib,
+            name
+        );
+    }
+}
+
 // ===========================================================================
 // F5: Executor address must be given in EIP-55 checksum form at construction
 // ===========================================================================
@@ -431,3 +486,314 @@ fn test_f8_merged_gas_fee_prio_semantics() {
     let err_tx_prio = signer.assert_tx_json(&tx_json, 1791174746.0, 80507010, None, Some(&sim_cd)).err().unwrap();
     assert_eq!(err_tx_prio, SignRefused("maxPriorityFeePerGas out of bounds".into()));
 }
+
+#[test]
+fn test_sim_plan_mismatch_all_fields_rejected() {
+    let signer = create_test_signer();
+    let (base_plan, _, guarded_cd, _) = sample_plan_and_calldata();
+
+    // 1. legA mismatch
+    let mut plan = base_plan.clone();
+    plan.leg_a[95] = 40; // change fee from 30 to 40
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: legA".into()));
+
+    // 2. legB mismatch
+    let mut plan = base_plan.clone();
+    plan.leg_b = vec![0x44u8; 20];
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: legB".into()));
+
+    // 3. tokenQuote mismatch
+    let mut plan = base_plan.clone();
+    plan.token_quote = [0x99u8; 20];
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: tokenQuote".into()));
+
+    // 4. tokenBase mismatch
+    let mut plan = base_plan.clone();
+    plan.token_base = [0x99u8; 20];
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: tokenBase".into()));
+
+    // 5. direction mismatch
+    let mut plan = base_plan.clone();
+    plan.direction = 2; // base was 1
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: direction".into()));
+
+    // 6. amountIn mismatch
+    let mut plan = base_plan.clone();
+    plan.amount_in += 1;
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: amountIn".into()));
+
+    // 7. minProfit mismatch
+    let mut plan = base_plan.clone();
+    plan.min_profit += 1;
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: minProfit".into()));
+
+    // 8. deadline mismatch
+    let mut plan = base_plan.clone();
+    plan.deadline += 1;
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: deadline".into()));
+
+    // 9. maxBlockNumber mismatch
+    let mut plan = base_plan.clone();
+    plan.max_block_number += 1;
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: maxBlockNumber".into()));
+}
+
+fn verify_safety_table_line_refs(
+    table_content: &str,
+    signer_lines: &[&str],
+    abi_lines: &[&str],
+    golden_readme_content: &str,
+) -> Result<usize, String> {
+    // 1. Parse §5.1 of P2_GOLDEN_README.md
+    let mut golden_rules: HashMap<String, String> = HashMap::new();
+    let mut in_section_5_1 = false;
+    for line in golden_readme_content.lines() {
+        let trimmed = line.trim();
+        if trimmed.contains("5.1 签名器阶段拒绝规则") {
+            in_section_5_1 = true;
+            continue;
+        }
+        if in_section_5_1
+            && (trimmed.contains("5.2 计划阶段拒绝规则")
+                || (trimmed.starts_with('#') && !trimmed.starts_with("### 5.1")))
+        {
+            break;
+        }
+        if in_section_5_1 && trimmed.starts_with('|') && trimmed.contains("`refuse_signer_") {
+            let cols: Vec<&str> = trimmed
+                .trim_matches('|')
+                .split('|')
+                .map(|s| s.trim())
+                .collect();
+            if cols.len() >= 3 {
+                let case_id = cols[0].trim_matches('`').to_string();
+                let err_str = cols[2].trim_matches('`').to_string();
+                golden_rules.insert(case_id, err_str);
+            }
+        }
+    }
+    if golden_rules.len() != 55 {
+        return Err(format!(
+            "P2_GOLDEN_README.md §5.1 must contain 55 rules, found {}",
+            golden_rules.len()
+        ));
+    }
+
+    let mut count = 0;
+    for line in table_content.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('|') && trimmed.contains("`refuse_signer_") {
+            let parts: Vec<&str> = trimmed
+                .trim_matches('|')
+                .split('|')
+                .map(|s| s.trim())
+                .collect();
+            if parts.len() < 6 {
+                return Err(format!("table row must have at least 6 columns: {}", trimmed));
+            }
+            let case_id = parts[1].trim_matches('`');
+            let table_err_msg = parts[3].trim_matches('`');
+            let file_line_col = parts[5];
+
+            let golden_err = match golden_rules.get(case_id) {
+                Some(e) => e,
+                None => return Err(format!("case_id {} not found in golden rules", case_id)),
+            };
+
+            // In P2_GOLDEN_README.md §5.1, rules with dynamic pool addresses use ellipsis abbreviation:
+            // "V2 pool 0x1111... requires both reserve0 and reserve1 guards"
+            let expected_match_str = if golden_err.contains("... ") {
+                golden_err.split("... ").last().unwrap()
+            } else {
+                golden_err.as_str()
+            };
+
+            if table_err_msg != expected_match_str && table_err_msg != golden_err {
+                return Err(format!(
+                    "Row {} ({}) expected error {:?} in SAFETY_TABLE.md does not match golden README expected error {:?}",
+                    count + 1, case_id, table_err_msg, expected_match_str
+                ));
+            }
+
+            let start_idx = match file_line_col.find("[`") {
+                Some(idx) => idx + 2,
+                None => return Err(format!("missing [` in {}", file_line_col)),
+            };
+            let end_idx = match file_line_col.find("`]") {
+                Some(idx) => idx,
+                None => return Err(format!("missing `] in {}", file_line_col)),
+            };
+            let file_line = &file_line_col[start_idx..end_idx];
+            let mut fl_parts = file_line.split(':');
+            let fpath = match fl_parts.next() {
+                Some(p) => p,
+                None => return Err("missing fpath".into()),
+            };
+            let lno: usize = match fl_parts.next().and_then(|s| s.parse().ok()) {
+                Some(n) => n,
+                None => return Err(format!("invalid line number in {}", file_line)),
+            };
+
+            let target_lines = if fpath.contains("signer.rs") {
+                signer_lines
+            } else {
+                abi_lines
+            };
+
+            if lno < 1 || lno > target_lines.len() {
+                return Err(format!(
+                    "line number {} out of bounds for {} (len {})",
+                    lno, fpath, target_lines.len()
+                ));
+            }
+
+            // Window: the referenced line or one of the next 3 lines (up to 4 lines total: lno..=lno+3)
+            let window_end = (lno + 3).min(target_lines.len());
+            let window = &target_lines[lno - 1..window_end];
+            let found = window.iter().any(|l| l.contains(expected_match_str));
+            if !found {
+                return Err(format!(
+                    "Row {} ({}) at {}:{} window [{}..={}] does NOT contain exact expected error {:?}.\nCode window:\n{}",
+                    count + 1, case_id, fpath, lno, lno, window_end, expected_match_str, window.join("\n")
+                ));
+            }
+            count += 1;
+        }
+    }
+
+    if count != 55 {
+        return Err(format!(
+            "SAFETY_TABLE.md must contain exactly 55 refusal rules in Stage: signer, found {}",
+            count
+        ));
+    }
+
+    Ok(count)
+}
+
+#[test]
+fn test_safety_table_all_55_rules_point_to_exact_checks() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let safety_table_path = manifest_dir.join("SAFETY_TABLE.md");
+    let content = std::fs::read_to_string(&safety_table_path)
+        .expect("SAFETY_TABLE.md must exist");
+
+    let signer_content = std::fs::read_to_string(manifest_dir.join("src/signer.rs"))
+        .expect("signer.rs must exist");
+    let abi_content = std::fs::read_to_string(manifest_dir.join("src/abi.rs"))
+        .expect("abi.rs must exist");
+
+    let golden_readme_path = manifest_dir
+        .parent()
+        .expect("parent dir")
+        .join("tools/live/golden/P2_GOLDEN_README.md");
+    let readme_content = std::fs::read_to_string(&golden_readme_path)
+        .expect("P2_GOLDEN_README.md must exist");
+
+    let signer_lines: Vec<&str> = signer_content.lines().collect();
+    let abi_lines: Vec<&str> = abi_content.lines().collect();
+
+    let verified_count = verify_safety_table_line_refs(
+        &content,
+        &signer_lines,
+        &abi_lines,
+        &readme_content,
+    )
+    .expect("all 55 rules must strictly point to exact checks");
+
+    assert_eq!(verified_count, 55);
+}
+
+#[test]
+fn test_safety_table_line_ref_checker_non_vacuous() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let safety_table_path = manifest_dir.join("SAFETY_TABLE.md");
+    let content = std::fs::read_to_string(&safety_table_path)
+        .expect("SAFETY_TABLE.md must exist");
+
+    let signer_content = std::fs::read_to_string(manifest_dir.join("src/signer.rs"))
+        .expect("signer.rs must exist");
+    let abi_content = std::fs::read_to_string(manifest_dir.join("src/abi.rs"))
+        .expect("abi.rs must exist");
+
+    let golden_readme_path = manifest_dir
+        .parent()
+        .expect("parent dir")
+        .join("tools/live/golden/P2_GOLDEN_README.md");
+    let readme_content = std::fs::read_to_string(&golden_readme_path)
+        .expect("P2_GOLDEN_README.md must exist");
+
+    let signer_lines: Vec<&str> = signer_content.lines().collect();
+    let abi_lines: Vec<&str> = abi_content.lines().collect();
+
+    // 1. Baseline must pass with exactly 55 rules verified
+    let baseline_res = verify_safety_table_line_refs(
+        &content,
+        &signer_lines,
+        &abi_lines,
+        &readme_content,
+    );
+    assert_eq!(baseline_res.unwrap(), 55, "baseline safety table must pass");
+
+    // 2. Non-vacuity Proof 1: Mis-pointing row 32 (guard_which_nonzero_v3) from :414 to :403 must fail
+    let mispointed_v3 = content.replace("src/signer.rs:414", "src/signer.rs:403");
+    let res_v3 = verify_safety_table_line_refs(&mispointed_v3, &signer_lines, &abi_lines, &readme_content);
+    assert!(res_v3.is_err(), "checker must fail when row 32 is mispointed to :403");
+    let err_v3 = res_v3.unwrap_err();
+    assert!(err_v3.contains("refuse_signer_guard_which_nonzero_v3"), "err must mention row 32: {}", err_v3);
+    println!("[NON-VACUITY PROOF 1] Successfully rejected mispointed row 32 (signer.rs:403):\n{}", err_v3);
+
+    // 3. Non-vacuity Proof 2: Mis-pointing row 34 (guard_which_nonzero_v4) from :425 to :428 must fail
+    let mispointed_v4 = content.replace("src/signer.rs:425", "src/signer.rs:428");
+    let res_v4 = verify_safety_table_line_refs(&mispointed_v4, &signer_lines, &abi_lines, &readme_content);
+    assert!(res_v4.is_err(), "checker must fail when row 34 is mispointed to :428");
+    let err_v4 = res_v4.unwrap_err();
+    assert!(err_v4.contains("refuse_signer_guard_which_nonzero_v4"), "err must mention row 34: {}", err_v4);
+    println!("[NON-VACUITY PROOF 2] Successfully rejected mispointed row 34 (signer.rs:428):\n{}", err_v4);
+
+    // 4. Non-vacuity Proof 3: Mis-pointing row 1 from :655 to :10 must fail
+    let mispointed_r1 = content.replace("src/signer.rs:655", "src/signer.rs:10");
+    let res_r1 = verify_safety_table_line_refs(&mispointed_r1, &signer_lines, &abi_lines, &readme_content);
+    assert!(res_r1.is_err(), "checker must fail when row 1 is mispointed to :10");
+    let err_r1 = res_r1.unwrap_err();
+    assert!(err_r1.contains("refuse_signer_type_not_2"), "err must mention row 1: {}", err_r1);
+    println!("[NON-VACUITY PROOF 3] Successfully rejected mispointed row 1 (signer.rs:10):\n{}", err_r1);
+}
+
+

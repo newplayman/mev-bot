@@ -11,7 +11,7 @@ use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::sync::Arc;
 
-fn load_one_golden_input() -> SubmitInput {
+fn load_one_golden_record() -> (SubmitInput, String, String) {
     let golden_path = get_golden_path();
     let file = File::open(&golden_path).expect("open golden file");
     let reader = BufReader::new(file);
@@ -23,10 +23,17 @@ fn load_one_golden_input() -> SubmitInput {
         }
         let record: Value = serde_json::from_str(&line).expect("parse json");
         if record.get("expected").and_then(|v| v.as_str()) == Some("ok") {
-            return SubmitInput::from_json(&record["inputs"]).expect("parse SubmitInput");
+            let input = SubmitInput::from_json(&record["inputs"]).expect("parse SubmitInput");
+            let raw_tx_hex = record["raw_tx_hex"].as_str().expect("raw_tx_hex").to_string();
+            let tx_hash = record["tx_hash"].as_str().expect("tx_hash").to_string();
+            return (input, raw_tx_hex, tx_hash);
         }
     }
     panic!("no golden ok case found");
+}
+
+fn load_one_golden_input() -> SubmitInput {
+    load_one_golden_record().0
 }
 
 #[test]
@@ -40,16 +47,18 @@ fn test_fail_closed_lease_expiry() {
         test_env.gate.clone(),
         signer,
         sender,
+        test_env.block_clock.clone(),
         Some(keys),
         true,
         SubmitMode::Live,
     );
 
-    let input = load_one_golden_input();
-    test_env.gate.set_local_nonce_for_test(input.nonce);
+    let mut input = load_one_golden_input();
+    test_env.align_with_input(&input);
 
     // Advance clock past lease TTL (3600 seconds)
     test_env.clock.advance_ms(3_601_000);
+    input.now_unix += 3601.0;
 
     // Keep heartbeat fresh without refreshing lease TTL, isolating LeaseExpired check
     test_env.gate.process_heartbeat(&rh_ctl::types::Heartbeat {
@@ -87,16 +96,18 @@ fn test_fail_closed_no_heartbeat() {
         test_env.gate.clone(),
         signer,
         sender,
+        test_env.block_clock.clone(),
         Some(keys),
         true,
         SubmitMode::Live,
     );
 
-    let input = load_one_golden_input();
-    test_env.gate.set_local_nonce_for_test(input.nonce);
+    let mut input = load_one_golden_input();
+    test_env.align_with_input(&input);
 
     // Advance clock by 3.5 seconds without sending heartbeat (heartbeat threshold is 3.0s)
     test_env.clock.advance_ms(3_500);
+    input.now_unix += 3.5;
 
     let res = submitter.submit_order(&input);
     match res {
@@ -124,28 +135,23 @@ fn test_fail_closed_missing_outcome_ack() {
         test_env.gate.clone(),
         signer,
         sender,
-        Some(keys),
+        test_env.block_clock.clone(),
+        Some(keys.clone()),
         true,
         SubmitMode::Live,
     );
 
-    let input = load_one_golden_input();
-    test_env.gate.set_local_nonce_for_test(input.nonce);
+    let (input, raw_tx_hex, tx_hash) = load_one_golden_record();
+    test_env.align_with_input(&input);
 
-    // Send first order in Refuse mode to commit it
-    let mut refuse_submitter = Submitter::new_test_mock(
-        test_env.gate.clone(),
-        Arc::new(create_test_signer()),
-        create_test_mock_sender(&mock_server, SenderMode::Refuse).0,
-        None,
-        false,
-        SubmitMode::Refuse,
-    );
+    let expected_raw_bytes = hex::decode(raw_tx_hex.trim_start_matches("0x")).unwrap();
+    mock_server.register_tx(&expected_raw_bytes, &tx_hash);
 
-    let outcome = refuse_submitter.submit_order(&input).expect("first order");
+    // Send first order in Live mode to commit it
+    let outcome = submitter.submit_order(&input).expect("first order");
 
     // Report outcome, placing gate in outcome_ack_pending = true state
-    refuse_submitter
+    submitter
         .report_outcome(
             &outcome.order_id,
             OutcomeResult::Success,
@@ -173,7 +179,7 @@ fn test_fail_closed_missing_outcome_ack() {
         other => panic!("Expected GateRefused(PreviousOutcomeAckPending), got {:?}", other),
     }
 
-    assert_eq!(mock_server.request_count(), 0, "no bytes written when outcome ack is pending");
+    assert_eq!(mock_server.request_count(), 1, "only first order written when outcome ack is pending");
 }
 
 #[test]
@@ -187,13 +193,14 @@ fn test_fail_closed_kill_file_present() {
         test_env.gate.clone(),
         signer,
         sender,
+        test_env.block_clock.clone(),
         Some(keys),
         true,
         SubmitMode::Live,
     );
 
     let input = load_one_golden_input();
-    test_env.gate.set_local_nonce_for_test(input.nonce);
+    test_env.align_with_input(&input);
 
     // Create LIVE_STOP kill file
     std::fs::File::create(&test_env.kill_file).expect("create kill file");
@@ -224,16 +231,17 @@ fn test_fail_closed_stale_quote_block() {
         test_env.gate.clone(),
         signer,
         sender,
+        test_env.block_clock.clone(),
         Some(keys),
         true,
         SubmitMode::Live,
     );
 
     let mut input = load_one_golden_input();
-    test_env.gate.set_local_nonce_for_test(input.nonce);
+    test_env.align_with_input(&input);
 
-    // Keep head block realistic, set quote_block lag to 20 blocks (> max_lag 10)
-    let stale_quote = input.l2_head_block.saturating_sub(20);
+    // Keep head block realistic, set quote_block lag to 120 blocks (> max_quote_lag_blocks 100)
+    let stale_quote = input.l2_head_block.saturating_sub(120);
     input.order["quote_block"] = serde_json::json!(stale_quote);
 
     let res = submitter.submit_order(&input);
@@ -262,14 +270,15 @@ fn test_fail_closed_nonce_mismatch() {
         test_env.gate.clone(),
         signer,
         sender,
+        test_env.block_clock.clone(),
         Some(keys),
         true,
         SubmitMode::Live,
     );
 
     let mut input = load_one_golden_input();
-    // Gate nonce is 0, but order nonce is input.nonce + 999
-    test_env.gate.set_local_nonce_for_test(50);
+    test_env.align_with_input(&input);
+
     input.nonce = 999;
 
     let res = submitter.submit_order(&input);
@@ -285,4 +294,68 @@ fn test_fail_closed_nonce_mismatch() {
     }
 
     assert_eq!(mock_server.request_count(), 0, "no bytes written when nonce mismatches");
+}
+
+#[test]
+fn test_m2_forged_now_unix_rejected() {
+    let mock_server = MockTlsServer::start();
+    let (sender, keys) = create_test_mock_sender(&mock_server, SenderMode::Live);
+    let signer = Arc::new(create_test_signer());
+
+    let test_env = TestEnv::new(0);
+    let mut submitter = Submitter::new_test_mock(
+        test_env.gate.clone(),
+        signer,
+        sender,
+        test_env.block_clock.clone(),
+        Some(keys),
+        true,
+        SubmitMode::Live,
+    );
+
+    let mut input = load_one_golden_input();
+    test_env.align_with_input(&input);
+
+    // Forge now_unix with drift > 2.0s
+    input.now_unix += 5.0;
+
+    let res = submitter.submit_order(&input);
+    match res {
+        Err(SubmitError::GateRefused(refusal)) => {
+            assert_eq!(refusal.reason, RefusalReason::WallTimeDrift);
+        }
+        other => panic!("Expected WallTimeDrift, got {:?}", other),
+    }
+}
+
+#[test]
+fn test_m2_forged_head_block_rejected() {
+    let mock_server = MockTlsServer::start();
+    let (sender, keys) = create_test_mock_sender(&mock_server, SenderMode::Live);
+    let signer = Arc::new(create_test_signer());
+
+    let test_env = TestEnv::new(0);
+    let mut submitter = Submitter::new_test_mock(
+        test_env.gate.clone(),
+        signer,
+        sender,
+        test_env.block_clock.clone(),
+        Some(keys),
+        true,
+        SubmitMode::Live,
+    );
+
+    let mut input = load_one_golden_input();
+    test_env.align_with_input(&input);
+
+    // Forge head_block not matching independent block_clock
+    input.l2_head_block += 10;
+
+    let res = submitter.submit_order(&input);
+    match res {
+        Err(SubmitError::GateRefused(refusal)) => {
+            assert_eq!(refusal.reason, RefusalReason::HeadBlockMismatch);
+        }
+        other => panic!("Expected HeadBlockMismatch, got {:?}", other),
+    }
 }

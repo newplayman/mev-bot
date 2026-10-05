@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 pub const PREALLOC_BUFFER_SIZE: usize = 16 * 1024;
 
 /// Connection keep-alive idle interval threshold (15 seconds).
+#[allow(dead_code)]
 pub const KEEP_ALIVE_IDLE_SECS: u64 = 15;
 
 #[cfg(not(any(test, feature = "test-mock")))]
@@ -19,20 +20,21 @@ pub const KEEP_ALIVE_IDLE_INTERVAL: Duration = Duration::from_secs(KEEP_ALIVE_ID
 pub const KEEP_ALIVE_IDLE_INTERVAL: Duration = Duration::from_millis(100);
 
 /// Pre-warmed TLS keep-alive connection to sequencer.
-pub struct PreWarmedConnection {
+pub(crate) struct PreWarmedConnection {
     stream: TcpStream,
     tls: ClientConnection,
     write_buf: Vec<u8>,
     read_buf: Vec<u8>,
     host: String,
     last_activity: Instant,
+    #[allow(dead_code)]
     connection_idx: usize,
     healthy: bool,
 }
 
 impl PreWarmedConnection {
     /// Connects, completes TLS handshake, and prepares pre-allocated buffers.
-    pub fn connect(
+    pub(crate) fn connect(
         addr: SocketAddr,
         host: &str,
         tls_config: Arc<ClientConfig>,
@@ -84,26 +86,27 @@ impl PreWarmedConnection {
         Ok(())
     }
 
-    pub fn connection_idx(&self) -> usize {
+    #[allow(dead_code)]
+    pub(crate) fn connection_idx(&self) -> usize {
         self.connection_idx
     }
 
-    pub fn last_activity(&self) -> Instant {
+    pub(crate) fn last_activity(&self) -> Instant {
         self.last_activity
     }
 
     /// Returns true if the connection is currently healthy and open.
-    pub fn is_healthy(&self) -> bool {
+    pub(crate) fn is_healthy(&self) -> bool {
         self.healthy
     }
 
     /// Marks this connection as broken/unhealthy so that maintenance can reconnect.
-    pub fn mark_broken(&mut self) {
+    pub(crate) fn mark_broken(&mut self) {
         self.healthy = false;
     }
 
     /// Zero-allocation write of pre-formatted HTTP/1.1 request bytes.
-    pub fn write_http_request(&mut self, request_bytes: &[u8]) -> Result<usize, std::io::Error> {
+    pub(crate) fn write_http_request(&mut self, request_bytes: &[u8]) -> Result<usize, std::io::Error> {
         if !self.healthy {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::NotConnected,
@@ -132,7 +135,7 @@ impl PreWarmedConnection {
     }
 
     /// Reads an HTTP/1.1 response, parsing headers and Content-Length.
-    pub fn read_http_response(&mut self) -> Result<(u16, String), std::io::Error> {
+    pub(crate) fn read_http_response(&mut self) -> Result<(u16, String), std::io::Error> {
         let read_start = Instant::now();
         let timeout = Duration::from_secs(5);
         let mut temp_chunk = [0u8; 4096];
@@ -214,7 +217,7 @@ impl PreWarmedConnection {
     }
 
     /// Sends a lightweight keep-alive request (eth_chainId) to prevent idle timeouts.
-    pub fn send_keep_alive_ping(&mut self) -> Result<(), std::io::Error> {
+    pub(crate) fn send_keep_alive_ping(&mut self) -> Result<(), std::io::Error> {
         self.write_buf.clear();
         let body = r#"{"jsonrpc":"2.0","id":0,"method":"eth_chainId","params":[]}"#;
         let req = format!(

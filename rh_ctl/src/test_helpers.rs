@@ -47,6 +47,7 @@ impl TestGateEnv {
             cli_confirmed: true,
             max_quote_lag_blocks: 100,
             initial_nonce,
+            executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
         };
 
         let gate = Arc::new(Gate::new(

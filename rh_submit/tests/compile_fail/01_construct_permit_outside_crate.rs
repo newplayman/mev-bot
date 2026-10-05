@@ -7,6 +7,7 @@ fn main() {
         order_id: "fake".to_string(),
         quote_block: 0,
         head_block: 0,
+        now_unix: 0.0,
         nonce: 0,
         worst_case_wei: 0,
     };

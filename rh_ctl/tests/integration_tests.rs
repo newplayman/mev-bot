@@ -69,6 +69,7 @@ fn setup_system(
         cli_confirmed: true,
         max_quote_lag_blocks: 2,
         initial_nonce,
+        executor: String::new(),
     };
 
     let gate = Arc::new(Gate::new(
@@ -84,7 +85,7 @@ fn setup_system(
     let server_config = ServerConfig {
         socket_path: env.sock_path.clone(),
         instance_id: "rh-hotpath-test-1".to_string(),
-        version: "0.2.0".to_string(),
+        version: "0.3".to_string(),
         mode: "live".to_string(),
         address: "0x1234567890abcdef1234567890abcdef12345678".to_string(),
         executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
@@ -191,6 +192,7 @@ fn test_full_protocol_flow() {
         order_id: "ord-001".to_string(),
         quote_block: 500,
         head_block: 500,
+        now_unix: 0.0,
         nonce: 100,
         worst_case_wei: 2_000_000_000_000_000,
     };
@@ -242,6 +244,7 @@ fn test_full_protocol_flow() {
         order_id: "ord-002".to_string(),
         quote_block: 501,
         head_block: 501,
+        now_unix: 0.0,
         nonce: 101,
         worst_case_wei: 2_000_000_000_000_000,
     };
@@ -309,6 +312,7 @@ fn test_fail_closed_lease_expiry() {
         order_id: "ord-exp".to_string(),
         quote_block: 10,
         head_block: 10,
+        now_unix: 0.0,
         nonce: 100,
         worst_case_wei: 1_000_000_000,
     };
@@ -360,6 +364,7 @@ fn test_fail_closed_heartbeat_timeout_at_3001ms() {
         order_id: "ord-hb".to_string(),
         quote_block: 10,
         head_block: 10,
+        now_unix: 0.0,
         nonce: 100,
         worst_case_wei: 1_000_000_000,
     };
@@ -412,6 +417,7 @@ fn test_fail_closed_kill_file_appears() {
         order_id: "ord-kf".to_string(),
         quote_block: 10,
         head_block: 10,
+        now_unix: 0.0,
         nonce: 100,
         worst_case_wei: 1_000_000_000,
     };
@@ -461,6 +467,7 @@ fn test_fail_closed_flock_held_by_another_process() {
             cli_confirmed: true,
             max_quote_lag_blocks: 2,
             initial_nonce: 100,
+            executor: String::new(),
         },
         second_flock,
         kill_checker,
@@ -475,6 +482,7 @@ fn test_fail_closed_flock_held_by_another_process() {
         order_id: "ord-flock".to_string(),
         quote_block: 10,
         head_block: 10,
+        now_unix: 0.0,
         nonce: 100,
         worst_case_wei: 1_000,
     };
@@ -515,6 +523,7 @@ fn test_fail_closed_nonce_mismatch() {
         order_id: "ord-nonce-bad".to_string(),
         quote_block: 10,
         head_block: 10,
+        now_unix: 0.0,
         nonce: 101,
         worst_case_wei: 1_000,
     };
@@ -530,6 +539,7 @@ fn test_fail_closed_nonce_mismatch() {
         order_id: "ord-nonce-fixed".to_string(),
         quote_block: 10,
         head_block: 10,
+        now_unix: 0.0,
         nonce: 100,
         worst_case_wei: 1_000,
     };
@@ -573,6 +583,7 @@ fn test_fail_closed_stale_quote() {
         order_id: "ord-stale".to_string(),
         quote_block: 97,
         head_block: 100,
+        now_unix: 0.0,
         nonce: 100,
         worst_case_wei: 1_000,
     };
@@ -585,6 +596,7 @@ fn test_fail_closed_stale_quote() {
         order_id: "ord-fresh".to_string(),
         quote_block: 98,
         head_block: 100,
+        now_unix: 0.0,
         nonce: 100,
         worst_case_wei: 1_000,
     };
@@ -626,6 +638,7 @@ fn test_fail_closed_spend_insufficient() {
         order_id: "ord-big".to_string(),
         quote_block: 10,
         head_block: 10,
+        now_unix: 0.0,
         nonce: 100,
         worst_case_wei: 2_000_000_000,
     };
@@ -796,6 +809,7 @@ fn test_tracker_30s_timeout_expired_unknown() {
         order_id: "ord-timeout".to_string(),
         quote_block: 10,
         head_block: 10,
+        now_unix: 0.0,
         nonce: 100,
         worst_case_wei: 1_000_000_000,
     };
@@ -837,6 +851,7 @@ fn test_gate_latency_micro_benchmark() {
             cli_confirmed: true,
             max_quote_lag_blocks: 2,
             initial_nonce: 100,
+            executor: String::new(),
         },
         state_flock,
         kill_checker,
@@ -870,6 +885,7 @@ fn test_gate_latency_micro_benchmark() {
         order_id: "bench-order".to_string(),
         quote_block: 5000,
         head_block: 5000,
+        now_unix: 0.0,
         nonce: 100,
         worst_case_wei: 1_000_000_000,
     };
@@ -1002,6 +1018,7 @@ fn test_trace_logging_to_file_permissions_0600() {
         cli_confirmed: true,
         max_quote_lag_blocks: 2,
         initial_nonce: 100,
+        executor: String::new(),
     };
 
     let gate = Arc::new(Gate::new(
@@ -1017,7 +1034,7 @@ fn test_trace_logging_to_file_permissions_0600() {
     let server_config = ServerConfig {
         socket_path: env.sock_path.clone(),
         instance_id: "rh-hotpath-test-trace".to_string(),
-        version: "0.3.0".to_string(),
+        version: "0.3".to_string(),
         mode: "live".to_string(),
         address: "0x1234567890abcdef1234567890abcdef12345678".to_string(),
         executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
@@ -1080,4 +1097,290 @@ fn test_trace_logging_to_file_permissions_0600() {
     assert_eq!(tx_ack["msg"]["type"], "lease_ack");
 
     server.shutdown();
+}
+
+#[test]
+fn test_m2_forged_now_unix_drift_refused() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(100_000)); // 100.0s
+    let (gate, server) = setup_system(&env, clock.clone(), 100);
+
+    gate.grant_lease(&GrantLease {
+        seq: 1,
+        ts_ms: 100_000,
+        lease_id: "lease-m2-now".to_string(),
+        max_orders: 3,
+        max_spend_wei: 6_000_000_000,
+        max_gas_wei_per_order: 2_000_000_000,
+        ttl_s: 3600,
+        nonce_expected: 100,
+    }).unwrap();
+    gate.process_heartbeat(&Heartbeat {
+        seq: 2,
+        ts_ms: 100_000,
+        governor_ok: true,
+        daily_remaining_wei: 6_000_000_000,
+        lease_id: "lease-m2-now".to_string(),
+        lease_ttl_refreshed: false,
+    });
+
+    // Valid: |100.5 - 100.0| = 0.5 <= 2.0s
+    let valid_order = CheckOrder {
+        order_id: "ord-valid-now".to_string(),
+        quote_block: 50,
+        head_block: 50,
+        now_unix: 100.5,
+        nonce: 100,
+        worst_case_wei: 1_000,
+    };
+    let permit = gate.check_and_reserve(&valid_order).expect("valid now_unix within 2s");
+    drop(permit);
+
+    // Forged past: |95.0 - 100.0| = 5.0 > 2.0s -> WallTimeDrift
+    let past_order = CheckOrder {
+        order_id: "ord-past-now".to_string(),
+        quote_block: 50,
+        head_block: 50,
+        now_unix: 95.0,
+        nonce: 100,
+        worst_case_wei: 1_000,
+    };
+    let refusal = gate.check_and_reserve(&past_order).unwrap_err();
+    assert_eq!(refusal.reason, RefusalReason::WallTimeDrift);
+
+    // Forged future: |105.0 - 100.0| = 5.0 > 2.0s -> WallTimeDrift
+    let future_order = CheckOrder {
+        order_id: "ord-future-now".to_string(),
+        quote_block: 50,
+        head_block: 50,
+        now_unix: 105.0,
+        nonce: 100,
+        worst_case_wei: 1_000,
+    };
+    let refusal = gate.check_and_reserve(&future_order).unwrap_err();
+    assert_eq!(refusal.reason, RefusalReason::WallTimeDrift);
+
+    server.shutdown();
+}
+
+#[test]
+fn test_m2_forged_head_block_mismatch_and_monotonicity_refused() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(100_000));
+    let block_clock = Arc::new(rh_ctl::clock::MockBlockClock::new(1000));
+    let state_flock = StateFlock::acquire(&env.state_file);
+    let kill_checker = KillFileChecker::new(env.kill_file.clone());
+    let journal = Arc::new(PresendJournal::open(&env.journal_path).unwrap());
+    let events = Arc::new(EventsLogger::open(&env.events_path).unwrap());
+    let tracker = Arc::new(OutcomeTracker::new());
+
+    let gate = Gate::new(
+        clock.clone(),
+        GateConfig {
+            mode: "live".to_string(),
+            armed: true,
+            cli_confirmed: true,
+            max_quote_lag_blocks: 10,
+            initial_nonce: 100,
+            executor: String::new(),
+        },
+        state_flock,
+        kill_checker,
+        journal,
+        events,
+        tracker,
+    ).with_block_clock(block_clock.clone());
+
+    gate.grant_lease(&GrantLease {
+        seq: 1,
+        ts_ms: 100_000,
+        lease_id: "lease-m2-head".to_string(),
+        max_orders: 3,
+        max_spend_wei: 6_000_000_000,
+        max_gas_wei_per_order: 2_000_000_000,
+        ttl_s: 3600,
+        nonce_expected: 100,
+    }).unwrap();
+    gate.process_heartbeat(&Heartbeat {
+        seq: 2,
+        ts_ms: 100_000,
+        governor_ok: true,
+        daily_remaining_wei: 6_000_000_000,
+        lease_id: "lease-m2-head".to_string(),
+        lease_ttl_refreshed: false,
+    });
+
+    // Valid: order head matches block_clock (1000)
+    let valid_order = CheckOrder {
+        order_id: "ord-head-valid".to_string(),
+        quote_block: 995,
+        head_block: 1000,
+        now_unix: 100.0,
+        nonce: 100,
+        worst_case_wei: 1_000,
+    };
+    let permit = gate.check_and_reserve(&valid_order).expect("head matches");
+    drop(permit);
+
+    // Forged head: order head 1005 != block_clock 1000 -> HeadBlockMismatch
+    let forged_order = CheckOrder {
+        order_id: "ord-head-forged".to_string(),
+        quote_block: 995,
+        head_block: 1005,
+        now_unix: 100.0,
+        nonce: 100,
+        worst_case_wei: 1_000,
+    };
+    let refusal = gate.check_and_reserve(&forged_order).unwrap_err();
+    assert_eq!(refusal.reason, RefusalReason::HeadBlockMismatch);
+
+    // Non-monotonic block clock: set head backwards from 1000 to 990 -> HeadNonMonotonic
+    block_clock.set_head(990);
+    let mono_order = CheckOrder {
+        order_id: "ord-head-mono".to_string(),
+        quote_block: 985,
+        head_block: 990,
+        now_unix: 100.0,
+        nonce: 100,
+        worst_case_wei: 1_000,
+    };
+    let refusal = gate.check_and_reserve(&mono_order).unwrap_err();
+    assert_eq!(refusal.reason, RefusalReason::HeadNonMonotonic);
+}
+
+#[test]
+fn test_m5_refuse_order_stops_before_commit_and_zero_state_pollution() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(100_000));
+    let (gate, server) = setup_system(&env, clock.clone(), 100);
+
+    gate.grant_lease(&GrantLease {
+        seq: 1,
+        ts_ms: 100_000,
+        lease_id: "lease-m5".to_string(),
+        max_orders: 3,
+        max_spend_wei: 6_000_000_000,
+        max_gas_wei_per_order: 2_000_000_000,
+        ttl_s: 3600,
+        nonce_expected: 100,
+    }).unwrap();
+    gate.process_heartbeat(&Heartbeat {
+        seq: 2,
+        ts_ms: 100_000,
+        governor_ok: true,
+        daily_remaining_wei: 6_000_000_000,
+        lease_id: "lease-m5".to_string(),
+        lease_ttl_refreshed: false,
+    });
+
+    let order = CheckOrder {
+        order_id: "ord-m5-refuse".to_string(),
+        quote_block: 100,
+        head_block: 100,
+        now_unix: 100.0,
+        nonce: 100,
+        worst_case_wei: 1_000_000_000,
+    };
+
+    let permit = gate.check_and_reserve(&order).expect("reserve succeeds");
+    let refused_msg = gate.refuse_order(permit, "refuse_mode").expect("refuse_order succeeds");
+
+    assert_eq!(refused_msg.msg_type, "refused");
+    assert_eq!(refused_msg.reason, "refuse_mode");
+    assert_eq!(refused_msg.order_id, "ord-m5-refuse");
+
+    // Assert zero state pollution:
+    // 1. Nonce NOT incremented (remains 100)
+    assert_eq!(gate.local_nonce(), 100);
+    // 2. Lease NOT debited (idle lease_ack shows 3 orders, 6_000_000_000 spend)
+    let idle_ack = gate.create_idle_lease_ack();
+    assert_eq!(idle_ack.orders_left, 3);
+    assert_eq!(idle_ack.spend_left_wei, 6_000_000_000);
+    // 3. No outcome_ack pending
+    assert!(!gate.is_outcome_ack_pending());
+    // 4. In-flight is cleared (can reserve another order)
+    let permit2 = gate.check_and_reserve(&order).expect("next order can reserve without in-flight block");
+    drop(permit2);
+    // 5. Presend journal has NO open orders
+    let open_orders = gate.recover_open_orders_from_journal().unwrap();
+    assert!(open_orders.is_empty(), "presend journal must have 0 open orders in refuse mode");
+
+    server.shutdown();
+}
+
+#[test]
+fn test_m6_resend_hello_after_revoke_lease() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(100_000));
+    let (_gate, server) = setup_system(&env, clock.clone(), 100);
+
+    let stream = UnixStream::connect(&env.sock_path).expect("connect to UDS");
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let mut writer = stream;
+
+    // Initial hello received on connect
+    let line1 = read_line_timeout(&mut reader, 1000);
+    let val1: serde_json::Value = serde_json::from_str(&line1).unwrap();
+    assert_eq!(val1["type"], "hello");
+    assert_eq!(val1["version"], "0.3");
+
+    // Client sends revoke_lease
+    let rev = serde_json::json!({
+        "type": "revoke_lease",
+        "seq": 1,
+        "ts_ms": 100_010,
+        "lease_id": "L-test",
+        "reason": "heartbeat_timeout_test"
+    });
+    writeln!(writer, "{}", rev).unwrap();
+    writer.flush().unwrap();
+
+    // M6+: Server must re-send hello message
+    let line2 = read_line_timeout(&mut reader, 1000);
+    let val2: serde_json::Value = serde_json::from_str(&line2).unwrap();
+    assert_eq!(val2["type"], "hello", "expected new hello after revoke_lease");
+    assert_eq!(val2["version"], "0.3");
+
+    server.shutdown();
+}
+
+#[test]
+fn test_m6_token_deltas_strict_validation() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(100_000));
+    let state_flock = StateFlock::acquire(&env.state_file);
+    let kill_checker = KillFileChecker::new(env.kill_file.clone());
+    let journal = Arc::new(PresendJournal::open(&env.journal_path).unwrap());
+    let events = Arc::new(EventsLogger::open(&env.events_path).unwrap());
+    let tracker = Arc::new(OutcomeTracker::new());
+
+    let executor = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
+    let gate = Gate::new(
+        clock.clone(),
+        GateConfig {
+            mode: "live".to_string(),
+            armed: true,
+            cli_confirmed: true,
+            max_quote_lag_blocks: 10,
+            initial_nonce: 100,
+            executor: executor.to_string(),
+        },
+        state_flock,
+        kill_checker,
+        journal,
+        events,
+        tracker,
+    );
+
+    // Invalid token (not 42 chars hex)
+    let bad_token = vec![TokenDelta::new("0x123", executor, "100")];
+    assert!(gate.report_outcome("ord-1", OutcomeResult::Success, 100, Some(1), Some(1), bad_token).is_err());
+
+    // Invalid holder (does not match executor)
+    let bad_holder = vec![TokenDelta::new("0x0bd7d308f8e1639fab988df18a8011f41eacad73", "0x0000000000000000000000000000000000000001", "100")];
+    assert!(gate.report_outcome("ord-1", OutcomeResult::Success, 100, Some(1), Some(1), bad_holder).is_err());
+
+    // Invalid amount (not signed decimal integer)
+    let bad_amount = vec![TokenDelta::new("0x0bd7d308f8e1639fab988df18a8011f41eacad73", executor, "12.34")];
+    assert!(gate.report_outcome("ord-1", OutcomeResult::Success, 100, Some(1), Some(1), bad_amount).is_err());
 }

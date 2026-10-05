@@ -12,20 +12,32 @@
 //! 7. wait for outcome_ack before the next order (enforced by the gate).
 
 use crate::types::{SubmitError, SubmitInput, SubmitMode, SubmitOutcome, SubmitTiming};
+use rh_ctl::clock::DynBlockClock;
+use rh_ctl::error::{Refusal, RefusalReason};
 use rh_ctl::gate::{CheckOrder, Gate};
 use rh_ctl::types::{OrderOutcome, OrderSent, OutcomeAck, OutcomeResult, TokenDelta};
 use rh_plan::{build_live_plan, LivePlanConfig};
-use rh_sender::types::{LiveKeys, Mode as SenderMode, SendError, SignedRawTx};
+use rh_sender::types::{LiveKeys, Mode as SenderMode, SignedRawTx};
 use rh_sender::Sender;
 use rh_signer::signer::ExecutorSigner;
 use std::sync::Arc;
 use std::time::Instant;
+use tiny_keccak::{Hasher, Keccak};
+
+fn compute_tx_hash(raw_bytes: &[u8]) -> String {
+    let mut hasher = Keccak::v256();
+    let mut output = [0u8; 32];
+    hasher.update(raw_bytes);
+    hasher.finalize(&mut output);
+    format!("0x{}", hex::encode(output))
+}
 
 /// Main submit chain coordinator.
 pub struct Submitter {
     gate: Arc<Gate>,
     signer: Arc<ExecutorSigner>,
     sender: Sender,
+    block_clock: DynBlockClock,
     live_keys: Option<LiveKeys>,
     cli_confirmed: bool,
     mode: SubmitMode,
@@ -44,6 +56,7 @@ impl Submitter {
         gate: Arc<Gate>,
         signer: Arc<ExecutorSigner>,
         sender: Sender,
+        block_clock: DynBlockClock,
         live_keys: Option<LiveKeys>,
         cli_confirmed: bool,
         mode: SubmitMode,
@@ -73,6 +86,7 @@ impl Submitter {
             gate,
             signer,
             sender,
+            block_clock,
             live_keys,
             cli_confirmed,
             mode,
@@ -86,6 +100,7 @@ impl Submitter {
         gate: Arc<Gate>,
         signer: Arc<ExecutorSigner>,
         sender: Sender,
+        block_clock: DynBlockClock,
         live_keys: Option<LiveKeys>,
         cli_confirmed: bool,
         mode: SubmitMode,
@@ -94,6 +109,7 @@ impl Submitter {
             gate,
             signer,
             sender,
+            block_clock,
             live_keys,
             cli_confirmed,
             mode,
@@ -157,6 +173,28 @@ impl Submitter {
             ));
         }
 
+        // M2 Cross-check: check wall time drift against gate's own clock (|Δnow| <= 2s)
+        let gate_now_sec = (self.gate.wall_now_ms() as f64) / 1000.0;
+        if (input.now_unix - gate_now_sec).abs() > 2.0 || input.now_unix <= 0.0 {
+            return Err(SubmitError::GateRefused(Refusal {
+                order_id: input.order_id(),
+                reason: RefusalReason::WallTimeDrift,
+                quote_block: input.quote_block(),
+                head_block: input.l2_head_block,
+            }));
+        }
+
+        // M2 Cross-check: check head against independent block clock
+        let clock_head = self.block_clock.head_block();
+        if input.l2_head_block != clock_head {
+            return Err(SubmitError::GateRefused(Refusal {
+                order_id: input.order_id(),
+                reason: RefusalReason::HeadBlockMismatch,
+                quote_block: input.quote_block(),
+                head_block: input.l2_head_block,
+            }));
+        }
+
         // 1. Stage 1: rh_plan
         let t_plan = Instant::now();
         let plan_cfg = LivePlanConfig::from_json(&input.config);
@@ -185,6 +223,7 @@ impl Submitter {
             order_id: order_id.clone(),
             quote_block,
             head_block: input.l2_head_block,
+            now_unix: input.now_unix,
             nonce: input.nonce,
             worst_case_wei,
         };
@@ -195,6 +234,32 @@ impl Submitter {
             .check_and_reserve(&check_order)
             .map_err(SubmitError::GateRefused)?;
         let gate_reserve_ns = t_gate.elapsed().as_nanos() as u64;
+
+        // M5: Refuse/Shadow mode stops BEFORE commit:
+        // No real-key signing, no journal append, no lease debit, no nonce increment, no ack_pending.
+        // Sends refused{order_id, reason: "refuse_mode", quote_block, head_block} to Python bridge.
+        if self.mode != SubmitMode::Live {
+            let total_ns = t_total_start.elapsed().as_nanos() as u64;
+            let _ = self.gate.refuse_order(permit, "refuse_mode");
+            return Ok(SubmitOutcome {
+                order_id,
+                tx_hash: String::new(),
+                nonce: input.nonce,
+                raw_tx_hex: String::new(),
+                raw_tx_bytes: Vec::new(),
+                request_bytes: Vec::new(),
+                send_outcome: None,
+                timing: SubmitTiming {
+                    plan_ns,
+                    gate_reserve_ns,
+                    sign_ns: 0,
+                    commit_fdatasync_ns: 0,
+                    send_raw_ns: 0,
+                    total_ns,
+                },
+                refused_by_mode: true,
+            });
+        }
 
         // 3. Stage 3: rh_signer sign_execute_arb_guarded
         let t_sign = Instant::now();
@@ -217,6 +282,20 @@ impl Submitter {
             }
         };
         let sign_ns = t_sign.elapsed().as_nanos() as u64;
+
+        // Recommended check: verify keccak(raw) == tx_hash before writing
+        let computed_tx_hash = compute_tx_hash(&signed.raw);
+        if computed_tx_hash != signed.tx_hash {
+            let abort_reason = format!(
+                "keccak(raw) mismatch: computed={}, signed={}",
+                computed_tx_hash, signed.tx_hash
+            );
+            let _ = self.gate.abort(permit, &abort_reason);
+            return Err(SubmitError::TxHashMismatch {
+                computed: computed_tx_hash,
+                expected: signed.tx_hash,
+            });
+        }
 
         // 4. Stage 4: rh_ctl commit_sent (journal fdatasync & state commit)
         let t_commit = Instant::now();
@@ -251,14 +330,19 @@ impl Submitter {
 
         let request_bytes = self.sender.last_built_request_bytes();
 
-        let (send_outcome, refused_by_mode) = match send_res {
-            Ok(outcome) => (Some(outcome), false),
-            Err(SendError::Refused(reason)) if self.mode == SubmitMode::Refuse => {
-                // Expected refusal in Refuse mode (built bytes without socket write)
-                tracing::debug!(order_id = %order_id, reason = %reason, "refuse mode safely stopped broadcast");
-                (None, true)
-            }
+        let send_outcome = match send_res {
+            Ok(outcome) => outcome,
             Err(e) => {
+                // Post-commit send failure: report outcome not_included and halt; never reuse the nonce
+                let _ = self.gate.report_outcome(
+                    &order_id,
+                    OutcomeResult::NotIncluded,
+                    worst_case_wei,
+                    None,
+                    None,
+                    Vec::new(),
+                );
+                self.gate.halt(&format!("send_raw failed post-commit: {:?}", e));
                 return Err(SubmitError::SendError(e));
             }
         };
@@ -273,7 +357,7 @@ impl Submitter {
             raw_tx_hex,
             raw_tx_bytes: signed.raw,
             request_bytes,
-            send_outcome,
+            send_outcome: Some(send_outcome),
             timing: SubmitTiming {
                 plan_ns,
                 gate_reserve_ns,
@@ -282,7 +366,7 @@ impl Submitter {
                 send_raw_ns,
                 total_ns,
             },
-            refused_by_mode,
+            refused_by_mode: false,
         })
     }
 

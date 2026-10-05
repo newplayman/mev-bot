@@ -10,7 +10,7 @@ pub mod server;
 pub mod tracker;
 pub mod types;
 
-pub use clock::{Clock, DynClock, MockClock, SystemClock};
+pub use clock::{BlockClock, Clock, DynBlockClock, DynClock, MockBlockClock, MockClock, SystemClock};
 pub use error::{CtlError, Refusal, RefusalReason};
 pub use events::{Event, EventsLogger};
 pub use flock::StateFlock;

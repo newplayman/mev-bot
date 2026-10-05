@@ -51,6 +51,7 @@ fn test_no_healthy_connection_refuses_and_maintenance_reconnects_off_hot_path() 
         order_id: tx1.order_id.clone(),
         quote_block: 100,
         head_block: 100,
+        now_unix: 0.0,
         nonce: tx1.nonce,
         worst_case_wei: 1000,
     };
@@ -58,7 +59,8 @@ fn test_no_healthy_connection_refuses_and_maintenance_reconnects_off_hot_path() 
     let outcome1 = sender.send_raw(&tx1, Some(&keys), &permit1, true);
     assert!(outcome1.is_ok(), "initial send should succeed");
 
-    // 2. Simulate connection break on all active connections (e.g. peer closed)
+    // 2. Pause maintenance to eliminate race, then simulate connection break on all active connections
+    sender.pause_maintenance_for_test();
     sender.mark_all_connections_broken_for_test();
 
     // In-flight/sender should NOT be halted
@@ -74,6 +76,7 @@ fn test_no_healthy_connection_refuses_and_maintenance_reconnects_off_hot_path() 
         order_id: tx_refused.order_id.clone(),
         quote_block: 100,
         head_block: 100,
+        now_unix: 0.0,
         nonce: tx_refused.nonce,
         worst_case_wei: 1000,
     };
@@ -101,7 +104,8 @@ fn test_no_healthy_connection_refuses_and_maintenance_reconnects_off_hot_path() 
         "send_raw must NEVER initiate a TLS handshake inline! Handshakes changed: {before_refuse_handshakes} vs {after_refuse_handshakes}"
     );
 
-    // 4. Background maintenance thread detects broken connections and reconnects OFF hot path
+    // 4. Background maintenance thread resumes, detects broken connections and reconnects OFF hot path
+    sender.resume_maintenance_for_test();
     let mut reconnected = false;
     for _ in 0..100 {
         if mock_server.handshake_count() > after_refuse_handshakes {
@@ -126,6 +130,7 @@ fn test_no_healthy_connection_refuses_and_maintenance_reconnects_off_hot_path() 
         order_id: tx_recovered.order_id.clone(),
         quote_block: 100,
         head_block: 100,
+        now_unix: 0.0,
         nonce: tx_recovered.nonce,
         worst_case_wei: 1000,
     };
@@ -168,6 +173,7 @@ fn test_peer_closes_idle_connections_maintenance_heals() {
         order_id: tx1.order_id.clone(),
         quote_block: 100,
         head_block: 100,
+        now_unix: 0.0,
         nonce: tx1.nonce,
         worst_case_wei: 1000,
     };

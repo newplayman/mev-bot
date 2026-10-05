@@ -72,6 +72,8 @@ pub struct Sender {
     write_buf: Vec<u8>,
     last_built_bytes: Arc<Mutex<Vec<u8>>>,
     in_flight_tx: MpscSender<InFlightTx>,
+    #[allow(dead_code)]
+    maintenance_paused: Arc<AtomicBool>,
     shutdown: Arc<AtomicBool>,
     _worker_threads: Vec<JoinHandle<()>>,
 }
@@ -136,6 +138,7 @@ impl Sender {
 
         let halted = HaltedLatch::new();
         let shutdown = Arc::new(AtomicBool::new(false));
+        let maintenance_paused = Arc::new(AtomicBool::new(false));
         let (in_flight_tx, in_flight_rx) = channel::<InFlightTx>();
         let req_counter = Arc::new(AtomicU64::new(1));
         let no_healthy_counter = Arc::new(AtomicU64::new(0));
@@ -163,6 +166,7 @@ impl Sender {
             let host = config.host.clone();
             let tls_config_clone = tls_config.clone();
             let enable_pinger = config.enable_keep_alive_pinger;
+            let paused_clone = maintenance_paused.clone();
             let handle = thread::Builder::new()
                 .name("rh-sender-maintenance".to_string())
                 .spawn(move || {
@@ -172,6 +176,7 @@ impl Sender {
                         host,
                         tls_config_clone,
                         enable_pinger,
+                        paused_clone,
                         shutdown,
                     );
                 })
@@ -191,6 +196,7 @@ impl Sender {
             write_buf: Vec::with_capacity(PREALLOC_BUFFER_SIZE),
             last_built_bytes: Arc::new(Mutex::new(Vec::new())),
             in_flight_tx,
+            maintenance_paused,
             shutdown,
             _worker_threads: worker_threads,
         })
@@ -209,7 +215,7 @@ impl Sender {
     }
 
     /// Test helper to simulate peer disconnections on all active connections.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-mock"))]
     pub fn mark_all_connections_broken_for_test(&self) {
         for slot in &self.connections {
             if let Ok(mut guard) = slot.lock()
@@ -218,6 +224,18 @@ impl Sender {
                 c.mark_broken();
             }
         }
+    }
+
+    /// Test helper to pause the background maintenance loop to prevent race conditions during tests.
+    #[cfg(any(test, feature = "test-mock"))]
+    pub fn pause_maintenance_for_test(&self) {
+        self.maintenance_paused.store(true, Ordering::SeqCst);
+    }
+
+    /// Test helper to resume the background maintenance loop.
+    #[cfg(any(test, feature = "test-mock"))]
+    pub fn resume_maintenance_for_test(&self) {
+        self.maintenance_paused.store(false, Ordering::SeqCst);
     }
 
     /// Count of send_raw refusals due to lack of healthy pre-warmed connections.
@@ -480,12 +498,17 @@ fn run_maintenance_loop(
     host: String,
     tls_config: Arc<ClientConfig>,
     enable_keep_alive_pinger: bool,
+    maintenance_paused: Arc<AtomicBool>,
     shutdown: Arc<AtomicBool>,
 ) {
     while !shutdown.load(Ordering::Relaxed) {
         thread::sleep(Duration::from_millis(50));
         if shutdown.load(Ordering::Relaxed) {
             break;
+        }
+
+        if maintenance_paused.load(Ordering::Relaxed) {
+            continue;
         }
 
         let now = Instant::now();

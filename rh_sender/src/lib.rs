@@ -1,7 +1,7 @@
 //! rh_sender: Low-latency transaction send path and receipt tracker for rh-hotpath.
 
 pub mod classify;
-pub mod connection;
+pub(crate) mod connection;
 pub mod sender;
 pub mod tracker;
 pub mod types;
@@ -10,7 +10,6 @@ pub mod types;
 pub mod mock_server;
 
 pub use classify::{classify_receipt, classify_response, ARB_SKIPPED_TOPIC0};
-pub use connection::PreWarmedConnection;
 pub use sender::{Sender, SenderConfig, SenderConfigError, ALLOWED_HOST, ALLOWED_PORT};
 pub use tracker::{
     ReceiptCallback, ReceiptTracker, DEFAULT_LOCAL_NODE_URL, RECEIPT_POLL_INTERVAL,

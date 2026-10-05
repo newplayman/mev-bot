@@ -90,3 +90,47 @@ impl Clock for MockClock {
 }
 
 pub type DynClock = Arc<dyn Clock>;
+
+/// Independent block clock source trait.
+pub trait BlockClock: Send + Sync {
+    /// Returns the current known head block number.
+    fn head_block(&self) -> u64;
+}
+
+pub type DynBlockClock = Arc<dyn BlockClock>;
+
+/// Injected deterministic mock block clock for testing.
+#[derive(Debug, Default)]
+pub struct MockBlockClock {
+    head: AtomicU64,
+}
+
+impl MockBlockClock {
+    pub fn new(initial_head: u64) -> Self {
+        Self {
+            head: AtomicU64::new(initial_head),
+        }
+    }
+
+    pub fn set_head(&self, head: u64) {
+        self.head.store(head, Ordering::SeqCst);
+    }
+
+    pub fn set_head_block(&self, head: u64) {
+        self.set_head(head);
+    }
+
+    pub fn head_block(&self) -> u64 {
+        self.head.load(Ordering::SeqCst)
+    }
+
+    pub fn advance(&self, blocks: u64) {
+        self.head.fetch_add(blocks, Ordering::SeqCst);
+    }
+}
+
+impl BlockClock for MockBlockClock {
+    fn head_block(&self) -> u64 {
+        self.head.load(Ordering::SeqCst)
+    }
+}

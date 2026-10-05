@@ -33,6 +33,15 @@ pub enum RefusalReason {
     NonceMismatch,
     /// Item 8: Permanent halt latched due to critical error or operator intervention.
     Halted,
+    /// M2: Wall time drift exceeds threshold (|Δnow| > 2 s).
+    WallTimeDrift,
+    /// M2: Head block does not match independent block clock.
+    HeadBlockMismatch,
+    /// M2: Independent head block is non-monotonic.
+    HeadNonMonotonic,
+    /// M5: Execution safely stopped before commit due to Refuse/Shadow mode.
+    #[serde(rename = "refuse_mode")]
+    RefuseMode,
 }
 
 impl RefusalReason {
@@ -52,6 +61,10 @@ impl RefusalReason {
             Self::StaleQuoteBlock => "STALE_QUOTE_BLOCK",
             Self::NonceMismatch => "NONCE_MISMATCH",
             Self::Halted => "HALTED",
+            Self::WallTimeDrift => "WALL_TIME_DRIFT",
+            Self::HeadBlockMismatch => "HEAD_BLOCK_MISMATCH",
+            Self::HeadNonMonotonic => "HEAD_NON_MONOTONIC",
+            Self::RefuseMode => "refuse_mode",
         }
     }
 }

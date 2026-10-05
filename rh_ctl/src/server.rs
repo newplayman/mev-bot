@@ -26,6 +26,21 @@ pub struct ServerConfig {
     pub trace_path: Option<PathBuf>,
 }
 
+impl Default for ServerConfig {
+    fn default() -> Self {
+        Self {
+            socket_path: PathBuf::from("/tmp/rh_ctl.sock"),
+            instance_id: "rh_ctl".to_string(),
+            version: "0.3".to_string(),
+            mode: "refuse".to_string(),
+            address: String::new(),
+            executor: String::new(),
+            armed: false,
+            trace_path: None,
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct TraceLogger {
     file: Arc<std::sync::Mutex<std::fs::File>>,
@@ -253,9 +268,13 @@ impl ControlPlaneServer {
                             let running_reader = Arc::clone(&running);
                             let trace_for_reader = trace_logger.clone();
                             let clock_for_reader = clock.clone();
+                            let client_tx_for_reader = client_tx.clone();
+                            let config_for_reader = config.clone();
                             thread::spawn(move || {
                                 Self::client_reader_loop(
                                     reader_stream,
+                                    config_for_reader,
+                                    client_tx_for_reader,
                                     gate_for_reader,
                                     trace_for_reader,
                                     clock_for_reader,
@@ -340,8 +359,11 @@ impl ControlPlaneServer {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn client_reader_loop(
         stream: UnixStream,
+        config: ServerConfig,
+        client_tx: Sender<OutboundMessage>,
         gate: Arc<Gate>,
         trace_logger: Option<TraceLogger>,
         clock: DynClock,
@@ -373,6 +395,23 @@ impl ControlPlaneServer {
                             }
                             InboundMessage::RevokeLease(rev) => {
                                 gate.revoke_lease(&rev.lease_id, &rev.reason);
+                                // M6+: Re-send hello after revoke/reconnect so bridge can grant lease again
+                                let open_orders = gate.recover_open_orders_from_journal().unwrap_or_default();
+                                let hello = Hello {
+                                    msg_type: "hello".to_string(),
+                                    seq: gate.next_seq(),
+                                    ts_ms: clock.wall_now_ms(),
+                                    instance_id: config.instance_id.clone(),
+                                    version: config.version.clone(),
+                                    mode: config.mode.clone(),
+                                    address: config.address.clone(),
+                                    executor: config.executor.clone(),
+                                    state_flock_held: gate.is_state_flock_held(),
+                                    armed: config.armed,
+                                    local_nonce: gate.local_nonce(),
+                                    open_orders,
+                                };
+                                let _ = client_tx.send(OutboundMessage::Hello(hello));
                             }
                             InboundMessage::Heartbeat(hb) => {
                                 gate.process_heartbeat(&hb);
