@@ -1,4 +1,4 @@
-use alloy_primitives::{Address, Bytes, FixedBytes, U256};
+use alloy_primitives::U256;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
@@ -189,6 +189,73 @@ impl Default for LivePlanConfig {
     }
 }
 
+impl LivePlanConfig {
+    pub fn from_json(v: &serde_json::Value) -> Self {
+        let mut cfg = Self::default();
+        if let Some(obj) = v.as_object() {
+            if let Some(ev) = obj.get("executor_version").and_then(|x| x.as_str()) {
+                cfg.executor_version = ev.to_string();
+            }
+            if let Some(vb) = obj.get("v2_guard_band").and_then(|x| x.as_str()) {
+                cfg.v2_guard_band = vb.to_string();
+            }
+            if let Some(rc) = obj.get("v2_guard_residual_cap").and_then(|x| x.as_str()) {
+                cfg.v2_guard_residual_cap = rc.to_string();
+            }
+            if let Some(rg) = obj.get("v2_guard_residual_gas").and_then(|x| x.as_str()) {
+                cfg.v2_guard_residual_gas = rg.to_string();
+            }
+            if let Some(me) = obj.get("min_effective_excess_bps").and_then(|x| x.as_f64()) {
+                cfg.min_effective_excess_bps = me;
+            }
+            if let Some(aa) = obj.get("allow_algebra").and_then(|x| x.as_bool()) {
+                cfg.allow_algebra = aa;
+            }
+            if let Some(hv4) = obj.get("allow_hooked_v4").and_then(|x| x.as_bool()) {
+                cfg.allow_hooked_v4 = hv4;
+            }
+            if let Some(ap) = obj.get("algebra_pools").and_then(|x| x.as_array()) {
+                for p in ap {
+                    if let Some(ps) = p.as_str() {
+                        cfg.algebra_pools.insert(ps.to_lowercase());
+                    }
+                }
+            }
+            if let Some(dp) = obj.get("deny_pools").and_then(|x| x.as_array()) {
+                for p in dp {
+                    if let Some(ps) = p.as_str() {
+                        cfg.deny_pools.insert(ps.to_lowercase());
+                    }
+                }
+            }
+            if let Some(caps) = obj.get("max_amount_in_by_asset").and_then(|x| x.as_object()) {
+                for (k, val) in caps {
+                    if let Some(u) = val.as_u64() {
+                        cfg.max_amount_in_by_asset.insert(k.to_lowercase(), u as u128);
+                    }
+                }
+            }
+            if let Some(qt) = obj.get("quote_tokens").and_then(|x| x.as_object()) {
+                for (k, val) in qt {
+                    if let Some(d) = val.as_u64() {
+                        cfg.quote_tokens.insert(k.to_lowercase(), d as u8);
+                    }
+                }
+            }
+            if let Some(af) = obj.get("v2_guard_adverse_frac").and_then(|x| x.as_f64()) {
+                cfg.v2_guard_adverse_frac = af;
+            }
+            if let Some(fb) = obj.get("v2_guard_favorable_bps").and_then(|x| x.as_f64()) {
+                cfg.v2_guard_favorable_bps = fb;
+            }
+            if let Some(me) = obj.get("v2_guard_band_max_excess_bps").and_then(|x| x.as_f64()) {
+                cfg.v2_guard_band_max_excess_bps = me;
+            }
+        }
+        cfg
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LegInfo {
     pub kind: String, // "v2", "v3", "v4", "unknown"
@@ -200,7 +267,7 @@ pub struct LegInfo {
     pub detail: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct LivePlanOutput {
     pub plan_dto: PlanDto,
     pub guards_dto: Vec<GuardDto>,

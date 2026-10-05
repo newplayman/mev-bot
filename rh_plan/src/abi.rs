@@ -1,4 +1,4 @@
-use alloy_primitives::{Address, Bytes, FixedBytes, U256};
+use alloy_primitives::U256;
 use alloy_sol_types::{sol, SolCall};
 
 sol! {
@@ -55,8 +55,8 @@ pub fn encode_execute_arb_guarded_hex(plan: &ArbPlan, guards: &[PoolGuard]) -> S
 /// Hand-encoder matching tools/live/arbplan.py verbatim for bit-for-bit sanity verification
 pub fn hand_encode_execute_arb_guarded(plan: &ArbPlan, guards: &[PoolGuard]) -> Vec<u8> {
     let mut out = Vec::new();
-    // Selector 0x4465b4c4
-    out.extend_from_slice(&[0x44, 0x65, 0xb4, 0xc4]);
+    // Selector 0x38c73b70
+    out.extend_from_slice(&[0x38, 0xc7, 0x3b, 0x70]);
 
     // Encode plan tuple
     let num_members = 9usize;
@@ -67,8 +67,8 @@ pub fn hand_encode_execute_arb_guarded(plan: &ArbPlan, guards: &[PoolGuard]) -> 
         let len_u256 = U256::from(b.len());
         res.extend_from_slice(&len_u256.to_be_bytes::<32>());
         res.extend_from_slice(b);
-        let pad = ((b.len() + 31) / 32) * 32 - b.len();
-        res.extend(std::iter::repeat(0u8).take(pad));
+        let pad = b.len().div_ceil(32) * 32 - b.len();
+        res.extend(std::iter::repeat_n(0u8, pad));
         res
     }
 
@@ -125,6 +125,7 @@ pub fn hand_encode_execute_arb_guarded(plan: &ArbPlan, guards: &[PoolGuard]) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloy_primitives::{Address, Bytes, FixedBytes};
 
     #[test]
     fn test_sol_vs_hand_encoder() {

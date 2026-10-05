@@ -1,4 +1,4 @@
-use num_bigint::{BigInt, BigUint, Sign};
+use num_bigint::{BigInt, BigUint};
 use num_rational::BigRational;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 use std::str::FromStr;
@@ -82,6 +82,7 @@ pub fn iceil_sqrt(n: &BigUint) -> BigUint {
 
 /// Computes gross minProfit in raw tokenQuote units (rounded UP / ceiling).
 /// Returns (min_profit_raw, gas_cost_usd_est_f64).
+#[allow(clippy::too_many_arguments)]
 pub fn compute_gross_min_profit(
     gas_limit_est: u64,
     gas_price_wei: u128,
@@ -138,16 +139,13 @@ pub fn compute_gross_min_profit(
         num / den
     };
 
-    let (sign, digits) = ceil_int.to_u128_digits();
-    if sign == Sign::Minus {
-        return Err("computed minProfit is negative".to_string());
-    }
-    let raw_u128 = if digits.is_empty() {
-        0u128
-    } else if digits.len() == 1 {
-        digits[0]
-    } else {
-        return Err("computed minProfit exceeds u128".to_string());
+    let raw_u128 = match ceil_int.to_biguint() {
+        Some(bu) => bu
+            .to_u128()
+            .ok_or_else(|| "computed minProfit exceeds u128".to_string())?,
+        None => {
+            return Err("computed minProfit is negative".to_string());
+        }
     };
 
     Ok((raw_u128, gas_cost_usd_est_f64))
