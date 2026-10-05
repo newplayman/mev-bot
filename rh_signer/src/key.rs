@@ -1,0 +1,217 @@
+use crate::error::{KeyFileError, SignRefused};
+use k256::ecdsa::{RecoveryId, Signature, SigningKey};
+use std::ffi::CString;
+use std::fmt;
+use std::fs::File;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::io::FromRawFd;
+use std::path::Path;
+use zeroize::Zeroize;
+
+pub struct RedactedKey {
+    signing_key: SigningKey,
+}
+
+impl Drop for RedactedKey {
+    fn drop(&mut self) {
+        // SigningKey zeroizes its internal scalar on drop in k256.
+    }
+}
+
+impl fmt::Debug for RedactedKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "<redacted>")
+    }
+}
+
+impl fmt::Display for RedactedKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "<redacted>")
+    }
+}
+
+impl RedactedKey {
+    pub fn ethereum_address(&self) -> [u8; 20] {
+        let verifying_key = self.signing_key.verifying_key();
+        let encoded_point = verifying_key.to_encoded_point(false);
+        let pub_bytes = &encoded_point.as_bytes()[1..]; // uncompressed 64 bytes (without 0x04 tag)
+        let hash = crate::abi::keccak256(pub_bytes);
+        let mut addr = [0u8; 20];
+        addr.copy_from_slice(&hash[12..32]);
+        addr
+    }
+
+    pub(crate) fn sign_prehash_eip1559(
+        &self,
+        sighash: &[u8; 32],
+    ) -> Result<(Signature, RecoveryId), SignRefused> {
+        let (sig, recid): (Signature, RecoveryId) = self
+            .signing_key
+            .sign_prehash_recoverable(sighash)
+            .map_err(|_| SignRefused("signing failed".into()))?;
+
+        // Low-s normalization (BIP-146 / EIP-2)
+        let (sig_norm, recid_norm) = if let Some(sig_low) = sig.normalize_s() {
+            let flipped = RecoveryId::from_byte(recid.to_byte() ^ 1)
+                .ok_or_else(|| SignRefused("signing failed".into()))?;
+            (sig_low, flipped)
+        } else {
+            (sig, recid)
+        };
+
+        Ok((sig_norm, recid_norm))
+    }
+}
+
+pub fn check_key_file_perms(path: &Path) -> Vec<String> {
+    let mut problems = Vec::new();
+    let meta = match std::fs::symlink_metadata(path) {
+        Ok(m) => m,
+        Err(_) => return vec!["key file does not exist or is not accessible".to_string()],
+    };
+
+    if meta.file_type().is_symlink() {
+        return vec!["key file is a symlink".to_string()];
+    }
+
+    if !meta.is_file() {
+        problems.push("key file is not a regular file".to_string());
+    }
+
+    let uid = meta.uid();
+    let cur_uid = unsafe { libc::getuid() };
+    if uid != cur_uid {
+        problems.push("key file is not owned by the current user".to_string());
+    }
+
+    let mode = meta.permissions().mode() & 0o777;
+    if mode != 0o600 {
+        problems.push(format!("key file mode is {:04o}, must be 0600", mode));
+    }
+
+    let abs_path = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map(|cwd| cwd.join(path))
+            .unwrap_or_else(|_| path.to_path_buf())
+    };
+
+    let parent_dir = abs_path.parent().unwrap_or_else(|| Path::new("/"));
+    match std::fs::metadata(parent_dir) {
+        Ok(pst) => {
+            let pmode = pst.permissions().mode() & 0o777;
+            if pmode != 0o700 {
+                problems.push(format!(
+                    "key file parent directory mode is {:04o}, must be 0700",
+                    pmode
+                ));
+            }
+        }
+        Err(_) => {
+            problems.push("key file parent directory is not accessible".to_string());
+        }
+    }
+
+    problems
+}
+
+const SECPK1_N: [u8; 32] = [
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xfe, 0xba, 0xae, 0xdc, 0xe6, 0xaf, 0x48, 0xa0, 0x3b, 0xbf, 0xd2, 0x5e, 0x8c, 0xd0, 0x36,
+    0x41, 0x41,
+];
+
+pub fn load_key_file(path: impl AsRef<Path>) -> Result<RedactedKey, KeyFileError> {
+    let p = path.as_ref();
+    let problems = check_key_file_perms(p);
+    if !problems.is_empty() {
+        return Err(KeyFileError(format!(
+            "key file rejected: {}",
+            problems.join("; ")
+        )));
+    }
+
+    let abs_path = if p.is_absolute() {
+        p.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map(|cwd| cwd.join(p))
+            .unwrap_or_else(|_| p.to_path_buf())
+    };
+
+    let c_path = CString::new(abs_path.to_str().ok_or_else(|| {
+        KeyFileError("invalid path string".into())
+    })?)
+    .map_err(|_| KeyFileError("path contains null byte".into()))?;
+
+    let fd = unsafe { libc::open(c_path.as_ptr(), libc::O_RDONLY | libc::O_NOFOLLOW) };
+    if fd < 0 {
+        return Err(KeyFileError("cannot read key file".into()));
+    }
+
+    let mut st: libc::stat = unsafe { std::mem::zeroed() };
+    if unsafe { libc::fstat(fd, &mut st) } != 0 {
+        unsafe { libc::close(fd) };
+        return Err(KeyFileError("cannot read key file".into()));
+    }
+
+    let cur_uid = unsafe { libc::getuid() };
+    let is_reg = (st.st_mode as u32 & libc::S_IFMT as u32) == libc::S_IFREG as u32;
+    let mode = st.st_mode as u32 & 0o777;
+    let uid = st.st_uid;
+
+    if !is_reg || mode != 0o600 || uid != cur_uid {
+        unsafe { libc::close(fd) };
+        return Err(KeyFileError(
+            "key file rejected after open (type/mode/owner changed)".into(),
+        ));
+    }
+
+    let mut file = unsafe { File::from_raw_fd(fd) };
+    use std::io::Read;
+    let mut buf = vec![0u8; 4096];
+    let n = file
+        .read(&mut buf)
+        .map_err(|_| KeyFileError("cannot read key file".into()))?;
+
+    let content_slice = &buf[..n];
+    let trimmed = match std::str::from_utf8(content_slice) {
+        Ok(s) => s.trim(),
+        Err(_) => {
+            buf.zeroize();
+            return Err(KeyFileError("key file is not 64 hex characters".into()));
+        }
+    };
+
+    let hex_str = if let Some(stripped) = trimmed.strip_prefix("0x") {
+        stripped
+    } else if let Some(stripped) = trimmed.strip_prefix("0X") {
+        stripped
+    } else {
+        trimmed
+    };
+
+    if hex_str.len() != 64 || !hex_str.chars().all(|c| c.is_ascii_hexdigit()) {
+        buf.zeroize();
+        return Err(KeyFileError("key file is not 64 hex characters".into()));
+    }
+
+    let mut key_bytes = [0u8; 32];
+    if hex::decode_to_slice(hex_str, &mut key_bytes).is_err() {
+        buf.zeroize();
+        return Err(KeyFileError("key file is not 64 hex characters".into()));
+    }
+    buf.zeroize();
+
+    if key_bytes == [0u8; 32] || key_bytes >= SECPK1_N {
+        key_bytes.zeroize();
+        return Err(KeyFileError("invalid private key".into()));
+    }
+
+    let signing_key = SigningKey::from_slice(&key_bytes)
+        .map_err(|_| KeyFileError("invalid private key".into()))?;
+    key_bytes.zeroize();
+
+    Ok(RedactedKey { signing_key })
+}
