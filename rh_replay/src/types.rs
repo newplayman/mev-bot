@@ -5,13 +5,18 @@ use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 use std::collections::{HashMap, HashSet};
 
-/// Helper to parse u64 from JSON number or hex string.
+/// Helper to parse u64 from JSON number or string (decimal or 0x-hex).
 pub fn parse_u64_flexible(val: Option<&serde_json::Value>) -> u64 {
     match val {
         Some(serde_json::Value::Number(n)) => n.as_u64().unwrap_or(0),
         Some(serde_json::Value::String(s)) => {
-            let clean = s.strip_prefix("0x").unwrap_or(s);
-            u64::from_str_radix(clean, 16).unwrap_or(0)
+            if let Some(clean) = s.strip_prefix("0x") {
+                u64::from_str_radix(clean, 16).unwrap_or(0)
+            } else if let Ok(n) = s.parse::<u64>() {
+                n
+            } else {
+                u64::from_str_radix(s, 16).unwrap_or(0)
+            }
         }
         _ => 0,
     }
@@ -105,13 +110,35 @@ pub struct ExportedPool {
     pub tick_spacing: Option<i32>,
     pub hooks: Option<String>,
     pub usd_volume: Option<f64>,
+    #[serde(default)]
+    pub usd_volume_hex: Option<String>,
     pub factory: Option<String>,
     pub fee_bps: f64,
+    #[serde(default)]
+    pub fee_bps_hex: Option<String>,
     pub fee_ok: bool,
     pub venue: Option<String>,
 }
 
 impl ExportedPool {
+    pub fn resolved_usd_volume(&self) -> Option<f64> {
+        if let Some(h) = &self.usd_volume_hex {
+            if let Ok(v) = rh_core::types::parse_hex_float(h) {
+                return Some(v);
+            }
+        }
+        self.usd_volume
+    }
+
+    pub fn resolved_fee_bps(&self) -> f64 {
+        if let Some(h) = &self.fee_bps_hex {
+            if let Ok(v) = rh_core::types::parse_hex_float(h) {
+                return v;
+            }
+        }
+        self.fee_bps
+    }
+
     pub fn to_pool_meta(&self) -> Result<(PoolId, PoolMeta), String> {
         let pool_id: PoolId = self
             .pool
@@ -137,6 +164,8 @@ impl ExportedPool {
             _ => None,
         };
 
+        let usd_volume = self.resolved_usd_volume();
+
         let meta = PoolMeta {
             token0,
             token1,
@@ -145,7 +174,7 @@ impl ExportedPool {
             is_v4: self.is_v4,
             tick_spacing: self.tick_spacing,
             hooks,
-            usd_volume: self.usd_volume,
+            usd_volume,
             factory,
         };
 
@@ -188,7 +217,10 @@ impl RuntimeWatchlist {
         for exp in exported.pools.values() {
             let (pid, meta) = exp.to_pool_meta()?;
             pool_meta.insert(pid, meta);
-            pool_props.insert(pid, exp.clone());
+            let mut prop = exp.clone();
+            prop.usd_volume = prop.resolved_usd_volume();
+            prop.fee_bps = prop.resolved_fee_bps();
+            pool_props.insert(pid, prop);
         }
 
         let mut pair_index = Vec::new();

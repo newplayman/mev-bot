@@ -1,5 +1,6 @@
 use crate::types::{
-    format_address, format_b256, MismatchCategory, MismatchEntry, OracleSignal, RuntimeWatchlist,
+    format_address, format_b256, parse_u64_flexible, MismatchCategory, MismatchEntry, OracleSignal,
+    RuntimeWatchlist,
 };
 use rh_core::amm_state::PoolState;
 use rh_core::detect::MispriceSignal;
@@ -211,7 +212,7 @@ pub fn compare_pool_state(
             }
 
             // 9. updated_local_monotonic_ns
-            let mono_match = rs.updated_local_monotonic_ns == ov.get("updated_local_monotonic_ns").and_then(|v| v.as_u64()).unwrap_or(0);
+            let mono_match = rs.updated_local_monotonic_ns == parse_u64_flexible(ov.get("updated_local_monotonic_ns"));
             stats.record_field_match("updated_local_monotonic_ns", mono_match);
             if !mono_match {
                 field_mismatches.push("updated_local_monotonic_ns".to_string());
@@ -358,7 +359,7 @@ pub fn compare_signals(
 ) {
     if rust_signals.len() == orc_signals.len() {
         let mut all_matched = true;
-        let mut ulp_only = false;
+        let mut has_non_ulp_mismatch = false;
         let mut has_dynamic_fee_leg = false;
 
         for (rs, os) in rust_signals.iter().zip(orc_signals.iter()) {
@@ -377,23 +378,24 @@ pub fn compare_signals(
             let vol_c_match = parse_hex_float(&os.usd_volume_cheap).map(|v| rs.usd_volume_cheap.to_bits() == v.to_bits()).unwrap_or(false);
             let vol_e_match = parse_hex_float(&os.usd_volume_expensive).map(|v| rs.usd_volume_expensive.to_bits() == v.to_bits()).unwrap_or(false);
 
+            if is_pool_dynamic_fee(rs.pool_cheap, watchlist) || is_pool_dynamic_fee(rs.pool_expensive, watchlist) {
+                has_dynamic_fee_leg = true;
+            }
+
             if !cheap_match || !exp_match || !blk_match || !fee_c_match || !fee_e_match || !vol_c_match || !vol_e_match {
                 all_matched = false;
-                // Check if dynamic fee venue
-                if is_pool_dynamic_fee(rs.pool_cheap, watchlist) || is_pool_dynamic_fee(rs.pool_expensive, watchlist) {
-                    has_dynamic_fee_leg = true;
-                }
+                has_non_ulp_mismatch = true;
             } else if !p_cheap_match || !p_exp_match || !gap_match || !hurdle_match || !excess_match {
-                // Check if all float mismatches are 1 ULP
+                all_matched = false;
+                // Check if all float mismatches are at most 1 ULP
                 let p_c_ulp = parse_hex_float(&os.price_cheap).map(|v| is_1_ulp_diff(rs.price_cheap, v)).unwrap_or(false);
                 let p_e_ulp = parse_hex_float(&os.price_expensive).map(|v| is_1_ulp_diff(rs.price_expensive, v)).unwrap_or(false);
                 let gap_ulp = parse_hex_float(&os.gap_bps).map(|v| is_1_ulp_diff(rs.gap_bps, v)).unwrap_or(false);
                 let hurdle_ulp = parse_hex_float(&os.hurdle_bps).map(|v| is_1_ulp_diff(rs.hurdle_bps, v)).unwrap_or(false);
                 let excess_ulp = parse_hex_float(&os.excess_bps).map(|v| is_1_ulp_diff(rs.excess_bps, v)).unwrap_or(false);
 
-                all_matched = false;
-                if p_c_ulp && p_e_ulp && gap_ulp && hurdle_ulp && excess_ulp {
-                    ulp_only = true;
+                if !p_c_ulp || !p_e_ulp || !gap_ulp || !hurdle_ulp || !excess_ulp {
+                    has_non_ulp_mismatch = true;
                 }
             }
         }
@@ -404,7 +406,7 @@ pub fn compare_signals(
             stats.signal_mismatches += 1;
             let cat = if has_dynamic_fee_leg {
                 MismatchCategory::DYNAMIC_FEE
-            } else if ulp_only {
+            } else if !has_non_ulp_mismatch {
                 MismatchCategory::ULP_PLATFORM
             } else {
                 MismatchCategory::SIGNAL_FIELD_MISMATCH
