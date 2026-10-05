@@ -115,6 +115,7 @@ def main() -> None:
         writer.close()
         elapsed = time.time() - start
         print(f"[*] runner stopped after {elapsed:.1f}s; stats={pipeline.stats}")
+        print(f"[*] http_client.request_count={http_client.request_count}")
 
 
 if __name__ == "__main__":
