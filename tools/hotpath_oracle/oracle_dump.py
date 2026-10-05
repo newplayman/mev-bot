@@ -46,6 +46,7 @@ from tools.shadow.pipeline import (  # noqa: E402
     SUBMIT_LATENCY_MS_OHIO_DEFAULT,
     load_default_gas_estimate,
     pool_state_snapshot,
+    eth_price_usd_from_pool_state,
 )
 from tools.radar_full_scanner import normalize_token_addr  # noqa: E402
 from tools.shadow.pool_watchlist import (  # noqa: E402
@@ -896,6 +897,7 @@ def run_eager_bootstrap(
 ) -> None:
     """Executes eager bootstrap synchronously pinned to first_block."""
     clock.set_block_and_index(first_block, 0)
+    pipeline._eager_bootstrap_start_time = time.time()
     client.current_log_block = first_block
     pipeline.feed_head = first_block
     pipeline.log_clock = first_block
@@ -938,10 +940,6 @@ def process_single_log(
     pipeline.log_clock = blk
     interceptor.current_signals.clear()
 
-    # If eth_price_usd is not yet known, allow refresh to run immediately
-    if pipeline.config.eth_price_usd is None:
-        pipeline._last_market_refs_refresh_monotonic = None
-
     pool_key = resolve_log_pool(log)
     stale_before = pipeline.store.skipped_stale_out_of_order
     state_before = pipeline.store.states.get(pool_key)
@@ -949,10 +947,20 @@ def process_single_log(
     # Execute pipeline handle_log
     orders = pipeline.handle_log(log, synth_ns)
 
-    # In case the log updated a pricing pool, trigger refresh immediately if still unpriced
-    if pipeline.config.eth_price_usd is None:
-        pipeline._last_market_refs_refresh_monotonic = None
-        pipeline._maybe_refresh_market_refs()
+    # If this log updated a pricing reference pool, update eth_price_usd immediately
+    if pool_key in pipeline._weth_stable_pools:
+        best_pool, best_ts = None, -1.0
+        for pk in pipeline._weth_stable_pools:
+            st = pipeline.store.states.get(pk)
+            if st is not None and st.price > 0 and st.updated_wall_utc > best_ts:
+                best_pool, best_ts = pk, st.updated_wall_utc
+        if best_pool is not None:
+            st = pipeline.store.states[best_pool]
+            eth_price = eth_price_usd_from_pool_state(st)
+            if eth_price is not None and eth_price > 0:
+                pipeline.config.eth_price_usd = eth_price
+                pipeline.last_market_refs["eth_price_usd"] = eth_price
+                pipeline.last_market_refs["eth_price_source_pool"] = best_pool
 
     state_after = pipeline.store.states.get(pool_key)
     applied = False
@@ -1159,59 +1167,68 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
         client = OracleStubClient(rpc_url=args.rpc_url, tape_writer=tape_writer, tape_reader=tape_reader)
         writer = DummyWriter()
 
-        pipeline = SignalPipeline(watchlist=watchlist, client=client, writer=writer, config=config)
-        pipeline._stop_bootstrap_workers()
-        # Clean up any sentinel values sent during shutdown
-        if pipeline._bootstrap_queue is not None:
-            while not pipeline._bootstrap_queue.empty():
-                try:
-                    if hasattr(pipeline._bootstrap_queue, "get_nowait"):
-                        pipeline._bootstrap_queue.get_nowait()
-                    else:
-                        pipeline._bootstrap_queue.get()
-                except queue.Empty:
-                    break
-
-        pipeline._jitter_rng = random.Random(42)
-        if hasattr(pipeline, "_prescreen_rng"):
-            pipeline._prescreen_rng = random.Random(42)
-
         is_rpc_mode = bool(args.rpc_url or args.tape_in)
-        interceptor = SignalInterceptor(pipeline, is_rpc_mode=is_rpc_mode)
 
-        orig_request_window_async = pipeline._request_window_async
-        orig_get_block_timestamp = pipeline._get_block_timestamp
-        in_sync_request = False
-
-        if is_rpc_mode:
-            def _sync_request_window_async(pool_meta: Dict[str, Any], current_block: Optional[int], force: bool = False) -> str:
-                nonlocal in_sync_request
-                res = orig_request_window_async(pool_meta, current_block, force=force)
-                if res == "queued" and not in_sync_request:
-                    in_sync_request = True
+        def _make_pipeline_and_interceptor() -> Tuple[SignalPipeline, SignalInterceptor]:
+            pipe = SignalPipeline(watchlist=watchlist, client=client, writer=writer, config=config)
+            pipe._stop_bootstrap_workers()
+            # Clean up any sentinel values sent during shutdown
+            if pipe._bootstrap_queue is not None:
+                while not pipe._bootstrap_queue.empty():
                     try:
-                        _drain_and_execute_bootstrap_sync(pipeline, current_block or client.current_log_block)
-                    finally:
-                        in_sync_request = False
-                return res
+                        if hasattr(pipe._bootstrap_queue, "get_nowait"):
+                            pipe._bootstrap_queue.get_nowait()
+                        else:
+                            pipe._bootstrap_queue.get()
+                    except queue.Empty:
+                        break
 
-            def _rpc_get_block_timestamp(block_number: Optional[int], received_monotonic_ns: Optional[int] = None) -> Optional[int]:
-                ts = orig_get_block_timestamp(block_number, received_monotonic_ns)
-                if ts is not None:
-                    return ts
-                if block_number is not None and (client.rpc_url or client.tape_reader):
-                    res = client.call("eth_getBlockByNumber", [hex(block_number), False])
-                    if res.get("ok") and isinstance(res.get("result"), dict):
-                        b_obj = res["result"]
-                        ts_raw = b_obj.get("timestamp")
-                        if ts_raw is not None:
-                            val = int(ts_raw, 16) if isinstance(ts_raw, str) and ts_raw.startswith("0x") else int(ts_raw)
-                            pipeline._onchain_block_timestamps[block_number] = val
-                            return val
-                return None
+            pipe._jitter_rng = random.Random(42)
+            if hasattr(pipe, "_prescreen_rng"):
+                pipe._prescreen_rng = random.Random(42)
+            pipe._last_market_refs_refresh_monotonic = None
 
-            pipeline._request_window_async = _sync_request_window_async
-            pipeline._get_block_timestamp = _rpc_get_block_timestamp
+            iceptor = SignalInterceptor(pipe, is_rpc_mode=is_rpc_mode)
+            orig_req_win = pipe._request_window_async
+            orig_get_ts = pipe._get_block_timestamp
+            in_sync_req = False
+
+            if is_rpc_mode:
+                pipe._orig_request_window_async = orig_req_win
+                pipe._orig_get_block_timestamp = orig_get_ts
+
+                def _sync_request_window_async(pool_meta: Dict[str, Any], current_block: Optional[int], force: bool = False) -> str:
+                    nonlocal in_sync_req
+                    res = orig_req_win(pool_meta, current_block, force=force)
+                    if res == "queued" and not in_sync_req:
+                        in_sync_req = True
+                        try:
+                            _drain_and_execute_bootstrap_sync(pipe, current_block or client.current_log_block)
+                        finally:
+                            in_sync_req = False
+                    return res
+
+                def _rpc_get_block_timestamp(block_number: Optional[int], received_monotonic_ns: Optional[int] = None) -> Optional[int]:
+                    ts = orig_get_ts(block_number, received_monotonic_ns)
+                    if ts is not None:
+                        return ts
+                    if block_number is not None and (client.rpc_url or client.tape_reader):
+                        res = client.call("eth_getBlockByNumber", [hex(block_number), False])
+                        if res.get("ok") and isinstance(res.get("result"), dict):
+                            b_obj = res["result"]
+                            ts_raw = b_obj.get("timestamp")
+                            if ts_raw is not None:
+                                val = int(ts_raw, 16) if isinstance(ts_raw, str) and ts_raw.startswith("0x") else int(ts_raw)
+                                pipe._onchain_block_timestamps[block_number] = val
+                                return val
+                    return None
+
+                pipe._request_window_async = _sync_request_window_async
+                pipe._get_block_timestamp = _rpc_get_block_timestamp
+
+            return pipe, iceptor
+
+        pipeline, interceptor = _make_pipeline_and_interceptor()
 
         out_path = Path(args.out)
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1240,6 +1257,9 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
 
                 addresses, addrs_sha256 = load_addresses(args.addresses_file)
 
+                lag_overrun_count = 0
+                lag_overrun_events: List[Dict[str, Any]] = []
+
                 # Bootstrap-then-follow loop
                 bootstrap_rounds = 0
                 bootstrap_history: List[Dict[str, Any]] = []
@@ -1263,34 +1283,11 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
 
                     if bootstrap_rounds > 1:
                         client.reset_for_bootstrap_round()
-                        pipeline.stats.cu_used = 0
-                        pipeline.stats.eager_bootstrap_pools_completed = 0
-                        pipeline.stats.eager_bootstrap_duration_s = None
-                        pipeline.prescreen_stats.bootstrap_requests = 0
-                        pipeline.prescreen_stats.bootstrap_jobs_ok = 0
-                        pipeline.prescreen_stats.multicall_subcalls = 0
-                        pipeline.prescreen_stats.multicall_subcall_failures = 0
-                        pipeline.prescreen_stats.multicall_rpc_failures = 0
-                        pipeline.prescreen_stats.v3_fee_read_failures = 0
-                        pipeline.prescreen_stats.v3_fee_reads_ok = 0
-                        pipeline.prescreen_stats.v3_fee_overrides = 0
-                        pipeline.prescreen_stats.bootstrap_jobs_pin_expired = 0
-                        pipeline.prescreen_stats.bootstrap_jobs_timeout_or_exception = 0
-                        pipeline._eager_todo = [pipeline.watchlist[p] for p in sorted(pipeline._eager_bootstrap_pools) if p in pipeline.watchlist]
-                        pipeline._eager_retry.clear()
-                        pipeline._eager_retries.clear()
-                        pipeline._eager_completed_pools.clear()
-                        pipeline.stats.eager_bootstrap_completed_at = None
-                        pipeline._bootstrap_fail_until.clear()
-                        if pipeline._bootstrap_queue is not None:
-                            while not pipeline._bootstrap_queue.empty():
-                                try:
-                                    if hasattr(pipeline._bootstrap_queue, "get_nowait"):
-                                        pipeline._bootstrap_queue.get_nowait()
-                                    else:
-                                        pipeline._bootstrap_queue.get()
-                                except queue.Empty:
-                                    break
+                        if tape_writer is not None:
+                            tape_writer.close()
+                            tape_writer = TapeRecorder(args.tape_out)
+                            client.tape_writer = tape_writer
+                        pipeline, interceptor = _make_pipeline_and_interceptor()
 
                     if is_rpc_mode:
                         in_sync_request = True
@@ -1309,6 +1306,14 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                     })
 
                     lag = head_after - pinned_block
+                    if lag > 64:
+                        lag_overrun_count += 1
+                        lag_overrun_events.append({
+                            "phase": f"bootstrap_round_{bootstrap_rounds}",
+                            "pinned_block": pinned_block,
+                            "cur_head": head_after,
+                            "lag": lag,
+                        })
                     bootstrap_history.append({
                         "round": bootstrap_rounds,
                         "pinned_block": pinned_block,
@@ -1349,8 +1354,6 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                 open_corpus.write(json.dumps(corpus_header, separators=(",", ":")) + "\n")
                 open_corpus.flush()
 
-                lag_overrun_count = 0
-                lag_overrun_events: List[Dict[str, Any]] = []
                 log_i = 0
                 start_mono = clock._orig_monotonic()
                 duration_s = float(args.minutes) * 60.0
@@ -1530,9 +1533,10 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                     tape_writer.close()
                 except Exception:
                     pass
-            if is_rpc_mode:
-                pipeline._request_window_async = orig_request_window_async
-                pipeline._get_block_timestamp = orig_get_block_timestamp
+            if getattr(pipeline, "_orig_request_window_async", None) is not None:
+                pipeline._request_window_async = pipeline._orig_request_window_async
+            if getattr(pipeline, "_orig_get_block_timestamp", None) is not None:
+                pipeline._get_block_timestamp = pipeline._orig_get_block_timestamp
             interceptor.uninstall()
             pipeline.shutdown_quote_workers()
             if pipeline._bootstrap_queue is not None:

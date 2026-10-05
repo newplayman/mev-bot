@@ -456,12 +456,13 @@ def make_mock_logs_for_blocks(start_block: int = 998) -> Dict[int, List[Dict[str
 class FakeNitroNode:
     """Mock Nitro full node that advances head over time and rejects reads older than head - 128."""
 
-    def __init__(self, start_head: int = 1000, window_size: int = 128, advance_step: int = 1):
+    def __init__(self, start_head: int = 1000, window_size: int = 128, advance_step: int = 1, logs_start_block: Optional[int] = None):
         self.head = start_head
         self.window_size = window_size
         self.advance_step = advance_step
         self.calls: List[Dict[str, Any]] = []
-        self.logs_by_block = make_mock_logs_for_blocks(start_block=start_head - 2)
+        eff_start = logs_start_block if logs_start_block is not None else (start_head - 1)
+        self.logs_by_block = make_mock_logs_for_blocks(start_block=eff_start)
 
         from tools.test_shadow_local_batch import ChainModel, V3Model, V4Model, _w
 
@@ -558,6 +559,9 @@ class FakeNitroNode:
                     },
                 }
 
+        elif method == "eth_gasPrice":
+            return {"jsonrpc": "2.0", "id": req_id, "result": hex(100_000_000)}  # 0.1 gwei
+
         return {"jsonrpc": "2.0", "id": req_id, "error": f"Method {method} not handled"}
 
 
@@ -623,7 +627,6 @@ def test_oracle_follow_mode_window_and_tape_replay_sha256(tmp_path: Path) -> Non
         "--liquidity-state-file", str(FIXTURES_DIR / "liquidity_state.json"),
         "--tax-cache-file", str(FIXTURES_DIR / "tax_cache.json"),
         "--pair-persistence-file", str(FIXTURES_DIR / "pair_persistence.json"),
-        "--eth-price-usd", "2500.0",
     ]
 
     with patch("urllib.request.urlopen", side_effect=mock_urlopen):
@@ -634,7 +637,7 @@ def test_oracle_follow_mode_window_and_tape_replay_sha256(tmp_path: Path) -> Non
     assert out_follow.exists(), f"Oracle dump output missing: {out_follow}"
 
     # Verify all calls stayed within window and only allowed methods were called
-    allowed_methods = {"eth_blockNumber", "eth_getLogs", "eth_call", "eth_getStorageAt", "eth_getBlockByNumber"}
+    allowed_methods = {"eth_blockNumber", "eth_getLogs", "eth_call", "eth_getStorageAt", "eth_getBlockByNumber", "eth_gasPrice"}
     called_methods = {c["method"] for c in fake_node.calls}
     assert called_methods.issubset(allowed_methods), f"Disallowed RPC methods called: {called_methods - allowed_methods}"
 
@@ -642,7 +645,11 @@ def test_oracle_follow_mode_window_and_tape_replay_sha256(tmp_path: Path) -> Non
     follow_bytes = out_follow.read_bytes()
     follow_lines = gzip.decompress(follow_bytes).decode("utf-8").splitlines()
     follow_summary = json.loads(follow_lines[-1])
-    assert follow_summary["lag_overrun_count"] == 0, f"Expected 0 lag overruns, got {follow_summary['lag_overrun_count']}"
+    meta_path = Path(f"{out_follow}.follow_meta.json")
+    assert meta_path.exists(), f"Follow meta missing: {meta_path}"
+    follow_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    assert follow_meta["lag_overrun_count"] == 0, f"Expected 0 lag overruns, got {follow_meta['lag_overrun_count']}"
+    assert follow_meta["eth_price_usd"] is not None and abs(follow_meta["eth_price_usd"] - 2674.1498) < 0.01, f"Expected eth_price_usd ~2674.15 from pool state, got {follow_meta['eth_price_usd']}"
     assert follow_summary["rpc_calls_by_method"]["eth_call"] > 0
     assert follow_summary["_oracle_summary"]["local2"]["bootstrap_eager_succeeded"] > 0
 
@@ -666,7 +673,6 @@ def test_oracle_follow_mode_window_and_tape_replay_sha256(tmp_path: Path) -> Non
         "--liquidity-state-file", str(FIXTURES_DIR / "liquidity_state.json"),
         "--tax-cache-file", str(FIXTURES_DIR / "tax_cache.json"),
         "--pair-persistence-file", str(FIXTURES_DIR / "pair_persistence.json"),
-        "--eth-price-usd", "2500.0",
     ]
 
     def forbidden_urlopen(*args: Any, **kwargs: Any) -> Any:
@@ -755,9 +761,10 @@ def test_lag_overrun_recording(tmp_path: Path) -> None:
         oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(args))
 
     assert out_lag.exists()
-    lines = gzip.decompress(out_lag.read_bytes()).decode("utf-8").splitlines()
-    summary = json.loads(lines[-1])
-    assert summary["lag_overrun_count"] >= 1, f"Expected at least 1 lag overrun, got {summary['lag_overrun_count']}"
+    meta_path = Path(f"{out_lag}.follow_meta.json")
+    assert meta_path.exists(), f"Follow meta missing: {meta_path}"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    assert meta["lag_overrun_count"] >= 1, f"Expected at least 1 lag overrun, got {meta['lag_overrun_count']}"
 
 
 def test_oracle_batch_mode_tape_record_and_replay_sha256(tmp_path: Path) -> None:
@@ -931,6 +938,135 @@ def test_oracle_dump_validation_errors(tmp_path: Path) -> None:
     ]
     with pytest.raises(ValueError, match="--corpus is required in batch mode"):
         oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(args4))
+
+
+def test_oracle_follow_mode_bootstrap_advance_head_multi_round_and_replay_sha256(tmp_path: Path) -> None:
+    """Verifies that follow mode re-runs bootstrap when head advances (>64 block lag),
+    records rounds in follow_meta, and tape replay reproduces exact sha256 including summary."""
+    fake_node = FakeNitroNode(start_head=1000, window_size=128, advance_step=1)
+
+    # Populate logs_by_block for 1080..1085
+    fake_node.logs_by_block = make_mock_logs_for_blocks(start_block=1080)
+
+    call_count = 0
+    orig_handle = fake_node.handle_request
+
+    def jumping_handle(body: Dict[str, Any]) -> Dict[str, Any]:
+        nonlocal call_count
+        if body.get("method") == "eth_blockNumber":
+            call_count += 1
+            if call_count == 2:
+                # After round 1 eager bootstrap finishes, head has jumped to 1080
+                fake_node.head = 1080
+        return orig_handle(body)
+
+    fake_node.handle_request = jumping_handle
+
+    corpus_out = tmp_path / "corpus_bootstrap_multi.jsonl.gz"
+    tape_out = tmp_path / "tape_bootstrap_multi.jsonl.gz"
+    out_follow = tmp_path / "out_bootstrap_multi.jsonl.gz"
+    out_replay = tmp_path / "out_bootstrap_multi_replay.jsonl.gz"
+    addrs_file = FIXTURES_DIR / "addresses.json"
+
+    def mock_urlopen(req: Any, timeout: float = 10.0) -> Any:
+        body = json.loads(req.data.decode("utf-8"))
+        resp_obj = fake_node.handle_request(body)
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps(resp_obj).encode("utf-8")
+        mock_resp.__enter__.return_value = mock_resp
+        return mock_resp
+
+    follow_args = [
+        "--follow",
+        "--rpc-url", "http://127.0.0.1:8547",
+        "--minutes", "0.05",
+        "--max-blocks", "4",
+        "--poll-interval-ms", "10",
+        "--addresses-file", str(addrs_file),
+        "--corpus-out", str(corpus_out),
+        "--tape-out", str(tape_out),
+        "--out", str(out_follow),
+        "--registry-file", str(FIXTURES_DIR / "pool_registry.json"),
+        "--liquidity-state-file", str(FIXTURES_DIR / "liquidity_state.json"),
+        "--tax-cache-file", str(FIXTURES_DIR / "tax_cache.json"),
+        "--pair-persistence-file", str(FIXTURES_DIR / "pair_persistence.json"),
+    ]
+
+    with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(follow_args))
+
+    assert corpus_out.exists()
+    assert tape_out.exists()
+    assert out_follow.exists()
+
+    meta_path = Path(f"{out_follow}.follow_meta.json")
+    assert meta_path.exists()
+    follow_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+
+    # Assert 2 bootstrap rounds occurred and recorded
+    assert follow_meta["bootstrap_rounds"] == 2
+    assert len(follow_meta["bootstrap_history"]) == 2
+    assert follow_meta["bootstrap_history"][0]["round"] == 1
+    assert follow_meta["bootstrap_history"][0]["pinned_block"] == 998
+    assert follow_meta["bootstrap_history"][0]["lag"] == 82
+    assert follow_meta["bootstrap_history"][1]["round"] == 2
+    assert follow_meta["bootstrap_history"][1]["pinned_block"] == 1079
+    assert follow_meta["bootstrap_history"][1]["lag"] <= 64
+    assert follow_meta["final_pinned_block"] == 1079
+    assert follow_meta["start_block"] == 1080
+
+    # Assert ETH price was discovered from pool state and signal produced order
+    assert follow_meta["eth_price_usd"] is not None and abs(follow_meta["eth_price_usd"] - 2674.1498) < 0.01
+
+    follow_bytes = out_follow.read_bytes()
+    follow_lines = gzip.decompress(follow_bytes).decode("utf-8").splitlines()
+    found_order_signal = False
+    for line in follow_lines[:-1]:
+        rec = json.loads(line)
+        for sig in rec.get("signals", []):
+            if sig.get("gate_outcome") == "order":
+                found_order_signal = True
+                assert "estimate" in sig
+                assert "order" in sig
+    assert found_order_signal, "Expected at least one signal to produce an order after multi-round bootstrap"
+
+    # Now execute batch replay with --corpus and --tape-in (URLLIB MUST NOT BE CALLED: strict offline isolation)
+    replay_args = [
+        "--corpus", str(corpus_out),
+        "--tape-in", str(tape_out),
+        "--out", str(out_replay),
+        "--registry-file", str(FIXTURES_DIR / "pool_registry.json"),
+        "--liquidity-state-file", str(FIXTURES_DIR / "liquidity_state.json"),
+        "--tax-cache-file", str(FIXTURES_DIR / "tax_cache.json"),
+        "--pair-persistence-file", str(FIXTURES_DIR / "pair_persistence.json"),
+    ]
+
+    def forbidden_urlopen(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("Network accessed during offline tape replay!")
+
+    with patch("urllib.request.urlopen", side_effect=forbidden_urlopen):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(replay_args))
+
+    assert out_replay.exists()
+    replay_bytes = out_replay.read_bytes()
+
+    sha_follow = hashlib.sha256(follow_bytes).hexdigest()
+    sha_replay = hashlib.sha256(replay_bytes).hexdigest()
+
+    if sha_follow != sha_replay:
+        replay_lines = gzip.decompress(replay_bytes).decode("utf-8").splitlines()
+        s_follow = json.loads(follow_lines[-1])
+        s_replay = json.loads(replay_lines[-1])
+        o_follow = s_follow.get("_oracle_summary", {})
+        o_replay = s_replay.get("_oracle_summary", {})
+        for k in o_follow:
+            if o_follow[k] != o_replay.get(k):
+                print(f"\n[ORACLE SUMMARY DIFF] {k}:\n  follow: {o_follow[k]}\n  replay: {o_replay.get(k)}")
+        for k in s_follow:
+            if k != "_oracle_summary" and s_follow[k] != s_replay.get(k):
+                print(f"\n[SUMMARY DIFF] {k}:\n  follow: {s_follow[k]}\n  replay: {s_replay.get(k)}")
+
+    assert sha_follow == sha_replay, f"Multi-round replay byte mismatch: follow={sha_follow} vs replay={sha_replay}"
 
 
 
