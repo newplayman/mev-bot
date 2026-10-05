@@ -235,6 +235,7 @@ class MockClock:
 
 
 def make_test_governor(tmp_path: Path, **cfg_overrides: Any) -> Governor:
+    tmp_path.mkdir(parents=True, exist_ok=True)
     state_file = tmp_path / "governor_state.json"
     audit_log = tmp_path / "governor_audit.jsonl"
     kill_switch = tmp_path / "LIVE_STOP"
@@ -265,6 +266,28 @@ def make_test_governor(tmp_path: Path, **cfg_overrides: Any) -> Governor:
     return Governor(cfg)
 
 
+def _clean_ledger_records(path: Path) -> List[Dict[str, Any]]:
+    recs = load_jsonl(path)
+    cleaned = []
+    for r in recs:
+        # 账本不认识 lease，过滤非订单的 lease pending 报警
+        if r.get("event") == "alert" and str(r.get("order_id", "")).startswith("lease:"):
+            continue
+        c = dict(r)
+        c.pop("ts", None)
+        c.pop("seq", None)
+        if "reservation" in c and isinstance(c["reservation"], dict):
+            res = dict(c["reservation"])
+            res.pop("created_at_utc", None)
+            c["reservation"] = res
+        if "settlement" in c and isinstance(c["settlement"], dict):
+            s = dict(c["settlement"])
+            s.pop("settled_at_utc", None)
+            c["settlement"] = s
+        cleaned.append(c)
+    return cleaned
+
+
 def setup_bridge_and_peer(
     tmp_path: Path,
     gov: Optional[Governor] = None,
@@ -272,6 +295,7 @@ def setup_bridge_and_peer(
     clock: Optional[MockClock] = None,
     grant_leases: bool = True,
     executor_address: Optional[str] = None,
+    state_dir: Optional[Path] = None,
 ) -> Tuple[HotpathBridge, FakeRustPeer, MockClock, FakeRpcClient]:
     clock = clock or MockClock()
     gov = gov or make_test_governor(tmp_path)
@@ -281,7 +305,7 @@ def setup_bridge_and_peer(
     cfg = BridgeConfig(
         ctl_sock=tmp_path / "ctl.sock",
         out_dir=tmp_path / "out",
-        state_dir=tmp_path,
+        state_dir=state_dir or tmp_path,
         grant_leases=grant_leases,
         receipt_timeout_s=30.0,
         heartbeat_timeout_s=3.0,
@@ -659,8 +683,97 @@ def test_lease_renewal_refreshes_ttl(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert new_created_at > orig_created_at
 
 
+def test_ledger_protection_on_restart_with_unsettled_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """5.a 账本保护：用一份含未结条目（已 register+bind、Governor pending 中）的真实格式 state_dir 启动桥接
+    断言账本文件条目与 Governor pending 未被改动（字节级比较），未结条目仍可被随后的 receipt 正常结算。
+    """
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "live_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    # 1. 先用真实 ReceiptLedger 预置未结订单（模拟前次运行崩溃现场）
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(
+        ledger_dir,
+        gov,
+        executor_address=executor_addr,
+        clock=lambda: 1000.0,
+    )
+    oid = "ord_unsettled_real_1"
+    tx_hash = "0x" + "55" * 32
+    nonce = 8
+    worst_wei = 100_000_000_000
+    worst_usd = 0.2
+    ledger_init.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd)
+    ledger_init.bind_tx(oid, tx_hash, nonce)
+
+    # 验证此时现场状态
+    ledger_log = ledger_dir / "receipt_ledger.jsonl"
+    assert ledger_log.exists()
+    bytes_before = ledger_log.read_bytes()
+    pending_before = json.loads(json.dumps(gov.state.pending_orders))
+    assert oid in pending_before
+    assert len(pending_before) == 1
+
+    # 2. 启动桥接（指向相同真实 state_dir）
+    clock = MockClock(1005.0)
+    rpc = FakeRpcClient()
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        rpc=rpc,
+        clock=clock,
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+    bridge.startup_reconcile()
+
+    # 断言：账本文件条目与 Governor pending 未被改动（字节级或逐条比较）
+    bytes_after_start = ledger_log.read_bytes()
+    assert bytes_after_start == bytes_before, "桥接启动不得破坏已有真实账本文件"
+    assert gov.state.pending_orders == pending_before, "桥接启动不得篡改 Governor pending_orders"
+
+    # 3. 断言未结条目仍可被随后的 receipt 正常结算
+    raw_rcpt = {
+        "transactionHash": tx_hash,
+        "status": 1,
+        "gasUsed": 30000,
+        "effectiveGasPrice": 10**9,
+        "blockNumber": 10005,
+        "logs": [arb_executed_log(realized=5 * 10**16, address=executor_addr, token_quote=WETH_ADDR)],
+    }
+    rpc.set_raw_receipt(tx_hash, raw_rcpt)
+
+    peer.send_hello(
+        mode="live",
+        armed=True,
+        state_flock_held=True,
+        executor=executor_addr,
+        open_orders=[{"order_id": oid, "tx_hash": tx_hash}],
+    )
+    bridge.poll_once()
+
+    # 断言：已成功结算
+    assert oid not in gov.state.pending_orders
+    assert gov.state.daily_gas_wei_used == 30000 * 10**9
+    entry = bridge.ledger.get(oid)
+    assert entry is not None
+    assert entry["state"] == "settled"
+    assert entry["settlement"]["result"] == "success"
+
+
 def test_production_liverunner_exact_match_3_receipts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    """Test exact match across 3 real receipt types between LiveRunner path and Bridge path."""
+    """5.b 同构一致性：同一组 3 类 receipt (ArbSkipped, status=0, ArbExecuted 盈利)，
+    (i) 用真实 LiveRunner 的 ledger+Governor 走 register_order->bind_tx->settle_order_receipt,
+    (ii) 走桥接；
+    断言两边 receipt_ledger.jsonl 内容（去掉时间戳字段后）与 Governor 状态逐字段相等，
+    且 Governor.record_outcome 每单只被调用一次（spy 计数）。
+    """
     monkeypatch.setenv("LIVE_TRADING", "true")
 
     executor_addr = "0x" + "aa" * 20
@@ -712,6 +825,13 @@ def test_production_liverunner_exact_match_3_receipts(tmp_path: Path, monkeypatc
     path_runner = tmp_path / "live_runner"
     (path_runner / "gov").mkdir(parents=True, exist_ok=True)
     gov_runner = make_test_governor(path_runner / "gov")
+    runner_record_calls: List[str] = []
+    orig_record_runner = gov_runner.record_outcome
+    def spy_record_runner(order_id: str, *args: Any, **kwargs: Any) -> None:
+        runner_record_calls.append(order_id)
+        return orig_record_runner(order_id, *args, **kwargs)
+    gov_runner.record_outcome = spy_record_runner  # type: ignore[assignment]
+
     ledger_runner = ReceiptLedger(
         path_runner / "ledger",
         gov_runner,
@@ -722,9 +842,9 @@ def test_production_liverunner_exact_match_3_receipts(tmp_path: Path, monkeypatc
     journal_runner.parent.mkdir(parents=True, exist_ok=True)
 
     for oid, txh, nonce, worst_wei, expected_res, raw_rcpt in orders:
-        worst_usd = float(Decimal(worst_wei) / Decimal(10**18) * Decimal(str(eth_usd)))
+        worst_usd = worst_wei / 1e18 * float(eth_usd)
         # 现网发单前在 ledger 登记
-        ledger_runner.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd)
+        ledger_runner.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd, target_block=1000)
         ledger_runner.bind_tx(oid, txh, nonce)
         # 真实调用 live_runner.settle_order_receipt
         sr = settle_order_receipt(ledger_runner, raw_rcpt, eth_usd=eth_usd)
@@ -746,10 +866,18 @@ def test_production_liverunner_exact_match_3_receipts(tmp_path: Path, monkeypatc
     path_bridge = tmp_path / "bridge"
     (path_bridge / "gov").mkdir(parents=True, exist_ok=True)
     gov_bridge = make_test_governor(path_bridge / "gov")
+    bridge_record_calls: List[str] = []
+    orig_record_bridge = gov_bridge.record_outcome
+    def spy_record_bridge(order_id: str, *args: Any, **kwargs: Any) -> None:
+        bridge_record_calls.append(order_id)
+        return orig_record_bridge(order_id, *args, **kwargs)
+    gov_bridge.record_outcome = spy_record_bridge  # type: ignore[assignment]
+
     bridge, peer, clock, rpc = setup_bridge_and_peer(
         path_bridge,
         gov=gov_bridge,
         executor_address=executor_addr,
+        state_dir=path_bridge,
     )
     bridge.startup_reconcile()
 
@@ -797,7 +925,18 @@ def test_production_liverunner_exact_match_3_receipts(tmp_path: Path, monkeypatc
     # -------------------------------------------------------------
     # 断言逐字段相等
     # -------------------------------------------------------------
-    # 1. runner_orders 的 settled 记录 (result, gas_wei, gross_usd, pnl_usd)
+    # 1. Governor.record_outcome 每单只被调用一次 (spy 计数)
+    expected_order_ids = [o[0] for o in orders]
+    assert runner_record_calls == expected_order_ids
+    assert bridge_record_calls == expected_order_ids, f"桥接 record_outcome 调用异常: {bridge_record_calls}"
+
+    # 2. receipt_ledger.jsonl 内容（去掉时间戳字段后）逐字段相等
+    clean_ledger_runner = _clean_ledger_records(path_runner / "ledger" / "receipt_ledger.jsonl")
+    clean_ledger_bridge = _clean_ledger_records(path_bridge / "ledger" / "receipt_ledger.jsonl")
+    assert len(clean_ledger_runner) == len(clean_ledger_bridge) == 9  # 3 orders * (register + bind_tx + settle)
+    assert clean_ledger_runner == clean_ledger_bridge, "两边 receipt_ledger.jsonl 内容去时间戳后必须逐字段相等"
+
+    # 3. runner_orders 的 settled 记录 (result, gas_wei, gross_usd, pnl_usd)
     recs_runner = [r for r in load_jsonl(journal_runner) if r.get("outcome") == "settled"]
     recs_bridge = [r for r in load_jsonl(bridge.journal_path) if r.get("outcome") == "settled"]
     assert len(recs_runner) == len(recs_bridge) == 3
@@ -809,11 +948,117 @@ def test_production_liverunner_exact_match_3_receipts(tmp_path: Path, monkeypatc
         assert pytest.approx(r_bri["gross_usd"], abs=1e-6) == r_run["gross_usd"]
         assert pytest.approx(r_bri["pnl_usd"], abs=1e-6) == r_run["pnl_usd"]
 
-    # 2. Governor 状态 (orders_total, daily_gas_wei_used, daily_loss_usd, consecutive_failures, pending_orders)
+    # 4. Governor 状态 (orders_total, daily_gas_wei_used, daily_loss_usd, consecutive_failures, pending_orders)
     assert gov_bridge.state.orders_total == gov_runner.state.orders_total
     assert gov_bridge.state.daily_gas_wei_used == gov_runner.state.daily_gas_wei_used
     assert pytest.approx(gov_bridge.state.daily_loss_usd, abs=1e-6) == gov_runner.state.daily_loss_usd
+    assert pytest.approx(gov_bridge.state.cumulative_loss_from_baseline_usd, abs=1e-6) == gov_runner.state.cumulative_loss_from_baseline_usd
     assert gov_bridge.state.consecutive_failures == gov_runner.state.consecutive_failures
+    assert gov_bridge.state.pending_orders == gov_runner.state.pending_orders
+
+
+def test_timeout_path_isomorphic_exact_match(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """5.c 超时路径两边一致：
+    (i) LiveRunner 端走 register_order -> bind_tx -> settle_expired_unknown,
+    (ii) 桥接端走 order_sent -> 无 receipt 超时 -> settle_expired_unknown；
+    断言两边 receipt_ledger.jsonl 内容（去时间戳后）与 Governor 状态逐字段相等，
+    且 Governor.record_outcome 每单只被调用一次。
+    """
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    executor_addr = "0x" + "cc" * 20
+    eth_usd = 2000.0
+    oid = "ord_timeout_1"
+    tx_hash = "0x" + "99" * 32
+    nonce = 20
+    worst_wei = 80_000_000_000
+
+    # -------------------------------------------------------------
+    # (a) LiveRunner 超时路径
+    # -------------------------------------------------------------
+    path_runner = tmp_path / "timeout_runner"
+    gov_runner = make_test_governor(path_runner / "gov")
+    runner_calls: List[str] = []
+    orig_rec_runner = gov_runner.record_outcome
+    def spy_runner(order_id: str, *a: Any, **kw: Any) -> None:
+        runner_calls.append(order_id)
+        return orig_rec_runner(order_id, *a, **kw)
+    gov_runner.record_outcome = spy_runner  # type: ignore[assignment]
+
+    ledger_runner = ReceiptLedger(
+        path_runner / "ledger",
+        gov_runner,
+        executor_address=executor_addr,
+    )
+    worst_usd = worst_wei / 1e18 * float(eth_usd)
+    ledger_runner.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd, target_block=1000)
+    ledger_runner.bind_tx(oid, tx_hash, nonce)
+    sr_runner = ledger_runner.settle_expired_unknown(oid)
+    assert sr_runner.result == "expired_unknown"
+
+    # -------------------------------------------------------------
+    # (b) 桥接超时路径
+    # -------------------------------------------------------------
+    path_bridge = tmp_path / "timeout_bridge"
+    gov_bridge = make_test_governor(path_bridge / "gov")
+    bridge_calls: List[str] = []
+    orig_rec_bridge = gov_bridge.record_outcome
+    def spy_bridge(order_id: str, *a: Any, **kw: Any) -> None:
+        bridge_calls.append(order_id)
+        return orig_rec_bridge(order_id, *a, **kw)
+    gov_bridge.record_outcome = spy_bridge  # type: ignore[assignment]
+
+    bridge, peer, _, rpc = setup_bridge_and_peer(
+        path_bridge,
+        gov=gov_bridge,
+        executor_address=executor_addr,
+        state_dir=path_bridge,
+    )
+    bridge.startup_reconcile()
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, executor=executor_addr, open_orders=[])
+    bridge.poll_once()
+
+    grants = [m for m in peer.read_msgs() if m["type"] == "grant_lease"]
+    assert len(grants) == 1
+    lease_id = grants[0]["lease_id"]
+
+    # 1. sent
+    peer.send_order_sent(
+        order_id=oid,
+        lease_id=lease_id,
+        tx_hash=tx_hash,
+        nonce=nonce,
+        worst_case_wei=worst_wei,
+    )
+    bridge.poll_once()
+
+    # 2. outcome, RPC 无 receipt (None)
+    peer.send_order_outcome(
+        order_id=oid,
+        result="expired_unknown",
+        gas_spent_wei=0,
+        tx_hash=tx_hash,
+    )
+    bridge.poll_once()
+
+    acks = [m for m in peer.read_msgs() if m["type"] == "outcome_ack"]
+    assert len(acks) == 1
+    assert acks[0]["order_id"] == oid
+
+    bridge.revoke_lease("TEST_COMPLETE")
+
+    # -------------------------------------------------------------
+    # 断言同构相等
+    # -------------------------------------------------------------
+    assert runner_calls == [oid]
+    assert bridge_calls == [oid], f"桥接超时 record_outcome 次数异常: {bridge_calls}"
+
+    clean_runner = _clean_ledger_records(path_runner / "ledger" / "receipt_ledger.jsonl")
+    clean_bridge = _clean_ledger_records(path_bridge / "ledger" / "receipt_ledger.jsonl")
+    assert clean_runner == clean_bridge, "超时路径两边 receipt_ledger.jsonl 内容去时间戳后必须完全一致"
+
+    assert gov_bridge.state.orders_total == gov_runner.state.orders_total
+    assert gov_bridge.state.daily_gas_wei_used == gov_runner.state.daily_gas_wei_used == worst_wei
+    assert gov_bridge.state.expired_unknown_count == gov_runner.state.expired_unknown_count == 1
     assert gov_bridge.state.pending_orders == gov_runner.state.pending_orders
 
 

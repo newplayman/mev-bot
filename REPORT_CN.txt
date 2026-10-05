@@ -1,0 +1,70 @@
+# Hotpath Bridge 实现与修复报告
+
+## [FIX1] 回顾
+- 复用现网生产级别 `settle_order_receipt` 与 `ReceiptLedger`。
+- 增加 3 类回执（ArbSkipped、status=0、ArbExecuted）端到端精确比对测试。
+- 引入缺失 tx_hash 时基于 sent records 的回溯机制与 fail-closed 保护。
+- 增加 M13-M14 变异测试。
+
+---
+
+## [FIX2] 账本与现网 LiveRunner 完全同构化报告
+
+### 1. 核心问题定位与根因剖析
+- **阻断问题**：旧桥接使用 `NullGovernor` 构造 `ReceiptLedger`（指向 `state_dir/ledger`），并在回执到来时由桥接单独调用 `Governor.record_outcome`。
+- **危害**：
+  1. `ReceiptLedger.__init__` 执行 `sync_with_governor` 时，若传入 `NullGovernor`（其 `pending_orders` 为空），会导致实盘账本历史未结单被误判为已脱离 Governor 挂起状态，强制写入 `governor_settled`，篡改并破坏实盘账本；
+  2. 随后真实 receipt 来到时，账本判定其为 `LATE_RECEIPT` 丢弃，损益与 gas 无法计入账本；
+  3. 桥接单独调用 `Governor.record_outcome`，绕过了现网 `settle_order_receipt` 内部对 Governor 的记账，破坏了单飞/幂等/审计一致性。
+
+### 2. 同构化修改明细
+1. **删除 `NullGovernor` 与 `_settle_gov`**：
+   - 彻底删除 `NullGovernor` 类。
+   - 桥接仅持有唯一的 `ReceiptLedger(state_dir/"ledger", self.gov, executor_address=self.executor_address, clock=self.clock)`，与 `LiveRunner` 保持完全同参同构构造。
+2. **`order_sent` 路径现网对齐**：
+   - 算法计算 `worst_usd = worst_case_wei / 1e18 * float(self.cfg.eth_usd)`。
+   - 严格遵循现网顺序：`self.ledger.register_order(...)`（内部持久化 register 并在 Governor 预留），若有 `tx_hash` 则调用 `self.ledger.bind_tx(...)`。
+   - 仅对租约额度调用 `self.gov.reserve(lease["order_id"], ...)` 覆盖剩余额度；彻底移除桥接对 `self.gov.reserve(order_id, ...)` 的直接调用。
+3. **`order_outcome` 回执与超时路径同构**：
+   - 收到回执：只调用现网生产函数 `settle_order_receipt(self.ledger, raw_receipt, eth_usd=self.cfg.eth_usd)`，彻底删除桥接自身对 `self.gov.record_outcome` 的冗余调用，避免双重记账。
+   - 超时未出块（30s）：调用账本原生超时路径 `self.ledger.settle_expired_unknown(order_id)`，账本内部统一记账全额最坏 gas 并标记 settle，桥接无需再手动扣除。
+   - `reconcile_open_orders` 开机追账同构化：未登记者入账本后，统一走 `settle_order_receipt` 或 `settle_expired_unknown`。
+4. **Lease 残留清理**：
+   - `startup_reconcile` 必须在 `ReceiptLedger` 初始化之后执行，且明确校验 `oid.startswith("lease:") and oid not in self.ledger._entries`。
+5. **KISS 原则维护**：
+   - 移除 `handle_order_outcome` 中非必要的重复 `bind_tx` 防御性代码，严格保持 `order_sent` 绑定的唯一性和权威性。
+
+### 3. 测试覆盖与增强
+1. **5.a 账本保护测试 (`test_ledger_protection_on_restart_with_unsettled_order`)**：
+   - 用含真实未结订单（已 register+bind、Governor pending 中）的 `state_dir` 启动桥接。
+   - 字节级比对断言：`bytes_after_start == bytes_before`，Governor pending 零改动。
+   - 随后 receipt 到达，断言该未结单仍被成功结算为 `success`，状态转为 `settled`。
+2. **5.b 同构一致性测试 (`test_production_liverunner_exact_match_3_receipts`)**：
+   - 涵盖 3 类回执（ArbSkipped、status=0、ArbExecuted 盈利）。
+   - Spy 计数断言：`runner_record_calls == bridge_record_calls == ["ord_1_skip", "ord_2_revert", "ord_3_exec"]`，每单只调用 1 次 `record_outcome`。
+   - 账本文件比对断言：两边 `receipt_ledger.jsonl`（去时间戳后）从 register、bind_tx 到 settle 逐字段完全一致。
+   - Governor 状态断言：`orders_total`, `daily_gas_wei_used`, `daily_loss_usd`, `consecutive_failures`, `pending_orders` 逐字段完全相等。
+3. **5.c 超时路径同构测试 (`test_timeout_path_isomorphic_exact_match`)**：
+   - (i) LiveRunner: `register_order` -> `bind_tx` -> `settle_expired_unknown`。
+   - (ii) Bridge: `order_sent` -> 无 receipt 超时 -> `settle_expired_unknown`。
+   - 断言两边 `receipt_ledger.jsonl` 去时间戳后完全一致，Governor `expired_unknown_count` 与 `daily_gas_wei_used` 逐字段相等，`record_outcome` 仅调用 1 次。
+
+### 4. 变异测试验证
+新增及适配后共 17 个变异，全数 **KILLED**：
+- M01: stale lease:* 未释放 -> KILLED
+- M02: settle 前提前发出 outcome_ack -> KILLED
+- M03: 信任 Rust peer 谎报 gas -> KILLED
+- M04: 心跳超时放宽至 30s -> KILLED
+- M05: kill file 检查绕过 -> KILLED
+- M06: is_governor_ok 硬编码 True -> KILLED
+- M07: lease 续期未刷新 TTL -> KILLED
+- M08: order_sent 未在 ledger 登记预留 -> KILLED
+- M09: 缺失回执未走 ledger.settle_expired_unknown -> KILLED
+- M10: 未持 state flock 发放租约 -> KILLED
+- M11: 连发两单未等 ack 违规放行 -> KILLED
+- M12: order_sent 未按剩余额度覆盖 lease 预留 -> KILLED
+- M13: 绕过 settle_order_receipt pnl -> KILLED
+- M14: skipped_onchain 误判为 success -> KILLED
+- **M15 [NEW]**: 恢复 NullGovernor 构造 ReceiptLedger -> KILLED (立即被账本保护与一致性测试捕获)
+- **M16 [NEW]**: 桥接额外重复调用 record_outcome -> KILLED (立即被 spy 计数与 double accounting 捕获)
+- **M17 [NEW]**: order_sent 跳过 bind_tx -> KILLED (回执结算时触发 UNKNOWN_TX_RECEIPT 捕获)

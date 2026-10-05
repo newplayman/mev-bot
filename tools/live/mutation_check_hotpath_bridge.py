@@ -41,15 +41,15 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "M02",
         BRIDGE_FILE,
-        "            # Record outcome with Python's computed real values\n            self.gov.record_outcome(order_id, real_result, pnl_usd, real_gas)",
-        "            # mutant: ack before record outcome\n            self.send_msg('outcome_ack', order_id=order_id, governor_ok=self.is_governor_ok(), lease_remaining_orders=0, lease_remaining_wei=0)\n            self.gov.record_outcome(order_id, real_result, pnl_usd, real_gas)",
-        "ordering: outcome_ack emitted before Governor.record_outcome updates risk state",
+        "        if raw_receipt is not None:\n            sr = settle_order_receipt(self.ledger, raw_receipt, eth_usd=self.cfg.eth_usd)",
+        "        if raw_receipt is not None:\n            self.send_msg('outcome_ack', order_id=order_id, governor_ok=self.is_governor_ok(), lease_remaining_orders=0, lease_remaining_wei=0)\n            sr = settle_order_receipt(self.ledger, raw_receipt, eth_usd=self.cfg.eth_usd)",
+        "ordering: outcome_ack emitted before settle_order_receipt updates risk state",
     ),
     (
         "M03",
         BRIDGE_FILE,
-        "            self.gov.record_outcome(order_id, real_result, pnl_usd, real_gas)",
-        "            self.gov.record_outcome(order_id, real_result, pnl_usd, int(rust_gas) if rust_gas is not None else real_gas)",
+        "        if raw_receipt is not None:\n            sr = settle_order_receipt(self.ledger, raw_receipt, eth_usd=self.cfg.eth_usd)",
+        "        if raw_receipt is not None:\n            if rust_gas is not None: raw_receipt = dict(raw_receipt); raw_receipt[\"gasUsed\"] = int(rust_gas) // (int(raw_receipt.get(\"effectiveGasPrice\", 1)) or 1)\n            sr = settle_order_receipt(self.ledger, raw_receipt, eth_usd=self.cfg.eth_usd)",
         "untrusted input: books gas_spent_wei from Rust peer rather than verified receipt",
     ),
     (
@@ -83,16 +83,16 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "M08",
         BRIDGE_FILE,
-        "        # 1. Reserve actual order\n        self.gov.reserve(order_id, gas_wei_estimate=worst_case_wei, target_block=quote_block)",
-        "        # 1. Reserve actual order\n        pass",
-        "accounting: order_sent fails to reserve order_id against daily limits",
+        "        # 1. Register order in ledger (internally reserves in Governor)\n        worst_usd = worst_case_wei / 1e18 * float(self.cfg.eth_usd)\n        self.ledger.register_order(\n            order_id,\n            gas_wei_estimate=worst_case_wei,\n            worst_loss_usd=worst_usd,\n            target_block=quote_block,\n        )",
+        "        # 1. Register order in ledger (internally reserves in Governor)\n        pass",
+        "accounting: order_sent fails to register order in ledger and reserve against daily limits",
     ),
     (
         "M09",
         BRIDGE_FILE,
-        "        else:\n            # 30 s no receipt or unavailable -> expired_unknown (full reserved gas charged)\n            self.gov.record_outcome(order_id, \"expired_unknown\", 0.0, 0)",
-        "        else:\n            # 30 s no receipt or unavailable -> expired_unknown (full reserved gas charged)\n            self.gov.release_reservation(order_id)",
-        "accounting: missing receipt settled by releasing reservation instead of charging full worst-case gas",
+        "        else:\n            # 30 s no receipt or unavailable -> expired_unknown via ledger\n            sr = self.ledger.settle_expired_unknown(order_id)",
+        "        else:\n            # 30 s no receipt or unavailable -> expired_unknown via ledger\n            self.gov.release_reservation(order_id)",
+        "accounting: missing receipt settled by releasing reservation instead of charging full worst-case gas via ledger",
     ),
     (
         "M11",
@@ -104,8 +104,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "M12",
         BRIDGE_FILE,
-        "        # 2. Overwrite lease reservation with remaining spend\n        self.gov.reserve(lease[\"order_id\"], gas_wei_estimate=lease[\"spend_left_wei\"])",
-        "        # 2. Overwrite lease reservation with remaining spend\n        pass",
+        "        # 3. Overwrite lease reservation with remaining spend\n        self.gov.reserve(lease[\"order_id\"], gas_wei_estimate=lease[\"spend_left_wei\"])",
+        "        # 3. Overwrite lease reservation with remaining spend\n        pass",
         "lease accounting: order_sent fails to overwrite lease reservation with remaining spend",
     ),
     (
@@ -128,6 +128,27 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "            real_result = sr.result",
         "            real_result = 'success' if sr.result == 'skipped_onchain' else sr.result",
         "classification: skipped_onchain outcome misclassified as success",
+    ),
+    (
+        "M15",
+        BRIDGE_FILE,
+        "        self.ledger = ReceiptLedger(\n            ledger_dir,\n            self.gov,\n            executor_address=self.executor_address,\n            clock=self.clock,\n        )",
+        "        self.ledger = ReceiptLedger(\n            ledger_dir,\n            type(\"NullGov\", (), {\"state\": type(\"S\", (), {\"pending_orders\": {}})(), \"record_outcome\": lambda *a, **k: None, \"reserve\": lambda *a, **k: None})(),\n            executor_address=self.executor_address,\n            clock=self.clock,\n        )",
+        "ledger integrity: ReceiptLedger constructed with NullGovernor instead of shared Governor",
+    ),
+    (
+        "M16",
+        BRIDGE_FILE,
+        "        if raw_receipt is not None:\n            sr = settle_order_receipt(self.ledger, raw_receipt, eth_usd=self.cfg.eth_usd)",
+        "        if raw_receipt is not None:\n            sr = settle_order_receipt(self.ledger, raw_receipt, eth_usd=self.cfg.eth_usd)\n            self.gov.record_outcome(order_id, sr.result, sr.pnl_usd, sr.gas_wei)",
+        "double accounting: bridge invokes Governor.record_outcome redundantly on receipt",
+    ),
+    (
+        "M17",
+        BRIDGE_FILE,
+        "        # 2. Bind tx in ledger if tx_hash is present\n        if tx_hash:\n            self.ledger.bind_tx(order_id, tx_hash, nonce if nonce is not None else 0)",
+        "        # 2. Bind tx in ledger if tx_hash is present\n        if tx_hash:\n            pass",
+        "tx tracking: order_sent skips binding tx_hash and nonce into ledger",
     ),
 ]
 
