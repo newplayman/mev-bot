@@ -48,6 +48,17 @@ class OracleNoNetwork(Exception):
     pass
 
 
+WALL_CLOCK_FIELDS = frozenset({
+    "detected_at_utc",
+    "quote_completed_at_utc",
+    "planned_submit_at_utc",
+    "local_quote_latency_ms",
+    "local_estimate_cpu_ms",
+    "rate_limit_wait_ms",
+    "quote_queue_wait_ms",
+})
+
+
 class OracleRpcMethodForbidden(Exception):
     """Raised when an unauthorized RPC method is attempted against node-backed RPC URL."""
     pass
@@ -56,13 +67,20 @@ class OracleRpcMethodForbidden(Exception):
 class OracleStubClient:
     """Stub RPC client that never touches the network unless --rpc-url is explicitly provided."""
 
-    ALLOWED_NODE_METHODS = frozenset({"eth_call", "eth_getStorageAt", "eth_blockNumber"})
+    ALLOWED_NODE_METHODS = frozenset({
+        "eth_call",
+        "eth_getStorageAt",
+        "eth_blockNumber",
+        "eth_getBlockByNumber",
+    })
 
     def __init__(self, rpc_url: Optional[str] = None):
         self.rpc_url = rpc_url
         self.call_count = 0
         self.successful_calls = 0
         self.calls: List[Tuple[str, list]] = []
+        self.calls_by_method: Dict[str, int] = {m: 0 for m in self.ALLOWED_NODE_METHODS}
+        self.errors_by_method: Dict[str, int] = {m: 0 for m in self.ALLOWED_NODE_METHODS}
         self.current_log_block: Optional[int] = None
 
     def call(self, method: str, params: list, *args: Any, **kwargs: Any) -> dict:
@@ -75,15 +93,33 @@ class OracleStubClient:
             raise OracleNoNetwork(f"StubRpcClient: network access forbidden (attempted {method})")
 
         if method not in self.ALLOWED_NODE_METHODS:
+            self.errors_by_method[method] = self.errors_by_method.get(method, 0) + 1
             raise OracleRpcMethodForbidden(f"Method {method} not allowed; only {self.ALLOWED_NODE_METHODS} allowed")
+
+        self.calls_by_method[method] = self.calls_by_method.get(method, 0) + 1
 
         pinned_params = list(params)
         if self.current_log_block is not None:
             blk_hex = hex(self.current_log_block)
-            if method == "eth_call" and len(pinned_params) >= 2:
-                pinned_params[1] = blk_hex
-            elif method == "eth_getStorageAt" and len(pinned_params) >= 3:
-                pinned_params[2] = blk_hex
+            if method == "eth_call":
+                if len(pinned_params) == 0:
+                    pinned_params = [{}, blk_hex]
+                elif len(pinned_params) == 1:
+                    pinned_params.append(blk_hex)
+                elif pinned_params[1] in ("latest", "pending", None):
+                    pinned_params[1] = blk_hex
+            elif method == "eth_getStorageAt":
+                if len(pinned_params) == 2:
+                    pinned_params.append(blk_hex)
+                elif len(pinned_params) >= 3 and pinned_params[2] in ("latest", "pending", None):
+                    pinned_params[2] = blk_hex
+            elif method == "eth_getBlockByNumber":
+                if len(pinned_params) == 0:
+                    pinned_params = [blk_hex, False]
+                elif pinned_params[0] in ("latest", "pending", None):
+                    pinned_params[0] = blk_hex
+                if len(pinned_params) == 1:
+                    pinned_params.append(False)
 
         body = json.dumps({
             "jsonrpc": "2.0",
@@ -96,12 +132,17 @@ class OracleStubClient:
             data=body,
             headers={"Content-Type": "application/json", "User-Agent": "rh-hotpath-oracle/1.0"},
         )
-        with urllib.request.urlopen(req, timeout=10.0) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            if "error" in data:
-                return {"ok": False, "error": data["error"]}
-            self.successful_calls += 1
-            return {"ok": True, "result": data.get("result")}
+        try:
+            with urllib.request.urlopen(req, timeout=10.0) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                if "error" in data:
+                    self.errors_by_method[method] = self.errors_by_method.get(method, 0) + 1
+                    return {"ok": False, "error": data["error"]}
+                self.successful_calls += 1
+                return {"ok": True, "result": data.get("result")}
+        except Exception as exc:
+            self.errors_by_method[method] = self.errors_by_method.get(method, 0) + 1
+            return {"ok": False, "error": str(exc)}
 
 
 class DummyWriter:
@@ -127,6 +168,8 @@ class DeterministicClock:
         self._orig_monotonic = time.monotonic
         self._orig_monotonic_ns = time.monotonic_ns
         self._orig_time_ns = getattr(time, "time_ns", None)
+        self._orig_perf_counter = time.perf_counter
+        self._orig_perf_counter_ns = time.perf_counter_ns
 
     def set_block_and_index(self, block: int, log_index: int) -> None:
         # Synthetic formula: block_number*1e9 + logIndex*1e3
@@ -145,34 +188,64 @@ class DeterministicClock:
     def _mock_time_ns(self) -> int:
         return int(self.current_synth_time * 1e9)
 
+    def _mock_perf_counter(self) -> float:
+        return float(self.current_synth_ns) / 1e9
+
+    def _mock_perf_counter_ns(self) -> int:
+        return self.current_synth_ns
+
     def __enter__(self) -> "DeterministicClock":
         import tools.shadow.amm_state as amm_state_mod
+        import tools.shadow.local_quote as local_quote_mod
         time.time = self._mock_time
         time.monotonic = self._mock_monotonic
         time.monotonic_ns = self._mock_monotonic_ns
         if hasattr(time, "time_ns"):
             time.time_ns = self._mock_time_ns
+        time.perf_counter = self._mock_perf_counter
+        time.perf_counter_ns = self._mock_perf_counter_ns
+
         amm_state_mod.time.time = self._mock_time
         pipeline_mod.time.time = self._mock_time
         pipeline_mod.time.monotonic = self._mock_monotonic
         pipeline_mod.time.monotonic_ns = self._mock_monotonic_ns
         if hasattr(pipeline_mod.time, "time_ns"):
             pipeline_mod.time.time_ns = self._mock_time_ns
+        pipeline_mod.time.perf_counter = self._mock_perf_counter
+        pipeline_mod.time.perf_counter_ns = self._mock_perf_counter_ns
+
+        local_quote_mod.time.perf_counter = self._mock_perf_counter
+        local_quote_mod.time.perf_counter_ns = self._mock_perf_counter_ns
+        local_quote_mod.time.time = self._mock_time
+        local_quote_mod.time.monotonic = self._mock_monotonic
+        local_quote_mod.time.monotonic_ns = self._mock_monotonic_ns
         return self
 
     def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         import tools.shadow.amm_state as amm_state_mod
+        import tools.shadow.local_quote as local_quote_mod
         time.time = self._orig_time
         time.monotonic = self._orig_monotonic
         time.monotonic_ns = self._orig_monotonic_ns
         if self._orig_time_ns is not None:
             time.time_ns = self._orig_time_ns
+        time.perf_counter = self._orig_perf_counter
+        time.perf_counter_ns = self._orig_perf_counter_ns
+
         amm_state_mod.time.time = self._orig_time
         pipeline_mod.time.time = self._orig_time
         pipeline_mod.time.monotonic = self._orig_monotonic
         pipeline_mod.time.monotonic_ns = self._orig_monotonic_ns
         if self._orig_time_ns is not None:
             pipeline_mod.time.time_ns = self._orig_time_ns
+        pipeline_mod.time.perf_counter = self._orig_perf_counter
+        pipeline_mod.time.perf_counter_ns = self._orig_perf_counter_ns
+
+        local_quote_mod.time.perf_counter = self._orig_perf_counter
+        local_quote_mod.time.perf_counter_ns = self._orig_perf_counter_ns
+        local_quote_mod.time.time = self._orig_time
+        local_quote_mod.time.monotonic = self._orig_monotonic
+        local_quote_mod.time.monotonic_ns = self._orig_monotonic_ns
 
 
 def serialize_pool_state(state: Optional[PoolState]) -> Optional[Dict[str, Any]]:
