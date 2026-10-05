@@ -149,3 +149,8 @@ Rust stable；`rust_fastpath` crate（复用）；热线程阻塞 socket + `rust
 ## 10. 后续候选（v0.3+）
 - feed 交易本地预执行（`revm`）：在节点出日志前得到新池状态，可再省 1–5 ms，为"同块紧跟"打基础；正确性风险高，单独立项。
 - 第二发送通道（Eira/BlockRazor）A/B；多 tx 在途；按块内位置的动态小费。
+
+## v0.3 增补（2026-10-05，待并入正文）
+- **不排队、按报价块新鲜度丢弃**：热线程在途 ≤1；在途期间到达的新信号不排队；发送前若报价块 < 当前头 − `max_quote_lag_blocks` 直接丢弃（`refused{STALE_QUOTE_BLOCK}`）。依据：节点机首窗串行执行器积压，同报价块第二单排队 762 ms 后在 k=+9 发出（实盘主脑 10/5 观测）。Python 侧同类开关 `--max-dequeue-quote-lag-blocks`（r20/stale-dequeue）。
+- **触发源再评估**：§5 实测节点 WS logs 晚于官方 feed p50 9.8 ms（Chainstack 9.85 ms，打平）；实盘主脑节点机 A/B：Python 处理完 feed 帧比 Chainstack logs 晚 ~7.6 ms（主线程排队）。→ Rust 热线程直接接官方 feed 并解码；"feed 交易本地预执行"（§10）的优先级上调，待 P1 全量差分 100% 后立项。
+- **控制接口**：见 `ops/hotpath/CTL_INTERFACE_DRAFT_CN.md`（lease/心跳/outcome/fail-closed，待实盘主脑对照 Governor 确认）。
