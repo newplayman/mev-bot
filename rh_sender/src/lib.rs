@@ -17,13 +17,10 @@ pub use tracker::{
     RECEIPT_TIMEOUT,
 };
 pub use types::{
-    CtlGateIssuer, GateIssuer, GatePermit, HaltedLatch, LiveKeyError, LiveKeys, Mode, Permit,
-    ReceiptOutcome, ResponseClassification, SendError, SendOutcome, SignedRawTx,
+    HaltedLatch, LiveKeyError, LiveKeys, Mode, Permit, ReceiptOutcome,
+    ResponseClassification, SendError, SendOutcome, SignedRawTx,
     TEST_BYPASSES_COMPILED,
 };
-
-#[cfg(test)]
-pub use types::MockPermit;
 
 #[cfg(test)]
 mod tests;

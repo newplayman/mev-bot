@@ -2,7 +2,7 @@
 
 use crate::connection::{PreWarmedConnection, KEEP_ALIVE_IDLE_SECS, PREALLOC_BUFFER_SIZE};
 use crate::types::{
-    GatePermit, HaltedLatch, LiveKeys, Mode, SendError, SendOutcome, SignedRawTx,
+    HaltedLatch, LiveKeys, Mode, Permit, SendError, SendOutcome, SignedRawTx,
 };
 use rustls::ClientConfig;
 use std::net::{SocketAddr, ToSocketAddrs};
@@ -105,9 +105,9 @@ impl Sender {
     }
 
     /// Test-only constructor allowing mock TLS server endpoints.
-    /// Gated strictly by cfg(test) to prevent non-test feature or release builds
+    /// Gated strictly by cfg(any(test, feature = "test-mock")) to prevent non-test feature or release builds
     /// from building a sender against non-allow-listed endpoints.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-mock"))]
     pub fn new_test_mock(
         config: SenderConfig,
         addr: SocketAddr,
@@ -243,7 +243,7 @@ impl Sender {
         &mut self,
         tx: &SignedRawTx,
         live_keys: Option<&LiveKeys>,
-        permit: &GatePermit,
+        permit: &Permit<'_>,
         cli_confirmed: bool,
     ) -> Result<SendOutcome, SendError> {
         // 1. Check halted latch
@@ -251,7 +251,39 @@ impl Sender {
             return Err(SendError::Halted("sender is halted due to previous failure".to_string()));
         }
 
-        // 2. Format request payload
+        // 2. Unforgeable permit validation:
+        // - Permit must be committed (commit_sent / journal fdatasync occurred before any send)
+        // - Permit must belong to this exact order
+        // - Permit must be bound to this exact tx_hash
+        if !permit.is_committed() {
+            return Err(SendError::Refused(
+                "permit is not committed: commit_sent (journal fdatasync) must precede send_raw"
+                    .to_string(),
+            ));
+        }
+        if permit.order_id() != tx.order_id {
+            return Err(SendError::Refused(format!(
+                "permit order_id '{}' does not match tx order_id '{}'",
+                permit.order_id(),
+                tx.order_id
+            )));
+        }
+        match permit.committed_tx_hash() {
+            Some(h) if h.eq_ignore_ascii_case(&tx.tx_hash) => {}
+            Some(h) => {
+                return Err(SendError::Refused(format!(
+                    "permit committed tx_hash '{}' does not match tx tx_hash '{}'",
+                    h, tx.tx_hash
+                )));
+            }
+            None => {
+                return Err(SendError::Refused(
+                    "permit is missing committed tx_hash binding".to_string(),
+                ));
+            }
+        }
+
+        // 3. Format request payload
         // NOTE: The broadcast method string appears in this function and nowhere else in src/
         let method = if tx.timestamp_max.is_some() {
             "eth_sendRawTransactionConditional"
@@ -287,14 +319,14 @@ impl Sender {
         self.write_buf.extend_from_slice(http_request.as_bytes());
         *self.last_built_bytes.lock().unwrap() = self.write_buf.clone();
 
-        // 3. Safety mode checks
+        // 4. Safety mode checks
         if self.mode != Mode::Live {
             return Err(SendError::Refused(
                 "refuse mode: built request bytes, refused broadcast at choke point without writing".to_string(),
             ));
         }
 
-        // 4. Live mode keys & permit checks
+        // 5. Live mode keys & permit checks
         let effective_keys = live_keys.or(self.live_keys.as_ref());
         if effective_keys.is_none() {
             return Err(SendError::Refused("missing LiveKeys token in live mode".to_string()));
@@ -304,14 +336,7 @@ impl Sender {
             return Err(SendError::Refused("missing CLI confirmation flag in live mode".to_string()));
         }
 
-        if !permit.is_valid() {
-            return Err(SendError::Refused(format!(
-                "permit '{}' is invalid",
-                permit.permit_id()
-            )));
-        }
-
-        // 5. Select a healthy pre-warmed connection without inline reconnect
+        // 6. Select a healthy pre-warmed connection without inline reconnect
         let mut chosen_slot = None;
         for offset in 0..2 {
             let idx = (self.active_conn_idx + offset) % 2;
@@ -365,13 +390,14 @@ impl Sender {
             }
         };
 
-        // 6. Direct write onto the pre-warmed socket (measure write latency)
+        // 7. Direct write onto the pre-warmed socket (measure write latency)
         // NEVER reconnects inline and NEVER retries a send!
         let write_start = Instant::now();
         let bytes_written = match conn.write_http_request(&self.write_buf) {
             Ok(n) => n,
             Err(e) => {
                 conn.mark_broken();
+                self.halted.trip();
                 return Err(SendError::Transport(e.to_string()));
             }
         };

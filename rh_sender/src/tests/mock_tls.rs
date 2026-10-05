@@ -1,11 +1,14 @@
 use crate::mock_server::MockTlsServer;
-use crate::types::{GatePermit, LiveKeys, Mode, SignedRawTx};
+use crate::types::{LiveKeys, Mode, SignedRawTx};
 use crate::{Sender, SenderConfig};
+use rh_ctl::gate::CheckOrder;
+use rh_ctl::test_helpers::TestGateEnv;
 use std::time::Duration;
 
 #[test]
 fn test_mock_tls_exact_request_bytes_and_keepalive_reuse() {
     let mock_server = MockTlsServer::start();
+    let gate_env = TestGateEnv::new(0);
     let cfg = SenderConfig {
         mode: Mode::Live,
         host: "localhost".to_string(),
@@ -36,7 +39,6 @@ fn test_mock_tls_exact_request_bytes_and_keepalive_reuse() {
         "Exactly 2 TLS connections must be pre-warmed during initialization"
     );
 
-    let permit = GatePermit::new_test_permit(true, "permit_live_001");
     let num_sends = 12;
 
     for i in 0..num_sends {
@@ -49,6 +51,15 @@ fn test_mock_tls_exact_request_bytes_and_keepalive_reuse() {
             timestamp_max: None,
         };
         mock_server.register_tx(&raw_bytes, &tx.tx_hash);
+
+        let order = CheckOrder {
+            order_id: tx.order_id.clone(),
+            quote_block: 100,
+            head_block: 100,
+            nonce: tx.nonce,
+            worst_case_wei: 1000,
+        };
+        let permit = gate_env.issue_committed_permit(&order, &tx.tx_hash);
 
         let outcome = sender
             .send_raw(&tx, Some(&keys), &permit, true)
@@ -112,6 +123,7 @@ fn test_mock_tls_exact_request_bytes_and_keepalive_reuse() {
 #[test]
 fn test_conditional_request_bytes() {
     let mock_server = MockTlsServer::start();
+    let gate_env = TestGateEnv::new(42);
     let cfg = SenderConfig {
         mode: Mode::Live,
         host: "localhost".to_string(),
@@ -128,7 +140,6 @@ fn test_conditional_request_bytes() {
     )
     .expect("test sender creation failed");
 
-    let permit = GatePermit::new_test_permit(true, "permit_live_cond");
     let tx = SignedRawTx {
         order_id: "ord_cond_01".to_string(),
         tx_hash: "0xcond123".to_string(),
@@ -137,6 +148,15 @@ fn test_conditional_request_bytes() {
         timestamp_max: Some(1730000000),
     };
     mock_server.register_tx(&tx.raw_bytes, &tx.tx_hash);
+
+    let order = CheckOrder {
+        order_id: tx.order_id.clone(),
+        quote_block: 100,
+        head_block: 100,
+        nonce: tx.nonce,
+        worst_case_wei: 1000,
+    };
+    let permit = gate_env.issue_committed_permit(&order, &tx.tx_hash);
 
     let outcome = sender
         .send_raw(&tx, Some(&keys), &permit, true)

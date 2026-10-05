@@ -1,6 +1,8 @@
 use crate::mock_server::{MockServerResponse, MockTlsServer};
-use crate::types::{CtlGateIssuer, GatePermit, LiveKeys, Mode, MockPermit, SendError};
+use crate::types::{LiveKeys, Mode, SendError};
 use crate::{Sender, SenderConfig, SenderConfigError, SignedRawTx, ALLOWED_HOST, ALLOWED_PORT};
+use rh_ctl::gate::CheckOrder;
+use rh_ctl::test_helpers::TestGateEnv;
 use std::time::Duration;
 
 fn sample_signed_tx(order_id: &str, nonce: u64) -> SignedRawTx {
@@ -10,6 +12,16 @@ fn sample_signed_tx(order_id: &str, nonce: u64) -> SignedRawTx {
         nonce,
         raw_bytes: vec![0x02, 0xf8, 0x70, 0x82, 0x12, 0x37],
         timestamp_max: None,
+    }
+}
+
+fn make_order(tx: &SignedRawTx) -> CheckOrder {
+    CheckOrder {
+        order_id: tx.order_id.clone(),
+        quote_block: 100,
+        head_block: 100,
+        nonce: tx.nonce,
+        worst_case_wei: 1000,
     }
 }
 
@@ -51,6 +63,7 @@ fn test_endpoint_allow_list_rejections() {
 #[test]
 fn test_refuse_mode_builds_exact_request_bytes_and_never_writes() {
     let mock_server = MockTlsServer::start();
+    let gate_env = TestGateEnv::new(10);
     let cfg = SenderConfig {
         mode: Mode::Refuse,
         host: "localhost".to_string(),
@@ -67,7 +80,8 @@ fn test_refuse_mode_builds_exact_request_bytes_and_never_writes() {
     .expect("test sender creation failed");
 
     let tx = sample_signed_tx("ord_refuse_001", 10);
-    let permit = GatePermit::new_test_permit(true, "permit_ok");
+    let order = make_order(&tx);
+    let permit = gate_env.issue_committed_permit(&order, &tx.tx_hash);
 
     let res = sender.send_raw(&tx, None, &permit, false);
     match res {
@@ -99,6 +113,7 @@ fn test_refuse_mode_builds_exact_request_bytes_and_never_writes() {
 #[test]
 fn test_live_mode_refuses_without_keys() {
     let mock_server = MockTlsServer::start();
+    let gate_env = TestGateEnv::new(11);
     let cfg = SenderConfig {
         mode: Mode::Live,
         host: "localhost".to_string(),
@@ -115,22 +130,27 @@ fn test_live_mode_refuses_without_keys() {
     .expect("test sender creation failed");
 
     let tx = sample_signed_tx("ord_live_no_keys", 11);
-    let permit = GatePermit::new_test_permit(true, "permit_ok");
+    let order = make_order(&tx);
+    let permit = gate_env.issue_committed_permit(&order, &tx.tx_hash);
 
     let res = sender.send_raw(&tx, None, &permit, true);
     match res {
         Err(SendError::Refused(reason)) => {
-            assert!(reason.contains("missing LiveKeys token"));
+            assert!(
+                reason.contains("missing LiveKeys token"),
+                "expected refusal for missing keys, got: {reason}"
+            );
         }
-        _ => panic!("expected Refused with missing LiveKeys, got {:?}", res),
+        _ => panic!("expected Refused error, got {:?}", res),
     }
 
     assert_eq!(mock_server.request_count(), 0);
 }
 
 #[test]
-fn test_live_mode_refuses_without_cli_confirmation() {
+fn test_live_mode_refuses_without_cli_confirmed() {
     let mock_server = MockTlsServer::start();
+    let gate_env = TestGateEnv::new(12);
     let cfg = SenderConfig {
         mode: Mode::Live,
         host: "localhost".to_string(),
@@ -148,7 +168,8 @@ fn test_live_mode_refuses_without_cli_confirmation() {
     .expect("test sender creation failed");
 
     let tx = sample_signed_tx("ord_live_no_cli", 12);
-    let permit = GatePermit::new_test_permit(true, "permit_ok");
+    let order = make_order(&tx);
+    let permit = gate_env.issue_committed_permit(&order, &tx.tx_hash);
 
     // cli_confirmed = false
     let res = sender.send_raw(&tx, Some(&keys), &permit, false);
@@ -163,8 +184,9 @@ fn test_live_mode_refuses_without_cli_confirmation() {
 }
 
 #[test]
-fn test_live_mode_refuses_with_invalid_permit() {
+fn test_live_mode_refuses_with_uncommitted_or_mismatched_permit() {
     let mock_server = MockTlsServer::start();
+    let gate_env = TestGateEnv::new(13);
     let cfg = SenderConfig {
         mode: Mode::Live,
         host: "localhost".to_string(),
@@ -182,15 +204,41 @@ fn test_live_mode_refuses_with_invalid_permit() {
     .expect("test sender creation failed");
 
     let tx = sample_signed_tx("ord_live_bad_permit", 13);
-    let invalid_permit = GatePermit::new_test_permit(false, "expired_lease_permit");
 
-    let res = sender.send_raw(&tx, Some(&keys), &invalid_permit, true);
+    // Case 1: uncommitted permit
+    {
+        let uncommitted_permit = gate_env.gate.check_and_reserve(&check_order).unwrap();
+        let res = sender.send_raw(&tx, Some(&keys), &uncommitted_permit, true);
+        match res {
+            Err(SendError::Refused(reason)) => {
+                assert!(reason.contains("permit is not committed"));
+            }
+            _ => panic!("expected Refused with uncommitted permit, got {:?}", res),
+        }
+    }
+
+    // Case 2: tx_hash mismatch
+    let mut permit_wrong_hash = gate_env.gate.check_and_reserve(&check_order).unwrap();
+    gate_env.gate.commit_sent(&mut permit_wrong_hash, "0xwronghash".to_string(), 1000).unwrap();
+    let res = sender.send_raw(&tx, Some(&keys), &permit_wrong_hash, true);
     match res {
         Err(SendError::Refused(reason)) => {
-            assert!(reason.contains("expired_lease_permit"));
-            assert!(reason.contains("invalid"));
+            assert!(reason.contains("tx_hash"));
         }
-        _ => panic!("expected Refused with invalid permit, got {:?}", res),
+        _ => panic!("expected Refused with tx_hash mismatch, got {:?}", res),
+    }
+    gate_env.complete_order(&tx.order_id);
+
+    // Case 3: order_id mismatch
+    let tx_other_order = sample_signed_tx("ord_other_id", 14);
+    let order_other = make_order(&tx_other_order);
+    let permit_for_other = gate_env.issue_committed_permit(&order_other, &tx_other_order.tx_hash);
+    let res = sender.send_raw(&tx, Some(&keys), &permit_for_other, true);
+    match res {
+        Err(SendError::Refused(reason)) => {
+            assert!(reason.contains("order_id"));
+        }
+        _ => panic!("expected Refused with order_id mismatch, got {:?}", res),
     }
 
     assert_eq!(mock_server.request_count(), 0);
@@ -199,6 +247,7 @@ fn test_live_mode_refuses_with_invalid_permit() {
 #[test]
 fn test_halted_latch_prevents_subsequent_sends() {
     let mock_server = MockTlsServer::start();
+    let gate_env = TestGateEnv::new(14);
     let cfg = SenderConfig {
         mode: Mode::Live,
         host: "localhost".to_string(),
@@ -216,14 +265,15 @@ fn test_halted_latch_prevents_subsequent_sends() {
     .expect("test sender creation failed");
 
     let latch = sender.halted_latch();
-    assert!(!sender.is_halted());
+    assert!(!latch.is_halted());
 
     // Trip the latch
     latch.trip();
     assert!(sender.is_halted());
 
     let tx = sample_signed_tx("ord_halted", 14);
-    let permit = GatePermit::new_test_permit(true, "permit_ok");
+    let order = make_order(&tx);
+    let permit = gate_env.issue_committed_permit(&order, &tx.tx_hash);
 
     let res = sender.send_raw(&tx, Some(&keys), &permit, true);
     match res {
@@ -235,28 +285,15 @@ fn test_halted_latch_prevents_subsequent_sends() {
 }
 
 #[test]
-fn test_s1_mock_permit_converts_to_gate_permit() {
-    let mock_permit = MockPermit::new(true, "permit_s1");
-    let gate_permit = mock_permit.into_gate_permit();
-    assert!(gate_permit.is_valid());
-    assert_eq!(gate_permit.permit_id(), "permit_s1");
-}
-
-#[test]
-fn test_s3_gate_issuer_minting_and_sealed_integrity() {
-    let issuer = CtlGateIssuer;
-    let permit = GatePermit::from_gate(
-        &issuer,
-        "permit_s3_valid".to_string(),
-        "order_123".to_string(),
-        500_000_000_000,
-        1_000_000,
-    );
-    assert!(permit.is_valid());
-    assert_eq!(permit.permit_id(), "permit_s3_valid");
+fn test_gate_permit_unforgeable_binding() {
+    let gate_env = TestGateEnv::new(20);
+    let tx = sample_signed_tx("order_123", 20);
+    let order = make_order(&tx);
+    let permit = gate_env.issue_committed_permit(&order, &tx.tx_hash);
+    assert!(permit.is_committed());
     assert_eq!(permit.order_id(), "order_123");
-    assert_eq!(permit.worst_case_wei(), 500_000_000_000);
-    assert_eq!(permit.issued_mono_ns(), 1_000_000);
+    assert_eq!(permit.committed_tx_hash(), Some(tx.tx_hash.as_str()));
+    assert_eq!(permit.worst_case_wei(), 1000);
 }
 
 #[test]
@@ -283,43 +320,32 @@ fn test_unexpected_response_trips_halt_latch_in_reader() {
     )
     .expect("test sender creation failed");
 
-    let permit = GatePermit::new_test_permit(true, "permit_live");
-    let tx1 = SignedRawTx {
-        order_id: "ord_fail_01".to_string(),
-        tx_hash: "0xfail1".to_string(),
-        nonce: 1,
-        raw_bytes: vec![0x02, 0x01],
-        timestamp_max: None,
-    };
-
-    // First send executes
-    assert!(!sender.is_halted());
-    sender
-        .send_raw(&tx1, Some(&keys), &permit, true)
-        .expect("initial send succeeds writing");
-
-    // Wait for reader thread to process response
-    std::thread::sleep(Duration::from_millis(150));
-
-    // Sender MUST now be latched halted!
-    assert!(
-        sender.is_halted(),
-        "Unexpected response (nonce_too_low) must trip halted latch!"
-    );
-
-    // Second send MUST fail immediately due to halted latch
-    let tx2 = SignedRawTx {
-        order_id: "ord_fail_02".to_string(),
-        tx_hash: "0xfail2".to_string(),
-        nonce: 2,
-        raw_bytes: vec![0x02, 0x02],
-        timestamp_max: None,
-    };
-
-    let res2 = sender.send_raw(&tx2, Some(&keys), &permit, true);
-    match res2 {
-        Err(SendError::Halted(_)) => {}
-        _ => panic!("Expected SendError::Halted on second send, got {:?}", res2),
+    // Wait for warmup handshake
+    for _ in 0..50 {
+        if mock_server.handshake_count() == 2 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
     }
-}
 
+    let gate_env = TestGateEnv::new(15);
+    let tx = sample_signed_tx("ord_err_trip", 15);
+    mock_server.register_tx(&tx.raw_bytes, &tx.tx_hash);
+    let order = make_order(&tx);
+    let permit = gate_env.issue_committed_permit(&order, &tx.tx_hash);
+
+    let outcome = sender.send_raw(&tx, Some(&keys), &permit, true);
+    assert!(outcome.is_ok(), "send_raw should successfully write request");
+
+    // Reader should process the unexpected error and trip the latch
+    let mut tripped = false;
+    for _ in 0..100 {
+        if sender.is_halted() {
+            tripped = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    assert!(tripped, "reader loop must trip halted latch on error response");
+}

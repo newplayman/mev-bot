@@ -193,9 +193,9 @@ fn test_full_protocol_flow() {
         nonce: 100,
         worst_case_wei: 2_000_000_000_000_000,
     };
-    let permit1 = gate.check_and_reserve(&order1).expect("reserve order1");
+    let mut permit1 = gate.check_and_reserve(&order1).expect("reserve order1");
     let sent1 = gate
-        .commit_sent(permit1, "0xhash1".to_string(), 1500)
+        .commit_sent(&mut permit1, "0xhash1".to_string(), 1500)
         .expect("commit order1");
     assert_eq!(sent1.order_id, "ord-001");
     assert_eq!(sent1.nonce, 100);
@@ -252,9 +252,9 @@ fn test_full_protocol_flow() {
     std::thread::sleep(Duration::from_millis(30));
 
     // 11. Now Order 2 succeeds!
-    let permit2 = gate.check_and_reserve(&order2).expect("reserve order2");
+    let mut permit2 = gate.check_and_reserve(&order2).expect("reserve order2");
     let sent2 = gate
-        .commit_sent(permit2, "0xhash2".to_string(), 1200)
+        .commit_sent(&mut permit2, "0xhash2".to_string(), 1200)
         .expect("commit order2");
     assert_eq!(sent2.order_id, "ord-002");
     assert_eq!(sent2.nonce, 101);
@@ -789,8 +789,8 @@ fn test_tracker_30s_timeout_expired_unknown() {
         worst_case_wei: 1_000_000_000,
     };
 
-    let permit = gate.check_and_reserve(&order).unwrap();
-    gate.commit_sent(permit, "0xtx".to_string(), 1000).unwrap();
+    let mut permit = gate.check_and_reserve(&order).unwrap();
+    gate.commit_sent(&mut permit, "0xtx".to_string(), 1000).unwrap();
 
     // At 29.999 s, no timeout yet
     clock.advance_ms(29_999);

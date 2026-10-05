@@ -1,6 +1,8 @@
 use crate::mock_server::MockTlsServer;
-use crate::types::{GatePermit, LiveKeys, Mode, SendError, SignedRawTx};
+use crate::types::{LiveKeys, Mode, SendError, SignedRawTx};
 use crate::{Sender, SenderConfig};
+use rh_ctl::gate::CheckOrder;
+use rh_ctl::test_helpers::TestGateEnv;
 use std::time::Duration;
 
 fn sample_test_tx(order_id: &str, nonce: u64) -> SignedRawTx {
@@ -16,6 +18,7 @@ fn sample_test_tx(order_id: &str, nonce: u64) -> SignedRawTx {
 #[test]
 fn test_no_healthy_connection_refuses_and_maintenance_reconnects_off_hot_path() {
     let mock_server = MockTlsServer::start();
+    let gate_env = TestGateEnv::new(0);
     let cfg = SenderConfig {
         mode: Mode::Live,
         host: "localhost".to_string(),
@@ -41,12 +44,18 @@ fn test_no_healthy_connection_refuses_and_maintenance_reconnects_off_hot_path() 
     }
     assert_eq!(mock_server.handshake_count(), 2, "initial warmup must establish 2 connections");
 
-    let permit = GatePermit::new_test_permit(true, "permit_maint_01");
-
     // 1. Initial healthy send
     let tx1 = sample_test_tx("ord_init", 1);
     mock_server.register_tx(&tx1.raw_bytes, &tx1.tx_hash);
-    let outcome1 = sender.send_raw(&tx1, Some(&keys), &permit, true);
+    let order1 = CheckOrder {
+        order_id: tx1.order_id.clone(),
+        quote_block: 100,
+        head_block: 100,
+        nonce: tx1.nonce,
+        worst_case_wei: 1000,
+    };
+    let permit1 = gate_env.issue_committed_permit(&order1, &tx1.tx_hash);
+    let outcome1 = sender.send_raw(&tx1, Some(&keys), &permit1, true);
     assert!(outcome1.is_ok(), "initial send should succeed");
 
     // 2. Simulate connection break on all active connections (e.g. peer closed)
@@ -61,8 +70,17 @@ fn test_no_healthy_connection_refuses_and_maintenance_reconnects_off_hot_path() 
     // - Must NOT initiate TLS handshake inline
     // - Must NOT retry
     let tx_refused = sample_test_tx("ord_must_refuse", 99);
+    let order_refused = CheckOrder {
+        order_id: tx_refused.order_id.clone(),
+        quote_block: 100,
+        head_block: 100,
+        nonce: tx_refused.nonce,
+        worst_case_wei: 1000,
+    };
+    let permit_refused = gate_env.issue_committed_permit(&order_refused, &tx_refused.tx_hash);
+
     let before_refuse_handshakes = mock_server.handshake_count();
-    let refuse_res = sender.send_raw(&tx_refused, Some(&keys), &permit, true);
+    let refuse_res = sender.send_raw(&tx_refused, Some(&keys), &permit_refused, true);
 
     assert_eq!(
         refuse_res,
@@ -104,7 +122,15 @@ fn test_no_healthy_connection_refuses_and_maintenance_reconnects_off_hot_path() 
     // 5. Send succeeds again after background recovery
     let tx_recovered = sample_test_tx("ord_recovered", 100);
     mock_server.register_tx(&tx_recovered.raw_bytes, &tx_recovered.tx_hash);
-    let outcome_rec = sender.send_raw(&tx_recovered, Some(&keys), &permit, true);
+    let order_recovered = CheckOrder {
+        order_id: tx_recovered.order_id.clone(),
+        quote_block: 100,
+        head_block: 100,
+        nonce: tx_recovered.nonce,
+        worst_case_wei: 1000,
+    };
+    let permit_recovered = gate_env.issue_committed_permit(&order_recovered, &tx_recovered.tx_hash);
+    let outcome_rec = sender.send_raw(&tx_recovered, Some(&keys), &permit_recovered, true);
     assert!(
         outcome_rec.is_ok(),
         "send_raw should succeed after maintenance reconnect, got {:?}",
@@ -115,6 +141,7 @@ fn test_no_healthy_connection_refuses_and_maintenance_reconnects_off_hot_path() 
 #[test]
 fn test_peer_closes_idle_connections_maintenance_heals() {
     let mock_server = MockTlsServer::start();
+    let gate_env = TestGateEnv::new(200);
     // Configure mock server to drop idle connections after 50ms
     mock_server.set_close_on_idle(Duration::from_millis(50));
 
@@ -134,12 +161,18 @@ fn test_peer_closes_idle_connections_maintenance_heals() {
     )
     .expect("test sender creation failed");
 
-    let permit = GatePermit::new_test_permit(true, "permit_idle_01");
-
     // Initial send
     let tx1 = sample_test_tx("ord_idle_1", 201);
     mock_server.register_tx(&tx1.raw_bytes, &tx1.tx_hash);
-    let outcome1 = sender.send_raw(&tx1, Some(&keys), &permit, true);
+    let order1 = CheckOrder {
+        order_id: tx1.order_id.clone(),
+        quote_block: 100,
+        head_block: 100,
+        nonce: tx1.nonce,
+        worst_case_wei: 1000,
+    };
+    let permit1 = gate_env.issue_committed_permit(&order1, &tx1.tx_hash);
+    let outcome1 = sender.send_raw(&tx1, Some(&keys), &permit1, true);
     assert!(outcome1.is_ok());
 
     let handshakes_before = mock_server.handshake_count();

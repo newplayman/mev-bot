@@ -21,3 +21,7 @@ pub use seqlock::SeqLock;
 pub use server::{verify_parent_dir, ControlPlaneServer, ServerConfig};
 pub use tracker::{InFlightOrder, InFlightSettlement, OutcomeTracker};
 pub use types::*;
+
+#[cfg(any(test, feature = "test-helpers"))]
+pub mod test_helpers;
+

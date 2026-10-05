@@ -60,20 +60,50 @@ pub struct CheckOrder {
     pub worst_case_wei: u128,
 }
 
-/// Permit returned on a successful `check_and_reserve`.
-/// Zero heap allocations on creation.
-/// Must be consumed by `commit_sent` or `abort`.
 pub struct Permit<'a> {
-    pub order: &'a CheckOrder,
-    pub lease_id_bytes: [u8; 64],
-    pub lease_id_len: usize,
-    pub committed: bool,
+    order: &'a CheckOrder,
+    lease_id_bytes: [u8; 64],
+    lease_id_len: usize,
+    committed: bool,
+    committed_tx_hash: Option<String>,
     in_flight_ref: &'a AtomicBool,
+    _private: (),
 }
 
 impl<'a> Permit<'a> {
+    #[inline]
+    pub fn order(&self) -> &'a CheckOrder {
+        self.order
+    }
+
+    #[inline]
+    pub fn order_id(&self) -> &str {
+        &self.order.order_id
+    }
+
+    #[inline]
     pub fn lease_id(&self) -> &str {
         std::str::from_utf8(&self.lease_id_bytes[..self.lease_id_len]).unwrap_or("")
+    }
+
+    #[inline]
+    pub fn is_committed(&self) -> bool {
+        self.committed
+    }
+
+    #[inline]
+    pub fn committed_tx_hash(&self) -> Option<&str> {
+        self.committed_tx_hash.as_deref()
+    }
+
+    #[inline]
+    pub fn nonce(&self) -> u64 {
+        self.order.nonce
+    }
+
+    #[inline]
+    pub fn worst_case_wei(&self) -> u128 {
+        self.order.worst_case_wei
     }
 }
 
@@ -83,6 +113,7 @@ impl<'a> std::fmt::Debug for Permit<'a> {
             .field("order", &self.order)
             .field("lease_id", &self.lease_id())
             .field("committed", &self.committed)
+            .field("committed_tx_hash", &self.committed_tx_hash)
             .finish()
     }
 }
@@ -181,6 +212,12 @@ impl Gate {
 
     pub fn local_nonce(&self) -> u64 {
         self.local_nonce.load(Ordering::Acquire)
+    }
+
+    #[cfg(any(test, feature = "test-helpers"))]
+    pub fn set_local_nonce_for_test(&self, nonce: u64) {
+        self.local_nonce.store(nonce, Ordering::Release);
+        self.lease.modify(|l| l.nonce_expected = nonce);
     }
 
     pub fn recover_open_orders_from_journal(&self) -> Result<Vec<OrderSent>, CtlError> {
@@ -315,15 +352,17 @@ impl Gate {
             lease_id_bytes: lease.lease_id_bytes,
             lease_id_len: lease.lease_id_len,
             committed: false,
+            committed_tx_hash: None,
             in_flight_ref: &self.in_flight,
+            _private: (),
         })
     }
 
-    /// Consumes the permit, appends to presend journal with fdatasync,
+    /// Marks the permit committed, appends to presend journal with fdatasync,
     /// debits the lease, advances nonce, and pushes order_sent.
     pub fn commit_sent(
         &self,
-        mut permit: Permit<'_>,
+        permit: &mut Permit<'_>,
         tx_hash: String,
         t_int_ns: u64,
     ) -> Result<OrderSent, CtlError> {
@@ -340,7 +379,7 @@ impl Gate {
             order_id: permit.order.order_id.clone(),
             lease_id: permit.lease_id().to_string(),
             nonce: permit.order.nonce,
-            tx_hash,
+            tx_hash: tx_hash.clone(),
             worst_case_wei: permit.order.worst_case_wei,
             quote_block: permit.order.quote_block,
             head_block_at_send: permit.order.head_block,
@@ -384,6 +423,7 @@ impl Gate {
         self.send_outbound(OutboundMessage::OrderSent(order_sent.clone()));
 
         permit.committed = true;
+        permit.committed_tx_hash = Some(tx_hash);
         Ok(order_sent)
     }
 

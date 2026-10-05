@@ -1,11 +1,14 @@
 use crate::mock_server::MockTlsServer;
-use crate::types::{GatePermit, LiveKeys, Mode, SignedRawTx};
+use crate::types::{LiveKeys, Mode, SignedRawTx};
 use crate::{Sender, SenderConfig};
+use rh_ctl::gate::CheckOrder;
+use rh_ctl::test_helpers::TestGateEnv;
 use std::time::Duration;
 
 #[test]
 fn test_send_raw_latency_p50_p99_against_mock() {
     let mock_server = MockTlsServer::start();
+    let gate_env = TestGateEnv::new(0);
     let cfg = SenderConfig {
         mode: Mode::Live,
         host: "localhost".to_string(),
@@ -25,7 +28,6 @@ fn test_send_raw_latency_p50_p99_against_mock() {
     // Allow mock server and client to finish warmup
     std::thread::sleep(Duration::from_millis(50));
 
-    let permit = GatePermit::new_test_permit(true, "permit_bench");
     let n_samples = 100usize;
     let mut latencies_us = Vec::with_capacity(n_samples);
 
@@ -39,6 +41,15 @@ fn test_send_raw_latency_p50_p99_against_mock() {
             timestamp_max: None,
         };
         mock_server.register_tx(&tx.raw_bytes, &tx.tx_hash);
+
+        let order = CheckOrder {
+            order_id: tx.order_id.clone(),
+            quote_block: 100,
+            head_block: 100,
+            nonce: tx.nonce,
+            worst_case_wei: 1000,
+        };
+        let permit = gate_env.issue_committed_permit(&order, &tx.tx_hash);
         let _ = sender.send_raw(&tx, Some(&keys), &permit, true);
     }
 
@@ -54,6 +65,15 @@ fn test_send_raw_latency_p50_p99_against_mock() {
             timestamp_max: None,
         };
         mock_server.register_tx(&tx.raw_bytes, &tx.tx_hash);
+
+        let order = CheckOrder {
+            order_id: tx.order_id.clone(),
+            quote_block: 100,
+            head_block: 100,
+            nonce: tx.nonce,
+            worst_case_wei: 1000,
+        };
+        let permit = gate_env.issue_committed_permit(&order, &tx.tx_hash);
 
         let outcome = sender
             .send_raw(&tx, Some(&keys), &permit, true)
