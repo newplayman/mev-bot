@@ -142,3 +142,107 @@ fn test_summary_no_prose_verdicts() {
     assert!(!json.contains("PASS"));
     assert!(!json.contains("FAIL"));
 }
+
+#[test]
+fn test_summary_p0b_fields_serialized() {
+    let mut collector = StatsCollector::new();
+    let cores = CoresPinnedReport {
+        node: CorePinInfo {
+            requested: None,
+            applied: None,
+        },
+        feed: CorePinInfo {
+            requested: None,
+            applied: None,
+        },
+        writer: CorePinInfo {
+            requested: None,
+            applied: None,
+        },
+    };
+
+    let counters = rh_hotpath::stats::LiveCounters::default();
+    counters.feed_txs.store(5, std::sync::atomic::Ordering::Relaxed);
+    counters.feed_decode_errors.store(0, std::sync::atomic::Ordering::Relaxed);
+
+    // Simulate 35 feed_tx and 35 node_log matching events
+    let topic_v2_sync = rh_hotpath::event::decode_hex_exact::<32>(rh_hotpath::event::TOPIC_V2_SYNC).unwrap();
+    for i in 0..35u8 {
+        let mut tx_hash = [0u8; 32];
+        tx_hash[0] = i;
+
+        // feed_tx arrival at 1_000_000_000 + i
+        collector.record_event(&rh_hotpath::event::HotpathEvent::FeedTx(
+            rh_hotpath::event::FeedTxEvent {
+                seq: 1000 + i as u64,
+                recv_ns: 1_000_000_000 + i as u64 * 10_000,
+                decoded_ns: 1_000_000_500 + i as u64 * 10_000,
+                tx_hash,
+                tx_type: 2,
+                to: Some([0x22; 20]),
+                selector: Some([0x12, 0x34, 0x56, 0x78]),
+                idx_in_block: 0,
+                nonce: Some(1),
+            },
+        ));
+
+        // feed_msg arrival
+        collector.record_event(&rh_hotpath::event::HotpathEvent::FeedMsg(
+            rh_hotpath::event::FeedMsgEvent {
+                recv_ns: 1_000_000_000 + i as u64 * 10_000,
+                parsed_ns: 1_000_000_500 + i as u64 * 10_000,
+                seq: 1000 + i as u64,
+                n_msgs_in_frame: 1,
+                frame_compressed_bytes: None,
+            },
+        ));
+
+        // node_log arrival 10ms later
+        collector.record_event(&rh_hotpath::event::HotpathEvent::NodeLog(
+            rh_hotpath::event::NodeLogEvent {
+                recv_ns: 1_010_000_000 + i as u64 * 10_000,
+                parsed_ns: 1_010_000_200 + i as u64 * 10_000,
+                block: 1000 + i as u64,
+                tx_index: 0,
+                log_index: 0,
+                address: [0x11; 20],
+                topic0: topic_v2_sync,
+                tx_hash,
+                data_len: 64,
+                removed: false,
+            },
+        ));
+    }
+
+    let summary = collector.build_summary(
+        &counters,
+        "2026-10-05T00:00:00Z".to_string(),
+        "2026-10-05T00:01:00Z".to_string(),
+        60.0,
+        cores,
+    );
+
+    let json = serde_json::to_string_pretty(&summary).unwrap();
+    assert!(json.contains(r#""feed_decode_ns""#));
+    assert!(json.contains(r#""txs_per_block""#));
+    assert!(json.contains(r#""decode_errors""#));
+    assert!(json.contains(r#""unsupported_kinds""#));
+    assert!(json.contains(r#""lead_ms""#));
+    assert!(json.contains(r#""lead_ms_by_topic""#));
+    assert!(json.contains(r#""v2_sync""#));
+    assert!(json.contains(r#""v2_swap""#));
+    assert!(json.contains(r#""v3_swap""#));
+    assert!(json.contains(r#""v4_swap""#));
+
+    assert!(!summary.feed_decode_ns.degenerate);
+    assert_eq!(summary.feed_decode_ns.n, 35);
+    assert!(!summary.txs_per_block.degenerate);
+    assert_eq!(summary.txs_per_block.n, 35);
+    assert!(!summary.lead_ms.degenerate);
+    assert_eq!(summary.lead_ms.n, 35);
+    assert_eq!(summary.lead_ms.p50, Some(10.0));
+    assert!(!summary.lead_ms_by_topic.v2_sync.degenerate);
+    assert_eq!(summary.lead_ms_by_topic.v2_sync.n, 35);
+    assert!(summary.lead_ms_by_topic.v3_swap.degenerate);
+}
+

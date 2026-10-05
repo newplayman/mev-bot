@@ -178,9 +178,9 @@ pub fn parse_feed_frame(
                             for (idx, raw_tx) in tx_slices.into_iter().enumerate() {
                                 let tx_hash = if idx < decode_res.tx_hashes.len() {
                                     decode_hex_exact::<32>(&decode_res.tx_hashes[idx])
-                                        .unwrap_or_else(|_| rh_fastpath::seq_feed::keccak256(raw_tx))
+                                        .unwrap_or([0u8; 32])
                                 } else {
-                                    rh_fastpath::seq_feed::keccak256(raw_tx)
+                                    [0u8; 32]
                                 };
 
                                 let fields = match parse_raw_signed_tx(raw_tx) {

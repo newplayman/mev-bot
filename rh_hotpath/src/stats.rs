@@ -489,7 +489,6 @@ pub struct LiveCounters {
 
 impl Default for LiveCounters {
     fn default() -> Self {
-        const INIT_ATOMIC: AtomicU64 = AtomicU64::new(0);
         Self {
             node_logs: Arc::new(AtomicU64::new(0)),
             node_frames: Arc::new(AtomicU64::new(0)),
@@ -505,7 +504,7 @@ impl Default for LiveCounters {
             node_sub_acked: Arc::new(AtomicBool::new(false)),
             feed_txs: Arc::new(AtomicU64::new(0)),
             feed_decode_errors: Arc::new(AtomicU64::new(0)),
-            feed_unsupported_kinds: Arc::new([INIT_ATOMIC; 256]),
+            feed_unsupported_kinds: Arc::new(std::array::from_fn(|_| AtomicU64::new(0))),
         }
     }
 }

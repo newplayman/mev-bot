@@ -14,13 +14,45 @@ fn test_fixture_seqfeed_extraction() {
     assert_eq!(lines.len(), 3, "expected 3 fixture lines");
 
     let expected_seqs = [72896474, 72896475, 72896476];
+    let expected_json_path = manifest_dir.join("tests/fixtures/expected_feed_tx_hashes.json");
+    let expected_raw = fs::read_to_string(&expected_json_path).expect("expected json exists");
+    let expected_data: serde_json::Value = serde_json::from_str(&expected_raw).expect("valid expected json");
+
     for (i, line) in lines.iter().enumerate() {
         let res = parse_feed_frame(line, 1000 + i as u64, 2000 + i as u64).expect("must parse");
         match res {
-            FeedParseResult::Messages(msgs) => {
-                assert!(!msgs.is_empty());
-                assert_eq!(msgs[0].seq, expected_seqs[i]);
-                assert_eq!(msgs[0].n_msgs_in_frame, 1);
+            FeedParseResult::Messages(decoded) => {
+                assert!(!decoded.msg_events.is_empty());
+                assert_eq!(decoded.msg_events[0].seq, expected_seqs[i]);
+                assert_eq!(decoded.msg_events[0].n_msgs_in_frame, 1);
+                assert_eq!(decoded.decode_errors, 0, "no decode errors expected on real fixture");
+
+                let exp_txs = expected_data[i]["messages"][0]["tx_hashes"]
+                    .as_array()
+                    .expect("tx_hashes array");
+                assert_eq!(
+                    decoded.tx_events.len(),
+                    exp_txs.len(),
+                    "tx count mismatch on line {}",
+                    i
+                );
+
+                for (tx_idx, tx) in decoded.tx_events.iter().enumerate() {
+                    assert_eq!(tx.seq, expected_seqs[i]);
+                    assert_eq!(tx.idx_in_block, tx_idx);
+                    assert_eq!(tx.recv_ns, 1000 + i as u64);
+                    let exp_hash = exp_txs[tx_idx].as_str().unwrap();
+                    let act_hash = encode_hex_prefixed(&tx.tx_hash);
+                    assert_eq!(act_hash, exp_hash, "tx_hash mismatch at line {} tx {}", i, tx_idx);
+
+                    // Verify parsed fields are sane
+                    if let Some(sel) = tx.selector {
+                        assert_eq!(sel.len(), 4);
+                    }
+                    if let Some(to) = tx.to {
+                        assert_eq!(to.len(), 20);
+                    }
+                }
             }
             FeedParseResult::Other => panic!("expected Messages for line {}", i),
         }
@@ -299,3 +331,75 @@ fn test_decompression_microbenchmark_real_captured_feed_frame() {
         p50_ns
     );
 }
+
+#[test]
+fn test_feed_decode_microbenchmark_real_captured_feed_frame() {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let fixture_path = manifest_dir.join("tests/fixtures/feed_frames.jsonl");
+    let content = fs::read_to_string(&fixture_path).expect("fixture file exists");
+    let line1 = content.lines().next().expect("has first line");
+
+    // Warmup
+    for _ in 0..100 {
+        let res = parse_feed_frame(line1, 1000, 2000).unwrap();
+        match res {
+            FeedParseResult::Messages(decoded) => {
+                assert_eq!(decoded.tx_events.len(), 5);
+            }
+            _ => panic!("expected Messages"),
+        }
+    }
+
+    // Benchmark 2000 iterations
+    let iterations = 2000usize;
+    let mut latencies_ns = Vec::with_capacity(iterations);
+    for _ in 0..iterations {
+        let t0 = std::time::Instant::now();
+        let res = parse_feed_frame(line1, 1000, 2000).unwrap();
+        let elapsed_ns = t0.elapsed().as_nanos() as u64;
+        latencies_ns.push(elapsed_ns);
+        match res {
+            FeedParseResult::Messages(decoded) => {
+                assert_eq!(decoded.tx_events.len(), 5);
+            }
+            _ => panic!("expected Messages"),
+        }
+    }
+
+    latencies_ns.sort_unstable();
+    let min_ns = latencies_ns[0];
+    let p50_ns = latencies_ns[iterations / 2];
+    let p90_ns = latencies_ns[(iterations as f64 * 0.90) as usize];
+    let p99_ns = latencies_ns[(iterations as f64 * 0.99) as usize];
+    let max_ns = latencies_ns[iterations - 1];
+    let mean_ns = latencies_ns.iter().sum::<u64>() as f64 / iterations as f64;
+
+    println!(
+        "\n=== FEED FRAME DECODE (JSON+BASE64+NITRO+RLP) MICROBENCHMARK ===\n\
+         Frame bytes:  {}\n\
+         Txs decoded:  5\n\
+         Iterations:   {}\n\
+         Min:          {} ns ({:.2} us)\n\
+         p50:          {} ns ({:.2} us)\n\
+         p90:          {} ns ({:.2} us)\n\
+         p99:          {} ns ({:.2} us)\n\
+         Max:          {} ns ({:.2} us)\n\
+         Mean:         {:.1} ns ({:.2} us)\n\
+         ==================================================================",
+        line1.len(), iterations,
+        min_ns, min_ns as f64 / 1000.0,
+        p50_ns, p50_ns as f64 / 1000.0,
+        p90_ns, p90_ns as f64 / 1000.0,
+        p99_ns, p99_ns as f64 / 1000.0,
+        max_ns, max_ns as f64 / 1000.0,
+        mean_ns, mean_ns / 1000.0
+    );
+
+    assert!(p50_ns > 0, "p50 must be > 0");
+    assert!(
+        p50_ns < 5_000_000,
+        "p50 feed decode in debug mode should be reasonably bounded under 5ms (got {} ns)",
+        p50_ns
+    );
+}
+
