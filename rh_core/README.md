@@ -63,3 +63,8 @@ cargo clippy --all-targets -- -D warnings
 
 1. **极端异常 tick 的解码**：对于非标准 ABI 或畸形日志，若 32 字节 tick 字段包含超出 `int24` 范围且超过 32 位有符号整数边界的数据，解码将按低 32 位有符号数读取。在合规的 Uniswap V3/V4 协议中（tick ∈ [-887272, 887272]），该行为是严格安全的。
 2. **浮点运算架构依赖**：浮点比特一致性依赖于标准 IEEE 754 双精度行为及平台底层 libm `pow` 实现。在 macOS arm64 与 Linux x86_64 上已验证一致。
+
+## Acceptance note (main brain, 2026-10-05)
+- Target platform is Linux x86_64 (node host). Python's float `**` goes through the platform libm `pow`, so `detect.json` generated on macOS arm64 differs from the one generated on Linux; `v2_math.json` and `amm_state.json` are identical on both.
+- Authoritative differential run = on the node host: `~/rh/live_venv_cc/bin/python rh_core/tools/gen_vectors.py` then `cargo test --release` → v2_math 20000/20000, detect 20000/20000, amm_state 215/215 sequences (1177/1177 logs) on 2026-10-05.
+- Note: the crate `include_str!`s `config/v2_fee_table.toml` from the repo root, so builds need the repo's `config/` directory.
