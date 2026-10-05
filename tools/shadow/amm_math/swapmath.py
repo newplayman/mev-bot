@@ -24,6 +24,10 @@ Q96 = 1 << 96
 
 
 def get_amount0_delta(sqrt_ratio_a: int, sqrt_ratio_b: int, liquidity: int, round_up: bool) -> int:
+    from tools.shadow.fastpath import is_rust_fastpath_enabled
+    if is_rust_fastpath_enabled():
+        import rh_fastpath
+        return rh_fastpath.get_amount0_delta(sqrt_ratio_a, sqrt_ratio_b, liquidity, round_up)
     if sqrt_ratio_a > sqrt_ratio_b:
         sqrt_ratio_a, sqrt_ratio_b = sqrt_ratio_b, sqrt_ratio_a
     if sqrt_ratio_a <= 0:
@@ -38,6 +42,10 @@ def get_amount0_delta(sqrt_ratio_a: int, sqrt_ratio_b: int, liquidity: int, roun
 
 
 def get_amount1_delta(sqrt_ratio_a: int, sqrt_ratio_b: int, liquidity: int, round_up: bool) -> int:
+    from tools.shadow.fastpath import is_rust_fastpath_enabled
+    if is_rust_fastpath_enabled():
+        import rh_fastpath
+        return rh_fastpath.get_amount1_delta(sqrt_ratio_a, sqrt_ratio_b, liquidity, round_up)
     if sqrt_ratio_a > sqrt_ratio_b:
         sqrt_ratio_a, sqrt_ratio_b = sqrt_ratio_b, sqrt_ratio_a
     diff = sqrt_ratio_b - sqrt_ratio_a
@@ -47,6 +55,10 @@ def get_amount1_delta(sqrt_ratio_a: int, sqrt_ratio_b: int, liquidity: int, roun
 
 
 def get_next_sqrt_price_from_input(sqrt_price: int, liquidity: int, amount_in: int, zero_for_one: bool) -> int:
+    from tools.shadow.fastpath import is_rust_fastpath_enabled
+    if is_rust_fastpath_enabled():
+        import rh_fastpath
+        return rh_fastpath.get_next_sqrt_price_from_input(sqrt_price, liquidity, amount_in, zero_for_one)
     if sqrt_price <= 0 or liquidity <= 0:
         return sqrt_price
     if zero_for_one:
@@ -62,6 +74,10 @@ def get_next_sqrt_price_from_output(sqrt_price: int, liquidity: int, amount_out:
     """SqrtPriceMath.getNextSqrtPriceFromOutput -- exact-output direction,
     provided for vector-test completeness; not used by the exact-input
     two-leg quoter (see module docstring)."""
+    from tools.shadow.fastpath import is_rust_fastpath_enabled
+    if is_rust_fastpath_enabled():
+        import rh_fastpath
+        return rh_fastpath.get_next_sqrt_price_from_output(sqrt_price, liquidity, amount_out, zero_for_one)
     if sqrt_price <= 0 or liquidity <= 0:
         return sqrt_price
     if zero_for_one:
@@ -95,6 +111,12 @@ def compute_swap_step(
 
     Returns (sqrt_price_next, amount_in_used, amount_out, fee_amount).
     """
+    from tools.shadow.fastpath import is_rust_fastpath_enabled
+    if is_rust_fastpath_enabled():
+        import rh_fastpath
+        return rh_fastpath.compute_swap_step(
+            sqrt_price_current, sqrt_price_target, liquidity, amount_remaining, fee_pips, zero_for_one
+        )
     amount_remaining_less_fee = (amount_remaining * (1_000_000 - fee_pips)) // 1_000_000
 
     if zero_for_one:
