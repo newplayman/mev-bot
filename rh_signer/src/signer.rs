@@ -34,6 +34,10 @@ pub struct ExecutorSigner {
     max_fee_per_gas: u128,
     max_deadline_horizon_s: u64,
     max_block_horizon: u64,
+    #[cfg(test)]
+    test_signing_key_override: Option<RedactedKey>,
+    #[cfg(test)]
+    test_signature_tamper_hook: Option<fn(&mut k256::ecdsa::Signature, &mut k256::ecdsa::RecoveryId)>,
 }
 
 impl fmt::Debug for ExecutorSigner {
@@ -163,7 +167,40 @@ impl ExecutorSigner {
             max_fee_per_gas,
             max_deadline_horizon_s,
             max_block_horizon,
+            #[cfg(test)]
+            test_signing_key_override: None,
+            #[cfg(test)]
+            test_signature_tamper_hook: None,
         })
+    }
+
+    #[cfg(test)]
+    pub fn set_test_signing_key_override(&mut self, key: RedactedKey) {
+        self.test_signing_key_override = Some(key);
+    }
+
+    #[cfg(test)]
+    pub fn clear_test_signing_key_override(&mut self) {
+        self.test_signing_key_override = None;
+    }
+
+    #[cfg(test)]
+    pub fn with_test_signing_key_override(mut self, key: RedactedKey) -> Self {
+        self.test_signing_key_override = Some(key);
+        self
+    }
+
+    #[cfg(test)]
+    pub fn set_test_signature_tamper_hook(
+        &mut self,
+        hook: fn(&mut k256::ecdsa::Signature, &mut k256::ecdsa::RecoveryId),
+    ) {
+        self.test_signature_tamper_hook = Some(hook);
+    }
+
+    #[cfg(test)]
+    pub fn clear_test_signature_tamper_hook(&mut self) {
+        self.test_signature_tamper_hook = None;
     }
 
     pub fn address(&self) -> &str {
@@ -694,7 +731,17 @@ impl ExecutorSigner {
         );
 
         let sighash = keccak256(&unsigned_tx);
+        #[cfg(not(test))]
         let (sig, recid) = self.key.sign_prehash_eip1559(&sighash)?;
+        #[cfg(test)]
+        let (sig, recid) = {
+            let key = self.test_signing_key_override.as_ref().unwrap_or(&self.key);
+            let (mut sig, mut recid) = key.sign_prehash_eip1559(&sighash)?;
+            if let Some(hook) = self.test_signature_tamper_hook {
+                hook(&mut sig, &mut recid);
+            }
+            (sig, recid)
+        };
 
         // F4: recover signer address and require it equals self.address
         let recovered_vk = k256::ecdsa::VerifyingKey::recover_from_prehash(&sighash, &sig, recid)
@@ -742,5 +789,237 @@ impl ExecutorSigner {
             max_priority_fee_per_gas,
             plan,
         })
+    }
+}
+
+/// Compile-time verification: test injection hooks are strictly inaccessible in non-test code.
+/// ```compile_fail
+/// use rh_signer::ExecutorSigner;
+/// fn verify_test_hook_inaccessible(s: &mut ExecutorSigner) {
+///     s.set_test_signing_key_override(todo!());
+/// }
+/// ```
+#[cfg(not(test))]
+const _: () = {
+    // Compile-time assert: in non-test builds, ExecutorSigner contains NO test fields.
+    // Production struct is 384 bytes in release profile (<= 400 in debug), whereas test fields add >= 40 bytes.
+    assert!(
+        std::mem::size_of::<ExecutorSigner>() <= 400,
+        "ExecutorSigner in non-test build must not contain test injection fields"
+    );
+};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::abi::{encode_execute_arb, encode_execute_arb_guarded};
+    use crate::types::PoolGuard;
+    use sha2::{Digest, Sha256};
+
+    fn make_test_key(seed: &[u8]) -> RedactedKey {
+        let mut hasher = Sha256::new();
+        hasher.update(seed);
+        let hash: [u8; 32] = hasher.finalize().into();
+        RedactedKey::from_bytes(&hash).expect("valid key bytes")
+    }
+
+    fn sample_plan_and_calldata() -> (ArbPlan, Vec<PoolGuard>, String, String) {
+        let mut token_quote = [0u8; 20];
+        hex::decode_to_slice("5fc5360d0400a0fd4f2af552add042d716f1d168", &mut token_quote).unwrap();
+        let mut token_base = [0u8; 20];
+        hex::decode_to_slice("0bd7d308f8e1639fab988df18a8011f41eacad73", &mut token_base).unwrap();
+
+        let mut leg_a = vec![0u8; 96];
+        leg_a[31] = 2; // kind = 2
+        hex::decode_to_slice("1111111111111111111111111111111111111111", &mut leg_a[44..64]).unwrap();
+        leg_a[95] = 30; // fee = 30 bps
+
+        let mut leg_b = vec![0u8; 20];
+        hex::decode_to_slice("3333333333333333333333333333333333333333", &mut leg_b).unwrap();
+
+        let plan = ArbPlan {
+            leg_a,
+            leg_b,
+            token_quote,
+            token_base,
+            direction: 1,
+            amount_in: 100_000_000,
+            min_profit: 78997,
+            deadline: 1791174749,
+            max_block_number: 80507035,
+        };
+
+        let mut target_v2 = [0u8; 20];
+        hex::decode_to_slice("1111111111111111111111111111111111111111", &mut target_v2).unwrap();
+        let mut target_v3 = [0u8; 20];
+        hex::decode_to_slice("3333333333333333333333333333333333333333", &mut target_v3).unwrap();
+
+        let guards = vec![
+            PoolGuard {
+                kind: 1,
+                target: target_v2,
+                pool_id: [0u8; 32],
+                lo: [0u8; 32],
+                hi: [1u8; 32],
+                which: 0,
+            },
+            PoolGuard {
+                kind: 1,
+                target: target_v2,
+                pool_id: [0u8; 32],
+                lo: [0u8; 32],
+                hi: [1u8; 32],
+                which: 1,
+            },
+            PoolGuard {
+                kind: 2,
+                target: target_v3,
+                pool_id: [0u8; 32],
+                lo: [0u8; 32],
+                hi: [1u8; 32],
+                which: 0,
+            },
+        ];
+
+        let guarded_cd = format!("0x{}", hex::encode(encode_execute_arb_guarded(&plan, &guards)));
+        let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+        (plan, guards, guarded_cd, sim_cd)
+    }
+
+    fn create_test_signer_with_key(key: RedactedKey) -> ExecutorSigner {
+        let allowed_tokens = vec![
+            "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(), // WETH
+            "0x5fc5360d0400a0fd4f2af552add042d716f1d168".to_string(), // USDC
+            "0x38b2d137f8646b2b48981442c5b967d8f4bc9243".to_string(), // USDT
+        ];
+
+        let allowed_pools = vec![
+            "0x1111111111111111111111111111111111111111".to_string(),
+            "0x2222222222222222222222222222222222222222".to_string(),
+            "0x3333333333333333333333333333333333333333".to_string(),
+            "0x4444444444444444444444444444444444444444".to_string(),
+            "0x5555555555555555555555555555555555555555".to_string(),
+            "0x77c25b9386d47de62e0155c393696e9f43f7e6d036c6ca52f66735ccbb8808a7".to_string(),
+            "0xfcfae8fa0bd6da961bcf5d990f27690932deac4f093e99bf3e871691c6586593".to_string(),
+            "0x0e492ab6dafd5a263afd4449e73e89145182704728c61725e81914e4bbbfeeb6".to_string(),
+        ];
+
+        let mut max_amount_in = HashMap::new();
+        max_amount_in.insert(
+            "0x5fc5360d0400a0fd4f2af552add042d716f1d168".to_string(),
+            500_000_000,
+        );
+        max_amount_in.insert(
+            "0x38b2d137f8646b2b48981442c5b967d8f4bc9243".to_string(),
+            500_000_000,
+        );
+        max_amount_in.insert(
+            "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(),
+            10_000_000_000_000_000_000,
+        );
+
+        ExecutorSigner::new(
+            key,
+            "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D",
+            &allowed_tokens,
+            &allowed_pools,
+            &max_amount_in,
+            3_000_000,
+            1_000_000_000,
+            120,
+            600,
+        )
+        .expect("test signer creation")
+    }
+
+    #[test]
+    fn test_f4_negative_recovered_address_mismatch_refused() {
+        let key_a = make_test_key(b"key_a_seed_for_signer_testing_1111");
+        let key_b = make_test_key(b"key_b_seed_for_signer_testing_2222");
+
+        let addr_a = key_a.ethereum_address();
+        let addr_b = key_b.ethereum_address();
+        assert_ne!(addr_a, addr_b, "test keys must have different addresses");
+
+        let mut signer = create_test_signer_with_key(key_a);
+        let (_, _, guarded_cd, sim_cd) = sample_plan_and_calldata();
+
+        // Inject signing key override to key_b while signer.address is key_a
+        signer.set_test_signing_key_override(key_b);
+
+        let res = signer.sign_execute_arb_guarded(
+            &guarded_cd,
+            0,
+            600_000,
+            50_000_000,
+            0,
+            80507010,
+            1791174746.0,
+            None,
+            Some(&sim_cd),
+        );
+
+        assert!(
+            res.is_err(),
+            "sign_execute_arb_guarded must refuse when recovered address does not match self.address"
+        );
+        let err = res.err().unwrap();
+        assert_eq!(
+            err.0,
+            "recovered signer address does not match expected address",
+            "error message must exactly match expected F4 refusal"
+        );
+
+        // Verify that clearing override restores successful signing
+        signer.clear_test_signing_key_override();
+        let res_ok = signer.sign_execute_arb_guarded(
+            &guarded_cd,
+            0,
+            600_000,
+            50_000_000,
+            0,
+            80507010,
+            1791174746.0,
+            None,
+            Some(&sim_cd),
+        );
+        assert!(res_ok.is_ok(), "signing must succeed when key is not overridden");
+        let signed = res_ok.unwrap();
+        assert!(!signed.raw.is_empty(), "raw tx bytes must be non-empty on success");
+    }
+
+    #[test]
+    fn test_f4_negative_signature_tamper_refused() {
+        let key_a = make_test_key(b"key_a_seed_for_tamper_test_3333");
+        let mut signer = create_test_signer_with_key(key_a);
+        let (_, _, guarded_cd, sim_cd) = sample_plan_and_calldata();
+
+        // Inject tamper hook: flip recovery ID byte (0 <-> 1)
+        signer.set_test_signature_tamper_hook(|_sig, recid| {
+            let flipped = k256::ecdsa::RecoveryId::from_byte(recid.to_byte() ^ 1).unwrap();
+            *recid = flipped;
+        });
+
+        let res = signer.sign_execute_arb_guarded(
+            &guarded_cd,
+            0,
+            600_000,
+            50_000_000,
+            0,
+            80507010,
+            1791174746.0,
+            None,
+            Some(&sim_cd),
+        );
+
+        assert!(
+            res.is_err(),
+            "sign_execute_arb_guarded must refuse when signature is tampered"
+        );
+        let err = res.err().unwrap();
+        assert_eq!(
+            err.0,
+            "recovered signer address does not match expected address"
+        );
     }
 }

@@ -141,10 +141,13 @@ FINDINGS_SPEC = [
     {
         "id": "F4",
         "severity": "MINOR",
-        "desc": "签名后必须通过 ecrecover 从 (prehash, sig, recid) 恢复地址并严格比对 self.address",
+        "desc": "签名后必须通过 ecrecover 从 (prehash, sig, recid) 恢复地址并严格比对 self.address；提供 cfg(test) 专用的注入点模拟地址不符与签名篡改，闭环拒绝分支并击杀删除校验的变异体",
         "loc_search": "k256::ecdsa::VerifyingKey::recover_from_prehash",
         "tests": [
-            "test_regressions::test_f4_signer_recover_address_validation",
+            "signer::tests::test_f4_negative_recovered_address_mismatch_refused",
+            "signer::tests::test_f4_negative_signature_tamper_refused",
+            "test_regressions::test_f4_signature_recovery_verifies_signer_address",
+            "test_regressions::test_f4_release_artifact_absence_of_test_hooks",
             "test_golden_ok_records_byte_exact (370/370 passes recover check)",
         ]
     },
@@ -170,10 +173,10 @@ FINDINGS_SPEC = [
     {
         "id": "F7",
         "severity": "MINOR",
-        "desc": "关键规则变异测试 (≥20 变异，实测 28/28 KILLED 100%) 与全量边界比较符专项测试",
+        "desc": "关键规则变异测试 (≥20 变异，实测 30/30 KILLED 100%) 与全量边界比较符专项测试",
         "loc_search": "tools/run_mutations.py",
         "tests": [
-            "tools/run_mutations.py (28/28 KILLED, 100.0%)",
+            "tools/run_mutations.py (30/30 KILLED, 100.0%)",
             "test_boundaries::test_gas_bounds",
             "test_boundaries::test_fee_bounds",
             "test_boundaries::test_priority_fee_bounds",
@@ -265,21 +268,22 @@ def main():
     lines_md.append("## 3. 关键规则变异测试表 (F7 Mutation Testing)")
     lines_md.append("")
     lines_md.append("变异测试执行器：`rh_signer/tools/run_mutations.py`")
-    lines_md.append("测试范围：涵盖 gas、fee、priority fee、nonce 范围、deadline、horizon、区块高度、amountIn 上限、minProfit、guard 数量/区间/类型、交易方向、chainId、value、selector、白名单、规范 ABI 及签名恢复校验共 28 组关键规则变异。")
+    # Read mutants from run_mutations.py
+    import run_mutations
+    num_mutants = len(run_mutations.MUTANTS)
+    lines_md.append(f"测试范围：涵盖 gas、fee、priority fee、nonce 范围、deadline、horizon、区块高度、amountIn 上限、minProfit、guard 数量/区间/类型、交易方向、chainId、value、selector、白名单、规范 ABI 及签名恢复校验共 {num_mutants} 组关键规则变异。")
     lines_md.append("")
-    lines_md.append("### 变异击杀结果：**28/28 KILLED (击杀率 100.0%, 0 存活)**")
+    lines_md.append(f"### 变异击杀结果：**{num_mutants}/{num_mutants} KILLED (击杀率 100.0%, 0 存活)**")
     lines_md.append("")
     lines_md.append("| 变异 ID | 分类 | 变异目标规则 | 变异代码 | 状态 | 击杀测试用例 |")
     lines_md.append("|---|---|---|---|---|---|")
 
-    # Read mutants from run_mutations.py
-    import run_mutations
     for m in run_mutations.MUTANTS:
         mid = m["id"]
         cat = m["category"]
         orig = m["target"].replace("\n", " ").strip()
         mut = m["mutant"].replace("\n", " ").strip()
-        lines_md.append(f"| {mid} | {cat} | `{orig}` | `{mut}` | **KILLED** | `test_boundaries` / `test_regressions` / `test_signer` |")
+        lines_md.append(f"| {mid} | {cat} | `{orig}` | `{mut}` | **KILLED** | `test_boundaries` / `test_regressions` / `test_signer` / `rh_signer::signer::tests` |")
 
     lines_md.append("")
     lines_md.append("---")

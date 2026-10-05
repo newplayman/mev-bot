@@ -266,6 +266,37 @@ fn test_f4_signature_recovery_verifies_signer_address() {
     assert!(!signed.raw.is_empty());
 }
 
+#[test]
+fn test_f4_release_artifact_absence_of_test_hooks() {
+    let output = std::process::Command::new("cargo")
+        .args(["build", "--release"])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .expect("cargo build --release must succeed");
+    assert!(output.status.success(), "cargo build --release failed");
+
+    let rlib = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target/release/librh_signer.rlib");
+    assert!(rlib.exists(), "target/release/librh_signer.rlib must exist");
+
+    let rlib_bytes = std::fs::read(&rlib).expect("read rlib bytes");
+    let forbidden_names = [
+        "test_signing_key_override",
+        "test_signature_tamper_hook",
+        "set_test_signing_key_override",
+        "set_test_signature_tamper_hook",
+        "with_test_signing_key_override",
+    ];
+
+    for name in forbidden_names {
+        assert!(
+            !rlib_bytes.windows(name.len()).any(|w| w == name.as_bytes()),
+            "Release artifact must NOT contain symbol or string '{}'",
+            name
+        );
+    }
+}
+
 // ===========================================================================
 // F5: Executor address must be given in EIP-55 checksum form at construction
 // ===========================================================================

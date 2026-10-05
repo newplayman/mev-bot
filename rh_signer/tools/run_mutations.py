@@ -238,12 +238,29 @@ MUTANTS = [
         "mutant": "format!(\"0x{}\", hex::encode(&canon_guarded)).to_lowercase()\n            == calldata_hex.to_lowercase()",
         "desc": "Inverted check: rejects canonical guarded calldata",
     },
+    {
+        "id": "MUT-29",
+        "file": "src/signer.rs",
+        "category": "recovered signer address check deleted",
+        "target": "if recovered_addr != self.key.ethereum_address() {\n            return Err(SignRefused(\"recovered signer address does not match expected address\".into()));\n        }",
+        "mutant": "// check deleted",
+        "desc": "Deleted check: omits post-sign recovered address comparison entirely",
+    },
+    {
+        "id": "MUT-30",
+        "file": "src/signer.rs",
+        "category": "recovered signer address block deleted",
+        "target": "let recovered_vk = k256::ecdsa::VerifyingKey::recover_from_prehash(&sighash, &sig, recid)\n            .map_err(|_| SignRefused(\"recovered signer address does not match expected address\".into()))?;\n        let encoded_point = recovered_vk.to_encoded_point(false);\n        let pub_bytes = encoded_point.as_bytes().get(1..).ok_or_else(|| {\n            SignRefused(\"recovered signer address does not match expected address\".into())\n        })?;\n        let pub_hash = keccak256(pub_bytes);\n        let recovered_addr: [u8; 20] = pub_hash.get(12..32)\n            .and_then(|s| s.try_into().ok())\n            .ok_or_else(|| SignRefused(\"recovered signer address does not match expected address\".into()))?;\n        if recovered_addr != self.key.ethereum_address() {\n            return Err(SignRefused(\"recovered signer address does not match expected address\".into()));\n        }",
+        "mutant": "// entire recovery block deleted",
+        "desc": "Deleted block: omits signature recovery and address verification entirely",
+    },
 ]
 
 def run_tests():
     # Runs the test suite against the current tree
     cmd = [
         "cargo", "test", "--release",
+        "--lib",
         "--test", "test_boundaries",
         "--test", "test_regressions",
         "--test", "test_signer",
@@ -340,8 +357,8 @@ def main():
         "|:---|:---|:---|:---|:---|:---|",
     ]
     for r in results:
-        orig = f"`{r['target']}`"
-        mut = f"`{r['mutant']}`"
+        orig = f"`{r['target'].replace(chr(10), ' ').strip()}`"
+        mut = f"`{r['mutant'].replace(chr(10), ' ').strip()}`"
         md_lines.append(f"| {r['id']} | {r['category']} | {orig} | {mut} | **{r['status']}** | {r['killing_test']} |")
 
     table_md = "\n".join(md_lines)
