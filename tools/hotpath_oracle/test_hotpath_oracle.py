@@ -18,8 +18,9 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict, List, Optional
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -458,10 +459,20 @@ def make_mock_logs_for_blocks(start_block: int = 998) -> Dict[int, List[Dict[str
 class FakeNitroNode:
     """Mock Nitro full node that advances head over time and rejects reads older than head - 128."""
 
-    def __init__(self, start_head: int = 1000, window_size: int = 128, advance_step: int = 1, logs_start_block: Optional[int] = None):
+    def __init__(
+        self,
+        start_head: int = 1000,
+        window_size: int = 128,
+        advance_step: int = 1,
+        logs_start_block: Optional[int] = None,
+        per_request_latency: float = 0.0,
+        latency_fn: Optional[Callable[[Dict[str, Any]], float]] = None,
+    ):
         self.head = start_head
         self.window_size = window_size
         self.advance_step = advance_step
+        self.per_request_latency = per_request_latency
+        self.latency_fn = latency_fn
         self.calls: List[Dict[str, Any]] = []
         eff_start = logs_start_block if logs_start_block is not None else (start_head - 1)
         self.logs_by_block = make_mock_logs_for_blocks(start_block=eff_start)
@@ -481,6 +492,7 @@ class FakeNitroNode:
             ticks={-60: (10**18, 10**18), 60: (10**18, -10**18)},
             liquidity=10**18,
         )
+        self.default_v3 = v3
         self.chain = ChainModel(
             v3={"0x4444444444444444444444444444444444444444": v3},
             v4={v4.pool_id: v4},
@@ -491,11 +503,18 @@ class FakeNitroNode:
             sel = "0x" + cd[:4].hex()
             if sel == "0xddca3f43":  # fee()
                 return True, _w(3000)
+            if to.lower() not in self.chain.v3:
+                self.chain.v3[to.lower()] = self.default_v3
             return orig_v3_field(to, cd)
 
         self.chain._v3_field = mocked_v3_field
 
     def handle_request(self, body: Dict[str, Any]) -> Dict[str, Any]:
+        lat = self.per_request_latency
+        if self.latency_fn is not None:
+            lat = self.latency_fn(body)
+        if lat > 0:
+            time.sleep(lat)
         req_id = body.get("id", 1)
         method = body.get("method")
         params = body.get("params", [])
@@ -1144,6 +1163,238 @@ def test_oracle_market_refs_refresh_cadence_and_tape_replay(tmp_path: Path) -> N
     sha_follow = hashlib.sha256(out_follow.read_bytes()).hexdigest()
     sha_replay = hashlib.sha256(out_replay.read_bytes()).hexdigest()
     assert sha_follow == sha_replay, f"Cadence test tape mismatch: {sha_follow} != {sha_replay}"
+
+
+def test_oracle_concurrent_pinned_bootstrap_latency_determinism_and_replay_sha256(tmp_path: Path) -> None:
+    """P1-B6: Verifies that concurrent pinned bootstrap finishes faster with a bounded worker pool
+    under per-request latency, tape order is strictly deterministic (sorted by pool key) even under
+    network completion jitter, and follow vs replay produces byte-identical files including the final summary."""
+    # 1. Create a multi-pool watchlist (20 pools)
+    weth = "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+    usdc = "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326"
+    pools_dict: Dict[str, Any] = {}
+    addrs_list: List[str] = []
+
+    # Pricing reference pool
+    pricing_pool = "0x9999999999999999999999999999999999999999"
+    pools_dict[pricing_pool] = {
+        "pool": pricing_pool,
+        "token0": weth,
+        "token1": usdc,
+        "fee": 500,
+        "tickSpacing": 10,
+        "factory": "0x1f98431c8ad98523631ae4a59f267346ea31f984",
+        "is_v3": True,
+        "venue": "uniswap_v3",
+        "status": "RESOLVED",
+    }
+    addrs_list.append(pricing_pool)
+
+    # 19 additional pools sharing (weth, usdc) token pair so they enter pair_index
+    for i in range(1, 20):
+        p_addr = f"0x{i:02x}" + "a" * 38
+        pools_dict[p_addr] = {
+            "pool": p_addr,
+            "token0": weth,
+            "token1": usdc,
+            "fee": 3000 + i,
+            "tickSpacing": 60,
+            "factory": "0x1f98431c8ad98523631ae4a59f267346ea31f984",
+            "is_v3": True,
+            "venue": "uniswap_v3",
+            "status": "RESOLVED",
+        }
+        addrs_list.append(p_addr)
+
+    reg_file = tmp_path / "pool_registry_multi.json"
+    reg_file.write_text(json.dumps({"pools": pools_dict}), encoding="utf-8")
+    liq_file = tmp_path / "liquidity_state_multi.json"
+    liq_file.write_text(json.dumps({"pool_usd_volume": {p: 100000.0 for p in addrs_list}}), encoding="utf-8")
+    addrs_file = tmp_path / "addresses_multi.json"
+    addrs_file.write_text(json.dumps(addrs_list), encoding="utf-8")
+
+    # Latency: 8ms per RPC request
+    per_req_latency = 0.008
+
+    # Test A: Measure serial bootstrap duration (concurrency=1)
+    fake_node_serial = FakeNitroNode(start_head=1000, advance_step=0, per_request_latency=per_req_latency)
+    out_serial = tmp_path / "out_serial.jsonl.gz"
+    corpus_serial = tmp_path / "corpus_serial.jsonl.gz"
+
+    def mock_urlopen_serial(req: Any, timeout: float = 10.0) -> Any:
+        body = json.loads(req.data.decode("utf-8"))
+        resp_obj = fake_node_serial.handle_request(body)
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps(resp_obj).encode("utf-8")
+        mock_resp.__enter__.return_value = mock_resp
+        return mock_resp
+
+    serial_args = [
+        "--follow",
+        "--rpc-url", "http://127.0.0.1:8547",
+        "--minutes", "0.01",
+        "--max-blocks", "1",
+        "--poll-interval-ms", "10",
+        "--addresses-file", str(addrs_file),
+        "--corpus-out", str(corpus_serial),
+        "--out", str(out_serial),
+        "--registry-file", str(reg_file),
+        "--liquidity-state-file", str(liq_file),
+        "--tax-cache-file", str(FIXTURES_DIR / "tax_cache.json"),
+        "--pair-persistence-file", str(FIXTURES_DIR / "pair_persistence.json"),
+        "--bootstrap-concurrency", "1",
+        "--eth-price-usd", "2500.0",
+    ]
+
+    t0_serial = time.perf_counter()
+    with patch("urllib.request.urlopen", side_effect=mock_urlopen_serial):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(serial_args))
+    t_serial = time.perf_counter() - t0_serial
+
+    # Test B: Measure concurrent bootstrap duration (concurrency=16) with intentional response latency jitter
+    # Create latency fn that inverts completion order based on pool address
+    sorted_addrs = sorted([a.lower() for a in addrs_list])
+    # Map each address to an inverse latency: smallest address gets largest delay
+    addr_delay_map = {addr: (len(sorted_addrs) - idx) * 0.001 for idx, addr in enumerate(sorted_addrs)}
+
+    def jittered_latency_fn(body: Dict[str, Any]) -> float:
+        method = body.get("method")
+        if method == "eth_call":
+            params = body.get("params", [])
+            if params and isinstance(params[0], dict):
+                to_addr = params[0].get("to", "").lower()
+                data_hex = params[0].get("data", "").lower()
+                for addr, delay in addr_delay_map.items():
+                    if to_addr == addr or addr[2:].lower() in data_hex:
+                        return per_req_latency + delay
+        return per_req_latency
+
+    fake_node_concurrent = FakeNitroNode(start_head=1000, advance_step=0, latency_fn=jittered_latency_fn)
+    out_follow = tmp_path / "out_concurrent.jsonl.gz"
+    corpus_out = tmp_path / "corpus_concurrent.jsonl.gz"
+    tape_out = tmp_path / "tape_concurrent.jsonl.gz"
+    out_replay = tmp_path / "out_concurrent_replay.jsonl.gz"
+
+    def mock_urlopen_concurrent(req: Any, timeout: float = 10.0) -> Any:
+        body = json.loads(req.data.decode("utf-8"))
+        resp_obj = fake_node_concurrent.handle_request(body)
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps(resp_obj).encode("utf-8")
+        mock_resp.__enter__.return_value = mock_resp
+        return mock_resp
+
+    concurrent_args = [
+        "--follow",
+        "--rpc-url", "http://127.0.0.1:8547",
+        "--minutes", "0.01",
+        "--max-blocks", "1",
+        "--poll-interval-ms", "10",
+        "--addresses-file", str(addrs_file),
+        "--corpus-out", str(corpus_out),
+        "--tape-out", str(tape_out),
+        "--out", str(out_follow),
+        "--registry-file", str(reg_file),
+        "--liquidity-state-file", str(liq_file),
+        "--tax-cache-file", str(FIXTURES_DIR / "tax_cache.json"),
+        "--pair-persistence-file", str(FIXTURES_DIR / "pair_persistence.json"),
+        "--bootstrap-concurrency", "16",
+        "--eth-price-usd", "2500.0",
+    ]
+
+    t0_concurrent = time.perf_counter()
+    with patch("urllib.request.urlopen", side_effect=mock_urlopen_concurrent):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(concurrent_args))
+    t_total_concurrent = time.perf_counter() - t0_concurrent
+
+    # Read precise pinned bootstrap round time from follow_meta
+    meta_path_serial = Path(f"{out_serial}.follow_meta.json")
+    assert meta_path_serial.exists(), "Serial follow_meta.json not created"
+    meta_serial = json.loads(meta_path_serial.read_text(encoding="utf-8"))
+    t_serial = float(meta_serial["wall_timings"]["bootstrap_duration_s"])
+
+    meta_path_concurrent = Path(f"{out_follow}.follow_meta.json")
+    assert meta_path_concurrent.exists(), "Concurrent follow_meta.json not created"
+    meta_concurrent = json.loads(meta_path_concurrent.read_text(encoding="utf-8"))
+    t_concurrent = float(meta_concurrent["wall_timings"]["bootstrap_duration_s"])
+
+    # Anti-fabrication calculations
+    n_pools = len(addrs_list)
+    diff_s = round(t_serial - t_concurrent, 4)
+    is_degenerate = (t_concurrent <= 0.0001 or n_pools < 5)
+    speedup = round(t_serial / t_concurrent, 2) if not is_degenerate else 0.0
+    verdict = "PASS" if (not is_degenerate and speedup > 1.2 and diff_s > 0) else ("DEGENERATE" if is_degenerate else "FAIL")
+
+    metric_report = (
+        f"[P1-B6 Metrics] n_pools={n_pools} per_request_latency={per_req_latency}s "
+        f"t_serial={t_serial:.4f}s t_concurrent={t_concurrent:.4f}s "
+        f"diff={diff_s:.4f}s speedup={speedup}x verdict={verdict}"
+    )
+    print(metric_report)
+
+    assert not is_degenerate, f"DEGENERATE benchmark: t_concurrent={t_concurrent:.4f}s"
+    assert t_concurrent < t_serial, f"Concurrent bootstrap {t_concurrent:.4f}s not faster than serial {t_serial:.4f}s (diff={diff_s:.4f}s)"
+    assert speedup > 1.2, f"Speedup {speedup}x <= 1.2x"
+
+    # Assert Deterministic Tape Order:
+    # All bootstrap eth_call requests recorded in tape must be sorted by target pool address
+    tape_lines = gzip.decompress(tape_out.read_bytes()).decode("utf-8").splitlines()
+    tape_pool_calls = []
+    for line in tape_lines:
+        entry = json.loads(line)
+        if entry.get("method") == "eth_call" and entry.get("params"):
+            p0 = entry["params"][0]
+            if isinstance(p0, dict):
+                to_addr = p0.get("to", "").lower()
+                data_hex = p0.get("data", "").lower()
+                for p in sorted_addrs:
+                    if (to_addr == p or p[2:].lower() in data_hex) and p not in tape_pool_calls:
+                        tape_pool_calls.append(p)
+                        break
+
+    assert len(tape_pool_calls) == n_pools, f"Expected {n_pools} unique bootstrap pools in tape, got {len(tape_pool_calls)}"
+    assert tape_pool_calls == sorted(tape_pool_calls), (
+        f"Tape order is non-deterministic or not sorted by pool key:\n"
+        f"Actual: {tape_pool_calls}\nExpected: {sorted(tape_pool_calls)}"
+    )
+
+    # Test C: Tape replay full-file byte-identical sha256 including summary line
+    replay_args = [
+        "--corpus", str(corpus_out),
+        "--tape-in", str(tape_out),
+        "--out", str(out_replay),
+        "--registry-file", str(reg_file),
+        "--liquidity-state-file", str(liq_file),
+        "--tax-cache-file", str(FIXTURES_DIR / "tax_cache.json"),
+        "--pair-persistence-file", str(FIXTURES_DIR / "pair_persistence.json"),
+        "--bootstrap-concurrency", "16",
+        "--eth-price-usd", "2500.0",
+    ]
+
+    def forbidden_urlopen(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("Network accessed during offline tape replay!")
+
+    with patch("urllib.request.urlopen", side_effect=forbidden_urlopen):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(replay_args))
+
+    sha_follow = hashlib.sha256(out_follow.read_bytes()).hexdigest()
+    sha_replay = hashlib.sha256(out_replay.read_bytes()).hexdigest()
+    assert sha_follow == sha_replay, f"Follow vs Replay full-file SHA256 mismatch: follow={sha_follow} vs replay={sha_replay}"
+
+    # Verify summary specifics
+    follow_lines = gzip.decompress(out_follow.read_bytes()).decode("utf-8").splitlines()
+    follow_summary = json.loads(follow_lines[-1])
+    oracle_summary = follow_summary["_oracle_summary"]
+
+    # eth_price_never_set moved out of summary stats
+    assert "eth_price_never_set" not in oracle_summary.get("stats", {})
+    # open_closing_watches_at_write_time is 0
+    assert oracle_summary.get("open_closing_watches_at_write_time") == 0
+
+    # follow_meta has eth_price_never_set
+    meta_path = Path(f"{out_follow}.follow_meta.json")
+    assert meta_path.exists()
+    follow_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    assert "eth_price_never_set" in follow_meta
 
 
 

@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import argparse
 import collections
+import concurrent.futures
 import copy
+from dataclasses import dataclass
 import gzip
 import io
 import json
@@ -192,19 +194,248 @@ class TapeReplayer:
         return q.popleft()
 
 
+ALLOWED_NODE_METHODS = frozenset({
+    "eth_call",
+    "eth_getStorageAt",
+    "eth_blockNumber",
+    "eth_getBlockByNumber",
+    "eth_gasPrice",
+})
+
+
+def pin_rpc_params(method: str, params: list, current_block: Optional[int]) -> list:
+    """Pins RPC request block parameters to current_block."""
+    if method == "eth_gasPrice":
+        return []
+    pinned_params = list(params)
+    if current_block is not None:
+        blk_hex = hex(current_block)
+        if method == "eth_call":
+            if len(pinned_params) == 0:
+                pinned_params = [{}, blk_hex]
+            elif len(pinned_params) == 1:
+                pinned_params.append(blk_hex)
+            elif pinned_params[1] in ("latest", "pending", None):
+                pinned_params[1] = blk_hex
+            elif isinstance(pinned_params[1], int):
+                pinned_params[1] = hex(pinned_params[1])
+        elif method == "eth_getStorageAt":
+            if len(pinned_params) == 2:
+                pinned_params.append(blk_hex)
+            elif len(pinned_params) >= 3:
+                if pinned_params[2] in ("latest", "pending", None):
+                    pinned_params[2] = blk_hex
+                elif isinstance(pinned_params[2], int):
+                    pinned_params[2] = hex(pinned_params[2])
+        elif method == "eth_getBlockByNumber":
+            if len(pinned_params) == 0:
+                pinned_params = [blk_hex, False]
+            elif pinned_params[0] in ("latest", "pending", None):
+                pinned_params[0] = blk_hex
+            elif isinstance(pinned_params[0], int):
+                pinned_params[0] = hex(pinned_params[0])
+            if len(pinned_params) == 1:
+                pinned_params.append(False)
+    return pinned_params
+
+
+@dataclass
+class PoolBootstrapResult:
+    key: str
+    win: Any
+    calls: int
+    pinned: int
+    err: Optional[str]
+    mc: Any
+    tape_entries: List[Dict[str, Any]]
+    calls_by_method: Dict[str, int]
+    errors_by_method: Dict[str, int]
+
+
+class BootstrapWorkerClient:
+    """Per-pool worker client for concurrent bootstrap.
+    Executes RPC calls via HTTP or reads from tape_reader without modifying global meters or tape.
+    Records local tape entries and call meters for deterministic commit."""
+
+    def __init__(self, rpc_url: Optional[str], pinned_block: int, tape_reader: Optional[TapeReplayer] = None):
+        self.rpc_url = rpc_url
+        self.pinned_block = pinned_block
+        self.tape_reader = tape_reader
+        self.tape_entries: List[Dict[str, Any]] = []
+        self.calls_by_method: Dict[str, int] = collections.defaultdict(int)
+        self.errors_by_method: Dict[str, int] = collections.defaultdict(int)
+        self.call_count = 0
+        self.successful_calls = 0
+
+    def pin_params(self, method: str, params: list) -> list:
+        return pin_rpc_params(method, params, self.pinned_block)
+
+    def call_raw(self, method: str, params: list, *args: Any, **kwargs: Any) -> dict:
+        self.call_count += 1
+        pinned_params = self.pin_params(method, params)
+
+        if not self.rpc_url and self.tape_reader is None:
+            raise OracleNoNetwork(f"StubRpcClient: network access forbidden (attempted {method})")
+
+        if method not in ALLOWED_NODE_METHODS:
+            self.errors_by_method[method] += 1
+            raise OracleRpcMethodForbidden(f"Method {method} not allowed; only {ALLOWED_NODE_METHODS} allowed")
+
+        self.calls_by_method[method] += 1
+
+        if self.tape_reader is not None:
+            entry = self.tape_reader.get_response(method, pinned_params)
+            err = entry.get("error")
+            if err is None and "response" in entry and isinstance(entry["response"], dict):
+                err = entry["response"].get("error")
+            if err is not None:
+                self.errors_by_method[method] += 1
+                return {"ok": False, "error": err}
+            res = entry.get("result")
+            if res is None and "response" in entry and isinstance(entry["response"], dict) and "result" in entry["response"]:
+                res = entry["response"].get("result")
+            self.successful_calls += 1
+            return {"ok": True, "result": res}
+
+        body = json.dumps({
+            "jsonrpc": "2.0",
+            "id": self.call_count,
+            "method": method,
+            "params": pinned_params,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            self.rpc_url,
+            data=body,
+            headers={"Content-Type": "application/json", "User-Agent": "rh-hotpath-oracle/1.0"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10.0) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                if "error" in data:
+                    self.errors_by_method[method] += 1
+                    err_val = data["error"]
+                    self.tape_entries.append({
+                        "method": method,
+                        "params": pinned_params,
+                        "response": {"error": err_val},
+                        "result": None,
+                        "error": err_val,
+                    })
+                    return {"ok": False, "error": err_val}
+                self.successful_calls += 1
+                res_val = data.get("result")
+                self.tape_entries.append({
+                    "method": method,
+                    "params": pinned_params,
+                    "response": {"result": res_val},
+                    "result": res_val,
+                    "error": None,
+                })
+                return {"ok": True, "result": res_val}
+        except Exception as exc:
+            self.errors_by_method[method] += 1
+            err_msg = str(exc)
+            self.tape_entries.append({
+                "method": method,
+                "params": pinned_params,
+                "response": {"error": err_msg},
+                "result": None,
+                "error": err_msg,
+            })
+            return {"ok": False, "error": err_msg}
+
+    def call(self, method: str, params: list, *args: Any, **kwargs: Any) -> dict:
+        return self.call_raw(method, params, *args, **kwargs)
+
+
+class _BootstrapWorkerProxy:
+    def __init__(self, client: BootstrapWorkerClient) -> None:
+        self._inner = client
+        self.calls = 0
+
+    def call_raw(self, method: str, params: Any) -> Any:
+        self.calls += 1
+        return self._inner.call_raw(method, params)
+
+    def call(self, method: str, params: Any) -> Any:
+        return self.call_raw(method, params)
+
+
+def _execute_single_pool_bootstrap(
+    key: str,
+    meta: Dict[str, Any],
+    pinned: int,
+    rpc_url: Optional[str],
+    tape_reader: Optional[TapeReplayer],
+    config: PipelineConfig,
+    is_v3_onchain_fee: bool,
+    slipstream_factory: Optional[str],
+) -> PoolBootstrapResult:
+    worker_client = BootstrapWorkerClient(rpc_url=rpc_url, pinned_block=pinned, tape_reader=tape_reader)
+    proxy = _BootstrapWorkerProxy(worker_client)
+    win = None
+    err: Optional[str] = None
+    scratch = None
+    try:
+        scratch = local_state_mod.LocalStateStore(
+            half_width_words=config.local_state_half_width_words,
+            bootstrap_mode=config.local_bootstrap_mode,
+            multicall_max_subcalls=config.local_bootstrap_multicall_max_subcalls,
+            read_v3_fee=True,
+        )
+        block_ref = hex(pinned)
+        fee_pips = int(meta.get("fee", 0))
+        if meta.get("is_v4"):
+            win = scratch.init_v4_window(
+                proxy, key, V4_POOL_MANAGER_ADDRESS, int(meta["tickSpacing"]), fee_pips,
+                block_ref=block_ref, current_block=pinned,
+            )
+        else:
+            if config.v3_onchain_fee_venues:
+                read_fee = True if is_v3_onchain_fee else None
+                fee_required = is_v3_onchain_fee
+            else:
+                read_fee = None
+                fee_required = False
+            win = scratch.init_v3_window(
+                proxy, key, None, fee_pips, block_ref=block_ref, current_block=pinned,
+                read_fee=read_fee, fee_required=fee_required,
+                slipstream_factory=slipstream_factory,
+            )
+    except TapeMiss:
+        raise
+    except Exception as e:
+        err = f"{type(e).__name__}:{e}"
+        win = None
+
+    mc = None
+    if scratch is not None:
+        mc = (
+            scratch.multicall_subcalls,
+            scratch.multicall_subcall_failures,
+            scratch.multicall_rpc_failures,
+        )
+
+    return PoolBootstrapResult(
+        key=key,
+        win=win,
+        calls=proxy.calls,
+        pinned=pinned,
+        err=err,
+        mc=mc,
+        tape_entries=worker_client.tape_entries,
+        calls_by_method=dict(worker_client.calls_by_method),
+        errors_by_method=dict(worker_client.errors_by_method),
+    )
+
+
 class OracleStubClient:
     """Stub RPC client that never touches the network unless --rpc-url is explicitly provided,
 
     or replays recorded responses when tape_reader is provided.
     """
 
-    ALLOWED_NODE_METHODS = frozenset({
-        "eth_call",
-        "eth_getStorageAt",
-        "eth_blockNumber",
-        "eth_getBlockByNumber",
-        "eth_gasPrice",
-    })
+    ALLOWED_NODE_METHODS = ALLOWED_NODE_METHODS
 
     def __init__(
         self,
@@ -232,38 +463,7 @@ class OracleStubClient:
         self.errors_by_method = {m: 0 for m in self.ALLOWED_NODE_METHODS}
 
     def pin_params(self, method: str, params: list) -> list:
-        if method == "eth_gasPrice":
-            return []
-        pinned_params = list(params)
-        if self.current_log_block is not None:
-            blk_hex = hex(self.current_log_block)
-            if method == "eth_call":
-                if len(pinned_params) == 0:
-                    pinned_params = [{}, blk_hex]
-                elif len(pinned_params) == 1:
-                    pinned_params.append(blk_hex)
-                elif pinned_params[1] in ("latest", "pending", None):
-                    pinned_params[1] = blk_hex
-                elif isinstance(pinned_params[1], int):
-                    pinned_params[1] = hex(pinned_params[1])
-            elif method == "eth_getStorageAt":
-                if len(pinned_params) == 2:
-                    pinned_params.append(blk_hex)
-                elif len(pinned_params) >= 3:
-                    if pinned_params[2] in ("latest", "pending", None):
-                        pinned_params[2] = blk_hex
-                    elif isinstance(pinned_params[2], int):
-                        pinned_params[2] = hex(pinned_params[2])
-            elif method == "eth_getBlockByNumber":
-                if len(pinned_params) == 0:
-                    pinned_params = [blk_hex, False]
-                elif pinned_params[0] in ("latest", "pending", None):
-                    pinned_params[0] = blk_hex
-                elif isinstance(pinned_params[0], int):
-                    pinned_params[0] = hex(pinned_params[0])
-                if len(pinned_params) == 1:
-                    pinned_params.append(False)
-        return pinned_params
+        return pin_rpc_params(method, params, self.current_log_block)
 
     def call(self, method: str, params: list, *args: Any, **kwargs: Any) -> dict:
         return self.call_raw(method, params, *args, **kwargs)
@@ -348,7 +548,7 @@ class DeterministicClock:
 
     def __init__(self) -> None:
         self.current_synth_time = 1700000000.0
-        self.current_synth_ns = 1700000000_000_000_000
+        self.current_synth_ns = 0
         self._orig_time = time.time
         self._orig_monotonic = time.monotonic
         self._orig_monotonic_ns = time.monotonic_ns
@@ -917,24 +1117,112 @@ def run_eager_bootstrap(
     client: OracleStubClient,
     clock: DeterministicClock,
     first_block: int,
+    concurrency: int = 16,
 ) -> None:
-    """Executes eager bootstrap synchronously pinned to first_block."""
+    """Executes eager bootstrap pinned to first_block with bounded concurrency across pools,
+    applying results and recording tape entries in deterministic sorted pool key order."""
     clock.set_block_and_index(first_block, 0)
+    pipeline._start_monotonic = clock._mock_monotonic()
     pipeline._eager_bootstrap_start_time = time.time()
     client.current_log_block = first_block
     pipeline.feed_head = first_block
     pipeline.log_clock = first_block
-    if pipeline._local2_mode and pipeline._eager_bootstrap_pools:
-        pipeline._pump_eager_bootstrap_queue()
-        _drain_and_execute_bootstrap_sync(pipeline, first_block)
-        while (pipeline._eager_todo or pipeline._eager_retry) and pipeline.stats.eager_bootstrap_completed_at is None:
-            pipeline._pump_eager_bootstrap_queue()
-            _drain_and_execute_bootstrap_sync(pipeline, first_block)
-            if not pipeline._eager_todo and not pipeline._eager_retry:
-                break
+
+    if not (pipeline._local2_mode and pipeline._eager_bootstrap_pools):
+        return
+
+    workers_count = max(1, concurrency)
+
+    while (pipeline._eager_todo or pipeline._eager_retry) and pipeline.stats.eager_bootstrap_completed_at is None:
+        batch_metas: List[Dict[str, Any]] = []
+        if pipeline._eager_todo:
+            batch_metas.extend(pipeline._eager_todo)
+            pipeline._eager_todo.clear()
+        if pipeline._eager_retry:
+            batch_metas.extend(pipeline._eager_retry)
+            pipeline._eager_retry.clear()
+
+        unique_pools: Dict[str, Dict[str, Any]] = {}
+        for meta in batch_metas:
+            pk = canonical_pool_key(meta.get("pool", ""))
+            if pk and pk not in unique_pools:
+                unique_pools[pk] = meta
+
+        sorted_keys = sorted(unique_pools.keys())
+        if not sorted_keys:
+            break
+
+        results: List[PoolBootstrapResult] = []
+
+        if client.rpc_url and workers_count > 1 and client.tape_reader is None:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=workers_count) as executor:
+                future_map = {
+                    executor.submit(
+                        _execute_single_pool_bootstrap,
+                        pk,
+                        unique_pools[pk],
+                        first_block,
+                        client.rpc_url,
+                        client.tape_reader,
+                        pipeline.config,
+                        pipeline._is_v3_onchain_fee_pool(unique_pools[pk]),
+                        unique_pools[pk].get("factory", "").lower() if pipeline._is_slipstream_pool(unique_pools[pk]) else None,
+                    ): pk
+                    for pk in sorted_keys
+                }
+                for fut in concurrent.futures.as_completed(future_map):
+                    res = fut.result()
+                    results.append(res)
+        else:
+            for pk in sorted_keys:
+                res = _execute_single_pool_bootstrap(
+                    pk,
+                    unique_pools[pk],
+                    first_block,
+                    client.rpc_url,
+                    client.tape_reader,
+                    pipeline.config,
+                    pipeline._is_v3_onchain_fee_pool(unique_pools[pk]),
+                    unique_pools[pk].get("factory", "").lower() if pipeline._is_slipstream_pool(unique_pools[pk]) else None,
+                )
+                results.append(res)
+
+        # DETERMINISTIC ORDER COMMIT: Sort results by pool key
+        results.sort(key=lambda r: r.key.lower())
+
+        for r in results:
+            # 1. Record tape in deterministic order
+            if client.tape_writer is not None:
+                for entry in r.tape_entries:
+                    client.tape_writer.record(
+                        entry["method"],
+                        entry["params"],
+                        response=entry["response"],
+                        result=entry["result"],
+                        error=entry["error"],
+                    )
+
+            # 2. Accumulate client meters
+            for m, count in r.calls_by_method.items():
+                client.calls_by_method[m] = client.calls_by_method.get(m, 0) + count
+            for m, count in r.errors_by_method.items():
+                client.errors_by_method[m] = client.errors_by_method.get(m, 0) + count
+            tot_calls = sum(r.calls_by_method.values())
+            tot_errs = sum(r.errors_by_method.values())
+            client.call_count += tot_calls
+            client.successful_calls += (tot_calls - tot_errs)
+
+            # 3. Apply to pipeline in deterministic order
+            pipeline._bootstrap_results.put((r.key, r.win, r.calls, r.pinned, r.err, r.mc))
+
+        # Pump results into pipeline
         pipeline.pump_bootstrap_results()
-        if pipeline.stats.eager_bootstrap_completed_at is None:
-            pipeline.stats.eager_bootstrap_completed_at = time.time()
+
+        if not pipeline._eager_todo and not pipeline._eager_retry:
+            break
+
+    if pipeline.stats.eager_bootstrap_completed_at is None:
+        pipeline.stats.eager_bootstrap_completed_at = time.time()
 
 
 
@@ -1014,6 +1302,28 @@ def process_single_log(
     open_out.write(json.dumps(out_rec, sort_keys=True, separators=(",", ":")) + "\n")
 
 
+def finalize_oracle_run(
+    pipeline: SignalPipeline,
+    client: OracleStubClient,
+) -> Tuple[Dict[str, Any], bool]:
+    """Runs identical end-of-run finalization for follow and replay modes,
+    and returns deterministic summary with wall-clock-derived flags stripped for follow_meta."""
+    pipeline.flush_pending()
+    pipeline.shutdown_quote_workers()
+    pipeline.finalize_all_remaining(reason="oracle run completed")
+
+    raw_summary = pipeline.stats_summary()
+    stats_dict = raw_summary.get("stats", {})
+    eth_price_never_set = bool(stats_dict.pop("eth_price_never_set", False))
+
+    summary_dict = {
+        "_oracle_summary": raw_summary,
+        "rpc_calls_by_method": dict(client.calls_by_method),
+        "rpc_errors_by_method": dict(client.errors_by_method),
+    }
+    return summary_dict, eth_price_never_set
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Replay corpus or follow chain head through SignalPipeline and dump oracle records.")
     p.add_argument("--follow", action="store_true", default=False, help="Follow chain head mode in real-time.")
@@ -1056,6 +1366,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--late-log-invalidation", choices=["on", "off"], default="on")
     p.add_argument("--max-quote-lag-blocks", type=int, default=2)
     p.add_argument("--local-bootstrap-mode", choices=["legacy", "batch"], default="batch")
+    p.add_argument(
+        "--bootstrap-concurrency",
+        type=int,
+        default=16,
+        help="Bounded worker pool concurrency for pinned eager bootstrap RPC reads (default 16).",
+    )
 
     # Optional / stubbed args
     p.add_argument("--rpc-url", type=str, default=None, help="Optional RPC endpoint (node-backed mode, default OFF).")
@@ -1306,7 +1622,13 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                     if is_rpc_mode:
                         in_sync_request = True
                         try:
-                            run_eager_bootstrap(pipeline, client, clock, pinned_block)
+                            run_eager_bootstrap(
+                                pipeline,
+                                client,
+                                clock,
+                                pinned_block,
+                                concurrency=getattr(args, "bootstrap_concurrency", 16),
+                            )
                         finally:
                             in_sync_request = False
 
@@ -1433,12 +1755,7 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                     if actual_sleep > 0:
                         time.sleep(actual_sleep)
 
-                pipeline.flush_pending()
-                summary_dict = {
-                    "_oracle_summary": pipeline.stats_summary(),
-                    "rpc_calls_by_method": client.calls_by_method,
-                    "rpc_errors_by_method": client.errors_by_method,
-                }
+                summary_dict, eth_never_set = finalize_oracle_run(pipeline, client)
                 open_out.write(json.dumps(summary_dict, sort_keys=True, separators=(",", ":"), default=str) + "\n")
 
                 # Separate follow-only runtime metadata
@@ -1464,6 +1781,7 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                     },
                     "head_samples": head_samples,
                     "eth_price_usd": pipeline.config.eth_price_usd,
+                    "eth_price_never_set": eth_never_set,
                     "last_market_refs": dict(pipeline.last_market_refs),
                 }
                 meta_out_path = Path(f"{args.out}.follow_meta.json")
@@ -1483,7 +1801,13 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                     if first_block and first_block > 0:
                         in_sync_request = True
                         try:
-                            run_eager_bootstrap(pipeline, client, clock, first_block)
+                            run_eager_bootstrap(
+                                pipeline,
+                                client,
+                                clock,
+                                first_block,
+                                concurrency=getattr(args, "bootstrap_concurrency", 16),
+                            )
                         finally:
                             in_sync_request = False
 
@@ -1504,12 +1828,7 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                         process_single_log(raw_obj, log_i, pipeline, client, clock, interceptor, open_out)
                         log_i += 1
 
-                pipeline.flush_pending()
-                summary_dict = {
-                    "_oracle_summary": pipeline.stats_summary(),
-                    "rpc_calls_by_method": client.calls_by_method,
-                    "rpc_errors_by_method": client.errors_by_method,
-                }
+                summary_dict, _ = finalize_oracle_run(pipeline, client)
                 open_out.write(json.dumps(summary_dict, sort_keys=True, separators=(",", ":"), default=str) + "\n")
         finally:
             if open_out is not None:
