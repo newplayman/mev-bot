@@ -217,6 +217,40 @@ fn test_block_bounds() {
     plan.max_block_number = current_block + 601;
     let res_mb_too_far = sign_with_plan(&signer, &plan, &guards, 1791174746.0, current_block, 600_000, 50_000_000, 0, None);
     assert_eq!(res_mb_too_far.err().unwrap(), SignRefused("maxBlockNumber is too far ahead".into()));
+
+    // G3: Boundaries at i64::MAX (checked arithmetic overflow tests)
+    // 1. current_block at i64::MAX, max_block == i64::MAX -> not after current block
+    let i64_max = i64::MAX as u64;
+    plan.max_block_number = i64_max;
+    let res_cb_max = sign_with_plan(&signer, &plan, &guards, 1791174746.0, i64_max, 600_000, 50_000_000, 0, None);
+    assert_eq!(res_cb_max.err().unwrap(), SignRefused("maxBlockNumber is not after the current block".into()));
+
+    // 2. current_block = i64::MAX - 100, mb = i64::MAX - 50:
+    //    current_block + 600 overflows i64 -> must refuse with horizon error (no panic)
+    let cb_near_max = (i64::MAX - 100) as u64;
+    plan.max_block_number = (i64::MAX - 50) as u64;
+    let res_overflow = sign_with_plan(&signer, &plan, &guards, 1791174746.0, cb_near_max, 600_000, 50_000_000, 0, None);
+    assert_eq!(res_overflow.err().unwrap(), SignRefused("maxBlockNumber is too far ahead".into()));
+
+    // 3. current_block = i64::MAX - 600, mb = i64::MAX:
+    //    current_block + 600 = i64::MAX exactly -> valid, accepts
+    let cb_exact_fit = (i64::MAX - 600) as u64;
+    plan.max_block_number = i64_max;
+    let res_exact = sign_with_plan(&signer, &plan, &guards, 1791174746.0, cb_exact_fit, 600_000, 50_000_000, 0, None);
+    assert!(res_exact.is_ok());
+
+    // 4. current_block = i64::MAX - 600, mb = i64::MAX + 1 (exceeds i64):
+    //    must refuse with horizon error (no panic)
+    plan.max_block_number = i64_max + 1;
+    let res_u64_overflow = sign_with_plan(&signer, &plan, &guards, 1791174746.0, cb_exact_fit, 600_000, 50_000_000, 0, None);
+    assert_eq!(res_u64_overflow.err().unwrap(), SignRefused("maxBlockNumber is too far ahead".into()));
+
+    // 5. current_block = i64::MAX - 599, mb = i64::MAX:
+    //    current_block + 600 overflows i64 -> must refuse with horizon error
+    let cb_overflow_by_1 = (i64::MAX - 599) as u64;
+    plan.max_block_number = i64_max;
+    let res_overflow2 = sign_with_plan(&signer, &plan, &guards, 1791174746.0, cb_overflow_by_1, 600_000, 50_000_000, 0, None);
+    assert_eq!(res_overflow2.err().unwrap(), SignRefused("maxBlockNumber is too far ahead".into()));
 }
 
 #[test]
@@ -374,4 +408,12 @@ fn test_json_tx_fields_boundaries() {
     let mut nonce_float = base_json.clone();
     nonce_float["nonce"] = serde_json::json!(12.5);
     assert_eq!(signer.assert_tx_json(&nonce_float, 1791174746.0, 80507010, None, Some(&sim_cd)).err().unwrap(), SignRefused("nonce must be an int in [0, 2**64)".into()));
+
+    // extra keys (e.g. accessList) -> refuse
+    let mut extra_keys = base_json.clone();
+    extra_keys["accessList"] = serde_json::json!([]);
+    assert_eq!(
+        signer.assert_tx_json(&extra_keys, 1791174746.0, 80507010, None, Some(&sim_cd)).err().unwrap(),
+        SignRefused("tx has unexpected fields (accessList and extra keys are not allowed)".into())
+    );
 }

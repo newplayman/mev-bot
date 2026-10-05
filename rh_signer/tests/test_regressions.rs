@@ -462,3 +462,153 @@ fn test_f8_merged_gas_fee_prio_semantics() {
     let err_tx_prio = signer.assert_tx_json(&tx_json, 1791174746.0, 80507010, None, Some(&sim_cd)).err().unwrap();
     assert_eq!(err_tx_prio, SignRefused("maxPriorityFeePerGas out of bounds".into()));
 }
+
+#[test]
+fn test_sim_plan_mismatch_all_fields_rejected() {
+    let signer = create_test_signer();
+    let (base_plan, _, guarded_cd, _) = sample_plan_and_calldata();
+
+    // 1. legA mismatch
+    let mut plan = base_plan.clone();
+    plan.leg_a[95] = 40; // change fee from 30 to 40
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: legA".into()));
+
+    // 2. legB mismatch
+    let mut plan = base_plan.clone();
+    plan.leg_b = vec![0x44u8; 20];
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: legB".into()));
+
+    // 3. tokenQuote mismatch
+    let mut plan = base_plan.clone();
+    plan.token_quote = [0x99u8; 20];
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: tokenQuote".into()));
+
+    // 4. tokenBase mismatch
+    let mut plan = base_plan.clone();
+    plan.token_base = [0x99u8; 20];
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: tokenBase".into()));
+
+    // 5. direction mismatch
+    let mut plan = base_plan.clone();
+    plan.direction = 2; // base was 1
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: direction".into()));
+
+    // 6. amountIn mismatch
+    let mut plan = base_plan.clone();
+    plan.amount_in += 1;
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: amountIn".into()));
+
+    // 7. minProfit mismatch
+    let mut plan = base_plan.clone();
+    plan.min_profit += 1;
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: minProfit".into()));
+
+    // 8. deadline mismatch
+    let mut plan = base_plan.clone();
+    plan.deadline += 1;
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: deadline".into()));
+
+    // 9. maxBlockNumber mismatch
+    let mut plan = base_plan.clone();
+    plan.max_block_number += 1;
+    let sim_cd = format!("0x{}", hex::encode(encode_execute_arb(&plan)));
+    let err = signer.sign_execute_arb_guarded(
+        &guarded_cd, 0, 600_000, 50_000_000, 0, 80507010, 1791174746.0, None, Some(&sim_cd),
+    ).unwrap_err();
+    assert_eq!(err, SignRefused("plan in guarded calldata does not match simulation plan: maxBlockNumber".into()));
+}
+
+#[test]
+fn test_safety_table_all_55_rules_point_to_exact_checks() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let safety_table_path = manifest_dir.join("SAFETY_TABLE.md");
+    let content = std::fs::read_to_string(&safety_table_path)
+        .expect("SAFETY_TABLE.md must exist");
+
+    let signer_content = std::fs::read_to_string(manifest_dir.join("src/signer.rs"))
+        .expect("signer.rs must exist");
+    let abi_content = std::fs::read_to_string(manifest_dir.join("src/abi.rs"))
+        .expect("abi.rs must exist");
+
+    let signer_lines: Vec<&str> = signer_content.lines().collect();
+    let abi_lines: Vec<&str> = abi_content.lines().collect();
+
+    let comparisons = [
+        "!=", "==", ">", "<", "<=", ">=", "!sel", "!sim_sel",
+        "contains", "is_empty", "is_none", "starts_with", "decode",
+        "canon_", "unreachable", "ok_or_else", "unknown leg kind",
+    ];
+
+    let mut count = 0;
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('|') && trimmed.contains("`refuse_signer_") {
+            let parts: Vec<&str> = trimmed.trim_matches('|').split('|').map(|s| s.trim()).collect();
+            assert!(parts.len() >= 6, "table row must have at least 6 columns");
+            let case_id = parts[1].trim_matches('`');
+            let err_msg = parts[3].trim_matches('`');
+            let file_line_col = parts[5];
+
+            // e.g. [`src/signer.rs:655`](src/signer.rs#L655)
+            let start_idx = file_line_col.find("[`").expect("must contain [`");
+            let end_idx = file_line_col.find("`]").expect("must contain `]");
+            let file_line = &file_line_col[start_idx + 2..end_idx];
+            let mut fl_parts = file_line.split(':');
+            let fpath = fl_parts.next().expect("fpath");
+            let lno: usize = fl_parts.next().expect("lno").parse().expect("lno must be int");
+
+            let target_lines = if fpath.contains("signer.rs") {
+                &signer_lines
+            } else {
+                &abi_lines
+            };
+
+            assert!(lno >= 1 && lno <= target_lines.len(), "line number {} out of bounds for {}", lno, fpath);
+            let code_line = target_lines[lno - 1].trim();
+
+            let has_err = code_line.contains(err_msg);
+            let has_cmp = comparisons.iter().any(|c| code_line.contains(c));
+            assert!(
+                has_err || has_cmp,
+                "Row {} ({}) at {}:{} ('{}') must contain error '{}' or comparison",
+                count + 1, case_id, fpath, lno, code_line, err_msg
+            );
+            count += 1;
+        }
+    }
+
+    assert_eq!(count, 55, "SAFETY_TABLE.md must contain exactly 55 refusal rules in Stage: signer");
+}
+

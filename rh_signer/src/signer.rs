@@ -509,13 +509,20 @@ impl ExecutorSigner {
             return Err(SignRefused("deadline is too far in the future".into()));
         }
 
-        let mb = plan.max_block_number as i64;
+        let mb = match i64::try_from(plan.max_block_number) {
+            Ok(v) => v,
+            Err(_) => return Err(SignRefused("maxBlockNumber is too far ahead".into())),
+        };
         if mb <= current_block {
             return Err(SignRefused(
                 "maxBlockNumber is not after the current block".into(),
             ));
         }
-        if mb > current_block + self.max_block_horizon as i64 {
+        let max_block_allowed = match current_block.checked_add(self.max_block_horizon as i64) {
+            Some(limit) => limit,
+            None => return Err(SignRefused("maxBlockNumber is too far ahead".into())),
+        };
+        if mb > max_block_allowed {
             return Err(SignRefused("maxBlockNumber is too far ahead".into()));
         }
 
