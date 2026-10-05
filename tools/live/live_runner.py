@@ -1199,6 +1199,7 @@ class LiveRunner:
         self._tax_cache: Optional[Dict[str, Any]] = None
         self._tax_sig: Optional[Tuple[int, int]] = None
         self.unresolved: List[Dict[str, Any]] = []
+        self.presend_journal: Optional[Any] = None
 
         self.out_dir = Path(ls._ensure_private_dir(str(cfg.out_dir)))
         # STATE (Governor counters, ledger, submitter replay protection, stage) lives in --state-dir, REPORTS in --out-dir:
@@ -1585,21 +1586,25 @@ class LiveRunner:
             self.submitter = self._make_adapter(read_t, send_transport, cfg)
         except adapter.AdapterConfigError as exc:
             raise ConfigError(f"submitter: {exc}") from None
+        self.presend_journal: Optional[Any] = None
+        if cfg.mode == "live" and cfg.presend_durability == "journal":
+            from tools.live.presend_journal import PresendJournal
+            self.presend_journal = PresendJournal(self.state_root, clock=self.clock.utc_epoch)
+            self.presend_journal.initialize()
         if cfg.mode == "live":
+            sub = getattr(self.submitter, "_sub", self.submitter)
             self.ledger = ReceiptLedger(
                 self.state_root / "ledger", self.governor,
                 executor_address=executor,
                 clock=self.clock.utc_epoch,
                 executor_version=cfg.executor_version,
+                presend_journal=self.presend_journal,
+                submitter=sub,
             )
             if cfg.first_run:
                 self.governor._persist_state()  # the state files must EXIST after the first run (a missing one is refused later)
                 self._write_runner_state("canary")
                 self._write_first_run_marker(executor)  # only now: the state was created successfully
-        self.presend_journal: Optional[Any] = None
-        if cfg.mode == "live" and cfg.presend_durability == "journal":
-            from tools.live.presend_journal import PresendJournal
-            self.presend_journal = PresendJournal(self.state_root, clock=self.clock.utc_epoch)
         self._trace: Optional[Any] = None
         if cfg.latency_trace == "on" and cfg.order_source != "external":
             from tools.live import latency_trace
@@ -1813,6 +1818,23 @@ class LiveRunner:
     def startup(self) -> None:
         cfg = self.cfg
         self._check("kill_file_absent", not kill_file_present(cfg.kill_file), f"kill file {cfg.kill_file} (present, unreadable, or its directory is missing)")
+        # R20-PRESEND-JOURNAL: Fail-closed on uncompleted intents in strict mode
+        sr = getattr(self, "state_root", None)
+        pj_check = getattr(self, "presend_journal", None)
+        if pj_check is None and sr is not None and (sr / "presend_intent.jsonl").is_file():
+            from tools.live.presend_journal import PresendJournal
+            pj_check = PresendJournal(sr, clock=self.clock.utc_epoch)
+        if pj_check is not None and getattr(self, "cfg", None) is not None:
+            unc = pj_check.load_uncompleted_intents()
+            if cfg.presend_durability != "journal" and unc:
+                self._check(
+                    "no_uncompleted_presend_intents",
+                    False,
+                    f"found {len(unc)} uncompleted presend intent(s) in {pj_check.path}. "
+                    f"Refusing startup in {cfg.presend_durability} mode: switch to --presend-durability journal to recover, "
+                    "or run 'python -m tools.live.presend_journal --mark-aborted <order_id> --confirm-nonce-unused' "
+                    "if nonce was unused on-chain.",
+                )
         cache = self._load_tax_cache(force=True)
         self._check("tax_cache_present", bool(cfg.tax_cache_path.is_file() and (cache.get("tax_results") or {})),
                     f"{cfg.tax_cache_path} has {len(cache.get('tax_results') or {})} entries")
@@ -2004,6 +2026,8 @@ class LiveRunner:
             return
         for oid in getattr(self, "_presend_recovered_ids", []):
             entry = self.ledger.get(oid) if self.ledger else None
+            if self.governor is not None and hasattr(self.governor, "_persist_state"):
+                self.governor._persist_state()
             if entry and entry.get("state") == "settled":
                 pj.record_completed(oid, entry.get("tx_hash"), fsync=True)
 
@@ -3243,6 +3267,12 @@ class LiveRunner:
     # ---- sign / submit ----
     def _release_pre(self, oid: str) -> None:
         """Nothing was charged: give the pre-reservation (Governor + ledger) back."""
+        pj = self.presend_journal or (getattr(self.submitter, "presend_journal", None) if self.submitter else None)
+        if pj is not None:
+            try:
+                pj.record_aborted(oid, reason="release_pre", fsync=True)
+            except Exception:
+                pass
         if self.ledger is None:
             return
         self.governor.release_reservation(oid)

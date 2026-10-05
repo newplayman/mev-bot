@@ -560,3 +560,279 @@ def test_engine_summary_and_latency_trace(env):
     s = E.Engine.summary(mock_engine)
     assert s["engine"]["presend_durability"] == "journal"
 
+
+# ---------------------------------------------------------------------------
+# 7. Additional safety & mutation coverage (Fix1)
+# ---------------------------------------------------------------------------
+def test_crash_point4_governor_final_state_and_double_restart(env, monkeypatch):
+    """Crash point 4 (gov persist fails after ledger bind):
+    - Restart 1 (auto_receipt=False): startup refused, n_sent recovered, governor pending intact.
+    - Restart 2 (still no receipt): startup refused again, state stable.
+    - Restart 3 (receipt visible): settles, governor orders_total & gas accounted, completed logged.
+    - Restart 4 (double restart): starts cleanly, state stable, no orders lost."""
+    node = FakeNode(estimate=700_000)
+    node.receipt_gas_used = ACTUAL_GAS_USED
+    node.auto_receipt = False
+    send = FakeSend(node)
+    r = env.runner("live", node, send=send, presend_durability="journal", spend_cap_settle_actual="on")
+    r.startup()
+
+    def boom(*a, **k):
+        raise OSError("crash at gov persist")
+
+    monkeypatch.setattr(r.governor, "_persist_state", boom)
+    try:
+        r.process_order(make_order(now=env.clock.utc_epoch(), idx=1, n=L2_HEAD))
+    except Exception:
+        pass
+    sr = r.state_root
+    r.submitter.close()
+
+    # R1: auto_receipt=False -> refused
+    r1 = env.runner("live", node, send=send, presend_durability="journal", spend_cap_settle_actual="on")
+    with pytest.raises(lr.StartupCheckFailed, match="no_unresolved_in_flight"):
+        r1.startup()
+    s1 = r1.submitter._sub
+    assert s1.halted == "in_flight_unresolved_at_start"
+    assert s1.n_sent == 1
+    assert bool(s1.in_flight)
+    assert s1.spent_upper >= ACTUAL_FEE
+    assert len(r1.governor.state.pending_orders) == 1
+    r1.submitter.close()
+
+    # R2: still no receipt -> refused again, state unchanged
+    r2 = env.runner("live", node, send=send, presend_durability="journal", spend_cap_settle_actual="on")
+    with pytest.raises(lr.StartupCheckFailed):
+        r2.startup()
+    r2.submitter.close()
+
+    # Receipt arrives -> R3 starts cleanly and settles
+    node.auto_receipt = True
+    r3 = env.runner("live", node, send=send, presend_durability="journal", spend_cap_settle_actual="on")
+    r3.startup()
+    s3 = r3.submitter._sub
+    assert s3.n_sent == 1
+    assert r3.governor.state.orders_total == 1
+    assert r3.governor.state.daily_gas_wei_used == ACTUAL_FEE
+    assert len(PresendJournal(sr).load_uncompleted_intents()) == 0
+    r3.submitter.close()
+
+    # R4: double restart -> must start cleanly without submitter_sent_le_governor_orders error
+    r4 = env.runner("live", node, send=send, presend_durability="journal", spend_cap_settle_actual="on")
+    r4.startup()
+    s4 = r4.submitter._sub
+    assert s4.n_sent == 1
+    assert r4.governor.state.orders_total == 1
+    assert r4.governor.state.daily_gas_wei_used == ACTUAL_FEE
+    r4.submitter.close()
+
+
+class Die(BaseException):
+    pass
+
+
+def test_recovery_increments_n_sent(env, monkeypatch):
+    """Kills V1: ensures recovery explicitly increments submitter.n_sent when submitter state was not persisted."""
+    node = FakeNode(estimate=700_000)
+    node.auto_receipt = False
+    send = FakeSend(node)
+    r = env.runner("live", node, send=send, presend_durability="journal")
+    r.startup()
+    sub = r.submitter._sub
+    real_send = sub._send_raw
+
+    def after_send(*a, **k):
+        real_send(*a, **k)
+        raise Die()
+
+    monkeypatch.setattr(sub, "_send_raw", after_send)
+    try:
+        r.process_order(make_order(now=env.clock.utc_epoch(), idx=1, n=L2_HEAD))
+    except Die:
+        pass
+    r.submitter.close()
+
+    # On recovery:
+    r2 = env.runner("live", node, send=send, presend_durability="journal")
+    with pytest.raises(lr.StartupCheckFailed):
+        r2.startup()
+    assert r2.submitter._sub.n_sent == 1, "recovery MUST increment submitter.n_sent (kills V1)"
+    r2.submitter.close()
+
+
+def test_finish_recovery_does_not_complete_unsettled(env, monkeypatch):
+    """Kills V3: ensures _finish_presend_recovery does not mark an unsettled entry as completed."""
+    node = FakeNode(estimate=700_000)
+    node.auto_receipt = False
+    send = FakeSend(node)
+    r = env.runner("live", node, send=send, presend_durability="journal")
+    r.startup()
+
+    def boom(*a, **k):
+        raise OSError("crash")
+
+    monkeypatch.setattr(r.ledger, "bind_tx", boom)
+    try:
+        r.process_order(make_order(now=env.clock.utc_epoch(), idx=1, n=L2_HEAD))
+    except Exception:
+        pass
+    sr = r.state_root
+    r.submitter.close()
+
+    # Emulate finish_presend_recovery on uncompleted order:
+    r2 = env.runner("live", node, send=send, presend_durability="journal")
+    r2._presend_recovered_ids = ["lr-T1-1-0f0cd286bc"]
+    r2._finish_presend_recovery()
+    uncompleted = PresendJournal(sr).load_uncompleted_intents()
+    assert len(uncompleted) == 1, "unsettled intent must NOT be completed by _finish_presend_recovery (kills V3)"
+    r2.submitter.close()
+
+
+def test_completed_record_fsynced(env, monkeypatch):
+    """Kills V12: ensures post-send completed record is written with fsync=True."""
+    node = FakeNode(estimate=700_000)
+    node.receipt_gas_used = ACTUAL_GAS_USED
+    send = FakeSend(node)
+    r = env.runner("live", node, send=send, presend_durability="journal")
+    r.startup()
+
+    fsync_called = []
+    pj = r.presend_journal
+    orig_completed = pj.record_completed
+
+    def spy_completed(oid, tx_hash=None, fsync=True):
+        fsync_called.append(fsync)
+        return orig_completed(oid, tx_hash=tx_hash, fsync=fsync)
+
+    monkeypatch.setattr(pj, "record_completed", spy_completed)
+    r.process_order(make_order(now=env.clock.utc_epoch(), idx=1, n=L2_HEAD))
+    assert fsync_called == [True], "completed record must be written with fsync=True (kills V12)"
+    r.submitter.close()
+
+
+def test_conditional_reject_records_aborted_no_orphan(env):
+    """Kills orphan intents on conditional rejection (-32003): aborted record logged and no orphan in-flight."""
+    node = FakeNode(estimate=600_000)
+    node.auto_receipt = True
+    send = FakeSend(node)
+    r = env.runner("live", node, send=send, presend_durability="journal", conditional_ttl_s=30)
+    r.startup()
+    send.error = {"code": -32003, "message": "options check failed: condition not met"}
+    r.process_order(make_order(now=env.clock.utc_epoch(), idx=1, n=L2_HEAD))
+
+    pj = PresendJournal(r.state_root)
+    uncompleted = pj.load_uncompleted_intents()
+    assert len(uncompleted) == 0, "conditional rejection must not leave orphan uncompleted intents"
+
+    # Journal log has intent and aborted
+    records = read_jsonl(pj.path)
+    assert any(rec.get("event") == "aborted" for rec in records)
+    r.submitter.close()
+
+    # Restart should start cleanly without being blocked by phantom in-flight
+    r2 = env.runner("live", node, send=send, presend_durability="journal", conditional_ttl_s=30)
+    r2.startup()
+    assert r2.submitter._sub.in_flight is None
+    assert r2.submitter._sub.spent_upper == 0
+    r2.submitter.close()
+
+
+def test_strict_mode_refuses_startup_on_uncompleted_intent(env, monkeypatch):
+    """Strict mode refuses to start if uncompleted journal intents exist."""
+    node = FakeNode(estimate=700_000)
+    send = FakeSend(node)
+    r = env.runner("live", node, send=send, presend_durability="journal")
+    r.startup()
+
+    def boom(*a, **k):
+        raise OSError("crash")
+
+    monkeypatch.setattr(r.ledger, "bind_tx", boom)
+    try:
+        r.process_order(make_order(now=env.clock.utc_epoch(), idx=1, n=L2_HEAD))
+    except Exception:
+        pass
+    r.submitter.close()
+
+    # Restart in strict mode: must refuse startup
+    r_strict = env.runner("live", node, send=send, presend_durability="strict")
+    with pytest.raises(lr.StartupCheckFailed, match="no_uncompleted_presend_intents"):
+        r_strict.startup()
+    r_strict.submitter.close()
+
+
+def test_torn_tail_and_midfile_corruption_fail_closed(tmp_path):
+    """Torn tail is repaired; mid-file corruption refuses startup / recovery."""
+    from tools.live.presend_journal import PresendJournalCorrupt
+
+    pj = PresendJournal(tmp_path)
+    pj.record_intent("A", 1, "0x11", "0x22", 100, {}, {})
+
+    # Torn tail: written without newline
+    with open(pj.path, "a") as f:
+        f.write('{"order_id":"B","event":"intent","nonce":2')
+    unc = pj.load_uncompleted_intents()
+    assert [r["order_id"] for r in unc] == ["A"]
+
+    # Append C: must append cleanly after torn tail is truncated
+    pj.record_intent("C", 3, "0x33", "0x44", 200, {}, {})
+    assert [r["order_id"] for r in pj.load_uncompleted_intents()] == ["A", "C"]
+
+    # Mid-file corruption
+    lines = pj.path.read_text().splitlines()
+    lines[0] = lines[0][:25]  # corrupt first line
+    pj.path.write_text("\n".join(lines) + "\n")
+
+    # load_uncompleted_intents identifies the corrupt intent
+    unc2 = pj.load_uncompleted_intents()
+    assert any(r.get("corrupt") for r in unc2)
+
+    # recover() refuses startup fail-closed
+    with pytest.raises(PresendJournalCorrupt):
+        pj.recover(None, None, None)
+
+
+def test_offline_tool_inspect_and_mark_aborted(tmp_path):
+    """Offline CLI inspection and confirmation-required cleanup."""
+    import subprocess
+    import sys
+
+    pj = PresendJournal(tmp_path)
+    pj.record_intent("ord_orphan", 1, "0x11", "0x22", 100, {}, {})
+
+    # 1. --inspect
+    res = subprocess.run(
+        [sys.executable, "-m", "tools.live.presend_journal", "--state-dir", str(tmp_path), "--inspect"],
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0
+    assert "ord_orphan" in res.stdout
+
+    # 2. --mark-aborted without confirmation -> refused
+    res_no_confirm = subprocess.run(
+        [sys.executable, "-m", "tools.live.presend_journal", "--state-dir", str(tmp_path), "--mark-aborted", "ord_orphan"],
+        capture_output=True,
+        text=True,
+    )
+    assert res_no_confirm.returncode == 2
+    assert "confirm-nonce-unused" in res_no_confirm.stderr
+
+    # 3. --mark-aborted with --confirm-nonce-unused -> success
+    res_confirm = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "tools.live.presend_journal",
+            "--state-dir",
+            str(tmp_path),
+            "--mark-aborted",
+            "ord_orphan",
+            "--confirm-nonce-unused",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert res_confirm.returncode == 0
+    assert len(pj.load_uncompleted_intents()) == 0
+

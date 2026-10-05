@@ -283,6 +283,8 @@ class ReceiptLedger:
         clock: Callable[[], float] = time.time,
         snapshot_every: int = SNAPSHOT_EVERY_EVENTS,
         executor_version: str = "v1",
+        presend_journal: Optional[Any] = None,
+        submitter: Optional[Any] = None,
     ) -> None:
         self.dir = Path(ledger_dir)
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -301,7 +303,19 @@ class ReceiptLedger:
         self._seq = 0
         self._events_since_snapshot = 0
         self._unpersisted_registers: Dict[str, Dict[str, Any]] = {}
+        self.presend_journal = presend_journal
+        self.submitter = submitter
         self._load()
+        if self.presend_journal is None:
+            candidate = self.dir.parent / "presend_intent.jsonl"
+            if candidate.is_file():
+                try:
+                    from tools.live.presend_journal import PresendJournal
+                    self.presend_journal = PresendJournal(self.dir.parent, clock=self._clock)
+                except Exception:
+                    pass
+        if self.presend_journal is not None:
+            self.presend_journal.recover(self.governor, self.submitter, self)
         self.sync_with_governor()
 
     # -- durable log ---------------------------------------------------------------------------------
@@ -523,8 +537,17 @@ class ReceiptLedger:
         report: Dict[str, List[str]] = {"governor_settled": [], "governor_pending_unknown_to_ledger": []}
         with self._lock:
             pending = set(self.governor.state.pending_orders)
+            uncompleted_journal_oids: Set[str] = set()
+            if self.presend_journal is not None:
+                try:
+                    uncompleted_journal_oids = {r["order_id"] for r in self.presend_journal.load_uncompleted_intents()}
+                except Exception:
+                    pass
             for oid, e in list(self._entries.items()):
                 if e.state != STATE_SETTLED and oid not in pending:
+                    if oid in uncompleted_journal_oids:
+                        # R20-PRESEND-JOURNAL: DO NOT prematurely settle uncompleted journal intents!
+                        continue
                     self._unpersisted_registers.pop(oid, None)
                     self._commit("settle", order_id=oid, settlement={
                         "source": "governor_settled", "result": "unknown", "settled_at_utc": self._clock(),

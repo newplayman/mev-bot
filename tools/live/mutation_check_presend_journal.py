@@ -16,6 +16,9 @@ Evaluates test coverage by injecting deliberate faults into pre-send journal imp
 12. PJ12: Recovery skips ledger registration reconstruction
 13. PJ13: Engine summary omits presend_durability field
 14. PJ14: Submitter state still synchronously persisted before send in journal mode
+15. PJ15: Recovery omits submitter n_sent increment (V1)
+16. PJ16: finish_presend_recovery prematurely marks unsettled as completed (V3)
+17. PJ17: Post-send completed record written with fsync=False (V12)
 
 All mutants must be KILLED (tests fail on mutated code, pass on control).
 
@@ -140,6 +143,27 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "        if getattr(self, \"_in_charge\", False) and self.cfg.presend_durability == \"journal\":",
         "        if False and self.cfg.presend_durability == \"journal\":",
         "pre-send state: submitter state synchronously persisted before send in journal mode",
+    ),
+    (
+        "PJ15",
+        PJ,
+        "                    submitter.n_sent += 1\n",
+        "                    pass\n",
+        "accounting: recover omits submitter n_sent increment (V1)",
+    ),
+    (
+        "PJ16",
+        RUN,
+        "            if entry and entry.get(\"state\") == \"settled\":\n                pj.record_completed",
+        "            if True:\n                pj.record_completed",
+        "completion timing: finish_presend_recovery prematurely marks unsettled as completed (V3)",
+    ),
+    (
+        "PJ17",
+        RUN,
+        "                pj.record_completed(oid, out.tx_hash, fsync=True)",
+        "                pj.record_completed(oid, out.tx_hash, fsync=False)",
+        "fsync: post-send completed record written with fsync=False (V12)",
     ),
 ]
 

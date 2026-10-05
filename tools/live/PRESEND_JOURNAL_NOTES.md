@@ -131,7 +131,7 @@ Saved: ~8.2 ms (Target <= 8 ms on hot fsync path achieved)
 
 ## 6. 变异测试验证 (Mutation Verification)
 
-变异验证脚本 `tools/live/mutation_check_presend_journal.py` 共注入 14 项致命变异：
+变异验证脚本 `tools/live/mutation_check_presend_journal.py` 共注入 17 项致命变异：
 1. `PJ01`: 意图日志跳过 os.fsync -> **KILLED**
 2. `PJ02`: 意图日志少记/置零 worst_wei -> **KILLED**
 3. `PJ03`: 恢复跳过 governor 预留重建 -> **KILLED**
@@ -146,5 +146,43 @@ Saved: ~8.2 ms (Target <= 8 ms on hot fsync path achieved)
 12. `PJ12`: 恢复跳过 ledger 订单登记 -> **KILLED**
 13. `PJ13`: engine summary 遗漏 presend_durability 字段 -> **KILLED**
 14. `PJ14`: submitter 在 journal 模式下仍同步写盘 -> **KILLED**
+15. `PJ15`: 恢复跳过 submitter n_sent 累加 (V1) -> **KILLED**
+16. `PJ16`: 恢复流程对未结算订单过早写 completed (V3) -> **KILLED**
+17. `PJ17`: 发送后 completed 标记写入时跳过 fsync (V12) -> **KILLED**
 
-变异测试结果：**14 mutants, 14 killed (100% 击杀率)**。
+变异测试结果：**17 mutants, 17 killed (100% 击杀率)**。
+
+---
+
+## 7. 安全复审修复与运营手册 (Fix1 & Operational Runbook)
+
+### 7.1 恢复顺序与崩溃点 4 (Recovery Ordering & Crash Point 4)
+- **恢复优先原则**：`PresendJournal.recover()` 必须在 `ReceiptLedger` 初始化内部的 `sync_with_governor()` 之前执行完毕。
+- **防止假结算 (No False Settlement)**：`ReceiptLedger` 加载时若检测到未完成 journal 意图，严禁将其误判为 `governor_settled`。
+- **预留持久化**：`recover()` 重建的 Governor pending 预留立即调用 `_persist_state()` 并 fsync，确保崩溃点 4 重启后状态立即落盘，当日订单与 gas 计数不少计，二次重启保持稳定。
+- **Completed 记录时序语义**：运行期 `completed` 记录写在发送后所有底层状态（submitter, ledger, governor）均持久化完成之后；恢复期 `completed` 仅在回执确认且 ledger 真正 `settled` 后追加，并执行 fsync。
+
+### 7.2 日志损坏防护 (Fail-Closed Log Corruption)
+- **严格 Fail-Closed**：日志内部的任何坏行（损坏、字段缺失或截断）一律拒绝启动，避免漏记在途交易风险。
+- **唯一例外：末尾未换行半行 (Torn Tail)**：因断电或磁盘满 (ENOSPC) 写一半导致的文件末尾不完整半行，会自动截断至最后一个换行符并记录 warning，保证后续追加记录不损坏。
+- **严格权限**：文件权限强制为 `0600`，如被外部误改会在打开时自动修复并记录日志；首次创建文件时同时对父目录执行 fsync。
+
+### 7.3 未完成意图处理与运维清理工具 (Runbook: Uncompleted Intents & Offline Cleanup)
+当启动时报错 `no_uncompleted_presend_intents` 或 `PresendJournalCorrupt`：
+
+1. **检查未完成意图**：
+   ```bash
+   python3 -m tools.live.presend_journal --state-dir <state_dir> --inspect
+   ```
+   输出将列出所有在途或未完成的 `order_id`、`nonce`、`tx_hash`、`worst_wei`。
+
+2. **链上核对 Nonce (必须人工核实)**：
+   通过链上节点 RPC (`eth_getTransactionCount`) 或区块链浏览器，核实该 signer address 的 pending/mined nonce：
+   - 若该交易**已在链上打包或处于交易池中**：**严禁标记 aborted**！必须使用 `--presend-durability journal` 启动以让系统正常对账结算。
+   - 若**确认该 nonce 绝对未上链且无广播**（例如发送前条件单被拒但未正常落盘）：方可执行下一步。
+
+3. **安全标记已终止 (Mark Aborted)**：
+   ```bash
+   python3 -m tools.live.presend_journal --state-dir <state_dir> --mark-aborted <order_id> --confirm-nonce-unused
+   ```
+   工具将追加 `event="aborted"` 记录并 fsync，消除未完成状态，恢复正常启动。

@@ -618,10 +618,11 @@ class LiveSubmitter:
         self._keepalive_thread: Optional[threading.Thread] = None
         self._heartbeat_dispatched: bool = False
         self.presend_journal = presend_journal
-        if self.presend_journal is None and live and cfg.state_path:
+        if self.presend_journal is None and live and cfg.state_path and cfg.presend_durability == "journal":
             try:
                 from tools.live.presend_journal import PresendJournal
                 self.presend_journal = PresendJournal(os.path.dirname(cfg.state_path), clock=getattr(self.clock, "utc_epoch", time.time))
+                self.presend_journal.initialize()
             except Exception:
                 pass
         self._state_path = cfg.state_path
@@ -803,8 +804,10 @@ class LiveSubmitter:
             raise SubmitterHalted("state file missing or corrupt") from None
 
     def _write_presend_intent(self) -> None:
-        if self.presend_journal is None or not getattr(self, "_active_charge_params", None):
-            return
+        if self.presend_journal is None:
+            raise RuntimeError("presend_journal is required in journal durability mode but is None")
+        if not getattr(self, "_active_charge_params", None):
+            raise RuntimeError("cannot write presend intent without active charge params")
         order_id, signed, calldata_hash, order, worst = self._active_charge_params
         g = self.governor
         gov_res = {}
@@ -1315,6 +1318,8 @@ class LiveSubmitter:
         if self.governor is not None:
             self.governor.release_reservation(order_id)
         self._write_state()
+        if self.presend_journal is not None:
+            self.presend_journal.record_aborted(order_id, reason="conditional_rejected", fsync=True)
 
     def _handle_outcome(
         self, order_id: str, signed: SignedExecArb, outcome: SendOutcome, gov_allowed: Optional[bool], nonce_ok: bool
