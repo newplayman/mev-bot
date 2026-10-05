@@ -82,6 +82,8 @@ class QuoteResult:
     tok_quote: str = ""
     tok_base: str = ""
     tok_quote_decimals: int = 18
+    fee_pips_leg1: Optional[int] = None
+    fee_pips_leg2: Optional[int] = None
 
 
 def _key_bytes_for_pool(meta: Dict[str, Any], fee_bps_if_v2: int) -> bytes:

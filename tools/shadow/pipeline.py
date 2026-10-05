@@ -862,6 +862,9 @@ class PipelineConfig:
     v3_onchain_fee_venues: frozenset[str] = field(default_factory=frozenset)
     v3_onchain_fee_refresh_s: float = 300.0
     v3_onchain_fee_max_age_s: float = 600.0
+    v3_onchain_fee_margin_pips: int = 0
+    effective_fee_hurdle: str = "off"
+    min_effective_excess_bps: float = 0.0
     # R20-HOOK-MODELS: modeled Class-D hooks and registry
     v4_hook_models: frozenset[str] = field(default_factory=frozenset)
     hook_model_registry: Optional[Any] = None
@@ -1331,6 +1334,8 @@ class PipelineStats:
     eager_bootstrap_pools_total: int = 0
     eager_bootstrap_pools_completed: int = 0
     local2_partial_grid_interior_trusted: int = 0
+    fee_hurdle_mismatch: int = 0
+    orders_dropped_min_effective_excess: int = 0
 
 
 class BlockLocalTimeTable:
@@ -2589,6 +2594,10 @@ class SignalPipeline:
         if self.on_order is None:
             stats_dict.pop("on_order_errors", None)
         stats_dict.pop("market_refs_nonpositive_gas_price", None)
+        if self.config.effective_fee_hurdle == "off":
+            stats_dict.pop("fee_hurdle_mismatch", None)
+        if self.config.min_effective_excess_bps <= 0:
+            stats_dict.pop("orders_dropped_min_effective_excess", None)
         summary = {
             "schema_version": "r18-run-summary/1.0",
             "stats": stats_dict,
@@ -2657,11 +2666,19 @@ class SignalPipeline:
             summary["v3_onchain_fee_venues"] = sorted(self.config.v3_onchain_fee_venues)
             summary["v3_onchain_fee_refresh_s"] = self.config.v3_onchain_fee_refresh_s
             summary["v3_onchain_fee_max_age_s"] = self.config.v3_onchain_fee_max_age_s
+            if self.config.v3_onchain_fee_margin_pips > 0:
+                summary["v3_onchain_fee_margin_pips"] = self.config.v3_onchain_fee_margin_pips
             summary["v3_fee_registry_mismatch"] = mismatch_count
             summary["v3_fee_events_applied"] = events_applied
             if "local2" in summary:
                 summary["local2"]["v3_fee_registry_mismatch"] = mismatch_count
                 summary["local2"]["v3_fee_events_applied"] = events_applied
+        if self.config.effective_fee_hurdle == "on":
+            summary["effective_fee_hurdle"] = "on"
+            summary["fee_hurdle_mismatch"] = self.stats.fee_hurdle_mismatch
+        if self.config.min_effective_excess_bps > 0:
+            summary["min_effective_excess_bps"] = self.config.min_effective_excess_bps
+            summary["orders_dropped_min_effective_excess"] = self.stats.orders_dropped_min_effective_excess
         if self._hook_models_enabled:
             summary["hook_pools_enabled"] = self.stats.hook_pools_enabled
             summary["hook_model_untrusted_reasons"] = dict(self.stats.hook_model_untrusted_reasons)
@@ -4115,6 +4132,7 @@ class SignalPipeline:
                             ps.v3_fee_overrides += 1
                 target_meta = self._get_watchlist_meta(key)
                 if self._is_v3_onchain_fee_pool(target_meta):
+                    win.onchain_fee_margin_pips = self.config.v3_onchain_fee_margin_pips
                     if win.onchain_fee_pips is not None:
                         win.fee_last_confirmed_monotonic_ns = time.monotonic_ns()
                         win.fee_source = "onchain_fee()"
@@ -4371,6 +4389,11 @@ class SignalPipeline:
                         fee_a_bps = win.onchain_fee_pips / 100.0
                     else:
                         fee_b_bps = win.onchain_fee_pips / 100.0
+                    if self.config.v3_onchain_fee_margin_pips:
+                        if is_a:
+                            fee_a_bps += self.config.v3_onchain_fee_margin_pips / 100.0
+                        else:
+                            fee_b_bps += self.config.v3_onchain_fee_margin_pips / 100.0
 
         # R20-HOOK-MODELS: effective cost override for modeled V4 hook pools
         if self._hook_models_enabled and self._hook_model_registry:
@@ -4444,6 +4467,29 @@ class SignalPipeline:
                         fee_a_bps = fee / 100.0
                     else:
                         fee_b_bps = fee / 100.0
+
+        # R20-EFFECTIVE-FEE: detection layer uses effective swapFee for V4 (protocolFee + lpFee) and V3
+        if self.config.effective_fee_hurdle == "on":
+            from tools.shadow.local_quote import v4_effective_fee_pips
+            for state, meta, is_a in ((state_a, meta_a, True), (state_b, meta_b, False)):
+                if meta.get("is_v4") and not meta.get("hook_model_instance"):
+                    key = canonical_pool_key(meta.get("pool") or meta.get("address"))
+                    win = self.local_state_store.windows.get(key) if self.local_state_store else None
+                    eff_fee_pips, _ = v4_effective_fee_pips(meta, state, win, zero_for_one=True)
+                    if eff_fee_pips is not None:
+                        if is_a:
+                            fee_a_bps = eff_fee_pips / 100.0
+                        else:
+                            fee_b_bps = eff_fee_pips / 100.0
+                elif meta.get("is_v3") and not self._is_v3_onchain_fee_pool(meta) and not self._is_slipstream_pool(meta):
+                    key = canonical_pool_key(meta.get("pool") or meta.get("address"))
+                    win = self.local_state_store.windows.get(key) if self.local_state_store else None
+                    if win is not None and getattr(win, "onchain_fee_pips", None) is not None:
+                        fee_pips = win.onchain_fee_pips + self.config.v3_onchain_fee_margin_pips
+                        if is_a:
+                            fee_a_bps = fee_pips / 100.0
+                        else:
+                            fee_b_bps = fee_pips / 100.0
 
         kwargs: Dict[str, Any] = dict(
             state_a=state_a, state_b=state_b,
@@ -6657,6 +6703,24 @@ class SignalPipeline:
                 arb_executor_v2_calldata = ""
                 guard_observed = None
 
+        hurdle_bps_val = signal.hurdle_bps
+        excess_bps_val = signal.excess_bps
+        if self.config.effective_fee_hurdle == "on":
+            q_f1 = getattr(quote, "fee_pips_leg1", None)
+            q_f2 = getattr(quote, "fee_pips_leg2", None)
+            if q_f1 is not None and q_f2 is not None:
+                effective_hurdle_bps = (float(q_f1) + float(q_f2)) / 100.0
+            else:
+                effective_hurdle_bps = signal.hurdle_bps
+            if abs(signal.hurdle_bps - effective_hurdle_bps) > 1e-4:
+                self.stats.fee_hurdle_mismatch += 1
+            hurdle_bps_val = effective_hurdle_bps
+            excess_bps_val = signal.gap_bps - effective_hurdle_bps
+
+        if self.config.min_effective_excess_bps > 0 and excess_bps_val < self.config.min_effective_excess_bps:
+            self.stats.orders_dropped_min_effective_excess += 1
+            return None
+
         order = ShadowOrder(
             detected_at_utc=detected_at, detected_at_block=signal.block_number,
             quote_completed_at_utc=quote_completed_at, planned_submit_at_utc=planned_submit_at,
@@ -6665,8 +6729,8 @@ class SignalPipeline:
             pool_cheap=signal.pool_cheap, pool_expensive=signal.pool_expensive,
             venue_cheap=("v4" if meta_cheap.get("is_v4") else "v3" if meta_cheap.get("is_v3") else "v2"),
             venue_expensive=("v4" if meta_expensive.get("is_v4") else "v3" if meta_expensive.get("is_v3") else "v2"),
-            direction=quote.direction, gap_bps=signal.gap_bps, hurdle_bps=signal.hurdle_bps,
-            excess_bps=signal.excess_bps, size_in_wei=quote.size_quote_units,
+            direction=quote.direction, gap_bps=signal.gap_bps, hurdle_bps=hurdle_bps_val,
+            excess_bps=excess_bps_val, size_in_wei=quote.size_quote_units,
             size_asset=net.size_asset, flashloan_asset=net.size_asset,
             flashloan_amount_wei=quote.size_quote_units, flashloan_cap_wei=net.flashloan_cap_wei,
             gross_profit_usd=net.gross_profit_usd, gas_cost_usd=net.gas_cost_usd,

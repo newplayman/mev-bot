@@ -445,6 +445,12 @@ class Engine:
             engine_dict["v2_guard_adverse_frac"] = self.runner.cfg.v2_guard_adverse_frac
             engine_dict["v2_guard_favorable_bps"] = self.runner.cfg.v2_guard_favorable_bps
             engine_dict["v2_guard_band_max_excess_bps"] = self.runner.cfg.v2_guard_band_max_excess_bps
+        if getattr(self.runner.cfg, "v2_guard_residual_cap", "off") in ("on",):
+            engine_dict["v2_guard_residual_cap"] = self.runner.cfg.v2_guard_residual_cap
+        if isinstance(getattr(self.runner.cfg, "min_effective_excess_bps", 0.0), (int, float)) and not isinstance(getattr(self.runner.cfg, "min_effective_excess_bps", 0.0), bool) and self.runner.cfg.min_effective_excess_bps > 0:
+            engine_dict["min_effective_excess_bps"] = self.runner.cfg.min_effective_excess_bps
+        if getattr(self.runner.cfg, "effective_fee_hurdle", "off") in ("on",):
+            engine_dict["effective_fee_hurdle"] = self.runner.cfg.effective_fee_hurdle
         if getattr(self.args, "late_log_invalidation", "off") == "on":
             inv_count = self.late_log_tracker.late_log_invalidated if hasattr(self, "late_log_tracker") else 0
             same_blk_count = self.late_log_tracker.late_log_seen_same_block if hasattr(self, "late_log_tracker") else 0
@@ -486,7 +492,7 @@ def build_engine_parser() -> argparse.ArgumentParser:
     p.description = "R20-ENGINE: the shadow runner with an in-process LiveRunner executor (--mode refuse | live)"
     # --governor-live-trading-config-flag (the Governor CLI) and --executor-version (v1 | v2: the shadow builds the v2 guard calldata, the runner gates /
     # signs it) are declared by the shadow parser already, with the same dest / choices / default: ONE value, read by both sides
-    add_live_runner_args(p, include_sources=False, require_out_dir=False, skip=("--governor-live-trading-config-flag", "--executor-version", "--v4-hook-models"))
+    add_live_runner_args(p, include_sources=False, require_out_dir=False, skip=("--governor-live-trading-config-flag", "--executor-version", "--v4-hook-models", "--effective-fee-hurdle", "--min-effective-excess-bps"))
     getattr(p, "add_argument")(
         "--durability-mode", choices=list(DURABILITY_MODES), default=MODE_STRICT,
         help="strict (default): fsync every auxiliary log immediately; deferred_aux: defer aux fsyncs until after send_raw",

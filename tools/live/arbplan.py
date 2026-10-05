@@ -699,6 +699,7 @@ def build_guards_for_plan(
     favorable_bps: float = 500.0,
     excess_bps: Optional[float] = None,
     max_excess_bps: float = 1000.0,
+    residual_cap_bps: Optional[float] = None,
 ) -> Optional[List[PoolGuard]]:
     """Builds pool state guards for ArbExecutorV2.executeArbGuarded.
     - V2: two guards (reserve0, reserve1)
@@ -753,7 +754,10 @@ def build_guards_for_plan(
         if is_valid_excess_bps(excess_bps):
             ex_val = float(excess_bps)
             # MAJOR-2: excess_bps exceeds max_excess_bps or a > 0.10 -> fallback exact
-            if ex_val <= max_excess_bps and (adverse_frac * ex_val / 10000.0) <= 0.10:
+            eff_a = adverse_frac * ex_val
+            if residual_cap_bps is not None:
+                eff_a = min(eff_a, float(residual_cap_bps))
+            if ex_val <= max_excess_bps and (eff_a / 10000.0) <= 0.10:
                 use_band = True
 
     guards: List[PoolGuard] = []
@@ -783,6 +787,7 @@ def build_guards_for_plan(
                 (r0_lo, r0_hi), (r1_lo, r1_hi) = compute_v2_reserves_box(
                     int(r0), int(r1), zero_for_one, plan.amount_in, fee_bps_v2,
                     float(excess_bps), adverse_frac, favorable_bps,
+                    residual_cap_bps=residual_cap_bps,
                 )
             else:
                 r0_lo, r0_hi = int(r0), int(r0)
@@ -804,7 +809,8 @@ def build_guards_for_plan(
                 return None
             if use_band:
                 lo, hi = compute_v3_v4_bounds(
-                    int(val), zero_for_one, float(excess_bps), adverse_frac, favorable_bps
+                    int(val), zero_for_one, float(excess_bps), adverse_frac, favorable_bps,
+                    residual_cap_bps=residual_cap_bps,
                 )
             else:
                 lo, hi = int(val), int(val)
@@ -821,7 +827,8 @@ def build_guards_for_plan(
                 return None
             if use_band:
                 lo, hi = compute_v3_v4_bounds(
-                    int(val), zero_for_one, float(excess_bps), adverse_frac, favorable_bps
+                    int(val), zero_for_one, float(excess_bps), adverse_frac, favorable_bps,
+                    residual_cap_bps=residual_cap_bps,
                 )
             else:
                 lo, hi = int(val), int(val)
@@ -845,6 +852,7 @@ def build_arb_executor_v2_calldata(
     favorable_bps: float = 500.0,
     excess_bps: Optional[float] = None,
     max_excess_bps: float = 1000.0,
+    residual_cap_bps: Optional[float] = None,
 ) -> Optional[str]:
     """Convenience wrapper: builds guards then encodes executeArbGuarded calldata. Returns None on skip."""
     guards = build_guards_for_plan(
@@ -852,6 +860,7 @@ def build_arb_executor_v2_calldata(
         guard_band_mode=guard_band_mode, adverse_frac=adverse_frac,
         favorable_bps=favorable_bps, excess_bps=excess_bps,
         max_excess_bps=max_excess_bps,
+        residual_cap_bps=residual_cap_bps,
     )
     if guards is None:
         return None

@@ -101,10 +101,11 @@ def compute_v3_v4_bounds(
     excess_bps: float,
     adverse_frac: float = 0.5,
     favorable_bps: float = 500.0,
+    residual_cap_bps: Optional[float] = None,
 ) -> Tuple[int, int]:
     """Computes [lo, hi] for V3/V4 sqrtPriceX96 using high-precision Decimal arithmetic (no float precision loss).
 
-    a = adverse_frac * excess_bps / 1e4
+    a = min(adverse_frac * excess_bps, residual_cap_bps) / 1e4
     b = favorable_bps / 1e4
     - zeroForOne: lo = floor(s0 * sqrt(1 - a)), hi = ceil(s0 * sqrt(1 + b))
     - oneForZero: lo = floor(s0 * sqrt(1 - b)), hi = ceil(s0 * sqrt(1 + a))
@@ -116,6 +117,9 @@ def compute_v3_v4_bounds(
         d_10k = Decimal(10000)
 
         d_a = (d_f * d_excess) / d_10k
+        if residual_cap_bps is not None:
+            d_res_cap = Decimal(str(residual_cap_bps)) / d_10k
+            d_a = min(d_a, d_res_cap)
         # Defensive absolute cap: a <= 0.10 (guarantees lo > 0 and no division by zero)
         d_a = min(d_a, Decimal("0.10"))
         d_b = d_fav / d_10k
@@ -148,12 +152,13 @@ def compute_v2_reserves_box(
     excess_bps: Optional[float] = None,
     adverse_frac: float = 0.5,
     favorable_bps: float = 500.0,
+    residual_cap_bps: Optional[float] = None,
 ) -> Tuple[Tuple[int, int], Tuple[int, int]]:
     """Computes ((r0_lo, r0_hi), (r1_lo, r1_hi)) 2D box for V2 reserves using inward-rounding closed form.
 
     Guarantees that at the worst corner of the box:
         amountOut >= (1 - a) * out0
-    where a = adverse_frac * excess_bps / 1e4, defensively capped at 0.10.
+    where a = min(adverse_frac * excess_bps, residual_cap_bps) / 1e4, defensively capped at 0.10.
     Favorable direction relaxed according to b = favorable_bps / 1e4.
     """
     if excess_bps is None:
@@ -167,6 +172,9 @@ def compute_v2_reserves_box(
         d_10k = Decimal(10000)
 
         d_a = (d_f * d_excess) / d_10k
+        if residual_cap_bps is not None:
+            d_res_cap = Decimal(str(residual_cap_bps)) / d_10k
+            d_a = min(d_a, d_res_cap)
         # Defensive absolute cap: a <= 0.10
         d_a = min(d_a, Decimal("0.10"))
         d_b = d_fav / d_10k

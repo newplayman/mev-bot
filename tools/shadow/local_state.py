@@ -399,6 +399,7 @@ class LocalTickWindow:
     # None = not read (feature off / legacy bootstrap) OR the sub-call failed -> the registry `fee_pips`
     # stays in force. When not None, local quoting of this V3 pool uses it instead of the registry fee.
     onchain_fee_pips: Optional[int] = None
+    onchain_fee_margin_pips: int = 0
     onchain_fee_attempted: bool = False
     onchain_fee_required: bool = False
     fee_last_confirmed_monotonic_ns: Optional[int] = None
@@ -410,6 +411,12 @@ class LocalTickWindow:
     slipstream_default_cap: int = 10000
     slipstream_default_scale: int = 10_000_000
     revision: int = 0  # bumped by every applied Mint/Burn/ModifyLiquidity (per-window dedup fingerprint)
+
+    @property
+    def effective_onchain_fee_pips(self) -> Optional[int]:
+        if self.onchain_fee_pips is None:
+            return None
+        return self.onchain_fee_pips + self.onchain_fee_margin_pips
 
 
 class LocalStateStore:

@@ -79,6 +79,8 @@ PLAN_TAX_STALE = _tax_gate.PLAN_TAX_STALE
 PLAN_BUILD_ERROR = "PLAN_BUILD_ERROR"
 PLAN_SELF_CHECK_FAILED = "PLAN_SELF_CHECK_FAILED"
 PLAN_V2_GUARD_UNAVAILABLE = "V2_GUARD_UNAVAILABLE"
+PLAN_GUARD_RESIDUAL_NONPOSITIVE = "GUARD_RESIDUAL_NONPOSITIVE"
+PLAN_MIN_EFFECTIVE_EXCESS = "MIN_EFFECTIVE_EXCESS"
 
 ALL_REJECT_CODES: Tuple[str, ...] = (
     PLAN_NO_ARB_PLAN, PLAN_BAD_INPUT, PLAN_L2_BLOCK_IMPLAUSIBLE, PLAN_NOT_TWO_LEG_LOOP,
@@ -86,6 +88,7 @@ ALL_REJECT_CODES: Tuple[str, ...] = (
     PLAN_POOL_TYPE_HOOKED_V4_DYNAMIC_FEE, PLAN_POOL_HOOK_DENIED,
     PLAN_POOL_TYPE_ALGEBRA, PLAN_POOL_TYPE_UNKNOWN, PLAN_TAX_UNKNOWN, PLAN_TAX_NONZERO, PLAN_TAX_STALE,
     PLAN_MIN_PROFIT_UNREACHABLE, PLAN_BUILD_ERROR, PLAN_SELF_CHECK_FAILED, PLAN_V2_GUARD_UNAVAILABLE,
+    PLAN_GUARD_RESIDUAL_NONPOSITIVE, PLAN_MIN_EFFECTIVE_EXCESS,
 )
 
 ZERO_ADDRESS = "0x" + "0" * 40
@@ -145,6 +148,9 @@ class LivePlanConfig:
     v2_guard_adverse_frac: float = 0.5
     v2_guard_favorable_bps: float = 500.0
     v2_guard_band_max_excess_bps: float = 1000.0
+    v2_guard_residual_cap: str = "off"
+    min_effective_excess_bps: float = 0.0
+    effective_fee_hurdle: str = "off"
     # R20 hook allowlist: hook address -> HookGate(extra_gas, gate). Default empty (fail closed).
     allowed_v4_hooks: Mapping[str, HookGate] = field(default_factory=dict)
     deny_pools: FrozenSet[str] = field(default_factory=frozenset)
@@ -169,6 +175,12 @@ class LivePlanConfig:
             raise ValueError(f"v2_guard_band_max_excess_bps must be in (0, 2000], got {self.v2_guard_band_max_excess_bps}")
         if self.v2_guard_band not in ("exact", "profit_band"):
             raise ValueError(f"v2_guard_band must be 'exact' or 'profit_band', got {self.v2_guard_band}")
+        if self.v2_guard_residual_cap not in ("off", "on"):
+            raise ValueError(f"v2_guard_residual_cap must be 'off' or 'on', got {self.v2_guard_residual_cap}")
+        if self.effective_fee_hurdle not in ("off", "on"):
+            raise ValueError(f"effective_fee_hurdle must be 'off' or 'on', got {self.effective_fee_hurdle}")
+        if not (isinstance(self.min_effective_excess_bps, (int, float)) and not isinstance(self.min_effective_excess_bps, bool) and self.min_effective_excess_bps >= 0.0):
+            raise ValueError(f"min_effective_excess_bps must be >= 0.0, got {self.min_effective_excess_bps}")
 
     def token_decimals(self) -> Dict[str, int]:
         return {str(k).lower(): int(v) for k, v in dict(self.quote_tokens).items()}
@@ -488,6 +500,33 @@ def build_live_plan(
             **breakdown,
         )
 
+    # -- min effective excess check ------------------------------------------------------------------
+    excess_bps = o.get("excess_bps")
+    if cfg.min_effective_excess_bps > 0.0:
+        if excess_bps is None or float(excess_bps) < float(cfg.min_effective_excess_bps):
+            return _reject(
+                PLAN_MIN_EFFECTIVE_EXCESS,
+                f"excess_bps {excess_bps} < min_effective_excess_bps {cfg.min_effective_excess_bps}",
+                **breakdown,
+            )
+
+    # -- residual margin calculation -----------------------------------------------------------------
+    gas_cost_raw = (_dec(breakdown["gas_cost_usd_est"]) / _dec(quote_usd) * (Decimal(10) ** decimals))
+    residual_raw = _dec(est_gross_raw) - _dec(min_profit_raw) - gas_cost_raw
+    residual_bps = float((residual_raw / _dec(amount_in)) * Decimal(10000))
+    breakdown["residual_bps"] = residual_bps
+
+    residual_cap_bps: Optional[float] = None
+    if cfg.v2_guard_residual_cap == "on" and cfg.v2_guard_band == "profit_band":
+        if residual_bps <= 0.0:
+            return _reject(
+                PLAN_GUARD_RESIDUAL_NONPOSITIVE,
+                f"residual margin {residual_bps:.4f} bps <= 0",
+                **breakdown,
+            )
+        residual_cap_bps = residual_bps / 2.0
+        breakdown["residual_cap_bps"] = residual_cap_bps
+
     # -- build + encode ------------------------------------------------------------------------------
     deadline = now + int(cfg.slack_seconds)
     try:
@@ -512,14 +551,16 @@ def build_live_plan(
         if not guard_observed:
             return _reject(PLAN_V2_GUARD_UNAVAILABLE, "order has no guard_observed for v2 plan", **breakdown)
 
-        excess_bps = o.get("excess_bps")
         if cfg.v2_guard_band == "profit_band":
             from tools.live.range_guard import is_valid_excess_bps
             if not is_valid_excess_bps(excess_bps):
                 v2_fallback_exact = True
             else:
                 ex_val = float(excess_bps)
-                if ex_val > cfg.v2_guard_band_max_excess_bps or (cfg.v2_guard_adverse_frac * ex_val / 10000.0) > 0.10:
+                eff_a = cfg.v2_guard_adverse_frac * ex_val
+                if residual_cap_bps is not None:
+                    eff_a = min(eff_a, float(residual_cap_bps))
+                if ex_val > cfg.v2_guard_band_max_excess_bps or (eff_a / 10000.0) > 0.10:
                     v2_fallback_large_excess = True
 
         try:
@@ -530,6 +571,7 @@ def build_live_plan(
                 favorable_bps=cfg.v2_guard_favorable_bps,
                 excess_bps=excess_bps,
                 max_excess_bps=cfg.v2_guard_band_max_excess_bps,
+                residual_cap_bps=residual_cap_bps,
             )
         except Exception as exc:
             return _reject(PLAN_V2_GUARD_UNAVAILABLE, f"build_guards_for_plan failed: {exc}", **breakdown)

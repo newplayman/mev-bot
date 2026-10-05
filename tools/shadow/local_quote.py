@@ -374,8 +374,8 @@ def local_quote_two_leg(
     else:
         return _fail(f"INVALID_DIRECTION:{direction}")
 
-    info1: Optional[Dict[str, Any]] = {} if leg_info is not None else None
-    info2: Optional[Dict[str, Any]] = {} if leg_info is not None else None
+    info1: Dict[str, Any] = {}
+    info2: Dict[str, Any] = {}
     leg1 = _quote_one_leg(meta1, state1, local_windows, tok_quote, amount_in, v2_fee_table, info1, word_boundary_steps=word_boundary_steps)
     if not leg1.ok:
         return _fail(f"LEG1_{leg1.reason}")
@@ -384,10 +384,10 @@ def local_quote_two_leg(
     if not leg2.ok:
         return _fail(f"LEG2_{leg2.reason}")
     if leg_info is not None:
-        leg_info["ticks_crossed_leg1"] = info1.get("ticks_crossed") if info1 else None
-        leg_info["ticks_crossed_leg2"] = info2.get("ticks_crossed") if info2 else None
-        leg_info["fee_pips_leg1"] = info1.get("fee_pips") if info1 else None
-        leg_info["fee_pips_leg2"] = info2.get("fee_pips") if info2 else None
+        leg_info["ticks_crossed_leg1"] = info1.get("ticks_crossed")
+        leg_info["ticks_crossed_leg2"] = info2.get("ticks_crossed")
+        leg_info["fee_pips_leg1"] = info1.get("fee_pips")
+        leg_info["fee_pips_leg2"] = info2.get("fee_pips")
 
     gross_profit = leg2.amount_out - amount_in
     elapsed_ms = (time.perf_counter_ns() - t0) / 1e6
@@ -397,6 +397,8 @@ def local_quote_two_leg(
         leg1_out=leg1.amount_out, leg2_out=leg2.amount_out, gross_profit_quote_units=gross_profit,
         model_cheap=model_family(pool_meta_cheap), model_expensive=model_family(pool_meta_expensive),
         tok_quote=tok_quote, tok_base=tok_base, tok_quote_decimals=tok_quote_decimals,
+        fee_pips_leg1=info1.get("fee_pips"),
+        fee_pips_leg2=info2.get("fee_pips"),
     )
     return result, elapsed_ms
 
@@ -466,6 +468,8 @@ def _quote_one_leg(
         onchain_fee = getattr(window, "onchain_fee_pips", None)
         if onchain_fee is not None:
             fee_pips = int(onchain_fee)
+            if getattr(window, "onchain_fee_margin_pips", 0):
+                fee_pips += int(getattr(window, "onchain_fee_margin_pips", 0))
     # R20-TICKWORD: tick_spacing resolution. Production V3 registry/watchlist rows carry no tickSpacing;
     # the true spacing is read during bootstrap into window.tick_spacing.
     # Prefer window.tick_spacing, fall back to meta, and only then default to 1 for off mode.
@@ -819,7 +823,8 @@ def _leg_fee_fraction(meta: Dict[str, Any], state: Any, win: Optional[LocalTickW
         if getattr(win, "onchain_fee_required", False) and getattr(win, "onchain_fee_pips", None) is None:
             return None
         onchain_fee = getattr(win, "onchain_fee_pips", None)  # R20-LQ2
-        return (int(meta.get("fee", 0) or 0) if onchain_fee is None else int(onchain_fee)) / PIPS_DENOMINATOR
+        margin = int(getattr(win, "onchain_fee_margin_pips", 0) or 0)
+        return (int(meta.get("fee", 0) or 0) if onchain_fee is None else (int(onchain_fee) + margin)) / PIPS_DENOMINATOR
     fee = resolve_v2_fee(meta, fee_table=v2_fee_table)
     if not fee.ok or fee.fee_denominator <= 0:
         return None

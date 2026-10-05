@@ -395,6 +395,12 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R20-RAMSES-FEE: periodic refresh interval in seconds for pools with on-chain fee (10 <= v <= 3600). Default 300.0.")
     p.add_argument("--v3-onchain-fee-max-age-s", type=float, default=600.0,
                     help="R20-RAMSES-FEE: maximum age in seconds for on-chain fee freshness before marking local2 untrusted (30 <= v <= 3600). Default 600.0.")
+    p.add_argument("--v3-onchain-fee-margin-pips", type=int, default=0,
+                    help="R20-EFFECTIVE-FEE: conservative margin in pips added to V3 onchain fee() reads. Default 0.")
+    p.add_argument("--effective-fee-hurdle", choices=["off", "on"], default="off",
+                    help="R20-EFFECTIVE-FEE: use effective fee (V4 protocolFee + lpFee, V3 onchain fee) for hurdle, excess, and guard bands. Default off.")
+    p.add_argument("--min-effective-excess-bps", type=float, default=0.0,
+                    help="R20-EFFECTIVE-FEE: drop order if excess_bps under effective fee hurdle is below this threshold (0.0 = off). Default 0.0.")
     p.add_argument("--slipstream-dynfee-factories", type=str, default="",
                     help="R20-SLIPSTREAM-FEE: comma-separated list of Aerodrome Slipstream factory addresses with dynamic fees (e.g. 0x5481...,0xaa58...).")
     p.add_argument("--slipstream-dynfee-fallback-getfee", choices=["on", "off"], default="off",
@@ -626,6 +632,12 @@ def validate_prescreen_args(p: argparse.ArgumentParser, args: argparse.Namespace
             bootstrap_mode = getattr(args, "local_bootstrap_mode", None)
             if bootstrap_mode == "legacy":
                 p.error("--slipstream-dynfee-factories is incompatible with --local-bootstrap-mode legacy (requires batch bootstrap)")
+    v3_margin = getattr(args, "v3_onchain_fee_margin_pips", None)
+    if v3_margin is not None and int(v3_margin) < 0:
+        p.error(f"--v3-onchain-fee-margin-pips must be >= 0, got {v3_margin}")
+    min_excess = getattr(args, "min_effective_excess_bps", None)
+    if min_excess is not None and float(min_excess) < 0.0:
+        p.error(f"--min-effective-excess-bps must be >= 0.0, got {min_excess}")
 
 
 def validate_persistence_args(p: argparse.ArgumentParser, args: argparse.Namespace) -> None:
@@ -971,6 +983,9 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
         v3_onchain_fee_venues=frozenset(v.strip().lower() for v in (getattr(args, "v3_onchain_fee_venues", "") or "").split(",") if v.strip()),
         v3_onchain_fee_refresh_s=float(getattr(args, "v3_onchain_fee_refresh_s", 300.0) or 300.0),
         v3_onchain_fee_max_age_s=float(getattr(args, "v3_onchain_fee_max_age_s", 600.0) or 600.0),
+        v3_onchain_fee_margin_pips=int(getattr(args, "v3_onchain_fee_margin_pips", 0) or 0),
+        effective_fee_hurdle=getattr(args, "effective_fee_hurdle", "off") or "off",
+        min_effective_excess_bps=float(getattr(args, "min_effective_excess_bps", 0.0) or 0.0),
         slipstream_dynfee_factories=frozenset(v.strip().lower() for v in (getattr(args, "slipstream_dynfee_factories", "") or "").split(",") if v.strip()),
         slipstream_dynfee_fallback_getfee=(getattr(args, "slipstream_dynfee_fallback_getfee", "off") == "on"),
         async_quoting=args.async_quoting, quote_queue_maxsize=args.quote_queue_maxsize,
