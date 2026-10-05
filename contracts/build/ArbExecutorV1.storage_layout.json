@@ -1,0 +1,125 @@
+{
+  "contract": "ArbExecutorV1",
+  "solc_version": "0.8.26+commit.8a97fa7a",
+  "solc_binary_sha256_used": "0ff016aef2396b12d1fc65429d8ea6cf53c2ee4b041bb8925644615ee1c30ab9",
+  "command": [
+    "solc",
+    "--via-ir",
+    "--optimize",
+    "--optimize-runs",
+    "200",
+    "--combined-json",
+    "storage-layout,bin-runtime",
+    "contracts/ArbExecutorV1.sol"
+  ],
+  "source_sha256": "6792b390357e15109c26457548814c29f6da2caed322d7e90b89c8ab59c9bf00",
+  "runtime_sha256_of_bytes": "65414a67ec35dc3935d475626b13ec7790f79577d85e2b9be6912b88e28aabdc",
+  "note": "Layout of the F6 build. The runner's eth_call state override writes ONLY slot 0 (owner, offset 0; paused, offset 20, left 0) and slot 1 (_locked = _NOT_ENTERED); every other variable is 0/false by default. tools/live/test_live_runner.py checks the override against this file and checks runtime_sha256_of_bytes against BUILD_INFO.json.",
+  "storage": [
+    {
+      "astId": 76,
+      "contract": "contracts/ArbExecutorV1.sol:ArbExecutorV1",
+      "label": "owner",
+      "offset": 0,
+      "slot": "0",
+      "type": "t_address"
+    },
+    {
+      "astId": 78,
+      "contract": "contracts/ArbExecutorV1.sol:ArbExecutorV1",
+      "label": "paused",
+      "offset": 20,
+      "slot": "0",
+      "type": "t_bool"
+    },
+    {
+      "astId": 81,
+      "contract": "contracts/ArbExecutorV1.sol:ArbExecutorV1",
+      "label": "_locked",
+      "offset": 0,
+      "slot": "1",
+      "type": "t_uint256"
+    },
+    {
+      "astId": 84,
+      "contract": "contracts/ArbExecutorV1.sol:ArbExecutorV1",
+      "label": "_expectedV3Callback",
+      "offset": 0,
+      "slot": "2",
+      "type": "t_address"
+    },
+    {
+      "astId": 87,
+      "contract": "contracts/ArbExecutorV1.sol:ArbExecutorV1",
+      "label": "_inFlashLoan",
+      "offset": 20,
+      "slot": "2",
+      "type": "t_bool"
+    },
+    {
+      "astId": 90,
+      "contract": "contracts/ArbExecutorV1.sol:ArbExecutorV1",
+      "label": "_inV4Unlock",
+      "offset": 21,
+      "slot": "2",
+      "type": "t_bool"
+    },
+    {
+      "astId": 93,
+      "contract": "contracts/ArbExecutorV1.sol:ArbExecutorV1",
+      "label": "_expectedV3ZeroForOne",
+      "offset": 22,
+      "slot": "2",
+      "type": "t_bool"
+    },
+    {
+      "astId": 95,
+      "contract": "contracts/ArbExecutorV1.sol:ArbExecutorV1",
+      "label": "_expectedV3TokenIn",
+      "offset": 0,
+      "slot": "3",
+      "type": "t_address"
+    },
+    {
+      "astId": 97,
+      "contract": "contracts/ArbExecutorV1.sol:ArbExecutorV1",
+      "label": "_expectedV3MaxPay",
+      "offset": 0,
+      "slot": "4",
+      "type": "t_uint256"
+    },
+    {
+      "astId": 100,
+      "contract": "contracts/ArbExecutorV1.sol:ArbExecutorV1",
+      "label": "_expectedV3Paid",
+      "offset": 0,
+      "slot": "5",
+      "type": "t_bool"
+    },
+    {
+      "astId": 103,
+      "contract": "contracts/ArbExecutorV1.sol:ArbExecutorV1",
+      "label": "pendingOwner",
+      "offset": 1,
+      "slot": "5",
+      "type": "t_address"
+    }
+  ],
+  "types": {
+    "t_address": {
+      "encoding": "inplace",
+      "label": "address",
+      "numberOfBytes": "20"
+    },
+    "t_bool": {
+      "encoding": "inplace",
+      "label": "bool",
+      "numberOfBytes": "1"
+    },
+    "t_uint256": {
+      "encoding": "inplace",
+      "label": "uint256",
+      "numberOfBytes": "32"
+    }
+  }
+}

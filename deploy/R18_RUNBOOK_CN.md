@@ -423,6 +423,7 @@ mkdir -p "$SESSION_DIR"
 # <T0_确认>：--registry-file / --liquidity-state-file / --secrets-file /
 # --bytecode-dir / --cu-budget 用 T0 第 1.5 步记录的、Ohio 当前实际使用的
 # 路径/预算，不要照抄 U26D 的路径。
+# （注：在 local2 模式下，窗口引导与刷新不再受累计 --cu-budget 闸约束，只受每小时引导请求上限约束，运行摘要输出当前小时已用引导请求数与上限）
 nohup python3 -u -m tools.shadow.runner \
   --registry-file        <T0_确认_registry_file_path> \
   --liquidity-state-file <T0_确认_liquidity_state_file_path> \
@@ -445,23 +446,60 @@ echo "started shadow runner pid=$(cat "$SESSION_DIR/runner.pid"), output dir=$SE
 
 `--max-runtime-seconds 24300` = 6 小时 45 分钟（13:25–20:05 UTC），比目标时段略宽松几分钟，实际由下面的 SIGTERM 主动停止来控制真实收盘时间；如果 dispatch 或主脑给出更精确的秒数，以那个为准。`--async-quoting`/`--quote-queue-maxsize`/`--quote-worker-threads`/`--signals-jsonl`/`--log-stall-seconds`/`--ru-meter-flush-interval-seconds`/`--market-refs-refresh-interval-seconds` 均保持默认值即可，不需要在命令行里显式传（§3.1 表格列出的默认值就是 dispatch 要求的值）。
 
-### 3.4 [Ohio] 收盘：优雅停止（SIGTERM，落盘挂起的 watch）
+### 3.4 [Ohio] 收盘：优雅停止（SIGTERM/SIGINT，落盘挂起的 watch）
+
+**R20 修复（2026-09-28 事故后）**：2026-09-28 的 Ohio S1 会话曾经用 `kill -TERM`
+停止，但当时 `runner.py` 完全没装信号处理——进程被直接杀死，`finally` 块从未跑过，
+`run_summary.json` 没写出来，406 个挂起的 closing watch 全部丢失；同一会话还因为
+tax cache 文件缺失，860 笔订单全部 `tax_status=UNKNOWN` 且事前毫无日志提示。这两个
+问题现在都已修复：`runner.py` 现在会安装 SIGTERM/SIGINT/SIGHUP 处理器，收到任意一个
+都会走**和 `--max-runtime-seconds` 到点完全相同的优雅停机路径**；tax cache 也会在
+启动时打印分辨率/存在性/条目数，缺失或为空会打印醒目的 `TAX_CACHE_MISSING_OR_EMPTY`
+ERROR 并把 `tax_cache_missing_or_empty` 写进 `run_summary.json`。
+
+**停止前先跑 preflight（新增步骤）**：
 
 ```bash
 SESSION_DIR=~/shadow_runs/$(date -u +%Y%m%d)_S1   # 换成实际的会话目录
+python3 -m tools.shadow.preflight_tax_cache \
+  --tax-cache-file  <T0_确认_或与本次会话相同的_ATS_TAX_PROBE_CACHE_FILE 解析路径> \
+  --registry-file   <T0_确认_registry_file_path> \
+  --shadow-orders-jsonl "$SESSION_DIR/shadow_orders.jsonl"
+```
+
+退出码 2 说明 tax cache 缺失/为空——这本身不阻塞停止流程（收盘该停还是要停），但
+说明本次会话/下一次会话的 `tax_status` 覆盖率有问题，需要在日报里特别标注、并上报
+主脑，不要当作正常结果处理。
+
+**停止**：
+
+```bash
 kill -TERM "$(cat "$SESSION_DIR/runner.pid")"
+# SIGINT（kill -INT，等价于 Ctrl-C）同样走优雅停机路径，二选一即可。
 
 # 等待进程真正退出（finally 块会 drain 报价队列、flush closing watches、
-# 写 run_summary.json，再落盘）
+# 写 run_summary.json，再落盘；默认 --shutdown-timeout-seconds=60 内应完成）
 while kill -0 "$(cat "$SESSION_DIR/runner.pid")" 2>/dev/null; do
   sleep 2
 done
 echo "shadow runner stopped cleanly"
 tail -30 "$SESSION_DIR/nohup.log"
 ls -la "$SESSION_DIR"   # 期望看到 run_summary.json / block_arrivals.jsonl / ru_meter.jsonl / feed_offset_check.jsonl 都已生成
+python3 -c "import json; d=json.load(open('$SESSION_DIR/run_summary.json')); print('shutdown_reason=', d.get('shutdown_reason'), 'tax_cache_missing_or_empty=', d.get('stats', {}).get('tax_cache_missing_or_empty'))"
 ```
 
-**不要用 `kill -9`**——SIGTERM 才会走优雅停机路径（drain 报价队列 → 挂起的 closing watch 落盘 → 写 `run_summary.json` → 关闭输出文件）；基于同类"硬杀导致数据不完整"的教训（本仓库修过的 BSC 段截断问题就是这一类），一律用 SIGTERM，绝不用 `kill -9`。
+`shutdown_reason` 应该是 `"signal:SIGTERM"`（或 `"signal:SIGINT"`）；如果是
+`"max_runtime"` 说明 SIGTERM 没送到或没生效，需要排查。
+
+**不要用 `kill -9`**——SIGTERM/SIGINT 才会走优雅停机路径（drain 报价队列 → 挂起的
+closing watch 落盘 → 写 `run_summary.json` → 关闭输出文件），基于同类"硬杀导致数据
+不完整"的教训（本仓库修过的 BSC 段截断问题就是这一类），一律用 SIGTERM/SIGINT，
+**只有在等待超过 `--shutdown-timeout-seconds`（默认 60s，进程仍未退出）时才允许
+`kill -9`**——这种情况下 `run_summary.json` 要么是 runner 自己的 watchdog 写出的
+best-effort 版本（`shutdown_timeout_exceeded: true`），要么完全缺失，两种都要在交接
+里如实标注，不要假装是正常收盘。**连续发送两次 SIGTERM/SIGINT 也会让 runner 立即
+强制退出**（第二个信号视为"不想再等了"），效果和 `kill -9` 类似，同样只在第一次
+SIGTERM 等待太久时才用。
 
 ### 3.5 [U26D] 拉回数据 + 敏感性分析 + 日报 + 提交报告摘要
 

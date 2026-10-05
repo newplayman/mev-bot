@@ -52,6 +52,7 @@ def _order(
     # existing behavior in sensitivity.py (out of scope to change here) --
     # fixtures just avoid the zero timestamp.
     return {
+        "schema_version": "r16-shadow0/1.0",
         "target_block": target_block, "pool_cheap": pool_cheap, "pool_expensive": pool_expensive,
         "detected_at_utc": detected_at_utc, "quote_completed_at_utc": quote_completed_at_utc,
         "est_net_profit_usd": est_net_profit_usd, "gas_cost_usd": gas_cost_usd, "gas_source": gas_source,
@@ -309,8 +310,13 @@ def test_evaluate_gate2_unknown_when_gas_cost_zero_but_data_marked_available():
     assert g2["verdict"] == "UNKNOWN"
 
 
+def _sens_entry(win: int, ref_win=None) -> Dict[str, Any]:
+    """R20-S3FIX: gate 3 decides on per_event_valid; per_event (all level0) is reference."""
+    return {"per_event_valid": {"WIN": win}, "per_event": {"WIN": win if ref_win is None else ref_win}}
+
+
 def test_evaluate_gate3_pass_when_direction_stable():
-    sens = {"12.0": {"per_event": {"WIN": 3}}, "60.0": {"per_event": {"WIN": 2}}}
+    sens = {"12.0": _sens_entry(3), "60.0": _sens_entry(2)}
     sessions = [_complete_session("s1", 0.9, 40, sensitivity=sens)]
     g3 = evaluate_gate3(sessions)
     assert g3["verdict"] == "PASS"
@@ -318,7 +324,7 @@ def test_evaluate_gate3_pass_when_direction_stable():
 
 
 def test_evaluate_gate3_fail_when_direction_flips():
-    sens = {"12.0": {"per_event": {"WIN": 3}}, "60.0": {"per_event": {"WIN": 0}}}
+    sens = {"12.0": _sens_entry(3), "60.0": _sens_entry(0)}
     sessions = [_complete_session("s1", 0.9, 40, sensitivity=sens)]
     g3 = evaluate_gate3(sessions)
     assert g3["verdict"] == "FAIL"
@@ -329,8 +335,8 @@ def test_evaluate_gate3_pools_across_sessions_before_checking_direction():
     # Session A alone has 0 WIN at 12ms (would look "unstable" in isolation
     # if paired badly); pooled with session B it should read the POOLED
     # totals, not per-session-then-vote.
-    sens_a = {"12.0": {"per_event": {"WIN": 0}}, "60.0": {"per_event": {"WIN": 0}}}
-    sens_b = {"12.0": {"per_event": {"WIN": 4}}, "60.0": {"per_event": {"WIN": 4}}}
+    sens_a = {"12.0": _sens_entry(0), "60.0": _sens_entry(0)}
+    sens_b = {"12.0": _sens_entry(4), "60.0": _sens_entry(4)}
     sessions = [_complete_session("a", 0.9, 40, sensitivity=sens_a), _complete_session("b", 0.9, 40, sensitivity=sens_b)]
     g3 = evaluate_gate3(sessions)
     assert g3["pooled_win_event_count_low"] == 4
@@ -357,7 +363,12 @@ def _write_session_dir(
     block_arrivals: List[Dict[str, Any]], write_run_summary: bool = True,
 ) -> None:
     session_dir.mkdir(parents=True, exist_ok=True)
-    _write_jsonl(session_dir / "shadow_orders.jsonl", orders)
+    normalized_orders = []
+    for o in orders:
+        rec = dict(o)
+        rec.setdefault("schema_version", "r16-shadow0/1.0")
+        normalized_orders.append(rec)
+    _write_jsonl(session_dir / "shadow_orders.jsonl", normalized_orders)
     _write_jsonl(session_dir / "shadow_orders.live_reconcile.jsonl", closings)
     _write_jsonl(session_dir / "block_arrivals.jsonl", block_arrivals)
     if write_run_summary:
@@ -643,7 +654,7 @@ def test_gate2_excludes_hook_orders_when_flag_given(tmp_path: Path):
     assert g2["all_orders"]["total_win_event_count"] == 64
     assert abs(g2["all_orders"]["total_win_profit_total_usd"] - 6000.8) < 1e-6
     assert "[EX-HOOK-RISK]" in g2["note"]
-    assert "[ALL ORDERS]" in g2["note"]
+    assert "[VALID ONLY]" in g2["note"]
 
     md = render_markdown(rep_with_flag)
     assert "有效(排除Hook)" in md

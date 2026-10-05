@@ -1,0 +1,56 @@
+{
+  "contract": "ArbExecutorV1",
+  "solc_version": "0.8.26+commit.8a97fa7a",
+  "solc_binary_platform_used": "Darwin-arm64",
+  "solc_binary_sha256_used": "0ff016aef2396b12d1fc65429d8ea6cf53c2ee4b041bb8925644615ee1c30ab9",
+  "solc_official_sha256": {
+    "macosx-amd64": "0ff016aef2396b12d1fc65429d8ea6cf53c2ee4b041bb8925644615ee1c30ab9",
+    "linux-amd64": "d5f23436f443edb85d8e76906d12f0a86ce0490e7663a9e608efeb7a93f149ef"
+  },
+  "optimizer": {
+    "enabled": true,
+    "runs": 200,
+    "via_ir": true
+  },
+  "evm_version": "solc 0.8.26 default (cancun)",
+  "command": [
+    "solc",
+    "--via-ir",
+    "--optimize",
+    "--optimize-runs",
+    "200",
+    "--bin",
+    "--bin-runtime",
+    "--abi",
+    "contracts/ArbExecutorV1.sol"
+  ],
+  "source_path": "contracts/ArbExecutorV1.sol",
+  "source_sha256": "6792b390357e15109c26457548814c29f6da2caed322d7e90b89c8ab59c9bf00",
+  "imports_sha256": {
+    "contracts/ExecSimArbV4.sol": "0dbd5295164e1fc475fd92d6e9745d8f3cce1632b019407d45df0630347430bb"
+  },
+  "creation": {
+    "file": "ArbExecutorV1.creation.hex",
+    "bytes": 13649,
+    "sha256_of_bytes": "4e4ac688740f62687698cb2124c8d5afb9623195848fd8aba9402ebdae00c224",
+    "sha256_of_file": "c7b946b6bb1abdbd3fa6d3529170885ad7b968c2eee598086cb7e1cb3e30a51f"
+  },
+  "runtime": {
+    "file": "ArbExecutorV1.runtime.hex",
+    "bytes": 13563,
+    "sha256_of_bytes": "65414a67ec35dc3935d475626b13ec7790f79577d85e2b9be6912b88e28aabdc",
+    "sha256_of_file": "066da7ff13dc5e65c546299a743383d55bd0fc5cc608418876428b8414f123e0"
+  },
+  "previous_builds": [
+    {
+      "tag": "pre-F6 (commit b74da19)",
+      "source_sha256": "29dc2da5b346a10e5ad1c28af9a15613596e8959121d9b0a0beb50edcafd97d8",
+      "creation_bytes": 13363,
+      "creation_sha256": "d89e021e31ffe14f57b36160486471f8394645eeb75a5af11fd979a6b972f9df",
+      "runtime_bytes": 13277,
+      "runtime_sha256": "0ab6f5ead6c48236550f4e8630d5dac0143b8d19ab9927055ca92039bd252360"
+    }
+  ],
+  "change_reason_vs_previous": "F6 (FINDING-1 fix): _adaptTokenOut now requires the pool's actual output currency to equal the leg's expected output token (ETH<->WETH adaptation unchanged) -> LEG_TOKEN_OUT_MISMATCH; executeArb additionally requires tokenBase balance not to decrease -> BASE_BALANCE_DECREASED. Runtime +286 B, creation +286 B vs the pre-F6 build.",
+  "note": "hex files carry a 0x prefix + trailing newline; sha256_of_bytes is over the decoded bytecode."
+}

@@ -116,6 +116,30 @@ class PoolState:
     # was supplied or the block falls outside the estimator's anchor range.
     block_to_local_latency_ms: Optional[float] = None
     update_count: int = 0
+    # R20-FIX (closing_transaction_index): the log's own transactionIndex,
+    # captured alongside tx_hash/log_index for the same reason -- so a
+    # downstream consumer (pipeline._finalize_closing's
+    # closing_transaction_index field) never has to re-derive it or make a
+    # new RPC call for same-block tie-breaking ordering. Previously not
+    # captured at all: every closing_transaction_index ever written was a
+    # hardcoded None (see pipeline.py's two _finalize_closing call sites).
+    # Fixed forward only -- does NOT retroactively populate already-written
+    # closing records (the raw log's transactionIndex was never persisted
+    # anywhere for those, so it cannot be recovered without new RPC).
+    # Trailing + defaulted so this is purely additive: no existing
+    # PoolState(...) call site (production or test) needs to change.
+    tx_index: Optional[int] = None
+    # R20-LQFIX (V4 only): the actual swapFee (pips, protocolFee and lpFee already
+    # combined by the PoolManager) from the most recent V4 Swap log whose swap went
+    # in that direction. The Swap event's trailing `fee` (uint24) is exactly the
+    # swapFee Pool.swap used for that swap; the protocolFee part is per-direction,
+    # so the two directions are tracked separately. None = not observed yet.
+    v4_swap_fee_zfo: Optional[int] = None  # zeroForOne (token0 -> token1) swaps
+    v4_swap_fee_ofz: Optional[int] = None  # oneForZero (token1 -> token0) swaps
+    # R20-ENGPREP/LOCAL2: provenance of V2 reserves (only inherited from same-tx Sync)
+    reserve_source_tx: Optional[str] = None
+    reserve_source_log_index: Optional[int] = None
+    reserve_source_block: Optional[int] = None
 
 
 class PoolStateStore:
@@ -151,6 +175,7 @@ class PoolStateStore:
         # against the live subscription, or any out-of-order redelivery)
         # must never overwrite the newer state.
         self.skipped_stale_out_of_order = 0
+        self.inherit_v2_swap_reserves = True  # the pipeline switches it off for default rpc mode (1654a14 parity)
 
     def _pair_for(self, pool_addr: str) -> Optional[Tuple[str, str]]:
         meta = self.pool_meta.get(pool_addr.lower())
@@ -209,6 +234,7 @@ class PoolStateStore:
 
         block_number = _hex_to_int(log.get("blockNumber")) or 0
         log_index = _hex_to_int(log.get("logIndex"))
+        tx_index = _hex_to_int(log.get("transactionIndex"))
         prev = self.states.get(pool_addr)
         prev_count = prev.update_count if prev else 0
 
@@ -239,17 +265,47 @@ class PoolStateStore:
             block_number=block_number,
             tx_hash=log.get("transactionHash"),
             log_index=log_index,
+            tx_index=tx_index,
             updated_local_monotonic_ns=received_monotonic_ns,
             updated_wall_utc=wall_utc,
             update_count=prev_count + 1,
             logs_in_block=logs_in_block,
         )
+        if prev is not None:  # R20-LQFIX: carry the last observed per-direction V4 swapFee forward
+            state.v4_swap_fee_zfo = prev.v4_swap_fee_zfo
+            state.v4_swap_fee_ofz = prev.v4_swap_fee_ofz
 
         if venue_kind in ("v2_sync",):
             data_hex = (log.get("data") or "")[2:]
             if len(data_hex) >= 128:
                 state.reserve0 = int(data_hex[0:64], 16)
                 state.reserve1 = int(data_hex[64:128], 16)
+                state.reserve_source_tx = state.tx_hash
+                state.reserve_source_log_index = state.log_index
+                state.reserve_source_block = state.block_number
+        elif venue_kind == "v2_swap":
+            tx_h = log.get("transactionHash")
+            if (
+                self.inherit_v2_swap_reserves
+                and prev is not None
+                and prev.reserve_source_tx is not None
+                and prev.reserve_source_tx == tx_h
+                and prev.reserve_source_block == block_number
+                and prev.block_number == block_number
+                and prev.reserve_source_log_index is not None
+                and log_index is not None
+                and prev.reserve_source_log_index < log_index
+                and prev.reserve0 is not None
+                and prev.reserve1 is not None
+            ):
+                state.reserve0 = prev.reserve0
+                state.reserve1 = prev.reserve1
+                state.reserve_source_tx = prev.reserve_source_tx
+                state.reserve_source_log_index = prev.reserve_source_log_index
+                state.reserve_source_block = prev.reserve_source_block
+            else:
+                state.reserve0 = None
+                state.reserve1 = None
         elif venue_kind == "v3":
             data_hex = (log.get("data") or "")[2:]
             # Swap(address,address,int256,int256,uint160,uint128,int24):
@@ -271,9 +327,18 @@ class PoolStateStore:
             if len(data_hex) >= 320:
                 state.tick = int.from_bytes(bytes.fromhex(data_hex[256:320]), "big", signed=True)
         elif venue_kind == "v4":
-            state.sqrt_price_x96 = v4dec["sqrtPriceX96"]
-            state.liquidity = v4dec["liquidity"]
-            state.tick = v4dec["tick"]
+            state.sqrt_price_x96 = v4dec.get("sqrtPriceX96")
+            state.liquidity = v4dec.get("liquidity")
+            state.tick = v4dec.get("tick")
+            # R20-LQFIX: keep the Swap event's actual swapFee (previously discarded).
+            # PoolManager emits Swap with the SWAPPER's deltas (negative = swapper pays),
+            # so amount0 < 0 <=> zeroForOne (exact-in and exact-out alike).
+            _fee = v4dec.get("fee")
+            if _fee is not None and 0 <= _fee < 1_000_000:
+                if v4dec["amount0"] < 0:
+                    state.v4_swap_fee_zfo = int(_fee)
+                elif v4dec["amount0"] > 0 and v4dec["amount1"] < 0:
+                    state.v4_swap_fee_ofz = int(_fee)
 
         if self._block_time_estimator is not None and block_number:
             est_ts = self._block_time_estimator(block_number)

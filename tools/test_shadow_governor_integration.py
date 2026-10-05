@@ -270,7 +270,24 @@ def test_shadow_order_json_matches_pre_r19_gov_schema_when_governor_none(
     governor_fields_added_by_r19_gov = {
         "governor_decision", "governor_would_allow_if_live", "governor_stop", "governor_reasons",
     }
-    pre_pr_field_list = {f.name for f in dataclasses.fields(ShadowOrder)} - governor_fields_added_by_r19_gov
+    # R20-QSCHED: quote_queue_wait_ms is an observation-only field that is
+    # omitted from the JSON line for a synchronously-quoted order (this
+    # fixture's case), so the on-disk key set stays the pre-change one.
+    # R20-LPON: local_prescreen_decision is omitted from the JSON line when off/empty.
+    pre_pr_field_list = (
+        {f.name for f in dataclasses.fields(ShadowOrder)}
+        - governor_fields_added_by_r19_gov
+        - {"quote_queue_wait_ms", "local_prescreen_decision"}
+        # R20-S8: omitted from the JSON line unless S8 observability is on
+        - {"is_hooked_cheap", "is_hooked_expensive", "rate_limit_wait_ms"}
+        # Local/Local2 / audit optional fields omitted unless present
+        - {
+            "quote_source", "local_window_age_blocks", "local_estimate_cpu_ms",
+            "trigger_block", "state_block_cheap", "state_block_expensive",
+        }
+        # R20-V2INT: omitted from the JSON line unless executor-version v2
+        - {"guard_observed", "arb_executor_v2_calldata", "guard_status"}
+    )
 
     pipeline, writer, out_file = _setup_pipeline_fixture(tmp_path, monkeypatch, governor=None)
     fake_log = {"address": "0x" + "a" * 40, "blockHash": "0xabc"}

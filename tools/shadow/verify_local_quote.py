@@ -71,7 +71,7 @@ if str(ROOT) not in sys.path:
 
 from tools.alchemy_audit_client import CU_WEIGHTS  # noqa: E402
 from tools.shadow.amm_math.v2_math import resolve_v2_fee, get_v2_amount_out  # noqa: E402
-from tools.shadow.local_quote import quote_leg_v3_v4  # noqa: E402
+from tools.shadow.local_quote import norm_token, quote_leg_v3_v4, v4_effective_fee_pips  # noqa: E402
 from tools.shadow.local_state import LocalStateStore, v4_hooks_nonzero  # noqa: E402
 from tools.shadow.safety import guard_rpc_method  # noqa: E402
 from tools.v2_quote_adapter import load_v2_fee_table  # noqa: E402
@@ -212,8 +212,9 @@ def recompute_leg(
     way, so caching the BOOTSTRAP only (never the amount_in-dependent swap
     result) does not risk staleness within one run."""
     kind = venue_kind(pool_meta)
-    token_in = token_in.lower()
-    token0 = pool_meta.get("token0", "").lower()
+    # R20-LQFIX: native ETH (0x0) <-> WETH on both sides of the token-order comparison.
+    token_in = norm_token(token_in)
+    token0 = norm_token(pool_meta.get("token0", ""))
     block_ref = {"blockHash": block_hash}
     cache_key = (pool_key.lower(), block_hash.lower())
 
@@ -287,6 +288,12 @@ def recompute_leg(
     if not win.initialized:
         return False, None, win.init_reason, 0
     zero_for_one = (token_in == token0)
+    if kind == "v4":
+        # R20-LQFIX: slot0 protocolFee/lpFee at the pinned block -> actual swapFee (no Swap log here).
+        _fee, _src = v4_effective_fee_pips(pool_meta, None, win, zero_for_one)
+        if _fee is None:
+            return False, None, "V4_DYNAMIC_FEE_UNRESOLVED", 0
+        fee_pips = _fee
     leg = quote_leg_v3_v4(win.sqrt_price_x96, win.tick, win.liquidity, fee_pips, win.tick_spacing, win, zero_for_one, amount_in)
     if not leg.ok:
         return False, None, leg.reason, leg.ticks_crossed

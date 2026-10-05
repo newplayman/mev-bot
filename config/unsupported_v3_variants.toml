@@ -1,0 +1,103 @@
+# config/unsupported_v3_variants.toml -- R20-LQ2: V3-style variants the local prescreen cannot model.
+#
+# A pool matching this list gets the local reason code
+#   UNSUPPORTED_V3_VARIANT:{side}:{factory or pool}
+# which is a DROP candidate (tools/shadow/local_audit.py::DROP_CANDIDATE_REASON_PREFIXES):
+# --local-prescreen on drops the signal (subject to the holdout sample, like
+# UNSUPPORTED_V2_FACTORY), audit only records the reason. A listed pool is never bootstrapped
+# (no eth_call spent on it).
+#
+# SOURCE: SQ5 residual analysis (analysis/LOCAL_QUOTE_RESIDUALS_SQ5_CN.md section 2) -- 7 V3 pools
+# of 2 factories failed slot0() on 630/630 audit rows, never initialised, local_ok = 0 rows. The
+# orchestrator then confirmed live on RH (chainId 0x1237) that pool 0x7a35168956f129c032ec035cc47383a605a71df0
+# answers none of slot0() / globalState() / fee() / factory() / tickSpacing() (execution reverted, bytecode
+# present) => a NON-standard V3 variant. On-chain quoting of these pools works (the quoter has an
+# algebraSwapCallback), so the audit keeps quoting them on-chain.
+#
+# 2026-10-01 orchestrator probe (RH public RPC, factory level): 5 random pools of EACH of the two factories (10 pools, none
+# of them in the SQ5 list below): slot0() reverted 10/10, globalState() answered ok => Algebra-style. So a
+# factory-level drop is correct.
+#
+# RULES: entries are added BY HAND after a probe confirms the variant. The runtime must NEVER add a
+# pool here because a bootstrap failed (one transient multicall failure must not become a permanent drop).
+# 0x7a35... is the largest WETH/USDG non-Uniswap pool: if a positive sample ever shows up on it, write an adapter
+# instead of keeping it dropped. Keep a low-frequency on-chain spot check on dropped pools (the holdout does).
+
+# Factory addresses (lower-case). Full addresses from tools/fixtures/incmkt/pool_registry.json (field `factory`).
+factories = [
+    "0x16494a80e08bcb9285d87b67149d7b01774d82f8",  # SQ5: 0x7a35.., 0x05e146.., 0x43343e.. (3/4 observed pools failed; 0x7eee24.. never tried)
+    "0xf03875b5ec5eac83cab83a6c2ab17844304aa7a0",  # SQ5: 0x49ffa9.., 0x3b337f.., 0x2cafc1.., 0xb56d39.. (4/4 observed pools failed)
+    # R20-L2COV (2026-10-03 probe): Algebra-style variants (slot0 reverts, globalState ok, tickSpacing ok)
+    "0x21fd9ab06cc927e66013e89b045c26b3ede7bb20",  # 12 pools
+    "0x28a57a4000049ccb5a2f272dcb5483bc692f304e",  # 6 pools
+    "0x10253594a832f967994b44f33411940533302acb",  # 2 pools
+    # R20-L2COV (2026-10-03 probe): Non-standard V3 variants (slot0, tickSpacing, liquidity, globalState all revert)
+    "0x43b2bf9f33036a02fc7a00935571c2a6b0108e66",  # 13 pools
+    "0x6fdf38f92ead1adfc04b73aaa947ab254f6c0916",  # 10 pools
+    "0x10f7d1ef77f58181484936170430df13539c5162",  # 1 pool
+]
+
+# Explicit pools (lower-case) = the 7 SQ5 failing pools + 44 newly identified variant pools.
+# Redundant with `factories` for the live pipeline; also used by analyze_local_audit --unsupported-v3-config
+# to re-label OLD audit rows (whose reason is still LOCAL_STATE_NOT_INITIALIZED:..:SLOT0_CALL_FAILED).
+pools = [
+    # SQ5 pools:
+    "0x7a35168956f129c032ec035cc47383a605a71df0",
+    "0x49ffa9b5cb6c94b2fc99e8649c3e4c18f619e149",
+    "0x05e146f995aa70d0bf8481ee3d27368a537a8e0d",
+    "0x3b337fcb8ad70e95c2948849900f5849456d1ff9",
+    "0x2cafc1776d2008ae76da819716f91fdc09bdb02a",
+    "0xb56d399c77bbb510568fa37bdbd6aa2aa3ebae7d",
+    "0x43343e5881c9382bbdc7b8fb44e837d7a6c254ad",
+    # R20-L2COV Algebra variant pools (factory 0x21fd9ab06cc927e66013e89b045c26b3ede7bb20):
+    "0x0907be085e82c08a77d6277731ec7a16e08f90e9",
+    "0x0932c3eda905896ca824581411e3e8dfc1f9cc75",
+    "0x13f501cbfd47a07ccee7e9ef4134bb0e770d138f",
+    "0x536a7b19abb933bf6319e0b8817e733bba166674",
+    "0x5dbeb962fc071137252e013b24e6a3ee35714f2f",
+    "0x93b00da5736df94f54f21418011eecf96efbc78c",
+    "0xa3b563a64910b5a3d5dc815147b82f27bd902bda",
+    "0xb47075517cf8e6a4a898b6100f0dbad410d7d205",
+    "0xbacc7e8808ae4c27da59a149dfe83ffaf61c3e1a",
+    "0xda70e2d25d5875480ff0fae05172626c875936e0",
+    "0xfba8df599a439ab5b3a6ff8197da8cc89fe56faa",
+    "0xfe51cd08fce50f2b7568baa976010955f31f1610",
+    # R20-L2COV Algebra variant pools (factory 0x28a57a4000049ccb5a2f272dcb5483bc692f304e):
+    "0x280b2eb06b105944bb2f1378c861d604eb82aa3d",
+    "0x3c8090c3cb3a45a677a6492acb5ad5253f9a686e",
+    "0x79fa300e73c1b35ad6b7acfd070d8a7c9a112a61",
+    "0x96b5de75c08971f41de6bde917fb0a8d0eb450f3",
+    "0xbcd1bf0d9f25503ddfed0b663827811637b27b80",
+    "0xe2503a27a33dacdbeec821557fe8747800cf6ff6",
+    # R20-L2COV Algebra variant pools (factory 0x10253594a832f967994b44f33411940533302acb):
+    "0x249c7cb82ace314617f333d9e365ad99e9a56eef",
+    "0x316bb0ff9f8d522d5cfde0edbfddaa780da49ef9",
+    # R20-L2COV Non-standard V3 pools (factory 0x43b2bf9f33036a02fc7a00935571c2a6b0108e66):
+    "0x00eccbf137ee425b211c36cfdec3b2e5535d2289",
+    "0x039e4cc74db4983c7c1d5bc9ab50fb8e43ffbd05",
+    "0x46fcfe5d75ce3bc3e5c0a485adeca7f74d890471",
+    "0x5493e695d9023211eadd38d4d640407e4104d6ba",
+    "0x5c919acb310764e27b1dd09541f3f63d4de4c701",
+    "0x933e51d1063240f93e2a990a1ca79db853735b9c",
+    "0x965db85e8fd641ad1aec2edbe5260808c47e4b36",
+    "0xa61e9c7b9e6df4cc050fe8b0259727cc25224fb8",
+    "0xb780b80a4ff453cdcdba868651ddd3ec13564971",
+    "0xbc2f6fed647e917fd60c8990f2c6b91f0c426f12",
+    "0xc8da473ac83ed71d1715264976c3ef422b73ed1d",
+    "0xd8b66ac1a247db8f32ce0ea9770ce6966eb9f567",
+    "0xdc5baa131c844d0ca548f4e0aa7ce9f50c742ec5",
+    # R20-L2COV Non-standard V3 pools (factory 0x6fdf38f92ead1adfc04b73aaa947ab254f6c0916):
+    "0x267318f33d30fdbabb34da99e2f0e9f890022f65",
+    "0x54da163942726883b6ef8ee509e60c18bbcbbe29",
+    "0x555d770f5ccf2d2ad1b67ff11519698fffa24693",
+    "0x747e055ce6f65da14b41a60d45ade77edf655b35",
+    "0xa2d69bb3f8b8301d60da74fa91980737cdd0941c",
+    "0xa40687ce76b1a488f3adde921c7f59273acc7a98",
+    "0xb3d660d8ad683ae304f20149f9a439a380d94d3a",
+    "0xbd7d52d24cc8b56acbcc8f940d89560ccb475281",
+    "0xc7c804e1ab30f8a19cbf1541e791968aae8a5ef6",
+    "0xfff9f5d32c0f9d8bfcc5a0175bec5416a0741635",
+    # R20-L2COV Non-standard V3 pools (factory 0x10f7d1ef77f58181484936170430df13539c5162):
+    "0xfa0a35415ed6f038c3830f48073ac7f77f2daa01",
+]
+

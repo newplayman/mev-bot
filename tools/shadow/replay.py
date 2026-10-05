@@ -216,6 +216,7 @@ def run_replay(
                 for log in logs:
                     pipeline.handle_log(log, received_ns)
     finally:
+        pipeline.flush_pending()
         # R18-C2: drain any in-flight async quote jobs (a no-op when
         # config.async_quoting is False, replay's own default) BEFORE
         # closing the writer, so a late-completing order is not lost.

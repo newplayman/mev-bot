@@ -37,6 +37,8 @@ this module's own unit tests.
 """
 from __future__ import annotations
 
+import functools
+
 MIN_TICK = -887272
 MAX_TICK = 887272
 Q96 = 1 << 96
@@ -51,8 +53,15 @@ def _mul_shift_128(a: int, b: int) -> int:
     return (a * b) >> 128
 
 
+# R20-LQFIX: pure function of an int tick -> memoized (the 20 int("hex",16) constant
+# parses per call were ~35% of the local estimate's CPU time; the value is unchanged).
+@functools.lru_cache(maxsize=1 << 16)
 def get_sqrt_ratio_at_tick(tick: int) -> int:
     """Exact canonical TickMath.getSqrtRatioAtTick (Q64.96 sqrt price)."""
+    from tools.shadow.fastpath import is_rust_fastpath_enabled
+    if is_rust_fastpath_enabled():
+        import rh_fastpath
+        return rh_fastpath.get_sqrt_ratio_at_tick(tick)
     if not (MIN_TICK <= tick <= MAX_TICK):
         raise ValueError(f"TICK_OUT_OF_BOUNDS: {tick}")
     abs_tick = abs(tick)
@@ -95,6 +104,10 @@ def get_tick_at_sqrt_ratio(sqrt_price_x96: int) -> int:
     get_sqrt_ratio_at_tick(tick) <= sqrt_price_x96, for
     sqrt_price_x96 in [MIN_SQRT_RATIO, MAX_SQRT_RATIO).
     """
+    from tools.shadow.fastpath import is_rust_fastpath_enabled
+    if is_rust_fastpath_enabled():
+        import rh_fastpath
+        return rh_fastpath.get_tick_at_sqrt_ratio(sqrt_price_x96)
     if not (MIN_SQRT_RATIO <= sqrt_price_x96 < MAX_SQRT_RATIO):
         raise ValueError(f"SQRT_RATIO_OUT_OF_BOUNDS: {sqrt_price_x96}")
 

@@ -124,8 +124,12 @@ def test_compute_ru_degradation_windows_insufficient_bounds_returns_empty():
 
 def _write_minimal_session(session_dir: Path, orders: list, closings: list) -> None:
     session_dir.mkdir(parents=True, exist_ok=True)
+    normalized_orders = [
+        (dict(schema_version="r16-shadow0/1.0", **o) if isinstance(o, dict) and "schema_version" not in o else o)
+        for o in orders
+    ]
     (session_dir / "shadow_orders.jsonl").write_text(
-        "\n".join(json.dumps(o) for o in orders) + ("\n" if orders else ""), encoding="utf-8"
+        "\n".join(json.dumps(o) for o in normalized_orders) + ("\n" if normalized_orders else ""), encoding="utf-8"
     )
     (session_dir / "shadow_orders.live_reconcile.jsonl").write_text(
         "\n".join(json.dumps(c) for c in closings) + ("\n" if closings else ""), encoding="utf-8"
@@ -280,4 +284,79 @@ def test_daily_report_warmup_hook_risk_order_excluded_from_ex_hook_totals(tmp_pa
     assert o["total_orders_ex_hook_risk"] == o["total_orders"] == 1
     assert o["valid_samples_ex_hook_risk"] == o["valid_samples"] == 1
     assert o["valid_ratio_ex_hook_risk"] == 1.0
+
+
+def test_daily_report_surfaces_skipped_non_order_files(tmp_path: Path):
+    """R20-DISCOVER: test that daily_report build_report and render_markdown
+    correctly surface skipped_non_order_files without inflating total_orders."""
+    session_dir = tmp_path / "sess_with_skipped"
+    session_dir.mkdir()
+    order = {
+        "schema_version": "r16-shadow0/1.0",
+        "target_block": 100, "pool_cheap": "0xpool1", "pool_expensive": "0xpool2",
+        "venue_cheap": "v2", "venue_expensive": "v2",
+        "detected_at_utc": 10.0, "quote_completed_at_utc": 10.0,
+        "lag_blocks_at_quote": 0, "tax_status": "KNOWN", "fee_status": "VERIFIED",
+        "ru_degrade_level_at_detection": 0, "warmup": False,
+    }
+    closing = {"target_block": 100, "pool_cheap": "0xpool1", "pool_expensive": "0xpool2", "detected_at_utc": 10.0, "verdict": "WIN", "closing_block_number": 101}
+    _write_minimal_session(session_dir, [order], [closing])
+
+    # Inject stats_snapshots.jsonl and arbplan_verify.jsonl into the session dir
+    (session_dir / "stats_snapshots.jsonl").write_text(
+        json.dumps({"schema_version": "r18-run-summary/1.0", "elapsed_s": 300.0, "stats": {}}) + "\n",
+        encoding="utf-8",
+    )
+    (session_dir / "arbplan_verify.jsonl").write_text(
+        json.dumps({"decode_ok": True, "rpc_class": "OK_PROFIT"}) + "\n",
+        encoding="utf-8",
+    )
+
+    report = build_report(session_dir)
+    assert report["orders"]["total_orders"] == 1
+    assert report["files"]["skipped_non_order_files"] == ["arbplan_verify.jsonl", "stats_snapshots.jsonl"]
+    md = render_markdown(report)
+    assert "skipped_non_order_files: arbplan_verify.jsonl, stats_snapshots.jsonl" in md
+
+
+def test_daily_report_includes_gate2_strict_metrics(tmp_path: Path):
+    """R20-G2STRICT: daily_report must include G2-STRICT key metrics and markdown section."""
+    session_dir = tmp_path / "sess_g2_strict"
+    session_dir.mkdir()
+    order = {
+        "schema_version": "r16-shadow0/1.0",
+        "target_block": 100, "pool_cheap": "0xpool1", "pool_expensive": "0xpool2",
+        "venue_cheap": "v2", "venue_expensive": "v2",
+        "detected_at_utc": 10.0, "quote_completed_at_utc": 10.0,
+        "lag_blocks_at_quote": 0, "tax_status": "KNOWN", "fee_status": "VERIFIED",
+        "ru_degrade_level_at_detection": 0, "warmup": False,
+        "est_net_profit_usd": 15.0, "gas_cost_usd": 1.0, "gas_source": "test",
+    }
+    closing = {"target_block": 100, "pool_cheap": "0xpool1", "pool_expensive": "0xpool2", "detected_at_utc": 10.0, "verdict": "WIN", "closing_block_number": 102}
+    _write_minimal_session(session_dir, [order], [closing])
+    (session_dir / "block_arrivals.jsonl").write_text(
+        json.dumps({"block_number": 100, "source": "block_clock", "arrival_utc": 10.0}) + "\n"
+        + json.dumps({"block_number": 101, "source": "block_clock", "arrival_utc": 10.1}) + "\n"
+        + json.dumps({"block_number": 102, "source": "block_clock", "arrival_utc": 10.2}) + "\n",
+        encoding="utf-8",
+    )
+
+    report = build_report(session_dir)
+    assert "gate2_strict" in report
+    g2 = report["gate2_strict"]
+    assert g2["standard"] == "G2-STRICT"
+    assert "profit_to_cost_multiple" in g2
+    assert "ex_top5_multiple" in g2
+    assert "win_cluster_count" in g2
+    assert "median_check" in g2
+    assert "verdict" in g2
+    assert g2["win_cluster_count"] == 1
+    assert g2["profit_to_cost_multiple"] == 15.0
+
+    md = render_markdown(report)
+    assert "Gate 2 严格门槛关键指标 (G2-STRICT @ 30ms)" in md
+    assert "全部簇利润/成本比" in md
+    assert "去Top5后利润/成本比" in md
+    assert "WIN 触发簇数量" in md
+    assert "中位数检查" in md
 

@@ -1,0 +1,44 @@
+# Uniswap V4 hook allowlist (R20)
+# Reference: RH_HOOKS_V4_PLAN_20261003_CN.md §3.1, §3.4 D1
+# Fail-closed validation rules (C3):
+# - Max 8 hook entries allowed.
+# - Addresses must be 0x-prefixed 40-character hexadecimal.
+# - Bit 3 (BEFORE_SWAP_RETURNS_DELTA) and Bit 2 (AFTER_SWAP_RETURNS_DELTA) must be 0.
+# - Tier T1 entries require Bit 7 (BEFORE_SWAP) and Bit 6 (AFTER_SWAP) to both be 0.
+# - Dynamic fee pools (key.fee == 0x800000) are never allowed.
+# - Deny pools are explicitly excluded even if their hook is allowlisted.
+
+deny_pools = [
+  "0xe2d4da4e49130414b9d731308ba3a013458a0651365b6f0405a138eff0a0cdd4",
+  "0x5e22474a4138e421def449b0568dd0821578904f2f3497e7df54b35559e2a26f",
+]
+
+[hooks."0xd405e0dff2d0cc7eaa48b3aec2e3f2456c072000"]
+tier = "T1"
+extra_gas = 0
+gate = false
+evidence = "A-tier, beforeInitialize only, no swap hooks in bytecode, exact math verified"
+
+[hooks."0x4423589dd8505135b40597621547d18c5bd12000"]
+tier = "T1"
+extra_gas = 0
+gate = false
+evidence = "A-tier, beforeInitialize only, exact math verified"
+
+[hooks."0xdf62b0884e37c77f35333bdc2f6eb13d77026800"]
+tier = "T1"
+extra_gas = 0
+gate = false
+evidence = "A-tier, BEFORE_ADD_LIQUIDITY+BEFORE_INITIALIZE only, exact math verified"
+
+[hooks."0xc52fc52698479e42f0da9a8a75296ec3871454c0"]
+tier = "T2"
+extra_gas = 300000
+gate = true
+evidence = "B-tier, BEFORE/AFTER_SWAP, static fee, +297k gas observed, eth_call gate required"
+
+[hooks."0xf4f48bf7c0333ab56d418bdd5118d48674d6d040"]
+tier = "T2"
+extra_gas = 20000
+gate = true
+evidence = "B-tier, AFTER_SWAP only, static fee, +6k gas observed, eth_call gate required"

@@ -51,10 +51,15 @@ rather than silently accepting whatever a caller passes.
 """
 from __future__ import annotations
 
+import json
+import re
 import sys
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Any, Container, Dict, FrozenSet, List, Optional, Sequence, Tuple, Union
+
+import eth_abi
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
@@ -64,6 +69,10 @@ from Crypto.Hash import keccak  # noqa: E402
 
 from tools.exec_verify_v4 import encode_v2_leg  # noqa: E402
 from tools.radar_full_scanner import encode_v4_pool_key_bytes  # noqa: E402
+from tools.live.arbplan_decode import (  # noqa: E402
+    decode_execute_arb_calldata,
+    decode_execute_arb_guarded_calldata,
+)
 
 # ---------------------------------------------------------------------------
 # Canonical Robinhood Chain (chain_id 4663) constants, mirrored verbatim from
@@ -107,6 +116,11 @@ def compute_selector(signature: str) -> str:
 # compiled runtime bytecode was independently grepped for -- see that
 # module's own `encode_execute_arb` docstring, moved verbatim below).
 EXECUTE_ARB_SELECTOR = compute_selector(EXECUTE_ARB_SIGNATURE)
+
+EXECUTE_ARB_GUARDED_SIGNATURE = (
+    "executeArbGuarded((bytes,bytes,address,address,uint8,uint256,uint256,uint256,uint256),(uint8,address,bytes32,uint256,uint256,uint8)[])"
+)
+EXECUTE_ARB_GUARDED_SELECTOR = compute_selector(EXECUTE_ARB_GUARDED_SIGNATURE)
 
 # See module docstring's "CRITICAL" section above for the full evidence this
 # bound is based on. 50,000,000 sits comfortably below the true L2 height
@@ -511,3 +525,344 @@ def build_arb_executor_v1_calldata(*args: Any, **kwargs: Any) -> str:
     Accepts the exact same arguments as build_arb_plan."""
     plan = build_arb_plan(*args, **kwargs)
     return encode_execute_arb_calldata(plan)
+
+
+# ---------------------------------------------------------------------------
+# PoolGuard struct + ArbExecutorV2 encode / decode / builder helpers
+# ---------------------------------------------------------------------------
+
+_ADDR_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
+_BYTES32_RE = re.compile(r"^0x[0-9a-fA-F]{64}$")
+MAX_GUARDS = 4
+
+
+@dataclass
+class PoolGuard:
+    """Python mirror of contracts/ArbExecutorV2.sol's `struct PoolGuard`."""
+
+    kind: int  # 1 = V2 reserves, 2 = V3 sqrtPriceX96, 3 = V4 sqrtPriceX96
+    target: str  # kind 1/2: pool address; kind 3: PoolManager
+    lo: int  # inclusive lower bound
+    hi: int  # inclusive upper bound
+    pool_id: Union[str, bytes] = "0x" + "00" * 32  # kind 3 only: V4 poolId
+    which: int = 0  # kind 1 only: 0 = reserve0, 1 = reserve1
+
+    def __post_init__(self) -> None:
+        if type(self.kind) is not int or self.kind not in (1, 2, 3):
+            raise ArbPlanError(f"PoolGuard kind must be 1, 2, or 3, got {self.kind!r}")
+        if type(self.lo) is not int or type(self.hi) is not int:
+            raise ArbPlanError("PoolGuard lo and hi must be ints")
+        if not (0 <= self.lo <= self.hi):
+            raise ArbPlanError(f"PoolGuard bounds invalid: lo={self.lo}, hi={self.hi} (must be 0 <= lo <= hi)")
+        if self.lo >= 2**256 or self.hi >= 2**256:
+            raise ArbPlanError(f"PoolGuard bounds out of uint256 range: lo={self.lo}, hi={self.hi}")
+        if not isinstance(self.target, str) or not _ADDR_RE.fullmatch(self.target):
+            raise ArbPlanError(f"PoolGuard target must be a valid 20-byte 0x address, got {self.target!r}")
+        if self.kind == 1:
+            if type(self.which) is not int or self.which not in (0, 1):
+                raise ArbPlanError(f"PoolGuard which must be 0 or 1 for kind 1, got {self.which!r}")
+        if self.kind == 3:
+            pid = self.pool_id_hex
+            if not pid or not _BYTES32_RE.fullmatch(pid):
+                raise ArbPlanError(f"PoolGuard kind 3 requires a valid 32-byte poolId, got {self.pool_id!r}")
+
+    @property
+    def pool_id_hex(self) -> str:
+        if isinstance(self.pool_id, (bytes, bytearray)):
+            return "0x" + bytes(self.pool_id).hex().lower()
+        if isinstance(self.pool_id, str):
+            p = self.pool_id.lower()
+            return p if p.startswith("0x") else "0x" + p
+        return ""
+
+    @property
+    def pool_id_bytes(self) -> bytes:
+        if isinstance(self.pool_id, (bytes, bytearray)):
+            return bytes(self.pool_id)
+        if isinstance(self.pool_id, str):
+            p = self.pool_id[2:] if self.pool_id.startswith("0x") else self.pool_id
+            return bytes.fromhex(p)
+        return b"\x00" * 32
+
+    def as_dict(self) -> Dict[str, Any]:
+        return {
+            "kind": self.kind,
+            "target": self.target.lower(),
+            "poolId": self.pool_id_hex,
+            "lo": self.lo,
+            "hi": self.hi,
+            "which": self.which,
+        }
+
+
+def encode_execute_arb_guarded(plan: ArbPlan, guards: Sequence[PoolGuard]) -> str:
+    """ABI-encodes executeArbGuarded((bytes,bytes,address,address,uint8,uint256,uint256,uint256,uint256),(uint8,address,bytes32,uint256,uint256,uint8)[])
+    calldata for ArbExecutorV2."""
+    NUM_MEMBERS = 9
+    tuple_head_size = NUM_MEMBERS * 32
+
+    leg_a_encoded = _encode_dynamic_bytes(plan.leg_a)
+    leg_b_encoded = _encode_dynamic_bytes(plan.leg_b)
+    offset_leg_a = tuple_head_size
+    offset_leg_b = tuple_head_size + len(leg_a_encoded)
+
+    tuple_head = (
+        _uint_word(offset_leg_a)
+        + _uint_word(offset_leg_b)
+        + _addr_word(plan.token_quote)
+        + _addr_word(plan.token_base)
+        + _uint_word(plan.direction)
+        + _uint_word(plan.amount_in)
+        + _uint_word(plan.min_profit)
+        + _uint_word(plan.deadline)
+        + _uint_word(plan.max_block_number)
+    )
+    tuple_tail = leg_a_encoded + leg_b_encoded
+    plan_encoded = tuple_head + tuple_tail
+
+    guards_head = _uint_word(len(guards))
+    guards_items = bytearray()
+    for g in guards:
+        guards_items.extend(_uint_word(g.kind))
+        guards_items.extend(_addr_word(g.target))
+        pid = g.pool_id_bytes
+        if len(pid) > 32:
+            raise ArbPlanError(f"poolId bytes exceeds 32 bytes: {len(pid)}")
+        guards_items.extend(pid.rjust(32, b"\x00"))
+        guards_items.extend(_uint_word(g.lo))
+        guards_items.extend(_uint_word(g.hi))
+        guards_items.extend(_uint_word(g.which))
+    guards_encoded = guards_head + bytes(guards_items)
+
+    offset_arg0 = 2 * 32  # 0x40
+    offset_arg1 = offset_arg0 + len(plan_encoded)
+
+    top_level = _uint_word(offset_arg0) + _uint_word(offset_arg1) + plan_encoded + guards_encoded
+    return EXECUTE_ARB_GUARDED_SELECTOR + top_level.hex()
+
+
+def encode_execute_arb_guarded_calldata(plan: ArbPlan, guards: Sequence[PoolGuard]) -> str:
+    """Convenience alias for encode_execute_arb_guarded."""
+    return encode_execute_arb_guarded(plan, guards)
+
+
+def _extract_leg_target_info(leg_bytes: bytes) -> Tuple[str, str, bytes]:
+    """Extracts (venue_kind, target_address, pool_id_bytes) matching ArbExecutorV2._extractLegTarget."""
+    n = len(leg_bytes)
+    if n == 96:
+        kind = int.from_bytes(leg_bytes[0:32], "big")
+        if kind == 2:
+            pair = "0x" + leg_bytes[44:64].hex().lower()
+            return "v2", pair, b"\x00" * 32
+    elif n == 20:
+        return "v3", "0x" + leg_bytes.hex().lower(), b"\x00" * 32
+    elif n == 32 and leg_bytes[:12] == b"\x00" * 12:
+        return "v3", "0x" + leg_bytes[12:].hex().lower(), b"\x00" * 32
+    elif n >= 160:
+        try:
+            key = eth_abi.decode(["address", "address", "uint24", "int24", "address"], leg_bytes[:160])
+            norm_bytes = eth_abi.encode(["address", "address", "uint24", "int24", "address"], key)
+            k = keccak.new(digest_bits=256)
+            k.update(norm_bytes)
+            return "v4", POOL_MANAGER.lower(), k.digest()
+        except Exception:
+            return "unknown", "", b"\x00" * 32
+    return "unknown", "", b"\x00" * 32
+
+
+def load_algebra_pools(
+    variants_toml: Path = ROOT / "config" / "unsupported_v3_variants.toml",
+    registry_json: Optional[Path] = ROOT / "tools" / "fixtures" / "incmkt" / "pool_registry.json",
+) -> FrozenSet[str]:
+    """Lowercase addresses of V3-style pools known to be Algebra: the hand-curated `pools` list plus
+    every registry pool whose `factory` is in the curated `factories` list. Pure file reads."""
+    with open(variants_toml, "rb") as f:
+        cfg = tomllib.load(f)
+    pools = {str(p).lower() for p in cfg.get("pools", [])}
+    factories = {str(p).lower() for p in cfg.get("factories", [])}
+    if registry_json is not None and factories and Path(registry_json).exists():
+        with open(registry_json, "r", encoding="utf-8") as f:
+            reg = json.load(f)
+        for addr, meta in (reg.get("pools") or {}).items():
+            if str(meta.get("factory", "")).lower() in factories:
+                pools.add(str(addr).lower())
+    return frozenset(pools)
+
+
+def build_guards_for_plan(
+    plan: ArbPlan,
+    observed: Any,
+    algebra_pools: Optional[Container[str]] = None,
+    *,
+    guard_band_mode: str = "exact",
+    adverse_frac: float = 0.5,
+    favorable_bps: float = 500.0,
+    excess_bps: Optional[float] = None,
+    max_excess_bps: float = 1000.0,
+    residual_cap_bps: Optional[float] = None,
+) -> Optional[List[PoolGuard]]:
+    """Builds pool state guards for ArbExecutorV2.executeArbGuarded.
+    - V2: two guards (reserve0, reserve1)
+    - V3: sqrtPriceX96 guard
+    - V4: sqrtPriceX96 guard (target=POOL_MANAGER, poolId=keccak256(leg))
+    When guard_band_mode == 'exact' (default), excess_bps is invalid/missing/<=0,
+    or excess_bps > max_excess_bps (or a > 0.10), lo=hi=observed (fallback exact).
+    When guard_band_mode == 'profit_band' with valid excess_bps, builds range band guards.
+    Returns None if any pool is an Algebra pool or if observed state is missing.
+    Raises ArbPlanError if total guard count > 4.
+    """
+    if algebra_pools is None:
+        algebra_pools = load_algebra_pools()
+
+    algebra_set = {str(a).lower() for a in algebra_pools}
+
+    obs_map: Dict[str, Dict[str, Any]] = {}
+    if isinstance(observed, (list, tuple)):
+        for item in observed:
+            if isinstance(item, dict):
+                p = item.get("pool")
+                if p:
+                    obs_map[str(p).lower()] = item
+                pid = item.get("poolId") or item.get("pool_id")
+                if pid:
+                    obs_map[str(pid).lower()] = item
+    elif isinstance(observed, dict):
+        for k, v in observed.items():
+            if isinstance(v, dict):
+                obs_map[str(k).lower()] = v
+                p = v.get("pool")
+                if p:
+                    obs_map[str(p).lower()] = v
+                pid = v.get("poolId") or v.get("pool_id")
+                if pid:
+                    obs_map[str(pid).lower()] = v
+            else:
+                d: Dict[str, Any] = {"pool": getattr(v, "pool", k)}
+                if hasattr(v, "reserve0"):
+                    d["reserve0"] = getattr(v, "reserve0")
+                if hasattr(v, "reserve1"):
+                    d["reserve1"] = getattr(v, "reserve1")
+                if hasattr(v, "sqrt_price_x96"):
+                    d["value"] = getattr(v, "sqrt_price_x96")
+                obs_map[str(k).lower()] = d
+                if getattr(v, "pool", None):
+                    obs_map[str(getattr(v, "pool")).lower()] = d
+
+    use_band = False
+    if guard_band_mode == "profit_band":
+        from tools.live.range_guard import is_valid_excess_bps
+        if is_valid_excess_bps(excess_bps):
+            ex_val = float(excess_bps)
+            # MAJOR-2: excess_bps exceeds max_excess_bps or a > 0.10 -> fallback exact
+            eff_a = adverse_frac * ex_val
+            if residual_cap_bps is not None:
+                eff_a = min(eff_a, float(residual_cap_bps))
+            if ex_val <= max_excess_bps and (eff_a / 10000.0) <= 0.10:
+                use_band = True
+
+    guards: List[PoolGuard] = []
+
+    for leg_idx, leg in enumerate((plan.leg_a, plan.leg_b)):
+        v_kind, target, pid_bytes = _extract_leg_target_info(leg)
+        if v_kind == "unknown":
+            return None
+
+        if use_band:
+            from tools.live.range_guard import (
+                resolve_plan_leg_direction,
+                compute_v3_v4_bounds,
+                compute_v2_reserves_box,
+            )
+            _, zero_for_one, fee_bps_v2 = resolve_plan_leg_direction(plan, leg_idx)
+
+        if v_kind == "v2":
+            obs = obs_map.get(target.lower())
+            if obs is None:
+                return None
+            r0 = obs.get("reserve0")
+            r1 = obs.get("reserve1")
+            if r0 is None or r1 is None:
+                return None
+            if use_band and fee_bps_v2 is not None:
+                (r0_lo, r0_hi), (r1_lo, r1_hi) = compute_v2_reserves_box(
+                    int(r0), int(r1), zero_for_one, plan.amount_in, fee_bps_v2,
+                    float(excess_bps), adverse_frac, favorable_bps,
+                    residual_cap_bps=residual_cap_bps,
+                )
+            else:
+                r0_lo, r0_hi = int(r0), int(r0)
+                r1_lo, r1_hi = int(r1), int(r1)
+            guards.append(
+                PoolGuard(kind=1, target=target, pool_id=b"\x00" * 32, lo=r0_lo, hi=r0_hi, which=0)
+            )
+            guards.append(
+                PoolGuard(kind=1, target=target, pool_id=b"\x00" * 32, lo=r1_lo, hi=r1_hi, which=1)
+            )
+        elif v_kind == "v3":
+            if target.lower() in algebra_set:
+                return None
+            obs = obs_map.get(target.lower())
+            if obs is None:
+                return None
+            val = obs.get("value") if obs.get("value") is not None else obs.get("sqrt_price_x96")
+            if val is None:
+                return None
+            if use_band:
+                lo, hi = compute_v3_v4_bounds(
+                    int(val), zero_for_one, float(excess_bps), adverse_frac, favorable_bps,
+                    residual_cap_bps=residual_cap_bps,
+                )
+            else:
+                lo, hi = int(val), int(val)
+            guards.append(
+                PoolGuard(kind=2, target=target, pool_id=b"\x00" * 32, lo=lo, hi=hi, which=0)
+            )
+        elif v_kind == "v4":
+            pid_hex = "0x" + pid_bytes.hex().lower()
+            obs = obs_map.get(pid_hex)
+            if obs is None:
+                return None
+            val = obs.get("value") if obs.get("value") is not None else obs.get("sqrt_price_x96")
+            if val is None:
+                return None
+            if use_band:
+                lo, hi = compute_v3_v4_bounds(
+                    int(val), zero_for_one, float(excess_bps), adverse_frac, favorable_bps,
+                    residual_cap_bps=residual_cap_bps,
+                )
+            else:
+                lo, hi = int(val), int(val)
+            guards.append(
+                PoolGuard(kind=3, target=POOL_MANAGER, pool_id=pid_hex, lo=lo, hi=hi, which=0)
+            )
+
+    if len(guards) > MAX_GUARDS:
+        raise ArbPlanError(f"MAX_GUARDS exceeded: {len(guards)} > {MAX_GUARDS}")
+
+    return guards
+
+
+def build_arb_executor_v2_calldata(
+    plan: ArbPlan,
+    observed: Any,
+    algebra_pools: Optional[Container[str]] = None,
+    *,
+    guard_band_mode: str = "exact",
+    adverse_frac: float = 0.5,
+    favorable_bps: float = 500.0,
+    excess_bps: Optional[float] = None,
+    max_excess_bps: float = 1000.0,
+    residual_cap_bps: Optional[float] = None,
+) -> Optional[str]:
+    """Convenience wrapper: builds guards then encodes executeArbGuarded calldata. Returns None on skip."""
+    guards = build_guards_for_plan(
+        plan, observed, algebra_pools=algebra_pools,
+        guard_band_mode=guard_band_mode, adverse_frac=adverse_frac,
+        favorable_bps=favorable_bps, excess_bps=excess_bps,
+        max_excess_bps=max_excess_bps,
+        residual_cap_bps=residual_cap_bps,
+    )
+    if guards is None:
+        return None
+    return encode_execute_arb_guarded(plan, guards)
+

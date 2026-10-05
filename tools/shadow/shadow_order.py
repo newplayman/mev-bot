@@ -80,6 +80,13 @@ class ShadowOrder:
     arb_plan: Dict[str, Any] = field(default_factory=dict)
     arbplan_error: str = ""
 
+    # R20-V2INT: ArbExecutorV2 guarded calldata and observed pool state.
+    # guard_observed is None under v1 (dropped from the JSON line in to_json_line() so
+    # pre-change / v1 orders keep their wire format byte-for-byte).
+    guard_observed: Optional[List[Dict[str, Any]]] = None
+    arb_executor_v2_calldata: str = ""
+    guard_status: str = ""
+
     # Provenance / run metadata
     run_mode: str = ""  # "live" | "replay"
     run_id: str = ""
@@ -101,6 +108,13 @@ class ShadowOrder:
     # SignalPipeline._compute_lag / PipelineConfig.max_quote_lag_blocks.
     lag_blocks_at_signal: Optional[int] = None
     lag_blocks_at_quote: Optional[int] = None
+    # R20-S3FIX: the UNCLAMPED lag (feed_head - block) behind the two fields
+    # above, which are truncated at 0 for gating. -1 = the log arrived
+    # before its newHeads frame (normal); <= -2 = feed read loop stalled,
+    # freshness unknown (daily_report: FEED_STALLED_LAG, not a valid
+    # sample). None on records written before R20-S3FIX.
+    lag_at_signal_raw: Optional[int] = None
+    lag_at_quote_raw: Optional[int] = None
 
     # R18-C4 (M1, audit): transfer-tax status. "KNOWN" means BOTH pool legs
     # had a fresh, cached (zero-RPC) transfer-tax measurement for tok_base
@@ -236,6 +250,47 @@ class ShadowOrder:
     # session quality one way or the other.
     warmup: bool = False
 
+    # R20-QSCHED: how long THIS order's quote task waited in the async quote
+    # queue (its own dequeue stamp minus its own enqueue stamp, ms). Pure
+    # observation, written under both quote schedulers. None (and the key is
+    # dropped from the JSON line, see to_json_line) when the order was quoted
+    # synchronously -- there was no queue.
+    quote_queue_wait_ms: Optional[float] = None
+
+    # R20-QSCHED: which quote scheduler produced this order ("fifo" |
+    # "priority"), and how many same-key signals were merged into this
+    # order's task (always 0 under fifo). Under "priority" only the signal
+    # with the largest excess_bps per (pool_cheap, pool_expensive, block) is
+    # quoted, so the excess distribution of priority orders is systematically
+    # higher than fifo's: never pool or directly compare the two modes' WIN
+    # rates / profits. Records written before this field carry neither key
+    # (readers treat a missing quote_scheduler as "fifo").
+    quote_scheduler: str = "fifo"
+    coalesced_count: int = 0
+
+    # R20-LPON: local prescreen decision on this order's signal ("pass" |
+    # "untrusted_pass" | "holdout"). Emitted under --local-prescreen on. Pre-change
+    # records and off/audit mode runs leave this empty (""), and to_json_line()
+    # drops it to keep the on-disk/wire JSON shape byte-identical.
+    local_prescreen_decision: str = ""
+
+    # R20-S8 observability (only set under --s8-observability / --skip-hooked-signals; None = not emitted and all
+    # three keys are dropped from the JSON line, so default runs keep their on-disk shape byte-for-byte):
+    # is_hooked_cheap / is_hooked_expensive: that leg is a hooked V4 pool (hooks != 0, the "v4h" bucket label);
+    # rate_limit_wait_ms: how long THIS order's quote request waited in the RPC rate limiter (null when unmeasurable:
+    # no limiter, local quoting, ...).
+    is_hooked_cheap: Optional[bool] = None
+    is_hooked_expensive: Optional[bool] = None
+    rate_limit_wait_ms: Optional[float] = None
+
+    # R20-LOCAL2: local2 quote source and latency bookkeeping
+    quote_source: Optional[str] = None
+    local_window_age_blocks: Optional[int] = None
+    local_estimate_cpu_ms: Optional[float] = None
+    trigger_block: Optional[int] = None
+    state_block_cheap: Optional[int] = None
+    state_block_expensive: Optional[int] = None
+
     # Q1 review of PR #64 (M5): the 4 governor_* fields above, dropped from
     # the JSON line entirely (not merely left at a neutral default value)
     # whenever this order was never evaluated by a Governor -- see
@@ -258,7 +313,33 @@ class ShadowOrder:
             # rather than merely "these 4 keys are present but empty".
             for key in self._GOVERNOR_JSON_FIELDS:
                 payload.pop(key, None)
+        if payload.get("quote_queue_wait_ms") is None:
+            # R20-QSCHED: synchronous-path orders keep their pre-change JSON
+            # shape byte-for-byte (no queue => no wait to report).
+            payload.pop("quote_queue_wait_ms", None)
+        if not payload.get("local_prescreen_decision"):
+            # R20-LPON: off/audit mode and pre-change orders keep their JSON
+            # shape byte-for-byte (no prescreen decision recorded).
+            payload.pop("local_prescreen_decision", None)
+        if payload.get("is_hooked_cheap") is None:
+            # R20-S8: observability off -> pre-S8 JSON shape byte-for-byte. When on, is_hooked_* are always bool and
+            # rate_limit_wait_ms is written even when null.
+            for key in ("is_hooked_cheap", "is_hooked_expensive", "rate_limit_wait_ms"):
+                payload.pop(key, None)
+        if payload.get("quote_source") is None:
+            for key in (
+                "quote_source", "local_window_age_blocks", "local_estimate_cpu_ms",
+                "trigger_block", "state_block_cheap", "state_block_expensive",
+            ):
+                payload.pop(key, None)
+        if payload.get("guard_observed") is None:
+            # R20-V2INT: v1 orders keep their wire shape byte-for-byte.
+            for key in ("guard_observed", "arb_executor_v2_calldata", "guard_status"):
+                payload.pop(key, None)
+        if getattr(self, "local2_partial_grid_interior", False):
+            payload["local2_partial_grid_interior"] = True
         return json.dumps(payload, sort_keys=True, separators=(",", ":"))
+
 
 
 class AtomicRotatingJsonlWriter:

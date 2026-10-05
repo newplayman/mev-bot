@@ -84,3 +84,20 @@
   pre-existing, unrelated failures elsewhere in `tools/` (compilation-
   dependent tests); nothing in the Governor or its shadow integration
   depends on `solc`.
+
+## 5. Pair Persistence Filter (R20-PERSIST)
+- **Offline table builder** (`tools/persistence_table.py`):
+  Aggregates census `episodes.jsonl.gz` by unordered canonical pair key (`min(a,b):max(a,b)`).
+  Filters: only `CROSS_POOL` episodes, excludes `hurdle_status == UNKNOWN`, deduplicates repeated `episode_id`, excludes left-censored episodes from duration/le1 metrics.
+  Guards: bad line rate guard (>0.1% raises RuntimeError), memory guard (RSS exceeded raises RuntimeError).
+  Computes n, uncensored_n, censored_n, uncensored duration p50/p25, P(duration<=1), P(alive_end_of_plus3), arbitrage close fraction, last seen block.
+  Flags `uncensored_n < min_samples` as `insufficient`.
+  Output formats: compact table by default, `--full` for full metrics. Both write top-level `_meta` (`generated_at_utc`, `source_max_block`, etc.) and `pairs`.
+- **Pipeline and Runner filter**:
+  CLI flags: `--pair-persistence-file`, `--min-pair-persist-p50-blocks`, `--max-pair-close-le1-frac`, `--pair-persist-unknown {allow,drop}`, `--pair-persistence-max-age-hours`.
+  Startup validation: providing `--pair-persistence-file` without an active threshold (`--max-pair-close-le1-frac` or `--min-pair-persist-p50-blocks`) is rejected upfront.
+  Loader validation: fail-closed validation of every entry shape (dict values, finite float/int numeric fields, rejects NaN/inf/string/bool).
+  Loader backward compatibility: seamlessly loads both legacy dict format and new `{"_meta": ..., "pairs": ...}` format.
+  Filtered out signals are dropped with `PAIR_PERSISTENCE_LOW` or `PAIR_PERSISTENCE_UNKNOWN` and written to `dropped_signals.jsonl`.
+  Default off: 100% byte-for-byte equivalent to baseline (no extra stats or run_summary keys emitted; all `pair_persistence_*` stats keys popped).
+  When enabled: records sha256, metadata (`generated_at_utc`, `source_max_block`), drop counters, lookups/hits, unknown/insufficient processing counters, and 0-hit mismatch warning in `run_summary.json`.

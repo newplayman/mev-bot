@@ -1,0 +1,3304 @@
+{
+ "dry_sign": {
+  "events": [],
+  "exit_code": 0,
+  "governor": {
+   "daily_gas_wei_reserved": 0,
+   "daily_gas_wei_used": 0,
+   "orders_total": 0,
+   "pending": []
+  },
+  "journal": [
+   {
+    "nonce": 5,
+    "order_id": "lr-T1-1-0f0cd286bc",
+    "outcome": "dry_signed",
+    "path": "<TMP>/out/submitter/signed_5_3c779a0bba_exp1790000003.json",
+    "ts": 1790000000.0,
+    "tx_hash": "0x3c779a0bba4326a866250352d8f4f6f145396280ed104b9458854fb916c5e9d9"
+   },
+   {
+    "cls": "REVERT_NO_EDGE",
+    "head": 77000050,
+    "order_id": "lr-T1-2-2f9f6a06bc",
+    "outcome": "skipped_dead_at_latest",
+    "reason": "execution reverted: INSUFFICIENT_QUOTE_FOR_REPAY",
+    "ts": 1790000000.0
+   }
+  ],
+  "rpc_calls": [
+   [
+    "eth_chainId",
+    []
+   ],
+   [
+    "eth_getBlockByNumber",
+    [
+     "latest",
+     false
+    ]
+   ],
+   [
+    "eth_getBalance",
+    [
+     "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "latest"
+    ]
+   ],
+   [
+    "eth_getTransactionCount",
+    [
+     "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "pending"
+    ]
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_gasPrice",
+    []
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed72",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_estimateGas",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed72",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed72",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed72",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000016e360000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed72",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_estimateGas",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000016e360000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed72",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000016e360000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed72",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000016e360000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed72",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ]
+  ],
+  "sent_payloads": [],
+  "signed_files": {
+   "signed_5_3c779a0bba_exp1790000003.json": {
+    "NOT_BROADCAST": true,
+    "WARNING": "BEARER TRANSACTION: anyone holding raw_tx can broadcast it until it expires",
+    "expires_at": 1790000003,
+    "gas_limit": 780000,
+    "max_block_number": 77000075,
+    "max_fee_per_gas": 40000000,
+    "max_priority_fee_per_gas": 0,
+    "mode": "dry_sign",
+    "nonce": 5,
+    "order_id": "lr-T1-1-0f0cd286bc",
+    "raw_tx": "<1128 chars sha256=742e72d3a8db02261eb6a385d38207c7af8375eea117d772191c51e015506b24>",
+    "to": "0x0000000000000000000000000000000000004663",
+    "tx_hash": "0x3c779a0bba4326a866250352d8f4f6f145396280ed104b9458854fb916c5e9d9"
+   }
+  },
+  "simulate": [
+   {
+    "amount_in": 25000000,
+    "call_ms": 0.0,
+    "class": "OK_PROFIT",
+    "direction": 1,
+    "estimate_ms": 0.0,
+    "eth_usd": 2700.0,
+    "gas_estimate": 600000,
+    "gas_estimate_error": null,
+    "gas_price_wei": 20000000,
+    "head_at_sim": 77000050,
+    "head_first": 77000050,
+    "head_lag_blocks": 0,
+    "l2_head": 77000050,
+    "order_id": "lr-T1-1-0f0cd286bc",
+    "pool_cheap": "0x1111111111111111111111111111111111111111",
+    "pool_expensive": "0x2222222222222222222222222222222222222222",
+    "profit_floor_raw": 86700,
+    "quote_block": 77000050,
+    "realized_profit_raw": null,
+    "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit",
+    "rpc_calls_used": 9,
+    "sim_at_latest": {
+     "block": "0x496ed72",
+     "call_ms": 0.0,
+     "class": "OK_PROFIT",
+     "estimate_ms": 0.0,
+     "gas_estimate": null,
+     "gas_estimate_error": null,
+     "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit"
+    },
+    "sim_at_quote_block": {
+     "block": "0x496ed72",
+     "call_ms": 0.0,
+     "class": "OK_PROFIT",
+     "estimate_ms": 0.0,
+     "gas_estimate": 600000,
+     "gas_estimate_error": null,
+     "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit"
+    },
+    "sim_block": "0x496ed72",
+    "state_basis": "override",
+    "token_base": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    "token_quote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+    "ts": 1790000000.0,
+    "wait_ms": 0.0
+   },
+   {
+    "amount_in": 24000000,
+    "call_ms": 0.0,
+    "class": "OK_PROFIT",
+    "direction": 1,
+    "estimate_ms": 0.0,
+    "eth_usd": 2700.0,
+    "gas_estimate": 600000,
+    "gas_estimate_error": null,
+    "gas_price_wei": 20000000,
+    "head_at_sim": 77000050,
+    "head_first": 77000050,
+    "head_lag_blocks": 0,
+    "l2_head": 77000050,
+    "order_id": "lr-T1-2-2f9f6a06bc",
+    "pool_cheap": "0x1111111111111111111111111111111111111111",
+    "pool_expensive": "0x2222222222222222222222222222222222222222",
+    "profit_floor_raw": 86700,
+    "quote_block": 77000050,
+    "realized_profit_raw": null,
+    "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit",
+    "rpc_calls_used": 16,
+    "sim_at_latest": {
+     "block": "0x496ed72",
+     "call_ms": 0.0,
+     "class": "OK_PROFIT",
+     "estimate_ms": 0.0,
+     "gas_estimate": null,
+     "gas_estimate_error": null,
+     "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit"
+    },
+    "sim_at_quote_block": {
+     "block": "0x496ed72",
+     "call_ms": 0.0,
+     "class": "OK_PROFIT",
+     "estimate_ms": 0.0,
+     "gas_estimate": 600000,
+     "gas_estimate_error": null,
+     "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit"
+    },
+    "sim_block": "0x496ed72",
+    "state_basis": "override",
+    "token_base": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    "token_quote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+    "ts": 1790000000.0,
+    "wait_ms": 0.0
+   }
+  ],
+  "stop_reason": null,
+  "summary": {
+   "bad_order_lines": 0,
+   "duplicates": 0,
+   "elapsed_s": 0.0,
+   "eoa_floor_skipped": false,
+   "eth_usd_source": "cli",
+   "eth_usd_start": 2700.0,
+   "executor": {
+    "address": "0x0000000000000000000000000000000000004663",
+    "build_info_sha256": "4dfc6607f652a74c561084bcb6e80869280997504bd657f68b56ff779f662815",
+    "runtime_sha256_pinned": "65414a67ec35dc3935d475626b13ec7790f79577d85e2b9be6912b88e28aabdc",
+    "state_basis": "override"
+   },
+   "exit_code": 0,
+   "fast_read": {
+    "calls": 0,
+    "enabled": false,
+    "endpoint": null,
+    "header_not_found_retries": 0,
+    "http_429": 0,
+    "http_requests": 0,
+    "max_head_seen": 77000050,
+    "max_rps": null,
+    "refused_rate_limited": 0,
+    "skipped_fast_rate_limited": 0,
+    "slot_waits": 0,
+    "source": null
+   },
+   "gas_estimate": {
+    "max": 600000.0,
+    "min": 600000.0,
+    "n": 2,
+    "p50": 600000.0,
+    "p90": 600000.0
+   },
+   "head_lag": {
+    "blocks_behind_quote_block": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 2,
+     "p50": 0.0,
+     "p90": 0.0
+    },
+    "n_behind": 0,
+    "skipped_head_lag": 0,
+    "wait_ms": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 2,
+     "p50": 0.0,
+     "p90": 0.0
+    }
+   },
+   "latency_ms": {
+    "detect_to_sign": {
+     "max": 99.99990463256836,
+     "min": 99.99990463256836,
+     "n": 1,
+     "p50": 99.99990463256836,
+     "p90": 99.99990463256836
+    },
+    "observe_to_sign": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    }
+   },
+   "latest_gate_classes": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 1,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "limits_approved": true,
+   "limits_file": "<TMP>/limits.toml",
+   "limits_sha256": "a2224cda7af662205e3525e0c6c7fa28dc75e1a6c7e025ac5f6ba41ce4eaf10a",
+   "mode": "dry_sign",
+   "orders_file": "<TMP>/shadow_orders.jsonl",
+   "orders_processed": 2,
+   "orders_seen": 2,
+   "plan_params": {
+    "also_latest": true,
+    "gas_limit_est": 700000,
+    "gas_limit_multiplier": 1.3,
+    "head_poll_ms": 75.0,
+    "max_clock_ahead_s": 5.0,
+    "max_clock_behind_s": 1.0,
+    "max_head_wait_ms": 1500,
+    "max_spend_wei": 1000000000000000,
+    "queue_policy": "fifo",
+    "slack_blocks": 25,
+    "slack_seconds": 3
+   },
+   "queue_backlog": {
+    "backlog_rows": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 2,
+     "p50": 0.0,
+     "p90": 0.0
+    },
+    "detect_to_start_ms": {
+     "max": 99.99990463256836,
+     "min": 99.99990463256836,
+     "n": 2,
+     "p50": 99.99990463256836,
+     "p90": 99.99990463256836
+    },
+    "dropped_stale": 0,
+    "dropped_stale_age_ms": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    },
+    "dropped_stale_in_head_wait": 0,
+    "observe_to_start_ms": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 2,
+     "p50": 0.0,
+     "p90": 0.0
+    },
+    "processed_detect_to_start_ms": {
+     "max": 99.99990463256836,
+     "min": 99.99990463256836,
+     "n": 2,
+     "p50": 99.99990463256836,
+     "p90": 99.99990463256836
+    },
+    "queue_policy": "fifo",
+    "skipped_superseded": 0,
+    "superseded_per_pick": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    }
+   },
+   "refused_at_send_raw": 0,
+   "rejections": {
+    "freshness_age_unknown": 0,
+    "freshness_stale": 0,
+    "governor": {},
+    "other": {},
+    "plan": {},
+    "simulation_not_ok": {},
+    "skipped_dead_at_latest": 1,
+    "skipped_fast_rate_limited": 0,
+    "skipped_gate_head_unavailable": 0,
+    "skipped_head_lag": 0,
+    "skipped_rpc_budget": 0,
+    "skipped_superseded": 0,
+    "skipped_window_margin": 0
+   },
+   "rpc": {
+    "by_method": {
+     "eth_blockNumber": 5,
+     "eth_call": 6,
+     "eth_chainId": 1,
+     "eth_estimateGas": 2,
+     "eth_gasPrice": 1,
+     "eth_getBalance": 1,
+     "eth_getBlockByNumber": 1,
+     "eth_getTransactionCount": 1
+    },
+    "max_calls": 50,
+    "refused_after_cap": 0,
+    "used": 18
+   },
+   "rpc_channel": "public",
+   "rpc_errors": 0,
+   "sent": 0,
+   "settled": {},
+   "signed_dry": 1,
+   "simulation_classes": {
+    "OK_PROFIT": 2,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "simulation_classes_at_latest": {
+    "OK_PROFIT": 2,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "simulation_classes_at_quote_block": {
+    "OK_PROFIT": 2,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "stage": "window",
+   "stage_state": null,
+   "startup_checks": [
+    {
+     "check": "kill_file_absent",
+     "detail": "kill file <TMP>/kill/LIVE_STOP (present, unreadable, or its directory is missing)",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "tax_cache_present",
+     "detail": "<TMP>/tax.json has 8 entries",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "signer_loaded",
+     "detail": "signer address 0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "chain_id",
+     "detail": "eth_chainId=4663, expected 4663",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "clock_skew",
+     "detail": "local clock - latest block timestamp = +0.00 s (allowed: at most 1.0 s behind, 5.0 s ahead)",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "submitter_not_halted",
+     "detail": "submitter halted: None -- inspect <TMP>/out/submitter/state.json",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "executor_code_hash",
+     "detail": "SKIPPED: state-override mode (no --executor-address): runtime bytecode injected via eth_call state override",
+     "ok": true,
+     "skipped": true
+    },
+    {
+     "check": "owner_is_signer",
+     "detail": "SKIPPED: state-override mode (no --executor-address): runtime bytecode injected via eth_call state override",
+     "ok": true,
+     "skipped": true
+    },
+    {
+     "check": "not_paused",
+     "detail": "SKIPPED: state-override mode (no --executor-address): runtime bytecode injected via eth_call state override",
+     "ok": true,
+     "skipped": true
+    },
+    {
+     "check": "eoa_balance_above_floor",
+     "detail": "balance 10000000000000000 wei, floor 500000000000000 wei",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "nonce",
+     "detail": "pending nonce 5",
+     "ok": true,
+     "skipped": false
+    }
+   ],
+   "state_dir": "<TMP>/out",
+   "stop_reason": null,
+   "unresolved_orders": [],
+   "window_margin": {
+    "block_margin": {
+     "max": 25.0,
+     "min": 25.0,
+     "n": 1,
+     "p50": 25.0,
+     "p90": 25.0
+    },
+    "deadline_margin_s": {
+     "max": 3.0,
+     "min": 3.0,
+     "n": 1,
+     "p50": 3.0,
+     "p90": 3.0
+    },
+    "min_block_margin": 15,
+    "min_deadline_margin_s": 1.5,
+    "skipped_window_margin": 0
+   },
+   "would_send": 1
+  }
+ },
+ "live": {
+  "events": [],
+  "exit_code": 0,
+  "governor": {
+   "daily_gas_wei_reserved": 0,
+   "daily_gas_wei_used": 9000000000000,
+   "orders_total": 1,
+   "pending": []
+  },
+  "journal": [
+   {
+    "nonce": 5,
+    "order_id": "lr-T1-1-0f0cd286bc",
+    "outcome": "sent",
+    "ts": 1790000000.0,
+    "tx_hash": "0xb37f7e4f86e6d88dd51475b23c6eaf3d7518aa95e9dbfd2984badad23b422727"
+   },
+   {
+    "gas_wei": 9000000000000,
+    "gross_usd": 0.4,
+    "order_id": "lr-T1-1-0f0cd286bc",
+    "outcome": "settled",
+    "pnl_usd": 0.37570000000000003,
+    "result": "success",
+    "ts": 1790000000.0
+   }
+  ],
+  "rpc_calls": [
+   [
+    "eth_chainId",
+    []
+   ],
+   [
+    "eth_getBlockByNumber",
+    [
+     "latest",
+     false
+    ]
+   ],
+   [
+    "eth_getCode",
+    [
+     "0x6750888d5E40a4a320DD374cc7b4cAc0A7Cb9944",
+     "latest"
+    ]
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x8da5cb5b",
+      "to": "0x6750888d5E40a4a320DD374cc7b4cAc0A7Cb9944"
+     },
+     "latest"
+    ]
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5c975abb",
+      "to": "0x6750888d5E40a4a320DD374cc7b4cAc0A7Cb9944"
+     },
+     "latest"
+    ]
+   ],
+   [
+    "eth_getBalance",
+    [
+     "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "latest"
+    ]
+   ],
+   [
+    "eth_getTransactionCount",
+    [
+     "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "pending"
+    ]
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_gasPrice",
+    []
+   ],
+   [
+    "eth_getBalance",
+    [
+     "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "latest"
+    ]
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x6750888d5E40a4a320DD374cc7b4cAc0A7Cb9944"
+     },
+     "0x496ed72"
+    ]
+   ],
+   [
+    "eth_estimateGas",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "to": "0x6750888d5E40a4a320DD374cc7b4cAc0A7Cb9944"
+     },
+     "0x496ed72"
+    ]
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x6750888d5E40a4a320DD374cc7b4cAc0A7Cb9944"
+     },
+     "0x496ed72"
+    ]
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x6750888d5E40a4a320DD374cc7b4cAc0A7Cb9944"
+     },
+     "0x496ed72"
+    ]
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_getTransactionCount",
+    [
+     "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "pending"
+    ]
+   ],
+   [
+    "eth_getTransactionReceipt",
+    [
+     "0xb37f7e4f86e6d88dd51475b23c6eaf3d7518aa95e9dbfd2984badad23b422727"
+    ]
+   ]
+  ],
+  "sent_payloads": [
+   {
+    "id": 1,
+    "jsonrpc": "2.0",
+    "method": "eth_sendRawTransaction",
+    "params": [
+     "<1128 chars sha256=f6e34269a3e1eb8d0861480c0d79a3ed235367884749dff9d23fd0b2423a4e26>"
+    ]
+   }
+  ],
+  "signed_files": {},
+  "simulate": [
+   {
+    "amount_in": 25000000,
+    "call_ms": 0.0,
+    "class": "OK_PROFIT",
+    "direction": 1,
+    "estimate_ms": 0.0,
+    "eth_usd": 2700.0,
+    "gas_estimate": 600000,
+    "gas_estimate_error": null,
+    "gas_price_wei": 20000000,
+    "head_at_sim": 77000050,
+    "head_first": 77000050,
+    "head_lag_blocks": 0,
+    "l2_head": 77000050,
+    "order_id": "lr-T1-1-0f0cd286bc",
+    "pool_cheap": "0x1111111111111111111111111111111111111111",
+    "pool_expensive": "0x2222222222222222222222222222222222222222",
+    "profit_floor_raw": 86700,
+    "quote_block": 77000050,
+    "realized_profit_raw": null,
+    "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit",
+    "rpc_calls_used": 13,
+    "sim_at_latest": {
+     "block": "0x496ed72",
+     "call_ms": 0.0,
+     "class": "OK_PROFIT",
+     "estimate_ms": 0.0,
+     "gas_estimate": null,
+     "gas_estimate_error": null,
+     "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit"
+    },
+    "sim_at_quote_block": {
+     "block": "0x496ed72",
+     "call_ms": 0.0,
+     "class": "OK_PROFIT",
+     "estimate_ms": 0.0,
+     "gas_estimate": 600000,
+     "gas_estimate_error": null,
+     "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit"
+    },
+    "sim_block": "0x496ed72",
+    "state_basis": "deployed",
+    "token_base": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    "token_quote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+    "ts": 1790000000.0,
+    "wait_ms": 0.0
+   }
+  ],
+  "stop_reason": "max_orders_reached",
+  "summary": {
+   "bad_order_lines": 0,
+   "duplicates": 0,
+   "elapsed_s": 0.0,
+   "eoa_floor_skipped": false,
+   "eth_usd_source": "cli",
+   "eth_usd_start": 2700.0,
+   "executor": {
+    "address": "0x6750888d5E40a4a320DD374cc7b4cAc0A7Cb9944",
+    "build_info_sha256": "4dfc6607f652a74c561084bcb6e80869280997504bd657f68b56ff779f662815",
+    "runtime_sha256_pinned": "65414a67ec35dc3935d475626b13ec7790f79577d85e2b9be6912b88e28aabdc",
+    "state_basis": "deployed"
+   },
+   "exit_code": 0,
+   "fast_read": {
+    "calls": 0,
+    "enabled": false,
+    "endpoint": null,
+    "header_not_found_retries": 0,
+    "http_429": 0,
+    "http_requests": 0,
+    "max_head_seen": 77000050,
+    "max_rps": null,
+    "refused_rate_limited": 0,
+    "skipped_fast_rate_limited": 0,
+    "slot_waits": 0,
+    "source": null
+   },
+   "gas_estimate": {
+    "max": 600000.0,
+    "min": 600000.0,
+    "n": 1,
+    "p50": 600000.0,
+    "p90": 600000.0
+   },
+   "head_lag": {
+    "blocks_behind_quote_block": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    },
+    "n_behind": 0,
+    "skipped_head_lag": 0,
+    "wait_ms": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    }
+   },
+   "latency_ms": {
+    "detect_to_sign": {
+     "max": 99.99990463256836,
+     "min": 99.99990463256836,
+     "n": 1,
+     "p50": 99.99990463256836,
+     "p90": 99.99990463256836
+    },
+    "observe_to_sign": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    }
+   },
+   "latest_gate_classes": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "limits_approved": true,
+   "limits_file": "<TMP>/limits.toml",
+   "limits_sha256": "a2224cda7af662205e3525e0c6c7fa28dc75e1a6c7e025ac5f6ba41ce4eaf10a",
+   "mode": "live",
+   "orders_file": "<TMP>/shadow_orders.jsonl",
+   "orders_processed": 1,
+   "orders_seen": 1,
+   "plan_params": {
+    "also_latest": true,
+    "gas_limit_est": 700000,
+    "gas_limit_multiplier": 1.3,
+    "head_poll_ms": 75.0,
+    "max_clock_ahead_s": 5.0,
+    "max_clock_behind_s": 1.0,
+    "max_head_wait_ms": 1500,
+    "max_spend_wei": 1000000000000000,
+    "queue_policy": "fifo",
+    "slack_blocks": 25,
+    "slack_seconds": 3
+   },
+   "queue_backlog": {
+    "backlog_rows": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    },
+    "detect_to_start_ms": {
+     "max": 99.99990463256836,
+     "min": 99.99990463256836,
+     "n": 1,
+     "p50": 99.99990463256836,
+     "p90": 99.99990463256836
+    },
+    "dropped_stale": 0,
+    "dropped_stale_age_ms": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    },
+    "dropped_stale_in_head_wait": 0,
+    "observe_to_start_ms": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    },
+    "processed_detect_to_start_ms": {
+     "max": 99.99990463256836,
+     "min": 99.99990463256836,
+     "n": 1,
+     "p50": 99.99990463256836,
+     "p90": 99.99990463256836
+    },
+    "queue_policy": "fifo",
+    "skipped_superseded": 0,
+    "superseded_per_pick": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    }
+   },
+   "refused_at_send_raw": 0,
+   "rejections": {
+    "freshness_age_unknown": 0,
+    "freshness_stale": 0,
+    "governor": {},
+    "other": {},
+    "plan": {},
+    "simulation_not_ok": {},
+    "skipped_dead_at_latest": 0,
+    "skipped_fast_rate_limited": 0,
+    "skipped_gate_head_unavailable": 0,
+    "skipped_head_lag": 0,
+    "skipped_rpc_budget": 0,
+    "skipped_superseded": 0,
+    "skipped_window_margin": 0
+   },
+   "rpc": {
+    "by_method": {
+     "eth_blockNumber": 4,
+     "eth_call": 5,
+     "eth_chainId": 1,
+     "eth_estimateGas": 1,
+     "eth_gasPrice": 1,
+     "eth_getBalance": 2,
+     "eth_getBlockByNumber": 1,
+     "eth_getCode": 1,
+     "eth_getTransactionCount": 2,
+     "eth_getTransactionReceipt": 1
+    },
+    "max_calls": 500,
+    "refused_after_cap": 0,
+    "used": 19
+   },
+   "rpc_channel": "public",
+   "rpc_errors": 0,
+   "sent": 1,
+   "settled": {
+    "success": 1
+   },
+   "signed_dry": 0,
+   "simulation_classes": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "simulation_classes_at_latest": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "simulation_classes_at_quote_block": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "stage": "canary",
+   "stage_state": "canary",
+   "startup_checks": [
+    {
+     "check": "kill_file_absent",
+     "detail": "kill file <TMP>/kill/LIVE_STOP (present, unreadable, or its directory is missing)",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "tax_cache_present",
+     "detail": "<TMP>/tax.json has 8 entries",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "signer_loaded",
+     "detail": "signer address 0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "live_keys",
+     "detail": "all four keys turned",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "chain_id",
+     "detail": "eth_chainId=4663, expected 4663",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "clock_skew",
+     "detail": "local clock - latest block timestamp = +0.00 s (allowed: at most 1.0 s behind, 5.0 s ahead)",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "no_unresolved_in_flight",
+     "detail": "0 unresolved in-flight order(s) in the ledger; submitter in_flight=None",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "submitter_not_halted",
+     "detail": "submitter halted: None -- inspect <TMP>/state/submitter_state.json",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "submitter_sent_le_governor_orders",
+     "detail": "submitter n_sent=0 > governor orders_total=0: the Governor state lost orders (restored from an older backup, or edited) -- the stage budget can no longer be trusted",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "runner_state_present",
+     "detail": "<TMP>/state/runner_state.json missing or unreadable",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "stage_transition",
+     "detail": "stage canary -> canary",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "executor_code_hash",
+     "detail": "eth_getCode sha256=65414a67ec35dc3935d475626b13ec7790f79577d85e2b9be6912b88e28aabdc, pinned runtime sha256=65414a67ec35dc3935d475626b13ec7790f79577d85e2b9be6912b88e28aabdc (BUILD_INFO.json)",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "owner_is_signer",
+     "detail": "owner()=0x7d931fd3f5a12c18cd77f9cb90ff58e677df9479, sender=0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "not_paused",
+     "detail": "paused()=False",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "eoa_balance_above_floor",
+     "detail": "balance 10000000000000000 wei, floor 500000000000000 wei",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "max_spend_within_balance",
+     "detail": "--max-spend-wei 1000000000000000 must not exceed the EOA balance 10000000000000000 wei",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "nonce",
+     "detail": "pending nonce 5",
+     "ok": true,
+     "skipped": false
+    }
+   ],
+   "state_dir": "<TMP>/state",
+   "stop_reason": "max_orders_reached",
+   "unresolved_orders": [],
+   "window_margin": {
+    "block_margin": {
+     "max": 25.0,
+     "min": 25.0,
+     "n": 1,
+     "p50": 25.0,
+     "p90": 25.0
+    },
+    "deadline_margin_s": {
+     "max": 3.0,
+     "min": 3.0,
+     "n": 1,
+     "p50": 3.0,
+     "p90": 3.0
+    },
+    "min_block_margin": 15,
+    "min_deadline_margin_s": 1.5,
+    "skipped_window_margin": 0
+   },
+   "would_send": 1
+  }
+ },
+ "refuse": {
+  "events": [],
+  "exit_code": 0,
+  "governor": {
+   "daily_gas_wei_reserved": 0,
+   "daily_gas_wei_used": 0,
+   "orders_total": 0,
+   "pending": []
+  },
+  "journal": [
+   {
+    "order_id": "lr-T1-1-0f0cd286bc",
+    "outcome": "refused_at_send_raw",
+    "reason": "broadcast refused: mode is 'refuse', not 'live'; environment variable RH_LIVE_ARMED=1 is not set; missing --i-understand-this-sends-real-transactions; Governor LIVE_TRADING is not true",
+    "ts": 1790000000.0
+   }
+  ],
+  "rpc_calls": [
+   [
+    "eth_chainId",
+    []
+   ],
+   [
+    "eth_getBlockByNumber",
+    [
+     "latest",
+     false
+    ]
+   ],
+   [
+    "eth_getBalance",
+    [
+     "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "latest"
+    ]
+   ],
+   [
+    "eth_getTransactionCount",
+    [
+     "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "pending"
+    ]
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_gasPrice",
+    []
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed72",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_estimateGas",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed72",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed72",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed72",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_getTransactionCount",
+    [
+     "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "pending"
+    ]
+   ]
+  ],
+  "sent_payloads": [],
+  "signed_files": {},
+  "simulate": [
+   {
+    "amount_in": 25000000,
+    "call_ms": 0.0,
+    "class": "OK_PROFIT",
+    "direction": 1,
+    "estimate_ms": 0.0,
+    "eth_usd": 2700.0,
+    "gas_estimate": 600000,
+    "gas_estimate_error": null,
+    "gas_price_wei": 20000000,
+    "head_at_sim": 77000050,
+    "head_first": 77000050,
+    "head_lag_blocks": 0,
+    "l2_head": 77000050,
+    "order_id": "lr-T1-1-0f0cd286bc",
+    "pool_cheap": "0x1111111111111111111111111111111111111111",
+    "pool_expensive": "0x2222222222222222222222222222222222222222",
+    "profit_floor_raw": 86700,
+    "quote_block": 77000050,
+    "realized_profit_raw": null,
+    "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit",
+    "rpc_calls_used": 9,
+    "sim_at_latest": {
+     "block": "0x496ed72",
+     "call_ms": 0.0,
+     "class": "OK_PROFIT",
+     "estimate_ms": 0.0,
+     "gas_estimate": null,
+     "gas_estimate_error": null,
+     "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit"
+    },
+    "sim_at_quote_block": {
+     "block": "0x496ed72",
+     "call_ms": 0.0,
+     "class": "OK_PROFIT",
+     "estimate_ms": 0.0,
+     "gas_estimate": 600000,
+     "gas_estimate_error": null,
+     "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit"
+    },
+    "sim_block": "0x496ed72",
+    "state_basis": "override",
+    "token_base": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    "token_quote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+    "ts": 1790000000.0,
+    "wait_ms": 0.0
+   }
+  ],
+  "stop_reason": null,
+  "summary": {
+   "bad_order_lines": 0,
+   "duplicates": 0,
+   "elapsed_s": 0.0,
+   "eoa_floor_skipped": false,
+   "eth_usd_source": "cli",
+   "eth_usd_start": 2700.0,
+   "executor": {
+    "address": "0x0000000000000000000000000000000000004663",
+    "build_info_sha256": "4dfc6607f652a74c561084bcb6e80869280997504bd657f68b56ff779f662815",
+    "runtime_sha256_pinned": "65414a67ec35dc3935d475626b13ec7790f79577d85e2b9be6912b88e28aabdc",
+    "state_basis": "override"
+   },
+   "exit_code": 0,
+   "fast_read": {
+    "calls": 0,
+    "enabled": false,
+    "endpoint": null,
+    "header_not_found_retries": 0,
+    "http_429": 0,
+    "http_requests": 0,
+    "max_head_seen": 77000050,
+    "max_rps": null,
+    "refused_rate_limited": 0,
+    "skipped_fast_rate_limited": 0,
+    "slot_waits": 0,
+    "source": null
+   },
+   "gas_estimate": {
+    "max": 600000.0,
+    "min": 600000.0,
+    "n": 1,
+    "p50": 600000.0,
+    "p90": 600000.0
+   },
+   "head_lag": {
+    "blocks_behind_quote_block": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    },
+    "n_behind": 0,
+    "skipped_head_lag": 0,
+    "wait_ms": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    }
+   },
+   "latency_ms": {
+    "detect_to_sign": {
+     "max": 99.99990463256836,
+     "min": 99.99990463256836,
+     "n": 1,
+     "p50": 99.99990463256836,
+     "p90": 99.99990463256836
+    },
+    "observe_to_sign": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    }
+   },
+   "latest_gate_classes": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "limits_approved": true,
+   "limits_file": "<TMP>/limits.toml",
+   "limits_sha256": "a2224cda7af662205e3525e0c6c7fa28dc75e1a6c7e025ac5f6ba41ce4eaf10a",
+   "mode": "refuse",
+   "orders_file": "<TMP>/shadow_orders.jsonl",
+   "orders_processed": 1,
+   "orders_seen": 1,
+   "plan_params": {
+    "also_latest": true,
+    "gas_limit_est": 700000,
+    "gas_limit_multiplier": 1.3,
+    "head_poll_ms": 75.0,
+    "max_clock_ahead_s": 5.0,
+    "max_clock_behind_s": 1.0,
+    "max_head_wait_ms": 1500,
+    "max_spend_wei": 1000000000000000,
+    "queue_policy": "fifo",
+    "slack_blocks": 25,
+    "slack_seconds": 3
+   },
+   "queue_backlog": {
+    "backlog_rows": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    },
+    "detect_to_start_ms": {
+     "max": 99.99990463256836,
+     "min": 99.99990463256836,
+     "n": 1,
+     "p50": 99.99990463256836,
+     "p90": 99.99990463256836
+    },
+    "dropped_stale": 0,
+    "dropped_stale_age_ms": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    },
+    "dropped_stale_in_head_wait": 0,
+    "observe_to_start_ms": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    },
+    "processed_detect_to_start_ms": {
+     "max": 99.99990463256836,
+     "min": 99.99990463256836,
+     "n": 1,
+     "p50": 99.99990463256836,
+     "p90": 99.99990463256836
+    },
+    "queue_policy": "fifo",
+    "skipped_superseded": 0,
+    "superseded_per_pick": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    }
+   },
+   "refused_at_send_raw": 1,
+   "rejections": {
+    "freshness_age_unknown": 0,
+    "freshness_stale": 0,
+    "governor": {},
+    "other": {},
+    "plan": {},
+    "simulation_not_ok": {},
+    "skipped_dead_at_latest": 0,
+    "skipped_fast_rate_limited": 0,
+    "skipped_gate_head_unavailable": 0,
+    "skipped_head_lag": 0,
+    "skipped_rpc_budget": 0,
+    "skipped_superseded": 0,
+    "skipped_window_margin": 0
+   },
+   "rpc": {
+    "by_method": {
+     "eth_blockNumber": 4,
+     "eth_call": 3,
+     "eth_chainId": 1,
+     "eth_estimateGas": 1,
+     "eth_gasPrice": 1,
+     "eth_getBalance": 1,
+     "eth_getBlockByNumber": 1,
+     "eth_getTransactionCount": 2
+    },
+    "max_calls": 50,
+    "refused_after_cap": 0,
+    "used": 14
+   },
+   "rpc_channel": "public",
+   "rpc_errors": 0,
+   "sent": 0,
+   "settled": {},
+   "signed_dry": 0,
+   "simulation_classes": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "simulation_classes_at_latest": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "simulation_classes_at_quote_block": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "stage": "window",
+   "stage_state": null,
+   "startup_checks": [
+    {
+     "check": "kill_file_absent",
+     "detail": "kill file <TMP>/kill/LIVE_STOP (present, unreadable, or its directory is missing)",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "tax_cache_present",
+     "detail": "<TMP>/tax.json has 8 entries",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "signer_loaded",
+     "detail": "signer address 0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "chain_id",
+     "detail": "eth_chainId=4663, expected 4663",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "clock_skew",
+     "detail": "local clock - latest block timestamp = +0.00 s (allowed: at most 1.0 s behind, 5.0 s ahead)",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "submitter_not_halted",
+     "detail": "submitter halted: None -- inspect <TMP>/out/submitter/state.json",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "executor_code_hash",
+     "detail": "SKIPPED: state-override mode (no --executor-address): runtime bytecode injected via eth_call state override",
+     "ok": true,
+     "skipped": true
+    },
+    {
+     "check": "owner_is_signer",
+     "detail": "SKIPPED: state-override mode (no --executor-address): runtime bytecode injected via eth_call state override",
+     "ok": true,
+     "skipped": true
+    },
+    {
+     "check": "not_paused",
+     "detail": "SKIPPED: state-override mode (no --executor-address): runtime bytecode injected via eth_call state override",
+     "ok": true,
+     "skipped": true
+    },
+    {
+     "check": "eoa_balance_above_floor",
+     "detail": "balance 10000000000000000 wei, floor 500000000000000 wei",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "nonce",
+     "detail": "pending nonce 5",
+     "ok": true,
+     "skipped": false
+    }
+   ],
+   "state_dir": "<TMP>/out",
+   "stop_reason": null,
+   "unresolved_orders": [],
+   "window_margin": {
+    "block_margin": {
+     "max": 25.0,
+     "min": 25.0,
+     "n": 1,
+     "p50": 25.0,
+     "p90": 25.0
+    },
+    "deadline_margin_s": {
+     "max": 3.0,
+     "min": 3.0,
+     "n": 1,
+     "p50": 3.0,
+     "p90": 3.0
+    },
+    "min_block_margin": 15,
+    "min_deadline_margin_s": 1.5,
+    "skipped_window_margin": 0
+   },
+   "would_send": 1
+  }
+ },
+ "refuse_dead_gate": {
+  "events": [],
+  "exit_code": 0,
+  "governor": {
+   "daily_gas_wei_reserved": 0,
+   "daily_gas_wei_used": 0,
+   "orders_total": 0,
+   "pending": []
+  },
+  "journal": [
+   {
+    "cls": "REVERT_NO_EDGE",
+    "head": 77000053,
+    "order_id": "lr-T1-1-0f0cd286bc",
+    "outcome": "skipped_dead_at_latest",
+    "reason": "execution reverted: INSUFFICIENT_QUOTE_FOR_REPAY",
+    "ts": 1790000000.15
+   }
+  ],
+  "rpc_calls": [
+   [
+    "eth_chainId",
+    []
+   ],
+   [
+    "eth_getBlockByNumber",
+    [
+     "latest",
+     false
+    ]
+   ],
+   [
+    "eth_getBalance",
+    [
+     "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "latest"
+    ]
+   ],
+   [
+    "eth_getTransactionCount",
+    [
+     "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "pending"
+    ]
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_gasPrice",
+    []
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8e0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed75",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_estimateGas",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8e0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed75",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8e0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed75",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8e0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed75",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ]
+  ],
+  "sent_payloads": [],
+  "signed_files": {},
+  "simulate": [
+   {
+    "amount_in": 25000000,
+    "call_ms": 0.0,
+    "class": "OK_PROFIT",
+    "direction": 1,
+    "estimate_ms": 0.0,
+    "eth_usd": 2700.0,
+    "gas_estimate": 600000,
+    "gas_estimate_error": null,
+    "gas_price_wei": 20000000,
+    "head_at_sim": 77000053,
+    "head_first": 77000050,
+    "head_lag_blocks": 3,
+    "l2_head": 77000053,
+    "order_id": "lr-T1-1-0f0cd286bc",
+    "pool_cheap": "0x1111111111111111111111111111111111111111",
+    "pool_expensive": "0x2222222222222222222222222222222222222222",
+    "profit_floor_raw": 86700,
+    "quote_block": 77000053,
+    "realized_profit_raw": null,
+    "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit",
+    "rpc_calls_used": 11,
+    "sim_at_latest": {
+     "block": "0x496ed75",
+     "call_ms": 0.0,
+     "class": "OK_PROFIT",
+     "estimate_ms": 0.0,
+     "gas_estimate": null,
+     "gas_estimate_error": null,
+     "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit"
+    },
+    "sim_at_quote_block": {
+     "block": "0x496ed75",
+     "call_ms": 0.0,
+     "class": "OK_PROFIT",
+     "estimate_ms": 0.0,
+     "gas_estimate": 600000,
+     "gas_estimate_error": null,
+     "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit"
+    },
+    "sim_block": "0x496ed75",
+    "state_basis": "override",
+    "token_base": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    "token_quote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+    "ts": 1790000000.15,
+    "wait_ms": 150.0
+   }
+  ],
+  "stop_reason": null,
+  "summary": {
+   "bad_order_lines": 0,
+   "duplicates": 0,
+   "elapsed_s": 0.15,
+   "eoa_floor_skipped": false,
+   "eth_usd_source": "cli",
+   "eth_usd_start": 2700.0,
+   "executor": {
+    "address": "0x0000000000000000000000000000000000004663",
+    "build_info_sha256": "4dfc6607f652a74c561084bcb6e80869280997504bd657f68b56ff779f662815",
+    "runtime_sha256_pinned": "65414a67ec35dc3935d475626b13ec7790f79577d85e2b9be6912b88e28aabdc",
+    "state_basis": "override"
+   },
+   "exit_code": 0,
+   "fast_read": {
+    "calls": 0,
+    "enabled": false,
+    "endpoint": null,
+    "header_not_found_retries": 0,
+    "http_429": 0,
+    "http_requests": 0,
+    "max_head_seen": 77000053,
+    "max_rps": null,
+    "refused_rate_limited": 0,
+    "skipped_fast_rate_limited": 0,
+    "slot_waits": 0,
+    "source": null
+   },
+   "gas_estimate": {
+    "max": 600000.0,
+    "min": 600000.0,
+    "n": 1,
+    "p50": 600000.0,
+    "p90": 600000.0
+   },
+   "head_lag": {
+    "blocks_behind_quote_block": {
+     "max": 3.0,
+     "min": 3.0,
+     "n": 1,
+     "p50": 3.0,
+     "p90": 3.0
+    },
+    "n_behind": 1,
+    "skipped_head_lag": 0,
+    "wait_ms": {
+     "max": 150.00000000009095,
+     "min": 150.00000000009095,
+     "n": 1,
+     "p50": 150.00000000009095,
+     "p90": 150.00000000009095
+    }
+   },
+   "latency_ms": {
+    "detect_to_sign": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    },
+    "observe_to_sign": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    }
+   },
+   "latest_gate_classes": {
+    "OK_PROFIT": 0,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 1,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "limits_approved": true,
+   "limits_file": "<TMP>/limits.toml",
+   "limits_sha256": "a2224cda7af662205e3525e0c6c7fa28dc75e1a6c7e025ac5f6ba41ce4eaf10a",
+   "mode": "refuse",
+   "orders_file": "<TMP>/shadow_orders.jsonl",
+   "orders_processed": 1,
+   "orders_seen": 1,
+   "plan_params": {
+    "also_latest": true,
+    "gas_limit_est": 700000,
+    "gas_limit_multiplier": 1.3,
+    "head_poll_ms": 75.0,
+    "max_clock_ahead_s": 5.0,
+    "max_clock_behind_s": 1.0,
+    "max_head_wait_ms": 1500,
+    "max_spend_wei": 1000000000000000,
+    "queue_policy": "fifo",
+    "slack_blocks": 25,
+    "slack_seconds": 3
+   },
+   "queue_backlog": {
+    "backlog_rows": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    },
+    "detect_to_start_ms": {
+     "max": 99.99990463256836,
+     "min": 99.99990463256836,
+     "n": 1,
+     "p50": 99.99990463256836,
+     "p90": 99.99990463256836
+    },
+    "dropped_stale": 0,
+    "dropped_stale_age_ms": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    },
+    "dropped_stale_in_head_wait": 0,
+    "observe_to_start_ms": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    },
+    "processed_detect_to_start_ms": {
+     "max": 99.99990463256836,
+     "min": 99.99990463256836,
+     "n": 1,
+     "p50": 99.99990463256836,
+     "p90": 99.99990463256836
+    },
+    "queue_policy": "fifo",
+    "skipped_superseded": 0,
+    "superseded_per_pick": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    }
+   },
+   "refused_at_send_raw": 0,
+   "rejections": {
+    "freshness_age_unknown": 0,
+    "freshness_stale": 0,
+    "governor": {},
+    "other": {},
+    "plan": {},
+    "simulation_not_ok": {},
+    "skipped_dead_at_latest": 1,
+    "skipped_fast_rate_limited": 0,
+    "skipped_gate_head_unavailable": 0,
+    "skipped_head_lag": 0,
+    "skipped_rpc_budget": 0,
+    "skipped_superseded": 0,
+    "skipped_window_margin": 0
+   },
+   "rpc": {
+    "by_method": {
+     "eth_blockNumber": 4,
+     "eth_call": 3,
+     "eth_chainId": 1,
+     "eth_estimateGas": 1,
+     "eth_gasPrice": 1,
+     "eth_getBalance": 1,
+     "eth_getBlockByNumber": 1,
+     "eth_getTransactionCount": 1
+    },
+    "max_calls": 50,
+    "refused_after_cap": 0,
+    "used": 13
+   },
+   "rpc_channel": "public",
+   "rpc_errors": 0,
+   "sent": 0,
+   "settled": {},
+   "signed_dry": 0,
+   "simulation_classes": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "simulation_classes_at_latest": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "simulation_classes_at_quote_block": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "stage": "window",
+   "stage_state": null,
+   "startup_checks": [
+    {
+     "check": "kill_file_absent",
+     "detail": "kill file <TMP>/kill/LIVE_STOP (present, unreadable, or its directory is missing)",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "tax_cache_present",
+     "detail": "<TMP>/tax.json has 8 entries",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "signer_loaded",
+     "detail": "signer address 0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "chain_id",
+     "detail": "eth_chainId=4663, expected 4663",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "clock_skew",
+     "detail": "local clock - latest block timestamp = +0.00 s (allowed: at most 1.0 s behind, 5.0 s ahead)",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "submitter_not_halted",
+     "detail": "submitter halted: None -- inspect <TMP>/out/submitter/state.json",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "executor_code_hash",
+     "detail": "SKIPPED: state-override mode (no --executor-address): runtime bytecode injected via eth_call state override",
+     "ok": true,
+     "skipped": true
+    },
+    {
+     "check": "owner_is_signer",
+     "detail": "SKIPPED: state-override mode (no --executor-address): runtime bytecode injected via eth_call state override",
+     "ok": true,
+     "skipped": true
+    },
+    {
+     "check": "not_paused",
+     "detail": "SKIPPED: state-override mode (no --executor-address): runtime bytecode injected via eth_call state override",
+     "ok": true,
+     "skipped": true
+    },
+    {
+     "check": "eoa_balance_above_floor",
+     "detail": "balance 10000000000000000 wei, floor 500000000000000 wei",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "nonce",
+     "detail": "pending nonce 5",
+     "ok": true,
+     "skipped": false
+    }
+   ],
+   "state_dir": "<TMP>/out",
+   "stop_reason": null,
+   "unresolved_orders": [],
+   "window_margin": {
+    "block_margin": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    },
+    "deadline_margin_s": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    },
+    "min_block_margin": 15,
+    "min_deadline_margin_s": 1.5,
+    "skipped_window_margin": 0
+   },
+   "would_send": 0
+  }
+ },
+ "refuse_fast_read_endpoint": {
+  "events": [],
+  "exit_code": 0,
+  "governor": {
+   "daily_gas_wei_reserved": 0,
+   "daily_gas_wei_used": 0,
+   "orders_total": 0,
+   "pending": []
+  },
+  "journal": [
+   {
+    "order_id": "lr-T1-1-0f0cd286bc",
+    "outcome": "refused_at_send_raw",
+    "reason": "broadcast refused: mode is 'refuse', not 'live'; environment variable RH_LIVE_ARMED=1 is not set; missing --i-understand-this-sends-real-transactions; Governor LIVE_TRADING is not true",
+    "ts": 1790000001.0
+   }
+  ],
+  "limiter": {
+   "http_requests": 14,
+   "slot_waits": 1
+  },
+  "rpc_calls": [
+   [
+    "eth_chainId",
+    []
+   ],
+   [
+    "eth_getBlockByNumber",
+    [
+     "latest",
+     false
+    ]
+   ],
+   [
+    "eth_getBalance",
+    [
+     "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "latest"
+    ]
+   ],
+   [
+    "eth_getTransactionCount",
+    [
+     "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "pending"
+    ]
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_gasPrice",
+    []
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed72",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_estimateGas",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed72",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed72",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b84000000000000000000000000000000000000000000000000000000000496ed8b0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed72",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000007d931fd3f5a12c18cd77f9cb90ff58e677df9479",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_getTransactionCount",
+    [
+     "0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "pending"
+    ]
+   ]
+  ],
+  "sent_payloads": [],
+  "signed_files": {},
+  "simulate": [
+   {
+    "amount_in": 25000000,
+    "call_ms": 0.0,
+    "class": "OK_PROFIT",
+    "direction": 1,
+    "estimate_ms": 0.0,
+    "eth_usd": 2700.0,
+    "gas_estimate": 600000,
+    "gas_estimate_error": null,
+    "gas_price_wei": 20000000,
+    "head_at_sim": 77000050,
+    "head_first": 77000050,
+    "head_lag_blocks": 0,
+    "l2_head": 77000050,
+    "order_id": "lr-T1-1-0f0cd286bc",
+    "pool_cheap": "0x1111111111111111111111111111111111111111",
+    "pool_expensive": "0x2222222222222222222222222222222222222222",
+    "profit_floor_raw": 86700,
+    "quote_block": 77000050,
+    "realized_profit_raw": null,
+    "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit",
+    "rpc_calls_used": 9,
+    "sim_at_latest": {
+     "block": "0x496ed72",
+     "call_ms": 1000.0,
+     "class": "OK_PROFIT",
+     "estimate_ms": 0.0,
+     "gas_estimate": null,
+     "gas_estimate_error": null,
+     "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit"
+    },
+    "sim_at_quote_block": {
+     "block": "0x496ed72",
+     "call_ms": 0.0,
+     "class": "OK_PROFIT",
+     "estimate_ms": 0.0,
+     "gas_estimate": 600000,
+     "gas_estimate_error": null,
+     "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit"
+    },
+    "sim_block": "0x496ed72",
+    "state_basis": "override",
+    "token_base": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    "token_quote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+    "ts": 1790000001.0,
+    "wait_ms": 0.0
+   }
+  ],
+  "stop_reason": null,
+  "summary": {
+   "bad_order_lines": 0,
+   "duplicates": 0,
+   "elapsed_s": 1.0,
+   "eoa_floor_skipped": false,
+   "eth_usd_source": "cli",
+   "eth_usd_start": 2700.0,
+   "executor": {
+    "address": "0x0000000000000000000000000000000000004663",
+    "build_info_sha256": "4dfc6607f652a74c561084bcb6e80869280997504bd657f68b56ff779f662815",
+    "runtime_sha256_pinned": "65414a67ec35dc3935d475626b13ec7790f79577d85e2b9be6912b88e28aabdc",
+    "state_basis": "override"
+   },
+   "exit_code": 0,
+   "fast_read": {
+    "calls": 14,
+    "enabled": true,
+    "endpoint": "https://rh-mainnet-123.core.chainstack.com/REDACTED",
+    "header_not_found_retries": 0,
+    "http_429": 0,
+    "http_requests": 14,
+    "max_head_seen": 77000050,
+    "max_rps": 8.0,
+    "refused_rate_limited": 0,
+    "skipped_fast_rate_limited": 0,
+    "slot_waits": 1,
+    "source": "env_var:FAST_RH_URL"
+   },
+   "gas_estimate": {
+    "max": 600000.0,
+    "min": 600000.0,
+    "n": 1,
+    "p50": 600000.0,
+    "p90": 600000.0
+   },
+   "head_lag": {
+    "blocks_behind_quote_block": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    },
+    "n_behind": 0,
+    "skipped_head_lag": 0,
+    "wait_ms": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    }
+   },
+   "latency_ms": {
+    "detect_to_sign": {
+     "max": 1099.9999046325684,
+     "min": 1099.9999046325684,
+     "n": 1,
+     "p50": 1099.9999046325684,
+     "p90": 1099.9999046325684
+    },
+    "observe_to_sign": {
+     "max": 1000.0,
+     "min": 1000.0,
+     "n": 1,
+     "p50": 1000.0,
+     "p90": 1000.0
+    }
+   },
+   "latest_gate_classes": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "limits_approved": true,
+   "limits_file": "<TMP>/limits.toml",
+   "limits_sha256": "a2224cda7af662205e3525e0c6c7fa28dc75e1a6c7e025ac5f6ba41ce4eaf10a",
+   "mode": "refuse",
+   "orders_file": "<TMP>/shadow_orders.jsonl",
+   "orders_processed": 1,
+   "orders_seen": 1,
+   "plan_params": {
+    "also_latest": true,
+    "gas_limit_est": 700000,
+    "gas_limit_multiplier": 1.3,
+    "head_poll_ms": 75.0,
+    "max_clock_ahead_s": 5.0,
+    "max_clock_behind_s": 1.0,
+    "max_head_wait_ms": 1500,
+    "max_spend_wei": 1000000000000000,
+    "queue_policy": "fifo",
+    "slack_blocks": 25,
+    "slack_seconds": 3
+   },
+   "queue_backlog": {
+    "backlog_rows": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    },
+    "detect_to_start_ms": {
+     "max": 99.99990463256836,
+     "min": 99.99990463256836,
+     "n": 1,
+     "p50": 99.99990463256836,
+     "p90": 99.99990463256836
+    },
+    "dropped_stale": 0,
+    "dropped_stale_age_ms": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    },
+    "dropped_stale_in_head_wait": 0,
+    "observe_to_start_ms": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 1,
+     "p50": 0.0,
+     "p90": 0.0
+    },
+    "processed_detect_to_start_ms": {
+     "max": 99.99990463256836,
+     "min": 99.99990463256836,
+     "n": 1,
+     "p50": 99.99990463256836,
+     "p90": 99.99990463256836
+    },
+    "queue_policy": "fifo",
+    "skipped_superseded": 0,
+    "superseded_per_pick": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    }
+   },
+   "refused_at_send_raw": 1,
+   "rejections": {
+    "freshness_age_unknown": 0,
+    "freshness_stale": 0,
+    "governor": {},
+    "other": {},
+    "plan": {},
+    "simulation_not_ok": {},
+    "skipped_dead_at_latest": 0,
+    "skipped_fast_rate_limited": 0,
+    "skipped_gate_head_unavailable": 0,
+    "skipped_head_lag": 0,
+    "skipped_rpc_budget": 0,
+    "skipped_superseded": 0,
+    "skipped_window_margin": 0
+   },
+   "rpc": {
+    "by_method": {
+     "eth_blockNumber": 4,
+     "eth_call": 3,
+     "eth_chainId": 1,
+     "eth_estimateGas": 1,
+     "eth_gasPrice": 1,
+     "eth_getBalance": 1,
+     "eth_getBlockByNumber": 1,
+     "eth_getTransactionCount": 2
+    },
+    "max_calls": 50,
+    "refused_after_cap": 0,
+    "used": 14
+   },
+   "rpc_channel": "fast",
+   "rpc_errors": 0,
+   "sent": 0,
+   "settled": {},
+   "signed_dry": 0,
+   "simulation_classes": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "simulation_classes_at_latest": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "simulation_classes_at_quote_block": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "stage": "window",
+   "stage_state": null,
+   "startup_checks": [
+    {
+     "check": "kill_file_absent",
+     "detail": "kill file <TMP>/kill/LIVE_STOP (present, unreadable, or its directory is missing)",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "tax_cache_present",
+     "detail": "<TMP>/tax.json has 8 entries",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "signer_loaded",
+     "detail": "signer address 0x7d931fd3f5a12c18Cd77f9Cb90ff58E677dF9479",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "chain_id",
+     "detail": "eth_chainId=4663, expected 4663",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "clock_skew",
+     "detail": "local clock - latest block timestamp = +0.00 s (allowed: at most 1.0 s behind, 5.0 s ahead)",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "submitter_not_halted",
+     "detail": "submitter halted: None -- inspect <TMP>/out/submitter/state.json",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "executor_code_hash",
+     "detail": "SKIPPED: state-override mode (no --executor-address): runtime bytecode injected via eth_call state override",
+     "ok": true,
+     "skipped": true
+    },
+    {
+     "check": "owner_is_signer",
+     "detail": "SKIPPED: state-override mode (no --executor-address): runtime bytecode injected via eth_call state override",
+     "ok": true,
+     "skipped": true
+    },
+    {
+     "check": "not_paused",
+     "detail": "SKIPPED: state-override mode (no --executor-address): runtime bytecode injected via eth_call state override",
+     "ok": true,
+     "skipped": true
+    },
+    {
+     "check": "eoa_balance_above_floor",
+     "detail": "balance 10000000000000000 wei, floor 500000000000000 wei",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "nonce",
+     "detail": "pending nonce 5",
+     "ok": true,
+     "skipped": false
+    }
+   ],
+   "state_dir": "<TMP>/out",
+   "stop_reason": null,
+   "unresolved_orders": [],
+   "window_margin": {
+    "block_margin": {
+     "max": 25.0,
+     "min": 25.0,
+     "n": 1,
+     "p50": 25.0,
+     "p90": 25.0
+    },
+    "deadline_margin_s": {
+     "max": 3.0,
+     "min": 3.0,
+     "n": 1,
+     "p50": 3.0,
+     "p90": 3.0
+    },
+    "min_block_margin": 15,
+    "min_deadline_margin_s": 1.5,
+    "skipped_window_margin": 0
+   },
+   "would_send": 1
+  }
+ },
+ "simulate": {
+  "events": [],
+  "exit_code": 0,
+  "governor": {
+   "daily_gas_wei_reserved": 0,
+   "daily_gas_wei_used": 0,
+   "orders_total": 0,
+   "pending": []
+  },
+  "journal": [
+   {
+    "gas_estimate": 600000,
+    "order_id": "lr-T1-1-0f0cd286bc",
+    "outcome": "sim_ok",
+    "ts": 1790000000.15
+   },
+   {
+    "order_id": "lr-T1-2-2f9f6a06bc",
+    "outcome": "sim_revert_no_edge",
+    "reason": "execution reverted: INSUFFICIENT_QUOTE_FOR_REPAY",
+    "ts": 1790000000.15
+   },
+   {
+    "age_ms": 5150.0,
+    "order_id": "lr-T1-3-b8d0bb6ef7",
+    "outcome": "dropped_stale",
+    "ts": 1790000000.15
+   }
+  ],
+  "rpc_calls": [
+   [
+    "eth_chainId",
+    []
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_gasPrice",
+    []
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8e0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x00000000000000000000000000000000000000a1",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed75",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x00000000000000000000000000000000000000000000000000000000000000a1",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_estimateGas",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8e0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x00000000000000000000000000000000000000a1",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed75",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x00000000000000000000000000000000000000000000000000000000000000a1",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000017d784000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8e0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x00000000000000000000000000000000000000a1",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed75",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x00000000000000000000000000000000000000000000000000000000000000a1",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_blockNumber",
+    []
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000016e360000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8e0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x00000000000000000000000000000000000000a1",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed75",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x00000000000000000000000000000000000000000000000000000000000000a1",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ],
+   [
+    "eth_call",
+    [
+     {
+      "data": "0x5e24f2390000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d1680000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000016e360000000000000000000000000000000000000000000000000000000000000152ac000000000000000000000000000000000000000000000000000000006ab13b83000000000000000000000000000000000000000000000000000000000496ed8e0000000000000000000000000000000000000000000000000000000000000014111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000142222222222222222222222222222222222222222000000000000000000000000",
+      "from": "0x00000000000000000000000000000000000000a1",
+      "gas": "0x1ab3f00",
+      "to": "0x0000000000000000000000000000000000004663"
+     },
+     "0x496ed75",
+     {
+      "0x0000000000000000000000000000000000004663": {
+       "code": "<27128 chars sha256=90e6142f3737886bf75adc731796644ccd628400ae75aec83cef470f1d4f9f16>",
+       "stateDiff": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x00000000000000000000000000000000000000000000000000000000000000a1",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000001"
+       }
+      }
+     }
+    ]
+   ]
+  ],
+  "sent_payloads": [],
+  "signed_files": {},
+  "simulate": [
+   {
+    "amount_in": 25000000,
+    "call_ms": 0.0,
+    "class": "OK_PROFIT",
+    "direction": 1,
+    "estimate_ms": 0.0,
+    "eth_usd": 2700.0,
+    "gas_estimate": 600000,
+    "gas_estimate_error": null,
+    "gas_price_wei": 20000000,
+    "head_at_sim": 77000053,
+    "head_first": 77000050,
+    "head_lag_blocks": 3,
+    "l2_head": 77000053,
+    "order_id": "lr-T1-1-0f0cd286bc",
+    "pool_cheap": "0x1111111111111111111111111111111111111111",
+    "pool_expensive": "0x2222222222222222222222222222222222222222",
+    "profit_floor_raw": 86700,
+    "quote_block": 77000053,
+    "realized_profit_raw": null,
+    "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit",
+    "rpc_calls_used": 8,
+    "sim_at_latest": {
+     "block": "0x496ed75",
+     "call_ms": 0.0,
+     "class": "OK_PROFIT",
+     "estimate_ms": 0.0,
+     "gas_estimate": null,
+     "gas_estimate_error": null,
+     "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit"
+    },
+    "sim_at_quote_block": {
+     "block": "0x496ed75",
+     "call_ms": 0.0,
+     "class": "OK_PROFIT",
+     "estimate_ms": 0.0,
+     "gas_estimate": 600000,
+     "gas_estimate_error": null,
+     "reason": "eth_call succeeded: balanceAfter >= balanceBefore + minProfit"
+    },
+    "sim_block": "0x496ed75",
+    "state_basis": "override",
+    "token_base": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    "token_quote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+    "ts": 1790000000.15,
+    "wait_ms": 150.0
+   },
+   {
+    "amount_in": 24000000,
+    "call_ms": 0.0,
+    "class": "REVERT_NO_EDGE",
+    "direction": 1,
+    "estimate_ms": 0.0,
+    "eth_usd": 2700.0,
+    "gas_estimate": null,
+    "gas_estimate_error": null,
+    "gas_price_wei": 20000000,
+    "head_at_sim": 77000053,
+    "head_first": 77000053,
+    "head_lag_blocks": 0,
+    "l2_head": 77000053,
+    "order_id": "lr-T1-2-2f9f6a06bc",
+    "pool_cheap": "0x1111111111111111111111111111111111111111",
+    "pool_expensive": "0x2222222222222222222222222222222222222222",
+    "profit_floor_raw": 86700,
+    "quote_block": 77000053,
+    "realized_profit_raw": null,
+    "reason": "execution reverted: INSUFFICIENT_QUOTE_FOR_REPAY",
+    "rpc_calls_used": 11,
+    "sim_at_latest": {
+     "block": "0x496ed75",
+     "call_ms": 0.0,
+     "class": "REVERT_NO_EDGE",
+     "estimate_ms": 0.0,
+     "gas_estimate": null,
+     "gas_estimate_error": null,
+     "reason": "execution reverted: INSUFFICIENT_QUOTE_FOR_REPAY"
+    },
+    "sim_at_quote_block": {
+     "block": "0x496ed75",
+     "call_ms": 0.0,
+     "class": "REVERT_NO_EDGE",
+     "estimate_ms": 0.0,
+     "gas_estimate": null,
+     "gas_estimate_error": null,
+     "reason": "execution reverted: INSUFFICIENT_QUOTE_FOR_REPAY"
+    },
+    "sim_block": "0x496ed75",
+    "state_basis": "override",
+    "token_base": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    "token_quote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+    "ts": 1790000000.15,
+    "wait_ms": 0.0
+   }
+  ],
+  "stop_reason": null,
+  "summary": {
+   "bad_order_lines": 0,
+   "duplicates": 0,
+   "elapsed_s": 0.15,
+   "eoa_floor_skipped": true,
+   "eth_usd_source": "cli",
+   "eth_usd_start": 2700.0,
+   "executor": {
+    "address": "0x0000000000000000000000000000000000004663",
+    "build_info_sha256": "4dfc6607f652a74c561084bcb6e80869280997504bd657f68b56ff779f662815",
+    "runtime_sha256_pinned": "65414a67ec35dc3935d475626b13ec7790f79577d85e2b9be6912b88e28aabdc",
+    "state_basis": "override"
+   },
+   "exit_code": 0,
+   "fast_read": {
+    "calls": 0,
+    "enabled": false,
+    "endpoint": null,
+    "header_not_found_retries": 0,
+    "http_429": 0,
+    "http_requests": 0,
+    "max_head_seen": 77000053,
+    "max_rps": null,
+    "refused_rate_limited": 0,
+    "skipped_fast_rate_limited": 0,
+    "slot_waits": 0,
+    "source": null
+   },
+   "gas_estimate": {
+    "max": 600000.0,
+    "min": 600000.0,
+    "n": 1,
+    "p50": 600000.0,
+    "p90": 600000.0
+   },
+   "head_lag": {
+    "blocks_behind_quote_block": {
+     "max": 3.0,
+     "min": 0.0,
+     "n": 2,
+     "p50": 0.0,
+     "p90": 3.0
+    },
+    "n_behind": 1,
+    "skipped_head_lag": 0,
+    "wait_ms": {
+     "max": 150.00000000009095,
+     "min": 0.0,
+     "n": 2,
+     "p50": 0.0,
+     "p90": 150.00000000009095
+    }
+   },
+   "latency_ms": {
+    "detect_to_sign": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    },
+    "observe_to_sign": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    }
+   },
+   "latest_gate_classes": {
+    "OK_PROFIT": 0,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 0,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "limits_approved": true,
+   "limits_file": "<TMP>/limits.toml",
+   "limits_sha256": "a2224cda7af662205e3525e0c6c7fa28dc75e1a6c7e025ac5f6ba41ce4eaf10a",
+   "mode": "simulate",
+   "orders_file": "<TMP>/shadow_orders.jsonl",
+   "orders_processed": 2,
+   "orders_seen": 3,
+   "plan_params": {
+    "also_latest": true,
+    "gas_limit_est": 700000,
+    "gas_limit_multiplier": 1.3,
+    "head_poll_ms": 75.0,
+    "max_clock_ahead_s": 5.0,
+    "max_clock_behind_s": 1.0,
+    "max_head_wait_ms": 1500,
+    "max_spend_wei": 1000000000000000,
+    "queue_policy": "fifo",
+    "slack_blocks": 25,
+    "slack_seconds": 3
+   },
+   "queue_backlog": {
+    "backlog_rows": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 3,
+     "p50": 0.0,
+     "p90": 0.0
+    },
+    "detect_to_start_ms": {
+     "max": 5150.000095367432,
+     "min": 99.99990463256836,
+     "n": 3,
+     "p50": 250.0,
+     "p90": 5150.000095367432
+    },
+    "dropped_stale": 1,
+    "dropped_stale_age_ms": {
+     "max": 5150.000095367432,
+     "min": 5150.000095367432,
+     "n": 1,
+     "p50": 5150.000095367432,
+     "p90": 5150.000095367432
+    },
+    "dropped_stale_in_head_wait": 0,
+    "observe_to_start_ms": {
+     "max": 0.0,
+     "min": 0.0,
+     "n": 3,
+     "p50": 0.0,
+     "p90": 0.0
+    },
+    "processed_detect_to_start_ms": {
+     "max": 250.0,
+     "min": 99.99990463256836,
+     "n": 2,
+     "p50": 99.99990463256836,
+     "p90": 250.0
+    },
+    "queue_policy": "fifo",
+    "skipped_superseded": 0,
+    "superseded_per_pick": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    }
+   },
+   "refused_at_send_raw": 0,
+   "rejections": {
+    "freshness_age_unknown": 0,
+    "freshness_stale": 1,
+    "governor": {},
+    "other": {},
+    "plan": {},
+    "simulation_not_ok": {
+     "REVERT_NO_EDGE": 1
+    },
+    "skipped_dead_at_latest": 0,
+    "skipped_fast_rate_limited": 0,
+    "skipped_gate_head_unavailable": 0,
+    "skipped_head_lag": 0,
+    "skipped_rpc_budget": 0,
+    "skipped_superseded": 0,
+    "skipped_window_margin": 0
+   },
+   "rpc": {
+    "by_method": {
+     "eth_blockNumber": 4,
+     "eth_call": 4,
+     "eth_chainId": 1,
+     "eth_estimateGas": 1,
+     "eth_gasPrice": 1
+    },
+    "max_calls": 50,
+    "refused_after_cap": 0,
+    "used": 11
+   },
+   "rpc_channel": "public",
+   "rpc_errors": 0,
+   "sent": 0,
+   "settled": {},
+   "signed_dry": 0,
+   "simulation_classes": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 1,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "simulation_classes_at_latest": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 1,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "simulation_classes_at_quote_block": {
+    "OK_PROFIT": 1,
+    "REVERT_DEADLINE": 0,
+    "REVERT_MAX_BLOCK": 0,
+    "REVERT_MIN_PROFIT": 0,
+    "REVERT_NO_EDGE": 1,
+    "REVERT_OTHER": 0,
+    "RPC_ERROR": 0
+   },
+   "stage": "window",
+   "stage_state": null,
+   "startup_checks": [
+    {
+     "check": "kill_file_absent",
+     "detail": "kill file <TMP>/kill/LIVE_STOP (present, unreadable, or its directory is missing)",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "tax_cache_present",
+     "detail": "<TMP>/tax.json has 8 entries",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "chain_id",
+     "detail": "eth_chainId=4663, expected 4663",
+     "ok": true,
+     "skipped": false
+    },
+    {
+     "check": "executor_code_hash",
+     "detail": "SKIPPED: state-override mode (no --executor-address): runtime bytecode injected via eth_call state override",
+     "ok": true,
+     "skipped": true
+    },
+    {
+     "check": "owner_is_signer",
+     "detail": "SKIPPED: state-override mode (no --executor-address): runtime bytecode injected via eth_call state override",
+     "ok": true,
+     "skipped": true
+    },
+    {
+     "check": "not_paused",
+     "detail": "SKIPPED: state-override mode (no --executor-address): runtime bytecode injected via eth_call state override",
+     "ok": true,
+     "skipped": true
+    },
+    {
+     "check": "eoa_balance_above_floor",
+     "detail": "SKIPPED: no EOA address known in this simulate run (pass --owner-address or --key-file to check it)",
+     "ok": true,
+     "skipped": true
+    }
+   ],
+   "state_dir": "<TMP>/out",
+   "stop_reason": null,
+   "unresolved_orders": [],
+   "window_margin": {
+    "block_margin": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    },
+    "deadline_margin_s": {
+     "max": null,
+     "min": null,
+     "n": 0,
+     "p50": null,
+     "p90": null
+    },
+    "min_block_margin": 15,
+    "min_deadline_margin_s": 1.5,
+    "skipped_window_margin": 0
+   },
+   "would_send": 1
+  }
+ }
+}
