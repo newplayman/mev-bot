@@ -212,6 +212,9 @@ def test_oracle_stub_with_rpc_url_method_allowlist() -> None:
         assert len(captured_requests) == 1
         # Block parameter must be pinned to hex(123456) == '0x1e240'
         assert captured_requests[0]["params"][1] == hex(123456)
+        assert client.calls_by_method.get("eth_call") == 1
+        assert client.errors_by_method.get("eth_getLogs") == 1
+        assert client.errors_by_method.get("eth_sendRawTransaction") == 1
 
 
 def test_oracle_dump_field_serialization_format(tmp_path: Path) -> None:
@@ -273,4 +276,165 @@ def test_cli_help() -> None:
     p2 = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "oracle_dump.py"), "--help"], capture_output=True, text=True)
     assert p2.returncode == 0, f"oracle_dump --help failed: {p2.stderr}"
     assert "oracle_dump" in p2.stdout or "usage" in p2.stdout.lower()
+
+
+def test_oracle_dump_rpc_url_bootstrap_local2(tmp_path: Path) -> None:
+    """Tests P1-B2: mock RPC with V3/V4 canned responses, asserts pinned block tags,
+
+    order/estimate extraction, and byte-level determinism.
+    """
+    from tools.test_shadow_local_batch import ChainModel, V3Model, V4Model, _w
+
+    v3 = V3Model(
+        spacing=60,
+        tick=0,
+        ticks={-60: (10**18, 10**18), 60: (10**18, -10**18)},
+        liquidity=10**18,
+    )
+    v4 = V4Model(
+        pool_id="0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+        spacing=60,
+        tick=0,
+        ticks={-60: (10**18, 10**18), 60: (10**18, -10**18)},
+        liquidity=10**18,
+    )
+    chain = ChainModel(
+        v3={"0x4444444444444444444444444444444444444444": v3},
+        v4={v4.pool_id: v4},
+    )
+
+    orig_v3_field = chain._v3_field
+
+    def mocked_v3_field(to: str, cd: bytes) -> Any:
+        sel = "0x" + cd[:4].hex()
+        if sel == "0xddca3f43":  # fee()
+            return True, _w(3000)
+        return orig_v3_field(to, cd)
+
+    chain._v3_field = mocked_v3_field
+
+    captured_calls: List[Dict[str, Any]] = []
+
+    def mocked_urlopen(req: Any, timeout: float = 10.0) -> Any:
+        body = json.loads(req.data.decode("utf-8"))
+        method = body.get("method")
+        params = body.get("params", [])
+        captured_calls.append({"method": method, "params": params})
+
+        if method == "eth_call":
+            res = chain.call_raw(method, params)
+        elif method == "eth_getBlockByNumber":
+            res = {"ok": True, "result": {"timestamp": "0x65123456", "number": params[0]}}
+        elif method == "eth_blockNumber":
+            res = {"ok": True, "result": "0x67"}
+        elif method == "eth_getStorageAt":
+            res = {"ok": True, "result": "0x" + "00" * 32}
+        else:
+            res = {"ok": False, "error": f"Method {method} not handled"}
+
+        resp_bytes = json.dumps({
+            "jsonrpc": "2.0",
+            "id": body.get("id"),
+            "result": res.get("result"),
+        }).encode("utf-8")
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = resp_bytes
+        mock_resp.__enter__.return_value = mock_resp
+        return mock_resp
+
+    corpus_file = FIXTURES_DIR / "corpus_fixture.jsonl.gz"
+    reg_file = FIXTURES_DIR / "pool_registry.json"
+    liq_file = FIXTURES_DIR / "liquidity_state.json"
+    tax_file = FIXTURES_DIR / "tax_cache.json"
+    pers_file = FIXTURES_DIR / "pair_persistence.json"
+
+    out1 = tmp_path / "run1.jsonl.gz"
+    out2 = tmp_path / "run2.jsonl.gz"
+
+    args1 = [
+        "--corpus", str(corpus_file),
+        "--registry-file", str(reg_file),
+        "--liquidity-state-file", str(liq_file),
+        "--tax-cache-file", str(tax_file),
+        "--pair-persistence-file", str(pers_file),
+        "--rpc-url", "http://127.0.0.1:8547",
+        "--eth-price-usd", "2500.0",
+        "--out", str(out1),
+    ]
+    args2 = [
+        "--corpus", str(corpus_file),
+        "--registry-file", str(reg_file),
+        "--liquidity-state-file", str(liq_file),
+        "--tax-cache-file", str(tax_file),
+        "--pair-persistence-file", str(pers_file),
+        "--rpc-url", "http://127.0.0.1:8547",
+        "--eth-price-usd", "2500.0",
+        "--out", str(out2),
+    ]
+
+    with patch("urllib.request.urlopen", side_effect=mocked_urlopen):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(args1))
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(args2))
+
+    # Assert 1: Only allowed read methods were called
+    allowed = oracle_mod.OracleStubClient.ALLOWED_NODE_METHODS
+    called_methods = {c["method"] for c in captured_calls}
+    assert called_methods.issubset(allowed), f"Disallowed methods called: {called_methods - allowed}"
+
+    # Assert 2: All calls pinned block tag to a hex block (never 'latest' / 'pending')
+    for c in captured_calls:
+        m = c["method"]
+        p = c["params"]
+        if m == "eth_call":
+            assert len(p) >= 2, f"eth_call missing block param: {p}"
+            blk_tag = p[1]
+            assert isinstance(blk_tag, str) and blk_tag.startswith("0x") and blk_tag not in ("latest", "pending"), f"eth_call block not pinned: {blk_tag}"
+        elif m == "eth_getStorageAt":
+            assert len(p) >= 3, f"eth_getStorageAt missing block param: {p}"
+            blk_tag = p[2]
+            assert isinstance(blk_tag, str) and blk_tag.startswith("0x") and blk_tag not in ("latest", "pending"), f"eth_getStorageAt block not pinned: {blk_tag}"
+        elif m == "eth_getBlockByNumber":
+            assert len(p) >= 1, f"eth_getBlockByNumber missing block param: {p}"
+            blk_tag = p[0]
+            assert isinstance(blk_tag, str) and blk_tag.startswith("0x") and blk_tag not in ("latest", "pending"), f"eth_getBlockByNumber block not pinned: {blk_tag}"
+
+    # Assert 3: Output determinism (byte-identical sha256)
+    sha1 = hashlib.sha256(out1.read_bytes()).hexdigest()
+    sha2 = hashlib.sha256(out2.read_bytes()).hexdigest()
+    assert sha1 == sha2, f"Runs produced different sha256: {sha1} != {sha2}"
+
+    # Assert 4: Signal reached local2, produced order & estimate fields
+    lines = gzip.decompress(out1.read_bytes()).decode("utf-8").splitlines()
+    found_order_signal = False
+    for line in lines[:-1]:
+        rec = json.loads(line)
+        for sig in rec.get("signals", []):
+            if sig.get("gate_outcome") == "order":
+                found_order_signal = True
+                assert "estimate" in sig, "Signal missing estimate dictionary"
+                assert "order" in sig, "Signal missing order dictionary"
+
+                est = sig["estimate"]
+                for key in ("amount_in", "direction", "expected_gross_profit", "expected_net_profit_usd", "effective_excess"):
+                    assert key in est, f"Estimate missing key {key}: {est}"
+                    # Big ints as decimal strings
+                    if key in ("amount_in", "expected_gross_profit"):
+                        assert isinstance(est[key], str) and est[key].isdigit(), f"{key} not decimal string: {est[key]}"
+                    # Floats as float.hex()
+                    elif key in ("expected_net_profit_usd", "effective_excess"):
+                        assert isinstance(est[key], str) and ("p" in est[key] or "0x" in est[key]), f"{key} not float.hex(): {est[key]}"
+
+                order_dict = sig["order"]
+                # Must exclude wall-clock fields
+                for wc_field in oracle_mod.WALL_CLOCK_FIELDS:
+                    assert wc_field not in order_dict, f"Wall-clock field {wc_field} leaked into order dictionary"
+
+    assert found_order_signal, "Expected at least one signal to reach local2 and produce an order"
+
+    # Assert 5: Summary line records rpc calls and errors by method
+    summary_obj = json.loads(lines[-1])
+    assert "rpc_calls_by_method" in summary_obj, "Summary missing rpc_calls_by_method"
+    assert "rpc_errors_by_method" in summary_obj, "Summary missing rpc_errors_by_method"
+    assert summary_obj["rpc_calls_by_method"].get("eth_call", 0) > 0, "No eth_call accounted in summary"
+
 

@@ -12,13 +12,16 @@ import copy
 import gzip
 import io
 import json
+import logging
 import math
+import queue
+import random
 import sys
 import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
@@ -37,10 +40,15 @@ from tools.shadow.pool_watchlist import (  # noqa: E402
     V4_POOL_MANAGER_ADDRESS,
     build_runtime_watchlist,
 )
+from tools.shadow.local_state import canonical_pool_key  # noqa: E402
 from tools.shadow.hook_policy import EMPTY, load_hook_policy  # noqa: E402
 from tools.shadow.v4_hook_models import V4HookModelRegistry, parse_v4_hook_models  # noqa: E402
 from tools.v2_quote_adapter import load_v2_fee_table  # noqa: E402
 import tools.rh_tax_probe_cache as tax_cache_mod  # noqa: E402
+import tools.shadow.local_quote as local_quote_mod  # noqa: E402
+import tools.shadow.local_state as local_state_mod  # noqa: E402
+
+logger = logging.getLogger(__name__)
 
 
 class OracleNoNetwork(Exception):
@@ -52,6 +60,10 @@ WALL_CLOCK_FIELDS = frozenset({
     "detected_at_utc",
     "quote_completed_at_utc",
     "planned_submit_at_utc",
+    "quote_started_at_utc",
+    "signal_log_arrival_logs_utc",
+    "signal_log_arrival_feed_utc",
+    "market_refs_refreshed_at_utc",
     "local_quote_latency_ms",
     "local_estimate_cpu_ms",
     "rate_limit_wait_ms",
@@ -108,16 +120,23 @@ class OracleStubClient:
                     pinned_params.append(blk_hex)
                 elif pinned_params[1] in ("latest", "pending", None):
                     pinned_params[1] = blk_hex
+                elif isinstance(pinned_params[1], int):
+                    pinned_params[1] = hex(pinned_params[1])
             elif method == "eth_getStorageAt":
                 if len(pinned_params) == 2:
                     pinned_params.append(blk_hex)
-                elif len(pinned_params) >= 3 and pinned_params[2] in ("latest", "pending", None):
-                    pinned_params[2] = blk_hex
+                elif len(pinned_params) >= 3:
+                    if pinned_params[2] in ("latest", "pending", None):
+                        pinned_params[2] = blk_hex
+                    elif isinstance(pinned_params[2], int):
+                        pinned_params[2] = hex(pinned_params[2])
             elif method == "eth_getBlockByNumber":
                 if len(pinned_params) == 0:
                     pinned_params = [blk_hex, False]
                 elif pinned_params[0] in ("latest", "pending", None):
                     pinned_params[0] = blk_hex
+                elif isinstance(pinned_params[0], int):
+                    pinned_params[0] = hex(pinned_params[0])
                 if len(pinned_params) == 1:
                     pinned_params.append(False)
 
@@ -197,6 +216,7 @@ class DeterministicClock:
     def __enter__(self) -> "DeterministicClock":
         import tools.shadow.amm_state as amm_state_mod
         import tools.shadow.local_quote as local_quote_mod
+        import tools.shadow.local_state as local_state_mod
         time.time = self._mock_time
         time.monotonic = self._mock_monotonic
         time.monotonic_ns = self._mock_monotonic_ns
@@ -219,11 +239,18 @@ class DeterministicClock:
         local_quote_mod.time.time = self._mock_time
         local_quote_mod.time.monotonic = self._mock_monotonic
         local_quote_mod.time.monotonic_ns = self._mock_monotonic_ns
+
+        local_state_mod.time.perf_counter = self._mock_perf_counter
+        local_state_mod.time.perf_counter_ns = self._mock_perf_counter_ns
+        local_state_mod.time.time = self._mock_time
+        local_state_mod.time.monotonic = self._mock_monotonic
+        local_state_mod.time.monotonic_ns = self._mock_monotonic_ns
         return self
 
     def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         import tools.shadow.amm_state as amm_state_mod
         import tools.shadow.local_quote as local_quote_mod
+        import tools.shadow.local_state as local_state_mod
         time.time = self._orig_time
         time.monotonic = self._orig_monotonic
         time.monotonic_ns = self._orig_monotonic_ns
@@ -246,6 +273,93 @@ class DeterministicClock:
         local_quote_mod.time.time = self._orig_time
         local_quote_mod.time.monotonic = self._orig_monotonic
         local_quote_mod.time.monotonic_ns = self._orig_monotonic_ns
+
+        local_state_mod.time.perf_counter = self._orig_perf_counter
+        local_state_mod.time.perf_counter_ns = self._orig_perf_counter_ns
+        local_state_mod.time.time = self._orig_time
+        local_state_mod.time.monotonic = self._orig_monotonic
+        local_state_mod.time.monotonic_ns = self._orig_monotonic_ns
+
+
+def serialize_val(val: Any) -> Any:
+    """Recursively formats values: big ints as decimal strings, floats as float.hex()."""
+    if val is None:
+        return None
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, float):
+        if math.isnan(val):
+            return "NaN"
+        if math.isinf(val):
+            return "Infinity" if val > 0 else "-Infinity"
+        return val.hex()
+    if isinstance(val, int):
+        if abs(val) >= (1 << 53) - 1:
+            return str(val)
+        return val
+    if isinstance(val, (list, tuple)):
+        return [serialize_val(x) for x in val]
+    if isinstance(val, dict):
+        return {str(k): serialize_val(v) for k, v in val.items()}
+    return val
+
+
+def serialize_estimate(res: Any, order: Optional[Any] = None) -> Dict[str, Any]:
+    """Extracts and serializes estimate/order fields according to P1-B2 spec."""
+    est: Dict[str, Any] = {}
+    if res is not None:
+        if getattr(res, "best_size", None) is not None:
+            est["amount_in"] = str(res.best_size)
+        if getattr(res, "best_dir", None) is not None:
+            est["direction"] = res.best_dir
+        if getattr(res, "best_gross", None) is not None:
+            est["expected_gross_profit"] = str(res.best_gross)
+        if getattr(res, "best_gross_usd", None) is not None:
+            est["expected_gross_profit_usd"] = (
+                float(res.best_gross_usd).hex()
+                if isinstance(res.best_gross_usd, (int, float))
+                else str(res.best_gross_usd)
+            )
+        if getattr(res, "best_net_usd", None) is not None:
+            est["expected_net_profit_usd"] = (
+                float(res.best_net_usd).hex()
+                if isinstance(res.best_net_usd, (int, float))
+                else str(res.best_net_usd)
+            )
+        if getattr(res, "reason", None) is not None:
+            est["reason"] = res.reason
+        if getattr(res, "ok", None) is not None:
+            est["ok"] = res.ok
+        if getattr(res, "partial_grid_reason", None) is not None:
+            est["partial_grid_reason"] = res.partial_grid_reason
+        if getattr(res, "tax_status", None) is not None:
+            est["tax_status"] = res.tax_status
+        if getattr(res, "tax_cost_usd", None) is not None:
+            est["tax_cost_usd"] = (
+                float(res.tax_cost_usd).hex()
+                if isinstance(res.tax_cost_usd, (int, float))
+                else str(res.tax_cost_usd)
+            )
+    if order is not None:
+        if "amount_in" not in est and getattr(order, "flashloan_amount_wei", None) is not None:
+            est["amount_in"] = str(order.flashloan_amount_wei)
+        if "direction" not in est and getattr(order, "direction", None) is not None:
+            est["direction"] = order.direction
+        if "expected_net_profit_usd" not in est and getattr(order, "est_net_profit_usd", None) is not None:
+            est["expected_net_profit_usd"] = float(order.est_net_profit_usd).hex()
+        if "expected_gross_profit_usd" not in est and getattr(order, "gross_profit_usd", None) is not None:
+            est["expected_gross_profit_usd"] = float(order.gross_profit_usd).hex()
+        if getattr(order, "excess_bps", None) is not None:
+            est["effective_excess"] = (
+                float(order.excess_bps).hex()
+                if isinstance(order.excess_bps, (int, float))
+                else str(order.excess_bps)
+            )
+        if getattr(order, "guard_observed", None) is not None:
+            est["residual_guard_observed"] = serialize_val(order.guard_observed)
+        if getattr(order, "guard_status", None) is not None:
+            est["residual_guard_status"] = order.guard_status
+    return est
 
 
 def serialize_pool_state(state: Optional[PoolState]) -> Optional[Dict[str, Any]]:
@@ -281,7 +395,9 @@ def serialize_signal(sig_dict: Dict[str, Any]) -> Dict[str, Any]:
     for k, v in sig_dict.items():
         if k == "signal":
             continue
-        if v is None:
+        if k in ("order", "estimate") and isinstance(v, dict):
+            res[k] = serialize_val(v)
+        elif v is None:
             res[k] = None
         elif isinstance(v, bool):
             res[k] = v
@@ -311,10 +427,12 @@ def resolve_log_pool(log: Dict[str, Any]) -> str:
 class SignalInterceptor:
     """Intercepts and records pre-quote signals and decisions from SignalPipeline."""
 
-    def __init__(self, pipeline: SignalPipeline):
+    def __init__(self, pipeline: SignalPipeline, is_rpc_mode: bool = False):
         self.pipeline = pipeline
+        self.is_rpc_mode = is_rpc_mode
         self.current_signals: List[Dict[str, Any]] = []
         self._active_sig: Optional[Dict[str, Any]] = None
+        self._last_prescreen_result: Optional[Any] = None
 
         self.orig_try_signal = pipeline._try_signal
         self.orig_execute_local2 = pipeline._execute_local2_estimate_and_order
@@ -322,6 +440,7 @@ class SignalInterceptor:
         self.orig_count_stale_drop = pipeline._count_stale_drop
         self.orig_finalize_quote_result = pipeline._finalize_quote_result
         self.orig_judge_pair = pipeline_mod.judge_pair
+        self.orig_local_prescreen_estimate = local_quote_mod.local_prescreen_estimate
 
         # Attach monkeypatches
         pipeline._try_signal = self._intercepted_try_signal
@@ -330,6 +449,7 @@ class SignalInterceptor:
         pipeline._count_stale_drop = self._intercepted_count_stale_drop
         pipeline._finalize_quote_result = self._intercepted_finalize_quote_result
         pipeline_mod.judge_pair = self._intercepted_judge_pair
+        local_quote_mod.local_prescreen_estimate = self._intercepted_local_prescreen_estimate
 
     def uninstall(self) -> None:
         self.pipeline._try_signal = self.orig_try_signal
@@ -338,6 +458,12 @@ class SignalInterceptor:
         self.pipeline._count_stale_drop = self.orig_count_stale_drop
         self.pipeline._finalize_quote_result = self.orig_finalize_quote_result
         pipeline_mod.judge_pair = self.orig_judge_pair
+        local_quote_mod.local_prescreen_estimate = self.orig_local_prescreen_estimate
+
+    def _intercepted_local_prescreen_estimate(self, *args: Any, **kwargs: Any) -> Any:
+        res = self.orig_local_prescreen_estimate(*args, **kwargs)
+        self._last_prescreen_result = res
+        return res
 
     def _intercepted_judge_pair(self, **kwargs: Any) -> Any:
         sig = self.orig_judge_pair(**kwargs)
@@ -364,12 +490,19 @@ class SignalInterceptor:
         return sig
 
     def _intercepted_finalize_quote_result(self, signal: Any, *args: Any, **kwargs: Any) -> Any:
-        # Reached quoting! Mark gate_outcome as "to_quote" and drop the order
-        for s in reversed(self.current_signals):
-            if s["pool_cheap"] == signal.pool_cheap and s["pool_expensive"] == signal.pool_expensive:
-                s["gate_outcome"] = "to_quote"
-                break
-        return None
+        if self.is_rpc_mode and self.pipeline._local2_mode:
+            order = self.orig_finalize_quote_result(signal, *args, **kwargs)
+            for s in reversed(self.current_signals):
+                if s["pool_cheap"] == signal.pool_cheap and s["pool_expensive"] == signal.pool_expensive:
+                    s["gate_outcome"] = "order"
+                    break
+            return order
+        else:
+            for s in reversed(self.current_signals):
+                if s["pool_cheap"] == signal.pool_cheap and s["pool_expensive"] == signal.pool_expensive:
+                    s["gate_outcome"] = "to_quote"
+                    break
+            return None
 
     def _intercepted_count_persistence_drop(self, signal: Any, meta_cheap: Any, meta_expensive: Any, reason: str) -> None:
         for s in reversed(self.current_signals):
@@ -390,7 +523,9 @@ class SignalInterceptor:
         untrusted_before = dict(self.pipeline.stats.local2_untrusted_by_reason)
         below_net_before = self.pipeline.stats.local2_below_min_net_profit
 
-        res = self.orig_execute_local2(signal, *args, **kwargs)
+        self._last_prescreen_result = None
+        order = self.orig_execute_local2(signal, *args, **kwargs)
+        res = self._last_prescreen_result
 
         sig_entry = None
         for s in reversed(self.current_signals):
@@ -398,24 +533,40 @@ class SignalInterceptor:
                 sig_entry = s
                 break
 
-        if sig_entry and sig_entry["gate_outcome"] is None:
-            for reason, count in self.pipeline.stats.local2_no_estimate_by_reason.items():
-                if count > no_est_before.get(reason, 0):
-                    if "NOT_INITIALIZED" in reason or "NO_LOCAL_TICK_WINDOW" in reason:
-                        sig_entry["gate_outcome"] = "window_missing"
-                    else:
-                        sig_entry["gate_outcome"] = reason
-                    break
-            if sig_entry["gate_outcome"] is None:
-                for reason, count in self.pipeline.stats.local2_untrusted_by_reason.items():
-                    if count > untrusted_before.get(reason, 0):
-                        sig_entry["gate_outcome"] = reason
-                        break
-            if sig_entry["gate_outcome"] is None:
-                if self.pipeline.stats.local2_below_min_net_profit > below_net_before:
-                    sig_entry["gate_outcome"] = "below_min_net_profit"
+        if sig_entry is not None:
+            if self.is_rpc_mode and (res is not None or order is not None):
+                sig_entry["estimate"] = serialize_estimate(res, order)
 
-        return res
+            if order is not None:
+                sig_entry["gate_outcome"] = "order"
+                if self.is_rpc_mode:
+                    order_line = order.to_json_line()
+                    order_obj = json.loads(order_line)
+                    for f in WALL_CLOCK_FIELDS:
+                        order_obj.pop(f, None)
+                    sig_entry["order"] = order_obj
+            elif sig_entry["gate_outcome"] is None:
+                for reason, count in self.pipeline.stats.local2_no_estimate_by_reason.items():
+                    if count > no_est_before.get(reason, 0):
+                        if "NOT_INITIALIZED" in reason or "NO_LOCAL_TICK_WINDOW" in reason:
+                            sig_entry["gate_outcome"] = "window_missing"
+                        else:
+                            sig_entry["gate_outcome"] = reason
+                        break
+                if sig_entry["gate_outcome"] is None:
+                    for reason, count in self.pipeline.stats.local2_untrusted_by_reason.items():
+                        if count > untrusted_before.get(reason, 0):
+                            sig_entry["gate_outcome"] = reason
+                            break
+                if sig_entry["gate_outcome"] is None:
+                    if self.pipeline.stats.local2_below_min_net_profit > below_net_before:
+                        sig_entry["gate_outcome"] = "below_min_net_profit"
+                if sig_entry["gate_outcome"] is None and res is not None and not getattr(res, "ok", True):
+                    sig_entry["gate_outcome"] = getattr(res, "reason", "no_estimate")
+                if sig_entry["gate_outcome"] is None and self.is_rpc_mode:
+                    sig_entry["gate_outcome"] = "no_estimate"
+
+        return order
 
     def _intercepted_try_signal(self, state_a: Any, state_b: Any, log: Any, received_monotonic_ns: Optional[int] = None) -> Any:
         hooked_before = self.pipeline.stats.signals_skipped_hooked
@@ -434,6 +585,125 @@ class SignalInterceptor:
 
         self._active_sig = None
         return order
+
+
+def _drain_and_execute_bootstrap_sync(pipeline: SignalPipeline, current_block: Optional[int]) -> None:
+    """Inline worker: executes queued bootstrap jobs synchronously and deterministically."""
+    if pipeline._bootstrap_queue is None or pipeline.local_state_store is None:
+        return
+
+    _BootstrapClient = pipeline_mod._BootstrapClient
+    _BootstrapCapReached = pipeline_mod._BootstrapCapReached
+    _BootstrapPinExpired = pipeline_mod._BootstrapPinExpired
+    utc_hour_key = pipeline_mod.utc_hour_key
+    LocalStateStore = local_state_mod.LocalStateStore
+
+    while True:
+        if hasattr(pipeline._bootstrap_queue, "empty") and pipeline._bootstrap_queue.empty():
+            break
+        try:
+            if hasattr(pipeline._bootstrap_queue, "get_nowait"):
+                item = pipeline._bootstrap_queue.get_nowait()
+            else:
+                item = pipeline._bootstrap_queue.get()
+        except queue.Empty:
+            break
+        if item is None:
+            continue
+        key, meta, pinned_hint = item
+        head_now = pipeline._current_feed_head()
+        pinned = head_now if (isinstance(head_now, int) and head_now > 0) else pinned_hint
+        if not (isinstance(pinned, int) and pinned > 0) and current_block:
+            pinned = current_block
+
+        proxy = _BootstrapClient(pipeline.client, pipeline, pinned=pinned)
+        win = None
+        err: Optional[str] = None
+        scratch = None
+        try:
+            cap = pipeline.config.local_bootstrap_request_cap
+            with pipeline._bootstrap_lock:
+                if pipeline._local2_mode:
+                    cur_hr = utc_hour_key()
+                    if pipeline._bootstrap_hour_key != cur_hr:
+                        pipeline._bootstrap_hour_key = cur_hr
+                        pipeline._bootstrap_issued_current_hour = 0
+                    capped = cap is not None and pipeline._bootstrap_issued_current_hour >= cap
+                else:
+                    capped = cap is not None and pipeline._bootstrap_issued >= cap
+            if capped:
+                err = "REQUEST_CAP_REACHED"
+            else:
+                scratch = LocalStateStore(
+                    half_width_words=pipeline.config.local_state_half_width_words,
+                    bootstrap_mode=pipeline.config.local_bootstrap_mode,
+                    multicall_max_subcalls=pipeline.config.local_bootstrap_multicall_max_subcalls,
+                    read_v3_fee=True,
+                )
+                block_ref = hex(pinned)
+                fee_pips = int(meta.get("fee", 0))
+                if meta.get("is_v4"):
+                    win = scratch.init_v4_window(
+                        proxy, key, V4_POOL_MANAGER_ADDRESS, int(meta["tickSpacing"]), fee_pips,
+                        block_ref=block_ref, current_block=pinned,
+                    )
+                else:
+                    if pipeline.config.v3_onchain_fee_venues:
+                        is_onchain_venue = pipeline._is_v3_onchain_fee_pool(meta)
+                        read_fee = True if is_onchain_venue else None
+                        fee_required = is_onchain_venue
+                    else:
+                        read_fee = None
+                        fee_required = False
+                    slip_fac = meta.get("factory", "").lower() if pipeline._is_slipstream_pool(meta) else None
+                    win = scratch.init_v3_window(
+                        proxy, key, None, fee_pips, block_ref=block_ref, current_block=pinned,
+                        read_fee=read_fee, fee_required=fee_required,
+                        slipstream_factory=slip_fac,
+                    )
+        except _BootstrapCapReached:
+            err = "REQUEST_CAP_REACHED"
+            win = None
+        except _BootstrapPinExpired:
+            err = "PIN_EXPIRED"
+            win = None
+        except Exception as e:
+            err = f"{type(e).__name__}:{e}"
+            win = None
+
+        mc = None
+        if scratch is not None:
+            mc = (
+                scratch.multicall_subcalls,
+                scratch.multicall_subcall_failures,
+                scratch.multicall_rpc_failures,
+            )
+        pipeline._bootstrap_results.put((key, win, proxy.calls, pinned, err, mc))
+        pipeline.pump_bootstrap_results()
+
+
+def _peek_corpus_first_block(corpus_path: Path) -> Optional[int]:
+    """Inspects the first valid log block number in the corpus file."""
+    is_gz = str(corpus_path).endswith(".gz")
+    op = gzip.open(corpus_path, "rt", encoding="utf-8") if is_gz else open(corpus_path, "r", encoding="utf-8")
+    try:
+        with op as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except Exception:
+                    continue
+                if "_corpus_meta" in obj:
+                    continue
+                blk_raw = obj.get("blockNumber")
+                if blk_raw is not None:
+                    return int(blk_raw, 16) if isinstance(blk_raw, str) and blk_raw.startswith("0x") else int(blk_raw)
+    except Exception:
+        pass
+    return None
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -461,6 +731,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--min-net-profit-usd", type=float, default=0.03)
     p.add_argument("--late-log-invalidation", choices=["on", "off"], default="on")
     p.add_argument("--max-quote-lag-blocks", type=int, default=2)
+    p.add_argument("--local-bootstrap-mode", choices=["legacy", "batch"], default="batch")
 
     # Optional / stubbed args
     p.add_argument("--rpc-url", type=str, default=None, help="Optional RPC endpoint (node-backed mode, default OFF).")
@@ -552,6 +823,7 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
         max_pair_close_le1_frac=args.max_pair_close_le1_frac,
         pair_persist_unknown=args.pair_persist_unknown,
         max_quote_lag_blocks=args.max_quote_lag_blocks,
+        local_bootstrap_mode=args.local_bootstrap_mode,
     )
 
     with DeterministicClock() as clock:
@@ -560,7 +832,80 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
 
         pipeline = SignalPipeline(watchlist=watchlist, client=client, writer=writer, config=config)
         pipeline._stop_bootstrap_workers()
-        interceptor = SignalInterceptor(pipeline)
+        # Clean up any sentinel values sent during shutdown
+        if pipeline._bootstrap_queue is not None:
+            while not pipeline._bootstrap_queue.empty():
+                try:
+                    if hasattr(pipeline._bootstrap_queue, "get_nowait"):
+                        pipeline._bootstrap_queue.get_nowait()
+                    else:
+                        pipeline._bootstrap_queue.get()
+                except queue.Empty:
+                    break
+
+        pipeline._jitter_rng = random.Random(42)
+        if hasattr(pipeline, "_prescreen_rng"):
+            pipeline._prescreen_rng = random.Random(42)
+
+        is_rpc_mode = bool(args.rpc_url)
+        interceptor = SignalInterceptor(pipeline, is_rpc_mode=is_rpc_mode)
+
+        orig_request_window_async = pipeline._request_window_async
+        orig_get_block_timestamp = pipeline._get_block_timestamp
+        in_sync_request = False
+
+        if is_rpc_mode:
+            def _sync_request_window_async(pool_meta: Dict[str, Any], current_block: Optional[int], force: bool = False) -> str:
+                nonlocal in_sync_request
+                res = orig_request_window_async(pool_meta, current_block, force=force)
+                if res == "queued" and not in_sync_request:
+                    in_sync_request = True
+                    try:
+                        _drain_and_execute_bootstrap_sync(pipeline, current_block or client.current_log_block)
+                    finally:
+                        in_sync_request = False
+                return res
+
+            def _rpc_get_block_timestamp(block_number: Optional[int], received_monotonic_ns: Optional[int] = None) -> Optional[int]:
+                ts = orig_get_block_timestamp(block_number, received_monotonic_ns)
+                if ts is not None:
+                    return ts
+                if block_number is not None and client.rpc_url:
+                    res = client.call("eth_getBlockByNumber", [hex(block_number), False])
+                    if res.get("ok") and isinstance(res.get("result"), dict):
+                        b_obj = res["result"]
+                        ts_raw = b_obj.get("timestamp")
+                        if ts_raw is not None:
+                            val = int(ts_raw, 16) if isinstance(ts_raw, str) and ts_raw.startswith("0x") else int(ts_raw)
+                            pipeline._onchain_block_timestamps[block_number] = val
+                            return val
+                return None
+
+            pipeline._request_window_async = _sync_request_window_async
+            pipeline._get_block_timestamp = _rpc_get_block_timestamp
+
+            # Eager bootstrap pinned to first block
+            first_block = _peek_corpus_first_block(args.corpus)
+            if first_block and first_block > 0:
+                clock.set_block_and_index(first_block, 0)
+                client.current_log_block = first_block
+                pipeline.feed_head = first_block
+                pipeline.log_clock = first_block
+                if pipeline._local2_mode and pipeline._eager_bootstrap_pools:
+                    in_sync_request = True
+                    try:
+                        pipeline._pump_eager_bootstrap_queue()
+                        _drain_and_execute_bootstrap_sync(pipeline, first_block)
+                        while (pipeline._eager_todo or pipeline._eager_retry) and pipeline.stats.eager_bootstrap_completed_at is None:
+                            pipeline._pump_eager_bootstrap_queue()
+                            _drain_and_execute_bootstrap_sync(pipeline, first_block)
+                            if not pipeline._eager_todo and not pipeline._eager_retry:
+                                break
+                    finally:
+                        in_sync_request = False
+                    pipeline.pump_bootstrap_results()
+                    if pipeline.stats.eager_bootstrap_completed_at is None:
+                        pipeline.stats.eager_bootstrap_completed_at = time.time()
 
         out_path = Path(args.out)
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -604,6 +949,8 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                     synth_ns = int(blk * 1_000_000_000 + idx * 1_000)
 
                     client.current_log_block = blk
+                    pipeline.feed_head = blk
+                    pipeline.log_clock = blk
                     interceptor.current_signals.clear()
 
                     pool_key = resolve_log_pool(log)
@@ -661,6 +1008,8 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                 pipeline.flush_pending()
                 summary_dict = {
                     "_oracle_summary": pipeline.stats_summary(),
+                    "rpc_calls_by_method": client.calls_by_method,
+                    "rpc_errors_by_method": client.errors_by_method,
                 }
                 open_out.write(json.dumps(summary_dict, sort_keys=True, separators=(",", ":"), default=str) + "\n")
         finally:
@@ -679,6 +1028,9 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
                     f_bin.close()
                 except Exception:
                     pass
+            if is_rpc_mode:
+                pipeline._request_window_async = orig_request_window_async
+                pipeline._get_block_timestamp = orig_get_block_timestamp
             interceptor.uninstall()
             pipeline.shutdown_quote_workers()
             if pipeline._bootstrap_queue is not None:
