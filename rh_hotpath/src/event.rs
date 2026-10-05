@@ -1,0 +1,256 @@
+use serde::{self, Deserialize, Deserializer, Serialize, Serializer};
+
+pub const TOPIC_V2_SYNC: &str =
+    "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1";
+pub const TOPIC_V2_SWAP: &str =
+    "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822";
+pub const TOPIC_V3_SWAP: &str =
+    "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67";
+pub const TOPIC_V3_SWAP_VARIANT: &str =
+    "0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83";
+pub const TOPIC_V4_SWAP: &str =
+    "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f";
+
+pub const COMPILED_TOPICS: [&str; 5] = [
+    TOPIC_V2_SYNC,
+    TOPIC_V2_SWAP,
+    TOPIC_V3_SWAP,
+    TOPIC_V3_SWAP_VARIANT,
+    TOPIC_V4_SWAP,
+];
+
+#[inline(always)]
+fn hex_val(b: u8) -> Result<u8, String> {
+    match b {
+        b'0'..=b'9' => Ok(b - b'0'),
+        b'a'..=b'f' => Ok(b - b'a' + 10),
+        b'A'..=b'F' => Ok(b - b'A' + 10),
+        _ => Err(format!("invalid hex character: '{}'", b as char)),
+    }
+}
+
+pub fn decode_hex_exact<const N: usize>(mut s: &str) -> Result<[u8; N], String> {
+    if let Some(stripped) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+        s = stripped;
+    }
+    if s.len() != N * 2 {
+        return Err(format!("expected {} hex chars, got {}", N * 2, s.len()));
+    }
+    let mut out = [0u8; N];
+    let bytes = s.as_bytes();
+    for i in 0..N {
+        let hi = hex_val(bytes[i * 2])?;
+        let lo = hex_val(bytes[i * 2 + 1])?;
+        out[i] = (hi << 4) | lo;
+    }
+    Ok(out)
+}
+
+pub fn parse_hex_u64(mut s: &str) -> Result<u64, String> {
+    if let Some(stripped) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+        s = stripped;
+    }
+    if s.is_empty() {
+        return Ok(0);
+    }
+    u64::from_str_radix(s, 16).map_err(|e| e.to_string())
+}
+
+pub fn encode_hex_prefixed<const N: usize>(bytes: &[u8; N]) -> String {
+    let mut buf = String::with_capacity(2 + N * 2);
+    buf.push_str("0x");
+    const HEX_CHARS: &[u8; 16] = b"0123456789abcdef";
+    for &b in bytes.iter() {
+        buf.push(HEX_CHARS[(b >> 4) as usize] as char);
+        buf.push(HEX_CHARS[(b & 0x0f) as usize] as char);
+    }
+    buf
+}
+
+pub fn serialize_hex_32<S>(bytes: &[u8; 32], serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    serializer.serialize_str(&encode_hex_prefixed(bytes))
+}
+
+pub fn deserialize_hex_32<'de, D>(deserializer: D) -> Result<[u8; 32], D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let s = <&str>::deserialize(deserializer)?;
+    decode_hex_exact::<32>(s).map_err(serde::de::Error::custom)
+}
+
+pub fn serialize_hex_20<S>(bytes: &[u8; 20], serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    serializer.serialize_str(&encode_hex_prefixed(bytes))
+}
+
+pub fn deserialize_hex_20<'de, D>(deserializer: D) -> Result<[u8; 20], D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let s = <&str>::deserialize(deserializer)?;
+    decode_hex_exact::<20>(s).map_err(serde::de::Error::custom)
+}
+
+pub fn truncate_snippet(s: &str, max_bytes: usize) -> String {
+    if s.len() <= max_bytes {
+        s.to_string()
+    } else {
+        let mut end = max_bytes;
+        while !s.is_char_boundary(end) && end > 0 {
+            end -= 1;
+        }
+        s[..end].to_string()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodeLogEvent {
+    pub recv_ns: u64,
+    pub parsed_ns: u64,
+    pub block: u64,
+    #[serde(
+        serialize_with = "serialize_hex_32",
+        deserialize_with = "deserialize_hex_32"
+    )]
+    pub tx_hash: [u8; 32],
+    pub tx_index: u64,
+    pub log_index: u64,
+    #[serde(
+        serialize_with = "serialize_hex_20",
+        deserialize_with = "deserialize_hex_20"
+    )]
+    pub address: [u8; 20],
+    #[serde(
+        serialize_with = "serialize_hex_32",
+        deserialize_with = "deserialize_hex_32"
+    )]
+    pub topic0: [u8; 32],
+    pub removed: bool,
+    pub data_len: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FeedMsgEvent {
+    pub recv_ns: u64,
+    pub parsed_ns: u64,
+    pub seq: u64,
+    pub n_msgs_in_frame: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodeHead0Event {
+    pub block: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReconnectEvent {
+    pub src: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ParseErrorEvent {
+    pub src: String,
+    pub recv_ns: u64,
+    pub snippet: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind")]
+pub enum HotpathEvent {
+    #[serde(rename = "node_log")]
+    NodeLog(NodeLogEvent),
+    #[serde(rename = "feed_msg")]
+    FeedMsg(FeedMsgEvent),
+    #[serde(rename = "node_head0")]
+    NodeHead0(NodeHead0Event),
+    #[serde(rename = "reconnect")]
+    Reconnect(ReconnectEvent),
+    #[serde(rename = "parse_error")]
+    ParseError(ParseErrorEvent),
+}
+
+impl HotpathEvent {
+    pub fn reconnect(src: impl Into<String>, reason: impl Into<String>) -> Self {
+        HotpathEvent::Reconnect(ReconnectEvent {
+            src: src.into(),
+            reason: reason.into(),
+        })
+    }
+
+    pub fn parse_error(src: impl Into<String>, recv_ns: u64, snippet: impl Into<String>) -> Self {
+        HotpathEvent::ParseError(ParseErrorEvent {
+            src: src.into(),
+            recv_ns,
+            snippet: snippet.into(),
+        })
+    }
+
+    pub fn node_head0(block: u64) -> Self {
+        HotpathEvent::NodeHead0(NodeHead0Event { block })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_event_serde_node_log() {
+        let ev = HotpathEvent::NodeLog(NodeLogEvent {
+            recv_ns: 123456789,
+            parsed_ns: 123457000,
+            block: 26000000,
+            tx_hash: [0xaa; 32],
+            tx_index: 2,
+            log_index: 5,
+            address: [0xbb; 20],
+            topic0: [0xcc; 32],
+            removed: false,
+            data_len: 64,
+        });
+
+        let json = serde_json::to_string(&ev).unwrap();
+        assert!(json.contains(r#""kind":"node_log""#));
+        assert!(json.contains(r#""block":26000000"#));
+        assert!(json.contains("0xaaaaaaaa"));
+
+        let de: HotpathEvent = serde_json::from_str(&json).unwrap();
+        assert_eq!(ev, de);
+    }
+
+    #[test]
+    fn test_event_serde_feed_msg() {
+        let ev = HotpathEvent::FeedMsg(FeedMsgEvent {
+            recv_ns: 100,
+            parsed_ns: 200,
+            seq: 72896478,
+            n_msgs_in_frame: 1,
+        });
+        let json = serde_json::to_string(&ev).unwrap();
+        assert!(json.contains(r#""kind":"feed_msg""#));
+        assert!(json.contains(r#""seq":72896478"#));
+
+        let de: HotpathEvent = serde_json::from_str(&json).unwrap();
+        assert_eq!(ev, de);
+    }
+
+    #[test]
+    fn test_event_serde_reconnect_and_parse_error() {
+        let ev = HotpathEvent::reconnect("node", "timeout");
+        let json = serde_json::to_string(&ev).unwrap();
+        assert!(json.contains(r#""kind":"reconnect""#));
+        assert!(json.contains(r#""src":"node""#));
+
+        let err = HotpathEvent::parse_error("feed", 100, "bad json");
+        let json2 = serde_json::to_string(&err).unwrap();
+        assert!(json2.contains(r#""kind":"parse_error""#));
+        assert!(json2.contains(r#""snippet":"bad json""#));
+    }
+}
