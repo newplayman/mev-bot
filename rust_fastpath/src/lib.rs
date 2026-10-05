@@ -1,16 +1,24 @@
+#[cfg(feature = "python")]
 pub mod conversion;
 pub mod local_quote;
 pub mod seq_feed;
 pub mod swapmath;
 pub mod tickmath;
 
+#[cfg(feature = "python")]
 use conversion::{py_to_u256, u256_to_py};
+#[cfg(feature = "python")]
 use pyo3::exceptions::PyValueError;
+#[cfg(feature = "python")]
 use pyo3::prelude::*;
+#[cfg(feature = "python")]
 use pyo3::types::IntoPyDict;
+#[cfg(feature = "python")]
 use ruint::aliases::U256;
+#[cfg(feature = "python")]
 use std::collections::HashMap;
 
+#[cfg(feature = "python")]
 #[pyfunction]
 fn decode_l2_msg_tx_hashes<'py>(
     py: Python<'py>,
@@ -73,18 +81,21 @@ fn decode_l2_msg_tx_hashes<'py>(
     )
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 fn get_sqrt_ratio_at_tick<'py>(py: Python<'py>, tick: i32) -> PyResult<Bound<'py, PyAny>> {
     let ratio = tickmath::get_sqrt_ratio_at_tick(tick).map_err(PyValueError::new_err)?;
     u256_to_py(py, ratio)
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 fn get_tick_at_sqrt_ratio(sqrt_price_x96: &Bound<PyAny>) -> PyResult<i32> {
     let ratio = py_to_u256(sqrt_price_x96)?;
     tickmath::get_tick_at_sqrt_ratio(ratio).map_err(PyValueError::new_err)
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 fn get_amount0_delta<'py>(
     py: Python<'py>,
@@ -99,6 +110,7 @@ fn get_amount0_delta<'py>(
     u256_to_py(py, res)
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 fn get_amount1_delta<'py>(
     py: Python<'py>,
@@ -113,6 +125,7 @@ fn get_amount1_delta<'py>(
     u256_to_py(py, res)
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 fn get_next_sqrt_price_from_input<'py>(
     py: Python<'py>,
@@ -127,6 +140,7 @@ fn get_next_sqrt_price_from_input<'py>(
     u256_to_py(py, res)
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 fn get_next_sqrt_price_from_output<'py>(
     py: Python<'py>,
@@ -142,6 +156,7 @@ fn get_next_sqrt_price_from_output<'py>(
     u256_to_py(py, res)
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 fn compute_swap_step<'py>(
     py: Python<'py>,
@@ -170,6 +185,7 @@ fn compute_swap_step<'py>(
     ))
 }
 
+#[cfg(feature = "python")]
 #[pyfunction]
 #[pyo3(signature = (sqrt_price_x96, tick, liquidity, fee_pips, tick_spacing, min_observed_tick, max_observed_tick, sorted_ticks, sorted_liq_nets, zero_for_one, amount_in, word_boundary_steps=false))]
 fn quote_leg_v3_v4_step_loop<'py>(
@@ -218,6 +234,7 @@ fn quote_leg_v3_v4_step_loop<'py>(
     ))
 }
 
+#[cfg(feature = "python")]
 #[pymodule]
 fn rh_fastpath(m: &Bound<PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(decode_l2_msg_tx_hashes, m)?)?;
