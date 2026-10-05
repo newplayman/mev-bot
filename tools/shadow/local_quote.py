@@ -200,6 +200,35 @@ def quote_leg_v3_v4(
     if sqrt_price_x96 is None or liquidity is None or tick is None:
         return LocalLegResult(ok=False, reason="MISSING_V3V4_STATE")
 
+    from tools.shadow.fastpath import is_rust_fastpath_enabled
+    if is_rust_fastpath_enabled():
+        import rh_fastpath
+        sorted_ticks = sorted(window.ticks.keys())
+        sorted_liq_nets = [window.ticks[t] for t in sorted_ticks]
+        ok, reason, amount_out, ticks_crossed, sqrt_price_after = rh_fastpath.quote_leg_v3_v4_step_loop(
+            sqrt_price_x96,
+            tick,
+            liquidity,
+            fee_pips,
+            tick_spacing,
+            window.min_observed_tick,
+            window.max_observed_tick,
+            sorted_ticks,
+            sorted_liq_nets,
+            zero_for_one,
+            amount_in,
+            word_boundary_steps,
+        )
+        if not ok:
+            return LocalLegResult(ok=False, reason=reason)
+        return LocalLegResult(
+            ok=True,
+            reason=reason,
+            amount_out=amount_out,
+            ticks_crossed=ticks_crossed,
+            sqrt_price_after=sqrt_price_after,
+        )
+
     curr_price = sqrt_price_x96
     curr_tick = tick
     curr_liq = liquidity

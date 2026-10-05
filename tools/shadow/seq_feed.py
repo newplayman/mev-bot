@@ -240,6 +240,14 @@ def decode_l2_msg_tx_hashes(l2msg_b64: str) -> L2MessageDecodeResult:
     transaction hash(es). Pure, zero-I/O, deterministic. Never raises --
     malformed input is reported via the result's `decode_error` field so a
     caller streaming a live feed can count decode failures without crashing."""
+    from tools.shadow.fastpath import is_rust_fastpath_enabled
+    if is_rust_fastpath_enabled():
+        import rh_fastpath
+        tx_hashes, kind_counts, unsupported_kinds, decode_error = rh_fastpath.decode_l2_msg_tx_hashes(l2msg_b64)
+        return L2MessageDecodeResult(
+            tx_hashes=tx_hashes, kind_counts=kind_counts, unsupported_kinds=unsupported_kinds, decode_error=decode_error
+        )
+
     kind_counts: Dict[int, int] = {}
     unsupported_kinds: Dict[int, int] = {}
     try:

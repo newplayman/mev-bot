@@ -263,6 +263,12 @@ def build_parser() -> argparse.ArgumentParser:
                     help="R16-SHADOW-OHIO: skip the best-effort eth_getTransactionByHash lookup for each closing "
                          "event's tx sender (closing_tx_from is left null/UNKNOWN either way it fails).")
     p.add_argument("--eth-price-usd", type=float, default=None)
+    p.add_argument(
+        "--fastpath",
+        choices=["python", "rust"],
+        default="python",
+        help="Backend for hot calculation loops (python or rust, default: python).",
+    )
     p.add_argument("--base-fee-gwei", type=float, default=None)
     p.add_argument("--run-id", type=str, default="live")
     p.add_argument("--quote-mode", choices=QUOTE_MODES, default="rpc",
@@ -745,6 +751,14 @@ def run_session(args: argparse.Namespace, hooks: Optional[SessionHooks] = None) 
     p = build_parser()
     validate_prescreen_args(p, args)  # R20-LPON-FIX
     validate_persistence_args(p, args)  # R20-PERSIST
+
+    fastpath_backend = getattr(args, "fastpath", "python")
+    from tools.shadow.fastpath import enable_fastpath
+    try:
+        enable_fastpath(fastpath_backend)
+    except Exception as exc:
+        print(f"[!] FATAL: fastpath startup failed ({fastpath_backend}): {exc}", file=sys.stderr)
+        return 1
 
     if args.bytecode_dir is not None:
         os.environ["RH_BYTECODE_DIR"] = str(args.bytecode_dir)
