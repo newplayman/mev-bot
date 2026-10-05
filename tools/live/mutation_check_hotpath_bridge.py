@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """tools/live/mutation_check_hotpath_bridge.py -- Mutation tests for hotpath bridge.
 
-Validates that test_hotpath_bridge.py kills >= 10 critical regressions:
+Validates that test_hotpath_bridge.py kills >= 20 critical regressions:
   M01: Missing release of stale lease:* on startup
   M02: outcome_ack sent before record_outcome
   M03: Trusting Rust gas instead of RPC receipt gas
@@ -12,6 +12,9 @@ Validates that test_hotpath_bridge.py kills >= 10 critical regressions:
   M08: order_sent fails to reserve order_id
   M09: expired_unknown releases or books 0 instead of Governor full amount
   M10: Lease granted when state_flock_held is false
+  M21: Outcome tx_hash mismatch ignored
+  M22: Rust silence detection bypassed
+  M23: Token deltas holder check bypassed
 """
 
 from __future__ import annotations
@@ -55,8 +58,8 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "M04",
         BRIDGE_FILE,
-        "        if self.rust_hello is not None and (now - self.last_rx_time) > self.cfg.heartbeat_timeout_s:",
-        "        if self.rust_hello is not None and (now - self.last_rx_time) > 30.0:",
+        "        if self.rust_hello is not None and (now - self.last_rx_from_rust) > self.cfg.heartbeat_timeout_s:",
+        "        if self.rust_hello is not None and (now - self.last_rx_from_rust) > 30.0:",
         "fail-closed: heartbeat timeout check loosened beyond 3s",
     ),
     (
@@ -170,6 +173,27 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "                    try:\n                        self.ledger.bind_tx(order_id, tx_hash, nonce)\n                    except Exception as exc:\n                        self.log_event(\"STARTUP_BIND_TX_ERROR\", order_id=order_id, tx_hash=tx_hash, error=str(exc))\n                        self.halt(f\"BIND_TX_FAILED: {exc}\")\n                        return",
         "                    try:\n                        self.ledger.bind_tx(order_id, tx_hash, nonce)\n                    except Exception:\n                        pass",
         "startup reconcile: swallows bind_tx exception instead of halting",
+    ),
+    (
+        "M21",
+        BRIDGE_FILE,
+        "        if expected_tx_hash is None or tx_hash.strip().lower() != expected_tx_hash.strip().lower():\n            self.log_event(\n                \"PROTOCOL_VIOLATION_OUTCOME_TX_HASH_MISMATCH\",\n                order_id=order_id,\n                received_tx_hash=tx_hash,\n                expected_tx_hash=expected_tx_hash,\n            )\n            self.halt(\"PROTOCOL_VIOLATION_OUTCOME_TX_HASH_MISMATCH\")\n            return",
+        "        if False and (expected_tx_hash is None or tx_hash.strip().lower() != expected_tx_hash.strip().lower()):\n            self.log_event(\n                \"PROTOCOL_VIOLATION_OUTCOME_TX_HASH_MISMATCH\",\n                order_id=order_id,\n                received_tx_hash=tx_hash,\n                expected_tx_hash=expected_tx_hash,\n            )\n            self.halt(\"PROTOCOL_VIOLATION_OUTCOME_TX_HASH_MISMATCH\")\n            return",
+        "protocol violation: ignores outcome tx_hash mismatch with order_sent record",
+    ),
+    (
+        "M22",
+        BRIDGE_FILE,
+        "        # Fail-closed #2: Heartbeat timeout > 3 s\n        if self.rust_hello is not None and (now - self.last_rx_from_rust) > self.cfg.heartbeat_timeout_s:\n            if not self.rust_silent:\n                self.rust_silent = True",
+        "        # Fail-closed #2: Heartbeat timeout > 3 s\n        if False and self.rust_hello is not None and (now - self.last_rx_from_rust) > self.cfg.heartbeat_timeout_s:\n            if not self.rust_silent:\n                self.rust_silent = True",
+        "fail-closed: Rust silence detection bypassed or disabled",
+    ),
+    (
+        "M23",
+        BRIDGE_FILE,
+        "        if not exec_lower or holder.lower() != exec_lower:\n            return False, f\"TOKEN_DELTAS_HOLDER_MISMATCH:{holder}\", {}",
+        "        if False and (not exec_lower or holder.lower() != exec_lower):\n            return False, f\"TOKEN_DELTAS_HOLDER_MISMATCH:{holder}\", {}",
+        "protocol validation: token_deltas holder check bypassed",
     ),
 ]
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """tools/live/hotpath_bridge.py -- Python Hotpath Bridge for rh-hotpath.
 
-Controls rh-hotpath over Unix Domain Socket per CTL_INTERFACE_v0.2.
+Controls rh-hotpath over Unix Domain Socket per CTL_INTERFACE_v0.3 (398d5aa).
 Acts as the single authoritative controller for risk gates & accounting (Governor).
 Does NOT sign, send, or submit transactions on chain.
 """
@@ -15,6 +15,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import re
 import select
 import socket
 import sys
@@ -61,6 +62,102 @@ DEFAULT_LEASE_TTL_S = 60.0
 DEFAULT_ETH_USD = 2000.0
 DEFAULT_MAX_SPEND_WEI = 10**15  # 1e15 wei, aligns with live_runner default
 
+_HEX20_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
+_DECIMAL_INT_RE = re.compile(r"^[+-]?[0-9]+$")
+ERC20_TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+
+
+def validate_token_deltas(
+    deltas: Any, executor_address: Optional[str]
+) -> Tuple[bool, Optional[str], Dict[str, int]]:
+    """Strictly validates v0.3 token_deltas structure.
+
+    Structure: List[Dict]: [{"token": "0x...", "holder": "0x...(executor_address)", "amount": "<decimal signed string>"}]
+    Returns (ok, error_reason, dict_of_token_to_amount).
+    """
+    if not isinstance(deltas, list):
+        return False, "TOKEN_DELTAS_NOT_LIST", {}
+
+    parsed: Dict[str, int] = {}
+    exec_lower = (executor_address or "").lower()
+
+    for item in deltas:
+        if not isinstance(item, dict):
+            return False, "TOKEN_DELTAS_ITEM_NOT_DICT", {}
+        if "token" not in item or "holder" not in item or "amount" not in item:
+            return False, "TOKEN_DELTAS_MISSING_REQUIRED_KEYS", {}
+
+        token = item["token"]
+        holder = item["holder"]
+        amount = item["amount"]
+
+        if not isinstance(token, str) or not _HEX20_RE.match(token):
+            return False, f"TOKEN_DELTAS_INVALID_TOKEN_HEX:{token}", {}
+
+        if not isinstance(holder, str) or not _HEX20_RE.match(holder):
+            return False, f"TOKEN_DELTAS_INVALID_HOLDER_HEX:{holder}", {}
+
+        if not exec_lower or holder.lower() != exec_lower:
+            return False, f"TOKEN_DELTAS_HOLDER_MISMATCH:{holder}", {}
+
+        if not isinstance(amount, str) or not _DECIMAL_INT_RE.match(amount.strip()):
+            return False, f"TOKEN_DELTAS_AMOUNT_NOT_DECIMAL_STRING:{amount}", {}
+
+        try:
+            val = int(amount.strip(), 10)
+        except Exception:
+            return False, f"TOKEN_DELTAS_AMOUNT_CONVERSION_ERROR:{amount}", {}
+
+        tok_lower = token.lower()
+        parsed[tok_lower] = parsed.get(tok_lower, 0) + val
+
+    return True, None, parsed
+
+
+def compute_receipt_token_deltas(
+    raw_receipt: Mapping[str, Any], executor_address: Optional[str]
+) -> Dict[str, int]:
+    deltas: Dict[str, int] = {}
+    if not executor_address:
+        return deltas
+    exec_lower = executor_address.lower()
+    logs = raw_receipt.get("logs") or []
+
+    has_transfers = False
+    for lg in logs:
+        topics = lg.get("topics") or []
+        if not topics or str(topics[0]).lower() != ERC20_TRANSFER_TOPIC:
+            continue
+        if len(topics) < 3:
+            continue
+        token = str(lg.get("address", "")).lower()
+        if not token:
+            continue
+        from_acc = "0x" + str(topics[1])[-40:].lower()
+        to_acc = "0x" + str(topics[2])[-40:].lower()
+        data_str = str(lg.get("data", "0x0"))
+        try:
+            val = int(data_str, 16) if str(data_str).startswith("0x") else int(data_str)
+        except Exception:
+            val = 0
+
+        if to_acc == exec_lower:
+            deltas[token] = deltas.get(token, 0) + val
+            has_transfers = True
+        if from_acc == exec_lower:
+            deltas[token] = deltas.get(token, 0) - val
+            has_transfers = True
+
+    if not has_transfers:
+        executed_events = parse_arb_executed(tuple(logs), executor_address)
+        for ev in executed_events:
+            tok = str(ev.get("tokenQuote", "")).lower()
+            profit = int(ev.get("realizedProfit", 0))
+            if tok and profit != 0:
+                deltas[tok] = deltas.get(tok, 0) + profit
+
+    return {k: v for k, v in deltas.items() if v != 0}
+
 
 class DummyShadowOrder:
     """Minimal ShadowOrderLike struct for evaluate() checks."""
@@ -89,7 +186,7 @@ class ReadRpcClient:
         req = url_request.Request(
             self.rpc_url,
             data=payload,
-            headers={"Content-Type": "application/json", "User-Agent": "hotpath-bridge/0.2"},
+            headers={"Content-Type": "application/json", "User-Agent": "hotpath-bridge/0.3"},
         )
         try:
             with url_request.urlopen(req, timeout=self.timeout_s) as resp:
@@ -160,7 +257,9 @@ class HotpathBridge:
 
         self.seq = 0
         self.rx_seq = 0
-        self.last_rx_time: float = self.clock()
+        self.last_rx_from_rust: float = self.clock()
+        self.last_rx_time: float = self.last_rx_from_rust
+        self.rust_silent: bool = False
         self.last_heartbeat_time: float = 0.0
 
         self.rust_hello: Optional[Dict[str, Any]] = None
@@ -271,6 +370,8 @@ class HotpathBridge:
             return False, "LIVE_TRADING_CONFIG_FALSE"
         if kill_file_present(self.gov.config.kill_switch_file):
             return False, "KILL_FILE_PRESENT"
+        if self.rust_silent:
+            return False, "RUST_SILENT"
         if self.rust_hello is None:
             return False, "RUST_HELLO_NOT_RECEIVED"
         if not self.rust_hello.get("state_flock_held"):
@@ -279,6 +380,9 @@ class HotpathBridge:
             return False, "RUST_NOT_ARMED"
         if self.rust_hello.get("mode") != "live":
             return False, "RUST_MODE_NOT_LIVE"
+        ver = self.rust_hello.get("version")
+        if ver is not None and str(ver).strip() != "0.3":
+            return False, "UNSUPPORTED_VERSION"
         return True, "OK"
 
     # -- Lifecycle Step 6: Startup Reconciliation --
@@ -372,6 +476,9 @@ class HotpathBridge:
         if self.active_lease is not None:
             return None
         if self.halted:
+            return None
+        if self.rust_silent:
+            self.log_event("LEASE_NOT_GRANTED", reason="RUST_SILENT")
             return None
 
         keys_ok, reason = self.check_live_keys()
@@ -480,7 +587,8 @@ class HotpathBridge:
     # -- Message Handling (Rust -> Python) --
 
     def handle_msg(self, msg: Dict[str, Any]) -> None:
-        self.last_rx_time = self.clock()
+        self.last_rx_from_rust = self.clock()
+        self.last_rx_time = self.last_rx_from_rust
         msg_type = msg.get("type")
         self.rx_seq = msg.get("seq", self.rx_seq + 1)
         self.log_event("MSG_RX", msg_type=msg_type, msg=msg)
@@ -502,19 +610,26 @@ class HotpathBridge:
 
     def handle_hello(self, msg: Dict[str, Any]) -> None:
         self.rust_hello = msg
+        self.rust_silent = False
         executor = msg.get("executor")
         if executor:
             self.executor_address = str(executor).lower()
             self.settle_ledger.executor_address = str(executor).lower()
+        version = msg.get("version")
+        if version is None:
+            self.log_event("HELLO_MISSING_VERSION_WARNING", reason="VERSION_MISSING_DEFAULT_V03")
+        elif str(version).strip() != "0.3":
+            self.log_event("HELLO_UNSUPPORTED_VERSION", version=version)
         self.log_event(
             "HELLO_RECEIVED",
             instance_id=msg.get("instance_id"),
-            version=msg.get("version"),
+            version=version,
             mode=msg.get("mode"),
             state_flock_held=msg.get("state_flock_held"),
             armed=msg.get("armed"),
         )
-        # Settle any open orders before allowing leases
+        # Settle any stale leases and open orders before allowing leases
+        self.startup_reconcile()
         open_orders = msg.get("open_orders", [])
         self.reconcile_open_orders(open_orders)
         self.maybe_grant_lease()
@@ -593,12 +708,44 @@ class HotpathBridge:
         rust_result = msg.get("result")
         rust_gas = msg.get("gas_spent_wei")
         rust_deltas = msg.get("token_deltas")
-
         tx_hash = msg.get("tx_hash")
-        # Backtrack tx_hash from sent records if missing in outcome
-        if not tx_hash and order_id in self._sent_orders:
-            tx_hash = self._sent_orders[order_id].get("tx_hash")
 
+        # In v0.3: outcome tx_hash is mandatory and must match order_sent record
+        sent_record = self._sent_orders.get(order_id)
+        expected_tx_hash = sent_record.get("tx_hash") if sent_record else None
+
+        if not tx_hash or not isinstance(tx_hash, str) or not tx_hash.strip():
+            self.log_event(
+                "PROTOCOL_VIOLATION_OUTCOME_MISSING_TX_HASH",
+                order_id=order_id,
+                backtracked_tx_hash=expected_tx_hash,
+            )
+            self.halt("PROTOCOL_VIOLATION_OUTCOME_MISSING_TX_HASH")
+            return
+
+        if expected_tx_hash is None or tx_hash.strip().lower() != expected_tx_hash.strip().lower():
+            self.log_event(
+                "PROTOCOL_VIOLATION_OUTCOME_TX_HASH_MISMATCH",
+                order_id=order_id,
+                received_tx_hash=tx_hash,
+                expected_tx_hash=expected_tx_hash,
+            )
+            self.halt("PROTOCOL_VIOLATION_OUTCOME_TX_HASH_MISMATCH")
+            return
+
+        # v0.3: strictly validate token_deltas structure
+        deltas_ok, deltas_err, rust_token_deltas = validate_token_deltas(
+            rust_deltas, self.executor_address
+        )
+        if not deltas_ok:
+            self.log_event(
+                "PROTOCOL_VIOLATION_TOKEN_DELTAS_STRUCTURE",
+                order_id=order_id,
+                reason=deltas_err,
+                token_deltas=rust_deltas,
+            )
+            self.halt(f"PROTOCOL_VIOLATION_TOKEN_DELTAS: {deltas_err}")
+            return
 
         # Poll receipt from RPC
         raw_receipt = None
@@ -632,6 +779,19 @@ class HotpathBridge:
                     order_id=order_id,
                     rust_result=rust_result,
                     real_result=real_result,
+                )
+
+            # Cross-check token deltas against receipt
+            receipt_deltas = compute_receipt_token_deltas(raw_receipt, self.executor_address)
+            rust_non_zero = {k: v for k, v in rust_token_deltas.items() if v != 0}
+            receipt_non_zero = {k: v for k, v in receipt_deltas.items() if v != 0}
+            if rust_non_zero != receipt_non_zero:
+                mismatch = True
+                self.log_event(
+                    "OUTCOME_DELTAS_MISMATCH",
+                    order_id=order_id,
+                    rust_deltas=rust_non_zero,
+                    receipt_deltas=receipt_non_zero,
                 )
 
             if mismatch:
@@ -706,10 +866,12 @@ class HotpathBridge:
         now = self.clock()
 
         # Fail-closed #2: Heartbeat timeout > 3 s
-        if self.rust_hello is not None and (now - self.last_rx_time) > self.cfg.heartbeat_timeout_s:
-            if not self.halted and self.active_lease is not None:
-                self.log_event("HEARTBEAT_TIMEOUT", age_s=now - self.last_rx_time)
-                self.revoke_lease("HEARTBEAT_TIMEOUT")
+        if self.rust_hello is not None and (now - self.last_rx_from_rust) > self.cfg.heartbeat_timeout_s:
+            if not self.rust_silent:
+                self.rust_silent = True
+                self.log_event("RUST_SILENT", age_s=now - self.last_rx_from_rust)
+                if self.active_lease is not None:
+                    self.revoke_lease("RUST_SILENT_HEARTBEAT_TIMEOUT")
 
         # Fail-closed: Governor ok / kill file check
         gov_ok = self.is_governor_ok()
@@ -725,7 +887,7 @@ class HotpathBridge:
 
             # Refresh lease TTL if expiring soon
             ttl_refreshed = False
-            if self.active_lease is not None:
+            if self.active_lease is not None and not self.rust_silent:
                 # If half TTL elapsed, refresh TTL
                 if (now - self.active_lease["granted_at"]) >= (self.active_lease["ttl_s"] / 2.0):
                     ttl_refreshed = self.refresh_lease_ttl()
@@ -752,7 +914,8 @@ class HotpathBridge:
         s.setblocking(False)
         self._sock = s
         self._conn = s
-        self.last_rx_time = self.clock()
+        self.last_rx_from_rust = self.clock()
+        self.last_rx_time = self.last_rx_from_rust
         self.log_event("SOCKET_CONNECTED", path=str(sock_path))
 
     def listen(self) -> None:
@@ -775,7 +938,8 @@ class HotpathBridge:
                 conn, _ = self._sock.accept()
                 conn.setblocking(False)
                 self._conn = conn
-                self.last_rx_time = self.clock()
+                self.last_rx_from_rust = self.clock()
+                self.last_rx_time = self.last_rx_from_rust
                 self.log_event("CLIENT_ACCEPTED")
             except BlockingIOError:
                 pass

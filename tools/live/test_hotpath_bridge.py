@@ -2,7 +2,7 @@
 """tools/live/test_hotpath_bridge.py -- Unit and integration tests for HotpathBridge.
 
 Tests Python-side hotpath bridge against a fake Rust hotpath peer over Unix socket/socketpair.
-Verifies CTL_INTERFACE_v0.2 invariants, Governor accounting, and fail-closed behaviors.
+Verifies CTL_INTERFACE_v0.3 (398d5aa) invariants, Governor accounting, and fail-closed behaviors.
 """
 
 from __future__ import annotations
@@ -111,6 +111,9 @@ class FakeRpcClient:
         }
 
 
+_DEFAULT_DELTAS = object()
+
+
 class FakeRustPeer:
     """Fake Rust rh-hotpath peer communicating over socket."""
 
@@ -135,7 +138,7 @@ class FakeRustPeer:
     def send_hello(
         self,
         instance_id: str = "rh-test-1",
-        version: str = "0.2.0",
+        version: Optional[str] = "0.3",
         mode: str = "live",
         address: str = "0x1111111111111111111111111111111111111111",
         executor: str = "0x2222222222222222222222222222222222222222",
@@ -144,18 +147,19 @@ class FakeRustPeer:
         local_nonce: int = 10,
         open_orders: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
-        return self.send(
-            "hello",
-            instance_id=instance_id,
-            version=version,
-            mode=mode,
-            address=address,
-            executor=executor,
-            state_flock_held=state_flock_held,
-            armed=armed,
-            local_nonce=local_nonce,
-            open_orders=open_orders or [],
-        )
+        payload: Dict[str, Any] = {
+            "instance_id": instance_id,
+            "mode": mode,
+            "address": address,
+            "executor": executor,
+            "state_flock_held": state_flock_held,
+            "armed": armed,
+            "local_nonce": local_nonce,
+            "open_orders": open_orders or [],
+        }
+        if version is not None:
+            payload["version"] = version
+        return self.send("hello", **payload)
 
     def send_order_sent(
         self,
@@ -189,7 +193,7 @@ class FakeRustPeer:
         gas_spent_wei: int = 500_000_000_000,
         block: int = 1001,
         receipt_status: int = 1,
-        token_deltas: Optional[Any] = None,
+        token_deltas: Any = _DEFAULT_DELTAS,
         tx_hash: Optional[str] = None,
     ) -> Dict[str, Any]:
         payload: Dict[str, Any] = {
@@ -198,7 +202,7 @@ class FakeRustPeer:
             "gas_spent_wei": gas_spent_wei,
             "block": block,
             "receipt_status": receipt_status,
-            "token_deltas": token_deltas,
+            "token_deltas": [] if token_deltas is _DEFAULT_DELTAS else token_deltas,
         }
         if tx_hash is not None:
             payload["tx_hash"] = tx_hash
@@ -294,7 +298,7 @@ def setup_bridge_and_peer(
     rpc: Optional[FakeRpcClient] = None,
     clock: Optional[MockClock] = None,
     grant_leases: bool = True,
-    executor_address: Optional[str] = None,
+    executor_address: Optional[str] = "0x2222222222222222222222222222222222222222",
     state_dir: Optional[Path] = None,
 ) -> Tuple[HotpathBridge, FakeRustPeer, MockClock, FakeRpcClient]:
     clock = clock or MockClock()
@@ -1089,7 +1093,7 @@ def test_order_outcome_without_tx_hash_backtracks_sent_record(
     )
     bridge.poll_once()
 
-    # 2. order_outcome 故意不传 tx_hash (None)
+    # 2. order_outcome 故意不传 tx_hash (None) -> 在 v0.3 属于协议违规
     peer.send_order_outcome(
         order_id="o_backtrack",
         result="success",
@@ -1098,19 +1102,26 @@ def test_order_outcome_without_tx_hash_backtracks_sent_record(
     )
     bridge.poll_once()
 
-    # 3. 桥接成功根据 order_id 回溯 sent 记录获取 tx_hash 并结算
-    acks = [m for m in peer.read_msgs() if m["type"] == "outcome_ack"]
-    assert len(acks) == 1
-    assert acks[0]["order_id"] == "o_backtrack"
-    assert acks[0]["governor_ok"] is True
-    assert bridge.gov.state.daily_gas_wei_used == 25000 * 10**9
-    assert "o_backtrack" not in bridge.gov.state.pending_orders
+    # 3. 桥接判定协议违规，revoke + halted，保留回溯仅用于日志
+    assert bridge.halted is True
+    assert bridge.halt_reason == "PROTOCOL_VIOLATION_OUTCOME_MISSING_TX_HASH"
+    assert bridge.active_lease is None
+
+    revokes = [m for m in peer.read_msgs() if m["type"] == "revoke_lease"]
+    assert len(revokes) == 1
+    assert "PROTOCOL_VIOLATION_OUTCOME_MISSING_TX_HASH" in revokes[0]["reason"]
+
+    # 确认回溯的 sent tx_hash 记录在事件中
+    events = [json.loads(line) for line in bridge.events_path.read_text().splitlines() if line]
+    violation_events = [e for e in events if e.get("kind") == "PROTOCOL_VIOLATION_OUTCOME_MISSING_TX_HASH"]
+    assert len(violation_events) == 1
+    assert violation_events[0]["backtracked_tx_hash"] == tx_hash
 
 
-def test_missing_tx_hash_fails_closed_expired_unknown(
+def test_missing_receipt_with_valid_tx_hash_fails_closed_expired_unknown(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    """When tx_hash is missing in both sent and outcome, bridge fails closed and charges expired_unknown."""
+    """When tx_hash is valid but receipt is not found on RPC, bridge settles expired_unknown."""
     monkeypatch.setenv("LIVE_TRADING", "true")
     bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
 
@@ -1119,26 +1130,27 @@ def test_missing_tx_hash_fails_closed_expired_unknown(
     grant = [m for m in peer.read_msgs() if m["type"] == "grant_lease"][0]
     lease_id = grant["lease_id"]
 
-    # 1. order_sent 也没有 tx_hash (传空)
+    tx_hash = "0x" + "88" * 32
+    # 1. order_sent 附带 tx_hash
     peer.send_order_sent(
         order_id="o_notx",
         lease_id=lease_id,
-        tx_hash="",
+        tx_hash=tx_hash,
         nonce=16,
         worst_case_wei=80000,
     )
     bridge.poll_once()
 
-    # 2. order_outcome 同样没有 tx_hash
+    # 2. order_outcome 附带相同 tx_hash，但 RPC 上无 receipt
     peer.send_order_outcome(
         order_id="o_notx",
         result="success",
         gas_spent_wei=20000,
-        tx_hash=None,
+        tx_hash=tx_hash,
     )
     bridge.poll_once()
 
-    # 3. 缺字段 fail-closed: 立即 revoke lease 并按 expired_unknown 全额记账
+    # 3. 查不到回执: 立即 revoke lease 并按 expired_unknown 全额记账
     revokes = [m for m in peer.read_msgs() if m["type"] == "revoke_lease"]
     assert len(revokes) == 1
     assert "MISSING_RECEIPT_OR_TX_HASH" in revokes[0]["reason"]
@@ -1301,4 +1313,320 @@ def test_startup_bind_tx_conflict_halts_and_refuses_lease(
     bind_err_events = [e for e in events if e.get("kind") == "STARTUP_BIND_TX_ERROR"]
     assert len(bind_err_events) == 1
     assert bind_err_events[0]["order_id"] == "conflicting_open_ord"
+
+
+# ==============================================================================
+# CTL INTERFACE v0.3 TESTS
+# ==============================================================================
+
+def test_v03_outcome_matching_tx_hash_and_deltas_succeeds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """v0.3 normal outcome: valid tx_hash matching order_sent and matching token_deltas."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    executor = "0x2222222222222222222222222222222222222222"
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path, executor_address=executor)
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, version="0.3", executor=executor)
+    bridge.poll_once()
+    grant = [m for m in peer.read_msgs() if m["type"] == "grant_lease"][0]
+    lease_id = grant["lease_id"]
+
+    tx_hash = "0x" + "33" * 32
+    token_addr = "0x" + "44" * 20
+    # Set receipt with ArbExecuted profit of 1500 units of token_addr
+    log = arb_executed_log(1500, address=executor, token_quote=token_addr)
+    rpc.set_receipt(tx_hash, status=1, gas_used=30000, effective_gas_price=10**9, logs=[log])
+
+    peer.send_order_sent(
+        order_id="v03_norm_1",
+        lease_id=lease_id,
+        tx_hash=tx_hash,
+        nonce=20,
+        worst_case_wei=100000,
+    )
+    bridge.poll_once()
+
+    # Outcome with matching tx_hash and matching token_deltas
+    peer.send_order_outcome(
+        order_id="v03_norm_1",
+        result="success",
+        gas_spent_wei=30000 * 10**9,
+        tx_hash=tx_hash,
+        token_deltas=[{"token": token_addr, "holder": executor, "amount": "1500"}],
+    )
+    bridge.poll_once()
+
+    acks = [m for m in peer.read_msgs() if m["type"] == "outcome_ack"]
+    assert len(acks) == 1
+    assert acks[0]["order_id"] == "v03_norm_1"
+    assert acks[0]["governor_ok"] is True
+    assert bridge.halted is False
+    assert bridge.active_lease is not None
+
+
+def test_v03_outcome_tx_hash_mismatch_halts_and_revokes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """v0.3 violation: outcome tx_hash differs from order_sent tx_hash -> protocol violation halt."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, version="0.3")
+    bridge.poll_once()
+    grant = [m for m in peer.read_msgs() if m["type"] == "grant_lease"][0]
+    lease_id = grant["lease_id"]
+
+    tx1 = "0x" + "11" * 32
+    tx2 = "0x" + "22" * 32
+    rpc.set_receipt(tx1, status=1, gas_used=20000, effective_gas_price=10**9)
+
+    peer.send_order_sent(order_id="v03_mis_1", lease_id=lease_id, tx_hash=tx1, nonce=21, worst_case_wei=50000)
+    bridge.poll_once()
+
+    # Outcome reports tx2 instead of tx1 -> mismatch violation!
+    peer.send_order_outcome(
+        order_id="v03_mis_1",
+        result="success",
+        gas_spent_wei=20000 * 10**9,
+        tx_hash=tx2,
+    )
+    bridge.poll_once()
+
+    assert bridge.halted is True
+    assert bridge.halt_reason == "PROTOCOL_VIOLATION_OUTCOME_TX_HASH_MISMATCH"
+    assert bridge.active_lease is None
+
+    revokes = [m for m in peer.read_msgs() if m["type"] == "revoke_lease"]
+    assert len(revokes) == 1
+    assert "PROTOCOL_VIOLATION_OUTCOME_TX_HASH_MISMATCH" in revokes[0]["reason"]
+
+    events = [json.loads(line) for line in bridge.events_path.read_text().splitlines() if line]
+    violation_events = [e for e in events if e.get("kind") == "PROTOCOL_VIOLATION_OUTCOME_TX_HASH_MISMATCH"]
+    assert len(violation_events) == 1
+    assert violation_events[0]["received_tx_hash"] == tx2
+    assert violation_events[0]["expected_tx_hash"] == tx1
+
+
+def test_v03_heartbeat_idle_lease_ack_maintains_liveness_and_accepts_null(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """v0.3 Rust heartbeat: periodic lease_ack (including lease_id=null) refreshes last_rx_from_rust and prevents timeout."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, version="0.3")
+    bridge.poll_once()
+    assert bridge.active_lease is not None
+
+    # Advance clock 1s at a time, sending lease_ack(lease_id=None) each time (Rust idle heartbeat)
+    for _ in range(5):
+        clock.advance(1.0)
+        peer.send("lease_ack", lease_id=None, orders_left=0, spend_left_wei=0)
+        bridge.poll_once()
+
+    # Total elapsed 5s > 3s timeout threshold, but active because idle lease_ack kept it alive
+    assert bridge.rust_silent is False
+    assert bridge.active_lease is not None
+    assert bridge.halted is False
+
+
+def test_v03_rust_silence_3s_revokes_and_does_not_auto_recover(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """v0.3 Rust silence: >3s without messages revokes lease and stops leasing; subsequent non-hello message does not auto-recover lease."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, version="0.3")
+    bridge.poll_once()
+    grant = [m for m in peer.read_msgs() if m["type"] == "grant_lease"][0]
+    lease_id = grant["lease_id"]
+
+    # Rust goes silent for 3.5s
+    clock.advance(3.5)
+    bridge.poll_once()
+
+    # 1. Lease revoked with RUST_SILENT event
+    assert bridge.rust_silent is True
+    assert bridge.active_lease is None
+    revokes = [m for m in peer.read_msgs() if m["type"] == "revoke_lease"]
+    assert len(revokes) == 1
+    assert "RUST_SILENT" in revokes[0]["reason"]
+
+    events = [json.loads(line) for line in bridge.events_path.read_text().splitlines() if line]
+    silent_events = [e for e in events if e.get("kind") == "RUST_SILENT"]
+    assert len(silent_events) == 1
+
+    # 2. Rust sends lease_ack -> last_rx_from_rust refreshed, but bridge does NOT auto-grant lease
+    clock.advance(0.5)
+    peer.send("lease_ack", lease_id=None, orders_left=0, spend_left_wei=0)
+    bridge.poll_once()
+
+    assert bridge.rust_silent is True
+    assert bridge.active_lease is None
+    assert bridge.maybe_grant_lease() is None
+
+    # 3. Rust re-handshakes with hello -> reconciles and grants new lease
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, version="0.3")
+    bridge.poll_once()
+
+    assert bridge.rust_silent is False
+    assert bridge.active_lease is not None
+    new_grants = [m for m in peer.read_msgs() if m["type"] == "grant_lease"]
+    assert len(new_grants) == 1
+
+
+def test_v03_token_deltas_bad_holder_halts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """v0.3 token_deltas: holder != configured executor_address -> protocol violation halt."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    executor = "0x2222222222222222222222222222222222222222"
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path, executor_address=executor)
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, version="0.3", executor=executor)
+    bridge.poll_once()
+    grant = [m for m in peer.read_msgs() if m["type"] == "grant_lease"][0]
+    lease_id = grant["lease_id"]
+
+    tx_hash = "0x" + "55" * 32
+    rpc.set_receipt(tx_hash, status=1, gas_used=20000, effective_gas_price=10**9)
+
+    peer.send_order_sent(order_id="bad_holder_ord", lease_id=lease_id, tx_hash=tx_hash, nonce=25, worst_case_wei=50000)
+    bridge.poll_once()
+
+    # Wrong holder address reported by Rust
+    wrong_holder = "0x" + "99" * 20
+    peer.send_order_outcome(
+        order_id="bad_holder_ord",
+        result="success",
+        gas_spent_wei=20000 * 10**9,
+        tx_hash=tx_hash,
+        token_deltas=[{"token": "0x" + "11" * 20, "holder": wrong_holder, "amount": "100"}],
+    )
+    bridge.poll_once()
+
+    assert bridge.halted is True
+    assert "PROTOCOL_VIOLATION_TOKEN_DELTAS" in (bridge.halt_reason or "")
+    assert bridge.active_lease is None
+
+    events = [json.loads(line) for line in bridge.events_path.read_text().splitlines() if line]
+    violation_events = [e for e in events if e.get("kind") == "PROTOCOL_VIOLATION_TOKEN_DELTAS_STRUCTURE"]
+    assert len(violation_events) == 1
+    assert "HOLDER_MISMATCH" in violation_events[0]["reason"]
+
+
+def test_v03_token_deltas_invalid_structure_halts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """v0.3 token_deltas: non-list, non-decimal amount, or invalid hex -> protocol violation halt."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    executor = "0x2222222222222222222222222222222222222222"
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path, executor_address=executor)
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, version="0.3", executor=executor)
+    bridge.poll_once()
+    grant = [m for m in peer.read_msgs() if m["type"] == "grant_lease"][0]
+    lease_id = grant["lease_id"]
+
+    tx_hash = "0x" + "66" * 32
+    rpc.set_receipt(tx_hash, status=1, gas_used=20000, effective_gas_price=10**9)
+
+    peer.send_order_sent(order_id="bad_struct_ord", lease_id=lease_id, tx_hash=tx_hash, nonce=26, worst_case_wei=50000)
+    bridge.poll_once()
+
+    # Hex amount "0x100" instead of decimal string "-100" or "256"
+    peer.send_order_outcome(
+        order_id="bad_struct_ord",
+        result="success",
+        gas_spent_wei=20000 * 10**9,
+        tx_hash=tx_hash,
+        token_deltas=[{"token": "0x" + "11" * 20, "holder": executor, "amount": "0x100"}],
+    )
+    bridge.poll_once()
+
+    assert bridge.halted is True
+    assert "PROTOCOL_VIOLATION_TOKEN_DELTAS" in (bridge.halt_reason or "")
+    assert bridge.active_lease is None
+
+
+def test_v03_token_deltas_mismatch_with_receipt_revokes_and_alerts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """v0.3 token_deltas: valid structure but amounts differ from receipt -> revoke lease + OUTCOME_DELTAS_MISMATCH alert."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    executor = "0x2222222222222222222222222222222222222222"
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path, executor_address=executor)
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, version="0.3", executor=executor)
+    bridge.poll_once()
+    grant = [m for m in peer.read_msgs() if m["type"] == "grant_lease"][0]
+    lease_id = grant["lease_id"]
+
+    tx_hash = "0x" + "77" * 32
+    token_addr = "0x" + "44" * 20
+    # Receipt shows profit of 1000
+    log = arb_executed_log(1000, address=executor, token_quote=token_addr)
+    rpc.set_receipt(tx_hash, status=1, gas_used=30000, effective_gas_price=10**9, logs=[log])
+
+    peer.send_order_sent(order_id="ord_delta_mis", lease_id=lease_id, tx_hash=tx_hash, nonce=27, worst_case_wei=60000)
+    bridge.poll_once()
+
+    # Rust falsely reports profit of 2000 -> mismatch with receipt!
+    peer.send_order_outcome(
+        order_id="ord_delta_mis",
+        result="success",
+        gas_spent_wei=30000 * 10**9,
+        tx_hash=tx_hash,
+        token_deltas=[{"token": token_addr, "holder": executor, "amount": "2000"}],
+    )
+    bridge.poll_once()
+
+    # Not halted, but revoked with OUTCOME_DELTAS_MISMATCH event
+    assert bridge.halted is False
+    revokes = [m for m in peer.read_msgs() if m["type"] == "revoke_lease"]
+    assert len(revokes) == 1
+    assert "OUTCOME_MISMATCH_WITH_RECEIPT" in revokes[0]["reason"]
+
+    events = [json.loads(line) for line in bridge.events_path.read_text().splitlines() if line]
+    mismatch_events = [e for e in events if e.get("kind") == "OUTCOME_DELTAS_MISMATCH"]
+    assert len(mismatch_events) == 1
+    assert mismatch_events[0]["rust_deltas"] == {token_addr.lower(): 2000}
+    assert mismatch_events[0]["receipt_deltas"] == {token_addr.lower(): 1000}
+
+
+def test_v03_hello_version_validation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """v0.3 hello version check: version != '0.3' refuses lease; missing version warns but grants v0.3 lease."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+
+    # Case 1: version is '0.2' -> lease refused
+    bridge1, peer1, clock1, rpc1 = setup_bridge_and_peer(tmp_path / "t1")
+    peer1.send_hello(mode="live", armed=True, state_flock_held=True, version="0.2")
+    bridge1.poll_once()
+
+    assert bridge1.active_lease is None
+    grants1 = [m for m in peer1.read_msgs() if m["type"] == "grant_lease"]
+    assert len(grants1) == 0
+
+    events1 = [json.loads(line) for line in bridge1.events_path.read_text().splitlines() if line]
+    unsupported_events = [e for e in events1 if e.get("kind") == "HELLO_UNSUPPORTED_VERSION"]
+    assert len(unsupported_events) == 1
+    assert unsupported_events[0]["version"] == "0.2"
+
+    # Case 2: version is omitted (None) -> warning logged, but proceeds with v0.3 lease grant
+    bridge2, peer2, clock2, rpc2 = setup_bridge_and_peer(tmp_path / "t2")
+    peer2.send_hello(mode="live", armed=True, state_flock_held=True, version=None)
+    bridge2.poll_once()
+
+    assert bridge2.active_lease is not None
+    grants2 = [m for m in peer2.read_msgs() if m["type"] == "grant_lease"]
+    assert len(grants2) == 1
+
+    events2 = [json.loads(line) for line in bridge2.events_path.read_text().splitlines() if line]
+    warn_events = [e for e in events2 if e.get("kind") == "HELLO_MISSING_VERSION_WARNING"]
+    assert len(warn_events) == 1
+
 
