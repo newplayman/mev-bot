@@ -329,6 +329,8 @@ def test_oracle_dump_rpc_url_bootstrap_local2(tmp_path: Path) -> None:
             res = {"ok": True, "result": "0x67"}
         elif method == "eth_getStorageAt":
             res = {"ok": True, "result": "0x" + "00" * 32}
+        elif method == "eth_gasPrice":
+            res = {"ok": True, "result": hex(100_000_000)}
         else:
             res = {"ok": False, "error": f"Method {method} not handled"}
 
@@ -649,7 +651,7 @@ def test_oracle_follow_mode_window_and_tape_replay_sha256(tmp_path: Path) -> Non
     assert meta_path.exists(), f"Follow meta missing: {meta_path}"
     follow_meta = json.loads(meta_path.read_text(encoding="utf-8"))
     assert follow_meta["lag_overrun_count"] == 0, f"Expected 0 lag overruns, got {follow_meta['lag_overrun_count']}"
-    assert follow_meta["eth_price_usd"] is not None and abs(follow_meta["eth_price_usd"] - 2674.1498) < 0.01, f"Expected eth_price_usd ~2674.15 from pool state, got {follow_meta['eth_price_usd']}"
+    assert follow_meta["eth_price_usd"] is not None and abs(follow_meta["eth_price_usd"] - 2500.0) < 0.01, f"Expected eth_price_usd ~2500.0 from first pricing pool state, got {follow_meta['eth_price_usd']}"
     assert follow_summary["rpc_calls_by_method"]["eth_call"] > 0
     assert follow_summary["_oracle_summary"]["local2"]["bootstrap_eager_succeeded"] > 0
 
@@ -1016,7 +1018,7 @@ def test_oracle_follow_mode_bootstrap_advance_head_multi_round_and_replay_sha256
     assert follow_meta["start_block"] == 1080
 
     # Assert ETH price was discovered from pool state and signal produced order
-    assert follow_meta["eth_price_usd"] is not None and abs(follow_meta["eth_price_usd"] - 2674.1498) < 0.01
+    assert follow_meta["eth_price_usd"] is not None and abs(follow_meta["eth_price_usd"] - 2500.0) < 0.01
 
     follow_bytes = out_follow.read_bytes()
     follow_lines = gzip.decompress(follow_bytes).decode("utf-8").splitlines()
@@ -1067,6 +1069,81 @@ def test_oracle_follow_mode_bootstrap_advance_head_multi_round_and_replay_sha256
                 print(f"\n[SUMMARY DIFF] {k}:\n  follow: {s_follow[k]}\n  replay: {s_replay.get(k)}")
 
     assert sha_follow == sha_replay, f"Multi-round replay byte mismatch: follow={sha_follow} vs replay={sha_replay}"
+
+
+def test_oracle_market_refs_refresh_cadence_and_tape_replay(tmp_path: Path) -> None:
+    """P1-B5: Verifies that market-refs refresh interval is rate-limited by synthetic seconds,
+    refreshes both eth_price_usd and eth_gasPrice, records gasPrice in tape, and replays identically."""
+    fake_node = FakeNitroNode(start_head=1000, window_size=128, advance_step=1)
+
+    corpus_out = tmp_path / "corpus_cadence.jsonl.gz"
+    tape_out = tmp_path / "tape_cadence.jsonl.gz"
+    out_follow = tmp_path / "out_cadence.jsonl.gz"
+    out_replay = tmp_path / "out_cadence_replay.jsonl.gz"
+    addrs_file = FIXTURES_DIR / "addresses.json"
+
+    def mock_urlopen(req: Any, timeout: float = 10.0) -> Any:
+        body = json.loads(req.data.decode("utf-8"))
+        resp_obj = fake_node.handle_request(body)
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps(resp_obj).encode("utf-8")
+        mock_resp.__enter__.return_value = mock_resp
+        return mock_resp
+
+    # With interval 1.0s: block 999 refreshes to 2500.0, then block 1000 (delta=1.0s >= 1.0s) refreshes to 2674.15
+    follow_args = [
+        "--follow",
+        "--rpc-url", "http://127.0.0.1:8547",
+        "--minutes", "0.05",
+        "--max-blocks", "4",
+        "--poll-interval-ms", "10",
+        "--addresses-file", str(addrs_file),
+        "--corpus-out", str(corpus_out),
+        "--tape-out", str(tape_out),
+        "--out", str(out_follow),
+        "--registry-file", str(FIXTURES_DIR / "pool_registry.json"),
+        "--liquidity-state-file", str(FIXTURES_DIR / "liquidity_state.json"),
+        "--tax-cache-file", str(FIXTURES_DIR / "tax_cache.json"),
+        "--pair-persistence-file", str(FIXTURES_DIR / "pair_persistence.json"),
+        "--market-refs-refresh-interval-seconds", "1.0",
+    ]
+
+    with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(follow_args))
+
+    meta_path = Path(f"{out_follow}.follow_meta.json")
+    assert meta_path.exists()
+    follow_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+
+    # Verified: under 1.0s synthetic cadence, second pool update at block 1000 refreshed eth_price_usd
+    assert follow_meta["eth_price_usd"] is not None and abs(follow_meta["eth_price_usd"] - 2674.1498) < 0.01
+
+    # Verify eth_gasPrice was recorded to tape
+    tape_lines = gzip.decompress(tape_out.read_bytes()).decode("utf-8").splitlines()
+    tape_methods = [json.loads(line).get("method") for line in tape_lines]
+    assert "eth_gasPrice" in tape_methods, f"eth_gasPrice not recorded in tape: {tape_methods}"
+
+    # Replay offline from tape
+    replay_args = [
+        "--corpus", str(corpus_out),
+        "--tape-in", str(tape_out),
+        "--out", str(out_replay),
+        "--registry-file", str(FIXTURES_DIR / "pool_registry.json"),
+        "--liquidity-state-file", str(FIXTURES_DIR / "liquidity_state.json"),
+        "--tax-cache-file", str(FIXTURES_DIR / "tax_cache.json"),
+        "--pair-persistence-file", str(FIXTURES_DIR / "pair_persistence.json"),
+        "--market-refs-refresh-interval-seconds", "1.0",
+    ]
+
+    def forbidden_urlopen(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("Network accessed during offline tape replay!")
+
+    with patch("urllib.request.urlopen", side_effect=forbidden_urlopen):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(replay_args))
+
+    sha_follow = hashlib.sha256(out_follow.read_bytes()).hexdigest()
+    sha_replay = hashlib.sha256(out_replay.read_bytes()).hexdigest()
+    assert sha_follow == sha_replay, f"Cadence test tape mismatch: {sha_follow} != {sha_replay}"
 
 
 

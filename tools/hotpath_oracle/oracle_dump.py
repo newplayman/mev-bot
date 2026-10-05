@@ -46,7 +46,6 @@ from tools.shadow.pipeline import (  # noqa: E402
     SUBMIT_LATENCY_MS_OHIO_DEFAULT,
     load_default_gas_estimate,
     pool_state_snapshot,
-    eth_price_usd_from_pool_state,
 )
 from tools.radar_full_scanner import normalize_token_addr  # noqa: E402
 from tools.shadow.pool_watchlist import (  # noqa: E402
@@ -89,7 +88,7 @@ class OracleRpcMethodForbidden(Exception):
     pass
 
 
-class TapeMiss(Exception):
+class TapeMiss(BaseException):
     """Raised when an RPC request is not found in the recorded RPC tape."""
     pass
 
@@ -859,8 +858,10 @@ def _drain_and_execute_bootstrap_sync(pipeline: SignalPipeline, current_block: O
         pipeline.client.current_log_block = orig_client_blk
 
 
-def _peek_corpus_first_block(corpus_path: Path) -> Optional[int]:
-    """Inspects the first valid log block number in the corpus file, checking _corpus_meta first."""
+def _peek_corpus_meta(corpus_path: Path) -> Optional[Dict[str, Any]]:
+    """Reads _corpus_meta from the first line of the corpus if present."""
+    if not corpus_path.exists():
+        return None
     is_gz = str(corpus_path).endswith(".gz")
     op = gzip.open(corpus_path, "rt", encoding="utf-8") if is_gz else open(corpus_path, "r", encoding="utf-8")
     try:
@@ -872,14 +873,36 @@ def _peek_corpus_first_block(corpus_path: Path) -> Optional[int]:
                 try:
                     obj = json.loads(line)
                 except Exception:
-                    continue
+                    return None
                 if "_corpus_meta" in obj:
-                    bpb = obj["_corpus_meta"].get("bootstrap_pinned_block")
-                    if bpb is not None:
-                        return int(bpb)
-                    fb = obj["_corpus_meta"].get("from_block")
-                    if fb is not None:
-                        return int(fb)
+                    return obj["_corpus_meta"]
+                return None
+    except Exception:
+        pass
+    return None
+
+
+def _peek_corpus_first_block(corpus_path: Path) -> Optional[int]:
+    """Inspects the first valid log block number in the corpus file, checking _corpus_meta first."""
+    meta = _peek_corpus_meta(corpus_path)
+    if meta is not None:
+        bpb = meta.get("bootstrap_pinned_block")
+        if bpb is not None:
+            return int(bpb)
+        fb = meta.get("from_block")
+        if fb is not None:
+            return int(fb)
+    is_gz = str(corpus_path).endswith(".gz")
+    op = gzip.open(corpus_path, "rt", encoding="utf-8") if is_gz else open(corpus_path, "r", encoding="utf-8")
+    try:
+        with op as f:
+            for line in f:
+                line = line.strip()
+                if not line or "_corpus_meta" in line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except Exception:
                     continue
                 blk_raw = obj.get("blockNumber")
                 if blk_raw is not None:
@@ -946,21 +969,6 @@ def process_single_log(
 
     # Execute pipeline handle_log
     orders = pipeline.handle_log(log, synth_ns)
-
-    # If this log updated a pricing reference pool, update eth_price_usd immediately
-    if pool_key in pipeline._weth_stable_pools:
-        best_pool, best_ts = None, -1.0
-        for pk in pipeline._weth_stable_pools:
-            st = pipeline.store.states.get(pk)
-            if st is not None and st.price > 0 and st.updated_wall_utc > best_ts:
-                best_pool, best_ts = pk, st.updated_wall_utc
-        if best_pool is not None:
-            st = pipeline.store.states[best_pool]
-            eth_price = eth_price_usd_from_pool_state(st)
-            if eth_price is not None and eth_price > 0:
-                pipeline.config.eth_price_usd = eth_price
-                pipeline.last_market_refs["eth_price_usd"] = eth_price
-                pipeline.last_market_refs["eth_price_source_pool"] = best_pool
 
     state_after = pipeline.store.states.get(pool_key)
     applied = False
@@ -1108,10 +1116,16 @@ def run_oracle_dump(args: argparse.Namespace) -> Path:
     )
 
     eth_price_usd = args.eth_price_usd
-    if eth_price_usd is None:
-        pricing_ref_pools = watchlist_report.get("after_prune", {}).get("pricing_ref_pools", 0)
-        if pricing_ref_pools == 0:
-            eth_price_usd = 2500.0
+    if eth_price_usd is None and getattr(args, "corpus", None):
+        corpus_meta = _peek_corpus_meta(args.corpus)
+        if corpus_meta and corpus_meta.get("eth_price_usd") is not None:
+            eth_price_usd = float(corpus_meta["eth_price_usd"])
+
+    pricing_ref_pools = watchlist_report.get("after_prune", {}).get("pricing_ref_pools", 0)
+    if pricing_ref_pools == 0 and eth_price_usd is None:
+        raise ValueError(
+            "no WETH/USDG or WETH/USDC pricing-reference pool in watchlist, and --eth-price-usd was not given"
+        )
 
     v2_fee_table = load_v2_fee_table()
     median_gas_used, gas_source = load_default_gas_estimate()

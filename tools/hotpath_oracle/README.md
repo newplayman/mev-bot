@@ -81,20 +81,27 @@ python3 tools/hotpath_oracle/oracle_dump.py \
 为在离线重放中消除非确定性并发与外部依赖，以下实盘参数在 Oracle 运行时进行了 Stub 处理：
 - `submit_latency_ms`: 设为常量（默认 20ms），离线无交易网络广播，仅用作配置占位。
 - `stats_snapshot_interval_seconds`: 设为 0。禁用后台定时器线程写入快照，避免多线程写日志打乱重放输出。
-- `market_refs_refresh_interval_seconds`: 设为 0。禁用后台定时拉取 ETH/Gas 价格，重放全程保持稳定基线。
+- `market_refs_refresh_interval_seconds`: 保持实盘默认值 60.0（源自 `tools/shadow/pipeline.py:825` 与 `tools/shadow/runner.py:499`）。由管道内部的 `_maybe_refresh_market_refs` 原生执行，无需在 Oracle 外侧单独重写。
 - `local_state_refresh_interval_seconds`: 设为 0。禁用后台 RPC 轮询刷新。
 - `async_quoting`: 设为 `False`。强制所有信号估值在日志主循环内同步确定性串行执行。
-- `async_side_http`: 设为 `False`。离线重放无异步 HTTP sidecar。
+- `async_side_http`: 设为 `False`。离线重放无异步 HTTP sidecar；`SignalPipeline._maybe_refresh_market_refs` 在 `_side_jobs` 为 None 时自动走同步执行路径。
 - `fetch_closing_tx_sender`: 设为 `False`。离线无网络，不发起 RPC 拉取成交发送方。
 - `cu_budget`: 设为 `None`。离线无 RPC 计算单元限制。
 - `local_bootstrap_workers`: 启动后立即停止（`_stop_bootstrap_workers`），消除后台异步拉取 tick 线程导致的计数器竞态，保证确定性。
 
 ### 确定性保证（Deterministic Replay）
-1. **合成时间戳公式**：
+1. **合成时钟映射公式（Synthetic Clock Mapping）**：
    - Monotonic 纳秒：`synth_ns = int(block_number * 1_000_000_000 + logIndex * 1_000)`。
+   - Monotonic 秒：`time.monotonic() = float(synth_ns) / 1e9 = float(block_number) + float(logIndex) * 1e-6`。
    - 挂钟时间：`synth_wall_utc = 1700000000.0 + float(block) + float(logIndex) * 0.001`。
-2. **时钟冻结**：通过 `DeterministicClock` 全局注入并接管 `time.time`、`time.monotonic`、`time.monotonic_ns`，确保 `PoolStateStore.update_from_log` 写入的 `updated_wall_utc` 严格可重现。
-3. **GZIP 字节级一致性**：输出 `.jsonl.gz` 时指定 `mtime=0.0` 且不写入原始文件名，消除因执行时刻或输出路径差异造成的 GZIP 头部变化，实现两次独立重放的 SHA256 绝对一致。
+   - **时间单位映射**：1 个区块（block）严格对应 1 个合成秒（synthetic second），每个 `logIndex` 递增 1 微秒。
+2. **市场参考刷新节奏（Market Refs Refresh Cadence）**：
+   - 刷新节奏以合成秒为单位由 `time.monotonic()` 驱动：`market_refs_refresh_interval_seconds` 默认 60.0 合成秒（即相隔 60 个区块触发一次刷新；本地二次报价失败退避时按 2.0、4.0... 个合成秒递增退避）。
+   - `_maybe_refresh_market_refs` 原生更新 `eth_price_usd`（从最新跟踪的 WETH/USDG 或 WETH/USDC 池状态读取）与 `base_fee_wei`（调用 `eth_gasPrice`）。
+   - 其 `eth_gasPrice` 调用通过固定参数的桩客户端 `OracleStubClient` 进行（在 `--follow` 模式下录入磁带，在 `--tape-in` 模式下回放）。
+   - `--eth-price-usd` 仅作为显式初始种子（initial config seed，默认 `None` 同实盘），随后被刷新覆盖，并记录于 `_corpus_meta.eth_price_usd`。
+3. **时钟冻结**：通过 `DeterministicClock` 全局注入并接管 `time.time`、`time.monotonic`、`time.monotonic_ns`，确保 `PoolStateStore.update_from_log` 写入的 `updated_wall_utc` 严格可重现。
+4. **GZIP 字节级一致性**：输出 `.jsonl.gz` 时指定 `mtime=0.0` 且不写入原始文件名，消除因执行时刻或输出路径差异造成的 GZIP 头部变化，实现两次独立重放的 SHA256 绝对一致。
 
 ---
 
