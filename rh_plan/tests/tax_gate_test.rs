@@ -126,9 +126,8 @@ fn test_tax_gate_states_and_mutation() {
         &cfg_strict,
         Some(gas_limit),
     );
-    match res {
-        Err(e) => assert_ne!(e.code, PlanRejectCode::PlanTaxNonzero, "tax_cost_usd alone is not the base-tax gate"),
-        Ok(_) => {}
+    if let Err(e) = res {
+        assert_ne!(e.code, PlanRejectCode::PlanTaxNonzero, "tax_cost_usd alone is not the base-tax gate");
     }
 
     // F: KNOWN but nonzero tax_deficit_bps
