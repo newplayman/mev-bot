@@ -69,6 +69,10 @@ pub struct IngestArgs {
     #[doc(hidden)]
     #[arg(long, hide = true)]
     pub test_panic_worker: bool,
+
+    /// Opt-in to capture full log bodies (topics, data, blockHash)
+    #[arg(long, default_value_t = false)]
+    pub full_logs: bool,
 }
 
 

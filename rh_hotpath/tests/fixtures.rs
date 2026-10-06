@@ -1,6 +1,6 @@
 use rh_hotpath::event::{encode_hex_prefixed, TOPIC_V2_SYNC, TOPIC_V3_SWAP, TOPIC_V4_SWAP};
 use rh_hotpath::feed::{parse_feed_frame, FeedParseResult};
-use rh_hotpath::node::{parse_node_frame, NodeParsedFrame};
+use rh_hotpath::node::{parse_node_frame, parse_node_frame_full, NodeParsedFrame};
 use std::fs;
 use std::path::PathBuf;
 
@@ -402,4 +402,86 @@ fn test_feed_decode_microbenchmark_real_captured_feed_frame() {
         p50_ns
     );
 }
+
+#[test]
+fn test_fixture_node_full_logs_v2_v3_v4() {
+    let raw_v2 = r#"{
+        "jsonrpc": "2.0",
+        "method": "eth_subscription",
+        "params": {
+            "subscription": "0x4a8b1234567890ab",
+            "result": {
+                "address": "0xb4e16d0168e52d35cacd2c6185b44281ec28c9dc",
+                "blockHash": "0x4386927f04130ab45241c3774dc8a0c7c64a0ff40eaa1a56470d03ea1f23a41b",
+                "blockNumber": "0x18e8001",
+                "data": "0x0000000000000000000000000000000000000000000000000de0b6b3a7640000000000000000000000000000000000000000000000000000016345785d8a0000",
+                "logIndex": "0x12",
+                "removed": false,
+                "topics": [
+                    "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1"
+                ],
+                "transactionHash": "0x5c504ed432cb51138b309dd5acb1fe5476a56cb2f2ff1149f79881fb1126e75a",
+                "transactionIndex": "0x3"
+            }
+        }
+    }"#;
+
+    // Both normal and full parsers must succeed and agree on common fields
+    let res_norm = parse_node_frame(raw_v2, 100, 200).expect("normal parse ok");
+    let res_full = parse_node_frame_full(raw_v2, 100, 200).expect("full parse ok");
+    if let (NodeParsedFrame::Log(l), NodeParsedFrame::FullLog(f)) = (res_norm, res_full) {
+        assert_eq!(l.block, f.block);
+        assert_eq!(l.tx_index, f.tx_index);
+        assert_eq!(l.log_index, f.log_index);
+        assert_eq!(l.address, f.address);
+        assert_eq!(l.topic0, f.topic0);
+        assert_eq!(l.tx_hash, f.tx_hash);
+        assert_eq!(l.removed, f.removed);
+        assert_eq!(l.data_len, f.data_len);
+        assert_eq!(f.topics.len(), 1);
+        assert_eq!(f.topics[0], f.topic0);
+        assert_eq!(f.data.len(), 64);
+        assert!(f.block_hash.is_some());
+        assert_eq!(
+            encode_hex_prefixed(&f.block_hash.unwrap()),
+            "0x4386927f04130ab45241c3774dc8a0c7c64a0ff40eaa1a56470d03ea1f23a41b"
+        );
+    } else {
+        panic!("unexpected variants");
+    }
+
+    let raw_v3 = r#"{
+        "jsonrpc": "2.0",
+        "method": "eth_subscription",
+        "params": {
+            "subscription": "0x4a8b1234567890ab",
+            "result": {
+                "address": "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
+                "blockHash": "0x4386927f04130ab45241c3774dc8a0c7c64a0ff40eaa1a56470d03ea1f23a41b",
+                "blockNumber": "0x18e8002",
+                "data": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffaa358261691070000000000000000000000000000000000000000000003e1c5e418d634beea600000000000000000000000000000000000000d9cd8dc98ff622f554bac7284210000000000000000000000000000000000000000000006331c062631f58bec370000000000000000000000000000000000000000000000000000000000027d3b",
+                "logIndex": "0x1a",
+                "removed": false,
+                "topics": [
+                    "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+                    "0x00000000000000000000000068b3465833fb72a70ecdf485e0e4c7bd8665fc45",
+                    "0x00000000000000000000000068b3465833fb72a70ecdf485e0e4c7bd8665fc45"
+                ],
+                "transactionHash": "0x7d6a545c929a59b9fd05a140f80bc2555bbd690a7da114d682dd40082987114b",
+                "transactionIndex": "0x7"
+            }
+        }
+    }"#;
+    let res_v3_norm = parse_node_frame(raw_v3, 100, 200).expect("normal parse ok");
+    let res_v3_full = parse_node_frame_full(raw_v3, 100, 200).expect("full parse ok");
+    if let (NodeParsedFrame::Log(l), NodeParsedFrame::FullLog(f)) = (res_v3_norm, res_v3_full) {
+        assert_eq!(l.block, f.block);
+        assert_eq!(l.data_len, f.data_len);
+        assert_eq!(f.topics.len(), 3);
+        assert_eq!(f.data.len(), 160);
+    } else {
+        panic!("unexpected variants");
+    }
+}
+
 

@@ -1,7 +1,8 @@
 use crate::affinity::pin_current_thread;
 use crate::clock::mono_ns;
 use crate::event::{
-    decode_hex_exact, parse_hex_u64, truncate_snippet, HotpathEvent, NodeLogEvent, COMPILED_TOPICS,
+    decode_hex_bytes, decode_hex_exact, parse_hex_u64, truncate_snippet, HotpathEvent,
+    NodeFullLogEvent, NodeLogEvent, COMPILED_TOPICS,
 };
 use crate::ws::{WebSocket, WsError, WsMessage};
 use crossbeam_channel::Sender;
@@ -75,6 +76,7 @@ struct NodeLogBorrowed<'a> {
 
 pub enum NodeParsedFrame {
     Log(NodeLogEvent),
+    FullLog(NodeFullLogEvent),
     Head(u64),
     Ack(u64),
     Ignored,
@@ -142,6 +144,124 @@ pub fn parse_node_frame(
     Ok(NodeParsedFrame::Ignored)
 }
 
+#[derive(Deserialize)]
+struct NodeFrameFullBorrowed<'a> {
+    #[serde(default, borrow)]
+    #[allow(dead_code)]
+    jsonrpc: Option<&'a str>,
+    #[serde(default)]
+    id: Option<u64>,
+    #[serde(default, borrow)]
+    method: Option<&'a str>,
+    #[serde(default, borrow)]
+    result: Option<&'a str>,
+    #[serde(default, borrow)]
+    params: Option<NodeParamsFullBorrowed<'a>>,
+}
+
+#[derive(Deserialize)]
+struct NodeParamsFullBorrowed<'a> {
+    #[serde(default, borrow)]
+    #[allow(dead_code)]
+    subscription: Option<&'a str>,
+    #[serde(default, borrow)]
+    result: Option<NodeLogFullBorrowed<'a>>,
+}
+
+#[derive(Deserialize)]
+struct NodeLogFullBorrowed<'a> {
+    address: &'a str,
+    #[serde(rename = "blockHash", default, borrow)]
+    block_hash: Option<&'a str>,
+    #[serde(rename = "blockNumber")]
+    block_number: &'a str,
+    data: &'a str,
+    #[serde(rename = "logIndex")]
+    log_index: &'a str,
+    #[serde(default)]
+    removed: bool,
+    topics: Vec<&'a str>,
+    #[serde(rename = "transactionHash")]
+    transaction_hash: &'a str,
+    #[serde(rename = "transactionIndex")]
+    transaction_index: &'a str,
+}
+
+pub fn parse_node_frame_full(
+    raw: &str,
+    recv_ns: u64,
+    parsed_ns: u64,
+) -> Result<NodeParsedFrame, String> {
+    let frame: NodeFrameFullBorrowed = serde_json::from_str(raw).map_err(|e| e.to_string())?;
+
+    if let Some(method) = frame.method {
+        if method == "eth_subscription" {
+            let params = frame
+                .params
+                .ok_or_else(|| "missing params in eth_subscription".to_string())?;
+            let log = params
+                .result
+                .ok_or_else(|| "missing result in eth_subscription params".to_string())?;
+
+            let block = parse_hex_u64(log.block_number)?;
+            let tx_hash = decode_hex_exact::<32>(log.transaction_hash)?;
+            let tx_index = parse_hex_u64(log.transaction_index)?;
+            let log_index = parse_hex_u64(log.log_index)?;
+            let address = decode_hex_exact::<20>(log.address)?;
+
+            if log.topics.is_empty() {
+                return Err("empty topics array in log".to_string());
+            }
+            let topic0 = decode_hex_exact::<32>(log.topics[0])?;
+            let mut topics = Vec::with_capacity(log.topics.len());
+            for t in &log.topics {
+                topics.push(decode_hex_exact::<32>(t)?);
+            }
+
+            let data_clean = log
+                .data
+                .strip_prefix("0x")
+                .or_else(|| log.data.strip_prefix("0X"))
+                .unwrap_or(log.data);
+            let data = decode_hex_bytes(data_clean)?;
+            let data_len = data.len();
+
+            let block_hash = match log.block_hash {
+                Some(h) if !h.is_empty() && h != "0x" => Some(decode_hex_exact::<32>(h)?),
+                _ => None,
+            };
+
+            return Ok(NodeParsedFrame::FullLog(NodeFullLogEvent {
+                recv_ns,
+                parsed_ns,
+                block,
+                tx_hash,
+                tx_index,
+                log_index,
+                address,
+                topic0,
+                removed: log.removed,
+                data_len,
+                topics,
+                data,
+                block_hash,
+            }));
+        }
+    }
+
+    if let Some(id) = frame.id {
+        if id == 1 {
+            if let Some(res) = frame.result {
+                let block = parse_hex_u64(res)?;
+                return Ok(NodeParsedFrame::Head(block));
+            }
+        }
+        return Ok(NodeParsedFrame::Ack(id));
+    }
+
+    Ok(NodeParsedFrame::Ignored)
+}
+
 pub struct NodeIngestConfig {
     pub node_ws: String,
     pub addresses: Vec<String>,
@@ -150,6 +270,7 @@ pub struct NodeIngestConfig {
     pub stop_flag: Arc<AtomicBool>,
     pub counters: crate::stats::LiveCounters,
     pub health: Option<crate::health::HealthTracker>,
+    pub full_logs: bool,
 }
 
 pub fn run_node_ingest(config: NodeIngestConfig) {
@@ -239,7 +360,11 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                         WsMessage::Text(text, _) => {
                             config.counters.node_frames.fetch_add(1, Ordering::Relaxed);
                             let t_parsed_start = mono_ns();
-                            let parsed = parse_node_frame(&text, t_recv, t_parsed_start);
+                            let parsed = if config.full_logs {
+                                parse_node_frame_full(&text, t_recv, t_parsed_start)
+                            } else {
+                                parse_node_frame(&text, t_recv, t_parsed_start)
+                            };
                             let t_parsed = mono_ns();
 
                             match parsed {
@@ -247,6 +372,13 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                     log_event.parsed_ns = t_parsed;
                                     config.counters.node_logs.fetch_add(1, Ordering::Relaxed);
                                     if config.tx.try_send(HotpathEvent::NodeLog(log_event)).is_err() {
+                                        config.counters.dropped.fetch_add(1, Ordering::Relaxed);
+                                    }
+                                }
+                                Ok(NodeParsedFrame::FullLog(mut full_log)) => {
+                                    full_log.parsed_ns = t_parsed;
+                                    config.counters.node_logs.fetch_add(1, Ordering::Relaxed);
+                                    if config.tx.try_send(HotpathEvent::NodeFullLog(full_log)).is_err() {
                                         config.counters.dropped.fetch_add(1, Ordering::Relaxed);
                                     }
                                 }
@@ -383,6 +515,98 @@ mod tests {
                 );
             }
             _ => panic!("expected Log"),
+        }
+    }
+
+    #[test]
+    fn test_parse_node_frame_full_captured_fixtures() {
+        // V3 swap frame with blockHash and 3 topics
+        let raw_v3 = r#"{
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+                "subscription": "0x4a8b1234567890ab",
+                "result": {
+                    "address": "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
+                    "blockHash": "0x4386927f04130ab45241c3774dc8a0c7c64a0ff40eaa1a56470d03ea1f23a41b",
+                    "blockNumber": "0x18e8002",
+                    "data": "0x12345678",
+                    "logIndex": "0x1a",
+                    "removed": false,
+                    "topics": [
+                        "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+                        "0x00000000000000000000000068b3465833fb72a70ecdf485e0e4c7bd8665fc45",
+                        "0x00000000000000000000000068b3465833fb72a70ecdf485e0e4c7bd8665fc45"
+                    ],
+                    "transactionHash": "0x7d6a545c929a59b9fd05a140f80bc2555bbd690a7da114d682dd40082987114b",
+                    "transactionIndex": "0x7"
+                }
+            }
+        }"#;
+
+        let res = parse_node_frame_full(raw_v3, 100, 200).expect("must parse V3 full log");
+        match res {
+            NodeParsedFrame::FullLog(log) => {
+                assert_eq!(log.recv_ns, 100);
+                assert_eq!(log.block, 0x18e8002);
+                assert_eq!(log.tx_index, 7);
+                assert_eq!(log.log_index, 0x1a);
+                assert_eq!(log.data, vec![0x12, 0x34, 0x56, 0x78]);
+                assert_eq!(log.data_len, 4);
+                assert!(!log.removed);
+                assert_eq!(log.topics.len(), 3);
+                assert_eq!(
+                    crate::event::encode_hex_prefixed(&log.topic0),
+                    "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
+                );
+                assert_eq!(
+                    crate::event::encode_hex_prefixed(&log.topics[1]),
+                    "0x00000000000000000000000068b3465833fb72a70ecdf485e0e4c7bd8665fc45"
+                );
+                assert!(log.block_hash.is_some());
+                assert_eq!(
+                    crate::event::encode_hex_prefixed(&log.block_hash.unwrap()),
+                    "0x4386927f04130ab45241c3774dc8a0c7c64a0ff40eaa1a56470d03ea1f23a41b"
+                );
+            }
+            _ => panic!("expected FullLog"),
+        }
+
+        // V4 swap removed frame
+        let raw_v4 = r#"{
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+                "subscription": "0x4a8b1234567890ab",
+                "result": {
+                    "address": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+                    "blockHash": "0xf0897f3a2e1ab0f5d6b7c653ffaab6d3a22560b250a472c16a6df80341127bd9",
+                    "blockNumber": "0x42ac65a",
+                    "data": "0xabcd",
+                    "logIndex": "0x4",
+                    "removed": true,
+                    "topics": [
+                        "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
+                    ],
+                    "transactionHash": "0x10493b53edc2627e46e759a9f1350f5ca72337362e5d7d11de901bc009a58541",
+                    "transactionIndex": "0x1"
+                }
+            }
+        }"#;
+
+        let res_v4 = parse_node_frame_full(raw_v4, 300, 400).expect("must parse V4 full log");
+        match res_v4 {
+            NodeParsedFrame::FullLog(log) => {
+                assert!(log.removed);
+                assert_eq!(log.data, vec![0xab, 0xcd]);
+                assert_eq!(log.data_len, 2);
+                assert_eq!(log.topics.len(), 1);
+                assert_eq!(
+                    crate::event::encode_hex_prefixed(&log.block_hash.unwrap()),
+                    "0xf0897f3a2e1ab0f5d6b7c653ffaab6d3a22560b250a472c16a6df80341127bd9"
+                );
+            }
+            _ => panic!("expected FullLog"),
         }
     }
 }

@@ -567,6 +567,19 @@ impl StatsCollector {
                     topic0: log.topic0,
                 });
             }
+            HotpathEvent::NodeFullLog(log) => {
+                let parse_ns = log.parsed_ns.saturating_sub(log.recv_ns).max(1);
+                let _ = self.node_hist.record(parse_ns);
+                self.node_first_log
+                    .entry(log.block)
+                    .and_modify(|first| *first = (*first).min(log.recv_ns))
+                    .or_insert(log.recv_ns);
+                self.node_logs.push(NodeLogRecord {
+                    tx_hash: log.tx_hash,
+                    recv_ns: log.recv_ns,
+                    topic0: log.topic0,
+                });
+            }
             HotpathEvent::FeedMsg(msg) => {
                 let parse_ns = msg.parsed_ns.saturating_sub(msg.recv_ns).max(1);
                 let _ = self.feed_hist.record(parse_ns);

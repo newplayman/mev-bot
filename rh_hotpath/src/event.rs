@@ -139,6 +139,95 @@ where
     }
 }
 
+pub fn serialize_opt_hex_32<S>(opt: &Option<[u8; 32]>, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    match opt {
+        Some(bytes) => serializer.serialize_str(&encode_hex_prefixed(bytes)),
+        None => serializer.serialize_none(),
+    }
+}
+
+pub fn deserialize_opt_hex_32<'de, D>(deserializer: D) -> Result<Option<[u8; 32]>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let opt = Option::<&str>::deserialize(deserializer)?;
+    match opt {
+        Some(s) => decode_hex_exact::<32>(s).map(Some).map_err(serde::de::Error::custom),
+        None => Ok(None),
+    }
+}
+
+pub fn serialize_vec_hex_32<S>(topics: &[[u8; 32]], serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    use serde::ser::SerializeSeq;
+    let mut seq = serializer.serialize_seq(Some(topics.len()))?;
+    for t in topics {
+        seq.serialize_element(&encode_hex_prefixed(t))?;
+    }
+    seq.end()
+}
+
+pub fn deserialize_vec_hex_32<'de, D>(deserializer: D) -> Result<Vec<[u8; 32]>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let strings = Vec::<&str>::deserialize(deserializer)?;
+    let mut out = Vec::with_capacity(strings.len());
+    for s in strings {
+        out.push(decode_hex_exact::<32>(s).map_err(serde::de::Error::custom)?);
+    }
+    Ok(out)
+}
+
+pub fn encode_hex_bytes(bytes: &[u8]) -> String {
+    let mut buf = String::with_capacity(2 + bytes.len() * 2);
+    buf.push_str("0x");
+    const HEX_CHARS: &[u8; 16] = b"0123456789abcdef";
+    for &b in bytes.iter() {
+        buf.push(HEX_CHARS[(b >> 4) as usize] as char);
+        buf.push(HEX_CHARS[(b & 0x0f) as usize] as char);
+    }
+    buf
+}
+
+pub fn decode_hex_bytes(mut s: &str) -> Result<Vec<u8>, String> {
+    if let Some(stripped) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+        s = stripped;
+    }
+    if s.len() & 1 != 0 {
+        return Err(format!("odd hex string length: {}", s.len()));
+    }
+    let mut out = Vec::with_capacity(s.len() / 2);
+    let bytes = s.as_bytes();
+    for chunk in bytes.chunks_exact(2) {
+        let hi = hex_val(chunk[0])?;
+        let lo = hex_val(chunk[1])?;
+        out.push((hi << 4) | lo);
+    }
+    Ok(out)
+}
+
+pub fn serialize_hex_bytes<S>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    serializer.serialize_str(&encode_hex_bytes(bytes))
+}
+
+pub fn deserialize_hex_bytes<'de, D>(deserializer: D) -> Result<Vec<u8>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let s = <&str>::deserialize(deserializer)?;
+    decode_hex_bytes(s).map_err(serde::de::Error::custom)
+}
+
+
 pub fn truncate_snippet(s: &str, max_bytes: usize) -> String {
     if s.len() <= max_bytes {
         s.to_string()
@@ -176,6 +265,51 @@ pub struct NodeLogEvent {
     pub removed: bool,
     pub data_len: usize,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodeFullLogEvent {
+    pub recv_ns: u64,
+    pub parsed_ns: u64,
+    pub block: u64,
+    #[serde(
+        serialize_with = "serialize_hex_32",
+        deserialize_with = "deserialize_hex_32"
+    )]
+    pub tx_hash: [u8; 32],
+    pub tx_index: u64,
+    pub log_index: u64,
+    #[serde(
+        serialize_with = "serialize_hex_20",
+        deserialize_with = "deserialize_hex_20"
+    )]
+    pub address: [u8; 20],
+    #[serde(
+        serialize_with = "serialize_hex_32",
+        deserialize_with = "deserialize_hex_32"
+    )]
+    pub topic0: [u8; 32],
+    pub removed: bool,
+    pub data_len: usize,
+    #[serde(
+        serialize_with = "serialize_vec_hex_32",
+        deserialize_with = "deserialize_vec_hex_32"
+    )]
+    pub topics: Vec<[u8; 32]>,
+    #[serde(
+        serialize_with = "serialize_hex_bytes",
+        deserialize_with = "deserialize_hex_bytes"
+    )]
+    pub data: Vec<u8>,
+    #[serde(
+        serialize_with = "serialize_opt_hex_32",
+        deserialize_with = "deserialize_opt_hex_32",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub block_hash: Option<[u8; 32]>,
+}
+
+pub type NodeFullLog = NodeFullLogEvent;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FeedMsgEvent {
@@ -238,6 +372,8 @@ pub struct ParseErrorEvent {
 pub enum HotpathEvent {
     #[serde(rename = "node_log")]
     NodeLog(NodeLogEvent),
+    #[serde(rename = "node_full_log")]
+    NodeFullLog(NodeFullLogEvent),
     #[serde(rename = "feed_msg")]
     FeedMsg(FeedMsgEvent),
     #[serde(rename = "feed_tx")]
@@ -294,6 +430,34 @@ mod tests {
         assert!(json.contains(r#""kind":"node_log""#));
         assert!(json.contains(r#""block":26000000"#));
         assert!(json.contains("0xaaaaaaaa"));
+
+        let de: HotpathEvent = serde_json::from_str(&json).unwrap();
+        assert_eq!(ev, de);
+    }
+
+    #[test]
+    fn test_event_serde_node_full_log() {
+        let ev = HotpathEvent::NodeFullLog(NodeFullLogEvent {
+            recv_ns: 123456789,
+            parsed_ns: 123457000,
+            block: 26000000,
+            tx_hash: [0xaa; 32],
+            tx_index: 2,
+            log_index: 5,
+            address: [0xbb; 20],
+            topic0: [0xcc; 32],
+            removed: false,
+            data_len: 4,
+            topics: vec![[0xcc; 32], [0xdd; 32]],
+            data: vec![0x12, 0x34, 0x56, 0x78],
+            block_hash: Some([0xee; 32]),
+        });
+
+        let json = serde_json::to_string(&ev).unwrap();
+        assert!(json.contains(r#""kind":"node_full_log""#));
+        assert!(json.contains(r#""block":26000000"#));
+        assert!(json.contains("0x12345678"));
+        assert!(json.contains("0xeeeeeeee"));
 
         let de: HotpathEvent = serde_json::from_str(&json).unwrap();
         assert_eq!(ev, de);
