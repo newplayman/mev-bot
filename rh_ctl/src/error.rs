@@ -47,6 +47,9 @@ pub enum RefusalReason {
     /// D3: Journal preallocated capacity exhausted; hot path never grows file.
     #[serde(rename = "JOURNAL_FULL")]
     JournalFull,
+    /// Item 1: Worst-case gas wei for this order exceeds the per-order gas cap set by the lease.
+    /// Python 8eef5af tools/live/live_submitter.py:1133: `if worst > gc.max_gas_wei_per_trade:`.
+    GasPerOrderExceeded,
 }
 
 impl RefusalReason {
@@ -72,6 +75,7 @@ impl RefusalReason {
             Self::InvalidExecutor => "INVALID_EXECUTOR",
             Self::RefuseMode => "refuse_mode",
             Self::JournalFull => "JOURNAL_FULL",
+            Self::GasPerOrderExceeded => "GAS_PER_ORDER_EXCEEDED",
         }
     }
 }

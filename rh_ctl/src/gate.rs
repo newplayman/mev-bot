@@ -2,6 +2,7 @@ use crate::clock::DynClock;
 use crate::error::{CtlError, Refusal, RefusalReason};
 use crate::events::{EventsLogger, FundsEvent};
 use crate::flock::StateFlock;
+use crate::gas_settle;
 use crate::journal::PresendJournal;
 use crate::kill_file::KillFileChecker;
 use crate::seqlock::SeqLock;
@@ -428,6 +429,15 @@ impl Gate {
         if lease.spend_left_wei < order.worst_case_wei {
             self.in_flight.store(false, Ordering::Release);
             return Err(self.record_refusal(order, RefusalReason::SpendInsufficient));
+        }
+
+        // Per-order gas cap (P4e-3 item 1). Python reference (8eef5af tools/live/live_submitter.py:1133-1134):
+        //   `if worst > gc.max_gas_wei_per_trade:`
+        //   `    raise SpendCapExceeded("worst-case cost exceeds Governor per-trade gas cap")`
+        // Fail-closed: no "0 = disabled" escape; a lease with cap 0 refuses every order with worst > 0.
+        if gas_settle::order_exceeds_gas_cap(order.worst_case_wei, lease.max_gas_wei_per_order) {
+            self.in_flight.store(false, Ordering::Release);
+            return Err(self.record_refusal(order, RefusalReason::GasPerOrderExceeded));
         }
 
         // 10. Check Nonce match (§4 item 8)
