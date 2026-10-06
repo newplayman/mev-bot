@@ -15,6 +15,7 @@ use rh_ctl::journal::PresendJournal;
 use rh_ctl::kill_file::KillFileChecker;
 use rh_ctl::tracker::OutcomeTracker;
 use rh_ctl::types::*;
+use rh_ctl::Clock;
 use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
 

@@ -261,6 +261,11 @@ fn test_full_protocol_flow() {
     assert_eq!(deltas[0]["amount"], "50");
 
     // 9. Hot thread tries Order 2 BEFORE outcome_ack: MUST be refused!
+    gate.set_nonce_snapshot(Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        101,
+        0,
+        clock.monotonic_now_ns(),
+    )));
     let order2 = CheckOrder {
         order_id: "ord-002".to_string(),
         quote_block: 501,
@@ -393,6 +398,11 @@ fn test_fail_closed_heartbeat_timeout_at_3001ms() {
 
     // At 2,999 ms: heartbeat still valid
     clock.advance_ms(2_999);
+    gate.set_nonce_snapshot(Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        100,
+        0,
+        clock.monotonic_now_ns(),
+    )));
     order.now_unix = (clock.wall_now_ms() as f64) / 1000.0;
     let permit = gate.check_and_reserve(&order).expect("valid at 2999ms");
     drop(permit);
@@ -405,6 +415,11 @@ fn test_fail_closed_heartbeat_timeout_at_3001ms() {
 
     // New heartbeat restores operation
     gate.process_heartbeat(&hb);
+    gate.set_nonce_snapshot(Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        100,
+        0,
+        clock.monotonic_now_ns(),
+    )));
     let permit = gate.check_and_reserve(&order).expect("valid after heartbeat restored");
     drop(permit);
 
@@ -1239,6 +1254,11 @@ fn test_m2_forged_head_block_mismatch_and_monotonicity_refused() {
         events,
         tracker,
     ).with_block_clock(block_clock.clone());
+    gate.set_nonce_snapshot(Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        100,
+        0,
+        clock.monotonic_now_ns(),
+    )));
 
     gate.grant_lease(&GrantLease {
         seq: 1,
@@ -1998,4 +2018,3 @@ fn test_hello_scan_outside_inner_lock_does_not_block_append() {
     let orders = scan_handle.join().unwrap();
     assert!(orders.len() >= 50);
 }
-
