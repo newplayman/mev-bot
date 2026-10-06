@@ -40,6 +40,12 @@ name = "test_harness_smoke"
 name = "test_harness_h2_network"
 
 [[test]]
+name = "test_gas_vectors"
+
+[[test]]
+name = "test_receipt_settlement"
+
+[[test]]
 name = "test_harness_mock_live"
 required-features = ["test-mock"]
 

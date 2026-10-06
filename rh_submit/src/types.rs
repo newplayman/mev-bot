@@ -78,7 +78,14 @@ impl SubmitInput {
                 v.as_u64()
                     .map(|n| n as u128)
                     .or_else(|| v.as_i64().map(|n| n as u128))
-                    .or_else(|| v.as_str().and_then(|s| s.parse::<u128>().ok()))
+                    .or_else(|| v.as_str().and_then(|s| {
+                        let clean = s.trim();
+                        if clean.starts_with("0x") || clean.starts_with("0X") {
+                            u128::from_str_radix(&clean[2..], 16).ok()
+                        } else {
+                            clean.parse::<u128>().ok()
+                        }
+                    }))
             })
             .ok_or_else(|| SubmitError::InvalidInput("missing 'gas_price_wei'".into()))?;
 
@@ -95,7 +102,18 @@ impl SubmitInput {
         let gas_limit = val
             .get("gas_limit")
             .or_else(|| val.get("gas_limit_est"))
-            .and_then(|v| v.as_u64())
+            .and_then(|v| {
+                v.as_u64()
+                    .or_else(|| v.as_i64().map(|n| n as u64))
+                    .or_else(|| v.as_str().and_then(|s| {
+                        let clean = s.trim();
+                        if clean.starts_with("0x") || clean.starts_with("0X") {
+                            u64::from_str_radix(&clean[2..], 16).ok()
+                        } else {
+                            clean.parse::<u64>().ok()
+                        }
+                    }))
+            })
             .ok_or_else(|| SubmitError::InvalidInput("missing 'gas_limit'".into()))?;
 
         let nonce = val
@@ -109,7 +127,14 @@ impl SubmitInput {
                 v.as_u64()
                     .map(|n| n as u128)
                     .or_else(|| v.as_i64().map(|n| n as u128))
-                    .or_else(|| v.as_str().and_then(|s| s.parse::<u128>().ok()))
+                    .or_else(|| v.as_str().and_then(|s| {
+                        let clean = s.trim();
+                        if clean.starts_with("0x") || clean.starts_with("0X") {
+                            u128::from_str_radix(&clean[2..], 16).ok()
+                        } else {
+                            clean.parse::<u128>().ok()
+                        }
+                    }))
             })
             .unwrap_or(gas_price_wei);
 
@@ -119,9 +144,16 @@ impl SubmitInput {
                 v.as_u64()
                     .map(|n| n as u128)
                     .or_else(|| v.as_i64().map(|n| n as u128))
-                    .or_else(|| v.as_str().and_then(|s| s.parse::<u128>().ok()))
+                    .or_else(|| v.as_str().and_then(|s| {
+                        let clean = s.trim();
+                        if clean.starts_with("0x") || clean.starts_with("0X") {
+                            u128::from_str_radix(&clean[2..], 16).ok()
+                        } else {
+                            clean.parse::<u128>().ok()
+                        }
+                    }))
             })
-            .unwrap_or(max_fee_per_gas);
+            .unwrap_or(0); // Arbitrum Orbit / Nitro priority fee is 0 by default (live_submit_adapter.py:204)
 
         let config = val
             .get("config")
