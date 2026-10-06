@@ -1,0 +1,676 @@
+"""Offline tests for tools/chain_census/onchain_quoter.py.  No network; expectations are hand-computed.
+
+World used by the fake RPC (USDG = 6 decimals quote token, X = 18 decimals base token):
+  cheap pool     : USDG -> X  : out = a_raw * 2 * 10**12            (1 USDG buys 2 X)
+  expensive pool : X -> USDG  : a = X // (2*10**12);  out = 12*a//10 - a*a//500_000_000
+  so round-trip profit(a) = 0.2a - a^2/5e8  (raw USDG units); out <= 0 -> revert.
+  a = 10e6 -> out 12e6-200000 = 11_800_000, profit 1_800_000     a = 30e6 -> 36e6-1_800_000 = 34_200_000, profit 4_200_000
+  a = 100e6 -> 120e6-20e6 = 100e6, profit 0                       a = 300e6 -> 360e6-180e6 = 180e6, profit -120e6
+  a = 1000e6 -> 1200e6-2000e6 < 0 -> revert
+"""
+import gzip
+import json
+import math
+import os
+from pathlib import Path
+
+import pytest
+from Crypto.Hash import keccak
+
+from tools.chain_census import onchain_quoter as O
+from tools.chain_census import report as R
+
+USDG = "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+WETH = "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+USDC = "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326"
+X = "0x" + "aa" * 20
+CHEAP = "0x" + "c1" * 20
+EXP = "0x" + "e1" * 20
+ETH_USD = 2000.0
+SQRT_2000 = round(2 ** 96 * math.sqrt(ETH_USD / 1e12))
+SLOT0 = "0x" + format(SQRT_2000, "064x") + "00" * 32
+
+
+def kecc(sig):
+    k = keccak.new(digest_bits=256)
+    k.update(sig.encode())
+    return k.hexdigest()[:8]
+
+
+def w(v):
+    return format(v, "064x")
+
+
+def aw(a):
+    return a.lower().replace("0x", "").zfill(64)
+
+
+class FakeClock:
+    def __init__(self):
+        self.t = 1000.0
+        self.slept = 0.0
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, s):
+        self.t += s
+        self.slept += s
+
+
+class FakeRpc:
+    """Raises on JSON-RPC errors like HttpRpcClient does."""
+
+    def __init__(self, head=1000, base_fee=10 ** 10, c=500_000_000, lag_ts=None, wall=None):
+        self.head, self.base_fee, self.c = head, base_fee, c
+        self.log = []                      # (method, params)
+        self.wall, self.lag = wall, 0.0
+
+    def call(self, method, params):
+        self.log.append((method, params))
+        if method == "eth_blockNumber":
+            return {"result": hex(self.head)}
+        if method == "eth_getBlockByNumber":
+            ts = int((self.wall() if self.wall else 0) - self.lag)
+            return {"result": {"baseFeePerGas": hex(self.base_fee), "timestamp": hex(ts), "number": params[0]}}
+        if method == "eth_call":
+            tx = params[0]
+            if tx["to"] == O.POOL_WETH_USDG:
+                return {"result": SLOT0}
+            data = tx["data"]
+            assert data.startswith("0x" + kecc("quoteLeg(address,bytes,address,uint256)"))
+            body = data[10:]
+            pool = "0x" + body[24:64]
+            tin = "0x" + body[128 + 24:192]
+            amt = int(body[192:256], 16)
+            if pool != EXP:                       # any other pool acts as the cheap pool
+                assert tin in (USDG, WETH)
+                return {"result": "0x" + w(amt * 2 * 10 ** 12) + w(1)}
+            if pool == EXP:
+                assert tin == X
+                a = amt // (2 * 10 ** 12)
+                out = 12 * a // 10 - a * a // self.c
+                if out <= 0:
+                    raise RuntimeError("RPC error response: execution reverted")
+                return {"result": "0x" + w(out) + w(1)}
+            raise RuntimeError("unknown pool")
+        raise AssertionError(method)
+
+    def quoter_calls(self):
+        return [p for m, p in self.log if m == "eth_call" and p[0]["to"] == O.STATE_OVERRIDE_ADDR]
+
+
+META = {
+    CHEAP: {"pool": CHEAP, "token0": USDG, "token1": X, "is_v3": True},
+    EXP: {"pool": EXP, "token0": USDG, "token1": X, "is_v3": True},
+}
+BYTECODE = "0x6001"
+
+
+def mk_quoter(rpc, clock=None, sizes=(10, 30, 100, 300, 1000), gas_units=100_000, hook_extra=0, max_lag=20, meta=META):
+    clock = clock or FakeClock()
+    bucket = O.TokenBucket(1e6, clock=clock, sleep=clock.sleep)
+    cl = O.MeteredClient(rpc, bucket)
+    q = O.Quoter(cl, meta, BYTECODE, list(sizes), gas_units, hook_extra, max_lag, clock=clock, head_refresh_s=0.0)
+    return q, cl, bucket, clock
+
+
+def sig(cat_kind="hooked", c=CHEAP, e=EXP, **kw):
+    s = {"pool_cheap": c, "pool_expensive": e}
+    if cat_kind == "hooked":
+        s["gate_outcome"] = "signals_skipped_hooked"
+    s.update(kw)
+    return s
+
+
+# ---------------------------------------------------------------- selection
+def est_bad(reason):
+    return {"estimate": {"ok": False, "reason": reason}, "gate_outcome": "window_missing"}
+
+
+@pytest.mark.parametrize("signal,cat", [
+    ({"gate_outcome": "signals_skipped_hooked"}, "HOOKED"),
+    ({"would_block": ["V4_HOOKS_NONZERO"], "gate_outcome": "x"}, "HOOKED"),
+    (est_bad("LOCAL_STATE_NOT_INITIALIZED:cheap:SLOT0_CALL_FAILED"), "NOT_INIT"),
+    (est_bad("UNVERIFIED_V2_FEE:expensive"), "FEE_UNVERIFIED"),
+    (est_bad("V3_ONCHAIN_FEE_MISMATCH"), "FEE_UNVERIFIED"),
+    (est_bad("NO_FEASIBLE_SIZE_FOUND:LEG1_ITERATION_CAP_EXCEEDED"), "ITER_CAP"),
+    (est_bad("NO_FEASIBLE_SIZE_FOUND:NO_PROFIT"), None),
+    (est_bad("MISSING_ETH_PRICE"), None),
+    ({"gate_outcome": "PAIR_PERSISTENCE_LOW"}, None),
+])
+def test_classify(signal, cat):
+    assert O.classify_signal(dict(signal, pool_cheap=CHEAP, pool_expensive=EXP)) == cat
+
+
+def test_select_control_and_non_ok():
+    ok = {"pool_cheap": CHEAP, "pool_expensive": EXP, "estimate": {"ok": True}}
+    rec = {"block": 5, "signals": [ok, sig("hooked")]}
+    assert [c for c, _ in O.select_signals(rec, 100.0)] == ["CONTROL", "HOOKED"]
+    assert [c for c, _ in O.select_signals(rec, 0.0)] == ["HOOKED"]
+    assert O.select_signals({"signals": [sig()]}, 100.0) == []          # no block -> nothing
+
+
+def test_control_sampling_rate_is_close_to_pct_and_deterministic():
+    n = 20000
+    hits = sum(O.control_sampled(f"0x{i:040x}", EXP, 7, 2.0) for i in range(n))
+    assert 0.017 * n < hits < 0.023 * n
+    assert O.control_sampled(CHEAP, EXP, 9, 2.0) == O.control_sampled(CHEAP, EXP, 9, 2.0)
+    assert not any(O.control_sampled(f"0x{i:040x}", EXP, 7, 0.0) for i in range(100))
+    assert all(O.control_sampled(f"0x{i:040x}", EXP, 7, 100.0) for i in range(100))
+
+
+def test_dedup_key_includes_block_and_direction():
+    d = O.Deduper()
+    assert d.first_time(CHEAP, EXP, 10)
+    assert not d.first_time(CHEAP, EXP, 10)
+    assert d.first_time(CHEAP, EXP, 11)
+    assert d.first_time(EXP, CHEAP, 10)
+
+
+# ---------------------------------------------------------------- ABI
+def test_encode_quote_leg_hand_built():
+    pool, tin = "0x" + "00" * 19 + "01", "0x" + "00" * 19 + "02"
+    got = O.encode_quote_leg(pool, b"", tin, 5)
+    assert got == "0x" + kecc("quoteLeg(address,bytes,address,uint256)") + w(1) + w(0x80) + w(2) + w(5) + w(0)
+    key = bytes.fromhex(w(30))
+    got = O.encode_quote_leg(pool, key, tin, 7)
+    assert got == "0x" + kecc("quoteLeg(address,bytes,address,uint256)") + w(1) + w(0x80) + w(2) + w(7) + w(32) + w(30)
+    key4 = bytes.fromhex(w(1) + w(2) + w(3) + w(4) + w(5))
+    got = O.encode_quote_leg(pool, key4, tin, 9)
+    assert got.endswith(w(160) + w(1) + w(2) + w(3) + w(4) + w(5)) and len(got) == 2 + 8 + 64 * 10
+
+
+def test_pool_key_variants():
+    v4 = {"pool": "0x" + "ab" * 32, "is_v4": True, "token0": USDG, "token1": X, "fee": 3000, "tickSpacing": 60,
+          "hooks": "0x" + "00" * 19 + "07"}
+    key, info = O.encode_pool_key(v4, 30)
+    assert key.hex() == aw(USDG) + aw(X) + w(3000) + w(60) + w(7)
+    assert info == {"venue": "v4", "hooked": True}
+    v4["hooks"] = O.ZERO_ADDR
+    assert O.encode_pool_key(v4, 30)[1]["hooked"] is False
+    v4n = dict(v4, tickSpacing=-10)
+    assert O.encode_pool_key(v4n, 30)[0][96:128] == (2 ** 256 - 10).to_bytes(32, "big")
+    assert O.encode_pool_key({"pool": CHEAP, "is_v3": True}, 30) == (b"", {"venue": "v3", "hooked": False})
+    k2, i2 = O.encode_pool_key({"pool": CHEAP, "fee": 0}, 30)
+    assert k2.hex() == w(30) and i2["v2_fee_assumed"] is True
+    k3, i3 = O.encode_pool_key({"pool": CHEAP, "fee": 25}, 30)
+    assert k3.hex() == w(25) and i3["v2_fee_assumed"] is False
+
+
+def test_decode_quote_leg():
+    assert O.decode_quote_leg("0x" + w(123) + w(3)) == (123, 3)
+    assert O.decode_quote_leg("0x1234") is None and O.decode_quote_leg(None) is None
+
+
+def test_eth_usd_from_slot0():
+    assert O.sqrt_to_eth_usd(SLOT0) == pytest.approx(2000.0, rel=1e-12)
+    assert O.sqrt_to_eth_usd("0x" + w(0)) is None
+
+
+# ---------------------------------------------------------------- tokens / usd
+def test_usd_conversion_6_and_18_decimals():
+    assert O.usd_to_raw(100, USDG, 2000.0) == 100_000_000
+    assert O.usd_to_raw(100, USDC, 2000.0) == 100_000_000
+    assert O.usd_to_raw(30, WETH, 2000.0) == 15_000_000_000_000_000        # 30/2000 ETH
+    assert O.raw_to_usd(15_000_000_000_000_000, WETH, 2000.0) == pytest.approx(30.0)
+    assert O.raw_to_usd(4_200_000, USDG, 2000.0) == pytest.approx(4.2)
+
+
+def test_choose_quote_token():
+    m = lambda a, b: {"token0": a, "token1": b}
+    assert O.choose_quote_token(m(USDG, X), m(X, USDG)) == (USDG, X, False)
+    assert O.choose_quote_token(m(WETH, X), m(X, WETH)) == (WETH, X, False)
+    assert O.choose_quote_token(m(WETH, USDG), m(USDG, WETH)) == (USDG, WETH, True)    # both priceable
+    assert O.choose_quote_token(m(X, "0x" + "bb" * 20), m(X, "0x" + "bb" * 20)) == (None, None, False)
+    assert O.choose_quote_token(m(O.ZERO_ADDR, X), m(WETH, X)) == (WETH, X, False)    # native ETH == WETH
+    assert O.choose_quote_token(m(USDG, X), m(USDC, X)) == (None, None, False)         # no shared token
+
+
+# ---------------------------------------------------------------- quoting
+def run_quote(q, category="HOOKED", block=1000, s=None):
+    ctx, why = q.prepare(category, block, s or sig())
+    assert why is None
+    return q.quote(ctx, s or sig())
+
+
+def test_quote_sizes_best_direction_and_pinning():
+    rpc = FakeRpc(head=1000)
+    q, cl, _, _ = mk_quoter(rpc)
+    status, row = run_quote(q)
+    assert status == "QUOTED"
+    by = {s["size_usd"]: s for s in row["sizes"]}
+    assert by[10]["profit_raw"] == 1_800_000 and by[10]["leg1_out"] == 10_000_000 * 2 * 10 ** 12
+    assert by[30]["profit_raw"] == 4_200_000 and by[30]["leg2_out"] == 34_200_000
+    assert by[100]["profit_raw"] == 0 and by[300]["profit_raw"] == -120_000_000
+    assert by[1000]["profit_raw"] is None and by[1000]["error"]            # reverted size
+    assert row["best"]["size_usd"] == 30
+    assert row["gross_usd"] == pytest.approx(4.2)
+    assert row["eth_usd"] == pytest.approx(2000.0, rel=1e-12)
+    # gas: 100_000 * 1e10 wei = 1e-3 ETH * 2000 = 2 USD; net 4.2 - 2
+    assert row["gas_usd"] == pytest.approx(2.0, rel=1e-9) and row["net_usd"] == pytest.approx(2.2, rel=1e-9)
+    # every eth_call (slot0 and quoter legs) is pinned to the SAME block
+    blocks = {p[1] for m, p in rpc.log if m == "eth_call"}
+    assert blocks == {hex(1000)}
+    # direction: leg 1 into the cheap pool with the quote token, leg 2 into the expensive pool with the base token
+    legs = [(p[0]["data"][34:74], p[0]["data"][10 + 128 + 24:10 + 192]) for p in rpc.quoter_calls()[:2]]
+    assert legs[0] == (CHEAP[2:], USDG[2:]) and legs[1] == (EXP[2:], X[2:])
+    assert all(p[2] == {O.STATE_OVERRIDE_ADDR: {"code": BYTECODE}} for p in rpc.quoter_calls())
+
+
+def test_quote_weth_quote_token_amounts():
+    meta = {CHEAP: dict(META[CHEAP], token0=WETH), EXP: dict(META[EXP], token0=WETH)}
+    seen = []
+
+    class R2(FakeRpc):
+        def call(self, method, params):
+            if method == "eth_call" and params[0]["to"] == O.STATE_OVERRIDE_ADDR:
+                seen.append(int(params[0]["data"][10 + 192:10 + 256], 16))
+                raise RuntimeError("revert")
+            return super().call(method, params)
+    q, *_ = mk_quoter(R2(), sizes=(30,), meta=meta)
+    status, row = run_quote(q)
+    assert status == "ERROR" and row["error"] == "ALL_SIZES_FAILED"
+    assert len(seen) == 1 and abs(seen[0] - 15_000_000_000_000_000) <= 15_000_000_000_000_000 * 1e-11   # 30 USD / ~2000 in 18 dec
+
+
+def test_stale_boundary():
+    rpc = FakeRpc(head=1020)
+    q, *_ = mk_quoter(rpc, max_lag=20)
+    assert run_quote(q, block=1000)[0] == "QUOTED"               # lag 20 allowed
+    rpc2 = FakeRpc(head=1021)
+    q2, *_ = mk_quoter(rpc2, max_lag=20)
+    st, info = run_quote(q2, block=1000)
+    assert st == "STALE" and info["lag_blocks"] == 21
+    assert rpc2.quoter_calls() == []                             # no quoting for stale signals
+
+
+def test_hooked_gas_extra():
+    q, *_ = mk_quoter(FakeRpc(), hook_extra=50_000)
+    _, row = run_quote(q, category="HOOKED")
+    assert row["gas_units"] == 150_000 and row["gas_usd"] == pytest.approx(3.0, rel=1e-9)
+    assert row["net_usd"] == pytest.approx(1.2, rel=1e-9) and row["hook_gas_not_modeled"] is False
+    q, *_ = mk_quoter(FakeRpc(), hook_extra=0)
+    _, row = run_quote(q, category="HOOKED")
+    assert row["hook_gas_not_modeled"] is True and row["gas_units"] == 100_000
+    _, row = run_quote(q, category="NOT_INIT", s=sig("x"))
+    assert row["hook_gas_not_modeled"] is False and row["hooked"] is False
+
+
+def test_unpriced_and_missing_meta():
+    meta = {CHEAP: dict(META[CHEAP], token0="0x" + "bb" * 20), EXP: dict(META[EXP], token0="0x" + "bb" * 20)}
+    q, *_ = mk_quoter(FakeRpc(), meta=meta)
+    assert q.prepare("HOOKED", 1, sig())[1] == "NO_PRICEABLE_TOKEN"
+    q2, *_ = mk_quoter(FakeRpc(), meta={})
+    assert q2.prepare("HOOKED", 1, sig())[1] == "NO_POOL_META"
+
+
+def test_next_block_requote():
+    rpc = FakeRpc(head=1000)
+    q, *_ = mk_quoter(rpc, sizes=(30,))
+    status, row = run_quote(q)
+    assert status == "QUOTED" and len(q.pending) == 1
+    assert q.service_pending() == []                             # head has not advanced -> still pending
+    rpc.head = 1001                                              # pool unchanged -> still positive
+    done = q.service_pending()
+    assert len(done) == 1 and done[0]["still_positive_next_block"] is True and done[0]["next_head"] == 1001
+    assert hex(1001) == rpc.quoter_calls()[-1][1]                # re-quote pinned to the NEW head
+    assert len(rpc.quoter_calls()) == 4                          # 2 legs + 2 legs, only the best size repriced
+    # a second signal where the next block erases the profit
+    rpc2 = FakeRpc(head=1000)
+    q2, *_ = mk_quoter(rpc2, sizes=(30,))
+    run_quote(q2)
+    rpc2.head, rpc2.c = 1001, 100_000_000                        # a^2/1e8: 30e6 -> 9e6 -> out 36e6-9e6=27e6 < 30e6
+    done = q2.service_pending()
+    assert done[0]["still_positive_next_block"] is False
+    # not positive in the first place -> nothing pending
+    rpc3 = FakeRpc(head=1000)
+    q3, *_ = mk_quoter(rpc3, sizes=(100,))
+    run_quote(q3)
+    assert q3.pending == []                                      # profit exactly 0 is not "> 0"
+
+
+def test_next_block_unresolved_at_shutdown():
+    rpc = FakeRpc(head=1000)
+    q, *_ = mk_quoter(rpc, sizes=(30,))
+    run_quote(q)
+    done = q.service_pending(final=True)
+    assert done[0]["still_positive_next_block"] is None and done[0]["next_block_note"] == "UNRESOLVED_AT_SHUTDOWN"
+
+
+def test_control_engine_compare_uses_engine_size():
+    rpc = FakeRpc(head=1000)
+    q, *_ = mk_quoter(rpc, sizes=(10,))
+    s = sig("ctl", estimate={"ok": True, "amount_in": "30000000", "expected_gross_profit": "4100000"})
+    status, row = run_quote(q, category="CONTROL", s=s)
+    assert row["engine_compare"] == {"amount_in": 30_000_000, "engine_gross_raw": 4_100_000,
+                                     "quoter_gross_raw": 4_200_000, "error": None}
+    assert [x["size_usd"] for x in row["sizes"]] == [10]         # engine size is NOT a best-size candidate
+
+
+# ---------------------------------------------------------------- rate limit / metering
+def test_token_bucket_blocks_at_rate():
+    ck = FakeClock()
+    b = O.TokenBucket(10.0, clock=ck, sleep=ck.sleep)
+    for _ in range(25):
+        b.take(1)
+    assert ck.slept == pytest.approx(1.5, abs=1e-9)              # 10 burst free, 15 more at 10/s
+    b.set_rate(20.0)
+    ck.t += 100
+    b.tokens = 0.0
+    b.last = ck.t
+    t0 = ck.t
+    for _ in range(40):
+        b.take(1)
+    assert ck.t - t0 == pytest.approx(2.0, abs=1e-9)             # 40 calls at 20/s
+
+
+def test_metered_client_whitelist_and_counts():
+    rpc = FakeRpc()
+    ck = FakeClock()
+    cl = O.MeteredClient(rpc, O.TokenBucket(1000, clock=ck, sleep=ck.sleep))
+    for m in ("eth_sendRawTransaction", "eth_sendTransaction", "eth_syncing", "personal_sign", "eth_getLogs"):
+        with pytest.raises(PermissionError):
+            cl.call(m, [])
+    assert rpc.log == []                                         # nothing reached the node
+    cl.call("eth_blockNumber", [])
+    cl.call("eth_blockNumber", [])
+    assert cl.calls == {"eth_blockNumber": 2} and cl.total() == 2
+
+
+def run_cfg(**kw):
+    c = {"max_rps": 150.0, "quiet_rps": 20.0, "quiet_file": None, "pause_file": None, "pause_lag_s": 2.0,
+         "health_interval_s": 10.0, "sizes_usd": [30.0], "stop_file": None, "control_pct": 0.0, "max_lag_blocks": 20,
+         "gas_units": 100_000, "hook_gas_extra": 0, "max_queue_wait_s": 2.0, "idle_sleep_s": 0.01}
+    c.update(kw)
+    return c
+
+
+class ListFollower:
+    def __init__(self, batches):
+        self.batches = list(batches)
+        self.bad_lines = 0
+        self.switches = 0
+
+    def poll(self):
+        return self.batches.pop(0) if self.batches else []
+
+
+def hooked_rec(block, c=CHEAP, e=EXP):
+    return {"block": block, "signals": [sig("hooked", c=c, e=e)]}
+
+
+def read_rows(p):
+    return [json.loads(x) for x in gzip.open(p, "rt")]
+
+
+def test_run_end_to_end_stats_dedup_and_files(tmp_path):
+    rpc = FakeRpc(head=1000)
+    ck = FakeClock()
+    fol = ListFollower([[hooked_rec(1000), hooked_rec(1000)], [hooked_rec(1001)], []])
+    out, st = tmp_path / "q.jsonl.gz", tmp_path / "onchain_quoter_stats.json"
+    rpc.head = 1001
+    d = O.run(run_cfg(), rpc, fol, BYTECODE, META, out, st, sleep=ck.sleep, clock=ck, wall=ck, max_loops=3)
+    rows = read_rows(out)
+    assert len(rows) == 2 and {r["block"] for r in rows} == {1000, 1001}
+    h = d["by_category"]["HOOKED"]
+    assert (h["eligible"], h["unique_eligible"], h["quoted"], h["coverage"]) == (3, 2, 2, 1.0)
+    assert h["by_status"]["DUP"] == 1
+    assert json.loads(st.read_text())["quoted_total"] == 2
+    assert d["rpc_calls"]["eth_call"] > 0 and set(d["rpc_calls"]) <= set(O.ALLOWED_METHODS)
+
+
+def test_rate_limited_skip_counts(tmp_path):
+    rpc = FakeRpc(head=1000)
+    ck = FakeClock()
+    fol = ListFollower([[hooked_rec(1000, c=f"0x{i:040x}") for i in range(1, 60)]])
+    # est cost per signal = 2*(1+1)+4 = 8 ; budget 20 rps, burst 20 ; max wait 0.1 s
+    d = O.run(run_cfg(max_rps=20.0, max_queue_wait_s=0.1), rpc, fol, BYTECODE,
+              {**{f"0x{i:040x}": META[CHEAP] for i in range(1, 60)}, EXP: META[EXP]},
+              tmp_path / "q.gz", tmp_path / "s.json", sleep=ck.sleep, clock=ck, wall=ck, max_loops=1)
+    s = d["by_category"]["HOOKED"]["by_status"]
+    assert s["QUOTED"] + s["RATE_LIMITED"] == 59 and s["RATE_LIMITED"] > 0 and s["QUOTED"] >= 1
+    assert d["rpc_calls_total"] <= 20 + 5                         # burst 20 plus the in-flight tail only
+
+
+def test_stop_file(tmp_path):
+    rpc = FakeRpc()
+    sf = tmp_path / "STOP"
+    sf.write_text("")
+    ck = FakeClock()
+    d = O.run(run_cfg(stop_file=sf), rpc, ListFollower([[hooked_rec(1000)]]), BYTECODE, META,
+              tmp_path / "q.gz", tmp_path / "s.json", sleep=ck.sleep, clock=ck, wall=ck, max_loops=50)
+    assert d["stopped_by"] == "STOP_FILE" and rpc.log == [] and d["quoted_total"] == 0
+
+
+# ---------------------------------------------------------------- pacer: files and lag hysteresis
+def mk_pacer(tmp_path, lag_holder, rpc=None, **kw):
+    ck = FakeClock()
+    rpc = rpc or FakeRpc(head=1000, wall=ck)
+    bucket = O.TokenBucket(150.0, clock=ck, sleep=ck.sleep)
+    cl = O.MeteredClient(rpc, bucket)
+    p = O.Pacer(bucket, cl, 150.0, 20.0, tmp_path / "QUIET", tmp_path / "PAUSE", 2.0, 10.0, clock=ck, wall=ck, **kw)
+    return p, rpc, ck, bucket
+
+
+def test_lag_pause_resume_hysteresis(tmp_path):
+    p, rpc, ck, _ = mk_pacer(tmp_path, None)
+    seq = []
+    for lag in (5, 5, 0.5, 5, 5, 5, 0.5, 0.5, 5, 0.5, 0.5, 0.5):
+        rpc.lag = lag
+        seq.append(p.tick())
+        ck.t += 10.0                                              # one health poll per tick
+    # breaches: 5,5 (2) -> healthy resets -> 5,5,5 (3 consecutive) pauses at index 5
+    assert seq[:5] == ["RUN"] * 5 and seq[5] == "PAUSED_LAG"
+    # healthy 0.5,0.5 (2) is not enough, a breach resets the healthy streak, 3 healthy in a row resume at index 11
+    assert seq[6:11] == ["PAUSED_LAG"] * 5 and seq[11] == "RUN"
+    kinds = [e["kind"] for e in p.events]
+    assert kinds == ["PAUSE_LAG", "RESUME_LAG"] and all(e["ts_utc"].endswith("Z") for e in p.events)
+    assert p.events[0]["lag_s"] == pytest.approx(5.0)
+
+
+def test_lag_threshold_is_strictly_greater(tmp_path):
+    p, rpc, ck, _ = mk_pacer(tmp_path, None)
+    rpc.lag = 2.0                                                 # == pause_lag_s -> healthy
+    for _ in range(5):
+        assert p.tick() == "RUN"
+        ck.t += 10
+    assert p.events == []
+
+
+def test_health_polled_every_10s_only(tmp_path):
+    p, rpc, ck, _ = mk_pacer(tmp_path, None)
+    p.tick()
+    n = len(rpc.log)
+    ck.t += 9.9
+    p.tick()
+    assert len(rpc.log) == n                                      # no new poll inside the interval
+    ck.t += 0.2
+    p.tick()
+    assert len(rpc.log) > n
+    assert {m for m, _ in rpc.log} <= {"eth_blockNumber", "eth_getBlockByNumber"}    # eth_syncing never sent
+
+
+def test_rpc_failure_counts_as_unhealthy(tmp_path):
+    class Dead(FakeRpc):
+        def call(self, method, params):
+            raise RuntimeError("down")
+    p, _, ck, _ = mk_pacer(tmp_path, None, rpc=Dead())
+    out = []
+    for _ in range(3):
+        out.append(p.tick())
+        ck.t += 10
+    assert out == ["RUN", "RUN", "PAUSED_LAG"]
+
+
+def test_quiet_file_changes_rate_and_back(tmp_path):
+    p, rpc, ck, bucket = mk_pacer(tmp_path, None)
+    p.tick()
+    assert bucket.rate == 150.0
+    (tmp_path / "QUIET").write_text("")
+    p.tick()
+    assert bucket.rate == 150.0                                   # file check throttled to once per second
+    ck.t += 1.0
+    assert p.tick() == "RUN" and bucket.rate == 20.0
+    (tmp_path / "QUIET").unlink()
+    ck.t += 1.0
+    p.tick()
+    assert bucket.rate == 150.0
+    assert [e["kind"] for e in p.events] == ["QUIET_ON", "QUIET_OFF"]
+
+
+def test_pause_file_full_pause_and_resume(tmp_path):
+    p, rpc, ck, _ = mk_pacer(tmp_path, None)
+    assert p.tick() == "RUN"
+    (tmp_path / "PAUSE").write_text("")
+    ck.t += 1.0
+    assert p.tick() == "PAUSED_FILE"
+    n = len(rpc.log)
+    ck.t += 20.0
+    assert p.tick() == "PAUSED_FILE" and len(rpc.log) == n        # no health polling while file-paused
+    (tmp_path / "PAUSE").unlink()
+    ck.t += 1.0
+    assert p.tick() == "RUN"
+    assert [e["kind"] for e in p.events] == ["PAUSE_FILE_ON", "PAUSE_FILE_OFF"]
+
+
+def test_paused_counters_and_no_quoting(tmp_path):
+    ck = FakeClock()
+    rpc = FakeRpc(head=1000)
+    st, d, bucket = O.Stats(), O.Deduper(), O.TokenBucket(150, clock=ck, sleep=ck.sleep)
+    q = O.Quoter(O.MeteredClient(rpc, bucket), META, BYTECODE, [30], 100_000, 0, 20, clock=ck)
+    O.process_record(hooked_rec(1000), q, "PAUSED_LAG", bucket, d, st, None, 0.0, 2.0)
+    O.process_record(hooked_rec(1001), q, "PAUSED_FILE", bucket, d, st, None, 0.0, 2.0)
+    O.process_record(hooked_rec(1001), q, "PAUSED_FILE", bucket, d, st, None, 0.0, 2.0)     # dup, not paused-count
+    h = st.status["HOOKED"]
+    assert (h["PAUSED_LAG"], h["PAUSED_FILE"], h["DUP"]) == (1, 1, 1) and rpc.log == []
+
+
+def test_run_pause_file_skips_everything(tmp_path):
+    (tmp_path / "PAUSE").write_text("")
+    ck = FakeClock()
+    rpc = FakeRpc(head=1000, wall=ck)
+    d = O.run(run_cfg(pause_file=tmp_path / "PAUSE"), rpc, ListFollower([[hooked_rec(1000)], []]), BYTECODE, META,
+              tmp_path / "q.gz", tmp_path / "s.json", sleep=ck.sleep, clock=ck, wall=ck, max_loops=2)
+    assert d["by_category"]["HOOKED"]["by_status"]["PAUSED_FILE"] == 1 and rpc.log == []
+    assert [e["kind"] for e in d["pause_resume_events"]] == ["PAUSE_FILE_ON"]
+
+
+# ---------------------------------------------------------------- following decisions
+def append(p, text, mode="a"):
+    with open(p, mode) as f:
+        f.write(text)
+
+
+def test_follower_tails_partial_lines_and_bad_json(tmp_path):
+    p = tmp_path / "decisions.jsonl"
+    append(p, json.dumps({"block": 1}) + "\n", "w")
+    f = O.DecisionFollower(str(p))
+    assert f.poll() == []                                         # tail: existing content skipped
+    append(p, json.dumps({"block": 2}) + "\n" + '{"block": 3')
+    assert f.poll() == [{"block": 2}]                             # partial line held back
+    append(p, '}\nnot json\n' + json.dumps({"block": 4}) + "\n")
+    assert f.poll() == [{"block": 3}, {"block": 4}] and f.bad_lines == 1
+
+
+def test_follower_from_start_and_missing_file(tmp_path):
+    p = tmp_path / "d.jsonl"
+    f = O.DecisionFollower(str(p), from_start=True)
+    assert f.poll() == []                                         # file not there yet
+    append(p, json.dumps({"block": 1}) + "\n", "w")
+    assert f.poll() == [{"block": 1}]
+
+
+def test_follower_glob_switches_to_newest_segment_after_draining(tmp_path):
+    a, b = tmp_path / "census_p3as1" / "eng", tmp_path / "census_p3as2" / "eng"
+    a.mkdir(parents=True)
+    b.mkdir(parents=True)
+    fa, fb = a / "decisions.jsonl", b / "decisions.jsonl"
+    append(fa, json.dumps({"block": 1}) + "\n", "w")
+    os.utime(fa, ns=(10 ** 18, 10 ** 18))
+    f = O.DecisionFollower(str(tmp_path / "census_p3as*" / "eng" / "decisions.jsonl"))
+    assert f.poll() == []
+    append(fa, json.dumps({"block": 2}) + "\n")
+    os.utime(fa, ns=(10 ** 18, 10 ** 18))
+    assert f.poll() == [{"block": 2}]
+    append(fa, json.dumps({"block": 3}) + "\n")                   # written just before the switch: must not be lost
+    os.utime(fa, ns=(10 ** 18, 10 ** 18))
+    append(fb, json.dumps({"block": 10}) + "\n" + json.dumps({"block": 11}) + "\n", "w")
+    os.utime(fb, ns=(2 * 10 ** 18, 2 * 10 ** 18))
+    assert f.poll() == [{"block": 3}, {"block": 10}, {"block": 11}]   # new segment read from its start
+    assert f.switches == 1 and f.path == str(fb)
+    append(fa, json.dumps({"block": 4}) + "\n")                   # old segment no longer followed
+    assert f.poll() == []
+    append(fb, json.dumps({"block": 12}) + "\n")
+    assert f.poll() == [{"block": 12}]
+
+
+# ---------------------------------------------------------------- report section
+def qrow(cat, block, c, e, gross, net, nxt=None, status="QUOTED", cmp=None):
+    return {"status": status, "category": cat, "block": block, "pool_cheap": c, "pool_expensive": e,
+            "gross_usd": gross, "net_usd": net, "still_positive_next_block": nxt, "engine_compare": cmp}
+
+
+def test_onchain_report_section_counts_clusters_and_next_block():
+    P = lambda i: "0x" + format(i, "040x")
+    rows = [
+        qrow("HOOKED", 10, P(1), P(2), 5.0, 3.0, True),
+        qrow("HOOKED", 10, P(1), P(3), 8.0, 6.0, False),     # shares pool 1 with the row above, same block: ONE cluster, max 6
+        qrow("HOOKED", 10, P(7), P(8), 1.0, -1.0, None),      # positive gross, negative net
+        qrow("HOOKED", 11, P(1), P(2), 2.0, 1.5, True),       # other block: own cluster
+        qrow("HOOKED", 11, P(5), P(6), -1.0, -2.0),
+        qrow("NOT_INIT", 10, P(1), P(2), 4.0, 4.0, True),
+        qrow("HOOKED", 12, P(9), P(9), None, None, None, status="ERROR"),
+    ]
+    stats = {"by_category": {"HOOKED": {"unique_eligible": 10, "coverage": 0.5}, "NOT_INIT": {"unique_eligible": 2, "coverage": 0.5}}}
+    sec = R.onchain_quotes_section(rows, stats)
+    h = sec["by_category"]["HOOKED"]
+    assert h["quoted"] == 5 and h["positive_gross"] == 4 and h["positive_net"] == 3
+    assert h["clusters"]["clusters"] == 2 and h["clusters"]["value_sum_usd"] == pytest.approx(7.5)      # 6 + 1.5
+    assert h["clusters"]["p50_usd"] == pytest.approx(3.75)
+    assert h["next_block_known"] == 3 and h["next_block_still_positive_share"] == pytest.approx(2 / 3)
+    assert h["eligible_unique"] == 10 and h["coverage"] == 0.5
+    t = sec["non_control_total"]
+    assert t["quoted"] == 6 and t["clusters"]["clusters"] == 2 and t["clusters"]["value_sum_usd"] == pytest.approx(7.5 + 0.0)
+    # cross-category: block 10 rows all share pool 1 -> one cluster max(3,6,4)=6 ; block 11 -> 1.5
+    assert "理论值" in sec["conclusion"]
+
+
+def cmp_row(e, q):
+    return qrow("CONTROL", 1, "0xa", "0xb", 1.0, 1.0, cmp={"engine_gross_raw": e, "quoter_gross_raw": q})
+
+
+def test_onchain_consistency_ok_and_degraded():
+    rows = [cmp_row(100, 110), cmp_row(-50, -40), cmp_row(200, 200), cmp_row(10, 10)]
+    sec = R.onchain_quotes_section(rows, None)
+    c = sec["control_consistency"]
+    assert c["n_compared"] == 4 and c["sign_agreement"] == 1.0 and not sec["degraded"]
+    # rel diffs: 10/100=.1, 10/50=.2, 0, 0 -> sorted [0,0,.1,.2]; p50 = .05, p90 = .1 + .7*.1 = .17
+    assert c["rel_diff_p50"] == pytest.approx(0.05) and c["rel_diff_p90"] == pytest.approx(0.17)
+    bad = rows + [cmp_row(100, -5)]                               # 4/5 = 80% < 95%
+    sec2 = R.onchain_quotes_section(bad, None)
+    assert sec2["control_consistency"]["sign_agreement"] == pytest.approx(0.8)
+    assert sec2["flags"] == ["ONCHAIN_QUOTER_DISAGREES"] and sec2["degraded"]
+    assert sec2["conclusion"].startswith("[降级: ONCHAIN_QUOTER_DISAGREES]")
+    # exactly 95% passes: 19 agree + 1 disagree
+    ok95 = [cmp_row(100, 100)] * 19 + [cmp_row(100, -1)]
+    assert not R.onchain_quotes_section(ok95, None)["degraded"]
+    # zero engine value is "not positive" on both sides
+    assert R.onchain_quotes_section([cmp_row(0, -3)], None)["control_consistency"]["sign_agreement"] == 1.0
+    # no control data -> no verdict, not degraded
+    none = R.onchain_quotes_section([qrow("HOOKED", 1, "0xa", "0xb", 1, 1)], None)
+    assert none["control_consistency"]["sign_agreement"] is None and not none["degraded"]
+
+
+def test_report_build_with_onchain_file_and_md(tmp_path):
+    dec = tmp_path / "decisions.jsonl"
+    dec.write_text(json.dumps({"block": 1, "logIndex": 0, "applied": True, "pool": "0xa", "signals": []}) + "\n")
+    q = tmp_path / "onchain_quotes.jsonl.gz"
+    with gzip.open(q, "wt") as f:
+        f.write(json.dumps(qrow("HOOKED", 5, "0xa", "0xb", 3.0, 2.0, True)) + "\n")
+    (tmp_path / "onchain_quoter_stats.json").write_text(json.dumps({"by_category": {"HOOKED": {"unique_eligible": 4, "coverage": 0.25}}}))
+    rep = R.build_report(dec, None, None, {}, onchain_quotes=q)
+    assert rep["onchain_quotes"]["by_category"]["HOOKED"]["coverage"] == 0.25
+    assert "## 链上精确报价（旁路）" in R.render_md(rep)
+    assert "onchain_quotes" not in R.build_report(dec, None, None, {})
+    assert R.parse_args(["--decisions", "d", "--out-json", "j", "--out-md", "m", "--onchain-quotes", "q"]).onchain_quotes == Path("q")

@@ -866,6 +866,104 @@ CAVEATS = [
 ]
 
 
+ONCHAIN_AGREE_MIN = 0.95
+
+
+def load_onchain_quotes(path: Path) -> List[Dict[str, Any]]:
+    rows = []
+    op = gzip.open if str(path).endswith(".gz") else open
+    with op(path, "rt", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                rows.append(json.loads(line))
+    return rows
+
+
+def _onchain_clusters(rows: List[Dict[str, Any]]) -> List[float]:
+    """Positive-net rows of the same block that share a pool are ONE dislocation: value = MAX net of the group."""
+    by_block: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        if r.get("net_usd") is not None and r["net_usd"] > 0:
+            by_block[r["block"]].append(r)
+    vals: List[float] = []
+    for _b, rs in by_block.items():
+        edges = []
+        owner: Dict[str, int] = {}
+        for i, r in enumerate(rs):
+            for p in (r["pool_cheap"], r["pool_expensive"]):
+                if p in owner:
+                    edges.append((owner[p], i))
+                else:
+                    owner[p] = i
+        for g in _uf_groups(len(rs), edges):
+            vals.append(max(rs[i]["net_usd"] for i in g))
+    return vals
+
+
+def _val_stats(vals: List[float]) -> Dict[str, Any]:
+    return {"clusters": len(vals), "value_sum_usd": sum(vals), "p50_usd": compute_linear_percentile(vals, 50),
+            "p90_usd": compute_linear_percentile(vals, 90)}
+
+
+def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Section "链上精确报价（旁路）": all amounts THEORETICAL (eth_call round trip, not extrapolated)."""
+    quoted = [r for r in rows if r.get("status") == "QUOTED"]
+    cats: Dict[str, Any] = {}
+    names = sorted({r.get("category") for r in rows if r.get("category")} |
+                   set(((stats or {}).get("by_category") or {}).keys()))
+    for c in names:
+        rc = [r for r in quoted if r.get("category") == c]
+        st = ((stats or {}).get("by_category") or {}).get(c) or {}
+        pos_g = [r for r in rc if r.get("gross_usd") is not None and r["gross_usd"] > 0]
+        pos_n = [r for r in rc if r.get("net_usd") is not None and r["net_usd"] > 0]
+        known = [r for r in pos_g if r.get("still_positive_next_block") is not None]
+        cats[c] = {"quoted": len(rc), "eligible_unique": st.get("unique_eligible"), "coverage": st.get("coverage"),
+                   "positive_gross": len(pos_g), "positive_net": len(pos_n), "clusters": _val_stats(_onchain_clusters(rc)),
+                   "next_block_known": len(known),
+                   "next_block_still_positive_share": (sum(1 for r in known if r["still_positive_next_block"]) / len(known)) if known else None}
+    non_ctl = [r for r in quoted if r.get("category") != CONTROL_NAME]
+    pos_all = [r for r in non_ctl if r.get("gross_usd") is not None and r["gross_usd"] > 0]
+    known_all = [r for r in pos_all if r.get("still_positive_next_block") is not None]
+    ctl = [r for r in quoted if r.get("category") == CONTROL_NAME and isinstance(r.get("engine_compare"), dict)]
+    rels, agree, n_cmp = [], 0, 0
+    for r in ctl:
+        ec = r["engine_compare"]
+        e, q = ec.get("engine_gross_raw"), ec.get("quoter_gross_raw")
+        if e is None or q is None:
+            continue
+        n_cmp += 1
+        rels.append(abs(q - e) / max(abs(e), 1))
+        agree += 1 if ((q > 0) == (e > 0)) else 0
+    rate = (agree / n_cmp) if n_cmp else None
+    flags = []
+    if rate is not None and rate < ONCHAIN_AGREE_MIN:
+        flags.append("ONCHAIN_QUOTER_DISAGREES")
+    cons = {"n_compared": n_cmp, "degenerate": n_cmp < DEGENERATE_N, "sign_agreement": rate,
+            "rel_diff_p50": compute_linear_percentile(rels, 50), "rel_diff_p90": compute_linear_percentile(rels, 90),
+            "threshold": ONCHAIN_AGREE_MIN,
+            "note": "对照组：同一 amount_in 上链上 gross（原始单位）对引擎 expected_gross_profit；符号一致=同为>0或同为<=0；"
+                    "报价币两可（如 WETH/USDG 对）的信号不参与"}
+    sec = {"available": True, "flags": flags, "degraded": bool(flags), "by_category": cats,
+           "non_control_total": {"quoted": len(non_ctl), "positive_gross": len(pos_all),
+                                 "clusters": _val_stats(_onchain_clusters(non_ctl)),
+                                 "next_block_known": len(known_all),
+                                 "next_block_still_positive_share": (sum(1 for r in known_all if r["still_positive_next_block"]) / len(known_all)) if known_all else None},
+           "control_consistency": cons, "stats": stats,
+           "caveat": "全部为理论值（eth_call 精确往返，hook 在 eth_call 内真实执行；hook 额外 gas 未建模时净利偏高）；"
+                     "块末仍开=下一块重报同 size 的近似；仅采集窗口内，不外推。"}
+    prefix = "[降级: ONCHAIN_QUOTER_DISAGREES] " if flags else ""
+    tot = sec["non_control_total"]
+    sec["conclusion"] = (
+        f"{prefix}非对照类别共被报价 {tot['quoted']} 条，毛利>0 {tot['positive_gross']} 条；按(池,块)去重后簇 {tot['clusters']['clusters']} 个，"
+        f"净利簇值合计 {tot['clusters']['value_sum_usd']:.6g} USD（理论值）；对照一致性 n={n_cmp}，符号一致率 "
+        f"{('%.1f%%' % (rate * 100)) if rate is not None else 'n/a'}。")
+    return sec
+
+
+CONTROL_NAME = "CONTROL"
+
+
 def _degrade(rep: Dict[str, Any]) -> None:
     """Every auto-generated headline sentence gets a degradation prefix naming the active report flags."""
     fl = rep.get("report_flags") or []
@@ -883,7 +981,8 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
                  watchlist: Optional[Dict[str, Any]] = None, live_min_pool_usd_volume: float = 1000.0,
                  pool_verdicts: Optional[Dict[str, str]] = None, shards_dir: Optional[Path] = None,
                  exclude_pools: Optional[Dict[str, str]] = None, bucket_seconds: float = 3600.0,
-                 txmeta: Optional[Dict[str, Dict[str, Any]]] = None, eth_usd: Optional[float] = None) -> Dict[str, Any]:
+                 txmeta: Optional[Dict[str, Dict[str, Any]]] = None, eth_usd: Optional[float] = None,
+                 onchain_quotes: Optional[Path] = None, onchain_stats: Optional[Path] = None) -> Dict[str, Any]:
     attr_flags = list(((attr or {}).get("summary") or {}).get("flags") or [])
     eps, cov, flags, shard_ranges, gaps = load_episodes(decisions, shards_dir, warn=warn)
     if "ATTRIBUTION_LOW_COVERAGE" in attr_flags:
@@ -1027,6 +1126,13 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         "state_gate_scope_note": "闸门比对 reserves / sqrtPriceX96 / tick / liquidity；tick 表未比对。",
         "_episodes": eps,
     }
+    if onchain_quotes:
+        ost = None
+        sp = onchain_stats or Path(onchain_quotes).with_name("onchain_quoter_stats.json")
+        if Path(sp).exists():
+            with open(sp, "r", encoding="utf-8") as f:
+                ost = json.load(f)
+        rep["onchain_quotes"] = onchain_quotes_section(load_onchain_quotes(onchain_quotes), ost)
     _degrade(rep)
     return rep
 
@@ -1123,6 +1229,17 @@ def render_md(r: Dict[str, Any]) -> str:
     for t in ub.get("top20_registry_factories", []):
         L.append(f"- factory {t['factory']}: 日志 {t['logs']}，不同池 {t['distinct_pools']}")
     L += [f"- skip_reason 计数 {c['skip_reason_counts']}", "", r["no_extrapolation"]]
+    oq = r.get("onchain_quotes")
+    if oq:
+        L += ["", "## 链上精确报价（旁路）", oq["conclusion"], f"- {oq['caveat']}"]
+        for k, v in oq["by_category"].items():
+            cv = v["clusters"]
+            L.append(f"- {k}: 被报价 {v['quoted']}，合格(去重) {v['eligible_unique']}，覆盖率 {_f(v['coverage'])}；毛利>0 {v['positive_gross']}，净利>0 {v['positive_net']}；"
+                     f"簇 {cv['clusters']} 个，合计 {cv['value_sum_usd']:.6g} / p50 {_f(cv['p50_usd'])} / p90 {_f(cv['p90_usd'])} USD（理论值）；"
+                     f"下一块仍为正占比 {_f(v['next_block_still_positive_share'])}（已知 {v['next_block_known']}）")
+        cc = oq["control_consistency"]
+        L.append(f"- 对照一致性: n={cc['n_compared']}{' DEGENERATE' if cc['degenerate'] else ''}，符号一致率 {_f(cc['sign_agreement'])}（阈值 {cc['threshold']}），"
+                 f"相对差 p50 {_f(cc['rel_diff_p50'])} p90 {_f(cc['rel_diff_p90'])}；标记 {oq['flags']}")
     return "\n".join(L) + "\n"
 
 
@@ -1144,6 +1261,8 @@ def parse_args(argv=None):
     p.add_argument("--live-min-pool-usd-volume", type=float, default=1000.0)
     p.add_argument("--registry", type=Path, default=None, help="pool_registry.json for unknown_pool classification")
     p.add_argument("--final-state", type=Path, default=None, help="for pool venue/factory lookup")
+    p.add_argument("--onchain-quotes", type=Path, default=None, help="onchain_quotes.jsonl.gz from tools.chain_census.onchain_quoter")
+    p.add_argument("--onchain-stats", type=Path, default=None, help="onchain_quoter_stats.json (default: next to --onchain-quotes)")
     p.add_argument("--out-json", type=Path, required=True)
     p.add_argument("--out-md", type=Path, required=True)
     return p.parse_args(argv)
@@ -1161,7 +1280,8 @@ def main(argv=None) -> int:
                        watchlist=load_watchlist_volumes(a.watchlist), live_min_pool_usd_volume=a.live_min_pool_usd_volume,
                        pool_verdicts=load_pool_verdicts(gp), shards_dir=a.shards_dir,
                        exclude_pools=load_exclude_pools(a.exclude_pools, a.prior_gate_pools), bucket_seconds=a.bucket_seconds,
-                       txmeta=(load_txmeta(a.txmeta) if a.txmeta else None), eth_usd=a.eth_usd)
+                       txmeta=(load_txmeta(a.txmeta) if a.txmeta else None), eth_usd=a.eth_usd,
+                       onchain_quotes=a.onchain_quotes, onchain_stats=a.onchain_stats)
     rep["inputs_sha256"] = {str(p): sha256_file(p) for p in
                             (a.decisions, a.gate_result, gp, a.attribution, a.txmeta, a.final_state, a.engine_metrics, a.pool_whitelist, a.registry, a.watchlist, a.exclude_pools, *a.prior_gate_pools) if p}
     a.out_json.parent.mkdir(parents=True, exist_ok=True)

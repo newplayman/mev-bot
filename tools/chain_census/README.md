@@ -119,3 +119,14 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shard
 ## r3m 增补
 - 同主体证据分两档：**头条**只认同一 `tx.from`（真正的发起者）≥ `--sink-min-repeats`（默认 3）笔 → `CONFIRMED_SINK`；**次要**：同一 `tx.to` ≥3 次，且该 `tx.to` 在窗口内把 ≥80%（按 tx 数）的 sink 候选利润都送给同一个 sink（专用车队合约，非公共路由）→ `CONFIRMED_SINK_CONTRACT`（单列，不进任何确认合计）；都不满足 → UNCONFIRMED（`SINK_NO_ENTITY_EVIDENCE`）。实例：0x28c3c789 从 10 笔 tx.to=0x62fc8082、10 个不同 tx.from 的交易收款 → 仅次要档。`summary.sink_entity_evidence` 另给 `per_contract`（候选笔数、集中度）。
 - report 瀑布新增：`comparable_denominator`（2 腿·非 hook·腿池全在 watchlist = 类 4+5+6 的对手净额，作为可比分母）、`matched_to_our_block_end_episodes`（仅类 4）、`concentration_all_confirmed` / `concentration_hooked_confirmed`（Top1/3/5 笔占比与 Top3 发起者 tx.from 占比；每笔取净额，gas 未知取毛利）、`listed_separately_not_in_totals`（CONFIRMED_SINK_CONTRACT / UNWRAPPED_NATIVE / UNCONFIRMED / AMBIGUOUS / MAGNITUDE_MISMATCH / UNKNOWN* 的笔数与金额，不计入确认合计）。所有对手合计（头条、瀑布、实际 vs 理论、簇级）均只含 CONFIRMED + CONFIRMED_SINK。
+
+## 链上精确报价旁路（onchain_quoter，步骤 2）
+对引擎估不了价的信号（hooked V4 / 窗口未初始化 / 费率未验证 / 搜索撞上限）在节点上用 `eth_call` + state override 注入 `contracts/UniversalOpportunityQuoter.sol`（地址 0x…4663）做**精确两腿往返**（`quoteLeg`：cheap 池用计价币买入、expensive 池卖出，引擎方向；不用 `quoteRoundtripUniversal` 因其只返回两个方向里最优者）。hook 在 eth_call 里真实执行。只读：仅 eth_call / eth_blockNumber / eth_getBlockByNumber（白名单，其它方法直接拒绝）。
+- 字节码：`--quoter-bytecode-file`（预编译 runtime hex）或 `RH_BYTECODE_DIR/UniversalOpportunityQuoter.bin-runtime.hex`（与 radar_full_scanner 同机制），都没有才回退 solc（节点无 solc 时必须预先提供）。
+- 限速/保护：`--max-rps`（默认 150，所有方法合计，令牌桶）；`--quiet-file`（存在则降到 `--quiet-rps` 默认 20）；`--pause-file`（存在则全停）；每 10 s 轮询 head 滞后（复用 health_watch.sample/is_breach），> `--pause-lag-s`（2.0）连续 3 次自动暂停，连续 3 次健康恢复，事件含时间戳写入 stats；`--stop-file` 结束。
+- 对照组：`--control-sample-pct`（默认 2）抽 estimate.ok 信号，在引擎同一 amount_in 上对比 gross；report 的 `--onchain-quotes` 节给出一致性，符号一致率 < 95% 整节标 `ONCHAIN_QUOTER_DISAGREES`。金额全为理论值。
+- hook 额外 gas 未建模（`--hook-gas-extra` 默认 0，行内 `hook_gas_not_modeled`）。
+
+```bash
+python3 -m tools.chain_census.onchain_quoter --follow-glob '/data/census_p3as*/eng/decisions.jsonl' --watchlist /data/census_work/watchlist.json --registry /data/census_work/pool_registry.json --rpc http://127.0.0.1:8547 --out /data/census_work/onchain/onchain_quotes.jsonl.gz --stop-file /data/census_work/STOP_ONCHAIN
+```
