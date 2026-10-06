@@ -13,7 +13,7 @@ use rh_ctl::Clock;
 use rh_sender::mock_server::MockTlsServer;
 use rh_sender::types::{LiveKeys, Mode as SenderMode};
 use rh_sender::{Sender, SenderConfig};
-use rh_signer::key::load_key_file;
+use rh_signer::key::load_key_file_with_expected_address;
 use rh_signer::signer::ExecutorSigner;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -23,6 +23,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+pub const TEST_SIGNER_ADDRESS: &str = "0xeBbd172E9608706716E174b32C7DEeCa5aa6cD2C";
 pub const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
 pub const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
 
@@ -53,7 +54,7 @@ pub fn create_test_signer() -> ExecutorSigner {
     }
     std::fs::set_permissions(&key_file, std::fs::Permissions::from_mode(0o600)).unwrap();
 
-    let key = load_key_file(&key_file).expect("valid test key");
+    let key = load_key_file_with_expected_address(&key_file, TEST_SIGNER_ADDRESS).expect("valid test key");
 
     let allowed_tokens = vec![
         "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(), // WETH
@@ -88,6 +89,7 @@ pub fn create_test_signer() -> ExecutorSigner {
 
     ExecutorSigner::new(
         key,
+        TEST_SIGNER_ADDRESS,
         EXECUTOR_ADDRESS,
         &allowed_tokens,
         &allowed_pools,

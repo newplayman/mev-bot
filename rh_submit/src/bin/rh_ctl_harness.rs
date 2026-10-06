@@ -25,7 +25,7 @@ use rh_sender::mock_server::MockTlsServer;
 #[cfg(feature = "test-mock")]
 use rh_sender::{LiveKeys, SenderConfig};
 use rh_sender::Sender;
-use rh_signer::key::load_key_file;
+use rh_signer::key::load_key_file_with_expected_address;
 use rh_signer::signer::ExecutorSigner;
 #[cfg(feature = "test-mock")]
 use rh_submit::mock_rpc::{MockReadRpcServer, MockReceiptRecord};
@@ -44,6 +44,7 @@ use std::time::{Duration, Instant};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const DEFAULT_MOCK_RPC_ADDR: &str = "127.0.0.1:18547";
+const TEST_SIGNER_ADDRESS: &str = "0xeBbd172E9608706716E174b32C7DEeCa5aa6cD2C";
 const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
 const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
 
@@ -413,7 +414,8 @@ fn create_test_golden_signer() -> Result<ExecutorSigner, String> {
         .map_err(|e| format!("chmod key file: {}", e))?;
 
     let redacted_key =
-        load_key_file(&key_file).map_err(|e| format!("load test key file: {}", e))?;
+        load_key_file_with_expected_address(&key_file, TEST_SIGNER_ADDRESS)
+            .map_err(|e| format!("load test key file: {}", e))?;
 
     let allowed_tokens = vec![
         "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(), // WETH
@@ -447,6 +449,7 @@ fn create_test_golden_signer() -> Result<ExecutorSigner, String> {
 
     ExecutorSigner::new(
         redacted_key,
+        TEST_SIGNER_ADDRESS,
         EXECUTOR_ADDRESS,
         &allowed_tokens,
         &allowed_pools,
