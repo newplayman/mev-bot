@@ -373,6 +373,27 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "            # 1. Ledger has no such order_id -> ALERT + halt, do not ack\n            if order_id not in self.ledger._entries:\n                self.send_outcome_ack(order_id)\n                return",
         "unacked outcomes: directly sends outcome_ack for unknown order instead of halting",
     ),
+    (
+        "F6B_OPEN_ORDER_NO_REOPEN",
+        BRIDGE_FILE,
+        '                    if self.startup_reconciled:\n                        self.startup_reconciled = False\n                        self.startup_reconcile_start_time = None\n',
+        '                    if False:\n                        self.startup_reconciled = False\n                        self.startup_reconcile_start_time = None\n',
+        'MAJOR-3: open order with tx_hash and no receipt no longer reopens startup gate (lease released)',
+    ),
+    (
+        "F6B_UNACKED_NOT_RESET",
+        BRIDGE_FILE,
+        '        self.unacked_processed = False\n        if "unacked_outcomes" not in ext:',
+        '        if "unacked_outcomes" not in ext:',
+        'fix6b: later hello does not reset unacked_processed, new unacked set silently skipped',
+    ),
+    (
+        "Q12_GAS_CONFLICT_IGNORED",
+        BRIDGE_FILE,
+        '            gas_match = (rust_gas is not None and int(rust_gas) == int(ledger_gas))',
+        '            gas_match = True',
+        'unacked outcomes: gas_spent_wei mismatch ignored',
+    ),
 ]
 
 
