@@ -541,3 +541,95 @@ fn test_corpus_recv_wall_bits_round_trip_bit_exact() {
         "decoded.recv_wall bit pattern must be identical to original"
     );
 }
+
+/// New-format recording header, job IDs, and receive-clock precision survive a live-style write
+/// and replay-side read. The receive timestamp is placed 601 seconds after startup without
+/// sleeping, so callers can use it to exercise fee-age boundaries deterministically.
+#[test]
+fn test_new_format_live_recording_clock_and_job_id_round_trip() {
+    use rh_replay::config::{Config, RunConfig};
+    use rh_replay::rpc::TapeRpc;
+    use serde_json::json;
+    use std::fs::File;
+    use std::io::Write;
+
+    let dir = tempdir().unwrap();
+    let startup_ns = 2_000_000_000u64;
+    let recv_ns = startup_ns + 601_000_000_000;
+    let corpus_path = dir.path().join("corpus.jsonl.gz");
+    let wall_bits = 0x41D9_6258_F108_A650u64;
+    let log = NodeFullLog {
+        recv_ns,
+        parsed_ns: recv_ns + 500,
+        block: 100,
+        tx_hash: [0x42; 32],
+        tx_index: 0,
+        log_index: 1,
+        address: [0xbb; 20],
+        topic0: [0x7a; 32],
+        removed: false,
+        data_len: 0,
+        topics: vec![[0x7a; 32]],
+        data: vec![],
+        block_hash: None,
+    };
+    let mut writer = CorpusWriter::from_path_with_startup(
+        &corpus_path,
+        Some("http://127.0.0.1:8547"),
+        Some(100),
+        Some(startup_ns),
+    )
+    .unwrap();
+    writer
+        .write_log_with_wall(&log, Some(f64::from_bits(wall_bits)))
+        .unwrap();
+    writer.finish().unwrap();
+
+    let meta = rh_replay::loader::read_corpus_meta(&corpus_path)
+        .unwrap()
+        .unwrap();
+    assert_eq!(meta.startup_mono_ns, Some(startup_ns));
+    let mut reader = CorpusReader::new(open_reader(&corpus_path).unwrap());
+    let raw = reader.next_log().unwrap().unwrap();
+    let decoded = raw.decode().unwrap();
+    assert_eq!(decoded.recv_ns, Some(recv_ns));
+    assert_eq!(decoded.recv_wall.map(f64::to_bits), Some(wall_bits));
+    assert_eq!(recv_ns - meta.startup_mono_ns.unwrap(), 601_000_000_000);
+
+    // Model a producer whose decimal serialization rounded one ULP while preserving the
+    // authoritative bit field. Replay must prefer `_recv_wall_bits` over `_recv_wall`.
+    let mut lines = open_reader(&corpus_path).unwrap().lines();
+    let _meta_line = lines.next().unwrap().unwrap();
+    let mut log_json: serde_json::Value =
+        serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+    log_json["_recv_wall"] = json!(f64::from_bits(wall_bits + 1));
+    let raw: rh_replay::types::RawLog = serde_json::from_value(log_json).unwrap();
+    assert_eq!(raw.decode().unwrap().recv_wall.map(f64::to_bits), Some(wall_bits));
+
+    let cfg = Config {
+        corpus: corpus_path,
+        out: dir.path().to_path_buf(),
+        ..Default::default()
+    };
+    RunConfig::from_config(&cfg).write_to_dir(dir.path()).unwrap();
+    assert!(dir.path().join("run_config.json").is_file());
+
+    let tape_path = dir.path().join("tape.jsonl");
+    let mut tape_file = File::create(&tape_path).unwrap();
+    writeln!(tape_file, "{}", json!({
+        "id": 41,
+        "seq": 1,
+        "method": "eth_gasPrice",
+        "params": [],
+        "result": "0x1234"
+    }))
+    .unwrap();
+    let mut tape = TapeRpc::from_file(&tape_path).unwrap();
+    tape.set_call_id(Some(41));
+    assert_eq!(
+        tape.call_raw("eth_gasPrice", &[]).unwrap().0.as_deref(),
+        Some("0x1234")
+    );
+    assert_eq!(tape.fallback_count, 0);
+    assert!(tape.tape_has_ids());
+}
