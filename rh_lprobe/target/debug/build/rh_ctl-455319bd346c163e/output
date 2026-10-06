@@ -1,0 +1,5 @@
+cargo:rerun-if-changed=build.rs
+cargo:rerun-if-changed=build_common.rs
+cargo:rustc-env=RH_BUILD_PROFILE=debug
+cargo:rustc-env=RH_BUILD_OPT_LEVEL=0
+cargo:rerun-if-env-changed=RH_ALLOW_PERF_TEST_BUILD

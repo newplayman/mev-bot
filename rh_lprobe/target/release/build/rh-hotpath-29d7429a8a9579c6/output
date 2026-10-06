@@ -1,0 +1,2 @@
+cargo:rerun-if-changed=../.git/HEAD
+cargo:rustc-env=GIT_COMMIT=35e77103d62cfafcbf2c760e8acb1ca9707106c0
