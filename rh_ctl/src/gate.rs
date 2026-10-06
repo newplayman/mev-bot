@@ -496,7 +496,18 @@ impl Gate {
         };
 
         // 1. Presend journal durable append (fdatasync) BEFORE send can proceed
-        let journal_seq = self.journal.append_intent(&order_sent)?;
+        // M2: any failure (incl. fdatasync) returns BEFORE lease debit / nonce advance / tracker /
+        // funds ring / order_sent push. An I/O failure means durability can no longer be trusted
+        // (fsync errors may be reported only once), so the gate latches halted (fail-closed).
+        let journal_seq = match self.journal.append_intent(&order_sent) {
+            Ok(js) => js,
+            Err(e) => {
+                if matches!(e, CtlError::Io(_)) {
+                    self.halt(&format!("JOURNAL_SYNC_FAILED: {}", e));
+                }
+                return Err(e);
+            }
+        };
         order_sent.journal_seq = journal_seq;
 
         // 2. Debit lease locally

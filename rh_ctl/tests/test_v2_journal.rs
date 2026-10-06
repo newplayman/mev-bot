@@ -177,6 +177,56 @@ fn test_mixed_v1_and_v2_journal_recovery() {
     }
 }
 
+/// Writes one legacy v1 JSON record (24-byte header + payload) at the end of `file`.
+fn write_v1_record(file: &mut std::fs::File, record_type: u8, payload: &[u8]) {
+    let mut payload_hasher = crc32fast::Hasher::new();
+    payload_hasher.update(payload);
+    let payload_crc = payload_hasher.finalize();
+    let mut header = [0u8; 24];
+    header[0..4].copy_from_slice(&MAGIC);
+    header[4] = VERSION_V1;
+    header[5] = record_type;
+    header[8..12].copy_from_slice(&(payload.len() as u32).to_le_bytes());
+    header[12..16].copy_from_slice(&payload_crc.to_le_bytes());
+    let mut header_hasher = crc32fast::Hasher::new();
+    header_hasher.update(&header[0..16]);
+    header[16..20].copy_from_slice(&header_hasher.finalize().to_le_bytes());
+    file.write_all(&header).unwrap();
+    file.write_all(payload).unwrap();
+}
+
+/// M2: an UNFINISHED v1 intent must be reported as open by recovery (a recovery that ignores
+/// v1 intents would silently lose a possibly-sent order). A completed v1 intent must not be.
+#[test]
+fn test_m2_v1_unfinished_intent_reported_open_and_finished_not() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("v1_unfinished.bin");
+    {
+        let mut file = OpenOptions::new()
+            .read(true).write(true).create(true).truncate(true).mode(0o600)
+            .open(&j_path).unwrap();
+        let open_order = make_dummy_order("v1-unfinished", 1, 70);
+        let done_order = make_dummy_order("v1-finished", 2, 71);
+        write_v1_record(&mut file, 1, &serde_json::to_vec(&open_order).unwrap());
+        write_v1_record(&mut file, 1, &serde_json::to_vec(&done_order).unwrap());
+        let outcome = serde_json::json!({"order_id": "v1-finished", "result": "success", "gas_spent_wei": 5u64});
+        write_v1_record(&mut file, 2, &serde_json::to_vec(&outcome).unwrap());
+        file.sync_all().unwrap();
+    }
+    let options = JournalOptions {
+        capacity: 64 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 10,
+    };
+    let journal = PresendJournal::open_with_options(&j_path, options).expect("open v1 journal");
+    let open_orders = journal.recover_open_orders().expect("recover");
+    let ids: Vec<&str> = open_orders.iter().map(|o| o.order_id.as_str()).collect();
+    assert_eq!(ids, vec!["v1-unfinished"], "only the unfinished v1 intent is open, got {:?}", ids);
+    assert_eq!(open_orders[0].nonce, 70);
+    assert_eq!(open_orders[0].tx_hash, format!("0x{:064x}", 70));
+}
+
 #[test]
 fn test_torn_tail_and_crc_corruption_recovery() {
     let td = SecureTestDir::new();

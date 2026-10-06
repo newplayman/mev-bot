@@ -9,6 +9,8 @@ use std::os::unix::fs::{FileExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{sync_channel, SyncSender};
 use std::sync::{Arc, Mutex};
+#[cfg(any(test, feature = "test-helpers"))]
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering as AtomicOrdering};
 use std::thread::JoinHandle;
 
 pub const MAGIC: [u8; 4] = *b"RHPJ";
@@ -103,6 +105,8 @@ pub struct PresendJournal {
     inner: Arc<Mutex<JournalInner>>,
     extender_tx: Option<SyncSender<ExtenderMsg>>,
     _extender_handle: Option<JoinHandle<()>>,
+    #[cfg(any(test, feature = "test-helpers"))]
+    fault: Arc<SyncFaultHook>,
 }
 
 impl std::fmt::Debug for PresendJournal {
@@ -121,8 +125,21 @@ impl Drop for PresendJournal {
     }
 }
 
+/// M2 (v0.4 review): fault-injection hook for the journal's data sync.
+/// Compiled ONLY under `cfg(test)` / feature `test-helpers` (never in a plain release build).
+#[cfg(any(test, feature = "test-helpers"))]
+#[derive(Debug, Default)]
+pub struct SyncFaultHook {
+    /// When true, every `sync_data` issued by an append fails with an injected io::Error.
+    pub fail_sync: AtomicBool,
+    /// Number of `sync_data` calls that were actually issued to the file (successful or not).
+    pub sync_calls: AtomicU64,
+}
+
 #[derive(Debug)]
 struct JournalInner {
+    #[cfg(any(test, feature = "test-helpers"))]
+    fault: Arc<SyncFaultHook>,
     path: PathBuf,
     file: File,
     write_pos: u64,
@@ -218,6 +235,8 @@ impl PresendJournal {
 
         let mut inner = JournalInner {
             path: path.to_path_buf(),
+            #[cfg(any(test, feature = "test-helpers"))]
+            fault: Arc::new(SyncFaultHook::default()),
             file,
             write_pos: 0,
             current_capacity,
@@ -225,6 +244,8 @@ impl PresendJournal {
             use_odsync: options.use_odsync,
             low_water_mark_bytes,
         };
+        #[cfg(any(test, feature = "test-helpers"))]
+        let fault = inner.fault.clone();
 
         // Scan the file, establish write_pos and repair torn tails
         let _ = inner.scan_and_recover(false)?;
@@ -286,7 +307,15 @@ impl PresendJournal {
             inner: inner_arc,
             extender_tx,
             _extender_handle: extender_handle,
+            #[cfg(any(test, feature = "test-helpers"))]
+            fault,
         })
+    }
+
+    /// Test-only: shared fault-injection hook for the data sync (see `SyncFaultHook`).
+    #[cfg(any(test, feature = "test-helpers"))]
+    pub fn sync_fault_hook(&self) -> Arc<SyncFaultHook> {
+        self.fault.clone()
     }
 
     /// Recovers uncompleted intents on startup for `hello.open_orders`.
@@ -382,6 +411,20 @@ fn prezero_file(file: &File, from_len: u64, target_capacity: u64) -> Result<(), 
 }
 
 impl JournalInner {
+    /// The single place that issues the journal `fdatasync` on the append paths.
+    /// Under `cfg(test)` / `test-helpers` it consults the fault-injection hook and counts calls.
+    #[inline]
+    fn sync_data_checked(&self) -> std::io::Result<()> {
+        #[cfg(any(test, feature = "test-helpers"))]
+        {
+            self.fault.sync_calls.fetch_add(1, AtomicOrdering::SeqCst);
+            if self.fault.fail_sync.load(AtomicOrdering::SeqCst) {
+                return Err(std::io::Error::other("injected journal sync_data failure"));
+            }
+        }
+        self.file.sync_data()
+    }
+
     /// Formats and writes fixed-layout binary intent record (v2) with zero heap allocation.
     /// Single pwrite at slot offset + single fdatasync (or O_DSYNC).
     /// Hot path NEVER grows file: if remaining slots < 1, returns RefusalReason::JournalFull equivalent.
@@ -444,9 +487,14 @@ impl JournalInner {
         // Single pwrite at slot offset
         self.file.write_all_at(&slot_buf, self.write_pos)?;
 
-        // Single fdatasync (skipped if O_DSYNC mode)
+        // Single fdatasync (skipped if O_DSYNC mode). A failure here MUST propagate: the
+        // intent is not durable, the position/seq do not advance, and the caller never sends.
         if !self.use_odsync {
-            self.file.sync_data()?;
+            if let Err(e) = self.sync_data_checked() {
+                // Best effort: do not leave a CRC-valid, non-durable intent in the slot.
+                let _ = self.file.write_all_at(&[0u8; INTENT_V2_SLOT_SIZE], self.write_pos);
+                return Err(e.into());
+            }
         }
 
         self.write_pos += slot_size;
@@ -487,7 +535,7 @@ impl JournalInner {
         self.file.write_all_at(payload, self.write_pos + V1_HEADER_LEN as u64)?;
 
         if !self.use_odsync {
-            self.file.sync_data()?;
+            self.sync_data_checked()?;
         }
 
         self.write_pos += total_bytes;

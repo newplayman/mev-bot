@@ -72,6 +72,10 @@ name = "test_harness_h1_paths"
 required-features = ["test-mock"]
 
 [[test]]
+name = "test_m2_journal_sync_fault"
+required-features = ["test-mock"]
+
+[[test]]
 name = "test_kill9_recovery"
 required-features = ["test-mock"]
 
