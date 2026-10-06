@@ -39,6 +39,7 @@ fn sent(id: &str, nonce: u64) -> OrderSent {
         head_block_at_send: 1,
         journal_seq: 0,
         t_int_ns: 0,
+        classification: None,
     }
 }
 

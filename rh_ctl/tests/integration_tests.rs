@@ -1612,6 +1612,7 @@ fn dummy_open_order(id: &str, nonce: u64) -> OrderSent {
         head_block_at_send: 10,
         journal_seq: 1,
         t_int_ns: 500,
+        classification: None,
     }
 }
 
