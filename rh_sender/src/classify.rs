@@ -1,6 +1,6 @@
 //! Response and receipt classification logic matching live_submitter and ArbExecutorV2.
 
-use crate::types::{ReceiptOutcome, ResponseClassification};
+use crate::types::{KeepAliveClassification, ReceiptOutcome, ResponseClassification};
 use serde_json::Value;
 
 /// Topic0 for event ArbSkipped(uint8 guardIndex, uint256 observed) from ArbExecutorV2.
@@ -235,6 +235,83 @@ pub fn classify_receipt(receipt: &Value) -> Result<ReceiptOutcome, String> {
     })
 }
 
+/// Expected Robinhood Chain chainId in hex format.
+pub const EXPECTED_CHAIN_ID_HEX: &str = "0x1237";
+/// Expected Robinhood Chain chainId in decimal format (4663).
+pub const EXPECTED_CHAIN_ID_NUM: u64 = 4663;
+
+/// Classifies a keep-alive JSON-RPC response from the sequencer.
+///
+/// Categorizes responses into:
+/// - `KeepAliveClassification::Ok(result)`: HTTP 200 with matching Robinhood chain ID (0x1237 / 4663)
+/// - `KeepAliveClassification::MethodNotFound`: HTTP 200 with JSON-RPC error code -32601
+/// - `KeepAliveClassification::OtherJsonRpcError(code)`: HTTP 200 with other JSON-RPC error codes
+/// - `KeepAliveClassification::HttpError(status)`: HTTP status code != 200
+/// - `KeepAliveClassification::Garbage`: malformed JSON, missing required fields, or chainId mismatch
+pub fn classify_keep_alive_response(http_status: u16, body: &str) -> KeepAliveClassification {
+    if http_status != 200 {
+        return KeepAliveClassification::HttpError(http_status);
+    }
+    let parsed: Value = match serde_json::from_str(body) {
+        Ok(v) => v,
+        Err(_) => return KeepAliveClassification::Garbage,
+    };
+    let map = match parsed.as_object() {
+        Some(m) => m,
+        None => return KeepAliveClassification::Garbage,
+    };
+
+    if let Some(err_val) = map.get("error")
+        && !err_val.is_null()
+    {
+        if let Some(err_obj) = err_val.as_object()
+            && let Some(code_val) = err_obj.get("code").and_then(|c| c.as_i64())
+        {
+            return match code_val {
+                -32601 => KeepAliveClassification::MethodNotFound,
+                other => KeepAliveClassification::OtherJsonRpcError(other),
+            };
+        }
+        return KeepAliveClassification::Garbage;
+    }
+
+    if let Some(res_val) = map.get("result") {
+        let chain_id_valid = match res_val {
+            Value::String(s) => {
+                let clean = s.trim();
+                clean.eq_ignore_ascii_case(EXPECTED_CHAIN_ID_HEX)
+                    || clean.eq_ignore_ascii_case("1237")
+            }
+            Value::Number(num) => {
+                num.as_u64() == Some(EXPECTED_CHAIN_ID_NUM) || num.as_u64() == Some(0x1237)
+            }
+            _ => false,
+        };
+
+        if chain_id_valid {
+            let res_str = match res_val {
+                Value::String(s) => s.clone(),
+                other => other.to_string(),
+            };
+            return KeepAliveClassification::Ok(res_str);
+        } else {
+            // A result was returned, but did not match expected chainId 0x1237
+            return KeepAliveClassification::Garbage;
+        }
+    }
+
+    KeepAliveClassification::Garbage
+}
+
+/// Classifies an eth_chainId response from the sequencer (legacy helper).
+/// Returns true if HTTP status is 200 and result is 0x1237 == 4663; false otherwise.
+pub fn classify_chain_id_response(http_status: u16, body: &str) -> bool {
+    matches!(
+        classify_keep_alive_response(http_status, body),
+        KeepAliveClassification::Ok(_)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -366,5 +443,114 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn test_classify_chain_id_response() {
+        // Expected cases (0x1237 == 4663)
+        assert!(classify_chain_id_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":0,"result":"0x1237"}"#
+        ));
+        assert!(classify_chain_id_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":0,"result":"0X1237"}"#
+        ));
+        assert!(classify_chain_id_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":0,"result":4663}"#
+        ));
+        assert!(classify_chain_id_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":1,"result":"1237"}"#
+        ));
+
+        // Unexpected cases
+        assert!(!classify_chain_id_response(
+            500,
+            r#"{"jsonrpc":"2.0","id":0,"result":"0x1237"}"#
+        ));
+        assert!(!classify_chain_id_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":0,"result":"0x1"}"#
+        ));
+        assert!(!classify_chain_id_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":0,"error":{"code":-32000,"message":"err"}}"#
+        ));
+        assert!(!classify_chain_id_response(200, "not json"));
+    }
+
+    #[test]
+    fn test_classify_keep_alive_response() {
+        // 1. Ok(result) with valid chainId (0x1237 == 4663)
+        let res_ok_hex = classify_keep_alive_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":0,"result":"0x1237"}"#,
+        );
+        assert_eq!(res_ok_hex, KeepAliveClassification::Ok("0x1237".to_string()));
+        assert!(res_ok_hex.is_success());
+
+        let res_ok_num = classify_keep_alive_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":0,"result":4663}"#,
+        );
+        assert_eq!(res_ok_num, KeepAliveClassification::Ok("4663".to_string()));
+        assert!(res_ok_num.is_success());
+
+        // 2. MethodNotFound (-32601) - matches real sequencer response shape
+        let res_mnf = classify_keep_alive_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"the method eth_chainId does not exist/is not available"}}"#,
+        );
+        assert_eq!(res_mnf, KeepAliveClassification::MethodNotFound);
+        assert!(res_mnf.is_success());
+
+        // 3. OtherJsonRpcError(code)
+        let res_other_rpc = classify_keep_alive_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":0,"error":{"code":-32000,"message":"internal error"}}"#,
+        );
+        assert_eq!(res_other_rpc, KeepAliveClassification::OtherJsonRpcError(-32000));
+        assert!(!res_other_rpc.is_success());
+
+        // 4. HttpError(status)
+        let res_http_500 = classify_keep_alive_response(
+            500,
+            "Internal Server Error",
+        );
+        assert_eq!(res_http_500, KeepAliveClassification::HttpError(500));
+        assert!(!res_http_500.is_success());
+
+        let res_http_404 = classify_keep_alive_response(
+            404,
+            "Not Found",
+        );
+        assert_eq!(res_http_404, KeepAliveClassification::HttpError(404));
+        assert!(!res_http_404.is_success());
+
+        // 5. Garbage: malformed JSON, missing fields, or chainId mismatch
+        let res_garbage_json = classify_keep_alive_response(200, "not json");
+        assert_eq!(res_garbage_json, KeepAliveClassification::Garbage);
+        assert!(!res_garbage_json.is_success());
+
+        let res_garbage_empty = classify_keep_alive_response(200, "{}");
+        assert_eq!(res_garbage_empty, KeepAliveClassification::Garbage);
+        assert!(!res_garbage_empty.is_success());
+
+        let res_garbage_err_no_code = classify_keep_alive_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":0,"error":"no code"}"#,
+        );
+        assert_eq!(res_garbage_err_no_code, KeepAliveClassification::Garbage);
+        assert!(!res_garbage_err_no_code.is_success());
+
+        // Chain ID mismatch (e.g. 0x1) must be classified as Garbage
+        let res_chain_mismatch = classify_keep_alive_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":0,"result":"0x1"}"#,
+        );
+        assert_eq!(res_chain_mismatch, KeepAliveClassification::Garbage);
+        assert!(!res_chain_mismatch.is_success());
     }
 }

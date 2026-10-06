@@ -199,3 +199,197 @@ fn test_peer_closes_idle_connections_maintenance_heals() {
         "Maintenance thread should have triggered new TLS handshake after peer idle closure"
     );
 }
+
+#[test]
+fn test_keep_alive_stats_and_connection_snapshots_and_reconnect_count() {
+    let mock_server = MockTlsServer::start();
+    let cfg = SenderConfig {
+        mode: Mode::Refuse,
+        host: "localhost".to_string(),
+        port: mock_server.addr().port(),
+        enable_keep_alive_pinger: true,
+    };
+
+    let sender = Sender::new_test_mock(
+        cfg,
+        mock_server.addr(),
+        mock_server.client_config(),
+        None,
+    )
+    .expect("test sender creation failed");
+
+    // 1. Verify connection snapshots
+    let snapshots = sender.connection_snapshots();
+    assert!(snapshots[0].is_some(), "slot 0 must be populated");
+    assert!(snapshots[1].is_some(), "slot 1 must be populated");
+
+    let snap0 = snapshots[0].as_ref().unwrap();
+    let snap1 = snapshots[1].as_ref().unwrap();
+    assert_eq!(snap0.connection_idx, 0);
+    assert_eq!(snap1.connection_idx, 1);
+    assert!(snap0.is_healthy);
+    assert!(snap1.is_healthy);
+    assert!(snap0.tls_handshake_ms > 0.0, "handshake time must be positive");
+    assert!(snap1.tls_handshake_ms > 0.0, "handshake time must be positive");
+    assert!(snap0.peer_addr.is_some(), "peer_addr must be recorded");
+
+    // 2. Wait for keep-alive pinger (idle threshold in test is 100ms)
+    std::thread::sleep(Duration::from_millis(250));
+
+    let stats = sender.keep_alive_stats();
+    assert!(
+        stats.pings_sent >= 1,
+        "keep_alive_stats must record at least 1 ping sent, got {}",
+        stats.pings_sent
+    );
+    assert!(
+        stats.method_not_found >= 1,
+        "mock sequencer returns -32601 for eth_chainId, expected method_not_found >= 1, got {}",
+        stats.method_not_found
+    );
+    assert_eq!(stats.ok_result, 0, "ok_result must be 0 when mock returns -32601");
+    assert_eq!(stats.other_error, 0, "other_error must be 0");
+    assert_eq!(stats.http_error, 0, "http_error must be 0");
+    assert_eq!(stats.garbage, 0, "garbage must be 0");
+    assert!(
+        stats.pings_expected >= 1,
+        "pings_expected (ok_result + method_not_found) must be >= 1, got {}",
+        stats.pings_expected
+    );
+    assert_eq!(
+        stats.pings_unexpected, 0,
+        "keep_alive_stats unexpected count must be 0, got {}",
+        stats.pings_unexpected
+    );
+    assert!(
+        stats.rtt_p50_us.is_some(),
+        "rtt_p50_us must be calculated when samples > 0"
+    );
+    assert!(
+        stats.rtt_max_us.is_some(),
+        "rtt_max_us must be calculated when samples > 0"
+    );
+
+    // 3. Reconnect counter check
+    assert_eq!(sender.reconnect_count(), 0, "initial reconnect count must be 0");
+    sender.mark_all_connections_broken_for_test();
+
+    // Allow background maintenance to reconnect broken connections
+    let mut reconnected = false;
+    for _ in 0..50 {
+        if sender.reconnect_count() >= 1 {
+            reconnected = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(reconnected, "reconnect_count must increment after maintenance reconnect");
+}
+
+#[test]
+fn test_pinger_treats_method_not_found_as_healthy() {
+    let mock_server = MockTlsServer::start();
+    let cfg = SenderConfig {
+        mode: Mode::Refuse,
+        host: "localhost".to_string(),
+        port: mock_server.addr().port(),
+        enable_keep_alive_pinger: true,
+    };
+
+    let sender = Sender::new_test_mock(
+        cfg,
+        mock_server.addr(),
+        mock_server.client_config(),
+        None,
+    )
+    .expect("test sender creation failed");
+
+    // Wait for at least 1 keep-alive ping (idle threshold in test is 100ms)
+    std::thread::sleep(Duration::from_millis(250));
+
+    let stats = sender.keep_alive_stats();
+    assert!(
+        stats.pings_sent >= 1,
+        "pings_sent must be >= 1, got {}",
+        stats.pings_sent
+    );
+    assert!(
+        stats.method_not_found >= 1,
+        "method_not_found (-32601) must be >= 1, got {}",
+        stats.method_not_found
+    );
+    assert_eq!(stats.ok_result, 0);
+    assert_eq!(stats.other_error, 0);
+    assert_eq!(stats.http_error, 0);
+    assert_eq!(stats.garbage, 0);
+    assert_eq!(stats.pings_unexpected, 0);
+
+    // Connections must remain healthy despite receiving -32601
+    let snapshots = sender.connection_snapshots();
+    assert!(snapshots[0].is_some());
+    assert!(snapshots[1].is_some());
+    assert!(snapshots[0].as_ref().unwrap().is_healthy);
+    assert!(snapshots[1].as_ref().unwrap().is_healthy);
+}
+
+#[test]
+fn test_pinger_counts_http_error_and_garbage_as_failure() {
+    let mock_server = MockTlsServer::start();
+    let cfg = SenderConfig {
+        mode: Mode::Refuse,
+        host: "localhost".to_string(),
+        port: mock_server.addr().port(),
+        enable_keep_alive_pinger: true,
+    };
+
+    // Configure mock server to return HTTP 500
+    mock_server.set_response_mode(crate::mock_server::MockServerResponse::HttpStatus(
+        500,
+        "Internal Server Error".to_string(),
+    ));
+
+    let sender = Sender::new_test_mock(
+        cfg,
+        mock_server.addr(),
+        mock_server.client_config(),
+        None,
+    )
+    .expect("test sender creation failed");
+
+    // Wait for keep-alive ping under HTTP 500
+    std::thread::sleep(Duration::from_millis(250));
+
+    let stats = sender.keep_alive_stats();
+    assert!(
+        stats.http_error >= 1,
+        "http_error must be >= 1 after HTTP 500 response, got {}",
+        stats.http_error
+    );
+    assert!(
+        stats.pings_unexpected >= 1,
+        "pings_unexpected must be >= 1 after HTTP 500 response, got {}",
+        stats.pings_unexpected
+    );
+
+    // Now switch mock server to return garbage JSON body with HTTP 200
+    mock_server.set_response_mode(crate::mock_server::MockServerResponse::FixedJson(
+        "<html>not jsonrpc</html>".to_string(),
+    ));
+
+    // Wait for subsequent ping under garbage response
+    std::thread::sleep(Duration::from_millis(250));
+
+    let stats2 = sender.keep_alive_stats();
+    assert!(
+        stats2.garbage >= 1,
+        "garbage must be >= 1 after non-JSON response, got {}",
+        stats2.garbage
+    );
+    assert!(
+        stats2.pings_unexpected > stats.pings_unexpected,
+        "pings_unexpected must increment after garbage response, got before={} after={}",
+        stats.pings_unexpected,
+        stats2.pings_unexpected
+    );
+}
+

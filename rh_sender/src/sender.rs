@@ -31,6 +31,8 @@ pub enum SenderConfigError {
     ConnectionFailed(String),
     #[error("critical safety check: Live sender refused because TEST_BYPASSES_COMPILED is true in this build")]
     TestBypassesCompiled,
+    #[error("TLS configuration error: {0}")]
+    TlsConfigError(String),
 }
 
 /// Configuration for transaction sender.
@@ -77,21 +79,105 @@ pub struct Sender {
     #[allow(dead_code)]
     maintenance_paused: Arc<AtomicBool>,
     shutdown: Arc<AtomicBool>,
+    reconnect_counter: Arc<AtomicU64>,
+    keep_alive_stats: Arc<crate::types::KeepAliveStatsTracker>,
     _worker_threads: Vec<JoinHandle<()>>,
 }
 
+/// Returns true for loopback addresses (127.0.0.0/8, ::1) and the "localhost" hostname.
+/// This is the production-safe check: TEST-NET and unspecified addresses are NOT included.
+/// Only compiled in non-test, non-test-mock builds where it is actually called.
+#[cfg(not(any(test, feature = "test-mock")))]
+fn is_loopback_only(host: &str) -> bool {
+    if host == "localhost" {
+        return true;
+    }
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        match ip {
+            std::net::IpAddr::V4(ipv4) => ipv4.is_loopback(),
+            std::net::IpAddr::V6(ipv6) => ipv6.is_loopback(),
+        }
+    } else {
+        false
+    }
+}
+
+/// Returns true for loopback, unspecified (0.0.0.0, ::), and TEST-NET ranges
+/// (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24).
+/// Only compiled in test / test-mock builds; production must use `is_loopback_only`.
+#[cfg(any(test, feature = "test-mock"))]
+fn is_loopback_or_testnet(host: &str) -> bool {
+    if host == "localhost" {
+        return true;
+    }
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        match ip {
+            std::net::IpAddr::V4(ipv4) => {
+                let octets = ipv4.octets();
+                ipv4.is_loopback()
+                    || ipv4.is_unspecified()
+                    || (octets[0] == 192 && octets[1] == 0 && octets[2] == 2)
+                    || (octets[0] == 198 && octets[1] == 51 && octets[2] == 100)
+                    || (octets[0] == 203 && octets[1] == 0 && octets[2] == 113)
+            }
+            std::net::IpAddr::V6(ipv6) => ipv6.is_loopback() || ipv6.is_unspecified(),
+        }
+    } else {
+        false
+    }
+}
+
+/// Test/test-mock helper: returns true if the host would be accepted as a refuse-mode
+/// safe target (loopback, unspecified, or TEST-NET ranges).
+/// Used by integration tests to verify host-validation logic without making network connections.
+#[cfg(any(test, feature = "test-mock"))]
+pub fn refuse_mode_host_accepted_in_test_build(host: &str) -> bool {
+    is_loopback_or_testnet(host)
+}
+
+/// Builds the production rustls ClientConfig using an explicit ring CryptoProvider
+/// and webpki root certificates.
+pub fn build_production_tls_config() -> Result<Arc<ClientConfig>, rustls::Error> {
+    let mut root_store = rustls::RootCertStore::empty();
+    root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    let client_config = ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        .with_safe_default_protocol_versions()?
+        .with_root_certificates(root_store)
+        .with_no_client_auth();
+    Ok(Arc::new(client_config))
+}
+
 impl Sender {
+    /// Builds the production rustls ClientConfig using an explicit ring CryptoProvider.
+    pub fn build_production_tls_config() -> Result<Arc<ClientConfig>, rustls::Error> {
+        build_production_tls_config()
+    }
+
     /// Creates a production sender.
-    /// Strictly verifies host == ALLOWED_HOST and port == ALLOWED_PORT.
+    /// Strictly verifies host == ALLOWED_HOST and port == ALLOWED_PORT,
+    /// or loopback target in Refuse mode for drill and test verification.
+    /// TEST-NET ranges and unspecified addresses are only accepted under
+    /// cfg(any(test, feature = "test-mock")).
     pub fn new(config: SenderConfig, live_keys: Option<LiveKeys>) -> Result<Self, SenderConfigError> {
         // Defense in depth: a binary that carries test bypasses must never build a LIVE sender.
         if config.mode == Mode::Live && crate::types::TEST_BYPASSES_COMPILED {
             return Err(SenderConfigError::TestBypassesCompiled);
         }
-        if config.host != ALLOWED_HOST {
+
+        let is_allowed_host = config.host == ALLOWED_HOST;
+
+        // Production: only loopback ("localhost", 127.0.0.0/8, ::1) is safe.
+        // Test/test-mock: also accept TEST-NET (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24)
+        // and unspecified (0.0.0.0, ::).
+        #[cfg(any(test, feature = "test-mock"))]
+        let is_refuse_safe_target = config.mode == Mode::Refuse && is_loopback_or_testnet(&config.host);
+        #[cfg(not(any(test, feature = "test-mock")))]
+        let is_refuse_safe_target = config.mode == Mode::Refuse && is_loopback_only(&config.host);
+
+        if !is_allowed_host && !is_refuse_safe_target {
             return Err(SenderConfigError::DisallowedHost(config.host));
         }
-        if config.port != ALLOWED_PORT {
+        if is_allowed_host && config.port != ALLOWED_PORT {
             return Err(SenderConfigError::DisallowedPort(config.port));
         }
 
@@ -101,13 +187,8 @@ impl Sender {
             .next()
             .ok_or_else(|| SenderConfigError::ResolutionFailed("no socket addresses found".to_string()))?;
 
-        let mut root_store = rustls::RootCertStore::empty();
-        root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        let tls_config = Arc::new(
-            ClientConfig::builder()
-                .with_root_certificates(root_store)
-                .with_no_client_auth(),
-        );
+        let tls_config = build_production_tls_config()
+            .map_err(|e| SenderConfigError::TlsConfigError(e.to_string()))?;
 
         Self::init_with_addr(config, addr, tls_config, live_keys)
     }
@@ -148,6 +229,8 @@ impl Sender {
         let (in_flight_tx, in_flight_rx) = channel::<InFlightTx>();
         let req_counter = Arc::new(AtomicU64::new(1));
         let no_healthy_counter = Arc::new(AtomicU64::new(0));
+        let reconnect_counter = Arc::new(AtomicU64::new(0));
+        let keep_alive_stats = Arc::new(crate::types::KeepAliveStatsTracker::new());
 
         let mut worker_threads = Vec::new();
 
@@ -167,24 +250,21 @@ impl Sender {
 
         // Background keep-alive maintenance thread (reconnects broken connections OFF hot path, pings idle)
         {
-            let connections = connections.clone();
-            let shutdown = shutdown.clone();
-            let host = config.host.clone();
-            let tls_config_clone = tls_config.clone();
-            let enable_pinger = config.enable_keep_alive_pinger;
-            let paused_clone = maintenance_paused.clone();
+            let params = MaintenanceParams {
+                connections: connections.clone(),
+                addr,
+                host: config.host.clone(),
+                tls_config,
+                enable_keep_alive_pinger: config.enable_keep_alive_pinger,
+                maintenance_paused: maintenance_paused.clone(),
+                shutdown: shutdown.clone(),
+                reconnect_counter: reconnect_counter.clone(),
+                keep_alive_stats: keep_alive_stats.clone(),
+            };
             let handle = thread::Builder::new()
                 .name("rh-sender-maintenance".to_string())
                 .spawn(move || {
-                    run_maintenance_loop(
-                        connections,
-                        addr,
-                        host,
-                        tls_config_clone,
-                        enable_pinger,
-                        paused_clone,
-                        shutdown,
-                    );
+                    run_maintenance_loop(params);
                 })
                 .expect("failed to spawn maintenance thread");
             worker_threads.push(handle);
@@ -204,6 +284,8 @@ impl Sender {
             in_flight_tx,
             maintenance_paused,
             shutdown,
+            reconnect_counter,
+            keep_alive_stats,
             _worker_threads: worker_threads,
         })
     }
@@ -256,6 +338,35 @@ impl Sender {
     /// Access to the last built request bytes for audit/testing.
     pub fn last_built_request_bytes(&self) -> Vec<u8> {
         self.last_built_bytes.lock().unwrap().clone()
+    }
+
+    /// Returns the number of background reconnection events performed by the maintenance thread.
+    pub fn reconnect_count(&self) -> u64 {
+        self.reconnect_counter.load(Ordering::SeqCst)
+    }
+
+    /// Returns a report of keep-alive pings sent, responses, classification and RTT percentiles.
+    pub fn keep_alive_stats(&self) -> crate::types::KeepAliveStatsReport {
+        self.keep_alive_stats.report()
+    }
+
+    /// Returns snapshots of both pre-warmed connection slots.
+    pub fn connection_snapshots(&self) -> [Option<crate::types::ConnectionSnapshot>; 2] {
+        let mut snapshots = [None, None];
+        for (idx, slot) in self.connections.iter().enumerate() {
+            if let Ok(guard) = slot.lock()
+                && let Some(ref conn) = *guard
+            {
+                snapshots[idx] = Some(crate::types::ConnectionSnapshot {
+                    connection_idx: idx,
+                    peer_addr: Some(conn.peer_addr().to_string()),
+                    local_addr: conn.local_addr().map(|a| a.to_string()),
+                    tls_handshake_ms: conn.handshake_time_ms(),
+                    is_healthy: conn.is_healthy(),
+                });
+            }
+        }
+        snapshots
     }
 
     /// Broadcasts a signed raw transaction.
@@ -508,7 +619,7 @@ fn run_reader_loop(
     }
 }
 
-fn run_maintenance_loop(
+struct MaintenanceParams {
     connections: [Arc<Mutex<Option<PreWarmedConnection>>>; 2],
     addr: SocketAddr,
     host: String,
@@ -516,7 +627,23 @@ fn run_maintenance_loop(
     enable_keep_alive_pinger: bool,
     maintenance_paused: Arc<AtomicBool>,
     shutdown: Arc<AtomicBool>,
-) {
+    reconnect_counter: Arc<AtomicU64>,
+    keep_alive_stats: Arc<crate::types::KeepAliveStatsTracker>,
+}
+
+fn run_maintenance_loop(params: MaintenanceParams) {
+    let MaintenanceParams {
+        connections,
+        addr,
+        host,
+        tls_config,
+        enable_keep_alive_pinger,
+        maintenance_paused,
+        shutdown,
+        reconnect_counter,
+        keep_alive_stats,
+    } = params;
+
     while !shutdown.load(Ordering::Relaxed) {
         thread::sleep(Duration::from_millis(50));
         if shutdown.load(Ordering::Relaxed) {
@@ -548,15 +675,24 @@ fn run_maintenance_loop(
                     && let Ok(mut guard) = conn_arc.lock()
                 {
                     *guard = Some(new_conn);
+                    reconnect_counter.fetch_add(1, Ordering::SeqCst);
                 }
             } else if enable_keep_alive_pinger
                 && let Ok(mut guard) = conn_arc.try_lock()
                 && let Some(ref mut conn) = *guard
                 && conn.is_healthy()
                 && now.duration_since(conn.last_activity()) >= crate::connection::KEEP_ALIVE_IDLE_INTERVAL
-                && conn.send_keep_alive_ping().is_err()
             {
-                conn.mark_broken();
+                keep_alive_stats.record_sent();
+                match conn.send_keep_alive_ping() {
+                    Ok(outcome) => {
+                        keep_alive_stats.record_response(outcome.rtt_us, outcome.classification);
+                    }
+                    Err(_) => {
+                        conn.mark_broken();
+                        keep_alive_stats.record_failed();
+                    }
+                }
             }
         }
     }

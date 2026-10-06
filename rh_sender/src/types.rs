@@ -258,3 +258,154 @@ impl Default for HaltedLatch {
         Self::new()
     }
 }
+
+/// Detailed snapshot of a pre-warmed connection's current status and network endpoints.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ConnectionSnapshot {
+    pub connection_idx: usize,
+    pub peer_addr: Option<String>,
+    pub local_addr: Option<String>,
+    pub tls_handshake_ms: f64,
+    pub is_healthy: bool,
+}
+
+/// Classification of a keep-alive response from the sequencer.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum KeepAliveClassification {
+    Ok(String),
+    MethodNotFound,
+    OtherJsonRpcError(i64),
+    HttpError(u16),
+    Garbage,
+}
+
+impl KeepAliveClassification {
+    pub fn is_success(&self) -> bool {
+        matches!(self, Self::Ok(_) | Self::MethodNotFound)
+    }
+}
+
+/// Statistics and timing percentiles for keep-alive eth_chainId ping requests.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct KeepAliveStatsReport {
+    pub pings_sent: u64,
+    pub pings_received: u64,
+    pub ok_result: u64,
+    pub method_not_found: u64,
+    pub other_error: u64,
+    pub http_error: u64,
+    pub garbage: u64,
+    pub pings_expected: u64,
+    pub pings_unexpected: u64,
+    pub rtt_p50_us: Option<u64>,
+    pub rtt_p90_us: Option<u64>,
+    pub rtt_max_us: Option<u64>,
+    pub rtt_samples_count: usize,
+}
+
+/// Thread-safe tracker for keep-alive ping requests and latencies.
+#[derive(Debug, Default)]
+pub struct KeepAliveStatsTracker {
+    sent: std::sync::atomic::AtomicU64,
+    received: std::sync::atomic::AtomicU64,
+    ok_result: std::sync::atomic::AtomicU64,
+    method_not_found: std::sync::atomic::AtomicU64,
+    other_error: std::sync::atomic::AtomicU64,
+    http_error: std::sync::atomic::AtomicU64,
+    garbage: std::sync::atomic::AtomicU64,
+    rtt_samples: Mutex<Vec<u64>>,
+}
+
+impl KeepAliveStatsTracker {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn record_sent(&self) {
+        self.sent.fetch_add(1, Ordering::SeqCst);
+    }
+
+    pub fn record_response(&self, rtt_us: u64, classification: KeepAliveClassification) {
+        self.received.fetch_add(1, Ordering::SeqCst);
+        match classification {
+            KeepAliveClassification::Ok(_) => {
+                self.ok_result.fetch_add(1, Ordering::SeqCst);
+            }
+            KeepAliveClassification::MethodNotFound => {
+                self.method_not_found.fetch_add(1, Ordering::SeqCst);
+            }
+            KeepAliveClassification::OtherJsonRpcError(_) => {
+                self.other_error.fetch_add(1, Ordering::SeqCst);
+            }
+            KeepAliveClassification::HttpError(_) => {
+                self.http_error.fetch_add(1, Ordering::SeqCst);
+            }
+            KeepAliveClassification::Garbage => {
+                self.garbage.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+        if let Ok(mut guard) = self.rtt_samples.lock() {
+            guard.push(rtt_us);
+        }
+    }
+
+    pub fn record_failed(&self) {
+        self.garbage.fetch_add(1, Ordering::SeqCst);
+    }
+
+    pub fn report(&self) -> KeepAliveStatsReport {
+        let sent = self.sent.load(Ordering::SeqCst);
+        let received = self.received.load(Ordering::SeqCst);
+        let ok_result = self.ok_result.load(Ordering::SeqCst);
+        let method_not_found = self.method_not_found.load(Ordering::SeqCst);
+        let other_error = self.other_error.load(Ordering::SeqCst);
+        let http_error = self.http_error.load(Ordering::SeqCst);
+        let garbage = self.garbage.load(Ordering::SeqCst);
+        let expected = ok_result + method_not_found;
+        let unexpected = other_error + http_error + garbage;
+        let mut samples = match self.rtt_samples.lock() {
+            Ok(g) => g.clone(),
+            Err(p) => p.into_inner().clone(),
+        };
+        let rtt_samples_count = samples.len();
+        if samples.is_empty() {
+            KeepAliveStatsReport {
+                pings_sent: sent,
+                pings_received: received,
+                ok_result,
+                method_not_found,
+                other_error,
+                http_error,
+                garbage,
+                pings_expected: expected,
+                pings_unexpected: unexpected,
+                rtt_p50_us: None,
+                rtt_p90_us: None,
+                rtt_max_us: None,
+                rtt_samples_count: 0,
+            }
+        } else {
+            samples.sort_unstable();
+            let len = samples.len();
+            let p50_us = samples[(len * 50 / 100).min(len - 1)];
+            let p90_us = samples[(len * 90 / 100).min(len - 1)];
+            let max_us = *samples.last().unwrap();
+            KeepAliveStatsReport {
+                pings_sent: sent,
+                pings_received: received,
+                ok_result,
+                method_not_found,
+                other_error,
+                http_error,
+                garbage,
+                pings_expected: expected,
+                pings_unexpected: unexpected,
+                rtt_p50_us: Some(p50_us),
+                rtt_p90_us: Some(p90_us),
+                rtt_max_us: Some(max_us),
+                rtt_samples_count,
+            }
+        }
+    }
+}
+
