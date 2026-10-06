@@ -506,7 +506,7 @@ impl PresendJournal {
                     hook.0.wait();
                     hook.1.wait();
                 }
-                scan_records_range(
+                scan_records_range_impl(
                     &self.read_file,
                     scanned_wp,
                     target_wp,
@@ -514,6 +514,7 @@ impl PresendJournal {
                     &mut completed,
                     &mut outcome_msgs,
                     &mut acked,
+                    true,
                 )?;
                 scanned_wp = target_wp;
             }
@@ -549,7 +550,7 @@ impl PresendJournal {
                 hook.0.wait();
                 hook.1.wait();
             }
-            scan_records_range(
+            scan_records_range_impl(
                 &self.read_file,
                 scanned_wp,
                 final_wp,
@@ -557,6 +558,7 @@ impl PresendJournal {
                 &mut completed,
                 &mut outcome_msgs,
                 &mut acked,
+                true,
             )?;
             scanned_wp = final_wp;
         }
@@ -1544,12 +1546,25 @@ pub fn scan_open_orders_from_file(file: &File, file_len: u64) -> Result<Vec<Orde
 /// intents, completed, outcome_msgs, and acked.
 pub fn scan_records_range(
     file: &File,
+    offset: u64,
+    bound: u64,
+    intents: &mut HashMap<String, OrderSent>,
+    completed: &mut HashSet<String>,
+    outcome_msgs: &mut Vec<(String, String)>,
+    acked: &mut HashSet<String>,
+) -> Result<u64, CtlError> {
+    scan_records_range_impl(file, offset, bound, intents, completed, outcome_msgs, acked, false)
+}
+
+fn scan_records_range_impl(
+    file: &File,
     mut offset: u64,
     bound: u64,
     intents: &mut HashMap<String, OrderSent>,
     completed: &mut HashSet<String>,
     outcome_msgs: &mut Vec<(String, String)>,
     acked: &mut HashSet<String>,
+    zero_is_corrupt: bool,
 ) -> Result<u64, CtlError> {
     while offset < bound {
         let remaining = bound - offset;
@@ -1567,10 +1582,19 @@ pub fn scan_records_range(
         file.read_exact_at(&mut magic_buf, offset)?;
 
         if magic_buf == [0, 0, 0, 0] {
-            return Err(CtlError::JournalCorrupt(format!(
-                "All-zero magic inside write_pos at offset {} (fail-closed against zeroed record)",
-                offset
-            )));
+            if zero_is_corrupt {
+                return Err(CtlError::JournalCorrupt(format!(
+                    "All-zero magic inside write_pos at offset {} (fail-closed against zeroed record)",
+                    offset
+                )));
+            }
+            if !is_all_zeros_to_end_file(file, offset + 4, bound)? {
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Non-zero data found after all-zero magic at offset {} (fail-closed against zeroed head/middle)",
+                    offset
+                )));
+            }
+            break;
         }
 
         if magic_buf != MAGIC {
