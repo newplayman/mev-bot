@@ -120,6 +120,21 @@ def qb1_position_statistics(attribution: dict, txmeta: dict, observed_max_index:
         "block_tx_count_convention":"max transactionIndex + 1 observed, then subtract system index 0; this is a lower bound, not necessarily the full block count",
         "lag_1":describe(selected[1]),"lag_ge_2":describe(selected["ge2"])}
 
+def position_distribution(name: str, items: list[dict]) -> dict | str:
+    """Position counts: cyclic episode lag, or trigger-to-profit block difference."""
+    if name not in ("CYCLIC","CYCLIC_UNCONFIRMED","BACKRUN","SANDWICH","ORACLE_BACKRUN"):
+        return "NOT_APPLICABLE"
+    positions=[]
+    for row in items:
+        evidence=row.get("evidence",{})
+        if name in ("CYCLIC","CYCLIC_UNCONFIRMED"):
+            lag=evidence.get("attribution_lag_blocks")
+            if isinstance(lag,int) and lag>=1: positions.append(lag)
+        else:
+            delta=(evidence.get("trigger") or {}).get("block_delta")
+            if isinstance(delta,int) and delta>=0: positions.append(delta)
+    return {"same_block":sum(n==0 for n in positions),"next_block":sum(n==1 for n in positions),"multiple_blocks":sum(n>=2 for n in positions)}
+
 def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None, prices_path: Path|None=None,
              eth_usd: float|None=None, attribution_path: Path|None=None, topic_path: Path|None=None,
              big_swap_usd: float=10000, new_pool_blocks: int=100, aggregate_routes: set[str]|None=None,
@@ -168,6 +183,13 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
     cyc_by_hash={x.tx_hash:x for x in cyc}
     cw=read_json(attribution_path) if attribution_path else {}
     cw_map={str(x.get("tx_hash",x.get("hash")) or "").lower():x for x in cw.get("transactions",cw.get("incumbents",[]))} if isinstance(cw,dict) else {}
+    cyclic_lag={}
+    for ep in cw.get("episodes",[]) if isinstance(cw,dict) else []:
+        if isinstance(ep,dict) and ep.get("taken_by_incumbent"):
+            h=str(ep.get("incumbent_tx_hash") or "").lower()
+            lag=ep.get("lag_blocks")
+            if h and isinstance(lag,int) and lag>=1:
+                cyclic_lag[h]=lag
     # Build chronological pool swaps and liquidity / protocol trigger indexes.
     swaps_by_pool=defaultdict(list); pool_birth={}; oracle_by_block=defaultdict(list); liquidity_by_pool=defaultdict(list); rows=[]; data_missing_hashes=set()
     for h,ls in logs_by_tx.items():
@@ -215,7 +237,9 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
                 status=validation.get("status") if isinstance(validation,dict) else None
                 if status in ("CONFIRMED","CONFIRMED_SINK"):
                     cw_amount=cw_confirmed_amount(cw_entry)
-                    rows.append({"tx_hash":h,"block":attr.parse_int_value((logs_by_tx[h] or [{}])[0].get("blockNumber")),"category":"CYCLIC","net_usd":cw_amount,"beneficiary":"UNKNOWN","evidence_grade":"CW_CONFIRMED","evidence":{"cw_status":status,"amount_source":"cw confirmed amount"}})
+                    evidence={"cw_status":status,"amount_source":"cw confirmed amount"}
+                    if h in cyclic_lag: evidence["attribution_lag_blocks"]=cyclic_lag[h]
+                    rows.append({"tx_hash":h,"block":attr.parse_int_value((logs_by_tx[h] or [{}])[0].get("blockNumber")),"category":"CYCLIC","net_usd":cw_amount,"beneficiary":"UNKNOWN","evidence_grade":"CW_CONFIRMED","evidence":evidence})
                 else:
                     rows.append({"tx_hash":h,"block":attr.parse_int_value((logs_by_tx[h] or [{}])[0].get("blockNumber")),"category":"DATA_UNAVAILABLE","net_usd":None,"beneficiary":"UNKNOWN","primary_pool":None,"evidence_grade":"INCOMPLETE_INPUT","reason":"missing txmeta"})
                 continue
@@ -264,7 +288,12 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
             cat=None
             if cw_status in ("CONFIRMED","CONFIRMED_SINK"):
                 cat="CYCLIC"; evidence["cw_status"]=cw_status; evidence["amount_source"]="cw confirmed amount"
-            elif h in cyc_by_hash: cat="CYCLIC"; evidence["attribution_cycle_token"]=cyc_by_hash[h].cycle_token
+                lag=cyclic_lag.get(h)
+                if lag is not None: evidence["attribution_lag_blocks"]=lag
+            elif h in cyc_by_hash:
+                cat="CYCLIC_UNCONFIRMED"; evidence["attribution_cycle_token"]=cyc_by_hash[h].cycle_token
+                evidence["cw_status"]=str(cw_status or "UNCONFIRMED"); evidence["attribution_lag_blocks"]=cyclic_lag.get(h)
+                evidence["decision_rule"]="Locally decoded closed cycle without cw CONFIRMED/CONFIRMED_SINK validation."
             elif any((l.get("topics") or [""])[0].lower() in LIQUIDATION for l in ls): cat="LIQUIDATION"
             elif any((l.get("topics") or [""])[0].lower() in UNVERIFIED_LIQUIDATION for l in ls): cat="UNVERIFIED_LIQUIDATION"
             elif txto and txto in (aggregate_routes or set()): cat="AGG_SETTLE"
@@ -350,7 +379,7 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
                     if th in txmeta:
                         trigger_block=attr.parse_int_value(txmeta[th].get("blockNumber"),block); break
                 trigger["block_delta"]=block-trigger_block
-            row={"tx_hash":h,"block":block,"transaction_index":m.get("transactionIndex"),"category":cat,"net_usd":round(usd,8),"primary_pool":(pools[0] if 'pools' in locals() and pools else None),"beneficiary":txfrom or txto or "UNKNOWN","evidence_grade":"REALIZED_ONCHAIN","evidence":evidence}
+            row={"tx_hash":h,"block":block,"transaction_index":m.get("transactionIndex"),"category":cat,"net_usd":round(usd,8),"primary_pool":(pools[0] if 'pools' in locals() and pools else None),"beneficiary":txfrom or txto or "UNKNOWN","evidence_grade":"推算" if cat=="CYCLIC_UNCONFIRMED" else "REALIZED_ONCHAIN","evidence":evidence}
             # Avoid local-variable leakage between iterations.
             rows.append(row)
             if 'pools' in locals(): del pools
@@ -363,6 +392,8 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
     cats=defaultdict(list)
     for r in rows:
         if r["category"] not in ("UNPRICED","CLASSIFICATION_ERROR"): cats[r["category"]].append(r)
+    for name in ("CYCLIC","CYCLIC_UNCONFIRMED","NATIVE_UNVERIFIED","UNKNOWN","NEW_POOL","BACKRUN","DATA_MISSING","DATA_UNAVAILABLE","NOT_PROFITABLE","SANDWICH","JIT","LIQUIDATION","ORACLE_BACKRUN","AGG_SETTLE","UNVERIFIED_LIQUIDATION"):
+        cats.setdefault(name,[])
     summaries={}
     for name,items in cats.items():
         amounts=[r["net_usd"] for r in items if r["net_usd"] is not None]; owners=defaultdict(float)
@@ -375,7 +406,7 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
         if cur: clusters.append(cur)
         largest=sorted(clusters,key=lambda c:sum(x["net_usd"] or 0 for x in c),reverse=True)
         total=sum(amounts); drop=sum(sum(x["net_usd"] or 0 for x in c) for c in largest[:5])
-        summaries[name]={"count":len(items),"realized_net_usd":round(total,8),"usd_per_hour_lower_bound":None,"top1_concentration":top[0]/total if total else None,"top3_concentration":sum(top[:3])/total if total else None,"drop_top5_clusters_usd":round(total-drop,8),"cluster_count":len(clusters),"position_distribution":{"same_block":sum(r.get("evidence",{}).get("trigger",{}).get("block_delta")==0 for r in items),"next_block":sum(r.get("evidence",{}).get("trigger",{}).get("block_delta")==1 for r in items),"multiple_blocks":sum(r.get("evidence",{}).get("trigger",{}).get("block_delta",0)>1 for r in items)},"evidence_grade":"REALIZED_ONCHAIN"}
+        summaries[name]={"count":len(items),"realized_net_usd":round(total,8),"usd_per_hour_lower_bound":None,"top1_concentration":top[0]/total if total else None,"top3_concentration":sum(top[:3])/total if total else None,"drop_top5_clusters_usd":round(total-drop,8),"cluster_count":len(clusters),"position_distribution":position_distribution(name,items),"evidence_grade":"推算" if name=="CYCLIC_UNCONFIRMED" else "REALIZED_ONCHAIN"}
     priced=[r for r in rows if r["category"]!="UNPRICED"]
     hashes=[r["tx_hash"] for r in rows if r["category"]=="UNKNOWN"]
     rnd=random.Random(seed); amount_top=sorted((r for r in rows if r["category"]=="UNKNOWN"),key=lambda r:r["net_usd"] or 0,reverse=True)[:30]; random_extra=[h for h in rnd.sample(hashes,min(30,len(hashes))) if h not in {r["tx_hash"] for r in amount_top}]
@@ -421,11 +452,14 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
         if a is not None and b is not None: diffs.append(b-a)
     reconcile={"cw_count":len(cw_map),"local_cyclic_count":len(classified_cyclic),"intersection_count":len(common),"cw_only":sorted(set(cw_map)-set(classified_cyclic)),"local_only":sorted(set(classified_cyclic)-set(cw_map)),"amount_difference_usd":round(sum(diffs),8) if diffs else None,"amount_comparable_count":len(diffs)}
     qb1=qb1_position_statistics(cw,txmeta,observed_max_index) if cw else None
-    return {"window":{"from_block":start,"to_block":end,"window_seconds":window_seconds,"timestamp_source":"shard blockTimestamp, then txmeta blockTimestamp/timestamp"},"summary":summaries,"qb1_position_statistics":qb1,"classification_errors":{"count":sum(r["category"]=="CLASSIFICATION_ERROR" for r in rows)},"data_missing":{"count":sum(r["category"]=="DATA_MISSING" for r in rows)},"not_profitable":{"count":sum(r["category"]=="NOT_PROFITABLE" for r in rows)},"unpriced":{"count":sum(r["category"]=="UNPRICED" for r in rows),"rows":[r for r in rows if r["category"]=="UNPRICED"]},"unverified_liquidation_count":sum(r["category"]=="UNVERIFIED_LIQUIDATION" for r in rows),"unknown_sample":{"top_amount":amount_top,"random_seed":seed,"random_tx_hashes":random_extra},"transactions":rows,"cw_reconciliation":reconcile,"limitations":["Pure native ETH internal transfers without logs are not observable.","Strategy inference fields are heuristic where protocol-specific decoding is unavailable.","QB+1 relative positions use the max observed transaction index as a block transaction-count lower bound; index 0 is Nitro's system transaction and excluded."]}
+    return {"window":{"from_block":start,"to_block":end,"window_seconds":window_seconds,"timestamp_source":"shard blockTimestamp, then txmeta blockTimestamp/timestamp"},"summary":summaries,"position_distribution_definition":"CYCLIC and CYCLIC_UNCONFIRMED use cw attribution episode lag_blocks: 1 means qb+1 and >=2 means multiple blocks; lag 0 is impossible. BACKRUN, SANDWICH and ORACLE_BACKRUN use trigger-event block minus profitable transaction block (same-block=0). Classes without a defined trigger report NOT_APPLICABLE.","qb1_position_statistics":qb1,"classification_errors":{"count":sum(r["category"]=="CLASSIFICATION_ERROR" for r in rows)},"data_missing":{"count":sum(r["category"]=="DATA_MISSING" for r in rows)},"not_profitable":{"count":sum(r["category"]=="NOT_PROFITABLE" for r in rows)},"unpriced":{"count":sum(r["category"]=="UNPRICED" for r in rows),"rows":[r for r in rows if r["category"]=="UNPRICED"]},"unverified_liquidation_count":sum(r["category"]=="UNVERIFIED_LIQUIDATION" for r in rows),"unknown_sample":{"top_amount":amount_top,"random_seed":seed,"random_tx_hashes":random_extra},"transactions":rows,"cw_reconciliation":reconcile,"limitations":["Pure native ETH internal transfers without logs are not observable.","Strategy inference fields are heuristic where protocol-specific decoding is unavailable.","QB+1 relative positions use the max observed transaction index as a block transaction-count lower bound; index 0 is Nitro's system transaction and excluded."]}
 
 def render_md(data):
-    out=["# Profit census","",f"Window: {data['window']}","","| 分类 | 笔数 | 已实现净额 USD | USD/h 下界 | 去前5簇 USD |", "|---|---:|---:|---:|---:|"]
-    for k,v in sorted(data["summary"].items()): out.append(f"| {k} | {v['count']} | {v['realized_net_usd']} | {v['usd_per_hour_lower_bound']} | {v['drop_top5_clusters_usd']} |")
+    out=["# Profit census","",f"Window: {data['window']}","","| 分类 | 笔数 | 已实现净额 USD | USD/h 下界 | 去前5簇 USD | position_distribution |", "|---|---:|---:|---:|---:|---|"]
+    for k,v in sorted(data["summary"].items()):
+        pos=v["position_distribution"] if isinstance(v["position_distribution"],str) else json.dumps(v["position_distribution"],ensure_ascii=False,sort_keys=True)
+        out.append(f"| {k} | {v['count']} | {v['realized_net_usd']} | {v['usd_per_hour_lower_bound']} | {v['drop_top5_clusters_usd']} | {pos} |")
+    out += ["", data.get("position_distribution_definition", "")]
     pos=data.get("qb1_position_statistics")
     if pos:
         out += ["","## QB+1 块内位置（cw 确认套利）","",pos["method"],pos["index_convention"],pos["block_tx_count_convention"],"",

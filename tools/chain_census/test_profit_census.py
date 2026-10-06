@@ -454,7 +454,7 @@ def test_cyclic_attribution_positive_and_broken_cycle_near_miss(tmp_path):
     logs=[v2(p0,1,1_000_000,500),_v3_swap(tx,p1,2,block=10)]
     logs[1]["data"]="0x"+"".join(_word(n) for n in (-1_500_000,500,1<<96,1000,0,3000))
     row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,logs)],{p0:{"token0":x,"token1":y},p1:{"token0":x,"token1":y}})[0]
-    assert row["category"]=="CYCLIC" and row["net_usd"]==3.0  # receipt transfer: 3 tokens at $1, gas zero
+    assert row["category"]=="CYCLIC_UNCONFIRMED" and row["net_usd"]==3.0  # local cycle lacks cw confirmation
     logs[1]["data"]="0x"+"".join(_word(n) for n in (1, -1,1<<96,1000,0,3000))
     row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,logs)],{p0:{"token0":x,"token1":y},p1:{"token0":x,"token1":y}})[0]
     assert row["category"]!="CYCLIC"
@@ -472,7 +472,7 @@ def test_classification_priority_cyclic_precedes_liquidation(tmp_path):
     liq={"address":"0x"+"9"*40,"topics":[next(iter(LIQUIDATION))],"data":"0x","transactionHash":tx,"blockNumber":"0xa","logIndex":"0x3"}
     row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,[*logs,liq])],
         {p0:{"token0":x,"token1":y},p1:{"token0":x,"token1":y}})[0]
-    assert row["category"]=="CYCLIC"
+    assert row["category"]=="CYCLIC_UNCONFIRMED"
 
 
 def test_cw_cyclic_reconciliation_keeps_both_set_differences(tmp_path):
@@ -487,14 +487,15 @@ def test_cw_cyclic_reconciliation_keeps_both_set_differences(tmp_path):
     cw={"transactions":[{"tx_hash":"0x"+"c"*64,"gross_profit_usd":9.0},{"tx_hash":tx,"gross_profit_usd":9.0}]}
     row=_run_rows_full(tmp_path,[meta],{p0:{"token0":x,"token1":y},p1:{"token0":x,"token1":y}},attribution=cw)
     # One local closed-cycle tx absent from cw; one cw tx absent locally. Neither set delta may disappear.
-    assert row[0]["category"]=="CYCLIC"
+    assert row[0]["category"]=="CYCLIC_UNCONFIRMED"
     out=classify(tmp_path/"full_strategy_shards",tmp_path/"full_strategy_txmeta.jsonl",
                  tmp_path/"full_strategy_decimals.json",tmp_path/"full_strategy_prices.json",
                  attribution_path=tmp_path/"full_strategy_attribution.json",
                  registry_path=tmp_path/"full_strategy_registry.json")
-    assert out["cw_reconciliation"]["cw_only"]==["0x"+"c"*64]
+    assert out["cw_reconciliation"]["cw_only"]==sorted(["0x"+"c"*64,tx])
     assert out["cw_reconciliation"]["local_only"]==[]
-    assert out["cw_reconciliation"]["amount_difference_usd"]==-6.0
+    assert out["cw_reconciliation"]["amount_difference_usd"] is None
+    assert out["cw_reconciliation"]["amount_comparable_count"]==0
 
 
 def test_real_shard_hex_index_without_txmeta_is_data_unavailable(tmp_path):
@@ -677,8 +678,18 @@ def test_window_uses_real_first_and_last_block_timestamps(tmp_path):
 
 
 def test_p5_real_chain_golden_records(tmp_path):
+    import gzip
     fixture=Path(__file__).parent/"fixtures"/"p5_golden"/"records.json"
     data=json.loads(fixture.read_text())
+    raw=Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/census/p3_seg1/raw")
+    source_hash=data["cyclic"]["txmeta"]["hash"].lower()
+    with gzip.open(raw/"txmeta_cw.jsonl.gz","rt") as f:
+        assert any(json.loads(line).get("hash","").lower()==source_hash for line in f)
+    source_attr=json.loads((raw/"attribution.json").read_text())
+    source_entry=next(x for x in source_attr["incumbents"] if x.get("tx_hash","").lower()==source_hash)
+    assert source_entry["validation"]["status"]==data["cyclic"]["attribution"]["validation"]["status"]=="CONFIRMED"
+    with gzip.open(raw/"logs_81778345_81779344.jsonl.gz","rt") as f:
+        assert any(json.loads(line).get("transactionHash","").lower()==source_hash for line in f)
     # V3 Mint is the actual four-topic indexed owner/tickLower/tickUpper layout.
     mint=data["liquidity_log"]
     assert len(mint["topics"])==4
@@ -708,6 +719,26 @@ def test_p5_real_chain_golden_records(tmp_path):
     assert cy["evidence"]["token_net_usd"][other]==pytest.approx(other_usd)
     simple=rows[data["single_swap"]["txmeta"]["hash"].lower()]
     assert simple["category"]=="NOT_PROFITABLE" and simple["net_usd"]<=0
+    assert out["summary"]["CYCLIC"]["position_distribution"]=={"same_block":0,"next_block":0,"multiple_blocks":0}
+    assert out["summary"]["SANDWICH"]["count"]==0 and out["summary"]["SANDWICH"]["position_distribution"]=={"same_block":0,"next_block":0,"multiple_blocks":0}
+    assert out["summary"]["NOT_PROFITABLE"]["position_distribution"]=="NOT_APPLICABLE"
+    unconfirmed_cw={"incumbents":[{**data["cyclic"]["attribution"],"validation":{"status":"MAGNITUDE_MISMATCH"}}],
+                    "episodes":[{"taken_by_incumbent":True,"incumbent_tx_hash":source_hash,"lag_blocks":1}]}
+    cw.write_text(json.dumps(unconfirmed_cw))
+    inferred=classify(shards,meta,dec,px,eth_usd=3000,attribution_path=cw,registry_path=registry)
+    inferred_rows={r["tx_hash"].lower():r for r in inferred["transactions"]}
+    uncertain=inferred_rows[source_hash]
+    assert uncertain["category"]=="CYCLIC_UNCONFIRMED" and uncertain["evidence_grade"]=="推算"
+    assert inferred["summary"]["CYCLIC"]["count"]==0 and inferred["summary"]["CYCLIC_UNCONFIRMED"]["position_distribution"]=={"same_block":0,"next_block":1,"multiple_blocks":0}
+
+
+def test_position_distribution_hand_calculation():
+    from tools.chain_census.profit_census import position_distribution
+    cyclic=[{"evidence":{"attribution_lag_blocks":n}} for n in (1,2,7,0,None)]
+    assert position_distribution("CYCLIC",cyclic)=={"same_block":0,"next_block":1,"multiple_blocks":2}
+    triggered=[{"evidence":{"trigger":{"block_delta":n}}} for n in (0,1,3,-1,None)]
+    assert position_distribution("BACKRUN",triggered)=={"same_block":1,"next_block":1,"multiple_blocks":1}
+    assert position_distribution("NEW_POOL",triggered)=="NOT_APPLICABLE"
 
 
 def test_qb1_position_statistics_hand_calculation_and_system_index_exclusion():

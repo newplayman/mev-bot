@@ -50,6 +50,16 @@ missing prices are preserved under UNPRICED. `trace-sample` is read-only, uses
 callTracer and reports DEBUG_UNAVAILABLE without retrying. Its requests share
 the same total RPC ceiling and health gate.
 
+P5 classification keeps `CYCLIC` for cw `CONFIRMED` and `CONFIRMED_SINK`
+only. A locally decoded cycle whose cw status is another state (including
+`MAGNITUDE_MISMATCH`, `AMBIGUOUS`, or `UNCONFIRMED`) is `CYCLIC_UNCONFIRMED`
+with evidence grade `推算`; it is excluded from the `CYCLIC` headline.
+`position_distribution` uses attribution episode `lag_blocks` for both cyclic
+classes (`1` = qb+1, `>=2` = multiple blocks; zero is impossible), and trigger
+event block minus profitable transaction block for `BACKRUN`, `SANDWICH`, and
+`ORACLE_BACKRUN` (same block = 0). Classes without a trigger position report
+`NOT_APPLICABLE`, rather than zero counts.
+
 ```bash
 python3 -m tools.chain_census.topic_census census --rpc http://127.0.0.1:8547 --from-block 1 --to-block 100000 --chunk 50 --max-rps 5 --out /data/census_work/topic_census.json --pause-file /data/census_work/PAUSE_P5 --stop-file /data/census_work/STOP_P5
 python3 -m tools.chain_census.topic_census event_fetch --rpc http://127.0.0.1:8547 --from-block 1 --to-block 100000 --chunk 1000 --max-rps 5 --events 'Morpho Blue Liquidate' 'Aave LiquidationCall' 'Compound LiquidateBorrow' 'Chainlink AnswerUpdated' --out /data/census_work/event_logs.jsonl.gz --pause-file /data/census_work/PAUSE_P5 --stop-file /data/census_work/STOP_P5
