@@ -403,3 +403,41 @@ def test_v4_ticks_and_bitmap_via_extsload(tmp_path):
     badw = gate.run_gate(write_fs(tmp_path, 950, {V4ID: v4_pool(ticks, words)}),
                          Chain(1000, {950: v4_chain(ticks, [(-1, 3), (0, 1 << 101), (1, 0)])}), None)
     assert badw["failure_samples"][0]["verdict"] == "BITMAP_MISMATCH" and badw["failure_samples"][0]["first_diff"]["word"] == 0
+
+
+def test_words_and_ticks_outside_engine_window_not_compared(tmp_path):
+    # spacing 60: word -1 covers ticks [-15360, -60], word 0 covers [0, 15300]; window = [-15360, -60]
+    eng_ticks = [(-60, -5), (60, 700)]                  # tick 60 is outside the window
+    eng_words = [(-1, 8), (0, 9)]                       # word 0 is outside the window (derived, incomplete)
+    pool = v3_pool(eng_ticks, eng_words, tick_spacing=60, window_tick_lo=-15360, window_tick_hi=-60, bitmap_derived=True)
+    st = v3_chain(V3P, [(-60, -5), (60, -999)], [(-1, 8), (0, 12345)])   # chain differs on the out-of-window items
+    res, ch = run_v3(tmp_path, pool, st)
+    assert res["venues"]["v3"]["verified"] == 1                              # nothing in-window differs
+    tc = res["tick_check"]
+    assert (tc["ticks_checked"], tc["words_checked"], tc["words_not_in_window"], tc["ticks_not_in_window"]) == (1, 1, 1, 1)
+    assert tc["extra_rpc_calls"] == 1 and ch.batch_sizes[-1] == 2           # only tick -60 and word -1 were read
+    assert res["verified_bitmap_words"][V3P] == [-1]                        # word 0 excluded from the verified set
+
+
+def test_in_window_word_mismatch_still_detected(tmp_path):
+    pool = v3_pool([(-60, -5)], [(-1, 8), (0, 9)], tick_spacing=60, window_tick_lo=-15360, window_tick_hi=15300, bitmap_derived=True)
+    st = v3_chain(V3P, [(-60, -5)], [(-1, 8), (0, 10)])
+    res, _ = run_v3(tmp_path, pool, st)
+    assert res["failure_samples"][0]["verdict"] == "BITMAP_MISMATCH"
+    assert res["tick_check"]["words_not_in_window"] == 0
+
+
+def test_word_partially_inside_window_is_excluded(tmp_path):
+    pool = v3_pool([], [(0, 9)], tick_spacing=60, window_tick_lo=0, window_tick_hi=15299, bitmap_derived=True)   # word 0 needs hi>=15300
+    res, _ = run_v3(tmp_path, pool, v3_chain(V3P, [], [(0, 10)]))
+    assert res["venues"]["v3"]["verified"] == 1 and res["verified_bitmap_words"][V3P] == []
+    assert res["tick_check"]["words_not_in_window"] == 1
+
+
+def test_derived_without_window_bounds_is_fail_closed_but_non_derived_compares_all(tmp_path):
+    pool = v3_pool([], [(0, 9)], tick_spacing=60, bitmap_derived=True)
+    res, _ = run_v3(tmp_path, pool, v3_chain(V3P, [], [(0, 9)]))
+    assert res["verified_bitmap_words"][V3P] == [] and res["tick_check"]["words_not_in_window"] == 1
+    pool = v3_pool([], [(0, 9)])                                             # not derived, no bounds: compare everything
+    res, _ = run_v3(tmp_path, pool, v3_chain(V3P, [], [(0, 9)]))
+    assert res["verified_bitmap_words"][V3P] == [0]

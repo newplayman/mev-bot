@@ -232,6 +232,31 @@ def _int_key(v: Any) -> Optional[int]:
         return None
 
 
+def split_by_window(p: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[Any], List[Any], List[Any]]:
+    """Splits the engine samples by the engine window [window_tick_lo, window_tick_hi].
+    bitmap_sample is DERIVED from the window's initialized ticks, so a word not fully inside the window can be
+    incomplete by construction: it is not compared (WORD_NOT_IN_WINDOW).  Returns
+    (ticks_in, words_in, words_out, ticks_out).  Window bounds missing while bitmap_derived is true -> all
+    words out (fail-closed); bounds missing and not derived -> everything is compared."""
+    lo, hi, sp = _to_int(p.get("window_tick_lo")), _to_int(p.get("window_tick_hi")), _to_int(p.get("tick_spacing"))
+    ticks = list(p.get("tick_sample") or [])
+    words = list((p.get("bitmap_sample") or {}).keys())
+    if lo is None or hi is None:
+        if p.get("bitmap_derived"):
+            return ticks, [], words, []
+        return ticks, words, [], []
+    t_in, t_out = [], []
+    for t in ticks:
+        tk = _int_key(t.get("tick"))
+        (t_in if tk is not None and lo <= tk <= hi else t_out).append(t)
+    w_in, w_out = [], []
+    for w in words:
+        wi = _int_key(w)
+        ok = wi is not None and sp is not None and sp > 0 and wi * 256 * sp >= lo and (wi * 256 + 255) * sp <= hi
+        (w_in if ok else w_out).append(w)
+    return t_in, w_in, w_out, [t.get("tick") for t in t_out]
+
+
 def read_tick_state(pools: Dict[str, Dict[str, Any]], reader: RpcReader, block_hex: str) -> Dict[str, Dict[str, Any]]:
     """For each pool (v3/v4 with tick_sample+bitmap_sample) reads the sampled ticks' liquidityNet and bitmap words
     at block_hex.  Returns pool -> {"ticks": {tick: net|None}, "words": {w: int|None}, "errors": [...]}.
@@ -248,7 +273,8 @@ def read_tick_state(pools: Dict[str, Dict[str, Any]], reader: RpcReader, block_h
             base = int.from_bytes(v4_state_slot(pk), "big")
             ticks_base = (base + V4_TICKS_OFFSET).to_bytes(32, "big")
             bitmap_base = (base + V4_TICK_BITMAP_OFFSET).to_bytes(32, "big")
-        for t in p.get("tick_sample") or []:
+        t_in, w_in, _w_out, _t_out = split_by_window(p)
+        for t in t_in:
             tk = _int_key(t.get("tick"))
             if tk is None:
                 continue
@@ -257,7 +283,7 @@ def read_tick_state(pools: Dict[str, Dict[str, Any]], reader: RpcReader, block_h
             else:
                 calls.append((pm, bytes.fromhex(SEL_EXTSLOAD[2:]) + _keccak256(_int24_word(tk) + ticks_base)))
             index.append((pk, "tick", tk))
-        for w in (p.get("bitmap_sample") or {}):
+        for w in w_in:
             wi = _int_key(w)
             if wi is None:
                 continue
@@ -285,24 +311,26 @@ def read_tick_state(pools: Dict[str, Dict[str, Any]], reader: RpcReader, block_h
 
 def compare_ticks(eng: Dict[str, Any], chain: Dict[str, Any]) -> Tuple[str, Optional[Dict[str, Any]], List[int]]:
     """Returns (verdict, first_diff, matched_words).  verdict: VERIFIED|NO_TICK_SAMPLE|TICK_NET_MISMATCH|
-    BITMAP_MISMATCH|ERROR.  matched_words lists sampled words equal on chain (diagnostic / coverage set)."""
+    BITMAP_MISMATCH|ERROR.  Only samples inside the engine window are compared; matched_words are the
+    in-window sampled words equal on chain (words outside the window are WORD_NOT_IN_WINDOW: never matched)."""
     if eng.get("tick_sample") is None or eng.get("bitmap_sample") is None:
         return "NO_TICK_SAMPLE", None, []
+    t_in, w_in, _w_out, _t_out = split_by_window(eng)
     matched = []
-    for w, v in eng["bitmap_sample"].items():
-        wi, ev = _int_key(w), _to_int(v)
+    for w in w_in:
+        wi, ev = _int_key(w), _to_int(eng["bitmap_sample"][w])
         if wi is not None and ev is not None and chain["words"].get(wi) == ev:
             matched.append(wi)
     if chain["errors"]:
         return "ERROR", {"error": chain["errors"][0]}, sorted(matched)
-    for t in eng["tick_sample"]:
+    for t in t_in:
         tk, ev = _int_key(t.get("tick")), _to_int(t.get("liquidity_net"))
         if tk is None or ev is None:
             return "TICK_NET_MISMATCH", {"tick": t.get("tick"), "error": "UNPARSABLE_ENGINE_SAMPLE"}, sorted(matched)
         if chain["ticks"].get(tk) != ev:
             return "TICK_NET_MISMATCH", {"tick": tk, "engine": ev, "chain": chain["ticks"].get(tk)}, sorted(matched)
-    for w, v in eng["bitmap_sample"].items():
-        wi, ev = _int_key(w), _to_int(v)
+    for w in w_in:
+        wi, ev = _int_key(w), _to_int(eng["bitmap_sample"][w])
         if wi is None or ev is None or chain["words"].get(wi) != ev:
             return "BITMAP_MISMATCH", {"word": wi, "engine": ev, "chain": chain["words"].get(wi)}, sorted(matched)
     return "VERIFIED", None, sorted(matched)
@@ -394,15 +422,19 @@ def run_gate(final_state_path: Optional[Path], client: Any, out_path: Optional[P
     tick_chain = read_tick_state({k: pools[k] for k in price_ok}, reader, block_hex) if price_ok else {}
     tick_counts: Counter = Counter()
     verified_words: Dict[str, List[int]] = {}
-    ticks_checked = words_checked = 0
+    ticks_checked = words_checked = words_not_in_window = ticks_not_in_window = 0
     for pk, tc in tick_chain.items():
-        ticks_checked += len(pools[pk].get("tick_sample") or [])
-        words_checked += len(pools[pk].get("bitmap_sample") or {})
+        t_in, w_in, w_out, t_out = split_by_window(pools[pk])
+        ticks_checked += len(t_in)
+        words_checked += len(w_in)
+        words_not_in_window += len(w_out)
+        ticks_not_in_window += len(t_out)
         v, d, mw = compare_ticks(pools[pk], tc)
         tick_chain[pk] = {"verdict": v, "diff": d}
         verified_words[pk] = mw
         tick_counts[v] += 1
     tick_check = {"pools_checked": len(tick_chain), "ticks_checked": ticks_checked, "words_checked": words_checked,
+                  "words_not_in_window": words_not_in_window, "ticks_not_in_window": ticks_not_in_window,
                   "extra_rpc_calls": reader.calls - calls_before, "elapsed_s": round(time.monotonic() - t_tick, 3),
                   "verdict_counts": dict(tick_counts)}
 
