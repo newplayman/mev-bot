@@ -431,11 +431,22 @@ impl ControlPlaneServer {
                             InboundMessage::RevokeLease(rev) => {
                                 gate.revoke_lease(&rev.lease_id, &rev.reason);
                                 // M6+: Re-send hello after revoke/reconnect so bridge can grant lease again
-                                // M4: recovery failure -> gate halted (halted msg is routed to the client
-                                // by the server loop); do NOT send a hello with an empty open_orders.
+                                // M4: recovery failure -> gate halted (send halted msg to client; never send hello)
                                 let open_orders = match gate.open_orders_for_hello() {
                                     Ok(v) => v,
-                                    Err(_) => continue,
+                                    Err(_) => {
+                                        let reason = gate
+                                            .halt_reason()
+                                            .unwrap_or_else(|| "JOURNAL_RECOVERY_FAILED".to_string());
+                                        let halted = Halted {
+                                            msg_type: "halted".to_string(),
+                                            seq: gate.next_seq(),
+                                            ts_ms: clock.wall_now_ms(),
+                                            reason,
+                                        };
+                                        let _ = client_tx.send(OutboundMessage::Halted(halted));
+                                        continue;
+                                    }
                                 };
                                 let hello = Hello {
                                     msg_type: "hello".to_string(),

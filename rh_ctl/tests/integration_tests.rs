@@ -51,11 +51,11 @@ impl TestEnv {
 }
 
 /// Helper to create a Gate and Server with injected mock clock.
-fn setup_system(
+fn setup_system_with_journal(
     env: &TestEnv,
     clock: Arc<MockClock>,
     initial_nonce: u64,
-) -> (Arc<Gate>, ControlPlaneServer) {
+) -> (Arc<PresendJournal>, Arc<Gate>, ControlPlaneServer) {
     let state_flock = StateFlock::acquire(&env.state_file);
     assert!(state_flock.is_held(), "state flock must be held");
 
@@ -78,7 +78,7 @@ fn setup_system(
         gate_config,
         state_flock,
         kill_checker,
-        journal,
+        journal.clone(),
         events,
         tracker,
     ));
@@ -100,6 +100,15 @@ fn setup_system(
     // Wait a brief moment for server to bind
     std::thread::sleep(Duration::from_millis(20));
 
+    (journal, gate, server)
+}
+
+fn setup_system(
+    env: &TestEnv,
+    clock: Arc<MockClock>,
+    initial_nonce: u64,
+) -> (Arc<Gate>, ControlPlaneServer) {
+    let (_journal, gate, server) = setup_system_with_journal(env, clock, initial_nonce);
     (gate, server)
 }
 
@@ -1347,6 +1356,59 @@ fn test_m6_resend_hello_after_revoke_lease() {
     let val2: serde_json::Value = serde_json::from_str(&line2).unwrap();
     assert_eq!(val2["type"], "hello", "expected new hello after revoke_lease");
     assert_eq!(val2["version"], "0.3");
+
+    server.shutdown();
+}
+
+#[test]
+fn test_m4b_revoke_hello_fail_closed_when_journal_corrupt() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(100_000));
+    let (journal, gate, server) = setup_system_with_journal(&env, clock.clone(), 100);
+
+    let stream = UnixStream::connect(&env.sock_path).expect("connect to UDS");
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let mut writer = stream;
+
+    // Initial hello received on connect
+    let line1 = read_line_timeout(&mut reader, 1000);
+    let val1: serde_json::Value = serde_json::from_str(&line1).unwrap();
+    assert_eq!(val1["type"], "hello");
+
+    // Append an intent so an order exists and bumps the gate journal's change_epoch
+    journal
+        .append_intent(&dummy_open_order("rev-fail-1", 1))
+        .unwrap();
+
+    // Now corrupt the journal behind the gate's back
+    {
+        use std::os::unix::fs::FileExt;
+        let file = std::fs::OpenOptions::new().write(true).open(&env.journal_path).unwrap();
+        file.write_all_at(b"BAD_MAGIC_AT_ZERO_OFFSET\x00\x00RHPJ", 0).unwrap();
+        file.sync_all().unwrap();
+    }
+
+    // Client sends revoke_lease
+    let rev = serde_json::json!({
+        "type": "revoke_lease",
+        "seq": 1,
+        "ts_ms": 100_010,
+        "lease_id": "L-test",
+        "reason": "heartbeat_timeout_test"
+    });
+    writeln!(writer, "{}", rev).unwrap();
+    writer.flush().unwrap();
+
+    // FAIL-CLOSED: Recovery fails -> server MUST NOT send a hello with empty orders.
+    // Instead, the gate halts and the server broadcasts halted.
+    let line2 = read_line_timeout(&mut reader, 2000);
+    let val2: serde_json::Value = serde_json::from_str(&line2).unwrap();
+    assert_ne!(
+        val2["type"], "hello",
+        "ANTI-FABRICATION (M4b): Server must NEVER send hello when journal recovery fails on revoke"
+    );
+    assert_eq!(val2["type"], "halted", "Server must send halted on recovery failure");
+    assert!(gate.is_halted(), "Gate must be halted fail-closed");
 
     server.shutdown();
 }

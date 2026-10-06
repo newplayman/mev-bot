@@ -6,7 +6,7 @@ MockTlsServer
 rcgen
 MockReadRpcServer
 set_forbidden_prefixes_for_test
-forbidden_prefix_override
+TEST_FORBIDDEN_PREFIXES
 RH_TEST_
 RH_TEST_PAUSE_AFTER_INTENT_BEFORE_SEND
 RH_TEST_PAUSE_AFTER_SEND_RAW

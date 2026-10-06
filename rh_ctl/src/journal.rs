@@ -991,7 +991,7 @@ impl JournalInner {
 pub fn is_all_zeros_to_end_file(file: &File, from: u64, file_len: u64) -> Result<bool, CtlError> {
     let mut offset = from;
     let mut buf = [0u8; 64 * 1024];
-    const ZERO_CHUNK: [u8; 64 * 1024] = [0u8; 64 * 1024];
+    static ZERO_CHUNK: [u8; 64 * 1024] = [0u8; 64 * 1024];
     while offset < file_len {
         let chunk = ((file_len - offset).min(buf.len() as u64)) as usize;
         file.read_exact_at(&mut buf[..chunk], offset)?;
