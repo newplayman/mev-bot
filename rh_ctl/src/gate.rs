@@ -274,6 +274,27 @@ impl Gate {
         self.outcome_ack_pending.load(Ordering::Acquire)
     }
 
+    pub fn is_kill_file_present(&self) -> bool {
+        self.kill_checker.check_present().0
+    }
+
+    pub fn kill_file_path(&self) -> &std::path::Path {
+        self.kill_checker.path()
+    }
+
+    pub fn has_in_flight(&self) -> bool {
+        self.in_flight.load(Ordering::Acquire)
+    }
+
+    pub fn is_heartbeat_timed_out(&self) -> bool {
+        if !self.has_heartbeat.load(Ordering::Acquire) {
+            return false;
+        }
+        let now_ns = self.clock.monotonic_now_ns();
+        let last_hb = self.last_heartbeat_monotonic_ns.load(Ordering::Acquire);
+        now_ns.saturating_sub(last_hb) > 3_000_000_000
+    }
+
     pub fn halt_reason(&self) -> Option<String> {
         let slot = self.halt_reason.lock().unwrap();
         slot.clone()
@@ -444,6 +465,7 @@ impl Gate {
         // 11. Check journal remaining capacity (§D3: fail-closed, hot path never grows file)
         if self.journal.is_full() {
             self.in_flight.store(false, Ordering::Release);
+            self.halt("JOURNAL_FULL");
             return Err(self.record_refusal(order, RefusalReason::JournalFull));
         }
 
