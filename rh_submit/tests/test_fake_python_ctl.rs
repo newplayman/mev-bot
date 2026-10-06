@@ -107,6 +107,9 @@ fn test_fake_python_ctl_client_over_real_uds() {
         SubmitMode::Live,
     );
 
+    // Re-sync now_unix with current gate clock right before submit (since Python handshake took >1s)
+    input.now_unix = (test_env.gate.wall_now_ms() as f64) / 1000.0;
+
     let outcome = submitter
         .submit_order(&input)
         .expect("submit_order should succeed after python grant_lease & heartbeat");

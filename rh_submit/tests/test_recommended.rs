@@ -51,8 +51,8 @@ fn test_recommended_send_raw_failure_reports_not_included_and_halts() {
     test_env.align_with_input(&input);
 
     // Pause maintenance and break all connections to trigger write failure
-    submitter.sender_mut().pause_maintenance_for_test();
-    submitter.sender_mut().mark_all_connections_broken_for_test();
+    submitter.sender_mut().unwrap().pause_maintenance_for_test();
+    submitter.sender_mut().unwrap().mark_all_connections_broken_for_test();
 
     let res = submitter.submit_order(&input);
     assert!(res.is_err(), "expected send failure");
@@ -108,4 +108,269 @@ fn test_recommended_keccak_raw_tx_hash_verification() {
 
     assert_eq!(outcome.tx_hash, recomputed, "keccak(raw) must strictly match tx_hash");
     assert_eq!(outcome.tx_hash.to_lowercase(), expected_tx_hash.to_lowercase());
+}
+
+#[test]
+fn test_negative_keccak_raw_tx_hash_mismatch_aborts_permit() {
+    let mock_server = MockTlsServer::start();
+    let (sender, keys) = create_test_mock_sender(&mock_server, SenderMode::Live);
+    let signer = Arc::new(create_test_signer());
+
+    let test_env = TestEnv::new(0);
+    let mut submitter = Submitter::new_test_mock(
+        test_env.gate.clone(),
+        signer,
+        sender,
+        test_env.block_clock.clone(),
+        Some(keys),
+        true,
+        SubmitMode::Live,
+    );
+
+    let (input, expected_raw_hex, expected_tx_hash) = load_one_golden_record();
+    test_env.align_with_input(&input);
+
+    let expected_raw_bytes = hex::decode(expected_raw_hex.trim_start_matches("0x")).unwrap();
+    mock_server.register_tx(&expected_raw_bytes, &expected_tx_hash);
+
+    // Turn on tamper hook: modifies signed.tx_hash to mismatch keccak(signed.raw)
+    submitter.set_tamper_tx_hash_for_test(true);
+
+    let res = submitter.submit_order(&input);
+    match res {
+        Err(SubmitError::TxHashMismatch { computed, expected }) => {
+            assert_ne!(computed, expected);
+            assert_eq!(
+                expected,
+                "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
+            );
+        }
+        other => panic!("expected SubmitError::TxHashMismatch, got {:?}", other),
+    }
+
+    // Safety check: permit must be aborted (in_flight cleared, zero bytes written to wire)
+    assert_eq!(mock_server.request_count(), 0, "no bytes written to socket on hash mismatch");
+    assert!(!test_env.gate.is_halted(), "hash mismatch aborts permit cleanly without corrupting gate state");
+}
+
+#[test]
+fn test_h3_non_finite_now_rejected_in_both_submitter_and_gate() {
+    use rh_ctl::error::RefusalReason;
+    use rh_ctl::gate::CheckOrder;
+
+    let mock_server = MockTlsServer::start();
+    let (sender, keys) = create_test_mock_sender(&mock_server, SenderMode::Live);
+    let signer = Arc::new(create_test_signer());
+
+    let test_env = TestEnv::new(0);
+    let mut submitter = Submitter::new_test_mock(
+        test_env.gate.clone(),
+        signer,
+        sender,
+        test_env.block_clock.clone(),
+        Some(keys),
+        true,
+        SubmitMode::Live,
+    );
+
+    let (base_input, _, _) = load_one_golden_record();
+    test_env.align_with_input(&base_input);
+
+    let non_finite_values = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -1.0];
+
+    for &bad_now in &non_finite_values {
+        // 1. Submitter level check
+        let mut input = base_input.clone();
+        input.now_unix = bad_now;
+        let res_sub = submitter.submit_order(&input);
+        match res_sub {
+            Err(SubmitError::GateRefused(refusal)) => {
+                assert_eq!(refusal.reason, RefusalReason::WallTimeDrift);
+            }
+            other => panic!("Submitter must refuse bad now_unix={}, got {:?}", bad_now, other),
+        }
+
+        // 2. Direct Gate check
+        let check_order = CheckOrder {
+            order_id: format!("test_bad_now_{}", bad_now),
+            quote_block: base_input.quote_block(),
+            head_block: base_input.l2_head_block,
+            now_unix: bad_now,
+            nonce: base_input.nonce,
+            worst_case_wei: base_input.worst_case_wei(),
+        };
+        let res_gate = test_env.gate.check_and_reserve(&check_order);
+        match res_gate {
+            Err(refusal) => {
+                assert_eq!(refusal.reason, RefusalReason::WallTimeDrift);
+            }
+            Ok(_) => panic!("Gate must refuse bad now_unix={}", bad_now),
+        }
+    }
+
+    // Submitter also rejects 0.0 for real orders
+    let mut zero_input = base_input.clone();
+    zero_input.now_unix = 0.0;
+    assert!(submitter.submit_order(&zero_input).is_err());
+}
+
+#[test]
+fn test_h3_submitter_level_m2_independent_rejection() {
+    use rh_ctl::clock::MockBlockClock;
+    use rh_ctl::error::RefusalReason;
+
+    // Test that Submitter rejects forged now and forged head independently of Gate
+    let mock_server = MockTlsServer::start();
+    let (sender, keys) = create_test_mock_sender(&mock_server, SenderMode::Live);
+    let signer = Arc::new(create_test_signer());
+
+    // Create an unconstrained Gate WITHOUT block clock
+    let test_env = TestEnv::new(0);
+    // Gate has no block clock, so Gate wouldn't reject head mismatch on its own
+    assert!(test_env.block_clock.head_block() > 0);
+
+    let submitter_block_clock = Arc::new(MockBlockClock::new(100));
+
+    let mut submitter = Submitter::new_test_mock(
+        test_env.gate.clone(),
+        signer,
+        sender,
+        submitter_block_clock.clone(),
+        Some(keys),
+        true,
+        SubmitMode::Live,
+    );
+
+    let (mut input, _, _) = load_one_golden_record();
+    test_env.align_with_input(&input);
+    input.l2_head_block = 100; // Aligned with submitter_block_clock
+
+    // 1. Forge head block
+    let mut bad_head_input = input.clone();
+    bad_head_input.l2_head_block = 150; // Different from submitter_block_clock (100)
+    let res = submitter.submit_order(&bad_head_input);
+    match res {
+        Err(SubmitError::GateRefused(refusal)) => {
+            assert_eq!(refusal.reason, RefusalReason::HeadBlockMismatch);
+        }
+        other => panic!("Submitter must independently reject HeadBlockMismatch, got {:?}", other),
+    }
+
+    // 2. Forge wall time drift (> 2.0s drift against gate)
+    let mut bad_now_input = input.clone();
+    bad_now_input.now_unix += 10.0;
+    let res = submitter.submit_order(&bad_now_input);
+    match res {
+        Err(SubmitError::GateRefused(refusal)) => {
+            assert_eq!(refusal.reason, RefusalReason::WallTimeDrift);
+        }
+        other => panic!("Submitter must independently reject WallTimeDrift, got {:?}", other),
+    }
+}
+
+#[test]
+fn test_recommended_token_delta_validation() {
+    use rh_ctl::types::TokenDelta;
+
+    // Valid standard ERC20 addresses (0x + 40 hex)
+    assert!(TokenDelta::validate_token_address("0x0bd7d308f8e1639fab988df18a8011f41eacad73"));
+    assert!(TokenDelta::validate_token_address("0x5FC5360D0400A0FD4F2AF552ADD042D716F1D168"));
+
+    let valid_delta = TokenDelta::new(
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D",
+        "100",
+    );
+    assert!(valid_delta.is_valid_token());
+    assert!(valid_delta.validate().is_ok());
+
+    // Invalid: no 0x prefix
+    assert!(!TokenDelta::validate_token_address("0bd7d308f8e1639fab988df18a8011f41eacad73"));
+    // Invalid: too short
+    assert!(!TokenDelta::validate_token_address("0x0bd7d308f8e1639fab988df18a8011f41eacad"));
+    // Invalid: non-hex characters
+    assert!(!TokenDelta::validate_token_address("0x0bd7d308f8e1639fab988df18a8011f41eacadZZ"));
+
+    let invalid_delta = TokenDelta::new("bad_token", "holder", "100");
+    assert!(!invalid_delta.is_valid_token());
+    assert!(invalid_delta.validate().is_err());
+    assert!(TokenDelta::try_new("bad_token", "holder", "100").is_err());
+}
+
+#[test]
+fn test_recommended_gate_refuses_empty_or_zero_executor() {
+    use rh_ctl::clock::SystemClock;
+    use rh_ctl::error::RefusalReason;
+    use rh_ctl::events::EventsLogger;
+    use rh_ctl::flock::StateFlock;
+    use rh_ctl::gate::{CheckOrder, Gate, GateConfig};
+    use rh_ctl::journal::PresendJournal;
+    use rh_ctl::kill_file::KillFileChecker;
+    use rh_ctl::tracker::OutcomeTracker;
+
+    let bad_executors = [
+        "",
+        "   ",
+        "0x0",
+        "0x0000000000000000000000000000000000000000",
+        "0000000000000000000000000000000000000000",
+    ];
+
+    use std::os::unix::fs::PermissionsExt;
+    for &bad_exec in &bad_executors {
+        let temp = tempfile::tempdir().unwrap();
+        let state_dir = temp.path();
+        std::fs::set_permissions(state_dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let clock = Arc::new(SystemClock::new());
+        let flock = StateFlock::acquire(&state_dir.join("state.json"));
+        let kill_checker = KillFileChecker::new(state_dir.join("LIVE_STOP"));
+        let journal = Arc::new(PresendJournal::open(&state_dir.join("journal.bin")).unwrap());
+        let events = Arc::new(EventsLogger::open(&state_dir.join("events.jsonl")).unwrap());
+        let tracker = Arc::new(OutcomeTracker::new());
+
+        let gate_config = GateConfig {
+            mode: "refuse".to_string(),
+            armed: false,
+            cli_confirmed: false,
+            max_quote_lag_blocks: 100,
+            initial_nonce: 0,
+            executor: bad_exec.to_string(),
+        };
+
+        let gate = Gate::new(
+            clock,
+            gate_config,
+            flock,
+            kill_checker,
+            journal,
+            events,
+            tracker,
+        );
+
+        let order = CheckOrder {
+            order_id: "test_zero_exec".to_string(),
+            quote_block: 100,
+            head_block: 100,
+            now_unix: (std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_millis() as f64)
+                / 1000.0,
+            nonce: 0,
+            worst_case_wei: 1000,
+        };
+
+        let res = gate.check_and_reserve(&order);
+        match res {
+            Err(refusal) => {
+                assert_eq!(
+                    refusal.reason,
+                    RefusalReason::InvalidExecutor,
+                    "Expected InvalidExecutor for '{}'",
+                    bad_exec
+                );
+            }
+            Ok(_) => panic!("Gate must refuse empty/zero executor '{}'", bad_exec),
+        }
+    }
 }

@@ -1,18 +1,24 @@
 use crate::error::CtlError;
 use crate::types::OrderSent;
-use crc32fast::Hasher;
+use crc32fast::Hasher as Crc32FastHasher;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs::{File, OpenOptions};
-use std::io::{Read, Seek, SeekFrom, Write};
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::io::{Seek, SeekFrom, Write};
+use std::os::unix::fs::{FileExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::mpsc::{sync_channel, SyncSender};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 
-const MAGIC: [u8; 4] = *b"RHPJ";
-const VERSION: u8 = 1;
-const HEADER_LEN: usize = 24;
-const DEFAULT_PREALLOC_CHUNK: u64 = 64 * 1024; // 64 KB chunks
+pub const MAGIC: [u8; 4] = *b"RHPJ";
+pub const VERSION_V1: u8 = 1;
+pub const VERSION_V2: u8 = 2;
+pub const V1_HEADER_LEN: usize = 24;
+pub const INTENT_V2_SLOT_SIZE: usize = 512;
+pub const DEFAULT_JOURNAL_CAPACITY: u64 = 64 * 1024 * 1024; // 64 MiB
+pub const DEFAULT_LOW_WATER_MARK_SLOTS: u64 = 1024;
+pub const EXTENSION_CHUNK_BYTES: u64 = 16 * 1024 * 1024; // 16 MiB per background extension
 
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,10 +41,84 @@ struct AbortedPayload {
     reason: String,
 }
 
+/// Castagnoli CRC32C table and calculation (0x82F63B78).
+const fn make_crc32c_table() -> [u32; 256] {
+    let mut table = [0u32; 256];
+    let mut i = 0usize;
+    while i < 256 {
+        let mut crc = i as u32;
+        let mut j = 0;
+        while j < 8 {
+            if crc & 1 != 0 {
+                crc = (crc >> 1) ^ 0x82F63B78;
+            } else {
+                crc >>= 1;
+            }
+            j += 1;
+        }
+        table[i] = crc;
+        i += 1;
+    }
+    table
+}
+
+const CRC32C_TABLE: [u32; 256] = make_crc32c_table();
+
+#[inline]
+pub fn crc32c(data: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for &byte in data {
+        crc = CRC32C_TABLE[((crc ^ (byte as u32)) & 0xFF) as usize] ^ (crc >> 8);
+    }
+    !crc
+}
+
+/// Configuration options for PresendJournal.
+#[derive(Debug, Clone)]
+pub struct JournalOptions {
+    pub capacity: u64,
+    pub use_odsync: bool,
+    pub enable_bg_extender: bool,
+    pub low_water_mark_slots: u64,
+}
+
+impl Default for JournalOptions {
+    fn default() -> Self {
+        Self {
+            capacity: DEFAULT_JOURNAL_CAPACITY,
+            use_odsync: false,
+            enable_bg_extender: true,
+            low_water_mark_slots: DEFAULT_LOW_WATER_MARK_SLOTS,
+        }
+    }
+}
+
+enum ExtenderMsg {
+    TriggerExtend { target_capacity: u64 },
+    Stop,
+}
+
 /// Thread-safe presend journal managing durable append-only write and recovery.
-#[derive(Debug)]
 pub struct PresendJournal {
-    inner: Mutex<JournalInner>,
+    inner: Arc<Mutex<JournalInner>>,
+    extender_tx: Option<SyncSender<ExtenderMsg>>,
+    _extender_handle: Option<JoinHandle<()>>,
+}
+
+impl std::fmt::Debug for PresendJournal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PresendJournal")
+            .field("inner", &self.inner)
+            .finish()
+    }
+}
+
+impl Drop for PresendJournal {
+    fn drop(&mut self) {
+        if let Some(tx) = self.extender_tx.take() {
+            let _ = tx.send(ExtenderMsg::Stop);
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -46,14 +126,20 @@ struct JournalInner {
     path: PathBuf,
     file: File,
     write_pos: u64,
-    current_len: u64,
+    current_capacity: u64,
     journal_seq: u64,
-    prealloc_chunk: u64,
+    use_odsync: bool,
+    low_water_mark_bytes: u64,
 }
 
 impl PresendJournal {
-    /// Opens or creates the presend journal file with 0600 permissions.
+    /// Opens or creates the presend journal with default options (64 MiB prezeroed, fdatasync).
     pub fn open(path: &Path) -> Result<Self, CtlError> {
+        Self::open_with_options(path, JournalOptions::default())
+    }
+
+    /// Opens or creates the presend journal with customized JournalOptions.
+    pub fn open_with_options(path: &Path, options: JournalOptions) -> Result<Self, CtlError> {
         let current_uid = unsafe { libc::geteuid() };
 
         if let Some(parent) = path.parent() {
@@ -82,13 +168,20 @@ impl PresendJournal {
         }
 
         let is_new = !path.exists();
-        let file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .mode(0o600)
-            .open(path)?;
+        let mut open_opts = OpenOptions::new();
+        open_opts.read(true).write(true).create(true).mode(0o600);
+
+        #[cfg(target_os = "linux")]
+        if options.use_odsync {
+            open_opts.custom_flags(libc::O_DSYNC);
+        }
+
+        #[cfg(target_os = "macos")]
+        if options.use_odsync {
+            open_opts.custom_flags(libc::O_SYNC);
+        }
+
+        let file = open_opts.open(path)?;
 
         let meta = file.metadata()?;
         let f_mode = meta.permissions().mode() & 0o777;
@@ -114,22 +207,85 @@ impl PresendJournal {
             }
         }
 
-        let current_len = meta.len();
+        let initial_len = meta.len();
+        // D3: Prezero file up to options.capacity - actually write zeros + fsync (no set_len/fallocate)
+        if initial_len < options.capacity {
+            prezero_file(&file, initial_len, options.capacity)?;
+        }
+
+        let current_capacity = file.metadata()?.len();
+        let low_water_mark_bytes = options.low_water_mark_slots * (INTENT_V2_SLOT_SIZE as u64);
 
         let mut inner = JournalInner {
             path: path.to_path_buf(),
             file,
             write_pos: 0,
-            current_len,
+            current_capacity,
             journal_seq: 0,
-            prealloc_chunk: DEFAULT_PREALLOC_CHUNK,
+            use_odsync: options.use_odsync,
+            low_water_mark_bytes,
         };
 
         // Scan the file, establish write_pos and repair torn tails
         let _ = inner.scan_and_recover(false)?;
 
+        let inner_arc = Arc::new(Mutex::new(inner));
+
+        // Background extender thread (separate fd, never holds append lock while writing zeros)
+        let (extender_tx, extender_handle) = if options.enable_bg_extender {
+            let (tx, rx) = sync_channel::<ExtenderMsg>(16);
+            let bg_path = path.to_path_buf();
+            let inner_ref = inner_arc.clone();
+
+            let handle = std::thread::Builder::new()
+                .name("journal-extender".to_string())
+                .spawn(move || {
+                    let mut bg_open = OpenOptions::new();
+                    bg_open.read(true).write(true);
+                    let bg_file = match bg_open.open(&bg_path) {
+                        Ok(f) => f,
+                        Err(e) => {
+                            eprintln!("journal-extender: failed to open separate fd: {}", e);
+                            return;
+                        }
+                    };
+
+                    while let Ok(msg) = rx.recv() {
+                        match msg {
+                            ExtenderMsg::TriggerExtend { target_capacity } => {
+                                // Get current length from disk without holding journal lock
+                                if let Ok(meta) = bg_file.metadata() {
+                                    let disk_len = meta.len();
+                                    if disk_len < target_capacity {
+                                        // Write zeros and fsync on background fd - ZERO lock held!
+                                        if let Err(e) = prezero_file(&bg_file, disk_len, target_capacity) {
+                                            eprintln!("journal-extender: prezero_file failed: {}", e);
+                                            continue;
+                                        }
+                                        // Update capacity under short lock
+                                        if let Ok(mut g) = inner_ref.lock() {
+                                            if target_capacity > g.current_capacity {
+                                                g.current_capacity = target_capacity;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            ExtenderMsg::Stop => break,
+                        }
+                    }
+                })
+                .ok();
+
+            (Some(tx), handle)
+        } else {
+            (None, None)
+        };
+
         Ok(Self {
-            inner: Mutex::new(inner),
+            inner: inner_arc,
+            extender_tx,
+            _extender_handle: extender_handle,
         })
     }
 
@@ -139,14 +295,25 @@ impl PresendJournal {
         inner.scan_and_recover(true)
     }
 
-    /// Appends an intent record and fdatasyncs before the permit can be committed.
+    /// Appends a fixed-layout binary intent record (v2) and fdatasyncs before the permit can be committed.
+    /// Invariant: Zero heap allocation on this hot path! Single pwrite + single fdatasync (or O_DSYNC).
     pub fn append_intent(&self, order: &OrderSent) -> Result<u64, CtlError> {
-        let payload = serde_json::to_vec(order)?;
         let mut inner = self.inner.lock().unwrap();
-        inner.write_record(RecordType::Intent, &payload)
+        let (seq, needs_extend, next_target) = inner.write_intent_v2(order)?;
+
+        // Trigger background extender asynchronously if below low-water mark (non-blocking)
+        if needs_extend {
+            if let Some(ref tx) = self.extender_tx {
+                let _ = tx.try_send(ExtenderMsg::TriggerExtend {
+                    target_capacity: next_target,
+                });
+            }
+        }
+
+        Ok(seq)
     }
 
-    /// Appends an outcome record and fdatasyncs.
+    /// Appends an outcome record and fdatasyncs (called from aux path).
     pub fn append_outcome(&self, order_id: &str, result: &str, gas_spent_wei: u128) -> Result<u64, CtlError> {
         let payload = serde_json::to_vec(&OutcomePayload {
             order_id: order_id.to_string(),
@@ -154,17 +321,17 @@ impl PresendJournal {
             gas_spent_wei,
         })?;
         let mut inner = self.inner.lock().unwrap();
-        inner.write_record(RecordType::Outcome, &payload)
+        inner.write_v2_payload_record(RecordType::Outcome, &payload)
     }
 
-    /// Appends an abort record and fdatasyncs.
+    /// Appends an abort record and fdatasyncs (called from aux path).
     pub fn append_aborted(&self, order_id: &str, reason: &str) -> Result<u64, CtlError> {
         let payload = serde_json::to_vec(&AbortedPayload {
             order_id: order_id.to_string(),
             reason: reason.to_string(),
         })?;
         let mut inner = self.inner.lock().unwrap();
-        inner.write_record(RecordType::Aborted, &payload)
+        inner.write_v2_payload_record(RecordType::Aborted, &payload)
     }
 
     pub fn current_seq(&self) -> u64 {
@@ -176,44 +343,152 @@ impl PresendJournal {
         let inner = self.inner.lock().unwrap();
         inner.path.clone()
     }
+
+    pub fn remaining_slots(&self) -> u64 {
+        let inner = self.inner.lock().unwrap();
+        if inner.current_capacity <= inner.write_pos {
+            0
+        } else {
+            (inner.current_capacity - inner.write_pos) / (INTENT_V2_SLOT_SIZE as u64)
+        }
+    }
+
+    pub fn is_full(&self) -> bool {
+        self.remaining_slots() < 1
+    }
+
+    pub fn capacity(&self) -> u64 {
+        let inner = self.inner.lock().unwrap();
+        inner.current_capacity
+    }
+}
+
+/// Helper function to prezero file from `from_len` to `target_capacity` using physical writes + fsync.
+fn prezero_file(file: &File, from_len: u64, target_capacity: u64) -> Result<(), CtlError> {
+    if from_len >= target_capacity {
+        return Ok(());
+    }
+    let mut f = file.try_clone()?;
+    f.seek(SeekFrom::Start(from_len))?;
+    let zero_chunk = [0u8; 64 * 1024];
+    let mut written = from_len;
+    while written < target_capacity {
+        let to_write = ((target_capacity - written).min(zero_chunk.len() as u64)) as usize;
+        f.write_all(&zero_chunk[..to_write])?;
+        written += to_write as u64;
+    }
+    f.sync_all()?;
+    Ok(())
 }
 
 impl JournalInner {
-    fn write_record(&mut self, record_type: RecordType, payload: &[u8]) -> Result<u64, CtlError> {
-        let payload_len = payload.len() as u32;
-        let mut payload_hasher = Hasher::new();
-        payload_hasher.update(payload);
-        let payload_crc = payload_hasher.finalize();
+    /// Formats and writes fixed-layout binary intent record (v2) with zero heap allocation.
+    /// Single pwrite at slot offset + single fdatasync (or O_DSYNC).
+    /// Hot path NEVER grows file: if remaining slots < 1, returns RefusalReason::JournalFull equivalent.
+    fn write_intent_v2(&mut self, order: &OrderSent) -> Result<(u64, bool, u64), CtlError> {
+        let slot_size = INTENT_V2_SLOT_SIZE as u64;
 
-        let mut header_buf = [0u8; HEADER_LEN];
+        // D3: Fail-closed check: hot path NEVER grows the file
+        if self.write_pos + slot_size > self.current_capacity {
+            return Err(CtlError::JournalFull);
+        }
+
+        let next_seq = self.journal_seq + 1;
+
+        // Preallocated on stack: zero heap allocation!
+        let mut slot_buf = [0u8; INTENT_V2_SLOT_SIZE];
+
+        // Format v2 binary intent record
+        slot_buf[0..4].copy_from_slice(&MAGIC);
+        slot_buf[4] = VERSION_V2;
+        slot_buf[5] = RecordType::Intent as u8;
+        slot_buf[6..8].copy_from_slice(&0u16.to_le_bytes()); // reserved
+        slot_buf[8..16].copy_from_slice(&order.seq.to_le_bytes());
+        slot_buf[16..24].copy_from_slice(&next_seq.to_le_bytes());
+        slot_buf[24..32].copy_from_slice(&order.ts_ms.to_le_bytes());
+        slot_buf[32..40].copy_from_slice(&order.t_int_ns.to_le_bytes());
+        slot_buf[40..48].copy_from_slice(&order.nonce.to_le_bytes());
+        slot_buf[48..56].copy_from_slice(&order.quote_block.to_le_bytes());
+        slot_buf[56..64].copy_from_slice(&order.head_block_at_send.to_le_bytes());
+        slot_buf[64..80].copy_from_slice(&order.worst_case_wei.to_le_bytes());
+
+        // order_id hash (32B) + len (2B) + bytes (up to 64B)
+        let order_id_bytes = order.order_id.as_bytes();
+        let order_id_len = (order_id_bytes.len().min(64)) as u16;
+        let id_crc = crc32c(order_id_bytes);
+        slot_buf[80..84].copy_from_slice(&id_crc.to_le_bytes());
+        slot_buf[112..114].copy_from_slice(&order_id_len.to_le_bytes());
+        slot_buf[114..114 + order_id_len as usize].copy_from_slice(&order_id_bytes[..order_id_len as usize]);
+
+        // lease_id hash (32B) + len (2B) + bytes (up to 64B)
+        let lease_id_bytes = order.lease_id.as_bytes();
+        let lease_id_len = (lease_id_bytes.len().min(64)) as u16;
+        let lease_crc = crc32c(lease_id_bytes);
+        slot_buf[178..182].copy_from_slice(&lease_crc.to_le_bytes());
+        slot_buf[210..212].copy_from_slice(&lease_id_len.to_le_bytes());
+        slot_buf[212..212 + lease_id_len as usize].copy_from_slice(&lease_id_bytes[..lease_id_len as usize]);
+
+        // tx_hash len (2B) + bytes (up to 66B)
+        let tx_hash_bytes = order.tx_hash.as_bytes();
+        let tx_hash_len = (tx_hash_bytes.len().min(66)) as u16;
+        slot_buf[276..278].copy_from_slice(&tx_hash_len.to_le_bytes());
+        slot_buf[278..278 + tx_hash_len as usize].copy_from_slice(&tx_hash_bytes[..tx_hash_len as usize]);
+
+        // raw_tx len (4B) + raw_tx keccak / hash (32B)
+        slot_buf[344..348].copy_from_slice(&0u32.to_le_bytes());
+
+        // CRC32C over bytes 0..508 placed at 508..512
+        let record_crc = crc32c(&slot_buf[0..508]);
+        slot_buf[508..512].copy_from_slice(&record_crc.to_le_bytes());
+
+        // Single pwrite at slot offset
+        self.file.write_all_at(&slot_buf, self.write_pos)?;
+
+        // Single fdatasync (skipped if O_DSYNC mode)
+        if !self.use_odsync {
+            self.file.sync_data()?;
+        }
+
+        self.write_pos += slot_size;
+        self.journal_seq = next_seq;
+
+        // Check if below low-water mark for background extender
+        let remaining_bytes = self.current_capacity.saturating_sub(self.write_pos);
+        let needs_extend = remaining_bytes < self.low_water_mark_bytes;
+        let next_target = self.current_capacity + EXTENSION_CHUNK_BYTES;
+
+        Ok((self.journal_seq, needs_extend, next_target))
+    }
+
+    /// Writes v2 outcome/abort record with 24-byte header and JSON payload (aux path).
+    fn write_v2_payload_record(&mut self, record_type: RecordType, payload: &[u8]) -> Result<u64, CtlError> {
+        let payload_len = payload.len() as u32;
+        let payload_crc = crc32c(payload);
+
+        let mut header_buf = [0u8; V1_HEADER_LEN];
         header_buf[0..4].copy_from_slice(&MAGIC);
-        header_buf[4] = VERSION;
+        header_buf[4] = VERSION_V2;
         header_buf[5] = record_type as u8;
         header_buf[6..8].copy_from_slice(&0u16.to_le_bytes()); // reserved
         header_buf[8..12].copy_from_slice(&payload_len.to_le_bytes());
         header_buf[12..16].copy_from_slice(&payload_crc.to_le_bytes());
 
-        let mut header_hasher = Hasher::new();
-        header_hasher.update(&header_buf[0..16]);
-        let header_crc = header_hasher.finalize();
+        let header_crc = crc32c(&header_buf[0..16]);
         header_buf[16..20].copy_from_slice(&header_crc.to_le_bytes());
-        header_buf[20..24].copy_from_slice(&0u32.to_le_bytes()); // padding
+        header_buf[20..24].copy_from_slice(&0u32.to_le_bytes());
 
-        let total_bytes = HEADER_LEN as u64 + payload_len as u64;
+        let total_bytes = V1_HEADER_LEN as u64 + payload_len as u64;
 
-        // Ensure space is preallocated
-        if self.write_pos + total_bytes > self.current_len {
-            let new_len = self.write_pos + total_bytes + self.prealloc_chunk;
-            self.file.set_len(new_len)?;
-            self.current_len = new_len;
+        if self.write_pos + total_bytes > self.current_capacity {
+            return Err(CtlError::JournalFull);
         }
 
-        self.file.seek(SeekFrom::Start(self.write_pos))?;
-        self.file.write_all(&header_buf)?;
-        self.file.write_all(payload)?;
+        self.file.write_all_at(&header_buf, self.write_pos)?;
+        self.file.write_all_at(payload, self.write_pos + V1_HEADER_LEN as u64)?;
 
-        // fdatasync / fsync to durable storage before returning
-        self.file.sync_data()?;
+        if !self.use_odsync {
+            self.file.sync_data()?;
+        }
 
         self.write_pos += total_bytes;
         self.journal_seq += 1;
@@ -221,12 +496,12 @@ impl JournalInner {
         Ok(self.journal_seq)
     }
 
-    /// Scans the journal, checks CRC checksums, detects and truncates torn tails,
+    /// Scans the journal, checks CRC checksums, detects and repairs torn tails,
     /// and returns uncompleted intents if `return_open` is true.
+    /// Dual format support: reads both v1 JSON records and v2 binary records.
     fn scan_and_recover(&mut self, return_open: bool) -> Result<Vec<OrderSent>, CtlError> {
-        self.file.seek(SeekFrom::Start(0))?;
         let file_len = self.file.metadata()?.len();
-        self.current_len = file_len;
+        self.current_capacity = file_len;
 
         let mut offset = 0u64;
         let mut intents: HashMap<String, OrderSent> = HashMap::new();
@@ -235,151 +510,300 @@ impl JournalInner {
 
         while offset < file_len {
             let remaining = file_len - offset;
-            if remaining < HEADER_LEN as u64 {
-                // Not enough bytes for a full header: torn tail
+            if remaining < 4 {
+                // Not enough bytes for magic: torn tail
                 self.truncate_torn_tail(offset)?;
                 break;
             }
 
-            self.file.seek(SeekFrom::Start(offset))?;
-            let mut header_buf = [0u8; HEADER_LEN];
-            self.file.read_exact(&mut header_buf)?;
+            let mut magic_buf = [0u8; 4];
+            self.file.read_exact_at(&mut magic_buf, offset)?;
 
-            // Check if this is unwritten preallocated space (all zeroes)
-            if header_buf.iter().all(|&b| b == 0) {
-                // Reached end of valid records in preallocated file
+            // Check if this is unwritten prezeroed space
+            if magic_buf == [0, 0, 0, 0] {
+                // Reached end of valid written records in preallocated file
                 break;
             }
 
             // Verify Magic
-            if header_buf[0..4] != MAGIC {
-                // If corrupted at tail, truncate torn tail
-                if self.is_clean_tail(offset + HEADER_LEN as u64, file_len)? {
+            if magic_buf != MAGIC {
+                if self.is_clean_tail(offset + 4, file_len)? {
                     self.truncate_torn_tail(offset)?;
                     break;
                 } else {
                     return Err(CtlError::JournalCorrupt(format!(
                         "Invalid magic {:?} at offset {}",
-                        &header_buf[0..4],
-                        offset
+                        magic_buf, offset
                     )));
                 }
             }
 
-            // Verify Header CRC
-            let mut header_hasher = Hasher::new();
-            header_hasher.update(&header_buf[0..16]);
-            let expected_header_crc = header_hasher.finalize();
-            let stored_header_crc = u32::from_le_bytes(header_buf[16..20].try_into().unwrap());
-
-            if expected_header_crc != stored_header_crc {
-                if self.is_clean_tail(offset + HEADER_LEN as u64, file_len)? {
-                    self.truncate_torn_tail(offset)?;
-                    break;
-                } else {
-                    return Err(CtlError::JournalCorrupt(format!(
-                        "Header CRC mismatch at offset {}",
-                        offset
-                    )));
-                }
-            }
-
-            let record_type_raw = header_buf[5];
-            let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
-            let stored_payload_crc = u32::from_le_bytes(header_buf[12..16].try_into().unwrap());
-
-            if offset + HEADER_LEN as u64 + payload_len > file_len {
-                // Payload was cut short (torn tail)
+            // Read version at offset + 4
+            if remaining < 5 {
                 self.truncate_torn_tail(offset)?;
                 break;
             }
+            let mut ver_buf = [0u8; 1];
+            self.file.read_exact_at(&mut ver_buf, offset + 4)?;
+            let version = ver_buf[0];
 
-            let mut payload = vec![0u8; payload_len as usize];
-            self.file.read_exact(&mut payload)?;
-
-            // Verify Payload CRC
-            let mut payload_hasher = Hasher::new();
-            payload_hasher.update(&payload);
-            let computed_payload_crc = payload_hasher.finalize();
-
-            if computed_payload_crc != stored_payload_crc {
-                if self.is_clean_tail(offset + HEADER_LEN as u64 + payload_len, file_len)? {
+            if version == VERSION_V1 {
+                // Legacy v1 record (24 byte header + JSON payload)
+                if remaining < V1_HEADER_LEN as u64 {
                     self.truncate_torn_tail(offset)?;
                     break;
-                } else {
-                    return Err(CtlError::JournalCorrupt(format!(
-                        "Payload CRC mismatch at offset {}",
-                        offset
-                    )));
                 }
-            }
 
-            // Valid record
-            seq += 1;
-            match record_type_raw {
-                1 => {
-                    // Intent
-                    if let Ok(order) = serde_json::from_slice::<OrderSent>(&payload) {
-                        intents.insert(order.order_id.clone(), order);
+                let mut header_buf = [0u8; V1_HEADER_LEN];
+                self.file.read_exact_at(&mut header_buf, offset)?;
+
+                let mut header_hasher = Crc32FastHasher::new();
+                header_hasher.update(&header_buf[0..16]);
+                let expected_header_crc = header_hasher.finalize();
+                let stored_header_crc = u32::from_le_bytes(header_buf[16..20].try_into().unwrap());
+
+                if expected_header_crc != stored_header_crc {
+                    if self.is_clean_tail(offset + V1_HEADER_LEN as u64, file_len)? {
+                        self.truncate_torn_tail(offset)?;
+                        break;
+                    } else {
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "Header CRC mismatch at offset {}",
+                            offset
+                        )));
                     }
                 }
-                2 => {
-                    // Outcome
-                    if let Ok(outcome) = serde_json::from_slice::<OutcomePayload>(&payload) {
-                        completed.insert(outcome.order_id);
+
+                let record_type_raw = header_buf[5];
+                let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
+                let stored_payload_crc = u32::from_le_bytes(header_buf[12..16].try_into().unwrap());
+
+                if offset + V1_HEADER_LEN as u64 + payload_len > file_len {
+                    self.truncate_torn_tail(offset)?;
+                    break;
+                }
+
+                let mut payload = vec![0u8; payload_len as usize];
+                self.file.read_exact_at(&mut payload, offset + V1_HEADER_LEN as u64)?;
+
+                let mut payload_hasher = Crc32FastHasher::new();
+                payload_hasher.update(&payload);
+                let computed_payload_crc = payload_hasher.finalize();
+
+                if computed_payload_crc != stored_payload_crc {
+                    if self.is_clean_tail(offset + V1_HEADER_LEN as u64 + payload_len, file_len)? {
+                        self.truncate_torn_tail(offset)?;
+                        break;
+                    } else {
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "Payload CRC mismatch at offset {}",
+                            offset
+                        )));
                     }
                 }
-                3 => {
-                    // Aborted
-                    if let Ok(aborted) = serde_json::from_slice::<AbortedPayload>(&payload) {
+
+                seq += 1;
+                match record_type_raw {
+                    1 => {
+                        if let Ok(order) = serde_json::from_slice::<OrderSent>(&payload) {
+                            intents.insert(order.order_id.clone(), order);
+                        }
+                    }
+                    2 => {
+                        if let Ok(outcome) = serde_json::from_slice::<OutcomePayload>(&payload) {
+                            completed.insert(outcome.order_id);
+                        }
+                    }
+                    3 => {
+                        if let Ok(aborted) = serde_json::from_slice::<AbortedPayload>(&payload) {
+                            completed.insert(aborted.order_id);
+                        }
+                    }
+                    _ => {
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "Unknown v1 record type {} at offset {}",
+                            record_type_raw, offset
+                        )));
+                    }
+                }
+
+                offset += V1_HEADER_LEN as u64 + payload_len;
+            } else if version == VERSION_V2 {
+                // v2 record
+                let mut type_buf = [0u8; 1];
+                self.file.read_exact_at(&mut type_buf, offset + 5)?;
+                let record_type_raw = type_buf[0];
+
+                if record_type_raw == RecordType::Intent as u8 {
+                    // v2 Intent record: fixed 512-byte layout!
+                    if remaining < INTENT_V2_SLOT_SIZE as u64 {
+                        self.truncate_torn_tail(offset)?;
+                        break;
+                    }
+
+                    let mut slot = [0u8; INTENT_V2_SLOT_SIZE];
+                    self.file.read_exact_at(&mut slot, offset)?;
+
+                    let computed_crc = crc32c(&slot[0..508]);
+                    let stored_crc = u32::from_le_bytes(slot[508..512].try_into().unwrap());
+
+                    if computed_crc != stored_crc {
+                        if self.is_clean_tail(offset + INTENT_V2_SLOT_SIZE as u64, file_len)? {
+                            self.truncate_torn_tail(offset)?;
+                            break;
+                        } else {
+                            return Err(CtlError::JournalCorrupt(format!(
+                                "V2 Intent CRC32C mismatch at offset {}",
+                                offset
+                            )));
+                        }
+                    }
+
+                    // Decode valid v2 Intent record
+                    let order_seq = u64::from_le_bytes(slot[8..16].try_into().unwrap());
+                    let journal_seq_val = u64::from_le_bytes(slot[16..24].try_into().unwrap());
+                    let ts_ms = u64::from_le_bytes(slot[24..32].try_into().unwrap());
+                    let t_int_ns = u64::from_le_bytes(slot[32..40].try_into().unwrap());
+                    let nonce = u64::from_le_bytes(slot[40..48].try_into().unwrap());
+                    let quote_block = u64::from_le_bytes(slot[48..56].try_into().unwrap());
+                    let head_block_at_send = u64::from_le_bytes(slot[56..64].try_into().unwrap());
+                    let worst_case_wei = u128::from_le_bytes(slot[64..80].try_into().unwrap());
+
+                    let order_id_len = (u16::from_le_bytes(slot[112..114].try_into().unwrap()) as usize).min(64);
+                    let order_id = String::from_utf8_lossy(&slot[114..114 + order_id_len]).to_string();
+
+                    let lease_id_len = (u16::from_le_bytes(slot[210..212].try_into().unwrap()) as usize).min(64);
+                    let lease_id = String::from_utf8_lossy(&slot[212..212 + lease_id_len]).to_string();
+
+                    let tx_hash_len = (u16::from_le_bytes(slot[276..278].try_into().unwrap()) as usize).min(66);
+                    let tx_hash = String::from_utf8_lossy(&slot[278..278 + tx_hash_len]).to_string();
+
+                    let order = OrderSent {
+                        msg_type: "order_sent".to_string(),
+                        seq: order_seq,
+                        ts_ms,
+                        order_id: order_id.clone(),
+                        lease_id,
+                        nonce,
+                        tx_hash,
+                        worst_case_wei,
+                        quote_block,
+                        head_block_at_send,
+                        journal_seq: journal_seq_val,
+                        t_int_ns,
+                    };
+
+                    intents.insert(order_id, order);
+                    seq = journal_seq_val.max(seq + 1);
+                    offset += INTENT_V2_SLOT_SIZE as u64;
+                } else if record_type_raw == RecordType::Outcome as u8 || record_type_raw == RecordType::Aborted as u8 {
+                    // v2 Outcome/Aborted payload record
+                    if remaining < V1_HEADER_LEN as u64 {
+                        self.truncate_torn_tail(offset)?;
+                        break;
+                    }
+
+                    let mut header_buf = [0u8; V1_HEADER_LEN];
+                    self.file.read_exact_at(&mut header_buf, offset)?;
+
+                    let expected_header_crc = crc32c(&header_buf[0..16]);
+                    let stored_header_crc = u32::from_le_bytes(header_buf[16..20].try_into().unwrap());
+
+                    if expected_header_crc != stored_header_crc {
+                        if self.is_clean_tail(offset + V1_HEADER_LEN as u64, file_len)? {
+                            self.truncate_torn_tail(offset)?;
+                            break;
+                        } else {
+                            return Err(CtlError::JournalCorrupt(format!(
+                                "V2 Outcome/Abort header CRC mismatch at offset {}",
+                                offset
+                            )));
+                        }
+                    }
+
+                    let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
+                    let stored_payload_crc = u32::from_le_bytes(header_buf[12..16].try_into().unwrap());
+
+                    if offset + V1_HEADER_LEN as u64 + payload_len > file_len {
+                        self.truncate_torn_tail(offset)?;
+                        break;
+                    }
+
+                    let mut payload = vec![0u8; payload_len as usize];
+                    self.file.read_exact_at(&mut payload, offset + V1_HEADER_LEN as u64)?;
+
+                    let computed_payload_crc = crc32c(&payload);
+                    if computed_payload_crc != stored_payload_crc {
+                        if self.is_clean_tail(offset + V1_HEADER_LEN as u64 + payload_len, file_len)? {
+                            self.truncate_torn_tail(offset)?;
+                            break;
+                        } else {
+                            return Err(CtlError::JournalCorrupt(format!(
+                                "V2 Outcome/Abort payload CRC mismatch at offset {}",
+                                offset
+                            )));
+                        }
+                    }
+
+                    seq += 1;
+                    if record_type_raw == RecordType::Outcome as u8 {
+                        if let Ok(outcome) = serde_json::from_slice::<OutcomePayload>(&payload) {
+                            completed.insert(outcome.order_id);
+                        }
+                    } else if let Ok(aborted) = serde_json::from_slice::<AbortedPayload>(&payload) {
                         completed.insert(aborted.order_id);
                     }
-                }
-                _ => {
+
+                    offset += V1_HEADER_LEN as u64 + payload_len;
+                } else {
                     return Err(CtlError::JournalCorrupt(format!(
-                        "Unknown record type {} at offset {}",
+                        "Unknown v2 record type {} at offset {}",
                         record_type_raw, offset
                     )));
                 }
+            } else {
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Unknown journal record version {} at offset {}",
+                    version, offset
+                )));
             }
-
-            offset += HEADER_LEN as u64 + payload_len;
         }
 
         self.write_pos = offset;
         self.journal_seq = seq;
 
         if return_open {
-            let open_orders: Vec<OrderSent> = intents
+            let mut open_orders: Vec<OrderSent> = intents
                 .into_iter()
                 .filter(|(id, _)| !completed.contains(id))
                 .map(|(_, v)| v)
                 .collect();
+            open_orders.sort_by_key(|o| o.seq);
             Ok(open_orders)
         } else {
             Ok(Vec::new())
         }
     }
 
-    /// Truncates the file to `offset` to remove any torn tail and syncs.
+    /// Truncates / zero-fills torn tail at offset to treat it as not written.
     fn truncate_torn_tail(&mut self, offset: u64) -> Result<(), CtlError> {
-        self.file.set_len(offset)?;
-        self.file.sync_data()?;
-        self.current_len = offset;
+        let zero_buf = [0u8; INTENT_V2_SLOT_SIZE];
+        let _ = self.file.write_all_at(&zero_buf, offset);
+        let _ = self.file.sync_data();
         self.write_pos = offset;
         Ok(())
     }
 
-    /// Checks if the remaining bytes until EOF contain no valid magic (indicating it is just trailing torn data).
+    /// Checks if the remaining bytes until EOF contain no valid magic (indicating trailing torn data or zeros).
     fn is_clean_tail(&mut self, from: u64, file_len: u64) -> Result<bool, CtlError> {
         if from >= file_len {
             return Ok(true);
         }
-        self.file.seek(SeekFrom::Start(from))?;
-        let mut buf = vec![0u8; (file_len - from).min(4096) as usize];
-        let n = self.file.read(&mut buf)?;
-        // If buffer contains MAGIC, then there may be valid records later (mid-file corruption)
-        for w in buf[..n].windows(4) {
+        let check_len = (file_len - from).min(65536) as usize;
+        let mut buf = vec![0u8; check_len];
+        self.file.read_exact_at(&mut buf, from)?;
+
+        for w in buf.windows(4) {
             if w == MAGIC {
                 return Ok(false);
             }

@@ -105,12 +105,43 @@ pub struct TokenDelta {
 }
 
 impl TokenDelta {
+    /// Validates whether the token address follows Ethereum standard: 0x-prefixed 40-character hex string.
+    pub fn validate_token_address(token: &str) -> bool {
+        if token.len() != 42 || !token.starts_with("0x") {
+            return false;
+        }
+        token[2..].chars().all(|c| c.is_ascii_hexdigit())
+    }
+
+    /// Checks if this TokenDelta contains a valid token address.
+    pub fn is_valid_token(&self) -> bool {
+        Self::validate_token_address(&self.token)
+    }
+
+    /// Validates TokenDelta fields, ensuring token is a valid 0x + 40-hex string.
+    pub fn validate(&self) -> Result<(), &'static str> {
+        if !self.is_valid_token() {
+            return Err("TokenDelta token must be 0x-prefixed 40-character hex string");
+        }
+        Ok(())
+    }
+
     pub fn new(token: impl Into<String>, holder: impl Into<String>, amount: impl Into<String>) -> Self {
         Self {
             token: token.into(),
             holder: holder.into(),
             amount: amount.into(),
         }
+    }
+
+    pub fn try_new(
+        token: impl Into<String>,
+        holder: impl Into<String>,
+        amount: impl Into<String>,
+    ) -> Result<Self, &'static str> {
+        let delta = Self::new(token, holder, amount);
+        delta.validate()?;
+        Ok(delta)
     }
 }
 

@@ -197,6 +197,10 @@ impl MockTlsServer {
         let key = hex::encode(raw_bytes);
         self.tx_hash_map.lock().unwrap().insert(key, tx_hash.to_string());
     }
+
+    pub fn register_wildcard_tx_hash(&self, tx_hash: &str) {
+        self.tx_hash_map.lock().unwrap().insert("*".to_string(), tx_hash.to_string());
+    }
 }
 
 impl Drop for MockTlsServer {
@@ -315,15 +319,19 @@ fn handle_client(
                                     .map(|s| {
                                         let clean = s.trim_start_matches("0x");
                                         let map = shared.tx_hash_map.lock().unwrap();
-                                        if let Some(h) = map.get(clean) {
+                                        if let Some(h) = map.get("*").or_else(|| map.get(clean)).or_else(|| map.get(s)) {
                                             h.clone()
-                                        } else if clean.len() >= 64 {
-                                            format!("0x{}", &clean[clean.len() - 64..])
                                         } else {
-                                            format!("0x{:0>64x}", clean.len())
+                                            use tiny_keccak::{Hasher, Keccak};
+                                            let raw_bytes = hex::decode(clean).unwrap_or_default();
+                                            let mut hasher = Keccak::v256();
+                                            let mut hash_bytes = [0u8; 32];
+                                            hasher.update(&raw_bytes);
+                                            hasher.finalize(&mut hash_bytes);
+                                            format!("0x{}", hex::encode(hash_bytes))
                                         }
                                     })
-                                    .unwrap_or_else(|| "0x123456".to_string());
+                                    .unwrap_or_else(|| "0x0000000000000000000000000000000000000000000000000000000000000000".to_string());
 
                                 (200, format!(r#"{{"jsonrpc":"2.0","id":{},"result":"{}"}}"#, req_id, tx_hash))
                             }
@@ -395,3 +403,4 @@ fn parse_content_length(headers: &str) -> usize {
     }
     0
 }
+

@@ -1,6 +1,6 @@
 use crate::clock::DynClock;
 use crate::error::{CtlError, Refusal, RefusalReason};
-use crate::events::EventsLogger;
+use crate::events::{EventsLogger, FundsEvent};
 use crate::flock::StateFlock;
 use crate::journal::PresendJournal;
 use crate::kill_file::KillFileChecker;
@@ -167,7 +167,7 @@ pub struct Gate {
     outbound_tx: Mutex<Option<Sender<OutboundMessage>>>,
 
     // Observability counters per RefusalReason
-    refusal_counters: [AtomicU64; 20],
+    refusal_counters: [AtomicU64; 32],
 }
 
 impl Gate {
@@ -266,8 +266,17 @@ impl Gate {
         self.lease.read().lease_id_str().to_string()
     }
 
+    pub fn current_lease_nonce_expected(&self) -> u64 {
+        self.lease.read().nonce_expected
+    }
+
     pub fn is_outcome_ack_pending(&self) -> bool {
         self.outcome_ack_pending.load(Ordering::Acquire)
+    }
+
+    pub fn halt_reason(&self) -> Option<String> {
+        let slot = self.halt_reason.lock().unwrap();
+        slot.clone()
     }
 
     pub fn halt(&self, reason: &str) {
@@ -287,8 +296,17 @@ impl Gate {
                 reason: reason.to_string(),
             };
 
-            self.events.log(ts_ms, "halted", &msg);
+            let ev = FundsEvent::new_halted(ts_ms, seq, reason);
+            let _ = self.events.emit_funds(ev);
             self.send_outbound(OutboundMessage::Halted(msg));
+        }
+    }
+
+    #[inline]
+    fn emit_funds_event(&self, event: FundsEvent) {
+        if self.events.emit_funds(event).is_err() {
+            // D4: FUNDS ring full -> gate.halt("FUNDS_RING_FULL"), never block, never drop!
+            self.halt("FUNDS_RING_FULL");
         }
     }
 
@@ -300,6 +318,21 @@ impl Gate {
         // 1. Check Halted Latch (§4 item 8)
         if self.halted.load(Ordering::Acquire) {
             return Err(self.record_refusal(order, RefusalReason::Halted));
+        }
+
+        // Recommended check: Gate refuses when executor address is empty or zero
+        let trimmed_exec = self.config.executor.trim();
+        let is_executor_empty_or_zero = trimmed_exec.is_empty()
+            || trimmed_exec == "0x0"
+            || (trimmed_exec.starts_with("0x") && !trimmed_exec[2..].is_empty() && trimmed_exec[2..].chars().all(|c| c == '0'))
+            || trimmed_exec.chars().all(|c| c == '0');
+        if is_executor_empty_or_zero {
+            return Err(self.record_refusal(order, RefusalReason::InvalidExecutor));
+        }
+
+        // H3 check: reject non-finite now (NaN/±inf) via !is_finite() and negative now before any comparison
+        if !order.now_unix.is_finite() || order.now_unix < 0.0 {
+            return Err(self.record_refusal(order, RefusalReason::WallTimeDrift));
         }
 
         // M2 check: wall time drift (|Δnow| <= 2.0 s)
@@ -323,8 +356,9 @@ impl Gate {
             }
         }
 
-        // 2. Check Rust-side keys (§4 item 5)
-        if self.config.mode == "live" && (!self.config.armed || !self.config.cli_confirmed) {
+        if (self.config.mode == "live" || self.config.mode == "mock-live")
+            && (!self.config.armed || !self.config.cli_confirmed)
+        {
             return Err(self.record_refusal(order, RefusalReason::KeysNotMet));
         }
 
@@ -407,6 +441,12 @@ impl Gate {
             return Err(self.record_refusal(order, RefusalReason::NonceMismatch));
         }
 
+        // 11. Check journal remaining capacity (§D3: fail-closed, hot path never grows file)
+        if self.journal.is_full() {
+            self.in_flight.store(false, Ordering::Release);
+            return Err(self.record_refusal(order, RefusalReason::JournalFull));
+        }
+
         Ok(Permit {
             order,
             lease_id_bytes: lease.lease_id_bytes,
@@ -479,8 +519,21 @@ impl Gate {
             tx_hash: tx_hash.clone(),
         });
 
-        // 5. Log and notify
-        self.events.log(ts_ms, "order_sent", &order_sent);
+        // 5. Log via FUNDS ring and notify
+        let ev = FundsEvent::new_order_sent(
+            ts_ms,
+            order_sent.seq,
+            &permit.order.order_id,
+            permit.lease_id(),
+            permit.order.nonce,
+            &tx_hash,
+            permit.order.worst_case_wei,
+            permit.order.quote_block,
+            order_sent.head_block_at_send,
+            journal_seq,
+            t_int_ns,
+        );
+        self.emit_funds_event(ev);
         self.send_outbound(OutboundMessage::OrderSent(order_sent.clone()));
 
         permit.committed = true;
@@ -498,14 +551,15 @@ impl Gate {
         self.in_flight.store(false, Ordering::Release);
 
         let ts_ms = self.clock.wall_now_ms();
-        self.events.log(
+        let ev = FundsEvent::new_refused(
             ts_ms,
-            "order_aborted",
-            &serde_json::json!({
-                "order_id": permit.order.order_id,
-                "reason": reason,
-            }),
+            self.next_seq(),
+            &permit.order.order_id,
+            reason,
+            permit.order.quote_block,
+            permit.order.head_block,
         );
+        self.emit_funds_event(ev);
 
         permit.committed = true;
         Ok(())
@@ -540,7 +594,15 @@ impl Gate {
             }
         }
 
-        self.events.log(ts_ms, "refused", &outbound);
+        let ev = FundsEvent::new_refused(
+            ts_ms,
+            seq,
+            &permit.order.order_id,
+            reason,
+            permit.order.quote_block,
+            permit.order.head_block,
+        );
+        self.emit_funds_event(ev);
         self.send_outbound(OutboundMessage::Refused(outbound.clone()));
         Ok(outbound)
     }
@@ -591,14 +653,31 @@ impl Gate {
                 });
             }
 
-            // In-flight cleared
-            self.in_flight.store(false, Ordering::Release);
-
             // Presend journal durable outcome
             self.journal
                 .append_outcome(order_id, result.as_str(), gas_spent_wei)?;
 
-            self.events.log(ts_ms, "order_outcome", &settlement.outcome);
+            // In-flight cleared
+            self.in_flight.store(false, Ordering::Release);
+
+            let result_code = match settlement.outcome.result {
+                OutcomeResult::Success => 1,
+                OutcomeResult::Revert => 2,
+                OutcomeResult::NotIncluded => 3,
+                OutcomeResult::ExpiredUnknown => 4,
+                OutcomeResult::SkippedOnchain => 5,
+            };
+            let ev = FundsEvent::new_outcome(
+                ts_ms,
+                seq,
+                order_id,
+                &settlement.outcome.tx_hash,
+                result_code,
+                gas_spent_wei,
+                block,
+                receipt_status,
+            );
+            self.emit_funds_event(ev);
             self.send_outbound(OutboundMessage::OrderOutcome(settlement.outcome.clone()));
 
             Ok(Some(settlement.outcome))
@@ -622,7 +701,17 @@ impl Gate {
                 settlement.gas_spent_wei,
             )?;
 
-            self.events.log(ts_ms, "order_outcome", &settlement.outcome);
+            let ev = FundsEvent::new_outcome(
+                ts_ms,
+                seq,
+                &settlement.order_id,
+                &settlement.outcome.tx_hash,
+                4, // expired_unknown
+                settlement.gas_spent_wei,
+                None,
+                None,
+            );
+            self.emit_funds_event(ev);
             self.send_outbound(OutboundMessage::OrderOutcome(settlement.outcome.clone()));
 
             Ok(Some(settlement.outcome))
@@ -794,7 +883,15 @@ impl Gate {
             head_block: order.head_block,
         };
 
-        self.events.log(ts_ms, "refused", &outbound);
+        let ev = FundsEvent::new_refused(
+            ts_ms,
+            seq,
+            &order.order_id,
+            reason.as_str(),
+            order.quote_block,
+            order.head_block,
+        );
+        self.emit_funds_event(ev);
         self.send_outbound(OutboundMessage::Refused(outbound));
 
         Refusal {

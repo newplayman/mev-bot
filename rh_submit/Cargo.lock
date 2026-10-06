@@ -2544,6 +2544,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+ "tiny-keccak",
  "tracing",
  "webpki-roots",
 ]
@@ -2573,7 +2574,6 @@ dependencies = [
  "rh_plan",
  "rh_sender",
  "rh_signer",
- "rh_submit",
  "rustls",
  "serde",
  "serde_json",

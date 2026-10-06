@@ -27,9 +27,63 @@ tiny-keccak = { version = "2.0.2", features = ["keccak"] }
 name = "rh-ctl-harness"
 path = "src/bin/rh_ctl_harness.rs"
 
+[[test]]
+name = "test_compile_fail"
+
+[[test]]
+name = "test_harness_no_live"
+
+[[test]]
+name = "test_harness_smoke"
+
+[[test]]
+name = "test_harness_h2_network"
+
+[[test]]
+name = "test_harness_mock_live"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_golden_live_against_mock"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_fail_closed"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_latency_bench"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_recommended"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_fake_python_ctl"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_crash_recovery"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_harness_h1_paths"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_kill9_recovery"
+required-features = ["test-mock"]
+
 [dev-dependencies]
 trybuild = "1.0"
-rh_ctl = { path = "../rh_ctl", features = ["test-helpers"] }
-rh_sender = { path = "../rh_sender", features = ["test-mock"] }
 rh_signer = { path = "../rh_signer", features = ["test-internals"] }
-rh_submit = { path = ".", features = ["test-mock"] }
+
+[profile.perf]
+inherits = "dev"
+opt-level = 3
+debug = false
+debug-assertions = false
+overflow-checks = false
+incremental = false
+codegen-units = 16

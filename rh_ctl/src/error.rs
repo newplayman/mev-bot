@@ -39,9 +39,14 @@ pub enum RefusalReason {
     HeadBlockMismatch,
     /// M2: Independent head block is non-monotonic.
     HeadNonMonotonic,
+    /// Recommended: Gate refuses when executor address is empty or zero.
+    InvalidExecutor,
     /// M5: Execution safely stopped before commit due to Refuse/Shadow mode.
     #[serde(rename = "refuse_mode")]
     RefuseMode,
+    /// D3: Journal preallocated capacity exhausted; hot path never grows file.
+    #[serde(rename = "JOURNAL_FULL")]
+    JournalFull,
 }
 
 impl RefusalReason {
@@ -64,7 +69,9 @@ impl RefusalReason {
             Self::WallTimeDrift => "WALL_TIME_DRIFT",
             Self::HeadBlockMismatch => "HEAD_BLOCK_MISMATCH",
             Self::HeadNonMonotonic => "HEAD_NON_MONOTONIC",
+            Self::InvalidExecutor => "INVALID_EXECUTOR",
             Self::RefuseMode => "refuse_mode",
+            Self::JournalFull => "JOURNAL_FULL",
         }
     }
 }
@@ -105,6 +112,7 @@ pub enum CtlError {
     DirectoryPermission(String),
     StateFlockFailed(String),
     JournalCorrupt(String),
+    JournalFull,
     AlreadyHalted(String),
 }
 
@@ -117,6 +125,7 @@ impl fmt::Display for CtlError {
             Self::DirectoryPermission(s) => write!(f, "Directory permission error: {}", s),
             Self::StateFlockFailed(s) => write!(f, "State flock error: {}", s),
             Self::JournalCorrupt(s) => write!(f, "Journal corruption: {}", s),
+            Self::JournalFull => write!(f, "Journal full: preallocated capacity exhausted"),
             Self::AlreadyHalted(s) => write!(f, "Control plane halted: {}", s),
         }
     }

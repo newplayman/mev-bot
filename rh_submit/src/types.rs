@@ -16,13 +16,15 @@ pub enum SubmitMode {
     Shadow,
     /// Live mode: sends transactions over pre-warmed TLS socket.
     Live,
+    /// Mock-live mode: full live submit pipeline with loopback mock sequencer and test golden signer.
+    MockLive,
 }
 
 impl From<SubmitMode> for SenderMode {
     fn from(mode: SubmitMode) -> Self {
         match mode {
             SubmitMode::Refuse | SubmitMode::Shadow => SenderMode::Refuse,
-            SubmitMode::Live => SenderMode::Live,
+            SubmitMode::Live | SubmitMode::MockLive => SenderMode::Live,
         }
     }
 }
@@ -47,10 +49,18 @@ pub struct SubmitInput {
 impl SubmitInput {
     /// Parses SubmitInput from the golden `inputs` JSON structure.
     pub fn from_json(val: &serde_json::Value) -> Result<Self, SubmitError> {
-        let order = val
+        let mut order = val
             .get("order")
             .cloned()
             .ok_or_else(|| SubmitError::InvalidInput("missing 'order'".into()))?;
+
+        if order.get("order_id").is_none()
+            && order.get("id").is_none()
+            && let Some(id_val) = val.get("order_id").or_else(|| val.get("id"))
+            && let Some(obj) = order.as_object_mut()
+        {
+            obj.insert("order_id".to_string(), id_val.clone());
+        }
 
         let l2_head_block = val
             .get("l2_head_block")
@@ -141,13 +151,21 @@ impl SubmitInput {
     }
 
     /// Extracts or computes order identifier.
+    /// Invariant: Never derived from nonce.
     pub fn order_id(&self) -> String {
         self.order
             .get("order_id")
             .or_else(|| self.order.get("id"))
             .and_then(|v| v.as_str())
             .map(|s| s.to_string())
-            .unwrap_or_else(|| format!("ord_{}", self.nonce))
+            .unwrap_or_else(|| "syn_0".to_string())
+    }
+
+    /// Sets or overrides order identifier.
+    pub fn set_order_id(&mut self, id: impl Into<String>) {
+        if let Some(obj) = self.order.as_object_mut() {
+            obj.insert("order_id".to_string(), serde_json::Value::String(id.into()));
+        }
     }
 
     /// Extracts quote block number.
@@ -162,6 +180,21 @@ impl SubmitInput {
     /// Worst-case transaction cost in wei: gas_limit * max_fee_per_gas.
     pub fn worst_case_wei(&self) -> u128 {
         (self.gas_limit as u128).saturating_mul(self.max_fee_per_gas)
+    }
+
+    /// Re-stamps the input with fresh wall time, block head, and expected nonce.
+    pub fn restamp(&mut self, now_unix: f64, head_block: u64, nonce: u64) {
+        let lag = self.l2_head_block.saturating_sub(self.quote_block());
+        self.now_unix = now_unix;
+        self.l2_head_block = head_block;
+        self.nonce = nonce;
+        if let Some(obj) = self.order.as_object_mut() {
+            obj.insert("now_unix".to_string(), serde_json::json!(now_unix));
+            obj.insert("head_block".to_string(), serde_json::json!(head_block));
+            obj.insert("l2_head_block".to_string(), serde_json::json!(head_block));
+            obj.insert("quote_block".to_string(), serde_json::json!(head_block.saturating_sub(lag)));
+            obj.insert("nonce".to_string(), serde_json::json!(nonce));
+        }
     }
 }
 

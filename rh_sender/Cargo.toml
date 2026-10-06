@@ -2,11 +2,10 @@
 name = "rh_sender"
 version = "0.1.0"
 edition = "2024"
-build = "build.rs"
 
 [features]
 default = []
-test-mock = ["dep:rcgen", "rh_ctl/test-helpers"]
+test-mock = ["dep:rcgen", "dep:tiny-keccak", "rh_ctl/test-helpers"]
 
 [dependencies]
 rh_ctl = { path = "../rh_ctl" }
@@ -20,8 +19,22 @@ thiserror = "2.0.21"
 tracing = "0.1.44"
 webpki-roots = "1.0.9"
 rcgen = { version = "0.14.10", optional = true }
+tiny-keccak = { version = "2.0.2", features = ["keccak"], optional = true }
 
 [dev-dependencies]
-rcgen = "0.14.10"
-rh_ctl = { path = "../rh_ctl", features = ["test-helpers"] }
+rh_ctl = { path = "../rh_ctl" }
 rh_sender = { path = "." }
+tiny-keccak = { version = "2.0.2", features = ["keccak"] }
+
+[[test]]
+name = "test_mock_echo_hash"
+required-features = ["test-mock"]
+
+[profile.perf]
+inherits = "dev"
+opt-level = 3
+debug = false
+debug-assertions = false
+overflow-checks = false
+incremental = false
+codegen-units = 16

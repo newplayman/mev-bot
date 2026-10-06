@@ -2,11 +2,14 @@
 //!
 //! SAFETY GUARANTEES:
 //! 1. NEVER broadcasts transactions to the real sequencer (Live mode is compile-time absent).
-//! 2. Only supports `--mode shadow` or `--mode refuse`.
-//! 3. Only signs using the offline TEST ONLY golden key derived from fixed deterministic seed.
-//! 4. Strictly refuses to start if any path or argument for a real key file is provided.
-//! 5. Logs every inbound and outbound protocol message as JSONL to `<state-dir>/ctl_trace.jsonl` (0600).
-//! 6. Exits non-zero on any fail-closed halt condition.
+//! 2. Only supports `--mode shadow`, `--mode refuse`, and `--mode mock-live`.
+//! 3. In `mock-live` mode, only connects to an in-process loopback TLS mock sequencer (127.0.0.1).
+//! 4. Only signs using the offline TEST ONLY golden key derived from fixed deterministic seed.
+//! 5. Strictly refuses to start if any path or argument for a real key file is provided.
+//! 6. Strictly refuses ANY path under /home/ubuntu/rh (H1 path safety).
+//! 7. Strictly refuses ANY non-loopback network endpoint (H2 network safety).
+//! 8. Logs every inbound and outbound protocol message as JSONL to `<state-dir>/ctl_trace.jsonl` (0600).
+//! 9. Exits non-zero on any fail-closed halt condition.
 
 use rh_ctl::clock::{MockBlockClock, SystemClock};
 use rh_ctl::events::EventsLogger;
@@ -17,21 +20,30 @@ use rh_ctl::kill_file::KillFileChecker;
 use rh_ctl::server::{verify_parent_dir, ControlPlaneServer, ServerConfig};
 use rh_ctl::tracker::OutcomeTracker;
 use rh_ctl::types::{OutcomeResult, TokenDelta};
-use rh_sender::types::Mode as SenderMode;
-use rh_sender::{Sender, SenderConfig};
+#[cfg(feature = "test-mock")]
+use rh_sender::mock_server::MockTlsServer;
+#[cfg(feature = "test-mock")]
+use rh_sender::{LiveKeys, SenderConfig};
+use rh_sender::Sender;
 use rh_signer::key::load_key_file;
 use rh_signer::signer::ExecutorSigner;
-use rh_submit::{SubmitInput, SubmitMode, Submitter};
+#[cfg(feature = "test-mock")]
+use rh_submit::mock_rpc::{MockReadRpcServer, MockReceiptRecord};
+use rh_submit::{SubmitError, SubmitInput, SubmitMode, Submitter};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
+use std::net::SocketAddr;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+#[cfg(feature = "test-mock")]
+use std::time::{SystemTime, UNIX_EPOCH};
 
+const DEFAULT_MOCK_RPC_ADDR: &str = "127.0.0.1:18547";
 const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
 const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
 
@@ -39,6 +51,8 @@ const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
 pub enum HarnessMode {
     Shadow,
     Refuse,
+    #[cfg(feature = "test-mock")]
+    MockLive,
 }
 
 impl HarnessMode {
@@ -46,6 +60,8 @@ impl HarnessMode {
         match self {
             Self::Shadow => "shadow",
             Self::Refuse => "refuse",
+            #[cfg(feature = "test-mock")]
+            Self::MockLive => "mock-live",
         }
     }
 }
@@ -59,8 +75,15 @@ struct HarnessCli {
     max_quote_lag_blocks: u64,
     synthetic_orders: Option<PathBuf>,
     synthetic_outcome: OutcomeResult,
+    synthetic_outcome_delay_ms: u64,
+    #[allow(dead_code)]
+    mock_rpc_addr: SocketAddr,
     rate_per_min: Option<u64>,
     exit_after_orders: bool,
+    #[cfg(feature = "test-mock")]
+    mock_seq_wrong_hash: bool,
+    #[cfg(feature = "test-mock")]
+    test_drop_aux_worker: bool,
 }
 
 fn print_usage_and_exit(code: i32) -> ! {
@@ -70,13 +93,15 @@ fn print_usage_and_exit(code: i32) -> ! {
          Required options:\n\
            --ctl-sock PATH            Path to control plane UDS socket (parent dir must be 0700)\n\
            --state-dir DIR            State directory for journal, flock, events, trace\n\
-           --mode shadow|refuse       Operational mode (live mode is compile-time absent)\n\
+           --mode shadow|refuse|mock-live Operational mode (live mode is compile-time absent)\n\
          \n\
          Optional options:\n\
            --kill-file PATH           Path to kill file (default: <state-dir>/LIVE_STOP)\n\
            --max-quote-lag-blocks N   Max acceptable block lag for quote blocks (default: 100)\n\
            --synthetic-orders FILE    Optional jsonl file of golden orders to submit\n\
            --synthetic-outcome TYPE   Synthetic outcome: success|revert|not_included|expired (default: success)\n\
+           --synthetic-outcome-delay-ms N Delay before reporting outcome & enabling receipt (default: 300)\n\
+           --mock-rpc-addr ADDR       Loopback HTTP JSON-RPC endpoint for read calls (default: 127.0.0.1:18547)\n\
            --rate-per-min N           Rate limit for synthetic orders in orders per minute\n\
            --exit-after-orders        Exit cleanly after synthetic orders are drained and acked\n\
            -h, --help                 Print this help message\n"
@@ -93,8 +118,14 @@ fn parse_cli() -> Result<HarnessCli, String> {
     let mut max_quote_lag_blocks = 100u64;
     let mut synthetic_orders = None;
     let mut synthetic_outcome = OutcomeResult::Success;
+    let mut synthetic_outcome_delay_ms = 300u64;
+    let mut mock_rpc_addr = DEFAULT_MOCK_RPC_ADDR.parse::<SocketAddr>().unwrap();
     let mut rate_per_min = None;
     let mut exit_after_orders = false;
+    #[cfg(feature = "test-mock")]
+    let mut mock_seq_wrong_hash = false;
+    #[cfg(feature = "test-mock")]
+    let mut test_drop_aux_worker = false;
 
     let mut i = 1;
     while i < args.len() {
@@ -138,6 +169,17 @@ fn parse_cli() -> Result<HarnessCli, String> {
                 match args[i].as_str() {
                     "shadow" => mode = Some(HarnessMode::Shadow),
                     "refuse" => mode = Some(HarnessMode::Refuse),
+                    "mock-live" => {
+                        #[cfg(feature = "test-mock")]
+                        {
+                            mode = Some(HarnessMode::MockLive);
+                        }
+                        #[cfg(not(feature = "test-mock"))]
+                        {
+                            eprintln!("mock-live not compiled in (build with --features test-mock, debug profile)");
+                            std::process::exit(1);
+                        }
+                    }
                     "live" => {
                         return Err(
                             "mode 'live' is invalid: rh-ctl-harness contains no live mode code path (compile-time absent)"
@@ -146,7 +188,7 @@ fn parse_cli() -> Result<HarnessCli, String> {
                     }
                     other => {
                         return Err(format!(
-                            "invalid mode '{}': must be 'shadow' or 'refuse'",
+                            "invalid mode '{}': must be 'shadow', 'refuse', or 'mock-live'",
                             other
                         ));
                     }
@@ -195,6 +237,31 @@ fn parse_cli() -> Result<HarnessCli, String> {
                     }
                 }
             }
+            "--synthetic-outcome-delay-ms" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--synthetic-outcome-delay-ms requires an argument".to_string());
+                }
+                synthetic_outcome_delay_ms = args[i]
+                    .parse::<u64>()
+                    .map_err(|e| format!("invalid --synthetic-outcome-delay-ms: {}", e))?;
+            }
+            "--mock-rpc-addr" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--mock-rpc-addr requires an argument".to_string());
+                }
+                let addr: SocketAddr = args[i]
+                    .parse()
+                    .map_err(|e| format!("invalid --mock-rpc-addr: {}", e))?;
+                if !addr.ip().is_loopback() {
+                    return Err(format!(
+                        "security violation: --mock-rpc-addr must be loopback, got {}",
+                        addr
+                    ));
+                }
+                mock_rpc_addr = addr;
+            }
             "--rate-per-min" => {
                 i += 1;
                 if i >= args.len() {
@@ -207,6 +274,14 @@ fn parse_cli() -> Result<HarnessCli, String> {
             }
             "--exit-after-orders" => {
                 exit_after_orders = true;
+            }
+            #[cfg(feature = "test-mock")]
+            "--mock-seq-wrong-hash" => {
+                mock_seq_wrong_hash = true;
+            }
+            #[cfg(feature = "test-mock")]
+            "--test-drop-aux-worker" => {
+                test_drop_aux_worker = true;
             }
             unknown => {
                 return Err(format!("unrecognized option '{}'", unknown));
@@ -228,8 +303,14 @@ fn parse_cli() -> Result<HarnessCli, String> {
         max_quote_lag_blocks,
         synthetic_orders,
         synthetic_outcome,
+        synthetic_outcome_delay_ms,
+        mock_rpc_addr,
         rate_per_min,
         exit_after_orders,
+        #[cfg(feature = "test-mock")]
+        mock_seq_wrong_hash,
+        #[cfg(feature = "test-mock")]
+        test_drop_aux_worker,
     })
 }
 
@@ -282,6 +363,11 @@ fn create_test_golden_signer() -> Result<ExecutorSigner, String> {
     let allowed_pools = vec![
         "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443".to_string(),
         "0x17c14d2c404d167802b16c450d3c99f88f2c4f4d".to_string(),
+        "0x1111111111111111111111111111111111111111".to_string(),
+        "0x2222222222222222222222222222222222222222".to_string(),
+        "0x3333333333333333333333333333333333333333".to_string(),
+        "0x4444444444444444444444444444444444444444".to_string(),
+        "0x5555555555555555555555555555555555555555".to_string(),
     ];
 
     ExecutorSigner::new(
@@ -298,7 +384,12 @@ fn create_test_golden_signer() -> Result<ExecutorSigner, String> {
     .map_err(|e| format!("create ExecutorSigner: {:?}", e))
 }
 
-fn load_synthetic_orders(file_path: &Path) -> Result<Vec<SubmitInput>, String> {
+struct SyntheticOrder {
+    input: SubmitInput,
+    golden_id: String,
+}
+
+fn load_synthetic_orders(file_path: &Path) -> Result<Vec<SyntheticOrder>, String> {
     let file = File::open(file_path).map_err(|e| format!("open synthetic orders file: {}", e))?;
     let reader = BufReader::new(file);
     let mut orders = Vec::new();
@@ -314,9 +405,35 @@ fn load_synthetic_orders(file_path: &Path) -> Result<Vec<SubmitInput>, String> {
             .map_err(|e| format!("parse JSON on line {}: {}", line_no + 1, e))?;
 
         let inputs_val = record.get("inputs").unwrap_or(&record);
-        let input = SubmitInput::from_json(inputs_val)
+        let mut input = SubmitInput::from_json(inputs_val)
             .map_err(|e| format!("parse SubmitInput on line {}: {}", line_no + 1, e))?;
-        orders.push(input);
+
+        let line_order_id = record
+            .get("order_id")
+            .or_else(|| record.get("id"))
+            .or_else(|| inputs_val.get("order_id"))
+            .or_else(|| inputs_val.get("id"))
+            .or_else(|| {
+                input.order.get("order_id").or_else(|| input.order.get("id"))
+            })
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| format!("syn_{}", line_no));
+
+        let golden_id = record
+            .get("case_id")
+            .or_else(|| record.get("order_id"))
+            .or_else(|| record.get("id"))
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| line_order_id.clone());
+
+        input.set_order_id(&line_order_id);
+
+        orders.push(SyntheticOrder {
+            input,
+            golden_id,
+        });
     }
 
     Ok(orders)
@@ -332,6 +449,17 @@ fn main() {
             std::process::exit(1);
         }
     };
+
+    // H1 Check: refuse at startup ANY path under /home/ubuntu/rh before touching filesystem
+    if let Err(e) = rh_submit::path_safety::verify_paths_safe(
+        &cli.ctl_sock,
+        &cli.state_dir,
+        &cli.kill_file,
+        cli.synthetic_orders.as_deref(),
+    ) {
+        eprintln!("rh-ctl-harness fatal: {}", e);
+        std::process::exit(1);
+    }
 
     // 1. Verify parent directory permissions (0700 & current uid)
     if let Err(e) = verify_parent_dir(&cli.ctl_sock) {
@@ -404,20 +532,26 @@ fn main() {
 
     let initial_nonce = synthetic_orders
         .as_ref()
-        .and_then(|o| o.first().map(|first| first.nonce))
+        .and_then(|o| o.first().map(|first| first.input.nonce))
         .unwrap_or(0);
 
     let initial_head = synthetic_orders
         .as_ref()
-        .and_then(|o| o.first().map(|first| first.l2_head_block))
+        .and_then(|o| o.first().map(|first| first.input.l2_head_block))
         .unwrap_or(100);
     let block_clock = Arc::new(MockBlockClock::new(initial_head));
 
     // 6. Build Gate
+    let (gate_mode, armed, cli_confirmed) = match cli.mode {
+        #[cfg(feature = "test-mock")]
+        HarnessMode::MockLive => ("mock-live".to_string(), true, true),
+        _ => (cli.mode.as_str().to_string(), false, false),
+    };
+
     let gate_config = GateConfig {
-        mode: cli.mode.as_str().to_string(),
-        armed: false, // Refuse mode does not arm live execution
-        cli_confirmed: false,
+        mode: gate_mode,
+        armed,
+        cli_confirmed,
         max_quote_lag_blocks: cli.max_quote_lag_blocks,
         initial_nonce,
         executor: EXECUTOR_ADDRESS.to_string(),
@@ -444,29 +578,99 @@ fn main() {
             std::process::exit(1);
         }
     };
+    let signer_address = signer.address().to_string();
 
-    // 8. Create Sender in Refuse mode (never connects to real sequencer)
-    let sender_config = SenderConfig {
-        mode: SenderMode::Refuse,
-        ..SenderConfig::default()
-    };
-    let sender = match Sender::new(sender_config, None) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("rh-ctl-harness fatal: create Sender failed: {}", e);
-            std::process::exit(1);
+    // 8. In Refuse/Shadow mode: no Sender is created (Safety H2: never connects to any sequencer)
+    //    In MockLive mode: start loopback mock sequencer and loopback mock read RPC
+    #[cfg(feature = "test-mock")]
+    let (_mock_sequencer, sender, mock_rpc) = match cli.mode {
+        HarnessMode::Shadow | HarnessMode::Refuse => (None, None, None),
+        HarnessMode::MockLive => {
+            // Safety H2: assert mock_rpc_addr is strictly loopback
+            assert!(
+                cli.mock_rpc_addr.ip().is_loopback(),
+                "security violation: mock_rpc_addr must be loopback: {}",
+                cli.mock_rpc_addr
+            );
+
+            // Start in-process loopback mock TLS sequencer on 127.0.0.1:0
+            let mock_seq = MockTlsServer::start_with_san(vec![
+                "127.0.0.1".to_string(),
+                "localhost".to_string(),
+            ]);
+            let seq_addr = mock_seq.addr();
+
+            if cli.mock_seq_wrong_hash {
+                mock_seq.register_wildcard_tx_hash(
+                    "0xbad0bad0bad0bad0bad0bad0bad0bad0bad0bad0bad0bad0bad0bad0bad0bad0",
+                );
+            }
+
+            // Safety H2: runtime assertion that sequencer endpoint is loopback
+            assert!(
+                seq_addr.ip().is_loopback(),
+                "security violation: mock sequencer bound to non-loopback address: {}",
+                seq_addr
+            );
+
+            let sender_cfg = SenderConfig {
+                mode: rh_sender::Mode::Live,
+                host: "127.0.0.1".to_string(),
+                port: seq_addr.port(),
+                enable_keep_alive_pinger: false,
+            };
+
+            let live_keys = LiveKeys::new_test_token();
+            let sender = match Sender::new_test_mock(
+                sender_cfg,
+                seq_addr,
+                mock_seq.client_config(),
+                Some(live_keys.clone()),
+            ) {
+                Ok(s) => s,
+                Err(e) => {
+                    eprintln!("rh-ctl-harness fatal: connect to mock sequencer failed: {:?}", e);
+                    std::process::exit(1);
+                }
+            };
+
+            // Start loopback HTTP JSON-RPC read endpoint
+            let rpc = match MockReadRpcServer::start(
+                cli.mock_rpc_addr,
+                EXECUTOR_ADDRESS.to_string(),
+                signer_address.clone(),
+                initial_head,
+                initial_nonce,
+            ) {
+                Ok(r) => Arc::new(r),
+                Err(e) => {
+                    eprintln!("rh-ctl-harness fatal: start MockReadRpcServer failed: {}", e);
+                    std::process::exit(1);
+                }
+            };
+
+            (Some(mock_seq), Some(sender), Some(rpc))
         }
     };
+    #[cfg(not(feature = "test-mock"))]
+    let (_mock_sequencer, sender, _mock_rpc): (Option<()>, Option<Sender>, Option<()>) = (None, None, None);
 
-    // 9. Build Submitter in Refuse mode (compile-time guaranteed no live broadcast)
+    // 9. Build Submitter
+    let submit_mode = match cli.mode {
+        HarnessMode::Shadow => SubmitMode::Shadow,
+        HarnessMode::Refuse => SubmitMode::Refuse,
+        #[cfg(feature = "test-mock")]
+        HarnessMode::MockLive => SubmitMode::MockLive,
+    };
+
     let mut submitter = match Submitter::new(
         gate.clone(),
-        signer,
+        signer.clone(),
         sender,
         block_clock.clone(),
         None,
-        false,
-        SubmitMode::Refuse,
+        cli_confirmed,
+        submit_mode,
     ) {
         Ok(sub) => sub,
         Err(e) => {
@@ -481,9 +685,9 @@ fn main() {
         instance_id: format!("rh-ctl-harness-{}", cli.mode.as_str()),
         version: "0.3".to_string(),
         mode: cli.mode.as_str().to_string(),
-        address: "0x1234567890abcdef1234567890abcdef12345678".to_string(),
+        address: signer_address,
         executor: EXECUTOR_ADDRESS.to_string(),
-        armed: false,
+        armed,
         trace_path: Some(trace_path.clone()),
     };
 
@@ -495,12 +699,13 @@ fn main() {
         }
     };
 
-    // 11. Print required startup line
+    // 11. Print required startup line with executor address
     let pid = std::process::id();
     println!(
-        "rh-ctl-harness started: sock={} mode={} pid={}",
+        "rh-ctl-harness started: sock={} mode={} executor={} pid={}",
         cli.ctl_sock.display(),
         cli.mode.as_str(),
+        EXECUTOR_ADDRESS,
         pid
     );
     let _ = std::io::stdout().flush();
@@ -512,14 +717,165 @@ fn main() {
         r_clone.store(false, Ordering::SeqCst);
     });
 
-    // 12. Main event loop: if synthetic orders provided, execute full pipeline
+    // Lightweight watcher thread (poll every 50 ms) that halts gate as soon as sender latch trips, even while idle
+    if let Some(sender_ref) = submitter.sender() {
+        let latch = sender_ref.halted_latch();
+        let gate_clone = gate.clone();
+        let running_clone = running.clone();
+        std::thread::Builder::new()
+            .name("sender-halt-watcher".to_string())
+            .spawn(move || {
+                while running_clone.load(Ordering::Relaxed) {
+                    if latch.is_halted() && !gate_clone.is_halted() {
+                        let reason = latch.reason().unwrap_or_else(|| "unknown".to_string());
+                        gate_clone.halt(&format!("SENDER_HALTED: {}", reason));
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+            })
+            .expect("spawn sender-halt-watcher");
+    }
+
+    // 12. D5 Aux Outcome Worker Thread (handles post-send outcome, receipt tracking, outcome fdatasync and Python order_outcome message off submitting thread)
+    struct AuxOutcomeJob {
+        order_id: String,
+        outcome_result: OutcomeResult,
+        gas_spent: u128,
+        cur_head: u64,
+        receipt_status: u64,
+        token_deltas: Vec<TokenDelta>,
+        outcome_delay: Duration,
+    }
+
+    let (aux_tx, aux_rx) = std::sync::mpsc::sync_channel::<AuxOutcomeJob>(64);
+    let gate_aux = gate.clone();
+    let running_aux = running.clone();
+
+    #[cfg(feature = "test-mock")]
+    let mut aux_handle = if cli.test_drop_aux_worker {
+        drop(aux_rx);
+        None
+    } else {
+        Some(
+            std::thread::Builder::new()
+                .name("aux-outcome-worker".to_string())
+                .spawn(move || {
+                    while let Ok(job) = aux_rx.recv() {
+                        if !running_aux.load(Ordering::Relaxed) {
+                            break;
+                        }
+                        if job.outcome_delay.as_nanos() > 0 {
+                            std::thread::sleep(job.outcome_delay);
+                        }
+
+                        // D5: Presend journal durable outcome fdatasync & Python order_outcome on aux thread!
+                        if let Err(e) = gate_aux.report_outcome(
+                            &job.order_id,
+                            job.outcome_result,
+                            job.gas_spent,
+                            Some(job.cur_head),
+                            Some(job.receipt_status),
+                            job.token_deltas,
+                        ) {
+                            eprintln!(
+                                "rh-ctl-harness aux worker report_outcome failed for {}: {:?}",
+                                job.order_id, e
+                            );
+                        }
+
+                        // Wait for outcome_ack from Python bridge on aux thread
+                        let mut ack_received = false;
+                        let ack_timeout = Instant::now();
+                        while running_aux.load(Ordering::Relaxed) && ack_timeout.elapsed() < Duration::from_secs(15) {
+                            if !gate_aux.is_outcome_ack_pending() {
+                                ack_received = true;
+                                break;
+                            }
+                            if gate_aux.is_halted() {
+                                break;
+                            }
+                            std::thread::sleep(Duration::from_millis(5));
+                        }
+
+                        if !ack_received && running_aux.load(Ordering::Relaxed) && !gate_aux.is_halted() {
+                            eprintln!(
+                                "rh-ctl-harness aux worker timeout waiting for outcome_ack on order {}",
+                                job.order_id
+                            );
+                        }
+                    }
+                })
+                .expect("spawn aux-outcome-worker"),
+        )
+    };
+
+    #[cfg(not(feature = "test-mock"))]
+    let mut aux_handle = Some(
+        std::thread::Builder::new()
+            .name("aux-outcome-worker".to_string())
+            .spawn(move || {
+                while let Ok(job) = aux_rx.recv() {
+                    if !running_aux.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    if job.outcome_delay.as_nanos() > 0 {
+                        std::thread::sleep(job.outcome_delay);
+                    }
+
+                    // D5: Presend journal durable outcome fdatasync & Python order_outcome on aux thread!
+                    if let Err(e) = gate_aux.report_outcome(
+                        &job.order_id,
+                        job.outcome_result,
+                        job.gas_spent,
+                        Some(job.cur_head),
+                        Some(job.receipt_status),
+                        job.token_deltas,
+                    ) {
+                        eprintln!(
+                            "rh-ctl-harness aux worker report_outcome failed for {}: {:?}",
+                            job.order_id, e
+                        );
+                    }
+
+                    // Wait for outcome_ack from Python bridge on aux thread
+                    let mut ack_received = false;
+                    let ack_timeout = Instant::now();
+                    while running_aux.load(Ordering::Relaxed) && ack_timeout.elapsed() < Duration::from_secs(15) {
+                        if !gate_aux.is_outcome_ack_pending() {
+                            ack_received = true;
+                            break;
+                        }
+                        if gate_aux.is_halted() {
+                            break;
+                        }
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+
+                    if !ack_received && running_aux.load(Ordering::Relaxed) && !gate_aux.is_halted() {
+                        eprintln!(
+                            "rh-ctl-harness aux worker timeout waiting for outcome_ack on order {}",
+                            job.order_id
+                        );
+                    }
+                }
+            })
+            .expect("spawn aux-outcome-worker"),
+    );
+
+    // 13. Main event loop: if synthetic orders provided, execute full pipeline
     if let Some(orders) = synthetic_orders {
         let order_delay = match cli.rate_per_min {
             Some(rate) if rate > 0 => Duration::from_millis(60_000 / rate),
             _ => Duration::from_millis(20),
         };
 
-        for (idx, order_input) in orders.into_iter().enumerate() {
+        #[allow(unused_mut)]
+        for (idx, syn_order) in orders.into_iter().enumerate() {
+            let mut order_input = syn_order.input;
+            #[allow(unused_variables)]
+            let golden_id = syn_order.golden_id;
+
             if !running.load(Ordering::Relaxed) {
                 break;
             }
@@ -557,13 +913,51 @@ fn main() {
                 break;
             }
 
-            if order_input.l2_head_block > block_clock.head_block() {
+            // In MockLive mode: follow lease expected nonce and restamp wall time & block clock
+            let cur_head = block_clock.head_block();
+
+            #[cfg(feature = "test-mock")]
+            if cli.mode == HarnessMode::MockLive {
+                let expected_nonce = gate.current_lease_nonce_expected();
+                let cur_now = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap()
+                    .as_secs_f64();
+                let old_now = order_input.now_unix;
+                let old_head = order_input.l2_head_block;
+                let old_nonce = order_input.nonce;
+
+                order_input.restamp(cur_now, cur_head, expected_nonce);
+
+                println!(
+                    "rh-ctl-harness synthetic order re-stamped: idx={} order_id={} golden_id={} now_unix={:.3} (was {:.3}) head={} (was {}) nonce={} (was {})",
+                    idx,
+                    order_input.order_id(),
+                    golden_id,
+                    cur_now,
+                    old_now,
+                    cur_head,
+                    old_head,
+                    expected_nonce,
+                    old_nonce
+                );
+
+                if let Some(ref rpc) = mock_rpc {
+                    rpc.update_head_block(cur_head);
+                    rpc.update_nonce(expected_nonce);
+                }
+            } else if order_input.l2_head_block > cur_head {
+                block_clock.set_head_block(order_input.l2_head_block);
+            }
+
+            #[cfg(not(feature = "test-mock"))]
+            if order_input.l2_head_block > cur_head {
                 block_clock.set_head_block(order_input.l2_head_block);
             }
 
             let t_start = Instant::now();
 
-            // Execute full pipeline: plan -> gate (cross-check M2) -> refuse_order (M5 refuse mode)
+            // Execute submit chain
             let submit_res = submitter.submit_order(&order_input);
             let outcome = match submit_res {
                 Ok(out) => out,
@@ -573,9 +967,9 @@ fn main() {
                         order_input.order_id(),
                         err
                     );
-                    if gate.is_halted() {
+                    if matches!(err, SubmitError::Halted(_)) || gate.is_halted() {
                         eprintln!(
-                            "rh-ctl-harness fail-closed halt: gate tripped during submit_order"
+                            "rh-ctl-harness fail-closed halt: submitter or gate halted during submit_order"
                         );
                         server.shutdown();
                         std::process::exit(1);
@@ -585,8 +979,7 @@ fn main() {
             };
 
             // M5: In refuse/shadow mode, submit_order stops BEFORE commit, releases in_flight,
-            // and sends `refused` to the control plane. It does NOT commit, debit lease, increment nonce,
-            // or wait for outcome_ack.
+            // and sends `refused` to the control plane.
             if outcome.refused_by_mode {
                 tracing::info!(
                     idx = idx + 1,
@@ -600,54 +993,71 @@ fn main() {
                 continue;
             }
 
-            // Synthetic outcome generation after configurable delay
-            std::thread::sleep(Duration::from_millis(50));
+            // In MockLive mode: order was signed, journaled (fdatasync), committed sent,
+            // and broadcast over TLS to the in-process loopback mock sequencer.
+            let token_deltas = match cli.synthetic_outcome {
+                OutcomeResult::Success => vec![TokenDelta::new(
+                    "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                    EXECUTOR_ADDRESS,
+                    "100",
+                )],
+                _ => Vec::new(),
+            };
 
-            let token_deltas = vec![TokenDelta::new(
-                "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-                EXECUTOR_ADDRESS,
-                "100",
-            )];
+            let receipt_status = match cli.synthetic_outcome {
+                OutcomeResult::Success | OutcomeResult::SkippedOnchain => 1u64,
+                _ => 0u64,
+            };
 
             let gas_spent = 21_000 * order_input.max_fee_per_gas;
-            if let Err(e) = submitter.report_outcome(
-                &outcome.order_id,
-                cli.synthetic_outcome.clone(),
+            let outcome_delay = Duration::from_millis(cli.synthetic_outcome_delay_ms);
+
+            #[cfg(feature = "test-mock")]
+            let available_at = match cli.synthetic_outcome {
+                OutcomeResult::Success | OutcomeResult::Revert | OutcomeResult::SkippedOnchain => {
+                    Some(Instant::now() + outcome_delay)
+                }
+                OutcomeResult::NotIncluded | OutcomeResult::ExpiredUnknown => None,
+            };
+
+            #[cfg(feature = "test-mock")]
+            if let Some(ref rpc) = mock_rpc {
+                rpc.register_receipt(MockReceiptRecord {
+                    tx_hash: outcome.tx_hash.clone(),
+                    status: receipt_status,
+                    gas_used: 21_000,
+                    effective_gas_price: order_input.max_fee_per_gas,
+                    block_number: cur_head,
+                    outcome_result: cli.synthetic_outcome.clone(),
+                    token_deltas: token_deltas.clone(),
+                    available_at,
+                });
+            }
+
+            // D5: Submitting thread returns immediately after send!
+            // Offload receipt tracking, outcome journal fdatasync and Python order_outcome to aux thread.
+            let job = AuxOutcomeJob {
+                order_id: outcome.order_id.clone(),
+                outcome_result: cli.synthetic_outcome.clone(),
                 gas_spent,
-                Some(order_input.l2_head_block),
-                Some(1),
+                cur_head,
+                receipt_status,
                 token_deltas,
-            ) {
+                outcome_delay,
+            };
+            if let Err(e) = aux_tx.try_send(job) {
                 eprintln!(
-                    "rh-ctl-harness report_outcome failed for {}: {:?}",
-                    outcome.order_id, e
+                    "rh-ctl-harness fail-closed halt: aux outcome handoff failed: {:?}",
+                    e
                 );
+                gate.halt("AUX_OUTCOME_HANDOFF_FAILED");
+                // Allow brief time for server to route halted outbound message if bridge connected
+                std::thread::sleep(Duration::from_millis(50));
+                server.shutdown();
+                std::process::exit(1);
             }
 
-            // Wait for outcome_ack from Python bridge
-            let mut ack_received = false;
-            let ack_timeout = Instant::now();
-            while running.load(Ordering::Relaxed) && ack_timeout.elapsed() < Duration::from_secs(15) {
-                if !gate.is_outcome_ack_pending() {
-                    ack_received = true;
-                    break;
-                }
-                if gate.is_halted() {
-                    eprintln!("rh-ctl-harness fail-closed halt: gate halted while waiting for outcome_ack");
-                    server.shutdown();
-                    std::process::exit(1);
-                }
-                std::thread::sleep(Duration::from_millis(10));
-            }
-
-            if !ack_received && running.load(Ordering::Relaxed) {
-                eprintln!(
-                    "rh-ctl-harness timeout waiting for outcome_ack on order {}",
-                    outcome.order_id
-                );
-            }
-
-            // Rate pacing
+            // Rate pacing on submitting thread
             let elapsed = t_start.elapsed();
             if elapsed < order_delay {
                 std::thread::sleep(order_delay - elapsed);
@@ -662,6 +1072,18 @@ fn main() {
         }
 
         if cli.exit_after_orders {
+            drop(aux_tx);
+            if let Some(h) = aux_handle.take() {
+                let _ = h.join();
+            }
+            if gate.is_halted() {
+                eprintln!(
+                    "rh-ctl-harness fail-closed halt: gate is halted after synthetic orders ({})",
+                    gate.halt_reason().unwrap_or_default()
+                );
+                server.shutdown();
+                std::process::exit(1);
+            }
             println!("rh-ctl-harness synthetic orders completed: clean exit");
             server.shutdown();
             std::process::exit(0);
@@ -690,7 +1112,6 @@ mod ctrlc_compat {
     where
         F: FnMut() + Send + 'static,
     {
-        // On Unix, catch SIGINT and SIGTERM via simple libc signal handler or thread
         #[cfg(unix)]
         {
             static TERMINATE: AtomicBool = AtomicBool::new(false);
