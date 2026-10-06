@@ -1,3 +1,4 @@
+use crossbeam_queue::ArrayQueue;
 use serde::Serialize;
 use std::cell::UnsafeCell;
 use std::fs::OpenOptions;
@@ -33,7 +34,11 @@ pub fn is_hot_path_thread() -> bool {
     IS_HOT_PATH_THREAD.with(|c| c.get())
 }
 
-/// Lock-free Single-Producer Single-Consumer ring buffer.
+/// Single-Producer Single-Consumer ring buffer.
+///
+/// NOTE: Producer and consumer operations require exclusive access (`&mut self`).
+/// Sync is deliberately NOT implemented: the type system strictly prevents
+/// multiple threads from sharing a reference and racing on push/pop.
 pub struct SpscRing<T: Copy + Default> {
     buffer: Box<[UnsafeCell<T>]>,
     mask: usize,
@@ -43,7 +48,7 @@ pub struct SpscRing<T: Copy + Default> {
 }
 
 unsafe impl<T: Copy + Default + Send> Send for SpscRing<T> {}
-unsafe impl<T: Copy + Default + Send> Sync for SpscRing<T> {}
+// NOTICE: Sync is deliberately NOT implemented! Cannot be shared across threads via &SpscRing.
 
 impl<T: Copy + Default> SpscRing<T> {
     pub fn new(capacity: usize) -> Self {
@@ -62,7 +67,7 @@ impl<T: Copy + Default> SpscRing<T> {
     }
 
     #[inline]
-    pub fn try_push(&self, item: T) -> Result<(), T> {
+    pub fn try_push(&mut self, item: T) -> Result<(), T> {
         let head = self.head.load(Ordering::Relaxed);
         let tail = self.tail.load(Ordering::Acquire);
         if head.wrapping_sub(tail) >= self.capacity {
@@ -76,7 +81,7 @@ impl<T: Copy + Default> SpscRing<T> {
     }
 
     #[inline]
-    pub fn pop(&self) -> Option<T> {
+    pub fn pop(&mut self) -> Option<T> {
         let tail = self.tail.load(Ordering::Relaxed);
         let head = self.head.load(Ordering::Acquire);
         if tail == head {
@@ -102,6 +107,49 @@ impl<T: Copy + Default> SpscRing<T> {
     #[inline]
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+}
+
+/// Bounded Multi-Producer Multi-Consumer lock-free ring buffer backed by `crossbeam_queue::ArrayQueue`.
+pub struct MpmcRing<T> {
+    queue: ArrayQueue<T>,
+}
+
+impl<T> MpmcRing<T> {
+    pub fn new(capacity: usize) -> Self {
+        Self {
+            queue: ArrayQueue::new(capacity),
+        }
+    }
+
+    #[inline]
+    pub fn try_push(&self, item: T) -> Result<(), T> {
+        self.queue.push(item)
+    }
+
+    #[inline]
+    pub fn pop(&self) -> Option<T> {
+        self.queue.pop()
+    }
+
+    #[inline]
+    pub fn capacity(&self) -> usize {
+        self.queue.capacity()
+    }
+
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.queue.len()
+    }
+
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.queue.is_empty()
+    }
+
+    #[inline]
+    pub fn is_full(&self) -> bool {
+        self.queue.is_full()
     }
 }
 
@@ -334,8 +382,8 @@ pub struct FundsRingFull;
 /// Durable events logger writing state transitions to a 0600 file via preallocated SPSC rings and an aux thread.
 pub struct EventsLogger {
     path: PathBuf,
-    funds_ring: Arc<SpscRing<FundsEvent>>,
-    diag_ring: Arc<SpscRing<DiagEvent>>,
+    funds_ring: Arc<ArrayQueue<FundsEvent>>,
+    diag_ring: Arc<ArrayQueue<DiagEvent>>,
     diag_dropped: Arc<AtomicU64>,
     stop_signal: Arc<AtomicBool>,
     writer_handle: Mutex<Option<JoinHandle<()>>>,
@@ -372,8 +420,8 @@ impl EventsLogger {
             .mode(0o600)
             .open(path)?;
 
-        let funds_ring = Arc::new(SpscRing::<FundsEvent>::new(funds_capacity));
-        let diag_ring = Arc::new(SpscRing::<DiagEvent>::new(diag_capacity));
+        let funds_ring = Arc::new(ArrayQueue::<FundsEvent>::new(funds_capacity));
+        let diag_ring = Arc::new(ArrayQueue::<DiagEvent>::new(diag_capacity));
         let diag_dropped = Arc::new(AtomicU64::new(0));
         let stop_signal = Arc::new(AtomicBool::new(false));
 
@@ -435,13 +483,13 @@ impl EventsLogger {
     /// Caller MUST gate.halt("FUNDS_RING_FULL") when full! Never blocks, never drops!
     #[inline]
     pub fn emit_funds(&self, event: FundsEvent) -> Result<(), FundsRingFull> {
-        self.funds_ring.try_push(event).map_err(|_| FundsRingFull)
+        self.funds_ring.push(event).map_err(|_| FundsRingFull)
     }
 
     /// Emits a diag event to DIAG ring. Drops and increments `diag_dropped` if full!
     #[inline]
     pub fn emit_diag(&self, event: DiagEvent) {
-        if self.diag_ring.try_push(event).is_err() {
+        if self.diag_ring.push(event).is_err() {
             self.diag_dropped.fetch_add(1, Ordering::Relaxed);
         }
     }

@@ -183,3 +183,108 @@ fn test_funds_events_ordering_preserved() {
         "ANTI-FABRICATION: funds events ordering in events.jsonl MUST strictly match emission order"
     );
 }
+
+#[test]
+fn test_b1_funds_mpmc_stress_3_producers_200k_exact_count_and_fifo() {
+    use rh_ctl::events::MpmcRing;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    const NUM_PRODUCERS: usize = 3;
+    const EVENTS_PER_PRODUCER: u64 = 200_000;
+    const TOTAL_EVENTS: usize = (NUM_PRODUCERS as u64 * EVENTS_PER_PRODUCER) as usize;
+    const CAPACITY: usize = 4096;
+
+    let ring = Arc::new(MpmcRing::<FundsEvent>::new(CAPACITY));
+    let done_flag = Arc::new(AtomicBool::new(false));
+
+    // Consumer thread
+    let r_consumer = ring.clone();
+    let done_consumer = done_flag.clone();
+    let consumer_handle = std::thread::spawn(move || {
+        let mut total_received = 0usize;
+        let mut expected_seq = [0u64; NUM_PRODUCERS];
+        let mut per_producer_count = [0usize; NUM_PRODUCERS];
+
+        while total_received < TOTAL_EVENTS {
+            if let Some(ev) = r_consumer.pop() {
+                let p = ev.nonce as usize;
+                assert!(p < NUM_PRODUCERS, "Invalid producer ID {}", p);
+                assert_eq!(
+                    ev.seq, expected_seq[p],
+                    "FIFO ordering violated for producer {}: expected {}, got {}",
+                    p, expected_seq[p], ev.seq
+                );
+                expected_seq[p] += 1;
+                per_producer_count[p] += 1;
+                total_received += 1;
+            } else if done_consumer.load(Ordering::Relaxed) {
+                // If producers signaled done, keep draining
+                std::hint::spin_loop();
+            } else {
+                std::hint::spin_loop();
+            }
+        }
+
+        (total_received, per_producer_count)
+    });
+
+    // 3 Producer threads
+    let mut producer_handles = Vec::new();
+    for p in 0..NUM_PRODUCERS {
+        let r = ring.clone();
+        let handle = std::thread::spawn(move || {
+            for i in 0..EVENTS_PER_PRODUCER {
+                let mut ev = FundsEvent::new_halted(1000 + i, i, "STRESS");
+                ev.nonce = p as u64;
+                ev.seq = i;
+                while let Err(retry) = r.try_push(ev) {
+                    ev = retry;
+                    std::hint::spin_loop();
+                }
+            }
+        });
+        producer_handles.push(handle);
+    }
+
+    for h in producer_handles {
+        h.join().expect("producer join");
+    }
+    done_flag.store(true, Ordering::Release);
+
+    let (total_received, counts) = consumer_handle.join().expect("consumer join");
+
+    assert_eq!(
+        total_received, TOTAL_EVENTS,
+        "ANTI-FABRICATION: exact count must match: expected {}, received {}",
+        TOTAL_EVENTS, total_received
+    );
+    for (p, &count) in counts.iter().enumerate() {
+        assert_eq!(
+            count, EVENTS_PER_PRODUCER as usize,
+            "Producer {} exact count mismatch: expected {}, received {}",
+            p, EVENTS_PER_PRODUCER, count
+        );
+    }
+    println!(
+        "B1 STRESS TEST PASSED: {} producers x {} events = {} total events received with 0 loss and strict FIFO per producer!",
+        NUM_PRODUCERS, EVENTS_PER_PRODUCER, total_received
+    );
+}
+
+#[test]
+fn test_spsc_type_system_isolation_and_safety() {
+    use rh_ctl::events::SpscRing;
+
+    // Compile-time check: SpscRing is Send
+    fn assert_send<T: Send>() {}
+    assert_send::<SpscRing<FundsEvent>>();
+
+    // SpscRing requires &mut self for try_push and pop
+    let mut ring = SpscRing::<FundsEvent>::new(4);
+    let ev = FundsEvent::new_halted(1000, 1, "SAFE");
+    assert!(ring.try_push(ev).is_ok());
+    assert_eq!(ring.len(), 1);
+    let popped = ring.pop();
+    assert!(popped.is_some());
+    assert_eq!(ring.len(), 0);
+}

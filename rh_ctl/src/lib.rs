@@ -12,7 +12,7 @@ pub mod types;
 
 pub use clock::{BlockClock, Clock, DynBlockClock, DynClock, MockBlockClock, MockClock, SystemClock};
 pub use error::{CtlError, Refusal, RefusalReason};
-pub use events::{DiagEvent, Event, EventsLogger, FundsEvent, FundsKind, SpscRing};
+pub use events::{DiagEvent, Event, EventsLogger, FundsEvent, FundsKind, MpmcRing, SpscRing};
 pub use flock::StateFlock;
 pub use gate::{CheckOrder, Gate, GateConfig, LeaseSnapshot, Permit};
 pub use journal::PresendJournal;
