@@ -366,56 +366,95 @@ def load_prices(path: Optional[Path], eth_usd: Optional[float]) -> Dict[str, flo
 TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 
 
+NATIVE_ETH = "0x" + "0" * 40
+CONFIRMED_STATUSES = ("CONFIRMED", "CONFIRMED_SINK")
+ALL_STATUSES = ("CONFIRMED", "CONFIRMED_SINK", "AMBIGUOUS", "UNCONFIRMED", "UNKNOWN_NATIVE", "UNKNOWN")
+# addresses that are pools / infrastructure, never "profit recipients": the V4 PoolManager (engine constant,
+# rh_replay/src/replay.rs:23) and Multicall3
+INFRA_ADDRS = frozenset({"0x8366a39cc670b4001a1121b8f6a443a643e40951", "0xca11bde05977b3631167028862be2a173976ca11"})
+
+
+def _other_tokens_acquired(net_by_addr: Dict[str, Dict[str, int]], addrs, cyc: str, decimals, prices, dust_usd):
+    """Tokens other than `cyc` net-acquired (sum over `addrs`) beyond dust.  Returns (details, ambiguous_reason|None)."""
+    tot: Dict[str, int] = defaultdict(int)
+    for a in addrs:
+        for tok, v in net_by_addr.get(a, {}).items():
+            if tok != cyc:
+                tot[tok] += v
+    details, reason = {}, None
+    for tok, v in tot.items():
+        if v <= 0:
+            continue
+        d, px = decimals.get(tok), prices.get(tok)
+        if d is not None and px is not None and px > 0:
+            usd = v / (10 ** d) * px
+            details[tok] = {"raw": v, "usd": usd}
+            if usd > dust_usd:
+                reason = "OTHER_TOKEN_NET_ACQUIRED"
+        else:
+            details[tok] = {"raw": v, "usd": None}
+            reason = "OTHER_TOKEN_NET_ACQUIRED_UNPRICED"
+    return details, reason
+
+
 def validate_incumbent(inc: "IncumbentTx", rec: Optional[Dict[str, Any]], decimals: Optional[Dict[str, int]] = None,
-                       prices: Optional[Dict[str, float]] = None, dust_usd: float = 1.0) -> Dict[str, Any]:
-    """Receipt net-flow validation of a cyclic incumbent.  actors = {tx.from, tx.to, decoded recipient of the last leg}.
-    net(token) = sum of ERC20 Transfer values INTO actors minus OUT of actors.
-      UNKNOWN      no txmeta record, or the record carries no receipt transfers (older txmeta);
-      UNCONFIRMED  the cycle token has no positive net inflow into the actors;
-      AMBIGUOUS    another token is net-acquired beyond dust (> dust_usd at known price+decimals, or any amount > 0
-                   when price/decimals are unknown) -- e.g. an aggregator split mistaken for a cycle;
-      CONFIRMED    cycle token net inflow > 0 and nothing else net-acquired beyond dust."""
+                       prices: Optional[Dict[str, float]] = None, dust_usd: float = 1.0,
+                       pool_addrs: Optional[set] = None) -> Dict[str, Any]:
+    """Receipt net-flow validation of a cyclic incumbent.
+      UNKNOWN_NATIVE  cycle token is native ETH (V4 native-currency pools): ERC20 Transfer logs can never show it;
+                      historical traces are unavailable -> no further check, counted separately;
+      UNKNOWN         no txmeta record / no receipt transfers (older txmeta);
+      CONFIRMED       actors = {tx.from, tx.to, last-leg recipient} net-receive the cycle token (> 0) and net-acquire
+                      no other token beyond dust;
+      AMBIGUOUS       something else is net-acquired beyond dust (> dust_usd at known price+decimals, or any amount > 0
+                      when price/decimals are unknown) -- e.g. an aggregator split mistaken for a cycle;
+      CONFIRMED_SINK  the actors got nothing, but NON-pool addresses (pools = watchlist/registry addresses, the
+                      incumbent's own leg pools, the V4 PoolManager, Multicall3) net-receive the cycle token in an amount
+                      >= 0.99 * raw_profit and none of them net-acquires another token beyond dust: the profit went to a
+                      third "sink" address; `profit_recipients` lists them;
+      UNCONFIRMED     otherwise."""
+    cyc = inc.cycle_token.lower()
+    if cyc == NATIVE_ETH:
+        return {"status": "UNKNOWN_NATIVE", "reason": "NATIVE_ETH_CYCLE_TOKEN"}
     if not rec or rec.get("error") or not isinstance(rec.get("transfers"), list):
         return {"status": "UNKNOWN", "reason": "NO_RECEIPT_TRANSFERS"}
+    decimals, prices = decimals or {}, prices or {}
     actors = {a for a in (str(rec.get("from") or "").lower(), str(rec.get("to") or "").lower(),
                           str(inc.last_recipient or "").lower()) if a}
-    net: Dict[str, int] = defaultdict(int)
+    net_by_addr: Dict[str, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for t in rec["transfers"]:
         tok = str(t.get("address") or "").lower()
         try:
             v = int(t.get("value"))
         except (TypeError, ValueError):
             continue
-        if str(t.get("to") or "").lower() in actors:
-            net[tok] += v
-        if str(t.get("from") or "").lower() in actors:
-            net[tok] -= v
-    cyc = inc.cycle_token.lower()
-    out = {"cycle_token_net": net.get(cyc, 0), "other_net_acquired": {}}
-    if net.get(cyc, 0) <= 0:
-        out.update(status="UNCONFIRMED", reason="NO_CYCLE_TOKEN_NET_INFLOW")
+        net_by_addr[str(t.get("to") or "").lower()][tok] += v
+        net_by_addr[str(t.get("from") or "").lower()][tok] -= v
+    actor_net = sum(net_by_addr.get(a, {}).get(cyc, 0) for a in actors)
+    out: Dict[str, Any] = {"cycle_token_net": actor_net, "other_net_acquired": {}}
+    if actor_net > 0:
+        det, reason = _other_tokens_acquired(net_by_addr, actors, cyc, decimals, prices, dust_usd)
+        out["other_net_acquired"] = det
+        out.update(status="AMBIGUOUS" if reason else "CONFIRMED", reason=reason or "OK")
         return out
-    decimals, prices = decimals or {}, prices or {}
-    for tok, v in net.items():
-        if tok == cyc or v <= 0:
-            continue
-        d, px = decimals.get(tok), prices.get(tok)
-        if d is not None and px is not None and px > 0:
-            usd = v / (10 ** d) * px
-            out["other_net_acquired"][tok] = {"raw": v, "usd": usd}
-            if usd > dust_usd:
-                out.update(status="AMBIGUOUS", reason="OTHER_TOKEN_NET_ACQUIRED")
-        else:
-            out["other_net_acquired"][tok] = {"raw": v, "usd": None}
-            out.update(status="AMBIGUOUS", reason="OTHER_TOKEN_NET_ACQUIRED_UNPRICED")
-    if "status" not in out:
-        out.update(status="CONFIRMED", reason="OK")
+    pools = {p.lower() for p in (pool_addrs or set())} | {p.lower() for p in inc.pools} | set(INFRA_ADDRS)
+    recips = {a: n.get(cyc, 0) for a, n in net_by_addr.items() if a not in pools and n.get(cyc, 0) > 0}
+    total = sum(recips.values())
+    if recips and inc.raw_profit > 0 and total >= 0.99 * inc.raw_profit:
+        nonpool = [a for a in net_by_addr if a not in pools]
+        det, reason = _other_tokens_acquired(net_by_addr, nonpool, cyc, decimals, prices, dust_usd)
+        out["other_net_acquired"] = det
+        out["profit_recipients"] = [{"addr": a, "amount": v} for a, v in sorted(recips.items(), key=lambda kv: -kv[1])]
+        out.update(status="AMBIGUOUS" if reason else "CONFIRMED_SINK",
+                   reason=("SINK_" + reason) if reason else "PROFIT_TO_SINK_ADDRESS")
+        return out
+    out.update(status="UNCONFIRMED", reason="NO_CYCLE_TOKEN_NET_INFLOW")
     return out
 
 
 def validation_summary(incumbents: List["IncumbentTx"]) -> Dict[str, Any]:
     out: Dict[str, Dict[str, Any]] = {}
-    for st in ("CONFIRMED", "AMBIGUOUS", "UNCONFIRMED", "UNKNOWN"):
+    for st in ALL_STATUSES:
         grp = [i for i in incumbents if ((i.validation or {}).get("status") or "UNKNOWN") == st]
         usd = [i.gross_profit_usd for i in grp if i.gross_profit_usd is not None]
         out[st] = {"count": len(grp), "gross_usd_sum": sum(usd), "gross_usd_null_count": len(grp) - len(usd)}
@@ -529,6 +568,23 @@ def load_pool_meta(watchlist: Optional[Path] = None, registry: Optional[Path] = 
     return meta
 
 
+def apply_txmeta_to_incumbents(incumbents: List["IncumbentTx"], txmeta: Dict[str, Dict[str, Any]]) -> Dict[str, int]:
+    """Join txmeta (key: `hash`) onto the incumbents: invoker_from/invoker_to become the real tx.from/tx.to
+    (the log-derived values are only sender/recipient topics).  Returns counts."""
+    n_joined = n_to_unknown = 0
+    for inc in incumbents:
+        m = txmeta.get(inc.tx_hash.lower())
+        if m and not m.get("error"):
+            if m.get("from"):
+                inc.invoker_from = m["from"].lower()
+            if m.get("to"):
+                inc.invoker_to = m["to"].lower()
+            n_joined += 1
+        if not inc.invoker_to or inc.invoker_to == "unknown":
+            n_to_unknown += 1
+    return {"incumbents": len(incumbents), "txmeta_joined": n_joined, "invoker_to_unknown": n_to_unknown}
+
+
 def load_txmeta(path: Optional[Path]) -> Dict[str, Dict[str, Any]]:
     res: Dict[str, Dict[str, Any]] = {}
     if not path:
@@ -555,8 +611,17 @@ def hooked_pools_of(meta: Dict[str, Dict[str, Any]]) -> set:
 def hooked_incumbent_stats(incumbents: List["IncumbentTx"], hooked: set) -> Dict[str, Any]:
     hit = [i for i in incumbents if any(p in hooked for p in i.pools)]
     usd = [i.gross_profit_usd for i in hit if i.gross_profit_usd is not None]
+    by_status = {}
+    for st in ALL_STATUSES:
+        g = [i for i in hit if ((i.validation or {}).get("status") or "UNKNOWN") == st]
+        u = [i.gross_profit_usd for i in g if i.gross_profit_usd is not None]
+        by_status[st] = {"count": len(g), "gross_usd_sum": sum(u), "gross_usd_null_count": len(g) - len(u)}
+    conf = [i for i in hit if ((i.validation or {}).get("status")) in CONFIRMED_STATUSES]
+    cu = [i.gross_profit_usd for i in conf if i.gross_profit_usd is not None]
     return {"hooked_pools_known": len(hooked), "incumbent_txs": len(hit), "gross_usd_sum": sum(usd),
-            "gross_usd_null_count": len(hit) - len(usd), "incumbent_txs_total": len(incumbents)}
+            "gross_usd_null_count": len(hit) - len(usd), "incumbent_txs_total": len(incumbents),
+            "by_status": by_status, "confirmed_txs": len(conf), "confirmed_gross_usd_sum": sum(cu),
+            "note": "headline = receipt-confirmed statuses only (CONFIRMED + CONFIRMED_SINK); gross_usd_sum is unvalidated"}
 
 
 def coverage_summary(stats: Dict[str, int], min_cov: float) -> Dict[str, Any]:
@@ -608,10 +673,13 @@ def main(argv=None):
         token_prices=load_prices(args.token_prices, args.eth_usd), stats=stats)
     txm = load_txmeta(args.txmeta)
     dmap, pmap = load_decimals(args.decimals), load_prices(args.token_prices, args.eth_usd)
+    join_stats = apply_txmeta_to_incumbents(incumbents, txm)
+    pool_addrs = set(universe)
     for inc in incumbents:
-        inc.validation = validate_incumbent(inc, txm.get(inc.tx_hash.lower()), dmap, pmap, args.dust_usd)
+        inc.validation = validate_incumbent(inc, txm.get(inc.tx_hash.lower()), dmap, pmap, args.dust_usd, pool_addrs)
     matched, summary = match_incumbents(episodes, incumbents, txm, window_end)
     summary["incumbent_validation"] = validation_summary(incumbents)
+    summary["txmeta_join"] = join_stats
     summary.update(coverage_summary(stats, args.min_coverage))
     summary["window_end_block_used"] = window_end
     summary["hooked"] = hooked_incumbent_stats(incumbents, hooked_pools_of(universe))

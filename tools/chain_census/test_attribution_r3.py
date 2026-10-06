@@ -426,7 +426,9 @@ def test_hooked_incumbent_stats_count_and_usd():
                                            swap_count=len(pools), pools=list(pools), tokens=[X] * len(pools), cycle_token=X,
                                            raw_profit=1, gross_profit_usd=usd, gross_profit_info={})
     st = A.hooked_incumbent_stats([mk("0x1", (PA, PB), 2.5), mk("0x2", (PA, PC), 9.0), mk("0x3", (PB, PA), None), mk("0x4", (PB, PB), 1.5)], hooked)
-    assert st == {"hooked_pools_known": 1, "incumbent_txs": 3, "gross_usd_sum": 4.0, "gross_usd_null_count": 1, "incumbent_txs_total": 4}
+    base = {k: st[k] for k in ("hooked_pools_known", "incumbent_txs", "gross_usd_sum", "gross_usd_null_count", "incumbent_txs_total")}
+    assert base == {"hooked_pools_known": 1, "incumbent_txs": 3, "gross_usd_sum": 4.0, "gross_usd_null_count": 1, "incumbent_txs_total": 4}
+    assert st["by_status"]["UNKNOWN"]["count"] == 3 and st["confirmed_txs"] == 0 and st["confirmed_gross_usd_sum"] == 0
 
 
 # ---------------- r3h: receipt net-flow validation ----------------
@@ -437,9 +439,9 @@ T6 = "0x" + "66" * 20          # a 6-decimals cycle token (USDC-like)
 RECIP = "0x" + "9b" * 20
 
 
-def vinc(cycle=X, recipient=None):
+def vinc(cycle=X, recipient=None, raw=1_000_000):
     return IncumbentTx(tx_hash="0xv", block_number=1, transaction_index=0, invoker_from=FROM_, invoker_to=TO_, swap_count=2,
-                       pools=[PA, PB], tokens=[cycle, Y], cycle_token=cycle, raw_profit=1, gross_profit_usd=1.0,
+                       pools=[PA, PB], tokens=[cycle, Y], cycle_token=cycle, raw_profit=raw, gross_profit_usd=1.0,
                        gross_profit_info={}, last_recipient=recipient)
 
 

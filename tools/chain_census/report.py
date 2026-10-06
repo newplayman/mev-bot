@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tools.chain_census.attribution import ALL_STATUSES, CONFIRMED_STATUSES  # noqa: E402
 from tools.chain_census.episodes import (  # noqa: E402
     LIVE_PATH_WINDOW_MISSING, WINDOW_CAUSES, build_episodes, build_topic_index, coverage_gaps, iter_decisions,
     build_block_times, build_episodes_anypos, load_episodes, load_exclude_pools, parse_float)
@@ -416,11 +417,11 @@ def attribution_section(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]
     def _usd(t):
         gp = t.get("incumbent_gross_profit")
         return gp.get("usd") if gp else None
-    conf = [t for t in taken if t.get("incumbent_validation") == "CONFIRMED"]
+    conf = [t for t in taken if t.get("incumbent_validation") in CONFIRMED_STATUSES]
     profit_usd = sum(_usd(t) for t in conf if _usd(t) is not None)           # headline: receipt-CONFIRMED only
     null_usd = sum(1 for t in conf if _usd(t) is None)
     by_val = {}
-    for st in ("CONFIRMED", "AMBIGUOUS", "UNCONFIRMED", "UNKNOWN"):
+    for st in ALL_STATUSES:
         grp = [t for t in taken if (t.get("incumbent_validation") or "UNKNOWN") == st]
         by_val[st] = {"count": len(grp), "gross_usd_sum": sum(_usd(t) for t in grp if _usd(t) is not None)}
     raw_by_token: Dict[str, int] = defaultdict(int)
@@ -450,8 +451,9 @@ def attribution_section(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]
     out["conclusion"] = (
         f"{tag}{len(eps)} 个 episode 中 {len(taken)} 个被对手吃掉；lag 块数 p50={_f(out['lag_blocks_p50'])} "
         f"p90={_f(out['lag_blocks_p90'])}，lag=1 占比 {('%.1f%%' % (lag1 * 100)) if lag1 is not None else 'n/a'}；"
-        f"对手毛利(仅回执净流 CONFIRMED，{len(conf)} 笔) USD 合计 {profit_usd:.6g}（另 {null_usd} 笔因缺 decimals/价格为 null；"
-        f"AMBIGUOUS {by_val['AMBIGUOUS']['count']}、UNCONFIRMED {by_val['UNCONFIRMED']['count']}、UNKNOWN {by_val['UNKNOWN']['count']} 笔不计入）。"
+        f"对手毛利(仅回执净流 CONFIRMED+CONFIRMED_SINK，{len(conf)} 笔) USD 合计 {profit_usd:.6g}（另 {null_usd} 笔因缺 decimals/价格为 null；"
+        f"AMBIGUOUS {by_val['AMBIGUOUS']['count']}、UNCONFIRMED {by_val['UNCONFIRMED']['count']}、UNKNOWN_NATIVE {by_val['UNKNOWN_NATIVE']['count']}、"
+        f"UNKNOWN {by_val['UNKNOWN']['count']} 笔不计入）。"
     )
     return out
 
@@ -693,7 +695,7 @@ def actual_vs_theoretical(eps: List[Dict[str, Any]], attr: Optional[Dict[str, An
         ac = [r["actual_usd"] for r in rs if r["actual_usd"] is not None]
         return {"matched": len(rs), "theoretical_sum": sum(th), "theoretical_median": compute_linear_percentile(th, 50),
                 "actual_n": len(ac), "actual_sum": sum(ac), "actual_median": compute_linear_percentile(ac, 50)}
-    conf = [r for r in rows if r["validation"] == "CONFIRMED"]
+    conf = [r for r in rows if r["validation"] in CONFIRMED_STATUSES]
     return {"available": True, "rows": rows[:200], "confirmed_only": tot(conf),
             "all_matched_unvalidated": dict(tot(rows), label="含 AMBIGUOUS/UNCONFIRMED/UNKNOWN，仅供对照，不是头条"),
             "by_validation": dict(Counter(r["validation"] for r in rows))}
