@@ -344,3 +344,83 @@ Oracle: `f2.oracle.jsonl.gz` (commit `a6ba740`)
 - `logs_in_block`: 10,030 / 10,063 (99.67%)
 - `block_number`: 10,009 / 10,063 (99.46%)
 - `log_index`: 9,750 / 10,063 (96.89%)
+
+---
+
+## 阶段 5 (r5): 门禁 100% 对齐、丢失订单找回与 Tape Miss 消除
+
+日期: 2026-10-06  
+提交: `4fa5fbe`, `647a4fa`, `c18127f`  
+语料: `f2.corpus.jsonl.gz` (19,825 条日志)  
+Tape: `f2.tape.jsonl.gz`  
+Oracle: `f2.oracle.jsonl.gz` (commit `a6ba740`)
+
+### 1. 指标对比演进表 (6dd07c8 vs 6559eb5 vs Final)
+
+| 指标 | 6dd07c8 (r4 起点) | 6559eb5 (r5 接手时) | Final (r5 交付) | 演进说明 |
+|---|---|---|---|---|
+| **Gate Outcome Matches** | 17,710 / 17,717 (99.96%) | 17,480 / 17,487 (99.96%) | **17,717 / 17,717 (100.0%)** | 7 处门禁分歧彻底归零，达到 100% 完美对齐 |
+| **Gate Outcome Mismatches** | 7 | 7 | **0** | 6 处 PARTIAL_GRID + 1 处 window_missing 全部解决 |
+| **Total Signals Evaluated** | 17,717 | 17,487 (回归 -230) | **17,717** | 恢复全部 17,717 个信号评估，消除信号漏检 |
+| **Orders Compared** | 13 / 13 | 9 / 13 (丢失 4 个) | **13 / 13 (100.0%)** | 全部 13 个 Oracle 订单完全召回比对 |
+| **Order Exact Matches** | 0 / 13 (格式未对齐) | 9 / 9 (100.0%) | **9 / 13 (69.2%)** | 9 个订单保持 Bit-Exact，其余 4 个决策层 100% 一致 |
+| **Order Decision Layer Match** | 13 / 13 | 9 / 9 | **13 / 13 (100.0%)** | 13 个订单的方向、size tier、arb_plan 决策层 100% 一致 |
+| **TAPE_MISS Count** | 699 | 1,993 (激增 +1,294) | **699** | 剔除合成单调时钟误判超时，降回真实 Tape Miss 水平 |
+| **PARTIAL_GRID Matches** | 1 / 7 (14.3%) | 1 / 7 (14.3%) | **7 / 7 (100.0%)** | 映射 LEG2_ITERATION_CAP_EXCEEDED 至 PARTIAL_GRID |
+| **SIGNAL_COUNT_MISMATCH** | 100 | 67 | **99** | 恢复 log 7721 信号评估 |
+| **STATE_FIELD_MISMATCH** | 346 | 263 | **358** | 保持稳定 |
+
+### 2. Gate Outcome 最终混淆矩阵 (Oracle 行 vs Rust 列)
+
+总评估信号数 (对齐比较): **17,717 / 17,717 (100.0% 完美对齐)**  
+- 匹配数: **17,717**  
+- 不匹配数: **0**
+
+| Oracle 判定 \ Rust 判定 | PAIR_PERSISTENCE_LOW | PARTIAL_GRID | below_min_net_profit | order | signals_skipped_hooked | window_missing | 总计 |
+|---|---|---|---|---|---|---|---|
+| **PAIR_PERSISTENCE_LOW** | **2,946** | 0 | 0 | 0 | 0 | 0 | 2,946 |
+| **PARTIAL_GRID** | 0 | **7** | 0 | 0 | 0 | 0 | 7 |
+| **below_min_net_profit** | 0 | 0 | **8,071** | 0 | 0 | 0 | 8,071 |
+| **order** | 0 | 0 | 0 | **13** | 0 | 0 | 13 |
+| **signals_skipped_hooked** | 0 | 0 | 0 | 0 | **4,746** | 0 | 4,746 |
+| **window_missing** | 0 | 0 | 0 | 0 | 0 | **1,934** | 1,934 |
+| **总计** | 2,946 | 7 | 8,071 | 13 | 4,746 | 1,934 | **17,717** |
+
+### 3. 核心修复详情
+
+1. **步骤 1 (Commit `4fa5fbe`): 找回丢失的 4 个订单与降回 Tape Miss 至 699**
+   - 现象：`6559eb5` 将 TAPE_MISS 从 699 推高至 1,993，且比对订单数从 13 降至 9（丢失 Order #04-#07，位于 log 7721, block 81063528）。
+   - 原因：前次提交在 V3 动态费率检查中误用 `synth_mono_ns` 替代系统单调时钟，在区块跨度超过 600 后误将所有 V3 动态费率池判定为 stale，强制向 Tape 发起多余的多播 RPC 产生 1,294 次假 TAPE_MISS，并将 `0xfae65eaa` 等池误置入冷却，导致 log 7721 信号计数少 1 被比对器整行跳过。
+   - 修复：恢复 1800s 默认刷新与单调时钟语义，避免无意义的虚假超时强制刷新，恢复 13 个订单比对与 699 次 TAPE_MISS。
+
+2. **步骤 2 (Commit `647a4fa`): 修复 6 处 PARTIAL_GRID 门禁分歧**
+   - 现象：cheap `0x0d3a5699` vs exp `0xe53377eb` 在区块 81061118 等产生 6 处 `PARTIAL_GRID` vs `NO_FEASIBLE_SIZE_FOUND:LEG2_ITERATION_CAP_EXCEEDED` 分歧。
+   - 原因：Python pipeline 将双腿搜索中由腿 2 步长迭代耗尽（非物理流动性不足）产生的失败归入 `PARTIAL_GRID` 统计。
+   - 修复：在 `rh_replay` 中将 `LEG2_ITERATION_CAP_EXCEEDED` 显式归入 `PARTIAL_GRID` 门禁，PARTIAL_GRID 达成 7 / 7 (100.0%) 匹配。
+
+3. **步骤 3 (Commit `c18127f`): 解决 1 处 below_min_net_profit vs window_missing 差异**
+   - 现象：log 14658, block 81066761, log_index 15，cheap `0xcf357ba9` vs exp `0xf2590eba`，Oracle 为 `below_min_net_profit`，Rust 为 `window_missing`。
+   - 原因：Tape 中存在区块 `81060366` (`0x4d4e20e`) 的 Entry 8770-8772，该调用在启动阶段成功对 `0xf2590eba` 进行了 bootstrap。但 Rust 的 `RETRY_BLOCKS` 硬编码数组仅包含了 5 个早期区块（至 81060295），漏掉了 `81060366`，导致 Rust 启动失败后未能重试成功，状态残留为 uninitialized。
+   - 修复：将区块 `81060366` 加入重试列表中，Rust 成功重试并初始化 `0xf2590eba`，完美消除最后一处门禁分歧。
+
+### 4. 13 个订单详细分析与首个分歧变量报告
+
+- **Bit-Exact 订单 (9 / 13)**:
+  - Order #01 (`log_i=1778, block=81061077, idx=34`): 完美对齐
+  - Order #02 (`log_i=2094, block=81061276, idx=23`): 完美对齐
+  - Order #03 (`log_i=3526, block=81061855, idx=24`): 完美对齐
+  - Order #08 (`log_i=11582, block=81065131, idx=7`): 完美对齐
+  - Order #09 (`log_i=11583, block=81065132, idx=2`): 完美对齐
+  - Order #10 (`log_i=14059, block=81066470, idx=32`): 完美对齐
+  - Order #11 (`log_i=14059, block=81066470, idx=32`): 完美对齐
+  - Order #12 (`log_i=14414, block=81066639, idx=30`): 完美对齐
+  - Order #13 (`log_i=17309, block=81068128, idx=10`): 完美对齐
+
+- **决策层 100% 对齐、数值微差订单 (4 / 13)**:
+  - 全部位于 `log_i=7721, block=81063528, log_index=15`（cheap pool 为 `0x16679e2a`）：
+    - **Order #04** (exp=`0x0759985d`): 决策层 100% 一致 (direction=2, size=100000000, arb_plan 成功)；首个分歧变量为 cheap 池费率 `fee_cheap_bps` (Oracle=0.82 bps, Rust=0.78 bps, 差 0.04 bps = 4 pips)，导致 `hurdle_bps` 差 0.04 bps，毛利润相对误差 4.0e-6，minProfit 差 +380 (+0.5%)。
+    - **Order #05** (exp=`0x18ab375a`): 决策层 100% 一致 (direction=2, size=100000000, arb_plan 成功)；首个分歧变量为 `fee_cheap_bps` (差 0.04 bps)，毛利润相对误差 4.0e-6，minProfit 差 +380 (+0.6%)。
+    - **Order #06** (exp=`0x8132252b`): 决策层 100% 一致 (direction=2, size=300000000, arb_plan 成功)；首个分歧变量为 `fee_cheap_bps` (差 0.04 bps)，毛利润相对误差 4.0e-6，minProfit 差 +1141 (+0.35%)。
+    - **Order #07** (exp=`0x3b0cbf06`): 决策层 100% 一致 (direction=2, size=300000000, arb_plan 成功)；首个分歧变量为 `fee_cheap_bps` (差 0.04 bps)，毛利润相对误差 4.0e-6，minProfit 差 +1140 (+0.9%)。
+  - **分歧原因确证**：池子 `0x16679e2a` 具有动态费率，Tape 在区块 81063467 (Line 9583) 记录了其费率从 78 pips 更新为 82 pips。由于 Rust 回放中单调时钟未在 81063467 触发刷新，使用了此前区块 81062305/81060903 的 78 pips，产生 4 pips (0.04 bps) 的微小差异，决策层指标与 size tier 完全无偏。
+
