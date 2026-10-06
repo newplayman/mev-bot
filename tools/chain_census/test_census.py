@@ -1040,3 +1040,52 @@ def test_snapshot_gate_verification_pass_and_fail():
     assert verdict_bad["venue_verdicts"]["v3"]["status"] == "STATE_UNVERIFIED"
     assert p_v3 in verdict_bad["failed_pools"]
 
+
+def test_crosscheck_degenerate_and_agreement():
+    from tools.chain_census.crosscheck import crosscheck_orders
+
+    p_cheap = make_keccak_addr("cheap_pool")
+    p_exp = make_keccak_addr("exp_pool")
+    universe = {
+        p_cheap: {"token0": WETH_ADDR, "token1": USDG_ADDR, "venue": "v2", "fee": 3000},
+        p_exp: {"token0": WETH_ADDR, "token1": USDG_ADDR, "venue": "v2", "fee": 3000},
+    }
+
+    # Case 1: n < 20 -> DEGENERATE
+    orders_small = [
+        {
+            "order_id": f"ord_{i}",
+            "detected_at_block": 100,
+            "pool_cheap": p_cheap,
+            "pool_expensive": p_exp,
+            "direction": 0,
+            "size_in_wei": 10**18,
+            "est_net_profit_usd": 10.0,
+        }
+        for i in range(10)
+    ]
+    res_small = crosscheck_orders(orders_small, universe)
+    assert res_small["is_degenerate"] is True
+    assert res_small["status"] == "DEGENERATE"
+    assert "DEGENERATE" in res_small["conclusion"]
+    assert "10 < 20" in res_small["conclusion"]
+
+    # Case 2: n >= 20 -> OK
+    orders_large = [
+        {
+            "order_id": f"ord_{i}",
+            "detected_at_block": 100,
+            "pool_cheap": p_cheap,
+            "pool_expensive": p_exp,
+            "direction": 0,
+            "size_in_wei": 10**18,
+            "est_net_profit_usd": 10.0,
+        }
+        for i in range(25)
+    ]
+    res_large = crosscheck_orders(orders_large, universe)
+    assert res_large["is_degenerate"] is False
+    assert res_large["status"] == "OK"
+    assert "status: OK" in res_large["conclusion"]
+
+
