@@ -147,7 +147,10 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
                     if et==MINT and len(ets)>2: pool_events.append((int(e.get("logIndex","0x0"),16),"add","0x"+str(ets[2])[-40:].lower()))
                     elif et==BURN and len(ets)>1: pool_events.append((int(e.get("logIndex","0x0"),16),"remove","0x"+str(ets[1])[-40:].lower()))
                     elif et==MODIFY and len(ets)>2:
-                        raw=int(str(e.get("data") or "0x0"),16)&((1<<256)-1); delta=raw-(1<<256) if raw&(1<<255) else raw
+                        # ABI data is tickLower, tickUpper, liquidityDelta, salt; decode the signed third word.
+                        data=str(e.get("data") or "0x0").removeprefix("0x")
+                        raw=int(data[128:192],16)&((1<<256)-1) if len(data)>=192 else 0
+                        delta=raw-(1<<256) if raw&(1<<255) else raw
                         pool_events.append((int(e.get("logIndex","0x0"),16),"add" if delta>0 else "remove","0x"+str(ets[2])[-40:].lower()))
                 if pool_events and own:
                     sidx=own[1]

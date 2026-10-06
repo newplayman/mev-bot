@@ -146,3 +146,106 @@ def test_multiple_transfer_logs_sum_for_receipt_net(tmp_path):
     tok="0x"+"2"*40; wallet="0x"+"1"*40
     row=_classify_one(tmp_path,[_transfer(tok,wallet,2_000_000,1),_transfer(tok,wallet,3_000_000,2)])
     assert row["net_usd"]==8.0  # three ABI Transfer logs, each positive amount is summed
+
+
+def _run_rows(tmp_path, metas, pools, *, big_swap_usd=10_000):
+    shards=tmp_path/"strategy_shards"; shards.mkdir(exist_ok=True)
+    meta=tmp_path/"strategy_txmeta.jsonl"
+    meta.write_text("".join(json.dumps(x)+"\n" for x in metas))
+    token="0x"+"2"*40
+    decimals=tmp_path/"strategy_decimals.json"; decimals.write_text(json.dumps({token:6}))
+    prices=tmp_path/"strategy_prices.json"; prices.write_text(json.dumps({token:1}))
+    registry=tmp_path/"strategy_registry.json"; registry.write_text(json.dumps({"pools":pools}))
+    return classify(shards,meta,decimals,prices,big_swap_usd=big_swap_usd,registry_path=registry)["transactions"]
+
+
+def _swap_for(tx, pool, li, *, reverse=False, block=10):
+    # V3 Swap ABI: indexed sender/recipient, then signed amount0/amount1 and four static words.
+    a0,a1=(-1,1) if reverse else (1,-1)
+    return {"address":pool,"topics":[attr.TOPIC_V3_SWAP,_topic_addr("0x"+"3"*40),_topic_addr("0x"+"3"*40)],
+            "data":"0x"+"".join(_word(x) for x in (a0,a1,1<<96,1000,0,3000)),
+            "transactionHash":tx,"blockNumber":hex(block),"logIndex":hex(li)}
+
+
+def _profitable_meta(tx, wallet, logs, *, block=10, ti=0):
+    token="0x"+"2"*40
+    return {"hash":tx,"from":wallet,"to":"0x"+"4"*40,"blockNumber":block,"transactionIndex":ti,
+            "gasUsed":0,"value":0,"logs":[_transfer(token,wallet,3_000_000,90),*logs]}
+
+
+def test_sandwich_same_beneficiary_and_opposite_legs_positive_and_near_miss(tmp_path):
+    pool="0x"+"5"*40; wallet="0x"+"1"*40; victim="0x"+"8"*40; other="0x"+"9"*40
+    a="0x"+"a"*64; v="0x"+"b"*64; z="0x"+"c"*64
+    metas=[_profitable_meta(a,wallet,[_swap_for(a,pool,1)],ti=0),
+           {"hash":v,"from":victim,"to":"0x"+"4"*40,"blockNumber":10,"transactionIndex":1,"logs":[_swap_for(v,pool,2,reverse=True)]},
+           {"hash":z,"from":wallet,"to":"0x"+"4"*40,"blockNumber":10,"transactionIndex":2,"logs":[_swap_for(z,pool,3,reverse=True)]}]
+    result=_run_rows(tmp_path,metas,{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}})
+    assert result[0]["category"]=="SANDWICH"
+    assert result[0]["net_usd"]==3.0  # 3 tokens * $1/token, zero gas = $3 realized net
+    metas[-1]["from"]=other
+    result=_run_rows(tmp_path,metas,{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}})
+    assert result[0]["category"]!="SANDWICH"
+
+
+def _v4_modify(pool_id, manager, sender, delta, li, tx):
+    # V4 ModifyLiquidity: indexed poolId/sender; data=(int24,int24,int256,bytes32).
+    return {"address":manager,"topics":[__import__("tools.chain_census.profit_census",fromlist=["MODIFY"]).MODIFY,pool_id,_topic_addr(sender)],
+            "data":"0x"+"".join(_word(x) for x in (-60,60,delta,0)),"transactionHash":tx,"blockNumber":"0xa","logIndex":hex(li)}
+
+
+def _v4_swap_for(pool_id, sender, tx, li):
+    # V4 Swap: indexed poolId/sender; data=(int128,int128,uint160,uint128,int24,uint24).
+    return {"address":"0x"+"6"*40,"topics":[attr.TOPIC_V4_SWAP,pool_id,_topic_addr(sender)],
+            "data":"0x"+"".join(_word(x) for x in (-1,1,1<<96,1000,0,3000)),"transactionHash":tx,"blockNumber":"0xa","logIndex":hex(li)}
+
+
+def test_v4_jit_signed_modify_liquidity_positive_and_near_miss(tmp_path):
+    pool="0x"+"5"*64; manager="0x"+"6"*40; wallet="0x"+"1"*40; other="0x"+"7"*40; tx="0x"+"d"*64
+    logs=[_v4_modify(pool,manager,wallet,100,1,tx),_v4_swap_for(pool,wallet,tx,2),_v4_modify(pool,manager,wallet,-100,3,tx)]
+    row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,logs)],{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"8"*40}})[0]
+    assert row["category"]=="JIT" and row["net_usd"]==3.0  # 3 received tokens at $1, less zero gas
+    logs=[_v4_modify(pool,manager,wallet,-100,1,tx),_v4_swap_for(pool,wallet,tx,2),_v4_modify(pool,manager,wallet,100,3,tx)]
+    row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,logs)],{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"8"*40}})[0]
+    assert row["category"]!="JIT"  # negative delta removes; positive delta adds
+
+
+def test_backrun_large_prior_swap_positive_and_near_miss(tmp_path):
+    pool="0x"+"5"*40; wallet="0x"+"1"*40; prior="0x"+"e"*64; own="0x"+"f"*64
+    prior_log=_swap_for(prior,pool,1)
+    # Make the input exactly $10 at 6 decimals; threshold is inclusive.
+    prior_log["data"]="0x"+"".join(_word(x) for x in (10_000_000,-1,1<<96,1000,0,3000))
+    own_log=_swap_for(own,pool,2,reverse=True)
+    metas=[{"hash":prior,"from":"0x"+"8"*40,"blockNumber":10,"transactionIndex":0,"logs":[prior_log]},
+           _profitable_meta(own,wallet,[own_log],ti=1)]
+    rows=_run_rows(tmp_path,metas,{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}},big_swap_usd=10)
+    assert rows[1]["category"]=="BACKRUN" and rows[1]["net_usd"]==3.0  # $3 receipt net after zero gas
+    prior_log["data"]="0x"+"".join(_word(x) for x in (9_999_999,-1,1<<96,1000,0,3000))
+    rows=_run_rows(tmp_path,metas,{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}},big_swap_usd=10)
+    assert rows[1]["category"]!="BACKRUN"
+
+
+def test_liquidation_signature_positive_and_wrong_signature_near_miss(tmp_path):
+    from tools.chain_census.profit_census import LIQUIDATION
+    tx="0x"+"1"*64; wallet="0x"+"2"*40; token="0x"+"2"*40
+    sig=next(iter(LIQUIDATION))
+    event={"address":"0x"+"3"*40,"topics":[sig],"data":"0x"+"00"*32,"transactionHash":tx,"blockNumber":"0x1","logIndex":"0x1"}
+    row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,[event])],{})[0]
+    assert row["category"]=="LIQUIDATION" and row["net_usd"]==3.0  # 3 tokens at $1, zero gas
+    event["topics"]=["0x"+"0"*64]
+    row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,[event])],{})[0]
+    assert row["category"]!="LIQUIDATION"
+
+
+def test_cyclic_attribution_positive_and_broken_cycle_near_miss(tmp_path):
+    x="0x"+"2"*40; y="0x"+"7"*40; p0="0x"+"5"*40; p1="0x"+"6"*40
+    wallet="0x"+"1"*40; tx="0x"+"a"*64
+    def v2(pool, idx, amount0_in, amount1_out):
+        return {"address":pool,"topics":[attr.TOPIC_V2_SWAP,_topic_addr(wallet),_topic_addr(wallet)],
+                "data":"0x"+"".join(_word(n) for n in (amount0_in,0,0,amount1_out)),"transactionHash":tx,"blockNumber":"0xa","logIndex":hex(idx)}
+    logs=[v2(p0,1,1_000_000,500),_v3_swap(tx,p1,2,block=10)]
+    logs[1]["data"]="0x"+"".join(_word(n) for n in (-1_500_000,500,1<<96,1000,0,3000))
+    row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,logs)],{p0:{"token0":x,"token1":y},p1:{"token0":x,"token1":y}})[0]
+    assert row["category"]=="CYCLIC" and row["net_usd"]==3.0  # receipt transfer: 3 tokens at $1, gas zero
+    logs[1]["data"]="0x"+"".join(_word(n) for n in (1, -1,1<<96,1000,0,3000))
+    row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,logs)],{p0:{"token0":x,"token1":y},p1:{"token0":x,"token1":y}})[0]
+    assert row["category"]!="CYCLIC"
