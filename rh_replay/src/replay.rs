@@ -151,7 +151,7 @@ pub fn extract_eager_retry_pools_from_tape<P: AsRef<std::path::Path>>(
 pub fn sync_request_window(
     tape_rpc: &mut Option<TapeRpc>,
     local_state_store: &mut LocalStateStore,
-    _store: &mut PoolStateStore,
+    store: &mut PoolStateStore,
     pid: &PoolId,
     meta: &PoolMeta,
     current_block: u64,
@@ -175,7 +175,7 @@ pub fn sync_request_window(
             }
         }
     }
-    if !force && !local_state_store.needs_refresh(&canon, None, None, now_mono_ns) {
+    if !force && !local_state_store.needs_refresh(&canon, None, Some(240.0), now_mono_ns) {
         return;
     }
     let tr = match tape_rpc.as_mut() {
@@ -209,7 +209,25 @@ pub fn sync_request_window(
     };
     match res {
         Ok(win) => {
-            if !win.initialized {
+            if win.initialized {
+                if let Some(st) = store.states.get_mut(pid) {
+                    if let Some(pinned) = win.pinned_block {
+                        if st.block_number <= pinned {
+                            if win.sqrt_price_x96.is_some() && win.tick.is_some() {
+                                st.sqrt_price_x96 = win.sqrt_price_x96;
+                                st.tick = win.tick;
+                                if win.liquidity.is_some() {
+                                    st.liquidity = win.liquidity;
+                                }
+                                st.block_number = pinned;
+                                st.log_index = None;
+                            } else if win.liquidity.is_some() {
+                                st.liquidity = win.liquidity;
+                            }
+                        }
+                    }
+                }
+            } else {
                 cooldowns.insert(canon, now_s + 60.0);
             }
         }
@@ -505,7 +523,7 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
     store.inherit_v2_swap_reserves = true;
 
     let mut local_state_store =
-        LocalStateStore::new(1800.0, 16, BootstrapMode::Batch, 256, true);
+        LocalStateStore::new(300.0, 16, BootstrapMode::Batch, 256, true);
 
     let mut tape_rpc = config
         .tape
@@ -1079,6 +1097,17 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
 
                                 stats.signals_detected += 1;
 
+                                let st_cheap_snap = if sig.pool_cheap == updated_state.pool {
+                                    updated_state.clone()
+                                } else {
+                                    other_state.clone()
+                                };
+                                let st_exp_snap = if sig.pool_expensive == updated_state.pool {
+                                    updated_state.clone()
+                                } else {
+                                    other_state.clone()
+                                };
+
                                 let meta_c = &watchlist.pool_meta[&sig.pool_cheap];
                                 let meta_e = &watchlist.pool_meta[&sig.pool_expensive];
 
@@ -1290,8 +1319,6 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                 }
 
                                 // Order emitted!
-                                let st_c = store.states.get(&sig.pool_cheap).unwrap();
-                                let st_e = store.states.get(&sig.pool_expensive).unwrap();
                                 let shadow_order = build_shadow_order(
                                     &sig,
                                     meta_c,
@@ -1306,8 +1333,8 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                     eff_hurdle,
                                     eff_excess,
                                     &local_state_store,
-                                    st_c,
-                                    st_e,
+                                    &st_cheap_snap,
+                                    &st_exp_snap,
                                     &watchlist,
                                     &v2_fee_table,
                                 );
