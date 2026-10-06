@@ -88,14 +88,24 @@ def test_decimals_unknown_gives_null_never_18():
 
 def test_single_swap_not_arbitrage():
     assert extract_incumbent_arbitrages(cycle_logs()[:1], META) == []
+    # degenerate pool with token0 == token1: a lone swap trivially "closes" and is profitable; still not an arb
+    meta = {PA: {"token0": X, "token1": X}}
+    assert extract_incumbent_arbitrages([v2_swap("0xs", 1, PA, 1_000, 0, 0, 5_000)], meta) == []
 
 
 def test_non_cyclic_multihop_and_mixed_ending_rejected():
     # X -> Y (PA) , Y -> Z (PC): continuous but ends in Z != X
-    logs = [v2_swap("0xm", 1, PA, 1_000_000, 0, 0, 500), v2_swap("0xm", 2, PC, 500, 0, 0, 900)]
+    logs = [v2_swap("0xm", 1, PA, 1_000_000, 0, 0, 500), v2_swap("0xm", 2, PC, 500, 0, 0, 9_000_000)]   # Z out > X in: only the closure rule rejects it
     assert extract_incumbent_arbitrages(logs, META) == []
     # discontinuous: X -> Y (PA) then X -> Y again (PB) : out Y != in X
-    logs = [v2_swap("0xd", 1, PA, 1_000_000, 0, 0, 500), v2_swap("0xd", 2, PB, 1_000_000, 0, 0, 500)]
+    logs = [v2_swap("0xd", 1, PA, 1_000_000, 0, 0, 5_000_000), v2_swap("0xd", 2, PB, 1_000_000, 0, 0, 5_000_000)]   # amounts alone look profitable
+    assert extract_incumbent_arbitrages(logs, META) == []
+
+
+def test_gap_in_middle_with_closed_ends_rejected():
+    # X->Y (PA), Z->Y (PC: a1in=Z, a0out=Y), Y->X (PB): ends close (X..X) but leg1 out Y != leg2 in Z
+    logs = [v2_swap("0xg", 1, PA, 1_000_000, 0, 0, 500), v2_swap("0xg", 2, PC, 0, 700, 400, 0),
+            v2_swap("0xg", 3, PB, 0, 400, 3_000_000, 0)]
     assert extract_incumbent_arbitrages(logs, META) == []
 
 
