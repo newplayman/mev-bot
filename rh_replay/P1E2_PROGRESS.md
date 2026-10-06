@@ -144,3 +144,33 @@ Oracle: `f2.oracle.jsonl.gz` (commit `a6ba740`)
 - `effective_excess`: 0 / 7
 - `residual_guard_status`: 0 / 7
 
+---
+
+## 阶段 2: 传递 PoolState 至 Liquidity Event 并动态更新状态 Liquidity
+
+日期: 2026-10-06  
+变更内容: `rh_replay/src/replay.rs` 中在调用 `try_apply_liquidity_event` 时，根据日志计算 `pool_id` 并传入 `&mut PoolState`，使 Mint/Burn/ModifyLiquidity 流动性事件能实时同步更新状态的 active `liquidity`。
+
+### 1. 总体统计
+
+- **Logs Total**: 19,825
+- **Logs Compared**: 19,825
+- **Applied Matches**: 19,825 / 19,825 (100.0%)
+- **Skip Reason Matches**: 8,910 / 8,910 (100.0%)
+- **Fee/Liquidity Events**: 2,072
+- **Signals Detected**: 18,959
+- **Signal Exact Matches**: 16,723 / 19,825
+- **Tape Miss Count**: 0
+
+### 2. 差异分类 (Mismatch Categories)
+
+- `STATE_FIELD_MISMATCH`: 421 (从 562 降至 421，净减少 141 处不匹配)
+- `SIGNAL_COUNT_MISMATCH`: 2,257
+- `GATE_OUTCOME_MISMATCH`: 1,305
+- `SIGNAL_FIELD_MISMATCH`: 845
+
+### 3. 字段级状态改进
+
+- `liquidity` 状态匹配数: 从 9,805 / 10,063 提升至 10,000 / 10,063 (净增加 195 处 bit-exact 匹配)
+
+

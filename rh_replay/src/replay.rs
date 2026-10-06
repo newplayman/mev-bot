@@ -488,16 +488,6 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                     let data_hex = format!("0x{}", hex::encode(&decoded_log.data));
                     let addr_hex = format_address(&decoded_log.address);
 
-                    local_state_store.try_apply_liquidity_event(
-                        &topics_hex,
-                        &data_hex,
-                        &addr_hex,
-                        Some(blk),
-                        Some(idx as i64),
-                        None,
-                        None,
-                    );
-
                     let pool_id = if decoded_log.address == V4_POOL_MANAGER_ADDRESS
                         && decoded_log.topics.len() > 1
                     {
@@ -505,6 +495,18 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                     } else {
                         PoolId::Address(decoded_log.address)
                     };
+
+                    let pool_state = store.states.get_mut(&pool_id);
+
+                    local_state_store.try_apply_liquidity_event(
+                        &topics_hex,
+                        &data_hex,
+                        &addr_hex,
+                        Some(blk),
+                        Some(idx as i64),
+                        None,
+                        pool_state,
+                    );
 
                     let prev_state = store.states.get(&pool_id);
                     compare_pool_state(
