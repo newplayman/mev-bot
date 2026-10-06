@@ -97,21 +97,46 @@ def _top(by_pool: Dict[str, List[float]], k: int = 10) -> Dict[str, Any]:
             "top3_share": (sum(v for _, v in order[:3]) / s) if order and s > 0 else None}
 
 
+def malformed_quote_rows(rows: List[Dict[str, Any]], cycle: bool = False) -> Dict[str, int]:
+    """Count malformed quoted rows independently of whether shard data is available."""
+    out = {"missing_head": 0, "missing_net_usd": 0, "missing_pool": 0}
+    for r in rows:
+        if r.get("status") != "QUOTED" or (not cycle and r.get("category") == "CONTROL"):
+            continue
+        if not isinstance(r.get("head"), int) or isinstance(r.get("head"), bool):
+            out["missing_head"] += 1
+        if not isinstance(r.get("net_usd"), (int, float)) or isinstance(r.get("net_usd"), bool):
+            out["missing_net_usd"] += 1
+        pools = r.get("pools") if cycle else (r.get("pool_cheap"), r.get("pool_expensive"))
+        if not pools or any(not p for p in pools):
+            out["missing_pool"] += 1
+    out["total"] = sum(out.values())
+    return out
+
+
+def _top_named(static_groups: Dict[Tuple[str, Tuple[int, int]], Dict[str, Any]],
+               values: Dict[Tuple[str, Tuple[int, int]], float], groups: Dict[Tuple[str, Tuple[int, int]], List[Any]]) -> List[Dict[str, Any]]:
+    by_pool: Dict[str, List[Tuple[Tuple[str, Tuple[int, int]], float]]] = defaultdict(list)
+    for key, value in values.items():
+        by_pool[key[0]].append((key, value))
+    out = []
+    for pool, items in by_pool.items():
+        reasons = sorted({static_groups[key]["reason"] for key, _ in items})
+        out.append({"pool": pool, "value_usd": max(v for _, v in items), "versions": len(items),
+                    "deciding_reason": reasons, "quote_rows": sum(len(groups[key]) for key, _ in items)})
+    return sorted(out, key=lambda x: (-x["value_usd"], x["pool"]))[:10]
+
+
 def stock_flow(rows: List[Dict[str, Any]], versions: PoolVersions, static_min_blocks: int = 600) -> Dict[str, Any]:
     """rows: QUOTED non-control quote rows.  Only rows with net_usd > 0 matter."""
     cand = [r for r in rows if r.get("status") == "QUOTED" and r.get("category") != "CONTROL"]
-    malformed = {"missing_head": 0, "missing_net_usd": 0, "missing_pool": 0}
+    malformed = malformed_quote_rows(cand)
     pos = []
     for r in cand:                                     # no silent drops: malformed rows are counted and flagged
-        if not isinstance(r.get("head"), int) or isinstance(r.get("head"), bool):
-            malformed["missing_head"] += 1
-        elif not isinstance(r.get("net_usd"), (int, float)) or isinstance(r.get("net_usd"), bool):
-            malformed["missing_net_usd"] += 1
-        elif not r.get("pool_cheap") or not r.get("pool_expensive"):
-            malformed["missing_pool"] += 1
-        elif r["net_usd"] > 0:
+        if (isinstance(r.get("head"), int) and not isinstance(r.get("head"), bool)
+                and isinstance(r.get("net_usd"), (int, float)) and not isinstance(r.get("net_usd"), bool)
+                and r.get("pool_cheap") and r.get("pool_expensive") and r["net_usd"] > 0):
             pos.append(r)
-    malformed["total"] = sum(malformed.values())
     uncovered = [r for r in pos if not versions.covers(r["head"])]
     pos = [r for r in pos if versions.covers(r["head"])]
     # annotate: versions, deciding pool
@@ -154,11 +179,7 @@ def stock_flow(rows: List[Dict[str, Any]], versions: PoolVersions, static_min_bl
     def part(reason: str) -> Dict[str, Any]:
         gs = [g for g, i in static_groups.items() if i["reason"] == reason]
         return {"pools": len({g[0] for g in gs}), "groups": len(gs), "value_usd": sum(stock_vals[g] for g in gs)}
-    named = sorted(static_groups, key=lambda g: (-stock_vals[g], g[0], g[1]))[:10]
-    top_named = [{"pool": g[0], "deciding_reason": static_groups[g]["reason"],
-                  "version": PRE_WINDOW if g[1] == _PRE else {"block": g[1][0], "logIndex": g[1][1]},
-                  "span_blocks": static_groups[g]["span_blocks"], "quote_rows": len(groups[g]), "value_usd": stock_vals[g]}
-                 for g in named]
+    top_named = _top_named(static_groups, stock_vals, groups)
     return {"available": True, "static_min_blocks": static_min_blocks, "malformed_rows": malformed,
             "caveat": "deciding 池取状态版本较旧者，流量可能偏低",
             "deciding_pool_rule": "状态版本较旧（较久未动）的那个池；平手取 cheap。近似：行内无价格偏离量",
@@ -170,3 +191,63 @@ def stock_flow(rows: List[Dict[str, Any]], versions: PoolVersions, static_min_bl
                       "stock_only_because_no_touching_log": part("NEVER_TOUCHED_IN_WINDOW"),
                       "stock_by_span": part("SPAN_GE_STATIC_MIN_BLOCKS"), "top_pools_named": top_named,
                       "label": "STATIC_INVENTORY 存量：一次性价值（取最大），不计入流量；理论值"}}
+
+
+def stock_flow_cycles(rows: List[Dict[str, Any]], versions: PoolVersions, static_min_blocks: int = 600) -> Dict[str, Any]:
+    """Stock vs flow for 3-pool cycles (tri_scanner rows with `pools`, `tokens`, `head`, `net_usd`).  Same rules as
+    stock_flow: a positive cycle is counted ONCE per ((pool, version) x 3, token order) with value = max over its quotes;
+    the DECIDING pool is the one of the three with the OLDEST state version (ties -> the earliest leg); a deciding
+    (pool, version) whose positive quotes span >= static_min_blocks heads, or whose pool never appears in the window logs,
+    is STATIC_INVENTORY (stock, one-time value = max per (pool, version)), never in the flow.  `flow_items_detail` holds
+    the deduped flow items (value, deciding pool, venue_combo, hooked_legs, tokens) for report breakdowns."""
+    pos = [r for r in rows if r.get("status") == "QUOTED" and r.get("net_usd") is not None and r["net_usd"] > 0
+           and isinstance(r.get("head"), int) and len(r.get("pools") or []) == 3]
+    uncovered = [r for r in pos if not versions.covers(r["head"])]
+    pos = [r for r in pos if versions.covers(r["head"])]
+    ann = []
+    for r in pos:
+        pools = [p.lower() for p in r["pools"]]
+        vers = [versions.version_at(p, r["head"]) for p in pools]
+        i = min(range(3), key=lambda k: (vers[k], k))      # oldest version; tie -> earliest leg
+        ann.append({"r": r, "key": (tuple(zip(pools, vers)), tuple(r.get("tokens") or ())), "d": pools[i], "vd": vers[i]})
+    groups: Dict[Tuple[str, Tuple[int, int]], List[Dict[str, Any]]] = defaultdict(list)
+    for a in ann:
+        groups[(a["d"], a["vd"])].append(a)
+    static_groups = {}
+    for gk, items in groups.items():
+        heads = [a["r"]["head"] for a in items]
+        span = max(heads) - min(heads)
+        never = not versions.has_touch(gk[0])
+        if never or span >= static_min_blocks:
+            static_groups[gk] = {"span_blocks": span, "never_touched_in_window": never}
+    stock_vals = {gk: max(a["r"]["net_usd"] for a in groups[gk]) for gk in static_groups}
+    flow_items: Dict[Tuple, Dict[str, Any]] = {}
+    for a in ann:
+        if (a["d"], a["vd"]) in static_groups:
+            continue
+        cur = flow_items.get(a["key"])
+        v = a["r"]["net_usd"]
+        if cur is None or v > cur["value"]:
+            flow_items[a["key"]] = {"value": v, "deciding_pool": a["d"], "row": a["r"]}
+    flow_by_pool: Dict[str, List[float]] = defaultdict(list)
+    for it in flow_items.values():
+        flow_by_pool[it["deciding_pool"]].append(it["value"])
+    stock_by_pool: Dict[str, List[float]] = defaultdict(list)
+    for (p, _v), v in stock_vals.items():
+        stock_by_pool[p].append(v)
+    detail = [{"value": it["value"], "deciding_pool": it["deciding_pool"], "venue_combo": it["row"].get("venue_combo"),
+               "hooked_legs": it["row"].get("hooked_legs"), "tokens": it["row"].get("tokens"), "pools": it["row"]["pools"]}
+              for it in flow_items.values()]
+    tri_static = {g: {**v, "reason": "NEVER_TOUCHED_IN_WINDOW" if not versions.has_touch(g[0]) else "SPAN_GE_STATIC_MIN_BLOCKS"}
+                  for g, v in static_groups.items()}
+    tri_groups = {g: [a for a in ann if (a["d"], a["vd"]) == g] for g in static_groups}
+    return {"available": True, "static_min_blocks": static_min_blocks,
+            "deciding_pool_rule": "三池中状态版本最旧（最久未动）者；平手取靠前的腿。近似：行内无价格偏离量",
+            "positive_quote_rows": len(pos) + len(uncovered), "uncovered_by_shards_rows": len(uncovered),
+            "flow": {**_val([it["value"] for it in flow_items.values()]), **_top(flow_by_pool),
+                     "label": "流量：按 (三池版本, 币序) 去重，取最大值；理论值"},
+            "stock": {**_val(list(stock_vals.values())), **_top(stock_by_pool),
+                      "static_quote_rows": sum(len(groups[g]) for g in static_groups), "static_groups": len(static_groups),
+                      "top_pools_named": _top_named(tri_static, stock_vals, tri_groups),
+                      "label": "STATIC_INVENTORY 存量：一次性价值（取最大），不计入流量；理论值"},
+            "flow_items_detail": detail}

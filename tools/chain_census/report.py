@@ -911,7 +911,13 @@ def _val_stats(vals: List[float]) -> Dict[str, Any]:
 def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any]], versions: Any = None,
                            static_min_blocks: int = 600) -> Dict[str, Any]:
     """Section "链上精确报价（旁路）": all amounts THEORETICAL (eth_call round trip, not extrapolated)."""
-    quoted = [r for r in rows if r.get("status") == "QUOTED"]
+    from tools.chain_census.onchain_stock_flow import malformed_quote_rows
+    malformed = malformed_quote_rows(rows)
+    quoted = [r for r in rows if r.get("status") == "QUOTED" and
+              (r.get("category") == CONTROL_NAME or
+               (isinstance(r.get("head"), int) and not isinstance(r.get("head"), bool)
+                and isinstance(r.get("net_usd"), (int, float)) and not isinstance(r.get("net_usd"), bool)
+                and r.get("pool_cheap") and r.get("pool_expensive")))]
     cats: Dict[str, Any] = {}
     names = sorted({r.get("category") for r in rows if r.get("category")} |
                    set(((stats or {}).get("by_category") or {}).keys()))
@@ -953,7 +959,7 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
         rels.append(abs(q - e) / max(abs(e), 1))
         agree += 1 if ((q > 0) == (e > 0)) else 0
     rate = (agree / n_cmp) if n_cmp else None
-    flags = []
+    flags = ["ONCHAIN_ROWS_MALFORMED"] if malformed["total"] else []
     if rate is not None and rate < ONCHAIN_AGREE_MIN:
         flags.append("ONCHAIN_QUOTER_DISAGREES")
     cons = {"n_compared": n_cmp, "degenerate": n_cmp < DEGENERATE_N, "sign_agreement": rate,
@@ -967,17 +973,18 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
                                  "next_block_known": len(known_all),
                                  "next_block_still_positive_share": (sum(1 for r in known_all if r["still_positive_next_block"]) / len(known_all)) if known_all else None},
            "control_consistency": cons, "hook_revert": hook_sec, "stats": stats,
+           "malformed_rows": malformed,
            "caveat": "全部为理论值（eth_call 精确往返，hook 在 eth_call 内真实执行；hook 额外 gas 未建模时净利偏高）；"
                      "块末仍开=下一块重报同 size 的近似；仅采集窗口内，不外推；deciding 池取状态版本较旧者，流量可能偏低。"}
     if versions is not None:
         from tools.chain_census.onchain_stock_flow import stock_flow
         sec["stock_flow"] = stock_flow([r for r in quoted], versions, static_min_blocks)
-        if sec["stock_flow"]["malformed_rows"]["total"] > 0:
-            flags.append("ONCHAIN_ROWS_MALFORMED")        # rows without head / net_usd / pools: counted, never silently dropped
-            sec["flags"] = flags
-            sec["degraded"] = True
     else:
         sec["stock_flow"] = {"available": False, "reason": "NO_SHARDS（未给 --shards-dir，无法按池状态版本区分存量/流量）"}
+        flags.append("SHARDS_MISSING")
+    sec["malformed_rows"] = malformed
+    sec["flags"] = flags
+    sec["degraded"] = bool(flags)
     prefix = f"[降级: {', '.join(flags)}] " if flags else ""
     tot = sec["non_control_total"]
     sec["conclusion"] = (
@@ -994,6 +1001,78 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
     return sec
 
 
+def tri_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any]], versions: Any = None,
+                       static_min_blocks: int = 600, gap_waterfall_sec: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Section "三角环路（链上精确报价）": tri_scanner rows, all amounts THEORETICAL (one eth_call per cycle, all sizes)."""
+    quoted = [r for r in rows if r.get("status") == "QUOTED"]
+    pos_g = [r for r in quoted if r.get("gross_usd") is not None and r["gross_usd"] > 0]
+    pos_n = [r for r in quoted if r.get("net_usd") is not None and r["net_usd"] > 0]
+    known = [r for r in pos_g if r.get("still_positive_next_block") is not None]
+    sc = Counter(r.get("status") for r in rows)
+    hr = Counter()
+    for r in rows:
+        rv = r.get("revert")
+        inner = rv.get("inner") if isinstance(rv, dict) else None
+        if isinstance(inner, dict) and inner.get("status") == "HOOK_REVERT":
+            hr[inner.get("hook_address")] += 1
+    sec: Dict[str, Any] = {
+        "available": True, "rows": len(rows), "status_counts": dict(sc), "quoted": len(quoted),
+        "positive_gross": len(pos_g), "positive_net": len(pos_n),
+        "next_block_known": len(known),
+        "next_block_still_positive_share": (sum(1 for r in known if r["still_positive_next_block"]) / len(known)) if known else None,
+        "hook_revert": {"label": "HOOK_REVERT = hook 拒绝我方调用者（可能为白名单/限制交易者），对我方不可达",
+                        "rows": sum(hr.values()), "top10_hook_address": [{"hook_address": k, "rows": v} for k, v in hr.most_common(10)]},
+        "stats": stats}
+    detail = None
+    if versions is not None:
+        from tools.chain_census.onchain_stock_flow import stock_flow_cycles
+        sf = stock_flow_cycles(quoted, versions, static_min_blocks)
+        detail = sf.pop("flow_items_detail")
+        sec["stock_flow"] = sf
+        items = [{"value": d["value"], "venue_combo": d["venue_combo"], "hooked_legs": d["hooked_legs"], "tokens": d["tokens"]}
+                 for d in detail]
+        basis = "flow"
+    else:
+        sec["stock_flow"] = {"available": False, "reason": "NO_SHARDS（未给 --shards-dir，无法按池状态版本区分存量/流量）"}
+        items = [{"value": r["net_usd"], "venue_combo": r.get("venue_combo"), "hooked_legs": r.get("hooked_legs"),
+                  "tokens": r.get("tokens")} for r in pos_n]
+        basis = "all_positive_net_rows_not_deduped"
+    from tools.chain_census.onchain_stock_flow import malformed_quote_rows
+    sec["malformed_rows"] = malformed_quote_rows(rows, cycle=True)
+    by_h: Dict[Any, List[float]] = defaultdict(list)
+    by_v: Dict[Any, List[float]] = defaultdict(list)
+    by_tok: Dict[str, List[float]] = defaultdict(list)
+    for it in items:
+        by_h[it["hooked_legs"]].append(it["value"])
+        by_v[it["venue_combo"]].append(it["value"])
+        for t in (it["tokens"] or [])[1:]:
+            by_tok[t].append(it["value"])
+    ag = lambda d: {str(k): {"items": len(v), "value_sum_usd": sum(v)} for k, v in sorted(d.items(), key=lambda kv: -sum(kv[1]))}
+    top_tok = sorted(by_tok.items(), key=lambda kv: (-sum(kv[1]), kv[0]))[:10]
+    sec["breakdown"] = {"basis": basis, "by_hooked_legs": ag(by_h), "by_venue_combo": ag(by_v),
+                        "middle_tokens_top10": [{"token": k, "items": len(v), "value_sum_usd": sum(v)} for k, v in top_tok],
+                        "middle_tokens_note": "每个环路对其两个中间币各计一次，各币数值不可相加"}
+    inc = None
+    if gap_waterfall_sec and gap_waterfall_sec.get("available"):
+        c3 = next((c for c in gap_waterfall_sec.get("classes", []) if c.get("class") == "three_plus_leg"), None)
+        if c3:
+            inc = {"count": c3["count"], "gross_usd": c3["gross_usd"], "net_usd": c3["net_usd"], "net_n": c3["net_n"],
+                   "note": "对手 3 腿及以上的窗口内已实现值（回执确认），与我方理论三角值并列展示，口径不同，不得相加"}
+    sec["incumbent_three_plus_leg"] = inc
+    sf = sec["stock_flow"]
+    c = (f"三角环路被报价 {len(quoted)} 条，毛利>0 {len(pos_g)} 条，净利>0 {len(pos_n)} 条；"
+         f"下一块仍为正占比 {('%.1f%%' % (sec['next_block_still_positive_share'] * 100)) if known else 'n/a'}（已知 {len(known)}）。")
+    if sf["available"]:
+        c += (f" 存量/流量拆分：流量 {sf['flow']['items']} 项合计 {sf['flow']['value_sum_usd']:.6g} USD；"
+              f"STATIC_INVENTORY 存量 {sf['stock']['items']} 项一次性合计 {sf['stock']['value_sum_usd']:.6g} USD（不计入流量）。")
+    else:
+        c = "[未区分存量/流量: " + sf["reason"] + "] " + c
+    sec["conclusion"] = c
+    sec["caveat"] = ("全部为理论值（eth_call 精确三腿报价，hook 在 eth_call 内真实执行）；gas 为 ESTIMATE（2 腿中位 x 1.5），hook gas 未建模时净利偏高；"
+                     "块末仍开=下一块复报最优 size 的近似；仅采集窗口内，不外推；与对手 3 腿净利并列，不得相加。")
+    return sec
+
+
 CONTROL_NAME = "CONTROL"
 
 
@@ -1003,7 +1082,8 @@ def _degrade(rep: Dict[str, Any]) -> None:
     if not fl:
         return
     pre = f"[降级: {', '.join(fl)}] "
-    for holder in (rep.get("clusters"), rep.get("attribution"), rep.get("overall"), rep.get("chainwide_realized")):
+    for holder in (rep.get("clusters"), rep.get("attribution"), rep.get("overall"),
+                   rep.get("chainwide_realized"), rep.get("tri_quotes")):
         if isinstance(holder, dict) and isinstance(holder.get("conclusion"), str):
             holder["conclusion"] = pre + holder["conclusion"]
 
@@ -1016,8 +1096,8 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
                  exclude_pools: Optional[Dict[str, str]] = None, bucket_seconds: float = 3600.0,
                  txmeta: Optional[Dict[str, Dict[str, Any]]] = None, eth_usd: Optional[float] = None,
                  onchain_quotes: Optional[Path] = None, onchain_stats: Optional[Path] = None,
-                 static_min_blocks: int = 600,
-                 recon_cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                 static_min_blocks: int = 600, recon_cfg: Optional[Dict[str, Any]] = None,
+                 tri_quotes: Optional[Path] = None, tri_stats: Optional[Path] = None) -> Dict[str, Any]:
     attr_flags = list(((attr or {}).get("summary") or {}).get("flags") or [])
     eps, cov, flags, shard_ranges, gaps = load_episodes(decisions, shards_dir, warn=warn)
     if "ATTRIBUTION_LOW_COVERAGE" in attr_flags:
@@ -1177,6 +1257,18 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         rep["onchain_quotes"] = onchain_quotes_section(orows, ost, ver, static_min_blocks)
         if "ONCHAIN_ROWS_MALFORMED" in rep["onchain_quotes"]["flags"] and "ONCHAIN_ROWS_MALFORMED" not in rep["report_flags"]:
             rep["report_flags"].append("ONCHAIN_ROWS_MALFORMED")
+    if tri_quotes:
+        tst = None
+        tp = tri_stats or Path(tri_quotes).with_name("tri_stats.json")
+        if Path(tp).exists():
+            with open(tp, "r", encoding="utf-8") as f:
+                tst = json.load(f)
+        trows = load_onchain_quotes(tri_quotes)
+        tver = None
+        if shards_dir:
+            from tools.chain_census.onchain_stock_flow import build_pool_versions
+            tver = build_pool_versions(shards_dir, {p for r in trows for p in (r.get("pools") or [])})
+        rep["tri_quotes"] = tri_quotes_section(trows, tst, tver, static_min_blocks, rep.get("gap_waterfall"))
     _degrade(rep)
     return rep
 
@@ -1291,13 +1383,15 @@ def render_md(r: Dict[str, Any]) -> str:
             nt, bs = sk["stock_only_because_no_touching_log"], sk["stock_by_span"]
             L.append(f"- 存量构成：仅因 shards 无触及日志 {nt['pools']} 池 / {nt['value_usd']:.6g} USD；因同版本持续>= {sf['static_min_blocks']} 块 {bs['pools']} 池 / {bs['value_usd']:.6g} USD")
             for t in sk["top_pools_named"]:
-                L.append(f"  - 存量池 {t['pool']}: {t['value_usd']:.6g} USD，判定 {t['deciding_reason']}，版本 {t['version']}，跨度 {t['span_blocks']} 块，报价行 {t['quote_rows']}")
-            if sf["malformed_rows"]["total"]:
-                L.append(f"- **警告 ONCHAIN_ROWS_MALFORMED**: 缺 head/net_usd/池字段的 QUOTED 行 {sf['malformed_rows']}（未计入任何金额）")
+                L.append(f"  - 存量池 {t['pool']}: {t['value_usd']:.6g} USD，版本数 {t['versions']}，判定原因 {t['deciding_reason']}，报价行 {t['quote_rows']}")
             L.append(f"- 存量判定：deciding 池 = {sf['deciding_pool_rule']}；同版本持续 >= {sf['static_min_blocks']} 块或窗口内无触及日志；"
                      f"正利润行 {sf['positive_quote_rows']}，shards 未覆盖 {sf['uncovered_by_shards_rows']}")
         else:
             L.append(f"- 存量/流量: 不可用 {sf['reason']}")
+        if oq.get("malformed_rows", {}).get("total"):
+            L.append(f"- **警告 ONCHAIN_ROWS_MALFORMED**: 缺 head/net_usd/池字段计数 {oq['malformed_rows']}（未计入任何金额）")
+        if "SHARDS_MISSING" in oq.get("flags", []):
+            L.append("- **警告 SHARDS_MISSING**: 未提供 shards，无法区分存量/流量")
         hk = oq["hook_revert"]
         L.append(f"- HOOKED 按状态: {oq['by_category'].get('HOOKED', {}).get('status_counts')}；成功报价的 hooked 对 {hk['hooked_pairs_quoted_ok']}，"
                  f"HOOK_REVERT 行 {hk['hook_revert_rows']}（对 {hk['hook_revert_pairs']}）。{hk['label']}")
@@ -1308,6 +1402,28 @@ def render_md(r: Dict[str, Any]) -> str:
                  f"相对差 p50 {_f(cc['rel_diff_p50'])} p90 {_f(cc['rel_diff_p90'])}；标记 {oq['flags']}")
     L += chainwide.render_md(r["chainwide_realized"])
     L += reconcile.render_md(r["reconciliation"])
+    tq = r.get("tri_quotes")
+    if tq:
+        L += ["", "## 三角环路（链上精确报价）", tq["conclusion"], f"- {tq['caveat']}", f"- 状态计数: {tq['status_counts']}"]
+        sf = tq["stock_flow"]
+        if sf["available"]:
+            for nm in ("flow", "stock"):
+                x = sf[nm]
+                L.append(f"- {x['label']}: {x['items']} 项，合计 {x['value_sum_usd']:.6g} USD，p50 {_f(x['p50_usd'])} p90 {_f(x['p90_usd'])}；"
+                         f"top1 占比 {_f(x['top1_share'])} top3 占比 {_f(x['top3_share'])}；top10 池 {x['top10_pools']}")
+            L.append(f"- 存量判定：deciding 池 = {sf['deciding_pool_rule']}；同版本持续 >= {sf['static_min_blocks']} 块或窗口内无触及日志；"
+                     f"正利润行 {sf['positive_quote_rows']}，shards 未覆盖 {sf['uncovered_by_shards_rows']}")
+            if sf["stock"].get("top_pools_named"):
+                L.append(f"- 存量池 Top10（同池跨版本合并）: {sf['stock']['top_pools_named']}")
+        else:
+            L.append(f"- 存量/流量: 不可用 {sf['reason']}")
+        bd = tq["breakdown"]
+        L += [f"- 拆分口径 {bd['basis']}；按 hooked 腿数: {bd['by_hooked_legs']}", f"- 按 venue 组合: {bd['by_venue_combo']}",
+              f"- 中间币 Top10（{bd['middle_tokens_note']}）: {bd['middle_tokens_top10']}"]
+        inc = tq["incumbent_three_plus_leg"]
+        L.append(f"- 并列：对手 3 腿及以上已实现 {inc}（不得与上面相加）" if inc else "- 并列：对手 3 腿数据不可用（未给 attribution/txmeta）")
+        hk = tq["hook_revert"]
+        L.append(f"- HOOK_REVERT 行 {hk['rows']}，按 hook 地址 Top10 {hk['top10_hook_address']}。{hk['label']}")
     return "\n".join(L) + "\n"
 
 
@@ -1336,6 +1452,8 @@ def parse_args(argv=None):
     p.add_argument("--final-state", type=Path, default=None, help="for pool venue/factory lookup")
     p.add_argument("--onchain-quotes", type=Path, default=None, help="onchain_quotes.jsonl.gz from tools.chain_census.onchain_quoter")
     p.add_argument("--onchain-stats", type=Path, default=None, help="onchain_quoter_stats.json (default: next to --onchain-quotes)")
+    p.add_argument("--tri-quotes", type=Path, default=None, help="tri_quotes.jsonl.gz from tools.chain_census.tri_scanner")
+    p.add_argument("--tri-stats", type=Path, default=None, help="tri_stats.json (default: next to --tri-quotes)")
     p.add_argument("--static-min-blocks", type=int, default=600,
                    help="deciding pool unchanged this many blocks while positive => STATIC_INVENTORY (stock, not flow)")
     p.add_argument("--out-json", type=Path, required=True)
@@ -1358,7 +1476,8 @@ def main(argv=None) -> int:
                        txmeta=(load_txmeta(a.txmeta) if a.txmeta else None), eth_usd=a.eth_usd,
                        onchain_quotes=a.onchain_quotes, onchain_stats=a.onchain_stats, static_min_blocks=a.static_min_blocks,
                        recon_cfg=dict(decimals=load_decimals(a.decimals), prices=load_prices(a.token_prices, a.eth_usd),
-                                      old_rel=a.old_rel_tol, old_dust_usd=a.old_dust_usd, min_repeats=a.sink_min_repeats))
+                                      old_rel=a.old_rel_tol, old_dust_usd=a.old_dust_usd, min_repeats=a.sink_min_repeats),
+                       tri_quotes=a.tri_quotes, tri_stats=a.tri_stats)
     rep["inputs_sha256"] = {str(p): sha256_file(p) for p in
                             (a.decisions, a.gate_result, gp, a.attribution, a.txmeta, a.final_state, a.engine_metrics, a.pool_whitelist, a.registry, a.watchlist, a.exclude_pools, *a.prior_gate_pools) if p}
     a.out_json.parent.mkdir(parents=True, exist_ok=True)

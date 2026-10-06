@@ -620,7 +620,7 @@ def test_follower_glob_switches_to_newest_segment_after_draining(tmp_path):
 
 # ---------------------------------------------------------------- report section
 def qrow(cat, block, c, e, gross, net, nxt=None, status="QUOTED", cmp=None):
-    return {"status": status, "category": cat, "block": block, "pool_cheap": c, "pool_expensive": e,
+    return {"status": status, "category": cat, "block": block, "head": block, "pool_cheap": c, "pool_expensive": e,
             "gross_usd": gross, "net_usd": net, "still_positive_next_block": nxt, "engine_compare": cmp}
 
 
@@ -657,22 +657,22 @@ def test_onchain_consistency_ok_and_degraded():
     rows = [cmp_row(100, 110), cmp_row(-50, -40), cmp_row(200, 200), cmp_row(10, 10)]
     sec = R.onchain_quotes_section(rows, None)
     c = sec["control_consistency"]
-    assert c["n_compared"] == 4 and c["sign_agreement"] == 1.0 and not sec["degraded"]
+    assert c["n_compared"] == 4 and c["sign_agreement"] == 1.0 and "SHARDS_MISSING" in sec["flags"]
     # rel diffs: 10/100=.1, 10/50=.2, 0, 0 -> sorted [0,0,.1,.2]; p50 = .05, p90 = .1 + .7*.1 = .17
     assert c["rel_diff_p50"] == pytest.approx(0.05) and c["rel_diff_p90"] == pytest.approx(0.17)
     bad = rows + [cmp_row(100, -5)]                               # 4/5 = 80% < 95%
     sec2 = R.onchain_quotes_section(bad, None)
     assert sec2["control_consistency"]["sign_agreement"] == pytest.approx(0.8)
-    assert sec2["flags"] == ["ONCHAIN_QUOTER_DISAGREES"] and sec2["degraded"]
-    assert sec2["conclusion"].startswith("[降级: ONCHAIN_QUOTER_DISAGREES]")
+    assert sec2["flags"] == ["ONCHAIN_QUOTER_DISAGREES", "SHARDS_MISSING"] and sec2["degraded"]
+    assert sec2["conclusion"].startswith("[降级: ONCHAIN_QUOTER_DISAGREES, SHARDS_MISSING]")
     # exactly 95% passes: 19 agree + 1 disagree
     ok95 = [cmp_row(100, 100)] * 19 + [cmp_row(100, -1)]
-    assert not R.onchain_quotes_section(ok95, None)["degraded"]
+    assert R.onchain_quotes_section(ok95, None)["flags"] == ["SHARDS_MISSING"]
     # zero engine value is "not positive" on both sides
     assert R.onchain_quotes_section([cmp_row(0, -3)], None)["control_consistency"]["sign_agreement"] == 1.0
     # no control data -> no verdict, not degraded
     none = R.onchain_quotes_section([qrow("HOOKED", 1, "0xa", "0xb", 1, 1)], None)
-    assert none["control_consistency"]["sign_agreement"] is None and not none["degraded"]
+    assert none["control_consistency"]["sign_agreement"] is None and none["flags"] == ["SHARDS_MISSING"]
 
 
 def test_report_build_with_onchain_file_and_md(tmp_path):
@@ -1324,11 +1324,8 @@ def test_stock_split_by_reason_and_named_top_pools(tmp_path):
     assert st["stock_only_because_no_touching_log"] == {"pools": 1, "groups": 1, "value_usd": pytest.approx(149.0)}
     assert st["stock_by_span"] == {"pools": 2, "groups": 2, "value_usd": pytest.approx(10.5)}
     assert st["top_pools_named"] == [
-        {"pool": PARK, "deciding_reason": "NEVER_TOUCHED_IN_WINDOW", "version": "PRE_WINDOW", "span_blocks": 490,
-         "quote_rows": 50, "value_usd": 149.0},
-        {"pool": Z_, "deciding_reason": "SPAN_GE_STATIC_MIN_BLOCKS", "version": {"block": 100, "logIndex": 0}, "span_blocks": 600,
-         "quote_rows": 2, "value_usd": 6.0},
-        {"pool": V4ID, "deciding_reason": "SPAN_GE_STATIC_MIN_BLOCKS", "version": {"block": 4000, "logIndex": 7}, "span_blocks": 700,
-         "quote_rows": 2, "value_usd": 4.5}]
+        {"pool": PARK, "deciding_reason": ["NEVER_TOUCHED_IN_WINDOW"], "versions": 1, "quote_rows": 50, "value_usd": 149.0},
+        {"pool": Z_, "deciding_reason": ["SPAN_GE_STATIC_MIN_BLOCKS"], "versions": 1, "quote_rows": 2, "value_usd": 6.0},
+        {"pool": V4ID, "deciding_reason": ["SPAN_GE_STATIC_MIN_BLOCKS"], "versions": 1, "quote_rows": 2, "value_usd": 4.5}]
     sec = R.onchain_quotes_section([r for r in rows], None, ver, 600)
     assert "流量可能偏低" in sec["caveat"] and "流量可能偏低" in sec["stock_flow"]["caveat"]
