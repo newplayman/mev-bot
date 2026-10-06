@@ -1371,3 +1371,18 @@ def test_stock_split_by_reason_and_named_top_pools(tmp_path):
         {"pool": V4ID, "deciding_reason": ["SPAN_GE_STATIC_MIN_BLOCKS"], "versions": 1, "quote_rows": 2, "value_usd": 4.5}]
     sec = R.onchain_quotes_section([r for r in rows], None, ver, 600)
     assert "流量可能偏低" in sec["caveat"] and "流量可能偏低" in sec["stock_flow"]["caveat"]
+
+
+def test_m13_weth_base_usd_conversion_hand_computed():
+    assert O.usd_to_raw(125, WETH, 2500) == 50_000_000_000_000_000
+    assert O.raw_to_usd(50_000_000_000_000_000, WETH, 2500) == pytest.approx(125.0)
+
+
+def test_m6_bytecode_expected_hash_rejects_mutated_file(tmp_path):
+    code = "60016000"
+    f = tmp_path / "runtime.hex"
+    f.write_text(code)
+    digest = __import__("hashlib").sha256(bytes.fromhex(code)).hexdigest()
+    assert O.load_bytecode(f, digest) == "0x" + code
+    with pytest.raises(SystemExit, match="sha256 mismatch"):
+        O.load_bytecode(f, "f" * 64)

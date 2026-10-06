@@ -158,8 +158,8 @@ python3 -m tools.chain_census.onchain_quoter --follow-glob '/data/census_p3as*/e
 - 报价与 gas：sizes `--sizes-usd`（30,100,300,1000,3000）换算成 base（ETH/USD 取 WETH/USDG 池 slot0）；毛利 = bestAmountOut − bestAmountIn；gas = `--gas-units-tri`（默认 2 腿 MEDIAN_GAS_USED × 1.5，**ESTIMATE**，未实测 3 腿）× baseFee × ETH/USD；hooked 腿每条另加 `--hook-gas-extra`（0 = hook gas 未建模，行内 `hook_gas_not_modeled`）。毛利>0 的在 head 前进至少 1 块后复报最优 size（一次调用），记 `still_positive_next_block`。
 - revert 分类：`LegQuoteFailed`（含 leg 序号、池、内部原因；内部是 WrappedError 则 HOOK_REVERT 并带 hook 地址/选择子）/ `ZeroLegOutput` / `NoValidQuotes` / `REVERT_EMPTY` / `REVERT_<selector>` / `ERROR`（传输错误）。V4 腿的 `address pool` 槽位传零地址（32 字节 pool id 会令 ABI 解码空数据 revert）。
 - 限速：`--max-rps` 默认 50（旁路合计 ≤ 150：onchain_quoter 100 + tri 50），`--quiet-rps` 10，`--workers` 2；ONCHAIN_QUIET / ONCHAIN_PAUSE / 滞后 > 2 s 连续 3 次暂停；HTTP 重试也从全局桶扣令牌。
-- 字节码：节点无 solc → 用 `--quoter-bytecode-file`（solc 0.8.26 `--optimize --bin-runtime` 预编译的 runtime hex），或 `RH_BYTECODE_DIR/TriangularQuoter.bin-runtime.hex`，都没有才回退 solc。
-- 输出：`tri_quotes.jsonl.gz`（每个被报价环路一行）与同目录 `tri_stats.json`（触发数 / 枚举环路数 / 各状态计数 / 实际 rps / 调用数每环路 / 暂停事件 / 图统计）。
+- 字节码：节点无 solc → 用 `--quoter-bytecode-file`（solc 0.8.26 `--optimize --bin-runtime` 预编译的 runtime hex），或 `RH_BYTECODE_DIR/TriangularQuoter.bin-runtime.hex`，都没有才回退 solc。可附 `--quoter-bytecode-sha256`；给定值必须等于解码后 runtime bytes 的 SHA-256，否则启动失败。当前 `ops/census/TriangularQuoter.bin-runtime.hex` 实测 SHA-256：`e6d19e9c0347458cd8b6f32f4bbc7b32436e95f23231832c13d56617cffa6f46`。
+- 输出：`tri_quotes.jsonl.gz`（每个被报价环路一行）与同目录 `tri_stats.json`（触发数 / 枚举与 eligible 环路 / coverage_cycles / 丢弃状态占比 / 分钟状态序列 / 实测 calls_per_cycle 外推的 ESTIMATE rps / 实际 rps / bytecode SHA-256 / 暂停事件 / 图统计）。
 - report：`--tri-quotes tri_quotes.jsonl.gz [--tri-stats ...] [--shards-dir ...]` 增加"三角环路（链上精确报价）"节：报价 / 正利润条数、存量 / 流量拆分（状态版本取三池中最旧者为 deciding，复用 onchain_stock_flow）、next-block 仍正占比、按 hooked 腿数 / venue 组合 / 中间币 Top10 / Top 池集中度拆分、HOOK_REVERT 按 hook 地址 Top10；并列展示对手 3 腿及以上已实现净利（口径不同，**不得相加**）。
 
 ```bash

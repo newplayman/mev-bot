@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import os
 import sys
@@ -401,7 +402,7 @@ class TriQuoter:
                 if "ok" not in r or not r["ok"]["amounts_out"] or r["ok"]["amounts_out"][0] == 0:
                     row["next_block_note"] = "NEXT_BLOCK_QUOTE_FAILED"
                 else:
-                    row["still_positive_next_block"] = r["ok"]["amounts_out"][0] > p["amount_in"]
+                    row["still_positive_next_block"] = (r["ok"]["amounts_out"][0] > p["amount_in"] and row.get("net_usd", 0) > 0)
                 done.append(row)
         if keep:
             with self._lock:
@@ -423,6 +424,8 @@ class TriStats:
         self.hook_reasons: Counter = Counter()
         self.skip_other: Counter = Counter()
         self.records_seen = 0
+        self.enumerated_eligible = 0
+        self.minute = Counter()
 
     def to_dict(self, client: O.MeteredClient, pacer: O.Pacer, follower: Optional[O.DecisionFollower],
                 tq: TriQuoter, graph: Graph, elapsed: float) -> Dict[str, Any]:
@@ -431,7 +434,12 @@ class TriStats:
                         for k, v in self.hook_reasons.most_common(20)]
             d = {"triggers_total": sum(self.triggers.values()), "triggers_by_source": dict(self.triggers),
                  "trigger_status": dict(self.trigger_status), "cycles_enumerated": self.cycles_enumerated,
+                 "enumerated_eligible": self.enumerated_eligible,
                  "cycles_sent": self.cycles_sent, "quoted_total": self.status[ST_QUOTED], "by_status": dict(self.status),
+                 "coverage_cycles": self.status[ST_QUOTED] / self.enumerated_eligible if self.enumerated_eligible else None,
+                 "drop_share_of_enumerated": {s: self.status[s] / self.cycles_enumerated if self.cycles_enumerated else None
+                                               for s in (ST_STALE, ST_SUPERSEDED, ST_THROTTLED, ST_HEAD_BEHIND)},
+                 "status_minute_series": dict(self.minute),
                  "records_seen": self.records_seen, "skip_other": dict(self.skip_other),
                  "hook_revert_top20": hook_top, "hook_revert_label": HOOK_REVERT_LABEL}
         calls = client.total()
@@ -443,6 +451,11 @@ class TriStats:
                   "decisions_bad_lines": follower.bad_lines if follower else 0,
                   "decisions_file_switches": follower.switches if follower else 0, "graph": graph.stats(),
                   "gas_units_tri": tq.gas_units, "hook_gas_extra": tq.hook_gas_extra,
+                  "bytecode_sha256": hashlib.sha256(bytes.fromhex(tq.bytecode.removeprefix("0x"))).hexdigest(),
+                  "estimated_rps_for_coverage": {str(p): (self.cycles_enumerated / max(elapsed, 1e-9)) * p *
+                                                   (tq.quote_calls / self.cycles_sent if self.cycles_sent else 1.0)
+                                                   for p in (0.5, 0.8, 0.9, 0.95)},
+                  "coverage_estimate_label": "ESTIMATE; assumes observed calls_per_cycle and arrival rate remain constant",
                   "note": "金额均为理论值（eth_call 精确报价，未外推）；gas 为 ESTIMATE（2 腿中位 x 1.5）；hook gas 未建模时见行内 hook_gas_not_modeled"})
         return d
 
@@ -485,6 +498,7 @@ class TriScheduler:
                 st.trigger_status[pacer_state] += 1
             return
         cycles = enumerate_cycles(self.tq.graph, pool, self.bases, self.max_z, self.max_cycles)
+        minute = time.strftime("%Y-%m-%dT%H:%M", time.gmtime())
         if not cycles:
             with st.lock:
                 st.trigger_status["POOL_NOT_IN_GRAPH" if pool.lower() not in self.tq.graph.pools else "NO_CYCLES"] += 1
@@ -497,23 +511,29 @@ class TriScheduler:
             if self._dup(key, block):
                 with st.lock:
                     st.status[ST_DUP] += 1
+                    st.minute[minute + ":DUP"] += 1
                 continue
             with self.lock:
                 last = self.last_quoted.get(key)
             if last is not None and block - last < self.min_interval:
                 with st.lock:
                     st.status[ST_THROTTLED] += 1
+                    st.minute[minute + ":" + ST_THROTTLED] += 1
                 continue
             if head - block > self.tq.max_lag_blocks:
                 with st.lock:
                     st.status[ST_STALE] += 1
+                    st.minute[minute + ":" + ST_STALE] += 1
                 continue
             with self.lock:
                 old = self.queue.pop(key, None)         # re-insert: dict order == arrival order
                 self.queue[key] = {"cyc": cyc, "block": block, "pool": pool.lower(), "source": source}
+            with st.lock:
+                st.enumerated_eligible += 1
             if old is not None:
                 with st.lock:
                     st.status[ST_SUPERSEDED] += 1
+                    st.minute[minute + ":" + ST_SUPERSEDED] += 1
 
     def pending_count(self) -> int:
         with self.lock:
@@ -532,10 +552,12 @@ class TriScheduler:
         if head - block > self.tq.max_lag_blocks:
             with st.lock:
                 st.status[ST_STALE] += 1
+                st.minute[time.strftime("%Y-%m-%dT%H:%M", time.gmtime()) + ":" + ST_STALE] += 1
             return True
         if self.bucket.wait_time(2) > self.max_queue_wait_s:
             with st.lock:
                 st.status[ST_RATE] += 1
+                st.minute[time.strftime("%Y-%m-%dT%H:%M", time.gmtime()) + ":" + ST_RATE] += 1
             return True
         with self.lock:
             self.last_quoted[key] = block
@@ -547,6 +569,7 @@ class TriScheduler:
             status, row = ST_ERROR, {"error": "QUOTE_EXCEPTION:" + str(ex)[:150]}
         with st.lock:
             st.status[status] += 1
+            st.minute[time.strftime("%Y-%m-%dT%H:%M", time.gmtime()) + ":" + status] += 1
             if status != ST_STALE and "head" in row and row.get("rpc_calls_quoter"):
                 st.cycles_sent += 1
             hk = hook_revert_of(row.get("revert"))
@@ -587,6 +610,7 @@ def run(cfg: Dict[str, Any], client_inner: Any, follower: O.DecisionFollower, by
     tq = TriQuoter(client, graph, bytecode, cfg["sizes_usd"], cfg["gas_units"], cfg["hook_gas_extra"], cfg["max_lag_blocks"],
                    head_refresh_s=cfg.get("head_refresh_s", 0.2), clock=clock,
                    max_head_wait_s=cfg.get("max_head_wait_s", 2.0), sleep=sleep)
+    tq.bytecode = bytecode
     stats, writer = TriStats(), O.RowWriter(out_path)
     sched = TriScheduler(tq, bucket, stats, writer, cfg["bases"], cfg.get("max_z", 5), cfg.get("max_cycles_per_trigger", 12),
                          cfg.get("cycle_min_interval_blocks", 10), cfg.get("max_queue_wait_s", 2.0))
@@ -669,7 +693,7 @@ def run(cfg: Dict[str, Any], client_inner: Any, follower: O.DecisionFollower, by
     return d
 
 
-def load_tri_bytecode(path: Optional[Path]) -> str:
+def load_tri_bytecode(path: Optional[Path], expected_sha256: Optional[str] = None) -> str:
     """TriangularQuoter runtime hex: --quoter-bytecode-file, else RH_BYTECODE_DIR/TriangularQuoter.bin-runtime.hex, else
     solc (tools.triangular_quote.get_triangular_quoter_bytecode; the node has no solc, so provide the file there)."""
     cand = Path(path) if path else None
@@ -680,8 +704,13 @@ def load_tri_bytecode(path: Optional[Path]) -> str:
         s = cand.read_text(encoding="utf-8").strip()
         if not s:
             raise SystemExit(f"empty bytecode file: {cand}")
-        return s if s.startswith("0x") else "0x" + s
-    return get_triangular_quoter_bytecode()
+        code = s.removeprefix("0x")
+    else:
+        code = get_triangular_quoter_bytecode().removeprefix("0x")
+    actual = hashlib.sha256(bytes.fromhex(code)).hexdigest()
+    if expected_sha256 and actual.lower() != expected_sha256.lower().removeprefix("0x"):
+        raise SystemExit(f"quoter bytecode sha256 mismatch: expected={expected_sha256} actual={actual}")
+    return "0x" + code
 
 
 def parse_bases(s: str) -> List[str]:
@@ -730,6 +759,7 @@ def parse_args(argv=None):
     p.add_argument("--max-queue-wait-s", type=float, default=2.0)
     p.add_argument("--quoter-bytecode-file", type=Path, default=None,
                    help="precompiled TriangularQuoter runtime hex (solc 0.8.26 --optimize --bin-runtime); node has no solc")
+    p.add_argument("--quoter-bytecode-sha256", type=str, default=None)
     return p.parse_args(argv)
 
 
@@ -755,7 +785,7 @@ def main(argv=None) -> int:
         return HttpRpcClient(a.rpc, O.BucketLimiter(bucket), timeout_sec=10.0)
     follower = O.DecisionFollower(a.follow_glob or a.decisions, from_start=a.from_start)
     stats_path = a.out.with_name("tri_stats.json")
-    d = run(cfg, inner, follower, load_tri_bytecode(a.quoter_bytecode_file), graph, a.out, stats_path)
+    d = run(cfg, inner, follower, load_tri_bytecode(a.quoter_bytecode_file, a.quoter_bytecode_sha256), graph, a.out, stats_path)
     print(f"tri_scanner stopped by {d['stopped_by']}: quoted={d['quoted_total']} cycles_enumerated={d['cycles_enumerated']} "
           f"rps={d['actual_rps']}")
     return 0

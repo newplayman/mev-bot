@@ -967,6 +967,7 @@ def run(cfg: Dict[str, Any], client_inner: Any, follower: DecisionFollower, byte
     q = Quoter(client, meta, bytecode, cfg["sizes_usd"], cfg["gas_units"], cfg["hook_gas_extra"], cfg["max_lag_blocks"],
                v2_fee_bps_default=cfg.get("v2_fee_bps", 30), clock=clock, coarse_sizes_usd=cfg.get("coarse_sizes_usd"),
                max_head_wait_s=cfg.get("max_head_wait_s", 2.0), sleep=sleep)
+    bytecode_sha256 = hashlib.sha256(bytes.fromhex(bytecode.removeprefix("0x"))).hexdigest()
     stats, writer = Stats(), RowWriter(out_path)
     sched = Scheduler(q, bucket, stats, writer, cfg["control_pct"], cfg.get("pair_min_interval_blocks", 10),
                       cfg["max_queue_wait_s"])
@@ -1015,7 +1016,9 @@ def run(cfg: Dict[str, Any], client_inner: Any, follower: DecisionFollower, byte
                         stats.skip_other["PENDING_ERROR"] += 1
             if clock() - t_stats >= 10.0:
                 t_stats = clock()
-                write_stats(stats_path, stats.to_dict(client, pacer, follower, clock() - t_start))
+                snapshot = stats.to_dict(client, pacer, follower, clock() - t_start)
+                snapshot["bytecode_sha256"] = bytecode_sha256
+                write_stats(stats_path, snapshot)
             if not recs:
                 sleep(cfg.get("idle_sleep_s", 0.05))
         halt.set()
@@ -1034,14 +1037,18 @@ def run(cfg: Dict[str, Any], client_inner: Any, follower: DecisionFollower, byte
     return d
 
 
-def load_bytecode(path: Optional[Path]) -> str:
+def load_bytecode(path: Optional[Path], expected_sha256: Optional[str] = None) -> str:
     """Quoter runtime bytecode: --quoter-bytecode-file, else RH_BYTECODE_DIR/UniversalOpportunityQuoter.bin-runtime.hex
     (same mechanism as tools/radar_full_scanner.get_quoter_bytecode), else solc via that function."""
     if path:
         s = Path(path).read_text(encoding="utf-8").strip()
         if not s:
             raise SystemExit(f"empty bytecode file: {path}")
-        return s if s.startswith("0x") else "0x" + s
+        code = s.removeprefix("0x")
+        actual = hashlib.sha256(bytes.fromhex(code)).hexdigest()
+        if expected_sha256 and actual.lower() != expected_sha256.lower().removeprefix("0x"):
+            raise SystemExit(f"quoter bytecode sha256 mismatch: expected={expected_sha256} actual={actual}")
+        return "0x" + code
     from tools.radar_full_scanner import get_quoter_bytecode
     return get_quoter_bytecode()
 
@@ -1079,6 +1086,7 @@ def parse_args(argv=None):
     p.add_argument("--max-queue-wait-s", type=float, default=2.0, help="skip (RATE_LIMITED) if rate budget needs longer")
     p.add_argument("--quoter-bytecode-file", type=Path, default=None,
                    help="precompiled UniversalOpportunityQuoter runtime hex (else RH_BYTECODE_DIR / solc)")
+    p.add_argument("--quoter-bytecode-sha256", type=str, default=None)
     return p.parse_args(argv)
 
 
@@ -1101,7 +1109,10 @@ def main(argv=None) -> int:
         return HttpRpcClient(a.rpc, BucketLimiter(bucket), timeout_sec=10.0)
     follower = DecisionFollower(a.follow_glob or a.decisions, from_start=a.from_start)
     stats_path = a.out.with_name("onchain_quoter_stats.json")
-    d = run(cfg, inner, follower, load_bytecode(a.quoter_bytecode_file), meta, a.out, stats_path)
+    bytecode = load_bytecode(a.quoter_bytecode_file, a.quoter_bytecode_sha256)
+    d = run(cfg, inner, follower, bytecode, meta, a.out, stats_path)
+    d["bytecode_sha256"] = hashlib.sha256(bytes.fromhex(bytecode.removeprefix("0x"))).hexdigest()
+    write_stats(stats_path, d)
     print(f"onchain_quoter stopped by {d['stopped_by']}: quoted={d['quoted_total']} eligible={d['eligible_total']} "
           f"rps={d['actual_rps']}")
     return 0
