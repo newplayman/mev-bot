@@ -154,12 +154,12 @@ fn submitter_m2_head_freshness_matrix_and_recovery() {
     assert!(submitter.submit_order(&input).is_ok(), "first head frame after reconnect restores allowance");
 }
 
-struct N5StaleClock { head: u64, calls: AtomicU64, n5_status: HeadStatus }
+struct N5StaleClock { head: u64, calls: AtomicU64, n5_status: Mutex<HeadStatus> }
 impl BlockClock for N5StaleClock {
     fn head_block(&self) -> u64 { self.head }
     fn head_status(&self) -> HeadStatus {
         if self.calls.fetch_add(1, Ordering::SeqCst) == 0 { HeadStatus { age_ms: Some(0), ws_up: true } }
-        else { self.n5_status }
+        else { *self.n5_status.lock().unwrap() }
     }
 }
 
@@ -169,7 +169,7 @@ fn n5_submit(status: HeadStatus) -> (Result<rh_submit::SubmitOutcome, SubmitErro
     let input = golden_input();
     let env = TestEnv::new(input.nonce);
     env.align_with_input(&input);
-    let clock = Arc::new(N5StaleClock { head: input.l2_head_block, calls: AtomicU64::new(0), n5_status: status });
+    let clock = Arc::new(N5StaleClock { head: input.l2_head_block, calls: AtomicU64::new(0), n5_status: Mutex::new(status) });
     let mut submitter = Submitter::new_test_mock(env.gate.clone(), Arc::new(create_test_signer()), sender, clock.clone(), Some(keys), true, SubmitMode::Live);
     submitter.set_pre_send_margins(15, 1.5);
     let result = submitter.submit_order(&input);
@@ -186,6 +186,18 @@ fn n5_pre_send_freshness_matrix() {
     }
     let (boundary, _) = n5_submit(HeadStatus { age_ms: Some(300), ws_up: true });
     assert!(boundary.is_ok(), "age == max must pass N5: {:?}", boundary.err());
+
+    let server = MockTlsServer::start();
+    let (sender, keys) = create_test_mock_sender(&server, SenderMode::Live);
+    let input = golden_input();
+    let env = TestEnv::new(input.nonce);
+    env.align_with_input(&input);
+    let clock = Arc::new(N5StaleClock { head: input.l2_head_block, calls: AtomicU64::new(0), n5_status: Mutex::new(HeadStatus { age_ms: Some(0), ws_up: false }) });
+    let mut submitter = Submitter::new_test_mock(env.gate.clone(), Arc::new(create_test_signer()), sender, clock.clone(), Some(keys), true, SubmitMode::Live);
+    submitter.set_pre_send_margins(15, 1.5);
+    assert!(matches!(submitter.submit_order(&input), Err(SubmitError::GateRefused(rh_ctl::Refusal { reason: rh_ctl::error::RefusalReason::HeadStale, .. }))));
+    *clock.n5_status.lock().unwrap() = HeadStatus { age_ms: Some(0), ws_up: true };
+    assert!(submitter.submit_order(&input).is_ok(), "N5 allows sending after the reconnect's first head frame");
 }
 
 #[test]
