@@ -41,6 +41,7 @@ impl Env {
 }
 
 struct Sys {
+    journal: Arc<PresendJournal>,
     gate: Arc<Gate>,
     server: ControlPlaneServer,
     clock: Arc<MockClock>,
@@ -70,7 +71,7 @@ fn start(env: &Env) -> Sys {
         },
         flock,
         KillFileChecker::new(env.kill.clone()),
-        journal,
+        journal.clone(),
         events,
         Arc::new(OutcomeTracker::new()),
     ));
@@ -90,12 +91,13 @@ fn start(env: &Env) -> Sys {
     )
     .unwrap();
     std::thread::sleep(Duration::from_millis(30));
-    Sys { gate, server, clock }
+    Sys { journal, gate, server, clock }
 }
 
 fn stop(sys: Sys) {
     sys.server.shutdown();
     drop(sys.gate);
+    drop(sys.journal);
     std::thread::sleep(Duration::from_millis(150));
 }
 
@@ -146,7 +148,7 @@ fn produce_outcome(env: &Env, sys: &Sys, ord_id: &str, nonce: u64) -> (String, B
         worst_case_wei: 2_000_000_000_000_000,
     };
     let mut permit = sys.gate.check_and_reserve(&order).expect("reserve");
-    sys.gate.commit_sent(&mut permit, format!("0xhash_{}", ord_id), 1500).expect("commit");
+    sys.gate.commit_sent(&mut permit, format!("0x{:0>64}", ord_id.replace('-', "")), 1500).expect("commit");
     let _sent = read_line(&mut r, 2000);
     sys.gate
         .report_outcome(
@@ -189,6 +191,31 @@ fn test_hello_has_ext_and_version_unchanged_when_nothing_unacked() {
     assert_eq!(v["version"], "0.3");
     assert_eq!(v["ext"], serde_json::json!(["unacked_outcomes"]));
     assert_eq!(v["unacked_outcomes"], serde_json::json!([]));
+    stop(sys);
+}
+
+/// Capacity evidence: an outcome record now stores the original message, so a 1-token-delta outcome
+/// would outgrow one 512-byte slot if result/gas were duplicated. Measured size must stay 512 B.
+#[test]
+fn test_outcome_record_size_with_stored_message() {
+    use std::os::unix::fs::FileExt;
+    let env = Env::new();
+    let sys = start(&env);
+    let (line, r, w) = produce_outcome(&env, &sys, "ord-sz1", 100);
+    drop(r);
+    drop(w);
+    let f = std::fs::File::open(&env.journal).unwrap();
+    // intent slot = 512 B at offset 0; outcome record starts at 512
+    let mut hdr = [0u8; 24];
+    f.read_exact_at(&mut hdr, 512).unwrap();
+    assert_eq!(&hdr[0..4], b"RHPJ");
+    assert_eq!(hdr[5], 2, "record at 512 must be an Outcome");
+    let pad = u16::from_le_bytes([hdr[6], hdr[7]]) as usize;
+    let plen = u32::from_le_bytes([hdr[8], hdr[9], hdr[10], hdr[11]]) as usize;
+    let total = 24 + plen + pad;
+    println!("[SIZE] order_outcome line={} B, journal payload={} B, record total (aligned)={} B", line.len(), plen, total);
+    assert_eq!(total % 512, 0, "record must be 512-aligned (m10)");
+    assert_eq!(total, 512, "full-size-hash 1-delta outcome must stay inside ONE 512 B slot (capacity profile unchanged), got {}", total);
     stop(sys);
 }
 
@@ -265,17 +292,17 @@ fn test_duplicate_and_unknown_acks_are_harmless_and_append_nothing() {
         lease_remaining_orders: 2,
         lease_remaining_wei: 1,
     };
-    let epoch0 = sys.gate.journal_for_test().change_epoch();
+    let epoch0 = sys.journal.change_epoch();
     sys.gate.process_outcome_ack(&ack);
-    let epoch1 = sys.gate.journal_for_test().change_epoch();
+    let epoch1 = sys.journal.change_epoch();
     assert_eq!(epoch1, epoch0 + 1, "first ack appends exactly one record");
     sys.gate.process_outcome_ack(&ack);
     sys.gate.process_outcome_ack(&ack);
-    assert_eq!(sys.gate.journal_for_test().change_epoch(), epoch1, "duplicate acks append nothing");
+    assert_eq!(sys.journal.change_epoch(), epoch1, "duplicate acks append nothing");
     let mut unknown = ack.clone();
     unknown.order_id = "never-existed".into();
     sys.gate.process_outcome_ack(&unknown);
-    assert_eq!(sys.gate.journal_for_test().change_epoch(), epoch1, "unknown ack appends nothing");
+    assert_eq!(sys.journal.change_epoch(), epoch1, "unknown ack appends nothing");
     assert!(!sys.gate.is_halted());
     let (_h, v) = hello_after_restart(&env);
     assert_eq!(v["unacked_outcomes"], serde_json::json!([]));

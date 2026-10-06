@@ -52,8 +52,12 @@ pub struct SettlementCorrection {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct OutcomePayload {
     order_id: String,
-    result: String,
-    gas_spent_wei: u128,
+    /// Omitted when `msg` is stored (the message already carries result/gas): keeps a typical
+    /// outcome record inside one 512 B slot (capacity profile unchanged vs pre-P4j).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    result: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    gas_spent_wei: Option<u128>,
     /// P4j item 5: the exact `order_outcome` line (without newline) that was handed to the bridge.
     /// Absent in records written by pre-P4j code (those are never resent).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -535,8 +539,8 @@ impl PresendJournal {
         let has_msg = msg.is_some();
         let payload = serde_json::to_vec(&OutcomePayload {
             order_id: order_id.to_string(),
-            result: result.to_string(),
-            gas_spent_wei,
+            result: if has_msg { None } else { Some(result.to_string()) },
+            gas_spent_wei: if has_msg { None } else { Some(gas_spent_wei) },
             msg,
         })?;
         let mut inner = self.inner.lock().unwrap();
