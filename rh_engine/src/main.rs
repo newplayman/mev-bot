@@ -979,34 +979,49 @@ pub fn resolve_check_orders_per_log(
     }
 }
 
+fn read_explicit_run_config(path: &Path) -> std::io::Result<Option<rh_replay::config::RunConfig>> {
+    if path.is_dir() {
+        return rh_replay::config::RunConfig::read_from_dir(path);
+    }
+    let bytes = std::fs::read(path)?;
+    serde_json::from_slice(&bytes).map(Some).map_err(std::io::Error::other)
+}
+
 fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
     let corpus_path = args.corpus.clone();
     let decisions_path = args.decisions.clone();
 
     // Preserve explicit and corpus-directory lookup priority, while also supporting
     // recordings whose decisions and corpus are stored in different directories.
-    let explicit_dir = args.run_config.as_ref().map(|path| {
-        if path.is_dir() {
-            path.clone()
-        } else {
-            path.parent().unwrap_or_else(|| Path::new(".")).to_path_buf()
-        }
-    });
-    let candidate_dirs = [
-        explicit_dir,
-        corpus_path.parent().map(Path::to_path_buf),
-        decisions_path.parent().map(Path::to_path_buf),
-        Some(args.out.clone()),
-    ];
     let mut run_cfg_opt = None;
     let mut run_cfg_dir = args.out.clone();
-    for dir in candidate_dirs.into_iter().flatten() {
-        if let Some(run_cfg) = rh_replay::config::RunConfig::read_from_dir(&dir)
-            .map_err(|e| anyhow::anyhow!("Failed to read run_config.json from {}: {e}", dir.display()))?
-        {
-            run_cfg_opt = Some(run_cfg);
-            run_cfg_dir = dir;
-            break;
+    let explicit_file = args.run_config.as_ref().is_some_and(|path| !path.is_dir());
+    if let Some(path) = args.run_config.as_ref() {
+        if path.is_dir() {
+            run_cfg_opt = read_explicit_run_config(path)
+                .map_err(|e| anyhow::anyhow!("Failed to read run_config.json from {}: {e}", path.display()))?;
+            run_cfg_dir = path.clone();
+        } else {
+            run_cfg_opt = read_explicit_run_config(path)
+                .map_err(|e| anyhow::anyhow!("Failed to read or parse explicit run config {}: {e}", path.display()))?;
+            run_cfg_dir = path.parent().unwrap_or_else(|| Path::new(".")).to_path_buf();
+        }
+    }
+    if !explicit_file && run_cfg_opt.is_none() {
+        let candidate_dirs = [
+            args.run_config.as_ref().filter(|path| path.is_dir()).cloned(),
+            corpus_path.parent().map(Path::to_path_buf),
+            decisions_path.parent().map(Path::to_path_buf),
+            Some(args.out.clone()),
+        ];
+        for dir in candidate_dirs.into_iter().flatten() {
+            if let Some(run_cfg) = rh_replay::config::RunConfig::read_from_dir(&dir)
+                .map_err(|e| anyhow::anyhow!("Failed to read run_config.json from {}: {e}", dir.display()))?
+            {
+                run_cfg_opt = Some(run_cfg);
+                run_cfg_dir = dir;
+                break;
+            }
         }
     }
 
@@ -1149,5 +1164,46 @@ mod tests {
         assert_eq!(resolve_check_orders_per_log(Some(Best1), None).0, Best1);
         // no recording, no CLI: best1, never all
         assert_eq!(resolve_check_orders_per_log(None, None).0, Best1);
+    }
+
+    fn sample_run_config() -> rh_replay::config::RunConfig {
+        rh_replay::config::RunConfig {
+            min_pool_usd_volume: 1234.0,
+            max_pair_close_le1_frac: 0.1,
+            pair_persist_unknown: "allow".into(),
+            min_pair_persist_p50_blocks: 0.0,
+            min_net_profit_usd: 0.03,
+            min_effective_excess_bps: 3.0,
+            effective_fee_hurdle: "on".into(),
+            skip_hooked_signals: true,
+            max_quote_lag_blocks: 7,
+            market_refs_interval: 60.0,
+            bootstrap_concurrency: 16,
+            base_fee_gwei: 0.1,
+            orders_per_log: rh_replay::config::OrdersPerLog::Best1,
+        }
+    }
+
+    #[test]
+    fn explicit_run_config_file_loads_that_file_and_directory_loads_run_config_json() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("chosen.json");
+        std::fs::write(&file, serde_json::to_vec(&sample_run_config()).unwrap()).unwrap();
+        assert_eq!(read_explicit_run_config(&file).unwrap(), Some(sample_run_config()));
+
+        let dir = root.path().join("recording");
+        std::fs::create_dir(&dir).unwrap();
+        sample_run_config().write_to_dir(&dir).unwrap();
+        assert_eq!(read_explicit_run_config(&dir).unwrap(), Some(sample_run_config()));
+    }
+
+    #[test]
+    fn explicit_missing_or_unparseable_run_config_is_an_error() {
+        let root = tempfile::tempdir().unwrap();
+        let missing = root.path().join("missing.json");
+        assert!(read_explicit_run_config(&missing).is_err());
+        let malformed = root.path().join("bad.json");
+        std::fs::write(&malformed, b"{").unwrap();
+        assert!(read_explicit_run_config(&malformed).is_err());
     }
 }
