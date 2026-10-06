@@ -141,6 +141,8 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
              registry_path: Path|None=None,
              seed: int=5091, extra_logs_path: Path|None=None) -> dict:
     txmeta={x.get("hash","").lower():x for x in load_rows(txmeta_path)}
+    sample_fracs={float(x["sample_frac"]) for x in txmeta.values() if x.get("sample_frac") is not None}
+    sample_frac=next(iter(sample_fracs)) if len(sample_fracs)==1 else None
     logs_by_tx=defaultdict(list)
     for l in iter_logs_from_shards(shards_dir):
         h=(l.get("transactionHash") or "").lower()
@@ -407,6 +409,12 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
         largest=sorted(clusters,key=lambda c:sum(x["net_usd"] or 0 for x in c),reverse=True)
         total=sum(amounts); drop=sum(sum(x["net_usd"] or 0 for x in c) for c in largest[:5])
         summaries[name]={"count":len(items),"realized_net_usd":round(total,8),"usd_per_hour_lower_bound":None,"top1_concentration":top[0]/total if total else None,"top3_concentration":sum(top[:3])/total if total else None,"drop_top5_clusters_usd":round(total-drop,8),"cluster_count":len(clusters),"position_distribution":position_distribution(name,items),"evidence_grade":"推算" if name=="CYCLIC_UNCONFIRMED" else "REALIZED_ONCHAIN"}
+        if sample_frac is not None:
+            summaries[name]["sample_frac"] = sample_frac
+            if name in ("SANDWICH", "JIT", "BACKRUN"):
+                summaries[name]["evidence_grade"] = "推算"
+                summaries[name]["estimated_count"] = round(len(items) / sample_frac)
+                summaries[name]["estimated_net_usd"] = round(total / sample_frac, 8)
     priced=[r for r in rows if r["category"]!="UNPRICED"]
     hashes=[r["tx_hash"] for r in rows if r["category"]=="UNKNOWN"]
     rnd=random.Random(seed); amount_top=sorted((r for r in rows if r["category"]=="UNKNOWN"),key=lambda r:r["net_usd"] or 0,reverse=True)[:30]; random_extra=[h for h in rnd.sample(hashes,min(30,len(hashes))) if h not in {r["tx_hash"] for r in amount_top}]
@@ -452,10 +460,10 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
         if a is not None and b is not None: diffs.append(b-a)
     reconcile={"cw_count":len(cw_map),"local_cyclic_count":len(classified_cyclic),"intersection_count":len(common),"cw_only":sorted(set(cw_map)-set(classified_cyclic)),"local_only":sorted(set(classified_cyclic)-set(cw_map)),"amount_difference_usd":round(sum(diffs),8) if diffs else None,"amount_comparable_count":len(diffs)}
     qb1=qb1_position_statistics(cw,txmeta,observed_max_index) if cw else None
-    return {"window":{"from_block":start,"to_block":end,"window_seconds":window_seconds,"timestamp_source":"shard blockTimestamp, then txmeta blockTimestamp/timestamp"},"summary":summaries,"position_distribution_definition":"CYCLIC and CYCLIC_UNCONFIRMED use cw attribution episode lag_blocks: 1 means qb+1 and >=2 means multiple blocks; lag 0 is impossible. BACKRUN, SANDWICH and ORACLE_BACKRUN use trigger-event block minus profitable transaction block (same-block=0). Classes without a defined trigger report NOT_APPLICABLE.","qb1_position_statistics":qb1,"classification_errors":{"count":sum(r["category"]=="CLASSIFICATION_ERROR" for r in rows)},"data_missing":{"count":sum(r["category"]=="DATA_MISSING" for r in rows)},"not_profitable":{"count":sum(r["category"]=="NOT_PROFITABLE" for r in rows)},"unpriced":{"count":sum(r["category"]=="UNPRICED" for r in rows),"rows":[r for r in rows if r["category"]=="UNPRICED"]},"unverified_liquidation_count":sum(r["category"]=="UNVERIFIED_LIQUIDATION" for r in rows),"unknown_sample":{"top_amount":amount_top,"random_seed":seed,"random_tx_hashes":random_extra},"transactions":rows,"cw_reconciliation":reconcile,"limitations":["Pure native ETH internal transfers without logs are not observable.","Strategy inference fields are heuristic where protocol-specific decoding is unavailable.","QB+1 relative positions use the max observed transaction index as a block transaction-count lower bound; index 0 is Nitro's system transaction and excluded."]}
+    return {"window":{"from_block":start,"to_block":end,"window_seconds":window_seconds,"timestamp_source":"shard blockTimestamp, then txmeta blockTimestamp/timestamp"},"sample_frac":sample_frac,"summary":summaries,"position_distribution_definition":"CYCLIC and CYCLIC_UNCONFIRMED use cw attribution episode lag_blocks: 1 means qb+1 and >=2 means multiple blocks; lag 0 is impossible. BACKRUN, SANDWICH and ORACLE_BACKRUN use trigger-event block minus profitable transaction block (same-block=0). Classes without a defined trigger report NOT_APPLICABLE.","qb1_position_statistics":qb1,"classification_errors":{"count":sum(r["category"]=="CLASSIFICATION_ERROR" for r in rows)},"data_missing":{"count":sum(r["category"]=="DATA_MISSING" for r in rows)},"not_profitable":{"count":sum(r["category"]=="NOT_PROFITABLE" for r in rows)},"unpriced":{"count":sum(r["category"]=="UNPRICED" for r in rows),"rows":[r for r in rows if r["category"]=="UNPRICED"]},"unverified_liquidation_count":sum(r["category"]=="UNVERIFIED_LIQUIDATION" for r in rows),"unknown_sample":{"top_amount":amount_top,"random_seed":seed,"random_tx_hashes":random_extra},"transactions":rows,"cw_reconciliation":reconcile,"limitations":["Pure native ETH internal transfers without logs are not observable.","Strategy inference fields are heuristic where protocol-specific decoding is unavailable.","QB+1 relative positions use the max observed transaction index as a block transaction-count lower bound; index 0 is Nitro's system transaction and excluded."]}
 
 def render_md(data):
-    out=["# Profit census","",f"Window: {data['window']}","","| 分类 | 笔数 | 已实现净额 USD | USD/h 下界 | 去前5簇 USD | position_distribution |", "|---|---:|---:|---:|---:|---|"]
+    out=["# Profit census","",f"Window: {data['window']}",f"抽样比例：{data.get('sample_frac') if data.get('sample_frac') is not None else '全量/混合未知'}","","| 分类 | 笔数 | 已实现净额 USD | USD/h 下界 | 去前5簇 USD | position_distribution |", "|---|---:|---:|---:|---:|---|"]
     for k,v in sorted(data["summary"].items()):
         pos=v["position_distribution"] if isinstance(v["position_distribution"],str) else json.dumps(v["position_distribution"],ensure_ascii=False,sort_keys=True)
         out.append(f"| {k} | {v['count']} | {v['realized_net_usd']} | {v['usd_per_hour_lower_bound']} | {v['drop_top5_clusters_usd']} | {pos} |")

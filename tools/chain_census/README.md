@@ -34,6 +34,17 @@ values above the cap are rejected.
 python3 -m tools.chain_census.collect txmeta --rpc http://127.0.0.1:8547 --shards-dir /data/census_p3asN/logs --out /data/census_work/txmeta_p5.jsonl.gz --min-swaps 1 --include-liquidity --max-rps 20 --pause-file /data/census_work/PAUSE_P5 --stop-file /data/census_work/STOP_P5 --health-url http://127.0.0.1:8547
 ```
 
+`block-receipts` samples blocks deterministically within equal-width strata,
+prints an estimate before collection, and writes resumable per-block gzip rows
+plus a manifest. `--with-tx` is enabled by default to preserve transaction
+value/input-derived txmeta compatibility; `--no-with-tx` collects receipt-only
+rows. The node command below first previews seg1 at 10%; remove `--dry-run` to
+collect. Keep `--max-rps` at or below 20 and use the pause/stop files.
+
+```bash
+python3 -m tools.chain_census.collect block-receipts --rpc http://127.0.0.1:8547 --from-block 81709409 --to-block 81850663 --sample-frac 0.1 --strata 144 --with-tx --max-rps 20 --max-calls 30000 --out /data/census_work/seg1_receipts.jsonl.gz --manifest /data/census_work/seg1_receipts.manifest.json --pause-file /data/census_work/PAUSE_P5 --stop-file /data/census_work/STOP_P5 --health-url http://127.0.0.1:8547 --dry-run
+```
+
 `topic_census census` deterministically samples block numbers (10% by default),
 calls unfiltered `eth_getLogs`, and binary-splits limited ranges. Completed
 chunks are appended to JSONL gzip and recorded in a `.progress.json` file, so

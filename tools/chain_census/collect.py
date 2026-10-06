@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import fcntl
 from itertools import islice
 import http.client
@@ -826,10 +827,133 @@ def build_txmeta_record(tx_hash: str, tx: Optional[Dict[str, Any]], rc: Optional
     for key, source in (("value", tx), ("l1Fee", rc), ("l1GasUsed", rc), ("l1GasPrice", rc)):
         if source.get(key) is not None:
             rec[key] = _hex_int(source.get(key))
+    if tx.get("input") is not None:
+        rec["input"] = tx["input"]
     tr = receipt_transfers(rc)
     if tr is not None:
         rec["transfers"] = tr
     return rec
+
+
+def stratified_sample_blocks(start: int, end: int, frac: float, strata: int = 144, seed: int = 5091) -> List[int]:
+    """Deterministically sample each equal-width block stratum, rounding half up."""
+    if start < 0 or end < start or strata < 1 or not 0 < frac <= 1:
+        raise ValueError("invalid block range, strata, or sample-frac")
+    count = end - start + 1
+    rng = __import__("random").Random(seed)
+    selected: List[int] = []
+    for i in range(strata):
+        lo = start + (count * i) // strata
+        hi = start + (count * (i + 1)) // strata
+        if hi <= lo:
+            continue
+        width = hi - lo
+        n = min(width, max(1, int(width * frac + 0.5)))
+        selected.extend(rng.sample(range(lo, hi), n))
+    return sorted(selected)
+
+
+class BlockReceiptRpc:
+    ALLOWED = frozenset({"eth_blockNumber", "eth_getBlockByNumber", "eth_getBlockReceipts", "eth_getTransactionReceipt"})
+    def __init__(self, client: Any, pause_file: Optional[Path] = None, stop_file: Optional[Path] = None,
+                 health_url: Optional[str] = None, max_calls: Optional[int] = None, pacer: Any = None):
+        self.client, self.pause_file, self.stop_file = client, pause_file, stop_file
+        self.health = HttpRpcClient(health_url, rate_limiter=client.rate_limiter) if health_url and pacer is None else None
+        self.calls, self.max_calls = 0, max_calls
+        self.pacer = pacer
+    def call(self, method: str, params: List[Any]) -> Dict[str, Any]:
+        if method not in self.ALLOWED:
+            raise PermissionError(f"RPC method denied: {method}")
+        if self.pacer and method not in ("eth_blockNumber", "eth_getBlockByNumber"):
+            while self.pacer.tick() != "RUN":
+                if self.stop_file and Path(self.stop_file).exists(): raise InterruptedError("stop-file requested")
+                time.sleep(.5)
+        while self.pause_file and Path(self.pause_file).exists():
+            if self.stop_file and Path(self.stop_file).exists(): raise InterruptedError("stop-file requested")
+            time.sleep(.5)
+        if self.stop_file and Path(self.stop_file).exists(): raise InterruptedError("stop-file requested")
+        if self.health and method not in ("eth_blockNumber", "eth_getBlockByNumber"):
+            while True:
+                head = int(self.health.call("eth_blockNumber", []) ["result"], 16)
+                block = self.health.call("eth_getBlockByNumber", [hex(head), False])["result"]
+                if time.time() - int(block["timestamp"], 16) <= 2: break
+                time.sleep(.5)
+                if self.stop_file and Path(self.stop_file).exists(): raise InterruptedError("stop-file requested")
+        if self.max_calls is not None and self.calls >= self.max_calls:
+            raise RuntimeError(f"actual RPC call would exceed --max-calls {self.max_calls}")
+        self.calls += 1
+        return self.client.call(method, params)
+
+
+def collect_block_receipts(rpc: Any, start: int, end: int, out: Path, manifest_path: Path,
+                           frac: float = .1, strata: int = 144, seed: int = 5091,
+                           with_tx: bool = True, max_calls: int = 1000000,
+                           dry_run: bool = False) -> Dict[str, Any]:
+    blocks = stratified_sample_blocks(start, end, frac, strata, seed)
+    progress_path = Path(manifest_path).with_suffix(Path(manifest_path).suffix + ".progress.json")
+    done = set(json.loads(progress_path.read_text()).get("completed_blocks", [])) if progress_path.exists() else set()
+    calls_per_block = 2 if with_tx else 1
+    expected = len([b for b in blocks if b not in done]) * calls_per_block
+    realized_frac = len(blocks) / (end-start+1)
+    plan = {"from_block": start, "to_block": end, "sample_frac": realized_frac, "requested_sample_frac": frac, "strata": strata, "seed": seed,
+            "sampled_blocks": len(blocks), "remaining_blocks": len(blocks)-len(done),
+            "expected_calls": expected, "estimated_seconds": expected / 20.0,
+            "sampled_blocks_sha256": hashlib.sha256(json.dumps(blocks, separators=(",", ":")).encode()).hexdigest()}
+    if expected > max_calls: raise ValueError(f"planned calls {expected} exceed --max-calls {max_calls}")
+    if dry_run: return plan
+    out, manifest_path = Path(out), Path(manifest_path)
+    manifest = dict(plan, actual_calls=0, response_bytes=0, compressed_bytes=0, tx_count_distribution={}, completed_blocks=sorted(done))
+    counts: Dict[str, int] = dict(json.loads(progress_path.read_text()).get("tx_count_distribution", {})) if progress_path.exists() else {}
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps(manifest, indent=2)+"\n")
+    started = time.monotonic()
+    for block_number in blocks:
+        if block_number in done: continue
+        tag = hex(block_number)
+        try:
+            result = rpc.call("eth_getBlockReceipts", [tag]).get("result")
+            if not isinstance(result, list): raise ValueError("eth_getBlockReceipts result must be a list")
+            manifest["actual_calls"] += 1
+        except Exception as exc:
+            if "method not found" not in str(exc).lower() and "not supported" not in str(exc).lower(): raise
+            block = rpc.call("eth_getBlockByNumber", [tag, False]).get("result")
+            if not block: raise ValueError(f"block not found: {block_number}")
+            call_cap = getattr(rpc, "max_calls", None)
+            if call_cap is not None and rpc.calls + len(block.get("transactions", [])) + (1 if with_tx else 0) > call_cap:
+                raise RuntimeError(f"fallback would exceed --max-calls {call_cap}")
+            result = [rpc.call("eth_getTransactionReceipt", [tx["hash"]]).get("result") for tx in block.get("transactions", [])]
+            manifest["actual_calls"] += 1 + len(result)
+        tx_block = rpc.call("eth_getBlockByNumber", [tag, True]).get("result") if with_tx else None
+        if with_tx: manifest["actual_calls"] += 1
+        txs = {str(t.get("hash", "")).lower(): t for t in (tx_block or {}).get("transactions", []) if isinstance(t, dict)}
+        rows = []
+        for receipt in result:
+            if not isinstance(receipt, dict): continue
+            h = str(receipt.get("transactionHash") or "").lower()
+            row = build_txmeta_record(h, txs.get(h) or {"from": receipt.get("from")}, receipt)
+            if "error" not in row:
+                row["logs"] = receipt.get("logs", [])
+                row["sample_frac"] = realized_frac
+                rows.append(row)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with gzip.open(out, "at", encoding="utf8") as stream:
+            for row in rows: stream.write(json.dumps(row, separators=(",", ":")) + "\n")
+        done.add(block_number); counts[str(len(rows))] = counts.get(str(len(rows)), 0) + 1
+        manifest["completed_blocks"] = sorted(done); manifest["tx_count_distribution"] = counts
+        manifest["response_bytes"] = sum(x.get("resp_bytes", 0) for x in getattr(getattr(rpc, "client", rpc), "stats", RpcStats()).snapshot().values())
+        rpc_client = getattr(rpc, "client", None)
+        rpc_stats = getattr(rpc_client, "stats", None)
+        if rpc_stats is not None:
+            manifest["actual_calls"] = sum(int(x.get("calls", 0)) for x in rpc_stats.snapshot().values())
+        else:
+            manifest["actual_calls"] = getattr(rpc, "calls", manifest["actual_calls"])
+        manifest["compressed_bytes"] = out.stat().st_size
+        progress_path.write_text(json.dumps({"completed_blocks": sorted(done), "tx_count_distribution": counts}, indent=2)+"\n")
+        manifest_path.write_text(json.dumps(manifest, indent=2)+"\n")
+    manifest["elapsed_seconds"] = round(time.monotonic()-started, 3)
+    manifest["compressed_bytes"] = out.stat().st_size if out.exists() else 0
+    manifest_path.write_text(json.dumps(manifest, indent=2)+"\n")
+    return manifest
 
 
 def collect_txmeta(rpc_client: Any, shards_dir: Path, out_file: Path, flush_every: int = 200,
@@ -973,6 +1097,16 @@ def parse_args(argv=None):
     p_tx.add_argument("--watchlist", type=Path, default=None, help="pool meta to pre-filter non-cycle txs (first choice)")
     p_tx.add_argument("--registry", type=Path, default=None, help="pool meta for the cycle pre-filter when no --watchlist is given; with neither, every >=2-swap tx is fetched")
 
+    p_br = subparsers.add_parser("block-receipts", help="Stratified block sample receipt collection")
+    p_br.add_argument("--rpc", default="http://127.0.0.1:8547"); p_br.add_argument("--from-block", type=int, required=True)
+    p_br.add_argument("--to-block", type=int, required=True); p_br.add_argument("--sample-frac", type=float, default=.1)
+    p_br.add_argument("--strata", type=int, default=144); p_br.add_argument("--seed", type=int, default=5091)
+    p_br.add_argument("--with-tx", action=argparse.BooleanOptionalAction, default=True)
+    p_br.add_argument("--max-rps", type=float, default=20); p_br.add_argument("--max-calls", type=int, default=1000000)
+    p_br.add_argument("--out", type=Path, required=True); p_br.add_argument("--manifest", type=Path, required=True)
+    p_br.add_argument("--pause-file", type=Path); p_br.add_argument("--stop-file", type=Path); p_br.add_argument("--health-url")
+    p_br.add_argument("--dry-run", action="store_true")
+
     p_snap = subparsers.add_parser("snapshot", help="Run the end-state gate (alias of tools.chain_census.gate)")
     p_snap.add_argument("--rpc", type=str, default="http://172.31.19.150:8547")
     p_snap.add_argument("--final-state", type=Path, required=True, help="engine final_state.json.gz")
@@ -987,7 +1121,7 @@ def main(argv=None):
     set_low_process_priority(19)
     subcmd = getattr(args, "subcommand", None)
     if subcmd is None:
-        print("usage: collect {collect,txmeta,snapshot} ...", file=sys.stderr)
+        print("usage: collect {collect,txmeta,block-receipts,snapshot} ...", file=sys.stderr)
         return 2
 
     if subcmd == "snapshot":
@@ -1013,6 +1147,28 @@ def main(argv=None):
                              health_url=args.health_url)
         print(json.dumps(res))
         return 3 if res["stopped"] else 0
+
+    if subcmd == "block-receipts":
+        if args.max_rps <= 0 or args.max_rps > 20: raise ValueError("--max-rps must be in (0,20]")
+        plan_blocks = stratified_sample_blocks(args.from_block, args.to_block, args.sample_frac, args.strata, args.seed)
+        done_path = args.manifest.with_suffix(args.manifest.suffix + ".progress.json")
+        done = set(json.loads(done_path.read_text()).get("completed_blocks", [])) if done_path.exists() else set()
+        calls = (len(plan_blocks)-len(done)) * (2 if args.with_tx else 1)
+        plan = {"sampled_blocks":len(plan_blocks),"expected_calls":calls,"estimated_seconds":calls/args.max_rps}
+        print(json.dumps(plan))
+        if calls > args.max_calls: raise ValueError(f"planned calls {calls} exceed --max-calls {args.max_calls}")
+        if args.dry_run: return 0
+        from tools.chain_census.onchain_quoter import BucketLimiter, MeteredClient, Pacer, TokenBucket
+        bucket = TokenBucket(args.max_rps)
+        limiter = BucketLimiter(bucket)
+        stats = RpcStats()
+        client = HttpRpcClient(args.rpc, limiter, stats=stats)
+        health_client = HttpRpcClient(args.health_url or args.rpc, limiter, stats=stats)
+        pacer = Pacer(bucket, MeteredClient(health_client, bucket, take=False), args.max_rps, args.max_rps,
+                      None, args.pause_file, 2.0, 10.0)
+        rpc = BlockReceiptRpc(client, args.pause_file, args.stop_file, args.health_url or args.rpc, args.max_calls, pacer)
+        result = collect_block_receipts(rpc,args.from_block,args.to_block,args.out,args.manifest,args.sample_frac,args.strata,args.seed,args.with_tx,args.max_calls)
+        print(json.dumps(result)); return 0
 
     t0 = time.monotonic()
     head_res = client.call("eth_blockNumber", [])

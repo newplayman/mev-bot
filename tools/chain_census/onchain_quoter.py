@@ -47,7 +47,7 @@ from tools.stock_token_radar_engine import MEDIAN_GAS_USED  # noqa: E402  (engin
 ZERO_ADDR = "0x" + "0" * 40
 DECIMALS = {WETH_ADDR: 18, USDG_ADDR: 6, USDC_ADDR: 6}
 QUOTE_PRIORITY = (USDG_ADDR, USDC_ADDR, WETH_ADDR)       # when both tokens of a pair are priceable
-ALLOWED_METHODS = frozenset({"eth_call", "eth_blockNumber", "eth_getBlockByNumber"})
+ALLOWED_METHODS = frozenset({"eth_call", "eth_blockNumber", "eth_getBlockByNumber", "eth_getBlockReceipts"})
 SEL_SLOT0 = "0x3850c7bd"
 
 CAT_HOOKED = "HOOKED"
