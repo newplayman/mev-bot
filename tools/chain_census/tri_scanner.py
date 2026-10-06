@@ -322,7 +322,10 @@ class TriQuoter:
     def quote(self, cyc: Cycle, trigger_block: int, trigger_pool: str, source: str) -> Tuple[str, Dict[str, Any]]:
         started = self.chain.clock()
         with self.chain._lock:
-            head, base_fee = self.chain._head_locked(force=True)
+            if self.chain._head is not None and self.chain._head >= trigger_block:
+                head, base_fee = self.chain._head, self.chain._base_fee
+            else:
+                head, base_fee = self.chain._head_locked()
         while head < trigger_block and self.chain.clock() - started < self.chain.max_head_wait_s:
             self.chain.sleep(min(0.05, max(0.0, self.chain.max_head_wait_s - (self.chain.clock() - started))))
             with self.chain._lock:

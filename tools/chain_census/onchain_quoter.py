@@ -624,7 +624,10 @@ class Quoter:
     def quote(self, ctx: Dict[str, Any], sig: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
         started = self.clock()
         with self._lock:
-            head, base_fee = self._head_locked(force=True)
+            if self._head is not None and self._head >= ctx["block"]:
+                head, base_fee = self._head, self._base_fee
+            else:
+                head, base_fee = self._head_locked()
         while head < ctx["block"] and self.clock() - started < self.max_head_wait_s:
             self.sleep(min(0.05, max(0.0, self.max_head_wait_s - (self.clock() - started))))
             with self._lock:
