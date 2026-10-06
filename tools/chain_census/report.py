@@ -452,7 +452,7 @@ def attribution_section(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]
         f"{tag}{len(eps)} 个 episode 中 {len(taken)} 个被对手吃掉；lag 块数 p50={_f(out['lag_blocks_p50'])} "
         f"p90={_f(out['lag_blocks_p90'])}，lag=1 占比 {('%.1f%%' % (lag1 * 100)) if lag1 is not None else 'n/a'}；"
         f"对手毛利(仅回执净流 CONFIRMED+CONFIRMED_SINK，{len(conf)} 笔) USD 合计 {profit_usd:.6g}（另 {null_usd} 笔因缺 decimals/价格为 null；"
-        f"AMBIGUOUS {by_val['AMBIGUOUS']['count']}、UNCONFIRMED {by_val['UNCONFIRMED']['count']}、UNKNOWN_NATIVE {by_val['UNKNOWN_NATIVE']['count']}、"
+        f"UNWRAPPED_NATIVE {by_val['UNWRAPPED_NATIVE']['count']}、AMBIGUOUS {by_val['AMBIGUOUS']['count']}、UNCONFIRMED {by_val['UNCONFIRMED']['count']}、UNKNOWN_NATIVE {by_val['UNKNOWN_NATIVE']['count']}、"
         f"UNKNOWN {by_val['UNKNOWN']['count']} 笔不计入）。"
     )
     return out

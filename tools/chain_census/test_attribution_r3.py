@@ -816,3 +816,64 @@ def test_attribution_cli_outputs_sink_top_and_confirmed_usd(tmp_path):
     assert r["episodes"][0]["incumbent_gross_profit"]["usd"] == 1.01 and r["episodes"][0]["incumbent_gross_profit"]["confirmed_net_raw"] == 505_000
     top = r["summary"]["sink_recipient_top"]
     assert top["distinct_recipients"] == 1 and top["by_count"][0]["addr"] == "0x" + "5c" * 20
+
+
+# ---------------- r3k: unwrapped native (WETH burn to the zero address) ----------------
+WETH_ = "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+ZERO_A = "0x" + "0" * 40
+DEAD_A = "0x000000000000000000000000000000000000dead"
+
+
+def weth_inc(raw=1_000_000_000_000_000_000):
+    i = vinc(cycle=WETH_, raw=raw)
+    i.invoker_from = i.invoker_to = A1A4
+    i.pools = [POOL_52E6, POOL_F4D0]
+    return i
+
+
+def test_weth_transfer_to_zero_address_is_unwrapped_native_not_sink():
+    W = 10 ** 18
+    rec_ = {"hash": "0x1", "from": A1A4, "to": A1A4, "transfers": [tr(WETH_, POOL_F4D0, ZERO_A, W)]}
+    v = A.validate_incumbent(weth_inc(W), rec_, pool_addrs={POOL_52E6, POOL_F4D0})
+    assert v["status"] == "UNWRAPPED_NATIVE" and v["unwrapped_raw"] == W and v["unwrapped"] == [{"addr": ZERO_A, "amount": W}]
+    assert "profit_recipients" not in v and "UNWRAPPED_NATIVE" not in A.CONFIRMED_STATUSES
+    v2 = A.validate_incumbent(weth_inc(W), {"hash": "0x1", "from": A1A4, "to": A1A4, "transfers": [tr(WETH_, POOL_F4D0, DEAD_A, W)]},
+                              pool_addrs={POOL_F4D0})
+    assert v2["status"] == "UNWRAPPED_NATIVE" and v2["unwrapped"][0]["addr"] == DEAD_A
+    # priced: confirmed USD is reported for the unwrapped amount (separately, not headline)
+    v3 = A.validate_incumbent(weth_inc(W), rec_, {WETH_: 18}, {WETH_: 3000.0}, 1.0, {POOL_F4D0})
+    assert v3["unwrapped_usd"] == 3000.0
+
+
+def test_sink_recomputed_without_burn_addresses_and_magnitude_still_decides():
+    W = 10 ** 18
+    pools = {POOL_52E6, POOL_F4D0}
+    # a real third-party recipient gets the profit while 5 WETH are also burned: the sink (not the burn) decides
+    ts = [tr(WETH_, POOL_F4D0, SINK, W), tr(WETH_, POOL_F4D0, ZERO_A, 5 * W)]
+    v = A.validate_incumbent(weth_inc(W), {"hash": "0x1", "from": A1A4, "to": A1A4, "transfers": ts}, pool_addrs=pools)
+    assert v["status"] == "CONFIRMED_SINK" and v["profit_recipients"] == [{"addr": SINK, "amount": W}]       # zero address not a recipient
+    # burn alone that does not reach raw_profit - tol -> UNCONFIRMED
+    small = {"hash": "0x1", "from": A1A4, "to": A1A4, "transfers": [tr(WETH_, POOL_F4D0, ZERO_A, W // 2)]}
+    assert A.validate_incumbent(weth_inc(W), small, pool_addrs=pools)["status"] == "UNCONFIRMED"
+    # burn is not the MAJOR positive net (sink gets more): sink path owns it (and magnitude says mismatch for the huge sink)
+    big_sink = [tr(WETH_, POOL_F4D0, SINK, 10 * W), tr(WETH_, POOL_F4D0, ZERO_A, W)]
+    assert A.validate_incumbent(weth_inc(W), {"hash": "0x1", "from": A1A4, "to": A1A4, "transfers": big_sink}, pool_addrs=pools)["status"] == "MAGNITUDE_MISMATCH"
+    # zero address never appears in the sink audit table
+    i = weth_inc(W)
+    i.validation = v
+    assert [r["addr"] for r in A.sink_recipient_top([i])["by_count"]] == [SINK]
+
+
+def test_unwrapped_native_counted_separately_in_summary_and_report():
+    i = weth_inc()
+    i.gross_profit_usd = 12.5
+    i.validation = {"status": "UNWRAPPED_NATIVE"}
+    s = A.validation_summary([i])
+    assert s["UNWRAPPED_NATIVE"] == {"count": 1, "gross_usd_sum": 12.5, "gross_usd_null_count": 0} and s["CONFIRMED"]["count"] == 0
+    from tools.chain_census import report as R
+    eps = [{"episode_id": "e0"}]
+    attr = {"episodes": [{"episode_id": "e0", "taken_by_incumbent": True, "lag_blocks": 1, "tx_index": 0, "incumbent_to": "r",
+                          "incumbent_validation": "UNWRAPPED_NATIVE", "incumbent_gross_profit": {"usd": 12.5}}]}
+    sec = R.attribution_section(eps, attr)
+    assert sec["incumbent_gross_profit_usd_sum"] == 0.0 and sec["incumbent_validation_taken"]["UNWRAPPED_NATIVE"] == {"count": 1, "gross_usd_sum": 12.5}
+    assert "UNWRAPPED_NATIVE 1" in sec["conclusion"]

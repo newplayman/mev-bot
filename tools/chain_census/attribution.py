@@ -368,7 +368,9 @@ TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523
 
 NATIVE_ETH = "0x" + "0" * 40
 CONFIRMED_STATUSES = ("CONFIRMED", "CONFIRMED_SINK")
-ALL_STATUSES = ("CONFIRMED", "CONFIRMED_SINK", "AMBIGUOUS", "MAGNITUDE_MISMATCH", "UNCONFIRMED", "UNKNOWN_NATIVE", "UNKNOWN")
+ALL_STATUSES = ("CONFIRMED", "CONFIRMED_SINK", "AMBIGUOUS", "MAGNITUDE_MISMATCH", "UNWRAPPED_NATIVE", "UNCONFIRMED", "UNKNOWN_NATIVE", "UNKNOWN")
+# burn / null addresses are never profit recipients (a WETH Transfer to 0x0 is an unwrap to native ETH, not a landing)
+BURN_ADDRS = frozenset({"0x" + "0" * 40, "0x000000000000000000000000000000000000dead"})
 # addresses that are pools / infrastructure, never "profit recipients": the V4 PoolManager (engine constant,
 # rh_replay/src/replay.rs:23) and Multicall3
 INFRA_ADDRS = frozenset({"0x8366a39cc670b4001a1121b8f6a443a643e40951", "0xca11bde05977b3631167028862be2a173976ca11"})
@@ -451,8 +453,10 @@ def validate_incumbent(inc: "IncumbentTx", rec: Optional[Dict[str, Any]], decima
                        net_over_raw=(actor_net / inc.raw_profit) if inc.raw_profit else None)
         return out
     pools = {p.lower() for p in (pool_addrs or set())} | {p.lower() for p in inc.pools} | set(INFRA_ADDRS)
-    recips = {a: n.get(cyc, 0) for a, n in net_by_addr.items() if a not in pools and n.get(cyc, 0) > 0}
+    recips = {a: n.get(cyc, 0) for a, n in net_by_addr.items() if a not in pools and a not in BURN_ADDRS and n.get(cyc, 0) > 0}
     total = sum(recips.values())
+    burned = {a: net_by_addr[a].get(cyc, 0) for a in BURN_ADDRS if net_by_addr.get(a, {}).get(cyc, 0) > 0}
+    burn_total = sum(burned.values())
     if recips and inc.raw_profit > 0 and total >= inc.raw_profit - tol:
         nonpool = [a for a in net_by_addr if a not in pools]
         det, reason = _other_tokens_acquired(net_by_addr, nonpool, cyc, decimals, prices, dust_usd)
@@ -466,6 +470,12 @@ def validate_incumbent(inc: "IncumbentTx", rec: Optional[Dict[str, Any]], decima
         else:
             out.update(status="CONFIRMED_SINK", reason="PROFIT_TO_SINK_ADDRESS", confirmed_net_raw=total, confirmed_usd=usd_of(total),
                        net_over_raw=(total / inc.raw_profit) if inc.raw_profit else None)
+        return out
+    if burn_total > 0 and burn_total > total and burn_total >= inc.raw_profit - tol:
+        # the major positive net of the cycle token went to the zero/dead address: an unwrap to native ETH
+        out.update(status="UNWRAPPED_NATIVE", reason="CYCLE_TOKEN_BURNED_TO_NULL_ADDRESS",
+                   unwrapped=[{"addr": a, "amount": v} for a, v in sorted(burned.items())], unwrapped_raw=burn_total,
+                   unwrapped_usd=usd_of(burn_total), net_over_raw=(burn_total / inc.raw_profit) if inc.raw_profit else None)
         return out
     out.update(status="UNCONFIRMED", reason="NO_CYCLE_TOKEN_NET_INFLOW")
     return out
