@@ -115,6 +115,17 @@ def build_log_index(shards_dir: Path):
     return idx, txs, sorted(ranges)
 
 
+def build_block_times(shards_dir: Path) -> Dict[int, int]:
+    """block -> unix seconds from shard logs that carry `blockTimestamp` (newer nodes); empty if none do."""
+    from tools.chain_census.universe import iter_logs_from_shards
+    out: Dict[int, int] = {}
+    for log in iter_logs_from_shards(shards_dir):
+        b, t = _hexint(log.get("blockNumber")), _hexint(log.get("blockTimestamp"))
+        if b is not None and t is not None:
+            out[b] = t
+    return out
+
+
 def coverage_gaps(ranges: List[Tuple[int, int]], lo: Optional[int], hi: Optional[int]) -> List[Tuple[int, int]]:
     """Sub-ranges of [lo, hi] not covered by the union of inclusive `ranges`."""
     if lo is None or hi is None:
@@ -199,7 +210,7 @@ def _new_cov(topic_lookup) -> Dict[str, Any]:
             "any_pool_field": False, "window_attribution": Counter(), "gate_signals": {},
             "unknown_pool_pools": Counter(), "unknown_pool_no_pool_field": 0,
             "schema_missing_block": 0, "join_misses": 0, "touch_filter_active": topic_lookup is not None,
-            "ignored_non_touch_lines": 0, "intra_block": [],
+            "ignored_non_touch_lines": 0, "intra_block": [], "block_recv_ns": {},
             "hook_signals": 0, "hook_pools": set(), "hook_pairs": set()}
 
 
@@ -267,7 +278,7 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print,
                       "peak_block": None, "peak_signal": None, "positive_blocks": 0,
                       "open_log_index": last["li"], "open_tx_index": last["tx"], "would_order": False,
                       "record_all_capped": False, "hook_unmodeled": False, "would_block_union": [],
-                      "uncertain_blocks": 0, "uncertain_reasons": {}, "close_uncertain": False}
+                      "tax_unknown_any": False, "uncertain_blocks": 0, "uncertain_reasons": {}, "close_uncertain": False}
                 open_eps[key] = ep
                 episodes.append(ep)
             ep["positive_blocks"] += 1
@@ -281,6 +292,8 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print,
             ep["would_order"] = ep["would_order"] or any(x[3].get("order") is not None for x in pos)
             ep["record_all_capped"] = ep["record_all_capped"] or any(bool(x[3].get("record_all_capped")) for x in pos)
             ep["hook_unmodeled"] = ep["hook_unmodeled"] or any(bool(x[3].get("hook_unmodeled")) for x in pos)
+            ep["tax_unknown_any"] = ep["tax_unknown_any"] or any(
+                (x[3].get("estimate") or {}).get("tax_status") != "KNOWN" for x in pos)
             return
         if any(x[0] == "nonpos" for x in entries) or not entries:
             if ep is not None:
@@ -296,6 +309,8 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print,
                 tf, tl = txid(b, f["li"], f["tx"]), txid(b, last["li"], last["tx"])
                 cov["intra_block"].append({
                     "block": b, "pool_cheap": c, "pool_expensive": e, "peak_net_usd": peak,
+                    "tax_known": all((x[3].get("estimate") or {}).get("tax_status") == "KNOWN"
+                                     for l in firsts for x in l["sigs"][key] if x[0] == "pos"),
                     "open_log_index": f["li"], "open_tx_index": f["tx"], "close_log_index": last["li"],
                     "close_tx_index": last["tx"],
                     "log_gap": (last["li"] - f["li"]) if isinstance(last["li"], int) and isinstance(f["li"], int) else None,
@@ -330,6 +345,7 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print,
         if isinstance(rn, int):
             cov["first_recv_ns"] = rn if cov["first_recv_ns"] is None else min(cov["first_recv_ns"], rn)
             cov["last_recv_ns"] = rn if cov["last_recv_ns"] is None else max(cov["last_recv_ns"], rn)
+            cov["block_recv_ns"].setdefault(b, rn)
         if rec.get("skip_reason"):
             cov["skip_reasons"][rec["skip_reason"]] += 1
             if rec["skip_reason"] == "unknown_pool":
@@ -552,6 +568,30 @@ def build_episodes_anypos(records: Iterable[Dict[str, Any]], warn=print,
     return episodes, cov
 
 
+def load_exclude_pools(path: Optional[Path], prior_gate_pools: Optional[List[Path]] = None) -> Dict[str, str]:
+    """Known-bad pools -> reason.  `path`: JSON list of pools, or {"pools": [...], "reasons": {pool: reason}}.
+    Every repeatable `prior_gate_pools` file (gate_pools.jsonl.gz of earlier runs) contributes pools whose verdict was
+    TICK_NET_MISMATCH (reason PRIOR_TICK_NET_MISMATCH).  Explicit entries win over the automatic ones."""
+    out: Dict[str, str] = {}
+    for pf in prior_gate_pools or []:
+        with gzip.open(pf, "rt", encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    r = json.loads(line)
+                    if r.get("verdict") == "TICK_NET_MISMATCH" and r.get("pool"):
+                        out[r["pool"].lower()] = "PRIOR_TICK_NET_MISMATCH"
+    if path:
+        with open(path, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        pools = d.get("pools", []) if isinstance(d, dict) else d
+        reasons = d.get("reasons", {}) if isinstance(d, dict) else {}
+        reasons = {k.lower(): v for k, v in reasons.items()}
+        for pl in pools:
+            if isinstance(pl, str):
+                out[pl.lower()] = str(reasons.get(pl.lower()) or "KNOWN_BAD_POOL")
+    return out
+
+
 def load_episodes(decisions: Path, shards_dir: Optional[Path], warn=print):
     """The ONE place episodes are built for both the episodes CLI and report.py (they must agree).
     Returns (episodes, cov, flags, shard_ranges, gaps)."""
@@ -582,6 +622,9 @@ def parse_args(argv=None):
     p.add_argument("--shards-dir", type=Path, default=None, help="window log shards (topic0 join; required unless --no-touch-filter)")
     p.add_argument("--no-touch-filter", action="store_true",
                    help="run without shards: every applied log counts as touching (output flagged SHARDS_NOT_GIVEN)")
+    p.add_argument("--exclude-pools", type=Path, default=None, help="known-bad pools JSON (list or {pools, reasons})")
+    p.add_argument("--prior-gate-pools", type=Path, action="append", default=[],
+                   help="earlier gate_pools.jsonl.gz (repeatable); TICK_NET_MISMATCH pools are auto-excluded")
     p.add_argument("--out", type=Path, required=True, help="episodes JSON")
     return p.parse_args(argv)
 
@@ -593,6 +636,9 @@ def main(argv=None) -> int:
               "pass --no-touch-filter to accept the unfiltered, flagged output", file=sys.stderr)
         return 2
     eps, cov, flags, _ranges, gaps = load_episodes(a.decisions, a.shards_dir)
+    bad = load_exclude_pools(a.exclude_pools, a.prior_gate_pools)
+    for e in eps:                                   # annotate only: attribution still sees every episode
+        e["excluded_pool_reason"] = bad.get(e["pool_cheap"]) or bad.get(e["pool_expensive"])
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump({"episodes": eps, "window_end_block": cov["to_block"], "from_block": cov["from_block"],

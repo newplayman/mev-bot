@@ -27,7 +27,7 @@ if str(ROOT) not in sys.path:
 
 from tools.chain_census.episodes import (  # noqa: E402
     LIVE_PATH_WINDOW_MISSING, WINDOW_CAUSES, build_episodes, build_topic_index, coverage_gaps, iter_decisions,
-    build_episodes_anypos, load_episodes, parse_float)
+    build_block_times, build_episodes_anypos, load_episodes, load_exclude_pools, parse_float)
 
 DEGENERATE_N = 20
 SECONDS_PER_BLOCK_ESTIMATE = 0.1
@@ -413,10 +413,16 @@ def attribution_section(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]
     lags = [t["lag_blocks"] for t in taken if t.get("lag_blocks") is not None]
     idxs = [t["tx_index"] for t in taken if t.get("tx_index") is not None]
     to_cnt = Counter(t.get("incumbent_to") for t in taken)
-    profit_usd = sum(t["incumbent_gross_profit"]["usd"] for t in taken
-                     if t.get("incumbent_gross_profit") and t["incumbent_gross_profit"].get("usd") is not None)
-    null_usd = sum(1 for t in taken if not t.get("incumbent_gross_profit")
-                   or t["incumbent_gross_profit"].get("usd") is None)
+    def _usd(t):
+        gp = t.get("incumbent_gross_profit")
+        return gp.get("usd") if gp else None
+    conf = [t for t in taken if t.get("incumbent_validation") == "CONFIRMED"]
+    profit_usd = sum(_usd(t) for t in conf if _usd(t) is not None)           # headline: receipt-CONFIRMED only
+    null_usd = sum(1 for t in conf if _usd(t) is None)
+    by_val = {}
+    for st in ("CONFIRMED", "AMBIGUOUS", "UNCONFIRMED", "UNKNOWN"):
+        grp = [t for t in taken if (t.get("incumbent_validation") or "UNKNOWN") == st]
+        by_val[st] = {"count": len(grp), "gross_usd_sum": sum(_usd(t) for t in grp if _usd(t) is not None)}
     raw_by_token: Dict[str, int] = defaultdict(int)
     for t in taken:
         gp = t.get("incumbent_gross_profit")
@@ -428,6 +434,7 @@ def attribution_section(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]
         "lag_blocks_p50": compute_linear_percentile(lags, 50), "lag_blocks_p90": compute_linear_percentile(lags, 90),
         "lag1_ratio": lag1, "tx_index_distribution": dict(sorted(Counter(idxs).items())),
         "tx_index_p50": compute_linear_percentile(idxs, 50),
+        "incumbent_validation_taken": by_val,
         "incumbent_gross_profit_usd_sum": profit_usd, "incumbent_gross_profit_usd_null_count": null_usd,
         "incumbent_gross_profit_raw_by_token": dict(raw_by_token),
         "top10_incumbent_to": [{"to": k, "count": v} for k, v in to_cnt.most_common(10)],
@@ -443,7 +450,8 @@ def attribution_section(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]
     out["conclusion"] = (
         f"{tag}{len(eps)} 个 episode 中 {len(taken)} 个被对手吃掉；lag 块数 p50={_f(out['lag_blocks_p50'])} "
         f"p90={_f(out['lag_blocks_p90'])}，lag=1 占比 {('%.1f%%' % (lag1 * 100)) if lag1 is not None else 'n/a'}；"
-        f"对手毛利 USD 合计 {profit_usd:.6g}（另 {null_usd} 笔因缺 decimals/价格为 null）。"
+        f"对手毛利(仅回执净流 CONFIRMED，{len(conf)} 笔) USD 合计 {profit_usd:.6g}（另 {null_usd} 笔因缺 decimals/价格为 null；"
+        f"AMBIGUOUS {by_val['AMBIGUOUS']['count']}、UNCONFIRMED {by_val['UNCONFIRMED']['count']}、UNKNOWN {by_val['UNKNOWN']['count']} 笔不计入）。"
     )
     return out
 
@@ -499,6 +507,12 @@ def build_clusters(eps: List[Dict[str, Any]], window_end: Optional[int]) -> List
     return out
 
 
+def _ex_top(vals: List[float], k: int) -> Dict[str, Any]:
+    rest = sorted(vals, reverse=True)[k:]
+    return {"removed": min(k, len(vals)), "count": len(rest), "value_sum": sum(rest),
+            "value_p50": compute_linear_percentile(rest, 50), "value_p90": compute_linear_percentile(rest, 90)}
+
+
 def cluster_section(clusters: List[Dict[str, Any]], pair_eps: List[Dict[str, Any]]) -> Dict[str, Any]:
     n = len(clusters)
     closed = [c["duration_blocks"] for c in clusters if c["status"] == "CLOSED"]
@@ -532,6 +546,7 @@ def cluster_section(clusters: List[Dict[str, Any]], pair_eps: List[Dict[str, Any
         "would_order_all": sum(1 for c in clusters if c["would_order_all"]),
         "would_order_value_any_usd": sum(c["value_usd"] for c in clusters if c["would_order_any"]),
         "funnel": {g: gates[g] for g in sorted(gates)},
+        "ex_top5": _ex_top(vals, 5),
         "top_pairs_share_note": "per-pair top-10 share is a pair-level figure",
     }
     tag = "DEGENERATE(n_closed<20) " if deg else ""
@@ -571,6 +586,98 @@ def intra_block_section(records: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
+
+def _block_times(cov: Dict[str, Any], shards_dir: Optional[Path]) -> Tuple[Dict[int, float], Optional[str]]:
+    """block -> seconds.  Prefer shard `blockTimestamp`; else the decisions' recv_ns (first line of the block)."""
+    if shards_dir:
+        t = build_block_times(Path(shards_dir))
+        if t:
+            return {b: float(x) for b, x in t.items()}, "shards.blockTimestamp"
+    if cov.get("block_recv_ns"):
+        return {b: ns / 1e9 for b, ns in cov["block_recv_ns"].items()}, "decisions.recv_ns"
+    return {}, None
+
+
+def build_time_series(clusters, intra_records, included, attr, block_times, bucket_seconds, source) -> Dict[str, Any]:
+    """Per-bucket (default hourly) series: cluster count/value, intra-block value (dedup per (pool,block) group),
+    incumbent-eaten episodes.  Median and worst bucket are reported over buckets with a time stamp."""
+    import bisect
+    if not block_times:
+        return {"available": False}
+    known = sorted(block_times)
+    t0 = min(block_times.values())
+
+    def bucket(b: int) -> Optional[int]:
+        t = block_times.get(b)
+        if t is None:
+            i = bisect.bisect_right(known, b) - 1
+            if i < 0:
+                return None
+            t = block_times[known[i]]
+        return int((t - t0) // bucket_seconds)
+
+    series: Dict[int, Dict[str, Any]] = {}
+
+    def row(k):
+        return series.setdefault(k, {"bucket": k, "clusters": 0, "cluster_value_usd": 0.0, "intra_block_value_usd": 0.0,
+                                     "intra_block_clusters": 0, "eaten_episodes": 0})
+    for c in clusters:
+        k = bucket(c["open_block"])
+        if k is not None:
+            r = row(k)
+            r["clusters"] += 1
+            r["cluster_value_usd"] += c["value_usd"]
+    n = len(intra_records)
+    edges = [(i, j) for i in range(n) for j in range(i + 1, n)
+             if intra_records[i]["block"] == intra_records[j]["block"]
+             and {intra_records[i]["pool_cheap"], intra_records[i]["pool_expensive"]}
+             & {intra_records[j]["pool_cheap"], intra_records[j]["pool_expensive"]}]
+    for g in _uf_groups(n, edges):
+        k = bucket(intra_records[g[0]]["block"])
+        if k is not None:
+            r = row(k)
+            r["intra_block_clusters"] += 1
+            r["intra_block_value_usd"] += max(intra_records[i]["peak_net_usd"] for i in g)
+    if attr:
+        by_id = {e.get("episode_id"): e for e in attr.get("episodes", [])}
+        for e in included:
+            if by_id.get(e["episode_id"], {}).get("taken_by_incumbent"):
+                k = bucket(e["open_block"])
+                if k is not None:
+                    row(k)["eaten_episodes"] += 1
+    rows = [series[k] for k in sorted(series)]
+    vals = sorted(rows, key=lambda r: r["cluster_value_usd"])
+    return {"available": True, "bucket_seconds": bucket_seconds, "time_source": source, "buckets": rows,
+            "n_buckets": len(rows),
+            "median_bucket": vals[(len(vals) - 1) // 2] if vals else None, "worst_bucket": vals[0] if vals else None,
+            "best_bucket": vals[-1] if vals else None}
+
+
+def actual_vs_theoretical(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Matched episodes: incumbent ACTUAL gross (USD, receipt-CONFIRMED only for the headline totals) next to our
+    THEORETICAL peak.  The unvalidated totals are shown separately, labelled."""
+    if not attr:
+        return {"available": False}
+    by_id = {e.get("episode_id"): e for e in attr.get("episodes", [])}
+    rows = []
+    for e in eps:
+        a = by_id.get(e["episode_id"])
+        if a and a.get("taken_by_incumbent"):
+            gp = a.get("incumbent_gross_profit") or {}
+            rows.append({"episode_id": e["episode_id"], "theoretical_usd": e.get("peak_net_usd"), "actual_usd": gp.get("usd"),
+                         "validation": a.get("incumbent_validation") or "UNKNOWN"})
+
+    def tot(rs):
+        th = [r["theoretical_usd"] for r in rs if r["theoretical_usd"] is not None]
+        ac = [r["actual_usd"] for r in rs if r["actual_usd"] is not None]
+        return {"matched": len(rs), "theoretical_sum": sum(th), "theoretical_median": compute_linear_percentile(th, 50),
+                "actual_n": len(ac), "actual_sum": sum(ac), "actual_median": compute_linear_percentile(ac, 50)}
+    conf = [r for r in rows if r["validation"] == "CONFIRMED"]
+    return {"available": True, "rows": rows[:200], "confirmed_only": tot(conf),
+            "all_matched_unvalidated": dict(tot(rows), label="含 AMBIGUOUS/UNCONFIRMED/UNKNOWN，仅供对照，不是头条"),
+            "by_validation": dict(Counter(r["validation"] for r in rows))}
+
+
 CAVEATS = [
     "引擎在 fee untrusted/unresolved 时 try_signal 返回 None：这类机会在 decisions 中不可见（不在 episode 内，也不在漏斗内）。",
     "决策粒度为区块：块内被对手吃掉的机会（lag=0）不可见；episode 要到下一次触及该池才会被判关闭。",
@@ -584,7 +691,8 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
                  venues: Dict[str, Tuple[str, str]], warn=print, metrics_path: Optional[Path] = None,
                  whitelist: Optional[set] = None, registry_path: Optional[Path] = None,
                  watchlist: Optional[Dict[str, Any]] = None, live_min_pool_usd_volume: float = 1000.0,
-                 pool_verdicts: Optional[Dict[str, str]] = None, shards_dir: Optional[Path] = None) -> Dict[str, Any]:
+                 pool_verdicts: Optional[Dict[str, str]] = None, shards_dir: Optional[Path] = None,
+                 exclude_pools: Optional[Dict[str, str]] = None, bucket_seconds: float = 3600.0) -> Dict[str, Any]:
     attr_flags = list(((attr or {}).get("summary") or {}).get("flags") or [])
     eps, cov, flags, shard_ranges, gaps = load_episodes(decisions, shards_dir, warn=warn)
     if "ATTRIBUTION_LOW_COVERAGE" in attr_flags:
@@ -601,23 +709,40 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
     annotate_tick_spans(eps, gate, venues)
     anypos_eps = cov.pop("anypos_episodes", [])
     reasons = {id(e): gate_exclusion_reason(e, gate, pool_verdicts) for e in eps}
-    gate_pass = [e for e in eps if reasons[id(e)] is None]
+    exclude_pools = {k.lower(): v for k, v in (exclude_pools or {}).items()}
+
+    def bad_reason(pa, pb):
+        return exclude_pools.get(pa) or exclude_pools.get(pb)
+    gate_pass0 = [e for e in eps if reasons[id(e)] is None]
+    kb_reason = {id(e): bad_reason(e["pool_cheap"], e["pool_expensive"]) for e in gate_pass0}
+    known_bad = [e for e in gate_pass0 if kb_reason[id(e)]]
+    gate_pass = [e for e in gate_pass0 if not kb_reason[id(e)]]
     excluded = [e for e in eps if reasons[id(e)] is not None]
     excluded_by_reason = dict(Counter(reasons[id(e)] for e in excluded))
     tick_section = tick_span_section(gate_pass)
     tick_unverified = [e for e in gate_pass if e["tick_flag"]]
     verified_eps = [e for e in gate_pass if not e["tick_flag"]]
     hook_excl = [e for e in verified_eps if e.get("hook_unmodeled")]
-    included = [e for e in verified_eps if not e.get("hook_unmodeled")]
+    hook_ok = [e for e in verified_eps if not e.get("hook_unmodeled")]
+    # unverified tax (peak OR any positive signal not KNOWN) is excluded from ALL value metrics until verified
+    tax_excl = [e for e in hook_ok if e.get("tax_unknown_any") or not e.get("tax_known")]
+    included = [e for e in hook_ok if not (e.get("tax_unknown_any") or not e.get("tax_known"))]
     window_end = cov["to_block"]
     clusters = build_clusters(included, window_end)
     cluster_sec = cluster_section(clusters, included)
-    intra_ok = [r for r in cov["intra_block"]
-                if gate_exclusion_reason({"pool_cheap": r["pool_cheap"], "pool_expensive": r["pool_expensive"]}, gate, pool_verdicts) is None]
+    gate_ok_intra = [r for r in cov["intra_block"]
+                     if gate_exclusion_reason({"pool_cheap": r["pool_cheap"], "pool_expensive": r["pool_expensive"]}, gate, pool_verdicts) is None]
+    intra_kb = [r for r in gate_ok_intra if bad_reason(r["pool_cheap"], r["pool_expensive"])]
+    intra_clean = [r for r in gate_ok_intra if not bad_reason(r["pool_cheap"], r["pool_expensive"])]
+    intra_tax = [r for r in intra_clean if not r.get("tax_known")]
+    intra_ok = [r for r in intra_clean if r.get("tax_known")]
     intra_sec = intra_block_section(intra_ok)
     intra_sec["total_before_gate"] = len(cov["intra_block"])
     anypos_ok = [e for e in anypos_eps if gate_exclusion_reason(e, gate, pool_verdicts) is None]
     attr_sec = attribution_section(included, attr)
+    block_times, time_src = _block_times(cov, shards_dir)
+    time_series = build_time_series(clusters, intra_ok, included, attr, block_times, bucket_seconds, time_src)
+    avt = actual_vs_theoretical(included, attr)
     if attr_sec.get("episode_id_mismatch"):
         flags.append("EPISODE_ID_MISMATCH")
     groups: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
@@ -643,6 +768,20 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         "hook_unmodeled_excluded": episode_metrics(hook_excl),
         "episodes_excluded_by_reason": excluded_by_reason,
         "clusters": {k: v for k, v in cluster_sec.items()},
+        "known_bad_pool_excluded": {
+            "episodes": len(known_bad), "peak_sum_usd": sum((e.get("peak_net_usd") or 0.0) for e in known_bad),
+            "by_reason": dict(Counter(kb_reason[id(e)] for e in known_bad)),
+            "intra_block_records": len(intra_kb), "intra_block_peak_sum_usd": sum(r["peak_net_usd"] for r in intra_kb),
+            "items": [{"episode_id": e["episode_id"], "pools": [e["pool_cheap"], e["pool_expensive"]],
+                       "reason": kb_reason[id(e)], "peak_net_usd": e.get("peak_net_usd")} for e in known_bad[:50]],
+            "note": "触及已知坏池的 episode/簇不计入任何头条指标，单列于此"},
+        "tax_unverified": {"label": "未核实税，不计入", "episodes": len(tax_excl),
+                           "peak_sum_usd": sum((e.get("peak_net_usd") or 0.0) for e in tax_excl),
+                           "clusters": len(build_clusters(tax_excl, window_end)),
+                           "cluster_value_sum_usd": sum(c["value_usd"] for c in build_clusters(tax_excl, window_end)),
+                           "intra_block_records": len(intra_tax), "intra_block_peak_sum_usd": sum(r["peak_net_usd"] for r in intra_tax)},
+        "time_series": time_series,
+        "incumbent_actual_vs_theoretical": avt,
         "intra_block_only": intra_sec,
         "any_positive_in_block": {"label": "SECONDARY DIAGNOSTIC: 块内任一日志为正即算开启（高估可捕获机会与持续时间）",
                                   "metrics": episode_metrics(anypos_ok)},
@@ -709,6 +848,12 @@ def render_md(r: Dict[str, Any]) -> str:
          f"同 tx 抹平 {r['intra_block_only']['closed_by_same_tx']}，后续 tx 抹平 {r['intra_block_only']['closed_by_later_tx']}，tx 未知 {r['intra_block_only']['tx_unknown']}；"
          f"log 间隔 p50={_f(r['intra_block_only']['log_gap_p50'])}，tx 间隔 p50={_f(r['intra_block_only']['tx_gap_p50'])}",
          f"- hook 信号统计: {r['hook_stats']}",
+         f"- 去掉前 5 个簇后: {r['clusters']['ex_top5']}",
+         f"- 已知坏池排除（不计入任何头条）: {r['known_bad_pool_excluded']['episodes']} 个 episode / {r['known_bad_pool_excluded']['peak_sum_usd']:.6g} USD，按原因 {r['known_bad_pool_excluded']['by_reason']}",
+         f"- 未核实税，不计入: {r['tax_unverified']['episodes']} 个 episode / {r['tax_unverified']['peak_sum_usd']:.6g} USD（簇 {r['tax_unverified']['clusters']}，块内抹平 {r['tax_unverified']['intra_block_records']} 个）",
+         f"- 按时间桶: {('%s 个桶(%ss，来源 %s)，中位桶 %s，最差桶 %s' % (r['time_series']['n_buckets'], r['time_series']['bucket_seconds'], r['time_series']['time_source'], r['time_series']['median_bucket'], r['time_series']['worst_bucket'])) if r['time_series'].get('available') else '无时间戳来源'}",
+         f"- 对手实际毛利 vs 我方理论峰值（回执 CONFIRMED）: {r['incumbent_actual_vs_theoretical'].get('confirmed_only') if r['incumbent_actual_vs_theoretical'].get('available') else 'n/a'}；"
+         f"含未校验: {r['incumbent_actual_vs_theoretical'].get('all_matched_unvalidated') if r['incumbent_actual_vs_theoretical'].get('available') else 'n/a'}",
          "", "## pair 级（非独立，次要）", o["conclusion"],
          f"- [次要诊断 any_positive_in_block] {r['any_positive_in_block']['metrics']['conclusion']}",
          f"- 因池未通过 gate 逐池验证排除: {r['episodes_excluded_state_unverified']} / {r['episodes_total']}，按原因 {r['episodes_excluded_by_reason']}；"
@@ -776,6 +921,9 @@ def parse_args(argv=None):
     p.add_argument("--txmeta", type=Path, default=None)
     p.add_argument("--engine-metrics", type=Path, default=None, help="engine metrics.json (args -> --census-eager-hooked provenance)")
     p.add_argument("--pool-whitelist", type=Path, default=None, help="live pool whitelist JSON (list, or dict with lists/keys)")
+    p.add_argument("--exclude-pools", type=Path, default=None, help="known-bad pools JSON (list or {pools, reasons})")
+    p.add_argument("--prior-gate-pools", type=Path, action="append", default=[], help="earlier gate_pools.jsonl.gz (repeatable)")
+    p.add_argument("--bucket-seconds", type=float, default=3600.0, help="time-series bucket (default hourly)")
     p.add_argument("--gate-pools", type=Path, default=None, help="gate_pools.jsonl.gz (default: next to --gate-result)")
     p.add_argument("--shards-dir", type=Path, default=None, help="window log shards (join to topic0, coverage check)")
     p.add_argument("--watchlist", type=Path, default=None, help="census watchlist json {pools:{key:{usd_volume}}}")
@@ -797,9 +945,10 @@ def main(argv=None) -> int:
                        metrics_path=a.engine_metrics,
                        whitelist=load_whitelist(a.pool_whitelist), registry_path=a.registry,
                        watchlist=load_watchlist_volumes(a.watchlist), live_min_pool_usd_volume=a.live_min_pool_usd_volume,
-                       pool_verdicts=load_pool_verdicts(gp), shards_dir=a.shards_dir)
+                       pool_verdicts=load_pool_verdicts(gp), shards_dir=a.shards_dir,
+                       exclude_pools=load_exclude_pools(a.exclude_pools, a.prior_gate_pools), bucket_seconds=a.bucket_seconds)
     rep["inputs_sha256"] = {str(p): sha256_file(p) for p in
-                            (a.decisions, a.gate_result, gp, a.attribution, a.txmeta, a.final_state, a.engine_metrics, a.pool_whitelist, a.registry, a.watchlist) if p}
+                            (a.decisions, a.gate_result, gp, a.attribution, a.txmeta, a.final_state, a.engine_metrics, a.pool_whitelist, a.registry, a.watchlist, a.exclude_pools, *a.prior_gate_pools) if p}
     a.out_json.parent.mkdir(parents=True, exist_ok=True)
     with open(a.out_json, "w", encoding="utf-8") as f:
         json.dump({k: v for k, v in rep.items() if k != "_episodes"}, f, indent=2, ensure_ascii=False)

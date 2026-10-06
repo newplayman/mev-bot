@@ -16,7 +16,7 @@ def hx(v):
 
 
 def sig(cheap=C, exp=E_, net=0.5, ok=True, **extra):
-    est = {"ok": True, "expected_net_profit_usd": hx(net)} if ok else {"ok": False, "reason": "MISSING_ETH_PRICE"}
+    est = {"ok": True, "expected_net_profit_usd": hx(net), "tax_status": "KNOWN"} if ok else {"ok": False, "reason": "MISSING_ETH_PRICE"}
     d = {"pool_cheap": cheap, "pool_expensive": exp, "gate_outcome": "PAIR_PERSISTENCE_LOW", "would_block": [],
          "estimate": est}
     d.update(extra)
@@ -156,7 +156,7 @@ def test_gate_exclusion_per_episode_fail_closed():
 
 def test_attribution_section_hand_computed():
     eps = [{"episode_id": f"e{i}"} for i in range(5)]
-    mk_ = lambda i, lag, idx, to, usd: {"episode_id": f"e{i}", "taken_by_incumbent": True, "lag_blocks": lag, "tx_index": idx,
+    mk_ = lambda i, lag, idx, to, usd: {"episode_id": f"e{i}", "taken_by_incumbent": True, "incumbent_validation": "CONFIRMED", "lag_blocks": lag, "tx_index": idx,
                                         "incumbent_to": to, "incumbent_gross_profit": {"token": "T", "raw_amount": 10, "usd": usd}}
     attr = {"episodes": [mk_(0, 1, 0, "r1", 1.5), mk_(1, 1, 2, "r1", None), mk_(2, 2, 2, "r2", 2.0),
                          mk_(3, 3, 5, "r1", 0.5), {"episode_id": "e4", "taken_by_incumbent": False}]}
@@ -464,7 +464,7 @@ def test_cli_whitelist_registry_flags_and_report_counts(tmp_path):
     assert r["episodes_included"] == 1 and r["whitelist_given"] is True and r["episodes_both_in_whitelist"] == 0
     gt = r["funnel"]["gates"]["NOT_IN_WHITELIST"]
     assert gt["blocked_episodes"] == 1 and gt["union_blocked_episodes"] == 1 and gt["blocked_positive_net_usd"] == 1.0
-    assert r["episodes_tax_unknown"] == 1                          # sig() has no tax_status
+    assert r["episodes_tax_unknown"] == 0                          # sig() is tax-KNOWN by default (unknown ones are excluded earlier)
     assert "unknown_pool 分类" in om.read_text()
 
 
