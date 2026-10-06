@@ -1708,6 +1708,7 @@ dependencies = [
  "rh_core",
  "rh_quote",
  "rh_replay",
+ "ruint",
  "serde",
  "serde_json",
  "sha2",

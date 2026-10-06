@@ -6,7 +6,9 @@ use flate2::write::GzEncoder;
 use flate2::Compression;
 use rh_replay::pipeline::{pid_key, Pipeline};
 use rh_replay::types::{format_address, PoolId, RuntimeWatchlist};
+use ruint::aliases::U256;
 use serde_json::{json, Map, Value};
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
@@ -113,6 +115,18 @@ pub fn build_final_state(
             if w.initialized {
                 o.insert("window_tick_lo".into(), json!(w.min_observed_tick));
                 o.insert("window_tick_hi".into(), json!(w.max_observed_tick));
+                // tick-table verification data (read-only): exactly the window values the quoter uses
+                let ts = if w.tick_spacing > 0 { w.tick_spacing } else { meta.tick_spacing.unwrap_or(0).max(1) };
+                let cur = pl.store.states.get(pid).and_then(|st| st.tick).or(w.tick);
+                o.insert("tick_spacing".into(), json!(ts));
+                if let Some(cur) = cur {
+                    o.insert("tick_sample".into(), json!(tick_sample(&w.ticks, cur)));
+                    let (bm, derived) = bitmap_sample(&w.ticks, cur, ts);
+                    o.insert("bitmap_sample".into(), bm);
+                    if derived {
+                        o.insert("bitmap_derived".into(), json!(true));
+                    }
+                }
             }
             o.insert("window_pinned_block".into(), json!(w.pinned_block));
             o.insert("window_last_refresh_block".into(), json!(w.last_refresh_block));
@@ -190,4 +204,110 @@ pub fn open_tape(
         return Ok(None);
     }
     crate::recording_rpc::SharedTapeRecorder::from_path(out_dir.join("tape.jsonl.gz")).map(Some)
+}
+
+
+/// Up to 8 nearest initialized ticks strictly below `cur` (nearest first) followed by up to 8 at-or-above
+/// (nearest first), with the window's own liquidity_net values (decimal strings).
+pub fn tick_sample(ticks: &BTreeMap<i32, i128>, cur: i32) -> Vec<Value> {
+    let below = ticks.range(..cur).rev().take(8);
+    let above = ticks.range(cur..).take(8);
+    below
+        .chain(above)
+        .map(|(t, net)| json!({"tick": t, "liquidity_net": net.to_string()}))
+        .collect()
+}
+
+/// tickBitmap words for word indices center-1, center, center+1 where
+/// compressed = floor(cur / ts) (floor, not truncation) and word = compressed >> 8 (arithmetic).
+/// The window stores no bitmap words, so they are derived from its initialized-tick set
+/// (returns `derived = true`). Ticks not aligned to the spacing are ignored.
+pub fn bitmap_sample(ticks: &BTreeMap<i32, i128>, cur: i32, ts: i32) -> (Value, bool) {
+    let ts = ts.max(1);
+    let center = cur.div_euclid(ts).div_euclid(256);
+    let mut words: BTreeMap<i32, U256> = BTreeMap::new();
+    for w in (center - 1)..=(center + 1) {
+        words.insert(w, U256::ZERO);
+    }
+    for t in ticks.keys() {
+        if t.rem_euclid(ts) != 0 {
+            continue;
+        }
+        let idx = t.div_euclid(ts);
+        let word = idx.div_euclid(256);
+        let bit = idx.rem_euclid(256) as usize;
+        if let Some(v) = words.get_mut(&word) {
+            *v |= U256::from(1u8) << bit;
+        }
+    }
+    let mut m = Map::new();
+    for (w, v) in words {
+        m.insert(w.to_string(), json!(v.to_string()));
+    }
+    (Value::Object(m), true)
+}
+
+#[cfg(test)]
+mod tick_tests {
+    use super::*;
+
+    fn win() -> BTreeMap<i32, i128> {
+        // ts = 60: compressed indices -300, -257, -256, -255, -1, 0, 1, 255, 256
+        [-300, -257, -256, -255, -1, 0, 1, 255, 256]
+            .iter()
+            .map(|c| (c * 60, (*c as i128) * 1000 - 7))
+            .collect()
+    }
+
+    #[test]
+    fn tick_sample_nearest_below_and_at_or_above() {
+        let t = tick_sample(&win(), 0); // current tick 0: tick 0 is "at-or-above"
+        let ticks: Vec<i64> = t.iter().map(|v| v["tick"].as_i64().unwrap()).collect();
+        // below, nearest first: -60, -15300(-255), -15360(-256), -15420(-257), -18000(-300); then above: 0, 60, 15300, 15360
+        assert_eq!(ticks, vec![-60, -15300, -15360, -15420, -18000, 0, 60, 15300, 15360]);
+        assert_eq!(t[0]["liquidity_net"], "-1007");
+        assert_eq!(t[5]["liquidity_net"], "-7");
+    }
+
+    #[test]
+    fn tick_sample_caps_at_eight_each_side() {
+        let m: BTreeMap<i32, i128> = (-20..20).map(|i| (i * 10, i as i128)).collect();
+        let t = tick_sample(&m, 5);
+        assert_eq!(t.len(), 16);
+        assert_eq!(t[0]["tick"], 0);   // nearest below
+        assert_eq!(t[7]["tick"], -70);
+        assert_eq!(t[8]["tick"], 10);  // nearest above
+        assert_eq!(t[15]["tick"], 80);
+    }
+
+    #[test]
+    fn bitmap_uses_floor_for_negative_compressed_ticks() {
+        // cur=-30, ts=60: floor(-30/60) = -1 -> word -1 (truncation would give 0 -> word 0)
+        let (v, derived) = bitmap_sample(&win(), -30, 60);
+        assert!(derived);
+        let m = v.as_object().unwrap();
+        let keys: Vec<&str> = m.keys().map(|k| k.as_str()).collect();
+        assert_eq!(keys.len(), 3);
+        assert!(m.contains_key("-2") && m.contains_key("-1") && m.contains_key("0"), "{keys:?}");
+        // word -1 holds compressed -256..-1 -> bits 0..255: -256 -> bit 0, -255 -> bit 1, -1 -> bit 255
+        let w_m1: U256 = m["-1"].as_str().unwrap().parse().unwrap();
+        let expect = (U256::from(1u8) << 0usize) | (U256::from(1u8) << 1usize) | (U256::from(1u8) << 255usize);
+        assert_eq!(w_m1, expect);
+        // word -2 holds compressed -512..-257: -300 -> bit 212, -257 -> bit 255
+        let w_m2: U256 = m["-2"].as_str().unwrap().parse().unwrap();
+        assert_eq!(w_m2, (U256::from(1u8) << 212usize) | (U256::from(1u8) << 255usize));
+        // word 0 holds compressed 0..255: 0 -> bit 0, 1 -> bit 1, 255 -> bit 255
+        let w0: U256 = m["0"].as_str().unwrap().parse().unwrap();
+        assert_eq!(w0, (U256::from(1u8) << 0usize) | (U256::from(1u8) << 1usize) | (U256::from(1u8) << 255usize));
+    }
+
+    #[test]
+    fn bitmap_word_boundary_at_positive_edge() {
+        // cur compressed 255 (tick 15300..15359) is word 0; neighbours -1,0,1; compressed 256 lands in word 1 bit 0
+        let (v, _) = bitmap_sample(&win(), 15330, 60);
+        let m = v.as_object().unwrap();
+        assert!(m.contains_key("-1") && m.contains_key("0") && m.contains_key("1"));
+        let w1: U256 = m["1"].as_str().unwrap().parse().unwrap();
+        assert_eq!(w1, U256::from(1u8));
+    }
 }

@@ -1340,6 +1340,11 @@ mod tests {
                 "fee": null, "is_v3": false, "is_v4": false, "tick_spacing": null, "hooks": null,
                 "usd_volume": 50000.0, "factory": null, "fee_bps": 30.0, "fee_ok": true,
                 "venue": "uniswap_v2" },
+              format!("0x{}", "cc".repeat(20)): {
+                "pool": format!("0x{}", "cc".repeat(20)), "token0": format!("0x{:040x}", 5), "token1": format!("0x{:040x}", 6),
+                "fee": 500, "is_v3": true, "is_v4": false, "tick_spacing": 60, "hooks": null,
+                "usd_volume": 50000.0, "factory": null, "fee_bps": 5.0, "fee_ok": true,
+                "venue": "uniswap_v3" },
               format!("0x{}", "bb".repeat(20)): {
                 "pool": format!("0x{}", "bb".repeat(20)), "token0": format!("0x{:040x}", 3), "token1": format!("0x{:040x}", 4),
                 "fee": null, "is_v3": false, "is_v4": false, "tick_spacing": null, "hooks": null,
@@ -1642,5 +1647,51 @@ mod tests {
         assert_eq!(only_ra, off);
         assert_eq!(on.len(), 2);
         assert_eq!(on[1], hooked);
+    }
+
+    #[test]
+    fn final_state_contains_tick_verification_data_for_initialized_windows() {
+        use rh_quote::LocalTickWindow;
+        use rh_replay::window::LocalWindow;
+        let dir = tempdir().unwrap();
+        let wl = tiny_watchlist(dir.path());
+        let cfg = Config::default();
+        let mut pl = Pipeline::new(&cfg, &wl, None, TaxCache::default(), PairPersistenceTable::default(), Some(2000.0));
+        let mut st = proc_state(dir.path(), false);
+        // V3 Swap on pool cc: amount0, amount1, sqrtPriceX96 (= 1<<96), liquidity, tick = -30, ...
+        let topic0 = hex_topic("c42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67");
+        let mut data = vec![0u8; 160];
+        data[64 + 31 - 12] = 1; // sqrtPriceX96 = 1 << 96
+        data[96 + 31] = 5;      // liquidity 5
+        for b in &mut data[128..160] { *b = 0xff; }
+        data[159] = 0xe2;       // tick = -30 (int24 sign-extended)
+        let log = NodeFullLog {
+            recv_ns: 1, parsed_ns: 2, block: 7, tx_hash: [1; 32], tx_index: 0, log_index: 1,
+            address: [0xcc; 20], topic0, removed: false, data_len: 160,
+            topics: vec![topic0, [0u8; 32], [0u8; 32]], data, block_hash: None,
+        };
+        process_log(&mut pl, &mut st, &log).unwrap();
+        let key = format!("0x{}", "cc".repeat(20));
+        assert_eq!(pl.store.states.values().filter_map(|s| s.tick).collect::<Vec<_>>(), vec![-30]);
+        let ticks: std::collections::BTreeMap<i32, i128> =
+            [(-60, 11i128), (60, -22), (-15360, 33), (0, 44)].into_iter().collect();
+        let win = LocalTickWindow { initialized: true, tick_spacing: 60, ticks, min_observed_tick: -20000, max_observed_tick: 20000, ..Default::default() };
+        pl.lss.windows.insert(key.clone(), LocalWindow::new(win));
+        let doc = build_final_state(&pl, &wl, st.progress, &[], StopReason::Duration, 1);
+        let p = &doc["pools"][&key];
+        assert_eq!(p["tick_spacing"], 60);
+        let ts: Vec<i64> = p["tick_sample"].as_array().unwrap().iter().map(|v| v["tick"].as_i64().unwrap()).collect();
+        assert_eq!(ts, vec![-60, -15360, 0, 60]); // below -30: -60,-15360 ; at-or-above: 0,60
+        assert_eq!(p["tick_sample"][0]["liquidity_net"], "11");
+        assert_eq!(p["bitmap_derived"], true);
+        // floor(-30/60) = -1 -> center word -1; words -2,-1,0
+        let bm = p["bitmap_sample"].as_object().unwrap();
+        assert_eq!(bm.keys().cloned().collect::<std::collections::BTreeSet<_>>(),
+                   ["-2", "-1", "0"].iter().map(|s| s.to_string()).collect());
+        // word -1: compressed -1 (tick -60) -> bit 255 ; compressed -256 (tick -15360) -> bit 0
+        let w: ruint::aliases::U256 = bm["-1"].as_str().unwrap().parse().unwrap();
+        assert_eq!(w, (ruint::aliases::U256::from(1u8) << 255usize) | ruint::aliases::U256::from(1u8));
+        // pool without a window gets none of these
+        assert!(doc["pools"][format!("0x{}", "aa".repeat(20))].get("tick_sample").is_none());
     }
 }
