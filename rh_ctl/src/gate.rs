@@ -776,7 +776,7 @@ impl Gate {
                 if now_ns.saturating_sub(stale_start) >= continuous_halt_bound {
                     if !self.stale_alert_emitted.swap(true, Ordering::AcqRel) {
                         self.events.emit_alert(
-                            (now_ns / 1_000_000) as u64,
+                            now_ns / 1_000_000,
                             "NONCE_POLLER_STALE_CONTINUOUS",
                             now_ns.saturating_sub(stale_start),
                         );
