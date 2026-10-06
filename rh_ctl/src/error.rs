@@ -139,6 +139,9 @@ pub enum CtlError {
     SettlementHalt(String),
     /// Lease grant refused by the absolute spend / gas cap validation.
     LeaseRefused(String),
+    /// commit_sent refused at the last moment (lease revoked / governor_ok=false / lease replaced
+    /// between reserve and commit). Nothing was journaled, debited or sent.
+    CommitRefused(RefusalReason),
 }
 
 impl fmt::Display for CtlError {
@@ -154,6 +157,7 @@ impl fmt::Display for CtlError {
             Self::AlreadyHalted(s) => write!(f, "Control plane halted: {}", s),
             Self::SettlementHalt(s) => write!(f, "Settlement halt: {}", s),
             Self::LeaseRefused(s) => write!(f, "Lease refused: {}", s),
+            Self::CommitRefused(r) => write!(f, "Commit refused: {}", r),
         }
     }
 }

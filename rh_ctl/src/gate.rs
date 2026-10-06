@@ -737,13 +737,51 @@ impl Gate {
             classification: None,
         };
 
-        // 1. Presend journal durable append (fdatasync) BEFORE send can proceed
-        // M2: any failure (incl. fdatasync) returns BEFORE lease debit / nonce advance / tracker /
-        // funds ring / order_sent push. An I/O failure means durability can no longer be trusted
-        // (fsync errors may be reported only once), so the gate latches halted (fail-closed).
-        let journal_seq = match self.journal.append_intent_with_raw(&order_sent, raw_tx_len, raw_tx_keccak) {
-            Ok(js) => js,
-            Err(e) => {
+        // 1+2. Presend journal durable append (fdatasync) BEFORE send can proceed, and the lease debit,
+        // under ONE lease write lock together with the final `active && governor_ok` re-check
+        // (P4d review item 1: a revoke / governor_ok=false racing with reserve must not let the
+        // order through; the revoke takes the same lock, so it is ordered strictly before or after
+        // this whole decision). The writer lock does not block readers (SeqLock publishes only at
+        // the end), so hot-path reads and the heartbeat clock are unaffected during fdatasync.
+        // M2: any journal failure leaves the lease untouched (nothing is debited) and returns
+        // BEFORE nonce advance / tracker / funds ring / order_sent push. An I/O failure means
+        // durability can no longer be trusted (fsync errors may be reported only once), so the gate
+        // latches halted (fail-closed).
+        enum CommitStep {
+            Revoked(RefusalReason),
+            Journal(CtlError),
+            Done(u64),
+        }
+        let worst_case = permit.order.worst_case_wei;
+        let step = self.lease.modify(|l| {
+            if !l.active {
+                return CommitStep::Revoked(RefusalReason::NoValidLease);
+            }
+            if !self.governor_ok.load(Ordering::Acquire) {
+                return CommitStep::Revoked(RefusalReason::GovernorNotOk);
+            }
+            if l.lease_id_bytes[..l.lease_id_len] != permit.lease_id_bytes[..permit.lease_id_len] {
+                // the lease the permit was reserved under has been replaced
+                return CommitStep::Revoked(RefusalReason::NoValidLease);
+            }
+            match self.journal.append_intent_with_raw(&order_sent, raw_tx_len, raw_tx_keccak) {
+                Err(e) => CommitStep::Journal(e),
+                Ok(js) => {
+                    l.orders_left = l.orders_left.saturating_sub(1);
+                    l.spend_left_wei = l.spend_left_wei.saturating_sub(worst_case);
+                    l.nonce_expected = l.nonce_expected.saturating_add(1);
+                    CommitStep::Done(js)
+                }
+            }
+        });
+        let journal_seq = match step {
+            CommitStep::Done(js) => js,
+            CommitStep::Revoked(reason) => {
+                // No intent was written, nothing debited, in_flight is released when the permit drops.
+                let refusal = self.record_refusal(permit.order, reason);
+                return Err(CtlError::CommitRefused(refusal.reason));
+            }
+            CommitStep::Journal(e) => {
                 if matches!(e, CtlError::Io(_)) {
                     self.halt(&format!("JOURNAL_SYNC_FAILED: {}", e));
                 }
@@ -751,14 +789,6 @@ impl Gate {
             }
         };
         order_sent.journal_seq = journal_seq;
-
-        // 2. Debit lease locally
-        let worst_case = permit.order.worst_case_wei;
-        self.lease.modify(|l| {
-            l.orders_left = l.orders_left.saturating_sub(1);
-            l.spend_left_wei = l.spend_left_wei.saturating_sub(worst_case);
-            l.nonce_expected = l.nonce_expected.saturating_add(1);
-        });
 
         // 3. Set outcome ack pending gate and advance nonce
         self.outcome_ack_pending.store(true, Ordering::Release);

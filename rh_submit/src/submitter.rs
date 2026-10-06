@@ -420,6 +420,19 @@ impl Submitter {
             signed.raw.len() as u32,
             raw_keccak,
         ) {
+            // P4d review item 1: the lease was revoked / governor_ok went false between reserve and
+            // commit. Nothing was journaled or debited and nothing was sent: surface it as a normal
+            // gate refusal (the permit drop releases in_flight).
+            if let rh_ctl::CtlError::CommitRefused(reason) = e {
+                let refusal = Refusal {
+                    order_id: order_id.clone(),
+                    reason,
+                    quote_block,
+                    head_block: input.l2_head_block,
+                };
+                drop(permit);
+                return Err(SubmitError::GateRefused(refusal));
+            }
             let abort_reason = format!("gate commit_sent failed: {:?}", e);
             let _ = self.gate.abort(permit, &abort_reason);
             return Err(SubmitError::GateCommitError(e));
