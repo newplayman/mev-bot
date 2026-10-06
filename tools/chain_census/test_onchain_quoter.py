@@ -739,3 +739,207 @@ def test_mismatch_counted_with_own_status():
     sched, st, _w = mk_sched(rpc, ck, meta=meta)
     sched.enqueue_record({"block": 1000, "signals": [sig(c=other["pool"])]}, "RUN")
     assert st.status["HOOKED"]["POOLKEY_MISMATCH"] == 1 and rpc.quoter_calls() == []
+
+
+# ---------------------------------------------------------------- fix2: scheduler redesign
+class ListWriter:
+    def __init__(self):
+        self.rows = []
+
+    def write(self, row):
+        self.rows.append(row)
+
+
+def flush(sch, w):
+    """Positive rows wait for the next-block re-quote; at 'shutdown' they are emitted (in quoting order)."""
+    w.rows.extend(sch.q.service_pending(final=True))
+
+
+def P(i):
+    return "0x" + format(0xb000 + i, "040x")
+
+
+def meta_n(n):
+    m = {EXP: META[EXP]}
+    for i in range(1, n + 1):
+        m[P(i)] = META[CHEAP]
+    return m
+
+
+def rec_for(block, *pools):
+    return {"block": block, "signals": [sig(c=p) for p in pools]}
+
+
+def test_a_newest_first_supersede_and_order():
+    rpc = FakeRpc(head=1003)
+    w = ListWriter()
+    sch, st, _ = mk_sched(rpc, meta=meta_n(3), writer=w)
+    sch.enqueue_record(rec_for(1000, P(1)), "RUN")
+    sch.enqueue_record(rec_for(1002, P(2)), "RUN")
+    sch.enqueue_record(rec_for(1001, P(3)), "RUN")
+    sch.enqueue_record(rec_for(1003, P(1)), "RUN")          # same pair again: the block-1000 signal is superseded
+    assert st.status["HOOKED"]["SUPERSEDED"] == 1 and sch.pending_count() == 3 and rpc.quoter_calls() == []
+    while sch.work_one():
+        pass
+    flush(sch, w)
+    # newest first: P1@1003, P2@1002, P3@1001 ; the superseded P1@1000 was never quoted
+    assert [(r["pool_cheap"], r["block"]) for r in w.rows] == [(P(1), 1003), (P(2), 1002), (P(3), 1001)]
+    assert len(rpc.quoter_calls()) == 6                      # 3 pairs x 2 legs (one size)
+    assert st.status["HOOKED"]["QUOTED"] == 3
+
+
+def test_b_pair_cadence_boundary():
+    rpc = FakeRpc(head=1010)
+    sch, st, _ = mk_sched(rpc, meta=meta_n(2), pair_min=10)
+    sch.enqueue_record(rec_for(1000, P(1)), "RUN")
+    assert sch.work_one() is True
+    for b in (1001, 1005, 1009):
+        sch.enqueue_record(rec_for(b, P(1)), "RUN")
+    assert st.status["HOOKED"]["THROTTLED_PAIR"] == 3 and sch.pending_count() == 0
+    sch.enqueue_record(rec_for(1005, P(2)), "RUN")           # another pair is not affected
+    assert sch.pending_count() == 1
+    sch.enqueue_record(rec_for(1010, P(1)), "RUN")           # exactly N blocks later: allowed
+    assert st.status["HOOKED"]["THROTTLED_PAIR"] == 3 and sch.pending_count() == 2
+
+
+def test_b_pair_quoted_once_per_interval_calls():
+    rpc = FakeRpc(head=1020)
+    sch, st, _ = mk_sched(rpc, meta=meta_n(1), pair_min=10)
+    for b in range(1000, 1020):                              # 20 consecutive blocks, same pair
+        sch.enqueue_record(rec_for(b, P(1)), "RUN")
+        while sch.work_one():
+            pass
+    assert st.status["HOOKED"]["QUOTED"] == 2                # blocks 1000 and 1010 only
+    assert st.status["HOOKED"]["THROTTLED_PAIR"] == 18
+
+
+def test_c_coarse_to_fine_refines_around_best():
+    rpc = FakeRpc(head=1000)
+    w = ListWriter()
+    sch, st, _ = mk_sched(rpc, meta=meta_n(1), sizes=(10, 30, 100, 300, 1000, 3000), coarse=[30, 300, 3000], writer=w)
+    sch.enqueue_record(rec_for(1000, P(1)), "RUN")
+    sch.work_one()
+    flush(sch, w)
+    row = w.rows[0]
+    # coarse: 30 -> +4.2M, 300 -> -120M, 3000 -> leg 2 reverts. best coarse = 30, neighbours (-inf, 300): refine 10, 100
+    assert [s["size_usd"] for s in row["sizes"]] == [10, 30, 100, 300, 3000]
+    assert row["best"]["size_usd"] == 30 and row["rpc_calls_quoter"] == 3 * 2 + 2 * 2
+
+
+def test_c_coarse_best_in_the_middle_refines_both_sides():
+    rpc = FakeRpc(head=1000, c=5_000_000_000)                # profit(30)=5.82M, profit(300)=42M, 3000 negative
+    w = ListWriter()
+    sch, st, _ = mk_sched(rpc, meta=meta_n(1), sizes=(10, 30, 100, 300, 1000, 3000), coarse=[30, 300, 3000], writer=w)
+    sch.enqueue_record(rec_for(1000, P(1)), "RUN")
+    sch.work_one()
+    flush(sch, w)
+    row = w.rows[0]
+    assert row["best"]["size_usd"] == 300 and row["best"]["profit_raw"] == 42_000_000
+    assert [s["size_usd"] for s in row["sizes"]] == [30, 100, 300, 1000, 3000]    # 10 is outside (30, 3000)
+
+
+def test_c_no_positive_coarse_means_no_refinement():
+    rpc = FakeRpc(head=1000, c=100_000_000)                  # profit(30)=6M-9M<0 ; 300 and 3000 negative
+    w = ListWriter()
+    sch, st, _ = mk_sched(rpc, meta=meta_n(1), sizes=(10, 30, 100, 300, 1000, 3000), coarse=[30, 300, 3000], writer=w)
+    sch.enqueue_record(rec_for(1000, P(1)), "RUN")
+    sch.work_one()
+    row = w.rows[0]
+    assert [s["size_usd"] for s in row["sizes"]] == [30, 300, 3000] and row["rpc_calls_quoter"] == 6
+    assert row["gross_usd"] < 0 and row["status"] == "QUOTED" and sch.q.pending == []
+
+
+def test_e_stale_dropped_before_quoting_no_rpc():
+    rpc = FakeRpc(head=1100)
+    sch, st, _ = mk_sched(rpc, meta=meta_n(1), max_lag=20)
+    sch.enqueue_record(rec_for(1000, P(1)), "RUN")
+    assert st.status["HOOKED"]["STALE"] == 1 and sch.pending_count() == 0 and rpc.quoter_calls() == []
+    assert {m for m, _ in rpc.log} <= {"eth_blockNumber", "eth_getBlockByNumber"}
+    # becomes stale while queued: dropped at dequeue, still no quoter call
+    rpc2 = FakeRpc(head=1000)
+    sch2, st2, _ = mk_sched(rpc2, meta=meta_n(1), max_lag=20)
+    sch2.enqueue_record(rec_for(990, P(1)), "RUN")
+    assert sch2.pending_count() == 1
+    rpc2.head = 1100
+    sch2.q._head_t = -1e18
+    assert sch2.work_one() is True and st2.status["HOOKED"]["STALE"] == 1 and rpc2.quoter_calls() == []
+
+
+def test_stats_pairs_coverage_and_calls_per_pair(tmp_path):
+    rpc = FakeRpc(head=1001)
+    sch, st, _ = mk_sched(rpc, meta=meta_n(4), writer=ListWriter())
+    sch.enqueue_record(rec_for(1000, P(1)), "RUN")
+    sch.enqueue_record(rec_for(1001, P(1), P(2), P(3)), "RUN")      # P1@1000 superseded
+    sch.enqueue_record({"block": 1001, "signals": [sig(c=P(4), e=EXP, gate_outcome="x")]}, "RUN")   # not eligible
+    while sch.work_one():
+        pass
+    p, *_ = mk_pacer(tmp_path, None)
+    d = st.to_dict(sch.q.client, p, None, 1.0)["by_category"]["HOOKED"]
+    assert d["eligible"] == 4 and d["eligible_unique_pairs"] == 3 and d["quoted_pairs"] == 3
+    assert d["quoted"] == 3 and d["by_status"]["SUPERSEDED"] == 1
+    assert d["coverage_pairs"] == 1.0 and d["coverage_signals"] == pytest.approx(3 / 4)
+    assert d["calls_per_quoted_pair"] == 2.0                        # one size -> 2 eth_call legs per quoted pair
+    # a pair that was only throttled/stale is eligible but not quoted -> pair coverage < 1
+    sch.enqueue_record(rec_for(1002, P(1)), "RUN")
+    d = st.to_dict(sch.q.client, p, None, 1.0)["by_category"]["HOOKED"]
+    assert d["eligible_unique_pairs"] == 3 and d["by_status"]["THROTTLED_PAIR"] == 1
+    sch.enqueue_record(rec_for(1002, P(2), P(3)), "RUN")
+    # now a brand-new pair that never gets worked
+    m = meta_n(5)
+    sch2, st2, _ = mk_sched(FakeRpc(head=1000), meta=m)
+    sch2.enqueue_record(rec_for(1000, P(1), P(5)), "RUN")
+    sch2.work_one()
+    d2 = st2.to_dict(sch2.q.client, p, None, 1.0)["by_category"]["HOOKED"]
+    assert d2["eligible_unique_pairs"] == 2 and d2["quoted_pairs"] == 1 and d2["coverage_pairs"] == 0.5
+    sch2.drain_leftovers()
+    assert st2.status["HOOKED"]["PENDING_AT_SHUTDOWN"] == 1
+
+
+def test_d_workers_share_one_bucket_and_quote_each_pair_once():
+    import threading as th
+    import time as tm
+
+    class Slow(FakeRpc):
+        def __init__(self, **kw):
+            super().__init__(**kw)
+            self.threads = set()
+            self.lk = th.Lock()
+
+        def call(self, method, params):
+            if method == "eth_call" and params[0]["to"] == O.STATE_OVERRIDE_ADDR:
+                with self.lk:
+                    self.threads.add(th.get_ident())
+                tm.sleep(0.01)
+            with self.lk:
+                return super().call(method, params)
+    rpc = Slow(head=1000)
+    w = ListWriter()
+    n = 24
+    bucket = O.TokenBucket(1e6)
+    q = O.Quoter(O.MeteredClient(rpc, bucket), meta_n(n), BYTECODE, [30.0], 100_000, 0, 20)
+    st = O.Stats()
+    sch = O.Scheduler(q, bucket, st, w, 0.0, 10, 2.0)
+    sch.enqueue_record(rec_for(1000, *[P(i) for i in range(1, n + 1)]), "RUN")
+    assert sch.pending_count() == n
+
+    def work():
+        while sch.work_one():
+            pass
+    ts = [th.Thread(target=work) for _ in range(4)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    flush(sch, w)
+    assert sorted(r["pool_cheap"] for r in w.rows) == sorted(P(i) for i in range(1, n + 1))   # each pair exactly once
+    assert len(rpc.threads) > 1 and st.status["HOOKED"]["QUOTED"] == n
+    assert q.client.total() == len([1 for m, _ in rpc.log]) - 0 and q.client.bucket is bucket
+
+
+def test_d_run_starts_workers_and_quotes(tmp_path):
+    import time as tm
+    rpc = FakeRpc(head=1000)
+    fol = ListFollower([[hooked_rec(1000)], [hooked_rec(1000, c=P(1))]] + [[]] * 400)
+    cfg = run_cfg(workers=3, idle_sleep_s=0.002, pair_min_interval_blocks=10)
+    d = O.run(cfg, rpc, fol, BYTECODE, {**META, P(1): META[CHEAP]}, tmp_path / "q.gz", tmp_path / "s.json",
+              max_loops=300)
+    assert d["by_category"]["HOOKED"]["quoted_pairs"] == 2 and d["by_category"]["HOOKED"]["quoted"] == 2
+    assert d["by_category"]["HOOKED"]["by_status"]["PENDING_AT_SHUTDOWN"] == 0
