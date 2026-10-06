@@ -339,9 +339,10 @@ fn test_gate_refusal_when_journal_full() {
     let kill_file = td.journal_path("LIVE_STOP");
     let events_path = td.journal_path("events.jsonl");
 
-    // Capacity of 1 intent slot (512B) + outcome space (200B) = 712B. Exactly 1 intent slot!
+    // Capacity of 1 intent slot (512B) + outcome space. m10: outcome records are padded so the next
+    // record stays 512B-aligned, so the outcome needs one full 512B unit. Exactly 1 intent slot!
     let options = JournalOptions {
-        capacity: (INTENT_V2_SLOT_SIZE + 200) as u64,
+        capacity: (INTENT_V2_SLOT_SIZE * 2) as u64,
         use_odsync: false,
         enable_bg_extender: false,
         low_water_mark_slots: 0,

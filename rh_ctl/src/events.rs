@@ -309,6 +309,18 @@ impl DiagEvent {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FundsRingFull;
 
+/// Test-only hooks for the aux writer (compiled under cfg(test) / feature `test-helpers` only).
+#[cfg(any(test, feature = "test-helpers"))]
+#[derive(Debug, Default)]
+pub struct EventsTestHooks {
+    /// While true the writer thread does not pop any event (deterministic "ring full").
+    pub pause_writer: AtomicBool,
+    /// While true every event write fails with an injected error.
+    pub fail_writes: AtomicBool,
+    /// Milliseconds the writer sleeps after popping an event and before writing it.
+    pub write_delay_ms: AtomicU64,
+}
+
 /// Durable events logger writing state transitions to a 0600 file via preallocated bounded MPMC rings and an aux thread.
 pub struct EventsLogger {
     path: PathBuf,
@@ -317,6 +329,15 @@ pub struct EventsLogger {
     diag_dropped: Arc<AtomicU64>,
     stop_signal: Arc<AtomicBool>,
     writer_handle: Mutex<Option<JoinHandle<()>>>,
+    /// m6: successfully pushed events (funds + diag); `flush_queue` waits until the writer has
+    /// WRITTEN AND FLUSHED that many (`processed`), not merely popped them.
+    pushed: Arc<AtomicU64>,
+    processed: Arc<AtomicU64>,
+    /// m5: write errors observed by the aux writer.
+    funds_write_errors: Arc<AtomicU64>,
+    diag_write_errors: Arc<AtomicU64>,
+    #[cfg(any(test, feature = "test-helpers"))]
+    hooks: Arc<EventsTestHooks>,
 }
 
 impl std::fmt::Debug for EventsLogger {
@@ -327,6 +348,66 @@ impl std::fmt::Debug for EventsLogger {
             .field("diag_capacity", &self.diag_ring.capacity())
             .field("diag_dropped", &self.diag_dropped.load(Ordering::Relaxed))
             .finish()
+    }
+}
+
+/// Shared state handed to the aux writer thread.
+struct WriterCtx {
+    f_ring: Arc<MpmcRing<FundsEvent>>,
+    d_ring: Arc<MpmcRing<DiagEvent>>,
+    processed: Arc<AtomicU64>,
+    funds_write_errors: Arc<AtomicU64>,
+    diag_write_errors: Arc<AtomicU64>,
+    #[cfg(any(test, feature = "test-helpers"))]
+    hooks: Arc<EventsTestHooks>,
+}
+
+impl WriterCtx {
+    #[inline]
+    fn write_line(&self, f: &mut std::fs::File, line: &str) -> std::io::Result<()> {
+        #[cfg(any(test, feature = "test-helpers"))]
+        {
+            let d = self.hooks.write_delay_ms.load(Ordering::Relaxed);
+            if d > 0 {
+                std::thread::sleep(Duration::from_millis(d));
+            }
+            if self.hooks.fail_writes.load(Ordering::SeqCst) {
+                return Err(std::io::Error::other("injected events write failure"));
+            }
+        }
+        writeln!(f, "{}", line)
+    }
+
+    /// Drains both rings once. Returns the number of events handled (written or failed).
+    fn drain_once(&self, f: &mut std::fs::File) -> u64 {
+        let mut handled = 0u64;
+        // FUNDS first (strict ordering, never dropped)
+        while let Some(ev) = self.f_ring.pop() {
+            let line = format_funds_json(&ev);
+            if let Err(e) = self.write_line(f, &line) {
+                // m5: a lost funds event is a safety event: count, make it visible to the gate.
+                self.funds_write_errors.fetch_add(1, Ordering::SeqCst);
+                eprintln!("events-aux-writer: FUNDS event write failed: {}", e);
+            }
+            handled += 1;
+        }
+        while let Some(ev) = self.d_ring.pop() {
+            let line = format_diag_json(&ev);
+            if let Err(e) = self.write_line(f, &line) {
+                self.diag_write_errors.fetch_add(1, Ordering::SeqCst);
+                eprintln!("events-aux-writer: diag event write failed: {}", e);
+            }
+            handled += 1;
+        }
+        if handled > 0 {
+            if let Err(e) = f.flush() {
+                self.funds_write_errors.fetch_add(1, Ordering::SeqCst);
+                eprintln!("events-aux-writer: flush failed: {}", e);
+            }
+            // m6: counted only AFTER the lines are written + flushed.
+            self.processed.fetch_add(handled, Ordering::SeqCst);
+        }
+        handled
     }
 }
 
@@ -354,9 +435,22 @@ impl EventsLogger {
         let diag_ring = Arc::new(MpmcRing::<DiagEvent>::new(diag_capacity));
         let diag_dropped = Arc::new(AtomicU64::new(0));
         let stop_signal = Arc::new(AtomicBool::new(false));
+        let pushed = Arc::new(AtomicU64::new(0));
+        let processed = Arc::new(AtomicU64::new(0));
+        let funds_write_errors = Arc::new(AtomicU64::new(0));
+        let diag_write_errors = Arc::new(AtomicU64::new(0));
+        #[cfg(any(test, feature = "test-helpers"))]
+        let hooks = Arc::new(EventsTestHooks::default());
 
-        let f_ring = funds_ring.clone();
-        let d_ring = diag_ring.clone();
+        let ctx = WriterCtx {
+            f_ring: funds_ring.clone(),
+            d_ring: diag_ring.clone(),
+            processed: processed.clone(),
+            funds_write_errors: funds_write_errors.clone(),
+            diag_write_errors: diag_write_errors.clone(),
+            #[cfg(any(test, feature = "test-helpers"))]
+            hooks: hooks.clone(),
+        };
         let stop_sig = stop_signal.clone();
 
         let writer_handle = std::thread::Builder::new()
@@ -364,39 +458,17 @@ impl EventsLogger {
             .spawn(move || {
                 let mut f = file;
                 while !stop_sig.load(Ordering::Relaxed) {
-                    let mut wrote_any = false;
-
-                    // Drain funds ring first (strict ordering, never dropped)
-                    while let Some(funds_ev) = f_ring.pop() {
-                        let json_line = format_funds_json(&funds_ev);
-                        let _ = writeln!(f, "{}", json_line);
-                        wrote_any = true;
+                    #[cfg(any(test, feature = "test-helpers"))]
+                    if ctx.hooks.pause_writer.load(Ordering::SeqCst) {
+                        std::thread::sleep(Duration::from_millis(2));
+                        continue;
                     }
-
-                    // Drain diag ring
-                    while let Some(diag_ev) = d_ring.pop() {
-                        let json_line = format_diag_json(&diag_ev);
-                        let _ = writeln!(f, "{}", json_line);
-                        wrote_any = true;
-                    }
-
-                    if wrote_any {
-                        let _ = f.flush();
-                    } else {
+                    if ctx.drain_once(&mut f) == 0 {
                         std::thread::sleep(Duration::from_millis(2));
                     }
                 }
-
                 // Final drain on stop
-                while let Some(funds_ev) = f_ring.pop() {
-                    let json_line = format_funds_json(&funds_ev);
-                    let _ = writeln!(f, "{}", json_line);
-                }
-                while let Some(diag_ev) = d_ring.pop() {
-                    let json_line = format_diag_json(&diag_ev);
-                    let _ = writeln!(f, "{}", json_line);
-                }
-                let _ = f.flush();
+                ctx.drain_once(&mut f);
             })?;
 
         Ok(Self {
@@ -406,14 +478,44 @@ impl EventsLogger {
             diag_dropped,
             stop_signal,
             writer_handle: Mutex::new(Some(writer_handle)),
+            pushed,
+            processed,
+            funds_write_errors,
+            diag_write_errors,
+            #[cfg(any(test, feature = "test-helpers"))]
+            hooks,
         })
+    }
+
+    /// Test-only: aux writer fault-injection / pause hooks.
+    #[cfg(any(test, feature = "test-helpers"))]
+    pub fn test_hooks(&self) -> Arc<EventsTestHooks> {
+        self.hooks.clone()
+    }
+
+    /// m5: number of FUNDS events (or flushes) the aux writer failed to persist.
+    pub fn funds_write_errors(&self) -> u64 {
+        self.funds_write_errors.load(Ordering::SeqCst)
+    }
+
+    /// m5: number of diag events the aux writer failed to persist.
+    pub fn diag_write_errors(&self) -> u64 {
+        self.diag_write_errors.load(Ordering::SeqCst)
+    }
+
+    /// m5: true once any funds event failed to persist (latched by the Gate into a halt).
+    #[inline]
+    pub fn funds_write_failed(&self) -> bool {
+        self.funds_write_errors.load(Ordering::Relaxed) > 0
     }
 
     /// Emits a funds event to FUNDS ring. Returns Err if ring is full.
     /// Caller MUST gate.halt("FUNDS_RING_FULL") when full! Never blocks, never drops!
     #[inline]
     pub fn emit_funds(&self, event: FundsEvent) -> Result<(), FundsRingFull> {
-        self.funds_ring.try_push(event).map_err(|_| FundsRingFull)
+        self.funds_ring.try_push(event).map_err(|_| FundsRingFull)?;
+        self.pushed.fetch_add(1, Ordering::SeqCst);
+        Ok(())
     }
 
     /// Emits a diag event to DIAG ring. Drops and increments `diag_dropped` if full!
@@ -421,6 +523,8 @@ impl EventsLogger {
     pub fn emit_diag(&self, event: DiagEvent) {
         if self.diag_ring.try_push(event).is_err() {
             self.diag_dropped.fetch_add(1, Ordering::Relaxed);
+        } else {
+            self.pushed.fetch_add(1, Ordering::SeqCst);
         }
     }
 
@@ -441,14 +545,19 @@ impl EventsLogger {
         &self.path
     }
 
-    /// Flushes aux writer queue by waiting until rings are drained.
-    pub fn flush_queue(&self) {
-        for _ in 0..100 {
-            if self.funds_ring.is_empty() && self.diag_ring.is_empty() {
-                break;
+    /// Waits until every event pushed BEFORE this call has been written AND flushed by the aux
+    /// writer (m6: not merely popped from the rings). Returns false on timeout (2 s) or if the
+    /// writer has failed events (they count as handled but are not on disk).
+    pub fn flush_queue(&self) -> bool {
+        let target = self.pushed.load(Ordering::SeqCst);
+        let t0 = std::time::Instant::now();
+        while self.processed.load(Ordering::SeqCst) < target {
+            if t0.elapsed() > Duration::from_secs(2) {
+                return false;
             }
-            std::thread::sleep(Duration::from_millis(2));
+            std::thread::sleep(Duration::from_millis(1));
         }
+        self.funds_write_errors() == 0 && self.diag_write_errors() == 0
     }
 
     /// Legacy / cold-path method. Prohibited on hot path via debug assertion.

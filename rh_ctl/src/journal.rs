@@ -19,6 +19,10 @@ pub const VERSION_V1: u8 = 1;
 pub const VERSION_V2: u8 = 2;
 pub const V1_HEADER_LEN: usize = 24;
 pub const INTENT_V2_SLOT_SIZE: usize = 512;
+/// Maximum order_id / lease_id length (bytes) that fits the fixed intent slot.
+pub const MAX_ORDER_ID_LEN: usize = 64;
+/// Records are padded so that every record starts on this boundary (m10).
+pub const RECORD_ALIGN: u64 = 512;
 pub const DEFAULT_JOURNAL_CAPACITY: u64 = 64 * 1024 * 1024; // 64 MiB
 pub const DEFAULT_LOW_WATER_MARK_SLOTS: u64 = 1024;
 pub const EXTENSION_CHUNK_BYTES: u64 = 16 * 1024 * 1024; // 16 MiB per background extension
@@ -256,6 +260,17 @@ impl PresendJournal {
         // Scan the file, establish write_pos and repair torn tails
         let _ = inner.scan_and_recover(false)?;
 
+        // m9: a pre-existing SPARSE file (set_len / old build) is not physically allocated, so the
+        // first hot-path pwrite+fdatasync into a hole would allocate blocks (latency, ENOSPC at
+        // send time). Physically zero-fill the unwritten tail [write_pos, len) once at open.
+        {
+            let m = inner.file.metadata()?;
+            let allocated = m.blocks().saturating_mul(512);
+            if allocated < m.len() && inner.write_pos < m.len() {
+                prezero_file(&inner.file, inner.write_pos, m.len())?;
+            }
+        }
+
         let inner_arc = Arc::new(Mutex::new(inner));
 
         // Background extender thread (separate fd, never holds append lock while writing zeros)
@@ -363,8 +378,21 @@ impl PresendJournal {
     /// Appends a fixed-layout binary intent record (v2) and fdatasyncs before the permit can be committed.
     /// Invariant: Zero heap allocation on this hot path! Single pwrite + single fdatasync (or O_DSYNC).
     pub fn append_intent(&self, order: &OrderSent) -> Result<u64, CtlError> {
+        self.append_intent_with_raw(order, 0, [0u8; 32])
+    }
+
+    /// Same as `append_intent`, additionally persisting the signed raw tx length (u32 at slot
+    /// bytes 344..348) and its keccak256 (32 bytes at 348..380) so recovery can match the exact
+    /// transaction (D2). `raw_tx_len == 0` / zero hash means "not provided" (legacy callers).
+    pub fn append_intent_with_raw(
+        &self,
+        order: &OrderSent,
+        raw_tx_len: u32,
+        raw_tx_keccak: [u8; 32],
+    ) -> Result<u64, CtlError> {
         let mut inner = self.inner.lock().unwrap();
-        let (seq, needs_extend, next_target) = inner.write_intent_v2(order)?;
+        let (seq, needs_extend, next_target) =
+            inner.write_intent_v2(order, raw_tx_len, raw_tx_keccak)?;
         self.change_epoch.fetch_add(1, AtomicOrdering::SeqCst);
 
         // Trigger background extender asynchronously if below low-water mark (non-blocking)
@@ -469,7 +497,29 @@ impl JournalInner {
     /// Formats and writes fixed-layout binary intent record (v2) with zero heap allocation.
     /// Single pwrite at slot offset + single fdatasync (or O_DSYNC).
     /// Hot path NEVER grows file: if remaining slots < 1, returns RefusalReason::JournalFull equivalent.
-    fn write_intent_v2(&mut self, order: &OrderSent) -> Result<(u64, bool, u64), CtlError> {
+    fn write_intent_v2(
+        &mut self,
+        order: &OrderSent,
+        raw_tx_len: u32,
+        raw_tx_keccak: [u8; 32],
+    ) -> Result<(u64, bool, u64), CtlError> {
+        // m1: never silently truncate identifiers that recovery must match exactly (a truncated
+        // order_id could never be completed by its outcome -> permanently "open").
+        if order.order_id.len() > MAX_ORDER_ID_LEN || order.lease_id.len() > MAX_ORDER_ID_LEN {
+            return Err(CtlError::ProtocolViolation(format!(
+                "order_id/lease_id longer than {} bytes cannot be journaled (order_id={} bytes, lease_id={} bytes)",
+                MAX_ORDER_ID_LEN,
+                order.order_id.len(),
+                order.lease_id.len()
+            )));
+        }
+        if order.tx_hash.len() > 66 {
+            return Err(CtlError::ProtocolViolation(format!(
+                "tx_hash longer than 66 bytes cannot be journaled ({} bytes)",
+                order.tx_hash.len()
+            )));
+        }
+
         let slot_size = INTENT_V2_SLOT_SIZE as u64;
 
         // D3: Fail-closed check: hot path NEVER grows the file
@@ -518,8 +568,9 @@ impl JournalInner {
         slot_buf[276..278].copy_from_slice(&tx_hash_len.to_le_bytes());
         slot_buf[278..278 + tx_hash_len as usize].copy_from_slice(&tx_hash_bytes[..tx_hash_len as usize]);
 
-        // raw_tx len (4B) + raw_tx keccak / hash (32B)
-        slot_buf[344..348].copy_from_slice(&0u32.to_le_bytes());
+        // raw_tx len (4B) + raw_tx keccak256 (32B)  (m8 / D2)
+        slot_buf[344..348].copy_from_slice(&raw_tx_len.to_le_bytes());
+        slot_buf[348..380].copy_from_slice(&raw_tx_keccak);
 
         // CRC32C over bytes 0..508 placed at 508..512
         let record_crc = crc32c(&slot_buf[0..508]);
@@ -554,26 +605,30 @@ impl JournalInner {
         let payload_len = payload.len() as u32;
         let payload_crc = crc32c(payload);
 
-        let mut header_buf = [0u8; V1_HEADER_LEN];
-        header_buf[0..4].copy_from_slice(&MAGIC);
-        header_buf[4] = VERSION_V2;
-        header_buf[5] = record_type as u8;
-        header_buf[6..8].copy_from_slice(&0u16.to_le_bytes()); // reserved
-        header_buf[8..12].copy_from_slice(&payload_len.to_le_bytes());
-        header_buf[12..16].copy_from_slice(&payload_crc.to_le_bytes());
+        // m10: pad the record so the NEXT record (an intent slot) starts on a 512-byte boundary and
+        // never straddles a sector. The pad length lives in the CRC-protected reserved header
+        // bytes 6..8 (legacy records have 0 there = no pad).
+        let unpadded = V1_HEADER_LEN as u64 + payload_len as u64;
+        let pad = (RECORD_ALIGN - ((self.write_pos + unpadded) % RECORD_ALIGN)) % RECORD_ALIGN;
+        let total_bytes = unpadded + pad;
 
-        let header_crc = crc32c(&header_buf[0..16]);
-        header_buf[16..20].copy_from_slice(&header_crc.to_le_bytes());
-        header_buf[20..24].copy_from_slice(&0u32.to_le_bytes());
-
-        let total_bytes = V1_HEADER_LEN as u64 + payload_len as u64;
+        let mut buf = vec![0u8; total_bytes as usize];
+        buf[0..4].copy_from_slice(&MAGIC);
+        buf[4] = VERSION_V2;
+        buf[5] = record_type as u8;
+        buf[6..8].copy_from_slice(&(pad as u16).to_le_bytes());
+        buf[8..12].copy_from_slice(&payload_len.to_le_bytes());
+        buf[12..16].copy_from_slice(&payload_crc.to_le_bytes());
+        let header_crc = crc32c(&buf[0..16]);
+        buf[16..20].copy_from_slice(&header_crc.to_le_bytes());
+        buf[V1_HEADER_LEN..V1_HEADER_LEN + payload.len()].copy_from_slice(payload);
 
         if self.write_pos + total_bytes > self.current_capacity {
             return Err(CtlError::JournalFull);
         }
 
-        self.file.write_all_at(&header_buf, self.write_pos)?;
-        self.file.write_all_at(payload, self.write_pos + V1_HEADER_LEN as u64)?;
+        // Single pwrite of header + payload + zero pad.
+        self.file.write_all_at(&buf, self.write_pos)?;
 
         if !self.use_odsync {
             self.sync_data_checked()?;
@@ -811,6 +866,7 @@ impl JournalInner {
                     }
 
                     let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
+                    let pad_len = u16::from_le_bytes(header_buf[6..8].try_into().unwrap()) as u64;
                     let stored_payload_crc = u32::from_le_bytes(header_buf[12..16].try_into().unwrap());
 
                     if offset + V1_HEADER_LEN as u64 + payload_len > file_len {
@@ -843,7 +899,7 @@ impl JournalInner {
                         completed.insert(aborted.order_id);
                     }
 
-                    offset += V1_HEADER_LEN as u64 + payload_len;
+                    offset += V1_HEADER_LEN as u64 + payload_len + pad_len;
                 } else {
                     return Err(CtlError::JournalCorrupt(format!(
                         "Unknown v2 record type {} at offset {}",

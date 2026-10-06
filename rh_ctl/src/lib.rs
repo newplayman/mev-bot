@@ -26,3 +26,6 @@ pub use types::*;
 #[cfg(any(test, feature = "test-helpers"))]
 pub mod test_helpers;
 
+#[cfg(test)]
+mod minors_tests;
+

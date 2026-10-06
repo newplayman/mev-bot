@@ -80,6 +80,10 @@ name = "test_backdoor_guard_harness"
 required-features = ["test-mock"]
 
 [[test]]
+name = "test_step6_minors"
+required-features = ["test-mock"]
+
+[[test]]
 name = "test_kill9_recovery"
 required-features = ["test-mock"]
 

@@ -380,10 +380,21 @@ impl Submitter {
         // 4. Stage 4: rh_ctl commit_sent (journal fdatasync & state commit)
         let t_commit = Instant::now();
         let t_int_ns = self.gate.monotonic_now_ns();
-        if let Err(e) = self
-            .gate
-            .commit_sent(&mut permit, signed.tx_hash.clone(), t_int_ns)
+        // m8 / D2: persist the signed raw tx length and its keccak256 (== tx_hash, verified above)
+        // in the durable intent record.
+        let mut raw_keccak = [0u8; 32];
+        if let Ok(bytes) = hex::decode(signed.tx_hash.trim_start_matches("0x"))
+            && bytes.len() == 32
         {
+            raw_keccak.copy_from_slice(&bytes);
+        }
+        if let Err(e) = self.gate.commit_sent_with_raw(
+            &mut permit,
+            signed.tx_hash.clone(),
+            t_int_ns,
+            signed.raw.len() as u32,
+            raw_keccak,
+        ) {
             let abort_reason = format!("gate commit_sent failed: {:?}", e);
             let _ = self.gate.abort(permit, &abort_reason);
             return Err(SubmitError::GateCommitError(e));
@@ -441,6 +452,10 @@ impl Submitter {
         let send_outcome = match send_res {
             Ok(outcome) => outcome,
             Err(e) => {
+                // m3 (recorded): this ERROR path runs on the hot thread and performs a journal write
+                // (report_outcome -> append_outcome -> fdatasync). It is acceptable because the gate
+                // halts right after, so no further order latency matters; it must NOT be copied to the
+                // success path (success outcomes go through the aux worker, D5).
                 // Post-commit send failure: report outcome not_included and halt; never reuse the nonce
                 let _ = self.gate.report_outcome(
                     &order_id,

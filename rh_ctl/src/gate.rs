@@ -260,6 +260,24 @@ impl Gate {
         }
     }
 
+    /// Test-only access to the gate's journal (fault injection / on-disk inspection).
+    #[cfg(any(test, feature = "test-helpers"))]
+    pub fn journal_for_test(&self) -> &Arc<PresendJournal> {
+        &self.journal
+    }
+
+    /// Test-only: whether the single in-flight slot is currently held.
+    #[cfg(any(test, feature = "test-helpers"))]
+    pub fn in_flight_for_test(&self) -> bool {
+        self.in_flight.load(Ordering::Acquire)
+    }
+
+    /// Test-only access to the gate's events logger (fault injection / flush).
+    #[cfg(any(test, feature = "test-helpers"))]
+    pub fn events_for_test(&self) -> &Arc<EventsLogger> {
+        &self.events
+    }
+
     pub fn recover_open_orders_from_journal(&self) -> Result<Vec<OrderSent>, CtlError> {
         self.journal.recover_open_orders()
     }
@@ -269,7 +287,15 @@ impl Gate {
     }
 
     pub fn is_halted(&self) -> bool {
-        self.halted.load(Ordering::Acquire)
+        if self.halted.load(Ordering::Acquire) {
+            return true;
+        }
+        // m5: a FUNDS event that could not be persisted latches the gate halted.
+        if self.events.funds_write_failed() {
+            self.halt("FUNDS_EVENT_WRITE_FAILED");
+            return true;
+        }
+        false
     }
 
     pub fn is_governor_ok(&self) -> bool {
@@ -347,6 +373,18 @@ impl Gate {
         // 1. Check Halted Latch (§4 item 8)
         if self.halted.load(Ordering::Acquire) {
             return Err(self.record_refusal(order, RefusalReason::Halted));
+        }
+
+        // m5: the aux events writer failed to persist a FUNDS event -> latch halt (fail-closed).
+        if self.events.funds_write_failed() {
+            self.halt("FUNDS_EVENT_WRITE_FAILED");
+            return Err(self.record_refusal(order, RefusalReason::Halted));
+        }
+
+        // m1: an order_id longer than the journal slot would be truncated and never completable.
+        // Checked BEFORE any state (in-flight slot, nonce) is touched.
+        if order.order_id.len() > crate::journal::MAX_ORDER_ID_LEN {
+            return Err(self.record_refusal(order, RefusalReason::OrderIdTooLong));
         }
 
         // Gate refuses when executor address does not match ^0x[0-9a-fA-F]{40}$ or is all-zero (m2)
@@ -488,6 +526,19 @@ impl Gate {
         tx_hash: String,
         t_int_ns: u64,
     ) -> Result<OrderSent, CtlError> {
+        self.commit_sent_with_raw(permit, tx_hash, t_int_ns, 0, [0u8; 32])
+    }
+
+    /// Like `commit_sent`, additionally persisting the signed raw tx length and keccak256 in the
+    /// durable intent record (m8 / D2) so recovery can match the exact transaction.
+    pub fn commit_sent_with_raw(
+        &self,
+        permit: &mut Permit<'_>,
+        tx_hash: String,
+        t_int_ns: u64,
+        raw_tx_len: u32,
+        raw_tx_keccak: [u8; 32],
+    ) -> Result<OrderSent, CtlError> {
         if permit.committed {
             return Err(CtlError::ProtocolViolation("Permit already committed".to_string()));
         }
@@ -513,7 +564,7 @@ impl Gate {
         // M2: any failure (incl. fdatasync) returns BEFORE lease debit / nonce advance / tracker /
         // funds ring / order_sent push. An I/O failure means durability can no longer be trusted
         // (fsync errors may be reported only once), so the gate latches halted (fail-closed).
-        let journal_seq = match self.journal.append_intent(&order_sent) {
+        let journal_seq = match self.journal.append_intent_with_raw(&order_sent, raw_tx_len, raw_tx_keccak) {
             Ok(js) => js,
             Err(e) => {
                 if matches!(e, CtlError::Io(_)) {
@@ -687,8 +738,13 @@ impl Gate {
             }
 
             // Presend journal durable outcome
-            self.journal
-                .append_outcome(order_id, result.as_str(), gas_spent_wei)?;
+            if let Err(e) = self
+                .journal
+                .append_outcome(order_id, result.as_str(), gas_spent_wei)
+            {
+                self.halt(&format!("JOURNAL_OUTCOME_FAILED: {}", e));
+                return Err(e);
+            }
 
             // In-flight cleared
             self.in_flight.store(false, Ordering::Release);
@@ -726,13 +782,18 @@ impl Gate {
         let now_ns = self.clock.monotonic_now_ns();
 
         if let Some(settlement) = self.tracker.check_timeouts(seq, ts_ms, now_ns) {
-            self.in_flight.store(false, Ordering::Release);
-
-            self.journal.append_outcome(
+            // m2: durable outcome FIRST, then release the in-flight slot (same order as
+            // report_outcome). If the journal write fails the slot stays held and the gate halts:
+            // an order whose outcome is not durable must never be followed by another send.
+            if let Err(e) = self.journal.append_outcome(
                 &settlement.order_id,
                 OutcomeResult::ExpiredUnknown.as_str(),
                 settlement.gas_spent_wei,
-            )?;
+            ) {
+                self.halt(&format!("JOURNAL_OUTCOME_FAILED: {}", e));
+                return Err(e);
+            }
+            self.in_flight.store(false, Ordering::Release);
 
             let ev = FundsEvent::new_outcome(
                 ts_ms,

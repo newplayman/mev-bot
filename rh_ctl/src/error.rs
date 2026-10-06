@@ -47,6 +47,10 @@ pub enum RefusalReason {
     /// D3: Journal preallocated capacity exhausted; hot path never grows file.
     #[serde(rename = "JOURNAL_FULL")]
     JournalFull,
+    /// m1: order_id (or lease_id) longer than the 64-byte journal slot would be truncated and could
+    /// never be matched by its outcome (permanent open order) -> refused at check time.
+    #[serde(rename = "ORDER_ID_TOO_LONG")]
+    OrderIdTooLong,
 }
 
 impl RefusalReason {
@@ -72,6 +76,7 @@ impl RefusalReason {
             Self::InvalidExecutor => "INVALID_EXECUTOR",
             Self::RefuseMode => "refuse_mode",
             Self::JournalFull => "JOURNAL_FULL",
+            Self::OrderIdTooLong => "ORDER_ID_TOO_LONG",
         }
     }
 }

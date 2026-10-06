@@ -982,6 +982,9 @@ fn main() {
 
     // 13. Main event loop: if synthetic orders provided, execute full pipeline
     if let Some(orders) = synthetic_orders {
+        // m4: this thread is the HOT (submitting) thread: arm the debug assertion that forbids the
+        // cold-path EventsLogger::log from it.
+        rh_ctl::events::set_hot_path_thread(true);
         let order_delay = match cli.rate_per_min {
             Some(rate) if rate > 0 => Duration::from_millis(60_000 / rate),
             _ => Duration::from_millis(20),
