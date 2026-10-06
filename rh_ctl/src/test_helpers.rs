@@ -49,6 +49,9 @@ impl TestGateEnv {
             initial_nonce,
             executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
             require_nonce_snapshot: true,
+            nonce_ahead_grace_ns: 0,
+            poller_stale_bound_ns: 0,
+            poller_continuous_stale_halt_ns: 0,
         };
 
         let gate = Arc::new(Gate::new(

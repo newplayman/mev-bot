@@ -69,6 +69,9 @@ fn test_gate_send_capable_without_poller_refuses_to_permit() {
         initial_nonce: 100,
         executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
         require_nonce_snapshot: true,
+        nonce_ahead_grace_ns: 0,
+        poller_stale_bound_ns: 0,
+        poller_continuous_stale_halt_ns: 0,
     };
     let gate = env.make_gate(gate_cfg);
 
@@ -124,6 +127,9 @@ fn test_gate_shadow_mode_without_poller_is_unaffected() {
         initial_nonce: 100,
         executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
         require_nonce_snapshot: false,
+        nonce_ahead_grace_ns: 0,
+        poller_stale_bound_ns: 0,
+        poller_continuous_stale_halt_ns: 0,
     };
     let gate = env.make_gate(shadow_cfg);
 
@@ -172,6 +178,9 @@ fn test_gate_refuse_mode_without_poller_is_unaffected() {
         initial_nonce: 100,
         executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
         require_nonce_snapshot: false,
+        nonce_ahead_grace_ns: 0,
+        poller_stale_bound_ns: 0,
+        poller_continuous_stale_halt_ns: 0,
     };
     let gate = env.make_gate(refuse_cfg);
 

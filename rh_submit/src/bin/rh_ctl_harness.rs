@@ -1065,6 +1065,9 @@ fn main() {
         initial_nonce: derived_nonce,
         executor: EXECUTOR_ADDRESS.to_string(),
         require_nonce_snapshot,
+        nonce_ahead_grace_ns: 0,
+        poller_stale_bound_ns: 0,
+        poller_continuous_stale_halt_ns: 0,
     };
 
     let gate = Arc::new(
@@ -1735,6 +1738,9 @@ mod tests {
                 initial_nonce: 0,
                 executor: "0x2222222222222222222222222222222222222222".to_string(),
                 require_nonce_snapshot: false,
+                nonce_ahead_grace_ns: 0,
+                poller_stale_bound_ns: 0,
+                poller_continuous_stale_halt_ns: 0,
             },
             rh_ctl::flock::StateFlock::acquire(&state_file),
             rh_ctl::KillFileChecker::new(temp_dir.path().join("LIVE_STOP")),

@@ -217,9 +217,16 @@ pub struct GateConfig {
     pub initial_nonce: u64,
     pub executor: String,
     pub require_nonce_snapshot: bool,
+    pub nonce_ahead_grace_ns: u64,
+    pub poller_stale_bound_ns: u64,
+    pub poller_continuous_stale_halt_ns: u64,
 }
 
 impl GateConfig {
+    pub const DEFAULT_NONCE_AHEAD_GRACE_NS: u64 = 500_000_000; // 500 ms
+    pub const DEFAULT_POLLER_STALE_BOUND_NS: u64 = 2_000_000_000; // 2 s
+    pub const DEFAULT_POLLER_CONTINUOUS_STALE_HALT_NS: u64 = 10_000_000_000; // 10 s
+
     pub fn can_send(&self) -> bool {
         self.armed && self.mode != "shadow" && self.mode != "refuse"
     }
@@ -262,6 +269,14 @@ pub struct Gate {
 
     // Observability counters per RefusalReason
     refusal_counters: [AtomicU64; 32],
+
+    // M2: Nonce-ahead grace and poller staleness escalation tracking
+    poller_stale_since_monotonic_ns: AtomicU64,
+    last_ahead_snapshot_monotonic_ns: AtomicU64,
+    stale_alert_emitted: AtomicBool,
+    nonce_ahead_grace_ns: AtomicU64,
+    poller_stale_bound_ns: AtomicU64,
+    poller_continuous_stale_halt_ns: AtomicU64,
 }
 
 impl Gate {
@@ -275,6 +290,22 @@ impl Gate {
         tracker: Arc<OutcomeTracker>,
     ) -> Self {
         let initial_nonce = config.initial_nonce;
+        let grace = if config.nonce_ahead_grace_ns == 0 {
+            GateConfig::DEFAULT_NONCE_AHEAD_GRACE_NS
+        } else {
+            config.nonce_ahead_grace_ns
+        };
+        let stale_bound = if config.poller_stale_bound_ns == 0 {
+            GateConfig::DEFAULT_POLLER_STALE_BOUND_NS
+        } else {
+            config.poller_stale_bound_ns
+        };
+        let continuous_halt = if config.poller_continuous_stale_halt_ns == 0 {
+            GateConfig::DEFAULT_POLLER_CONTINUOUS_STALE_HALT_NS
+        } else {
+            config.poller_continuous_stale_halt_ns
+        };
+
         Self {
             clock,
             block_clock: None,
@@ -302,6 +333,12 @@ impl Gate {
             tracker,
             outbound_tx: Mutex::new(None),
             refusal_counters: Default::default(),
+            poller_stale_since_monotonic_ns: AtomicU64::new(0),
+            last_ahead_snapshot_monotonic_ns: AtomicU64::new(0),
+            stale_alert_emitted: AtomicBool::new(false),
+            nonce_ahead_grace_ns: AtomicU64::new(grace),
+            poller_stale_bound_ns: AtomicU64::new(stale_bound),
+            poller_continuous_stale_halt_ns: AtomicU64::new(continuous_halt),
         }
     }
 
@@ -329,6 +366,15 @@ impl Gate {
 
     pub fn config(&self) -> &GateConfig {
         &self.config
+    }
+
+    pub fn set_nonce_ahead_grace_ns_for_test(&self, grace_ns: u64) {
+        self.nonce_ahead_grace_ns.store(grace_ns, Ordering::Release);
+    }
+
+    pub fn set_poller_bounds_for_test(&self, stale_bound_ns: u64, continuous_halt_bound_ns: u64) {
+        self.poller_stale_bound_ns.store(stale_bound_ns, Ordering::Release);
+        self.poller_continuous_stale_halt_ns.store(continuous_halt_bound_ns, Ordering::Release);
     }
 
     pub fn set_outbound_sender(&self, tx: Sender<OutboundMessage>) {
@@ -701,27 +747,69 @@ impl Gate {
         let poller_opt = self.nonce_snapshot.read().unwrap().clone();
         if let Some(ref poller) = poller_opt {
             let snap = poller.read();
-            if !poller.is_alive() || now_ns.saturating_sub(snap.monotonic_ns) > 2_000_000_000 {
+            let stale_bound = self.poller_stale_bound_ns.load(Ordering::Relaxed);
+            let continuous_halt_bound = self.poller_continuous_stale_halt_ns.load(Ordering::Relaxed);
+
+            let is_stale = !poller.is_alive() || now_ns.saturating_sub(snap.monotonic_ns) > stale_bound;
+            if is_stale {
+                let prev_stale = self.poller_stale_since_monotonic_ns.load(Ordering::Acquire);
+                let stale_start = if prev_stale == 0 {
+                    self.poller_stale_since_monotonic_ns.store(now_ns, Ordering::Release);
+                    now_ns
+                } else {
+                    prev_stale
+                };
+
                 self.in_flight.store(false, Ordering::Release);
+                if now_ns.saturating_sub(stale_start) >= continuous_halt_bound {
+                    if !self.stale_alert_emitted.swap(true, Ordering::AcqRel) {
+                        self.events.emit_alert(
+                            (now_ns / 1_000_000) as u64,
+                            "NONCE_POLLER_STALE_CONTINUOUS",
+                            now_ns.saturating_sub(stale_start),
+                        );
+                    }
+                    self.halt("NONCE_POLLER_STALE_CONTINUOUS");
+                }
                 return Err(self.record_refusal(order, RefusalReason::NoncePollerStale));
+            } else {
+                // Fresh snapshot observation resets the continuous stale timer
+                self.poller_stale_since_monotonic_ns.store(0, Ordering::Release);
+                self.stale_alert_emitted.store(false, Ordering::Release);
             }
+
             if order.nonce < snap.pending_count {
                 self.in_flight.store(false, Ordering::Release);
                 self.halt("NONCE_MISMATCH_PRESEND");
                 return Err(self.record_refusal(order, RefusalReason::NonceMismatchPreSend));
             }
+
             if order.nonce > snap.pending_count {
                 self.in_flight.store(false, Ordering::Release);
-                // R2 refinement: a snapshot whose observation began at/before our own last send cannot yet
-                // show that send in the pending count, so "local ahead of chain" is not evidence of an
-                // anomaly. Refuse (fail-closed) WITHOUT halting; the next poll resolves it. Only a
-                // snapshot observed AFTER our last send that is still behind our local nonce halts.
                 let last_send = self.last_commit_monotonic_ns.load(Ordering::Acquire);
-                if last_send != 0 && snap.monotonic_ns <= last_send {
+                let grace_ns = self.nonce_ahead_grace_ns.load(Ordering::Relaxed);
+
+                let prev_ahead_snap = self.last_ahead_snapshot_monotonic_ns.load(Ordering::Acquire);
+                let two_consecutive = prev_ahead_snap != 0 && prev_ahead_snap != snap.monotonic_ns;
+
+                // Update tracked ahead snapshot timestamp
+                self.last_ahead_snapshot_monotonic_ns.store(snap.monotonic_ns, Ordering::Release);
+
+                // Live-host ruling (M2):
+                // Halt on "local nonce ahead of chain" ONLY when:
+                // snapshot time >= last_commit_time + grace OR two consecutive snapshots both show it ahead.
+                // Inside the grace only refuse (WITHOUT halting).
+                let past_grace = last_send != 0 && snap.monotonic_ns >= last_send.saturating_add(grace_ns);
+
+                if past_grace || two_consecutive {
+                    self.halt("NONCE_AHEAD_OF_CHAIN");
+                    return Err(self.record_refusal(order, RefusalReason::NonceAheadOfChain));
+                } else {
                     return Err(self.record_refusal(order, RefusalReason::NoncePollerStale));
                 }
-                self.halt("NONCE_AHEAD_OF_CHAIN");
-                return Err(self.record_refusal(order, RefusalReason::NonceAheadOfChain));
+            } else {
+                // Caught up or order.nonce <= pending: reset consecutive ahead tracking
+                self.last_ahead_snapshot_monotonic_ns.store(0, Ordering::Release);
             }
         } else if self.config.require_nonce_snapshot || self.config.can_send() {
             self.in_flight.store(false, Ordering::Release);

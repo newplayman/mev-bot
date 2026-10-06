@@ -534,6 +534,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         initial_nonce: 0,
         executor: EXECUTOR_ADDRESS.to_string(),
         require_nonce_snapshot: armed && mode == EngineMode::MockLive,
+        nonce_ahead_grace_ns: 0,
+        poller_stale_bound_ns: 0,
+        poller_continuous_stale_halt_ns: 0,
     };
 
     let gate = Arc::new(

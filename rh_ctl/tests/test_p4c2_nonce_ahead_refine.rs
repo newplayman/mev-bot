@@ -44,12 +44,76 @@ fn snapshot_older_than_last_send_refuses_without_halting() {
 fn snapshot_observed_after_last_send_still_behind_halts_nonce_ahead() {
     let env = TestGateEnv::new(0);
     let snap = first_order_sent(&env);
-    // a poll issued after our send still reports pending=0: the chain did not take nonce 0 -> anomaly
+    // One post-commit poll can still precede node visibility, so it only refuses.
     snap.update(0, 0, env.clock.monotonic_now_ns());
-    let r = env.gate.check_and_reserve(&order(&env, "n1", 1)).unwrap_err();
+    let r = env.gate.check_and_reserve(&order(&env, "n1-first", 1)).unwrap_err();
+    assert_eq!(r.reason, RefusalReason::NoncePollerStale);
+    assert!(!env.gate.is_halted());
+
+    // A second distinct consecutive snapshot still behind is sufficient to halt.
+    env.clock.advance_ms(10);
+    snap.update(0, 0, env.clock.monotonic_now_ns());
+    let r = env.gate.check_and_reserve(&order(&env, "n1-second", 1)).unwrap_err();
     assert_eq!(r.reason, RefusalReason::NonceAheadOfChain);
     assert!(env.gate.is_halted());
     assert_eq!(env.gate.halt_reason().as_deref(), Some("NONCE_AHEAD_OF_CHAIN"));
+}
+
+#[test]
+fn commit_then_not_yet_visible_snapshot_refuses_without_halting() {
+    let env = TestGateEnv::new(0);
+    let snap = first_order_sent(&env);
+    // A poll started shortly after commit may still see the pre-transaction chain state.
+    env.clock.advance_ms(10);
+    snap.update(0, 0, env.clock.monotonic_now_ns());
+    let r = env.gate.check_and_reserve(&order(&env, "n1-lag", 1)).unwrap_err();
+    assert_eq!(r.reason, RefusalReason::NoncePollerStale);
+    assert!(!env.gate.is_halted(), "a just-after-commit lag is transient");
+}
+
+#[test]
+fn ahead_snapshot_after_default_grace_halts() {
+    let env = TestGateEnv::new(0);
+    let snap = first_order_sent(&env);
+    env.clock.advance_ms(500);
+    snap.update(0, 0, env.clock.monotonic_now_ns());
+    let r = env.gate.check_and_reserve(&order(&env, "n1-old", 1)).unwrap_err();
+    assert_eq!(r.reason, RefusalReason::NonceAheadOfChain);
+    assert!(env.gate.is_halted());
+}
+
+#[test]
+fn continuously_stale_poller_halts_and_emits_alert() {
+    let env = TestGateEnv::new(0);
+    let snap = Arc::new(AtomicNonceSnapshot::new(0, 0, env.clock.monotonic_now_ns()));
+    snap.set_alive(false);
+    env.gate.set_nonce_snapshot(snap);
+    let r = env.gate.check_and_reserve(&order(&env, "stale-1", 0)).unwrap_err();
+    assert_eq!(r.reason, RefusalReason::NoncePollerStale);
+    assert!(!env.gate.is_halted(), "initial stale observation only refuses");
+
+    env.clock.advance_ms(10_001);
+    env.gate.process_heartbeat(&rh_ctl::types::Heartbeat {
+        seq: 3,
+        ts_ms: env.clock.wall_now_ms(),
+        governor_ok: true,
+        daily_remaining_wei: 1_000_000_000_000_000_000,
+        lease_id: Some("lease-test-01".to_string()),
+        lease_ttl_refreshed: true,
+    });
+    let r = env.gate.check_and_reserve(&order(&env, "stale-2", 0)).unwrap_err();
+    assert_eq!(r.reason, RefusalReason::NoncePollerStale);
+    assert!(env.gate.is_halted());
+    assert_eq!(env.gate.halt_reason().as_deref(), Some("NONCE_POLLER_STALE_CONTINUOUS"));
+
+    let mut events = String::new();
+    for _ in 0..100 {
+        events = std::fs::read_to_string(&env.events_path).unwrap_or_default();
+        if events.contains("\"tag\":\"ALERT\"") { break; }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(events.contains("\"tag\":\"ALERT\""), "missing ALERT event: {events}");
+    assert!(events.contains("NONCE_POLLER_STALE_CONTINUOUS"), "missing stale alert reason: {events}");
 }
 
 #[test]
