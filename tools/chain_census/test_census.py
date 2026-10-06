@@ -285,12 +285,12 @@ def test_universe_extraction_and_comparison():
     tok1 = make_keccak_addr("tok1")
     pool_v2 = make_keccak_addr("pool_v2")
     pool_v3 = make_keccak_addr("pool_v3")
-    pool_v4_id = make_keccak_id("pool_v4")
+    factory_v2 = "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f"  # Known in config/v2_fee_table.toml (30 bps)
 
     # 1. V2 PairCreated event
     t_v2_pair = keccak.new(digest_bits=256).update(b"PairCreated(address,address,address,uint256)").hexdigest()
     log_v2 = {
-        "address": make_keccak_addr("factory_v2"),
+        "address": factory_v2,
         "topics": ["0x" + t_v2_pair, "0x" + "00"*12 + tok0[2:], "0x" + "00"*12 + tok1[2:]],
         "data": "0x" + "00"*12 + pool_v2[2:] + "00"*31 + "01",
         "blockNumber": "0x100",
@@ -305,35 +305,97 @@ def test_universe_extraction_and_comparison():
         "blockNumber": "0x101",
     }
 
-    # 3. V4 Initialize event
+    # 3. V4 Initialize event with authentic ABI and matching keccak(abi.encode(PoolKey)) == poolId
+    from tools.chain_census.universe import compute_pool_id
+    fee_v4 = 3000
+    ts_v4 = 60
+    hooks_v4 = "0x0000000000000000000000000000000000000000"
+    pool_v4_id = compute_pool_id(tok0, tok1, fee_v4, ts_v4, hooks_v4)
+
     t_v4_init = keccak.new(digest_bits=256).update(b"Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)").hexdigest()
+    # Data is 5 words: fee (word 0), tickSpacing (word 1), hooks (word 2), sqrtPriceX96 (word 3), tick (word 4)
+    data_v4 = (
+        hex(fee_v4)[2:].zfill(64) +
+        (ts_v4.to_bytes(32, "big", signed=True)).hex() +
+        "00"*12 + hooks_v4[2:] +
+        hex(1 << 96)[2:].zfill(64) +
+        "00"*32
+    )
     log_v4 = {
         "address": make_keccak_addr("pool_manager"),
-        "topics": ["0x" + t_v4_init, pool_v4_id],
-        "data": "0x" + "00"*12 + tok0[2:] + "00"*12 + tok1[2:] + "00"*31 + "1e" + "00"*31 + "0a" + "00"*32 + "00"*31 + "01" + "00"*31 + "00",
+        "topics": [
+            "0x" + t_v4_init,
+            pool_v4_id,
+            "0x" + "00"*12 + tok0[2:],
+            "0x" + "00"*12 + tok1[2:],
+        ],
+        "data": "0x" + data_v4,
         "blockNumber": "0x102",
     }
 
-    universe = extract_universe_from_logs([log_v2, log_v3, log_v4])
+    universe, stats = extract_universe_from_logs([log_v2, log_v3, log_v4])
     assert len(universe) == 3
     assert pool_v2 in universe
     assert pool_v3 in universe
     assert pool_v4_id in universe
     assert universe[pool_v2]["venue"] == "v2"
+    assert universe[pool_v2]["fee"] == 3000  # Loaded from v2_fee_table for 0x8bceaa40
     assert universe[pool_v3]["venue"] == "v3"
     assert universe[pool_v4_id]["venue"] == "v4"
 
-    # Compare with registry
+    # Compare with registry: V4_UNRESOLVED must not count as covered
     registry_data = {
         "pools": {
             pool_v2: {"status": "RESOLVED"},
+            pool_v4_id: {"status": "V4_UNRESOLVED"},
         }
     }
     comparison = compare_universe_with_registry(universe, registry_data=registry_data)
     assert comparison["universe_total_pools"] == 3
-    assert comparison["registry_covered_count"] == 1
+    assert comparison["registry_covered_count"] == 1  # Only pool_v2 is covered, pool_v4_id is UNRESOLVED!
     assert comparison["uncovered_count"] == 2
     assert comparison["coverage_rate"] == round(1 / 3, 4)
+
+
+def test_v4_initialize_mismatch_raises():
+    """Tests that mismatched keccak(abi.encode(PoolKey)) != poolId raises ValueError."""
+    tok0 = make_keccak_addr("tok0")
+    tok1 = make_keccak_addr("tok1")
+    t_v4_init = keccak.new(digest_bits=256).update(b"Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)").hexdigest()
+    log_bad = {
+        "address": make_keccak_addr("pool_manager"),
+        "topics": ["0x" + t_v4_init, "0x" + "11"*32, "0x" + "00"*12 + tok0[2:], "0x" + "00"*12 + tok1[2:]],
+        "data": "0x" + "00"*32 * 5,
+        "blockNumber": "0x102",
+    }
+    with pytest.raises(ValueError, match="V4 Initialize PoolKey mismatch"):
+        parse_v4_initialize(log_bad)
+
+
+def test_missing_registry_raises():
+    """Tests that a non-existent registry file raises FileNotFoundError instead of silently returning 0%."""
+    with pytest.raises(FileNotFoundError):
+        compare_universe_with_registry({}, registry_file=Path("/non/existent/path/registry.json"))
+
+
+def test_numeric_shard_sorting(tmp_path: Path):
+    """Tests that iter_logs_from_shards sorts numerically (e.g., 20 before 100)."""
+    from tools.chain_census.universe import iter_logs_from_shards
+    shards_dir = tmp_path / "shards"
+    shards_dir.mkdir()
+
+    # Create logs_100_199.jsonl and logs_20_49.jsonl
+    f100 = shards_dir / "logs_100_199.jsonl"
+    f20 = shards_dir / "logs_20_49.jsonl"
+    with open(f100, "w") as f:
+        f.write(json.dumps({"block": 100}) + "\n")
+    with open(f20, "w") as f:
+        f.write(json.dumps({"block": 20}) + "\n")
+
+    logs = list(iter_logs_from_shards(shards_dir))
+    assert len(logs) == 2
+    assert logs[0]["block"] == 20
+    assert logs[1]["block"] == 100
 
 
 # ---------------------------------------------------------------------------
