@@ -201,6 +201,7 @@ impl ControlPlaneServer {
         let mut last_activity_ns = clock.monotonic_now_ns();
 
         while running.load(Ordering::Relaxed) {
+            gate.poller_health_tick();
             // Check if active client disconnected
             if let Some((ref is_conn, _)) = active_client {
                 if !is_conn.load(Ordering::Acquire) {

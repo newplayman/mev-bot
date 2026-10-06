@@ -2,9 +2,13 @@
 //! poller snapshot that simply predates our own last send.
 use rh_ctl::error::RefusalReason;
 use rh_ctl::nonce::AtomicNonceSnapshot;
+use rh_ctl::server::{ControlPlaneServer, ServerConfig};
 use rh_ctl::test_helpers::TestGateEnv;
 use rh_ctl::{CheckOrder, Clock};
+use std::io::BufRead;
+use std::os::unix::net::UnixStream;
 use std::sync::Arc;
+use std::time::Duration;
 
 fn order(env: &TestGateEnv, id: &str, nonce: u64) -> CheckOrder {
     CheckOrder {
@@ -127,6 +131,66 @@ fn continuously_stale_poller_halts_and_emits_alert() {
     }
     assert!(events.contains("\"tag\":\"ALERT\""), "missing ALERT event: {events}");
     assert!(events.contains("NONCE_POLLER_STALE_CONTINUOUS"), "missing stale alert reason: {events}");
+}
+
+#[test]
+fn server_periodically_escalates_stale_poller_without_orders() {
+    let env = TestGateEnv::new(0);
+    env.gate.set_poller_health_bounds_for_test(0, 5_000_000);
+    let snap = Arc::new(AtomicNonceSnapshot::new(0, 0, env.clock.monotonic_now_ns()));
+    snap.set_alive(false);
+    env.gate.set_nonce_snapshot(snap);
+    let server = ControlPlaneServer::start(
+        ServerConfig {
+            socket_path: env.sock_path.clone(),
+            instance_id: "stale-poller-test".into(),
+            version: "0.3".into(),
+            mode: "live".into(),
+            address: "0x1234567890abcdef1234567890abcdef12345678".into(),
+            executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".into(),
+            armed: true,
+            trace_path: None,
+        },
+        env.gate.clone(),
+        env.clock.clone(),
+    ).expect("start control plane server");
+
+    let mut stream = None;
+    for _ in 0..100 {
+        if let Ok(s) = UnixStream::connect(&env.sock_path) { stream = Some(s); break; }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let stream = stream.expect("connect bridge client");
+    stream.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+    let mut reader = std::io::BufReader::new(stream);
+    let mut line = String::new();
+    reader.read_line(&mut line).expect("read hello");
+    assert!(line.contains("\"type\":\"hello\""), "expected hello: {line}");
+
+    env.clock.advance_ms(10);
+    let mut saw_halted = false;
+    for _ in 0..20 {
+        line.clear();
+        reader.read_line(&mut line).expect("read bridge event");
+        if line.contains("\"type\":\"halted\"") {
+            assert!(line.contains("NONCE_POLLER_STALE_CONTINUOUS"));
+            saw_halted = true;
+            break;
+        }
+    }
+    assert!(saw_halted, "periodic stale escalation did not reach bridge");
+    assert_eq!(env.gate.halt_reason().as_deref(), Some("NONCE_POLLER_STALE_CONTINUOUS"));
+    drop(reader);
+    server.shutdown();
+
+    let mut events = String::new();
+    for _ in 0..100 {
+        events = std::fs::read_to_string(&env.events_path).unwrap_or_default();
+        if events.contains("NONCE_POLLER_STALE_CONTINUOUS") { break; }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(events.contains("\"tag\":\"ALERT\""), "missing ALERT event: {events}");
+    assert!(events.contains("\"event_type\":\"halted\""), "missing durable halted event: {events}");
 }
 
 #[test]

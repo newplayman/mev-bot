@@ -366,6 +366,50 @@ impl Gate {
         self.nonce_snapshot.read().unwrap().is_some()
     }
 
+    /// Periodic cold-path health check. The server calls this independently of order traffic.
+    pub fn poller_health_tick(&self) {
+        let now_ns = self.clock.monotonic_now_ns();
+        let poller = self.nonce_snapshot.read().unwrap().clone();
+        if let Some(poller) = poller {
+            self.check_poller_staleness(&poller, now_ns);
+        }
+    }
+
+    fn check_poller_staleness(
+        &self,
+        poller: &crate::nonce::AtomicNonceSnapshot,
+        now_ns: u64,
+    ) -> bool {
+        let snap = poller.read();
+        let stale_bound = self.poller_stale_bound_ns.load(Ordering::Relaxed);
+        let continuous_halt_bound = self.poller_continuous_stale_halt_ns.load(Ordering::Relaxed);
+        let is_stale = !poller.is_alive() || now_ns.saturating_sub(snap.monotonic_ns) > stale_bound;
+        if is_stale {
+            let prev_stale = self.poller_stale_since_monotonic_ns.load(Ordering::Acquire);
+            let stale_start = if prev_stale == 0 {
+                self.poller_stale_since_monotonic_ns.store(now_ns, Ordering::Release);
+                now_ns
+            } else {
+                prev_stale
+            };
+            if now_ns.saturating_sub(stale_start) >= continuous_halt_bound {
+                if !self.stale_alert_emitted.swap(true, Ordering::AcqRel) {
+                    self.events.emit_alert(
+                        now_ns / 1_000_000,
+                        "NONCE_POLLER_STALE_CONTINUOUS",
+                        now_ns.saturating_sub(stale_start),
+                    );
+                }
+                // halt() writes the durable FUNDS event and sends `halted` to the bridge.
+                self.halt("NONCE_POLLER_STALE_CONTINUOUS");
+            }
+        } else {
+            self.poller_stale_since_monotonic_ns.store(0, Ordering::Release);
+            self.stale_alert_emitted.store(false, Ordering::Release);
+        }
+        is_stale
+    }
+
     pub fn clear_nonce_snapshot_for_test(&self) {
         *self.nonce_snapshot.write().unwrap() = None;
     }
@@ -380,6 +424,12 @@ impl Gate {
 
     pub fn set_nonce_ahead_grace_ns_for_test(&self, grace_ns: u64) {
         self.nonce_ahead_grace_ns.store(grace_ns, Ordering::Release);
+    }
+
+    #[cfg(any(test, feature = "test-helpers"))]
+    pub fn set_poller_health_bounds_for_test(&self, stale_bound_ns: u64, halt_bound_ns: u64) {
+        self.poller_stale_bound_ns.store(stale_bound_ns, Ordering::Release);
+        self.poller_continuous_stale_halt_ns.store(halt_bound_ns, Ordering::Release);
     }
 
     pub fn set_poller_bounds_for_test(&self, stale_bound_ns: u64, continuous_halt_bound_ns: u64) {
@@ -768,35 +818,10 @@ impl Gate {
         let poller_opt = self.nonce_snapshot.read().unwrap().clone();
         if let Some(ref poller) = poller_opt {
             let snap = poller.read();
-            let stale_bound = self.poller_stale_bound_ns.load(Ordering::Relaxed);
-            let continuous_halt_bound = self.poller_continuous_stale_halt_ns.load(Ordering::Relaxed);
-
-            let is_stale = !poller.is_alive() || now_ns.saturating_sub(snap.monotonic_ns) > stale_bound;
+            let is_stale = self.check_poller_staleness(poller, now_ns);
             if is_stale {
-                let prev_stale = self.poller_stale_since_monotonic_ns.load(Ordering::Acquire);
-                let stale_start = if prev_stale == 0 {
-                    self.poller_stale_since_monotonic_ns.store(now_ns, Ordering::Release);
-                    now_ns
-                } else {
-                    prev_stale
-                };
-
                 self.in_flight.store(false, Ordering::Release);
-                if now_ns.saturating_sub(stale_start) >= continuous_halt_bound {
-                    if !self.stale_alert_emitted.swap(true, Ordering::AcqRel) {
-                        self.events.emit_alert(
-                            now_ns / 1_000_000,
-                            "NONCE_POLLER_STALE_CONTINUOUS",
-                            now_ns.saturating_sub(stale_start),
-                        );
-                    }
-                    self.halt("NONCE_POLLER_STALE_CONTINUOUS");
-                }
                 return Err(self.record_refusal(order, RefusalReason::NoncePollerStale));
-            } else {
-                // Fresh snapshot observation resets the continuous stale timer
-                self.poller_stale_since_monotonic_ns.store(0, Ordering::Release);
-                self.stale_alert_emitted.store(false, Ordering::Release);
             }
 
             if order.nonce < snap.pending_count {
