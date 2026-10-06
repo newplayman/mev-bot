@@ -41,7 +41,7 @@ fn snapshot_older_than_last_send_refuses_without_halting() {
 }
 
 #[test]
-fn snapshot_observed_after_last_send_still_behind_halts_nonce_ahead() {
+fn two_ahead_snapshots_inside_grace_refuse_without_halting() {
     let env = TestGateEnv::new(0);
     let snap = first_order_sent(&env);
     // One post-commit poll can still precede node visibility, so it only refuses.
@@ -50,10 +50,21 @@ fn snapshot_observed_after_last_send_still_behind_halts_nonce_ahead() {
     assert_eq!(r.reason, RefusalReason::NoncePollerStale);
     assert!(!env.gate.is_halted());
 
-    // A second distinct consecutive snapshot still behind is sufficient to halt.
+    // A second distinct snapshot inside the grace still cannot contribute to a halt.
     env.clock.advance_ms(10);
     snap.update(0, 0, env.clock.monotonic_now_ns());
     let r = env.gate.check_and_reserve(&order(&env, "n1-second", 1)).unwrap_err();
+    assert_eq!(r.reason, RefusalReason::NoncePollerStale);
+    assert!(!env.gate.is_halted());
+}
+
+#[test]
+fn two_ahead_snapshots_after_grace_halt_nonce_ahead() {
+    let env = TestGateEnv::new(0);
+    let snap = first_order_sent(&env);
+    env.clock.advance_ms(500);
+    snap.update(0, 0, env.clock.monotonic_now_ns());
+    let r = env.gate.check_and_reserve(&order(&env, "n1-first-after-grace", 1)).unwrap_err();
     assert_eq!(r.reason, RefusalReason::NonceAheadOfChain);
     assert!(env.gate.is_halted());
     assert_eq!(env.gate.halt_reason().as_deref(), Some("NONCE_AHEAD_OF_CHAIN"));

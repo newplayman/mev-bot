@@ -811,16 +811,22 @@ impl Gate {
                 let grace_ns = self.nonce_ahead_grace_ns.load(Ordering::Relaxed);
 
                 let prev_ahead_snap = self.last_ahead_snapshot_monotonic_ns.load(Ordering::Acquire);
-                let two_consecutive = prev_ahead_snap != 0 && prev_ahead_snap != snap.monotonic_ns;
+                let grace_end = last_send.saturating_add(grace_ns);
+                let current_after_grace = last_send != 0 && snap.monotonic_ns >= grace_end;
+                let prev_after_grace = last_send != 0 && prev_ahead_snap >= grace_end;
+                let two_consecutive = prev_ahead_snap != 0
+                    && prev_ahead_snap != snap.monotonic_ns
+                    && prev_after_grace
+                    && current_after_grace;
 
                 // Update tracked ahead snapshot timestamp
                 self.last_ahead_snapshot_monotonic_ns.store(snap.monotonic_ns, Ordering::Release);
 
                 // Live-host ruling (M2):
-                // Halt on "local nonce ahead of chain" ONLY when:
-                // snapshot time >= last_commit_time + grace OR two consecutive snapshots both show it ahead.
-                // Inside the grace only refuse (WITHOUT halting).
-                let past_grace = last_send != 0 && snap.monotonic_ns >= last_send.saturating_add(grace_ns);
+                // Halt only when this snapshot is past grace, or two distinct ahead snapshots
+                // both started at/after the grace boundary. Pre-commit and grace-window
+                // observations cannot contribute to the consecutive pair.
+                let past_grace = current_after_grace;
 
                 if past_grace || two_consecutive {
                     self.halt("NONCE_AHEAD_OF_CHAIN");
