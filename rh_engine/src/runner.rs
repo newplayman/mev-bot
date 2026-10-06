@@ -782,18 +782,29 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         }
 
         #[cfg(feature = "test-mock")]
-        if !injected.is_empty() && gate.is_governor_ok() && !gate.current_lease_id().is_empty() {
+        if !injected.is_empty()
+            && gate.is_governor_ok()
+            && !gate.current_lease_id().is_empty()
+            // an order that names a feed tx waits until the feed delivered something
+            && (feed_events > 0 || injected.last().is_some_and(|o| o.get("_test_tx_hash").is_none()))
+        {
             let o = injected.pop().unwrap();
             let now_wall = SystemTime::now()
                 .duration_since(SystemTime::UNIX_EPOCH)
                 .map(|d| d.as_secs_f64())
                 .unwrap_or(0.0);
+            let feed_ns = o
+                .get("_test_tx_hash")
+                .and_then(|v| v.as_str())
+                .and_then(|h| hex::decode(h.trim_start_matches("0x")).ok())
+                .and_then(|b| <[u8; 32]>::try_from(b.as_slice()).ok())
+                .and_then(|h| feed_arrivals.get(&h));
             let t = rh_hotpath::clock::mono_ns();
             let st = OrderStamps {
                 t_log_recv: t,
                 t_pipeline_done: t,
                 t_order_built: t,
-                t_feed_arrival: None,
+                t_feed_arrival: feed_ns,
                 detected_at_utc: now_wall,
             };
             let _ = order_path.handle_order(&o, &st, current_head);

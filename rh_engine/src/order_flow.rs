@@ -364,6 +364,13 @@ impl OrderPath {
             Ok(outcome) => {
                 let tm = &outcome.timing;
                 let t_gate_done = t_plan_built + tm.plan_ns + tm.gate_reserve_ns;
+                // feed arrival -> order built is independent of what the chain did with the order
+                if let Some(fa) = st.t_feed_arrival {
+                    if st.t_order_built >= fa {
+                        self.metrics.orders_with_feed_stamp += 1;
+                        Metrics::rec(&mut self.metrics.feed_to_order_built, st.t_order_built - fa);
+                    }
+                }
                 let rec_status;
                 if outcome.refused_by_mode {
                     self.metrics.orders_refused_by_mode += 1;
@@ -413,12 +420,6 @@ impl OrderPath {
                     Metrics::rec(&mut m.t_int, t_send_returned.saturating_sub(st.t_log_recv));
                     if st.t_order_built > 0 {
                         Metrics::rec(&mut m.order_built_to_send, t_send_returned.saturating_sub(st.t_order_built));
-                    }
-                    if let Some(fa) = st.t_feed_arrival {
-                        if st.t_order_built >= fa {
-                            m.orders_with_feed_stamp += 1;
-                            Metrics::rec(&mut m.feed_to_order_built, st.t_order_built - fa);
-                        }
                     }
                     let resid = (t_send_returned as i128 - t_send_recon as i128).unsigned_abs() as u64;
                     m.residual_n += 1;

@@ -160,6 +160,62 @@ fn spawn_fake_node_ws(stop: Arc<AtomicBool>) -> String {
     url
 }
 
+/// Fake sequencer feed: sends the first real captured feed frame (rh_hotpath fixture) once per connection.
+fn spawn_fake_feed(stop: Arc<AtomicBool>) -> String {
+    let frame = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("rh_hotpath/tests/fixtures/feed_frames.jsonl"),
+    )
+    .unwrap()
+    .lines()
+    .next()
+    .unwrap()
+    .to_string();
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    l.set_nonblocking(true).unwrap();
+    let url = format!("ws://127.0.0.1:{}", l.local_addr().unwrap().port());
+    std::thread::spawn(move || {
+        while !stop.load(Ordering::Relaxed) {
+            match l.accept() {
+                Ok((s, _)) => {
+                    let _ = s.set_nonblocking(false);
+                    let _ = s.set_read_timeout(Some(Duration::from_millis(100)));
+                    let stop2 = stop.clone();
+                    let frame = frame.clone();
+                    std::thread::spawn(move || {
+                        let Ok(mut ws) = tungstenite::accept(s) else { return };
+                        let _ = ws.send(tungstenite::Message::Text(frame));
+                        while !stop2.load(Ordering::Relaxed) {
+                            match ws.read() {
+                                Ok(_) => {}
+                                Err(tungstenite::Error::Io(e))
+                                    if e.kind() == std::io::ErrorKind::WouldBlock
+                                        || e.kind() == std::io::ErrorKind::TimedOut => {}
+                                Err(_) => return,
+                            }
+                        }
+                    });
+                }
+                Err(_) => std::thread::sleep(Duration::from_millis(5)),
+            }
+        }
+    });
+    url
+}
+
+fn first_fixture_feed_tx_hash() -> String {
+    let v: Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .unwrap()
+                .join("rh_hotpath/tests/fixtures/expected_feed_tx_hashes.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    v[0]["messages"][0]["tx_hashes"][0].as_str().unwrap().to_string()
+}
+
 fn hexf(f: f64) -> String {
     rh_replay::types::format_hex_float(f)
 }
@@ -516,4 +572,31 @@ fn test_e2e_funds_files_under_diag_dir_refuse_startup() {
         .map(|rd| rd.flatten().map(|e| e.file_name()).collect())
         .unwrap_or_default();
     assert!(leftovers.is_empty(), "refused startup must leave no files behind, found {leftovers:?}");
+}
+
+/// --feed-url: the feed's decoded tx hash is stamped on arrival; an order whose triggering tx was seen in the feed
+/// gets a `feed_arrival_to_order_built` sample (real mono-clock stamps, n=1 => flagged DEGENERATE but numeric).
+#[test]
+fn test_e2e_feed_arrival_stamp_reaches_metrics() {
+    let feed_stop = Arc::new(AtomicBool::new(false));
+    let feed_url = spawn_fake_feed(feed_stop.clone());
+    let mut env = Env::new("refuse", &[("--feed-url", feed_url)]);
+    let mut order = pipeline_shaped_order("0x2222222222222222222222222222222222222222");
+    order["_test_tx_hash"] = json!(first_fixture_feed_tx_hash());
+    let inj = env.write_orders(&[order]);
+    env.args.push("--test-inject-orders".into());
+    env.args.push(inj);
+    let h = env.start();
+    env.wait_sock();
+    let mut c = Client::connect(&env.sock);
+    c.handshake();
+    let _ = c.expect("refused", 15_000);
+    let sum = env.finish(h);
+    feed_stop.store(true, Ordering::SeqCst);
+    assert!(sum["feed_events"].as_u64().unwrap() >= 1, "feed tx events must arrive: {sum}");
+    assert_eq!(sum["orders_with_feed_stamp"], 1, "{sum}");
+    let seg = &sum["segments"]["feed_arrival_to_order_built"];
+    assert_eq!(seg["n"], 1, "{sum}");
+    assert_eq!(seg["status"], "DEGENERATE", "n=1 must be flagged DEGENERATE: {sum}");
+    assert!(seg["p50_ns"].as_u64().unwrap() > 0, "feed->order-built must be a positive real interval: {sum}");
 }
