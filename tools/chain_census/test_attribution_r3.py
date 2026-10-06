@@ -247,7 +247,9 @@ def test_extraction_coverage_stats_dropped_no_meta_and_flag():
             {"topics": ["0x" + "11" * 32], "address": PA}]                      # not a swap: not counted
     st = {}
     inc = extract_incumbent_arbitrages(logs, meta, stats=st)
-    assert inc == [] and st == {"legs_total": 4, "decoded": 2, "dropped_no_meta": 2}
+    ml = st.pop("missing_legs")
+    assert inc == [] and st == {"legs_total": 4, "decoded": 2, "dropped_no_meta": 2, "meta_from_unknown": 2, "meta_missing": 2}
+    assert ml["total"] == 2 and ml["by_reason"] == {"dropped_no_meta": 2} and ml["by_kind"] == {"V3": 1, "V4": 1}
     cs = A.coverage_summary(st, 0.9)
     assert cs["coverage"]["decoded_ratio"] == 0.5 and cs["flags"] == ["ATTRIBUTION_LOW_COVERAGE"]
     ok = A.coverage_summary({"legs_total": 10, "decoded": 9}, 0.9)
@@ -382,7 +384,7 @@ def test_txmeta_flushes_on_unexpected_exception(tmp_path):
 def test_txmeta_cli_has_cap_and_meta_flags():
     from tools.chain_census import collect as C
     a = C.parse_args(["txmeta", "--shards-dir", "s", "--out", "o"])
-    assert a.max_txs == 20000
+    assert a.max_txs == 200000
     a = C.parse_args(["txmeta", "--shards-dir", "s", "--out", "o", "--max-txs", "5", "--watchlist", "w.json"])
     assert a.max_txs == 5 and str(a.watchlist) == "w.json"
 
@@ -1107,3 +1109,57 @@ def test_validate_default_dust_is_one_cent_not_one_dollar():
     d, p = {X: 6}, {X: 1.0}
     v = A.validate_incumbent(vinc(raw=30_000), vrec([tr(X, PA, FROM_, 950_000)]), d, p)          # default dust: $0.01 -> 10_000 raw floor
     assert v["status"] == "MAGNITUDE_MISMATCH"
+
+
+# ---------------- r3o: missing legs split ----------------
+def test_missing_legs_split_by_reason_kind_venue_hooked_and_tx_swap_count():
+    HK = "0x" + "9a" * 20
+    V4_HOOKED = "0x" + "66" * 32
+    V4_NOMETA = "0x" + "55" * 32
+    PV2 = "0x" + "e2" * 20
+    meta = {PA: {"token0": X, "token1": Y, "venue": "uniswap_v2"}, PV2: {"token0": X, "token1": Y, "venue": "uniswap_v2"},
+            V4_HOOKED: {"token0": X, "token1": Y, "venue": "uniswap_v4", "hooks": HK}}
+    short = "0x" + "00" * 100
+    logs = [
+        v2_swap("0xA", 1, PA, 1_000_000, 0, 0, 500),                                     # tx A: decodable V2 leg + V3 leg w/o meta (dropped_no_meta, kind V3)
+        v3_swap("0xA", 2, "0x" + "77" * 20, -1_500_000, 500),
+        {"topics": [A.TOPIC_V4_SWAP, V4_NOMETA, topic_addr(SENDER)], "data": "0x" + "00" * 192, "transactionHash": "0xb", "blockNumber": "0x1",
+         "logIndex": "0x1"},                                                             # tx B: single V4 leg, no meta -> hooked unknown
+        v2_swap("0xC", 1, PA, 5, 0, 0, 3), v2_swap("0xC", 2, PA, 7, 0, 0, 2),             # tx C: 2 decodable legs + a hooked V4 leg with short data
+        {"topics": [A.TOPIC_V4_SWAP, V4_HOOKED, topic_addr(SENDER)], "data": short, "transactionHash": "0xc", "blockNumber": "0x1", "logIndex": "0x9"},
+        v2_swap("0xD", 1, PV2, 0, 0, 0, 0),                                              # tx D: meta present but zero amounts -> dropped_other, V2, not hooked
+    ]
+    st = {}
+    extract_incumbent_arbitrages(logs, meta, stats=st)
+    ml = st["missing_legs"]
+    assert ml["total"] == 4 and ml["by_reason"] == {"dropped_no_meta": 2, "dropped_other": 2}
+    assert ml["by_kind"] == {"V3": 1, "V4": 2, "V2": 1}
+    assert ml["by_venue_class"] == {"unknown(meta_missing)": 2, "v4-hooked": 1, "v2": 1}
+    assert ml["by_hooked"] == {"false": 2, "unknown": 1, "true": 1}                      # V3 w/o meta: false; V4 w/o meta: unknown
+    assert ml["by_tx_swap_count"] == {"2": 1, "1": 2, "3": 1}                            # A: 2 swaps; B: 1; D: 1; C: 3 (2 ok + the dropped V4)
+    assert ml["cross_reason_hooked"] == {"dropped_no_meta|hooked=false": 1, "dropped_no_meta|hooked=unknown": 1,
+                                         "dropped_other|hooked=true": 1, "dropped_other|hooked=false": 1}
+    assert ml["cross_reason_legs"]["dropped_other|legs=3"] == 1 and ml["cross_reason_venue"]["dropped_other|v4-hooked"] == 1
+    assert ml["dropped_tx_with_missing_leg_count"] == 4 and ml["dropped_tx_with_missing_leg_and_ge2_swaps"] == 2     # A and C
+    cs = A.coverage_summary(st, 0.9)
+    assert cs["coverage"]["missing_legs"]["total"] == 4
+
+
+def test_missing_legs_empty_and_cli_exports_split(tmp_path):
+    st = {}
+    extract_incumbent_arbitrages([], {}, stats=st)
+    assert st["missing_legs"]["total"] == 0 and st["missing_legs"]["dropped_tx_with_missing_leg_count"] == 0
+    shards = tmp_path / "s"
+    shards.mkdir()
+    with _gz.open(shards / "logs_100_199.jsonl.gz", "wt") as f:
+        for l in cycle_logs(tx="0xarb", block=105, tx_idx=2) + [v3_swap("0xarb", 3, "0x" + "88" * 20, -5, 3, block=105)]:
+            f.write(_json.dumps(l) + "\n")
+    wl = tmp_path / "wl.json"
+    wl.write_text(_json.dumps({"pools": {PA: {"token0": X, "token1": Y}, PB: {"token0": X, "token1": Y}}}))
+    epf = tmp_path / "ep.json"
+    epf.write_text(_json.dumps({"episodes": [], "flags": []}))
+    out = tmp_path / "o.json"
+    A.main(["--episodes", str(epf), "--shards-dir", str(shards), "--watchlist", str(wl), "--out", str(out)])
+    r = _json.loads(out.read_text())
+    assert r["summary"]["coverage"]["missing_legs"]["by_tx_swap_count"] == {"3": 1}
+    assert r["incumbents"] == [] or r["incumbents"][0]["meta_sources"] == ["watchlist", "watchlist"]

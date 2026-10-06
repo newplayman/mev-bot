@@ -773,7 +773,7 @@ def build_txmeta_record(tx_hash: str, tx: Optional[Dict[str, Any]], rc: Optional
 
 def collect_txmeta(rpc_client: Any, shards_dir: Path, out_file: Path, flush_every: int = 200,
                    stop_file: Optional[Path] = None, pool_meta: Optional[Dict[str, Any]] = None,
-                   max_txs: int = 20000) -> Dict[str, Any]:
+                   max_txs: int = 200000) -> Dict[str, Any]:
     """Fetches eth_getTransactionByHash + eth_getTransactionReceipt for cycle-candidate txs (see find_multi_swap_txs).
     Resumable: hashes with a successful record in out_file are skipped (records holding "error" are retried);
     out_file is rewritten atomically, also on exceptions (try/finally).  A per-tx RPC error is recorded and the
@@ -867,9 +867,9 @@ def parse_args(argv=None):
     p_tx.add_argument("--out", type=Path, required=True, help="txmeta jsonl.gz (resumable)")
     p_tx.add_argument("--max-rps", type=float, default=30.0)
     p_tx.add_argument("--stop-file", type=Path, default=None)
-    p_tx.add_argument("--max-txs", type=int, default=20000, help="cap on candidate txs fetched")
-    p_tx.add_argument("--watchlist", type=Path, default=None, help="pool meta to pre-filter non-cycle txs")
-    p_tx.add_argument("--registry", type=Path, default=None, help="pool meta fallback")
+    p_tx.add_argument("--max-txs", type=int, default=200000, help="cap on candidate txs fetched")
+    p_tx.add_argument("--watchlist", type=Path, default=None, help="pool meta to pre-filter non-cycle txs (first choice)")
+    p_tx.add_argument("--registry", type=Path, default=None, help="pool meta for the cycle pre-filter when no --watchlist is given; with neither, every >=2-swap tx is fetched")
 
     p_snap = subparsers.add_parser("snapshot", help="Run the end-state gate (alias of tools.chain_census.gate)")
     p_snap.add_argument("--rpc", type=str, default="http://172.31.19.150:8547")
