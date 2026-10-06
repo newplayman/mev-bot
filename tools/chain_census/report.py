@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tools.chain_census import chainwide  # noqa: E402
 from tools.chain_census.attribution import ALL_STATUSES, CONFIRMED_STATUSES, load_txmeta  # noqa: E402
 from tools.chain_census.episodes import (  # noqa: E402
     LIVE_PATH_WINDOW_MISSING, WINDOW_CAUSES, build_episodes, build_topic_index, coverage_gaps, iter_decisions,
@@ -872,7 +873,7 @@ def _degrade(rep: Dict[str, Any]) -> None:
     if not fl:
         return
     pre = f"[降级: {', '.join(fl)}] "
-    for holder in (rep.get("clusters"), rep.get("attribution"), rep.get("overall")):
+    for holder in (rep.get("clusters"), rep.get("attribution"), rep.get("overall"), rep.get("chainwide_realized")):
         if isinstance(holder, dict) and isinstance(holder.get("conclusion"), str):
             holder["conclusion"] = pre + holder["conclusion"]
 
@@ -984,6 +985,7 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         "incumbent_actual_vs_theoretical": avt,
         "cluster_actual_vs_theoretical": cluster_avt,
         "gap_waterfall": waterfall,
+        "chainwide_realized": chainwide.build_chainwide(attr, txmeta, eth_usd, block_times, bucket_seconds, waterfall),
         "intra_block_only": intra_sec,
         "any_positive_in_block": {"label": "SECONDARY DIAGNOSTIC: 块内任一日志为正即算开启（高估可捕获机会与持续时间）",
                                   "metrics": episode_metrics(anypos_ok)},
@@ -1123,6 +1125,7 @@ def render_md(r: Dict[str, Any]) -> str:
     for t in ub.get("top20_registry_factories", []):
         L.append(f"- factory {t['factory']}: 日志 {t['logs']}，不同池 {t['distinct_pools']}")
     L += [f"- skip_reason 计数 {c['skip_reason_counts']}", "", r["no_extrapolation"]]
+    L += chainwide.render_md(r["chainwide_realized"])
     return "\n".join(L) + "\n"
 
 

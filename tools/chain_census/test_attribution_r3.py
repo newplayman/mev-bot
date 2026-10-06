@@ -247,7 +247,7 @@ def test_extraction_coverage_stats_dropped_no_meta_and_flag():
             {"topics": ["0x" + "11" * 32], "address": PA}]                      # not a swap: not counted
     st = {}
     inc = extract_incumbent_arbitrages(logs, meta, stats=st)
-    assert inc == [] and st == {"legs_total": 4, "decoded": 2, "dropped_no_meta": 2}
+    assert inc == [] and st == {"legs_total": 4, "decoded": 2, "dropped_no_meta": 2, "meta_from_unknown": 2, "meta_missing": 2}
     cs = A.coverage_summary(st, 0.9)
     assert cs["coverage"]["decoded_ratio"] == 0.5 and cs["flags"] == ["ATTRIBUTION_LOW_COVERAGE"]
     ok = A.coverage_summary({"legs_total": 10, "decoded": 9}, 0.9)
@@ -382,7 +382,7 @@ def test_txmeta_flushes_on_unexpected_exception(tmp_path):
 def test_txmeta_cli_has_cap_and_meta_flags():
     from tools.chain_census import collect as C
     a = C.parse_args(["txmeta", "--shards-dir", "s", "--out", "o"])
-    assert a.max_txs == 20000
+    assert a.max_txs == 200000
     a = C.parse_args(["txmeta", "--shards-dir", "s", "--out", "o", "--max-txs", "5", "--watchlist", "w.json"])
     assert a.max_txs == 5 and str(a.watchlist) == "w.json"
 

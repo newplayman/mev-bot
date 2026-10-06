@@ -247,13 +247,16 @@ def extract_incumbent_arbitrages(
             topics = log.get("topics") or []
             if topics and topics[0].lower() in SWAP_TOPICS:
                 stats["legs_total"] = stats.get("legs_total", 0) + 1
+                pk = ((topics[1].lower() if SWAP_TOPICS[topics[0].lower()] == "V4" and len(topics) > 1
+                       else (log.get("address") or "").lower()))
+                m = (pool_meta_map or {}).get(pk) or {}
+                has_meta = bool(m.get("token0") and m.get("token1"))
+                src = (m.get("meta_source") or "unknown") if has_meta else "missing"
+                stats["meta_from_" + src] = stats.get("meta_from_" + src, 0) + 1
                 if leg:
                     stats["decoded"] = stats.get("decoded", 0) + 1
                 else:
-                    pk = ((topics[1].lower() if SWAP_TOPICS[topics[0].lower()] == "V4" and len(topics) > 1
-                           else (log.get("address") or "").lower()))
-                    m = (pool_meta_map or {}).get(pk) or {}
-                    key = "dropped_no_meta" if not (m.get("token0") and m.get("token1")) else "dropped_other"
+                    key = "dropped_no_meta" if not has_meta else "dropped_other"
                     stats[key] = stats.get(key, 0) + 1
         if leg:
             tx_swaps[leg["tx_hash"]].append(leg)
@@ -696,6 +699,39 @@ def load_pool_meta(watchlist: Optional[Path] = None, registry: Optional[Path] = 
     return meta
 
 
+def initialize_meta(logs) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, int]]:
+    """Pool metadata for V4 pools from PoolManager `Initialize` logs of the window (currency0/currency1/fee/tickSpacing/hooks).
+    Topic: universe.TOPIC_V4_INITIALIZE = keccak("Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)")
+    (same string as collect.TOPIC_V4_INITIALIZE, verified with `git show HEAD:tools/chain_census/universe.py`); decoding
+    reuses universe.parse_v4_initialize, which also verifies keccak(abi.encode(PoolKey)) == poolId (mismatches are
+    skipped and counted)."""
+    from tools.chain_census.universe import TOPIC_V4_INITIALIZE, parse_v4_initialize
+    meta: Dict[str, Dict[str, Any]] = {}
+    st = {"initialize_events": 0, "initialize_poolkey_mismatch": 0, "initialize_malformed": 0}
+    for log in logs:
+        t = log.get("topics") or []
+        if not t or t[0].lower() != TOPIC_V4_INITIALIZE.lower():
+            continue
+        st["initialize_events"] += 1
+        try:
+            info = parse_v4_initialize(log)
+        except ValueError:
+            st["initialize_poolkey_mismatch"] += 1
+            continue
+        if not info:
+            st["initialize_malformed"] += 1
+            continue
+        meta[info["pool_id"]] = {"token0": info["token0"], "token1": info["token1"], "fee": info["fee"],
+                                 "tickSpacing": info["tickSpacing"], "hooks": info["hooks"], "venue": "v4",
+                                 "factory": info["factory"], "meta_source": "initialize_event"}
+    return meta, st
+
+
+def _venue_combo_of(inc: "IncumbentTx", universe: Dict[str, Dict[str, Any]]) -> str:
+    from tools.chain_census.chainwide import venue_class, venue_combo
+    return venue_combo([venue_class(universe.get(p)) for p in inc.pools])
+
+
 def apply_txmeta_to_incumbents(incumbents: List["IncumbentTx"], txmeta: Dict[str, Dict[str, Any]]) -> Dict[str, int]:
     """Join txmeta (key: `hash`) onto the incumbents: invoker_from/invoker_to become the real tx.from/tx.to
     (the log-derived values are only sender/recipient topics).  Returns counts."""
@@ -760,6 +796,9 @@ def coverage_summary(stats: Dict[str, int], min_cov: float) -> Dict[str, Any]:
     if cov is None or cov < min_cov:
         flags.append("ATTRIBUTION_LOW_COVERAGE")
     return {"coverage": {"legs_total": total, "decoded": dec, "dropped_no_meta": stats.get("dropped_no_meta", 0),
+                         "meta_from_watchlist": stats.get("meta_from_watchlist", 0), "meta_from_registry": stats.get("meta_from_registry", 0),
+                         "meta_from_initialize_event": stats.get("meta_from_initialize_event", 0),
+                         "meta_from_universe": stats.get("meta_from_universe", 0), "meta_missing": stats.get("meta_missing", 0),
                          "dropped_other": stats.get("dropped_other", 0), "decoded_ratio": cov, "min_coverage": min_cov},
             "flags": flags}
 
@@ -790,6 +829,10 @@ def main(argv=None):
         ep_data = json.load(f)
     episodes = ep_data.get("episodes", ep_data) if isinstance(ep_data, dict) else ep_data
     universe = load_pool_meta(args.watchlist, args.registry, args.universe)
+    from tools.chain_census.universe import iter_logs_from_shards as _iter_logs
+    init_meta, init_stats = initialize_meta(_iter_logs(args.shards_dir))
+    for pid, m in init_meta.items():                         # priority: watchlist > registry > universe > Initialize event
+        universe.setdefault(pid, m)
     if not universe:
         raise SystemExit("no pool metadata: give --watchlist and/or --registry and/or --universe")
     window_end = args.window_end_block
@@ -813,6 +856,7 @@ def main(argv=None):
     matched, summary = match_incumbents(episodes, incumbents, txm, window_end)
     summary["incumbent_validation"] = validation_summary(incumbents)
     summary["txmeta_join"] = join_stats
+    summary["initialize_events"] = dict(init_stats, pools_added=sum(1 for p in init_meta if universe.get(p, {}).get("meta_source") == "initialize_event"))
     summary["sink_recipient_top"] = sink_recipient_top(incumbents, dmap, pmap)
     summary["sink_entity_evidence"] = sink_ev
     summary.update(coverage_summary(stats, args.min_coverage))
@@ -826,6 +870,7 @@ def main(argv=None):
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump({"summary": summary, "episodes": matched,
                    "incumbents": [dict(asdict(i), touches_hooked=any(p in hooked_set for p in i.pools),
+                                       venue_combo=_venue_combo_of(i, universe),
                                        all_legs_in_watchlist=all(p in wl_pools for p in i.pools)) for i in incumbents]}, f, indent=2)
     print(f"incumbents={len(incumbents)} matched={summary['matched_episodes']}/{summary['total_episodes']} -> {args.out}")
 
