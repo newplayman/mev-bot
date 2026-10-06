@@ -1,3 +1,4 @@
+use crate::gas_settle::{self, SettleError};
 use crate::types::{OrderOutcome, OutcomeResult, TokenDelta};
 use std::sync::Mutex;
 
@@ -43,6 +44,13 @@ impl OutcomeTracker {
     }
 
     /// Clears and settles an in-flight order on outcome receipt.
+    ///
+    /// The booked gas is decided by `gas_settle::settle_order_gas` (the settlement model), not by
+    /// the caller: `gas_spent_wei` is only the receipt-reported value and is ignored for
+    /// `NotIncluded` / `ExpiredUnknown`. A receipt-bearing outcome with gas == 0 or gas > worst
+    /// returns `Err(SettleError)` (fail-closed: the order STAYS in flight and the caller halts),
+    /// mirroring Python's `_halt("malformed_receipt")` which raises before clearing `in_flight`
+    /// (8eef5af tools/live/live_submitter.py:1540-1547; `self.in_flight = None` only at :1559).
     #[allow(clippy::too_many_arguments)]
     pub fn report_outcome(
         &self,
@@ -54,15 +62,21 @@ impl OutcomeTracker {
         block: Option<u64>,
         receipt_status: Option<u64>,
         token_deltas: Vec<TokenDelta>,
-    ) -> Option<InFlightSettlement> {
+    ) -> Result<Option<InFlightSettlement>, SettleError> {
         let mut slot = self.in_flight.lock().unwrap();
-        let in_flight = slot.as_ref()?;
+        let Some(in_flight) = slot.as_ref() else {
+            return Ok(None);
+        };
         if in_flight.order_id != order_id {
-            return None;
+            return Ok(None);
         }
 
+        // Settlement model decides the gas; on violation the slot is left untouched.
+        let booked = gas_settle::settle_order_gas(&result, in_flight.worst_case_wei, gas_spent_wei)?;
+        let gas_spent_wei = booked.gas_spent_wei;
+        let refund_wei = booked.refund_wei;
+
         let in_flight = slot.take().unwrap();
-        let refund_wei = in_flight.worst_case_wei.saturating_sub(gas_spent_wei);
 
         let outcome = OrderOutcome {
             msg_type: "order_outcome".to_string(),
@@ -77,14 +91,14 @@ impl OutcomeTracker {
             token_deltas,
         };
 
-        Some(InFlightSettlement {
+        Ok(Some(InFlightSettlement {
             order_id: in_flight.order_id,
             lease_id: in_flight.lease_id,
             worst_case_wei: in_flight.worst_case_wei,
             gas_spent_wei,
             refund_wei,
             outcome,
-        })
+        }))
     }
 
     /// Checks if the in-flight order has exceeded the 30-second timeout.

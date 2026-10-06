@@ -140,3 +140,82 @@ fn item1_gas_cap_is_checked_even_when_spend_is_plentiful() {
     assert_eq!(refusal.reason, RefusalReason::GasPerOrderExceeded);
 }
 
+// ---------------------------------------------------------------------------
+// Item 2: actual > worst must halt (fail-closed), no saturating refund
+// ---------------------------------------------------------------------------
+
+#[test]
+fn item2_actual_exceeds_worst_halts_and_keeps_order_in_flight() {
+    let env = leased_env(SPEND, CAP);
+    send(&env.gate, "o-1", CAP);
+    let after_send = spend_left(&env.gate);
+    assert_eq!(after_send, SPEND - CAP);
+
+    let res = env.gate.report_outcome("o-1", OutcomeResult::Success, CAP + 1, Some(11), Some(1), vec![]);
+    match res {
+        Err(CtlError::SettlementHalt(r)) => assert!(r.contains("actual cost exceeds worst"), "reason={r}"),
+        other => panic!("expected SettlementHalt, got {other:?}"),
+    }
+    assert!(env.gate.is_halted(), "gate must be halted");
+    assert!(env.gate.halt_reason().unwrap().contains("malformed_receipt"));
+    assert!(env.tracker.is_in_flight(), "order stays in flight (Python raises before in_flight = None)");
+    assert_eq!(spend_left(&env.gate), after_send, "no refund booked on a malformed receipt");
+}
+
+#[test]
+fn item2_actual_equal_worst_is_accepted_with_zero_refund() {
+    let env = leased_env(SPEND, CAP);
+    send(&env.gate, "o-1", CAP);
+    let out = env
+        .gate
+        .report_outcome("o-1", OutcomeResult::Revert, CAP, Some(11), Some(0), vec![])
+        .expect("settle")
+        .expect("outcome");
+    assert_eq!(out.gas_spent_wei, CAP);
+    assert!(!env.gate.is_halted());
+    assert_eq!(spend_left(&env.gate), SPEND - CAP);
+}
+
+#[test]
+fn item2_receipt_outcome_with_zero_gas_halts() {
+    // Python live_submitter.py:1535-1537: `if gas_u <= 0 or eff_p <= 0:` -> _halt("malformed_receipt")
+    let env = leased_env(SPEND, CAP);
+    send(&env.gate, "o-1", CAP);
+    let res = env.gate.report_outcome("o-1", OutcomeResult::Success, 0, Some(11), Some(1), vec![]);
+    assert!(matches!(res, Err(CtlError::SettlementHalt(_))), "got {res:?}");
+    assert!(env.gate.is_halted());
+    assert!(env.tracker.is_in_flight());
+}
+
+#[test]
+fn item2_valid_receipt_refunds_difference() {
+    let env = leased_env(SPEND, CAP);
+    send(&env.gate, "o-1", CAP);
+    let out = env
+        .gate
+        .report_outcome("o-1", OutcomeResult::Success, CAP / 4, Some(11), Some(1), vec![])
+        .unwrap()
+        .unwrap();
+    assert_eq!(out.gas_spent_wei, CAP / 4);
+    assert_eq!(spend_left(&env.gate), SPEND - CAP / 4);
+}
+
+#[test]
+fn item2_tracker_level_error_leaves_slot_untouched() {
+    let t = OutcomeTracker::new();
+    t.track_sent(rh_ctl::tracker::InFlightOrder {
+        order_id: "o".into(),
+        lease_id: "l".into(),
+        nonce: 1,
+        worst_case_wei: 1000,
+        sent_at_monotonic_ns: 0,
+        tx_hash: "0x1".into(),
+    });
+    let r = t.report_outcome(1, 1, "o", OutcomeResult::Success, 1001, None, None, vec![]);
+    assert!(r.is_err());
+    assert!(t.is_in_flight());
+    let ok = t.report_outcome(2, 2, "o", OutcomeResult::Success, 1000, None, None, vec![]);
+    assert!(ok.unwrap().is_some());
+    assert!(!t.is_in_flight());
+}
+

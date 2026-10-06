@@ -14,6 +14,7 @@
 //! - `tools/live/receipt_ledger.py:694-707` `settle_not_included` (see `settle_order_gas` for the
 //!   documented, deliberate divergence).
 
+use crate::types::OutcomeResult;
 
 /// True when the order's worst-case gas wei exceeds the per-order cap.
 /// Strict `>` (equal passes), no "0 = disabled" escape: cap 0 refuses every order with worst > 0.
@@ -21,6 +22,68 @@
 #[inline]
 pub fn order_exceeds_gas_cap(worst_case_wei: u128, max_gas_wei_per_order: u128) -> bool {
     worst_case_wei > max_gas_wei_per_order
+}
+
+/// Receipt settlement violation. The caller MUST halt the gate (fail-closed) and leave the order
+/// in flight; Python does `self._halt("malformed_receipt")` and raises before clearing `in_flight`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SettleError {
+    /// Receipt-bearing outcome with zero gas metrics (Python: `gas_u <= 0 or eff_p <= 0`).
+    NonPositiveGas,
+    /// Actual cost above the reserved worst case (Python: `diff < 0`).
+    ActualExceedsWorst { actual: u128, worst: u128 },
+}
+
+impl SettleError {
+    /// Halt reason string, identical in wording to the Python `_halt` code.
+    pub fn halt_reason(&self) -> String {
+        match self {
+            Self::NonPositiveGas => "malformed_receipt: non-positive gas metrics".to_string(),
+            Self::ActualExceedsWorst { actual, worst } => {
+                format!("malformed_receipt: actual cost exceeds worst (actual={actual}, worst={worst})")
+            }
+        }
+    }
+}
+
+impl std::fmt::Display for SettleError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.halt_reason())
+    }
+}
+
+impl std::error::Error for SettleError {}
+
+/// Result of settling an order against its reserved worst case.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OrderGasSettlement {
+    /// Gas wei booked for the order (what the journal / order_outcome report).
+    pub gas_spent_wei: u128,
+    /// `worst - gas_spent_wei`, credited back to the lease.
+    pub refund_wei: u128,
+}
+
+/// Receipt settlement: reported gas must be > 0 and <= worst, otherwise `SettleError` (halt).
+/// Refund = worst - actual. Python: live_submitter.py:1535-1547.
+pub fn settle_order_gas(
+    result: &OutcomeResult,
+    worst_case_wei: u128,
+    reported_gas_spent_wei: u128,
+) -> Result<OrderGasSettlement, SettleError> {
+    let _ = result; // outcome-specific handling is added by item 4
+    if reported_gas_spent_wei == 0 {
+        return Err(SettleError::NonPositiveGas);
+    }
+    if reported_gas_spent_wei > worst_case_wei {
+        return Err(SettleError::ActualExceedsWorst {
+            actual: reported_gas_spent_wei,
+            worst: worst_case_wei,
+        });
+    }
+    Ok(OrderGasSettlement {
+        gas_spent_wei: reported_gas_spent_wei,
+        refund_wei: worst_case_wei - reported_gas_spent_wei,
+    })
 }
 
 #[cfg(test)]
@@ -34,4 +97,22 @@ mod tests {
         assert!(order_exceeds_gas_cap(1, 0));
     }
 
+
+    #[test]
+    fn settle_rules() {
+        let s = settle_order_gas(&OutcomeResult::Success, 1000, 400).unwrap();
+        assert_eq!((s.gas_spent_wei, s.refund_wei), (400, 600));
+        assert_eq!(
+            settle_order_gas(&OutcomeResult::Revert, 1000, 1000).unwrap().refund_wei,
+            0
+        );
+        assert_eq!(
+            settle_order_gas(&OutcomeResult::Success, 1000, 1001),
+            Err(SettleError::ActualExceedsWorst { actual: 1001, worst: 1000 })
+        );
+        assert_eq!(
+            settle_order_gas(&OutcomeResult::Success, 1000, 0),
+            Err(SettleError::NonPositiveGas)
+        );
+    }
 }

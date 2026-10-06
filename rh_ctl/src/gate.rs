@@ -646,7 +646,7 @@ impl Gate {
         let seq = self.next_seq();
         let ts_ms = self.clock.wall_now_ms();
 
-        if let Some(settlement) = self.tracker.report_outcome(
+        let settled = match self.tracker.report_outcome(
             seq,
             ts_ms,
             order_id,
@@ -656,7 +656,20 @@ impl Gate {
             receipt_status,
             token_deltas,
         ) {
-            // Settle lease refund: worst_case - actual gas spent
+            Ok(s) => s,
+            Err(e) => {
+                // Fail-closed (Python: self._halt("malformed_receipt"), live_submitter.py:1546-1547):
+                // the order stays in flight, no refund is booked, the gate halts.
+                let reason = e.halt_reason();
+                self.halt(&reason);
+                return Err(CtlError::SettlementHalt(reason));
+            }
+        };
+
+        if let Some(settlement) = settled {
+            // The booked gas comes from the settlement model, not from the caller.
+            let gas_spent_wei = settlement.gas_spent_wei;
+            // Settle lease refund: worst_case - booked gas
             if settlement.refund_wei > 0 {
                 self.lease.modify(|l| {
                     l.spend_left_wei = l.spend_left_wei.saturating_add(settlement.refund_wei);
