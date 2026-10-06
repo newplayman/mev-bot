@@ -465,6 +465,18 @@ fn main() {
         eprintln!("rh-ctl-harness fatal: create state-dir failed: {}", e);
         std::process::exit(1);
     }
+
+    // Safety H1 post-create check: canonicalize again and re-check before chmod/flock/open
+    if let Err(e) = rh_submit::path_safety::verify_paths_safe_post_create(
+        &cli.ctl_sock,
+        &cli.state_dir,
+        &cli.kill_file,
+        cli.synthetic_orders.as_deref(),
+    ) {
+        eprintln!("rh-ctl-harness fatal: post-create path safety check failed: {}", e);
+        std::process::exit(1);
+    }
+
     let _ = std::fs::set_permissions(&cli.state_dir, std::fs::Permissions::from_mode(0o700));
 
     // 3. Acquire exclusive non-blocking state flock on <DIR>/submitter_state.json.lock
