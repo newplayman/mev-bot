@@ -968,13 +968,17 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
                                  "next_block_still_positive_share": (sum(1 for r in known_all if r["still_positive_next_block"]) / len(known_all)) if known_all else None},
            "control_consistency": cons, "hook_revert": hook_sec, "stats": stats,
            "caveat": "全部为理论值（eth_call 精确往返，hook 在 eth_call 内真实执行；hook 额外 gas 未建模时净利偏高）；"
-                     "块末仍开=下一块重报同 size 的近似；仅采集窗口内，不外推。"}
+                     "块末仍开=下一块重报同 size 的近似；仅采集窗口内，不外推；deciding 池取状态版本较旧者，流量可能偏低。"}
     if versions is not None:
         from tools.chain_census.onchain_stock_flow import stock_flow
         sec["stock_flow"] = stock_flow([r for r in quoted], versions, static_min_blocks)
+        if sec["stock_flow"]["malformed_rows"]["total"] > 0:
+            flags.append("ONCHAIN_ROWS_MALFORMED")        # rows without head / net_usd / pools: counted, never silently dropped
+            sec["flags"] = flags
+            sec["degraded"] = True
     else:
         sec["stock_flow"] = {"available": False, "reason": "NO_SHARDS（未给 --shards-dir，无法按池状态版本区分存量/流量）"}
-    prefix = "[降级: ONCHAIN_QUOTER_DISAGREES] " if flags else ""
+    prefix = f"[降级: {', '.join(flags)}] " if flags else ""
     tot = sec["non_control_total"]
     sec["conclusion"] = (
         f"{prefix}非对照类别共被报价 {tot['quoted']} 条，毛利>0 {tot['positive_gross']} 条；按(池,块)去重后簇 {tot['clusters']['clusters']} 个，"
@@ -1171,6 +1175,8 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
             from tools.chain_census.onchain_stock_flow import build_pool_versions
             ver = build_pool_versions(shards_dir, {p for r in orows for p in (r.get("pool_cheap"), r.get("pool_expensive")) if p})
         rep["onchain_quotes"] = onchain_quotes_section(orows, ost, ver, static_min_blocks)
+        if "ONCHAIN_ROWS_MALFORMED" in rep["onchain_quotes"]["flags"] and "ONCHAIN_ROWS_MALFORMED" not in rep["report_flags"]:
+            rep["report_flags"].append("ONCHAIN_ROWS_MALFORMED")
     _degrade(rep)
     return rep
 
@@ -1281,6 +1287,13 @@ def render_md(r: Dict[str, Any]) -> str:
                 x = sf[nm]
                 L.append(f"- {x['label']}: {x['items']} 项，合计 {x['value_sum_usd']:.6g} USD，p50 {_f(x['p50_usd'])} p90 {_f(x['p90_usd'])}；"
                          f"top1 占比 {_f(x['top1_share'])} top3 占比 {_f(x['top3_share'])}；top10 池 {x['top10_pools']}")
+            sk = sf["stock"]
+            nt, bs = sk["stock_only_because_no_touching_log"], sk["stock_by_span"]
+            L.append(f"- 存量构成：仅因 shards 无触及日志 {nt['pools']} 池 / {nt['value_usd']:.6g} USD；因同版本持续>= {sf['static_min_blocks']} 块 {bs['pools']} 池 / {bs['value_usd']:.6g} USD")
+            for t in sk["top_pools_named"]:
+                L.append(f"  - 存量池 {t['pool']}: {t['value_usd']:.6g} USD，判定 {t['deciding_reason']}，版本 {t['version']}，跨度 {t['span_blocks']} 块，报价行 {t['quote_rows']}")
+            if sf["malformed_rows"]["total"]:
+                L.append(f"- **警告 ONCHAIN_ROWS_MALFORMED**: 缺 head/net_usd/池字段的 QUOTED 行 {sf['malformed_rows']}（未计入任何金额）")
             L.append(f"- 存量判定：deciding 池 = {sf['deciding_pool_rule']}；同版本持续 >= {sf['static_min_blocks']} 块或窗口内无触及日志；"
                      f"正利润行 {sf['positive_quote_rows']}，shards 未覆盖 {sf['uncovered_by_shards_rows']}")
         else:

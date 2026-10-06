@@ -1276,3 +1276,59 @@ def test_report_integration_stock_flow_and_no_shards(tmp_path):
     assert rep2["onchain_quotes"]["stock_flow"]["available"] is False
     assert "未区分存量/流量" in rep2["onchain_quotes"]["conclusion"]
     assert R.parse_args(["--decisions", "d", "--out-json", "j", "--out-md", "m"]).static_min_blocks == 600
+
+
+# ---------------------------------------------------------------- fix4
+def test_flow_key_includes_expensive_version():
+    # X is the older (deciding) pool and never changes; Y changes between the two quotes -> two flow items (kills M1)
+    v = SF.PoolVersions({PARK: [(10, 0)], OTH: [(20, 0), (30, 0)]}, (0, 100))
+    sf = SF.stock_flow([sq(PARK, OTH, 25, 3.0), sq(PARK, OTH, 35, 4.0)], v, 600)
+    assert sf["flow"]["items"] == 2 and sf["flow"]["value_sum_usd"] == pytest.approx(7.0) and sf["stock"]["items"] == 0
+
+
+def test_malformed_rows_counted_flagged_and_not_valued(tmp_path):
+    v = SF.PoolVersions({PARK: [(10, 0)], OTH: [(20, 0)]}, (0, 100))
+    good = sq(PARK, OTH, 25, 3.0)
+    no_head = {k: x for k, x in sq(PARK, OTH, 25, 50.0).items() if k != "head"}
+    no_net = dict(sq(PARK, OTH, 26, 0.0), net_usd=None)
+    str_head = dict(sq(PARK, OTH, 27, 60.0), head="27")
+    no_pool = dict(sq(PARK, OTH, 28, 70.0), pool_cheap="")
+    bool_head = dict(sq(PARK, OTH, 29, 80.0), head=True)          # bool is an int in Python: must not pass as a head
+    sf = SF.stock_flow([good, no_head, no_net, str_head, no_pool, bool_head], v, 600)
+    assert sf["malformed_rows"] == {"missing_head": 3, "missing_net_usd": 1, "missing_pool": 1, "total": 5}
+    assert sf["positive_quote_rows"] == 1 and sf["flow"]["items"] == 1 and sf["flow"]["value_sum_usd"] == pytest.approx(3.0)
+    # through the report: flag raised on the section and on the report; markdown warns
+    dec = tmp_path / "d.jsonl"
+    dec.write_text(json.dumps({"block": 1, "logIndex": 0, "applied": True, "pool": "0xa", "signals": []}) + "\n")
+    sh = tmp_path / "sh"
+    sh.mkdir()
+    with gzip.open(sh / "logs_0_99.jsonl.gz", "wt") as f:
+        f.write(json.dumps(lg(PARK, COL.TOPIC_V3_SWAP, 10, 0)) + "\n")
+    q = tmp_path / "q.jsonl.gz"
+    with gzip.open(q, "wt") as f:
+        f.write(json.dumps(good) + "\n" + json.dumps(no_head) + "\n")
+    rep = R.build_report(dec, None, None, {}, onchain_quotes=q, shards_dir=sh)
+    assert "ONCHAIN_ROWS_MALFORMED" in rep["onchain_quotes"]["flags"] and "ONCHAIN_ROWS_MALFORMED" in rep["report_flags"]
+    assert rep["onchain_quotes"]["conclusion"].startswith("[降级: ONCHAIN_ROWS_MALFORMED]")
+    assert "ONCHAIN_ROWS_MALFORMED" in R.render_md(rep)
+    clean = R.onchain_quotes_section([good], None, v, 600)
+    assert clean["flags"] == [] and clean["stock_flow"]["malformed_rows"]["total"] == 0
+
+
+def test_stock_split_by_reason_and_named_top_pools(tmp_path):
+    d = write_shards(tmp_path)
+    rows = stock_flow_rows()
+    ver = SF.build_pool_versions(d, {p for r in rows for p in (r["pool_cheap"], r["pool_expensive"])})
+    st = SF.stock_flow(rows, ver, 600)["stock"]
+    # PARK never touched (149) ; Z span 600 (6) and V4 pool span 700 (4.5)
+    assert st["stock_only_because_no_touching_log"] == {"pools": 1, "groups": 1, "value_usd": pytest.approx(149.0)}
+    assert st["stock_by_span"] == {"pools": 2, "groups": 2, "value_usd": pytest.approx(10.5)}
+    assert st["top_pools_named"] == [
+        {"pool": PARK, "deciding_reason": "NEVER_TOUCHED_IN_WINDOW", "version": "PRE_WINDOW", "span_blocks": 490,
+         "quote_rows": 50, "value_usd": 149.0},
+        {"pool": Z_, "deciding_reason": "SPAN_GE_STATIC_MIN_BLOCKS", "version": {"block": 100, "logIndex": 0}, "span_blocks": 600,
+         "quote_rows": 2, "value_usd": 6.0},
+        {"pool": V4ID, "deciding_reason": "SPAN_GE_STATIC_MIN_BLOCKS", "version": {"block": 4000, "logIndex": 7}, "span_blocks": 700,
+         "quote_rows": 2, "value_usd": 4.5}]
+    sec = R.onchain_quotes_section([r for r in rows], None, ver, 600)
+    assert "流量可能偏低" in sec["caveat"] and "流量可能偏低" in sec["stock_flow"]["caveat"]
