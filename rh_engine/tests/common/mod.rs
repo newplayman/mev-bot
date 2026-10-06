@@ -45,6 +45,7 @@ fn sync_log(pool: &str, block: u64, log_index: u64, r0: u128, r1: u128, tx_byte:
         removed: Some(false),
         recv_ns: Some(1_000_000 * log_index),
         recv_wall: None,
+        recv_wall_bits: None,
     }
 }
 
