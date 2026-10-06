@@ -1792,6 +1792,7 @@ dependencies = [
  "hex",
  "rh-hotpath",
  "rh_core",
+ "rh_fastpath",
  "rh_quote",
  "ruint",
  "serde",
