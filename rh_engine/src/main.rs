@@ -580,6 +580,14 @@ fn summarize_distribution(hist: &Histogram<u64>) -> serde_json::Value {
 
 const BOUNDARY_WAIT_S: u64 = 5;
 
+/// Wire the census-only switches into the pipeline (no-op unless --record-all).
+fn apply_census_flags(pl: &mut Pipeline<'_>, args: &ShadowArgs) {
+    if args.record_all {
+        pl.set_record_all(args.record_all_max_extra_estimates_per_sec);
+        pl.set_census_eager_hooked(args.census_eager_hooked);
+    }
+}
+
 /// Effective shadow settings + binary provenance, written to metrics.json under "args".
 pub fn build_args_json(args: &ShadowArgs, watchlist_sha256: &str) -> serde_json::Value {
     json!({
@@ -978,10 +986,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         pair_persistence,
         args.eth_price_usd,
     );
-    if args.record_all {
-        pl.set_record_all(args.record_all_max_extra_estimates_per_sec);
-        pl.set_census_eager_hooked(args.census_eager_hooked);
-    }
+    apply_census_flags(&mut pl, &args);
     pl.set_worker_channels(worker_pool.job_sender(), worker_pool.result_receiver());
     pl.startup_eager_bootstrap_live(head_block);
 
@@ -1601,5 +1606,41 @@ mod tests {
             format!("{:x}", Sha256::digest(b"abc")),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
+    }
+
+    #[test]
+    fn census_flags_are_forwarded_to_pipeline() {
+        let dir = tempdir().unwrap();
+        let hooked = format!("0x{}", "d4".repeat(32));
+        let t0 = format!("0x{:040x}", 1);
+        let w = format!("0x{:040x}", 2);
+        let v3 = format!("0x{}", "33".repeat(20));
+        let wl_json = serde_json::json!({"_meta": {}, "v3_onchain_fee_venues": [], "pools": {
+            v3.clone(): {"pool": v3, "token0": t0, "token1": w, "fee": 500, "is_v3": true, "is_v4": false,
+                "tick_spacing": 10, "hooks": null, "usd_volume": 1.0e5, "factory": null, "fee_bps": 5.0, "fee_ok": true, "venue": "uniswap_v3"},
+            hooked.clone(): {"pool": hooked, "token0": t0, "token1": w, "fee": 3000, "is_v3": false, "is_v4": true,
+                "tick_spacing": 60, "hooks": "0x000000000000000000000000000000000000dead", "usd_volume": 1.0e5,
+                "factory": null, "fee_bps": 30.0, "fee_ok": true, "venue": "uniswap_v4"}},
+            "pair_index": [{"pair": [t0, w], "pools": [v3, hooked]}]});
+        let p = dir.path().join("wl.json");
+        std::fs::write(&p, wl_json.to_string()).unwrap();
+        let wl = load_watchlist(&p).unwrap();
+        let cfg = Config::default();
+        let order = |extra: &[&str]| {
+            let mut v = SHADOW_BASE.to_vec();
+            v.extend_from_slice(extra);
+            let a = match parse(&v).unwrap().command { Commands::Shadow(a) => a, _ => panic!() };
+            let mut pl = Pipeline::new(&cfg, &wl, None, TaxCache::default(), PairPersistenceTable::default(), Some(2000.0));
+            apply_census_flags(&mut pl, &a);
+            (pl.live_eager_order(), pl.record_all.is_some())
+        };
+        let (off, ra_off) = order(&[]);
+        let (on, ra_on) = order(&["--record-all", "--census-eager-hooked"]);
+        let (only_ra, _) = order(&["--record-all"]);
+        assert!(!ra_off && ra_on);
+        assert_eq!(off.len(), 1);
+        assert_eq!(only_ra, off);
+        assert_eq!(on.len(), 2);
+        assert_eq!(on[1], hooked);
     }
 }
