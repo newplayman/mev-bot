@@ -425,13 +425,13 @@ def compare_universe_with_registry(
     }
 
 
-def parse_args():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Build and compare full-chain pool universe")
     parser.add_argument("--shards-dir", type=Path, required=True, help="Directory containing shard jsonl files")
     parser.add_argument("--registry", type=Path, default=None, help="Production registry JSON path")
     parser.add_argument("--whitelist", type=Path, default=None, help="Production pool whitelist path")
     parser.add_argument("--out", type=Path, default=Path("reports/universe_comparison.json"), help="Output report JSON path")
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
 def main():
