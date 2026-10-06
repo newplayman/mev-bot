@@ -1,3 +1,5 @@
+use std::fs::OpenOptions;
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -9,7 +11,7 @@ use rh_journal_bench::{
 #[derive(Parser, Debug)]
 #[command(
     name = "rh-journal-bench",
-    about = "Pre-send intent journal durability benchmark (P0-T2)"
+    about = "Pre-send intent journal durability benchmark (P0-T2 / v0.4-T3)"
 )]
 struct Cli {
     /// Target base path (must not exist; created 0600, parent must exist)
@@ -24,6 +26,10 @@ struct Cli {
     #[arg(long, default_value_t = 256)]
     record_bytes: usize,
 
+    /// Slot size in bytes for prezero/odirect modes (512 or 4096)
+    #[arg(long, default_value_t = 4096)]
+    slot_bytes: usize,
+
     /// Preallocation size in megabytes
     #[arg(long, default_value_t = 64)]
     prealloc_mb: u64,
@@ -32,7 +38,11 @@ struct Cli {
     #[arg(long, default_value_t = 20)]
     interval_ms: u64,
 
-    /// Comma-separated durability modes {fdatasync, fsync, odsync, none}
+    /// Background writer rate in MB/s (0 = disabled)
+    #[arg(long, default_value_t = 0)]
+    bg_writer_mbps: u64,
+
+    /// Comma-separated durability modes {fdatasync, fsync, odsync, none, prezero_fdatasync, prezero_odsync, odirect_dsync}
     #[arg(
         long,
         value_delimiter = ',',
@@ -48,6 +58,14 @@ struct Cli {
     /// Path to output JSON summary
     #[arg(long)]
     out: Option<PathBuf>,
+
+    /// Path to append JSONL summary (one JSON line per mode)
+    #[arg(long)]
+    append_jsonl: Option<PathBuf>,
+
+    /// Output single-line JSON per mode to stdout
+    #[arg(long)]
+    json: bool,
 }
 
 fn main() -> ExitCode {
@@ -57,8 +75,10 @@ fn main() -> ExitCode {
         base_path: cli.path,
         records: cli.records,
         record_bytes: cli.record_bytes,
+        slot_bytes: cli.slot_bytes,
         prealloc_mb: cli.prealloc_mb,
         interval_ms: cli.interval_ms,
+        bg_writer_mbps: cli.bg_writer_mbps,
         modes: cli.modes,
     };
 
@@ -70,7 +90,57 @@ fn main() -> ExitCode {
         }
     };
 
-    print_summary_table(&report);
+    if !cli.json {
+        print_summary_table(&report);
+    }
+
+    if cli.json {
+        for res in report.modes.values() {
+            match serde_json::to_string(res) {
+                Ok(s) => println!("{}", s),
+                Err(e) => {
+                    eprintln!("Error serializing mode JSON: {}", e);
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
+    }
+
+    if let Some(append_path) = cli.append_jsonl {
+        let mut file = match OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&append_path)
+        {
+            Ok(f) => f,
+            Err(e) => {
+                eprintln!(
+                    "Error opening append JSONL file {}: {}",
+                    append_path.display(),
+                    e
+                );
+                return ExitCode::FAILURE;
+            }
+        };
+
+        for res in report.modes.values() {
+            let json_line = match serde_json::to_string(res) {
+                Ok(s) => s,
+                Err(e) => {
+                    eprintln!("Error serializing mode JSON line: {}", e);
+                    return ExitCode::FAILURE;
+                }
+            };
+            if let Err(e) = writeln!(file, "{}", json_line) {
+                eprintln!(
+                    "Error writing to append JSONL file {}: {}",
+                    append_path.display(),
+                    e
+                );
+                return ExitCode::FAILURE;
+            }
+        }
+    }
 
     if let Some(out_path) = cli.out {
         let json_str = match serde_json::to_string_pretty(&report) {

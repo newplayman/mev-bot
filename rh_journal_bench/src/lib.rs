@@ -9,12 +9,15 @@ use hdrhistogram::Histogram;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum BenchMode {
     Fdatasync,
     Fsync,
     Odsync,
     None,
+    PrezeroFdatasync,
+    PrezeroOdsync,
+    OdirectDsync,
 }
 
 impl BenchMode {
@@ -24,7 +27,24 @@ impl BenchMode {
             Self::Fsync => "fsync",
             Self::Odsync => "odsync",
             Self::None => "none",
+            Self::PrezeroFdatasync => "prezero_fdatasync",
+            Self::PrezeroOdsync => "prezero_odsync",
+            Self::OdirectDsync => "odirect_dsync",
         }
+    }
+
+    pub fn is_prezero(&self) -> bool {
+        matches!(
+            self,
+            Self::PrezeroFdatasync | Self::PrezeroOdsync | Self::OdirectDsync
+        )
+    }
+
+    pub fn is_linux_only(&self) -> bool {
+        matches!(
+            self,
+            Self::PrezeroFdatasync | Self::PrezeroOdsync | Self::OdirectDsync
+        )
     }
 }
 
@@ -37,8 +57,11 @@ impl std::str::FromStr for BenchMode {
             "fsync" => Ok(Self::Fsync),
             "odsync" => Ok(Self::Odsync),
             "none" => Ok(Self::None),
+            "prezero_fdatasync" => Ok(Self::PrezeroFdatasync),
+            "prezero_odsync" => Ok(Self::PrezeroOdsync),
+            "odirect_dsync" => Ok(Self::OdirectDsync),
             other => Err(format!(
-                "Invalid mode '{}', expected one of fdatasync, fsync, odsync, none",
+                "Invalid mode '{}', expected one of fdatasync, fsync, odsync, none, prezero_fdatasync, prezero_odsync, odirect_dsync",
                 other
             )),
         }
@@ -56,9 +79,31 @@ pub struct BenchOptions {
     pub base_path: PathBuf,
     pub records: usize,
     pub record_bytes: usize,
+    pub slot_bytes: usize,
     pub prealloc_mb: u64,
     pub interval_ms: u64,
+    pub bg_writer_mbps: u64,
     pub modes: Vec<BenchMode>,
+}
+
+impl Default for BenchOptions {
+    fn default() -> Self {
+        Self {
+            base_path: PathBuf::new(),
+            records: 2000,
+            record_bytes: 256,
+            slot_bytes: 4096,
+            prealloc_mb: 64,
+            interval_ms: 20,
+            bg_writer_mbps: 0,
+            modes: vec![
+                BenchMode::Fdatasync,
+                BenchMode::Fsync,
+                BenchMode::Odsync,
+                BenchMode::None,
+            ],
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -67,14 +112,20 @@ pub struct Metadata {
     pub filesystem_type: String,
     pub device: String,
     pub record_bytes: usize,
+    pub slot_bytes: usize,
     pub interval_ms: u64,
     pub prealloc_mb: u64,
+    pub bg_writer_mbps: u64,
     pub host_uname: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ModeResult {
     pub mode: String,
+    pub slot_bytes: usize,
+    pub interval_ms: u64,
+    pub bg_writer_mbps: u64,
+    pub bg_writer_achieved_mbps: f64,
     pub path: String,
     pub n: u64,
     pub degenerate: bool,
@@ -90,6 +141,8 @@ pub struct ModeResult {
     pub p999_us: f64,
     pub max_us: f64,
     pub mean_us: f64,
+    pub filesystem_type: String,
+    pub device: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -119,6 +172,16 @@ pub fn monotonic_ns() -> u64 {
     (ts.tv_sec as u64) * 1_000_000_000 + (ts.tv_nsec as u64)
 }
 
+#[inline(always)]
+pub fn slot_offset(seq: usize, slot_bytes: usize) -> u64 {
+    (seq as u64) * (slot_bytes as u64)
+}
+
+#[inline(always)]
+pub fn prezero_size_bytes(prealloc_mb: u64) -> u64 {
+    prealloc_mb.saturating_mul(1024 * 1024)
+}
+
 pub fn build_record(mono_ns: u64, seq: u64, record_bytes: usize) -> Vec<u8> {
     if record_bytes == 0 {
         return Vec::new();
@@ -134,6 +197,256 @@ pub fn build_record(mono_ns: u64, seq: u64, record_bytes: usize) -> Vec<u8> {
     }
     buf.push(b'\n');
     buf
+}
+
+pub struct AlignedBuffer {
+    ptr: *mut u8,
+    size: usize,
+    align: usize,
+}
+
+unsafe impl Send for AlignedBuffer {}
+unsafe impl Sync for AlignedBuffer {}
+
+impl AlignedBuffer {
+    pub fn new(size: usize, align: usize) -> Result<Self, std::io::Error> {
+        if size == 0 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "size must be greater than 0",
+            ));
+        }
+        if align == 0 || (align & (align - 1)) != 0 || !align.is_multiple_of(std::mem::size_of::<*mut ()>()) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "alignment must be a power of two and multiple of pointer size",
+            ));
+        }
+
+        let mut ptr: *mut libc::c_void = std::ptr::null_mut();
+        let ret = unsafe { libc::posix_memalign(&mut ptr, align, size) };
+        if ret != 0 {
+            return Err(std::io::Error::from_raw_os_error(ret));
+        }
+
+        unsafe {
+            std::ptr::write_bytes(ptr as *mut u8, 0, size);
+        }
+
+        Ok(Self {
+            ptr: ptr as *mut u8,
+            size,
+            align,
+        })
+    }
+
+    #[inline(always)]
+    pub fn as_slice(&self) -> &[u8] {
+        unsafe { std::slice::from_raw_parts(self.ptr, self.size) }
+    }
+
+    #[inline(always)]
+    pub fn as_mut_slice(&mut self) -> &mut [u8] {
+        unsafe { std::slice::from_raw_parts_mut(self.ptr, self.size) }
+    }
+
+    #[inline(always)]
+    pub fn as_ptr(&self) -> *const u8 {
+        self.ptr
+    }
+
+    #[inline(always)]
+    pub fn size(&self) -> usize {
+        self.size
+    }
+
+    #[inline(always)]
+    pub fn align(&self) -> usize {
+        self.align
+    }
+}
+
+impl Drop for AlignedBuffer {
+    fn drop(&mut self) {
+        if !self.ptr.is_null() {
+            unsafe {
+                libc::free(self.ptr as *mut libc::c_void);
+            }
+        }
+    }
+}
+
+pub struct BackgroundWriter {
+    stop_flag: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    handle: Option<std::thread::JoinHandle<std::io::Result<u64>>>,
+    start_time: std::time::Instant,
+    file_path: PathBuf,
+}
+
+impl BackgroundWriter {
+    pub fn start(dir: &Path, rate_mbps: u64) -> std::io::Result<Self> {
+        let stop_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag_clone = std::sync::Arc::clone(&stop_flag);
+
+        let file_path = dir.join(format!(
+            ".rh_bg_writer_{}_{}.tmp",
+            std::process::id(),
+            monotonic_ns()
+        ));
+
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&file_path)?;
+
+        let handle = std::thread::spawn(move || {
+            use std::io::Write;
+
+            let target_bytes_per_sec = rate_mbps * 1024 * 1024;
+            let chunk_size = if target_bytes_per_sec >= 200 * 1024 * 1024 {
+                1024 * 1024
+            } else if target_bytes_per_sec >= 50 * 1024 * 1024 {
+                256 * 1024
+            } else {
+                64 * 1024
+            };
+
+            let chunk = vec![0xa5u8; chunk_size];
+            let chunk_duration = Duration::from_secs_f64(
+                (chunk_size as f64) / (target_bytes_per_sec as f64),
+            );
+
+            let sync_threshold: u64 = 64 * 1024 * 1024; // 64 MiB
+            let mut total_written: u64 = 0;
+            let mut bytes_since_sync: u64 = 0;
+            let mut mut_file = file;
+
+            let mut next_write = std::time::Instant::now();
+
+            while !flag_clone.load(std::sync::atomic::Ordering::Relaxed) {
+                let now = std::time::Instant::now();
+                if now < next_write {
+                    std::thread::sleep(next_write - now);
+                }
+                if flag_clone.load(std::sync::atomic::Ordering::Relaxed) {
+                    break;
+                }
+
+                mut_file.write_all(&chunk)?;
+                total_written += chunk_size as u64;
+                bytes_since_sync += chunk_size as u64;
+
+                if bytes_since_sync >= sync_threshold {
+                    #[cfg(target_os = "linux")]
+                    unsafe {
+                        let ret = libc::fdatasync(mut_file.as_raw_fd());
+                        if ret != 0 {
+                            return Err(std::io::Error::last_os_error());
+                        }
+                    }
+                    #[cfg(not(target_os = "linux"))]
+                    unsafe {
+                        let ret = libc::fsync(mut_file.as_raw_fd());
+                        if ret != 0 {
+                            return Err(std::io::Error::last_os_error());
+                        }
+                    }
+                    bytes_since_sync = 0;
+                }
+
+                next_write += chunk_duration;
+                if next_write < std::time::Instant::now() {
+                    next_write = std::time::Instant::now();
+                }
+            }
+
+            Ok(total_written)
+        });
+
+        // Brief warm-up to ensure background thread starts writing before measurement loop starts
+        std::thread::sleep(Duration::from_millis(20));
+
+        Ok(Self {
+            stop_flag,
+            handle: Some(handle),
+            start_time: std::time::Instant::now(),
+            file_path,
+        })
+    }
+
+    pub fn stop(&mut self) -> f64 {
+        self.stop_flag.store(true, std::sync::atomic::Ordering::Relaxed);
+        let total_written = if let Some(h) = self.handle.take() {
+            h.join().unwrap_or(Ok(0)).unwrap_or(0)
+        } else {
+            0
+        };
+        let elapsed = self.start_time.elapsed().as_secs_f64();
+        let _ = std::fs::remove_file(&self.file_path);
+
+        if elapsed > 0.0 && total_written > 0 {
+            (total_written as f64) / (1024.0 * 1024.0) / elapsed
+        } else {
+            0.0
+        }
+    }
+}
+
+impl Drop for BackgroundWriter {
+    fn drop(&mut self) {
+        if self.handle.is_some() {
+            self.stop();
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn pwrite_exact(fd: std::os::unix::io::RawFd, buf: &[u8], offset: u64) -> std::io::Result<()> {
+    let ret = unsafe {
+        libc::pwrite(
+            fd,
+            buf.as_ptr() as *const libc::c_void,
+            buf.len(),
+            offset as libc::off_t,
+        )
+    };
+    if ret < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    if ret as usize != buf.len() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::WriteZero,
+            format!("pwrite incomplete: expected {}, wrote {}", buf.len(), ret),
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn prezero_file(file: &File, total_bytes: u64) -> std::io::Result<()> {
+    if total_bytes == 0 {
+        return Ok(());
+    }
+    use std::io::Write;
+    let chunk_size = 1024 * 1024;
+    let chunk = vec![0u8; chunk_size];
+    let mut remaining = total_bytes;
+    let mut f = file;
+    while remaining > 0 {
+        let to_write = std::cmp::min(remaining, chunk_size as u64) as usize;
+        f.write_all(&chunk[..to_write])?;
+        remaining -= to_write as u64;
+    }
+    unsafe {
+        let ret = libc::fsync(f.as_raw_fd());
+        if ret != 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+    }
+    Ok(())
 }
 
 #[cfg(target_os = "linux")]
@@ -226,6 +539,10 @@ fn sync_mode_record(file: &File, mode: BenchMode) -> std::io::Result<()> {
             // No sync
             Ok(())
         }
+        BenchMode::PrezeroFdatasync | BenchMode::PrezeroOdsync | BenchMode::OdirectDsync => {
+            // Handled separately in Linux loop
+            Ok(())
+        }
     }
 }
 
@@ -237,8 +554,7 @@ pub fn collect_metadata(base_path: &Path, opts: &BenchOptions) -> Metadata {
         parent
     };
 
-    let filesystem_type = get_filesystem_type(probe_path);
-    let device = get_device(probe_path);
+    let (filesystem_type, device) = get_fs_and_device(probe_path);
     let host_uname = get_host_uname();
 
     Metadata {
@@ -246,54 +562,24 @@ pub fn collect_metadata(base_path: &Path, opts: &BenchOptions) -> Metadata {
         filesystem_type,
         device,
         record_bytes: opts.record_bytes,
+        slot_bytes: opts.slot_bytes,
         interval_ms: opts.interval_ms,
         prealloc_mb: opts.prealloc_mb,
+        bg_writer_mbps: opts.bg_writer_mbps,
         host_uname,
     }
 }
 
 #[cfg(target_os = "linux")]
-fn get_filesystem_type(path: &Path) -> String {
-    use std::ffi::CString;
-    use std::os::unix::ffi::OsStrExt;
-    let cpath = match CString::new(path.as_os_str().as_bytes()) {
-        Ok(c) => c,
-        Err(_) => return "unknown".to_string(),
-    };
-    let mut stat: libc::statfs = unsafe { std::mem::zeroed() };
-    let res = unsafe { libc::statfs(cpath.as_ptr(), &mut stat) };
-    if res == 0 {
-        format!("0x{:x}", stat.f_type)
-    } else {
-        "unknown".to_string()
-    }
-}
-
-#[cfg(not(target_os = "linux"))]
-fn get_filesystem_type(path: &Path) -> String {
-    use std::ffi::CString;
-    use std::os::unix::ffi::OsStrExt;
-    let cpath = match CString::new(path.as_os_str().as_bytes()) {
-        Ok(c) => c,
-        Err(_) => return "unknown".to_string(),
-    };
-    let mut stat: libc::statfs = unsafe { std::mem::zeroed() };
-    let res = unsafe { libc::statfs(cpath.as_ptr(), &mut stat) };
-    if res == 0 {
-        let name = unsafe { std::ffi::CStr::from_ptr(stat.f_fstypename.as_ptr()) };
-        name.to_str().unwrap_or("unknown").to_string()
-    } else {
-        "unknown".to_string()
-    }
-}
-
-#[cfg(target_os = "linux")]
-fn get_device(path: &Path) -> String {
+fn get_fs_and_device(path: &Path) -> (String, String) {
     let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     let path_str = canonical.to_string_lossy();
 
+    let mut fs_type_mountinfo = None;
+    let mut dev_mountinfo = None;
+
     if let Ok(content) = std::fs::read_to_string("/proc/self/mountinfo") {
-        let mut best_match: Option<(usize, String)> = None;
+        let mut best_match: Option<(usize, String, String)> = None;
         for line in content.lines() {
             let parts: Vec<&str> = line.split_whitespace().collect();
             // Format: mount-id parent-id major:minor root mount-point ... - fstype mount-source super-options
@@ -302,38 +588,68 @@ fn get_device(path: &Path) -> String {
                 if path_str.starts_with(mount_point) {
                     if let Some(sep_idx) = parts.iter().position(|&x| x == "-") {
                         if sep_idx + 2 < parts.len() {
+                            let fstype = parts[sep_idx + 1].to_string();
                             let mount_source = parts[sep_idx + 2].to_string();
                             let match_len = mount_point.len();
-                            if best_match.as_ref().map_or(true, |(len, _)| match_len > *len) {
-                                best_match = Some((match_len, mount_source));
+                            if best_match.as_ref().map_or(true, |(len, _, _)| match_len > *len) {
+                                best_match = Some((match_len, fstype, mount_source));
                             }
                         }
                     }
                 }
             }
         }
-        if let Some((_, dev)) = best_match {
-            return dev;
+        if let Some((_, fstype, dev)) = best_match {
+            fs_type_mountinfo = Some(fstype);
+            dev_mountinfo = Some(dev);
         }
     }
-    "unknown".to_string()
+
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    let statfs_magic = if let Ok(cpath) = CString::new(path.as_os_str().as_bytes()) {
+        let mut stat: libc::statfs = unsafe { std::mem::zeroed() };
+        let res = unsafe { libc::statfs(cpath.as_ptr(), &mut stat) };
+        if res == 0 {
+            Some(format!("0x{:x}", stat.f_type))
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    let fs_type = match (fs_type_mountinfo, statfs_magic) {
+        (Some(m_fs), Some(magic)) => format!("{} ({})", m_fs, magic),
+        (Some(m_fs), None) => m_fs,
+        (None, Some(magic)) => magic,
+        (None, None) => "unknown".to_string(),
+    };
+
+    let device = dev_mountinfo.unwrap_or_else(|| "unknown".to_string());
+
+    (fs_type, device)
 }
 
 #[cfg(not(target_os = "linux"))]
-fn get_device(path: &Path) -> String {
+fn get_fs_and_device(path: &Path) -> (String, String) {
     use std::ffi::CString;
     use std::os::unix::ffi::OsStrExt;
     let cpath = match CString::new(path.as_os_str().as_bytes()) {
         Ok(c) => c,
-        Err(_) => return "unknown".to_string(),
+        Err(_) => return ("unknown".to_string(), "unknown".to_string()),
     };
     let mut stat: libc::statfs = unsafe { std::mem::zeroed() };
     let res = unsafe { libc::statfs(cpath.as_ptr(), &mut stat) };
     if res == 0 {
-        let dev = unsafe { std::ffi::CStr::from_ptr(stat.f_mntfromname.as_ptr()) };
-        dev.to_str().unwrap_or("unknown").to_string()
+        let fs_name = unsafe { std::ffi::CStr::from_ptr(stat.f_fstypename.as_ptr()) };
+        let dev_name = unsafe { std::ffi::CStr::from_ptr(stat.f_mntfromname.as_ptr()) };
+        (
+            fs_name.to_str().unwrap_or("unknown").to_string(),
+            dev_name.to_str().unwrap_or("unknown").to_string(),
+        )
     } else {
-        "unknown".to_string()
+        ("unknown".to_string(), "unknown".to_string())
     }
 }
 
@@ -376,13 +692,40 @@ pub fn validate_options(opts: &BenchOptions) -> Result<(), String> {
         return Err("record-bytes must be greater than 0".to_string());
     }
 
-    let prealloc_bytes = opts.prealloc_mb.saturating_mul(1024 * 1024);
-    let total_record_bytes = (opts.records as u64).saturating_mul(opts.record_bytes as u64);
-    if total_record_bytes > prealloc_bytes {
+    if opts.slot_bytes != 512 && opts.slot_bytes != 4096 {
         return Err(format!(
-            "Total record bytes ({} bytes) exceeds preallocated size ({} bytes)",
-            total_record_bytes, prealloc_bytes
+            "slot-bytes must be 512 or 4096, got {}",
+            opts.slot_bytes
         ));
+    }
+
+    if opts.record_bytes > opts.slot_bytes {
+        return Err(format!(
+            "record-bytes ({}) cannot exceed slot-bytes ({})",
+            opts.record_bytes, opts.slot_bytes
+        ));
+    }
+
+    for mode in &opts.modes {
+        if *mode == BenchMode::OdirectDsync && opts.slot_bytes != 4096 {
+            return Err("odirect requires slot-bytes to be 4096".to_string());
+        }
+    }
+
+    let prealloc_bytes = opts.prealloc_mb.saturating_mul(1024 * 1024);
+    for mode in &opts.modes {
+        let bytes_per_record = if mode.is_prezero() {
+            opts.slot_bytes as u64
+        } else {
+            opts.record_bytes as u64
+        };
+        let total_bytes = (opts.records as u64).saturating_mul(bytes_per_record);
+        if total_bytes > prealloc_bytes {
+            return Err(format!(
+                "Total bytes for mode {} ({} bytes) exceeds preallocated size ({} bytes)",
+                mode, total_bytes, prealloc_bytes
+            ));
+        }
     }
 
     for mode in &opts.modes {
@@ -398,15 +741,167 @@ pub fn validate_options(opts: &BenchOptions) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
 pub fn run_benchmark_for_mode(
     opts: &BenchOptions,
     mode: BenchMode,
 ) -> Result<ModeResult, Box<dyn std::error::Error>> {
     let mode_path = mode_file_path(&opts.base_path, mode);
+    let prealloc_bytes = opts.prealloc_mb * 1024 * 1024;
+
+    let file = if mode.is_prezero() {
+        // Startup: fully write with zeros + fsync
+        {
+            let mut init_opts = OpenOptions::new();
+            init_opts.read(true).write(true).create_new(true).mode(0o600);
+            let init_file = init_opts.open(&mode_path)?;
+            prezero_file(&init_file, prealloc_bytes)?;
+        }
+        let mut open_opts = OpenOptions::new();
+        open_opts.read(true).write(true);
+        if mode == BenchMode::PrezeroOdsync {
+            open_opts.custom_flags(libc::O_DSYNC);
+        } else if mode == BenchMode::OdirectDsync {
+            open_opts.custom_flags(libc::O_DIRECT | libc::O_DSYNC);
+        }
+        open_opts.open(&mode_path)?
+    } else {
+        let f = open_mode_file(&mode_path, mode)?;
+        preallocate_file(&f, prealloc_bytes)?;
+        f
+    };
+
+    let parent_dir = mode_path.parent().unwrap_or(Path::new("."));
+    let mut bg_writer = if opts.bg_writer_mbps > 0 {
+        Some(BackgroundWriter::start(parent_dir, opts.bg_writer_mbps)?)
+    } else {
+        None
+    };
+
+    // Setup histogram: 1 ns to 1 hour, 3 significant digits
+    let mut histogram = Histogram::<u64>::new_with_bounds(1, 3_600_000_000_000, 3)?;
+
+    if mode.is_prezero() {
+        let mut slot_buf = AlignedBuffer::new(opts.slot_bytes, 4096)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+        let fd = file.as_raw_fd();
+
+        for seq in 0..opts.records {
+            let offset = slot_offset(seq, opts.slot_bytes);
+            let record = build_record(monotonic_ns(), seq as u64, opts.record_bytes);
+            slot_buf.as_mut_slice()[..opts.record_bytes].copy_from_slice(&record);
+            slot_buf.as_mut_slice()[opts.record_bytes..].fill(0);
+
+            let t0 = monotonic_ns();
+            pwrite_exact(fd, slot_buf.as_slice(), offset)?;
+            if mode == BenchMode::PrezeroFdatasync {
+                unsafe {
+                    let ret = libc::fdatasync(fd);
+                    if ret != 0 {
+                        return Err(std::io::Error::last_os_error().into());
+                    }
+                }
+            }
+            let t1 = monotonic_ns();
+
+            let lat_ns = t1.saturating_sub(t0);
+            histogram.record(lat_ns)?;
+
+            if opts.interval_ms > 0 && seq + 1 < opts.records {
+                std::thread::sleep(Duration::from_millis(opts.interval_ms));
+            }
+        }
+    } else {
+        for seq in 0..opts.records {
+            let offset = (seq as u64) * (opts.record_bytes as u64);
+            let record = build_record(monotonic_ns(), seq as u64, opts.record_bytes);
+
+            let t0 = monotonic_ns();
+            file.write_all_at(&record, offset)?;
+            sync_mode_record(&file, mode)?;
+            let t1 = monotonic_ns();
+
+            let lat_ns = t1.saturating_sub(t0);
+            histogram.record(lat_ns)?;
+
+            if opts.interval_ms > 0 && seq + 1 < opts.records {
+                std::thread::sleep(Duration::from_millis(opts.interval_ms));
+            }
+        }
+    }
+
+    let bg_writer_achieved_mbps = if let Some(ref mut bg) = bg_writer {
+        bg.stop()
+    } else {
+        0.0
+    };
+
+    let n = histogram.len();
+    let degenerate = n < 30;
+
+    let (p50_us, p90_us, p99_us, p999_us, max_us, mean_us) = if n == 0 {
+        (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    } else {
+        (
+            histogram.value_at_quantile(0.50) as f64 / 1_000.0,
+            histogram.value_at_quantile(0.90) as f64 / 1_000.0,
+            histogram.value_at_quantile(0.99) as f64 / 1_000.0,
+            histogram.value_at_quantile(0.999) as f64 / 1_000.0,
+            histogram.max() as f64 / 1_000.0,
+            histogram.mean() / 1_000.0,
+        )
+    };
+
+    let (filesystem_type, device) = get_fs_and_device(parent_dir);
+
+    Ok(ModeResult {
+        mode: mode.as_str().to_string(),
+        slot_bytes: opts.slot_bytes,
+        interval_ms: opts.interval_ms,
+        bg_writer_mbps: opts.bg_writer_mbps,
+        bg_writer_achieved_mbps,
+        path: mode_path.to_string_lossy().to_string(),
+        n,
+        degenerate,
+        p50: p50_us,
+        p90: p90_us,
+        p99: p99_us,
+        p999: p999_us,
+        max: max_us,
+        mean: mean_us,
+        p50_us,
+        p90_us,
+        p99_us,
+        p999_us,
+        max_us,
+        mean_us,
+        filesystem_type,
+        device,
+    })
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn run_benchmark_for_mode(
+    opts: &BenchOptions,
+    mode: BenchMode,
+) -> Result<ModeResult, Box<dyn std::error::Error>> {
+    if mode.is_linux_only() {
+        println!("{}: UNSUPPORTED", mode);
+        return Err(format!("Mode {} is UNSUPPORTED on non-Linux platforms", mode).into());
+    }
+
+    let mode_path = mode_file_path(&opts.base_path, mode);
     let file = open_mode_file(&mode_path, mode)?;
 
     let prealloc_bytes = opts.prealloc_mb * 1024 * 1024;
     preallocate_file(&file, prealloc_bytes)?;
+
+    let parent_dir = mode_path.parent().unwrap_or(Path::new("."));
+    let mut bg_writer = if opts.bg_writer_mbps > 0 {
+        Some(BackgroundWriter::start(parent_dir, opts.bg_writer_mbps)?)
+    } else {
+        None
+    };
 
     // Setup histogram: 1 ns to 1 hour, 3 significant digits
     let mut histogram = Histogram::<u64>::new_with_bounds(1, 3_600_000_000_000, 3)?;
@@ -428,6 +923,12 @@ pub fn run_benchmark_for_mode(
         }
     }
 
+    let bg_writer_achieved_mbps = if let Some(ref mut bg) = bg_writer {
+        bg.stop()
+    } else {
+        0.0
+    };
+
     let n = histogram.len();
     let degenerate = n < 30;
 
@@ -444,8 +945,14 @@ pub fn run_benchmark_for_mode(
         )
     };
 
+    let (filesystem_type, device) = get_fs_and_device(parent_dir);
+
     Ok(ModeResult {
         mode: mode.as_str().to_string(),
+        slot_bytes: opts.slot_bytes,
+        interval_ms: opts.interval_ms,
+        bg_writer_mbps: opts.bg_writer_mbps,
+        bg_writer_achieved_mbps,
         path: mode_path.to_string_lossy().to_string(),
         n,
         degenerate,
@@ -461,6 +968,8 @@ pub fn run_benchmark_for_mode(
         p999_us,
         max_us,
         mean_us,
+        filesystem_type,
+        device,
     })
 }
 
@@ -482,15 +991,15 @@ pub fn run_benchmark(opts: &BenchOptions) -> Result<BenchmarkReport, Box<dyn std
 }
 
 pub fn print_summary_table(report: &BenchmarkReport) {
-    println!("{:=<90}", "");
+    println!("{:=<105}", "");
     println!(
-        "{:<11} {:>6} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10}",
+        "{:<20} {:>6} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10}",
         "Mode", "n", "p50 (µs)", "p90 (µs)", "p99 (µs)", "p999 (µs)", "max (µs)", "mean (µs)", "Degenerate"
     );
-    println!("{:-<90}", "");
+    println!("{:-<105}", "");
     for res in report.modes.values() {
         println!(
-            "{:<11} {:>6} {:>10.2} {:>10.2} {:>10.2} {:>10.2} {:>10.2} {:>10.2} {:>10}",
+            "{:<20} {:>6} {:>10.2} {:>10.2} {:>10.2} {:>10.2} {:>10.2} {:>10.2} {:>10}",
             res.mode,
             res.n,
             res.p50_us,
@@ -502,5 +1011,67 @@ pub fn print_summary_table(report: &BenchmarkReport) {
             res.degenerate
         );
     }
-    println!("{:=<90}", "");
+    println!("{:=<105}", "");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_slot_offset_math() {
+        assert_eq!(slot_offset(0, 4096), 0);
+        assert_eq!(slot_offset(1, 4096), 4096);
+        assert_eq!(slot_offset(10, 4096), 40960);
+        assert_eq!(slot_offset(0, 512), 0);
+        assert_eq!(slot_offset(1, 512), 512);
+        assert_eq!(slot_offset(15, 512), 7680);
+    }
+
+    #[test]
+    fn test_prezero_size_math() {
+        assert_eq!(prezero_size_bytes(0), 0);
+        assert_eq!(prezero_size_bytes(1), 1_048_576);
+        assert_eq!(prezero_size_bytes(64), 67_108_864);
+        assert_eq!(prezero_size_bytes(100), 104_857_600);
+    }
+
+    #[test]
+    fn test_aligned_buffer_alignment() {
+        let buf_4k = AlignedBuffer::new(4096, 4096).expect("allocate 4k aligned buffer");
+        assert_eq!(buf_4k.size(), 4096);
+        assert_eq!(buf_4k.align(), 4096);
+        let ptr_addr = buf_4k.as_ptr() as usize;
+        assert_eq!(ptr_addr % 4096, 0, "Buffer address must be 4096-byte aligned");
+
+        let buf_512 = AlignedBuffer::new(512, 4096).expect("allocate 512 buffer aligned to 4096");
+        assert_eq!(buf_512.size(), 512);
+        let ptr_addr_512 = buf_512.as_ptr() as usize;
+        assert_eq!(ptr_addr_512 % 4096, 0, "512 buffer must be 4096-byte aligned");
+
+        let mut buf_mut = AlignedBuffer::new(4096, 4096).unwrap();
+        buf_mut.as_mut_slice()[0] = 0x42;
+        buf_mut.as_mut_slice()[4095] = 0x99;
+        assert_eq!(buf_mut.as_slice()[0], 0x42);
+        assert_eq!(buf_mut.as_slice()[4095], 0x99);
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn test_new_modes_unsupported_on_macos() {
+        let dir = tempfile::tempdir().expect("create tempdir");
+        let base_path = dir.path().join("macos_unsupported");
+        let opts = BenchOptions {
+            base_path,
+            records: 50,
+            record_bytes: 256,
+            slot_bytes: 4096,
+            prealloc_mb: 1,
+            interval_ms: 0,
+            bg_writer_mbps: 0,
+            modes: vec![BenchMode::PrezeroFdatasync],
+        };
+        let err = run_benchmark(&opts).expect_err("new mode must return error on macOS");
+        assert!(err.to_string().contains("UNSUPPORTED"));
+    }
 }
