@@ -552,6 +552,69 @@ impl OrderPath {
 }
 
 #[cfg(test)]
+mod head_prebuild_tests {
+    use super::{GasPriceCache, OrderPath, OrderResult, OrderStamps};
+    use rh_ctl::clock::{MockBlockClock, MockClock};
+    use rh_ctl::events::EventsLogger;
+    use rh_ctl::flock::StateFlock;
+    use rh_ctl::gate::{Gate, GateConfig};
+    use rh_ctl::journal::PresendJournal;
+    use rh_ctl::kill_file::KillFileChecker;
+    use rh_ctl::tracker::OutcomeTracker;
+    use rh_plan::LivePlanConfig;
+    use rh_submit::{SubmitMode, Submitter};
+    use serde_json::json;
+    use std::sync::Arc;
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::Duration;
+
+    #[test]
+    fn orderflow_prebuild_head_matrix_counts_head_stale_reason() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::set_permissions(tmp.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+        let clock = Arc::new(MockClock::new(1_700_000_000_000));
+        let block_clock = Arc::new(MockBlockClock::new(1000));
+        let state_file = tmp.path().join("state.json");
+        let journal = Arc::new(PresendJournal::open(&tmp.path().join("journal.bin")).unwrap());
+        let events = Arc::new(EventsLogger::open(&tmp.path().join("events.jsonl")).unwrap());
+        let gate = Arc::new(Gate::new(
+            clock,
+            GateConfig {
+                mode: "refuse".into(), armed: false, cli_confirmed: false,
+                max_quote_lag_blocks: 10, max_head_age_ms: 300, initial_nonce: 0,
+                executor: "0x0000000000000000000000000000000000000001".into(),
+                require_nonce_snapshot: false, nonce_ahead_grace_ns: 0,
+                poller_stale_bound_ns: 0, poller_continuous_stale_halt_ns: 0,
+            },
+            StateFlock::acquire(&state_file),
+            KillFileChecker::new(tmp.path().join("LIVE_STOP")),
+            journal,
+            events,
+            Arc::new(OutcomeTracker::new()),
+        ).with_block_clock(block_clock.clone()));
+        let submitter = Submitter::new_unsigned(gate.clone(), None, block_clock.clone(), SubmitMode::Refuse).unwrap();
+        let diag = Arc::new(crate::diag_writer::AuxDiagWriter::spawn(&tmp.path().join("diag"), &tmp.path().join("journal-dir"), 1, 64).unwrap());
+        let gas = Arc::new(GasPriceCache::default());
+        gas.set(1_000_000_000);
+        let (aux_tx, _aux_rx) = std::sync::mpsc::channel();
+        let mut path = OrderPath::new(gate, submitter, None, Default::default(), Arc::new(LivePlanConfig::default()), json!({}), diag, gas, 2_000, aux_tx, Duration::ZERO);
+        let stamps = OrderStamps { t_log_recv: 1, t_pipeline_done: 1, t_order_built: 1, t_feed_arrival: None, detected_at_utc: 1_700_000_000.0 };
+
+        for (id, age_ms, ws_up) in [("down", Some(0), false), ("never", None, true), ("old", Some(301), true)] {
+            block_clock.set_head_status(age_ms, ws_up);
+            assert!(matches!(path.handle_order(&json!({"order_id": id}), &stamps, 1000), OrderResult::Refused { code, .. } if code == "head_stale"));
+        }
+        block_clock.set_head_status(Some(300), true);
+        assert!(!matches!(path.handle_order(&json!({"order_id": "boundary"}), &stamps, 1000), OrderResult::Refused { code, .. } if code == "head_stale"));
+        block_clock.set_head_status(Some(0), false);
+        assert!(matches!(path.handle_order(&json!({"order_id": "reconnecting"}), &stamps, 1000), OrderResult::Refused { code, .. } if code == "head_stale"));
+        assert_eq!(path.metrics.refusal_counts.get("head_stale"), Some(&4));
+        block_clock.set_head_status(Some(0), true);
+        assert!(!matches!(path.handle_order(&json!({"order_id": "first-frame"}), &stamps, 1000), OrderResult::Refused { code, .. } if code == "head_stale"));
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
