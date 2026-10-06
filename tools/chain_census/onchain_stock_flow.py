@@ -30,6 +30,17 @@ V4_TOPICS = frozenset(t.lower() for t in (TOPIC_V4_SWAP, TOPIC_V4_MODIFY_LIQUIDI
 _PRE = (-1, -1)
 
 
+def assumed_fee_field_missing(row: Dict[str, Any]) -> bool:
+    """True only when an explicitly V2 leg lacks its fee-assumption marker."""
+    if "v2_fee_assumed" in row:
+        return False
+    for key in ("venue_cheap", "venue_expensive"):
+        info = row.get(key) or {}
+        if str(info.get("venue") or "").lower() == "v2" and "v2_fee_assumed" not in info:
+            return True
+    return False
+
+
 def _hexint(v: Any) -> Optional[int]:
     if isinstance(v, int) and not isinstance(v, bool):
         return v
@@ -142,7 +153,7 @@ def stock_flow(rows: List[Dict[str, Any]], versions: PoolVersions, static_min_bl
         top = r.get("v2_fee_assumed")
         return (top is True or (isinstance(top, list) and any(top)) or any(r.get("v2_fee_assumed_legs") or [])
                 or vc.get("v2_fee_assumed") is True or ve.get("v2_fee_assumed") is True
-                or ("v2_fee_assumed" not in r and "v2_fee_assumed" not in vc and "v2_fee_assumed" not in ve))
+                or assumed_fee_field_missing(r))
     assumed_rows = [r for r in cand if assumed(r)] if _partition_assumed else []
     if _partition_assumed:
         cand = [r for r in cand if not assumed(r)]

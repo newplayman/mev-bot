@@ -911,7 +911,7 @@ def _val_stats(vals: List[float]) -> Dict[str, Any]:
 def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any]], versions: Any = None,
                            static_min_blocks: int = 600) -> Dict[str, Any]:
     """Section "链上精确报价（旁路）": all amounts THEORETICAL (eth_call round trip, not extrapolated)."""
-    from tools.chain_census.onchain_stock_flow import malformed_quote_rows
+    from tools.chain_census.onchain_stock_flow import assumed_fee_field_missing, malformed_quote_rows
     malformed = malformed_quote_rows(rows)
     pre_signal = [r for r in rows if r.get("status") == "QUOTED" and isinstance(r.get("head"), int)
                   and not isinstance(r.get("head"), bool) and isinstance(r.get("block"), int)
@@ -923,9 +923,7 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
         vals = [r.get("v2_fee_assumed"), (r.get("venue_cheap") or {}).get("v2_fee_assumed"),
                 (r.get("venue_expensive") or {}).get("v2_fee_assumed")]
         return any(v is True or (isinstance(v, list) and any(v)) for v in vals) or any(r.get("v2_fee_assumed_legs") or [])
-    missing_assumed = [r for r in rows if r.get("status") == "QUOTED" and "v2_fee_assumed" not in r
-                       and "v2_fee_assumed" not in (r.get("venue_cheap") or {})
-                       and "v2_fee_assumed" not in (r.get("venue_expensive") or {})]
+    missing_assumed = [r for r in rows if r.get("status") == "QUOTED" and assumed_fee_field_missing(r)]
     assumed_rows = [r for r in rows if r.get("status") == "QUOTED" and (is_assumed_fee(r) or r in missing_assumed)]
     verified_rows = [r for r in rows if r.get("status") == "QUOTED" and not is_assumed_fee(r) and r not in missing_assumed]
     def oq_assumed_breakdown(field):

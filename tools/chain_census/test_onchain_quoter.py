@@ -683,14 +683,22 @@ def test_onchain_assumed_fee_is_isolated_and_old_missing_rows_are_explicit():
     p = lambda i: "0x" + format(i, "040x")
     verified = qrow("HOOKED", 100, p(1), p(2), 4.0, 3.0)
     assumed = dict(qrow("HOOKED", 100, p(3), p(4), 20.0, 18.0), venue_cheap={"venue": "v2", "v2_fee_assumed": True})
-    legacy = qrow("HOOKED", 100, p(5), p(6), 40.0, 38.0)
-    legacy.pop("v2_fee_assumed")
-    sec = R.onchain_quotes_section([verified, assumed, legacy], None)
-    assert sec["non_control_total"]["quoted"] == 1
-    assert sec["non_control_total"]["positive_gross"] == 1
+    legacy_v34 = qrow("HOOKED", 100, p(5), p(6), 40.0, 38.0)
+    legacy_v34.pop("v2_fee_assumed")
+    legacy_v34.update(venue_cheap={"venue": "v4"}, venue_expensive={"venue": "v3"})
+    legacy_v2 = qrow("HOOKED", 100, p(7), p(8), 30.0, 28.0)
+    legacy_v2.pop("v2_fee_assumed")
+    legacy_v2.update(venue_cheap={"venue": "v2"}, venue_expensive={"venue": "v4"})
+    sec = R.onchain_quotes_section([verified, assumed, legacy_v34, legacy_v2], None)
+    assert sec["non_control_total"]["quoted"] == 2
+    assert sec["non_control_total"]["positive_gross"] == 2
     assert sec["assumed_fee"]["rows"] == 2 and sec["assumed_fee"]["positive_net"] == 2
-    assert sec["assumed_fee"]["flow_value_usd"] == 56.0
+    assert sec["assumed_fee"]["flow_value_usd"] == 46.0
     assert sec["assumed_fee"]["assumed_field_missing_rows"] == 1
+    from tools.chain_census.onchain_stock_flow import assumed_fee_field_missing
+    assert not assumed_fee_field_missing(legacy_v34) and assumed_fee_field_missing(legacy_v2)
+    sf = SF.stock_flow([legacy_v34], SF.PoolVersions({}, (0, 200)))
+    assert sf["positive_quote_rows"] == 1 and sf["stock"]["value_sum_usd"] == 38.0
     assert "ASSUMED_FIELD_MISSING" in sec["conclusion"]
     assert sec["by_category"]["HOOKED"]["assumed_fee"]["rows"] == 2
 
