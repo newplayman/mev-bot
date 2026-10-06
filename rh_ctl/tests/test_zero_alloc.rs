@@ -57,6 +57,7 @@ fn test_append_intent_zero_heap_allocation() {
         head_block_at_send: 80507000,
         journal_seq: 1,
         t_int_ns: 123456789,
+        classification: None,
     };
 
     // Warm-up iteration before counting

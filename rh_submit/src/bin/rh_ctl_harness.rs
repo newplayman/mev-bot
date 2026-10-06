@@ -78,6 +78,7 @@ struct HarnessCli {
     synthetic_outcome_delay_ms: u64,
     #[allow(dead_code)]
     mock_rpc_addr: SocketAddr,
+    read_rpc_url: Option<String>,
     rate_per_min: Option<u64>,
     exit_after_orders: bool,
     halt_on_disconnect: bool,
@@ -128,6 +129,7 @@ fn parse_cli() -> Result<HarnessCli, String> {
     let mut synthetic_outcome = OutcomeResult::Success;
     let mut synthetic_outcome_delay_ms = 300u64;
     let mut mock_rpc_addr = DEFAULT_MOCK_RPC_ADDR.parse::<SocketAddr>().unwrap();
+    let mut read_rpc_url = None;
     let mut rate_per_min = None;
     let mut exit_after_orders = false;
     let mut halt_on_disconnect = false;
@@ -278,6 +280,20 @@ fn parse_cli() -> Result<HarnessCli, String> {
                 }
                 mock_rpc_addr = addr;
             }
+            "--read-rpc-url" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--read-rpc-url requires an argument".to_string());
+                }
+                let url = args[i].clone();
+                if !url.contains("127.0.0.1") && !url.contains("localhost") {
+                    return Err(format!(
+                        "security violation: --read-rpc-url must be loopback, got {}",
+                        url
+                    ));
+                }
+                read_rpc_url = Some(url);
+            }
             "--rate-per-min" => {
                 i += 1;
                 if i >= args.len() {
@@ -355,6 +371,7 @@ fn parse_cli() -> Result<HarnessCli, String> {
         synthetic_outcome,
         synthetic_outcome_delay_ms,
         mock_rpc_addr,
+        read_rpc_url,
         rate_per_min,
         exit_after_orders,
         halt_on_disconnect,
@@ -711,47 +728,13 @@ fn main() {
         None => None,
     };
 
-    let initial_nonce = synthetic_orders
-        .as_ref()
-        .and_then(|o| o.first().map(|first| first.input.nonce))
-        .unwrap_or(0);
-
     let initial_head = synthetic_orders
         .as_ref()
         .and_then(|o| o.first().map(|first| first.input.l2_head_block))
         .unwrap_or(100);
     let block_clock = Arc::new(MockBlockClock::new(initial_head));
 
-    // 6. Build Gate
-    let (gate_mode, armed, cli_confirmed) = match cli.mode {
-        #[cfg(feature = "test-mock")]
-        HarnessMode::MockLive => ("mock-live".to_string(), true, true),
-        _ => (cli.mode.as_str().to_string(), false, false),
-    };
-
-    let gate_config = GateConfig {
-        mode: gate_mode,
-        armed,
-        cli_confirmed,
-        max_quote_lag_blocks: cli.max_quote_lag_blocks,
-        initial_nonce,
-        executor: EXECUTOR_ADDRESS.to_string(),
-    };
-
-    let gate = Arc::new(
-        Gate::new(
-            clock.clone(),
-            gate_config,
-            state_flock,
-            kill_checker,
-            journal,
-            events,
-            tracker,
-        )
-        .with_block_clock(block_clock.clone()),
-    );
-
-    // 7. Derive test-only golden signer
+    // 6. Derive test-only golden signer
     let signer = match create_test_golden_signer() {
         Ok(s) => Arc::new(s),
         Err(e) => {
@@ -761,11 +744,11 @@ fn main() {
     };
     let signer_address = signer.address().to_string();
 
-    // 8. In Refuse/Shadow mode: no Sender is created (Safety H2: never connects to any sequencer)
+    // 7. In Refuse/Shadow mode: no Sender is created (Safety H2: never connects to any sequencer)
     //    In MockLive mode: start loopback mock sequencer and loopback mock read RPC
     #[cfg(feature = "test-mock")]
-    let (_mock_sequencer, sender, mock_rpc) = match cli.mode {
-        HarnessMode::Shadow | HarnessMode::Refuse => (None, None, None),
+    let (_mock_sequencer, sender, mock_rpc, read_rpc_url) = match cli.mode {
+        HarnessMode::Shadow | HarnessMode::Refuse => (None, None, None, cli.read_rpc_url.clone()),
         HarnessMode::MockLive => {
             // Safety H2: assert mock_rpc_addr is strictly loopback
             assert!(
@@ -775,11 +758,10 @@ fn main() {
             );
 
             // Start in-process loopback mock TLS sequencer on 127.0.0.1:0
-            let mock_seq = MockTlsServer::start_with_san(vec![
+            let mock_seq = Arc::new(MockTlsServer::start_with_san(vec![
                 "127.0.0.1".to_string(),
                 "localhost".to_string(),
-            ]);
-            let mock_seq = Arc::new(mock_seq);
+            ]));
             let seq_addr = mock_seq.addr();
 
             // M3 (test-mock only): publish the mock sequencer's received-request/byte counters to a
@@ -804,6 +786,26 @@ fn main() {
                     }
                 });
             }
+
+            // Track sequencer received bytes to disk for zero-bytes verification
+            let bytes_file = cli.state_dir.join("mock_seq_bytes.txt");
+            let _ = std::fs::write(&bytes_file, "0");
+            let seq_tracker_clone = mock_seq.clone();
+            let b_file = bytes_file.clone();
+            std::thread::Builder::new()
+                .name("mock-seq-bytes-tracker".to_string())
+                .spawn(move || {
+                    loop {
+                        let bytes: usize = seq_tracker_clone
+                            .received_requests()
+                            .iter()
+                            .map(|r| r.len())
+                            .sum();
+                        let _ = std::fs::write(&b_file, bytes.to_string());
+                        std::thread::sleep(Duration::from_millis(20));
+                    }
+                })
+                .expect("spawn mock-seq-bytes-tracker");
 
             if cli.mock_seq_wrong_hash {
                 mock_seq.register_wildcard_tx_hash(
@@ -839,26 +841,101 @@ fn main() {
                 }
             };
 
-            // Start loopback HTTP JSON-RPC read endpoint
-            let rpc = match MockReadRpcServer::start(
-                cli.mock_rpc_addr,
-                EXECUTOR_ADDRESS.to_string(),
-                signer_address.clone(),
-                initial_head,
-                initial_nonce,
-            ) {
-                Ok(r) => Arc::new(r),
-                Err(e) => {
-                    eprintln!("rh-ctl-harness fatal: start MockReadRpcServer failed: {}", e);
-                    std::process::exit(1);
+            // Start loopback HTTP JSON-RPC read endpoint or connect to existing
+            let (mock_rpc_opt, rpc_url) = if let Some(ref url) = cli.read_rpc_url {
+                (None, url.clone())
+            } else {
+                match MockReadRpcServer::start(
+                    cli.mock_rpc_addr,
+                    EXECUTOR_ADDRESS.to_string(),
+                    signer_address.clone(),
+                    initial_head,
+                    0,
+                ) {
+                    Ok(r) => (Some(Arc::new(r)), format!("http://{}", cli.mock_rpc_addr)),
+                    Err(e)
+                        if e.contains("Address already in use")
+                            || e.contains("address already in use") =>
+                    {
+                        (None, format!("http://{}", cli.mock_rpc_addr))
+                    }
+                    Err(e) => {
+                        eprintln!("rh-ctl-harness fatal: start MockReadRpcServer failed: {}", e);
+                        std::process::exit(1);
+                    }
                 }
             };
 
-            (Some(mock_seq), Some(sender), Some(rpc))
+            (Some(mock_seq), Some(sender), mock_rpc_opt, Some(rpc_url))
         }
     };
     #[cfg(not(feature = "test-mock"))]
-    let (_mock_sequencer, sender, _mock_rpc): (Option<()>, Option<Sender>, Option<()>) = (None, None, None);
+    let (_mock_sequencer, sender, _mock_rpc, read_rpc_url): (
+        Option<()>,
+        Option<Sender>,
+        Option<()>,
+        Option<String>,
+    ) = (None, None, None, cli.read_rpc_url.clone());
+
+    // 8. Startup Reconciliation against durable presend journal and read RPC
+    let open_orders = journal.recover_open_orders().unwrap_or_default();
+    let (derived_nonce, reconciled_orders, halt_on_inconsistency) = if let Some(ref rpc_url) =
+        read_rpc_url
+    {
+        use rh_submit::reconcile::{reconcile_startup, HttpReadRpcClient};
+        let rpc_client = HttpReadRpcClient::new(rpc_url);
+        match reconcile_startup(open_orders, &signer_address, &rpc_client) {
+            Ok(recon) => (recon.local_nonce, recon.open_orders, recon.inconsistency),
+            Err(e) => {
+                eprintln!("rh-ctl-harness fatal: startup reconciliation failed: {}", e);
+                std::process::exit(1);
+            }
+        }
+    } else {
+        let initial_nonce = synthetic_orders
+            .as_ref()
+            .and_then(|o| o.first().map(|first| first.input.nonce))
+            .unwrap_or(0);
+        (initial_nonce, open_orders, None)
+    };
+
+    // 9. Build Gate
+    let (gate_mode, armed, cli_confirmed) = match cli.mode {
+        #[cfg(feature = "test-mock")]
+        HarnessMode::MockLive => ("mock-live".to_string(), true, true),
+        _ => (cli.mode.as_str().to_string(), false, false),
+    };
+
+    let gate_config = GateConfig {
+        mode: gate_mode,
+        armed,
+        cli_confirmed,
+        max_quote_lag_blocks: cli.max_quote_lag_blocks,
+        initial_nonce: derived_nonce,
+        executor: EXECUTOR_ADDRESS.to_string(),
+    };
+
+    let gate = Arc::new(
+        Gate::new(
+            clock.clone(),
+            gate_config,
+            state_flock,
+            kill_checker,
+            journal,
+            events,
+            tracker,
+        )
+        .with_block_clock(block_clock.clone()),
+    );
+
+    gate.set_reconciled_open_orders(reconciled_orders);
+    if let Some(reason) = halt_on_inconsistency {
+        eprintln!(
+            "rh-ctl-harness: gate halted on startup reconciliation inconsistency: {}",
+            reason
+        );
+        gate.halt(&reason);
+    }
 
     // 9. Build Submitter
     let submit_mode = match cli.mode {

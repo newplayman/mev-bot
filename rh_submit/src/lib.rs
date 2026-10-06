@@ -10,6 +10,7 @@
 pub mod mock_rpc;
 pub mod gas_model;
 pub mod path_safety;
+pub mod reconcile;
 pub mod submitter;
 pub mod types;
 

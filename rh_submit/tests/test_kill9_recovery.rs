@@ -20,7 +20,17 @@ fn get_harness_bin() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_rh-ctl-harness"))
 }
 
+static PORT_COUNTER: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(100);
+
 fn pick_unused_loopback_port() -> u16 {
+    let offset = PORT_COUNTER.fetch_add(11, std::sync::atomic::Ordering::Relaxed) % 5000;
+    for base in 45000..55000 {
+        let port = base + offset;
+        if let Ok(listener) = std::net::TcpListener::bind(("127.0.0.1", port)) {
+            drop(listener);
+            return port;
+        }
+    }
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind free port");
     listener.local_addr().unwrap().port()
 }

@@ -161,6 +161,7 @@ pub struct Gate {
     outcome_ack_pending: AtomicBool,
     last_sent_order_id: Mutex<Option<String>>,
     local_nonce: AtomicU64,
+    reconciled_open_orders: Mutex<Option<Vec<OrderSent>>>,
 
     seq_counter: AtomicU64,
     journal: Arc<PresendJournal>,
@@ -201,6 +202,7 @@ impl Gate {
             outcome_ack_pending: AtomicBool::new(false),
             last_sent_order_id: Mutex::new(None),
             local_nonce: AtomicU64::new(initial_nonce),
+            reconciled_open_orders: Mutex::new(None),
             seq_counter: AtomicU64::new(1),
             journal,
             events,
@@ -238,6 +240,11 @@ impl Gate {
         self.local_nonce.load(Ordering::Acquire)
     }
 
+    pub fn set_local_nonce(&self, nonce: u64) {
+        self.local_nonce.store(nonce, Ordering::Release);
+        self.lease.modify(|l| l.nonce_expected = nonce);
+    }
+
     #[cfg(any(test, feature = "test-helpers"))]
     pub fn set_local_nonce_for_test(&self, nonce: u64) {
         self.local_nonce.store(nonce, Ordering::Release);
@@ -249,11 +256,16 @@ impl Gate {
         self.last_seen_head.store(head, Ordering::Release);
     }
 
-    /// M4: open orders for `hello.open_orders`, served from the journal's epoch cache.
+    /// M4: open orders for `hello.open_orders`, served from reconciled orders if set,
+    /// or from the journal's epoch cache.
     /// FAIL-CLOSED: if the journal cannot be recovered (corrupt, I/O error) the gate latches
     /// `halt("JOURNAL_RECOVERY_FAILED: ...")` and this returns `Err`; callers must refuse the
     /// handshake. An empty list is returned ONLY when recovery succeeded and nothing is open.
     pub fn open_orders_for_hello(&self) -> Result<Vec<OrderSent>, CtlError> {
+        let guard = self.reconciled_open_orders.lock().unwrap();
+        if let Some(orders) = guard.as_ref() {
+            return Ok(orders.clone());
+        }
         match self.journal.open_orders_cached() {
             Ok(v) => Ok(v),
             Err(e) => {
@@ -279,6 +291,15 @@ impl Gate {
     #[cfg(any(test, feature = "test-helpers"))]
     pub fn events_for_test(&self) -> &Arc<EventsLogger> {
         &self.events
+    }
+
+    pub fn set_reconciled_open_orders(&self, orders: Vec<OrderSent>) {
+        let mut guard = self.reconciled_open_orders.lock().unwrap();
+        *guard = Some(orders);
+    }
+
+    pub fn open_orders(&self) -> Vec<OrderSent> {
+        self.open_orders_for_hello().unwrap_or_default()
     }
 
     pub fn recover_open_orders_from_journal(&self) -> Result<Vec<OrderSent>, CtlError> {
@@ -595,6 +616,7 @@ impl Gate {
             head_block_at_send: permit.order.head_block,
             journal_seq: 0,
             t_int_ns,
+            classification: None,
         };
 
         // 1. Presend journal durable append (fdatasync) BEFORE send can proceed

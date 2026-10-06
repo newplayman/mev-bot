@@ -22,6 +22,7 @@ tempfile = "3"
 libc = "0.2"
 rustls = { version = "0.23.45", features = ["ring"] }
 tiny-keccak = { version = "2.0.2", features = ["keccak"] }
+reqwest = { version = "0.13.5", features = ["blocking", "json"] }
 
 [[bin]]
 name = "rh-ctl-harness"
@@ -98,6 +99,10 @@ required-features = ["test-mock"]
 
 [[test]]
 name = "test_stop_paths"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_p4c_nonce_recovery"
 required-features = ["test-mock"]
 
 [dev-dependencies]

@@ -267,7 +267,7 @@ impl ControlPlaneServer {
                                 address: config.address.clone(),
                                 executor: config.executor.clone(),
                                 state_flock_held: gate.is_state_flock_held(),
-                                armed: config.armed,
+                                armed: config.armed && !gate.is_halted(),
                                 local_nonce: gate.local_nonce(),
                                 open_orders,
                             };
@@ -447,7 +447,7 @@ impl ControlPlaneServer {
                                     address: config.address.clone(),
                                     executor: config.executor.clone(),
                                     state_flock_held: gate.is_state_flock_held(),
-                                    armed: config.armed,
+                                    armed: config.armed && !gate.is_halted(),
                                     local_nonce: gate.local_nonce(),
                                     open_orders,
                                 };

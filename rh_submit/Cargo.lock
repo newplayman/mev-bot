@@ -2647,6 +2647,7 @@ dependencies = [
  "hex",
  "libc",
  "regex",
+ "reqwest",
  "rh_ctl",
  "rh_plan",
  "rh_sender",
