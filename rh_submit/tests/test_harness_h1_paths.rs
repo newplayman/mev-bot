@@ -178,9 +178,36 @@ fn test_h1_harness_binary_refuses_forbidden_paths_at_startup() {
     );
     let stderr4 = String::from_utf8_lossy(&output4.stderr);
     assert!(
-        stderr4.contains("parent directory component '..'") || stderr4.contains("Safety H1"),
-        "Error message must reject ParentDir '..': {}",
+        stderr4.contains("contains parent directory component '..' which is strictly forbidden (Safety H1)"),
+        "Error message must specify exact ParentDir '..' refusal: {}",
         stderr4
+    );
+
+    // 5. Refuse link/../F/x at startup in binary
+    let temp_root = tempfile::tempdir().unwrap();
+    let link_to_root = temp_root.path().join("link_to_root");
+    std::os::unix::fs::symlink("/", &link_to_root).unwrap();
+    let link_dotdot_forbidden = link_to_root.join("../home/ubuntu/rh/live_state_v2");
+
+    let output5 = Command::new(harness_bin)
+        .arg("--ctl-sock")
+        .arg("/tmp/safe/ctl.sock")
+        .arg("--state-dir")
+        .arg(&link_dotdot_forbidden)
+        .arg("--mode")
+        .arg("refuse")
+        .output()
+        .expect("run harness");
+
+    assert!(
+        !output5.status.success(),
+        "Harness must fail-closed when path has link/../F/x"
+    );
+    let stderr5 = String::from_utf8_lossy(&output5.stderr);
+    assert!(
+        stderr5.contains("contains parent directory component '..' which is strictly forbidden (Safety H1)"),
+        "Error message must specify exact ParentDir '..' refusal for link/../F/x: {}",
+        stderr5
     );
 }
 
@@ -235,6 +262,21 @@ fn test_h1_symlinks_dangling_traversal_and_toctou() {
     let err_prod = verify_paths_safe(&safe_sock, traversal_prod, &safe_kill, None).unwrap_err();
     assert!(err_prod.contains("parent directory component '..'"));
 
+    // 3b. Symlink followed by .. (link/../F/x)
+    let some_dir = temp_root.path().join("some_dir");
+    fs::create_dir_all(&some_dir).unwrap();
+    let link_comp = temp_root.path().join("link_comp");
+    std::os::unix::fs::symlink(&some_dir, &link_comp).unwrap();
+
+    let link_traversal_sim = link_comp.join("../sim_forbidden/live_state_v2");
+    assert!(is_path_forbidden(&link_traversal_sim));
+    let err_link_sim = verify_paths_safe(&safe_sock, &link_traversal_sim, &safe_kill, None).unwrap_err();
+    assert!(err_link_sim.contains("parent directory component '..'"));
+
+    let link_traversal_prod = link_comp.join("../home/ubuntu/rh/live_state_v2");
+    let err_link_prod = verify_paths_safe(&safe_sock, &link_traversal_prod, &safe_kill, None).unwrap_err();
+    assert!(err_link_prod.contains("parent directory component '..'"));
+
     // 4. Relative path resolving into forbidden
     let orig_cwd = std::env::current_dir().unwrap();
     // Temporarily set current_dir into temp_root
@@ -244,19 +286,23 @@ fn test_h1_symlinks_dangling_traversal_and_toctou() {
     std::env::set_current_dir(orig_cwd).unwrap();
     assert!(rel_res.is_err(), "Relative path resolving into forbidden must be rejected");
 
-    // 5. TOCTOU: symlink swapped in after the first check, caught by post-create re-check
+    // 5. TOCTOU: directory created first, then swapped to symlink pointing to forbidden directory
     let toctou_target = temp_root.path().join("toctou_state_dir");
     // Initially toctou_target does not exist and is safe
     assert!(verify_paths_safe(&safe_sock, &toctou_target, &safe_kill, None).is_ok());
 
-    // Now simulate an attacker swapping toctou_target into a symlink pointing to sim_forbidden
+    // Directory is created
+    fs::create_dir_all(&toctou_target).unwrap();
+
+    // Attacker removes directory and swaps in a symlink pointing to sim_forbidden AFTER creation
+    fs::remove_dir(&toctou_target).unwrap();
     std::os::unix::fs::symlink(&sim_forbidden, &toctou_target).unwrap();
 
     // The post-create re-check MUST catch it
     let post_res = verify_paths_safe_post_create(&safe_sock, &toctou_target, &safe_kill, None);
     assert!(
         post_res.is_err(),
-        "Post-create re-check must catch symlink swapped into forbidden directory"
+        "Post-create re-check must catch symlink swapped into forbidden directory after creation"
     );
 
     // Clean up
