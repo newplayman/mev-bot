@@ -1386,8 +1386,8 @@ def test_waterfall_each_class_and_exclusive_precedence():
         winc("0xu"),                                                           # 6 unknown
         winc("0xamb", status="AMBIGUOUS", hooked=True),                        # not confirmed -> not in the waterfall at all
     ]
-    w = wf(incs, [ep_], [{"episode_id": "e1", "taken_by_incumbent": True, "incumbent_tx_hash": "0xM"},
-                         {"episode_id": "other", "taken_by_incumbent": True, "incumbent_tx_hash": "0xgapm"}], intra)
+    w = wf(incs, [ep_, {"episode_id": "e2"}], [{"episode_id": "e1", "taken_by_incumbent": True, "incumbent_tx_hash": "0xM"},
+                                              {"episode_id": "e2", "taken_by_incumbent": True, "incumbent_tx_hash": "0xgapm"}], intra)
     c = cls_of(w)
     assert [x["class"] for x in w["classes"]] == R.WATERFALL_ORDER
     assert c["hooked_v4"]["count"] == 2 and c["three_plus_leg"]["count"] == 2 and c["coverage_gap"]["count"] == 2

@@ -965,11 +965,10 @@ def test_sink_entity_evidence_is_per_sink_and_ignores_dust_recipients_and_other_
     ev = A.apply_sink_entity_evidence([a, b, c], 2)
     assert ev["sink_candidates"] == 2 and ev["downgraded_no_entity_evidence"] == 2 and c.validation["status"] == "CONFIRMED"
     # a minor recipient (< 10% of the sink total) without evidence does not block a well-evidenced main sink
-    ODD = "0x" + "dd" * 20
     incs = []
     for k in range(3):
         i, r_ = real28(tx=f"0xw{k}", frm=f"0x{k:040x}")
-        r_["transfers"].append(tr(USDG_, FLEET, ODD, 1_000_000))                      # 0.19% of the sink total
+        r_["transfers"].append(tr(USDG_, FLEET, f"0x{k + 1:040x}", 1_000_000))        # a different minor recipient each tx: no evidence
         i.validation = A.validate_incumbent(i, r_, pool_addrs={POOL_C612})
         assert i.validation["status"] == "CONFIRMED_SINK" and len(i.validation["profit_recipients"]) == 2
         incs.append(i)
@@ -1043,3 +1042,21 @@ def test_attribution_cli_dumps_waterfall_flags_per_incumbent(tmp_path):
     A.main(["--episodes", str(epf), "--shards-dir", str(shards), "--watchlist", str(wl), "--registry", str(reg), "--out", str(out)])
     j = _json.loads(out.read_text())["incumbents"][0]
     assert j["all_legs_in_watchlist"] is False and j["touches_hooked"] is False
+
+
+def test_entity_evidence_counts_distinct_txs_not_duplicate_records():
+    incs = []
+    for k in range(2):
+        i, r_ = real28(tx=f"0xd{k}", frm=f"0x{k:040x}")
+        i.validation = A.validate_incumbent(i, r_, pool_addrs={POOL_C612})
+        incs.append(i)
+    dup, r_ = real28(tx="0xd0", frm=f"0x{0:040x}")                       # the SAME tx seen twice (e.g. duplicated shard logs)
+    dup.validation = A.validate_incumbent(dup, r_, pool_addrs={POOL_C612})
+    ev = A.apply_sink_entity_evidence(incs + [dup], 3)
+    assert ev["per_sink"][SINK28]["txs"] == 2 and ev["downgraded_no_entity_evidence"] == 3
+
+
+def test_validate_default_dust_is_one_cent_not_one_dollar():
+    d, p = {X: 6}, {X: 1.0}
+    v = A.validate_incumbent(vinc(raw=30_000), vrec([tr(X, PA, FROM_, 950_000)]), d, p)          # default dust: $0.01 -> 10_000 raw floor
+    assert v["status"] == "MAGNITUDE_MISMATCH"

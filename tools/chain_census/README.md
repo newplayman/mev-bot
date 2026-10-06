@@ -110,3 +110,8 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shard
 
 ## r3k 增补
 - 零地址 / 0x…dEaD 永不作为利润接收者；环路币（如 WETH）的主要正净额流向它们 → `UNWRAPPED_NATIVE`（解包为原生 ETH，不计头条，笔数与 USD 单列，含 `unwrapped_raw`/`unwrapped_usd`）。CONFIRMED_SINK 在排除它们后重新计算，量级校验照旧。
+
+## r3l 增补
+- 量级容差改为相对优先：|N − raw_profit| ≤ max(5%·raw_profit, dust_raw)，dust_raw=$0.01（`--dust-usd` 默认 0.01，价格/decimals 未知则为 0）；去掉原先 $1 的绝对地板。"其他币净买入"的 AMBIGUOUS 判定也用同一 $0.01。其他币检查只看 actors（from/to/末腿 recipient）和已识别的利润接收者，不看任意第三方（如 hook 费用接收者）。
+- CONFIRMED_SINK 需同一主体证据：占 sink 合计 ≥10% 的接收者，在窗口内须从 ≥ `--sink-min-repeats`（默认 3）笔 tx.from 相同、或 tx.to 相同的交易里收到过利润，否则降级为 UNCONFIRMED（reason `SINK_NO_ENTITY_EVIDENCE`）；`summary.sink_entity_evidence` 给出各 sink 的证据计数。实例形态：车队合约 0x62fc8082… 把利润分给 0x28c3c789…，所有笔 tx.to 相同。
+- report 的"差距瀑布"（`gap_waterfall`，需 attribution 输出 + `--txmeta` + `--eth-usd`）：对 CONFIRMED+CONFIRMED_SINK 对手算毛利、gas(gasUsed×effectiveGasPrice×ETH/USD)、净额，并按**互斥顺序**归类：hooked V4 > 3 腿及以上 > 覆盖缺口(腿池不在 watchlist) > 2 腿且匹配到我方块末 episode(可比) > 2 腿且与同池块内抹平记录同块更晚 tx > 未知。未知类不估份额；并列我方头条净理论值与块内抹平合计。
