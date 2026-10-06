@@ -412,3 +412,199 @@ fn test_synthetic_shadow_determinism_offline() {
     assert!(check_stats.logs_matched > 0, "No logs were checked!");
     println!("[Determinism Test] PASSED 100% exact reproduction!");
 }
+
+#[test]
+fn test_concurrent_completion_order_race_repro() {
+    use rh_replay::pipeline::{WorkerJob, WorkerResult};
+    use std::sync::atomic::AtomicUsize;
+
+    // 1. Synthetic tape fixture: same key ("eth_gasPrice", []) with 2 distinct answers
+    let out_dir = tempdir().expect("tempdir");
+    let fixture_tape_path = out_dir.path().join("fixture_tape.jsonl.gz");
+    let rec_tape_path = out_dir.path().join("recorded_tape.jsonl.gz");
+
+    {
+        let f = File::create(&fixture_tape_path).unwrap();
+        let mut gz = flate2::write::GzEncoder::new(f, flate2::Compression::default());
+        let r1 = json!({
+            "seq": 1,
+            "method": "eth_gasPrice",
+            "params": [],
+            "result": "0x1111"
+        });
+        let r2 = json!({
+            "seq": 2,
+            "method": "eth_gasPrice",
+            "params": [],
+            "result": "0x2222"
+        });
+        gz.write_all(serde_json::to_string(&r1).unwrap().as_bytes()).unwrap();
+        gz.write_all(b"\n").unwrap();
+        gz.write_all(serde_json::to_string(&r2).unwrap().as_bytes()).unwrap();
+        gz.write_all(b"\n").unwrap();
+        gz.finish().unwrap();
+    }
+
+    let fixture_tape = TapeRpc::from_file(&fixture_tape_path).unwrap();
+    let fixture_tape_shared = Arc::new(Mutex::new(fixture_tape));
+
+    // 2. Spawn a mock RPC server that forces the race:
+    // Request 1 arrives -> pops 0x1111 -> paused until Request 2 finishes
+    // Request 2 arrives -> pops 0x2222 -> finishes immediately and sends response to worker
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let url = format!("http://127.0.0.1:{}", port);
+
+    let server_running = Arc::new(AtomicBool::new(true));
+    let server_running_c = server_running.clone();
+    let req_counter = Arc::new(AtomicUsize::new(0));
+
+    let (req2_done_tx, req2_done_rx) = crossbeam_channel::bounded::<()>(1);
+
+    let server_handle = std::thread::spawn(move || {
+        listener.set_nonblocking(true).unwrap();
+        while server_running_c.load(Ordering::Relaxed) {
+            let (mut stream, _) = match listener.accept() {
+                Ok(conn) => conn,
+                Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(1));
+                    continue;
+                }
+                Err(_) => break,
+            };
+
+            let tape_inner = fixture_tape_shared.clone();
+            let req_counter_inner = req_counter.clone();
+            let req2_done_tx_inner = req2_done_tx.clone();
+            let req2_done_rx_inner = req2_done_rx.clone();
+
+            std::thread::spawn(move || {
+                let _ = stream.set_read_timeout(Some(Duration::from_millis(5000)));
+                let mut reader = BufReader::new(match stream.try_clone() {
+                    Ok(s) => s,
+                    Err(_) => return,
+                });
+
+                let mut line = String::new();
+                let mut content_length = 0usize;
+                loop {
+                    line.clear();
+                    match reader.read_line(&mut line) {
+                        Ok(0) => return,
+                        Ok(_) => {
+                            let trimmed = line.trim();
+                            if trimmed.is_empty() {
+                                break;
+                            }
+                            if let Some((k, v)) = trimmed.split_once(':') {
+                                if k.trim().eq_ignore_ascii_case("content-length") {
+                                    content_length = v.trim().parse().unwrap_or(0);
+                                }
+                            }
+                        }
+                        Err(_) => return,
+                    }
+                }
+                if content_length == 0 {
+                    return;
+                }
+                let mut body = vec![0u8; content_length];
+                if reader.read_exact(&mut body).is_err() {
+                    return;
+                }
+                let req_json: serde_json::Value = match serde_json::from_slice(&body) {
+                    Ok(v) => v,
+                    Err(_) => return,
+                };
+                let id = req_json.get("id").cloned().unwrap_or(json!(1));
+                let method = req_json.get("method").and_then(|m| m.as_str()).unwrap_or("");
+                let params = req_json.get("params").and_then(|p| p.as_array()).cloned().unwrap_or_default();
+
+                let (resp_body, req_num) = {
+                    let mut lock = tape_inner.lock().unwrap();
+                    let num = req_counter_inner.fetch_add(1, Ordering::SeqCst) + 1;
+                    let (res_opt, err_opt) = lock.call_raw(method, &params).unwrap();
+                    let b = json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": res_opt,
+                        "error": err_opt,
+                    });
+                    (b, num)
+                };
+
+                // Request 1 waits for Request 2 to complete before sending response
+                if req_num == 1 {
+                    let _ = req2_done_rx_inner.recv_timeout(Duration::from_secs(5));
+                }
+
+                let resp_bytes = serde_json::to_vec(&resp_body).unwrap();
+                let http_response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    resp_bytes.len()
+                );
+                let _ = stream.write_all(http_response.as_bytes());
+                let _ = stream.write_all(&resp_bytes);
+                let _ = stream.flush();
+
+                // If Request 2, notify Request 1 that Request 2 has finished and sent response
+                if req_num == 2 {
+                    // Small sleep so Request 2's worker records to SharedTapeRecorder first
+                    std::thread::sleep(Duration::from_millis(50));
+                    let _ = req2_done_tx_inner.send(());
+                }
+            });
+        }
+    });
+
+    // 3. Worker pool with SharedTapeRecorder
+    let recorder = SharedTapeRecorder::from_path(&rec_tape_path).unwrap();
+    let rpc_cfg = LiveRpcConfig {
+        url,
+        timeout: Duration::from_millis(1000),
+        allow_remote_rpc: false,
+    };
+    let pool = RpcWorkerPool::spawn_live(2, rpc_cfg, Some(recorder.clone())).unwrap();
+
+    // Send Job 1 (first issued) and Job 2 (second issued)
+    pool.job_sender().send(WorkerJob::MarketRefs).unwrap();
+    std::thread::sleep(Duration::from_millis(10));
+    pool.job_sender().send(WorkerJob::MarketRefs).unwrap();
+
+    // Collect both results from worker pool
+    let mut results = Vec::new();
+    for _ in 0..2 {
+        if let Ok(WorkerResult::MarketRefs { base_fee_wei, .. }) = pool.result_receiver().recv_timeout(Duration::from_secs(5)) {
+            results.push(base_fee_wei.unwrap());
+        }
+    }
+    assert_eq!(results.len(), 2);
+    // Because Worker 2 completed first, results are received in completion order: [0x2222, 0x1111]
+    assert_eq!(results[0], 0x2222, "Second-issued request completed first");
+    assert_eq!(results[1], 0x1111, "First-issued request completed second");
+
+    drop(pool);
+    server_running.store(false, Ordering::Relaxed);
+    let _ = server_handle.join();
+    let rec_count = recorder.finish().unwrap();
+    assert_eq!(rec_count, 2);
+
+    // 4. Replay from the newly recorded tape in issue order (Job 1, then Job 2)
+    let mut replay_tape = TapeRpc::from_file(&rec_tape_path).unwrap();
+    let (replay_ans1, _) = replay_tape.call_raw("eth_gasPrice", &[]).unwrap();
+    let (replay_ans2, _) = replay_tape.call_raw("eth_gasPrice", &[]).unwrap();
+
+    println!("[Race Repro Evidence] Live completion order: [0x{:x}, 0x{:x}]", results[0], results[1]);
+    println!("[Race Repro Evidence] Replayed Job 1 got: {:?}", replay_ans1);
+    println!("[Race Repro Evidence] Replayed Job 2 got: {:?}", replay_ans2);
+
+    // Live run: Job 1 was issued first, consumed 0x1111 from upstream fixture.
+    // Live run: Job 2 was issued second, consumed 0x2222 from upstream fixture.
+    // Because Job 2 completed first, the recorded tape stored [0x2222, 0x1111] in completion order.
+    // Without ID matching, Replay serves FIFO:
+    // Replayed Job 1 gets 0x2222 (WRONG! Should have gotten 0x1111!)
+    // Replayed Job 2 gets 0x1111 (WRONG! Should have gotten 0x2222!)
+    assert_eq!(replay_ans1.as_deref(), Some("0x2222"), "CONFIRMED ROOT CAUSE: Job 1 got Job 2's answer!");
+    assert_eq!(replay_ans2.as_deref(), Some("0x1111"), "CONFIRMED ROOT CAUSE: Job 2 got Job 1's answer!");
+    println!("[Race Repro Evidence] Hypothesis CONFIRMED: Replay inverted the answers due to completion-order tape recording!");
+}
