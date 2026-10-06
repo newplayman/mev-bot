@@ -877,3 +877,28 @@ fn test_best1_non_winners_never_call_build_shadow_order() {
     );
     assert_eq!(best1.emitted, 1);
 }
+
+/// Item 3 (kills mutant M4): suppressed signals mark `local2_last_quoted` like emitted orders
+/// do, so a second log with unchanged state in the same block is deduped for ALL pairs
+/// (winner and suppressed alike) -- identical to `all` mode's answer. No new order, no new build.
+#[test]
+fn test_best1_suppressed_signal_marks_dedup_like_all_mode() {
+    use rh_replay::config::OrdersPerLog;
+    const N: usize = 34;
+    let best1 = run_burst_two_logs(OrdersPerLog::Best1, N);
+    let all = run_burst_two_logs(OrdersPerLog::All, N);
+
+    let dedup = "DEDUP_UNCHANGED_STATE";
+    println!(
+        "log2 best1: n={} dedup={} order={} builds={} | all: n={} dedup={} order={} builds={}",
+        best1.outcomes_log2.len(), count(&best1.outcomes_log2, dedup), count(&best1.outcomes_log2, "order"), best1.builds_log2,
+        all.outcomes_log2.len(), count(&all.outcomes_log2, dedup), count(&all.outcomes_log2, "order"), all.builds_log2,
+    );
+    // reference behaviour (all mode): every pair deduped on the repeat log
+    assert_eq!(count(&all.outcomes_log2, dedup), N);
+    // best1 must match all mode's later decisions exactly
+    assert_eq!(best1.outcomes_log2, all.outcomes_log2, "later decisions must equal all mode");
+    assert_eq!(count(&best1.outcomes_log2, dedup), N, "all {N} pairs (1 winner + {} suppressed) must be deduped", N - 1);
+    assert_eq!(best1.builds_log2, 0, "no order may be rebuilt on unchanged state");
+    assert_eq!(best1.emitted, 1, "only the first log's winner was ever emitted");
+}

@@ -1658,6 +1658,19 @@ impl<'w> Pipeline<'w> {
         rs
     }
 
+    /// Builds the decision record for a best1 NON-winner. No order is built.
+    ///
+    /// Dedup-state semantics (`local2_last_quoted`), DEFINED here and pinned by
+    /// `test_best1_suppressed_signal_marks_dedup_like_all_mode`:
+    /// a suppressed signal MARKS its (pair, block) -> state-fingerprint entry exactly like an
+    /// emitted order does. Reason: the signal was fully evaluated against precisely this
+    /// state; a later log in the same block that leaves both pools' state unchanged would
+    /// re-derive the identical estimate. In `all` mode that repeat is answered with
+    /// `DEDUP_UNCHANGED_STATE`, so best1 answers it the same way. Consequence: for every
+    /// later signal, best1's dedup decision equals what `all` mode would decide, and the
+    /// winner's own entry is written by `build_candidate_order` as before. If suppressed
+    /// signals did NOT mark, a repeat log would re-evaluate them, pick a new winner among
+    /// them and emit a second order on state the engine already evaluated.
     fn build_suppressed_candidate_signal(
         &mut self,
         cand: OrderCandidateInputs,
