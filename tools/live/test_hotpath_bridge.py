@@ -298,6 +298,7 @@ def setup_bridge_and_peer(
     gov: Optional[Governor] = None,
     rpc: Optional[FakeRpcClient] = None,
     clock: Optional[MockClock] = None,
+    monotonic: Optional[MockClock] = None,
     grant_leases: bool = True,
     executor_address: Optional[str] = "0x2222222222222222222222222222222222222222",
     state_dir: Optional[Path] = None,
@@ -308,6 +309,7 @@ def setup_bridge_and_peer(
     out_dir: Optional[Path] = None,
 ) -> Tuple[HotpathBridge, FakeRustPeer, MockClock, FakeRpcClient]:
     clock = clock or MockClock()
+    mono = monotonic or clock
     gov = gov or make_test_governor(tmp_path)
     rpc = rpc or FakeRpcClient(nonce=42)
 
@@ -327,7 +329,7 @@ def setup_bridge_and_peer(
         read_rpc_url=read_rpc_url,
         limits_file=limits_file or (tmp_path / "live_limits.toml"),
     )
-    bridge = HotpathBridge(cfg, gov, rpc, clock=clock)
+    bridge = HotpathBridge(cfg, gov, rpc, clock=clock, monotonic=mono)
     bridge.attach_socket(s_bridge)
     peer = FakeRustPeer(s_peer)
     return bridge, peer, clock, rpc
@@ -2439,3 +2441,219 @@ def test_drain_ignores_rust_messages_and_refuses_lease(tmp_path: Path, monkeypat
     events = load_jsonl(bridge.events_path)
     ignored = [e for e in events if e.get("kind") == "DRAIN_RUST_MSG_IGNORED"]
     assert len(ignored) >= 1
+
+
+def test_startup_reconcile_receipt_none_waits_and_refuses_lease_then_settles_and_grants(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "recon_none_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    # 1. Preset unsettled order in ledger and Governor
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(ledger_dir, gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_unsettled_wait_receipt"
+    tx_hash = "0x" + "a1" * 32
+    nonce = 15
+    worst_wei = 100_000_000_000
+    worst_usd = 0.2
+    ledger_init.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd)
+    ledger_init.bind_tx(oid, tx_hash, nonce)
+
+    # RPC returns None for receipt initially
+    rpc = FakeRpcClient(nonce=16)
+
+    bridge, peer, clock, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        rpc=rpc,
+        clock=MockClock(1000.0),
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+
+    # 2. Rust connects and sends hello
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, executor=executor_addr, local_nonce=16)
+    bridge.poll_once()
+
+    # Invariant: startup_reconciled remains False, active_lease is None, no grant_lease sent
+    assert bridge.startup_reconciled is False
+    assert bridge.active_lease is None
+    assert oid in gov.state.pending_orders
+    assert gov.state.daily_gas_wei_used == 0
+    msgs = peer.read_msgs()
+    assert [m for m in msgs if m["type"] == "grant_lease"] == []
+
+    # 3. Receipt arrives on chain
+    rpc.set_receipt(tx_hash, status=1, gas_used=30000, effective_gas_price=10**9)
+    bridge.poll_once()
+
+    # Now settled! Order removed from pending, exact gas billed to daily_gas_wei_used, lease granted
+    assert bridge.startup_reconciled is True
+    assert oid not in gov.state.pending_orders
+    assert bridge.ledger.get(oid)["state"] == "settled"
+    assert gov.state.daily_gas_wei_used == 30000 * 10**9  # 3e13 wei constant
+    msgs2 = peer.read_msgs()
+    grants = [m for m in msgs2 if m["type"] == "grant_lease"]
+    assert len(grants) == 1
+    assert bridge.active_lease is not None
+
+
+def test_startup_reconcile_timeout_final_poll_settles_expired_unknown_and_grants(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "recon_timeout_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(ledger_dir, gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_unsettled_timeout"
+    tx_hash = "0x" + "b2" * 32
+    nonce = 20
+    worst_wei = 100_000_000_000
+    worst_usd = 0.2
+    ledger_init.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd)
+    ledger_init.bind_tx(oid, tx_hash, nonce)
+
+    rpc = FakeRpcClient(nonce=21)
+    clock = MockClock(1000.0)
+
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        rpc=rpc,
+        clock=clock,
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, executor=executor_addr, local_nonce=21)
+    bridge.poll_once()
+
+    assert bridge.startup_reconciled is False
+    assert bridge.active_lease is None
+    assert oid in gov.state.pending_orders
+    assert gov.state.daily_gas_wei_used == 0
+
+    # Advance clock beyond default startup_reconcile_timeout_s (120s)
+    clock.advance(125.0)
+    # Peer keeps heartbeat active
+    peer.send("lease_ack", lease_id=None, orders_left=0, spend_left_wei=0)
+    bridge.poll_once()
+
+    # Must do final poll (still None), settle as expired_unknown for full worst amount, emit ALERT
+    assert bridge.startup_reconciled is True
+    assert oid not in gov.state.pending_orders
+    assert bridge.ledger.get(oid)["state"] == "settled"
+    assert gov.state.daily_gas_wei_used == 100_000_000_000  # full worst wei constant
+    events = load_jsonl(bridge.events_path)
+    timeout_alerts = [e for e in events if e.get("kind") == "ALERT" and e.get("alert") == "STARTUP_RECONCILE_TIMEOUT_EXPIRED_UNKNOWN"]
+    assert len(timeout_alerts) == 1
+    assert timeout_alerts[0]["order_id"] == oid
+    assert timeout_alerts[0]["tx_hash"] == tx_hash
+
+    # Lease granted after timeout settlement completes
+    assert bridge.active_lease is not None
+    msgs = peer.read_msgs()
+    grants = [m for m in msgs if m["type"] == "grant_lease"]
+    assert len(grants) == 1
+
+
+def test_startup_reconcile_no_rpc_with_unsettled_halts_refuses_lease(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "recon_no_rpc_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(ledger_dir, gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_no_rpc"
+    tx_hash = "0x" + "c3" * 32
+    ledger_init.register_order(oid, gas_wei_estimate=50000, worst_loss_usd=0.1)
+    ledger_init.bind_tx(oid, tx_hash, 5)
+
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        rpc=None,  # No RPC client!
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+    bridge.rpc = None
+
+    bridge.startup_reconcile_step()
+
+    # Fail-closed: halted, startup_reconciled remains False, no lease
+    assert bridge.halted is True
+    assert bridge.halt_reason == "STARTUP_NO_RPC_WITH_UNSETTLED"
+    assert bridge.startup_reconciled is False
+    assert bridge.active_lease is None
+
+
+def test_startup_reconcile_repeated_hello_does_not_re_settle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "recon_repeat_hello"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(ledger_dir, gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_repeat_hello_1"
+    tx_hash = "0x" + "d4" * 32
+    ledger_init.register_order(oid, gas_wei_estimate=100000, worst_loss_usd=0.2)
+    ledger_init.bind_tx(oid, tx_hash, 10)
+
+    rpc = FakeRpcClient(nonce=11)
+    rpc.set_receipt(tx_hash, status=1, gas_used=40000, effective_gas_price=10**9)
+
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        rpc=rpc,
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+
+    # First hello settles the order
+    peer.send_hello(
+        mode="live",
+        armed=True,
+        state_flock_held=True,
+        executor=executor_addr,
+        open_orders=[{"order_id": oid, "tx_hash": tx_hash, "nonce": 10}],
+        local_nonce=11,
+    )
+    bridge.poll_once()
+
+    assert bridge.startup_reconciled is True
+    assert gov.state.daily_gas_wei_used == 40000 * 10**9
+    recorded_used = gov.state.daily_gas_wei_used
+
+    # Second hello with the same order must NOT re-settle or double count gas
+    peer.send_hello(
+        mode="live",
+        armed=True,
+        state_flock_held=True,
+        executor=executor_addr,
+        open_orders=[{"order_id": oid, "tx_hash": tx_hash, "nonce": 10}],
+        local_nonce=11,
+    )
+    bridge.poll_once()
+
+    assert gov.state.daily_gas_wei_used == recorded_used

@@ -64,6 +64,8 @@ MAX_LEASE_SPEND_WEI = 6_000_000_000_000_000  # 6e15 wei
 DEFAULT_LEASE_TTL_S = 60.0
 DEFAULT_ETH_USD = 2000.0
 DEFAULT_MAX_SPEND_WEI = 10**15  # 1e15 wei, aligns with live_runner default
+DEFAULT_STARTUP_RECONCILE_TIMEOUT_S = 120.0
+
 
 _HEX20_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
 _DECIMAL_INT_RE = re.compile(r"^[+-]?[0-9]+$")
@@ -323,6 +325,7 @@ class BridgeConfig:
     max_gas_wei_per_order: Optional[int] = None
     accept_mock_live: bool = False
     drain_timeout_s: float = DEFAULT_DRAIN_TIMEOUT_S
+    startup_reconcile_timeout_s: float = DEFAULT_STARTUP_RECONCILE_TIMEOUT_S
 
 
 class HotpathBridge:
@@ -332,11 +335,13 @@ class HotpathBridge:
         governor: Governor,
         rpc_client: Optional[Any] = None,
         clock: Optional[Any] = None,
+        monotonic: Optional[Any] = None,
     ) -> None:
         self.cfg = config
         self.gov = governor
         self.rpc = rpc_client
         self.clock = clock or time.time
+        self.monotonic = monotonic or time.monotonic
 
         if self.cfg.accept_mock_live:
             validate_mock_live_safety(self.cfg, self.gov)
@@ -379,6 +384,7 @@ class HotpathBridge:
         self.draining: bool = False
         self.drain_start_time: Optional[float] = None
         self.startup_reconciled: bool = False
+        self.startup_reconcile_start_time: Optional[float] = None
         self._drain_alerted_unbroadcast: Set[str] = set()
         self.initial_unsettled_oids: Set[str] = {
             oid for oid, e in self.ledger._entries.items()
@@ -522,7 +528,17 @@ class HotpathBridge:
     # -- Lifecycle Step 6: Startup Reconciliation --
 
     def startup_reconcile(self) -> None:
-        """Release leftover lease:* reservations in Governor and independently settle in-flight orders."""
+        """Entry point for startup reconciliation; calls startup_reconcile_step()."""
+        self.startup_reconcile_step()
+
+    def startup_reconcile_step(self) -> None:
+        """Re-entrant startup reconcile: settle in-flight orders via receipts until all settled or timeout.
+
+        Fail-closed: startup_reconciled remains False as long as any unsettled order with tx_hash exists.
+        """
+        if self.startup_reconciled:
+            return
+
         stale_leases = [
             oid
             for oid in list(self.gov.state.pending_orders.keys())
@@ -532,16 +548,33 @@ class HotpathBridge:
             released = self.gov.release_reservation(oid)
             self.log_event("STARTUP_RELEASE_STALE_LEASE", order_id=oid, released=released)
 
-        # Independent startup reconcile: settle orders in ledger with tx_hash that are not settled
         unsettled_with_tx = [
             e for e in list(self.ledger._entries.values())
             if e.state != STATE_SETTLED and e.tx_hash
         ]
-        self.log_event("STARTUP_INDEPENDENT_RECONCILE_START", count=len(unsettled_with_tx))
-        for entry in unsettled_with_tx:
-            order_id = entry.order_id
-            tx_hash = entry.tx_hash
-            if tx_hash and self.rpc is not None:
+
+        if not unsettled_with_tx:
+            self.startup_reconciled = True
+            self.log_event("STARTUP_INDEPENDENT_RECONCILE_COMPLETE")
+            return
+
+        if self.rpc is None:
+            self.log_event("STARTUP_NO_RPC_WITH_UNSETTLED", count=len(unsettled_with_tx))
+            self.halt("STARTUP_NO_RPC_WITH_UNSETTLED")
+            return
+
+        if self.startup_reconcile_start_time is None:
+            self.startup_reconcile_start_time = self.monotonic()
+            self.log_event("STARTUP_INDEPENDENT_RECONCILE_START", count=len(unsettled_with_tx))
+
+        now = self.monotonic()
+        elapsed = now - self.startup_reconcile_start_time
+        timeout = elapsed >= self.cfg.startup_reconcile_timeout_s
+
+        if not timeout:
+            for entry in list(unsettled_with_tx):
+                order_id = entry.order_id
+                tx_hash = entry.tx_hash
                 try:
                     raw_receipt = self.rpc.get_receipt(tx_hash)
                     if raw_receipt is not None:
@@ -553,8 +586,56 @@ class HotpathBridge:
                     self.halt(f"STARTUP_ORDER_RECEIPT_ERROR: {exc}")
                     return
 
-        self.startup_reconciled = True
-        self.log_event("STARTUP_INDEPENDENT_RECONCILE_COMPLETE")
+            remaining = [
+                e for e in list(self.ledger._entries.values())
+                if e.state != STATE_SETTLED and e.tx_hash
+            ]
+            if not remaining:
+                self.startup_reconciled = True
+                self.log_event("STARTUP_INDEPENDENT_RECONCILE_COMPLETE")
+        else:
+            # Timeout: final receipt poll first
+            for entry in list(unsettled_with_tx):
+                order_id = entry.order_id
+                tx_hash = entry.tx_hash
+                try:
+                    raw_receipt = self.rpc.get_receipt(tx_hash)
+                    if raw_receipt is not None:
+                        sr = settle_order_receipt(self.ledger, raw_receipt, eth_usd=self.cfg.eth_usd)
+                        self.log_journal(order_id, "settled", result=sr.result, gas_wei=sr.gas_wei, gross_usd=sr.gross_usd, pnl_usd=sr.pnl_usd)
+                        self.log_event("STARTUP_ORDER_SETTLED_FROM_RECEIPT", order_id=order_id, tx_hash=tx_hash, result=sr.result)
+                except Exception as exc:
+                    self.log_event("STARTUP_ORDER_RECEIPT_ERROR", order_id=order_id, error=str(exc))
+                    self.halt(f"STARTUP_ORDER_RECEIPT_ERROR: {exc}")
+                    return
+
+            still_unsettled = [
+                e for e in list(self.ledger._entries.values())
+                if e.state != STATE_SETTLED and e.tx_hash
+            ]
+            for e in still_unsettled:
+                sr = self.ledger.settle_expired_unknown(e.order_id)
+                self.log_journal(
+                    e.order_id,
+                    "settled",
+                    result="expired_unknown",
+                    gas_wei=0,
+                    gross_usd=0.0,
+                    pnl_usd=0.0,
+                )
+                self.log_event(
+                    "ALERT",
+                    alert="STARTUP_RECONCILE_TIMEOUT_EXPIRED_UNKNOWN",
+                    order_id=e.order_id,
+                    tx_hash=e.tx_hash,
+                )
+                if hasattr(self.ledger, "_commit"):
+                    try:
+                        self.ledger._commit("alert", order_id=e.order_id, kind="STARTUP_RECONCILE_TIMEOUT_EXPIRED_UNKNOWN")
+                    except Exception:
+                        pass
+            self.startup_reconciled = True
+            self.log_event("STARTUP_INDEPENDENT_RECONCILE_COMPLETE")
 
     def reconcile_open_orders(self, open_orders: List[Dict[str, Any]]) -> None:
         """Settle open orders reported by Rust hello before granting any lease and detect mismatches."""
@@ -641,10 +722,11 @@ class HotpathBridge:
                     return
 
             if not settled:
-                # Settle as expired_unknown via ledger
-                sr = self.ledger.settle_expired_unknown(order_id)
-                self.log_journal(order_id, "settled", result="expired_unknown", gas_wei=0, gross_usd=0.0, pnl_usd=0.0)
-                self.log_event("OPEN_ORDER_SETTLED_EXPIRED_UNKNOWN", order_id=order_id)
+                if not tx_hash:
+                    # Settle as expired_unknown via ledger only if no tx_hash
+                    sr = self.ledger.settle_expired_unknown(order_id)
+                    self.log_journal(order_id, "settled", result="expired_unknown", gas_wei=0, gross_usd=0.0, pnl_usd=0.0)
+                    self.log_event("OPEN_ORDER_SETTLED_EXPIRED_UNKNOWN", order_id=order_id)
         self.log_event("RECONCILE_OPEN_ORDERS_COMPLETE")
 
     # -- Lease Management (Steps 1, 4, 5, 7) --
@@ -1289,6 +1371,10 @@ class HotpathBridge:
                 self.halt("SOCKET_RECV_ERROR")
 
         self.check_heartbeat_and_timers()
+        if not self.startup_reconciled:
+            self.startup_reconcile_step()
+            if self.startup_reconciled and self.rust_hello is not None:
+                self.maybe_grant_lease()
         if self.draining:
             self.drain_step()
 
@@ -1311,12 +1397,13 @@ class HotpathBridge:
     def run(self) -> int:
         if self.halted or self.disconnected:
             return 1
-        self.startup_reconcile()
-        if self._conn is None:
-            if self.cfg.listen:
-                self.listen()
-            else:
-                self.connect()
+        self.startup_reconcile_step()
+        if not (self.halted or self.disconnected):
+            if self._conn is None:
+                if self.cfg.listen:
+                    self.listen()
+                else:
+                    self.connect()
 
         while not self.stop_requested and (not (self.halted or self.disconnected) or self.draining):
             self.poll_once()
@@ -1357,6 +1444,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Accept mock-live mode from Rust harness (TEST ENV ONLY; loopback RPC only, non-production paths)")
     p.add_argument("--drain-timeout-s", type=float, default=DEFAULT_DRAIN_TIMEOUT_S,
                    help="Drain timeout in seconds after halt or disconnect (default: 120)")
+    p.add_argument("--startup-reconcile-timeout-s", type=float, default=DEFAULT_STARTUP_RECONCILE_TIMEOUT_S,
+                   help="Startup reconcile timeout in seconds for unsettled orders (default: 120)")
     add_governor_cli_arguments(p)
     return p
 
@@ -1377,6 +1466,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             read_rpc_url=args.read_rpc_url,
             accept_mock_live=True,
             drain_timeout_s=args.drain_timeout_s,
+            startup_reconcile_timeout_s=args.startup_reconcile_timeout_s,
         )
         validate_mock_live_safety(early_cfg, gov=None)
 
@@ -1415,6 +1505,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         max_gas_wei_per_order=args.max_gas_wei_per_order,
         accept_mock_live=args.accept_mock_live,
         drain_timeout_s=args.drain_timeout_s,
+        startup_reconcile_timeout_s=args.startup_reconcile_timeout_s,
     )
 
     bridge = HotpathBridge(cfg, governor, rpc_client)
