@@ -51,6 +51,9 @@ SWAP_TOPICS = {
 }
 
 
+V4_SWAP_SIGN_NOTE = "V4 Swap event amounts are swapper-perspective (neg = paid in); not verified against a live chain sample (OPEN_ISSUE)"
+
+
 def _to_signed(val: int, bits: int = 256) -> int:
     if val >= (1 << (bits - 1)):
         return val - (1 << bits)
@@ -175,26 +178,29 @@ def parse_swap_leg(
             amount_out = -amt0
 
     elif venue == "V4":
-        if len(data_hex) < 192:
+        # Real ABI (radar_full_scanner.decode_v4_swap_log): topics = [sig, poolId, sender];
+        # data = 6 words: amount0 int128, amount1 int128, sqrtPriceX96, liquidity, tick, fee.
+        if len(topics) < 3 or len(data_hex) < 384:
             return None
-        # V4 data: word0=sender, word1=amount0 (int128), word2=amount1 (int128)
-        amt0 = _to_signed(int(data_hex[64:128], 16), 128)
-        amt1 = _to_signed(int(data_hex[128:192], 16), 128)
-        sender = ("0x" + data_hex[24:64]).lower()
+        sender = ("0x" + topics[2][-40:]).lower()
+        # int128 values are sign-extended to 32 bytes -> decode as signed 256.
+        amt0 = _to_signed(int(data_hex[0:64], 16), 256)
+        amt1 = _to_signed(int(data_hex[64:128], 16), 256)
         if not tx_from:
             tx_from = sender
 
-        # In V4, delta > 0 is paid to pool, delta < 0 is taken from pool
-        if amt0 > 0 and amt1 < 0:
+        # V4 event amounts are the swapper's BalanceDelta: negative = swapper pays the pool,
+        # positive = swapper receives (opposite sign to V3). See V4_SWAP_SIGN_NOTE.
+        if amt0 < 0 and amt1 > 0:
             token_in = t0_addr
             token_out = t1_addr
-            amount_in = amt0
-            amount_out = -amt1
-        elif amt1 > 0 and amt0 < 0:
+            amount_in = -amt0
+            amount_out = amt1
+        elif amt1 < 0 and amt0 > 0:
             token_in = t1_addr
             token_out = t0_addr
-            amount_in = amt1
-            amount_out = -amt0
+            amount_in = -amt1
+            amount_out = amt0
 
     if not token_in or not token_out or amount_in <= 0 or amount_out <= 0:
         return None
@@ -300,208 +306,145 @@ def extract_incumbent_arbitrages(
     return incumbents
 
 
-def is_direction_matched(
-    opp_type: str,
-    opp_pools: List[str],
-    opp_tokens: List[str],
-    c_pools: List[str],
-    c_tokens: List[str],
-) -> bool:
-    """Strictly validates pool and token direction continuity between opportunity and incumbent."""
-    if len(opp_pools) != len(c_pools):
+def load_decimals(path: Optional[Path]) -> Dict[str, int]:
+    """token(lowercase) -> decimals from a JSON file: {tok: int} or {tok: {"decimals": int}}.
+    Tokens without a readable integer decimals are simply absent (usd -> null, never default 18)."""
+    out: Dict[str, int] = {}
+    if not path:
+        return out
+    with open(path, "r", encoding="utf-8") as f:
+        d = json.load(f)
+    for k, v in d.items():
+        if isinstance(v, dict):
+            v = v.get("decimals")
+        if isinstance(v, int) and not isinstance(v, bool):
+            out[k.lower()] = v
+    return out
+
+
+def _pair_key(a: str, b: str) -> frozenset:
+    return frozenset((a.lower(), b.lower()))
+
+
+def direction_ok(ep: Dict[str, Any], inc: IncumbentTx) -> Optional[bool]:
+    """Direction check of a 2-leg incumbent against an episode (engine buys asset at pool_cheap,
+    sells at pool_expensive).  Needs ep['asset_token'] (the token bought at the cheap pool):
+    the incumbent's leg on pool_cheap must output it and the leg on pool_expensive must take it in.
+    Returns None when the episode carries no asset_token (direction not verifiable)."""
+    asset = (ep.get("asset_token") or "").lower()
+    if not asset:
+        return None
+    cheap = ep["pool_cheap"].lower()
+    exp = ep["pool_expensive"].lower()
+    legs = dict(zip(inc.pools, zip(inc.tokens, inc.tokens[1:] + inc.tokens[:1])))
+    # tokens[i] = token_in of leg i; token_out of leg i = tokens[i+1] (cycle closed)
+    if cheap not in legs or exp not in legs:
         return False
-
-    if opp_type == "TWO_LEG" and len(opp_pools) == 2:
-        p0, p1 = opp_pools[0].lower(), opp_pools[1].lower()
-        cp0, cp1 = c_pools[0].lower(), c_pools[1].lower()
-        t0 = opp_tokens[0].lower() if len(opp_tokens) > 0 else ""
-        t1 = opp_tokens[1].lower() if len(opp_tokens) > 1 else ""
-        ct0 = c_tokens[0].lower() if len(c_tokens) > 0 else ""
-        ct1 = c_tokens[1].lower() if len(c_tokens) > 1 else ""
-
-        if cp0 == p0 and cp1 == p1:
-            if t0 and t1 and ct0 and ct1:
-                return ct0 == t0 and ct1 == t1
-            return True
-        elif cp0 == p1 and cp1 == p0:
-            if t0 and t1 and ct0 and ct1:
-                return ct0 == t1 and ct1 == t0
-            return True
-        return False
-
-    elif opp_type == "THREE_LEG" and len(opp_pools) == 3:
-        p_opp = [p.lower() for p in opp_pools]
-        t_opp = [t.lower() for t in opp_tokens] if len(opp_tokens) == 3 else []
-        p_c = [p.lower() for p in c_pools]
-        t_c = [t.lower() for t in c_tokens] if len(c_tokens) == 3 else []
-
-        for rot in range(3):
-            rot_p = p_c[rot:] + p_c[:rot]
-            rot_t = t_c[rot:] + t_c[:rot]
-            if rot_p == p_opp:
-                if t_opp and t_c:
-                    if rot_t == t_opp:
-                        return True
-                else:
-                    return True
-        return False
-
-    return False
+    return legs[cheap][1] == asset and legs[exp][0] == asset
 
 
-def attribute_opportunities(
+def match_incumbents(
     episodes: List[Dict[str, Any]],
     incumbents: List[IncumbentTx],
+    txmeta: Optional[Dict[str, Dict[str, Any]]] = None,
+    window_end_block: Optional[int] = None,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-    """
-    Matches incumbent arbitrage transactions against replay opportunities.
-    Strict rules:
-    - Lag requirement: inc.block_number >= ep.open_block + 1 (lag >= 1, lag = 0 strictly rejected).
-    - Empty pool opportunities are never matched.
-    - One-to-one incumbent exclusivity: each incumbent tx is attributed to exactly one opportunity
-      (the earliest opened matching opportunity).
-    - 2-leg matches pools and token direction; 3-leg strictly matches pools, tokens, and direction.
-    - In-block tie breaking: selects incumbent with minimum transaction_index.
-    """
-    # Filter out incumbents with empty pools
-    valid_incumbents = [inc for inc in incumbents if inc.pools]
+    """Match incumbent 2-leg cycles to episodes.
+    Rules: same unordered pool pair; direction consistent when verifiable; block in
+    [open_block+1, close_block] (inclusive; lag 0 never matches; right-censored episodes use
+    window_end_block); one incumbent tx matches at most one episode (earliest open wins)."""
+    txmeta = {k.lower(): v for k, v in (txmeta or {}).items()}
+    by_pair: Dict[frozenset, List[IncumbentTx]] = defaultdict(list)
+    for inc in incumbents:
+        if len(inc.pools) == 2:
+            by_pair[_pair_key(inc.pools[0], inc.pools[1])].append(inc)
+    for lst in by_pair.values():
+        lst.sort(key=lambda i: (i.block_number, i.transaction_index))
 
-    # Index incumbents by block
-    incumbents_by_block: Dict[int, List[IncumbentTx]] = defaultdict(list)
-    for inc in valid_incumbents:
-        incumbents_by_block[inc.block_number].append(inc)
-
-    # Sort each block's incumbents by transaction_index ascending (in-block minimum tie-breaker)
-    for bn in incumbents_by_block:
-        incumbents_by_block[bn].sort(key=lambda x: x.transaction_index)
-
-    attributed_episodes: List[Dict[str, Any]] = []
-    used_incumbent_hashes: Set[str] = set()
-
-    invoker_take_counts: Dict[str, int] = Counter()
-    lag_distribution: Dict[int, int] = Counter()
-    tx_indices: List[int] = []
-
-    # Sort episodes by open_block ascending so earliest opportunity claims the incumbent
-    sorted_episodes = sorted(
-        episodes,
-        key=lambda e: (e.get("open_block", 0), e.get("episode_id", ""))
-    )
-
-    matched_count = 0
-
-    for ep in sorted_episodes:
-        ep_copy = dict(ep)
-        opp_pools = [p.lower() for p in ep.get("pools", [])]
-        opp_tokens = [t.lower() for t in ep.get("tokens", [])]
-        opp_type = ep.get("opportunity_type", "TWO_LEG")
-        open_blk = ep.get("open_block", 0)
-        close_blk = ep.get("close_block", 0)
-
-        # Skip matching if opportunity has no pools
-        if not opp_pools:
-            attributed_episodes.append(ep_copy)
-            continue
-
-        matched_inc: Optional[IncumbentTx] = None
-
-        # Incumbent tx must execute strictly at block >= open_block + 1 (lag >= 1)
-        for bn in range(open_blk + 1, close_blk + 3):
-            candidates = incumbents_by_block.get(bn, [])
-            for c in candidates:
-                if c.tx_hash in used_incumbent_hashes:
+    used: Set[str] = set()
+    out: List[Dict[str, Any]] = []
+    order = sorted(range(len(episodes)), key=lambda i: (episodes[i].get("open_block", 0), i))
+    result: Dict[int, Dict[str, Any]] = {}
+    for i in order:
+        ep = dict(episodes[i])
+        ob = ep.get("open_block")
+        cb = ep.get("close_block")
+        if cb is None:
+            cb = window_end_block
+        ep.update(taken_by_incumbent=False, incumbent_tx_hash=None, lag_blocks=None,
+                  tx_index=None, incumbent_from=None, incumbent_to=None,
+                  incumbent_gross_profit=None, direction_verified=None)
+        if ob is not None and cb is not None and ep.get("pool_cheap") and ep.get("pool_expensive"):
+            for inc in by_pair.get(_pair_key(ep["pool_cheap"], ep["pool_expensive"]), []):
+                if inc.tx_hash in used:
                     continue
-
-                if is_direction_matched(opp_type, opp_pools, opp_tokens, c.pools, c.tokens):
-                    matched_inc = c
-                    break
-
-            if matched_inc is not None:
+                if not (ob + 1 <= inc.block_number <= cb):
+                    continue
+                d = direction_ok(ep, inc)
+                if d is False:
+                    continue
+                used.add(inc.tx_hash)
+                meta = txmeta.get(inc.tx_hash.lower(), {})
+                ep.update(taken_by_incumbent=True, incumbent_tx_hash=inc.tx_hash,
+                          incumbent_block=inc.block_number,
+                          lag_blocks=inc.block_number - ob, tx_index=inc.transaction_index,
+                          incumbent_from=meta.get("from") or inc.invoker_from,
+                          incumbent_to=meta.get("to") or inc.invoker_to,
+                          incumbent_gross_profit=inc.gross_profit_info,
+                          direction_verified=(d is True))
                 break
-
-        if matched_inc is not None:
-            matched_count += 1
-            used_incumbent_hashes.add(matched_inc.tx_hash)
-            lag = matched_inc.block_number - open_blk
-
-            ep_copy["taken_by_incumbent"] = True
-            ep_copy["incumbent_tx_hash"] = matched_inc.tx_hash
-            ep_copy["incumbent_block"] = matched_inc.block_number
-            ep_copy["incumbent_lag_blocks"] = lag
-            ep_copy["transaction_index"] = matched_inc.transaction_index
-            ep_copy["invoker"] = matched_inc.invoker_from
-            ep_copy["incumbent_gross_profit"] = matched_inc.gross_profit_usd
-            ep_copy["incumbent_gross_profit_info"] = matched_inc.gross_profit_info
-
-            invoker_take_counts[matched_inc.invoker_from] += 1
-            lag_distribution[lag] += 1
-            tx_indices.append(matched_inc.transaction_index)
-        else:
-            ep_copy["taken_by_incumbent"] = False
-            ep_copy["incumbent_tx_hash"] = None
-            ep_copy["incumbent_block"] = None
-            ep_copy["incumbent_lag_blocks"] = None
-            ep_copy["transaction_index"] = None
-            ep_copy["invoker"] = None
-            ep_copy["incumbent_gross_profit"] = None
-
-        attributed_episodes.append(ep_copy)
-
-    total_ep = len(episodes)
-    overall_take_rate = (matched_count / total_ep) if total_ep > 0 else 0.0
-
-    summary = {
-        "total_episodes": total_ep,
-        "matched_episodes": matched_count,
-        "overall_take_rate": round(overall_take_rate, 4),
-        "overall_take_percentage": f"{overall_take_rate * 100:.2f}%",
-        "unique_incumbents_matched": len(used_incumbent_hashes),
-        "top_invokers": dict(invoker_take_counts.most_common(10)),
-        "lag_blocks_distribution": dict(sorted(lag_distribution.items())),
-        "in_block_position_stats": {
-            "top_of_block_ratio": round(sum(1 for idx in tx_indices if idx == 0) / len(tx_indices), 4) if tx_indices else 0.0,
-            "min_idx": min(tx_indices) if tx_indices else None,
-            "max_idx": max(tx_indices) if tx_indices else None,
-        },
-    }
-
-    return attributed_episodes, summary
+        result[i] = ep
+    out = [result[i] for i in range(len(episodes))]
+    matched = sum(1 for e in out if e["taken_by_incumbent"])
+    return out, {"total_episodes": len(episodes), "matched_episodes": matched,
+                 "unique_incumbents_matched": len(used)}
 
 
-def parse_args():
-    parser = argparse.ArgumentParser(description="Attribution matcher for incumbent arbitrage transactions")
-    parser.add_argument("--episodes", type=Path, required=True, help="Replay episodes JSON file")
-    parser.add_argument("--shards-dir", type=Path, required=True, help="Directory containing shard jsonl files")
-    parser.add_argument("--universe", type=Path, required=True, help="Universe JSON file with pool metadata")
-    parser.add_argument("--out", type=Path, default=Path("reports/attributed_episodes.json"), help="Output JSON path")
-    return parser.parse_args()
+def load_txmeta(path: Optional[Path]) -> Dict[str, Dict[str, Any]]:
+    res: Dict[str, Dict[str, Any]] = {}
+    if not path:
+        return res
+    op = gzip.open if str(path).endswith(".gz") else open
+    with op(path, "rt", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                r = json.loads(line)
+                if r.get("hash"):
+                    res[r["hash"].lower()] = r
+    return res
 
 
-def main():
-    args = parse_args()
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description="Incumbent cyclic-arbitrage attribution (r3)")
+    parser.add_argument("--episodes", type=Path, required=True, help="episodes JSON produced by report --out-episodes")
+    parser.add_argument("--shards-dir", type=Path, required=True, help="collected log shards")
+    parser.add_argument("--universe", type=Path, required=True, help="pool meta JSON: pool -> {token0, token1}")
+    parser.add_argument("--decimals", type=Path, default=None, help="token decimals JSON (e.g. data/token_registry.json)")
+    parser.add_argument("--txmeta", type=Path, default=None, help="txmeta jsonl(.gz) from collect txmeta")
+    parser.add_argument("--window-end-block", type=int, default=None, help="close bound for RIGHT_CENSORED episodes")
+    parser.add_argument("--out", type=Path, default=Path("reports/attribution.json"))
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
     with open(args.episodes, "r", encoding="utf-8") as f:
         ep_data = json.load(f)
     episodes = ep_data.get("episodes", ep_data) if isinstance(ep_data, dict) else ep_data
-
     with open(args.universe, "r", encoding="utf-8") as f:
         u_data = json.load(f)
     universe = u_data.get("universe", u_data)
-
     from tools.chain_census.universe import iter_logs_from_shards
-    incumbents = extract_incumbent_arbitrages(iter_logs_from_shards(args.shards_dir), pool_meta_map=universe)
-    print(f"[*] Extracted {len(incumbents)} cyclic incumbent arbitrage transactions.")
-
-    attributed, summary = attribute_opportunities(episodes, incumbents)
-    print(f"[*] Matched {summary['matched_episodes']}/{summary['total_episodes']} opportunities ({summary['overall_take_percentage']}).")
-
-    out_data = {
-        "summary": summary,
-        "episodes": attributed,
-    }
+    incumbents = extract_incumbent_arbitrages(
+        iter_logs_from_shards(args.shards_dir), pool_meta_map=universe,
+        token_decimals=load_decimals(args.decimals))
+    matched, summary = match_incumbents(episodes, incumbents, load_txmeta(args.txmeta), args.window_end_block)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
-        json.dump(out_data, f, indent=2)
-    print(f"[✓] Saved attributed episodes to {args.out}")
+        json.dump({"summary": summary, "episodes": matched,
+                   "incumbents": [asdict(i) for i in incumbents]}, f, indent=2)
+    print(f"incumbents={len(incumbents)} matched={summary['matched_episodes']}/{summary['total_episodes']} -> {args.out}")
 
 
 if __name__ == "__main__":

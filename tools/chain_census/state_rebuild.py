@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """
+DEPRECATED (r3: superseded by rh-engine record-all). Kept for reference only; not part of the pipeline.
+
 tools/chain_census/state_rebuild.py: Genesis replay state reconstruction and correctness gating.
 Conforms strictly to:
 - In-scope pool filtering:

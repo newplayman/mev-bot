@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import http.client
+import io
 import json
 import os
 import re
@@ -101,10 +102,39 @@ class RateLimiter:
             self.last_call = time.monotonic()
 
 
+class RpcStats:
+    """Thread-safe per-method RPC statistics. Every HTTP attempt (including retries) counts as a call."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.methods: Dict[str, Dict[str, float]] = {}
+        self.t_start = time.monotonic()
+
+    def record(self, method: str, retry: bool, error: bool, nbytes: int, secs: float) -> None:
+        with self._lock:
+            m = self.methods.setdefault(
+                method, {"calls": 0, "retries": 0, "errors": 0, "resp_bytes": 0, "secs": 0.0})
+            m["calls"] += 1
+            m["retries"] += 1 if retry else 0
+            m["errors"] += 1 if error else 0
+            m["resp_bytes"] += nbytes
+            m["secs"] += secs
+
+    def total_calls(self) -> int:
+        with self._lock:
+            return int(sum(m["calls"] for m in self.methods.values()))
+
+    def snapshot(self) -> Dict[str, Any]:
+        with self._lock:
+            return {k: dict(v) for k, v in self.methods.items()}
+
+
 class HttpRpcClient:
     """Standard HTTP JSON-RPC client without external library dependencies."""
 
-    def __init__(self, rpc_url: str, rate_limiter: Optional[RateLimiter] = None, timeout_sec: float = 30.0):
+    def __init__(self, rpc_url: str, rate_limiter: Optional[RateLimiter] = None, timeout_sec: float = 30.0,
+                 stats: Optional["RpcStats"] = None):
+        self.stats = stats if stats is not None else RpcStats()
         self.rpc_url = rpc_url
         self.rate_limiter = rate_limiter or RateLimiter(30.0)
         self.timeout_sec = timeout_sec
@@ -136,15 +166,20 @@ class HttpRpcClient:
                 data=payload,
                 headers={"Content-Type": "application/json", "User-Agent": "wt-census-collector/2.0"},
             )
+            t_req = time.monotonic()
+            nbytes = 0
+            failed = True
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout_sec) as resp:
                     resp_body = resp.read()
+                    nbytes = len(resp_body)
                     data = json.loads(resp_body.decode("utf-8"))
                     if "error" in data:
                         err_obj = data["error"]
                         err_str = json.dumps(err_obj) if isinstance(err_obj, dict) else str(err_obj)
                         # Range / limit errors are raised directly so caller can binary-split
                         raise RpcRangeOrLimitError(f"RPC error response: {err_str}")
+                    failed = False
                     return data
             except RpcRangeOrLimitError:
                 raise
@@ -156,7 +191,18 @@ class HttpRpcClient:
                 if attempt == max_retries - 1:
                     raise RuntimeError(f"Unexpected error RPC {method} after {max_retries} attempts: {e}") from e
                 time.sleep(0.5 * (2 ** attempt))
+            finally:
+                self.stats.record(method, attempt > 0, failed, nbytes, time.monotonic() - t_req)
         return {}
+
+
+class StopRequested(Exception):
+    """Raised inside a shard fetch when the stop-file appeared; carries logs fetched so far."""
+
+    def __init__(self, logs: List[Dict[str, Any]], covered_to: int):
+        super().__init__(f"stop requested; covered up to block {covered_to}")
+        self.logs = logs
+        self.covered_to = covered_to
 
 
 class RpcRangeOrLimitError(RuntimeError):
@@ -200,6 +246,7 @@ def fetch_logs_in_range(
     topics: Optional[List[Any]] = None,
     addresses: Optional[List[str]] = None,
     progress_callback: Optional[Callable[[int, int, int], None]] = None,
+    stop_check: Optional[Callable[[], bool]] = None,
 ) -> List[Dict[str, Any]]:
     """
     Fetches census logs from from_block to to_block inclusive.
@@ -245,6 +292,8 @@ def fetch_logs_in_range(
     all_logs: List[Dict[str, Any]] = []
     curr = from_block
     while curr <= to_block:
+        if stop_check is not None and stop_check():
+            raise StopRequested(all_logs, curr - 1)
         end = min(curr + batch_blocks - 1, to_block)
         chunk_logs = _fetch_chunk(curr, end)
         all_logs.extend(chunk_logs)
@@ -335,6 +384,8 @@ def collect_census_shards(
     addresses: Optional[List[str]] = None,
     verbose: bool = True,
     head_block: Optional[int] = None,
+    stop_file: Optional[Path] = None,
+    to_block_arg: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Collects logs broken down into shards of size shard_blocks.
@@ -357,6 +408,9 @@ def collect_census_shards(
 
     curr_shard_start = from_block
     shard_manifest: List[Dict[str, Any]] = []
+    status = "COMPLETE"
+    last_block = from_block - 1
+    stop_check = (lambda: Path(stop_file).exists()) if stop_file else None
 
     while curr_shard_start <= to_block:
         curr_shard_end = min(curr_shard_start + shard_blocks - 1, to_block)
@@ -390,19 +444,40 @@ def collect_census_shards(
                 "status": "CACHED",
             })
             curr_shard_start = curr_shard_end + 1
+            last_block = curr_shard_end
             continue
 
         if verbose:
             print(f"[FETCH] Starting shard {curr_shard_start}..{curr_shard_end} ({curr_shard_end - curr_shard_start + 1} blocks)...")
 
-        shard_logs = fetch_logs_in_range(
-            client=rpc_client,
-            from_block=curr_shard_start,
-            to_block=curr_shard_end,
-            batch_blocks=batch_blocks,
-            topics=topics,
-            addresses=addresses,
-        )
+        try:
+            shard_logs = fetch_logs_in_range(
+                client=rpc_client,
+                from_block=curr_shard_start,
+                to_block=curr_shard_end,
+                batch_blocks=batch_blocks,
+                topics=topics,
+                addresses=addresses,
+                stop_check=stop_check,
+            )
+        except StopRequested as sr:
+            status = "STOPPED"
+            if sr.covered_to >= curr_shard_start:
+                p_end = sr.covered_to
+                atomic_write_shard(
+                    out_dir=out_dir,
+                    shard_file=out_dir / f"logs_{curr_shard_start}_{p_end}.jsonl.gz",
+                    done_file=out_dir / f"logs_{curr_shard_start}_{p_end}.done",
+                    logs=sr.logs, from_block=curr_shard_start, to_block=p_end,
+                )
+                total_logs_collected += len(sr.logs)
+                last_block = p_end
+                shard_manifest.append({
+                    "from_block": curr_shard_start, "to_block": p_end,
+                    "file": str(out_dir / f"logs_{curr_shard_start}_{p_end}.jsonl.gz"),
+                    "log_count": len(sr.logs), "status": "PARTIAL_STOPPED",
+                })
+            break
 
         atomic_write_shard(
             out_dir=out_dir,
@@ -427,11 +502,15 @@ def collect_census_shards(
             print(f"[DONE] Shard {curr_shard_start}..{curr_shard_end}: saved {len(shard_logs)} logs to {shard_file.name}")
 
         curr_shard_start = curr_shard_end + 1
+        last_block = curr_shard_end
 
     summary = {
+        "status": status,
+        "last_block": last_block,
+        "to_block_arg": to_block_arg if to_block_arg is not None else str(to_block),
         "from_block": from_block,
         "to_block": to_block,
-        "total_blocks": to_block - from_block + 1,
+        "total_blocks": last_block - from_block + 1 if status == "STOPPED" else to_block - from_block + 1,
         "total_shards": total_shards,
         "completed_shards": completed_shards,
         "skipped_shards": skipped_shards,
@@ -607,72 +686,180 @@ def take_onchain_snapshot(
     return snapshot
 
 
-def parse_args():
-    parser = argparse.ArgumentParser(description="Full-chain census log collector & snapshot taker")
+SWAP_TOPICS_FOR_TXMETA = {TOPIC_V2_SWAP.lower(), TOPIC_V3_SWAP.lower(), TOPIC_PANCAKE_V3_SWAP.lower(),
+                          TOPIC_V4_SWAP.lower()}
+
+
+def find_multi_swap_txs(shards_dir: Path) -> List[str]:
+    """Tx hashes having >= 2 Swap logs in the collected shards (cyclic-arbitrage candidates)."""
+    from tools.chain_census.universe import iter_logs_from_shards
+    counts: Dict[str, int] = {}
+    for log in iter_logs_from_shards(shards_dir):
+        topics = log.get("topics") or []
+        if topics and topics[0].lower() in SWAP_TOPICS_FOR_TXMETA:
+            h = (log.get("transactionHash") or "").lower()
+            if h:
+                counts[h] = counts.get(h, 0) + 1
+    return sorted(h for h, c in counts.items() if c >= 2)
+
+
+def _hex_int(v: Any) -> Optional[int]:
+    if v is None:
+        return None
+    try:
+        return int(v, 16) if isinstance(v, str) else int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def build_txmeta_record(tx_hash: str, tx: Optional[Dict[str, Any]], rc: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    if not tx or not rc:
+        return {"hash": tx_hash, "error": "TX_OR_RECEIPT_NOT_FOUND"}
+    return {
+        "hash": tx_hash,
+        "from": (tx.get("from") or "").lower(),
+        "to": (tx.get("to") or "").lower() or None,
+        "nonce": _hex_int(tx.get("nonce")),
+        "gasPrice": _hex_int(tx.get("gasPrice")),
+        "maxFeePerGas": _hex_int(tx.get("maxFeePerGas")),
+        "maxPriorityFeePerGas": _hex_int(tx.get("maxPriorityFeePerGas")),
+        "gasUsed": _hex_int(rc.get("gasUsed")),
+        "effectiveGasPrice": _hex_int(rc.get("effectiveGasPrice")),
+        "transactionIndex": _hex_int(rc.get("transactionIndex")),
+        "blockNumber": _hex_int(rc.get("blockNumber")),
+        "status": _hex_int(rc.get("status")),
+    }
+
+
+def collect_txmeta(rpc_client: Any, shards_dir: Path, out_file: Path, flush_every: int = 200,
+                   stop_file: Optional[Path] = None) -> Dict[str, Any]:
+    """Fetches eth_getTransactionByHash + eth_getTransactionReceipt for multi-swap txs.
+    Resumable: hashes already present in out_file are skipped; out_file is rewritten atomically."""
+    out_file = Path(out_file)
+    done: Dict[str, Dict[str, Any]] = {}
+    if out_file.exists():
+        with gzip.open(out_file, "rt", encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    r = json.loads(line)
+                    done[r["hash"]] = r
+    hashes = find_multi_swap_txs(shards_dir)
+    todo = [h for h in hashes if h not in done]
+
+    def flush() -> None:
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out_file.parent / f".tmp_{out_file.name}_{os.getpid()}"
+        with gzip.open(tmp, "wt", encoding="utf-8") as g:
+            for h in sorted(done):
+                g.write(json.dumps(done[h]) + "\n")
+        tmp.replace(out_file)
+
+    fetched = 0
+    stopped = False
+    for h in todo:
+        if stop_file and Path(stop_file).exists():
+            stopped = True
+            break
+        tx = rpc_client.call("eth_getTransactionByHash", [h]).get("result")
+        rc = rpc_client.call("eth_getTransactionReceipt", [h]).get("result")
+        done[h] = build_txmeta_record(h, tx, rc)
+        fetched += 1
+        if fetched % flush_every == 0:
+            flush()
+    flush()
+    return {"candidates": len(hashes), "already_done": len(hashes) - len(todo), "fetched": fetched,
+            "stopped": stopped, "out": str(out_file)}
+
+
+def write_stats(out_dir: Path, stats: RpcStats, wall_s: float, summary: Dict[str, Any]) -> Dict[str, Any]:
+    out_dir = Path(out_dir)
+    gz_bytes = sum(f.stat().st_size for f in out_dir.glob("logs_*.jsonl.gz"))
+    calls = stats.total_calls()
+    res = {
+        "wall_time_s": round(wall_s, 3),
+        "blocks": summary.get("total_blocks"),
+        "logs": summary.get("total_logs"),
+        "gz_bytes_total": gz_bytes,
+        "rpc_calls_total": calls,
+        "actual_rps": round(calls / wall_s, 3) if wall_s > 0 else None,
+        "by_method": stats.snapshot(),
+    }
+    with open(out_dir / "stats.json", "w", encoding="utf-8") as f:
+        json.dump(res, f, indent=2, sort_keys=True)
+    return res
+
+
+def _to_block_arg(v: str) -> str:
+    if v == "head":
+        return v
+    int(v)
+    return v
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description="Full-chain census log collector, tx metadata fetcher, gate wrapper")
     subparsers = parser.add_subparsers(dest="subcommand")
 
-    # collect subcommand (default if no subcommand given)
     p_collect = subparsers.add_parser("collect", help="Collect logs into compressed shards")
     p_collect.add_argument("--rpc", type=str, default="http://172.31.19.150:8547", help="Read-only JSON-RPC endpoint")
     p_collect.add_argument("--from-block", type=int, required=True, help="Start block number (inclusive)")
-    p_collect.add_argument("--to-block", type=int, required=True, help="End block number (inclusive)")
+    p_collect.add_argument("--to-block", type=_to_block_arg, required=True, help="End block (inclusive) or 'head'")
     p_collect.add_argument("--out", type=Path, default=Path("data/census"), help="Output directory for shards")
     p_collect.add_argument("--batch-blocks", type=int, default=50, help="Blocks per eth_getLogs call")
     p_collect.add_argument("--shard-blocks", type=int, default=1000, help="Blocks per compressed shard")
     p_collect.add_argument("--max-rps", type=float, default=30.0, help="Maximum JSON-RPC requests per second")
+    p_collect.add_argument("--stop-file", type=Path, default=None, help="If this file exists, finish and exit with code 3")
 
-    # snapshot subcommand
-    p_snap = subparsers.add_parser("snapshot", help="Take on-chain pool snapshot at block B")
-    p_snap.add_argument("--rpc", type=str, default="http://172.31.19.150:8547", help="Read-only JSON-RPC endpoint")
-    p_snap.add_argument("--block", type=int, required=True, help="Snapshot block number B")
-    p_snap.add_argument("--pools", type=Path, required=True, help="Path to universe/pools JSON file")
-    p_snap.add_argument("--out", type=Path, default=Path("data/snapshot_gate.json"), help="Output snapshot JSON")
-    p_snap.add_argument("--max-rps", type=float, default=30.0, help="Maximum JSON-RPC requests per second")
+    p_tx = subparsers.add_parser("txmeta", help="Fetch tx+receipt metadata of multi-swap txs")
+    p_tx.add_argument("--rpc", type=str, default="http://172.31.19.150:8547")
+    p_tx.add_argument("--shards-dir", type=Path, required=True)
+    p_tx.add_argument("--out", type=Path, required=True, help="txmeta jsonl.gz (resumable)")
+    p_tx.add_argument("--max-rps", type=float, default=30.0)
+    p_tx.add_argument("--stop-file", type=Path, default=None)
 
-    return parser.parse_args()
+    p_snap = subparsers.add_parser("snapshot", help="Run the end-state gate (alias of tools.chain_census.gate)")
+    p_snap.add_argument("--rpc", type=str, default="http://172.31.19.150:8547")
+    p_snap.add_argument("--final-state", type=Path, required=True, help="engine final_state.json.gz")
+    p_snap.add_argument("--out", type=Path, default=Path("gate_result.json"))
+    p_snap.add_argument("--max-rps", type=float, default=30.0)
+
+    return parser.parse_args(argv)
 
 
-def main():
-    args = parse_args()
+def main(argv=None):
+    args = parse_args(argv)
     set_low_process_priority(19)
+    subcmd = getattr(args, "subcommand", None)
+    if subcmd is None:
+        print("usage: collect {collect,txmeta,snapshot} ...", file=sys.stderr)
+        return 2
 
-    subcmd = getattr(args, "subcommand", None) or "collect"
+    if subcmd == "snapshot":
+        from tools.chain_census import gate
+        return gate.main(["--rpc", args.rpc, "--final-state", str(args.final_state),
+                          "--out", str(args.out), "--max-rps", str(args.max_rps)])
 
-    if subcmd == "collect":
-        rate_limiter = RateLimiter(max_rps=args.max_rps)
-        client = HttpRpcClient(rpc_url=args.rpc, rate_limiter=rate_limiter)
-        head_block = None
-        try:
-            head_res = client.call("eth_blockNumber", [])
-            head_block = int(head_res["result"], 16)
-        except Exception:
-            pass
+    stats = RpcStats()
+    client = HttpRpcClient(rpc_url=args.rpc, rate_limiter=RateLimiter(max_rps=args.max_rps), stats=stats)
 
-        summary = collect_census_shards(
-            rpc_client=client,
-            from_block=args.from_block,
-            to_block=args.to_block,
-            out_dir=args.out,
-            batch_blocks=args.batch_blocks,
-            shard_blocks=args.shard_blocks,
-            head_block=head_block,
-        )
-        print(f"Collection complete: {summary['total_logs']} logs across {summary['total_blocks']} blocks.")
+    if subcmd == "txmeta":
+        res = collect_txmeta(client, args.shards_dir, args.out, stop_file=args.stop_file)
+        print(json.dumps(res))
+        return 3 if res["stopped"] else 0
 
-    elif subcmd == "snapshot":
-        rate_limiter = RateLimiter(max_rps=args.max_rps)
-        client = HttpRpcClient(rpc_url=args.rpc, rate_limiter=rate_limiter)
-        with open(args.pools, "r", encoding="utf-8") as f:
-            pools_data = json.load(f)
-        pools_meta = pools_data.get("pools", pools_data)
-        snap = take_onchain_snapshot(
-            rpc_client=client,
-            pools_meta=pools_meta,
-            block_number=args.block,
-            out_file=args.out,
-        )
-        print(f"Snapshot taken at block {args.block} for {len(snap['pools'])} pools saved to {args.out}.")
+    t0 = time.monotonic()
+    head_res = client.call("eth_blockNumber", [])
+    head_block = int(head_res["result"], 16)
+    to_block = head_block if args.to_block == "head" else int(args.to_block)
+    summary = collect_census_shards(
+        rpc_client=client, from_block=args.from_block, to_block=to_block, out_dir=args.out,
+        batch_blocks=args.batch_blocks, shard_blocks=args.shard_blocks, head_block=head_block,
+        stop_file=args.stop_file, to_block_arg=args.to_block,
+    )
+    write_stats(args.out, stats, time.monotonic() - t0, summary)
+    print(f"Collection {summary['status']}: {summary['total_logs']} logs across {summary['total_blocks']} blocks.")
+    return 3 if summary["status"] == "STOPPED" else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

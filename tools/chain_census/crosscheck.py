@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """
+DEPRECATED (r3: superseded by rh-engine record-all). Kept for reference only; not part of the pipeline.
+
 tools/chain_census/crosscheck.py: Cross-check census replayed state and quotes against live shadow_orders.jsonl.
 Conforms strictly to r2 specifications:
 - Input: shadow_orders.jsonl from live run directory (or explicit path).

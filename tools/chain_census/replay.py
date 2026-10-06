@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """
+DEPRECATED (r3: superseded by rh-engine record-all). Kept for reference only; not part of the pipeline.
+
 tools/chain_census/replay.py: Block-by-block event replay & cyclic arbitrage opportunity quantification.
 Conforms strictly to r2 specifications:
 - Authentic two-leg quoting via local_quote_two_leg + search_optimal_size (identical to live engine).
