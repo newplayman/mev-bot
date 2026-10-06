@@ -345,20 +345,49 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print,
     return episodes, cov
 
 
+def load_episodes(decisions: Path, shards_dir: Optional[Path], warn=print):
+    """The ONE place episodes are built for both the episodes CLI and report.py (they must agree).
+    Returns (episodes, cov, flags, shard_ranges, gaps)."""
+    flags: List[str] = []
+    lookup = None
+    ranges: List[Tuple[int, int]] = []
+    if shards_dir:
+        idx, ranges = build_topic_index(Path(shards_dir))
+        lookup = lambda b, li: idx.get((b, li))
+    else:
+        flags.append("SHARDS_NOT_GIVEN")
+        warn("WARNING: no --shards-dir: logs cannot be joined to topics; every applied log counts as touching "
+             "(liquidity/fee logs may close episodes falsely)")
+    eps, cov = build_episodes(iter_decisions(decisions), warn=warn, topic_lookup=lookup)
+    gaps = coverage_gaps(ranges, cov["from_block"], cov["to_block"]) if shards_dir else []
+    if gaps:
+        flags.append("SHARDS_COVERAGE_GAP")
+    return eps, cov, flags, ranges, gaps
+
+
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description="Build episodes from engine record-all decisions")
     p.add_argument("--decisions", type=Path, required=True)
+    p.add_argument("--shards-dir", type=Path, default=None, help="window log shards (topic0 join; required unless --no-touch-filter)")
+    p.add_argument("--no-touch-filter", action="store_true",
+                   help="run without shards: every applied log counts as touching (output flagged SHARDS_NOT_GIVEN)")
     p.add_argument("--out", type=Path, required=True, help="episodes JSON")
     return p.parse_args(argv)
 
 
 def main(argv=None) -> int:
     a = parse_args(argv)
-    eps, cov = build_episodes(iter_decisions(a.decisions))
+    if a.shards_dir is None and not a.no_touch_filter:
+        print("REFUSED: --shards-dir is required (Mint/Burn/Fee logs must not close episodes); "
+              "pass --no-touch-filter to accept the unfiltered, flagged output", file=sys.stderr)
+        return 2
+    eps, cov, flags, _ranges, gaps = load_episodes(a.decisions, a.shards_dir)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as f:
-        json.dump({"episodes": eps, "window_end_block": cov["to_block"], "from_block": cov["from_block"]}, f)
-    print(f"episodes={len(eps)} -> {a.out}")
+        json.dump({"episodes": eps, "window_end_block": cov["to_block"], "from_block": cov["from_block"],
+                   "flags": flags, "touch_filter": a.shards_dir is not None, "shards_gaps": gaps,
+                   "join_misses": cov["join_misses"]}, f)
+    print(f"episodes={len(eps)} flags={flags} -> {a.out}")
     return 0
 
 

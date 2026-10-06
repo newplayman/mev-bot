@@ -385,3 +385,32 @@ def test_txmeta_cli_has_cap_and_meta_flags():
     assert a.max_txs == 20000
     a = C.parse_args(["txmeta", "--shards-dir", "s", "--out", "o", "--max-txs", "5", "--watchlist", "w.json"])
     assert a.max_txs == 5 and str(a.watchlist) == "w.json"
+
+
+def test_window_end_block_defaults_from_episodes_json(tmp_path):
+    # RIGHT_CENSORED episode (close_block None) opened at 100; incumbent at 109; window_end_block=110 in episodes.json
+    shards = tmp_path / "s"
+    shards.mkdir()
+    logs = [v2_swap("0xarb", 1, PA, 1_000_000, 0, 0, 500, block=109, tx_idx=4),
+            v3_swap("0xarb", 2, PB, -1_500_000, 500, block=109, tx_idx=4)]
+    with _gz.open(shards / "logs_100_199.jsonl.gz", "wt") as f:
+        for l in logs:
+            f.write(_json.dumps(l) + "\n")
+    epf = tmp_path / "ep.json"
+    e = {"episode_id": "e1", "pool_cheap": PA, "pool_expensive": PB, "open_block": 100, "close_block": None,
+         "status": "RIGHT_CENSORED", "asset_token": Y}
+    epf.write_text(_json.dumps({"episodes": [e], "window_end_block": 110, "flags": []}))
+    wl = tmp_path / "wl.json"
+    wl.write_text(_json.dumps({"pools": {PA: {"token0": X, "token1": Y}, PB: {"token0": X, "token1": Y}}}))
+    out = tmp_path / "o.json"
+    A.main(["--episodes", str(epf), "--shards-dir", str(shards), "--watchlist", str(wl), "--out", str(out)])
+    r = _json.loads(out.read_text())
+    assert r["summary"]["window_end_block_used"] == 110 and r["episodes"][0]["taken_by_incumbent"] is True
+    assert r["summary"]["coverage"]["decoded"] == 2 and r["summary"]["flags"] == []
+    # explicit flag overrides; and an unfiltered episodes.json is flagged
+    A.main(["--episodes", str(epf), "--shards-dir", str(shards), "--watchlist", str(wl), "--window-end-block", "105", "--out", str(out)])
+    r = _json.loads(out.read_text())
+    assert r["episodes"][0]["taken_by_incumbent"] is False and r["summary"]["window_end_block_used"] == 105
+    epf.write_text(_json.dumps({"episodes": [e], "window_end_block": 110, "flags": ["SHARDS_NOT_GIVEN"], "touch_filter": False}))
+    A.main(["--episodes", str(epf), "--shards-dir", str(shards), "--watchlist", str(wl), "--out", str(out)])
+    assert "EPISODES_UNFILTERED" in _json.loads(out.read_text())["summary"]["flags"]

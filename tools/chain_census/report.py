@@ -26,7 +26,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.chain_census.episodes import (  # noqa: E402
-    LIVE_PATH_WINDOW_MISSING, WINDOW_CAUSES, build_episodes, build_topic_index, coverage_gaps, iter_decisions, parse_float)
+    LIVE_PATH_WINDOW_MISSING, WINDOW_CAUSES, build_episodes, build_topic_index, coverage_gaps, iter_decisions,
+    load_episodes, parse_float)
 
 DEGENERATE_N = 20
 SECONDS_PER_BLOCK_ESTIMATE = 0.1
@@ -407,6 +408,7 @@ def attribution_section(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]
     if attr is None:
         return {"available": False}
     by_id = {e.get("episode_id"): e for e in attr.get("episodes", [])}
+    id_mismatch = sum(1 for e in eps if e.get("episode_id") not in by_id)
     taken = [by_id[e["episode_id"]] for e in eps if by_id.get(e["episode_id"], {}).get("taken_by_incumbent")]
     lags = [t["lag_blocks"] for t in taken if t.get("lag_blocks") is not None]
     idxs = [t["tx_index"] for t in taken if t.get("tx_index") is not None]
@@ -429,7 +431,8 @@ def attribution_section(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]
         "incumbent_gross_profit_usd_sum": profit_usd, "incumbent_gross_profit_usd_null_count": null_usd,
         "incumbent_gross_profit_raw_by_token": dict(raw_by_token),
         "top10_incumbent_to": [{"to": k, "count": v} for k, v in to_cnt.most_common(10)],
-        "flags": list((attr.get("summary") or {}).get("flags") or []),
+        "flags": list((attr.get("summary") or {}).get("flags") or []) + (["EPISODE_ID_MISMATCH"] if id_mismatch else []),
+        "episode_id_mismatch": id_mismatch,
         "coverage": (attr.get("summary") or {}).get("coverage"),
         "same_block_later_tx_episodes": sum(1 for t in (by_id[e["episode_id"]] for e in eps if e.get("episode_id") in by_id)
                                             if (t.get("same_block_later_tx") or 0) > 0),
@@ -458,22 +461,17 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
                  whitelist: Optional[set] = None, registry_path: Optional[Path] = None,
                  watchlist: Optional[Dict[str, Any]] = None, live_min_pool_usd_volume: float = 1000.0,
                  pool_verdicts: Optional[Dict[str, str]] = None, shards_dir: Optional[Path] = None) -> Dict[str, Any]:
-    flags: List[str] = []
-    lookup = None
-    shard_ranges: List[Tuple[int, int]] = []
-    if shards_dir:
-        idx, shard_ranges = build_topic_index(Path(shards_dir))
-        lookup = lambda b, li: idx.get((b, li))
-    else:
-        flags.append("SHARDS_NOT_GIVEN")
-        warn("WARNING: no --shards-dir: logs cannot be joined to topics; every applied log counts as touching "
-             "(liquidity/fee logs may close episodes falsely)")
-    if attr and "ATTRIBUTION_LOW_COVERAGE" in ((attr.get("summary") or {}).get("flags") or []):
+    attr_flags = list(((attr or {}).get("summary") or {}).get("flags") or [])
+    eps, cov, flags, shard_ranges, gaps = load_episodes(decisions, shards_dir, warn=warn)
+    if "ATTRIBUTION_LOW_COVERAGE" in attr_flags:
         flags.append("ATTRIBUTION_LOW_COVERAGE")
-    eps, cov = build_episodes(iter_decisions(decisions), warn=warn, topic_lookup=lookup)
-    gaps = coverage_gaps(shard_ranges, cov["from_block"], cov["to_block"]) if shards_dir else []
-    if gaps:
-        flags.append("SHARDS_COVERAGE_GAP")
+    if "EPISODES_UNFILTERED" in attr_flags:
+        flags.append("EPISODES_UNFILTERED")
+    if gate:
+        unhealthy = [v for v, g in (gate.get("venues") or {}).items()
+                     if g.get("total") and g.get("rate", 1.0) < 0.99]
+        if unhealthy:
+            flags.append("VENUE_UNHEALTHY")      # health indicator only: exclusion is per-episode, unchanged
     annotate_episodes(eps, whitelist)
     annotate_volume(eps, watchlist, live_min_pool_usd_volume)
     annotate_tick_spans(eps, gate, venues)
@@ -486,6 +484,9 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
     verified_eps = [e for e in gate_pass if not e["tick_flag"]]
     hook_excl = [e for e in verified_eps if e.get("hook_unmodeled")]
     included = [e for e in verified_eps if not e.get("hook_unmodeled")]
+    attr_sec = attribution_section(included, attr)
+    if attr_sec.get("episode_id_mismatch"):
+        flags.append("EPISODE_ID_MISMATCH")
     groups: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for e in included:
         groups[_combo(e, venues)].append(e)
@@ -530,7 +531,7 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         "by_venue_combo": {k: episode_metrics(v) for k, v in sorted(groups.items())},
         "by_hook_unmodeled": {k: episode_metrics(v) for k, v in hook.items()},
         "funnel": funnel(included, cov["gate_signals"]),
-        "attribution": attribution_section(included, attr),
+        "attribution": attr_sec,
         "coverage": {
             "log_lines": lines, "unknown_pool_lines": unknown_pool,
             "unknown_pool_ratio": (unknown_pool / lines) if lines else None,
@@ -560,6 +561,10 @@ def render_md(r: Dict[str, Any]) -> str:
          "", "## 总判（已通过闸门的 episode）", o["conclusion"],
          f"- 因池未通过 gate 逐池验证排除: {r['episodes_excluded_state_unverified']} / {r['episodes_total']}，按原因 {r['episodes_excluded_by_reason']}；"
          f"hook_unmodeled 剔除单列: {r['hook_unmodeled_excluded']['n_episodes']} 个",
+         *(["- **警告：未提供 --shards-dir，日志无法联结 topic，Mint/Burn/Fee 等日志可能把 episode 假关闭；"
+            "episode 时长/≤1块占比/对手匹配结论不可靠，仅供调试。**"] if "SHARDS_NOT_GIVEN" in r["report_flags"] else []),
+         *(["- **警告：VENUE_UNHEALTHY——至少一个 venue 的 gate 通过率 <0.99（仅健康指标，排除按 episode 逐池进行）。**"]
+           if "VENUE_UNHEALTHY" in r["report_flags"] else []),
          f"- 报告标记: {r['report_flags']}；shards 覆盖缺口: {r['shards_coverage']['gaps']}；日志联结失败 {r['shards_coverage']['join_misses']}；非触及日志(Mint/Burn/Fee 等)忽略 {r['shards_coverage']['ignored_non_touch_lines']}；decisions 缺 block 字段行 {r['schema_missing_block_lines']}",
          f"- 被排除组（STATE_UNVERIFIED，仅供参考，不入总判）: {r['excluded_unverified_metrics']['conclusion']}",
          f"- tick 跨度: 检查 {r['tick_span']['episodes_checked']} 个；TICKS_BEYOND_SAMPLE {r['tick_span']['ticks_beyond_sample']['count']} 个"

@@ -525,6 +525,8 @@ def main(argv=None):
     matched, summary = match_incumbents(episodes, incumbents, load_txmeta(args.txmeta), window_end)
     summary.update(coverage_summary(stats, args.min_coverage))
     summary["window_end_block_used"] = window_end
+    if isinstance(ep_data, dict) and ("SHARDS_NOT_GIVEN" in (ep_data.get("flags") or []) or ep_data.get("touch_filter") is False):
+        summary["flags"] = list(summary.get("flags") or []) + ["EPISODES_UNFILTERED"]
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump({"summary": summary, "episodes": matched,

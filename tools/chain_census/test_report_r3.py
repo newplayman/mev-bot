@@ -757,3 +757,116 @@ def test_no_extrapolation_statement_present_in_json_and_md(tmp_path):
     rep = R.build_report(d, None, None, {})
     assert "未外推" in rep["no_extrapolation"] and "24" in rep["no_extrapolation"]
     assert rep["no_extrapolation"] in R.render_md(rep)
+
+
+# ---------------- r3f ----------------
+def f1_scenario(tmp_path):
+    """review F1: same pool pair positive@10, Mint@11, positive@12, Swap@13 (no positive signal)."""
+    d = tmp_path / "d.jsonl.gz"
+    write_dec(d, [rec(10, C, [pos(net=1.0)], li=0), rec(11, E_, li=0), rec(12, C, [pos(net=2.0)], li=0), rec(13, E_, li=0)])
+    sh = tmp_path / "sh"
+    sh.mkdir()
+    write_shard(sh, 10, 13, [lg(10, 0, T_SWAP), lg(11, 0, T_MINT), lg(12, 0, T_SWAP), lg(13, 0, T_SWAP)])
+    return d, sh
+
+
+def test_episodes_cli_and_report_produce_identical_episodes(tmp_path):
+    d, sh = f1_scenario(tmp_path)
+    out = tmp_path / "eps.json"
+    assert EP.main(["--decisions", str(d), "--shards-dir", str(sh), "--out", str(out)]) == 0
+    cli = json.loads(out.read_text())
+    rep = R.build_report(d, {"status": "OK"}, None, V2ALL, pool_verdicts={C: "VERIFIED", E_: "VERIFIED"}, shards_dir=sh)
+    assert len(cli["episodes"]) == 1 and cli["touch_filter"] is True and cli["flags"] == []
+    cli_e, rep_e = cli["episodes"][0], rep["_episodes"][0]
+    for k in ("episode_id", "open_block", "close_block", "status", "duration_blocks", "positive_blocks", "peak_net_usd"):
+        assert cli_e[k] == rep_e[k], k
+    assert (cli_e["open_block"], cli_e["close_block"], cli_e["positive_blocks"]) == (10, 13, 2)   # Mint@11 did not close
+    assert cli["window_end_block"] == 13
+
+
+def test_episodes_cli_refuses_without_shards_unless_flagged(tmp_path, capsys):
+    d, sh = f1_scenario(tmp_path)
+    out = tmp_path / "eps.json"
+    assert EP.main(["--decisions", str(d), "--out", str(out)]) == 2 and not out.exists()
+    assert EP.main(["--decisions", str(d), "--no-touch-filter", "--out", str(out)]) == 0
+    j = json.loads(out.read_text())
+    assert j["touch_filter"] is False and "SHARDS_NOT_GIVEN" in j["flags"]
+    assert j["episodes"][0]["close_block"] == 11 and len(j["episodes"]) == 2         # the old false close, flagged
+
+
+def test_episode_id_mismatch_reported_not_silently_not_eaten(tmp_path):
+    d, sh = f1_scenario(tmp_path)
+    attr = {"summary": {}, "episodes": [{"episode_id": "stale|id|1", "taken_by_incumbent": True, "lag_blocks": 1, "tx_index": 0}]}
+    rep = R.build_report(d, {"status": "OK"}, attr, V2ALL, pool_verdicts={C: "VERIFIED", E_: "VERIFIED"}, shards_dir=sh)
+    assert rep["attribution"]["episode_id_mismatch"] == 1 and "EPISODE_ID_MISMATCH" in rep["report_flags"]
+    assert "EPISODE_ID_MISMATCH" in rep["attribution"]["flags"]
+    eid = rep["_episodes"][0]["episode_id"]
+    attr_ok = {"summary": {}, "episodes": [{"episode_id": eid, "taken_by_incumbent": False}]}
+    rep = R.build_report(d, {"status": "OK"}, attr_ok, V2ALL, pool_verdicts={C: "VERIFIED", E_: "VERIFIED"}, shards_dir=sh)
+    assert rep["attribution"]["episode_id_mismatch"] == 0 and "EPISODE_ID_MISMATCH" not in rep["report_flags"]
+
+
+def test_venue_unhealthy_flag_is_health_only_and_shards_warning(tmp_path):
+    d, sh = f1_scenario(tmp_path)
+    gate = {"status": "OK", "venues": {"v2": {"status": "STATE_UNVERIFIED", "rate": 0.7, "total": 10, "verified": 7},
+                                       "v3": {"status": "NO_POOLS", "rate": 0.0, "total": 0}}}
+    vd = {C: "VERIFIED", E_: "VERIFIED"}
+    rep = R.build_report(d, gate, None, V2ALL, pool_verdicts=vd, shards_dir=sh)
+    assert "VENUE_UNHEALTHY" in rep["report_flags"]
+    assert rep["episodes_included"] == 1 and rep["episodes_excluded_state_unverified"] == 0     # N24: no venue-level exclusion
+    ok = R.build_report(d, {"status": "OK", "venues": {"v2": {"rate": 0.99, "total": 100}}}, None, V2ALL, pool_verdicts=vd, shards_dir=sh)
+    assert "VENUE_UNHEALTHY" not in ok["report_flags"]                                           # 0.99 is healthy
+    md = R.render_md(R.build_report(d, gate, None, V2ALL, pool_verdicts=vd))                      # no shards
+    assert "SHARDS_NOT_GIVEN" in md and "警告：未提供 --shards-dir" in md and "VENUE_UNHEALTHY" in md
+    assert "警告：未提供 --shards-dir" not in R.render_md(rep)
+
+
+def test_700_state_300_no_state_report_level_regression(tmp_path):
+    """review N24: engine state exists for 700 pools only; episodes among verified pools must survive."""
+    d = tmp_path / "d.jsonl.gz"
+    write_dec(d, [rec(10, C, [sig(cheap=C, exp=E_, net=1.0), sig(cheap=C, exp=P1_, net=2.0)])])
+    vd = {C: "VERIFIED", E_: "VERIFIED", P1_: "NO_ENGINE_STATE"}
+    gate = {"status": "OK", "venues": {"v2": {"status": "STATE_UNVERIFIED", "rate": 0.7, "total": 1000, "verified": 700}}}
+    rep = R.build_report(d, gate, None, V2ALL, pool_verdicts=vd, shards_dir=None, warn=lambda m: None)
+    assert rep["episodes_included"] == 1 and rep["episodes_excluded_by_reason"] == {"NO_ENGINE_STATE": 1}
+
+
+# --- review mutants P1 / P3 / P4 / P11 / P13 / P15 / P19 ---
+def test_touch_topics_include_all_price_changing_swaps_and_sync():
+    for t in (COL.TOPIC_V2_SYNC, COL.TOPIC_V2_SWAP, COL.TOPIC_V3_SWAP, COL.TOPIC_PANCAKE_V3_SWAP, COL.TOPIC_V4_SWAP):
+        assert t in EP.TOUCH_TOPICS, t
+    for t in (COL.TOPIC_V3_MINT, COL.TOPIC_V3_BURN, COL.TOPIC_V4_MODIFY_LIQUIDITY, COL.TOPIC_V4_INITIALIZE):
+        assert t not in EP.TOUCH_TOPICS, t
+    for t in (COL.TOPIC_V4_SWAP, COL.TOPIC_PANCAKE_V3_SWAP, COL.TOPIC_V2_SWAP):          # behaviourally closes
+        eps, _ = build_episodes([rec(10, C, [pos()], li=0), rec(11, E_, li=0)], topic_lookup=lookup_of({(10, 0): COL.TOPIC_V3_SWAP, (11, 0): t}))
+        assert eps[0]["close_block"] == 11, t
+
+
+def test_shard_topics_lowercased_and_plain_jsonl_ranges_counted(tmp_path):
+    upper = "0x" + T_SWAP[2:].upper()
+    (tmp_path / "logs_100_199.jsonl").write_text(json.dumps(lg(100, 0, upper)) + "\n")      # plain jsonl, upper-case topic
+    idx, ranges = EP.build_topic_index(tmp_path)
+    assert idx[(100, 0)] == T_SWAP and idx[(100, 0)] in EP.TOUCH_TOPICS
+    assert ranges == [(100, 199)] and EP.coverage_gaps(ranges, 100, 199) == []
+
+
+def test_gate_pools_verdict_keys_lowercased(tmp_path):
+    with gzip.open(tmp_path / "gate_pools.jsonl.gz", "wt") as f:
+        f.write(json.dumps({"pool": "0xABCDEF", "verdict": "VERIFIED"}) + "\n")
+    assert R.load_pool_verdicts(tmp_path / "gate_pools.jsonl.gz") == {"0xabcdef": "VERIFIED"}
+    assert R.load_pool_verdicts(tmp_path / "nope.gz") is None
+
+
+def test_open_tx_index_is_first_positive_log_of_the_open_block():
+    recs = [rec(10, C, [pos(net=1.0)], li=0, tx_index=3), rec(10, E_, [pos(net=9.0)], li=1, tx_index=9)]
+    eps, _ = build_episodes(recs)
+    assert len(eps) == 1 and eps[0]["open_tx_index"] == 3 and eps[0]["peak_net_usd"] == 9.0
+
+
+def test_attribution_low_coverage_flag_propagates_to_report(tmp_path):
+    d, sh = f1_scenario(tmp_path)
+    attr = {"summary": {"flags": ["ATTRIBUTION_LOW_COVERAGE"]}, "episodes": []}
+    rep = R.build_report(d, {"status": "OK"}, attr, V2ALL, pool_verdicts={C: "VERIFIED", E_: "VERIFIED"}, shards_dir=sh)
+    assert "ATTRIBUTION_LOW_COVERAGE" in rep["report_flags"]
+    attr2 = {"summary": {"flags": ["EPISODES_UNFILTERED"]}, "episodes": []}
+    assert "EPISODES_UNFILTERED" in R.build_report(d, {"status": "OK"}, attr2, V2ALL, shards_dir=sh)["report_flags"]
