@@ -521,7 +521,7 @@ class HotpathBridge:
             if mode != "live":
                 return False, "RUST_MODE_NOT_LIVE"
         ver = self.rust_hello.get("version")
-        if ver is not None and str(ver).strip() != "0.3":
+        if ver is None or str(ver).strip() != "0.3":
             return False, "UNSUPPORTED_VERSION"
         return True, "OK"
 
@@ -883,10 +883,26 @@ class HotpathBridge:
             self.executor_address = str(executor).lower()
             self.settle_ledger.executor_address = str(executor).lower()
         version = msg.get("version")
-        if version is None:
-            self.log_event("HELLO_MISSING_VERSION_WARNING", reason="VERSION_MISSING_DEFAULT_V03")
-        elif str(version).strip() != "0.3":
-            self.log_event("HELLO_UNSUPPORTED_VERSION", version=version)
+        if version is None or str(version).strip() != "0.3":
+            self.log_event("ALERT", alert="HELLO_REJECTED_VERSION", version=version)
+            self.log_event(
+                "HELLO_RECEIVED",
+                instance_id=msg.get("instance_id"),
+                version=version,
+                mode=msg.get("mode"),
+                state_flock_held=msg.get("state_flock_held"),
+                armed=msg.get("armed"),
+            )
+            self.halt("HELLO_UNSUPPORTED_VERSION")
+            return
+
+        # Check extensions (ext is incremental)
+        ext = msg.get("ext", [])
+        if isinstance(ext, list):
+            for e in ext:
+                if e != "unacked_outcomes":
+                    self.log_event("HELLO_UNKNOWN_EXT", ext=e)
+
         self.log_event(
             "HELLO_RECEIVED",
             instance_id=msg.get("instance_id"),
@@ -894,6 +910,7 @@ class HotpathBridge:
             mode=msg.get("mode"),
             state_flock_held=msg.get("state_flock_held"),
             armed=msg.get("armed"),
+            ext=ext,
         )
         # Settle any stale leases and open orders before allowing leases
         self.startup_reconcile()

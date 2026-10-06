@@ -1613,35 +1613,71 @@ def test_v03_token_deltas_mismatch_with_receipt_revokes_and_alerts(
 def test_v03_hello_version_validation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    """v0.3 hello version check: version != '0.3' refuses lease; missing version warns but grants v0.3 lease."""
+    """v0.3 hello version check fail-closed: missing, 0.4, 1.0 halt with ALERT; unknown ext does not halt."""
     monkeypatch.setenv("LIVE_TRADING", "true")
 
-    # Case 1: version is '0.2' -> lease refused
-    bridge1, peer1, clock1, rpc1 = setup_bridge_and_peer(tmp_path / "t1")
-    peer1.send_hello(mode="live", armed=True, state_flock_held=True, version="0.2")
+    # Case 1: version is '0.4' -> ALERT HELLO_REJECTED_VERSION + halt, lease refused
+    bridge1, peer1, _, _ = setup_bridge_and_peer(tmp_path / "t1")
+    peer1.send_hello(mode="live", armed=True, state_flock_held=True, version="0.4")
     bridge1.poll_once()
 
     assert bridge1.active_lease is None
+    assert bridge1.halted is True
+    assert "HELLO_UNSUPPORTED_VERSION" in (bridge1.halt_reason or "")
     grants1 = [m for m in peer1.read_msgs() if m["type"] == "grant_lease"]
     assert len(grants1) == 0
+    events1 = load_jsonl(bridge1.events_path)
+    reject_events = [e for e in events1 if e.get("alert") == "HELLO_REJECTED_VERSION"]
+    assert len(reject_events) == 1
+    assert reject_events[0]["version"] == "0.4"
 
-    events1 = [json.loads(line) for line in bridge1.events_path.read_text().splitlines() if line]
-    unsupported_events = [e for e in events1 if e.get("kind") == "HELLO_UNSUPPORTED_VERSION"]
-    assert len(unsupported_events) == 1
-    assert unsupported_events[0]["version"] == "0.2"
-
-    # Case 2: version is omitted (None) -> warning logged, but proceeds with v0.3 lease grant
-    bridge2, peer2, clock2, rpc2 = setup_bridge_and_peer(tmp_path / "t2")
+    # Case 2: version is omitted (None) -> ALERT HELLO_REJECTED_VERSION + halt, lease refused
+    bridge2, peer2, _, _ = setup_bridge_and_peer(tmp_path / "t2")
     peer2.send_hello(mode="live", armed=True, state_flock_held=True, version=None)
     bridge2.poll_once()
 
-    assert bridge2.active_lease is not None
+    assert bridge2.active_lease is None
+    assert bridge2.halted is True
+    assert "HELLO_UNSUPPORTED_VERSION" in (bridge2.halt_reason or "")
     grants2 = [m for m in peer2.read_msgs() if m["type"] == "grant_lease"]
-    assert len(grants2) == 1
+    assert len(grants2) == 0
+    events2 = load_jsonl(bridge2.events_path)
+    reject_events2 = [e for e in events2 if e.get("alert") == "HELLO_REJECTED_VERSION"]
+    assert len(reject_events2) == 1
+    assert reject_events2[0]["version"] is None
 
-    events2 = [json.loads(line) for line in bridge2.events_path.read_text().splitlines() if line]
-    warn_events = [e for e in events2 if e.get("kind") == "HELLO_MISSING_VERSION_WARNING"]
-    assert len(warn_events) == 1
+    # Case 3: version is '1.0' -> ALERT HELLO_REJECTED_VERSION + halt, lease refused
+    bridge3, peer3, _, _ = setup_bridge_and_peer(tmp_path / "t3")
+    peer3.send_hello(mode="live", armed=True, state_flock_held=True, version="1.0")
+    bridge3.poll_once()
+
+    assert bridge3.active_lease is None
+    assert bridge3.halted is True
+    assert "HELLO_UNSUPPORTED_VERSION" in (bridge3.halt_reason or "")
+
+    # Case 4: unknown ext -> HELLO_UNKNOWN_EXT logged, does NOT halt, lease granted
+    bridge4, peer4, _, _ = setup_bridge_and_peer(tmp_path / "t4")
+    peer4.send(
+        "hello",
+        instance_id="rh-test-ext",
+        version="0.3",
+        mode="live",
+        address="0x1111111111111111111111111111111111111111",
+        executor="0x2222222222222222222222222222222222222222",
+        state_flock_held=True,
+        armed=True,
+        local_nonce=10,
+        open_orders=[],
+        ext=["unknown_feature_xyz"],
+    )
+    bridge4.poll_once()
+
+    assert bridge4.halted is False
+    assert bridge4.active_lease is not None
+    events4 = load_jsonl(bridge4.events_path)
+    unknown_ext_events = [e for e in events4 if e.get("kind") == "HELLO_UNKNOWN_EXT"]
+    assert len(unknown_ext_events) == 1
+    assert unknown_ext_events[0]["ext"] == "unknown_feature_xyz"
 
 
 # ==============================================================================
