@@ -3111,3 +3111,440 @@ def test_startup_reconciled_gate_blocks_lease_grant(tmp_path: Path, monkeypatch:
     msgs = peer.read_msgs()
     assert not any(m.get("type") == "grant_lease" for m in msgs)
 
+
+def test_unacked_outcomes_settled_consistent_acks_once_and_preserves_governor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """B2: Settled consistent outcome is acked once (deduped) and does not alter Governor."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "b2_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(ledger_dir, gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_b2_consistent"
+    tx_hash = "0x" + "33" * 32
+    gas_wei_used = 21000 * 10**9
+    ledger_init.register_order(oid, gas_wei_estimate=100_000_000_000, worst_loss_usd=0.2)
+    ledger_init.bind_tx(oid, tx_hash, 1)
+
+    rpc = FakeRpcClient()
+    rcpt = {
+        "transactionHash": tx_hash,
+        "status": 1,
+        "gasUsed": 21000,
+        "effectiveGasPrice": 10**9,
+        "blockNumber": 1005,
+        "logs": [],
+    }
+    rpc.set_raw_receipt(tx_hash, rcpt)
+
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        rpc=rpc,
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+    bridge.startup_reconcile()
+
+    initial_used = gov.state.daily_gas_wei_used
+    assert initial_used == gas_wei_used
+    assert oid not in gov.state.pending_orders
+
+    # Send hello with unacked_outcomes containing duplicate identical items
+    outcome_item = {
+        "order_id": oid,
+        "tx_hash": tx_hash,
+        "result": "success",
+        "gas_spent_wei": gas_wei_used,
+        "block": 1005,
+        "receipt_status": 1,
+        "token_deltas": [],
+    }
+    peer.send(
+        "hello",
+        instance_id="rh-b2-1",
+        version="0.3",
+        mode="live",
+        address="0x1111111111111111111111111111111111111111",
+        executor=executor_addr,
+        state_flock_held=True,
+        armed=True,
+        local_nonce=5,
+        open_orders=[],
+        ext=["unacked_outcomes"],
+        unacked_outcomes=[outcome_item, outcome_item],
+    )
+    bridge.poll_once()
+
+    # Governor state must NOT be modified
+    assert gov.state.daily_gas_wei_used == initial_used
+    assert oid not in gov.state.pending_orders
+
+    # Exactly 1 outcome_ack sent
+    msgs = peer.read_msgs()
+    acks = [m for m in msgs if m.get("type") == "outcome_ack"]
+    assert len(acks) == 1
+    assert acks[0]["order_id"] == oid
+
+    # Lease granted after unacked outcomes processed
+    grants = [m for m in msgs if m.get("type") == "grant_lease"]
+    assert len(grants) == 1
+    assert bridge.active_lease is not None
+
+    events = load_jsonl(bridge.events_path)
+    acked_events = [e for e in events if e.get("kind") == "UNACKED_OUTCOME_ACKED"]
+    assert len(acked_events) == 1
+
+
+def test_unacked_outcomes_conflict_halts_without_ack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """B2: Outcome conflict halts with ALERT UNACKED_OUTCOME_CONFLICT without ack."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "b2_conflict_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(ledger_dir, gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_b2_conflict"
+    tx_hash = "0x" + "44" * 32
+    ledger_init.register_order(oid, gas_wei_estimate=100_000_000_000, worst_loss_usd=0.2)
+    ledger_init.bind_tx(oid, tx_hash, 1)
+
+    rpc = FakeRpcClient()
+    rcpt = {
+        "transactionHash": tx_hash,
+        "status": 1,
+        "gasUsed": 21000,
+        "effectiveGasPrice": 10**9,
+        "blockNumber": 1005,
+        "logs": [],
+    }
+    rpc.set_raw_receipt(tx_hash, rcpt)
+
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        rpc=rpc,
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+    bridge.startup_reconcile()
+
+    # Rust reports revert instead of success
+    outcome_item = {
+        "order_id": oid,
+        "tx_hash": tx_hash,
+        "result": "revert",
+        "gas_spent_wei": 21000 * 10**9,
+    }
+    peer.send(
+        "hello",
+        instance_id="rh-b2-2",
+        version="0.3",
+        mode="live",
+        address="0x1111111111111111111111111111111111111111",
+        executor=executor_addr,
+        state_flock_held=True,
+        armed=True,
+        local_nonce=5,
+        open_orders=[],
+        ext=["unacked_outcomes"],
+        unacked_outcomes=[outcome_item],
+    )
+    bridge.poll_once()
+
+    assert bridge.halted is True
+    assert "UNACKED_OUTCOME_CONFLICT" in (bridge.halt_reason or "")
+    assert bridge.active_lease is None
+
+    msgs = peer.read_msgs()
+    acks = [m for m in msgs if m.get("type") == "outcome_ack"]
+    assert len(acks) == 0
+
+    events = load_jsonl(bridge.events_path)
+    conflict_events = [e for e in events if e.get("alert") == "UNACKED_OUTCOME_CONFLICT"]
+    assert len(conflict_events) == 1
+    assert conflict_events[0]["rust_result"] == "revert"
+    assert conflict_events[0]["ledger_result"] == "success"
+
+
+def test_unacked_outcomes_expired_unknown_conflict_halts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """B2: Expired unknown ledger order conflicting with Rust success reports ALERT and halts."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "b2_exp_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(ledger_dir, gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_b2_exp_unknown"
+    tx_hash = "0x" + "55" * 32
+    ledger_init.register_order(oid, gas_wei_estimate=100_000_000_000, worst_loss_usd=0.2)
+    ledger_init.bind_tx(oid, tx_hash, 1)
+    ledger_init.settle_expired_unknown(oid)
+
+    rpc = FakeRpcClient()
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        rpc=rpc,
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+    bridge.startup_reconcile()
+
+    outcome_item = {
+        "order_id": oid,
+        "tx_hash": tx_hash,
+        "result": "success",
+        "gas_spent_wei": 21000 * 10**9,
+    }
+    peer.send(
+        "hello",
+        instance_id="rh-b2-3",
+        version="0.3",
+        mode="live",
+        address="0x1111111111111111111111111111111111111111",
+        executor=executor_addr,
+        state_flock_held=True,
+        armed=True,
+        local_nonce=5,
+        open_orders=[],
+        ext=["unacked_outcomes"],
+        unacked_outcomes=[outcome_item],
+    )
+    bridge.poll_once()
+
+    assert bridge.halted is True
+    assert "UNACKED_OUTCOME_CONFLICT" in (bridge.halt_reason or "")
+    msgs = peer.read_msgs()
+    assert not any(m.get("type") == "outcome_ack" for m in msgs)
+
+
+def test_unacked_outcomes_unknown_order_halts_without_ack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """B2: Unknown order in unacked_outcomes halts with ALERT UNACKED_OUTCOME_UNKNOWN_ORDER."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, _, _ = setup_bridge_and_peer(tmp_path)
+
+    peer.send(
+        "hello",
+        instance_id="rh-b2-4",
+        version="0.3",
+        mode="live",
+        address="0x1111111111111111111111111111111111111111",
+        executor="0x2222222222222222222222222222222222222222",
+        state_flock_held=True,
+        armed=True,
+        local_nonce=5,
+        open_orders=[],
+        ext=["unacked_outcomes"],
+        unacked_outcomes=[{
+            "order_id": "ord_ghost_unknown",
+            "tx_hash": "0x" + "66" * 32,
+            "result": "success",
+            "gas_spent_wei": 21000 * 10**9,
+        }],
+    )
+    bridge.poll_once()
+
+    assert bridge.halted is True
+    assert "UNACKED_OUTCOME_UNKNOWN_ORDER" in (bridge.halt_reason or "")
+    msgs = peer.read_msgs()
+    assert not any(m.get("type") == "outcome_ack" for m in msgs)
+
+
+def test_unacked_outcomes_tx_mismatch_halts_without_ack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """B2: tx_hash mismatch in unacked_outcomes halts with ALERT UNACKED_OUTCOME_TX_MISMATCH."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "b2_tx_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(ledger_dir, gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_b2_tx_diff"
+    ledger_init.register_order(oid, gas_wei_estimate=100_000_000_000, worst_loss_usd=0.2)
+    ledger_init.bind_tx(oid, "0x" + "11" * 32, 1)
+
+    rpc = FakeRpcClient()
+    rcpt = {
+        "transactionHash": "0x" + "11" * 32,
+        "status": 1,
+        "gasUsed": 21000,
+        "effectiveGasPrice": 10**9,
+        "blockNumber": 1005,
+        "logs": [],
+    }
+    rpc.set_raw_receipt("0x" + "11" * 32, rcpt)
+
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        rpc=rpc,
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+    bridge.startup_reconcile()
+
+    peer.send(
+        "hello",
+        instance_id="rh-b2-5",
+        version="0.3",
+        mode="live",
+        address="0x1111111111111111111111111111111111111111",
+        executor=executor_addr,
+        state_flock_held=True,
+        armed=True,
+        local_nonce=5,
+        open_orders=[],
+        ext=["unacked_outcomes"],
+        unacked_outcomes=[{
+            "order_id": oid,
+            "tx_hash": "0x" + "99" * 32,  # Differs from ledger
+            "result": "success",
+            "gas_spent_wei": 21000 * 10**9,
+        }],
+    )
+    bridge.poll_once()
+
+    assert bridge.halted is True
+    assert "UNACKED_OUTCOME_TX_MISMATCH" in (bridge.halt_reason or "")
+    msgs = peer.read_msgs()
+    assert not any(m.get("type") == "outcome_ack" for m in msgs)
+
+
+def test_unacked_outcomes_unsettled_settles_via_a1_then_acks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """B2: Unsettled order waits for A1 settlement, then compares and acks."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "b2_unsettled_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(ledger_dir, gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_b2_delayed"
+    tx_hash = "0x" + "ab" * 32
+    gas_wei_expected = 25000 * 10**9
+    ledger_init.register_order(oid, gas_wei_estimate=100_000_000_000, worst_loss_usd=0.2)
+    ledger_init.bind_tx(oid, tx_hash, 1)
+
+    rpc = FakeRpcClient()  # Initially returns None for receipt
+
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        rpc=rpc,
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+
+    outcome_item = {
+        "order_id": oid,
+        "tx_hash": tx_hash,
+        "result": "success",
+        "gas_spent_wei": gas_wei_expected,
+    }
+    peer.send(
+        "hello",
+        instance_id="rh-b2-6",
+        version="0.3",
+        mode="live",
+        address="0x1111111111111111111111111111111111111111",
+        executor=executor_addr,
+        state_flock_held=True,
+        armed=True,
+        local_nonce=5,
+        open_orders=[],
+        ext=["unacked_outcomes"],
+        unacked_outcomes=[outcome_item],
+    )
+    # First poll: receipt unavailable, not reconciled, no ack, no lease
+    bridge.poll_once()
+    assert bridge.startup_reconciled is False
+    assert bridge.unacked_processed is False
+    assert bridge.active_lease is None
+    msgs1 = peer.read_msgs()
+    assert not any(m.get("type") == "outcome_ack" for m in msgs1)
+
+    # Now receipt arrives
+    rpc.set_receipt(tx_hash, status=1, gas_used=25000, effective_gas_price=10**9)
+
+    # Second poll: A1 settles order, then process_unacked_outcomes matches and acks, then grants lease
+    bridge.poll_once()
+    assert bridge.startup_reconciled is True
+    assert bridge.unacked_processed is True
+    assert bridge.active_lease is not None
+
+    msgs2 = peer.read_msgs()
+    acks = [m for m in msgs2 if m.get("type") == "outcome_ack"]
+    assert len(acks) == 1
+    assert acks[0]["order_id"] == oid
+
+
+def test_unacked_outcomes_field_without_ext_declaration_halts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """B2: unacked_outcomes field present without ext declaration halts with ALERT."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, _, _ = setup_bridge_and_peer(tmp_path)
+
+    peer.send(
+        "hello",
+        instance_id="rh-b2-7",
+        version="0.3",
+        mode="live",
+        address="0x1111111111111111111111111111111111111111",
+        executor="0x2222222222222222222222222222222222222222",
+        state_flock_held=True,
+        armed=True,
+        local_nonce=5,
+        open_orders=[],
+        ext=[],  # Ext NOT declared!
+        unacked_outcomes=[],
+    )
+    bridge.poll_once()
+
+    assert bridge.halted is True
+    assert "UNACKED_OUTCOMES_EXT_UNDECLARED" in (bridge.halt_reason or "")
+    assert bridge.active_lease is None
+    events = load_jsonl(bridge.events_path)
+    assert any(e.get("alert") == "UNACKED_OUTCOMES_EXT_UNDECLARED" for e in events)
+
+
+def test_unacked_outcomes_lease_gate_blocks_lease_until_processed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """B2: Lease gate blocks lease grant while unacked_processed is False."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, _, _ = setup_bridge_and_peer(tmp_path)
+
+    bridge.startup_reconciled = True
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=5)
+    bridge.poll_once()
+    assert bridge.active_lease is not None
+    peer.read_msgs()
+
+    # Clear lease and set unacked_processed = False
+    bridge.revoke_lease("TEST_GATE")
+    assert bridge.active_lease is None
+    bridge.unacked_processed = False
+
+    # maybe_grant_lease must refuse while unacked_processed is False
+    lease = bridge.maybe_grant_lease()
+    assert lease is None
+    assert bridge.active_lease is None
+
+    # Once unacked_processed is True, lease is granted
+    bridge.unacked_processed = True
+    lease = bridge.maybe_grant_lease()
+    assert lease is not None
+    assert bridge.active_lease is not None
+
+

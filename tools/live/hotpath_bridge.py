@@ -385,6 +385,7 @@ class HotpathBridge:
         self.drain_start_time: Optional[float] = None
         self.startup_reconciled: bool = False
         self.startup_reconcile_start_time: Optional[float] = None
+        self.unacked_processed: bool = False
         self._drain_alerted_unbroadcast: Set[str] = set()
         self.initial_unsettled_oids: Set[str] = {
             oid for oid, e in self.ledger._entries.items()
@@ -740,7 +741,7 @@ class HotpathBridge:
             return None
         if self.halted or self.draining:
             return None
-        if not self.startup_reconciled:
+        if not self.startup_reconciled or not self.unacked_processed:
             return None
         if self.rust_silent:
             self.log_event("LEASE_NOT_GRANTED", reason="RUST_SILENT")
@@ -898,10 +899,19 @@ class HotpathBridge:
 
         # Check extensions (ext is incremental)
         ext = msg.get("ext", [])
-        if isinstance(ext, list):
-            for e in ext:
-                if e != "unacked_outcomes":
-                    self.log_event("HELLO_UNKNOWN_EXT", ext=e)
+        if not isinstance(ext, list):
+            ext = []
+        for e in ext:
+            if e != "unacked_outcomes":
+                self.log_event("HELLO_UNKNOWN_EXT", ext=e)
+
+        if "unacked_outcomes" in msg and "unacked_outcomes" not in ext:
+            self.log_event("ALERT", alert="UNACKED_OUTCOMES_EXT_UNDECLARED")
+            self.halt("UNACKED_OUTCOMES_EXT_UNDECLARED")
+            return
+
+        if "unacked_outcomes" not in ext:
+            self.unacked_processed = True
 
         self.log_event(
             "HELLO_RECEIVED",
@@ -916,7 +926,135 @@ class HotpathBridge:
         self.startup_reconcile()
         open_orders = msg.get("open_orders", [])
         self.reconcile_open_orders(open_orders)
-        self.maybe_grant_lease()
+        if self.startup_reconciled and not self.unacked_processed:
+            self.process_unacked_outcomes()
+        if self.startup_reconciled and self.unacked_processed:
+            self.maybe_grant_lease()
+
+    def send_outcome_ack(self, order_id: str) -> Optional[Dict[str, Any]]:
+        lease = self.active_lease
+        rem_orders = lease["orders_left"] if lease is not None else 0
+        rem_spend = lease["spend_left_wei"] if lease is not None else 0
+        gov_ok = self.is_governor_ok()
+        msg = self.send_msg(
+            "outcome_ack",
+            order_id=order_id,
+            governor_ok=gov_ok,
+            lease_remaining_orders=rem_orders,
+            lease_remaining_wei=rem_spend,
+        )
+        self.log_event("OUTCOME_ACK_SENT", order_id=order_id, governor_ok=gov_ok)
+        return msg
+
+    def process_unacked_outcomes(self) -> None:
+        if self.rust_hello is None:
+            return
+        ext = self.rust_hello.get("ext", [])
+        if not isinstance(ext, list) or "unacked_outcomes" not in ext:
+            self.unacked_processed = True
+            return
+
+        raw_list = self.rust_hello.get("unacked_outcomes", [])
+        if not isinstance(raw_list, list):
+            self.log_event("ALERT", alert="UNACKED_OUTCOMES_MALFORMED")
+            self.halt("UNACKED_OUTCOMES_MALFORMED")
+            return
+
+        # Deduplicate by (order_id, tx_hash)
+        seen = set()
+        unique_items = []
+        for item in raw_list:
+            if not isinstance(item, dict):
+                continue
+            key = (str(item.get("order_id")), str(item.get("tx_hash", "")).lower())
+            if key in seen:
+                continue
+            seen.add(key)
+            unique_items.append(item)
+
+        for item in unique_items:
+            order_id = item.get("order_id")
+            tx_hash = item.get("tx_hash")
+            rust_result = item.get("result")
+            rust_gas = item.get("gas_spent_wei")
+
+            # 1. Ledger has no such order_id -> ALERT + halt, do not ack
+            if order_id not in self.ledger._entries:
+                self.log_event(
+                    "ALERT",
+                    alert="UNACKED_OUTCOME_UNKNOWN_ORDER",
+                    order_id=order_id,
+                    tx_hash=tx_hash,
+                )
+                self.halt("UNACKED_OUTCOME_UNKNOWN_ORDER")
+                return
+
+            entry = self.ledger.get(order_id)
+            ledger_tx = entry.get("tx_hash") if entry else None
+
+            # 2. Ledger tx_hash mismatch -> ALERT + halt, do not ack
+            if not tx_hash or not ledger_tx or tx_hash.strip().lower() != ledger_tx.strip().lower():
+                self.log_event(
+                    "ALERT",
+                    alert="UNACKED_OUTCOME_TX_MISMATCH",
+                    order_id=order_id,
+                    received_tx_hash=tx_hash,
+                    ledger_tx_hash=ledger_tx,
+                )
+                self.halt("UNACKED_OUTCOME_TX_MISMATCH")
+                return
+
+            # 3. Ledger entry not settled yet -> wait for A1
+            if entry.get("state") != STATE_SETTLED:
+                return
+
+            # 4. Ledger settled -> do NOT re-settle; compare result and gas_spent_wei
+            settlement = entry.get("settlement", {})
+            ledger_result = settlement.get("result")
+            ledger_gas = settlement.get("gas_wei", 0)
+
+            # If ledger settled as expired_unknown while Rust reports success/revert -> conflict
+            if ledger_result == "expired_unknown" and rust_result in ("success", "revert"):
+                self.log_event(
+                    "ALERT",
+                    alert="UNACKED_OUTCOME_CONFLICT",
+                    order_id=order_id,
+                    rust_result=rust_result,
+                    ledger_result=ledger_result,
+                    rust_gas=rust_gas,
+                    ledger_gas=ledger_gas,
+                )
+                self.halt("UNACKED_OUTCOME_CONFLICT")
+                return
+
+            gas_match = (rust_gas is not None and int(rust_gas) == int(ledger_gas))
+            result_match = (rust_result == ledger_result)
+
+            if not (result_match and gas_match):
+                self.log_event(
+                    "ALERT",
+                    alert="UNACKED_OUTCOME_CONFLICT",
+                    order_id=order_id,
+                    rust_result=rust_result,
+                    ledger_result=ledger_result,
+                    rust_gas=rust_gas,
+                    ledger_gas=ledger_gas,
+                )
+                self.halt("UNACKED_OUTCOME_CONFLICT")
+                return
+
+            # Consistent: send outcome_ack and record UNACKED_OUTCOME_ACKED
+            self.send_outcome_ack(order_id)
+            self.log_event(
+                "UNACKED_OUTCOME_ACKED",
+                order_id=order_id,
+                tx_hash=tx_hash,
+                result=rust_result,
+                gas_spent_wei=rust_gas,
+            )
+
+        self.unacked_processed = True
+        self.log_event("UNACKED_OUTCOMES_PROCESSED", count=len(unique_items))
 
     def handle_lease_ack(self, msg: Dict[str, Any]) -> None:
         lease_id = msg.get("lease_id")
@@ -1427,7 +1565,10 @@ class HotpathBridge:
         if not self.startup_reconciled:
             self.startup_reconcile_step()
             if self.startup_reconciled and self.rust_hello is not None:
-                self.maybe_grant_lease()
+                if not self.unacked_processed:
+                    self.process_unacked_outcomes()
+                if self.unacked_processed:
+                    self.maybe_grant_lease()
         if self.draining:
             self.drain_step()
 
