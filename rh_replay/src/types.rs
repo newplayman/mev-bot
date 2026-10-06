@@ -663,11 +663,37 @@ impl MarketRefs {
     }
 }
 
+pub const JS_MAX_SAFE_INT: u128 = 9_007_199_254_740_991;
+
+pub fn serialize_u256_js_safe(val: ruint::aliases::U256) -> serde_json::Value {
+    if val <= ruint::aliases::U256::from(JS_MAX_SAFE_INT) {
+        serde_json::Value::Number(serde_json::Number::from(val.to::<u64>()))
+    } else {
+        serde_json::Value::String(val.to_string())
+    }
+}
+
+pub fn serialize_signed_u256_js_safe(val: rh_quote::SignedU256) -> serde_json::Value {
+    let mag = val.mag;
+    if mag <= ruint::aliases::U256::from(JS_MAX_SAFE_INT) {
+        let v = mag.to::<i64>();
+        let num = if val.is_neg { -v } else { v };
+        serde_json::Value::Number(serde_json::Number::from(num))
+    } else {
+        let s = if val.is_neg {
+            format!("-{}", mag)
+        } else {
+            mag.to_string()
+        };
+        serde_json::Value::String(s)
+    }
+}
+
 pub fn serialize_pool_state(state: &rh_core::amm_state::PoolState) -> serde_json::Value {
     let mut map = serde_json::Map::new();
     map.insert("block_number".to_string(), serde_json::json!(state.block_number));
     map.insert("liquidity".to_string(), match state.liquidity {
-        Some(l) => serde_json::json!(l.to_string()),
+        Some(l) => serialize_u256_js_safe(l),
         None => serde_json::Value::Null,
     });
     map.insert("log_index".to_string(), serde_json::json!(state.log_index));
@@ -869,9 +895,9 @@ pub struct ShadowOrder {
     pub fee_status: String,
     pub fee_status_cheap: String,
     pub fee_status_expensive: String,
-    pub flashloan_amount_wei: String,
+    pub flashloan_amount_wei: serde_json::Value,
     pub flashloan_asset: String,
-    pub flashloan_cap_wei: String,
+    pub flashloan_cap_wei: serde_json::Value,
     pub gap_bps: String,
     pub gas_cost_usd: String,
     pub gas_estimate_units: u64,
@@ -887,6 +913,7 @@ pub struct ShadowOrder {
     pub lag_at_signal_raw: i64,
     pub lag_blocks_at_quote: u64,
     pub lag_blocks_at_signal: u64,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub local2_partial_grid_interior: bool,
     pub local_window_age_blocks: u64,
     pub notes: String,
@@ -902,9 +929,9 @@ pub struct ShadowOrder {
     pub quote_mode: String,
     pub quote_model_cheap: u8,
     pub quote_model_expensive: u8,
-    pub quote_raw_gross_profit_quote_units: u64,
-    pub quote_raw_leg1_out: String,
-    pub quote_raw_leg2_out: String,
+    pub quote_raw_gross_profit_quote_units: serde_json::Value,
+    pub quote_raw_leg1_out: serde_json::Value,
+    pub quote_raw_leg2_out: serde_json::Value,
     pub quote_scheduler: String,
     pub quote_source: String,
     pub ru_degrade_level_at_detection: u64,
@@ -913,7 +940,7 @@ pub struct ShadowOrder {
     pub schema_version: String,
     pub signal_log_index: u64,
     pub size_asset: String,
-    pub size_in_wei: String,
+    pub size_in_wei: serde_json::Value,
     pub state_block_cheap: u64,
     pub state_block_expensive: u64,
     pub submit_latency_ms_assumed: String,

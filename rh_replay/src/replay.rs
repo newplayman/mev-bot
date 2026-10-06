@@ -151,7 +151,7 @@ pub fn extract_eager_retry_pools_from_tape<P: AsRef<std::path::Path>>(
 pub fn sync_request_window(
     tape_rpc: &mut Option<TapeRpc>,
     local_state_store: &mut LocalStateStore,
-    store: &mut PoolStateStore,
+    _store: &mut PoolStateStore,
     pid: &PoolId,
     meta: &PoolMeta,
     current_block: u64,
@@ -209,23 +209,7 @@ pub fn sync_request_window(
     };
     match res {
         Ok(win) => {
-            if win.initialized {
-                if let Some(st) = store.states.get_mut(pid) {
-                    if st.block_number <= pinned_block {
-                        if win.sqrt_price_x96.is_some() && win.tick.is_some() {
-                            st.sqrt_price_x96 = win.sqrt_price_x96;
-                            st.tick = win.tick;
-                            if win.liquidity.is_some() {
-                                st.liquidity = win.liquidity;
-                            }
-                            st.block_number = pinned_block;
-                            st.log_index = None;
-                        } else if win.liquidity.is_some() {
-                            st.liquidity = win.liquidity;
-                        }
-                    }
-                }
-            } else {
+            if !win.initialized {
                 cooldowns.insert(canon, now_s + 60.0);
             }
         }
@@ -241,6 +225,19 @@ pub fn sync_request_window(
 }
 
 
+
+fn resolve_initial_fee_source(meta: &PoolMeta, v2_fee_table: &V2FeeTable) -> String {
+    if meta.is_v4 || meta.is_v3 {
+        "pool_registry.json.fee (on-chain fee tier, pips)".to_string()
+    } else {
+        let res = rh_core::resolve_v2_fee(meta, Some(v2_fee_table));
+        if res.ok {
+            res.source
+        } else {
+            res.reason
+        }
+    }
+}
 
 #[allow(clippy::too_many_arguments)]
 fn build_shadow_order(
@@ -259,6 +256,8 @@ fn build_shadow_order(
     local_state_store: &LocalStateStore,
     st_c: &PoolState,
     st_e: &PoolState,
+    watchlist: &RuntimeWatchlist,
+    v2_fee_table: &V2FeeTable,
 ) -> ShadowOrder {
     let cheap_key = canonical_pool_key(&sig.pool_cheap.to_hex());
     let exp_key = canonical_pool_key(&sig.pool_expensive.to_hex());
@@ -266,19 +265,29 @@ fn build_shadow_order(
     let win_c = local_state_store.windows.get(&cheap_key);
     let win_e = local_state_store.windows.get(&exp_key);
 
-    let fee_source_cheap =
-        if meta_c.is_v3 && win_c.is_some_and(|w| w.window.onchain_fee_pips.is_some()) {
-            "onchain_fee()".to_string()
-        } else {
-            "pool_registry.json.fee (on-chain fee tier, pips)".to_string()
-        };
+    let is_v3_onchain_cheap = meta_c.is_v3
+        && watchlist
+            .pool_props
+            .get(&sig.pool_cheap)
+            .and_then(|prop| prop.venue.as_ref())
+            .is_some_and(|v| watchlist.v3_onchain_venues.contains(&v.to_lowercase()));
+    let fee_source_cheap = if is_v3_onchain_cheap && win_c.is_some_and(|w| w.window.onchain_fee_pips.is_some()) {
+        win_c.map(|w| w.window.fee_source.clone()).unwrap_or_else(|| "onchain_fee()".to_string())
+    } else {
+        resolve_initial_fee_source(meta_c, v2_fee_table)
+    };
 
-    let fee_source_expensive =
-        if meta_e.is_v3 && win_e.is_some_and(|w| w.window.onchain_fee_pips.is_some()) {
-            "onchain_fee()".to_string()
-        } else {
-            "pool_registry.json.fee (on-chain fee tier, pips)".to_string()
-        };
+    let is_v3_onchain_expensive = meta_e.is_v3
+        && watchlist
+            .pool_props
+            .get(&sig.pool_expensive)
+            .and_then(|prop| prop.venue.as_ref())
+            .is_some_and(|v| watchlist.v3_onchain_venues.contains(&v.to_lowercase()));
+    let fee_source_expensive = if is_v3_onchain_expensive && win_e.is_some_and(|w| w.window.onchain_fee_pips.is_some()) {
+        win_e.map(|w| w.window.fee_source.clone()).unwrap_or_else(|| "onchain_fee()".to_string())
+    } else {
+        resolve_initial_fee_source(meta_e, v2_fee_table)
+    };
 
     let venue_cheap = if meta_c.is_v4 {
         "v4"
@@ -353,8 +362,10 @@ fn build_shadow_order(
         max_block_number,
     );
 
+    let size_in_wei_val = crate::types::serialize_u256_js_safe(quote.size_quote_units);
+
     let arb_plan = serde_json::json!({
-        "amountIn": quote.size_quote_units.to_string(),
+        "amountIn": size_in_wei_val,
         "deadline": deadline,
         "direction": quote.direction,
         "legA": format!("0x{}", hex::encode(&leg_a_arbplan_bytes)),
@@ -374,11 +385,12 @@ fn build_shadow_order(
     }
     .to_string();
 
-    let flashloan_cap_wei = if quote.tok_quote == USDG_ADDRESS || quote.tok_quote == USDC_ADDRESS {
-        "48000000000000".to_string()
+    let flashloan_cap_u256 = if quote.tok_quote == USDG_ADDRESS || quote.tok_quote == USDC_ADDRESS {
+        U256::from(48_000_000_000_000u64)
     } else {
-        "19000000000000000000".to_string()
+        U256::from(19_000_000_000_000_000_000u128)
     };
+    let flashloan_cap_wei = crate::types::serialize_u256_js_safe(flashloan_cap_u256);
 
     let mut w_ages = Vec::new();
     if let Some(b) = res.window_last_refresh_block_cheap {
@@ -413,7 +425,7 @@ fn build_shadow_order(
         fee_status: "VERIFIED".to_string(),
         fee_status_cheap: "VERIFIED".to_string(),
         fee_status_expensive: "VERIFIED".to_string(),
-        flashloan_amount_wei: quote.size_quote_units.to_string(),
+        flashloan_amount_wei: size_in_wei_val.clone(),
         flashloan_asset: flashloan_asset.clone(),
         flashloan_cap_wei,
         gap_bps: format_hex_float(sig.gap_bps),
@@ -432,7 +444,8 @@ fn build_shadow_order(
         lag_at_signal_raw: 0,
         lag_blocks_at_quote: 0,
         lag_blocks_at_signal: 0,
-        local2_partial_grid_interior: true,
+        local2_partial_grid_interior: res.partial_grid_reason.is_some()
+            && rh_quote::prescreen::is_partial_grid_interior(res),
         local_window_age_blocks,
         notes: "".to_string(),
         pair_token0: format_address(&sig.pair.0),
@@ -447,9 +460,9 @@ fn build_shadow_order(
         quote_mode: "local2".to_string(),
         quote_model_cheap: quote.model_cheap,
         quote_model_expensive: quote.model_expensive,
-        quote_raw_gross_profit_quote_units: quote.gross_profit_quote_units.mag.to::<u64>(),
-        quote_raw_leg1_out: quote.leg1_out.to_string(),
-        quote_raw_leg2_out: quote.leg2_out.to_string(),
+        quote_raw_gross_profit_quote_units: crate::types::serialize_signed_u256_js_safe(quote.gross_profit_quote_units),
+        quote_raw_leg1_out: crate::types::serialize_u256_js_safe(quote.leg1_out),
+        quote_raw_leg2_out: crate::types::serialize_u256_js_safe(quote.leg2_out),
         quote_scheduler: "fifo".to_string(),
         quote_source: "local2".to_string(),
         ru_degrade_level_at_detection: 0,
@@ -458,7 +471,7 @@ fn build_shadow_order(
         schema_version: "r16-shadow0/1.0".to_string(),
         signal_log_index: idx,
         size_asset: flashloan_asset,
-        size_in_wei: quote.size_quote_units.to_string(),
+        size_in_wei: size_in_wei_val,
         state_block_cheap: st_c.block_number,
         state_block_expensive: st_e.block_number,
         submit_latency_ms_assumed: "0x1.8000000000000p+3".to_string(),
@@ -918,11 +931,31 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                 let canon_b = canonical_pool_key(&other_state.pool.to_hex());
 
                                 if a_is_v3_onchain {
-                                    let win = local_state_store.windows.get(&canon_a);
-                                    if win.is_none()
-                                         || !win.unwrap().window.initialized
-                                         || win.unwrap().window.onchain_fee_pips.is_none()
-                                    {
+                                    let mut untrusted = false;
+                                    let mut is_stale = false;
+                                    let mut onchain_fee = None;
+                                    match local_state_store.windows.get(&canon_a) {
+                                        Some(win) if win.window.initialized => {
+                                            if let Some(fee) = win.window.onchain_fee_pips {
+                                                const V3_FEE_MAX_AGE_NS: u64 = 600_000_000_000;
+                                                match win.window.fee_last_confirmed_monotonic_ns {
+                                                    Some(last_conf) if synth_mono_ns.saturating_sub(last_conf) <= V3_FEE_MAX_AGE_NS => {
+                                                        onchain_fee = Some(fee);
+                                                    }
+                                                    _ => {
+                                                        untrusted = true;
+                                                        is_stale = true;
+                                                    }
+                                                }
+                                            } else {
+                                                untrusted = true;
+                                            }
+                                        }
+                                        _ => {
+                                            untrusted = true;
+                                        }
+                                    }
+                                    if untrusted {
                                         sync_request_window(
                                             &mut tape_rpc,
                                             &mut local_state_store,
@@ -930,7 +963,7 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                             &updated_state.pool,
                                             &watchlist.pool_meta[&updated_state.pool],
                                             blk,
-                                            false,
+                                            is_stale,
                                             synth_mono_ns,
                                             &mut bootstrap_cooldowns,
                                             &mut stats,
@@ -938,14 +971,34 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                         stats.signals_skipped_onchain_fee_untrusted += 1;
                                         continue;
                                     }
-                                    fee_a_bps = win.unwrap().window.onchain_fee_pips.unwrap() as f64 / 100.0;
+                                    fee_a_bps = onchain_fee.unwrap() as f64 / 100.0;
                                 }
                                 if b_is_v3_onchain {
-                                    let win = local_state_store.windows.get(&canon_b);
-                                    if win.is_none()
-                                         || !win.unwrap().window.initialized
-                                         || win.unwrap().window.onchain_fee_pips.is_none()
-                                    {
+                                    let mut untrusted = false;
+                                    let mut is_stale = false;
+                                    let mut onchain_fee = None;
+                                    match local_state_store.windows.get(&canon_b) {
+                                        Some(win) if win.window.initialized => {
+                                            if let Some(fee) = win.window.onchain_fee_pips {
+                                                const V3_FEE_MAX_AGE_NS: u64 = 600_000_000_000;
+                                                match win.window.fee_last_confirmed_monotonic_ns {
+                                                    Some(last_conf) if synth_mono_ns.saturating_sub(last_conf) <= V3_FEE_MAX_AGE_NS => {
+                                                        onchain_fee = Some(fee);
+                                                    }
+                                                    _ => {
+                                                        untrusted = true;
+                                                        is_stale = true;
+                                                    }
+                                                }
+                                            } else {
+                                                untrusted = true;
+                                            }
+                                        }
+                                        _ => {
+                                            untrusted = true;
+                                        }
+                                    }
+                                    if untrusted {
                                         sync_request_window(
                                             &mut tape_rpc,
                                             &mut local_state_store,
@@ -953,7 +1006,7 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                             &other_state.pool,
                                             &watchlist.pool_meta[&other_state.pool],
                                             blk,
-                                            false,
+                                            is_stale,
                                             synth_mono_ns,
                                             &mut bootstrap_cooldowns,
                                             &mut stats,
@@ -961,7 +1014,7 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                         stats.signals_skipped_onchain_fee_untrusted += 1;
                                         continue;
                                     }
-                                    fee_b_bps = win.unwrap().window.onchain_fee_pips.unwrap() as f64 / 100.0;
+                                    fee_b_bps = onchain_fee.unwrap() as f64 / 100.0;
                                 }
 
                                 if config.effective_fee_hurdle == "on" {
@@ -1255,6 +1308,8 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                     &local_state_store,
                                     st_c,
                                     st_e,
+                                    &watchlist,
+                                    &v2_fee_table,
                                 );
                                 let est_val =
                                     serialize_estimate_result(Some(&res), Some(&shadow_order));
