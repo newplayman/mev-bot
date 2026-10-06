@@ -2388,11 +2388,10 @@ def test_startup_reconcile_independent_of_empty_rust_hello(tmp_path: Path, monke
     )
     bridge.poll_once()
 
-    # Mismatch event logged (side=ledger_extra because ledger had unsettled order at startup that Rust did not report)
+    # Mismatch check: independently settled oid does NOT emit ledger_extra (de-noised)
     events = load_jsonl(bridge.events_path)
     mismatches = [e for e in events if e.get("kind") == "RECONCILE_MISMATCH"]
-    assert len(mismatches) >= 1
-    assert any(m.get("side") == "ledger_extra" and m.get("order_id") == oid for m in mismatches)
+    assert not any(m.get("side") == "ledger_extra" and m.get("order_id") == oid for m in mismatches)
 
     # Now lease can be granted because order is already settled
     assert bridge.active_lease is not None
@@ -2877,3 +2876,202 @@ def test_drain_timeout_tick_polls_receipt_before_worst(tmp_path: Path, monkeypat
     # Settled with actual receipt gas rather than worst_wei
     expected_gas_wei = 30000 * 10**9
     assert bridge.gov.state.daily_gas_wei_used == expected_gas_wei
+
+
+def test_startup_reconcile_rpc_exception_halts_and_denies_lease(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Kills N2: startup reconcile RPC exception must halt bridge and not grant lease."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "n2_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(ledger_dir, gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_n2_rpc_err"
+    tx_hash = "0x" + "a1" * 32
+    ledger_init.register_order(oid, gas_wei_estimate=100_000_000_000, worst_loss_usd=0.2)
+    ledger_init.bind_tx(oid, tx_hash, 1)
+
+    class ErrorRpc(FakeRpcClient):
+        def get_receipt(self, h: str):
+            raise RuntimeError("RPC_UNAVAILABLE_N2")
+
+    rpc = ErrorRpc()
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        rpc=rpc,
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+
+    bridge.startup_reconcile()
+
+    assert bridge.halted is True
+    assert "STARTUP_ORDER_RECEIPT_ERROR" in (bridge.halt_reason or "")
+    assert bridge.startup_reconciled is False
+
+    # Send hello, ensure no lease is granted
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, executor=executor_addr, local_nonce=1)
+    bridge.poll_once()
+
+    assert bridge.active_lease is None
+    msgs = peer.read_msgs()
+    assert not any(m.get("type") == "grant_lease" for m in msgs)
+
+
+def test_reconcile_mismatch_reports_rust_extra(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Kills N6: reconcile_open_orders must detect and log side=rust_extra."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, _, _ = setup_bridge_and_peer(tmp_path)
+
+    rust_oid = "rust_unseen_order_123"
+    peer.send_hello(
+        mode="live",
+        armed=True,
+        state_flock_held=True,
+        open_orders=[{"order_id": rust_oid, "tx_hash": "0x" + "99" * 32}],
+        local_nonce=5,
+    )
+    bridge.poll_once()
+
+    events = load_jsonl(bridge.events_path)
+    rust_extra_events = [
+        e for e in events
+        if e.get("kind") == "RECONCILE_MISMATCH" and e.get("side") == "rust_extra" and e.get("order_id") == rust_oid
+    ]
+    assert len(rust_extra_events) == 1
+
+
+def test_reconcile_mismatch_reports_unsettled_ledger_extra(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Kills N16: reconcile_open_orders must report ledger_extra for orders still unsettled."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "n16_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(ledger_dir, gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_unsettled_no_tx"
+    ledger_init.register_order(oid, gas_wei_estimate=100_000_000_000, worst_loss_usd=0.2)
+    # No tx_hash, so it remains unsettled and cannot be settled by startup_reconcile
+
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+    bridge.startup_reconcile()
+
+    peer.send_hello(
+        mode="live",
+        armed=True,
+        state_flock_held=True,
+        executor=executor_addr,
+        open_orders=[],
+        local_nonce=5,
+    )
+    bridge.poll_once()
+
+    events = load_jsonl(bridge.events_path)
+    ledger_extra_events = [
+        e for e in events
+        if e.get("kind") == "RECONCILE_MISMATCH" and e.get("side") == "ledger_extra" and e.get("order_id") == oid
+    ]
+    assert len(ledger_extra_events) == 1
+
+
+def test_drain_timer_not_reset_by_incoming_rust_messages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Kills N7: incoming Rust messages during drain must not reset drain_start_time."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    mono = MockClock(100.0)
+    bridge, peer, _, _ = setup_bridge_and_peer(tmp_path, monotonic=mono)
+    bridge.cfg.drain_timeout_s = 60.0
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=10)
+    bridge.poll_once()
+    lease_id = bridge.active_lease["lease_id"]
+
+    oid = "ord_n7_drain_reset"
+    tx_hash = "0x" + "77" * 32
+    peer.send(
+        "order_sent",
+        order_id=oid,
+        lease_id=lease_id,
+        nonce=10,
+        tx_hash=tx_hash,
+        worst_case_wei=50_000_000_000,
+        quote_block=1000,
+        head_block_at_send=1000,
+        journal_seq=1,
+        t_int_ns=123,
+    )
+    bridge.poll_once()
+
+    bridge.halt("manual_halt_for_n7")
+    assert bridge.draining is True
+    initial_drain_start = bridge.drain_start_time
+
+    # Advance 40s and send messages from Rust
+    mono.advance(40.0)
+    peer.send("heartbeat", governor_ok=True, daily_remaining_wei=10**18)
+    peer.send("ping")
+    bridge.poll_once()
+
+    # Drain start time must remain the original timestamp
+    assert bridge.drain_start_time == initial_drain_start
+    assert bridge.draining is True
+
+    # Advance 25s more (total 65s > 60s) and poll
+    mono.advance(25.0)
+    bridge.poll_once()
+
+    # Must have completed drain via timeout
+    assert bridge.draining is False
+    assert bridge.ledger.get(oid)["state"] == "settled"
+    assert bridge.ledger.get(oid)["settlement"]["result"] == "expired_unknown"
+
+
+def test_startup_reconciled_gate_blocks_lease_grant(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Kills N8: startup_reconciled gate must prevent granting lease when unsettled orders remain."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "n8_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(ledger_dir, gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_n8_gate"
+    tx_hash = "0x" + "88" * 32
+    ledger_init.register_order(oid, gas_wei_estimate=100_000_000_000, worst_loss_usd=0.2)
+    ledger_init.bind_tx(oid, tx_hash, 1)
+
+    rpc = FakeRpcClient()  # get_receipt returns None
+
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        rpc=rpc,
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+
+    bridge.startup_reconcile_step()
+    assert bridge.startup_reconciled is False
+
+    # Rust sends valid live hello
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, executor=executor_addr, local_nonce=1)
+    bridge.poll_once()
+
+    assert bridge.startup_reconciled is False
+    assert bridge.active_lease is None
+    msgs = peer.read_msgs()
+    assert not any(m.get("type") == "grant_lease" for m in msgs)
+

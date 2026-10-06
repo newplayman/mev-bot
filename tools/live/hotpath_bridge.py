@@ -642,8 +642,11 @@ class HotpathBridge:
         rust_oids = {oo.get("order_id") for oo in open_orders if oo.get("order_id")}
 
         # Check mismatches:
-        # 1. Orders present in ledger at startup but missing from Rust hello
+        # 1. Orders present in ledger at startup but missing from Rust hello (excluding already settled)
         for oid in sorted(self.initial_unsettled_oids):
+            entry = self.ledger.get(oid)
+            if entry is not None and entry.get("state") == STATE_SETTLED:
+                continue
             if oid not in rust_oids:
                 self.log_event("RECONCILE_MISMATCH", side="ledger_extra", order_id=oid)
 
