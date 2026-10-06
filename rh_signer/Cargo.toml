@@ -1,0 +1,24 @@
+[package]
+name = "rh_signer"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+k256 = { version = "0.13", features = ["ecdsa", "arithmetic"] }
+tiny-keccak = { version = "2.0.2", features = ["keccak"] }
+zeroize = { version = "1.8", features = ["derive"] }
+hex = "0.4"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["arbitrary_precision"] }
+thiserror = "2.0"
+libc = "0.2"
+sha2 = "0.10"
+
+[features]
+default = []
+test-internals = []
+
+[dev-dependencies]
+tempfile = "3"
+proptest = "1.11"
+rh_signer = { path = ".", features = ["test-internals"] }

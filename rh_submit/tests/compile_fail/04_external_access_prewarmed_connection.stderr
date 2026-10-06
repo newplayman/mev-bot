@@ -1,0 +1,29 @@
+error[E0603]: module `connection` is private
+ --> tests/compile_fail/04_external_access_prewarmed_connection.rs:5:24
+  |
+5 |     let _ = rh_sender::connection::PreWarmedConnection::connect;
+  |                        ^^^^^^^^^^  ------------------- struct `PreWarmedConnection` is not publicly re-exported
+  |                        |
+  |                        private module
+  |
+note: the module `connection` is defined here
+ --> $RH_SENDER/src/lib.rs
+  |
+  | pub(crate) mod connection;
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0624]: associated function `connect` is private
+ --> tests/compile_fail/04_external_access_prewarmed_connection.rs:5:57
+  |
+5 |       let _ = rh_sender::connection::PreWarmedConnection::connect;
+  |                                                           ^^^^^^^ private associated function
+  |
+ ::: $RH_SENDER/src/connection.rs
+  |
+  | /     pub(crate) fn connect(
+  | |         addr: SocketAddr,
+  | |         host: &str,
+  | |         tls_config: Arc<ClientConfig>,
+  | |         connection_idx: usize,
+  | |     ) -> Result<Self, std::io::Error> {
+  | |_____________________________________- private associated function defined here

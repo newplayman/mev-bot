@@ -1,0 +1,26 @@
+[package]
+name = "rh_ctl"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[lib]
+name = "rh_ctl"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rh_ctl_bench"
+path = "src/bin/rh_ctl_bench.rs"
+
+[dependencies]
+crc32fast = "1.4"
+libc = "0.2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tempfile = "3"
+
+[features]
+default = []
+test-helpers = []
+

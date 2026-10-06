@@ -1,0 +1,400 @@
+//! Submitter: Coordinates the complete send chain for rh-hotpath.
+//!
+//! Enforces strict ordering invariant:
+//! 1. `rh_plan` (calldata + sim calldata + guards)
+//! 2. `rh_ctl` Gate::check_and_reserve (fail-closed check & slot reservation)
+//! 3. `rh_signer` sign_execute_arb_guarded (restricted signer)
+//! 4. `rh_ctl` Gate::commit_sent (journal fdatasync & state commit)
+//! 5. `rh_sender` send_raw (single choke point broadcast, refuse by default)
+//!
+//! Followed by receipt/outcome ingestion:
+//! 6. `rh_ctl` Gate::report_outcome -> order_outcome
+//! 7. wait for outcome_ack before the next order (enforced by the gate).
+
+use crate::types::{SubmitError, SubmitInput, SubmitMode, SubmitOutcome, SubmitTiming};
+use rh_ctl::clock::DynBlockClock;
+use rh_ctl::error::{Refusal, RefusalReason};
+use rh_ctl::gate::{CheckOrder, Gate};
+use rh_ctl::types::{OrderOutcome, OrderSent, OutcomeAck, OutcomeResult, TokenDelta};
+use rh_plan::{build_live_plan, LivePlanConfig};
+use rh_sender::types::{LiveKeys, Mode as SenderMode, SignedRawTx};
+use rh_sender::Sender;
+use rh_signer::signer::ExecutorSigner;
+use std::sync::Arc;
+use std::time::Instant;
+use tiny_keccak::{Hasher, Keccak};
+
+fn compute_tx_hash(raw_bytes: &[u8]) -> String {
+    let mut hasher = Keccak::v256();
+    let mut output = [0u8; 32];
+    hasher.update(raw_bytes);
+    hasher.finalize(&mut output);
+    format!("0x{}", hex::encode(output))
+}
+
+/// Main submit chain coordinator.
+pub struct Submitter {
+    gate: Arc<Gate>,
+    signer: Arc<ExecutorSigner>,
+    sender: Sender,
+    block_clock: DynBlockClock,
+    live_keys: Option<LiveKeys>,
+    cli_confirmed: bool,
+    mode: SubmitMode,
+}
+
+impl Submitter {
+    /// Creates a production Submitter.
+    ///
+    /// SAFETY CHOKE POINT:
+    /// - If mode is Live, verifies:
+    ///   1. `rh_sender::TEST_BYPASSES_COMPILED` is strictly `false`.
+    ///   2. `live_keys` is provided.
+    ///   3. `cli_confirmed` is true.
+    ///   4. sender mode matches Live.
+    pub fn new(
+        gate: Arc<Gate>,
+        signer: Arc<ExecutorSigner>,
+        sender: Sender,
+        block_clock: DynBlockClock,
+        live_keys: Option<LiveKeys>,
+        cli_confirmed: bool,
+        mode: SubmitMode,
+    ) -> Result<Self, SubmitError> {
+        if mode == SubmitMode::Live {
+            if rh_sender::TEST_BYPASSES_COMPILED {
+                return Err(SubmitError::TestBypassesCompiled);
+            }
+            if live_keys.is_none() {
+                return Err(SubmitError::InvalidInput(
+                    "Live mode requires valid LiveKeys token".to_string(),
+                ));
+            }
+            if !cli_confirmed {
+                return Err(SubmitError::InvalidInput(
+                    "Live mode requires cli_confirmed=true".to_string(),
+                ));
+            }
+            if sender.mode() != SenderMode::Live {
+                return Err(SubmitError::InvalidInput(
+                    "Sender mode must be configured as Live for Live submitter".to_string(),
+                ));
+            }
+        }
+
+        Ok(Self {
+            gate,
+            signer,
+            sender,
+            block_clock,
+            live_keys,
+            cli_confirmed,
+            mode,
+        })
+    }
+
+    /// Test constructor: allows testing Live against local mock TLS endpoints.
+    /// Strictly gated by `#[cfg(any(test, feature = "test-mock"))]`.
+    #[cfg(any(test, feature = "test-mock"))]
+    pub fn new_test_mock(
+        gate: Arc<Gate>,
+        signer: Arc<ExecutorSigner>,
+        sender: Sender,
+        block_clock: DynBlockClock,
+        live_keys: Option<LiveKeys>,
+        cli_confirmed: bool,
+        mode: SubmitMode,
+    ) -> Self {
+        Self {
+            gate,
+            signer,
+            sender,
+            block_clock,
+            live_keys,
+            cli_confirmed,
+            mode,
+        }
+    }
+
+    /// Current operational mode of the submit chain.
+    pub fn mode(&self) -> SubmitMode {
+        self.mode
+    }
+
+    /// Access to underlying gate.
+    pub fn gate(&self) -> &Arc<Gate> {
+        &self.gate
+    }
+
+    /// Access to underlying sender.
+    pub fn sender(&self) -> &Sender {
+        &self.sender
+    }
+
+    /// Mutable access to underlying sender.
+    pub fn sender_mut(&mut self) -> &mut Sender {
+        &mut self.sender
+    }
+
+    /// Checks if either gate or sender is halted.
+    pub fn is_halted(&self) -> bool {
+        self.gate.is_halted() || self.sender.is_halted()
+    }
+
+    /// Retrieves last built request bytes from sender buffer.
+    pub fn last_built_request_bytes(&self) -> Vec<u8> {
+        self.sender.last_built_request_bytes()
+    }
+
+    /// Recovers open/in-flight orders from the gate's presend journal upon crash restart.
+    pub fn recover_open_orders(&self) -> Result<Vec<OrderSent>, SubmitError> {
+        self.gate
+            .recover_open_orders_from_journal()
+            .map_err(SubmitError::GateCommitError)
+    }
+
+    /// Executes the complete submit chain for an accepted order.
+    ///
+    /// Invariant:
+    /// 1. plan
+    /// 2. check_and_reserve
+    /// 3. sign
+    /// 4. commit_sent (journal fdatasync)
+    /// 5. send_raw
+    ///
+    /// Any failure before `send_raw` results in `gate.abort(permit, reason)` with zero bytes written.
+    pub fn submit_order(&mut self, input: &SubmitInput) -> Result<SubmitOutcome, SubmitError> {
+        let t_total_start = Instant::now();
+
+        // 0. Pre-flight halted check
+        if self.is_halted() {
+            return Err(SubmitError::Halted(
+                "Submitter is halted due to previous failure or gate latch".to_string(),
+            ));
+        }
+
+        // M2 Cross-check: check wall time drift against gate's own clock (|Δnow| <= 2s)
+        let gate_now_sec = (self.gate.wall_now_ms() as f64) / 1000.0;
+        if (input.now_unix - gate_now_sec).abs() > 2.0 || input.now_unix <= 0.0 {
+            return Err(SubmitError::GateRefused(Refusal {
+                order_id: input.order_id(),
+                reason: RefusalReason::WallTimeDrift,
+                quote_block: input.quote_block(),
+                head_block: input.l2_head_block,
+            }));
+        }
+
+        // M2 Cross-check: check head against independent block clock
+        let clock_head = self.block_clock.head_block();
+        if input.l2_head_block != clock_head {
+            return Err(SubmitError::GateRefused(Refusal {
+                order_id: input.order_id(),
+                reason: RefusalReason::HeadBlockMismatch,
+                quote_block: input.quote_block(),
+                head_block: input.l2_head_block,
+            }));
+        }
+
+        // 1. Stage 1: rh_plan
+        let t_plan = Instant::now();
+        let plan_cfg = LivePlanConfig::from_json(&input.config);
+        let plan_out = build_live_plan(
+            &input.order,
+            input.l2_head_block as i64,
+            input.now_unix as i64,
+            input.gas_price_wei as i64,
+            input.eth_usd,
+            input.quote_token_usd,
+            &plan_cfg,
+            Some(input.gas_limit),
+        )
+        .map_err(|e| SubmitError::PlanError {
+            code: e.code.to_string(),
+            detail: e.detail,
+        })?;
+        let plan_ns = t_plan.elapsed().as_nanos() as u64;
+
+        // 2. Stage 2: rh_ctl check_and_reserve
+        let order_id = input.order_id();
+        let quote_block = input.quote_block();
+        let worst_case_wei = input.worst_case_wei();
+
+        let check_order = CheckOrder {
+            order_id: order_id.clone(),
+            quote_block,
+            head_block: input.l2_head_block,
+            now_unix: input.now_unix,
+            nonce: input.nonce,
+            worst_case_wei,
+        };
+
+        let t_gate = Instant::now();
+        let mut permit = self
+            .gate
+            .check_and_reserve(&check_order)
+            .map_err(SubmitError::GateRefused)?;
+        let gate_reserve_ns = t_gate.elapsed().as_nanos() as u64;
+
+        // M5: Refuse/Shadow mode stops BEFORE commit:
+        // No real-key signing, no journal append, no lease debit, no nonce increment, no ack_pending.
+        // Sends refused{order_id, reason: "refuse_mode", quote_block, head_block} to Python bridge.
+        if self.mode != SubmitMode::Live {
+            let total_ns = t_total_start.elapsed().as_nanos() as u64;
+            let _ = self.gate.refuse_order(permit, "refuse_mode");
+            return Ok(SubmitOutcome {
+                order_id,
+                tx_hash: String::new(),
+                nonce: input.nonce,
+                raw_tx_hex: String::new(),
+                raw_tx_bytes: Vec::new(),
+                request_bytes: Vec::new(),
+                send_outcome: None,
+                timing: SubmitTiming {
+                    plan_ns,
+                    gate_reserve_ns,
+                    sign_ns: 0,
+                    commit_fdatasync_ns: 0,
+                    send_raw_ns: 0,
+                    total_ns,
+                },
+                refused_by_mode: true,
+            });
+        }
+
+        // 3. Stage 3: rh_signer sign_execute_arb_guarded
+        let t_sign = Instant::now();
+        let signed = match self.signer.sign_execute_arb_guarded(
+            &plan_out.calldata_hex,
+            input.nonce,
+            input.gas_limit,
+            input.max_fee_per_gas,
+            input.max_priority_fee_per_gas,
+            input.l2_head_block,
+            input.now_unix,
+            input.min_profit_floor,
+            Some(&plan_out.sim_calldata_hex),
+        ) {
+            Ok(s) => s,
+            Err(err) => {
+                let abort_reason = format!("signer refused: {:?}", err);
+                let _ = self.gate.abort(permit, &abort_reason);
+                return Err(SubmitError::SignRefused(err));
+            }
+        };
+        let sign_ns = t_sign.elapsed().as_nanos() as u64;
+
+        // Recommended check: verify keccak(raw) == tx_hash before writing
+        let computed_tx_hash = compute_tx_hash(&signed.raw);
+        if computed_tx_hash != signed.tx_hash {
+            let abort_reason = format!(
+                "keccak(raw) mismatch: computed={}, signed={}",
+                computed_tx_hash, signed.tx_hash
+            );
+            let _ = self.gate.abort(permit, &abort_reason);
+            return Err(SubmitError::TxHashMismatch {
+                computed: computed_tx_hash,
+                expected: signed.tx_hash,
+            });
+        }
+
+        // 4. Stage 4: rh_ctl commit_sent (journal fdatasync & state commit)
+        let t_commit = Instant::now();
+        let t_int_ns = self.gate.monotonic_now_ns();
+        if let Err(e) = self
+            .gate
+            .commit_sent(&mut permit, signed.tx_hash.clone(), t_int_ns)
+        {
+            let abort_reason = format!("gate commit_sent failed: {:?}", e);
+            let _ = self.gate.abort(permit, &abort_reason);
+            return Err(SubmitError::GateCommitError(e));
+        }
+        let commit_fdatasync_ns = t_commit.elapsed().as_nanos() as u64;
+
+        // 5. Stage 5: rh_sender send_raw
+        let raw_tx = SignedRawTx {
+            order_id: order_id.clone(),
+            tx_hash: signed.tx_hash.clone(),
+            nonce: signed.nonce,
+            raw_bytes: signed.raw.clone(),
+            timestamp_max: None,
+        };
+
+        let t_send = Instant::now();
+        let send_res = self.sender.send_raw(
+            &raw_tx,
+            self.live_keys.as_ref(),
+            &permit,
+            self.cli_confirmed,
+        );
+        let send_raw_ns = t_send.elapsed().as_nanos() as u64;
+
+        let request_bytes = self.sender.last_built_request_bytes();
+
+        let send_outcome = match send_res {
+            Ok(outcome) => outcome,
+            Err(e) => {
+                // Post-commit send failure: report outcome not_included and halt; never reuse the nonce
+                let _ = self.gate.report_outcome(
+                    &order_id,
+                    OutcomeResult::NotIncluded,
+                    worst_case_wei,
+                    None,
+                    None,
+                    Vec::new(),
+                );
+                self.gate.halt(&format!("send_raw failed post-commit: {:?}", e));
+                return Err(SubmitError::SendError(e));
+            }
+        };
+
+        let total_ns = t_total_start.elapsed().as_nanos() as u64;
+        let raw_tx_hex = signed.raw_hex();
+
+        Ok(SubmitOutcome {
+            order_id,
+            tx_hash: signed.tx_hash,
+            nonce: signed.nonce,
+            raw_tx_hex,
+            raw_tx_bytes: signed.raw,
+            request_bytes,
+            send_outcome: Some(send_outcome),
+            timing: SubmitTiming {
+                plan_ns,
+                gate_reserve_ns,
+                sign_ns,
+                commit_fdatasync_ns,
+                send_raw_ns,
+                total_ns,
+            },
+            refused_by_mode: false,
+        })
+    }
+
+    /// Reports receipt outcome to the gate, settling lease and clearing in-flight.
+    pub fn report_outcome(
+        &self,
+        order_id: &str,
+        result: OutcomeResult,
+        gas_spent_wei: u128,
+        block: Option<u64>,
+        receipt_status: Option<u64>,
+        token_deltas: Vec<TokenDelta>,
+    ) -> Result<Option<OrderOutcome>, SubmitError> {
+        self.gate
+            .report_outcome(
+                order_id,
+                result,
+                gas_spent_wei,
+                block,
+                receipt_status,
+                token_deltas,
+            )
+            .map_err(SubmitError::GateCommitError)
+    }
+
+    /// Processes outcome ACK from control plane, clearing outcome_ack_pending and unblocking next order.
+    pub fn process_outcome_ack(&self, ack: &OutcomeAck) -> Result<(), SubmitError> {
+        self.gate.process_outcome_ack(ack);
+        Ok(())
+    }
+}

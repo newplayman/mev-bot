@@ -1,0 +1,5 @@
+error[E0616]: field `committed` of struct `Permit` is private
+ --> tests/compile_fail/02_flip_committed.rs:5:12
+  |
+5 |     permit.committed = true;
+  |            ^^^^^^^^^ private field
