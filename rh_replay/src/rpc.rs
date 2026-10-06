@@ -76,12 +76,30 @@ pub struct TapeRecord {
     pub error: Option<serde_json::Value>,
 }
 
-/// TapeRpc: reads tools/hotpath_oracle tapes and serves ordered responses.
-/// TAPE_MISS is a hard error.
+/// TapeRpc: reads tools/hotpath_oracle tapes and serves recorded responses as an ANSWER source.
+///
+/// Matching rule (identical to Python `TapeReplayer` in `oracle_dump.py`): entries are indexed by
+/// `(method, canonical_json(params))` and consumed FIFO within a key. Calls with different keys are
+/// order-insensitive relative to each other (Python's async bootstrap scheduler can interleave
+/// pools, but each pool's own calls have unique params), while repeated identical keys
+/// (e.g. `eth_gasPrice` with `[]`) are served in recorded order.
+///
+/// The tape never decides WHAT to call or WHEN: it only answers calls that the replayed pipeline
+/// issued on its own. A call the tape lacks is a TAPE_MISS: it is counted (`miss_count`) and
+/// surfaces to the caller as an RPC error response (`Ok((None, Some("TAPE_MISS: ...")))`), exactly
+/// like Python treats an `{"ok": False, "error": ...}` RPC failure.
 pub struct TapeRpc {
     entries_by_key: HashMap<(String, String), VecDeque<TapeRecord>>,
     pub calls: Vec<(String, Vec<serde_json::Value>)>,
     pub total_loaded: usize,
+    /// Keep every issued call in `calls` (tests); disabled for full replays to save memory.
+    pub record_calls: bool,
+    /// Number of calls the tape had no (remaining) entry for.
+    pub miss_count: u64,
+    /// First few miss descriptions (method + truncated params) for diagnostics.
+    pub miss_samples: Vec<String>,
+    /// Number of calls served per method.
+    pub served_by_method: HashMap<String, u64>,
 }
 
 impl TapeRpc {
@@ -90,6 +108,10 @@ impl TapeRpc {
             entries_by_key: HashMap::new(),
             calls: Vec::new(),
             total_loaded: 0,
+            record_calls: true,
+            miss_count: 0,
+            miss_samples: Vec::new(),
+            served_by_method: HashMap::new(),
         }
     }
 
@@ -151,20 +173,30 @@ impl RpcClient for TapeRpc {
         method: &str,
         params: &[serde_json::Value],
     ) -> Result<(Option<String>, Option<String>), RpcError> {
-        self.calls.push((method.to_string(), params.to_vec()));
+        if self.record_calls {
+            self.calls.push((method.to_string(), params.to_vec()));
+        }
         let canonical = canonical_json(&serde_json::Value::Array(params.to_vec()));
-        let key = (method.to_string(), canonical.clone());
+        let key = (method.to_string(), canonical);
 
         let q = self.entries_by_key.get_mut(&key);
         let entry = match q {
             Some(queue) if !queue.is_empty() => queue.pop_front().unwrap(),
             _ => {
-                return Err(RpcError::TapeMiss(format!(
-                    "TAPE_MISS: {} with params {}",
-                    method, canonical
-                )));
+                self.miss_count += 1;
+                let msg = format!("TAPE_MISS: {} with params {}", method, key.1);
+                if self.miss_samples.len() < 64 {
+                    let head: String = msg.chars().take(160).collect();
+                    let tail: String = {
+                        let n = msg.chars().count();
+                        msg.chars().skip(n.saturating_sub(80)).collect()
+                    };
+                    self.miss_samples.push(format!("{head} ... {tail}"));
+                }
+                return Ok((None, Some(format!("TAPE_MISS: {method}"))));
             }
         };
+        *self.served_by_method.entry(method.to_string()).or_insert(0) += 1;
 
         // Replay logic matching Python TapeReplayer / OracleStubClient:
         // err = entry.get("error") or entry["response"].get("error")
@@ -288,10 +320,10 @@ mod tests {
     fn test_canonical_json_sorting() {
         let obj = serde_json::json!([
             {"to": "0x123", "data": "0xabc"},
-            "0x4d3d39e"
+            "latest"
         ]);
         let s = canonical_json(&obj);
-        assert_eq!(s, r#"[{"data":"0xabc","to":"0x123"},"0x4d3d39e"]"#);
+        assert_eq!(s, r#"[{"data":"0xabc","to":"0x123"},"latest"]"#);
     }
 
     #[test]

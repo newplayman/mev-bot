@@ -112,3 +112,53 @@ impl OracleReader {
         }
     }
 }
+
+/// Header of a corpus file (`_corpus_meta`): inputs of the oracle run.
+#[derive(Debug, Clone, Default)]
+pub struct CorpusMeta {
+    pub from_block: Option<u64>,
+    pub bootstrap_pinned_block: Option<u64>,
+    pub eth_price_usd: Option<f64>,
+}
+
+/// Reads `_corpus_meta` from the first non-empty corpus line (None if the first line is a log).
+pub fn read_corpus_meta(path: &Path) -> Result<Option<CorpusMeta>, String> {
+    let mut reader = open_reader(path)?;
+    let mut line = String::new();
+    loop {
+        line.clear();
+        let n = reader
+            .read_line(&mut line)
+            .map_err(|e| format!("Read error in {}: {}", path.display(), e))?;
+        if n == 0 {
+            return Ok(None);
+        }
+        let t = line.trim();
+        if t.is_empty() {
+            continue;
+        }
+        let v: serde_json::Value = match serde_json::from_str(t) {
+            Ok(v) => v,
+            Err(_) => return Ok(None),
+        };
+        let meta = match v.get("_corpus_meta") {
+            Some(m) => m,
+            None => return Ok(None),
+        };
+        let as_u64 = |k: &str| meta.get(k).and_then(|x| x.as_u64());
+        return Ok(Some(CorpusMeta {
+            from_block: as_u64("from_block"),
+            bootstrap_pinned_block: as_u64("bootstrap_pinned_block"),
+            eth_price_usd: meta.get("eth_price_usd").and_then(|x| x.as_f64()),
+        }));
+    }
+}
+
+/// Block number of the first log in the corpus (fallback when no meta block is recorded).
+pub fn peek_corpus_first_block(path: &Path) -> Result<Option<u64>, String> {
+    let mut rdr = CorpusReader::new(open_reader(path)?);
+    match rdr.next_log()? {
+        Some(raw) => Ok(Some(raw.decode()?.block)),
+        None => Ok(None),
+    }
+}

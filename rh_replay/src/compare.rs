@@ -490,6 +490,7 @@ pub const NO_ORACLE_SIGNAL: &str = "<NO_ORACLE_SIGNAL>";
 /// - aligned: (oracle outcome, rust outcome);
 /// - oracle signal with no Rust counterpart: (oracle outcome, NO_RUST_SIGNAL);
 /// - Rust signal with no oracle counterpart: (NO_ORACLE_SIGNAL, rust outcome).
+///
 /// Rows whose signal counts differ are therefore never silently skipped.
 #[allow(clippy::too_many_arguments)]
 pub fn compare_signals(

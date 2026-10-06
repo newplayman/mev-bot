@@ -66,6 +66,12 @@ pub struct Config {
 
     #[arg(long, help = "Path to dump emitted orders and estimates (.jsonl)")]
     pub dump_orders: Option<PathBuf>,
+
+    #[arg(long, help = "Explicit initial ETH/USD seed (oracle `--eth-price-usd`); default: corpus meta")]
+    pub eth_price_usd: Option<f64>,
+
+    #[arg(long, default_value_t = 0.1, help = "Initial base fee in gwei (oracle `--base-fee-gwei`)")]
+    pub base_fee_gwei: f64,
 }
 
 impl Default for Config {
@@ -91,6 +97,8 @@ impl Default for Config {
             market_refs_interval: 60.0,
             bootstrap_concurrency: 16,
             dump_orders: None,
+            eth_price_usd: None,
+            base_fee_gwei: 0.1,
         }
     }
 }

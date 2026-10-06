@@ -268,6 +268,8 @@ pub struct LocalWindow {
     pub window: LocalTickWindow,
     pub applied_event_ids: HashSet<(u64, i64)>,
     pub refresh_jitter: f64,
+    /// (block, logIndex) of the last applied Ramses FeeAdjustment event (Python `last_fee_event_id`).
+    pub last_fee_event_id: Option<(u64, u64)>,
 }
 
 impl LocalWindow {
@@ -276,6 +278,7 @@ impl LocalWindow {
             window,
             applied_event_ids: HashSet::new(),
             refresh_jitter: 1.0,
+            last_fee_event_id: None,
         }
     }
 
