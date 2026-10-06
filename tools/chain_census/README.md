@@ -2,6 +2,37 @@
 
 **纯研究工具：只读、不签名、不发交易、不改动任何生产实盘代码。**
 
+## P5 profit_census
+
+`collect.py txmeta` remains resumable and defaults to the historical two-swap
+filter. `--min-swaps 1` includes single-swap transactions; `--include-liquidity`
+also includes transactions with Mint/Burn/ModifyLiquidity events. Use
+`--pause-file`, `--stop-file`, and `--health-url` to pause on operator request,
+stop cleanly, or wait while the RPC head timestamp is more than two seconds
+behind. Requests are capped at 20/s. Txmeta records now retain receipt logs,
+transaction value, and L1 fee fields as well as decoded transfers.
+
+```bash
+python3 -m tools.chain_census.collect txmeta --rpc http://127.0.0.1:8547 --shards-dir /data/census_p3asN/logs --out /data/census_work/txmeta_p5.jsonl.gz --min-swaps 1 --include-liquidity --max-rps 20 --pause-file /data/census_work/PAUSE_P5 --stop-file /data/census_work/STOP_P5 --health-url http://127.0.0.1:8547
+```
+
+`topic_census` deterministically samples block numbers (10% by default), calls
+unfiltered `eth_getLogs`, and binary-splits limited ranges. It uses a 5/s cap.
+`profit_census classify` consumes local shards and txmeta only and writes JSON
+and Markdown. Prices and decimals must be supplied for non-native tokens;
+missing prices are preserved under UNPRICED. `trace-sample` is read-only, uses
+callTracer, caps at 2/s and reports DEBUG_UNAVAILABLE without retrying.
+
+```bash
+python3 -m tools.chain_census.topic_census --rpc http://127.0.0.1:8547 --from-block 1 --to-block 100000 --out /data/census_work/topic_census.json
+python3 -m tools.chain_census.profit_census classify --shards-dir /data/census_p3asN/logs --txmeta /data/census_work/txmeta_p5.jsonl.gz --decimals /data/census_work/decimals.json --prices /data/census_work/prices.json --eth-usd 3000 --out /data/census_work/profit_census.json
+```
+
+Current strategy rules are evidence-bearing heuristics; protocol-specific
+decoding and pure native ETH internal transfers without receipt logs remain
+limitations. Missing prices/decimals remain UNPRICED. The new census RPC client
+allows only read methods.
+
 r3 架构裁决：机会的状态跟踪与报价由 rh-engine 的 shadow `--record-all` 负责（输出 `decisions.jsonl` 与 `final_state.json.gz`）。
 Python 不再重建状态、不再报价，只做：窗口日志/对手交易元数据采集、末态逐池闸门、对手归因、episode/漏斗/覆盖缺口报告、运维护栏。
 

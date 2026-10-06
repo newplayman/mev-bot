@@ -690,7 +690,15 @@ SWAP_TOPICS_FOR_TXMETA = {TOPIC_V2_SWAP.lower(), TOPIC_V3_SWAP.lower(), TOPIC_PA
                           TOPIC_V4_SWAP.lower()}
 
 
-def find_multi_swap_txs(shards_dir: Path, pool_meta: Optional[Dict[str, Any]] = None) -> List[str]:
+LIQUIDITY_TOPICS_FOR_TXMETA = {compute_keccak_topic(s).lower() for s in (
+    "Mint(address,address,int24,int24,uint128,uint256,uint256)",
+    "Burn(address,int24,int24,uint128,uint256,uint256)",
+    "ModifyLiquidity(bytes32,address,int24,int24,int256,bytes32)",
+)}
+
+
+def find_multi_swap_txs(shards_dir: Path, pool_meta: Optional[Dict[str, Any]] = None,
+                        min_swaps: int = 2, include_liquidity: bool = False) -> List[str]:
     """Tx hashes with >= 2 Swap logs (cyclic-arbitrage candidates).  When pool metadata is given and every leg of a
     tx decodes, the tx must also close a cycle (first token_in == last token_out); a tx with an undecodable leg is
     kept (cannot be ruled out)."""
@@ -698,13 +706,16 @@ def find_multi_swap_txs(shards_dir: Path, pool_meta: Optional[Dict[str, Any]] = 
     groups: Dict[str, List[Dict[str, Any]]] = {}
     for log in iter_logs_from_shards(shards_dir):
         topics = log.get("topics") or []
-        if topics and topics[0].lower() in SWAP_TOPICS_FOR_TXMETA:
+        if topics and (topics[0].lower() in SWAP_TOPICS_FOR_TXMETA or
+                       (include_liquidity and topics[0].lower() in LIQUIDITY_TOPICS_FOR_TXMETA)):
             h = (log.get("transactionHash") or "").lower()
             if h:
                 groups.setdefault(h, []).append(log)
     out = []
     for h, logs in sorted(groups.items()):
-        if len(logs) < 2:
+        swap_count = sum(1 for log in logs if (log.get("topics") or [""])[0].lower() in SWAP_TOPICS_FOR_TXMETA)
+        if swap_count < min_swaps and not (include_liquidity and any(
+                (log.get("topics") or [""])[0].lower() in LIQUIDITY_TOPICS_FOR_TXMETA for log in logs)):
             continue
         if pool_meta:
             from tools.chain_census.attribution import parse_swap_leg
@@ -765,6 +776,13 @@ def build_txmeta_record(tx_hash: str, tx: Optional[Dict[str, Any]], rc: Optional
         "blockNumber": _hex_int(rc.get("blockNumber")),
         "status": _hex_int(rc.get("status")),
     }
+    # Keep the historical record schema byte-for-byte when older RPC fixtures omit
+    # these optional transaction/receipt values.
+    for key, source in (("value", tx), ("l1Fee", rc), ("l1GasUsed", rc), ("l1GasPrice", rc)):
+        if source.get(key) is not None:
+            rec[key] = _hex_int(source.get(key))
+    if isinstance(rc.get("logs"), list):
+        rec["logs"] = rc["logs"]
     tr = receipt_transfers(rc)
     if tr is not None:
         rec["transfers"] = tr
@@ -773,7 +791,8 @@ def build_txmeta_record(tx_hash: str, tx: Optional[Dict[str, Any]], rc: Optional
 
 def collect_txmeta(rpc_client: Any, shards_dir: Path, out_file: Path, flush_every: int = 200,
                    stop_file: Optional[Path] = None, pool_meta: Optional[Dict[str, Any]] = None,
-                   max_txs: int = 200000) -> Dict[str, Any]:
+                   max_txs: int = 200000, min_swaps: int = 2, include_liquidity: bool = False,
+                   pause_file: Optional[Path] = None, health_url: Optional[str] = None) -> Dict[str, Any]:
     """Fetches eth_getTransactionByHash + eth_getTransactionReceipt for cycle-candidate txs (see find_multi_swap_txs).
     Resumable: hashes with a successful record in out_file are skipped (records holding "error" are retried);
     out_file is rewritten atomically, also on exceptions (try/finally).  A per-tx RPC error is recorded and the
@@ -786,7 +805,7 @@ def collect_txmeta(rpc_client: Any, shards_dir: Path, out_file: Path, flush_ever
                 if line.strip():
                     r = json.loads(line)
                     done[r["hash"]] = r
-    hashes = find_multi_swap_txs(shards_dir, pool_meta)
+    hashes = find_multi_swap_txs(shards_dir, pool_meta, min_swaps, include_liquidity)
     truncated = max(0, len(hashes) - max_txs)
     hashes = hashes[:max_txs]
     todo = [h for h in hashes if h not in done or "error" in done[h]]
@@ -806,6 +825,24 @@ def collect_txmeta(rpc_client: Any, shards_dir: Path, out_file: Path, flush_ever
             if stop_file and Path(stop_file).exists():
                 stopped = True
                 break
+            while pause_file and Path(pause_file).exists() and not (stop_file and Path(stop_file).exists()):
+                time.sleep(1)
+            if stop_file and Path(stop_file).exists():
+                stopped = True
+                break
+            if health_url:
+                health_client = HttpRpcClient(health_url, rate_limiter=RateLimiter(5))
+                while True:
+                    health = health_client.call("eth_blockNumber", [])
+                    head = int(health["result"], 16)
+                    block = health_client.call("eth_getBlockByNumber", [hex(head), False])["result"]
+                    if time.time() - int(block["timestamp"], 16) <= 2:
+                        break
+                    time.sleep(1)
+                    if stop_file and Path(stop_file).exists():
+                        stopped = True
+                        break
+                if stopped: break
             try:
                 tx = rpc_client.call("eth_getTransactionByHash", [h]).get("result")
                 rc = rpc_client.call("eth_getTransactionReceipt", [h]).get("result")
@@ -865,8 +902,12 @@ def parse_args(argv=None):
     p_tx.add_argument("--rpc", type=str, default="http://172.31.19.150:8547")
     p_tx.add_argument("--shards-dir", type=Path, required=True)
     p_tx.add_argument("--out", type=Path, required=True, help="txmeta jsonl.gz (resumable)")
-    p_tx.add_argument("--max-rps", type=float, default=30.0)
+    p_tx.add_argument("--max-rps", type=float, default=20.0)
     p_tx.add_argument("--stop-file", type=Path, default=None)
+    p_tx.add_argument("--pause-file", type=Path, default=None)
+    p_tx.add_argument("--health-url", type=str, default=None)
+    p_tx.add_argument("--min-swaps", type=int, default=2)
+    p_tx.add_argument("--include-liquidity", action="store_true")
     p_tx.add_argument("--max-txs", type=int, default=200000, help="cap on candidate txs fetched")
     p_tx.add_argument("--watchlist", type=Path, default=None, help="pool meta to pre-filter non-cycle txs (first choice)")
     p_tx.add_argument("--registry", type=Path, default=None, help="pool meta for the cycle pre-filter when no --watchlist is given; with neither, every >=2-swap tx is fetched")
@@ -893,6 +934,8 @@ def main(argv=None):
         return gate.main(["--rpc", args.rpc, "--final-state", str(args.final_state),
                           "--out", str(args.out), "--max-rps", str(args.max_rps)])
 
+    if subcmd == "txmeta":
+        args.max_rps = min(20.0, args.max_rps)
     stats = RpcStats()
     client = HttpRpcClient(rpc_url=args.rpc, rate_limiter=RateLimiter(max_rps=args.max_rps), stats=stats)
 
@@ -902,7 +945,9 @@ def main(argv=None):
             from tools.chain_census.attribution import load_pool_meta
             meta = load_pool_meta(args.watchlist, args.registry)
         res = collect_txmeta(client, args.shards_dir, args.out, stop_file=args.stop_file, pool_meta=meta,
-                             max_txs=args.max_txs)
+                             max_txs=args.max_txs, min_swaps=args.min_swaps,
+                             include_liquidity=args.include_liquidity, pause_file=args.pause_file,
+                             health_url=args.health_url)
         print(json.dumps(res))
         return 3 if res["stopped"] else 0
 
