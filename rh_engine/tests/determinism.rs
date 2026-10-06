@@ -70,7 +70,7 @@ fn spawn_fixture_rpc_server(
             let running_inner = running_clone.clone();
 
             std::thread::spawn(move || {
-                let _ = stream.set_read_timeout(Some(Duration::from_millis(5000)));
+                let _ = stream.set_read_timeout(Some(Duration::from_millis(60000)));
                 let mut reader = BufReader::new(match stream.try_clone() {
                     Ok(s) => s,
                     Err(_) => return,
@@ -92,6 +92,13 @@ fn spawn_fixture_rpc_server(
                                     if k.trim().eq_ignore_ascii_case("content-length") {
                                         content_length = v.trim().parse().unwrap_or(0);
                                     }
+                                }
+                            }
+                            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {
+                                if running_inner.load(Ordering::Relaxed) {
+                                    continue;
+                                } else {
+                                    return;
                                 }
                             }
                             Err(_) => return,
