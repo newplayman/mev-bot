@@ -63,7 +63,7 @@
    - `parse_receipt_json`：兼顾各 RPC 节点返回格式（`0x` 前缀十六进制与十进制字符串、数值类型）；
    - 提取 `gasUsed`, `effectiveGasPrice`, `status`, `gasUsedForL1`, `blockNumber`；
    - 计算 `gas_spent_wei = gas_used * effective_gas_price`；
-   - 强制断言 `gasUsedForL1 <= gasUsed`，符合 Arbitrum Nitro 的 L1 打包模型。
+   - 注意：代码中**没有**对 `gasUsedForL1 <= gasUsed` 的强制断言（`parse_receipt_json` 只解析并保存该字段；仅在测试夹具上观察到该关系成立）。此前版本的本句描述为“强制断言”，与代码不符，已更正。
 
 ### 3.3 `rh_submit::types::SubmitInput` 解析修正
 在 `rh_submit/src/types.rs` 中：
@@ -74,7 +74,19 @@
 
 ## 4. 黄金测试向量（Golden Vectors）生成与验证结果
 
-通过编写并运行 `tools/live/gen_gas_vectors.py`，从 commit `8eef5af` 中抽取 Python 原版实现，生成了包含 799 组测试用例的黄金文件 `tools/live/golden/gas_vectors_8eef5af.jsonl`。
+通过运行 `tools/live/gen_gas_vectors.py` 生成包含 799 组测试用例的黄金文件 `tools/live/golden/gas_vectors_8eef5af.jsonl`。
+
+### 向量来源（provenance，如实说明）
+每条向量带 `provenance` 字段。当前生成器（P4e-3 item 6 之后）用 `git archive 8eef5af tools` 解出 8eef5af 的 `tools/` 树并从中 import 真实模块，实际**调用**以下 Python 原版函数（需要实例的方法用最小属性 stub 作为 `self`）：
+- `LiveRunner._fast_gas_limit`（live_runner.py:2707-2711）→ fast_gas_limit 420 条
+- `LiveRunner._gas_price`（live_runner.py:2153 起）→ gas_price_cache 120 条
+- `LiveSubmitter._check_caps_and_charge`（live_submitter.py:1110 起，live 模式、无 Governor）→ spend_cap_check 75 条
+- `LiveSubmitter._poll_receipt_locked`（live_submitter.py:1496 起）→ spend_settlement 13 + spend_settlement_parametric 40 条
+- `receipt_ledger.normalize_receipt` → receipt_normalization 11 条
+以上 executed = 679 条。**仍为手抄公式（transcribed）的只有 `max_fee_per_gas` 120 条**：其公式 `max(1, math.ceil(gas_price * cfg.max_fee_multiplier))`（live_runner.py:2538）是大函数内的内联表达式，无法单独调用。
+历史：e0b0f68 / 45ebe66 版本的生成器只有 `normalize_receipt` 这 11 条是真调用，其余 788 条为手抄公式，而本节原文称“抽取 Python 原版实现”，该表述不实，现已更正。
+切换为真调用后重新生成：799 条中与旧（手抄）版本不同的向量数 = 0（忽略新增的 provenance 字段），即手抄公式在这 799 条上与真实代码输出一致（差异 0）。
+部分字段是对真实输出的算术派生（生成器内标注 DERIVED：`reason`、`actual_cost_wei`、`diff`、halt_reason 的拼接），不是 Python 直接返回。
 
 ### 向量覆盖分布
 - `fast_gas_limit`: 420 组（覆盖 base gas limit 1 ~ 3,000,000，额外 gas 0 ~ 65,000，倍数 1.0 ~ 2.0）
@@ -144,10 +156,34 @@ test test_receipt_gas_spent_settlement_parity ... ok
 
 严格执行指令规定的三大防伪造原则：
 1. **结论由判据变量动态组装**：
-   所有测试用例与本报告中结论字符串均由 `passed_cases == total_cases`、`diff == 0` 以及 `is_degenerate` 判定标志拼装生成，脚本与测试代码中无任何硬编码的“无条件通过”伪造字符串。
+   测试用例中的结论字符串由 `passed_cases == total_cases`、`diff == 0` 以及 `is_degenerate` 判定标志拼装生成，脚本与测试代码中无任何硬编码的“无条件通过”伪造字符串。
 2. **拒绝形容词替代计算**：
    每一项比较均展示了精确数值、期望值与差值（例如：`diff = act - exp = 0`，差值严格为 0）。
 3. **退化条件检测**：
    - 向量测试设置了 `total_cases < 200` 退化熔断，实测 `total_cases = 799`，状态为 `VALID`；
    - 收据对齐测试设置了 `total_checks < 8` 退化熔断，实测 `total_checks = 11`，状态为 `VALID`。
    - 两个测试均非退化样本，判定结果真实有效。
+
+---
+
+## 7. P4e-3 修订：接线、上限强制与更正（本节覆盖前文冲突之处）
+
+### 7.1 常量更正（对照 8eef5af，已核对）
+| 常量 | 旧 Rust 值 | Python 8eef5af | 现 Rust |
+| :--- | :--- | :--- | :--- |
+| `ABSOLUTE_MAX_SPEND_WEI` | 1e18 | `live_submitter.py:118` `ABSOLUTE_MAX_SPEND_WEI = 10**16` | 1e16（`rh_ctl::gas_settle`，`rh_submit::gas_model` 重导出） |
+| `DEFAULT_MAX_SPEND_WEI` | 1e15 | `live_submitter.py:117` `DEFAULT_MAX_SPEND_WEI = 5 * 10**15` | 5e15 |
+| `DEFAULT_GAS_LIMIT_MULTIPLIER` | 1.0 | `live_runner.py:120` `DEFAULT_GAS_LIMIT_MULTIPLIER = 1.3` | 1.3 |
+倍数校验（`live_runner.py:464-467`）已移植为 `gas_model::validate_multipliers`：`max_fee_multiplier` 须为有限数，且两倍数均须 `>= 1.0`；比 Python 更严之处：`gas_limit_multiplier` 也须有限（Python 对 +inf 放行，用到 `math.ceil(inf)` 时才抛 OverflowError）。第 2 节表中对应“MATCH”行的常量与出处以本节为准。
+
+### 7.2 现已在生产路径强制的规则
+- 每单 gas 上限：`Gate::check_and_reserve` 对 `worst_case_wei > lease.max_gas_wei_per_order` 拒单（Python `live_submitter.py:1133`）。
+- 收据 gas > worst 或 == 0：`OutcomeTracker::report_outcome` 返回错误，Gate 停机（fail-closed）、订单保持在途（Python `:1535-1547`、`in_flight=None` 仅在 `:1559`）。
+- lease `max_spend_wei` 须 `0 < x <= 1e16`，`max_gas_wei_per_order` 须 `> 0`（后者为 Rust 额外的 fail-closed 约束，Python 无对应项），否则 `grant_lease` 拒绝且不改变现有 lease 状态。
+- 无收据结局（`NotIncluded` / `ExpiredUnknown`）：记账 gas 由 `settle_order_gas` 决定，恒为 worst、退款 0，忽略调用方传入的值。**有意与 Python `receipt_ledger.settle_not_included`（记 0 gas）不同**：rh_ctl 的 `NotIncluded` 也用于发送后失败，无法证明未上链，故保守记满 worst。
+- `SubmitInput::from_json`（`rh_ctl_harness` 的生产路径入口）：校验倍数；`gas_limit` 缺省而仅有 `gas_limit_est` 时按 `fast_gas_limit` 乘 1.3；`max_fee_per_gas` 缺省时按 `compute_max_fee_per_gas`（默认 2.0）而不是直接用 gas price；worst case 经 `gas_model::worst_case_wei`。
+
+### 7.3 仍然未接入生产路径 / 未覆盖（open）
+- `gas_model::{SpendCapTracker, check_spend_cap, settle_spend, eval_gas_price_cache, parse_receipt_json}` 是对 Python 的并行移植，只被向量/收据测试调用，生产代码零引用；生产执行的是 `rh_ctl::gas_settle` 中的规则（二者的等价性只由各自的测试分别对 Python 向量/规则验证，没有直接互比）。
+- 没有 `classify_receipt` 的 executor 地址检查与 Skipped+Executed 冲突规则；没有 `gasUsedForL1 <= gasUsed` 断言。
+- `compute_max_fee_per_gas` / `fast_gas_limit` 对 NaN 仍沿用 Rust `as` 转换（NaN→0→max(1)），靠入口的 `validate_multipliers` 阻止 NaN 进入。
