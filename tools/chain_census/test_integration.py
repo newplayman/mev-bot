@@ -86,3 +86,13 @@ def test_named_pool_rows_merge_versions_for_both_callers():
     named = SF._top_named(reasons, values, groups)
     assert named == [{"pool": p, "value_usd": 9.0, "versions": 2,
                       "deciding_reason": ["NEVER_TOUCHED_IN_WINDOW", "SPAN_GE_STATIC_MIN_BLOCKS"], "quote_rows": 3}]
+
+    p2, p3 = "0x" + "bc" * 20, "0x" + "cd" * 20
+    versions = SF.PoolVersions({p: [(10, 0), (20, 0)], p2: [(14, 0), (24, 0)], p3: [(14, 0), (24, 0)]}, (0, 100))
+    cycles = [{"status": "QUOTED", "head": 15, "net_usd": 3.0, "pools": [p, p2, p3], "tokens": ["a", "b", "c", "a"]},
+              {"status": "QUOTED", "head": 16, "net_usd": 4.0, "pools": [p, p2, p3], "tokens": ["a", "b", "c", "a"]},
+              {"status": "QUOTED", "head": 25, "net_usd": 5.0, "pools": [p, p2, p3], "tokens": ["a", "b", "c", "a"]},
+              {"status": "QUOTED", "head": 26, "net_usd": 6.0, "pools": [p, p2, p3], "tokens": ["a", "b", "c", "a"]}]
+    tri_stock = SF.stock_flow_cycles(cycles, versions, 1)["stock"]["top_pools_named"]
+    assert tri_stock == [{"pool": p, "value_usd": 6.0, "versions": 2,
+                          "deciding_reason": ["SPAN_GE_STATIC_MIN_BLOCKS"], "quote_rows": 4}]
