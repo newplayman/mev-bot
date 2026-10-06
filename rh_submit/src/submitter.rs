@@ -32,15 +32,47 @@ fn compute_tx_hash(raw_bytes: &[u8]) -> String {
     format!("0x{}", hex::encode(output))
 }
 
+/// N5 pure window re-check (Python `_PreChargeGuard._recheck_margins`, live_runner.py:1134-1141):
+/// `blocks_left = max_block - highest head seen`, `secs_left = deadline - now`; refuse when either is below its
+/// minimum. A window that does not fit u64 can never be valid and is refused (fail closed). No IO, no allocation.
+pub fn pre_send_window_check(
+    plan: &rh_plan::PlanDto,
+    head_now: u64,
+    now_s: f64,
+    min_block_margin: u64,
+    min_deadline_margin_s: f64,
+) -> Result<(), SubmitError> {
+    let (block_margin, deadline_margin_s) = match (
+        u64::try_from(plan.max_block_number).ok(),
+        u64::try_from(plan.deadline).ok(),
+    ) {
+        (Some(mb), Some(dl)) => (mb as i128 - head_now as i128, dl as f64 - now_s),
+        _ => (i128::MIN, f64::NEG_INFINITY),
+    };
+    if block_margin < min_block_margin as i128 || deadline_margin_s < min_deadline_margin_s {
+        return Err(SubmitError::PreSendWindowExpired {
+            block_margin,
+            deadline_margin_s,
+            min_block_margin,
+            min_deadline_margin_s,
+        });
+    }
+    Ok(())
+}
+
 /// Main submit chain coordinator.
 pub struct Submitter {
     gate: Arc<Gate>,
-    signer: Arc<ExecutorSigner>,
+    /// `None` for refuse/shadow built via [`Submitter::new_unsigned`]: no key material exists in the process.
+    signer: Option<Arc<ExecutorSigner>>,
     sender: Option<Sender>,
     block_clock: DynBlockClock,
     live_keys: Option<LiveKeys>,
     cli_confirmed: bool,
     mode: SubmitMode,
+    /// N5: `(min_block_margin, min_deadline_margin_s)` for the pre-send window re-check; `None` = check disabled
+    /// (golden / harness paths that do not model a moving head).
+    pre_send_margins: Option<(u64, f64)>,
     #[cfg(any(test, feature = "test-mock"))]
     tamper_tx_hash: bool,
 }
@@ -91,12 +123,12 @@ impl Submitter {
         } else if mode == SubmitMode::MockLive {
             let s = sender.as_ref().ok_or_else(|| {
                 SubmitError::InvalidInput(
-                    "MockLive mode requires valid Sender connected to loopback mock".to_string(),
+                    "mock-live mode requires valid Sender connected to loopback mock".to_string(),
                 )
             })?;
             if s.mode() != SenderMode::Live {
                 return Err(SubmitError::InvalidInput(
-                    "Sender mode must be configured as Live for MockLive submitter".to_string(),
+                    "Sender mode must be configured as Live for mock-live submitter".to_string(),
                 ));
             }
         }
@@ -104,7 +136,7 @@ impl Submitter {
         #[cfg(not(feature = "test-mock"))]
         if mode == SubmitMode::MockLive {
             return Err(SubmitError::InvalidInput(
-                "MockLive mode not compiled in (build with feature test-mock)".to_string(),
+                "mock-live mode not compiled in (build with feature test-mock)".to_string(),
             ));
         }
 
@@ -120,15 +152,60 @@ impl Submitter {
 
         Ok(Self {
             gate,
-            signer,
+            signer: Some(signer),
             sender,
             block_clock,
             live_keys,
             cli_confirmed,
             mode,
+            pre_send_margins: None,
             #[cfg(any(test, feature = "test-mock"))]
             tamper_tx_hash: false,
         })
+    }
+
+    /// Builds a Submitter that holds NO signer at all. Only Refuse / Shadow are allowed: those modes return
+    /// before the sign stage, so no key material has to exist in the process. Any other mode is an error.
+    pub fn new_unsigned(
+        gate: Arc<Gate>,
+        sender: impl Into<Option<Sender>>,
+        block_clock: DynBlockClock,
+        mode: SubmitMode,
+    ) -> Result<Self, SubmitError> {
+        if mode != SubmitMode::Refuse && mode != SubmitMode::Shadow {
+            return Err(SubmitError::NoSignerInMode { mode });
+        }
+        Ok(Self {
+            gate,
+            signer: None,
+            sender: sender.into(),
+            block_clock,
+            live_keys: None,
+            cli_confirmed: false,
+            mode,
+            pre_send_margins: None,
+            #[cfg(any(test, feature = "test-mock"))]
+            tamper_tx_hash: false,
+        })
+    }
+
+    /// Enables the N5 pre-send window re-check (Python `_PreChargeGuard`: `maxBlock - highest head >= min_block_margin`
+    /// and `deadline - now >= min_deadline_margin_s`, evaluated right before the charge).
+    pub fn set_pre_send_margins(&mut self, min_block_margin: u64, min_deadline_margin_s: f64) {
+        self.pre_send_margins = Some((min_block_margin, min_deadline_margin_s));
+    }
+
+    /// True when a signer is present.
+    pub fn has_signer(&self) -> bool {
+        self.signer.is_some()
+    }
+
+    /// The signer, or the distinct [`SubmitError::NoSignerInMode`] when none exists (always the case for
+    /// Refuse / Shadow built through [`Submitter::new_unsigned`]). The sign stage goes through this.
+    pub fn require_signer(&self) -> Result<&Arc<ExecutorSigner>, SubmitError> {
+        self.signer
+            .as_ref()
+            .ok_or(SubmitError::NoSignerInMode { mode: self.mode })
     }
 
     /// Test constructor: allows testing Live against local mock TLS endpoints.
@@ -145,12 +222,13 @@ impl Submitter {
     ) -> Self {
         Self {
             gate,
-            signer,
+            signer: Some(signer),
             sender: sender.into(),
             block_clock,
             live_keys,
             cli_confirmed,
             mode,
+            pre_send_margins: None,
             tamper_tx_hash: false,
         }
     }
@@ -336,7 +414,14 @@ impl Submitter {
 
         // 3. Stage 3: rh_signer sign_execute_arb_guarded
         let t_sign = Instant::now();
-        let signed = match self.signer.sign_execute_arb_guarded(
+        let signer = match self.require_signer() {
+            Ok(s) => Arc::clone(s),
+            Err(e) => {
+                let _ = self.gate.abort(permit, "no signer in this mode");
+                return Err(e);
+            }
+        };
+        let signed = match signer.sign_execute_arb_guarded(
             &plan_out.calldata_hex,
             input.nonce,
             input.gas_limit,
@@ -375,6 +460,25 @@ impl Submitter {
                 computed: computed_tx_hash,
                 expected: signed.tx_hash,
             });
+        }
+
+        // N5: pre-send window re-check against the LATEST in-memory head and the wall clock (no RPC, no IO).
+        // Python live_runner.py:1076 `_PreChargeGuard._recheck_margins`:
+        //   blocks_left = max_block - runner._max_head ; secs_left = deadline - utc_epoch()
+        //   if blocks_left < min_block_margin or secs_left < min_deadline_margin_s: raise PreChargeSkip
+        if let Some((min_block, min_deadline_s)) = self.pre_send_margins {
+            let head_now = self.block_clock.head_block();
+            let now_s = (self.gate.wall_now_ms() as f64) / 1000.0;
+            if let Err(e) = pre_send_window_check(
+                &plan_out.plan_dto,
+                head_now,
+                now_s,
+                min_block,
+                min_deadline_s,
+            ) {
+                let _ = self.gate.abort(permit, "pre-send window expired");
+                return Err(e);
+            }
         }
 
         // Pre-commit halt / kill-file check: if LIVE_STOP appeared between reserve and commit

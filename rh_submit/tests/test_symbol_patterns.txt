@@ -19,3 +19,14 @@ golden_signer
 TEST_SEED
 p2_golden_deterministic_test_seed
 derive_test_key_bytes
+send_synthetic_mock_success_receipt
+test_golden
+p2_golden
+MockLive
+offline_stub
+STUB_SIGNER_ADDRESS
+TEST_SIGNER_ADDRESS
+test_golden_key
+0000000000000000000000000000000000000000000000000000000000000001
+0xeBbd172E9608706716E174b32C7DEeCa5aa6cD2C
+ebbd172e9608706716e174b32c7deeca5aa6cd2c

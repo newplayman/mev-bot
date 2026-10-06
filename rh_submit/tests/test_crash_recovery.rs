@@ -19,7 +19,7 @@ fn load_first_golden_input() -> SubmitInput {
         }
         let record: Value = serde_json::from_str(&line).expect("parse json");
         if record.get("expected").and_then(|v| v.as_str()) == Some("ok") {
-            return SubmitInput::from_json(&record["inputs"]).expect("parse SubmitInput");
+            return SubmitInput::from_json(&common::golden_inputs(&record["inputs"])).expect("parse SubmitInput");
         }
     }
     panic!("no golden ok case found");

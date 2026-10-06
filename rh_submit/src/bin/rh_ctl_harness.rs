@@ -25,6 +25,7 @@ use rh_sender::mock_server::MockTlsServer;
 #[cfg(feature = "test-mock")]
 use rh_sender::{LiveKeys, SenderConfig};
 use rh_sender::Sender;
+#[cfg(feature = "test-mock")]
 use rh_signer::key::load_key_file_with_expected_address;
 use rh_signer::signer::ExecutorSigner;
 #[cfg(feature = "test-mock")]
@@ -32,6 +33,7 @@ use rh_submit::mock_rpc::{MockReadRpcServer, MockReceiptRecord};
 use rh_submit::{SubmitError, SubmitInput, SubmitMode, Submitter};
 #[cfg(feature = "test-mock")]
 use sha2::{Digest, Sha256};
+#[cfg(feature = "test-mock")]
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
@@ -49,8 +51,6 @@ const DEFAULT_MOCK_RPC_ADDR: &str = "127.0.0.1:18547";
 const TEST_SIGNER_ADDRESS: &str = "0xeBbd172E9608706716E174b32C7DEeCa5aa6cD2C";
 #[cfg(feature = "test-mock")]
 const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
-#[cfg(not(feature = "test-mock"))]
-const STUB_SIGNER_ADDRESS: &str = "0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf";
 const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,6 +85,8 @@ struct HarnessCli {
     #[allow(dead_code)]
     mock_rpc_addr: SocketAddr,
     read_rpc_url: Option<String>,
+    /// Non-test builds: address ONLY (reconcile / ctl hello). No key is ever loaded by refuse/shadow.
+    signer_expected_address: Option<String>,
     rate_per_min: Option<u64>,
     exit_after_orders: bool,
     halt_on_disconnect: bool,
@@ -136,6 +138,7 @@ fn parse_cli() -> Result<HarnessCli, String> {
     let mut synthetic_outcome_delay_ms = 300u64;
     let mut mock_rpc_addr = DEFAULT_MOCK_RPC_ADDR.parse::<SocketAddr>().unwrap();
     let mut read_rpc_url = None;
+    let mut signer_expected_address: Option<String> = None;
     let mut rate_per_min = None;
     let mut exit_after_orders = false;
     let mut halt_on_disconnect = false;
@@ -300,6 +303,13 @@ fn parse_cli() -> Result<HarnessCli, String> {
                 }
                 read_rpc_url = Some(url);
             }
+            "--signer-expected-address" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--signer-expected-address requires an argument".to_string());
+                }
+                signer_expected_address = Some(args[i].clone());
+            }
             "--rate-per-min" => {
                 i += 1;
                 if i >= args.len() {
@@ -378,6 +388,7 @@ fn parse_cli() -> Result<HarnessCli, String> {
         synthetic_outcome_delay_ms,
         mock_rpc_addr,
         read_rpc_url,
+        signer_expected_address,
         rate_per_min,
         exit_after_orders,
         halt_on_disconnect,
@@ -469,70 +480,6 @@ fn create_test_golden_signer() -> Result<ExecutorSigner, String> {
     .map_err(|e| format!("create ExecutorSigner: {:?}", e))
 }
 
-#[cfg(not(feature = "test-mock"))]
-fn create_offline_stub_signer() -> Result<ExecutorSigner, String> {
-    let tmp = tempfile::tempdir().map_err(|e| format!("create stub key tempdir: {}", e))?;
-    let dir = tmp.path();
-    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
-        .map_err(|e| format!("chmod key dir: {}", e))?;
-    let key_file = dir.join("offline_stub_key.txt");
-    {
-        let mut f = File::create(&key_file).map_err(|e| format!("create stub key file: {}", e))?;
-        f.write_all(b"0x0000000000000000000000000000000000000000000000000000000000000001\n")
-            .map_err(|e| format!("write stub key file: {}", e))?;
-    }
-    std::fs::set_permissions(&key_file, std::fs::Permissions::from_mode(0o600))
-        .map_err(|e| format!("chmod key file: {}", e))?;
-
-    let redacted_key =
-        load_key_file_with_expected_address(&key_file, STUB_SIGNER_ADDRESS)
-            .map_err(|e| format!("load stub key file: {}", e))?;
-
-    let allowed_tokens = vec![
-        "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(),
-        "0x5fc5360d0400a0fd4f2af552add042d716f1d168".to_string(),
-        "0x38b2d137f8646b2b48981442c5b967d8f4bc9243".to_string(),
-    ];
-
-    let mut max_amount_in = HashMap::new();
-    max_amount_in.insert(
-        "0x5fc5360d0400a0fd4f2af552add042d716f1d168".to_string(),
-        500_000_000u128,
-    );
-    max_amount_in.insert(
-        "0x38b2d137f8646b2b48981442c5b967d8f4bc9243".to_string(),
-        500_000_000u128,
-    );
-    max_amount_in.insert(
-        "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(),
-        200_000_000_000_000_000u128,
-    );
-
-    let allowed_pools = vec![
-        "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443".to_string(),
-        "0x17c14d2c404d167802b16c450d3c99f88f2c4f4d".to_string(),
-        "0x1111111111111111111111111111111111111111".to_string(),
-        "0x2222222222222222222222222222222222222222".to_string(),
-        "0x3333333333333333333333333333333333333333".to_string(),
-        "0x4444444444444444444444444444444444444444".to_string(),
-        "0x5555555555555555555555555555555555555555".to_string(),
-    ];
-
-    ExecutorSigner::new(
-        redacted_key,
-        STUB_SIGNER_ADDRESS,
-        EXECUTOR_ADDRESS,
-        &allowed_tokens,
-        &allowed_pools,
-        &max_amount_in,
-        3_000_000,
-        1_000_000_000,
-        120,
-        600,
-    )
-    .map_err(|e| format!("create ExecutorSigner: {:?}", e))
-}
-
 struct SyntheticOrder {
     input: SubmitInput,
     golden_id: String,
@@ -555,6 +502,17 @@ fn load_synthetic_orders(file_path: &Path) -> Result<Vec<SyntheticOrder>, String
 
         let inputs_val = record.get("inputs").unwrap_or(&record);
         #[allow(unused_mut)]
+        // test-mock only: golden synthetic orders predate the N1 tax gate. Non-test builds never relax it.
+        #[cfg(feature = "test-mock")]
+        let inputs_relaxed = {
+            let mut v = inputs_val.clone();
+            if v.get("config").and_then(|c| c.get("require_base_tax_clear")).is_none() {
+                v["config"]["require_base_tax_clear"] = serde_json::json!(false);
+            }
+            v
+        };
+        #[cfg(feature = "test-mock")]
+        let inputs_val = &inputs_relaxed;
         let mut input = SubmitInput::from_json(inputs_val)
             .map_err(|e| format!("parse SubmitInput on line {}: {}", line_no + 1, e))?;
 
@@ -808,24 +766,23 @@ fn main() {
         .unwrap_or(100);
     let block_clock = Arc::new(MockBlockClock::new(initial_head));
 
-    // 6. Derive signer
+    // 6. Signer: test-mock builds derive the public golden test signer; non-test builds construct NO signer at
+    //    all (refuse/shadow never sign). The address is only needed for reconcile / ctl hello.
     #[cfg(feature = "test-mock")]
-    let signer = match create_test_golden_signer() {
-        Ok(s) => Arc::new(s),
+    let signer: Option<Arc<ExecutorSigner>> = match create_test_golden_signer() {
+        Ok(s) => Some(Arc::new(s)),
         Err(e) => {
             eprintln!("rh-ctl-harness fatal: create test signer failed: {}", e);
             std::process::exit(1);
         }
     };
     #[cfg(not(feature = "test-mock"))]
-    let signer = match create_offline_stub_signer() {
-        Ok(s) => Arc::new(s),
-        Err(e) => {
-            eprintln!("rh-ctl-harness fatal: create stub signer failed: {}", e);
-            std::process::exit(1);
-        }
+    let signer: Option<Arc<ExecutorSigner>> = None;
+    let signer_address: String = match (&signer, &cli.signer_expected_address) {
+        (Some(s), _) => s.address().to_string(),
+        (None, Some(a)) => a.clone(),
+        (None, None) => String::new(),
     };
-    let signer_address = signer.address().to_string();
 
     // 7. In Refuse/Shadow mode: no Sender is created (Safety H2: never connects to any sequencer)
     //    In MockLive mode: start loopback mock sequencer and loopback mock read RPC
@@ -966,6 +923,12 @@ fn main() {
         read_rpc_url
     {
         use rh_submit::reconcile::{reconcile_startup, HttpReadRpcClient};
+        if signer_address.is_empty() {
+            eprintln!(
+                "rh-ctl-harness fatal: --read-rpc-url needs --signer-expected-address in a build without a signer"
+            );
+            std::process::exit(1);
+        }
         let rpc_client = HttpReadRpcClient::new(rpc_url);
         match reconcile_startup(open_orders, &signer_address, &rpc_client) {
             Ok(recon) => (recon.local_nonce, recon.open_orders, recon.inconsistency),
@@ -1028,15 +991,19 @@ fn main() {
         HarnessMode::MockLive => SubmitMode::MockLive,
     };
 
-    let mut submitter = match Submitter::new(
-        gate.clone(),
-        signer.clone(),
-        sender,
-        block_clock.clone(),
-        None,
-        cli_confirmed,
-        submit_mode,
-    ) {
+    let submitter_res = match signer.clone() {
+        Some(sg) => Submitter::new(
+            gate.clone(),
+            sg,
+            sender,
+            block_clock.clone(),
+            None,
+            cli_confirmed,
+            submit_mode,
+        ),
+        None => Submitter::new_unsigned(gate.clone(), sender, block_clock.clone(), submit_mode),
+    };
+    let mut submitter = match submitter_res {
         Ok(sub) => sub,
         Err(e) => {
             eprintln!("rh-ctl-harness fatal: create Submitter failed: {}", e);

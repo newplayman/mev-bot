@@ -105,6 +105,14 @@ required-features = ["test-mock"]
 name = "test_p4c_nonce_recovery"
 required-features = ["test-mock"]
 
+[[test]]
+name = "test_no_signer"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_pre_send_window"
+required-features = ["test-mock"]
+
 [dev-dependencies]
 trybuild = "1.0"
 regex = "1"

@@ -404,7 +404,7 @@ fn test_mock_live_raw_tx_matches_golden_re_stamped() {
     }
     let golden_line = golden_line.expect("found golden ok case");
     let rec: Value = serde_json::from_str(&golden_line).unwrap();
-    let mut input = rh_submit::SubmitInput::from_json(&rec["inputs"]).unwrap();
+    let mut input = rh_submit::SubmitInput::from_json(&common::golden_inputs(&rec["inputs"])).unwrap();
 
     let mock_server = rh_sender::mock_server::MockTlsServer::start();
     let (sender, keys) = create_test_mock_sender(&mock_server, SenderMode::Live);

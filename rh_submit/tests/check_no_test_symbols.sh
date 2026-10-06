@@ -6,6 +6,11 @@
 #                                             perf build; a perf+test-mock build is expected to be FLAGGED.
 #   check_no_test_symbols.sh --profile debug  same for target/debug
 #   check_no_test_symbols.sh --file PATH...   scan exactly these files (no build)
+#   check_no_test_symbols.sh --positive-control
+#                                             build rh_submit + rh_engine WITH `--features test-mock` (dev profile),
+#                                             scan the resulting rh-engine / rh-ctl-harness binaries and require that
+#                                             the scan FLAGS them (exit 0 only if violations > 0). Proves the scan can
+#                                             actually see the test symbols; a scan that cannot flag them is DEGENERATE.
 #
 # Exit 0 = no violation, 1 = violation (or no files / build failure = DEGENERATE).
 set -euo pipefail
@@ -18,8 +23,10 @@ cd "${CRATE_DIR}"
 
 PROFILE_DIR="release"
 EXPLICIT_FILES=()
+POSITIVE_CONTROL=0
 while [ $# -gt 0 ]; do
     case "$1" in
+        --positive-control) POSITIVE_CONTROL=1; PROFILE_DIR="debug"; shift ;;
         --profile) PROFILE_DIR="$2"; shift 2 ;;
         --file) shift; while [ $# -gt 0 ] && [[ "$1" != --* ]]; do EXPLICIT_FILES+=("$1"); shift; done ;;
         *) echo "unknown argument: $1"; exit 2 ;;
@@ -27,6 +34,12 @@ while [ $# -gt 0 ]; do
 done
 
 TARGET_FILES=()
+
+if [ "${POSITIVE_CONTROL}" -eq 1 ]; then
+    echo "Positive control: building rh_submit + rh_engine with --features test-mock (dev profile)..."
+    (cd "${CRATE_DIR}" && cargo build --features test-mock)
+    (cd "${ENGINE_DIR}" && cargo build --features test-mock)
+fi
 
 if [ "${#EXPLICIT_FILES[@]}" -gt 0 ]; then
     TARGET_FILES=("${EXPLICIT_FILES[@]}")
@@ -104,6 +117,16 @@ done
 echo "TOTAL_SCANNED_FILES=${#TARGET_FILES[@]}"
 echo "TOTAL_PATTERNS=${#PATTERNS[@]}"
 echo "TOTAL_VIOLATIONS=${TOTAL_VIOLATIONS}"
+
+if [ "${POSITIVE_CONTROL}" -eq 1 ]; then
+    if [ "${TOTAL_VIOLATIONS}" -gt 0 ]; then
+        echo "VERDICT=POSITIVE_CONTROL_OK: test-mock build flagged with total_violations=${TOTAL_VIOLATIONS} (>0)"
+        exit 0
+    else
+        echo "VERDICT=POSITIVE_CONTROL_DEGENERATE: test-mock build produced total_violations=0, the scan cannot see test symbols"
+        exit 1
+    fi
+fi
 
 if [ "${TOTAL_VIOLATIONS}" -eq 0 ]; then
     echo "VERDICT=PASS: all pattern counts are 0, total_violations=${TOTAL_VIOLATIONS}"

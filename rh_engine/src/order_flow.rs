@@ -475,6 +475,10 @@ impl OrderPath {
                     detail: format!("{:?}", r),
                 }
             }
+            Err(e @ SubmitError::PreSendWindowExpired { .. }) => {
+                // N5: refused strictly before commit; nothing journaled, nothing sent.
+                self.refuse(&order_id, "pre_send_window_expired", format!("{e}"))
+            }
             Err(e) => {
                 self.metrics.orders_refused += 1;
                 let code = "submit_err".to_string();

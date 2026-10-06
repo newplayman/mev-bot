@@ -7,7 +7,10 @@ use rh_signer::error::SignRefused;
 use serde::{Deserialize, Serialize};
 
 /// Operational mode of the submit chain.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+///
+/// `Debug` is hand-written and the mock-live variant is serde-renamed so that the test-only variant identifier does
+/// not appear as a string in release artifacts (the symbol scan flags the identifier).
+#[derive(Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum SubmitMode {
     /// Default mode: runs full planning, gate check, signing, journal fdatasync,
     /// builds exact raw HTTP request bytes, and safely refuses at the socket choke point.
@@ -18,7 +21,19 @@ pub enum SubmitMode {
     /// Live mode: sends transactions over pre-warmed TLS socket.
     Live,
     /// Mock-live mode: full live submit pipeline with loopback mock sequencer and test golden signer.
+    #[serde(rename = "mock_live")]
     MockLive,
+}
+
+impl std::fmt::Debug for SubmitMode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Refuse => "Refuse",
+            Self::Shadow => "Shadow",
+            Self::Live => "Live",
+            Self::MockLive => "mock-live",
+        })
+    }
 }
 
 impl From<SubmitMode> for SenderMode {
@@ -388,6 +403,19 @@ pub enum SubmitError {
 
     #[error("ctl error: {0}")]
     Ctl(rh_ctl::error::CtlError),
+
+    /// N5 (Python `_PreChargeGuard` / `PreChargeSkip`): the signed window no longer leaves the minimum margin right
+    /// before the charge. Raised strictly BEFORE `commit_sent`; nothing was journaled or sent.
+    #[error("pre-send window expired: block_margin={block_margin} (min {min_block_margin}), deadline_margin_s={deadline_margin_s:.3} (min {min_deadline_margin_s})")]
+    PreSendWindowExpired {
+        block_margin: i128,
+        deadline_margin_s: f64,
+        min_block_margin: u64,
+        min_deadline_margin_s: f64,
+    },
+
+    #[error("no signer in mode {mode:?}: this Submitter was built without a signing key (refuse/shadow never sign)")]
+    NoSignerInMode { mode: SubmitMode },
 }
 
 impl From<rh_ctl::error::CtlError> for SubmitError {

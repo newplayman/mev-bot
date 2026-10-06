@@ -21,7 +21,7 @@ fn load_one_golden_record() -> (SubmitInput, String, String) {
         }
         let record: Value = serde_json::from_str(&line).expect("parse json");
         if record.get("expected").and_then(|v| v.as_str()) == Some("ok") {
-            let input = SubmitInput::from_json(&record["inputs"]).expect("parse SubmitInput");
+            let input = SubmitInput::from_json(&common::golden_inputs(&record["inputs"])).expect("parse SubmitInput");
             let raw_tx_hex = record["raw_tx_hex"].as_str().expect("raw_tx_hex").to_string();
             let tx_hash = record["tx_hash"].as_str().expect("tx_hash").to_string();
             return (input, raw_tx_hex, tx_hash);

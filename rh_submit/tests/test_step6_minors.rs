@@ -19,7 +19,7 @@ fn load_golden() -> (SubmitInput, Vec<u8>, String) {
         }
         let rec: Value = serde_json::from_str(&line).unwrap();
         if rec.get("expected").and_then(|v| v.as_str()) == Some("ok") {
-            let input = SubmitInput::from_json(&rec["inputs"]).unwrap();
+            let input = SubmitInput::from_json(&common::golden_inputs(&rec["inputs"])).unwrap();
             let raw = hex::decode(rec["raw_tx_hex"].as_str().unwrap().trim_start_matches("0x")).unwrap();
             return (input, raw, rec["tx_hash"].as_str().unwrap().to_string());
         }

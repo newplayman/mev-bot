@@ -11,10 +11,11 @@ pub mod mock_rpc;
 pub mod gas_model;
 pub mod path_safety;
 pub mod reconcile;
+pub mod signer_load;
 pub mod submitter;
 pub mod types;
 
-pub use submitter::Submitter;
+pub use submitter::{pre_send_window_check, Submitter};
 pub use types::{SubmitError, SubmitInput, SubmitMode, SubmitOutcome, SubmitTiming};
 
 /// Guard constant indicating whether test bypasses are compiled into ANY crate of the send chain

@@ -345,3 +345,13 @@ pub fn create_test_mock_sender(mock_server: &MockTlsServer, mode: SenderMode) ->
 
     (sender, keys)
 }
+
+/// Golden orders predate the N1 tokenBase tax gate; tests that replay them opt out explicitly (the gate itself is
+/// covered by test_tax_gate.rs and rh_plan/tests/tax_gate_test.rs).
+pub fn golden_inputs(inputs: &serde_json::Value) -> serde_json::Value {
+    let mut v = inputs.clone();
+    if v.get("config").and_then(|c| c.get("require_base_tax_clear")).is_none() {
+        v["config"]["require_base_tax_clear"] = serde_json::json!(false);
+    }
+    v
+}

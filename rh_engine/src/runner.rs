@@ -40,6 +40,7 @@ use rh_sender::mock_server::MockTlsServer;
 #[cfg(feature = "test-mock")]
 use rh_sender::{LiveKeys, SenderConfig};
 use rh_sender::Sender;
+#[cfg(feature = "test-mock")]
 use rh_signer::key::load_key_file_with_expected_address;
 use rh_signer::signer::ExecutorSigner;
 use rh_submit::path_safety::verify_paths_safe;
@@ -56,9 +57,11 @@ use rh_replay::rpc::RpcClient;
 use rh_replay::types::{format_address, PairPersistenceTable, PoolId, TaxCache};
 
 use serde_json::json;
-#[cfg(any(test, feature = "test-mock"))]
+#[cfg(feature = "test-mock")]
 use sha2::{Digest, Sha256};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
+#[cfg(feature = "test-mock")]
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
@@ -68,7 +71,7 @@ use std::sync::mpsc::{channel, Receiver, Sender as StdSender};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
-#[cfg(any(test, feature = "test-mock"))]
+#[cfg(feature = "test-mock")]
 const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
 const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
 
@@ -242,6 +245,11 @@ pub struct RunArgs {
     #[arg(long, default_value_t = 1000)]
     pub gas_price_refresh_ms: u64,
 
+    /// Expected signer address (informational for the ctl hello in refuse/shadow). NO key is loaded in
+    /// refuse/shadow: this flag only names the address the Python bridge expects.
+    #[arg(long)]
+    pub signer_expected_address: Option<String>,
+
     /// Synthetic outcome delay in milliseconds for mock-live receipt polling
     #[arg(long, default_value_t = 50)]
     pub synthetic_outcome_delay_ms: u64,
@@ -278,17 +286,17 @@ impl EngineMode {
     }
 }
 
-#[cfg(any(test, feature = "test-mock"))]
+#[cfg(feature = "test-mock")]
 const TEST_SIGNER_ADDRESS: &str = "0xeBbd172E9608706716E174b32C7DEeCa5aa6cD2C";
 
-#[cfg(any(test, feature = "test-mock"))]
+#[cfg(feature = "test-mock")]
 fn derive_test_key_bytes() -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(TEST_SEED);
     hasher.finalize().into()
 }
 
-#[cfg(any(test, feature = "test-mock"))]
+#[cfg(feature = "test-mock")]
 fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<ExecutorSigner, String> {
     let key_bytes = derive_test_key_bytes();
     let key_hex = hex::encode(key_bytes);
@@ -362,84 +370,6 @@ fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<Execu
     .map_err(|e| format!("create ExecutorSigner: {:?}", e))
 }
 
-#[cfg(not(any(test, feature = "test-mock")))]
-const STUB_SIGNER_ADDRESS: &str = "0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf";
-
-#[cfg(not(any(test, feature = "test-mock")))]
-fn create_offline_stub_signer(whitelist_pools: Option<&[String]>) -> Result<ExecutorSigner, String> {
-    // In release builds without test-mock, signing is compile-time absent:
-    // Live mode is absent and MockLive requires test-mock.
-    // Refuse and Shadow modes never sign transactions.
-    // An offline stub signer with an ephemeral dummy key is used purely to satisfy Submitter initialization.
-    let tmp = tempfile::tempdir().map_err(|e| format!("create stub key tempdir: {}", e))?;
-    let dir = tmp.path();
-    let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
-    let key_file = dir.join("offline_stub_key.txt");
-    {
-        let mut f = File::create(&key_file).map_err(|e| format!("create stub key file: {}", e))?;
-        f.write_all(b"0x0000000000000000000000000000000000000000000000000000000000000001\n")
-            .map_err(|e| format!("write stub key file: {}", e))?;
-    }
-    let _ = std::fs::set_permissions(&key_file, std::fs::Permissions::from_mode(0o600));
-
-    let redacted_key =
-        load_key_file_with_expected_address(&key_file, STUB_SIGNER_ADDRESS)
-            .map_err(|e| format!("load stub key file: {}", e))?;
-
-    let allowed_tokens = vec![
-        "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(), // WETH
-        "0x5fc5360d0400a0fd4f2af552add042d716f1d168".to_string(), // USDC
-        "0x38b2d137f8646b2b48981442c5b967d8f4bc9243".to_string(), // USDT
-    ];
-
-    let mut max_amount_in = HashMap::new();
-    max_amount_in.insert(
-        "0x5fc5360d0400a0fd4f2af552add042d716f1d168".to_string(),
-        500_000_000u128,
-    );
-    max_amount_in.insert(
-        "0x38b2d137f8646b2b48981442c5b967d8f4bc9243".to_string(),
-        500_000_000u128,
-    );
-    max_amount_in.insert(
-        "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(),
-        200_000_000_000_000_000u128,
-    );
-
-    let mut allowed_pools = vec![
-        "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443".to_string(),
-        "0x17c14d2c404d167802b16c450d3c99f88f2c4f4d".to_string(),
-        "0x1111111111111111111111111111111111111111".to_string(),
-        "0x2222222222222222222222222222222222222222".to_string(),
-        "0x3333333333333333333333333333333333333333".to_string(),
-        "0x4444444444444444444444444444444444444444".to_string(),
-        "0x5555555555555555555555555555555555555555".to_string(),
-    ];
-
-    if let Some(wp) = whitelist_pools {
-        for p in wp {
-            let p_norm = p.to_lowercase();
-            if !allowed_pools.iter().any(|x| x.eq_ignore_ascii_case(&p_norm)) {
-                allowed_pools.push(p_norm);
-            }
-        }
-    }
-
-    ExecutorSigner::new(
-        redacted_key,
-        STUB_SIGNER_ADDRESS,
-        EXECUTOR_ADDRESS,
-        &allowed_tokens,
-        &allowed_pools,
-        &max_amount_in,
-        3_000_000,
-        1_000_000_000,
-        120,
-        600,
-    )
-    .map_err(|e| format!("create ExecutorSigner: {:?}", e))
-}
-
 pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<serde_json::Value> {
     let mode = EngineMode::parse(&args.mode).map_err(|e| anyhow::anyhow!(e))?;
 
@@ -455,6 +385,23 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 );
             }
         }
+    }
+
+    // N3 / N4: the plan config is mandatory and strictly validated BEFORE anything is opened. A missing file, an
+    // unknown / unimplemented key, a missing executor_version / band / residual or a missing cap refuses to start.
+    let plan_cfg_json: serde_json::Value = {
+        let p = args.plan_config.as_ref().ok_or_else(|| {
+            anyhow::anyhow!("N4 startup error: --plan-config is required (no implicit defaults: executor_version / guard band / residual / caps must be explicit)")
+        })?;
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p)?)
+            .map_err(|e| anyhow::anyhow!("plan config {:?}: {}", p, e))?;
+        rh_plan::LivePlanConfig::from_json_strict(&v)
+            .map_err(|e| anyhow::anyhow!("N3/N4 plan config {:?} rejected: {}", p, e))?;
+        v
+    };
+    // D9: a missing --pool-whitelist refuses to start (Python: an empty whitelist is fail-closed).
+    if args.pool_whitelist.is_none() {
+        anyhow::bail!("D9 startup error: --pool-whitelist is required in every mode (missing => refuse to start)");
     }
 
     let kill_file = args
@@ -518,10 +465,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     }
 
     // 3. Pool whitelist loading
-    let whitelist = if let Some(ref wl_path) = args.pool_whitelist {
-        Some(PoolWhitelist::load_from_file(wl_path).map_err(|e| anyhow::anyhow!(e))?)
-    } else {
-        None
+    let whitelist = match args.pool_whitelist {
+        Some(ref wl_path) => Some(PoolWhitelist::load_from_file(wl_path).map_err(|e| anyhow::anyhow!(e))?),
+        None => anyhow::bail!("D9 startup error: --pool-whitelist is required in every mode"),
     };
 
     // 4. Verify ctl_sock parent dir permissions (0700 & current uid)
@@ -602,12 +548,24 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         .with_block_clock(block_clock.clone()),
     );
 
-    // 10. Signer setup
+    // 10. Signer setup. refuse/shadow construct NO signer (no key material in the process). Only the test-mock
+    //     mock-live mode derives the public golden test signer; there is no other signer constructor in the
+    //     engine (the live loader `rh_submit::signer_load::load_signer_from_files` is not wired to any mode yet).
+    #[cfg(feature = "test-mock")]
     let wl_pools_ref = whitelist.as_ref().map(|w| w.allowed_pools());
-    #[cfg(any(test, feature = "test-mock"))]
-    let signer = Arc::new(create_test_golden_signer(wl_pools_ref).map_err(|e| anyhow::anyhow!(e))?);
-    #[cfg(not(any(test, feature = "test-mock")))]
-    let signer = Arc::new(create_offline_stub_signer(wl_pools_ref).map_err(|e| anyhow::anyhow!(e))?);
+    #[cfg(feature = "test-mock")]
+    let signer: Option<Arc<ExecutorSigner>> = if mode == EngineMode::MockLive {
+        Some(Arc::new(create_test_golden_signer(wl_pools_ref).map_err(|e| anyhow::anyhow!(e))?))
+    } else {
+        None
+    };
+    #[cfg(not(feature = "test-mock"))]
+    let signer: Option<Arc<ExecutorSigner>> = None;
+    let signer_address: String = match (&signer, &args.signer_expected_address) {
+        (Some(s), _) => s.address().to_string(),
+        (None, Some(a)) => a.clone(),
+        (None, None) => String::new(),
+    };
 
     // 11. ControlPlaneServer setup
     let server_cfg = ServerConfig {
@@ -615,7 +573,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         instance_id: "rh_engine".to_string(),
         version: "0.3".to_string(),
         mode: gate_mode_str.clone(),
-        address: signer.address().to_string(),
+        address: signer_address,
         executor: EXECUTOR_ADDRESS.to_string(),
         armed,
         trace_path: Some(args.state_dir.join("ctl_trace.jsonl")),
@@ -658,16 +616,13 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let sender: Option<Sender> = None;
 
     // 13. Submitter setup
-    let submitter = Submitter::new(
-        gate.clone(),
-        signer,
-        sender,
-        block_clock.clone(),
-        None,
-        cli_confirmed,
-        submit_mode,
-    )
+    let mut submitter = match signer {
+        Some(sg) => Submitter::new(gate.clone(), sg, sender, block_clock.clone(), None, cli_confirmed, submit_mode),
+        None => Submitter::new_unsigned(gate.clone(), sender, block_clock.clone(), submit_mode),
+    }
     .map_err(|e| anyhow::anyhow!("Failed to create Submitter: {:?}", e))?;
+    // N5: Python `_PreChargeGuard` re-check right before the charge, same thresholds as the adapter's window check.
+    submitter.set_pre_send_margins(args.min_block_margin, args.min_deadline_margin_s);
 
     // 13b. Gas price cache: filled synchronously here (cold path), then refreshed on an aux thread.
     let gas_cache = Arc::new(GasPriceCache::default());
@@ -821,11 +776,6 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             .run_id
             .clone()
             .unwrap_or_else(|| format!("rhengine{}", chrono::Utc::now().timestamp())),
-    };
-    let plan_cfg_json: serde_json::Value = match &args.plan_config {
-        Some(p) => serde_json::from_str(&std::fs::read_to_string(p)?)
-            .map_err(|e| anyhow::anyhow!("plan config {:?}: {}", p, e))?,
-        None => json!({}),
     };
     let mut order_path = OrderPath::new(
         gate.clone(),

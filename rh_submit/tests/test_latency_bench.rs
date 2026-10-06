@@ -40,7 +40,7 @@ fn load_first_golden_input() -> SubmitInput {
         }
         let record: Value = serde_json::from_str(&line).expect("parse json");
         if record.get("expected").and_then(|v| v.as_str()) == Some("ok") {
-            return SubmitInput::from_json(&record["inputs"]).expect("parse SubmitInput");
+            return SubmitInput::from_json(&common::golden_inputs(&record["inputs"])).expect("parse SubmitInput");
         }
     }
     panic!("no golden ok case found");
@@ -95,6 +95,9 @@ fn test_latency_p50_p99_measurement_against_mock() {
     let mut send_raw_us = Vec::with_capacity(num_iterations);
     let mut in_process_excluding_fdatasync_us = Vec::with_capacity(num_iterations);
     let mut total_in_process_us = Vec::with_capacity(num_iterations);
+    // N5: pre-send window re-check (added to the chain between sign and commit_sent)
+    let mut window_check_us = Vec::with_capacity(num_iterations);
+    let mut total_without_check_us = Vec::with_capacity(num_iterations);
 
     let total_runs = num_warmup + num_iterations;
 
@@ -138,6 +141,14 @@ fn test_latency_p50_p99_measurement_against_mock() {
             .expect("sign");
         let dur_sign_ns = t_sign_start.elapsed().as_nanos() as u64;
 
+        // 2b. N5 pre-send window re-check: in-memory head read + wall clock + two compares
+        let t_wc_start = Instant::now();
+        let head_now = test_env.block_clock.head_block();
+        let now_s = (test_env.gate.wall_now_ms() as f64) / 1000.0;
+        let wc = rh_submit::pre_send_window_check(&plan_out.plan_dto, head_now, now_s, 15, 1.5);
+        let dur_wc_ns = t_wc_start.elapsed().as_nanos() as u64;
+        assert!(wc.is_ok(), "golden window must satisfy the margins: {:?}", wc);
+
         // 3. commit_sent (journal fdatasync)
         let t_cs_start = Instant::now();
         let t_int_ns = test_env.gate.monotonic_now_ns();
@@ -173,6 +184,8 @@ fn test_latency_p50_p99_measurement_against_mock() {
             send_raw_us.push(dur_send_ns as f64 / 1_000.0);
             in_process_excluding_fdatasync_us.push(dur_excluding_fdatasync_ns as f64 / 1_000.0);
             total_in_process_us.push(dur_total_ns as f64 / 1_000.0);
+            window_check_us.push(dur_wc_ns as f64 / 1_000.0);
+            total_without_check_us.push(dur_total_ns.saturating_sub(dur_wc_ns) as f64 / 1_000.0);
         }
 
         // Clear in-flight and ack for next iteration
@@ -204,6 +217,8 @@ fn test_latency_p50_p99_measurement_against_mock() {
     send_raw_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
     in_process_excluding_fdatasync_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
     total_in_process_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    window_check_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    total_without_check_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
 
     let p50_cr = percentile(&check_reserve_us, 50.0);
     let p99_cr = percentile(&check_reserve_us, 99.0);
@@ -222,6 +237,12 @@ fn test_latency_p50_p99_measurement_against_mock() {
     let p50_total = percentile(&total_in_process_us, 50.0);
     let p99_total = percentile(&total_in_process_us, 99.0);
 
+    println!("\n[N5] pre-send window re-check: p50 {:.3} us | p99 {:.3} us | max {:.3} us",
+        percentile(&window_check_us, 50.0), percentile(&window_check_us, 99.0), window_check_us.last().copied().unwrap_or(0.0));
+    println!("[N5] total in-process BEFORE (without check): p50 {:.2} us | p99 {:.2} us",
+        percentile(&total_without_check_us, 50.0), percentile(&total_without_check_us, 99.0));
+    println!("[N5] total in-process AFTER  (with check):    p50 {:.2} us | p99 {:.2} us",
+        percentile(&total_in_process_us, 50.0), percentile(&total_in_process_us, 99.0));
     println!("\n================== LATENCY BENCHMARK REPORT ==================");
     println!("Platform Note: Measured on macOS local testbed (indicative, not authoritative for production Linux).");
     println!("Sample size n = {} (warmup = {})", check_reserve_us.len(), num_warmup);
