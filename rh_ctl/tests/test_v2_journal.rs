@@ -785,3 +785,143 @@ fn test_journal_written_by_5318e86_recovers_identically() {
     journal.append_intent(&make_dummy_order("new_D", 4, 4)).unwrap();
     assert_eq!(journal.open_orders_cached().unwrap().len(), 2);
 }
+
+// R1 integration test: verify that a journal containing EVERY valid record type:
+// - Intent (1)
+// - Outcome (2)
+// - Aborted (3)
+// - Audit (4)
+// - Correction (0x20)
+// - OutcomeAck (0x21)
+// is accepted consistently by every journal scanner:
+// 1. Recovery scan (`PresendJournal::open` / `scan_and_recover`)
+// 2. Corrections scan (`recover_corrections` / `scan_corrections_file`)
+// 3. Hello scan / lock-free scan (`scan_journal_state` / `open_orders_cached`)
+// And an unknown record type (e.g. 0x7F) is rejected as JournalCorrupt across all scanners.
+#[test]
+fn test_all_record_types_accepted_and_unknown_type_corrupt_in_all_scanners() {
+    use rh_ctl::journal::{scan_corrections_file, scan_journal_state, SettlementCorrection};
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("all_record_types.bin");
+    let options = JournalOptions {
+        capacity: 1024 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 0,
+    };
+    let journal = PresendJournal::open_with_options(&j_path, options.clone()).expect("open initial journal");
+
+    // 1. Intent: order 1 and order 2
+    let mut order1 = make_dummy_order("all_types_1", 1, 100);
+    order1.worst_case_wei = 50_000;
+    journal.append_intent(&order1).unwrap();
+
+    let mut order2 = make_dummy_order("all_types_2", 2, 101);
+    order2.worst_case_wei = 60_000;
+    journal.append_intent(&order2).unwrap();
+
+    // 2. Outcome: completes order 1
+    journal
+        .append_outcome_with_msg("all_types_1", "0xaaaa", 20_000, "bridge_msg_1")
+        .unwrap();
+
+    // 3. OutcomeAck: acks order 1 outcome
+    journal.append_outcome_ack("all_types_1").unwrap();
+
+    // 4. Aborted: order 3
+    let order3 = make_dummy_order("all_types_3", 3, 102);
+    journal.append_intent(&order3).unwrap();
+    journal
+        .append_aborted("all_types_3", "operator_aborted")
+        .unwrap();
+
+    // 5. Audit record
+    journal
+        .append_audit("nonce-reset", "all_types_3", 102, 1234567890, "audit reason")
+        .unwrap();
+
+    // 6. Settlement Correction: corrects order 2 worst_case_wei downwards
+    journal
+        .append_settlement_correction(&SettlementCorrection {
+            order_id: "all_types_2".to_string(),
+            tx_hash: "0x12345678".to_string(),
+            original_gas_wei: 60_000,
+            corrected_gas_wei: 45_000,
+            reason: "partial refund".to_string(),
+            timestamp_ms: 1234567890,
+        })
+        .unwrap();
+
+    // --- Verify every scanner accepts this journal ---
+
+    // Scanner 1: Recovery scan via PresendJournal::open
+    let journal_reopened = PresendJournal::open_with_options(&j_path, options.clone())
+        .expect("PresendJournal::open must accept all valid record types");
+    let open_orders = journal_reopened.recover_open_orders().unwrap();
+    assert_eq!(open_orders.len(), 1, "only all_types_2 should remain open");
+    assert_eq!(open_orders[0].order_id, "all_types_2");
+    assert_eq!(
+        open_orders[0].worst_case_wei, 45_000,
+        "correction must apply decrease on recovery scan"
+    );
+
+    // Scanner 2: Corrections scan
+    let corrections = journal_reopened.recover_corrections().unwrap();
+    assert_eq!(corrections.len(), 1);
+    assert_eq!(corrections[0].order_id, "all_types_2");
+    assert_eq!(corrections[0].corrected_gas_wei, 45_000);
+
+    // Scanner 3: Hello scan / scan_journal_state
+    let f_read = OpenOptions::new().read(true).open(&j_path).unwrap();
+    let file_len = f_read.metadata().unwrap().len();
+    let scan = scan_journal_state(&f_read, file_len).unwrap();
+    assert_eq!(scan.open_orders.len(), 1);
+    assert_eq!(scan.open_orders[0].order_id, "all_types_2");
+    assert_eq!(scan.open_orders[0].worst_case_wei, 45_000);
+    // order 1 was ACKed, so unacked_outcomes is empty
+    assert!(scan.unacked_outcomes.is_empty());
+
+    // Cached hello scan
+    let cached = journal_reopened.open_orders_cached().unwrap();
+    assert_eq!(cached.len(), 1);
+
+    // --- Verify unknown record type is rejected as JournalCorrupt by every scanner ---
+    let bad_path = td.journal_path("corrupted_unknown_type.bin");
+    std::fs::copy(&j_path, &bad_path).unwrap();
+    {
+        let f_bad = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&bad_path)
+            .unwrap();
+        // Overwrite record_type byte at offset 5 of the first slot with unknown type 0x7F
+        f_bad.write_all_at(&[0x7F], 5).unwrap();
+        f_bad.sync_all().unwrap();
+    }
+
+    // Scanner 1: Recovery scan fails with JournalCorrupt
+    let res_reopen = PresendJournal::open_with_options(&bad_path, options);
+    assert!(
+        matches!(res_reopen, Err(CtlError::JournalCorrupt(ref s)) if s.contains("Unknown v2 record type 127 at offset 0")),
+        "open / recovery scan must fail with JournalCorrupt, got: {:?}",
+        res_reopen.err()
+    );
+
+    // Scanner 2: scan_corrections_file fails with JournalCorrupt
+    let f_bad = OpenOptions::new().read(true).open(&bad_path).unwrap();
+    let res_corrections = scan_corrections_file(&f_bad, file_len);
+    assert!(
+        matches!(res_corrections, Err(CtlError::JournalCorrupt(ref s)) if s.contains("Unknown v2 record type 127 at offset 0")),
+        "scan_corrections must fail with JournalCorrupt, got: {:?}",
+        res_corrections.err()
+    );
+
+    // Scanner 3: scan_journal_state fails with JournalCorrupt
+    let res_state = scan_journal_state(&f_bad, file_len);
+    assert!(
+        matches!(res_state, Err(CtlError::JournalCorrupt(ref s)) if s.contains("Unknown v2 record type 127 at offset 0")),
+        "scan_journal_state must fail with JournalCorrupt, got: {:?}",
+        res_state.err()
+    );
+}
+
