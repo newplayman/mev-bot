@@ -12,11 +12,20 @@ path = "src/lib.rs"
 name = "rh-engine"
 path = "src/main.rs"
 
+[features]
+default = []
+test-mock = ["rh_submit/test-mock", "rh_sender/test-mock", "rh_ctl/test-helpers"]
+
 [dependencies]
 rh_core = { path = "../rh_core" }
 rh_quote = { path = "../rh_quote" }
 rh_replay = { path = "../rh_replay" }
 rh_hotpath = { package = "rh-hotpath", path = "../rh_hotpath" }
+rh_ctl = { path = "../rh_ctl" }
+rh_plan = { path = "../rh_plan" }
+rh_signer = { path = "../rh_signer" }
+rh_submit = { path = "../rh_submit" }
+rh_sender = { path = "../rh_sender" }
 clap = { version = "4.5", features = ["derive"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
@@ -27,6 +36,8 @@ ctrlc = "3.4"
 url = "2.5"
 chrono = { version = "0.4", features = ["serde"] }
 anyhow = "1.0"
+sha2 = "0.10"
+rustls = { version = "0.23.45", features = ["ring"] }
 
 [dev-dependencies]
 tempfile = "3"
