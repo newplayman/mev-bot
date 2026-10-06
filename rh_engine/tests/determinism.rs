@@ -416,9 +416,12 @@ fn test_synthetic_shadow_determinism_offline() {
 #[test]
 fn test_concurrent_completion_order_race_repro() {
     use rh_replay::pipeline::{WorkerJob, WorkerResult};
+    use std::collections::HashMap;
     use std::sync::atomic::AtomicUsize;
 
-    // 1. Synthetic tape fixture: same key ("eth_gasPrice", []) with 2 distinct answers
+    let num_iterations = 50usize;
+
+    // 1. Synthetic tape fixture: 50 pairs of ("eth_gasPrice", []) with distinct answers
     let out_dir = tempdir().expect("tempdir");
     let fixture_tape_path = out_dir.path().join("fixture_tape.jsonl.gz");
     let rec_tape_path = out_dir.path().join("recorded_tape.jsonl.gz");
@@ -426,31 +429,33 @@ fn test_concurrent_completion_order_race_repro() {
     {
         let f = File::create(&fixture_tape_path).unwrap();
         let mut gz = flate2::write::GzEncoder::new(f, flate2::Compression::default());
-        let r1 = json!({
-            "seq": 1,
-            "method": "eth_gasPrice",
-            "params": [],
-            "result": "0x1111"
-        });
-        let r2 = json!({
-            "seq": 2,
-            "method": "eth_gasPrice",
-            "params": [],
-            "result": "0x2222"
-        });
-        gz.write_all(serde_json::to_string(&r1).unwrap().as_bytes()).unwrap();
-        gz.write_all(b"\n").unwrap();
-        gz.write_all(serde_json::to_string(&r2).unwrap().as_bytes()).unwrap();
-        gz.write_all(b"\n").unwrap();
+        for i in 0..num_iterations {
+            let r1 = json!({
+                "seq": 2 * i + 1,
+                "method": "eth_gasPrice",
+                "params": [],
+                "result": format!("0x{:04x}", 0x1000 + i)
+            });
+            let r2 = json!({
+                "seq": 2 * i + 2,
+                "method": "eth_gasPrice",
+                "params": [],
+                "result": format!("0x{:04x}", 0x2000 + i)
+            });
+            gz.write_all(serde_json::to_string(&r1).unwrap().as_bytes()).unwrap();
+            gz.write_all(b"\n").unwrap();
+            gz.write_all(serde_json::to_string(&r2).unwrap().as_bytes()).unwrap();
+            gz.write_all(b"\n").unwrap();
+        }
         gz.finish().unwrap();
     }
 
     let fixture_tape = TapeRpc::from_file(&fixture_tape_path).unwrap();
     let fixture_tape_shared = Arc::new(Mutex::new(fixture_tape));
 
-    // 2. Spawn a mock RPC server that forces the race:
-    // Request 1 arrives -> pops 0x1111 -> paused until Request 2 finishes
-    // Request 2 arrives -> pops 0x2222 -> finishes immediately and sends response to worker
+    // 2. Spawn a mock RPC server that forces the race for every pair:
+    // Request 1 of pair i arrives -> pops 0x1000+i -> waits for Request 2 of pair i
+    // Request 2 of pair i arrives -> pops 0x2000+i -> responds first, records first, then unblocks Request 1
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let url = format!("http://127.0.0.1:{}", port);
@@ -459,8 +464,10 @@ fn test_concurrent_completion_order_race_repro() {
     let server_running_c = server_running.clone();
     let req_counter = Arc::new(AtomicUsize::new(0));
 
-    let (req2_done_tx, req2_done_rx) = crossbeam_channel::bounded::<()>(1);
+    let pair_channels: Arc<Mutex<HashMap<usize, crossbeam_channel::Sender<()>>>> =
+        Arc::new(Mutex::new(HashMap::new()));
 
+    let pair_channels_c = pair_channels.clone();
     let server_handle = std::thread::spawn(move || {
         listener.set_nonblocking(true).unwrap();
         while server_running_c.load(Ordering::Relaxed) {
@@ -475,8 +482,7 @@ fn test_concurrent_completion_order_race_repro() {
 
             let tape_inner = fixture_tape_shared.clone();
             let req_counter_inner = req_counter.clone();
-            let req2_done_tx_inner = req2_done_tx.clone();
-            let req2_done_rx_inner = req2_done_rx.clone();
+            let pair_channels_inner = pair_channels_c.clone();
 
             std::thread::spawn(move || {
                 let _ = stream.set_read_timeout(Some(Duration::from_millis(5000)));
@@ -533,9 +539,13 @@ fn test_concurrent_completion_order_race_repro() {
                     (b, num)
                 };
 
-                // Request 1 waits for Request 2 to complete before sending response
-                if req_num == 1 {
-                    let _ = req2_done_rx_inner.recv_timeout(Duration::from_secs(5));
+                let pair_idx = (req_num - 1) / 2;
+                let is_odd = req_num % 2 == 1;
+
+                if is_odd {
+                    let (tx, rx) = crossbeam_channel::bounded::<()>(1);
+                    pair_channels_inner.lock().unwrap().insert(pair_idx, tx);
+                    let _ = rx.recv_timeout(Duration::from_secs(5));
                 }
 
                 let resp_bytes = serde_json::to_vec(&resp_body).unwrap();
@@ -547,11 +557,13 @@ fn test_concurrent_completion_order_race_repro() {
                 let _ = stream.write_all(&resp_bytes);
                 let _ = stream.flush();
 
-                // If Request 2, notify Request 1 that Request 2 has finished and sent response
-                if req_num == 2 {
-                    // Small sleep so Request 2's worker records to SharedTapeRecorder first
-                    std::thread::sleep(Duration::from_millis(50));
-                    let _ = req2_done_tx_inner.send(());
+                if !is_odd {
+                    // Even request: allow worker to write to SharedTapeRecorder first, then unblock odd request
+                    std::thread::sleep(Duration::from_millis(10));
+                    let waiter = pair_channels_inner.lock().unwrap().remove(&pair_idx);
+                    if let Some(tx) = waiter {
+                        let _ = tx.send(());
+                    }
                 }
             });
         }
@@ -566,45 +578,77 @@ fn test_concurrent_completion_order_race_repro() {
     };
     let pool = RpcWorkerPool::spawn_live(2, rpc_cfg, Some(recorder.clone())).unwrap();
 
-    // Send Job 1 (first issued) and Job 2 (second issued)
-    pool.job_sender().send(WorkerJob::MarketRefs).unwrap();
-    std::thread::sleep(Duration::from_millis(10));
-    pool.job_sender().send(WorkerJob::MarketRefs).unwrap();
+    let mut live_races_forced = 0usize;
+    for i in 0..num_iterations {
+        let id1 = (2 * i + 1) as u64;
+        let id2 = (2 * i + 2) as u64;
+        pool.job_sender().send(WorkerJob::MarketRefs { id: Some(id1) }).unwrap();
+        std::thread::sleep(Duration::from_millis(2));
+        pool.job_sender().send(WorkerJob::MarketRefs { id: Some(id2) }).unwrap();
 
-    // Collect both results from worker pool
-    let mut results = Vec::new();
-    for _ in 0..2 {
-        if let Ok(WorkerResult::MarketRefs { base_fee_wei, .. }) = pool.result_receiver().recv_timeout(Duration::from_secs(5)) {
-            results.push(base_fee_wei.unwrap());
+        let r_first = pool.result_receiver().recv_timeout(Duration::from_secs(5)).unwrap();
+        let r_second = pool.result_receiver().recv_timeout(Duration::from_secs(5)).unwrap();
+        match (r_first, r_second) {
+            (WorkerResult::MarketRefs { base_fee_wei: Ok(f1), .. },
+             WorkerResult::MarketRefs { base_fee_wei: Ok(f2), .. }) => {
+                let expected_first = (0x2000 + i) as u64;
+                let expected_second = (0x1000 + i) as u64;
+                if f1 == expected_first && f2 == expected_second {
+                    live_races_forced += 1;
+                }
+            }
+            _ => panic!("unexpected worker result at iteration {i}"),
         }
     }
-    assert_eq!(results.len(), 2);
-    // Because Worker 2 completed first, results are received in completion order: [0x2222, 0x1111]
-    assert_eq!(results[0], 0x2222, "Second-issued request completed first");
-    assert_eq!(results[1], 0x1111, "First-issued request completed second");
+    assert_eq!(
+        live_races_forced, num_iterations,
+        "Every iteration forced the second-issued request to complete first"
+    );
 
     drop(pool);
     server_running.store(false, Ordering::Relaxed);
     let _ = server_handle.join();
     let rec_count = recorder.finish().unwrap();
-    assert_eq!(rec_count, 2);
+    assert_eq!(rec_count, (num_iterations * 2) as u64);
 
-    // 4. Replay from the newly recorded tape in issue order (Job 1, then Job 2)
+    // 4. Replay from recorded tape WITH job IDs (the fix)
     let mut replay_tape = TapeRpc::from_file(&rec_tape_path).unwrap();
-    let (replay_ans1, _) = replay_tape.call_raw("eth_gasPrice", &[]).unwrap();
-    let (replay_ans2, _) = replay_tape.call_raw("eth_gasPrice", &[]).unwrap();
+    let mut id_match_count = 0usize;
+    for i in 0..num_iterations {
+        let id1 = (2 * i + 1) as u64;
+        let id2 = (2 * i + 2) as u64;
 
-    println!("[Race Repro Evidence] Live completion order: [0x{:x}, 0x{:x}]", results[0], results[1]);
-    println!("[Race Repro Evidence] Replayed Job 1 got: {:?}", replay_ans1);
-    println!("[Race Repro Evidence] Replayed Job 2 got: {:?}", replay_ans2);
+        replay_tape.set_call_id(Some(id1));
+        let (ans1, _) = replay_tape.call_raw("eth_gasPrice", &[]).unwrap();
+        replay_tape.set_call_id(Some(id2));
+        let (ans2, _) = replay_tape.call_raw("eth_gasPrice", &[]).unwrap();
 
-    // Live run: Job 1 was issued first, consumed 0x1111 from upstream fixture.
-    // Live run: Job 2 was issued second, consumed 0x2222 from upstream fixture.
-    // Because Job 2 completed first, the recorded tape stored [0x2222, 0x1111] in completion order.
-    // Without ID matching, Replay serves FIFO:
-    // Replayed Job 1 gets 0x2222 (WRONG! Should have gotten 0x1111!)
-    // Replayed Job 2 gets 0x1111 (WRONG! Should have gotten 0x2222!)
-    assert_eq!(replay_ans1.as_deref(), Some("0x2222"), "CONFIRMED ROOT CAUSE: Job 1 got Job 2's answer!");
-    assert_eq!(replay_ans2.as_deref(), Some("0x1111"), "CONFIRMED ROOT CAUSE: Job 2 got Job 1's answer!");
-    println!("[Race Repro Evidence] Hypothesis CONFIRMED: Replay inverted the answers due to completion-order tape recording!");
+        let exp1 = format!("0x{:04x}", 0x1000 + i);
+        let exp2 = format!("0x{:04x}", 0x2000 + i);
+        if ans1.as_deref() == Some(&exp1) && ans2.as_deref() == Some(&exp2) {
+            id_match_count += 1;
+        }
+    }
+
+    // 5. Replay WITHOUT IDs to verify that FIFO inverts every single iteration
+    let mut replay_tape_noid = TapeRpc::from_file(&rec_tape_path).unwrap();
+    let mut fifo_inversion_count = 0usize;
+    for i in 0..num_iterations {
+        let (ans1, _) = replay_tape_noid.call_raw("eth_gasPrice", &[]).unwrap();
+        let (ans2, _) = replay_tape_noid.call_raw("eth_gasPrice", &[]).unwrap();
+
+        let inv1 = format!("0x{:04x}", 0x2000 + i);
+        let inv2 = format!("0x{:04x}", 0x1000 + i);
+        if ans1.as_deref() == Some(&inv1) && ans2.as_deref() == Some(&inv2) {
+            fifo_inversion_count += 1;
+        }
+    }
+
+    println!("[Race Repro Evidence] Live completion races forced: {}/{}", live_races_forced, num_iterations);
+    println!("[Race Repro Evidence] ID-matched replays passed: {}/{}", id_match_count, num_iterations);
+    println!("[Race Repro Evidence] FIFO (no-ID) replays inverted: {}/{}", fifo_inversion_count, num_iterations);
+
+    assert_eq!(id_match_count, num_iterations, "All {}/{} iterations passed with ID matching", id_match_count, num_iterations);
+    assert_eq!(fifo_inversion_count, num_iterations, "All {}/{} iterations inverted without ID matching", fifo_inversion_count, num_iterations);
+    println!("[Race Repro Evidence] Fix CONFIRMED: ID matching guarantees 100% replay determinism regardless of completion order!");
 }
