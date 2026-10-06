@@ -87,7 +87,29 @@ impl Submitter {
                     "Sender mode must be configured as Live for Live submitter".to_string(),
                 ));
             }
+        } else if mode == SubmitMode::MockLive {
+            let s = sender.as_ref().ok_or_else(|| {
+                SubmitError::InvalidInput(
+                    "MockLive mode requires valid Sender connected to loopback mock".to_string(),
+                )
+            })?;
+            if s.mode() != SenderMode::Live {
+                return Err(SubmitError::InvalidInput(
+                    "Sender mode must be configured as Live for MockLive submitter".to_string(),
+                ));
+            }
         }
+
+        let live_keys = if mode == SubmitMode::MockLive && live_keys.is_none() {
+            Some(LiveKeys::new_test_token())
+        } else {
+            live_keys
+        };
+        let cli_confirmed = if mode == SubmitMode::MockLive {
+            true
+        } else {
+            cli_confirmed
+        };
 
         Ok(Self {
             gate,
@@ -263,7 +285,7 @@ impl Submitter {
         // M5: Refuse/Shadow mode stops BEFORE commit:
         // No real-key signing, no journal append, no lease debit, no nonce increment, no ack_pending.
         // Sends refused{order_id, reason: "refuse_mode", quote_block, head_block} to Python bridge.
-        if self.mode != SubmitMode::Live {
+        if self.mode != SubmitMode::Live && self.mode != SubmitMode::MockLive {
             let total_ns = t_total_start.elapsed().as_nanos() as u64;
             let _ = self.gate.refuse_order(permit, "refuse_mode");
             return Ok(SubmitOutcome {

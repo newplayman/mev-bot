@@ -16,13 +16,15 @@ pub enum SubmitMode {
     Shadow,
     /// Live mode: sends transactions over pre-warmed TLS socket.
     Live,
+    /// Mock-live mode: full live submit pipeline with loopback mock sequencer and test golden signer.
+    MockLive,
 }
 
 impl From<SubmitMode> for SenderMode {
     fn from(mode: SubmitMode) -> Self {
         match mode {
             SubmitMode::Refuse | SubmitMode::Shadow => SenderMode::Refuse,
-            SubmitMode::Live => SenderMode::Live,
+            SubmitMode::Live | SubmitMode::MockLive => SenderMode::Live,
         }
     }
 }
@@ -162,6 +164,21 @@ impl SubmitInput {
     /// Worst-case transaction cost in wei: gas_limit * max_fee_per_gas.
     pub fn worst_case_wei(&self) -> u128 {
         (self.gas_limit as u128).saturating_mul(self.max_fee_per_gas)
+    }
+
+    /// Re-stamps the input with fresh wall time, block head, and expected nonce.
+    pub fn restamp(&mut self, now_unix: f64, head_block: u64, nonce: u64) {
+        let lag = self.l2_head_block.saturating_sub(self.quote_block());
+        self.now_unix = now_unix;
+        self.l2_head_block = head_block;
+        self.nonce = nonce;
+        if let Some(obj) = self.order.as_object_mut() {
+            obj.insert("now_unix".to_string(), serde_json::json!(now_unix));
+            obj.insert("head_block".to_string(), serde_json::json!(head_block));
+            obj.insert("l2_head_block".to_string(), serde_json::json!(head_block));
+            obj.insert("quote_block".to_string(), serde_json::json!(head_block.saturating_sub(lag)));
+            obj.insert("nonce".to_string(), serde_json::json!(nonce));
+        }
     }
 }
 

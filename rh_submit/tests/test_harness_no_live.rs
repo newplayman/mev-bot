@@ -24,10 +24,11 @@ fn test_harness_source_scan_no_live_mode() {
         "CRITICAL: rh_ctl_harness.rs must not contain SenderMode::Live"
     );
 
-    // 3. HarnessMode enum must only have Shadow and Refuse
+    // 3. HarnessMode enum must only have Shadow, Refuse, and MockLive (P3-C2b)
     assert!(
-        content.contains("pub enum HarnessMode {\n    Shadow,\n    Refuse,\n}"),
-        "CRITICAL: HarnessMode must only contain Shadow and Refuse"
+        content.contains("pub enum HarnessMode {\n    Shadow,\n    Refuse,\n    MockLive,\n}")
+            || content.contains("pub enum HarnessMode {\n    Shadow,\n    Refuse,\n}"),
+        "CRITICAL: HarnessMode must only contain Shadow, Refuse, and MockLive"
     );
 
     println!("VERIFIED: rh_ctl_harness.rs source scan confirmed zero live mode paths");

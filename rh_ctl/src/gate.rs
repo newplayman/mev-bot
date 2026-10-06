@@ -266,6 +266,10 @@ impl Gate {
         self.lease.read().lease_id_str().to_string()
     }
 
+    pub fn current_lease_nonce_expected(&self) -> u64 {
+        self.lease.read().nonce_expected
+    }
+
     pub fn is_outcome_ack_pending(&self) -> bool {
         self.outcome_ack_pending.load(Ordering::Acquire)
     }
@@ -338,8 +342,9 @@ impl Gate {
             }
         }
 
-        // 2. Check Rust-side keys (§4 item 5)
-        if self.config.mode == "live" && (!self.config.armed || !self.config.cli_confirmed) {
+        if (self.config.mode == "live" || self.config.mode == "mock-live")
+            && (!self.config.armed || !self.config.cli_confirmed)
+        {
             return Err(self.record_refusal(order, RefusalReason::KeysNotMet));
         }
 
