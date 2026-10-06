@@ -657,9 +657,6 @@ class HotpathBridge:
             return None
         if not self.startup_reconciled:
             return None
-        if any(e.state != STATE_SETTLED for e in self.ledger._entries.values()):
-            self.log_event("LEASE_NOT_GRANTED", reason="UNSETTLED_ORDERS_IN_LEDGER")
-            return None
         if self.rust_silent:
             self.log_event("LEASE_NOT_GRANTED", reason="RUST_SILENT")
             return None

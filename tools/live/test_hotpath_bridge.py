@@ -2400,21 +2400,32 @@ def test_drain_ignores_rust_messages_and_refuses_lease(tmp_path: Path, monkeypat
     monkeypatch.setenv("LIVE_TRADING", "true")
     bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
 
-    # 1. Preset an in-flight order with tx_hash so drain stays active awaiting receipt
+    # 1. Complete hello so bridge has live keys satisfied and is eligible for leases
+    bridge.startup_reconciled = True
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=10)
+    bridge.poll_once()
+    assert bridge.active_lease is not None
+    # Drain initial grant_lease from peer message queue
+    peer.read_msgs()
+
+    # Clear active_lease so maybe_grant_lease would otherwise issue a new lease
+    bridge.active_lease = None
+
+    # Preset an in-flight order with tx_hash so drain stays active awaiting receipt
     oid = "drain_gate_ord"
     tx_hash = "0x" + "ff" * 32
     bridge.ledger.register_order(oid, gas_wei_estimate=50000, worst_loss_usd=0.1)
     bridge.ledger.bind_tx(oid, tx_hash, 1)
 
-    # Put bridge into drain state
+    # Put bridge into drain state (with halted=False)
     bridge.enter_drain("testing_drain_gate")
     assert bridge.draining is True
+    assert bridge.halted is False
 
-    # Attempt to call maybe_grant_lease directly: must return None (drain gate kills M30)
+    # Attempt to call maybe_grant_lease directly: MUST return None because draining=True (KILLS M30)
     assert bridge.maybe_grant_lease() is None
 
-    # Rust sends hello and lease_ack during drain
-    peer.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=10)
+    # Rust sends messages during drain
     peer.send("lease_ack", lease_id="fake_lease", orders_left=3, spend_left_wei=1000)
     bridge.poll_once()
 

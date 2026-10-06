@@ -20,6 +20,11 @@ Validates that test_hotpath_bridge.py kills >= 20 critical regressions:
   M26: Bridge accepts mode=live when accept_mock_live is True
   M27: Disconnected state ignored, writes to socket anyway
   M28: Halt non-idempotent or recursive
+  M29: Drain bypassed on halt
+  M30: Bridge grants lease during drain
+  M31: Startup reconcile depends on hello rather than independent settlement
+  M32: Drain timeout releases reservation instead of worst-case ledger settlement
+  M33: Unbroadcast intent reservation released during drain
 """
 
 from __future__ import annotations
@@ -234,6 +239,41 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "    def halt(self, reason: str) -> None:\n        if self.halted:\n            return\n        self.halted = True",
         "    def halt(self, reason: str) -> None:\n        self.halted = True",
         "halt idempotency: halt is non-idempotent and allows re-entrant side-effects",
+    ),
+    (
+        "M29",
+        BRIDGE_FILE,
+        '        self.log_event("BRIDGE_HALTED", reason=reason)\n        self.enter_drain(reason)',
+        '        self.log_event("BRIDGE_HALTED", reason=reason)\n        pass',
+        "drain: halt exits immediately without entering drain mode",
+    ),
+    (
+        "M30",
+        BRIDGE_FILE,
+        "        if self.halted or self.draining:\n            return None",
+        "        if self.halted:\n            return None",
+        "drain: bridge grants lease during drain mode",
+    ),
+    (
+        "M31",
+        BRIDGE_FILE,
+        "        # Independent startup reconcile: settle orders in ledger with tx_hash that are not settled\n        unsettled_with_tx = [\n            e for e in list(self.ledger._entries.values())\n            if e.state != STATE_SETTLED and e.tx_hash\n        ]",
+        "        # Independent startup reconcile: settle orders in ledger with tx_hash that are not settled\n        unsettled_with_tx = []",
+        "startup reconcile: independent settlement skipped and relies on hello",
+    ),
+    (
+        "M32",
+        BRIDGE_FILE,
+        "            # Timed out: settle remaining via expired_unknown (worst-case full amount) and log ALERT\n            for e in unsettled_with_tx:\n                sr = self.ledger.settle_expired_unknown(e.order_id)",
+        "            # Timed out: settle remaining via expired_unknown (worst-case full amount) and log ALERT\n            for e in unsettled_with_tx:\n                self.gov.release_reservation(e.order_id)",
+        "drain timeout: releases reservation instead of booking full worst-case gas via ledger",
+    ),
+    (
+        "M33",
+        BRIDGE_FILE,
+        "        # 1. Unbroadcast intents (no tx_hash): keep Governor reservation, emit ALERT, do NOT release or clear\n        for e in list(self.ledger._entries.values()):\n            if e.state != STATE_SETTLED and not e.tx_hash:",
+        "        # 1. Unbroadcast intents (no tx_hash): keep Governor reservation, emit ALERT, do NOT release or clear\n        for e in list(self.ledger._entries.values()):\n            if e.state != STATE_SETTLED and not e.tx_hash:\n                self.gov.release_reservation(e.order_id)",
+        "drain: unbroadcast intent reservation released instead of preserved",
     ),
 ]
 
