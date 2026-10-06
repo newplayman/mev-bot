@@ -737,6 +737,28 @@ def test_onchain_coverage_excludes_pre_signal_and_counts_it_separately():
     assert sec["stats"]["by_category"]["HOOKED"]["pre_signal_rows"] == 1
 
 
+def test_onchain_coverage_numerator_includes_assumed_quotes():
+    p = lambda i: "0x" + format(i, "040x")
+    valid = qrow("HOOKED", 10, p(1), p(2), 2.0, 1.0)
+    assumed = dict(qrow("HOOKED", 11, p(3), p(4), 3.0, 2.0), v2_fee_assumed=True)
+    sec = R.onchain_quotes_section([valid, assumed], {"by_category": {"HOOKED": {"unique_eligible": 4}}})
+    assert sec["by_category"]["HOOKED"]["quoted"] == 2
+    assert sec["by_category"]["HOOKED"]["coverage"] == 0.5
+    assert sec["by_category"]["HOOKED"]["assumed_fee"]["rows"] == 1
+
+
+def test_build_report_wires_oq_pre_signal_flag(tmp_path):
+    q = tmp_path / "oq.jsonl.gz"
+    pre = dict(qrow("HOOKED", 101, "0x1", "0x2", 2.0, 1.0), head=100)
+    with gzip.open(q, "wt") as f:
+        f.write(json.dumps(pre) + "\n")
+    dec = tmp_path / "decisions.jsonl"
+    dec.write_text(json.dumps({"block": 1, "logIndex": 0, "applied": True, "pool": "0xa", "signals": []}) + "\n")
+    rep = R.build_report(dec, None, None, {}, onchain_quotes=q)
+    assert rep["onchain_quotes"]["pre_signal_state"]["rows"] == 1
+    assert "ONCHAIN_PRE_SIGNAL_ROWS" in rep["report_flags"]
+
+
 def test_onchain_report_section_counts_clusters_and_next_block():
     P = lambda i: "0x" + format(i, "040x")
     rows = [

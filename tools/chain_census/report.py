@@ -961,10 +961,15 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
     names = sorted({r.get("category") for r in rows if r.get("category")} |
                    set(((stats or {}).get("by_category") or {}).keys()))
     for c in names:
-        rc = [r for r in quoted if r.get("category") == c]
+        rc_verified = [r for r in quoted if r.get("category") == c]
+        rc = [r for r in rows if r.get("status") == "QUOTED" and r not in missing_assumed
+              and r.get("category") == c and (r.get("category") == CONTROL_NAME or
+              (isinstance(r.get("head"), int) and not isinstance(r.get("head"), bool)
+               and isinstance(r.get("net_usd"), (int, float)) and not isinstance(r.get("net_usd"), bool)
+               and r.get("pool_cheap") and r.get("pool_expensive")))]
         st = ((stats or {}).get("by_category") or {}).get(c) or {}
-        pos_g = [r for r in rc if r.get("gross_usd") is not None and r["gross_usd"] > 0]
-        pos_n = [r for r in rc if r.get("net_usd") is not None and r["net_usd"] > 0]
+        pos_g = [r for r in rc_verified if r.get("gross_usd") is not None and r["gross_usd"] > 0]
+        pos_n = [r for r in rc_verified if r.get("net_usd") is not None and r["net_usd"] > 0]
         known = [r for r in pos_g if r.get("still_positive_next_block") is not None]
         sc = Counter(r.get("status") for r in rows if r.get("category") == c)
         pre_cat = sum(1 for r in pre_signal if r.get("category") == c)
@@ -1506,7 +1511,8 @@ def render_md(r: Dict[str, Any]) -> str:
     L += [f"- skip_reason 计数 {c['skip_reason_counts']}", "", r["no_extrapolation"]]
     oq = r.get("onchain_quotes")
     if oq:
-        L += ["", "## 链上精确报价（旁路）", oq["conclusion"], f"- {oq['caveat']}"]
+        L += ["", "## 链上精确报价（旁路）", oq["conclusion"], f"- {oq['caveat']}",
+              "- 覆盖率口径：成功报价分子含 assumed 行，排除 pre-signal；assumed 行另列，不计入已验证净利/流量/存量。"]
         for k, v in oq["by_category"].items():
             cv = v["clusters"]
             L.append(f"- {k}: 被报价 {v['quoted']}，合格(去重) {v['eligible_unique']}，覆盖率 {_f(v['coverage'])}；毛利>0 {v['positive_gross']}，净利>0 {v['positive_net']}；"
@@ -1551,7 +1557,9 @@ def render_md(r: Dict[str, Any]) -> str:
     L += reconcile.render_md(r["reconciliation"])
     tq = r.get("tri_quotes")
     if tq:
-        L += ["", "## 三角环路（链上精确报价）", tq["conclusion"], f"- {tq['caveat']}", f"- 状态计数: {tq['status_counts']}"]
+        L += ["", "## 三角环路（链上精确报价）", tq["conclusion"], f"- {tq['caveat']}",
+              "- 覆盖率口径：成功报价分子含 assumed 行，排除 pre-signal；assumed 行另列，不计入已验证净利/流量/存量。",
+              f"- 状态计数: {tq['status_counts']}"]
         st = tq.get("stats") or {}
         if st:
             L.append(f"- 覆盖率: trigger={st.get('triggers_total')} enumerated={st.get('cycles_enumerated')} eligible={st.get('enumerated_eligible')} quoted={st.get('quoted_total')} coverage_cycles={st.get('coverage_cycles')}；丢弃占比(STALE/SUPERSEDED/THROTTLED/HEAD_BEHIND_SIGNAL)={st.get('drop_share_of_enumerated')}；逐分钟={st.get('status_minute_series')}")

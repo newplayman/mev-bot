@@ -1038,6 +1038,16 @@ def test_tri_head_equal_trigger_is_included_and_pre_signal_flag_propagates():
     assert sec["stats"]["quoted_total"] == 1 and sec["stats"]["coverage_cycles"] == pytest.approx(0.25)
 
 
+def test_tri_coverage_counts_assumed_quotes_and_subtracts_pre_signal():
+    valid = dict(trow(G1, 100, 6.0), trigger_block=99, v2_fee_assumed=[False, False, False])
+    assumed = dict(trow(G2, 100, 8.0), trigger_block=99, v2_fee_assumed=[True, False, False])
+    pre = dict(trow(G4, 100, 50.0), trigger_block=101, v2_fee_assumed=[False, False, False])
+    sec = R.tri_quotes_section([valid, assumed, pre],
+                              {"enumerated_eligible": 4, "quoted_total": 3, "coverage_cycles": 0.75}, None)
+    assert sec["stats"]["quoted_total"] == 2
+    assert sec["stats"]["coverage_cycles"] == pytest.approx(0.5)
+
+
 def test_tri_assumed_top20_sorted_and_no_shards_pre_signal_path():
     rows = [dict(trow((A, P, B), 100, value), trigger_block=99, v2_fee_assumed=[True, False, False])
             for value in (2.0, 9.0, 5.0)]
