@@ -278,3 +278,183 @@ def test_funnel_union_vs_peak_signal():
     assert "blocked_episodes" in g["A"] and g["A"]["blocked_episodes"] == 0           # not in peak set
     assert g["A"]["union_blocked_episodes"] == 1 and g["A"]["union_blocked_positive_net_usd"] == 2.0
     assert g["C"]["union_blocked_positive_episodes"] == 1
+
+
+def bad(cause=None, reason="LOCAL_STATE_NOT_INITIALIZED:cheap", wb=("A",), **k):
+    d = {"pool_cheap": X, "pool_expensive": E_, "gate_outcome": "A", "would_block": list(wb),
+         "estimate": {"ok": False, "reason": reason}}
+    if cause:
+        d["ra_window_cause"] = cause
+    d.update(k)
+    return d
+
+
+def test_window_missing_attribution_by_class_and_label(tmp_path):
+    sigs = [bad("NEVER_REQUESTED"), bad("NEVER_REQUESTED"), bad("BOOTSTRAP_FAILED"), bad("REFRESH_SUPPRESSED"),
+            bad("IN_FLIGHT"), bad("IN_FLIGHT"), bad("IN_FLIGHT"),
+            bad(None),                                              # live-path window_missing (no cause)
+            bad(None, reason="MISSING_ETH_PRICE")]                  # not a window problem
+    d = tmp_path / "d.jsonl.gz"
+    write_dec(d, [rec(10, C, sigs)])
+    rep = R.build_report(d, None, None, {})
+    t = rep["coverage"]["window_missing_attribution"]
+    cnt = {k: v["count"] for k, v in t["rows"].items()}
+    assert cnt == {"NEVER_REQUESTED": 2, "BOOTSTRAP_FAILED": 1, "REFRESH_SUPPRESSED": 1, "IN_FLIGHT": 3,
+                   "LIVE_PATH_WINDOW_MISSING": 1}
+    assert t["other_not_ok"] == 1
+    assert t["rows"]["BOOTSTRAP_FAILED"]["label"] == "真池失效"
+    assert all(t["rows"][c]["label"] == "普查口径伪影" for c in ("NEVER_REQUESTED", "REFRESH_SUPPRESSED", "IN_FLIGHT"))
+    md = R.render_md(rep)
+    assert "window_missing 归因" in md and "IN_FLIGHT: 3" in md
+
+
+def test_funnel_signal_level_priced_vs_unpriced_split():
+    from tools.chain_census.episodes import build_episodes as be
+    recs = [rec(10, C, [
+        sig(net=2.0, would_block=["A"]),                          # priced positive, blocker A
+        sig(cheap=X, exp=E_, net=-1.0, would_block=["A", "B"]),   # priced non-positive
+        bad("NEVER_REQUESTED", wb=("A",)),
+        bad("BOOTSTRAP_FAILED", wb=("A", "B")),
+        bad(None, wb=("B",)),                                     # unpriced, no cause
+        sig(cheap=X, exp=C, net=0.5, gate_outcome="order"),       # order w/o order field -> MIN_EFFECTIVE_EXCESS, priced
+    ])]
+    eps, cov = be(recs)
+    sl = R.funnel(eps, cov["gate_signals"])["signal_level"]
+    a, b, m = sl["A"], sl["B"], sl["MIN_EFFECTIVE_EXCESS"]
+    assert (a["blocked_signals"], a["priced_signals"], a["priced_positive_signals"], a["priced_positive_net_usd"]) == (4, 2, 1, 2.0)
+    assert (a["unpriced_signals"], a["unpriced_by_cause"], a["unpriced_share"]) == (2, {"NEVER_REQUESTED": 1, "BOOTSTRAP_FAILED": 1}, 0.5)
+    assert (b["blocked_signals"], b["priced_signals"], b["unpriced_signals"]) == (3, 1, 2)
+    assert b["unpriced_by_cause"] == {"BOOTSTRAP_FAILED": 1, "NO_CAUSE": 1}
+    assert abs(b["unpriced_share"] - 2 / 3) < 1e-12
+    assert (m["blocked_signals"], m["priced_positive_net_usd"], m["unpriced_signals"]) == (1, 0.5, 0)
+
+
+def test_engine_flags_provenance(tmp_path):
+    def mj(args):
+        p = tmp_path / "m.json"
+        p.write_text(json.dumps({"args": args} if args is not None else {"other": 1}))
+        return p
+    assert R.engine_flags(None)["census_eager_hooked"] == "unknown"
+    assert R.engine_flags(tmp_path / "nope.json")["census_eager_hooked"] == "unknown"
+    assert R.engine_flags(mj(None))["census_eager_hooked"] == "unknown"
+    assert R.engine_flags(mj(["--record-all", "--census-eager-hooked"]))["census_eager_hooked"] is True
+    assert R.engine_flags(mj(["--record-all", "--no-tape"]))["census_eager_hooked"] is False
+    assert R.engine_flags(mj("shadow --record-all --census-eager-hooked"))["census_eager_hooked"] is True
+    assert R.engine_flags(mj({"census_eager_hooked": True}))["census_eager_hooked"] is True
+    assert R.engine_flags(mj({"census_eager_hooked": False}))["census_eager_hooked"] is False
+    assert "只用于排序" in R.engine_flags(None)["note"]
+
+
+def test_header_states_eager_hooked(tmp_path):
+    d = tmp_path / "d.jsonl.gz"
+    write_dec(d, [rec(10, C, [pos()])])
+    m = tmp_path / "m.json"
+    m.write_text(json.dumps({"args": ["--census-eager-hooked"]}))
+    oj, om = tmp_path / "r.json", tmp_path / "r.md"
+    R.main(["--decisions", str(d), "--engine-metrics", str(m), "--out-json", str(oj), "--out-md", str(om)])
+    assert json.loads(oj.read_text())["engine_flags"]["census_eager_hooked"] is True
+    assert "--census-eager-hooked: True" in om.read_text() and str(m) in json.loads(oj.read_text())["inputs_sha256"]
+
+
+def test_load_whitelist_formats(tmp_path):
+    def w(obj):
+        p = tmp_path / "w.json"
+        p.write_text(json.dumps(obj))
+        return R.load_whitelist(p)
+    assert w([C.upper(), {"pool": E_}, "junk", 5]) == {C, E_}
+    assert w({"pools": [C], "meta": {"x": 1}, "v4": [{"pool_id": X}]}) == {C, X}
+    assert w({C.upper(): 1, E_: {"a": 1}, "version": 2}) == {C, E_}
+    assert R.load_whitelist(None) is None
+
+
+def test_whitelist_row_and_both_in_whitelist(tmp_path):
+    P3 = "0x" + "33" * 20
+    d = tmp_path / "d.jsonl.gz"
+    write_dec(d, [rec(10, C, [pos(net=1.0),
+                              sig(cheap=C, exp=P3, net=2.0)])])
+    # make both signals tax-known so only whitelist drives the row
+    eps, _ = build_episodes(iter_dec(d))
+    for e in eps:
+        e["peak_signal"]["estimate"]["tax_status"] = "KNOWN"
+    R.annotate_episodes(eps, {C, E_})
+    by = {e["pool_expensive"]: e for e in eps}
+    assert by[E_]["both_in_whitelist"] is True and by[P3]["both_in_whitelist"] is False
+    f = R.funnel(eps)["gates"]
+    assert f["NOT_IN_WHITELIST"]["blocked_episodes"] == 1 and f["NOT_IN_WHITELIST"]["blocked_positive_net_usd"] == 2.0
+    assert f["NOT_IN_WHITELIST"]["only_this_gate_episodes"] == 1
+    # no whitelist -> no row, None flag
+    eps2, _ = build_episodes(iter_dec(d))
+    for e in eps2:
+        e["peak_signal"]["estimate"]["tax_status"] = "KNOWN"
+    R.annotate_episodes(eps2, None)
+    assert all(e["both_in_whitelist"] is None for e in eps2) and "NOT_IN_WHITELIST" not in R.funnel(eps2)["gates"]
+
+
+def iter_dec(path):
+    from tools.chain_census.episodes import iter_decisions
+    return iter_decisions(path)
+
+
+def test_tax_unknown_row_independent_marginal():
+    def ep(status, wb):
+        est = {"ok": True} if status is None else {"ok": True, "tax_status": status}
+        return {"pool_cheap": C, "pool_expensive": E_, "peak_net_usd": 3.0, "would_block": wb,
+                "peak_signal": {"would_block": list(wb), "estimate": est}, "would_block_union": list(wb)}
+    eps = [ep("KNOWN", ["A"]), ep("UNKNOWN", ["A"]), ep(None, []), ep("PARTIAL", ["B"])]
+    R.annotate_episodes(eps, None)
+    g = R.funnel(eps)["gates"]
+    assert g["TAX_UNKNOWN"]["blocked_episodes"] == 3 and g["TAX_UNKNOWN"]["blocked_positive_net_usd"] == 9.0
+    assert g["TAX_UNKNOWN"]["only_this_gate_episodes"] == 1       # the ep with no other blocker
+    assert g["A"]["blocked_episodes"] == 2                         # A counted independently of TAX_UNKNOWN
+    assert [e["tax_known"] for e in eps] == [True, False, False, False]
+
+
+def test_unknown_pool_breakdown_by_registry(tmp_path):
+    reg = tmp_path / "reg.json"
+    reg.write_text(json.dumps({"pools": {
+        "0xaa": {"venue": "other_v3_factory_0x1ac9db4a", "status": "RESOLVED", "factory": "0xfac1"},
+        "0xbb": {"venue": "other_v3_factory_0x1ac9db4a", "status": "RESOLVED", "factory": "0xfac1"},
+        "0xcc": {"venue": "uniswap_v4", "status": "UNRESOLVED_FEE"},
+    }}))
+    pools = {"0xaa": 5, "0xbb": 2, "0xcc": 4, "0xdd": 3, "0xee": 1}
+    b = R.unknown_pool_breakdown(pools, 7, reg)
+    assert b["lines_without_pool_field"] == 7
+    assert b["classes"] == {
+        "IN_REGISTRY:other_v3_factory_0x1ac9db4a:RESOLVED": {"logs": 7, "distinct_pools": 2},
+        "IN_REGISTRY:uniswap_v4:UNRESOLVED_FEE": {"logs": 4, "distinct_pools": 1},
+        "NOT_IN_REGISTRY": {"logs": 4, "distinct_pools": 2}}
+    assert b["top20_registry_factories"][0] == {"factory": "0xfac1", "logs": 7, "distinct_pools": 2}
+    assert R.unknown_pool_breakdown(pools, 0, None)["classes"] == {}
+
+
+def test_unknown_pool_end_to_end_from_decisions(tmp_path):
+    d = tmp_path / "d.jsonl.gz"
+    write_dec(d, [rec(10, "0xAA", skip_reason="unknown_pool", applied=False), rec(10, "0xaa", skip_reason="unknown_pool", applied=False),
+                  rec(11, "0xdd", skip_reason="unknown_pool", applied=False), rec(12, None, skip_reason="unknown_pool", applied=False)])
+    reg = tmp_path / "reg.json"
+    reg.write_text(json.dumps({"pools": {"0xaa": {"venue": "uniswap_v3", "status": "RESOLVED", "factory": "0xf"}}}))
+    rep = R.build_report(d, None, None, {}, registry_path=reg)
+    b = rep["coverage"]["unknown_pool_breakdown"]
+    assert b["classes"]["IN_REGISTRY:uniswap_v3:RESOLVED"] == {"logs": 2, "distinct_pools": 1}
+    assert b["classes"]["NOT_IN_REGISTRY"] == {"logs": 1, "distinct_pools": 1} and b["lines_without_pool_field"] == 1
+
+
+def test_cli_whitelist_registry_flags_and_report_counts(tmp_path):
+    d = tmp_path / "d.jsonl.gz"
+    write_dec(d, [rec(10, C, [pos(net=1.0)])])
+    wl = tmp_path / "wl.json"
+    wl.write_text(json.dumps([C]))                                 # E_ missing
+    fs = tmp_path / "fs.json.gz"
+    with gzip.open(fs, "wt") as f:
+        json.dump({"last_applied_block": 10, "pools": {C: {"venue": "v2", "factory": F}, E_: {"venue": "v2", "factory": F}}}, f)
+    g = tmp_path / "g.json"
+    g.write_text(json.dumps(gate_result()))
+    oj, om = tmp_path / "r.json", tmp_path / "r.md"
+    assert R.main(["--decisions", str(d), "--pool-whitelist", str(wl), "--gate-result", str(g), "--final-state", str(fs),
+                   "--out-json", str(oj), "--out-md", str(om)]) == 0
+    r = json.loads(oj.read_text())
+    assert r["episodes_included"] == 1 and r["whitelist_given"] is True and r["episodes_both_in_whitelist"] == 0
+    gt = r["funnel"]["gates"]["NOT_IN_WHITELIST"]
+    assert gt["blocked_episodes"] == 1 and gt["union_blocked_episodes"] == 1 and gt["blocked_positive_net_usd"] == 1.0
+    assert r["episodes_tax_unknown"] == 1                          # sig() has no tax_status
+    assert "unknown_pool 分类" in om.read_text()

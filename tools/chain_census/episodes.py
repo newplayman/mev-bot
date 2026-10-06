@@ -81,13 +81,53 @@ def classify_signal(sig: Dict[str, Any]) -> Tuple[str, Optional[str]]:
     return ("pos" if net > 0 else "nonpos"), None
 
 
+WINDOW_CAUSES = ("NEVER_REQUESTED", "BOOTSTRAP_FAILED", "REFRESH_SUPPRESSED", "IN_FLIGHT")
+LIVE_PATH_WINDOW_MISSING = "LIVE_PATH_WINDOW_MISSING"
+NO_CAUSE = "NO_CAUSE"
+
+
+def _is_window_reason(reason: str) -> bool:
+    r = reason.lower()
+    return "window_missing" in r or "local_state_not_initialized" in r
+
+
+def record_signal_coverage(cov: Dict[str, Any], sig: Dict[str, Any], cls: str) -> None:
+    """(1) window_missing attribution of estimate-not-ok signals; (2) per-blocker priced/unpriced signal counts."""
+    cause = sig.get("ra_window_cause")
+    est = sig.get("estimate")
+    not_ok = isinstance(est, dict) and est.get("ok") is False
+    if not_ok:
+        if cause:
+            cov["window_attribution"][str(cause)] += 1
+        elif _is_window_reason(str(est.get("reason"))):
+            cov["window_attribution"][LIVE_PATH_WINDOW_MISSING] += 1
+        else:
+            cov["window_attribution"]["OTHER_NOT_OK"] += 1
+    for g in set(effective_would_block(sig)):
+        r = cov["gate_signals"].setdefault(g, {"blocked_signals": 0, "priced_signals": 0, "priced_positive_signals": 0,
+                                               "priced_positive_net_usd": 0.0, "unpriced_signals": 0,
+                                               "unpriced_by_cause": {}})
+        r["blocked_signals"] += 1
+        if cls in ("pos", "nonpos"):
+            r["priced_signals"] += 1
+            if cls == "pos":
+                r["priced_positive_signals"] += 1
+                r["priced_positive_net_usd"] += signal_net(sig)
+        else:
+            r["unpriced_signals"] += 1
+            k = str(cause) if cause else NO_CAUSE
+            r["unpriced_by_cause"][k] = r["unpriced_by_cause"].get(k, 0) + 1
+
+
 def build_episodes(records: Iterable[Dict[str, Any]], warn=print) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """Returns (episodes, coverage).  Records must be in chain order."""
     episodes: List[Dict[str, Any]] = []
     open_eps: Dict[Tuple[str, str], Dict[str, Any]] = {}
     cov: Dict[str, Any] = {"lines": 0, "applied_lines": 0, "skip_reasons": Counter(), "estimate_not_ok_reasons": Counter(),
                            "signals": 0, "from_block": None, "to_block": None, "first_recv_ns": None, "last_recv_ns": None,
-                           "any_pool_field": False}
+                           "any_pool_field": False,
+                           "window_attribution": Counter(), "gate_signals": {},
+                           "unknown_pool_pools": Counter(), "unknown_pool_no_pool_field": 0}
     cur_block: Optional[int] = None
     block_pos: Dict[Tuple[str, str], Dict[str, Any]] = {}
     block_pools: set = set()
@@ -153,6 +193,11 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print) -> Tuple[List[
             cov["last_recv_ns"] = rn if cov["last_recv_ns"] is None else max(cov["last_recv_ns"], rn)
         if rec.get("skip_reason"):
             cov["skip_reasons"][rec["skip_reason"]] += 1
+            if rec["skip_reason"] == "unknown_pool":
+                if rec.get("pool"):
+                    cov["unknown_pool_pools"][str(rec["pool"]).lower()] += 1
+                else:
+                    cov["unknown_pool_no_pool_field"] += 1
         if rec.get("pool"):
             cov["any_pool_field"] = True
         if rec.get("applied"):
@@ -165,6 +210,7 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print) -> Tuple[List[
             if isinstance(est, dict) and est.get("ok") is False:
                 cov["estimate_not_ok_reasons"][str(est.get("reason"))] += 1
             cls, reason = classify_signal(sig)
+            record_signal_coverage(cov, sig, cls)
             ck, ek = (sig.get("pool_cheap") or "").lower(), (sig.get("pool_expensive") or "").lower()
             if ck and ek:
                 block_cls.setdefault((ck, ek), []).append((cls, reason))
@@ -201,6 +247,8 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print) -> Tuple[List[
                 ep["status"] = "RIGHT_CENSORED"
     for ep in episodes:
         ep["close_uncertain"] = ep["uncertain_blocks"] > 0
+    cov["window_attribution"] = dict(cov["window_attribution"])
+    cov["unknown_pool_pools"] = dict(cov["unknown_pool_pools"])
     cov["skip_reasons"] = dict(cov["skip_reasons"])
     cov["estimate_not_ok_reasons"] = dict(cov["estimate_not_ok_reasons"])
     return episodes, cov

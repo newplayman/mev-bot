@@ -25,7 +25,8 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.chain_census.episodes import build_episodes, iter_decisions, parse_float  # noqa: E402
+from tools.chain_census.episodes import (  # noqa: E402
+    LIVE_PATH_WINDOW_MISSING, WINDOW_CAUSES, build_episodes, iter_decisions, parse_float)
 
 DEGENERATE_N = 20
 SECONDS_PER_BLOCK_ESTIMATE = 0.1
@@ -90,12 +91,134 @@ def _f(x: Optional[float]) -> str:
     return "n/a" if x is None else f"{x:.6g}"
 
 
+def _signal_level(gs: Dict[str, Any]) -> Dict[str, Any]:
+    out = {}
+    for g in sorted(gs):
+        r = dict(gs[g])
+        n = r["blocked_signals"]
+        r["unpriced_share"] = (r["unpriced_signals"] / n) if n else None
+        out[g] = r
+    return out
+
+
+def window_attribution_table(counts: Dict[str, int]) -> Dict[str, Any]:
+    rows = {}
+    for c in WINDOW_CAUSES:
+        rows[c] = {"count": counts.get(c, 0), "label": "真池失效" if c == "BOOTSTRAP_FAILED" else "普查口径伪影"}
+    rows[LIVE_PATH_WINDOW_MISSING] = {"count": counts.get(LIVE_PATH_WINDOW_MISSING, 0), "label": "现网路径 window_missing（无 ra_window_cause）"}
+    return {"rows": rows, "other_not_ok": counts.get("OTHER_NOT_OK", 0)}
+
+
+def load_whitelist(path: Optional[Path]) -> Optional[set]:
+    """Live pool whitelist -> set of lowercase pool keys.  Accepts a list (of strings or of dicts with
+    pool/address/pool_id), a dict containing lists (all string items unioned), or a plain dict (keys)."""
+    if not path:
+        return None
+    with open(path, "r", encoding="utf-8") as f:
+        d = json.load(f)
+
+    def items(lst):
+        for x in lst:
+            if isinstance(x, str):
+                yield x
+            elif isinstance(x, dict):
+                for k in ("pool", "address", "pool_id", "id"):
+                    if isinstance(x.get(k), str):
+                        yield x[k]
+                        break
+    out: set = set()
+    if isinstance(d, list):
+        out |= set(i.lower() for i in items(d))
+    elif isinstance(d, dict):
+        lists = [v for v in d.values() if isinstance(v, list)]
+        if lists:
+            for v in lists:
+                out |= set(i.lower() for i in items(v))
+        else:
+            out |= {k.lower() for k in d if isinstance(k, str) and k.lower().startswith("0x")}
+    return {x for x in out if x.startswith("0x")}
+
+
+def annotate_episodes(eps: List[Dict[str, Any]], whitelist: Optional[set]) -> None:
+    """Adds both_in_whitelist and the independent funnel rows NOT_IN_WHITELIST / TAX_UNKNOWN
+    (to the peak-signal blocking set and the union set)."""
+    for e in eps:
+        wb = e.setdefault("peak_signal", {}) or {}
+        add = []
+        if whitelist is not None:
+            e["both_in_whitelist"] = (e["pool_cheap"] in whitelist) and (e["pool_expensive"] in whitelist)
+            if not e["both_in_whitelist"]:
+                add.append("NOT_IN_WHITELIST")
+        else:
+            e["both_in_whitelist"] = None
+        est = wb.get("estimate") or {}
+        e["tax_known"] = est.get("tax_status") == "KNOWN"
+        if not e["tax_known"] and e.get("peak_signal"):
+            add.append("TAX_UNKNOWN")
+        if add and e.get("peak_signal") is not None:
+            e["peak_signal"]["would_block"] = list(e["peak_signal"].get("would_block") or []) + [a for a in add if a not in (e["peak_signal"].get("would_block") or [])]
+            e["would_block_union"] = sorted(set(e.get("would_block_union") or []) | set(add))
+
+
+def unknown_pool_breakdown(pools: Dict[str, int], no_pool_field: int, registry_path: Optional[Path]) -> Dict[str, Any]:
+    """Classifies skip_reason=unknown_pool logs by the registry (loaded with the production
+    tools.shadow.pool_watchlist.load_json; registry = {"pools": {key: meta}})."""
+    out: Dict[str, Any] = {"lines_without_pool_field": no_pool_field, "registry_given": bool(registry_path)}
+    if not registry_path:
+        out["classes"] = {}
+        return out
+    from tools.shadow.pool_watchlist import load_json
+    reg = {k.lower(): v for k, v in (load_json(Path(registry_path)).get("pools") or {}).items()}
+    cls: Dict[str, Dict[str, Any]] = {}
+    fac: Dict[str, Dict[str, Any]] = {}
+
+    def bump(table, key, pool, n):
+        r = table.setdefault(key, {"logs": 0, "pools": set()})
+        r["logs"] += n
+        r["pools"].add(pool)
+
+    for pool, n in pools.items():
+        meta = reg.get(pool)
+        if meta is None:
+            bump(cls, "NOT_IN_REGISTRY", pool, n)
+            continue
+        status = str(meta.get("status"))
+        venue = str(meta.get("venue"))
+        bump(cls, f"IN_REGISTRY:{venue}:{status}", pool, n)
+        bump(fac, str(meta.get("factory") or f"venue={venue}"), pool, n)
+    fin = lambda t: {k: {"logs": v["logs"], "distinct_pools": len(v["pools"])} for k, v in t.items()}
+    top = sorted(fin(fac).items(), key=lambda kv: (-kv[1]["logs"], kv[0]))[:20]
+    out["classes"] = dict(sorted(fin(cls).items()))
+    out["top20_registry_factories"] = [{"factory": k, **v} for k, v in top]
+    return out
+
+
+def engine_flags(metrics_path: Optional[Path]) -> Dict[str, Any]:
+    """census_eager_hooked provenance from the engine metrics.json `args` (True/False/'unknown')."""
+    note = "eager-hooked 打开时，hooked 池窗口与现网不一一对应，只用于排序"
+    val: Any = "unknown"
+    if metrics_path and Path(metrics_path).exists():
+        try:
+            with open(metrics_path, "r", encoding="utf-8") as f:
+                args = json.load(f).get("args")
+        except (OSError, ValueError):
+            args = None
+        if isinstance(args, dict):
+            keys = {str(k).replace("_", "-").lstrip("-") for k, v in args.items() if v not in (False, None)}
+            val = "census-eager-hooked" in keys
+        elif isinstance(args, list):
+            val = any(str(a).split("=")[0] == "--census-eager-hooked" for a in args)
+        elif isinstance(args, str):
+            val = "--census-eager-hooked" in args.split()
+    return {"census_eager_hooked": val, "note": note}
+
+
 _GATE_ZERO = {"blocked_episodes": 0, "blocked_positive_episodes": 0, "blocked_positive_net_usd": 0.0,
               "only_this_gate_episodes": 0, "only_this_gate_net_usd": 0.0,
               "union_blocked_episodes": 0, "union_blocked_positive_episodes": 0, "union_blocked_positive_net_usd": 0.0}
 
 
-def funnel(eps: List[Dict[str, Any]]) -> Dict[str, Any]:
+def funnel(eps: List[Dict[str, Any]], gate_signals: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Independent marginal funnel: an episode blocked by two gates counts under both (non-additive)."""
     gates: Dict[str, Dict[str, float]] = {}
     for e in eps:
@@ -124,6 +247,7 @@ def funnel(eps: List[Dict[str, Any]]) -> Dict[str, Any]:
         "gates": {g: gates[g] for g in sorted(gates)},
         "would_order_episodes": len(order),
         "would_order_net_usd": sum(e.get("peak_net_usd") or 0.0 for e in order),
+        "signal_level": _signal_level(gate_signals or {}),
         "record_all_capped_episodes": len(capped),
         "no_blocking_gate_episodes": len(no_block),
     }
@@ -209,8 +333,10 @@ def attribution_section(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]
 
 
 def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional[Dict[str, Any]],
-                 venues: Dict[str, Tuple[str, str]], warn=print) -> Dict[str, Any]:
+                 venues: Dict[str, Tuple[str, str]], warn=print, metrics_path: Optional[Path] = None,
+                 whitelist: Optional[set] = None, registry_path: Optional[Path] = None) -> Dict[str, Any]:
     eps, cov = build_episodes(iter_decisions(decisions), warn=warn)
+    annotate_episodes(eps, whitelist)
     included = [e for e in eps if not gate_excludes(e, gate, venues)]
     excluded = [e for e in eps if gate_excludes(e, gate, venues)]
     groups: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
@@ -228,6 +354,10 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         "from_block": cov["from_block"], "to_block": cov["to_block"], "blocks": nblocks,
         "window_seconds": span, "window_seconds_source": "recv_ns" if span is not None else None,
         "window_seconds_estimate_from_blocks": nblocks * SECONDS_PER_BLOCK_ESTIMATE,
+        "engine_flags": engine_flags(metrics_path),
+        "whitelist_given": whitelist is not None,
+        "episodes_both_in_whitelist": sum(1 for e in included if e.get("both_in_whitelist")) if whitelist is not None else None,
+        "episodes_tax_unknown": sum(1 for e in included if not e.get("tax_known")),
         "gate_status": (gate or {}).get("status", "GATE_NOT_RUN"),
         "gate_flags": (gate or {}).get("flags", []),
         "episodes_total": len(eps), "episodes_excluded_state_unverified": len(excluded),
@@ -236,7 +366,7 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         "excluded_unverified_metrics": episode_metrics(excluded),
         "by_venue_combo": {k: episode_metrics(v) for k, v in sorted(groups.items())},
         "by_hook_unmodeled": {k: episode_metrics(v) for k, v in hook.items()},
-        "funnel": funnel(included),
+        "funnel": funnel(included, cov["gate_signals"]),
         "attribution": attribution_section(included, attr),
         "coverage": {
             "log_lines": lines, "unknown_pool_lines": unknown_pool,
@@ -245,6 +375,8 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
             "skip_reason_counts": cov["skip_reasons"],
             "estimate_not_ok_reason_counts": cov["estimate_not_ok_reasons"],
             "record_all_capped_episodes": sum(1 for e in eps if e.get("record_all_capped")),
+            "unknown_pool_breakdown": unknown_pool_breakdown(cov["unknown_pool_pools"], cov["unknown_pool_no_pool_field"], registry_path),
+            "window_missing_attribution": window_attribution_table(cov["window_attribution"]),
         },
         "no_extrapolation": "金额仅为采集窗口内实际合计，未外推到 24 小时。",
         "state_gate_scope_note": "闸门比对 reserves / sqrtPriceX96 / tick / liquidity；tick 表未比对。",
@@ -258,6 +390,7 @@ def render_md(r: Dict[str, Any]) -> str:
          f"- 区间: {r['from_block']} .. {r['to_block']}（{r['blocks']} 块；时长 "
          f"{_f(r['window_seconds'])} 秒[{r['window_seconds_source']}]，按块估算 {_f(r['window_seconds_estimate_from_blocks'])} 秒 ESTIMATE）",
          f"- 状态闸门: {r['gate_status']} {r['gate_flags']}；{r['state_gate_scope_note']}",
+         f"- 引擎 --census-eager-hooked: {r['engine_flags']['census_eager_hooked']}（{r['engine_flags']['note']}）",
          f"- 输入 sha256: {json.dumps(r.get('inputs_sha256', {}), ensure_ascii=False)}",
          "", "## 总判（已通过闸门的 episode）", o["conclusion"],
          f"- 因状态未验证排除: {r['episodes_excluded_state_unverified']} / {r['episodes_total']}",
@@ -274,6 +407,11 @@ def render_md(r: Dict[str, Any]) -> str:
                  f"{v['blocked_positive_net_usd']:.6g} USD；仅此一门 {v['only_this_gate_episodes']} 个 "
                  f"{v['only_this_gate_net_usd']:.6g} USD；并集口径挡住 {v['union_blocked_episodes']} 个，净利>0 "
                  f"{v['union_blocked_positive_episodes']} 个合计 {v['union_blocked_positive_net_usd']:.6g} USD")
+    for g, v in fu["signal_level"].items():
+        sh = v["unpriced_share"]
+        L.append(f"- [信号级] {g}: 被挡信号 {v['blocked_signals']}，有估值 {v['priced_signals']}"
+                 f"（净利>0 {v['priced_positive_signals']} 个合计 {v['priced_positive_net_usd']:.6g} USD），"
+                 f"无可用估值 {v['unpriced_signals']}（占比 {('%.1f%%' % (sh * 100)) if sh is not None else 'n/a'}）按 ra_window_cause: {v['unpriced_by_cause']}")
     L += [f"- 现网会下单(order): {fu['would_order_episodes']} 个，合计 {fu['would_order_net_usd']:.6g} USD",
           f"- 无任何门控阻挡: {fu['no_blocking_gate_episodes']} 个；record_all_capped: {fu['record_all_capped_episodes']} 个",
           "", "## 对手归因"]
@@ -285,7 +423,18 @@ def render_md(r: Dict[str, Any]) -> str:
     L += ["", "## 覆盖缺口",
           f"- unknown_pool 日志 {c['unknown_pool_lines']} / {c['log_lines']} ({_f(c['unknown_pool_ratio'])})",
           f"- window_missing 日志 {c['window_missing_lines']}；ok:false 原因计数 {c['estimate_not_ok_reason_counts']}",
-          f"- skip_reason 计数 {c['skip_reason_counts']}", "", r["no_extrapolation"]]
+          "", "### window_missing 归因（estimate 非 ok 的信号）"]
+    for k, v in c["window_missing_attribution"]["rows"].items():
+        L.append(f"- {k}: {v['count']}（{v['label']}）")
+    L += [f"- 其他 ok:false 原因（非窗口）: {c['window_missing_attribution']['other_not_ok']}",
+          "", "### unknown_pool 分类（按 registry）"]
+    ub = c["unknown_pool_breakdown"]
+    L.append(f"- 无 pool 字段的 unknown_pool 日志: {ub['lines_without_pool_field']}；registry: {'已提供' if ub['registry_given'] else '未提供'}")
+    for k, v in ub["classes"].items():
+        L.append(f"- {k}: 日志 {v['logs']}，不同池 {v['distinct_pools']}")
+    for t in ub.get("top20_registry_factories", []):
+        L.append(f"- factory {t['factory']}: 日志 {t['logs']}，不同池 {t['distinct_pools']}")
+    L += [f"- skip_reason 计数 {c['skip_reason_counts']}", "", r["no_extrapolation"]]
     return "\n".join(L) + "\n"
 
 
@@ -295,6 +444,9 @@ def parse_args(argv=None):
     p.add_argument("--gate-result", type=Path, default=None)
     p.add_argument("--attribution", type=Path, default=None)
     p.add_argument("--txmeta", type=Path, default=None)
+    p.add_argument("--engine-metrics", type=Path, default=None, help="engine metrics.json (args -> --census-eager-hooked provenance)")
+    p.add_argument("--pool-whitelist", type=Path, default=None, help="live pool whitelist JSON (list, or dict with lists/keys)")
+    p.add_argument("--registry", type=Path, default=None, help="pool_registry.json for unknown_pool classification")
     p.add_argument("--final-state", type=Path, default=None, help="for pool venue/factory lookup")
     p.add_argument("--out-json", type=Path, required=True)
     p.add_argument("--out-md", type=Path, required=True)
@@ -305,9 +457,11 @@ def main(argv=None) -> int:
     a = parse_args(argv)
     gate = json.load(open(a.gate_result)) if a.gate_result and Path(a.gate_result).exists() else None
     attr = json.load(open(a.attribution)) if a.attribution and Path(a.attribution).exists() else None
-    rep = build_report(a.decisions, gate, attr, venue_info_from_final_state(a.final_state))
+    rep = build_report(a.decisions, gate, attr, venue_info_from_final_state(a.final_state),
+                       metrics_path=a.engine_metrics,
+                       whitelist=load_whitelist(a.pool_whitelist), registry_path=a.registry)
     rep["inputs_sha256"] = {str(p): sha256_file(p) for p in
-                            (a.decisions, a.gate_result, a.attribution, a.txmeta, a.final_state) if p}
+                            (a.decisions, a.gate_result, a.attribution, a.txmeta, a.final_state, a.engine_metrics, a.pool_whitelist, a.registry) if p}
     a.out_json.parent.mkdir(parents=True, exist_ok=True)
     with open(a.out_json, "w", encoding="utf-8") as f:
         json.dump({k: v for k, v in rep.items() if k != "_episodes"}, f, indent=2, ensure_ascii=False)
