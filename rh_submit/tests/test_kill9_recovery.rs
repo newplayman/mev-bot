@@ -5,12 +5,14 @@
 
 mod common;
 
-use common::get_golden_path;
+use common::{get_golden_path, TEST_SIGNER_ADDRESS};
+use rh_submit::mock_rpc::{MockReadRpcServer, MockReceiptRecord};
 use serde_json::{json, Value};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixStream;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -48,6 +50,22 @@ fn send_json(stream: &mut UnixStream, val: &Value) {
     msg.push('\n');
     stream.write_all(msg.as_bytes()).expect("write to UDS");
     stream.flush().expect("flush UDS");
+}
+
+fn connect_uds_retry(path: &Path) -> UnixStream {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        match UnixStream::connect(path) {
+            Ok(stream) => return stream,
+            Err(e)
+                if e.kind() == std::io::ErrorKind::ConnectionRefused
+                    && Instant::now() < deadline =>
+            {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Err(e) => panic!("connect to UDS {}: {}", path.display(), e),
+        }
+    }
 }
 
 fn prepare_test_order(dir: &Path, head_block: u64, nonce: u64) -> (PathBuf, String, u64) {
@@ -135,6 +153,28 @@ fn assert_seq_count_unchanged(path: &Path, expected_reqs: usize, expected_bytes:
     }
 }
 
+fn read_matching_lease_ack(reader: &mut BufReader<UnixStream>, expected: Option<&str>) -> Value {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for lease_ack {:?}",
+            expected
+        );
+        let line = read_line(reader, Duration::from_secs(2));
+        let msg: Value = serde_json::from_str(&line).expect("parse lease response");
+        if msg["type"] == "lease_ack" {
+            if let Some(lease_id) = expected {
+                if msg["lease_id"] == lease_id {
+                    return msg;
+                }
+            } else if msg["lease_id"].is_null() {
+                return msg;
+            }
+        }
+    }
+}
+
 #[test]
 fn test_kill9_recovery_after_intent_durable_before_send() {
     let tmp = tempfile::tempdir().expect("tempdir");
@@ -146,7 +186,7 @@ fn test_kill9_recovery_after_intent_durable_before_send() {
     std::fs::create_dir_all(sock_path.parent().unwrap()).unwrap();
     std::fs::set_permissions(sock_path.parent().unwrap(), std::fs::Permissions::from_mode(0o700)).unwrap();
 
-    let (synth_path, expected_order_id, expected_nonce) =
+    let (synth_path, expected_order_id, _expected_nonce) =
         prepare_test_order(tmp.path(), 80507010, 0);
 
     let seq_count_first = tmp.path().join("seq_count_first.txt");
@@ -280,7 +320,7 @@ fn test_kill9_recovery_after_intent_durable_before_send() {
     // Remove old stale socket file if left over
     let _ = std::fs::remove_file(&sock_path);
 
-    // 3. Restart harness on the SAME state directory, WITH the synthetic order and SAME counter file!
+    // 3. Restart only for journal recovery. The unbroadcast intent must be rejected by R2.
     let mut restart_child = Command::new(&bin)
         .arg("--ctl-sock")
         .arg(&sock_path)
@@ -288,61 +328,45 @@ fn test_kill9_recovery_after_intent_durable_before_send() {
         .arg(&state_dir)
         .arg("--mode")
         .arg("mock-live")
-        .arg("--synthetic-orders")
-        .arg(&synth_path)
         .arg("--mock-rpc-addr")
         .arg(&mock_rpc_addr)
         .arg("--test-seq-count-file")
         .arg(&seq_count_first)
-        .arg("--exit-after-orders")
         .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
+        .stderr(Stdio::piped())
         .spawn()
         .expect("restart harness");
 
-    let restart_pid = restart_child.id() as i32;
-
-    let t_wait2 = Instant::now();
-    while !sock_path.exists() {
-        if t_wait2.elapsed() > Duration::from_secs(60) {
-            panic!("restarted harness socket not created");
+    let stderr = restart_child.stderr.take().expect("restart stderr");
+    let restart_log = Arc::new(Mutex::new(String::new()));
+    let restart_log_clone = restart_log.clone();
+    let log_reader = std::thread::spawn(move || {
+        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+            restart_log_clone.lock().unwrap().push_str(&line);
+            restart_log_clone.lock().unwrap().push('\n');
         }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-
-    let r_stream = UnixStream::connect(&sock_path).expect("connect to restarted UDS");
-    let mut r_reader = BufReader::new(r_stream.try_clone().unwrap());
-
-    // 4. Assert hello message on restart contains the open order recovered from journal
-    let r_hello_line = read_line(&mut r_reader, Duration::from_secs(5));
-    let r_hello: Value = serde_json::from_str(&r_hello_line).unwrap();
-    assert_eq!(r_hello["type"], "hello");
-
-    let open_orders = r_hello["open_orders"]
-        .as_array()
-        .expect("open_orders array");
-    assert_eq!(
-        open_orders.len(),
-        1,
-        "ANTI-FABRICATION: Restarted harness must recover exactly 1 open order, got {}",
-        open_orders.len()
+    });
+    let status = restart_child.wait().expect("wait for halted restart");
+    log_reader.join().expect("join restart stderr reader");
+    assert!(
+        !status.success(),
+        "unbroadcast intent restart must fail closed"
     );
-
-    let recovered = &open_orders[0];
-    assert_eq!(recovered["order_id"], expected_order_id);
-    assert_eq!(recovered["nonce"], expected_nonce);
-    let tx_hash = recovered["tx_hash"].as_str().expect("tx_hash");
-    assert!(tx_hash.starts_with("0x") && tx_hash.len() == 66);
-
-    // 5. No resend: the restarted harness was given the same order and shares the same sequencer
-    //    counter file; verify requests and bytes stay at (0, 0).
+    assert!(
+        !sock_path.exists(),
+        "halted restart must not leave a control socket capable of granting a lease"
+    );
+    assert!(
+        restart_log.lock().unwrap().contains("NONCE_AHEAD_OF_CHAIN"),
+        "restart must halt on R2: {}",
+        restart_log.lock().unwrap()
+    );
+    assert!(
+        restart_log.lock().unwrap().contains(&expected_order_id),
+        "restart must reconcile the durable intent: {}",
+        restart_log.lock().unwrap()
+    );
     assert_seq_count_unchanged(&seq_count_first, 0, 0, Duration::from_millis(500));
-
-    // Clean exit restarted harness
-    unsafe {
-        libc::kill(restart_pid, libc::SIGTERM);
-    }
-    let _ = restart_child.wait();
 }
 
 #[test]
@@ -492,7 +516,19 @@ fn test_kill9_recovery_after_send_before_outcome() {
     // Remove old stale socket file
     let _ = std::fs::remove_file(&sock_path);
 
-    // 3. Restart harness on the SAME state directory, WITH the synthetic order and SAME counter file!
+    // The tx reached the sequencer. On restart the mock RPC exposes latest=pending=1 and a receipt,
+    // proving nonce 0 was consumed; no new synthetic order is queued.
+    let mock_rpc = MockReadRpcServer::start(
+        format!("127.0.0.1:{}", rpc_port).parse().unwrap(),
+        "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
+        TEST_SIGNER_ADDRESS.to_string(),
+        80507010,
+        0,
+    )
+    .expect("start restart RPC");
+    mock_rpc.set_nonces(1, 1);
+    mock_rpc.register_receipt(MockReceiptRecord::new_success(&tx_hash, 80507010));
+
     let mut restart_child = Command::new(&bin)
         .arg("--ctl-sock")
         .arg(&sock_path)
@@ -500,13 +536,10 @@ fn test_kill9_recovery_after_send_before_outcome() {
         .arg(&state_dir)
         .arg("--mode")
         .arg("mock-live")
-        .arg("--synthetic-orders")
-        .arg(&synth_path)
-        .arg("--mock-rpc-addr")
-        .arg(&mock_rpc_addr)
+        .arg("--read-rpc-url")
+        .arg(mock_rpc.url())
         .arg("--test-seq-count-file")
         .arg(&seq_count_first)
-        .arg("--exit-after-orders")
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .spawn()
@@ -522,10 +555,10 @@ fn test_kill9_recovery_after_send_before_outcome() {
         std::thread::sleep(Duration::from_millis(20));
     }
 
-    let r_stream = UnixStream::connect(&sock_path).expect("connect to restarted UDS");
+    let r_stream = connect_uds_retry(&sock_path);
     let mut r_reader = BufReader::new(r_stream.try_clone().unwrap());
 
-    // 4. Assert hello message on restart contains the open order recovered from journal
+    // 4. Assert hello reports the reconciled open order and its confirmed receipt classification.
     let r_hello_line = read_line(&mut r_reader, Duration::from_secs(5));
     let r_hello: Value = serde_json::from_str(&r_hello_line).unwrap();
     assert_eq!(r_hello["type"], "hello");
@@ -544,14 +577,42 @@ fn test_kill9_recovery_after_send_before_outcome() {
     assert_eq!(recovered["order_id"], expected_order_id);
     assert_eq!(recovered["nonce"], expected_nonce);
     assert_eq!(recovered["tx_hash"], tx_hash);
+    assert_eq!(recovered["classification"], "mined-success");
 
-    // 5. No resend: the restarted harness was given the same order and shares the same sequencer
-    //    counter file; verify requests and bytes stay at (reqs_before, bytes_before), never increasing.
-    assert_seq_count_unchanged(&seq_count_first, reqs_before, bytes_before, Duration::from_millis(500));
+    let mut r_stream = r_stream;
+    let restart_lease = "kill9-test-restart-lease";
+    send_json(
+        &mut r_stream,
+        &json!({
+            "type": "grant_lease", "seq": 1, "ts_ms": 1700000000000u64,
+            "lease_id": restart_lease, "max_orders": 3,
+            "max_spend_wei": 10_000_000_000_000_000u128,
+            "max_gas_wei_per_order": 100_000_000_000_000u128, "ttl_s": 60,
+            "nonce_expected": 1
+        }),
+    );
+    let granted_ack = read_matching_lease_ack(&mut r_reader, Some(restart_lease));
+    assert_eq!(
+        granted_ack["lease_id"], restart_lease,
+        "resend would be lease-eligible"
+    );
 
-    // Clean exit restarted harness
+    // 5. With a real active lease and chain nonce evidence, the recovered order is not resent.
+    let no_resend = catch_unwind(AssertUnwindSafe(|| {
+        assert_seq_count_unchanged(
+            &seq_count_first,
+            reqs_before,
+            bytes_before,
+            Duration::from_millis(500),
+        );
+    }));
+
+    // Always reap this test-owned child, including when a resend mutation breaks the assertion.
     unsafe {
         libc::kill(restart_pid, libc::SIGTERM);
     }
     let _ = restart_child.wait();
+    if let Err(payload) = no_resend {
+        resume_unwind(payload);
+    }
 }
