@@ -28,6 +28,7 @@ import hashlib
 import json
 import os
 import sys
+import threading
 import time
 from collections import Counter
 from pathlib import Path
@@ -57,9 +58,10 @@ CAT_CONTROL = "CONTROL"
 CATEGORIES = (CAT_HOOKED, CAT_NOT_INIT, CAT_FEE, CAT_ITER_CAP, CAT_CONTROL)
 
 ST_QUOTED, ST_ERROR, ST_STALE, ST_UNPRICED = "QUOTED", "ERROR", "STALE", "UNPRICED"
+ST_MISMATCH = "POOLKEY_MISMATCH"
 ST_RATE, ST_PAUSED_LAG, ST_PAUSED_FILE, ST_DUP = "RATE_LIMITED", "PAUSED_LAG", "PAUSED_FILE", "DUP"
 ROW_STATUSES = (ST_QUOTED, ST_ERROR, ST_STALE, ST_UNPRICED)
-ALL_STATUSES = (ST_QUOTED, ST_ERROR, ST_STALE, ST_UNPRICED, ST_RATE, ST_PAUSED_LAG, ST_PAUSED_FILE, ST_DUP)
+ALL_STATUSES = (ST_QUOTED, ST_ERROR, ST_STALE, ST_UNPRICED, ST_MISMATCH, ST_RATE, ST_PAUSED_LAG, ST_PAUSED_FILE, ST_DUP)
 
 
 # ----------------------------------------------------------------------------- selection
@@ -143,11 +145,15 @@ def encode_pool_key(meta: Dict[str, Any], v2_fee_bps_default: int) -> Tuple[byte
     pool = str(meta.get("pool") or "")
     is_v4 = bool(meta.get("is_v4")) or (len(pool) == 66)
     if is_v4:
-        t0 = meta.get("token0") or ZERO_ADDR
+        t0 = meta.get("token0") or ZERO_ADDR          # zero address = native ETH; kept as-is (it is part of the pool id)
         t1 = meta.get("token1") or ZERO_ADDR
         hooks = meta.get("hooks") or ZERO_ADDR
-        words = _addr_word(t0) + _addr_word(t1) + _word(int(meta.get("fee") or 0)) + \
-            _word(int(meta.get("tickSpacing") or 0) & ((1 << 256) - 1)) + _addr_word(hooks)
+        # census watchlist uses "tick_spacing", registry uses "tickSpacing": accept both, never default to 0
+        ts = meta.get("tickSpacing") if meta.get("tickSpacing") is not None else meta.get("tick_spacing")
+        if ts is None or meta.get("fee") is None:
+            raise ValueError("V4_META_INCOMPLETE:" + ("tickSpacing" if ts is None else "fee"))
+        words = _addr_word(t0) + _addr_word(t1) + _word(int(meta["fee"])) + \
+            _word(int(ts) & ((1 << 256) - 1)) + _addr_word(hooks)
         hooked = str(hooks).lower() not in ("", ZERO_ADDR, "0x")
         return bytes.fromhex(words), {"venue": "v4", "hooked": hooked}
     if meta.get("is_v3") or str(meta.get("venue", "")).find("v3") >= 0 or meta.get("kind") in ("v3", "algebra"):
@@ -159,6 +165,13 @@ def encode_pool_key(meta: Dict[str, Any], v2_fee_bps_default: int) -> Tuple[byte
     if isinstance(fee, int) and 0 < fee < 10000:
         bps, assumed = fee, False
     return bytes.fromhex(_word(bps)), {"venue": "v2", "hooked": False, "v2_fee_bps": bps, "v2_fee_assumed": assumed}
+
+
+def keccak_hex(data: bytes) -> str:
+    from Crypto.Hash import keccak
+    k = keccak.new(digest_bits=256)
+    k.update(data)
+    return "0x" + k.hexdigest()
 
 
 def encode_quote_leg(pool: str, pool_key: bytes, token_in: str, amount_in: int) -> str:
@@ -223,7 +236,8 @@ def raw_to_usd(raw: int, token: str, eth_usd: float) -> float:
 
 # ----------------------------------------------------------------------------- rate limiting / pacing
 class TokenBucket:
-    """Token bucket, rate changeable at runtime; clock/sleep injectable.  Burst = one second of rate."""
+    """Thread-safe token bucket shared by all workers, rate changeable at runtime; clock/sleep injectable.
+    Burst = one second of rate.  take() reserves under the lock and sleeps outside it."""
 
     def __init__(self, rate: float, clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep):
@@ -231,6 +245,7 @@ class TokenBucket:
         self.clock, self.sleep = clock, sleep
         self.tokens = self.rate
         self.last = clock()
+        self._lock = threading.Lock()
 
     def _refill(self) -> None:
         now = self.clock()
@@ -238,20 +253,23 @@ class TokenBucket:
         self.last = now
 
     def set_rate(self, rate: float) -> None:
-        self._refill()
-        self.rate = max(0.1, float(rate))
-        self.tokens = min(self.tokens, self.rate)
+        with self._lock:
+            self._refill()
+            self.rate = max(0.1, float(rate))
+            self.tokens = min(self.tokens, self.rate)
 
     def wait_time(self, n: float) -> float:
-        self._refill()
-        return max(0.0, (n - self.tokens) / self.rate)
+        with self._lock:
+            self._refill()
+            return max(0.0, (n - self.tokens) / self.rate)
 
     def take(self, n: float = 1.0) -> None:
-        self._refill()
-        self.tokens -= n
-        if self.tokens < 0:
-            self.sleep(-self.tokens / self.rate)
+        with self._lock:
             self._refill()
+            self.tokens -= n
+            wait = (-self.tokens / self.rate) if self.tokens < 0 else 0.0
+        if wait > 0:
+            self.sleep(wait)
 
 
 class MeteredClient:
@@ -261,12 +279,14 @@ class MeteredClient:
     def __init__(self, inner: Any, bucket: TokenBucket):
         self.inner, self.bucket = inner, bucket
         self.calls: Counter = Counter()
+        self._lock = threading.Lock()
 
     def call(self, method: str, params: List[Any]) -> Dict[str, Any]:
         if method not in ALLOWED_METHODS:
             raise PermissionError(f"RPC method not allowed (read-only quoter): {method}")
         self.bucket.take(1)
-        self.calls[method] += 1
+        with self._lock:
+            self.calls[method] += 1
         return self.inner.call(method, params)
 
     def total(self) -> int:
@@ -414,9 +434,13 @@ class Quoter:
     def __init__(self, client: MeteredClient, meta: Dict[str, Dict[str, Any]], bytecode: str, sizes_usd: List[float],
                  gas_units: int, hook_gas_extra: int, max_lag_blocks: int, v2_fee_bps_default: int = 30,
                  head_refresh_s: float = 0.2, eth_refresh_s: float = 300.0, next_block_max_wait_blocks: int = 20,
-                 clock: Callable[[], float] = time.monotonic):
+                 clock: Callable[[], float] = time.monotonic, coarse_sizes_usd: Optional[List[float]] = None):
         self.client, self.meta, self.bytecode = client, meta, bytecode
-        self.sizes_usd = list(sizes_usd)
+        self.sizes_usd = sorted(float(x) for x in sizes_usd)
+        coarse = sorted(set(float(x) for x in (coarse_sizes_usd or [])) & set(self.sizes_usd))
+        self.coarse = coarse or list(self.sizes_usd)      # no coarse set -> single phase over every size
+        self._lock = threading.RLock()
+        self._prep: Dict[Tuple[str, str], Tuple[Any, Any]] = {}
         self.gas_units, self.hook_gas_extra = gas_units, hook_gas_extra
         self.max_lag_blocks, self.v2_fee_default = max_lag_blocks, v2_fee_bps_default
         self.head_refresh_s, self.eth_refresh_s, self.clock = head_refresh_s, eth_refresh_s, clock
@@ -431,6 +455,10 @@ class Quoter:
 
     # --- chain state
     def head(self) -> Tuple[int, int]:
+        with self._lock:
+            return self._head_locked()
+
+    def _head_locked(self) -> Tuple[int, int]:
         now = self.clock()
         if self._head is None or now - self._head_t >= self.head_refresh_s:
             h = int(self.client.call("eth_blockNumber", [])["result"], 16)
@@ -442,6 +470,10 @@ class Quoter:
         return self._head, self._base_fee
 
     def eth_usd(self, head: int) -> Optional[float]:
+        with self._lock:
+            return self._eth_usd_locked(head)
+
+    def _eth_usd_locked(self, head: int) -> Optional[float]:
         now = self.clock()
         if self._eth_usd is None or now - self._eth_t >= self.eth_refresh_s:
             res = self.client.call("eth_call", [{"to": POOL_WETH_USDG, "data": SEL_SLOT0}, hex(head)])
@@ -465,8 +497,10 @@ class Quoter:
         r: Dict[str, Any] = {"amount_in": amount_in, "leg1_out": None, "leg2_out": None, "profit_raw": None,
                              "error": None}
         try:
+            ctx["calls"] = ctx.get("calls", 0) + 1
             o1, m1 = self._leg(ctx["cheap"], ctx["key_cheap"], ctx["quote"], amount_in, block_param)
             r["leg1_out"] = o1
+            ctx["calls"] += 1
             o2, m2 = self._leg(ctx["expensive"], ctx["key_exp"], ctx["base"], o1, block_param)
             r["leg2_out"] = o2
             r["profit_raw"] = o2 - amount_in
@@ -477,18 +511,37 @@ class Quoter:
 
     # --- one signal
     def prepare(self, category: str, block: int, sig: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+        """Static per-pair part is memoised (meta never changes while running); returns a fresh ctx per signal."""
         c, e = sig["pool_cheap"].lower(), sig["pool_expensive"].lower()
+        hit = self._prep.get((c, e))
+        if hit is None:
+            hit = self._prepare_static(c, e)
+            self._prep[(c, e)] = hit
+        base, why = hit
+        if base is None:
+            return None, why
+        return dict(base, category=category, block=block, calls=0,
+                    hooked=base["hooked"] or category == CAT_HOOKED), None
+
+    def _prepare_static(self, c: str, e: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
         ma, mb = self.meta.get(c), self.meta.get(e)
         if not ma or not mb:
             return None, "NO_POOL_META"
         q, b, amb = choose_quote_token(ma, mb)
         if q is None:
             return None, "NO_PRICEABLE_TOKEN"
-        key_c, info_c = encode_pool_key(dict(ma, pool=c), self.v2_fee_default)
-        key_e, info_e = encode_pool_key(dict(mb, pool=e), self.v2_fee_default)
-        return {"category": category, "block": block, "cheap": c, "expensive": e, "quote": q, "base": b,
+        try:
+            key_c, info_c = encode_pool_key(dict(ma, pool=c), self.v2_fee_default)
+            key_e, info_e = encode_pool_key(dict(mb, pool=e), self.v2_fee_default)
+        except ValueError as ex:
+            return None, str(ex)
+        for pool, key, info in ((c, key_c, info_c), (e, key_e, info_e)):
+            # V4 pool id == keccak256(abi.encode(PoolKey)); a wrong key would only burn RPC on reverts
+            if info["venue"] == "v4" and keccak_hex(key) != pool.lower():
+                return None, "POOLKEY_MISMATCH"
+        return {"cheap": c, "expensive": e, "quote": q, "base": b,
                 "ambiguous": amb, "key_cheap": key_c, "key_exp": key_e, "info_c": info_c, "info_e": info_e,
-                "hooked": info_c.get("hooked") or info_e.get("hooked") or category == CAT_HOOKED}, None
+                "hooked": bool(info_c.get("hooked") or info_e.get("hooked"))}, None
 
     def quote(self, ctx: Dict[str, Any], sig: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
         head, base_fee = self.head()
@@ -499,13 +552,23 @@ class Quoter:
             return ST_ERROR, {"head": head, "error": "ETH_USD_UNAVAILABLE"}
         bp = hex(head)                                   # every eth_call of this signal pins this block
         q = ctx["quote"]
-        sizes = []
-        for usd in self.sizes_usd:
-            amt = usd_to_raw(usd, q, eth)
-            r = self._roundtrip(ctx, amt, bp)
-            r["size_usd"] = usd
-            r["profit_usd"] = raw_to_usd(r["profit_raw"], q, eth) if r["profit_raw"] is not None else None
-            sizes.append(r)
+        sizes: List[Dict[str, Any]] = []
+
+        def run_sizes(usds: List[float]) -> None:
+            for usd in usds:
+                r = self._roundtrip(ctx, usd_to_raw(usd, q, eth), bp)
+                r["size_usd"] = usd
+                r["profit_usd"] = raw_to_usd(r["profit_raw"], q, eth) if r["profit_raw"] is not None else None
+                sizes.append(r)
+        run_sizes(self.coarse)
+        pos = [s for s in sizes if s["profit_raw"] is not None and s["profit_raw"] > 0]
+        if pos:   # refine only the sizes strictly between the best coarse size's coarse neighbours
+            bc = max(pos, key=lambda s: (s["profit_usd"], -s["size_usd"]))["size_usd"]
+            i = self.coarse.index(bc)
+            lo = self.coarse[i - 1] if i > 0 else float("-inf")
+            hi = self.coarse[i + 1] if i + 1 < len(self.coarse) else float("inf")
+            run_sizes([u for u in self.sizes_usd if u not in self.coarse and lo < u < hi])
+            sizes.sort(key=lambda s: s["size_usd"])
         engine = None
         est = sig.get("estimate") if ctx["category"] == CAT_CONTROL else None
         if isinstance(est, dict) and est.get("ok") is True and not ctx["ambiguous"]:
@@ -529,7 +592,7 @@ class Quoter:
                "direction": "buy_base_in_cheap_sell_in_expensive", "quote_token": q, "base_token": ctx["base"],
                "quote_choice_ambiguous": ctx["ambiguous"], "venue_cheap": ctx["info_c"], "venue_expensive": ctx["info_e"],
                "hooked": ctx["hooked"], "hook_gas_not_modeled": bool(ctx["hooked"]) and self.hook_gas_extra == 0,
-               "sizes": sizes, "best": best, "eth_usd": eth, "base_fee_wei": base_fee, "gas_units": gas_units,
+               "sizes": sizes, "best": best, "rpc_calls_quoter": ctx.get("calls", 0), "eth_usd": eth, "base_fee_wei": base_fee, "gas_units": gas_units,
                "gas_usd": gas_usd, "gross_usd": best["profit_usd"] if best else None,
                "net_usd": (best["profit_usd"] - gas_usd) if best else None,
                "still_positive_next_block": None, "engine_compare": engine,
@@ -537,20 +600,24 @@ class Quoter:
         if not good:
             return ST_ERROR, row
         if best["profit_usd"] > 0:
-            self.pending.append({"row": row, "ctx": ctx, "head": head, "amount_in": best["amount_in"]})
+            with self._lock:
+                self.pending.append({"row": row, "ctx": ctx, "head": head, "amount_in": best["amount_in"]})
             row["_pending"] = True
         return ST_QUOTED, row
 
     def service_pending(self, final: bool = False) -> List[Dict[str, Any]]:
         """Re-quote positive rows at a later head (>= quoted head + 1).  Returns finished rows."""
         done: List[Dict[str, Any]] = []
-        if not self.pending:
-            return done
+        with self._lock:
+            if not self.pending:
+                return done
         head = None
         if not final:
             head, _ = self.head()
+        with self._lock:
+            todo, self.pending = self.pending, []
         keep = []
-        for p in self.pending:
+        for p in todo:
             if final or head is None:
                 p["row"]["still_positive_next_block"] = None
                 p["row"]["next_block_note"] = "UNRESOLVED_AT_SHUTDOWN"
@@ -568,52 +635,77 @@ class Quoter:
                 else:
                     p["row"]["still_positive_next_block"] = r["profit_raw"] > 0
                 done.append(p["row"])
-        self.pending = keep
+        if keep:
+            with self._lock:
+                self.pending.extend(keep)
         for r in done:
             r.pop("_pending", None)
         return done
 
 
 # ----------------------------------------------------------------------------- driver
+ST_SUPERSEDED, ST_THROTTLED, ST_PENDING_END = "SUPERSEDED", "THROTTLED_PAIR", "PENDING_AT_SHUTDOWN"
+ALL_STATUSES = ALL_STATUSES + (ST_SUPERSEDED, ST_THROTTLED, ST_PENDING_END)
+
+
 class Stats:
+    """Per-category signal counters and per-pair sets (pair = (pool_cheap, pool_expensive), i.e. one direction)."""
+
     def __init__(self) -> None:
+        self.lock = threading.Lock()
         self.eligible: Counter = Counter()
         self.status: Dict[str, Counter] = {c: Counter() for c in CATEGORIES}
+        self.pairs: Dict[str, set] = {c: set() for c in CATEGORIES}
+        self.quoted_pairs: Dict[str, set] = {c: set() for c in CATEGORIES}
+        self.quoter_calls: Counter = Counter()          # eth_call count of quoter legs, per category (quoted signals)
         self.skip_other: Counter = Counter()
         self.signals_seen = 0
         self.t0 = time.monotonic()
 
     def to_dict(self, client: MeteredClient, pacer: Pacer, follower: Optional[DecisionFollower], elapsed: float) -> Dict[str, Any]:
-        cats = {}
-        for c in CATEGORIES:
-            unique = self.eligible[c] - self.status[c][ST_DUP]
-            quoted = self.status[c][ST_QUOTED]
-            cats[c] = {"eligible": self.eligible[c], "unique_eligible": unique, "quoted": quoted,
-                       "coverage": (quoted / unique) if unique > 0 else None,
-                       "by_status": {s: self.status[c][s] for s in ALL_STATUSES}}
-        tot = {s: sum(self.status[c][s] for c in CATEGORIES) for s in ALL_STATUSES}
+        with self.lock:
+            cats = {}
+            for c in CATEGORIES:
+                unique = self.eligible[c] - self.status[c][ST_DUP]
+                quoted = self.status[c][ST_QUOTED]
+                up, qp = len(self.pairs[c]), len(self.quoted_pairs[c])
+                cats[c] = {"eligible": self.eligible[c], "unique_eligible": unique, "quoted": quoted,
+                           "coverage": (quoted / unique) if unique > 0 else None,
+                           "coverage_signals": (quoted / unique) if unique > 0 else None,
+                           "eligible_unique_pairs": up, "quoted_pairs": qp,
+                           "coverage_pairs": (qp / up) if up > 0 else None,
+                           "calls_per_quoted_pair": (self.quoter_calls[c] / qp) if qp > 0 else None,
+                           "by_status": {s: self.status[c][s] for s in ALL_STATUSES}}
+            tot = {s: sum(self.status[c][s] for c in CATEGORIES) for s in ALL_STATUSES}
+            skip = dict(self.skip_other)
+            seen, elig = self.signals_seen, sum(self.eligible.values())
         calls = client.total()
-        return {"signals_seen": self.signals_seen, "by_category": cats, "totals_by_status": tot,
-                "eligible_total": sum(self.eligible.values()), "quoted_total": tot[ST_QUOTED],
+        return {"signals_seen": seen, "by_category": cats, "totals_by_status": tot,
+                "eligible_total": elig, "quoted_total": tot[ST_QUOTED],
                 "rpc_calls": dict(client.calls), "rpc_calls_total": calls, "elapsed_s": elapsed,
-                "actual_rps": (calls / elapsed) if elapsed > 0 else None, "skip_other": dict(self.skip_other),
+                "actual_rps": (calls / elapsed) if elapsed > 0 else None, "skip_other": skip,
                 "pause_resume_events": pacer.events, "last_lag_s": pacer.last_lag_s,
                 "decisions_bad_lines": follower.bad_lines if follower else 0,
                 "decisions_file_switches": follower.switches if follower else 0,
-                "note": "金额均为理论值（eth_call 精确往返，未外推）；hook gas 未建模时见各行 hook_gas_not_modeled"}
+                "note": "金额均为理论值（eth_call 精确往返，未外推）；hook gas 未建模时见各行 hook_gas_not_modeled；"
+                        "calls_per_quoted_pair 只含报价腿 eth_call（不含共享的 head/ETH-USD 调用）"}
 
 
 class RowWriter:
     def __init__(self, path: Path):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.f = gzip.open(path, "ab")
+        self._lock = threading.Lock()
 
     def write(self, row: Dict[str, Any]) -> None:
-        self.f.write((json.dumps({k: v for k, v in row.items() if not k.startswith("_")}) + "\n").encode())
-        self.f.flush()
+        line = (json.dumps({k: v for k, v in row.items() if not k.startswith("_")}) + "\n").encode()
+        with self._lock:
+            self.f.write(line)
+            self.f.flush()
 
     def close(self) -> None:
-        self.f.close()
+        with self._lock:
+            self.f.close()
 
 
 def write_stats(path: Path, d: Dict[str, Any]) -> None:
@@ -627,59 +719,162 @@ def write_stats(path: Path, d: Dict[str, Any]) -> None:
     tmp.replace(path)
 
 
-def process_record(rec: Dict[str, Any], q: Quoter, pacer_state: str, bucket: TokenBucket, dedup: Deduper, stats: Stats,
-                   writer: Optional[RowWriter], control_pct: float, max_queue_wait_s: float) -> None:
-    stats.signals_seen += len(rec.get("signals") or [])
-    for cat, sig in select_signals(rec, control_pct):
-        block = rec["block"]
-        c, e = sig["pool_cheap"].lower(), sig["pool_expensive"].lower()
-        stats.eligible[cat] += 1
-        st = stats.status[cat]
-        if not dedup.first_time(c, e, block):
-            st[ST_DUP] += 1
-            continue
-        ctx, why = q.prepare(cat, block, sig)
-        if ctx is None:
-            st[ST_UNPRICED] += 1
-            stats.skip_other[why] += 1
-            if writer:
-                writer.write({"block": block, "category": cat, "pool_cheap": c, "pool_expensive": e,
-                              "status": ST_UNPRICED, "error": why})
-            continue
-        if pacer_state != "RUN":
-            st[pacer_state] += 1
-            continue
-        est_cost = 2 * (len(q.sizes_usd) + 1) + 4
-        if bucket.wait_time(est_cost) > max_queue_wait_s:
-            st[ST_RATE] += 1
-            continue
+class Scheduler:
+    """Newest-first work queue between the decisions follower (enqueue_record) and the quote workers (work_one).
+
+    enqueue (no RPC except the cached head): DUP -> pause -> per-pair cadence -> STALE -> prepare -> insert; the
+    queue holds at most ONE signal per (pool_cheap, pool_expensive): a newer signal SUPERSEDES the older (no RPC).
+    work_one: take the newest queued signal, re-check STALE, quote (coarse-to-fine), write the row."""
+
+    def __init__(self, q: Quoter, bucket: TokenBucket, stats: Stats, writer: Optional[RowWriter], control_pct: float,
+                 pair_min_interval_blocks: int = 10, max_queue_wait_s: float = 2.0):
+        self.q, self.bucket, self.stats, self.writer = q, bucket, stats, writer
+        self.control_pct, self.pair_min = control_pct, pair_min_interval_blocks
+        self.max_queue_wait_s = max_queue_wait_s
+        self.dedup = Deduper()
+        self.queue: Dict[Tuple[str, str], Dict[str, Any]] = {}
+        self.last_quoted: Dict[Tuple[str, str], int] = {}
+        self.bad_pairs: set = set()
+        self.state = "RUN"
+        self.lock = threading.Lock()
+
+    def _count(self, cat: str, status: str) -> None:
+        self.stats.status[cat][status] += 1
+
+    def enqueue_record(self, rec: Dict[str, Any], pacer_state: str) -> None:
+        self.state = pacer_state
+        q, st = self.q, self.stats
+        with st.lock:
+            st.signals_seen += len(rec.get("signals") or [])
+        for cat, sig in select_signals(rec, self.control_pct):
+            block = rec["block"]
+            c, e = sig["pool_cheap"].lower(), sig["pool_expensive"].lower()
+            key = (c, e)
+            with st.lock:
+                st.eligible[cat] += 1
+                st.pairs[cat].add(key)
+            if not self.dedup.first_time(c, e, block):
+                with st.lock:
+                    self._count(cat, ST_DUP)
+                continue
+            if pacer_state != "RUN":
+                with st.lock:
+                    self._count(cat, pacer_state)
+                continue
+            with self.lock:
+                last = self.last_quoted.get(key)
+            if last is not None and block - last < self.pair_min:
+                with st.lock:
+                    self._count(cat, ST_THROTTLED)
+                continue
+            head, _ = q.head()
+            if head - block > q.max_lag_blocks:            # (e) stale signals never reach the RPC quoting path
+                with st.lock:
+                    self._count(cat, ST_STALE)
+                continue
+            ctx, why = q.prepare(cat, block, sig)
+            if ctx is None:
+                status = ST_MISMATCH if why == "POOLKEY_MISMATCH" else ST_UNPRICED
+                with st.lock:
+                    self._count(cat, status)
+                    st.skip_other[why] += 1
+                if self.writer and key not in self.bad_pairs:
+                    self.writer.write({"block": block, "category": cat, "pool_cheap": c, "pool_expensive": e,
+                                       "status": status, "error": why})
+                self.bad_pairs.add(key)
+                continue
+            with self.lock:
+                old = self.queue.pop(key, None)             # re-insert so dict order == arrival order
+                self.queue[key] = {"cat": cat, "block": block, "sig": sig, "ctx": ctx}
+            if old is not None:
+                with st.lock:
+                    self._count(old["cat"], ST_SUPERSEDED)  # (a) newest-first: older pending signal dropped, no RPC
+
+    def pending_count(self) -> int:
+        with self.lock:
+            return len(self.queue)
+
+    def work_one(self) -> bool:
+        """Quote the newest queued signal.  False when nothing was done (empty queue or not in RUN state)."""
+        if self.state != "RUN":
+            return False
+        with self.lock:
+            if not self.queue:
+                return False
+            key = max(self.queue, key=lambda k: self.queue[k]["block"])   # ties -> earliest inserted; fine
+            item = self.queue.pop(key)
+        cat, block, sig, ctx = item["cat"], item["block"], item["sig"], item["ctx"]
+        st = self.stats
+        head, _ = self.q.head()
+        if head - block > self.q.max_lag_blocks:
+            with st.lock:
+                self._count(cat, ST_STALE)
+            return True
+        if self.bucket.wait_time(2 * (len(self.q.coarse) + 1) + 2) > self.max_queue_wait_s:
+            with st.lock:
+                self._count(cat, ST_RATE)
+            return True
+        with self.lock:
+            self.last_quoted[key] = block
         try:
-            status, row = q.quote(ctx, sig)
+            status, row = self.q.quote(ctx, sig)
         except Exception as ex:                      # node unreachable etc.: counted, never fatal
             status, row = ST_ERROR, {"error": "QUOTE_EXCEPTION:" + str(ex)[:150]}
-        st[status] += 1
+        with st.lock:
+            self._count(cat, status)
+            if status == ST_QUOTED:
+                st.quoted_pairs[cat].add(key)
+                st.quoter_calls[cat] += ctx.get("calls", 0)
         row = dict(row)
-        for k, v in (("block", block), ("category", cat), ("pool_cheap", c), ("pool_expensive", e)):
+        for k, v in (("block", block), ("category", cat), ("pool_cheap", key[0]), ("pool_expensive", key[1])):
             row.setdefault(k, v)
         row["status"] = status
         if row.get("_pending"):
-            continue                              # written once next-block repricing resolves it
-        if writer:
-            writer.write(row)
+            return True                              # written once next-block repricing resolves it
+        if self.writer:
+            self.writer.write(row)
+        return True
+
+    def drain_leftovers(self) -> None:
+        with self.lock:
+            left, self.queue = list(self.queue.values()), {}
+        with self.stats.lock:
+            for it in left:
+                self._count(it["cat"], ST_PENDING_END)
 
 
 def run(cfg: Dict[str, Any], client_inner: Any, follower: DecisionFollower, bytecode: str,
         meta: Dict[str, Dict[str, Any]], out_path: Path, stats_path: Path,
         sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic,
         wall: Callable[[], float] = time.time, max_loops: Optional[int] = None) -> Dict[str, Any]:
+    """cfg["workers"] > 0: that many quote threads share the global bucket.  workers == 0: the main loop quotes
+    synchronously (deterministic, used by tests)."""
     bucket = TokenBucket(cfg["max_rps"], clock=clock, sleep=sleep)
     client = MeteredClient(client_inner, bucket)
     pacer = Pacer(bucket, client, cfg["max_rps"], cfg["quiet_rps"], cfg.get("quiet_file"), cfg.get("pause_file"),
                   cfg["pause_lag_s"], cfg["health_interval_s"], clock=clock, wall=wall)
     q = Quoter(client, meta, bytecode, cfg["sizes_usd"], cfg["gas_units"], cfg["hook_gas_extra"], cfg["max_lag_blocks"],
-               v2_fee_bps_default=cfg.get("v2_fee_bps", 30), clock=clock)
-    stats, dedup, writer = Stats(), Deduper(), RowWriter(out_path)
+               v2_fee_bps_default=cfg.get("v2_fee_bps", 30), clock=clock, coarse_sizes_usd=cfg.get("coarse_sizes_usd"))
+    stats, writer = Stats(), RowWriter(out_path)
+    sched = Scheduler(q, bucket, stats, writer, cfg["control_pct"], cfg.get("pair_min_interval_blocks", 10),
+                      cfg["max_queue_wait_s"])
     stop_file = cfg.get("stop_file")
+    halt = threading.Event()
+    workers = int(cfg.get("workers", 0))
+
+    def worker() -> None:
+        while not halt.is_set():
+            try:
+                did = sched.work_one()
+            except Exception:
+                with stats.lock:
+                    stats.skip_other["WORKER_ERROR"] += 1
+                did = False
+            if not did:
+                time.sleep(0.01)
+    threads = [threading.Thread(target=worker, daemon=True) for _ in range(workers)]
+    for t in threads:
+        t.start()
     t_start, t_stats = clock(), clock()
     loops = 0
     stopped = "MAX_LOOPS"
@@ -690,26 +885,36 @@ def run(cfg: Dict[str, Any], client_inner: Any, follower: DecisionFollower, byte
                 stopped = "STOP_FILE"
                 break
             state = pacer.tick()
+            sched.state = state
             recs = follower.poll()
             for rec in recs:
                 state = pacer.tick()
-                process_record(rec, q, state, bucket, dedup, stats, writer, cfg["control_pct"], cfg["max_queue_wait_s"])
+                sched.enqueue_record(rec, state)
+            if workers == 0:
+                while sched.work_one():
+                    pass
             if state == "RUN" and q.pending:
                 try:
                     for row in q.service_pending():
                         row["status"] = ST_QUOTED
                         writer.write(row)
                 except Exception:
-                    stats.skip_other["PENDING_ERROR"] += 1
+                    with stats.lock:
+                        stats.skip_other["PENDING_ERROR"] += 1
             if clock() - t_stats >= 10.0:
                 t_stats = clock()
                 write_stats(stats_path, stats.to_dict(client, pacer, follower, clock() - t_start))
             if not recs:
                 sleep(cfg.get("idle_sleep_s", 0.05))
+        halt.set()
+        for t in threads:
+            t.join(timeout=5.0)
+        sched.drain_leftovers()
         for row in q.service_pending(final=True):
             row["status"] = ST_QUOTED
             writer.write(row)
     finally:
+        halt.set()
         writer.close()
     d = stats.to_dict(client, pacer, follower, clock() - t_start)
     d["stopped_by"] = stopped
@@ -753,6 +958,11 @@ def parse_args(argv=None):
                    help="default = MEDIAN_GAS_USED of tools/stock_token_radar_engine.py:105")
     p.add_argument("--hook-gas-extra", type=int, default=0, help="extra gas for hooked pools (0 = hook gas NOT modeled)")
     p.add_argument("--v2-fee-bps", type=int, default=30, help="V2 fee (bps) when the registry has none; flagged assumed")
+    p.add_argument("--pair-min-interval-blocks", type=int, default=10,
+                   help="a (cheap, expensive) pair is quoted at most once per this many blocks (others THROTTLED_PAIR)")
+    p.add_argument("--coarse-sizes-usd", type=str, default="30,300,3000",
+                   help="first-pass sizes; remaining --sizes-usd are refined only if a coarse size is profitable")
+    p.add_argument("--workers", type=int, default=4, help="quote threads sharing the global token bucket")
     p.add_argument("--max-queue-wait-s", type=float, default=2.0, help="skip (RATE_LIMITED) if rate budget needs longer")
     p.add_argument("--quoter-bytecode-file", type=Path, default=None,
                    help="precompiled UniversalOpportunityQuoter runtime hex (else RH_BYTECODE_DIR / solc)")
@@ -771,7 +981,9 @@ def main(argv=None) -> int:
            "pause_lag_s": a.pause_lag_s, "health_interval_s": a.health_interval_s,
            "sizes_usd": [float(x) for x in a.sizes_usd.split(",") if x.strip()], "stop_file": a.stop_file,
            "control_pct": a.control_sample_pct, "max_lag_blocks": a.max_lag_blocks, "gas_units": a.gas_units_two_leg,
-           "hook_gas_extra": a.hook_gas_extra, "v2_fee_bps": a.v2_fee_bps, "max_queue_wait_s": a.max_queue_wait_s}
+           "hook_gas_extra": a.hook_gas_extra, "v2_fee_bps": a.v2_fee_bps, "max_queue_wait_s": a.max_queue_wait_s,
+           "pair_min_interval_blocks": a.pair_min_interval_blocks, "workers": a.workers,
+           "coarse_sizes_usd": [float(x) for x in a.coarse_sizes_usd.split(",") if x.strip()]}
     inner = HttpRpcClient(a.rpc, RateLimiter(1e6), timeout_sec=10.0)
     follower = DecisionFollower(a.follow_glob or a.decisions, from_start=a.from_start)
     stats_path = a.out.with_name("onchain_quoter_stats.json")

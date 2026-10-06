@@ -115,6 +115,16 @@ def mk_quoter(rpc, clock=None, sizes=(10, 30, 100, 300, 1000), gas_units=100_000
     return q, cl, bucket, clock
 
 
+def mk_sched(rpc, ck=None, meta=META, sizes=(30,), pair_min=10, coarse=None, control_pct=0.0, max_wait=2.0, rate=150.0,
+             writer=None, max_lag=20):
+    ck = ck or FakeClock()
+    bucket = O.TokenBucket(rate, clock=ck, sleep=ck.sleep)
+    q = O.Quoter(O.MeteredClient(rpc, bucket), meta, BYTECODE, list(sizes), 100_000, 0, max_lag, clock=ck,
+                 head_refresh_s=1e9, coarse_sizes_usd=coarse)
+    st = O.Stats()
+    return O.Scheduler(q, bucket, st, writer, control_pct, pair_min, max_wait), st, writer
+
+
 def sig(cat_kind="hooked", c=CHEAP, e=EXP, **kw):
     s = {"pool_cheap": c, "pool_expensive": e}
     if cat_kind == "hooked":
@@ -381,7 +391,8 @@ def test_metered_client_whitelist_and_counts():
 def run_cfg(**kw):
     c = {"max_rps": 150.0, "quiet_rps": 20.0, "quiet_file": None, "pause_file": None, "pause_lag_s": 2.0,
          "health_interval_s": 10.0, "sizes_usd": [30.0], "stop_file": None, "control_pct": 0.0, "max_lag_blocks": 20,
-         "gas_units": 100_000, "hook_gas_extra": 0, "max_queue_wait_s": 2.0, "idle_sleep_s": 0.01}
+         "gas_units": 100_000, "hook_gas_extra": 0, "max_queue_wait_s": 2.0, "idle_sleep_s": 0.01,
+         "pair_min_interval_blocks": 1, "workers": 0}
     c.update(kw)
     return c
 
@@ -417,20 +428,21 @@ def test_run_end_to_end_stats_dedup_and_files(tmp_path):
     assert (h["eligible"], h["unique_eligible"], h["quoted"], h["coverage"]) == (3, 2, 2, 1.0)
     assert h["by_status"]["DUP"] == 1
     assert json.loads(st.read_text())["quoted_total"] == 2
+    assert d["by_category"]["HOOKED"]["eligible_unique_pairs"] == 1 and d["by_category"]["HOOKED"]["quoted_pairs"] == 1
     assert d["rpc_calls"]["eth_call"] > 0 and set(d["rpc_calls"]) <= set(O.ALLOWED_METHODS)
 
 
-def test_rate_limited_skip_counts(tmp_path):
+def test_rate_limited_skip_counts():
     rpc = FakeRpc(head=1000)
-    ck = FakeClock()
-    fol = ListFollower([[hooked_rec(1000, c=f"0x{i:040x}") for i in range(1, 60)]])
-    # est cost per signal = 2*(1+1)+4 = 8 ; budget 20 rps, burst 20 ; max wait 0.1 s
-    d = O.run(run_cfg(max_rps=20.0, max_queue_wait_s=0.1), rpc, fol, BYTECODE,
-              {**{f"0x{i:040x}": META[CHEAP] for i in range(1, 60)}, EXP: META[EXP]},
-              tmp_path / "q.gz", tmp_path / "s.json", sleep=ck.sleep, clock=ck, wall=ck, max_loops=1)
-    s = d["by_category"]["HOOKED"]["by_status"]
+    meta = {**{f"0x{i:040x}": META[CHEAP] for i in range(1, 60)}, EXP: META[EXP]}
+    sch, st, _ = mk_sched(rpc, meta=meta, max_wait=0.1, rate=20.0)
+    # per signal: est cost = 2*(1 coarse + 1) + 2 = 6 calls; budget 20, burst 20, wait cap 0.1 s
+    sch.enqueue_record({"block": 1000, "signals": [sig(c=f"0x{i:040x}") for i in range(1, 60)]}, "RUN")
+    while sch.work_one():
+        pass
+    s = st.status["HOOKED"]
     assert s["QUOTED"] + s["RATE_LIMITED"] == 59 and s["RATE_LIMITED"] > 0 and s["QUOTED"] >= 1
-    assert d["rpc_calls_total"] <= 20 + 5                         # burst 20 plus the in-flight tail only
+    assert len(rpc.quoter_calls()) <= 20 + 6                      # burst plus at most one in-flight signal
 
 
 def test_stop_file(tmp_path):
@@ -535,15 +547,16 @@ def test_pause_file_full_pause_and_resume(tmp_path):
 
 
 def test_paused_counters_and_no_quoting(tmp_path):
-    ck = FakeClock()
     rpc = FakeRpc(head=1000)
-    st, d, bucket = O.Stats(), O.Deduper(), O.TokenBucket(150, clock=ck, sleep=ck.sleep)
-    q = O.Quoter(O.MeteredClient(rpc, bucket), META, BYTECODE, [30], 100_000, 0, 20, clock=ck)
-    O.process_record(hooked_rec(1000), q, "PAUSED_LAG", bucket, d, st, None, 0.0, 2.0)
-    O.process_record(hooked_rec(1001), q, "PAUSED_FILE", bucket, d, st, None, 0.0, 2.0)
-    O.process_record(hooked_rec(1001), q, "PAUSED_FILE", bucket, d, st, None, 0.0, 2.0)     # dup, not paused-count
+    sch, st, _ = mk_sched(rpc)
+    sch.enqueue_record(hooked_rec(1000), "PAUSED_LAG")
+    sch.enqueue_record(hooked_rec(1001), "PAUSED_FILE")
+    sch.enqueue_record(hooked_rec(1001), "PAUSED_FILE")                     # dup, not paused-count
     h = st.status["HOOKED"]
-    assert (h["PAUSED_LAG"], h["PAUSED_FILE"], h["DUP"]) == (1, 1, 1) and rpc.log == []
+    assert (h["PAUSED_LAG"], h["PAUSED_FILE"], h["DUP"]) == (1, 1, 1) and rpc.log == [] and sch.pending_count() == 0
+    sch.enqueue_record(hooked_rec(1002), "RUN")
+    sch.state = "PAUSED_LAG"
+    assert sch.work_one() is False and sch.pending_count() == 1 and rpc.quoter_calls() == []   # queued work waits
 
 
 def test_run_pause_file_skips_everything(tmp_path):
@@ -674,3 +687,55 @@ def test_report_build_with_onchain_file_and_md(tmp_path):
     assert "## 链上精确报价（旁路）" in R.render_md(rep)
     assert "onchain_quotes" not in R.build_report(dec, None, None, {})
     assert R.parse_args(["--decisions", "d", "--out-json", "j", "--out-md", "m", "--onchain-quotes", "q"]).onchain_quotes == Path("q")
+
+
+# ---------------------------------------------------------------- fix1: V4 pool key (real watchlist entry)
+REAL_ID = "0x4e2d19ece3b24abc30ec935a3a5fadd69cc6b976983548a5e53d514b475850a4"
+REAL_V4 = {"pool": REAL_ID, "token0": "0x0000000000000000000000000000000000000000",
+           "token1": "0xf0568863195770965a6d8abb0aa87f4314b80320", "fee": 8388608, "tick_spacing": 200,
+           "hooks": "0xa8a5c4932ba4cc71347dcab30329c2816ba028cc", "is_v4": True}
+
+
+def test_real_watchlist_entry_poolkey_hashes_to_pool_id():
+    key, info = O.encode_pool_key(REAL_V4, 30)
+    # independent hand-built abi.encode(PoolKey): native ETH(0), token1, fee 0x800000, tickSpacing 200, hooks
+    hand = ("00" * 32 + "000000000000000000000000f0568863195770965a6d8abb0aa87f4314b80320"
+            + "0000000000000000000000000000000000000000000000000000000000800000"
+            + "00000000000000000000000000000000000000000000000000000000000000c8"
+            + "000000000000000000000000a8a5c4932ba4cc71347dcab30329c2816ba028cc")
+    assert key.hex() == hand and info == {"venue": "v4", "hooked": True}
+    k = keccak.new(digest_bits=256)
+    k.update(bytes.fromhex(hand))
+    assert "0x" + k.hexdigest() == REAL_ID                     # computed offline: equals the real pool id
+    reg = dict(REAL_V4)
+    reg["tickSpacing"] = reg.pop("tick_spacing")                # registry spelling gives the same key
+    assert O.encode_pool_key(reg, 30)[0] == key
+
+
+def test_v4_missing_tick_spacing_or_fee_fails_loudly():
+    for drop in ("tick_spacing", "fee"):
+        m = {k: v for k, v in REAL_V4.items() if k != drop}
+        with pytest.raises(ValueError, match="V4_META_INCOMPLETE"):
+            O.encode_pool_key(m, 30)
+
+
+def test_prepare_native_eth_v4_and_mismatch_spends_no_rpc():
+    rpc = FakeRpc()
+    other = dict(REAL_V4, pool="0x" + "12" * 32)                # same key fields, wrong id
+    meta = {REAL_ID: REAL_V4, other["pool"]: other, EXP: dict(META[EXP], token0=WETH)}
+    q, *_ = mk_quoter(rpc, meta=meta)
+    ctx, why = q.prepare("HOOKED", 1, {"pool_cheap": REAL_ID, "pool_expensive": EXP})
+    assert why is None and ctx["quote"] == WETH and ctx["hooked"] is True       # native ETH side is priced as WETH
+    assert ctx["key_cheap"].hex().startswith("00" * 32)                        # but the key keeps the zero address
+    ctx, why = q.prepare("HOOKED", 1, {"pool_cheap": other["pool"], "pool_expensive": EXP})
+    assert ctx is None and why == "POOLKEY_MISMATCH" and rpc.log == []
+
+
+def test_mismatch_counted_with_own_status():
+    ck = FakeClock()
+    other = dict(REAL_V4, pool="0x" + "12" * 32)
+    meta = {other["pool"]: other, EXP: dict(META[EXP], token0=WETH)}
+    rpc = FakeRpc()
+    sched, st, _w = mk_sched(rpc, ck, meta=meta)
+    sched.enqueue_record({"block": 1000, "signals": [sig(c=other["pool"])]}, "RUN")
+    assert st.status["HOOKED"]["POOLKEY_MISMATCH"] == 1 and rpc.quoter_calls() == []
