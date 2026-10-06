@@ -889,26 +889,22 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
     // installed at the engine's startup monotonic clock. Reproduce that clock (exact when the corpus
     // meta carries `startup_mono_ns`; otherwise estimated from `created_utc` mapped through the
     // first log's recv_wall/recv_ns, which is the END of the startup drain, so >= the true value).
-    pl.startup_mono_ns = match corpus_meta.as_ref().and_then(|m| m.startup_mono_ns) {
-        Some(t) => Some(t),
-        None => {
-            let created = corpus_meta
-                .as_ref()
-                .and_then(|m| m.created_utc.as_deref())
-                .and_then(parse_rfc3339_utc_epoch);
-            match (created, peek_corpus_first_recv(&config.corpus)?) {
-                (Some(c), Some((recv_ns, recv_wall))) => {
-                    let est = recv_ns as f64 - (recv_wall - c) * 1e9;
-                    eprintln!(
-                        "[CheckDeterminism] corpus meta has no startup_mono_ns; estimated {:.0} from created_utc (approximate)",
-                        est
-                    );
-                    if est > 0.0 { Some(est as u64) } else { None }
-                }
-                _ => None,
-            }
-        }
-    };
+    let first_recv = peek_corpus_first_recv(&config.corpus)?;
+    let (startup_mono_ns, approximate) = resolve_startup_mono_ns(
+        corpus_meta.as_ref().and_then(|m| m.startup_mono_ns),
+        corpus_meta
+            .as_ref()
+            .and_then(|m| m.created_utc.as_deref())
+            .and_then(parse_rfc3339_utc_epoch),
+        first_recv,
+    )?;
+    if approximate {
+        eprintln!(
+            "[CheckDeterminism] corpus meta has no startup_mono_ns; estimated {} from created_utc (approximate)",
+            startup_mono_ns
+        );
+    }
+    pl.startup_mono_ns = Some(startup_mono_ns);
 
     // Initial pinned eager bootstrap if in replay mode
     if pl.rpc.is_some() {
@@ -1208,3 +1204,47 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
     Ok(stats)
 }
 
+fn resolve_startup_mono_ns(
+    exact: Option<u64>,
+    created_utc_epoch: Option<f64>,
+    first_recv: Option<(u64, f64)>,
+) -> Result<(u64, bool), String> {
+    if let Some(t) = exact {
+        return Ok((t, false));
+    }
+    if let (Some(created), Some((recv_ns, recv_wall))) = (created_utc_epoch, first_recv) {
+        let estimated = recv_ns as f64 - (recv_wall - created) * 1e9;
+        if estimated.is_finite() && estimated > 0.0 && estimated <= u64::MAX as f64 {
+            return Ok((estimated as u64, true));
+        }
+    }
+    Err("[CheckDeterminism] startup_mono_ns is missing and cannot be estimated: corpus needs created_utc and a first log with receive time".to_string())
+}
+
+#[cfg(test)]
+mod startup_clock_resolution_tests {
+    use super::resolve_startup_mono_ns;
+
+    #[test]
+    fn missing_unestimable_startup_clock_is_an_error() {
+        let error = resolve_startup_mono_ns(None, None, None).unwrap_err();
+        assert!(error.contains("startup_mono_ns is missing and cannot be estimated"));
+    }
+
+    #[test]
+    fn estimated_startup_clock_is_marked_approximate() {
+        let (clock, approximate) = resolve_startup_mono_ns(
+            None,
+            Some(100.0),
+            Some((5_000_000_000, 104.0)),
+        )
+        .unwrap();
+        assert_eq!(clock, 1_000_000_000);
+        assert!(approximate);
+    }
+
+    #[test]
+    fn recorded_startup_clock_is_exact() {
+        assert_eq!(resolve_startup_mono_ns(Some(17), None, None), Ok((17, false)));
+    }
+}
