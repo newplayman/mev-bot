@@ -1,6 +1,4 @@
-mod common;
-
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -73,8 +71,10 @@ fn test_harness_full_chain_smoke() {
             break;
         }
     }
-    let golden_record_str = common::golden_record_line(&first_golden_line.expect("no ok golden record found"));
-    let mut golden_record: Value = serde_json::from_str(&golden_record_str).unwrap();
+    let mut golden_record: Value = serde_json::from_str(
+        &first_golden_line.expect("no ok golden record found"),
+    )
+    .unwrap();
     let current_now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("time")
@@ -85,6 +85,16 @@ fn test_harness_full_chain_smoke() {
     golden_record["inputs"]["order"]["tax_status"] = serde_json::json!("KNOWN");
     golden_record["inputs"]["order"]["tax_deficit_bps_cheap"] = serde_json::json!(0.0);
     golden_record["inputs"]["order"]["tax_deficit_bps_expensive"] = serde_json::json!(0.0);
+    golden_record["inputs"]["config"] = json!({
+        "executor_version": "v2",
+        "v2_guard_band": "profit_band",
+        "v2_guard_residual_cap": "on",
+        "v2_guard_residual_gas": "once",
+        "max_amount_in_by_asset": {
+            "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 500000000,
+            "0x0bd7d308f8e1639fab988df18a8011f41eacad73": "10000000000000000000"
+        }
+    });
     let initial_nonce = golden_record["inputs"]["nonce"].as_u64().expect("nonce");
 
     let synth_file_path = test_dir.join("synthetic_orders.jsonl");
