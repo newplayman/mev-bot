@@ -11,8 +11,6 @@ use std::time::Duration;
 
 #[test]
 fn test_offline_end_to_end_tls_feed_ingest() {
-    let _ = rustls::crypto::ring::default_provider().install_default();
-
     // 1. Generate self-signed certificate with rcgen
     let subject_alt_names = vec!["127.0.0.1".to_string(), "localhost".to_string()];
     let cert_key = rcgen::generate_simple_self_signed(subject_alt_names)
@@ -95,8 +93,6 @@ fn test_offline_end_to_end_tls_feed_ingest() {
 
 #[test]
 fn test_tls_verification_rejects_untrusted_cert() {
-    let _ = rustls::crypto::ring::default_provider().install_default();
-
     let subject_alt_names = vec!["127.0.0.1".to_string(), "localhost".to_string()];
     let cert_key = rcgen::generate_simple_self_signed(subject_alt_names)
         .expect("rcgen self-signed generation must succeed");
