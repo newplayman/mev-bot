@@ -16,9 +16,9 @@ from typing import Any
 from Crypto.Hash import keccak
 from tools.chain_census.onchain_quoter import Pacer, TokenBucket
 
-# Uniswap v4-core Hooks.sol permission bits, low 14 address bits in bit order.
-# src/libraries/Hooks.sol and src/libraries/LPFeeLibrary.sol; commit sha unavailable,
-# 未联网核对 (2026-10-07).
+# Uniswap/v4-core main @46c6834698c48bc4a463a86d8420f4eb1d7f3b75
+# (2026-04-02), src/libraries/Hooks.sol and src/libraries/LPFeeLibrary.sol.
+# Verified against ops/census/evidence/v4core_hook_flags_46c6834.txt.
 # BEFORE_INITIALIZE, AFTER_INITIALIZE, BEFORE_ADD_LIQUIDITY, AFTER_ADD_LIQUIDITY,
 # BEFORE_REMOVE_LIQUIDITY, AFTER_REMOVE_LIQUIDITY, BEFORE_SWAP, AFTER_SWAP,
 # BEFORE_DONATE, AFTER_DONATE, BEFORE_SWAP_RETURNS_DELTA, AFTER_SWAP_RETURNS_DELTA,
@@ -27,7 +27,7 @@ HOOK_BITS = ("before_initialize", "after_initialize", "before_add_liquidity", "a
              "before_remove_liquidity", "after_remove_liquidity", "before_swap", "after_swap",
              "before_donate", "after_donate", "before_swap_returns_delta", "after_swap_returns_delta",
              "after_add_liquidity_returns_delta", "after_remove_liquidity_returns_delta")
-DYNAMIC_FEE_FLAG = 0x800000  # src/libraries/LPFeeLibrary.sol; commit sha unavailable, 未联网核对 (2026-10-07)
+DYNAMIC_FEE_FLAG = 0x800000  # LPFeeLibrary.sol at the pinned v4-core commit above.
 SIGNATURES = {
     "observe(uint32[])": "oracle_observe", "getReserves()": "reserves",
     "owner()": "owner_access", "transferOwnership(address)": "owner_access",
@@ -133,7 +133,7 @@ class HookRpcClient:
 
 
 def make_hook_pacer(rpc: str, max_rps: float, pause_file: Path | None = None, stop_file: Path | None = None,
-                    client=None, sleep=time.sleep, wall=time.time, clock=time.monotonic):
+                    client=None, sleep=time.sleep, wall=time.time, clock=time.monotonic, timeout_s: float = 60.0):
     if max_rps <= 0 or max_rps > 25:
         raise ValueError("max-rps must be in (0, 25]")
     bucket = TokenBucket(max_rps, clock=clock, sleep=sleep)
@@ -142,11 +142,14 @@ def make_hook_pacer(rpc: str, max_rps: float, pause_file: Path | None = None, st
                   consecutive=1, clock=clock, wall=wall)
 
     def gate():
+        deadline = clock() + timeout_s
         while True:
             if stop_file and stop_file.exists():
                 raise HookStopRequested("stop file present")
             if pacer.tick() == "RUN":
                 return
+            if clock() >= deadline:
+                raise TimeoutError(f"hook RPC gate timed out after {timeout_s:g} seconds")
             sleep(0.1)
     return client, gate
 
@@ -199,12 +202,15 @@ def debug_trace_result(requested: int, available: bool = False) -> dict:
 
 
 def debug_trace_probe(rpc: str, tx_hashes: list[str], sample: int, call=None, max_rps: float = 5.0, gate=None) -> dict:
-    if max_rps <= 0 or max_rps > 25: raise ValueError("debug trace max-rps must be in (0, 25]")
+    if max_rps <= 0 or max_rps > 25: raise ValueError("max-rps must be in (0, 25]")
     selected=tx_hashes[:max(0,sample)]; successes=0
+    # This cap is independent of the general RPC bucket and --max-rps.
+    trace_bucket = TokenBucket(2.0)
     call_rpc = HookRpcClient(rpc, TokenBucket(max_rps)).call
     try:
         for txh in selected:
             if gate: gate()
+            trace_bucket.take(1)
             if call:
                 response = call("debug_traceTransaction",[txh,{}])
                 if isinstance(response, dict) and response.get("error"):
@@ -303,11 +309,18 @@ def receipt_reconciliation(shards: list[dict], txmeta: list[dict], attribution: 
             if key[1]: seen_receipts.add(key)
             unique_receipt.append(transfer)
         rec=reconcile_receipt(relevant,unique_receipt,manager)
-        usd_by_token={}; inputs=prices or {}
-        for token,delta in rec["hook_delta_by_token"].items():
-            meta=inputs.get(token.lower()) or {}
-            usd_by_token[token]=delta/(10**int(meta["decimals"]))*float(meta["price_usd"]) if "decimals" in meta and "price_usd" in meta else None
-        priced=all(v is not None for v in usd_by_token.values())
+        hooked_pool_ids={str(p).lower() for p in registry}
+        mixed_legs=any(str(p).lower() not in hooked_pool_ids for p in tx.get("pools",[]))
+        if mixed_legs:
+            rec={"status":"AMBIGUOUS","hook_delta_by_token":{},
+                 "assumption":"Mixed hooked and non-hooked transaction legs share PoolManager settlement; hook-local delta cannot be isolated."}
+            usd_by_token={}; priced=False
+        else:
+            usd_by_token={}; inputs=prices or {}
+            for token,delta in rec["hook_delta_by_token"].items():
+                meta=inputs.get(token.lower()) or {}
+                usd_by_token[token]=delta/(10**int(meta["decimals"]))*float(meta["price_usd"]) if "decimals" in meta and "price_usd" in meta else None
+            priced=all(v is not None for v in usd_by_token.values())
         result.append({"tx_hash":txh,"hook_pools":[s["pool_id"] for s in relevant],**rec,"hook_delta_usd_by_token":usd_by_token,
                        "hook_delta_usd":sum(usd_by_token.values()) if priced else None,
                        "classification":"AMBIGUOUS" if rec["status"]=="AMBIGUOUS" else ("DECOMPOSED" if priced else "TOKEN_DELTA_USD_UNPRICED")})

@@ -173,6 +173,124 @@ def test_receipt_reconciliation_reports_ambiguous_ratio_for_missing_settlement()
     assert result["ambiguous_count"]==1 and result["ambiguous_ratio"]==1.0
 
 
+def test_real_mixed_hooked_and_ordinary_transaction_is_ambiguous():
+    import json
+    from pathlib import Path
+    from tools.chain_census.hook_census import receipt_reconciliation, V4_SWAP_TOPIC
+    fixture=Path(__file__).parent/"fixtures"/"p5_golden"/"mixed_hooked_ordinary.json"
+    golden=json.loads(fixture.read_text()); attr=golden["attribution"]; tx=golden["txmeta"]
+    hooked=attr["pools"][0]; t0,t1=attr["tokens"]
+    word=lambda n:(n%(1<<256)).to_bytes(32,"big").hex()
+    shard={"topics":[V4_SWAP_TOPIC,hooked],"transactionHash":attr["tx_hash"],"logIndex":"1",
+           "data":"0x"+word(-64993921)+word(23917027275174852)}
+    result=receipt_reconciliation([shard],[tx],[{"tx_hash":attr["tx_hash"],"pools":attr["pools"],
+        "validation":{"status":"CONFIRMED","confirmed_usd":attr["validation"]["confirmed_usd"]}}],
+        {hooked:{"currency0":t0,"currency1":t1}},"0x8366a39cc670b4001a1121b8f6a443a643e40951")
+    row=result["transactions"][0]
+    assert len(attr["pools"])==2 and row["status"]=="AMBIGUOUS"
+    assert row["hook_delta_by_token"]=={} and row["hook_delta_usd_by_token"]=={} and row["hook_delta_usd"] is None
+
+
+def test_single_hooked_leg_can_be_decomposed():
+    from tools.chain_census.hook_census import receipt_reconciliation, V4_SWAP_TOPIC
+    pool="0x"+"1"*64; txh="0xsingle"
+    word=lambda n:(n%(1<<256)).to_bytes(32,"big").hex()
+    shard={"topics":[V4_SWAP_TOPIC,pool],"transactionHash":txh,"logIndex":"1",
+           "data":"0x"+word(-5)+word(5)}
+    result=receipt_reconciliation([shard],[{"hash":txh,"transfers":[
+        {"address":"a","from":"user","to":"manager","value":"5"},
+        {"address":"b","from":"manager","to":"user","value":"5"}]}],
+        [{"tx_hash":txh,"pools":[pool],"validation":{"status":"CONFIRMED"}}],
+        {pool:{"currency0":"a","currency1":"b"}},"manager")
+    assert result["transactions"][0]["status"]=="DECOMPOSED"
+
+
+def test_receipt_reconciliation_deduplicates_swap_logs_and_excludes_native():
+    from tools.chain_census.hook_census import receipt_reconciliation, V4_SWAP_TOPIC
+    pool="0x"+"2"*64; txh="0xdup"; word=lambda n:(n%(1<<256)).to_bytes(32,"big").hex()
+    log={"topics":[V4_SWAP_TOPIC,pool],"transactionHash":txh,"logIndex":"7","data":"0x"+word(-5)+word(5)}
+    result=receipt_reconciliation([log,dict(log)],[{"hash":txh,"transfers":[
+        {"address":"a","from":"user","to":"manager","value":"5"},
+        {"address":"b","from":"manager","to":"user","value":"5"},
+        {"from":"user","to":"manager","value":"999"}]}],
+        [{"tx_hash":txh,"pools":[pool],"validation":{"status":"CONFIRMED"}}],
+        {pool:{"currency0":"a","currency1":"b"}},"manager")
+    row=result["transactions"][0]
+    assert row["status"]=="DECOMPOSED" and row["hook_delta_by_token"]=={"a":0,"b":0}
+
+
+def test_bytecode_probe_enforces_cap_gate_and_preserves_pause_path(tmp_path):
+    import json
+    from tools.chain_census.hook_census import bytecode_probe, make_hook_pacer
+    with pytest.raises(ValueError,match="max-rps"):
+        bytecode_probe("mock",set(),tmp_path/"cache",max_rps=2500)
+    seen=[]
+    bytecode_probe("mock",{"0x1"},tmp_path/"cache",call=lambda *_:"0x",gate=lambda:seen.append("gate"))
+    assert seen==["gate"]
+    pause=tmp_path/"PAUSE"; pause.touch(); mono=[0.0]; wall=[1000.0]; called=[]
+    class Rpc:
+        def call(self,method,params):
+            called.append(method)
+            return {"result":"0x1" if method=="eth_blockNumber" else {"timestamp":"0x3e8"}}
+    paused_observations=[]
+    def sleep(seconds):
+        mono[0]+=seconds
+        paused_observations.append(len(called))
+        if mono[0]>=0.3 and pause.exists(): pause.unlink()
+    client,gate=make_hook_pacer("mock",5,pause_file=pause,client=Rpc(),sleep=sleep,
+                                wall=lambda:wall[0],clock=lambda:mono[0])
+    gate()
+    assert paused_observations and paused_observations[0]==0 and called and client is not None
+
+
+def test_gate_times_out_when_health_node_is_unreachable():
+    from tools.chain_census.hook_census import make_hook_pacer
+    now=[0.0]
+    class OfflineRpc:
+        def call(self,*_): raise OSError("node unavailable")
+    def sleep(seconds): now[0]+=seconds
+    _,gate=make_hook_pacer("mock",5,client=OfflineRpc(),sleep=sleep,wall=lambda:1000+now[0],
+                           clock=lambda:now[0],timeout_s=1.0)
+    with pytest.raises(TimeoutError,match="timed out"):
+        gate()
+
+
+def test_trace_bucket_is_independent_and_fixed_at_two_rps(monkeypatch):
+    import tools.chain_census.hook_census as h
+    rates=[]; takes=[]; now=[0.0]
+    class Bucket:
+        def __init__(self,rate,**_): self.rate=rate; rates.append(rate); self.tokens=rate
+        def take(self,n=1):
+            takes.append(self.rate)
+            if self.tokens<n:
+                now[0]+=(n-self.tokens)/self.rate; self.tokens=n
+            self.tokens-=n
+    monkeypatch.setattr(h,"TokenBucket",Bucket)
+    result=h.debug_trace_probe("mock",["a","b","c"],3,call=lambda *_:{"result":{}},max_rps=25)
+    assert result["sampled"]==3 and 2.0 in rates and takes.count(2.0)==3
+
+
+def test_trace_urlopen_json_rpc_error_fails(monkeypatch):
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self,*_): return False
+        def read(self): return b'{"error":{"code":-32601,"message":"unsupported"}}'
+    monkeypatch.setattr("tools.chain_census.hook_census.urllib.request.urlopen",lambda *_a,**_k:Response())
+    result=debug_trace_probe("http://mock",["tx"],1)
+    assert result["status"]=="DEBUG_UNAVAILABLE" and result["sampled"]==0
+
+
+def test_caller_dependent_reachability_counts_error_subtypes():
+    from tools.chain_census.hook_census import analyze
+    hook="0x0000000000000000000000000000000000002000"
+    out=analyze({"p":{"hooks":hook,"fee":0}},[],[],[
+        {"hook":hook,"status":"ERROR"},{"hook":hook,"status":"REVERT_UNKNOWN"},
+        {"hook":hook,"status":"HOOK_REVERT"}],{},None)
+    row=out["ranked_hooks"][0]
+    assert row["reachability_counts"]["CALLER_DEPENDENT"]==2
+    assert row["caller_dependent_ratio"]==pytest.approx(2/3)
+
+
 def test_attribution_arg_accepts_multiple_files(tmp_path):
     import json
     from tools.chain_census.hook_census import main
