@@ -9,11 +9,15 @@ use rh_submit::path_safety::{
 };
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Mutex;
+
+static TEST_MUTEX: Mutex<()> = Mutex::new(());
 
 #[test]
 fn test_h1_path_safety_direct_unit() {
+    let _guard = TEST_MUTEX.lock().unwrap();
     let temp_root = tempfile::tempdir().unwrap();
     let sim_forbidden_dir = temp_root.path().join("simulated_rh_home");
     fs::create_dir_all(&sim_forbidden_dir).unwrap();
@@ -83,6 +87,7 @@ fn test_h1_path_safety_direct_unit() {
 
 #[test]
 fn test_h1_harness_binary_refuses_forbidden_paths_at_startup() {
+    let _guard = TEST_MUTEX.lock().unwrap();
     let harness_bin = env!("CARGO_BIN_EXE_rh-ctl-harness");
 
     // 1. Refuse /home/ubuntu/rh directly
@@ -155,4 +160,105 @@ fn test_h1_harness_binary_refuses_forbidden_paths_at_startup() {
         "Error message must specify Safety H1 refusal: {}",
         stderr3
     );
+
+    // 4. Refuse ParentDir '..' component attempting traversal into forbidden prefix
+    let output4 = Command::new(harness_bin)
+        .arg("--ctl-sock")
+        .arg("/tmp/safe/ctl.sock")
+        .arg("--state-dir")
+        .arg("/tmp/nx/../../home/ubuntu/rh/live_state_v2")
+        .arg("--mode")
+        .arg("refuse")
+        .output()
+        .expect("run harness");
+
+    assert!(
+        !output4.status.success(),
+        "Harness must fail-closed when state-dir has '..' traversal"
+    );
+    let stderr4 = String::from_utf8_lossy(&output4.stderr);
+    assert!(
+        stderr4.contains("parent directory component '..'") || stderr4.contains("Safety H1"),
+        "Error message must reject ParentDir '..': {}",
+        stderr4
+    );
+}
+
+#[test]
+fn test_h1_symlinks_dangling_traversal_and_toctou() {
+    use rh_submit::path_safety::verify_paths_safe_post_create;
+
+    let _guard = TEST_MUTEX.lock().unwrap();
+    let temp_root = tempfile::tempdir().unwrap();
+    let sim_forbidden = temp_root.path().join("sim_forbidden");
+    fs::create_dir_all(&sim_forbidden).unwrap();
+
+    set_forbidden_prefixes_for_test(Some(vec![sim_forbidden.clone()]));
+
+    let safe_dir = temp_root.path().join("safe_dir");
+    fs::create_dir_all(&safe_dir).unwrap();
+    let safe_sock = safe_dir.join("ctl.sock");
+    let safe_kill = safe_dir.join("LIVE_STOP");
+
+    // 1. Existing symlink -> forbidden
+    let target_inside = sim_forbidden.join("live_state_v2");
+    fs::create_dir_all(&target_inside).unwrap();
+    let symlink_to_existing = temp_root.path().join("link_to_existing_forbidden");
+    std::os::unix::fs::symlink(&target_inside, &symlink_to_existing).unwrap();
+    assert!(is_path_forbidden(&symlink_to_existing));
+    assert!(verify_paths_safe(&safe_sock, &symlink_to_existing, &safe_kill, None).is_err());
+
+    // 2. Dangling symlink -> forbidden
+    let dangling_target = sim_forbidden.join("nonexistent_child");
+    let dangling_symlink = temp_root.path().join("dangling_link_into_forbidden");
+    std::os::unix::fs::symlink(&dangling_target, &dangling_symlink).unwrap();
+    assert!(!dangling_symlink.exists(), "Symlink must be dangling");
+    assert!(is_path_forbidden(&dangling_symlink));
+    assert!(verify_paths_safe(&safe_sock, &dangling_symlink, &safe_kill, None).is_err());
+
+    // Also dangling symlink pointing to an arbitrary nonexistent path outside
+    let dangling_outside = temp_root.path().join("dangling_link_outside");
+    std::os::unix::fs::symlink("/nonexistent_dummy_target_path", &dangling_outside).unwrap();
+    assert!(verify_paths_safe(&safe_sock, &dangling_outside, &safe_kill, None).is_err());
+
+    // 3. nonexistent/../../forbidden/... traversal
+    let sim_rel = sim_forbidden.strip_prefix("/").unwrap();
+    let traversal_sim = PathBuf::from("/tmp/nonexistent_prefix/../..")
+        .join(sim_rel)
+        .join("live_state_v2");
+    assert!(is_path_forbidden(&traversal_sim));
+    let err_sim = verify_paths_safe(&safe_sock, &traversal_sim, &safe_kill, None).unwrap_err();
+    assert!(err_sim.contains("parent directory component '..'"));
+
+    let traversal_prod = Path::new("/tmp/nx/../../home/ubuntu/rh/live_state_v2");
+    assert!(is_path_forbidden(traversal_prod));
+    let err_prod = verify_paths_safe(&safe_sock, traversal_prod, &safe_kill, None).unwrap_err();
+    assert!(err_prod.contains("parent directory component '..'"));
+
+    // 4. Relative path resolving into forbidden
+    let orig_cwd = std::env::current_dir().unwrap();
+    // Temporarily set current_dir into temp_root
+    std::env::set_current_dir(temp_root.path()).unwrap();
+    let rel_forbidden = std::path::PathBuf::from("sim_forbidden/live_state_v2");
+    let rel_res = verify_paths_safe(&safe_sock, &rel_forbidden, &safe_kill, None);
+    std::env::set_current_dir(orig_cwd).unwrap();
+    assert!(rel_res.is_err(), "Relative path resolving into forbidden must be rejected");
+
+    // 5. TOCTOU: symlink swapped in after the first check, caught by post-create re-check
+    let toctou_target = temp_root.path().join("toctou_state_dir");
+    // Initially toctou_target does not exist and is safe
+    assert!(verify_paths_safe(&safe_sock, &toctou_target, &safe_kill, None).is_ok());
+
+    // Now simulate an attacker swapping toctou_target into a symlink pointing to sim_forbidden
+    std::os::unix::fs::symlink(&sim_forbidden, &toctou_target).unwrap();
+
+    // The post-create re-check MUST catch it
+    let post_res = verify_paths_safe_post_create(&safe_sock, &toctou_target, &safe_kill, None);
+    assert!(
+        post_res.is_err(),
+        "Post-create re-check must catch symlink swapped into forbidden directory"
+    );
+
+    // Clean up
+    set_forbidden_prefixes_for_test(None);
 }

@@ -359,3 +359,51 @@ fn test_m2_forged_head_block_rejected() {
         other => panic!("Expected HeadBlockMismatch, got {:?}", other),
     }
 }
+
+/// m4: Submitter-path halt: independent test verifying sender halt propagation to Gate and fail-closed latch
+#[test]
+fn test_m4_submitter_path_halt_propagation() {
+    let mock_server = MockTlsServer::start();
+    let (sender, keys) = create_test_mock_sender(&mock_server, SenderMode::Live);
+    let signer = Arc::new(create_test_signer());
+
+    // Explicitly trip the sender halt latch
+    sender.halted_latch().trip("simulated sender fatal error");
+    assert!(sender.is_halted());
+
+    let test_env = TestEnv::new(0);
+    assert!(!test_env.gate.is_halted(), "Gate must initially not be halted");
+
+    let mut submitter = Submitter::new_test_mock(
+        test_env.gate.clone(),
+        signer,
+        sender,
+        test_env.block_clock.clone(),
+        Some(keys),
+        true,
+        SubmitMode::Live,
+    );
+
+    let input = load_one_golden_input();
+    test_env.align_with_input(&input);
+
+    // Submitter must detect sender halt, latch gate.halt, and return Err(SubmitError::Halted)
+    let res = submitter.submit_order(&input);
+    match res {
+        Err(SubmitError::Halted(msg)) => {
+            assert!(
+                msg.contains("simulated sender fatal error"),
+                "Expected halt message to contain sender error, got: {}",
+                msg
+            );
+        }
+        other => panic!("Expected SubmitError::Halted, got {:?}", other),
+    }
+
+    // Gate itself must now be latched into halted state
+    assert!(test_env.gate.is_halted(), "Gate must be latched into halted state");
+
+    // Any subsequent submission must also immediately fail closed with Halted
+    let res2 = submitter.submit_order(&input);
+    assert!(matches!(res2, Err(SubmitError::Halted(_))));
+}

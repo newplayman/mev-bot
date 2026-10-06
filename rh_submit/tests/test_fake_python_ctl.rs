@@ -150,6 +150,10 @@ fn test_fake_python_ctl_client_over_real_uds() {
     let mut next_input = input.clone();
     next_input.nonce += 1;
     next_input.order["order_id"] = serde_json::json!("ord_after_py_ack");
+    next_input.now_unix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("time since epoch")
+        .as_secs_f64();
     test_env.gate.set_local_nonce_for_test(next_input.nonce);
 
     let next_check_order = rh_ctl::gate::CheckOrder {

@@ -1,4 +1,4 @@
-use rh_ctl::clock::SystemClock;
+use rh_ctl::clock::{Clock, SystemClock};
 use rh_ctl::error::{CtlError, RefusalReason};
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
@@ -313,7 +313,7 @@ fn test_gate_refusal_when_journal_full() {
     };
 
     let gate = Gate::new(
-        clock,
+        clock.clone(),
         gate_cfg,
         state_flock,
         kill_checker,
@@ -349,7 +349,7 @@ fn test_gate_refusal_when_journal_full() {
         order_id: "ord-1".to_string(),
         quote_block: 100,
         head_block: 100,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 10,
         worst_case_wei: 10_000,
     };
@@ -386,7 +386,7 @@ fn test_gate_refusal_when_journal_full() {
         order_id: "ord-2".to_string(),
         quote_block: 100,
         head_block: 100,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 11,
         worst_case_wei: 10_000,
     };

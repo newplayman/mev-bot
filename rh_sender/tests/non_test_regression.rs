@@ -69,3 +69,53 @@ fn test_consumer_view_live_keys_enforcement() {
         res => panic!("Expected LiveKeyError::NotArmed, got {:?}", res),
     }
 }
+
+struct TempDirGuard(std::path::PathBuf);
+
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// m10: Automated regression test verifying M4 hard failure when release build has test-mock enabled.
+#[test]
+#[ignore]
+fn test_m4_release_build_with_test_mock_fails_hard() {
+    let manifest_dir = env!("CARGO_MANIFEST_DIR");
+    let temp_dir_path = std::env::temp_dir().join(format!("rh_m4_guard_{}_{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+    std::fs::create_dir_all(&temp_dir_path).expect("create temp dir");
+    let _guard = TempDirGuard(temp_dir_path.clone());
+
+    let output = std::process::Command::new("cargo")
+        .args([
+            "build",
+            "--release",
+            "--features",
+            "test-mock",
+            "--target-dir",
+            temp_dir_path.to_str().unwrap(),
+        ])
+        .current_dir(manifest_dir)
+        .output()
+        .expect("execute cargo build");
+
+    assert!(
+        !output.status.success(),
+        "CRITICAL: cargo build --release --features test-mock must exit non-zero"
+    );
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let combined = format!("{}\n{}", stdout, stderr);
+
+    let has_guard = combined.contains("feature 'test-mock' cannot be enabled in release builds")
+        || combined.contains("feature 'test-helpers' cannot be enabled in release builds")
+        || combined.contains("cannot be enabled in release builds");
+
+    assert!(
+        has_guard,
+        "CRITICAL: M4 guard panic message must be present in build output, got:\n{}",
+        combined
+    );
+}

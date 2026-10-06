@@ -1,4 +1,5 @@
 use rh_ctl::clock::MockClock;
+use rh_ctl::Clock;
 use rh_ctl::error::RefusalReason;
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
@@ -192,7 +193,7 @@ fn test_full_protocol_flow() {
         order_id: "ord-001".to_string(),
         quote_block: 500,
         head_block: 500,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 100,
         worst_case_wei: 2_000_000_000_000_000,
     };
@@ -244,7 +245,7 @@ fn test_full_protocol_flow() {
         order_id: "ord-002".to_string(),
         quote_block: 501,
         head_block: 501,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 101,
         worst_case_wei: 2_000_000_000_000_000,
     };
@@ -308,11 +309,11 @@ fn test_fail_closed_lease_expiry() {
     };
     gate.process_heartbeat(&hb);
 
-    let order = CheckOrder {
+    let mut order = CheckOrder {
         order_id: "ord-exp".to_string(),
         quote_block: 10,
         head_block: 10,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 100,
         worst_case_wei: 1_000_000_000,
     };
@@ -326,6 +327,7 @@ fn test_fail_closed_lease_expiry() {
     // Provide fresh heartbeat so heartbeat doesn't trigger first
     gate.process_heartbeat(&hb);
 
+    order.now_unix = (clock.wall_now_ms() as f64) / 1000.0;
     let refusal = gate.check_and_reserve(&order).unwrap_err();
     assert_eq!(refusal.reason, RefusalReason::LeaseExpired);
 
@@ -360,22 +362,24 @@ fn test_fail_closed_heartbeat_timeout_at_3001ms() {
     };
     gate.process_heartbeat(&hb);
 
-    let order = CheckOrder {
+    let mut order = CheckOrder {
         order_id: "ord-hb".to_string(),
         quote_block: 10,
         head_block: 10,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 100,
         worst_case_wei: 1_000_000_000,
     };
 
     // At 2,999 ms: heartbeat still valid
     clock.advance_ms(2_999);
+    order.now_unix = (clock.wall_now_ms() as f64) / 1000.0;
     let permit = gate.check_and_reserve(&order).expect("valid at 2999ms");
     drop(permit);
 
     // Advance 2 ms more -> total 3,001 ms elapsed since heartbeat: MUST FAIL
     clock.advance_ms(2);
+    order.now_unix = (clock.wall_now_ms() as f64) / 1000.0;
     let refusal = gate.check_and_reserve(&order).unwrap_err();
     assert_eq!(refusal.reason, RefusalReason::HeartbeatTimeout);
 
@@ -417,7 +421,7 @@ fn test_fail_closed_kill_file_appears() {
         order_id: "ord-kf".to_string(),
         quote_block: 10,
         head_block: 10,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 100,
         worst_case_wei: 1_000_000_000,
     };
@@ -460,7 +464,7 @@ fn test_fail_closed_flock_held_by_another_process() {
     let tracker = Arc::new(OutcomeTracker::new());
 
     let gate = Gate::new(
-        clock,
+        clock.clone(),
         GateConfig {
             mode: "live".to_string(),
             armed: true,
@@ -482,7 +486,7 @@ fn test_fail_closed_flock_held_by_another_process() {
         order_id: "ord-flock".to_string(),
         quote_block: 10,
         head_block: 10,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 100,
         worst_case_wei: 1_000,
     };
@@ -523,7 +527,7 @@ fn test_fail_closed_nonce_mismatch() {
         order_id: "ord-nonce-bad".to_string(),
         quote_block: 10,
         head_block: 10,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 101,
         worst_case_wei: 1_000,
     };
@@ -539,7 +543,7 @@ fn test_fail_closed_nonce_mismatch() {
         order_id: "ord-nonce-fixed".to_string(),
         quote_block: 10,
         head_block: 10,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 100,
         worst_case_wei: 1_000,
     };
@@ -583,7 +587,7 @@ fn test_fail_closed_stale_quote() {
         order_id: "ord-stale".to_string(),
         quote_block: 97,
         head_block: 100,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 100,
         worst_case_wei: 1_000,
     };
@@ -596,7 +600,7 @@ fn test_fail_closed_stale_quote() {
         order_id: "ord-fresh".to_string(),
         quote_block: 98,
         head_block: 100,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 100,
         worst_case_wei: 1_000,
     };
@@ -638,7 +642,7 @@ fn test_fail_closed_spend_insufficient() {
         order_id: "ord-big".to_string(),
         quote_block: 10,
         head_block: 10,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 100,
         worst_case_wei: 2_000_000_000,
     };
@@ -809,7 +813,7 @@ fn test_tracker_30s_timeout_expired_unknown() {
         order_id: "ord-timeout".to_string(),
         quote_block: 10,
         head_block: 10,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 100,
         worst_case_wei: 1_000_000_000,
     };
@@ -844,7 +848,7 @@ fn test_gate_latency_micro_benchmark() {
     let tracker = Arc::new(OutcomeTracker::new());
 
     let gate = Gate::new(
-        clock,
+        clock.clone(),
         GateConfig {
             mode: "live".to_string(),
             armed: true,
@@ -885,7 +889,7 @@ fn test_gate_latency_micro_benchmark() {
         order_id: "bench-order".to_string(),
         quote_block: 5000,
         head_block: 5000,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 100,
         worst_case_wei: 1_000_000_000,
     };
@@ -1376,6 +1380,10 @@ fn test_m6_token_deltas_strict_validation() {
     let bad_token = vec![TokenDelta::new("0x123", executor, "100")];
     assert!(gate.report_outcome("ord-1", OutcomeResult::Success, 100, Some(1), Some(1), bad_token).is_err());
 
+    // Invalid token address with 42 chars but non-hex characters (caught by TokenDelta::validate)
+    let non_hex_token = vec![TokenDelta::new("0xZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ", executor, "100")];
+    assert!(gate.report_outcome("ord-1", OutcomeResult::Success, 100, Some(1), Some(1), non_hex_token).is_err());
+
     // Invalid holder (does not match executor)
     let bad_holder = vec![TokenDelta::new("0x0bd7d308f8e1639fab988df18a8011f41eacad73", "0x0000000000000000000000000000000000000001", "100")];
     assert!(gate.report_outcome("ord-1", OutcomeResult::Success, 100, Some(1), Some(1), bad_holder).is_err());
@@ -1384,3 +1392,152 @@ fn test_m6_token_deltas_strict_validation() {
     let bad_amount = vec![TokenDelta::new("0x0bd7d308f8e1639fab988df18a8011f41eacad73", executor, "12.34")];
     assert!(gate.report_outcome("ord-1", OutcomeResult::Success, 100, Some(1), Some(1), bad_amount).is_err());
 }
+
+#[test]
+fn test_m2_executor_strict_hex_and_non_zero_rejections() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(100_000));
+    let state_flock = StateFlock::acquire(&env.state_file);
+    let kill_checker = KillFileChecker::new(env.kill_file.clone());
+    let journal = Arc::new(PresendJournal::open(&env.journal_path).unwrap());
+    let events = Arc::new(EventsLogger::open(&env.events_path).unwrap());
+    let tracker = Arc::new(OutcomeTracker::new());
+
+    let bad_executors = [
+        "",
+        "0x",
+        "0x0",
+        "0X0000000000000000000000000000000000000000",
+        "0x0000000000000000000000000000000000000000",
+        "0x123",
+        "0xZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ",
+        "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718",
+        "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718DD",
+        "742a5a4734c8fd002c7d0a4a6c868873cb34718d",
+    ];
+
+    for bad_exec in bad_executors {
+        assert!(
+            !Gate::is_valid_executor_address(bad_exec),
+            "Executor {:?} must be considered invalid",
+            bad_exec
+        );
+    }
+    assert!(Gate::is_valid_executor_address("0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D"));
+
+    let order = CheckOrder {
+        order_id: "ord-test".to_string(),
+        quote_block: 50,
+        head_block: 50,
+        now_unix: 100.0,
+        nonce: 100,
+        worst_case_wei: 1_000,
+    };
+
+    let gate = Gate::new(
+        clock.clone(),
+        GateConfig {
+            mode: "live".to_string(),
+            armed: true,
+            cli_confirmed: true,
+            max_quote_lag_blocks: 10,
+            initial_nonce: 100,
+            executor: "0X0000000000000000000000000000000000000000".to_string(),
+        },
+        state_flock,
+        kill_checker,
+        journal,
+        events,
+        tracker,
+    );
+
+    let res = gate.check_and_reserve(&order);
+    match res {
+        Err(refusal) => {
+            assert_eq!(
+                refusal.reason,
+                RefusalReason::InvalidExecutor,
+                "Executor 0X00... must be rejected as InvalidExecutor by Gate"
+            );
+        }
+        Ok(_) => panic!("Bad executor must be rejected by Gate"),
+    }
+}
+
+#[test]
+fn test_m3_now_unix_zero_must_not_skip_drift_check() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(100_000)); // wall_now = 100.0s
+    let state_flock = StateFlock::acquire(&env.state_file);
+    let kill_checker = KillFileChecker::new(env.kill_file.clone());
+    let journal = Arc::new(PresendJournal::open(&env.journal_path).unwrap());
+    let events = Arc::new(EventsLogger::open(&env.events_path).unwrap());
+    let tracker = Arc::new(OutcomeTracker::new());
+
+    let gate = Gate::new(
+        clock.clone(),
+        GateConfig {
+            mode: "live".to_string(),
+            armed: true,
+            cli_confirmed: true,
+            max_quote_lag_blocks: 10,
+            initial_nonce: 100,
+            executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
+        },
+        state_flock,
+        kill_checker,
+        journal,
+        events,
+        tracker,
+    );
+
+    let zero_now_order = CheckOrder {
+        order_id: "ord-zero-now".to_string(),
+        quote_block: 50,
+        head_block: 50,
+        now_unix: 0.0,
+        nonce: 100,
+        worst_case_wei: 1_000,
+    };
+
+    let res = gate.check_and_reserve(&zero_now_order);
+    match res {
+        Err(refusal) => {
+            assert_eq!(
+                refusal.reason,
+                RefusalReason::WallTimeDrift,
+                "now_unix=0.0 must be rejected with WallTimeDrift"
+            );
+        }
+        Ok(_) => panic!("now_unix=0.0 must not be accepted"),
+    }
+}
+
+#[test]
+fn test_m4_server_wait_for_halted_flush_with_connected_client() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(100_000));
+    let (gate, server) = setup_system(&env, clock.clone(), 100);
+
+    let client = UnixStream::connect(&env.sock_path).expect("connect to ctl.sock");
+    let mut reader = BufReader::new(client);
+
+    // Consume hello message from server
+    let hello_line = read_line_timeout(&mut reader, 1000);
+    assert!(hello_line.contains("hello"));
+
+    // Trigger halt on Gate
+    gate.halt("test halt flush");
+
+    // Server must flush halted message within timeout
+    let flushed = server.wait_for_halted_flush(Duration::from_millis(500));
+    assert!(flushed, "Halted message must be flushed to connected client within 500ms");
+
+    // Client receives halted message
+    let halted_line = read_line_timeout(&mut reader, 1000);
+    assert!(halted_line.contains("halted"));
+    assert!(halted_line.contains("test halt flush"));
+
+    server.shutdown();
+}
+

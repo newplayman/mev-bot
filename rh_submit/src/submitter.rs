@@ -409,9 +409,23 @@ impl Submitter {
             timestamp_max: None,
         };
 
-        let sender = self.sender.as_mut().ok_or_else(|| {
-            SubmitError::InvalidInput("Sender is required to broadcast transaction".to_string())
-        })?;
+        let sender = match self.sender.as_mut() {
+            Some(s) => s,
+            None => {
+                let _ = self.gate.report_outcome(
+                    &order_id,
+                    OutcomeResult::NotIncluded,
+                    worst_case_wei,
+                    None,
+                    None,
+                    Vec::new(),
+                );
+                self.gate.halt("missing sender in broadcast mode after commit_sent");
+                return Err(SubmitError::Halted(
+                    "missing sender in broadcast mode after commit_sent".to_string(),
+                ));
+            }
+        };
 
         let t_send = Instant::now();
         let send_res = sender.send_raw(

@@ -72,7 +72,7 @@ fn main() {
         order_id: "bench-order".to_string(),
         quote_block: 5000,
         head_block: 5000,
-        now_unix: 0.0,
+        now_unix: (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as f64) / 1000.0,
         nonce: 100,
         worst_case_wei: 1_000_000_000,
     };

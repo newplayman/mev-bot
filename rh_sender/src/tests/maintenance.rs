@@ -51,7 +51,7 @@ fn test_no_healthy_connection_refuses_and_maintenance_reconnects_off_hot_path() 
         order_id: tx1.order_id.clone(),
         quote_block: 100,
         head_block: 100,
-        now_unix: 0.0,
+        now_unix: 1.0,
         nonce: tx1.nonce,
         worst_case_wei: 1000,
     };
@@ -76,7 +76,7 @@ fn test_no_healthy_connection_refuses_and_maintenance_reconnects_off_hot_path() 
         order_id: tx_refused.order_id.clone(),
         quote_block: 100,
         head_block: 100,
-        now_unix: 0.0,
+        now_unix: 1.0,
         nonce: tx_refused.nonce,
         worst_case_wei: 1000,
     };
@@ -130,7 +130,7 @@ fn test_no_healthy_connection_refuses_and_maintenance_reconnects_off_hot_path() 
         order_id: tx_recovered.order_id.clone(),
         quote_block: 100,
         head_block: 100,
-        now_unix: 0.0,
+        now_unix: 1.0,
         nonce: tx_recovered.nonce,
         worst_case_wei: 1000,
     };
@@ -173,7 +173,7 @@ fn test_peer_closes_idle_connections_maintenance_heals() {
         order_id: tx1.order_id.clone(),
         quote_block: 100,
         head_block: 100,
-        now_unix: 0.0,
+        now_unix: 1.0,
         nonce: tx1.nonce,
         worst_case_wei: 1000,
     };
