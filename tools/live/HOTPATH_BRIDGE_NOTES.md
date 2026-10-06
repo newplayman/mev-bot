@@ -229,7 +229,38 @@ python -m tools.live.hotpath_bridge \
 - **独立对账机制**：
   1. `startup_reconcile` 不依赖 `hello.open_orders`，直接扫描账本中所有未结算且有 `tx_hash` 的订单，主动查 RPC 回执并结算。
   2. 在未完成独立对账与未结算订单清理之前，严格禁止发放任何租约（`maybe_grant_lease` 拦截门禁）。
-  3. 收到 `hello` 时比对 `hello.open_orders` 与账本记录，任一侧多出均写 `RECONCILE_MISMATCH` 事件（`side="ledger_extra"` / `side="rust_extra"`）。Rust 报告而账本缺失的维持现有保守 cap 逻辑。
+  3. 收到 `hello` 时比对 `hello.open_orders` 与账本记录，任一侧多出均写 `RECONCILE_MISMATCH` 事件（`side="ledger_extra"` / `side="rust_extra"`）。Rust 报告而账本缺失的维持现有保守 cap 逻辑。已被独立对账结算的订单不再产生 `ledger_extra` 告警（去噪）。
+
+---
+
+## 八、fix6 (v0.3.1 协议消费与版本握手)
+
+### 1. 版本握手 fail-closed (B1)
+- **版本校验**：Rust `hello` 消息的 `version` 字段必须存在且严格等于 `"0.3"`。若缺失或版本不符，立即记录 `ALERT` `HELLO_REJECTED_VERSION` 并调用 `halt("HELLO_UNSUPPORTED_VERSION")`，拒绝发放租约并进入 drain 排空结算后以退出码 1 退出。
+- **增量扩展**：`ext` 字段为扩展名称列表。对于未识别的扩展名，仅记录 `HELLO_UNKNOWN_EXT` 审计事件，忽略并不触发 halt（扩展为增量兼容）。
+
+### 2. v0.3.1 unacked_outcomes 消费说明 (B2)
+- **协议语义与合法性校验**：
+  - 仅当 `hello.ext` 中明确声明包含 `"unacked_outcomes"` 时，桥接才处理 `hello.unacked_outcomes` 列表。
+  - 若 `ext` 未声明但 `hello` 消息中携带了 `unacked_outcomes` 字段，判定为协议违规，触发 `ALERT` `UNACKED_OUTCOMES_EXT_UNDECLARED` 并立即 halt。
+- **执行时机与租约门禁**：
+  - 消费过程必须在 `startup_reconciled` 成立之后、发放任何租约之前执行完毕。
+  - `maybe_grant_lease` 增设双重门禁：`if not self.startup_reconciled or not self.unacked_processed: return None`。
+- **幂等键**：
+  - 以 `(order_id, tx_hash)` 为唯一幂等键。若上报列表中包含重复元素，去重后仅处理一次，且只发送一次 `outcome_ack`。
+- **与账本比对及冲突判据**：
+  1. **未知订单**：账本中无该 `order_id` → 记录 `ALERT` `UNACKED_OUTCOME_UNKNOWN_ORDER` 并 halt，绝不发送 ack。
+  2. **交易哈希不符**：账本中记录的 `tx_hash` 与上报的 `tx_hash` 不一致 → 记录 `ALERT` `UNACKED_OUTCOME_TX_MISMATCH` 并 halt，绝不发送 ack。
+  3. **未结算订单**：若该单尚未结算，必处于 A1 启动对账的在途轮询集合中，等待 A1 从链上回执完成结算（或超时 worst 结算）后再比对。
+  4. **已结算订单**：
+     - 不重复执行结算（严禁再次调用 Governor 或 Ledger 记账，保持 Governor 预留/余额完全不变）。
+     - 比较 Rust 上报的 `result` 与 `gas_spent_wei` 和账本中的结算记录（来自链上真实回执）：
+       - 若完全一致：调用生产 `outcome_ack` 构造发送 ack，并记录 `UNACKED_OUTCOME_ACKED`。
+       - 若账本为 `expired_unknown`（worst-case 预估记账）而 Rust 上报 `success` 或 `revert`：视为严重冲突，触发 `ALERT` `UNACKED_OUTCOME_CONFLICT` 并 halt，不发送 ack（交由人工处置，不自动改账）。
+       - 若 `result` 或 `gas_spent_wei` 与链上回执不符：以链上真实结果为准，记录 `ALERT` `UNACKED_OUTCOME_CONFLICT`（两边值均写入事件 payload）并 halt，不发送 ack。
+- **与 Rust ACK 记录的关系**：
+  - Rust 侧会将已发生的 outcome 暂存于 journal 中；唯有当收到 Python 桥接的 `outcome_ack` 后，Rust 才会向 journal 写入匹配的 ACK 记录并将该 outcome 从 unacked 集合中移除。
+  - Python 桥接发送的 `outcome_ack` 为幂等确认，重复接收 ack 对 Rust 侧安全无害（Duplicate acks harmless）。
 
 
 
