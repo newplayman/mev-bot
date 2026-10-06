@@ -26,7 +26,8 @@ fn test_harness_source_scan_no_live_mode() {
 
     // 3. HarnessMode enum must only have Shadow, Refuse, and MockLive (P3-C2b)
     assert!(
-        content.contains("pub enum HarnessMode {\n    Shadow,\n    Refuse,\n    MockLive,\n}")
+        content.contains("pub enum HarnessMode {\n    Shadow,\n    Refuse,\n    #[cfg(feature = \"test-mock\")]\n    MockLive,\n}")
+            || content.contains("pub enum HarnessMode {\n    Shadow,\n    Refuse,\n    MockLive,\n}")
             || content.contains("pub enum HarnessMode {\n    Shadow,\n    Refuse,\n}"),
         "CRITICAL: HarnessMode must only contain Shadow, Refuse, and MockLive"
     );
@@ -62,6 +63,37 @@ fn test_harness_cli_rejects_live_mode() {
         stderr
     );
     println!("VERIFIED: harness non-zero exit on --mode live: {}", stderr.trim());
+}
+
+#[cfg(not(feature = "test-mock"))]
+#[test]
+fn test_harness_cli_mock_live_not_compiled_in_release() {
+    let bin = get_harness_bin();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let sock = tmp.path().join("ctl.sock");
+    let state = tmp.path().join("state");
+
+    let output = Command::new(&bin)
+        .arg("--ctl-sock")
+        .arg(&sock)
+        .arg("--state-dir")
+        .arg(&state)
+        .arg("--mode")
+        .arg("mock-live")
+        .output()
+        .expect("execute harness");
+
+    assert!(
+        !output.status.success(),
+        "harness without test-mock must exit non-zero on --mode mock-live"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("mock-live not compiled in (build with --features test-mock, debug profile)"),
+        "stderr must match exact required message, got: {}",
+        stderr
+    );
+    println!("VERIFIED: harness non-zero exit on uncompiled mock-live: {}", stderr.trim());
 }
 
 #[test]

@@ -9,6 +9,7 @@ use rh_ctl::kill_file::KillFileChecker;
 use rh_ctl::tracker::OutcomeTracker;
 use rh_ctl::types::{GrantLease, Heartbeat};
 use rh_ctl::Clock;
+#[cfg(feature = "test-mock")]
 use rh_sender::mock_server::MockTlsServer;
 use rh_sender::types::{LiveKeys, Mode as SenderMode};
 use rh_sender::{Sender, SenderConfig};
@@ -319,6 +320,7 @@ impl TestEnvSystem {
     }
 }
 
+#[cfg(feature = "test-mock")]
 pub fn create_test_mock_sender(mock_server: &MockTlsServer, mode: SenderMode) -> (Sender, LiveKeys) {
     let cfg = SenderConfig {
         mode,

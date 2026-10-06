@@ -60,7 +60,8 @@ impl Submitter {
         signer: Arc<ExecutorSigner>,
         sender: impl Into<Option<Sender>>,
         block_clock: DynBlockClock,
-        live_keys: Option<LiveKeys>,
+        #[allow(unused_mut)]
+        mut live_keys: Option<LiveKeys>,
         cli_confirmed: bool,
         mode: SubmitMode,
     ) -> Result<Self, SubmitError> {
@@ -100,11 +101,17 @@ impl Submitter {
             }
         }
 
-        let live_keys = if mode == SubmitMode::MockLive && live_keys.is_none() {
-            Some(LiveKeys::new_test_token())
-        } else {
-            live_keys
-        };
+        #[cfg(not(feature = "test-mock"))]
+        if mode == SubmitMode::MockLive {
+            return Err(SubmitError::InvalidInput(
+                "MockLive mode not compiled in (build with feature test-mock)".to_string(),
+            ));
+        }
+
+        #[cfg(feature = "test-mock")]
+        if mode == SubmitMode::MockLive && live_keys.is_none() {
+            live_keys = Some(LiveKeys::new_test_token());
+        }
         let cli_confirmed = if mode == SubmitMode::MockLive {
             true
         } else {

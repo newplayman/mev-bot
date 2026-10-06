@@ -8,11 +8,17 @@ use rh_sender::{
 
 #[test]
 fn test_consumer_view_test_bypasses_compiled_is_false() {
-    // When rh_sender is consumed as a library by external integration crates/binaries,
+    // When rh_sender is consumed as a library without test-mock,
     // TEST_BYPASSES_COMPILED MUST be false.
+    #[cfg(not(feature = "test-mock"))]
     assert!(
         !TEST_BYPASSES_COMPILED,
         "CRITICAL: TEST_BYPASSES_COMPILED must be false in compiled library dependency"
+    );
+    #[cfg(feature = "test-mock")]
+    assert!(
+        TEST_BYPASSES_COMPILED,
+        "TEST_BYPASSES_COMPILED is true when test-mock feature is enabled"
     );
 }
 

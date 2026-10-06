@@ -109,7 +109,7 @@ impl Sender {
     /// Test-only constructor allowing mock TLS server endpoints.
     /// Gated strictly by cfg(any(test, feature = "test-mock")) to prevent non-test feature or release builds
     /// from building a sender against non-allow-listed endpoints.
-    #[cfg(any(test, feature = "test-mock"))]
+    #[cfg(feature = "test-mock")]
     pub fn new_test_mock(
         config: SenderConfig,
         addr: SocketAddr,

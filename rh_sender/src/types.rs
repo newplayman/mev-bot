@@ -44,7 +44,7 @@ impl LiveKeys {
     /// Internal helper for unit testing only.
     /// Strictly gated to `#[cfg(any(test, feature = "test-mock"))]` so that release and non-test feature builds
     /// cannot bypass live armed enforcement.
-    #[cfg(any(test, feature = "test-mock"))]
+    #[cfg(feature = "test-mock")]
     pub fn new_test_token() -> Self {
         Self { _token: () }
     }

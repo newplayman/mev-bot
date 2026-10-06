@@ -6,7 +6,7 @@ pub mod sender;
 pub mod tracker;
 pub mod types;
 
-#[cfg(any(test, feature = "test-mock"))]
+#[cfg(feature = "test-mock")]
 pub mod mock_server;
 
 pub use classify::{classify_receipt, classify_response, ARB_SKIPPED_TOPIC0};

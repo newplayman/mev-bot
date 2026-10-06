@@ -1,10 +1,16 @@
+#[cfg(feature = "test-mock")]
 use crate::mock_server::{MockServerResponse, MockTlsServer};
-use crate::types::{LiveKeys, Mode, SendError};
+#[cfg(feature = "test-mock")]
+use crate::types::{LiveKeys, SendError};
+use crate::types::Mode;
 use crate::{Sender, SenderConfig, SenderConfigError, SignedRawTx, ALLOWED_HOST, ALLOWED_PORT};
 use rh_ctl::gate::CheckOrder;
+#[cfg(feature = "test-mock")]
 use rh_ctl::test_helpers::TestGateEnv;
+#[cfg(feature = "test-mock")]
 use std::time::Duration;
 
+#[allow(dead_code)]
 fn sample_signed_tx(order_id: &str, nonce: u64) -> SignedRawTx {
     SignedRawTx {
         order_id: order_id.to_string(),
@@ -15,6 +21,7 @@ fn sample_signed_tx(order_id: &str, nonce: u64) -> SignedRawTx {
     }
 }
 
+#[allow(dead_code)]
 fn make_order(tx: &SignedRawTx) -> CheckOrder {
     CheckOrder {
         order_id: tx.order_id.clone(),
@@ -61,6 +68,7 @@ fn test_endpoint_allow_list_rejections() {
     assert_eq!(ALLOWED_PORT, 443);
 }
 
+#[cfg(feature = "test-mock")]
 #[test]
 fn test_refuse_mode_builds_exact_request_bytes_and_never_writes() {
     let mock_server = MockTlsServer::start();
@@ -111,6 +119,7 @@ fn test_refuse_mode_builds_exact_request_bytes_and_never_writes() {
     );
 }
 
+#[cfg(feature = "test-mock")]
 #[test]
 fn test_live_mode_refuses_without_keys() {
     let mock_server = MockTlsServer::start();
@@ -148,6 +157,7 @@ fn test_live_mode_refuses_without_keys() {
     assert_eq!(mock_server.request_count(), 0);
 }
 
+#[cfg(feature = "test-mock")]
 #[test]
 fn test_live_mode_refuses_without_cli_confirmed() {
     let mock_server = MockTlsServer::start();
@@ -184,6 +194,7 @@ fn test_live_mode_refuses_without_cli_confirmed() {
     assert_eq!(mock_server.request_count(), 0);
 }
 
+#[cfg(feature = "test-mock")]
 #[test]
 fn test_live_mode_refuses_with_uncommitted_or_mismatched_permit() {
     let mock_server = MockTlsServer::start();
@@ -246,6 +257,7 @@ fn test_live_mode_refuses_with_uncommitted_or_mismatched_permit() {
     assert_eq!(mock_server.request_count(), 0);
 }
 
+#[cfg(feature = "test-mock")]
 #[test]
 fn test_halted_latch_prevents_subsequent_sends() {
     let mock_server = MockTlsServer::start();
@@ -286,6 +298,7 @@ fn test_halted_latch_prevents_subsequent_sends() {
     }
 }
 
+#[cfg(feature = "test-mock")]
 #[test]
 fn test_gate_permit_unforgeable_binding() {
     let gate_env = TestGateEnv::new(20);
@@ -298,6 +311,7 @@ fn test_gate_permit_unforgeable_binding() {
     assert_eq!(permit.worst_case_wei(), 1000);
 }
 
+#[cfg(feature = "test-mock")]
 #[test]
 fn test_unexpected_response_trips_halt_latch_in_reader() {
     let mock_server = MockTlsServer::start();

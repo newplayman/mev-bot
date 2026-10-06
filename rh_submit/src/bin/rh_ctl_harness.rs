@@ -20,11 +20,15 @@ use rh_ctl::kill_file::KillFileChecker;
 use rh_ctl::server::{verify_parent_dir, ControlPlaneServer, ServerConfig};
 use rh_ctl::tracker::OutcomeTracker;
 use rh_ctl::types::{OutcomeResult, TokenDelta};
+#[cfg(feature = "test-mock")]
 use rh_sender::mock_server::MockTlsServer;
-use rh_sender::{LiveKeys, Sender, SenderConfig};
+#[cfg(feature = "test-mock")]
+use rh_sender::{LiveKeys, SenderConfig};
+use rh_sender::Sender;
 use rh_signer::key::load_key_file;
 use rh_signer::signer::ExecutorSigner;
-use rh_submit::mock_rpc::{MockReadRpcServer, MockReceiptRecord, DEFAULT_MOCK_RPC_ADDR};
+#[cfg(feature = "test-mock")]
+use rh_submit::mock_rpc::{MockReadRpcServer, MockReceiptRecord};
 use rh_submit::{SubmitInput, SubmitMode, Submitter};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -35,8 +39,11 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
+#[cfg(feature = "test-mock")]
+use std::time::{SystemTime, UNIX_EPOCH};
 
+const DEFAULT_MOCK_RPC_ADDR: &str = "127.0.0.1:18547";
 const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
 const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
 
@@ -44,6 +51,7 @@ const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
 pub enum HarnessMode {
     Shadow,
     Refuse,
+    #[cfg(feature = "test-mock")]
     MockLive,
 }
 
@@ -52,6 +60,7 @@ impl HarnessMode {
         match self {
             Self::Shadow => "shadow",
             Self::Refuse => "refuse",
+            #[cfg(feature = "test-mock")]
             Self::MockLive => "mock-live",
         }
     }
@@ -67,6 +76,7 @@ struct HarnessCli {
     synthetic_orders: Option<PathBuf>,
     synthetic_outcome: OutcomeResult,
     synthetic_outcome_delay_ms: u64,
+    #[allow(dead_code)]
     mock_rpc_addr: SocketAddr,
     rate_per_min: Option<u64>,
     exit_after_orders: bool,
@@ -151,7 +161,17 @@ fn parse_cli() -> Result<HarnessCli, String> {
                 match args[i].as_str() {
                     "shadow" => mode = Some(HarnessMode::Shadow),
                     "refuse" => mode = Some(HarnessMode::Refuse),
-                    "mock-live" => mode = Some(HarnessMode::MockLive),
+                    "mock-live" => {
+                        #[cfg(feature = "test-mock")]
+                        {
+                            mode = Some(HarnessMode::MockLive);
+                        }
+                        #[cfg(not(feature = "test-mock"))]
+                        {
+                            eprintln!("mock-live not compiled in (build with --features test-mock, debug profile)");
+                            std::process::exit(1);
+                        }
+                    }
                     "live" => {
                         return Err(
                             "mode 'live' is invalid: rh-ctl-harness contains no live mode code path (compile-time absent)"
@@ -472,6 +492,7 @@ fn main() {
 
     // 6. Build Gate
     let (gate_mode, armed, cli_confirmed) = match cli.mode {
+        #[cfg(feature = "test-mock")]
         HarnessMode::MockLive => ("mock-live".to_string(), true, true),
         _ => (cli.mode.as_str().to_string(), false, false),
     };
@@ -510,6 +531,7 @@ fn main() {
 
     // 8. In Refuse/Shadow mode: no Sender is created (Safety H2: never connects to any sequencer)
     //    In MockLive mode: start loopback mock sequencer and loopback mock read RPC
+    #[cfg(feature = "test-mock")]
     let (_mock_sequencer, sender, mock_rpc) = match cli.mode {
         HarnessMode::Shadow | HarnessMode::Refuse => (None, None, None),
         HarnessMode::MockLive => {
@@ -573,11 +595,14 @@ fn main() {
             (Some(mock_seq), Some(sender), Some(rpc))
         }
     };
+    #[cfg(not(feature = "test-mock"))]
+    let (_mock_sequencer, sender, _mock_rpc): (Option<()>, Option<Sender>, Option<()>) = (None, None, None);
 
     // 9. Build Submitter
     let submit_mode = match cli.mode {
         HarnessMode::Shadow => SubmitMode::Shadow,
         HarnessMode::Refuse => SubmitMode::Refuse,
+        #[cfg(feature = "test-mock")]
         HarnessMode::MockLive => SubmitMode::MockLive,
     };
 
@@ -642,6 +667,7 @@ fn main() {
             _ => Duration::from_millis(20),
         };
 
+        #[allow(unused_mut)]
         for (idx, mut order_input) in orders.into_iter().enumerate() {
             if !running.load(Ordering::Relaxed) {
                 break;
@@ -681,14 +707,15 @@ fn main() {
             }
 
             // In MockLive mode: follow lease expected nonce and restamp wall time & block clock
-            let expected_nonce = gate.current_lease_nonce_expected();
-            let cur_now = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_secs_f64();
             let cur_head = block_clock.head_block();
 
+            #[cfg(feature = "test-mock")]
             if cli.mode == HarnessMode::MockLive {
+                let expected_nonce = gate.current_lease_nonce_expected();
+                let cur_now = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap()
+                    .as_secs_f64();
                 let old_now = order_input.now_unix;
                 let old_head = order_input.l2_head_block;
                 let old_nonce = order_input.nonce;
@@ -711,6 +738,11 @@ fn main() {
                     rpc.update_nonce(expected_nonce);
                 }
             } else if order_input.l2_head_block > cur_head {
+                block_clock.set_head_block(order_input.l2_head_block);
+            }
+
+            #[cfg(not(feature = "test-mock"))]
+            if order_input.l2_head_block > cur_head {
                 block_clock.set_head_block(order_input.l2_head_block);
             }
 
@@ -771,6 +803,7 @@ fn main() {
             let gas_spent = 21_000 * order_input.max_fee_per_gas;
             let outcome_delay = Duration::from_millis(cli.synthetic_outcome_delay_ms);
 
+            #[cfg(feature = "test-mock")]
             let available_at = match cli.synthetic_outcome {
                 OutcomeResult::Success | OutcomeResult::Revert | OutcomeResult::SkippedOnchain => {
                     Some(Instant::now() + outcome_delay)
@@ -778,6 +811,7 @@ fn main() {
                 OutcomeResult::NotIncluded | OutcomeResult::ExpiredUnknown => None,
             };
 
+            #[cfg(feature = "test-mock")]
             if let Some(ref rpc) = mock_rpc {
                 rpc.register_receipt(MockReceiptRecord {
                     tx_hash: outcome.tx_hash.clone(),

@@ -21,6 +21,5 @@ webpki-roots = "1.0.9"
 rcgen = { version = "0.14.10", optional = true }
 
 [dev-dependencies]
-rcgen = "0.14.10"
-rh_ctl = { path = "../rh_ctl", features = ["test-helpers"] }
+rh_ctl = { path = "../rh_ctl" }
 rh_sender = { path = "." }

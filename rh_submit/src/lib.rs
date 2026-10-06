@@ -6,6 +6,7 @@
 //! - `rh_signer`: Restricted zeroizing ECDSA signer with exact calldata validation
 //! - `rh_sender`: Pre-warmed TLS sender with unforgeable gate permit enforcement (refuse by default)
 
+#[cfg(any(test, feature = "test-mock"))]
 pub mod mock_rpc;
 pub mod path_safety;
 pub mod submitter;
