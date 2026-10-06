@@ -1123,7 +1123,7 @@ class HotpathBridge:
         if self.draining:
             return
         self.draining = True
-        self.drain_start_time = self.clock()
+        self.drain_start_time = self.monotonic()
         self.log_event("BRIDGE_DRAIN_START", reason=reason)
         self.revoke_lease(f"DRAIN: {reason}")
         self.drain_step()
@@ -1160,7 +1160,7 @@ class HotpathBridge:
             self.log_event("BRIDGE_DRAIN_COMPLETE")
             return
 
-        now = self.clock()
+        now = self.monotonic()
         elapsed = now - (self.drain_start_time if self.drain_start_time is not None else now)
         timeout = elapsed >= self.cfg.drain_timeout_s
 
@@ -1203,8 +1203,41 @@ class HotpathBridge:
                 self.log_event("BRIDGE_DRAIN_COMPLETE")
                 return
         else:
-            # Timed out: settle remaining via expired_unknown (worst-case full amount) and log ALERT
-            for e in unsettled_with_tx:
+            # Timed out: final receipt poll first
+            if self.rpc is not None:
+                for e in unsettled_with_tx:
+                    try:
+                        raw_receipt = self.rpc.get_receipt(e.tx_hash)
+                        if raw_receipt is not None:
+                            sr = settle_order_receipt(self.ledger, raw_receipt, eth_usd=self.cfg.eth_usd)
+                            self.log_journal(
+                                e.order_id,
+                                "settled",
+                                result=sr.result,
+                                gas_wei=sr.gas_wei,
+                                gross_usd=sr.gross_usd,
+                                pnl_usd=sr.pnl_usd,
+                            )
+                            self.log_event(
+                                "DRAIN_ORDER_SETTLED_FROM_RECEIPT",
+                                order_id=e.order_id,
+                                tx_hash=e.tx_hash,
+                                result=sr.result,
+                            )
+                    except Exception as exc:
+                        self.log_event(
+                            "DRAIN_RECEIPT_ERROR",
+                            order_id=e.order_id,
+                            tx_hash=e.tx_hash,
+                            error=str(exc),
+                        )
+
+            # Settle still-unsettled orders via expired_unknown (worst-case full amount) and log ALERT
+            still_unsettled = [
+                e for e in list(self.ledger._entries.values())
+                if e.state != STATE_SETTLED and e.tx_hash
+            ]
+            for e in still_unsettled:
                 sr = self.ledger.settle_expired_unknown(e.order_id)
                 self.log_journal(
                     e.order_id,

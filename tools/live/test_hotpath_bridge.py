@@ -2774,3 +2774,106 @@ def test_run_drain_timeout_in_loop_settles_worst_and_exits_code_1(tmp_path: Path
     assert bridge.ledger.get(oid)["state"] == "settled"
     assert gov.state.daily_gas_wei_used == 80_000_000_000
     assert oid not in gov.state.pending_orders
+
+
+def test_drain_timeout_with_monotonic_clock_and_wall_clock_rewind(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    wall_clock = MockClock(10000.0)
+    mono_clock = MockClock(100.0)
+
+    bridge, peer, _, rpc = setup_bridge_and_peer(
+        tmp_path,
+        clock=wall_clock,
+        monotonic=mono_clock,
+    )
+    bridge.cfg.drain_timeout_s = 60.0
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=10)
+    bridge.poll_once()
+    lease_id = bridge.active_lease["lease_id"]
+
+    oid = "ord_drain_mono"
+    tx_hash = "0x" + "c1" * 32
+    worst_wei = 150_000_000_000
+    peer.send(
+        "order_sent",
+        order_id=oid,
+        lease_id=lease_id,
+        nonce=10,
+        tx_hash=tx_hash,
+        worst_case_wei=worst_wei,
+        quote_block=1000,
+        head_block_at_send=1000,
+        journal_seq=1,
+        t_int_ns=123,
+    )
+    bridge.poll_once()
+
+    bridge.halt("manual_halt_for_mono_test")
+    assert bridge.draining is True
+    assert oid in bridge.gov.state.pending_orders
+
+    # Rewind wall clock drastically, but advance monotonic past timeout
+    wall_clock.advance(-5000.0)
+    mono_clock.advance(65.0)
+
+    bridge.poll_once()
+
+    assert bridge.draining is False
+    assert oid not in bridge.gov.state.pending_orders
+    entry = bridge.ledger.get(oid)
+    assert entry["state"] == "settled"
+    assert entry["settlement"]["result"] == "expired_unknown"
+    assert bridge.gov.state.daily_gas_wei_used == worst_wei
+
+
+def test_drain_timeout_tick_polls_receipt_before_worst(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    wall_clock = MockClock(1000.0)
+    mono_clock = MockClock(100.0)
+
+    bridge, peer, _, rpc = setup_bridge_and_peer(
+        tmp_path,
+        clock=wall_clock,
+        monotonic=mono_clock,
+    )
+    bridge.cfg.drain_timeout_s = 60.0
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=10)
+    bridge.poll_once()
+    lease_id = bridge.active_lease["lease_id"]
+
+    oid = "ord_drain_poll_on_timeout"
+    tx_hash = "0x" + "c2" * 32
+    worst_wei = 150_000_000_000
+    peer.send(
+        "order_sent",
+        order_id=oid,
+        lease_id=lease_id,
+        nonce=10,
+        tx_hash=tx_hash,
+        worst_case_wei=worst_wei,
+        quote_block=1000,
+        head_block_at_send=1000,
+        journal_seq=1,
+        t_int_ns=123,
+    )
+    bridge.poll_once()
+
+    bridge.halt("manual_halt_for_final_poll")
+    assert bridge.draining is True
+
+    # Advance monotonic past timeout, and simultaneously set receipt in RPC
+    mono_clock.advance(65.0)
+    rpc.set_receipt(tx_hash, status=1, gas_used=30000, effective_gas_price=10**9)
+
+    bridge.poll_once()
+
+    assert bridge.draining is False
+    assert oid not in bridge.gov.state.pending_orders
+    entry = bridge.ledger.get(oid)
+    assert entry["state"] == "settled"
+    assert entry["settlement"]["result"] == "success"
+    # Settled with actual receipt gas rather than worst_wei
+    expected_gas_wei = 30000 * 10**9
+    assert bridge.gov.state.daily_gas_wei_used == expected_gas_wei
