@@ -254,8 +254,269 @@ impl LivePlanConfig {
             if let Some(rbtc) = obj.get("require_base_tax_clear").and_then(|x| x.as_bool()) {
                 cfg.require_base_tax_clear = rbtc;
             }
+            if let Some(v) = obj.get("gas_limit_est").and_then(|x| x.as_u64()) {
+                cfg.gas_limit_est = v;
+            }
+            if let Some(v) = obj.get("gas_buffer").and_then(|x| x.as_f64()) {
+                cfg.gas_buffer = v;
+            }
+            if let Some(v) = obj.get("target_net_usd").and_then(|x| x.as_f64()) {
+                cfg.target_net_usd = v;
+            }
+            if let Some(v) = obj.get("slack_blocks").and_then(|x| x.as_u64()) {
+                cfg.slack_blocks = v;
+            }
+            if let Some(v) = obj.get("slack_seconds").and_then(|x| x.as_u64()) {
+                cfg.slack_seconds = v;
+            }
         }
         cfg
+    }
+
+    /// Keys `from_json` / `from_json_strict` actually apply.
+    pub const IMPLEMENTED_KEYS: &'static [&'static str] = &[
+        "executor_version",
+        "v2_guard_band",
+        "v2_guard_residual_cap",
+        "v2_guard_residual_gas",
+        "min_effective_excess_bps",
+        "allow_algebra",
+        "allow_hooked_v4",
+        "algebra_pools",
+        "deny_pools",
+        "max_amount_in_by_asset",
+        "quote_tokens",
+        "v2_guard_adverse_frac",
+        "v2_guard_favorable_bps",
+        "v2_guard_band_max_excess_bps",
+        "require_base_tax_clear",
+        "gas_limit_est",
+        "gas_buffer",
+        "target_net_usd",
+        "slack_blocks",
+        "slack_seconds",
+    ];
+
+    /// Python `LivePlanConfig` fields that exist in 8eef5af but are NOT implemented by this crate. Supplying one
+    /// is an error: silently ignoring it would run with different behaviour than the operator configured.
+    pub const UNIMPLEMENTED_KEYS: &'static [&'static str] = &[
+        "allowed_v4_hooks",
+        "effective_fee_hurdle",
+        "tax_cache",
+        "tax_ttl_seconds",
+        "tax_tolerance_bps",
+        "allow_modeled_hook_dynfee",
+        "v4_hook_models",
+        "v4_hook_model_registry",
+    ];
+
+    /// Keys with NO default: the operator must state them (Python defaults `v1` / `exact` / `off` / `double`
+    /// differ from the values a Rust default would silently pick, and a missing cap refuses in Python).
+    pub const REQUIRED_KEYS: &'static [&'static str] = &[
+        "executor_version",
+        "v2_guard_band",
+        "v2_guard_residual_cap",
+        "v2_guard_residual_gas",
+        "max_amount_in_by_asset",
+    ];
+
+    /// Strict production loader (N3 / N4). Differences from the lenient `from_json`:
+    ///  * the JSON must be an object; unknown keys and unimplemented keys are errors;
+    ///  * REQUIRED_KEYS must be present; `max_amount_in_by_asset` must be a non-empty map of POSITIVE caps
+    ///    (JSON integer or decimal string; a value that does not fit is an error, never dropped);
+    ///  * `quote_tokens` defaults to Python's `{WETH:18, USDG:6}` (no USDT) and may only be overridden with integers;
+    ///  * every typed value is type-checked (no silent fallback) and range-checked like Python `__post_init__`.
+    pub fn from_json_strict(v: &serde_json::Value) -> Result<Self, String> {
+        let obj = v.as_object().ok_or_else(|| "plan config must be a JSON object".to_string())?;
+        for k in obj.keys() {
+            if Self::UNIMPLEMENTED_KEYS.contains(&k.as_str()) {
+                return Err(format!("plan config key '{}' is not implemented by rh_plan (refusing to ignore it silently)", k));
+            }
+            if !Self::IMPLEMENTED_KEYS.contains(&k.as_str()) {
+                return Err(format!("plan config: unknown key '{}'", k));
+            }
+        }
+        for k in Self::REQUIRED_KEYS {
+            if !obj.contains_key(*k) {
+                return Err(format!("plan config: required key '{}' is missing (no default)", k));
+            }
+        }
+        let get_str = |k: &str| -> Result<Option<String>, String> {
+            match obj.get(k) {
+                None => Ok(None),
+                Some(x) => x.as_str().map(|s| Some(s.to_string())).ok_or_else(|| format!("plan config '{}' must be a string", k)),
+            }
+        };
+        let get_f64 = |k: &str| -> Result<Option<f64>, String> {
+            match obj.get(k) {
+                None => Ok(None),
+                Some(x) => match x.as_f64() {
+                    Some(f) if f.is_finite() && !x.is_boolean() => Ok(Some(f)),
+                    _ => Err(format!("plan config '{}' must be a finite number", k)),
+                },
+            }
+        };
+        let get_u64 = |k: &str| -> Result<Option<u64>, String> {
+            match obj.get(k) {
+                None => Ok(None),
+                Some(x) => x.as_u64().map(Some).ok_or_else(|| format!("plan config '{}' must be a non-negative integer", k)),
+            }
+        };
+        let get_bool = |k: &str| -> Result<Option<bool>, String> {
+            match obj.get(k) {
+                None => Ok(None),
+                Some(x) => x.as_bool().map(Some).ok_or_else(|| format!("plan config '{}' must be a boolean", k)),
+            }
+        };
+        let get_addr_list = |k: &str| -> Result<Option<HashSet<String>>, String> {
+            match obj.get(k) {
+                None => Ok(None),
+                Some(x) => {
+                    let arr = x.as_array().ok_or_else(|| format!("plan config '{}' must be an array of strings", k))?;
+                    let mut out = HashSet::new();
+                    for e in arr {
+                        out.insert(
+                            e.as_str()
+                                .ok_or_else(|| format!("plan config '{}' must be an array of strings", k))?
+                                .to_lowercase(),
+                        );
+                    }
+                    Ok(Some(out))
+                }
+            }
+        };
+
+        let mut cfg = Self::default();
+        // Python defaults (live_plan.py default_token_decimals): WETH and USDG only; NO caps.
+        cfg.quote_tokens.clear();
+        cfg.quote_tokens.insert(WETH_ADDR.to_lowercase(), 18);
+        cfg.quote_tokens.insert("0x5fc5360d0400a0fd4f2af552add042d716f1d168".to_string(), 6);
+        cfg.max_amount_in_by_asset.clear();
+        cfg.min_effective_excess_bps = 0.0;
+        cfg.require_base_tax_clear = true;
+
+        cfg.executor_version = get_str("executor_version")?.unwrap_or_default();
+        cfg.v2_guard_band = get_str("v2_guard_band")?.unwrap_or_default();
+        cfg.v2_guard_residual_cap = get_str("v2_guard_residual_cap")?.unwrap_or_default();
+        cfg.v2_guard_residual_gas = get_str("v2_guard_residual_gas")?.unwrap_or_default();
+        if !matches!(cfg.executor_version.as_str(), "v1" | "v2") {
+            return Err(format!("executor_version must be 'v1' or 'v2', got '{}'", cfg.executor_version));
+        }
+        if !matches!(cfg.v2_guard_band.as_str(), "exact" | "profit_band") {
+            return Err(format!("v2_guard_band must be 'exact' or 'profit_band', got '{}'", cfg.v2_guard_band));
+        }
+        if !matches!(cfg.v2_guard_residual_cap.as_str(), "off" | "on") {
+            return Err(format!("v2_guard_residual_cap must be 'off' or 'on', got '{}'", cfg.v2_guard_residual_cap));
+        }
+        if !matches!(cfg.v2_guard_residual_gas.as_str(), "double" | "once") {
+            return Err(format!("v2_guard_residual_gas must be 'double' or 'once', got '{}'", cfg.v2_guard_residual_gas));
+        }
+
+        if let Some(f) = get_f64("min_effective_excess_bps")? {
+            if f < 0.0 {
+                return Err(format!("min_effective_excess_bps must be >= 0.0, got {}", f));
+            }
+            cfg.min_effective_excess_bps = f;
+        }
+        if let Some(f) = get_f64("v2_guard_adverse_frac")? {
+            if !(f > 0.0 && f <= 0.5) {
+                return Err(format!("v2_guard_adverse_frac must be in (0, 0.5], got {}", f));
+            }
+            cfg.v2_guard_adverse_frac = f;
+        }
+        if let Some(f) = get_f64("v2_guard_favorable_bps")? {
+            if !(f > 0.0 && f <= 2000.0) {
+                return Err(format!("v2_guard_favorable_bps must be in (0, 2000], got {}", f));
+            }
+            cfg.v2_guard_favorable_bps = f;
+        }
+        if let Some(f) = get_f64("v2_guard_band_max_excess_bps")? {
+            if !(f > 0.0 && f <= 2000.0) {
+                return Err(format!("v2_guard_band_max_excess_bps must be in (0, 2000], got {}", f));
+            }
+            cfg.v2_guard_band_max_excess_bps = f;
+        }
+        if let Some(b) = get_bool("allow_algebra")? {
+            cfg.allow_algebra = b;
+        }
+        if let Some(b) = get_bool("allow_hooked_v4")? {
+            cfg.allow_hooked_v4 = b;
+        }
+        if let Some(b) = get_bool("require_base_tax_clear")? {
+            // Python: "Analysis-only escape hatch ... NEVER set it in a live config."
+            if !b {
+                return Err("require_base_tax_clear=false is an analysis-only escape hatch and is refused in a production config".to_string());
+            }
+        }
+        if let Some(set) = get_addr_list("algebra_pools")? {
+            cfg.algebra_pools = set;
+        }
+        if let Some(set) = get_addr_list("deny_pools")? {
+            cfg.deny_pools = set;
+        }
+        if let Some(n) = get_u64("gas_limit_est")? {
+            if n == 0 {
+                return Err("gas_limit_est must be > 0".to_string());
+            }
+            cfg.gas_limit_est = n;
+        }
+        if let Some(f) = get_f64("gas_buffer")? {
+            if f < 1.0 {
+                return Err(format!("gas_buffer must be >= 1.0, got {}", f));
+            }
+            cfg.gas_buffer = f;
+        }
+        if let Some(f) = get_f64("target_net_usd")? {
+            if f < 0.0 {
+                return Err(format!("target_net_usd must be >= 0, got {}", f));
+            }
+            cfg.target_net_usd = f;
+        }
+        if let Some(n) = get_u64("slack_blocks")? {
+            cfg.slack_blocks = n;
+        }
+        if let Some(n) = get_u64("slack_seconds")? {
+            cfg.slack_seconds = n;
+        }
+
+        if let Some(qt) = obj.get("quote_tokens") {
+            let m = qt.as_object().ok_or_else(|| "quote_tokens must be an object {address: decimals}".to_string())?;
+            if m.is_empty() {
+                return Err("quote_tokens must not be empty".to_string());
+            }
+            cfg.quote_tokens.clear();
+            for (k, val) in m {
+                let d = val
+                    .as_u64()
+                    .filter(|d| *d <= 36)
+                    .ok_or_else(|| format!("quote_tokens['{}'] must be an integer decimals in 0..=36", k))?;
+                cfg.quote_tokens.insert(k.to_lowercase(), d as u8);
+            }
+        }
+        let caps = obj
+            .get("max_amount_in_by_asset")
+            .and_then(|x| x.as_object())
+            .ok_or_else(|| "max_amount_in_by_asset must be an object {address: cap}".to_string())?;
+        if caps.is_empty() {
+            return Err("max_amount_in_by_asset must not be empty (a quote token without a cap is refused)".to_string());
+        }
+        for (k, val) in caps {
+            let cap: u128 = match val {
+                serde_json::Value::Number(n) => n
+                    .as_u64()
+                    .map(|u| u as u128)
+                    .ok_or_else(|| format!("max_amount_in_by_asset['{}'] is not a non-negative integer that fits u64 (use a decimal string)", k))?,
+                serde_json::Value::String(st) => st
+                    .parse::<u128>()
+                    .map_err(|_| format!("max_amount_in_by_asset['{}'] is not a decimal u128 string", k))?,
+                _ => return Err(format!("max_amount_in_by_asset['{}'] must be an integer or decimal string", k)),
+            };
+            if cap == 0 {
+                return Err(format!("max_amount_in_by_asset['{}'] must be > 0", k));
+            }
+            cfg.max_amount_in_by_asset.insert(k.to_lowercase(), cap);
+        }
+        Ok(cfg)
     }
 }
 

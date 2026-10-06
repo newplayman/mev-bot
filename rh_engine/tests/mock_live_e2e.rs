@@ -285,7 +285,7 @@ impl Env {
         let pp = d.join("pp.json");
         std::fs::write(&pp, "{}").unwrap();
         let plan = d.join("plan.json");
-        std::fs::write(&plan, r#"{"executor_version":"v2","min_effective_excess_bps":3.0,"v2_guard_band":"profit_band","v2_guard_residual_cap":"on","v2_guard_residual_gas":"once"}"#).unwrap();
+        std::fs::write(&plan, r#"{"executor_version":"v2","min_effective_excess_bps":3.0,"v2_guard_band":"profit_band","v2_guard_residual_cap":"on","v2_guard_residual_gas":"once","max_amount_in_by_asset":{"0x5fc5360d0400a0fd4f2af552add042d716f1d168":500000000,"0x0bd7d308f8e1639fab988df18a8011f41eacad73":"10000000000000000000"}}"#).unwrap();
 
         let mut args: Vec<String> = vec![
             "rh-engine".into(),
@@ -814,5 +814,60 @@ fn test_e2e_mock_live_real_pipeline_order_from_rh_replay() {
         let raw = hex::decode(rec["raw_tx_hex"].as_str().unwrap()).unwrap();
         assert_eq!(keccak_hex(&raw), tx_hash);
         assert_eq!(sum["hot_thread_rpc"], 0, "guard observation must cost zero hot-thread RPC");
+    });
+}
+
+// ------------------------------------------------------------------ item 5: startup strictness
+
+fn drop_flag(env: &mut Env, flag: &str) {
+    let i = env.args.iter().position(|a| a == flag).unwrap_or_else(|| panic!("{flag} not in args"));
+    env.args.drain(i..i + 2);
+}
+
+fn start_err(mut env: Env) -> String {
+    let h = env.start();
+    let r = h.join().expect("engine thread");
+    env.fixture_stop.store(true, Ordering::SeqCst);
+    format!("{:#}", r.expect_err("startup must be refused"))
+}
+
+#[test]
+fn test_e2e_missing_pool_whitelist_refuses_start_in_every_mode() {
+    run_with_watchdog("test_e2e_missing_pool_whitelist_refuses_start_in_every_mode", Duration::from_secs(20), |_wd| {
+        for mode in ["refuse", "shadow", "mock-live"] {
+            let mut env = Env::new(mode, &[]);
+            drop_flag(&mut env, "--pool-whitelist");
+            let e = start_err(env);
+            assert!(e.contains("D9") && e.contains("--pool-whitelist"), "mode {mode}: {e}");
+        }
+    });
+}
+
+#[test]
+fn test_e2e_plan_config_is_mandatory_and_strict() {
+    run_with_watchdog("test_e2e_plan_config_is_mandatory_and_strict", Duration::from_secs(30), |_wd| {
+        // missing --plan-config
+        let mut env = Env::new("refuse", &[]);
+        drop_flag(&mut env, "--plan-config");
+        let e = start_err(env);
+        assert!(e.contains("N4") && e.contains("--plan-config"), "{e}");
+
+        // each defective config is refused with a message naming the defect
+        let base = r#"{"executor_version":"v2","v2_guard_band":"exact","v2_guard_residual_cap":"off","v2_guard_residual_gas":"double","max_amount_in_by_asset":{"0x5fc5360d0400a0fd4f2af552add042d716f1d168":500000000}}"#;
+        let cases: Vec<(&str, String, &str)> = vec![
+            ("unknown key", base.replacen('{', r#"{"bogus_key":1,"#, 1), "unknown key 'bogus_key'"),
+            ("unimplemented key", base.replacen('{', r#"{"allowed_v4_hooks":{},"#, 1), "not implemented"),
+            ("missing caps", r#"{"executor_version":"v2","v2_guard_band":"exact","v2_guard_residual_cap":"off","v2_guard_residual_gas":"double"}"#.to_string(), "max_amount_in_by_asset"),
+            ("missing executor_version", base.replace(r#""executor_version":"v2","#, ""), "executor_version"),
+        ];
+        for (name, body, needle) in cases {
+            let mut env = Env::new("refuse", &[]);
+            let p = env.tmp.path().join("plan_bad.json");
+            std::fs::write(&p, body).unwrap();
+            let i = env.args.iter().position(|a| a == "--plan-config").unwrap();
+            env.args[i + 1] = p.display().to_string();
+            let e = start_err(env);
+            assert!(e.contains("N3/N4") && e.contains(needle), "{name}: {e}");
+        }
     });
 }
