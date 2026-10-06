@@ -919,7 +919,26 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
     pre_signal_net = sum(float(r["net_usd"]) for r in pre_signal if isinstance(r.get("net_usd"), (int, float))
                          and not isinstance(r.get("net_usd"), bool))
     rows = [r for r in rows if r not in pre_signal]
-    quoted = [r for r in rows if r.get("status") == "QUOTED" and
+    def is_assumed_fee(r: Dict[str, Any]) -> bool:
+        vals = [r.get("v2_fee_assumed"), (r.get("venue_cheap") or {}).get("v2_fee_assumed"),
+                (r.get("venue_expensive") or {}).get("v2_fee_assumed")]
+        return any(v is True or (isinstance(v, list) and any(v)) for v in vals) or any(r.get("v2_fee_assumed_legs") or [])
+    missing_assumed = [r for r in rows if r.get("status") == "QUOTED" and "v2_fee_assumed" not in r
+                       and "v2_fee_assumed" not in (r.get("venue_cheap") or {})
+                       and "v2_fee_assumed" not in (r.get("venue_expensive") or {})]
+    assumed_rows = [r for r in rows if r.get("status") == "QUOTED" and (is_assumed_fee(r) or r in missing_assumed)]
+    verified_rows = [r for r in rows if r.get("status") == "QUOTED" and not is_assumed_fee(r) and r not in missing_assumed]
+    def oq_assumed_breakdown(field):
+        values: Dict[str, float] = defaultdict(float)
+        for row in assumed_rows:
+            net = row.get("net_usd")
+            if not isinstance(net, (int, float)) or net <= 0:
+                continue
+            keys = row.get(field) or [] if field == "pools" else [row.get(field) or "UNKNOWN"]
+            for key in keys:
+                values[str(key)] += float(net)
+        return dict(sorted(values.items(), key=lambda kv: (-kv[1], kv[0])))
+    quoted = [r for r in verified_rows if
               (r.get("category") == CONTROL_NAME or
                (isinstance(r.get("head"), int) and not isinstance(r.get("head"), bool)
                 and isinstance(r.get("net_usd"), (int, float)) and not isinstance(r.get("net_usd"), bool)
@@ -934,7 +953,13 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
         pos_n = [r for r in rc if r.get("net_usd") is not None and r["net_usd"] > 0]
         known = [r for r in pos_g if r.get("still_positive_next_block") is not None]
         sc = Counter(r.get("status") for r in rows if r.get("category") == c)
-        cats[c] = {"status_counts": dict(sc), "quoted": len(rc), "eligible_unique": st.get("unique_eligible"), "coverage": st.get("coverage"),
+        pre_cat = sum(1 for r in pre_signal if r.get("category") == c)
+        eligible = st.get("unique_eligible")
+        assumed_cat = [r for r in assumed_rows if r.get("category") == c]
+        cats[c] = {"status_counts": dict(sc), "quoted": len(rc), "eligible_unique": eligible,
+                   "coverage": (len(rc) / eligible) if isinstance(eligible, (int, float)) and eligible else st.get("coverage"),
+                   "pre_signal_rows": pre_cat,
+                   "assumed_fee": {"rows": len(assumed_cat), "positive_net": sum(1 for r in assumed_cat if isinstance(r.get("net_usd"), (int, float)) and r["net_usd"] > 0)},
                    "positive_gross": len(pos_g), "positive_net": len(pos_n), "clusters": _val_stats(_onchain_clusters(rc)),
                    "next_block_known": len(known),
                    "next_block_still_positive_share": (sum(1 for r in known if r["still_positive_next_block"]) / len(known)) if known else None}
@@ -981,16 +1006,40 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
                                  "next_block_known": len(known_all),
                                  "next_block_still_positive_share": (sum(1 for r in known_all if r["still_positive_next_block"]) / len(known_all)) if known_all else None},
            "control_consistency": cons, "hook_revert": hook_sec, "stats": stats,
+           "assumed_fee": {"rows": len(assumed_rows), "positive_gross": sum(1 for r in assumed_rows if isinstance(r.get("gross_usd"), (int, float)) and r["gross_usd"] > 0),
+                           "positive_net": sum(1 for r in assumed_rows if isinstance(r.get("net_usd"), (int, float)) and r["net_usd"] > 0),
+                           "flow_value_usd": 0.0, "stock_value_usd": 0.0,
+                           "breakdown": {"by_category": oq_assumed_breakdown("category"),
+                                         "by_venue_combo": oq_assumed_breakdown("venue_combo"),
+                                         "by_pool": oq_assumed_breakdown("pools")},
+                           "top20": sorted([{"net_usd": r.get("net_usd"), "pool_cheap": r.get("pool_cheap"), "pool_expensive": r.get("pool_expensive"), "block": r.get("block")} for r in assumed_rows if isinstance(r.get("net_usd"), (int, float)) and r["net_usd"] > 0], key=lambda x: -x["net_usd"])[:20],
+                           "assumed_field_missing_rows": len(missing_assumed)},
            "pre_signal_state": {"rows": len(pre_signal), "reference_net_usd": pre_signal_net},
            "malformed_rows": malformed,
            "caveat": "全部为理论值（eth_call 精确往返，hook 在 eth_call 内真实执行；hook 额外 gas 未建模时净利偏高）；"
                      "块末仍开=下一块重报同 size 的近似；仅采集窗口内，不外推；deciding 池取状态版本较旧者，流量可能偏低。"}
+    if stats is not None:
+        stats_view = dict(stats)
+        by_stats = dict(stats.get("by_category") or {})
+        for cat, data in cats.items():
+            stv = dict(by_stats.get(cat) or {})
+            stv.update({"quoted": data["quoted"], "coverage": data["coverage"], "pre_signal_rows": data["pre_signal_rows"]})
+            by_stats[cat] = stv
+        stats_view["by_category"] = by_stats
+        stats_view["pre_signal_rows"] = len(pre_signal)
+        sec["stats"] = stats_view
     if versions is not None:
         from tools.chain_census.onchain_stock_flow import stock_flow
-        sec["stock_flow"] = stock_flow([r for r in quoted], versions, static_min_blocks)
+        sec["stock_flow"] = stock_flow([r for r in verified_rows if r.get("category") != CONTROL_NAME], versions, static_min_blocks)
+        af = stock_flow(assumed_rows, versions, static_min_blocks, _partition_assumed=False)
+        sec["assumed_fee"].update({"flow_value_usd": af["flow"]["value_sum_usd"],
+                                   "stock_value_usd": af["stock"]["value_sum_usd"]})
+        sec["assumed_fee"]["breakdown"].update({"flow": af["flow"], "stock": af["stock"]})
     else:
         sec["stock_flow"] = {"available": False, "reason": "NO_SHARDS（未给 --shards-dir，无法按池状态版本区分存量/流量）"}
         flags.append("SHARDS_MISSING")
+        sec["assumed_fee"]["flow_value_usd"] = sum(r["net_usd"] for r in assumed_rows if isinstance(r.get("net_usd"), (int, float)) and r["net_usd"] > 0)
+        sec["assumed_fee"]["breakdown"].update({"positive_net_rows": sec["assumed_fee"]["flow_value_usd"]})
     sec["malformed_rows"] = malformed
     sec["flags"] = flags
     sec["degraded"] = bool(flags)
@@ -1007,6 +1056,9 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
                               "上面的 non_control_total 簇值未去除存量，停放池会被重复累加，仅作旧口径参考。")
     else:
         sec["conclusion"] = prefix + "[未区分存量/流量: " + sf["reason"] + "] " + sec["conclusion"][len(prefix):]
+    if sec["assumed_fee"]["rows"] or sec["assumed_fee"]["assumed_field_missing_rows"]:
+        sec["conclusion"] += (f" assumed 假设费率独立桶 {sec['assumed_fee']['rows']} 条，正净利流量 {sec['assumed_fee']['flow_value_usd']:.6g} USD；"
+                              f"旧行缺 assumed 字段 {sec['assumed_fee']['assumed_field_missing_rows']} 条，按 ASSUMED_FIELD_MISSING 保守隔离。")
     return sec
 
 
@@ -1037,6 +1089,14 @@ def tri_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any
         inner = rv.get("inner") if isinstance(rv, dict) else None
         if isinstance(inner, dict) and inner.get("status") == "HOOK_REVERT":
             (assumed_hr if is_assumed_fee(r) else hr)[inner.get("hook_address")] += 1
+    stats_view = dict(stats or {})
+    if stats_view:
+        eligible_total = stats_view.get("enumerated_eligible")
+        if isinstance(eligible_total, (int, float)) and eligible_total > 0:
+            prior_quoted = stats_view.get("quoted_total", len(quoted_all))
+            stats_view["quoted_total"] = max(0, prior_quoted - len(pre_signal))
+            stats_view["coverage_cycles"] = stats_view["quoted_total"] / eligible_total
+        stats_view["pre_signal_rows"] = len(pre_signal)
     sec: Dict[str, Any] = {
         "available": True, "rows": len(rows), "status_counts": dict(sc),
         "verified_status_counts": dict(verified_status), "assumed_status_counts": dict(assumed_status), "quoted": len(quoted),
@@ -1046,7 +1106,7 @@ def tri_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any
         "hook_revert": {"label": "HOOK_REVERT = hook 拒绝我方调用者（可能为白名单/限制交易者），对我方不可达",
                         "rows": sum(hr.values()), "top10_hook_address": [{"hook_address": k, "rows": v} for k, v in hr.most_common(10)],
                         "assumed_fee": {"rows": sum(assumed_hr.values()), "top10_hook_address": [{"hook_address": k, "rows": v} for k, v in assumed_hr.most_common(10)]}},
-        "stats": stats}
+        "stats": stats_view if stats is not None else None}
     sec["pre_signal_state"] = {"rows": len(pre_signal), "reference_net_usd": pre_signal_net}
     sec["flags"] = ["ONCHAIN_PRE_SIGNAL_ROWS"] if pre_signal else []
     detail = None
@@ -1459,6 +1519,10 @@ def render_md(r: Dict[str, Any]) -> str:
         if oq.get("pre_signal_state", {}).get("rows"):
             ps = oq["pre_signal_state"]
             L.append(f"- **警告 ONCHAIN_PRE_SIGNAL_ROWS**: {ps['rows']} 行 head < block，参考净利 {ps['reference_net_usd']:.6g} USD；已排除所有金额")
+        af = oq.get("assumed_fee", {})
+        if af.get("rows") or af.get("assumed_field_missing_rows"):
+            L.append(f"- assumed 费率独立桶：{af.get('rows', 0)} 条，正净利 {af.get('positive_net', 0)} 条，流量 {af.get('flow_value_usd', 0):.6g} USD、存量 {af.get('stock_value_usd', 0):.6g} USD；旧行缺字段按 ASSUMED_FIELD_MISSING 隔离 {af.get('assumed_field_missing_rows', 0)} 条。")
+            L.append(f"  - assumed breakdown：{af.get('breakdown')}；净利 top20：{af.get('top20')}")
         hk = oq["hook_revert"]
         L.append(f"- HOOKED 按状态: {oq['by_category'].get('HOOKED', {}).get('status_counts')}；成功报价的 hooked 对 {hk['hooked_pairs_quoted_ok']}，"
                  f"HOOK_REVERT 行 {hk['hook_revert_rows']}（对 {hk['hook_revert_pairs']}）。{hk['label']}")

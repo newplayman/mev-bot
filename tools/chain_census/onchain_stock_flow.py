@@ -127,7 +127,8 @@ def _top_named(static_groups: Dict[Tuple[str, Tuple[int, int]], Dict[str, Any]],
     return sorted(out, key=lambda x: (-x["value_usd"], x["pool"]))[:10]
 
 
-def stock_flow(rows: List[Dict[str, Any]], versions: PoolVersions, static_min_blocks: int = 600) -> Dict[str, Any]:
+def stock_flow(rows: List[Dict[str, Any]], versions: PoolVersions, static_min_blocks: int = 600,
+               _partition_assumed: bool = True) -> Dict[str, Any]:
     """rows: QUOTED non-control quote rows.  Only rows with net_usd > 0 matter."""
     cand = [r for r in rows if r.get("status") == "QUOTED" and r.get("category") != "CONTROL"]
     malformed = malformed_quote_rows(cand)
@@ -136,6 +137,15 @@ def stock_flow(rows: List[Dict[str, Any]], versions: PoolVersions, static_min_bl
     pre_signal_amount = sum(float(r["net_usd"]) for r in pre_signal
                             if isinstance(r.get("net_usd"), (int, float)) and not isinstance(r.get("net_usd"), bool))
     cand = [r for r in cand if r not in pre_signal]
+    def assumed(r):
+        vc, ve = r.get("venue_cheap") or {}, r.get("venue_expensive") or {}
+        top = r.get("v2_fee_assumed")
+        return (top is True or (isinstance(top, list) and any(top)) or any(r.get("v2_fee_assumed_legs") or [])
+                or vc.get("v2_fee_assumed") is True or ve.get("v2_fee_assumed") is True
+                or ("v2_fee_assumed" not in r and "v2_fee_assumed" not in vc and "v2_fee_assumed" not in ve))
+    assumed_rows = [r for r in cand if assumed(r)] if _partition_assumed else []
+    if _partition_assumed:
+        cand = [r for r in cand if not assumed(r)]
     pos = []
     for r in cand:                                     # no silent drops: malformed rows are counted and flagged
         if (isinstance(r.get("head"), int) and not isinstance(r.get("head"), bool)
@@ -185,8 +195,13 @@ def stock_flow(rows: List[Dict[str, Any]], versions: PoolVersions, static_min_bl
         gs = [g for g, i in static_groups.items() if i["reason"] == reason]
         return {"pools": len({g[0] for g in gs}), "groups": len(gs), "value_usd": sum(stock_vals[g] for g in gs)}
     top_named = _top_named(static_groups, stock_vals, groups)
+    asum = stock_flow(assumed_rows, versions, static_min_blocks, _partition_assumed=False) if assumed_rows else None
     return {"available": True, "static_min_blocks": static_min_blocks, "malformed_rows": malformed,
             "pre_signal_state": {"rows": len(pre_signal), "reference_net_usd": pre_signal_amount},
+            "assumed_fee": {"rows": len(assumed_rows),
+                            "positive_rows": sum(1 for r in assumed_rows if isinstance(r.get("net_usd"), (int, float)) and r["net_usd"] > 0),
+                            "flow_value_usd": asum["flow"]["value_sum_usd"] if asum else 0.0,
+                            "stock_value_usd": asum["stock"]["value_sum_usd"] if asum else 0.0},
             "caveat": "deciding 池取状态版本较旧者，流量可能偏低",
             "deciding_pool_rule": "状态版本较旧（较久未动）的那个池；平手取 cheap。近似：行内无价格偏离量",
             "positive_quote_rows": len(pos) + len(uncovered), "uncovered_by_shards_rows": len(uncovered),

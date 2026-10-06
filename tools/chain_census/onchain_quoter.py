@@ -677,6 +677,7 @@ class Quoter:
                "pool_cheap": ctx["cheap"], "pool_expensive": ctx["expensive"],
                "direction": "buy_base_in_cheap_sell_in_expensive", "quote_token": q, "base_token": ctx["base"],
                "quote_choice_ambiguous": ctx["ambiguous"], "venue_cheap": ctx["info_c"], "venue_expensive": ctx["info_e"],
+               "v2_fee_assumed": bool(ctx["info_c"].get("v2_fee_assumed") or ctx["info_e"].get("v2_fee_assumed")),
                "hooked": ctx["hooked"], "hook_gas_not_modeled": bool(ctx["hooked"]) and self.hook_gas_extra == 0,
                "sizes": sizes, "best": best, "rpc_calls_quoter": ctx.get("calls", 0), "eth_usd": eth, "base_fee_wei": base_fee, "gas_units": gas_units,
                "gas_usd": gas_usd, "gross_usd": best["profit_usd"] if best else None,
