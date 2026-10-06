@@ -1019,7 +1019,9 @@ impl<'w> Pipeline<'w> {
             None => {
                 let reason = if self.store.skipped_stale_out_of_order > stale_before {
                     "stale_out_of_order"
-                } else if self.wl.pool_meta.contains_key(&Self::log_pool_id(dl)) {
+                } else if self.wl.pool_meta.contains_key(&PoolId::Address(dl.address)) {
+                    // Python: `(log.get("address") or "").lower() in pipeline.watchlist` -- for V4
+                    // logs the address is the PoolManager, which is never a watchlist key.
                     "undecodable"
                 } else {
                     "unknown_pool"

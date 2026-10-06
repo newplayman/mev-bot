@@ -28,6 +28,59 @@ impl std::fmt::Display for RpcError {
 
 impl std::error::Error for RpcError {}
 
+/// Python `repr()` of a parsed JSON value (what `str(res.get("error"))` yields for a dict error).
+pub fn py_repr(v: &serde_json::Value) -> String {
+    use serde_json::Value;
+    fn repr_str(s: &str) -> String {
+        let quote = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
+        let mut out = String::new();
+        out.push(quote);
+        for c in s.chars() {
+            match c {
+                '\\' => out.push_str("\\\\"),
+                '\n' => out.push_str("\\n"),
+                '\r' => out.push_str("\\r"),
+                '\t' => out.push_str("\\t"),
+                c if c == quote => {
+                    out.push('\\');
+                    out.push(c);
+                }
+                c if (c as u32) < 0x20 || c as u32 == 0x7f => {
+                    out.push_str(&format!("\\x{:02x}", c as u32))
+                }
+                c => out.push(c),
+            }
+        }
+        out.push(quote);
+        out
+    }
+    match v {
+        Value::Null => "None".to_string(),
+        Value::Bool(true) => "True".to_string(),
+        Value::Bool(false) => "False".to_string(),
+        Value::Number(n) => {
+            if let Some(f) = n.as_f64().filter(|_| n.is_f64()) {
+                if f.is_finite() && f == f.trunc() && f.abs() < 1e16 {
+                    format!("{f:.1}")
+                } else {
+                    format!("{f}")
+                }
+            } else {
+                n.to_string()
+            }
+        }
+        Value::String(s) => repr_str(s),
+        Value::Array(a) => format!("[{}]", a.iter().map(py_repr).collect::<Vec<_>>().join(", ")),
+        Value::Object(m) => format!(
+            "{{{}}}",
+            m.iter()
+                .map(|(k, v)| format!("{}: {}", repr_str(k), py_repr(v)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    }
+}
+
 /// Produces canonical JSON identical to Python `json.dumps(obj, sort_keys=True, separators=(',', ':'))`.
 pub fn canonical_json(val: &serde_json::Value) -> String {
     fn sort_val(v: &serde_json::Value) -> serde_json::Value {
@@ -234,10 +287,11 @@ impl RpcClient for TapeRpc {
             }
         }
         if let Some(e) = err {
+            // Python: `str(res.get("error"))` -> the string itself, or the dict's repr().
             let err_str = if let Some(s) = e.as_str() {
                 s.to_string()
             } else {
-                e.to_string()
+                py_repr(&e)
             };
             return Ok((None, Some(err_str)));
         }
@@ -347,6 +401,17 @@ mod tests {
         ]);
         let s = canonical_json(&obj);
         assert_eq!(s, r#"[{"data":"0xabc","to":"0x123"},"latest"]"#);
+    }
+
+    #[test]
+    fn py_repr_matches_python_str_of_error_dict() {
+        let e = serde_json::json!({"code": -32000, "message": "historical state 6e1a is not available"});
+        assert_eq!(
+            py_repr(&e),
+            "{'code': -32000, 'message': 'historical state 6e1a is not available'}"
+        );
+        let e2 = serde_json::json!({"a": null, "b": [true, 1.5, "it's"], "c": {"d": "x\"y"}});
+        assert_eq!(py_repr(&e2), "{'a': None, 'b': [True, 1.5, \"it's\"], 'c': {'d': 'x\"y'}}");
     }
 
     #[test]
