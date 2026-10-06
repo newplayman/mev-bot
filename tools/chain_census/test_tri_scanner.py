@@ -560,6 +560,16 @@ def test_next_block_not_positive_when_price_moves():
     assert row["still_positive_next_block"] is False
 
 
+def test_next_block_exactly_zero_profit_is_not_positive():
+    rpc = TriRpc(head=110)
+    tq, _, _, _ = mk_tq(rpc)
+    _, row = tq.quote(CYC, 110, P, "D")
+    rpc.k = 3_375_000_000_000_000_000_000_000_000_000_000        # y*y/K = 5.0625e40 / 3.375e33 = 15_000_000 exactly
+    rpc.head = 111
+    tq.service_pending()
+    assert rpc.seen_tri[-1][3] == [300_000_000] and row["still_positive_next_block"] is False   # out == in == 300e6: profit 0
+
+
 def test_next_block_failed_too_late_and_shutdown():
     rpc = TriRpc(head=110)
     tq, _, _, _ = mk_tq(rpc)
