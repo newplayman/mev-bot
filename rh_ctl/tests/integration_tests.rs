@@ -869,7 +869,7 @@ fn test_gate_latency_micro_benchmark() {
         ts_ms: 1000,
         lease_id: "lease-bench".to_string(),
         max_orders: 3,
-        max_spend_wei: 100_000_000_000_000_000,
+        max_spend_wei: 10_000_000_000_000_000, // <= ABSOLUTE_MAX_SPEND_WEI (1e16)
         max_gas_wei_per_order: 10_000_000_000_000_000,
         ttl_s: 3600,
         nonce_expected: 100,

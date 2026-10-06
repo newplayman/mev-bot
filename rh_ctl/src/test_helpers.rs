@@ -66,7 +66,7 @@ impl TestGateEnv {
             ts_ms: 1000,
             lease_id: "lease-test-01".to_string(),
             max_orders: 100_000,
-            max_spend_wei: 1_000_000_000_000_000_000_000,
+            max_spend_wei: 10_000_000_000_000_000, // <= ABSOLUTE_MAX_SPEND_WEI (1e16)
             max_gas_wei_per_order: 100_000_000_000_000,
             ttl_s: 3600,
             nonce_expected: initial_nonce,

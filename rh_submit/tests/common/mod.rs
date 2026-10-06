@@ -162,7 +162,7 @@ impl TestEnv {
             ts_ms: clock.wall_now_ms(),
             lease_id: "lease-test-submit".to_string(),
             max_orders: 100_000,
-            max_spend_wei: 1_000_000_000_000_000_000_000, // 1000 ETH
+            max_spend_wei: 10_000_000_000_000_000, // 0.01 ETH = ABSOLUTE_MAX_SPEND_WEI
             max_gas_wei_per_order: 100_000_000_000_000_000, // 0.1 ETH
             ttl_s: 3600,
             nonce_expected: initial_nonce,

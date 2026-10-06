@@ -2,6 +2,7 @@ use crate::clock::DynClock;
 use crate::error::{CtlError, Refusal, RefusalReason};
 use crate::events::{EventsLogger, FundsEvent};
 use crate::flock::StateFlock;
+use crate::gas_settle;
 use crate::journal::PresendJournal;
 use crate::kill_file::KillFileChecker;
 use crate::seqlock::SeqLock;
@@ -489,6 +490,14 @@ impl Gate {
             self.in_flight.store(false, Ordering::Release);
             return Err(self.record_refusal(order, RefusalReason::SpendInsufficient));
         }
+        // Per-order gas cap (P4e-3 item 1). Python reference (8eef5af tools/live/live_submitter.py:1133-1134):
+        //   `if worst > gc.max_gas_wei_per_trade:`
+        //   `    raise SpendCapExceeded("worst-case cost exceeds Governor per-trade gas cap")`
+        // Fail-closed: no "0 = disabled" escape; a lease with cap 0 refuses every order with worst > 0.
+        if gas_settle::order_exceeds_gas_cap(order.worst_case_wei, lease.max_gas_wei_per_order) {
+            self.in_flight.store(false, Ordering::Release);
+            return Err(self.record_refusal(order, RefusalReason::GasPerOrderExceeded));
+        }
 
         // 10. Check Nonce match (§4 item 8)
         let expected_nonce = lease.nonce_expected;
@@ -720,7 +729,7 @@ impl Gate {
         let seq = self.next_seq();
         let ts_ms = self.clock.wall_now_ms();
 
-        if let Some(settlement) = self.tracker.report_outcome(
+        let settled = match self.tracker.report_outcome(
             seq,
             ts_ms,
             order_id,
@@ -730,7 +739,20 @@ impl Gate {
             receipt_status,
             token_deltas,
         ) {
-            // Settle lease refund: worst_case - actual gas spent
+            Ok(s) => s,
+            Err(e) => {
+                // Fail-closed (Python: self._halt("malformed_receipt"), live_submitter.py:1546-1547):
+                // the order stays in flight, no refund is booked, the gate halts.
+                let reason = e.halt_reason();
+                self.halt(&reason);
+                return Err(CtlError::SettlementHalt(reason));
+            }
+        };
+
+        if let Some(settlement) = settled {
+            // The booked gas comes from the settlement model, not from the caller.
+            let gas_spent_wei = settlement.gas_spent_wei;
+            // Settle lease refund: worst_case - booked gas
             if settlement.refund_wei > 0 {
                 self.lease.modify(|l| {
                     l.spend_left_wei = l.spend_left_wei.saturating_add(settlement.refund_wei);
@@ -819,6 +841,19 @@ impl Gate {
     // ========================================================================
 
     pub fn grant_lease(&self, grant: &GrantLease) -> Result<LeaseAck, CtlError> {
+        // Absolute spend cap (P4e-3 item 3). Python (8eef5af live_submitter.py:420-421):
+        //   `if type(m) is not int or not (0 < m <= ABSOLUTE_MAX_SPEND_WEI):` -> SendRefused.
+        // A refused grant changes no lease state.
+        if let Err(e) = gas_settle::validate_lease_limits(grant.max_spend_wei, grant.max_gas_wei_per_order) {
+            let ts_ms = self.clock.wall_now_ms();
+            self.events.log(
+                ts_ms,
+                "lease_grant_refused",
+                &serde_json::json!({ "lease_id": grant.lease_id, "reason": e.to_string() }),
+            );
+            return Err(CtlError::LeaseRefused(e.to_string()));
+        }
+
         let current_nonce = self.local_nonce.load(Ordering::Acquire);
         if grant.nonce_expected != current_nonce {
             let reason = format!(

@@ -190,6 +190,29 @@ pub fn compute_residual_bps(
         .ok_or_else(|| "failed to convert residual_bps to f64".to_string())
 }
 
+/// Calculates fixed gas limit for the fast path:
+/// max(1, ceil((gas_limit_est + extra_gas) * multiplier)).
+/// Matches Python live_runner.py lines 2707-2711.
+pub fn fast_gas_limit(gas_limit_est: u64, extra_gas: u64, multiplier: f64) -> u64 {
+    let base = (gas_limit_est as f64) + (extra_gas as f64);
+    let scaled = (base * multiplier).ceil();
+    (scaled as u64).max(1)
+}
+
+/// Calculates max_fee_per_gas with multiplier:
+/// max(1, ceil(gas_price_wei * multiplier)).
+/// Matches Python live_runner.py line 2538.
+pub fn compute_max_fee_per_gas(gas_price_wei: u128, multiplier: f64) -> u128 {
+    let scaled = ((gas_price_wei as f64) * multiplier).ceil();
+    (scaled as u128).max(1)
+}
+
+/// Computes worst-case transaction cost in wei: gas_limit * max_fee_per_gas.
+/// Matches Python live_submitter.py line 1113.
+pub fn worst_case_wei(gas_limit: u64, max_fee_per_gas: u128) -> u128 {
+    (gas_limit as u128).saturating_mul(max_fee_per_gas)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -208,5 +231,14 @@ mod tests {
             parse_decimal_str("10.26").unwrap(),
             BigRational::new(BigInt::from(1026), BigInt::from(100))
         );
+    }
+
+    #[test]
+    fn test_gas_formulas() {
+        assert_eq!(fast_gas_limit(700_000, 0, 1.0), 700_000);
+        assert_eq!(fast_gas_limit(700_000, 25_000, 1.2), 870_000);
+        assert_eq!(compute_max_fee_per_gas(20_126_000, 2.0), 40_252_000);
+        assert_eq!(compute_max_fee_per_gas(20_126_000, 1.5), 30_189_000);
+        assert_eq!(worst_case_wei(700_000, 40_252_000), 28_176_400_000_000);
     }
 }

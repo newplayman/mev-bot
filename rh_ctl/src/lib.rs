@@ -3,6 +3,7 @@ pub mod clock;
 pub mod error;
 pub mod events;
 pub mod flock;
+pub mod gas_settle;
 pub mod gate;
 pub mod journal;
 pub mod kill_file;

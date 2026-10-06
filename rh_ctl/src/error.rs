@@ -51,6 +51,9 @@ pub enum RefusalReason {
     /// never be matched by its outcome (permanent open order) -> refused at check time.
     #[serde(rename = "ORDER_ID_TOO_LONG")]
     OrderIdTooLong,
+    /// Item 1: Worst-case gas wei for this order exceeds the per-order gas cap set by the lease.
+    /// Python 8eef5af tools/live/live_submitter.py:1133: `if worst > gc.max_gas_wei_per_trade:`.
+    GasPerOrderExceeded,
 }
 
 impl RefusalReason {
@@ -77,6 +80,7 @@ impl RefusalReason {
             Self::RefuseMode => "refuse_mode",
             Self::JournalFull => "JOURNAL_FULL",
             Self::OrderIdTooLong => "ORDER_ID_TOO_LONG",
+            Self::GasPerOrderExceeded => "GAS_PER_ORDER_EXCEEDED",
         }
     }
 }
@@ -119,6 +123,10 @@ pub enum CtlError {
     JournalCorrupt(String),
     JournalFull,
     AlreadyHalted(String),
+    /// Fail-closed settlement violation (e.g. malformed receipt); the gate has been halted.
+    SettlementHalt(String),
+    /// Lease grant refused by the absolute spend / gas cap validation.
+    LeaseRefused(String),
 }
 
 impl fmt::Display for CtlError {
@@ -132,6 +140,8 @@ impl fmt::Display for CtlError {
             Self::JournalCorrupt(s) => write!(f, "Journal corruption: {}", s),
             Self::JournalFull => write!(f, "Journal full: preallocated capacity exhausted"),
             Self::AlreadyHalted(s) => write!(f, "Control plane halted: {}", s),
+            Self::SettlementHalt(s) => write!(f, "Settlement halt: {}", s),
+            Self::LeaseRefused(s) => write!(f, "Lease refused: {}", s),
         }
     }
 }

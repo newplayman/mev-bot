@@ -8,6 +8,7 @@
 
 #[cfg(any(test, feature = "test-mock"))]
 pub mod mock_rpc;
+pub mod gas_model;
 pub mod path_safety;
 pub mod submitter;
 pub mod types;
