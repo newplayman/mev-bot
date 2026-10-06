@@ -1025,23 +1025,27 @@ def tri_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any
         return val is True or (isinstance(val, list) and any(val)) or any(r.get("v2_fee_assumed_legs") or [])
     assumed_rows = [r for r in quoted if is_assumed_fee(r)]
     quoted = [r for r in quoted if not is_assumed_fee(r)]
+    verified_status = Counter(r.get("status") for r in rows if not is_assumed_fee(r))
+    assumed_status = Counter(r.get("status") for r in rows if is_assumed_fee(r))
     pos_g = [r for r in quoted if r.get("gross_usd") is not None and r["gross_usd"] > 0]
     pos_n = [r for r in quoted if r.get("net_usd") is not None and r["net_usd"] > 0]
     known = [r for r in pos_g if r.get("still_positive_next_block") is not None]
     sc = Counter(r.get("status") for r in rows)
-    hr = Counter()
+    hr, assumed_hr = Counter(), Counter()
     for r in rows:
         rv = r.get("revert")
         inner = rv.get("inner") if isinstance(rv, dict) else None
         if isinstance(inner, dict) and inner.get("status") == "HOOK_REVERT":
-            hr[inner.get("hook_address")] += 1
+            (assumed_hr if is_assumed_fee(r) else hr)[inner.get("hook_address")] += 1
     sec: Dict[str, Any] = {
-        "available": True, "rows": len(rows), "status_counts": dict(sc), "quoted": len(quoted),
+        "available": True, "rows": len(rows), "status_counts": dict(sc),
+        "verified_status_counts": dict(verified_status), "assumed_status_counts": dict(assumed_status), "quoted": len(quoted),
         "positive_gross": len(pos_g), "positive_net": len(pos_n),
         "next_block_known": len(known),
         "next_block_still_positive_share": (sum(1 for r in known if r["still_positive_next_block"]) / len(known)) if known else None,
         "hook_revert": {"label": "HOOK_REVERT = hook 拒绝我方调用者（可能为白名单/限制交易者），对我方不可达",
-                        "rows": sum(hr.values()), "top10_hook_address": [{"hook_address": k, "rows": v} for k, v in hr.most_common(10)]},
+                        "rows": sum(hr.values()), "top10_hook_address": [{"hook_address": k, "rows": v} for k, v in hr.most_common(10)],
+                        "assumed_fee": {"rows": sum(assumed_hr.values()), "top10_hook_address": [{"hook_address": k, "rows": v} for k, v in assumed_hr.most_common(10)]}},
         "stats": stats}
     sec["pre_signal_state"] = {"rows": len(pre_signal), "reference_net_usd": pre_signal_net}
     sec["flags"] = ["ONCHAIN_PRE_SIGNAL_ROWS"] if pre_signal else []
@@ -1062,9 +1066,27 @@ def tri_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any
     assumed_pos = sorted((r for r in assumed_rows if isinstance(r.get("net_usd"), (int, float)) and r["net_usd"] > 0),
                          key=lambda r: (-r["net_usd"], tuple(r.get("pools") or [])))
     assumed_sf = sec["stock_flow"].get("assumed_fee", {}) if sec["stock_flow"].get("available") else {}
+    def assumed_breakdown(field):
+        buckets = defaultdict(list)
+        for r in assumed_pos:
+            key = r.get(field)
+            if field == "tokens":
+                for token in (key or [])[1:]:
+                    buckets[str(token)].append(float(r["net_usd"]))
+            elif field == "pools":
+                for pool in key or []:
+                    buckets[str(pool)].append(float(r["net_usd"]))
+            else:
+                buckets[str(key)].append(float(r["net_usd"]))
+        return {k: {"items": len(v), "value_sum_usd": sum(v)} for k, v in buckets.items()}
     sec["assumed_fee"] = {"rows": len(assumed_rows), "positive_profit_rows": len(assumed_pos),
                           "flow_value_usd": assumed_sf.get("flow_value_usd", sum(r["net_usd"] for r in assumed_pos)),
                           "stock_value_usd": assumed_sf.get("stock_value_usd", 0.0),
+                          "breakdown": {"by_hooked_legs": assumed_breakdown("hooked_legs"),
+                                        "by_venue_combo": assumed_breakdown("venue_combo"),
+                                        "middle_tokens": assumed_breakdown("tokens"),
+                                        "top_pools": dict(sorted(assumed_breakdown("pools").items(),
+                                                                  key=lambda kv: -kv[1]["value_sum_usd"])[:10])},
                           "top20_cycles": [{"net_usd": r["net_usd"], "pools": r.get("pools"), "tokens": r.get("tokens"),
                                             "venue_combo": r.get("venue_combo"), "head": r.get("head"),
                                             "trigger_block": r.get("trigger_block")} for r in assumed_pos[:20]]}
@@ -1091,8 +1113,8 @@ def tri_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any
                    "note": "对手 3 腿及以上的窗口内已实现值（回执确认），与我方理论三角值并列展示，口径不同，不得相加"}
     sec["incumbent_three_plus_leg"] = inc
     sf = sec["stock_flow"]
-    c = (f"三角环路被报价 {len(quoted)} 条，毛利>0 {len(pos_g)} 条，净利>0 {len(pos_n)} 条；"
-         f"下一块仍为正占比 {('%.1f%%' % (sec['next_block_still_positive_share'] * 100)) if known else 'n/a'}（已知 {len(known)}）。")
+    c = (f"已验证费率三角环路被报价 {len(quoted)} 条，毛利>0 {len(pos_g)} 条，净利>0 {len(pos_n)} 条；"
+         f"下一块净利仍正占比 {('%.1f%%' % (sec['next_block_still_positive_share'] * 100)) if known else 'n/a'}（已知 {len(known)}）。")
     if sf["available"]:
         c += (f" 存量/流量拆分：流量 {sf['flow']['items']} 项合计 {sf['flow']['value_sum_usd']:.6g} USD；"
               f"STATIC_INVENTORY 存量 {sf['stock']['items']} 项一次性合计 {sf['stock']['value_sum_usd']:.6g} USD（不计入流量）。")
@@ -1443,6 +1465,11 @@ def render_md(r: Dict[str, Any]) -> str:
     tq = r.get("tri_quotes")
     if tq:
         L += ["", "## 三角环路（链上精确报价）", tq["conclusion"], f"- {tq['caveat']}", f"- 状态计数: {tq['status_counts']}"]
+        st = tq.get("stats") or {}
+        if st:
+            L.append(f"- 覆盖率: trigger={st.get('triggers_total')} enumerated={st.get('cycles_enumerated')} eligible={st.get('enumerated_eligible')} quoted={st.get('quoted_total')} coverage_cycles={st.get('coverage_cycles')}；丢弃占比(STALE/SUPERSEDED/THROTTLED/HEAD_BEHIND_SIGNAL)={st.get('drop_share_of_enumerated')}；逐分钟={st.get('status_minute_series')}")
+            L.append(f"- rps需求估算（ESTIMATE，按实测 calls_per_cycle 外推）: {st.get('estimated_rps_for_coverage')}")
+            L.append(f"- 字节码 SHA-256: {st.get('bytecode_sha256')}")
         sf = tq["stock_flow"]
         ps = tq.get("pre_signal_state", {})
         if ps.get("rows"):
@@ -1451,6 +1478,7 @@ def render_md(r: Dict[str, Any]) -> str:
         if af.get("rows"):
             L.append(f"- 假设费率 assumed_fee（不进入已验证金额/头条）: {af['rows']} 环，正利润 {af['positive_profit_rows']}；"
                      f"flow {af['flow_value_usd']:.6g} USD，stock {af['stock_value_usd']:.6g} USD")
+            L.append(f"  - assumed 独立 breakdown（不并入验证桶）: {af.get('breakdown')}")
             for cyc in af["top20_cycles"]:
                 L.append(f"  - {cyc['net_usd']:.6g} USD: {cyc['pools']} tokens={cyc['tokens']} head={cyc['head']}")
         if sf["available"]:
@@ -1471,6 +1499,8 @@ def render_md(r: Dict[str, Any]) -> str:
         L.append(f"- 并列：对手 3 腿及以上已实现 {inc}（不得与上面相加）" if inc else "- 并列：对手 3 腿数据不可用（未给 attribution/txmeta）")
         hk = tq["hook_revert"]
         L.append(f"- HOOK_REVERT 行 {hk['rows']}，按 hook 地址 Top10 {hk['top10_hook_address']}。{hk['label']}")
+        if hk.get("assumed_fee", {}).get("rows"):
+            L.append(f"  - assumed HOOK_REVERT 独立桶: {hk['assumed_fee']}")
     return "\n".join(L) + "\n"
 
 

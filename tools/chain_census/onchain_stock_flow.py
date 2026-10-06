@@ -228,7 +228,7 @@ def stock_flow_cycles(rows: List[Dict[str, Any]], versions: PoolVersions, static
         pools = [p.lower() for p in r["pools"]]
         vers = [versions.version_at(p, r["head"]) for p in pools]
         i = min(range(3), key=lambda k: (vers[k], k))      # oldest version; tie -> earliest leg
-        ann.append({"r": r, "key": (tuple(zip(pools, vers)), tuple(r.get("tokens") or ())), "d": pools[i], "vd": vers[i]})
+        ann.append({"r": r, "key": (tuple(zip(pools, vers)), tuple(r.get("tokens") or ()), tuple(vers)), "d": pools[i], "vd": vers[i]})
     groups: Dict[Tuple[str, Tuple[int, int]], List[Dict[str, Any]]] = defaultdict(list)
     for a in ann:
         groups[(a["d"], a["vd"])].append(a)
@@ -275,7 +275,7 @@ def stock_flow_cycles(rows: List[Dict[str, Any]], versions: PoolVersions, static
             "deciding_pool_rule": "三池中状态版本最旧（最久未动）者；平手取靠前的腿。近似：行内无价格偏离量",
             "positive_quote_rows": len(pos) + len(uncovered), "uncovered_by_shards_rows": len(uncovered),
             "flow": {**_val([it["value"] for it in flow_items.values()]), **_top(flow_by_pool),
-                     "label": "流量：按 (三池版本, 币序) 去重，取最大值；理论值"},
+                     "label": "流量：按 (三池地址/状态版本, 币序) 去重，取最大值；理论值"},
             "stock": {**_val(list(stock_vals.values())), **_top(stock_by_pool),
                       "static_quote_rows": sum(len(groups[g]) for g in static_groups), "static_groups": len(static_groups),
                       "top_pools_named": _top_named(tri_static, stock_vals, tri_groups),

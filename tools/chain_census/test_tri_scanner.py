@@ -949,6 +949,41 @@ def test_report_tri_pre_signal_and_assumed_fee_are_separate_from_verified_amount
     assert "8.0" not in sec["conclusion"]
 
 
+def test_assumed_fee_hook_revert_and_breakdowns_are_separate():
+    rv = {"inner": {"status": "HOOK_REVERT", "hook_address": "0xassumed"}}
+    v = dict(trow(G2, 100, 7.0), v2_fee_assumed=[True, False, False], hooked_legs=2,
+             venue_combo="v2+v3+v4", revert=rv)
+    verified = dict(trow(G1, 100, 3.0), hooked_legs=0, venue_combo="v3+v3+v3")
+    s = R.tri_quotes_section([v, verified], None, versions(), 600)
+    assert s["positive_net"] == 1 and s["stock_flow"]["flow"]["value_sum_usd"] == 3.0
+    assert s["assumed_fee"]["breakdown"]["by_hooked_legs"]["2"]["value_sum_usd"] == 7.0
+    assert s["hook_revert"]["rows"] == 0 and s["hook_revert"]["assumed_fee"]["rows"] == 1
+
+
+def test_m18_flow_dedup_key_keeps_full_pool_versions():
+    v = SF.PoolVersions({A: [(1, 0), (150, 0)], P: [(2, 0), (150, 0)], B: [(3, 0), (150, 0)]}, (0, 500))
+    sf = SF.stock_flow_cycles([trow(G1, 100, 2.0), trow(G1, 200, 3.0)], v, 600)
+    assert sf["flow"]["items"] == 2 and sf["flow"]["value_sum_usd"] == 5.0
+
+
+def test_m6_bytecode_hash_validation(tmp_path):
+    code = "60016000"
+    f = tmp_path / "runtime.hex"
+    f.write_text(code)
+    digest = __import__("hashlib").sha256(bytes.fromhex(code)).hexdigest()
+    assert T.load_tri_bytecode(f, digest) == "0x" + code
+    with pytest.raises(SystemExit, match="sha256 mismatch"):
+        T.load_tri_bytecode(f, "0" * 64)
+
+
+def test_m20_positive_profit_uses_net_not_gross():
+    gross_only = dict(trow(G1, 100, 9.0), gross_usd=12.0, net_usd=-3.0)
+    net_positive = dict(trow(G2, 100, 2.0), gross_usd=4.0, net_usd=2.0)
+    sec = R.tri_quotes_section([gross_only, net_positive], None, None)
+    assert sec["positive_gross"] == 2 and sec["positive_net"] == 1
+    assert sec["breakdown"]["basis"] == "all_positive_net_rows_not_deduped"
+
+
 # ---------------------------------------------------------------------------------------------- report section
 def hook_rv(h):
     return {"status": "LegQuoteFailed", "leg_index": 1, "pool": P, "inner": {"status": "HOOK_REVERT", "hook_address": h}}
