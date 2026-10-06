@@ -29,7 +29,7 @@ fn tempdir() -> std::io::Result<tempfile::TempDir> {
 #[derive(Default)]
 struct MockSettlementRpc {
     receipts: Mutex<HashMap<String, Option<TxReceipt>>>,
-    chain_nonces: Mutex<HashMap<String, u64>>,
+    pending_nonces: Mutex<HashMap<String, u64>>,
     nonce_slots: Mutex<HashMap<(String, u64), Option<String>>>,
     latest_block: Mutex<u64>,
 }
@@ -40,8 +40,8 @@ impl SettlementRpcClient for MockSettlementRpc {
         Ok(lock.get(tx_hash).cloned().flatten())
     }
 
-    fn get_transaction_count(&self, address: &str) -> Result<u64, String> {
-        let lock = self.chain_nonces.lock().unwrap();
+    fn get_pending_transaction_count(&self, address: &str) -> Result<u64, String> {
+        let lock = self.pending_nonces.lock().unwrap();
         Ok(*lock.get(address).unwrap_or(&0))
     }
 
@@ -207,8 +207,8 @@ fn test_settlement_correction_proven_not_included_deadline_expired() {
 
     // Quote block was 100, margin is 20 -> deadline 120. Latest block is 250.
     *rpc.latest_block.lock().unwrap() = 250;
-    // Chain count is 5 <= order nonce 5.
-    rpc.chain_nonces.lock().unwrap().insert(sender.to_string(), 5);
+    // Pending count is 5 <= order nonce 5.
+    rpc.pending_nonces.lock().unwrap().insert(sender.to_string(), 5);
 
     let res = reconcile_order_settlement(
         "ord_expired",
@@ -236,7 +236,7 @@ fn test_settlement_correction_unproven_stays_at_worst() {
 
     // Latest block is 105 (deadline 100 + 20 = 120 not yet passed)
     *rpc.latest_block.lock().unwrap() = 105;
-    rpc.chain_nonces.lock().unwrap().insert(sender.to_string(), 5);
+    rpc.pending_nonces.lock().unwrap().insert(sender.to_string(), 5);
 
     let res = reconcile_order_settlement(
         "ord_unproven",
@@ -252,6 +252,24 @@ fn test_settlement_correction_unproven_stays_at_worst() {
 
     // Must stay at worst: no correction generated!
     assert!(res.is_none());
+}
+
+#[test]
+fn test_pending_transaction_is_not_corrected_when_confirmed_count_lags() {
+    let rpc = MockSettlementRpc::default();
+    let sender = "0x0000000000000000000000000000000000000001";
+    let my_tx = "0x6666666666666666666666666666666666666666666666666666666666666666";
+
+    // The confirmed count is 5, but pending count is 6: nonce 5 remains in the mempool.
+    // Evidence must use pending count, so it cannot conclude non-inclusion.
+    *rpc.latest_block.lock().unwrap() = 250;
+    rpc.pending_nonces.lock().unwrap().insert(sender.to_string(), 6);
+
+    let res = reconcile_order_settlement(
+        "ord_still_pending", my_tx, 5, 100, 800_000_000_000_000,
+        sender, 20, &rpc, 1700000006000,
+    ).unwrap();
+    assert!(res.is_none(), "pending tx must remain booked at worst case");
 }
 
 #[test]
@@ -352,14 +370,11 @@ fn test_settlement_correction_sector_alignment_and_crc() {
     let res = PresendJournal::open(&journal_path);
     assert!(matches!(res.err(), Some(CtlError::JournalCorrupt(_))));
 
-    // Corrupt the LAST record only -> torn tail semantics: opens, the torn correction is dropped.
+    // Corrupt the LAST record only -> fail closed and preserve the evidence.
     let mut bytes = pristine;
     bytes[512 + 26] ^= 0xff;
     std::fs::write(&journal_path, &bytes).unwrap();
-    let reopened = PresendJournal::open(&journal_path).unwrap();
-    let recovered = reopened.recover_corrections().unwrap();
-    assert_eq!(recovered.len(), 1);
-    assert_eq!(recovered[0].order_id, "ord_align");
+    assert!(matches!(PresendJournal::open(&journal_path), Err(CtlError::JournalCorrupt(_))));
 }
 
 #[test]
