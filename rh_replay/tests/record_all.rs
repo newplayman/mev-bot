@@ -42,6 +42,8 @@ fn watchlist() -> Value {
     pools.insert(addr('d'), v2_pool(&addr('d'), &p2, WETH));
     // pair 3: V2 pool E + hooked V4 pool
     pools.insert(addr('e'), v2_pool(&addr('e'), &p3, WETH));
+    pools.insert(addr('f'), v2_pool(&addr('f'), &tok(4), WETH));
+    pools.insert(addr('9'), v2_pool(&addr('9'), &tok(4), WETH));
     pools.insert(
         V4_ID.to_string(),
         json!({"pool": V4_ID, "token0": p3, "token1": WETH, "fee": 3000, "is_v3": false,
@@ -55,6 +57,7 @@ fn watchlist() -> Value {
             {"pair": [p1, WETH], "pools": [addr('a'), addr('b')]},
             {"pair": [p2, WETH], "pools": [addr('c'), addr('d')]},
             {"pair": [p3, WETH], "pools": [addr('e'), V4_ID]},
+            {"pair": [tok(4), WETH], "pools": [addr('f'), addr('9')]},
         ]})
 }
 
@@ -106,6 +109,9 @@ fn corpus() -> Vec<Value> {
     // pair 2 again, twice with identical state: both stay persistence-blocked (indices 9, 10)
     v.push(sync_log(&addr('d'), big, big * 101, 101, 3));
     v.push(sync_log(&addr('d'), big, big * 101, 101, 4));
+    // pair 4: 61 bps gap against a 60 bps (2 x 30) hurdle -> excess ~1 bps < min_effective_excess 3
+    v.push(sync_log(&addr('f'), big * 10000, big * 1_000_000, 102, 1));
+    v.push(sync_log(&addr('9'), big * 10000, big * 1_000_000 + big * 6100, 102, 2));
     v
 }
 
@@ -139,10 +145,13 @@ struct RunOut {
 }
 
 fn run(record_all: Option<u64>) -> RunOut {
+    run_with(record_all, Config::default(), persistence())
+}
+
+fn run_with(record_all: Option<u64>, cfg: Config, pers: PairPersistenceTable) -> RunOut {
     let wf = write_watchlist();
     let wl = load_watchlist(wf.path()).unwrap();
-    let cfg = Config::default();
-    let mut pl = Pipeline::new(&cfg, &wl, None, TaxCache::default(), persistence(), Some(2000.0));
+    let mut pl = Pipeline::new(&cfg, &wl, None, TaxCache::default(), pers, Some(2000.0));
     if let Some(cap) = record_all {
         pl.set_record_all(cap);
     }
@@ -291,4 +300,63 @@ fn record_all_leaves_no_dedup_memory_behind() {
         assert_eq!(s["would_block"], json!(["PAIR_PERSISTENCE_LOW"]), "log {idx}: {s}");
         assert!(s["estimate"].is_object());
     }
+}
+
+#[test]
+fn eff_excess_drop_is_named_min_effective_excess_in_would_block_only() {
+    let off = run(None);
+    let on = run(Some(500));
+    // log index 11 = second sync of pair 4 (corpus position)
+    let (i, a) = off.signals.iter().find(|(_, s)| s["estimate"].is_object() && outcome(s) == "order" && s["order"].is_null()).expect("eff-excess dropped signal in off mode");
+    assert_eq!(outcome(a), "order");
+    let (_, b) = on.signals.iter().find(|(j, _)| j == i).unwrap();
+    assert_eq!(outcome(b), "order", "gate_outcome must stay exactly `order`");
+    assert!(b["order"].is_null(), "no order field for a dropped signal");
+    assert_eq!(b["would_block"], json!(["MIN_EFFECTIVE_EXCESS"]));
+    assert!(!b["would_block"].to_string().contains("\"order\""));
+}
+
+fn est_of(r: &RunOut, idx: u64) -> Value {
+    r.signals.iter().find(|(i, _)| *i == idx).unwrap_or_else(|| panic!("no signal at {idx}")).1["estimate"].clone()
+}
+
+fn strip_order(mut e: Value) -> Value {
+    // the normal path attaches order-derived keys only when an order was built
+    if let Some(o) = e.as_object_mut() {
+        o.retain(|k, _| !k.contains("order"));
+    }
+    e
+}
+
+#[test]
+fn extra_estimate_equals_normal_path_estimate_persistence() {
+    // record-all with persistence blocking vs normal path with persistence disabled
+    let on = run(Some(500));
+    let mut cfg = Config::default();
+    cfg.max_pair_close_le1_frac = 1.0; // disables the LE1 persistence rule
+    let normal = run_with(None, cfg, PairPersistenceTable::default());
+    let extra = est_of(&on, 4);
+    let norm = est_of(&normal, 4);
+    assert!(extra.is_object() && norm.is_object());
+    let (obj_e, obj_n) = (extra.as_object().unwrap(), norm.as_object().unwrap());
+    assert!(obj_e.len() >= 3, "estimate must be a real estimate: {extra}");
+    // every field the extra path produced is identical in the normal path (hex floats included)
+    for (k, v) in obj_e {
+        assert_eq!(Some(v), obj_n.get(k), "field {k} differs: extra={extra} normal={norm}");
+    }
+    for k in ["amount_in", "expected_gross_profit", "expected_net_profit_usd", "direction"] {
+        assert!(obj_e.contains_key(k), "missing {k}");
+    }
+}
+
+#[test]
+fn extra_estimate_equals_normal_path_estimate_hooked() {
+    let on = run(Some(500));
+    let mut cfg = Config::default();
+    cfg.skip_hooked_signals = false;
+    let normal = run_with(None, cfg, persistence());
+    let extra = est_of(&on, 6);
+    let norm = est_of(&normal, 6);
+    assert!(extra.is_object() && norm.is_object(), "extra={extra} normal={norm}");
+    assert_eq!(strip_order(extra), strip_order(norm));
 }

@@ -1609,9 +1609,13 @@ impl<'w> Pipeline<'w> {
         let mut hook_unmodeled = false;
         let mut unpriced = false;
         macro_rules! gate {
-            ($name:expr, $est:expr) => {{
+            ($name:expr, $est:expr) => {
+                gate!($name, $est, None::<String>)
+            };
+            ($name:expr, $est:expr, $wbname:expr) => {{
                 let name: String = $name;
                 let est: Option<serde_json::Value> = $est;
+                let wbname: String = ($wbname as Option<String>).unwrap_or_else(|| name.clone());
                 if !ra {
                     return Some(ReplaySignal::new(sig, name, est, None));
                 }
@@ -1619,8 +1623,8 @@ impl<'w> Pipeline<'w> {
                     first = Some(name.clone());
                     first_est = est;
                 }
-                if !wb.contains(&name) {
-                    wb.push(name);
+                if !wb.contains(&wbname) {
+                    wb.push(wbname);
                 }
             }};
         }
@@ -2021,7 +2025,11 @@ impl<'w> Pipeline<'w> {
         let eff_excess = sig.gap_bps - eff_hurdle;
         if self.cfg.min_effective_excess_bps > 0.0 && eff_excess < self.cfg.min_effective_excess_bps {
             let est_val = serialize_estimate_result(Some(&res), None);
-            gate!("order".to_string(), Some(est_val));
+            gate!(
+                "order".to_string(),
+                Some(est_val),
+                Some("MIN_EFFECTIVE_EXCESS".to_string())
+            );
         }
 
         // record-all: blocked earlier, never build an order / touch the dedup memo.
