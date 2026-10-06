@@ -6,6 +6,7 @@
 //! - `rh_signer`: Restricted zeroizing ECDSA signer with exact calldata validation
 //! - `rh_sender`: Pre-warmed TLS sender with unforgeable gate permit enforcement (refuse by default)
 
+pub mod path_safety;
 pub mod submitter;
 pub mod types;
 

@@ -110,11 +110,11 @@ fn test_harness_full_chain_smoke() {
     let mut stream = None;
     let start_wait = Instant::now();
     while start_wait.elapsed() < Duration::from_secs(5) {
-        if sock_path.exists() {
-            if let Ok(s) = UnixStream::connect(&sock_path) {
-                stream = Some(s);
-                break;
-            }
+        if sock_path.exists()
+            && let Ok(s) = UnixStream::connect(&sock_path)
+        {
+            stream = Some(s);
+            break;
         }
         std::thread::sleep(Duration::from_millis(20));
     }

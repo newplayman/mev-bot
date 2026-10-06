@@ -302,6 +302,21 @@ impl Gate {
             return Err(self.record_refusal(order, RefusalReason::Halted));
         }
 
+        // Recommended check: Gate refuses when executor address is empty or zero
+        let trimmed_exec = self.config.executor.trim();
+        let is_executor_empty_or_zero = trimmed_exec.is_empty()
+            || trimmed_exec == "0x0"
+            || (trimmed_exec.starts_with("0x") && !trimmed_exec[2..].is_empty() && trimmed_exec[2..].chars().all(|c| c == '0'))
+            || trimmed_exec.chars().all(|c| c == '0');
+        if is_executor_empty_or_zero {
+            return Err(self.record_refusal(order, RefusalReason::InvalidExecutor));
+        }
+
+        // H3 check: reject non-finite now (NaN/±inf) via !is_finite() and negative now before any comparison
+        if !order.now_unix.is_finite() || order.now_unix < 0.0 {
+            return Err(self.record_refusal(order, RefusalReason::WallTimeDrift));
+        }
+
         // M2 check: wall time drift (|Δnow| <= 2.0 s)
         if order.now_unix > 0.0 {
             let gate_now_sec = (self.clock.wall_now_ms() as f64) / 1000.0;

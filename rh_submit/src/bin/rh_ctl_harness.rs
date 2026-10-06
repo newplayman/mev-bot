@@ -17,8 +17,6 @@ use rh_ctl::kill_file::KillFileChecker;
 use rh_ctl::server::{verify_parent_dir, ControlPlaneServer, ServerConfig};
 use rh_ctl::tracker::OutcomeTracker;
 use rh_ctl::types::{OutcomeResult, TokenDelta};
-use rh_sender::types::Mode as SenderMode;
-use rh_sender::{Sender, SenderConfig};
 use rh_signer::key::load_key_file;
 use rh_signer::signer::ExecutorSigner;
 use rh_submit::{SubmitInput, SubmitMode, Submitter};
@@ -333,6 +331,17 @@ fn main() {
         }
     };
 
+    // H1 Check: refuse at startup ANY path under /home/ubuntu/rh before touching filesystem
+    if let Err(e) = rh_submit::path_safety::verify_paths_safe(
+        &cli.ctl_sock,
+        &cli.state_dir,
+        &cli.kill_file,
+        cli.synthetic_orders.as_deref(),
+    ) {
+        eprintln!("rh-ctl-harness fatal: {}", e);
+        std::process::exit(1);
+    }
+
     // 1. Verify parent directory permissions (0700 & current uid)
     if let Err(e) = verify_parent_dir(&cli.ctl_sock) {
         eprintln!(
@@ -445,18 +454,8 @@ fn main() {
         }
     };
 
-    // 8. Create Sender in Refuse mode (never connects to real sequencer)
-    let sender_config = SenderConfig {
-        mode: SenderMode::Refuse,
-        ..SenderConfig::default()
-    };
-    let sender = match Sender::new(sender_config, None) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("rh-ctl-harness fatal: create Sender failed: {}", e);
-            std::process::exit(1);
-        }
-    };
+    // 8. In Refuse/Shadow mode, no Sender is created (Safety H2: never connects to real sequencer)
+    let sender: Option<rh_sender::Sender> = None;
 
     // 9. Build Submitter in Refuse mode (compile-time guaranteed no live broadcast)
     let mut submitter = match Submitter::new(

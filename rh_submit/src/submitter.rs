@@ -36,11 +36,13 @@ fn compute_tx_hash(raw_bytes: &[u8]) -> String {
 pub struct Submitter {
     gate: Arc<Gate>,
     signer: Arc<ExecutorSigner>,
-    sender: Sender,
+    sender: Option<Sender>,
     block_clock: DynBlockClock,
     live_keys: Option<LiveKeys>,
     cli_confirmed: bool,
     mode: SubmitMode,
+    #[cfg(any(test, feature = "test-mock"))]
+    tamper_tx_hash: bool,
 }
 
 impl Submitter {
@@ -51,16 +53,18 @@ impl Submitter {
     ///   1. `rh_sender::TEST_BYPASSES_COMPILED` is strictly `false`.
     ///   2. `live_keys` is provided.
     ///   3. `cli_confirmed` is true.
-    ///   4. sender mode matches Live.
+    ///   4. sender is present and its mode matches Live.
+    /// - In Refuse or Shadow mode, sender can be omitted (None) to avoid opening network sockets.
     pub fn new(
         gate: Arc<Gate>,
         signer: Arc<ExecutorSigner>,
-        sender: Sender,
+        sender: impl Into<Option<Sender>>,
         block_clock: DynBlockClock,
         live_keys: Option<LiveKeys>,
         cli_confirmed: bool,
         mode: SubmitMode,
     ) -> Result<Self, SubmitError> {
+        let sender = sender.into();
         if mode == SubmitMode::Live {
             if rh_sender::TEST_BYPASSES_COMPILED {
                 return Err(SubmitError::TestBypassesCompiled);
@@ -75,7 +79,10 @@ impl Submitter {
                     "Live mode requires cli_confirmed=true".to_string(),
                 ));
             }
-            if sender.mode() != SenderMode::Live {
+            let s = sender.as_ref().ok_or_else(|| {
+                SubmitError::InvalidInput("Live mode requires valid Sender instance".to_string())
+            })?;
+            if s.mode() != SenderMode::Live {
                 return Err(SubmitError::InvalidInput(
                     "Sender mode must be configured as Live for Live submitter".to_string(),
                 ));
@@ -90,6 +97,8 @@ impl Submitter {
             live_keys,
             cli_confirmed,
             mode,
+            #[cfg(any(test, feature = "test-mock"))]
+            tamper_tx_hash: false,
         })
     }
 
@@ -99,7 +108,7 @@ impl Submitter {
     pub fn new_test_mock(
         gate: Arc<Gate>,
         signer: Arc<ExecutorSigner>,
-        sender: Sender,
+        sender: impl Into<Option<Sender>>,
         block_clock: DynBlockClock,
         live_keys: Option<LiveKeys>,
         cli_confirmed: bool,
@@ -108,12 +117,19 @@ impl Submitter {
         Self {
             gate,
             signer,
-            sender,
+            sender: sender.into(),
             block_clock,
             live_keys,
             cli_confirmed,
             mode,
+            tamper_tx_hash: false,
         }
+    }
+
+    /// Set tamper tx_hash hook for negative tests.
+    #[cfg(any(test, feature = "test-mock"))]
+    pub fn set_tamper_tx_hash_for_test(&mut self, tamper: bool) {
+        self.tamper_tx_hash = tamper;
     }
 
     /// Current operational mode of the submit chain.
@@ -126,24 +142,24 @@ impl Submitter {
         &self.gate
     }
 
-    /// Access to underlying sender.
-    pub fn sender(&self) -> &Sender {
-        &self.sender
+    /// Access to underlying sender, if present.
+    pub fn sender(&self) -> Option<&Sender> {
+        self.sender.as_ref()
     }
 
-    /// Mutable access to underlying sender.
-    pub fn sender_mut(&mut self) -> &mut Sender {
-        &mut self.sender
+    /// Mutable access to underlying sender, if present.
+    pub fn sender_mut(&mut self) -> Option<&mut Sender> {
+        self.sender.as_mut()
     }
 
     /// Checks if either gate or sender is halted.
     pub fn is_halted(&self) -> bool {
-        self.gate.is_halted() || self.sender.is_halted()
+        self.gate.is_halted() || self.sender.as_ref().map(|s| s.is_halted()).unwrap_or(false)
     }
 
     /// Retrieves last built request bytes from sender buffer.
     pub fn last_built_request_bytes(&self) -> Vec<u8> {
-        self.sender.last_built_request_bytes()
+        self.sender.as_ref().map(|s| s.last_built_request_bytes()).unwrap_or_default()
     }
 
     /// Recovers open/in-flight orders from the gate's presend journal upon crash restart.
@@ -173,9 +189,18 @@ impl Submitter {
             ));
         }
 
-        // M2 Cross-check: check wall time drift against gate's own clock (|Δnow| <= 2s)
+        // H3 & M2 Cross-check: check wall time drift against gate's own clock (|Δnow| <= 2s)
+        // Strictly reject non-finite now (NaN/±inf) and non-positive now via !is_finite() before any comparison
+        if !input.now_unix.is_finite() || input.now_unix <= 0.0 {
+            return Err(SubmitError::GateRefused(Refusal {
+                order_id: input.order_id(),
+                reason: RefusalReason::WallTimeDrift,
+                quote_block: input.quote_block(),
+                head_block: input.l2_head_block,
+            }));
+        }
         let gate_now_sec = (self.gate.wall_now_ms() as f64) / 1000.0;
-        if (input.now_unix - gate_now_sec).abs() > 2.0 || input.now_unix <= 0.0 {
+        if (input.now_unix - gate_now_sec).abs() > 2.0 {
             return Err(SubmitError::GateRefused(Refusal {
                 order_id: input.order_id(),
                 reason: RefusalReason::WallTimeDrift,
@@ -283,6 +308,13 @@ impl Submitter {
         };
         let sign_ns = t_sign.elapsed().as_nanos() as u64;
 
+        #[cfg(any(test, feature = "test-mock"))]
+        let mut signed = signed;
+        #[cfg(any(test, feature = "test-mock"))]
+        if self.tamper_tx_hash {
+            signed.tx_hash = "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string();
+        }
+
         // Recommended check: verify keccak(raw) == tx_hash before writing
         let computed_tx_hash = compute_tx_hash(&signed.raw);
         if computed_tx_hash != signed.tx_hash {
@@ -319,8 +351,12 @@ impl Submitter {
             timestamp_max: None,
         };
 
+        let sender = self.sender.as_mut().ok_or_else(|| {
+            SubmitError::InvalidInput("Sender is required to broadcast transaction".to_string())
+        })?;
+
         let t_send = Instant::now();
-        let send_res = self.sender.send_raw(
+        let send_res = sender.send_raw(
             &raw_tx,
             self.live_keys.as_ref(),
             &permit,
@@ -328,7 +364,7 @@ impl Submitter {
         );
         let send_raw_ns = t_send.elapsed().as_nanos() as u64;
 
-        let request_bytes = self.sender.last_built_request_bytes();
+        let request_bytes = sender.last_built_request_bytes();
 
         let send_outcome = match send_res {
             Ok(outcome) => outcome,
