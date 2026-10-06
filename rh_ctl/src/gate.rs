@@ -1058,6 +1058,19 @@ impl Gate {
     // ========================================================================
 
     pub fn grant_lease(&self, grant: &GrantLease) -> Result<LeaseAck, CtlError> {
+        // R2: a halted gate (startup reconciliation inconsistency, NONCE_AHEAD_OF_CHAIN, any halt) never
+        // grants a lease; it waits for a human. Reconciliation always runs before the control plane
+        // accepts a bridge, so a lease can only ever follow a clean reconciliation.
+        if self.halted.load(Ordering::Acquire) {
+            let reason = self.halt_reason().unwrap_or_else(|| "HALTED".to_string());
+            let ts_ms = self.clock.wall_now_ms();
+            self.events.log(
+                ts_ms,
+                "lease_grant_refused",
+                &serde_json::json!({ "lease_id": grant.lease_id, "reason": format!("gate halted: {}", reason) }),
+            );
+            return Err(CtlError::AlreadyHalted(reason));
+        }
         // 11b: the lease slot holds at most 64 bytes of lease_id. A longer id used to be silently
         // truncated, so revoke / heartbeat (which carry the full id) could never match it.
         // Refuse the grant with a distinct reason; no lease state changes.

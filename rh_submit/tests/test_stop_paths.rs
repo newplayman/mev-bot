@@ -1845,3 +1845,52 @@ fn test_stop_path_10d_signal_after_commit_settles_order_and_halts() {
         assert_eq!(journal.recover_open_orders().unwrap().len(), 0, "{name}: outcome journaled, nothing open");
     }
 }
+
+// ============================================================================
+// 10e (R2): restart after SIGKILL with an unbroadcast intent in the journal reconciles BEFORE any lease
+// can be granted: hello.armed=false and a bridge grant_lease is refused (no lease_ack for it).
+// ============================================================================
+#[test]
+fn test_stop_path_10e_restart_with_unbroadcast_intent_refuses_lease_grant() {
+    let env = TestEnv::new();
+    let orders = env.prepare_synthetic_order();
+    let orders_s = orders.to_str().unwrap().to_string();
+    let (mut child, _g, mut stream, mut reader, hello) = spawn_and_read_hello(
+        &env,
+        &["--synthetic-orders", &orders_s],
+        &[("RH_TEST_PAUSE_AFTER_INTENT_BEFORE_SEND", "1")],
+        true,
+    );
+    grant_and_heartbeat(&mut stream, &mut reader, "lease-10e-a", hello["local_nonce"].as_u64().unwrap_or(0));
+    wait_stderr_marker(&mut child, "RH_TEST: INTENT_DURABLE_BEFORE_SEND", Duration::from_secs(10));
+    unsafe { libc::kill(child.id() as i32, libc::SIGKILL) };
+    let _ = child.wait();
+    drop(stream);
+    drop(reader);
+    let _ = std::fs::remove_file(&env.sock_path);
+
+    let (mut child2, _g2, mut stream2, mut reader2, hello2) = spawn_and_read_hello(&env, &[], &[], false);
+    assert_eq!(hello2["open_orders"].as_array().map(|a| a.len()), Some(1), "unbroadcast intent is reported open");
+    assert_eq!(hello2["armed"], false, "R2: halted after reconciliation");
+    send_json(
+        &mut stream2,
+        &json!({
+            "type": "grant_lease", "seq": 1, "ts_ms": now_ms(), "lease_id": "lease-10e-b",
+            "max_orders": 3, "max_spend_wei": 10_000_000_000_000_000u128,
+            "max_gas_wei_per_order": 100_000_000_000_000u128, "ttl_s": 60,
+            "nonce_expected": hello2["local_nonce"].as_u64().unwrap_or(0)
+        }),
+    );
+    let msgs = read_window(&mut reader2, Duration::from_secs(2));
+    let granted: Vec<&Value> = msgs
+        .iter()
+        .filter(|m| m["type"] == "lease_ack" && m["lease_id"] == "lease-10e-b")
+        .collect();
+    assert!(
+        granted.is_empty(),
+        "a halted (unreconciled) gate must not grant a lease; saw {:?}",
+        types_of(&msgs)
+    );
+    let _ = child2.kill();
+    let _ = child2.wait();
+}

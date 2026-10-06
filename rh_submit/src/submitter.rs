@@ -530,10 +530,15 @@ impl Submitter {
                 // (report_outcome -> append_outcome -> fdatasync). It is acceptable because the gate
                 // halts right after, so no further order latency matters; it must NOT be copied to the
                 // success path (success outcomes go through the aux worker, D5).
-                // Post-commit send failure: report outcome not_included and halt; never reuse the nonce
+                // Post-commit send failure: halt and never reuse the nonce. A failed send_raw does NOT prove
+                // the tx never reached the sequencer (the write may have succeeded and only the response
+                // been lost), so the outcome is `expired_unknown` (worst case stays booked), never
+                // `not_included`, which downstream (Python receipt_ledger.settle_not_included) reads as
+                // "known never mined" and books 0 gas. Only receipt / nonce-slot evidence may prove
+                // non-inclusion (P4d review item 5, R2).
                 let _ = self.gate.report_outcome(
                     &order_id,
-                    OutcomeResult::NotIncluded,
+                    OutcomeResult::ExpiredUnknown,
                     worst_case_wei,
                     None,
                     None,
