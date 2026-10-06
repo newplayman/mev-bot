@@ -82,6 +82,19 @@ pub struct LiveRpc {
     pub metrics: LiveRpcMetrics,
 }
 
+impl std::fmt::Debug for LiveRpc {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LiveRpc")
+            .field("config", &self.config)
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("path", &self.path)
+            .field("id_counter", &self.id_counter)
+            .field("metrics", &self.metrics)
+            .finish()
+    }
+}
+
 impl LiveRpc {
     pub fn new(config: LiveRpcConfig) -> Result<Self, RpcError> {
         let parsed = Url::parse(&config.url)
