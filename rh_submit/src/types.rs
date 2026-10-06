@@ -49,10 +49,18 @@ pub struct SubmitInput {
 impl SubmitInput {
     /// Parses SubmitInput from the golden `inputs` JSON structure.
     pub fn from_json(val: &serde_json::Value) -> Result<Self, SubmitError> {
-        let order = val
+        let mut order = val
             .get("order")
             .cloned()
             .ok_or_else(|| SubmitError::InvalidInput("missing 'order'".into()))?;
+
+        if order.get("order_id").is_none()
+            && order.get("id").is_none()
+            && let Some(id_val) = val.get("order_id").or_else(|| val.get("id"))
+            && let Some(obj) = order.as_object_mut()
+        {
+            obj.insert("order_id".to_string(), id_val.clone());
+        }
 
         let l2_head_block = val
             .get("l2_head_block")
@@ -143,13 +151,21 @@ impl SubmitInput {
     }
 
     /// Extracts or computes order identifier.
+    /// Invariant: Never derived from nonce.
     pub fn order_id(&self) -> String {
         self.order
             .get("order_id")
             .or_else(|| self.order.get("id"))
             .and_then(|v| v.as_str())
             .map(|s| s.to_string())
-            .unwrap_or_else(|| format!("ord_{}", self.nonce))
+            .unwrap_or_else(|| "syn_0".to_string())
+    }
+
+    /// Sets or overrides order identifier.
+    pub fn set_order_id(&mut self, id: impl Into<String>) {
+        if let Some(obj) = self.order.as_object_mut() {
+            obj.insert("order_id".to_string(), serde_json::Value::String(id.into()));
+        }
     }
 
     /// Extracts quote block number.

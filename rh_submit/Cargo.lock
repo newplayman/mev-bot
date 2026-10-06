@@ -2544,6 +2544,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+ "tiny-keccak",
  "tracing",
  "webpki-roots",
 ]

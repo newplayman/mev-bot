@@ -14,14 +14,16 @@ if [ "${BUILD_EXIT}" -ne 0 ]; then
     exit 1
 fi
 
+TARGET_DIR="${CARGO_TARGET_DIR:-target}"
+
 TARGET_FILES=()
-if [ -f "target/release/rh-ctl-harness" ]; then
-    TARGET_FILES+=("target/release/rh-ctl-harness")
+if [ -f "${TARGET_DIR}/release/rh-ctl-harness" ]; then
+    TARGET_FILES+=("${TARGET_DIR}/release/rh-ctl-harness")
 fi
-if [ -f "target/release/librh_submit.rlib" ]; then
-    TARGET_FILES+=("target/release/librh_submit.rlib")
+if [ -f "${TARGET_DIR}/release/librh_submit.rlib" ]; then
+    TARGET_FILES+=("${TARGET_DIR}/release/librh_submit.rlib")
 fi
-for rlib in target/release/deps/librh_submit-*.rlib; do
+for rlib in "${TARGET_DIR}"/release/deps/librh_submit-*.rlib; do
     if [ -f "${rlib}" ]; then
         TARGET_FILES+=("${rlib}")
     fi

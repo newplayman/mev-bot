@@ -282,7 +282,7 @@ fn test_halted_latch_prevents_subsequent_sends() {
     assert!(!latch.is_halted());
 
     // Trip the latch
-    latch.trip();
+    latch.trip("manual test trip");
     assert!(sender.is_halted());
 
     let tx = sample_signed_tx("ord_halted", 14);

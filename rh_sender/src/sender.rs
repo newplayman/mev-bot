@@ -210,6 +210,10 @@ impl Sender {
         self.halted.is_halted()
     }
 
+    pub fn halt_reason(&self) -> Option<String> {
+        self.halted.reason()
+    }
+
     pub fn halted_latch(&self) -> HaltedLatch {
         self.halted.clone()
     }
@@ -266,7 +270,8 @@ impl Sender {
     ) -> Result<SendOutcome, SendError> {
         // 1. Check halted latch
         if self.halted.is_halted() {
-            return Err(SendError::Halted("sender is halted due to previous failure".to_string()));
+            let reason = self.halted.reason().unwrap_or_else(|| "previous failure".to_string());
+            return Err(SendError::Halted(format!("sender is halted: {}", reason)));
         }
 
         // 2. Unforgeable permit validation:
@@ -415,7 +420,7 @@ impl Sender {
             Ok(n) => n,
             Err(e) => {
                 conn.mark_broken();
-                self.halted.trip();
+                self.halted.trip(&format!("write failure: {}", e));
                 return Err(SendError::Transport(e.to_string()));
             }
         };
@@ -457,8 +462,8 @@ fn run_reader_loop(
                 let conn_arc = connections[item.connection_idx].clone();
                 let mut conn_guard = match conn_arc.lock() {
                     Ok(c) => c,
-                    Err(_) => {
-                        halted.trip();
+                    Err(e) => {
+                        halted.trip(&format!("lock poisoned: {}", e));
                         continue;
                     }
                 };
@@ -466,7 +471,7 @@ fn run_reader_loop(
                 let conn = match conn_guard.as_mut() {
                     Some(c) => c,
                     None => {
-                        halted.trip();
+                        halted.trip(&format!("missing connection: slot {} empty", item.connection_idx));
                         continue;
                     }
                 };
@@ -475,13 +480,18 @@ fn run_reader_loop(
                     Ok((status, body)) => {
                         let classification = crate::classify::classify_response(status, &body, &item.tx_hash);
                         if classification.should_halt() {
-                            halted.trip();
+                            let snippet: String = body.chars().take(200).collect();
+                            halted.trip(&format!(
+                                "classification {}: {}",
+                                classification.as_str(),
+                                snippet
+                            ));
                         }
                     }
-                    Err(_) => {
+                    Err(e) => {
                         conn.mark_broken();
                         // Transport read error on in-flight transaction halts sender
-                        halted.trip();
+                        halted.trip(&format!("read failure: {}", e));
                     }
                 }
             }

@@ -29,7 +29,7 @@ use rh_signer::key::load_key_file;
 use rh_signer::signer::ExecutorSigner;
 #[cfg(feature = "test-mock")]
 use rh_submit::mock_rpc::{MockReadRpcServer, MockReceiptRecord};
-use rh_submit::{SubmitInput, SubmitMode, Submitter};
+use rh_submit::{SubmitError, SubmitInput, SubmitMode, Submitter};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs::File;
@@ -80,6 +80,8 @@ struct HarnessCli {
     mock_rpc_addr: SocketAddr,
     rate_per_min: Option<u64>,
     exit_after_orders: bool,
+    #[cfg(feature = "test-mock")]
+    mock_seq_wrong_hash: bool,
 }
 
 fn print_usage_and_exit(code: i32) -> ! {
@@ -118,6 +120,8 @@ fn parse_cli() -> Result<HarnessCli, String> {
     let mut mock_rpc_addr = DEFAULT_MOCK_RPC_ADDR.parse::<SocketAddr>().unwrap();
     let mut rate_per_min = None;
     let mut exit_after_orders = false;
+    #[cfg(feature = "test-mock")]
+    let mut mock_seq_wrong_hash = false;
 
     let mut i = 1;
     while i < args.len() {
@@ -267,6 +271,10 @@ fn parse_cli() -> Result<HarnessCli, String> {
             "--exit-after-orders" => {
                 exit_after_orders = true;
             }
+            #[cfg(feature = "test-mock")]
+            "--mock-seq-wrong-hash" => {
+                mock_seq_wrong_hash = true;
+            }
             unknown => {
                 return Err(format!("unrecognized option '{}'", unknown));
             }
@@ -291,6 +299,8 @@ fn parse_cli() -> Result<HarnessCli, String> {
         mock_rpc_addr,
         rate_per_min,
         exit_after_orders,
+        #[cfg(feature = "test-mock")]
+        mock_seq_wrong_hash,
     })
 }
 
@@ -364,7 +374,12 @@ fn create_test_golden_signer() -> Result<ExecutorSigner, String> {
     .map_err(|e| format!("create ExecutorSigner: {:?}", e))
 }
 
-fn load_synthetic_orders(file_path: &Path) -> Result<Vec<SubmitInput>, String> {
+struct SyntheticOrder {
+    input: SubmitInput,
+    golden_id: String,
+}
+
+fn load_synthetic_orders(file_path: &Path) -> Result<Vec<SyntheticOrder>, String> {
     let file = File::open(file_path).map_err(|e| format!("open synthetic orders file: {}", e))?;
     let reader = BufReader::new(file);
     let mut orders = Vec::new();
@@ -380,9 +395,35 @@ fn load_synthetic_orders(file_path: &Path) -> Result<Vec<SubmitInput>, String> {
             .map_err(|e| format!("parse JSON on line {}: {}", line_no + 1, e))?;
 
         let inputs_val = record.get("inputs").unwrap_or(&record);
-        let input = SubmitInput::from_json(inputs_val)
+        let mut input = SubmitInput::from_json(inputs_val)
             .map_err(|e| format!("parse SubmitInput on line {}: {}", line_no + 1, e))?;
-        orders.push(input);
+
+        let line_order_id = record
+            .get("order_id")
+            .or_else(|| record.get("id"))
+            .or_else(|| inputs_val.get("order_id"))
+            .or_else(|| inputs_val.get("id"))
+            .or_else(|| {
+                input.order.get("order_id").or_else(|| input.order.get("id"))
+            })
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| format!("syn_{}", line_no));
+
+        let golden_id = record
+            .get("case_id")
+            .or_else(|| record.get("order_id"))
+            .or_else(|| record.get("id"))
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| line_order_id.clone());
+
+        input.set_order_id(&line_order_id);
+
+        orders.push(SyntheticOrder {
+            input,
+            golden_id,
+        });
     }
 
     Ok(orders)
@@ -481,12 +522,12 @@ fn main() {
 
     let initial_nonce = synthetic_orders
         .as_ref()
-        .and_then(|o| o.first().map(|first| first.nonce))
+        .and_then(|o| o.first().map(|first| first.input.nonce))
         .unwrap_or(0);
 
     let initial_head = synthetic_orders
         .as_ref()
-        .and_then(|o| o.first().map(|first| first.l2_head_block))
+        .and_then(|o| o.first().map(|first| first.input.l2_head_block))
         .unwrap_or(100);
     let block_clock = Arc::new(MockBlockClock::new(initial_head));
 
@@ -548,6 +589,12 @@ fn main() {
                 "localhost".to_string(),
             ]);
             let seq_addr = mock_seq.addr();
+
+            if cli.mock_seq_wrong_hash {
+                mock_seq.register_wildcard_tx_hash(
+                    "0xbad0bad0bad0bad0bad0bad0bad0bad0bad0bad0bad0bad0bad0bad0bad0bad0",
+                );
+            }
 
             // Safety H2: runtime assertion that sequencer endpoint is loopback
             assert!(
@@ -660,6 +707,26 @@ fn main() {
         r_clone.store(false, Ordering::SeqCst);
     });
 
+    // Lightweight watcher thread (poll every 50 ms) that halts gate as soon as sender latch trips, even while idle
+    if let Some(sender_ref) = submitter.sender() {
+        let latch = sender_ref.halted_latch();
+        let gate_clone = gate.clone();
+        let running_clone = running.clone();
+        std::thread::Builder::new()
+            .name("sender-halt-watcher".to_string())
+            .spawn(move || {
+                while running_clone.load(Ordering::Relaxed) {
+                    if latch.is_halted() && !gate_clone.is_halted() {
+                        let reason = latch.reason().unwrap_or_else(|| "unknown".to_string());
+                        gate_clone.halt(&format!("SENDER_HALTED: {}", reason));
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+            })
+            .expect("spawn sender-halt-watcher");
+    }
+
     // 12. Main event loop: if synthetic orders provided, execute full pipeline
     if let Some(orders) = synthetic_orders {
         let order_delay = match cli.rate_per_min {
@@ -668,7 +735,11 @@ fn main() {
         };
 
         #[allow(unused_mut)]
-        for (idx, mut order_input) in orders.into_iter().enumerate() {
+        for (idx, syn_order) in orders.into_iter().enumerate() {
+            let mut order_input = syn_order.input;
+            #[allow(unused_variables)]
+            let golden_id = syn_order.golden_id;
+
             if !running.load(Ordering::Relaxed) {
                 break;
             }
@@ -723,8 +794,10 @@ fn main() {
                 order_input.restamp(cur_now, cur_head, expected_nonce);
 
                 println!(
-                    "rh-ctl-harness synthetic order re-stamped: order_id={} now_unix={:.3} (was {:.3}) head={} (was {}) nonce={} (was {})",
+                    "rh-ctl-harness synthetic order re-stamped: idx={} order_id={} golden_id={} now_unix={:.3} (was {:.3}) head={} (was {}) nonce={} (was {})",
+                    idx,
                     order_input.order_id(),
+                    golden_id,
                     cur_now,
                     old_now,
                     cur_head,
@@ -758,9 +831,9 @@ fn main() {
                         order_input.order_id(),
                         err
                     );
-                    if gate.is_halted() {
+                    if matches!(err, SubmitError::Halted(_)) || gate.is_halted() {
                         eprintln!(
-                            "rh-ctl-harness fail-closed halt: gate tripped during submit_order"
+                            "rh-ctl-harness fail-closed halt: submitter or gate halted during submit_order"
                         );
                         server.shutdown();
                         std::process::exit(1);

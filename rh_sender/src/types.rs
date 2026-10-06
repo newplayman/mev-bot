@@ -1,7 +1,8 @@
 //! Types and data structures for rh_sender.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 /// Indicates whether test-only bypass constructors are compiled into the binary.
 /// In normal release/production builds, this is strictly `false`.
@@ -198,24 +199,62 @@ impl ReceiptOutcome {
     }
 }
 
-/// Atomic latch for halt state across threads.
-#[derive(Debug, Clone, Default)]
+/// Atomic latch for halt state across threads with monotonic timestamp and reason.
+#[derive(Debug, Clone)]
 pub struct HaltedLatch {
-    inner: Arc<AtomicBool>,
+    inner: Arc<HaltedLatchInner>,
+}
+
+#[derive(Debug)]
+struct HaltedLatchInner {
+    halted: AtomicBool,
+    state: Mutex<Option<(String, Instant)>>,
 }
 
 impl HaltedLatch {
     pub fn new() -> Self {
         Self {
-            inner: Arc::new(AtomicBool::new(false)),
+            inner: Arc::new(HaltedLatchInner {
+                halted: AtomicBool::new(false),
+                state: Mutex::new(None),
+            }),
         }
     }
 
     pub fn is_halted(&self) -> bool {
-        self.inner.load(Ordering::SeqCst)
+        self.inner.halted.load(Ordering::SeqCst)
     }
 
-    pub fn trip(&self) {
-        self.inner.store(true, Ordering::SeqCst);
+    pub fn trip(&self, reason: &str) {
+        let mut guard = match self.inner.state.lock() {
+            Ok(g) => g,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if guard.is_none() {
+            *guard = Some((reason.to_string(), Instant::now()));
+        }
+        self.inner.halted.store(true, Ordering::SeqCst);
+    }
+
+    pub fn reason(&self) -> Option<String> {
+        let guard = match self.inner.state.lock() {
+            Ok(g) => g,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        guard.as_ref().map(|(r, _)| r.clone())
+    }
+
+    pub fn trip_timestamp(&self) -> Option<Instant> {
+        let guard = match self.inner.state.lock() {
+            Ok(g) => g,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        guard.as_ref().map(|(_, t)| *t)
+    }
+}
+
+impl Default for HaltedLatch {
+    fn default() -> Self {
+        Self::new()
     }
 }

@@ -181,8 +181,22 @@ impl Submitter {
         self.sender.as_mut()
     }
 
-    /// Checks if either gate or sender is halted.
+    /// Propagates sender halt to gate if sender is halted and gate is not.
+    pub fn check_propagate_sender_halt(&self) {
+        if let Some(ref sender) = self.sender
+            && sender.is_halted()
+            && !self.gate.is_halted()
+        {
+            let reason = sender
+                .halt_reason()
+                .unwrap_or_else(|| "unknown".to_string());
+            self.gate.halt(&format!("SENDER_HALTED: {}", reason));
+        }
+    }
+
+    /// Checks if either gate or sender is halted, propagating sender halt to gate.
     pub fn is_halted(&self) -> bool {
+        self.check_propagate_sender_halt();
         self.gate.is_halted() || self.sender.as_ref().map(|s| s.is_halted()).unwrap_or(false)
     }
 
@@ -212,10 +226,15 @@ impl Submitter {
         let t_total_start = Instant::now();
 
         // 0. Pre-flight halted check
+        self.check_propagate_sender_halt();
         if self.is_halted() {
-            return Err(SubmitError::Halted(
-                "Submitter is halted due to previous failure or gate latch".to_string(),
-            ));
+            let reason = self.sender.as_ref().and_then(|s| s.halt_reason());
+            let msg = if let Some(r) = reason {
+                format!("Submitter is halted due to sender halt: {}", r)
+            } else {
+                "Submitter is halted due to previous failure or gate latch".to_string()
+            };
+            return Err(SubmitError::Halted(msg));
         }
 
         // H3 & M2 Cross-check: check wall time drift against gate's own clock (|Δnow| <= 2s)
@@ -407,10 +426,15 @@ impl Submitter {
                     None,
                     Vec::new(),
                 );
-                self.gate.halt(&format!("send_raw failed post-commit: {:?}", e));
+                self.check_propagate_sender_halt();
+                if !self.gate.is_halted() {
+                    self.gate.halt(&format!("send_raw failed post-commit: {:?}", e));
+                }
                 return Err(SubmitError::SendError(e));
             }
         };
+
+        self.check_propagate_sender_halt();
 
         let total_ns = t_total_start.elapsed().as_nanos() as u64;
         let raw_tx_hex = signed.raw_hex();
@@ -445,7 +469,8 @@ impl Submitter {
         receipt_status: Option<u64>,
         token_deltas: Vec<TokenDelta>,
     ) -> Result<Option<OrderOutcome>, SubmitError> {
-        self.gate
+        let res = self
+            .gate
             .report_outcome(
                 order_id,
                 result,
@@ -454,7 +479,9 @@ impl Submitter {
                 receipt_status,
                 token_deltas,
             )
-            .map_err(SubmitError::GateCommitError)
+            .map_err(SubmitError::GateCommitError);
+        self.check_propagate_sender_halt();
+        res
     }
 
     /// Processes outcome ACK from control plane, clearing outcome_ack_pending and unblocking next order.
