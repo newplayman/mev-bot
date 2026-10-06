@@ -370,6 +370,56 @@ pub fn order_to_submit_input(
         obj.insert("quote_block".to_string(), json!(quote_block));
     }
 
+    // 7b. N2 guard observation: derive from local pool state if missing (zero-RPC)
+    if order.get("guard_observed").and_then(|v| v.as_array()).map_or(true, |a| a.is_empty()) {
+        let mut collected = Vec::new();
+        for (pool_key, state_key) in [
+            ("pool_cheap", "pool_state_cheap_pre_quote"),
+            ("pool_expensive", "pool_state_expensive_pre_quote"),
+        ] {
+            let pool_addr = order.get(pool_key).and_then(|v| v.as_str()).unwrap_or("");
+            if let Some(st) = order.get(state_key).and_then(|v| v.as_object()) {
+                let blk = st.get("block_number").and_then(|v| v.as_u64()).unwrap_or(quote_block);
+                let log_idx = st.get("log_index").and_then(|v| v.as_u64()).unwrap_or(0);
+                let venue = st.get("venue").and_then(|v| v.as_str()).unwrap_or("");
+
+                let mut obs = serde_json::Map::new();
+                obs.insert("pool".to_string(), json!(pool_addr));
+                obs.insert("block".to_string(), json!(blk));
+                obs.insert("log_index".to_string(), json!(log_idx));
+
+                if let Some(r0_val) = st.get("reserve0") {
+                    if !r0_val.is_null() {
+                        obs.insert("kind".to_string(), json!(1));
+                        obs.insert("reserve0".to_string(), r0_val.clone());
+                        if let Some(r1_val) = st.get("reserve1") {
+                            obs.insert("reserve1".to_string(), r1_val.clone());
+                        }
+                        collected.push(Value::Object(obs));
+                        continue;
+                    }
+                }
+                if let Some(sq_val) = st.get("sqrt_price_x96") {
+                    if !sq_val.is_null() {
+                        let kind = if venue.contains("v4") { 3 } else { 2 };
+                        obs.insert("kind".to_string(), json!(kind));
+                        obs.insert("value".to_string(), sq_val.clone());
+                        collected.push(Value::Object(obs));
+                        continue;
+                    }
+                }
+            }
+        }
+        if collected.len() == 2 {
+            if let Some(obj) = order.as_object_mut() {
+                obj.insert("guard_observed".to_string(), Value::Array(collected));
+                if obj.get("guard_status").is_none() {
+                    obj.insert("guard_status".to_string(), json!("OK"));
+                }
+            }
+        }
+    }
+
     // 8. plan from max(N, head) at int(now) -> window margins + min_profit_floor (Python `_build_plan` + `_fast_tail`)
     let l2_head_block = std::cmp::max(quote_block, inp.head);
     let now_int = inp.now_wall as i64;

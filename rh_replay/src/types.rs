@@ -914,6 +914,10 @@ pub struct ShadowOrder {
     pub gas_price_wei: u64,
     pub gas_source: String,
     pub gross_profit_usd: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guard_observed: Option<Vec<serde_json::Value>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guard_status: Option<String>,
     pub hurdle_bps: String,
     pub is_hooked_cheap: bool,
     pub is_hooked_expensive: bool,

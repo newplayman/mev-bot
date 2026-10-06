@@ -12,6 +12,7 @@
 //! hex-float strings). Everything after the Pipeline (adapter -> Gate -> sign -> journal -> send -> outcome ->
 //! outcome_ack) is the production code path.
 #![cfg(feature = "test-mock")]
+#![recursion_limit = "256"]
 
 use clap::Parser;
 use rh_ctl::journal::PresendJournal;
@@ -762,3 +763,148 @@ fn test_e2e_d10_refused_in_flight_counter() {
         assert_eq!(content["refused_in_flight"], 1, "{content}");
     });
 }
+
+/// N2: a REAL Pipeline order from rh_replay (carrying pool_state_cheap_pre_quote and
+/// pool_state_expensive_pre_quote, but WITHOUT pre-existing guard_observed / guard_status)
+/// passes through the adapter to a signed tx in mock-live.
+#[test]
+fn test_e2e_mock_live_real_pipeline_order_from_rh_replay() {
+    run_with_watchdog("test_e2e_mock_live_real_pipeline_order_from_rh_replay", Duration::from_secs(15), |_wd| {
+        let mut env = Env::new("mock-live", &[]);
+
+        let pool_cheap = "0x1111111111111111111111111111111111111111";
+        let pool_expensive = "0x2222222222222222222222222222222222222222";
+        let leg_a = "0x00000000000000000000000000000000000000000000000000000000000000020000000000000000000000001111111111111111111111111111111111111111000000000000000000000000000000000000000000000000000000000000001e";
+        let leg_b = "0x2222222222222222222222222222222222222222";
+
+        let order = json!({
+            "arb_executor_v1_calldata": "0x5e24f239",
+            "arb_plan": {
+                "amountIn": "100000000",
+                "direction": 1,
+                "legA": leg_a,
+                "legB": leg_b,
+                "tokenBase": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                "tokenQuote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+            },
+            "arbplan_error": "",
+            "base_fee_wei_source": "eth_gasPrice",
+            "coalesced_count": 0,
+            "detected_at_block": HEAD,
+            "detected_at_utc": hexf(SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs_f64()),
+            "direction": 1,
+            "est_net_profit_usd": hexf(5.0),
+            "eth_price_usd_used": hexf(2705.0),
+            "excess_bps": hexf(25.0),
+            "exec_sim_arb_v4_calldata": "",
+            "exec_sim_arb_v4_target": "",
+            "fee_source_cheap": "onchain",
+            "fee_source_expensive": "onchain",
+            "fee_status": "VERIFIED",
+            "fee_status_cheap": "VERIFIED",
+            "fee_status_expensive": "VERIFIED",
+            "flashloan_amount_wei": "100000000",
+            "flashloan_asset": "USDG",
+            "flashloan_cap_wei": "10000000000",
+            "gap_bps": hexf(30.0),
+            "gas_cost_usd": hexf(0.05),
+            "gas_estimate_units": 474834,
+            "gas_price_wei": GAS_PRICE,
+            "gas_source": "incumbent",
+            "gross_profit_usd": hexf(5.05),
+            "hurdle_bps": hexf(5.0),
+            "is_hooked_cheap": false,
+            "is_hooked_expensive": false,
+            "l1_fee_modeled": false,
+            "l1_fee_usd": "0x0p+0",
+            "lag_at_quote_raw": 0,
+            "lag_at_signal_raw": 0,
+            "lag_blocks_at_quote": 0,
+            "lag_blocks_at_signal": 0,
+            "local_window_age_blocks": 0,
+            "notes": "",
+            "pair_token0": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "pair_token1": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "pool_cheap": pool_cheap,
+            "pool_expensive": pool_expensive,
+            "pool_state_cheap_pre_quote": {
+                "block_number": HEAD,
+                "log_index": 7,
+                "logs_in_block": 1,
+                "pool": pool_cheap,
+                "price": hexf(1.0),
+                "reserve0": "10000000000000000000",
+                "reserve1": "30000000000",
+                "venue": "v2"
+            },
+            "pool_state_expensive_pre_quote": {
+                "block_number": HEAD,
+                "log_index": 7,
+                "logs_in_block": 1,
+                "pool": pool_expensive,
+                "price": hexf(1.0),
+                "sqrt_price_x96": "4000000000000000000000000",
+                "venue": "v3"
+            },
+            "quote_block_number_used": HEAD,
+            "quote_block_ref_mode": "hash",
+            "quote_calldata": "",
+            "quote_mode": "local2",
+            "quote_model_cheap": 1,
+            "quote_model_expensive": 2,
+            "quote_raw_gross_profit_quote_units": "500000",
+            "quote_raw_leg1_out": "100000000",
+            "quote_raw_leg2_out": "100500000",
+            "quote_scheduler": "fifo",
+            "quote_source": "local2",
+            "ru_degrade_level_at_detection": 0,
+            "run_id": "oracle_replay",
+            "run_mode": "replay",
+            "schema_version": "r16-shadow0/1.0",
+            "signal_log_index": 7,
+            "size_asset": "USDG",
+            "size_in_wei": "100000000",
+            "state_block_cheap": HEAD,
+            "state_block_expensive": HEAD,
+            "submit_latency_ms_assumed": "0x1.8p+3",
+            "target_block": HEAD,
+            "tax_cost_usd": "0x0p+0",
+            "tax_deficit_bps_cheap": "0x0p+0",
+            "tax_deficit_bps_expensive": "0x0p+0",
+            "tax_model": "CONSERVATIVE_BOTH_LEGS",
+            "tax_status": "KNOWN",
+            "trigger_block": HEAD,
+            "venue_cheap": "v2",
+            "venue_expensive": "v3",
+            "verify_attempted": false,
+            "verify_reason": "",
+            "verify_state_basis_mismatch_possible": false,
+            "warmup": false
+        });
+
+        assert!(order.get("guard_observed").is_none());
+        assert!(order.get("guard_status").is_none());
+
+        let inj = env.write_orders(&[order]);
+        env.args.push("--test-inject-orders".into());
+        env.args.push(inj);
+        let h = env.start();
+        env.wait_sock();
+        let mut c = Client::connect(&env.sock);
+        c.handshake();
+        std::thread::sleep(Duration::from_millis(1500));
+        let sum = env.finish(h);
+
+        assert_eq!(sum["orders_processed"], 1, "{sum}");
+        assert_eq!(sum["orders_sent"], 1, "{sum}");
+        assert_eq!(sum["orders_refused"], 0, "{sum}");
+
+        let recv = sum["mock_sequencer_received_hex"].as_array().unwrap();
+        assert_eq!(recv.len(), 1, "exactly one tx reached mock sequencer: {sum}");
+        let rec = &sum["sent_records"][0];
+        let tx_hash = rec["tx_hash"].as_str().unwrap();
+        let raw = hex::decode(rec["raw_tx_hex"].as_str().unwrap()).unwrap();
+        assert_eq!(keccak_hex(&raw), tx_hash);
+    });
+}
+

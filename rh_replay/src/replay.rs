@@ -261,6 +261,36 @@ pub fn build_shadow_order(
     let base_fee = market_refs.base_fee_wei.unwrap_or(0);
     let eth_price = market_refs.eth_price_usd.unwrap_or(0.0);
     let gas_cost_usd = ((gas_estimate_units as f64) * (base_fee as f64) / 1e18) * eth_price;
+    let build_obs = |meta: &PoolMeta, st: &PoolState, pool_hex: &str| -> serde_json::Value {
+        let mut map = serde_json::Map::new();
+        map.insert("pool".to_string(), serde_json::json!(pool_hex));
+        map.insert("block".to_string(), serde_json::json!(st.block_number));
+        map.insert("log_index".to_string(), serde_json::json!(st.log_index));
+        if meta.is_v4 {
+            map.insert("kind".to_string(), serde_json::json!(3));
+            if let Some(v) = st.sqrt_price_x96 {
+                map.insert("value".to_string(), serde_json::json!(v.to_string()));
+            }
+        } else if meta.is_v3 {
+            map.insert("kind".to_string(), serde_json::json!(2));
+            if let Some(v) = st.sqrt_price_x96 {
+                map.insert("value".to_string(), serde_json::json!(v.to_string()));
+            }
+        } else {
+            map.insert("kind".to_string(), serde_json::json!(1));
+            if let Some(r0) = st.reserve0 {
+                map.insert("reserve0".to_string(), serde_json::json!(r0.to_string()));
+            }
+            if let Some(r1) = st.reserve1 {
+                map.insert("reserve1".to_string(), serde_json::json!(r1.to_string()));
+            }
+        }
+        serde_json::Value::Object(map)
+    };
+    let guard_obs = vec![
+        build_obs(meta_c, st_c, &sig.pool_cheap.to_hex()),
+        build_obs(meta_e, st_e, &sig.pool_expensive.to_hex()),
+    ];
 
     ShadowOrder {
         arb_executor_v1_calldata,
@@ -295,6 +325,8 @@ pub fn build_shadow_order(
         gas_source: "reports/audit8/INCUMBENT_REALIZED.json:summary.median_gas_used=474834"
             .to_string(),
         gross_profit_usd: format_hex_float(gross_profit_usd),
+        guard_observed: Some(guard_obs),
+        guard_status: Some("OK".to_string()),
         hurdle_bps: format_hex_float(hurdle_bps),
         is_hooked_cheap: false,
         is_hooked_expensive: false,
