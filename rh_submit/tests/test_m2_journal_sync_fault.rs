@@ -109,7 +109,7 @@ fn test_m2_sync_failure_aborts_permit_sends_zero_bytes_and_halts() {
     // Gate is latched halted with a journal reason; no order_sent was ever pushed.
     assert!(env.gate.is_halted(), "gate must halt on journal sync failure");
     let reason = env.gate.halt_reason().expect("halt reason");
-    assert!(reason.starts_with("JOURNAL_SYNC_FAILED"), "halt reason: {}", reason);
+    assert!(reason.starts_with("JOURNAL_WRITE_FAILED"), "halt reason: {}", reason);
     let msgs: Vec<OutboundMessage> = rx.try_iter().collect();
     assert!(
         !msgs.iter().any(|m| matches!(m, OutboundMessage::OrderSent(_))),

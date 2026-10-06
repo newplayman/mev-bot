@@ -782,9 +782,9 @@ impl Gate {
                 return Err(CtlError::CommitRefused(refusal.reason));
             }
             CommitStep::Journal(e) => {
-                if matches!(e, CtlError::Io(_)) {
-                    self.halt(&format!("JOURNAL_SYNC_FAILED: {}", e));
-                }
+                // P4d review item 2: ANY journal write failure (Io, full, corrupt, ...) halts; the
+                // caller must never move on to the next order (a failed fdatasync cannot be retried).
+                self.halt(&format!("JOURNAL_WRITE_FAILED: {}", e));
                 return Err(e);
             }
         };
@@ -838,7 +838,11 @@ impl Gate {
             return Err(CtlError::ProtocolViolation("Cannot abort a committed permit".to_string()));
         }
 
-        self.journal.append_aborted(&permit.order.order_id, reason)?;
+        if let Err(e) = self.journal.append_aborted(&permit.order.order_id, reason) {
+            // P4d review item 2: an aborted-record write failure is a journal write failure too.
+            self.halt(&format!("JOURNAL_WRITE_FAILED: {}", e));
+            return Err(e);
+        }
         self.in_flight.store(false, Ordering::Release);
 
         let ts_ms = self.clock.wall_now_ms();
@@ -962,7 +966,7 @@ impl Gate {
                 .journal
                 .append_outcome(order_id, result.as_str(), gas_spent_wei)
             {
-                self.halt(&format!("JOURNAL_OUTCOME_FAILED: {}", e));
+                self.halt(&format!("JOURNAL_WRITE_FAILED: {}", e));
                 return Err(e);
             }
 
@@ -1010,7 +1014,7 @@ impl Gate {
                 OutcomeResult::ExpiredUnknown.as_str(),
                 settlement.gas_spent_wei,
             ) {
-                self.halt(&format!("JOURNAL_OUTCOME_FAILED: {}", e));
+                self.halt(&format!("JOURNAL_WRITE_FAILED: {}", e));
                 return Err(e);
             }
             self.in_flight.store(false, Ordering::Release);

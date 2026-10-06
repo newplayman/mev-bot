@@ -703,6 +703,26 @@ fn main() {
         }
     };
 
+    // Test hook (test-mock only, RH_TEST_ prefix is covered by check_no_test_symbols): inject journal
+    // fdatasync failures once `sync_calls >= N` (N=0: from the start).
+    #[cfg(feature = "test-mock")]
+    if let Ok(v) = std::env::var("RH_TEST_JOURNAL_FAIL_SYNC_AFTER") {
+        let after = v.parse::<u64>().unwrap_or(0);
+        let hook = journal.sync_fault_hook();
+        std::thread::Builder::new()
+            .name("test-journal-fault".to_string())
+            .spawn(move || {
+                loop {
+                    if hook.sync_calls.load(Ordering::SeqCst) >= after {
+                        hook.fail_sync.store(true, Ordering::SeqCst);
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            })
+            .expect("spawn test-journal-fault");
+    }
+
     let events = match EventsLogger::open(&events_path) {
         Ok(ev) => Arc::new(ev),
         Err(e) => {
@@ -1312,6 +1332,11 @@ fn main() {
                         order_input.order_id(),
                         err
                     );
+                    if matches!(err, SubmitError::GateCommitError(_)) {
+                        // P4d review item 2: a failed commit (journal write) must never fall through
+                        // to the next order; the gate already latched halted, make it explicit.
+                        gate.halt("JOURNAL_WRITE_FAILED");
+                    }
                     if matches!(err, SubmitError::Halted(_)) || gate.is_halted() {
                         eprintln!(
                             "rh-ctl-harness fail-closed halt: submitter or gate halted during submit_order ({})",

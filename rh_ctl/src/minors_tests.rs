@@ -103,7 +103,7 @@ fn m2_poll_timeouts_keeps_in_flight_and_halts_when_outcome_not_durable() {
     let r = env.gate.poll_timeouts();
     assert!(r.is_err(), "outcome journal failure must surface: {:?}", r);
     assert!(env.gate.is_halted());
-    assert!(env.gate.halt_reason().unwrap().starts_with("JOURNAL_OUTCOME_FAILED"));
+    assert!(env.gate.halt_reason().unwrap().starts_with("JOURNAL_WRITE_FAILED"));
     // The in-flight slot must STILL be held (old code released it before the journal write).
     env.gate.journal_for_test().sync_fault_hook().fail_sync.store(false, Ordering::SeqCst);
     assert!(

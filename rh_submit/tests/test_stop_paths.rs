@@ -1554,3 +1554,68 @@ fn test_stop_path_11b_sigterm_with_order_in_flight() {
     let status = sess.child.wait().expect("wait");
     assert_eq!(status.code(), Some(143), "got {:?}", status);
 }
+
+// ============================================================================
+// P4d review item 2 (10b): any journal write failure halts with JOURNAL_WRITE_FAILED; the harness never
+// moves on to the next order.
+// ============================================================================
+
+// Intent fdatasync fails on the FIRST order: halted{JOURNAL_WRITE_FAILED}, exit 1, no order_sent, and
+// the second order is never attempted (the process is gone).
+#[test]
+fn test_stop_path_10b_journal_write_failure_on_commit_halts_and_does_not_continue() {
+    let env = TestEnv::new();
+    let orders = prepare_two_orders(&env);
+    let orders_s = orders.to_str().unwrap().to_string();
+    let mut sess = start_session(
+        &env,
+        "lease-10b",
+        &["--synthetic-orders", &orders_s, "--rate-per-min", "600"],
+        &[("RH_TEST_JOURNAL_FAIL_SYNC_AFTER", "0")],
+        false,
+    );
+    let mut msgs = Vec::new();
+    let mut halted: Option<Value> = None;
+    let end = Instant::now() + Duration::from_secs(15);
+    while halted.is_none() && Instant::now() < end {
+        for m in read_window(&mut sess.reader, Duration::from_millis(500)) {
+            if m["type"] == "halted" {
+                halted = Some(m.clone());
+            }
+            msgs.push(m);
+        }
+    }
+    let halted = halted.unwrap_or_else(|| panic!("no halted message; saw {:?}", types_of(&msgs)));
+    let reason = halted["reason"].as_str().unwrap_or("");
+    assert!(reason.starts_with("JOURNAL_WRITE_FAILED"), "halted reason: {}", reason);
+    assert!(
+        !msgs.iter().any(|m| m["type"] == "order_sent"),
+        "no order_sent may be emitted for a non-durable intent: {:?}",
+        types_of(&msgs)
+    );
+    let status = sess.child.wait().expect("wait");
+    assert_eq!(status.code(), Some(1), "journal write failure must exit 1, got {:?}", status);
+}
+
+// Intent succeeds (sync call #1), the OUTCOME fdatasync then fails: the gate halts with
+// JOURNAL_WRITE_FAILED and the process exits 1 (the in-flight slot is not silently left dangling
+// with a live process).
+#[test]
+fn test_stop_path_10b_journal_write_failure_on_outcome_halts() {
+    let env = TestEnv::new();
+    let orders = prepare_two_orders(&env);
+    let orders_s = orders.to_str().unwrap().to_string();
+    let mut sess = start_session(
+        &env,
+        "lease-10b2",
+        &["--synthetic-orders", &orders_s, "--rate-per-min", "600", "--synthetic-outcome-delay-ms", "800"],
+        &[("RH_TEST_JOURNAL_FAIL_SYNC_AFTER", "1")],
+        false,
+    );
+    let _sent = read_msg_of_type(&mut sess.reader, "order_sent", Duration::from_secs(10));
+    let msgs = collect_msgs(&mut sess.reader, &["halted"], Duration::from_secs(15));
+    let reason = msgs["halted"]["reason"].as_str().unwrap_or("").to_string();
+    assert!(reason.starts_with("JOURNAL_WRITE_FAILED"), "halted reason: {}", reason);
+    let status = sess.child.wait().expect("wait");
+    assert_eq!(status.code(), Some(1), "got {:?}", status);
+}
