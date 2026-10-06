@@ -565,3 +565,153 @@ def test_attribution_cli_runs_validation_end_to_end(tmp_path):
     r = _json.loads(out.read_text())
     assert r["summary"]["incumbent_validation"]["CONFIRMED"]["count"] == 1
     assert r["episodes"][0]["incumbent_validation"] == "CONFIRMED"
+
+
+# ---------------- r3i: native cycle token, sink recipients, txmeta join ----------------
+POOL_52E6 = "0x52e65b17" + "00" * 16
+POOL_F4D0 = "0xf4d0171f" + "00" * 16
+SINK = "0xeda7356f" + "00" * 16
+A1A4 = "0xa1a4c732" + "00" * 16
+PM = "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+TOK = "0x" + "70" * 20            # the cycle token of tx 0x3a25a0a6a433
+
+
+def sink_inc(**k):
+    d = dict(cycle=TOK, recipient=PM, raw=40_246)
+    d.update(k)
+    i = vinc(**d)
+    i.invoker_from = i.invoker_to = A1A4
+    i.pools = [POOL_52E6, POOL_F4D0]
+    return i
+
+
+def sink_rec(extra=()):
+    ts = [tr(TOK, POOL_F4D0, POOL_52E6, 281_993_668), tr(TOK, POOL_F4D0, SINK, 40_246)] + list(extra)
+    return {"hash": "0x3a25a0a6a433", "from": A1A4, "to": A1A4, "transfers": ts}
+
+
+def test_native_eth_cycle_token_is_unknown_native_not_unconfirmed():
+    zero = "0x" + "0" * 40
+    i = vinc(cycle=zero)
+    assert A.validate_incumbent(i, vrec([tr(X, PA, FROM_, 5)]))["status"] == "UNKNOWN_NATIVE"      # transfers present: still unknown
+    assert A.validate_incumbent(i, None)["status"] == "UNKNOWN_NATIVE"                              # even without any txmeta
+    assert A.validate_incumbent(vinc(cycle=X), vrec([]))["status"] == "UNCONFIRMED"                 # an ERC20 with no inflow is UNCONFIRMED
+
+
+def test_sink_recipient_real_numbers_confirmed_sink():
+    # tx 0x3a25a0a6a433: pool 52e6 +281,993,668, pool f4d0 -282,033,914, sink eda7356f +40,246 == raw_profit
+    v = A.validate_incumbent(sink_inc(), sink_rec(), pool_addrs={POOL_52E6, POOL_F4D0})
+    assert v["status"] == "CONFIRMED_SINK" and v["cycle_token_net"] == 0
+    assert v["profit_recipients"] == [{"addr": SINK, "amount": 40_246}]
+
+
+def test_sink_pools_known_only_via_watchlist_and_poolmanager_excluded():
+    inc_ = sink_inc()
+    inc_.pools = ["0x" + "12" * 20, "0x" + "34" * 20]                       # leg pools differ from the transfer pools
+    rec_ = sink_rec()
+    # without the pool list the two pools count as "recipients": 281,993,668 + 40,246 >= raw -> still sink, but 52e6 is listed
+    assert [r["addr"] for r in A.validate_incumbent(inc_, rec_)["profit_recipients"]][0] == POOL_52E6
+    v = A.validate_incumbent(inc_, rec_, pool_addrs={POOL_52E6, POOL_F4D0})                           # watchlist addresses
+    assert v["profit_recipients"] == [{"addr": SINK, "amount": 40_246}]
+    # PoolManager receiving the token is infrastructure, never a profit recipient
+    rec2 = {"hash": "0x1", "from": A1A4, "to": A1A4, "transfers": [tr(TOK, POOL_F4D0, PM, 40_246)]}
+    assert A.validate_incumbent(sink_inc(recipient=None), rec2, pool_addrs={POOL_F4D0})["status"] == "UNCONFIRMED"
+
+
+def test_sink_tolerance_boundary_and_actor_confirmed_kept():
+    pools = {POOL_52E6, POOL_F4D0}
+    mk = lambda amt: {"hash": "0x1", "from": A1A4, "to": A1A4, "transfers": [tr(TOK, POOL_F4D0, SINK, amt)]}
+    assert A.validate_incumbent(sink_inc(raw=10_000), mk(9_900), pool_addrs=pools)["status"] == "CONFIRMED_SINK"     # exactly 0.99
+    assert A.validate_incumbent(sink_inc(raw=10_000), mk(9_899), pool_addrs=pools)["status"] == "UNCONFIRMED"       # just under
+    assert A.validate_incumbent(sink_inc(raw=10_000), mk(10_000), pool_addrs=pools)["status"] == "CONFIRMED_SINK"
+    # the original rule is untouched: actors receiving the token -> CONFIRMED (not SINK)
+    rec3 = {"hash": "0x1", "from": A1A4, "to": A1A4, "transfers": [tr(TOK, POOL_F4D0, A1A4, 40_246)]}
+    assert A.validate_incumbent(sink_inc(), rec3, pool_addrs=pools)["status"] == "CONFIRMED"
+
+
+def test_sink_with_other_token_net_acquired_by_nonpool_is_ambiguous():
+    pools = {POOL_52E6, POOL_F4D0}
+    other = tr(OTHER, POOL_52E6, "0x" + "ab" * 20, 5_000_000_000_000_000_000)           # a third non-pool wallet nets another token
+    v = A.validate_incumbent(sink_inc(), sink_rec([other]), pool_addrs=pools)
+    assert v["status"] == "AMBIGUOUS" and v["reason"] == "SINK_OTHER_TOKEN_NET_ACQUIRED_UNPRICED"
+    # priced and within dust -> still CONFIRMED_SINK
+    dust = tr(OTHER, POOL_52E6, "0x" + "ab" * 20, 500_000)
+    v2 = A.validate_incumbent(sink_inc(), sink_rec([dust]), {OTHER: 6}, {OTHER: 1.0}, 1.0, pools)
+    assert v2["status"] == "CONFIRMED_SINK"
+    # a pool receiving another token does not matter
+    pool_gets = tr(OTHER, SINK, POOL_52E6, 9)
+    assert A.validate_incumbent(sink_inc(), sink_rec([pool_gets]), pool_addrs=pools)["status"] == "CONFIRMED_SINK"
+
+
+def test_validation_summary_and_hooked_stats_by_status_confirmed_headline():
+    HK = "0x" + "9a" * 20
+    mk = lambda tx, st, usd, pools=(PA, HK): IncumbentTx(
+        tx_hash=tx, block_number=1, transaction_index=0, invoker_from="f", invoker_to="t", swap_count=2, pools=list(pools),
+        tokens=[X, Y], cycle_token=X, raw_profit=1, gross_profit_usd=usd, gross_profit_info={}, validation={"status": st})
+    incs = [mk("a", "CONFIRMED", 2.0), mk("b", "CONFIRMED_SINK", 3.0), mk("c", "AMBIGUOUS", 500.0), mk("d", "UNKNOWN_NATIVE", 7.0),
+            mk("e", "UNCONFIRMED", 9.0), mk("f", "CONFIRMED", 100.0, pools=(PA, PB))]            # f touches no hooked pool
+    vs = A.validation_summary(incs)
+    assert vs["CONFIRMED_SINK"] == {"count": 1, "gross_usd_sum": 3.0, "gross_usd_null_count": 0}
+    assert vs["UNKNOWN_NATIVE"]["count"] == 1 and vs["CONFIRMED"]["gross_usd_sum"] == 102.0
+    h = A.hooked_incumbent_stats(incs, {HK})
+    assert h["incumbent_txs"] == 5 and h["confirmed_txs"] == 2 and h["confirmed_gross_usd_sum"] == 5.0     # a + b only
+    assert h["by_status"]["AMBIGUOUS"] == {"count": 1, "gross_usd_sum": 500.0, "gross_usd_null_count": 0}
+    assert h["by_status"]["UNKNOWN_NATIVE"]["count"] == 1 and h["gross_usd_sum"] == 521.0                  # unvalidated total kept, labelled
+
+
+def test_report_headline_gross_includes_sink_not_native_or_ambiguous():
+    from tools.chain_census import report as R
+    eps = [{"episode_id": f"e{i}"} for i in range(5)]
+    mk_ = lambda i, st, usd: {"episode_id": f"e{i}", "taken_by_incumbent": True, "lag_blocks": 1, "tx_index": 0, "incumbent_to": "r",
+                              "incumbent_validation": st, "incumbent_gross_profit": {"token": "T", "raw_amount": 1, "usd": usd}}
+    attr = {"episodes": [mk_(0, "CONFIRMED", 2.0), mk_(1, "CONFIRMED_SINK", 3.0), mk_(2, "AMBIGUOUS", 90.0),
+                         mk_(3, "UNKNOWN_NATIVE", 80.0), mk_(4, "UNCONFIRMED", 70.0)]}
+    s = R.attribution_section(eps, attr)
+    assert s["incumbent_gross_profit_usd_sum"] == 5.0
+    v = s["incumbent_validation_taken"]
+    assert v["CONFIRMED_SINK"] == {"count": 1, "gross_usd_sum": 3.0} and v["UNKNOWN_NATIVE"] == {"count": 1, "gross_usd_sum": 80.0}
+    assert "UNKNOWN_NATIVE 1" in s["conclusion"]
+    # actual vs theoretical headline also counts SINK
+    e = [dict(mkep_("a", "b", 1.0), episode_id="e1"), dict(mkep_("c", "d", 1.0), episode_id="e3")]
+    avt = R.actual_vs_theoretical(e, attr)
+    assert avt["confirmed_only"]["matched"] == 1 and avt["confirmed_only"]["actual_sum"] == 3.0
+
+
+def mkep_(a, b, v):
+    return {"episode_id": f"{a}|{b}", "pool_cheap": a, "pool_expensive": b, "open_block": 1, "close_block": 2, "peak_net_usd": v}
+
+
+def test_txmeta_join_fills_invoker_from_to_by_hash(tmp_path):
+    i = inc("0xAbC", 101, 3)
+    i.invoker_from, i.invoker_to = "0xsender", "unknown"
+    j = inc("0xnone", 101, 4)
+    j.invoker_to = "unknown"
+    st = A.apply_txmeta_to_incumbents([i, j], {"0xabc": {"hash": "0xabc", "from": "0xREALFROM", "to": "0xREALTO"}})
+    assert (i.invoker_from, i.invoker_to) == ("0xrealfrom", "0xrealto")
+    assert j.invoker_to == "unknown" and st == {"incumbents": 2, "txmeta_joined": 1, "invoker_to_unknown": 1}
+    errs = A.apply_txmeta_to_incumbents([j], {"0xnone": {"hash": "0xnone", "error": "x", "to": "0xshould-not-apply"}})
+    assert j.invoker_to == "unknown" and errs["txmeta_joined"] == 0
+    res, _ = match_incumbents([ep()], [i], {"0xabc": {"from": "0xrealfrom", "to": "0xrealto"}})
+    assert res[0]["incumbent_to"] == "0xrealto" and res[0]["incumbent_from"] == "0xrealfrom"
+
+
+def test_attribution_cli_writes_real_invoker_to_and_sink_status(tmp_path):
+    shards = tmp_path / "s"
+    shards.mkdir()
+    logs = cycle_logs(tx="0xarb", block=105, tx_idx=2)
+    with _gz.open(shards / "logs_100_199.jsonl.gz", "wt") as f:
+        for l in logs:
+            f.write(_json.dumps(l) + "\n")
+    wl = tmp_path / "wl.json"
+    wl.write_text(_json.dumps({"pools": {PA: {"token0": X, "token1": Y}, PB: {"token0": X, "token1": Y}}}))
+    epf = tmp_path / "ep.json"
+    epf.write_text(_json.dumps({"episodes": [dict(ep(open_b=100, close_b=110), episode_id="e1")], "window_end_block": 110, "flags": []}))
+    tm = tmp_path / "tm.jsonl.gz"
+    with _gz.open(tm, "wt") as f:                       # profit (500_000 of X) goes to a third address, not from/to
+        f.write(_json.dumps({"hash": "0xarb", "from": FROM_, "to": TO_, "transfers": [tr(X, PA, "0x" + "5c" * 20, 500_000)]}) + "\n")
+    out = tmp_path / "o.json"
+    A.main(["--episodes", str(epf), "--shards-dir", str(shards), "--watchlist", str(wl), "--txmeta", str(tm), "--out", str(out)])
+    r = _json.loads(out.read_text())
+    assert r["episodes"][0]["incumbent_to"] == TO_ and r["episodes"][0]["incumbent_from"] == FROM_
+    assert r["incumbents"][0]["invoker_to"] == TO_ and r["summary"]["txmeta_join"]["txmeta_joined"] == 1
+    assert r["summary"]["incumbent_validation"]["CONFIRMED_SINK"]["count"] == 1 and r["episodes"][0]["incumbent_validation"] == "CONFIRMED_SINK"
