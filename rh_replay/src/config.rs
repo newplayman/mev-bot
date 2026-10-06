@@ -78,6 +78,14 @@ pub struct Config {
 
     #[arg(long, value_enum, default_value = "synthetic", help = "Clock mode: synthetic, live, recorded")]
     pub clock: crate::clock::ClockMode,
+
+    /// Stop replaying after this many logs (None = no limit). Only used by check-determinism.
+    #[arg(skip)]
+    pub stop_after_log: Option<u64>,
+
+    /// Dump pipeline state snapshot at this log index. Only used by check-determinism.
+    #[arg(skip)]
+    pub dump_state_at_log: Option<u64>,
 }
 
 impl Default for Config {
@@ -107,6 +115,8 @@ impl Default for Config {
             eth_price_usd: None,
             base_fee_gwei: 0.1,
             clock: crate::clock::ClockMode::Synthetic,
+            stop_after_log: None,
+            dump_state_at_log: None,
         }
     }
 }

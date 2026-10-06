@@ -276,6 +276,18 @@ pub struct CheckDeterminismArgs {
     /// ETH price USD override
     #[arg(long)]
     pub eth_price_usd: Option<f64>,
+
+    /// Explicit path to run_config.json (default: look in corpus parent dir, then --out)
+    #[arg(long)]
+    pub run_config: Option<PathBuf>,
+
+    /// Stop replaying after this many logs (0 = no limit); useful for bisecting divergences
+    #[arg(long, default_value_t = 0)]
+    pub stop_after_log: u64,
+
+    /// Dump full pipeline state snapshot to <out>/state_at_log_N.json at this log index
+    #[arg(long, default_value_t = u64::MAX)]
+    pub dump_state_at_log: u64,
 }
 
 pub fn load_addresses(path: &Path) -> anyhow::Result<Vec<String>> {
@@ -643,6 +655,8 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         eth_price_usd: args.eth_price_usd,
         base_fee_gwei: args.base_fee_gwei,
         clock: ClockMode::Live,
+        stop_after_log: None,
+        dump_state_at_log: None,
     };
 
     let mut pl = Pipeline::new(
@@ -910,6 +924,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
 }
 
 fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
+    let corpus_path = args.corpus.clone();
     let mut cfg = rh_replay::config::Config {
         corpus: args.corpus,
         oracle: None,
@@ -935,23 +950,53 @@ fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
         eth_price_usd: args.eth_price_usd,
         base_fee_gwei: args.base_fee_gwei,
         clock: args.clock,
+        stop_after_log: if args.stop_after_log == 0 { None } else { Some(args.stop_after_log) },
+        dump_state_at_log: if args.dump_state_at_log == u64::MAX { None } else { Some(args.dump_state_at_log) },
     };
 
-    // Load run_config.json from the output directory when present.
-    // Recorded values are applied for fields not explicitly set on the CLI (i.e. still at their
-    // default), so defaults can never silently drift between shadow and replay.
-    if let Some(run_cfg) = rh_replay::config::RunConfig::read_from_dir(&args.out) {
-        let mismatches = rh_replay::config::RunConfig::apply_to_config(&run_cfg, &mut cfg);
-        if mismatches.is_empty() {
-            eprintln!("[CheckDeterminism] run_config.json loaded from {}; all gate params applied.", args.out.display());
+    // run_config.json lookup priority:
+    //   1. --run-config <path>  (explicit override)
+    //   2. parent directory of --corpus (recording dir; shadow writes run_config.json there)
+    //   3. --out dir (legacy fallback for older recordings)
+    let run_config_dir: Option<PathBuf> = if let Some(explicit) = &args.run_config {
+        // Explicit --run-config can be a directory or a file path; treat parent as the dir
+        if explicit.is_dir() {
+            Some(explicit.clone())
         } else {
-            eprintln!("[CheckDeterminism] run_config.json loaded from {}; CLI overrides for {} field(s):", args.out.display(), mismatches.len());
-            for m in &mismatches {
-                eprintln!("{}", m);
-            }
+            explicit.parent().map(|p| p.to_path_buf())
         }
     } else {
-        eprintln!("[CheckDeterminism] run_config.json not found in {}; using CLI/default params.", args.out.display());
+        let corpus_dir = corpus_path.parent().map(|p| p.to_path_buf());
+        let corpus_has_cfg = corpus_dir.as_ref()
+            .is_some_and(|d| d.join("run_config.json").exists());
+        if corpus_has_cfg {
+            corpus_dir
+        } else {
+            let out_has_cfg = args.out.join("run_config.json").exists();
+            if out_has_cfg { Some(args.out.clone()) } else { None }
+        }
+    };
+
+    if let Some(ref rc_dir) = run_config_dir {
+        if let Some(run_cfg) = rh_replay::config::RunConfig::read_from_dir(rc_dir) {
+            let mismatches = rh_replay::config::RunConfig::apply_to_config(&run_cfg, &mut cfg);
+            let rc_path = rc_dir.join("run_config.json");
+            if mismatches.is_empty() {
+                eprintln!("[CheckDeterminism] run_config.json loaded from {}; all gate params applied.", rc_path.display());
+            } else {
+                eprintln!("[CheckDeterminism] run_config.json loaded from {}; CLI overrides for {} field(s):", rc_path.display(), mismatches.len());
+                for m in &mismatches {
+                    eprintln!("{}", m);
+                }
+            }
+        } else {
+            eprintln!("[CheckDeterminism] WARNING: run_config.json not parseable in {}; using CLI/default params.", rc_dir.display());
+        }
+    } else {
+        eprintln!("[CheckDeterminism] run_config.json not found (tried corpus dir and --out dir); using CLI/default params.");
+        eprintln!("[CheckDeterminism]   corpus dir checked: {}", corpus_path.parent().map(|p| p.display().to_string()).unwrap_or_default());
+        eprintln!("[CheckDeterminism]   out dir checked: {}", args.out.display());
+        eprintln!("[CheckDeterminism]   Use --run-config <path> to specify explicitly.");
     }
 
     let stats = rh_replay::replay::run_check_decisions(&cfg)
