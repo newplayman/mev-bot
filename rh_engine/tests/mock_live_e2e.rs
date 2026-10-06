@@ -412,11 +412,11 @@ impl Client {
         let nonce = hello["local_nonce"].as_u64().unwrap();
         let now_ms = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_millis() as u64;
         self.send(json!({"type":"grant_lease","seq":1,"ts_ms":now_ms,"lease_id":"e2e-lease","max_orders":3,
-            "max_spend_wei":10_000_000_000_000_000_000u64,"max_gas_wei_per_order":50_000_000_000_000_000u64,
+            "max_spend_wei":10_000_000_000_000_000u64,"max_gas_wei_per_order":50_000_000_000_000_000u64,
             "ttl_s":3600,"nonce_expected":nonce}));
         self.expect("lease_ack", 10_000);
         self.send(json!({"type":"heartbeat","seq":2,"ts_ms":now_ms+10,"governor_ok":true,
-            "daily_remaining_wei":10_000_000_000_000_000_000u64,"lease_id":"e2e-lease","lease_ttl_refreshed":true}));
+            "daily_remaining_wei":10_000_000_000_000_000u64,"lease_id":"e2e-lease","lease_ttl_refreshed":true}));
     }
 }
 

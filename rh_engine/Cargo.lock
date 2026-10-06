@@ -2878,6 +2878,7 @@ name = "rh_ctl"
 version = "0.2.0"
 dependencies = [
  "crc32fast",
+ "crossbeam-queue",
  "libc",
  "serde",
  "serde_json",
@@ -2980,6 +2981,7 @@ version = "0.1.0"
 dependencies = [
  "hex",
  "libc",
+ "reqwest",
  "rh_ctl",
  "rh_plan",
  "rh_sender",

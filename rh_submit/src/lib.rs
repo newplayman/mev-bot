@@ -75,7 +75,16 @@ pub fn assert_backdoor_build_is_offline_with<S: AsRef<str>>(
     Ok(())
 }
 
-fn parse_endpoint_ip(ep: &str) -> Option<std::net::IpAddr> {
+fn parse_endpoint_ip(mut ep: &str) -> Option<std::net::IpAddr> {
+    for prefix in &["ws://", "wss://", "http://", "https://"] {
+        if let Some(rest) = ep.strip_prefix(prefix) {
+            ep = rest;
+            break;
+        }
+    }
+    if let Some((host_port, _)) = ep.split_once('/') {
+        ep = host_port;
+    }
     if let Ok(sa) = ep.parse::<std::net::SocketAddr>() {
         return Some(sa.ip());
     }

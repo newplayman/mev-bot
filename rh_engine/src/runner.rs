@@ -40,7 +40,7 @@ use rh_sender::mock_server::MockTlsServer;
 #[cfg(feature = "test-mock")]
 use rh_sender::{LiveKeys, SenderConfig};
 use rh_sender::Sender;
-use rh_signer::key::load_key_file;
+use rh_signer::key::load_key_file_with_expected_address;
 use rh_signer::signer::ExecutorSigner;
 use rh_submit::path_safety::verify_paths_safe;
 use rh_submit::{SubmitMode, Submitter};
@@ -279,6 +279,9 @@ impl EngineMode {
 }
 
 #[cfg(any(test, feature = "test-mock"))]
+const TEST_SIGNER_ADDRESS: &str = "0xeBbd172E9608706716E174b32C7DEeCa5aa6cD2C";
+
+#[cfg(any(test, feature = "test-mock"))]
 fn derive_test_key_bytes() -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(TEST_SEED);
@@ -302,7 +305,8 @@ fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<Execu
     let _ = std::fs::set_permissions(&key_file, std::fs::Permissions::from_mode(0o600));
 
     let redacted_key =
-        load_key_file(&key_file).map_err(|e| format!("load test key file: {}", e))?;
+        load_key_file_with_expected_address(&key_file, TEST_SIGNER_ADDRESS)
+            .map_err(|e| format!("load test key file: {}", e))?;
 
     let allowed_tokens = vec![
         "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(), // WETH
@@ -345,6 +349,7 @@ fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<Execu
 
     ExecutorSigner::new(
         redacted_key,
+        TEST_SIGNER_ADDRESS,
         EXECUTOR_ADDRESS,
         &allowed_tokens,
         &allowed_pools,
@@ -356,6 +361,9 @@ fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<Execu
     )
     .map_err(|e| format!("create ExecutorSigner: {:?}", e))
 }
+
+#[cfg(not(any(test, feature = "test-mock")))]
+const STUB_SIGNER_ADDRESS: &str = "0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf";
 
 #[cfg(not(any(test, feature = "test-mock")))]
 fn create_offline_stub_signer(whitelist_pools: Option<&[String]>) -> Result<ExecutorSigner, String> {
@@ -375,7 +383,8 @@ fn create_offline_stub_signer(whitelist_pools: Option<&[String]>) -> Result<Exec
     let _ = std::fs::set_permissions(&key_file, std::fs::Permissions::from_mode(0o600));
 
     let redacted_key =
-        load_key_file(&key_file).map_err(|e| format!("load stub key file: {}", e))?;
+        load_key_file_with_expected_address(&key_file, STUB_SIGNER_ADDRESS)
+            .map_err(|e| format!("load stub key file: {}", e))?;
 
     let allowed_tokens = vec![
         "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(), // WETH
@@ -418,6 +427,7 @@ fn create_offline_stub_signer(whitelist_pools: Option<&[String]>) -> Result<Exec
 
     ExecutorSigner::new(
         redacted_key,
+        STUB_SIGNER_ADDRESS,
         EXECUTOR_ADDRESS,
         &allowed_tokens,
         &allowed_pools,
@@ -492,13 +502,18 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             .map_err(|e| anyhow::anyhow!("H1 path safety violation: {}", e))?;
     }
 
-    // 2. H2 Loopback Endpoint Safety (local equivalent of the shared helper, see safety.rs)
+    // 2. H2 Loopback Endpoint Safety (shared helper from rh_submit)
     {
         let mut endpoints: Vec<&str> = vec![args.node_ws.as_str(), args.rpc_url.as_str()];
         if let Some(ref feed) = args.feed_url {
             endpoints.push(feed.as_str());
         }
-        assert_backdoor_build_is_offline(&args.mode, &endpoints)
+        let submit_mode = match mode {
+            EngineMode::Refuse => SubmitMode::Refuse,
+            EngineMode::Shadow => SubmitMode::Shadow,
+            EngineMode::MockLive => SubmitMode::MockLive,
+        };
+        assert_backdoor_build_is_offline(submit_mode, &endpoints)
             .map_err(|e| anyhow::anyhow!("H2 network safety violation: {}", e))?;
     }
 
