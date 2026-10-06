@@ -695,3 +695,211 @@ def test_triangular_arbitrage_end_to_end():
     assert tri_opps[0]["type"] == "THREE_LEG"
     assert tri_opps[0]["net_profit_usdg"] > 0
 
+
+# ---------------------------------------------------------------------------
+# 7. State Rebuild & Correctness Gating Tests
+# ---------------------------------------------------------------------------
+
+def test_filter_in_scope_pools_and_unknown_fee_exclusion():
+    from tools.chain_census.state_rebuild import filter_in_scope_pools
+
+    tA = make_keccak_addr("tokA")
+    tB = make_keccak_addr("tokB")
+    tC = make_keccak_addr("tokC")
+    tUnknown = make_keccak_addr("tokUnknown")
+
+    universe = {
+        "p1": {"pool": "p1", "token0": tA, "token1": tB, "venue": "v2", "fee": 3000},
+        "p2": {"pool": "p2", "token0": tA, "token1": tB, "venue": "v3", "fee": 500},  # Shares pair (tA, tB) with p1 -> multi_pool
+        "p3_ramses": {"pool": "p3_ramses", "token0": tA, "token1": tC, "venue": "ramses_v3", "fee": 100},  # Unknown fee fork -> excluded!
+        "p4_nofee": {"pool": "p4_nofee", "token0": tA, "token1": tC, "venue": "v2", "fee": None},  # Fee None -> excluded!
+        "p5_single": {"pool": "p5_single", "token0": tUnknown, "token1": tUnknown, "venue": "v2", "fee": 3000},
+    }
+
+    in_scope, stats = filter_in_scope_pools(universe, top_n_tokens={tA, tB}, max_top_n=2)
+    assert stats["excluded_fee_unknown_count"] == 2
+    assert "p3_ramses" in stats["excluded_fee_unknown"]
+    assert "p4_nofee" in stats["excluded_fee_unknown"]
+
+    assert "p1" in in_scope
+    assert "p2" in in_scope
+    assert "p5_single" not in in_scope  # Not multi-pool and not top-N
+
+
+def test_genesis_v3_rebuild_lifecycle():
+    from tools.chain_census.state_rebuild import GenesisPoolRebuilder
+    from tools.shadow.local_state import V3_MINT_TOPIC, V3_BURN_TOPIC
+
+    pool = make_keccak_addr("v3_test_pool")
+    t0 = USDG_ADDR
+    t1 = WETH_ADDR
+    in_scope = {
+        pool: {"pool": pool, "token0": t0, "token1": t1, "venue": "v3", "fee": 500, "tick_spacing": 10}
+    }
+    rebuilder = GenesisPoolRebuilder(in_scope)
+
+    # 1. Initialize event: sqrtPriceX96 = 2^96, tick = 0
+    t_init = keccak.new(digest_bits=256).update(b"Initialize(uint160,int24)").hexdigest()
+    log_init = {
+        "address": pool,
+        "topics": ["0x" + t_init],
+        "data": "0x" + hex(1 << 96)[2:].zfill(64) + "00"*32,
+        "blockNumber": "0x10",
+        "logIndex": "0x1",
+    }
+    rebuilder.apply_log(log_init)
+    win = rebuilder.windows[pool]
+    assert win.initialized is True
+    assert win.init_reason == "genesis_replay"
+    assert win.sqrt_price_x96 == (1 << 96)
+    assert win.tick == 0
+
+    # 2. Mint event: tickLower = -100, tickUpper = 100, amount = 1,000,000
+    log_mint = {
+        "address": pool,
+        "topics": [
+            V3_MINT_TOPIC,
+            "0x" + "00"*12 + make_keccak_addr("owner")[2:],
+            "0x" + hex((-100) & ((1 << 256) - 1))[2:].zfill(64),
+            "0x" + hex(100)[2:].zfill(64),
+        ],
+        "data": "0x" + "00"*32 + hex(1_000_000)[2:].zfill(64) + "00"*32 * 2,
+        "blockNumber": "0x11",
+        "logIndex": "0x2",
+    }
+    rebuilder.apply_log(log_mint)
+    assert win.ticks[-100] == 1_000_000
+    assert win.ticks[100] == -1_000_000
+
+    # 3. Swap event: tick moves to 50, sqrtPrice = 2^96 * 1.01, liq = 1,000,000
+    t_swap = keccak.new(digest_bits=256).update(b"Swap(address,address,int256,int256,uint160,uint128,int24)").hexdigest()
+    new_sqrt = int((1 << 96) * 1.01)
+    log_swap = {
+        "address": pool,
+        "topics": ["0x" + t_swap],
+        "data": "0x" + "00"*32 + "00"*32 + hex(new_sqrt)[2:].zfill(64) + hex(1_000_000)[2:].zfill(64) + hex(50)[2:].zfill(64),
+        "blockNumber": "0x12",
+        "logIndex": "0x3",
+    }
+    rebuilder.apply_log(log_swap)
+    st = rebuilder.states[pool]
+    assert st.tick == 50
+    assert st.sqrt_price_x96 == new_sqrt
+    assert st.liquidity == 1_000_000
+
+
+def test_genesis_v4_rebuild_lifecycle():
+    from tools.chain_census.state_rebuild import GenesisPoolRebuilder
+    from tools.shadow.local_state import V4_MODIFY_LIQUIDITY_TOPIC
+
+    pool_id = make_keccak_id("v4_pool_id")
+    t0 = USDG_ADDR
+    t1 = WETH_ADDR
+    hook_addr = make_keccak_addr("my_hook")
+    in_scope = {
+        pool_id: {
+            "pool": pool_id, "token0": t0, "token1": t1, "venue": "v4", "fee": 3000, "tick_spacing": 60, "hooks": hook_addr
+        }
+    }
+    rebuilder = GenesisPoolRebuilder(in_scope)
+    assert pool_id in rebuilder.hooked_pools
+
+    # ModifyLiquidity
+    delta = 500_000
+    data_ml = (
+        hex((-120) & ((1 << 256) - 1))[2:].zfill(64) +
+        hex(120)[2:].zfill(64) +
+        hex(delta)[2:].zfill(64) +
+        "00"*32
+    )
+    log_ml = {
+        "address": make_keccak_addr("pm"),
+        "topics": [V4_MODIFY_LIQUIDITY_TOPIC, pool_id],
+        "data": "0x" + data_ml,
+        "blockNumber": "0x20",
+        "logIndex": "0x1",
+    }
+    rebuilder.apply_log(log_ml)
+    win = rebuilder.windows[pool_id]
+    assert win.ticks[-120] == 500_000
+    assert win.ticks[120] == -500_000
+
+
+def test_v2_backward_sync_search():
+    from tools.chain_census.state_rebuild import GenesisPoolRebuilder
+
+    pool = make_keccak_addr("v2_pool")
+    in_scope = {
+        pool: {"pool": pool, "token0": USDG_ADDR, "token1": WETH_ADDR, "venue": "v2", "fee": 3000}
+    }
+    rebuilder = GenesisPoolRebuilder(in_scope)
+
+    t_sync = keccak.new(digest_bits=256).update(b"Sync(uint112,uint112)").hexdigest()
+    pre_window_logs = [
+        # Older Sync
+        {
+            "address": pool,
+            "topics": ["0x" + t_sync],
+            "data": "0x" + hex(10)[2:].zfill(64) + hex(20)[2:].zfill(64),
+            "blockNumber": "0x05",
+            "logIndex": "0x0",
+        },
+        # Latest Sync before window
+        {
+            "address": pool,
+            "topics": ["0x" + t_sync],
+            "data": "0x" + hex(100)[2:].zfill(64) + hex(200)[2:].zfill(64),
+            "blockNumber": "0x09",
+            "logIndex": "0x1",
+        },
+    ]
+
+    rebuilder.find_v2_initial_sync(pre_window_logs)
+    st = rebuilder.states[pool]
+    assert st.reserve0 == 100
+    assert st.reserve1 == 200
+
+
+def test_snapshot_gate_verification_pass_and_fail():
+    from tools.chain_census.state_rebuild import GenesisPoolRebuilder, verify_against_snapshot
+
+    p_v2 = make_keccak_addr("v2_pool")
+    p_v3 = make_keccak_addr("v3_pool")
+
+    in_scope = {
+        p_v2: {"pool": p_v2, "token0": USDG_ADDR, "token1": WETH_ADDR, "venue": "v2", "fee": 3000},
+        p_v3: {"pool": p_v3, "token0": USDG_ADDR, "token1": WETH_ADDR, "venue": "v3", "fee": 500, "tick_spacing": 10},
+    }
+    rebuilder = GenesisPoolRebuilder(in_scope)
+    # Set V2 state
+    rebuilder.states[p_v2].reserve0 = 1000
+    rebuilder.states[p_v2].reserve1 = 2000
+
+    # Set V3 state
+    rebuilder.states[p_v3].sqrt_price_x96 = 1 << 96
+    rebuilder.states[p_v3].tick = 0
+    rebuilder.states[p_v3].liquidity = 500
+    rebuilder.windows[p_v3].ticks = {-10: 500, 10: -500}
+
+    # Pass case
+    snap_good = {
+        "pools": {
+            p_v2: {"venue": "v2", "reserve0": 1000, "reserve1": 2000},
+            p_v3: {"venue": "v3", "sqrt_price_x96": 1 << 96, "tick": 0, "liquidity": 500, "ticks": {"-10": 500, "10": -500}},
+        }
+    }
+    verdict = verify_against_snapshot(rebuilder.states, rebuilder.windows, snap_good)
+    assert verdict["venue_verdicts"]["v2"]["status"] == "VERIFIED"
+    assert verdict["venue_verdicts"]["v3"]["status"] == "VERIFIED"
+    assert verdict["failed_pools_count"] == 0
+
+    # Fail case: V3 tick flipped/missing
+    snap_bad = {
+        "pools": {
+            p_v3: {"venue": "v3", "sqrt_price_x96": 1 << 96, "tick": 0, "liquidity": 500, "ticks": {"-10": 500, "10": -999}},
+        }
+    }
+    verdict_bad = verify_against_snapshot(rebuilder.states, rebuilder.windows, snap_bad)
+    assert verdict_bad["venue_verdicts"]["v3"]["status"] == "STATE_UNVERIFIED"
+    assert p_v3 in verdict_bad["failed_pools"]
+
