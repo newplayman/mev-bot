@@ -621,26 +621,32 @@ def test_sink_pools_known_only_via_watchlist_and_poolmanager_excluded():
 def test_sink_tolerance_boundary_and_actor_confirmed_kept():
     pools = {POOL_52E6, POOL_F4D0}
     mk = lambda amt: {"hash": "0x1", "from": A1A4, "to": A1A4, "transfers": [tr(TOK, POOL_F4D0, SINK, amt)]}
-    assert A.validate_incumbent(sink_inc(raw=10_000), mk(9_900), pool_addrs=pools)["status"] == "CONFIRMED_SINK"     # exactly 0.99
-    assert A.validate_incumbent(sink_inc(raw=10_000), mk(9_899), pool_addrs=pools)["status"] == "UNCONFIRMED"       # just under
+    assert A.validate_incumbent(sink_inc(raw=10_000), mk(9_500), pool_addrs=pools)["status"] == "CONFIRMED_SINK"     # exactly -5%
+    assert A.validate_incumbent(sink_inc(raw=10_000), mk(9_499), pool_addrs=pools)["status"] == "UNCONFIRMED"       # just under
     assert A.validate_incumbent(sink_inc(raw=10_000), mk(10_000), pool_addrs=pools)["status"] == "CONFIRMED_SINK"
     # the original rule is untouched: actors receiving the token -> CONFIRMED (not SINK)
     rec3 = {"hash": "0x1", "from": A1A4, "to": A1A4, "transfers": [tr(TOK, POOL_F4D0, A1A4, 40_246)]}
     assert A.validate_incumbent(sink_inc(), rec3, pool_addrs=pools)["status"] == "CONFIRMED"
 
 
-def test_sink_with_other_token_net_acquired_by_nonpool_is_ambiguous():
+def test_sink_other_token_check_only_for_actors_and_recipients_not_third_parties():
     pools = {POOL_52E6, POOL_F4D0}
-    other = tr(OTHER, POOL_52E6, "0x" + "ab" * 20, 5_000_000_000_000_000_000)           # a third non-pool wallet nets another token
-    v = A.validate_incumbent(sink_inc(), sink_rec([other]), pool_addrs=pools)
+    third = "0x" + "ab" * 20
+    # the SINK itself nets another token (unpriced) -> ambiguous
+    v = A.validate_incumbent(sink_inc(), sink_rec([tr(OTHER, POOL_52E6, SINK, 5_000_000_000_000_000_000)]), pool_addrs=pools)
     assert v["status"] == "AMBIGUOUS" and v["reason"] == "SINK_OTHER_TOKEN_NET_ACQUIRED_UNPRICED"
-    # priced and within dust -> still CONFIRMED_SINK
-    dust = tr(OTHER, POOL_52E6, "0x" + "ab" * 20, 500_000)
-    v2 = A.validate_incumbent(sink_inc(), sink_rec([dust]), {OTHER: 6}, {OTHER: 1.0}, 1.0, pools)
+    # an actor (tx.from) nets another token -> ambiguous too
+    v1 = A.validate_incumbent(sink_inc(), sink_rec([tr(OTHER, POOL_52E6, A1A4, 5_000_000_000_000_000_000)]), pool_addrs=pools)
+    assert v1["status"] == "AMBIGUOUS"
+    # an arbitrary third party (e.g. a hook-fee recipient paid by the PoolManager) does NOT make it ambiguous
+    v2 = A.validate_incumbent(sink_inc(), sink_rec([tr(OTHER, PM, third, 5_000_000_000_000_000_000)]), pool_addrs=pools)
     assert v2["status"] == "CONFIRMED_SINK"
+    # priced dust ($0.01) on the sink: 10_000 raw of a 6-decimals $1 token is within dust, 10_001 is beyond
+    d, p = {OTHER: 6}, {OTHER: 1.0}
+    assert A.validate_incumbent(sink_inc(), sink_rec([tr(OTHER, POOL_52E6, SINK, 10_000)]), d, p, 0.01, pools)["status"] == "CONFIRMED_SINK"
+    assert A.validate_incumbent(sink_inc(), sink_rec([tr(OTHER, POOL_52E6, SINK, 10_001)]), d, p, 0.01, pools)["status"] == "AMBIGUOUS"
     # a pool receiving another token does not matter
-    pool_gets = tr(OTHER, SINK, POOL_52E6, 9)
-    assert A.validate_incumbent(sink_inc(), sink_rec([pool_gets]), pool_addrs=pools)["status"] == "CONFIRMED_SINK"
+    assert A.validate_incumbent(sink_inc(), sink_rec([tr(OTHER, SINK, POOL_52E6, 9)]), pool_addrs=pools)["status"] == "CONFIRMED_SINK"
 
 
 def test_validation_summary_and_hooked_stats_by_status_confirmed_headline():
@@ -710,7 +716,8 @@ def test_attribution_cli_writes_real_invoker_to_and_sink_status(tmp_path):
     with _gz.open(tm, "wt") as f:                       # profit (500_000 of X) goes to a third address, not from/to
         f.write(_json.dumps({"hash": "0xarb", "from": FROM_, "to": TO_, "transfers": [tr(X, PA, "0x" + "5c" * 20, 500_000)]}) + "\n")
     out = tmp_path / "o.json"
-    A.main(["--episodes", str(epf), "--shards-dir", str(shards), "--watchlist", str(wl), "--txmeta", str(tm), "--out", str(out)])
+    A.main(["--episodes", str(epf), "--shards-dir", str(shards), "--watchlist", str(wl), "--txmeta", str(tm), "--sink-min-repeats", "1",
+            "--out", str(out)])
     r = _json.loads(out.read_text())
     assert r["episodes"][0]["incumbent_to"] == TO_ and r["episodes"][0]["incumbent_from"] == FROM_
     assert r["incumbents"][0]["invoker_to"] == TO_ and r["summary"]["txmeta_join"]["txmeta_joined"] == 1
@@ -729,15 +736,18 @@ def test_magnitude_mismatch_reviewer_counterexample_1_wei_vs_1000_weth():
     assert v2["status"] == "MAGNITUDE_MISMATCH" and v2["net_over_raw"] == 5.0
 
 
-def test_magnitude_tolerance_one_percent_and_dust_both_directions():
+def test_magnitude_tolerance_relative_first_5pct_with_cent_dust_floor():
     base = lambda n, raw=100_000, **k: A.validate_incumbent(vinc(raw=raw), vrec([tr(X, PA, FROM_, n)]), **k)["status"]
-    assert base(100_000) == "CONFIRMED" and base(101_000) == "CONFIRMED" and base(99_000) == "CONFIRMED"      # exactly 1%
-    assert base(101_001) == "MAGNITUDE_MISMATCH" and base(98_999) == "MAGNITUDE_MISMATCH"
-    # dust widens the tolerance: X priced $1 with 6 decimals, dust $0.5 -> 500_000 raw
+    assert base(100_000) == "CONFIRMED" and base(105_000) == "CONFIRMED" and base(95_000) == "CONFIRMED"      # exactly 5%
+    assert base(105_001) == "MAGNITUDE_MISMATCH" and base(94_999) == "MAGNITUDE_MISMATCH"
+    # $0.01 dust floor only matters for tiny profits: X priced $1 with 6 decimals -> dust_raw = 10_000
     d, p = {X: 6}, {X: 1.0}
-    assert A.validate_incumbent(vinc(raw=100_000), vrec([tr(X, PA, FROM_, 400_000)]), d, p, 0.5)["status"] == "CONFIRMED"
-    assert A.validate_incumbent(vinc(raw=100_000), vrec([tr(X, PA, FROM_, 700_000)]), d, p, 0.5)["status"] == "MAGNITUDE_MISMATCH"
-    assert A.validate_incumbent(vinc(raw=100_000), vrec([tr(X, PA, FROM_, 400_000)]))["status"] == "MAGNITUDE_MISMATCH"   # no price -> no dust
+    assert A.validate_incumbent(vinc(raw=100_000), vrec([tr(X, PA, FROM_, 110_000)]), d, p, 0.01)["status"] == "CONFIRMED"           # |10_000| <= floor
+    assert A.validate_incumbent(vinc(raw=100_000), vrec([tr(X, PA, FROM_, 110_001)]), d, p, 0.01)["status"] == "MAGNITUDE_MISMATCH"
+    assert A.validate_incumbent(vinc(raw=100_000), vrec([tr(X, PA, FROM_, 110_000)]))["status"] == "MAGNITUDE_MISMATCH"                # no price -> no floor
+    # the old $1 absolute floor is gone: a $0.03 profit cannot be "confirmed" by a $0.95 unrelated inflow
+    assert A.validate_incumbent(vinc(raw=30_000), vrec([tr(X, PA, FROM_, 950_000)]), d, p, 0.01)["status"] == "MAGNITUDE_MISMATCH"
+    assert A.validate_incumbent(vinc(raw=30_000), vrec([tr(X, PA, FROM_, 950_000)]), d, p, 1.0)["status"] == "CONFIRMED"               # (floor $1 would have)
 
 
 def test_sink_magnitude_1000x_not_confirmed_sink_and_ratio_recorded():
@@ -748,8 +758,8 @@ def test_sink_magnitude_1000x_not_confirmed_sink_and_ratio_recorded():
     assert v["profit_recipients"][0]["addr"] == SINK
     ok = A.validate_incumbent(sink_inc(), mk(40_246), pool_addrs=pools)
     assert ok["status"] == "CONFIRMED_SINK" and ok["net_over_raw"] == 1.0 and ok["confirmed_net_raw"] == 40_246
-    assert A.validate_incumbent(sink_inc(raw=10_000), mk(10_100), pool_addrs=pools)["status"] == "CONFIRMED_SINK"     # +1%
-    assert A.validate_incumbent(sink_inc(raw=10_000), mk(10_101), pool_addrs=pools)["status"] == "MAGNITUDE_MISMATCH"
+    assert A.validate_incumbent(sink_inc(raw=10_000), mk(10_500), pool_addrs=pools)["status"] == "CONFIRMED_SINK"     # +5%
+    assert A.validate_incumbent(sink_inc(raw=10_000), mk(10_501), pool_addrs=pools)["status"] == "MAGNITUDE_MISMATCH"
 
 
 def test_actual_gross_is_confirmed_net_usd_not_raw_profit():
@@ -810,7 +820,7 @@ def test_attribution_cli_outputs_sink_top_and_confirmed_usd(tmp_path):
         f.write(_json.dumps({"hash": "0xarb", "from": FROM_, "to": TO_, "transfers": [tr(X, PA, "0x" + "5c" * 20, 505_000)]}) + "\n")
     out = tmp_path / "o.json"
     A.main(["--episodes", str(epf), "--shards-dir", str(shards), "--watchlist", str(wl), "--txmeta", str(tm), "--decimals", str(dec),
-            "--token-prices", str(pr), "--out", str(out)])
+            "--token-prices", str(pr), "--sink-min-repeats", "1", "--out", str(out)])
     r = _json.loads(out.read_text())
     assert r["episodes"][0]["incumbent_validation"] == "CONFIRMED_SINK"
     assert r["episodes"][0]["incumbent_gross_profit"]["usd"] == 1.01 and r["episodes"][0]["incumbent_gross_profit"]["confirmed_net_raw"] == 505_000
@@ -877,3 +887,126 @@ def test_unwrapped_native_counted_separately_in_summary_and_report():
     sec = R.attribution_section(eps, attr)
     assert sec["incumbent_gross_profit_usd_sum"] == 0.0 and sec["incumbent_validation_taken"]["UNWRAPPED_NATIVE"] == {"count": 1, "gross_usd_sum": 12.5}
     assert "UNWRAPPED_NATIVE 1" in sec["conclusion"]
+
+
+# ---------------- r3l: real 0x28c3c789 case + same-entity evidence for CONFIRMED_SINK ----------------
+USDG_ = "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+FLEET = "0x62fc80823e766e4cc7cce3ca745d6bb39fbcf4ca"
+FROM33 = "0x33f938b8" + "00" * 16
+POOL_C612 = "0xc612" + "00" * 18
+SINK28 = "0x28c3c789" + "00" * 16
+HOOKFEE = "0xe5e702641e" + "00" * 15
+TOK4A = "0x4a0e65" + "00" * 17
+
+
+def real28(tx="0xfae852241b", sink=SINK28, frm=FROM33, to=FLEET):
+    i = vinc(cycle=USDG_, raw=528_104_079)
+    i.tx_hash, i.invoker_from, i.invoker_to, i.pools = tx, frm, to, [POOL_C612, "0x" + "c7" * 20]
+    rec_ = {"hash": tx, "from": frm, "to": to, "transfers": [
+        tr(USDG_, POOL_C612, to, 4_810_829_801), tr(USDG_, to, PM, 4_282_725_722), tr(USDG_, to, sink, 528_104_079),
+        tr(TOK4A, PM, HOOKFEE, 1_016_600_000_000_000_000)]}
+    return i, rec_
+
+
+def test_real_0x28c3c789_case_confirmed_sink_despite_third_party_hook_fee_receipt():
+    i, r_ = real28()
+    v = A.validate_incumbent(i, r_, pool_addrs={POOL_C612})
+    assert v["status"] == "CONFIRMED_SINK" and v["profit_recipients"] == [{"addr": SINK28, "amount": 528_104_079}]
+    assert v["net_over_raw"] == 1.0 and v["cycle_token_net"] == 0
+    assert TOK4A not in v["other_net_acquired"]                                    # the hook-fee recipient is not part of the entity
+
+
+def test_sink_entity_evidence_same_to_three_times_confirms_fewer_downgrades():
+    incs = []
+    for k in range(3):                                   # 3 txs, different from, SAME to (the fleet contract)
+        i, r_ = real28(tx=f"0xtx{k}", frm=f"0x{k:040x}")
+        i.validation = A.validate_incumbent(i, r_, pool_addrs={POOL_C612})
+        incs.append(i)
+    ev = A.apply_sink_entity_evidence(incs, 3)
+    assert [i.validation["status"] for i in incs] == ["CONFIRMED_SINK"] * 3 and ev["downgraded_no_entity_evidence"] == 0
+    assert ev["per_sink"][SINK28]["txs"] == 3 and ev["per_sink"][SINK28]["same_to_max"] == 3 and ev["per_sink"][SINK28]["same_from_max"] == 1
+    assert ev["per_sink"][SINK28]["by_to"] == {FLEET: 3}
+    ev2 = A.apply_sink_entity_evidence(incs[:2], 3)       # only 2 repeats (rerun on already-confirmed objects)
+    assert ev2["sink_candidates"] == 2 and ev2["downgraded_no_entity_evidence"] == 2
+    assert all(i.validation["status"] == "UNCONFIRMED" and i.validation["reason"] == "SINK_NO_ENTITY_EVIDENCE" for i in incs[:2])
+    assert incs[2].validation["status"] == "CONFIRMED_SINK"
+
+
+def test_sink_entity_evidence_same_from_also_counts_and_min_repeats_configurable():
+    incs = []
+    for k in range(3):                                   # SAME from, different to
+        i, r_ = real28(tx=f"0xtx{k}", to=f"0x{k + 1:040x}")
+        i.validation = A.validate_incumbent(i, r_, pool_addrs={POOL_C612})
+        incs.append(i)
+    ev = A.apply_sink_entity_evidence(incs, 3)
+    assert ev["downgraded_no_entity_evidence"] == 0 and ev["per_sink"][SINK28]["same_from_max"] == 3
+    incs2 = []
+    for k in range(3):                                   # nothing in common between the 3 txs
+        i, r_ = real28(tx=f"0xu{k}", frm=f"0x{k + 10:040x}", to=f"0x{k + 20:040x}")
+        i.validation = A.validate_incumbent(i, r_, pool_addrs={POOL_C612})
+        incs2.append(i)
+    assert A.apply_sink_entity_evidence(incs2, 3)["downgraded_no_entity_evidence"] == 3
+    incs3 = []
+    for k in range(3):
+        i, r_ = real28(tx=f"0xv{k}", frm=f"0x{k + 10:040x}", to=f"0x{k + 20:040x}")
+        i.validation = A.validate_incumbent(i, r_, pool_addrs={POOL_C612})
+        incs3.append(i)
+    assert A.apply_sink_entity_evidence(incs3, 1)["downgraded_no_entity_evidence"] == 0               # min_repeats=1
+
+
+def test_sink_entity_evidence_is_per_sink_and_ignores_dust_recipients_and_other_statuses():
+    other_sink = "0x" + "77" * 20
+    a, ra = real28(tx="0xa")
+    b, rb = real28(tx="0xb", sink=other_sink)                          # same entity, a DIFFERENT sink: separate counters
+    for i, r_ in ((a, ra), (b, rb)):
+        i.validation = A.validate_incumbent(i, r_, pool_addrs={POOL_C612})
+    c = vinc()
+    c.validation = {"status": "CONFIRMED", "profit_recipients": [{"addr": SINK28, "amount": 1}]}      # not a sink candidate
+    ev = A.apply_sink_entity_evidence([a, b, c], 2)
+    assert ev["sink_candidates"] == 2 and ev["downgraded_no_entity_evidence"] == 2 and c.validation["status"] == "CONFIRMED"
+    # a minor recipient (< 10% of the sink total) without evidence does not block a well-evidenced main sink
+    ODD = "0x" + "dd" * 20
+    incs = []
+    for k in range(3):
+        i, r_ = real28(tx=f"0xw{k}", frm=f"0x{k:040x}")
+        r_["transfers"].append(tr(USDG_, FLEET, ODD, 1_000_000))                      # 0.19% of the sink total
+        i.validation = A.validate_incumbent(i, r_, pool_addrs={POOL_C612})
+        assert i.validation["status"] == "CONFIRMED_SINK" and len(i.validation["profit_recipients"]) == 2
+        incs.append(i)
+    ev3 = A.apply_sink_entity_evidence(incs, 3)
+    assert ev3["downgraded_no_entity_evidence"] == 0 and all(i.validation["sink_entity_evidence"] for i in incs)
+    # ... but a recipient carrying >= 10% needs its own evidence: it appears in only ONE tx -> that tx is downgraded
+    incs2 = []
+    for k in range(3):
+        i, r_ = real28(tx=f"0xz{k}", frm=f"0x{k:040x}")
+        if k == 0:
+            i.raw_profit = 588_104_079
+            r_["transfers"].append(tr(USDG_, FLEET, "0x" + "ee" * 20, 60_000_000))    # 60M / 588M = 10.2% of the sink total
+        i.validation = A.validate_incumbent(i, r_, pool_addrs={POOL_C612})
+        incs2.append(i)
+    A.apply_sink_entity_evidence(incs2, 3)
+    assert incs2[0].validation["status"] == "UNCONFIRMED" and incs2[1].validation["status"] == "CONFIRMED_SINK"
+
+
+def test_cli_sink_min_repeats_default_three_downgrades_a_lone_sink(tmp_path):
+    A.parse_args(["--episodes", "e", "--shards-dir", "s", "--watchlist", "w"])
+    assert A.parse_args(["--episodes", "e", "--shards-dir", "s", "--watchlist", "w"]).sink_min_repeats == 3
+    assert A.parse_args(["--episodes", "e", "--shards-dir", "s", "--watchlist", "w"]).dust_usd == 0.01
+    shards = tmp_path / "s"
+    shards.mkdir()
+    with _gz.open(shards / "logs_100_199.jsonl.gz", "wt") as f:
+        for l in cycle_logs(tx="0xarb", block=105, tx_idx=2):
+            f.write(_json.dumps(l) + "\n")
+    wl = tmp_path / "wl.json"
+    wl.write_text(_json.dumps({"pools": {PA: {"token0": X, "token1": Y}, PB: {"token0": X, "token1": Y}}}))
+    epf = tmp_path / "ep.json"
+    epf.write_text(_json.dumps({"episodes": [dict(ep(open_b=100, close_b=110), episode_id="e1")], "window_end_block": 110, "flags": []}))
+    tm = tmp_path / "tm.jsonl.gz"
+    with _gz.open(tm, "wt") as f:
+        f.write(_json.dumps({"hash": "0xarb", "from": FROM_, "to": TO_, "transfers": [tr(X, PA, "0x" + "5c" * 20, 500_000)]}) + "\n")
+    out = tmp_path / "o.json"
+    A.main(["--episodes", str(epf), "--shards-dir", str(shards), "--watchlist", str(wl), "--txmeta", str(tm), "--out", str(out)])
+    r = _json.loads(out.read_text())
+    assert r["episodes"][0]["incumbent_validation"] == "UNCONFIRMED"
+    assert r["summary"]["sink_entity_evidence"]["downgraded_no_entity_evidence"] == 1
+    assert r["summary"]["sink_entity_evidence"]["per_sink"]["0x" + "5c" * 20]["txs"] == 1

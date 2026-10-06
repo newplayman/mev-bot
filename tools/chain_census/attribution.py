@@ -366,6 +366,7 @@ def load_prices(path: Optional[Path], eth_usd: Optional[float]) -> Dict[str, flo
 TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 
 
+MAGNITUDE_REL_TOL = 0.05
 NATIVE_ETH = "0x" + "0" * 40
 CONFIRMED_STATUSES = ("CONFIRMED", "CONFIRMED_SINK")
 ALL_STATUSES = ("CONFIRMED", "CONFIRMED_SINK", "AMBIGUOUS", "MAGNITUDE_MISMATCH", "UNWRAPPED_NATIVE", "UNCONFIRMED", "UNKNOWN_NATIVE", "UNKNOWN")
@@ -400,7 +401,7 @@ def _other_tokens_acquired(net_by_addr: Dict[str, Dict[str, int]], addrs, cyc: s
 
 
 def validate_incumbent(inc: "IncumbentTx", rec: Optional[Dict[str, Any]], decimals: Optional[Dict[str, int]] = None,
-                       prices: Optional[Dict[str, float]] = None, dust_usd: float = 1.0,
+                       prices: Optional[Dict[str, float]] = None, dust_usd: float = 0.01,
                        pool_addrs: Optional[set] = None) -> Dict[str, Any]:
     """Receipt net-flow validation of a cyclic incumbent.
       UNKNOWN_NATIVE  cycle token is native ETH (V4 native-currency pools): ERC20 Transfer logs can never show it;
@@ -436,7 +437,7 @@ def validate_incumbent(inc: "IncumbentTx", rec: Optional[Dict[str, Any]], decima
     out: Dict[str, Any] = {"cycle_token_net": actor_net, "other_net_acquired": {}}
     d_c, px_c = decimals.get(cyc), prices.get(cyc)
     dust_raw = (dust_usd / px_c) * (10 ** d_c) if (d_c is not None and px_c is not None and px_c > 0) else 0.0
-    tol = max(0.01 * inc.raw_profit, dust_raw)
+    tol = max(MAGNITUDE_REL_TOL * inc.raw_profit, dust_raw)      # relative-first; dust is only the $0.01 floor
 
     def usd_of(raw_amt):
         return (raw_amt / (10 ** d_c) * px_c) if (d_c is not None and px_c is not None and px_c > 0) else None
@@ -458,8 +459,10 @@ def validate_incumbent(inc: "IncumbentTx", rec: Optional[Dict[str, Any]], decima
     burned = {a: net_by_addr[a].get(cyc, 0) for a in BURN_ADDRS if net_by_addr.get(a, {}).get(cyc, 0) > 0}
     burn_total = sum(burned.values())
     if recips and inc.raw_profit > 0 and total >= inc.raw_profit - tol:
-        nonpool = [a for a in net_by_addr if a not in pools]
-        det, reason = _other_tokens_acquired(net_by_addr, nonpool, cyc, decimals, prices, dust_usd)
+        # only the actors and the identified profit recipients count: arbitrary third parties (e.g. a hook fee recipient
+        # paid by the PoolManager) do not make the tx ambiguous
+        entity = actors | set(recips)
+        det, reason = _other_tokens_acquired(net_by_addr, entity, cyc, decimals, prices, dust_usd)
         out["other_net_acquired"] = det
         out["profit_recipients"] = [{"addr": a, "amount": v} for a, v in sorted(recips.items(), key=lambda kv: -kv[1])]
         if reason:
@@ -479,6 +482,45 @@ def validate_incumbent(inc: "IncumbentTx", rec: Optional[Dict[str, Any]], decima
         return out
     out.update(status="UNCONFIRMED", reason="NO_CYCLE_TOKEN_NET_INFLOW")
     return out
+
+
+def apply_sink_entity_evidence(incumbents: List["IncumbentTx"], min_repeats: int = 3) -> Dict[str, Any]:
+    """CONFIRMED_SINK needs same-entity evidence: a sink recipient that carries >= 10% of the sink total must have
+    received profit (as a sink candidate) from >= min_repeats txs with the SAME tx.from or the SAME tx.to within the
+    analysed window.  Otherwise the tx is downgraded to UNCONFIRMED (reason SINK_NO_ENTITY_EVIDENCE).
+    Returns per-sink evidence counts."""
+    cands = [i for i in incumbents if (i.validation or {}).get("status") == "CONFIRMED_SINK"]
+    by_from: Dict[str, Dict[str, set]] = defaultdict(lambda: defaultdict(set))
+    by_to: Dict[str, Dict[str, set]] = defaultdict(lambda: defaultdict(set))
+    for i in cands:
+        for r in i.validation.get("profit_recipients") or []:
+            by_from[r["addr"]][(i.invoker_from or "").lower()].add(i.tx_hash)
+            by_to[r["addr"]][(i.invoker_to or "").lower()].add(i.tx_hash)
+    downgraded = 0
+    for i in cands:
+        recs = i.validation.get("profit_recipients") or []
+        tot = sum(r["amount"] for r in recs) or 1
+        ok = True
+        for r in recs:
+            if r["amount"] < 0.10 * tot:
+                continue
+            f = len(by_from[r["addr"]].get((i.invoker_from or "").lower(), ()))
+            t = len(by_to[r["addr"]].get((i.invoker_to or "").lower(), ()))
+            if max(f, t) < min_repeats:
+                ok = False
+        i.validation["sink_entity_evidence"] = ok
+        if not ok:
+            i.validation.update(status="UNCONFIRMED", reason="SINK_NO_ENTITY_EVIDENCE", sink_provisional=True)
+            downgraded += 1
+    evidence = {}
+    for sink in by_from:
+        evidence[sink] = {"txs": len(set().union(*by_from[sink].values())),
+                          "same_from_max": max(len(v) for v in by_from[sink].values()),
+                          "same_to_max": max(len(v) for v in by_to[sink].values()),
+                          "by_from": {k: len(v) for k, v in sorted(by_from[sink].items(), key=lambda kv: -len(kv[1]))[:5]},
+                          "by_to": {k: len(v) for k, v in sorted(by_to[sink].items(), key=lambda kv: -len(kv[1]))[:5]}}
+    return {"min_repeats": min_repeats, "sink_candidates": len(cands), "downgraded_no_entity_evidence": downgraded,
+            "per_sink": dict(sorted(evidence.items(), key=lambda kv: -kv[1]["txs"])[:50])}
 
 
 def apply_confirmed_net(inc: "IncumbentTx", decimals: Optional[Dict[str, int]], prices: Optional[Dict[str, float]]) -> None:
@@ -713,7 +755,9 @@ def parse_args(argv=None):
     parser.add_argument("--token-prices", type=Path, default=None, help="JSON {token: usd}; overrides built-ins")
     parser.add_argument("--eth-usd", type=float, default=None, help="WETH USD price (USDG/USDC are built in as 1.0)")
     parser.add_argument("--txmeta", type=Path, default=None, help="txmeta jsonl(.gz) from collect txmeta")
-    parser.add_argument("--dust-usd", type=float, default=1.0, help="receipt validation: other-token net acquisition above this USD (or unpriced) -> AMBIGUOUS")
+    parser.add_argument("--dust-usd", type=float, default=0.01, help="receipt validation: other-token net acquisition above this USD (or unpriced) -> AMBIGUOUS")
+    parser.add_argument("--sink-min-repeats", type=int, default=3,
+                        help="CONFIRMED_SINK needs the sink to receive from >= N txs with the same tx.from or tx.to")
     parser.add_argument("--window-end-block", type=int, default=None, help="close bound for RIGHT_CENSORED episodes")
     parser.add_argument("--out", type=Path, default=Path("reports/attribution.json"))
     return parser.parse_args(argv)
@@ -742,20 +786,26 @@ def main(argv=None):
     pool_addrs = set(universe)
     for inc in incumbents:
         inc.validation = validate_incumbent(inc, txm.get(inc.tx_hash.lower()), dmap, pmap, args.dust_usd, pool_addrs)
+    sink_ev = apply_sink_entity_evidence(incumbents, args.sink_min_repeats)
+    for inc in incumbents:
         apply_confirmed_net(inc, dmap, pmap)
     matched, summary = match_incumbents(episodes, incumbents, txm, window_end)
     summary["incumbent_validation"] = validation_summary(incumbents)
     summary["txmeta_join"] = join_stats
     summary["sink_recipient_top"] = sink_recipient_top(incumbents, dmap, pmap)
+    summary["sink_entity_evidence"] = sink_ev
     summary.update(coverage_summary(stats, args.min_coverage))
     summary["window_end_block_used"] = window_end
-    summary["hooked"] = hooked_incumbent_stats(incumbents, hooked_pools_of(universe))
+    hooked_set = hooked_pools_of(universe)
+    wl_pools = set(load_pool_meta(args.watchlist)) if args.watchlist else set(universe)
+    summary["hooked"] = hooked_incumbent_stats(incumbents, hooked_set)
     if isinstance(ep_data, dict) and ("SHARDS_NOT_GIVEN" in (ep_data.get("flags") or []) or ep_data.get("touch_filter") is False):
         summary["flags"] = list(summary.get("flags") or []) + ["EPISODES_UNFILTERED"]
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump({"summary": summary, "episodes": matched,
-                   "incumbents": [asdict(i) for i in incumbents]}, f, indent=2)
+                   "incumbents": [dict(asdict(i), touches_hooked=any(p in hooked_set for p in i.pools),
+                                       all_legs_in_watchlist=all(p in wl_pools for p in i.pools)) for i in incumbents]}, f, indent=2)
     print(f"incumbents={len(incumbents)} matched={summary['matched_episodes']}/{summary['total_episodes']} -> {args.out}")
 
 
