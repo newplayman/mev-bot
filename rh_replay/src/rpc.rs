@@ -28,6 +28,59 @@ impl std::fmt::Display for RpcError {
 
 impl std::error::Error for RpcError {}
 
+/// Python `repr()` of a parsed JSON value (what `str(res.get("error"))` yields for a dict error).
+pub fn py_repr(v: &serde_json::Value) -> String {
+    use serde_json::Value;
+    fn repr_str(s: &str) -> String {
+        let quote = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
+        let mut out = String::new();
+        out.push(quote);
+        for c in s.chars() {
+            match c {
+                '\\' => out.push_str("\\\\"),
+                '\n' => out.push_str("\\n"),
+                '\r' => out.push_str("\\r"),
+                '\t' => out.push_str("\\t"),
+                c if c == quote => {
+                    out.push('\\');
+                    out.push(c);
+                }
+                c if (c as u32) < 0x20 || c as u32 == 0x7f => {
+                    out.push_str(&format!("\\x{:02x}", c as u32))
+                }
+                c => out.push(c),
+            }
+        }
+        out.push(quote);
+        out
+    }
+    match v {
+        Value::Null => "None".to_string(),
+        Value::Bool(true) => "True".to_string(),
+        Value::Bool(false) => "False".to_string(),
+        Value::Number(n) => {
+            if let Some(f) = n.as_f64().filter(|_| n.is_f64()) {
+                if f.is_finite() && f == f.trunc() && f.abs() < 1e16 {
+                    format!("{f:.1}")
+                } else {
+                    format!("{f}")
+                }
+            } else {
+                n.to_string()
+            }
+        }
+        Value::String(s) => repr_str(s),
+        Value::Array(a) => format!("[{}]", a.iter().map(py_repr).collect::<Vec<_>>().join(", ")),
+        Value::Object(m) => format!(
+            "{{{}}}",
+            m.iter()
+                .map(|(k, v)| format!("{}: {}", repr_str(k), py_repr(v)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    }
+}
+
 /// Produces canonical JSON identical to Python `json.dumps(obj, sort_keys=True, separators=(',', ':'))`.
 pub fn canonical_json(val: &serde_json::Value) -> String {
     fn sort_val(v: &serde_json::Value) -> serde_json::Value {
@@ -76,12 +129,30 @@ pub struct TapeRecord {
     pub error: Option<serde_json::Value>,
 }
 
-/// TapeRpc: reads tools/hotpath_oracle tapes and serves ordered responses.
-/// TAPE_MISS is a hard error.
+/// TapeRpc: reads tools/hotpath_oracle tapes and serves recorded responses as an ANSWER source.
+///
+/// Matching rule (identical to Python `TapeReplayer` in `oracle_dump.py`): entries are indexed by
+/// `(method, canonical_json(params))` and consumed FIFO within a key. Calls with different keys are
+/// order-insensitive relative to each other (Python's async bootstrap scheduler can interleave
+/// pools, but each pool's own calls have unique params), while repeated identical keys
+/// (e.g. `eth_gasPrice` with `[]`) are served in recorded order.
+///
+/// The tape never decides WHAT to call or WHEN: it only answers calls that the replayed pipeline
+/// issued on its own. A call the tape lacks is a TAPE_MISS: it is counted (`miss_count`) and
+/// surfaces to the caller as an RPC error response (`Ok((None, Some("TAPE_MISS: ...")))`), exactly
+/// like Python treats an `{"ok": False, "error": ...}` RPC failure.
 pub struct TapeRpc {
     entries_by_key: HashMap<(String, String), VecDeque<TapeRecord>>,
     pub calls: Vec<(String, Vec<serde_json::Value>)>,
     pub total_loaded: usize,
+    /// Keep every issued call in `calls` (tests); disabled for full replays to save memory.
+    pub record_calls: bool,
+    /// Number of calls the tape had no (remaining) entry for.
+    pub miss_count: u64,
+    /// First few miss descriptions (method + truncated params) for diagnostics.
+    pub miss_samples: Vec<String>,
+    /// Number of calls served per method.
+    pub served_by_method: HashMap<String, u64>,
 }
 
 impl TapeRpc {
@@ -90,6 +161,10 @@ impl TapeRpc {
             entries_by_key: HashMap::new(),
             calls: Vec::new(),
             total_loaded: 0,
+            record_calls: true,
+            miss_count: 0,
+            miss_samples: Vec::new(),
+            served_by_method: HashMap::new(),
         }
     }
 
@@ -137,6 +212,29 @@ impl TapeRpc {
     pub fn remaining_count(&self) -> usize {
         self.entries_by_key.values().map(|q| q.len()).sum()
     }
+
+    /// Short descriptions of tape entries that were never served (diagnostics only).
+    pub fn remaining_summary(&self, limit: usize) -> Vec<String> {
+        let mut out = Vec::new();
+        for ((method, params), q) in &self.entries_by_key {
+            for rec in q {
+                if out.len() >= limit {
+                    return out;
+                }
+                let head: String = params.chars().take(120).collect();
+                let tail: String = {
+                    let n = params.chars().count();
+                    params.chars().skip(n.saturating_sub(100)).collect()
+                };
+                out.push(format!(
+                    "{method} seq={:?} err={} params={head} ... {tail}",
+                    rec.seq,
+                    rec.error.is_some()
+                ));
+            }
+        }
+        out
+    }
 }
 
 impl Default for TapeRpc {
@@ -151,20 +249,30 @@ impl RpcClient for TapeRpc {
         method: &str,
         params: &[serde_json::Value],
     ) -> Result<(Option<String>, Option<String>), RpcError> {
-        self.calls.push((method.to_string(), params.to_vec()));
+        if self.record_calls {
+            self.calls.push((method.to_string(), params.to_vec()));
+        }
         let canonical = canonical_json(&serde_json::Value::Array(params.to_vec()));
-        let key = (method.to_string(), canonical.clone());
+        let key = (method.to_string(), canonical);
 
         let q = self.entries_by_key.get_mut(&key);
         let entry = match q {
             Some(queue) if !queue.is_empty() => queue.pop_front().unwrap(),
             _ => {
-                return Err(RpcError::TapeMiss(format!(
-                    "TAPE_MISS: {} with params {}",
-                    method, canonical
-                )));
+                self.miss_count += 1;
+                let msg = format!("TAPE_MISS: {} with params {}", method, key.1);
+                if self.miss_samples.len() < 64 {
+                    let head: String = msg.chars().take(160).collect();
+                    let tail: String = {
+                        let n = msg.chars().count();
+                        msg.chars().skip(n.saturating_sub(80)).collect()
+                    };
+                    self.miss_samples.push(format!("{head} ... {tail}"));
+                }
+                return Ok((None, Some(format!("TAPE_MISS: {method}"))));
             }
         };
+        *self.served_by_method.entry(method.to_string()).or_insert(0) += 1;
 
         // Replay logic matching Python TapeReplayer / OracleStubClient:
         // err = entry.get("error") or entry["response"].get("error")
@@ -179,10 +287,11 @@ impl RpcClient for TapeRpc {
             }
         }
         if let Some(e) = err {
+            // Python: `str(res.get("error"))` -> the string itself, or the dict's repr().
             let err_str = if let Some(s) = e.as_str() {
                 s.to_string()
             } else {
-                e.to_string()
+                py_repr(&e)
             };
             return Ok((None, Some(err_str)));
         }
@@ -288,10 +397,21 @@ mod tests {
     fn test_canonical_json_sorting() {
         let obj = serde_json::json!([
             {"to": "0x123", "data": "0xabc"},
-            "0x4d3d39e"
+            "latest"
         ]);
         let s = canonical_json(&obj);
-        assert_eq!(s, r#"[{"data":"0xabc","to":"0x123"},"0x4d3d39e"]"#);
+        assert_eq!(s, r#"[{"data":"0xabc","to":"0x123"},"latest"]"#);
+    }
+
+    #[test]
+    fn py_repr_matches_python_str_of_error_dict() {
+        let e = serde_json::json!({"code": -32000, "message": "historical state 6e1a is not available"});
+        assert_eq!(
+            py_repr(&e),
+            "{'code': -32000, 'message': 'historical state 6e1a is not available'}"
+        );
+        let e2 = serde_json::json!({"a": null, "b": [true, 1.5, "it's"], "c": {"d": "x\"y"}});
+        assert_eq!(py_repr(&e2), "{'a': None, 'b': [True, 1.5, \"it's\"], 'c': {'d': 'x\"y'}}");
     }
 
     #[test]
@@ -310,5 +430,43 @@ mod tests {
         // Second call without response produces error
         let miss = rpc.call_raw("eth_call", &params);
         assert!(miss.is_err());
+    }
+
+    fn tape_from_lines(lines: &[&str]) -> TapeRpc {
+        TapeRpc::from_reader(std::io::Cursor::new(lines.join("\n"))).unwrap()
+    }
+
+    #[test]
+    fn tape_is_fifo_per_key_and_order_insensitive_across_keys() {
+        let mut t = tape_from_lines(&[
+            r#"{"method":"eth_call","params":[{"data":"0xaa","to":"0x1"},"0x10"],"result":"0x01"}"#,
+            r#"{"method":"eth_call","params":[{"data":"0xbb","to":"0x1"},"0x10"],"result":"0x02"}"#,
+            r#"{"method":"eth_call","params":[{"data":"0xaa","to":"0x1"},"0x10"],"result":"0x03"}"#,
+        ]);
+        let pa = [serde_json::json!({"to":"0x1","data":"0xaa"}), serde_json::json!("0x10")];
+        let pb = [serde_json::json!({"to":"0x1","data":"0xbb"}), serde_json::json!("0x10")];
+        // key B first although it was recorded second: order across keys does not matter
+        assert_eq!(t.call_raw("eth_call", &pb).unwrap().0.as_deref(), Some("0x02"));
+        // same key is served in recorded order
+        assert_eq!(t.call_raw("eth_call", &pa).unwrap().0.as_deref(), Some("0x01"));
+        assert_eq!(t.call_raw("eth_call", &pa).unwrap().0.as_deref(), Some("0x03"));
+        assert_eq!(t.miss_count, 0);
+    }
+
+    #[test]
+    fn tape_miss_is_counted_and_returned_as_rpc_error() {
+        let mut t = tape_from_lines(&[
+            r#"{"method":"eth_gasPrice","params":[],"result":"0x5"}"#,
+        ]);
+        assert_eq!(t.call_raw("eth_gasPrice", &[]).unwrap().0.as_deref(), Some("0x5"));
+        // second identical call: tape exhausted => miss, surfaced as RPC error (not a hard Err)
+        let (res, err) = t.call_raw("eth_gasPrice", &[]).unwrap();
+        assert!(res.is_none());
+        assert!(err.unwrap().starts_with("TAPE_MISS"));
+        // unknown key
+        let (res, err) = t.call_raw("eth_call", &[serde_json::json!("x")]).unwrap();
+        assert!(res.is_none() && err.is_some());
+        assert_eq!(t.miss_count, 2);
+        assert_eq!(t.remaining_count(), 0);
     }
 }

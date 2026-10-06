@@ -64,6 +64,9 @@ pub struct CompareStats {
     pub order_field_totals: HashMap<String, u64>,
     pub tape_miss_count: u64,
     pub total_signals_evaluated: u64,
+    pub oracle_signals_total: u64,
+    pub rust_signals_total: u64,
+    pub rust_only_signals: u64,
     pub gate_outcome_matches: u64,
     pub gate_outcome_mismatches: u64,
     pub order_exact_matches: u64,
@@ -476,7 +479,19 @@ pub fn compare_order(
     }
 }
 
+/// Placeholder outcome used in the confusion matrix when one side has a signal the other lacks.
+pub const NO_RUST_SIGNAL: &str = "<NO_RUST_SIGNAL>";
+pub const NO_ORACLE_SIGNAL: &str = "<NO_ORACLE_SIGNAL>";
+
 /// Compares judge_pair signals between Rust and Oracle.
+///
+/// Signals are aligned by key `(pool_cheap, pool_expensive, block_number)` in order of appearance.
+/// EVERY oracle signal is counted exactly once in the gate-outcome confusion matrix:
+/// - aligned: (oracle outcome, rust outcome);
+/// - oracle signal with no Rust counterpart: (oracle outcome, NO_RUST_SIGNAL);
+/// - Rust signal with no oracle counterpart: (NO_ORACLE_SIGNAL, rust outcome).
+///
+/// Rows whose signal counts differ are therefore never silently skipped.
 #[allow(clippy::too_many_arguments)]
 pub fn compare_signals(
     rust_signals: &[ReplaySignal],
@@ -488,68 +503,89 @@ pub fn compare_signals(
     mismatches: &mut Vec<MismatchEntry>,
     max_mismatches: usize,
 ) {
-    if rust_signals.len() == orc_signals.len() {
-        let mut all_matched = true;
-        let mut diff_reasons = Vec::new();
+    stats.oracle_signals_total += orc_signals.len() as u64;
+    stats.rust_signals_total += rust_signals.len() as u64;
 
-        for (idx, (rs, os)) in rust_signals.iter().zip(orc_signals.iter()).enumerate() {
-            let sig = &rs.signal;
-            let cheap_match = sig.pool_cheap.to_hex() == os.pool_cheap;
-            let exp_match = sig.pool_expensive.to_hex() == os.pool_expensive;
-            let blk_match = sig.block_number == os.block_number;
+    let mut rust_used = vec![false; rust_signals.len()];
+    let mut all_matched = true;
+    let mut diff_reasons: Vec<String> = Vec::new();
 
-            // Bit-exact float comparisons
-            let p_cheap_match = parse_hex_float(&os.price_cheap).map(|v| sig.price_cheap.to_bits() == v.to_bits()).unwrap_or(false);
-            let p_exp_match = parse_hex_float(&os.price_expensive).map(|v| sig.price_expensive.to_bits() == v.to_bits()).unwrap_or(false);
-            let gap_match = parse_hex_float(&os.gap_bps).map(|v| sig.gap_bps.to_bits() == v.to_bits()).unwrap_or(false);
-            let hurdle_match = parse_hex_float(&os.hurdle_bps).map(|v| sig.hurdle_bps.to_bits() == v.to_bits()).unwrap_or(false);
-            let excess_match = parse_hex_float(&os.excess_bps).map(|v| sig.excess_bps.to_bits() == v.to_bits()).unwrap_or(false);
-            let fee_c_match = parse_hex_float(&os.fee_cheap_bps).map(|v| sig.fee_cheap_bps.to_bits() == v.to_bits()).unwrap_or(false);
-            let fee_e_match = parse_hex_float(&os.fee_expensive_bps).map(|v| sig.fee_expensive_bps.to_bits() == v.to_bits()).unwrap_or(false);
-            let vol_c_match = parse_hex_float(&os.usd_volume_cheap).map(|v| sig.usd_volume_cheap.to_bits() == v.to_bits()).unwrap_or(false);
-            let vol_e_match = parse_hex_float(&os.usd_volume_expensive).map(|v| sig.usd_volume_expensive.to_bits() == v.to_bits()).unwrap_or(false);
-
-            if !cheap_match || !exp_match || !blk_match || !fee_c_match || !fee_e_match || !vol_c_match || !vol_e_match || !p_cheap_match || !p_exp_match || !gap_match || !hurdle_match || !excess_match {
+    for (idx, os) in orc_signals.iter().enumerate() {
+        let found = rust_signals.iter().enumerate().position(|(ri, rs)| {
+            !rust_used[ri]
+                && rs.signal.pool_cheap.to_hex() == os.pool_cheap
+                && rs.signal.pool_expensive.to_hex() == os.pool_expensive
+                && rs.signal.block_number == os.block_number
+        });
+        let ri = match found {
+            Some(ri) => ri,
+            None => {
                 all_matched = false;
-                diff_reasons.push(format!("signal[{idx}] field diff"));
-            }
-
-            // Gate outcome confusion matrix recording & check (if oracle provided it)
-            if let Some(o_outcome) = os.gate_outcome.as_deref() {
-                let r_outcome = &rs.gate_outcome;
-                stats.record_confusion(o_outcome, r_outcome);
-                if o_outcome != r_outcome {
-                    all_matched = false;
-                    diff_reasons.push(format!("signal[{idx}] outcome diff: rust={r_outcome} vs oracle={o_outcome}"));
+                diff_reasons.push(format!("oracle signal[{idx}] has no Rust counterpart"));
+                if let Some(o_outcome) = os.gate_outcome.as_deref() {
+                    stats.record_confusion(o_outcome, NO_RUST_SIGNAL);
                     stats.record_category(MismatchCategory::GATE_OUTCOME_MISMATCH);
                 }
+                let mut sink = Vec::new();
+                compare_order(None, os.order.as_ref(), stats, &mut sink);
+                continue;
             }
+        };
+        rust_used[ri] = true;
+        let rs = &rust_signals[ri];
+        let sig = &rs.signal;
+        let cheap_match = sig.pool_cheap.to_hex() == os.pool_cheap;
+        let exp_match = sig.pool_expensive.to_hex() == os.pool_expensive;
+        let blk_match = sig.block_number == os.block_number;
 
-            // Estimate field comparison
-            compare_estimate(rs.estimate.as_ref(), os.estimate.as_ref(), stats, &mut diff_reasons);
+        // Bit-exact float comparisons
+        let p_cheap_match = parse_hex_float(&os.price_cheap).map(|v| sig.price_cheap.to_bits() == v.to_bits()).unwrap_or(false);
+        let p_exp_match = parse_hex_float(&os.price_expensive).map(|v| sig.price_expensive.to_bits() == v.to_bits()).unwrap_or(false);
+        let gap_match = parse_hex_float(&os.gap_bps).map(|v| sig.gap_bps.to_bits() == v.to_bits()).unwrap_or(false);
+        let hurdle_match = parse_hex_float(&os.hurdle_bps).map(|v| sig.hurdle_bps.to_bits() == v.to_bits()).unwrap_or(false);
+        let excess_match = parse_hex_float(&os.excess_bps).map(|v| sig.excess_bps.to_bits() == v.to_bits()).unwrap_or(false);
+        let fee_c_match = parse_hex_float(&os.fee_cheap_bps).map(|v| sig.fee_cheap_bps.to_bits() == v.to_bits()).unwrap_or(false);
+        let fee_e_match = parse_hex_float(&os.fee_expensive_bps).map(|v| sig.fee_expensive_bps.to_bits() == v.to_bits()).unwrap_or(false);
+        let vol_c_match = parse_hex_float(&os.usd_volume_cheap).map(|v| sig.usd_volume_cheap.to_bits() == v.to_bits()).unwrap_or(false);
+        let vol_e_match = parse_hex_float(&os.usd_volume_expensive).map(|v| sig.usd_volume_expensive.to_bits() == v.to_bits()).unwrap_or(false);
 
-            // Order field comparison
-            compare_order(rs.order.as_ref(), os.order.as_ref(), stats, &mut diff_reasons);
+        if !cheap_match || !exp_match || !blk_match || !fee_c_match || !fee_e_match || !vol_c_match || !vol_e_match || !p_cheap_match || !p_exp_match || !gap_match || !hurdle_match || !excess_match {
+            all_matched = false;
+            diff_reasons.push(format!("signal[{idx}] field diff"));
         }
 
-        if all_matched && diff_reasons.is_empty() {
-            stats.signal_exact_matches += 1;
-        } else {
-            stats.signal_mismatches += 1;
-            stats.record_category(MismatchCategory::SIGNAL_FIELD_MISMATCH);
-            if mismatches.len() < max_mismatches {
-                mismatches.push(MismatchEntry {
-                    i,
-                    block,
-                    log_index,
-                    category: MismatchCategory::SIGNAL_FIELD_MISMATCH.as_str().to_string(),
-                    message: format!("Signals diff within same count: {:?}", diff_reasons),
-                    rust_side: serde_json::to_value(rust_signals).unwrap_or(serde_json::Value::Null),
-                    oracle_side: serde_json::to_value(orc_signals).unwrap_or(serde_json::Value::Null),
-                });
+        // Gate outcome confusion matrix recording & check (if oracle provided it)
+        if let Some(o_outcome) = os.gate_outcome.as_deref() {
+            let r_outcome = &rs.gate_outcome;
+            stats.record_confusion(o_outcome, r_outcome);
+            if o_outcome != r_outcome {
+                all_matched = false;
+                diff_reasons.push(format!("signal[{idx}] outcome diff: rust={r_outcome} vs oracle={o_outcome}"));
+                stats.record_category(MismatchCategory::GATE_OUTCOME_MISMATCH);
             }
         }
-    } else {
+
+        // Estimate field comparison
+        compare_estimate(rs.estimate.as_ref(), os.estimate.as_ref(), stats, &mut diff_reasons);
+
+        // Order field comparison
+        compare_order(rs.order.as_ref(), os.order.as_ref(), stats, &mut diff_reasons);
+    }
+
+    for (ri, rs) in rust_signals.iter().enumerate() {
+        if rust_used[ri] {
+            continue;
+        }
+        all_matched = false;
+        diff_reasons.push(format!("rust signal[{ri}] has no oracle counterpart"));
+        stats.rust_only_signals += 1;
+        stats.record_confusion(NO_ORACLE_SIGNAL, &rs.gate_outcome);
+        stats.record_category(MismatchCategory::GATE_OUTCOME_MISMATCH);
+        let mut sink = Vec::new();
+        compare_order(rs.order.as_ref(), None, stats, &mut sink);
+    }
+
+    if rust_signals.len() != orc_signals.len() {
         stats.signal_mismatches += 1;
         stats.record_category(MismatchCategory::SIGNAL_COUNT_MISMATCH);
         if mismatches.len() < max_mismatches {
@@ -559,14 +595,30 @@ pub fn compare_signals(
                 log_index,
                 category: MismatchCategory::SIGNAL_COUNT_MISMATCH.as_str().to_string(),
                 message: format!(
-                    "Signal count mismatch: Rust produced {} signals, Oracle recorded {}",
+                    "Signal count mismatch: Rust produced {} signals, Oracle recorded {}: {:?}",
                     rust_signals.len(),
-                    orc_signals.len()
+                    orc_signals.len(),
+                    diff_reasons
                 ),
+                rust_side: serde_json::to_value(rust_signals).unwrap_or(serde_json::Value::Null),
+                oracle_side: serde_json::to_value(orc_signals).unwrap_or(serde_json::Value::Null),
+            });
+        }
+    } else if all_matched && diff_reasons.is_empty() {
+        stats.signal_exact_matches += 1;
+    } else {
+        stats.signal_mismatches += 1;
+        stats.record_category(MismatchCategory::SIGNAL_FIELD_MISMATCH);
+        if mismatches.len() < max_mismatches {
+            mismatches.push(MismatchEntry {
+                i,
+                block,
+                log_index,
+                category: MismatchCategory::SIGNAL_FIELD_MISMATCH.as_str().to_string(),
+                message: format!("Signals diff within same count: {:?}", diff_reasons),
                 rust_side: serde_json::to_value(rust_signals).unwrap_or(serde_json::Value::Null),
                 oracle_side: serde_json::to_value(orc_signals).unwrap_or(serde_json::Value::Null),
             });
         }
     }
 }
-

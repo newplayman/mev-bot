@@ -2,6 +2,8 @@
 pub mod compare;
 pub mod config;
 pub mod loader;
+pub mod pipeline;
+pub mod pyrandom;
 pub mod replay;
 pub mod report;
 pub mod rpc;

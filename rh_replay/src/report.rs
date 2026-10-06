@@ -1,7 +1,7 @@
 use crate::compare::CompareStats;
 use crate::types::MismatchEntry;
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::fs::{create_dir_all, File};
 use std::io::{BufWriter, Write};
 use std::path::Path;
@@ -22,19 +22,22 @@ pub struct SummaryReport {
     pub signals_skipped_fee_unresolved: u64,
     pub v4_effective_fee_swap_log_applied: u64,
     pub total_signals_evaluated: u64,
+    pub oracle_signals_total: u64,
+    pub rust_signals_total: u64,
+    pub rust_only_signals: u64,
     pub gate_outcome_matches: u64,
     pub gate_outcome_mismatches: u64,
     pub confusion_matrix: std::collections::BTreeMap<String, std::collections::BTreeMap<String, u64>>,
-    pub estimate_field_matches: HashMap<String, u64>,
-    pub estimate_field_totals: HashMap<String, u64>,
+    pub estimate_field_matches: BTreeMap<String, u64>,
+    pub estimate_field_totals: BTreeMap<String, u64>,
     pub order_exact_matches: u64,
     pub order_mismatches: u64,
-    pub order_field_matches: HashMap<String, u64>,
-    pub order_field_totals: HashMap<String, u64>,
+    pub order_field_matches: BTreeMap<String, u64>,
+    pub order_field_totals: BTreeMap<String, u64>,
     pub tape_miss_count: u64,
-    pub mismatch_categories: HashMap<String, u64>,
-    pub state_field_matches: HashMap<String, u64>,
-    pub state_field_totals: HashMap<String, u64>,
+    pub mismatch_categories: BTreeMap<String, u64>,
+    pub state_field_matches: BTreeMap<String, u64>,
+    pub state_field_totals: BTreeMap<String, u64>,
 }
 
 impl From<&CompareStats> for SummaryReport {
@@ -54,19 +57,22 @@ impl From<&CompareStats> for SummaryReport {
             signals_skipped_fee_unresolved: s.signals_skipped_fee_unresolved,
             v4_effective_fee_swap_log_applied: s.v4_effective_fee_swap_log_applied,
             total_signals_evaluated: s.total_signals_evaluated,
+            oracle_signals_total: s.oracle_signals_total,
+            rust_signals_total: s.rust_signals_total,
+            rust_only_signals: s.rust_only_signals,
             gate_outcome_matches: s.gate_outcome_matches,
             gate_outcome_mismatches: s.gate_outcome_mismatches,
             confusion_matrix: s.confusion_matrix.clone(),
-            estimate_field_matches: s.estimate_field_matches.clone(),
-            estimate_field_totals: s.estimate_field_totals.clone(),
+            estimate_field_matches: s.estimate_field_matches.iter().map(|(k, v)| (k.clone(), *v)).collect(),
+            estimate_field_totals: s.estimate_field_totals.iter().map(|(k, v)| (k.clone(), *v)).collect(),
             order_exact_matches: s.order_exact_matches,
             order_mismatches: s.order_mismatches,
-            order_field_matches: s.order_field_matches.clone(),
-            order_field_totals: s.order_field_totals.clone(),
+            order_field_matches: s.order_field_matches.iter().map(|(k, v)| (k.clone(), *v)).collect(),
+            order_field_totals: s.order_field_totals.iter().map(|(k, v)| (k.clone(), *v)).collect(),
             tape_miss_count: s.tape_miss_count,
-            mismatch_categories: s.mismatch_categories.clone(),
-            state_field_matches: s.state_field_matches.clone(),
-            state_field_totals: s.state_field_totals.clone(),
+            mismatch_categories: s.mismatch_categories.iter().map(|(k, v)| (k.clone(), *v)).collect(),
+            state_field_matches: s.state_field_matches.iter().map(|(k, v)| (k.clone(), *v)).collect(),
+            state_field_totals: s.state_field_totals.iter().map(|(k, v)| (k.clone(), *v)).collect(),
         }
     }
 }

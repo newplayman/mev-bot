@@ -1,0 +1,1717 @@
+//! Port of the Python live pipeline's pre-send signal path (`tools/shadow/pipeline.py::SignalPipeline`
+//! as driven by `tools/hotpath_oracle/oracle_dump.py`).
+//!
+//! Design rules (see `P1E2_PROGRESS.md`, r6):
+//! * Every decision (which pools to bootstrap/retry/refresh, and WHEN) comes from replayed pipeline
+//!   state plus the deterministic synthetic clock `ns = block * 1e9 + logIndex * 1e3`. There are no
+//!   fixture-specific constants and the RPC tape is never inspected to decide anything: it is only
+//!   an answer source for calls this code issues on its own (see `rpc::TapeRpc`).
+//! * The scheduler (`request_window_async`, `pump_bootstrap_results`, `pump_eager_bootstrap_queue`,
+//!   `drain_and_execute_bootstrap_sync`) mirrors the Python control flow including its re-entrancy:
+//!   the oracle's `_sync_request_window_async` wrapper drains the bootstrap queue synchronously and
+//!   nested requests (while a drain is running) stay queued until the outer drain loop reaches them.
+//! * Jitter comes from a bit-exact `random.Random(42)` (`pyrandom::PyRandom`), consumed in the same
+//!   order as Python (`uniform(-j, j)` per installed window, `uniform(0, cj)` per failed bootstrap).
+
+use crate::compare::{
+    CompareStats, ReplaySignal, RAMSES_V3_FEE_ADJUSTMENT_TOPIC, V3_BURN_TOPIC, V3_MINT_TOPIC,
+    V4_MODIFY_LIQUIDITY_TOPIC,
+};
+use crate::config::Config;
+use crate::pyrandom::PyRandom;
+use crate::replay::{
+    build_shadow_order, to_quote_meta, DeterministicClock, OrderBuildInputs,
+    V4_POOL_MANAGER_ADDRESS,
+};
+use crate::rpc::{RpcClient, RpcError, TapeRpc};
+use crate::types::{
+    format_address, serialize_estimate_result, DecodedLog, MarketRefs, PairPersistenceTable,
+    PoolId, PoolMeta, RuntimeWatchlist, TaxCache, USDC_ADDRESS, USDG_ADDRESS, WETH_ADDRESS,
+};
+use crate::window::{canonical_pool_key, BootstrapMode, LocalStateStore, LocalWindow};
+use rh_core::amm_state::{PoolState, PoolStateStore};
+use rh_core::detect::{judge_pair, MAX_EXCESS_BPS_DEFAULT};
+use rh_core::types::LogRef;
+use rh_core::V2FeeTable;
+use rh_quote::types::FlashloanCaps;
+use rh_quote::LocalTickWindow;
+use ruint::aliases::U256;
+use std::collections::{HashMap, HashSet, VecDeque};
+
+// ---- Python `PipelineConfig` defaults used by the oracle run (not fixture-specific) ----
+/// `local_state_refresh_seconds`: age-based window refresh interval for ordinary pools.
+pub const LOCAL_STATE_REFRESH_S: f64 = 1800.0;
+/// `v3_onchain_fee_refresh_s`: refresh interval for on-chain-fee (Ramses-like) V3 pools.
+pub const V3_ONCHAIN_FEE_REFRESH_S: f64 = 300.0;
+/// `v3_onchain_fee_max_age_s`: a fee confirmation older than this makes the pool untrusted.
+pub const V3_ONCHAIN_FEE_MAX_AGE_S: f64 = 600.0;
+pub const V3_ONCHAIN_FEE_MARGIN_PIPS: u32 = 0;
+pub const LOCAL_BOOTSTRAP_COOLDOWN_S: f64 = 60.0;
+pub const LOCAL_BOOTSTRAP_COOLDOWN_JITTER: f64 = 0.2;
+pub const LOCAL_STATE_REFRESH_JITTER: f64 = 0.2;
+pub const LOCAL_BOOTSTRAP_QUEUE_MAX: usize = 64;
+pub const LOCAL_BOOTSTRAP_REQUEST_CAP: u64 = 60_000;
+pub const LOCAL_BOOTSTRAP_MAX_PIN_AGE_BLOCKS: u64 = 200;
+pub const LOCAL_STATE_HALF_WIDTH_WORDS: i32 = 16;
+pub const LOCAL_BOOTSTRAP_MULTICALL_MAX_SUBCALLS: usize = 256;
+/// `local_audit_max_per_sec` after the local2 budget default (200 -> 2000) is applied.
+pub const LOCAL_AUDIT_MAX_PER_SEC: u64 = 2000;
+/// `PipelineConfig.local_prescreen_prune_directions` (default False: both directions evaluated).
+pub const LOCAL_PRESCREEN_PRUNE_DIRECTIONS: bool = false;
+/// `PipelineConfig.local2_word_boundary_steps` (default "off").
+pub const LOCAL2_WORD_BOUNDARY_STEPS: bool = false;
+pub const HOT_POOL_WINDOW_SECONDS: f64 = 60.0;
+pub const EAGER_RETRY_MAX: u32 = 3;
+/// Median gas used by the oracle run (`reports/audit8/INCUMBENT_REALIZED.json`).
+pub const MEDIAN_GAS_USED: u64 = 474_834;
+/// Fixed seed of the oracle's `_jitter_rng` (`random.Random(42)`).
+pub const JITTER_SEED: u32 = 42;
+/// First market-refs failure back-off (seconds), doubled up to the refresh interval.
+pub const MARKET_REFS_BACKOFF_START_S: f64 = 2.0;
+
+pub fn pid_key(pid: &PoolId) -> String {
+    canonical_pool_key(&pid.to_hex())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReqStatus {
+    Disabled,
+    NotTickPool,
+    HookedV4,
+    NoKey,
+    InFlight,
+    Fresh,
+    NoFeeOrTickSpacing,
+    Cooldown,
+    Cap,
+    QueueFull,
+    NoPinnedBlock,
+    HeadBehindAppliedEvents,
+    Queued,
+}
+
+struct QueueItem {
+    seq: u64,
+    key: String,
+    pid: PoolId,
+    pinned_hint: u64,
+}
+
+pub struct BootstrapResult {
+    pub key: String,
+    pub win: Option<LocalTickWindow>,
+    pub calls: u64,
+    pub pinned: u64,
+    pub err: Option<String>,
+}
+
+/// Per-job RPC proxy: counts calls, enforces the request cap and the pin-expiry check
+/// (Python `_BootstrapClient`; the eager path's `_BootstrapWorkerProxy` has neither).
+struct JobRpc<'a> {
+    rpc: &'a mut TapeRpc,
+    calls: u64,
+    cap_remaining: Option<u64>,
+    pin: Option<(u64, Option<u64>)>,
+}
+
+impl RpcClient for JobRpc<'_> {
+    fn call_raw(
+        &mut self,
+        method: &str,
+        params: &[serde_json::Value],
+    ) -> Result<(Option<String>, Option<String>), RpcError> {
+        if let Some((pinned, Some(head))) = self.pin {
+            if head > pinned && head - pinned > LOCAL_BOOTSTRAP_MAX_PIN_AGE_BLOCKS {
+                return Err(RpcError::RpcFailed("PIN_EXPIRED".to_string()));
+            }
+        }
+        if let Some(rem) = self.cap_remaining {
+            if self.calls >= rem {
+                return Err(RpcError::RpcFailed("REQUEST_CAP_REACHED".to_string()));
+            }
+        }
+        self.calls += 1;
+        self.rpc.call_raw(method, params)
+    }
+}
+
+/// Outcome of feeding one log through the pipeline.
+pub enum LogOutcome {
+    /// Ramses `FeeAdjustment` log (absorbed by the fee path).
+    FeeAdjustment,
+    /// V3 Mint/Burn or V4 ModifyLiquidity log (absorbed by the liquidity path).
+    Liquidity,
+    /// Not applied to the pool store.
+    NotApplied { reason: &'static str },
+    /// Applied; `pool` is the updated pool and `signals` the signals evaluated for it.
+    Applied { pool: PoolId, signals: Vec<ReplaySignal> },
+}
+
+/// Diagnostics of the scheduler (not used for decisions).
+#[derive(Default, Debug, Clone)]
+pub struct SchedulerStats {
+    pub jobs_ok: u64,
+    pub jobs_failed: u64,
+    pub skipped_cooldown: u64,
+    pub requests_by_status: HashMap<String, u64>,
+    pub eager_attempted: u64,
+    pub eager_completed_after_round1: u64,
+    pub window_state_overrides: u64,
+    pub v3_fee_events_applied: u64,
+    pub untrusted_by_reason: HashMap<String, u64>,
+    pub no_estimate_by_reason: HashMap<String, u64>,
+    pub local2_below_min_net_profit: u64,
+    pub local2_orders_emitted: u64,
+}
+
+pub struct Pipeline<'w> {
+    pub cfg: &'w Config,
+    pub wl: &'w RuntimeWatchlist,
+    pub store: PoolStateStore,
+    pub lss: LocalStateStore,
+    pub rpc: Option<TapeRpc>,
+    pub stats: CompareStats,
+    pub market: MarketRefs,
+    pub tax_cache: TaxCache,
+    pub pair_persistence: PairPersistenceTable,
+    pub flashloan_caps: FlashloanCaps,
+    pub v2_fee_table: V2FeeTable,
+    pub clock: DeterministicClock,
+
+    // synthetic clock
+    pub now_ns: u64,
+    pub now_wall: f64,
+    pub feed_head: Option<u64>,
+    pub log_clock: Option<u64>,
+
+    // scheduler
+    rng: PyRandom,
+    key_to_pid: HashMap<String, PoolId>,
+    eager_pools: HashSet<String>,
+    eager_todo: Vec<String>,
+    eager_retry: Vec<String>,
+    eager_retries: HashMap<String, u32>,
+    eager_retry_next_at: f64,
+    eager_completed: HashSet<String>,
+    pub eager_bootstrap_done: bool,
+    in_flight: HashSet<String>,
+    queue: Vec<QueueItem>,
+    queue_seq: u64,
+    results: VecDeque<BootstrapResult>,
+    fail_until: HashMap<String, f64>,
+    pool_hits: HashMap<String, VecDeque<f64>>,
+    pool_signal_counts: HashMap<String, u64>,
+    pool_last_signal_time: HashMap<String, f64>,
+    issued_hour_key: i64,
+    issued_current_hour: u64,
+    latest_fee_adj: HashMap<String, (u32, (u64, u64), u64)>,
+    in_sync_req: bool,
+    rpc_mode: bool,
+    local2_last_quoted: HashMap<(String, String, u64), String>,
+    audit_bucket_sec: i64,
+    audit_bucket_count: u64,
+
+    // market refs scheduling
+    market_next_interval_s: Option<f64>,
+    market_backoff_s: f64,
+
+    pub scheduler_stats: SchedulerStats,
+}
+
+impl<'w> Pipeline<'w> {
+    pub fn new(
+        cfg: &'w Config,
+        wl: &'w RuntimeWatchlist,
+        rpc: Option<TapeRpc>,
+        tax_cache: TaxCache,
+        pair_persistence: PairPersistenceTable,
+        eth_price_seed: Option<f64>,
+    ) -> Self {
+        let mut store = PoolStateStore::new(wl.pool_meta.clone());
+        store.inherit_v2_swap_reserves = true;
+        let mut market = MarketRefs::new(wl, false);
+        market.eth_price_usd = eth_price_seed;
+        // `base_fee_wei = int(args.base_fee_gwei * 1e9)` (oracle config).
+        market.base_fee_wei = Some((cfg.base_fee_gwei * 1e9) as u64);
+        let mut lss = LocalStateStore::new(
+            LOCAL_STATE_REFRESH_S,
+            LOCAL_STATE_HALF_WIDTH_WORDS,
+            BootstrapMode::Batch,
+            LOCAL_BOOTSTRAP_MULTICALL_MAX_SUBCALLS,
+            false,
+        );
+        lss.strict_pinned = true;
+        let mut rpc = rpc;
+        if let Some(r) = rpc.as_mut() {
+            r.record_calls = false;
+        }
+        let rpc_mode = rpc.is_some();
+
+        let mut key_to_pid = HashMap::new();
+        for pid in wl.pool_meta.keys() {
+            key_to_pid.insert(pid_key(pid), *pid);
+        }
+        // Eager bootstrap pools: every V3/V4 pool in the pair index (Python `__init__`, local2 mode).
+        let mut eager_pools: HashSet<String> = HashSet::new();
+        for (_, pools) in &wl.pair_index {
+            for pid in pools {
+                if let Some(m) = wl.pool_meta.get(pid) {
+                    // Hooked V4 pools (hooks != 0) are never bootstrapped: Python's
+                    // `_request_window_async` answers "hooked_v4" for them, and the recorded oracle
+                    // tapes contain no bootstrap calls for them (see P1E2_PROGRESS.md r6, note 2).
+                    let hooked_v4 = m.is_v4 && m.hooks.is_some();
+                    if (m.is_v3 || m.is_v4) && !hooked_v4 {
+                        eager_pools.insert(pid_key(pid));
+                    }
+                }
+            }
+        }
+        let mut eager_todo: Vec<String> = eager_pools.iter().cloned().collect();
+        eager_todo.sort();
+
+        Self {
+            cfg,
+            wl,
+            store,
+            lss,
+            rpc,
+            stats: CompareStats::default(),
+            market,
+            tax_cache,
+            pair_persistence,
+            flashloan_caps: FlashloanCaps {
+                usdg: Some(U256::from(48_000_000_000_000u64)),
+                usdc: Some(U256::from(48_000_000_000_000u64)),
+                weth: Some(U256::from(19_000_000_000_000_000_000u128)),
+            },
+            v2_fee_table: V2FeeTable::default_table(),
+            clock: DeterministicClock::default(),
+            now_ns: 0,
+            now_wall: 1_700_000_000.0,
+            feed_head: None,
+            log_clock: None,
+            rng: PyRandom::new(JITTER_SEED),
+            key_to_pid,
+            eager_pools,
+            eager_todo,
+            eager_retry: Vec::new(),
+            eager_retries: HashMap::new(),
+            eager_retry_next_at: 0.0,
+            eager_completed: HashSet::new(),
+            eager_bootstrap_done: false,
+            in_flight: HashSet::new(),
+            queue: Vec::new(),
+            queue_seq: 0,
+            results: VecDeque::new(),
+            fail_until: HashMap::new(),
+            pool_hits: HashMap::new(),
+            pool_signal_counts: HashMap::new(),
+            pool_last_signal_time: HashMap::new(),
+            issued_hour_key: i64::MIN,
+            issued_current_hour: 0,
+            latest_fee_adj: HashMap::new(),
+            in_sync_req: false,
+            rpc_mode,
+            local2_last_quoted: HashMap::new(),
+            audit_bucket_sec: -1,
+            audit_bucket_count: 0,
+            market_next_interval_s: None,
+            market_backoff_s: MARKET_REFS_BACKOFF_START_S,
+            scheduler_stats: SchedulerStats::default(),
+        }
+    }
+
+    // ------------------------------------------------------------------ clock
+
+    /// Python `DeterministicClock.set_block_and_index`.
+    pub fn set_clock(&mut self, block: u64, log_index: u64) {
+        self.now_ns = block * 1_000_000_000 + log_index * 1_000;
+        self.now_wall = 1_700_000_000.0 + (block as f64) + (log_index as f64) * 0.001;
+        self.clock
+            .ns
+            .store(self.now_ns, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// `time.monotonic()` under the synthetic clock: `float(ns) / 1e9`.
+    #[inline]
+    pub fn now_mono(&self) -> f64 {
+        self.now_ns as f64 / 1e9
+    }
+
+    #[inline]
+    fn utc_hour_key(&self) -> i64 {
+        (self.now_wall / 3600.0).floor() as i64
+    }
+
+    #[inline]
+    fn current_feed_head(&self) -> Option<u64> {
+        self.feed_head.or(self.log_clock)
+    }
+
+    pub fn tape_miss_count(&self) -> u64 {
+        self.rpc.as_ref().map(|r| r.miss_count).unwrap_or(0)
+    }
+
+    // --------------------------------------------------------------- helpers
+
+    fn is_v3_onchain_fee_pool(&self, pid: &PoolId) -> bool {
+        match (self.wl.pool_meta.get(pid), self.wl.pool_props.get(pid)) {
+            (Some(m), Some(p)) if m.is_v3 => p
+                .venue
+                .as_ref()
+                .map(|v| {
+                    let v = v.trim().to_lowercase();
+                    !v.is_empty() && self.wl.v3_onchain_venues.contains(&v)
+                })
+                .unwrap_or(false),
+            _ => false,
+        }
+    }
+
+    fn v3_onchain_fee_enabled(&self) -> bool {
+        !self.wl.v3_onchain_venues.is_empty()
+    }
+
+    // ------------------------------------------------------ scheduler (hits)
+
+    fn record_pool_signal_hit(&mut self, key: &str) {
+        let now = self.now_mono();
+        let dq = self.pool_hits.entry(key.to_string()).or_default();
+        dq.push_back(now);
+        let cut = now - HOT_POOL_WINDOW_SECONDS;
+        while dq.front().is_some_and(|&t| t < cut) {
+            dq.pop_front();
+        }
+    }
+
+    fn pool_hot_score(&mut self, key: &str) -> usize {
+        let now = self.now_mono();
+        match self.pool_hits.get_mut(key) {
+            None => 0,
+            Some(dq) => {
+                let cut = now - HOT_POOL_WINDOW_SECONDS;
+                while dq.front().is_some_and(|&t| t < cut) {
+                    dq.pop_front();
+                }
+                dq.len()
+            }
+        }
+    }
+
+    /// Python `_HotPoolQueue.get`: hottest pool first, FIFO among equals.
+    fn queue_get(&mut self) -> Option<QueueItem> {
+        if self.queue.is_empty() {
+            return None;
+        }
+        let keys: Vec<String> = self.queue.iter().map(|q| q.key.clone()).collect();
+        let mut best_i = 0usize;
+        let mut best: Option<(usize, std::cmp::Reverse<u64>)> = None;
+        for (i, k) in keys.iter().enumerate() {
+            let sc = self.pool_hot_score(k);
+            let cand = (sc, std::cmp::Reverse(self.queue[i].seq));
+            if best.as_ref().is_none_or(|b| cand > *b) {
+                best = Some(cand);
+                best_i = i;
+            }
+        }
+        Some(self.queue.remove(best_i))
+    }
+
+    // ------------------------------------------------- scheduler (request)
+
+    /// Python `SignalPipeline._request_window_async` (the original: never blocks, never issues RPC).
+    fn request_window_async_inner(
+        &mut self,
+        pid: &PoolId,
+        current_block: Option<u64>,
+        force: bool,
+    ) -> ReqStatus {
+        if !self.rpc_mode {
+            return ReqStatus::Disabled;
+        }
+        let wl = self.wl;
+        let meta: &PoolMeta = match wl.pool_meta.get(pid) {
+            Some(m) => m,
+            None => return ReqStatus::NoKey,
+        };
+        let (is_v3, is_v4) = (meta.is_v3, meta.is_v4);
+        if !is_v3 && !is_v4 {
+            return ReqStatus::NotTickPool;
+        }
+        if is_v4 && meta.hooks.is_some() {
+            return ReqStatus::HookedV4;
+        }
+        let key = pid_key(pid);
+        if key.is_empty() {
+            return ReqStatus::NoKey;
+        }
+        self.record_pool_signal_hit(&key);
+        if self.in_flight.contains(&key) {
+            return ReqStatus::InFlight;
+        }
+        let refresh_s = if self.is_v3_onchain_fee_pool(pid) {
+            Some(V3_ONCHAIN_FEE_REFRESH_S)
+        } else {
+            None
+        };
+        if !force && !self.lss.needs_refresh(&key, None, refresh_s, self.now_ns) {
+            return ReqStatus::Fresh;
+        }
+        if meta.fee.is_none() || (is_v4 && meta.tick_spacing.is_none()) {
+            return ReqStatus::NoFeeOrTickSpacing;
+        }
+        if self.fail_until.get(&key).copied().unwrap_or(0.0) > self.now_mono() {
+            self.scheduler_stats.skipped_cooldown += 1;
+            return ReqStatus::Cooldown;
+        }
+        let cur_hr = self.utc_hour_key();
+        if self.issued_hour_key != cur_hr {
+            self.issued_hour_key = cur_hr;
+            self.issued_current_hour = 0;
+        }
+        if self.issued_current_hour >= LOCAL_BOOTSTRAP_REQUEST_CAP {
+            return ReqStatus::Cap;
+        }
+        if self.queue.len() >= LOCAL_BOOTSTRAP_QUEUE_MAX {
+            return ReqStatus::QueueFull;
+        }
+        let head = self.current_feed_head();
+        let pinned = match head {
+            Some(h) if h > 0 => h,
+            _ => match current_block {
+                Some(b) if b > 0 => b,
+                _ => return ReqStatus::NoPinnedBlock,
+            },
+        };
+        if let Some(old) = self.lss.windows.get(&key) {
+            if old.window.applied_event_max_block >= pinned {
+                return ReqStatus::HeadBehindAppliedEvents;
+            }
+        }
+        self.in_flight.insert(key.clone());
+        self.queue_seq += 1;
+        self.queue.push(QueueItem {
+            seq: self.queue_seq,
+            key,
+            pid: *pid,
+            pinned_hint: pinned,
+        });
+        ReqStatus::Queued
+    }
+
+    /// The oracle's `_sync_request_window_async` wrapper: request, and (when not already inside a
+    /// synchronous drain) drain the queue inline.
+    pub fn request_window_async(
+        &mut self,
+        pid: &PoolId,
+        current_block: Option<u64>,
+        force: bool,
+    ) -> ReqStatus {
+        let res = self.request_window_async_inner(pid, current_block, force);
+        *self
+            .scheduler_stats
+            .requests_by_status
+            .entry(format!("{res:?}"))
+            .or_insert(0) += 1;
+        if res == ReqStatus::Queued && !self.in_sync_req {
+            self.in_sync_req = true;
+            self.drain_and_execute_bootstrap_sync(current_block);
+            self.in_sync_req = false;
+        }
+        res
+    }
+
+    // --------------------------------------------------- scheduler (execute)
+
+    fn exec_bootstrap_job(
+        &mut self,
+        key: &str,
+        pid: &PoolId,
+        pinned: u64,
+        proxied: bool,
+    ) -> BootstrapResult {
+        let meta = match self.wl.pool_meta.get(pid) {
+            Some(m) => m.clone(),
+            None => {
+                return BootstrapResult {
+                    key: key.to_string(),
+                    win: None,
+                    calls: 0,
+                    pinned,
+                    err: Some("KeyError".to_string()),
+                }
+            }
+        };
+        let head = self.current_feed_head();
+        let cap_remaining = if proxied {
+            let cur_hr = self.utc_hour_key();
+            if self.issued_hour_key != cur_hr {
+                self.issued_hour_key = cur_hr;
+                self.issued_current_hour = 0;
+            }
+            Some(LOCAL_BOOTSTRAP_REQUEST_CAP.saturating_sub(self.issued_current_hour))
+        } else {
+            None
+        };
+        let now_ns = self.now_ns;
+        let rpc = match self.rpc.as_mut() {
+            Some(r) => r,
+            None => {
+                return BootstrapResult {
+                    key: key.to_string(),
+                    win: None,
+                    calls: 0,
+                    pinned,
+                    err: Some("OracleNoNetwork".to_string()),
+                }
+            }
+        };
+        let mut job = JobRpc {
+            rpc,
+            calls: 0,
+            cap_remaining,
+            pin: if proxied { Some((pinned, head)) } else { None },
+        };
+        let mut scratch = LocalStateStore::new(
+            LOCAL_STATE_REFRESH_S,
+            LOCAL_STATE_HALF_WIDTH_WORDS,
+            BootstrapMode::Batch,
+            LOCAL_BOOTSTRAP_MULTICALL_MAX_SUBCALLS,
+            true,
+        );
+        let block_ref = format!("0x{:x}", pinned);
+        let res: Result<LocalTickWindow, RpcError> = if meta.is_v4 {
+            match (meta.fee, meta.tick_spacing) {
+                (Some(fee), Some(ts)) => scratch.init_v4_window(
+                    &mut job,
+                    key,
+                    &format_address(&V4_POOL_MANAGER_ADDRESS),
+                    ts,
+                    fee,
+                    &block_ref,
+                    Some(pinned),
+                    now_ns,
+                ),
+                _ => Err(RpcError::RpcFailed("TypeError".to_string())),
+            }
+        } else {
+            match meta.fee {
+                Some(fee) => scratch.init_v3_window(
+                    &mut job,
+                    key,
+                    None,
+                    fee,
+                    &block_ref,
+                    Some(pinned),
+                    Some(true),
+                    now_ns,
+                ),
+                None => Err(RpcError::RpcFailed("TypeError".to_string())),
+            }
+        };
+        let calls = job.calls;
+        if proxied {
+            self.issued_current_hour += calls;
+        }
+        match res {
+            Ok(win) => BootstrapResult {
+                key: key.to_string(),
+                win: Some(win),
+                calls,
+                pinned,
+                err: None,
+            },
+            Err(e) => BootstrapResult {
+                key: key.to_string(),
+                win: None,
+                calls,
+                pinned,
+                err: Some(e.to_string()),
+            },
+        }
+    }
+
+    /// Python `_drain_and_execute_bootstrap_sync`.
+    fn drain_and_execute_bootstrap_sync(&mut self, current_block: Option<u64>) {
+        while let Some(item) = self.queue_get() {
+            let head_now = self.current_feed_head();
+            let mut pinned = match head_now {
+                Some(h) if h > 0 => h,
+                _ => item.pinned_hint,
+            };
+            if pinned == 0 {
+                if let Some(b) = current_block {
+                    pinned = b;
+                }
+            }
+            let cur_hr = self.utc_hour_key();
+            if self.issued_hour_key != cur_hr {
+                self.issued_hour_key = cur_hr;
+                self.issued_current_hour = 0;
+            }
+            let result = if self.issued_current_hour >= LOCAL_BOOTSTRAP_REQUEST_CAP {
+                BootstrapResult {
+                    key: item.key.clone(),
+                    win: None,
+                    calls: 0,
+                    pinned,
+                    err: Some("REQUEST_CAP_REACHED".to_string()),
+                }
+            } else {
+                self.exec_bootstrap_job(&item.key, &item.pid, pinned, true)
+            };
+            self.results.push_back(result);
+            self.pump_bootstrap_results();
+        }
+    }
+
+    // ------------------------------------------------------ scheduler (pump)
+
+    /// Python `pump_bootstrap_results`.
+    pub fn pump_bootstrap_results(&mut self) {
+        if !self.rpc_mode {
+            return;
+        }
+        while let Some(r) = self.results.pop_front() {
+            self.install_result(r);
+        }
+        self.pump_eager_bootstrap_queue();
+        if !self.eager_pools.is_empty() && !self.eager_bootstrap_done {
+            let completed = self.eager_completed.len();
+            let total = self.eager_pools.len();
+            let queue_empty = self.queue.is_empty();
+            if completed >= total
+                || (self.eager_todo.is_empty() && self.in_flight.is_empty() && queue_empty)
+            {
+                self.eager_bootstrap_done = true;
+            }
+        }
+    }
+
+    fn install_result(&mut self, r: BootstrapResult) {
+        let key = r.key.clone();
+        self.in_flight.remove(&key);
+        let old_initialized = self.lss.windows.get(&key).map(|w| w.window.initialized);
+        let pid = self.key_to_pid.get(&key).copied();
+        match r.win {
+            Some(mut win) if win.initialized => {
+                if self.eager_pools.contains(&key) {
+                    self.eager_completed.insert(key.clone());
+                }
+                let jit = LOCAL_STATE_REFRESH_JITTER.max(0.0);
+                let refresh_jitter = if jit > 0.0 {
+                    1.0 + self.rng.uniform(-jit, jit)
+                } else {
+                    1.0
+                };
+                self.scheduler_stats.jobs_ok += 1;
+                self.fail_until.remove(&key);
+                let mut fee_event_id: Option<(u64, u64)> = None;
+                if let Some(pid) = pid {
+                    if self.is_v3_onchain_fee_pool(&pid) {
+                        win.onchain_fee_margin_pips = V3_ONCHAIN_FEE_MARGIN_PIPS as i32;
+                        if win.onchain_fee_pips.is_some() {
+                            win.fee_last_confirmed_monotonic_ns = Some(self.now_ns);
+                            win.fee_source = "onchain_fee()".to_string();
+                        }
+                        if let Some(&(adj_fee, adj_evt, adj_time)) = self.latest_fee_adj.get(&key) {
+                            if win.pinned_block.is_none_or(|p| adj_evt.0 >= p) {
+                                win.onchain_fee_pips = Some(adj_fee);
+                                win.fee_source = "fee_event".to_string();
+                                win.fee_last_confirmed_monotonic_ns = Some(adj_time);
+                                fee_event_id = Some(adj_evt);
+                            }
+                        }
+                    }
+                    // Window snapshot -> pool state override (Python: `st.block_number <= pinned`).
+                    if let Some(st) = self.store.states.get_mut(&pid) {
+                        if let Some(pinned) = win.pinned_block.filter(|&p| p > 0) {
+                            if st.block_number <= pinned {
+                                if win.sqrt_price_x96.is_some() && win.tick.is_some() {
+                                    st.sqrt_price_x96 = win.sqrt_price_x96;
+                                    st.tick = win.tick;
+                                    if win.liquidity.is_some() {
+                                        st.liquidity = win.liquidity;
+                                    }
+                                    st.block_number = pinned;
+                                    st.log_index = None;
+                                    self.scheduler_stats.window_state_overrides += 1;
+                                } else if win.liquidity.is_some() {
+                                    st.liquidity = win.liquidity;
+                                }
+                            }
+                        }
+                    }
+                }
+                let mut lw = LocalWindow::new(win);
+                lw.refresh_jitter = refresh_jitter;
+                lw.last_fee_event_id = fee_event_id;
+                self.lss.windows.insert(key, lw);
+            }
+            other => {
+                self.scheduler_stats.jobs_failed += 1;
+                if self.eager_pools.contains(&key) && self.key_to_pid.contains_key(&key) {
+                    let n = self.eager_retries.get(&key).copied().unwrap_or(0);
+                    if n < EAGER_RETRY_MAX && !self.eager_retry.contains(&key) {
+                        self.eager_retries.insert(key.clone(), n + 1);
+                        self.eager_retry.push(key.clone());
+                        self.eager_retry_next_at = 0.0;
+                    }
+                }
+                let cd_jit = LOCAL_BOOTSTRAP_COOLDOWN_JITTER.max(0.0);
+                let u = self.rng.uniform(0.0, cd_jit);
+                self.fail_until.insert(
+                    key.clone(),
+                    self.now_mono() + LOCAL_BOOTSTRAP_COOLDOWN_S * (1.0 + u),
+                );
+                // A failed REFRESH keeps the old good window; a failed first bootstrap records the
+                // uninitialized window (its init_reason shows up in estimate reasons).
+                if let Some(win) = other {
+                    if old_initialized != Some(true) {
+                        self.lss.windows.insert(key, LocalWindow::new(win));
+                    }
+                }
+            }
+        }
+    }
+
+    /// Python `_pump_eager_bootstrap_queue`.
+    fn pump_eager_bootstrap_queue(&mut self) {
+        if (self.eager_todo.is_empty() && self.eager_retry.is_empty()) || !self.rpc_mode {
+            return;
+        }
+        let head = match self.current_feed_head() {
+            Some(h) => h,
+            None => return,
+        };
+        let batch_limit = (LOCAL_BOOTSTRAP_QUEUE_MAX / 2).max(1);
+        if !self.eager_todo.is_empty() && self.queue.len() < batch_limit {
+            let counts = self.pool_signal_counts.clone();
+            let times = self.pool_last_signal_time.clone();
+            self.eager_todo.sort_by(|a, b| {
+                let ka = (
+                    counts.get(a).copied().unwrap_or(0),
+                    times.get(a).copied().unwrap_or(0.0),
+                );
+                let kb = (
+                    counts.get(b).copied().unwrap_or(0),
+                    times.get(b).copied().unwrap_or(0.0),
+                );
+                kb.0.cmp(&ka.0)
+                    .then(kb.1.partial_cmp(&ka.1).unwrap_or(std::cmp::Ordering::Equal))
+            });
+            while !self.eager_todo.is_empty() && self.queue.len() < batch_limit {
+                let key = self.eager_todo.remove(0);
+                if let Some(pid) = self.key_to_pid.get(&key).copied() {
+                    self.request_window_async(&pid, Some(head), false);
+                }
+            }
+        }
+        let now = self.now_mono();
+        if self.eager_retry.is_empty() || now < self.eager_retry_next_at {
+            return;
+        }
+        let mut budget = self.eager_retry.len();
+        while budget > 0 && !self.eager_retry.is_empty() && self.queue.len() < batch_limit {
+            budget -= 1;
+            let key = self.eager_retry.remove(0);
+            if let Some(pid) = self.key_to_pid.get(&key).copied() {
+                if self.request_window_async(&pid, Some(head), false) == ReqStatus::Cooldown {
+                    self.eager_retry.push(key);
+                }
+            }
+        }
+        let due: Vec<f64> = self
+            .eager_retry
+            .iter()
+            .map(|k| self.fail_until.get(k).copied().unwrap_or(0.0))
+            .collect();
+        self.eager_retry_next_at = due.into_iter().fold(f64::INFINITY, f64::min);
+        if !self.eager_retry_next_at.is_finite() {
+            self.eager_retry_next_at = 0.0;
+        }
+    }
+
+    /// Python `run_eager_bootstrap` (oracle): bootstrap every eager pool pinned to `first_block`,
+    /// results committed in sorted pool-key order.
+    pub fn run_eager_bootstrap(&mut self, first_block: u64) {
+        self.set_clock(first_block, 0);
+        self.feed_head = Some(first_block);
+        self.log_clock = Some(first_block);
+        if !self.rpc_mode || self.eager_pools.is_empty() {
+            return;
+        }
+        while (!self.eager_todo.is_empty() || !self.eager_retry.is_empty())
+            && !self.eager_bootstrap_done
+        {
+            let mut batch: Vec<String> = Vec::new();
+            batch.append(&mut self.eager_todo);
+            batch.append(&mut self.eager_retry);
+            let mut uniq: Vec<String> = Vec::new();
+            let mut seen: HashSet<String> = HashSet::new();
+            for k in batch {
+                if seen.insert(k.clone()) {
+                    uniq.push(k);
+                }
+            }
+            uniq.sort();
+            if uniq.is_empty() {
+                break;
+            }
+            let mut results: Vec<BootstrapResult> = Vec::new();
+            for key in &uniq {
+                let pid = match self.key_to_pid.get(key).copied() {
+                    Some(p) => p,
+                    None => continue,
+                };
+                results.push(self.exec_bootstrap_job(key, &pid, first_block, false));
+            }
+            self.scheduler_stats.eager_attempted += results.len() as u64;
+            results.sort_by_key(|r| r.key.to_lowercase());
+            for r in results {
+                self.results.push_back(r);
+            }
+            self.pump_bootstrap_results();
+            if self.eager_todo.is_empty() && self.eager_retry.is_empty() {
+                break;
+            }
+        }
+        if !self.eager_bootstrap_done {
+            self.eager_bootstrap_done = true;
+        }
+        self.scheduler_stats.eager_completed_after_round1 = self.eager_completed.len() as u64;
+    }
+
+    // ------------------------------------------------- fee adjustment events
+
+    /// Python `_try_apply_fee_adjustment_event` (Ramses V3 `FeeAdjustment(uint24,uint24)`).
+    /// Returns true when the log was a decodable FeeAdjustment (absorbed, price path skipped).
+    fn try_apply_fee_adjustment_event(&mut self, dl: &DecodedLog) -> bool {
+        if !self.v3_onchain_fee_enabled() {
+            return false;
+        }
+        // decode_v3_fee_adjustment_log
+        if dl.topics.first() != Some(&RAMSES_V3_FEE_ADJUSTMENT_TOPIC) {
+            return false;
+        }
+        if dl.data.len() < 64 {
+            return false;
+        }
+        let new_fee_u = U256::from_be_slice(&dl.data[32..64]);
+        if new_fee_u.is_zero() || new_fee_u >= U256::from(1_000_000u64) {
+            return false;
+        }
+        let new_fee = new_fee_u.as_limbs()[0] as u32;
+        let pid = PoolId::Address(dl.address);
+        let key = pid_key(&pid);
+        if !self.wl.pool_meta.contains_key(&pid) || !self.is_v3_onchain_fee_pool(&pid) {
+            return true;
+        }
+        let evt_id = (dl.block, dl.log_index);
+        let now_ns = self.now_ns;
+        if let Some(w) = self.lss.windows.get(&key) {
+            if w.window.initialized {
+                if let Some(p) = w.window.pinned_block {
+                    if evt_id.0 <= p {
+                        return true;
+                    }
+                }
+                if let Some(last) = w.last_fee_event_id {
+                    if evt_id <= last {
+                        return true;
+                    }
+                }
+            }
+        }
+        if let Some(prev) = self.latest_fee_adj.get(&key) {
+            if evt_id <= prev.1 {
+                return true;
+            }
+        }
+        self.latest_fee_adj.insert(key.clone(), (new_fee, evt_id, now_ns));
+        if let Some(w) = self.lss.windows.get_mut(&key) {
+            if w.window.initialized {
+                w.window.onchain_fee_pips = Some(new_fee);
+                w.window.fee_source = "fee_event".to_string();
+                w.window.fee_last_confirmed_monotonic_ns = Some(now_ns);
+                w.last_fee_event_id = Some(evt_id);
+            }
+        }
+        self.scheduler_stats.v3_fee_events_applied += 1;
+        true
+    }
+
+    // ------------------------------------------------------------ handle_log
+
+    pub fn log_pool_id(dl: &DecodedLog) -> PoolId {
+        if dl.address == V4_POOL_MANAGER_ADDRESS && dl.topics.len() > 1 {
+            PoolId::V4(dl.topics[1])
+        } else {
+            PoolId::Address(dl.address)
+        }
+    }
+
+    /// Python `handle_log` (as driven by `process_single_log`).
+    pub fn handle_log(&mut self, dl: &DecodedLog) -> LogOutcome {
+        let blk = dl.block;
+        let idx = dl.log_index;
+        self.set_clock(blk, idx);
+        self.feed_head = Some(blk);
+        self.log_clock = Some(blk);
+
+        self.pump_bootstrap_results();
+
+        if self.try_apply_fee_adjustment_event(dl) {
+            return LogOutcome::FeeAdjustment;
+        }
+
+        // Mint / Burn / ModifyLiquidity
+        if dl
+            .topics
+            .first()
+            .is_some_and(|t| t == &V3_MINT_TOPIC || t == &V3_BURN_TOPIC || t == &V4_MODIFY_LIQUIDITY_TOPIC)
+        {
+            let topics_hex: Vec<String> = dl
+                .topics
+                .iter()
+                .map(|t| format!("0x{}", hex::encode(t)))
+                .collect();
+            let data_hex = format!("0x{}", hex::encode(&dl.data));
+            let addr_hex = format_address(&dl.address);
+            let decodable =
+                LocalStateStore::decode_v3_mint_or_burn_log(&topics_hex, &data_hex, &addr_hex)
+                    .is_some()
+                    || LocalStateStore::decode_v4_modify_liquidity_log(&topics_hex, &data_hex)
+                        .is_some();
+            if decodable {
+                let pool_id = Self::log_pool_id(dl);
+                let pool_state = self.store.states.get_mut(&pool_id);
+                self.lss.try_apply_liquidity_event(
+                    &topics_hex,
+                    &data_hex,
+                    &addr_hex,
+                    Some(blk),
+                    Some(idx as i64),
+                    None,
+                    pool_state,
+                );
+                return LogOutcome::Liquidity;
+            }
+        }
+
+        let log_ref = LogRef {
+            address: dl.address,
+            topics: dl.topics.clone(),
+            data: &dl.data,
+            block: blk,
+            log_index: idx,
+            tx_index: dl.tx_index,
+            removed: dl.removed,
+            tx_hash: dl.tx_hash,
+        };
+        let stale_before = self.store.skipped_stale_out_of_order;
+        let updated_pool = self
+            .store
+            .update_from_log_with_wall(&log_ref, self.now_ns, self.now_wall)
+            .map(|s| s.pool);
+        let pool = match updated_pool {
+            Some(p) => p,
+            None => {
+                let reason = if self.store.skipped_stale_out_of_order > stale_before {
+                    "stale_out_of_order"
+                } else if self.wl.pool_meta.contains_key(&PoolId::Address(dl.address)) {
+                    // Python: `(log.get("address") or "").lower() in pipeline.watchlist` -- for V4
+                    // logs the address is the PoolManager, which is never a watchlist key.
+                    "undecodable"
+                } else {
+                    "unknown_pool"
+                };
+                return LogOutcome::NotApplied { reason };
+            }
+        };
+
+        // _note_block
+        if self.log_clock.is_none_or(|c| blk > c) {
+            self.log_clock = Some(blk);
+        }
+
+        let updated_pair = self.store.states.get(&pool).map(|s| s.pair);
+        let mut signals: Vec<ReplaySignal> = Vec::new();
+        if let Some(pair) = updated_pair {
+            if let Some(others) = self.wl.pair_to_pools.get(&pair) {
+                for other in others.iter() {
+                    if *other == pool {
+                        continue;
+                    }
+                    if !self.store.states.contains_key(other) {
+                        continue;
+                    }
+                    if let Some(sig) = self.try_signal(&pool, other, dl) {
+                        signals.push(sig);
+                    }
+                }
+            }
+        }
+
+        self.maybe_refresh_market_refs();
+        LogOutcome::Applied { pool, signals }
+    }
+
+    // ---------------------------------------------------------- market refs
+
+    /// Python `_maybe_refresh_market_refs` (+ `_apply_gas_price_response` / failure back-off).
+    fn maybe_refresh_market_refs(&mut self) {
+        let interval_cfg = self.cfg.market_refs_interval;
+        if interval_cfg <= 0.0 {
+            return;
+        }
+        let now = self.now_mono();
+        let interval = self.market_next_interval_s.unwrap_or(interval_cfg);
+        if let Some(last) = self.market.last_refresh_mono {
+            if now - last < interval {
+                return;
+            }
+        }
+        self.market.last_refresh_mono = Some(now);
+
+        let mut best_pool: Option<PoolId> = None;
+        let mut best_ts = -1.0f64;
+        for pid in &self.market.weth_stable_pools {
+            if let Some(state) = self.store.states.get(pid) {
+                if state.price > 0.0 && state.updated_wall_utc > best_ts {
+                    best_pool = Some(*pid);
+                    best_ts = state.updated_wall_utc;
+                }
+            }
+        }
+        if let Some(pid) = best_pool {
+            if let Some(state) = self.store.states.get(&pid) {
+                if let Some(p) = MarketRefs::eth_price_usd_from_pool_state(state) {
+                    if p > 0.0 {
+                        self.market.eth_price_usd = Some(p);
+                        self.market.eth_price_source_pool = Some(pid.to_hex());
+                    }
+                }
+            }
+        }
+
+        // eth_gasPrice via the RPC answer source (no RPC => failure path, like an RPC error).
+        let mut ok = false;
+        if let Some(rpc) = self.rpc.as_mut() {
+            if let Ok((Some(hex_s), _)) = rpc.call_raw("eth_gasPrice", &[]) {
+                let clean = hex_s.strip_prefix("0x").unwrap_or(&hex_s);
+                if let Ok(wei) = u64::from_str_radix(clean, 16) {
+                    if wei > 0 {
+                        self.market.base_fee_wei = Some(wei);
+                        self.market.base_fee_source = Some("eth_gasPrice".to_string());
+                        self.market_next_interval_s = None;
+                        self.market_backoff_s = MARKET_REFS_BACKOFF_START_S;
+                        ok = true;
+                    }
+                }
+            }
+        }
+        if !ok {
+            // _on_market_refs_refresh_failed (local2): short back-off, doubling up to the interval.
+            self.market.last_refresh_mono = Some(now);
+            let backoff = self.market_backoff_s;
+            self.market_next_interval_s = Some(backoff);
+            self.market_backoff_s = interval_cfg.min(backoff * 2.0);
+        }
+        self.market.last_refreshed_at_utc = Some(self.now_wall);
+    }
+
+    // ------------------------------------------------------------ try_signal
+
+    /// Python `_try_signal` (+ the microbatch immediate flush and `_execute_local2_estimate_and_order`).
+    fn try_signal(
+        &mut self,
+        pool_a: &PoolId,
+        pool_b: &PoolId,
+        dl: &DecodedLog,
+    ) -> Option<ReplaySignal> {
+        let wl = self.wl;
+        let blk = dl.block;
+        let idx = dl.log_index;
+        let prop_a = &wl.pool_props[pool_a];
+        let prop_b = &wl.pool_props[pool_b];
+        let meta_a = &wl.pool_meta[pool_a];
+        let meta_b = &wl.pool_meta[pool_b];
+
+        if !prop_a.fee_ok || !prop_b.fee_ok {
+            self.stats.signals_skipped_fee_unresolved += 1;
+            return None;
+        }
+        let mut fee_a_bps = prop_a.fee_bps;
+        let mut fee_b_bps = prop_b.fee_bps;
+
+        // ---- on-chain-fee venues: untrusted/stale windows request a refresh and drop the signal
+        if self.v3_onchain_fee_enabled() {
+            for (pid, is_a) in [(*pool_a, true), (*pool_b, false)] {
+                if !self.is_v3_onchain_fee_pool(&pid) {
+                    continue;
+                }
+                let mut untrusted = false;
+                let mut is_stale = false;
+                let mut reason: Option<&'static str> = None;
+                let mut fee_pips: Option<u32> = None;
+                match self.lss.windows.get(&pid_key(&pid)) {
+                    None => untrusted = true,
+                    Some(w) if !w.window.initialized => untrusted = true,
+                    Some(w) => match w.window.onchain_fee_pips {
+                        None => {
+                            untrusted = true;
+                            reason = Some("V3_ONCHAIN_FEE_READ_FAILED");
+                        }
+                        Some(f) => {
+                            let max_age_ns = (V3_ONCHAIN_FEE_MAX_AGE_S * 1e9) as i128;
+                            match w.window.fee_last_confirmed_monotonic_ns {
+                                Some(last) if (self.now_ns as i128 - last as i128) <= max_age_ns => {
+                                    fee_pips = Some(f);
+                                }
+                                _ => {
+                                    untrusted = true;
+                                    is_stale = true;
+                                    reason = Some("V3_ONCHAIN_FEE_STALE");
+                                }
+                            }
+                        }
+                    },
+                }
+                if untrusted {
+                    self.stats.signals_skipped_onchain_fee_untrusted += 1;
+                    if let Some(r) = reason {
+                        *self
+                            .scheduler_stats
+                            .untrusted_by_reason
+                            .entry(r.to_string())
+                            .or_insert(0) += 1;
+                    }
+                    self.request_window_async(&pid, Some(blk), is_stale);
+                    return None;
+                }
+                let f = fee_pips.unwrap() as f64 / 100.0;
+                if is_a {
+                    fee_a_bps = f;
+                } else {
+                    fee_b_bps = f;
+                }
+                if V3_ONCHAIN_FEE_MARGIN_PIPS != 0 {
+                    let m = V3_ONCHAIN_FEE_MARGIN_PIPS as f64 / 100.0;
+                    if is_a {
+                        fee_a_bps += m;
+                    } else {
+                        fee_b_bps += m;
+                    }
+                }
+            }
+        }
+
+        // ---- effective-fee hurdle (R20-EFFECTIVE-FEE)
+        let state_a = self.store.states.get(pool_a)?.clone();
+        let state_b = self.store.states.get(pool_b)?.clone();
+        if self.cfg.effective_fee_hurdle == "on" {
+            let items = [
+                (*pool_a, &state_a, meta_a, true),
+                (*pool_b, &state_b, meta_b, false),
+            ];
+            for (pid, st, meta, is_a) in items {
+                let onchain = self.is_v3_onchain_fee_pool(&pid);
+                let win = self.lss.windows.get(&pid_key(&pid)).map(|w| &w.window);
+                let mut new_fee: Option<f64> = None;
+                if meta.is_v4 {
+                    let qmeta = to_quote_meta(pid, meta);
+                    let (eff, _) = rh_quote::v4_effective_fee_pips(&qmeta, st, win, true);
+                    if let Some(f) = eff {
+                        new_fee = Some(f as f64 / 100.0);
+                        self.stats.v4_effective_fee_swap_log_applied += 1;
+                    }
+                } else if meta.is_v3 && !onchain {
+                    if let Some(p) = win.and_then(|w| w.onchain_fee_pips) {
+                        new_fee = Some((p + V3_ONCHAIN_FEE_MARGIN_PIPS) as f64 / 100.0);
+                    }
+                }
+                if let Some(v) = new_fee {
+                    if is_a {
+                        fee_a_bps = v;
+                    } else {
+                        fee_b_bps = v;
+                    }
+                }
+            }
+        }
+
+        let vol_a = prop_a.usd_volume.unwrap_or(0.0);
+        let vol_b = prop_b.usd_volume.unwrap_or(0.0);
+        let sig = judge_pair(
+            &state_a,
+            &state_b,
+            fee_a_bps,
+            fee_b_bps,
+            vol_a,
+            vol_b,
+            MAX_EXCESS_BPS_DEFAULT,
+            self.cfg.min_pool_usd_volume,
+        )?;
+
+        let meta_c = &wl.pool_meta[&sig.pool_cheap];
+        let meta_e = &wl.pool_meta[&sig.pool_expensive];
+
+        // skip-hooked-signals: the oracle tags the judged signal and stops.
+        let has_v4h = (meta_c.is_v4 && meta_c.hooks.is_some())
+            || (meta_e.is_v4 && meta_e.hooks.is_some());
+        if self.cfg.skip_hooked_signals && has_v4h {
+            return Some(ReplaySignal {
+                signal: sig,
+                gate_outcome: "signals_skipped_hooked".to_string(),
+                estimate: None,
+                order: None,
+            });
+        }
+        self.stats.signals_detected += 1;
+
+        // _pool_signal_counts / _pool_last_signal_time (local2)
+        let now_mono = self.now_mono();
+        for p in [&sig.pool_cheap, &sig.pool_expensive] {
+            let k = pid_key(p);
+            *self.pool_signal_counts.entry(k.clone()).or_insert(0) += 1;
+            self.pool_last_signal_time.insert(k, now_mono);
+        }
+
+        // `signal.warmup`: market refs still unknown at detection time.
+        let warmup = self.market.eth_price_usd.is_none() || self.market.base_fee_wei.is_none();
+
+        // pair_is_priceable
+        let has_priceable = sig.pair.0 == USDG_ADDRESS
+            || sig.pair.0 == USDC_ADDRESS
+            || sig.pair.0 == WETH_ADDRESS
+            || sig.pair.1 == USDG_ADDRESS
+            || sig.pair.1 == USDC_ADDRESS
+            || sig.pair.1 == WETH_ADDRESS;
+        if !has_priceable {
+            return Some(ReplaySignal {
+                signal: sig,
+                gate_outcome: "signals_skipped_unpriced".to_string(),
+                estimate: None,
+                order: None,
+            });
+        }
+
+        // pair persistence
+        let cheap_canon = pid_key(&sig.pool_cheap);
+        let exp_canon = pid_key(&sig.pool_expensive);
+        if let Some(drop_reason) = self.pair_persistence.check_persistence(
+            &cheap_canon,
+            &exp_canon,
+            self.cfg.max_pair_close_le1_frac,
+            &self.cfg.pair_persist_unknown,
+            self.cfg.min_pair_persist_p50_blocks,
+        ) {
+            return Some(ReplaySignal {
+                signal: sig,
+                gate_outcome: drop_reason.to_string(),
+                estimate: None,
+                order: None,
+            });
+        }
+
+        // fee ints resolved once (Python `fee_bps_for` -> `int(fee_res.fee_bps)`)
+        let mut fee_bps_cheap_int = wl.pool_props[&sig.pool_cheap].fee_bps as u32;
+        let mut fee_bps_expensive_int = wl.pool_props[&sig.pool_expensive].fee_bps as u32;
+
+        let snap_c = self.store.states.get(&sig.pool_cheap)?.clone();
+        let snap_e = self.store.states.get(&sig.pool_expensive)?.clone();
+
+        // ---------------- _execute_local2_estimate_and_order ----------------
+        // stale-lag gate: lag = max(0, feed_head - block)
+        let lag = self
+            .current_feed_head()
+            .map(|h| h.saturating_sub(sig.block_number));
+        if lag.is_some_and(|l| l > self.cfg.max_quote_lag_blocks) {
+            return Some(ReplaySignal {
+                signal: sig,
+                gate_outcome: "stale_lag".to_string(),
+                estimate: None,
+                order: None,
+            });
+        }
+        // per-second rate limit (audit clock = monotonic seconds)
+        let now_s = self.now_mono() as i64;
+        if now_s != self.audit_bucket_sec {
+            self.audit_bucket_sec = now_s;
+            self.audit_bucket_count = 0;
+        }
+        if self.audit_bucket_count >= LOCAL_AUDIT_MAX_PER_SEC {
+            *self
+                .scheduler_stats
+                .no_estimate_by_reason
+                .entry("SKIPPED_BUDGET_OR_RATE_LIMIT".to_string())
+                .or_insert(0) += 1;
+            return Some(ReplaySignal {
+                signal: sig,
+                gate_outcome: "SKIPPED_BUDGET_OR_RATE_LIMIT".to_string(),
+                estimate: None,
+                order: None,
+            });
+        }
+        self.audit_bucket_count += 1;
+
+        // dedup on unchanged state
+        let st_c = self.store.states.get(&sig.pool_cheap).cloned();
+        let st_e = self.store.states.get(&sig.pool_expensive).cloned();
+        let fp = {
+            let rev = |pid: &PoolId| -> i64 {
+                self.lss
+                    .windows
+                    .get(&pid_key(pid))
+                    .map(|w| w.window.revision as i64)
+                    .unwrap_or(-1)
+            };
+            let sfp = |s: &Option<PoolState>| -> String {
+                match s {
+                    None => "None".to_string(),
+                    Some(s) => format!(
+                        "{:?}|{:?}|{:?}|{:?}|{:?}|{}",
+                        s.reserve0, s.reserve1, s.sqrt_price_x96, s.liquidity, s.tick, s.block_number
+                    ),
+                }
+            };
+            format!(
+                "{}#{}#{},{}",
+                sfp(&st_c),
+                sfp(&st_e),
+                rev(&sig.pool_cheap),
+                rev(&sig.pool_expensive)
+            )
+        };
+        let dk = {
+            let (a, b) = (cheap_canon.clone(), exp_canon.clone());
+            if a <= b {
+                (a, b, sig.block_number)
+            } else {
+                (b, a, sig.block_number)
+            }
+        };
+        if self.local2_last_quoted.get(&dk) == Some(&fp) {
+            *self
+                .scheduler_stats
+                .no_estimate_by_reason
+                .entry("DEDUP_UNCHANGED_STATE".to_string())
+                .or_insert(0) += 1;
+            return Some(ReplaySignal {
+                signal: sig,
+                gate_outcome: "DEDUP_UNCHANGED_STATE".to_string(),
+                estimate: None,
+                order: None,
+            });
+        }
+
+        // on-chain-fee trust re-check inside the estimate path
+        for (side_is_cheap, pid) in [(true, sig.pool_cheap), (false, sig.pool_expensive)] {
+            if !self.is_v3_onchain_fee_pool(&pid) {
+                continue;
+            }
+            let (init, fee, last_conf) = match self.lss.windows.get(&pid_key(&pid)) {
+                Some(w) => (
+                    w.window.initialized,
+                    w.window.onchain_fee_pips,
+                    w.window.fee_last_confirmed_monotonic_ns,
+                ),
+                None => (false, None, None),
+            };
+            if !init {
+                continue;
+            }
+            if fee.is_none() {
+                *self
+                    .scheduler_stats
+                    .untrusted_by_reason
+                    .entry("V3_ONCHAIN_FEE_READ_FAILED".to_string())
+                    .or_insert(0) += 1;
+                self.request_window_async(&sig.pool_cheap, Some(sig.block_number), false);
+                self.request_window_async(&sig.pool_expensive, Some(sig.block_number), false);
+                return Some(ReplaySignal {
+                    signal: sig,
+                    gate_outcome: "V3_ONCHAIN_FEE_READ_FAILED".to_string(),
+                    estimate: None,
+                    order: None,
+                });
+            }
+            let max_age_ns = (V3_ONCHAIN_FEE_MAX_AGE_S * 1e9) as i128;
+            let stale = match last_conf {
+                None => true,
+                Some(l) => (self.now_ns as i128 - l as i128) > max_age_ns,
+            };
+            if stale {
+                *self
+                    .scheduler_stats
+                    .untrusted_by_reason
+                    .entry("V3_ONCHAIN_FEE_STALE".to_string())
+                    .or_insert(0) += 1;
+                // Python: force=(meta_cheap == meta): only the stale side is forced.
+                self.request_window_async(&sig.pool_cheap, Some(sig.block_number), side_is_cheap);
+                self.request_window_async(
+                    &sig.pool_expensive,
+                    Some(sig.block_number),
+                    !side_is_cheap,
+                );
+                return Some(ReplaySignal {
+                    signal: sig,
+                    gate_outcome: "V3_ONCHAIN_FEE_STALE".to_string(),
+                    estimate: None,
+                    order: None,
+                });
+            }
+        }
+
+        let tok_quote = if sig.pair.0 == USDG_ADDRESS || sig.pair.1 == USDG_ADDRESS {
+            USDG_ADDRESS
+        } else if sig.pair.0 == USDC_ADDRESS || sig.pair.1 == USDC_ADDRESS {
+            USDC_ADDRESS
+        } else {
+            WETH_ADDRESS
+        };
+        let tok_base = if sig.pair.0 == tok_quote { sig.pair.1 } else { sig.pair.0 };
+        let cached_tax = self
+            .tax_cache
+            .lookup(&tok_base, meta_c, meta_e, &cheap_canon, &exp_canon);
+
+        let mut quote_windows = HashMap::new();
+        if let Some(we) = self.lss.windows.get(&cheap_canon) {
+            quote_windows.insert(cheap_canon.clone(), we.to_quote_window());
+        }
+        if let Some(we) = self.lss.windows.get(&exp_canon) {
+            quote_windows.insert(exp_canon.clone(), we.to_quote_window());
+        }
+        let q_meta_c = to_quote_meta(sig.pool_cheap, meta_c);
+        let q_meta_e = to_quote_meta(sig.pool_expensive, meta_e);
+
+        let res = rh_quote::prescreen::local_prescreen_estimate(
+            &sig,
+            &q_meta_c,
+            &q_meta_e,
+            &self.store.states,
+            &quote_windows,
+            self.market.eth_price_usd,
+            Some(&self.flashloan_caps),
+            Some(&self.v2_fee_table),
+            Some(&cached_tax),
+            self.market.base_fee_wei,
+            Some(MEDIAN_GAS_USED),
+            self.cfg.min_net_profit_usd,
+            LOCAL_PRESCREEN_PRUNE_DIRECTIONS,
+            None,
+            LOCAL2_WORD_BOUNDARY_STEPS,
+            &self.clock,
+        );
+
+        // window refresh requests (Python: force refresh on STATE_RANGE_INCOMPLETE, then plain requests)
+        if !res.ok && res.reason.contains("STATE_RANGE_INCOMPLETE") {
+            self.force_window_refresh(&sig.pool_cheap);
+            self.force_window_refresh(&sig.pool_expensive);
+        }
+        self.request_window_async(&sig.pool_cheap, Some(sig.block_number), false);
+        self.request_window_async(&sig.pool_expensive, Some(sig.block_number), false);
+
+        if !res.ok {
+            let reason = res.reason.clone();
+            let is_uninit =
+                reason.contains("NOT_INITIALIZED") || reason.contains("NO_LOCAL_TICK_WINDOW");
+            let outcome = if is_uninit {
+                if !self.eager_bootstrap_done && self.rpc_mode {
+                    "not_bootstrapped".to_string()
+                } else {
+                    "window_missing".to_string()
+                }
+            } else {
+                reason.clone()
+            };
+            *self
+                .scheduler_stats
+                .no_estimate_by_reason
+                .entry(reason)
+                .or_insert(0) += 1;
+            let est_val = serialize_estimate_result(Some(&res), None);
+            return Some(ReplaySignal {
+                signal: sig,
+                gate_outcome: outcome,
+                estimate: Some(est_val),
+                order: None,
+            });
+        }
+
+        // trust checks (post-estimate windows)
+        for pid in [sig.pool_cheap, sig.pool_expensive] {
+            if self.is_v3_onchain_fee_pool(&pid) {
+                let ok = self
+                    .lss
+                    .windows
+                    .get(&pid_key(&pid))
+                    .is_some_and(|w| w.window.initialized && w.window.onchain_fee_pips.is_some());
+                if !ok {
+                    *self
+                        .scheduler_stats
+                        .untrusted_by_reason
+                        .entry("V3_ONCHAIN_FEE_READ_FAILED".to_string())
+                        .or_insert(0) += 1;
+                    let est_val = serialize_estimate_result(Some(&res), None);
+                    return Some(ReplaySignal {
+                        signal: sig,
+                        gate_outcome: "V3_ONCHAIN_FEE_READ_FAILED".to_string(),
+                        estimate: Some(est_val),
+                        order: None,
+                    });
+                }
+            }
+        }
+
+        if res.partial_grid_reason.is_some() && !rh_quote::prescreen::is_partial_grid_interior(&res) {
+            *self
+                .scheduler_stats
+                .untrusted_by_reason
+                .entry("PARTIAL_GRID".to_string())
+                .or_insert(0) += 1;
+            let est_val = serialize_estimate_result(Some(&res), None);
+            return Some(ReplaySignal {
+                signal: sig,
+                gate_outcome: "PARTIAL_GRID".to_string(),
+                estimate: Some(est_val),
+                order: None,
+            });
+        }
+        let net_usd = match res.best_net_usd {
+            Some(v) if v.is_finite() => v,
+            _ => {
+                let est_val = serialize_estimate_result(Some(&res), None);
+                return Some(ReplaySignal {
+                    signal: sig,
+                    gate_outcome: "NONFINITE_NET".to_string(),
+                    estimate: Some(est_val),
+                    order: None,
+                });
+            }
+        };
+        if net_usd < self.cfg.min_net_profit_usd {
+            self.scheduler_stats.local2_below_min_net_profit += 1;
+            let est_val = serialize_estimate_result(Some(&res), None);
+            return Some(ReplaySignal {
+                signal: sig,
+                gate_outcome: "below_min_net_profit".to_string(),
+                estimate: Some(est_val),
+                order: None,
+            });
+        }
+
+        let quote = res.best_quote.as_ref()?;
+        // fee ints: on-chain venue pools use int(onchain_fee_pips / 100.0) (Python rec_extra override)
+        if self.is_v3_onchain_fee_pool(&sig.pool_cheap) {
+            if let Some(p) = self
+                .lss
+                .windows
+                .get(&cheap_canon)
+                .and_then(|w| w.window.onchain_fee_pips)
+            {
+                fee_bps_cheap_int = (p as f64 / 100.0) as u32;
+            }
+        }
+        if self.is_v3_onchain_fee_pool(&sig.pool_expensive) {
+            if let Some(p) = self
+                .lss
+                .windows
+                .get(&exp_canon)
+                .and_then(|w| w.window.onchain_fee_pips)
+            {
+                fee_bps_expensive_int = (p as f64 / 100.0) as u32;
+            }
+        }
+
+        // _finalize_quote_result: effective-fee hurdle and min-effective-excess drop. The oracle's
+        // finalize interceptor tags the signal "order" even when finalize returns None.
+        let eff_hurdle = if let (Some(f1), Some(f2)) = (quote.fee_pips_leg1, quote.fee_pips_leg2) {
+            (f1 as f64 + f2 as f64) / 100.0
+        } else {
+            sig.hurdle_bps
+        };
+        let eff_excess = sig.gap_bps - eff_hurdle;
+        if self.cfg.min_effective_excess_bps > 0.0 && eff_excess < self.cfg.min_effective_excess_bps {
+            let est_val = serialize_estimate_result(Some(&res), None);
+            return Some(ReplaySignal {
+                signal: sig,
+                gate_outcome: "order".to_string(),
+                estimate: Some(est_val),
+                order: None,
+            });
+        }
+
+        let shadow_order = build_shadow_order(
+            &sig,
+            meta_c,
+            meta_e,
+            &res,
+            quote,
+            &self.market,
+            &cached_tax,
+            self.now_wall,
+            blk,
+            idx,
+            eff_hurdle,
+            eff_excess,
+            &self.lss,
+            &snap_c,
+            &snap_e,
+            wl,
+            &self.v2_fee_table,
+            OrderBuildInputs {
+                state_block_cheap: st_c.as_ref().map(|s| s.block_number).unwrap_or(sig.block_number),
+                state_block_expensive: st_e
+                    .as_ref()
+                    .map(|s| s.block_number)
+                    .unwrap_or(sig.block_number),
+                fee_bps_cheap_int,
+                fee_bps_expensive_int,
+                warmup,
+            },
+        );
+        let est_val = serialize_estimate_result(Some(&res), Some(&shadow_order));
+        let order_val = shadow_order.to_json_value();
+
+        self.local2_last_quoted.insert(dk, fp);
+        if self.local2_last_quoted.len() > 4096 {
+            let cutoff = sig.block_number.saturating_sub(8);
+            self.local2_last_quoted.retain(|k, _| k.2 >= cutoff);
+        }
+        self.scheduler_stats.local2_orders_emitted += 1;
+
+        Some(ReplaySignal {
+            signal: sig,
+            gate_outcome: "order".to_string(),
+            estimate: Some(est_val),
+            order: Some(order_val),
+        })
+    }
+
+    /// Python `_force_window_refresh`.
+    fn force_window_refresh(&mut self, pid: &PoolId) {
+        let key = pid_key(pid);
+        if let Some(w) = self.lss.windows.get_mut(&key) {
+            if w.window.initialized {
+                w.refresh_jitter = 0.0;
+            }
+        }
+        let head = self.feed_head;
+        self.request_window_async(pid, head, false);
+    }
+
+    /// Copy end-of-run counters into the comparison stats.
+    pub fn finalize_stats(&mut self) {
+        let misses = self.tape_miss_count();
+        self.stats.tape_miss_count = misses;
+        if misses > 0 {
+            *self
+                .stats
+                .mismatch_categories
+                .entry("TAPE_MISS".to_string())
+                .or_insert(0) += misses;
+        }
+    }
+}

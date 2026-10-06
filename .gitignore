@@ -25,3 +25,4 @@ scratch/
 reports/panel/*.json
 # rewritten every 6 capture rounds by capture_supervisor
 reports/audit8/CAPTURE_INTEGRITY.json
+OUT/

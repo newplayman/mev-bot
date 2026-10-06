@@ -46,9 +46,9 @@ const MIN_SQRT_P_BOUND: u64 = 4295128740;
 // 1461446703485210103287273052203988822378723970341 = 2^160 - 2^32 approx
 // In hex: 0xfffd8963efd1fc6a506488495d951d5263988d25
 const MAX_SQRT_P_BOUND: U256 = U256::from_limbs([
-    0x63988d25,
-    0x506488495d951d52,
-    0xfffd8963efd1fc6a,
+    0x5d95_1d52_6398_8d25,
+    0xefd1_fc6a_5064_8849,
+    0xfffd_8963,
     0,
 ]);
 
@@ -454,5 +454,23 @@ impl PoolStateStore {
         } else {
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Python: `4295128740 < sqrt_p < 1461446703485210103287273052203988822378723970341`
+    /// (both bounds exclusive). The upper bound must be the 160-bit value 0xfffd8963...8d25.
+    #[test]
+    fn max_sqrt_bound_is_the_python_constant() {
+        let expected = U256::from_str_radix("1461446703485210103287273052203988822378723970341", 10).unwrap();
+        assert_eq!(MAX_SQRT_P_BOUND, expected);
+        assert_eq!(
+            format!("{:x}", MAX_SQRT_P_BOUND),
+            "fffd8963efd1fc6a506488495d951d5263988d25"
+        );
+        assert!(!(expected < MAX_SQRT_P_BOUND), "sqrt_p == bound must be rejected");
     }
 }
