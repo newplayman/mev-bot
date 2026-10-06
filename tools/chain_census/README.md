@@ -129,3 +129,8 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shard
 ```
 - attribution 池元数据优先级：watchlist > registry > universe > **窗口内 PoolManager `Initialize` 事件**（补 currency0/currency1/fee/tickSpacing/hooks；topic 与解码复用 `universe.TOPIC_V4_INITIALIZE` / `parse_v4_initialize`，后者校验 keccak(PoolKey)==poolId；不一致的跳过并计数）。`summary.coverage` 区分 `meta_from_watchlist / meta_from_registry / meta_from_initialize_event / meta_from_universe / meta_missing`。
 - report 新节"全链已实现套利（对手侧，模型无关）"（`chainwide_realized`，代码在 `chainwide.py`）：只用 CONFIRMED + CONFIRMED_SINK。合计（笔数/毛利/gas/净利）、按小时序列（补空桶，尾部 partial 单列）、结构拆分（腿数 2/3/4+、是否触及 hooked V4、venue 组合、环路币 Top10 —— 这些维度相互重叠，**各自给出、不跨维度相加**）、主体（tx.to Top10 / tx.from Top10：笔数、净利、占比，按"净（gas 已知）否则毛利"的值排序）、集中度（前 1/3/5 笔）、与我方口径衔接（差距瀑布类 4/5/6 净额占本节合计之比）。n<20 标 DEGENERATE，不外推，降级前缀照旧。
+
+## r3o 增补
+- **对账**（report 新节 `reconciliation`，代码 `reconcile.py`）：对同一批对手，按累计规则步骤重算头条总额并逐步归因：S0 旧规则（量级 `--old-rel-tol`/`--old-dust-usd`，默认 1% 与 $1；同 tx.from **或**同 tx.to ≥3；基线元数据覆盖）→ (a) sink 规则收紧为"仅同 tx.from"（同时给出移入车队合约档的金额/笔数）→ (b) 量级容差改为 5% 与 $0.01 → (c) 覆盖扩展到全部（仅靠 Initialize 事件等非基线元数据解码出的对手）= 新总额；并与存储状态直算的头条核对（residual）。车队合约档（CONFIRMED_SINK_CONTRACT，含最大单笔）与头条并列，`additive_to_headline=false`，"可与头条相加：否（不同证据档）"。局限已写入输出 `limitations`：只重算由量级/同主体证据逻辑产生的状态；dust 需价格+decimals（`--decimals`/`--token-prices`）；旧规则下从未被记为 sink 候选的交易无法复原；旧版 attribution 输出缺 `meta_sources` 时覆盖步骤跳过。
+- 全链节新增 hooked 子集（及非 hooked）的集中度（前 1/3/5 笔、前 3 发起者）与去尾稳健性（去掉前 5 笔后的余额；整体前 5 笔里 hooked 的个数）。
+- attribution `summary.coverage.missing_legs`：未解码腿按原因（dropped_no_meta / dropped_other）、事件类别（V2/V3/V4）、venue 类别、是否 hooked（无元数据的 V4 记 unknown）、所在 tx 的 swap 数（1/2/3/4+）拆分，并给出含缺失腿的 tx 数（及 ≥2 swap 者），用于检验缺失是否偏向 hooked / 多腿；每笔对手输出 `meta_sources`。

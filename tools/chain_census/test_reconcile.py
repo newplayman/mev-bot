@@ -179,3 +179,27 @@ def test_chainwide_hooked_concentration_empty_subset():
     s = CW.build_chainwide({"incumbents": [ci("0x1", 5.0, False, "A")]}, {}, None, {}, 3600.0)
     assert s["concentration_hooked"]["n"] == 0 and s["concentration_hooked"]["top1_share"] is None
     assert s["tail_robustness"]["hooked"]["total_usd"] == 0 and s["tail_robustness"]["top5_overall_hooked_count"] == 0
+
+
+def test_contract_exclusivity_in_reconciliation_router_with_repeats_but_diluted():
+    # one router, 10 sink-candidate txs: 4 go to sink A (>=3 repeats), 6 are spread over other sinks -> A's share 40% < 80%
+    mk = lambda k, sink: inc(f"0xR{k}", "CONFIRMED_SINK_CONTRACT", 8_000_000, 8.0, frm=f"0xr{k}", to="0xrouter", recips=[(sink, 8_000_000)])
+    incs = [mk(k, S1) for k in range(4)] + [mk(k + 4, f"0x{k + 100:040x}") for k in range(6)]
+    t = RC.total_under(incs, 0.05, 0.01, "from_only", 3, DEC, PRC)
+    assert t["contract_tier"]["count"] == 0 and t["status"]["0xR0"] == "UNCONFIRMED"
+    dedicated = [mk(k, S1) for k in range(4)] + [mk(k + 4, S1) for k in range(2)]                  # 100% to one sink
+    assert RC.total_under(dedicated, 0.05, 0.01, "from_only", 3, DEC, PRC)["contract_tier"]["count"] == 6
+
+
+def test_residual_is_nonzero_when_stored_status_disagrees_with_recomputation():
+    attr = {"incumbents": [inc("0xS", "CONFIRMED", 10_000_000, 10.0, confirmed_net_raw=10_800_000, cycle_token_net=10_800_000)]}   # stored CONFIRMED but 8% off
+    r = RC.build_reconciliation(attr, DEC, PRC)
+    assert r["headline_from_stored_statuses"]["value_usd"] == 10.0 and r["new_total_usd"] == 0.0 and abs(r["residual_vs_stored_usd"] + 10.0) < 1e-9
+
+
+def test_missing_legs_dropped_tx_counted_once_per_tx():
+    from tools.chain_census.attribution import missing_legs_split
+    d = [{"tx": "0xa", "kind": "V3", "reason": "dropped_no_meta", "meta": None}, {"tx": "0xa", "kind": "V2", "reason": "dropped_no_meta", "meta": None},
+         {"tx": "0xb", "kind": "V2", "reason": "dropped_no_meta", "meta": None}]
+    ml = missing_legs_split(d, {"0xa": 2, "0xb": 1})
+    assert ml["total"] == 3 and ml["dropped_tx_with_missing_leg_count"] == 2 and ml["dropped_tx_with_missing_leg_and_ge2_swaps"] == 1
