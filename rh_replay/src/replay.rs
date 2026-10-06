@@ -1,0 +1,920 @@
+use crate::compare::{compare_pool_state, compare_signals, CompareStats};
+use crate::config::Config;
+use crate::loader::{
+    load_watchlist, open_reader, peek_corpus_first_block, read_corpus_meta, CorpusReader,
+    OracleReader,
+};
+use crate::pipeline::{LogOutcome, Pipeline};
+use crate::report::write_reports;
+use crate::rpc::{RpcClient, TapeRpc};
+use std::io::BufRead;
+use crate::types::{
+    encode_execute_arb, encode_execute_arb_mixed, format_address, format_hex_float,
+    leg_bytes_for_pool, serialize_pool_state, MarketRefs, MismatchCategory, MismatchEntry,
+    PairPersistenceTable, PoolId, PoolMeta, RuntimeWatchlist, ShadowOrder, TaxCache, USDC_ADDRESS,
+    USDG_ADDRESS,
+};
+use crate::window::{canonical_pool_key, LocalStateStore};
+use rh_core::amm_state::PoolState;
+use rh_core::detect::MispriceSignal;
+use rh_core::V2FeeTable;
+use ruint::aliases::U256;
+
+pub const V4_POOL_MANAGER_ADDRESS: [u8; 20] = [
+    0x83, 0x66, 0xa3, 0x9c, 0xc6, 0x70, 0xb4, 0x00, 0x1a, 0x11, 0x21, 0xb8, 0xf6, 0xa4, 0x43,
+    0xa6, 0x43, 0xe4, 0x09, 0x51,
+];
+
+#[derive(Debug, Default)]
+pub struct DeterministicClock {
+    pub ns: std::sync::atomic::AtomicU64,
+}
+
+impl rh_quote::types::Clock for DeterministicClock {
+    fn perf_counter_ns(&self) -> u64 {
+        self.ns.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    fn monotonic_ns(&self) -> u64 {
+        self.ns.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+pub fn to_quote_meta(pid: PoolId, meta: &PoolMeta) -> rh_quote::types::PoolQuoteMeta {
+    rh_quote::types::PoolQuoteMeta {
+        pool: pid,
+        token0: meta.token0,
+        token1: meta.token1,
+        fee: meta.fee,
+        is_v2: !meta.is_v3 && !meta.is_v4,
+        is_v3: meta.is_v3,
+        is_v4: meta.is_v4,
+        tick_spacing: meta.tick_spacing,
+        hooks: meta.hooks,
+        factory: meta.factory,
+        usd_volume: meta.usd_volume,
+        hook_tier: None,
+        hook_model: None,
+    }
+}
+
+/// Extra inputs of the order builder that come from the pipeline's own state.
+#[derive(Clone, Copy, Debug)]
+pub struct OrderBuildInputs {
+    pub state_block_cheap: u64,
+    pub state_block_expensive: u64,
+    /// Python `rec_extra["fee_bps_cheap"]`: `int(fee_res.fee_bps)` or `int(onchain_fee_pips / 100.0)`.
+    pub fee_bps_cheap_int: u32,
+    pub fee_bps_expensive_int: u32,
+    /// `signal.warmup`: market refs unknown when the signal was detected.
+    pub warmup: bool,
+}
+
+fn resolve_initial_fee_source(meta: &PoolMeta, v2_fee_table: &V2FeeTable) -> String {
+    if meta.is_v4 || meta.is_v3 {
+        "pool_registry.json.fee (on-chain fee tier, pips)".to_string()
+    } else {
+        let res = rh_core::resolve_v2_fee(meta, Some(v2_fee_table));
+        if res.ok {
+            res.source
+        } else {
+            res.reason
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn build_shadow_order(
+    sig: &MispriceSignal,
+    meta_c: &PoolMeta,
+    meta_e: &PoolMeta,
+    res: &rh_quote::types::LocalPrescreenResult,
+    quote: &rh_quote::types::QuoteResult,
+    market_refs: &MarketRefs,
+    tax_status: &rh_quote::types::CachedTaxStatus,
+    synth_wall_utc: f64,
+    _blk: u64,
+    idx: u64,
+    hurdle_bps: f64,
+    excess_bps: f64,
+    local_state_store: &LocalStateStore,
+    st_c: &PoolState,
+    st_e: &PoolState,
+    watchlist: &RuntimeWatchlist,
+    v2_fee_table: &V2FeeTable,
+    inputs: OrderBuildInputs,
+) -> ShadowOrder {
+    let cheap_key = canonical_pool_key(&sig.pool_cheap.to_hex());
+    let exp_key = canonical_pool_key(&sig.pool_expensive.to_hex());
+
+    let win_c = local_state_store.windows.get(&cheap_key);
+    let win_e = local_state_store.windows.get(&exp_key);
+
+    let is_v3_onchain_cheap = meta_c.is_v3
+        && watchlist
+            .pool_props
+            .get(&sig.pool_cheap)
+            .and_then(|prop| prop.venue.as_ref())
+            .is_some_and(|v| watchlist.v3_onchain_venues.contains(&v.to_lowercase()));
+    let fee_source_cheap = if is_v3_onchain_cheap && win_c.is_some_and(|w| w.window.onchain_fee_pips.is_some()) {
+        win_c.map(|w| w.window.fee_source.clone()).unwrap_or_else(|| "onchain_fee()".to_string())
+    } else {
+        resolve_initial_fee_source(meta_c, v2_fee_table)
+    };
+
+    let is_v3_onchain_expensive = meta_e.is_v3
+        && watchlist
+            .pool_props
+            .get(&sig.pool_expensive)
+            .and_then(|prop| prop.venue.as_ref())
+            .is_some_and(|v| watchlist.v3_onchain_venues.contains(&v.to_lowercase()));
+    let fee_source_expensive = if is_v3_onchain_expensive && win_e.is_some_and(|w| w.window.onchain_fee_pips.is_some()) {
+        win_e.map(|w| w.window.fee_source.clone()).unwrap_or_else(|| "onchain_fee()".to_string())
+    } else {
+        resolve_initial_fee_source(meta_e, v2_fee_table)
+    };
+
+    // Python `fee_res.fee_status`: registry-verified fee unless the export says otherwise.
+    let fee_status_of = |pid: &PoolId| -> String {
+        watchlist
+            .pool_props
+            .get(pid)
+            .and_then(|p| p.fee_status.clone())
+            .unwrap_or_else(|| "VERIFIED".to_string())
+    };
+    let fee_status_cheap = fee_status_of(&sig.pool_cheap);
+    let fee_status_expensive = fee_status_of(&sig.pool_expensive);
+
+    let venue_cheap = if meta_c.is_v4 {
+        "v4"
+    } else if meta_c.is_v3 {
+        "v3"
+    } else {
+        "v2"
+    }
+    .to_string();
+    let venue_expensive = if meta_e.is_v4 {
+        "v4"
+    } else if meta_e.is_v3 {
+        "v3"
+    } else {
+        "v2"
+    }
+    .to_string();
+
+    let fee_bps_cheap_int = inputs.fee_bps_cheap_int;
+    let fee_bps_expensive_int = inputs.fee_bps_expensive_int;
+
+    let leg_a_bytes = leg_bytes_for_pool(&sig.pool_cheap, meta_c, fee_bps_cheap_int);
+    let leg_b_bytes = leg_bytes_for_pool(&sig.pool_expensive, meta_e, fee_bps_expensive_int);
+
+    let exec_sim_calldata = encode_execute_arb_mixed(
+        &leg_a_bytes,
+        &leg_b_bytes,
+        &quote.tok_quote,
+        &quote.tok_base,
+        quote.direction,
+        quote.size_quote_units,
+    );
+
+    let gross_profit_usd = res.best_gross_usd.unwrap_or(0.0);
+    let gross_profit_units = quote.gross_profit_quote_units.to_f64();
+    let raw_to_usd_ratio = if gross_profit_units > 0.0 {
+        gross_profit_usd / gross_profit_units
+    } else {
+        0.0
+    };
+    let net_usd = res.best_net_usd.unwrap_or(0.0);
+    let est_net_profit_raw = if raw_to_usd_ratio > 0.0 {
+        (net_usd / raw_to_usd_ratio).round() as u64
+    } else {
+        0
+    };
+    let scaled_profit = (est_net_profit_raw as f64 * 0.95).floor() as u64;
+    let min_profit = scaled_profit.max(1);
+    let deadline = (synth_wall_utc + 0.012 + 120.0) as u64;
+    let max_block_number = sig.block_number + 2;
+
+    let leg_a_arbplan_bytes = if meta_c.is_v3 {
+        leg_a_bytes[12..32].to_vec()
+    } else {
+        leg_a_bytes.clone()
+    };
+    let leg_b_arbplan_bytes = if meta_e.is_v3 {
+        leg_b_bytes[12..32].to_vec()
+    } else {
+        leg_b_bytes.clone()
+    };
+
+    let arb_executor_v1_calldata = encode_execute_arb(
+        &leg_a_arbplan_bytes,
+        &leg_b_arbplan_bytes,
+        &quote.tok_quote,
+        &quote.tok_base,
+        quote.direction,
+        quote.size_quote_units,
+        min_profit,
+        deadline,
+        max_block_number,
+    );
+
+    let size_in_wei_val = crate::types::serialize_u256_js_safe(quote.size_quote_units);
+
+    let arb_plan = serde_json::json!({
+        "amountIn": size_in_wei_val,
+        "deadline": deadline,
+        "direction": quote.direction,
+        "legA": format!("0x{}", hex::encode(&leg_a_arbplan_bytes)),
+        "legB": format!("0x{}", hex::encode(&leg_b_arbplan_bytes)),
+        "maxBlockNumber": max_block_number,
+        "minProfit": min_profit,
+        "tokenBase": format_address(&quote.tok_base),
+        "tokenQuote": format_address(&quote.tok_quote),
+    });
+
+    let flashloan_asset = if quote.tok_quote == USDG_ADDRESS {
+        "USDG"
+    } else if quote.tok_quote == USDC_ADDRESS {
+        "USDC"
+    } else {
+        "WETH"
+    }
+    .to_string();
+
+    let flashloan_cap_u256 = if quote.tok_quote == USDG_ADDRESS || quote.tok_quote == USDC_ADDRESS {
+        U256::from(48_000_000_000_000u64)
+    } else {
+        U256::from(19_000_000_000_000_000_000u128)
+    };
+    let flashloan_cap_wei = crate::types::serialize_u256_js_safe(flashloan_cap_u256);
+
+    let mut w_ages = Vec::new();
+    if let Some(b) = res.window_last_refresh_block_cheap {
+        w_ages.push(sig.block_number.saturating_sub(b));
+    }
+    if let Some(b) = res.window_last_refresh_block_expensive {
+        w_ages.push(sig.block_number.saturating_sub(b));
+    }
+    let local_window_age_blocks = w_ages.into_iter().max().unwrap_or(0);
+
+    let gas_estimate_units = crate::pipeline::MEDIAN_GAS_USED;
+    let base_fee = market_refs.base_fee_wei.unwrap_or(0);
+    let eth_price = market_refs.eth_price_usd.unwrap_or(0.0);
+    let gas_cost_usd = ((gas_estimate_units as f64) * (base_fee as f64) / 1e18) * eth_price;
+
+    ShadowOrder {
+        arb_executor_v1_calldata,
+        arb_plan,
+        arbplan_error: "".to_string(),
+        base_fee_wei_source: market_refs.base_fee_source.clone(),
+        coalesced_count: 0,
+        detected_at_block: sig.block_number,
+        direction: quote.direction,
+        est_net_profit_usd: format_hex_float(net_usd),
+        eth_price_usd_source: market_refs.eth_price_source_pool.clone(),
+        eth_price_usd_used: format_hex_float(eth_price),
+        excess_bps: format_hex_float(excess_bps),
+        exec_sim_arb_v4_calldata: exec_sim_calldata,
+        exec_sim_arb_v4_target: "".to_string(),
+        fee_source_cheap,
+        fee_source_expensive,
+        fee_status: if fee_status_cheap == "VERIFIED" && fee_status_expensive == "VERIFIED" {
+            "VERIFIED".to_string()
+        } else {
+            "UNVERIFIED".to_string()
+        },
+        fee_status_cheap,
+        fee_status_expensive,
+        flashloan_amount_wei: size_in_wei_val.clone(),
+        flashloan_asset: flashloan_asset.clone(),
+        flashloan_cap_wei,
+        gap_bps: format_hex_float(sig.gap_bps),
+        gas_cost_usd: format_hex_float(gas_cost_usd),
+        gas_estimate_units,
+        gas_price_wei: base_fee,
+        gas_source: "reports/audit8/INCUMBENT_REALIZED.json:summary.median_gas_used=474834"
+            .to_string(),
+        gross_profit_usd: format_hex_float(gross_profit_usd),
+        hurdle_bps: format_hex_float(hurdle_bps),
+        is_hooked_cheap: false,
+        is_hooked_expensive: false,
+        l1_fee_modeled: false,
+        l1_fee_usd: "0x0.0p+0".to_string(),
+        lag_at_quote_raw: 0,
+        lag_at_signal_raw: 0,
+        lag_blocks_at_quote: 0,
+        lag_blocks_at_signal: 0,
+        local2_partial_grid_interior: res.partial_grid_reason.is_some()
+            && rh_quote::prescreen::is_partial_grid_interior(res),
+        local_window_age_blocks,
+        notes: "".to_string(),
+        pair_token0: format_address(&sig.pair.0),
+        pair_token1: format_address(&sig.pair.1),
+        pool_cheap: sig.pool_cheap.to_hex(),
+        pool_expensive: sig.pool_expensive.to_hex(),
+        pool_state_cheap_pre_quote: serialize_pool_state(st_c),
+        pool_state_expensive_pre_quote: serialize_pool_state(st_e),
+        quote_block_number_used: sig.block_number,
+        quote_block_ref_mode: "hash".to_string(),
+        quote_calldata: "".to_string(),
+        quote_mode: "local2".to_string(),
+        quote_model_cheap: quote.model_cheap,
+        quote_model_expensive: quote.model_expensive,
+        quote_raw_gross_profit_quote_units: crate::types::serialize_signed_u256_js_safe(quote.gross_profit_quote_units),
+        quote_raw_leg1_out: crate::types::serialize_u256_js_safe(quote.leg1_out),
+        quote_raw_leg2_out: crate::types::serialize_u256_js_safe(quote.leg2_out),
+        quote_scheduler: "fifo".to_string(),
+        quote_source: "local2".to_string(),
+        ru_degrade_level_at_detection: 0,
+        run_id: "oracle_replay".to_string(),
+        run_mode: "replay".to_string(),
+        schema_version: "r16-shadow0/1.0".to_string(),
+        signal_log_index: idx,
+        size_asset: flashloan_asset,
+        size_in_wei: size_in_wei_val,
+        state_block_cheap: inputs.state_block_cheap,
+        state_block_expensive: inputs.state_block_expensive,
+        submit_latency_ms_assumed: "0x1.8000000000000p+3".to_string(),
+        target_block: sig.block_number,
+        tax_cost_usd: format_hex_float(res.tax_cost_usd),
+        tax_deficit_bps_cheap: format_hex_float(tax_status.deficit_bps_cheap.unwrap_or(0.0)),
+        tax_deficit_bps_expensive: format_hex_float(tax_status.deficit_bps_expensive.unwrap_or(0.0)),
+        tax_model: "CONSERVATIVE_BOTH_LEGS".to_string(),
+        tax_status: tax_status.status.clone(),
+        trigger_block: sig.block_number,
+        venue_cheap,
+        venue_expensive,
+        verify_attempted: false,
+        verify_gross_abs_diff: None,
+        verify_gross_rel_diff: None,
+        verify_leg1_abs_diff: None,
+        verify_leg1_rel_diff: None,
+        verify_leg2_abs_diff: None,
+        verify_leg2_rel_diff: None,
+        verify_match: None,
+        verify_ok: None,
+        verify_reason: "".to_string(),
+        verify_state_basis_mismatch_possible: false,
+        warmup: inputs.warmup,
+    }
+}
+
+
+pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
+    if config.decisions.is_some() && config.oracle.is_none() {
+        return run_check_decisions(config).map(|s| s.to_compare_stats());
+    }
+
+    let watchlist = load_watchlist(&config.watchlist)?;
+
+    let tape_rpc: Option<Box<dyn crate::rpc::RpcClient + Send>> = config
+        .tape
+        .as_ref()
+        .map(TapeRpc::from_file)
+        .transpose()
+        .map_err(|e| format!("Tape load error: {e}"))?
+        .map(|mut t| {
+            t.record_calls = false;
+            let b: Box<dyn crate::rpc::RpcClient + Send> = Box::new(t);
+            b
+        });
+
+    let pair_persistence = config
+        .pair_persistence
+        .as_ref()
+        .map(PairPersistenceTable::load_from_file)
+        .transpose()
+        .map_err(|e| format!("Pair persistence load error: {e}"))?
+        .unwrap_or_default();
+
+    let tax_cache = config
+        .tax_cache
+        .as_ref()
+        .map(TaxCache::load_from_file)
+        .transpose()
+        .map_err(|e| format!("Tax cache load error: {e}"))?
+        .unwrap_or_default();
+
+    // Corpus header (`_corpus_meta`): an INPUT of the oracle run, not a per-call tape fact.
+    let corpus_meta = read_corpus_meta(&config.corpus)?;
+    let eth_price_seed = config
+        .eth_price_usd
+        .or(corpus_meta.as_ref().and_then(|m| m.eth_price_usd));
+
+    let mut dump_orders_writer = if let Some(path) = &config.dump_orders {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let f = std::fs::File::create(path)
+            .map_err(|e| format!("Failed to create dump_orders file {}: {}", path.display(), e))?;
+        Some(std::io::BufWriter::new(f))
+    } else {
+        None
+    };
+
+    let mut pl = Pipeline::new(
+        config,
+        &watchlist,
+        tape_rpc,
+        tax_cache,
+        pair_persistence,
+        eth_price_seed,
+    );
+
+    // Eager bootstrap (oracle `run_eager_bootstrap`): pinned block = `_peek_corpus_first_block`
+    // semantics (meta.bootstrap_pinned_block, else meta.from_block, else the first log's block).
+    if pl.rpc.is_some() {
+        let first_block = match corpus_meta.as_ref().and_then(|m| m.bootstrap_pinned_block.or(m.from_block)) {
+            Some(b) => Some(b),
+            None => peek_corpus_first_block(&config.corpus)?,
+        };
+        if let Some(fb) = first_block.filter(|&b| b > 0) {
+            pl.run_eager_bootstrap(fb);
+            let initialized = pl.lss.windows.values().filter(|w| w.window.initialized).count();
+            eprintln!(
+                "eager bootstrap pinned at {fb}: pools={} windows={} initialized={} tape_miss={}",
+                pl.scheduler_stats.eager_attempted,
+                pl.lss.windows.len(),
+                initialized,
+                pl.tape_miss_count()
+            );
+        }
+    }
+
+    let corpus_file = open_reader(&config.corpus)?;
+    let mut corpus_reader = CorpusReader::new(corpus_file);
+
+    let oracle_path = config
+        .oracle
+        .as_ref()
+        .ok_or_else(|| "Missing either --oracle or --decisions".to_string())?;
+    let oracle_file = open_reader(oracle_path)?;
+    let mut oracle_reader = OracleReader::new(oracle_file);
+
+    let mut mismatches: Vec<MismatchEntry> = Vec::new();
+    let mut log_idx = 0u64;
+
+    loop {
+        let raw_log_opt = corpus_reader.next_log()?;
+        let orc_rec_opt = oracle_reader.next_record()?;
+
+        match (raw_log_opt, orc_rec_opt) {
+            (None, None) => break,
+            (Some(_), None) => {
+                return Err(format!(
+                    "Corpus has more records than Oracle dump (stopped at log index {})",
+                    log_idx
+                ));
+            }
+            (None, Some(_)) => {
+                return Err(format!(
+                    "Oracle dump has more records than Corpus (stopped at log index {})",
+                    log_idx
+                ));
+            }
+            (Some(raw_log), Some(orc)) => {
+                pl.stats.logs_total += 1;
+                let decoded_log = raw_log
+                    .decode()
+                    .map_err(|e| format!("Failed to decode log at index {}: {}", log_idx, e))?;
+                let blk = decoded_log.block;
+                let idx = decoded_log.log_index;
+                let log_pool = Pipeline::log_pool_id(&decoded_log);
+
+                let outcome = pl.handle_log(&decoded_log);
+                let stats = &mut pl.stats;
+                match outcome {
+                    LogOutcome::FeeAdjustment | LogOutcome::Liquidity => {
+                        stats.fee_or_liquidity_events += 1;
+                        if orc.applied {
+                            stats.applied_matches += 1;
+                        } else {
+                            stats.applied_mismatches += 1;
+                            stats.record_category(MismatchCategory::APPLIED_MISMATCH);
+                        }
+                        compare_pool_state(
+                            pl.store.states.get(&log_pool),
+                            orc.pool_state_after.as_ref(),
+                            orc.i,
+                            blk,
+                            idx,
+                            stats,
+                            &mut mismatches,
+                            config.max_mismatches,
+                        );
+                        compare_signals(
+                            &[],
+                            &orc.signals,
+                            orc.i,
+                            blk,
+                            idx,
+                            stats,
+                            &mut mismatches,
+                            config.max_mismatches,
+                        );
+                    }
+                    LogOutcome::NotApplied { reason } => {
+                        if !orc.applied {
+                            stats.applied_matches += 1;
+                        } else {
+                            stats.applied_mismatches += 1;
+                            stats.record_category(MismatchCategory::APPLIED_MISMATCH);
+                            if mismatches.len() < config.max_mismatches {
+                                mismatches.push(MismatchEntry {
+                                    i: orc.i,
+                                    block: blk,
+                                    log_index: idx,
+                                    category: MismatchCategory::APPLIED_MISMATCH.as_str().to_string(),
+                                    message: format!(
+                                        "applied mismatch: rust=false, oracle={}",
+                                        orc.applied
+                                    ),
+                                    rust_side: serde_json::json!({ "applied": false }),
+                                    oracle_side: serde_json::json!({ "applied": orc.applied }),
+                                });
+                            }
+                        }
+                        if let Some(orc_sr) = &orc.skip_reason {
+                            if orc_sr == reason {
+                                stats.skip_reason_matches += 1;
+                            } else {
+                                stats.skip_reason_mismatches += 1;
+                                stats.record_category(MismatchCategory::SKIP_REASON_MISMATCH);
+                            }
+                        }
+                        compare_pool_state(
+                            pl.store.states.get(&log_pool),
+                            orc.pool_state_after.as_ref(),
+                            orc.i,
+                            blk,
+                            idx,
+                            stats,
+                            &mut mismatches,
+                            config.max_mismatches,
+                        );
+                        compare_signals(
+                            &[],
+                            &orc.signals,
+                            orc.i,
+                            blk,
+                            idx,
+                            stats,
+                            &mut mismatches,
+                            config.max_mismatches,
+                        );
+                    }
+                    LogOutcome::Applied { pool, signals } => {
+                        if orc.applied {
+                            stats.applied_matches += 1;
+                        } else {
+                            stats.applied_mismatches += 1;
+                            stats.record_category(MismatchCategory::APPLIED_MISMATCH);
+                            if mismatches.len() < config.max_mismatches {
+                                mismatches.push(MismatchEntry {
+                                    i: orc.i,
+                                    block: blk,
+                                    log_index: idx,
+                                    category: MismatchCategory::APPLIED_MISMATCH.as_str().to_string(),
+                                    message: format!(
+                                        "applied mismatch: rust=true, oracle={}",
+                                        orc.applied
+                                    ),
+                                    rust_side: serde_json::json!({ "applied": true }),
+                                    oracle_side: serde_json::json!({ "applied": orc.applied }),
+                                });
+                            }
+                        }
+                        compare_pool_state(
+                            pl.store.states.get(&pool),
+                            orc.pool_state_after.as_ref(),
+                            orc.i,
+                            blk,
+                            idx,
+                            stats,
+                            &mut mismatches,
+                            config.max_mismatches,
+                        );
+                        if let Some(w) = &mut dump_orders_writer {
+                            use std::io::Write;
+                            for rs in &signals {
+                                if rs.gate_outcome == "order" && rs.order.is_some() {
+                                    let line_obj = serde_json::json!({
+                                        "i": orc.i,
+                                        "block": blk,
+                                        "log_index": idx,
+                                        "pool_cheap": rs.signal.pool_cheap.to_hex(),
+                                        "pool_expensive": rs.signal.pool_expensive.to_hex(),
+                                        "gate_outcome": "order",
+                                        "estimate": &rs.estimate,
+                                        "order": &rs.order,
+                                    });
+                                    let _ = writeln!(w, "{}", serde_json::to_string(&line_obj).unwrap());
+                                }
+                            }
+                        }
+                        compare_signals(
+                            &signals,
+                            &orc.signals,
+                            orc.i,
+                            blk,
+                            idx,
+                            stats,
+                            &mut mismatches,
+                            config.max_mismatches,
+                        );
+                    }
+                }
+
+                pl.stats.logs_compared += 1;
+                log_idx += 1;
+            }
+        }
+    }
+
+    if let Some(mut w) = dump_orders_writer {
+        use std::io::Write;
+        let _ = w.flush();
+    }
+
+    pl.finalize_stats();
+    if let Some(rpc) = &pl.rpc {
+        if let Some(summary) = rpc.tape_summary() {
+            eprintln!("{summary}");
+        }
+    }
+    eprintln!("scheduler: {:?}", pl.scheduler_stats);
+
+    write_reports(&config.out, &pl.stats, &mismatches)?;
+    Ok(std::mem::take(&mut pl.stats))
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct CheckDecisionsStats {
+    pub logs_total: u64,
+    pub logs_matched: u64,
+    pub signals_total: u64,
+    pub signals_matched: u64,
+    pub gate_outcome_matches: u64,
+    pub estimate_matches: u64,
+    pub order_matches: u64,
+    pub tape_miss_count: u64,
+}
+
+impl CheckDecisionsStats {
+    pub fn to_compare_stats(&self) -> CompareStats {
+        CompareStats {
+            logs_total: self.logs_total,
+            logs_compared: self.logs_total,
+            applied_matches: self.logs_matched,
+            signal_exact_matches: self.signals_matched,
+            gate_outcome_matches: self.gate_outcome_matches,
+            order_exact_matches: self.order_matches,
+            tape_miss_count: self.tape_miss_count,
+            ..Default::default()
+        }
+    }
+}
+
+#[derive(serde::Deserialize, Debug)]
+struct DecisionSignalLine {
+    pool_cheap: String,
+    pool_expensive: String,
+    gate_outcome: String,
+    #[serde(default)]
+    estimate: Option<serde_json::Value>,
+    #[serde(default)]
+    order: Option<serde_json::Value>,
+}
+
+#[derive(serde::Deserialize, Debug)]
+struct DecisionLine {
+    block: u64,
+    #[serde(rename = "logIndex")]
+    log_index: u64,
+    #[serde(default)]
+    #[allow(dead_code)]
+    recv_ns: u64,
+    applied: bool,
+    #[serde(default)]
+    skip_reason: Option<String>,
+    #[serde(default)]
+    signals: Vec<DecisionSignalLine>,
+    #[serde(default)]
+    applied_jobs: Vec<crate::pipeline::AppliedJob>,
+}
+
+pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, String> {
+    let decisions_path = config
+        .decisions
+        .as_ref()
+        .ok_or_else(|| "Missing --decisions flag for determinism check".to_string())?;
+
+    let watchlist = load_watchlist(&config.watchlist)
+        .map_err(|e| format!("Failed to load watchlist from {}: {e}", config.watchlist.display()))?;
+
+    let tape_rpc: Option<Box<dyn RpcClient + Send>> = match &config.tape {
+        Some(tape_path) => {
+            let tr = TapeRpc::from_file(tape_path)
+                .map_err(|e| format!("Tape load error from {}: {e}", tape_path.display()))?;
+            Some(Box::new(tr))
+        }
+        None => None,
+    };
+
+    let pair_persistence = config
+        .pair_persistence
+        .as_ref()
+        .map(PairPersistenceTable::load_from_file)
+        .transpose()
+        .map_err(|e| format!("Pair persistence load error: {e}"))?
+        .unwrap_or_default();
+
+    let tax_cache = config
+        .tax_cache
+        .as_ref()
+        .map(TaxCache::load_from_file)
+        .transpose()
+        .map_err(|e| format!("Tax cache load error: {e}"))?
+        .unwrap_or_default();
+
+    let corpus_meta = read_corpus_meta(&config.corpus)?;
+    let eth_price_seed = config
+        .eth_price_usd
+        .or(corpus_meta.as_ref().and_then(|m| m.eth_price_usd));
+
+    let mut pl = Pipeline::new(
+        config,
+        &watchlist,
+        tape_rpc,
+        tax_cache,
+        pair_persistence,
+        eth_price_seed,
+    );
+
+    // Initial pinned eager bootstrap if in replay mode
+    if pl.rpc.is_some() {
+        let first_block = match corpus_meta.as_ref().and_then(|m| m.bootstrap_pinned_block.or(m.from_block)) {
+            Some(b) => Some(b),
+            None => peek_corpus_first_block(&config.corpus)?,
+        };
+        if let Some(fb) = first_block.filter(|&b| b > 0) {
+            pl.run_eager_bootstrap(fb);
+            let initialized = pl.lss.windows.values().filter(|w| w.window.initialized).count();
+            eprintln!(
+                "eager bootstrap pinned at {fb}: pools={} windows={} initialized={} tape_miss={}",
+                pl.scheduler_stats.eager_attempted,
+                pl.lss.windows.len(),
+                initialized,
+                pl.tape_miss_count()
+            );
+        }
+    }
+
+    pl.scheduled_apply_mode = true;
+
+    let corpus_file = open_reader(&config.corpus)?;
+    let mut corpus_reader = CorpusReader::new(corpus_file);
+
+    let decisions_file = open_reader(decisions_path)?;
+    let mut decision_lines = decisions_file.lines();
+
+    let mut stats = CheckDecisionsStats::default();
+    let mut log_idx = 0u64;
+
+    loop {
+        let raw_log_opt = corpus_reader.next_log()?;
+        let dec_line_opt = decision_lines.next();
+
+        match (raw_log_opt, dec_line_opt) {
+            (None, None) => break,
+            (Some(_), None) => {
+                return Err(format!(
+                    "Corpus has more records than decisions file (stopped at log index {log_idx})"
+                ));
+            }
+            (None, Some(_)) => {
+                return Err(format!(
+                    "Decisions file has more records than Corpus (stopped at log index {log_idx})"
+                ));
+            }
+            (Some(raw_log), Some(line_res)) => {
+                let line_str: String = line_res.map_err(|e: std::io::Error| format!("Failed reading decision line: {e}"))?;
+                if line_str.trim().is_empty() {
+                    continue;
+                }
+                let dec: DecisionLine = serde_json::from_str(&line_str)
+                    .map_err(|e| format!("Failed to parse decision line {log_idx}: {e}"))?;
+
+                let decoded_log = raw_log
+                    .decode()
+                    .map_err(|e| format!("Failed to decode log at index {log_idx}: {e}"))?;
+                let blk = decoded_log.block;
+                let idx = decoded_log.log_index;
+
+                if dec.block != blk || dec.log_index != idx {
+                    return Err(format!(
+                        "Log index mismatch at index {log_idx}: expected block={blk} log_index={idx}, got decision block={} log_index={}",
+                        dec.block, dec.log_index
+                    ));
+                }
+
+                pl.pending_apply_jobs = dec.applied_jobs;
+                let outcome = pl.handle_log(&decoded_log);
+                let (actual_applied, actual_skip_reason, actual_signals) = match outcome {
+                    LogOutcome::Applied { signals, .. } => (true, None, signals),
+                    LogOutcome::NotApplied { reason } => (false, Some(reason.to_string()), Vec::new()),
+                    LogOutcome::FeeAdjustment => (true, None, Vec::new()),
+                    LogOutcome::Liquidity => (true, None, Vec::new()),
+                };
+
+                if dec.applied != actual_applied {
+                    return Err(format!(
+                        "Applied mismatch at log {log_idx} (block {blk}, logIndex {idx}): recorded applied={}, replayed applied={}",
+                        dec.applied, actual_applied
+                    ));
+                }
+
+                if dec.skip_reason != actual_skip_reason {
+                    return Err(format!(
+                        "Skip reason mismatch at log {log_idx} (block {blk}, logIndex {idx}): recorded={:?}, replayed={:?}",
+                        dec.skip_reason, actual_skip_reason
+                    ));
+                }
+
+                if dec.signals.len() != actual_signals.len() {
+                    return Err(format!(
+                        "Signals count mismatch at log {log_idx} (block {blk}, logIndex {idx}): recorded={}, replayed={}",
+                        dec.signals.len(),
+                        actual_signals.len()
+                    ));
+                }
+
+                for (s_idx, (exp_sig, act_sig)) in dec.signals.iter().zip(actual_signals.iter()).enumerate() {
+                    let act_cheap = act_sig.signal.pool_cheap.to_hex();
+                    let act_expensive = act_sig.signal.pool_expensive.to_hex();
+
+                    if exp_sig.pool_cheap != act_cheap || exp_sig.pool_expensive != act_expensive {
+                        return Err(format!(
+                            "Signal pair mismatch at log {log_idx} sig {s_idx}: recorded {}/{}, replayed {}/{}",
+                            exp_sig.pool_cheap, exp_sig.pool_expensive, act_cheap, act_expensive
+                        ));
+                    }
+
+                    if exp_sig.gate_outcome != act_sig.gate_outcome {
+                        return Err(format!(
+                            "Gate outcome mismatch at log {log_idx} sig {s_idx}: recorded={}, replayed={}",
+                            exp_sig.gate_outcome, act_sig.gate_outcome
+                        ));
+                    }
+
+                    if exp_sig.estimate != act_sig.estimate {
+                        return Err(format!(
+                            "Estimate mismatch at log {log_idx} sig {s_idx}:\nrecorded: {:?}\nreplayed: {:?}",
+                            exp_sig.estimate, act_sig.estimate
+                        ));
+                    }
+
+                    if exp_sig.order != act_sig.order {
+                        return Err(format!(
+                            "Order mismatch at log {log_idx} sig {s_idx}:\nrecorded: {:?}\nreplayed: {:?}",
+                            exp_sig.order, act_sig.order
+                        ));
+                    }
+
+                    stats.signals_matched += 1;
+                    stats.gate_outcome_matches += 1;
+                    if act_sig.estimate.is_some() {
+                        stats.estimate_matches += 1;
+                    }
+                    if act_sig.order.is_some() {
+                        stats.order_matches += 1;
+                    }
+                }
+
+                stats.logs_total += 1;
+                stats.logs_matched += 1;
+                stats.signals_total += actual_signals.len() as u64;
+                log_idx += 1;
+            }
+        }
+    }
+
+    pl.finalize_stats();
+    stats.tape_miss_count = pl.tape_miss_count();
+    if stats.tape_miss_count > 0 {
+        return Err(format!(
+            "Determinism check failed: {} tape misses encountered!",
+            stats.tape_miss_count
+        ));
+    }
+
+    println!("[Determinism Check] PASSED exact reproduction:");
+    println!("  Logs verified: {} / {}", stats.logs_matched, stats.logs_total);
+    println!("  Signals verified: {} / {}", stats.signals_matched, stats.signals_total);
+    println!("  Gate outcome matches: {}", stats.gate_outcome_matches);
+    println!("  Estimate matches: {}", stats.estimate_matches);
+    println!("  Order matches: {}", stats.order_matches);
+    println!("  Tape misses: {}", stats.tape_miss_count);
+
+    Ok(stats)
+}

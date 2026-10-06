@@ -30,6 +30,7 @@ use rh_signer::signer::ExecutorSigner;
 #[cfg(feature = "test-mock")]
 use rh_submit::mock_rpc::{MockReadRpcServer, MockReceiptRecord};
 use rh_submit::{SubmitError, SubmitInput, SubmitMode, Submitter};
+#[cfg(feature = "test-mock")]
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs::File;
@@ -44,8 +45,12 @@ use std::time::{Duration, Instant};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const DEFAULT_MOCK_RPC_ADDR: &str = "127.0.0.1:18547";
+#[cfg(feature = "test-mock")]
 const TEST_SIGNER_ADDRESS: &str = "0xeBbd172E9608706716E174b32C7DEeCa5aa6cD2C";
+#[cfg(feature = "test-mock")]
 const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
+#[cfg(not(feature = "test-mock"))]
+const STUB_SIGNER_ADDRESS: &str = "0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf";
 const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -390,12 +395,14 @@ fn parse_cli() -> Result<HarnessCli, String> {
     })
 }
 
+#[cfg(feature = "test-mock")]
 fn derive_test_key_bytes() -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(TEST_SEED);
     hasher.finalize().into()
 }
 
+#[cfg(feature = "test-mock")]
 fn create_test_golden_signer() -> Result<ExecutorSigner, String> {
     let key_bytes = derive_test_key_bytes();
     let key_hex = hex::encode(key_bytes);
@@ -450,6 +457,70 @@ fn create_test_golden_signer() -> Result<ExecutorSigner, String> {
     ExecutorSigner::new(
         redacted_key,
         TEST_SIGNER_ADDRESS,
+        EXECUTOR_ADDRESS,
+        &allowed_tokens,
+        &allowed_pools,
+        &max_amount_in,
+        3_000_000,
+        1_000_000_000,
+        120,
+        600,
+    )
+    .map_err(|e| format!("create ExecutorSigner: {:?}", e))
+}
+
+#[cfg(not(feature = "test-mock"))]
+fn create_offline_stub_signer() -> Result<ExecutorSigner, String> {
+    let tmp = tempfile::tempdir().map_err(|e| format!("create stub key tempdir: {}", e))?;
+    let dir = tmp.path();
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+        .map_err(|e| format!("chmod key dir: {}", e))?;
+    let key_file = dir.join("offline_stub_key.txt");
+    {
+        let mut f = File::create(&key_file).map_err(|e| format!("create stub key file: {}", e))?;
+        f.write_all(b"0x0000000000000000000000000000000000000000000000000000000000000001\n")
+            .map_err(|e| format!("write stub key file: {}", e))?;
+    }
+    std::fs::set_permissions(&key_file, std::fs::Permissions::from_mode(0o600))
+        .map_err(|e| format!("chmod key file: {}", e))?;
+
+    let redacted_key =
+        load_key_file_with_expected_address(&key_file, STUB_SIGNER_ADDRESS)
+            .map_err(|e| format!("load stub key file: {}", e))?;
+
+    let allowed_tokens = vec![
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(),
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168".to_string(),
+        "0x38b2d137f8646b2b48981442c5b967d8f4bc9243".to_string(),
+    ];
+
+    let mut max_amount_in = HashMap::new();
+    max_amount_in.insert(
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168".to_string(),
+        500_000_000u128,
+    );
+    max_amount_in.insert(
+        "0x38b2d137f8646b2b48981442c5b967d8f4bc9243".to_string(),
+        500_000_000u128,
+    );
+    max_amount_in.insert(
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(),
+        200_000_000_000_000_000u128,
+    );
+
+    let allowed_pools = vec![
+        "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443".to_string(),
+        "0x17c14d2c404d167802b16c450d3c99f88f2c4f4d".to_string(),
+        "0x1111111111111111111111111111111111111111".to_string(),
+        "0x2222222222222222222222222222222222222222".to_string(),
+        "0x3333333333333333333333333333333333333333".to_string(),
+        "0x4444444444444444444444444444444444444444".to_string(),
+        "0x5555555555555555555555555555555555555555".to_string(),
+    ];
+
+    ExecutorSigner::new(
+        redacted_key,
+        STUB_SIGNER_ADDRESS,
         EXECUTOR_ADDRESS,
         &allowed_tokens,
         &allowed_pools,
@@ -737,11 +808,20 @@ fn main() {
         .unwrap_or(100);
     let block_clock = Arc::new(MockBlockClock::new(initial_head));
 
-    // 6. Derive test-only golden signer
+    // 6. Derive signer
+    #[cfg(feature = "test-mock")]
     let signer = match create_test_golden_signer() {
         Ok(s) => Arc::new(s),
         Err(e) => {
             eprintln!("rh-ctl-harness fatal: create test signer failed: {}", e);
+            std::process::exit(1);
+        }
+    };
+    #[cfg(not(feature = "test-mock"))]
+    let signer = match create_offline_stub_signer() {
+        Ok(s) => Arc::new(s),
+        Err(e) => {
+            eprintln!("rh-ctl-harness fatal: create stub signer failed: {}", e);
             std::process::exit(1);
         }
     };

@@ -1,0 +1,695 @@
+use crate::affinity::pin_current_thread;
+use crate::clock::mono_ns;
+use crate::event::{
+    decode_hex_bytes, decode_hex_exact, parse_hex_u64, truncate_snippet, HotpathEvent,
+    NodeFullLogEvent, NodeLogEvent, COMPILED_TOPICS, CORPUS_TOPICS,
+};
+use crate::ws::{WebSocket, WsError, WsMessage};
+use crossbeam_channel::Sender;
+use serde::{Deserialize, Serialize};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+#[derive(Serialize)]
+pub struct LogsFilter<'a> {
+    pub address: &'a [String],
+    pub topics: [&'a [&'static str]; 1],
+}
+
+#[derive(Serialize)]
+pub struct SubscribeRequest<'a> {
+    pub jsonrpc: &'static str,
+    pub id: u64,
+    pub method: &'static str,
+    pub params: (&'static str, LogsFilter<'a>),
+}
+
+pub fn build_subscribe_request<'a>(
+    addresses: &'a [String],
+    full_logs: bool,
+) -> SubscribeRequest<'a> {
+    let topics_slice: &'static [&'static str] = if full_logs {
+        &CORPUS_TOPICS
+    } else {
+        &COMPILED_TOPICS
+    };
+    SubscribeRequest {
+        jsonrpc: "2.0",
+        id: 2,
+        method: "eth_subscribe",
+        params: (
+            "logs",
+            LogsFilter {
+                address: addresses,
+                topics: [topics_slice],
+            },
+        ),
+    }
+}
+
+#[derive(Serialize)]
+struct BlockNumberRequest {
+    jsonrpc: &'static str,
+    id: u64,
+    method: &'static str,
+    params: [(); 0],
+}
+
+#[derive(Deserialize)]
+struct NodeFrameBorrowed<'a> {
+    #[serde(default, borrow)]
+    #[allow(dead_code)]
+    jsonrpc: Option<&'a str>,
+    #[serde(default)]
+    id: Option<u64>,
+    #[serde(default, borrow)]
+    method: Option<&'a str>,
+    #[serde(default, borrow)]
+    result: Option<&'a str>,
+    #[serde(default, borrow)]
+    params: Option<NodeParamsBorrowed<'a>>,
+}
+
+#[derive(Deserialize)]
+struct NodeParamsBorrowed<'a> {
+    #[serde(default, borrow)]
+    #[allow(dead_code)]
+    subscription: Option<&'a str>,
+    #[serde(default, borrow)]
+    result: Option<NodeLogBorrowed<'a>>,
+}
+
+#[derive(Deserialize)]
+struct NodeLogBorrowed<'a> {
+    address: &'a str,
+    #[serde(rename = "blockNumber")]
+    block_number: &'a str,
+    data: &'a str,
+    #[serde(rename = "logIndex")]
+    log_index: &'a str,
+    #[serde(default)]
+    removed: bool,
+    topics: Vec<&'a str>,
+    #[serde(rename = "transactionHash")]
+    transaction_hash: &'a str,
+    #[serde(rename = "transactionIndex")]
+    transaction_index: &'a str,
+}
+
+pub enum NodeParsedFrame {
+    Log(NodeLogEvent),
+    FullLog(NodeFullLogEvent),
+    Head(u64),
+    Ack(u64),
+    Ignored,
+}
+
+pub fn parse_node_frame(
+    raw: &str,
+    recv_ns: u64,
+    parsed_ns: u64,
+) -> Result<NodeParsedFrame, String> {
+    let frame: NodeFrameBorrowed = serde_json::from_str(raw).map_err(|e| e.to_string())?;
+
+    if let Some(method) = frame.method {
+        if method == "eth_subscription" {
+            let params = frame
+                .params
+                .ok_or_else(|| "missing params in eth_subscription".to_string())?;
+            let log = params
+                .result
+                .ok_or_else(|| "missing result in eth_subscription params".to_string())?;
+
+            let block = parse_hex_u64(log.block_number)?;
+            let tx_hash = decode_hex_exact::<32>(log.transaction_hash)?;
+            let tx_index = parse_hex_u64(log.transaction_index)?;
+            let log_index = parse_hex_u64(log.log_index)?;
+            let address = decode_hex_exact::<20>(log.address)?;
+
+            if log.topics.is_empty() {
+                return Err("empty topics array in log".to_string());
+            }
+            let topic0 = decode_hex_exact::<32>(log.topics[0])?;
+
+            let data_clean = log
+                .data
+                .strip_prefix("0x")
+                .or_else(|| log.data.strip_prefix("0X"))
+                .unwrap_or(log.data);
+            let data_len = data_clean.len() / 2;
+
+            return Ok(NodeParsedFrame::Log(NodeLogEvent {
+                recv_ns,
+                parsed_ns,
+                block,
+                tx_hash,
+                tx_index,
+                log_index,
+                address,
+                topic0,
+                removed: log.removed,
+                data_len,
+            }));
+        }
+    }
+
+    if let Some(id) = frame.id {
+        if id == 1 {
+            if let Some(res) = frame.result {
+                let block = parse_hex_u64(res)?;
+                return Ok(NodeParsedFrame::Head(block));
+            }
+        }
+        return Ok(NodeParsedFrame::Ack(id));
+    }
+
+    Ok(NodeParsedFrame::Ignored)
+}
+
+#[derive(Deserialize)]
+struct NodeFrameFullBorrowed<'a> {
+    #[serde(default, borrow)]
+    #[allow(dead_code)]
+    jsonrpc: Option<&'a str>,
+    #[serde(default)]
+    id: Option<u64>,
+    #[serde(default, borrow)]
+    method: Option<&'a str>,
+    #[serde(default, borrow)]
+    result: Option<&'a str>,
+    #[serde(default, borrow)]
+    params: Option<NodeParamsFullBorrowed<'a>>,
+}
+
+#[derive(Deserialize)]
+struct NodeParamsFullBorrowed<'a> {
+    #[serde(default, borrow)]
+    #[allow(dead_code)]
+    subscription: Option<&'a str>,
+    #[serde(default, borrow)]
+    result: Option<NodeLogFullBorrowed<'a>>,
+}
+
+#[derive(Deserialize)]
+struct NodeLogFullBorrowed<'a> {
+    address: &'a str,
+    #[serde(rename = "blockHash", default, borrow)]
+    block_hash: Option<&'a str>,
+    #[serde(rename = "blockNumber")]
+    block_number: &'a str,
+    data: &'a str,
+    #[serde(rename = "logIndex")]
+    log_index: &'a str,
+    #[serde(default)]
+    removed: bool,
+    topics: Vec<&'a str>,
+    #[serde(rename = "transactionHash")]
+    transaction_hash: &'a str,
+    #[serde(rename = "transactionIndex")]
+    transaction_index: &'a str,
+}
+
+pub fn parse_node_frame_full(
+    raw: &str,
+    recv_ns: u64,
+    parsed_ns: u64,
+) -> Result<NodeParsedFrame, String> {
+    let frame: NodeFrameFullBorrowed = serde_json::from_str(raw).map_err(|e| e.to_string())?;
+
+    if let Some(method) = frame.method {
+        if method == "eth_subscription" {
+            let params = frame
+                .params
+                .ok_or_else(|| "missing params in eth_subscription".to_string())?;
+            let log = params
+                .result
+                .ok_or_else(|| "missing result in eth_subscription params".to_string())?;
+
+            let block = parse_hex_u64(log.block_number)?;
+            let tx_hash = decode_hex_exact::<32>(log.transaction_hash)?;
+            let tx_index = parse_hex_u64(log.transaction_index)?;
+            let log_index = parse_hex_u64(log.log_index)?;
+            let address = decode_hex_exact::<20>(log.address)?;
+
+            if log.topics.is_empty() {
+                return Err("empty topics array in log".to_string());
+            }
+            let topic0 = decode_hex_exact::<32>(log.topics[0])?;
+            let mut topics = Vec::with_capacity(log.topics.len());
+            for t in &log.topics {
+                topics.push(decode_hex_exact::<32>(t)?);
+            }
+
+            let data_clean = log
+                .data
+                .strip_prefix("0x")
+                .or_else(|| log.data.strip_prefix("0X"))
+                .unwrap_or(log.data);
+            let data = decode_hex_bytes(data_clean)?;
+            let data_len = data.len();
+
+            let block_hash = match log.block_hash {
+                Some(h) if !h.is_empty() && h != "0x" => Some(decode_hex_exact::<32>(h)?),
+                _ => None,
+            };
+
+            return Ok(NodeParsedFrame::FullLog(NodeFullLogEvent {
+                recv_ns,
+                parsed_ns,
+                block,
+                tx_hash,
+                tx_index,
+                log_index,
+                address,
+                topic0,
+                removed: log.removed,
+                data_len,
+                topics,
+                data,
+                block_hash,
+            }));
+        }
+    }
+
+    if let Some(id) = frame.id {
+        if id == 1 {
+            if let Some(res) = frame.result {
+                let block = parse_hex_u64(res)?;
+                return Ok(NodeParsedFrame::Head(block));
+            }
+        }
+        return Ok(NodeParsedFrame::Ack(id));
+    }
+
+    Ok(NodeParsedFrame::Ignored)
+}
+
+pub struct NodeIngestConfig {
+    pub node_ws: String,
+    pub addresses: Vec<String>,
+    pub node_core: Option<usize>,
+    pub tx: Sender<HotpathEvent>,
+    pub stop_flag: Arc<AtomicBool>,
+    pub counters: crate::stats::LiveCounters,
+    pub health: Option<crate::health::HealthTracker>,
+    pub full_logs: bool,
+}
+
+pub fn run_node_ingest(config: NodeIngestConfig) {
+    if let Some(ref h) = config.health {
+        h.mark_started(crate::health::WorkerId::NodeIngest);
+    }
+    let _ = pin_current_thread("node_ingest", config.node_core);
+
+    let tls_config = if config.node_ws.starts_with("wss://") {
+        crate::feed::build_tls_client_config(&[]).ok()
+    } else {
+        None
+    };
+
+    let mut backoff = Duration::from_millis(500);
+    let max_backoff = Duration::from_secs(10);
+    let mut ever_connected = false;
+
+    while !config.stop_flag.load(Ordering::Relaxed) {
+        match WebSocket::connect(&config.node_ws, &[], tls_config.clone(), true) {
+            Ok(mut ws) => {
+                if ever_connected {
+                    config.counters.reconnects_node.fetch_add(1, Ordering::Relaxed);
+                    let _ = config.tx.try_send(HotpathEvent::reconnect(
+                        "node",
+                        "reconnected after disconnect",
+                    ));
+                }
+                ever_connected = true;
+                backoff = Duration::from_millis(500);
+                let _ = ws.set_nodelay(true);
+                let _ = ws.set_read_timeout(Some(Duration::from_millis(500)));
+
+                // Send one eth_blockNumber on connect (id: 1)
+                let bn_req = BlockNumberRequest {
+                    jsonrpc: "2.0",
+                    id: 1,
+                    method: "eth_blockNumber",
+                    params: [],
+                };
+                if let Ok(json) = serde_json::to_string(&bn_req) {
+                    let _ = ws.write_text(&json);
+                }
+
+                // Send eth_subscribe (id: 2)
+                let sub_req = build_subscribe_request(&config.addresses, config.full_logs);
+                if let Ok(json) = serde_json::to_string(&sub_req) {
+                    if let Err(e) = ws.write_text(&json) {
+                        eprintln!("[node] failed to send eth_subscribe: {}", e);
+                        continue;
+                    }
+                }
+
+                while !config.stop_flag.load(Ordering::Relaxed) {
+                    let msg = match ws.read_message() {
+                        Ok(m) => m,
+                        Err(WsError::Io(ref e))
+                            if e.kind() == std::io::ErrorKind::WouldBlock
+                                || e.kind() == std::io::ErrorKind::TimedOut =>
+                        {
+                            continue;
+                        }
+                        Err(e) => {
+                            eprintln!("[node] read error: {}", e);
+                            let _ = config.tx.try_send(HotpathEvent::reconnect(
+                                "node",
+                                format!("read error: {}", e),
+                            ));
+                            break;
+                        }
+                    };
+
+                    let t_recv = mono_ns();
+
+                    match msg {
+                        WsMessage::Text(text, _) => {
+                            config.counters.node_frames.fetch_add(1, Ordering::Relaxed);
+                            let t_parsed_start = mono_ns();
+                            let parsed = if config.full_logs {
+                                parse_node_frame_full(&text, t_recv, t_parsed_start)
+                            } else {
+                                parse_node_frame(&text, t_recv, t_parsed_start)
+                            };
+                            let t_parsed = mono_ns();
+
+                            match parsed {
+                                Ok(NodeParsedFrame::Log(mut log_event)) => {
+                                    log_event.parsed_ns = t_parsed;
+                                    config.counters.node_logs.fetch_add(1, Ordering::Relaxed);
+                                    if config.tx.try_send(HotpathEvent::NodeLog(log_event)).is_err() {
+                                        config.counters.dropped.fetch_add(1, Ordering::Relaxed);
+                                    }
+                                }
+                                Ok(NodeParsedFrame::FullLog(mut full_log)) => {
+                                    full_log.parsed_ns = t_parsed;
+                                    config.counters.node_logs.fetch_add(1, Ordering::Relaxed);
+                                    if config.tx.try_send(HotpathEvent::NodeFullLog(full_log)).is_err() {
+                                        config.counters.dropped.fetch_add(1, Ordering::Relaxed);
+                                    }
+                                }
+                                Ok(NodeParsedFrame::Head(block)) => {
+                                    let prev = config.counters.node_start_block.load(Ordering::Relaxed);
+                                    if prev == 0 {
+                                        config.counters.node_start_block.store(block, Ordering::Relaxed);
+                                    }
+                                    if config.tx
+                                        .try_send(HotpathEvent::node_head0(block))
+                                        .is_err()
+                                    {
+                                        config.counters.dropped.fetch_add(1, Ordering::Relaxed);
+                                    }
+                                }
+                                Ok(NodeParsedFrame::Ack(_id)) => {
+                                    // Ack received
+                                    config.counters.node_sub_acked.store(true, Ordering::Relaxed);
+                                }
+                                Ok(NodeParsedFrame::Ignored) => {
+                                    // Non-log frame
+                                }
+                                Err(err) => {
+                                    config.counters.parse_errors_node.fetch_add(1, Ordering::Relaxed);
+                                    let snippet = truncate_snippet(&text, 200);
+                                    if config.tx
+                                        .try_send(HotpathEvent::parse_error(
+                                            "node", t_recv, snippet,
+                                        ))
+                                        .is_err()
+                                    {
+                                        config.counters.dropped.fetch_add(1, Ordering::Relaxed);
+                                    }
+                                    eprintln!("[node] parse error: {}", err);
+                                }
+                            }
+                        }
+                        WsMessage::Binary(_, _) => {}
+                        WsMessage::Ping(_) => {}
+                        WsMessage::Pong(_) => {}
+                        WsMessage::Close(_) => {
+                            eprintln!("[node] connection closed by peer");
+                            let _ = config.tx.try_send(HotpathEvent::reconnect(
+                                "node",
+                                "closed by peer",
+                            ));
+                            break;
+                        }
+                    }
+                }
+            }
+            Err(e) => {
+                eprintln!("[node] connect failed: {}", e);
+                if ever_connected {
+                    config.counters.reconnects_node.fetch_add(1, Ordering::Relaxed);
+                    let _ = config.tx.try_send(HotpathEvent::reconnect(
+                        "node",
+                        format!("connect failed: {}", e),
+                    ));
+                }
+                std::thread::sleep(backoff);
+                backoff = (backoff * 2).min(max_backoff);
+            }
+        }
+    }
+
+    if let Some(ref h) = config.health {
+        let stop_requested = config.stop_flag.load(Ordering::Relaxed);
+        h.mark_exited(crate::health::WorkerId::NodeIngest, stop_requested);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_node_block_number_ack() {
+        let raw = r#"{"jsonrpc":"2.0","id":1,"result":"0x18e8000"}"#;
+        let res = parse_node_frame(raw, 100, 200).unwrap();
+        match res {
+            NodeParsedFrame::Head(b) => assert_eq!(b, 0x18e8000),
+            _ => panic!("expected Head"),
+        }
+    }
+
+    #[test]
+    fn test_parse_node_subscribe_ack() {
+        let raw = r#"{"jsonrpc":"2.0","id":2,"result":"0x4a8b1234"}"#;
+        let res = parse_node_frame(raw, 100, 200).unwrap();
+        match res {
+            NodeParsedFrame::Ack(id) => assert_eq!(id, 2),
+            _ => panic!("expected Ack"),
+        }
+    }
+
+    #[test]
+    fn test_parse_node_log_frame() {
+        let raw = r#"{
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+                "subscription": "0x4a8b1234",
+                "result": {
+                    "address": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+                    "blockNumber": "0x42ac65a",
+                    "data": "0x12345678",
+                    "logIndex": "0x4",
+                    "removed": false,
+                    "topics": [
+                        "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1"
+                    ],
+                    "transactionHash": "0x10493b53edc2627e46e759a9f1350f5ca72337362e5d7d11de901bc009a58541",
+                    "transactionIndex": "0x1"
+                }
+            }
+        }"#;
+
+        let res = parse_node_frame(raw, 100, 200).unwrap();
+        match res {
+            NodeParsedFrame::Log(log) => {
+                assert_eq!(log.block, 0x42ac65a);
+                assert_eq!(log.log_index, 4);
+                assert_eq!(log.tx_index, 1);
+                assert_eq!(log.data_len, 4);
+                assert!(!log.removed);
+                assert_eq!(
+                    crate::event::encode_hex_prefixed(&log.address),
+                    "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+                );
+                assert_eq!(
+                    crate::event::encode_hex_prefixed(&log.topic0),
+                    "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1"
+                );
+            }
+            _ => panic!("expected Log"),
+        }
+    }
+
+    #[test]
+    fn test_parse_node_frame_full_captured_fixtures() {
+        // V3 swap frame with blockHash and 3 topics
+        let raw_v3 = r#"{
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+                "subscription": "0x4a8b1234567890ab",
+                "result": {
+                    "address": "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
+                    "blockHash": "0x4386927f04130ab45241c3774dc8a0c7c64a0ff40eaa1a56470d03ea1f23a41b",
+                    "blockNumber": "0x18e8002",
+                    "data": "0x12345678",
+                    "logIndex": "0x1a",
+                    "removed": false,
+                    "topics": [
+                        "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
+                        "0x00000000000000000000000068b3465833fb72a70ecdf485e0e4c7bd8665fc45",
+                        "0x00000000000000000000000068b3465833fb72a70ecdf485e0e4c7bd8665fc45"
+                    ],
+                    "transactionHash": "0x7d6a545c929a59b9fd05a140f80bc2555bbd690a7da114d682dd40082987114b",
+                    "transactionIndex": "0x7"
+                }
+            }
+        }"#;
+
+        let res = parse_node_frame_full(raw_v3, 100, 200).expect("must parse V3 full log");
+        match res {
+            NodeParsedFrame::FullLog(log) => {
+                assert_eq!(log.recv_ns, 100);
+                assert_eq!(log.block, 0x18e8002);
+                assert_eq!(log.tx_index, 7);
+                assert_eq!(log.log_index, 0x1a);
+                assert_eq!(log.data, vec![0x12, 0x34, 0x56, 0x78]);
+                assert_eq!(log.data_len, 4);
+                assert!(!log.removed);
+                assert_eq!(log.topics.len(), 3);
+                assert_eq!(
+                    crate::event::encode_hex_prefixed(&log.topic0),
+                    "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
+                );
+                assert_eq!(
+                    crate::event::encode_hex_prefixed(&log.topics[1]),
+                    "0x00000000000000000000000068b3465833fb72a70ecdf485e0e4c7bd8665fc45"
+                );
+                assert!(log.block_hash.is_some());
+                assert_eq!(
+                    crate::event::encode_hex_prefixed(&log.block_hash.unwrap()),
+                    "0x4386927f04130ab45241c3774dc8a0c7c64a0ff40eaa1a56470d03ea1f23a41b"
+                );
+            }
+            _ => panic!("expected FullLog"),
+        }
+
+        // V4 swap removed frame
+        let raw_v4 = r#"{
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+                "subscription": "0x4a8b1234567890ab",
+                "result": {
+                    "address": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+                    "blockHash": "0xf0897f3a2e1ab0f5d6b7c653ffaab6d3a22560b250a472c16a6df80341127bd9",
+                    "blockNumber": "0x42ac65a",
+                    "data": "0xabcd",
+                    "logIndex": "0x4",
+                    "removed": true,
+                    "topics": [
+                        "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
+                    ],
+                    "transactionHash": "0x10493b53edc2627e46e759a9f1350f5ca72337362e5d7d11de901bc009a58541",
+                    "transactionIndex": "0x1"
+                }
+            }
+        }"#;
+
+        let res_v4 = parse_node_frame_full(raw_v4, 300, 400).expect("must parse V4 full log");
+        match res_v4 {
+            NodeParsedFrame::FullLog(log) => {
+                assert!(log.removed);
+                assert_eq!(log.data, vec![0xab, 0xcd]);
+                assert_eq!(log.data_len, 2);
+                assert_eq!(log.topics.len(), 1);
+                assert_eq!(
+                    crate::event::encode_hex_prefixed(&log.block_hash.unwrap()),
+                    "0xf0897f3a2e1ab0f5d6b7c653ffaab6d3a22560b250a472c16a6df80341127bd9"
+                );
+            }
+            _ => panic!("expected FullLog"),
+        }
+    }
+
+    #[test]
+    fn test_subscribe_request_serialization_legacy_byte_identical_and_full_logs() {
+        let addresses = vec![
+            "0x1111111111111111111111111111111111111111".to_string(),
+            "0x2222222222222222222222222222222222222222".to_string(),
+        ];
+
+        // 1. Legacy exact struct definition
+        #[derive(Serialize)]
+        struct LegacyLogsFilter<'a> {
+            address: &'a [String],
+            topics: [&'static [&'static str; 5]; 1],
+        }
+
+        #[derive(Serialize)]
+        struct LegacySubscribeRequest<'a> {
+            jsonrpc: &'static str,
+            id: u64,
+            method: &'static str,
+            params: (&'static str, LegacyLogsFilter<'a>),
+        }
+
+        let legacy_req = LegacySubscribeRequest {
+            jsonrpc: "2.0",
+            id: 2,
+            method: "eth_subscribe",
+            params: (
+                "logs",
+                LegacyLogsFilter {
+                    address: &addresses,
+                    topics: [&COMPILED_TOPICS],
+                },
+            ),
+        };
+        let legacy_json = serde_json::to_string(&legacy_req).unwrap();
+
+        // 2. New build_subscribe_request with full_logs = false
+        let false_req = build_subscribe_request(&addresses, false);
+        let false_json = serde_json::to_string(&false_req).unwrap();
+
+        // Assert byte-identical
+        assert_eq!(false_json, legacy_json);
+        assert_eq!(false_json.as_bytes(), legacy_json.as_bytes());
+
+        // 3. New build_subscribe_request with full_logs = true
+        let true_req = build_subscribe_request(&addresses, true);
+        let true_json = serde_json::to_string(&true_req).unwrap();
+
+        // Verify full_logs = true has all 9 topics and correct structure
+        let val: serde_json::Value = serde_json::from_str(&true_json).unwrap();
+        assert_eq!(val["jsonrpc"], "2.0");
+        assert_eq!(val["id"], 2);
+        assert_eq!(val["method"], "eth_subscribe");
+        assert_eq!(val["params"][0], "logs");
+
+        let filter = &val["params"][1];
+        let addrs_arr = filter["address"].as_array().unwrap();
+        assert_eq!(addrs_arr.len(), 2);
+        assert_eq!(addrs_arr[0], "0x1111111111111111111111111111111111111111");
+        assert_eq!(addrs_arr[1], "0x2222222222222222222222222222222222222222");
+
+        let topics_arr = filter["topics"].as_array().unwrap();
+        assert_eq!(topics_arr.len(), 1);
+        let topic0_list = topics_arr[0].as_array().unwrap();
+        assert_eq!(topic0_list.len(), 9);
+
+        for (i, expected_topic) in CORPUS_TOPICS.iter().enumerate() {
+            assert_eq!(topic0_list[i].as_str().unwrap(), *expected_topic);
+        }
+    }
+}

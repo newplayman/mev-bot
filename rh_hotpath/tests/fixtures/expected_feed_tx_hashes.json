@@ -1,0 +1,65 @@
+[
+  {
+    "line_index": 0,
+    "messages": [
+      {
+        "sequenceNumber": 72896474,
+        "tx_hashes": [
+          "0xc083d2e3beab8e73a2d621f4dc29d209c2292f7def35ea9c7cc2720ead0113b6",
+          "0x6aa8016e536fb6d6ceaddf4966cba5424327ed4eb9c123e38be85890f7d370cc",
+          "0xcefc26a28335d06933bfc557a5ea224452b8c9aef8ee864888439a8301a98a03",
+          "0x9d8352625772c6eb424cc8c812bbc70bf211b266f61b09239ad9f252f67331bb",
+          "0x574629da2eee85d54d558be0d84749c62d4da318c3db80fa041305a31fbceb76"
+        ],
+        "decode_error": null,
+        "kind_counts": {
+          "3": 1,
+          "4": 5
+        },
+        "unsupported_kinds": {}
+      }
+    ]
+  },
+  {
+    "line_index": 1,
+    "messages": [
+      {
+        "sequenceNumber": 72896475,
+        "tx_hashes": [
+          "0x866226246a69b0358f62bf02be8f49971e89a22257fb6c33d661cc9922685cf0",
+          "0xeb61d0a16e081eca93bc37e99b536b98741e0ca3bcd3e3885aa062442174747b"
+        ],
+        "decode_error": null,
+        "kind_counts": {
+          "3": 1,
+          "4": 2
+        },
+        "unsupported_kinds": {}
+      }
+    ]
+  },
+  {
+    "line_index": 2,
+    "messages": [
+      {
+        "sequenceNumber": 72896476,
+        "tx_hashes": [
+          "0xbd387523a354baa907c3584e68ee76a9dbfd6f5420216141ea73d64c4d207aad",
+          "0x732b8609dc92b2be70f91f98f20ecf968283b4e4e5f53f81554173732475c798",
+          "0xc836f986405292ba5c80f1d36f9f6da00fee7a53615993d0c75423f585ecd9e8",
+          "0x97e0da76a0b39dff9fb3be170980a5f3467304e46d7979093bb14e6c3718ae9e",
+          "0x6a73b7efd0a373c6ac56dfa4c3e2d875395ae1c6e32dd5fb03939c5ec915374b",
+          "0xb8cb7b77436d5a342283bb204cdb29ee67885ba449562f9d0a757afcca886d68",
+          "0xb609162a090dc57d82d6717dac24b1410c008deaafefb7eaddf10c6af4d44e8a",
+          "0x55168981281bd8e396e698bf126bf3cbcff75a7fbc080276176a7a628c6fb4da"
+        ],
+        "decode_error": null,
+        "kind_counts": {
+          "3": 1,
+          "4": 8
+        },
+        "unsupported_kinds": {}
+      }
+    ]
+  }
+]

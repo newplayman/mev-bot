@@ -1,0 +1,23 @@
+[package]
+name = "rh_core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+
+[lib]
+name = "rh_core"
+path = "src/lib.rs"
+
+[dependencies]
+ruint = { version = "1.20", features = ["serde"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
+hex = "0.4"
+smallvec = { version = "1.16", features = ["serde"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "deny"

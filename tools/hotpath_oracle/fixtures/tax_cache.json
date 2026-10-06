@@ -1,0 +1,34 @@
+{
+  "meta": {
+    "observed_slot_probe_cu_avg": null,
+    "observed_slot_probe_cu_samples": []
+  },
+  "schema_version": "ats-tax-probe-cache/1.0",
+  "slots": {},
+  "tax_results": {
+    "0x0bd7d308f8e1639fab988df18a8011f41eacad73|V2_PAIR|0x1111111111111111111111111111111111111111": {
+      "deficit_bps": 0.0,
+      "probed_at_utc": "2026-10-05T15:35:49.860410+00:00",
+      "received": 1000000000000000000,
+      "rule_version": 1,
+      "sent": 1000000000000000000,
+      "status": "OK"
+    },
+    "0x5fc5360d0400a0fd4f2af552add042d716f1d168|V2_PAIR|0x1111111111111111111111111111111111111111": {
+      "deficit_bps": 0.0,
+      "probed_at_utc": "2026-10-05T15:35:49.860553+00:00",
+      "received": 1000000,
+      "rule_version": 1,
+      "sent": 1000000,
+      "status": "OK"
+    },
+    "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|V2_PAIR|0x2222222222222222222222222222222222222222": {
+      "deficit_bps": 0.0,
+      "probed_at_utc": "2026-10-05T15:35:49.860556+00:00",
+      "received": 1000000000000000000,
+      "rule_version": 1,
+      "sent": 1000000000000000000,
+      "status": "OK"
+    }
+  }
+}

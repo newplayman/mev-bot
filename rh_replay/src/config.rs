@@ -1,0 +1,112 @@
+use clap::Parser;
+use std::path::PathBuf;
+
+#[derive(Parser, Debug, Clone)]
+#[command(
+    name = "rh-replay",
+    about = "Replay real EVM logs through rh_core and verify against Python oracle dump"
+)]
+pub struct Config {
+    #[arg(long, help = "Path to input corpus (.jsonl or .jsonl.gz)")]
+    pub corpus: PathBuf,
+
+    #[arg(long, help = "Path to Python oracle dump (.jsonl or .jsonl.gz)")]
+    pub oracle: Option<PathBuf>,
+
+    #[arg(long, help = "Path to recorded decisions.jsonl for exact determinism check")]
+    pub decisions: Option<PathBuf>,
+
+    #[arg(long, help = "Path to exported watchlist JSON")]
+    pub watchlist: PathBuf,
+
+    #[arg(long, default_value = "", help = "Output directory for comparison reports")]
+    pub out: PathBuf,
+
+    #[arg(long, default_value_t = 1000.0, help = "Minimum pool USD volume for judge_pair")]
+    pub min_pool_usd_volume: f64,
+
+    #[arg(long, default_value_t = 200, help = "Maximum detailed mismatches to record")]
+    pub max_mismatches: usize,
+
+    #[arg(long, help = "Path to recorded RPC tape (.jsonl or .jsonl.gz)")]
+    pub tape: Option<PathBuf>,
+
+    #[arg(long, help = "Path to tax probe cache JSON")]
+    pub tax_cache: Option<PathBuf>,
+
+    #[arg(long, help = "Path to pair persistence table JSON")]
+    pub pair_persistence: Option<PathBuf>,
+
+    #[arg(long, default_value_t = 0.10, help = "Maximum pair close LE1 fraction")]
+    pub max_pair_close_le1_frac: f64,
+
+    #[arg(long, default_value = "allow", help = "Pair persistence unknown policy: allow or drop")]
+    pub pair_persist_unknown: String,
+
+    #[arg(long, default_value_t = 0.0, help = "Minimum pair persistence duration p50 blocks")]
+    pub min_pair_persist_p50_blocks: f64,
+
+    #[arg(long, default_value_t = 0.03, help = "Minimum net profit in USD")]
+    pub min_net_profit_usd: f64,
+
+    #[arg(long, default_value_t = 3.0, help = "Minimum effective excess in bps")]
+    pub min_effective_excess_bps: f64,
+
+    #[arg(long, default_value = "on", help = "Effective fee hurdle mode: on or off")]
+    pub effective_fee_hurdle: String,
+
+    #[arg(long, default_value_t = true, help = "Skip signals involving hooked V4 pools")]
+    pub skip_hooked_signals: bool,
+
+    #[arg(long, default_value_t = 2, help = "Maximum quote lag in blocks")]
+    pub max_quote_lag_blocks: u64,
+
+    #[arg(long, default_value_t = 60.0, help = "Market refs refresh interval in seconds")]
+    pub market_refs_interval: f64,
+
+    #[arg(long, default_value_t = 16, help = "Bootstrap concurrency")]
+    pub bootstrap_concurrency: usize,
+
+    #[arg(long, help = "Path to dump emitted orders and estimates (.jsonl)")]
+    pub dump_orders: Option<PathBuf>,
+
+    #[arg(long, help = "Explicit initial ETH/USD seed (oracle `--eth-price-usd`); default: corpus meta")]
+    pub eth_price_usd: Option<f64>,
+
+    #[arg(long, default_value_t = 0.1, help = "Initial base fee in gwei (oracle `--base-fee-gwei`)")]
+    pub base_fee_gwei: f64,
+
+    #[arg(long, value_enum, default_value = "synthetic", help = "Clock mode: synthetic, live, recorded")]
+    pub clock: crate::clock::ClockMode,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            corpus: PathBuf::new(),
+            oracle: None,
+            decisions: None,
+            watchlist: PathBuf::new(),
+            out: PathBuf::new(),
+            min_pool_usd_volume: 1000.0,
+            max_mismatches: 200,
+            tape: None,
+            tax_cache: None,
+            pair_persistence: None,
+            max_pair_close_le1_frac: 0.10,
+            pair_persist_unknown: "allow".to_string(),
+            min_pair_persist_p50_blocks: 0.0,
+            min_net_profit_usd: 0.03,
+            min_effective_excess_bps: 3.0,
+            effective_fee_hurdle: "on".to_string(),
+            skip_hooked_signals: true,
+            max_quote_lag_blocks: 2,
+            market_refs_interval: 60.0,
+            bootstrap_concurrency: 16,
+            dump_orders: None,
+            eth_price_usd: None,
+            base_fee_gwei: 0.1,
+            clock: crate::clock::ClockMode::Synthetic,
+        }
+    }
+}

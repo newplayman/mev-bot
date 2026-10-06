@@ -14,3 +14,8 @@ RH_TEST_PAUSE_AFTER_SEND_RAW
 --test-drop-aux-worker
 --test-seq-count-file
 --mock-seq-wrong-hash
+create_test_golden_signer
+golden_signer
+TEST_SEED
+p2_golden_deterministic_test_seed
+derive_test_key_bytes
