@@ -18,6 +18,10 @@ pub struct CorpusMeta {
     pub bootstrap_pinned_block: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eth_price_usd: Option<f64>,
+    /// Engine monotonic clock (ns) at which startup eager windows were installed; replay stamps
+    /// the startup fee confirmations with it (live-shadow determinism).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub startup_mono_ns: Option<u64>,
 }
 
 #[derive(Serialize)]
@@ -65,6 +69,15 @@ impl CorpusWriter<GzEncoder<BufWriter<File>>> {
         rpc_host: Option<&str>,
         pinned_block: Option<u64>,
     ) -> std::io::Result<Self> {
+        Self::from_path_with_startup(path, rpc_host, pinned_block, None)
+    }
+
+    pub fn from_path_with_startup(
+        path: impl AsRef<Path>,
+        rpc_host: Option<&str>,
+        pinned_block: Option<u64>,
+        startup_mono_ns: Option<u64>,
+    ) -> std::io::Result<Self> {
         let file = File::create(path)?;
         let buf = BufWriter::with_capacity(128 * 1024, file);
         let encoder = GzEncoder::new(buf, Compression::default());
@@ -80,6 +93,7 @@ impl CorpusWriter<GzEncoder<BufWriter<File>>> {
                 from_block: pinned_block,
                 bootstrap_pinned_block: pinned_block,
                 eth_price_usd: None,
+                startup_mono_ns,
             },
         };
         let meta_json = serde_json::to_string(&meta)?;
@@ -102,6 +116,7 @@ impl<W: Write> CorpusWriter<W> {
                 from_block: None,
                 bootstrap_pinned_block: None,
                 eth_price_usd: None,
+                startup_mono_ns: None,
             },
         };
         let meta_json = serde_json::to_string(&meta)?;

@@ -365,6 +365,11 @@ pub struct Pipeline<'w> {
     pub worker_rx: Option<crossbeam_channel::Receiver<WorkerResult>>,
     pub scheduled_apply_mode: bool,
     pub pending_apply_jobs: Vec<AppliedJob>,
+    /// Live-shadow replay only: monotonic ns at which the live engine installed its startup eager
+    /// windows. Live workers build windows with `now_ns = 0` and the install stamps the fee
+    /// confirmation with this clock; the synthetic `block * 1e9` replay clock would otherwise put
+    /// those timestamps far in the future (never stale). `None` keeps oracle behaviour.
+    pub startup_mono_ns: Option<u64>,
     pub applied_since_last_log: Vec<AppliedJob>,
     pub next_job_id: u64,
 }
@@ -473,6 +478,7 @@ impl<'w> Pipeline<'w> {
             worker_rx: None,
             scheduled_apply_mode: false,
             pending_apply_jobs: Vec::new(),
+            startup_mono_ns: None,
             applied_since_last_log: Vec::new(),
             next_job_id: 1,
         }
@@ -752,7 +758,8 @@ impl<'w> Pipeline<'w> {
         } else {
             None
         };
-        let now_ns = self.now_ns;
+        // Live workers always build windows with `now_ns = 0` (see rh_engine worker_pool).
+        let now_ns = if self.startup_mono_ns.is_some() { 0 } else { self.now_ns };
         let rpc = match self.rpc.as_mut() {
             Some(r) => &mut **r,
             None => {
@@ -829,6 +836,7 @@ impl<'w> Pipeline<'w> {
         }
         let mut rpc_opt = self.rpc.take();
         for job in jobs {
+            self.applied_since_last_log.push(job.clone());
             match job {
                 AppliedJob::Bootstrap { id, key, pinned, proxied } => {
                     if let Some(rpc) = rpc_opt.as_mut() {
@@ -1103,6 +1111,11 @@ impl<'w> Pipeline<'w> {
     /// results committed in sorted pool-key order.
     pub fn run_eager_bootstrap(&mut self, first_block: u64) {
         self.set_clock(first_block, 0);
+        if let Some(t) = self.startup_mono_ns {
+            // Installs below stamp fee confirmations with the live engine's startup clock.
+            self.clock.now_ns = t;
+            self.now_ns = t;
+        }
         self.feed_head = Some(first_block);
         self.log_clock = Some(first_block);
         if !self.rpc_mode || self.eager_pools.is_empty() {

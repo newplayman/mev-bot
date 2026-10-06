@@ -687,10 +687,11 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
 
     // Setup corpus writer and decisions writer
     let corpus_path = args.out_dir.join("corpus.jsonl.gz");
-    let mut corpus_writer = CorpusWriter::from_path_with_pinned_block(
+    let mut corpus_writer = CorpusWriter::from_path_with_startup(
         &corpus_path,
         Some(&args.rpc_url),
         Some(head_block),
+        Some(pl.now_ns),
     )?;
 
     let decisions_path = args.out_dir.join("decisions.jsonl");

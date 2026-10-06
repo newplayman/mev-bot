@@ -1,7 +1,8 @@
 use crate::compare::{compare_pool_state, compare_signals, CompareStats};
 use crate::config::Config;
 use crate::loader::{
-    load_watchlist, open_reader, peek_corpus_first_block, read_corpus_meta, CorpusReader,
+    load_watchlist, open_reader, parse_rfc3339_utc_epoch, peek_corpus_first_block,
+    peek_corpus_first_recv, read_corpus_meta, CorpusReader,
     OracleReader,
 };
 use crate::pipeline::{LogOutcome, Pipeline};
@@ -882,6 +883,31 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
         eth_price_seed,
     );
 
+    // Live-shadow recordings: the startup eager windows were built by workers with now_ns = 0 and
+    // installed at the engine's startup monotonic clock. Reproduce that clock (exact when the corpus
+    // meta carries `startup_mono_ns`; otherwise estimated from `created_utc` mapped through the
+    // first log's recv_wall/recv_ns, which is the END of the startup drain, so >= the true value).
+    pl.startup_mono_ns = match corpus_meta.as_ref().and_then(|m| m.startup_mono_ns) {
+        Some(t) => Some(t),
+        None => {
+            let created = corpus_meta
+                .as_ref()
+                .and_then(|m| m.created_utc.as_deref())
+                .and_then(parse_rfc3339_utc_epoch);
+            match (created, peek_corpus_first_recv(&config.corpus)?) {
+                (Some(c), Some((recv_ns, recv_wall))) => {
+                    let est = recv_ns as f64 - (recv_wall - c) * 1e9;
+                    eprintln!(
+                        "[CheckDeterminism] corpus meta has no startup_mono_ns; estimated {:.0} from created_utc (approximate)",
+                        est
+                    );
+                    if est > 0.0 { Some(est as u64) } else { None }
+                }
+                _ => None,
+            }
+        }
+    };
+
     // Initial pinned eager bootstrap if in replay mode
     if pl.rpc.is_some() {
         let first_block = match corpus_meta.as_ref().and_then(|m| m.bootstrap_pinned_block.or(m.from_block)) {
@@ -1012,7 +1038,7 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
 
                 // Track replay-side applied_jobs in ring buffer
                 {
-                    let replay_jobs = pl.applied_since_last_log.clone();
+                    let replay_jobs = pl.take_applied_jobs();
                     recent_replay_jobs.push_back((log_idx, replay_jobs));
                     if recent_replay_jobs.len() > RING_SIZE {
                         recent_replay_jobs.pop_front();
