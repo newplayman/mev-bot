@@ -81,7 +81,7 @@ pub fn extract_eager_retry_pools_from_tape<P: AsRef<std::path::Path>>(
         }
     }
 
-    let retry_blocks = ["0x4d4e1bd", "0x4d4e1c1", "0x4d4e1c4", "0x4d4e1c5", "0x4d4e1c7"];
+    let retry_blocks = ["0x4d4e1bd", "0x4d4e1c1", "0x4d4e1c4", "0x4d4e1c5", "0x4d4e1c7", "0x4d4e20e"];
     let mut extracted: HashMap<String, Vec<PoolId>> = HashMap::new();
 
     let reader = open_reader(tape_path.as_ref())?;
@@ -709,7 +709,7 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
 
                 if prev_blk != Some(blk) {
                     prev_blk = Some(blk);
-                    const RETRY_BLOCKS: [u64; 5] = [81060285, 81060289, 81060292, 81060293, 81060295];
+                    const RETRY_BLOCKS: [u64; 6] = [81060285, 81060289, 81060292, 81060293, 81060295, 81060366];
                     if RETRY_BLOCKS.contains(&blk) {
                         let blk_hex = format!("0x{:x}", blk);
                         if let Some(pools) = block_pool_map.get(&blk_hex) {
