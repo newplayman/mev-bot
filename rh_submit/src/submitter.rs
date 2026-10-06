@@ -212,6 +212,17 @@ impl Submitter {
         self.require_explicit_identity = on;
     }
 
+    /// Configured pre-send margins `(min_block_margin, min_deadline_margin_s)`.
+    pub fn pre_send_margins(&self) -> Option<(u64, f64)> {
+        self.pre_send_margins
+    }
+
+    /// Whether explicit identity is required.
+    pub fn require_explicit_identity(&self) -> bool {
+        self.require_explicit_identity
+    }
+
+
     /// True when a signer is present.
     pub fn has_signer(&self) -> bool {
         self.signer.is_some()
@@ -507,6 +518,8 @@ impl Submitter {
                 return Err(e);
             }
         }
+
+
 
         // Pre-commit halt / kill-file check: if LIVE_STOP appeared between reserve and commit
         #[cfg(feature = "test-mock")]

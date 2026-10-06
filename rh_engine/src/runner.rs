@@ -559,6 +559,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     } else {
         None
     };
+
+
     #[cfg(not(feature = "test-mock"))]
     let signer: Option<Arc<ExecutorSigner>> = None;
     let signer_address: String = match (&signer, &args.signer_expected_address) {
@@ -624,6 +626,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     // N5: Python `_PreChargeGuard` re-check right before the charge, same thresholds as the adapter's window check.
     submitter.set_pre_send_margins(args.min_block_margin, args.min_deadline_margin_s);
     submitter.set_require_explicit_identity(true);
+
+
+
+
     submitter.set_plan_config(plan_cfg.clone());
 
     // 13b. Gas price cache: filled synchronously here (cold path), then refreshed on an aux thread.
@@ -986,8 +992,12 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             .unwrap_or_default();
         v["mock_sequencer_received_hex"] = json!(recv);
         v["sent_records"] = json!(order_path.sent_records);
+        v["submitter_has_signer"] = json!(order_path.submitter.has_signer());
+        v["submitter_pre_send_margins"] = json!(order_path.submitter.pre_send_margins().map(|(b, d)| (b, d)));
+        v["submitter_require_explicit_identity"] = json!(order_path.submitter.require_explicit_identity());
         v
     };
+
 
     let mut metrics_file = File::create(&metrics_path)?;
     serde_json::to_writer_pretty(&mut metrics_file, &summary)?;

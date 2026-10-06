@@ -156,3 +156,41 @@ fn check_is_off_when_not_configured() {
     );
     assert!(s.submit_order(&input).is_ok());
 }
+
+#[test]
+fn n5_recheck_is_strictly_after_signing_killing_mutant_m20() {
+    let mock_server = MockTlsServer::start();
+    let (sender, keys) = create_test_mock_sender(&mock_server, SenderMode::Live);
+    let mut input = golden_input();
+    // Exceed signer's max_gas_limit (3_000_000) so signing fails with SignRefused.
+    input.gas_limit = 3_000_001;
+    let env = TestEnv::new(input.nonce);
+    env.align_with_input(&input);
+    // JumpClock with jump=11 makes N5 pre-send window expired (14 blocks < min 15).
+    let clock = Arc::new(JumpClock { head: input.l2_head_block, jump: 11, calls: AtomicU64::new(0) });
+    let mut s = Submitter::new_test_mock(
+        env.gate.clone(),
+        Arc::new(create_test_signer()),
+        sender,
+        clock,
+        Some(keys),
+        true,
+        SubmitMode::Live,
+    );
+    s.set_pre_send_margins(15, 1.5);
+    let r = s.submit_order(&input);
+    match r {
+        Err(SubmitError::SignRefused(reason)) => {
+            assert!(
+                reason.0.contains("gas out of bounds"),
+                "expected gas limit error from signer, got {reason:?}"
+            );
+        }
+        Err(SubmitError::PreSendWindowExpired { .. }) => {
+            panic!("MUTATION DETECTED (M20): N5 pre-send check ran BEFORE signing! Sign stage must execute before N5.");
+        }
+        other => panic!("expected SignRefused, got {other:?}"),
+    }
+}
+
+
