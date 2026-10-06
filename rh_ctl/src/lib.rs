@@ -18,7 +18,7 @@ pub use error::{CtlError, Refusal, RefusalReason};
 pub use events::{DiagEvent, Event, EventsLogger, FundsEvent, FundsKind, MpmcRing};
 pub use flock::StateFlock;
 pub use gate::{CheckOrder, Gate, GateConfig, LeaseSnapshot, Permit};
-pub use journal::PresendJournal;
+pub use journal::{AuditPayload, PresendJournal, RecordType};
 pub use kill_file::KillFileChecker;
 pub use nonce::{AtomicNonceSnapshot, NonceSnapshot};
 pub use seqlock::SeqLock;

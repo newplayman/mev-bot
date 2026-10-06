@@ -28,6 +28,10 @@ reqwest = { version = "0.13.5", features = ["blocking", "json"] }
 name = "rh-ctl-harness"
 path = "src/bin/rh_ctl_harness.rs"
 
+[[bin]]
+name = "rh-ctl-admin"
+path = "src/bin/rh_ctl_admin.rs"
+
 [[test]]
 name = "test_compile_fail"
 

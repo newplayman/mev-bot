@@ -991,7 +991,7 @@ fn main() {
         instance_id: format!("rh-ctl-harness-{}", cli.mode.as_str()),
         version: "0.3".to_string(),
         mode: cli.mode.as_str().to_string(),
-        address: signer_address,
+        address: signer_address.clone(),
         executor: EXECUTOR_ADDRESS.to_string(),
         armed,
         trace_path: Some(trace_path.clone()),

@@ -242,7 +242,9 @@ pub fn reconcile_startup<R: ReadRpcClient>(
             }
         }
 
-        // Check 3: chain nonce < journal max nonce + 1 with no receipt
+        // Check 3: chain nonce < journal max nonce + 1 with no receipt.
+        // R2: when local next-nonce is strictly above the chain pending count the cause is
+        // NONCE_AHEAD_OF_CHAIN (intent committed but never broadcast / any other anomaly).
         if inconsistency.is_none() && any_unmined {
             let unmined_order = open_orders
                 .iter()
@@ -251,9 +253,22 @@ pub fn reconcile_startup<R: ReadRpcClient>(
                         && o.classification.as_deref() != Some("mined-revert")
                 })
                 .unwrap();
+            let prefix = if expected_next_nonce > pending_nonce {
+                "NONCE_AHEAD_OF_CHAIN: "
+            } else {
+                ""
+            };
             inconsistency = Some(format!(
-                "chain nonce (latest={}, pending={}) < journal max nonce + 1 ({}) with no receipt for order '{}' (tx_hash={})",
-                latest_nonce, pending_nonce, expected_next_nonce, unmined_order.order_id, unmined_order.tx_hash
+                "{}chain nonce (latest={}, pending={}) < journal max nonce + 1 ({}) with no receipt for order '{}' (tx_hash={})",
+                prefix, latest_nonce, pending_nonce, expected_next_nonce, unmined_order.order_id, unmined_order.tx_hash
+            ));
+        }
+
+        // Check 4: R2 local nonce AHEAD of chain pending count
+        if inconsistency.is_none() && expected_next_nonce > pending_nonce {
+            inconsistency = Some(format!(
+                "NONCE_AHEAD_OF_CHAIN: local next-nonce {} > on-chain pending count {}",
+                expected_next_nonce, pending_nonce
             ));
         }
 

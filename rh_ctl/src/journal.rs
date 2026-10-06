@@ -33,6 +33,16 @@ pub enum RecordType {
     Intent = 1,
     Outcome = 2,
     Aborted = 3,
+    Audit = 4,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AuditPayload {
+    pub action: String,
+    pub order_id: String,
+    pub target_nonce: u64,
+    pub timestamp_ms: u64,
+    pub reason: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -428,6 +438,28 @@ impl PresendJournal {
         })?;
         let mut inner = self.inner.lock().unwrap();
         let r = inner.write_v2_payload_record(RecordType::Aborted, &payload)?;
+        self.change_epoch.fetch_add(1, AtomicOrdering::SeqCst);
+        Ok(r)
+    }
+
+    /// Appends an audit record (CRC32C + 512-byte padded) and fdatasyncs.
+    pub fn append_audit(
+        &self,
+        action: &str,
+        order_id: &str,
+        target_nonce: u64,
+        timestamp_ms: u64,
+        reason: &str,
+    ) -> Result<u64, CtlError> {
+        let payload = serde_json::to_vec(&AuditPayload {
+            action: action.to_string(),
+            order_id: order_id.to_string(),
+            target_nonce,
+            timestamp_ms,
+            reason: reason.to_string(),
+        })?;
+        let mut inner = self.inner.lock().unwrap();
+        let r = inner.write_v2_payload_record(RecordType::Audit, &payload)?;
         self.change_epoch.fetch_add(1, AtomicOrdering::SeqCst);
         Ok(r)
     }
@@ -841,8 +873,11 @@ impl JournalInner {
                     intents.insert(order_id, order);
                     seq = journal_seq_val.max(seq + 1);
                     offset += INTENT_V2_SLOT_SIZE as u64;
-                } else if record_type_raw == RecordType::Outcome as u8 || record_type_raw == RecordType::Aborted as u8 {
-                    // v2 Outcome/Aborted payload record
+                } else if record_type_raw == RecordType::Outcome as u8
+                    || record_type_raw == RecordType::Aborted as u8
+                    || record_type_raw == RecordType::Audit as u8
+                {
+                    // v2 Outcome/Aborted/Audit payload record
                     if remaining < V1_HEADER_LEN as u64 {
                         self.truncate_torn_tail(offset)?;
                         break;
@@ -896,8 +931,12 @@ impl JournalInner {
                         if let Ok(outcome) = serde_json::from_slice::<OutcomePayload>(&payload) {
                             completed.insert(outcome.order_id);
                         }
-                    } else if let Ok(aborted) = serde_json::from_slice::<AbortedPayload>(&payload) {
-                        completed.insert(aborted.order_id);
+                    } else if record_type_raw == RecordType::Aborted as u8 {
+                        if let Ok(aborted) = serde_json::from_slice::<AbortedPayload>(&payload) {
+                            completed.insert(aborted.order_id);
+                        }
+                    } else if record_type_raw == RecordType::Audit as u8 {
+                        // Audit record: audit action (e.g. nonce reset), does not mark order completed
                     }
 
                     offset += V1_HEADER_LEN as u64 + payload_len + pad_len;
