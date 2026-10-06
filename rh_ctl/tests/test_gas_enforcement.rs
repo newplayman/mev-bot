@@ -272,3 +272,54 @@ fn item3_refused_regrant_does_not_disturb_active_lease() {
     assert_eq!(spend_left(&env.gate), before);
 }
 
+
+// ---------------------------------------------------------------------------
+// Item 4: NotIncluded gas comes from the settlement model, not the caller
+// ---------------------------------------------------------------------------
+
+#[test]
+fn item4_not_included_with_caller_zero_does_not_refund_the_lease() {
+    let env = leased_env(SPEND, CAP);
+    let before = spend_left(&env.gate);
+    send(&env.gate, "o1", 5_000);
+    let after_send = spend_left(&env.gate);
+    assert_eq!(after_send, before - 5_000);
+    let out = env
+        .gate
+        .report_outcome("o1", OutcomeResult::NotIncluded, 0, None, None, vec![])
+        .expect("not_included settles")
+        .expect("outcome");
+    assert_eq!(out.gas_spent_wei, 5_000, "booked gas must be the worst case, not the caller's 0");
+    assert_eq!(spend_left(&env.gate), after_send, "no refund for a no-receipt outcome");
+}
+
+#[test]
+fn item4_not_included_ignores_any_caller_value() {
+    for reported in [0u128, 1, 4_999, 5_000, 999_999_999] {
+        let env = leased_env(SPEND, CAP);
+        send(&env.gate, "o1", 5_000);
+        let after_send = spend_left(&env.gate);
+        let out = env
+            .gate
+            .report_outcome("o1", OutcomeResult::NotIncluded, reported, None, None, vec![])
+            .expect("settles")
+            .expect("outcome");
+        assert_eq!(out.gas_spent_wei, 5_000, "reported={reported}");
+        assert_eq!(spend_left(&env.gate), after_send, "reported={reported}");
+        assert!(!env.gate.is_halted(), "reported={reported}: no-receipt outcome never halts on caller gas");
+    }
+}
+
+#[test]
+fn item4_receipt_outcome_still_uses_reported_gas() {
+    let env = leased_env(SPEND, CAP);
+    send(&env.gate, "o1", 5_000);
+    let after_send = spend_left(&env.gate);
+    let out = env
+        .gate
+        .report_outcome("o1", OutcomeResult::Success, 2_000, Some(1), Some(1), vec![])
+        .unwrap()
+        .unwrap();
+    assert_eq!(out.gas_spent_wei, 2_000);
+    assert_eq!(spend_left(&env.gate), after_send + 3_000);
+}

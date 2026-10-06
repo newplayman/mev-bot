@@ -114,27 +114,45 @@ pub struct OrderGasSettlement {
     pub refund_wei: u128,
 }
 
-/// Receipt settlement: reported gas must be > 0 and <= worst, otherwise `SettleError` (halt).
-/// Refund = worst - actual. Python: live_submitter.py:1535-1547.
+/// Settlement model: decides the booked gas for an outcome. The caller-supplied
+/// `reported_gas_spent_wei` is only trusted for receipt-bearing outcomes.
+///
+/// - `Success` / `Revert` / `SkippedOnchain` (a receipt exists): reported gas must be > 0 and
+///   <= worst, otherwise `SettleError` (halt). Refund = worst - actual.
+///   Python: live_submitter.py:1535-1547.
+/// - `NotIncluded` / `ExpiredUnknown` (no receipt): the caller's number is IGNORED and the full
+///   worst case stays booked (refund 0). A caller passing 0 can therefore never refund the lease.
+///   Python parity: with no receipt `_poll_receipt_locked` returns None at :1562-1563 and leaves
+///   `spent_upper` charged; `receipt_ledger.settle_expired_unknown` charges "the reserved gas as
+///   the worst case". DELIBERATE DIVERGENCE: `receipt_ledger.settle_not_included` books 0 gas
+///   ("known never to have been mined"); rh_ctl's `NotIncluded` is also emitted for a post-commit
+///   send failure where non-inclusion is NOT proven, so the model books the worst case.
 pub fn settle_order_gas(
     result: &OutcomeResult,
     worst_case_wei: u128,
     reported_gas_spent_wei: u128,
 ) -> Result<OrderGasSettlement, SettleError> {
-    let _ = result; // outcome-specific handling is added by item 4
-    if reported_gas_spent_wei == 0 {
-        return Err(SettleError::NonPositiveGas);
+    match result {
+        OutcomeResult::NotIncluded | OutcomeResult::ExpiredUnknown => Ok(OrderGasSettlement {
+            gas_spent_wei: worst_case_wei,
+            refund_wei: 0,
+        }),
+        OutcomeResult::Success | OutcomeResult::Revert | OutcomeResult::SkippedOnchain => {
+            if reported_gas_spent_wei == 0 {
+                return Err(SettleError::NonPositiveGas);
+            }
+            if reported_gas_spent_wei > worst_case_wei {
+                return Err(SettleError::ActualExceedsWorst {
+                    actual: reported_gas_spent_wei,
+                    worst: worst_case_wei,
+                });
+            }
+            Ok(OrderGasSettlement {
+                gas_spent_wei: reported_gas_spent_wei,
+                refund_wei: worst_case_wei - reported_gas_spent_wei,
+            })
+        }
     }
-    if reported_gas_spent_wei > worst_case_wei {
-        return Err(SettleError::ActualExceedsWorst {
-            actual: reported_gas_spent_wei,
-            worst: worst_case_wei,
-        });
-    }
-    Ok(OrderGasSettlement {
-        gas_spent_wei: reported_gas_spent_wei,
-        refund_wei: worst_case_wei - reported_gas_spent_wei,
-    })
 }
 
 #[cfg(test)]
@@ -179,5 +197,15 @@ mod tests {
             settle_order_gas(&OutcomeResult::Success, 1000, 0),
             Err(SettleError::NonPositiveGas)
         );
+    }
+
+    #[test]
+    fn no_receipt_outcomes_book_worst_regardless_of_reported() {
+        for r in [OutcomeResult::NotIncluded, OutcomeResult::ExpiredUnknown] {
+            for reported in [0u128, 1, 1000, 5000] {
+                let s = settle_order_gas(&r, 1000, reported).unwrap();
+                assert_eq!((s.gas_spent_wei, s.refund_wei), (1000, 0), "{r:?} reported={reported}");
+            }
+        }
     }
 }
