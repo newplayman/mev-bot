@@ -39,7 +39,13 @@ pub struct SubmitInput {
     pub gas_price_wei: u128,
     pub eth_usd: f64,
     pub quote_token_usd: f64,
+    /// The SIGNED tx gas limit (`gas_limit_est` x multiplier, Python live_runner.py:2711).
     pub gas_limit: u64,
+    /// The UN-multiplied estimate rh_plan prices minProfit with (Python live_plan.py:358 uses
+    /// `gas_limit_est` / `cfg.gas_limit_est`, never the x1.3 signed limit). D2 ruling.
+    /// Equals `gas_limit_est` when the input carries one; an explicit `gas_limit` input (golden
+    /// vectors) is its own plan estimate.
+    pub plan_gas_limit_est: u64,
     pub nonce: u64,
     pub max_fee_per_gas: u128,
     pub max_priority_fee_per_gas: u128,
@@ -127,12 +133,12 @@ impl SubmitInput {
         };
         // An explicit `gas_limit` is the signed limit. Only an ESTIMATE (`gas_limit_est`) is scaled by
         // the gas model (Python live_runner.py:2711 `max(1, ceil(est * multiplier))`).
-        let gas_limit = if let Some(v) = val.get("gas_limit") {
-            parse_u64(v)
+        let (gas_limit, plan_gas_limit_est) = if let Some(v) = val.get("gas_limit") {
+            parse_u64(v).map(|g| (g, g))
         } else {
             val.get("gas_limit_est")
                 .and_then(parse_u64)
-                .map(|est| gas_model::fast_gas_limit(est, 0, gas_limit_multiplier))
+                .map(|est| (gas_model::fast_gas_limit(est, 0, gas_limit_multiplier), est))
         }
         .ok_or_else(|| SubmitError::InvalidInput("missing 'gas_limit'".into()))?;
 
@@ -194,6 +200,7 @@ impl SubmitInput {
             eth_usd,
             quote_token_usd,
             gas_limit,
+            plan_gas_limit_est,
             nonce,
             max_fee_per_gas,
             max_priority_fee_per_gas,

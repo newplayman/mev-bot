@@ -279,7 +279,9 @@ impl Submitter {
             input.eth_usd,
             input.quote_token_usd,
             &plan_cfg,
-            Some(input.gas_limit),
+            // D2: minProfit is priced with the UN-multiplied estimate (Python live_plan.py:358);
+            // only the signed tx gas limit below carries the x1.3 multiplier.
+            Some(input.plan_gas_limit_est),
         )
         .map_err(|e| SubmitError::PlanError {
             code: e.code.to_string(),
