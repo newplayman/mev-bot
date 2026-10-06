@@ -40,7 +40,7 @@ pub struct Cli {
 #[derive(Subcommand, Debug)]
 pub enum Commands {
     /// Run live replay pipeline and connect to send chain (P3-C3c)
-    Run(RunArgs),
+    Run(Box<RunArgs>),
     /// Capture full logs from Nitro node and optionally record RPC probe calls
     Capture(CaptureArgs),
     /// Run live replay pipeline in shadow mode (P3-C3b)
@@ -289,7 +289,7 @@ fn main() -> anyhow::Result<()> {
                 eprintln!("\n[rh-engine run] Shutdown signal received, exiting gracefully...");
             })
             .expect("Error setting signal handler");
-            let summary = run_engine(args, stop_flag)?;
+            let summary = run_engine(*args, stop_flag)?;
             println!(
                 "[rh-engine run] Run completed successfully:\n{}",
                 serde_json::to_string_pretty(&summary)?

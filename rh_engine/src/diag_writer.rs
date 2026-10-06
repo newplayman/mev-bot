@@ -73,6 +73,7 @@ impl Default for EngineDiagRecord {
     }
 }
 
+#[allow(clippy::too_many_arguments, clippy::field_reassign_with_default)]
 impl EngineDiagRecord {
     pub fn new_order_timing(
         order_id: &str,

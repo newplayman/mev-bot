@@ -497,3 +497,23 @@ fn test_e2e_startup_metrics_and_placement_line() {
     assert!(env.diag_dir.join("metrics.json").exists());
     assert_eq!(sum["t_int"]["status"], "DEGENERATE", "n=0 orders must be flagged DEGENERATE: {sum}");
 }
+
+/// FUNDS events / journal / state must never live under --diag-dir: pointing --diag-dir at (or above) the state
+/// dir is refused at startup, before any file is created there.
+#[test]
+fn test_e2e_funds_files_under_diag_dir_refuse_startup() {
+    let mut env = Env::new("refuse", &[]);
+    let i = env.args.iter().position(|a| a == "--diag-dir").unwrap();
+    env.args[i + 1] = env.state_dir.display().to_string();
+    let w = W::try_parse_from(env.args.clone()).expect("parse");
+    let r = run_engine(w.a, env.stop.clone());
+    env.fixture_stop.store(true, Ordering::SeqCst);
+    let e = r.expect_err("must refuse when FUNDS paths are under --diag-dir");
+    assert!(format!("{e}").contains("D8 placement violation"), "{e}");
+    assert!(!env.state_dir.join("events.jsonl").exists(), "events.jsonl must not have been created");
+    assert!(!env.state_dir.join("presend_intent.bin").exists());
+    let leftovers: Vec<_> = std::fs::read_dir(&env.state_dir)
+        .map(|rd| rd.flatten().map(|e| e.file_name()).collect())
+        .unwrap_or_default();
+    assert!(leftovers.is_empty(), "refused startup must leave no files behind, found {leftovers:?}");
+}

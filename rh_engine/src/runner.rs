@@ -366,6 +366,24 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         .clone()
         .unwrap_or_else(|| args.state_dir.join("diag"));
 
+    let state_file = args.state_dir.join("submitter_state.json");
+    let journal_path = args.state_dir.join("presend_intent.bin");
+    let events_path = args.state_dir.join("events.jsonl");
+
+    // D8 addendum: FUNDS events / journal / state must never be derived from (or live under) --diag-dir.
+    assert_funds_paths_outside_diag(
+        &diag_dir,
+        &[
+            &journal_path,
+            &events_path,
+            &state_file,
+            &kill_file,
+            &args.ctl_sock,
+        ],
+    )
+    .map_err(|e| anyhow::anyhow!("D8 placement violation: {}", e))?;
+
+
     // 1. H1 Path Safety: strictly reject ANY path under /home/ubuntu/rh
     verify_paths_safe(
         &args.ctl_sock,
@@ -409,7 +427,6 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let _ = std::fs::set_permissions(&args.state_dir, std::fs::Permissions::from_mode(0o700));
 
     // 6. Non-blocking state flock
-    let state_file = args.state_dir.join("submitter_state.json");
     let state_flock = StateFlock::acquire(&state_file);
     if !state_flock.is_held() {
         anyhow::bail!(
@@ -419,21 +436,6 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     }
 
     // 7. Presend journal & events logger
-    let journal_path = args.state_dir.join("presend_intent.bin");
-    let events_path = args.state_dir.join("events.jsonl");
-
-    // D8 addendum: FUNDS events / journal / state must never be derived from (or live under) --diag-dir.
-    assert_funds_paths_outside_diag(
-        &diag_dir,
-        &[
-            &journal_path,
-            &events_path,
-            &state_file,
-            &kill_file,
-            &args.ctl_sock,
-        ],
-    )
-    .map_err(|e| anyhow::anyhow!("D8 placement violation: {}", e))?;
 
     let journal = Arc::new(PresendJournal::open(&journal_path)?);
     let events = Arc::new(EventsLogger::open(&events_path)?);
@@ -759,7 +761,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         Some(p) => std::fs::read_to_string(p)?
             .lines()
             .filter(|l| !l.trim().is_empty())
-            .map(|l| serde_json::from_str(l))
+            .map(serde_json::from_str)
             .collect::<Result<Vec<_>, _>>()?,
         None => Vec::new(),
     };
@@ -794,7 +796,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 t_feed_arrival: None,
                 detected_at_utc: now_wall,
             };
-            let r = order_path.handle_order(&o, &st, current_head);
+            let _ = order_path.handle_order(&o, &st, current_head);
         }
 
         match rx.recv_timeout(Duration::from_millis(10)) {
