@@ -752,7 +752,7 @@ mod tests {
         let err = order_to_submit_input(&inp, None, &cfg, &pc_strict).unwrap_err();
         assert_eq!(err.code, "PLAN_TAX_NONZERO");
 
-        // 7. Mutation proof: setting require_base_tax_clear: false permits all states
+        // 7. B1: setting require_base_tax_clear: false in plan config CANNOT bypass tax gate
         let pc_lax = json!({
             "executor_version": "v2",
             "min_effective_excess_bps": 3.0,
@@ -761,8 +761,17 @@ mod tests {
             "v2_guard_residual_gas": "once",
             "require_base_tax_clear": false
         });
-        assert!(order_to_submit_input(&base_input(&o_unknown), None, &cfg, &pc_lax).is_ok());
-        assert!(order_to_submit_input(&base_input(&o_stale), None, &cfg, &pc_lax).is_ok());
-        assert!(order_to_submit_input(&base_input(&o_nonzero_status), None, &cfg, &pc_lax).is_ok());
+        assert_eq!(
+            order_to_submit_input(&base_input(&o_unknown), None, &cfg, &pc_lax).unwrap_err().code,
+            "PLAN_TAX_UNKNOWN"
+        );
+        assert_eq!(
+            order_to_submit_input(&base_input(&o_stale), None, &cfg, &pc_lax).unwrap_err().code,
+            "PLAN_TAX_STALE"
+        );
+        assert_eq!(
+            order_to_submit_input(&base_input(&o_nonzero_status), None, &cfg, &pc_lax).unwrap_err().code,
+            "PLAN_TAX_NONZERO"
+        );
     }
 }

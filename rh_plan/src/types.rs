@@ -251,9 +251,6 @@ impl LivePlanConfig {
             if let Some(me) = obj.get("v2_guard_band_max_excess_bps").and_then(|x| x.as_f64()) {
                 cfg.v2_guard_band_max_excess_bps = me;
             }
-            if let Some(rbtc) = obj.get("require_base_tax_clear").and_then(|x| x.as_bool()) {
-                cfg.require_base_tax_clear = rbtc;
-            }
             if let Some(v) = obj.get("gas_limit_est").and_then(|x| x.as_u64()) {
                 cfg.gas_limit_est = v;
             }

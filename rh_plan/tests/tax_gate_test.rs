@@ -192,4 +192,19 @@ fn test_tax_gate_states_and_mutation() {
         Some(gas_limit),
     );
     assert!(res_mut_stale.is_ok(), "mutation proof failed: stale should pass when tax clear not required");
+
+    // B1: require_base_tax_clear: false in input JSON cannot disable tax gate; UNKNOWN still REFUSED
+    let cfg_from_json = LivePlanConfig::from_json(&serde_json::json!({"require_base_tax_clear": false}));
+    assert!(cfg_from_json.require_base_tax_clear, "require_base_tax_clear cannot be disabled via JSON");
+    let res_json_unknown = build_live_plan(
+        &o_unknown_missing,
+        l2_head_block,
+        now_unix,
+        gas_price_wei,
+        eth_usd,
+        quote_token_usd,
+        &cfg_from_json,
+        Some(gas_limit),
+    );
+    assert_eq!(res_json_unknown.unwrap_err().code, PlanRejectCode::PlanTaxUnknown);
 }

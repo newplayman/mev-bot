@@ -79,8 +79,10 @@ fn test_harness_full_chain_smoke() {
         .as_secs_f64();
     let current_now_ms = (current_now * 1000.0) as u64;
     golden_record["inputs"]["now_unix"] = serde_json::json!(current_now);
-    // golden orders predate the N1 tax gate (same convention as test_golden_live_against_mock.rs)
-    golden_record["inputs"]["config"]["require_base_tax_clear"] = serde_json::json!(false);
+    // golden orders predate the N1 tax gate; provide known-zero tax
+    golden_record["inputs"]["order"]["tax_status"] = serde_json::json!("KNOWN");
+    golden_record["inputs"]["order"]["tax_deficit_bps_cheap"] = serde_json::json!(0.0);
+    golden_record["inputs"]["order"]["tax_deficit_bps_expensive"] = serde_json::json!(0.0);
     let initial_nonce = golden_record["inputs"]["nonce"].as_u64().expect("nonce");
 
     let synth_file_path = test_dir.join("synthetic_orders.jsonl");

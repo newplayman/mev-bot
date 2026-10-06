@@ -74,7 +74,19 @@ fn hex_float_is_zero(s: &str) -> bool {
 
 impl SubmitInput {
     /// Parses SubmitInput from the golden `inputs` JSON structure.
+    /// The input-data escape hatch `config.require_base_tax_clear` is NOT read; the tax gate is strictly enforced.
     pub fn from_json(val: &serde_json::Value) -> Result<Self, SubmitError> {
+        Self::from_json_internal(val, true)
+    }
+
+    /// Parses SubmitInput for test/golden harnesses where legacy synthetic orders predate the tax gate.
+    /// Only available with feature = "test-mock".
+    #[cfg(feature = "test-mock")]
+    pub fn from_json_golden(val: &serde_json::Value) -> Result<Self, SubmitError> {
+        Self::from_json_internal(val, false)
+    }
+
+    fn from_json_internal(val: &serde_json::Value, require_tax_clear: bool) -> Result<Self, SubmitError> {
         let mut order = val
             .get("order")
             .cloned()
@@ -87,12 +99,6 @@ impl SubmitInput {
         {
             obj.insert("order_id".to_string(), id_val.clone());
         }
-
-        let require_tax_clear = val
-            .get("config")
-            .and_then(|c| c.get("require_base_tax_clear"))
-            .and_then(|v| v.as_bool())
-            .unwrap_or(true);
 
         if require_tax_clear {
             let tax_status = order

@@ -103,15 +103,30 @@ fn test_submit_input_tax_gate_states_and_mutation() {
     nz["order"]["tax_cost_usd"] = json!("0x1.0p-3");
     assert!(SubmitInput::from_json(&nz).is_err(), "non-zero hex float must be refused");
 
-    // MUTATION PROOF: require_base_tax_clear: false bypasses the tax gate
+    // B1: require_base_tax_clear: false in input JSON CANNOT bypass the tax gate in from_json
     let mut inputs_lax = base_inputs.clone();
     inputs_lax["config"]["require_base_tax_clear"] = json!(false);
     inputs_lax["order"]["tax_status"] = json!("UNKNOWN");
-    assert!(SubmitInput::from_json(&inputs_lax).is_ok());
+    match SubmitInput::from_json(&inputs_lax) {
+        Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_UNKNOWN"),
+        other => panic!("expected PLAN_TAX_UNKNOWN, got {:?}", other),
+    }
 
     inputs_lax["order"]["tax_status"] = json!("STALE");
-    assert!(SubmitInput::from_json(&inputs_lax).is_ok());
+    match SubmitInput::from_json(&inputs_lax) {
+        Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_STALE"),
+        other => panic!("expected PLAN_TAX_STALE, got {:?}", other),
+    }
 
     inputs_lax["order"]["tax_status"] = json!("NONZERO");
-    assert!(SubmitInput::from_json(&inputs_lax).is_ok());
+    match SubmitInput::from_json(&inputs_lax) {
+        Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_NONZERO"),
+        other => panic!("expected PLAN_TAX_NONZERO, got {:?}", other),
+    }
+
+    // Explicit golden helper permits bypass in test-mock builds
+    #[cfg(feature = "test-mock")]
+    {
+        assert!(SubmitInput::from_json_golden(&inputs_lax).is_ok());
+    }
 }
