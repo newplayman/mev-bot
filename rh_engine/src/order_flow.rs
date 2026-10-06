@@ -130,6 +130,84 @@ pub fn spawn_gas_price_refresher(
         })
 }
 
+/// Lock-free cache of the latest on-chain nonce, refreshed by the aux nonce poller thread.
+/// The hot thread only loads atomics.
+pub struct NonceCache {
+    nonce: AtomicU64,
+    updated_mono_ns: AtomicU64,
+}
+
+impl Default for NonceCache {
+    fn default() -> Self {
+        Self {
+            nonce: AtomicU64::new(0),
+            updated_mono_ns: AtomicU64::new(0),
+        }
+    }
+}
+
+impl NonceCache {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn set(&self, nonce: u64) {
+        self.nonce.store(nonce, Ordering::Release);
+        self.updated_mono_ns
+            .store(rh_hotpath::clock::mono_ns().max(1), Ordering::Release);
+    }
+
+    pub fn last_updated_mono_ns(&self) -> u64 {
+        self.updated_mono_ns.load(Ordering::Acquire)
+    }
+
+    /// `None` when never set or older than `max_age_ms` (e.g. 10s = 10_000ms).
+    pub fn get_fresh(&self, max_age_ms: u64) -> Option<u64> {
+        let upd = self.updated_mono_ns.load(Ordering::Acquire);
+        if upd == 0 {
+            return None;
+        }
+        let age_ns = rh_hotpath::clock::mono_ns().saturating_sub(upd);
+        if age_ns > max_age_ms.saturating_mul(1_000_000) {
+            return None;
+        }
+        Some(self.nonce.load(Ordering::Acquire))
+    }
+}
+
+/// Aux thread: continuously polls `eth_getTransactionCount` for the signer address through RPC every `period`.
+pub fn spawn_nonce_poller(
+    cfg: LiveRpcConfig,
+    address: String,
+    cache: Arc<NonceCache>,
+    stop: Arc<AtomicBool>,
+    period: Duration,
+) -> std::io::Result<JoinHandle<()>> {
+    std::thread::Builder::new()
+        .name("nonce-poller".to_string())
+        .spawn(move || {
+            let mut rpc = match LiveRpc::new(cfg) {
+                Ok(r) => r,
+                Err(_) => return,
+            };
+            while !stop.load(Ordering::Relaxed) {
+                if let Ok((Some(hex), _)) = rpc.call_raw(
+                    "eth_getTransactionCount",
+                    &[serde_json::json!(address), serde_json::json!("pending")],
+                ) {
+                    let clean = hex.strip_prefix("0x").unwrap_or(&hex);
+                    if let Ok(v) = u64::from_str_radix(clean, 16) {
+                        cache.set(v);
+                    }
+                }
+                let t0 = std::time::Instant::now();
+                while t0.elapsed() < period && !stop.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+            }
+        })
+}
+
 /// Bounded `tx_hash -> feed arrival (mono ns)` map for the feed-arrival -> order-built segment.
 pub struct FeedArrivals {
     map: HashMap<[u8; 32], u64>,
@@ -302,6 +380,8 @@ pub struct OrderPath {
     pub gas_max_age_ms: u64,
     pub aux_tx: StdSender<AuxOutcomeJob>,
     pub synthetic_outcome_delay: Duration,
+    pub nonce_cache: Option<Arc<NonceCache>>,
+    pub is_live_mode: bool,
     pub metrics: Metrics,
     seen_ids: HashSet<String>,
     /// TEST-MOCK ONLY: what was signed and handed to the sender, for comparison with the mock sequencer's receipt.
@@ -334,11 +414,20 @@ impl OrderPath {
             gas_max_age_ms,
             aux_tx,
             synthetic_outcome_delay,
+            nonce_cache: None,
+            is_live_mode: false,
             metrics: Metrics::default(),
             seen_ids: HashSet::new(),
             #[cfg(feature = "test-mock")]
             sent_records: Vec::new(),
         }
+    }
+
+    /// Attaches the shared NonceCache and declares whether live mode guards apply.
+    pub fn with_nonce_cache(mut self, cache: Option<Arc<NonceCache>>, is_live_mode: bool) -> Self {
+        self.nonce_cache = cache;
+        self.is_live_mode = is_live_mode;
+        self
     }
 
     /// TEST-MOCK ONLY (compile-time absent otherwise): delivers a SYNTHETIC `Success` receipt (status 1, gas 100000)
@@ -382,6 +471,23 @@ impl OrderPath {
             .and_then(|v| v.as_str())
             .unwrap_or("pre-adapter")
             .to_string();
+
+        if self.is_live_mode {
+            let Some(ref nc) = self.nonce_cache else {
+                return self.refuse(
+                    &tmp_id,
+                    "nonce_poller_missing",
+                    "live mode requires active nonce poller attached".to_string(),
+                );
+            };
+            if nc.get_fresh(10_000).is_none() {
+                return self.refuse(
+                    &tmp_id,
+                    "nonce_poller_stale",
+                    "nonce poller data is uninitialized or stale (> 10s)".to_string(),
+                );
+            }
+        }
 
         let Some(gas_price) = self.gas.get_fresh(self.gas_max_age_ms) else {
             return self.refuse(

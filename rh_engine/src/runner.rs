@@ -17,8 +17,8 @@ use crate::diag_writer::{
 use crate::live_rpc::{LiveRpc, LiveRpcConfig};
 use crate::order_adapter::OrderAdapterConfig;
 use crate::order_flow::{
-    spawn_gas_price_refresher, AuxOutcomeJob, FeedArrivals, GasPriceCache, OrderPath, OrderStamps,
-    GAS_PRICE_TTL_MS,
+    spawn_gas_price_refresher, spawn_nonce_poller, AuxOutcomeJob, FeedArrivals, GasPriceCache,
+    NonceCache, OrderPath, OrderStamps, GAS_PRICE_TTL_MS,
 };
 use crate::pool_whitelist::PoolWhitelist;
 use crate::safety::assert_backdoor_build_is_offline;
@@ -245,14 +245,33 @@ pub struct RunArgs {
     #[arg(long, default_value_t = 1000)]
     pub gas_price_refresh_ms: u64,
 
-    /// Expected signer address (informational for the ctl hello in refuse/shadow). NO key is loaded in
-    /// refuse/shadow: this flag only names the address the Python bridge expects.
-    #[arg(long)]
+    /// Expected signer address (informational for the ctl hello in refuse/shadow; mandatory in live).
+    #[arg(long, alias = "expected-address")]
     pub signer_expected_address: Option<String>,
+
+    /// Explicit confirmation flag required for --mode live
+    #[arg(long, default_value_t = false)]
+    pub i_understand_this_sends_real_transactions: bool,
+
+    /// Path to signer private key file (required for --mode live, 0600 or 0400 permissions)
+    #[arg(long)]
+    pub key_file: Option<PathBuf>,
+
+    /// Path to SignerLimits JSON file (required for --mode live)
+    #[arg(long)]
+    pub limits_file: Option<PathBuf>,
 
     /// Synthetic outcome delay in milliseconds for mock-live receipt polling
     #[arg(long, default_value_t = 50)]
     pub synthetic_outcome_delay_ms: u64,
+
+    /// Interval in milliseconds for the aux thread to poll eth_getTransactionCount (default 250)
+    #[arg(long, default_value_t = 250)]
+    pub nonce_poll_interval_ms: u64,
+
+    /// Explicitly disable nonce poller (testing/offline control; forbidden in live mode)
+    #[arg(long, default_value_t = false)]
+    pub no_nonce_poller: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -418,6 +437,49 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         .clone()
         .unwrap_or_else(|| args.state_dir.join("LIVE_STOP"));
 
+    // L2: Live mode armed guards (all must be satisfied to enter live mode)
+    #[cfg(feature = "live")]
+    if mode == EngineMode::Live {
+        if !args.i_understand_this_sends_real_transactions {
+            anyhow::bail!(
+                "L2 armed check failed: --mode live requires explicit flag --i-understand-this-sends-real-transactions"
+            );
+        }
+        if std::env::var("RH_LIVE_ARMED").as_deref() != Ok("1") {
+            anyhow::bail!(
+                "L2 armed check failed: --mode live requires environment variable RH_LIVE_ARMED=1"
+            );
+        }
+        if args.key_file.is_none() {
+            anyhow::bail!("L2 armed check failed: --mode live requires --key-file");
+        }
+        if args
+            .signer_expected_address
+            .as_ref()
+            .map(|s| s.trim())
+            .unwrap_or("")
+            .is_empty()
+        {
+            anyhow::bail!(
+                "L2 armed check failed: --mode live requires --expected-address (or --signer-expected-address)"
+            );
+        }
+        if args.limits_file.is_none() {
+            anyhow::bail!("L2 armed check failed: --mode live requires --limits-file");
+        }
+        if kill_file.exists() {
+            anyhow::bail!(
+                "L2 armed check failed: LIVE_STOP kill file exists at {:?}, refusing to start in live mode",
+                kill_file
+            );
+        }
+        if args.no_nonce_poller {
+            anyhow::bail!(
+                "L2 armed check failed: --mode live forbids --no-nonce-poller (active nonce poller is mandatory)"
+            );
+        }
+    }
+
     let diag_dir = args
         .diag_dir
         .clone()
@@ -456,6 +518,15 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     if let Some(ref a) = args.diag_archive_dir {
         verify_paths_safe(a, &diag_dir, &args.state_dir, None)
             .map_err(|e| anyhow::anyhow!("H1 path safety violation: {}", e))?;
+    }
+
+    if let Some(ref k) = args.key_file {
+        verify_paths_safe(k, &args.state_dir, &kill_file, None)
+            .map_err(|e| anyhow::anyhow!("H1 path safety violation for key_file: {}", e))?;
+    }
+    if let Some(ref l) = args.limits_file {
+        verify_paths_safe(l, &args.state_dir, &kill_file, None)
+            .map_err(|e| anyhow::anyhow!("H1 path safety violation for limits_file: {}", e))?;
     }
 
     // 2. H2 Loopback Endpoint Safety (shared helper from rh_submit)
@@ -572,7 +643,18 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     } else {
         None
     };
-    #[cfg(not(feature = "test-mock"))]
+    #[cfg(feature = "live")]
+    let signer: Option<Arc<ExecutorSigner>> = if mode == EngineMode::Live {
+        let key_file = args.key_file.as_ref().unwrap();
+        let expected_address = args.signer_expected_address.as_ref().unwrap();
+        let limits_file = args.limits_file.as_ref().unwrap();
+        let s = rh_submit::signer_load::load_signer_from_files(key_file, expected_address, limits_file)
+            .map_err(|e| anyhow::anyhow!("L2 signer load failed: {}", e))?;
+        Some(Arc::new(s))
+    } else {
+        None
+    };
+    #[cfg(all(not(feature = "test-mock"), not(feature = "live")))]
     let signer: Option<Arc<ExecutorSigner>> = None;
     let signer_address: String = match (&signer, &args.signer_expected_address) {
         (Some(s), _) => s.address().to_string(),
@@ -586,7 +668,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         instance_id: "rh_engine".to_string(),
         version: "0.3".to_string(),
         mode: gate_mode_str.clone(),
-        address: signer_address,
+        address: signer_address.clone(),
         executor: EXECUTOR_ADDRESS.to_string(),
         armed,
         trace_path: Some(args.state_dir.join("ctl_trace.jsonl")),
@@ -625,12 +707,49 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         (None, None)
     };
 
-    #[cfg(not(feature = "test-mock"))]
+    #[cfg(feature = "live")]
+    let sender: Option<Sender> = if mode == EngineMode::Live {
+        if let Some(port) = args.mock_sequencer_port {
+            let sender_cfg = rh_sender::SenderConfig {
+                mode: rh_sender::Mode::Live,
+                host: "127.0.0.1".to_string(),
+                port,
+                enable_keep_alive_pinger: false,
+            };
+            let addr: std::net::SocketAddr = format!("127.0.0.1:{}", port).parse()?;
+            let client_tls = rh_sender::build_production_tls_config()
+                .map_err(|e| anyhow::anyhow!("TLS config error: {}", e))?;
+            Some(Sender::init_with_addr_loopback(sender_cfg, addr, client_tls, None)
+                .map_err(|e| anyhow::anyhow!("Failed to create loopback Sender: {:?}", e))?)
+        } else {
+            let sender_cfg = rh_sender::SenderConfig {
+                mode: rh_sender::Mode::Live,
+                host: rh_sender::ALLOWED_HOST.to_string(),
+                port: rh_sender::ALLOWED_PORT,
+                enable_keep_alive_pinger: true,
+            };
+            Some(Sender::new(sender_cfg, None)
+                .map_err(|e| anyhow::anyhow!("Failed to create live Sender: {:?}", e))?)
+        }
+    } else {
+        None
+    };
+
+    #[cfg(all(not(feature = "test-mock"), not(feature = "live")))]
     let sender: Option<Sender> = None;
+
+    #[cfg(feature = "live")]
+    let live_keys = if mode == EngineMode::Live {
+        Some(rh_sender::LiveKeys::load().map_err(|e| anyhow::anyhow!("L2 armed check: {}", e))?)
+    } else {
+        None
+    };
+    #[cfg(not(feature = "live"))]
+    let live_keys = None;
 
     // 13. Submitter setup
     let mut submitter = match signer {
-        Some(sg) => Submitter::new(gate.clone(), sg, sender, block_clock.clone(), None, cli_confirmed, submit_mode),
+        Some(sg) => Submitter::new(gate.clone(), sg, sender, block_clock.clone(), live_keys, cli_confirmed, submit_mode),
         None => Submitter::new_unsigned(gate.clone(), sender, block_clock.clone(), submit_mode),
     }
     .map_err(|e| anyhow::anyhow!("Failed to create Submitter: {:?}", e))?;
@@ -651,6 +770,51 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         stop_flag.clone(),
         Duration::from_millis(args.gas_price_refresh_ms),
     )?;
+
+    // 13c. Nonce cache: populated synchronously at startup, then refreshed by aux thread.
+    let nonce_cache = Arc::new(NonceCache::default());
+    let mut nonce_poller_attached = false;
+    if !args.no_nonce_poller {
+        if let Ok((Some(hex), _)) = bootstrap_rpc.call_raw(
+            "eth_getTransactionCount",
+            &[
+                serde_json::json!(&signer_address),
+                serde_json::json!("pending"),
+            ],
+        ) {
+            let clean = hex.strip_prefix("0x").unwrap_or(&hex);
+            if let Ok(v) = u64::from_str_radix(clean, 16) {
+                nonce_cache.set(v);
+            }
+        }
+        match spawn_nonce_poller(
+            rpc_cfg.clone(),
+            signer_address.clone(),
+            nonce_cache.clone(),
+            stop_flag.clone(),
+            Duration::from_millis(args.nonce_poll_interval_ms),
+        ) {
+            Ok(_h) => {
+                nonce_poller_attached = true;
+            }
+            Err(_e) => {
+                #[cfg(feature = "live")]
+                if mode == EngineMode::Live {
+                    anyhow::bail!("Failed to spawn nonce poller in live mode: {:?}", _e);
+                }
+            }
+        }
+    }
+
+    #[cfg(feature = "live")]
+    if mode == EngineMode::Live {
+        if !nonce_poller_attached {
+            anyhow::bail!("L2 armed check failed: live mode requires active nonce poller attached");
+        }
+        if nonce_cache.get_fresh(10_000).is_none() {
+            anyhow::bail!("L2 armed check failed: live mode nonce poller uninitialized or stale (> 10s)");
+        }
+    }
 
     // 14. Aux Outcome Worker
     let (aux_tx, aux_rx): (StdSender<AuxOutcomeJob>, Receiver<AuxOutcomeJob>) = channel();
@@ -791,6 +955,16 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             .clone()
             .unwrap_or_else(|| format!("rhengine{}", chrono::Utc::now().timestamp())),
     };
+    let is_live_mode = {
+        #[cfg(feature = "live")]
+        {
+            mode == EngineMode::Live
+        }
+        #[cfg(not(feature = "live"))]
+        {
+            false
+        }
+    };
     let mut order_path = OrderPath::new(
         gate.clone(),
         submitter,
@@ -802,6 +976,14 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         GAS_PRICE_TTL_MS,
         aux_tx,
         Duration::from_millis(args.synthetic_outcome_delay_ms),
+    )
+    .with_nonce_cache(
+        if nonce_poller_attached {
+            Some(nonce_cache.clone())
+        } else {
+            None
+        },
+        is_live_mode,
     );
     let mut hist_pipeline_all = Histogram::<u64>::new(3).unwrap();
     let mut feed_arrivals = FeedArrivals::new(8192);

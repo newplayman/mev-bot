@@ -206,6 +206,20 @@ impl Sender {
         Self::init_with_addr(config, addr, client_tls_config, live_keys)
     }
 
+    /// Loopback-only constructor for offline test and verification in live feature builds.
+    #[cfg(feature = "live")]
+    pub fn init_with_addr_loopback(
+        config: SenderConfig,
+        addr: SocketAddr,
+        tls_config: Arc<ClientConfig>,
+        live_keys: Option<LiveKeys>,
+    ) -> Result<Self, SenderConfigError> {
+        if !addr.ip().is_loopback() {
+            return Err(SenderConfigError::DisallowedHost(addr.to_string()));
+        }
+        Self::init_with_addr(config, addr, tls_config, live_keys)
+    }
+
     fn init_with_addr(
         config: SenderConfig,
         addr: SocketAddr,
