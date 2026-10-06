@@ -22,20 +22,27 @@
 //! reader: `s1 := seq (Acquire); words (Relaxed); fence(Acquire); s2 := seq (Relaxed)`, accept iff
 //! `s1 == s2 && s1` is even.
 //!
-//! Loom: a `loom` model test is NOT included. `loom` is not vendored in this offline workspace
-//! (no network access during the build), so the interleavings are instead exercised by the
-//! stress tests below (2 threads x 10^6 iterations, several writers, panic injection). The
-//! absence of `unsafe` removes the class of bugs loom would be needed for (data races on
-//! non-atomic memory); only ordering of atomics remains, which follows the reference pattern
-//! above.
+//! Loom tests compile this implementation with loom atomics under `cfg(loom)`.
 #![forbid(unsafe_code)]
+#![allow(unexpected_cfgs)]
 
+#[cfg(loom)]
+use loom::sync::atomic::{fence, AtomicBool, AtomicU64, Ordering};
+#[cfg(not(loom))]
 use std::sync::atomic::{fence, AtomicBool, AtomicU64, Ordering};
 
 pub struct SeqLock<const N: usize> {
     sequence: AtomicU64,
     writing: AtomicBool,
     words: [AtomicU64; N],
+}
+
+#[inline]
+fn spin_hint() {
+    #[cfg(loom)]
+    loom::thread::yield_now();
+    #[cfg(not(loom))]
+    std::hint::spin_loop();
 }
 
 /// Releases the writer flag on drop (normal exit AND unwinding).
@@ -63,7 +70,7 @@ impl<const N: usize> SeqLock<N> {
         loop {
             let s1 = self.sequence.load(Ordering::Acquire);
             if s1 & 1 != 0 {
-                std::hint::spin_loop();
+                spin_hint();
                 continue;
             }
             let mut out = [0u64; N];
@@ -75,7 +82,7 @@ impl<const N: usize> SeqLock<N> {
             if s1 == s2 {
                 return out;
             }
-            std::hint::spin_loop();
+            spin_hint();
         }
     }
 
@@ -83,12 +90,15 @@ impl<const N: usize> SeqLock<N> {
         let mut spins = 0u32;
         while self
             .writing
-            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
             .is_err()
         {
             spins = spins.wrapping_add(1);
             if spins % 128 == 0 {
                 // the holder may be inside a long closure (e.g. fdatasync): do not burn the core
+                #[cfg(loom)]
+                loom::thread::yield_now();
+                #[cfg(not(loom))]
                 std::thread::yield_now();
             } else {
                 std::hint::spin_loop();
