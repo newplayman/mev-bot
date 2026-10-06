@@ -249,6 +249,7 @@ fn test_b1_gate_emit_funds_multi_thread_refusals_all_persisted_in_order() {
             armed: true,
             cli_confirmed: true,
             max_quote_lag_blocks: 10,
+            max_head_age_ms: 300,
             initial_nonce: 100,
             executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
             require_nonce_snapshot: false,

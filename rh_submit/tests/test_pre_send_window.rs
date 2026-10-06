@@ -67,6 +67,10 @@ impl BlockClock for JumpClock {
             self.head + self.jump
         }
     }
+
+    fn head_status(&self) -> rh_ctl::clock::HeadStatus {
+        rh_ctl::clock::HeadStatus { age_ms: Some(0), ws_up: true }
+    }
 }
 
 fn golden_input() -> SubmitInput {

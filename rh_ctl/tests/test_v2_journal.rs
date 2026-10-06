@@ -600,6 +600,7 @@ fn test_gate_refusal_when_journal_full() {
         armed: true,
         cli_confirmed: true,
         max_quote_lag_blocks: 10,
+        max_head_age_ms: 300,
         initial_nonce: 10,
         executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
         require_nonce_snapshot: true,

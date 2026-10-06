@@ -44,6 +44,7 @@ fn main() {
         armed: true,
         cli_confirmed: true,
         max_quote_lag_blocks: 2,
+        max_head_age_ms: 300,
         initial_nonce: 100,
         executor: String::new(),
         require_nonce_snapshot: true,

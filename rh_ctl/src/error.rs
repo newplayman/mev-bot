@@ -39,6 +39,8 @@ pub enum RefusalReason {
     HeadBlockMismatch,
     /// M2: Independent head block is non-monotonic.
     HeadNonMonotonic,
+    /// The observed node head is missing, disconnected, or older than the configured bound.
+    HeadStale,
     /// Recommended: Gate refuses when executor address is empty or zero.
     InvalidExecutor,
     /// M5: Execution safely stopped before commit due to Refuse/Shadow mode.
@@ -85,6 +87,7 @@ impl RefusalReason {
             Self::WallTimeDrift => "WALL_TIME_DRIFT",
             Self::HeadBlockMismatch => "HEAD_BLOCK_MISMATCH",
             Self::HeadNonMonotonic => "HEAD_NON_MONOTONIC",
+            Self::HeadStale => "HEAD_STALE",
             Self::InvalidExecutor => "INVALID_EXECUTOR",
             Self::RefuseMode => "refuse_mode",
             Self::JournalFull => "JOURNAL_FULL",

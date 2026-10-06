@@ -378,6 +378,12 @@ impl Submitter {
         }
 
         // M2 Cross-check: check head against independent block clock
+        if !self.block_clock.head_is_fresh(self.gate.config().max_head_age_ms) {
+            return Err(SubmitError::GateRefused(Refusal {
+                order_id: input.order_id(), reason: RefusalReason::HeadStale,
+                quote_block: input.quote_block(), head_block: input.l2_head_block,
+            }));
+        }
         let clock_head = self.block_clock.head_block();
         if input.l2_head_block != clock_head {
             return Err(SubmitError::GateRefused(Refusal {
@@ -513,6 +519,13 @@ impl Submitter {
         // Python live_runner.py:1132-1140 `_PreChargeGuard._recheck_margins`:
         //   blocks_left = max_block - runner._max_head ; secs_left = deadline - utc_epoch()
         //   if blocks_left < min_block_margin or secs_left < min_deadline_margin_s: raise PreChargeSkip
+        if !self.block_clock.head_is_fresh(self.gate.config().max_head_age_ms) {
+            let _ = self.gate.abort(permit, "stale node head before send");
+            return Err(SubmitError::GateRefused(Refusal {
+                order_id: input.order_id(), reason: RefusalReason::HeadStale,
+                quote_block: input.quote_block(), head_block: input.l2_head_block,
+            }));
+        }
         if let Some((min_block, min_deadline_s)) = self.pre_send_margins {
             let head_now = self.block_clock.head_block();
             let now_s = (self.gate.wall_now_ms() as f64) / 1000.0;

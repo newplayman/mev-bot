@@ -161,6 +161,10 @@ pub struct RunArgs {
     #[arg(long, default_value_t = 100)]
     pub max_quote_lag_blocks: u64,
 
+    /// Maximum node head age in milliseconds (hard upper bound 1000)
+    #[arg(long, default_value_t = 300)]
+    pub max_head_age_ms: u64,
+
     // Pipeline tuning flags
     #[arg(long, default_value_t = 1000.0)]
     pub min_pool_usd_volume: f64,
@@ -322,6 +326,11 @@ impl BlockClock for EngineBlockClock {
             .load(Ordering::SeqCst)
             .max(rh_hotpath::node::latest_node_head())
     }
+
+    fn head_status(&self) -> rh_ctl::clock::HeadStatus {
+        let status = rh_hotpath::node::latest_node_head_status();
+        rh_ctl::clock::HeadStatus { age_ms: status.age_ms, ws_up: status.ws_up }
+    }
 }
 
 #[cfg(feature = "test-mock")]
@@ -399,6 +408,7 @@ fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<Execu
 }
 
 pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<serde_json::Value> {
+    validate_max_head_age_ms(args.max_head_age_ms)?;
     let mode = EngineMode::parse(&args.mode).map_err(|e| anyhow::anyhow!(e))?;
 
     // D7: modes that reach signing (mock-live now, live later) require --eth-usd-start
@@ -561,6 +571,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         armed,
         cli_confirmed,
         max_quote_lag_blocks: args.max_quote_lag_blocks,
+        max_head_age_ms: args.max_head_age_ms,
         initial_nonce: 0,
         executor: EXECUTOR_ADDRESS.to_string(),
         require_nonce_snapshot: armed && mode == EngineMode::MockLive,
@@ -1073,9 +1084,20 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     Ok(summary)
 }
 
+fn validate_max_head_age_ms(value: u64) -> anyhow::Result<()> {
+    anyhow::ensure!(value <= 1000, "max_head_age_ms must be <= 1000");
+    Ok(())
+}
+
 #[cfg(test)]
 mod ingested_head_tests {
     use super::*;
+
+    #[test]
+    fn max_head_age_hard_bound_rejects_1001_ms() {
+        assert!(validate_max_head_age_ms(1000).is_ok());
+        assert!(validate_max_head_age_ms(1001).is_err());
+    }
 
     #[test]
     fn pre_send_clock_reads_head_advanced_by_node_ingest_after_order_build() {

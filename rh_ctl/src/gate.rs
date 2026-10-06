@@ -214,6 +214,7 @@ pub struct GateConfig {
     pub armed: bool,
     pub cli_confirmed: bool,
     pub max_quote_lag_blocks: u64,
+    pub max_head_age_ms: u64,
     pub initial_nonce: u64,
     pub executor: String,
     pub require_nonce_snapshot: bool,
@@ -223,6 +224,7 @@ pub struct GateConfig {
 }
 
 impl GateConfig {
+    pub const DEFAULT_MAX_HEAD_AGE_MS: u64 = 300;
     pub const DEFAULT_NONCE_AHEAD_GRACE_NS: u64 = 500_000_000; // 500 ms
     pub const DEFAULT_POLLER_STALE_BOUND_NS: u64 = 2_000_000_000; // 2 s
     pub const DEFAULT_POLLER_CONTINUOUS_STALE_HALT_NS: u64 = 10_000_000_000; // 10 s
@@ -370,6 +372,10 @@ impl Gate {
 
     pub fn config(&self) -> &GateConfig {
         &self.config
+    }
+
+    pub fn head_is_fresh(&self) -> bool {
+        self.block_clock.as_ref().is_some_and(|clock| clock.head_is_fresh(self.config.max_head_age_ms))
     }
 
     pub fn set_nonce_ahead_grace_ns_for_test(&self, grace_ns: u64) {
@@ -651,6 +657,9 @@ impl Gate {
 
         // M2 check: block clock monotonicity and head match
         if let Some(ref bc) = self.block_clock {
+            if !bc.head_is_fresh(self.config.max_head_age_ms) {
+                return Err(self.record_refusal(order, RefusalReason::HeadStale));
+            }
             let cur_head = bc.head_block();
             let prev = self.last_seen_head.load(Ordering::Acquire);
             if cur_head < prev {

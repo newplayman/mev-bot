@@ -43,6 +43,7 @@ fn new_gate() -> Env {
             armed: true,
             cli_confirmed: true,
             max_quote_lag_blocks: 2,
+            max_head_age_ms: 300,
             initial_nonce: NONCE,
             executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
             require_nonce_snapshot: true,

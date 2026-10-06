@@ -12,10 +12,24 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 static LATEST_NODE_HEAD: AtomicU64 = AtomicU64::new(0);
+static LAST_HEAD_UPDATE_MONO_NS: AtomicU64 = AtomicU64::new(0);
+static NODE_WS_UP: AtomicBool = AtomicBool::new(false);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HeadStatus { pub age_ms: Option<u64>, pub ws_up: bool }
+
+pub fn latest_node_head_status() -> HeadStatus {
+    let updated = LAST_HEAD_UPDATE_MONO_NS.load(Ordering::SeqCst);
+    HeadStatus { age_ms: (updated != 0).then(|| mono_ns().saturating_sub(updated) / 1_000_000), ws_up: NODE_WS_UP.load(Ordering::SeqCst) }
+}
+
+pub fn report_node_ws_down() { NODE_WS_UP.store(false, Ordering::SeqCst); }
 
 /// Resets the process-local head before an engine run starts ingesting its configured node.
 pub fn reset_latest_node_head(head: u64) {
     LATEST_NODE_HEAD.store(head, Ordering::SeqCst);
+    LAST_HEAD_UPDATE_MONO_NS.store(0, Ordering::SeqCst);
+    NODE_WS_UP.store(false, Ordering::SeqCst);
 }
 
 /// Returns the latest head published by the node ingest thread.
@@ -25,6 +39,8 @@ pub fn latest_node_head() -> u64 {
 
 pub fn report_latest_node_head(head: u64) {
     LATEST_NODE_HEAD.fetch_max(head, Ordering::SeqCst);
+    LAST_HEAD_UPDATE_MONO_NS.store(mono_ns().max(1), Ordering::SeqCst);
+    NODE_WS_UP.store(true, Ordering::SeqCst);
 }
 
 #[derive(Serialize)]
@@ -329,6 +345,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
     let mut ever_connected = false;
 
     while !config.stop_flag.load(Ordering::Relaxed) {
+        report_node_ws_down();
         match WebSocket::connect(&config.node_ws, &[], tls_config.clone(), true) {
             Ok(mut ws) => {
                 if ever_connected {
@@ -340,6 +357,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                 }
                 ever_connected = true;
                 backoff = Duration::from_millis(500);
+                report_node_ws_down();
                 let _ = ws.set_nodelay(true);
                 let _ = ws.set_read_timeout(Some(Duration::from_millis(500)));
 
@@ -373,7 +391,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                 || e.kind() == std::io::ErrorKind::TimedOut =>
                         {
                             let now = Instant::now();
-                            if head_poll_in_flight && now >= next_head_poll + Duration::from_secs(1) {
+                            if head_poll_in_flight && now >= next_head_poll + Duration::from_millis(300) {
                                 head_poll_in_flight = false;
                             }
                             if !head_poll_in_flight && now >= next_head_poll {
@@ -388,6 +406,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                             continue;
                         }
                         Err(e) => {
+                            report_node_ws_down();
                             eprintln!("[node] read error: {}", e);
                             let _ = config.tx.try_send(HotpathEvent::reconnect(
                                 "node",
@@ -468,6 +487,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                         WsMessage::Ping(_) => {}
                         WsMessage::Pong(_) => {}
                         WsMessage::Close(_) => {
+                            report_node_ws_down();
                             eprintln!("[node] connection closed by peer");
                             let _ = config.tx.try_send(HotpathEvent::reconnect(
                                 "node",

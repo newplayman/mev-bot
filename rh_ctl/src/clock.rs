@@ -91,10 +91,38 @@ impl Clock for MockClock {
 
 pub type DynClock = Arc<dyn Clock>;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HeadStatus { pub age_ms: Option<u64>, pub ws_up: bool }
+
+impl HeadStatus {
+    pub fn is_fresh(self, max_head_age_ms: u64) -> bool {
+        self.ws_up && self.age_ms.is_some_and(|age| age <= max_head_age_ms)
+    }
+}
+
 /// Independent block clock source trait.
 pub trait BlockClock: Send + Sync {
     /// Returns the current known head block number.
     fn head_block(&self) -> u64;
+
+    fn head_status(&self) -> HeadStatus { HeadStatus { age_ms: None, ws_up: false } }
+
+    fn head_is_fresh(&self, max_head_age_ms: u64) -> bool {
+        self.head_status().is_fresh(max_head_age_ms)
+    }
+}
+
+#[cfg(test)]
+mod head_freshness_tests {
+    use super::HeadStatus;
+
+    #[test]
+    fn head_freshness_fails_closed_and_allows_exact_boundary() {
+        assert!(!HeadStatus { age_ms: None, ws_up: true }.is_fresh(300));
+        assert!(!HeadStatus { age_ms: Some(0), ws_up: false }.is_fresh(300));
+        assert!(HeadStatus { age_ms: Some(300), ws_up: true }.is_fresh(300));
+        assert!(!HeadStatus { age_ms: Some(301), ws_up: true }.is_fresh(300));
+    }
 }
 
 pub type DynBlockClock = Arc<dyn BlockClock>;
@@ -133,4 +161,6 @@ impl BlockClock for MockBlockClock {
     fn head_block(&self) -> u64 {
         self.head.load(Ordering::SeqCst)
     }
+
+    fn head_status(&self) -> HeadStatus { HeadStatus { age_ms: Some(0), ws_up: true } }
 }

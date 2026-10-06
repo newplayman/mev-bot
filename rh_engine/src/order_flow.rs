@@ -395,6 +395,10 @@ impl OrderPath {
             );
         };
 
+        if !self.gate.head_is_fresh() {
+            return self.refuse(&tmp_id, "head_stale", "node head is stale or websocket is down".to_string());
+        }
+
         let nonce = self.gate.local_nonce();
         let inp = AdapterInput {
             order,

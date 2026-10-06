@@ -212,6 +212,7 @@ fn m7_gate_halts_funds_ring_full_deterministically() {
             armed: true,
             cli_confirmed: true,
             max_quote_lag_blocks: 100,
+            max_head_age_ms: 300,
             initial_nonce: 100,
             executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
             require_nonce_snapshot: false,
