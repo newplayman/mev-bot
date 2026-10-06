@@ -906,7 +906,8 @@ def _val_stats(vals: List[float]) -> Dict[str, Any]:
             "p90_usd": compute_linear_percentile(vals, 90)}
 
 
-def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any]], versions: Any = None,
+                           static_min_blocks: int = 600) -> Dict[str, Any]:
     """Section "链上精确报价（旁路）": all amounts THEORETICAL (eth_call round trip, not extrapolated)."""
     quoted = [r for r in rows if r.get("status") == "QUOTED"]
     cats: Dict[str, Any] = {}
@@ -966,12 +967,24 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
            "control_consistency": cons, "hook_revert": hook_sec, "stats": stats,
            "caveat": "全部为理论值（eth_call 精确往返，hook 在 eth_call 内真实执行；hook 额外 gas 未建模时净利偏高）；"
                      "块末仍开=下一块重报同 size 的近似；仅采集窗口内，不外推。"}
+    if versions is not None:
+        from tools.chain_census.onchain_stock_flow import stock_flow
+        sec["stock_flow"] = stock_flow([r for r in quoted], versions, static_min_blocks)
+    else:
+        sec["stock_flow"] = {"available": False, "reason": "NO_SHARDS（未给 --shards-dir，无法按池状态版本区分存量/流量）"}
     prefix = "[降级: ONCHAIN_QUOTER_DISAGREES] " if flags else ""
     tot = sec["non_control_total"]
     sec["conclusion"] = (
         f"{prefix}非对照类别共被报价 {tot['quoted']} 条，毛利>0 {tot['positive_gross']} 条；按(池,块)去重后簇 {tot['clusters']['clusters']} 个，"
         f"净利簇值合计 {tot['clusters']['value_sum_usd']:.6g} USD（理论值）；对照一致性 n={n_cmp}，符号一致率 "
         f"{('%.1f%%' % (rate * 100)) if rate is not None else 'n/a'}。")
+    sf = sec["stock_flow"]
+    if sf["available"]:
+        sec["conclusion"] += (f" 存量/流量拆分：流量 {sf['flow']['items']} 项合计 {sf['flow']['value_sum_usd']:.6g} USD；"
+                              f"STATIC_INVENTORY 存量 {sf['stock']['items']} 项一次性合计 {sf['stock']['value_sum_usd']:.6g} USD（不计入流量）。"
+                              "上面的 non_control_total 簇值未去除存量，停放池会被重复累加，仅作旧口径参考。")
+    else:
+        sec["conclusion"] = prefix + "[未区分存量/流量: " + sf["reason"] + "] " + sec["conclusion"][len(prefix):]
     return sec
 
 
@@ -996,7 +1009,8 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
                  pool_verdicts: Optional[Dict[str, str]] = None, shards_dir: Optional[Path] = None,
                  exclude_pools: Optional[Dict[str, str]] = None, bucket_seconds: float = 3600.0,
                  txmeta: Optional[Dict[str, Dict[str, Any]]] = None, eth_usd: Optional[float] = None,
-                 onchain_quotes: Optional[Path] = None, onchain_stats: Optional[Path] = None) -> Dict[str, Any]:
+                 onchain_quotes: Optional[Path] = None, onchain_stats: Optional[Path] = None,
+                 static_min_blocks: int = 600) -> Dict[str, Any]:
     attr_flags = list(((attr or {}).get("summary") or {}).get("flags") or [])
     eps, cov, flags, shard_ranges, gaps = load_episodes(decisions, shards_dir, warn=warn)
     if "ATTRIBUTION_LOW_COVERAGE" in attr_flags:
@@ -1146,7 +1160,12 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         if Path(sp).exists():
             with open(sp, "r", encoding="utf-8") as f:
                 ost = json.load(f)
-        rep["onchain_quotes"] = onchain_quotes_section(load_onchain_quotes(onchain_quotes), ost)
+        orows = load_onchain_quotes(onchain_quotes)
+        ver = None
+        if shards_dir:
+            from tools.chain_census.onchain_stock_flow import build_pool_versions
+            ver = build_pool_versions(shards_dir, {p for r in orows for p in (r.get("pool_cheap"), r.get("pool_expensive")) if p})
+        rep["onchain_quotes"] = onchain_quotes_section(orows, ost, ver, static_min_blocks)
     _degrade(rep)
     return rep
 
@@ -1251,6 +1270,16 @@ def render_md(r: Dict[str, Any]) -> str:
             L.append(f"- {k}: 被报价 {v['quoted']}，合格(去重) {v['eligible_unique']}，覆盖率 {_f(v['coverage'])}；毛利>0 {v['positive_gross']}，净利>0 {v['positive_net']}；"
                      f"簇 {cv['clusters']} 个，合计 {cv['value_sum_usd']:.6g} / p50 {_f(cv['p50_usd'])} / p90 {_f(cv['p90_usd'])} USD（理论值）；"
                      f"下一块仍为正占比 {_f(v['next_block_still_positive_share'])}（已知 {v['next_block_known']}）")
+        sf = oq["stock_flow"]
+        if sf["available"]:
+            for nm in ("flow", "stock"):
+                x = sf[nm]
+                L.append(f"- {x['label']}: {x['items']} 项，合计 {x['value_sum_usd']:.6g} USD，p50 {_f(x['p50_usd'])} p90 {_f(x['p90_usd'])}；"
+                         f"top1 占比 {_f(x['top1_share'])} top3 占比 {_f(x['top3_share'])}；top10 池 {x['top10_pools']}")
+            L.append(f"- 存量判定：deciding 池 = {sf['deciding_pool_rule']}；同版本持续 >= {sf['static_min_blocks']} 块或窗口内无触及日志；"
+                     f"正利润行 {sf['positive_quote_rows']}，shards 未覆盖 {sf['uncovered_by_shards_rows']}")
+        else:
+            L.append(f"- 存量/流量: 不可用 {sf['reason']}")
         hk = oq["hook_revert"]
         L.append(f"- HOOKED 按状态: {oq['by_category'].get('HOOKED', {}).get('status_counts')}；成功报价的 hooked 对 {hk['hooked_pairs_quoted_ok']}，"
                  f"HOOK_REVERT 行 {hk['hook_revert_rows']}（对 {hk['hook_revert_pairs']}）。{hk['label']}")
@@ -1282,6 +1311,8 @@ def parse_args(argv=None):
     p.add_argument("--final-state", type=Path, default=None, help="for pool venue/factory lookup")
     p.add_argument("--onchain-quotes", type=Path, default=None, help="onchain_quotes.jsonl.gz from tools.chain_census.onchain_quoter")
     p.add_argument("--onchain-stats", type=Path, default=None, help="onchain_quoter_stats.json (default: next to --onchain-quotes)")
+    p.add_argument("--static-min-blocks", type=int, default=600,
+                   help="deciding pool unchanged this many blocks while positive => STATIC_INVENTORY (stock, not flow)")
     p.add_argument("--out-json", type=Path, required=True)
     p.add_argument("--out-md", type=Path, required=True)
     return p.parse_args(argv)
@@ -1300,7 +1331,7 @@ def main(argv=None) -> int:
                        pool_verdicts=load_pool_verdicts(gp), shards_dir=a.shards_dir,
                        exclude_pools=load_exclude_pools(a.exclude_pools, a.prior_gate_pools), bucket_seconds=a.bucket_seconds,
                        txmeta=(load_txmeta(a.txmeta) if a.txmeta else None), eth_usd=a.eth_usd,
-                       onchain_quotes=a.onchain_quotes, onchain_stats=a.onchain_stats)
+                       onchain_quotes=a.onchain_quotes, onchain_stats=a.onchain_stats, static_min_blocks=a.static_min_blocks)
     rep["inputs_sha256"] = {str(p): sha256_file(p) for p in
                             (a.decisions, a.gate_result, gp, a.attribution, a.txmeta, a.final_state, a.engine_metrics, a.pool_whitelist, a.registry, a.watchlist, a.exclude_pools, *a.prior_gate_pools) if p}
     a.out_json.parent.mkdir(parents=True, exist_ok=True)

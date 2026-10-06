@@ -1163,3 +1163,116 @@ def test_run_factory_builds_inner_with_bucket_and_reports_http_stats(tmp_path):
     d = O.run(run_cfg(), factory, ListFollower([[hooked_rec(1000)], []]), BYTECODE, META,
               tmp_path / "q.gz", tmp_path / "s.json", sleep=lambda s: None, max_loops=2)
     assert "b" in seen and d["rpc_http"]["retries"] == 0 and d["by_category"]["HOOKED"]["quoted"] == 1
+
+
+# ---------------------------------------------------------------- fix3: stock vs flow (hand-built quotes + shards)
+from tools.chain_census import onchain_stock_flow as SF
+from tools.chain_census import collect as COL
+
+
+def lg(addr, topic, block, li, pool_id=None):
+    t = [topic] + ([pool_id] if pool_id else [])
+    return {"address": addr, "topics": t, "blockNumber": hex(block), "logIndex": hex(li), "data": "0x"}
+
+
+def sq(c, e, head, net, cat="HOOKED", direction="d", status="QUOTED"):
+    return {"status": status, "category": cat, "pool_cheap": c, "pool_expensive": e, "head": head, "block": head - 1,
+            "net_usd": net, "gross_usd": net + 1, "direction": direction, "still_positive_next_block": True}
+
+
+def A(i):
+    return "0x" + format(0xa000 + i, "040x")
+
+
+PARK, OTH, X_, Y_, Z_, ZW, Z2, ZW2, V4ID, PM = A(1), A(2), A(3), A(4), A(5), A(6), A(7), A(8), "0x" + "9a" * 32, A(99)
+V4_PEER = A(10)
+
+
+def write_shards(tmp_path):
+    logs = [
+        lg(PARK, COL.TOPIC_V3_INITIALIZE, 50, 0),                      # not a touching topic: PARK stays untouched
+        lg(PARK, "0x" + "ee" * 32, 60, 0),                              # random topic: ignored
+        lg(OTH, COL.TOPIC_V3_SWAP, 1000, 5), lg(OTH, COL.TOPIC_V2_SYNC, 5000, 2),
+        lg(X_, COL.TOPIC_V3_SWAP, 2000, 1), lg(X_, COL.TOPIC_V3_MINT, 2300, 3),
+        lg(Y_, COL.TOPIC_V2_SWAP, 1500, 0),
+        lg(Z_, COL.TOPIC_V3_BURN, 100, 0), lg(ZW, COL.TOPIC_V3_SWAP, 2900, 1),
+        lg(Z2, COL.TOPIC_V3_SWAP, 101, 0), lg(ZW2, COL.TOPIC_V3_SWAP, 2901, 1),   # unique (block, logIndex) per log
+        lg(PM, COL.TOPIC_V4_SWAP, 4000, 7, pool_id=V4ID),               # V4: pool identity is topics[1]
+        lg(V4_PEER, COL.TOPIC_V3_SWAP, 4050, 0),
+    ]
+    d = tmp_path / "shards"
+    d.mkdir()
+    with gzip.open(d / "logs_0_9999.jsonl.gz", "wt") as f:
+        for x in logs:
+            f.write(json.dumps(x) + "\n")
+    return d
+
+
+def stock_flow_rows():
+    rows = [sq(PARK, OTH, 1100 + 10 * i, 100.0 + i) for i in range(50)]            # parked pool re-quoted 50 times
+    rows += [sq(PARK, OTH, 1105, -5.0), sq(PARK, OTH, 1106, 1000.0, status="ERROR"),
+             sq(PARK, OTH, 1107, 999.0, cat="CONTROL")]                              # never counted
+    rows += [sq(X_, Y_, 2100, 5.0), sq(X_, Y_, 2105, 7.0), sq(X_, Y_, 2400, 9.0)]   # X moves between quotes
+    rows += [sq(Z_, ZW, 3000, 2.0), sq(Z_, ZW, 3600, 6.0)]                           # span 600 -> stock
+    rows += [sq(Z2, ZW2, 3000, 1.0), sq(Z2, ZW2, 3599, 2.5)]                         # span 599 -> flow
+    rows += [sq(V4ID, V4_PEER, 4100, 3.0), sq(V4ID, V4_PEER, 4800, 4.5)]             # V4 id, same version 700 blocks
+    rows += [sq(X_, Y_, 20000, 50.0)]                                               # beyond shard coverage
+    return rows
+
+
+def test_stock_flow_with_real_shards(tmp_path):
+    d = write_shards(tmp_path)
+    rows = stock_flow_rows()
+    ver = SF.build_pool_versions(d, {p for r in rows for p in (r["pool_cheap"], r["pool_expensive"])})
+    assert ver.version_at(PARK, 1100) == (-1, -1) and not ver.has_touch(PARK)       # Initialize / random topic ignored
+    assert ver.version_at(V4ID, 4100) == (4000, 7)
+    sf = SF.stock_flow(rows, ver, 600)
+    st, fl = sf["stock"], sf["flow"]
+    # stock: PARK (50 quotes -> ONE item, max 149), Z (span 600; max 6), V4 pool (span 700; max 4.5)
+    assert st["items"] == 3 and st["value_sum_usd"] == pytest.approx(149.0 + 6.0 + 4.5)
+    assert st["static_quote_rows"] == 50 + 2 + 2 and st["static_groups"] == 3
+    assert st["top1_share"] == pytest.approx(149.0 / 159.5) and st["top3_share"] == pytest.approx(1.0)
+    assert [p["pool"] for p in st["top10_pools"]] == [PARK, Z_, V4ID]
+    # flow: X/Y has two versions of X -> 7 (max of 5 and 7) and 9 ; Z2 (span 599 < 600) -> 2.5
+    assert fl["items"] == 3 and fl["value_sum_usd"] == pytest.approx(7.0 + 9.0 + 2.5)
+    assert fl["top1_share"] == pytest.approx(16.0 / 18.5) and fl["top3_share"] == pytest.approx(1.0)
+    assert [(p["pool"], p["value_usd"], p["items"]) for p in fl["top10_pools"]] == [(Y_, 16.0, 2), (Z2, 2.5, 1)]
+    assert sf["uncovered_by_shards_rows"] == 1 and sf["positive_quote_rows"] == 50 + 3 + 2 + 2 + 2 + 1
+
+
+def test_stock_flow_static_min_blocks_is_a_parameter(tmp_path):
+    d = write_shards(tmp_path)
+    rows = stock_flow_rows()
+    ver = SF.build_pool_versions(d, {p for r in rows for p in (r["pool_cheap"], r["pool_expensive"])})
+    sf = SF.stock_flow(rows, ver, 599)                              # Z2 (span 599) becomes stock too
+    assert sf["stock"]["items"] == 4 and sf["flow"]["items"] == 2
+    sf = SF.stock_flow(rows, ver, 100000)                           # only never-touched PARK stays stock
+    assert sf["stock"]["items"] == 1 and sf["stock"]["value_sum_usd"] == pytest.approx(149.0)
+
+
+def test_version_at_boundaries_and_direction_key():
+    v = SF.PoolVersions({PARK: [(10, 1), (10, 5), (20, 0)], OTH: [(1, 0)]}, (0, 100))
+    assert [v.version_at(PARK, h) for h in (9, 10, 19, 20, 99)] == [(-1, -1), (10, 5), (10, 5), (20, 0), (20, 0)]
+    assert v.covers(0) and v.covers(100) and not v.covers(101)
+    # same versions, opposite direction label -> two separate flow items
+    rows = [sq(PARK, OTH, 50, 3.0, direction="d1"), sq(PARK, OTH, 60, 4.0, direction="d2"), sq(PARK, OTH, 70, 2.0, direction="d1")]
+    sf = SF.stock_flow(rows, v, 600)
+    assert sf["flow"]["items"] == 2 and sf["flow"]["value_sum_usd"] == pytest.approx(7.0) and sf["stock"]["items"] == 0
+
+
+def test_report_integration_stock_flow_and_no_shards(tmp_path):
+    d = write_shards(tmp_path)
+    rows = stock_flow_rows()
+    q = tmp_path / "onchain_quotes.jsonl.gz"
+    with gzip.open(q, "wt") as f:
+        f.write("".join(json.dumps(r) + "\n" for r in rows))
+    dec = tmp_path / "decisions.jsonl"
+    dec.write_text(json.dumps({"block": 1, "logIndex": 0, "applied": True, "pool": "0xa", "signals": []}) + "\n")
+    rep = R.build_report(dec, None, None, {}, onchain_quotes=q, shards_dir=d, static_min_blocks=600)
+    sf = rep["onchain_quotes"]["stock_flow"]
+    assert sf["stock"]["items"] == 3 and sf["flow"]["items"] == 3
+    assert "STATIC_INVENTORY" in R.render_md(rep) and "存量" in rep["onchain_quotes"]["conclusion"]
+    rep2 = R.build_report(dec, None, None, {}, onchain_quotes=q)
+    assert rep2["onchain_quotes"]["stock_flow"]["available"] is False
+    assert "未区分存量/流量" in rep2["onchain_quotes"]["conclusion"]
+    assert R.parse_args(["--decisions", "d", "--out-json", "j", "--out-md", "m"]).static_min_blocks == 600
