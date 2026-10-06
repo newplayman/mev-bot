@@ -2657,3 +2657,120 @@ def test_startup_reconcile_repeated_hello_does_not_re_settle(
     bridge.poll_once()
 
     assert gov.state.daily_gas_wei_used == recorded_used
+
+
+def test_run_drain_in_loop_settles_and_exits_code_1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "run_drain_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(ledger_dir, gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_run_drain"
+    tx_hash = "0x" + "11" * 32
+    worst_wei = 100_000_000_000
+    ledger_init.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=0.2)
+    ledger_init.bind_tx(oid, tx_hash, 1)
+
+    class CountingRpc(FakeRpcClient):
+        def __init__(self):
+            super().__init__(nonce=2)
+            self.calls = 0
+
+        def get_receipt(self, h: str):
+            self.calls += 1
+            if self.calls == 1:
+                return None
+            return {
+                "transactionHash": h.lower(),
+                "status": hex(1),
+                "gasUsed": hex(40000),
+                "effectiveGasPrice": hex(10**9),
+                "blockNumber": "0x100",
+                "logs": [],
+            }
+
+    rpc = CountingRpc()
+    clock = MockClock(1000.0)
+
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        rpc=rpc,
+        clock=clock,
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+    bridge.cfg.poll_interval_s = 0.0001
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, executor=executor_addr, local_nonce=2)
+    peer.send("halted", reason="HALTED_IN_RUN_TEST")
+
+    exit_code = bridge.run()
+
+    # Must exit code 1 (kills N11)
+    assert exit_code == 1
+    # Must have completed drain in loop (kills N12)
+    assert bridge.halted is True
+    assert bridge.draining is False
+    assert bridge.ledger.get(oid)["state"] == "settled"
+    assert gov.state.daily_gas_wei_used == 40000 * 10**9
+    assert oid not in gov.state.pending_orders
+
+
+def test_run_drain_timeout_in_loop_settles_worst_and_exits_code_1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "run_drain_timeout_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(ledger_dir, gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_run_drain_timeout"
+    tx_hash = "0x" + "22" * 32
+    worst_wei = 80_000_000_000
+    ledger_init.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=0.16)
+    ledger_init.bind_tx(oid, tx_hash, 1)
+
+    rpc = FakeRpcClient(nonce=2)
+
+    class SteppingClock:
+        def __init__(self):
+            self.now = 1000.0
+            self.calls = 0
+
+        def __call__(self):
+            self.calls += 1
+            if self.calls <= 2:
+                return 1000.0
+            return 1200.0
+
+    step_clock = SteppingClock()
+
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        rpc=rpc,
+        clock=step_clock,
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+    bridge.cfg.poll_interval_s = 0.0001
+    bridge.cfg.drain_timeout_s = 10.0
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, executor=executor_addr, local_nonce=2)
+    peer.send("halted", reason="HALTED_FOR_TIMEOUT_RUN")
+
+    exit_code = bridge.run()
+
+    assert exit_code == 1
+    assert bridge.halted is True
+    assert bridge.draining is False
+    assert bridge.ledger.get(oid)["state"] == "settled"
+    assert gov.state.daily_gas_wei_used == 80_000_000_000
+    assert oid not in gov.state.pending_orders
