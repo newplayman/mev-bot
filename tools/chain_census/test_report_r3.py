@@ -548,3 +548,53 @@ def test_beyond_sample_not_counted_as_verified_in_overall(tmp_path):
     assert rep["tick_span"]["tick_span_unknown"] == {"count": 1, "share": 1 / 3, "peak_net_usd_sum": 5.0}
     assert rep["tick_unverified_metrics"]["n_episodes"] == 2
     assert "TICKS_BEYOND_SAMPLE 1 个" in R.render_md(rep)
+
+
+def vol_eps():
+    mk = lambda a, b: {"pool_cheap": a, "pool_expensive": b, "peak_net_usd": 2.0,
+                       "peak_signal": {"would_block": [], "estimate": {"tax_status": "KNOWN"}}, "would_block_union": []}
+    return [mk("0xa1", "0xa2"), mk("0xa1", "0xb1"), mk("0xa1", "0xc1"), mk("0xa1", "0xd1")]
+
+
+def test_low_pool_volume_threshold_missing_and_boundary(tmp_path):
+    wl = tmp_path / "wl.json"
+    wl.write_text(json.dumps({"_meta": {"liquidity_snapshot_date": "2026-10-05"}, "pools": {
+        "0xA1": {"usd_volume": 5000.0}, "0xa2": {"usd_volume": 1000.0},        # exactly at threshold -> NOT low
+        "0xb1": {"usd_volume": 999.99},                                        # below -> low
+        "0xc1": {"other": 1}}}))                                               # usd_volume missing; 0xd1 absent
+    w = R.load_watchlist_volumes(wl)
+    assert w["liquidity_snapshot"] == "2026-10-05" and w["volumes"]["0xa1"] == 5000.0 and w["volumes"]["0xc1"] is None
+    eps = vol_eps()
+    R.annotate_volume(eps, w, 1000.0)
+    assert [e["low_pool_volume"] for e in eps] == [False, True, True, True]
+    assert [e["usd_volume_missing"] for e in eps] == [False, False, True, True]
+    f = R.funnel(eps)["gates"]["LOW_POOL_VOLUME"]
+    assert (f["blocked_episodes"], f["union_blocked_episodes"], f["blocked_positive_net_usd"]) == (3, 3, 6.0)
+    assert f["only_this_gate_episodes"] == 3
+    eps2 = vol_eps()
+    R.annotate_volume(eps2, w, 5000.0)                                          # a1==5000 not low; a2 1000 low
+    assert [e["low_pool_volume"] for e in eps2] == [True, True, True, True]
+    R.annotate_volume(eps2, None, 1000.0)
+    assert all(e["low_pool_volume"] is None for e in eps2)
+
+
+def test_low_volume_cli_and_header(tmp_path):
+    d = tmp_path / "d.jsonl.gz"
+    write_dec(d, [rec(10, C, [pos(net=1.0)])])
+    wl = tmp_path / "wl.json"
+    wl.write_text(json.dumps({"pools": {C: {"usd_volume": 50.0}, E_: {"usd_volume": 5000.0}}, "_meta": {"snapshot_date": "d1"}}))
+    fs = tmp_path / "fs.json.gz"
+    with gzip.open(fs, "wt") as f:
+        json.dump({"pools": {C: {"venue": "v2", "factory": F}, E_: {"venue": "v2", "factory": F}}}, f)
+    g = tmp_path / "g.json"
+    g.write_text(json.dumps(gate_result()))
+    oj, om = tmp_path / "r.json", tmp_path / "r.md"
+    args = ["--decisions", str(d), "--watchlist", str(wl), "--gate-result", str(g), "--final-state", str(fs),
+            "--out-json", str(oj), "--out-md", str(om)]
+    assert R.main(args) == 0
+    r = json.loads(oj.read_text())
+    assert r["volume_filter"]["episodes_low_pool_volume"] == 1 and r["volume_filter"]["liquidity_snapshot"] == "d1"
+    assert r["funnel"]["gates"]["LOW_POOL_VOLUME"]["union_blocked_episodes"] == 1
+    assert "watchlist usd_volume" in om.read_text()
+    assert R.main(args + ["--live-min-pool-usd-volume", "10"]) == 0
+    assert json.loads(oj.read_text())["volume_filter"]["episodes_low_pool_volume"] == 0

@@ -139,6 +139,40 @@ def load_whitelist(path: Optional[Path]) -> Optional[set]:
     return {x for x in out if x.startswith("0x")}
 
 
+def load_watchlist_volumes(path: Optional[Path]) -> Optional[Dict[str, Any]]:
+    """Census watchlist {"pools": {key: {"usd_volume": float}}, "_meta": {...}} -> {"volumes": {key: float|None}, "source": ...}."""
+    if not path:
+        return None
+    with open(path, "r", encoding="utf-8") as f:
+        d = json.load(f)
+    vols: Dict[str, Optional[float]] = {}
+    for k, v in (d.get("pools") or {}).items():
+        u = v.get("usd_volume") if isinstance(v, dict) else None
+        vols[k.lower()] = float(u) if isinstance(u, (int, float)) and not isinstance(u, bool) else None
+    meta = d.get("_meta") if isinstance(d.get("_meta"), dict) else {}
+    snap = next((meta[k] for k in ("liquidity_snapshot_date", "liquidity_state_date", "snapshot_date", "liquidity_state_file", "liquidity_state_mtime") if k in meta), None)
+    return {"volumes": vols, "path": str(path), "liquidity_snapshot": snap}
+
+
+def annotate_volume(eps: List[Dict[str, Any]], wl: Optional[Dict[str, Any]], threshold: float) -> None:
+    """low_pool_volume: either pool's usd_volume < threshold; missing usd_volume (or pool absent) counts as below
+    and is tallied via usd_volume_missing.  Pool-level, so the row goes into both peak-set and union sets."""
+    for e in eps:
+        if wl is None:
+            e["low_pool_volume"], e["usd_volume_missing"] = None, None
+            continue
+        vs = [wl["volumes"].get(e["pool_cheap"]), wl["volumes"].get(e["pool_expensive"])]
+        e["usd_volume_missing"] = any(v is None for v in vs)
+        e["low_pool_volume"] = any(v is None or v < threshold for v in vs)
+        if e["low_pool_volume"]:
+            ps = e.get("peak_signal")
+            if ps is not None:
+                ps["would_block"] = list(ps.get("would_block") or [])
+                if "LOW_POOL_VOLUME" not in ps["would_block"]:
+                    ps["would_block"].append("LOW_POOL_VOLUME")
+            e["would_block_union"] = sorted(set(e.get("would_block_union") or []) | {"LOW_POOL_VOLUME"})
+
+
 def annotate_episodes(eps: List[Dict[str, Any]], whitelist: Optional[set]) -> None:
     """Adds both_in_whitelist and the independent funnel rows NOT_IN_WHITELIST / TAX_UNKNOWN
     (to the peak-signal blocking set and the union set)."""
@@ -402,9 +436,11 @@ def attribution_section(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]
 
 def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional[Dict[str, Any]],
                  venues: Dict[str, Tuple[str, str]], warn=print, metrics_path: Optional[Path] = None,
-                 whitelist: Optional[set] = None, registry_path: Optional[Path] = None) -> Dict[str, Any]:
+                 whitelist: Optional[set] = None, registry_path: Optional[Path] = None,
+                 watchlist: Optional[Dict[str, Any]] = None, live_min_pool_usd_volume: float = 1000.0) -> Dict[str, Any]:
     eps, cov = build_episodes(iter_decisions(decisions), warn=warn)
     annotate_episodes(eps, whitelist)
+    annotate_volume(eps, watchlist, live_min_pool_usd_volume)
     annotate_tick_spans(eps, gate, venues)
     gate_pass = [e for e in eps if not gate_excludes(e, gate, venues)]
     excluded = [e for e in eps if gate_excludes(e, gate, venues)]
@@ -427,6 +463,13 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         "window_seconds": span, "window_seconds_source": "recv_ns" if span is not None else None,
         "window_seconds_estimate_from_blocks": nblocks * SECONDS_PER_BLOCK_ESTIMATE,
         "engine_flags": engine_flags(metrics_path),
+        "volume_filter": {
+            "watchlist_given": watchlist is not None, "threshold_usd": live_min_pool_usd_volume,
+            "source": "watchlist usd_volume" if watchlist else None,
+            "liquidity_snapshot": (watchlist or {}).get("liquidity_snapshot"),
+            "note": "现网 --min-pool-usd-volume 在 judge_pair 内生效（record-all 无信号可标），此处由 watchlist 的 usd_volume 事后判定；census 运行用 --min-pool-usd-volume 0。",
+            "episodes_low_pool_volume": sum(1 for e in included if e.get("low_pool_volume")) if watchlist else None,
+            "episodes_usd_volume_missing": sum(1 for e in included if e.get("usd_volume_missing")) if watchlist else None},
         "whitelist_given": whitelist is not None,
         "episodes_both_in_whitelist": sum(1 for e in included if e.get("both_in_whitelist")) if whitelist is not None else None,
         "episodes_tax_unknown": sum(1 for e in included if not e.get("tax_known")),
@@ -465,6 +508,8 @@ def render_md(r: Dict[str, Any]) -> str:
          f"{_f(r['window_seconds'])} 秒[{r['window_seconds_source']}]，按块估算 {_f(r['window_seconds_estimate_from_blocks'])} 秒 ESTIMATE）",
          f"- 状态闸门: {r['gate_status']} {r['gate_flags']}；{r['state_gate_scope_note']}",
          f"- 引擎 --census-eager-hooked: {r['engine_flags']['census_eager_hooked']}（{r['engine_flags']['note']}）",
+         f"- 池成交量过滤来源: {('watchlist usd_volume，阈值 %s USD，快照 %s' % (r['volume_filter']['threshold_usd'], r['volume_filter']['liquidity_snapshot'])) if r['volume_filter']['watchlist_given'] else '未提供 watchlist'}；"
+         f"低成交量 episode {r['volume_filter']['episodes_low_pool_volume']}，其中 usd_volume 缺失 {r['volume_filter']['episodes_usd_volume_missing']}（缺失按低于阈值处理）",
          f"- 输入 sha256: {json.dumps(r.get('inputs_sha256', {}), ensure_ascii=False)}",
          "", "## 总判（已通过闸门的 episode）", o["conclusion"],
          f"- 因状态未验证排除: {r['episodes_excluded_state_unverified']} / {r['episodes_total']}",
@@ -524,6 +569,8 @@ def parse_args(argv=None):
     p.add_argument("--txmeta", type=Path, default=None)
     p.add_argument("--engine-metrics", type=Path, default=None, help="engine metrics.json (args -> --census-eager-hooked provenance)")
     p.add_argument("--pool-whitelist", type=Path, default=None, help="live pool whitelist JSON (list, or dict with lists/keys)")
+    p.add_argument("--watchlist", type=Path, default=None, help="census watchlist json {pools:{key:{usd_volume}}}")
+    p.add_argument("--live-min-pool-usd-volume", type=float, default=1000.0)
     p.add_argument("--registry", type=Path, default=None, help="pool_registry.json for unknown_pool classification")
     p.add_argument("--final-state", type=Path, default=None, help="for pool venue/factory lookup")
     p.add_argument("--out-json", type=Path, required=True)
@@ -537,9 +584,10 @@ def main(argv=None) -> int:
     attr = json.load(open(a.attribution)) if a.attribution and Path(a.attribution).exists() else None
     rep = build_report(a.decisions, gate, attr, venue_info_from_final_state(a.final_state),
                        metrics_path=a.engine_metrics,
-                       whitelist=load_whitelist(a.pool_whitelist), registry_path=a.registry)
+                       whitelist=load_whitelist(a.pool_whitelist), registry_path=a.registry,
+                       watchlist=load_watchlist_volumes(a.watchlist), live_min_pool_usd_volume=a.live_min_pool_usd_volume)
     rep["inputs_sha256"] = {str(p): sha256_file(p) for p in
-                            (a.decisions, a.gate_result, a.attribution, a.txmeta, a.final_state, a.engine_metrics, a.pool_whitelist, a.registry) if p}
+                            (a.decisions, a.gate_result, a.attribution, a.txmeta, a.final_state, a.engine_metrics, a.pool_whitelist, a.registry, a.watchlist) if p}
     a.out_json.parent.mkdir(parents=True, exist_ok=True)
     with open(a.out_json, "w", encoding="utf-8") as f:
         json.dump({k: v for k, v in rep.items() if k != "_episodes"}, f, indent=2, ensure_ascii=False)
