@@ -137,6 +137,10 @@ required-features = ["test-mock"]
 name = "test_p4c_presend_nonce"
 required-features = ["test-mock"]
 
+[[test]]
+name = "test_m1_submitter_fail_closed"
+required-features = ["test-mock"]
+
 [dev-dependencies]
 trybuild = "1.0"
 regex = "1"

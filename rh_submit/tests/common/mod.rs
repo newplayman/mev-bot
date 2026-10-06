@@ -325,6 +325,9 @@ impl TestEnvSystem {
             initial_nonce,
             executor: EXECUTOR_ADDRESS.to_string(),
             require_nonce_snapshot: true,
+            nonce_ahead_grace_ns: 0,
+            poller_stale_bound_ns: 0,
+            poller_continuous_stale_halt_ns: 0,
         };
 
         let gate = Arc::new(
