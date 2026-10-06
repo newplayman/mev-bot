@@ -52,7 +52,8 @@ def _usd_gas(x: Dict[str, Any], txmeta: Dict[str, Dict[str, Any]], eth_usd: Opti
 
 
 def _agg() -> Dict[str, Any]:
-    return {"count": 0, "gross_usd": 0.0, "gross_null": 0, "gas_usd": 0.0, "gas_unknown": 0, "net_usd": 0.0, "net_n": 0}
+    return {"count": 0, "gross_usd": 0.0, "gross_null": 0, "gas_usd": 0.0, "gas_unknown": 0, "net_usd": 0.0, "net_n": 0,
+            "value_usd": 0.0}
 
 
 def _add(a: Dict[str, Any], g: Optional[float], gas: Optional[float]) -> None:
@@ -65,14 +66,19 @@ def _add(a: Dict[str, Any], g: Optional[float], gas: Optional[float]) -> None:
         a["gas_unknown"] += 1
     else:
         a["gas_usd"] += gas
+    if g is not None:
+        a["value_usd"] += g - (gas or 0.0)               # net where gas is known, else gross
     if g is not None and gas is not None:
         a["net_usd"] += g - gas
         a["net_n"] += 1
 
 
-def _top(groups: Dict[str, Dict[str, Any]], total_net: float, n: int = 10, key_name: str = "key") -> List[Dict[str, Any]]:
-    rows = sorted(groups.items(), key=lambda kv: (-kv[1]["net_usd"], -kv[1]["count"], kv[0]))[:n]
-    return [dict(v, **{key_name: k}, net_share=(v["net_usd"] / total_net) if total_net > 0 else None) for k, v in rows]
+def _top(groups: Dict[str, Dict[str, Any]], total_net: float, total_value: float, n: int = 10, key_name: str = "key") -> List[Dict[str, Any]]:
+    """Top-n groups ranked by value (net where gas is known, else gross), then count, then key.  net_share = net / total
+    net (gas-known txs only); value_share = value / total value."""
+    rows = sorted(groups.items(), key=lambda kv: (-kv[1]["value_usd"], -kv[1]["count"], kv[0]))[:n]
+    return [dict(v, **{key_name: k}, net_share=(v["net_usd"] / total_net) if total_net > 0 else None,
+                 value_share=(v["value_usd"] / total_value) if total_value > 0 else None) for k, v in rows]
 
 
 def hourly_series(items: List[Tuple[int, Optional[float], Optional[float]]], block_times: Dict[int, float],
@@ -103,7 +109,7 @@ def hourly_series(items: List[Tuple[int, Optional[float], Optional[float]]], blo
         rows[last_k]["partial"], rows[last_k]["seconds"] = True, span
     allr = [rows[k] for k in sorted(rows)]
     full = [r for r in allr if not r["partial"]]
-    vals = sorted(full, key=lambda r: r["net_usd"])
+    vals = sorted(full, key=lambda r: r["value_usd"])
     return {"available": True, "bucket_seconds": bucket_seconds, "buckets": allr, "n_full_buckets": len(full),
             "partial_bucket": next((r for r in allr if r["partial"]), None),
             "median_bucket": vals[(len(vals) - 1) // 2] if vals else None,
@@ -141,6 +147,7 @@ def build_chainwide(attr: Optional[Dict[str, Any]], txmeta: Optional[Dict[str, D
             conc.append({"tx": x.get("tx_hash"), "from": (x.get("invoker_from") or "").lower(), "value": g - (gas or 0.0),
                          "gas_known": gas is not None})
     tn = total["net_usd"]
+    tv = total["value_usd"]
     n = total["count"]
     deg = n < 20
     comp = (waterfall or {}).get("comparable_denominator") or {}
@@ -156,8 +163,8 @@ def build_chainwide(attr: Optional[Dict[str, Any]], txmeta: Optional[Dict[str, D
         "hourly": hourly_series(items, block_times, bucket_seconds),
         "by_legs": {k: by_legs[k] for k in ("2", "3", "4+") if k in by_legs},
         "by_hooked": dict(by_hook), "by_venue_combo": dict(sorted(by_venue.items())),
-        "top10_cycle_tokens": _top(by_token, tn, key_name="token"),
-        "top10_tx_to": _top(by_to, tn, key_name="to"), "top10_tx_from": _top(by_from, tn, key_name="from"),
+        "top10_cycle_tokens": _top(by_token, tn, tv, key_name="token"),
+        "top10_tx_to": _top(by_to, tn, tv, key_name="to"), "top10_tx_from": _top(by_from, tn, tv, key_name="from"),
         "concentration": concentration(conc), "link_to_our_scope": link,
         "dimension_note": "腿数/hooked/venue 组合/环路币/主体为相互重叠的维度，分别给出，不得跨维度相加。不外推。",
     }
@@ -177,7 +184,7 @@ def render_md(sec: Dict[str, Any]) -> List[str]:
     L.append(f"- 腿数: { {k: (v['count'], round(v['net_usd'], 6)) for k, v in sec['by_legs'].items()} }；hooked: { {k: (v['count'], round(v['net_usd'], 6)) for k, v in sec['by_hooked'].items()} }")
     L.append(f"- venue 组合: { {k: (v['count'], round(v['net_usd'], 6)) for k, v in sec['by_venue_combo'].items()} }")
     for name, key in (("环路币 Top10", "top10_cycle_tokens"), ("tx.to Top10", "top10_tx_to"), ("tx.from Top10", "top10_tx_from")):
-        L.append(f"- {name}: " + "; ".join(f"{r[{'top10_cycle_tokens': 'token', 'top10_tx_to': 'to', 'top10_tx_from': 'from'}[key]]} {r['count']}笔 净{r['net_usd']:.6g} 占比{('%.1f%%' % (r['net_share'] * 100)) if r['net_share'] is not None else 'n/a'}" for r in sec[key]))
+        L.append(f"- {name}: " + "; ".join(f"{r[{'top10_cycle_tokens': 'token', 'top10_tx_to': 'to', 'top10_tx_from': 'from'}[key]]} {r['count']}笔 净{r['net_usd']:.6g} 值{r['value_usd']:.6g} 占比{('%.1f%%' % (r['value_share'] * 100)) if r['value_share'] is not None else 'n/a'}" for r in sec[key]))
     L.append(f"- 集中度: {sec['concentration']}")
     L.append(f"- 与我方口径衔接: {sec['link_to_our_scope']}")
     return L
