@@ -8,6 +8,7 @@ pub mod live_rpc;
 pub mod order_adapter;
 pub mod order_flow;
 pub mod pool_whitelist;
+pub mod receipt_poll;
 pub mod recording_rpc;
 pub mod safety;
 pub mod worker_pool;

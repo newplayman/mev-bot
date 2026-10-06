@@ -29,6 +29,55 @@ pub struct AuxOutcomeJob {
     pub gas_spent: u128,
     pub token_deltas: Vec<TokenDelta>,
     pub outcome_delay: Duration,
+    pub needs_polling: bool,
+    pub worst_case_wei: u128,
+}
+
+impl AuxOutcomeJob {
+    #[allow(clippy::too_many_arguments)]
+    pub fn direct(
+        order_id: String,
+        tx_hash: String,
+        cur_head: u64,
+        receipt_status: u64,
+        outcome_result: OutcomeResult,
+        gas_spent: u128,
+        token_deltas: Vec<TokenDelta>,
+        outcome_delay: Duration,
+    ) -> Self {
+        Self {
+            order_id,
+            tx_hash,
+            cur_head,
+            receipt_status,
+            outcome_result,
+            gas_spent,
+            token_deltas,
+            outcome_delay,
+            needs_polling: false,
+            worst_case_wei: gas_spent,
+        }
+    }
+
+    pub fn poll(
+        order_id: String,
+        tx_hash: String,
+        cur_head: u64,
+        worst_case_wei: u128,
+    ) -> Self {
+        Self {
+            order_id,
+            tx_hash,
+            cur_head,
+            receipt_status: 0,
+            outcome_result: OutcomeResult::Success,
+            gas_spent: 0,
+            token_deltas: Vec::new(),
+            outcome_delay: Duration::ZERO,
+            needs_polling: true,
+            worst_case_wei,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -435,16 +484,16 @@ impl OrderPath {
     /// fabricate receipts: a real receipt path is required before any live mode exists.
     #[cfg(feature = "test-mock")]
     fn send_synthetic_mock_success_receipt(&self, order_id: &str, tx_hash: &str, head: u64) {
-        let _ = self.aux_tx.send(AuxOutcomeJob {
-            order_id: order_id.to_string(),
-            tx_hash: tx_hash.to_string(),
-            cur_head: head,
-            receipt_status: 1,
-            outcome_result: OutcomeResult::Success,
-            gas_spent: 100_000,
-            token_deltas: Vec::new(),
-            outcome_delay: self.synthetic_outcome_delay,
-        });
+        let _ = self.aux_tx.send(AuxOutcomeJob::direct(
+            order_id.to_string(),
+            tx_hash.to_string(),
+            head,
+            1,
+            OutcomeResult::Success,
+            100_000,
+            Vec::new(),
+            self.synthetic_outcome_delay,
+        ));
     }
 
     fn refuse(&mut self, order_id: &str, code: &str, detail: String) -> OrderResult {
@@ -599,6 +648,15 @@ impl OrderPath {
                 }));
                 #[cfg(feature = "test-mock")]
                 self.send_synthetic_mock_success_receipt(&outcome.order_id, &outcome.tx_hash, head);
+                #[cfg(not(feature = "test-mock"))]
+                {
+                    let _ = self.aux_tx.send(AuxOutcomeJob::poll(
+                        outcome.order_id.clone(),
+                        outcome.tx_hash.clone(),
+                        head,
+                        sub_input.worst_case_wei(),
+                    ));
+                }
                 OrderResult::Sent {
                     order_id: outcome.order_id,
                     tx_hash: outcome.tx_hash,

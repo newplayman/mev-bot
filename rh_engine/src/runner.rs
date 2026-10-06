@@ -861,25 +861,70 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let (aux_tx, aux_rx): (StdSender<AuxOutcomeJob>, Receiver<AuxOutcomeJob>) = channel();
     let gate_aux = gate.clone();
     let stop_aux = stop_flag.clone();
+    let poll_rpc_cfg = rpc_cfg.clone();
+    let poll_exec_addr = signer_address.clone();
     let _aux_worker_handle = std::thread::Builder::new()
         .name("aux-outcome-worker".to_string())
         .spawn(move || {
+            let mut poll_rpc = LiveRpc::new(poll_rpc_cfg.clone()).ok();
+            let poll_cfg = crate::receipt_poll::ReceiptPollConfig::new(poll_rpc_cfg, poll_exec_addr);
             while let Ok(job) = aux_rx.recv() {
                 // `stop_flag` is the STOP request: true = shutting down.
                 if stop_aux.load(Ordering::Relaxed) {
                     break;
                 }
-                if job.outcome_delay.as_nanos() > 0 {
-                    std::thread::sleep(job.outcome_delay);
-                }
+
+                let (res_result, res_gas_spent, res_block, res_status, res_deltas) = if job.needs_polling {
+                    let rpc_instance = match poll_rpc.as_mut() {
+                        Some(r) => r,
+                        None => match LiveRpc::new(poll_cfg.rpc_cfg.clone()) {
+                            Ok(r) => {
+                                poll_rpc = Some(r);
+                                poll_rpc.as_mut().unwrap()
+                            }
+                            Err(e) => {
+                                eprintln!("[aux-outcome] failed to init LiveRpc for receipt polling: {:?}", e);
+                                gate_aux.halt(&format!("failed to init LiveRpc for receipt polling: {:?}", e));
+                                continue;
+                            }
+                        },
+                    };
+                    let outcome = crate::receipt_poll::poll_receipt_loop(
+                        rpc_instance,
+                        &job.tx_hash,
+                        job.cur_head,
+                        job.worst_case_wei,
+                        &poll_cfg,
+                        &stop_aux,
+                    );
+                    (
+                        outcome.result,
+                        outcome.gas_spent_wei,
+                        outcome.block,
+                        outcome.receipt_status,
+                        outcome.token_deltas,
+                    )
+                } else {
+                    if job.outcome_delay.as_nanos() > 0 {
+                        std::thread::sleep(job.outcome_delay);
+                    }
+                    (
+                        job.outcome_result,
+                        job.gas_spent,
+                        Some(job.cur_head),
+                        Some(job.receipt_status),
+                        job.token_deltas,
+                    )
+                };
+
                 // D5: Presend journal durable outcome fdatasync & Python order_outcome on aux thread!
                 if let Err(e) = gate_aux.report_outcome(
                     &job.order_id,
-                    job.outcome_result,
-                    job.gas_spent,
-                    Some(job.cur_head),
-                    Some(job.receipt_status),
-                    job.token_deltas,
+                    res_result,
+                    res_gas_spent,
+                    res_block,
+                    res_status,
+                    res_deltas,
                 ) {
                     // Fail closed: an outcome that cannot be recorded leaves an unresolved in-flight order.
                     eprintln!("[aux-outcome] report_outcome({}) failed: {:?}", job.order_id, e);
