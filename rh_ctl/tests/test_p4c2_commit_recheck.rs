@@ -32,11 +32,18 @@ fn revoke_between_reserve_and_commit_refuses_with_no_journal_debit_or_nonce_adva
     let r = env.gate.commit_sent(&mut permit, "0xabc".to_string(), 1);
     match r {
         Err(CtlError::CommitRefused(RefusalReason::NoValidLease)) => {}
-        other => panic!("expected CommitRefused(NoValidLease), got {:?}", other.map(|o| o.order_id)),
+        other => panic!(
+            "expected CommitRefused(NoValidLease), got {:?}",
+            other.map(|o| o.order_id)
+        ),
     }
     assert!(!permit.is_committed());
     assert_eq!(env.gate.local_nonce(), 0, "nonce must not advance");
-    assert_eq!(env.gate.journal_for_test().current_seq(), seq_before, "no intent may be journaled");
+    assert_eq!(
+        env.gate.journal_for_test().current_seq(),
+        seq_before,
+        "no intent may be journaled"
+    );
     assert!(!env.gate.is_outcome_ack_pending());
     drop(permit);
     assert!(!env.gate.has_in_flight(), "in_flight released");
@@ -50,10 +57,16 @@ fn governor_not_ok_between_reserve_and_commit_is_a_gate_level_refusal() {
     let o = order(&env, "o-gov");
     let mut permit = env.gate.check_and_reserve(&o).expect("reserve");
     env.gate.mark_connection_lost();
-    assert!(env.gate.lease_is_active(), "precondition: lease itself is still active");
+    assert!(
+        env.gate.lease_is_active(),
+        "precondition: lease itself is still active"
+    );
     match env.gate.commit_sent(&mut permit, "0xabc".to_string(), 1) {
         Err(CtlError::CommitRefused(RefusalReason::GovernorNotOk)) => {}
-        other => panic!("expected CommitRefused(GovernorNotOk), got {:?}", other.map(|o| o.order_id)),
+        other => panic!(
+            "expected CommitRefused(GovernorNotOk), got {:?}",
+            other.map(|o| o.order_id)
+        ),
     }
     assert_eq!(env.gate.local_nonce(), 0);
 }
@@ -63,7 +76,10 @@ fn unrevoked_commit_still_succeeds_control() {
     let env = TestGateEnv::new(0);
     let o = order(&env, "o-ok");
     let mut permit = env.gate.check_and_reserve(&o).expect("reserve");
-    let sent = env.gate.commit_sent(&mut permit, "0xabc".to_string(), 1).expect("commit");
+    let sent = env
+        .gate
+        .commit_sent(&mut permit, "0xabc".to_string(), 1)
+        .expect("commit");
     assert_eq!(sent.nonce, 0);
     assert_eq!(env.gate.local_nonce(), 1);
 }
@@ -71,11 +87,12 @@ fn unrevoked_commit_still_succeeds_control() {
 /// Forces revoke into the gap immediately before commit takes the lease writer lock. This kills
 /// an implementation that performs its final validation on an unlocked snapshot.
 #[test]
-fn revoke_after_unlocked_precheck_but_before_writer_lock_refuses_commit() {
+fn n2a_revoke_after_unlocked_precheck_before_writer_lock_refuses_commit() {
     let env = TestGateEnv::new(0);
     let lease_id = env.gate.current_lease_id();
     let barriers = Arc::new((Barrier::new(2), Barrier::new(2)));
-    env.gate.set_commit_recheck_barrier_for_test(barriers.clone());
+    env.gate
+        .set_commit_recheck_barrier_for_test(barriers.clone());
     let seq_before = env.gate.journal_for_test().current_seq();
 
     std::thread::scope(|scope| {
@@ -87,11 +104,16 @@ fn revoke_after_unlocked_precheck_but_before_writer_lock_refuses_commit() {
             gate.commit_sent(&mut permit, "0xabc".to_string(), 1)
         });
         barriers.0.wait();
+        // Let the mutant perform its unlocked precheck and park at phase two.
+        std::thread::sleep(std::time::Duration::from_millis(20));
         env.gate.revoke_lease(&lease_id, "deterministic-gap");
         barriers.1.wait();
         match worker.join().unwrap() {
             Err(CtlError::CommitRefused(RefusalReason::NoValidLease)) => {}
-            other => panic!("expected refusal after racing revoke, got {:?}", other.map(|o| o.order_id)),
+            other => panic!(
+                "expected refusal after racing revoke, got {:?}",
+                other.map(|o| o.order_id)
+            ),
         }
     });
     assert_eq!(env.gate.local_nonce(), 0);
@@ -103,16 +125,18 @@ fn replaced_lease_id_refuses_commit_for_old_permit() {
     let env = TestGateEnv::new(0);
     let o = order(&env, "o-old-lease");
     let mut permit = env.gate.check_and_reserve(&o).expect("reserve old lease");
-    env.gate.grant_lease(&GrantLease {
-        seq: 3,
-        ts_ms: env.clock.wall_now_ms(),
-        lease_id: "lease-replacement".to_string(),
-        max_orders: 100,
-        max_spend_wei: 10_000_000_000_000_000,
-        max_gas_wei_per_order: 100_000_000_000_000,
-        ttl_s: 3600,
-        nonce_expected: 0,
-    }).expect("replace active lease");
+    env.gate
+        .grant_lease(&GrantLease {
+            seq: 3,
+            ts_ms: env.clock.wall_now_ms(),
+            lease_id: "lease-replacement".to_string(),
+            max_orders: 100,
+            max_spend_wei: 10_000_000_000_000_000,
+            max_gas_wei_per_order: 100_000_000_000_000,
+            ttl_s: 3600,
+            nonce_expected: 0,
+        })
+        .expect("replace active lease");
 
     let before = env.gate.journal_for_test().current_seq();
     assert!(matches!(
@@ -183,7 +207,13 @@ fn concurrent_revoke_vs_commit_zero_sends_after_revoke() {
         }
     }
     println!("rounds={rounds} commit_ok={ok_before} refused={refused} violations={violations}");
-    assert_eq!(violations, 0, "{violations} commits succeeded after revoke_lease() had returned");
+    assert_eq!(
+        violations, 0,
+        "{violations} commits succeeded after revoke_lease() had returned"
+    );
     assert_eq!(ok_before + refused, rounds);
-    assert!(ok_before > 0 && refused > 0, "DEGENERATE: race did not exercise both orderings (ok={ok_before}, refused={refused})");
+    assert!(
+        ok_before > 0 && refused > 0,
+        "DEGENERATE: race did not exercise both orderings (ok={ok_before}, refused={refused})"
+    );
 }
