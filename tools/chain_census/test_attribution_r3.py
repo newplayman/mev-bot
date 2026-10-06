@@ -916,20 +916,67 @@ def test_real_0x28c3c789_case_confirmed_sink_despite_third_party_hook_fee_receip
     assert TOK4A not in v["other_net_acquired"]                                    # the hook-fee recipient is not part of the entity
 
 
-def test_sink_entity_evidence_same_to_three_times_confirms_fewer_downgrades():
+def fleet_incs(n, same_from=False, to=FLEET, prefix="0xtx", sink=SINK28):
+    out = []
+    for k in range(n):
+        i, r_ = real28(tx=f"{prefix}{k}", frm=(FROM33 if same_from else f"0x{k:040x}"), to=to, sink=sink)
+        i.validation = A.validate_incumbent(i, r_, pool_addrs={POOL_C612})
+        out.append(i)
+    return out
+
+
+def test_real_0x28c3c789_same_to_distinct_from_is_contract_entity_only_not_headline():
+    incs = fleet_incs(10)                                # 10 txs, 10 distinct tx.from, ALL tx.to = the fleet contract
+    ev = A.apply_sink_entity_evidence(incs, 3)
+    assert [i.validation["status"] for i in incs] == ["CONFIRMED_SINK_CONTRACT"] * 10
+    assert "CONFIRMED_SINK_CONTRACT" not in A.CONFIRMED_STATUSES and "CONFIRMED_SINK_CONTRACT" in A.ALL_STATUSES
+    assert ev["confirmed_contract_only"] == 10 and ev["downgraded_no_entity_evidence"] == 0
+    assert ev["per_sink"][SINK28]["same_to_max"] == 10 and ev["per_sink"][SINK28]["same_from_max"] == 1
+    assert ev["per_contract"][FLEET] == {"sink_candidate_txs": 10, "to_one_sink_share": 1.0}
+    assert incs[0].validation["sink_entity_evidence"] == "contract"
+    vs = A.validation_summary(incs)
+    assert vs["CONFIRMED_SINK_CONTRACT"]["count"] == 10 and vs["CONFIRMED_SINK"]["count"] == 0
+    i0, r0 = real28(tx="0xtx0", frm=f"0x{0:040x}")
+    i0.validation = A.validate_incumbent(i0, r0, {USDG_: 6}, {USDG_: 1.0}, 0.01, {POOL_C612})
+    i0.validation["status"] = "CONFIRMED_SINK_CONTRACT"
+    A.apply_confirmed_net(i0, {USDG_: 6}, {USDG_: 1.0})                              # still gets its confirmed net USD for the listing
+    assert i0.gross_profit_usd == 528.104079
+
+
+def test_same_from_three_times_is_headline_confirmed_sink():
+    incs = fleet_incs(3, same_from=True, to="0x" + "99" * 20)                     # the originator repeats; to is irrelevant
+    ev = A.apply_sink_entity_evidence(incs, 3)
+    assert [i.validation["status"] for i in incs] == ["CONFIRMED_SINK"] * 3 and ev["confirmed_contract_only"] == 0
+    assert incs[0].validation["sink_entity_evidence"] == "originator"
+    two = fleet_incs(2, same_from=True, prefix="0xq", to="0x" + "99" * 20)         # only 2 repeats and different... same to too -> not enough
+    ev2 = A.apply_sink_entity_evidence(two, 3)
+    assert [i.validation["status"] for i in two] == ["UNCONFIRMED"] * 2 and ev2["downgraded_no_entity_evidence"] == 2
+    assert two[0].validation["reason"] == "SINK_NO_ENTITY_EVIDENCE"
+
+
+def test_public_router_same_to_but_spread_over_many_sinks_is_not_contract_entity():
+    ROUTER = "0x" + "aa" * 20
     incs = []
-    for k in range(3):                                   # 3 txs, different from, SAME to (the fleet contract)
-        i, r_ = real28(tx=f"0xtx{k}", frm=f"0x{k:040x}")
+    for k in range(10):                                                           # one router paying out to 5 different sinks (2 each)
+        sink = f"0x{k % 5 + 1:040x}"
+        i, r_ = real28(tx=f"0xr{k}", frm=f"0x{k:040x}", to=ROUTER, sink=sink)
         i.validation = A.validate_incumbent(i, r_, pool_addrs={POOL_C612})
         incs.append(i)
     ev = A.apply_sink_entity_evidence(incs, 3)
-    assert [i.validation["status"] for i in incs] == ["CONFIRMED_SINK"] * 3 and ev["downgraded_no_entity_evidence"] == 0
-    assert ev["per_sink"][SINK28]["txs"] == 3 and ev["per_sink"][SINK28]["same_to_max"] == 3 and ev["per_sink"][SINK28]["same_from_max"] == 1
-    assert ev["per_sink"][SINK28]["by_to"] == {FLEET: 3}
-    ev2 = A.apply_sink_entity_evidence(incs[:2], 3)       # only 2 repeats (rerun on already-confirmed objects)
-    assert ev2["sink_candidates"] == 2 and ev2["downgraded_no_entity_evidence"] == 2
-    assert all(i.validation["status"] == "UNCONFIRMED" and i.validation["reason"] == "SINK_NO_ENTITY_EVIDENCE" for i in incs[:2])
-    assert incs[2].validation["status"] == "CONFIRMED_SINK"
+    assert all(i.validation["status"] == "UNCONFIRMED" for i in incs) and ev["downgraded_no_entity_evidence"] == 10
+    # 8 of 10 to the same sink (80%) qualifies; 7 of 10 (70%) does not
+    def mix(n_same, tag):
+        out = []
+        for k in range(10):
+            sink = SINK28 if k < n_same else f"0x{k + 100:040x}"
+            i, r_ = real28(tx=f"0x{tag}{k}", frm=f"0x{k:040x}", to=ROUTER, sink=sink)
+            i.validation = A.validate_incumbent(i, r_, pool_addrs={POOL_C612})
+            out.append(i)
+        return out
+    m8, m7 = mix(8, "m"), mix(7, "n")
+    A.apply_sink_entity_evidence(m8, 3)
+    A.apply_sink_entity_evidence(m7, 3)
+    assert m8[0].validation["status"] == "CONFIRMED_SINK_CONTRACT" and m7[0].validation["status"] == "UNCONFIRMED"
 
 
 def test_sink_entity_evidence_same_from_also_counts_and_min_repeats_configurable():
@@ -967,17 +1014,17 @@ def test_sink_entity_evidence_is_per_sink_and_ignores_dust_recipients_and_other_
     # a minor recipient (< 10% of the sink total) without evidence does not block a well-evidenced main sink
     incs = []
     for k in range(3):
-        i, r_ = real28(tx=f"0xw{k}", frm=f"0x{k:040x}")
+        i, r_ = real28(tx=f"0xw{k}")                                                  # SAME tx.from for the main sink
         r_["transfers"].append(tr(USDG_, FLEET, f"0x{k + 1:040x}", 1_000_000))        # a different minor recipient each tx: no evidence
         i.validation = A.validate_incumbent(i, r_, pool_addrs={POOL_C612})
         assert i.validation["status"] == "CONFIRMED_SINK" and len(i.validation["profit_recipients"]) == 2
         incs.append(i)
     ev3 = A.apply_sink_entity_evidence(incs, 3)
-    assert ev3["downgraded_no_entity_evidence"] == 0 and all(i.validation["sink_entity_evidence"] for i in incs)
+    assert ev3["downgraded_no_entity_evidence"] == 0 and all(i.validation["sink_entity_evidence"] == "originator" for i in incs)
     # ... but a recipient carrying >= 10% needs its own evidence: it appears in only ONE tx -> that tx is downgraded
     incs2 = []
     for k in range(3):
-        i, r_ = real28(tx=f"0xz{k}", frm=f"0x{k:040x}")
+        i, r_ = real28(tx=f"0xz{k}")
         if k == 0:
             i.raw_profit = 588_104_079
             r_["transfers"].append(tr(USDG_, FLEET, "0x" + "ee" * 20, 60_000_000))    # 60M / 588M = 10.2% of the sink total

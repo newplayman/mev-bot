@@ -369,7 +369,7 @@ TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523
 MAGNITUDE_REL_TOL = 0.05
 NATIVE_ETH = "0x" + "0" * 40
 CONFIRMED_STATUSES = ("CONFIRMED", "CONFIRMED_SINK")
-ALL_STATUSES = ("CONFIRMED", "CONFIRMED_SINK", "AMBIGUOUS", "MAGNITUDE_MISMATCH", "UNWRAPPED_NATIVE", "UNCONFIRMED", "UNKNOWN_NATIVE", "UNKNOWN")
+ALL_STATUSES = ("CONFIRMED", "CONFIRMED_SINK", "CONFIRMED_SINK_CONTRACT", "AMBIGUOUS", "MAGNITUDE_MISMATCH", "UNWRAPPED_NATIVE", "UNCONFIRMED", "UNKNOWN_NATIVE", "UNKNOWN")
 # burn / null addresses are never profit recipients (a WETH Transfer to 0x0 is an unwrap to native ETH, not a landing)
 BURN_ADDRS = frozenset({"0x" + "0" * 40, "0x000000000000000000000000000000000000dead"})
 # addresses that are pools / infrastructure, never "profit recipients": the V4 PoolManager (engine constant,
@@ -484,49 +484,70 @@ def validate_incumbent(inc: "IncumbentTx", rec: Optional[Dict[str, Any]], decima
     return out
 
 
+CONTRACT_EXCLUSIVITY = 0.80
+
+
 def apply_sink_entity_evidence(incumbents: List["IncumbentTx"], min_repeats: int = 3) -> Dict[str, Any]:
-    """CONFIRMED_SINK needs same-entity evidence: a sink recipient that carries >= 10% of the sink total must have
-    received profit (as a sink candidate) from >= min_repeats txs with the SAME tx.from or the SAME tx.to within the
-    analysed window.  Otherwise the tx is downgraded to UNCONFIRMED (reason SINK_NO_ENTITY_EVIDENCE).
-    Returns per-sink evidence counts."""
+    """Same-entity evidence for sink profits (applied to provisional CONFIRMED_SINK incumbents).
+    HEADLINE (originator) evidence: the sink recipient received profit from >= min_repeats distinct txs with the SAME
+    tx.from -> stays CONFIRMED_SINK.
+    SECONDARY (contract-entity) evidence, reported alongside and never in the headline: the SAME tx.to >= min_repeats
+    times AND that tx.to sends >= 80% of its sink-candidate txs (by count, in the window) to this same sink (a dedicated
+    fleet contract, not a public router) -> CONFIRMED_SINK_CONTRACT.
+    Neither -> UNCONFIRMED (SINK_NO_ENTITY_EVIDENCE).  A recipient carrying < 10% of the sink total is ignored; with
+    several significant recipients the weakest level decides.  Returns per-sink / per-contract evidence counts."""
     cands = [i for i in incumbents if (i.validation or {}).get("status") == "CONFIRMED_SINK"]
     by_from: Dict[str, Dict[str, set]] = defaultdict(lambda: defaultdict(set))
     by_to: Dict[str, Dict[str, set]] = defaultdict(lambda: defaultdict(set))
+    to_txs: Dict[str, set] = defaultdict(set)                      # tx.to -> all sink-candidate txs
     for i in cands:
+        to_ = (i.invoker_to or "").lower()
+        to_txs[to_].add(i.tx_hash)
         for r in i.validation.get("profit_recipients") or []:
             by_from[r["addr"]][(i.invoker_from or "").lower()].add(i.tx_hash)
-            by_to[r["addr"]][(i.invoker_to or "").lower()].add(i.tx_hash)
-    downgraded = 0
+            by_to[r["addr"]][to_].add(i.tx_hash)
+
+    def level(i, r) -> int:
+        f = len(by_from[r["addr"]].get((i.invoker_from or "").lower(), ()))
+        if f >= min_repeats:
+            return 2
+        to_ = (i.invoker_to or "").lower()
+        t = len(by_to[r["addr"]].get(to_, ()))
+        excl = (t / len(to_txs[to_])) if to_txs.get(to_) else 0.0
+        return 1 if (t >= min_repeats and excl >= CONTRACT_EXCLUSIVITY) else 0
+    n_contract = downgraded = 0
     for i in cands:
         recs = i.validation.get("profit_recipients") or []
         tot = sum(r["amount"] for r in recs) or 1
-        ok = True
-        for r in recs:
-            if r["amount"] < 0.10 * tot:
-                continue
-            f = len(by_from[r["addr"]].get((i.invoker_from or "").lower(), ()))
-            t = len(by_to[r["addr"]].get((i.invoker_to or "").lower(), ()))
-            if max(f, t) < min_repeats:
-                ok = False
-        i.validation["sink_entity_evidence"] = ok
-        if not ok:
+        lv = [level(i, r) for r in recs if r["amount"] >= 0.10 * tot] or [2]
+        m = min(lv)
+        i.validation["sink_entity_evidence"] = "originator" if m == 2 else ("contract" if m == 1 else None)
+        if m == 1:
+            i.validation.update(status="CONFIRMED_SINK_CONTRACT", reason="SINK_CONTRACT_ENTITY_ONLY")
+            n_contract += 1
+        elif m == 0:
             i.validation.update(status="UNCONFIRMED", reason="SINK_NO_ENTITY_EVIDENCE", sink_provisional=True)
             downgraded += 1
-    evidence = {}
+    per_sink = {}
     for sink in by_from:
-        evidence[sink] = {"txs": len(set().union(*by_from[sink].values())),
+        per_sink[sink] = {"txs": len(set().union(*by_from[sink].values())),
                           "same_from_max": max(len(v) for v in by_from[sink].values()),
                           "same_to_max": max(len(v) for v in by_to[sink].values()),
                           "by_from": {k: len(v) for k, v in sorted(by_from[sink].items(), key=lambda kv: -len(kv[1]))[:5]},
                           "by_to": {k: len(v) for k, v in sorted(by_to[sink].items(), key=lambda kv: -len(kv[1]))[:5]}}
-    return {"min_repeats": min_repeats, "sink_candidates": len(cands), "downgraded_no_entity_evidence": downgraded,
-            "per_sink": dict(sorted(evidence.items(), key=lambda kv: -kv[1]["txs"])[:50])}
+    per_contract = {t: {"sink_candidate_txs": len(v),
+                        "to_one_sink_share": max((len(by_to[sk].get(t, ())) for sk in by_to), default=0) / len(v)}
+                    for t, v in to_txs.items()}
+    return {"min_repeats": min_repeats, "contract_exclusivity": CONTRACT_EXCLUSIVITY, "sink_candidates": len(cands),
+            "confirmed_contract_only": n_contract, "downgraded_no_entity_evidence": downgraded,
+            "per_sink": dict(sorted(per_sink.items(), key=lambda kv: -kv[1]["txs"])[:50]),
+            "per_contract": dict(sorted(per_contract.items(), key=lambda kv: -kv[1]["sink_candidate_txs"])[:50])}
 
 
 def apply_confirmed_net(inc: "IncumbentTx", decimals: Optional[Dict[str, int]], prices: Optional[Dict[str, float]]) -> None:
     """For receipt-confirmed incumbents the ACTUAL gross is the confirmed net inflow (not the decoded raw_profit)."""
     v = inc.validation or {}
-    if v.get("status") in CONFIRMED_STATUSES and v.get("confirmed_net_raw") is not None:
+    if v.get("status") in CONFIRMED_STATUSES + ("CONFIRMED_SINK_CONTRACT",) and v.get("confirmed_net_raw") is not None:
         inc.gross_profit_info = dict(inc.gross_profit_info, confirmed_net_raw=v["confirmed_net_raw"],
                                      decoded_raw_profit=inc.raw_profit, usd=v.get("confirmed_usd"))
         inc.gross_profit_usd = v.get("confirmed_usd")
