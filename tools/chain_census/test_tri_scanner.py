@@ -606,6 +606,7 @@ def test_next_block_failed_too_late_and_shutdown():
     assert r1["next_block_note"] == "NEXT_BLOCK_QUOTE_FAILED" and r1["still_positive_next_block"] is None
     rpc.force = "unset"
     rpc.head = 110
+    tq.chain._head = None                                                   # force fresh fixture head after node rollback
     _, r2 = tq.quote(CYC, 110, P, "D")
     rpc.head = 131                                                             # 21 blocks later
     tq.service_pending()
@@ -967,6 +968,11 @@ def test_tri_quote_head_boundary_refresh_timeout_and_pin():
     status, row = tq.quote(T.Cycle((USDG, X, Y), (A, P, B)), 101, A, "TEST")
     assert status == T.ST_QUOTED and row["head"] >= 101
     assert cl.inner.quoter_calls() and all(int(p[1], 16) >= 101 for p in cl.inner.quoter_calls())
+    rpc_cached = TriRpc(head=101)
+    tq_cached, _, _, _ = mk_tq(rpc_cached)
+    tq_cached.head()
+    assert tq_cached.quote(T.Cycle((USDG, X, Y), (A, P, B)), 101, A, "TEST")[0] == T.ST_QUOTED
+    assert sum(m == "eth_blockNumber" for m, _ in rpc_cached.log) == 1
 
     rpc2 = TriRpc(head=100)
     bucket = O.TokenBucket(1e6, clock=ck, sleep=ck.sleep)
@@ -977,6 +983,19 @@ def test_tri_quote_head_boundary_refresh_timeout_and_pin():
     assert status == T.ST_HEAD_BEHIND and row["head"] < 101
     assert not cl2.inner.quoter_calls()
     assert not any(m == "eth_call" and p[0]["to"] == O.POOL_WETH_USDG for m, p in rpc2.log)
+
+    rpc3 = TriRpc(head=100)
+    tq3, cl3, _, ck3 = mk_tq(rpc3)
+    tq3.head()                              # cached head is below the trigger
+    class CatchUpClock(FakeClock):
+        def sleep(self, seconds):
+            super().sleep(seconds)
+            rpc3.head = 101                    # node catches up during the bounded wait
+    ck3 = CatchUpClock()
+    tq3.chain.clock, tq3.chain.sleep = ck3, ck3.sleep
+    status, row = tq3.quote(T.Cycle((USDG, X, Y), (A, P, B)), 101, A, "TEST")
+    assert status == T.ST_QUOTED and row["head"] == 101
+    assert sum(m == "eth_blockNumber" for m, _ in rpc3.log) == 3  # initial cache + lag refresh + one retry
 
 
 def test_stock_flow_cycles_span_boundary_599_vs_600():
@@ -1004,9 +1023,31 @@ def test_report_tri_pre_signal_and_assumed_fee_are_separate_from_verified_amount
     assert sec["pre_signal_state"] == {"rows": 1, "reference_net_usd": 50.0}
     assert sec["assumed_fee"]["rows"] == 2 and sec["assumed_fee"]["positive_profit_rows"] == 2
     assert sec["assumed_fee"]["flow_value_usd"] == 8.0 and sec["assumed_fee"]["top20_cycles"][0]["pools"] == list(G2)
+    assert sec["quoted"] == 1 and sec["positive_gross"] == 1 and sec["positive_net"] == 1
     assert sec["stock_flow"]["flow"]["value_sum_usd"] == 6.0
     assert sec["stock_flow"]["stock"]["value_sum_usd"] == 0
     assert "8.0" not in sec["conclusion"]
+
+
+def test_tri_head_equal_trigger_is_included_and_pre_signal_flag_propagates():
+    edge = dict(trow(G1, 100, 3.0), trigger_block=100)
+    pre = dict(trow(G2, 100, 99.0), trigger_block=101)
+    sec = R.tri_quotes_section([edge, pre], {"enumerated_eligible": 4, "quoted_total": 2, "coverage_cycles": 0.5}, None)
+    assert sec["quoted"] == 1 and sec["pre_signal_state"] == {"rows": 1, "reference_net_usd": 99.0}
+    assert "ONCHAIN_PRE_SIGNAL_ROWS" in sec["flags"]
+    assert sec["stats"]["quoted_total"] == 1 and sec["stats"]["coverage_cycles"] == pytest.approx(0.25)
+
+
+def test_tri_assumed_top20_sorted_and_no_shards_pre_signal_path():
+    rows = [dict(trow((A, P, B), 100, value), trigger_block=99, v2_fee_assumed=[True, False, False])
+            for value in (2.0, 9.0, 5.0)]
+    rows.append(dict(trow((A, P, B), 100, 100.0), trigger_block=101, v2_fee_assumed=[True, False, False]))
+    sec = R.tri_quotes_section(rows, None, None)
+    assert sec["quoted"] == 0 and sec["positive_net"] == 0
+    assert sec["pre_signal_state"] == {"rows": 1, "reference_net_usd": 100.0}
+    assert [r["net_usd"] for r in sec["assumed_fee"]["top20_cycles"]] == [9.0, 5.0, 2.0]
+    assert sec["assumed_fee"]["positive_profit_rows"] == 3
+    assert sec["breakdown"]["by_hooked_legs"] == {} and sec["breakdown"]["by_venue_combo"] == {}
 
 
 def test_assumed_fee_hook_revert_and_breakdowns_are_separate():
@@ -1034,6 +1075,13 @@ def test_assumed_and_verified_middle_tokens_exclude_repeated_base():
 def test_m18_flow_dedup_key_keeps_full_pool_versions():
     v = SF.PoolVersions({A: [(1, 0), (150, 0)], P: [(2, 0), (150, 0)], B: [(3, 0), (150, 0)]}, (0, 500))
     sf = SF.stock_flow_cycles([trow(G1, 100, 2.0), trow(G1, 200, 3.0)], v, 600)
+    assert sf["flow"]["items"] == 2 and sf["flow"]["value_sum_usd"] == 5.0
+
+
+def test_tri_flow_dedup_key_keeps_every_pool_leg():
+    other = (A, P, C)
+    v = SF.PoolVersions({A: [(1, 0)], P: [(2, 0)], B: [(3, 0)], C: [(3, 0)]}, (0, 500))
+    sf = SF.stock_flow_cycles([trow(G1, 100, 2.0), trow(other, 100, 3.0)], v, 600)
     assert sf["flow"]["items"] == 2 and sf["flow"]["value_sum_usd"] == 5.0
 
 
@@ -1109,13 +1157,15 @@ def test_report_build_report_wires_tri_files_and_renders(tmp_path):
             f.write(json.dumps({"address": pool, "topics": [COL.TOPIC_V3_SWAP], "blockNumber": hex(blk), "logIndex": "0x0", "data": "0x"}) + "\n")
     q = tmp_path / "tri_quotes.jsonl.gz"
     with gzip.open(q, "wt") as f:
-        f.write("".join(json.dumps(r) + "\n" for r in [trow(G1, 100, 4.0, still=True), trow(G1, 105, 6.0, still=False)]))
+        pre = dict(trow(G2, 105, 90.0), trigger_block=106)
+        f.write("".join(json.dumps(r) + "\n" for r in [trow(G1, 100, 4.0, still=True), trow(G1, 105, 6.0, still=False), pre]))
     (tmp_path / "tri_stats.json").write_text(json.dumps({"cycles_enumerated": 9}))
     dec = tmp_path / "decisions.jsonl"
     dec.write_text(json.dumps({"block": 1, "logIndex": 0, "applied": True, "pool": "0xa", "signals": []}) + "\n")
     rep = R.build_report(dec, None, None, {}, tri_quotes=q, shards_dir=shards, static_min_blocks=600)
     sec = rep["tri_quotes"]
-    assert sec["stats"] == {"cycles_enumerated": 9} and sec["stock_flow"]["flow"]["items"] == 1
+    assert sec["stats"] == {"cycles_enumerated": 9, "pre_signal_rows": 1} and sec["stock_flow"]["flow"]["items"] == 1
+    assert "ONCHAIN_PRE_SIGNAL_ROWS" in rep["report_flags"]
     assert sec["stock_flow"]["flow"]["value_sum_usd"] == 6.0 and sec["next_block_still_positive_share"] == 0.5
     md = R.render_md(rep)
     assert "## 三角环路（链上精确报价）" in md and "HOOK_REVERT" in md and "不得相加" in md

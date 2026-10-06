@@ -15,7 +15,7 @@ def test_report_main_renders_onchain_and_chainwide_sections(tmp_path):
     q = tmp_path / "onchain_quotes.jsonl.gz"
     tri = tmp_path / "tri_quotes.jsonl.gz"
     rows = [{"status": "QUOTED", "category": "HOOKED", "block": 5, "head": 6, "pool_cheap": POOL_C, "pool_expensive": POOL_E,
-             "direction": "d", "gross_usd": 3.0, "net_usd": 2.0, "still_positive_next_block": True},
+             "v2_fee_assumed": False, "direction": "d", "gross_usd": 3.0, "net_usd": 2.0, "still_positive_next_block": True},
             {"status": "HOOK_REVERT", "category": "HOOKED", "block": 5, "head": 6, "pool_cheap": "0xaa", "pool_expensive": "0xbb",
              "revert": {"status": "HOOK_REVERT", "hook_address": "0x" + "44" * 20, "hook_selector": "0x575e24b4",
                         "inner_reason_selector": "0x3b99b53d"}}]

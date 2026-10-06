@@ -229,8 +229,16 @@ def test_quote_forces_fresh_head_and_never_pins_before_signal():
     assert err is None
     status, row = q.quote(ctx, sig())
     assert status == O.ST_QUOTED and row["head"] >= 101
+    assert sum(m == "eth_blockNumber" for m, _ in rpc.log) == 2  # initial cache + refresh only when behind
     calls = cl.inner.quoter_calls()
     assert calls and all(int(p[1], 16) >= 101 for p in calls)
+
+    cached_rpc = FakeRpc(head=101)
+    cached_q, _, _, _ = mk_quoter(cached_rpc)
+    cached_q.head()
+    cached_ctx, err = cached_q.prepare(O.CAT_HOOKED, 101, sig())
+    assert err is None and cached_q.quote(cached_ctx, sig())[0] == O.ST_QUOTED
+    assert sum(m == "eth_blockNumber" for m, _ in cached_rpc.log) == 1
 
 
 def test_quote_head_behind_signal_times_out_without_quote_rpc():
@@ -246,6 +254,23 @@ def test_quote_head_behind_signal_times_out_without_quote_rpc():
     assert status == O.ST_HEAD_BEHIND and row["head"] < 101
     assert not cl.inner.quoter_calls()
     assert not any(m == "eth_call" and p[0]["to"] == O.POOL_WETH_USDG for m, p in rpc.log)
+
+
+def test_quote_wait_retries_until_head_catches_up():
+    rpc = FakeRpc(head=100)
+    class CatchUpClock(FakeClock):
+        def sleep(self, seconds):
+            super().sleep(seconds)
+            rpc.head = 101
+    clock = CatchUpClock()
+    bucket = O.TokenBucket(1e6, clock=clock, sleep=clock.sleep)
+    client = O.MeteredClient(rpc, bucket)
+    q = O.Quoter(client, META, BYTECODE, [30.0], 100_000, 0, 20, clock=clock,
+                 head_refresh_s=1e9, max_head_wait_s=0.1, sleep=clock.sleep)
+    q.head()
+    ctx, err = q.prepare(O.CAT_HOOKED, 101, sig())
+    assert err is None and q.quote(ctx, sig())[0] == O.ST_QUOTED
+    assert sum(m == "eth_blockNumber" for m, _ in rpc.log) == 2
 
 
 # ---------------------------------------------------------------- tokens / usd
@@ -651,7 +676,34 @@ def test_follower_glob_switches_to_newest_segment_after_draining(tmp_path):
 # ---------------------------------------------------------------- report section
 def qrow(cat, block, c, e, gross, net, nxt=None, status="QUOTED", cmp=None):
     return {"status": status, "category": cat, "block": block, "head": block, "pool_cheap": c, "pool_expensive": e,
-            "gross_usd": gross, "net_usd": net, "still_positive_next_block": nxt, "engine_compare": cmp}
+            "v2_fee_assumed": False, "gross_usd": gross, "net_usd": net, "still_positive_next_block": nxt, "engine_compare": cmp}
+
+
+def test_onchain_assumed_fee_is_isolated_and_old_missing_rows_are_explicit():
+    p = lambda i: "0x" + format(i, "040x")
+    verified = qrow("HOOKED", 100, p(1), p(2), 4.0, 3.0)
+    assumed = dict(qrow("HOOKED", 100, p(3), p(4), 20.0, 18.0), venue_cheap={"venue": "v2", "v2_fee_assumed": True})
+    legacy = qrow("HOOKED", 100, p(5), p(6), 40.0, 38.0)
+    legacy.pop("v2_fee_assumed")
+    sec = R.onchain_quotes_section([verified, assumed, legacy], None)
+    assert sec["non_control_total"]["quoted"] == 1
+    assert sec["non_control_total"]["positive_gross"] == 1
+    assert sec["assumed_fee"]["rows"] == 2 and sec["assumed_fee"]["positive_net"] == 2
+    assert sec["assumed_fee"]["flow_value_usd"] == 56.0
+    assert sec["assumed_fee"]["assumed_field_missing_rows"] == 1
+    assert "ASSUMED_FIELD_MISSING" in sec["conclusion"]
+    assert sec["by_category"]["HOOKED"]["assumed_fee"]["rows"] == 2
+
+
+def test_onchain_coverage_excludes_pre_signal_and_counts_it_separately():
+    p = lambda i: "0x" + format(i, "040x")
+    valid = qrow("HOOKED", 10, p(1), p(2), 2.0, 1.0)
+    pre = dict(qrow("HOOKED", 11, p(3), p(4), 90.0, 80.0), head=10)
+    sec = R.onchain_quotes_section([valid, pre], {"by_category": {"HOOKED": {"unique_eligible": 4, "coverage": 0.5}}})
+    assert sec["by_category"]["HOOKED"]["quoted"] == 1
+    assert sec["by_category"]["HOOKED"]["coverage"] == 0.25
+    assert sec["by_category"]["HOOKED"]["pre_signal_rows"] == 1
+    assert sec["pre_signal_state"] == {"rows": 1, "reference_net_usd": 80.0}
 
 
 def test_onchain_report_section_counts_clusters_and_next_block():
@@ -1207,7 +1259,7 @@ def lg(addr, topic, block, li, pool_id=None):
 
 def sq(c, e, head, net, cat="HOOKED", direction="d", status="QUOTED"):
     return {"status": status, "category": cat, "pool_cheap": c, "pool_expensive": e, "head": head, "block": head - 1,
-            "net_usd": net, "gross_usd": net + 1, "direction": direction, "still_positive_next_block": True}
+            "v2_fee_assumed": False, "net_usd": net, "gross_usd": net + 1, "direction": direction, "still_positive_next_block": True}
 
 
 def A(i):
