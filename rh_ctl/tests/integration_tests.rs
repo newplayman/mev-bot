@@ -304,7 +304,7 @@ fn test_fail_closed_lease_expiry() {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 6_000_000_000,
-        lease_id: "lease-exp".to_string(),
+        lease_id: Some("lease-exp".to_string()),
         lease_ttl_refreshed: false,
     };
     gate.process_heartbeat(&hb);
@@ -357,7 +357,7 @@ fn test_fail_closed_heartbeat_timeout_at_3001ms() {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 6_000_000_000,
-        lease_id: "lease-hb".to_string(),
+        lease_id: Some("lease-hb".to_string()),
         lease_ttl_refreshed: false,
     };
     gate.process_heartbeat(&hb);
@@ -413,7 +413,7 @@ fn test_fail_closed_kill_file_appears() {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 6_000_000_000,
-        lease_id: "lease-kf".to_string(),
+        lease_id: Some("lease-kf".to_string()),
         lease_ttl_refreshed: false,
     });
 
@@ -518,7 +518,7 @@ fn test_fail_closed_nonce_mismatch() {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 6_000_000_000,
-        lease_id: "lease-nonce".to_string(),
+        lease_id: Some("lease-nonce".to_string()),
         lease_ttl_refreshed: false,
     });
 
@@ -576,7 +576,7 @@ fn test_fail_closed_stale_quote() {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 6_000_000_000,
-        lease_id: "lease-stale".to_string(),
+        lease_id: Some("lease-stale".to_string()),
         lease_ttl_refreshed: false,
     });
 
@@ -633,7 +633,7 @@ fn test_fail_closed_spend_insufficient() {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 1_000_000_000,
-        lease_id: "lease-spend".to_string(),
+        lease_id: Some("lease-spend".to_string()),
         lease_ttl_refreshed: false,
     });
 
@@ -808,7 +808,7 @@ fn test_tracker_30s_timeout_expired_unknown() {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 6_000_000_000,
-        lease_id: "lease-to".to_string(),
+        lease_id: Some("lease-to".to_string()),
         lease_ttl_refreshed: false,
     });
 
@@ -884,7 +884,7 @@ fn test_gate_latency_micro_benchmark() {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 100_000_000_000_000_000,
-        lease_id: "lease-bench".to_string(),
+        lease_id: Some("lease-bench".to_string()),
         lease_ttl_refreshed: false,
     });
 
@@ -1127,7 +1127,7 @@ fn test_m2_forged_now_unix_drift_refused() {
         ts_ms: 100_000,
         governor_ok: true,
         daily_remaining_wei: 6_000_000_000,
-        lease_id: "lease-m2-now".to_string(),
+        lease_id: Some("lease-m2-now".to_string()),
         lease_ttl_refreshed: false,
     });
 
@@ -1213,7 +1213,7 @@ fn test_m2_forged_head_block_mismatch_and_monotonicity_refused() {
         ts_ms: 100_000,
         governor_ok: true,
         daily_remaining_wei: 6_000_000_000,
-        lease_id: "lease-m2-head".to_string(),
+        lease_id: Some("lease-m2-head".to_string()),
         lease_ttl_refreshed: false,
     });
 
@@ -1276,7 +1276,7 @@ fn test_m5_refuse_order_stops_before_commit_and_zero_state_pollution() {
         ts_ms: 100_000,
         governor_ok: true,
         daily_remaining_wei: 6_000_000_000,
-        lease_id: "lease-m5".to_string(),
+        lease_id: Some("lease-m5".to_string()),
         lease_ttl_refreshed: false,
     });
 
@@ -1703,4 +1703,117 @@ fn test_m4_open_orders_cached_no_rescan_without_state_change() {
         journal.open_orders_cached().is_err(),
         "after a state change the rescan must run and surface the corruption as Err, not an empty list"
     );
+}
+
+// ---------------------------------------------------------------------------
+// F2: no-lease heartbeat (lease_id null / missing) must be parsed, not dropped.
+// ---------------------------------------------------------------------------
+
+fn hb_line(lease_field: &str) -> String {
+    format!(
+        "{{\"type\":\"heartbeat\",\"seq\":5,\"ts_ms\":1000,\"governor_ok\":true,\"daily_remaining_wei\":\"7\",{}\"lease_ttl_refreshed\":false}}",
+        lease_field
+    )
+}
+
+#[test]
+fn test_f2_heartbeat_lease_id_null_parses_as_no_lease() {
+    let parsed = parse_inbound_line(&hb_line("\"lease_id\":null,")).expect("must not be a parse error");
+    match parsed {
+        Some(InboundMessage::Heartbeat(hb)) => {
+            assert_eq!(hb.lease_id, None);
+            assert!(hb.governor_ok);
+        }
+        other => panic!("expected Heartbeat, got {:?}", other),
+    }
+}
+
+#[test]
+fn test_f2_heartbeat_lease_id_missing_parses_as_no_lease() {
+    let parsed = parse_inbound_line(&hb_line("")).expect("must not be a parse error");
+    match parsed {
+        Some(InboundMessage::Heartbeat(hb)) => assert_eq!(hb.lease_id, None),
+        other => panic!("expected Heartbeat, got {:?}", other),
+    }
+}
+
+#[test]
+fn test_f2_heartbeat_lease_id_string_and_wrong_type() {
+    match parse_inbound_line(&hb_line("\"lease_id\":\"L9\",")).unwrap() {
+        Some(InboundMessage::Heartbeat(hb)) => assert_eq!(hb.lease_id.as_deref(), Some("L9")),
+        other => panic!("expected Heartbeat, got {:?}", other),
+    }
+    // A present, non-string, non-null lease_id is still malformed (rejected, not silently accepted).
+    assert!(parse_inbound_line(&hb_line("\"lease_id\":5,")).is_err());
+}
+
+/// --halt-on-heartbeat-timeout (stop-path watcher) polls Gate::is_heartbeat_timed_out():
+/// no-lease heartbeats keep the clock fresh (never trips) and tripping resumes when they stop.
+#[test]
+fn test_f2_no_lease_heartbeats_keep_timeout_from_tripping_and_stop_trips_it() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(1_000));
+    let (gate, server) = setup_system(&env, clock.clone(), 100);
+
+    let mut trips_while_beating = 0u32;
+    for _ in 0..12 {
+        // each beat comes from the wire parser: lease_id null
+        match parse_inbound_line(&hb_line("\"lease_id\":null,")).unwrap() {
+            Some(InboundMessage::Heartbeat(hb)) => gate.process_heartbeat(&hb),
+            other => panic!("expected Heartbeat, got {:?}", other),
+        }
+        clock.advance_ms(1_000);
+        if gate.is_heartbeat_timed_out() {
+            trips_while_beating += 1;
+        }
+    }
+    assert_eq!(trips_while_beating, 0, "no-lease heartbeats must keep the heartbeat clock fresh");
+
+    // heartbeats stop: 2.9 s later still fine (1.0 s already elapsed since last beat), then trips past 3.0 s
+    clock.advance_ms(1_900);
+    assert!(!gate.is_heartbeat_timed_out(), "2.9 s since last beat must not trip");
+    clock.advance_ms(200);
+    assert!(gate.is_heartbeat_timed_out(), "3.1 s since last beat must trip");
+    server.shutdown();
+}
+
+/// A no-lease heartbeat must not refresh the TTL of the active lease (associates no lease).
+#[test]
+fn test_f2_no_lease_heartbeat_does_not_refresh_lease_ttl() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(1_000));
+    let (gate, server) = setup_system(&env, clock.clone(), 100);
+    let grant = GrantLease {
+        seq: 1,
+        ts_ms: 1000,
+        lease_id: "lease-f2".to_string(),
+        max_orders: 3,
+        max_spend_wei: 6_000_000_000,
+        max_gas_wei_per_order: 2_000_000_000,
+        ttl_s: 10,
+        nonce_expected: 100,
+    };
+    gate.grant_lease(&grant).unwrap();
+    let expiry_before = gate.current_lease_expiry_ns();
+    clock.advance_ms(2_000);
+    gate.process_heartbeat(&Heartbeat {
+        seq: 2,
+        ts_ms: 1000,
+        governor_ok: true,
+        daily_remaining_wei: 1,
+        lease_id: None,
+        lease_ttl_refreshed: true,
+    });
+    assert_eq!(gate.current_lease_expiry_ns(), expiry_before, "no-lease beat must not extend TTL");
+    // control: a matching beat does extend it
+    gate.process_heartbeat(&Heartbeat {
+        seq: 3,
+        ts_ms: 1000,
+        governor_ok: true,
+        daily_remaining_wei: 1,
+        lease_id: Some("lease-f2".to_string()),
+        lease_ttl_refreshed: true,
+    });
+    assert!(gate.current_lease_expiry_ns() > expiry_before, "matching beat must extend TTL");
+    server.shutdown();
 }

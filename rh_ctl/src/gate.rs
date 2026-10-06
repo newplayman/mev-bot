@@ -51,6 +51,85 @@ impl LeaseSnapshot {
     }
 }
 
+/// Maximum lease_id length in bytes that the lease slot can hold without truncation.
+pub const MAX_LEASE_ID_BYTES: usize = 64;
+
+/// Number of u64 words a [`LeaseSnapshot`] packs into.
+pub const LEASE_WORDS: usize = 16;
+
+impl LeaseSnapshot {
+    /// Packs into plain integer words (no padding / no invalid bit patterns possible).
+    /// w0: bit0 = active, bits 8..16 = lease_id_len, bits 32..64 = orders_left;
+    /// w1..=8: lease_id bytes (LE); w9/w10 spend_left (lo/hi); w11/w12 max_gas (lo/hi);
+    /// w13 ttl_s; w14 expiry_monotonic_ns; w15 nonce_expected.
+    pub fn to_words(&self) -> [u64; LEASE_WORDS] {
+        let mut w = [0u64; LEASE_WORDS];
+        w[0] = (self.active as u64)
+            | ((self.lease_id_len.min(64) as u64) << 8)
+            | ((self.orders_left as u64) << 32);
+        for i in 0..8 {
+            let mut b = [0u8; 8];
+            b.copy_from_slice(&self.lease_id_bytes[i * 8..i * 8 + 8]);
+            w[1 + i] = u64::from_le_bytes(b);
+        }
+        w[9] = self.spend_left_wei as u64;
+        w[10] = (self.spend_left_wei >> 64) as u64;
+        w[11] = self.max_gas_wei_per_order as u64;
+        w[12] = (self.max_gas_wei_per_order >> 64) as u64;
+        w[13] = self.ttl_s;
+        w[14] = self.expiry_monotonic_ns;
+        w[15] = self.nonce_expected;
+        w
+    }
+
+    pub fn from_words(w: &[u64; LEASE_WORDS]) -> Self {
+        let mut id = [0u8; 64];
+        for i in 0..8 {
+            id[i * 8..i * 8 + 8].copy_from_slice(&w[1 + i].to_le_bytes());
+        }
+        Self {
+            active: w[0] & 1 != 0,
+            lease_id_bytes: id,
+            lease_id_len: (((w[0] >> 8) & 0xff) as usize).min(64),
+            orders_left: (w[0] >> 32) as u32,
+            spend_left_wei: (w[9] as u128) | ((w[10] as u128) << 64),
+            max_gas_wei_per_order: (w[11] as u128) | ((w[12] as u128) << 64),
+            ttl_s: w[13],
+            expiry_monotonic_ns: w[14],
+            nonce_expected: w[15],
+        }
+    }
+}
+
+/// Typed view of the lease over the word-wise atomic [`SeqLock`].
+pub struct LeaseCell(SeqLock<LEASE_WORDS>);
+
+impl LeaseCell {
+    pub fn new(l: LeaseSnapshot) -> Self {
+        Self(SeqLock::new(l.to_words()))
+    }
+
+    #[inline(always)]
+    pub fn read(&self) -> LeaseSnapshot {
+        LeaseSnapshot::from_words(&self.0.read())
+    }
+
+    pub fn write(&self, l: LeaseSnapshot) {
+        self.0.write(l.to_words());
+    }
+
+    /// Atomic read-modify-write; `f` may return a value (e.g. a refusal decision) and may leave the
+    /// snapshot unchanged. A panic in `f` publishes nothing and does not wedge the lease.
+    pub fn modify<R>(&self, f: impl FnOnce(&mut LeaseSnapshot) -> R) -> R {
+        self.0.modify(|words| {
+            let mut snap = LeaseSnapshot::from_words(words);
+            let r = f(&mut snap);
+            *words = snap.to_words();
+            r
+        })
+    }
+}
+
 /// Parameters for checking an order on the hot path.
 #[derive(Debug, Clone)]
 pub struct CheckOrder {
@@ -143,11 +222,12 @@ pub struct GateConfig {
 pub struct Gate {
     clock: DynClock,
     block_clock: Option<crate::clock::DynBlockClock>,
+    nonce_snapshot: std::sync::RwLock<Option<Arc<crate::nonce::AtomicNonceSnapshot>>>,
     last_seen_head: AtomicU64,
     config: GateConfig,
     state_flock: StateFlock,
     kill_checker: KillFileChecker,
-    lease: SeqLock<LeaseSnapshot>,
+    lease: LeaseCell,
 
     halted: AtomicBool,
     halt_reason: Mutex<Option<String>>,
@@ -160,6 +240,10 @@ pub struct Gate {
     in_flight: AtomicBool,
     outcome_ack_pending: AtomicBool,
     last_sent_order_id: Mutex<Option<String>>,
+    /// Monotonic ns of the last successful commit_sent (0 = none yet). Used by the pre-send nonce check
+    /// to tell "chain is behind our local nonce" (halt) from "the poller snapshot predates our own last
+    /// send and cannot reflect it yet" (transient refusal).
+    last_commit_monotonic_ns: AtomicU64,
     local_nonce: AtomicU64,
     reconciled_open_orders: Mutex<Option<Vec<OrderSent>>>,
 
@@ -187,11 +271,12 @@ impl Gate {
         Self {
             clock,
             block_clock: None,
+            nonce_snapshot: std::sync::RwLock::new(None),
             last_seen_head: AtomicU64::new(0),
             config,
             state_flock,
             kill_checker,
-            lease: SeqLock::new(LeaseSnapshot::default()),
+            lease: LeaseCell::new(LeaseSnapshot::default()),
             halted: AtomicBool::new(false),
             halt_reason: Mutex::new(None),
             governor_ok: AtomicBool::new(false),
@@ -201,6 +286,7 @@ impl Gate {
             in_flight: AtomicBool::new(false),
             outcome_ack_pending: AtomicBool::new(false),
             last_sent_order_id: Mutex::new(None),
+            last_commit_monotonic_ns: AtomicU64::new(0),
             local_nonce: AtomicU64::new(initial_nonce),
             reconciled_open_orders: Mutex::new(None),
             seq_counter: AtomicU64::new(1),
@@ -215,6 +301,15 @@ impl Gate {
     pub fn with_block_clock(mut self, block_clock: crate::clock::DynBlockClock) -> Self {
         self.block_clock = Some(block_clock);
         self
+    }
+
+    pub fn with_nonce_snapshot(self, snapshot: Arc<crate::nonce::AtomicNonceSnapshot>) -> Self {
+        *self.nonce_snapshot.write().unwrap() = Some(snapshot);
+        self
+    }
+
+    pub fn set_nonce_snapshot(&self, snapshot: Arc<crate::nonce::AtomicNonceSnapshot>) {
+        *self.nonce_snapshot.write().unwrap() = Some(snapshot);
     }
 
     pub fn set_outbound_sender(&self, tx: Sender<OutboundMessage>) {
@@ -328,6 +423,14 @@ impl Gate {
 
     pub fn current_lease_id(&self) -> String {
         self.lease.read().lease_id_str().to_string()
+    }
+
+    pub fn lease_is_active(&self) -> bool {
+        self.lease.read().active
+    }
+
+    pub fn current_lease_expiry_ns(&self) -> u64 {
+        self.lease.read().expiry_monotonic_ns
     }
 
     pub fn current_lease_nonce_expected(&self) -> u64 {
@@ -558,6 +661,34 @@ impl Gate {
             return Err(self.record_refusal(order, RefusalReason::NonceMismatch));
         }
 
+        // 10b. Pre-send nonce check against background poller snapshot (zero RPC on hot path)
+        let poller_opt = self.nonce_snapshot.read().unwrap().clone();
+        if let Some(ref poller) = poller_opt {
+            let snap = poller.read();
+            if !poller.is_alive() || now_ns.saturating_sub(snap.monotonic_ns) > 2_000_000_000 {
+                self.in_flight.store(false, Ordering::Release);
+                return Err(self.record_refusal(order, RefusalReason::NoncePollerStale));
+            }
+            if order.nonce < snap.pending_count {
+                self.in_flight.store(false, Ordering::Release);
+                self.halt("NONCE_MISMATCH_PRESEND");
+                return Err(self.record_refusal(order, RefusalReason::NonceMismatchPreSend));
+            }
+            if order.nonce > snap.pending_count {
+                self.in_flight.store(false, Ordering::Release);
+                // R2 refinement: a snapshot whose observation began at/before our own last send cannot yet
+                // show that send in the pending count, so "local ahead of chain" is not evidence of an
+                // anomaly. Refuse (fail-closed) WITHOUT halting; the next poll resolves it. Only a
+                // snapshot observed AFTER our last send that is still behind our local nonce halts.
+                let last_send = self.last_commit_monotonic_ns.load(Ordering::Acquire);
+                if last_send != 0 && snap.monotonic_ns <= last_send {
+                    return Err(self.record_refusal(order, RefusalReason::NoncePollerStale));
+                }
+                self.halt("NONCE_AHEAD_OF_CHAIN");
+                return Err(self.record_refusal(order, RefusalReason::NonceAheadOfChain));
+            }
+        }
+
         // 11. Check journal remaining capacity (§D3: fail-closed, hot path never grows file)
         if self.journal.is_full() {
             self.in_flight.store(false, Ordering::Release);
@@ -619,28 +750,60 @@ impl Gate {
             classification: None,
         };
 
-        // 1. Presend journal durable append (fdatasync) BEFORE send can proceed
-        // M2: any failure (incl. fdatasync) returns BEFORE lease debit / nonce advance / tracker /
-        // funds ring / order_sent push. An I/O failure means durability can no longer be trusted
-        // (fsync errors may be reported only once), so the gate latches halted (fail-closed).
-        let journal_seq = match self.journal.append_intent_with_raw(&order_sent, raw_tx_len, raw_tx_keccak) {
-            Ok(js) => js,
-            Err(e) => {
-                if matches!(e, CtlError::Io(_)) {
-                    self.halt(&format!("JOURNAL_SYNC_FAILED: {}", e));
+        // 1+2. Presend journal durable append (fdatasync) BEFORE send can proceed, and the lease debit,
+        // under ONE lease write lock together with the final `active && governor_ok` re-check
+        // (P4d review item 1: a revoke / governor_ok=false racing with reserve must not let the
+        // order through; the revoke takes the same lock, so it is ordered strictly before or after
+        // this whole decision). The writer lock does not block readers (SeqLock publishes only at
+        // the end), so hot-path reads and the heartbeat clock are unaffected during fdatasync.
+        // M2: any journal failure leaves the lease untouched (nothing is debited) and returns
+        // BEFORE nonce advance / tracker / funds ring / order_sent push. An I/O failure means
+        // durability can no longer be trusted (fsync errors may be reported only once), so the gate
+        // latches halted (fail-closed).
+        enum CommitStep {
+            Revoked(RefusalReason),
+            Journal(CtlError),
+            Done(u64),
+        }
+        let worst_case = permit.order.worst_case_wei;
+        let step = self.lease.modify(|l| {
+            if !l.active {
+                return CommitStep::Revoked(RefusalReason::NoValidLease);
+            }
+            if !self.governor_ok.load(Ordering::Acquire) {
+                return CommitStep::Revoked(RefusalReason::GovernorNotOk);
+            }
+            if l.lease_id_bytes[..l.lease_id_len] != permit.lease_id_bytes[..permit.lease_id_len] {
+                // the lease the permit was reserved under has been replaced
+                return CommitStep::Revoked(RefusalReason::NoValidLease);
+            }
+            match self.journal.append_intent_with_raw(&order_sent, raw_tx_len, raw_tx_keccak) {
+                Err(e) => CommitStep::Journal(e),
+                Ok(js) => {
+                    l.orders_left = l.orders_left.saturating_sub(1);
+                    l.spend_left_wei = l.spend_left_wei.saturating_sub(worst_case);
+                    l.nonce_expected = l.nonce_expected.saturating_add(1);
+                    CommitStep::Done(js)
                 }
+            }
+        });
+        let journal_seq = match step {
+            CommitStep::Done(js) => js,
+            CommitStep::Revoked(reason) => {
+                // No intent was written, nothing debited, in_flight is released when the permit drops.
+                let refusal = self.record_refusal(permit.order, reason);
+                return Err(CtlError::CommitRefused(refusal.reason));
+            }
+            CommitStep::Journal(e) => {
+                // P4d review item 2: ANY journal write failure (Io, full, corrupt, ...) halts; the
+                // caller must never move on to the next order (a failed fdatasync cannot be retried).
+                self.halt(&format!("JOURNAL_WRITE_FAILED: {}", e));
                 return Err(e);
             }
         };
         order_sent.journal_seq = journal_seq;
-
-        // 2. Debit lease locally
-        let worst_case = permit.order.worst_case_wei;
-        self.lease.modify(|l| {
-            l.orders_left = l.orders_left.saturating_sub(1);
-            l.spend_left_wei = l.spend_left_wei.saturating_sub(worst_case);
-            l.nonce_expected = l.nonce_expected.saturating_add(1);
-        });
+        self.last_commit_monotonic_ns
+            .store(self.clock.monotonic_now_ns().max(1), Ordering::Release);
 
         // 3. Set outcome ack pending gate and advance nonce
         self.outcome_ack_pending.store(true, Ordering::Release);
@@ -690,7 +853,11 @@ impl Gate {
             return Err(CtlError::ProtocolViolation("Cannot abort a committed permit".to_string()));
         }
 
-        self.journal.append_aborted(&permit.order.order_id, reason)?;
+        if let Err(e) = self.journal.append_aborted(&permit.order.order_id, reason) {
+            // P4d review item 2: an aborted-record write failure is a journal write failure too.
+            self.halt(&format!("JOURNAL_WRITE_FAILED: {}", e));
+            return Err(e);
+        }
         self.in_flight.store(false, Ordering::Release);
 
         let ts_ms = self.clock.wall_now_ms();
@@ -814,7 +981,7 @@ impl Gate {
                 .journal
                 .append_outcome(order_id, result.as_str(), gas_spent_wei)
             {
-                self.halt(&format!("JOURNAL_OUTCOME_FAILED: {}", e));
+                self.halt(&format!("JOURNAL_WRITE_FAILED: {}", e));
                 return Err(e);
             }
 
@@ -862,7 +1029,7 @@ impl Gate {
                 OutcomeResult::ExpiredUnknown.as_str(),
                 settlement.gas_spent_wei,
             ) {
-                self.halt(&format!("JOURNAL_OUTCOME_FAILED: {}", e));
+                self.halt(&format!("JOURNAL_WRITE_FAILED: {}", e));
                 return Err(e);
             }
             self.in_flight.store(false, Ordering::Release);
@@ -891,6 +1058,36 @@ impl Gate {
     // ========================================================================
 
     pub fn grant_lease(&self, grant: &GrantLease) -> Result<LeaseAck, CtlError> {
+        // R2: a halted gate (startup reconciliation inconsistency, NONCE_AHEAD_OF_CHAIN, any halt) never
+        // grants a lease; it waits for a human. Reconciliation always runs before the control plane
+        // accepts a bridge, so a lease can only ever follow a clean reconciliation.
+        if self.halted.load(Ordering::Acquire) {
+            let reason = self.halt_reason().unwrap_or_else(|| "HALTED".to_string());
+            let ts_ms = self.clock.wall_now_ms();
+            self.events.log(
+                ts_ms,
+                "lease_grant_refused",
+                &serde_json::json!({ "lease_id": grant.lease_id, "reason": format!("gate halted: {}", reason) }),
+            );
+            return Err(CtlError::AlreadyHalted(reason));
+        }
+        // 11b: the lease slot holds at most 64 bytes of lease_id. A longer id used to be silently
+        // truncated, so revoke / heartbeat (which carry the full id) could never match it.
+        // Refuse the grant with a distinct reason; no lease state changes.
+        if grant.lease_id.len() > MAX_LEASE_ID_BYTES {
+            let reason = format!(
+                "LEASE_ID_TOO_LONG: lease_id is {} bytes (max {})",
+                grant.lease_id.len(),
+                MAX_LEASE_ID_BYTES
+            );
+            let ts_ms = self.clock.wall_now_ms();
+            self.events.log(
+                ts_ms,
+                "lease_grant_refused",
+                &serde_json::json!({ "lease_id": grant.lease_id, "reason": reason }),
+            );
+            return Err(CtlError::LeaseRefused(reason));
+        }
         // Absolute spend cap (P4e-3 item 3). Python (8eef5af live_submitter.py:420-421):
         //   `if type(m) is not int or not (0 < m <= ABSOLUTE_MAX_SPEND_WEI):` -> SendRefused.
         // A refused grant changes no lease state.
@@ -1008,9 +1205,10 @@ impl Gate {
         if !hb.governor_ok {
             // governor_ok = false treated as revoke per spec
             self.lease.modify(|l| l.active = false);
-        } else if hb.lease_ttl_refreshed {
+        } else if hb.lease_ttl_refreshed && hb.lease_id.is_some() {
+            let hb_lease = hb.lease_id.as_deref().unwrap_or("");
             self.lease.modify(|l| {
-                if l.active && l.lease_id_str() == hb.lease_id {
+                if l.active && l.lease_id_str() == hb_lease {
                     l.expiry_monotonic_ns =
                         now_ns.saturating_add(l.ttl_s.saturating_mul(1_000_000_000));
                 }
@@ -1018,7 +1216,7 @@ impl Gate {
         }
 
         let ts_ms = self.clock.wall_now_ms();
-        self.events.log(ts_ms, "heartbeat", &hb.lease_id);
+        self.events.log(ts_ms, "heartbeat", &hb.lease_id.as_deref().unwrap_or("-"));
     }
 
     pub fn process_outcome_ack(&self, ack: &OutcomeAck) {

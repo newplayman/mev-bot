@@ -243,6 +243,18 @@ def bridge_events(bdir):
     return read_jsonl(bdir / "out" / "bridge_events.jsonl")
 
 
+# P4d review: the bridge child gets a MINIMAL environment (allowlist), not the parent's whole environ,
+# so no unrelated secret/API variable of the operator shell can leak into it.
+BRIDGE_ENV_ALLOW = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "TZ")
+
+
+def bridge_env():
+    benv = {k: os.environ[k] for k in BRIDGE_ENV_ALLOW if k in os.environ}
+    benv["LIVE_TRADING"] = "true"
+    benv["PYTHONPATH"] = BRIDGE_TREE
+    return benv
+
+
 def probe_open_orders(state, work):
     """Restart the harness on the SAME state dir (no orders) and read hello.open_orders."""
     sock = work / "probe_ctl.sock"
@@ -292,8 +304,7 @@ def run_scenario(name, sc):
 
     bridge_kill_file = bdir / "BRIDGE_STOP"
     gov_kill = bridge_kill_file if sc["action"] == "touch_bridge_stop" else (state / "LIVE_STOP")
-    benv = dict(os.environ); benv["LIVE_TRADING"] = "true"
-    benv["PYTHONPATH"] = BRIDGE_TREE
+    benv = bridge_env()
     bargs = [sys.executable, "-m", "tools.live.hotpath_bridge", "--ctl-sock", str(sock), "--state-dir", str(bdir),
              "--out-dir", str(bdir / "out"), "--read-rpc-url", f"http://127.0.0.1:{port}", "--accept-mock-live",
              "--grant-leases", "--stage", "canary", "--executor-address", EXEC_ADDR,

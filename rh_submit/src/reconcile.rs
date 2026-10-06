@@ -242,7 +242,9 @@ pub fn reconcile_startup<R: ReadRpcClient>(
             }
         }
 
-        // Check 3: chain nonce < journal max nonce + 1 with no receipt
+        // Check 3: chain nonce < journal max nonce + 1 with no receipt.
+        // R2: when local next-nonce is strictly above the chain pending count the cause is
+        // NONCE_AHEAD_OF_CHAIN (intent committed but never broadcast / any other anomaly).
         if inconsistency.is_none() && any_unmined {
             let unmined_order = open_orders
                 .iter()
@@ -251,9 +253,22 @@ pub fn reconcile_startup<R: ReadRpcClient>(
                         && o.classification.as_deref() != Some("mined-revert")
                 })
                 .unwrap();
+            let prefix = if expected_next_nonce > pending_nonce {
+                "NONCE_AHEAD_OF_CHAIN: "
+            } else {
+                ""
+            };
             inconsistency = Some(format!(
-                "chain nonce (latest={}, pending={}) < journal max nonce + 1 ({}) with no receipt for order '{}' (tx_hash={})",
-                latest_nonce, pending_nonce, expected_next_nonce, unmined_order.order_id, unmined_order.tx_hash
+                "{}chain nonce (latest={}, pending={}) < journal max nonce + 1 ({}) with no receipt for order '{}' (tx_hash={})",
+                prefix, latest_nonce, pending_nonce, expected_next_nonce, unmined_order.order_id, unmined_order.tx_hash
+            ));
+        }
+
+        // Check 4: R2 local nonce AHEAD of chain pending count
+        if inconsistency.is_none() && expected_next_nonce > pending_nonce {
+            inconsistency = Some(format!(
+                "NONCE_AHEAD_OF_CHAIN: local next-nonce {} > on-chain pending count {}",
+                expected_next_nonce, pending_nonce
             ));
         }
 
@@ -273,6 +288,83 @@ pub fn reconcile_startup<R: ReadRpcClient>(
         open_orders,
         inconsistency,
     })
+}
+
+pub const NONCE_CHECK_WINDOW_S: f64 = 3.0;
+pub const NONCE_CHECK_POLL_S: f64 = 0.3;
+
+/// Post-receipt nonce verification equivalent to live_runner.py:3617 `_verify_local_nonce`.
+/// Executed off the hot path (aux thread):
+/// - on-chain count == local_nonce -> Ok
+/// - on-chain count > local_nonce -> halt AT ONCE (somebody else used nonce of this EOA)
+/// - on-chain count < local_nonce or RPC error -> re-read every 0.3s up to 3.0s window:
+///   equal at any point -> Ok
+///   still behind or failing after 3.0s -> halt.
+pub fn verify_local_nonce(
+    address: &str,
+    local_nonce: u64,
+    order_id: &str,
+    rpc: &dyn ReadRpcClient,
+    clock: &dyn rh_ctl::Clock,
+) -> Result<(), String> {
+    verify_local_nonce_ext(
+        address,
+        local_nonce,
+        order_id,
+        rpc,
+        clock,
+        std::time::Duration::from_secs_f64(NONCE_CHECK_WINDOW_S),
+        std::time::Duration::from_secs_f64(NONCE_CHECK_POLL_S),
+    )
+}
+
+/// Parameterized version of verify_local_nonce allowing test-configured poll and window timeouts.
+pub fn verify_local_nonce_ext(
+    address: &str,
+    local_nonce: u64,
+    order_id: &str,
+    rpc: &dyn ReadRpcClient,
+    clock: &dyn rh_ctl::Clock,
+    window: std::time::Duration,
+    poll_interval: std::time::Duration,
+) -> Result<(), String> {
+    let deadline_ns = clock.monotonic_now_ns().saturating_add(window.as_nanos() as u64);
+    let mut last_reason;
+
+    loop {
+        match rpc.get_transaction_count(address, BlockTag::Latest) {
+            Ok(onchain) => {
+                if onchain == local_nonce {
+                    return Ok(());
+                }
+                if onchain > local_nonce {
+                    return Err(format!(
+                        "nonce_mismatch: on-chain {} > local {} (a tx of this EOA we did not send) for order {}",
+                        onchain, local_nonce, order_id
+                    ));
+                }
+                last_reason = format!(
+                    "nonce_mismatch: on-chain {} < local {} (still behind after {:.1} s) for order {}",
+                    onchain, local_nonce, window.as_secs_f64(), order_id
+                );
+            }
+            Err(e) => {
+                last_reason = format!(
+                    "nonce_check_failed: RPC error: {} (still failing after {:.1} s) for order {}",
+                    e, window.as_secs_f64(), order_id
+                );
+            }
+        }
+
+        let now_ns = clock.monotonic_now_ns();
+        if now_ns >= deadline_ns {
+            return Err(last_reason);
+        }
+
+        let remaining_ns = deadline_ns - now_ns;
+        let sleep_duration = poll_interval.min(std::time::Duration::from_nanos(remaining_ns));
+        std::thread::sleep(sleep_duration);
+    }
 }
 
 #[cfg(test)]
@@ -441,5 +533,113 @@ mod tests {
         assert_eq!(recon.local_nonce, 11);
         assert!(recon.inconsistency.is_some());
         assert!(recon.inconsistency.unwrap().contains("passed intent nonce 10 for order 'o1' (tx_hash 0x111) with no receipt = external sender consumed nonce"));
+    }
+
+    #[test]
+    fn test_verify_local_nonce_equal_ok() {
+        let clock = rh_ctl::clock::SystemClock::new();
+        let rpc = InMemoryRpcClient::new(5, 5);
+        let res = verify_local_nonce("0xabcd", 5, "o1", &rpc, &clock);
+        assert!(res.is_ok(), "onchain == local_nonce must be Ok");
+    }
+
+    #[test]
+    fn test_verify_local_nonce_onchain_greater_halts_at_once() {
+        let clock = rh_ctl::clock::SystemClock::new();
+        let rpc = InMemoryRpcClient::new(6, 6);
+        let t0 = std::time::Instant::now();
+        let res = verify_local_nonce("0xabcd", 5, "o1", &rpc, &clock);
+        assert!(res.is_err(), "onchain > local must fail immediately");
+        let err = res.unwrap_err();
+        assert!(err.contains("on-chain 6 > local 5"), "err must describe mismatch: {}", err);
+        assert!(t0.elapsed().as_millis() < 100, "must halt AT ONCE without waiting for window timeout");
+    }
+
+    #[test]
+    fn test_verify_local_nonce_onchain_lower_recovers_within_window() {
+        let clock = rh_ctl::clock::SystemClock::new();
+        let rpc = Arc::new(InMemoryRpcClient::new(4, 5));
+        let rpc_clone = rpc.clone();
+
+        // Background thread simulates the block/receipt becoming visible after 40ms
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(40));
+            rpc_clone.latest_nonce.store(5, Ordering::Relaxed);
+        });
+
+        let res = verify_local_nonce_ext(
+            "0xabcd",
+            5,
+            "o1",
+            rpc.as_ref(),
+            &clock,
+            std::time::Duration::from_millis(300),
+            std::time::Duration::from_millis(20),
+        );
+        assert!(res.is_ok(), "recovering within window must succeed: {:?}", res);
+    }
+
+    #[test]
+    fn test_verify_local_nonce_onchain_lower_times_out_halts() {
+        let clock = rh_ctl::clock::SystemClock::new();
+        let rpc = InMemoryRpcClient::new(4, 4);
+
+        let res = verify_local_nonce_ext(
+            "0xabcd",
+            5,
+            "o1",
+            &rpc,
+            &clock,
+            std::time::Duration::from_millis(60),
+            std::time::Duration::from_millis(15),
+        );
+        assert!(res.is_err(), "still behind after window must fail");
+        let err = res.unwrap_err();
+        assert!(err.contains("still behind"), "err: {}", err);
+    }
+
+    #[test]
+    fn test_verify_local_nonce_rpc_error_recovers_within_window() {
+        let clock = rh_ctl::clock::SystemClock::new();
+        let rpc = Arc::new(InMemoryRpcClient::new(5, 5));
+        rpc.fail_calls.store(true, Ordering::Relaxed);
+        let rpc_clone = rpc.clone();
+
+        // Background thread clears the failure after 40ms
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(40));
+            rpc_clone.fail_calls.store(false, Ordering::Relaxed);
+        });
+
+        let res = verify_local_nonce_ext(
+            "0xabcd",
+            5,
+            "o1",
+            rpc.as_ref(),
+            &clock,
+            std::time::Duration::from_millis(300),
+            std::time::Duration::from_millis(20),
+        );
+        assert!(res.is_ok(), "transient RPC error inside window must recover: {:?}", res);
+    }
+
+    #[test]
+    fn test_verify_local_nonce_rpc_error_times_out_halts() {
+        let clock = rh_ctl::clock::SystemClock::new();
+        let rpc = InMemoryRpcClient::new(5, 5);
+        rpc.fail_calls.store(true, Ordering::Relaxed);
+
+        let res = verify_local_nonce_ext(
+            "0xabcd",
+            5,
+            "o1",
+            &rpc,
+            &clock,
+            std::time::Duration::from_millis(60),
+            std::time::Duration::from_millis(15),
+        );
+        assert!(res.is_err(), "continuous RPC error after window must fail");
+        let err = res.unwrap_err();
+        assert!(err.contains("RPC error"), "err: {}", err);
     }
 }

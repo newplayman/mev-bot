@@ -941,7 +941,7 @@ fn test_stop_path_9_journal_full() {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 1_000_000_000,
-        lease_id: "L1".to_string(),
+        lease_id: Some("L1".to_string()),
         lease_ttl_refreshed: false,
     });
 
@@ -1043,7 +1043,7 @@ fn test_stop_path_10_funds_ring_full() {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 1_000_000_000,
-        lease_id: "L1".to_string(),
+        lease_id: Some("L1".to_string()),
         lease_ttl_refreshed: true,
     });
 
@@ -1248,6 +1248,20 @@ fn test_stop_path_12_sigkill() {
     let open_orders = hello2["open_orders"].as_array().expect("open_orders array");
     assert_eq!(open_orders.len(), 1, "unsettled intent must be recovered in open_orders");
     assert_eq!(open_orders[0]["order_id"], "syn_0");
+
+    // 10d: after SIGKILL the restarted gate must derive local_nonce from journal + chain, not from a
+    // config default: the unbroadcast intent (nonce 0) leaves the chain at 0 and the gate reports
+    // exactly that nonce, and R2 (local next-nonce 1 > chain pending 0) latches the gate halted (hello.armed=false).
+    assert_eq!(
+        hello2["local_nonce"].as_u64(),
+        Some(local_nonce),
+        "restart local_nonce must equal the pre-kill nonce (chain still at {})",
+        local_nonce
+    );
+    assert_eq!(
+        hello2["armed"], false,
+        "R2: unbroadcast journal intent must leave the restarted gate halted (hello.armed=false)"
+    );
 
     let _ = child2.kill();
     let _ = child2.wait();
@@ -1553,4 +1567,330 @@ fn test_stop_path_11b_sigterm_with_order_in_flight() {
     assert_eq!(msgs["order_outcome"]["result"], "success", "in-flight order must be tracked to outcome");
     let status = sess.child.wait().expect("wait");
     assert_eq!(status.code(), Some(143), "got {:?}", status);
+}
+
+// ============================================================================
+// P4d review item 2 (10b): any journal write failure halts with JOURNAL_WRITE_FAILED; the harness never
+// moves on to the next order.
+// ============================================================================
+
+// Intent fdatasync fails on the FIRST order: halted{JOURNAL_WRITE_FAILED}, exit 1, no order_sent, and
+// the second order is never attempted (the process is gone).
+#[test]
+fn test_stop_path_10b_journal_write_failure_on_commit_halts_and_does_not_continue() {
+    let env = TestEnv::new();
+    let orders = prepare_two_orders(&env);
+    let orders_s = orders.to_str().unwrap().to_string();
+    let mut sess = start_session(
+        &env,
+        "lease-10b",
+        &["--synthetic-orders", &orders_s, "--rate-per-min", "600"],
+        &[("RH_TEST_JOURNAL_FAIL_SYNC_AFTER", "0")],
+        false,
+    );
+    let mut msgs = Vec::new();
+    let mut halted: Option<Value> = None;
+    let end = Instant::now() + Duration::from_secs(15);
+    while halted.is_none() && Instant::now() < end {
+        for m in read_window(&mut sess.reader, Duration::from_millis(500)) {
+            if m["type"] == "halted" {
+                halted = Some(m.clone());
+            }
+            msgs.push(m);
+        }
+    }
+    let halted = halted.unwrap_or_else(|| panic!("no halted message; saw {:?}", types_of(&msgs)));
+    let reason = halted["reason"].as_str().unwrap_or("");
+    assert!(reason.starts_with("JOURNAL_WRITE_FAILED"), "halted reason: {}", reason);
+    assert!(
+        !msgs.iter().any(|m| m["type"] == "order_sent"),
+        "no order_sent may be emitted for a non-durable intent: {:?}",
+        types_of(&msgs)
+    );
+    let status = sess.child.wait().expect("wait");
+    assert_eq!(status.code(), Some(1), "journal write failure must exit 1, got {:?}", status);
+}
+
+// Intent succeeds (sync call #1), the OUTCOME fdatasync then fails: the gate halts with
+// JOURNAL_WRITE_FAILED and the process exits 1 (the in-flight slot is not silently left dangling
+// with a live process).
+#[test]
+fn test_stop_path_10b_journal_write_failure_on_outcome_halts() {
+    let env = TestEnv::new();
+    let orders = prepare_two_orders(&env);
+    let orders_s = orders.to_str().unwrap().to_string();
+    let mut sess = start_session(
+        &env,
+        "lease-10b2",
+        &["--synthetic-orders", &orders_s, "--rate-per-min", "600", "--synthetic-outcome-delay-ms", "800"],
+        &[("RH_TEST_JOURNAL_FAIL_SYNC_AFTER", "1")],
+        false,
+    );
+    let _sent = read_msg_of_type(&mut sess.reader, "order_sent", Duration::from_secs(10));
+    let msgs = collect_msgs(&mut sess.reader, &["halted"], Duration::from_secs(15));
+    let reason = msgs["halted"]["reason"].as_str().unwrap_or("").to_string();
+    assert!(reason.starts_with("JOURNAL_WRITE_FAILED"), "halted reason: {}", reason);
+    let t_halted = Instant::now();
+    let status = sess.child.wait().expect("wait");
+    assert_eq!(status.code(), Some(1), "got {:?}", status);
+    assert!(
+        t_halted.elapsed() <= Duration::from_secs(3),
+        "10d: exit must follow `halted` within 3 s (was {:?}; ~10 s means only the drain backstop ended it)",
+        t_halted.elapsed()
+    );
+}
+
+// ============================================================================
+// P4d review items 3 / 4 (10c, 10d): SIGTERM/SIGINT race, exit backstop, exit time, stage matrix.
+// ============================================================================
+
+/// Spawns a harness (no session handshake) on `env.state_dir`, connects and returns (child, guard, reader, hello).
+fn spawn_and_read_hello(
+    env: &TestEnv,
+    extra_args: &[&str],
+    envs: &[(&str, &str)],
+    pipe_stderr: bool,
+) -> (std::process::Child, ChildGuard, UnixStream, BufReader<UnixStream>, Value) {
+    let mut cmd = Command::new(get_harness_bin());
+    cmd.arg("--ctl-sock")
+        .arg(&env.sock_path)
+        .arg("--state-dir")
+        .arg(&env.state_dir)
+        .arg("--mode")
+        .arg("mock-live")
+        .arg("--mock-rpc-addr")
+        .arg(&env.mock_rpc_addr);
+    for a in extra_args {
+        cmd.arg(a);
+    }
+    for (k, v) in envs {
+        cmd.env(k, v);
+    }
+    if pipe_stderr {
+        cmd.stderr(Stdio::piped());
+    }
+    let child = cmd.spawn().expect("spawn harness");
+    let guard = ChildGuard::arm(child.id(), STOP_TEST_DEADLINE_S);
+    env.wait_for_socket(Duration::from_secs(20)); // 64 MiB journal prezero can be slow on a loaded host
+    // the socket path appears at bind(); listen() follows a moment later: retry briefly
+    let mut stream = None;
+    for _ in 0..100 {
+        match UnixStream::connect(&env.sock_path) {
+            Ok(s) => {
+                stream = Some(s);
+                break;
+            }
+            Err(_) => std::thread::sleep(Duration::from_millis(20)),
+        }
+    }
+    let stream = stream.expect("connect UDS (retried 2 s)");
+    let mut reader = BufReader::new(stream.try_clone().expect("clone stream"));
+    let hello = read_msg_of_type(&mut reader, "hello", Duration::from_secs(5));
+    (child, guard, stream, reader, hello)
+}
+
+fn grant_and_heartbeat(stream: &mut UnixStream, reader: &mut BufReader<UnixStream>, lease: &str, local_nonce: u64) {
+    send_json(
+        stream,
+        &json!({
+            "type": "grant_lease", "seq": 1, "ts_ms": now_ms(), "lease_id": lease,
+            "max_orders": 3, "max_spend_wei": 10_000_000_000_000_000u128,
+            "max_gas_wei_per_order": 100_000_000_000_000u128, "ttl_s": 60,
+            "nonce_expected": local_nonce
+        }),
+    );
+    let _ = read_msg_of_type(reader, "lease_ack", Duration::from_secs(5));
+    send_json(
+        stream,
+        &json!({
+            "type": "heartbeat", "seq": 2, "ts_ms": now_ms(), "governor_ok": true,
+            "daily_remaining_wei": 1_000_000_000_000_000_000u128, "lease_id": lease,
+            "lease_ttl_refreshed": true
+        }),
+    );
+}
+
+// 10c: the signal thread must HALT FIRST and stop SECOND. With a 400 ms gap between the two steps the
+// main loop (polling `running` every 20 ms) would, in the wrong order, see running==false while the
+// gate is not yet halted and exit without `halted`. Required: halted{SIGTERM} delivered, exit 143.
+#[test]
+fn test_stop_path_10c_sigterm_halts_before_stopping_main_loop() {
+    let env = TestEnv::new();
+    let (mut child, _guard, _stream, mut reader, _hello) =
+        spawn_and_read_hello(&env, &[], &[("RH_TEST_SIGNAL_GAP_MS", "400")], false);
+    unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
+    let halted = read_msg_of_type(&mut reader, "halted", Duration::from_secs(5));
+    assert_eq!(halted["reason"], "SIGTERM", "halted reason must be SIGTERM (not a fallback reason)");
+    let status = child.wait().expect("wait");
+    assert_eq!(status.code(), Some(143), "got {:?}", status);
+}
+
+// 10c: the exit backstop is armed by the signal thread. The main thread is blocked forever right after the
+// intent became durable (RH_TEST_PAUSE_AFTER_INTENT_BEFORE_SEND loops); SIGTERM must still deliver
+// `halted` quickly and terminate the process (143) within the 10 s halt backstop - never hang.
+#[test]
+fn test_stop_path_10c_sigterm_with_blocked_main_thread_exits_via_backstop() {
+    let env = TestEnv::new();
+    let orders = env.prepare_synthetic_order();
+    let orders_s = orders.to_str().unwrap().to_string();
+    let (mut child, _guard, mut stream, mut reader, hello) = spawn_and_read_hello(
+        &env,
+        &["--synthetic-orders", &orders_s],
+        &[("RH_TEST_PAUSE_AFTER_INTENT_BEFORE_SEND", "1")],
+        true,
+    );
+    let local_nonce = hello["local_nonce"].as_u64().unwrap_or(0);
+    grant_and_heartbeat(&mut stream, &mut reader, "lease-10c-bk", local_nonce);
+    wait_stderr_marker(&mut child, "RH_TEST: INTENT_DURABLE_BEFORE_SEND", Duration::from_secs(10));
+    let t_sig = Instant::now();
+    unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
+    let halted = read_msg_of_type(&mut reader, "halted", Duration::from_secs(5));
+    let halted_after = t_sig.elapsed();
+    assert_eq!(halted["reason"], "SIGTERM");
+    assert!(halted_after < Duration::from_secs(2), "halted delivered in {:?}", halted_after);
+    let status = child.wait().expect("wait");
+    let exit_after = t_sig.elapsed();
+    assert_eq!(status.code(), Some(143), "backstop exit code, got {:?}", status);
+    assert!(exit_after < Duration::from_secs(13), "backstop must fire within ~10 s, took {:?}", exit_after);
+}
+// 10d: normal (non-backstop) path: the process exits <= 3 s after `halted` (distinguishes the real shutdown
+// from the 10 s backstop).
+#[test]
+fn test_stop_path_10d_exit_within_3s_after_halted_sigterm_and_sigint() {
+    for (sig, name, code) in [(libc::SIGTERM, "SIGTERM", 143), (libc::SIGINT, "SIGINT", 1)] {
+        let env = TestEnv::new();
+        let (mut child, _guard, mut stream, mut reader, hello) = spawn_and_read_hello(&env, &[], &[], false);
+        grant_and_heartbeat(&mut stream, &mut reader, "lease-10d", hello["local_nonce"].as_u64().unwrap_or(0));
+        unsafe { libc::kill(child.id() as i32, sig) };
+        let halted = read_msg_of_type(&mut reader, "halted", Duration::from_secs(5));
+        let t_halted = Instant::now();
+        assert_eq!(halted["reason"], name);
+        let status = child.wait().expect("wait");
+        let after = t_halted.elapsed();
+        assert!(after <= Duration::from_secs(3), "{name}: exit {:?} after halted (> 3 s means only the backstop ended it)", after);
+        assert_eq!(status.code(), Some(code), "{name}: got {:?}", status);
+    }
+}
+
+// 10d: stop between reserve and commit (SIGTERM / SIGINT): no order_sent, nonce unchanged, journal has no
+// open order, restart reports local_nonce unchanged.
+#[test]
+fn test_stop_path_10d_signal_between_reserve_and_commit_no_order_sent_nonce_unchanged() {
+    for (sig, name) in [(libc::SIGTERM, "SIGTERM"), (libc::SIGINT, "SIGINT")] {
+        let env = TestEnv::new();
+        let orders = env.prepare_synthetic_order();
+        let orders_s = orders.to_str().unwrap().to_string();
+        let (mut child, _guard, mut stream, mut reader, hello) = spawn_and_read_hello(
+            &env,
+            &["--synthetic-orders", &orders_s],
+            &[("RH_TEST_HOOK_BEFORE_COMMIT", "1"), ("RH_TEST_PAUSE_BEFORE_COMMIT_MS", "800")],
+            true,
+        );
+        let nonce0 = hello["local_nonce"].as_u64().unwrap_or(0);
+        grant_and_heartbeat(&mut stream, &mut reader, "lease-10d-rc", nonce0);
+        wait_stderr_marker(&mut child, "RH_TEST: BEFORE_COMMIT", Duration::from_secs(10));
+        unsafe { libc::kill(child.id() as i32, sig) };
+        let mut msgs = Vec::new();
+        let mut halted = None;
+        let end = Instant::now() + Duration::from_secs(10);
+        while halted.is_none() && Instant::now() < end {
+            for m in read_window(&mut reader, Duration::from_millis(300)) {
+                if m["type"] == "halted" {
+                    halted = Some(m.clone());
+                }
+                msgs.push(m);
+            }
+        }
+        assert_eq!(halted.expect("halted")["reason"], name);
+        assert!(!msgs.iter().any(|m| m["type"] == "order_sent"), "{name}: no order_sent: {:?}", types_of(&msgs));
+        let _ = child.wait();
+        drop(stream);
+        let _ = std::fs::remove_file(&env.sock_path);
+        let journal = PresendJournal::open(&env.state_dir.join("presend_intent.bin")).expect("open journal");
+        assert_eq!(journal.recover_open_orders().unwrap().len(), 0, "{name}: nothing may be open");
+        drop(journal);
+        // restart: local_nonce unchanged
+        let (mut child2, _g2, _s2, _r2, hello2) = spawn_and_read_hello(&env, &[], &[], false);
+        assert_eq!(hello2["local_nonce"].as_u64(), Some(nonce0), "{name}: nonce must be unchanged after restart");
+        assert_eq!(hello2["open_orders"].as_array().map(|a| a.len()), Some(0));
+        let _ = child2.kill();
+        let _ = child2.wait();
+    }
+}
+
+// 10d: SIGTERM / SIGINT AFTER commit (intent durable, send paused): halted delivered, in-flight order is
+// settled as not_included by the post-commit stop path, process exits (143 / 1) and the journal has no
+// open order.
+#[test]
+fn test_stop_path_10d_signal_after_commit_settles_order_and_halts() {
+    for (sig, name, code) in [(libc::SIGTERM, "SIGTERM", 143), (libc::SIGINT, "SIGINT", 1)] {
+        let env = TestEnv::new();
+        let orders = env.prepare_synthetic_order();
+        let orders_s = orders.to_str().unwrap().to_string();
+        let (mut child, _guard, mut stream, mut reader, hello) = spawn_and_read_hello(
+            &env,
+            &["--synthetic-orders", &orders_s],
+            &[("RH_TEST_HOOK_AFTER_COMMIT_BEFORE_SEND", "1"), ("RH_TEST_PAUSE_AFTER_COMMIT_MS", "800")],
+            true,
+        );
+        grant_and_heartbeat(&mut stream, &mut reader, "lease-10d-ac", hello["local_nonce"].as_u64().unwrap_or(0));
+        wait_stderr_marker(&mut child, "RH_TEST: AFTER_COMMIT_BEFORE_SEND", Duration::from_secs(10));
+        unsafe { libc::kill(child.id() as i32, sig) };
+        let got = collect_msgs(&mut reader, &["halted", "order_outcome"], Duration::from_secs(15));
+        assert_eq!(got["halted"]["reason"], name);
+        assert_eq!(got["order_outcome"]["result"], "not_included", "{name}: unsent order must be settled not_included");
+        let status = child.wait().expect("wait");
+        assert_eq!(status.code(), Some(code), "{name}: got {:?}", status);
+        let journal = PresendJournal::open(&env.state_dir.join("presend_intent.bin")).expect("open journal");
+        assert_eq!(journal.recover_open_orders().unwrap().len(), 0, "{name}: outcome journaled, nothing open");
+    }
+}
+
+// ============================================================================
+// 10e (R2): restart after SIGKILL with an unbroadcast intent in the journal reconciles BEFORE any lease
+// can be granted: hello.armed=false and a bridge grant_lease is refused (no lease_ack for it).
+// ============================================================================
+#[test]
+fn test_stop_path_10e_restart_with_unbroadcast_intent_refuses_lease_grant() {
+    let env = TestEnv::new();
+    let orders = env.prepare_synthetic_order();
+    let orders_s = orders.to_str().unwrap().to_string();
+    let (mut child, _g, mut stream, mut reader, hello) = spawn_and_read_hello(
+        &env,
+        &["--synthetic-orders", &orders_s],
+        &[("RH_TEST_PAUSE_AFTER_INTENT_BEFORE_SEND", "1")],
+        true,
+    );
+    grant_and_heartbeat(&mut stream, &mut reader, "lease-10e-a", hello["local_nonce"].as_u64().unwrap_or(0));
+    wait_stderr_marker(&mut child, "RH_TEST: INTENT_DURABLE_BEFORE_SEND", Duration::from_secs(10));
+    unsafe { libc::kill(child.id() as i32, libc::SIGKILL) };
+    let _ = child.wait();
+    drop(stream);
+    drop(reader);
+    let _ = std::fs::remove_file(&env.sock_path);
+
+    let (mut child2, _g2, mut stream2, mut reader2, hello2) = spawn_and_read_hello(&env, &[], &[], false);
+    assert_eq!(hello2["open_orders"].as_array().map(|a| a.len()), Some(1), "unbroadcast intent is reported open");
+    assert_eq!(hello2["armed"], false, "R2: halted after reconciliation");
+    send_json(
+        &mut stream2,
+        &json!({
+            "type": "grant_lease", "seq": 1, "ts_ms": now_ms(), "lease_id": "lease-10e-b",
+            "max_orders": 3, "max_spend_wei": 10_000_000_000_000_000u128,
+            "max_gas_wei_per_order": 100_000_000_000_000u128, "ttl_s": 60,
+            "nonce_expected": hello2["local_nonce"].as_u64().unwrap_or(0)
+        }),
+    );
+    let msgs = read_window(&mut reader2, Duration::from_secs(2));
+    let granted: Vec<&Value> = msgs
+        .iter()
+        .filter(|m| m["type"] == "lease_ack" && m["lease_id"] == "lease-10e-b")
+        .collect();
+    assert!(
+        granted.is_empty(),
+        "a halted (unreconciled) gate must not grant a lease; saw {:?}",
+        types_of(&msgs)
+    );
+    let _ = child2.kill();
+    let _ = child2.wait();
 }

@@ -12,6 +12,7 @@
 //! 9. Exits non-zero on any fail-closed halt condition.
 
 use rh_ctl::clock::{MockBlockClock, SystemClock};
+use rh_ctl::Clock;
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
 use rh_ctl::gate::{Gate, GateConfig};
@@ -564,6 +565,46 @@ struct AuxOutcomeJob {
     outcome_delay: Duration,
 }
 
+/// P4d review item 3: total time budget from the moment the gate halts until the process is forced
+/// to exit even if the main thread is stuck (send_raw / RPC / fdatasync).
+const HALT_EXIT_BACKSTOP: Duration = Duration::from_secs(10);
+/// Max time we wait for the `halted` message to be confirmed written to the bridge before the backstop
+/// is allowed to fire (never exit without having tried to deliver `halted`).
+const HALTED_FLUSH_WAIT: Duration = Duration::from_millis(500);
+static EXIT_BACKSTOP_ARMED: AtomicBool = AtomicBool::new(false);
+
+/// Arms (once per process) a backstop that terminates the process `HALT_EXIT_BACKSTOP` after the gate
+/// halted, regardless of what the main thread is doing. Called by the signal thread / stop-path watcher
+/// at halt time, NOT by the main thread (which may be the one that is blocked). The exit code is never 0:
+/// 143 for SIGTERM, 1 otherwise. The thread first waits up to 500 ms for `halted_flushed` so the bridge
+/// gets the `halted` message when it is reachable.
+fn arm_exit_backstop(gate: Arc<Gate>, halted_flushed: Arc<AtomicBool>) {
+    if EXIT_BACKSTOP_ARMED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let _ = std::thread::Builder::new()
+        .name("halt-exit-backstop".to_string())
+        .spawn(move || {
+            let t0 = Instant::now();
+            while !halted_flushed.load(Ordering::Acquire) && t0.elapsed() < HALTED_FLUSH_WAIT {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let flushed = halted_flushed.load(Ordering::Acquire);
+            if let Some(rest) = HALT_EXIT_BACKSTOP.checked_sub(t0.elapsed()) {
+                std::thread::sleep(rest);
+            }
+            let code = if gate.halt_reason().as_deref() == Some("SIGTERM") { 143 } else { 1 };
+            eprintln!(
+                "rh-ctl-harness halt-exit backstop fired after {:?}: halted_flushed={} reason={:?} -> exit({})",
+                t0.elapsed(),
+                flushed,
+                gate.halt_reason(),
+                code
+            );
+            std::process::exit(code);
+        });
+}
+
 fn drain_and_exit(
     gate: &Arc<Gate>,
     server: ControlPlaneServer,
@@ -571,6 +612,8 @@ fn drain_and_exit(
     mut aux_handle: Option<std::thread::JoinHandle<()>>,
     exit_code: i32,
 ) -> ! {
+    // A SIGTERM-initiated halt always exits 143, whichever loop noticed the halt first.
+    let exit_code = if exit_code != 0 && gate.halt_reason().as_deref() == Some("SIGTERM") { 143 } else { exit_code };
     // Absolute backstop: whatever blocks below (aux join, in-flight wait, server shutdown),
     // the process MUST terminate non-zero rather than hang.
     std::thread::Builder::new()
@@ -582,11 +625,17 @@ fn drain_and_exit(
         })
         .ok();
     drop(aux_tx);
+    // After a journal write failure the in-flight outcome can never be made durable, so waiting for it
+    // is pointless (the slot stays held by design): skip straight to the flush + exit.
+    let journal_dead = gate
+        .halt_reason()
+        .map(|r| r.starts_with("JOURNAL_WRITE_FAILED"))
+        .unwrap_or(false);
     let wait_start = Instant::now();
-    while gate.has_in_flight() && wait_start.elapsed() < Duration::from_secs(30) {
+    while !journal_dead && gate.has_in_flight() && wait_start.elapsed() < Duration::from_secs(30) {
         std::thread::sleep(Duration::from_millis(10));
     }
-    if gate.has_in_flight() {
+    if !journal_dead && gate.has_in_flight() {
         let _ = gate.poll_timeouts();
     }
     if let Some(h) = aux_handle.take() {
@@ -730,6 +779,26 @@ fn main() {
             std::process::exit(1);
         }
     };
+
+    // Test hook (test-mock only, RH_TEST_ prefix is covered by check_no_test_symbols): inject journal
+    // fdatasync failures once `sync_calls >= N` (N=0: from the start).
+    #[cfg(feature = "test-mock")]
+    if let Ok(v) = std::env::var("RH_TEST_JOURNAL_FAIL_SYNC_AFTER") {
+        let after = v.parse::<u64>().unwrap_or(0);
+        let hook = journal.sync_fault_hook();
+        std::thread::Builder::new()
+            .name("test-journal-fault".to_string())
+            .spawn(move || {
+                loop {
+                    if hook.sync_calls.load(Ordering::SeqCst) >= after {
+                        hook.fail_sync.store(true, Ordering::SeqCst);
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            })
+            .expect("spawn test-journal-fault");
+    }
 
     let events = match EventsLogger::open(&events_path) {
         Ok(ev) => Arc::new(ev),
@@ -974,6 +1043,26 @@ fn main() {
         .with_block_clock(block_clock.clone()),
     );
 
+    let mut _nonce_poller: Option<rh_submit::NoncePoller> = None;
+    if let Some(ref rpc_url) = read_rpc_url {
+        use rh_submit::reconcile::HttpReadRpcClient;
+        let rpc_client = Arc::new(HttpReadRpcClient::new(rpc_url));
+        let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+            derived_nonce,
+            0,
+            clock.monotonic_now_ns(),
+        ));
+        let poller = rh_submit::NoncePoller::start(
+            rpc_client,
+            signer_address.clone(),
+            clock.clone(),
+            snapshot.clone(),
+            Duration::from_millis(50),
+        );
+        gate.set_nonce_snapshot(snapshot);
+        _nonce_poller = Some(poller);
+    }
+
     gate.set_reconciled_open_orders(reconciled_orders);
     if let Some(reason) = halt_on_inconsistency {
         eprintln!(
@@ -1017,7 +1106,7 @@ fn main() {
         instance_id: format!("rh-ctl-harness-{}", cli.mode.as_str()),
         version: "0.3".to_string(),
         mode: cli.mode.as_str().to_string(),
-        address: signer_address,
+        address: signer_address.clone(),
         executor: EXECUTOR_ADDRESS.to_string(),
         armed,
         trace_path: Some(trace_path.clone()),
@@ -1046,10 +1135,21 @@ fn main() {
     let running = Arc::new(AtomicBool::new(true));
     let r_clone = running.clone();
     let gate_sig = gate.clone();
+    let flushed_sig = server.as_ref().expect("server started").halted_flushed_flag();
     ctrlc_compat::setup_handler(move |sig| {
-        r_clone.store(false, Ordering::SeqCst);
+        // P4d review item 3: HALT FIRST, then ask the main loop to stop. The old order (running=false,
+        // then halt) let the main thread observe running==false while not yet halted and exit(0)
+        // without ever sending `halted`.
         let reason = if sig == libc::SIGTERM { "SIGTERM" } else { "SIGINT" };
         gate_sig.halt(reason);
+        arm_exit_backstop(gate_sig.clone(), flushed_sig.clone());
+        // Test hook: widens the window between the two steps so a wrong order (stop before halt)
+        // is deterministically observable.
+        #[cfg(feature = "test-mock")]
+        if let Ok(ms) = std::env::var("RH_TEST_SIGNAL_GAP_MS") {
+            std::thread::sleep(Duration::from_millis(ms.parse::<u64>().unwrap_or(0)));
+        }
+        r_clone.store(false, Ordering::SeqCst);
     });
 
     // Stop path watcher thread (poll every 20 ms) that halts gate as soon as any stop condition trips
@@ -1058,6 +1158,7 @@ fn main() {
     let running_watcher = running.clone();
     let halt_on_disc = cli.halt_on_disconnect;
     let halt_on_hb_to = cli.halt_on_heartbeat_timeout;
+    let flushed_watcher = server.as_ref().expect("server started").halted_flushed_flag();
     std::thread::Builder::new()
         .name("stop-path-watcher".to_string())
         .spawn(move || {
@@ -1082,6 +1183,11 @@ fn main() {
                 }
                 std::thread::sleep(Duration::from_millis(20));
             }
+            // P4d review item 3: whoever halted the gate (this watcher, the submitter, the aux thread),
+            // the exit backstop is armed from HERE, not from the possibly-blocked main thread.
+            if gate_watcher.is_halted() {
+                arm_exit_backstop(gate_watcher.clone(), flushed_watcher);
+            }
         })
         .expect("spawn stop-path-watcher");
 
@@ -1089,6 +1195,16 @@ fn main() {
     let (aux_tx, aux_rx) = std::sync::mpsc::sync_channel::<AuxOutcomeJob>(64);
     let gate_aux = gate.clone();
     let running_aux = running.clone();
+
+    // Only the test-mock aux outcome worker performs the post-receipt nonce verification.
+    #[cfg(feature = "test-mock")]
+    let aux_rpc_client: Option<Arc<dyn rh_submit::reconcile::ReadRpcClient>> = read_rpc_url
+        .as_ref()
+        .map(|url| Arc::new(rh_submit::reconcile::HttpReadRpcClient::new(url)) as Arc<dyn rh_submit::reconcile::ReadRpcClient>);
+    #[cfg(feature = "test-mock")]
+    let signer_address_aux = signer_address.clone();
+    #[cfg(feature = "test-mock")]
+    let clock_aux = clock.clone();
 
     #[cfg(feature = "test-mock")]
     let mut aux_handle = if cli.test_drop_aux_worker {
@@ -1120,6 +1236,24 @@ fn main() {
                                 "rh-ctl-harness aux worker report_outcome failed for {}: {:?}",
                                 job.order_id, e
                             );
+                        }
+
+                        // Post-receipt nonce verification equivalent to live_runner.py:3617 _verify_local_nonce
+                        if let Some(ref rpc) = aux_rpc_client {
+                            let cur_local_nonce = gate_aux.local_nonce();
+                            if let Err(e) = rh_submit::reconcile::verify_local_nonce(
+                                &signer_address_aux,
+                                cur_local_nonce,
+                                &job.order_id,
+                                rpc.as_ref(),
+                                clock_aux.as_ref(),
+                            ) {
+                                eprintln!(
+                                    "rh-ctl-harness post-receipt nonce mismatch halt for {}: {}",
+                                    job.order_id, e
+                                );
+                                gate_aux.halt(&e);
+                            }
                         }
 
                         // Wait for outcome_ack from Python bridge on aux thread
@@ -1292,6 +1426,19 @@ fn main() {
                 if let Some(ref rpc) = mock_rpc {
                     rpc.update_head_block(cur_head);
                     rpc.update_nonce(expected_nonce);
+                    // The mock chain "includes" the previous order instantly; wait (bounded) until the
+                    // background nonce poller has observed it, as the real node would be observed
+                    // before the next order is released by the bridge. Without this the pre-send nonce
+                    // check would (correctly) refuse the order as stale.
+                    if let Some(ref p) = _nonce_poller {
+                        let snap = p.snapshot();
+                        let t_wait = Instant::now();
+                        while snap.read().pending_count != expected_nonce
+                            && t_wait.elapsed() < Duration::from_secs(1)
+                        {
+                            std::thread::sleep(Duration::from_millis(5));
+                        }
+                    }
                 }
             } else if order_input.l2_head_block > cur_head {
                 block_clock.set_head_block(order_input.l2_head_block);
@@ -1314,6 +1461,11 @@ fn main() {
                         order_input.order_id(),
                         err
                     );
+                    if matches!(err, SubmitError::GateCommitError(_)) {
+                        // P4d review item 2: a failed commit (journal write) must never fall through
+                        // to the next order; the gate already latched halted, make it explicit.
+                        gate.halt("JOURNAL_WRITE_FAILED");
+                    }
                     if matches!(err, SubmitError::Halted(_)) || gate.is_halted() {
                         eprintln!(
                             "rh-ctl-harness fail-closed halt: submitter or gate halted during submit_order ({})",
@@ -1366,6 +1518,17 @@ fn main() {
                 }
                 OutcomeResult::NotIncluded | OutcomeResult::ExpiredUnknown => None,
             };
+
+            #[cfg(feature = "test-mock")]
+            if let Some(ref rpc) = mock_rpc
+                && matches!(
+                    cli.synthetic_outcome,
+                    OutcomeResult::Success | OutcomeResult::Revert | OutcomeResult::SkippedOnchain
+                )
+            {
+                // A receipt exists => the mock chain included the tx and consumed the nonce.
+                rpc.update_nonce(order_input.nonce + 1);
+            }
 
             #[cfg(feature = "test-mock")]
             if let Some(ref rpc) = mock_rpc {
@@ -1450,6 +1613,14 @@ fn main() {
     if gate.is_halted() {
         let exit_code = if gate.halt_reason().as_deref() == Some("SIGTERM") { 143 } else { 1 };
         drain_and_exit(&gate, server.take().unwrap(), Some(aux_tx), aux_handle.take(), exit_code);
+    }
+
+    // Never exit(0) from a stop request that did not halt the gate: the bridge must always receive
+    // `halted`. (running==false is only ever set after halt(); this guards any future path.)
+    if !gate.is_halted() {
+        eprintln!("rh-ctl-harness stop requested without halt: halting before exit");
+        gate.halt("SHUTDOWN_WITHOUT_HALT");
+        drain_and_exit(&gate, server.take().unwrap(), Some(aux_tx), aux_handle.take(), 1);
     }
 
     println!("rh-ctl-harness shutting down cleanly...");

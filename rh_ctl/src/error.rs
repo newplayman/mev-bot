@@ -54,6 +54,15 @@ pub enum RefusalReason {
     /// Item 1: Worst-case gas wei for this order exceeds the per-order gas cap set by the lease.
     /// Python 8eef5af tools/live/live_submitter.py:1133: `if worst > gc.max_gas_wei_per_trade:`.
     GasPerOrderExceeded,
+    /// Item 2: Pre-send nonce check: on-chain pending count does not match order nonce (chain moved ahead).
+    #[serde(rename = "NONCE_MISMATCH_PRESEND")]
+    NonceMismatchPreSend,
+    /// Item 4: Pre-send nonce check: local nonce is ahead of on-chain pending count.
+    #[serde(rename = "NONCE_AHEAD_OF_CHAIN")]
+    NonceAheadOfChain,
+    /// Item 2: Pre-send nonce check: nonce poller snapshot is stale (> 2s old) or poller is dead/panicked.
+    #[serde(rename = "NONCE_POLLER_STALE")]
+    NoncePollerStale,
 }
 
 impl RefusalReason {
@@ -81,6 +90,9 @@ impl RefusalReason {
             Self::JournalFull => "JOURNAL_FULL",
             Self::OrderIdTooLong => "ORDER_ID_TOO_LONG",
             Self::GasPerOrderExceeded => "GAS_PER_ORDER_EXCEEDED",
+            Self::NonceMismatchPreSend => "NONCE_MISMATCH_PRESEND",
+            Self::NonceAheadOfChain => "NONCE_AHEAD_OF_CHAIN",
+            Self::NoncePollerStale => "NONCE_POLLER_STALE",
         }
     }
 }
@@ -127,6 +139,9 @@ pub enum CtlError {
     SettlementHalt(String),
     /// Lease grant refused by the absolute spend / gas cap validation.
     LeaseRefused(String),
+    /// commit_sent refused at the last moment (lease revoked / governor_ok=false / lease replaced
+    /// between reserve and commit). Nothing was journaled, debited or sent.
+    CommitRefused(RefusalReason),
 }
 
 impl fmt::Display for CtlError {
@@ -142,6 +157,7 @@ impl fmt::Display for CtlError {
             Self::AlreadyHalted(s) => write!(f, "Control plane halted: {}", s),
             Self::SettlementHalt(s) => write!(f, "Settlement halt: {}", s),
             Self::LeaseRefused(s) => write!(f, "Lease refused: {}", s),
+            Self::CommitRefused(r) => write!(f, "Commit refused: {}", r),
         }
     }
 }

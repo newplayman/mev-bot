@@ -74,7 +74,7 @@ fn main() {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 100_000_000_000_000_000,
-        lease_id: "bench-lease".to_string(),
+        lease_id: Some("bench-lease".to_string()),
         lease_ttl_refreshed: false,
     };
     gate.process_heartbeat(&hb);

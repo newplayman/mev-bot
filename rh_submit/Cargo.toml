@@ -28,6 +28,10 @@ reqwest = { version = "0.13.5", features = ["blocking", "json"] }
 name = "rh-ctl-harness"
 path = "src/bin/rh_ctl_harness.rs"
 
+[[bin]]
+name = "rh-ctl-admin"
+path = "src/bin/rh_ctl_admin.rs"
+
 [[test]]
 name = "test_compile_fail"
 
@@ -115,6 +119,22 @@ required-features = ["test-mock"]
 
 [[test]]
 name = "test_identity_explicit"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_p4c2_r2_semantics"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_d2_min_profit_unmultiplied"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_p4c_item4_nonce_ahead"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_p4c_presend_nonce"
 required-features = ["test-mock"]
 
 [dev-dependencies]

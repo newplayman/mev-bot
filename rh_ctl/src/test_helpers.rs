@@ -78,7 +78,7 @@ impl TestGateEnv {
             ts_ms: 1000,
             governor_ok: true,
             daily_remaining_wei: 1_000_000_000_000_000_000,
-            lease_id: "lease-test-01".to_string(),
+            lease_id: Some("lease-test-01".to_string()),
             lease_ttl_refreshed: true,
         });
 

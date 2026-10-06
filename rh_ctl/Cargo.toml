@@ -13,6 +13,22 @@ path = "src/lib.rs"
 name = "rh_ctl_bench"
 path = "src/bin/rh_ctl_bench.rs"
 
+[[test]]
+name = "test_p4c2_commit_recheck"
+required-features = ["test-helpers"]
+
+[[test]]
+name = "test_p4c2_journal_write_failed"
+required-features = ["test-helpers"]
+
+[[test]]
+name = "test_p4c2_lease_id_len"
+required-features = ["test-helpers"]
+
+[[test]]
+name = "test_p4c2_nonce_ahead_refine"
+required-features = ["test-helpers"]
+
 [dependencies]
 crc32fast = "1.4"
 crossbeam-queue = "0.3"
