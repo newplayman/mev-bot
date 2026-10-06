@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import fcntl
+from itertools import islice
 import http.client
 import io
 import json
@@ -100,6 +102,37 @@ class RateLimiter:
             if elapsed < self.interval:
                 time.sleep(self.interval - elapsed)
             self.last_call = time.monotonic()
+
+
+class SharedP5RateLimiter:
+    """Cross-process hard ceiling for all P5 RPC traffic on this host."""
+    GLOBAL_MAX_RPS = 25.0
+
+    def __init__(self, max_rps: float, state_file: Optional[Path] = None):
+        value = float(max_rps)
+        if value <= 0 or value > self.GLOBAL_MAX_RPS:
+            raise ValueError(f"P5 max-rps must be in (0,{self.GLOBAL_MAX_RPS:g}], got {value}")
+        self.local = RateLimiter(value)
+        self.state_file = Path(state_file or "/tmp/chain_census_p5_rpc_bucket.state")
+        self.lock_file = self.state_file.with_suffix(self.state_file.suffix + ".lock")
+
+    def wait(self) -> None:
+        self.local.wait()
+        self.lock_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(self.lock_file, "a+", encoding="ascii") as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+            try:
+                try:
+                    last = float(self.state_file.read_text().strip() or "0")
+                except (FileNotFoundError, ValueError):
+                    last = 0.0
+                now = time.monotonic()
+                wait_s = max(0.0, 1.0 / self.GLOBAL_MAX_RPS - (now - last))
+                if wait_s:
+                    time.sleep(wait_s)
+                self.state_file.write_text(str(time.monotonic()))
+            finally:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
 
 
 class RpcStats:
@@ -699,9 +732,9 @@ LIQUIDITY_TOPICS_FOR_TXMETA = {compute_keccak_topic(s).lower() for s in (
 
 def find_multi_swap_txs(shards_dir: Path, pool_meta: Optional[Dict[str, Any]] = None,
                         min_swaps: int = 2, include_liquidity: bool = False) -> List[str]:
-    """Tx hashes with >= 2 Swap logs (cyclic-arbitrage candidates).  When pool metadata is given and every leg of a
-    tx decodes, the tx must also close a cycle (first token_in == last token_out); a tx with an undecodable leg is
-    kept (cannot be ruled out)."""
+    """Tx hashes meeting min_swaps (plus optional liquidity events). Cycle prefiltering only applies at >=2 swaps;
+    a requested single-swap census must retain non-cyclic single swaps. With pool metadata and fully decoded legs,
+    multi-swap candidates must close a cycle; undecodable candidates are retained."""
     from tools.chain_census.universe import iter_logs_from_shards
     groups: Dict[str, List[Dict[str, Any]]] = {}
     for log in iter_logs_from_shards(shards_dir):
@@ -717,7 +750,7 @@ def find_multi_swap_txs(shards_dir: Path, pool_meta: Optional[Dict[str, Any]] = 
         if swap_count < min_swaps and not (include_liquidity and any(
                 (log.get("topics") or [""])[0].lower() in LIQUIDITY_TOPICS_FOR_TXMETA for log in logs)):
             continue
-        if pool_meta:
+        if pool_meta and swap_count >= 2:
             from tools.chain_census.attribution import parse_swap_leg
             legs = [parse_swap_leg(l, pool_meta_map=pool_meta) for l in logs]
             if all(legs):
@@ -738,6 +771,8 @@ def _hex_int(v: Any) -> Optional[int]:
 
 
 TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+WETH_DEPOSIT_TOPIC = compute_keccak_topic("Deposit(address,uint256)").lower()
+WETH_WITHDRAWAL_TOPIC = compute_keccak_topic("Withdrawal(address,uint256)").lower()
 
 
 def receipt_transfers(rc: Dict[str, Any]) -> Optional[List[Dict[str, Any]]]:
@@ -749,13 +784,23 @@ def receipt_transfers(rc: Dict[str, Any]) -> Optional[List[Dict[str, Any]]]:
     out = []
     for l in logs:
         t = l.get("topics") or []
-        if len(t) == 3 and str(t[0]).lower() == TRANSFER_TOPIC:
+        topic0 = str(t[0]).lower() if t else ""
+        if len(t) == 3 and topic0 == TRANSFER_TOPIC:
             try:
                 val = int(l.get("data") or "0x0", 16)
             except ValueError:
                 continue
             out.append({"address": str(l.get("address") or "").lower(), "from": "0x" + str(t[1])[-40:].lower(),
                         "to": "0x" + str(t[2])[-40:].lower(), "value": str(val)})
+        elif len(t) == 2 and topic0 in (WETH_DEPOSIT_TOPIC, WETH_WITHDRAWAL_TOPIC):
+            try:
+                val = int(l.get("data") or "0x0", 16)
+            except ValueError:
+                continue
+            account = "0x" + str(t[1])[-40:].lower(); zero = "0x" + "0" * 40
+            out.append({"address": "native_eth", "from": account if topic0 == WETH_DEPOSIT_TOPIC else zero,
+                        "to": zero if topic0 == WETH_DEPOSIT_TOPIC else account, "value": str(val),
+                        "source_event": "WETH_DEPOSIT" if topic0 == WETH_DEPOSIT_TOPIC else "WETH_WITHDRAWAL"})
     return out
 
 
@@ -781,8 +826,6 @@ def build_txmeta_record(tx_hash: str, tx: Optional[Dict[str, Any]], rc: Optional
     for key, source in (("value", tx), ("l1Fee", rc), ("l1GasUsed", rc), ("l1GasPrice", rc)):
         if source.get(key) is not None:
             rec[key] = _hex_int(source.get(key))
-    if isinstance(rc.get("logs"), list):
-        rec["logs"] = rc["logs"]
     tr = receipt_transfers(rc)
     if tr is not None:
         rec["transfers"] = tr
@@ -797,31 +840,44 @@ def collect_txmeta(rpc_client: Any, shards_dir: Path, out_file: Path, flush_ever
     Resumable: hashes with a successful record in out_file are skipped (records holding "error" are retried);
     out_file is rewritten atomically, also on exceptions (try/finally).  A per-tx RPC error is recorded and the
     run continues.  At most max_txs candidates are processed (the rest is reported as truncated)."""
+    if flush_every < 1:
+        raise ValueError("flush_every must be >= 1")
+    if max_txs < 0:
+        raise ValueError("max_txs must be >= 0")
+    if min_swaps < 1:
+        raise ValueError("min_swaps must be >= 1")
     out_file = Path(out_file)
-    done: Dict[str, Dict[str, Any]] = {}
+    completed: set[str] = set()
     if out_file.exists():
         with gzip.open(out_file, "rt", encoding="utf-8") as f:
             for line in f:
                 if line.strip():
                     r = json.loads(line)
-                    done[r["hash"]] = r
-    hashes = find_multi_swap_txs(shards_dir, pool_meta, min_swaps, include_liquidity)
-    truncated = max(0, len(hashes) - max_txs)
-    hashes = hashes[:max_txs]
-    todo = [h for h in hashes if h not in done or "error" in done[h]]
+                    if "error" not in r:
+                        completed.add(r["hash"])
+    candidates = find_multi_swap_txs(shards_dir, pool_meta, min_swaps, include_liquidity)
+    max_txs_reached = max_txs >= 0 and len(candidates) >= max_txs
+    truncated = max(0, len(candidates) - max_txs)
+    kept_count = min(len(candidates), max_txs)
+    todo_count = sum(1 for h in islice(candidates, max_txs) if h not in completed)
 
     def flush() -> None:
+        if not pending:
+            return
         out_file.parent.mkdir(parents=True, exist_ok=True)
-        tmp = out_file.parent / f".tmp_{out_file.name}_{os.getpid()}"
-        with gzip.open(tmp, "wt", encoding="utf-8") as g:
-            for h in sorted(done):
-                g.write(json.dumps(done[h]) + "\n")
-        tmp.replace(out_file)
+        with gzip.open(out_file, "at", encoding="utf-8") as g:
+            for record in pending:
+                g.write(json.dumps(record) + "\n")
+        pending.clear()
 
     fetched = errors = 0
     stopped = False
+    pending: list[Dict[str, Any]] = []
+    health_client = HttpRpcClient(health_url, rate_limiter=rpc_client.rate_limiter) if health_url else None
     try:
-        for h in todo:
+        for h in islice(candidates, max_txs):
+            if h in completed:
+                continue
             if stop_file and Path(stop_file).exists():
                 stopped = True
                 break
@@ -830,8 +886,7 @@ def collect_txmeta(rpc_client: Any, shards_dir: Path, out_file: Path, flush_ever
             if stop_file and Path(stop_file).exists():
                 stopped = True
                 break
-            if health_url:
-                health_client = HttpRpcClient(health_url, rate_limiter=RateLimiter(5))
+            if health_client:
                 while True:
                     health = health_client.call("eth_blockNumber", [])
                     head = int(health["result"], 16)
@@ -846,16 +901,22 @@ def collect_txmeta(rpc_client: Any, shards_dir: Path, out_file: Path, flush_ever
             try:
                 tx = rpc_client.call("eth_getTransactionByHash", [h]).get("result")
                 rc = rpc_client.call("eth_getTransactionReceipt", [h]).get("result")
-                done[h] = build_txmeta_record(h, tx, rc)
+                record = build_txmeta_record(h, tx, rc)
             except Exception as e:
-                done[h] = {"hash": h, "error": f"{type(e).__name__}: {e}"}
+                record = {"hash": h, "error": f"{type(e).__name__}: {e}"}
                 errors += 1
+            pending.append(record)
+            if "error" not in record:
+                completed.add(h)
             fetched += 1
             if fetched % flush_every == 0:
                 flush()
     finally:
         flush()
-    return {"candidates": len(hashes), "truncated_by_max_txs": truncated, "already_done": len(hashes) - len(todo),
+    return {"candidates": kept_count, "candidate_count_before_cap": len(candidates),
+            "max_txs": max_txs, "max_txs_reached": max_txs_reached,
+            "truncated": truncated > 0, "truncated_by_max_txs": truncated,
+            "already_done": kept_count - todo_count,
             "fetched": fetched, "errors": errors, "stopped": stopped, "out": str(out_file)}
 
 
@@ -935,9 +996,11 @@ def main(argv=None):
                           "--out", str(args.out), "--max-rps", str(args.max_rps)])
 
     if subcmd == "txmeta":
-        args.max_rps = min(20.0, args.max_rps)
+        if args.max_rps > SharedP5RateLimiter.GLOBAL_MAX_RPS or args.max_rps <= 0:
+            raise ValueError(f"--max-rps must be in (0,{SharedP5RateLimiter.GLOBAL_MAX_RPS:g}]")
     stats = RpcStats()
-    client = HttpRpcClient(rpc_url=args.rpc, rate_limiter=RateLimiter(max_rps=args.max_rps), stats=stats)
+    limiter = SharedP5RateLimiter(args.max_rps) if subcmd == "txmeta" else RateLimiter(max_rps=args.max_rps)
+    client = HttpRpcClient(rpc_url=args.rpc, rate_limiter=limiter, stats=stats)
 
     if subcmd == "txmeta":
         meta = None

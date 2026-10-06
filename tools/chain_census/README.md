@@ -19,23 +19,29 @@ CYCLIC transaction, a single-swap transaction, and a real V3 Mint log with all
 four topics. The fixture deliberately stores no machine-specific path.
 
 `collect.py txmeta` remains resumable and defaults to the historical two-swap
-filter. `--min-swaps 1` includes single-swap transactions; `--include-liquidity`
-also includes transactions with Mint/Burn/ModifyLiquidity events. Use
-`--pause-file`, `--stop-file`, and `--health-url` to pause on operator request,
-stop cleanly, or wait while the RPC head timestamp is more than two seconds
-behind. Requests are capped at 20/s. Txmeta records now retain receipt logs,
-transaction value, and L1 fee fields as well as decoded transfers.
+filter. `--min-swaps 1` includes single-swap transactions even with a registry;
+`--include-liquidity` also includes transactions with Mint/Burn/ModifyLiquidity
+events. `--max-txs` reports both whether the cap was reached and how many
+candidates were truncated. Results are appended in bounded gzip batches, and a
+resume reads only completed hashes; receipt rows keep decoded Transfer and WETH
+flows, not raw logs. Use `--pause-file`, `--stop-file`, and `--health-url` to
+pause, stop, or wait while the RPC head timestamp is more than two seconds
+behind. Txmeta, its health checks, topic census, and trace-sample share a
+cross-process host token bucket capped at 25 total RPC attempts per second;
+values above the cap are rejected.
 
 ```bash
 python3 -m tools.chain_census.collect txmeta --rpc http://127.0.0.1:8547 --shards-dir /data/census_p3asN/logs --out /data/census_work/txmeta_p5.jsonl.gz --min-swaps 1 --include-liquidity --max-rps 20 --pause-file /data/census_work/PAUSE_P5 --stop-file /data/census_work/STOP_P5 --health-url http://127.0.0.1:8547
 ```
 
 `topic_census` deterministically samples block numbers (10% by default), calls
-unfiltered `eth_getLogs`, and binary-splits limited ranges. It uses a 5/s cap.
+unfiltered `eth_getLogs`, and binary-splits limited ranges. Each request waits
+for a healthy head timestamp and uses the shared host token bucket.
 `profit_census classify` consumes local shards and txmeta only and writes JSON
 and Markdown. Prices and decimals must be supplied for non-native tokens;
 missing prices are preserved under UNPRICED. `trace-sample` is read-only, uses
-callTracer, caps at 2/s and reports DEBUG_UNAVAILABLE without retrying.
+callTracer and reports DEBUG_UNAVAILABLE without retrying. Its requests share
+the same total RPC ceiling and health gate.
 
 ```bash
 python3 -m tools.chain_census.topic_census --rpc http://127.0.0.1:8547 --from-block 1 --to-block 100000 --out /data/census_work/topic_census.json

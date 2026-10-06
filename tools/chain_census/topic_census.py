@@ -5,7 +5,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 from Crypto.Hash import keccak
-from tools.chain_census.collect import RateLimiter, RpcRangeOrLimitError
+from tools.chain_census.collect import SharedP5RateLimiter, RpcRangeOrLimitError
 
 def topic(signature: str) -> str:
     h = keccak.new(digest_bits=256); h.update(signature.encode()); return "0x" + h.hexdigest()
@@ -33,11 +33,26 @@ KNOWN = {topic(v).lower(): k for k,v in SIGNATURES.items()}
 
 class ReadOnlyRpc:
     ALLOWED = frozenset({"eth_getLogs", "eth_getTransactionByHash", "eth_getTransactionReceipt", "eth_getBlockByNumber", "eth_blockNumber", "debug_traceTransaction"})
-    def __init__(self, url: str, max_rps: float = 5):
+    def __init__(self, url: str, max_rps: float = 5, health_url: str | None = None):
         from tools.chain_census.collect import HttpRpcClient
-        self.client = HttpRpcClient(url, RateLimiter(max_rps))
+        self.client = HttpRpcClient(url, SharedP5RateLimiter(max_rps))
+        self.health = HttpRpcClient(health_url or url, self.client.rate_limiter)
+
+    def wait_healthy(self) -> None:
+        while True:
+            head = int(self.health.call("eth_blockNumber", []).get("result", "0x0"), 16)
+            row = self.health.call("eth_getBlockByNumber", [hex(head), False]).get("result") or {}
+            try:
+                lag = time.time() - int(row["timestamp"], 16)
+            except (KeyError, TypeError, ValueError):
+                raise RuntimeError("health check returned no valid head timestamp")
+            if lag <= 2:
+                return
+            time.sleep(1)
     def call(self, method: str, params: list[Any]):
         if method not in self.ALLOWED: raise PermissionError(f"RPC method denied: {method}")
+        if method not in ("eth_blockNumber", "eth_getBlockByNumber"):
+            self.wait_healthy()
         return self.client.call(method, params)
 
 def sampled_blocks(start: int, end: int, frac: float, seed: int = 5091) -> list[int]:
@@ -74,8 +89,11 @@ def census(rpc: Any, start: int, end: int, sample_frac: float=.1, chunk: int=50,
     return {"window":{"from":start,"to":end},"sample_frac":sample_frac,"seed":seed,"sampled_blocks":len(sampled),"groups":sorted(rows,key=lambda x:(x["name"]=="UNKNOWN",-x["count"])) ,"unknown": [r for r in rows if r["name"]=="UNKNOWN"]}
 
 def parse_args(argv=None):
-    p=argparse.ArgumentParser(); p.add_argument("--rpc",required=True); p.add_argument("--from-block",type=int,required=True); p.add_argument("--to-block",type=int,required=True); p.add_argument("--out",type=Path,required=True); p.add_argument("--sample-frac",type=float,default=.1); p.add_argument("--chunk",type=int,default=50); p.add_argument("--max-rps",type=float,default=5); p.add_argument("--seed",type=int,default=5091)
+    p=argparse.ArgumentParser(); p.add_argument("--rpc",required=True); p.add_argument("--from-block",type=int,required=True); p.add_argument("--to-block",type=int,required=True); p.add_argument("--out",type=Path,required=True); p.add_argument("--sample-frac",type=float,default=.1); p.add_argument("--chunk",type=int,default=50); p.add_argument("--max-rps",type=float,default=5); p.add_argument("--health-url",default=None); p.add_argument("--seed",type=int,default=5091)
     return p.parse_args(argv)
 def main(argv=None):
-    a=parse_args(argv); data=census(ReadOnlyRpc(a.rpc,min(5.0,a.max_rps)),a.from_block,a.to_block,a.sample_frac,a.chunk,a.seed); a.out.write_text(json.dumps(data,indent=2)+"\n"); print(json.dumps({"groups":len(data["groups"]),"sampled_blocks":data["sampled_blocks"]})); return 0
+    a=parse_args(argv)
+    if a.max_rps <= 0 or a.max_rps > SharedP5RateLimiter.GLOBAL_MAX_RPS:
+        raise ValueError(f"--max-rps must be in (0,{SharedP5RateLimiter.GLOBAL_MAX_RPS:g}]")
+    data=census(ReadOnlyRpc(a.rpc,a.max_rps,a.health_url),a.from_block,a.to_block,a.sample_frac,a.chunk,a.seed); a.out.write_text(json.dumps(data,indent=2)+"\n"); print(json.dumps({"groups":len(data["groups"]),"sampled_blocks":data["sampled_blocks"]})); return 0
 if __name__=="__main__": sys.exit(main())

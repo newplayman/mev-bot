@@ -188,3 +188,49 @@ def test_txmeta_selects_multi_swap_txs_and_resumes(tmp_path):
 def test_snapshot_subcommand_parses_to_gate_args():
     a = C.parse_args(["snapshot", "--final-state", "f.json.gz", "--out", "g.json"])
     assert a.subcommand == "snapshot" and str(a.final_state) == "f.json.gz"
+
+
+def test_txmeta_single_swap_not_cycle_filtered_and_cap_is_reported(tmp_path):
+    shards=tmp_path/"single"; shards.mkdir()
+    row={"transactionHash":"0xaa","topics":[C.TOPIC_V3_SWAP],"blockNumber":"0x64"}
+    with gzip.open(shards/"logs_100_199.jsonl.gz","wt") as f:
+        f.write(json.dumps(row)+"\n")
+    class Cl:
+        def call(self,method,params):
+            if method=="eth_getTransactionByHash": return {"result":{"from":"0x1","to":"0x2"}}
+            return {"result":{"gasUsed":"0x0","effectiveGasPrice":"0x0","blockNumber":"0x64","logs":[]}}
+    out=tmp_path/"single.jsonl.gz"
+    result=C.collect_txmeta(Cl(),shards,out,pool_meta={"unused":{}},min_swaps=1,max_txs=1)
+    assert result["candidate_count_before_cap"]==1 and result["max_txs_reached"]
+    assert result["truncated"] is False and result["truncated_by_max_txs"]==0
+    record=json.loads(gzip.open(out,"rt").readline())
+    assert "logs" not in record  # Persist only compact receipt Transfer rows.
+
+
+def test_txmeta_cap_truncation_is_explicit(tmp_path):
+    shards=tmp_path/"cap"; shards.mkdir()
+    with gzip.open(shards/"logs_1_3.jsonl.gz","wt") as f:
+        for h in ("0xaa","0xbb"):
+            f.write(json.dumps({"transactionHash":h,"topics":[C.TOPIC_V3_SWAP],"blockNumber":"0x1"})+"\n")
+            f.write(json.dumps({"transactionHash":h,"topics":[C.TOPIC_V2_SWAP],"blockNumber":"0x1"})+"\n")
+    class Cl:
+        def call(self,method,params):
+            if method=="eth_getTransactionByHash": return {"result":{"from":"0x1"}}
+            return {"result":{"gasUsed":"0x0","effectiveGasPrice":"0x0","blockNumber":"0x1"}}
+    result=C.collect_txmeta(Cl(),shards,tmp_path/"cap.jsonl.gz",max_txs=1)
+    assert result["candidate_count_before_cap"]==2 and result["truncated"]
+    assert result["truncated_by_max_txs"]==1
+
+
+def test_receipt_storage_filters_to_transfer_and_weth_flow_rows():
+    owner="0x"+"1"*40; zero="0x"+"0"*40
+    from tools.chain_census.profit_census import WETH_DEPOSIT, WETH_WITHDRAW
+    rc={"logs":[
+        {"address":"0x"+"2"*40,"topics":[C.TRANSFER_TOPIC,"0x"+"0"*24+zero[2:],"0x"+"0"*24+owner[2:]],"data":hex(3)},
+        {"address":"0x"+"3"*40,"topics":[WETH_DEPOSIT,"0x"+"0"*24+owner[2:]],"data":hex(4)},
+        {"address":"0x"+"4"*40,"topics":["0x"+"0"*64],"data":"0x"},
+    ]}
+    rows=C.receipt_transfers(rc)
+    assert len(rows)==2
+    assert rows[0]["address"]=="0x"+"2"*40 and rows[0]["to"]==owner
+    assert rows[1]["address"]=="native_eth" and rows[1]["from"]==owner

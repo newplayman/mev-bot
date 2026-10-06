@@ -122,7 +122,7 @@ def _run_txmeta(tmp_path, monkeypatch, extra):
             return rpc.call(m, p)
     monkeypatch.setattr(C, "HttpRpcClient", Fake)
     out = tmp_path / "tm.jsonl.gz"
-    rc = C.main(["txmeta", "--shards-dir", str(d), "--out", str(out), "--max-rps", "1000"] + extra)
+    rc = C.main(["txmeta", "--shards-dir", str(d), "--out", str(out), "--max-rps", "25"] + extra)
     assert rc == 0
     return sorted({c[1] for c in rpc.calls if c[0] == "eth_getTransactionByHash"})
 

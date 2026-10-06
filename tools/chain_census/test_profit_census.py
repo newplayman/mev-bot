@@ -16,7 +16,8 @@ def test_txmeta_keeps_value_receipt_logs_and_l1_fields():
     rc={"gasUsed":"0x2","effectiveGasPrice":"0x3","l1Fee":"0x4","logs":[{"topics":[]}]}
     row=build_txmeta_record("0xhash",tx,rc)
     assert (row["value"],row["l1Fee"],row["gasUsed"]) == (16,4,2)
-    assert row["logs"] == rc["logs"]
+    assert "logs" not in row
+    assert row["transfers"] == []
 
 
 def test_sampling_is_deterministic_and_bounded():
@@ -197,6 +198,8 @@ def test_new_pool_pair_created_positive_and_expired_near_miss(tmp_path):
                                  {"hash":"0x"+"2"*64,"from":"0x"+"3"*40,"blockNumber":8,"logs":[create]}],
                        {pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}},new_pool_blocks=2)[0]
     assert row["category"]=="NEW_POOL" and row["net_usd"]==3.0  # +3 USDC-equivalent receipt, zero gas = +$3.
+    assert row["evidence"]["trigger"]=={"pool":pool,"pool_created_block":8,"trigger_tx":"0x"+"2"*64,
+        "trigger_block":8,"trigger_log_index":1,"block_delta":2}
     create["blockNumber"]="0x7"
     row=_run_rows_full(tmp_path,[_profitable_meta(tx,wallet,[swap],block=10),
                                  {"hash":"0x"+"2"*64,"from":"0x"+"3"*40,"blockNumber":7,"logs":[create]}],
@@ -221,6 +224,8 @@ def test_oracle_backrun_precedes_swap_positive_and_late_update_near_miss(tmp_pat
                                  {"hash":oracle_tx,"from":"0x"+"8"*40,"blockNumber":10,"logs":[oracle]}],
                        {pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}})
     assert rows[0]["category"]=="ORACLE_BACKRUN" and rows[0]["net_usd"]==3.0  # +3 tokens at $1, zero gas.
+    assert rows[0]["evidence"]["trigger"]["trigger_tx"]==oracle_tx
+    assert rows[0]["evidence"]["trigger"]["trigger_log_index"]==1
     oracle["logIndex"]="0x3"
     rows=_run_rows_full(tmp_path,[_profitable_meta(tx,wallet,[swap]),
                                  {"hash":oracle_tx,"from":"0x"+"8"*40,"blockNumber":10,"logs":[oracle]}],
@@ -264,7 +269,7 @@ def test_sandwich_same_beneficiary_and_opposite_legs_positive_and_near_miss(tmp_
     pool="0x"+"5"*40; wallet="0x"+"1"*40; victim="0x"+"8"*40; other="0x"+"9"*40
     a="0x"+"a"*64; v="0x"+"b"*64; z="0x"+"c"*64
     metas=[_profitable_meta(a,wallet,[_swap_for(a,pool,1)],ti=0),
-           {"hash":v,"from":victim,"to":"0x"+"4"*40,"blockNumber":10,"transactionIndex":1,"logs":[_swap_for(v,pool,2,reverse=True)]},
+           {"hash":v,"from":victim,"to":"0x"+"4"*40,"blockNumber":10,"transactionIndex":1,"logs":[_swap_for(v,pool,2)]},
            {"hash":z,"from":wallet,"to":"0x"+"4"*40,"blockNumber":10,"transactionIndex":2,"logs":[_swap_for(z,pool,3,reverse=True)]}]
     result=_run_rows(tmp_path,metas,{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}})
     assert result[0]["category"]=="SANDWICH"
@@ -272,6 +277,9 @@ def test_sandwich_same_beneficiary_and_opposite_legs_positive_and_near_miss(tmp_
     metas[-1]["from"]=other
     result=_run_rows(tmp_path,metas,{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}})
     assert result[0]["category"]!="SANDWICH"
+    metas[-1]["from"]=wallet; metas[1]["logs"]=[_swap_for(v,pool,2,reverse=True)]
+    result=_run_rows(tmp_path,metas,{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}})
+    assert result[0]["category"]!="SANDWICH"  # victim must follow the front-run direction.
 
 
 def _v4_modify(pool_id, manager, sender, delta, li, tx):
@@ -296,6 +304,33 @@ def test_v4_jit_signed_modify_liquidity_positive_and_near_miss(tmp_path):
     assert row["category"]!="JIT"  # negative delta removes; positive delta adds
 
 
+def test_v4_modify_liquidity_owner_is_indexed_sender_topic2(tmp_path):
+    pool="0x"+"5"*64; manager="0x"+"6"*40; lp="0x"+"1"*40; other="0x"+"7"*40
+    add_tx="0x"+"a"*64; swap_tx="0x"+"b"*64; remove_tx="0x"+"c"*64
+    logs=[_v4_modify(pool,manager,lp,100,1,add_tx),_v4_swap_for(pool,lp,swap_tx,2),
+          _v4_modify(pool,manager,other,-100,3,remove_tx)]
+    metas=[{"hash":add_tx,"from":lp,"blockNumber":10,"transactionIndex":0,"logs":[logs[0]]},
+           {"hash":swap_tx,"from":"0x"+"8"*40,"blockNumber":10,"transactionIndex":1,"logs":[logs[1]]},
+           _profitable_meta(remove_tx,other,[logs[2]],ti=2)]
+    row=_run_rows(tmp_path,metas,{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"8"*40}})[-1]
+    assert row["category"]!="JIT"  # topic[2] sender differs; topic[1] poolId equality is not owner equality.
+
+
+def test_v3_jit_spans_mint_swap_burn_transactions_same_block(tmp_path):
+    pool="0x"+"5"*40; owner="0x"+"1"*40; other="0x"+"8"*40
+    mint_tx="0x"+"a"*64; swap_tx="0x"+"b"*64; burn_tx="0x"+"c"*64
+    mint=_v3_mint(pool,mint_tx,"0x"+"9"*40,owner,1)
+    swap=_swap_for(swap_tx,pool,2)
+    burn=_v3_burn(pool,burn_tx,owner,3)
+    metas=[{"hash":mint_tx,"from":owner,"blockNumber":10,"transactionIndex":0,"logs":[mint]},
+           {"hash":swap_tx,"from":other,"blockNumber":10,"transactionIndex":1,"logs":[swap]},
+           _profitable_meta(burn_tx,owner,[burn],ti=2)]
+    row=_run_rows(tmp_path,metas,{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}})[-1]
+    assert row["category"]=="JIT"
+    assert row["evidence"]["trigger"]["add_tx"]==mint_tx
+    assert row["evidence"]["trigger"]["swap_tx"]==swap_tx
+
+
 def test_backrun_large_prior_swap_positive_and_near_miss(tmp_path):
     pool="0x"+"5"*40; wallet="0x"+"1"*40; prior="0x"+"e"*64; own="0x"+"f"*64
     prior_log=_swap_for(prior,pool,1)
@@ -313,8 +348,11 @@ def test_backrun_large_prior_swap_positive_and_near_miss(tmp_path):
 
 def test_liquidation_signature_positive_and_wrong_signature_near_miss(tmp_path):
     from tools.chain_census.profit_census import LIQUIDATION, UNVERIFIED_LIQUIDATION
-    from tools.chain_census.topic_census import SIGNATURES
+    from tools.chain_census.topic_census import SIGNATURES, topic
+    from tools.morpho_scan import MORPHO_EVENT_SIGNATURES
     assert SIGNATURES["Morpho Blue Liquidate"]=="Liquidate(bytes32,address,address,uint256,uint256,uint256,uint256,uint256)"
+    assert SIGNATURES["Morpho Blue Liquidate"]==MORPHO_EVENT_SIGNATURES["Liquidate"]
+    assert topic(SIGNATURES["Morpho Blue Liquidate"])=="0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
     assert SIGNATURES["Unverified Morpho-like Liquidate"]=="Liquidate(address,address,address,uint256,uint256,uint256)"
     tx="0x"+"1"*64; wallet="0x"+"2"*40; token="0x"+"2"*40
     sig=next(iter(LIQUIDATION))
@@ -342,6 +380,21 @@ def test_cyclic_attribution_positive_and_broken_cycle_near_miss(tmp_path):
     logs[1]["data"]="0x"+"".join(_word(n) for n in (1, -1,1<<96,1000,0,3000))
     row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,logs)],{p0:{"token0":x,"token1":y},p1:{"token0":x,"token1":y}})[0]
     assert row["category"]!="CYCLIC"
+
+
+def test_classification_priority_cyclic_precedes_liquidation(tmp_path):
+    x="0x"+"2"*40; y="0x"+"7"*40; p0="0x"+"5"*40; p1="0x"+"6"*40
+    wallet="0x"+"1"*40; tx="0x"+"a"*64
+    def v2(pool,idx):
+        return {"address":pool,"topics":[attr.TOPIC_V2_SWAP,_topic_addr(wallet),_topic_addr(wallet)],
+                "data":"0x"+"".join(_word(n) for n in (1_000_000,0,0,500)),"transactionHash":tx,"blockNumber":"0xa","logIndex":hex(idx)}
+    logs=[v2(p0,1),_swap_for(tx,p1,2)]
+    logs[1]["data"]="0x"+"".join(_word(n) for n in (-1_500_000,500,1<<96,1000,0,3000))
+    from tools.chain_census.profit_census import LIQUIDATION
+    liq={"address":"0x"+"9"*40,"topics":[next(iter(LIQUIDATION))],"data":"0x","transactionHash":tx,"blockNumber":"0xa","logIndex":"0x3"}
+    row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,[*logs,liq])],
+        {p0:{"token0":x,"token1":y},p1:{"token0":x,"token1":y}})[0]
+    assert row["category"]=="CYCLIC"
 
 
 def test_cw_cyclic_reconciliation_keeps_both_set_differences(tmp_path):
@@ -389,6 +442,52 @@ def test_gas_usd_subtracts_from_erc20_and_l1_fee_is_not_double_counted(tmp_path)
           "transfers":[{"address":token,"from":"0x"+"6"*40,"to":wallet,"value":"4000000"}]}
     row=_run_rows_full(tmp_path,[meta],decimals={token:6},prices={token:1},eth_usd=3000)[0]
     assert row["net_usd"]==1.0  # $4 token net less $3 gas; l1Fee is excluded.
+
+
+def test_cw_sink_recipient_and_tx_to_are_beneficiary_keys(tmp_path):
+    wallet="0x"+"1"*40; router="0x"+"5"*40; sink="0x"+"6"*40; token="0x"+"2"*40
+    tx="0x"+"a"*64
+    meta={"hash":tx,"from":wallet,"to":router,"blockNumber":1,"gasUsed":0,"effectiveGasPrice":0,
+          "transfers":[{"address":token,"from":"0x"+"9"*40,"to":sink,"value":"3000000"}]}
+    cw={"incumbents":[{"tx_hash":tx,"validation":{"status":"CONFIRMED_SINK","profit_recipients":[{"addr":sink,"amount":3000000}]}}]}
+    row=_run_rows_full(tmp_path,[meta],attribution=cw)[0]
+    assert row["net_usd"]==3 and sink in row["evidence"]["beneficiaries"]
+    meta["transfers"][0]["to"]=router
+    row=_run_rows_full(tmp_path,[meta])[0]
+    assert row["net_usd"]==3 and router in row["evidence"]["beneficiaries"]
+
+
+def test_weth_deposit_and_withdrawal_native_flow_signs(tmp_path):
+    from tools.chain_census.profit_census import WETH_DEPOSIT, WETH_WITHDRAW
+    from tools.chain_census.attribution import NATIVE_ETH
+    wallet="0x"+"1"*40; tx="0x"+"a"*64; amount=10**18
+    def event(signature):
+        return {"address":"0x"+"2"*40,"topics":[signature,_topic_addr(wallet)],"data":hex(amount),
+                "transactionHash":tx,"blockNumber":"0x1","logIndex":"0x1"}
+    meta={"hash":tx,"from":wallet,"blockNumber":1,"gasUsed":0,"value":0,"logs":[event(WETH_DEPOSIT)]}
+    row=_run_rows_full(tmp_path,[meta],decimals={NATIVE_ETH:18},prices={NATIVE_ETH:2},eth_usd=2)[0]
+    assert row["category"]=="NOT_PROFITABLE" and row["net_usd"]==-2
+    meta["logs"]=[event(WETH_WITHDRAW)]
+    row=_run_rows_full(tmp_path,[meta],decimals={NATIVE_ETH:18},prices={NATIVE_ETH:2},eth_usd=2)[0]
+    assert row["category"]=="UNKNOWN" and row["net_usd"]==2
+
+
+def test_shared_p5_rpc_bucket_rejects_over_limit(tmp_path,monkeypatch):
+    from tools.chain_census.collect import SharedP5RateLimiter
+    from tools.chain_census import collect, topic_census
+    monkeypatch.setattr(collect,"set_low_process_priority",lambda *_:False)
+    with pytest.raises(ValueError,match="max-rps"):
+        SharedP5RateLimiter(26,state_file=tmp_path/"bucket")
+    with pytest.raises(ValueError,match="max-rps"):
+        topic_census.main(["--rpc","http://offline","--from-block","1","--to-block","2",
+                           "--out",str(tmp_path/"topic.json"),"--max-rps","26"])
+    with pytest.raises(ValueError,match="max-rps"):
+        __import__("tools.chain_census.profit_census",fromlist=["main"]).main(
+            ["trace-sample","--rpc","http://offline","--tx-list",str(tmp_path/"absent"),
+             "--out",str(tmp_path/"trace.json"),"--max-rps","26"])
+    with pytest.raises(ValueError,match="max-rps"):
+        collect.main(["txmeta","--rpc","http://offline","--shards-dir",str(tmp_path),
+                "--out",str(tmp_path/"txmeta.jsonl.gz"),"--max-rps","26"])
 
 
 def test_no_swap_oracle_record_and_bad_record_continue(tmp_path):
