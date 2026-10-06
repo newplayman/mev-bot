@@ -430,7 +430,6 @@ impl Gate {
             self.in_flight.store(false, Ordering::Release);
             return Err(self.record_refusal(order, RefusalReason::SpendInsufficient));
         }
-
         // Per-order gas cap (P4e-3 item 1). Python reference (8eef5af tools/live/live_submitter.py:1133-1134):
         //   `if worst > gc.max_gas_wei_per_trade:`
         //   `    raise SpendCapExceeded("worst-case cost exceeds Governor per-trade gas cap")`
@@ -748,6 +747,19 @@ impl Gate {
     // ========================================================================
 
     pub fn grant_lease(&self, grant: &GrantLease) -> Result<LeaseAck, CtlError> {
+        // Absolute spend cap (P4e-3 item 3). Python (8eef5af live_submitter.py:420-421):
+        //   `if type(m) is not int or not (0 < m <= ABSOLUTE_MAX_SPEND_WEI):` -> SendRefused.
+        // A refused grant changes no lease state.
+        if let Err(e) = gas_settle::validate_lease_limits(grant.max_spend_wei, grant.max_gas_wei_per_order) {
+            let ts_ms = self.clock.wall_now_ms();
+            self.events.log(
+                ts_ms,
+                "lease_grant_refused",
+                &serde_json::json!({ "lease_id": grant.lease_id, "reason": e.to_string() }),
+            );
+            return Err(CtlError::LeaseRefused(e.to_string()));
+        }
+
         let current_nonce = self.local_nonce.load(Ordering::Acquire);
         if grant.nonce_expected != current_nonce {
             let reason = format!(

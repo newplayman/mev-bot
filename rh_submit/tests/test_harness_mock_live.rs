@@ -231,7 +231,7 @@ fn test_harness_mock_live_full_pipeline() {
             "ts_ms": 1700000000000u64,
             "lease_id": lease_id,
             "max_orders": 3,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": local_nonce
@@ -547,7 +547,7 @@ fn test_harness_mock_live_consecutive_synthetic_orders_success() {
             "ts_ms": 1700000000000u64,
             "lease_id": lease_id,
             "max_orders": 3,
-            "max_spend_wei": 10_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 1_000_000_000_000_000u128,
             "ttl_s": 120,
             "nonce_expected": local_nonce
@@ -714,7 +714,7 @@ fn test_harness_mock_live_wrong_hash_override_trips_halt_and_propagates_to_clien
             "ts_ms": 1700000000000u64,
             "lease_id": lease_id,
             "max_orders": 3,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": local_nonce
@@ -844,7 +844,7 @@ fn test_harness_aux_outcome_handoff_failure_halts() {
             "ts_ms": 1700000000000u64,
             "lease_id": lease_id,
             "max_orders": 3,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": local_nonce

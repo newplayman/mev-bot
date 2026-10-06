@@ -78,7 +78,7 @@ def main():
         "ts_ms": int(time.time() * 1000),
         "lease_id": lease_id,
         "max_orders": 3,
-        "max_spend_wei": 10000000000000000000,
+        "max_spend_wei": 10000000000000000,
         "max_gas_wei_per_order": 50000000000000000,
         "ttl_s": 3600,
         "nonce_expected": local_nonce,

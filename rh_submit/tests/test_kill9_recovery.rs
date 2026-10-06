@@ -162,7 +162,7 @@ fn test_kill9_recovery_after_intent_durable_before_send() {
             "ts_ms": 1700000000000u64,
             "lease_id": lease_id,
             "max_orders": 3,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": 0
@@ -339,7 +339,7 @@ fn test_kill9_recovery_after_send_before_outcome() {
             "ts_ms": 1700000000000u64,
             "lease_id": lease_id,
             "max_orders": 3,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": 0

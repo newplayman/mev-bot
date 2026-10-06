@@ -9,6 +9,7 @@ use rh_ctl::clock::MockClock;
 use rh_ctl::error::{CtlError, RefusalReason};
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
+use rh_ctl::gas_settle::ABSOLUTE_MAX_SPEND_WEI;
 use rh_ctl::gate::{CheckOrder, Gate, GateConfig};
 use rh_ctl::journal::PresendJournal;
 use rh_ctl::kill_file::KillFileChecker;
@@ -217,5 +218,57 @@ fn item2_tracker_level_error_leaves_slot_untouched() {
     let ok = t.report_outcome(2, 2, "o", OutcomeResult::Success, 1000, None, None, vec![]);
     assert!(ok.unwrap().is_some());
     assert!(!t.is_in_flight());
+}
+
+// ---------------------------------------------------------------------------
+// Item 3: absolute lease spend cap
+// ---------------------------------------------------------------------------
+
+#[test]
+fn item3_absolute_cap_value_matches_python() {
+    // Python live_submitter.py:118 `ABSOLUTE_MAX_SPEND_WEI = 10**16`
+    assert_eq!(ABSOLUTE_MAX_SPEND_WEI, 10u128.pow(16));
+}
+
+#[test]
+fn item3_lease_at_absolute_cap_is_granted() {
+    let env = new_gate();
+    assert!(grant(&env.gate, ABSOLUTE_MAX_SPEND_WEI, CAP).is_ok());
+    heartbeat(&env.gate);
+    assert_eq!(spend_left(&env.gate), ABSOLUTE_MAX_SPEND_WEI);
+}
+
+#[test]
+fn item3_lease_above_absolute_cap_refused_and_no_lease_activated() {
+    let env = new_gate();
+    let res = grant(&env.gate, ABSOLUTE_MAX_SPEND_WEI + 1, CAP);
+    assert!(matches!(res, Err(CtlError::LeaseRefused(_))), "got {res:?}");
+    heartbeat(&env.gate);
+    let refusal = env.gate.check_and_reserve(&order("o", 1)).unwrap_err();
+    assert_eq!(refusal.reason, RefusalReason::NoValidLease);
+}
+
+#[test]
+fn item3_literal_values_around_python_cap_1e16() {
+    // Literal wei values (not derived from the Rust constant) so a wrong constant is caught.
+    let env = new_gate();
+    assert!(matches!(grant(&env.gate, 10_000_000_000_000_001, CAP), Err(CtlError::LeaseRefused(_))));
+    assert!(matches!(grant(&env.gate, 1_000_000_000_000_000_000, CAP), Err(CtlError::LeaseRefused(_))));
+    assert!(grant(&env.gate, 10_000_000_000_000_000, CAP).is_ok());
+}
+
+#[test]
+fn item3_zero_spend_and_zero_gas_cap_refused() {
+    let env = new_gate();
+    assert!(matches!(grant(&env.gate, 0, CAP), Err(CtlError::LeaseRefused(_))));
+    assert!(matches!(grant(&env.gate, SPEND, 0), Err(CtlError::LeaseRefused(_))));
+}
+
+#[test]
+fn item3_refused_regrant_does_not_disturb_active_lease() {
+    let env = leased_env(SPEND, CAP);
+    let before = spend_left(&env.gate);
+    assert!(grant(&env.gate, ABSOLUTE_MAX_SPEND_WEI * 100, CAP).is_err());
+    assert_eq!(spend_left(&env.gate), before);
 }
 

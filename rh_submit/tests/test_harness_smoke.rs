@@ -141,7 +141,7 @@ fn test_harness_full_chain_smoke() {
         "ts_ms": current_now_ms,
         "lease_id": lease_id,
         "max_orders": 3,
-        "max_spend_wei": 10_000_000_000_000_000_000u128,
+        "max_spend_wei": 10_000_000_000_000_000u128,
         "max_gas_wei_per_order": 50_000_000_000_000u64,
         "ttl_s": 3600,
         "nonce_expected": initial_nonce

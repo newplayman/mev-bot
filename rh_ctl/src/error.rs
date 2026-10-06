@@ -120,6 +120,8 @@ pub enum CtlError {
     AlreadyHalted(String),
     /// Fail-closed settlement violation (e.g. malformed receipt); the gate has been halted.
     SettlementHalt(String),
+    /// Lease grant refused by the absolute spend / gas cap validation.
+    LeaseRefused(String),
 }
 
 impl fmt::Display for CtlError {
@@ -134,6 +136,7 @@ impl fmt::Display for CtlError {
             Self::JournalFull => write!(f, "Journal full: preallocated capacity exhausted"),
             Self::AlreadyHalted(s) => write!(f, "Control plane halted: {}", s),
             Self::SettlementHalt(s) => write!(f, "Settlement halt: {}", s),
+            Self::LeaseRefused(s) => write!(f, "Lease refused: {}", s),
         }
     }
 }

@@ -16,12 +16,63 @@
 
 use crate::types::OutcomeResult;
 
+/// Hard ceiling for a lease's `max_spend_wei` (1e16 wei = 0.01 ETH).
+/// Python: `ABSOLUTE_MAX_SPEND_WEI = 10**16` (live_submitter.py:118).
+pub const ABSOLUTE_MAX_SPEND_WEI: u128 = 10_000_000_000_000_000;
+
+/// Python: `DEFAULT_MAX_SPEND_WEI = 5 * 10**15` (live_submitter.py:117).
+pub const DEFAULT_MAX_SPEND_WEI: u128 = 5_000_000_000_000_000;
+
 /// True when the order's worst-case gas wei exceeds the per-order cap.
 /// Strict `>` (equal passes), no "0 = disabled" escape: cap 0 refuses every order with worst > 0.
 /// Python: `if worst > gc.max_gas_wei_per_trade:` (live_submitter.py:1133).
 #[inline]
 pub fn order_exceeds_gas_cap(worst_case_wei: u128, max_gas_wei_per_order: u128) -> bool {
     worst_case_wei > max_gas_wei_per_order
+}
+
+/// Why a lease grant was refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LeaseLimitError {
+    /// `max_spend_wei == 0`.
+    SpendNotPositive,
+    /// `max_spend_wei > ABSOLUTE_MAX_SPEND_WEI`.
+    SpendAboveAbsoluteCap { requested: u128, cap: u128 },
+    /// `max_gas_wei_per_order == 0` (would refuse every order; reject the grant instead).
+    GasCapNotPositive,
+}
+
+impl std::fmt::Display for LeaseLimitError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::SpendNotPositive => write!(f, "max_spend_wei must be > 0"),
+            Self::SpendAboveAbsoluteCap { requested, cap } => {
+                write!(f, "max_spend_wei {requested} exceeds ABSOLUTE_MAX_SPEND_WEI {cap}")
+            }
+            Self::GasCapNotPositive => write!(f, "max_gas_wei_per_order must be > 0"),
+        }
+    }
+}
+
+/// Validates the spend limits of a lease grant.
+/// Python: `not (0 < m <= ABSOLUTE_MAX_SPEND_WEI)` -> refuse (live_submitter.py:420-421).
+pub fn validate_lease_limits(
+    max_spend_wei: u128,
+    max_gas_wei_per_order: u128,
+) -> Result<(), LeaseLimitError> {
+    if max_spend_wei == 0 {
+        return Err(LeaseLimitError::SpendNotPositive);
+    }
+    if max_spend_wei > ABSOLUTE_MAX_SPEND_WEI {
+        return Err(LeaseLimitError::SpendAboveAbsoluteCap {
+            requested: max_spend_wei,
+            cap: ABSOLUTE_MAX_SPEND_WEI,
+        });
+    }
+    if max_gas_wei_per_order == 0 {
+        return Err(LeaseLimitError::GasCapNotPositive);
+    }
+    Ok(())
 }
 
 /// Receipt settlement violation. The caller MUST halt the gate (fail-closed) and leave the order
@@ -92,9 +143,23 @@ mod tests {
 
     #[test]
     fn caps_and_constants() {
+        assert_eq!(ABSOLUTE_MAX_SPEND_WEI, 10u128.pow(16));
+        assert_eq!(DEFAULT_MAX_SPEND_WEI, 5 * 10u128.pow(15));
         assert!(!order_exceeds_gas_cap(100, 100));
         assert!(order_exceeds_gas_cap(101, 100));
         assert!(order_exceeds_gas_cap(1, 0));
+    }
+
+
+    #[test]
+    fn lease_limits() {
+        assert!(validate_lease_limits(ABSOLUTE_MAX_SPEND_WEI, 1).is_ok());
+        assert_eq!(validate_lease_limits(0, 1), Err(LeaseLimitError::SpendNotPositive));
+        assert!(matches!(
+            validate_lease_limits(ABSOLUTE_MAX_SPEND_WEI + 1, 1),
+            Err(LeaseLimitError::SpendAboveAbsoluteCap { .. })
+        ));
+        assert_eq!(validate_lease_limits(1, 0), Err(LeaseLimitError::GasCapNotPositive));
     }
 
 
