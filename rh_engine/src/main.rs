@@ -168,6 +168,9 @@ pub struct ShadowArgs {
     #[arg(long, default_value_t = 0.1, help = "Initial base fee in gwei")]
     pub base_fee_gwei: f64,
 
+    #[arg(long, value_enum, default_value = "best1", help = "Orders built per log: best1 or all")]
+    pub orders_per_log: rh_replay::config::OrdersPerLog,
+
     /// Feed WebSocket URL (e.g. ws://127.0.0.1:9642). Starts feed ingest in its own thread
     /// and records per-block feed-frame arrival times for orders_timing.jsonl.
     #[arg(long)]
@@ -276,6 +279,9 @@ pub struct CheckDeterminismArgs {
     /// ETH price USD override
     #[arg(long)]
     pub eth_price_usd: Option<f64>,
+
+    #[arg(long, value_enum, default_value = "best1", help = "Orders built per log: best1 or all")]
+    pub orders_per_log: rh_replay::config::OrdersPerLog,
 }
 
 pub fn load_addresses(path: &Path) -> anyhow::Result<Vec<String>> {
@@ -643,6 +649,9 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         eth_price_usd: args.eth_price_usd,
         base_fee_gwei: args.base_fee_gwei,
         clock: ClockMode::Live,
+        orders_per_log: args.orders_per_log,
+        check_subset_all: None,
+        check_subset_best1: None,
     };
 
     let mut pl = Pipeline::new(
@@ -935,6 +944,9 @@ fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
         eth_price_usd: args.eth_price_usd,
         base_fee_gwei: args.base_fee_gwei,
         clock: args.clock,
+        orders_per_log: args.orders_per_log,
+        check_subset_all: None,
+        check_subset_best1: None,
     };
 
     // Load run_config.json from the output directory when present.

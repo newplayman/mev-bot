@@ -8,5 +8,6 @@ pub mod pyrandom;
 pub mod replay;
 pub mod report;
 pub mod rpc;
+pub mod subset_checker;
 pub mod types;
 pub mod window;

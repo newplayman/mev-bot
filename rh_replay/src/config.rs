@@ -78,6 +78,25 @@ pub struct Config {
 
     #[arg(long, value_enum, default_value = "synthetic", help = "Clock mode: synthetic, live, recorded")]
     pub clock: crate::clock::ClockMode,
+
+    #[arg(long, value_enum, default_value = "all", help = "Orders built per log: best1 or all")]
+    pub orders_per_log: OrdersPerLog,
+
+    #[arg(long, help = "Path to all-mode decisions.jsonl for best1 subset check")]
+    pub check_subset_all: Option<PathBuf>,
+
+    #[arg(long, help = "Path to best1-mode decisions.jsonl for best1 subset check")]
+    pub check_subset_best1: Option<PathBuf>,
+}
+
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum OrdersPerLog {
+    #[default]
+    #[value(name = "all")]
+    All,
+    #[value(name = "best1")]
+    Best1,
 }
 
 impl Default for Config {
@@ -107,6 +126,9 @@ impl Default for Config {
             eth_price_usd: None,
             base_fee_gwei: 0.1,
             clock: crate::clock::ClockMode::Synthetic,
+            orders_per_log: OrdersPerLog::All,
+            check_subset_all: None,
+            check_subset_best1: None,
         }
     }
 }
@@ -129,6 +151,8 @@ pub struct RunConfig {
     pub market_refs_interval: f64,
     pub bootstrap_concurrency: usize,
     pub base_fee_gwei: f64,
+    #[serde(default)]
+    pub orders_per_log: OrdersPerLog,
 }
 
 impl RunConfig {
@@ -147,6 +171,7 @@ impl RunConfig {
             market_refs_interval: cfg.market_refs_interval,
             bootstrap_concurrency: cfg.bootstrap_concurrency,
             base_fee_gwei: cfg.base_fee_gwei,
+            orders_per_log: cfg.orders_per_log,
         }
     }
 
@@ -205,6 +230,7 @@ impl RunConfig {
         reconcile!(market_refs_interval);
         reconcile!(bootstrap_concurrency);
         reconcile!(base_fee_gwei);
+        reconcile!(orders_per_log);
 
         mismatches
     }

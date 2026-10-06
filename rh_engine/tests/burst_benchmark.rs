@@ -435,7 +435,7 @@ fn test_finer_split_microbenchmark() {
         shadow_order_opt = Some(rh_replay::replay::build_shadow_order(
             &sig, meta_c, meta_e, &res, quote, &pl.market, &rh_quote::CachedTaxStatus::unknown(),
             pl.now_wall, 101, 1, eff_hurdle, eff_excess, &pl.lss, &snap_c, &snap_e,
-            &pl.wl, &pl.v2_fee_table, rh_replay::replay::OrderBuildInputs {
+            pl.wl, &pl.v2_fee_table, rh_replay::replay::OrderBuildInputs {
                 state_block_cheap: sig.block_number,
                 state_block_expensive: sig.block_number,
                 fee_bps_cheap_int: 30,
@@ -525,4 +525,233 @@ fn test_finer_split_microbenchmark() {
     println!("  DecisionLogJson serialization (1 order):   {:8.2} ns ({:5.2} us)", serde_1_order_ns, serde_1_order_ns / 1000.0);
     println!("  DecisionLogJson serialization (34 orders):  {:8.2} ns ({:5.2} us)", serde_34_orders_ns, serde_34_orders_ns / 1000.0);
     println!("===============================================================");
+}
+
+#[test]
+fn test_best1_vs_all_latency_and_subset() {
+    const NUM_CANDIDATES: usize = 34;
+    let (wl, trigger_pool, candidates) = create_burst_fixture(NUM_CANDIDATES);
+
+    let eth_unit = U256::from(10).pow(U256::from(18));
+    let usdc_unit = U256::from(10).pow(U256::from(6));
+    let r0_seed = U256::from(100) * eth_unit;
+    let r1_seed = U256::from(200_000) * usdc_unit;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let out_dir_all = tmp.path().join("out_all");
+    let out_dir_best1 = tmp.path().join("out_best1");
+    std::fs::create_dir_all(&out_dir_all).unwrap();
+    std::fs::create_dir_all(&out_dir_best1).unwrap();
+
+    let all_decisions_path = out_dir_all.join("decisions.jsonl");
+    let best1_decisions_path = out_dir_best1.join("decisions.jsonl");
+
+    // 1. Run ALL mode
+    let cfg_all = Config {
+        out: out_dir_all.clone(),
+        clock: ClockMode::Live,
+        min_net_profit_usd: 0.03,
+        min_effective_excess_bps: 3.0,
+        orders_per_log: rh_replay::config::OrdersPerLog::All,
+        ..Default::default()
+    };
+    let mut pl_all = Pipeline::new(
+        &cfg_all,
+        &wl,
+        None,
+        TaxCache::default(),
+        PairPersistenceTable::default(),
+        Some(2500.0),
+    );
+
+    // Warmup candidates using RawLog
+    for (i, pool) in candidates.iter().enumerate() {
+        let raw = RawLog {
+            address: Some(format_address(pool)),
+            topics: vec![format!("0x{}", hex::encode(V2_SYNC_TOPIC))],
+            data: Some(format!("0x{}", hex::encode(sync_log_data(r0_seed, r1_seed)))),
+            block_number: Some(serde_json::json!(100)),
+            log_index: Some(serde_json::json!(i as u64 + 1)),
+            transaction_index: Some(serde_json::json!(0)),
+            transaction_hash: Some(format!("0x{:064x}", i + 1)),
+            removed: Some(false),
+            recv_ns: None,
+            recv_wall: None,
+            recv_wall_bits: None,
+        };
+        let decoded = raw.decode().unwrap();
+        pl_all.handle_log(&decoded);
+    }
+
+    let mut dec_w_all = std::io::BufWriter::new(File::create(&all_decisions_path).unwrap());
+    let mut corpus_all = CorpusWriter::new_with_writer(Vec::<u8>::new(), None).unwrap();
+    let mut timing_buf_all = Vec::<u8>::new();
+    let mut instr_all = ShadowInstr::new(
+        &mut timing_buf_all,
+        false,
+        0,
+        SanityParams {
+            max_gross_over_notional: 0.05,
+            min_swaps_per_pool: 1,
+        },
+    );
+    let mut lat_all = LatHists::new();
+
+    // Trigger burst log
+    let r0_burst = U256::from(100) * eth_unit;
+    let r1_burst = U256::from(300_000) * usdc_unit;
+    let burst_data = sync_log_data(r0_burst, r1_burst);
+    let t_now = rh_hotpath::clock::mono_ns();
+    let burst_node_log = NodeFullLog {
+        recv_ns: t_now,
+        parsed_ns: t_now + 1000,
+        block: 101,
+        tx_hash: [0x55u8; 32],
+        tx_index: 0,
+        log_index: 1,
+        address: trigger_pool,
+        topic0: V2_SYNC_TOPIC,
+        removed: false,
+        data_len: burst_data.len(),
+        topics: vec![V2_SYNC_TOPIC],
+        data: burst_data.clone(),
+        block_hash: None,
+    };
+
+    let t0 = Instant::now();
+    handle_node_log(
+        &mut pl_all,
+        &mut corpus_all,
+        &mut dec_w_all,
+        &mut instr_all,
+        &mut lat_all,
+        &burst_node_log,
+        t_now + 2000,
+    ).unwrap();
+    let elapsed_all = t0.elapsed();
+    use std::io::Write;
+    dec_w_all.flush().unwrap();
+    drop(dec_w_all);
+
+    // 2. Run BEST1 mode
+    let cfg_best1 = Config {
+        out: out_dir_best1.clone(),
+        clock: ClockMode::Live,
+        min_net_profit_usd: 0.03,
+        min_effective_excess_bps: 3.0,
+        orders_per_log: rh_replay::config::OrdersPerLog::Best1,
+        ..Default::default()
+    };
+    let mut pl_best1 = Pipeline::new(
+        &cfg_best1,
+        &wl,
+        None,
+        TaxCache::default(),
+        PairPersistenceTable::default(),
+        Some(2500.0),
+    );
+
+    // Warmup candidates using RawLog
+    for (i, pool) in candidates.iter().enumerate() {
+        let raw = RawLog {
+            address: Some(format_address(pool)),
+            topics: vec![format!("0x{}", hex::encode(V2_SYNC_TOPIC))],
+            data: Some(format!("0x{}", hex::encode(sync_log_data(r0_seed, r1_seed)))),
+            block_number: Some(serde_json::json!(100)),
+            log_index: Some(serde_json::json!(i as u64 + 1)),
+            transaction_index: Some(serde_json::json!(0)),
+            transaction_hash: Some(format!("0x{:064x}", i + 1)),
+            removed: Some(false),
+            recv_ns: None,
+            recv_wall: None,
+            recv_wall_bits: None,
+        };
+        let decoded = raw.decode().unwrap();
+        pl_best1.handle_log(&decoded);
+    }
+
+    let mut dec_w_best1 = std::io::BufWriter::new(File::create(&best1_decisions_path).unwrap());
+    let mut corpus_best1 = CorpusWriter::new_with_writer(Vec::<u8>::new(), None).unwrap();
+    let mut timing_buf_best1 = Vec::<u8>::new();
+    let mut instr_best1 = ShadowInstr::new(
+        &mut timing_buf_best1,
+        false,
+        0,
+        SanityParams {
+            max_gross_over_notional: 0.05,
+            min_swaps_per_pool: 1,
+        },
+    );
+    let mut lat_best1 = LatHists::new();
+
+    let t_now_b1 = rh_hotpath::clock::mono_ns();
+    let burst_node_log_b1 = NodeFullLog {
+        recv_ns: t_now_b1,
+        parsed_ns: t_now_b1 + 1000,
+        block: 101,
+        tx_hash: [0x55u8; 32],
+        tx_index: 0,
+        log_index: 1,
+        address: trigger_pool,
+        topic0: V2_SYNC_TOPIC,
+        removed: false,
+        data_len: burst_data.len(),
+        topics: vec![V2_SYNC_TOPIC],
+        data: burst_data,
+        block_hash: None,
+    };
+
+    let t0 = Instant::now();
+    handle_node_log(
+        &mut pl_best1,
+        &mut corpus_best1,
+        &mut dec_w_best1,
+        &mut instr_best1,
+        &mut lat_best1,
+        &burst_node_log_b1,
+        t_now_b1 + 2000,
+    ).unwrap();
+    let elapsed_best1 = t0.elapsed();
+    dec_w_best1.flush().unwrap();
+    drop(dec_w_best1);
+
+    // 3. Verify Acceptance Criteria ① & ② with subset_checker
+    let report = rh_replay::subset_checker::check_best1_subset_decisions_files(
+        &all_decisions_path,
+        &best1_decisions_path,
+    ).expect("subset check failed to run");
+
+    report.print_summary();
+    assert!(report.is_success(), "Subset check failed: {:?}", report.first_error);
+    assert_eq!(report.total_orders_all, 34);
+    assert_eq!(report.total_orders_best1, 1);
+    assert_eq!(report.dropped_orders_count, 33);
+    assert_eq!(report.subset_violations, 0);
+    assert_eq!(report.tie_rule_violations, 0);
+    assert_eq!(report.byte_identity_violations, 0);
+
+    // 4. Verify Acceptance Criterion ③: Latency comparison
+    let p50_all = lat_all.recv_to_order.value_at_quantile(0.50);
+    let p90_all = lat_all.recv_to_order.value_at_quantile(0.90);
+    let p99_all = lat_all.recv_to_order.value_at_quantile(0.99);
+
+    let p50_best1 = lat_best1.recv_to_order.value_at_quantile(0.50);
+    let p90_best1 = lat_best1.recv_to_order.value_at_quantile(0.90);
+    let p99_best1 = lat_best1.recv_to_order.value_at_quantile(0.99);
+
+    println!();
+    println!("=== ACCEPTANCE 3: BURST LATENCY (recv->order_built) BEFORE VS AFTER ===");
+    println!("Mode 'all' (before):");
+    println!("  handle_node_log total time:  {} us", elapsed_all.as_micros());
+    println!("  recv->order p50:             {} us", p50_all);
+    println!("  recv->order p90:             {} us", p90_all);
+    println!("  recv->order p99:             {} us", p99_all);
+    println!("Mode 'best1' (after):");
+    println!("  handle_node_log total time:  {} us", elapsed_best1.as_micros());
+    println!("  recv->order p50:             {} us", p50_best1);
+    println!("  recv->order p90:             {} us", p90_best1);
+    println!("  recv->order p99:             {} us", p99_best1);
+    let reduction_pct = (1.0 - elapsed_best1.as_secs_f64() / elapsed_all.as_secs_f64()) * 100.0;
+    println!("Reduction in handle_node_log:  {:.1}%", reduction_pct);
+    println!("=======================================================================");
 }
