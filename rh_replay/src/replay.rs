@@ -1220,6 +1220,8 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                         || res.reason.contains("NO_LOCAL_TICK_WINDOW")
                                     {
                                         "window_missing".to_string()
+                                    } else if res.reason.contains("LEG2_ITERATION_CAP_EXCEEDED") {
+                                        "PARTIAL_GRID".to_string()
                                     } else {
                                         res.reason.clone()
                                     };
