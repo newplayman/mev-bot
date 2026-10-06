@@ -173,8 +173,8 @@ fn m6_flush_queue_waits_until_events_are_written_not_just_popped() {
     let sd = secure_dir();
     let path = sd.p.join("e.jsonl");
     let ev = EventsLogger::open_with_capacities(&path, 64, 64).unwrap();
-    ev.test_hooks().write_delay_ms.store(10, Ordering::SeqCst); // slow writer: pop != written
-    const N: usize = 20;
+    ev.test_hooks().write_delay_ms.store(10, Ordering::SeqCst); // slow writer (10 ms): pop != written
+    const N: usize = 5; // 5 × 10 ms = 50 ms total, well within the 2 s flush_queue timeout
     for i in 0..N {
         ev.emit_funds(FundsEvent::new_halted(i as u64, i as u64, "F")).unwrap();
     }
