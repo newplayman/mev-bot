@@ -80,6 +80,8 @@ struct HarnessCli {
     mock_rpc_addr: SocketAddr,
     rate_per_min: Option<u64>,
     exit_after_orders: bool,
+    halt_on_disconnect: bool,
+    halt_on_heartbeat_timeout: bool,
     #[cfg(feature = "test-mock")]
     mock_seq_wrong_hash: bool,
     #[cfg(feature = "test-mock")]
@@ -88,6 +90,8 @@ struct HarnessCli {
     test_toctou_swap_target: Option<PathBuf>,
     #[cfg(feature = "test-mock")]
     test_seq_count_file: Option<PathBuf>,
+    #[cfg(feature = "test-mock")]
+    test_journal_capacity: Option<u64>,
 }
 
 fn print_usage_and_exit(code: i32) -> ! {
@@ -126,6 +130,8 @@ fn parse_cli() -> Result<HarnessCli, String> {
     let mut mock_rpc_addr = DEFAULT_MOCK_RPC_ADDR.parse::<SocketAddr>().unwrap();
     let mut rate_per_min = None;
     let mut exit_after_orders = false;
+    let mut halt_on_disconnect = false;
+    let mut halt_on_heartbeat_timeout = false;
     #[cfg(feature = "test-mock")]
     let mut mock_seq_wrong_hash = false;
     #[cfg(feature = "test-mock")]
@@ -134,6 +140,8 @@ fn parse_cli() -> Result<HarnessCli, String> {
     let mut test_toctou_swap_target = None;
     #[cfg(feature = "test-mock")]
     let mut test_seq_count_file: Option<PathBuf> = None;
+    #[cfg(feature = "test-mock")]
+    let mut test_journal_capacity: Option<u64> = None;
 
     let mut i = 1;
     while i < args.len() {
@@ -283,9 +291,27 @@ fn parse_cli() -> Result<HarnessCli, String> {
             "--exit-after-orders" => {
                 exit_after_orders = true;
             }
+            "--halt-on-disconnect" => {
+                halt_on_disconnect = true;
+            }
+            "--halt-on-heartbeat-timeout" => {
+                halt_on_heartbeat_timeout = true;
+            }
             #[cfg(feature = "test-mock")]
             "--mock-seq-wrong-hash" => {
                 mock_seq_wrong_hash = true;
+            }
+            #[cfg(feature = "test-mock")]
+            "--test-journal-capacity-bytes" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--test-journal-capacity-bytes requires an argument".to_string());
+                }
+                test_journal_capacity = Some(
+                    args[i]
+                        .parse::<u64>()
+                        .map_err(|e| format!("invalid --test-journal-capacity-bytes: {}", e))?,
+                );
             }
             #[cfg(feature = "test-mock")]
             "--test-drop-aux-worker" => {
@@ -331,6 +357,8 @@ fn parse_cli() -> Result<HarnessCli, String> {
         mock_rpc_addr,
         rate_per_min,
         exit_after_orders,
+        halt_on_disconnect,
+        halt_on_heartbeat_timeout,
         #[cfg(feature = "test-mock")]
         mock_seq_wrong_hash,
         #[cfg(feature = "test-mock")]
@@ -339,6 +367,8 @@ fn parse_cli() -> Result<HarnessCli, String> {
         test_toctou_swap_target,
         #[cfg(feature = "test-mock")]
         test_seq_count_file,
+        #[cfg(feature = "test-mock")]
+        test_journal_capacity,
     })
 }
 
@@ -469,16 +499,59 @@ fn load_synthetic_orders(file_path: &Path) -> Result<Vec<SyntheticOrder>, String
     Ok(orders)
 }
 
-fn handle_halt_exit(server: ControlPlaneServer, reason: &str) -> ! {
-    eprintln!("rh-ctl-harness fail-closed halt: {}", reason);
-    flush_halted_and_shutdown(server, Duration::from_millis(500));
-    std::process::exit(1);
-}
-
 pub(crate) fn flush_halted_and_shutdown(server: ControlPlaneServer, timeout: Duration) -> bool {
     let flushed = server.wait_for_halted_flush(timeout);
     server.shutdown();
     flushed
+}
+
+struct AuxOutcomeJob {
+    order_id: String,
+    outcome_result: OutcomeResult,
+    gas_spent: u128,
+    cur_head: u64,
+    receipt_status: u64,
+    token_deltas: Vec<TokenDelta>,
+    outcome_delay: Duration,
+}
+
+fn drain_and_exit(
+    gate: &Arc<Gate>,
+    server: ControlPlaneServer,
+    aux_tx: Option<std::sync::mpsc::SyncSender<AuxOutcomeJob>>,
+    mut aux_handle: Option<std::thread::JoinHandle<()>>,
+    exit_code: i32,
+) -> ! {
+    // Absolute backstop: whatever blocks below (aux join, in-flight wait, server shutdown),
+    // the process MUST terminate non-zero rather than hang.
+    std::thread::Builder::new()
+        .name("drain-exit-backstop".to_string())
+        .spawn(move || {
+            std::thread::sleep(Duration::from_secs(10));
+            eprintln!("rh-ctl-harness drain backstop fired: forcing exit");
+            std::process::exit(if exit_code == 0 { 1 } else { exit_code });
+        })
+        .ok();
+    drop(aux_tx);
+    let wait_start = Instant::now();
+    while gate.has_in_flight() && wait_start.elapsed() < Duration::from_secs(30) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    if gate.has_in_flight() {
+        let _ = gate.poll_timeouts();
+    }
+    if let Some(h) = aux_handle.take() {
+        let join_start = Instant::now();
+        while !h.is_finished() && join_start.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        if h.is_finished() {
+            let _ = h.join();
+        }
+    }
+    std::thread::sleep(Duration::from_millis(60));
+    flush_halted_and_shutdown(server, Duration::from_millis(500));
+    std::process::exit(exit_code);
 }
 
 fn main() {
@@ -586,7 +659,22 @@ fn main() {
     let events_path = cli.state_dir.join("events.jsonl");
     let trace_path = cli.state_dir.join("ctl_trace.jsonl");
 
-    let journal = match PresendJournal::open(&journal_path) {
+    #[cfg(feature = "test-mock")]
+    let journal_open_res = match cli.test_journal_capacity {
+        Some(cap) => PresendJournal::open_with_options(
+            &journal_path,
+            rh_ctl::journal::JournalOptions {
+                capacity: cap,
+                use_odsync: false,
+                enable_bg_extender: false,
+                low_water_mark_slots: 0,
+            },
+        ),
+        None => PresendJournal::open(&journal_path),
+    };
+    #[cfg(not(feature = "test-mock"))]
+    let journal_open_res = PresendJournal::open(&journal_path);
+    let journal = match journal_open_res {
         Ok(j) => Arc::new(j),
         Err(e) => {
             eprintln!("rh-ctl-harness fatal: open presend journal failed: {}", e);
@@ -830,41 +918,47 @@ fn main() {
     // Setup termination signal handler
     let running = Arc::new(AtomicBool::new(true));
     let r_clone = running.clone();
-    ctrlc_compat::setup_handler(move || {
+    let gate_sig = gate.clone();
+    ctrlc_compat::setup_handler(move |sig| {
         r_clone.store(false, Ordering::SeqCst);
+        let reason = if sig == libc::SIGTERM { "SIGTERM" } else { "SIGINT" };
+        gate_sig.halt(reason);
     });
 
-    // Lightweight watcher thread (poll every 50 ms) that halts gate as soon as sender latch trips, even while idle
-    if let Some(sender_ref) = submitter.sender() {
-        let latch = sender_ref.halted_latch();
-        let gate_clone = gate.clone();
-        let running_clone = running.clone();
-        std::thread::Builder::new()
-            .name("sender-halt-watcher".to_string())
-            .spawn(move || {
-                while running_clone.load(Ordering::Relaxed) {
-                    if latch.is_halted() && !gate_clone.is_halted() {
-                        let reason = latch.reason().unwrap_or_else(|| "unknown".to_string());
-                        gate_clone.halt(&format!("SENDER_HALTED: {}", reason));
+    // Stop path watcher thread (poll every 20 ms) that halts gate as soon as any stop condition trips
+    let latch = submitter.sender().map(|s| s.halted_latch());
+    let gate_watcher = gate.clone();
+    let running_watcher = running.clone();
+    let halt_on_disc = cli.halt_on_disconnect;
+    let halt_on_hb_to = cli.halt_on_heartbeat_timeout;
+    std::thread::Builder::new()
+        .name("stop-path-watcher".to_string())
+        .spawn(move || {
+            while running_watcher.load(Ordering::Relaxed) {
+                if !gate_watcher.is_halted() {
+                    if let Some(ref l) = latch && l.is_halted() {
+                        let reason = l.reason().unwrap_or_else(|| "unknown".to_string());
+                        gate_watcher.halt(&format!("SENDER_HALTED: {}", reason));
+                        break;
+                    } else if gate_watcher.is_kill_file_present() {
+                        gate_watcher.halt("LIVE_STOP_PRESENT");
+                        break;
+                    } else if halt_on_disc && gate_watcher.is_connection_lost() {
+                        gate_watcher.halt("BRIDGE_DISCONNECTED");
+                        break;
+                    } else if halt_on_hb_to && gate_watcher.is_heartbeat_timed_out() {
+                        gate_watcher.halt("HEARTBEAT_TIMEOUT");
                         break;
                     }
-                    std::thread::sleep(Duration::from_millis(50));
+                } else {
+                    break;
                 }
-            })
-            .expect("spawn sender-halt-watcher");
-    }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        })
+        .expect("spawn stop-path-watcher");
 
     // 12. D5 Aux Outcome Worker Thread (handles post-send outcome, receipt tracking, outcome fdatasync and Python order_outcome message off submitting thread)
-    struct AuxOutcomeJob {
-        order_id: String,
-        outcome_result: OutcomeResult,
-        gas_spent: u128,
-        cur_head: u64,
-        receipt_status: u64,
-        token_deltas: Vec<TokenDelta>,
-        outcome_delay: Duration,
-    }
-
     let (aux_tx, aux_rx) = std::sync::mpsc::sync_channel::<AuxOutcomeJob>(64);
     let gate_aux = gate.clone();
     let running_aux = running.clone();
@@ -1002,7 +1096,11 @@ fn main() {
 
             // Check if fail-closed halt latch tripped
             if gate.is_halted() {
-                handle_halt_exit(server.take().unwrap(), "gate is halted");
+                eprintln!(
+                    "rh-ctl-harness fail-closed halt: gate is halted ({})",
+                    gate.halt_reason().unwrap_or_default()
+                );
+                drain_and_exit(&gate, server.take().unwrap(), Some(aux_tx), aux_handle.take(), 1);
             }
 
             // Wait for active lease and governor_ok from Python bridge
@@ -1010,7 +1108,11 @@ fn main() {
                 && (!gate.is_governor_ok() || gate.current_lease_id().is_empty())
             {
                 if gate.is_halted() {
-                    handle_halt_exit(server.take().unwrap(), "gate halted while waiting for lease");
+                    eprintln!(
+                        "rh-ctl-harness fail-closed halt: gate halted while waiting for lease ({})",
+                        gate.halt_reason().unwrap_or_default()
+                    );
+                    drain_and_exit(&gate, server.take().unwrap(), Some(aux_tx), aux_handle.take(), 1);
                 }
                 std::thread::sleep(Duration::from_millis(50));
             }
@@ -1018,7 +1120,11 @@ fn main() {
             // Wait until previous order's outcome_ack is received
             while running.load(Ordering::Relaxed) && gate.is_outcome_ack_pending() {
                 if gate.is_halted() {
-                    handle_halt_exit(server.take().unwrap(), "gate halted while waiting for outcome_ack");
+                    eprintln!(
+                        "rh-ctl-harness fail-closed halt: gate halted while waiting for outcome_ack ({})",
+                        gate.halt_reason().unwrap_or_default()
+                    );
+                    drain_and_exit(&gate, server.take().unwrap(), Some(aux_tx), aux_handle.take(), 1);
                 }
                 std::thread::sleep(Duration::from_millis(10));
             }
@@ -1082,10 +1188,11 @@ fn main() {
                         err
                     );
                     if matches!(err, SubmitError::Halted(_)) || gate.is_halted() {
-                        handle_halt_exit(
-                            server.take().unwrap(),
-                            "submitter or gate halted during submit_order",
+                        eprintln!(
+                            "rh-ctl-harness fail-closed halt: submitter or gate halted during submit_order ({})",
+                            gate.halt_reason().unwrap_or_default()
                         );
+                        drain_and_exit(&gate, server.take().unwrap(), Some(aux_tx), aux_handle.take(), 1);
                     }
                     continue;
                 }
@@ -1164,7 +1271,7 @@ fn main() {
                     e
                 );
                 gate.halt("AUX_OUTCOME_HANDOFF_FAILED");
-                handle_halt_exit(server.take().unwrap(), "aux outcome handoff failed");
+                drain_and_exit(&gate, server.take().unwrap(), Some(aux_tx), aux_handle.take(), 1);
             }
             // Rate pacing on submitting thread
             let elapsed = t_start.elapsed();
@@ -1186,7 +1293,11 @@ fn main() {
                 let _ = h.join();
             }
             if gate.is_halted() {
-                handle_halt_exit(server.take().unwrap(), "gate is halted after synthetic orders");
+                eprintln!(
+                    "rh-ctl-harness fail-closed halt: gate is halted after synthetic orders ({})",
+                    gate.halt_reason().unwrap_or_default()
+                );
+                drain_and_exit(&gate, server.take().unwrap(), None, None, 1);
             }
             println!("rh-ctl-harness synthetic orders completed: clean exit");
             if let Some(s) = server.take() {
@@ -1199,9 +1310,19 @@ fn main() {
     // Keep running server for heartbeats until termination signal or halt
     while running.load(Ordering::Relaxed) {
         if gate.is_halted() {
-            handle_halt_exit(server.take().unwrap(), "gate entered halted state");
+            eprintln!(
+                "rh-ctl-harness fail-closed halt: gate entered halted state ({})",
+                gate.halt_reason().unwrap_or_default()
+            );
+            let exit_code = if gate.halt_reason().as_deref() == Some("SIGTERM") { 143 } else { 1 };
+            drain_and_exit(&gate, server.take().unwrap(), Some(aux_tx), aux_handle.take(), exit_code);
         }
-        std::thread::sleep(Duration::from_millis(100));
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    if gate.is_halted() {
+        let exit_code = if gate.halt_reason().as_deref() == Some("SIGTERM") { 143 } else { 1 };
+        drain_and_exit(&gate, server.take().unwrap(), Some(aux_tx), aux_handle.take(), exit_code);
     }
 
     println!("rh-ctl-harness shutting down cleanly...");
@@ -1212,16 +1333,18 @@ fn main() {
 }
 
 mod ctrlc_compat {
-    use std::sync::atomic::AtomicBool;
+    use std::sync::atomic::{AtomicBool, AtomicI32};
 
     pub fn setup_handler<F>(mut callback: F)
     where
-        F: FnMut() + Send + 'static,
+        F: FnMut(libc::c_int) + Send + 'static,
     {
         #[cfg(unix)]
         {
             static TERMINATE: AtomicBool = AtomicBool::new(false);
-            extern "C" fn handle_sig(_sig: libc::c_int) {
+            static SIGNAL: AtomicI32 = AtomicI32::new(0);
+            extern "C" fn handle_sig(sig: libc::c_int) {
+                SIGNAL.store(sig, std::sync::atomic::Ordering::SeqCst);
                 TERMINATE.store(true, std::sync::atomic::Ordering::SeqCst);
             }
             unsafe {
@@ -1231,9 +1354,10 @@ mod ctrlc_compat {
 
             std::thread::spawn(move || {
                 while !TERMINATE.load(std::sync::atomic::Ordering::Relaxed) {
-                    std::thread::sleep(std::time::Duration::from_millis(100));
+                    std::thread::sleep(std::time::Duration::from_millis(20));
                 }
-                callback();
+                let sig = SIGNAL.load(std::sync::atomic::Ordering::Relaxed);
+                callback(sig);
             });
         }
     }

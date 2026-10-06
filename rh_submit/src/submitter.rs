@@ -377,6 +377,29 @@ impl Submitter {
             });
         }
 
+        // Pre-commit halt / kill-file check: if LIVE_STOP appeared between reserve and commit
+        #[cfg(feature = "test-mock")]
+        if std::env::var("RH_TEST_HOOK_BEFORE_COMMIT").is_ok() {
+            use std::io::Write;
+            eprintln!("RH_TEST: BEFORE_COMMIT");
+            let _ = std::io::stderr().flush();
+            if let Ok(pause_ms) = std::env::var("RH_TEST_PAUSE_BEFORE_COMMIT_MS") {
+                let ms = pause_ms.parse::<u64>().unwrap_or(200);
+                std::thread::sleep(std::time::Duration::from_millis(ms));
+            }
+        }
+
+        if self.is_halted() || self.gate.is_kill_file_present() {
+            let stop_reason = if self.gate.is_kill_file_present() {
+                "LIVE_STOP_PRESENT".to_string()
+            } else {
+                self.gate.halt_reason().unwrap_or_else(|| "HALTED".to_string())
+            };
+            let _ = self.gate.abort(permit, &stop_reason);
+            self.gate.halt(&stop_reason);
+            return Err(SubmitError::Halted(stop_reason));
+        }
+
         // 4. Stage 4: rh_ctl commit_sent (journal fdatasync & state commit)
         let t_commit = Instant::now();
         let t_int_ns = self.gate.monotonic_now_ns();
@@ -400,6 +423,42 @@ impl Submitter {
             return Err(SubmitError::GateCommitError(e));
         }
         let commit_fdatasync_ns = t_commit.elapsed().as_nanos() as u64;
+
+        #[cfg(feature = "test-mock")]
+        if std::env::var("RH_TEST_HOOK_AFTER_COMMIT_BEFORE_SEND").is_ok() {
+            use std::io::Write;
+            eprintln!("RH_TEST: AFTER_COMMIT_BEFORE_SEND");
+            let _ = std::io::stderr().flush();
+            if let Ok(pause_ms) = std::env::var("RH_TEST_PAUSE_AFTER_COMMIT_MS") {
+                let ms = pause_ms.parse::<u64>().unwrap_or(200);
+                std::thread::sleep(std::time::Duration::from_millis(ms));
+            }
+        }
+
+        // Post-commit halt / kill-file check: if LIVE_STOP appeared between commit and send
+        if self.is_halted() || self.gate.is_kill_file_present() {
+            let stop_reason = if self.gate.is_kill_file_present() {
+                "LIVE_STOP_PRESENT".to_string()
+            } else {
+                self.gate.halt_reason().unwrap_or_else(|| "HALTED".to_string())
+            };
+            match self.gate.report_outcome(
+                &order_id,
+                OutcomeResult::NotIncluded,
+                worst_case_wei,
+                None,
+                None,
+                Vec::new(),
+            ) {
+                Ok(Some(_)) => {}
+                other => eprintln!(
+                    "rh_submit: post-commit stop: report_outcome for {} did not settle: {:?}",
+                    order_id, other
+                ),
+            }
+            self.gate.halt(&stop_reason);
+            return Err(SubmitError::Halted(stop_reason));
+        }
 
         #[cfg(feature = "test-mock")]
         if std::env::var("RH_TEST_PAUSE_AFTER_INTENT_BEFORE_SEND").is_ok() {

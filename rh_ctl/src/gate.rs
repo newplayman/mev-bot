@@ -155,6 +155,7 @@ pub struct Gate {
     governor_ok: AtomicBool,
     has_heartbeat: AtomicBool,
     last_heartbeat_monotonic_ns: AtomicU64,
+    connection_lost: AtomicBool,
 
     in_flight: AtomicBool,
     outcome_ack_pending: AtomicBool,
@@ -195,6 +196,7 @@ impl Gate {
             governor_ok: AtomicBool::new(false),
             has_heartbeat: AtomicBool::new(false),
             last_heartbeat_monotonic_ns: AtomicU64::new(0),
+            connection_lost: AtomicBool::new(false),
             in_flight: AtomicBool::new(false),
             outcome_ack_pending: AtomicBool::new(false),
             last_sent_order_id: Mutex::new(None),
@@ -313,6 +315,31 @@ impl Gate {
 
     pub fn is_outcome_ack_pending(&self) -> bool {
         self.outcome_ack_pending.load(Ordering::Acquire)
+    }
+
+    pub fn is_kill_file_present(&self) -> bool {
+        self.kill_checker.check_present().0
+    }
+
+    pub fn kill_file_path(&self) -> &std::path::Path {
+        self.kill_checker.path()
+    }
+
+    pub fn has_in_flight(&self) -> bool {
+        self.in_flight.load(Ordering::Acquire)
+    }
+
+    pub fn is_heartbeat_timed_out(&self) -> bool {
+        if !self.has_heartbeat.load(Ordering::Acquire) {
+            return false;
+        }
+        let now_ns = self.clock.monotonic_now_ns();
+        let last_hb = self.last_heartbeat_monotonic_ns.load(Ordering::Acquire);
+        now_ns.saturating_sub(last_hb) > 3_000_000_000
+    }
+
+    pub fn is_connection_lost(&self) -> bool {
+        self.connection_lost.load(Ordering::Acquire)
     }
 
     pub fn halt_reason(&self) -> Option<String> {
@@ -513,6 +540,7 @@ impl Gate {
         // 11. Check journal remaining capacity (§D3: fail-closed, hot path never grows file)
         if self.journal.is_full() {
             self.in_flight.store(false, Ordering::Release);
+            self.halt("JOURNAL_FULL");
             return Err(self.record_refusal(order, RefusalReason::JournalFull));
         }
 
@@ -988,6 +1016,7 @@ impl Gate {
     }
 
     pub fn mark_connection_lost(&self) {
+        self.connection_lost.store(true, Ordering::Release);
         self.governor_ok.store(false, Ordering::Release);
         self.has_heartbeat.store(false, Ordering::Release);
         let ts_ms = self.clock.wall_now_ms();
