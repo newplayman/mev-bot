@@ -221,7 +221,7 @@ pub struct RunArgs {
     #[arg(long)]
     pub run_id: Option<String>,
 
-    /// JSON file in `rh_plan::LivePlanConfig::from_json` form (executor_version, guard band, caps, ...)
+    /// Required, strictly validated JSON config; executor version, guard/residual settings, and caps must be explicit
     #[arg(long)]
     pub plan_config: Option<PathBuf>,
 
