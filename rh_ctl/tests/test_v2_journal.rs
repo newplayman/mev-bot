@@ -448,3 +448,155 @@ fn test_gate_refusal_when_journal_full() {
     assert_eq!(refusal.reason, RefusalReason::JournalFull);
     assert_eq!(refusal.reason.as_str(), "JOURNAL_FULL");
 }
+
+#[test]
+fn test_journal_recovery_zeroed_head_fails_closed() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("zeroed_head.bin");
+    let options = JournalOptions {
+        capacity: 64 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 10,
+    };
+
+    // 1. Write 2 orders
+    {
+        let journal = PresendJournal::open_with_options(&j_path, options.clone()).expect("open");
+        journal.append_intent(&make_dummy_order("ord-1", 1, 100)).unwrap();
+        journal.append_intent(&make_dummy_order("ord-2", 2, 101)).unwrap();
+    }
+
+    // 2. Zero the first slot (offset 0..512)
+    {
+        let file = OpenOptions::new().write(true).open(&j_path).unwrap();
+        file.write_all_at(&[0u8; INTENT_V2_SLOT_SIZE], 0).unwrap();
+        file.sync_all().unwrap();
+    }
+
+    // 3. Recovery must FAIL-CLOSED (JournalCorrupt) because valid record ord-2 exists after zeros.
+    // Opening or recovering MUST NOT treat offset 0 as EOF or overwrite ord-2.
+    let reopen_res = PresendJournal::open_with_options(&j_path, options);
+    assert!(
+        reopen_res.is_err(),
+        "ANTI-FABRICATION: Zeroed head with trailing data must fail-closed on open"
+    );
+    match reopen_res.err().unwrap() {
+        CtlError::JournalCorrupt(msg) => {
+            assert!(msg.contains("after all-zero magic"), "msg must indicate zero magic gap: {}", msg);
+        }
+        other => panic!("expected JournalCorrupt, got {:?}", other),
+    }
+}
+
+#[test]
+fn test_journal_recovery_zeroed_middle_record_fails_closed() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("zeroed_middle.bin");
+    let options = JournalOptions {
+        capacity: 64 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 10,
+    };
+
+    // 1. Write 3 orders: slot 0 (0..512), slot 1 (512..1024), slot 2 (1024..1536)
+    {
+        let journal = PresendJournal::open_with_options(&j_path, options.clone()).expect("open");
+        journal.append_intent(&make_dummy_order("ord-1", 1, 100)).unwrap();
+        journal.append_intent(&make_dummy_order("ord-2", 2, 101)).unwrap();
+        journal.append_intent(&make_dummy_order("ord-3", 3, 102)).unwrap();
+    }
+
+    // 2. Zero out the middle record (slot 1: 512..1024)
+    {
+        let file = OpenOptions::new().write(true).open(&j_path).unwrap();
+        file.write_all_at(&[0u8; INTENT_V2_SLOT_SIZE], 512).unwrap();
+        file.sync_all().unwrap();
+    }
+
+    // 3. Reopening must detect non-zero data at slot 2 after zero magic at slot 1 -> JournalCorrupt
+    let reopen_res = PresendJournal::open_with_options(&j_path, options);
+    assert!(
+        reopen_res.is_err(),
+        "ANTI-FABRICATION: Zeroed middle record must fail-closed with JournalCorrupt"
+    );
+    match reopen_res.err().unwrap() {
+        CtlError::JournalCorrupt(msg) => {
+            assert!(msg.contains("after all-zero magic"), "msg: {}", msg);
+        }
+        other => panic!("expected JournalCorrupt, got {:?}", other),
+    }
+}
+
+#[test]
+fn test_journal_recovery_garbage_after_zeros_fails_closed() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("garbage_after_zeros.bin");
+    let options = JournalOptions {
+        capacity: 64 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 10,
+    };
+
+    // 1. Write 1 order at slot 0
+    {
+        let journal = PresendJournal::open_with_options(&j_path, options.clone()).expect("open");
+        journal.append_intent(&make_dummy_order("ord-1", 1, 100)).unwrap();
+    }
+
+    // 2. Slot 1 (512..1024) is zeroed. Write non-zero garbage at slot 2 (1024..1536)
+    {
+        let file = OpenOptions::new().write(true).open(&j_path).unwrap();
+        file.write_all_at(&[0x7au8; 512], 1024).unwrap();
+        file.sync_all().unwrap();
+    }
+
+    // 3. Reopening must fail-closed: zeros at slot 1 are followed by garbage at slot 2
+    let reopen_res = PresendJournal::open_with_options(&j_path, options);
+    assert!(
+        reopen_res.is_err(),
+        "ANTI-FABRICATION: Non-zero garbage after zeros must fail-closed with JournalCorrupt"
+    );
+    match reopen_res.err().unwrap() {
+        CtlError::JournalCorrupt(msg) => {
+            assert!(msg.contains("after all-zero magic"), "msg: {}", msg);
+        }
+        other => panic!("expected JournalCorrupt, got {:?}", other),
+    }
+}
+
+#[test]
+fn test_journal_recovery_valid_prezeroed_tail_succeeds() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("valid_prezeroed.bin");
+    let options = JournalOptions {
+        capacity: 64 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 10,
+    };
+
+    // 1. Write 2 orders
+    {
+        let journal = PresendJournal::open_with_options(&j_path, options.clone()).expect("open");
+        journal.append_intent(&make_dummy_order("ord-good-1", 1, 100)).unwrap();
+        journal.append_intent(&make_dummy_order("ord-good-2", 2, 101)).unwrap();
+    }
+
+    // 2. Reopen: tail (from offset 1024 to 64 KiB) is legitimately all zeros.
+    // Must succeed, recover both orders, and establish write_pos = 1024.
+    {
+        let journal = PresendJournal::open_with_options(&j_path, options).expect("reopen valid tail");
+        let open_orders = journal.recover_open_orders().expect("recover open orders");
+        assert_eq!(open_orders.len(), 2);
+        assert_eq!(open_orders[0].order_id, "ord-good-1");
+        assert_eq!(open_orders[1].order_id, "ord-good-2");
+
+        // Next append must write at offset 1024 without overwriting existing orders
+        let seq = journal.append_intent(&make_dummy_order("ord-good-3", 3, 102)).unwrap();
+        assert_eq!(seq, 3);
+    }
+}
+

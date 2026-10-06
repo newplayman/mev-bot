@@ -665,6 +665,15 @@ impl JournalInner {
 
             // Check if this is unwritten prezeroed space
             if magic_buf == [0, 0, 0, 0] {
+                // Must verify that EVERYTHING to the end of the file is zero;
+                // otherwise a zeroed head or zeroed middle record would cause recovery
+                // to truncate early and overwrite uncompleted orders.
+                if !self.is_all_zeros_to_end(offset + 4, file_len)? {
+                    return Err(CtlError::JournalCorrupt(format!(
+                        "Non-zero data found after all-zero magic at offset {} (fail-closed against zeroed head/middle)",
+                        offset
+                    )));
+                }
                 // Reached end of valid written records in preallocated file
                 break;
             }
@@ -940,19 +949,42 @@ impl JournalInner {
         Ok(())
     }
 
-    /// Checks if the remaining bytes until EOF contain no valid magic (indicating trailing torn data or zeros).
-    fn is_clean_tail(&mut self, from: u64, file_len: u64) -> Result<bool, CtlError> {
-        if from >= file_len {
-            return Ok(true);
-        }
-        let check_len = (file_len - from).min(65536) as usize;
-        let mut buf = vec![0u8; check_len];
-        self.file.read_exact_at(&mut buf, from)?;
-
-        for w in buf.windows(4) {
-            if w == MAGIC {
+    /// Verifies that all bytes from `from` up to `file_len` are zero (0u8).
+    /// Used when encountering an all-zero magic to ensure no valid or corrupted records
+    /// exist after a zero gap (fail-closed against zeroed head or zeroed middle records).
+    fn is_all_zeros_to_end(&self, from: u64, file_len: u64) -> Result<bool, CtlError> {
+        let mut offset = from;
+        let mut buf = [0u8; 64 * 1024];
+        const ZERO_CHUNK: [u8; 64 * 1024] = [0u8; 64 * 1024];
+        while offset < file_len {
+            let chunk = ((file_len - offset).min(buf.len() as u64)) as usize;
+            self.file.read_exact_at(&mut buf[..chunk], offset)?;
+            if buf[..chunk] != ZERO_CHUNK[..chunk] {
                 return Ok(false);
             }
+            offset += chunk as u64;
+        }
+        Ok(true)
+    }
+
+    /// Checks if the remaining bytes until EOF contain no valid magic (indicating trailing torn data or zeros).
+    fn is_clean_tail(&mut self, from: u64, file_len: u64) -> Result<bool, CtlError> {
+        let mut offset = from;
+        let mut buf = [0u8; 64 * 1024];
+        while offset < file_len {
+            let chunk = ((file_len - offset).min(buf.len() as u64)) as usize;
+            self.file.read_exact_at(&mut buf[..chunk], offset)?;
+            for w in buf[..chunk].windows(4) {
+                if w == MAGIC {
+                    return Ok(false);
+                }
+            }
+            let advance = if offset + (chunk as u64) < file_len && chunk > 3 {
+                chunk - 3
+            } else {
+                chunk
+            };
+            offset += advance as u64;
         }
         Ok(true)
     }
