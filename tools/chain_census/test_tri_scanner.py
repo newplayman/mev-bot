@@ -670,10 +670,13 @@ def test_tri_stats_coverage_uses_eligible_denominator_and_tracks_it():
     tq.bytecode = "0x6001"
     st = T.TriStats()
     st.cycles_enumerated = 8
+    st.cycles_sent = 3
     st.enumerated_eligible = 4
     st.status[T.ST_QUOTED] = 2
+    tq.quote_calls = 6
     d = st.to_dict(client, type("Pacer", (), {"events": [], "last_lag_s": None})(), None, tq, graph(), 1.0)
     assert d["enumerated_eligible"] == 4 and d["coverage_cycles"] == pytest.approx(0.5)
+    assert d["estimated_rps_for_coverage"]["0.9"] == pytest.approx(8 * 0.9 * 2)
     assert d["bytecode_sha256"] == __import__("hashlib").sha256(bytes.fromhex("6001")).hexdigest()
 
 
