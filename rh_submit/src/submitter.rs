@@ -431,14 +431,20 @@ impl Submitter {
             } else {
                 self.gate.halt_reason().unwrap_or_else(|| "HALTED".to_string())
             };
-            let _ = self.gate.report_outcome(
+            match self.gate.report_outcome(
                 &order_id,
                 OutcomeResult::NotIncluded,
                 worst_case_wei,
                 None,
                 None,
                 Vec::new(),
-            );
+            ) {
+                Ok(Some(_)) => {}
+                other => eprintln!(
+                    "rh_submit: post-commit stop: report_outcome for {} did not settle: {:?}",
+                    order_id, other
+                ),
+            }
             self.gate.halt(&stop_reason);
             return Err(SubmitError::Halted(stop_reason));
         }

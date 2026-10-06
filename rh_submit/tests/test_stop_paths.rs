@@ -13,6 +13,10 @@
 //! 10. FUNDS_RING_FULL
 //! 11. SIGTERM
 //! 12. SIGKILL
+//!
+//! Extra rows: 5b bridge disconnect, 6b/7b no new order after governor_ok=false / revoke_lease
+//! (with a positive control 6c), 9b JOURNAL_FULL through the real harness, 11b SIGTERM with an
+//! order in flight.
 
 mod common;
 
@@ -34,6 +38,104 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+
+/// Per-test hard deadline (seconds). A regression that makes a stop path hang FAILS the run
+/// (watchdog kills the harness child and aborts the test process) instead of hanging forever.
+const STOP_TEST_DEADLINE_S: u64 = 45;
+
+/// Kills the harness child on drop (also on panic, so no orphan harness is left behind) and
+/// arms a watchdog thread that aborts the test process if the test is still running after
+/// `deadline_s` seconds.
+struct ChildGuard {
+    pid: u32,
+    done: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl ChildGuard {
+    fn arm(pid: u32, deadline_s: u64) -> Self {
+        let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let d = done.clone();
+        std::thread::spawn(move || {
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_secs(deadline_s) {
+                if d.load(std::sync::atomic::Ordering::SeqCst) {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            eprintln!(
+                "STOP-PATH TEST DEADLINE EXCEEDED ({} s): harness pid {} still alive/test not finished; killing harness and aborting (HANG == FAIL)",
+                deadline_s, pid
+            );
+            unsafe { libc::kill(pid as i32, libc::SIGKILL) };
+            std::process::exit(101);
+        });
+        Self { pid, done }
+    }
+}
+
+impl Drop for ChildGuard {
+    fn drop(&mut self) {
+        self.done.store(true, std::sync::atomic::Ordering::SeqCst);
+        unsafe { libc::kill(self.pid as i32, libc::SIGKILL) };
+    }
+}
+
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64
+}
+
+/// Waits (bounded) until the harness prints `marker` on stderr. Panics on timeout/EOF so a missing
+/// hook FAILS instead of blocking. Keeps draining stderr in a background thread afterwards.
+fn wait_stderr_marker(child: &mut std::process::Child, marker: &str, timeout: Duration) {
+    let stderr = child.stderr.take().expect("stderr piped");
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    std::thread::spawn(move || {
+        for l in BufReader::new(stderr).lines().map_while(Result::ok) {
+            eprintln!("[harness-stderr {}] {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis(), l.chars().take(90).collect::<String>());
+            let _ = tx.send(l);
+        }
+    });
+    let deadline = Instant::now() + timeout;
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        match rx.recv_timeout(remaining) {
+            Ok(l) if l.contains(marker) => return,
+            Ok(_) => {}
+            Err(e) => panic!("stderr marker '{}' not seen: {:?}", marker, e),
+        }
+    }
+}
+
+/// Reads messages until every type in `wanted` has been seen at least once (any arrival order),
+/// returning the first message of each type. Panics (does not hang) on timeout/EOF.
+fn collect_msgs(
+    reader: &mut BufReader<UnixStream>,
+    wanted: &[&str],
+    timeout: Duration,
+) -> std::collections::HashMap<String, Value> {
+    let deadline = Instant::now() + timeout;
+    let mut got: std::collections::HashMap<String, Value> = std::collections::HashMap::new();
+    while wanted.iter().any(|w| !got.contains_key(*w)) {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            panic!("timed out; wanted {:?}, got {:?}", wanted, got.keys().collect::<Vec<_>>());
+        }
+        let line = read_line(reader, remaining);
+        if let Ok(val) = serde_json::from_str::<Value>(&line)
+            && let Some(t) = val.get("type").and_then(|t| t.as_str())
+            && wanted.contains(&t)
+        {
+            got.entry(t.to_string()).or_insert(val);
+        }
+    }
+    got
+}
+
 fn get_harness_bin() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_rh-ctl-harness"))
 }
@@ -46,7 +148,8 @@ fn pick_unused_loopback_port() -> u16 {
 fn read_line(reader: &mut BufReader<UnixStream>, timeout: Duration) -> String {
     reader.get_ref().set_read_timeout(Some(timeout)).expect("set timeout");
     let mut line = String::new();
-    reader.read_line(&mut line).expect("read line from UDS");
+    let n = reader.read_line(&mut line).expect("read line from UDS");
+    assert!(n > 0, "UDS EOF at {} ms: harness closed the connection before the expected message arrived", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis());
     assert!(!line.trim().is_empty(), "unexpected empty line from UDS");
     line.trim().to_string()
 }
@@ -64,6 +167,7 @@ fn read_msg_of_type(reader: &mut BufReader<UnixStream>, expected_type: &str, tim
         {
             return val;
         }
+        eprintln!("[client {:?}] (waiting for '{}') skipped: {}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis(), expected_type, line.chars().take(90).collect::<String>());
     }
 }
 
@@ -124,6 +228,18 @@ impl TestEnv {
             }
         }
         let golden_line = golden_line.expect("found golden ok case");
+        // Re-stamp the golden order so it is fresh and consistent with the harness' mock head
+        // (same recipe as test_kill9_recovery::prepare_test_order).
+        let mut rec: Value = serde_json::from_str(&golden_line).expect("parse golden line");
+        let now_sec = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs_f64();
+        rec["inputs"]["now_unix"] = json!(now_sec);
+        rec["inputs"]["l2_head_block"] = json!(80507010u64);
+        rec["inputs"]["order"]["quote_block"] = json!(80507010u64);
+        rec["inputs"]["nonce"] = json!(0u64);
+        let golden_line = serde_json::to_string(&rec).unwrap();
         let synth_path = self.tmp_root.path().join("synthetic_orders.jsonl");
         std::fs::write(&synth_path, format!("{}\n", golden_line)).expect("write synthetic order");
         synth_path
@@ -159,6 +275,7 @@ fn test_stop_path_1_live_stop_idle() {
         .arg(&env.mock_rpc_addr)
         .spawn()
         .expect("spawn harness");
+    let _guard = ChildGuard::arm(child.id(), STOP_TEST_DEADLINE_S);
 
     env.wait_for_socket(Duration::from_secs(5));
 
@@ -174,9 +291,9 @@ fn test_stop_path_1_live_stop_idle() {
         &json!({
             "type": "grant_lease",
             "seq": 1,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "lease_id": "idle-lease",
-            "max_orders": 5,
+            "max_orders": 3,
             "max_spend_wei": 1_000_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
@@ -190,7 +307,7 @@ fn test_stop_path_1_live_stop_idle() {
         &json!({
             "type": "heartbeat",
             "seq": 2,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "governor_ok": true,
             "daily_remaining_wei": 1_000_000_000_000_000_000u128,
             "lease_id": "idle-lease",
@@ -237,6 +354,7 @@ fn test_stop_path_2_live_stop_between_reserve_and_commit() {
         .stderr(Stdio::piped())
         .spawn()
         .expect("spawn harness");
+    let _guard = ChildGuard::arm(child.id(), STOP_TEST_DEADLINE_S);
 
     env.wait_for_socket(Duration::from_secs(5));
 
@@ -251,9 +369,9 @@ fn test_stop_path_2_live_stop_between_reserve_and_commit() {
         &json!({
             "type": "grant_lease",
             "seq": 1,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "lease_id": "test-lease-r2",
-            "max_orders": 5,
+            "max_orders": 3,
             "max_spend_wei": 1_000_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
@@ -267,7 +385,7 @@ fn test_stop_path_2_live_stop_between_reserve_and_commit() {
         &json!({
             "type": "heartbeat",
             "seq": 2,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "governor_ok": true,
             "daily_remaining_wei": 1_000_000_000_000_000_000u128,
             "lease_id": "test-lease-r2",
@@ -276,18 +394,7 @@ fn test_stop_path_2_live_stop_between_reserve_and_commit() {
     );
 
     // Read stderr from child until "RH_TEST: BEFORE_COMMIT" appears
-    let mut stderr = BufReader::new(child.stderr.take().unwrap());
-    let mut line = String::new();
-    let start = Instant::now();
-    loop {
-        line.clear();
-        if stderr.read_line(&mut line).unwrap() == 0 || start.elapsed() > Duration::from_secs(5) {
-            break;
-        }
-        if line.contains("RH_TEST: BEFORE_COMMIT") {
-            break;
-        }
-    }
+    wait_stderr_marker(&mut child, "RH_TEST: BEFORE_COMMIT", Duration::from_secs(10));
 
     // Touch LIVE_STOP before commit proceeds
     std::fs::write(&env.kill_file, b"STOP").expect("touch LIVE_STOP");
@@ -333,6 +440,7 @@ fn test_stop_path_3_live_stop_between_commit_and_send() {
         .stderr(Stdio::piped())
         .spawn()
         .expect("spawn harness");
+    let _guard = ChildGuard::arm(child.id(), STOP_TEST_DEADLINE_S);
 
     env.wait_for_socket(Duration::from_secs(5));
 
@@ -347,9 +455,9 @@ fn test_stop_path_3_live_stop_between_commit_and_send() {
         &json!({
             "type": "grant_lease",
             "seq": 1,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "lease_id": "test-lease-r3",
-            "max_orders": 5,
+            "max_orders": 3,
             "max_spend_wei": 1_000_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
@@ -363,7 +471,7 @@ fn test_stop_path_3_live_stop_between_commit_and_send() {
         &json!({
             "type": "heartbeat",
             "seq": 2,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "governor_ok": true,
             "daily_remaining_wei": 1_000_000_000_000_000_000u128,
             "lease_id": "test-lease-r3",
@@ -372,30 +480,17 @@ fn test_stop_path_3_live_stop_between_commit_and_send() {
     );
 
     // Read stderr until "RH_TEST: AFTER_COMMIT_BEFORE_SEND"
-    let mut stderr = BufReader::new(child.stderr.take().unwrap());
-    let mut line = String::new();
-    let start = Instant::now();
-    loop {
-        line.clear();
-        if stderr.read_line(&mut line).unwrap() == 0 || start.elapsed() > Duration::from_secs(5) {
-            break;
-        }
-        if line.contains("RH_TEST: AFTER_COMMIT_BEFORE_SEND") {
-            break;
-        }
-    }
+    wait_stderr_marker(&mut child, "RH_TEST: AFTER_COMMIT_BEFORE_SEND", Duration::from_secs(10));
 
     // Touch LIVE_STOP after commit before send
     std::fs::write(&env.kill_file, b"STOP").expect("touch LIVE_STOP");
 
-    // Client receives order_sent (from commit), order_outcome (not_included), and halted
-    let outcome = read_msg_of_type(&mut reader, "order_outcome", Duration::from_secs(5));
-    assert_eq!(outcome["type"], "order_outcome");
-    assert_eq!(outcome["result"], "not_included");
-
-    let halted = read_msg_of_type(&mut reader, "halted", Duration::from_secs(5));
-    assert_eq!(halted["type"], "halted");
-    assert_eq!(halted["reason"], "LIVE_STOP_PRESENT");
+    // Client receives order_sent (from commit), halted (watcher, immediately) and later
+    // order_outcome (not_included, from the post-commit stop path): arrival order is not fixed.
+    let msgs = collect_msgs(&mut reader, &["order_outcome", "halted"], Duration::from_secs(10));
+    assert_eq!(msgs["order_outcome"]["result"], "not_included");
+    assert_eq!(msgs["order_outcome"]["order_id"], "syn_0");
+    assert_eq!(msgs["halted"]["reason"], "LIVE_STOP_PRESENT");
 
     let exit_status = child.wait().expect("child exit");
     assert!(!exit_status.success(), "expected non-zero exit");
@@ -432,6 +527,7 @@ fn test_stop_path_4_live_stop_after_send_before_outcome() {
         .arg("--exit-after-orders")
         .spawn()
         .expect("spawn harness");
+    let _guard = ChildGuard::arm(child.id(), STOP_TEST_DEADLINE_S);
 
     env.wait_for_socket(Duration::from_secs(5));
 
@@ -446,9 +542,9 @@ fn test_stop_path_4_live_stop_after_send_before_outcome() {
         &json!({
             "type": "grant_lease",
             "seq": 1,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "lease_id": "test-lease-r4",
-            "max_orders": 5,
+            "max_orders": 3,
             "max_spend_wei": 1_000_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
@@ -462,7 +558,7 @@ fn test_stop_path_4_live_stop_after_send_before_outcome() {
         &json!({
             "type": "heartbeat",
             "seq": 2,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "governor_ok": true,
             "daily_remaining_wei": 1_000_000_000_000_000_000u128,
             "lease_id": "test-lease-r4",
@@ -493,7 +589,7 @@ fn test_stop_path_4_live_stop_after_send_before_outcome() {
         &json!({
             "type": "outcome_ack",
             "seq": 3,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "order_id": outcome["order_id"],
             "governor_ok": true,
             "lease_remaining_orders": 4,
@@ -526,6 +622,7 @@ fn test_stop_path_5_heartbeat_timeout() {
         .arg("--halt-on-heartbeat-timeout")
         .spawn()
         .expect("spawn harness");
+    let _guard = ChildGuard::arm(child.id(), STOP_TEST_DEADLINE_S);
 
     env.wait_for_socket(Duration::from_secs(5));
 
@@ -540,9 +637,9 @@ fn test_stop_path_5_heartbeat_timeout() {
         &json!({
             "type": "grant_lease",
             "seq": 1,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "lease_id": "test-lease-r5",
-            "max_orders": 5,
+            "max_orders": 3,
             "max_spend_wei": 1_000_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
@@ -557,7 +654,7 @@ fn test_stop_path_5_heartbeat_timeout() {
         &json!({
             "type": "heartbeat",
             "seq": 2,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "governor_ok": true,
             "daily_remaining_wei": 1_000_000_000_000_000_000u128,
             "lease_id": "test-lease-r5",
@@ -593,6 +690,7 @@ fn test_stop_path_6_governor_ok_false() {
         .arg(&env.mock_rpc_addr)
         .spawn()
         .expect("spawn harness");
+    let _guard = ChildGuard::arm(child.id(), STOP_TEST_DEADLINE_S);
 
     env.wait_for_socket(Duration::from_secs(5));
 
@@ -607,9 +705,9 @@ fn test_stop_path_6_governor_ok_false() {
         &json!({
             "type": "grant_lease",
             "seq": 1,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "lease_id": "test-lease-r6",
-            "max_orders": 5,
+            "max_orders": 3,
             "max_spend_wei": 1_000_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
@@ -624,7 +722,7 @@ fn test_stop_path_6_governor_ok_false() {
         &json!({
             "type": "heartbeat",
             "seq": 2,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "governor_ok": false,
             "daily_remaining_wei": 0,
             "lease_id": "test-lease-r6",
@@ -661,6 +759,7 @@ fn test_stop_path_7_revoke_lease() {
         .arg(&env.mock_rpc_addr)
         .spawn()
         .expect("spawn harness");
+    let _guard = ChildGuard::arm(child.id(), STOP_TEST_DEADLINE_S);
 
     env.wait_for_socket(Duration::from_secs(5));
 
@@ -675,9 +774,9 @@ fn test_stop_path_7_revoke_lease() {
         &json!({
             "type": "grant_lease",
             "seq": 1,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "lease_id": "test-lease-r7",
-            "max_orders": 5,
+            "max_orders": 3,
             "max_spend_wei": 1_000_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
@@ -692,7 +791,7 @@ fn test_stop_path_7_revoke_lease() {
         &json!({
             "type": "revoke_lease",
             "seq": 2,
-            "ts_ms": 1001,
+            "ts_ms": now_ms() + 1,
             "lease_id": "test-lease-r7",
             "reason": "risk_limit_hit"
         }),
@@ -731,6 +830,7 @@ fn test_stop_path_8_sender_halted() {
         .arg("--exit-after-orders")
         .spawn()
         .expect("spawn harness");
+    let _guard = ChildGuard::arm(child.id(), STOP_TEST_DEADLINE_S);
 
     env.wait_for_socket(Duration::from_secs(5));
 
@@ -745,9 +845,9 @@ fn test_stop_path_8_sender_halted() {
         &json!({
             "type": "grant_lease",
             "seq": 1,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "lease_id": "test-lease-r8",
-            "max_orders": 5,
+            "max_orders": 3,
             "max_spend_wei": 1_000_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
@@ -761,7 +861,7 @@ fn test_stop_path_8_sender_halted() {
         &json!({
             "type": "heartbeat",
             "seq": 2,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "governor_ok": true,
             "daily_remaining_wei": 1_000_000_000_000_000_000u128,
             "lease_id": "test-lease-r8",
@@ -938,26 +1038,51 @@ fn test_stop_path_10_funds_ring_full() {
     })
     .unwrap();
 
-    // Fill up the tiny 2-item ring directly
-    let ev1 = rh_ctl::events::FundsEvent::new_halted(1000, 1, "test");
-    let ev2 = rh_ctl::events::FundsEvent::new_halted(1001, 2, "test");
-    events.emit_funds(ev1).unwrap();
-    events.emit_funds(ev2).unwrap();
+    gate.process_heartbeat(&rh_ctl::types::Heartbeat {
+        seq: 2,
+        ts_ms: 1000,
+        governor_ok: true,
+        daily_remaining_wei: 1_000_000_000,
+        lease_id: "L1".to_string(),
+        lease_ttl_refreshed: true,
+    });
 
-    // Next emit_funds through Gate will fail-closed and halt Gate with FUNDS_RING_FULL
+    // The events writer thread drains the ring every ~2 ms, so fill it and trigger an emitting Gate
+    // operation back-to-back (a refusal emits a funds event without any fdatasync in between).
+    // Retry a bounded number of times in case the writer drained the ring in the window.
     let order = CheckOrder {
         order_id: "ord-1".to_string(),
-        quote_block: 100,
+        quote_block: 1,
         head_block: 100,
         now_unix: 0.0,
         nonce: 0,
         worst_case_wei: 10_000,
     };
-    let mut permit = gate.check_and_reserve(&order).expect("reserve");
-    let _ = gate.commit_sent(&mut permit, "0xhash".to_string(), 100);
+    let mut attempts = 0u32;
+    while !gate.is_halted() && attempts < 200 {
+        attempts += 1;
+        let mut filled = 0u32;
+        for i in 0..64u64 {
+            if events
+                .emit_funds(rh_ctl::events::FundsEvent::new_halted(1000 + i, i, "test"))
+                .is_err()
+            {
+                break;
+            }
+            filled += 1;
+        }
+        assert!(filled >= 2, "ring did not accept its 2 slots");
+        let r = gate.check_and_reserve(&order);
+        assert!(r.is_err(), "stale-quote order must be refused");
+        std::thread::sleep(Duration::from_millis(3));
+    }
 
-    assert!(gate.is_halted(), "gate must halt when funds ring is full");
+    assert!(gate.is_halted(), "gate must halt when funds ring is full (after {} attempts)", attempts);
     assert_eq!(gate.halt_reason(), Some("FUNDS_RING_FULL".to_string()));
+
+    // After the halt, no new order may be reserved.
+    let order2 = CheckOrder { order_id: "ord-2".to_string(), quote_block: 100, ..order };
+    assert!(gate.check_and_reserve(&order2).is_err(), "no new order after FUNDS_RING_FULL");
 }
 
 // ----------------------------------------------------------------------------
@@ -979,6 +1104,7 @@ fn test_stop_path_11_sigterm() {
         .arg(&env.mock_rpc_addr)
         .spawn()
         .expect("spawn harness");
+    let _guard = ChildGuard::arm(child.id(), STOP_TEST_DEADLINE_S);
 
     env.wait_for_socket(Duration::from_secs(5));
 
@@ -993,9 +1119,9 @@ fn test_stop_path_11_sigterm() {
         &json!({
             "type": "grant_lease",
             "seq": 1,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "lease_id": "test-lease-r11",
-            "max_orders": 5,
+            "max_orders": 3,
             "max_spend_wei": 1_000_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
@@ -1016,7 +1142,7 @@ fn test_stop_path_11_sigterm() {
     assert_eq!(halted["reason"], "SIGTERM");
 
     let exit_status = child.wait().expect("child exit");
-    assert!(!exit_status.success(), "expected non-zero exit on SIGTERM");
+    assert_eq!(exit_status.code(), Some(143), "SIGTERM must exit with code 143, got {:?}", exit_status);
 }
 
 // ----------------------------------------------------------------------------
@@ -1044,6 +1170,7 @@ fn test_stop_path_12_sigkill() {
         .stderr(Stdio::piped())
         .spawn()
         .expect("spawn harness");
+    let _guard = ChildGuard::arm(child.id(), STOP_TEST_DEADLINE_S);
 
     env.wait_for_socket(Duration::from_secs(5));
 
@@ -1058,9 +1185,9 @@ fn test_stop_path_12_sigkill() {
         &json!({
             "type": "grant_lease",
             "seq": 1,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "lease_id": "test-lease-r12",
-            "max_orders": 5,
+            "max_orders": 3,
             "max_spend_wei": 1_000_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
@@ -1074,7 +1201,7 @@ fn test_stop_path_12_sigkill() {
         &json!({
             "type": "heartbeat",
             "seq": 2,
-            "ts_ms": 1000,
+            "ts_ms": now_ms(),
             "governor_ok": true,
             "daily_remaining_wei": 1_000_000_000_000_000_000u128,
             "lease_id": "test-lease-r12",
@@ -1083,18 +1210,7 @@ fn test_stop_path_12_sigkill() {
     );
 
     // Wait for "RH_TEST: INTENT_DURABLE_BEFORE_SEND"
-    let mut stderr = BufReader::new(child.stderr.take().unwrap());
-    let mut line = String::new();
-    let start = Instant::now();
-    loop {
-        line.clear();
-        if stderr.read_line(&mut line).unwrap() == 0 || start.elapsed() > Duration::from_secs(5) {
-            break;
-        }
-        if line.contains("RH_TEST: INTENT_DURABLE_BEFORE_SEND") {
-            break;
-        }
-    }
+    wait_stderr_marker(&mut child, "RH_TEST: INTENT_DURABLE_BEFORE_SEND", Duration::from_secs(10));
 
     // Abruptly kill with SIGKILL (kill -9)
     let pid = child.id() as i32;
@@ -1119,6 +1235,7 @@ fn test_stop_path_12_sigkill() {
         .arg(&env.mock_rpc_addr)
         .spawn()
         .expect("restart harness");
+    let _guard2 = ChildGuard::arm(child2.id(), STOP_TEST_DEADLINE_S);
 
     env.wait_for_socket(Duration::from_secs(5));
 
@@ -1134,4 +1251,306 @@ fn test_stop_path_12_sigkill() {
 
     let _ = child2.kill();
     let _ = child2.wait();
+}
+
+// ============================================================================
+// Extra rows (harness-level, UDS)
+// ============================================================================
+
+struct Session {
+    child: std::process::Child,
+    _guard: ChildGuard,
+    stream: UnixStream,
+    reader: BufReader<UnixStream>,
+}
+
+/// Spawns the harness (mock-live) with `extra_args`/`envs`, connects, grants a lease and sends one
+/// heartbeat (governor_ok = true).
+fn start_session(
+    env: &TestEnv,
+    lease_id: &str,
+    extra_args: &[&str],
+    envs: &[(&str, &str)],
+    pipe_stderr: bool,
+) -> Session {
+    let mut cmd = Command::new(get_harness_bin());
+    cmd.arg("--ctl-sock")
+        .arg(&env.sock_path)
+        .arg("--state-dir")
+        .arg(&env.state_dir)
+        .arg("--mode")
+        .arg("mock-live")
+        .arg("--mock-rpc-addr")
+        .arg(&env.mock_rpc_addr);
+    for a in extra_args {
+        cmd.arg(a);
+    }
+    for (k, v) in envs {
+        cmd.env(k, v);
+    }
+    if pipe_stderr {
+        cmd.stderr(Stdio::piped());
+    }
+    let child = cmd.spawn().expect("spawn harness");
+    let guard = ChildGuard::arm(child.id(), STOP_TEST_DEADLINE_S);
+    env.wait_for_socket(Duration::from_secs(5));
+    let mut stream = UnixStream::connect(&env.sock_path).expect("connect UDS");
+    let mut reader = BufReader::new(stream.try_clone().expect("clone stream"));
+    let hello = read_msg_of_type(&mut reader, "hello", Duration::from_secs(5));
+    let local_nonce = hello["local_nonce"].as_u64().unwrap_or(0);
+    send_json(
+        &mut stream,
+        &json!({
+            "type": "grant_lease", "seq": 1, "ts_ms": now_ms(), "lease_id": lease_id,
+            "max_orders": 3, "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_gas_wei_per_order": 100_000_000_000_000u128, "ttl_s": 60,
+            "nonce_expected": local_nonce
+        }),
+    );
+    loop {
+        let ack = read_msg_of_type(&mut reader, "lease_ack", Duration::from_secs(5));
+        if ack["lease_id"] == lease_id {
+            break;
+        }
+    }
+    send_json(
+        &mut stream,
+        &json!({
+            "type": "heartbeat", "seq": 2, "ts_ms": now_ms(), "governor_ok": true,
+            "daily_remaining_wei": 1_000_000_000_000_000_000u128, "lease_id": lease_id,
+            "lease_ttl_refreshed": true
+        }),
+    );
+    Session { child, _guard: guard, stream, reader }
+}
+
+/// Reads whatever arrives within `window` and returns the parsed messages (never panics on
+/// timeout; EOF ends the window early).
+fn read_window(reader: &mut BufReader<UnixStream>, window: Duration) -> Vec<Value> {
+    let deadline = Instant::now() + window;
+    let mut out = Vec::new();
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            break;
+        }
+        reader.get_ref().set_read_timeout(Some(remaining)).expect("set timeout");
+        let mut line = String::new();
+        match reader.read_line(&mut line) {
+            Ok(0) => break,
+            Ok(_) => {
+                if let Ok(v) = serde_json::from_str::<Value>(line.trim()) {
+                    out.push(v);
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    out
+}
+
+fn prepare_two_orders(env: &TestEnv) -> PathBuf {
+    let one = env.prepare_synthetic_order();
+    let line = std::fs::read_to_string(&one).expect("read synth");
+    let two = env.tmp_root.path().join("synthetic_orders_two.jsonl");
+    std::fs::write(&two, format!("{}{}", line, line)).expect("write two orders");
+    two
+}
+
+fn types_of(msgs: &[Value]) -> Vec<String> {
+    msgs.iter()
+        .map(|m| m["type"].as_str().unwrap_or("?").to_string())
+        .collect()
+}
+
+/// Lets order #1 complete (order_sent, order_outcome, outcome_ack) so that order #2 is the next
+/// thing the harness will try after its pacing delay.
+fn complete_first_order(sess: &mut Session) {
+    let _sent = read_msg_of_type(&mut sess.reader, "order_sent", Duration::from_secs(10));
+    let outcome = read_msg_of_type(&mut sess.reader, "order_outcome", Duration::from_secs(10));
+    send_json(
+        &mut sess.stream,
+        &json!({
+            "type": "outcome_ack", "seq": 3, "ts_ms": now_ms(), "order_id": outcome["order_id"],
+            "governor_ok": true, "lease_remaining_orders": 2,
+            "lease_remaining_wei": 999_000_000_000_000_000u128
+        }),
+    );
+}
+
+// Control: with no stop condition the 2nd order IS sent inside the same observation window, so the
+// 6b/7b "no order_sent" assertions below are not vacuous.
+#[test]
+fn test_stop_path_6c_control_second_order_flows() {
+    let env = TestEnv::new();
+    let orders = prepare_two_orders(&env);
+    let orders_s = orders.to_str().unwrap().to_string();
+    let mut sess = start_session(
+        &env,
+        "lease-6c",
+        &["--synthetic-orders", &orders_s, "--rate-per-min", "20"],
+        &[],
+        false,
+    );
+    complete_first_order(&mut sess);
+    // pacing is 3 s; keep heartbeats flowing so nothing expires
+    send_json(
+        &mut sess.stream,
+        &json!({"type": "heartbeat", "seq": 4, "ts_ms": now_ms(), "governor_ok": true,
+                "daily_remaining_wei": 1_000_000_000_000_000_000u128, "lease_id": "lease-6c",
+                "lease_ttl_refreshed": true}),
+    );
+    let second = read_msg_of_type(&mut sess.reader, "order_sent", Duration::from_secs(8));
+    assert_eq!(second["order_id"], "syn_1", "control: second order must flow without a stop condition");
+    let _ = sess.child.kill();
+    let _ = sess.child.wait();
+}
+
+fn assert_no_second_order(sess: &mut Session, lease_id: &str, governor_ok: bool, what: &str) {
+    // Window (7 s) is longer than the 3 s pacing delay, so the harness DOES attempt order #2 inside
+    // it. Heartbeats keep flowing (so a heartbeat timeout cannot be what blocks the order).
+    let mut msgs = Vec::new();
+    let mut seq = 10u64;
+    let end = Instant::now() + Duration::from_secs(7);
+    while Instant::now() < end {
+        send_json(
+            &mut sess.stream,
+            &json!({"type": "heartbeat", "seq": seq, "ts_ms": now_ms(), "governor_ok": governor_ok,
+                    "daily_remaining_wei": 1_000_000_000_000_000_000u128, "lease_id": lease_id,
+                    "lease_ttl_refreshed": false}),
+        );
+        seq += 1;
+        msgs.extend(read_window(&mut sess.reader, Duration::from_millis(400)));
+    }
+    let sent: Vec<&Value> = msgs.iter().filter(|m| m["type"] == "order_sent").collect();
+    assert!(
+        sent.is_empty(),
+        "no new order_sent allowed after {}; saw message types {:?}",
+        what,
+        types_of(&msgs)
+    );
+    assert!(
+        sess.child.try_wait().expect("try_wait").is_none(),
+        "harness is expected to stay alive (fail-closed, waiting for a new lease) after {}",
+        what
+    );
+}
+
+#[test]
+fn test_stop_path_6b_no_new_order_after_governor_not_ok() {
+    let env = TestEnv::new();
+    let orders = prepare_two_orders(&env);
+    let orders_s = orders.to_str().unwrap().to_string();
+    let mut sess = start_session(
+        &env,
+        "lease-6b",
+        &["--synthetic-orders", &orders_s, "--rate-per-min", "20"],
+        &[],
+        false,
+    );
+    complete_first_order(&mut sess);
+    send_json(
+        &mut sess.stream,
+        &json!({"type": "heartbeat", "seq": 4, "ts_ms": now_ms(), "governor_ok": false,
+                "daily_remaining_wei": 1_000_000_000_000_000_000u128, "lease_id": "lease-6b",
+                "lease_ttl_refreshed": false}),
+    );
+    assert_no_second_order(&mut sess, "lease-6b", false, "governor_ok=false");
+    let _ = sess.child.kill();
+    let _ = sess.child.wait();
+}
+
+#[test]
+fn test_stop_path_7b_no_new_order_after_revoke_lease() {
+    let env = TestEnv::new();
+    let orders = prepare_two_orders(&env);
+    let orders_s = orders.to_str().unwrap().to_string();
+    let mut sess = start_session(
+        &env,
+        "lease-7b",
+        &["--synthetic-orders", &orders_s, "--rate-per-min", "20"],
+        &[],
+        false,
+    );
+    complete_first_order(&mut sess);
+    send_json(
+        &mut sess.stream,
+        &json!({"type": "revoke_lease", "seq": 4, "ts_ms": now_ms(), "lease_id": "lease-7b",
+                "reason": "risk_limit_hit"}),
+    );
+    assert_no_second_order(&mut sess, "lease-7b", true, "revoke_lease");
+    let _ = sess.child.kill();
+    let _ = sess.child.wait();
+}
+
+// Row 5b: bridge disconnect. The bridge is gone, so halted{reason} cannot be flushed to it; the
+// halt must still be recorded durably (events.jsonl) and the process must exit non-zero.
+#[test]
+fn test_stop_path_5b_bridge_disconnect() {
+    let env = TestEnv::new();
+    let mut sess = start_session(&env, "lease-5b", &["--halt-on-disconnect"], &[], false);
+    // let the heartbeat land, then drop the bridge connection
+    std::thread::sleep(Duration::from_millis(200));
+    drop(sess.reader);
+    drop(sess.stream);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let status = loop {
+        if let Some(st) = sess.child.try_wait().expect("try_wait") {
+            break st;
+        }
+        assert!(Instant::now() < deadline, "harness did not exit within 10 s of bridge disconnect");
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(status.code(), Some(1), "bridge disconnect must exit 1, got {:?}", status);
+    let events = std::fs::read_to_string(env.state_dir.join("events.jsonl")).unwrap_or_default();
+    assert!(
+        events.contains("BRIDGE_DISCONNECTED"),
+        "halt reason must be recorded in events.jsonl; file was: {}",
+        events.chars().take(400).collect::<String>()
+    );
+}
+
+// Row 9b: JOURNAL_FULL through the real harness. Journal sized for exactly one order; the second
+// order must be refused, the gate halted with JOURNAL_FULL, halted{} flushed, exit 1.
+#[test]
+fn test_stop_path_9b_journal_full_through_harness() {
+    let env = TestEnv::new();
+    let orders = prepare_two_orders(&env);
+    let orders_s = orders.to_str().unwrap().to_string();
+    let cap = (INTENT_V2_SLOT_SIZE + 200).to_string();
+    let mut sess = start_session(
+        &env,
+        "lease-9b",
+        &["--synthetic-orders", &orders_s, "--rate-per-min", "600", "--test-journal-capacity-bytes", &cap],
+        &[],
+        false,
+    );
+    complete_first_order(&mut sess);
+    let msgs = collect_msgs(&mut sess.reader, &["halted"], Duration::from_secs(10));
+    assert_eq!(msgs["halted"]["reason"], "JOURNAL_FULL");
+    let status = sess.child.wait().expect("wait");
+    assert_eq!(status.code(), Some(1), "JOURNAL_FULL must exit 1, got {:?}", status);
+}
+
+// Row 11b: SIGTERM while an order is in flight: halted{SIGTERM} flushed, the in-flight order is
+// still tracked to its outcome, exit 143.
+#[test]
+fn test_stop_path_11b_sigterm_with_order_in_flight() {
+    let env = TestEnv::new();
+    let orders = env.prepare_synthetic_order();
+    let orders_s = orders.to_str().unwrap().to_string();
+    let mut sess = start_session(
+        &env,
+        "lease-11b",
+        &["--synthetic-orders", &orders_s, "--synthetic-outcome-delay-ms", "1200"],
+        &[],
+        false,
+    );
+    let _sent = read_msg_of_type(&mut sess.reader, "order_sent", Duration::from_secs(10));
+    unsafe { libc::kill(sess.child.id() as i32, libc::SIGTERM) };
+    let msgs = collect_msgs(&mut sess.reader, &["halted", "order_outcome"], Duration::from_secs(15));
+    assert_eq!(msgs["halted"]["reason"], "SIGTERM");
+    assert_eq!(msgs["order_outcome"]["result"], "success", "in-flight order must be tracked to outcome");
+    let status = sess.child.wait().expect("wait");
+    assert_eq!(status.code(), Some(143), "got {:?}", status);
 }

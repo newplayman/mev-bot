@@ -86,6 +86,8 @@ struct HarnessCli {
     mock_seq_wrong_hash: bool,
     #[cfg(feature = "test-mock")]
     test_drop_aux_worker: bool,
+    #[cfg(feature = "test-mock")]
+    test_journal_capacity: Option<u64>,
 }
 
 fn print_usage_and_exit(code: i32) -> ! {
@@ -130,6 +132,8 @@ fn parse_cli() -> Result<HarnessCli, String> {
     let mut mock_seq_wrong_hash = false;
     #[cfg(feature = "test-mock")]
     let mut test_drop_aux_worker = false;
+    #[cfg(feature = "test-mock")]
+    let mut test_journal_capacity: Option<u64> = None;
 
     let mut i = 1;
     while i < args.len() {
@@ -290,6 +294,18 @@ fn parse_cli() -> Result<HarnessCli, String> {
                 mock_seq_wrong_hash = true;
             }
             #[cfg(feature = "test-mock")]
+            "--test-journal-capacity-bytes" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--test-journal-capacity-bytes requires an argument".to_string());
+                }
+                test_journal_capacity = Some(
+                    args[i]
+                        .parse::<u64>()
+                        .map_err(|e| format!("invalid --test-journal-capacity-bytes: {}", e))?,
+                );
+            }
+            #[cfg(feature = "test-mock")]
             "--test-drop-aux-worker" => {
                 test_drop_aux_worker = true;
             }
@@ -323,6 +339,8 @@ fn parse_cli() -> Result<HarnessCli, String> {
         mock_seq_wrong_hash,
         #[cfg(feature = "test-mock")]
         test_drop_aux_worker,
+        #[cfg(feature = "test-mock")]
+        test_journal_capacity,
     })
 }
 
@@ -468,6 +486,16 @@ fn drain_and_exit(
     mut aux_handle: Option<std::thread::JoinHandle<()>>,
     exit_code: i32,
 ) -> ! {
+    // Absolute backstop: whatever blocks below (aux join, in-flight wait, server shutdown),
+    // the process MUST terminate non-zero rather than hang.
+    std::thread::Builder::new()
+        .name("drain-exit-backstop".to_string())
+        .spawn(move || {
+            std::thread::sleep(Duration::from_secs(10));
+            eprintln!("rh-ctl-harness drain backstop fired: forcing exit");
+            std::process::exit(if exit_code == 0 { 1 } else { exit_code });
+        })
+        .ok();
     drop(aux_tx);
     let wait_start = Instant::now();
     while gate.has_in_flight() && wait_start.elapsed() < Duration::from_secs(30) {
@@ -477,7 +505,13 @@ fn drain_and_exit(
         let _ = gate.poll_timeouts();
     }
     if let Some(h) = aux_handle.take() {
-        let _ = h.join();
+        let join_start = Instant::now();
+        while !h.is_finished() && join_start.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        if h.is_finished() {
+            let _ = h.join();
+        }
     }
     std::thread::sleep(Duration::from_millis(60));
     server.shutdown();
@@ -538,7 +572,22 @@ fn main() {
     let events_path = cli.state_dir.join("events.jsonl");
     let trace_path = cli.state_dir.join("ctl_trace.jsonl");
 
-    let journal = match PresendJournal::open(&journal_path) {
+    #[cfg(feature = "test-mock")]
+    let journal_open_res = match cli.test_journal_capacity {
+        Some(cap) => PresendJournal::open_with_options(
+            &journal_path,
+            rh_ctl::journal::JournalOptions {
+                capacity: cap,
+                use_odsync: false,
+                enable_bg_extender: false,
+                low_water_mark_slots: 0,
+            },
+        ),
+        None => PresendJournal::open(&journal_path),
+    };
+    #[cfg(not(feature = "test-mock"))]
+    let journal_open_res = PresendJournal::open(&journal_path);
+    let journal = match journal_open_res {
         Ok(j) => Arc::new(j),
         Err(e) => {
             eprintln!("rh-ctl-harness fatal: open presend journal failed: {}", e);
@@ -1151,14 +1200,14 @@ fn main() {
                 gate.halt_reason().unwrap_or_default()
             );
             let exit_code = if gate.halt_reason().as_deref() == Some("SIGTERM") { 143 } else { 1 };
-            drain_and_exit(&gate, server, None, aux_handle.take(), exit_code);
+            drain_and_exit(&gate, server, Some(aux_tx), aux_handle.take(), exit_code);
         }
         std::thread::sleep(Duration::from_millis(20));
     }
 
     if gate.is_halted() {
         let exit_code = if gate.halt_reason().as_deref() == Some("SIGTERM") { 143 } else { 1 };
-        drain_and_exit(&gate, server, None, aux_handle.take(), exit_code);
+        drain_and_exit(&gate, server, Some(aux_tx), aux_handle.take(), exit_code);
     }
 
     println!("rh-ctl-harness shutting down cleanly...");
