@@ -661,6 +661,10 @@ pub struct CheckDecisionsStats {
     pub tape_miss_count: u64,
     pub tape_fallback_count: u64,
     pub tape_fallback_rate: f64,
+    /// Effective startup monotonic clock (ns) check-determinism installed on the pipeline.
+    pub startup_mono_ns: Option<u64>,
+    /// True when `startup_mono_ns` was estimated (corpus meta lacked an exact value).
+    pub startup_clock_approximate: bool,
 }
 
 impl CheckDecisionsStats {
@@ -933,7 +937,11 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
     let decisions_file = open_reader(decisions_path)?;
     let mut decision_lines = decisions_file.lines();
 
-    let mut stats = CheckDecisionsStats::default();
+    let mut stats = CheckDecisionsStats {
+        startup_mono_ns: Some(startup_mono_ns),
+        startup_clock_approximate: approximate,
+        ..Default::default()
+    };
     let mut log_idx = 0u64;
 
     // Ring buffers for last 200 logs of applied_jobs (recording side and replay side)

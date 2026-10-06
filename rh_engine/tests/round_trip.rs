@@ -633,3 +633,72 @@ fn test_new_format_live_recording_clock_and_job_id_round_trip() {
     assert_eq!(tape.fallback_count, 0);
     assert!(tape.tape_has_ids());
 }
+
+/// Kills review mutant M3: check-determinism must install exactly the corpus's recorded
+/// `startup_mono_ns` (not an estimate), and must flag the estimate path as approximate.
+#[test]
+fn test_check_determinism_uses_exact_corpus_startup_clock() {
+    use rh_replay::config::Config;
+    use rh_replay::replay::run_check_decisions;
+
+    let fx = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../rh_replay/tests/fixtures");
+    let dir = tempdir().unwrap();
+    let decisions = dir.path().join("decisions.jsonl");
+    std::fs::write(&decisions, "").unwrap();
+
+    let run = |name: &str, startup: Option<u64>| {
+        let startup_for_recv = startup.unwrap_or(5_000_000_000);
+        let recv_ns = startup_for_recv + 601_000_000_000;
+        let corpus_path = dir.path().join(name);
+        let mut writer = CorpusWriter::from_path_with_startup(
+            &corpus_path,
+            Some("http://127.0.0.1:8547"),
+            Some(100),
+            startup,
+        )
+        .unwrap();
+        let log = NodeFullLog {
+            recv_ns,
+            parsed_ns: recv_ns + 500,
+            block: 100,
+            tx_hash: [0x42; 32],
+            tx_index: 0,
+            log_index: 1,
+            address: [0xbb; 20],
+            topic0: [0x7a; 32],
+            removed: false,
+            data_len: 0,
+            topics: vec![[0x7a; 32]],
+            data: vec![],
+            block_hash: None,
+        };
+        let wall = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs_f64();
+        writer.write_log_with_wall(&log, Some(wall)).unwrap();
+        writer.finish().unwrap();
+        let cfg = Config {
+            corpus: corpus_path,
+            watchlist: fx.join("test_watchlist.json"),
+            decisions: Some(decisions.clone()),
+            out: dir.path().to_path_buf(),
+            stop_after_log: Some(0),
+            ..Default::default()
+        };
+        (run_check_decisions(&cfg).expect("check-determinism"), recv_ns)
+    };
+
+    // New format: the exact, distinctive corpus value is used verbatim and is not "approximate".
+    let exact = 1_234_567_890_123u64;
+    let (stats, recv_ns) = run("new.jsonl.gz", Some(exact));
+    assert_eq!(stats.startup_mono_ns, Some(exact));
+    assert!(!stats.startup_clock_approximate);
+    assert_ne!(Some(recv_ns), stats.startup_mono_ns);
+
+    // Old format (no startup_mono_ns): estimated from created_utc/first recv, flagged approximate.
+    let (stats, recv_ns) = run("old.jsonl.gz", None);
+    assert!(stats.startup_clock_approximate);
+    let est = stats.startup_mono_ns.expect("estimate");
+    assert!(est <= recv_ns + 1_000_000_000 && recv_ns - est < 60_000_000_000, "est={est} recv={recv_ns}");
+}
