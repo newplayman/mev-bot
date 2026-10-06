@@ -703,6 +703,19 @@ def test_onchain_assumed_fee_is_isolated_and_old_missing_rows_are_explicit():
     assert sec["by_category"]["HOOKED"]["assumed_fee"]["rows"] == 2
 
 
+def test_onchain_assumed_breakdown_uses_oq_pool_and_venue_fields_and_counts_unknowns():
+    p = lambda i: "0x" + format(i, "040x")
+    assumed = dict(qrow("HOOKED", 100, p(3), p(4), 20.0, 18.0),
+                   venue_cheap={"venue": "v2", "v2_fee_assumed": True}, venue_expensive={"venue": "v4"})
+    unknown = dict(qrow("HOOKED", 101, None, None, 8.0, 6.0), v2_fee_assumed=True,
+                   venue_cheap={"venue": "v2", "v2_fee_assumed": True})
+    sec = R.onchain_quotes_section([assumed, unknown], None)
+    af = sec["assumed_fee"]
+    assert af["breakdown"]["by_pool"] == {p(3): 18.0, p(4): 18.0, "UNKNOWN": 6.0}
+    assert af["breakdown"]["by_venue_combo"] == {"UNKNOWN": 6.0, "v2+v4": 18.0}
+    assert af["breakdown_unknown_rows"] == {"by_pool": 1, "by_venue_combo": 1}
+
+
 def test_onchain_coverage_excludes_pre_signal_and_counts_it_separately():
     p = lambda i: "0x" + format(i, "040x")
     valid = qrow("HOOKED", 10, p(1), p(2), 2.0, 1.0)

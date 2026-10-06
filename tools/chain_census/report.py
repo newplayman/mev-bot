@@ -926,13 +926,29 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
     missing_assumed = [r for r in rows if r.get("status") == "QUOTED" and assumed_fee_field_missing(r)]
     assumed_rows = [r for r in rows if r.get("status") == "QUOTED" and (is_assumed_fee(r) or r in missing_assumed)]
     verified_rows = [r for r in rows if r.get("status") == "QUOTED" and not is_assumed_fee(r) and r not in missing_assumed]
+    breakdown_unknown_rows = {"by_pool": 0, "by_venue_combo": 0}
     def oq_assumed_breakdown(field):
         values: Dict[str, float] = defaultdict(float)
         for row in assumed_rows:
             net = row.get("net_usd")
             if not isinstance(net, (int, float)) or net <= 0:
                 continue
-            keys = row.get(field) or [] if field == "pools" else [row.get(field) or "UNKNOWN"]
+            if field == "pools":
+                keys = row.get("pools") or [p for p in (row.get("pool_cheap"), row.get("pool_expensive")) if p]
+                if not keys:
+                    keys = ["UNKNOWN"]
+                    breakdown_unknown_rows["by_pool"] += 1
+            elif field == "venue_combo":
+                combo = row.get("venue_combo")
+                if not combo:
+                    vc, ve = row.get("venue_cheap") or {}, row.get("venue_expensive") or {}
+                    venues = [vc.get("venue"), ve.get("venue")]
+                    combo = "+".join(str(v) for v in venues) if all(venues) else None
+                if not combo:
+                    breakdown_unknown_rows["by_venue_combo"] += 1
+                keys = [combo or "UNKNOWN"]
+            else:
+                keys = [row.get(field) or "UNKNOWN"]
             for key in keys:
                 values[str(key)] += float(net)
         return dict(sorted(values.items(), key=lambda kv: (-kv[1], kv[0])))
@@ -1007,6 +1023,7 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
            "assumed_fee": {"rows": len(assumed_rows), "positive_gross": sum(1 for r in assumed_rows if isinstance(r.get("gross_usd"), (int, float)) and r["gross_usd"] > 0),
                            "positive_net": sum(1 for r in assumed_rows if isinstance(r.get("net_usd"), (int, float)) and r["net_usd"] > 0),
                            "flow_value_usd": 0.0, "stock_value_usd": 0.0,
+                           "breakdown_unknown_rows": breakdown_unknown_rows,
                            "breakdown": {"by_category": oq_assumed_breakdown("category"),
                                          "by_venue_combo": oq_assumed_breakdown("venue_combo"),
                                          "by_pool": oq_assumed_breakdown("pools")},
@@ -1520,6 +1537,7 @@ def render_md(r: Dict[str, Any]) -> str:
         af = oq.get("assumed_fee", {})
         if af.get("rows") or af.get("assumed_field_missing_rows"):
             L.append(f"- assumed 费率独立桶：{af.get('rows', 0)} 条，正净利 {af.get('positive_net', 0)} 条，流量 {af.get('flow_value_usd', 0):.6g} USD、存量 {af.get('stock_value_usd', 0):.6g} USD；旧行缺字段按 ASSUMED_FIELD_MISSING 隔离 {af.get('assumed_field_missing_rows', 0)} 条。")
+            L.append(f"  - 无法推导并记 UNKNOWN 的 breakdown 行数：{af.get('breakdown_unknown_rows')}")
             L.append(f"  - assumed breakdown：{af.get('breakdown')}；净利 top20：{af.get('top20')}")
         hk = oq["hook_revert"]
         L.append(f"- HOOKED 按状态: {oq['by_category'].get('HOOKED', {}).get('status_counts')}；成功报价的 hooked 对 {hk['hooked_pairs_quoted_ok']}，"

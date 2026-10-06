@@ -678,6 +678,8 @@ class Quoter:
         gas_usd = gas_units * base_fee / 1e18 * eth
         row = {"block": ctx["block"], "head": head, "category": ctx["category"],
                "pool_cheap": ctx["cheap"], "pool_expensive": ctx["expensive"],
+               "pools": [ctx["cheap"], ctx["expensive"]],
+               "venue_combo": "+".join((ctx["info_c"].get("venue") or "UNKNOWN", ctx["info_e"].get("venue") or "UNKNOWN")),
                "direction": "buy_base_in_cheap_sell_in_expensive", "quote_token": q, "base_token": ctx["base"],
                "quote_choice_ambiguous": ctx["ambiguous"], "venue_cheap": ctx["info_c"], "venue_expensive": ctx["info_e"],
                "v2_fee_assumed": bool(ctx["info_c"].get("v2_fee_assumed") or ctx["info_e"].get("v2_fee_assumed")),
