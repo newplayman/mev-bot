@@ -237,7 +237,14 @@ def test_quote_forces_fresh_head_and_never_pins_before_signal():
     cached_q, _, _, _ = mk_quoter(cached_rpc)
     cached_q.head()
     cached_ctx, err = cached_q.prepare(O.CAT_HOOKED, 101, sig())
-    assert err is None and cached_q.quote(cached_ctx, sig())[0] == O.ST_QUOTED
+    assert err is None
+    cached_status, cached_row = cached_q.quote(cached_ctx, sig())
+    assert cached_status == O.ST_QUOTED and cached_row["base_fee_wei"] == 10 ** 10
+    assert cached_row["gas_usd"] == pytest.approx(cached_row["gas_units"] * 10 ** 10 / 1e18 * cached_row["eth_usd"])
+    assert cached_row["pools"] == [CHEAP, EXP] and cached_row["venue_combo"] == "v3+v3"
+    assumed_ctx = dict(cached_ctx, info_c=dict(cached_ctx["info_c"], v2_fee_assumed=True))
+    assumed_status, assumed_row = cached_q.quote(assumed_ctx, sig())
+    assert assumed_status == O.ST_QUOTED and assumed_row["v2_fee_assumed"] is True
     assert sum(m == "eth_blockNumber" for m, _ in cached_rpc.log) == 1
 
 
