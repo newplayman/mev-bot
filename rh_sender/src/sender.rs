@@ -82,7 +82,29 @@ pub struct Sender {
     _worker_threads: Vec<JoinHandle<()>>,
 }
 
-fn is_loopback_or_unroutable(host: &str) -> bool {
+/// Returns true for loopback addresses (127.0.0.0/8, ::1) and the "localhost" hostname.
+/// This is the production-safe check: TEST-NET and unspecified addresses are NOT included.
+/// Only compiled in non-test, non-test-mock builds where it is actually called.
+#[cfg(not(any(test, feature = "test-mock")))]
+fn is_loopback_only(host: &str) -> bool {
+    if host == "localhost" {
+        return true;
+    }
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        match ip {
+            std::net::IpAddr::V4(ipv4) => ipv4.is_loopback(),
+            std::net::IpAddr::V6(ipv6) => ipv6.is_loopback(),
+        }
+    } else {
+        false
+    }
+}
+
+/// Returns true for loopback, unspecified (0.0.0.0, ::), and TEST-NET ranges
+/// (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24).
+/// Only compiled in test / test-mock builds; production must use `is_loopback_only`.
+#[cfg(any(test, feature = "test-mock"))]
+fn is_loopback_or_testnet(host: &str) -> bool {
     if host == "localhost" {
         return true;
     }
@@ -96,13 +118,19 @@ fn is_loopback_or_unroutable(host: &str) -> bool {
                     || (octets[0] == 198 && octets[1] == 51 && octets[2] == 100)
                     || (octets[0] == 203 && octets[1] == 0 && octets[2] == 113)
             }
-            std::net::IpAddr::V6(ipv6) => {
-                ipv6.is_loopback() || ipv6.is_unspecified()
-            }
+            std::net::IpAddr::V6(ipv6) => ipv6.is_loopback() || ipv6.is_unspecified(),
         }
     } else {
         false
     }
+}
+
+/// Test/test-mock helper: returns true if the host would be accepted as a refuse-mode
+/// safe target (loopback, unspecified, or TEST-NET ranges).
+/// Used by integration tests to verify host-validation logic without making network connections.
+#[cfg(any(test, feature = "test-mock"))]
+pub fn refuse_mode_host_accepted_in_test_build(host: &str) -> bool {
+    is_loopback_or_testnet(host)
 }
 
 /// Builds the production rustls ClientConfig using an explicit ring CryptoProvider
@@ -125,10 +153,19 @@ impl Sender {
 
     /// Creates a production sender.
     /// Strictly verifies host == ALLOWED_HOST and port == ALLOWED_PORT,
-    /// or safe loopback/unroutable target in Refuse mode for drill and test verification.
+    /// or loopback target in Refuse mode for drill and test verification.
+    /// TEST-NET ranges and unspecified addresses are only accepted under
+    /// cfg(any(test, feature = "test-mock")).
     pub fn new(config: SenderConfig, live_keys: Option<LiveKeys>) -> Result<Self, SenderConfigError> {
         let is_allowed_host = config.host == ALLOWED_HOST;
-        let is_refuse_safe_target = config.mode == Mode::Refuse && is_loopback_or_unroutable(&config.host);
+
+        // Production: only loopback ("localhost", 127.0.0.0/8, ::1) is safe.
+        // Test/test-mock: also accept TEST-NET (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24)
+        // and unspecified (0.0.0.0, ::).
+        #[cfg(any(test, feature = "test-mock"))]
+        let is_refuse_safe_target = config.mode == Mode::Refuse && is_loopback_or_testnet(&config.host);
+        #[cfg(not(any(test, feature = "test-mock")))]
+        let is_refuse_safe_target = config.mode == Mode::Refuse && is_loopback_only(&config.host);
 
         if !is_allowed_host && !is_refuse_safe_target {
             return Err(SenderConfigError::DisallowedHost(config.host));

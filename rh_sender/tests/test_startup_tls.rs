@@ -67,9 +67,14 @@ fn test_sender_new_refuse_mode_loopback_refused_address_does_not_panic() {
     }
 }
 
+#[cfg(not(feature = "test-mock"))]
 #[test]
-fn test_sender_new_refuse_mode_unroutable_address_does_not_panic() {
-    // 0.0.0.0 is unroutable/unspecified.
+fn test_sender_new_refuse_mode_unspecified_address_is_disallowed_host() {
+    // 0.0.0.0 is unspecified. In production (non-test-mock) builds, it must be rejected.
+    // Under cfg(any(test, feature = "test-mock")) the library is compiled without test-mock
+    // for integration tests, but cfg(test) is NOT set on the library dependency.
+    // Therefore Sender::new must return DisallowedHost for unspecified addresses.
+    // (Under test-mock feature, 0.0.0.0 is accepted — tested in testmock_host_validation.rs.)
     let cfg = SenderConfig {
         mode: Mode::Refuse,
         host: "0.0.0.0".to_string(),
@@ -79,14 +84,14 @@ fn test_sender_new_refuse_mode_unroutable_address_does_not_panic() {
 
     let res = Sender::new(cfg, None);
     match res {
-        Err(SenderConfigError::ConnectionFailed(msg)) => {
-            assert!(!msg.is_empty(), "connection failure message must be non-empty");
+        Err(SenderConfigError::DisallowedHost(h)) => {
+            assert_eq!(h, "0.0.0.0", "DisallowedHost must carry the rejected host string");
         }
         Err(other) => {
-            panic!("Expected ConnectionFailed on unroutable address, got: {:?}", other);
+            panic!("Expected DisallowedHost for 0.0.0.0 in production build, got: {:?}", other);
         }
         Ok(_) => {
-            panic!("Expected connection failure on unroutable address, but connection succeeded");
+            panic!("Expected DisallowedHost for 0.0.0.0, but Sender::new succeeded");
         }
     }
 }
