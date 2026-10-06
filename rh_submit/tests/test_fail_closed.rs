@@ -407,3 +407,42 @@ fn test_m4_submitter_path_halt_propagation() {
     let res2 = submitter.submit_order(&input);
     assert!(matches!(res2, Err(SubmitError::Halted(_))));
 }
+
+#[test]
+fn test_m7_missing_sender_halts_gate() {
+    let signer = Arc::new(create_test_signer());
+    let test_env = TestEnv::new(0);
+    let input = load_one_golden_input();
+    test_env.align_with_input(&input);
+
+    // Submitter configured with None sender in Live mode
+    let mut submitter = Submitter::new_test_mock(
+        test_env.gate.clone(),
+        signer,
+        None,
+        test_env.block_clock.clone(),
+        Some(rh_sender::LiveKeys::new_test_token()),
+        true,
+        SubmitMode::Live,
+    );
+
+    assert!(!test_env.gate.is_halted(), "Gate must not be halted initially");
+
+    let res = submitter.submit_order(&input);
+    match res {
+        Err(SubmitError::Halted(msg)) => {
+            assert!(
+                msg.contains("missing sender in broadcast mode after commit_sent"),
+                "Expected missing sender message, got: {}",
+                msg
+            );
+        }
+        other => panic!("Expected SubmitError::Halted, got {:?}", other),
+    }
+
+    // Gate must be halted by m7 check
+    assert!(
+        test_env.gate.is_halted(),
+        "Gate must be halted when sender is missing after commit_sent (m7)"
+    );
+}

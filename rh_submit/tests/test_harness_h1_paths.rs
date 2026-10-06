@@ -262,3 +262,42 @@ fn test_h1_symlinks_dangling_traversal_and_toctou() {
     // Clean up
     set_forbidden_prefixes_for_test(None);
 }
+
+#[test]
+fn test_h1_post_create_wiring_catches_toctou_in_harness() {
+    let _guard = TEST_MUTEX.lock().unwrap();
+
+    let temp_root = tempfile::tempdir().unwrap();
+    let safe_run = temp_root.path().join("run");
+    fs::create_dir_all(&safe_run).unwrap();
+    let _ = fs::set_permissions(&safe_run, fs::Permissions::from_mode(0o700));
+    let sock_path = safe_run.join("ctl.sock");
+
+    // Initially safe state_dir path (does not exist yet)
+    let state_dir = temp_root.path().join("state_toctou");
+
+    let harness_bin = env!("CARGO_BIN_EXE_rh-ctl-harness");
+    let output = Command::new(harness_bin)
+        .arg("--ctl-sock")
+        .arg(&sock_path)
+        .arg("--state-dir")
+        .arg(&state_dir)
+        .arg("--mode")
+        .arg("shadow")
+        .arg("--test-toctou-swap-target")
+        .arg("/home/ubuntu/rh/live_state_v2")
+        .output()
+        .expect("execute harness with toctou swap hook");
+
+    // Harness must fail at post-create check
+    assert!(
+        !output.status.success(),
+        "Harness must fail when TOCTOU swap occurs before post-create check"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("post-create path safety check failed"),
+        "Harness must report post-create path safety check failed, got stderr: {}",
+        stderr
+    );
+}
