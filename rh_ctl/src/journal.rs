@@ -564,13 +564,11 @@ impl PresendJournal {
         let file_len = self.read_file.metadata()?.len();
         let tail_clean = tail_is_clean(&self.read_file, scanned_wp, file_len)?;
         let curr_wp = self.inner.lock().unwrap().write_pos;
-        if curr_wp == scanned_wp {
-            if !tail_clean {
-                return Err(CtlError::JournalCorrupt(format!(
-                    "Non-clean tail at offset {} (no concurrent append): fail-closed",
-                    scanned_wp
-                )));
-            }
+        if curr_wp == scanned_wp && !tail_clean {
+            return Err(CtlError::JournalCorrupt(format!(
+                "Non-clean tail at offset {} (no concurrent append): fail-closed",
+                scanned_wp
+            )));
         }
 
         let scan = build_scan_result(intents, &completed, outcome_msgs, &acked);
