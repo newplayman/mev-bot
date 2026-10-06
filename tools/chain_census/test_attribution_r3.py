@@ -1,0 +1,177 @@
+from tools.chain_census import attribution as A
+from tools.chain_census.attribution import IncumbentTx, extract_incumbent_arbitrages, match_incumbents, parse_swap_leg
+
+X = "0x" + "a1" * 20   # 6-decimals token
+Y = "0x" + "b2" * 20
+Z = "0x" + "c3" * 20
+W = "0x" + "d4" * 20
+PA = "0x" + "01" * 20
+PB = "0x" + "02" * 20
+PC = "0x" + "03" * 20
+POOL_V4 = "0x" + "77" * 32
+SENDER = "0x" + "5e" * 20
+
+
+def word(n):
+    return (n % (1 << 256)).to_bytes(32, "big").hex()
+
+
+def topic_addr(a):
+    return "0x" + a[2:].rjust(64, "0")
+
+
+def mklog(topic, tx, log_idx, address, data_words, extra_topics=(), block=100, tx_idx=3):
+    return {"topics": [topic, *extra_topics], "data": "0x" + "".join(word(w) for w in data_words),
+            "transactionHash": tx, "blockNumber": hex(block), "transactionIndex": hex(tx_idx),
+            "logIndex": hex(log_idx), "address": address}
+
+
+def v2_swap(tx, li, pool, a0in, a1in, a0out, a1out, **k):
+    return mklog(A.TOPIC_V2_SWAP, tx, li, pool, [a0in, a1in, a0out, a1out],
+                 [topic_addr(SENDER), topic_addr(SENDER)], **k)
+
+
+def v3_swap(tx, li, pool, a0, a1, **k):
+    return mklog(A.TOPIC_V3_SWAP, tx, li, pool, [a0, a1, 1 << 96, 1000, -1, 5],
+                 [topic_addr(SENDER), topic_addr(SENDER)], **k)
+
+
+META = {PA: {"token0": X, "token1": Y}, PB: {"token0": X, "token1": Y}, PC: {"token0": Y, "token1": Z},
+        POOL_V4: {"token0": X, "token1": Y}}
+
+
+def test_v4_swap_decoding_real_abi_six_words_negative_int128():
+    # hand-encoded: amount0=-1000 (swapper pays X), amount1=+2500, sqrt=2**96, liq=5000, tick=-100, fee=3000
+    lg = mklog(A.TOPIC_V4_SWAP, "0xt1", 7, "0x" + "99" * 20, [-1000, 2500, 1 << 96, 5000, -100, 3000],
+               [POOL_V4, topic_addr(SENDER)])
+    leg = parse_swap_leg(lg, META)
+    assert leg["venue"] == "V4" and leg["pool"] == POOL_V4
+    assert (leg["token_in"], leg["amount_in"]) == (X, 1000)
+    assert (leg["token_out"], leg["amount_out"]) == (Y, 2500)
+    assert leg["invoker_from"] == SENDER      # sender comes from topics[2], not data
+    lg2 = mklog(A.TOPIC_V4_SWAP, "0xt1", 8, "0x" + "99" * 20, [3000, -777, 1 << 96, 5000, 55, 3000],
+                [POOL_V4, topic_addr(SENDER)])
+    leg2 = parse_swap_leg(lg2, META)
+    assert (leg2["token_in"], leg2["amount_in"], leg2["token_out"], leg2["amount_out"]) == (Y, 777, X, 3000)
+
+
+def test_v4_swap_with_five_words_rejected():
+    lg = mklog(A.TOPIC_V4_SWAP, "0xt1", 7, "0x1", [-1000, 2500, 1 << 96, 5000, -100], [POOL_V4, topic_addr(SENDER)])
+    assert parse_swap_leg(lg, META) is None
+
+
+def test_v2_and_v3_leg_decoding():
+    leg = parse_swap_leg(v2_swap("0xt", 1, PA, 1_000_000, 0, 0, 500), META)
+    assert (leg["token_in"], leg["amount_in"], leg["token_out"], leg["amount_out"]) == (X, 1_000_000, Y, 500)
+    leg = parse_swap_leg(v3_swap("0xt", 2, PB, -1_500_000, 500), META)   # pool pays X out, receives Y
+    assert (leg["token_in"], leg["amount_in"], leg["token_out"], leg["amount_out"]) == (Y, 500, X, 1_500_000)
+
+
+def cycle_logs(tx="0xarb", block=105, tx_idx=2):
+    return [v2_swap(tx, 1, PA, 1_000_000, 0, 0, 500, block=block, tx_idx=tx_idx),
+            v3_swap(tx, 2, PB, -1_500_000, 500, block=block, tx_idx=tx_idx)]
+
+
+def test_cycle_detected_with_6_decimals_usd():
+    inc = extract_incumbent_arbitrages(cycle_logs(), META, token_decimals={X: 6}, token_prices={X: 1.0})
+    assert len(inc) == 1
+    i = inc[0]
+    assert i.raw_profit == 500_000                       # 1_500_000 - 1_000_000
+    assert i.gross_profit_info == {"token": X, "raw_amount": 500_000, "usd": 0.5}   # 0.5 USDC, not 5e-13
+    assert i.pools == [PA, PB] and i.tokens == [X, Y]
+
+
+def test_decimals_unknown_gives_null_never_18():
+    inc = extract_incumbent_arbitrages(cycle_logs(), META, token_decimals={}, token_prices={X: 1.0})
+    assert inc[0].gross_profit_info["usd"] is None
+
+
+def test_single_swap_not_arbitrage():
+    assert extract_incumbent_arbitrages(cycle_logs()[:1], META) == []
+
+
+def test_non_cyclic_multihop_and_mixed_ending_rejected():
+    # X -> Y (PA) , Y -> Z (PC): continuous but ends in Z != X
+    logs = [v2_swap("0xm", 1, PA, 1_000_000, 0, 0, 500), v2_swap("0xm", 2, PC, 500, 0, 0, 900)]
+    assert extract_incumbent_arbitrages(logs, META) == []
+    # discontinuous: X -> Y (PA) then X -> Y again (PB) : out Y != in X
+    logs = [v2_swap("0xd", 1, PA, 1_000_000, 0, 0, 500), v2_swap("0xd", 2, PB, 1_000_000, 0, 0, 500)]
+    assert extract_incumbent_arbitrages(logs, META) == []
+
+
+def test_unprofitable_cycle_rejected():
+    logs = [v2_swap("0xl", 1, PA, 1_000_000, 0, 0, 500), v3_swap("0xl", 2, PB, -900_000, 500)]
+    assert extract_incumbent_arbitrages(logs, META) == []
+
+
+# ---------------- matching ----------------
+
+def inc(tx, block, idx, pools=(PA, PB), tokens=(X, Y)):
+    return IncumbentTx(tx_hash=tx, block_number=block, transaction_index=idx, invoker_from="0xfrom",
+                       invoker_to="0xto", swap_count=2, pools=list(pools), tokens=list(tokens), cycle_token=tokens[0],
+                       raw_profit=10, gross_profit_usd=None, gross_profit_info={"token": tokens[0], "raw_amount": 10, "usd": None})
+
+
+def ep(open_b=100, close_b=103, **k):
+    d = {"pool_cheap": PA, "pool_expensive": PB, "open_block": open_b, "close_block": close_b, "asset_token": Y}
+    d.update(k)
+    return d
+
+
+def test_match_window_bounds_lag0_and_close_inclusive():
+    res, _ = match_incumbents([ep()], [inc("0x0", 100, 0)])
+    assert res[0]["taken_by_incumbent"] is False          # lag 0 never matches
+    res, _ = match_incumbents([ep()], [inc("0x1", 101, 4)])
+    assert res[0]["taken_by_incumbent"] and res[0]["lag_blocks"] == 1 and res[0]["tx_index"] == 4
+    res, _ = match_incumbents([ep()], [inc("0x3", 103, 0)])
+    assert res[0]["taken_by_incumbent"] and res[0]["lag_blocks"] == 3     # close_block inclusive
+    res, _ = match_incumbents([ep()], [inc("0x4", 104, 0)])
+    assert res[0]["taken_by_incumbent"] is False          # beyond close_block
+
+
+def test_one_incumbent_matches_only_earliest_episode():
+    eps = [ep(open_b=101, close_b=110), ep(open_b=100, close_b=110)]
+    res, s = match_incumbents(eps, [inc("0xonly", 105, 1)])
+    assert [r["taken_by_incumbent"] for r in res] == [False, True]   # earlier open (100) wins; output keeps input order
+    assert s["matched_episodes"] == 1 and s["unique_incumbents_matched"] == 1
+
+
+def test_second_incumbent_goes_to_second_episode():
+    eps = [ep(open_b=100, close_b=110), ep(open_b=101, close_b=110)]
+    res, _ = match_incumbents(eps, [inc("0xa", 105, 1), inc("0xb", 106, 1)])
+    assert [r["incumbent_tx_hash"] for r in res] == ["0xa", "0xb"]
+
+
+def test_reverse_direction_and_other_pair_not_matched():
+    # incumbent buys Y at PB first (X->Y at PB), sells at PA: opposite of cheap=PA/expensive=PB for asset Y
+    res, _ = match_incumbents([ep()], [inc("0xr", 102, 0, pools=(PB, PA), tokens=(X, Y))])
+    assert res[0]["taken_by_incumbent"] is False
+    res, _ = match_incumbents([ep()], [inc("0xo", 102, 0, pools=(PA, PC), tokens=(X, Y))])
+    assert res[0]["taken_by_incumbent"] is False
+    # cycle token Y: Y->X at PB (sells Y expensive) then X->Y at PA (buys Y cheap) = same direction
+    res, _ = match_incumbents([ep()], [inc("0xs", 102, 0, pools=(PB, PA), tokens=(Y, X))])
+    assert res[0]["taken_by_incumbent"] and res[0]["direction_verified"] is True
+
+
+def test_no_asset_token_matches_pair_but_flags_unverified_direction():
+    e = ep()
+    del e["asset_token"]
+    res, _ = match_incumbents([e], [inc("0xu", 102, 0)])
+    assert res[0]["taken_by_incumbent"] and res[0]["direction_verified"] is False
+
+
+def test_right_censored_uses_window_end_and_txmeta():
+    e = ep(close_b=None)
+    res, _ = match_incumbents([e], [inc("0xc", 109, 0)])
+    assert res[0]["taken_by_incumbent"] is False
+    res, _ = match_incumbents([e], [inc("0xc", 109, 0)], txmeta={"0xc": {"from": "0xbot", "to": "0xrouter"}},
+                              window_end_block=110)
+    assert res[0]["incumbent_from"] == "0xbot" and res[0]["incumbent_to"] == "0xrouter"
+    assert res[0]["incumbent_gross_profit"] == {"token": X, "raw_amount": 10, "usd": None}
+
+
+def test_load_decimals_ignores_missing(tmp_path):
+    import json
+    p = tmp_path / "d.json"
+    p.write_text(json.dumps({X.upper(): {"decimals": 6}, Y: {"symbol": "Y"}, Z: 8, W: {"decimals": None}}))
+    assert A.load_decimals(p) == {X: 6, Z: 8}
