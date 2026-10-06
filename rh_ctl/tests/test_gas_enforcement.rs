@@ -90,7 +90,7 @@ fn order(id: &str, worst: u128) -> CheckOrder {
         order_id: id.to_string(),
         quote_block: 10,
         head_block: 10,
-        now_unix: 0.0,
+        now_unix: 1.0,
         nonce: NONCE,
         worst_case_wei: worst,
     }

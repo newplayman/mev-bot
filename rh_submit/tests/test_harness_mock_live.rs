@@ -976,7 +976,7 @@ fn test_m5_exit_after_orders_final_halt_check() {
             "ts_ms": 1700000000000u64,
             "lease_id": lease_id,
             "max_orders": 3,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": local_nonce
@@ -1026,7 +1026,7 @@ fn test_m5_exit_after_orders_final_halt_check() {
             "order_id": order_id,
             "governor_ok": true,
             "lease_remaining_orders": 2,
-            "lease_remaining_wei": 999_900_000_000_000_000u128
+            "lease_remaining_wei": 9_900_000_000_000_000u128
         }),
     );
 
@@ -1038,7 +1038,7 @@ fn test_m5_exit_after_orders_final_halt_check() {
             "ts_ms": 1700000000400u64,
             "lease_id": "bad-nonce-lease",
             "max_orders": 1,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": 999_999u64 // Trips gate.halt!
