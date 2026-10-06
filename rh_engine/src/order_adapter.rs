@@ -107,12 +107,10 @@ fn tax_spelling_is_zero(s: &str) -> bool {
     if let Some(rest) = t_nosign.strip_prefix("0x").or_else(|| t_nosign.strip_prefix("0X")) {
         let mant = rest.split(['p', 'P']).next().unwrap_or("");
         !mant.is_empty() && mant.chars().all(|c| c == '0' || c == '.')
+    } else if let Ok(f) = t.parse::<f64>() {
+        f == 0.0
     } else {
-        if let Ok(f) = t.parse::<f64>() {
-            f == 0.0
-        } else {
-            false
-        }
+        false
     }
 }
 
@@ -491,7 +489,7 @@ pub fn order_to_submit_input(
         inp.gas_price_wei as i64,
         eth_usd,
         quote_token_usd,
-        &plan_cfg,
+        plan_cfg,
         // DIVERGENCE(D2): the send chain prices minProfit with the SIGNED gas limit (rh_submit/src/submitter.rs
         // passes `Some(input.gas_limit)`); Python prices with gas_limit_est (live_plan.py:358).
         Some(gas_limit),

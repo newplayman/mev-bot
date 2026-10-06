@@ -73,12 +73,10 @@ fn tax_spelling_is_zero(s: &str) -> bool {
     if let Some(rest) = t_nosign.strip_prefix("0x").or_else(|| t_nosign.strip_prefix("0X")) {
         let mant = rest.split(['p', 'P']).next().unwrap_or("");
         !mant.is_empty() && mant.chars().all(|c| c == '0' || c == '.')
+    } else if let Ok(f) = t.parse::<f64>() {
+        f == 0.0
     } else {
-        if let Ok(f) = t.parse::<f64>() {
-            f == 0.0
-        } else {
-            false
-        }
+        false
     }
 }
 

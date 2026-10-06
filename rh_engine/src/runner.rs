@@ -1020,7 +1020,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         v["mock_sequencer_received_hex"] = json!(recv);
         v["sent_records"] = json!(order_path.sent_records);
         v["submitter_has_signer"] = json!(order_path.submitter.has_signer());
-        v["submitter_pre_send_margins"] = json!(order_path.submitter.pre_send_margins().map(|(b, d)| (b, d)));
+        v["submitter_pre_send_margins"] = json!(order_path.submitter.pre_send_margins());
         v["submitter_require_explicit_identity"] = json!(order_path.submitter.require_explicit_identity());
         v
     };
