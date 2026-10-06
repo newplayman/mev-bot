@@ -14,7 +14,10 @@ use rh_replay::pipeline::{LogOutcome, Pipeline};
 use serde::Serialize;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::thread::JoinHandle;
+use std::time::{Duration, SystemTime};
 
 use std::collections::HashMap;
 use std::io::Write;
@@ -481,3 +484,55 @@ pub fn disk_report(dir: &Path, tape_parts: &[PathBuf], duration_s: f64, tape_max
     })
 }
 
+
+/// (receiver of `(seq, recv_ns)`, thread handles to join after `stop`).
+pub type FeedArrivalsChain = (crossbeam_channel::Receiver<(u64, u64)>, Vec<JoinHandle<()>>);
+
+/// Feed thread chain: `run_feed_ingest` -> proxy (keeps only `(seq, recv_ns)`) -> bounded channel
+/// returned to the caller. Every send is `try_send`, so neither the feed side nor the proxy can
+/// ever block on (or be blocked by) the hot thread; if the hot thread falls behind, arrivals are
+/// dropped, never queued without bound.
+pub fn spawn_feed_arrivals(
+    feed_url: String,
+    stop: Arc<AtomicBool>,
+    counters: rh_hotpath::stats::LiveCounters,
+) -> std::io::Result<FeedArrivalsChain> {
+    use rh_hotpath::event::HotpathEvent;
+    use rh_hotpath::feed::{run_feed_ingest, FeedIngestConfig};
+    let (arr_tx, arr_rx) = crossbeam_channel::bounded::<(u64, u64)>(65536);
+    let (ev_tx, ev_rx) = crossbeam_channel::bounded::<HotpathEvent>(65536);
+    let cfg = FeedIngestConfig {
+        feed_url,
+        feed_core: None,
+        tx: ev_tx,
+        stop_flag: stop.clone(),
+        counters,
+        health: None,
+        extra_root_certs: vec![],
+    };
+    let mut handles = Vec::new();
+    handles.push(
+        std::thread::Builder::new()
+            .name("feed_ingest".to_string())
+            .spawn(move || run_feed_ingest(cfg))?,
+    );
+    handles.push(
+        std::thread::Builder::new()
+            .name("feed_proxy".to_string())
+            .spawn(move || loop {
+                match ev_rx.recv_timeout(Duration::from_millis(20)) {
+                    Ok(HotpathEvent::FeedMsg(m)) => {
+                        let _ = arr_tx.try_send((m.seq, m.recv_ns));
+                    }
+                    Ok(_) => {}
+                    Err(crossbeam_channel::RecvTimeoutError::Timeout) => {
+                        if stop.load(Ordering::Relaxed) {
+                            break;
+                        }
+                    }
+                    Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
+                }
+            })?,
+    );
+    Ok((arr_rx, handles))
+}

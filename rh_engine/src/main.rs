@@ -4,12 +4,11 @@ use rh_engine::corpus_writer::CorpusWriter;
 use rh_engine::live_rpc::{LiveRpc, LiveRpcConfig};
 use rh_engine::recording_rpc::{RecordingRpc, SharedTapeRecorder};
 use rh_engine::shadow_instr::{
-    disk_report, handle_node_log, recount_decisions, LatHists, ShadowInstr,
+    disk_report, handle_node_log, recount_decisions, spawn_feed_arrivals, LatHists, ShadowInstr,
 };
 use rh_engine::timing::SanityParams;
 use rh_engine::worker_pool::RpcWorkerPool;
 use rh_hotpath::event::HotpathEvent;
-use rh_hotpath::feed::{run_feed_ingest, FeedIngestConfig};
 use rh_hotpath::node::{run_node_ingest, NodeIngestConfig};
 use rh_hotpath::stats::LiveCounters;
 use rh_replay::clock::ClockMode;
@@ -710,48 +709,14 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     let (tx, rx) = crossbeam_channel::bounded::<HotpathEvent>(65536);
     let counters = LiveCounters::default();
 
-    // Feed thread (optional): feed ingest -> proxy (keeps only seq/recv_ns) -> bounded channel
-    // drained by the hot thread. Every send is `try_send`: the feed side never blocks, and the
-    // hot thread never waits on the feed.
-    let (arr_tx, arr_rx) = crossbeam_channel::bounded::<(u64, u64)>(65536);
-    let mut feed_handles: Vec<std::thread::JoinHandle<()>> = Vec::new();
-    if let Some(feed_url) = args.feed_url.clone() {
-        println!("[rh-engine shadow] Starting feed ingest from {}...", feed_url);
-        let (feed_ev_tx, feed_ev_rx) = crossbeam_channel::bounded::<HotpathEvent>(65536);
-        let feed_config = FeedIngestConfig {
-            feed_url,
-            feed_core: None,
-            tx: feed_ev_tx,
-            stop_flag: stop_flag.clone(),
-            counters: counters.clone(),
-            health: None,
-            extra_root_certs: vec![],
-        };
-        feed_handles.push(
-            std::thread::Builder::new()
-                .name("feed_ingest".to_string())
-                .spawn(move || run_feed_ingest(feed_config))?,
-        );
-        let proxy_stop = stop_flag.clone();
-        feed_handles.push(
-            std::thread::Builder::new()
-                .name("feed_proxy".to_string())
-                .spawn(move || loop {
-                    match feed_ev_rx.recv_timeout(Duration::from_millis(20)) {
-                        Ok(HotpathEvent::FeedMsg(m)) => {
-                            let _ = arr_tx.try_send((m.seq, m.recv_ns));
-                        }
-                        Ok(_) => {}
-                        Err(crossbeam_channel::RecvTimeoutError::Timeout) => {
-                            if proxy_stop.load(Ordering::Relaxed) {
-                                break;
-                            }
-                        }
-                        Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
-                    }
-                })?,
-        );
-    }
+    // Feed thread (optional); see `spawn_feed_arrivals` for the non-blocking handoff.
+    let (arr_rx, feed_handles) = match args.feed_url.clone() {
+        Some(feed_url) => {
+            println!("[rh-engine shadow] Starting feed ingest from {}...", feed_url);
+            spawn_feed_arrivals(feed_url, stop_flag.clone(), counters.clone())?
+        }
+        None => (crossbeam_channel::bounded::<(u64, u64)>(1).1, Vec::new()),
+    };
 
     let node_config = NodeIngestConfig {
         node_ws: args.node_ws.clone(),

@@ -1698,6 +1698,7 @@ name = "rh-engine"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "chrono",
  "clap",
  "crossbeam-channel",
@@ -1710,6 +1711,7 @@ dependencies = [
  "rh_replay",
  "serde",
  "serde_json",
+ "sha1",
  "tempfile",
  "url",
 ]

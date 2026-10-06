@@ -97,6 +97,35 @@ cargo run --manifest-path rh_engine/Cargo.toml --release -- shadow \
 
 ---
 
+## 四-B、B2 插桩（feed 到达时间 / 门禁分段 / 订单对账 / 异常标记 / tape 轮转）
+
+新增参数（均只读报告，不改变任何门禁或订单决策）：
+
+| 参数 | 默认 | 含义 |
+|---|---|---|
+| `--feed-url ws://127.0.0.1:9642` | 无 | 独立线程跑 feed ingest（permessage-deflate），只把 `(seq, recv_ns)` 经 `try_send` 交给热线程；热线程从不等待 feed |
+| `--feed-seq-offset N` | 0 | 区块号 = feed seq + N（默认假设 feed seq 即 L2 区块号；对不上时 `order_match_fraction` 会接近 0 并标 DEGENERATE） |
+| `--tape-max-mb N` | 0 | tape 轮转：每个分片最多 N MiB（未压缩 JSONL），写成 `tape.0.jsonl.gz`、`tape.1.jsonl.gz`…；0 表示单文件 `tape.jsonl.gz` |
+| `--sanity-max-gross-frac F` | 0.05 | 订单 `expected_gross / 闪电贷名义额` 超过 F 则标 `SANITY_high_gross_over_notional` |
+| `--sanity-min-swaps N` | 5 | 订单任一池在本次运行中被应用的日志数少于 N 则标 `SANITY_low_swaps` |
+
+轮转 tape 的读取：`check-determinism` / `rh-replay` 的 `--tape` 指向 `tape.0.jsonl.gz`，`TapeRpc::from_file` 会按序自动读取同目录下 `tape.1.jsonl.gz`…。
+
+新增产物：`orders_timing.jsonl`（每个订单一行：feed 到达到订单构建 / 节点日志接收到订单构建 / feed 领先量 / 各阶段耗时 / 去重键 / sanity 行）。
+
+`metrics.json` 新增顶层键：
+- `feed_timing`：`feed_arrival_to_order_built`、`node_recv_to_order_built`、`feed_arrival_to_node_recv_lead`（均为 n/p50/p90/p99/min/max，单位 µs，可为负；n < 30 标 `DEGENERATE`），以及 `logs_with_feed_arrival / log_match_fraction / order_match_fraction`；
+- `gate_breakdown_us`：`ingest_channel_wait`、`corpus_write_convert_decode`、`pump_bootstrap_results_in_handle_log`、`judge_and_pre_gates`、`window_lookup_state_snapshot_dedup_fp`、`local_prescreen_estimate`、`post_gates_and_order_build`、`idle_pump_bootstrap_results`，以及 `top_20_slowest_signals_by_recv_to_gate`（带各阶段分解）。阶段值为 `null` 表示该信号在到达此阶段前已退出，与 0 不同；
+- `order_accounting`：`gate_outcome_order`、`order_payload_present`、`gate_outcome_order_without_payload`、`local2_orders_emitted`、差值、`reconciliation`（由计数拼装的文字）、`decisions_jsonl_recount`（从磁盘 decisions.jsonl 独立重算）、`quote_key_duplicates`、`orders_that_would_actually_be_emitted`；
+- `sanity`：被标记订单数及阈值；
+- `disk`：运行目录各文件大小、tape 分片大小、60 分钟线性外推及其与 2 GiB 的比较；
+- `feed_counters`：feed 帧/消息/解码错误/重连/丢弃计数。
+
+run2 示例（20 分钟，含 feed 与 tape 轮转）：在上面的 20 分钟命令末尾追加
+`--feed-url ws://127.0.0.1:9642 --tape-max-mb 512`，`--out-dir ~/hotpath/engb_run2/<ts>`。
+
+---
+
 ## 五、确定性复现检验命令（Determinism Check）
 
 影子运行结束后，使用以下命令对影子运行输出的 `corpus.jsonl.gz`、`tape.jsonl.gz` 与 `decisions.jsonl` 进行离线精确确定性校验：

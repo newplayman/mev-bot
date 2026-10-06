@@ -1,16 +1,17 @@
 use rh_engine::corpus_writer::CorpusWriter;
 use rh_engine::live_rpc::LiveRpcConfig;
 use rh_engine::recording_rpc::SharedTapeRecorder;
+use rh_engine::shadow_instr::{handle_node_log, LatHists, ShadowInstr};
+use rh_engine::timing::SanityParams;
 use rh_engine::worker_pool::RpcWorkerPool;
 use rh_hotpath::event::NodeFullLog;
 use rh_replay::clock::ClockMode;
 use rh_replay::config::Config;
 use rh_replay::loader::{load_watchlist, open_reader, read_corpus_meta, CorpusReader};
-use rh_replay::pipeline::{LogOutcome, Pipeline};
+use rh_replay::pipeline::Pipeline;
 use rh_replay::replay::run_check_decisions;
 use rh_replay::rpc::{RpcClient, RpcError, TapeRpc};
 use rh_replay::types::{PairPersistenceTable, TaxCache};
-use serde::Serialize;
 use serde_json::json;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -19,33 +20,8 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 use tempfile::tempdir;
-
-#[derive(Serialize)]
-struct DecisionSignalJson {
-    pool_cheap: String,
-    pool_expensive: String,
-    gate_outcome: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    estimate: Option<serde_json::Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    order: Option<serde_json::Value>,
-}
-
-#[derive(Serialize)]
-struct DecisionLogJson {
-    block: u64,
-    #[serde(rename = "logIndex")]
-    log_index: u64,
-    recv_ns: u64,
-    applied: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    skip_reason: Option<String>,
-    signals: Vec<DecisionSignalJson>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    applied_jobs: Vec<rh_replay::pipeline::AppliedJob>,
-}
 
 fn spawn_fixture_rpc_server(
     tape_rpc: Arc<Mutex<TapeRpc>>,
@@ -184,15 +160,25 @@ fn spawn_fixture_rpc_server(
 
 #[test]
 fn test_synthetic_shadow_determinism_offline() {
-    let realdata_dir = Path::new("/private/tmp/claude-501/-Volumes-My-Passport-Local-Migrations-mev-bot-work-20261004-mev-bot--claude-worktrees-nitro-node-deploy-plan-8d1928/ab44fd4d-077c-4217-a3be-e324e5a2f8b3/scratchpad/realdata");
+    // Real f2 data is not in the repo. Override with RH_DET_REALDATA_DIR / RH_DET_WATCHLIST;
+    // RH_DET_REQUIRE=1 turns a missing-data skip into a failure.
+    let realdata_owned = std::env::var("RH_DET_REALDATA_DIR").unwrap_or_else(|_| "/private/tmp/claude-501/-Volumes-My-Passport-Local-Migrations-mev-bot-work-20261004-mev-bot--claude-worktrees-nitro-node-deploy-plan-8d1928/ab44fd4d-077c-4217-a3be-e324e5a2f8b3/scratchpad/realdata".to_string());
+    let realdata_dir = Path::new(&realdata_owned);
+    let watchlist_owned =
+        std::env::var("RH_DET_WATCHLIST").unwrap_or_else(|_| "/tmp/f2_watchlist.json".to_string());
     let f2_corpus = realdata_dir.join("f2.corpus.jsonl.gz");
     let f2_tape = realdata_dir.join("f2.tape.jsonl.gz");
-    let watchlist_path = Path::new("/tmp/f2_watchlist.json");
+    let watchlist_path = Path::new(&watchlist_owned);
     let tax_cache_path = realdata_dir.join("rh_tax_probe_cache.engine.20261005a.json");
     let pair_persistence_path = realdata_dir.join("pair_persistence_all3_f7976d5.json");
 
     if !f2_corpus.exists() || !f2_tape.exists() || !watchlist_path.exists() {
-        eprintln!("[Determinism Test] Realdata files missing, skipping test.");
+        assert!(
+            std::env::var("RH_DET_REQUIRE").as_deref() != Ok("1"),
+            "[Determinism Test] REQUIRED but real data missing (dir={})",
+            realdata_dir.display()
+        );
+        eprintln!("[Determinism Test] SKIPPED: real data missing (dir={}); this pass proves nothing.", realdata_dir.display());
         return;
     }
 
@@ -298,8 +284,13 @@ fn test_synthetic_shadow_determinism_offline() {
 
     println!("[Determinism Test] Running synthetic shadow ingest over logs...");
     let mut total_logs = 0u64;
-    let mut total_signals = 0u64;
-    let mut applied_count = 0u64;
+    let mut instr = ShadowInstr::new(
+        Vec::<u8>::new(),
+        false,
+        0,
+        SanityParams { max_gross_over_notional: 0.05, min_swaps_per_pool: 5 },
+    );
+    let mut lat = LatHists::new();
 
     while let Ok(Some(raw_log)) = corpus_reader.next_log() {
         let decoded = match raw_log.decode() {
@@ -307,10 +298,6 @@ fn test_synthetic_shadow_determinism_offline() {
             Err(_) => continue,
         };
 
-        let now_wall = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .map(|d| d.as_secs_f64())
-            .unwrap_or(0.0);
         let now_ns = rh_hotpath::clock::mono_ns();
 
         let node_log = NodeFullLog {
@@ -329,54 +316,18 @@ fn test_synthetic_shadow_determinism_offline() {
             block_hash: None,
         };
 
-        corpus_writer
-            .write_log_with_wall(&node_log, Some(now_wall))
-            .expect("Failed to write log to corpus");
-
-        let mut live_decoded = decoded;
-        live_decoded.recv_ns = Some(now_ns);
-        live_decoded.recv_wall = Some(now_wall);
-
-        let blk = live_decoded.block;
-        let idx = live_decoded.log_index;
-        let outcome = pl.handle_log(&live_decoded);
-        let applied_jobs = pl.take_applied_jobs();
-
-        let (applied, skip_reason, mapped_signals) = match outcome {
-            LogOutcome::Applied { signals, .. } => {
-                applied_count += 1;
-                total_signals += signals.len() as u64;
-                let mapped = signals
-                    .into_iter()
-                    .map(|s| DecisionSignalJson {
-                        pool_cheap: s.signal.pool_cheap.to_hex(),
-                        pool_expensive: s.signal.pool_expensive.to_hex(),
-                        gate_outcome: s.gate_outcome,
-                        estimate: s.estimate,
-                        order: s.order,
-                    })
-                    .collect();
-                (true, None, mapped)
-            }
-            LogOutcome::NotApplied { reason } => (false, Some(reason.to_string()), Vec::new()),
-            LogOutcome::FeeAdjustment => (true, None, Vec::new()),
-            LogOutcome::Liquidity => (true, None, Vec::new()),
-        };
-
-        let dec = DecisionLogJson {
-            block: blk,
-            log_index: idx,
-            recv_ns: now_ns,
-            applied,
-            skip_reason,
-            signals: mapped_signals,
-            applied_jobs,
-        };
-        let line = serde_json::to_string(&dec).expect("Failed to serialize decision line");
-        decisions_writer
-            .write_all(line.as_bytes())
-            .expect("Failed to write decision line");
-        decisions_writer.write_all(b"\n").unwrap();
+        // Same function the live `rh-engine shadow` loop runs per node log.
+        let dequeued_ns = rh_hotpath::clock::mono_ns();
+        handle_node_log(
+            &mut pl,
+            &mut corpus_writer,
+            &mut decisions_writer,
+            &mut instr,
+            &mut lat,
+            &node_log,
+            dequeued_ns,
+        )
+        .expect("handle_node_log failed");
 
         total_logs += 1;
     }
@@ -395,7 +346,7 @@ fn test_synthetic_shadow_determinism_offline() {
     );
 
     println!(
-        "[Determinism Test] Synthetic shadow run completed: logs={total_logs}, applied={applied_count}, signals={total_signals}, tape_records={tape_records}"
+        "[Determinism Test] Synthetic shadow run completed: logs={total_logs}, tape_records={tape_records}"
     );
 
     // Stop mock server
@@ -455,7 +406,7 @@ fn test_synthetic_shadow_determinism_offline() {
         "Mismatch in total logs verified"
     );
     assert_eq!(
-        check_stats.signals_matched, total_signals,
+        check_stats.signals_matched, instr.acct.signals_total,
         "Mismatch in total signals verified"
     );
     assert!(check_stats.logs_matched > 0, "No logs were checked!");
