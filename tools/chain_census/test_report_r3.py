@@ -215,3 +215,66 @@ def test_gate_outcome_order_without_order_field_is_not_would_trade():
     f = R.funnel(eps)
     assert f["would_order_episodes"] == 1 and f["would_order_net_usd"] == 0.7
     assert f["gates"]["MIN_EFFECTIVE_EXCESS"]["blocked_episodes"] == 1
+
+
+def pos(net=0.5, **k):
+    return sig(net=net, **k)
+
+
+def test_close_semantics_a_nonpositive_estimate_closes():
+    recs = [rec(10, C, [pos()]), rec(11, E_, [sig(net=-0.2)])]
+    eps, _ = build_episodes(recs)
+    assert (eps[0]["status"], eps[0]["close_block"], eps[0]["close_uncertain"]) == ("CLOSED", 11, False)
+
+
+def test_close_semantics_b_no_signal_at_all_closes():
+    eps, _ = build_episodes([rec(10, C, [pos()]), rec(11, E_, [sig(cheap=X, exp=E_, net=3.0)])])  # other key only
+    e = [x for x in eps if x["pool_cheap"] == C][0]
+    assert (e["status"], e["close_block"], e["uncertain_blocks"]) == ("CLOSED", 11, 0)
+
+
+def test_close_semantics_c_unusable_estimate_keeps_open_and_flags():
+    capped = {"pool_cheap": C, "pool_expensive": E_, "gate_outcome": "x", "would_block": [], "record_all_capped": True}
+    recs = [rec(10, C, [pos()]),
+            rec(11, E_, [capped]),                    # capped: no estimate
+            rec(12, C, [sig(ok=False)]),              # ok:false MISSING_ETH_PRICE
+            rec(13, E_, [sig(net=0.0)])]              # estimate ok net<=0 -> close here
+    eps, _ = build_episodes(recs)
+    e = eps[0]
+    assert (e["status"], e["close_block"], e["duration_blocks"]) == ("CLOSED", 13, 3)
+    assert e["uncertain_blocks"] == 2 and e["close_uncertain"] is True
+    assert e["uncertain_reasons"] == {"record_all_capped": 1, "est_not_ok:MISSING_ETH_PRICE": 1}
+
+
+def test_close_semantics_c_right_censored_when_only_uncertain():
+    eps, _ = build_episodes([rec(10, C, [pos()]), rec(11, E_, [sig(ok=False)])])
+    assert eps[0]["status"] == "RIGHT_CENSORED" and eps[0]["close_uncertain"] is True and eps[0]["uncertain_blocks"] == 1
+
+
+def test_close_semantics_unparsable_net_is_uncertain_and_mixed_prefers_close():
+    bad = sig(net=1.0)
+    bad["estimate"]["expected_net_profit_usd"] = "garbage"
+    eps, _ = build_episodes([rec(10, C, [pos()]), rec(11, E_, [bad])])
+    assert eps[0]["status"] == "RIGHT_CENSORED" and eps[0]["uncertain_reasons"] == {"unparsable_net": 1}
+    eps, _ = build_episodes([rec(10, C, [pos()]), rec(11, E_, [sig(ok=False), sig(net=-1.0)])])   # rule (a) wins
+    assert eps[0]["status"] == "CLOSED" and eps[0]["close_block"] == 11
+
+
+def test_close_uncertain_counted_in_metrics():
+    m = R.episode_metrics([{"status": "CLOSED", "duration_blocks": 1, "peak_net_usd": 1.0, "close_uncertain": True},
+                           {"status": "CLOSED", "duration_blocks": 1, "peak_net_usd": 1.0, "close_uncertain": False}])
+    assert m["close_uncertain_episodes"] == 1
+
+
+def test_funnel_union_vs_peak_signal():
+    recs = [rec(10, C, [pos(net=0.5, would_block=["A"])]),
+            rec(11, C, [pos(net=2.0, would_block=["B"])]),          # peak signal blocked only by B
+            rec(12, C, [pos(net=1.0, would_block=["A", "C"])])]
+    eps, _ = build_episodes(recs)
+    e = eps[0]
+    assert e["peak_signal"]["would_block"] == ["B"] and e["would_block_union"] == ["A", "B", "C"]
+    g = R.funnel(eps)["gates"]
+    assert g["B"]["blocked_episodes"] == 1 and g["B"]["union_blocked_episodes"] == 1
+    assert "blocked_episodes" in g["A"] and g["A"]["blocked_episodes"] == 0           # not in peak set
+    assert g["A"]["union_blocked_episodes"] == 1 and g["A"]["union_blocked_positive_net_usd"] == 2.0
+    assert g["C"]["union_blocked_positive_episodes"] == 1

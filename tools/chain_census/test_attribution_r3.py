@@ -185,3 +185,38 @@ def test_load_decimals_ignores_missing(tmp_path):
     p = tmp_path / "d.json"
     p.write_text(json.dumps({X.upper(): {"decimals": 6}, Y: {"symbol": "Y"}, Z: 8, W: {"decimals": None}}))
     assert A.load_decimals(p) == {X: 6, Z: 8}
+
+
+def test_builtin_prices_and_usd_from_prices():
+    from tools.stock_token_radar_engine import USDC_ADDR, USDG_ADDR, WETH_ADDR
+    p = A.builtin_prices(2000.0)
+    assert p == {USDG_ADDR: 1.0, USDC_ADDR: 1.0, WETH_ADDR: 2000.0}
+    assert WETH_ADDR not in A.builtin_prices(None)          # no default ETH price
+    # 6-decimal USDG cycle: raw profit 2_500_000 = 2.5 USDG -> usd 2.5
+    meta = {PA: {"token0": USDG_ADDR, "token1": Y}, PB: {"token0": USDG_ADDR, "token1": Y}}
+    logs = [v2_swap("0xu", 1, PA, 10_000_000, 0, 0, 500), v3_swap("0xu", 2, PB, -12_500_000, 500)]
+    i = extract_incumbent_arbitrages(logs, meta, token_decimals={USDG_ADDR: 6}, token_prices=p)[0]
+    assert i.gross_profit_info == {"token": USDG_ADDR, "raw_amount": 2_500_000, "usd": 2.5}
+    # 18-decimal WETH cycle: 3e15 wei = 0.003 WETH * 2000 = 6.0
+    meta = {PA: {"token0": WETH_ADDR, "token1": Y}, PB: {"token0": WETH_ADDR, "token1": Y}}
+    logs = [v2_swap("0xw", 1, PA, 10**18, 0, 0, 500), v3_swap("0xw", 2, PB, -(10**18 + 3 * 10**15), 500)]
+    i = extract_incumbent_arbitrages(logs, meta, token_decimals={WETH_ADDR: 18}, token_prices=p)[0]
+    assert i.gross_profit_info["usd"] == 6.0
+    # WETH without --eth-usd: price absent -> null, never defaulted
+    i = extract_incumbent_arbitrages(logs, meta, token_decimals={WETH_ADDR: 18}, token_prices=A.builtin_prices(None))[0]
+    assert i.gross_profit_info["usd"] is None
+
+
+def test_load_prices_file_overrides_and_ignores_bad(tmp_path):
+    import json
+    from tools.stock_token_radar_engine import USDG_ADDR
+    f = tmp_path / "p.json"
+    f.write_text(json.dumps({X.upper(): 0.25, USDG_ADDR: 0.99, Y: "n/a", Z: -1, W: True}))
+    p = A.load_prices(f, None)
+    assert p[X] == 0.25 and p[USDG_ADDR] == 0.99
+    assert Y not in p and Z not in p and W not in p
+
+
+def test_cli_accepts_price_flags():
+    a = A.parse_args(["--episodes", "e", "--shards-dir", "s", "--universe", "u", "--token-prices", "p.json", "--eth-usd", "1800.5"])
+    assert a.eth_usd == 1800.5 and str(a.token_prices) == "p.json"

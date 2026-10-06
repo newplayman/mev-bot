@@ -72,7 +72,7 @@ def episode_metrics(eps: List[Dict[str, Any]]) -> Dict[str, Any]:
     total = sum(peaks)
     out = {
         "n_episodes": n, "degenerate": is_degenerate(n), "status_counts": dict(st),
-        "n_closed": len(closed), "duration_blocks_p50": d50, "duration_blocks_p90": d90,
+        "n_closed": len(closed), "close_uncertain_episodes": sum(1 for e in eps if e.get("close_uncertain")), "duration_blocks_p50": d50, "duration_blocks_p90": d90,
         "closed_le1_block_ratio": le1,
         "peak_net_usd_p50": p50, "peak_net_usd_p90": p90, "peak_net_usd_sum": total,
     }
@@ -80,7 +80,7 @@ def episode_metrics(eps: List[Dict[str, Any]]) -> Dict[str, Any]:
     le1_s = f"{le1:.1%}" if le1 is not None else "n/a"
     out["conclusion"] = (
         f"{tag}共 {n} 个 episode（已关闭 {len(closed)}，右删失 {st.get('RIGHT_CENSORED', 0)}，"
-        f"关闭未知 {st.get('UNKNOWN_CLOSE', 0)}）；持续块数 p50={_f(d50)} p90={_f(d90)}，"
+        f"关闭未知 {st.get('UNKNOWN_CLOSE', 0)}；含无法判定块的 close_uncertain {out['close_uncertain_episodes']}）；持续块数 p50={_f(d50)} p90={_f(d90)}，"
         f"<=1 块关闭占比 {le1_s}；峰值净利 p50={_f(p50)} USD，p90={_f(p90)} USD，窗口内合计 {total:.6g} USD（理论峰值之和，未外推）。"
     )
     return out
@@ -90,16 +90,25 @@ def _f(x: Optional[float]) -> str:
     return "n/a" if x is None else f"{x:.6g}"
 
 
+_GATE_ZERO = {"blocked_episodes": 0, "blocked_positive_episodes": 0, "blocked_positive_net_usd": 0.0,
+              "only_this_gate_episodes": 0, "only_this_gate_net_usd": 0.0,
+              "union_blocked_episodes": 0, "union_blocked_positive_episodes": 0, "union_blocked_positive_net_usd": 0.0}
+
+
 def funnel(eps: List[Dict[str, Any]]) -> Dict[str, Any]:
     """Independent marginal funnel: an episode blocked by two gates counts under both (non-additive)."""
     gates: Dict[str, Dict[str, float]] = {}
     for e in eps:
         wb = set((e.get("peak_signal") or {}).get("would_block") or [])
         net = e.get("peak_net_usd") or 0.0
+        for g in set(e.get("would_block_union") or []):
+            u = gates.setdefault(g, dict(_GATE_ZERO))
+            u["union_blocked_episodes"] += 1
+            if net > 0:
+                u["union_blocked_positive_episodes"] += 1
+                u["union_blocked_positive_net_usd"] += net
         for g in wb:
-            r = gates.setdefault(g, {"blocked_episodes": 0, "blocked_positive_episodes": 0,
-                                     "blocked_positive_net_usd": 0.0, "only_this_gate_episodes": 0,
-                                     "only_this_gate_net_usd": 0.0})
+            r = gates.setdefault(g, dict(_GATE_ZERO))
             r["blocked_episodes"] += 1
             if net > 0:
                 r["blocked_positive_episodes"] += 1
@@ -111,7 +120,7 @@ def funnel(eps: List[Dict[str, Any]]) -> Dict[str, Any]:
     capped = [e for e in eps if e.get("record_all_capped")]
     no_block = [e for e in eps if not ((e.get("peak_signal") or {}).get("would_block"))]
     return {
-        "note": "各门控为独立边际计数（非累加）；only_this_gate 指 would_block 恰好只有该门控；阻挡集取峰值净利所在信号。",
+        "note": "各门控为独立边际计数（非累加）；blocked_* 取峰值净利所在信号的 would_block；union_* 取该 episode 全程所有正利润信号 would_block 的并集；only_this_gate 指峰值信号 would_block 恰好只有该门控。",
         "gates": {g: gates[g] for g in sorted(gates)},
         "would_order_episodes": len(order),
         "would_order_net_usd": sum(e.get("peak_net_usd") or 0.0 for e in order),
@@ -263,7 +272,8 @@ def render_md(r: Dict[str, Any]) -> str:
     for g, v in fu["gates"].items():
         L.append(f"- {g}: 挡住 {v['blocked_episodes']} 个，净利>0 {v['blocked_positive_episodes']} 个合计 "
                  f"{v['blocked_positive_net_usd']:.6g} USD；仅此一门 {v['only_this_gate_episodes']} 个 "
-                 f"{v['only_this_gate_net_usd']:.6g} USD")
+                 f"{v['only_this_gate_net_usd']:.6g} USD；并集口径挡住 {v['union_blocked_episodes']} 个，净利>0 "
+                 f"{v['union_blocked_positive_episodes']} 个合计 {v['union_blocked_positive_net_usd']:.6g} USD")
     L += [f"- 现网会下单(order): {fu['would_order_episodes']} 个，合计 {fu['would_order_net_usd']:.6g} USD",
           f"- 无任何门控阻挡: {fu['no_blocking_gate_episodes']} 个；record_all_capped: {fu['record_all_capped_episodes']} 个",
           "", "## 对手归因"]

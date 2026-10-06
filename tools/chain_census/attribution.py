@@ -322,6 +322,27 @@ def load_decimals(path: Optional[Path]) -> Dict[str, int]:
     return out
 
 
+def builtin_prices(eth_usd: Optional[float]) -> Dict[str, float]:
+    """USDG/USDC = 1.0 USD, WETH = eth_usd (omitted when not given).  Addresses imported from the
+    production module tools.stock_token_radar_engine (USDG_ADDR/USDC_ADDR/WETH_ADDR)."""
+    from tools.stock_token_radar_engine import USDC_ADDR, USDG_ADDR, WETH_ADDR
+    out = {USDG_ADDR.lower(): 1.0, USDC_ADDR.lower(): 1.0}
+    if eth_usd is not None and eth_usd > 0:
+        out[WETH_ADDR.lower()] = float(eth_usd)
+    return out
+
+
+def load_prices(path: Optional[Path], eth_usd: Optional[float]) -> Dict[str, float]:
+    """Built-ins overlaid by an optional {token: usd} JSON file.  Tokens without a price stay absent."""
+    prices = builtin_prices(eth_usd)
+    if path:
+        with open(path, "r", encoding="utf-8") as f:
+            for k, v in json.load(f).items():
+                if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+                    prices[k.lower()] = float(v)
+    return prices
+
+
 def _pair_key(a: str, b: str) -> frozenset:
     return frozenset((a.lower(), b.lower()))
 
@@ -421,6 +442,8 @@ def parse_args(argv=None):
     parser.add_argument("--shards-dir", type=Path, required=True, help="collected log shards")
     parser.add_argument("--universe", type=Path, required=True, help="pool meta JSON: pool -> {token0, token1}")
     parser.add_argument("--decimals", type=Path, default=None, help="token decimals JSON (e.g. data/token_registry.json)")
+    parser.add_argument("--token-prices", type=Path, default=None, help="JSON {token: usd}; overrides built-ins")
+    parser.add_argument("--eth-usd", type=float, default=None, help="WETH USD price (USDG/USDC are built in as 1.0)")
     parser.add_argument("--txmeta", type=Path, default=None, help="txmeta jsonl(.gz) from collect txmeta")
     parser.add_argument("--window-end-block", type=int, default=None, help="close bound for RIGHT_CENSORED episodes")
     parser.add_argument("--out", type=Path, default=Path("reports/attribution.json"))
@@ -438,7 +461,8 @@ def main(argv=None):
     from tools.chain_census.universe import iter_logs_from_shards
     incumbents = extract_incumbent_arbitrages(
         iter_logs_from_shards(args.shards_dir), pool_meta_map=universe,
-        token_decimals=load_decimals(args.decimals))
+        token_decimals=load_decimals(args.decimals),
+        token_prices=load_prices(args.token_prices, args.eth_usd))
     matched, summary = match_incumbents(episodes, incumbents, load_txmeta(args.txmeta), args.window_end_block)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
