@@ -107,3 +107,6 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shard
 - 回执量级校验：CONFIRMED / CONFIRMED_SINK 要求确认净流入 N 满足 |N − raw_profit| ≤ max(1%·raw_profit, dust_raw)（dust_raw=dust_usd 按价格/decimals 换算，未知则 0），双向；否则 `MAGNITUDE_MISMATCH`（不计头条，记录 N/raw 比值 `net_over_raw`）。对手"实际毛利"用确认净流入 N 折算 USD，而不是 raw_profit。
 - 簇级"对手实际毛利 vs 簇价值"：按簇汇总 CONFIRMED/CONFIRMED_SINK 对手的实际毛利，对比簇价值（取最大）；无确认对手的簇单列。
 - `summary.sink_recipient_top`：sink 接收地址 Top20（按次数、按金额），用于审计路由/聚合器是否被当成 sink（尚无进一步规则）。
+
+## r3k 增补
+- 零地址 / 0x…dEaD 永不作为利润接收者；环路币（如 WETH）的主要正净额流向它们 → `UNWRAPPED_NATIVE`（解包为原生 ETH，不计头条，笔数与 USD 单列，含 `unwrapped_raw`/`unwrapped_usd`）。CONFIRMED_SINK 在排除它们后重新计算，量级校验照旧。
