@@ -5,7 +5,7 @@ use rh_ctl::error::RefusalReason;
 use rh_ctl::flock::StateFlock;
 use rh_ctl::journal::PresendJournal;
 use rh_ctl::nonce::AtomicNonceSnapshot;
-use rh_ctl::types::OrderSent;
+use rh_ctl::types::{OrderSent, OutcomeAck};
 use rh_ctl::{CheckOrder, Clock};
 use rh_submit::reconcile::{reconcile_startup, BlockTag, ReadRpcClient, RpcReceipt};
 use std::os::unix::fs::PermissionsExt;
@@ -75,7 +75,7 @@ fn test_startup_local_nonce_ahead_of_chain_halts() {
 /// Branch 2: a single ahead snapshot is transient; two consecutive ahead snapshots halt the gate.
 #[test]
 fn test_presend_local_nonce_ahead_of_chain_halts() {
-    let test_env = TestEnv::new(2);
+    let test_env = TestEnv::new(1);
     let now_ns = test_env.clock.monotonic_now_ns();
 
     // Snapshot indicates chain pending count is 1, but order tries to send with nonce 2
@@ -85,6 +85,33 @@ fn test_presend_local_nonce_ahead_of_chain_halts() {
         now_ns,
     ));
     test_env.gate.set_nonce_snapshot(snapshot.clone());
+
+    let first_order = CheckOrder {
+        order_id: "seed-commit".to_string(),
+        quote_block: 80507010,
+        head_block: 80507010,
+        now_unix: (test_env.clock.wall_now_ms() as f64) / 1000.0,
+        nonce: 1,
+        worst_case_wei: 1000,
+    };
+    let mut permit = test_env.gate.check_and_reserve(&first_order).expect("seed nonce passes");
+    test_env.gate.commit_sent(&mut permit, "0xseed".into(), 1).expect("seed commit");
+    test_env.gate.report_outcome(
+        &first_order.order_id,
+        rh_ctl::OutcomeResult::Success,
+        1,
+        Some(80507011),
+        Some(1),
+        Vec::new(),
+    ).expect("seed outcome");
+    test_env.gate.process_outcome_ack(&OutcomeAck {
+        seq: 3,
+        ts_ms: test_env.clock.wall_now_ms(),
+        order_id: first_order.order_id.clone(),
+        governor_ok: true,
+        lease_remaining_orders: 10,
+        lease_remaining_wei: 9_000_000_000_000_000,
+    });
 
     let check_order = CheckOrder {
         order_id: "ahead-order".to_string(),
@@ -110,11 +137,15 @@ fn test_presend_local_nonce_ahead_of_chain_halts() {
     snapshot.update(1, 80507010, test_env.clock.monotonic_now_ns());
     let refusal = test_env.gate.check_and_reserve(&check_order).unwrap_err();
     assert_eq!(
-        refusal.reason,
-        RefusalReason::NonceAheadOfChain,
-        "two consecutive ahead snapshots must halt, got {:?}",
-        refusal.reason
+        refusal.reason, RefusalReason::NoncePollerStale,
+        "two snapshots inside grace must still refuse without halting, got {:?}", refusal.reason
     );
+    assert!(!test_env.gate.is_halted());
+
+    test_env.clock.advance_ms(500);
+    snapshot.update(1, 80507010, test_env.clock.monotonic_now_ns());
+    let refusal = test_env.gate.check_and_reserve(&check_order).unwrap_err();
+    assert_eq!(refusal.reason, RefusalReason::NonceAheadOfChain);
     assert!(
         test_env.gate.is_halted(),
         "ANTI-FABRICATION: gate must halt on NONCE_AHEAD_OF_CHAIN"
