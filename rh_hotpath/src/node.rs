@@ -137,6 +137,17 @@ pub enum NodeParsedFrame {
     Ignored,
 }
 
+fn publish_frame_head(frame: &NodeParsedFrame) -> Option<u64> {
+    let head = match frame {
+        NodeParsedFrame::Log(log) => log.block,
+        NodeParsedFrame::FullLog(log) => log.block,
+        NodeParsedFrame::Head(block) => *block,
+        NodeParsedFrame::Ack(_) | NodeParsedFrame::Ignored => return None,
+    };
+    report_latest_node_head(head);
+    Some(head)
+}
+
 pub fn parse_node_frame(
     raw: &str,
     recv_ns: u64,
@@ -429,10 +440,13 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                             };
                             let t_parsed = mono_ns();
 
+                            if let Ok(frame) = &parsed {
+                                publish_frame_head(frame);
+                            }
+
                             match parsed {
                                 Ok(NodeParsedFrame::Log(mut log_event)) => {
                                     log_event.parsed_ns = t_parsed;
-                                    report_latest_node_head(log_event.block);
                                     config.counters.node_logs.fetch_add(1, Ordering::Relaxed);
                                     if config.tx.try_send(HotpathEvent::NodeLog(log_event)).is_err() {
                                         config.counters.dropped.fetch_add(1, Ordering::Relaxed);
@@ -440,14 +454,12 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                 }
                                 Ok(NodeParsedFrame::FullLog(mut full_log)) => {
                                     full_log.parsed_ns = t_parsed;
-                                    report_latest_node_head(full_log.block);
                                     config.counters.node_logs.fetch_add(1, Ordering::Relaxed);
                                     if config.tx.try_send(HotpathEvent::NodeFullLog(full_log)).is_err() {
                                         config.counters.dropped.fetch_add(1, Ordering::Relaxed);
                                     }
                                 }
                                 Ok(NodeParsedFrame::Head(block)) => {
-                                    report_latest_node_head(block);
                                     head_poll_in_flight = false;
                                     next_head_poll = Instant::now() + Duration::from_millis(250);
                                     let prev = config.counters.node_start_block.load(Ordering::Relaxed);
@@ -747,5 +759,35 @@ mod tests {
         for (i, expected_topic) in CORPUS_TOPICS.iter().enumerate() {
             assert_eq!(topic0_list[i].as_str().unwrap(), *expected_topic);
         }
+    }
+}
+
+#[cfg(test)]
+mod publish_head_tests {
+    use super::{publish_frame_head, NodeParsedFrame};
+    use crate::event::{NodeFullLogEvent, NodeLogEvent};
+
+    fn log(block: u64) -> NodeLogEvent {
+        NodeLogEvent { recv_ns: 1, parsed_ns: 2, block, tx_hash: [0; 32], tx_index: 0, log_index: 0, address: [0; 20], topic0: [0; 32], removed: false, data_len: 0 }
+    }
+
+    fn full_log(block: u64) -> NodeFullLogEvent {
+        NodeFullLogEvent { recv_ns: 1, parsed_ns: 2, block, tx_hash: [0; 32], tx_index: 0, log_index: 0, address: [0; 20], topic0: [0; 32], removed: false, data_len: 0, topics: Vec::new(), data: Vec::new(), block_hash: None }
+    }
+
+    #[test]
+    fn every_head_bearing_ingest_frame_publishes_to_the_shared_head() {
+        crate::node::reset_latest_node_head(0);
+        let initial = crate::node::latest_node_head_status();
+        assert!(!initial.ws_up);
+        assert_eq!(initial.age_ms, None);
+        for (frame, expected) in [(NodeParsedFrame::Head(51), 51), (NodeParsedFrame::Log(log(52)), 52), (NodeParsedFrame::FullLog(full_log(53)), 53)] {
+            assert_eq!(publish_frame_head(&frame), Some(expected));
+            assert_eq!(crate::node::latest_node_head(), expected);
+            let status = crate::node::latest_node_head_status();
+            assert!(status.ws_up);
+            assert!(status.age_ms.is_some());
+        }
+        assert_eq!(publish_frame_head(&NodeParsedFrame::Ack(1)), None);
     }
 }
