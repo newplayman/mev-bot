@@ -4,7 +4,8 @@ use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
 use rh_ctl::gate::{CheckOrder, Gate, GateConfig};
 use rh_ctl::journal::{
-    JournalOptions, PresendJournal, INTENT_V2_SLOT_SIZE, MAGIC, VERSION_V1,
+    scan_journal_state, JournalOptions, PresendJournal, INTENT_V2_SLOT_SIZE, MAGIC, VERSION_V1,
+    VERSION_V2,
 };
 use rh_ctl::kill_file::KillFileChecker;
 use rh_ctl::tracker::OutcomeTracker;
@@ -229,7 +230,7 @@ fn test_m2_v1_unfinished_intent_reported_open_and_finished_not() {
 }
 
 #[test]
-fn test_torn_tail_and_crc_corruption_recovery() {
+fn test_torn_tail_and_crc_corruption_recovery_refused() {
     let td = SecureTestDir::new();
     let j_path = td.journal_path("torn_test.bin");
 
@@ -246,10 +247,10 @@ fn test_torn_tail_and_crc_corruption_recovery() {
         journal.append_intent(&make_dummy_order("ord-good-2", 2, 11)).unwrap();
     }
 
-    // 2. Simulate torn write on 3rd slot: write partial / bad CRC slot at offset 1024
+    // 2. Simulate torn write on 3rd slot: write bad CRC slot at offset 1024
+    let mut corrupt_slot = [0u8; INTENT_V2_SLOT_SIZE];
     {
         let file = OpenOptions::new().write(true).open(&j_path).unwrap();
-        let mut corrupt_slot = [0u8; INTENT_V2_SLOT_SIZE];
         corrupt_slot[0..4].copy_from_slice(&MAGIC);
         corrupt_slot[4] = 2; // version 2
         corrupt_slot[5] = 1; // intent
@@ -259,7 +260,9 @@ fn test_torn_tail_and_crc_corruption_recovery() {
         file.sync_all().unwrap();
     }
 
-    // 3. Reopen: torn tail must be detected, treated as not written, and repaired
+    // 3. Reopen: live-host ruling: NO TORN-TAIL EXCEPTION.
+    // Last record with bad CRC must REFUSE recovery and HALT (JournalCorrupt);
+    // never zero or overwrite the slot.
     {
         let options = JournalOptions {
             capacity: 64 * 1024,
@@ -267,17 +270,254 @@ fn test_torn_tail_and_crc_corruption_recovery() {
             enable_bg_extender: false,
             low_water_mark_slots: 10,
         };
-        let journal = PresendJournal::open_with_options(&j_path, options).expect("reopen after torn");
-        let open_orders = journal.recover_open_orders().expect("recover");
+        let res = PresendJournal::open_with_options(&j_path, options);
+        assert!(
+            matches!(res, Err(CtlError::JournalCorrupt(ref s)) if s.contains("V2 Intent CRC32C mismatch at offset 1024")),
+            "Recovery must be refused with JournalCorrupt, got: {:?}",
+            res.err()
+        );
 
-        assert_eq!(open_orders.len(), 2, "Both good orders must be recovered");
-        assert_eq!(open_orders[0].order_id, "ord-good-1");
-        assert_eq!(open_orders[1].order_id, "ord-good-2");
-
-        // Next append should cleanly overwrite the repaired slot 3 at offset 1024
-        let seq = journal.append_intent(&make_dummy_order("ord-good-3", 3, 12)).unwrap();
-        assert!(seq >= 3, "New order append succeeds");
+        // Verify slot was NEVER zeroed or overwritten!
+        let file = OpenOptions::new().read(true).open(&j_path).unwrap();
+        let mut read_slot = [0u8; INTENT_V2_SLOT_SIZE];
+        file.read_exact_at(&mut read_slot, 1024).unwrap();
+        assert_eq!(read_slot, corrupt_slot, "Corrupt slot must not be zeroed or modified");
     }
+}
+
+#[test]
+fn test_last_record_crc_flip_refuses_recovery_and_preserves_slot() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("flip_last_record.bin");
+    let options = JournalOptions {
+        capacity: 64 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 10,
+    };
+
+    // 1. Write two valid orders (slots at 0 and 512)
+    {
+        let journal = PresendJournal::open_with_options(&j_path, options.clone()).expect("open");
+        journal.append_intent(&make_dummy_order("ord-1", 1, 10)).unwrap();
+        journal.append_intent(&make_dummy_order("ord-2", 2, 11)).unwrap();
+    }
+
+    // Read original slot 2 bytes
+    let mut original_slot2 = [0u8; INTENT_V2_SLOT_SIZE];
+    {
+        let file = OpenOptions::new().read(true).open(&j_path).unwrap();
+        file.read_exact_at(&mut original_slot2, 512).unwrap();
+    }
+
+    // 2. Flip 1 byte of the last record at offset 512 + 300
+    let flip_offset = 512 + 300;
+    let flipped_byte;
+    {
+        let file = OpenOptions::new().read(true).write(true).open(&j_path).unwrap();
+        let mut b = [0u8; 1];
+        file.read_exact_at(&mut b, flip_offset).unwrap();
+        b[0] ^= 0x55;
+        flipped_byte = b[0];
+        file.write_all_at(&b, flip_offset).unwrap();
+        file.sync_all().unwrap();
+    }
+
+    // 3. Online hello scan must FAIL CLOSED with JournalCorrupt (not silently return ["ord-1"])
+    {
+        let file = OpenOptions::new().read(true).open(&j_path).unwrap();
+        let res_hello = scan_journal_state(&file, 1024);
+        assert!(
+            matches!(res_hello, Err(CtlError::JournalCorrupt(ref s)) if s.contains("V2 Intent CRC32C mismatch at offset 512")),
+            "Online hello scan must fail closed on bad CRC of last record, got: {:?}",
+            res_hello.err()
+        );
+    }
+
+    // 4. Reopen/restart recovery must REFUSE recovery and HALT (JournalCorrupt)
+    {
+        let res_reopen = PresendJournal::open_with_options(&j_path, options);
+        assert!(
+            matches!(res_reopen, Err(CtlError::JournalCorrupt(ref s)) if s.contains("V2 Intent CRC32C mismatch at offset 512")),
+            "Restart recovery must refuse recovery with JournalCorrupt, got: {:?}",
+            res_reopen.err()
+        );
+    }
+
+    // 5. Verify the slot was NEVER zeroed or overwritten (evidence preserved)
+    {
+        let file = OpenOptions::new().read(true).open(&j_path).unwrap();
+        let mut check_slot2 = [0u8; INTENT_V2_SLOT_SIZE];
+        file.read_exact_at(&mut check_slot2, 512).unwrap();
+        assert_eq!(check_slot2[300], flipped_byte, "Flipped byte must be preserved");
+        assert_ne!(check_slot2, [0u8; INTENT_V2_SLOT_SIZE], "Slot must not be zeroed");
+    }
+}
+
+#[test]
+fn test_last_record_truncated_refuses_recovery_and_preserves_slot() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("truncate_last_record.bin");
+    let options = JournalOptions {
+        capacity: 1024, // exactly 2 slots
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 0,
+    };
+
+    // 1. Write two valid orders (slots at 0 and 512)
+    {
+        let journal = PresendJournal::open_with_options(&j_path, options.clone()).expect("open");
+        journal.append_intent(&make_dummy_order("ord-1", 1, 10)).unwrap();
+        journal.append_intent(&make_dummy_order("ord-2", 2, 11)).unwrap();
+    }
+
+    // 2. Truncate the file so the last record is incomplete (e.g. 512 + 250 bytes)
+    {
+        let file = OpenOptions::new().write(true).open(&j_path).unwrap();
+        file.set_len(512 + 250).unwrap();
+        file.sync_all().unwrap();
+    }
+
+    // 3. Online hello scan must fail closed with JournalCorrupt
+    {
+        let file = OpenOptions::new().read(true).open(&j_path).unwrap();
+        let res_hello = scan_journal_state(&file, 512 + 250);
+        assert!(
+            matches!(res_hello, Err(CtlError::JournalCorrupt(ref s)) if s.contains("Truncated v2 intent slot at offset 512")),
+            "Hello scan must fail closed on truncated last record, got: {:?}",
+            res_hello.err()
+        );
+    }
+
+    // 4. Reopen must refuse recovery and HALT with JournalCorrupt
+    {
+        let res_reopen = PresendJournal::open_with_options(&j_path, options);
+        assert!(
+            matches!(res_reopen, Err(CtlError::JournalCorrupt(_))),
+            "Reopen must fail closed on truncated last record, got: {:?}",
+            res_reopen.err()
+        );
+    }
+}
+
+#[test]
+fn test_m1_unknown_record_type_skipped_fails_recovery() {
+    // Mutant M1: scan_and_recover skips unknown v2 record type by 512 bytes.
+    // Test: A journal with an order, followed by an unknown record type 0x77 at slot 512.
+    // scan_and_recover must halt with JournalCorrupt and NOT skip it.
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("m1_unknown_type.bin");
+    let options = JournalOptions {
+        capacity: 64 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 10,
+    };
+
+    {
+        let journal = PresendJournal::open_with_options(&j_path, options.clone()).expect("open");
+        journal.append_intent(&make_dummy_order("ord-1", 1, 10)).unwrap();
+    }
+
+    // Write unknown record type 0x77 at offset 512
+    {
+        let file = OpenOptions::new().write(true).open(&j_path).unwrap();
+        let mut unknown_slot = [0u8; INTENT_V2_SLOT_SIZE];
+        unknown_slot[0..4].copy_from_slice(&MAGIC);
+        unknown_slot[4] = VERSION_V2;
+        unknown_slot[5] = 0x77; // Unknown record type!
+        file.write_all_at(&unknown_slot, 512).unwrap();
+        file.sync_all().unwrap();
+    }
+
+    // Must halt with JournalCorrupt
+    let res = PresendJournal::open_with_options(&j_path, options);
+    assert!(
+        matches!(res, Err(CtlError::JournalCorrupt(ref s)) if s.contains("Unknown v2 record type 119 at offset 512")),
+        "Must halt on unknown v2 record type (kills M1), got: {:?}",
+        res.err()
+    );
+}
+
+#[test]
+fn test_m2_payload_crc_ignored_fails_recovery() {
+    // Mutant M2: scan_and_recover payload CRC check disabled (if false && ...).
+    // Test: A journal with an order and an outcome record, with corrupted payload CRC in the outcome.
+    // scan_and_recover must halt with JournalCorrupt and NOT ignore the payload CRC mismatch.
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("m2_corrupt_payload_crc.bin");
+    let options = JournalOptions {
+        capacity: 64 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 10,
+    };
+
+    {
+        let journal = PresendJournal::open_with_options(&j_path, options.clone()).expect("open");
+        journal.append_intent(&make_dummy_order("ord-1", 1, 10)).unwrap();
+        journal.append_outcome("ord-1", "success", 100).unwrap();
+    }
+
+    // Outcome record starts at offset 512.
+    // Header is 24 bytes (0..24). Payload is from offset 512 + 24.
+    // Flip 1 byte of the payload (at offset 512 + 25) so payload CRC does not match stored_payload_crc!
+    {
+        let file = OpenOptions::new().read(true).write(true).open(&j_path).unwrap();
+        let mut b = [0u8; 1];
+        file.read_exact_at(&mut b, 512 + 25).unwrap();
+        b[0] ^= 0xff;
+        file.write_all_at(&b, 512 + 25).unwrap();
+        file.sync_all().unwrap();
+    }
+
+    // Must halt with JournalCorrupt mentioning payload CRC mismatch
+    let res = PresendJournal::open_with_options(&j_path, options);
+    assert!(
+        matches!(res, Err(CtlError::JournalCorrupt(ref s)) if s.contains("V2 payload record payload CRC mismatch at offset 512")),
+        "Must halt on corrupted payload CRC (kills M2), got: {:?}",
+        res.err()
+    );
+}
+
+#[test]
+fn test_m15_hello_scan_unknown_type_breaks_fails_scan() {
+    // Mutant M15: scan_journal_state breaks on unknown record type.
+    // Test: An order at offset 0, unknown record type 0x77 at offset 512.
+    // scan_journal_state must return Err(JournalCorrupt) and NOT break to return Ok(["ord-1"]).
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("m15_hello_scan.bin");
+    let options = JournalOptions {
+        capacity: 64 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 10,
+    };
+
+    {
+        let journal = PresendJournal::open_with_options(&j_path, options).expect("open");
+        journal.append_intent(&make_dummy_order("ord-1", 1, 10)).unwrap();
+    }
+
+    // Write unknown record type 0x77 at offset 512
+    {
+        let file = OpenOptions::new().write(true).open(&j_path).unwrap();
+        let mut unknown_slot = [0u8; INTENT_V2_SLOT_SIZE];
+        unknown_slot[0..4].copy_from_slice(&MAGIC);
+        unknown_slot[4] = VERSION_V2;
+        unknown_slot[5] = 0x77; // Unknown record type!
+        file.write_all_at(&unknown_slot, 512).unwrap();
+        file.sync_all().unwrap();
+    }
+
+    let file = OpenOptions::new().read(true).open(&j_path).unwrap();
+    let res = scan_journal_state(&file, 1024);
+    assert!(
+        matches!(res, Err(CtlError::JournalCorrupt(ref s)) if s.contains("Unknown v2 record type 119 at offset 512")),
+        "Hello scan must return Err on unknown record type (kills M15), got: {:?}",
+        res.err()
+    );
 }
 
 #[test]

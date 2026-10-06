@@ -48,8 +48,8 @@ pub trait SettlementRpcClient: Send + Sync {
     /// Returns Ok(Some(receipt)) if mined, Ok(None) if not yet mined.
     fn get_transaction_receipt(&self, tx_hash: &str) -> Result<Option<TxReceipt>, String>;
 
-    /// Queries confirmed on-chain transaction count (nonce) for `address`.
-    fn get_transaction_count(&self, address: &str) -> Result<u64, String>;
+    /// Queries the pending transaction count (nonce) for `address`, including mempool txs.
+    fn get_pending_transaction_count(&self, address: &str) -> Result<u64, String>;
 
     /// Queries the transaction hash that consumed `nonce` for `address`.
     /// Returns Ok(Some(consumed_tx_hash)) if recorded, Ok(None) if unknown or unconsumed.
@@ -128,19 +128,19 @@ pub fn reconcile_order_settlement(
         }
     }
 
-    // Evidence B: Chain nonce count <= order.nonce past deadline + margin
+    // Evidence B: Pending nonce count <= order.nonce past deadline + margin.
     let latest_block = rpc
         .get_latest_block_number()
         .map_err(|e| CtlError::ReconciliationFailed(format!("block number lookup failed: {}", e)))?;
 
     let deadline_block = quote_block.saturating_add(deadline_margin_blocks);
     if latest_block > deadline_block {
-        let chain_count = rpc
-            .get_transaction_count(signer_address)
-            .map_err(|e| CtlError::ReconciliationFailed(format!("nonce lookup failed: {}", e)))?;
+        let pending_count = rpc.get_pending_transaction_count(signer_address).map_err(|e| {
+            CtlError::ReconciliationFailed(format!("pending nonce lookup failed: {}", e))
+        })?;
 
-        if chain_count <= nonce {
-            // Proven: long after the deadline passed, chain nonce never reached or skipped this slot.
+        if pending_count <= nonce {
+            // Proven: long after the deadline passed, pending state never reached or skipped this slot.
             // Transaction has expired and was not included.
             return Ok(Some(SettlementCorrection {
                 order_id: order_id.to_string(),
