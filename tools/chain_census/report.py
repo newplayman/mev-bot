@@ -452,7 +452,7 @@ def attribution_section(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]
         f"{tag}{len(eps)} 个 episode 中 {len(taken)} 个被对手吃掉；lag 块数 p50={_f(out['lag_blocks_p50'])} "
         f"p90={_f(out['lag_blocks_p90'])}，lag=1 占比 {('%.1f%%' % (lag1 * 100)) if lag1 is not None else 'n/a'}；"
         f"对手毛利(仅回执净流 CONFIRMED+CONFIRMED_SINK，{len(conf)} 笔) USD 合计 {profit_usd:.6g}（另 {null_usd} 笔因缺 decimals/价格为 null；"
-        f"UNWRAPPED_NATIVE {by_val['UNWRAPPED_NATIVE']['count']}、AMBIGUOUS {by_val['AMBIGUOUS']['count']}、UNCONFIRMED {by_val['UNCONFIRMED']['count']}、UNKNOWN_NATIVE {by_val['UNKNOWN_NATIVE']['count']}、"
+        f"CONFIRMED_SINK_CONTRACT {by_val['CONFIRMED_SINK_CONTRACT']['count']}（次要，不计入）、UNWRAPPED_NATIVE {by_val['UNWRAPPED_NATIVE']['count']}、AMBIGUOUS {by_val['AMBIGUOUS']['count']}、UNCONFIRMED {by_val['UNCONFIRMED']['count']}、UNKNOWN_NATIVE {by_val['UNKNOWN_NATIVE']['count']}、"
         f"UNKNOWN {by_val['UNKNOWN']['count']} 笔不计入）。"
     )
     return out
@@ -774,6 +774,21 @@ def gas_usd_of(rec: Optional[Dict[str, Any]], eth_usd: Optional[float]) -> Optio
     return g * p / 1e18 * eth_usd
 
 
+def concentration(items: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Top-1/3/5 txs and top-3 originators (tx.from) shares of the total (value = net where gas is known, else gross)."""
+    vals = sorted((i["value"] for i in items), reverse=True)
+    tot = sum(vals)
+    share = lambda k: (sum(vals[:k]) / tot) if tot > 0 else None
+    by_from: Dict[str, float] = defaultdict(float)
+    for i in items:
+        by_from[i["from"]] += i["value"]
+    top_f = sorted(by_from.items(), key=lambda kv: -kv[1])[:3]
+    return {"n": len(items), "total_usd": tot, "gas_unknown": sum(1 for i in items if not i["gas_known"]),
+            "top1_share": share(1), "top3_share": share(3), "top5_share": share(5),
+            "top3_originators": [{"from": a, "value_usd": v} for a, v in top_f],
+            "top3_originators_share": (sum(v for _, v in top_f) / tot) if tot > 0 else None}
+
+
 def gap_waterfall(attr: Optional[Dict[str, Any]], included: List[Dict[str, Any]], intra_records: List[Dict[str, Any]],
                   txmeta: Optional[Dict[str, Dict[str, Any]]], eth_usd: Optional[float],
                   headline_value: float, intra_value: float) -> Dict[str, Any]:
@@ -807,7 +822,33 @@ def gap_waterfall(attr: Optional[Dict[str, Any]], included: List[Dict[str, Any]]
             r["net_usd"] += g - gas
             r["net_n"] += 1
     tot = {k: sum(r[k] for r in rows.values()) for k in ("count", "gross_usd", "gross_null", "gas_usd", "gas_unknown", "net_usd", "net_n")}
+    comp = {k: sum(rows[c][k] for c in ("comparable_matched", "intra_block_neutralised", "unknown"))
+            for k in ("count", "gross_usd", "gross_null", "gas_usd", "gas_unknown", "net_usd", "net_n")}
+    comp["label"] = "可比分母：2 腿、非 hook、所有腿池在 watchlist（= 类 4+5+6）的对手净额"
+    rows["comparable_matched"]["label_note"] = "匹配到我方块末 episode"
+    # concentration (M2): per-tx value = net where gas is known, else gross
+    def item(x):
+        g = x.get("gross_profit_usd")
+        if g is None:
+            return None
+        gas = gas_usd_of(txmeta.get((x.get("tx_hash") or "").lower()), eth_usd)
+        return {"tx": x.get("tx_hash"), "from": (x.get("invoker_from") or "").lower(), "value": g - (gas or 0.0),
+                "gas_known": gas is not None}
+    all_items = [i for i in map(item, conf) if i]
+    hooked_items = [i for i, x in ((item(x), x) for x in conf) if i and x.get("touches_hooked")]
+    other = [x for x in attr["incumbents"] if (x.get("validation") or {}).get("status") not in CONFIRMED_STATUSES]
+    listed = {}
+    for st in ALL_STATUSES:
+        if st in CONFIRMED_STATUSES:
+            continue
+        g = [x for x in other if (x.get("validation") or {}).get("status", "UNKNOWN") == st]
+        us = [x["gross_profit_usd"] for x in g if x.get("gross_profit_usd") is not None]
+        listed[st] = {"count": len(g), "gross_usd": sum(us), "gross_null": len(g) - len(us)}
     return {"available": True, "order": WATERFALL_ORDER,
+            "comparable_denominator": comp,
+            "matched_to_our_block_end_episodes": {k: rows["comparable_matched"][k] for k in ("count", "gross_usd", "gas_usd", "net_usd", "net_n")},
+            "concentration_all_confirmed": concentration(all_items), "concentration_hooked_confirmed": concentration(hooked_items),
+            "listed_separately_not_in_totals": listed,
             "classes": [rows[c] for c in WATERFALL_ORDER], "total": tot, "eth_usd": eth_usd,
             "our_headline_net_theoretical_usd": headline_value, "our_intra_block_value_usd": intra_value,
             "note": "类别互斥，按 order 顺序取第一个命中；gas 缺失的笔数计入 gas_unknown，净额仅对毛利与 gas 都已知的笔累加；未知类不估算份额；"
@@ -1022,6 +1063,9 @@ def render_md(r: Dict[str, Any]) -> str:
              "; ".join(f"{c['label']}: {c['count']} 笔 毛利 {c['gross_usd']:.6g} gas {c['gas_usd']:.6g} 净 {c['net_usd']:.6g}"
                        for c in r["gap_waterfall"]["classes"]) + f"；合计 {r['gap_waterfall']['total']}；我方头条净理论 {r['gap_waterfall']['our_headline_net_theoretical_usd']:.6g}，块内抹平 {r['gap_waterfall']['our_intra_block_value_usd']:.6g}"
              if r["gap_waterfall"].get("available") else "n/a"),
+         f"- 可比分母（2腿·非hook·腿池全在watchlist = 类4+5+6）: {r['gap_waterfall'].get('comparable_denominator')}；类4单独（匹配到我方块末 episode）: {r['gap_waterfall'].get('matched_to_our_block_end_episodes')}" if r["gap_waterfall"].get("available") else "- 可比分母: n/a",
+         f"- 集中度（全部确认 / hooked 确认）: {r['gap_waterfall'].get('concentration_all_confirmed')} / {r['gap_waterfall'].get('concentration_hooked_confirmed')}" if r["gap_waterfall"].get("available") else "- 集中度: n/a",
+         f"- 单列、不计入确认合计: {r['gap_waterfall'].get('listed_separately_not_in_totals')}" if r["gap_waterfall"].get("available") else "- 单列: n/a",
          f"- 簇级 对手实际毛利(CONFIRMED) vs 簇价值: {({k: v for k, v in r['cluster_actual_vs_theoretical'].items() if k != 'rows'}) if r['cluster_actual_vs_theoretical'].get('available') else 'n/a'}",
          "", "## pair 级（非独立，次要）", o["conclusion"],
          f"- [次要诊断 any_positive_in_block] {r['any_positive_in_block']['metrics']['conclusion']}",

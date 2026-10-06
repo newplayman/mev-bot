@@ -1442,3 +1442,84 @@ def test_waterfall_in_build_report_and_markdown(tmp_path):
     assert w["our_headline_net_theoretical_usd"] == rep["clusters"]["value_sum"] and "差距瀑布" in R.render_md(rep)
     a = R.parse_args(["--decisions", "d", "--out-json", "j", "--out-md", "m", "--eth-usd", "3100", "--txmeta", "t"])
     assert a.eth_usd == 3100.0
+
+
+# ---------------- r3m ----------------
+def test_comparable_denominator_is_classes_4_5_6_and_class4_labelled_alone():
+    ep_ = {"episode_id": "e1"}
+    intra = [{"block": 500, "pool_cheap": P_C, "pool_expensive": P_D, "open_tx_index": 2}]
+    incs = [winc("0xh", hooked=True, gross=100.0), winc("0x3", pools=(P_A, P_B, P_C), gross=50.0), winc("0xg", in_wl=False, gross=25.0),
+            winc("0xm", gross=10.0), winc("0xi", pools=(P_C, P_A), idx=9, gross=4.0), winc("0xu", gross=1.0), winc("0xu2", gross=2.0)]
+    w = wf(incs, [ep_], [{"episode_id": "e1", "taken_by_incumbent": True, "incumbent_tx_hash": "0xm"}], intra)
+    comp = w["comparable_denominator"]
+    assert (comp["count"], comp["gross_usd"]) == (4, 10.0 + 4.0 + 1.0 + 2.0) and "类 4+5+6" in comp["label"] and "2 腿" in comp["label"]
+    m = w["matched_to_our_block_end_episodes"]
+    assert (m["count"], m["gross_usd"]) == (1, 10.0)
+    assert w["total"]["gross_usd"] == 192.0 and comp["gross_usd"] + 100.0 + 50.0 + 25.0 == 192.0                 # comparable + hooked + 3-leg + gap
+    c = cls_of(w)
+    assert c["comparable_matched"]["label_note"] == "匹配到我方块末 episode"
+
+
+def test_concentration_top_shares_and_originators_hand_computed():
+    items = [{"tx": f"0x{i}", "from": f, "value": v, "gas_known": True} for i, (f, v) in enumerate(
+        [("A", 50.0), ("A", 20.0), ("B", 10.0), ("C", 8.0), ("D", 6.0), ("E", 4.0), ("F", 2.0)])]
+    c = R.concentration(items)
+    assert c["n"] == 7 and c["total_usd"] == 100.0
+    assert (c["top1_share"], c["top3_share"], c["top5_share"]) == (0.5, 0.8, 0.94)
+    assert c["top3_originators"] == [{"from": "A", "value_usd": 70.0}, {"from": "B", "value_usd": 10.0}, {"from": "C", "value_usd": 8.0}]
+    assert abs(c["top3_originators_share"] - 0.88) < 1e-12
+    empty = R.concentration([])
+    assert empty["n"] == 0 and empty["top1_share"] is None and empty["top3_originators_share"] is None
+
+
+def test_waterfall_concentration_uses_net_where_gas_known_and_hooked_subset():
+    tm = {"0xa": {"gasUsed": 500_000, "effectiveGasPrice": 2 * 10 ** 9}}                                  # gas = $2.0 at ETH 2000
+    def mk(tx, gross, hooked, frm):
+        d = winc(tx, gross=gross, hooked=hooked)
+        d["invoker_from"] = frm
+        return d
+    incs = [mk("0xA", 12.0, True, "0xf1"), mk("0xb", 6.0, True, "0xf2"), mk("0xc", 2.0, False, "0xf1"), winc("0xnull", gross=None, hooked=True)]
+    w = wf(incs, txmeta=tm)
+    allc, hk = w["concentration_all_confirmed"], w["concentration_hooked_confirmed"]
+    assert allc["n"] == 3 and allc["total_usd"] == (12.0 - 2.0) + 6.0 + 2.0 and allc["gas_unknown"] == 2     # null-gross tx excluded
+    assert hk["n"] == 2 and hk["total_usd"] == 16.0 and hk["top1_share"] == 10.0 / 16.0
+    assert allc["top3_originators"][0] == {"from": "0xf1", "value_usd": 10.0 + 2.0}
+
+
+def test_non_headline_statuses_listed_separately_and_never_in_any_confirmed_total():
+    incs = [winc("0x1", status="CONFIRMED", gross=1.0), winc("0x2", status="CONFIRMED_SINK", gross=2.0),
+            winc("0x3", status="CONFIRMED_SINK_CONTRACT", gross=300.0), winc("0x4", status="UNWRAPPED_NATIVE", gross=400.0),
+            winc("0x5", status="UNCONFIRMED", gross=500.0), winc("0x6", status="AMBIGUOUS", gross=600.0, hooked=True),
+            winc("0x7", status="MAGNITUDE_MISMATCH", gross=700.0), winc("0x8", status="UNKNOWN_NATIVE", gross=None), winc("0x9", status="UNKNOWN", gross=9.0)]
+    w = wf(incs)
+    assert w["total"]["count"] == 2 and w["total"]["gross_usd"] == 3.0                                         # CONFIRMED + CONFIRMED_SINK only
+    ls = w["listed_separately_not_in_totals"]
+    assert ls["CONFIRMED_SINK_CONTRACT"] == {"count": 1, "gross_usd": 300.0, "gross_null": 0}
+    assert ls["UNWRAPPED_NATIVE"]["gross_usd"] == 400.0 and ls["UNCONFIRMED"]["gross_usd"] == 500.0 and ls["UNKNOWN_NATIVE"] == {"count": 1, "gross_usd": 0, "gross_null": 1}
+    assert "CONFIRMED" not in ls and "CONFIRMED_SINK" not in ls
+    assert w["concentration_all_confirmed"]["total_usd"] == 3.0 and w["comparable_denominator"]["gross_usd"] == 3.0
+    # the other aggregations: attribution headline, actual-vs-theoretical (pair + cluster)
+    eps = [{"episode_id": f"e{i}", "peak_net_usd": 1.0} for i in range(3)]
+    rows = [{"episode_id": "e0", "taken_by_incumbent": True, "incumbent_tx_hash": "a", "incumbent_validation": "CONFIRMED_SINK", "incumbent_gross_profit": {"token": "T", "raw_amount": 1, "usd": 2.0}},
+            {"episode_id": "e1", "taken_by_incumbent": True, "incumbent_tx_hash": "b", "incumbent_validation": "CONFIRMED_SINK_CONTRACT", "incumbent_gross_profit": {"token": "T", "raw_amount": 1, "usd": 300.0}},
+            {"episode_id": "e2", "taken_by_incumbent": True, "incumbent_tx_hash": "c", "incumbent_validation": "UNWRAPPED_NATIVE", "incumbent_gross_profit": {"token": "T", "raw_amount": 1, "usd": 400.0}}]
+    sec = R.attribution_section(eps, {"episodes": rows})
+    assert sec["incumbent_gross_profit_usd_sum"] == 2.0 and sec["incumbent_validation_taken"]["CONFIRMED_SINK_CONTRACT"] == {"count": 1, "gross_usd_sum": 300.0}
+    assert "CONFIRMED_SINK_CONTRACT 1" in sec["conclusion"]
+    e2 = [dict(mkep(f"a{i}", f"b{i}", 1, 2, 1.0), episode_id=f"e{i}") for i in range(3)]
+    v = R.actual_vs_theoretical(e2, {"episodes": rows})
+    assert v["confirmed_only"]["actual_sum"] == 2.0 and v["by_validation"]["CONFIRMED_SINK_CONTRACT"] == 1
+    cl = R.build_clusters([mkep("a0", "b0", 1, 2, 1.0, episode_id="e0"), mkep("a1", "b1", 1, 2, 1.0, episode_id="e1"),
+                           mkep("a2", "b2", 1, 2, 1.0, episode_id="e2")], 10)
+    cv = R.cluster_actual_vs_theoretical(cl, {"episodes": rows})
+    assert cv["clusters_with_confirmed_incumbent"] == 1 and cv["actual_sum"] == 2.0 and cv["clusters_without_confirmed_incumbent"]["count"] == 2
+
+
+def test_waterfall_md_contains_comparable_concentration_and_separate_lists(tmp_path):
+    d, sh = f1_scenario(tmp_path)
+    inc_ = winc("0xtx1", pools=(C, E_), blk=11, idx=0, gross=9.0)
+    attr = {"summary": {}, "episodes": [], "incumbents": [inc_, winc("0xz", status="CONFIRMED_SINK_CONTRACT", gross=5.0)]}
+    rep = R.build_report(d, {"status": "OK"}, attr, V2ALL, pool_verdicts={C: "VERIFIED", E_: "VERIFIED"}, shards_dir=sh, eth_usd=3000.0)
+    md = R.render_md(rep)
+    assert "可比分母" in md and "集中度" in md and "单列、不计入确认合计" in md
+    assert rep["gap_waterfall"]["listed_separately_not_in_totals"]["CONFIRMED_SINK_CONTRACT"]["count"] == 1
