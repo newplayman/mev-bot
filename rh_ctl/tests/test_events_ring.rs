@@ -184,107 +184,263 @@ fn test_funds_events_ordering_preserved() {
     );
 }
 
+// ---------------------------------------------------------------------------
+// B1 (v0.4 review BLOCKER): the events rings are written by SEVERAL threads
+// (hot thread, aux worker, halt watcher, server threads). These tests drive
+// the real production types from 3 producer threads x 200,000 events each.
+// ---------------------------------------------------------------------------
+
+const B1_PRODUCERS: usize = 3;
+const B1_PER_PRODUCER: u64 = 200_000;
+
+/// Ring level: 3 producers + 1 consumer on the exact type EventsLogger uses.
+/// FUNDS semantics: nothing may be lost. Exact counts + per-producer FIFO.
 #[test]
-fn test_b1_funds_mpmc_stress_3_producers_200k_exact_count_and_fifo() {
+fn test_b1_ring_3_producers_200k_exact_count_and_per_producer_fifo() {
     use rh_ctl::events::MpmcRing;
     use std::sync::atomic::{AtomicBool, Ordering};
 
-    const NUM_PRODUCERS: usize = 3;
-    const EVENTS_PER_PRODUCER: u64 = 200_000;
-    const TOTAL_EVENTS: usize = (NUM_PRODUCERS as u64 * EVENTS_PER_PRODUCER) as usize;
-    const CAPACITY: usize = 4096;
+    let total: usize = B1_PRODUCERS * B1_PER_PRODUCER as usize;
+    let ring = Arc::new(MpmcRing::<FundsEvent>::new(4096));
+    let producers_done = Arc::new(AtomicBool::new(false));
 
-    let ring = Arc::new(MpmcRing::<FundsEvent>::new(CAPACITY));
-    let done_flag = Arc::new(AtomicBool::new(false));
-
-    // Consumer thread
-    let r_consumer = ring.clone();
-    let done_consumer = done_flag.clone();
-    let consumer_handle = std::thread::spawn(move || {
-        let mut total_received = 0usize;
-        let mut expected_seq = [0u64; NUM_PRODUCERS];
-        let mut per_producer_count = [0usize; NUM_PRODUCERS];
-
-        while total_received < TOTAL_EVENTS {
-            if let Some(ev) = r_consumer.pop() {
-                let p = ev.nonce as usize;
-                assert!(p < NUM_PRODUCERS, "Invalid producer ID {}", p);
-                assert_eq!(
-                    ev.seq, expected_seq[p],
-                    "FIFO ordering violated for producer {}: expected {}, got {}",
-                    p, expected_seq[p], ev.seq
-                );
-                expected_seq[p] += 1;
-                per_producer_count[p] += 1;
-                total_received += 1;
-            } else if done_consumer.load(Ordering::Relaxed) {
-                // If producers signaled done, keep draining
-                std::hint::spin_loop();
-            } else {
-                std::hint::spin_loop();
-            }
-        }
-
-        (total_received, per_producer_count)
-    });
-
-    // 3 Producer threads
-    let mut producer_handles = Vec::new();
-    for p in 0..NUM_PRODUCERS {
-        let r = ring.clone();
-        let handle = std::thread::spawn(move || {
-            for i in 0..EVENTS_PER_PRODUCER {
-                let mut ev = FundsEvent::new_halted(1000 + i, i, "STRESS");
-                ev.nonce = p as u64;
-                ev.seq = i;
-                while let Err(retry) = r.try_push(ev) {
-                    ev = retry;
+    let r = ring.clone();
+    let done = producers_done.clone();
+    let consumer = std::thread::spawn(move || {
+        let mut next_seq = [0u64; B1_PRODUCERS];
+        let mut counts = [0u64; B1_PRODUCERS];
+        let mut got = 0usize;
+        loop {
+            match r.pop() {
+                Some(ev) => {
+                    let p = ev.nonce as usize;
+                    assert!(p < B1_PRODUCERS, "corrupt producer id {}", p);
+                    assert_eq!(ev.seq, next_seq[p], "FIFO violated for producer {}", p);
+                    // payload integrity: ts_ms was derived from seq
+                    assert_eq!(ev.ts_ms, 1000 + ev.seq, "payload torn for producer {}", p);
+                    next_seq[p] += 1;
+                    counts[p] += 1;
+                    got += 1;
+                }
+                None => {
+                    if done.load(Ordering::Acquire) && r.is_empty() {
+                        break;
+                    }
                     std::hint::spin_loop();
                 }
             }
-        });
-        producer_handles.push(handle);
-    }
+        }
+        (got, counts)
+    });
 
-    for h in producer_handles {
+    let handles: Vec<_> = (0..B1_PRODUCERS)
+        .map(|p| {
+            let r = ring.clone();
+            std::thread::spawn(move || {
+                for i in 0..B1_PER_PRODUCER {
+                    let mut ev = FundsEvent::new_halted(1000 + i, i, "STRESS");
+                    ev.nonce = p as u64;
+                    // Full ring => caller retries (production code would halt instead).
+                    while let Err(back) = r.try_push(ev) {
+                        ev = back;
+                        std::hint::spin_loop();
+                    }
+                }
+            })
+        })
+        .collect();
+    for h in handles {
         h.join().expect("producer join");
     }
-    done_flag.store(true, Ordering::Release);
+    producers_done.store(true, Ordering::Release);
+    let (got, counts) = consumer.join().expect("consumer join");
 
-    let (total_received, counts) = consumer_handle.join().expect("consumer join");
-
-    assert_eq!(
-        total_received, TOTAL_EVENTS,
-        "ANTI-FABRICATION: exact count must match: expected {}, received {}",
-        TOTAL_EVENTS, total_received
-    );
-    for (p, &count) in counts.iter().enumerate() {
-        assert_eq!(
-            count, EVENTS_PER_PRODUCER as usize,
-            "Producer {} exact count mismatch: expected {}, received {}",
-            p, EVENTS_PER_PRODUCER, count
-        );
+    assert_eq!(got, total, "popped {} of {} pushed", got, total);
+    for (p, c) in counts.iter().enumerate() {
+        assert_eq!(*c, B1_PER_PRODUCER, "producer {} count {} != {}", p, c, B1_PER_PRODUCER);
     }
     println!(
-        "B1 STRESS TEST PASSED: {} producers x {} events = {} total events received with 0 loss and strict FIFO per producer!",
-        NUM_PRODUCERS, EVENTS_PER_PRODUCER, total_received
+        "B1 RING STRESS: producers={} per_producer={} pushed={} popped={} per_producer_counts={:?}",
+        B1_PRODUCERS, B1_PER_PRODUCER, total, got, counts
     );
 }
 
+/// EventsLogger level (production path): 3 threads call emit_funds, the aux writer
+/// persists to events.jsonl. Every event must land in the file, per-producer order kept.
 #[test]
-fn test_spsc_type_system_isolation_and_safety() {
-    use rh_ctl::events::SpscRing;
+fn test_b1_logger_emit_funds_3_producers_200k_persisted_exact() {
+    let td = SecureTestDir::new();
+    let events_path = td.file_path("b1_logger_events.jsonl");
+    let logger = Arc::new(EventsLogger::open_with_capacities(&events_path, 8192, 8192).expect("open logger"));
 
-    // Compile-time check: SpscRing is Send
-    fn assert_send<T: Send>() {}
-    assert_send::<SpscRing<FundsEvent>>();
+    let total: u64 = B1_PRODUCERS as u64 * B1_PER_PRODUCER;
+    let handles: Vec<_> = (0..B1_PRODUCERS)
+        .map(|p| {
+            let lg = logger.clone();
+            std::thread::spawn(move || {
+                for i in 0..B1_PER_PRODUCER {
+                    let ev = FundsEvent::new_refused(1000 + i, i, &format!("p{}-{}", p, i), "B1", 1, 1);
+                    // Ring full => retry (the Gate would halt; here we measure integrity).
+                    while lg.emit_funds(ev).is_err() {
+                        std::thread::yield_now();
+                    }
+                }
+            })
+        })
+        .collect();
+    for h in handles {
+        h.join().expect("producer join");
+    }
+    let logger = Arc::try_unwrap(logger).expect("sole owner");
+    drop(logger); // final drain + flush
 
-    // SpscRing requires &mut self for try_push and pop
-    let mut ring = SpscRing::<FundsEvent>::new(4);
-    let ev = FundsEvent::new_halted(1000, 1, "SAFE");
-    assert!(ring.try_push(ev).is_ok());
-    assert_eq!(ring.len(), 1);
-    let popped = ring.pop();
-    assert!(popped.is_some());
-    assert_eq!(ring.len(), 0);
+    let file = File::open(&events_path).expect("open events file");
+    let mut next = [0u64; B1_PRODUCERS];
+    let mut lines = 0u64;
+    for line in BufReader::new(file).lines() {
+        let l = line.expect("line");
+        let v: serde_json::Value = serde_json::from_str(&l).expect("valid json (no torn line)");
+        assert_eq!(v["event_type"], "refused");
+        let id = v["order_id"].as_str().expect("order_id");
+        let (p, i) = id[1..].split_once('-').expect("id fmt");
+        let (p, i): (usize, u64) = (p.parse().unwrap(), i.parse().unwrap());
+        assert_eq!(i, next[p], "per-producer FIFO violated for producer {}", p);
+        next[p] += 1;
+        lines += 1;
+    }
+    assert_eq!(lines, total, "persisted {} of {} emitted", lines, total);
+    for (p, n) in next.iter().enumerate() {
+        assert_eq!(*n, B1_PER_PRODUCER, "producer {} persisted {} != {}", p, n, B1_PER_PRODUCER);
+    }
+    println!(
+        "B1 LOGGER STRESS: emitted={} persisted_lines={} per_producer={:?}",
+        total, lines, next
+    );
+}
+
+/// Gate level (exactly what the reviewer measured): several threads call
+/// Gate::check_and_reserve, every refusal calls emit_funds. N calls => exactly N
+/// `refused` rows, per-producer order preserved (order_id = "p<thread>-<i>").
+#[test]
+fn test_b1_gate_emit_funds_multi_thread_refusals_all_persisted_in_order() {
+    let td = SecureTestDir::new();
+    let events_path = td.file_path("b1_gate_events.jsonl");
+    let state_file = td.file_path("state.json");
+    let kill_file = td.file_path("LIVE_STOP");
+    let journal_path = td.file_path("journal.bin");
+    const PER: u64 = 20_000;
+
+    let events = Arc::new(EventsLogger::open_with_capacities(&events_path, 1 << 17, 4096).expect("open logger"));
+    let journal = Arc::new(
+        PresendJournal::open_with_options(
+            &journal_path,
+            JournalOptions {
+                capacity: 64 * 1024,
+                use_odsync: false,
+                enable_bg_extender: false,
+                low_water_mark_slots: 0,
+            },
+        )
+        .expect("open journal"),
+    );
+    let gate = Arc::new(Gate::new(
+        Arc::new(SystemClock::new()),
+        GateConfig {
+            mode: "live".to_string(),
+            armed: true,
+            cli_confirmed: true,
+            max_quote_lag_blocks: 10,
+            initial_nonce: 100,
+            executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
+        },
+        StateFlock::acquire(&state_file),
+        KillFileChecker::new(kill_file),
+        journal,
+        events.clone(),
+        Arc::new(OutcomeTracker::new()),
+    ));
+
+    let handles: Vec<_> = (0..B1_PRODUCERS)
+        .map(|p| {
+            let g = gate.clone();
+            std::thread::spawn(move || {
+                for i in 0..PER {
+                    let order = rh_ctl::gate::CheckOrder {
+                        order_id: format!("p{}-{}", p, i),
+                        worst_case_wei: 1000,
+                        quote_block: 100,
+                        head_block: 100,
+                        now_unix: 1700000000.0, // drift => refused (WALL_TIME_DRIFT), never a Permit
+                        nonce: 100,
+                    };
+                    assert!(g.check_and_reserve(&order).is_err());
+                }
+            })
+        })
+        .collect();
+    for h in handles {
+        h.join().expect("join");
+    }
+    assert!(!gate.is_halted(), "ring of 131072 must not overflow for 60,000 events");
+    drop(gate);
+    let events = Arc::try_unwrap(events).expect("sole owner of logger");
+    drop(events);
+
+    let file = File::open(&events_path).expect("open events");
+    let mut next = [0u64; B1_PRODUCERS];
+    let mut rows = 0u64;
+    for line in BufReader::new(file).lines() {
+        let l = line.expect("line");
+        let v: serde_json::Value = serde_json::from_str(&l).expect("json");
+        if v["event_type"] != "refused" {
+            continue;
+        }
+        let id = v["order_id"].as_str().expect("order_id");
+        let (p, i) = id[1..].split_once('-').expect("id fmt");
+        let (p, i): (usize, u64) = (p.parse().unwrap(), i.parse().unwrap());
+        assert_eq!(i, next[p], "per-producer order violated for producer {}", p);
+        next[p] += 1;
+        rows += 1;
+    }
+    assert_eq!(rows, B1_PRODUCERS as u64 * PER, "persisted refused rows {} != emitted {}", rows, B1_PRODUCERS as u64 * PER);
+    println!("B1 GATE STRESS: calls={} refused_rows={} per_producer={:?}", B1_PRODUCERS as u64 * PER, rows, next);
+}
+
+/// FUNDS full => emit_funds returns Err immediately (never blocks, never drops silently).
+/// DIAG full => drop + count (never blocks). Exact accounting: persisted = accepted.
+#[test]
+fn test_b1_funds_full_errs_diag_full_drops_and_counts() {
+    let td = SecureTestDir::new();
+    let events_path = td.file_path("b1_full_events.jsonl");
+    let logger = EventsLogger::open_with_capacities(&events_path, 2, 2).expect("open");
+    let n = 5_000u64;
+    let mut funds_ok = 0u64;
+    let mut funds_err = 0u64;
+    for i in 0..n {
+        match logger.emit_funds(FundsEvent::new_halted(1000 + i, i, "FULL")) {
+            Ok(()) => funds_ok += 1,
+            Err(_) => funds_err += 1,
+        }
+        logger.emit_diag(DiagEvent::new(1000 + i, "D", "m", i));
+    }
+    let diag_dropped = logger.diag_dropped();
+    assert!(funds_err > 0, "capacity-2 FUNDS ring must report full at least once");
+    assert_eq!(funds_ok + funds_err, n);
+    assert!(diag_dropped > 0, "capacity-2 DIAG ring must drop+count");
+    drop(logger);
+    let (mut halted_rows, mut diag_rows) = (0u64, 0u64);
+    for line in BufReader::new(File::open(&events_path).unwrap()).lines() {
+        let v: serde_json::Value = serde_json::from_str(&line.unwrap()).unwrap();
+        match v["event_type"].as_str() {
+            Some("halted") => halted_rows += 1,
+            Some("diag") => diag_rows += 1,
+            other => panic!("unexpected row {:?}", other),
+        }
+    }
+    assert_eq!(halted_rows, funds_ok, "every accepted FUNDS event persisted, none extra");
+    assert_eq!(diag_rows, n - diag_dropped, "persisted diag = emitted - dropped");
+    println!(
+        "B1 FULL SEMANTICS: funds ok={} err={} persisted={} | diag emitted={} dropped={} persisted={}",
+        funds_ok, funds_err, halted_rows, n, diag_dropped, diag_rows
+    );
 }

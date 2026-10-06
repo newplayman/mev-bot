@@ -1,11 +1,10 @@
 use crossbeam_queue::ArrayQueue;
 use serde::Serialize;
-use std::cell::UnsafeCell;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -34,83 +33,14 @@ pub fn is_hot_path_thread() -> bool {
     IS_HOT_PATH_THREAD.with(|c| c.get())
 }
 
-/// Single-Producer Single-Consumer ring buffer.
+/// Bounded Multi-Producer Multi-Consumer lock-free ring buffer backed by
+/// `crossbeam_queue::ArrayQueue`.
 ///
-/// NOTE: Producer and consumer operations require exclusive access (`&mut self`).
-/// Sync is deliberately NOT implemented: the type system strictly prevents
-/// multiple threads from sharing a reference and racing on push/pop.
-pub struct SpscRing<T: Copy + Default> {
-    buffer: Box<[UnsafeCell<T>]>,
-    mask: usize,
-    capacity: usize,
-    head: AtomicUsize,
-    tail: AtomicUsize,
-}
-
-unsafe impl<T: Copy + Default + Send> Send for SpscRing<T> {}
-// NOTICE: Sync is deliberately NOT implemented! Cannot be shared across threads via &SpscRing.
-
-impl<T: Copy + Default> SpscRing<T> {
-    pub fn new(capacity: usize) -> Self {
-        let cap = capacity.max(2).next_power_of_two();
-        let mut v = Vec::with_capacity(cap);
-        for _ in 0..cap {
-            v.push(UnsafeCell::new(T::default()));
-        }
-        Self {
-            buffer: v.into_boxed_slice(),
-            mask: cap - 1,
-            capacity: cap,
-            head: AtomicUsize::new(0),
-            tail: AtomicUsize::new(0),
-        }
-    }
-
-    #[inline]
-    pub fn try_push(&mut self, item: T) -> Result<(), T> {
-        let head = self.head.load(Ordering::Relaxed);
-        let tail = self.tail.load(Ordering::Acquire);
-        if head.wrapping_sub(tail) >= self.capacity {
-            return Err(item);
-        }
-        unsafe {
-            *self.buffer[head & self.mask].get() = item;
-        }
-        self.head.store(head.wrapping_add(1), Ordering::Release);
-        Ok(())
-    }
-
-    #[inline]
-    pub fn pop(&mut self) -> Option<T> {
-        let tail = self.tail.load(Ordering::Relaxed);
-        let head = self.head.load(Ordering::Acquire);
-        if tail == head {
-            return None;
-        }
-        let item = unsafe { *self.buffer[tail & self.mask].get() };
-        self.tail.store(tail.wrapping_add(1), Ordering::Release);
-        Some(item)
-    }
-
-    #[inline]
-    pub fn capacity(&self) -> usize {
-        self.capacity
-    }
-
-    #[inline]
-    pub fn len(&self) -> usize {
-        let head = self.head.load(Ordering::Acquire);
-        let tail = self.tail.load(Ordering::Acquire);
-        head.wrapping_sub(tail)
-    }
-
-    #[inline]
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-}
-
-/// Bounded Multi-Producer Multi-Consumer lock-free ring buffer backed by `crossbeam_queue::ArrayQueue`.
+/// B1 (v0.4 review): the former hand-rolled SPSC ring (with a manual `unsafe impl Sync`)
+/// was used by several producer threads (hot thread, aux worker, halt watcher, server
+/// connection threads) and lost/duplicated events (data race, UB). This wrapper contains
+/// NO `unsafe` code of its own: all push/pop synchronization lives in crossbeam, and
+/// `Send`/`Sync` are derived automatically (`T: Send`). Per-producer FIFO is preserved.
 pub struct MpmcRing<T> {
     queue: ArrayQueue<T>,
 }
@@ -379,11 +309,11 @@ impl DiagEvent {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FundsRingFull;
 
-/// Durable events logger writing state transitions to a 0600 file via preallocated SPSC rings and an aux thread.
+/// Durable events logger writing state transitions to a 0600 file via preallocated bounded MPMC rings and an aux thread.
 pub struct EventsLogger {
     path: PathBuf,
-    funds_ring: Arc<ArrayQueue<FundsEvent>>,
-    diag_ring: Arc<ArrayQueue<DiagEvent>>,
+    funds_ring: Arc<MpmcRing<FundsEvent>>,
+    diag_ring: Arc<MpmcRing<DiagEvent>>,
     diag_dropped: Arc<AtomicU64>,
     stop_signal: Arc<AtomicBool>,
     writer_handle: Mutex<Option<JoinHandle<()>>>,
@@ -420,8 +350,8 @@ impl EventsLogger {
             .mode(0o600)
             .open(path)?;
 
-        let funds_ring = Arc::new(ArrayQueue::<FundsEvent>::new(funds_capacity));
-        let diag_ring = Arc::new(ArrayQueue::<DiagEvent>::new(diag_capacity));
+        let funds_ring = Arc::new(MpmcRing::<FundsEvent>::new(funds_capacity));
+        let diag_ring = Arc::new(MpmcRing::<DiagEvent>::new(diag_capacity));
         let diag_dropped = Arc::new(AtomicU64::new(0));
         let stop_signal = Arc::new(AtomicBool::new(false));
 
@@ -483,13 +413,13 @@ impl EventsLogger {
     /// Caller MUST gate.halt("FUNDS_RING_FULL") when full! Never blocks, never drops!
     #[inline]
     pub fn emit_funds(&self, event: FundsEvent) -> Result<(), FundsRingFull> {
-        self.funds_ring.push(event).map_err(|_| FundsRingFull)
+        self.funds_ring.try_push(event).map_err(|_| FundsRingFull)
     }
 
     /// Emits a diag event to DIAG ring. Drops and increments `diag_dropped` if full!
     #[inline]
     pub fn emit_diag(&self, event: DiagEvent) {
-        if self.diag_ring.push(event).is_err() {
+        if self.diag_ring.try_push(event).is_err() {
             self.diag_dropped.fetch_add(1, Ordering::Relaxed);
         }
     }
