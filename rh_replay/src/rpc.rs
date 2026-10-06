@@ -196,6 +196,25 @@ impl TapeRpc {
 
     pub fn from_file<P: AsRef<Path>>(path: P) -> Result<Self, RpcError> {
         let p = path.as_ref();
+        // Rotated tape (`<stem>.0.jsonl.gz`, `<stem>.1.jsonl.gz`, ...): read all parts in order.
+        if let Some(name) = p.file_name().and_then(|n| n.to_str()) {
+            if let Some(stem) = name.strip_suffix(".0.jsonl.gz") {
+                let dir = p.parent().map(|d| d.to_path_buf()).unwrap_or_default();
+                let mut chained: Box<dyn Read> = Box::new(std::io::empty());
+                let mut i = 0u32;
+                loop {
+                    let part = dir.join(format!("{stem}.{i}.jsonl.gz"));
+                    if !part.exists() {
+                        break;
+                    }
+                    let f = File::open(&part)
+                        .map_err(|e| RpcError::Io(format!("{}: {}", part.display(), e)))?;
+                    chained = Box::new(chained.chain(GzDecoder::new(f)));
+                    i += 1;
+                }
+                return Self::from_reader(chained);
+            }
+        }
         let file = File::open(p).map_err(|e| RpcError::Io(format!("{}: {}", p.display(), e)))?;
         let is_gz = p.extension().is_some_and(|ext| ext == "gz")
             || p.to_string_lossy().ends_with(".jsonl.gz");

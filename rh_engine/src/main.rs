@@ -1,9 +1,12 @@
 use clap::{Args, Parser, Subcommand};
 use hdrhistogram::Histogram;
-use rh_engine::converter::node_full_log_to_raw_log_with_wall;
 use rh_engine::corpus_writer::CorpusWriter;
 use rh_engine::live_rpc::{LiveRpc, LiveRpcConfig};
-use rh_engine::recording_rpc::{RecordingRpc, RotatingTapeRecorder, SharedTapeRecorder};
+use rh_engine::recording_rpc::{RecordingRpc, SharedTapeRecorder};
+use rh_engine::shadow_instr::{
+    disk_report, handle_node_log, recount_decisions, LatHists, ShadowInstr,
+};
+use rh_engine::timing::SanityParams;
 use rh_engine::worker_pool::RpcWorkerPool;
 use rh_hotpath::event::HotpathEvent;
 use rh_hotpath::feed::{run_feed_ingest, FeedIngestConfig};
@@ -11,19 +14,18 @@ use rh_hotpath::node::{run_node_ingest, NodeIngestConfig};
 use rh_hotpath::stats::LiveCounters;
 use rh_replay::clock::ClockMode;
 use rh_replay::loader::load_watchlist;
-use rh_replay::pipeline::{LogOutcome, Pipeline};
+use rh_replay::pipeline::Pipeline;
 use rh_replay::replay::V4_POOL_MANAGER_ADDRESS;
 use rh_replay::rpc::RpcClient;
 use rh_replay::types::{format_address, PairPersistenceTable, PoolId, TaxCache};
-use serde::Serialize;
 use serde_json::json;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -167,16 +169,27 @@ pub struct ShadowArgs {
     #[arg(long, default_value_t = 0.1, help = "Initial base fee in gwei")]
     pub base_fee_gwei: f64,
 
-    /// Feed WebSocket URL for feed-triggered timing (e.g. ws://127.0.0.1:9642)
-    /// When set, a separate feed-ingest thread is started; feed frame arrival times
-    /// are correlated with order decisions in orders_timing.jsonl.
+    /// Feed WebSocket URL (e.g. ws://127.0.0.1:9642). Starts feed ingest in its own thread
+    /// and records per-block feed-frame arrival times for orders_timing.jsonl.
     #[arg(long)]
     pub feed_url: Option<String>,
 
-    /// Rotate tape into parts of at most this size in MB (0 = no rotation, single file).
-    /// Parts are written as tape.0.jsonl.gz, tape.1.jsonl.gz, … in order.
+    /// block = feed sequence number + this offset (feed seq is assumed equal to the L2 block).
+    #[arg(long, default_value_t = 0, allow_hyphen_values = true)]
+    pub feed_seq_offset: i64,
+
+    /// Rotate the tape into parts of at most this many MiB of uncompressed JSONL
+    /// (tape.0.jsonl.gz, tape.1.jsonl.gz, ...). 0 = single tape.jsonl.gz.
     #[arg(long, default_value_t = 0)]
     pub tape_max_mb: u64,
+
+    /// Report-only sanity flag: expected gross profit / flash-loan notional above this.
+    #[arg(long, default_value_t = 0.05)]
+    pub sanity_max_gross_frac: f64,
+
+    /// Report-only sanity flag: either pool of an order has fewer applied logs than this in the run.
+    #[arg(long, default_value_t = 5)]
+    pub sanity_min_swaps: u32,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -507,31 +520,6 @@ fn probe_rpc_calls<R: RpcClient, W: Write>(rpc: &mut RecordingRpc<R, W>, pool_ad
     let _ = rpc.call_raw("eth_call", &[call_obj, json!("latest")]);
 }
 
-#[derive(Serialize)]
-pub struct DecisionSignalJson {
-    pub pool_cheap: String,
-    pub pool_expensive: String,
-    pub gate_outcome: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub estimate: Option<serde_json::Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub order: Option<serde_json::Value>,
-}
-
-#[derive(Serialize)]
-pub struct DecisionLogJson {
-    pub block: u64,
-    #[serde(rename = "logIndex")]
-    pub log_index: u64,
-    pub recv_ns: u64,
-    pub applied: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub skip_reason: Option<String>,
-    pub signals: Vec<DecisionSignalJson>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub applied_jobs: Vec<rh_replay::pipeline::AppliedJob>,
-}
-
 fn summarize_distribution(hist: &Histogram<u64>) -> serde_json::Value {
     let n = hist.len();
     if n < 30 {
@@ -612,23 +600,22 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     let head_block = u64::from_str_radix(clean_head, 16)?;
     println!("[rh-engine shadow] Initial head block from RPC: {}", head_block);
 
-    // ── Item 5: Setup tape recorder with optional rotation ─────────────────
-    let tape_stem = if args.tape_max_mb > 0 { "tape" } else { "tape" };
-    let rotating_recorder = Arc::new(RotatingTapeRecorder::new(
-        args.out_dir.clone(),
-        tape_stem,
-        args.tape_max_mb,
-    )?);
+    // Setup tape recorder (single file, or rotating parts when --tape-max-mb > 0)
+    let tape_recorder = if args.tape_max_mb > 0 {
+        SharedTapeRecorder::rotating(&args.out_dir, "tape", args.tape_max_mb)?
+    } else {
+        SharedTapeRecorder::from_path(args.out_dir.join("tape.jsonl.gz"))?
+    };
 
-    // Spawn worker pool (4 background threads) using rotating recorder
+    // Spawn worker pool (4 background threads)
     println!(
         "[rh-engine shadow] Spawning {} background worker threads...",
         args.num_workers
     );
-    let worker_pool = RpcWorkerPool::spawn_live_rotating(
+    let worker_pool = RpcWorkerPool::spawn_live(
         args.num_workers,
         rpc_cfg,
-        Some(rotating_recorder.clone()),
+        Some(tape_recorder.clone()),
     )?;
 
     // Setup pipeline in Live mode
@@ -697,75 +684,21 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     let decisions_file = File::create(&decisions_path)?;
     let mut decisions_writer = std::io::BufWriter::new(decisions_file);
 
-    // orders_timing.jsonl writer (Item 1 + 2 + 3 + 4)
     let orders_timing_path = args.out_dir.join("orders_timing.jsonl");
-    let orders_timing_file = File::create(&orders_timing_path)?;
-    let mut orders_timing_writer = std::io::BufWriter::new(orders_timing_file);
+    let mut instr = ShadowInstr::new(
+        std::io::BufWriter::new(File::create(&orders_timing_path)?),
+        args.feed_url.is_some(),
+        args.feed_seq_offset,
+        SanityParams {
+            max_gross_over_notional: args.sanity_max_gross_frac,
+            min_swaps_per_pool: args.sanity_min_swaps,
+        },
+    );
 
-    // ── Latency histograms ─────────────────────────────────────────────
-    // Existing: recv→gate, recv→order
-    let mut hist_recv_to_parsed = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
-    let mut hist_parsed_to_pipeline = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
-    let mut hist_recv_to_gate = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
-    let mut hist_recv_to_order = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
+    // Latency histograms
+    let mut lat = LatHists::new();
 
-    // Item 2: per-phase gate breakdown histograms (all in µs)
-    let mut hist_phase_judge_us = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
-    let mut hist_phase_window_us = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
-    let mut hist_phase_prescreen_us = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
-    let mut hist_phase_post_us = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
-
-    // Item 1: feed-triggered timing
-    // feed_seq_arrival: seq → recv_ns; populated by feed thread via crossbeam Sender
-    // We use a shared Arc<Mutex<HashMap>> for lock-free-ish handoff (lock is on feed side only,
-    // hot thread reads with try_lock and skips on contention — never blocks).
-    // The feed thread uses try_send to never block itself either.
-    let feed_seq_arrival: Arc<Mutex<HashMap<u64, u64>>> =
-        Arc::new(Mutex::new(HashMap::with_capacity(4096)));
-
-    // feed→hot: channel for (seq, recv_ns). Bounded so feed never blocks hot thread.
-    let (feed_seq_tx, feed_seq_rx) =
-        crossbeam_channel::bounded::<(u64, u64)>(8192);
-
-    // Item 1: per-order feed-triggered timing histograms (ms)
-    let mut hist_feed_to_order_ms = Histogram::<u64>::new_with_bounds(1, 300_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
-    let mut hist_node_to_order_ms = Histogram::<u64>::new_with_bounds(1, 300_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
-    let mut hist_feed_lead_ms = Histogram::<u64>::new_with_bounds(1, 300_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
-
-    // Item 2: top-20 slowest signals (by recv→order, or recv→gate for non-order)
-    // (block, log_index, recv_ns, gate_ns, order_ns, breakdown, outcome)
-    struct SlowSignal {
-        block: u64,
-        log_index: u64,
-        pool_cheap: String,
-        pool_expensive: String,
-        outcome: String,
-        recv_ns: u64,
-        total_us: u64,
-        phase_judge_us: u64,
-        phase_window_us: u64,
-        phase_prescreen_us: u64,
-        phase_post_us: u64,
-    }
-    let mut top_slow: Vec<SlowSignal> = Vec::with_capacity(21);
-
-    // Item 3: order accounting counters
-    let mut decisions_jsonl_order_count: u64 = 0; // orders in decisions.jsonl (gate_outcome == "order" with order field)
-    let mut orders_emitted_count: u64 = 0;        // same as local2_orders_emitted
-    let mut orders_that_would_be_emitted: u64 = 0; // orders not suppressed by dedup
-
-    // Setup signal handlers
+    // Setup node ingest thread
     let stop_flag = Arc::new(AtomicBool::new(false));
     let stop_flag_clone = stop_flag.clone();
     ctrlc::set_handler(move || {
@@ -777,76 +710,49 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     let (tx, rx) = crossbeam_channel::bounded::<HotpathEvent>(65536);
     let counters = LiveCounters::default();
 
-    // ── Item 1: Start feed ingest thread if --feed-url is provided ─────
-    let feed_handle = if let Some(ref feed_url) = args.feed_url {
+    // Feed thread (optional): feed ingest -> proxy (keeps only seq/recv_ns) -> bounded channel
+    // drained by the hot thread. Every send is `try_send`: the feed side never blocks, and the
+    // hot thread never waits on the feed.
+    let (arr_tx, arr_rx) = crossbeam_channel::bounded::<(u64, u64)>(65536);
+    let mut feed_handles: Vec<std::thread::JoinHandle<()>> = Vec::new();
+    if let Some(feed_url) = args.feed_url.clone() {
         println!("[rh-engine shadow] Starting feed ingest from {}...", feed_url);
-        let feed_counters = counters.clone();
-        let feed_stop = stop_flag.clone();
-        let feed_tx = tx.clone(); // feed events also go into main channel
-
-        // Adapter: feed thread sends FeedMsg events AND seq→recv_ns pairs
-        let feed_url_c = feed_url.clone();
-        let feed_seq_tx_c = feed_seq_tx.clone();
-        let feed_stop_c = feed_stop.clone();
-        let feed_tx_c = feed_tx.clone();
-        let feed_counters_c = feed_counters.clone();
-
-        // We spawn a wrapper thread that runs run_feed_ingest internally
-        // but also drains FeedMsg events from the shared channel to extract seq timings.
-        // To avoid duplication, we use a secondary channel from feed_ingest → this wrapper.
-        let (inner_feed_tx, inner_feed_rx) =
-            crossbeam_channel::bounded::<HotpathEvent>(65536);
-
-        // Actual feed ingest thread
+        let (feed_ev_tx, feed_ev_rx) = crossbeam_channel::bounded::<HotpathEvent>(65536);
         let feed_config = FeedIngestConfig {
-            feed_url: feed_url_c,
+            feed_url,
             feed_core: None,
-            tx: inner_feed_tx,
-            stop_flag: feed_stop_c,
-            counters: feed_counters_c,
+            tx: feed_ev_tx,
+            stop_flag: stop_flag.clone(),
+            counters: counters.clone(),
             health: None,
             extra_root_certs: vec![],
         };
-        let inner_handle = std::thread::Builder::new()
-            .name("feed_ingest".to_string())
-            .spawn(move || run_feed_ingest(feed_config))?;
-
-        // Proxy thread: relay events from feed_ingest to main channel,
-        // and extract seq→recv_ns for timing.
-        let stop_proxy = stop_flag.clone();
-        let proxy_handle = std::thread::Builder::new()
-            .name("feed_proxy".to_string())
-            .spawn(move || {
-                while !stop_proxy.load(Ordering::Relaxed) {
-                    match inner_feed_rx.recv_timeout(Duration::from_millis(50)) {
-                        Ok(ev) => {
-                            // Extract seq timing before forwarding
-                            if let HotpathEvent::FeedMsg(ref msg) = ev {
-                                // Non-blocking handoff: if full, skip (hot thread never blocks)
-                                let _ = feed_seq_tx_c.try_send((msg.seq, msg.recv_ns));
+        feed_handles.push(
+            std::thread::Builder::new()
+                .name("feed_ingest".to_string())
+                .spawn(move || run_feed_ingest(feed_config))?,
+        );
+        let proxy_stop = stop_flag.clone();
+        feed_handles.push(
+            std::thread::Builder::new()
+                .name("feed_proxy".to_string())
+                .spawn(move || loop {
+                    match feed_ev_rx.recv_timeout(Duration::from_millis(20)) {
+                        Ok(HotpathEvent::FeedMsg(m)) => {
+                            let _ = arr_tx.try_send((m.seq, m.recv_ns));
+                        }
+                        Ok(_) => {}
+                        Err(crossbeam_channel::RecvTimeoutError::Timeout) => {
+                            if proxy_stop.load(Ordering::Relaxed) {
+                                break;
                             }
-                            // Forward all events to main channel (for stats etc)
-                            let _ = feed_tx_c.try_send(ev);
                         }
                         Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
-                        Err(crossbeam_channel::RecvTimeoutError::Timeout) => {}
                     }
-                }
-                // Drain remaining
-                while let Ok(ev) = inner_feed_rx.try_recv() {
-                    if let HotpathEvent::FeedMsg(ref msg) = ev {
-                        let _ = feed_seq_tx_c.try_send((msg.seq, msg.recv_ns));
-                    }
-                    let _ = feed_tx_c.try_send(ev);
-                }
-                let _ = inner_handle.join();
-            })?;
-        Some(proxy_handle)
-    } else {
-        None
-    };
+                })?,
+        );
+    }
 
-    // ── Node ingest thread ─────────────────────────────────────────────
     let node_config = NodeIngestConfig {
         node_ws: args.node_ws.clone(),
         addresses: addresses_vec,
@@ -869,24 +775,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     let start_time = Instant::now();
     let target_duration = args.duration_s.map(Duration::from_secs);
 
-    // Helper: drain feed_seq_rx into feed_seq_arrival map (lock-free: only hot thread reads)
-    let drain_feed_seq = |feed_seq_arrival: &Arc<Mutex<HashMap<u64, u64>>>| {
-        // Drain all pending (seq, recv_ns) pairs. The feed proxy uses try_send so
-        // this channel never blocks.
-        while let Ok((seq, recv_ns)) = feed_seq_rx.try_recv() {
-            if let Ok(mut map) = feed_seq_arrival.try_lock() {
-                map.entry(seq).or_insert(recv_ns);
-                // Prune old entries
-                if map.len() > 8192 {
-                    let min_keep = seq.saturating_sub(4096);
-                    map.retain(|&k, _| k >= min_keep);
-                }
-            }
-        }
-    };
-
-    // Main hot-path loop
-    'main_loop: while !stop_flag.load(Ordering::Relaxed) {
+    while !stop_flag.load(Ordering::Relaxed) {
         if let Some(target) = target_duration {
             if start_time.elapsed() >= target {
                 println!(
@@ -897,355 +786,69 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
             }
         }
 
-        // Drain feed seq timings each iteration (non-blocking)
-        drain_feed_seq(&feed_seq_arrival);
-
         match rx.recv_timeout(Duration::from_millis(10)) {
             Ok(event) => match event {
                 HotpathEvent::NodeFullLog(log) => {
-                    let now_wall = SystemTime::now()
-                        .duration_since(SystemTime::UNIX_EPOCH)
-                        .map(|d| d.as_secs_f64())
-                        .unwrap_or(0.0);
-
-                    corpus_writer.write_log_with_wall(&log, Some(now_wall))?;
-
-                    let raw = node_full_log_to_raw_log_with_wall(&log, Some(now_wall));
-                    if let Ok(decoded) = raw.decode() {
-                        let blk = decoded.block;
-                        let idx = decoded.log_index;
-                        let t_log_enter = rh_hotpath::clock::mono_ns();
-                        let outcome = pl.handle_log(&decoded);
-                        let pipeline_done_ns = rh_hotpath::clock::mono_ns();
-
-                        let recv_to_parsed_us = log.parsed_ns.saturating_sub(log.recv_ns) / 1000;
-                        let parsed_to_pipeline_us =
-                            pipeline_done_ns.saturating_sub(log.parsed_ns) / 1000;
-                        let _ = hist_recv_to_parsed.record(recv_to_parsed_us.max(1));
-                        let _ = hist_parsed_to_pipeline.record(parsed_to_pipeline_us.max(1));
-                        let _ = t_log_enter; // used only for context
-
-                        // Item 1: look up feed frame arrival for this block (seq ≈ block number)
-                        // The feed uses sequence numbers that correspond to L2 blocks.
-                        let feed_frame_arrival_ns: Option<u64> = {
-                            if args.feed_url.is_some() {
-                                if let Ok(map) = feed_seq_arrival.try_lock() {
-                                    map.get(&blk).copied()
-                                } else {
-                                    None
-                                }
-                            } else {
-                                None
-                            }
-                        };
-
-                        let (applied, skip_reason, signals_out) = match outcome {
-                            LogOutcome::Applied { signals, .. } => {
-                                let mut mapped = Vec::with_capacity(signals.len());
-                                for s in signals {
-                                    let gate_ns = s.gate_decision_ns.unwrap_or(pipeline_done_ns);
-                                    let recv_to_gate_us =
-                                        gate_ns.saturating_sub(log.recv_ns) / 1000;
-                                    let _ = hist_recv_to_gate.record(recv_to_gate_us.max(1));
-
-                                    // Item 2: per-phase breakdown
-                                    let judge_us = s.t_after_judge_gates
-                                        .map(|t| t.saturating_sub(log.parsed_ns) / 1000)
-                                        .unwrap_or(0);
-                                    let window_us = match (s.t_after_judge_gates, s.t_after_window_lookup) {
-                                        (Some(a), Some(b)) => b.saturating_sub(a) / 1000,
-                                        _ => 0,
-                                    };
-                                    let prescreen_us = match (s.t_after_window_lookup, s.t_after_prescreen) {
-                                        (Some(a), Some(b)) => b.saturating_sub(a) / 1000,
-                                        _ => 0,
-                                    };
-                                    let post_us = match (s.t_after_prescreen, s.t_after_post_gates) {
-                                        (Some(a), Some(b)) => b.saturating_sub(a) / 1000,
-                                        _ => 0,
-                                    };
-                                    if judge_us > 0 { let _ = hist_phase_judge_us.record(judge_us.max(1)); }
-                                    if window_us > 0 { let _ = hist_phase_window_us.record(window_us.max(1)); }
-                                    if prescreen_us > 0 { let _ = hist_phase_prescreen_us.record(prescreen_us.max(1)); }
-                                    if post_us > 0 { let _ = hist_phase_post_us.record(post_us.max(1)); }
-
-                                    // Top-20 slowest
-                                    let total_us = recv_to_gate_us;
-                                    if top_slow.len() < 20
-                                        || top_slow.iter().any(|ss| ss.total_us < total_us)
-                                    {
-                                        if top_slow.len() >= 20 {
-                                            if let Some(min_pos) = top_slow.iter().position(|ss| {
-                                                ss.total_us == top_slow.iter().map(|x| x.total_us).min().unwrap_or(0)
-                                            }) {
-                                                top_slow.remove(min_pos);
-                                            }
-                                        }
-                                        top_slow.push(SlowSignal {
-                                            block: blk,
-                                            log_index: idx,
-                                            pool_cheap: s.signal.pool_cheap.to_hex(),
-                                            pool_expensive: s.signal.pool_expensive.to_hex(),
-                                            outcome: s.gate_outcome.clone(),
-                                            recv_ns: log.recv_ns,
-                                            total_us,
-                                            phase_judge_us: judge_us,
-                                            phase_window_us: window_us,
-                                            phase_prescreen_us: prescreen_us,
-                                            phase_post_us: post_us,
-                                        });
-                                    }
-
-                                    // Item 3 + 1: order accounting
-                                    if s.order.is_some() {
-                                        let order_ns = s.order_built_ns.unwrap_or(pipeline_done_ns);
-                                        let recv_to_order_us =
-                                            order_ns.saturating_sub(log.recv_ns) / 1000;
-                                        let _ = hist_recv_to_order.record(recv_to_order_us.max(1));
-
-                                        // Item 3: unified counter (decisions.jsonl order count)
-                                        decisions_jsonl_order_count += 1;
-                                        // would-be-emitted: order that passes dedup
-                                        if !s.would_be_dedup {
-                                            orders_that_would_be_emitted += 1;
-                                        }
-
-                                        // Item 1: feed-triggered timing per order
-                                        if let Some(feed_arr) = feed_frame_arrival_ns {
-                                            let feed_to_order_ns = order_ns.saturating_sub(feed_arr);
-                                            let node_to_order_ns = order_ns.saturating_sub(log.recv_ns);
-                                            let feed_lead_ns = log.recv_ns.saturating_sub(feed_arr);
-
-                                            let feed_to_order_ms_rounded = (feed_to_order_ns / 1_000_000).max(1);
-                                            let node_to_order_ms_rounded = (node_to_order_ns / 1_000_000).max(1);
-                                            let feed_lead_ms_rounded = (feed_lead_ns / 1_000_000).max(1);
-
-                                            let _ = hist_feed_to_order_ms.record(feed_to_order_ms_rounded);
-                                            let _ = hist_node_to_order_ms.record(node_to_order_ms_rounded);
-                                            let _ = hist_feed_lead_ms.record(feed_lead_ms_rounded);
-
-                                            // Item 4: sanity flags
-                                            let gross_usd = s.estimate.as_ref()
-                                                .and_then(|e| e.get("expected_gross_profit_usd"))
-                                                .and_then(|v| v.as_f64())
-                                                .unwrap_or(0.0);
-                                            let notional_usd = s.estimate.as_ref()
-                                                .and_then(|e| e.get("amount_in"))
-                                                .and_then(|v| v.as_f64())
-                                                .map(|a| a / 1e6) // assuming USDC/USDG 6 decimals — rough
-                                                .unwrap_or(0.0);
-                                            let gross_over_notional = if notional_usd > 0.0 {
-                                                gross_usd / notional_usd
-                                            } else {
-                                                0.0
-                                            };
-                                            let flag_high_gross = gross_over_notional > 0.05;
-                                            let flag_low_swaps = false; // pool swap count not tracked per-run
-
-                                            // Write to orders_timing.jsonl
-                                            let row = json!({
-                                                "block": blk,
-                                                "log_index": idx,
-                                                "pool_cheap": s.signal.pool_cheap.to_hex(),
-                                                "pool_expensive": s.signal.pool_expensive.to_hex(),
-                                                "feed_frame_arrival_ns": feed_arr,
-                                                "node_recv_ns": log.recv_ns,
-                                                "order_built_ns": order_ns,
-                                                "feed_to_order_ms": feed_to_order_ns as f64 / 1_000_000.0,
-                                                "node_to_order_ms": node_to_order_ns as f64 / 1_000_000.0,
-                                                "feed_lead_ms": feed_lead_ns as i64 as f64 / 1_000_000.0,
-                                                "phase_judge_us": judge_us,
-                                                "phase_window_lookup_us": window_us,
-                                                "phase_prescreen_us": prescreen_us,
-                                                "phase_post_gates_us": post_us,
-                                                "would_be_dedup": s.would_be_dedup,
-                                                "SANITY_high_gross_over_notional": flag_high_gross,
-                                                "gross_usd": gross_usd,
-                                                "notional_usd": notional_usd,
-                                                "gross_over_notional": gross_over_notional,
-                                                "SANITY_low_swaps": flag_low_swaps,
-                                            });
-                                            let row_str = serde_json::to_string(&row)?;
-                                            orders_timing_writer.write_all(row_str.as_bytes())?;
-                                            orders_timing_writer.write_all(b"\n")?;
-                                        } else if args.feed_url.is_none() {
-                                            // Write reduced row even without feed timing
-                                            let gross_usd = s.estimate.as_ref()
-                                                .and_then(|e| e.get("expected_gross_profit_usd"))
-                                                .and_then(|v| v.as_f64())
-                                                .unwrap_or(0.0);
-                                            let notional_usd = s.estimate.as_ref()
-                                                .and_then(|e| e.get("amount_in"))
-                                                .and_then(|v| v.as_f64())
-                                                .map(|a| a / 1e6)
-                                                .unwrap_or(0.0);
-                                            let gross_over_notional = if notional_usd > 0.0 {
-                                                gross_usd / notional_usd
-                                            } else {
-                                                0.0
-                                            };
-                                            let row = json!({
-                                                "block": blk,
-                                                "log_index": idx,
-                                                "pool_cheap": s.signal.pool_cheap.to_hex(),
-                                                "pool_expensive": s.signal.pool_expensive.to_hex(),
-                                                "node_recv_ns": log.recv_ns,
-                                                "order_built_ns": order_ns,
-                                                "node_to_order_ms": (order_ns.saturating_sub(log.recv_ns)) as f64 / 1_000_000.0,
-                                                "phase_judge_us": judge_us,
-                                                "phase_window_lookup_us": window_us,
-                                                "phase_prescreen_us": prescreen_us,
-                                                "phase_post_gates_us": post_us,
-                                                "would_be_dedup": s.would_be_dedup,
-                                                "SANITY_high_gross_over_notional": gross_over_notional > 0.05,
-                                                "gross_usd": gross_usd,
-                                                "notional_usd": notional_usd,
-                                                "gross_over_notional": gross_over_notional,
-                                                "SANITY_low_swaps": false,
-                                            });
-                                            let row_str = serde_json::to_string(&row)?;
-                                            orders_timing_writer.write_all(row_str.as_bytes())?;
-                                            orders_timing_writer.write_all(b"\n")?;
-                                        }
-                                    }
-
-                                    mapped.push(DecisionSignalJson {
-                                        pool_cheap: s.signal.pool_cheap.to_hex(),
-                                        pool_expensive: s.signal.pool_expensive.to_hex(),
-                                        gate_outcome: s.gate_outcome,
-                                        estimate: s.estimate,
-                                        order: s.order,
-                                    });
-                                }
-                                (true, None, mapped)
-                            }
-                            LogOutcome::NotApplied { reason } => {
-                                (false, Some(reason.to_string()), Vec::new())
-                            }
-                            LogOutcome::FeeAdjustment => (true, None, Vec::new()),
-                            LogOutcome::Liquidity => (true, None, Vec::new()),
-                        };
-
-                        let applied_jobs = pl.take_applied_jobs();
-                        let dec = DecisionLogJson {
-                            block: blk,
-                            log_index: idx,
-                            recv_ns: log.recv_ns,
-                            applied,
-                            skip_reason,
-                            signals: signals_out,
-                            applied_jobs,
-                        };
-                        let line = serde_json::to_string(&dec)?;
-                        decisions_writer.write_all(line.as_bytes())?;
-                        decisions_writer.write_all(b"\n")?;
+                    let dequeued_ns = rh_hotpath::clock::mono_ns();
+                    while let Ok((seq, recv_ns)) = arr_rx.try_recv() {
+                        instr.feed.insert(seq, recv_ns);
                     }
+                    handle_node_log(
+                        &mut pl,
+                        &mut corpus_writer,
+                        &mut decisions_writer,
+                        &mut instr,
+                        &mut lat,
+                        &log,
+                        dequeued_ns,
+                    )?;
                 }
                 HotpathEvent::NodeHead0(head) => {
                     pl.feed_head = Some(head.block);
+                    let t0 = rh_hotpath::clock::mono_ns();
                     pl.pump_bootstrap_results();
-                }
-                HotpathEvent::FeedMsg(msg) => {
-                    // Already extracted seq→recv_ns via feed_seq_tx above; update feed_head
-                    pl.feed_head = Some(msg.seq);
+                    instr.note_idle_pump(rh_hotpath::clock::mono_ns().saturating_sub(t0));
                 }
                 _ => {}
             },
             Err(crossbeam_channel::RecvTimeoutError::Timeout) => {
+                let t0 = rh_hotpath::clock::mono_ns();
                 pl.pump_bootstrap_results();
+                instr.note_idle_pump(rh_hotpath::clock::mono_ns().saturating_sub(t0));
             }
-            Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break 'main_loop,
+            Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
         }
     }
 
-    // Stop threads and drain remaining events
+    // Stop node ingest and drain remaining events
     stop_flag.store(true, Ordering::SeqCst);
     let _ = node_handle.join();
-    if let Some(h) = feed_handle {
+    for h in feed_handles {
         let _ = h.join();
     }
+    while let Ok((seq, recv_ns)) = arr_rx.try_recv() {
+        instr.feed.insert(seq, recv_ns);
+    }
 
-    // Drain remaining node events
     while let Ok(event) = rx.try_recv() {
         if let HotpathEvent::NodeFullLog(log) = event {
-            let now_wall = SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .map(|d| d.as_secs_f64())
-                .unwrap_or(0.0);
-
-            corpus_writer.write_log_with_wall(&log, Some(now_wall))?;
-
-            let raw = node_full_log_to_raw_log_with_wall(&log, Some(now_wall));
-            if let Ok(decoded) = raw.decode() {
-                let blk = decoded.block;
-                let idx = decoded.log_index;
-                let outcome = pl.handle_log(&decoded);
-                let pipeline_done_ns = rh_hotpath::clock::mono_ns();
-
-                let recv_to_parsed_us = log.parsed_ns.saturating_sub(log.recv_ns) / 1000;
-                let parsed_to_pipeline_us = pipeline_done_ns.saturating_sub(log.parsed_ns) / 1000;
-                let _ = hist_recv_to_parsed.record(recv_to_parsed_us.max(1));
-                let _ = hist_parsed_to_pipeline.record(parsed_to_pipeline_us.max(1));
-
-                let (applied, skip_reason, signals_out) = match outcome {
-                    LogOutcome::Applied { signals, .. } => {
-                        let mut mapped = Vec::with_capacity(signals.len());
-                        for s in signals {
-                            let gate_ns = s.gate_decision_ns.unwrap_or(pipeline_done_ns);
-                            let recv_to_gate_us = gate_ns.saturating_sub(log.recv_ns) / 1000;
-                            let _ = hist_recv_to_gate.record(recv_to_gate_us.max(1));
-                            if s.order.is_some() {
-                                let order_ns = s.order_built_ns.unwrap_or(pipeline_done_ns);
-                                let recv_to_order_us = order_ns.saturating_sub(log.recv_ns) / 1000;
-                                let _ = hist_recv_to_order.record(recv_to_order_us.max(1));
-                                decisions_jsonl_order_count += 1;
-                                if !s.would_be_dedup {
-                                    orders_that_would_be_emitted += 1;
-                                }
-                            }
-                            mapped.push(DecisionSignalJson {
-                                pool_cheap: s.signal.pool_cheap.to_hex(),
-                                pool_expensive: s.signal.pool_expensive.to_hex(),
-                                gate_outcome: s.gate_outcome,
-                                estimate: s.estimate,
-                                order: s.order,
-                            });
-                        }
-                        (true, None, mapped)
-                    }
-                    LogOutcome::NotApplied { reason } => {
-                        (false, Some(reason.to_string()), Vec::new())
-                    }
-                    LogOutcome::FeeAdjustment => (true, None, Vec::new()),
-                    LogOutcome::Liquidity => (true, None, Vec::new()),
-                };
-
-                let applied_jobs = pl.take_applied_jobs();
-                let dec = DecisionLogJson {
-                    block: blk,
-                    log_index: idx,
-                    recv_ns: log.recv_ns,
-                    applied,
-                    skip_reason,
-                    signals: signals_out,
-                    applied_jobs,
-                };
-                let line = serde_json::to_string(&dec)?;
-                decisions_writer.write_all(line.as_bytes())?;
-                decisions_writer.write_all(b"\n")?;
-            }
+            let dequeued_ns = rh_hotpath::clock::mono_ns();
+            handle_node_log(
+                &mut pl,
+                &mut corpus_writer,
+                &mut decisions_writer,
+                &mut instr,
+                &mut lat,
+                &log,
+                dequeued_ns,
+            )?;
         }
     }
 
-    orders_timing_writer.flush()?;
+    instr.flush()?;
     decisions_writer.flush()?;
     let total_logs = corpus_writer.finish()?;
-
-    // Finish tape recorder and collect part sizes
-    let (tape_recs, tape_parts_list) = Arc::try_unwrap(rotating_recorder)
-        .map_err(|_| anyhow::anyhow!("RotatingTapeRecorder still has multiple owners"))?
-        .finish()?;
-
+    let (tape_records_written, tape_parts) = tape_recorder.finish_with_parts()?;
     let rpc_metrics = worker_pool.shutdown();
 
     // Hot thread RPC count must be 0 in live mode
@@ -1254,19 +857,6 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         hot_thread_rpc_count, 0,
         "CRITICAL: Hot thread issued {} RPC calls in live mode! Expected 0.",
         hot_thread_rpc_count
-    );
-
-    // Item 3: sync local2_orders_emitted from scheduler_stats
-    orders_emitted_count = pl.scheduler_stats.local2_orders_emitted;
-
-    // Item 3: report discrepancy (never hide it)
-    let order_discrepancy = decisions_jsonl_order_count as i64 - orders_emitted_count as i64;
-    println!(
-        "[rh-engine shadow] Order accounting: decisions.jsonl order signals={}, local2_orders_emitted={}, diff={} ({})",
-        decisions_jsonl_order_count,
-        orders_emitted_count,
-        order_discrepancy,
-        if order_discrepancy == 0 { "MATCH" } else { "MISMATCH — see metrics.json order_accounting" }
     );
 
     // Build metrics.json
@@ -1297,133 +887,57 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         json!(null)
     };
 
-    // Item 5: tape size report
-    let tape_size_info: Vec<serde_json::Value> = tape_parts_list
-        .iter()
-        .map(|p| {
-            let size_bytes = std::fs::metadata(p)
-                .map(|m| m.len())
-                .unwrap_or(0);
-            json!({
-                "path": p.display().to_string(),
-                "size_bytes": size_bytes,
-                "size_mb": size_bytes as f64 / (1024.0 * 1024.0),
-            })
-        })
-        .collect();
-
-    let total_tape_bytes: u64 = tape_parts_list
-        .iter()
-        .map(|p| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0))
-        .sum();
-
-    // Item 2: top-20 slowest signals
-    top_slow.sort_by(|a, b| b.total_us.cmp(&a.total_us));
-    let top_slow_json: Vec<serde_json::Value> = top_slow
-        .iter()
-        .map(|s| {
-            json!({
-                "block": s.block,
-                "log_index": s.log_index,
-                "pool_cheap": s.pool_cheap,
-                "pool_expensive": s.pool_expensive,
-                "outcome": s.outcome,
-                "recv_to_gate_us": s.total_us,
-                "phase_judge_us": s.phase_judge_us,
-                "phase_window_lookup_us": s.phase_window_us,
-                "phase_prescreen_us": s.phase_prescreen_us,
-                "phase_post_gates_us": s.phase_post_us,
-            })
-        })
-        .collect();
-
-    // Item 1: feed timing summary
-    let feed_timing_json = if args.feed_url.is_some() {
-        let n_feed_to_order = hist_feed_to_order_ms.len();
-        if n_feed_to_order >= 3 {
-            json!({
-                "status": if n_feed_to_order < 30 { "DEGENERATE" } else { "OK" },
-                "n": n_feed_to_order,
-                "feed_frame_to_order_ms": {
-                    "p50": hist_feed_to_order_ms.value_at_quantile(0.50),
-                    "p90": hist_feed_to_order_ms.value_at_quantile(0.90),
-                    "p99": hist_feed_to_order_ms.value_at_quantile(0.99),
-                    "max": hist_feed_to_order_ms.max(),
-                },
-                "node_recv_to_order_ms": {
-                    "p50": hist_node_to_order_ms.value_at_quantile(0.50),
-                    "p90": hist_node_to_order_ms.value_at_quantile(0.90),
-                    "p99": hist_node_to_order_ms.value_at_quantile(0.99),
-                    "max": hist_node_to_order_ms.max(),
-                },
-                "feed_lead_ms": {
-                    "p50": hist_feed_lead_ms.value_at_quantile(0.50),
-                    "p90": hist_feed_lead_ms.value_at_quantile(0.90),
-                    "p99": hist_feed_lead_ms.value_at_quantile(0.99),
-                    "max": hist_feed_lead_ms.max(),
-                },
-            })
-        } else {
-            json!({ "status": "DEGENERATE", "n": n_feed_to_order, "reason": "fewer than 3 orders with feed timing" })
-        }
-    } else {
-        json!({ "status": "NO_FEED_URL", "note": "pass --feed-url to enable feed-triggered timing" })
-    };
-
-    let summary = json!({
-        "duration_s": start_time.elapsed().as_secs_f64(),
+    let duration_s = start_time.elapsed().as_secs_f64();
+    let recount = recount_decisions(&decisions_path);
+    let instr_json = instr.to_json(pl.scheduler_stats.local2_orders_emitted, recount);
+    let disk_json = disk_report(&args.out_dir, &tape_parts, duration_s, args.tape_max_mb);
+    let mut summary = json!({
+        "duration_s": duration_s,
         "total_logs_captured": total_logs,
-        "tape_records_written": tape_recs,
-        "tape_rotation": {
-            "max_mb_per_part": args.tape_max_mb,
-            "parts": tape_size_info,
-            "total_bytes": total_tape_bytes,
-            "total_mb": total_tape_bytes as f64 / (1024.0 * 1024.0),
-        },
+        "tape_records_written": tape_records_written,
         "hot_thread_rpc_count": hot_thread_rpc_count,
         "bootstrap_job_counts": pl.scheduler_stats,
-        // Item 3: order accounting
-        "order_accounting": {
-            "decisions_jsonl_order_signals": decisions_jsonl_order_count,
-            "local2_orders_emitted": orders_emitted_count,
-            "discrepancy": order_discrepancy,
-            "discrepancy_explanation": "decisions.jsonl counts signals with gate_outcome=='order' AND order!=null; local2_orders_emitted counts the pipeline's internal emit gate (both derive from the same event: the moment build_shadow_order returns). Any non-zero discrepancy must be investigated.",
-            "orders_that_would_be_emitted": orders_that_would_be_emitted,
-            "orders_suppressed_by_dedup": decisions_jsonl_order_count.saturating_sub(orders_that_would_be_emitted),
-        },
-        // Item 2: gate breakdown histograms
-        "gate_breakdown_us": {
-            "judge_and_pre_gates": summarize_distribution(&hist_phase_judge_us),
-            "window_lookup_local_state": summarize_distribution(&hist_phase_window_us),
-            "local_prescreen_estimate": summarize_distribution(&hist_phase_prescreen_us),
-            "post_gates_and_order_build": summarize_distribution(&hist_phase_post_us),
-            "top_20_slowest_signals": top_slow_json,
-        },
-        // Item 1: feed-triggered timing
-        "feed_timing": feed_timing_json,
         "T_int_distributions": {
-            "recv_to_parsed_us": summarize_distribution(&hist_recv_to_parsed),
-            "parsed_to_pipeline_done_us": summarize_distribution(&hist_parsed_to_pipeline),
-            "recv_to_gate_decision_us": summarize_distribution(&hist_recv_to_gate),
-            "recv_to_order_built_us": summarize_distribution(&hist_recv_to_order),
+            "recv_to_parsed_us": summarize_distribution(&lat.recv_to_parsed),
+            "parsed_to_pipeline_done_us": summarize_distribution(&lat.parsed_to_pipeline),
+            "recv_to_gate_decision_us": summarize_distribution(&lat.recv_to_gate),
+            "recv_to_order_built_us": summarize_distribution(&lat.recv_to_order),
         },
         "rpc": rpc_json,
+        "disk": disk_json,
+        "feed_counters": {
+            "feed_frames": counters.feed_frames.load(Ordering::Relaxed),
+            "feed_msgs": counters.feed_msgs.load(Ordering::Relaxed),
+            "feed_decode_errors": counters.feed_decode_errors.load(Ordering::Relaxed),
+            "parse_errors_feed": counters.parse_errors_feed.load(Ordering::Relaxed),
+            "reconnects_feed": counters.reconnects_feed.load(Ordering::Relaxed),
+            "dropped": counters.dropped.load(Ordering::Relaxed),
+        },
     });
+    if let (Some(dst), Some(src)) = (summary.as_object_mut(), instr_json.as_object()) {
+        for (k, v) in src {
+            dst.insert(k.clone(), v.clone());
+        }
+    }
 
     serde_json::to_writer_pretty(&mut metrics_file, &summary)?;
     metrics_file.write_all(b"\n")?;
     println!("[rh-engine shadow] Metrics written to {}", metrics_path.display());
     println!(
         "[rh-engine shadow] Completed: logs={}, tape_records={}, hot_rpc={}, tape_parts={}",
-        total_logs, tape_recs, hot_thread_rpc_count, tape_parts_list.len()
+        total_logs,
+        tape_records_written,
+        hot_thread_rpc_count,
+        tape_parts.len()
     );
     println!(
-        "[rh-engine shadow] orders_timing.jsonl written to {}",
+        "[rh-engine shadow] orders_timing.jsonl: {}",
         orders_timing_path.display()
     );
 
     Ok(())
 }
+
 fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
     let cfg = rh_replay::config::Config {
         corpus: args.corpus,

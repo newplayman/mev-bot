@@ -2,6 +2,8 @@ pub mod converter;
 pub mod corpus_writer;
 pub mod live_rpc;
 pub mod recording_rpc;
+pub mod shadow_instr;
+pub mod timing;
 pub mod worker_pool;
 
 pub use converter::{node_full_log_to_raw_log, node_full_log_to_raw_log_with_wall};

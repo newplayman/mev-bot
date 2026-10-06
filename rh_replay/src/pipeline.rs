@@ -307,6 +307,9 @@ pub struct Pipeline<'w> {
     pub now_ns: u64,
     pub now_wall: f64,
     pub feed_head: Option<u64>,
+    /// Instrumentation only (never read by decision code): ns spent in the
+    /// `pump_bootstrap_results` call at the start of the last `handle_log`.
+    pub last_pump_ns: u64,
     pub log_clock: Option<u64>,
 
     // scheduler
@@ -418,6 +421,7 @@ impl<'w> Pipeline<'w> {
             now_ns: 0,
             now_wall: 1_700_000_000.0,
             feed_head: None,
+            last_pump_ns: 0,
             log_clock: None,
             rng: PyRandom::new(JITTER_SEED),
             key_to_pid,
@@ -1227,7 +1231,10 @@ impl<'w> Pipeline<'w> {
         self.feed_head = Some(blk);
         self.log_clock = Some(blk);
 
+        // Instrumentation only: time spent applying worker results at the start of a log.
+        let t_pump0 = rh_hotpath::clock::mono_ns();
         self.pump_bootstrap_results();
+        self.last_pump_ns = rh_hotpath::clock::mono_ns().saturating_sub(t_pump0);
 
         if self.try_apply_fee_adjustment_event(dl) {
             return LogOutcome::FeeAdjustment;
@@ -1607,12 +1614,9 @@ impl<'w> Pipeline<'w> {
             .current_feed_head()
             .map(|h| h.saturating_sub(sig.block_number));
         if lag.is_some_and(|l| l > self.cfg.max_quote_lag_blocks) {
-            return Some(ReplaySignal::new(
-                sig,
-                "stale_lag".to_string(),
-                None,
-                None,
-            ));
+            let mut rs = ReplaySignal::new(sig, "stale_lag".to_string(), None, None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            return Some(rs);
         }
         // per-second rate limit (audit clock = monotonic seconds)
         let now_s = self.now_mono() as i64;
@@ -1626,12 +1630,10 @@ impl<'w> Pipeline<'w> {
                 .no_estimate_by_reason
                 .entry("SKIPPED_BUDGET_OR_RATE_LIMIT".to_string())
                 .or_insert(0) += 1;
-            return Some(ReplaySignal::new(
-                sig,
-                "SKIPPED_BUDGET_OR_RATE_LIMIT".to_string(),
-                None,
-                None,
-            ));
+            let mut rs =
+                ReplaySignal::new(sig, "SKIPPED_BUDGET_OR_RATE_LIMIT".to_string(), None, None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            return Some(rs);
         }
         self.audit_bucket_count += 1;
 
@@ -1674,10 +1676,7 @@ impl<'w> Pipeline<'w> {
         // Timing phase 2: after window/LocalStateStore lookup
         let t_after_window_lookup = rh_hotpath::clock::mono_ns();
 
-        // Compute whether this would be suppressed as a duplicate (Item 3 + Item 2 would_be_dedup)
-        let would_be_dedup = self.local2_last_quoted.get(&dk) == Some(&fp);
-
-        if would_be_dedup {
+        if self.local2_last_quoted.get(&dk) == Some(&fp) {
             *self
                 .scheduler_stats
                 .no_estimate_by_reason
@@ -1976,7 +1975,6 @@ impl<'w> Pipeline<'w> {
         rs.t_after_window_lookup = Some(t_after_window_lookup);
         rs.t_after_prescreen = Some(t_after_prescreen);
         rs.t_after_post_gates = Some(t_after_post_gates);
-        rs.would_be_dedup = false; // this order passed dedup, will be emitted
         Some(rs)
     }
 

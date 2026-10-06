@@ -377,9 +377,6 @@ pub struct ReplaySignal {
     pub t_after_prescreen: Option<u64>,
     #[serde(skip)]
     pub t_after_post_gates: Option<u64>,
-    /// Whether this order would be suppressed as a duplicate (same pair/block/quote fingerprint)
-    #[serde(skip)]
-    pub would_be_dedup: bool,
 }
 
 impl ReplaySignal {
@@ -402,7 +399,6 @@ impl ReplaySignal {
             t_after_window_lookup: None,
             t_after_prescreen: None,
             t_after_post_gates: None,
-            would_be_dedup: false,
         }
     }
 }
