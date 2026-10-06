@@ -18,7 +18,7 @@ use crate::compare::{
     V4_MODIFY_LIQUIDITY_TOPIC,
 };
 use crate::clock::PipelineClock;
-use crate::config::Config;
+use crate::config::{Config, OrdersPerLog};
 use crate::pyrandom::PyRandom;
 use crate::replay::{
     build_shadow_order, to_quote_meta, OrderBuildInputs,
@@ -26,12 +26,13 @@ use crate::replay::{
 };
 use crate::rpc::{RpcClient, RpcError};
 use crate::types::{
-    format_address, serialize_estimate_result, DecodedLog, MarketRefs, PairPersistenceTable,
-    PoolId, PoolMeta, RuntimeWatchlist, TaxCache, USDC_ADDRESS, USDG_ADDRESS, WETH_ADDRESS,
+    format_address, serialize_estimate_result, serialize_estimate_result_suppressed,
+    DecodedLog, MarketRefs, PairPersistenceTable, PoolId, PoolMeta, RuntimeWatchlist,
+    TaxCache, USDC_ADDRESS, USDG_ADDRESS, WETH_ADDRESS,
 };
 use crate::window::{canonical_pool_key, BootstrapMode, LocalStateStore, LocalWindow};
 use rh_core::amm_state::{PoolState, PoolStateStore};
-use rh_core::detect::{judge_pair, MAX_EXCESS_BPS_DEFAULT};
+use rh_core::detect::{judge_pair, MispriceSignal, MAX_EXCESS_BPS_DEFAULT};
 use rh_core::types::LogRef;
 use rh_core::V2FeeTable;
 use rh_quote::types::FlashloanCaps;
@@ -356,6 +357,14 @@ pub struct SchedulerStats {
     pub no_estimate_by_reason: HashMap<String, u64>,
     pub local2_below_min_net_profit: u64,
     pub local2_orders_emitted: u64,
+    /// best1 only: order-eligible signals that lost to the per-log winner (decision record
+    /// `order_suppressed_best1`, no order built). Always 0 in `all` mode.
+    #[serde(default)]
+    pub orders_suppressed_best1: u64,
+    /// best1 only: largest number of order-eligible candidates seen in one log
+    /// (1 = no burst; 0 = no log had a candidate). Always 0 in `all` mode.
+    #[serde(default)]
+    pub best1_max_candidates_per_log: u64,
 }
 
 pub struct Pipeline<'w> {
@@ -426,6 +435,79 @@ pub struct Pipeline<'w> {
     pub startup_mono_ns: Option<u64>,
     pub applied_since_last_log: Vec<AppliedJob>,
     pub next_job_id: u64,
+}
+
+/// Context required to finalize and build a shadow order for a candidate signal.
+pub struct OrderCandidateInputs {
+    pub sig: MispriceSignal,
+    pub res: rh_quote::types::LocalPrescreenResult,
+    pub quote: rh_quote::types::QuoteResult,
+    pub cached_tax: rh_quote::types::CachedTaxStatus,
+    pub eff_hurdle: f64,
+    pub eff_excess: f64,
+    pub snap_c: PoolState,
+    pub snap_e: PoolState,
+    pub st_c_block: u64,
+    pub st_e_block: u64,
+    pub fee_bps_cheap_int: u32,
+    pub fee_bps_expensive_int: u32,
+    pub warmup: bool,
+    pub dk: (String, String, u64),
+    pub fp: String,
+    pub t_after_judge_gates: u64,
+    pub t_after_window_lookup: u64,
+    pub t_after_prescreen: u64,
+    pub t_after_post_gates: u64,
+}
+
+impl OrderCandidateInputs {
+    #[inline]
+    pub fn expected_net_usd(&self) -> f64 {
+        self.res.best_net_usd.unwrap_or(0.0)
+    }
+
+    #[inline]
+    pub fn direction(&self) -> u8 {
+        self.res.best_dir.unwrap_or(0)
+    }
+
+    /// Deterministic preference rule for top-1 order selection per log:
+    /// Among the signals of ONE log that would produce an order under the old code,
+    /// build ONLY the one with the largest expected_net_usd; ties broken deterministically
+    /// by (expected_net desc, pool_cheap asc, pool_expensive asc, direction asc).
+    pub fn is_preferred(&self, other: &Self) -> bool {
+        // 1. expected_net desc
+        match other.expected_net_usd().total_cmp(&self.expected_net_usd()) {
+            std::cmp::Ordering::Less => return true,
+            std::cmp::Ordering::Greater => return false,
+            std::cmp::Ordering::Equal => {}
+        }
+        // 2. pool_cheap asc
+        let cheap_self = self.sig.pool_cheap.to_hex();
+        let cheap_other = other.sig.pool_cheap.to_hex();
+        match cheap_self.cmp(&cheap_other) {
+            std::cmp::Ordering::Less => return true,
+            std::cmp::Ordering::Greater => return false,
+            std::cmp::Ordering::Equal => {}
+        }
+        // 3. pool_expensive asc
+        let exp_self = self.sig.pool_expensive.to_hex();
+        let exp_other = other.sig.pool_expensive.to_hex();
+        match exp_self.cmp(&exp_other) {
+            std::cmp::Ordering::Less => return true,
+            std::cmp::Ordering::Greater => return false,
+            std::cmp::Ordering::Equal => {}
+        }
+        // 4. direction asc
+        matches!(self.direction().cmp(&other.direction()), std::cmp::Ordering::Less)
+    }
+}
+
+/// Outcome of attempting to evaluate a signal candidate.
+#[allow(clippy::large_enum_variant)]
+pub enum SignalOutcome {
+    Evaluated(ReplaySignal),
+    Candidate(Box<OrderCandidateInputs>),
 }
 
 impl<'w> Pipeline<'w> {
@@ -1422,15 +1504,97 @@ impl<'w> Pipeline<'w> {
         let mut signals: Vec<ReplaySignal> = Vec::new();
         if let Some(pair) = updated_pair {
             if let Some(others) = self.wl.pair_to_pools.get(&pair) {
-                for other in others.iter() {
-                    if *other == pool {
-                        continue;
+                match self.cfg.orders_per_log {
+                    OrdersPerLog::All => {
+                        for other in others.iter() {
+                            if *other == pool {
+                                continue;
+                            }
+                            if !self.store.states.contains_key(other) {
+                                continue;
+                            }
+                            if let Some(sig) = self.try_signal(&pool, other, dl) {
+                                signals.push(sig);
+                            }
+                        }
                     }
-                    if !self.store.states.contains_key(other) {
-                        continue;
-                    }
-                    if let Some(sig) = self.try_signal(&pool, other, dl) {
-                        signals.push(sig);
+                    OrdersPerLog::Best1 => {
+                        let mut outcomes: Vec<SignalOutcome> = Vec::new();
+                        let mut cand_indices: Vec<usize> = Vec::new();
+
+                        for other in others.iter() {
+                            if *other == pool {
+                                continue;
+                            }
+                            if !self.store.states.contains_key(other) {
+                                continue;
+                            }
+                            if let Some(res) = self.try_signal_candidate(&pool, other, dl) {
+                                match res {
+                                    SignalOutcome::Evaluated(sig) => {
+                                        outcomes.push(SignalOutcome::Evaluated(sig));
+                                    }
+                                    SignalOutcome::Candidate(cand) => {
+                                        let out_idx = outcomes.len();
+                                        outcomes.push(SignalOutcome::Candidate(cand));
+                                        cand_indices.push(out_idx);
+                                    }
+                                }
+                            }
+                        }
+
+                        let n_cand = cand_indices.len() as u64;
+                        if n_cand > self.scheduler_stats.best1_max_candidates_per_log {
+                            self.scheduler_stats.best1_max_candidates_per_log = n_cand;
+                        }
+                        if n_cand > 1 {
+                            self.scheduler_stats.orders_suppressed_best1 += n_cand - 1;
+                        }
+                        if cand_indices.is_empty() {
+                            for out in outcomes {
+                                if let SignalOutcome::Evaluated(s) = out {
+                                    signals.push(s);
+                                }
+                            }
+                        } else if cand_indices.len() == 1 {
+                            let single_idx = cand_indices[0];
+                            for (i, out) in outcomes.into_iter().enumerate() {
+                                match out {
+                                    SignalOutcome::Evaluated(s) => signals.push(s),
+                                    SignalOutcome::Candidate(c) => {
+                                        debug_assert_eq!(i, single_idx);
+                                        signals.push(self.build_candidate_order(*c, blk, idx));
+                                    }
+                                }
+                            }
+                        } else {
+                            // Multiple candidates: pick the single best candidate deterministically
+                            let mut best_cand_pos = 0; // index into cand_indices
+                            for (pos, &idx_in_outcomes) in cand_indices.iter().enumerate().skip(1) {
+                                if let SignalOutcome::Candidate(cand) = &outcomes[idx_in_outcomes] {
+                                    let best_idx_in_outcomes = cand_indices[best_cand_pos];
+                                    if let SignalOutcome::Candidate(best_cand) = &outcomes[best_idx_in_outcomes] {
+                                        if cand.is_preferred(best_cand) {
+                                            best_cand_pos = pos;
+                                        }
+                                    }
+                                }
+                            }
+                            let winner_outcome_idx = cand_indices[best_cand_pos];
+
+                            for (i, out) in outcomes.into_iter().enumerate() {
+                                match out {
+                                    SignalOutcome::Evaluated(s) => signals.push(s),
+                                    SignalOutcome::Candidate(c) => {
+                                        if i == winner_outcome_idx {
+                                            signals.push(self.build_candidate_order(*c, blk, idx));
+                                        } else {
+                                            signals.push(self.build_suppressed_candidate_signal(*c));
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1530,16 +1694,122 @@ impl<'w> Pipeline<'w> {
 
     // ------------------------------------------------------------ try_signal
 
+    fn build_candidate_order(
+        &mut self,
+        cand: OrderCandidateInputs,
+        blk: u64,
+        idx: u64,
+    ) -> ReplaySignal {
+        let meta_c = &self.wl.pool_meta[&cand.sig.pool_cheap];
+        let meta_e = &self.wl.pool_meta[&cand.sig.pool_expensive];
+        let shadow_order = build_shadow_order(
+            &cand.sig,
+            meta_c,
+            meta_e,
+            &cand.res,
+            &cand.quote,
+            &self.market,
+            &cand.cached_tax,
+            self.now_wall,
+            blk,
+            idx,
+            cand.eff_hurdle,
+            cand.eff_excess,
+            &self.lss,
+            &cand.snap_c,
+            &cand.snap_e,
+            self.wl,
+            &self.v2_fee_table,
+            OrderBuildInputs {
+                state_block_cheap: cand.st_c_block,
+                state_block_expensive: cand.st_e_block,
+                fee_bps_cheap_int: cand.fee_bps_cheap_int,
+                fee_bps_expensive_int: cand.fee_bps_expensive_int,
+                warmup: cand.warmup,
+            },
+        );
+        let est_val = serialize_estimate_result(Some(&cand.res), Some(&shadow_order));
+        let order_val = shadow_order.to_json_value();
+
+        let t_after_post_gates = rh_hotpath::clock::mono_ns();
+
+        self.local2_last_quoted.insert(cand.dk, cand.fp);
+        if self.local2_last_quoted.len() > 4096 {
+            let cutoff = cand.sig.block_number.saturating_sub(8);
+            self.local2_last_quoted.retain(|k, _| k.2 >= cutoff);
+        }
+        self.scheduler_stats.local2_orders_emitted += 1;
+
+        let mut rs = ReplaySignal::new(cand.sig, "order".to_string(), Some(est_val), Some(order_val));
+        rs.t_after_judge_gates = Some(cand.t_after_judge_gates);
+        rs.t_after_window_lookup = Some(cand.t_after_window_lookup);
+        rs.t_after_prescreen = Some(cand.t_after_prescreen);
+        rs.t_after_post_gates = Some(t_after_post_gates);
+        rs
+    }
+
+    /// Builds the decision record for a best1 NON-winner. No order is built.
+    ///
+    /// Dedup-state semantics (`local2_last_quoted`), DEFINED here and pinned by
+    /// `test_best1_suppressed_signal_marks_dedup_like_all_mode`:
+    /// a suppressed signal MARKS its (pair, block) -> state-fingerprint entry exactly like an
+    /// emitted order does. Reason: the signal was fully evaluated against precisely this
+    /// state; a later log in the same block that leaves both pools' state unchanged would
+    /// re-derive the identical estimate. In `all` mode that repeat is answered with
+    /// `DEDUP_UNCHANGED_STATE`, so best1 answers it the same way. Consequence: for every
+    /// later signal, best1's dedup decision equals what `all` mode would decide, and the
+    /// winner's own entry is written by `build_candidate_order` as before. If suppressed
+    /// signals did NOT mark, a repeat log would re-evaluate them, pick a new winner among
+    /// them and emit a second order on state the engine already evaluated.
+    fn build_suppressed_candidate_signal(
+        &mut self,
+        cand: OrderCandidateInputs,
+    ) -> ReplaySignal {
+        let est_val = serialize_estimate_result_suppressed(Some(&cand.res), cand.eff_excess);
+
+        self.local2_last_quoted.insert(cand.dk, cand.fp);
+        if self.local2_last_quoted.len() > 4096 {
+            let cutoff = cand.sig.block_number.saturating_sub(8);
+            self.local2_last_quoted.retain(|k, _| k.2 >= cutoff);
+        }
+
+        let mut rs = ReplaySignal::new(
+            cand.sig,
+            "order_suppressed_best1".to_string(),
+            Some(est_val),
+            None,
+        );
+        rs.t_after_judge_gates = Some(cand.t_after_judge_gates);
+        rs.t_after_window_lookup = Some(cand.t_after_window_lookup);
+        rs.t_after_prescreen = Some(cand.t_after_prescreen);
+        rs.t_after_post_gates = Some(cand.t_after_post_gates);
+        rs
+    }
+
     /// Python `_try_signal` (+ the microbatch immediate flush and `_execute_local2_estimate_and_order`).
-    fn try_signal(
+    pub fn try_signal(
         &mut self,
         pool_a: &PoolId,
         pool_b: &PoolId,
         dl: &DecodedLog,
     ) -> Option<ReplaySignal> {
-        let wl = self.wl;
         let blk = dl.block;
         let idx = dl.log_index;
+        match self.try_signal_candidate(pool_a, pool_b, dl)? {
+            SignalOutcome::Evaluated(sig) => Some(sig),
+            SignalOutcome::Candidate(cand) => Some(self.build_candidate_order(*cand, blk, idx)),
+        }
+    }
+
+    fn try_signal_candidate(
+        &mut self,
+        pool_a: &PoolId,
+        pool_b: &PoolId,
+        dl: &DecodedLog,
+    ) -> Option<SignalOutcome> {
+        let wl = self.wl;
+        let blk = dl.block;
+        let _idx = dl.log_index;
         let prop_a = &wl.pool_props[pool_a];
         let prop_b = &wl.pool_props[pool_b];
         let meta_a = &wl.pool_meta[pool_a];
@@ -1668,12 +1938,12 @@ impl<'w> Pipeline<'w> {
         let has_v4h = (meta_c.is_v4 && meta_c.hooks.is_some())
             || (meta_e.is_v4 && meta_e.hooks.is_some());
         if self.cfg.skip_hooked_signals && has_v4h {
-            return Some(ReplaySignal::new(
+            return Some(SignalOutcome::Evaluated(ReplaySignal::new(
                 sig,
                 "signals_skipped_hooked".to_string(),
                 None,
                 None,
-            ));
+            )));
         }
         self.stats.signals_detected += 1;
 
@@ -1701,7 +1971,7 @@ impl<'w> Pipeline<'w> {
         if !has_priceable {
             let mut rs = ReplaySignal::new(sig, "signals_skipped_unpriced".to_string(), None, None);
             rs.t_after_judge_gates = Some(t_after_judge_gates);
-            return Some(rs);
+            return Some(SignalOutcome::Evaluated(rs));
         }
 
         // pair persistence
@@ -1716,7 +1986,7 @@ impl<'w> Pipeline<'w> {
         ) {
             let mut rs = ReplaySignal::new(sig, drop_reason.to_string(), None, None);
             rs.t_after_judge_gates = Some(t_after_judge_gates);
-            return Some(rs);
+            return Some(SignalOutcome::Evaluated(rs));
         }
 
         // fee ints resolved once (Python `fee_bps_for` -> `int(fee_res.fee_bps)`)
@@ -1734,7 +2004,7 @@ impl<'w> Pipeline<'w> {
         if lag.is_some_and(|l| l > self.cfg.max_quote_lag_blocks) {
             let mut rs = ReplaySignal::new(sig, "stale_lag".to_string(), None, None);
             rs.t_after_judge_gates = Some(t_after_judge_gates);
-            return Some(rs);
+            return Some(SignalOutcome::Evaluated(rs));
         }
         // per-second rate limit (audit clock = monotonic seconds)
         let now_s = self.now_mono() as i64;
@@ -1751,7 +2021,7 @@ impl<'w> Pipeline<'w> {
             let mut rs =
                 ReplaySignal::new(sig, "SKIPPED_BUDGET_OR_RATE_LIMIT".to_string(), None, None);
             rs.t_after_judge_gates = Some(t_after_judge_gates);
-            return Some(rs);
+            return Some(SignalOutcome::Evaluated(rs));
         }
         self.audit_bucket_count += 1;
 
@@ -1803,7 +2073,7 @@ impl<'w> Pipeline<'w> {
             let mut rs = ReplaySignal::new(sig, "DEDUP_UNCHANGED_STATE".to_string(), None, None);
             rs.t_after_judge_gates = Some(t_after_judge_gates);
             rs.t_after_window_lookup = Some(t_after_window_lookup);
-            return Some(rs);
+            return Some(SignalOutcome::Evaluated(rs));
         }
 
         // on-chain-fee trust re-check inside the estimate path
@@ -1830,12 +2100,12 @@ impl<'w> Pipeline<'w> {
                     .or_insert(0) += 1;
                 self.request_window_async(&sig.pool_cheap, Some(sig.block_number), false);
                 self.request_window_async(&sig.pool_expensive, Some(sig.block_number), false);
-                return Some(ReplaySignal::new(
+                return Some(SignalOutcome::Evaluated(ReplaySignal::new(
                     sig,
                     "V3_ONCHAIN_FEE_READ_FAILED".to_string(),
                     None,
                     None,
-                ));
+                )));
             }
             let max_age_ns = (V3_ONCHAIN_FEE_MAX_AGE_S * 1e9) as i128;
             let stale = match last_conf {
@@ -1855,12 +2125,12 @@ impl<'w> Pipeline<'w> {
                     Some(sig.block_number),
                     !side_is_cheap,
                 );
-                return Some(ReplaySignal::new(
+                return Some(SignalOutcome::Evaluated(ReplaySignal::new(
                     sig,
                     "V3_ONCHAIN_FEE_STALE".to_string(),
                     None,
                     None,
-                ));
+                )));
             }
         }
 
@@ -1939,7 +2209,7 @@ impl<'w> Pipeline<'w> {
             rs.t_after_judge_gates = Some(t_after_judge_gates);
             rs.t_after_window_lookup = Some(t_after_window_lookup);
             rs.t_after_prescreen = Some(t_after_prescreen);
-            return Some(rs);
+            return Some(SignalOutcome::Evaluated(rs));
         }
 
         // trust checks (post-estimate windows)
@@ -1966,7 +2236,7 @@ impl<'w> Pipeline<'w> {
                     rs.t_after_judge_gates = Some(t_after_judge_gates);
                     rs.t_after_window_lookup = Some(t_after_window_lookup);
                     rs.t_after_prescreen = Some(t_after_prescreen);
-                    return Some(rs);
+                    return Some(SignalOutcome::Evaluated(rs));
                 }
             }
         }
@@ -1982,7 +2252,7 @@ impl<'w> Pipeline<'w> {
             rs.t_after_judge_gates = Some(t_after_judge_gates);
             rs.t_after_window_lookup = Some(t_after_window_lookup);
             rs.t_after_prescreen = Some(t_after_prescreen);
-            return Some(rs);
+            return Some(SignalOutcome::Evaluated(rs));
         }
         let net_usd = match res.best_net_usd {
             Some(v) if v.is_finite() => v,
@@ -1992,7 +2262,7 @@ impl<'w> Pipeline<'w> {
                 rs.t_after_judge_gates = Some(t_after_judge_gates);
                 rs.t_after_window_lookup = Some(t_after_window_lookup);
                 rs.t_after_prescreen = Some(t_after_prescreen);
-                return Some(rs);
+                return Some(SignalOutcome::Evaluated(rs));
             }
         };
         if net_usd < self.cfg.min_net_profit_usd {
@@ -2002,10 +2272,10 @@ impl<'w> Pipeline<'w> {
             rs.t_after_judge_gates = Some(t_after_judge_gates);
             rs.t_after_window_lookup = Some(t_after_window_lookup);
             rs.t_after_prescreen = Some(t_after_prescreen);
-            return Some(rs);
+            return Some(SignalOutcome::Evaluated(rs));
         }
 
-        let quote = res.best_quote.as_ref()?;
+        let quote = res.best_quote.clone()?;
         // fee ints: on-chain venue pools use int(onchain_fee_pips / 100.0) (Python rec_extra override)
         if self.is_v3_onchain_fee_pool(&sig.pool_cheap) {
             if let Some(p) = self
@@ -2043,57 +2313,34 @@ impl<'w> Pipeline<'w> {
             rs.t_after_window_lookup = Some(t_after_window_lookup);
             rs.t_after_prescreen = Some(t_after_prescreen);
             rs.t_after_post_gates = Some(rh_hotpath::clock::mono_ns());
-            return Some(rs);
+            return Some(SignalOutcome::Evaluated(rs));
         }
 
-        let shadow_order = build_shadow_order(
-            &sig,
-            meta_c,
-            meta_e,
-            &res,
+        // Timing phase 4: after post-gates
+        let t_after_post_gates = rh_hotpath::clock::mono_ns();
+        let sig_blk = sig.block_number;
+
+        Some(SignalOutcome::Candidate(Box::new(OrderCandidateInputs {
+            sig,
+            res,
             quote,
-            &self.market,
-            &cached_tax,
-            self.now_wall,
-            blk,
-            idx,
+            cached_tax,
             eff_hurdle,
             eff_excess,
-            &self.lss,
-            &snap_c,
-            &snap_e,
-            wl,
-            &self.v2_fee_table,
-            OrderBuildInputs {
-                state_block_cheap: st_c.as_ref().map(|s| s.block_number).unwrap_or(sig.block_number),
-                state_block_expensive: st_e
-                    .as_ref()
-                    .map(|s| s.block_number)
-                    .unwrap_or(sig.block_number),
-                fee_bps_cheap_int,
-                fee_bps_expensive_int,
-                warmup,
-            },
-        );
-        let est_val = serialize_estimate_result(Some(&res), Some(&shadow_order));
-        let order_val = shadow_order.to_json_value();
-
-        // Timing phase 4: after post-gates and order build
-        let t_after_post_gates = rh_hotpath::clock::mono_ns();
-
-        self.local2_last_quoted.insert(dk, fp);
-        if self.local2_last_quoted.len() > 4096 {
-            let cutoff = sig.block_number.saturating_sub(8);
-            self.local2_last_quoted.retain(|k, _| k.2 >= cutoff);
-        }
-        self.scheduler_stats.local2_orders_emitted += 1;
-
-        let mut rs = ReplaySignal::new(sig, "order".to_string(), Some(est_val), Some(order_val));
-        rs.t_after_judge_gates = Some(t_after_judge_gates);
-        rs.t_after_window_lookup = Some(t_after_window_lookup);
-        rs.t_after_prescreen = Some(t_after_prescreen);
-        rs.t_after_post_gates = Some(t_after_post_gates);
-        Some(rs)
+            snap_c,
+            snap_e,
+            st_c_block: st_c.as_ref().map(|s| s.block_number).unwrap_or(sig_blk),
+            st_e_block: st_e.as_ref().map(|s| s.block_number).unwrap_or(sig_blk),
+            fee_bps_cheap_int,
+            fee_bps_expensive_int,
+            warmup,
+            dk,
+            fp,
+            t_after_judge_gates,
+            t_after_window_lookup,
+            t_after_prescreen,
+            t_after_post_gates,
+        })))
     }
 
     /// Python `_force_window_refresh`.

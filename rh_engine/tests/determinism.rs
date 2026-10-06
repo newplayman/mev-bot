@@ -301,6 +301,9 @@ fn test_synthetic_shadow_determinism_offline() {
         stop_after_log: None,
         dump_state_at_log: None,
         max_tape_fallback_rate: 0.0,
+        orders_per_log: rh_replay::config::OrdersPerLog::All,
+        check_subset_all: None,
+        check_subset_best1: None,
     };
 
     let mut pl = Pipeline::new(
@@ -445,6 +448,9 @@ fn test_synthetic_shadow_determinism_offline() {
         stop_after_log: None,
         dump_state_at_log: None,
         max_tape_fallback_rate: 0.0,
+        orders_per_log: rh_replay::config::OrdersPerLog::All,
+        check_subset_all: None,
+        check_subset_best1: None,
     };
 
     let sockets_before = rh_engine::live_rpc::total_sockets_opened();

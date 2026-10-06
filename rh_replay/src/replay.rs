@@ -84,6 +84,18 @@ fn resolve_initial_fee_source(meta: &PoolMeta, v2_fee_table: &V2FeeTable) -> Str
     }
 }
 
+thread_local! {
+    /// Test/diagnostic hook: number of `build_shadow_order` calls made on this thread.
+    /// Thread-local so parallel tests do not see each other's calls; one `Cell` increment
+    /// per built order (negligible next to the order build itself).
+    static BUILD_SHADOW_ORDER_CALLS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Number of `build_shadow_order` calls made so far on the current thread (monotonic).
+pub fn build_shadow_order_calls() -> u64 {
+    BUILD_SHADOW_ORDER_CALLS.with(|c| c.get())
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn build_shadow_order(
     sig: &MispriceSignal,
@@ -105,6 +117,7 @@ pub fn build_shadow_order(
     v2_fee_table: &V2FeeTable,
     inputs: OrderBuildInputs,
 ) -> ShadowOrder {
+    BUILD_SHADOW_ORDER_CALLS.with(|c| c.set(c.get() + 1));
     let cheap_key = canonical_pool_key(&sig.pool_cheap.to_hex());
     let exp_key = canonical_pool_key(&sig.pool_expensive.to_hex());
 

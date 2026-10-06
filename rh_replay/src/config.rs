@@ -90,6 +90,28 @@ pub struct Config {
     /// Maximum allowed tape lookup fallback rate before determinism check fails (default 0.0)
     #[arg(long, default_value_t = 0.0)]
     pub max_tape_fallback_rate: f64,
+    /// Orders built per log: best1 or all (rh-replay default: all)
+    #[arg(long, value_enum, default_value = "all", help = "Orders built per log: best1 or all (rh-replay default: all)")]
+    pub orders_per_log: OrdersPerLog,
+
+    #[arg(long, help = "Path to all-mode decisions.jsonl for best1 subset check")]
+    pub check_subset_all: Option<PathBuf>,
+
+    #[arg(long, help = "Path to best1-mode decisions.jsonl for best1 subset check")]
+    pub check_subset_best1: Option<PathBuf>,
+}
+
+/// Order building mode per decoded log:
+/// - `All`: evaluate and emit orders for every valid candidate signal in the log (rh-replay default).
+/// - `Best1`: rank candidates deterministically by expected net profit and emit an order only for top-1 (rh-engine shadow default).
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum OrdersPerLog {
+    #[default]
+    #[value(name = "all")]
+    All,
+    #[value(name = "best1")]
+    Best1,
 }
 
 impl Default for Config {
@@ -122,6 +144,9 @@ impl Default for Config {
             stop_after_log: None,
             dump_state_at_log: None,
             max_tape_fallback_rate: 0.0,
+            orders_per_log: OrdersPerLog::All,
+            check_subset_all: None,
+            check_subset_best1: None,
         }
     }
 }
@@ -130,6 +155,7 @@ impl Default for Config {
 /// and read by `rh-engine check-determinism` to prevent silent config drift between runs.
 ///
 /// Only gate params that affect decisions are included (paths excluded).
+/// A missing field must never silently fall back to default (e.g. `orders_per_log` is mandatory).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct RunConfig {
     pub min_pool_usd_volume: f64,
@@ -144,6 +170,7 @@ pub struct RunConfig {
     pub market_refs_interval: f64,
     pub bootstrap_concurrency: usize,
     pub base_fee_gwei: f64,
+    pub orders_per_log: OrdersPerLog,
 }
 
 impl RunConfig {
@@ -162,6 +189,7 @@ impl RunConfig {
             market_refs_interval: cfg.market_refs_interval,
             bootstrap_concurrency: cfg.bootstrap_concurrency,
             base_fee_gwei: cfg.base_fee_gwei,
+            orders_per_log: cfg.orders_per_log,
         }
     }
 
@@ -173,11 +201,21 @@ impl RunConfig {
         std::fs::write(&path, json)
     }
 
-    /// Read from `<dir>/run_config.json`; returns None if file absent.
-    pub fn read_from_dir(dir: &std::path::Path) -> Option<Self> {
+    /// Read from `<dir>/run_config.json`.
+    /// Returns `Ok(None)` if file is absent, or `Err` if present but malformed / missing required fields.
+    pub fn read_from_dir(dir: &std::path::Path) -> std::io::Result<Option<Self>> {
         let path = dir.join("run_config.json");
-        let bytes = std::fs::read(&path).ok()?;
-        serde_json::from_slice(&bytes).ok()
+        if !path.exists() {
+            return Ok(None);
+        }
+        let bytes = std::fs::read(&path)?;
+        let cfg: Self = serde_json::from_slice(&bytes).map_err(|e| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("Failed to parse {}: {e}", path.display()),
+            )
+        })?;
+        Ok(Some(cfg))
     }
 
     /// Apply values from `recorded` that are not overridden in `cli_cfg`.
@@ -220,7 +258,58 @@ impl RunConfig {
         reconcile!(market_refs_interval);
         reconcile!(bootstrap_concurrency);
         reconcile!(base_fee_gwei);
+        reconcile!(orders_per_log);
 
         mismatches
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+
+    #[test]
+    fn test_replay_cli_default_orders_per_log_is_all() {
+        let args = ["rh-replay", "--watchlist", "w.json", "--corpus", "c.jsonl", "--out", "/tmp/out"];
+        let cfg = Config::try_parse_from(args).expect("must parse minimal replay args");
+        assert_eq!(
+            cfg.orders_per_log,
+            OrdersPerLog::All,
+            "rh-replay CLI default must be OrdersPerLog::All"
+        );
+    }
+
+    #[test]
+    fn test_run_config_missing_orders_per_log_fails_deserialization() {
+        let json_without_orders_per_log = r#"{
+            "min_pool_usd_volume": 1000.0,
+            "max_pair_close_le1_frac": 0.1,
+            "pair_persist_unknown": "allow",
+            "min_pair_persist_p50_blocks": 0.0,
+            "min_net_profit_usd": 0.03,
+            "min_effective_excess_bps": 3.0,
+            "effective_fee_hurdle": "on",
+            "skip_hooked_signals": true,
+            "max_quote_lag_blocks": 2,
+            "market_refs_interval": 60.0,
+            "bootstrap_concurrency": 16,
+            "base_fee_gwei": 0.1
+        }"#;
+
+        let res: Result<RunConfig, _> = serde_json::from_str(json_without_orders_per_log);
+        assert!(
+            res.is_err(),
+            "A missing orders_per_log field must NOT silently succeed or fall back"
+        );
+
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("run_config.json");
+        std::fs::write(&path, json_without_orders_per_log).unwrap();
+        let read_res = RunConfig::read_from_dir(temp.path());
+        assert!(
+            read_res.is_err(),
+            "read_from_dir must return Err when orders_per_log is missing"
+        );
     }
 }

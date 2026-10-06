@@ -192,6 +192,10 @@ pub struct RunArgs {
     #[arg(long, default_value_t = 16)]
     pub bootstrap_concurrency: usize,
 
+    /// Orders built per log: best1 or all (default: best1)
+    #[arg(long, value_enum, default_value = "best1")]
+    pub orders_per_log: rh_replay::config::OrdersPerLog,
+
     #[arg(long)]
     pub eth_price_usd: Option<f64>,
 
@@ -730,6 +734,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         stop_after_log: None,
         dump_state_at_log: None,
         max_tape_fallback_rate: 0.0,
+        orders_per_log: args.orders_per_log,
+        check_subset_all: None,
+        check_subset_best1: None,
         eth_price_usd: args.eth_price_usd,
         base_fee_gwei: args.base_fee_gwei,
         clock: ClockMode::Live,

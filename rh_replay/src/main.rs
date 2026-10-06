@@ -6,6 +6,23 @@ use std::process::exit;
 fn main() {
     let config = Config::parse();
 
+    if let (Some(all_path), Some(b1_path)) = (&config.check_subset_all, &config.check_subset_best1) {
+        match rh_replay::subset_checker::check_best1_subset_decisions_files(all_path, b1_path) {
+            Ok(report) => {
+                report.print_summary();
+                if report.is_success() {
+                    exit(0);
+                } else {
+                    exit(1);
+                }
+            }
+            Err(e) => {
+                eprintln!("Error during subset check: {}", e);
+                exit(1);
+            }
+        }
+    }
+
     match run_replay(&config) {
         Ok(stats) => {
             println!("Replay completed successfully.");

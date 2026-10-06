@@ -1039,3 +1039,17 @@ pub fn serialize_estimate_result(
     serde_json::Value::Object(map)
 }
 
+pub fn serialize_estimate_result_suppressed(
+    res: Option<&rh_quote::types::LocalPrescreenResult>,
+    eff_excess: f64,
+) -> serde_json::Value {
+    let mut val = serialize_estimate_result(res, None);
+    if let serde_json::Value::Object(ref mut map) = val {
+        map.insert(
+            "effective_excess".to_string(),
+            serde_json::json!(format_hex_float(eff_excess)),
+        );
+        map.insert("residual_guard_status".to_string(), serde_json::json!(""));
+    }
+    val
+}
