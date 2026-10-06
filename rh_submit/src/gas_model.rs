@@ -3,6 +3,9 @@
 //! Reconciled bit-exact with live Python reference at commit 8eef5af
 //! (`tools/live/live_runner.py`, `tools/live/live_submitter.py`, `tools/live/receipt_ledger.py`).
 
+pub use rh_ctl::gas_settle::{
+    order_exceeds_gas_cap, settle_order_gas, validate_lease_limits, LeaseLimitError, OrderGasSettlement, SettleError,
+};
 pub use rh_plan::math::{compute_max_fee_per_gas, fast_gas_limit, worst_case_wei};
 
 use serde::{Deserialize, Serialize};

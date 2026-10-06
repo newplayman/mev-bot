@@ -87,3 +87,12 @@ fn gas_limit_est_is_scaled_by_default_multiplier_but_explicit_gas_limit_is_not()
     k["gas_limit"] = json!(700_000u64);
     assert_eq!(SubmitInput::from_json(&k).unwrap().gas_limit, 700_000);
 }
+
+#[test]
+fn gas_model_reexports_the_enforcing_functions() {
+    use rh_submit::gas_model::{order_exceeds_gas_cap, settle_order_gas, validate_lease_limits};
+    use rh_ctl::types::OutcomeResult;
+    assert!(order_exceeds_gas_cap(101, 100));
+    assert!(validate_lease_limits(10_000_000_000_000_001, 1).is_err());
+    assert_eq!(settle_order_gas(&OutcomeResult::NotIncluded, 9, 0).unwrap().refund_wei, 0);
+}

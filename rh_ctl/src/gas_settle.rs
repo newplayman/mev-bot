@@ -1,7 +1,9 @@
 //! Pure gas / spend-cap rules enforced by the Gate and the OutcomeTracker.
 //!
 //! These functions are the single implementation of the rules below; `rh_submit::gas_model`
-//! re-exports them so the Python-parity vectors and the production hot path execute the same code.
+//! re-exports them (`order_exceeds_gas_cap`, `settle_order_gas`, `validate_lease_limits`, the spend
+//! constants). NOTE: `rh_submit::gas_model::{SpendCapTracker, settle_spend, check_spend_cap}` are a
+//! separate Python-parity port that production code does not call; production enforcement is this module.
 //!
 //! Python reference: commit 8eef5af (`git show 8eef5af:<path>`):
 //! - `tools/live/live_submitter.py:118`   `ABSOLUTE_MAX_SPEND_WEI = 10**16  # 0.01 ETH: the config refuses anything larger`
