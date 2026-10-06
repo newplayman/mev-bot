@@ -1131,4 +1131,334 @@ def test_report_strict_r2_specifications():
     assert "DEGENERATE" in report_md
 
 
+# ---------------------------------------------------------------------------
+# 7. Specialized Mutation Killing Tests (F-9 & Section D)
+# ---------------------------------------------------------------------------
+
+def test_kill_mutation_degenerate_boundary_19_20_21_and_p90():
+    from tools.chain_census.report import build_segment_stats, compute_linear_percentile
+
+    # Kills mutation: n <= 20 threshold mutation
+    s19 = [{"duration_blocks": 1, "peak_net_profit_usdg": 10.0} for _ in range(19)]
+    res19 = build_segment_stats(s19)
+    assert res19["is_degenerate"] is True
+    assert res19["status"] == "DEGENERATE"
+
+    s20 = [{"duration_blocks": 1, "peak_net_profit_usdg": 10.0} for _ in range(20)]
+    res20 = build_segment_stats(s20)
+    assert res20["is_degenerate"] is False
+    assert res20["status"] == "VALID"
+
+    s21 = [{"duration_blocks": 1, "peak_net_profit_usdg": 10.0} for _ in range(21)]
+    res21 = build_segment_stats(s21)
+    assert res21["is_degenerate"] is False
+    assert res21["status"] == "VALID"
+
+    # Linear percentile p90 calculation accuracy
+    data = [float(i) for i in range(101)] # 0 to 100
+    p90 = compute_linear_percentile(data, 90)
+    assert p90 == pytest.approx(90.0, abs=1e-5)
+
+
+def test_kill_mutation_collect_pagination_and_resume_done_marker(tmp_path: Path):
+    from tools.chain_census.collect import collect_census_shards, RateLimiter
+
+    # 1. Kills mutation: missing block curr = end + 2
+    rpc = MockRpcClient(responses={
+        "eth_getLogs:0x64-0x77": [], # 100-119
+        "eth_getLogs:0x78-0x8b": [], # 120-139
+        "eth_getLogs:0x8c-0x96": [], # 140-150
+    })
+    collect_census_shards(
+        rpc_client=rpc,
+        from_block=100,
+        to_block=150,
+        out_dir=tmp_path / "shards_contig",
+        batch_blocks=20,
+        shard_blocks=100,
+        verbose=False,
+    )
+    # Check that requested ranges are strictly contiguous without any gap
+    expected_calls = [
+        ("0x64", "0x77"), # 100 to 119
+        ("0x78", "0x8b"), # 120 to 139
+        ("0x8c", "0x96"), # 140 to 150
+    ]
+    actual_calls = []
+    for c in rpc.calls:
+        p = c[1][0]
+        actual_calls.append((p["fromBlock"], p["toBlock"]))
+    assert actual_calls == expected_calls
+
+    # 2. Kills mutation: resume ignores .done (only checks .jsonl.gz)
+    shard_dir = tmp_path / "shards_done_test"
+    shard_dir.mkdir(parents=True)
+    fake_gz = shard_dir / "logs_100_199.jsonl.gz"
+    with gzip.open(fake_gz, "wt", encoding="utf-8") as f:
+        f.write(json.dumps({"test": 1}) + "\n")
+    # Note: logs_100_199.done is deliberately NOT created (simulating partial crash)
+
+    rpc2 = MockRpcClient(responses={
+        "eth_getLogs:0x64-0x95": [],
+        "eth_getLogs:0x96-0xc7": [],
+    })
+    summary = collect_census_shards(
+        rpc_client=rpc2,
+        from_block=100,
+        to_block=199,
+        out_dir=shard_dir,
+        batch_blocks=50,
+        shard_blocks=100,
+        verbose=False,
+    )
+    # Since .done was missing, it must NOT skip the shard!
+    assert summary["skipped_shards"] == 0
+    assert len(rpc2.calls) > 0
+
+    # 3. Kills mutation: rate limiter interval = 0
+    import time
+    limiter = RateLimiter(max_rps=20) # 0.05s interval
+    t0 = time.monotonic()
+    limiter.wait()
+    limiter.wait()
+    elapsed = time.monotonic() - t0
+    assert elapsed >= 0.035, f"RateLimiter interval bypassed: elapsed={elapsed}"
+
+
+def test_kill_mutation_attribution_cyclic_rules_and_decimals():
+    from tools.chain_census.attribution import (
+        extract_incumbent_arbitrages,
+        parse_swap_leg,
+    )
+
+    pool1 = make_keccak_addr("p1")
+    pool2 = make_keccak_addr("p2")
+    invoker = make_keccak_addr("bot")
+    tokA = make_keccak_addr("tokA")
+    tokB = make_keccak_addr("tokB")
+    tokC = make_keccak_addr("tokC")
+    tokUSDC = make_keccak_addr("usdc")
+    swap_topic = keccak.new(digest_bits=256).update(b"Swap(address,uint256,uint256,uint256,uint256,address)").hexdigest()
+
+    meta_map = {
+        pool1: {"token0": tokA, "token1": tokB, "venue": "V2"},
+        pool2: {"token0": tokB, "token1": tokC, "venue": "V2"},
+    }
+
+    # 1. Kills mutation: Single swap counted as arbitrage
+    single_log = {
+        "address": pool1,
+        "topics": ["0x" + swap_topic, "0x" + "00"*12 + invoker[2:], "0x" + "00"*12 + pool2[2:]],
+        "data": "0x" + hex(100)[2:].zfill(64) + "00"*32 + "00"*32 + hex(200)[2:].zfill(64),
+        "transactionHash": "0xsingle",
+        "blockNumber": 100,
+        "transactionIndex": 0,
+        "logIndex": 1,
+    }
+    assert len(extract_incumbent_arbitrages([single_log], pool_meta_map=meta_map)) == 0
+
+    # 2. Kills mutation: Non-cyclic multi-hop counted (A -> B, but next is C -> D)
+    meta_broken = {
+        pool1: {"token0": tokA, "token1": tokB, "venue": "V2"},
+        pool2: {"token0": tokC, "token1": tokA, "venue": "V2"},
+    }
+    log_broken1 = dict(single_log, transactionHash="0xbroken", logIndex=1)
+    log_broken2 = {
+        "address": pool2,
+        "topics": ["0x" + swap_topic, "0x" + "00"*12 + pool1[2:], "0x" + "00"*12 + invoker[2:]],
+        "data": "0x" + hex(100)[2:].zfill(64) + "00"*32 + "00"*32 + hex(120)[2:].zfill(64),
+        "transactionHash": "0xbroken",
+        "blockNumber": 100,
+        "transactionIndex": 0,
+        "logIndex": 2,
+    }
+    assert len(extract_incumbent_arbitrages([log_broken1, log_broken2], pool_meta_map=meta_broken)) == 0
+
+    # 3. Kills mutation: Mixed tokens cycle counted (A -> B, B -> C, not returning to A)
+    meta_mixed = {
+        pool1: {"token0": tokA, "token1": tokB, "venue": "V2"},
+        pool2: {"token0": tokB, "token1": tokC, "venue": "V2"},
+    }
+    log_mix1 = dict(single_log, transactionHash="0xmix", logIndex=1)
+    log_mix2 = {
+        "address": pool2,
+        "topics": ["0x" + swap_topic, "0x" + "00"*12 + pool1[2:], "0x" + "00"*12 + invoker[2:]],
+        "data": "0x" + hex(200)[2:].zfill(64) + "00"*32 + "00"*32 + hex(300)[2:].zfill(64),
+        "transactionHash": "0xmix",
+        "blockNumber": 100,
+        "transactionIndex": 0,
+        "logIndex": 2,
+    }
+    assert len(extract_incumbent_arbitrages([log_mix1, log_mix2], pool_meta_map=meta_mixed)) == 0
+
+    # 4. Kills mutation: 6-decimal token profit divided by default 1e18
+    p_usdc1 = make_keccak_addr("pusdc1")
+    p_usdc2 = make_keccak_addr("pusdc2")
+    meta_usdc = {
+        p_usdc1: {"token0": tokUSDC, "token1": tokA, "venue": "V2"},
+        p_usdc2: {"token0": tokUSDC, "token1": tokA, "venue": "V2"},
+    }
+    # Swap 1: in 100 USDC (100 * 10^6), out tokA
+    # Swap 2: in tokA, out 110 USDC (110 * 10^6) -> Profit = 10 USDC
+    l_u1 = {
+        "address": p_usdc1,
+        "topics": ["0x" + swap_topic, "0x" + "00"*12 + invoker[2:], "0x" + "00"*12 + p_usdc2[2:]],
+        "data": "0x" + hex(100 * 10**6)[2:].zfill(64) + "00"*32 + "00"*32 + hex(50 * 10**18)[2:].zfill(64),
+        "transactionHash": "0xusdc_arb",
+        "blockNumber": 100,
+        "transactionIndex": 0,
+        "logIndex": 1,
+    }
+    l_u2 = {
+        "address": p_usdc2,
+        "topics": ["0x" + swap_topic, "0x" + "00"*12 + p_usdc1[2:], "0x" + "00"*12 + invoker[2:]],
+        "data": "0x" + "00"*32 + hex(50 * 10**18)[2:].zfill(64) + hex(110 * 10**6)[2:].zfill(64) + "00"*32,
+        "transactionHash": "0xusdc_arb",
+        "blockNumber": 100,
+        "transactionIndex": 0,
+        "logIndex": 2,
+    }
+    incs = extract_incumbent_arbitrages(
+        [l_u1, l_u2],
+        pool_meta_map=meta_usdc,
+        token_decimals={tokUSDC: 6, tokA: 18},
+        token_prices={tokUSDC: 1.0, tokA: 2000.0},
+    )
+    assert len(incs) == 1
+    assert incs[0].gross_profit_usd == pytest.approx(10.0, rel=1e-4)
+
+    # 5. Kills mutation: V2 token0/token1 swapped in parse_swap_leg
+    leg_v2 = parse_swap_leg(l_u1, pool_meta_map=meta_usdc)
+    assert leg_v2["token_in"] == tokUSDC
+    assert leg_v2["token_out"] == tokA
+    assert leg_v2["amount_in"] == 100 * 10**6
+
+
+def test_kill_mutation_attribution_matching_lag0_and_repeat_and_overlap():
+    from tools.chain_census.attribution import attribute_opportunities, IncumbentTx
+
+    pA = make_keccak_addr("pool_match_A")
+    pB = make_keccak_addr("pool_match_B")
+    t0 = make_keccak_addr("tok0")
+    t1 = make_keccak_addr("tok1")
+
+    # 1. Kills mutation: Matching window start allows lag = 0 (same block)
+    opp = {
+        "episode_id": "EP_LAG",
+        "opportunity_type": "TWO_LEG",
+        "pools": [pA, pB],
+        "tokens": [t0, t1],
+        "open_block": 200,
+        "close_block": 202,
+    }
+    inc_lag0 = IncumbentTx(
+        tx_hash="0xlag0",
+        block_number=200, # SAME BLOCK as open_block, lag=0
+        transaction_index=0,
+        invoker_from="0xbot",
+        invoker_to="0xbot",
+        swap_count=2,
+        pools=[pA, pB],
+        tokens=[t0, t1],
+        cycle_token=t0,
+        raw_profit=1000,
+        gross_profit_usd=10.0,
+        gross_profit_info={},
+    )
+    attr, summ = attribute_opportunities([opp], [inc_lag0])
+    assert attr[0]["taken_by_incumbent"] is False
+    assert summ["matched_episodes"] == 0
+
+    # 2. Kills mutation: One-to-one exclusivity / duplicate attribution mutation
+    opp1 = dict(opp, episode_id="EP1", open_block=200, close_block=205)
+    opp2 = dict(opp, episode_id="EP2", open_block=201, close_block=205)
+    inc_valid = IncumbentTx(
+        tx_hash="0xvalid_inc",
+        block_number=202, # Valid lag
+        transaction_index=0,
+        invoker_from="0xbot",
+        invoker_to="0xbot",
+        swap_count=2,
+        pools=[pA, pB],
+        tokens=[t0, t1],
+        cycle_token=t0,
+        raw_profit=1000,
+        gross_profit_usd=10.0,
+        gross_profit_info={},
+    )
+    attr_multi, summ_multi = attribute_opportunities([opp1, opp2], [inc_valid])
+    assert attr_multi[0]["taken_by_incumbent"] is True
+    assert attr_multi[1]["taken_by_incumbent"] is False # Must NOT be claimed twice!
+    assert summ_multi["unique_incumbents_matched"] == 1
+
+    # 3. Kills mutation: Overlap rule constantly True mutation
+    pUnrelated1 = make_keccak_addr("unrelated_1")
+    pUnrelated2 = make_keccak_addr("unrelated_2")
+    inc_unrelated = IncumbentTx(
+        tx_hash="0xunrelated",
+        block_number=202,
+        transaction_index=0,
+        invoker_from="0xbot",
+        invoker_to="0xbot",
+        swap_count=2,
+        pools=[pUnrelated1, pUnrelated2],
+        tokens=[t0, t1],
+        cycle_token=t0,
+        raw_profit=1000,
+        gross_profit_usd=10.0,
+        gross_profit_info={},
+    )
+    attr_unrel, summ_unrel = attribute_opportunities([opp], [inc_unrelated])
+    assert attr_unrel[0]["taken_by_incumbent"] is False
+    assert summ_unrel["matched_episodes"] == 0
+
+
+def test_kill_mutation_v4_hooks_slice_and_topics():
+    from tools.chain_census.universe import extract_universe_from_logs
+    from tools.chain_census.collect import CENSUS_TOPICS
+
+    # 1. Kills mutation: topics cleared or missing
+    assert len(CENSUS_TOPICS) == 12
+
+    # 2. Kills mutation: V4 hooks slice wrong
+    tok0 = "0x" + "01" * 20
+    tok1 = "0x" + "02" * 20
+    expected_hook = "0x9999999999999999999999999999999999999999"
+    fee_hex = hex(3000)[2:].zfill(64)
+    tick_spacing_hex = hex(60)[2:].zfill(64)
+    hook_hex = "00" * 12 + expected_hook[2:]
+    sqrt_price_hex = hex(1 << 96)[2:].zfill(64)
+    tick_hex = "00" * 64
+
+    # Compute valid poolId keccak(abi.encode(currency0, currency1, fee, tickSpacing, hooks))
+    encoded = (
+        bytes.fromhex("00"*12 + tok0[2:]) +
+        bytes.fromhex("00"*12 + tok1[2:]) +
+        bytes.fromhex(fee_hex) +
+        bytes.fromhex(tick_spacing_hex) +
+        bytes.fromhex(hook_hex)
+    )
+    k = keccak.new(digest_bits=256)
+    k.update(encoded)
+    pool_id = "0x" + k.hexdigest()
+
+    init_topic = keccak.new(digest_bits=256).update(b"Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)").hexdigest()
+    log_v4 = {
+        "address": "0x" + "44"*20,
+        "topics": [
+            "0x" + init_topic,
+            pool_id,
+            "0x" + "00"*12 + tok0[2:],
+            "0x" + "00"*12 + tok1[2:],
+        ],
+        "data": "0x" + fee_hex + tick_spacing_hex + hook_hex + sqrt_price_hex + tick_hex,
+        "blockNumber": 100,
+        "transactionHash": "0xinit",
+    }
+    univ_pools, _ = extract_universe_from_logs([log_v4])
+    assert pool_id.lower() in univ_pools
+    assert univ_pools[pool_id.lower()]["hooks"].lower() == expected_hook.lower()
+
+
+
 
