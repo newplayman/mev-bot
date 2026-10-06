@@ -11,16 +11,17 @@ use std::time::Duration;
 pub fn build_tls_client_config(
     extra_root_certs: &[CertificateDer<'static>],
 ) -> Result<Arc<rustls::ClientConfig>, rustls::Error> {
-    let _ = rustls::crypto::ring::default_provider().install_default();
-
     let mut root_store = rustls::RootCertStore::empty();
     root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
     for cert in extra_root_certs {
         root_store.add(cert.clone())?;
     }
-    let config = rustls::ClientConfig::builder()
-        .with_root_certificates(root_store)
-        .with_no_client_auth();
+    let config = rustls::ClientConfig::builder_with_provider(Arc::new(
+        rustls::crypto::ring::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()?
+    .with_root_certificates(root_store)
+    .with_no_client_auth();
     Ok(Arc::new(config))
 }
 

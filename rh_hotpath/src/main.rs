@@ -49,12 +49,7 @@ fn install_panic_hook() {
 }
 
 fn main() -> anyhow::Result<()> {
-    // DEFECT 1: Call rustls ring install_default exactly once at process start
-    if let Err(e) = rustls::crypto::ring::default_provider().install_default() {
-        eprintln!("[rh-hotpath] Notice: rustls ring provider already installed: {:?}", e);
-    }
-
-    // DEFECT 2: Install panic hook for fail-fast behavior
+    // Install panic hook for fail-fast behavior
     install_panic_hook();
 
     let cli = Cli::parse();

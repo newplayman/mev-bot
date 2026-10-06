@@ -14,6 +14,22 @@ pub enum RpcError {
     MalformedResponse(String),
 }
 
+pub fn string_to_rpc_error(s: &str) -> RpcError {
+    if let Some(msg) = s.strip_prefix("IO error: ") {
+        RpcError::Io(msg.to_string())
+    } else if let Some(msg) = s.strip_prefix("RPC failed: ") {
+        RpcError::RpcFailed(msg.to_string())
+    } else if let Some(msg) = s.strip_prefix("Malformed response: ") {
+        RpcError::MalformedResponse(msg.to_string())
+    } else if let Some(msg) = s.strip_prefix("JSON error: ") {
+        RpcError::Json(msg.to_string())
+    } else if let Some(msg) = s.strip_prefix("Tape miss: ") {
+        RpcError::TapeMiss(msg.to_string())
+    } else {
+        RpcError::Io(s.to_string())
+    }
+}
+
 impl std::fmt::Display for RpcError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -135,6 +151,8 @@ pub struct TapeRecord {
     pub result: Option<serde_json::Value>,
     #[serde(default)]
     pub error: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport_error: Option<String>,
 }
 
 /// TapeRpc: reads tools/hotpath_oracle tapes and serves recorded responses as an ANSWER source.
@@ -282,6 +300,10 @@ impl RpcClient for TapeRpc {
         };
         *self.served_by_method.entry(method.to_string()).or_insert(0) += 1;
 
+        if let Some(ref te) = entry.transport_error {
+            return Err(string_to_rpc_error(te));
+        }
+
         // Replay logic matching Python TapeReplayer / OracleStubClient:
         // err = entry.get("error") or entry["response"].get("error")
         let mut err = entry.error.clone();
@@ -295,6 +317,14 @@ impl RpcClient for TapeRpc {
             }
         }
         if let Some(e) = err {
+            if let Some(s) = e.as_str() {
+                if s.starts_with("IO error: ")
+                    || s.starts_with("Malformed response: ")
+                    || s.starts_with("RPC failed: ")
+                {
+                    return Err(string_to_rpc_error(s));
+                }
+            }
             // Python: `str(res.get("error"))` -> the string itself, or the dict's repr().
             let err_str = if let Some(s) = e.as_str() {
                 s.to_string()

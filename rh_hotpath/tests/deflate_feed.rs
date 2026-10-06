@@ -348,8 +348,6 @@ fn test_deflate_feed_ingest_with_context_takeover() {
 
 #[test]
 fn test_offline_tls_deflate_feed_ingest() {
-    let _ = rustls::crypto::ring::default_provider().install_default();
-
     // 1. Generate TLS self-signed cert
     let cert_key = rcgen::generate_simple_self_signed(vec!["127.0.0.1".to_string()])
         .expect("rcgen cert generation");

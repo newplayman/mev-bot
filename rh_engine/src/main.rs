@@ -535,6 +535,8 @@ pub struct DecisionLogJson {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skip_reason: Option<String>,
     pub signals: Vec<DecisionSignalJson>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub applied_jobs: Vec<rh_replay::pipeline::AppliedJob>,
 }
 
 fn summarize_distribution(hist: &Histogram<u64>) -> serde_json::Value {
@@ -684,6 +686,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         initialized,
         pl.in_flight_count()
     );
+    let _ = pl.take_applied_jobs();
 
     // Setup corpus writer and decisions writer
     let corpus_path = args.out_dir.join("corpus.jsonl.gz");
@@ -809,6 +812,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
                             LogOutcome::Liquidity => (true, None, Vec::new()),
                         };
 
+                        let applied_jobs = pl.take_applied_jobs();
                         let dec = DecisionLogJson {
                             block: blk,
                             log_index: idx,
@@ -816,6 +820,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
                             applied,
                             skip_reason,
                             signals: signals_out,
+                            applied_jobs,
                         };
                         let line = serde_json::to_string(&dec)?;
                         decisions_writer.write_all(line.as_bytes())?;
@@ -892,6 +897,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
                     LogOutcome::Liquidity => (true, None, Vec::new()),
                 };
 
+                let applied_jobs = pl.take_applied_jobs();
                 let dec = DecisionLogJson {
                     block: blk,
                     log_index: idx,
@@ -899,6 +905,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
                     applied,
                     skip_reason,
                     signals: signals_out,
+                    applied_jobs,
                 };
                 let line = serde_json::to_string(&dec)?;
                 decisions_writer.write_all(line.as_bytes())?;
