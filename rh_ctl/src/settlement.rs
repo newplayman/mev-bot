@@ -65,6 +65,7 @@ pub trait SettlementRpcClient: Send + Sync {
 /// - `Ok(Some(correction))` if receipt or proof of non-inclusion was found.
 /// - `Ok(None)` if evidence is unproven (order must stay at worst-case).
 /// - `Err(CtlError)` if RPC failed or an attempt to increase booked amount was detected.
+#[allow(clippy::too_many_arguments)]
 pub fn reconcile_order_settlement(
     order_id: &str,
     tx_hash: &str,

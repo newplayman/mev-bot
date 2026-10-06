@@ -25,7 +25,7 @@ fn order(i: u64) -> OrderSent {
     }
 }
 
-fn pct(v: &mut Vec<f64>, p: usize) -> f64 {
+fn pct(v: &mut [f64], p: usize) -> f64 {
     v.sort_by(|a, b| a.partial_cmp(b).unwrap());
     v[((v.len() * p) / 100).min(v.len() - 1)]
 }
