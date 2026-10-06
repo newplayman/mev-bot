@@ -460,7 +460,7 @@ def vrec(transfers, **k):
 def test_validation_confirmed_when_only_cycle_token_net_inflow():
     ts = [tr(X, PA, TO_, 1_500_000), tr(X, TO_, PB, 1_000_000), tr(X, PB, FROM_, 400_000),     # net into {from,to}: +900k
           tr(Y, PB, PA, 55)]                                                                   # pools shuffle Y among themselves
-    v = A.validate_incumbent(vinc(), vrec(ts))
+    v = A.validate_incumbent(vinc(raw=900_000), vrec(ts))
     assert v["status"] == "CONFIRMED" and v["cycle_token_net"] == 900_000
 
 
@@ -476,12 +476,12 @@ def test_validation_dust_threshold_with_known_price_and_decimals():
     small = [tr(X, PA, FROM_, 10_000), tr(OTHER, PA, FROM_, 500_000)]               # 0.5 USDC-like token at $1.0
     big = [tr(X, PA, FROM_, 10_000), tr(OTHER, PA, FROM_, 1_000_001)]               # just over $1
     d, p = {OTHER: 6}, {OTHER: 1.0}
-    assert A.validate_incumbent(vinc(), vrec(small), d, p, 1.0)["status"] == "CONFIRMED"
-    assert A.validate_incumbent(vinc(), vrec(big), d, p, 1.0)["status"] == "AMBIGUOUS"
+    assert A.validate_incumbent(vinc(raw=10_000), vrec(small), d, p, 1.0)["status"] == "CONFIRMED"
+    assert A.validate_incumbent(vinc(raw=10_000), vrec(big), d, p, 1.0)["status"] == "AMBIGUOUS"
     exact = [tr(X, PA, FROM_, 10_000), tr(OTHER, PA, FROM_, 1_000_000)]              # exactly the dust -> not beyond dust
-    assert A.validate_incumbent(vinc(), vrec(exact), d, p, 1.0)["status"] == "CONFIRMED"
-    assert A.validate_incumbent(vinc(), vrec(big), d, p, 2.0)["status"] == "CONFIRMED"      # configurable dust
-    assert A.validate_incumbent(vinc(), vrec(big), {}, p, 1.0)["status"] == "AMBIGUOUS"     # decimals unknown -> ambiguous
+    assert A.validate_incumbent(vinc(raw=10_000), vrec(exact), d, p, 1.0)["status"] == "CONFIRMED"
+    assert A.validate_incumbent(vinc(raw=10_000), vrec(big), d, p, 2.0)["status"] == "CONFIRMED"      # configurable dust
+    assert A.validate_incumbent(vinc(raw=10_000), vrec(big), {}, p, 1.0)["status"] == "AMBIGUOUS"     # decimals unknown -> ambiguous
 
 
 def test_validation_unconfirmed_no_net_inflow_to_from_to():
@@ -496,7 +496,7 @@ def test_validation_unconfirmed_no_net_inflow_to_from_to():
 def test_validation_last_leg_recipient_counts_as_actor():
     ts = [tr(X, PB, RECIP, 700)]
     assert A.validate_incumbent(vinc(), vrec(ts))["status"] == "UNCONFIRMED"                          # recipient unknown
-    assert A.validate_incumbent(vinc(recipient=RECIP), vrec(ts))["status"] == "CONFIRMED"
+    assert A.validate_incumbent(vinc(recipient=RECIP, raw=700), vrec(ts))["status"] == "CONFIRMED"
 
 
 def test_validation_unknown_without_receipt_transfers_backward_compat():
@@ -715,3 +715,104 @@ def test_attribution_cli_writes_real_invoker_to_and_sink_status(tmp_path):
     assert r["episodes"][0]["incumbent_to"] == TO_ and r["episodes"][0]["incumbent_from"] == FROM_
     assert r["incumbents"][0]["invoker_to"] == TO_ and r["summary"]["txmeta_join"]["txmeta_joined"] == 1
     assert r["summary"]["incumbent_validation"]["CONFIRMED_SINK"]["count"] == 1 and r["episodes"][0]["incumbent_validation"] == "CONFIRMED_SINK"
+
+
+# ---------------- r3j: magnitude check, confirmed net as actual gross, sink recipient audit ----------------
+def test_magnitude_mismatch_reviewer_counterexample_1_wei_vs_1000_weth():
+    W = 10 ** 18
+    i = vinc(raw=1000 * W)
+    v = A.validate_incumbent(i, vrec([tr(X, PA, FROM_, 1)]))                         # raw 1000 WETH, net inflow 1 wei
+    assert v["status"] == "MAGNITUDE_MISMATCH" and v["net_over_raw"] == 1 / (1000 * W) and v["raw_profit"] == 1000 * W
+    assert A.validate_incumbent(i, vrec([tr(X, PA, FROM_, 1000 * W)]))["status"] == "CONFIRMED"
+    # too large is just as wrong
+    v2 = A.validate_incumbent(vinc(raw=1000), vrec([tr(X, PA, FROM_, 5000)]))
+    assert v2["status"] == "MAGNITUDE_MISMATCH" and v2["net_over_raw"] == 5.0
+
+
+def test_magnitude_tolerance_one_percent_and_dust_both_directions():
+    base = lambda n, raw=100_000, **k: A.validate_incumbent(vinc(raw=raw), vrec([tr(X, PA, FROM_, n)]), **k)["status"]
+    assert base(100_000) == "CONFIRMED" and base(101_000) == "CONFIRMED" and base(99_000) == "CONFIRMED"      # exactly 1%
+    assert base(101_001) == "MAGNITUDE_MISMATCH" and base(98_999) == "MAGNITUDE_MISMATCH"
+    # dust widens the tolerance: X priced $1 with 6 decimals, dust $0.5 -> 500_000 raw
+    d, p = {X: 6}, {X: 1.0}
+    assert A.validate_incumbent(vinc(raw=100_000), vrec([tr(X, PA, FROM_, 400_000)]), d, p, 0.5)["status"] == "CONFIRMED"
+    assert A.validate_incumbent(vinc(raw=100_000), vrec([tr(X, PA, FROM_, 700_000)]), d, p, 0.5)["status"] == "MAGNITUDE_MISMATCH"
+    assert A.validate_incumbent(vinc(raw=100_000), vrec([tr(X, PA, FROM_, 400_000)]))["status"] == "MAGNITUDE_MISMATCH"   # no price -> no dust
+
+
+def test_sink_magnitude_1000x_not_confirmed_sink_and_ratio_recorded():
+    pools = {POOL_52E6, POOL_F4D0}
+    mk = lambda amt: {"hash": "0x1", "from": A1A4, "to": A1A4, "transfers": [tr(TOK, POOL_F4D0, SINK, amt)]}
+    v = A.validate_incumbent(sink_inc(), mk(40_246 * 1000), pool_addrs=pools)
+    assert v["status"] == "MAGNITUDE_MISMATCH" and v["reason"] == "SINK_NET_GT_RAW_PROFIT" and v["net_over_raw"] == 1000.0
+    assert v["profit_recipients"][0]["addr"] == SINK
+    ok = A.validate_incumbent(sink_inc(), mk(40_246), pool_addrs=pools)
+    assert ok["status"] == "CONFIRMED_SINK" and ok["net_over_raw"] == 1.0 and ok["confirmed_net_raw"] == 40_246
+    assert A.validate_incumbent(sink_inc(raw=10_000), mk(10_100), pool_addrs=pools)["status"] == "CONFIRMED_SINK"     # +1%
+    assert A.validate_incumbent(sink_inc(raw=10_000), mk(10_101), pool_addrs=pools)["status"] == "MAGNITUDE_MISMATCH"
+
+
+def test_actual_gross_is_confirmed_net_usd_not_raw_profit():
+    i = vinc(raw=1_000_000)                                              # decoded raw profit 1.0 token (6 decimals)
+    i.gross_profit_usd, i.gross_profit_info = 1.0, {"token": X, "raw_amount": 1_000_000, "usd": 1.0}
+    i.validation = A.validate_incumbent(i, vrec([tr(X, PA, FROM_, 1_005_000)]), {X: 6}, {X: 2.0})       # net 1.005 tokens at $2
+    assert i.validation["status"] == "CONFIRMED" and i.validation["confirmed_usd"] == 2.01
+    A.apply_confirmed_net(i, {X: 6}, {X: 2.0})
+    assert i.gross_profit_usd == 2.01 and i.gross_profit_info["usd"] == 2.01
+    assert i.gross_profit_info["confirmed_net_raw"] == 1_005_000 and i.gross_profit_info["decoded_raw_profit"] == 1_000_000
+    j = vinc(raw=1_000_000)
+    j.gross_profit_usd, j.gross_profit_info = 5.0, {"usd": 5.0}
+    j.validation = {"status": "MAGNITUDE_MISMATCH"}
+    A.apply_confirmed_net(j, {}, {})
+    assert j.gross_profit_usd == 5.0                                      # untouched for non-confirmed statuses
+    k = vinc(raw=1_000_000)
+    k.validation = A.validate_incumbent(k, vrec([tr(X, PA, FROM_, 1_000_000)]))                         # no price -> confirmed_usd None
+    A.apply_confirmed_net(k, {}, {})
+    assert k.gross_profit_usd is None and k.validation["status"] == "CONFIRMED"
+
+
+def test_sink_recipient_top_by_count_and_amount_and_status_labels():
+    S1, S2, S3 = "0x" + "51" * 20, "0x" + "52" * 20, "0x" + "53" * 20
+    mk = lambda recips, st="CONFIRMED_SINK": IncumbentTx(
+        tx_hash="0x", block_number=1, transaction_index=0, invoker_from="f", invoker_to="t", swap_count=2, pools=[PA, PB],
+        tokens=[X, Y], cycle_token=X, raw_profit=1, gross_profit_usd=None, gross_profit_info={},
+        validation={"status": st, "profit_recipients": [{"addr": a, "amount": v} for a, v in recips]})
+    incs = [mk([(S1, 1_000_000)]), mk([(S1, 2_000_000)]), mk([(S2, 50_000_000)]), mk([(S2, 1), (S3, 7)], "MAGNITUDE_MISMATCH"),
+            IncumbentTx(tx_hash="0y", block_number=1, transaction_index=0, invoker_from="f", invoker_to="t", swap_count=2, pools=[PA, PB],
+                        tokens=[X, Y], cycle_token=X, raw_profit=1, gross_profit_usd=None, gross_profit_info={}, validation={"status": "CONFIRMED"})]
+    t = A.sink_recipient_top(incs, {X: 6}, {X: 1.0}, n=2)
+    assert t["distinct_recipients"] == 3
+    assert [r["addr"] for r in t["by_count"]] == [S2, S1]                  # S2: 2 txs (tie with S1 broken by usd), S1: 2 txs
+    assert t["by_count"][0]["count"] == 2 and t["by_count"][0]["usd_sum"] == 50.000001
+    assert [r["addr"] for r in t["by_amount"]] == [S2, S1] and t["by_amount"][1]["usd_sum"] == 3.0
+    assert t["by_count"][0]["statuses"] == {"CONFIRMED_SINK": 1, "MAGNITUDE_MISMATCH": 1}
+    unk = A.sink_recipient_top(incs, {}, {})["by_amount"][0]               # no price: usd_sum 0, unknown counted
+    assert unk["usd_sum"] == 0.0 and unk["usd_unknown_count"] >= 1
+    assert len(A.sink_recipient_top(incs, {X: 6}, {X: 1.0}, n=1)["by_count"]) == 1
+
+
+def test_attribution_cli_outputs_sink_top_and_confirmed_usd(tmp_path):
+    shards = tmp_path / "s"
+    shards.mkdir()
+    with _gz.open(shards / "logs_100_199.jsonl.gz", "wt") as f:
+        for l in cycle_logs(tx="0xarb", block=105, tx_idx=2):
+            f.write(_json.dumps(l) + "\n")
+    wl = tmp_path / "wl.json"
+    wl.write_text(_json.dumps({"pools": {PA: {"token0": X, "token1": Y}, PB: {"token0": X, "token1": Y}}}))
+    epf = tmp_path / "ep.json"
+    epf.write_text(_json.dumps({"episodes": [dict(ep(open_b=100, close_b=110), episode_id="e1")], "window_end_block": 110, "flags": []}))
+    dec = tmp_path / "dec.json"
+    dec.write_text(_json.dumps({X: 6}))
+    pr = tmp_path / "pr.json"
+    pr.write_text(_json.dumps({X: 2.0}))
+    tm = tmp_path / "tm.jsonl.gz"
+    with _gz.open(tm, "wt") as f:                       # decoded raw profit is 500_000; receipt shows 505_000 to a third address
+        f.write(_json.dumps({"hash": "0xarb", "from": FROM_, "to": TO_, "transfers": [tr(X, PA, "0x" + "5c" * 20, 505_000)]}) + "\n")
+    out = tmp_path / "o.json"
+    A.main(["--episodes", str(epf), "--shards-dir", str(shards), "--watchlist", str(wl), "--txmeta", str(tm), "--decimals", str(dec),
+            "--token-prices", str(pr), "--out", str(out)])
+    r = _json.loads(out.read_text())
+    assert r["episodes"][0]["incumbent_validation"] == "CONFIRMED_SINK"
+    assert r["episodes"][0]["incumbent_gross_profit"]["usd"] == 1.01 and r["episodes"][0]["incumbent_gross_profit"]["confirmed_net_raw"] == 505_000
+    top = r["summary"]["sink_recipient_top"]
+    assert top["distinct_recipients"] == 1 and top["by_count"][0]["addr"] == "0x" + "5c" * 20

@@ -623,12 +623,15 @@ def _block_times(cov: Dict[str, Any], shards_dir: Optional[Path]) -> Tuple[Dict[
 
 def build_time_series(clusters, intra_records, included, attr, block_times, bucket_seconds, source) -> Dict[str, Any]:
     """Per-bucket (default hourly) series: cluster count/value, intra-block value (dedup per (pool,block) group),
-    incumbent-eaten episodes.  Median and worst bucket are reported over buckets with a time stamp."""
+    incumbent-eaten episodes.  EVERY bucket from the first to the last is emitted (empty ones are zeros).  The trailing
+    bucket is PARTIAL when the observed time inside it is shorter than bucket_seconds: it is reported separately with its
+    actual seconds and excluded from the median / worst / best statistics."""
     import bisect
     if not block_times:
         return {"available": False}
     known = sorted(block_times)
     t0 = min(block_times.values())
+    t_last = max(block_times.values())
 
     def bucket(b: int) -> Optional[int]:
         t = block_times.get(b)
@@ -639,17 +642,15 @@ def build_time_series(clusters, intra_records, included, attr, block_times, buck
             t = block_times[known[i]]
         return int((t - t0) // bucket_seconds)
 
-    series: Dict[int, Dict[str, Any]] = {}
-
-    def row(k):
-        return series.setdefault(k, {"bucket": k, "clusters": 0, "cluster_value_usd": 0.0, "intra_block_value_usd": 0.0,
-                                     "intra_block_clusters": 0, "eaten_episodes": 0})
+    last_k = int((t_last - t0) // bucket_seconds)
+    series: Dict[int, Dict[str, Any]] = {
+        k: {"bucket": k, "clusters": 0, "cluster_value_usd": 0.0, "intra_block_value_usd": 0.0,
+            "intra_block_clusters": 0, "eaten_episodes": 0, "partial": False} for k in range(last_k + 1)}
     for c in clusters:
         k = bucket(c["open_block"])
-        if k is not None:
-            r = row(k)
-            r["clusters"] += 1
-            r["cluster_value_usd"] += c["value_usd"]
+        if k is not None and k in series:
+            series[k]["clusters"] += 1
+            series[k]["cluster_value_usd"] += c["value_usd"]
     n = len(intra_records)
     edges = [(i, j) for i in range(n) for j in range(i + 1, n)
              if intra_records[i]["block"] == intra_records[j]["block"]
@@ -657,23 +658,59 @@ def build_time_series(clusters, intra_records, included, attr, block_times, buck
              & {intra_records[j]["pool_cheap"], intra_records[j]["pool_expensive"]}]
     for g in _uf_groups(n, edges):
         k = bucket(intra_records[g[0]]["block"])
-        if k is not None:
-            r = row(k)
-            r["intra_block_clusters"] += 1
-            r["intra_block_value_usd"] += max(intra_records[i]["peak_net_usd"] for i in g)
+        if k is not None and k in series:
+            series[k]["intra_block_clusters"] += 1
+            series[k]["intra_block_value_usd"] += max(intra_records[i]["peak_net_usd"] for i in g)
     if attr:
         by_id = {e.get("episode_id"): e for e in attr.get("episodes", [])}
         for e in included:
             if by_id.get(e["episode_id"], {}).get("taken_by_incumbent"):
                 k = bucket(e["open_block"])
-                if k is not None:
-                    row(k)["eaten_episodes"] += 1
+                if k is not None and k in series:
+                    series[k]["eaten_episodes"] += 1
+    span_last = t_last - (t0 + last_k * bucket_seconds)
+    partial = None
+    if span_last < bucket_seconds:
+        series[last_k]["partial"] = True
+        series[last_k]["seconds"] = span_last
+        partial = series[last_k]
     rows = [series[k] for k in sorted(series)]
-    vals = sorted(rows, key=lambda r: r["cluster_value_usd"])
+    full = [r for r in rows if not r["partial"]]
+    vals = sorted(full, key=lambda r: r["cluster_value_usd"])
     return {"available": True, "bucket_seconds": bucket_seconds, "time_source": source, "buckets": rows,
-            "n_buckets": len(rows),
+            "n_buckets": len(rows), "n_full_buckets": len(full), "partial_bucket": partial,
             "median_bucket": vals[(len(vals) - 1) // 2] if vals else None, "worst_bucket": vals[0] if vals else None,
             "best_bucket": vals[-1] if vals else None}
+
+
+def cluster_actual_vs_theoretical(clusters: List[Dict[str, Any]], attr: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Per cluster: sum of the CONFIRMED actual gross (USD) of the incumbents matched to its episodes vs the cluster value
+    (max peak).  Clusters without a confirmed incumbent are listed separately."""
+    if not attr:
+        return {"available": False}
+    by_id = {e.get("episode_id"): e for e in attr.get("episodes", [])}
+    rows, none = [], []
+    for c in clusters:
+        act, n_conf, seen = 0.0, 0, set()
+        for i in c["episode_ids"]:
+            a = by_id.get(i, {})
+            tx = a.get("incumbent_tx_hash")
+            if a.get("taken_by_incumbent") and a.get("incumbent_validation") in CONFIRMED_STATUSES and tx not in seen:
+                seen.add(tx)
+                n_conf += 1
+                u = (a.get("incumbent_gross_profit") or {}).get("usd")
+                if u is not None:
+                    act += u
+        row = {"open_block": c["open_block"], "cluster_value_usd": c["value_usd"], "actual_confirmed_usd": act,
+               "confirmed_incumbents": n_conf}
+        (rows if n_conf else none).append(row)
+    th = [r["cluster_value_usd"] for r in rows]
+    ac = [r["actual_confirmed_usd"] for r in rows]
+    return {"available": True, "clusters_with_confirmed_incumbent": len(rows),
+            "theoretical_sum": sum(th), "theoretical_median": compute_linear_percentile(th, 50),
+            "actual_sum": sum(ac), "actual_median": compute_linear_percentile(ac, 50), "rows": rows[:200],
+            "clusters_without_confirmed_incumbent": {"count": len(none), "theoretical_sum": sum(r["cluster_value_usd"] for r in none),
+                                                     "rows": none[:200]}}
 
 
 def actual_vs_theoretical(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]]) -> Dict[str, Any]:
@@ -780,6 +817,7 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
     time_series = build_time_series(clusters, intra_ok, included, attr, block_times, bucket_seconds, time_src)
     avt = actual_vs_theoretical(included, attr)
     cluster_attr = cluster_attribution(clusters, attr)
+    cluster_avt = cluster_actual_vs_theoretical(clusters, attr)
     if cov["logindex_inversions"] > 0:
         flags.append("LOGINDEX_NOT_MONOTONIC")
     if attr_sec.get("episode_id_mismatch"):
@@ -824,6 +862,7 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         "episode_builder": {"dropped_unopened_uncertain": cov["dropped_unopened_uncertain"],
                             "logindex_inversions": cov["logindex_inversions"]},
         "incumbent_actual_vs_theoretical": avt,
+        "cluster_actual_vs_theoretical": cluster_avt,
         "intra_block_only": intra_sec,
         "any_positive_in_block": {"label": "SECONDARY DIAGNOSTIC: 块内任一日志为正即算开启（高估可捕获机会与持续时间）",
                                   "metrics": episode_metrics(anypos_ok)},
@@ -899,6 +938,7 @@ def render_md(r: Dict[str, Any]) -> str:
          f"- 按时间桶: {('%s 个桶(%ss，来源 %s)，中位桶 %s，最差桶 %s' % (r['time_series']['n_buckets'], r['time_series']['bucket_seconds'], r['time_series']['time_source'], r['time_series']['median_bucket'], r['time_series']['worst_bucket'])) if r['time_series'].get('available') else '无时间戳来源'}",
          f"- 对手实际毛利 vs 我方理论峰值（回执 CONFIRMED）: {r['incumbent_actual_vs_theoretical'].get('confirmed_only') if r['incumbent_actual_vs_theoretical'].get('available') else 'n/a'}；"
          f"含未校验: {r['incumbent_actual_vs_theoretical'].get('all_matched_unvalidated') if r['incumbent_actual_vs_theoretical'].get('available') else 'n/a'}",
+         f"- 簇级 对手实际毛利(CONFIRMED) vs 簇价值: {({k: v for k, v in r['cluster_actual_vs_theoretical'].items() if k != 'rows'}) if r['cluster_actual_vs_theoretical'].get('available') else 'n/a'}",
          "", "## pair 级（非独立，次要）", o["conclusion"],
          f"- [次要诊断 any_positive_in_block] {r['any_positive_in_block']['metrics']['conclusion']}",
          f"- 因池未通过 gate 逐池验证排除: {r['episodes_excluded_state_unverified']} / {r['episodes_total']}，按原因 {r['episodes_excluded_by_reason']}；"

@@ -1149,11 +1149,13 @@ def test_time_series_hourly_buckets_from_recv_ns_median_and_worst(tmp_path):
             rec(200, X, [sig(cheap=X, exp=E_, net=4.0)], li=0, recv_ns=s_(HOUR + 10)), rec(201, E_, [], li=0, recv_ns=s_(HOUR + 20)),
             rec(300, GOOD1, [sig(cheap=GOOD1, exp=GOOD2, net=1.0)], li=0, recv_ns=s_(2 * HOUR + 1)),
             rec(301, GOOD2, [], li=0, recv_ns=s_(2 * HOUR + 2)),
-            rec(310, GOOD1, [sig(cheap=GOOD1, exp=GOOD2, net=7.0)], li=0, recv_ns=s_(2 * HOUR + 3)), rec(310, GOOD1, [], li=1, recv_ns=s_(2 * HOUR + 3))]   # intra in hour 2
+            rec(310, GOOD1, [sig(cheap=GOOD1, exp=GOOD2, net=7.0)], li=0, recv_ns=s_(2 * HOUR + 3)), rec(310, GOOD1, [], li=1, recv_ns=s_(2 * HOUR + 3)),   # intra in hour 2
+            rec(400, X, [], li=0, recv_ns=s_(3 * HOUR + 600))]                                                      # trailing partial hour (600 s)
     write_dec(d, recs)
     rep = R.build_report(d, {"status": "OK"}, None, V2G, pool_verdicts=verified(C, E_, X, GOOD1, GOOD2))
     ts = rep["time_series"]
-    assert ts["available"] and ts["time_source"] == "decisions.recv_ns" and ts["n_buckets"] == 3
+    assert ts["available"] and ts["time_source"] == "decisions.recv_ns" and ts["n_buckets"] == 4 and ts["n_full_buckets"] == 3
+    assert ts["partial_bucket"]["bucket"] == 3 and ts["partial_bucket"]["partial"] is True and ts["partial_bucket"]["seconds"] == 600.0
     b = {r["bucket"]: r for r in ts["buckets"]}
     assert b[0]["clusters"] == 1 and b[0]["cluster_value_usd"] == 10.0
     assert b[1]["clusters"] == 1 and b[1]["cluster_value_usd"] == 4.0
@@ -1289,3 +1291,46 @@ def test_m4_dropped_unopened_uncertain_counter_and_m5_caveats(tmp_path):
     assert rep["episode_builder"]["dropped_unopened_uncertain"] == 1
     assert any("dropped_unopened_uncertain" in c for c in rep["caveats"])
     assert any("块内抹平记录未按 hook/tick" in c for c in rep["caveats"])
+
+
+def test_time_series_emits_empty_buckets_and_partial_excluded_from_stats():
+    cl = R.build_clusters([mkep("a", "b", 100, 101, 5.0), mkep("c", "d", 300, 301, 9.0)], 1000)
+    bt = {100: 0.0, 200: 1000.0, 300: 2100.0, 400: 2500.0}                       # bucket=1000s: 0,1,2 ; last block at 2500 -> bucket 2 partial (500s)
+    ts = R.build_time_series(cl, [], [], None, bt, 1000.0, "x")
+    assert [r["bucket"] for r in ts["buckets"]] == [0, 1, 2]
+    assert [r["clusters"] for r in ts["buckets"]] == [1, 0, 1] and ts["buckets"][1]["cluster_value_usd"] == 0.0     # empty bucket = zeros
+    assert ts["partial_bucket"]["bucket"] == 2 and ts["partial_bucket"]["seconds"] == 500.0
+    assert ts["n_full_buckets"] == 2
+    assert ts["best_bucket"]["bucket"] == 0 and ts["worst_bucket"]["bucket"] == 1 and ts["median_bucket"]["bucket"] == 1   # 9.0 in the partial bucket is ignored
+    # a gap of several empty buckets is fully materialised
+    gap = R.build_time_series(R.build_clusters([mkep("a", "b", 1, 2, 1.0), mkep("c", "d", 9, 10, 2.0)], 99), [], [], None,
+                              {1: 0.0, 9: 5000.0, 10: 5999.0}, 1000.0, "x")
+    assert [r["bucket"] for r in gap["buckets"]] == [0, 1, 2, 3, 4, 5] and gap["partial_bucket"]["bucket"] == 5
+    assert [r["clusters"] for r in gap["buckets"]] == [1, 0, 0, 0, 0, 1]
+    # exactly-full last bucket (span == bucket_seconds is impossible after floor: span 0 -> a zero-second partial)
+    z = R.build_time_series([], [], [], None, {1: 0.0, 2: 2000.0}, 1000.0, "x")
+    assert z["partial_bucket"]["seconds"] == 0.0 and z["n_full_buckets"] == 2
+
+
+def cluster_attr_fixture():
+    e1, e2, e3 = mkep("d", "p1", 10, 13, 10.0), mkep("d", "p2", 11, 14, 30.0), mkep("x", "y", 10, 12, 4.0)
+    cl = R.build_clusters([e1, e2, e3], 100)
+    row = lambda e, tx, st, usd: {"episode_id": e["episode_id"], "taken_by_incumbent": True, "incumbent_tx_hash": tx,
+                                  "incumbent_validation": st, "incumbent_gross_profit": {"usd": usd}}
+    attr = {"episodes": [row(e1, "0xa", "CONFIRMED", 3.0), row(e2, "0xb", "CONFIRMED_SINK", 4.5), row(e3, "0xc", "AMBIGUOUS", 99.0)]}
+    return cl, attr
+
+
+def test_cluster_level_actual_vs_theoretical_sums_confirmed_and_lists_unconfirmed_separately():
+    cl, attr = cluster_attr_fixture()
+    v = R.cluster_actual_vs_theoretical(cl, attr)
+    assert v["clusters_with_confirmed_incumbent"] == 1
+    r = v["rows"][0]
+    assert (r["cluster_value_usd"], r["actual_confirmed_usd"], r["confirmed_incumbents"]) == (30.0, 7.5, 2)   # value=max(10,30); actual=3+4.5
+    assert (v["theoretical_sum"], v["actual_sum"], v["theoretical_median"], v["actual_median"]) == (30.0, 7.5, 30.0, 7.5)
+    n = v["clusters_without_confirmed_incumbent"]
+    assert n["count"] == 1 and n["theoretical_sum"] == 4.0                                                    # AMBIGUOUS cluster is listed apart
+    assert R.cluster_actual_vs_theoretical(cl, None) == {"available": False}
+    # the same incumbent tx matched twice is not double counted
+    attr2 = {"episodes": [dict(attr["episodes"][0]), dict(attr["episodes"][1], incumbent_tx_hash="0xa")]}
+    assert R.cluster_actual_vs_theoretical(cl, attr2)["rows"][0]["confirmed_incumbents"] == 1

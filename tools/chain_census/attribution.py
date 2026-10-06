@@ -368,7 +368,7 @@ TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523
 
 NATIVE_ETH = "0x" + "0" * 40
 CONFIRMED_STATUSES = ("CONFIRMED", "CONFIRMED_SINK")
-ALL_STATUSES = ("CONFIRMED", "CONFIRMED_SINK", "AMBIGUOUS", "UNCONFIRMED", "UNKNOWN_NATIVE", "UNKNOWN")
+ALL_STATUSES = ("CONFIRMED", "CONFIRMED_SINK", "AMBIGUOUS", "MAGNITUDE_MISMATCH", "UNCONFIRMED", "UNKNOWN_NATIVE", "UNKNOWN")
 # addresses that are pools / infrastructure, never "profit recipients": the V4 PoolManager (engine constant,
 # rh_replay/src/replay.rs:23) and Multicall3
 INFRA_ADDRS = frozenset({"0x8366a39cc670b4001a1121b8f6a443a643e40951", "0xca11bde05977b3631167028862be2a173976ca11"})
@@ -432,24 +432,79 @@ def validate_incumbent(inc: "IncumbentTx", rec: Optional[Dict[str, Any]], decima
         net_by_addr[str(t.get("from") or "").lower()][tok] -= v
     actor_net = sum(net_by_addr.get(a, {}).get(cyc, 0) for a in actors)
     out: Dict[str, Any] = {"cycle_token_net": actor_net, "other_net_acquired": {}}
+    d_c, px_c = decimals.get(cyc), prices.get(cyc)
+    dust_raw = (dust_usd / px_c) * (10 ** d_c) if (d_c is not None and px_c is not None and px_c > 0) else 0.0
+    tol = max(0.01 * inc.raw_profit, dust_raw)
+
+    def usd_of(raw_amt):
+        return (raw_amt / (10 ** d_c) * px_c) if (d_c is not None and px_c is not None and px_c > 0) else None
     if actor_net > 0:
         det, reason = _other_tokens_acquired(net_by_addr, actors, cyc, decimals, prices, dust_usd)
         out["other_net_acquired"] = det
-        out.update(status="AMBIGUOUS" if reason else "CONFIRMED", reason=reason or "OK")
+        if reason:
+            out.update(status="AMBIGUOUS", reason=reason)
+        elif abs(actor_net - inc.raw_profit) > tol:      # magnitude must match the decoded cycle profit
+            out.update(status="MAGNITUDE_MISMATCH", reason="NET_INFLOW_NE_RAW_PROFIT", raw_profit=inc.raw_profit,
+                       net_over_raw=(actor_net / inc.raw_profit) if inc.raw_profit else None)
+        else:
+            out.update(status="CONFIRMED", reason="OK", confirmed_net_raw=actor_net, confirmed_usd=usd_of(actor_net),
+                       net_over_raw=(actor_net / inc.raw_profit) if inc.raw_profit else None)
         return out
     pools = {p.lower() for p in (pool_addrs or set())} | {p.lower() for p in inc.pools} | set(INFRA_ADDRS)
     recips = {a: n.get(cyc, 0) for a, n in net_by_addr.items() if a not in pools and n.get(cyc, 0) > 0}
     total = sum(recips.values())
-    if recips and inc.raw_profit > 0 and total >= 0.99 * inc.raw_profit:
+    if recips and inc.raw_profit > 0 and total >= inc.raw_profit - tol:
         nonpool = [a for a in net_by_addr if a not in pools]
         det, reason = _other_tokens_acquired(net_by_addr, nonpool, cyc, decimals, prices, dust_usd)
         out["other_net_acquired"] = det
         out["profit_recipients"] = [{"addr": a, "amount": v} for a, v in sorted(recips.items(), key=lambda kv: -kv[1])]
-        out.update(status="AMBIGUOUS" if reason else "CONFIRMED_SINK",
-                   reason=("SINK_" + reason) if reason else "PROFIT_TO_SINK_ADDRESS")
+        if reason:
+            out.update(status="AMBIGUOUS", reason="SINK_" + reason)
+        elif total - inc.raw_profit > tol:               # two-sided: a sink far larger than the cycle profit is suspicious
+            out.update(status="MAGNITUDE_MISMATCH", reason="SINK_NET_GT_RAW_PROFIT", raw_profit=inc.raw_profit, sink_total=total,
+                       net_over_raw=(total / inc.raw_profit) if inc.raw_profit else None)
+        else:
+            out.update(status="CONFIRMED_SINK", reason="PROFIT_TO_SINK_ADDRESS", confirmed_net_raw=total, confirmed_usd=usd_of(total),
+                       net_over_raw=(total / inc.raw_profit) if inc.raw_profit else None)
         return out
     out.update(status="UNCONFIRMED", reason="NO_CYCLE_TOKEN_NET_INFLOW")
     return out
+
+
+def apply_confirmed_net(inc: "IncumbentTx", decimals: Optional[Dict[str, int]], prices: Optional[Dict[str, float]]) -> None:
+    """For receipt-confirmed incumbents the ACTUAL gross is the confirmed net inflow (not the decoded raw_profit)."""
+    v = inc.validation or {}
+    if v.get("status") in CONFIRMED_STATUSES and v.get("confirmed_net_raw") is not None:
+        inc.gross_profit_info = dict(inc.gross_profit_info, confirmed_net_raw=v["confirmed_net_raw"],
+                                     decoded_raw_profit=inc.raw_profit, usd=v.get("confirmed_usd"))
+        inc.gross_profit_usd = v.get("confirmed_usd")
+
+
+def sink_recipient_top(incumbents: List["IncumbentTx"], decimals: Optional[Dict[str, int]] = None,
+                       prices: Optional[Dict[str, float]] = None, n: int = 20) -> Dict[str, Any]:
+    """Audit view of sink recipients (every validation that recorded `profit_recipients`, any status):
+    top-n addresses by tx count and by amount (USD where price+decimals are known, else raw per token)."""
+    decimals, prices = decimals or {}, prices or {}
+    agg: Dict[str, Dict[str, Any]] = {}
+    for i in incumbents:
+        v = i.validation or {}
+        cyc = i.cycle_token.lower()
+        d, px = decimals.get(cyc), prices.get(cyc)
+        for r in v.get("profit_recipients") or []:
+            a = agg.setdefault(r["addr"], {"addr": r["addr"], "count": 0, "usd_sum": 0.0, "usd_unknown_count": 0,
+                                           "raw_by_token": {}, "statuses": {}})
+            a["count"] += 1
+            a["raw_by_token"][cyc] = a["raw_by_token"].get(cyc, 0) + r["amount"]
+            st = v.get("status")
+            a["statuses"][st] = a["statuses"].get(st, 0) + 1
+            if d is not None and px is not None and px > 0:
+                a["usd_sum"] += r["amount"] / (10 ** d) * px
+            else:
+                a["usd_unknown_count"] += 1
+    rows = list(agg.values())
+    return {"distinct_recipients": len(rows),
+            "by_count": sorted(rows, key=lambda r: (-r["count"], -r["usd_sum"], r["addr"]))[:n],
+            "by_amount": sorted(rows, key=lambda r: (-r["usd_sum"], -r["count"], r["addr"]))[:n]}
 
 
 def validation_summary(incumbents: List["IncumbentTx"]) -> Dict[str, Any]:
@@ -677,9 +732,11 @@ def main(argv=None):
     pool_addrs = set(universe)
     for inc in incumbents:
         inc.validation = validate_incumbent(inc, txm.get(inc.tx_hash.lower()), dmap, pmap, args.dust_usd, pool_addrs)
+        apply_confirmed_net(inc, dmap, pmap)
     matched, summary = match_incumbents(episodes, incumbents, txm, window_end)
     summary["incumbent_validation"] = validation_summary(incumbents)
     summary["txmeta_join"] = join_stats
+    summary["sink_recipient_top"] = sink_recipient_top(incumbents, dmap, pmap)
     summary.update(coverage_summary(stats, args.min_coverage))
     summary["window_end_block_used"] = window_end
     summary["hooked"] = hooked_incumbent_stats(incumbents, hooked_pools_of(universe))
