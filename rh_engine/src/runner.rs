@@ -471,39 +471,30 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     // 12. Sender & Mock Sequencer setup
     #[cfg(feature = "test-mock")]
     let (_mock_seq, sender) = if mode == EngineMode::MockLive {
-        let (seq, port) = if let Some(p) = args.mock_sequencer_port {
-            (None, p)
-        } else {
-            let mock_server = MockTlsServer::start_with_san(vec![
-                "127.0.0.1".to_string(),
-                "localhost".to_string(),
-            ]);
-            let p = mock_server.addr().port();
-            (Some(mock_server), p)
-        };
+        // Always start an internal MockTlsServer so the client TLS trusts the self-signed cert.
+        // The mock_sequencer_port arg is reserved for future external-server integration; for now
+        // we always start fresh.
+        let mock_server = MockTlsServer::start_with_san(vec![
+            "127.0.0.1".to_string(),
+            "localhost".to_string(),
+        ]);
+        let port = mock_server.addr().port();
+        let client_tls = mock_server.client_config();
+        let addr: std::net::SocketAddr = format!("127.0.0.1:{}", port)
+            .parse()
+            .map_err(|e| anyhow::anyhow!("Failed to parse mock sequencer addr: {}", e))?;
 
         let sender_cfg = SenderConfig {
             mode: rh_sender::Mode::Live,
             host: "127.0.0.1".to_string(),
             port,
             enable_keep_alive_pinger: false,
-            pinger_interval_secs: 60,
-            pinger_max_per_hour: 10,
-            socket_connect_timeout_ms: 1000,
-            socket_read_timeout_ms: 2000,
-            socket_write_timeout_ms: 1000,
-            idle_reconnect_secs: 1800,
-            mock_in_process: true,
-            mock_write_delay_ms: 0,
-            mock_return_empty: false,
-            mock_disconnect_after_write: false,
-            mock_garbage_bytes: 0,
         };
 
         let live_keys = LiveKeys::new_test_token();
-        let s = Sender::new(sender_cfg, live_keys)
-            .map_err(|e| anyhow::anyhow!("Failed to create Sender: {:?}", e))?;
-        (seq, Some(s))
+        let s = Sender::new_test_mock(sender_cfg, addr, client_tls, Some(live_keys))
+            .map_err(|e| anyhow::anyhow!("Failed to create Sender (test-mock): {:?}", e))?;
+        (Some(mock_server), Some(s))
     } else {
         (None, None)
     };
