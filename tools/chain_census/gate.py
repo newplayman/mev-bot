@@ -60,7 +60,11 @@ MAX_SUBCALLS = 200
 MAX_WORKERS = 4
 MAX_LAG_BLOCKS = 100
 RATE_THRESHOLD = 0.99
-DEFAULT_PM = None
+# Uniswap V4 PoolManager on Robinhood Chain: the engine hard-codes the same constant
+# (rh_replay/src/replay.rs:23 `pub const V4_POOL_MANAGER_ADDRESS: [u8; 20] = [0x83, 0x66, 0xa3, 0x9c, 0xc6, 0x70, 0xb4, 0x00,
+#  0x1a, 0x11, 0x21, 0xb8, 0xf6, 0xa4, 0x43, 0xa6, 0x43, 0xe4, 0x09, 0x51];`, commit d791b7f).  The registry/final_state
+# `factory` field of V4 pools is None in real data and is IGNORED.
+V4_POOL_MANAGER = "0x8366a39cc670b4001a1121b8f6a443a643e40951"
 
 
 class GateRefused(RuntimeError):
@@ -164,10 +168,7 @@ def read_chain_state(pools: Dict[str, Dict[str, Any]], reader: RpcReader, block_
             add(pk, "slot0", pk, SEL_SLOT0)
             add(pk, "liq", pk, SEL_LIQUIDITY)
         elif venue == "v4":
-            pm = p.get("factory")
-            if not pm:
-                results[pk] = {"status": "ERROR", "error": "NO_POOL_MANAGER_ADDRESS"}
-                continue
+            pm = V4_POOL_MANAGER
             s0, lq = v4_slots(pk)
             add(pk, "v4slot0", pm, SEL_EXTSLOAD + s0.hex())
             add(pk, "v4liq", pm, SEL_EXTSLOAD + lq.hex())
@@ -269,7 +270,7 @@ def read_tick_state(pools: Dict[str, Dict[str, Any]], reader: RpcReader, block_h
     for pk, p in pools.items():
         venue = p["venue"]
         if venue == "v4":
-            pm = p.get("factory")
+            pm = V4_POOL_MANAGER
             base = int.from_bytes(v4_state_slot(pk), "big")
             ticks_base = (base + V4_TICKS_OFFSET).to_bytes(32, "big")
             bitmap_base = (base + V4_TICK_BITMAP_OFFSET).to_bytes(32, "big")
@@ -334,6 +335,21 @@ def compare_ticks(eng: Dict[str, Any], chain: Dict[str, Any]) -> Tuple[str, Opti
         if wi is None or ev is None or chain["words"].get(wi) != ev:
             return "BITMAP_MISMATCH", {"word": wi, "engine": ev, "chain": chain["words"].get(wi)}, sorted(matched)
     return "VERIFIED", None, sorted(matched)
+
+
+def engine_state_class(venue: str, p: Dict[str, Any]) -> Optional[str]:
+    """NO_ENGINE_STATE: the engine never created state for this pool (watchlist pool never touched):
+    last_applied_block present-and-null, or none of the state fields present.  NO_ENGINE_STATE_NO_WINDOW:
+    V3/V4 with price state but an explicitly uninitialized tick window.  Both are counted but are NOT in the
+    verification denominator (nothing to verify), and are never EPISODE-verified."""
+    if "last_applied_block" in p and p["last_applied_block"] is None:
+        return "NO_ENGINE_STATE"
+    fields = ["reserve0", "reserve1"] if venue == "v2" else ["sqrt_price_x96", "tick", "liquidity"]
+    if all(p.get(f) is None for f in fields):
+        return "NO_ENGINE_STATE"
+    if venue in ("v3", "v4") and p.get("window_initialized") is False:
+        return "NO_ENGINE_STATE_NO_WINDOW"
+    return None
 
 
 def compare_pool(venue: str, eng: Dict[str, Any], chain: Dict[str, Any]) -> Tuple[str, Optional[Dict[str, Any]]]:
@@ -410,13 +426,15 @@ def run_gate(final_state_path: Optional[Path], client: Any, out_path: Optional[P
     partial = {x.lower() for x in (fs.get("partial_block_touched_pools") or [])}
     partial |= {k for k, v in pools.items() if v.get("touched_in_partial_block")}
     # Partial-block-touched pools stay in the denominator but are never compared / never verified.
-    chain = read_chain_state({k: v for k, v in pools.items() if k not in partial}, reader, block_hex)
+    no_state = {k: engine_state_class(v.get("venue"), v) for k, v in pools.items()
+                if v.get("venue") in ("v2", "v3", "v4") and engine_state_class(v.get("venue"), v)}
+    chain = read_chain_state({k: v for k, v in pools.items() if k not in partial and k not in no_state}, reader, block_hex)
 
     # tick-table sample check: only pools whose price/liquidity already verified (budget-aware)
     t_tick = time.monotonic()
     calls_before = reader.calls
     price_ok = {pk for pk, p in pools.items()
-                if pk not in partial and p.get("venue") in ("v3", "v4")
+                if pk not in partial and pk not in no_state and p.get("venue") in ("v3", "v4")
                 and compare_pool(p["venue"], p, chain.get(pk, {"status": "ERROR"}))[0] == "VERIFIED"
                 and p.get("tick_sample") is not None and p.get("bitmap_sample") is not None}
     tick_chain = read_tick_state({k: pools[k] for k in price_ok}, reader, block_hex) if price_ok else {}
@@ -442,9 +460,17 @@ def run_gate(final_state_path: Optional[Path], client: Any, out_path: Optional[P
     fail_reasons: Counter = Counter()
     samples: List[Dict[str, Any]] = []
     snap_by_verdict: Dict[str, Counter] = {"true": Counter(), "false": Counter()}
-    acc: Dict[Tuple[str, str], List[int]] = defaultdict(lambda: [0, 0])  # (venue,factory)->[verified,total]
+    acc: Dict[Tuple[str, str], List[int]] = defaultdict(lambda: [0, 0, 0])  # (venue,factory)->[verified,total,no_state]
+    pool_verdicts: Dict[str, Dict[str, Any]] = {}
+    no_state_counts: Counter = Counter()
     for pk, p in pools.items():
         venue = p.get("venue") if p.get("venue") in ("v2", "v3", "v4") else "unknown"
+        fac0 = ("v4pm" if venue == "v4" else (p.get("factory") or "none")).lower()
+        if pk in no_state and pk not in partial:
+            acc[(venue, fac0)][2] += 1
+            no_state_counts[no_state[pk]] += 1
+            pool_verdicts[pk] = {"pool": pk, "venue": venue, "factory": fac0, "verdict": no_state[pk]}
+            continue
         if pk in partial:
             verdict, diff = "PARTIAL_BLOCK_TOUCHED", {"reason": "engine state inconsistent with chain at L by construction"}
         elif venue != "unknown":
@@ -456,7 +482,8 @@ def run_gate(final_state_path: Optional[Path], client: Any, out_path: Optional[P
                 verdict, diff = tick_chain[pk]["verdict"], tick_chain[pk]["diff"]
             else:
                 verdict, diff = "NO_TICK_SAMPLE", None
-        fac = (p.get("factory") or "none").lower()
+        fac = fac0
+        pool_verdicts[pk] = {"pool": pk, "venue": venue, "factory": fac, "verdict": verdict, "first_diff": diff}
         a = acc[(venue, fac)]
         a[1] += 1
         if verdict == "VERIFIED":
@@ -474,15 +501,24 @@ def run_gate(final_state_path: Optional[Path], client: Any, out_path: Optional[P
             snap_by_verdict["true" if p["reserve_from_snapshot"] else "false"][verdict] += 1
 
     for venue in ("v2", "v3", "v4", "unknown"):
-        facs = {f: _group_status(v, t) for (vn, f), (v, t) in acc.items() if vn == venue}
+        facs = {}
+        for (vn, f), (v, t, ns) in acc.items():
+            if vn == venue:
+                facs[f] = _group_status(v, t)
+                facs[f]["no_engine_state"] = ns
+                if t == 0 and ns:
+                    facs[f]["status"] = "NO_ENGINE_STATE_ONLY"
         if not facs and venue == "unknown":
             continue
         v = sum(x["verified"] for x in facs.values())
         t = sum(x["total"] for x in facs.values())
         g = _group_status(v, t)
+        g["no_engine_state"] = sum(x["no_engine_state"] for x in facs.values())
+        if t == 0 and g["no_engine_state"]:
+            g["status"] = "NO_ENGINE_STATE_ONLY"
         if venue == "unknown" and t:
             g["status"] = "STATE_UNVERIFIED"
-        if t == 0:
+        if t == 0 and not g["no_engine_state"]:
             g["status"] = "STATE_UNVERIFIED" if venue != "unknown" else g["status"]
         g["by_factory"] = facs
         venues[venue] = g
@@ -495,7 +531,9 @@ def run_gate(final_state_path: Optional[Path], client: Any, out_path: Optional[P
     res = {
         "status": "ENGINE_STOPPED_ON_ERROR" if "ENGINE_STOPPED_ON_ERROR" in flags else "OK",
         "flags": flags, "L": L, "head": head, "stop_reason": fs.get("stop_reason"),
-        "pools_total": len(pools), "partial_block_touched_count": len(partial & set(pools)), "venues": venues,
+        "pools_total": len(pools), "no_engine_state_counts": dict(no_state_counts),
+        "rate_note": "venue/factory rates are a health indicator only; per-pool verdicts (pool_verdicts_file) drive episode exclusion",
+        "partial_block_touched_count": len(partial & set(pools)), "venues": venues,
         "fail_reasons": dict(fail_reasons), "failure_samples": samples,
         "tick_check": tick_check, "verified_bitmap_words": verified_words,
         "reserve_from_snapshot_by_verdict": {k: dict(v) for k, v in snap_by_verdict.items() if v},
@@ -504,6 +542,12 @@ def run_gate(final_state_path: Optional[Path], client: Any, out_path: Optional[P
         "scope_note": "Compared at block L: reserves / sqrtPriceX96 / tick / liquidity, plus (V3/V4) sampled ticks' "
                       "liquidityNet and sampled bitmap words. The full tick table is NOT compared (sample only).",
     }
+    if out_path:
+        vf = Path(out_path).parent / "gate_pools.jsonl.gz"
+        with gzip.open(vf, "wt", encoding="utf-8") as g:
+            for pk in sorted(pool_verdicts):
+                g.write(json.dumps(pool_verdicts[pk]) + "\n")
+        res["pool_verdicts_file"] = str(vf)
     return finish(res)
 
 

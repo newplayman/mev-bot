@@ -223,7 +223,7 @@ def test_v3_slot0_and_algebra_fallback_and_unsupported(tmp_path):
 
 def test_v4_extsload_and_mismatch(tmp_path):
     L = 950
-    pm = addr(0xAAAA)
+    pm = gate.V4_POOL_MANAGER
     pid1, pid2 = "0x" + "11" * 32, "0x" + "22" * 32
     def slots(pid):
         base = int.from_bytes(kec(bytes.fromhex(pid[2:]) + w(6)), "big")   # mapping slot 6
@@ -236,9 +236,9 @@ def test_v4_extsload_and_mismatch(tmp_path):
         st[(pm, SEL_XS + s0.hex())] = w(packed)
         st[(pm, SEL_XS + lq.hex())] = w(liq)
     pools = {
-        pid1: {"venue": "v4", "is_v4": True, "factory": pm, "sqrt_price_x96": str(sqrt), "tick": -5, "liquidity": "777",
+        pid1: {"venue": "v4", "is_v4": True, "factory": None, "sqrt_price_x96": str(sqrt), "tick": -5, "liquidity": "777",
                "tick_sample": [], "bitmap_sample": {"0": "0"}},
-        pid2: {"venue": "v4", "is_v4": True, "factory": pm, "sqrt_price_x96": str(sqrt), "tick": -4, "liquidity": "888",
+        pid2: {"venue": "v4", "is_v4": True, "factory": None, "sqrt_price_x96": str(sqrt), "tick": -4, "liquidity": "888",
                "tick_sample": [], "bitmap_sample": {"0": "0"}},
     }
     for pid in (pid1, pid2):
@@ -291,7 +291,7 @@ def test_partial_block_touched_pools_unverified_but_in_denominator(tmp_path):
 
 # ---------------- tick-table sample check ----------------
 V3P = addr(0x31)
-V4PM = addr(0xAAAA)
+V4PM = gate.V4_POOL_MANAGER
 V4ID = "0x" + "44" * 32
 SQRT = 1 << 96
 
@@ -386,7 +386,7 @@ def v4_chain(ticks, words, liq=777, tick=-5):
 
 
 def v4_pool(ticks, words):
-    return {"venue": "v4", "is_v4": True, "factory": V4PM, "sqrt_price_x96": str(SQRT), "tick": -5, "liquidity": "777",
+    return {"venue": "v4", "is_v4": True, "factory": None, "sqrt_price_x96": str(SQRT), "tick": -5, "liquidity": "777",
             "tick_sample": [{"tick": t, "liquidity_net": str(n)} for t, n in ticks],
             "bitmap_sample": {str(a): str(b) for a, b in words}}
 
@@ -441,3 +441,80 @@ def test_derived_without_window_bounds_is_fail_closed_but_non_derived_compares_a
     pool = v3_pool([], [(0, 9)])                                             # not derived, no bounds: compare everything
     res, _ = run_v3(tmp_path, pool, v3_chain(V3P, [], [(0, 9)]))
     assert res["verified_bitmap_words"][V3P] == [0]
+
+
+def test_v4_pool_manager_constant_equals_engine_constant_bytes():
+    engine = bytes([0x83, 0x66, 0xa3, 0x9c, 0xc6, 0x70, 0xb4, 0x00, 0x1a, 0x11, 0x21, 0xb8, 0xf6, 0xa4, 0x43,
+                    0xa6, 0x43, 0xe4, 0x09, 0x51])        # rh_replay/src/replay.rs:23 (d791b7f)
+    assert gate.V4_POOL_MANAGER == "0x" + engine.hex()
+
+
+def test_v4_factory_field_ignored_even_when_bogus(tmp_path):
+    ticks, words = [(-90, -42)], [(0, 7)]
+    pool = dict(v4_pool(ticks, words), factory="0x" + "bb" * 20)      # wrong factory must not be used as PoolManager
+    ok = gate.run_gate(write_fs(tmp_path, 950, {V4ID: pool}), Chain(1000, {950: v4_chain(ticks, words)}), None)
+    assert ok["venues"]["v4"]["verified"] == 1
+    assert list(ok["venues"]["v4"]["by_factory"]) == ["v4pm"]
+
+
+def test_no_engine_state_not_in_denominator_and_counted(tmp_path):
+    L = 950
+    a, b, c, d = addr(1), addr(2), addr(3), addr(4)
+    pools = {a: v2pool(5, 6), b: {"venue": "v2", "factory": "0xfac0", "last_applied_block": None},
+             c: {"venue": "v2", "factory": "0xfac0"},                                  # no state fields at all
+             d: dict(v3_pool([], [(0, 0)]), window_initialized=False)}                 # V3 with price but no window
+    st = v2state(a, 5, 6)
+    st.update(v3_chain(d, [], []))
+    ch = Chain(1000, {L: st})
+    res = gate.run_gate(write_fs(tmp_path, L, pools), ch, tmp_path / "g.json")
+    v2 = res["venues"]["v2"]
+    assert (v2["verified"], v2["total"], v2["no_engine_state"], v2["rate"]) == (1, 1, 2, 1.0)
+    assert res["venues"]["v3"]["total"] == 0 and res["venues"]["v3"]["no_engine_state"] == 1
+    assert res["no_engine_state_counts"] == {"NO_ENGINE_STATE": 2, "NO_ENGINE_STATE_NO_WINDOW": 1}
+    assert ch.batch_sizes == [1]                                                       # no-state pools not read
+    v = {r["pool"]: r["verdict"] for r in map(json.loads, gzip.open(tmp_path / "gate_pools.jsonl.gz", "rt"))}
+    assert v == {a: "VERIFIED", b: "NO_ENGINE_STATE", c: "NO_ENGINE_STATE", d: "NO_ENGINE_STATE_NO_WINDOW"}
+    assert res["pool_verdicts_file"].endswith("gate_pools.jsonl.gz")
+
+
+def test_per_pool_verdict_file_has_every_pool_and_mismatch_reason(tmp_path):
+    L = 950
+    pools = {addr(1): v2pool(5, 6), addr(2): v2pool(5, 6), addr(3): v2pool(5, 6)}
+    st = v2state(addr(1), 5, 6)
+    st.update(v2state(addr(2), 5, 7))                                                  # mismatch; addr(3) read fails
+    gate.run_gate(write_fs(tmp_path, L, pools), Chain(1000, {L: st}), tmp_path / "g.json")
+    rows = {r["pool"]: r for r in map(json.loads, gzip.open(tmp_path / "gate_pools.jsonl.gz", "rt"))}
+    assert {k: r["verdict"] for k, r in rows.items()} == {addr(1): "VERIFIED", addr(2): "MISMATCH", addr(3): "ERROR"}
+    assert rows[addr(2)]["first_diff"] == {"field": "reserve1", "engine": 6, "chain": 7}
+
+
+# --- review gaps N2b / N4 / N9 ---
+def test_liquidity_alone_mismatch_fails_v3_and_v4(tmp_path):
+    ticks, words = [(-60, -5)], [(0, 1)]
+    st = v3_chain(V3P, ticks, words, liq=4999)                                          # only liquidity differs
+    res, _ = run_v3(tmp_path, v3_pool(ticks, words), st)
+    assert res["failure_samples"][0]["first_diff"] == {"field": "liquidity", "engine": 5000, "chain": 4999}
+    t4, w4 = [(-90, -42)], [(0, 7)]
+    res4 = gate.run_gate(write_fs(tmp_path, 950, {V4ID: v4_pool(t4, w4)}),
+                         Chain(1000, {950: v4_chain(t4, w4, liq=778)}), None)
+    assert res4["failure_samples"][0]["first_diff"] == {"field": "liquidity", "engine": 777, "chain": 778}
+
+
+def test_whole_batch_failure_is_error_not_zero(tmp_path):
+    class Boom(Chain):
+        def call(self, method, params):
+            if method == "eth_call":
+                raise RuntimeError("rpc down")
+            return super().call(method, params)
+    pools = {addr(1): v2pool(0, 0)}                                                     # engine 0/0 must not "match" a failure
+    res = gate.run_gate(write_fs(tmp_path, 950, pools), Boom(1000, {}), None)
+    assert res["venues"]["v2"]["verified"] == 0 and res["fail_reasons"] == {"ERROR": 1}
+    assert res["failure_samples"][0]["first_diff"]["error"].startswith("BATCH_ERROR")
+
+
+def test_missing_engine_field_partial_state_stays_in_denominator(tmp_path):
+    L = 950
+    pools = {addr(1): {"venue": "v2", "factory": "0xf", "reserve0": "5"}}              # reserve1 absent but state exists
+    res = gate.run_gate(write_fs(tmp_path, L, pools), Chain(1000, {L: v2state(addr(1), 5, 6)}), None)
+    assert (res["venues"]["v2"]["verified"], res["venues"]["v2"]["total"]) == (0, 1)
+    assert res["fail_reasons"] == {"MISSING_ENGINE_FIELD": 1}
