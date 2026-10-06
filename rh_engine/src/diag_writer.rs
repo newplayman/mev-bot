@@ -149,6 +149,16 @@ pub struct DiagJsonLine<'a> {
     pub value: u64,
 }
 
+/// The ONLY place the diag writer touches the file. If it is ever reached from a thread flagged as the hot
+/// path (`rh_ctl::events::set_hot_path_thread(true)`), `hot_thread_file_writes` is incremented, so the
+/// counter is a real instrument and not a constant.
+fn diag_file_write(file: &mut File, bytes: &[u8], hot_thread_file_writes: &AtomicU64) {
+    if rh_ctl::events::is_hot_path_thread() {
+        hot_thread_file_writes.fetch_add(1, Ordering::SeqCst);
+    }
+    let _ = file.write_all(bytes);
+}
+
 fn is_zero(v: &u64) -> bool {
     *v == 0
 }
@@ -181,6 +191,7 @@ pub struct AuxDiagWriter {
     dropped: Arc<AtomicU64>,
     stop_signal: Arc<AtomicBool>,
     writer_handle: Option<JoinHandle<()>>,
+    rate_limited: bool,
     // Isolation audit counters: must strictly remain 0 on hot thread!
     pub hot_thread_file_writes: Arc<AtomicU64>,
     pub hot_thread_rpc: Arc<AtomicU64>,
@@ -214,11 +225,13 @@ impl AuxDiagWriter {
 
         let r_ring = ring.clone();
         let r_stop = stop_signal.clone();
+        let hot_thread_file_writes = Arc::new(AtomicU64::new(0));
+        let w_counter = hot_thread_file_writes.clone();
 
         let writer_handle = std::thread::Builder::new()
             .name("aux-diag-writer".to_string())
             .spawn(move || {
-                run_diag_writer_loop(file, r_ring, r_stop, rate_limit_bytes_per_sec);
+                run_diag_writer_loop(file, r_ring, r_stop, rate_limit_bytes_per_sec, w_counter);
             })?;
 
         Ok(Self {
@@ -226,9 +239,15 @@ impl AuxDiagWriter {
             dropped,
             stop_signal,
             writer_handle: Some(writer_handle),
-            hot_thread_file_writes: Arc::new(AtomicU64::new(0)),
+            rate_limited: same_dev,
+            hot_thread_file_writes,
             hot_thread_rpc: Arc::new(AtomicU64::new(0)),
         })
+    }
+
+    /// True when the writer is rate-limited (diag-dir shares a device with the journal dir).
+    pub fn is_rate_limited(&self) -> bool {
+        self.rate_limited
     }
 
     /// Emits a record from the hot thread. Zero heap allocation, zero file IO.
@@ -263,11 +282,32 @@ impl Drop for AuxDiagWriter {
     }
 }
 
+fn format_diag_line(rec: &EngineDiagRecord) -> Option<String> {
+    let line_obj = DiagJsonLine {
+        ts_ns: rec.ts_ns,
+        tag: rec.tag_str(),
+        status: rec.status,
+        order_id: rec.order_id_str(),
+        t_log_recv: rec.t_log_recv,
+        t_pipeline_done: rec.t_pipeline_done,
+        t_plan_built: rec.t_plan_built,
+        t_signed: rec.t_signed,
+        t_journal_durable: rec.t_journal_durable,
+        t_send_raw_returned: rec.t_send_raw_returned,
+        t_feed_arrival: rec.t_feed_arrival,
+        value: rec.value_u64,
+    };
+    let mut line = serde_json::to_string(&line_obj).ok()?;
+    line.push('\n');
+    Some(line)
+}
+
 fn run_diag_writer_loop(
     mut file: File,
     ring: Arc<SpscRing<EngineDiagRecord>>,
     stop_signal: Arc<AtomicBool>,
     rate_limit_bytes_per_sec: Option<u64>,
+    hot_thread_file_writes: Arc<AtomicU64>,
 ) {
     let mut bytes_written_in_window = 0u64;
     let mut window_start = Instant::now();
@@ -277,43 +317,25 @@ fn run_diag_writer_loop(
         let mut wrote_any = false;
 
         while let Some(rec) = ring.pop() {
-            let line_obj = DiagJsonLine {
-                ts_ns: rec.ts_ns,
-                tag: rec.tag_str(),
-                status: rec.status,
-                order_id: rec.order_id_str(),
-                t_log_recv: rec.t_log_recv,
-                t_pipeline_done: rec.t_pipeline_done,
-                t_plan_built: rec.t_plan_built,
-                t_signed: rec.t_signed,
-                t_journal_durable: rec.t_journal_durable,
-                t_send_raw_returned: rec.t_send_raw_returned,
-                t_feed_arrival: rec.t_feed_arrival,
-                value: rec.value_u64,
-            };
-
-            if let Ok(json_str) = serde_json::to_string(&line_obj) {
-                let bytes = json_str.as_bytes();
-                let _ = file.write_all(bytes);
-                let _ = file.write_all(b"\n");
-                let written = bytes.len() + 1;
+            if let Some(line) = format_diag_line(&rec) {
+                diag_file_write(&mut file, line.as_bytes(), &hot_thread_file_writes);
+                let written = line.len();
                 bytes_written_in_window += written as u64;
                 unbatched_bytes += written;
                 wrote_any = true;
 
-                // Sync batching: every 64 KiB
+                // Sync batching: every 64 KiB initiate write-out (sync_file_range WRITE) on this aux thread
                 if unbatched_bytes >= 65536 {
                     sync_batch(&mut file);
                     unbatched_bytes = 0;
                 }
 
-                // Rate limiting check
+                // Rate limiting (only when diag-dir shares a device with the journal)
                 if let Some(max_rate) = rate_limit_bytes_per_sec {
                     let elapsed = window_start.elapsed();
                     if bytes_written_in_window >= max_rate {
                         if elapsed < Duration::from_secs(1) {
-                            let sleep_dur = Duration::from_secs(1) - elapsed;
-                            std::thread::sleep(sleep_dur);
+                            std::thread::sleep(Duration::from_secs(1) - elapsed);
                         }
                         bytes_written_in_window = 0;
                         window_start = Instant::now();
@@ -334,22 +356,8 @@ fn run_diag_writer_loop(
 
     // Final drain upon shutdown
     while let Some(rec) = ring.pop() {
-        let line_obj = DiagJsonLine {
-            ts_ns: rec.ts_ns,
-            tag: rec.tag_str(),
-            status: rec.status,
-            order_id: rec.order_id_str(),
-            t_log_recv: rec.t_log_recv,
-            t_pipeline_done: rec.t_pipeline_done,
-            t_plan_built: rec.t_plan_built,
-            t_signed: rec.t_signed,
-            t_journal_durable: rec.t_journal_durable,
-            t_send_raw_returned: rec.t_send_raw_returned,
-            t_feed_arrival: rec.t_feed_arrival,
-            value: rec.value_u64,
-        };
-        if let Ok(json_str) = serde_json::to_string(&line_obj) {
-            let _ = writeln!(file, "{}", json_str);
+        if let Some(line) = format_diag_line(&rec) {
+            diag_file_write(&mut file, line.as_bytes(), &hot_thread_file_writes);
         }
     }
     let _ = file.flush();
@@ -357,24 +365,9 @@ fn run_diag_writer_loop(
 }
 
 fn sync_batch(file: &mut File) {
-    #[cfg(target_os = "linux")]
-    {
-        use std::os::unix::io::AsRawFd;
-        let fd = file.as_raw_fd();
-        unsafe {
-            // sync_file_range batching: initiate write-out of pages without metadata commit
-            libc::sync_file_range(
-                fd,
-                0,
-                0,
-                libc::SYNC_FILE_RANGE_WRITE | libc::SYNC_FILE_RANGE_WAIT_BEFORE,
-            );
-        }
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = file.flush();
-    }
+    // D8: initiate write-out only (no metadata commit, no journal contention). Safe wrapper lives in rh_hotpath
+    // because this crate forbids unsafe_code. No-op on non-Linux targets.
+    let _ = rh_hotpath::diskio::sync_file_range_write(file);
 }
 
 #[cfg(test)]
@@ -404,6 +397,29 @@ mod tests {
         let content = std::fs::read_to_string(&out_file).unwrap();
         let lines: Vec<&str> = content.trim().lines().collect();
         assert_eq!(lines.len(), 10);
+    }
+
+    #[test]
+    fn test_hot_thread_file_write_counter_is_a_real_instrument() {
+        let dir = tempdir().unwrap();
+        let mut f = File::create(dir.path().join("probe.txt")).unwrap();
+        let counter = AtomicU64::new(0);
+        // not flagged hot: no increment
+        diag_file_write(&mut f, b"a\n", &counter);
+        assert_eq!(counter.load(Ordering::SeqCst), 0);
+        // flagged hot: increment
+        rh_ctl::events::set_hot_path_thread(true);
+        diag_file_write(&mut f, b"b\n", &counter);
+        rh_ctl::events::set_hot_path_thread(false);
+        assert_eq!(counter.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn test_same_device_is_rate_limited() {
+        let dir = tempdir().unwrap();
+        let w = AuxDiagWriter::spawn(&dir.path().join("d"), &dir.path().join("j"), 2, 64).unwrap();
+        assert!(w.is_rate_limited());
+        assert_eq!(w.hot_thread_file_writes.load(Ordering::SeqCst), 0);
     }
 
     #[test]

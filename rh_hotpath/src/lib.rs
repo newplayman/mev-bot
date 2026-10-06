@@ -1,6 +1,7 @@
 pub mod affinity;
 pub mod cli;
 pub mod clock;
+pub mod diskio;
 pub mod event;
 pub mod feed;
 pub mod health;
