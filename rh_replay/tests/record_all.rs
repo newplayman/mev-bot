@@ -103,6 +103,9 @@ fn corpus() -> Vec<Value> {
     // next block: pair 1 moves again
     v.push(sync_log(&addr('a'), big, big * 102, 101, 1));
     v.push(sync_log(&addr('b'), big, big * 101, 101, 2));
+    // pair 2 again, twice with identical state: both stay persistence-blocked (indices 9, 10)
+    v.push(sync_log(&addr('d'), big, big * 101, 101, 3));
+    v.push(sync_log(&addr('d'), big, big * 101, 101, 4));
     v
 }
 
@@ -272,4 +275,17 @@ fn cap_zero_marks_every_extra_computation_capped() {
         }
     }
     assert!(capped >= 3, "scenario has dedup+persistence+hooked, got {capped}");
+}
+
+#[test]
+fn record_all_leaves_no_dedup_memory_behind() {
+    // Pair 2 is persistence-blocked in off mode, so no dedup memo exists for it. If the extra
+    // (record-all) path wrote one, the repeated identical signal at index 10 would additionally
+    // list DEDUP_UNCHANGED_STATE in would_block.
+    let on = run(Some(500));
+    for idx in [4u64, 9, 10] {
+        let (_, s) = on.signals.iter().find(|(i, _)| *i == idx).unwrap_or_else(|| panic!("no signal at {idx}"));
+        assert_eq!(s["would_block"], json!(["PAIR_PERSISTENCE_LOW"]), "log {idx}: {s}");
+        assert!(s["estimate"].is_object());
+    }
 }
