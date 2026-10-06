@@ -2091,5 +2091,37 @@ def test_lease_alert_in_ledger_does_not_halt(
     assert bridge.is_governor_ok() is True
 
 
+def test_heartbeat_omits_lease_id_when_no_active_lease(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """F2: CTL_INTERFACE_v0.3 heartbeat: omit lease_id when no active lease to avoid Rust get_string null rejection."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
 
+    # Before hello: no active lease. Advance clock to trigger heartbeat
+    assert bridge.active_lease is None
+    clock.advance(1.5)
+    bridge.poll_once()
 
+    msgs = peer.read_msgs()
+    hbs = [m for m in msgs if m["type"] == "heartbeat"]
+    assert len(hbs) >= 1
+    hb = hbs[0]
+    # lease_id must be omitted (not present as key, and definitely not null)
+    assert "lease_id" not in hb
+
+    # Now send hello and grant lease
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=10)
+    bridge.poll_once()
+    assert bridge.active_lease is not None
+    active_id = bridge.active_lease["lease_id"]
+
+    # Trigger heartbeat with active lease
+    clock.advance(1.5)
+    bridge.poll_once()
+    msgs2 = peer.read_msgs()
+    hbs2 = [m for m in msgs2 if m["type"] == "heartbeat"]
+    assert len(hbs2) >= 1
+    hb2 = hbs2[-1]
+    assert "lease_id" in hb2
+    assert hb2["lease_id"] == active_id

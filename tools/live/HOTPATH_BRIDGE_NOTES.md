@@ -198,4 +198,18 @@ python -m tools.live.hotpath_bridge \
   - 不修改 `receipt_ledger.py`。
   - 桥接自身通过 `get_unexpected_ledger_alerts()` 显式识别并过滤 `lease:` 前缀的告警，不将其视作异常，**绝不因此触发 halt**。
 
+---
+
+## 七、fix5: 心跳 lease_id 规范、排空结算 (drain) 与启动独立对账
+
+### 1. 心跳 lease_id 形态与规范条款 (F2)
+- **文档条款对照**：
+  - `CTL_INTERFACE_v0.3_398d5aa.md` Section 2 规定：
+    - `heartbeat` 消息字段列表：`governor_ok`, `daily_remaining_wei`, `lease_id`, `lease_ttl_refreshed`(bool)。
+    - 对照 `lease_ack` 明确标注了 `lease_id(或 null)`，而 `heartbeat` 表中并未允许 `null`。
+- **问题根因**：
+  - 桥接在无活跃租约时原先序列化出 `lease_id: null`。Rust 端协议反序列化使用 `get_string` 读取字段，当字段显式为 JSON `null` 时类型不匹配导致消息被静默丢弃。
+- **解决方案与选择**：
+  - 无活跃租约时，按协议文档省略 `lease_id` 键（不发送 `lease_id` 字段），绝不输出 `null`；仅在存在有效 `active_lease` 时发送 `lease_id: "<id>"`。
+
 

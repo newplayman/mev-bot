@@ -1009,8 +1009,6 @@ class HotpathBridge:
             self.last_heartbeat_time = now
             used_and_reserved = self.gov.state.daily_gas_wei_used + self.gov.state.daily_gas_wei_reserved
             rem_wei = max(0, self.gov.config.max_gas_wei_per_day - used_and_reserved)
-            lease_id = self.active_lease["lease_id"] if self.active_lease else None
-
             # Refresh lease TTL if expiring soon
             ttl_refreshed = False
             if self.active_lease is not None and not self.rust_silent:
@@ -1018,13 +1016,16 @@ class HotpathBridge:
                 if (now - self.active_lease["granted_at"]) >= (self.active_lease["ttl_s"] / 2.0):
                     ttl_refreshed = self.refresh_lease_ttl()
 
-            self.send_msg(
-                "heartbeat",
-                governor_ok=gov_ok,
-                daily_remaining_wei=rem_wei,
-                lease_id=lease_id,
-                lease_ttl_refreshed=ttl_refreshed,
-            )
+            # F2: CTL_INTERFACE_v0.3 heartbeat: omit lease_id when no active lease to avoid Rust null rejection
+            hb_kwargs: Dict[str, Any] = {
+                "governor_ok": gov_ok,
+                "daily_remaining_wei": rem_wei,
+                "lease_ttl_refreshed": ttl_refreshed,
+            }
+            if self.active_lease is not None:
+                hb_kwargs["lease_id"] = self.active_lease["lease_id"]
+
+            self.send_msg("heartbeat", **hb_kwargs)
 
     # -- Socket Connect / Listen / Poll Loop --
 
