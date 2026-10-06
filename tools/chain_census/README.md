@@ -125,6 +125,7 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shard
 - 字节码：`--quoter-bytecode-file`（预编译 runtime hex）或 `RH_BYTECODE_DIR/UniversalOpportunityQuoter.bin-runtime.hex`（与 radar_full_scanner 同机制），都没有才回退 solc（节点无 solc 时必须预先提供）。
 - 限速/保护：`--max-rps`（默认 150，所有方法合计，令牌桶）；`--quiet-file`（存在则降到 `--quiet-rps` 默认 20）；`--pause-file`（存在则全停）；每 10 s 轮询 head 滞后（复用 health_watch.sample/is_breach），> `--pause-lag-s`（2.0）连续 3 次自动暂停，连续 3 次健康恢复，事件含时间戳写入 stats；`--stop-file` 结束。
 - 对照组：`--control-sample-pct`（默认 2）抽 estimate.ok 信号，在引擎同一 amount_in 上对比 gross；report 的 `--onchain-quotes` 节给出一致性，符号一致率 < 95% 整节标 `ONCHAIN_QUOTER_DISAGREES`。金额全为理论值。
+- 吞吐（fix1/2）：队列按 (cheap,expensive) 只留最新一条（旧的记 SUPERSEDED，无 RPC）、最新块优先；`--pair-min-interval-blocks`（默认 10）同一对每 N 块最多报一次（THROTTLED_PAIR）；先报粗网格 `--coarse-sizes-usd`（30,300,3000），仅当粗网格有正利润才在最优粗尺寸的邻域内细化其余 size；`--workers`（默认 4）线程共享全局令牌桶；过期（STALE）信号入队前即丢弃，不发 RPC。V4 池报价前校验 keccak256(abi.encode(PoolKey)) == pool id，不符记 POOLKEY_MISMATCH（不花 RPC）；tick_spacing / tickSpacing 两种键名均可。stats 按类别给 eligible_unique_pairs、quoted_pairs、coverage_pairs / coverage_signals、calls_per_quoted_pair。
 - hook 额外 gas 未建模（`--hook-gas-extra` 默认 0，行内 `hook_gas_not_modeled`）。
 
 ```bash
