@@ -133,6 +133,17 @@ pub fn build_shadow_order(
         resolve_initial_fee_source(meta_e, v2_fee_table)
     };
 
+    // Python `fee_res.fee_status`: registry-verified fee unless the export says otherwise.
+    let fee_status_of = |pid: &PoolId| -> String {
+        watchlist
+            .pool_props
+            .get(pid)
+            .and_then(|p| p.fee_status.clone())
+            .unwrap_or_else(|| "VERIFIED".to_string())
+    };
+    let fee_status_cheap = fee_status_of(&sig.pool_cheap);
+    let fee_status_expensive = fee_status_of(&sig.pool_expensive);
+
     let venue_cheap = if meta_c.is_v4 {
         "v4"
     } else if meta_c.is_v3 {
@@ -266,9 +277,13 @@ pub fn build_shadow_order(
         exec_sim_arb_v4_target: "".to_string(),
         fee_source_cheap,
         fee_source_expensive,
-        fee_status: "VERIFIED".to_string(),
-        fee_status_cheap: "VERIFIED".to_string(),
-        fee_status_expensive: "VERIFIED".to_string(),
+        fee_status: if fee_status_cheap == "VERIFIED" && fee_status_expensive == "VERIFIED" {
+            "VERIFIED".to_string()
+        } else {
+            "UNVERIFIED".to_string()
+        },
+        fee_status_cheap,
+        fee_status_expensive,
         flashloan_amount_wei: size_in_wei_val.clone(),
         flashloan_asset: flashloan_asset.clone(),
         flashloan_cap_wei,
@@ -618,6 +633,9 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
         );
         for m in rpc.miss_samples.iter().take(8) {
             eprintln!("TAPE_MISS sample: {m}");
+        }
+        for m in rpc.remaining_summary(16) {
+            eprintln!("TAPE_UNSERVED: {m}");
         }
     }
     eprintln!("scheduler: {:?}", pl.scheduler_stats);

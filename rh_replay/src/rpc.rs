@@ -159,6 +159,29 @@ impl TapeRpc {
     pub fn remaining_count(&self) -> usize {
         self.entries_by_key.values().map(|q| q.len()).sum()
     }
+
+    /// Short descriptions of tape entries that were never served (diagnostics only).
+    pub fn remaining_summary(&self, limit: usize) -> Vec<String> {
+        let mut out = Vec::new();
+        for ((method, params), q) in &self.entries_by_key {
+            for rec in q {
+                if out.len() >= limit {
+                    return out;
+                }
+                let head: String = params.chars().take(120).collect();
+                let tail: String = {
+                    let n = params.chars().count();
+                    params.chars().skip(n.saturating_sub(100)).collect()
+                };
+                out.push(format!(
+                    "{method} seq={:?} err={} params={head} ... {tail}",
+                    rec.seq,
+                    rec.error.is_some()
+                ));
+            }
+        }
+        out
+    }
 }
 
 impl Default for TapeRpc {

@@ -117,6 +117,8 @@ pub struct ExportedPool {
     #[serde(default)]
     pub fee_bps_hex: Option<String>,
     pub fee_ok: bool,
+    #[serde(default)]
+    pub fee_status: Option<String>,
     pub venue: Option<String>,
 }
 

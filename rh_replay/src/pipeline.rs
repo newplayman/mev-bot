@@ -56,6 +56,10 @@ pub const LOCAL_STATE_HALF_WIDTH_WORDS: i32 = 16;
 pub const LOCAL_BOOTSTRAP_MULTICALL_MAX_SUBCALLS: usize = 256;
 /// `local_audit_max_per_sec` after the local2 budget default (200 -> 2000) is applied.
 pub const LOCAL_AUDIT_MAX_PER_SEC: u64 = 2000;
+/// `PipelineConfig.local_prescreen_prune_directions` (default False: both directions evaluated).
+pub const LOCAL_PRESCREEN_PRUNE_DIRECTIONS: bool = false;
+/// `PipelineConfig.local2_word_boundary_steps` (default "off").
+pub const LOCAL2_WORD_BOUNDARY_STEPS: bool = false;
 pub const HOT_POOL_WINDOW_SECONDS: f64 = 60.0;
 pub const EAGER_RETRY_MAX: u32 = 3;
 /// Median gas used by the oracle run (`reports/audit8/INCUMBENT_REALIZED.json`).
@@ -1493,9 +1497,9 @@ impl<'w> Pipeline<'w> {
             self.market.base_fee_wei,
             Some(MEDIAN_GAS_USED),
             self.cfg.min_net_profit_usd,
-            true,
+            LOCAL_PRESCREEN_PRUNE_DIRECTIONS,
             None,
-            false,
+            LOCAL2_WORD_BOUNDARY_STEPS,
             &self.clock,
         );
 

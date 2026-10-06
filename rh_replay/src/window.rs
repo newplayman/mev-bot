@@ -546,13 +546,13 @@ impl LocalStateStore {
                 self.multicall_rpc_failures += 1;
                 let reason = if tick_spacing.is_none() {
                     format!(
-                        "TICKSPACING_CALL_FAILED{}",
-                        err1.as_ref().map(|e| format!(": {e}")).unwrap_or_default()
+                        "TICKSPACING_CALL_FAILED: {}",
+                        err1.clone().unwrap_or_else(|| "EMPTY_BATCH_RESULT".to_string())
                     )
                 } else {
                     format!(
-                        "SLOT0_CALL_FAILED{}",
-                        err1.as_ref().map(|e| format!(": {e}")).unwrap_or_default()
+                        "SLOT0_CALL_FAILED: {}",
+                        err1.clone().unwrap_or_else(|| "EMPTY_BATCH_RESULT".to_string())
                     )
                 };
                 return Ok(fail(self, &reason, tick_spacing.unwrap_or(1)));
@@ -629,11 +629,13 @@ impl LocalStateStore {
             .collect();
         let calls2: Vec<(&str, &[u8])> = calls2_data.iter().map(|c| (pool_addr, c.as_slice())).collect();
 
-        // Send calls2 in chunks
-        let mut initialized_indices = Vec::new();
-        let mut scan_err = None;
+        // Step 2 (tick bitmap words). Python `_batched_requests` sends EVERY chunk first and only
+        // stops early when a chunk fails as a whole; per-sub-call failures are examined after all
+        // chunks were fetched (so later chunks' RPC calls are still issued).
         let step = self.multicall_max_subcalls;
-        for (i, chunk) in calls2.chunks(step).enumerate() {
+        let mut scan_err: Option<String> = None;
+        let mut all_r2: Vec<(bool, Vec<u8>)> = Vec::with_capacity(calls2.len());
+        for chunk in calls2.chunks(step) {
             let cd2 = encode_aggregate3(chunk);
             let p2 = [
                 serde_json::json!({ "to": MULTICALL3_ADDRESS, "data": cd2 }),
@@ -642,11 +644,12 @@ impl LocalStateStore {
             self.bootstrap_calls += 1;
             self.multicall_subcalls += chunk.len() as u64;
             let (r2_hex, err2) = client.call_raw("eth_call", &p2)?;
-            let r2_data = match r2_hex {
+            match r2_hex {
                 Some(h) => match decode_aggregate3(&h) {
-                    Ok(r) if r.len() == chunk.len() => r,
+                    Ok(r) if r.len() == chunk.len() => all_r2.extend(r),
                     Ok(_) => {
                         self.multicall_rpc_failures += 1;
+                        self.batch_decode_errors += 1;
                         scan_err = Some("TICK_BITMAP_CALL_FAILED: BATCH_DECODE_ERROR".to_string());
                         break;
                     }
@@ -661,29 +664,28 @@ impl LocalStateStore {
                 None => {
                     self.multicall_rpc_failures += 1;
                     scan_err = Some(format!(
-                        "TICK_BITMAP_CALL_FAILED{}",
-                        err2.as_ref().map(|e| format!(": {e}")).unwrap_or_default()
+                        "TICK_BITMAP_CALL_FAILED: {}",
+                        err2.unwrap_or_else(|| "EMPTY_BATCH_RESULT".to_string())
                     ));
                     break;
                 }
-            };
-            for (ok, rd) in &r2_data {
+            }
+        }
+        let mut initialized_indices = Vec::new();
+        if scan_err.is_none() {
+            for (ok, rd) in &all_r2 {
                 if !ok {
-                    scan_err =
-                        Some("TICK_BITMAP_CALL_FAILED: MULTICALL_SUBCALL_FAILED".to_string());
+                    scan_err = Some("TICK_BITMAP_CALL_FAILED: MULTICALL_SUBCALL_FAILED".to_string());
                     break;
                 }
                 if rd.len() < 32 {
-                    scan_err =
-                        Some("TICK_BITMAP_CALL_FAILED: SUBCALL_SHORT_RETURNDATA".to_string());
+                    scan_err = Some("TICK_BITMAP_CALL_FAILED: SUBCALL_SHORT_RETURNDATA".to_string());
                     break;
                 }
             }
-            if scan_err.is_some() {
-                break;
-            }
-            let chunk_words = &words[i * step..i * step + chunk.len()];
-            for (&w, (_ok, rd)) in chunk_words.iter().zip(r2_data.iter()) {
+        }
+        if scan_err.is_none() {
+            for (&w, (_ok, rd)) in words.iter().zip(all_r2.iter()) {
                 let bitmap = U256::from_be_slice(&rd[0..32]);
                 if bitmap != U256::ZERO {
                     for bit in 0..256 {
@@ -695,6 +697,7 @@ impl LocalStateStore {
             }
         }
 
+        // Step 3 (ticks()), same fetch-all-then-validate order.
         let mut ticks = BTreeMap::new();
         let mut phantom_count = 0;
         if scan_err.is_none() && !initialized_indices.is_empty() {
@@ -711,7 +714,8 @@ impl LocalStateStore {
             let calls3: Vec<(&str, &[u8])> =
                 calls3_data.iter().map(|c| (pool_addr, c.as_slice())).collect();
 
-            for (i, chunk) in calls3.chunks(step).enumerate() {
+            let mut all_r3: Vec<(bool, Vec<u8>)> = Vec::with_capacity(calls3.len());
+            for chunk in calls3.chunks(step) {
                 let cd3 = encode_aggregate3(chunk);
                 let p3 = [
                     serde_json::json!({ "to": MULTICALL3_ADDRESS, "data": cd3 }),
@@ -720,11 +724,12 @@ impl LocalStateStore {
                 self.bootstrap_calls += 1;
                 self.multicall_subcalls += chunk.len() as u64;
                 let (r3_hex, err3) = client.call_raw("eth_call", &p3)?;
-                let r3_data = match r3_hex {
+                match r3_hex {
                     Some(h) => match decode_aggregate3(&h) {
-                        Ok(r) if r.len() == chunk.len() => r,
+                        Ok(r) if r.len() == chunk.len() => all_r3.extend(r),
                         Ok(_) => {
                             self.multicall_rpc_failures += 1;
+                            self.batch_decode_errors += 1;
                             scan_err = Some("TICKS_CALL_FAILED: BATCH_DECODE_ERROR".to_string());
                             break;
                         }
@@ -739,13 +744,15 @@ impl LocalStateStore {
                     None => {
                         self.multicall_rpc_failures += 1;
                         scan_err = Some(format!(
-                            "TICKS_CALL_FAILED{}",
-                            err3.as_ref().map(|e| format!(": {e}")).unwrap_or_default()
+                            "TICKS_CALL_FAILED: {}",
+                            err3.unwrap_or_else(|| "EMPTY_BATCH_RESULT".to_string())
                         ));
                         break;
                     }
-                };
-                for (ok, rd) in &r3_data {
+                }
+            }
+            if scan_err.is_none() {
+                for (ok, rd) in &all_r3 {
                     if !ok {
                         scan_err = Some("TICKS_CALL_FAILED: MULTICALL_SUBCALL_FAILED".to_string());
                         break;
@@ -755,11 +762,9 @@ impl LocalStateStore {
                         break;
                     }
                 }
-                if scan_err.is_some() {
-                    break;
-                }
-                let chunk_rts = &raw_ticks[i * step..i * step + chunk.len()];
-                for (&rt, (_ok, rd)) in chunk_rts.iter().zip(r3_data.iter()) {
+            }
+            if scan_err.is_none() {
+                for (&rt, (_ok, rd)) in raw_ticks.iter().zip(all_r3.iter()) {
                     let liquidity_gross = U256::from_be_slice(&rd[0..32]);
                     let liquidity_net = to_signed_128(U256::from_be_slice(&rd[32..64]));
                     if liquidity_gross == U256::ZERO {
@@ -1109,8 +1114,8 @@ impl LocalStateStore {
             None => {
                 self.multicall_rpc_failures += 1;
                 let reason = format!(
-                    "V4_SLOT0_EXTSLOAD_FAILED{}",
-                    err1.as_ref().map(|e| format!(": {e}")).unwrap_or_default()
+                    "V4_SLOT0_EXTSLOAD_FAILED: {}",
+                    err1.clone().unwrap_or_else(|| "EMPTY_BATCH_RESULT".to_string())
                 );
                 return Ok(fail(self, &reason));
             }
@@ -1180,8 +1185,8 @@ impl LocalStateStore {
                 None => {
                     self.multicall_rpc_failures += 1;
                     scan_err = Some(format!(
-                        "V4_TICK_BITMAP_EXTSLOAD_FAILED{}",
-                        err2.as_ref().map(|e| format!(": {e}")).unwrap_or_default()
+                        "V4_TICK_BITMAP_EXTSLOAD_FAILED: {}",
+                        err2.clone().unwrap_or_else(|| "EMPTY_BATCH_RESULT".to_string())
                     ));
                     break;
                 }
@@ -1245,8 +1250,8 @@ impl LocalStateStore {
                     None => {
                         self.multicall_rpc_failures += 1;
                         scan_err = Some(format!(
-                            "V4_TICKS_EXTSLOAD_FAILED{}",
-                            err3.as_ref().map(|e| format!(": {e}")).unwrap_or_default()
+                            "V4_TICKS_EXTSLOAD_FAILED: {}",
+                            err3.clone().unwrap_or_else(|| "EMPTY_BATCH_RESULT".to_string())
                         ));
                         break;
                     }
