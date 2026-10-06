@@ -41,6 +41,46 @@ impl RedactedKey {
         addr
     }
 
+    pub fn verify_expected_address(&self, expected_address: &str) -> Result<(), KeyFileError> {
+        let exp_clean = expected_address
+            .strip_prefix("0x")
+            .or_else(|| expected_address.strip_prefix("0X"))
+            .unwrap_or(expected_address);
+
+        if exp_clean.len() != 40 || !exp_clean.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err(KeyFileError("invalid expected address format".into()));
+        }
+
+        let mut exp_bytes = [0u8; 20];
+        if hex::decode_to_slice(exp_clean, &mut exp_bytes).is_err() {
+            return Err(KeyFileError("invalid expected address format".into()));
+        }
+
+        let derived = self.ethereum_address();
+        if derived != exp_bytes {
+            return Err(KeyFileError(format!(
+                "signer address mismatch: derived 0x{}, expected {}",
+                hex::encode(derived),
+                expected_address
+            )));
+        }
+
+        // If expected address is mixed-case EIP-55 format, ensure checksum matches
+        let has_lower = exp_clean.chars().any(|c| c.is_ascii_lowercase() && c.is_alphabetic());
+        let has_upper = exp_clean.chars().any(|c| c.is_ascii_uppercase() && c.is_alphabetic());
+        if has_lower && has_upper {
+            let checksummed = crate::abi::to_checksum_address(&derived);
+            if expected_address != checksummed {
+                return Err(KeyFileError(format!(
+                    "signer expected address checksum mismatch: expected {}, valid checksum is {}",
+                    expected_address, checksummed
+                )));
+            }
+        }
+
+        Ok(())
+    }
+
     pub(crate) fn sign_prehash_eip1559(
         &self,
         sighash: &[u8; 32],
@@ -76,7 +116,7 @@ impl RedactedKey {
     }
 }
 
-pub fn check_key_file_perms(path: &Path) -> Vec<String> {
+pub fn check_key_file_perms_with_uid(path: &Path, expected_uid: u32) -> Vec<String> {
     let mut problems = Vec::new();
     let meta = match std::fs::symlink_metadata(path) {
         Ok(m) => m,
@@ -92,8 +132,7 @@ pub fn check_key_file_perms(path: &Path) -> Vec<String> {
     }
 
     let uid = meta.uid();
-    let cur_uid = unsafe { libc::getuid() };
-    if uid != cur_uid {
+    if uid != expected_uid {
         problems.push("key file is not owned by the current user".to_string());
     }
 
@@ -129,14 +168,23 @@ pub fn check_key_file_perms(path: &Path) -> Vec<String> {
     problems
 }
 
+pub fn check_key_file_perms(path: &Path) -> Vec<String> {
+    let cur_uid = unsafe { libc::getuid() };
+    check_key_file_perms_with_uid(path, cur_uid)
+}
+
 const SECPK1_N: [u8; 32] = [
     0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
     0xfe, 0xba, 0xae, 0xdc, 0xe6, 0xaf, 0x48, 0xa0, 0x3b, 0xbf, 0xd2, 0x5e, 0x8c, 0xd0, 0x36,
     0x41, 0x41,
 ];
 
-pub fn load_key_file(path: impl AsRef<Path>) -> Result<RedactedKey, KeyFileError> {
+pub(crate) fn load_key_file(path: impl AsRef<Path>) -> Result<RedactedKey, KeyFileError> {
     let p = path.as_ref();
+    if p.as_os_str().is_empty() {
+        return Err(KeyFileError("key file path cannot be empty".into()));
+    }
+
     let problems = check_key_file_perms(p);
     if !problems.is_empty() {
         return Err(KeyFileError(format!(
@@ -181,6 +229,12 @@ pub fn load_key_file(path: impl AsRef<Path>) -> Result<RedactedKey, KeyFileError
         ));
     }
 
+    let file_size = st.st_size;
+    if file_size <= 0 || file_size > 4096 {
+        unsafe { libc::close(fd) };
+        return Err(KeyFileError("key file is not 64 hex characters".into()));
+    }
+
     let mut file = unsafe { File::from_raw_fd(fd) };
     use std::io::Read;
     let mut buf = Zeroizing::new(vec![0u8; 4096]);
@@ -221,4 +275,13 @@ pub fn load_key_file(path: impl AsRef<Path>) -> Result<RedactedKey, KeyFileError
         .map_err(|_| KeyFileError("invalid private key".into()))?;
 
     Ok(RedactedKey { signing_key })
+}
+
+pub fn load_key_file_with_expected_address(
+    path: impl AsRef<Path>,
+    expected_address: &str,
+) -> Result<RedactedKey, KeyFileError> {
+    let key = load_key_file(path)?;
+    key.verify_expected_address(expected_address)?;
+    Ok(key)
 }

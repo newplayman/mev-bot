@@ -3,6 +3,10 @@ name = "rh_signer"
 version = "0.1.0"
 edition = "2021"
 
+[[bin]]
+name = "rh-signer-dryrun"
+path = "bin/rh_signer_dryrun.rs"
+
 [dependencies]
 k256 = { version = "0.13", features = ["ecdsa", "arithmetic"] }
 tiny-keccak = { version = "2.0.2", features = ["keccak"] }

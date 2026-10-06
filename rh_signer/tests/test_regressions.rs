@@ -3,13 +3,25 @@ mod common;
 use common::{create_test_key, create_test_signer, EXECUTOR_ADDRESS};
 use rh_signer::abi::{encode_execute_arb, encode_execute_arb_guarded, is_checksum_address, to_checksum_address};
 use rh_signer::error::SignRefused;
-use rh_signer::key::load_key_file;
 use rh_signer::signer::ExecutorSigner;
 use rh_signer::types::{ArbPlan, PoolGuard};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
+
+/// Address derived from the deterministic TEST ONLY key. Every key load in tests goes through
+/// the expected-address check; the raw (unchecked) loader is crate-private.
+#[allow(dead_code)]
+const TEST_SIGNER_ADDRESS: &str = "0xeBbd172E9608706716E174b32C7DEeCa5aa6cD2C";
+
+#[allow(dead_code)]
+fn load_test_key(
+    path: impl AsRef<std::path::Path>,
+) -> Result<rh_signer::key::RedactedKey, rh_signer::error::KeyFileError> {
+    rh_signer::key::load_key_file_with_expected_address(path, TEST_SIGNER_ADDRESS)
+}
+
 
 // ---------------------------------------------------------------------------
 // Helper: get a valid sample plan and calldata for testing
@@ -106,6 +118,7 @@ fn test_f1_reject_duplicate_and_case_variant_keys() {
 
     let res = ExecutorSigner::new(
         key,
+        TEST_SIGNER_ADDRESS,
         EXECUTOR_ADDRESS,
         &allowed_tokens,
         &allowed_pools,
@@ -136,6 +149,7 @@ fn test_f1_reject_duplicate_and_case_variant_keys() {
     );
     let res2 = ExecutorSigner::new(
         key2,
+        TEST_SIGNER_ADDRESS,
         EXECUTOR_ADDRESS,
         &dup_tokens,
         &allowed_pools,
@@ -155,6 +169,7 @@ fn test_f1_reject_duplicate_and_case_variant_keys() {
     ];
     let res3 = ExecutorSigner::new(
         key3,
+        TEST_SIGNER_ADDRESS,
         EXECUTOR_ADDRESS,
         &allowed_tokens,
         &dup_pools,
@@ -345,6 +360,7 @@ fn test_f5_reject_non_checksum_executor_address() {
 
     let res = ExecutorSigner::new(
         key,
+        TEST_SIGNER_ADDRESS,
         &lower_exec,
         &allowed_tokens,
         &allowed_pools,
@@ -363,6 +379,7 @@ fn test_f5_reject_non_checksum_executor_address() {
     let upper_exec = format!("0x{}", hex::encode(hex::decode(&lower_exec[2..]).unwrap()).to_uppercase());
     let res_upper = ExecutorSigner::new(
         key2,
+        TEST_SIGNER_ADDRESS,
         &upper_exec,
         &allowed_tokens,
         &allowed_pools,
@@ -378,6 +395,7 @@ fn test_f5_reject_non_checksum_executor_address() {
     let key3 = create_test_key();
     let res_valid = ExecutorSigner::new(
         key3,
+        TEST_SIGNER_ADDRESS,
         EXECUTOR_ADDRESS,
         &allowed_tokens,
         &allowed_pools,
@@ -413,7 +431,7 @@ fn test_f6_zeroizing_on_key_error_path() {
     }
     std::fs::set_permissions(&bad_key_file, std::fs::Permissions::from_mode(0o600)).unwrap();
 
-    let res = load_key_file(&bad_key_file);
+    let res = load_test_key(&bad_key_file);
     assert!(res.is_err(), "must reject invalid key scalar");
     assert_eq!(res.err().unwrap().0, "invalid private key");
 }
@@ -771,24 +789,24 @@ fn test_safety_table_line_ref_checker_non_vacuous() {
     );
     assert_eq!(baseline_res.unwrap(), 55, "baseline safety table must pass");
 
-    // 2. Non-vacuity Proof 1: Mis-pointing row 32 (guard_which_nonzero_v3) from :414 to :403 must fail
-    let mispointed_v3 = content.replace("src/signer.rs:414", "src/signer.rs:403");
+    // 2. Non-vacuity Proof 1: Mis-pointing row 32 (guard_which_nonzero_v3) from :420 to :409 must fail
+    let mispointed_v3 = content.replace("src/signer.rs:420", "src/signer.rs:409");
     let res_v3 = verify_safety_table_line_refs(&mispointed_v3, &signer_lines, &abi_lines, &readme_content);
-    assert!(res_v3.is_err(), "checker must fail when row 32 is mispointed to :403");
+    assert!(res_v3.is_err(), "checker must fail when row 32 is mispointed to :409");
     let err_v3 = res_v3.unwrap_err();
     assert!(err_v3.contains("refuse_signer_guard_which_nonzero_v3"), "err must mention row 32: {}", err_v3);
-    println!("[NON-VACUITY PROOF 1] Successfully rejected mispointed row 32 (signer.rs:403):\n{}", err_v3);
+    println!("[NON-VACUITY PROOF 1] Successfully rejected mispointed row 32 (signer.rs:409):\n{}", err_v3);
 
-    // 3. Non-vacuity Proof 2: Mis-pointing row 34 (guard_which_nonzero_v4) from :425 to :428 must fail
-    let mispointed_v4 = content.replace("src/signer.rs:425", "src/signer.rs:428");
+    // 3. Non-vacuity Proof 2: Mis-pointing row 34 (guard_which_nonzero_v4) from :431 to :434 must fail
+    let mispointed_v4 = content.replace("src/signer.rs:431", "src/signer.rs:434");
     let res_v4 = verify_safety_table_line_refs(&mispointed_v4, &signer_lines, &abi_lines, &readme_content);
     assert!(res_v4.is_err(), "checker must fail when row 34 is mispointed to :428");
     let err_v4 = res_v4.unwrap_err();
     assert!(err_v4.contains("refuse_signer_guard_which_nonzero_v4"), "err must mention row 34: {}", err_v4);
-    println!("[NON-VACUITY PROOF 2] Successfully rejected mispointed row 34 (signer.rs:428):\n{}", err_v4);
+    println!("[NON-VACUITY PROOF 2] Successfully rejected mispointed row 34 (signer.rs:434):\n{}", err_v4);
 
     // 4. Non-vacuity Proof 3: Mis-pointing row 1 from :655 to :10 must fail
-    let mispointed_r1 = content.replace("src/signer.rs:655", "src/signer.rs:10");
+    let mispointed_r1 = content.replace("src/signer.rs:661", "src/signer.rs:10");
     let res_r1 = verify_safety_table_line_refs(&mispointed_r1, &signer_lines, &abi_lines, &readme_content);
     assert!(res_r1.is_err(), "checker must fail when row 1 is mispointed to :10");
     let err_r1 = res_r1.unwrap_err();
