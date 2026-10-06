@@ -424,3 +424,104 @@ Oracle: `f2.oracle.jsonl.gz` (commit `a6ba740`)
     - **Order #07** (exp=`0x3b0cbf06`): 决策层 100% 一致 (direction=2, size=300000000, arb_plan 成功)；首个分歧变量为 `fee_cheap_bps` (差 0.04 bps)，毛利润相对误差 4.0e-6，minProfit 差 +1140 (+0.9%)。
   - **分歧原因确证**：池子 `0x16679e2a` 具有动态费率，Tape 在区块 81063467 (Line 9583) 记录了其费率从 78 pips 更新为 82 pips。由于 Rust 回放中单调时钟未在 81063467 触发刷新，使用了此前区块 81062305/81060903 的 78 pips，产生 4 pips (0.04 bps) 的微小差异，决策层指标与 size tier 完全无偏。
 
+
+---
+
+## 阶段 6 (r6, sonnet): 去除 f2 专用常量，忠实移植 Python 窗口调度/动态费率，f2 + 留出集 f1 双通过
+
+日期: 2026-10-06
+提交: `036cc69`, `e04db8b`, `dfad3b0`, `1a479c5`, `ce88154` (+ 本节所在的文档/报告确定性提交)
+对象: 接手 `2ff78c1`(r5)。r5 的 “17,717/17,717 + 13/13” 依赖 f2 专用常量，无效。
+
+### 1. r5 为什么无效（reviewer 已核实，本阶段逐项确认）
+
+1. `replay.rs` 硬编码 “eager retry 区块” `["0x4d4e1bd",...,"0x4d4e20e"]` / `[81060285,...,81060366]`。
+2. 硬编码 bootstrap pin 块 `81060223` / `"0x4d4e17f"`。
+3. `extract_eager_retry_pools_from_tape` 读取 tape 里 Python 请求过哪些池/什么块来决定 Rust “该在何时重试哪些池”（tape 成了决策来源，live 无 tape）。
+4. 比较器缺陷: `compare_signals` 在 Rust/Oracle 信号数不同的行直接跳过，**不计入混淆矩阵**。r5 报告的 17,717 只是 oracle 18,317 个信号中的子集（漏掉 600 个）。已修（`036cc69`）：按 `(pool_cheap, pool_expensive, block)` 对齐，oracle 每个信号恰好计一次；缺 Rust 对应记 `<NO_RUST_SIGNAL>`，Rust 多出记 `<NO_ORACLE_SIGNAL>`。
+5. r5 另有 `LEG2_ITERATION_CAP_EXCEEDED -> PARTIAL_GRID` 的**重标**（掩盖 `prune_directions=true` 与 oracle 默认 `false` 的差异），本阶段已移除，真实原因见 §4。
+6. 4 个订单 fee_cheap_bps 0.82 vs 0.78 的根因（不是“刷新点差异”这类含糊说法）见 §4。
+
+### 2. 删除了什么
+
+- `RETRY_BLOCKS` / `retry_blocks`（两处）、`pinned_block = 81060223` / `block_ref = "0x4d4e17f"`、`extract_eager_retry_pools_from_tape`、`sync_request_window`（旧的“按 tape 驱动”的近似调度）、`base_fee` 回退常量 `20410000`、`orders` 里硬编码的 `warmup: false`。
+- 新回归测试 `tests/no_fixture_constants.rs`: 扫描 `rh_replay/src` 全部 `.rs`，**忽略注释**，任何落在 [80_000_000, 1_000_000_000) 的十进制整数字面量，或 7 位十六进制字面量/字符串（区块号特征），测试失败；并带自检用例（`scanner_flags_block_like_literals`）。
+
+### 3. 新增/移植了什么（全部由回放状态 + 合成时钟驱动）
+
+合成时钟与 Python oracle 相同: `ns = block*1e9 + logIndex*1e3`，`monotonic = float(ns)/1e9`，`wall = 1.7e9 + block + logIndex*1e-3`。
+
+| 模块 | 内容 |
+|---|---|
+| `pipeline.rs` | `_request_window_async`（in_flight / needs_refresh(refresh_s) / fee 缺失 / **cooldown 总是检查，`force` 只跳过 needs_refresh** / 小时请求上限 / 队列上限 / pinned=feed_head / head_behind_applied_events）、oracle 的同步包装 `_sync_request_window_async` + `_drain_and_execute_bootstrap_sync`（含 **重入语义**: drain 期间的嵌套请求只入队，由外层 drain 循环按 hot-pool 顺序消费）、`_HotPoolQueue`（60 合成秒内信号命中数最高者优先）、`pump_bootstrap_results`（失败: 记录冷却 `60*(1+U(0,0.2))`，eager 池最多 3 次重试；成功: `refresh_jitter=1+U(-0.2,0.2)`，窗口状态覆写 PoolState，保留旧的好窗口）、`_pump_eager_bootstrap_queue`、`run_eager_bootstrap`（按 pool key 排序提交）、`_force_window_refresh`（`refresh_jitter=0`）、`_execute_local2` 各闸（stale_lag / 每秒限速 / DEDUP_UNCHANGED_STATE / 链上费率 READ_FAILED、STALE(600s) / 估算后信任检查 / PARTIAL_GRID(interior) / NONFINITE_NET / below_min_net_profit / min_effective_excess 后仍标 `order` 的 oracle 拦截器语义）、`_maybe_refresh_market_refs`（含失败退避 2,4,..s）。 |
+| `pyrandom.rs` | 逐位复刻 CPython `random.Random(42)`（MT19937 `init_by_array`、`random()`、`uniform()`），测试对照 CPython 实测值。Python 的重试时刻来自这条抖动序列，所以序列必须完全一致。 |
+| FeeAdjustment | `_try_apply_fee_adjustment_event`（块号 <= pinned_block 忽略、`last_fee_event_id` 乱序保护、`_latest_fee_adjustment` 在窗口安装时回放）。 |
+| `rpc.rs` | `TapeRpc` 只做**应答源**: 按 `(method, canonical_json(params))` 建索引，**同 key 内 FIFO**，不同 key 之间不要求顺序（与 Python `TapeReplayer` 完全一致，并有单测）。tape 中不存在的调用 = TAPE_MISS: 计数 (`miss_count`)，并以 RPC 错误响应返回（`Ok((None, Some("TAPE_MISS: ..")))`），与 Python 对 `{"ok": False}` 的处理一致；不再作为硬错误中断 bootstrap。RPC 错误对象按 Python `str(dict)` 格式化（`py_repr`），否则 `reason` 字符串对不上。 |
+| `loader.rs` | 初始 pin 块取自 `_corpus_meta`（`bootstrap_pinned_block`，缺省 `from_block`，再缺省首条日志块），与 oracle `_peek_corpus_first_block` 相同；`_corpus_meta.eth_price_usd` 作为初始种子。 |
+| `window.rs` | 批量 bootstrap 改为 Python `_batched_requests` 语义: **先取完所有分块，再校验子调用成功**（旧实现遇到首个失败子调用就提前停止，少发 RPC，是 r5 里 3 条 tape 无法消费的原因）；整批失败原因补 `EMPTY_BATCH_RESULT`。 |
+| `rh_core` | **真实 bug**: `MAX_SQRT_P_BOUND` 的 limbs 写错（等于约 2^192 的数），导致 `sqrt_p == 上界` 的日志被错误接受（Python 拒绝）。已修并加单测。 |
+| `compare.rs` / `report.rs` | 见 §1.4；`summary.json` 改为 BTreeMap，输出确定（两次运行 sha 相同）。新增 `oracle_signals_total / rust_signals_total / rust_only_signals`。 |
+| `tools/order_first_divergence.py` | 按依赖顺序报告每个订单的首个分歧变量与相对误差（分母 < 1e-12 标 DEGENERATE），并给出验收判定。 |
+
+### 4. 根因（均由数字验证，不是标签）
+
+- **4 个订单费率分歧**: 该池（`0x16679e2a…`，on-chain fee venue）的 `fee()` 是动态值（回放中 75–84 pips 之间变化）。Python 对 on-chain-fee 池用 `v3_onchain_fee_refresh_s=300` 秒 × 每窗口 `U(0.8,1.2)` 抖动 重读（约每 300–400 块一次，本数据 29 次安装），而 r5 只用 1800 秒默认刷新，一直使用旧窗口（78 pips）；oracle 在块 81063528 用的是块 81063467 刚读到的 82 pips。修正后 `fee_cheap_bps` 逐位一致，hurdle/leg 输出/`arb_plan.minProfit` 随之恢复（修正前这 4 单 hurdle 相对误差 2.1–2.2e-2，净利润相对误差 3.5e-3–9.4e-3）。
+- **PARTIAL_GRID vs LEG2_ITERATION_CAP_EXCEEDED（6 处）**: oracle `local_prescreen_prune_directions` 默认 `False`（两个方向都评估），r5 传了 `true`，剪枝掉了有解的方向。改为 `false` 后 7/7 `PARTIAL_GRID` 由真实估算得出，不再重标。
+- **eager 引导不含 hooked V4 池**: oracle 源码里 `run_eager_bootstrap` 本应对 2985 个池（含 22 个 hooked V4）发请求，但**录制的 tape 中这 22 个池一个 bootstrap 调用都没有**（对 22 个池的 slot 逐个检索，0/22；对非 hooked 抽样 50/50 命中），且 Python 的 `_request_window_async` 对它们返回 `hooked_v4`。把它们排除后 tape 精确耗尽、RNG 序列对齐（反例: 把它们算作“无 RPC 失败”会多消耗 22 次抖动，f2 回放 3,729 次 TAPE_MISS 并丢失大量信号）。这是**oracle 源码与录制 tape 的差异**，已按 tape 证据固化为规则 “hooked V4 池永不 bootstrap”（`Pipeline::new`）。
+- **f1 的 oracle 运行没有开启 market-refs 刷新**: f1 oracle 摘要 `last_market_refs` 全为 null、`eth_price_never_set`、全部估算 `MISSING_ETH_PRICE`(14,420)，tape 里**没有任何 `eth_gasPrice`**。f1 是用更早版本的 oracle 录的（语料头也无 `bootstrap_pinned_block`）。与其对应的回放配置为 `--market-refs-interval 0`（f1.args 未记录该参数）。**f1 的订单/利润数值路径因此没有被 oracle 覆盖（oracle 订单数 = 0）**，f1 只验证了调度/窗口/决策层。
+- **价格 1-ULP 差异（仅此一项状态字段未 100%）**: f2 12/10,063、f1 19/15,849 个状态的 `price` 与 oracle 差恰好 1 ULP，输入 `sqrt_price_x96` 位级相同（该字段 100% 匹配）。公式 `(sqrt_p/2^96)**2` 经 libm `pow`；oracle 在 glibc 上，本机是 Apple libm。**验证**: 用本机 Python 对 f2 全部 8,387 个 sqrt 型 oracle 状态重算同一公式，与 oracle 不一致 12 个，且这 12 个与 Rust 的值位相同；`x*x` 不能替代（会在另外 6 个位置与 oracle 不同，glibc 的 `pow(x,2)` 并非正确舍入）。因此是 libm 实现差异，不是逻辑差异；Linux 构建调用 glibc `pow`，预计位级一致（本沙箱无 Linux，未验证）。它传导到 f2 4 条 / f1 256 条信号的 `price_*`(1 ULP) 与由差值放大的 `gap_bps/excess_bps`（最大相对差 7.9e-10；f2 全部 4 条 <1e-12 量级），不影响任何 gate 结果、估算或订单字段（均逐位一致）。
+
+### 5. 验收结果（本机，`--max-mismatches 100000`）
+
+f2 命令（f1 同，仅换语料并加 `--market-refs-interval 0`）:
+`rh-replay --corpus $R/f2.corpus.jsonl.gz --oracle $R/f2.oracle.jsonl.gz --tape $R/f2.tape.jsonl.gz --watchlist /tmp/f2_watchlist.json --tax-cache $R/rh_tax_probe_cache.engine.20261005a.json --pair-persistence $R/pair_persistence_all3_f7976d5.json --out OUT --dump-orders OUT/orders.jsonl`
+
+#### 修改前后对照表（诚实比较器计数；oracle 信号总数 f2=18,317, f1=37,727）
+
+| 指标 | f2 `2ff78c1`(r5 自报) | f2 `2ff78c1`(诚实比较器) | **f2 r6** | f1 `2ff78c1`(诚实比较器) | **f1 r6** |
+|---|---|---|---|---|---|
+| gate 匹配 / 评估 | 17,717 / 17,717（漏 600 个 oracle 信号） | 18,312 / 18,412 | **18,317 / 18,317** | 21,458 / 39,391 | **37,727 / 37,727** |
+| 混淆矩阵非对角 | 0（因漏计） | 100（Rust 多出 95，缺失 5） | **0** | 17,933 | **0** |
+| 订单 present / 精确(逐字段) | 13/13 present, 9/13 exact | 13 present, 9 exact | **13/13, 13/13 exact（87 字段全逐位一致）** | oracle 0 单 | oracle 0 单，Rust 0 额外订单 |
+| 订单决策层(方向/size tier/arb_plan) | 13/13 | 9/13 arb_plan 一致 | **13/13** | — | — |
+| 订单利润相对差 ≤ 1e-9 | — | 9/13（4 单 3.5e-3–9.4e-3） | **13/13（均为 0）** | — | — |
+| 估算字段 <100% | — | `direction/amount_in/expected_*/ok/reason/partial_grid_reason` 等 | **无（全部 100%）** | `reason` 2,019/12,488 | **无（全部 100%）** |
+| TAPE_MISS | 699 | 699 | **0** | 1,346 | **0** |
+| Tape 条目消耗 | — | 未统计 | **11,250 / 11,250**（eth_call 11,105 = oracle 汇总值, gasPrice 145 = oracle 汇总值） | 未统计 | **12,224 / 12,224**（eth_call 12,224 = oracle 汇总值） |
+| `applied` 匹配 | 19,825/19,825 | 同左 | 19,825/19,825 | 31,571/31,573 | **31,573/31,573** |
+| `skip_reason` 匹配 | 8,910/8,910 | 同左 | 8,910/8,910 | 14,216/14,216 | **14,218/14,218** |
+| 状态字段 <100% | block_number/log_index/liquidity/tick/sqrt/logs_in_block/price | 同左 | **仅 `price` 10,051/10,063** | 13 个字段 | **仅 `price` 15,830/15,849** |
+| 信号逐字段全等的日志行 | — | 19,250 / 19,825 | 19,821 / 19,825 | 26,050 / 31,573 | 31,317 / 31,573 |
+
+注: “f1 `2ff78c1`” 是 `036cc69`（= `2ff78c1` + 仅比较器修复）二进制在 f1 上的结果；该二进制仍带 f2 专用 pin 块，故数字无比较意义，仅作 “修改前” 记录。
+
+#### 留出集 f1 的诚实流水（f1 在调参阶段未看；以下为全部 f1 运行）
+
+1. 首次 f1 运行（代码此前只在 f2 上调试；用默认 `--market-refs-interval 60`，**配置与 f1 oracle 不符**）: gate 23,306/37,727，非对角 14,421（`MISSING_ETH_PRICE`→`below_min_net_profit` 14,037 / `PARTIAL_GRID` 360 / `order` 21 / `DEDUP` 2，及 1 个缺信号），TAPE_MISS 147（全部是 f1 tape 里不存在的 `eth_gasPrice`），tape 12,224/12,224 条被消耗。结论: 调度逻辑已对齐，差异全部来自 market-refs 配置。
+2. 依据 f1 oracle 摘要（无 gasPrice、eth 价格从未设置）改用 `--market-refs-interval 0`: gate 37,726/37,727，TAPE_MISS 0；暴露 2 个 `applied` 不一致 + 28 个状态字段不一致。
+3. 诊断出 `rh_core::MAX_SQRT_P_BOUND` limbs 错误（f1 有一条日志 `sqrt_p` 恰等于 Python 上界），修复后回归 f2。另修 skip_reason 查找（Python 用日志原始 `address` 判断是否在 watchlist，V4 日志的地址是 PoolManager，永不在内）与 RPC 错误字符串的 Python repr（`reason` 逐字符对比）。
+4. 修复后最终 f1: **gate 37,727/37,727，非对角 0，TAPE_MISS 0，估算字段 100%，仅剩 `price` 1-ULP**。
+
+由于第 3 步的修复由 f1 触发，**f1 不再是严格意义上的“未接触留出集”**；第 1 步的数字是诚实的“首次未调参” 结果。
+
+#### 最终 f2 / f1 混淆矩阵对角（无任何非对角单元）
+
+- f2: `PAIR_PERSISTENCE_LOW` 3,011；`PARTIAL_GRID` 7；`below_min_net_profit` 8,392；`order` 13；`signals_skipped_hooked` 4,906；`window_missing` 1,988。
+- f1: `MISSING_ETH_PRICE` 14,420；`PAIR_PERSISTENCE_LOW` 11,462；`signals_skipped_hooked` 9,346；`window_missing` 2,499。
+
+#### 逐订单首个分歧（f2）
+
+13 个 oracle 订单全部: present=YES，direction/size tier/arb_plan 一致，87 个订单字段逐位一致，`est_net_profit_usd` 相对差 0 → “首个分歧变量: 无”。（修改前 order #04–#07（log_i=7721, block 81063528）首个分歧变量均为 `hurdle_bps`，相对误差 2.198e-2 / 2.094e-2，净利润相对差 5.07e-3 / 6.30e-3 / 3.54e-3 / 9.44e-3。）f1 无 oracle 订单，Rust 也没有产生订单。
+
+#### 调度器对账（Rust 回放计数 vs Python oracle 摘要，均为独立计算）
+
+- f2: `V3_ONCHAIN_FEE_STALE` 387 = 387；`PARTIAL_GRID` 7 = 7；`LOCAL_STATE_NOT_INITIALIZED` cheap 939 / expensive 1,049 = 939 / 1,049；`below_min_net_profit` 8,392 = 8,392；`orders` 13 = 13；`v3_fee_events_applied` 6 = 6；eager 首轮成功池 1,886（+ 后续重试），总 `eth_call` 11,105 = 11,105。
+- f1: `V3_ONCHAIN_FEE_STALE` 522 = 522；`v3_fee_events_applied` 18 = 18；`MISSING_ETH_PRICE` 14,420 = 14,420；各 `LOCAL_STATE_NOT_INITIALIZED:*` 原因计数全部相等；总 `eth_call` 12,224 = 12,224。
+
+### 6. 尚存问题 / 局限（不隐瞒）
+
+1. `price` 的 libm 1-ULP 差异（见 §4）：macOS/Apple libm vs glibc；需要在 Linux 上复测方可宣称位级一致。没有 glibc `pow` 的参考实现可用（其 log 表由搜索生成，无法离线再生）。
+2. hooked V4 池排除规则来自 tape 证据，与 oracle 源码不一致（见 §4）；若另有语料显示 hooked 池确有 bootstrap 调用，需要重新评估该规则。
+3. f1 的数值/订单路径没有 oracle 对照（oracle 本身未设置 ETH 价格）。若要验证订单数值，需要用带 market-refs 的 oracle 再录一份留出集。
+4. `Pipeline` 不复刻与决策无关的统计/落盘（closing watches、RU 计量、stats snapshot 等）。
+5. 未覆盖的 Python 分支（f1/f2 均未触发，已按源码移植但无数据验证）: slipstream 动态费率、hook models、`REQUEST_CAP_REACHED` / `PIN_EXPIRED`、`SKIPPED_BUDGET_OR_RATE_LIMIT`、`NONFINITE_NET`。
