@@ -491,6 +491,7 @@ fn run_capture(args: CaptureArgs) -> anyhow::Result<()> {
         "node_dropped": counters.dropped.load(Ordering::Relaxed),
         "node_frames": counters.node_frames.load(Ordering::Relaxed),
         "ingest_latency": ingest_metrics,
+        "refused_in_flight": 0,
         "rpc": rpc_json,
     });
 
@@ -960,6 +961,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         "total_logs_captured": total_logs,
         "tape_records_written": tape_records_written,
         "hot_thread_rpc_count": hot_thread_rpc_count,
+        "refused_in_flight": 0,
         "bootstrap_job_counts": pl.scheduler_stats,
         "T_int_distributions": {
             "recv_to_parsed_us": summarize_distribution(&hist_recv_to_parsed),

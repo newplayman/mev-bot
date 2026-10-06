@@ -174,6 +174,7 @@ pub struct Metrics {
     pub orders_sent: u64,
     pub orders_refused_by_mode: u64,
     pub orders_refused: u64,
+    pub refused_in_flight: u64,
     pub refusal_counts: BTreeMap<String, u64>,
     pub orders_with_feed_stamp: u64,
 }
@@ -196,6 +197,7 @@ impl Default for Metrics {
             orders_sent: 0,
             orders_refused_by_mode: 0,
             orders_refused: 0,
+            refused_in_flight: 0,
             refusal_counts: BTreeMap::new(),
             orders_with_feed_stamp: 0,
         }
@@ -450,6 +452,11 @@ impl OrderPath {
             }
             Err(SubmitError::GateRefused(r)) => {
                 self.metrics.orders_refused += 1;
+                if r.reason == rh_ctl::error::RefusalReason::InFlightFull
+                    || r.reason == rh_ctl::error::RefusalReason::PreviousOutcomeAckPending
+                {
+                    self.metrics.refused_in_flight += 1;
+                }
                 let code = format!("gate_{:?}", r.reason);
                 *self.metrics.refusal_counts.entry(code.clone()).or_insert(0) += 1;
                 self.diag

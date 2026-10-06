@@ -732,3 +732,31 @@ fn test_e2e_d7_mock_live_drift_refusal_over_cap_0_2() {
         assert_eq!(sum["refusal_counts"]["eth_price_drift"], 1, "{sum}");
     });
 }
+
+/// D10: keep the Rust "no queue" semantics; add counter refused_in_flight to metrics.json
+/// and run summary when an order arrives while one is in flight / pending ack.
+#[test]
+fn test_e2e_d10_refused_in_flight_counter() {
+    run_with_watchdog("test_e2e_d10_refused_in_flight_counter", Duration::from_secs(15), |_wd| {
+        let mut env = Env::new("mock-live", &[]);
+        let o1 = pipeline_shaped_order("0x2222222222222222222222222222222222222222");
+        let mut o2 = pipeline_shaped_order("0x2222222222222222222222222222222222222222");
+        o2["signal_log_index"] = json!(8);
+        let inj = env.write_orders(&[o1, o2]);
+        env.args.push("--test-inject-orders".into());
+        env.args.push(inj);
+        let h = env.start();
+        env.wait_sock();
+        let mut c = Client::connect(&env.sock);
+        c.handshake();
+        std::thread::sleep(Duration::from_millis(1500));
+        let sum = env.finish(h);
+        assert_eq!(sum["orders_processed"], 2, "{sum}");
+        assert_eq!(sum["orders_sent"], 1, "{sum}");
+        assert_eq!(sum["refused_in_flight"], 1, "{sum}");
+        assert_eq!(sum["orders_refused"], 1, "{sum}");
+        let metrics_file = env.diag_dir.join("metrics.json");
+        let content: Value = serde_json::from_str(&std::fs::read_to_string(metrics_file).unwrap()).unwrap();
+        assert_eq!(content["refused_in_flight"], 1, "{content}");
+    });
+}

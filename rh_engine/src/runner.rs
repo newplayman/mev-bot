@@ -993,6 +993,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         "orders_sent": m.orders_sent,
         "orders_refused_by_mode": m.orders_refused_by_mode,
         "orders_refused": m.orders_refused,
+        "refused_in_flight": m.refused_in_flight,
         "refusal_counts": m.refusal_counts,
         "orders_with_feed_stamp": m.orders_with_feed_stamp,
         "feed_events": feed_events,
