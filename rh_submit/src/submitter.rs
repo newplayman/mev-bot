@@ -17,7 +17,9 @@ use rh_ctl::error::{Refusal, RefusalReason};
 use rh_ctl::gate::{CheckOrder, Gate};
 use rh_ctl::types::{OrderOutcome, OrderSent, OutcomeAck, OutcomeResult, TokenDelta};
 use rh_plan::{build_live_plan, LivePlanConfig};
-use rh_sender::types::{LiveKeys, Mode as SenderMode, SignedRawTx};
+use rh_sender::types::{LiveKeys, SignedRawTx};
+#[cfg(any(feature = "live", feature = "test-mock"))]
+use rh_sender::types::Mode as SenderMode;
 use rh_sender::Sender;
 use rh_signer::signer::ExecutorSigner;
 use std::sync::Arc;
@@ -100,6 +102,7 @@ impl Submitter {
         mode: SubmitMode,
     ) -> Result<Self, SubmitError> {
         let sender = sender.into();
+        #[cfg(any(feature = "live", feature = "test-mock"))]
         if mode == SubmitMode::Live {
             if crate::TEST_BYPASSES_COMPILED {
                 return Err(SubmitError::TestBypassesCompiled);
@@ -122,7 +125,9 @@ impl Submitter {
                     "Sender mode must be configured as Live for Live submitter".to_string(),
                 ));
             }
-        } else if mode == SubmitMode::MockLive {
+        }
+        #[cfg(feature = "test-mock")]
+        if mode == SubmitMode::MockLive {
             let s = sender.as_ref().ok_or_else(|| {
                 SubmitError::InvalidInput(
                     "mock-live mode requires valid Sender connected to loopback mock".to_string(),
@@ -278,8 +283,26 @@ impl Submitter {
             let reason = sender
                 .halt_reason()
                 .unwrap_or_else(|| "unknown".to_string());
-            self.gate.halt(&format!("SENDER_HALTED: {}", reason));
+            self.halt_after_outcome(&format!("SENDER_HALTED: {}", reason));
         }
+    }
+
+    fn halt_after_outcome(&self, reason: &str) {
+        #[cfg(feature = "live")]
+        if self.mode == SubmitMode::Live {
+            let shutdown_reason = if self.gate.is_halted() && !self.gate.is_halt_latched() {
+                if self.gate.is_kill_file_present() {
+                    "LIVE_STOP_PRESENT"
+                } else {
+                    "SIGTERM"
+                }
+            } else {
+                reason
+            };
+            self.gate.halt_deferred(shutdown_reason);
+            return;
+        }
+        self.gate.halt(reason);
     }
 
     /// Checks if either gate or sender is halted, propagating sender halt to gate.
@@ -417,7 +440,18 @@ impl Submitter {
         // M5: Refuse/Shadow mode stops BEFORE commit:
         // No real-key signing, no journal append, no lease debit, no nonce increment, no ack_pending.
         // Sends refused{order_id, reason: "refuse_mode", quote_block, head_block} to Python bridge.
-        if self.mode != SubmitMode::Live && self.mode != SubmitMode::MockLive {
+        let reaches_signing = self.mode == SubmitMode::MockLive
+            || {
+        #[cfg(any(feature = "live", feature = "test-mock"))]
+                {
+                    self.mode == SubmitMode::Live
+                }
+                #[cfg(not(any(feature = "live", feature = "test-mock")))]
+                {
+                    false
+                }
+            };
+        if !reaches_signing {
             let total_ns = t_total_start.elapsed().as_nanos() as u64;
             let _ = self.gate.refuse_order(permit, "refuse_mode");
             return Ok(SubmitOutcome {
@@ -528,7 +562,7 @@ impl Submitter {
                 self.gate.halt_reason().unwrap_or_else(|| "HALTED".to_string())
             };
             let _ = self.gate.abort(permit, &stop_reason);
-            self.gate.halt(&stop_reason);
+            self.halt_after_outcome(&stop_reason);
             return Err(SubmitError::Halted(stop_reason));
         }
 
@@ -601,7 +635,7 @@ impl Submitter {
                     order_id, other
                 ),
             }
-            self.gate.halt(&stop_reason);
+            self.halt_after_outcome(&stop_reason);
             return Err(SubmitError::Halted(stop_reason));
         }
 
@@ -635,7 +669,7 @@ impl Submitter {
                     None,
                     Vec::new(),
                 );
-                self.gate.halt("missing sender in broadcast mode after commit_sent");
+                self.halt_after_outcome("missing sender in broadcast mode after commit_sent");
                 return Err(SubmitError::Halted(
                     "missing sender in broadcast mode after commit_sent".to_string(),
                 ));
@@ -675,8 +709,8 @@ impl Submitter {
                     Vec::new(),
                 );
                 self.check_propagate_sender_halt();
-                if !self.gate.is_halted() {
-                    self.gate.halt(&format!("send_raw failed post-commit: {:?}", e));
+                if !self.gate.is_halt_latched() {
+                    self.halt_after_outcome(&format!("send_raw failed post-commit: {:?}", e));
                 }
                 return Err(SubmitError::SendError(e));
             }

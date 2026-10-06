@@ -6,6 +6,7 @@
 //! - tools/live/hotpath_bridge.py (compute_receipt_token_deltas)
 
 use crate::live_rpc::{LiveRpc, LiveRpcConfig};
+use num_bigint::{BigInt, BigUint, Sign};
 use rh_ctl::types::{OutcomeResult, TokenDelta};
 use rh_replay::rpc::RpcClient;
 use serde_json::Value;
@@ -71,7 +72,38 @@ impl ReceiptParser {
     }
 
     fn parse_hex_or_dec_u64(val: &Value) -> Option<u64> {
-        Self::parse_hex_or_dec_u128(val).map(|v| v as u64)
+        Self::parse_hex_or_dec_u128(val).and_then(|v| u64::try_from(v).ok())
+    }
+
+    fn parse_hex_or_dec_biguint(val: &Value) -> Option<BigUint> {
+        if let Some(n) = val.as_u64() {
+            return Some(BigUint::from(n));
+        }
+        let s = val.as_str()?.trim();
+        let (digits, radix) =
+            if let Some(hex) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+                (hex, 16)
+            } else {
+                (s, 10)
+            };
+        BigUint::parse_bytes(digits.as_bytes(), radix)
+    }
+
+    fn validate_event_data(log: &Value, bytes: usize) -> Result<&str, String> {
+        let data = log
+            .get("data")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "event log is missing hex data".to_string())?;
+        let clean = data.strip_prefix("0x").unwrap_or(data);
+        if clean.len() != bytes.saturating_mul(2)
+            || !clean.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return Err(format!(
+                "event log data must be exactly {} bytes of hex",
+                bytes
+            ));
+        }
+        Ok(clean)
     }
 
     /// Parses address from topic string (rightmost 20 bytes).
@@ -88,7 +120,7 @@ impl ReceiptParser {
     /// Matches `compute_receipt_token_deltas` in tools/live/hotpath_bridge.py:122-170 verbatim.
     pub fn compute_token_deltas(logs: &[Value], executor_address: &str) -> Vec<TokenDelta> {
         let exec_lower = executor_address.trim().to_ascii_lowercase();
-        let mut deltas: BTreeMap<String, i128> = BTreeMap::new();
+        let mut deltas: BTreeMap<String, BigInt> = BTreeMap::new();
         let mut has_transfers = false;
 
         for lg in logs {
@@ -115,15 +147,18 @@ impl ReceiptParser {
             let from_acc = Self::topic_to_address(topics[1].as_str().unwrap_or(""));
             let to_acc = Self::topic_to_address(topics[2].as_str().unwrap_or(""));
 
-            let data_val = lg.get("data").and_then(Self::parse_hex_or_dec_u128).unwrap_or(0);
-            let val = data_val as i128;
+            let val = lg
+                .get("data")
+                .and_then(Self::parse_hex_or_dec_biguint)
+                .map(|v| BigInt::from_biguint(Sign::Plus, v))
+                .unwrap_or_default();
 
             if to_acc == exec_lower {
-                *deltas.entry(token.clone()).or_insert(0) += val;
+                *deltas.entry(token.clone()).or_default() += &val;
                 has_transfers = true;
             }
             if from_acc == exec_lower {
-                *deltas.entry(token.clone()).or_insert(0) -= val;
+                *deltas.entry(token.clone()).or_default() -= &val;
                 has_transfers = true;
             }
         }
@@ -156,9 +191,10 @@ impl ReceiptParser {
                     let clean = data_str.strip_prefix("0x").unwrap_or(data_str);
                     if clean.len() >= 256 {
                         // 4th word is offset 192..256
-                        if let Ok(profit) = u128::from_str_radix(&clean[192..256], 16) {
-                            if profit > 0 {
-                                *deltas.entry(tok_quote).or_insert(0) += profit as i128;
+                        if let Some(profit) = BigUint::parse_bytes(&clean.as_bytes()[192..256], 16) {
+                            if profit != BigUint::default() {
+                                *deltas.entry(tok_quote).or_default() +=
+                                    BigInt::from_biguint(Sign::Plus, profit);
                             }
                         }
                     }
@@ -168,7 +204,7 @@ impl ReceiptParser {
 
         deltas
             .into_iter()
-            .filter(|(_, amt)| *amt != 0)
+            .filter(|(_, amt)| !amt.eq(&BigInt::default()))
             .map(|(tok, amt)| TokenDelta {
                 token: tok,
                 holder: exec_lower.clone(),
@@ -178,11 +214,21 @@ impl ReceiptParser {
     }
 
     /// Normalizes and parses raw JSON receipt into ParsedReceiptOutcome.
-    pub fn parse_receipt(raw: &Value, executor_address: &str) -> Result<ParsedReceiptOutcome, String> {
+    pub fn parse_receipt(
+        raw: &Value,
+        executor_address: &str,
+    ) -> Result<ParsedReceiptOutcome, String> {
+        raw.get("transactionHash")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "receipt is missing transactionHash".to_string())?;
+
         let status_val = raw
             .get("status")
             .and_then(Self::parse_hex_or_dec_u64)
             .ok_or_else(|| "receipt is missing status".to_string())?;
+        if status_val > 1 {
+            return Err(format!("receipt status must be 0 or 1, got {}", status_val));
+        }
 
         let gas_used = raw
             .get("gasUsed")
@@ -197,7 +243,9 @@ impl ReceiptParser {
             .and_then(Self::parse_hex_or_dec_u128)
             .ok_or_else(|| "receipt is missing effectiveGasPrice".to_string())?;
 
-        let gas_spent_wei = gas_used.saturating_mul(egp);
+        let gas_spent_wei = gas_used
+            .checked_mul(egp)
+            .ok_or_else(|| "receipt gasUsed * effectiveGasPrice overflows u128".to_string())?;
         let block = raw
             .get("blockNumber")
             .or_else(|| raw.get("block_number"))
@@ -242,8 +290,10 @@ impl ReceiptParser {
 
             let topic0 = topics[0].as_str().unwrap_or("").to_ascii_lowercase();
             if topic0 == ARB_EXECUTED_TOPIC0 && topics.len() == 3 {
+                Self::validate_event_data(lg, 128)?;
                 executed_count += 1;
             } else if topic0 == ARB_SKIPPED_TOPIC0 && topics.len() == 1 {
+                Self::validate_event_data(lg, 64)?;
                 skipped_count += 1;
             }
         }
@@ -299,14 +349,24 @@ pub fn poll_receipt_loop(
             Ok((Some(res_str), _)) => {
                 if let Ok(val) = serde_json::from_str::<Value>(&res_str) {
                     if !val.is_null() {
-                        match ReceiptParser::parse_receipt(&val, &cfg.executor_address) {
-                            Ok(parsed) => return parsed,
-                            Err(e) => {
-                                eprintln!(
-                                    "[receipt-poll] receipt parse error for {}: {}. Retrying...",
-                                    tx_hash, e
-                                );
+                        match val.get("transactionHash").and_then(Value::as_str) {
+                            Some(receipt_hash) if receipt_hash.eq_ignore_ascii_case(&clean_tx_hash) => {
+                                match ReceiptParser::parse_receipt(&val, &cfg.executor_address) {
+                                    Ok(parsed) => return parsed,
+                                    Err(e) => eprintln!(
+                                        "[receipt-poll] receipt parse error for {}: {}. Retrying...",
+                                        tx_hash, e
+                                    ),
+                                }
                             }
+                            Some(receipt_hash) => eprintln!(
+                                "[receipt-poll] receipt hash mismatch for {}: got {}. Retrying...",
+                                tx_hash, receipt_hash
+                            ),
+                            None => eprintln!(
+                                "[receipt-poll] receipt missing transactionHash for {}. Retrying...",
+                                tx_hash
+                            ),
                         }
                     }
                 }

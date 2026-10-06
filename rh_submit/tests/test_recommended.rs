@@ -31,7 +31,7 @@ fn load_one_golden_record() -> (SubmitInput, String, String) {
 }
 
 #[test]
-fn test_recommended_send_raw_failure_reports_not_included_and_halts() {
+fn test_recommended_send_raw_failure_halts_gate() {
     let mock_server = MockTlsServer::start();
     let (sender, keys) = create_test_mock_sender(&mock_server, SenderMode::Live);
     let signer = Arc::new(create_test_signer());

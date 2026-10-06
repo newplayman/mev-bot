@@ -15,6 +15,7 @@ pub enum Mode {
     #[default]
     Refuse,
     /// Live mode: sends real transactions over the warm TLS connection.
+    #[cfg(any(feature = "live", feature = "test-mock", test))]
     Live,
 }
 
@@ -34,6 +35,7 @@ pub enum LiveKeyError {
 
 impl LiveKeys {
     /// Reads `RH_LIVE_ARMED` once from the process environment.
+    #[cfg(any(feature = "live", feature = "test-mock", test))]
     pub fn load() -> Result<Self, LiveKeyError> {
         if std::env::var("RH_LIVE_ARMED").as_deref() == Ok("1") {
             Ok(Self { _token: () })
@@ -408,4 +410,3 @@ impl KeepAliveStatsTracker {
         }
     }
 }
-

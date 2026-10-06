@@ -155,47 +155,6 @@ fn serve_rpc_conn(mut s: TcpStream, stop: Arc<AtomicBool>, nonce_hex: Option<&'s
     }
 }
 
-fn spawn_fake_node_ws(stop: Arc<AtomicBool>) -> String {
-    let l = TcpListener::bind("127.0.0.1:0").unwrap();
-    l.set_nonblocking(true).unwrap();
-    let url = format!("ws://127.0.0.1:{}", l.local_addr().unwrap().port());
-    std::thread::spawn(move || {
-        while !stop.load(Ordering::Relaxed) {
-            match l.accept() {
-                Ok((s, _)) => {
-                    let _ = s.set_nonblocking(false);
-                    let _ = s.set_read_timeout(Some(Duration::from_millis(100)));
-                    let stop2 = stop.clone();
-                    std::thread::spawn(move || {
-                        let Ok(mut ws) = tungstenite::accept(s) else { return };
-                        while !stop2.load(Ordering::Relaxed) {
-                            match ws.read() {
-                                Ok(tungstenite::Message::Text(t)) => {
-                                    let v: Value = serde_json::from_str(&t).unwrap_or(Value::Null);
-                                    let id = v.get("id").cloned().unwrap_or(json!(0));
-                                    let res = if v["method"] == "eth_blockNumber" {
-                                        json!("0x4cbb962")
-                                    } else {
-                                        json!("0xabc123")
-                                    };
-                                    let _ = ws.send(tungstenite::Message::Text(
-                                        json!({"jsonrpc":"2.0","id":id,"result":res}).to_string(),
-                                    ));
-                                }
-                                Ok(tungstenite::Message::Close(_)) => break,
-                                Ok(_) => {}
-                                Err(_) => return,
-                            }
-                        }
-                    });
-                }
-                Err(_) => std::thread::sleep(Duration::from_millis(5)),
-            }
-        }
-    });
-    url
-}
-
 fn make_base_run_args(
     dir: &Path,
     rpc_url: &str,
@@ -258,6 +217,8 @@ fn make_base_run_args(
     args.limits_file = limits_file;
     args.signer_expected_address = Some(TEST_EXPECTED_ADDR.to_string());
     args.i_understand_this_sends_real_transactions = true;
+    args.max_orders_session = Some(20);
+    args.max_worst_gas_wei_session = Some("1000000000000000000".to_string());
     args
 }
 
@@ -501,40 +462,26 @@ fn test_live_startup_refused_when_address_mismatches() {
 }
 
 #[test]
-fn test_live_startup_armed_checks_pass_when_fully_armed() {
+fn test_live_startup_refuses_without_bridge_lease() {
     let _lock = lock_env();
     let tmp = tempdir().unwrap();
     let stop = Arc::new(AtomicBool::new(false));
     let rpc_url = spawn_fake_rpc_with_nonce(stop.clone(), Some("0x1"));
-    let ws_url = spawn_fake_node_ws(stop.clone());
     let key_file = create_valid_key_file(tmp.path());
     let limits_file = create_valid_limits_file(tmp.path());
 
     let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file), Some(limits_file));
-    args.node_ws = ws_url;
-
-    let mock_seq = TcpListener::bind("127.0.0.1:0").unwrap();
-    args.mock_sequencer_port = Some(mock_seq.local_addr().unwrap().port());
+    args.bridge_startup_timeout_seconds = 1;
 
     std::env::set_var("RH_LIVE_ARMED", "1");
-    let stop_engine = Arc::new(AtomicBool::new(false));
-    let stop_clone = stop_engine.clone();
-
-    let stopper = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(80));
-        stop_clone.store(true, Ordering::Relaxed);
-    });
-
-    let res = run_engine(args, stop_engine);
+    let res = run_engine(args, Arc::new(AtomicBool::new(false)));
     std::env::remove_var("RH_LIVE_ARMED");
     stop.store(true, Ordering::Relaxed);
-    let _ = stopper.join();
 
     let err = res.unwrap_err();
     assert!(
-        err.to_string().contains("Failed to create loopback Sender")
-            || err.to_string().contains("ConnectionFailed"),
-        "Engine passed all L2 armed checks and reached loopback sender initialization: {}",
+        err.to_string().contains("no active bridge lease"),
+        "Live startup must refuse when the bridge does not grant a valid lease: {}",
         err
     );
 }

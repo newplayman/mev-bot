@@ -137,6 +137,7 @@ required-features = ["test-mock"]
 
 [[test]]
 name = "test_p4c_presend_nonce"
+required-features = ["test-mock"]
 
 [[test]]
 name = "test_pre_signing_limits"

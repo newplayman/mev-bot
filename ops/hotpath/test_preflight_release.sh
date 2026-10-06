@@ -106,16 +106,50 @@ echo "== C9 release + test-mock must not build (rh_sender, rh_submit)"
 [ "${rc}" -eq 101 ] && ok "rh_submit release+test-mock: exit ${rc}" || bad "rh_submit release+test-mock: exit ${rc}, expected 101"
 
 echo "== C10 live + test-mock mutual exclusion must fail in build.rs / compile_error"
+( cd "${ROOT}/rh_sender" && cargo build --release --features live,test-mock >/dev/null 2>&1 ); rc=$?
+[ "${rc}" -eq 101 ] && ok "rh_sender release+live+test-mock: exit ${rc} (mutually exclusive)" || bad "rh_sender release+live+test-mock: exit ${rc}, expected 101"
 ( cd "${ROOT}/rh_submit" && cargo build --release --features live,test-mock >/dev/null 2>&1 ); rc=$?
 [ "${rc}" -eq 101 ] && ok "rh_submit release+live+test-mock: exit ${rc} (mutually exclusive)" || bad "rh_submit release+live+test-mock: exit ${rc}, expected 101"
 ( cd "${ROOT}/rh_engine" && cargo build --release --features live,test-mock >/dev/null 2>&1 ); rc=$?
 [ "${rc}" -eq 101 ] && ok "rh_engine release+live+test-mock: exit ${rc} (mutually exclusive)" || bad "rh_engine release+live+test-mock: exit ${rc}, expected 101"
+( cd "${ROOT}/rh_ctl" && cargo build --release --features live,test-helpers >/dev/null 2>&1 ); rc=$?
+[ "${rc}" -eq 101 ] && ok "rh_ctl release+live+test-helpers: exit ${rc} (mutually exclusive)" || bad "rh_ctl release+live+test-helpers: exit ${rc}, expected 101"
+( cd "${ROOT}/rh_sender" && cargo build --release --features live,perf >/dev/null 2>&1 ); rc=$?
+[ "${rc}" -eq 101 ] && ok "rh_sender release+live+perf: exit ${rc} (mutually exclusive)" || bad "rh_sender release+live+perf: exit ${rc}, expected 101"
+( cd "${ROOT}/rh_submit" && cargo build --release --features live,perf >/dev/null 2>&1 ); rc=$?
+[ "${rc}" -eq 101 ] && ok "rh_submit release+live+perf: exit ${rc} (mutually exclusive)" || bad "rh_submit release+live+perf: exit ${rc}, expected 101"
+( cd "${ROOT}/rh_engine" && cargo build --release --features live,perf >/dev/null 2>&1 ); rc=$?
+[ "${rc}" -eq 101 ] && ok "rh_engine release+live+perf: exit ${rc} (mutually exclusive)" || bad "rh_engine release+live+perf: exit ${rc}, expected 101"
 
-echo "== C11 preflight accepts release binary with live feature"
+echo "== C11 no-live release omits live and test-injection paths"
+( cd "${ROOT}/rh_engine" && cargo build --release >/dev/null 2>&1 ); expect_rc "rh_engine release without live" 0 $?
+NO_LIVE_ENGINE="${ENGINE_DIR:-${ROOT}/rh_engine}/target/release/rh-engine"
+no_live_info="$("${NO_LIVE_ENGINE}" --build-info 2>/dev/null)"
+case "${no_live_info}" in *'"features":["live"]'*) bad "no-live build-info incorrectly lists live";; *) ok "no-live build-info omits live feature";; esac
+if strings "${NO_LIVE_ENGINE}" | grep -Fq 'L2 armed check failed'; then bad "no-live engine contains the live arming path"; else ok "no-live engine has no live arming path string"; fi
+if nm -C "${NO_LIVE_ENGINE}" 2>/dev/null | grep -Fq 'EngineMode::Live'; then bad "no-live engine contains EngineMode::Live symbol"; else ok "no-live engine has no EngineMode::Live symbol"; fi
+if strings "${NO_LIVE_ENGINE}" | grep -F -e '--test-inject-orders' -e '--test-inject-delay-ms' -e '--mock-sequencer-port' >/dev/null; then
+    bad "no-live engine contains test injection/sequencer CLI markers"
+else
+    ok "no-live engine omits test injection/sequencer CLI markers"
+fi
+
+echo "== C12 build and preflight the real live release binary"
+( cd "${ROOT}/rh_engine" && cargo build --release --features live >/dev/null 2>&1 ); expect_rc "rh_engine live release build" 0 $?
+LIVE_ENGINE="${ROOT}/rh_engine/target/release/rh-engine"
+info="$("${LIVE_ENGINE}" --build-info 2>/dev/null)"
+echo "live build-info: ${info}"
+case "${info}" in *'"features":["live"]'*) ok "live build-info includes live";; *) bad "live build-info missing live feature";; esac
+strings "${LIVE_ENGINE}" | grep -F 'L2 armed check failed' >/dev/null && ok "live release contains live arming gate" || bad "live release missing live arming gate"
+out="$("${PRE}" "${LIVE_ENGINE}" 2>&1)"; rc=$?
+expect_rc "preflight accepts real live release engine" 0 ${rc}
+echo "${out}" | grep -q "PREFLIGHT=PASS" && ok "real live engine passes preflight" || bad "real live engine failed preflight: ${out}"
+
+echo "== C13 preflight accepts release binary with live feature marker"
 mk live_bin '{"bin":"rh-engine","version":"0.1.0","profile":"release","opt_level":"3","test_bypasses_compiled":false,"features":["live"]}' "live_bin"
 "${PRE}" "${FK}/live_bin" >/dev/null 2>&1; expect_rc "fake live binary accepted" 0 $?
 
-echo "== C12 perf + live must fail in build.rs"
+echo "== C14 perf + live must fail in build.rs"
 ( cd "${ROOT}/rh_submit" && cargo build --profile perf --features live >/dev/null 2>&1 ); rc=$?
 [ "${rc}" -eq 101 ] && ok "perf+live: exit ${rc} (forbidden)" || bad "perf+live: exit ${rc}, expected 101"
 

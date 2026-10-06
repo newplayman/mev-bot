@@ -303,7 +303,14 @@ fn main() -> anyhow::Result<()> {
                 eprintln!("\n[rh-engine run] Shutdown signal received, exiting gracefully...");
             })
             .expect("Error setting signal handler");
-            let summary = run_engine(*args, stop_flag)?;
+            let summary = match run_engine(*args, stop_flag) {
+                Ok(summary) => summary,
+                Err(err) if err.to_string() == "ENGINE_STOP_SIGTERM" => {
+                    eprintln!("[rh-engine run] SIGTERM shutdown completed after journal/outcome drain");
+                    std::process::exit(143);
+                }
+                Err(err) => return Err(err),
+            };
             println!(
                 "[rh-engine run] Run completed successfully:\n{}",
                 serde_json::to_string_pretty(&summary)?
@@ -1034,4 +1041,3 @@ fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
     );
     Ok(())
 }
-

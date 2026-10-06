@@ -10,7 +10,7 @@
 use rh_ctl::OutcomeResult;
 use rh_engine::receipt_poll::ReceiptParser;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::process::Command;
 
@@ -182,4 +182,54 @@ fn test_l5_python_differential_across_six_scenarios() {
             v.name, rust_gas_wei, rust_result_str
         );
     }
+
+    // Mutation negative control: a one-unit gasUsed change must move the exact gas charge by one
+    // effectiveGasPrice in both parsers. This catches implementations that silently ignore receipts.
+    let mut mutated_receipt = vectors[0].receipt.clone();
+    let gas_used_hex = mutated_receipt["gasUsed"].as_str().unwrap();
+    let gas_used = u128::from_str_radix(gas_used_hex.trim_start_matches("0x"), 16).unwrap();
+    let effective_price_hex = mutated_receipt["effectiveGasPrice"].as_str().unwrap();
+    let effective_price =
+        u128::from_str_radix(effective_price_hex.trim_start_matches("0x"), 16).unwrap();
+    mutated_receipt["gasUsed"] = json!(format!("0x{:x}", gas_used + 1));
+
+    let mutated_rust = ReceiptParser::parse_receipt(&mutated_receipt, executor).unwrap();
+    let expected_mutated_gas = vectors[0].expected_hand.gas_wei + effective_price;
+    assert_eq!(mutated_rust.gas_spent_wei, expected_mutated_gas);
+    assert_eq!(
+        outcome_to_str(&mutated_rust.result),
+        vectors[0].expected_hand.result
+    );
+
+    let py_input = PySettleInput {
+        receipt: mutated_receipt,
+        executor: executor.to_string(),
+    };
+    let mut child = Command::new("python3")
+        .arg(&script_path)
+        .arg("--settle")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("failed to spawn Python mutation control");
+    use std::io::Write;
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(serde_json::to_string(&py_input).unwrap().as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(
+        output.status.success(),
+        "Python mutation control failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let py_mutated: PySettleOutput = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(py_mutated.gas_wei, expected_mutated_gas);
+    assert_eq!(py_mutated.result, vectors[0].expected_hand.result);
+    println!(
+        "MUTATION PASS: gasUsed + 1 changes Rust and Python gas by effectiveGasPrice={effective_price}"
+    );
 }

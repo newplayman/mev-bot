@@ -13,6 +13,11 @@ RH_TEST_PAUSE_AFTER_SEND_RAW
 --test-toctou-swap-target
 --test-drop-aux-worker
 --test-seq-count-file
+--test-inject-orders
+--test-inject-delay-ms
+--mock-sequencer-port
+build_loopback_mock_tls_config
+AcceptLoopbackCert
 --mock-seq-wrong-hash
 create_test_golden_signer
 golden_signer

@@ -160,6 +160,7 @@ impl Sender {
     /// cfg(any(test, feature = "test-mock")).
     pub fn new(config: SenderConfig, live_keys: Option<LiveKeys>) -> Result<Self, SenderConfigError> {
         // Defense in depth: a binary that carries test bypasses must never build a LIVE sender.
+        #[cfg(any(feature = "live", feature = "test-mock", test))]
         if config.mode == Mode::Live && crate::types::TEST_BYPASSES_COMPILED {
             return Err(SenderConfigError::TestBypassesCompiled);
         }
@@ -474,7 +475,11 @@ impl Sender {
         *self.last_built_bytes.lock().unwrap() = self.write_buf.clone();
 
         // 4. Safety mode checks
-        if self.mode != Mode::Live {
+        #[cfg(any(feature = "live", feature = "test-mock", test))]
+        let is_live_mode = self.mode == Mode::Live;
+        #[cfg(not(any(feature = "live", feature = "test-mock", test)))]
+        let is_live_mode = false;
+        if !is_live_mode {
             return Err(SendError::Refused(
                 "refuse mode: built request bytes, refused broadcast at choke point without writing".to_string(),
             ));
@@ -543,6 +548,12 @@ impl Sender {
                 return Err(SendError::NoHealthyConnection);
             }
         };
+
+        if permit.shutdown_requested() {
+            return Err(SendError::Refused(
+                "shutdown requested before transaction write".to_string(),
+            ));
+        }
 
         // 7. Direct write onto the pre-warmed socket (measure write latency)
         // NEVER reconnects inline and NEVER retries a send!

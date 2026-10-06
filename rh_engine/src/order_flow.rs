@@ -480,8 +480,8 @@ impl OrderPath {
     }
 
     /// TEST-MOCK ONLY (compile-time absent otherwise): delivers a SYNTHETIC `Success` receipt (status 1, gas 100000)
-    /// to the aux outcome worker so mock-live e2e can exercise the outcome / ack path. Non-mock builds never
-    /// fabricate receipts: a real receipt path is required before any live mode exists.
+    /// to the aux outcome worker so mock-live e2e can exercise the outcome / ack path. Live builds use the real
+    /// receipt poller and never fabricate outcomes.
     #[cfg(feature = "test-mock")]
     fn send_synthetic_mock_success_receipt(&self, order_id: &str, tx_hash: &str, head: u64) {
         let _ = self.aux_tx.send(AuxOutcomeJob::direct(
@@ -734,8 +734,8 @@ mod tests {
             }
         }
         assert_eq!(sites, 2, "expected exactly one definition and one call site, found {sites}");
-        // the literal synthetic receipt payload exists only inside that helper
-        assert_eq!(src.matches(concat!("gas_spent", ": 100_", "000")).count(), 1);
+        // The literal synthetic gas payload exists only inside that helper.
+        assert_eq!(src.matches(concat!("100_", "000,")).count(), 1);
     }
 
     #[test]

@@ -50,7 +50,7 @@ fn test_pre_signing_signer_limits_gas_limit_refused_before_sign() {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 10_000_000_000_000_000,
-        lease_id: "lease-test".to_string(),
+        lease_id: Some("lease-test".to_string()),
         lease_ttl_refreshed: true,
     });
 
@@ -102,7 +102,7 @@ fn test_pre_signing_signer_limits_max_fee_refused_before_sign() {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 10_000_000_000_000_000,
-        lease_id: "lease-test".to_string(),
+        lease_id: Some("lease-test".to_string()),
         lease_ttl_refreshed: true,
     });
     let mut submitter = Submitter::new_unsigned(

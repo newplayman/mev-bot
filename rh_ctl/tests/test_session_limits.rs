@@ -80,7 +80,7 @@ fn beat(gate: &Gate) {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 1_000_000_000,
-        lease_id: "lease-l3".to_string(),
+        lease_id: Some("lease-l3".to_string()),
         lease_ttl_refreshed: true,
     });
 }
@@ -175,7 +175,10 @@ fn test_session_worst_gas_wei_limit_exceeded_halts_gate() {
     assert_eq!(env.gate.session_worst_gas_wei(), 150_000);
     assert!(!env.gate.is_halted());
 
-    // Ack ord-g1
+    // Settle and ACK ord-g1 before testing the next session-cap decision.
+    env.gate
+        .report_outcome("ord-g1", OutcomeResult::Success, 50_000, Some(50), Some(1), vec![])
+        .unwrap();
     env.gate.process_outcome_ack(&OutcomeAck {
         seq: 2,
         ts_ms: 1005,

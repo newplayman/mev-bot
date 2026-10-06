@@ -8,12 +8,16 @@ pub mod live_rpc;
 pub mod order_adapter;
 pub mod order_flow;
 pub mod pool_whitelist;
+#[cfg(feature = "live")]
 pub mod receipt_poll;
 pub mod recording_rpc;
 pub mod safety;
 pub mod worker_pool;
 
 pub mod runner;
+
+#[cfg(all(test, feature = "live"))]
+mod live_e2e_test;
 
 pub use converter::{node_full_log_to_raw_log, node_full_log_to_raw_log_with_wall};
 pub use corpus_writer::CorpusWriter;
@@ -25,4 +29,3 @@ pub use recording_rpc::{RecordingClient, RecordingRpc, SharedTapeRecorder};
 pub use runner::{run_engine, EngineMode, RunArgs};
 pub use safety::{assert_backdoor_build_is_offline, is_loopback_endpoint, verify_endpoint_loopback_if_test_bypasses};
 pub use worker_pool::RpcWorkerPool;
-

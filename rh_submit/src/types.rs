@@ -19,6 +19,7 @@ pub enum SubmitMode {
     /// Shadow mode: stops before commit, does not broadcast to sequencer.
     Shadow,
     /// Live mode: sends transactions over pre-warmed TLS socket.
+    #[cfg(any(feature = "live", feature = "test-mock"))]
     Live,
     /// Mock-live mode: full live submit pipeline with loopback mock sequencer and test golden signer.
     #[serde(rename = "mock_live")]
@@ -30,6 +31,7 @@ impl std::fmt::Debug for SubmitMode {
         f.write_str(match self {
             Self::Refuse => "Refuse",
             Self::Shadow => "Shadow",
+            #[cfg(any(feature = "live", feature = "test-mock"))]
             Self::Live => "Live",
             Self::MockLive => "mock-live",
         })
@@ -40,7 +42,10 @@ impl From<SubmitMode> for SenderMode {
     fn from(mode: SubmitMode) -> Self {
         match mode {
             SubmitMode::Refuse | SubmitMode::Shadow => SenderMode::Refuse,
+            #[cfg(any(feature = "live", feature = "test-mock"))]
             SubmitMode::Live | SubmitMode::MockLive => SenderMode::Live,
+            #[cfg(not(any(feature = "live", feature = "test-mock")))]
+            SubmitMode::MockLive => SenderMode::Refuse,
         }
     }
 }

@@ -48,6 +48,7 @@ pub struct HttpReadRpcClient {
 impl HttpReadRpcClient {
     pub fn new(url: &str) -> Self {
         let client = reqwest::blocking::Client::builder()
+            .no_proxy()
             .timeout(std::time::Duration::from_secs(3))
             .build()
             .expect("build http client");

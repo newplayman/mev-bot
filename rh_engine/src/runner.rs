@@ -1,8 +1,8 @@
 //! `rh-engine run` coordinator connecting Pipeline to the send chain (P3-C3c).
 //!
 //! SAFETY GUARANTEES:
-//! 1. NEVER broadcasts real transactions: only refuse | shadow | mock-live modes are accepted.
-//!    Live mode is compile-time absent.
+//! 1. Live mode exists only with the `live` feature and requires every runtime arming check.
+//!    Without that feature only refuse, shadow, and test-mock modes are available.
 //! 2. H1 path safety: strictly rejects ANY path under /home/ubuntu/rh.
 //! 3. H2 loopback network safety: verifies loopback endpoint when TEST_BYPASSES_COMPILED.
 //! 4. T2b + D8: Hot thread NEVER performs file IO (`hot_thread_file_writes == 0`) or blocking RPC (`hot_thread_rpc == 0`).
@@ -26,6 +26,8 @@ use crate::worker_pool::RpcWorkerPool;
 
 use clap::Args;
 use hdrhistogram::Histogram;
+#[cfg(feature = "live")]
+use rh_ctl::clock::Clock;
 use rh_ctl::clock::{MockBlockClock, SystemClock};
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
@@ -75,9 +77,19 @@ use std::time::{Duration, Instant, SystemTime};
 const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
 const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
 
+#[cfg(feature = "live")]
+struct ShutdownCompletion(Arc<AtomicBool>);
+
+#[cfg(feature = "live")]
+impl Drop for ShutdownCompletion {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Release);
+    }
+}
+
 #[derive(Args, Debug, Clone)]
 pub struct RunArgs {
-    /// Operational mode: refuse | shadow | mock-live (Live is compile-time absent)
+    /// Operational mode: refuse | shadow | mock-live; live is available only with feature `live`.
     #[arg(long)]
     pub mode: String,
 
@@ -198,16 +210,20 @@ pub struct RunArgs {
     #[arg(long, default_value_t = 0.1)]
     pub base_fee_gwei: f64,
 
-    /// Optional mock sequencer port for test-mock mode
+    /// Test-only loopback sequencer port.
+    #[cfg(any(test, feature = "test-mock"))]
     #[arg(long)]
     pub mock_sequencer_port: Option<u16>,
 
-    /// TEST-MOCK ONLY: JSONL of Pipeline-shaped orders injected into the order path once a lease is granted and
-    /// the governor is OK (stands in for orders the Pipeline would emit; the corpus that yields orders is not
-    /// available offline). Compiled out of release binaries.
-    #[cfg(feature = "test-mock")]
+    /// Test-only JSONL of Pipeline-shaped orders sent through the normal OrderPath and Gate checks.
+    #[cfg(any(test, feature = "test-mock"))]
     #[arg(long, hide = true)]
     pub test_inject_orders: Option<PathBuf>,
+
+    /// Test-only delay before injected orders become eligible for the loop.
+    #[cfg(any(test, feature = "test-mock"))]
+    #[arg(long, hide = true, default_value_t = 0)]
+    pub test_inject_delay_ms: u64,
 
     /// Session id used in order ids (default rhengine<unix time>)
     #[arg(long)]
@@ -245,6 +261,14 @@ pub struct RunArgs {
     #[arg(long, default_value_t = 1000)]
     pub gas_price_refresh_ms: u64,
 
+    /// Receipt polling deadline in seconds (live defaults to 30).
+    #[arg(long, default_value_t = 30)]
+    pub receipt_timeout_seconds: u64,
+
+    /// Receipt polling block horizon after the send head (live defaults to 15 blocks).
+    #[arg(long, default_value_t = 15)]
+    pub receipt_max_block_margin: u64,
+
     /// Expected signer address (informational for the ctl hello in refuse/shadow; mandatory in live).
     #[arg(long, alias = "expected-address")]
     pub signer_expected_address: Option<String>,
@@ -280,6 +304,10 @@ pub struct RunArgs {
     /// Explicitly disable nonce poller (testing/offline control; forbidden in live mode)
     #[arg(long, default_value_t = false)]
     pub no_nonce_poller: bool,
+
+    /// Seconds to wait for a valid bridge lease and governor heartbeat during live startup.
+    #[arg(long, default_value_t = 30)]
+    pub bridge_startup_timeout_seconds: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -406,6 +434,13 @@ fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<Execu
 pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<serde_json::Value> {
     let mode = EngineMode::parse(&args.mode).map_err(|e| anyhow::anyhow!(e))?;
 
+    #[cfg(feature = "live")]
+    let shutdown_complete = Arc::new(AtomicBool::new(false));
+    #[cfg(feature = "live")]
+    let _shutdown_completion = ShutdownCompletion(shutdown_complete.clone());
+    #[cfg(feature = "live")]
+    let internal_shutdown_started = Arc::new(AtomicBool::new(false));
+
     // D7: modes that reach signing (mock-live now, live later) require --eth-usd-start
     #[cfg(feature = "live")]
     let reaches_signing = matches!(mode, EngineMode::MockLive | EngineMode::Live);
@@ -475,6 +510,25 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         if args.limits_file.is_none() {
             anyhow::bail!("L2 armed check failed: --mode live requires --limits-file");
         }
+        if args.max_orders_session == Some(0) {
+            anyhow::bail!("L3 live session limit refuses --max-orders-session 0");
+        }
+        let session_gas_cap = args
+            .max_worst_gas_wei_session
+            .as_deref()
+            .ok_or_else(|| anyhow::anyhow!("L3 live mode requires --max-worst-gas-wei-session"))?
+            .trim()
+            .parse::<u128>()
+            .map_err(|e| anyhow::anyhow!("invalid --max-worst-gas-wei-session decimal u128: {}", e))?;
+        if session_gas_cap == 0 {
+            anyhow::bail!("L3 live session limit refuses --max-worst-gas-wei-session 0");
+        }
+        if args.receipt_timeout_seconds == 0 || args.receipt_max_block_margin == 0 {
+            anyhow::bail!("L4 live receipt timeout and block horizon must both be greater than zero");
+        }
+        if args.bridge_startup_timeout_seconds == 0 {
+            anyhow::bail!("L2 bridge startup timeout must be greater than zero");
+        }
         if kill_file.exists() {
             anyhow::bail!(
                 "L2 armed check failed: LIVE_STOP kill file exists at {:?}, refusing to start in live mode",
@@ -484,6 +538,21 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         if args.no_nonce_poller {
             anyhow::bail!(
                 "L2 armed check failed: --mode live forbids --no-nonce-poller (active nonce poller is mandatory)"
+            );
+        }
+
+        let read_url = url::Url::parse(&args.rpc_url)
+            .map_err(|e| anyhow::anyhow!("L2 local read RPC URL is invalid: {}", e))?;
+        let local_loopback_dev_rpc = cfg!(debug_assertions)
+            && read_url.scheme() == "http"
+            && read_url.host_str().is_some_and(crate::live_rpc::is_loopback_host)
+            && read_url.port().is_some();
+        let local_node_rpc = read_url.scheme() == "http"
+            && read_url.host_str() == Some("127.0.0.1")
+            && read_url.port_or_known_default() == Some(8547);
+        if args.allow_remote_rpc || (!local_node_rpc && !local_loopback_dev_rpc) {
+            anyhow::bail!(
+                "L2 armed check failed: live mode requires the node's local read RPC at http://127.0.0.1:8547"
             );
         }
     }
@@ -609,6 +678,31 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let initial_head = u64::from_str_radix(clean_head, 16)?;
     let block_clock = Arc::new(MockBlockClock::new(initial_head));
 
+    // P4c2: reconcile the durable journal against the local node before constructing a live Gate.
+    #[cfg(feature = "live")]
+    let (initial_nonce, reconciled_open_orders) = if mode == EngineMode::Live {
+        let signer_address = args.signer_expected_address.as_deref().unwrap();
+        let journal_orders = journal
+            .open_orders_cached()
+            .map_err(|e| anyhow::anyhow!("L2 journal recovery failed: {}", e))?;
+        let read_rpc = rh_submit::reconcile::HttpReadRpcClient::new(&args.rpc_url);
+        let reconciliation = rh_submit::reconcile::reconcile_startup(
+            journal_orders,
+            signer_address,
+            &read_rpc,
+        )
+        .map_err(|e| anyhow::anyhow!("L2 startup nonce reconcile failed: {}", e))?;
+        if let Some(reason) = reconciliation.inconsistency.as_deref() {
+            anyhow::bail!("L2 startup nonce reconciliation refused live mode: {}", reason);
+        }
+        (reconciliation.local_nonce, Some(reconciliation.open_orders))
+    } else {
+        (0, None)
+    };
+    #[cfg(not(feature = "live"))]
+    let (initial_nonce, reconciled_open_orders) =
+        (0, None::<Vec<rh_ctl::types::OrderSent>>);
+
     // 9. Gate setup
     let (gate_mode_str, submit_mode, armed, cli_confirmed) = match mode {
         EngineMode::Refuse => ("refuse".to_string(), SubmitMode::Refuse, false, false),
@@ -623,7 +717,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         armed,
         cli_confirmed,
         max_quote_lag_blocks: args.max_quote_lag_blocks,
-        initial_nonce: 0,
+        initial_nonce,
         executor: EXECUTOR_ADDRESS.to_string(),
     };
 
@@ -654,8 +748,13 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         events,
         tracker,
     )
+    .with_shutdown_flag(stop_flag.clone())
     .with_block_clock(block_clock.clone())
     .with_session_limits(effective_max_orders, effective_max_worst_wei);
+
+    if let Some(open_orders) = reconciled_open_orders.as_ref() {
+        gate.set_reconciled_open_orders(open_orders.clone());
+    }
 
     #[cfg(feature = "live")]
     if mode == EngineMode::Live {
@@ -673,9 +772,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     let gate = Arc::new(gate);
 
-    // 10. Signer setup. refuse/shadow construct NO signer (no key material in the process). Only the test-mock
-    //     mock-live mode derives the public golden test signer; there is no other signer constructor in the
-    //     engine (the live loader `rh_submit::signer_load::load_signer_from_files` is not wired to any mode yet).
+    // 10. Refuse/shadow construct no signer. Test-mock uses a deterministic test key; live loads the
+    //     externally protected key and SignerLimits through the checked file loader.
     #[cfg(feature = "test-mock")]
     let wl_pools_ref = whitelist.as_ref().map(|w| w.allowed_pools());
     #[cfg(feature = "test-mock")]
@@ -703,6 +801,28 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         (None, None) => String::new(),
     };
 
+    // Attach the P4c2 pre-send nonce snapshot poller to the Gate that reserves orders.
+    #[cfg(feature = "live")]
+    let _p4c_nonce_poller = if mode == EngineMode::Live {
+        let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+            initial_nonce,
+            initial_head,
+            clock.monotonic_now_ns().max(1),
+        ));
+        let read_rpc = Arc::new(rh_submit::reconcile::HttpReadRpcClient::new(&args.rpc_url));
+        let poller = rh_submit::NoncePoller::start(
+            read_rpc,
+            signer_address.clone(),
+            clock.clone(),
+            snapshot.clone(),
+            Duration::from_millis(args.nonce_poll_interval_ms),
+        );
+        gate.set_nonce_snapshot(snapshot);
+        Some(poller)
+    } else {
+        None
+    };
+
     // 11. ControlPlaneServer setup
     let server_cfg = ServerConfig {
         socket_path: args.ctl_sock.clone(),
@@ -716,6 +836,105 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     };
     let _ctl_server = ControlPlaneServer::start(server_cfg, gate.clone(), clock.clone())
         .map_err(|e| anyhow::anyhow!("Failed to start ControlPlaneServer: {:?}", e))?;
+
+    #[cfg(feature = "live")]
+    if mode == EngineMode::Live {
+        let lease_deadline = Instant::now()
+            + Duration::from_secs(args.bridge_startup_timeout_seconds);
+        loop {
+            if stop_flag.load(Ordering::Acquire) {
+                gate.halt_deferred("SIGTERM");
+                gate.flush_halted();
+                let _ = _ctl_server.wait_for_halted_flush(Duration::from_millis(500));
+                anyhow::bail!("ENGINE_STOP_SIGTERM");
+            }
+            if gate.is_kill_file_present() {
+                gate.halt_deferred("LIVE_STOP_PRESENT");
+                gate.flush_halted();
+                let _ = _ctl_server.wait_for_halted_flush(Duration::from_millis(500));
+                anyhow::bail!(
+                    "L2 live startup refused: LIVE_STOP appeared while waiting for bridge lease"
+                );
+            }
+            if gate.is_halted() {
+                gate.flush_halted();
+                let _ = _ctl_server.wait_for_halted_flush(Duration::from_millis(500));
+                anyhow::bail!(
+                    "L2 live startup refused while waiting for bridge lease: {}",
+                    gate.halt_reason().unwrap_or_else(|| "HALTED".to_string())
+                );
+            }
+            let now_ns = clock.monotonic_now_ns();
+            if gate.lease_is_active()
+                && gate.is_governor_ok()
+                && !gate.is_heartbeat_timed_out()
+                && gate.current_lease_expiry_ns() > now_ns
+            {
+                break;
+            }
+            if Instant::now() >= lease_deadline {
+                anyhow::bail!(
+                    "L2 live startup refused: no active bridge lease and fresh governor heartbeat within {} seconds",
+                    args.bridge_startup_timeout_seconds
+                );
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    #[cfg(feature = "live")]
+    let kill_watch_handle = if mode == EngineMode::Live {
+        let watched_gate = gate.clone();
+        let watched_stop = stop_flag.clone();
+        let watched_complete = shutdown_complete.clone();
+        let watched_internal_shutdown = internal_shutdown_started.clone();
+        Some(
+            std::thread::Builder::new()
+                .name("live-stop-watch".to_string())
+                .spawn(move || {
+                    while !watched_complete.load(Ordering::Acquire) {
+                        let stop_reason = if watched_gate.is_kill_file_present() {
+                            watched_gate.halt_deferred("LIVE_STOP_PRESENT");
+                            watched_stop.store(true, Ordering::SeqCst);
+                            Some(("LIVE_STOP_PRESENT".to_string(), 1))
+                        } else if watched_gate.is_halt_latched() {
+                            Some((
+                                watched_gate.halt_reason().unwrap_or_else(|| "HALTED".to_string()),
+                                1,
+                            ))
+                        } else if watched_stop.load(Ordering::Acquire)
+                            && !watched_internal_shutdown.load(Ordering::Acquire)
+                        {
+                            watched_gate.halt_deferred("SIGTERM");
+                            Some(("SIGTERM".to_string(), 143))
+                        } else {
+                            None
+                        };
+
+                        if let Some((reason, exit_code)) = stop_reason {
+                            let deadline = Instant::now() + Duration::from_secs(10);
+                            while !watched_complete.load(Ordering::Acquire)
+                                && Instant::now() < deadline
+                            {
+                                std::thread::sleep(Duration::from_millis(20));
+                            }
+                            if !watched_complete.load(Ordering::Acquire) && !cfg!(test) {
+                                eprintln!(
+                                    "[shutdown-backstop] run_engine did not stop within 10s after {reason}; exiting {exit_code}"
+                                );
+                                std::process::exit(exit_code);
+                            }
+                            break;
+                        }
+                        std::thread::sleep(Duration::from_millis(20));
+                    }
+                })?,
+        )
+    } else {
+        None
+    };
+    #[cfg(not(feature = "live"))]
+    let kill_watch_handle: Option<std::thread::JoinHandle<()>> = None;
 
     // 12. Sender & Mock Sequencer setup
     #[cfg(feature = "test-mock")]
@@ -748,7 +967,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         (None, None)
     };
 
-    #[cfg(feature = "live")]
+    #[cfg(all(feature = "live", test))]
     let sender: Option<Sender> = if mode == EngineMode::Live {
         if let Some(port) = args.mock_sequencer_port {
             let sender_cfg = rh_sender::SenderConfig {
@@ -758,8 +977,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 enable_keep_alive_pinger: false,
             };
             let addr: std::net::SocketAddr = format!("127.0.0.1:{}", port).parse()?;
-            let client_tls = rh_sender::build_production_tls_config()
-                .map_err(|e| anyhow::anyhow!("TLS config error: {}", e))?;
+            let client_tls = build_loopback_mock_tls_config()
+                .map_err(|e| anyhow::anyhow!("Mock loopback TLS config error: {}", e))?;
             Some(Sender::init_with_addr_loopback(sender_cfg, addr, client_tls, None)
                 .map_err(|e| anyhow::anyhow!("Failed to create loopback Sender: {:?}", e))?)
         } else {
@@ -772,6 +991,20 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             Some(Sender::new(sender_cfg, None)
                 .map_err(|e| anyhow::anyhow!("Failed to create live Sender: {:?}", e))?)
         }
+    } else {
+        None
+    };
+
+    #[cfg(all(feature = "live", not(test)))]
+    let sender: Option<Sender> = if mode == EngineMode::Live {
+        let sender_cfg = rh_sender::SenderConfig {
+            mode: rh_sender::Mode::Live,
+            host: rh_sender::ALLOWED_HOST.to_string(),
+            port: rh_sender::ALLOWED_PORT,
+            enable_keep_alive_pinger: true,
+        };
+        Some(Sender::new(sender_cfg, None)
+            .map_err(|e| anyhow::anyhow!("Failed to create live Sender: {:?}", e))?)
     } else {
         None
     };
@@ -814,6 +1047,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     // 13c. Nonce cache: populated synchronously at startup, then refreshed by aux thread.
     let nonce_cache = Arc::new(NonceCache::default());
+    #[cfg(feature = "live")]
+    if mode == EngineMode::Live {
+        nonce_cache.set(initial_nonce);
+    }
     let mut nonce_poller_attached = false;
     if !args.no_nonce_poller {
         if let Ok((Some(hex), _)) = bootstrap_rpc.call_raw(
@@ -860,50 +1097,93 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     // 14. Aux Outcome Worker
     let (aux_tx, aux_rx): (StdSender<AuxOutcomeJob>, Receiver<AuxOutcomeJob>) = channel();
     let gate_aux = gate.clone();
+    #[cfg(feature = "live")]
     let stop_aux = stop_flag.clone();
+    #[cfg(feature = "live")]
     let poll_rpc_cfg = rpc_cfg.clone();
-    let poll_exec_addr = signer_address.clone();
-    let _aux_worker_handle = std::thread::Builder::new()
+    #[cfg(feature = "live")]
+    let poll_exec_addr = EXECUTOR_ADDRESS.to_string();
+    #[cfg(feature = "live")]
+    let receipt_timeout = Duration::from_secs(args.receipt_timeout_seconds);
+    #[cfg(feature = "live")]
+    let receipt_max_block_margin = args.receipt_max_block_margin;
+    let aux_worker_handle = std::thread::Builder::new()
         .name("aux-outcome-worker".to_string())
         .spawn(move || {
+            #[cfg(feature = "live")]
             let mut poll_rpc = LiveRpc::new(poll_rpc_cfg.clone()).ok();
-            let poll_cfg = crate::receipt_poll::ReceiptPollConfig::new(poll_rpc_cfg, poll_exec_addr);
+            #[cfg(feature = "live")]
+            let mut poll_cfg = crate::receipt_poll::ReceiptPollConfig::new(poll_rpc_cfg, poll_exec_addr);
+            #[cfg(feature = "live")]
+            {
+                poll_cfg.timeout = receipt_timeout;
+                poll_cfg.max_block_margin = receipt_max_block_margin;
+            }
+            let wait_stop = AtomicBool::new(false);
             while let Ok(job) = aux_rx.recv() {
-                // `stop_flag` is the STOP request: true = shutting down.
-                if stop_aux.load(Ordering::Relaxed) {
-                    break;
-                }
-
                 let (res_result, res_gas_spent, res_block, res_status, res_deltas) = if job.needs_polling {
-                    let rpc_instance = match poll_rpc.as_mut() {
-                        Some(r) => r,
-                        None => match LiveRpc::new(poll_cfg.rpc_cfg.clone()) {
-                            Ok(r) => {
-                                poll_rpc = Some(r);
-                                poll_rpc.as_mut().unwrap()
-                            }
-                            Err(e) => {
-                                eprintln!("[aux-outcome] failed to init LiveRpc for receipt polling: {:?}", e);
-                                gate_aux.halt(&format!("failed to init LiveRpc for receipt polling: {:?}", e));
-                                continue;
-                            }
-                        },
-                    };
-                    let outcome = crate::receipt_poll::poll_receipt_loop(
-                        rpc_instance,
-                        &job.tx_hash,
-                        job.cur_head,
-                        job.worst_case_wei,
-                        &poll_cfg,
-                        &stop_aux,
-                    );
-                    (
-                        outcome.result,
-                        outcome.gas_spent_wei,
-                        outcome.block,
-                        outcome.receipt_status,
-                        outcome.token_deltas,
-                    )
+                    #[cfg(feature = "live")]
+                    {
+                        let rpc_instance = match poll_rpc.as_mut() {
+                            Some(r) => r,
+                            None => match LiveRpc::new(poll_cfg.rpc_cfg.clone()) {
+                                Ok(r) => {
+                                    poll_rpc = Some(r);
+                                    poll_rpc.as_mut().unwrap()
+                                }
+                                Err(e) => {
+                                    eprintln!(
+                                        "[aux-outcome] failed to init LiveRpc for receipt polling: {:?}",
+                                        e
+                                    );
+                                    if let Err(report_err) = gate_aux.report_outcome(
+                                        &job.order_id,
+                                        rh_ctl::types::OutcomeResult::ExpiredUnknown,
+                                        job.worst_case_wei,
+                                        None,
+                                        None,
+                                        Vec::new(),
+                                    ) {
+                                        eprintln!(
+                                            "[aux-outcome] expired_unknown report for {} failed: {:?}",
+                                            job.order_id, report_err
+                                        );
+                                    }
+                                    gate_aux.halt_deferred(&format!(
+                                        "failed to init LiveRpc for receipt polling: {:?}",
+                                        e
+                                    ));
+                                    continue;
+                                }
+                            },
+                        };
+                        let outcome = crate::receipt_poll::poll_receipt_loop(
+                            rpc_instance,
+                            &job.tx_hash,
+                            job.cur_head,
+                            job.worst_case_wei,
+                            &poll_cfg,
+                            &stop_aux,
+                        );
+                        (
+                            outcome.result,
+                            outcome.gas_spent_wei,
+                            outcome.block,
+                            outcome.receipt_status,
+                            outcome.token_deltas,
+                        )
+                    }
+                    #[cfg(not(feature = "live"))]
+                    {
+                        gate_aux.halt("receipt polling job reached a non-live build");
+                        (
+                            rh_ctl::types::OutcomeResult::ExpiredUnknown,
+                            job.worst_case_wei,
+                            None,
+                            None,
+                            Vec::new(),
+                        )
+                    }
                 } else {
                     if job.outcome_delay.as_nanos() > 0 {
                         std::thread::sleep(job.outcome_delay);
@@ -935,9 +1215,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 // Wait for outcome_ack from Python bridge
                 let _ = crate::order_flow::wait_outcome_ack(
                     || gate_aux.is_outcome_ack_pending(),
-                    || gate_aux.is_halted(),
-                    &stop_aux,
-                    Duration::from_secs(10),
+                    || gate_aux.is_halt_latched(),
+                    &wait_stop,
+                    Duration::from_secs(5),
                     Duration::from_millis(5),
                 );
             }
@@ -1097,7 +1377,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     let mut current_head = initial_head;
 
-    #[cfg(feature = "test-mock")]
+    #[cfg(any(test, feature = "test-mock"))]
     let mut injected: Vec<serde_json::Value> = match &args.test_inject_orders {
         Some(p) => std::fs::read_to_string(p)?
             .lines()
@@ -1106,8 +1386,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             .collect::<Result<Vec<_>, _>>()?,
         None => Vec::new(),
     };
-    #[cfg(feature = "test-mock")]
+    #[cfg(any(test, feature = "test-mock"))]
     injected.reverse();
+    #[cfg(any(test, feature = "test-mock"))]
+    let test_inject_not_before = Instant::now() + Duration::from_millis(args.test_inject_delay_ms);
 
     let start_instant = Instant::now();
     let target_duration = args.duration_s.map(Duration::from_secs);
@@ -1115,17 +1397,26 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     // Main Engine Hot Path Loop
     rh_ctl::events::set_hot_path_thread(true);
 
-    while !stop_flag.load(Ordering::Relaxed) {
+    while !stop_flag.load(Ordering::Relaxed) && !gate.is_halted() {
         if let Some(target) = target_duration {
             if start_instant.elapsed() >= target {
                 break;
             }
         }
 
-        #[cfg(feature = "test-mock")]
+        #[cfg(any(test, feature = "test-mock"))]
         if !injected.is_empty()
-            && gate.is_governor_ok()
-            && !gate.current_lease_id().is_empty()
+            && Instant::now() >= test_inject_not_before
+            && {
+                #[cfg(feature = "test-mock")]
+                {
+                    gate.is_governor_ok() && !gate.current_lease_id().is_empty()
+                }
+                #[cfg(all(test, not(feature = "test-mock")))]
+                {
+                    true
+                }
+            }
             // an order that names a feed tx waits until the feed delivered something
             && (feed_events > 0 || injected.last().is_some_and(|o| o.get("_test_tx_hash").is_none()))
         {
@@ -1208,6 +1499,12 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         }
     }
 
+    let external_stop_requested = stop_flag.load(Ordering::Acquire);
+    #[cfg(feature = "live")]
+    if !external_stop_requested {
+        internal_shutdown_started.store(true, Ordering::Release);
+    }
+
     rh_ctl::events::set_hot_path_thread(false);
 
     // Stop node ingest thread and worker pool
@@ -1216,6 +1513,59 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     if let Some(h) = feed_handle {
         let _ = h.join();
     }
+
+    // Drain an already committed order through an explicit unknown/worst-case receipt outcome on stop.
+    // The receipt poll loop observes stop_flag and returns expired_unknown; wait briefly for its durable
+    // journal record before dropping the only aux-channel sender.
+    let drain_deadline = Instant::now() + Duration::from_secs(5);
+    while (gate.has_in_flight() || gate.is_outcome_ack_pending()) && Instant::now() < drain_deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    if gate.has_in_flight() || gate.is_outcome_ack_pending() {
+        eprintln!("[shutdown] in-flight outcome/ACK did not drain within 5s; journal replay remains fail-closed");
+    }
+    #[cfg(feature = "test-mock")]
+    let sent_records = std::mem::take(&mut order_path.sent_records);
+    let metrics = std::mem::take(&mut order_path.metrics);
+    drop(order_path);
+    let aux_join_deadline = Instant::now() + Duration::from_secs(6);
+    while !aux_worker_handle.is_finished() && Instant::now() < aux_join_deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    if aux_worker_handle.is_finished() {
+        aux_worker_handle
+            .join()
+            .map_err(|_| anyhow::anyhow!("aux outcome worker panicked"))?;
+    } else {
+        eprintln!("[shutdown] aux outcome worker did not exit within 5s; leaving it detached");
+    }
+
+    if external_stop_requested || gate.is_halt_latched() {
+        if !gate.is_halt_latched() {
+            let reason = if gate.is_kill_file_present() {
+                "LIVE_STOP_PRESENT"
+            } else {
+                "SIGTERM"
+            };
+            gate.halt_deferred(reason);
+        }
+        gate.flush_halted();
+        if !_ctl_server.wait_for_halted_flush(Duration::from_millis(500)) {
+            eprintln!("[shutdown] halted message did not flush within 500ms");
+        }
+    }
+    _ctl_server.shutdown();
+    #[cfg(feature = "live")]
+    {
+        shutdown_complete.store(true, Ordering::Release);
+        if let Some(handle) = kill_watch_handle {
+            handle
+                .join()
+                .map_err(|_| anyhow::anyhow!("live stop/watchdog thread panicked"))?;
+        }
+    }
+    #[cfg(not(feature = "live"))]
+    drop(kill_watch_handle);
 
     // Invariant audit: hot thread zero file writes, zero RPC (both are real instruments, see live_rpc / diag_writer)
     let hot_file_writes = diag_writer.hot_thread_file_writes.load(Ordering::SeqCst);
@@ -1231,7 +1581,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     // Generate metrics.json
     let metrics_path = diag_dir.join("metrics.json");
-    let m = &order_path.metrics;
+    let m = &metrics;
     let ds = diag_writer.stats();
     let summary = json!({
         "mode": args.mode,
@@ -1264,7 +1614,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             .map(|m| m.received_requests().iter().map(hex::encode).collect())
             .unwrap_or_default();
         v["mock_sequencer_received_hex"] = json!(recv);
-        v["sent_records"] = json!(order_path.sent_records);
+        v["sent_records"] = json!(sent_records);
         v
     };
 
@@ -1272,5 +1622,63 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     serde_json::to_writer_pretty(&mut metrics_file, &summary)?;
     metrics_file.write_all(b"\n")?;
 
+    #[cfg(feature = "live")]
+    if mode == EngineMode::Live && (external_stop_requested || gate.is_halt_latched()) {
+        let reason = gate.halt_reason().unwrap_or_else(|| "HALTED".to_string());
+        if reason == "SIGTERM" {
+            anyhow::bail!("ENGINE_STOP_SIGTERM");
+        }
+        anyhow::bail!("live runner halted: {}", reason);
+    }
+
     Ok(summary)
+}
+
+#[cfg(all(feature = "live", test))]
+fn build_loopback_mock_tls_config() -> Result<Arc<rustls::ClientConfig>, anyhow::Error> {
+    #[derive(Debug)]
+    struct AcceptLoopbackCert(Arc<rustls::crypto::CryptoProvider>);
+
+    impl rustls::client::danger::ServerCertVerifier for AcceptLoopbackCert {
+        fn verify_server_cert(
+            &self,
+            _end_entity: &rustls::pki_types::CertificateDer<'_>,
+            _intermediates: &[rustls::pki_types::CertificateDer<'_>],
+            _server_name: &rustls::pki_types::ServerName<'_>,
+            _ocsp_response: &[u8],
+            _now: rustls::pki_types::UnixTime,
+        ) -> Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
+            Ok(rustls::client::danger::ServerCertVerified::assertion())
+        }
+
+        fn verify_tls12_signature(
+            &self,
+            _message: &[u8],
+            _cert: &rustls::pki_types::CertificateDer<'_>,
+            _dss: &rustls::DigitallySignedStruct,
+        ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+            Ok(rustls::client::danger::HandshakeSignatureValid::assertion())
+        }
+
+        fn verify_tls13_signature(
+            &self,
+            _message: &[u8],
+            _cert: &rustls::pki_types::CertificateDer<'_>,
+            _dss: &rustls::DigitallySignedStruct,
+        ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+            Ok(rustls::client::danger::HandshakeSignatureValid::assertion())
+        }
+
+        fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+            self.0.signature_verification_algorithms.supported_schemes()
+        }
+    }
+
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let cfg = rustls::ClientConfig::builder_with_provider(provider.clone())
+        .with_safe_default_protocol_versions()?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(AcceptLoopbackCert(provider)))
+        .with_no_client_auth();
+    Ok(Arc::new(cfg))
 }

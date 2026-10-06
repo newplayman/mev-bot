@@ -50,12 +50,14 @@ pub fn assert_backdoor_build_is_offline<S: AsRef<str>>(
 /// refusal logic is testable in any build.
 pub fn assert_backdoor_build_is_offline_with<S: AsRef<str>>(
     bypasses_compiled: bool,
+    #[allow(unused_variables)]
     mode: SubmitMode,
     endpoints: &[S],
 ) -> Result<(), SubmitError> {
     if !bypasses_compiled {
         return Ok(());
     }
+    #[cfg(any(feature = "live", feature = "test-mock"))]
     if mode == SubmitMode::Live {
         return Err(SubmitError::BackdoorBuildNotOffline(
             "Live mode is forbidden in a build with test bypasses compiled".to_string(),
