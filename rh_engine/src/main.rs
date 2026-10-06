@@ -176,8 +176,13 @@ pub struct ShadowArgs {
     pub record_all: bool,
 
     /// CENSUS ONLY: per-second cap on the extra (post-first-block) estimates under --record-all
-    #[arg(long, default_value_t = 500)]
+    #[arg(long, default_value_t = 500, requires = "record_all")]
     pub record_all_max_extra_estimates_per_sec: u64,
+
+    /// CENSUS ONLY (requires --record-all): also eagerly bootstrap hooked V4 pools, appended AFTER
+    /// the normal eager set (normal bootstrap order is unchanged).
+    #[arg(long, default_value_t = false, requires = "record_all")]
+    pub census_eager_hooked: bool,
 
     /// Do not write tape.jsonl.gz (metrics.json gets "tape": "disabled")
     #[arg(long, default_value_t = false)]
@@ -575,6 +580,29 @@ fn summarize_distribution(hist: &Histogram<u64>) -> serde_json::Value {
 
 const BOUNDARY_WAIT_S: u64 = 5;
 
+/// Effective shadow settings + binary provenance, written to metrics.json under "args".
+pub fn build_args_json(args: &ShadowArgs, watchlist_sha256: &str) -> serde_json::Value {
+    json!({
+        "record_all": args.record_all,
+        "record_all_max_extra_estimates_per_sec": args.record_all_max_extra_estimates_per_sec,
+        "census_eager_hooked": args.census_eager_hooked,
+        "no_tape": args.no_tape,
+        "watchlist": args.watchlist.display().to_string(),
+        "watchlist_sha256": watchlist_sha256,
+        "bootstrap_concurrency": args.bootstrap_concurrency,
+        "num_workers": args.num_workers,
+        "min_net_profit_usd": args.min_net_profit_usd,
+        "min_effective_excess_bps": args.min_effective_excess_bps,
+        "max_pair_close_le1_frac": args.max_pair_close_le1_frac,
+        "skip_hooked_signals": args.skip_hooked_signals,
+        "duration_s": args.duration_s,
+        "min_pool_usd_volume": args.min_pool_usd_volume,
+        "effective_fee_hurdle": args.effective_fee_hurdle,
+        "max_quote_lag_blocks": args.max_quote_lag_blocks,
+        "git_sha": option_env!("RH_ENGINE_GIT_SHA").unwrap_or("unknown"),
+    })
+}
+
 struct ProcState {
     corpus_writer: CorpusWriter<flate2::write::GzEncoder<std::io::BufWriter<File>>>,
     decisions_writer: std::io::BufWriter<File>,
@@ -846,6 +874,12 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     );
     let watchlist = load_watchlist(&args.watchlist)
         .map_err(|e| anyhow::anyhow!("Failed to load watchlist: {e}"))?;
+    let watchlist_sha256 = {
+        use sha2::{Digest, Sha256};
+        let bytes = fs::read(&args.watchlist)
+            .map_err(|e| anyhow::anyhow!("Failed to read watchlist for sha256: {e}"))?;
+        format!("{:x}", Sha256::digest(&bytes))
+    };
 
     println!(
         "[rh-engine shadow] Loading tax cache from {}...",
@@ -946,6 +980,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     );
     if args.record_all {
         pl.set_record_all(args.record_all_max_extra_estimates_per_sec);
+        pl.set_census_eager_hooked(args.census_eager_hooked);
     }
     pl.set_worker_channels(worker_pool.job_sender(), worker_pool.result_receiver());
     pl.startup_eager_bootstrap_live(head_block);
@@ -1110,7 +1145,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         json!(null)
     };
 
-    let summary = json!({
+    let mut summary = json!({
         "duration_s": start_time.elapsed().as_secs_f64(),
         "total_logs_captured": total_logs,
         "tape_records_written": tape_records_written,
@@ -1125,7 +1160,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         "rpc": rpc_json,
     });
 
-    let mut summary = summary;
+    summary["args"] = build_args_json(&args, &watchlist_sha256);
     if args.no_tape {
         summary["tape"] = json!("disabled");
     }
@@ -1512,5 +1547,59 @@ mod tests {
         assert_eq!(pool(&doc, "aa")["update_count"], 4);
         assert_eq!(pool(&doc, "aa")["last_applied_block"], 11);
         assert!(io.q.is_empty());
+    }
+
+    #[test]
+    fn census_flags_require_record_all() {
+        let mut v = SHADOW_BASE.to_vec();
+        v.extend_from_slice(&["--record-all-max-extra-estimates-per-sec", "7"]);
+        assert!(parse(&v).is_err(), "cap without --record-all must be rejected");
+        let mut v = SHADOW_BASE.to_vec();
+        v.push("--census-eager-hooked");
+        assert!(parse(&v).is_err(), "--census-eager-hooked without --record-all must be rejected");
+        let mut v = SHADOW_BASE.to_vec();
+        v.extend_from_slice(&["--record-all", "--census-eager-hooked", "--record-all-max-extra-estimates-per-sec", "7"]);
+        match parse(&v).unwrap().command {
+            Commands::Shadow(a) => {
+                assert!(a.census_eager_hooked);
+                assert_eq!(a.record_all_max_extra_estimates_per_sec, 7);
+            }
+            _ => panic!(),
+        }
+        // capture / check-determinism never see it
+        assert!(parse(&["capture", "--addresses", "a", "--out-dir", "o", "--duration-s", "1", "--census-eager-hooked"]).is_err());
+    }
+
+    #[test]
+    fn metrics_args_object_has_effective_settings() {
+        let mut v = SHADOW_BASE.to_vec();
+        v.extend_from_slice(&["--record-all", "--census-eager-hooked", "--no-tape", "--duration-s", "90", "--num-workers", "6", "--bootstrap-concurrency", "9"]);
+        let a = match parse(&v).unwrap().command { Commands::Shadow(a) => a, _ => panic!() };
+        let j = build_args_json(&a, "abc123");
+        assert_eq!(j["record_all"], true);
+        assert_eq!(j["census_eager_hooked"], true);
+        assert_eq!(j["no_tape"], true);
+        assert_eq!(j["duration_s"], 90);
+        assert_eq!(j["num_workers"], 6);
+        assert_eq!(j["bootstrap_concurrency"], 9);
+        assert_eq!(j["watchlist"], "w.json");
+        assert_eq!(j["watchlist_sha256"], "abc123");
+        assert_eq!(j["record_all_max_extra_estimates_per_sec"], 500);
+        assert_eq!(j["min_net_profit_usd"], 0.03);
+        assert_eq!(j["min_effective_excess_bps"], 3.0);
+        assert_eq!(j["max_pair_close_le1_frac"], 0.1);
+        assert_eq!(j["skip_hooked_signals"], true);
+        let sha = j["git_sha"].as_str().unwrap();
+        assert!(sha == "unknown" || sha.len() == 40, "{sha}");
+    }
+
+    #[test]
+    fn watchlist_sha256_matches_known_vector() {
+        use sha2::{Digest, Sha256};
+        // SHA-256("abc") from FIPS 180-2
+        assert_eq!(
+            format!("{:x}", Sha256::digest(b"abc")),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
 }
