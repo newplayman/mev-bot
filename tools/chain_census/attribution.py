@@ -72,6 +72,14 @@ class IncumbentTx:
     gross_profit_usd: Optional[float]
     gross_profit_info: Dict[str, Any]
 
+    @property
+    def invoker(self) -> str:
+        return self.invoker_from
+
+    @property
+    def gross_profit(self) -> Optional[float]:
+        return self.gross_profit_usd
+
 
 def parse_swap_leg(
     log: Dict[str, Any],
@@ -292,6 +300,55 @@ def extract_incumbent_arbitrages(
     return incumbents
 
 
+def is_direction_matched(
+    opp_type: str,
+    opp_pools: List[str],
+    opp_tokens: List[str],
+    c_pools: List[str],
+    c_tokens: List[str],
+) -> bool:
+    """Strictly validates pool and token direction continuity between opportunity and incumbent."""
+    if len(opp_pools) != len(c_pools):
+        return False
+
+    if opp_type == "TWO_LEG" and len(opp_pools) == 2:
+        p0, p1 = opp_pools[0].lower(), opp_pools[1].lower()
+        cp0, cp1 = c_pools[0].lower(), c_pools[1].lower()
+        t0 = opp_tokens[0].lower() if len(opp_tokens) > 0 else ""
+        t1 = opp_tokens[1].lower() if len(opp_tokens) > 1 else ""
+        ct0 = c_tokens[0].lower() if len(c_tokens) > 0 else ""
+        ct1 = c_tokens[1].lower() if len(c_tokens) > 1 else ""
+
+        if cp0 == p0 and cp1 == p1:
+            if t0 and t1 and ct0 and ct1:
+                return ct0 == t0 and ct1 == t1
+            return True
+        elif cp0 == p1 and cp1 == p0:
+            if t0 and t1 and ct0 and ct1:
+                return ct0 == t1 and ct1 == t0
+            return True
+        return False
+
+    elif opp_type == "THREE_LEG" and len(opp_pools) == 3:
+        p_opp = [p.lower() for p in opp_pools]
+        t_opp = [t.lower() for t in opp_tokens] if len(opp_tokens) == 3 else []
+        p_c = [p.lower() for p in c_pools]
+        t_c = [t.lower() for t in c_tokens] if len(c_tokens) == 3 else []
+
+        for rot in range(3):
+            rot_p = p_c[rot:] + p_c[:rot]
+            rot_t = t_c[rot:] + t_c[:rot]
+            if rot_p == p_opp:
+                if t_opp and t_c:
+                    if rot_t == t_opp:
+                        return True
+                else:
+                    return True
+        return False
+
+    return False
+
+
 def attribute_opportunities(
     episodes: List[Dict[str, Any]],
     incumbents: List[IncumbentTx],
@@ -303,7 +360,7 @@ def attribute_opportunities(
     - Empty pool opportunities are never matched.
     - One-to-one incumbent exclusivity: each incumbent tx is attributed to exactly one opportunity
       (the earliest opened matching opportunity).
-    - 2-leg matches pools and token direction; 3-leg matches all pools, tokens, and direction.
+    - 2-leg matches pools and token direction; 3-leg strictly matches pools, tokens, and direction.
     - In-block tie breaking: selects incumbent with minimum transaction_index.
     """
     # Filter out incumbents with empty pools
@@ -314,7 +371,7 @@ def attribute_opportunities(
     for inc in valid_incumbents:
         incumbents_by_block[inc.block_number].append(inc)
 
-    # Sort each block's incumbents by transaction_index ascending
+    # Sort each block's incumbents by transaction_index ascending (in-block minimum tie-breaker)
     for bn in incumbents_by_block:
         incumbents_by_block[bn].sort(key=lambda x: x.transaction_index)
 
@@ -348,27 +405,16 @@ def attribute_opportunities(
 
         matched_inc: Optional[IncumbentTx] = None
 
-        # Incumbent tx must execute strictly at block >= open_block + 1
+        # Incumbent tx must execute strictly at block >= open_block + 1 (lag >= 1)
         for bn in range(open_blk + 1, close_blk + 3):
             candidates = incumbents_by_block.get(bn, [])
             for c in candidates:
                 if c.tx_hash in used_incumbent_hashes:
                     continue
 
-                c_pools = [p.lower() for p in c.pools]
-                c_tokens = [t.lower() for t in c.tokens]
-
-                # Exact match checks
-                if opp_type == "TWO_LEG":
-                    # Pools match (regardless of order) and tokens overlap
-                    if set(opp_pools) == set(c_pools):
-                        matched_inc = c
-                        break
-                elif opp_type == "THREE_LEG":
-                    # All pools, tokens, and length strictly match
-                    if opp_pools == c_pools:
-                        matched_inc = c
-                        break
+                if is_direction_matched(opp_type, opp_pools, opp_tokens, c.pools, c.tokens):
+                    matched_inc = c
+                    break
 
             if matched_inc is not None:
                 break

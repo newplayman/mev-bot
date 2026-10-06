@@ -670,7 +670,16 @@ def test_attribution_matching():
         "logIndex": "0x2",
     }
 
-    incumbents = extract_incumbent_arbitrages([log1, log2])
+    pool_meta = {
+        pool1: {"token0": WETH_ADDR, "token1": USDG_ADDR, "venue": "V2"},
+        pool2: {"token0": WETH_ADDR, "token1": USDG_ADDR, "venue": "V2"},
+    }
+    decimals = {WETH_ADDR: 18, USDG_ADDR: 18}
+    prices = {WETH_ADDR: 1.0, USDG_ADDR: 1.0}
+
+    incumbents = extract_incumbent_arbitrages(
+        [log1, log2], pool_meta_map=pool_meta, token_decimals=decimals, token_prices=prices
+    )
     assert len(incumbents) == 1
     inc = incumbents[0]
     assert inc.tx_hash == tx_hash
