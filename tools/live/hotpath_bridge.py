@@ -370,6 +370,7 @@ class HotpathBridge:
         self.in_flight_order_id: Optional[str] = None
         self.halted: bool = False
         self.halt_reason: Optional[str] = None
+        self.disconnected: bool = False
         self.stop_requested: bool = False
 
         self._lease_counter = 0
@@ -395,7 +396,7 @@ class HotpathBridge:
 
     def log_journal(self, order_id: str, outcome: str, **kw: Any) -> None:
         rec = {"ts": self.clock(), "order_id": order_id, "outcome": outcome, **kw}
-        self._append_jsonl(self.journal_path, rec)
+        self._append_journal(self.journal_path, rec) if hasattr(self, "_append_journal") else self._append_jsonl(self.journal_path, rec)
 
     # -- Transport Message Sending --
 
@@ -411,13 +412,22 @@ class HotpathBridge:
             **payload,
         }
         line = json.dumps(msg, separators=(",", ":"), default=str) + "\n"
+        if self.disconnected or self._conn is None:
+            return msg
         self.log_event("MSG_TX", msg_type=msg_type, msg=msg)
-        if self._conn is not None:
-            try:
-                self._conn.sendall(line.encode("utf-8"))
-            except Exception as exc:
-                self.log_event("SEND_ERROR", error=str(exc))
-                self.halt("SOCKET_SEND_ERROR")
+        try:
+            self._conn.sendall(line.encode("utf-8"))
+        except Exception as exc:
+            self.disconnected = True
+            conn = self._conn
+            self._conn = None
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+            self.log_event("SEND_ERROR", error=str(exc))
+            self.halt("SOCKET_SEND_ERROR")
         return msg
 
     # -- Risk & Governor Evaluation --
@@ -678,12 +688,14 @@ class HotpathBridge:
         """Revoke current lease and release lease:* reservation."""
         if self.active_lease is None:
             return
-        lease_id = self.active_lease["lease_id"]
-        lease_order_id = self.active_lease["order_id"]
-        self.gov.release_reservation(lease_order_id)
-        self.send_msg("revoke_lease", lease_id=lease_id, reason=reason)
-        self.log_event("LEASE_REVOKED", lease_id=lease_id, reason=reason)
+        lease = self.active_lease
         self.active_lease = None
+        lease_id = lease["lease_id"]
+        lease_order_id = lease["order_id"]
+        self.gov.release_reservation(lease_order_id)
+        if not self.disconnected and self._conn is not None:
+            self.send_msg("revoke_lease", lease_id=lease_id, reason=reason)
+        self.log_event("LEASE_REVOKED", lease_id=lease_id, reason=reason)
 
     def refresh_lease_ttl(self) -> bool:
         """Step 3.4: Re-reserve on same lease:<id> to refresh TTL clock."""
@@ -967,6 +979,8 @@ class HotpathBridge:
         self.halt(f"RUST_HALTED: {reason}")
 
     def halt(self, reason: str) -> None:
+        if self.halted:
+            return
         self.halted = True
         self.halt_reason = reason
         self.revoke_lease(f"HALTED: {reason}")
@@ -1060,9 +1074,16 @@ class HotpathBridge:
             try:
                 data = self._conn.recv(65536)
                 if not data:
+                    self.disconnected = True
+                    conn = self._conn
+                    self._conn = None
+                    if conn is not None:
+                        try:
+                            conn.close()
+                        except Exception:
+                            pass
                     self.log_event("CONNECTION_CLOSED")
                     self.halt("CONNECTION_CLOSED")
-                    self._conn = None
                 else:
                     self._rx_buffer += data.decode("utf-8", errors="replace")
                     while "\n" in self._rx_buffer:
@@ -1083,13 +1104,38 @@ class HotpathBridge:
             except BlockingIOError:
                 pass
             except Exception as exc:
+                self.disconnected = True
+                conn = self._conn
+                self._conn = None
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
                 self.log_event("SOCKET_RECV_ERROR", error=str(exc))
                 self.halt("SOCKET_RECV_ERROR")
-                self._conn = None
 
         self.check_heartbeat_and_timers()
 
-    def run(self) -> None:
+    def get_unexpected_ledger_alerts(self) -> List[Dict[str, Any]]:
+        """Filter ledger alerts: ignore expected lease:* pending reservation alerts.
+
+        During ReceiptLedger sync_with_governor(), Governor pending reservations like
+        'lease:<id>' are reported with kind='GOVERNOR_PENDING_NOT_IN_LEDGER' because
+        leases are operational reservations, not trading orders. This is expected
+        and must not cause a halt.
+        """
+        unexpected = []
+        for alert in getattr(self.ledger, "alerts", []):
+            order_id = str(alert.get("order_id", ""))
+            if order_id.startswith("lease:"):
+                continue
+            unexpected.append(alert)
+        return unexpected
+
+    def run(self) -> int:
+        if self.halted or self.disconnected:
+            return 1
         self.startup_reconcile()
         if self._conn is None:
             if self.cfg.listen:
@@ -1097,9 +1143,13 @@ class HotpathBridge:
             else:
                 self.connect()
 
-        while not self.stop_requested and not self.halted:
+        while not self.stop_requested and not self.halted and not self.disconnected:
             self.poll_once()
             time.sleep(self.cfg.poll_interval_s)
+
+        if self.halted or self.disconnected:
+            return 1
+        return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1189,8 +1239,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
 
     bridge = HotpathBridge(cfg, governor, rpc_client)
-    bridge.run()
-    return 0
+    exit_code = bridge.run()
+    return exit_code
 
 
 if __name__ == "__main__":

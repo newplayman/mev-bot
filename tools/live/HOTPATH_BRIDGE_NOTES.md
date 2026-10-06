@@ -178,3 +178,24 @@ python -m tools.live.hotpath_bridge \
   --accept-mock-live
 ```
 
+---
+
+## 六、fix4: 断连状态机与账本 lease 预留告警 (FIX4)
+
+### 1. 断连状态机与写保护（Disconnected State Machine）
+- **现象复盘**：对端断开后（`CONNECTION_CLOSED`），桥接撤销 lease 触发向已关闭 socket 发送 `revoke_lease` 导致 `BrokenPipe`，错误处理再次触发 `halt` / `revoke_lease`，引发递归死循环（`RecursionError: maximum recursion depth exceeded`）。
+- **状态机保障**：
+  1. 一旦检测到对端关闭连接（`recv` 返回空）或写操作失败（BrokenPipe 等异常），立即标记 `self.disconnected = True` 并关闭清空 socket 连接。
+  2. **断连后写保护**：`self.disconnected` 为真时，`send_msg` 立即返回，**绝不再向 socket 写入任何数据**（0 次写）。
+  3. **本地清理与防递归**：`revoke_lease` 在断连状态下仅执行本地操作（释放 Governor 预留 `self.gov.release_reservation("lease:*")`、记录 `LEASE_REVOKED` 事件、清空 `active_lease`，停止发放新 lease），绝不调用 socket 写入，杜绝任何递归。
+  4. **halt 路径严格幂等**：`halt(reason)` 具有严格幂等保护（`if self.halted: return`），多次调用无任何重复副作用或重入。
+  5. **干净退出码**：进程主循环在断连或 halt 后干净退出，返回非零退出码 `1`。
+
+### 2. lease 预留与 ReceiptLedger 告警预期性说明 (方案 a)
+- **告警根因**：Governor 中的 `lease:<id>` 属于热路径桥接为并发与发单设置的额度预留，非链上交易订单，因此不进入 `ReceiptLedger` 账本注册条目。在订单结算调用 `settle_order_receipt` 时，`ReceiptLedger` 会执行 `sync_with_governor()` 对账，对 Governor 中存在但账本中不存在的预留报告 `{"event":"alert","kind":"GOVERNOR_PENDING_NOT_IN_LEDGER","order_id":"lease:..."}` 并写入 `receipt_ledger.jsonl`。
+- **方案 a 处理机制**：
+  - 本告警属于 Governor 与 ReceiptLedger 在热路径 lease 架构下的正常预期现象（lease 本就不在账本中）。
+  - 不修改 `receipt_ledger.py`。
+  - 桥接自身通过 `get_unexpected_ledger_alerts()` 显式识别并过滤 `lease:` 前缀的告警，不将其视作异常，**绝不因此触发 halt**。
+
+

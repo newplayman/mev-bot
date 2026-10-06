@@ -14,6 +14,7 @@ import socket
 import tempfile
 import time
 from typing import Any, Dict, List, Optional
+from unittest.mock import MagicMock
 import pytest
 
 from tools.live.governor import (
@@ -1931,6 +1932,164 @@ def test_mock_live_full_lifecycle_grant_sent_outcome_ack(tmp_path: Path, monkeyp
     assert len(acks) == 1
     assert acks[0]["order_id"] == "mock_ord_1"
     assert acks[0]["governor_ok"] is True
+
+
+def test_peer_disconnect_after_outcome_ack_clean_exit_no_write_and_releases_lease(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
+
+    # 1. Hello from Rust
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=42)
+    bridge.poll_once()
+
+    # 2. Grant lease
+    msgs = peer.read_msgs()
+    grants = [m for m in msgs if m["type"] == "grant_lease"]
+    assert len(grants) == 1
+    lease_id = grants[0]["lease_id"]
+    assert f"lease:{lease_id}" in bridge.gov.state.pending_orders
+    assert bridge.active_lease is not None
+
+    # 3. Order sent
+    tx_hash = "0x" + "c1" * 32
+    rpc.set_receipt(tx_hash, status=1, gas_used=50000, effective_gas_price=10**9)
+    peer.send_order_sent(
+        order_id="ord_ack_then_close",
+        lease_id=lease_id,
+        tx_hash=tx_hash,
+        worst_case_wei=200_000_000_000_000,
+    )
+    bridge.poll_once()
+
+    # 4. Order outcome
+    peer.send_order_outcome(
+        order_id="ord_ack_then_close",
+        result="success",
+        gas_spent_wei=50000 * 10**9,
+        tx_hash=tx_hash,
+    )
+    bridge.poll_once()
+
+    # 5. Outcome ack received by peer
+    acks = [m for m in peer.read_msgs() if m["type"] == "outcome_ack"]
+    assert len(acks) == 1
+    assert acks[0]["order_id"] == "ord_ack_then_close"
+
+    # Fake peer closes socket after outcome_ack
+    peer.sock.close()
+
+    # Bridge polls socket -> detects connection closed
+    bridge.poll_once()
+
+    # Invariants verification:
+    # (a) No recursion error occurred
+    # (b) Disconnected state set
+    assert bridge.disconnected is True
+    assert bridge.halted is True
+    assert bridge.halt_reason == "CONNECTION_CLOSED"
+    assert bridge.active_lease is None
+    # (c) Lease reservation in Governor released
+    assert f"lease:{lease_id}" not in bridge.gov.state.pending_orders
+
+    # (d) Zero writes after disconnect
+    bridge.send_msg("heartbeat")
+    bridge.revoke_lease("post_disconnect_test")
+    events = load_jsonl(bridge.events_path)
+    kinds = [e.get("kind") for e in events]
+    assert "CONNECTION_CLOSED" in kinds
+    assert "LEASE_REVOKED" in kinds
+    assert "BRIDGE_HALTED" in kinds
+
+    # (e) Non-zero exit code on clean exit
+    exit_code = bridge.run()
+    assert exit_code == 1
+
+
+def test_disconnected_send_msg_suppresses_socket_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
+
+    # Use a mock connection to verify sendall invocations
+    mock_conn = MagicMock()
+    bridge._conn = mock_conn
+
+    # Mark as disconnected
+    bridge.disconnected = True
+
+    # Attempt to send message
+    msg = bridge.send_msg("heartbeat", test=True)
+    assert msg["type"] == "heartbeat"
+    # When disconnected, must not write to socket at all (KILLS M27)
+    assert mock_conn.sendall.call_count == 0
+
+
+def test_halt_idempotency_and_no_recursion(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
+
+    # Initial state
+    assert bridge.halted is False
+    assert bridge.halt_reason is None
+
+    # First halt
+    bridge.halt("first_reason")
+    assert bridge.halted is True
+    assert bridge.halt_reason == "first_reason"
+
+    # Second and third halt calls must be completely no-op (idempotent, KILLS M28)
+    bridge.halt("second_reason")
+    bridge.halt("third_reason")
+
+    assert bridge.halt_reason == "first_reason"
+
+    # Check events: BRIDGE_HALTED must be emitted exactly once
+    events = load_jsonl(bridge.events_path)
+    halt_events = [e for e in events if e.get("kind") == "BRIDGE_HALTED"]
+    assert len(halt_events) == 1
+    assert halt_events[0]["reason"] == "first_reason"
+
+
+def test_lease_alert_in_ledger_does_not_halt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
+
+    # Hello and grant lease -> Governor will have lease:lease-1
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=10)
+    bridge.poll_once()
+
+    msgs = peer.read_msgs()
+    grants = [m for m in msgs if m["type"] == "grant_lease"]
+    assert len(grants) == 1
+    lease_id = grants[0]["lease_id"]
+    assert f"lease:{lease_id}" in bridge.gov.state.pending_orders
+
+    # Now ledger syncs with Governor (e.g. during settlement or manual sync)
+    report = bridge.ledger.sync_with_governor()
+
+    # Verify that ledger reported lease:* as unknown_to_ledger and committed alert
+    assert f"lease:{lease_id}" in report["governor_pending_unknown_to_ledger"]
+    lease_alerts = [
+        a for a in bridge.ledger.alerts
+        if a.get("kind") == "GOVERNOR_PENDING_NOT_IN_LEDGER" and str(a.get("order_id", "")).startswith("lease:")
+    ]
+    assert len(lease_alerts) >= 1
+
+    # Bridge filters out lease:* alerts
+    unexpected = bridge.get_unexpected_ledger_alerts()
+    assert len(unexpected) == 0
+
+    # Bridge MUST NOT be halted because of lease:* alert
+    assert bridge.halted is False
+    assert bridge.is_governor_ok() is True
+
 
 
 

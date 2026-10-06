@@ -18,6 +18,8 @@ Validates that test_hotpath_bridge.py kills >= 20 critical regressions:
   M24: Path under /home/ubuntu/rh check bypassed
   M25: Non-loopback RPC allowed in mock-live mode
   M26: Bridge accepts mode=live when accept_mock_live is True
+  M27: Disconnected state ignored, writes to socket anyway
+  M28: Halt non-idempotent or recursive
 """
 
 from __future__ import annotations
@@ -218,6 +220,20 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         '        mode = self.rust_hello.get("mode")\n        if self.cfg.accept_mock_live:\n            if mode == "live":\n                return False, "live_mode_rejected_in_mock_live"',
         '        mode = self.rust_hello.get("mode")\n        if self.cfg.accept_mock_live:\n            if False and mode == "live":\n                return False, "live_mode_rejected_in_mock_live"',
         "mock-live isolation: bridge accepts mode=live when accept_mock_live is True",
+    ),
+    (
+        "M27",
+        BRIDGE_FILE,
+        "        if self.disconnected or self._conn is None:\n            return msg",
+        "        if self._conn is None:\n            return msg",
+        "disconnection: writes to socket even when disconnected",
+    ),
+    (
+        "M28",
+        BRIDGE_FILE,
+        "    def halt(self, reason: str) -> None:\n        if self.halted:\n            return\n        self.halted = True",
+        "    def halt(self, reason: str) -> None:\n        self.halted = True",
+        "halt idempotency: halt is non-idempotent and allows re-entrant side-effects",
     ),
 ]
 
