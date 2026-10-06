@@ -584,6 +584,9 @@ struct ProcState {
     hist_recv_to_order: Histogram<u64>,
     record_all: bool,
     progress: BlockProgress,
+    /// pools with any log applied in the block currently in progress
+    touched_block: u64,
+    touched_pools: std::collections::BTreeSet<String>,
 }
 
 fn process_log(
@@ -604,7 +607,14 @@ fn process_log(
         let idx = decoded.log_index;
         st.progress.last_block = Some(st.progress.last_block.map_or(blk, |b| b.max(blk)));
         st.progress.boundary_seen = false;
+        if st.touched_block != blk {
+            st.touched_block = blk;
+            st.touched_pools.clear();
+        }
         let outcome = pl.handle_log(&decoded);
+        if !matches!(outcome, LogOutcome::NotApplied { .. }) {
+            st.touched_pools.insert(pid_key(&Pipeline::log_pool_id(&decoded)));
+        }
         let pipeline_done_ns = rh_hotpath::clock::mono_ns();
 
         let recv_to_parsed_us = log.parsed_ns.saturating_sub(log.recv_ns) / 1000;
@@ -666,6 +676,165 @@ fn process_log(
         st.decisions_writer.write_all(b"\n")?;
     }
     Ok(())
+}
+
+/// One event delivered by the ingest source.
+pub enum IngestEvent {
+    Log(rh_hotpath::event::NodeFullLog),
+    Head(u64),
+    Other,
+    Timeout,
+    Disconnected,
+}
+
+/// Injection point for the shadow loop (real impl: channel + wall clock + Ctrl-C flag).
+pub trait IngestIo {
+    fn recv(&mut self, timeout: Duration) -> IngestEvent;
+    fn try_recv(&mut self) -> Option<IngestEvent>;
+    fn elapsed(&self) -> Duration;
+    fn stop_requested(&self) -> bool;
+    /// Stop the ingest thread (after this only `try_recv` drains what is already queued).
+    fn stop_ingest(&mut self);
+}
+
+struct RealIo {
+    rx: crossbeam_channel::Receiver<HotpathEvent>,
+    start: Instant,
+    ctrlc_flag: Arc<AtomicBool>,
+    stop_flag: Arc<AtomicBool>,
+    node_handle: Option<std::thread::JoinHandle<()>>,
+}
+
+fn map_event(e: HotpathEvent) -> IngestEvent {
+    match e {
+        HotpathEvent::NodeFullLog(l) => IngestEvent::Log(l),
+        HotpathEvent::NodeHead0(h) => IngestEvent::Head(h.block),
+        _ => IngestEvent::Other,
+    }
+}
+
+impl IngestIo for RealIo {
+    fn recv(&mut self, timeout: Duration) -> IngestEvent {
+        match self.rx.recv_timeout(timeout) {
+            Ok(e) => map_event(e),
+            Err(crossbeam_channel::RecvTimeoutError::Timeout) => IngestEvent::Timeout,
+            Err(crossbeam_channel::RecvTimeoutError::Disconnected) => IngestEvent::Disconnected,
+        }
+    }
+    fn try_recv(&mut self) -> Option<IngestEvent> {
+        self.rx.try_recv().ok().map(map_event)
+    }
+    fn elapsed(&self) -> Duration {
+        self.start.elapsed()
+    }
+    fn stop_requested(&self) -> bool {
+        self.ctrlc_flag.load(Ordering::Relaxed)
+    }
+    fn stop_ingest(&mut self) {
+        self.stop_flag.store(true, Ordering::SeqCst);
+        if let Some(h) = self.node_handle.take() {
+            let _ = h.join();
+        }
+    }
+}
+
+/// Main shadow loop + block-boundary stop + drain. Returns (stop_reason, error).
+fn drive_ingest(
+    pl: &mut Pipeline<'_>,
+    st: &mut ProcState,
+    io: &mut dyn IngestIo,
+    target_duration: Option<Duration>,
+) -> (StopReason, Option<anyhow::Error>) {
+    let mut stop_reason = StopReason::Duration;
+    let mut loop_err: Option<anyhow::Error> = None;
+
+    loop {
+        if io.stop_requested() {
+            stop_reason = StopReason::CtrlC;
+            break;
+        }
+        if let Some(target) = target_duration {
+            if io.elapsed() >= target {
+                println!(
+                    "[rh-engine shadow] Target duration reached ({} s), stopping...",
+                    target.as_secs()
+                );
+                break;
+            }
+        }
+
+        match io.recv(Duration::from_millis(10)) {
+            IngestEvent::Log(log) => {
+                if let Err(e) = process_log(pl, st, &log) {
+                    stop_reason = StopReason::Error;
+                    loop_err = Some(e);
+                    break;
+                }
+            }
+            IngestEvent::Head(b) => {
+                pl.feed_head = Some(b);
+                pl.pump_bootstrap_results();
+            }
+            IngestEvent::Other => {}
+            IngestEvent::Timeout => {
+                pl.pump_bootstrap_results();
+            }
+            IngestEvent::Disconnected => {
+                stop_reason = StopReason::Error;
+                break;
+            }
+        }
+    }
+
+    // Finish the block in progress (stop on a block boundary): keep consuming logs of the last
+    // processed block until a later block's first log shows up (that log is dropped, not applied).
+    if loop_err.is_none() && st.progress.last_block.is_some() {
+        let deadline = io.elapsed() + Duration::from_secs(BOUNDARY_WAIT_S);
+        while io.elapsed() < deadline && !st.progress.boundary_seen {
+            match io.recv(Duration::from_millis(10)) {
+                IngestEvent::Log(log) => {
+                    if st.progress.last_block.is_some_and(|lb| log.block > lb) {
+                        st.progress.boundary_seen = true;
+                        break;
+                    }
+                    if let Err(e) = process_log(pl, st, &log) {
+                        stop_reason = StopReason::Error;
+                        loop_err = Some(e);
+                        break;
+                    }
+                }
+                IngestEvent::Head(b) => {
+                    pl.feed_head = Some(b);
+                    pl.pump_bootstrap_results();
+                }
+                IngestEvent::Other => {}
+                IngestEvent::Timeout => {
+                    pl.pump_bootstrap_results();
+                }
+                IngestEvent::Disconnected => break,
+            }
+        }
+    }
+
+    // Stop node ingest and drain remaining events (same-block logs only; later blocks are dropped)
+    io.stop_ingest();
+
+    if loop_err.is_none() {
+        while let Some(event) = io.try_recv() {
+            if let IngestEvent::Log(log) = event {
+                if st.progress.last_block.is_some_and(|lb| log.block > lb) {
+                    st.progress.boundary_seen = true;
+                    continue;
+                }
+                if let Err(e) = process_log(pl, st, &log) {
+                    stop_reason = StopReason::Error;
+                    loop_err = Some(e);
+                    break;
+                }
+            }
+        }
+    }
+    (stop_reason, loop_err)
 }
 
 pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
@@ -822,6 +991,8 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
             .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap()),
         record_all: args.record_all,
         progress: BlockProgress::default(),
+        touched_block: 0,
+        touched_pools: Default::default(),
     };
 
     // Setup node ingest thread. `stop_flag` stops the ingest thread; Ctrl-C only sets
@@ -858,105 +1029,23 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
 
     let start_time = Instant::now();
     let target_duration = args.duration_s.map(Duration::from_secs);
-    let mut stop_reason = StopReason::Duration;
-    let mut loop_err: Option<anyhow::Error> = None;
-
-    loop {
-        if ctrlc_flag.load(Ordering::Relaxed) {
-            stop_reason = StopReason::CtrlC;
-            break;
-        }
-        if let Some(target) = target_duration {
-            if start_time.elapsed() >= target {
-                println!(
-                    "[rh-engine shadow] Target duration reached ({} s), stopping...",
-                    target.as_secs()
-                );
-                break;
-            }
-        }
-
-        match rx.recv_timeout(Duration::from_millis(10)) {
-            Ok(event) => match event {
-                HotpathEvent::NodeFullLog(log) => {
-                    if let Err(e) = process_log(&mut pl, &mut st, &log) {
-                        stop_reason = StopReason::Error;
-                        loop_err = Some(e);
-                        break;
-                    }
-                }
-                HotpathEvent::NodeHead0(head) => {
-                    pl.feed_head = Some(head.block);
-                    pl.pump_bootstrap_results();
-                }
-                _ => {}
-            },
-            Err(crossbeam_channel::RecvTimeoutError::Timeout) => {
-                pl.pump_bootstrap_results();
-            }
-            Err(crossbeam_channel::RecvTimeoutError::Disconnected) => {
-                stop_reason = StopReason::Error;
-                break;
-            }
-        }
-    }
-
-    // Finish the block in progress (stop on a block boundary): keep consuming logs of the last
-    // processed block until a later block's first log shows up (that log is dropped, not applied).
-    if loop_err.is_none() && st.progress.last_block.is_some() {
-        let deadline = Instant::now() + Duration::from_secs(BOUNDARY_WAIT_S);
-        while Instant::now() < deadline && !st.progress.boundary_seen {
-            match rx.recv_timeout(Duration::from_millis(10)) {
-                Ok(HotpathEvent::NodeFullLog(log)) => {
-                    if st.progress.last_block.is_some_and(|lb| log.block > lb) {
-                        st.progress.boundary_seen = true;
-                        break;
-                    }
-                    if let Err(e) = process_log(&mut pl, &mut st, &log) {
-                        stop_reason = StopReason::Error;
-                        loop_err = Some(e);
-                        break;
-                    }
-                }
-                Ok(HotpathEvent::NodeHead0(head)) => {
-                    pl.feed_head = Some(head.block);
-                    pl.pump_bootstrap_results();
-                }
-                Ok(_) => {}
-                Err(crossbeam_channel::RecvTimeoutError::Timeout) => {
-                    pl.pump_bootstrap_results();
-                }
-                Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
-            }
-        }
-    }
-
-    // Stop node ingest and drain remaining events (same-block logs only; later blocks are dropped)
-    stop_flag.store(true, Ordering::SeqCst);
-    let _ = node_handle.join();
-
-    if loop_err.is_none() {
-        while let Ok(event) = rx.try_recv() {
-            if let HotpathEvent::NodeFullLog(log) = event {
-                if st.progress.last_block.is_some_and(|lb| log.block > lb) {
-                    st.progress.boundary_seen = true;
-                    continue;
-                }
-                if let Err(e) = process_log(&mut pl, &mut st, &log) {
-                    stop_reason = StopReason::Error;
-                    loop_err = Some(e);
-                    break;
-                }
-            }
-        }
-    }
+    let mut io = RealIo {
+        rx,
+        start: start_time,
+        ctrlc_flag,
+        stop_flag,
+        node_handle: Some(node_handle),
+    };
+    let (stop_reason, loop_err) = drive_ingest(&mut pl, &mut st, &mut io, target_duration);
 
     // Final state dump: ingest is stopped, nothing else mutates the pipeline.
     let flush_res = st.decisions_writer.flush();
+    let touched: Vec<String> = st.touched_pools.iter().cloned().collect();
     let final_state_doc = build_final_state(
         &pl,
         &watchlist,
         st.progress,
+        &touched,
         stop_reason,
         now_wall_ns(),
     );
@@ -1197,6 +1286,8 @@ mod tests {
             hist_recv_to_order: Histogram::<u64>::new(3).unwrap(),
             record_all,
             progress: BlockProgress::default(),
+            touched_block: 0,
+            touched_pools: Default::default(),
         }
     }
 
@@ -1206,6 +1297,11 @@ mod tests {
             "_meta": {}, "v3_onchain_fee_venues": [],
             "pools": { a.clone(): {
                 "pool": a, "token0": format!("0x{:040x}", 1), "token1": format!("0x{:040x}", 2),
+                "fee": null, "is_v3": false, "is_v4": false, "tick_spacing": null, "hooks": null,
+                "usd_volume": 50000.0, "factory": null, "fee_bps": 30.0, "fee_ok": true,
+                "venue": "uniswap_v2" },
+              format!("0x{}", "bb".repeat(20)): {
+                "pool": format!("0x{}", "bb".repeat(20)), "token0": format!("0x{:040x}", 3), "token1": format!("0x{:040x}", 4),
                 "fee": null, "is_v3": false, "is_v4": false, "tick_spacing": null, "hooks": null,
                 "usd_volume": 50000.0, "factory": null, "fee_bps": 30.0, "fee_ok": true,
                 "venue": "uniswap_v2" }},
@@ -1225,7 +1321,7 @@ mod tests {
         process_log(&mut pl, &mut st, &sync_log(100, 4, 9, [0xaa; 20])).unwrap();
         st.decisions_writer.flush().unwrap();
         let line = std::fs::read_to_string(dir.path().join("d.jsonl")).unwrap();
-        let doc = build_final_state(&pl, &wl, st.progress, StopReason::Duration, 42);
+        let doc = build_final_state(&pl, &wl, st.progress, &[], StopReason::Duration, 42);
         (line, doc)
     }
 
@@ -1299,5 +1395,122 @@ mod tests {
             .unwrap();
         let back: serde_json::Value = serde_json::from_str(s.trim()).unwrap();
         assert_eq!(back, doc);
+    }
+
+    struct FakeIo {
+        q: std::collections::VecDeque<(NodeFullLog, bool)>,
+        now: Duration,
+        stop: bool,
+        ingest_stopped: bool,
+    }
+    impl IngestIo for FakeIo {
+        fn recv(&mut self, timeout: Duration) -> IngestEvent {
+            match self.q.pop_front() {
+                Some((l, raise)) => {
+                    if raise {
+                        self.stop = true;
+                    }
+                    IngestEvent::Log(l)
+                }
+                None => {
+                    self.now += timeout; // injected clock: no real sleeping
+                    IngestEvent::Timeout
+                }
+            }
+        }
+        fn try_recv(&mut self) -> Option<IngestEvent> {
+            self.q.pop_front().map(|(l, _)| IngestEvent::Log(l))
+        }
+        fn elapsed(&self) -> Duration {
+            self.now
+        }
+        fn stop_requested(&self) -> bool {
+            self.stop
+        }
+        fn stop_ingest(&mut self) {
+            self.ingest_stopped = true;
+        }
+    }
+
+    const A: [u8; 20] = [0xaa; 20];
+    const B: [u8; 20] = [0xbb; 20];
+
+    /// script entries: (block, logIndex, pool, raise_stop_after_delivery)
+    fn run_script(script: &[(u64, u64, [u8; 20], bool)]) -> (serde_json::Value, FakeIo) {
+        let dir = tempdir().unwrap();
+        let wl = tiny_watchlist(dir.path());
+        let cfg = Config::default();
+        let mut pl = Pipeline::new(&cfg, &wl, None, TaxCache::default(), PairPersistenceTable::default(), Some(2000.0));
+        let mut st = proc_state(dir.path(), false);
+        let mut io = FakeIo {
+            q: script.iter().map(|&(b, i, a, r)| (sync_log(b, i, 0, a), r)).collect(),
+            now: Duration::ZERO,
+            stop: false,
+            ingest_stopped: false,
+        };
+        let (reason, err) = drive_ingest(&mut pl, &mut st, &mut io, None);
+        assert!(err.is_none());
+        assert_eq!(reason, StopReason::CtrlC);
+        assert!(io.ingest_stopped);
+        let touched: Vec<String> = st.touched_pools.iter().cloned().collect();
+        let doc = build_final_state(&pl, &wl, st.progress, &touched, reason, 1);
+        (doc, io)
+    }
+
+    fn pool(doc: &serde_json::Value, c: &str) -> serde_json::Value {
+        doc["pools"][format!("0x{}", c.repeat(20))].clone()
+    }
+
+    #[test]
+    fn loop_stop_mid_block_finishes_block_and_drops_boundary_log() {
+        // (a) b10 x2, b11 x3 (stop raised after b11's 1st), then b12's 1st
+        let (doc, io) = run_script(&[
+            (10, 1, A, false), (10, 2, A, false),
+            (11, 1, A, true), (11, 2, A, false), (11, 3, A, false),
+            (12, 1, A, false),
+        ]);
+        assert_eq!(doc["last_applied_block"], 11);
+        assert_eq!(doc["last_block_complete"], true);
+        assert!(doc.get("partial_block").is_none());
+        assert!(doc.get("partial_block_touched_pools").is_none());
+        let p = pool(&doc, "aa");
+        assert_eq!(p["update_count"], 5, "all 5 logs of b10/b11 applied, b12 not");
+        assert_eq!(p["last_applied_block"], 11);
+        assert_eq!(p["log_index"], 3);
+        assert!(p.get("touched_in_partial_block").is_none());
+        assert!(io.q.is_empty(), "boundary log consumed");
+        assert!(io.now < Duration::from_secs(1), "no waiting needed");
+    }
+
+    #[test]
+    fn loop_stop_mid_block_without_boundary_is_partial() {
+        // (b) b11's 3rd log and b12 never arrive: wait runs out on the injected clock
+        let (doc, io) = run_script(&[
+            (10, 1, A, false), (10, 2, B, false),
+            (11, 1, A, true), (11, 2, A, false),
+        ]);
+        assert!(io.now >= Duration::from_secs(BOUNDARY_WAIT_S), "must wait the full boundary window");
+        assert_eq!(doc["last_applied_block"], 10);
+        assert_eq!(doc["last_block_complete"], false);
+        assert_eq!(doc["partial_block"], 11);
+        assert_eq!(doc["partial_block_touched_pools"], serde_json::json!([format!("0x{}", "aa".repeat(20))]));
+        assert_eq!(pool(&doc, "aa")["touched_in_partial_block"], true);
+        assert!(pool(&doc, "bb").get("touched_in_partial_block").is_none(), "bb untouched in b11");
+        assert_eq!(pool(&doc, "aa")["update_count"], 3);
+    }
+
+    #[test]
+    fn loop_stop_exactly_between_blocks() {
+        // (c) stop raised after the last b11 log, before b12
+        let (doc, io) = run_script(&[
+            (10, 1, A, false),
+            (11, 1, A, false), (11, 2, A, false), (11, 3, A, true),
+            (12, 1, A, false),
+        ]);
+        assert_eq!(doc["last_applied_block"], 11);
+        assert_eq!(doc["last_block_complete"], true);
+        assert_eq!(pool(&doc, "aa")["update_count"], 4);
+        assert_eq!(pool(&doc, "aa")["last_applied_block"], 11);
+        assert!(io.q.is_empty());
     }
 }

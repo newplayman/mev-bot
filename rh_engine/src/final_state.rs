@@ -64,6 +64,7 @@ pub fn build_final_state(
     pl: &Pipeline<'_>,
     wl: &RuntimeWatchlist,
     progress: BlockProgress,
+    touched_in_block: &[String],
     stop_reason: StopReason,
     written_at_ns: u64,
 ) -> Value {
@@ -137,6 +138,9 @@ pub fn build_final_state(
         } else if meta.is_v3 || meta.is_v4 {
             o.insert("window_initialized".into(), json!(false));
         }
+        if !complete && touched_in_block.iter().any(|t| *t == key) {
+            o.insert("touched_in_partial_block".into(), json!(true));
+        }
         pools.insert(pool_json_key(pid), Value::Object(o));
     }
 
@@ -145,6 +149,9 @@ pub fn build_final_state(
     top.insert("last_block_complete".into(), json!(complete));
     if let Some(p) = partial {
         top.insert("partial_block".into(), json!(p));
+    }
+    if !complete {
+        top.insert("partial_block_touched_pools".into(), json!(touched_in_block));
     }
     top.insert("stop_reason".into(), json!(stop_reason.as_str()));
     top.insert("final_state_written_at_ns".into(), json!(written_at_ns));
