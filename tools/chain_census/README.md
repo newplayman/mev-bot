@@ -4,6 +4,20 @@
 
 ## P5 profit_census
 
+P5 profit classification computes transaction USD net as the sum of all signed
+beneficiary token balances through the shared attribution receipt/pricing
+helpers. Any nonzero token balance without a price is UNPRICED; a priced net
+at or below zero is NOT_PROFITABLE. Gas is charged as
+gasUsed * effectiveGasPrice (the txmeta receipt basis); l1Fee is not added
+again. USD/hour uses the first and last block timestamps observed in the window
+and reports window_seconds plus the timestamp source; it stays null when the
+window has no positive timestamp span.
+
+The fixtures/p5_golden/records.json file contains three small records copied
+from the P3 seg1 raw receipt/shard and attribution outputs: a receipt-confirmed
+CYCLIC transaction, a single-swap transaction, and a real V3 Mint log with all
+four topics. The fixture deliberately stores no machine-specific path.
+
 `collect.py txmeta` remains resumable and defaults to the historical two-swap
 filter. `--min-swaps 1` includes single-swap transactions; `--include-liquidity`
 also includes transactions with Mint/Burn/ModifyLiquidity events. Use

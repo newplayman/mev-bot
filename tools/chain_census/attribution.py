@@ -535,6 +535,41 @@ def validate_incumbent(inc: "IncumbentTx", rec: Optional[Dict[str, Any]], decima
     return out
 
 
+def receipt_net_by_token(transfers: Iterable[Dict[str, Any]], actors: Iterable[str]) -> Dict[str, int]:
+    """Net receipt transfers for the supplied beneficiary set, using attribution's receipt convention."""
+    actor_set = {str(a or "").lower() for a in actors if a}
+    net: Dict[str, int] = defaultdict(int)
+    for transfer in transfers:
+        token = str(transfer.get("address") or "").lower()
+        try:
+            value = int(transfer.get("value"))
+        except (TypeError, ValueError):
+            continue
+        if str(transfer.get("from") or "").lower() in actor_set:
+            net[token] -= value
+        if str(transfer.get("to") or "").lower() in actor_set:
+            net[token] += value
+    return dict(net)
+
+
+def net_usd_by_token(net_by_token: Dict[str, int], decimals: Dict[str, int], prices: Dict[str, float]) -> Tuple[Optional[float], Dict[str, Optional[float]]]:
+    """Convert every nonzero token net with attribution's strict no-fallback pricing rules."""
+    amounts: Dict[str, Optional[float]] = {}
+    total = 0.0
+    for token, raw in net_by_token.items():
+        if raw == 0:
+            continue
+        dec, price = decimals.get(token), prices.get(token)
+        if dec is None or price is None or price <= 0:
+            amounts[token] = None
+        else:
+            amounts[token] = raw / (10 ** dec) * price
+            total += amounts[token]
+    if any(value is None for value in amounts.values()):
+        return None, amounts
+    return total, amounts
+
+
 CONTRACT_EXCLUSIVITY = 0.80
 
 

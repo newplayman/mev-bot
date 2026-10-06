@@ -108,14 +108,14 @@ def _v3_swap(tx, pool, li, block=10):
 
 def _v3_mint(pool, tx, sender, owner, li):
     sig=__import__("tools.chain_census.profit_census",fromlist=["MINT"]).MINT
-    return {"address":pool,"topics":[sig,_topic_addr(sender),_topic_addr(owner)],
-            "data":"0x"+"".join(_word(x) for x in (-60,60,1,100,200)),"transactionHash":tx,"blockNumber":"0xa","logIndex":hex(li)}
+    return {"address":pool,"topics":[sig,_topic_addr(owner),_word(-60),_word(60)],
+            "data":"0x"+_topic_addr(sender).removeprefix("0x")+_word(1)+_word(100)+_word(200),"transactionHash":tx,"blockNumber":"0xa","logIndex":hex(li)}
 
 
 def _v3_burn(pool, tx, owner, li):
     sig=__import__("tools.chain_census.profit_census",fromlist=["BURN"]).BURN
-    return {"address":pool,"topics":[sig,_topic_addr(owner)],
-            "data":"0x"+"".join(_word(x) for x in (-60,60,1,100,200)),"transactionHash":tx,"blockNumber":"0xa","logIndex":hex(li)}
+    return {"address":pool,"topics":[sig,_topic_addr(owner),_word(-60),_word(60)],
+            "data":"0x"+"".join(_word(x) for x in (1,100,200)),"transactionHash":tx,"blockNumber":"0xa","logIndex":hex(li)}
 
 
 def _classify_one(tmp_path, logs, *, owner="0x"+"1"*40, extra_meta=None):
@@ -130,7 +130,7 @@ def _classify_one(tmp_path, logs, *, owner="0x"+"1"*40, extra_meta=None):
     return classify(shards,meta,decimals,prices,registry_path=registry)["transactions"][0]
 
 
-def test_v3_jit_uses_mint_owner_topic2_and_burn_owner_topic1(tmp_path):
+def test_v3_jit_uses_mint_and_burn_owner_topic1(tmp_path):
     pool="0x"+"5"*40; wallet="0x"+"1"*40; other="0x"+"6"*40
     same=_classify_one(tmp_path,[_v3_mint(pool,"0x"+"b"*64,wallet,wallet,1),
                                   _v3_swap("0x"+"b"*64,pool,2),
@@ -160,7 +160,7 @@ def _run_rows(tmp_path, metas, pools, *, big_swap_usd=10_000):
 
 
 def _run_rows_full(tmp_path, metas, pools=None, *, routes=None, decimals=None, prices=None,
-                   new_pool_blocks=100, attribution=None):
+                   new_pool_blocks=100, attribution=None, eth_usd=None):
     shards=tmp_path/"full_strategy_shards"; shards.mkdir(exist_ok=True)
     meta=tmp_path/"full_strategy_txmeta.jsonl"
     meta.write_text("".join(json.dumps(x)+"\n" for x in metas))
@@ -171,7 +171,7 @@ def _run_rows_full(tmp_path, metas, pools=None, *, routes=None, decimals=None, p
     ap=None
     if attribution is not None:
         ap=tmp_path/"full_strategy_attribution.json"; ap.write_text(json.dumps(attribution))
-    return classify(shards,meta,dp,pp,attribution_path=ap,aggregate_routes=set(routes or ()),
+    return classify(shards,meta,dp,pp,eth_usd=eth_usd,attribution_path=ap,aggregate_routes=set(routes or ()),
                     registry_path=rp,new_pool_blocks=new_pool_blocks)["transactions"]
 
 
@@ -312,12 +312,18 @@ def test_backrun_large_prior_swap_positive_and_near_miss(tmp_path):
 
 
 def test_liquidation_signature_positive_and_wrong_signature_near_miss(tmp_path):
-    from tools.chain_census.profit_census import LIQUIDATION
+    from tools.chain_census.profit_census import LIQUIDATION, UNVERIFIED_LIQUIDATION
+    from tools.chain_census.topic_census import SIGNATURES
+    assert SIGNATURES["Morpho Blue Liquidate"]=="Liquidate(bytes32,address,address,uint256,uint256,uint256,uint256,uint256)"
+    assert SIGNATURES["Unverified Morpho-like Liquidate"]=="Liquidate(address,address,address,uint256,uint256,uint256)"
     tx="0x"+"1"*64; wallet="0x"+"2"*40; token="0x"+"2"*40
     sig=next(iter(LIQUIDATION))
     event={"address":"0x"+"3"*40,"topics":[sig],"data":"0x"+"00"*32,"transactionHash":tx,"blockNumber":"0x1","logIndex":"0x1"}
     row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,[event])],{})[0]
     assert row["category"]=="LIQUIDATION" and row["net_usd"]==3.0  # 3 tokens at $1, zero gas
+    event["topics"]=[next(iter(UNVERIFIED_LIQUIDATION))]
+    row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,[event])],{})[0]
+    assert row["category"]=="UNVERIFIED_LIQUIDATION"
     event["topics"]=["0x"+"0"*64]
     row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,[event])],{})[0]
     assert row["category"]!="LIQUIDATION"
@@ -357,3 +363,90 @@ def test_cw_cyclic_reconciliation_keeps_both_set_differences(tmp_path):
                  registry_path=tmp_path/"full_strategy_registry.json")
     assert out["cw_reconciliation"]["cw_only"]==["0x"+"c"*64]
     assert out["cw_reconciliation"]["local_only"]==[tx]
+
+
+def test_net_sums_signed_token_usd_and_separates_unpriced(tmp_path):
+    wallet="0x"+"1"*40; a="0x"+"2"*40; b="0x"+"3"*40; unknown="0x"+"4"*40
+    tx="0x"+"a"*64
+    meta={"hash":tx,"from":wallet,"to":"0x"+"5"*40,"blockNumber":1,"gasUsed":0,"effectiveGasPrice":0,
+          "transfers":[{"address":a,"from":"0x"+"6"*40,"to":wallet,"value":"10000000"},
+                       {"address":b,"from":wallet,"to":"0x"+"6"*40,"value":"8000000"}]}
+    row=_run_rows_full(tmp_path,[meta],decimals={a:6,b:6},prices={a:1,b:1})[0]
+    assert row["net_usd"]==2 and row["category"]=="UNKNOWN"
+    meta["transfers"].append({"address":unknown,"from":wallet,"to":"0x"+"6"*40,"value":"1"})
+    row=_run_rows_full(tmp_path,[meta],decimals={a:6,b:6},prices={a:1,b:1})[0]
+    assert row["category"]=="UNPRICED" and row["net_usd"] is None
+    meta["transfers"]=[{"address":a,"from":wallet,"to":"0x"+"6"*40,"value":"10000000"},
+                       {"address":b,"from":"0x"+"6"*40,"to":wallet,"value":"10000000"}]
+    row=_run_rows_full(tmp_path,[meta],decimals={a:6,b:6},prices={a:1,b:1})[0]
+    assert row["category"]=="NOT_PROFITABLE" and row["net_usd"]==0
+
+
+def test_gas_usd_subtracts_from_erc20_and_l1_fee_is_not_double_counted(tmp_path):
+    wallet="0x"+"1"*40; token="0x"+"2"*40; tx="0x"+"b"*64
+    meta={"hash":tx,"from":wallet,"to":"0x"+"5"*40,"blockNumber":1,"gasUsed":500_000,
+          "effectiveGasPrice":2_000_000_000,"l1Fee":10**18,
+          "transfers":[{"address":token,"from":"0x"+"6"*40,"to":wallet,"value":"4000000"}]}
+    row=_run_rows_full(tmp_path,[meta],decimals={token:6},prices={token:1},eth_usd=3000)[0]
+    assert row["net_usd"]==1.0  # $4 token net less $3 gas; l1Fee is excluded.
+
+
+def test_no_swap_oracle_record_and_bad_record_continue(tmp_path):
+    wallet="0x"+"1"*40; tx="0x"+"c"*64; bad="0x"+"d"*64
+    oracle=_answer_updated(1,"0x"+"e"*64)
+    good=_profitable_meta(tx,wallet,[])
+    malformed=_profitable_meta(bad,wallet,[])
+    malformed["transfers"]=42
+    rows=_run_rows_full(tmp_path,[good,{"hash":oracle["transactionHash"],"from":"0x"+"8"*40,"blockNumber":10,"logs":[oracle]},malformed])
+    assert rows[0]["category"]=="UNKNOWN"
+    assert rows[2]["category"]=="CLASSIFICATION_ERROR"
+
+
+def test_window_uses_real_first_and_last_block_timestamps(tmp_path):
+    shards=tmp_path/"time_shards"; shards.mkdir(); wallet="0x"+"1"*40
+    metas=[_profitable_meta("0x"+"1"*64,wallet,[],block=10),_profitable_meta("0x"+"2"*64,wallet,[],block=11)]
+    shard=[{"address":"0x"+"9"*40,"topics":[_answer_updated(1,"0x"+"a"*64)["topics"][0]],
+            "data":"0x","transactionHash":"0x"+"a"*64,"blockNumber":"0xa","blockTimestamp":"0x3e8","logIndex":"0x1"},
+           {"address":"0x"+"9"*40,"topics":[_answer_updated(1,"0x"+"b"*64)["topics"][0]],
+            "data":"0x","transactionHash":"0x"+"b"*64,"blockNumber":"0xb","blockTimestamp":"0x7d0","logIndex":"0x1"}]
+    (shards/"logs_10_11.jsonl").write_text("".join(json.dumps(x)+"\n" for x in shard))
+    meta=tmp_path/"timed.jsonl"; meta.write_text("".join(json.dumps(x)+"\n" for x in metas))
+    dec=tmp_path/"timed_dec.json"; dec.write_text(json.dumps({"0x"+"2"*40:6}))
+    price=tmp_path/"timed_price.json"; price.write_text(json.dumps({"0x"+"2"*40:1}))
+    out=classify(shards,meta,dec,price)
+    assert out["window"]["window_seconds"]==1000
+    assert out["summary"]["UNKNOWN"]["usd_per_hour_lower_bound"]==21.6
+
+
+def test_p5_real_chain_golden_records(tmp_path):
+    fixture=Path(__file__).parent/"fixtures"/"p5_golden"/"records.json"
+    data=json.loads(fixture.read_text())
+    # V3 Mint is the actual four-topic indexed owner/tickLower/tickUpper layout.
+    mint=data["liquidity_log"]
+    assert len(mint["topics"])==4
+    assert mint["topics"][1].lower().endswith("07f44c47743a2f36414a82b9f558ecfcf0eedcef")
+    assert data["cyclic"]["txmeta"]["hash"].lower()==data["cyclic"]["attribution"]["tx_hash"].lower()
+    shards=tmp_path/"golden_shards"; shards.mkdir()
+    logs=[*data["cyclic"]["logs"],*data["single_swap"]["logs"]]
+    (shards/"logs_81778345_81779344.jsonl").write_text("".join(json.dumps(x)+"\n" for x in logs))
+    meta=tmp_path/"golden_txmeta.jsonl"
+    meta.write_text("".join(json.dumps(data[name]["txmeta"])+"\n" for name in ("cyclic","single_swap")))
+    cw=tmp_path/"golden_attr.json"
+    cw.write_text(json.dumps({"incumbents":[data["cyclic"]["attribution"]]}))
+    cycle=data["cyclic"]["attribution"]
+    tok=cycle["cycle_token"].lower(); other=cycle["tokens"][1].lower()
+    dec=tmp_path/"golden_dec.json"; dec.write_text(json.dumps({tok:6,other:18}))
+    px=tmp_path/"golden_px.json"
+    other_usd=cycle["validation"]["other_net_acquired"][other]["usd"]
+    px.write_text(json.dumps({tok:1,other:other_usd*10**18/111}))
+    pool0,pool1=cycle["pools"]; t0,t1=cycle["tokens"]
+    registry=tmp_path/"golden_registry.json"
+    registry.write_text(json.dumps({"pools":{pool0:{"token0":t1,"token1":t0},pool1:{"token0":t1,"token1":t0}}}))
+    out=classify(shards,meta,dec,px,eth_usd=3000,attribution_path=cw,registry_path=registry)
+    rows={r["tx_hash"].lower():r for r in out["transactions"]}
+    cy=rows[cycle["tx_hash"].lower()]
+    assert cy["category"]=="CYCLIC"
+    assert cy["evidence"]["token_net_usd"][tok]==pytest.approx(cycle["validation"]["confirmed_usd"])
+    assert cy["evidence"]["token_net_usd"][other]==pytest.approx(other_usd)
+    simple=rows[data["single_swap"]["txmeta"]["hash"].lower()]
+    assert simple["category"]=="NOT_PROFITABLE" and simple["net_usd"]<=0
