@@ -266,23 +266,42 @@ pub fn assert_funds_paths_outside_diag(
     diag_dir: &Path,
     funds_paths: &[&Path],
 ) -> Result<(), String> {
+    // Lexical normalisation PLUS symlink resolution: canonicalise the deepest existing ancestor and re-append the
+    // not-yet-existing remainder (the FUNDS files usually do not exist yet at startup).
     let norm = |p: &Path| -> PathBuf {
         let abs = if p.is_absolute() {
             p.to_path_buf()
         } else {
             std::env::current_dir().unwrap_or_default().join(p)
         };
-        let mut out = PathBuf::new();
+        let mut lex = PathBuf::new();
         for c in abs.components() {
             match c {
                 std::path::Component::ParentDir => {
-                    out.pop();
+                    lex.pop();
                 }
                 std::path::Component::CurDir => {}
-                other => out.push(other.as_os_str()),
+                other => lex.push(other.as_os_str()),
             }
         }
-        out
+        let mut tail: Vec<std::ffi::OsString> = Vec::new();
+        let mut cur = lex.clone();
+        loop {
+            if let Ok(real) = std::fs::canonicalize(&cur) {
+                let mut out = real;
+                for t in tail.iter().rev() {
+                    out.push(t);
+                }
+                return out;
+            }
+            match (cur.file_name().map(|f| f.to_owned()), cur.parent().map(|q| q.to_path_buf())) {
+                (Some(f), Some(parent)) => {
+                    tail.push(f);
+                    cur = parent;
+                }
+                _ => return lex,
+            }
+        }
     };
     let d = norm(diag_dir);
     for p in funds_paths {
@@ -296,6 +315,26 @@ pub fn assert_funds_paths_outside_diag(
         }
     }
     Ok(())
+}
+
+/// Copies one chunk of `job` (src -> dst part file). `Ok(0)` is a genuine EOF; any read or write error is `Err`.
+fn copy_chunk(job: &mut CopyJob) -> std::io::Result<usize> {
+    let mut buf = vec![0u8; COPY_CHUNK];
+    let n = job
+        .src_file
+        .as_mut()
+        .ok_or_else(|| std::io::Error::other("copy job has no source file"))?
+        .read(&mut buf)?;
+    if n > 0 {
+        let dst = job
+            .dst_file
+            .as_mut()
+            .ok_or_else(|| std::io::Error::other("copy job has no destination file"))?;
+        dst.write_all(&buf[..n])?;
+        let _ = rh_hotpath::diskio::sync_file_range_write(dst);
+        job.copied += n as u64;
+    }
+    Ok(n)
 }
 
 /// Token bucket shared by writes and archive copies (budget = `--diag-max-mbps`).
@@ -392,6 +431,8 @@ pub struct DiagStats {
     pub archived_segments: u64,
     pub archived_bytes: u64,
     pub archive_pending: u64,
+    /// Archive jobs abandoned because a read / write / open failed (the segment stays in the diag dir).
+    pub archive_failed: u64,
 }
 
 #[derive(Default)]
@@ -401,6 +442,7 @@ struct SharedCounters {
     archived_segments: AtomicU64,
     archived_bytes: AtomicU64,
     archive_pending: AtomicU64,
+    archive_failed: AtomicU64,
 }
 
 /// Asynchronous diagnostic writer receiving records through a bounded MPMC ring.
@@ -498,6 +540,7 @@ impl AuxDiagWriter {
             archived_segments: self.counters.archived_segments.load(Ordering::SeqCst),
             archived_bytes: self.counters.archived_bytes.load(Ordering::SeqCst),
             archive_pending: self.counters.archive_pending.load(Ordering::SeqCst),
+            archive_failed: self.counters.archive_failed.load(Ordering::SeqCst),
         }
     }
 
@@ -691,8 +734,9 @@ impl WriterState {
                     job.dst_file = Some(d);
                 }
                 _ => {
-                    // Cannot copy: drop the job (segment stays in the diag dir).
+                    // Cannot copy: drop the job (segment stays in the diag dir) and COUNT it.
                     self.jobs.pop_front();
+                    self.counters.archive_failed.fetch_add(1, Ordering::SeqCst);
                     self.counters
                         .archive_pending
                         .store(self.jobs.len() as u64, Ordering::SeqCst);
@@ -703,12 +747,22 @@ impl WriterState {
         if !self.limiter.try_take(COPY_CHUNK) {
             return false;
         }
-        let mut buf = vec![0u8; COPY_CHUNK];
-        let n = job.src_file.as_mut().unwrap().read(&mut buf).unwrap_or(0);
+        let n = match copy_chunk(job) {
+            Ok(n) => n,
+            Err(e) => {
+                // A read / write error must NOT look like EOF (that would publish a truncated segment as archived).
+                eprintln!("[diag-archive] copy of {:?} failed: {}", job.src, e);
+                let part = job.dst_part.clone();
+                self.jobs.pop_front();
+                let _ = std::fs::remove_file(&part);
+                self.counters.archive_failed.fetch_add(1, Ordering::SeqCst);
+                self.counters
+                    .archive_pending
+                    .store(self.jobs.len() as u64, Ordering::SeqCst);
+                return true;
+            }
+        };
         if n > 0 {
-            let _ = job.dst_file.as_mut().unwrap().write_all(&buf[..n]);
-            let _ = rh_hotpath::diskio::sync_file_range_write(job.dst_file.as_ref().unwrap());
-            job.copied += n as u64;
             return true;
         }
         // EOF: publish atomically.
@@ -775,6 +829,64 @@ impl WriterState {
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    #[test]
+    fn funds_guard_resolves_symlinks() {
+        let d = tempdir().unwrap();
+        let diag = d.path().join("diag");
+        std::fs::create_dir(&diag).unwrap();
+        let link = d.path().join("innocent_link");
+        std::os::unix::fs::symlink(&diag, &link).unwrap();
+        // lexically outside diag, physically inside via the symlink => must be refused
+        let funds = link.join("events.jsonl");
+        assert!(assert_funds_paths_outside_diag(&diag, &[funds.as_path()]).is_err());
+        // diag given through a symlink, funds given physically
+        assert!(assert_funds_paths_outside_diag(&link, &[diag.join("x.bin").as_path()]).is_err());
+        // a genuinely separate dir (not yet existing) is fine
+        let other = d.path().join("state").join("events.jsonl");
+        assert!(assert_funds_paths_outside_diag(&diag, &[other.as_path()]).is_ok());
+    }
+
+    #[test]
+    fn copy_chunk_reports_read_and_write_errors_instead_of_eof() {
+        let d = tempdir().unwrap();
+        // read error: source is a directory (read() => EISDIR)
+        let dst = d.path().join("dst.part");
+        let mut job = CopyJob {
+            src: d.path().to_path_buf(),
+            dst_part: dst.clone(),
+            dst: d.path().join("dst"),
+            src_file: Some(File::open(d.path()).unwrap()),
+            dst_file: Some(File::create(&dst).unwrap()),
+            copied: 0,
+        };
+        assert!(copy_chunk(&mut job).is_err(), "read error must be an Err, not EOF");
+        // write error: destination opened read-only
+        let src = d.path().join("src.bin");
+        std::fs::write(&src, b"payload").unwrap();
+        let mut job = CopyJob {
+            src: src.clone(),
+            dst_part: src.clone(),
+            dst: d.path().join("dst2"),
+            src_file: Some(File::open(&src).unwrap()),
+            dst_file: Some(File::open(&src).unwrap()),
+            copied: 0,
+        };
+        assert!(copy_chunk(&mut job).is_err(), "write error must not be swallowed");
+        // happy path + EOF
+        let out = d.path().join("ok.part");
+        let mut job = CopyJob {
+            src: src.clone(),
+            dst_part: out.clone(),
+            dst: d.path().join("ok"),
+            src_file: Some(File::open(&src).unwrap()),
+            dst_file: Some(File::create(&out).unwrap()),
+            copied: 0,
+        };
+        assert_eq!(copy_chunk(&mut job).unwrap(), 7);
+        assert_eq!(copy_chunk(&mut job).unwrap(), 0, "genuine EOF");
+        assert_eq!(std::fs::read(&out).unwrap(), b"payload");
+    }
 
     fn dev_same(_p: &Path) -> std::io::Result<u64> {
         Ok(7)

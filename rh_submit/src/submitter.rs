@@ -73,6 +73,8 @@ pub struct Submitter {
     /// N5: `(min_block_margin, min_deadline_margin_s)` for the pre-send window re-check; `None` = check disabled
     /// (golden / harness paths that do not model a moving head).
     pre_send_margins: Option<(u64, f64)>,
+    /// When true, `submit_order` rejects an input without explicit order id / quote block.
+    require_explicit_identity: bool,
     #[cfg(any(test, feature = "test-mock"))]
     tamper_tx_hash: bool,
 }
@@ -159,6 +161,7 @@ impl Submitter {
             cli_confirmed,
             mode,
             pre_send_margins: None,
+            require_explicit_identity: false,
             #[cfg(any(test, feature = "test-mock"))]
             tamper_tx_hash: false,
         })
@@ -184,6 +187,7 @@ impl Submitter {
             cli_confirmed: false,
             mode,
             pre_send_margins: None,
+            require_explicit_identity: false,
             #[cfg(any(test, feature = "test-mock"))]
             tamper_tx_hash: false,
         })
@@ -193,6 +197,11 @@ impl Submitter {
     /// and `deadline - now >= min_deadline_margin_s`, evaluated right before the charge).
     pub fn set_pre_send_margins(&mut self, min_block_margin: u64, min_deadline_margin_s: f64) {
         self.pre_send_margins = Some((min_block_margin, min_deadline_margin_s));
+    }
+
+    /// Production switch: reject inputs without explicit order id / quote block instead of synthesising them.
+    pub fn set_require_explicit_identity(&mut self, on: bool) {
+        self.require_explicit_identity = on;
     }
 
     /// True when a signer is present.
@@ -229,6 +238,7 @@ impl Submitter {
             cli_confirmed,
             mode,
             pre_send_margins: None,
+            require_explicit_identity: false,
             tamper_tx_hash: false,
         }
     }
@@ -302,6 +312,11 @@ impl Submitter {
     /// Any failure before `send_raw` results in `gate.abort(permit, reason)` with zero bytes written.
     pub fn submit_order(&mut self, input: &SubmitInput) -> Result<SubmitOutcome, SubmitError> {
         let t_total_start = Instant::now();
+
+        // production path: explicit identity (no synthetic id / head-block fallback)
+        if self.require_explicit_identity {
+            input.validate_identity()?;
+        }
 
         // 0. Pre-flight halted check
         self.check_propagate_sender_halt();

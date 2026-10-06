@@ -623,6 +623,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     .map_err(|e| anyhow::anyhow!("Failed to create Submitter: {:?}", e))?;
     // N5: Python `_PreChargeGuard` re-check right before the charge, same thresholds as the adapter's window check.
     submitter.set_pre_send_margins(args.min_block_margin, args.min_deadline_margin_s);
+    submitter.set_require_explicit_identity(true);
 
     // 13b. Gas price cache: filled synchronously here (cold path), then refreshed on an aux thread.
     let gas_cache = Arc::new(GasPriceCache::default());
@@ -669,13 +670,13 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 }
 
                 // Wait for outcome_ack from Python bridge
-                let start_wait = Instant::now();
-                while !stop_aux.load(Ordering::Relaxed) && start_wait.elapsed() < Duration::from_secs(10) {
-                    if !gate_aux.is_outcome_ack_pending() || gate_aux.is_halted() {
-                        break;
-                    }
-                    std::thread::sleep(Duration::from_millis(5));
-                }
+                let _ = crate::order_flow::wait_outcome_ack(
+                    || gate_aux.is_outcome_ack_pending(),
+                    || gate_aux.is_halted(),
+                    &stop_aux,
+                    Duration::from_secs(10),
+                    Duration::from_millis(5),
+                );
             }
         })?;
 

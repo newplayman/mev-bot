@@ -31,6 +31,45 @@ pub struct AuxOutcomeJob {
     pub outcome_delay: Duration,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AckWait {
+    /// The outcome_ack arrived (no longer pending).
+    Acked,
+    /// The gate halted while waiting.
+    Halted,
+    /// The engine is stopping.
+    Stopped,
+    /// No ack within `timeout`.
+    TimedOut,
+}
+
+/// Waits for the Python bridge's `outcome_ack` (the next order is gated on it). Pure function of its conditions so
+/// the loop logic is testable without a Gate; the aux outcome worker calls it with the Gate's real predicates.
+pub fn wait_outcome_ack(
+    pending: impl Fn() -> bool,
+    halted: impl Fn() -> bool,
+    stop: &AtomicBool,
+    timeout: Duration,
+    poll: Duration,
+) -> AckWait {
+    let start = std::time::Instant::now();
+    loop {
+        if stop.load(Ordering::Relaxed) {
+            return AckWait::Stopped;
+        }
+        if halted() {
+            return AckWait::Halted;
+        }
+        if !pending() {
+            return AckWait::Acked;
+        }
+        if start.elapsed() >= timeout {
+            return AckWait::TimedOut;
+        }
+        std::thread::sleep(poll);
+    }
+}
+
 /// Python `GAS_PRICE_TTL_S = 2.0` (live_runner.py): a cached `eth_gasPrice` older than this is not used.
 pub const GAS_PRICE_TTL_MS: u64 = 2000;
 
@@ -519,6 +558,30 @@ mod tests {
         assert_eq!(sites, 2, "expected exactly one definition and one call site, found {sites}");
         // the literal synthetic receipt payload exists only inside that helper
         assert_eq!(src.matches(concat!("gas_spent", ": 100_", "000")).count(), 1);
+    }
+
+    #[test]
+    fn test_wait_outcome_ack_semantics() {
+        use std::sync::atomic::AtomicU32;
+        let stop = AtomicBool::new(false);
+        let poll = Duration::from_millis(2);
+        // pending for exactly 3 polls, then acked: must NOT return before the ack
+        let n = AtomicU32::new(0);
+        let t0 = std::time::Instant::now();
+        let r = wait_outcome_ack(|| n.fetch_add(1, Ordering::SeqCst) < 3, || false, &stop, Duration::from_secs(5), poll);
+        assert_eq!(r, AckWait::Acked);
+        assert_eq!(n.load(Ordering::SeqCst), 4, "pending() must be consulted until it turns false");
+        assert!(t0.elapsed() >= Duration::from_millis(6), "must have actually waited 3 polls");
+        // never acked -> TimedOut after >= timeout
+        let t0 = std::time::Instant::now();
+        let r = wait_outcome_ack(|| true, || false, &stop, Duration::from_millis(30), poll);
+        assert_eq!(r, AckWait::TimedOut);
+        assert!(t0.elapsed() >= Duration::from_millis(30));
+        // halted wins over pending
+        assert_eq!(wait_outcome_ack(|| true, || true, &stop, Duration::from_secs(5), poll), AckWait::Halted);
+        // stop flag
+        stop.store(true, Ordering::SeqCst);
+        assert_eq!(wait_outcome_ack(|| true, || false, &stop, Duration::from_secs(5), poll), AckWait::Stopped);
     }
 
     #[test]

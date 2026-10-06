@@ -570,6 +570,31 @@ mod tests {
         assert!(s.min_profit_floor.unwrap() > 0);
     }
 
+    /// MINOR: behaviour of the WETH-quoted branch (`quote_token_usd = eth_usd`, Python live_runner) was untested:
+    /// turning the branch off left the whole suite green.
+    #[test]
+    fn test_weth_quoted_order_prices_quote_token_at_eth_usd() {
+        let mut o = pipeline_order();
+        let plan = o["arb_plan"].as_object_mut().unwrap();
+        let (q, b) = (plan["tokenQuote"].clone(), plan["tokenBase"].clone());
+        plan.insert("tokenQuote".into(), b);
+        plan.insert("tokenBase".into(), q);
+        assert_eq!(o["arb_plan"]["tokenQuote"], WETH_ADDRESS);
+        // 0.01 WETH of raw gross profit (~$27 at eth_usd 2705) so the plan's profit floor is reachable in WETH units
+        o["quote_raw_gross_profit_quote_units"] = json!("10000000000000000");
+        let inp = base_input(&o);
+        let r = order_to_submit_input(&inp, None, &OrderAdapterConfig::default(), &plan_cfg());
+        match r {
+            Ok(s) => {
+                assert_eq!(s.quote_token_usd, 2705.0, "WETH quote must be priced at eth_usd, not STABLE_USD");
+                assert_ne!(s.quote_token_usd, STABLE_USD);
+            }
+            // the plan stage may legitimately refuse the swapped tokens; the quote-token pricing happens BEFORE
+            // the plan, so any refusal must not be the quote-token-usd computation itself
+            Err(e) => panic!("WETH-quoted order must reach the submit input: {e}"),
+        }
+    }
+
     #[test]
     fn test_weth_is_the_python_governor_address() {
         assert_eq!(WETH_ADDRESS, "0x0bd7d308f8e1639fab988df18a8011f41eacad73");

@@ -290,18 +290,26 @@ impl SubmitInput {
         })
     }
 
-    /// Extracts or computes order identifier.
-    /// Invariant: Never derived from nonce.
-    pub fn order_id(&self) -> String {
+    /// Explicit order identifier. No synthetic fallback: an order without `order_id` / `id` is an error
+    /// (a synthetic `syn_N` id would defeat dedupe / journal correlation).
+    pub fn try_order_id(&self) -> Result<String, SubmitError> {
         self.order
             .get("order_id")
             .or_else(|| self.order.get("id"))
             .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
             .map(|s| s.to_string())
-            .unwrap_or_else(|| {
-                static SYN_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-                format!("syn_{}", SYN_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
-            })
+            .ok_or_else(|| SubmitError::InvalidInput("order has no order_id / id".to_string()))
+    }
+
+    /// LEGACY lenient id: falls back to a synthetic `syn_N` when absent (golden / harness inputs carry none).
+    /// Production callers (the engine adapter, `Submitter` with `require_explicit_identity`) use
+    /// [`SubmitInput::try_order_id`] / [`SubmitInput::validate_identity`] and never reach this fallback.
+    pub fn order_id(&self) -> String {
+        self.try_order_id().unwrap_or_else(|_| {
+            static SYN_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+            format!("syn_{}", SYN_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+        })
     }
 
     /// Sets or overrides order identifier.
@@ -312,13 +320,27 @@ impl SubmitInput {
         }
     }
 
-    /// Extracts quote block number.
+    /// Explicit quote block. No silent fallback to the head block: a missing quote block is an error.
+    pub fn try_quote_block(&self) -> Result<u64, SubmitError> {
+        // `quote_block` (set by the engine adapter), else Python `quote_block_of`: quote_block_number_used, then
+        // detected_at_block; legacy `block` last.
+        ["quote_block", "quote_block_number_used", "detected_at_block", "block"]
+            .iter()
+            .find_map(|k| self.order.get(*k).and_then(|v| v.as_u64()).filter(|n| *n > 0))
+            .ok_or_else(|| SubmitError::InvalidInput("order has no quote_block / quote_block_number_used / detected_at_block".to_string()))
+    }
+
+    /// LEGACY lenient quote block: falls back to the head block when absent (golden / harness inputs). See
+    /// [`SubmitInput::try_quote_block`] for the explicit variant used on the production path.
     pub fn quote_block(&self) -> u64 {
-        self.order
-            .get("quote_block")
-            .or_else(|| self.order.get("block"))
-            .and_then(|v| v.as_u64())
-            .unwrap_or(self.l2_head_block)
+        self.try_quote_block().unwrap_or(self.l2_head_block)
+    }
+
+    /// Errors unless both the order id and the quote block are explicitly present.
+    pub fn validate_identity(&self) -> Result<(), SubmitError> {
+        self.try_order_id()?;
+        self.try_quote_block()?;
+        Ok(())
     }
 
     /// Worst-case transaction cost in wei: gas_limit * max_fee_per_gas.
