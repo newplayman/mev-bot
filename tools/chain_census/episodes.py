@@ -84,8 +84,12 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print) -> Tuple[List[
             if ep["peak_net_usd"] is None or info["net"] > ep["peak_net_usd"]:
                 ep["peak_net_usd"] = info["net"]
                 ep["peak_block"] = b
+                wb = list(info["sig"].get("would_block") or [])
+                if info["sig"].get("gate_outcome") == "order" and info["sig"].get("order") is None \
+                        and "MIN_EFFECTIVE_EXCESS" not in wb:
+                    wb.append("MIN_EFFECTIVE_EXCESS")   # engine reports that drop as gate_outcome "order" without an order
                 ep["peak_signal"] = {"gate_outcome": info["sig"].get("gate_outcome"),
-                                     "would_block": list(info["sig"].get("would_block") or []),
+                                     "would_block": wb,
                                      "estimate": info["sig"].get("estimate")}
             ep["would_order"] = ep["would_order"] or info["order"]
             ep["record_all_capped"] = ep["record_all_capped"] or info["capped"]
@@ -137,7 +141,7 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print) -> Tuple[List[
             if not ck or not ek:
                 continue
             info = block_pos.get((ck, ek))
-            order = sig.get("gate_outcome") == "order"
+            order = sig.get("order") is not None   # gate_outcome=="order" alone is ambiguous (also min-effective-excess drop)
             capped = bool(sig.get("record_all_capped"))
             hook = bool(sig.get("hook_unmodeled"))
             if info is None:

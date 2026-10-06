@@ -202,3 +202,16 @@ def test_without_gate_everything_excluded(tmp_path):
     rep = R.build_report(d, None, None, {})
     assert rep["episodes_included"] == 0 and rep["episodes_excluded_state_unverified"] == 1
     assert rep["gate_status"] == "GATE_NOT_RUN"
+
+
+def test_gate_outcome_order_without_order_field_is_not_would_trade():
+    only_flag = sig(net=0.5, gate_outcome="order")                          # no `order` field: min-effective-excess drop
+    real = sig(cheap=X, exp=E_, net=0.7, gate_outcome="order", order={"amount_in": "1"})
+    eps, _ = build_episodes([rec(10, C, [only_flag, real])])
+    by = {e["pool_cheap"]: e for e in eps}
+    assert by[C]["would_order"] is False
+    assert by[C]["peak_signal"]["would_block"] == ["MIN_EFFECTIVE_EXCESS"]
+    assert by[X]["would_order"] is True and by[X]["peak_signal"]["would_block"] == []
+    f = R.funnel(eps)
+    assert f["would_order_episodes"] == 1 and f["would_order_net_usd"] == 0.7
+    assert f["gates"]["MIN_EFFECTIVE_EXCESS"]["blocked_episodes"] == 1
