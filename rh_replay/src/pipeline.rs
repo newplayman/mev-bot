@@ -289,8 +289,27 @@ pub struct SchedulerStats {
     pub local2_orders_emitted: u64,
 }
 
+/// Census-only `--record-all` configuration (never constructed outside the shadow census build).
+#[derive(Debug, Clone)]
+pub struct RecordAllConfig {
+    /// Maximum number of extra (post-block) estimates computed per monotonic second.
+    pub max_extra_estimates_per_sec: u64,
+}
+
+/// Census-only counters, reported in metrics.json when record-all is on.
+#[derive(Debug, Clone, Default, serde::Serialize)]
+pub struct RecordAllStats {
+    pub extra_estimates: u64,
+    pub capped: u64,
+}
+
 pub struct Pipeline<'w> {
     pub cfg: &'w Config,
+    /// Census-only record-all switch; `None` => behaviour identical to the non-census build.
+    pub record_all: Option<RecordAllConfig>,
+    pub record_all_stats: RecordAllStats,
+    ra_bucket_sec: i64,
+    ra_bucket_count: u64,
     pub wl: &'w RuntimeWatchlist,
     pub store: PoolStateStore,
     pub lss: LocalStateStore,
@@ -400,6 +419,10 @@ impl<'w> Pipeline<'w> {
 
         Self {
             cfg,
+            record_all: None,
+            record_all_stats: RecordAllStats::default(),
+            ra_bucket_sec: -1,
+            ra_bucket_count: 0,
             wl,
             store,
             lss,
@@ -455,6 +478,11 @@ impl<'w> Pipeline<'w> {
             pending_apply_jobs: Vec::new(),
             applied_since_last_log: Vec::new(),
         }
+    }
+
+    /// Enable census record-all (shadow census only).
+    pub fn set_record_all(&mut self, max_extra_estimates_per_sec: u64) {
+        self.record_all = Some(RecordAllConfig { max_extra_estimates_per_sec });
     }
 
     pub fn set_worker_channels(
@@ -1539,25 +1567,52 @@ impl<'w> Pipeline<'w> {
         let meta_c = &wl.pool_meta[&sig.pool_cheap];
         let meta_e = &wl.pool_meta[&sig.pool_expensive];
 
+        // ---- record-all bookkeeping (census only; `ra == false` => every gate!() below is the
+        // original `return Some(ReplaySignal::new(..))`, byte-identical to the non-census build).
+        // `first` is the first blocking gate (== the off-mode gate_outcome); every state mutation
+        // that the off-mode path performs is performed only while `first.is_none()`.
+        let ra = self.record_all.is_some();
+        let mut first: Option<String> = None;
+        let mut first_est: Option<serde_json::Value> = None;
+        let mut wb: Vec<String> = Vec::new();
+        let mut hook_unmodeled = false;
+        let mut unpriced = false;
+        macro_rules! gate {
+            ($name:expr, $est:expr) => {{
+                let name: String = $name;
+                let est: Option<serde_json::Value> = $est;
+                if !ra {
+                    return Some(ReplaySignal::new(sig, name, est, None));
+                }
+                if first.is_none() {
+                    first = Some(name.clone());
+                    first_est = est;
+                }
+                if !wb.contains(&name) {
+                    wb.push(name);
+                }
+            }};
+        }
+
         // skip-hooked-signals: the oracle tags the judged signal and stops.
         let has_v4h = (meta_c.is_v4 && meta_c.hooks.is_some())
             || (meta_e.is_v4 && meta_e.hooks.is_some());
-        if self.cfg.skip_hooked_signals && has_v4h {
-            return Some(ReplaySignal::new(
-                sig,
-                "signals_skipped_hooked".to_string(),
-                None,
-                None,
-            ));
+        if ra && has_v4h {
+            hook_unmodeled = true;
         }
-        self.stats.signals_detected += 1;
+        if self.cfg.skip_hooked_signals && has_v4h {
+            gate!("signals_skipped_hooked".to_string(), None);
+        }
+        if first.is_none() {
+            self.stats.signals_detected += 1;
 
-        // _pool_signal_counts / _pool_last_signal_time (local2)
-        let now_mono = self.now_mono();
-        for p in [&sig.pool_cheap, &sig.pool_expensive] {
-            let k = pid_key(p);
-            *self.pool_signal_counts.entry(k.clone()).or_insert(0) += 1;
-            self.pool_last_signal_time.insert(k, now_mono);
+            // _pool_signal_counts / _pool_last_signal_time (local2)
+            let now_mono = self.now_mono();
+            for p in [&sig.pool_cheap, &sig.pool_expensive] {
+                let k = pid_key(p);
+                *self.pool_signal_counts.entry(k.clone()).or_insert(0) += 1;
+                self.pool_last_signal_time.insert(k, now_mono);
+            }
         }
 
         // `signal.warmup`: market refs still unknown at detection time.
@@ -1571,12 +1626,8 @@ impl<'w> Pipeline<'w> {
             || sig.pair.1 == USDC_ADDRESS
             || sig.pair.1 == WETH_ADDRESS;
         if !has_priceable {
-            return Some(ReplaySignal::new(
-                sig,
-                "signals_skipped_unpriced".to_string(),
-                None,
-                None,
-            ));
+            unpriced = true;
+            gate!("signals_skipped_unpriced".to_string(), None);
         }
 
         // pair persistence
@@ -1589,12 +1640,7 @@ impl<'w> Pipeline<'w> {
             &self.cfg.pair_persist_unknown,
             self.cfg.min_pair_persist_p50_blocks,
         ) {
-            return Some(ReplaySignal::new(
-                sig,
-                drop_reason.to_string(),
-                None,
-                None,
-            ));
+            gate!(drop_reason.to_string(), None);
         }
 
         // fee ints resolved once (Python `fee_bps_for` -> `int(fee_res.fee_bps)`)
@@ -1610,33 +1656,32 @@ impl<'w> Pipeline<'w> {
             .current_feed_head()
             .map(|h| h.saturating_sub(sig.block_number));
         if lag.is_some_and(|l| l > self.cfg.max_quote_lag_blocks) {
-            return Some(ReplaySignal::new(
-                sig,
-                "stale_lag".to_string(),
-                None,
-                None,
-            ));
+            gate!("stale_lag".to_string(), None);
         }
         // per-second rate limit (audit clock = monotonic seconds)
         let now_s = self.now_mono() as i64;
-        if now_s != self.audit_bucket_sec {
+        if first.is_none() && now_s != self.audit_bucket_sec {
             self.audit_bucket_sec = now_s;
             self.audit_bucket_count = 0;
         }
-        if self.audit_bucket_count >= LOCAL_AUDIT_MAX_PER_SEC {
-            *self
-                .scheduler_stats
-                .no_estimate_by_reason
-                .entry("SKIPPED_BUDGET_OR_RATE_LIMIT".to_string())
-                .or_insert(0) += 1;
-            return Some(ReplaySignal::new(
-                sig,
-                "SKIPPED_BUDGET_OR_RATE_LIMIT".to_string(),
-                None,
-                None,
-            ));
+        // read-only view of the bucket for record-all evaluation after an earlier block
+        let bucket_count = if now_s != self.audit_bucket_sec {
+            0
+        } else {
+            self.audit_bucket_count
+        };
+        if bucket_count >= LOCAL_AUDIT_MAX_PER_SEC {
+            if first.is_none() {
+                *self
+                    .scheduler_stats
+                    .no_estimate_by_reason
+                    .entry("SKIPPED_BUDGET_OR_RATE_LIMIT".to_string())
+                    .or_insert(0) += 1;
+            }
+            gate!("SKIPPED_BUDGET_OR_RATE_LIMIT".to_string(), None);
+        } else if first.is_none() {
+            self.audit_bucket_count += 1;
         }
-        self.audit_bucket_count += 1;
 
         // dedup on unchanged state
         let st_c = self.store.states.get(&sig.pool_cheap).cloned();
@@ -1675,17 +1720,14 @@ impl<'w> Pipeline<'w> {
             }
         };
         if self.local2_last_quoted.get(&dk) == Some(&fp) {
-            *self
-                .scheduler_stats
-                .no_estimate_by_reason
-                .entry("DEDUP_UNCHANGED_STATE".to_string())
-                .or_insert(0) += 1;
-            return Some(ReplaySignal::new(
-                sig,
-                "DEDUP_UNCHANGED_STATE".to_string(),
-                None,
-                None,
-            ));
+            if first.is_none() {
+                *self
+                    .scheduler_stats
+                    .no_estimate_by_reason
+                    .entry("DEDUP_UNCHANGED_STATE".to_string())
+                    .or_insert(0) += 1;
+            }
+            gate!("DEDUP_UNCHANGED_STATE".to_string(), None);
         }
 
         // on-chain-fee trust re-check inside the estimate path
@@ -1705,19 +1747,17 @@ impl<'w> Pipeline<'w> {
                 continue;
             }
             if fee.is_none() {
-                *self
-                    .scheduler_stats
-                    .untrusted_by_reason
-                    .entry("V3_ONCHAIN_FEE_READ_FAILED".to_string())
-                    .or_insert(0) += 1;
-                self.request_window_async(&sig.pool_cheap, Some(sig.block_number), false);
-                self.request_window_async(&sig.pool_expensive, Some(sig.block_number), false);
-                return Some(ReplaySignal::new(
-                    sig,
-                    "V3_ONCHAIN_FEE_READ_FAILED".to_string(),
-                    None,
-                    None,
-                ));
+                if first.is_none() {
+                    *self
+                        .scheduler_stats
+                        .untrusted_by_reason
+                        .entry("V3_ONCHAIN_FEE_READ_FAILED".to_string())
+                        .or_insert(0) += 1;
+                    self.request_window_async(&sig.pool_cheap, Some(sig.block_number), false);
+                    self.request_window_async(&sig.pool_expensive, Some(sig.block_number), false);
+                }
+                gate!("V3_ONCHAIN_FEE_READ_FAILED".to_string(), None);
+                continue;
             }
             let max_age_ns = (V3_ONCHAIN_FEE_MAX_AGE_S * 1e9) as i128;
             let stale = match last_conf {
@@ -1725,25 +1765,49 @@ impl<'w> Pipeline<'w> {
                 Some(l) => (self.now_ns as i128 - l as i128) > max_age_ns,
             };
             if stale {
-                *self
-                    .scheduler_stats
-                    .untrusted_by_reason
-                    .entry("V3_ONCHAIN_FEE_STALE".to_string())
-                    .or_insert(0) += 1;
-                // Python: force=(meta_cheap == meta): only the stale side is forced.
-                self.request_window_async(&sig.pool_cheap, Some(sig.block_number), side_is_cheap);
-                self.request_window_async(
-                    &sig.pool_expensive,
-                    Some(sig.block_number),
-                    !side_is_cheap,
-                );
-                return Some(ReplaySignal::new(
-                    sig,
-                    "V3_ONCHAIN_FEE_STALE".to_string(),
-                    None,
-                    None,
-                ));
+                if first.is_none() {
+                    *self
+                        .scheduler_stats
+                        .untrusted_by_reason
+                        .entry("V3_ONCHAIN_FEE_STALE".to_string())
+                        .or_insert(0) += 1;
+                    // Python: force=(meta_cheap == meta): only the stale side is forced.
+                    self.request_window_async(
+                        &sig.pool_cheap,
+                        Some(sig.block_number),
+                        side_is_cheap,
+                    );
+                    self.request_window_async(
+                        &sig.pool_expensive,
+                        Some(sig.block_number),
+                        !side_is_cheap,
+                    );
+                }
+                gate!("V3_ONCHAIN_FEE_STALE".to_string(), None);
             }
+        }
+
+        // ---- record-all extra path: the signal was blocked before the estimate. Compute the
+        // estimate read-only (no queue / dedup / rate-bucket / stats mutation), under a per-second cap.
+        if first.is_some() {
+            if unpriced {
+                return Some(self.ra_finish(sig, first, first_est, None, wb, hook_unmodeled, false));
+            }
+            let max_extra = self
+                .record_all
+                .as_ref()
+                .map(|c| c.max_extra_estimates_per_sec)
+                .unwrap_or(0);
+            if now_s != self.ra_bucket_sec {
+                self.ra_bucket_sec = now_s;
+                self.ra_bucket_count = 0;
+            }
+            if self.ra_bucket_count >= max_extra {
+                self.record_all_stats.capped += 1;
+                return Some(self.ra_finish(sig, first, first_est, None, wb, hook_unmodeled, true));
+            }
+            self.ra_bucket_count += 1;
+            self.record_all_stats.extra_estimates += 1;
         }
 
         let tok_quote = if sig.pair.0 == USDG_ADDRESS || sig.pair.1 == USDG_ADDRESS {
@@ -1786,14 +1850,22 @@ impl<'w> Pipeline<'w> {
             LOCAL2_WORD_BOUNDARY_STEPS,
             &self.clock,
         );
+        // estimate attached to a record-all signal that was blocked before the estimate stage
+        let extra_est = if first.is_some() {
+            Some(serialize_estimate_result(Some(&res), None))
+        } else {
+            None
+        };
 
         // window refresh requests (Python: force refresh on STATE_RANGE_INCOMPLETE, then plain requests)
-        if !res.ok && res.reason.contains("STATE_RANGE_INCOMPLETE") {
-            self.force_window_refresh(&sig.pool_cheap);
-            self.force_window_refresh(&sig.pool_expensive);
+        if first.is_none() {
+            if !res.ok && res.reason.contains("STATE_RANGE_INCOMPLETE") {
+                self.force_window_refresh(&sig.pool_cheap);
+                self.force_window_refresh(&sig.pool_expensive);
+            }
+            self.request_window_async(&sig.pool_cheap, Some(sig.block_number), false);
+            self.request_window_async(&sig.pool_expensive, Some(sig.block_number), false);
         }
-        self.request_window_async(&sig.pool_cheap, Some(sig.block_number), false);
-        self.request_window_async(&sig.pool_expensive, Some(sig.block_number), false);
 
         if !res.ok {
             let reason = res.reason.clone();
@@ -1808,18 +1880,16 @@ impl<'w> Pipeline<'w> {
             } else {
                 reason.clone()
             };
-            *self
-                .scheduler_stats
-                .no_estimate_by_reason
-                .entry(reason)
-                .or_insert(0) += 1;
+            if first.is_none() {
+                *self
+                    .scheduler_stats
+                    .no_estimate_by_reason
+                    .entry(reason)
+                    .or_insert(0) += 1;
+            }
             let est_val = serialize_estimate_result(Some(&res), None);
-            return Some(ReplaySignal::new(
-                sig,
-                outcome,
-                Some(est_val),
-                None,
-            ));
+            gate!(outcome, Some(est_val));
+            return Some(self.ra_finish(sig, first, first_est, extra_est, wb, hook_unmodeled, false));
         }
 
         // trust checks (post-estimate windows)
@@ -1831,60 +1901,63 @@ impl<'w> Pipeline<'w> {
                     .get(&pid_key(&pid))
                     .is_some_and(|w| w.window.initialized && w.window.onchain_fee_pips.is_some());
                 if !ok {
-                    *self
-                        .scheduler_stats
-                        .untrusted_by_reason
-                        .entry("V3_ONCHAIN_FEE_READ_FAILED".to_string())
-                        .or_insert(0) += 1;
+                    if first.is_none() {
+                        *self
+                            .scheduler_stats
+                            .untrusted_by_reason
+                            .entry("V3_ONCHAIN_FEE_READ_FAILED".to_string())
+                            .or_insert(0) += 1;
+                    }
                     let est_val = serialize_estimate_result(Some(&res), None);
-                    return Some(ReplaySignal::new(
-                        sig,
-                        "V3_ONCHAIN_FEE_READ_FAILED".to_string(),
-                        Some(est_val),
-                        None,
-                    ));
+                    gate!("V3_ONCHAIN_FEE_READ_FAILED".to_string(), Some(est_val));
                 }
             }
         }
 
         if res.partial_grid_reason.is_some() && !rh_quote::prescreen::is_partial_grid_interior(&res) {
-            *self
-                .scheduler_stats
-                .untrusted_by_reason
-                .entry("PARTIAL_GRID".to_string())
-                .or_insert(0) += 1;
+            if first.is_none() {
+                *self
+                    .scheduler_stats
+                    .untrusted_by_reason
+                    .entry("PARTIAL_GRID".to_string())
+                    .or_insert(0) += 1;
+            }
             let est_val = serialize_estimate_result(Some(&res), None);
-            return Some(ReplaySignal::new(
-                sig,
-                "PARTIAL_GRID".to_string(),
-                Some(est_val),
-                None,
-            ));
+            gate!("PARTIAL_GRID".to_string(), Some(est_val));
         }
         let net_usd = match res.best_net_usd {
             Some(v) if v.is_finite() => v,
             _ => {
                 let est_val = serialize_estimate_result(Some(&res), None);
-                return Some(ReplaySignal::new(
-                    sig,
-                    "NONFINITE_NET".to_string(),
-                    Some(est_val),
-                    None,
-                ));
+                gate!("NONFINITE_NET".to_string(), Some(est_val));
+                return Some(self.ra_finish(sig, first, first_est, extra_est, wb, hook_unmodeled, false));
             }
         };
         if net_usd < self.cfg.min_net_profit_usd {
-            self.scheduler_stats.local2_below_min_net_profit += 1;
+            if first.is_none() {
+                self.scheduler_stats.local2_below_min_net_profit += 1;
+            }
             let est_val = serialize_estimate_result(Some(&res), None);
-            return Some(ReplaySignal::new(
-                sig,
-                "below_min_net_profit".to_string(),
-                Some(est_val),
-                None,
-            ));
+            gate!("below_min_net_profit".to_string(), Some(est_val));
         }
 
-        let quote = res.best_quote.as_ref()?;
+        let quote = match res.best_quote.as_ref() {
+            Some(q) => q,
+            None => {
+                if first.is_some() {
+                    return Some(self.ra_finish(
+                        sig,
+                        first,
+                        first_est,
+                        extra_est,
+                        wb,
+                        hook_unmodeled,
+                        false,
+                    ));
+                }
+                return None;
+            }
+        };
         // fee ints: on-chain venue pools use int(onchain_fee_pips / 100.0) (Python rec_extra override)
         if self.is_v3_onchain_fee_pool(&sig.pool_cheap) {
             if let Some(p) = self
@@ -1917,12 +1990,12 @@ impl<'w> Pipeline<'w> {
         let eff_excess = sig.gap_bps - eff_hurdle;
         if self.cfg.min_effective_excess_bps > 0.0 && eff_excess < self.cfg.min_effective_excess_bps {
             let est_val = serialize_estimate_result(Some(&res), None);
-            return Some(ReplaySignal::new(
-                sig,
-                "order".to_string(),
-                Some(est_val),
-                None,
-            ));
+            gate!("order".to_string(), Some(est_val));
+        }
+
+        // record-all: blocked earlier, never build an order / touch the dedup memo.
+        if first.is_some() {
+            return Some(self.ra_finish(sig, first, first_est, extra_est, wb, hook_unmodeled, false));
         }
 
         let shadow_order = build_shadow_order(
@@ -1964,12 +2037,31 @@ impl<'w> Pipeline<'w> {
         }
         self.scheduler_stats.local2_orders_emitted += 1;
 
-        Some(ReplaySignal::new(
-            sig,
-            "order".to_string(),
-            Some(est_val),
-            Some(order_val),
-        ))
+        let mut out = ReplaySignal::new(sig, "order".to_string(), Some(est_val), Some(order_val));
+        if ra {
+            out.hook_unmodeled = hook_unmodeled;
+        }
+        Some(out)
+    }
+
+    /// Record-all only: build the signal for a blocked signal (first blocker = off-mode outcome).
+    #[allow(clippy::too_many_arguments)]
+    fn ra_finish(
+        &mut self,
+        sig: rh_core::detect::MispriceSignal,
+        first: Option<String>,
+        first_est: Option<serde_json::Value>,
+        extra_est: Option<serde_json::Value>,
+        wb: Vec<String>,
+        hook_unmodeled: bool,
+        capped: bool,
+    ) -> ReplaySignal {
+        let outcome = first.unwrap_or_default();
+        let mut out = ReplaySignal::new(sig, outcome, first_est.or(extra_est), None);
+        out.would_block = wb;
+        out.hook_unmodeled = hook_unmodeled;
+        out.record_all_capped = capped;
+        out
     }
 
     /// Python `_force_window_refresh`.

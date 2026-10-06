@@ -363,6 +363,15 @@ pub struct ReplaySignal {
     pub gate_outcome: String,
     pub estimate: Option<serde_json::Value>,
     pub order: Option<serde_json::Value>,
+    /// Census record-all only: every gate (in chain order) that would block this signal.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub would_block: Vec<String>,
+    /// Census record-all only: signal involves a hooked V4 pool (ranking only, not executable).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hook_unmodeled: bool,
+    /// Census record-all only: extra estimate skipped because of the per-second cap.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub record_all_capped: bool,
     #[serde(skip)]
     pub gate_decision_ns: Option<u64>,
     #[serde(skip)]
@@ -383,6 +392,9 @@ impl ReplaySignal {
             gate_outcome,
             estimate,
             order,
+            would_block: Vec::new(),
+            hook_unmodeled: false,
+            record_all_capped: false,
             gate_decision_ns: Some(now),
             order_built_ns,
         }
