@@ -1,19 +1,28 @@
 //! Aux Diag Writer (T2b + D8: spec v0.4, ops/hotpath/SPEC_V04_DISK_ADDENDUM_CN.md)
 //!
-//! Hot path invariant:
-//! 1. Hot thread NEVER writes files directly (`hot_thread_file_writes == 0`).
-//! 2. Diagnostics (signals, latency timestamps, stats) are emitted through a lock-free SPSC ring.
-//! 3. If ring is full, diagnostic events are dropped and counted in `diag_dropped` (never stalls hot thread).
-//! 4. If `--diag-dir` is on the same device as journal (`st_dev` matches), the aux writer is
-//!    rate-limited (`--diag-max-mbps`, default 2 MB/s) with batched file synchronization.
-//!    If on different devices (e.g. NVMe vs EBS), full-speed writing is permitted.
+//! Invariants:
+//! 1. The hot thread NEVER writes files (`hot_thread_file_writes == 0`) and never blocks: `emit` is a
+//!    bounded lock-free push; when full the record is dropped and counted (`diag_dropped`).
+//! 2. The ring is a bounded MPMC queue (`crossbeam_queue::ArrayQueue`): safe for any number of
+//!    producer threads, no `unsafe impl` in this module (B1 lesson: an SPSC ring behind `&self` + `Sync`
+//!    is a data race as soon as a second producer exists).
+//! 3. D8 placement: if `--diag-dir` shares a device (`st_dev`) with the journal dir the aux writer is
+//!    rate-limited (`--diag-max-mbps`, default 2) with `sync_file_range` batching; on a different device
+//!    (production: diag on NVMe instance store, journal on EBS) it runs unthrottled.
+//! 4. ONLY diagnostics are written here (`engine_diag*.jsonl`; `metrics.json` by the runner).
+//!    FUNDS events / intent journal / state are never derived from `--diag-dir`
+//!    (see [`assert_funds_paths_outside_diag`]).
+//! 5. Rotation: when the active file passes `rotate_bytes` / `rotate_secs` it is closed (renamed to
+//!    `engine_diag.NNNNNN.jsonl`) and, if `--diag-archive-dir` (EBS) is set, copied there by THIS aux
+//!    thread under the same `--diag-max-mbps` budget.
 
-use rh_ctl::events::SpscRing;
+use crossbeam_queue::ArrayQueue;
 use serde::Serialize;
+use std::collections::VecDeque;
 use std::fs::{File, OpenOptions};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::os::unix::fs::MetadataExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -149,6 +158,7 @@ pub struct DiagJsonLine<'a> {
     pub value: u64,
 }
 
+
 /// The ONLY place the diag writer touches the file. If it is ever reached from a thread flagged as the hot
 /// path (`rh_ctl::events::set_hot_path_thread(true)`), `hot_thread_file_writes` is incremented, so the
 /// counter is a real instrument and not a constant.
@@ -163,20 +173,24 @@ fn is_zero(v: &u64) -> bool {
     *v == 0
 }
 
+/// Device-id probe type. Production = `st_dev` of the path (or of its nearest existing parent).
+pub type DevFn = fn(&Path) -> std::io::Result<u64>;
+
+pub fn real_dev_id(path: &Path) -> std::io::Result<u64> {
+    Ok(get_path_or_parent_metadata(path)?.dev())
+}
+
 /// Checks whether two directory/file paths reside on the same filesystem device (st_dev).
 pub fn is_same_device(path_a: &Path, path_b: &Path) -> std::io::Result<bool> {
-    // If paths don't exist yet, check their existing parents
-    let meta_a = get_path_or_parent_metadata(path_a)?;
-    let meta_b = get_path_or_parent_metadata(path_b)?;
-    Ok(meta_a.dev() == meta_b.dev())
+    Ok(real_dev_id(path_a)? == real_dev_id(path_b)?)
 }
 
 fn get_path_or_parent_metadata(path: &Path) -> std::io::Result<std::fs::Metadata> {
     if path.exists() {
         std::fs::metadata(path)
     } else if let Some(parent) = path.parent() {
-        if parent.exists() {
-            std::fs::metadata(parent)
+        if parent.as_os_str().is_empty() {
+            std::fs::metadata(".")
         } else {
             get_path_or_parent_metadata(parent)
         }
@@ -185,13 +199,217 @@ fn get_path_or_parent_metadata(path: &Path) -> std::io::Result<std::fs::Metadata
     }
 }
 
-/// Asynchronous diagnostic writer receiving records through lock-free SPSC ring.
+/// Result of the D8 placement decision (also the startup log line).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiagPlacement {
+    pub diag_dir: PathBuf,
+    pub journal_dir: PathBuf,
+    pub diag_dev: u64,
+    pub journal_dev: u64,
+    pub same_device: bool,
+    pub max_mbps: u64,
+}
+
+impl DiagPlacement {
+    pub fn rate_limited(&self) -> bool {
+        self.same_device
+    }
+
+    /// The single startup log line required by D8. Built from the measured values.
+    pub fn log_line(&self) -> String {
+        let rule = if self.same_device {
+            format!(
+                "SAME_DEVICE -> diag writer rate-limited to {} MB/s with sync_file_range batching",
+                self.max_mbps.max(1)
+            )
+        } else {
+            "DIFFERENT_DEVICE -> diag writer unthrottled".to_string()
+        };
+        format!(
+            "[diag-placement] diag_dir={} st_dev={} journal_dir={} st_dev={} rule={}",
+            self.diag_dir.display(),
+            self.diag_dev,
+            self.journal_dir.display(),
+            self.journal_dev,
+            rule
+        )
+    }
+}
+
+pub fn decide_placement(
+    diag_dir: &Path,
+    journal_dir: &Path,
+    max_mbps: u64,
+    dev_fn: DevFn,
+) -> DiagPlacement {
+    // A failing stat fails SAFE: treat unknown as the same device (=> rate limited).
+    let d = dev_fn(diag_dir);
+    let j = dev_fn(journal_dir);
+    let (diag_dev, journal_dev, same) = match (d, j) {
+        (Ok(a), Ok(b)) => (a, b, a == b),
+        (a, b) => (a.unwrap_or(u64::MAX), b.unwrap_or(u64::MAX), true),
+    };
+    DiagPlacement {
+        diag_dir: diag_dir.to_path_buf(),
+        journal_dir: journal_dir.to_path_buf(),
+        diag_dev,
+        journal_dev,
+        same_device: same,
+        max_mbps,
+    }
+}
+
+/// Fail-closed guard: FUNDS event log, intent journal and state files must never live under `--diag-dir`
+/// (diag may be on volatile NVMe). Compares lexically after absolutizing against the cwd.
+pub fn assert_funds_paths_outside_diag(
+    diag_dir: &Path,
+    funds_paths: &[&Path],
+) -> Result<(), String> {
+    let norm = |p: &Path| -> PathBuf {
+        let abs = if p.is_absolute() {
+            p.to_path_buf()
+        } else {
+            std::env::current_dir().unwrap_or_default().join(p)
+        };
+        let mut out = PathBuf::new();
+        for c in abs.components() {
+            match c {
+                std::path::Component::ParentDir => {
+                    out.pop();
+                }
+                std::path::Component::CurDir => {}
+                other => out.push(other.as_os_str()),
+            }
+        }
+        out
+    };
+    let d = norm(diag_dir);
+    for p in funds_paths {
+        let n = norm(p);
+        if n.starts_with(&d) {
+            return Err(format!(
+                "FUNDS/journal path {} is under --diag-dir {}: FUNDS events must stay on the journal (EBS) side",
+                n.display(),
+                d.display()
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Token bucket shared by writes and archive copies (budget = `--diag-max-mbps`).
+struct Limiter {
+    rate: f64,
+    tokens: f64,
+    last: Instant,
+}
+
+impl Limiter {
+    fn new(bytes_per_sec: u64) -> Self {
+        Self {
+            rate: bytes_per_sec as f64,
+            tokens: bytes_per_sec as f64,
+            last: Instant::now(),
+        }
+    }
+    fn refill(&mut self) {
+        let now = Instant::now();
+        self.tokens =
+            (self.tokens + now.duration_since(self.last).as_secs_f64() * self.rate).min(self.rate);
+        self.last = now;
+    }
+    /// Non-blocking: true if `n` bytes of budget were available (and are now consumed).
+    fn try_take(&mut self, n: usize) -> bool {
+        self.refill();
+        if self.tokens >= n as f64 {
+            self.tokens -= n as f64;
+            true
+        } else {
+            false
+        }
+    }
+    /// Blocking (aux thread only): consume `n`, sleeping until the budget allows (debt model).
+    fn take_blocking(&mut self, n: usize, stop: &AtomicBool) {
+        self.refill();
+        self.tokens -= n as f64;
+        if self.tokens < 0.0 {
+            let wait = Duration::from_secs_f64((-self.tokens / self.rate).min(1.0));
+            let t0 = Instant::now();
+            while t0.elapsed() < wait && !stop.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        }
+    }
+}
+
+pub struct DiagWriterConfig {
+    pub diag_dir: PathBuf,
+    pub journal_dir: PathBuf,
+    pub archive_dir: Option<PathBuf>,
+    pub max_mbps: u64,
+    pub ring_capacity: usize,
+    pub rotate_bytes: u64,
+    pub rotate_secs: u64,
+    dev_fn: DevFn,
+}
+
+impl DiagWriterConfig {
+    pub fn new(diag_dir: &Path, journal_dir: &Path, max_mbps: u64, ring_capacity: usize) -> Self {
+        Self {
+            diag_dir: diag_dir.to_path_buf(),
+            journal_dir: journal_dir.to_path_buf(),
+            archive_dir: None,
+            max_mbps,
+            ring_capacity,
+            rotate_bytes: 64 * 1024 * 1024,
+            rotate_secs: 3600,
+            dev_fn: real_dev_id,
+        }
+    }
+    pub fn archive_dir(mut self, d: Option<PathBuf>) -> Self {
+        self.archive_dir = d;
+        self
+    }
+    pub fn rotation(mut self, bytes: u64, secs: u64) -> Self {
+        self.rotate_bytes = bytes.max(1);
+        self.rotate_secs = secs.max(1);
+        self
+    }
+    /// Test-only injection of the device-id function (simulates same / different devices).
+    #[cfg(any(test, feature = "test-mock"))]
+    pub fn with_dev_fn(mut self, f: DevFn) -> Self {
+        self.dev_fn = f;
+        self
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct DiagStats {
+    pub delivered: u64,
+    pub dropped: u64,
+    pub rotations: u64,
+    pub archived_segments: u64,
+    pub archived_bytes: u64,
+    pub archive_pending: u64,
+}
+
+#[derive(Default)]
+struct SharedCounters {
+    delivered: AtomicU64,
+    rotations: AtomicU64,
+    archived_segments: AtomicU64,
+    archived_bytes: AtomicU64,
+    archive_pending: AtomicU64,
+}
+
+/// Asynchronous diagnostic writer receiving records through a bounded MPMC ring.
 pub struct AuxDiagWriter {
-    ring: Arc<SpscRing<EngineDiagRecord>>,
+    ring: Arc<ArrayQueue<EngineDiagRecord>>,
     dropped: Arc<AtomicU64>,
+    counters: Arc<SharedCounters>,
     stop_signal: Arc<AtomicBool>,
     writer_handle: Option<JoinHandle<()>>,
-    rate_limited: bool,
+    placement: DiagPlacement,
     // Isolation audit counters: must strictly remain 0 on hot thread!
     pub hot_thread_file_writes: Arc<AtomicU64>,
     pub hot_thread_rpc: Arc<AtomicU64>,
@@ -204,57 +422,66 @@ impl AuxDiagWriter {
         max_mbps: u64,
         ring_capacity: usize,
     ) -> std::io::Result<Self> {
-        std::fs::create_dir_all(diag_dir)?;
+        Self::spawn_with(DiagWriterConfig::new(
+            diag_dir,
+            journal_dir,
+            max_mbps,
+            ring_capacity,
+        ))
+    }
 
-        let same_dev = is_same_device(diag_dir, journal_dir).unwrap_or(true);
-        let rate_limit_bytes_per_sec = if same_dev {
-            Some(max_mbps.max(1) * 1024 * 1024)
-        } else {
-            None
-        };
+    pub fn spawn_with(cfg: DiagWriterConfig) -> std::io::Result<Self> {
+        std::fs::create_dir_all(&cfg.diag_dir)?;
+        if let Some(a) = &cfg.archive_dir {
+            std::fs::create_dir_all(a)?;
+        }
+        let placement = decide_placement(&cfg.diag_dir, &cfg.journal_dir, cfg.max_mbps, cfg.dev_fn);
 
-        let diag_file_path = diag_dir.join("engine_diag.jsonl");
-        let file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&diag_file_path)?;
-
-        let ring = Arc::new(SpscRing::<EngineDiagRecord>::new(ring_capacity));
+        let ring = Arc::new(ArrayQueue::<EngineDiagRecord>::new(cfg.ring_capacity.max(2)));
         let dropped = Arc::new(AtomicU64::new(0));
+        let counters = Arc::new(SharedCounters::default());
         let stop_signal = Arc::new(AtomicBool::new(false));
-
-        let r_ring = ring.clone();
-        let r_stop = stop_signal.clone();
         let hot_thread_file_writes = Arc::new(AtomicU64::new(0));
-        let w_counter = hot_thread_file_writes.clone();
+
+        let st = WriterState::open(
+            &cfg,
+            placement.rate_limited(),
+            ring.clone(),
+            stop_signal.clone(),
+            counters.clone(),
+            hot_thread_file_writes.clone(),
+        )?;
 
         let writer_handle = std::thread::Builder::new()
             .name("aux-diag-writer".to_string())
-            .spawn(move || {
-                run_diag_writer_loop(file, r_ring, r_stop, rate_limit_bytes_per_sec, w_counter);
-            })?;
+            .spawn(move || st.run())?;
 
         Ok(Self {
             ring,
             dropped,
+            counters,
             stop_signal,
             writer_handle: Some(writer_handle),
-            rate_limited: same_dev,
+            placement,
             hot_thread_file_writes,
             hot_thread_rpc: Arc::new(AtomicU64::new(0)),
         })
     }
 
-    /// True when the writer is rate-limited (diag-dir shares a device with the journal dir).
-    pub fn is_rate_limited(&self) -> bool {
-        self.rate_limited
+    pub fn placement(&self) -> &DiagPlacement {
+        &self.placement
     }
 
-    /// Emits a record from the hot thread. Zero heap allocation, zero file IO.
-    /// Never stalls; if full, drops and increments dropped counter.
+    /// True when the writer is rate-limited (diag-dir shares a device with the journal dir).
+    pub fn is_rate_limited(&self) -> bool {
+        self.placement.rate_limited()
+    }
+
+    /// Emits a record from any thread. Zero file IO, never blocks; if the ring is full the record is
+    /// dropped and counted.
     #[inline]
     pub fn emit(&self, record: EngineDiagRecord) {
-        if self.ring.try_push(record).is_err() {
+        if self.ring.push(record).is_err() {
             self.dropped.fetch_add(1, Ordering::Relaxed);
         }
     }
@@ -262,6 +489,17 @@ impl AuxDiagWriter {
     #[inline]
     pub fn dropped_count(&self) -> u64 {
         self.dropped.load(Ordering::Relaxed)
+    }
+
+    pub fn stats(&self) -> DiagStats {
+        DiagStats {
+            delivered: self.counters.delivered.load(Ordering::SeqCst),
+            dropped: self.dropped.load(Ordering::SeqCst),
+            rotations: self.counters.rotations.load(Ordering::SeqCst),
+            archived_segments: self.counters.archived_segments.load(Ordering::SeqCst),
+            archived_bytes: self.counters.archived_bytes.load(Ordering::SeqCst),
+            archive_pending: self.counters.archive_pending.load(Ordering::SeqCst),
+        }
     }
 
     /// Stops the background writer thread and flushes remaining records.
@@ -282,7 +520,7 @@ impl Drop for AuxDiagWriter {
     }
 }
 
-fn format_diag_line(rec: &EngineDiagRecord) -> Option<String> {
+fn format_diag_line(rec: &EngineDiagRecord, out: &mut Vec<u8>) {
     let line_obj = DiagJsonLine {
         ts_ns: rec.ts_ns,
         tag: rec.tag_str(),
@@ -297,77 +535,241 @@ fn format_diag_line(rec: &EngineDiagRecord) -> Option<String> {
         t_feed_arrival: rec.t_feed_arrival,
         value: rec.value_u64,
     };
-    let mut line = serde_json::to_string(&line_obj).ok()?;
-    line.push('\n');
-    Some(line)
+    if serde_json::to_writer(&mut *out, &line_obj).is_ok() {
+        out.push(b'\n');
+    }
 }
 
-fn run_diag_writer_loop(
-    mut file: File,
-    ring: Arc<SpscRing<EngineDiagRecord>>,
-    stop_signal: Arc<AtomicBool>,
-    rate_limit_bytes_per_sec: Option<u64>,
-    hot_thread_file_writes: Arc<AtomicU64>,
-) {
-    let mut bytes_written_in_window = 0u64;
-    let mut window_start = Instant::now();
-    let mut unbatched_bytes = 0usize;
+const BATCH_BYTES: usize = 64 * 1024;
+const COPY_CHUNK: usize = 64 * 1024;
+const ACTIVE_NAME: &str = "engine_diag.jsonl";
 
-    while !stop_signal.load(Ordering::Relaxed) {
-        let mut wrote_any = false;
+struct CopyJob {
+    src: PathBuf,
+    dst_part: PathBuf,
+    dst: PathBuf,
+    src_file: Option<File>,
+    dst_file: Option<File>,
+    copied: u64,
+}
 
-        while let Some(rec) = ring.pop() {
-            if let Some(line) = format_diag_line(&rec) {
-                diag_file_write(&mut file, line.as_bytes(), &hot_thread_file_writes);
-                let written = line.len();
-                bytes_written_in_window += written as u64;
-                unbatched_bytes += written;
-                wrote_any = true;
+struct WriterState {
+    diag_dir: PathBuf,
+    archive_dir: Option<PathBuf>,
+    file: File,
+    cur_bytes: u64,
+    opened_at: Instant,
+    seq: u64,
+    rotate_bytes: u64,
+    rotate_secs: u64,
+    limited: bool,
+    limiter: Limiter,
+    ring: Arc<ArrayQueue<EngineDiagRecord>>,
+    stop: Arc<AtomicBool>,
+    counters: Arc<SharedCounters>,
+    hot_writes: Arc<AtomicU64>,
+    jobs: VecDeque<CopyJob>,
+}
 
-                // Sync batching: every 64 KiB initiate write-out (sync_file_range WRITE) on this aux thread
-                if unbatched_bytes >= 65536 {
-                    sync_batch(&mut file);
-                    unbatched_bytes = 0;
-                }
-
-                // Rate limiting (only when diag-dir shares a device with the journal)
-                if let Some(max_rate) = rate_limit_bytes_per_sec {
-                    let elapsed = window_start.elapsed();
-                    if bytes_written_in_window >= max_rate {
-                        if elapsed < Duration::from_secs(1) {
-                            std::thread::sleep(Duration::from_secs(1) - elapsed);
-                        }
-                        bytes_written_in_window = 0;
-                        window_start = Instant::now();
-                    } else if elapsed >= Duration::from_secs(1) {
-                        bytes_written_in_window = 0;
-                        window_start = Instant::now();
+impl WriterState {
+    fn open(
+        cfg: &DiagWriterConfig,
+        limited: bool,
+        ring: Arc<ArrayQueue<EngineDiagRecord>>,
+        stop: Arc<AtomicBool>,
+        counters: Arc<SharedCounters>,
+        hot_writes: Arc<AtomicU64>,
+    ) -> std::io::Result<Self> {
+        let path = cfg.diag_dir.join(ACTIVE_NAME);
+        let file = OpenOptions::new().create(true).append(true).open(&path)?;
+        let cur_bytes = file.metadata().map(|m| m.len()).unwrap_or(0);
+        let mut seq = 0u64;
+        if let Ok(rd) = std::fs::read_dir(&cfg.diag_dir) {
+            for e in rd.flatten() {
+                let n = e.file_name().to_string_lossy().to_string();
+                if let Some(mid) = n
+                    .strip_prefix("engine_diag.")
+                    .and_then(|s| s.strip_suffix(".jsonl"))
+                {
+                    if let Ok(v) = mid.parse::<u64>() {
+                        seq = seq.max(v + 1);
                     }
                 }
             }
         }
+        let bps = cfg.max_mbps.max(1) * 1024 * 1024;
+        Ok(Self {
+            diag_dir: cfg.diag_dir.clone(),
+            archive_dir: cfg.archive_dir.clone(),
+            file,
+            cur_bytes,
+            opened_at: Instant::now(),
+            seq,
+            rotate_bytes: cfg.rotate_bytes,
+            rotate_secs: cfg.rotate_secs,
+            limited,
+            limiter: Limiter::new(bps),
+            ring,
+            stop,
+            counters,
+            hot_writes,
+            jobs: VecDeque::new(),
+        })
+    }
 
-        if wrote_any {
-            let _ = file.flush();
-        } else {
-            std::thread::sleep(Duration::from_millis(5));
+    fn write_batch(&mut self, buf: &mut Vec<u8>, lines: &mut u64) {
+        if buf.is_empty() {
+            return;
+        }
+        if self.limited {
+            self.limiter.take_blocking(buf.len(), &self.stop);
+        }
+        diag_file_write(&mut self.file, buf, &self.hot_writes);
+        self.cur_bytes += buf.len() as u64;
+        // D8: initiate write-out in small batches on this aux thread only.
+        let _ = rh_hotpath::diskio::sync_file_range_write(&self.file);
+        self.counters.delivered.fetch_add(*lines, Ordering::SeqCst);
+        buf.clear();
+        *lines = 0;
+    }
+
+    fn maybe_rotate(&mut self) {
+        if self.cur_bytes == 0 {
+            return;
+        }
+        if self.cur_bytes < self.rotate_bytes && self.opened_at.elapsed().as_secs() < self.rotate_secs
+        {
+            return;
+        }
+        self.rotate();
+    }
+
+    fn rotate(&mut self) {
+        let active = self.diag_dir.join(ACTIVE_NAME);
+        let closed = self
+            .diag_dir
+            .join(format!("engine_diag.{:06}.jsonl", self.seq));
+        self.seq += 1;
+        let _ = rh_hotpath::diskio::sync_file_range_write(&self.file);
+        if std::fs::rename(&active, &closed).is_err() {
+            return;
+        }
+        match OpenOptions::new().create(true).append(true).open(&active) {
+            Ok(f) => self.file = f,
+            Err(_) => return,
+        }
+        self.cur_bytes = 0;
+        self.opened_at = Instant::now();
+        self.counters.rotations.fetch_add(1, Ordering::SeqCst);
+        if let Some(a) = &self.archive_dir {
+            let name = closed.file_name().unwrap().to_owned();
+            let dst = a.join(&name);
+            let mut part = name.clone();
+            part.push(".part");
+            self.jobs.push_back(CopyJob {
+                src: closed,
+                dst_part: a.join(part),
+                dst,
+                src_file: None,
+                dst_file: None,
+                copied: 0,
+            });
+            self.counters
+                .archive_pending
+                .store(self.jobs.len() as u64, Ordering::SeqCst);
         }
     }
 
-    // Final drain upon shutdown
-    while let Some(rec) = ring.pop() {
-        if let Some(line) = format_diag_line(&rec) {
-            diag_file_write(&mut file, line.as_bytes(), &hot_thread_file_writes);
+    /// Copies at most one chunk of the front job if the shared budget allows. True if progress was made.
+    fn copy_step(&mut self) -> bool {
+        let Some(job) = self.jobs.front_mut() else {
+            return false;
+        };
+        if job.src_file.is_none() {
+            match (File::open(&job.src), File::create(&job.dst_part)) {
+                (Ok(s), Ok(d)) => {
+                    job.src_file = Some(s);
+                    job.dst_file = Some(d);
+                }
+                _ => {
+                    // Cannot copy: drop the job (segment stays in the diag dir).
+                    self.jobs.pop_front();
+                    self.counters
+                        .archive_pending
+                        .store(self.jobs.len() as u64, Ordering::SeqCst);
+                    return true;
+                }
+            }
+        }
+        if !self.limiter.try_take(COPY_CHUNK) {
+            return false;
+        }
+        let mut buf = vec![0u8; COPY_CHUNK];
+        let n = job.src_file.as_mut().unwrap().read(&mut buf).unwrap_or(0);
+        if n > 0 {
+            let _ = job.dst_file.as_mut().unwrap().write_all(&buf[..n]);
+            let _ = rh_hotpath::diskio::sync_file_range_write(job.dst_file.as_ref().unwrap());
+            job.copied += n as u64;
+            return true;
+        }
+        // EOF: publish atomically.
+        let copied = job.copied;
+        let (part, dst) = (job.dst_part.clone(), job.dst.clone());
+        self.jobs.pop_front();
+        if std::fs::rename(&part, &dst).is_ok() {
+            self.counters
+                .archived_segments
+                .fetch_add(1, Ordering::SeqCst);
+            self.counters
+                .archived_bytes
+                .fetch_add(copied, Ordering::SeqCst);
+        }
+        self.counters
+            .archive_pending
+            .store(self.jobs.len() as u64, Ordering::SeqCst);
+        true
+    }
+
+    fn drain_ring(&mut self, buf: &mut Vec<u8>, lines: &mut u64) -> bool {
+        let mut any = false;
+        while let Some(rec) = self.ring.pop() {
+            format_diag_line(&rec, buf);
+            *lines += 1;
+            any = true;
+            if buf.len() >= BATCH_BYTES {
+                self.write_batch(buf, lines);
+                self.maybe_rotate();
+            }
+        }
+        self.write_batch(buf, lines);
+        self.maybe_rotate();
+        any
+    }
+
+    fn run(mut self) {
+        let mut buf: Vec<u8> = Vec::with_capacity(BATCH_BYTES + 1024);
+        let mut lines = 0u64;
+        while !self.stop.load(Ordering::Relaxed) {
+            let wrote = self.drain_ring(&mut buf, &mut lines);
+            if self.opened_at.elapsed().as_secs() >= self.rotate_secs {
+                self.maybe_rotate();
+            }
+            let copied = self.copy_step();
+            if !wrote && !copied {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+        // Final drain, then a bounded grace period for pending archive copies.
+        self.drain_ring(&mut buf, &mut lines);
+        let _ = rh_hotpath::diskio::sync_file_range_write(&self.file);
+        let _ = self.file.flush();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while !self.jobs.is_empty() && Instant::now() < deadline {
+            if !self.copy_step() {
+                std::thread::sleep(Duration::from_millis(5));
+            }
         }
     }
-    let _ = file.flush();
-    sync_batch(&mut file);
-}
-
-fn sync_batch(file: &mut File) {
-    // D8: initiate write-out only (no metadata commit, no journal contention). Safe wrapper lives in rh_hotpath
-    // because this crate forbids unsafe_code. No-op on non-Linux targets.
-    let _ = rh_hotpath::diskio::sync_file_range_write(file);
 }
 
 #[cfg(test)]
@@ -375,28 +777,27 @@ mod tests {
     use super::*;
     use tempfile::tempdir;
 
+    fn dev_same(_p: &Path) -> std::io::Result<u64> {
+        Ok(7)
+    }
+    fn dev_by_dirname(p: &Path) -> std::io::Result<u64> {
+        // "nvme" anywhere in the path = device 2, otherwise device 1 (simulated EBS).
+        Ok(if p.to_string_lossy().contains("nvme") { 2 } else { 1 })
+    }
+
     #[test]
-    fn test_diag_writer_drain_and_rate_limit() {
+    fn test_diag_writer_drain() {
         let dir = tempdir().unwrap();
         let diag_dir = dir.path().join("diag");
         let journal_dir = dir.path().join("journal");
         std::fs::create_dir_all(&journal_dir).unwrap();
-
         let writer = AuxDiagWriter::spawn(&diag_dir, &journal_dir, 1, 1024).unwrap();
-
         for i in 0..10 {
-            let rec = EngineDiagRecord::new_signal("test_sig", &format!("ord_{}", i), i);
-            writer.emit(rec);
+            writer.emit(EngineDiagRecord::new_signal("test_sig", &format!("ord_{}", i), i));
         }
-
-        std::thread::sleep(Duration::from_millis(50));
         writer.finish();
-
-        let out_file = diag_dir.join("engine_diag.jsonl");
-        assert!(out_file.exists());
-        let content = std::fs::read_to_string(&out_file).unwrap();
-        let lines: Vec<&str> = content.trim().lines().collect();
-        assert_eq!(lines.len(), 10);
+        let content = std::fs::read_to_string(diag_dir.join("engine_diag.jsonl")).unwrap();
+        assert_eq!(content.trim().lines().count(), 10);
     }
 
     #[test]
@@ -404,10 +805,8 @@ mod tests {
         let dir = tempdir().unwrap();
         let mut f = File::create(dir.path().join("probe.txt")).unwrap();
         let counter = AtomicU64::new(0);
-        // not flagged hot: no increment
         diag_file_write(&mut f, b"a\n", &counter);
         assert_eq!(counter.load(Ordering::SeqCst), 0);
-        // flagged hot: increment
         rh_ctl::events::set_hot_path_thread(true);
         diag_file_write(&mut f, b"b\n", &counter);
         rh_ctl::events::set_hot_path_thread(false);
@@ -423,6 +822,59 @@ mod tests {
     }
 
     #[test]
+    fn test_d8_placement_same_vs_different_device_injected() {
+        let dir = tempdir().unwrap();
+        // same device (injected)
+        let cfg = DiagWriterConfig::new(&dir.path().join("a"), &dir.path().join("j"), 3, 64)
+            .with_dev_fn(dev_same);
+        let w = AuxDiagWriter::spawn_with(cfg).unwrap();
+        assert!(w.is_rate_limited());
+        let l = w.placement().log_line();
+        assert!(l.contains("st_dev=7") && l.contains("SAME_DEVICE") && l.contains("3 MB/s"), "{l}");
+        w.finish();
+        // different device (injected)
+        let cfg = DiagWriterConfig::new(&dir.path().join("nvme_diag"), &dir.path().join("ebs_j"), 3, 64)
+            .with_dev_fn(dev_by_dirname);
+        let w = AuxDiagWriter::spawn_with(cfg).unwrap();
+        assert!(!w.is_rate_limited());
+        let l = w.placement().log_line();
+        assert!(
+            l.contains("st_dev=2") && l.contains("st_dev=1") && l.contains("DIFFERENT_DEVICE"),
+            "{l}"
+        );
+        w.finish();
+    }
+
+    #[test]
+    fn test_rate_limit_actually_throttles_when_same_device_but_not_otherwise() {
+        // 1 MB/s budget, ~1.5 MB of diag lines: same device must take >= ~0.4 s more than different device.
+        fn run(dev: DevFn) -> (Duration, u64) {
+            let dir = tempdir().unwrap();
+            let cfg = DiagWriterConfig::new(&dir.path().join("nvme_d"), &dir.path().join("j"), 1, 1 << 16)
+                .with_dev_fn(dev);
+            let w = AuxDiagWriter::spawn_with(cfg).unwrap();
+            let t0 = Instant::now();
+            for i in 0..30_000u64 {
+                w.emit(EngineDiagRecord::new_signal("rl", "order-rate-limit-probe", i));
+            }
+            while w.stats().delivered + w.dropped_count() < 30_000 {
+                std::thread::sleep(Duration::from_millis(5));
+                assert!(t0.elapsed() < Duration::from_secs(60));
+            }
+            let d = t0.elapsed();
+            let delivered = w.stats().delivered;
+            w.finish();
+            (d, delivered)
+        }
+        let (t_diff, n_diff) = run(dev_by_dirname); // nvme vs j -> different
+        let (t_same, n_same) = run(dev_same);
+        eprintln!("throttle probe: different={:?} (n={}) same={:?} (n={})", t_diff, n_diff, t_same, n_same);
+        assert_eq!(n_diff, 30_000);
+        assert_eq!(n_same, 30_000);
+        assert!(t_same > t_diff + Duration::from_millis(300), "same={:?} diff={:?}", t_same, t_diff);
+    }
+
+    #[test]
     fn test_device_detection() {
         let dir = tempdir().unwrap();
         let a = dir.path().join("a");
@@ -430,5 +882,162 @@ mod tests {
         std::fs::create_dir_all(&a).unwrap();
         std::fs::create_dir_all(&b).unwrap();
         assert!(is_same_device(&a, &b).unwrap());
+    }
+
+    #[test]
+    fn test_funds_paths_under_diag_dir_rejected() {
+        let d = Path::new("/data/diag");
+        assert!(assert_funds_paths_outside_diag(d, &[Path::new("/state/events.jsonl")]).is_ok());
+        assert!(assert_funds_paths_outside_diag(d, &[Path::new("/data/diag/events.jsonl")]).is_err());
+        assert!(assert_funds_paths_outside_diag(d, &[Path::new("/data/diag/../diag/presend_intent.bin")]).is_err());
+        assert!(assert_funds_paths_outside_diag(d, &[Path::new("/data/diag2/x")]).is_ok());
+    }
+
+    #[test]
+    fn test_diag_writer_creates_only_diag_files_under_diag_dir() {
+        let dir = tempdir().unwrap();
+        let diag = dir.path().join("diag");
+        let w = AuxDiagWriter::spawn_with(
+            DiagWriterConfig::new(&diag, &dir.path().join("j"), 2, 64).rotation(2000, 3600),
+        )
+        .unwrap();
+        for i in 0..200 {
+            w.emit(EngineDiagRecord::new_signal("sent", "o", i)); // even a record tagged "sent" is DIAG
+        }
+        w.finish();
+        for e in std::fs::read_dir(&diag).unwrap().flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            assert!(n.starts_with("engine_diag"), "unexpected file under diag dir: {n}");
+        }
+    }
+
+    #[test]
+    fn test_rotation_and_archive_copy_by_aux_thread() {
+        let dir = tempdir().unwrap();
+        let diag = dir.path().join("nvme_diag");
+        let arch = dir.path().join("ebs_archive");
+        let cfg = DiagWriterConfig::new(&diag, &dir.path().join("j"), 4, 1 << 14)
+            .archive_dir(Some(arch.clone()))
+            .rotation(50_000, 3600)
+            .with_dev_fn(dev_by_dirname);
+        let w = AuxDiagWriter::spawn_with(cfg).unwrap();
+        for i in 0..2000u64 {
+            w.emit(EngineDiagRecord::new_signal("rot", "order-rot", i));
+        }
+        let t0 = Instant::now();
+        loop {
+            let s = w.stats();
+            if s.delivered == 2000 && s.rotations >= 1 && s.archive_pending == 0 && s.archived_segments == s.rotations {
+                break;
+            }
+            assert!(t0.elapsed() < Duration::from_secs(20), "stats={:?}", s);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let s = w.stats();
+        assert_eq!(w.hot_thread_file_writes.load(Ordering::SeqCst), 0);
+        w.finish();
+        // every closed segment byte-identical in archive; no .part left
+        let mut closed = 0;
+        let mut total_lines = 0;
+        for e in std::fs::read_dir(&diag).unwrap().flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            let bytes = std::fs::read(e.path()).unwrap();
+            total_lines += bytes.iter().filter(|b| **b == b'\n').count();
+            if n != ACTIVE_NAME {
+                closed += 1;
+                assert_eq!(std::fs::read(arch.join(&n)).unwrap(), bytes, "archive copy of {n} differs");
+            }
+        }
+        assert_eq!(closed as u64, s.rotations);
+        assert_eq!(total_lines, 2000);
+        for e in std::fs::read_dir(&arch).unwrap().flatten() {
+            assert!(!e.file_name().to_string_lossy().ends_with(".part"));
+        }
+    }
+
+    #[test]
+    fn test_archive_copy_respects_shared_budget() {
+        // 1 MB/s budget (writes are unthrottled: different device; only archive copies consume it).
+        let dir = tempdir().unwrap();
+        let diag = dir.path().join("nvme_diag");
+        let arch = dir.path().join("ebs_archive");
+        let cfg = DiagWriterConfig::new(&diag, &dir.path().join("j"), 1, 1 << 16)
+            .archive_dir(Some(arch.clone()))
+            .rotation(500_000, 3600)
+            .with_dev_fn(dev_by_dirname);
+        let w = AuxDiagWriter::spawn_with(cfg).unwrap();
+        let t0 = Instant::now();
+        for i in 0..25_000u64 {
+            w.emit(EngineDiagRecord::new_signal("bud", "order-budget-probe-xx", i));
+        }
+        loop {
+            let s = w.stats();
+            if s.delivered == 25_000 && s.rotations >= 2 && s.archive_pending == 0 && s.archived_segments == s.rotations {
+                break;
+            }
+            assert!(t0.elapsed() < Duration::from_secs(60), "stats={:?}", s);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let s = w.stats();
+        let el = t0.elapsed().as_secs_f64();
+        // bytes archived <= budget*(elapsed) + initial burst (1 MiB) + one chunk
+        let cap = (1024.0 * 1024.0) * el + 1024.0 * 1024.0 + 65536.0;
+        eprintln!("archive budget probe: archived_bytes={} elapsed={:.3}s cap={:.0}", s.archived_bytes, el, cap);
+        assert!((s.archived_bytes as f64) <= cap);
+        w.finish();
+    }
+
+    #[test]
+    fn stress_3_producers_x_200k_exact_accounting_and_fifo() {
+        const P: u64 = 3;
+        const N: u64 = 200_000;
+        let dir = tempdir().unwrap();
+        let diag = dir.path().join("nvme_diag");
+        // different device (injected) -> unthrottled writer; small ring to force real drops.
+        let cfg = DiagWriterConfig::new(&diag, &dir.path().join("j"), 2, 4096)
+            .rotation(u64::MAX / 2, 3600)
+            .with_dev_fn(dev_by_dirname);
+        let w = Arc::new(AuxDiagWriter::spawn_with(cfg).unwrap());
+        let mut hs = vec![];
+        for p in 0..P {
+            let w = w.clone();
+            hs.push(std::thread::spawn(move || {
+                let id = format!("p{p}");
+                for i in 0..N {
+                    w.emit(EngineDiagRecord::new_signal("stress", &id, i));
+                }
+            }));
+        }
+        for h in hs {
+            h.join().unwrap();
+        }
+        let t0 = Instant::now();
+        loop {
+            let s = w.stats();
+            if s.delivered + s.dropped == P * N {
+                break;
+            }
+            assert!(t0.elapsed() < Duration::from_secs(120), "stats={:?}", s);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let s = w.stats();
+        let w = Arc::try_unwrap(w).ok().expect("sole owner");
+        w.finish();
+        let content = std::fs::read_to_string(diag.join(ACTIVE_NAME)).unwrap();
+        let mut last: [i64; 3] = [-1; 3];
+        let mut per: [u64; 3] = [0; 3];
+        let mut lines = 0u64;
+        for l in content.lines() {
+            let v: serde_json::Value = serde_json::from_str(l).unwrap();
+            let p: usize = v["order_id"].as_str().unwrap()[1..].parse().unwrap();
+            let seq = v["value"].as_u64().map(|x| x as i64).unwrap_or(0); // seq 0 is skipped by is_zero
+            assert!(seq > last[p], "producer {p} FIFO violated: {seq} after {}", last[p]);
+            last[p] = seq;
+            per[p] += 1;
+            lines += 1;
+        }
+        eprintln!("stress: pushed={} delivered={} dropped={} file_lines={} per_producer_delivered={:?}", P * N, s.delivered, s.dropped, lines, per);
+        assert_eq!(s.delivered + s.dropped, P * N);
+        assert_eq!(lines, s.delivered);
     }
 }

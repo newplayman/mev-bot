@@ -11,7 +11,9 @@
 //! 6. Full control plane v0.3 protocol support over UDS (`ctl.sock`).
 
 use crate::converter::node_full_log_to_raw_log_with_wall;
-use crate::diag_writer::{AuxDiagWriter, EngineDiagRecord};
+use crate::diag_writer::{
+    assert_funds_paths_outside_diag, AuxDiagWriter, DiagWriterConfig, EngineDiagRecord,
+};
 use crate::live_rpc::{LiveRpc, LiveRpcConfig};
 use crate::order_adapter::{order_to_submit_input, OrderAdapterConfig};
 use crate::pool_whitelist::PoolWhitelist;
@@ -90,6 +92,18 @@ pub struct RunArgs {
     /// Maximum disk throughput for diag writer in MB/s when on same device as state_dir
     #[arg(long, default_value_t = 2)]
     pub diag_max_mbps: u64,
+
+    /// Archive directory (EBS side) receiving closed diag segments, copied by the aux thread under --diag-max-mbps
+    #[arg(long)]
+    pub diag_archive_dir: Option<PathBuf>,
+
+    /// Rotate the active diag file after this many MiB
+    #[arg(long, default_value_t = 64)]
+    pub diag_rotate_mb: u64,
+
+    /// Rotate the active diag file after this many seconds
+    #[arg(long, default_value_t = 3600)]
+    pub diag_rotate_secs: u64,
 
     /// Optional path to kill file (default: <state-dir>/LIVE_STOP)
     #[arg(long)]
@@ -352,6 +366,11 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     verify_paths_safe(&diag_dir, &args.watchlist, &args.tax_cache, Some(&args.pair_persistence))
         .map_err(|e| anyhow::anyhow!("H1 path safety violation: {}", e))?;
 
+    if let Some(ref a) = args.diag_archive_dir {
+        verify_paths_safe(a, &diag_dir, &args.state_dir, None)
+            .map_err(|e| anyhow::anyhow!("H1 path safety violation: {}", e))?;
+    }
+
     // 2. H2 Loopback Endpoint Safety
     verify_endpoint_loopback_if_test_bypasses("node_ws", &args.node_ws)
         .map_err(|e| anyhow::anyhow!("H2 network safety violation: {}", e))?;
@@ -391,6 +410,19 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let journal_path = args.state_dir.join("presend_intent.bin");
     let events_path = args.state_dir.join("events.jsonl");
 
+    // D8 addendum: FUNDS events / journal / state must never be derived from (or live under) --diag-dir.
+    assert_funds_paths_outside_diag(
+        &diag_dir,
+        &[
+            &journal_path,
+            &events_path,
+            &state_file,
+            &kill_file,
+            &args.ctl_sock,
+        ],
+    )
+    .map_err(|e| anyhow::anyhow!("D8 placement violation: {}", e))?;
+
     let journal = Arc::new(PresendJournal::open(&journal_path)?);
     let events = Arc::new(EventsLogger::open(&events_path)?);
     let kill_checker = KillFileChecker::new(kill_file.clone());
@@ -398,12 +430,12 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let clock = Arc::new(SystemClock::new());
 
     // 8. Aux Diag Writer (T2b + D8)
-    let diag_writer = Arc::new(AuxDiagWriter::spawn(
-        &diag_dir,
-        &args.state_dir,
-        args.diag_max_mbps,
-        8192,
+    let diag_writer = Arc::new(AuxDiagWriter::spawn_with(
+        DiagWriterConfig::new(&diag_dir, &args.state_dir, args.diag_max_mbps, 8192)
+            .archive_dir(args.diag_archive_dir.clone())
+            .rotation(args.diag_rotate_mb.saturating_mul(1024 * 1024), args.diag_rotate_secs),
     )?);
+    eprintln!("{}", diag_writer.placement().log_line());
 
     // Initial head block via RPC
     let rpc_cfg = LiveRpcConfig {
