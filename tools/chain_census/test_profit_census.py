@@ -492,6 +492,26 @@ def test_shared_p5_rpc_bucket_rejects_over_limit(tmp_path,monkeypatch):
                 "--out",str(tmp_path/"txmeta.jsonl.gz"),"--max-rps","26"])
 
 
+def test_readonly_rpc_health_gate_and_shared_limiter(monkeypatch):
+    from tools.chain_census import collect, topic_census
+    calls=[]; clients=[]
+    class FakeClient:
+        def __init__(self,url,rate_limiter):
+            self.url=url; self.rate_limiter=rate_limiter; clients.append(self)
+        def call(self,method,params):
+            calls.append((self.url,method))
+            if method=="eth_blockNumber": return {"result":"0x10"}
+            if method=="eth_getBlockByNumber": return {"result":{"timestamp":"0x3e8"}}
+            return {"result":[]}
+    monkeypatch.setattr(collect,"HttpRpcClient",FakeClient)
+    monkeypatch.setattr(topic_census.time,"time",lambda:1000)
+    rpc=topic_census.ReadOnlyRpc("rpc://data",5,"rpc://health")
+    rpc.call("eth_getLogs",[{}])
+    assert calls==[("rpc://health","eth_blockNumber"),("rpc://health","eth_getBlockByNumber"),
+                   ("rpc://data","eth_getLogs")]
+    assert clients[0].rate_limiter is clients[1].rate_limiter
+
+
 def test_no_swap_oracle_record_and_bad_record_continue(tmp_path):
     wallet="0x"+"1"*40; tx="0x"+"c"*64; bad="0x"+"d"*64
     oracle=_answer_updated(1,"0x"+"e"*64)
