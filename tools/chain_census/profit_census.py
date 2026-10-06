@@ -25,6 +25,79 @@ def load_rows(path):
     op=gzip.open if str(path).endswith(".gz") else open
     with op(path,"rt",encoding="utf8") as f: return [json.loads(x) for x in f if x.strip()]
 
+def qb1_position_statistics(attribution: dict, txmeta: dict, observed_max_index: dict) -> dict:
+    """Compare confirmed cw-matched incumbents at lag 1 with lag >=2.
+
+    Nitro transaction index 0 is the system transaction. User index 1 is ordinal 0.
+    Block user-tx counts use max observed index (a lower bound), excluding index 0.
+    """
+    incumbents={str(x.get("tx_hash") or x.get("hash") or "").lower():x
+                for x in attribution.get("incumbents",[]) if isinstance(x,dict)}
+    selected={1:[], "ge2":[]}; seen=set()
+    for ep in attribution.get("episodes",[]):
+        if not isinstance(ep,dict) or not ep.get("taken_by_incumbent"):
+            continue
+        lag=ep.get("lag_blocks")
+        status=str(ep.get("incumbent_validation") or "").upper()
+        if status not in ("CONFIRMED","CONFIRMED_SINK") or not isinstance(lag,int) or lag<1:
+            continue
+        h=str(ep.get("incumbent_tx_hash") or "").lower()
+        if not h or h in seen: continue
+        meta=txmeta.get(h)
+        if not isinstance(meta,dict): continue
+        idx=meta.get("transactionIndex")
+        block=ep.get("incumbent_block",meta.get("blockNumber"))
+        try: idx=int(idx); block=int(block)
+        except (TypeError,ValueError): continue
+        rec=incumbents.get(h,{})
+        validation=rec.get("validation") if isinstance(rec.get("validation"),dict) else {}
+        recipients=validation.get("profit_recipients") or []
+        sink=None
+        if status=="CONFIRMED_SINK":
+            candidates=[(float(x.get("amount") or 0),str(x.get("addr") or "").lower())
+                        for x in recipients if isinstance(x,dict) and x.get("addr")]
+            if candidates: sink=max(candidates)[1]
+        selected[1 if lag==1 else "ge2"].append({"tx_hash":h,"block":block,"index":idx,
+            "from":str(meta.get("from") or ep.get("incumbent_from") or "UNKNOWN").lower(),"sink":sink})
+        seen.add(h)
+
+    def describe(rows):
+        users=[]; idxdist=defaultdict(int); senders=defaultdict(int); sinks=defaultdict(int); block_counts={}; zero=0
+        for r in rows:
+            if r["index"]==0:
+                zero+=1
+                continue
+            users.append(r); idxdist[r["index"]]+=1; senders[r["from"]]+=1
+            if r["sink"]: sinks[r["sink"]]+=1
+            mx=observed_max_index.get(r["block"],observed_max_index.get(str(r["block"]),r["index"]))
+            try: block_counts[r["block"]]=max(0,int(mx))
+            except (TypeError,ValueError): block_counts[r["block"]]=r["index"]
+        first_quarter=sum((r["index"]-1)/max(1,block_counts.get(r["block"],r["index"])) < 0.25 for r in users)
+        def concentration(counts):
+            vals=sorted(counts.values(),reverse=True); total=sum(vals)
+            return {"entities":len(vals),"top1_share":vals[0]/total if total else None,
+                    "top3_share":sum(vals[:3])/total if total else None,"top1_count":vals[0] if vals else 0,
+                    "top3_count":sum(vals[:3])}
+        bc=sorted(block_counts.values()); block_distribution=defaultdict(int)
+        for n in bc: block_distribution[n]+=1
+        median=(bc[(len(bc)-1)//2] if len(bc)%2 else (bc[len(bc)//2-1]+bc[len(bc)//2])/2) if bc else None
+        return {"matched_confirmed_txs":len(rows),"user_txs_excluding_index0":len(users),
+            "index0_system_txs_excluded":zero,
+            "first_quarter":{"count":first_quarter,"share":first_quarter/len(users) if users else None,
+                "definition":"(transactionIndex-1)/observed_user_tx_count < 0.25; observed count is a lower bound"},
+            "absolute_transaction_index_counts":{str(k):idxdist[k] for k in sorted(idxdist)},
+            "index1_first_user_tx_share":idxdist[1]/len(users) if users else None,
+            "observed_user_tx_count_per_matched_block":{"block_count":len(bc),"min":min(bc) if bc else None,
+                "median":median,"max":max(bc) if bc else None,
+                "count_by_user_tx_count":{str(k):block_distribution[k] for k in sorted(block_distribution)},
+                "definition":"max observed transactionIndex; index 0 excluded; lower bound from available shard/txmeta rows"},
+            "concentration_by_tx_from":concentration(senders),
+            "concentration_by_sink_entity":concentration(sinks)}
+    return {"method":"report-side over cw attribution episodes: matched lag_blocks==1 vs lag_blocks>=2; statuses CONFIRMED/CONFIRMED_SINK",
+        "index_convention":"Nitro index 0 is the system transaction and excluded from user-position denominator; index 1 is first user transaction",
+        "block_tx_count_convention":"max transactionIndex + 1 observed, then subtract system index 0; this is a lower bound, not necessarily the full block count",
+        "lag_1":describe(selected[1]),"lag_ge_2":describe(selected["ge2"])}
+
 def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None, prices_path: Path|None=None,
              eth_usd: float|None=None, attribution_path: Path|None=None, topic_path: Path|None=None,
              big_swap_usd: float=10000, new_pool_blocks: int=100, aggregate_routes: set[str]|None=None,
@@ -261,6 +334,19 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
         if raw_ts is not None:
             try: block_times[bn]=int(raw_ts,16) if isinstance(raw_ts,str) and raw_ts.startswith("0x") else int(raw_ts)
             except (TypeError,ValueError): pass
+    observed_max_index={}
+    for meta in txmeta.values():
+        try:
+            b=int(meta.get("blockNumber") or 0); i=int(meta.get("transactionIndex") or 0)
+            observed_max_index[b]=max(observed_max_index.get(b,-1),i)
+        except (TypeError,ValueError): pass
+    for group in logs_by_tx.values():
+        for log in group:
+            try:
+                raw_b=log.get("blockNumber") or 0; b=int(raw_b,16) if isinstance(raw_b,str) and raw_b.startswith("0x") else int(raw_b)
+                raw_i=log.get("transactionIndex") or 0; i=int(raw_i,16) if isinstance(raw_i,str) and raw_i.startswith("0x") else int(raw_i)
+                observed_max_index[b]=max(observed_max_index.get(b,-1),i)
+            except (TypeError,ValueError): pass
     first_ts,last_ts=block_times.get(start),block_times.get(end)
     window_seconds=last_ts-first_ts if first_ts is not None and last_ts is not None and last_ts>first_ts else None
     for summary in summaries.values(): summary["usd_per_hour_lower_bound"]=round(summary["realized_net_usd"]*3600/window_seconds,8) if window_seconds else None
@@ -276,11 +362,24 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
         a=amount(cw_map[h]); b=cyc_by_hash[h].gross_profit_usd
         if a is not None and b is not None: diffs.append(b-a)
     reconcile={"cw_count":len(cw_map),"local_cyclic_count":len(cyc_by_hash),"intersection_count":len(common),"cw_only":sorted(set(cw_map)-set(cyc_by_hash)),"local_only":sorted(set(cyc_by_hash)-set(cw_map)),"amount_difference_usd":round(sum(diffs),8) if diffs else None,"amount_comparable_count":len(diffs)}
-    return {"window":{"from_block":start,"to_block":end,"window_seconds":window_seconds,"timestamp_source":"shard blockTimestamp, then txmeta blockTimestamp/timestamp"},"summary":summaries,"classification_errors":{"count":sum(r["category"]=="CLASSIFICATION_ERROR" for r in rows)},"not_profitable":{"count":sum(r["category"]=="NOT_PROFITABLE" for r in rows)},"unpriced":{"count":sum(r["category"]=="UNPRICED" for r in rows),"rows":[r for r in rows if r["category"]=="UNPRICED"]},"unverified_liquidation_count":sum(r["category"]=="UNVERIFIED_LIQUIDATION" for r in rows),"unknown_sample":{"top_amount":amount_top,"random_seed":seed,"random_tx_hashes":random_extra},"transactions":rows,"cw_reconciliation":reconcile,"limitations":["Pure native ETH internal transfers without logs are not observable.","Strategy inference fields are heuristic where protocol-specific decoding is unavailable."]}
+    qb1=qb1_position_statistics(cw,txmeta,observed_max_index) if cw else None
+    return {"window":{"from_block":start,"to_block":end,"window_seconds":window_seconds,"timestamp_source":"shard blockTimestamp, then txmeta blockTimestamp/timestamp"},"summary":summaries,"qb1_position_statistics":qb1,"classification_errors":{"count":sum(r["category"]=="CLASSIFICATION_ERROR" for r in rows)},"not_profitable":{"count":sum(r["category"]=="NOT_PROFITABLE" for r in rows)},"unpriced":{"count":sum(r["category"]=="UNPRICED" for r in rows),"rows":[r for r in rows if r["category"]=="UNPRICED"]},"unverified_liquidation_count":sum(r["category"]=="UNVERIFIED_LIQUIDATION" for r in rows),"unknown_sample":{"top_amount":amount_top,"random_seed":seed,"random_tx_hashes":random_extra},"transactions":rows,"cw_reconciliation":reconcile,"limitations":["Pure native ETH internal transfers without logs are not observable.","Strategy inference fields are heuristic where protocol-specific decoding is unavailable.","QB+1 relative positions use the max observed transaction index as a block transaction-count lower bound; index 0 is Nitro's system transaction and excluded."]}
 
 def render_md(data):
     out=["# Profit census","",f"Window: {data['window']}","","| 分类 | 笔数 | 已实现净额 USD | USD/h 下界 | 去前5簇 USD |", "|---|---:|---:|---:|---:|"]
     for k,v in sorted(data["summary"].items()): out.append(f"| {k} | {v['count']} | {v['realized_net_usd']} | {v['usd_per_hour_lower_bound']} | {v['drop_top5_clusters_usd']} |")
+    pos=data.get("qb1_position_statistics")
+    if pos:
+        out += ["","## QB+1 块内位置（cw 确认套利）","",pos["method"],pos["index_convention"],pos["block_tx_count_convention"],"",
+                "| 对照组 | 确认笔数 | 前 1/4 | index 1 | 每块用户交易数 min / median / max | tx.from Top1 / Top3 | sink Top1 / Top3 |",
+                "|---|---:|---:|---:|---:|---:|---:|"]
+        for label,key in (("lag=1","lag_1"),("lag≥2","lag_ge_2")):
+            x=pos[key]; b=x["observed_user_tx_count_per_matched_block"]
+            f=x["first_quarter"]["share"]; i=x["index1_first_user_tx_share"]
+            sender=x["concentration_by_tx_from"]; sink=x["concentration_by_sink_entity"]
+            pct=lambda v:"n/a" if v is None else f"{v:.3%}"
+            out.append(f"| {label} | {x['matched_confirmed_txs']} | {pct(f)} ({x['first_quarter']['count']}) | {pct(i)} | {b['min']} / {b['median']} / {b['max']} | {pct(sender['top1_share'])} / {pct(sender['top3_share'])} | {pct(sink['top1_share'])} / {pct(sink['top3_share'])} |")
+            out.append(f"| {label} 分布 | 绝对索引计数 `{json.dumps(x['absolute_transaction_index_counts'],sort_keys=True)}` | 每块用户交易数频数 `{json.dumps(b['count_by_user_tx_count'],sort_keys=True)}` | sink entities {sink['entities']} | index 0 排除 {x['index0_system_txs_excluded']} | | |")
     out += ["",f"UNPRICED: {data['unpriced']['count']}","",*('- '+x for x in data["limitations"]),""]
     return "\n".join(out)
 

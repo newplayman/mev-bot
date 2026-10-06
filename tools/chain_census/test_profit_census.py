@@ -571,3 +571,58 @@ def test_p5_real_chain_golden_records(tmp_path):
     assert cy["evidence"]["token_net_usd"][other]==pytest.approx(other_usd)
     simple=rows[data["single_swap"]["txmeta"]["hash"].lower()]
     assert simple["category"]=="NOT_PROFITABLE" and simple["net_usd"]<=0
+
+
+def test_qb1_position_statistics_hand_calculation_and_system_index_exclusion():
+    from tools.chain_census.profit_census import qb1_position_statistics
+
+    episodes = []
+    incumbents = []
+    txmeta = {}
+    # Four user transactions per block: strict first-quarter includes index 1 only;
+    # index 0 is Nitro's system transaction and must not enter the denominator.
+    for i, idx in enumerate((0, 1, 2, 3, 4)):
+        h = f"0x{i:064x}"
+        lag = 1 if i < 3 else 2
+        episodes.append({"taken_by_incumbent": True, "lag_blocks": lag,
+                         "incumbent_validation": "CONFIRMED_SINK" if i < 3 else "CONFIRMED",
+                         "incumbent_tx_hash": h, "incumbent_block": 100 + lag})
+        txmeta[h] = {"transactionIndex": idx, "blockNumber": 100 + lag,
+                     "from": "0xaaa" if i in (0, 1) else f"0x{i:040x}"}
+        incumbents.append({"tx_hash": h, "validation": {"profit_recipients":
+            [{"addr": "0xsink" if i in (0, 1) else "0xother", "amount": 1}]}})
+    # Add the unobserved gap fillers through a block maximum of index 4.
+    got = qb1_position_statistics({"episodes": episodes, "incumbents": incumbents}, txmeta,
+                                  {101: 4, 102: 4})
+    one, later = got["lag_1"], got["lag_ge_2"]
+    assert one["matched_confirmed_txs"] == 3
+    assert one["index0_system_txs_excluded"] == 1
+    assert one["first_quarter"]["count"] == 1
+    assert one["first_quarter"]["share"] == pytest.approx(0.5)
+    assert one["absolute_transaction_index_counts"] == {"1": 1, "2": 1}
+    assert one["index1_first_user_tx_share"] == pytest.approx(0.5)
+    assert one["observed_user_tx_count_per_matched_block"]["count_by_user_tx_count"] == {"4": 1}
+    assert one["concentration_by_tx_from"]["top1_share"] == pytest.approx(0.5)
+    assert one["concentration_by_sink_entity"]["top1_share"] == pytest.approx(0.5)
+    assert later["matched_confirmed_txs"] == 2
+    assert later["absolute_transaction_index_counts"] == {"3": 1, "4": 1}
+
+
+def test_qb1_position_statistics_p3_seg1_real_golden():
+    from tools.chain_census.profit_census import qb1_position_statistics
+
+    fixture_path = Path(__file__).parent / "fixtures" / "p5_golden" / "records.json"
+    fixture = json.loads(fixture_path.read_text())["qb1_golden"]
+    txmeta = {x["hash"].lower(): x for x in fixture["txmeta"]}
+    got = qb1_position_statistics(
+        {"episodes": fixture["episodes"], "incumbents": fixture["incumbents"]},
+        txmeta,
+        {int(k): v for k, v in fixture["observed_max_transaction_index_by_block"].items()},
+    )
+    assert got["lag_1"]["matched_confirmed_txs"] == 1
+    assert got["lag_1"]["absolute_transaction_index_counts"] == {"1": 1}
+    assert got["lag_1"]["index1_first_user_tx_share"] == 1.0
+    assert got["lag_1"]["index0_system_txs_excluded"] == 0
+    assert got["lag_ge_2"]["matched_confirmed_txs"] == 1
+    assert got["lag_ge_2"]["absolute_transaction_index_counts"] == {"46": 1}
+    assert fixture["source"].startswith("P3 seg1")
