@@ -900,3 +900,156 @@ fn test_harness_aux_outcome_handoff_failure_halts() {
         exit_status
     );
 }
+
+#[test]
+fn test_m5_exit_after_orders_final_halt_check() {
+    let golden_path = get_golden_path();
+    let golden_file = File::open(&golden_path).expect("open golden file");
+    let reader = BufReader::new(golden_file);
+    let mut golden_line = None;
+    for l in reader.lines() {
+        let line = l.expect("line");
+        if let Ok(rec) = serde_json::from_str::<Value>(&line)
+            && rec.get("expected").and_then(|v| v.as_str()) == Some("ok")
+        {
+            golden_line = Some(line);
+            break;
+        }
+    }
+    let golden_line = golden_line.expect("found golden ok case");
+
+    let tmp_root = tempfile::tempdir().expect("tempdir");
+    let sock_dir = tmp_root.path().join("run");
+    std::fs::create_dir_all(&sock_dir).expect("create sock dir");
+    std::fs::set_permissions(&sock_dir, std::fs::Permissions::from_mode(0o700))
+        .expect("chmod 0700");
+    let sock_path = sock_dir.join("ctl.sock");
+
+    let state_dir = tmp_root.path().join("state");
+    let synthetic_orders_path = tmp_root.path().join("synthetic_orders.jsonl");
+    std::fs::write(&synthetic_orders_path, format!("{}\n", golden_line))
+        .expect("write synthetic order");
+
+    let rpc_port = pick_unused_loopback_port();
+    let mock_rpc_addr = format!("127.0.0.1:{}", rpc_port);
+
+    let bin = get_harness_bin();
+    let mut child = Command::new(&bin)
+        .arg("--ctl-sock")
+        .arg(&sock_path)
+        .arg("--state-dir")
+        .arg(&state_dir)
+        .arg("--mode")
+        .arg("mock-live")
+        .arg("--synthetic-orders")
+        .arg(&synthetic_orders_path)
+        .arg("--mock-rpc-addr")
+        .arg(&mock_rpc_addr)
+        .arg("--synthetic-outcome-delay-ms")
+        .arg("100")
+        .arg("--exit-after-orders")
+        .spawn()
+        .expect("spawn harness in mock-live for m5 test");
+
+    let t_wait = Instant::now();
+    while !sock_path.exists() {
+        if t_wait.elapsed() > Duration::from_secs(5) {
+            let _ = child.kill();
+            panic!("harness did not create socket in time");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    let mut stream = UnixStream::connect(&sock_path).expect("connect to UDS");
+    let mut reader = BufReader::new(stream.try_clone().expect("clone unixstream"));
+
+    let hello_line = read_line(&mut reader, Duration::from_secs(5));
+    let hello_json: Value = serde_json::from_str(&hello_line).expect("parse hello");
+    let local_nonce = hello_json["local_nonce"].as_u64().unwrap_or(0);
+
+    let lease_id = "test-m5-lease";
+    send_json(
+        &mut stream,
+        &json!({
+            "type": "grant_lease",
+            "seq": 1,
+            "ts_ms": 1700000000000u64,
+            "lease_id": lease_id,
+            "max_orders": 3,
+            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_gas_wei_per_order": 100_000_000_000_000u128,
+            "ttl_s": 60,
+            "nonce_expected": local_nonce
+        }),
+    );
+
+    loop {
+        let ack_line = read_line(&mut reader, Duration::from_secs(5));
+        let ack_json: Value = serde_json::from_str(&ack_line).expect("parse lease_ack");
+        if ack_json["type"] == "lease_ack"
+            && ack_json.get("lease_id").and_then(|v| v.as_str()) == Some(lease_id)
+        {
+            break;
+        }
+    }
+
+    send_json(
+        &mut stream,
+        &json!({
+            "type": "heartbeat",
+            "seq": 2,
+            "ts_ms": 1700000000100u64,
+            "governor_ok": true,
+            "daily_remaining_wei": 1_000_000_000_000_000_000u128,
+            "lease_id": lease_id,
+            "lease_ttl_refreshed": true
+        }),
+    );
+
+    let order_id;
+    loop {
+        let line = read_line(&mut reader, Duration::from_secs(5));
+        let json_msg: Value = serde_json::from_str(&line).expect("parse order_sent");
+        if json_msg["type"] == "order_sent" {
+            order_id = json_msg["order_id"].as_str().unwrap().to_string();
+            break;
+        }
+    }
+
+    // Send outcome_ack immediately followed by an invalid grant_lease with mismatched nonce to trip gate halt
+    send_json(
+        &mut stream,
+        &json!({
+            "type": "outcome_ack",
+            "seq": 3,
+            "ts_ms": 1700000000300u64,
+            "order_id": order_id,
+            "governor_ok": true,
+            "lease_remaining_orders": 2,
+            "lease_remaining_wei": 999_900_000_000_000_000u128
+        }),
+    );
+
+    send_json(
+        &mut stream,
+        &json!({
+            "type": "grant_lease",
+            "seq": 4,
+            "ts_ms": 1700000000400u64,
+            "lease_id": "bad-nonce-lease",
+            "max_orders": 1,
+            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_gas_wei_per_order": 100_000_000_000_000u128,
+            "ttl_s": 60,
+            "nonce_expected": 999_999u64 // Trips gate.halt!
+        }),
+    );
+
+    // With m5 check in place, the harness detects gate.is_halted() right before exit_after_orders and exits with code 1
+    let exit_status = child.wait().expect("wait for harness child");
+    assert_eq!(
+        exit_status.code(),
+        Some(1),
+        "Harness must fail-closed exit with code 1 if gate is halted before exit_after_orders (m5)"
+    );
+}

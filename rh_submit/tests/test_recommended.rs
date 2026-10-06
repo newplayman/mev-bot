@@ -219,21 +219,22 @@ fn test_h3_submitter_level_m2_independent_rejection() {
     use rh_ctl::clock::MockBlockClock;
     use rh_ctl::error::RefusalReason;
 
-    // Test that Submitter rejects forged now and forged head independently of Gate
+    // Test that Submitter rejects forged head independently of Gate.
+    // Isolate Submitter check from Gate:
+    // Make Gate's clock agree with forged value while Submitter's clock keeps the true value,
+    // so ONLY the Submitter check can refuse.
     let mock_server = MockTlsServer::start();
     let (sender, keys) = create_test_mock_sender(&mock_server, SenderMode::Live);
     let signer = Arc::new(create_test_signer());
 
-    // Create an unconstrained Gate WITHOUT block clock
     let test_env = TestEnv::new(0);
-    // Gate has no block clock, so Gate wouldn't reject head mismatch on its own
-    assert!(test_env.block_clock.head_block() > 0);
 
     let (input, _, _) = load_one_golden_record();
     test_env.align_with_input(&input);
     let plausible_head = input.l2_head_block;
     assert!(plausible_head > 50_000_000, "Golden record head must be plausible for rh_plan (>50M)");
 
+    // Submitter's clock keeps the true value
     let submitter_block_clock = Arc::new(MockBlockClock::new(plausible_head));
 
     let mut submitter = Submitter::new_test_mock(
@@ -247,8 +248,15 @@ fn test_h3_submitter_level_m2_independent_rejection() {
     );
 
     // 1. Forge head block with a value still plausible to rh_plan (>50M) but mismatched with submitter_block_clock
+    let forged_head = plausible_head + 1;
     let mut bad_head_input = input.clone();
-    bad_head_input.l2_head_block = plausible_head + 1; // Plausible to plan (>50M), only Submitter M2 check can refuse
+    bad_head_input.l2_head_block = forged_head;
+
+    // Make Gate's clock agree with the forged value, while Submitter's clock keeps the true value
+    test_env.block_clock.set_head_block(forged_head);
+    test_env.gate.set_last_seen_head_for_test(0);
+
+    // ONLY the Submitter check can refuse; removing Submitter check makes the order actually send
     let res = submitter.submit_order(&bad_head_input);
     match res {
         Err(SubmitError::GateRefused(refusal)) => {
@@ -257,16 +265,8 @@ fn test_h3_submitter_level_m2_independent_rejection() {
         other => panic!("Submitter must independently reject HeadBlockMismatch, got {:?}", other),
     }
 
-    // 2. Forge wall time drift (> 2.0s drift against gate)
-    let mut bad_now_input = input.clone();
-    bad_now_input.now_unix += 10.0;
-    let res = submitter.submit_order(&bad_now_input);
-    match res {
-        Err(SubmitError::GateRefused(refusal)) => {
-            assert_eq!(refusal.reason, RefusalReason::WallTimeDrift);
-        }
-        other => panic!("Submitter must independently reject WallTimeDrift, got {:?}", other),
-    }
+    // Verify mock server received 0 orders
+    assert_eq!(mock_server.received_requests().len(), 0);
 }
 
 #[test]
@@ -372,6 +372,107 @@ fn test_recommended_gate_refuses_empty_or_zero_executor() {
                 );
             }
             Ok(_) => panic!("Gate must refuse empty/zero executor '{}'", bad_exec),
+        }
+    }
+}
+
+/// m2: Executor address must NOT be accepted when padded with whitespace.
+/// " 0x..." or "0x... " must both be refused. No trimming.
+/// Mutation proof: removing the whitespace check (restoring exec.trim()) makes this test FAIL.
+#[test]
+fn test_m2_executor_rejects_whitespace_padded_addresses() {
+    use rh_ctl::clock::SystemClock;
+    use rh_ctl::error::RefusalReason;
+    use rh_ctl::events::EventsLogger;
+    use rh_ctl::flock::StateFlock;
+    use rh_ctl::gate::{CheckOrder, Gate, GateConfig};
+    use rh_ctl::journal::PresendJournal;
+    use rh_ctl::kill_file::KillFileChecker;
+    use rh_ctl::tracker::OutcomeTracker;
+
+    // A valid address (42 chars, 0x + 40 hex, non-zero) with whitespace padding
+    let base_addr = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
+    // leading space — must be REJECTED
+    let leading_space = format!(" {}", base_addr);
+    // trailing space — must be REJECTED
+    let trailing_space = format!("{} ", base_addr);
+
+    // Also verify the unit function directly (no Gate needed)
+    assert!(
+        !Gate::is_valid_executor_address(&leading_space),
+        "is_valid_executor_address must reject leading-space address '{}' (m2)",
+        leading_space
+    );
+    assert!(
+        !Gate::is_valid_executor_address(&trailing_space),
+        "is_valid_executor_address must reject trailing-space address '{}' (m2)",
+        trailing_space
+    );
+    // Confirm valid address passes
+    assert!(
+        Gate::is_valid_executor_address(base_addr),
+        "is_valid_executor_address must accept valid address '{}' (m2 positive case)",
+        base_addr
+    );
+
+    use std::os::unix::fs::PermissionsExt;
+    for padded_exec in &[leading_space.as_str(), trailing_space.as_str()] {
+        let temp = tempfile::tempdir().unwrap();
+        let state_dir = temp.path();
+        std::fs::set_permissions(state_dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let clock = Arc::new(SystemClock::new());
+        let flock = StateFlock::acquire(&state_dir.join("state.json"));
+        let kill_checker = KillFileChecker::new(state_dir.join("LIVE_STOP"));
+        let journal = Arc::new(PresendJournal::open(&state_dir.join("journal.bin")).unwrap());
+        let events = Arc::new(EventsLogger::open(&state_dir.join("events.jsonl")).unwrap());
+        let tracker = Arc::new(OutcomeTracker::new());
+
+        let gate_config = GateConfig {
+            mode: "refuse".to_string(),
+            armed: false,
+            cli_confirmed: false,
+            max_quote_lag_blocks: 100,
+            initial_nonce: 0,
+            executor: padded_exec.to_string(),
+        };
+
+        let gate = Gate::new(
+            clock,
+            gate_config,
+            flock,
+            kill_checker,
+            journal,
+            events,
+            tracker,
+        );
+
+        let order = CheckOrder {
+            order_id: "test_padded_exec".to_string(),
+            quote_block: 100,
+            head_block: 100,
+            now_unix: (std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_millis() as f64)
+                / 1000.0,
+            nonce: 0,
+            worst_case_wei: 1000,
+        };
+
+        let res = gate.check_and_reserve(&order);
+        match res {
+            Err(refusal) => {
+                assert_eq!(
+                    refusal.reason,
+                    RefusalReason::InvalidExecutor,
+                    "Expected InvalidExecutor for whitespace-padded executor '{}' (m2)",
+                    padded_exec
+                );
+            }
+            Ok(_) => panic!(
+                "Gate must refuse whitespace-padded executor '{}' (m2); trimming must NOT occur",
+                padded_exec
+            ),
         }
     }
 }

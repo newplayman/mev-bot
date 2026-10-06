@@ -84,6 +84,7 @@ struct HarnessCli {
     mock_seq_wrong_hash: bool,
     #[cfg(feature = "test-mock")]
     test_drop_aux_worker: bool,
+    test_toctou_swap_target: Option<PathBuf>,
 }
 
 fn print_usage_and_exit(code: i32) -> ! {
@@ -126,6 +127,7 @@ fn parse_cli() -> Result<HarnessCli, String> {
     let mut mock_seq_wrong_hash = false;
     #[cfg(feature = "test-mock")]
     let mut test_drop_aux_worker = false;
+    let mut test_toctou_swap_target = None;
 
     let mut i = 1;
     while i < args.len() {
@@ -283,6 +285,14 @@ fn parse_cli() -> Result<HarnessCli, String> {
             "--test-drop-aux-worker" => {
                 test_drop_aux_worker = true;
             }
+            #[cfg(feature = "test-mock")]
+            "--test-toctou-swap-target" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--test-toctou-swap-target requires an argument".to_string());
+                }
+                test_toctou_swap_target = Some(PathBuf::from(&args[i]));
+            }
             unknown => {
                 return Err(format!("unrecognized option '{}'", unknown));
             }
@@ -311,6 +321,7 @@ fn parse_cli() -> Result<HarnessCli, String> {
         mock_seq_wrong_hash,
         #[cfg(feature = "test-mock")]
         test_drop_aux_worker,
+        test_toctou_swap_target,
     })
 }
 
@@ -443,9 +454,14 @@ fn load_synthetic_orders(file_path: &Path) -> Result<Vec<SyntheticOrder>, String
 
 fn handle_halt_exit(server: ControlPlaneServer, reason: &str) -> ! {
     eprintln!("rh-ctl-harness fail-closed halt: {}", reason);
-    server.wait_for_halted_flush(Duration::from_millis(500));
-    server.shutdown();
+    flush_halted_and_shutdown(server, Duration::from_millis(500));
     std::process::exit(1);
+}
+
+pub(crate) fn flush_halted_and_shutdown(server: ControlPlaneServer, timeout: Duration) -> bool {
+    let flushed = server.wait_for_halted_flush(timeout);
+    server.shutdown();
+    flushed
 }
 
 fn main() {
@@ -483,6 +499,13 @@ fn main() {
     if let Err(e) = std::fs::create_dir_all(&cli.state_dir) {
         eprintln!("rh-ctl-harness fatal: create state-dir failed: {}", e);
         std::process::exit(1);
+    }
+
+    #[cfg(feature = "test-mock")]
+    if let Some(ref swap_target) = cli.test_toctou_swap_target {
+        // TOCTOU test hook: swap directory to symlink pointing to forbidden target AFTER creation and BEFORE post-create check
+        let _ = std::fs::remove_dir(&cli.state_dir);
+        std::os::unix::fs::symlink(swap_target, &cli.state_dir).expect("create toctou swap symlink");
     }
 
     // Safety H1 post-create check: canonicalize again and re-check before chmod/flock/open
@@ -1137,5 +1160,70 @@ mod ctrlc_compat {
                 callback();
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{BufRead, BufReader};
+    use std::os::unix::net::UnixStream;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn test_m4_harness_level_flush_halted_before_exit() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let _ = std::fs::set_permissions(temp_dir.path(), std::fs::Permissions::from_mode(0o700));
+        let sock_path = temp_dir.path().join("m4_harness_flush.sock");
+        let server_config = ServerConfig {
+            socket_path: sock_path.clone(),
+            instance_id: "test-m4".to_string(),
+            version: "0.3".to_string(),
+            mode: "mock-live".to_string(),
+            address: "0x1111111111111111111111111111111111111111".to_string(),
+            executor: "0x2222222222222222222222222222222222222222".to_string(),
+            armed: true,
+            trace_path: None,
+        };
+        let clock = Arc::new(rh_ctl::clock::MockClock::new(1_700_000_000_000));
+        let state_file = temp_dir.path().join("submitter_state.json");
+        let gate = Arc::new(rh_ctl::Gate::new(
+            clock.clone(),
+            rh_ctl::GateConfig {
+                mode: "mock-live".to_string(),
+                armed: true,
+                cli_confirmed: true,
+                max_quote_lag_blocks: 100,
+                initial_nonce: 0,
+                executor: "0x2222222222222222222222222222222222222222".to_string(),
+            },
+            rh_ctl::flock::StateFlock::acquire(&state_file),
+            rh_ctl::KillFileChecker::new(temp_dir.path().join("LIVE_STOP")),
+            Arc::new(rh_ctl::journal::PresendJournal::open(&temp_dir.path().join("j.bin")).unwrap()),
+            Arc::new(rh_ctl::events::EventsLogger::open(&temp_dir.path().join("e.jsonl")).unwrap()),
+            Arc::new(rh_ctl::tracker::OutcomeTracker::new()),
+        ));
+
+        let server = ControlPlaneServer::start(server_config, gate.clone(), clock.clone()).unwrap();
+        let stream = UnixStream::connect(&sock_path).unwrap();
+        let mut reader = BufReader::new(stream);
+        let mut hello = String::new();
+        reader.read_line(&mut hello).unwrap();
+        assert!(hello.contains("hello"));
+
+        // Gate halts
+        gate.halt("harness fail-closed halt test");
+
+        // Harness-level flush must flush halted before shutdown
+        let flushed = flush_halted_and_shutdown(server, Duration::from_millis(500));
+        assert!(flushed, "flush_halted_and_shutdown must flush halted message before shutdown (m4)");
+
+        let mut halted = String::new();
+        reader.read_line(&mut halted).unwrap();
+        assert!(halted.contains("halted"));
+        assert!(halted.contains("harness fail-closed halt test"));
     }
 }
