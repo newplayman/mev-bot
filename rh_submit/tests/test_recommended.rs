@@ -375,3 +375,104 @@ fn test_recommended_gate_refuses_empty_or_zero_executor() {
         }
     }
 }
+
+/// m2: Executor address must NOT be accepted when padded with whitespace.
+/// " 0x..." or "0x... " must both be refused. No trimming.
+/// Mutation proof: removing the whitespace check (restoring exec.trim()) makes this test FAIL.
+#[test]
+fn test_m2_executor_rejects_whitespace_padded_addresses() {
+    use rh_ctl::clock::SystemClock;
+    use rh_ctl::error::RefusalReason;
+    use rh_ctl::events::EventsLogger;
+    use rh_ctl::flock::StateFlock;
+    use rh_ctl::gate::{CheckOrder, Gate, GateConfig};
+    use rh_ctl::journal::PresendJournal;
+    use rh_ctl::kill_file::KillFileChecker;
+    use rh_ctl::tracker::OutcomeTracker;
+
+    // A valid address (42 chars, 0x + 40 hex, non-zero) with whitespace padding
+    let base_addr = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
+    // leading space — must be REJECTED
+    let leading_space = format!(" {}", base_addr);
+    // trailing space — must be REJECTED
+    let trailing_space = format!("{} ", base_addr);
+
+    // Also verify the unit function directly (no Gate needed)
+    assert!(
+        !Gate::is_valid_executor_address(&leading_space),
+        "is_valid_executor_address must reject leading-space address '{}' (m2)",
+        leading_space
+    );
+    assert!(
+        !Gate::is_valid_executor_address(&trailing_space),
+        "is_valid_executor_address must reject trailing-space address '{}' (m2)",
+        trailing_space
+    );
+    // Confirm valid address passes
+    assert!(
+        Gate::is_valid_executor_address(base_addr),
+        "is_valid_executor_address must accept valid address '{}' (m2 positive case)",
+        base_addr
+    );
+
+    use std::os::unix::fs::PermissionsExt;
+    for padded_exec in &[leading_space.as_str(), trailing_space.as_str()] {
+        let temp = tempfile::tempdir().unwrap();
+        let state_dir = temp.path();
+        std::fs::set_permissions(state_dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let clock = Arc::new(SystemClock::new());
+        let flock = StateFlock::acquire(&state_dir.join("state.json"));
+        let kill_checker = KillFileChecker::new(state_dir.join("LIVE_STOP"));
+        let journal = Arc::new(PresendJournal::open(&state_dir.join("journal.bin")).unwrap());
+        let events = Arc::new(EventsLogger::open(&state_dir.join("events.jsonl")).unwrap());
+        let tracker = Arc::new(OutcomeTracker::new());
+
+        let gate_config = GateConfig {
+            mode: "refuse".to_string(),
+            armed: false,
+            cli_confirmed: false,
+            max_quote_lag_blocks: 100,
+            initial_nonce: 0,
+            executor: padded_exec.to_string(),
+        };
+
+        let gate = Gate::new(
+            clock,
+            gate_config,
+            flock,
+            kill_checker,
+            journal,
+            events,
+            tracker,
+        );
+
+        let order = CheckOrder {
+            order_id: "test_padded_exec".to_string(),
+            quote_block: 100,
+            head_block: 100,
+            now_unix: (std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_millis() as f64)
+                / 1000.0,
+            nonce: 0,
+            worst_case_wei: 1000,
+        };
+
+        let res = gate.check_and_reserve(&order);
+        match res {
+            Err(refusal) => {
+                assert_eq!(
+                    refusal.reason,
+                    RefusalReason::InvalidExecutor,
+                    "Expected InvalidExecutor for whitespace-padded executor '{}' (m2)",
+                    padded_exec
+                );
+            }
+            Ok(_) => panic!(
+                "Gate must refuse whitespace-padded executor '{}' (m2); trimming must NOT occur",
+                padded_exec
+            ),
+        }
+    }
+}

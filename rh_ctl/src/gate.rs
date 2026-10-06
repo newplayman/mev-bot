@@ -297,12 +297,14 @@ impl Gate {
     }
 
     /// Validates whether the executor address matches ^0x[0-9a-fA-F]{40}$ and is not all-zero.
+    ///
+    /// NOTE: whitespace is NOT trimmed. Leading/trailing spaces are rejected (m2).
+    /// A caller passing " 0x..." or "0x... " will be refused with InvalidExecutor.
     pub fn is_valid_executor_address(exec: &str) -> bool {
-        let trimmed = exec.trim();
-        if trimmed.len() != 42 || !trimmed.starts_with("0x") {
+        if exec.len() != 42 || !exec.starts_with("0x") {
             return false;
         }
-        let hex_part = &trimmed[2..];
+        let hex_part = &exec[2..];
         if !hex_part.chars().all(|c| c.is_ascii_hexdigit()) {
             return false;
         }
