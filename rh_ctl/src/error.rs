@@ -63,6 +63,8 @@ pub enum RefusalReason {
     /// Item 2: Pre-send nonce check: nonce poller snapshot is stale (> 2s old) or poller is dead/panicked.
     #[serde(rename = "NONCE_POLLER_STALE")]
     NoncePollerStale,
+    /// SignerLimits (max_gas_limit, max_fee_per_gas, etc.) exceeded prior to signing.
+    SignerLimitExceeded,
 }
 
 impl RefusalReason {
@@ -93,6 +95,7 @@ impl RefusalReason {
             Self::NonceMismatchPreSend => "NONCE_MISMATCH_PRESEND",
             Self::NonceAheadOfChain => "NONCE_AHEAD_OF_CHAIN",
             Self::NoncePollerStale => "NONCE_POLLER_STALE",
+            Self::SignerLimitExceeded => "SIGNER_LIMIT_EXCEEDED",
         }
     }
 }

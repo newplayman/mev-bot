@@ -403,6 +403,17 @@ impl Submitter {
             .map_err(SubmitError::GateRefused)?;
         let gate_reserve_ns = t_gate.elapsed().as_nanos() as u64;
 
+        // Pre-signing SignerLimits check in Gate (L3)
+        if let Err(reason) = self.gate.check_signer_limits(input.gas_limit, input.max_fee_per_gas) {
+            let _ = self.gate.refuse_order(permit, reason.as_str());
+            return Err(SubmitError::GateRefused(Refusal {
+                order_id,
+                reason,
+                quote_block,
+                head_block: input.l2_head_block,
+            }));
+        }
+
         // M5: Refuse/Shadow mode stops BEFORE commit:
         // No real-key signing, no journal append, no lease debit, no nonce increment, no ack_pending.
         // Sends refused{order_id, reason: "refuse_mode", quote_block, head_block} to Python bridge.

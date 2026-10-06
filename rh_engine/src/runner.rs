@@ -261,6 +261,14 @@ pub struct RunArgs {
     #[arg(long)]
     pub limits_file: Option<PathBuf>,
 
+    /// Maximum allowed orders in the current session (P4 default 20 in live mode; exceeding this halts the engine)
+    #[arg(long)]
+    pub max_orders_session: Option<u64>,
+
+    /// Maximum cumulative worst-case gas in wei for the current session (exceeding this halts the engine)
+    #[arg(long)]
+    pub max_worst_gas_wei_session: Option<String>,
+
     /// Synthetic outcome delay in milliseconds for mock-live receipt polling
     #[arg(long, default_value_t = 50)]
     pub synthetic_outcome_delay_ms: u64,
@@ -619,18 +627,51 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         executor: EXECUTOR_ADDRESS.to_string(),
     };
 
-    let gate = Arc::new(
-        Gate::new(
-            clock.clone(),
-            gate_config,
-            state_flock,
-            kill_checker,
-            journal,
-            events,
-            tracker,
-        )
-        .with_block_clock(block_clock.clone()),
-    );
+    // Session limits determination (P4 / L3)
+    #[cfg(feature = "live")]
+    let default_max_orders = if mode == EngineMode::Live { Some(20) } else { None };
+    #[cfg(not(feature = "live"))]
+    let default_max_orders = None;
+
+    let effective_max_orders = args.max_orders_session.or(default_max_orders);
+    let effective_max_worst_wei = args
+        .max_worst_gas_wei_session
+        .as_deref()
+        .map(|s| {
+            s.trim()
+                .parse::<u128>()
+                .map_err(|e| anyhow::anyhow!("invalid --max-worst-gas-wei-session decimal u128: {}", e))
+        })
+        .transpose()?;
+
+    #[allow(unused_mut)]
+    let mut gate = Gate::new(
+        clock.clone(),
+        gate_config,
+        state_flock,
+        kill_checker,
+        journal,
+        events,
+        tracker,
+    )
+    .with_block_clock(block_clock.clone())
+    .with_session_limits(effective_max_orders, effective_max_worst_wei);
+
+    #[cfg(feature = "live")]
+    if mode == EngineMode::Live {
+        let limits_file = args.limits_file.as_ref().unwrap();
+        let limits_txt = std::fs::read_to_string(limits_file)
+            .map_err(|e| anyhow::anyhow!("read limits file {:?}: {}", limits_file, e))?;
+        let parsed_limits = rh_submit::signer_load::SignerLimits::from_json_str(&limits_txt)
+            .map_err(|e| anyhow::anyhow!("parse limits file {:?}: {}", limits_file, e))?;
+        let max_fee: u128 = parsed_limits
+            .max_fee_per_gas
+            .parse()
+            .map_err(|e| anyhow::anyhow!("limits max_fee_per_gas parse error: {}", e))?;
+        gate = gate.with_signer_limits(parsed_limits.max_gas_limit, max_fee);
+    }
+
+    let gate = Arc::new(gate);
 
     // 10. Signer setup. refuse/shadow construct NO signer (no key material in the process). Only the test-mock
     //     mock-live mode derives the public golden test signer; there is no other signer constructor in the

@@ -255,6 +255,14 @@ pub struct Gate {
 
     // Observability counters per RefusalReason
     refusal_counters: [AtomicU64; 32],
+
+    // Session-level limits & counters (P4 / L3)
+    session_orders_count: AtomicU64,
+    session_worst_gas_wei: Mutex<u128>,
+    max_orders_session: AtomicU64, // 0 = unlimited
+    max_worst_gas_wei_session: Mutex<Option<u128>>,
+    signer_limits_max_gas: AtomicU64, // 0 = not configured
+    signer_limits_max_fee: Mutex<Option<u128>>,
 }
 
 impl Gate {
@@ -295,6 +303,12 @@ impl Gate {
             tracker,
             outbound_tx: Mutex::new(None),
             refusal_counters: Default::default(),
+            session_orders_count: AtomicU64::new(0),
+            session_worst_gas_wei: Mutex::new(0),
+            max_orders_session: AtomicU64::new(0),
+            max_worst_gas_wei_session: Mutex::new(None),
+            signer_limits_max_gas: AtomicU64::new(0),
+            signer_limits_max_fee: Mutex::new(None),
         }
     }
 
@@ -310,6 +324,67 @@ impl Gate {
 
     pub fn set_nonce_snapshot(&self, snapshot: Arc<crate::nonce::AtomicNonceSnapshot>) {
         *self.nonce_snapshot.write().unwrap() = Some(snapshot);
+    }
+
+    pub fn with_session_limits(
+        self,
+        max_orders: Option<u64>,
+        max_worst_gas_wei: Option<u128>,
+    ) -> Self {
+        if let Some(m) = max_orders {
+            self.max_orders_session.store(m, Ordering::Release);
+        }
+        {
+            let mut slot = self.max_worst_gas_wei_session.lock().unwrap();
+            *slot = max_worst_gas_wei;
+        }
+        self
+    }
+
+    pub fn with_signer_limits(self, max_gas_limit: u64, max_fee_per_gas: u128) -> Self {
+        self.signer_limits_max_gas.store(max_gas_limit, Ordering::Release);
+        {
+            let mut slot = self.signer_limits_max_fee.lock().unwrap();
+            *slot = Some(max_fee_per_gas);
+        }
+        self
+    }
+
+    pub fn set_session_limits(&self, max_orders: Option<u64>, max_worst_gas_wei: Option<u128>) {
+        if let Some(m) = max_orders {
+            self.max_orders_session.store(m, Ordering::Release);
+        }
+        let mut slot = self.max_worst_gas_wei_session.lock().unwrap();
+        *slot = max_worst_gas_wei;
+    }
+
+    pub fn set_signer_limits(&self, max_gas_limit: u64, max_fee_per_gas: u128) {
+        self.signer_limits_max_gas.store(max_gas_limit, Ordering::Release);
+        let mut slot = self.signer_limits_max_fee.lock().unwrap();
+        *slot = Some(max_fee_per_gas);
+    }
+
+    pub fn session_orders_count(&self) -> u64 {
+        self.session_orders_count.load(Ordering::Acquire)
+    }
+
+    pub fn session_worst_gas_wei(&self) -> u128 {
+        *self.session_worst_gas_wei.lock().unwrap()
+    }
+
+    /// Pre-signing gate check against configured SignerLimits caps.
+    pub fn check_signer_limits(&self, gas_limit: u64, max_fee_per_gas: u128) -> Result<(), RefusalReason> {
+        let max_gas = self.signer_limits_max_gas.load(Ordering::Acquire);
+        if max_gas > 0 && gas_limit > max_gas {
+            return Err(RefusalReason::SignerLimitExceeded);
+        }
+        let max_fee_slot = self.signer_limits_max_fee.lock().unwrap();
+        if let Some(max_fee) = *max_fee_slot {
+            if max_fee_per_gas > max_fee {
+                return Err(RefusalReason::SignerLimitExceeded);
+            }
+        }
+        Ok(())
     }
 
     pub fn set_outbound_sender(&self, tx: Sender<OutboundMessage>) {
@@ -542,6 +617,24 @@ impl Gate {
         // 1. Check Halted Latch (§4 item 8)
         if self.halted.load(Ordering::Acquire) {
             return Err(self.record_refusal(order, RefusalReason::Halted));
+        }
+
+        // Session-level limits check (P4 / L3): cap on orders or cumulative worst gas wei
+        let max_orders = self.max_orders_session.load(Ordering::Acquire);
+        if max_orders > 0 {
+            let cur_orders = self.session_orders_count.load(Ordering::Acquire);
+            if cur_orders >= max_orders {
+                self.halt("SESSION_ORDERS_LIMIT_EXCEEDED");
+                return Err(self.record_refusal(order, RefusalReason::Halted));
+            }
+        }
+        let max_worst_wei = *self.max_worst_gas_wei_session.lock().unwrap();
+        if let Some(cap) = max_worst_wei {
+            let cur_wei = *self.session_worst_gas_wei.lock().unwrap();
+            if cur_wei.saturating_add(order.worst_case_wei) > cap {
+                self.halt("SESSION_WORST_GAS_LIMIT_EXCEEDED");
+                return Err(self.record_refusal(order, RefusalReason::Halted));
+            }
         }
 
         // m5: the aux events writer failed to persist a FUNDS event -> latch halt (fail-closed).
@@ -821,6 +914,13 @@ impl Gate {
         order_sent.journal_seq = journal_seq;
         self.last_commit_monotonic_ns
             .store(self.clock.monotonic_now_ns().max(1), Ordering::Release);
+
+        // Track session counters (L3)
+        self.session_orders_count.fetch_add(1, Ordering::SeqCst);
+        {
+            let mut w = self.session_worst_gas_wei.lock().unwrap();
+            *w = w.saturating_add(worst_case);
+        }
 
         // 3. Set outcome ack pending gate and advance nonce
         self.outcome_ack_pending.store(true, Ordering::Release);
