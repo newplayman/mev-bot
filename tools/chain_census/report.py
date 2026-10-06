@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.chain_census.attribution import ALL_STATUSES, CONFIRMED_STATUSES  # noqa: E402
+from tools.chain_census.attribution import ALL_STATUSES, CONFIRMED_STATUSES, load_txmeta  # noqa: E402
 from tools.chain_census.episodes import (  # noqa: E402
     LIVE_PATH_WINDOW_MISSING, WINDOW_CAUSES, build_episodes, build_topic_index, coverage_gaps, iter_decisions,
     build_block_times, build_episodes_anypos, load_episodes, load_exclude_pools, parse_float)
@@ -738,6 +738,82 @@ def actual_vs_theoretical(eps: List[Dict[str, Any]], attr: Optional[Dict[str, An
             "by_validation": dict(Counter(r["validation"] for r in rows))}
 
 
+
+WATERFALL_ORDER = ["hooked_v4", "three_plus_leg", "coverage_gap", "comparable_matched", "intra_block_neutralised", "unknown"]
+WATERFALL_LABELS = {"hooked_v4": "触及 hooked V4 池", "three_plus_leg": "3 腿及以上环路", "coverage_gap": "有腿池不在 watchlist（覆盖缺口）",
+                    "comparable_matched": "2 腿且匹配到我方块末 episode（可比）",
+                    "intra_block_neutralised": "2 腿，与同池块内抹平记录同块且更晚 tx",
+                    "unknown": "未知（2 腿、未匹配，原因未知）"}
+
+
+def classify_incumbent(x: Dict[str, Any], matched_hashes: set, intra_records: List[Dict[str, Any]]) -> str:
+    """EXCLUSIVE classes, first match wins: hooked V4 -> 3+ legs -> coverage gap -> matched 2-leg -> intra-block -> unknown."""
+    pools = [p.lower() for p in (x.get("pools") or [])]
+    if x.get("touches_hooked"):
+        return "hooked_v4"
+    if (x.get("swap_count") or len(pools)) >= 3 or len(pools) >= 3:
+        return "three_plus_leg"
+    if x.get("all_legs_in_watchlist") is False:
+        return "coverage_gap"
+    if (x.get("tx_hash") or "").lower() in matched_hashes:
+        return "comparable_matched"
+    for r in intra_records:
+        if r["block"] == x.get("block_number") and {r["pool_cheap"], r["pool_expensive"]} & set(pools) \
+                and r.get("open_tx_index") is not None and x.get("transaction_index") is not None \
+                and x["transaction_index"] > r["open_tx_index"]:
+            return "intra_block_neutralised"
+    return "unknown"
+
+
+def gas_usd_of(rec: Optional[Dict[str, Any]], eth_usd: Optional[float]) -> Optional[float]:
+    if not rec or not eth_usd:
+        return None
+    g, p = rec.get("gasUsed"), rec.get("effectiveGasPrice")
+    if not isinstance(g, int) or not isinstance(p, int):
+        return None
+    return g * p / 1e18 * eth_usd
+
+
+def gap_waterfall(attr: Optional[Dict[str, Any]], included: List[Dict[str, Any]], intra_records: List[Dict[str, Any]],
+                  txmeta: Optional[Dict[str, Dict[str, Any]]], eth_usd: Optional[float],
+                  headline_value: float, intra_value: float) -> Dict[str, Any]:
+    """Gap between the receipt-confirmed incumbent gross and our headline (net theoretical, block-end clusters).
+    Only CONFIRMED + CONFIRMED_SINK incumbents; gas = gasUsed*effectiveGasPrice (txmeta) * ETH/USD; each incumbent falls
+    into exactly ONE class (WATERFALL_ORDER).  Shares of the unknown class are NOT estimated."""
+    if not attr or not attr.get("incumbents"):
+        return {"available": False}
+    txmeta = {k.lower(): v for k, v in (txmeta or {}).items()}
+    ids = {e["episode_id"] for e in included}
+    matched = {(a.get("incumbent_tx_hash") or "").lower() for a in attr.get("episodes", [])
+               if a.get("taken_by_incumbent") and a.get("episode_id") in ids}
+    conf = [x for x in attr["incumbents"] if (x.get("validation") or {}).get("status") in CONFIRMED_STATUSES]
+    rows = {c: {"class": c, "label": WATERFALL_LABELS[c], "count": 0, "gross_usd": 0.0, "gross_null": 0, "gas_usd": 0.0,
+                "gas_unknown": 0, "net_usd": 0.0, "net_n": 0} for c in WATERFALL_ORDER}
+    for x in conf:
+        c = classify_incumbent(x, matched, intra_records)
+        r = rows[c]
+        g = x.get("gross_profit_usd")
+        gas = gas_usd_of(txmeta.get((x.get("tx_hash") or "").lower()), eth_usd)
+        r["count"] += 1
+        if g is None:
+            r["gross_null"] += 1
+        else:
+            r["gross_usd"] += g
+        if gas is None:
+            r["gas_unknown"] += 1
+        else:
+            r["gas_usd"] += gas
+        if g is not None and gas is not None:
+            r["net_usd"] += g - gas
+            r["net_n"] += 1
+    tot = {k: sum(r[k] for r in rows.values()) for k in ("count", "gross_usd", "gross_null", "gas_usd", "gas_unknown", "net_usd", "net_n")}
+    return {"available": True, "order": WATERFALL_ORDER,
+            "classes": [rows[c] for c in WATERFALL_ORDER], "total": tot, "eth_usd": eth_usd,
+            "our_headline_net_theoretical_usd": headline_value, "our_intra_block_value_usd": intra_value,
+            "note": "类别互斥，按 order 顺序取第一个命中；gas 缺失的笔数计入 gas_unknown，净额仅对毛利与 gas 都已知的笔累加；未知类不估算份额；"
+                    "incumbent 毛利=回执确认净流入折 USD，头条为引擎净理论值（已扣 gas/税）。"}
+
+
 CAVEATS = [
     "引擎在 fee untrusted/unresolved 时 try_signal 返回 None：这类机会在 decisions 中不可见（不在 episode 内，也不在漏斗内）。",
     "决策粒度为区块：块内被对手吃掉的机会（lag=0）不可见；episode 要到下一次触及该池才会被判关闭。",
@@ -765,7 +841,8 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
                  whitelist: Optional[set] = None, registry_path: Optional[Path] = None,
                  watchlist: Optional[Dict[str, Any]] = None, live_min_pool_usd_volume: float = 1000.0,
                  pool_verdicts: Optional[Dict[str, str]] = None, shards_dir: Optional[Path] = None,
-                 exclude_pools: Optional[Dict[str, str]] = None, bucket_seconds: float = 3600.0) -> Dict[str, Any]:
+                 exclude_pools: Optional[Dict[str, str]] = None, bucket_seconds: float = 3600.0,
+                 txmeta: Optional[Dict[str, Dict[str, Any]]] = None, eth_usd: Optional[float] = None) -> Dict[str, Any]:
     attr_flags = list(((attr or {}).get("summary") or {}).get("flags") or [])
     eps, cov, flags, shard_ranges, gaps = load_episodes(decisions, shards_dir, warn=warn)
     if "ATTRIBUTION_LOW_COVERAGE" in attr_flags:
@@ -818,6 +895,8 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
     avt = actual_vs_theoretical(included, attr)
     cluster_attr = cluster_attribution(clusters, attr)
     cluster_avt = cluster_actual_vs_theoretical(clusters, attr)
+    waterfall = gap_waterfall(attr, included, cov["intra_block"], txmeta, eth_usd, cluster_sec["value_sum"],
+                              intra_sec["post_dedup"]["value_sum_usd"])
     if cov["logindex_inversions"] > 0:
         flags.append("LOGINDEX_NOT_MONOTONIC")
     if attr_sec.get("episode_id_mismatch"):
@@ -863,6 +942,7 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
                             "logindex_inversions": cov["logindex_inversions"]},
         "incumbent_actual_vs_theoretical": avt,
         "cluster_actual_vs_theoretical": cluster_avt,
+        "gap_waterfall": waterfall,
         "intra_block_only": intra_sec,
         "any_positive_in_block": {"label": "SECONDARY DIAGNOSTIC: 块内任一日志为正即算开启（高估可捕获机会与持续时间）",
                                   "metrics": episode_metrics(anypos_ok)},
@@ -938,6 +1018,10 @@ def render_md(r: Dict[str, Any]) -> str:
          f"- 按时间桶: {('%s 个桶(%ss，来源 %s)，中位桶 %s，最差桶 %s' % (r['time_series']['n_buckets'], r['time_series']['bucket_seconds'], r['time_series']['time_source'], r['time_series']['median_bucket'], r['time_series']['worst_bucket'])) if r['time_series'].get('available') else '无时间戳来源'}",
          f"- 对手实际毛利 vs 我方理论峰值（回执 CONFIRMED）: {r['incumbent_actual_vs_theoretical'].get('confirmed_only') if r['incumbent_actual_vs_theoretical'].get('available') else 'n/a'}；"
          f"含未校验: {r['incumbent_actual_vs_theoretical'].get('all_matched_unvalidated') if r['incumbent_actual_vs_theoretical'].get('available') else 'n/a'}",
+         f"- 差距瀑布（类别互斥，顺序 {' > '.join(WATERFALL_ORDER)}）: " + (
+             "; ".join(f"{c['label']}: {c['count']} 笔 毛利 {c['gross_usd']:.6g} gas {c['gas_usd']:.6g} 净 {c['net_usd']:.6g}"
+                       for c in r["gap_waterfall"]["classes"]) + f"；合计 {r['gap_waterfall']['total']}；我方头条净理论 {r['gap_waterfall']['our_headline_net_theoretical_usd']:.6g}，块内抹平 {r['gap_waterfall']['our_intra_block_value_usd']:.6g}"
+             if r["gap_waterfall"].get("available") else "n/a"),
          f"- 簇级 对手实际毛利(CONFIRMED) vs 簇价值: {({k: v for k, v in r['cluster_actual_vs_theoretical'].items() if k != 'rows'}) if r['cluster_actual_vs_theoretical'].get('available') else 'n/a'}",
          "", "## pair 级（非独立，次要）", o["conclusion"],
          f"- [次要诊断 any_positive_in_block] {r['any_positive_in_block']['metrics']['conclusion']}",
@@ -1008,6 +1092,7 @@ def parse_args(argv=None):
     p.add_argument("--pool-whitelist", type=Path, default=None, help="live pool whitelist JSON (list, or dict with lists/keys)")
     p.add_argument("--exclude-pools", type=Path, default=None, help="known-bad pools JSON (list or {pools, reasons})")
     p.add_argument("--prior-gate-pools", type=Path, action="append", default=[], help="earlier gate_pools.jsonl.gz (repeatable)")
+    p.add_argument("--eth-usd", type=float, default=None, help="ETH/USD for the incumbent gas cost in the gap waterfall")
     p.add_argument("--bucket-seconds", type=float, default=3600.0, help="time-series bucket (default hourly)")
     p.add_argument("--gate-pools", type=Path, default=None, help="gate_pools.jsonl.gz (default: next to --gate-result)")
     p.add_argument("--shards-dir", type=Path, default=None, help="window log shards (join to topic0, coverage check)")
@@ -1031,7 +1116,8 @@ def main(argv=None) -> int:
                        whitelist=load_whitelist(a.pool_whitelist), registry_path=a.registry,
                        watchlist=load_watchlist_volumes(a.watchlist), live_min_pool_usd_volume=a.live_min_pool_usd_volume,
                        pool_verdicts=load_pool_verdicts(gp), shards_dir=a.shards_dir,
-                       exclude_pools=load_exclude_pools(a.exclude_pools, a.prior_gate_pools), bucket_seconds=a.bucket_seconds)
+                       exclude_pools=load_exclude_pools(a.exclude_pools, a.prior_gate_pools), bucket_seconds=a.bucket_seconds,
+                       txmeta=(load_txmeta(a.txmeta) if a.txmeta else None), eth_usd=a.eth_usd)
     rep["inputs_sha256"] = {str(p): sha256_file(p) for p in
                             (a.decisions, a.gate_result, gp, a.attribution, a.txmeta, a.final_state, a.engine_metrics, a.pool_whitelist, a.registry, a.watchlist, a.exclude_pools, *a.prior_gate_pools) if p}
     a.out_json.parent.mkdir(parents=True, exist_ok=True)

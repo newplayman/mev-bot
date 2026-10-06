@@ -1010,3 +1010,36 @@ def test_cli_sink_min_repeats_default_three_downgrades_a_lone_sink(tmp_path):
     assert r["episodes"][0]["incumbent_validation"] == "UNCONFIRMED"
     assert r["summary"]["sink_entity_evidence"]["downgraded_no_entity_evidence"] == 1
     assert r["summary"]["sink_entity_evidence"]["per_sink"]["0x" + "5c" * 20]["txs"] == 1
+
+
+def test_attribution_cli_dumps_waterfall_flags_per_incumbent(tmp_path):
+    shards = tmp_path / "s"
+    shards.mkdir()
+    with _gz.open(shards / "logs_100_199.jsonl.gz", "wt") as f:
+        for l in cycle_logs(tx="0xarb", block=105, tx_idx=2):
+            f.write(_json.dumps(l) + "\n")
+    wl = tmp_path / "wl.json"
+    HK = "0x" + "9a" * 20
+    wl.write_text(_json.dumps({"pools": {PA: {"token0": X, "token1": Y, "hooks": HK}, PB: {"token0": X, "token1": Y}}}))
+    reg = tmp_path / "reg.json"
+    reg.write_text(_json.dumps({"pools": {PC: {"token0": Y, "token1": Z}}}))        # a registry pool is NOT a watchlist pool
+    epf = tmp_path / "ep.json"
+    epf.write_text(_json.dumps({"episodes": [], "window_end_block": 110, "flags": []}))
+    out = tmp_path / "o.json"
+    A.main(["--episodes", str(epf), "--shards-dir", str(shards), "--watchlist", str(wl), "--registry", str(reg), "--out", str(out)])
+    i = _json.loads(out.read_text())["incumbents"][0]
+    assert i["touches_hooked"] is True and i["all_legs_in_watchlist"] is True
+    logs2 = [v2_swap("0xarb2", 1, PA, 1_000_000, 0, 0, 500, block=109, tx_idx=1), v2_swap("0xarb2", 2, PC, 500, 0, 0, 900, block=109, tx_idx=1)]
+    with _gz.open(shards / "logs_100_199.jsonl.gz", "wt") as f:
+        for l in logs2:
+            f.write(_json.dumps(l) + "\n")
+    # PC: Y->Z not a cycle; use a PB/PC style 2-leg cycle through a registry-only pool instead
+    meta = {PA: {"token0": X, "token1": Y}, PC: {"token0": X, "token1": Y}}
+    wl.write_text(_json.dumps({"pools": {PA: meta[PA]}}))
+    reg.write_text(_json.dumps({"pools": {PC: meta[PC]}}))
+    with _gz.open(shards / "logs_100_199.jsonl.gz", "wt") as f:
+        for l in [v2_swap("0xarb3", 1, PA, 1_000_000, 0, 0, 500, block=109, tx_idx=1), v3_swap("0xarb3", 2, PC, -1_500_000, 500, block=109, tx_idx=1)]:
+            f.write(_json.dumps(l) + "\n")
+    A.main(["--episodes", str(epf), "--shards-dir", str(shards), "--watchlist", str(wl), "--registry", str(reg), "--out", str(out)])
+    j = _json.loads(out.read_text())["incumbents"][0]
+    assert j["all_legs_in_watchlist"] is False and j["touches_hooked"] is False

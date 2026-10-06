@@ -1348,3 +1348,97 @@ def test_magnitude_mismatch_never_in_headline_gross_or_hooked_confirmed():
     e = [{"episode_id": "e0", "peak_net_usd": 1.0}, {"episode_id": "e1", "peak_net_usd": 1.0}]
     v = R.actual_vs_theoretical(e, {"episodes": [mk_(0, "CONFIRMED", 2.0), mk_(1, "MAGNITUDE_MISMATCH", 50.0)]})
     assert v["confirmed_only"]["actual_sum"] == 2.0 and v["by_validation"] == {"CONFIRMED": 1, "MAGNITUDE_MISMATCH": 1}
+
+
+# ---------------- r3l: gap waterfall ----------------
+HK1, P_A, P_B, P_C, P_D = ("0x" + c * 20 for c in ("a1", "b1", "c1", "d1", "e1"))
+
+
+def winc(tx, pools=(P_A, P_B), blk=500, idx=5, gross=10.0, status="CONFIRMED", hooked=False, in_wl=True, swaps=None):
+    return {"tx_hash": tx, "pools": list(pools), "swap_count": swaps or len(pools), "block_number": blk, "transaction_index": idx,
+            "gross_profit_usd": gross, "validation": {"status": status}, "touches_hooked": hooked, "all_legs_in_watchlist": in_wl}
+
+
+def wf(incs, eps=(), episodes_attr=(), intra=(), txmeta=None, eth=2000.0, hv=7.0, iv=3.0):
+    attr = {"incumbents": list(incs), "episodes": list(episodes_attr)}
+    return R.gap_waterfall(attr, list(eps), list(intra), txmeta, eth, hv, iv)
+
+
+def cls_of(w):
+    return {c["class"]: c for c in w["classes"]}
+
+
+def test_waterfall_each_class_and_exclusive_precedence():
+    ep_ = {"episode_id": "e1"}
+    intra = [{"block": 500, "pool_cheap": P_C, "pool_expensive": P_D, "open_tx_index": 2, "peak_net_usd": 1.0}]
+    incs = [
+        winc("0xh", hooked=True),                                              # 1 hooked
+        winc("0xh3", pools=(P_A, P_B, P_C), hooked=True),                      # hooked AND 3-leg -> hooked (order)
+        winc("0x3leg", pools=(P_A, P_B, P_C)),                                 # 2 3-leg
+        winc("0x3gap", pools=(P_A, P_B, P_C), in_wl=False),                    # 3-leg AND gap -> 3-leg
+        winc("0xgap", in_wl=False),                                            # 3 coverage gap
+        winc("0xgapm", in_wl=False),                                           # gap AND matched -> gap
+        winc("0xm"),                                                           # 4 matched 2-leg
+        winc("0xi", pools=(P_C, P_A), idx=9),                                  # 5 intra: same block, shares P_C, later tx than open_tx 2
+        winc("0xi_early", pools=(P_C, P_A), idx=1),                            # earlier tx than the intra opener -> unknown
+        winc("0xi_blk", pools=(P_C, P_A), idx=9, blk=501),                     # other block -> unknown
+        winc("0xi_pool", pools=(P_A, P_B), idx=9),                             # no shared pool -> unknown
+        winc("0xu"),                                                           # 6 unknown
+        winc("0xamb", status="AMBIGUOUS", hooked=True),                        # not confirmed -> not in the waterfall at all
+    ]
+    w = wf(incs, [ep_], [{"episode_id": "e1", "taken_by_incumbent": True, "incumbent_tx_hash": "0xM"},
+                         {"episode_id": "other", "taken_by_incumbent": True, "incumbent_tx_hash": "0xgapm"}], intra)
+    c = cls_of(w)
+    assert [x["class"] for x in w["classes"]] == R.WATERFALL_ORDER
+    assert c["hooked_v4"]["count"] == 2 and c["three_plus_leg"]["count"] == 2 and c["coverage_gap"]["count"] == 2
+    assert c["comparable_matched"]["count"] == 1 and c["intra_block_neutralised"]["count"] == 1 and c["unknown"]["count"] == 4
+    assert w["total"]["count"] == 12 and sum(x["count"] for x in w["classes"]) == 12                  # exclusive: every incumbent once
+    assert w["total"]["gross_usd"] == 120.0 and w["our_headline_net_theoretical_usd"] == 7.0 and w["our_intra_block_value_usd"] == 3.0
+
+
+def test_waterfall_matched_requires_an_included_episode_and_intra_requires_later_tx():
+    incs = [winc("0xm")]
+    att = [{"episode_id": "e_excluded", "taken_by_incumbent": True, "incumbent_tx_hash": "0xm"}]
+    assert cls_of(wf(incs, [{"episode_id": "e1"}], att))["unknown"]["count"] == 1                        # matched to an episode we excluded
+    assert cls_of(wf(incs, [{"episode_id": "e_excluded"}], att))["comparable_matched"]["count"] == 1
+    intra = [{"block": 500, "pool_cheap": P_A, "pool_expensive": P_D, "open_tx_index": 5}]
+    assert cls_of(wf([winc("0xs", idx=5)], intra=intra))["unknown"]["count"] == 1                        # same tx index: not LATER
+    assert cls_of(wf([winc("0xs", idx=6)], intra=intra))["intra_block_neutralised"]["count"] == 1
+    assert cls_of(wf([winc("0xs", idx=6)], intra=[dict(intra[0], open_tx_index=None)]))["unknown"]["count"] == 1
+
+
+def test_waterfall_gas_net_and_unknowns_hand_computed():
+    # gas = gasUsed * effectiveGasPrice / 1e18 * eth_usd:  500_000 * 2e9 / 1e18 * 2000 = 2.0 USD
+    tm = {"0xa": {"gasUsed": 500_000, "effectiveGasPrice": 2 * 10 ** 9}, "0xb": {"gasUsed": 250_000, "effectiveGasPrice": 4 * 10 ** 9}}
+    incs = [winc("0xA", gross=10.0), winc("0xb", gross=5.0), winc("0xc", gross=8.0), winc("0xd", gross=None)]     # c: no txmeta, d: null gross
+    u = cls_of(wf(incs, txmeta=tm))["unknown"]
+    assert (u["count"], u["gross_usd"], u["gross_null"]) == (4, 23.0, 1)
+    assert u["gas_usd"] == 2.0 + 2.0 and u["gas_unknown"] == 2                                              # 0xb: 250k*4e9/1e18*2000 = 2.0
+    assert u["net_usd"] == (10.0 - 2.0) + (5.0 - 2.0) and u["net_n"] == 2                                  # only gross+gas known txs
+    assert R.gas_usd_of({"gasUsed": 21_000, "effectiveGasPrice": 10 ** 9}, 3000.0) == 21_000 * 10 ** 9 / 1e18 * 3000.0
+    assert R.gas_usd_of({"gasUsed": 21_000}, 3000.0) is None and R.gas_usd_of({"gasUsed": 1, "effectiveGasPrice": 1}, None) is None
+    assert cls_of(wf(incs, txmeta=tm, eth=None))["unknown"]["gas_unknown"] == 4                              # no ETH price: no gas at all
+
+
+def test_waterfall_only_confirmed_statuses_and_unavailable_without_incumbents():
+    incs = [winc("0x1", status="CONFIRMED"), winc("0x2", status="CONFIRMED_SINK"), winc("0x3", status="UNCONFIRMED"),
+            winc("0x4", status="UNWRAPPED_NATIVE"), winc("0x5", status="MAGNITUDE_MISMATCH"), winc("0x6", status="UNKNOWN_NATIVE")]
+    assert wf(incs)["total"]["count"] == 2
+    assert R.gap_waterfall(None, [], [], None, None, 0, 0) == {"available": False}
+    assert R.gap_waterfall({"incumbents": []}, [], [], None, None, 0, 0) == {"available": False}
+    assert "未知份额" in wf(incs)["note"] or "未知类不估算份额" in wf(incs)["note"]
+
+
+def test_waterfall_in_build_report_and_markdown(tmp_path):
+    d, sh = f1_scenario(tmp_path)
+    eid = f"{C}|{E_}|10"
+    inc_ = winc("0xtx1", pools=(C, E_), blk=11, idx=0, gross=9.0)
+    attr = {"summary": {}, "episodes": [{"episode_id": eid, "taken_by_incumbent": True, "incumbent_tx_hash": "0xtx1"}], "incumbents": [inc_]}
+    rep = R.build_report(d, {"status": "OK"}, attr, V2ALL, pool_verdicts={C: "VERIFIED", E_: "VERIFIED"}, shards_dir=sh,
+                         txmeta={"0xtx1": {"gasUsed": 100_000, "effectiveGasPrice": 10 ** 9}}, eth_usd=3000.0)
+    w = rep["gap_waterfall"]
+    assert w["available"] and cls_of(w)["comparable_matched"]["count"] == 1
+    assert cls_of(w)["comparable_matched"]["gas_usd"] == 100_000 * 10 ** 9 / 1e18 * 3000.0
+    assert w["our_headline_net_theoretical_usd"] == rep["clusters"]["value_sum"] and "差距瀑布" in R.render_md(rep)
+    a = R.parse_args(["--decisions", "d", "--out-json", "j", "--out-md", "m", "--eth-usd", "3100", "--txmeta", "t"])
+    assert a.eth_usd == 3100.0
