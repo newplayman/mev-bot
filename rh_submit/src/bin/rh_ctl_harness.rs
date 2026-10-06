@@ -1149,10 +1149,14 @@ fn main() {
     let gate_aux = gate.clone();
     let running_aux = running.clone();
 
+    // Only the test-mock aux outcome worker performs the post-receipt nonce verification.
+    #[cfg(feature = "test-mock")]
     let aux_rpc_client: Option<Arc<dyn rh_submit::reconcile::ReadRpcClient>> = read_rpc_url
         .as_ref()
         .map(|url| Arc::new(rh_submit::reconcile::HttpReadRpcClient::new(url)) as Arc<dyn rh_submit::reconcile::ReadRpcClient>);
+    #[cfg(feature = "test-mock")]
     let signer_address_aux = signer_address.clone();
+    #[cfg(feature = "test-mock")]
     let clock_aux = clock.clone();
 
     #[cfg(feature = "test-mock")]
