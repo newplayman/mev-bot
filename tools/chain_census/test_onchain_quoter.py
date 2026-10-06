@@ -18,6 +18,16 @@ import pytest
 from Crypto.Hash import keccak
 
 from tools.chain_census import onchain_quoter as O
+
+
+def test_sidecar_rpc_allowlist_excludes_block_receipts():
+    assert O.ALLOWED_METHODS == frozenset({"eth_call", "eth_blockNumber", "eth_getBlockByNumber"})
+
+
+def test_sidecar_client_rejects_block_receipts():
+    client=O.MeteredClient(object(),O.TokenBucket(1))
+    with pytest.raises(PermissionError,match="eth_getBlockReceipts"):
+        client.call("eth_getBlockReceipts",["latest"])
 from tools.chain_census import report as R
 
 USDG = "0x5fc5360d0400a0fd4f2af552add042d716f1d168"

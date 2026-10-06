@@ -252,14 +252,22 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
                 if isinstance(rec,dict) and rec.get("addr"): actors.add(str(rec["addr"]).lower())
             transfers=[]
             for transfer in m.get("transfers") or []:
-                if isinstance(transfer,dict): transfers.append(transfer)
+                if isinstance(transfer,dict):
+                    transfer = dict(transfer)
+                    if str(transfer.get("address") or "").lower() == "native_eth":
+                        transfer["address"] = attr.NATIVE_ETH
+                    transfers.append(transfer)
+            has_weth_native_transfer = any(
+                isinstance(transfer, dict) and transfer.get("source_event") in ("WETH_DEPOSIT", "WETH_WITHDRAWAL")
+                for transfer in (m.get("transfers") or [])
+            )
             for l in ls:
                 ts=l.get("topics") or []
                 if len(ts)==3 and str(ts[0]).lower()==TRANSFER and not m.get("transfers"):
                     try: amount=int(l.get("data") or "0x0",16)
                     except ValueError: continue
                     transfers.append({"address":str(l.get("address") or "").lower(),"from":"0x"+str(ts[1])[-40:].lower(),"to":"0x"+str(ts[2])[-40:].lower(),"value":amount})
-                elif len(ts)>=2 and str(ts[0]).lower() in (WETH_DEPOSIT,WETH_WITHDRAW):
+                elif len(ts)>=2 and str(ts[0]).lower() in (WETH_DEPOSIT,WETH_WITHDRAW) and not has_weth_native_transfer:
                     if str(ts[0]).lower()==WETH_DEPOSIT and attr.parse_int_value(m.get("value"))>0:
                         continue  # tx.value already accounts for the wrapped native outflow.
                     try: amount=int(l.get("data") or "0x0",16)

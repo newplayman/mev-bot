@@ -915,7 +915,10 @@ def collect_block_receipts(rpc: Any, start: int, end: int, out: Path, manifest_p
             if not isinstance(result, list): raise ValueError("eth_getBlockReceipts result must be a list")
             manifest["actual_calls"] += 1
         except Exception as exc:
-            if "method not found" not in str(exc).lower() and "not supported" not in str(exc).lower(): raise
+            error_text = str(exc).lower()
+            if not ("method not found" in error_text or "not supported" in error_text
+                    or "does not exist" in error_text or "is not available" in error_text
+                    or "-32601" in error_text): raise
             block = rpc.call("eth_getBlockByNumber", [tag, False]).get("result")
             if not block: raise ValueError(f"block not found: {block_number}")
             call_cap = getattr(rpc, "max_calls", None)
@@ -1160,7 +1163,12 @@ def main(argv=None):
         if args.dry_run: return 0
         from tools.chain_census.onchain_quoter import BucketLimiter, MeteredClient, Pacer, TokenBucket
         bucket = TokenBucket(args.max_rps)
-        limiter = BucketLimiter(bucket)
+        class CombinedP5Limiter:
+            def __init__(self, local: Any, shared: Any): self.local, self.shared = local, shared
+            def wait(self) -> None:
+                self.local.wait()
+                self.shared.wait()
+        limiter = CombinedP5Limiter(BucketLimiter(bucket), SharedP5RateLimiter(args.max_rps))
         stats = RpcStats()
         client = HttpRpcClient(args.rpc, limiter, stats=stats)
         health_client = HttpRpcClient(args.health_url or args.rpc, limiter, stats=stats)

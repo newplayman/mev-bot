@@ -143,6 +143,19 @@ def test_v3_same_transaction_liquidity_is_not_jit(tmp_path):
     assert diff["category"]!="JIT"
 
 
+def test_jit_requires_add_before_third_party_swap(tmp_path):
+    pool="0x"+"5"*40; owner="0x"+"1"*40; mint_tx="0x"+"c"*64
+    swap_tx="0x"+"d"*64; burn_tx="0x"+"b"*64
+    mint=_v3_mint(pool,mint_tx,owner,owner,2)
+    swap=_swap_for(swap_tx,pool,1)
+    burn=_v3_burn(pool,burn_tx,owner,3)
+    metas=[{"hash":mint_tx,"from":owner,"blockNumber":10,"transactionIndex":1,"logs":[mint]},
+           {"hash":swap_tx,"from":"0x"+"8"*40,"blockNumber":10,"transactionIndex":0,"logs":[swap]},
+           _profitable_meta(burn_tx,owner,[burn],ti=2)]
+    row=_run_rows(tmp_path,metas,{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}})[-1]
+    assert row["category"]!="JIT"
+
+
 def test_multiple_transfer_logs_sum_for_receipt_net(tmp_path):
     tok="0x"+"2"*40; wallet="0x"+"1"*40
     row=_classify_one(tmp_path,[_transfer(tok,wallet,2_000_000,1),_transfer(tok,wallet,3_000_000,2)])
@@ -590,6 +603,37 @@ def test_weth_deposit_and_withdrawal_native_flow_signs(tmp_path):
     assert row["category"]=="UNKNOWN" and row["net_usd"]==2
 
 
+def test_real_native_receipt_uses_single_native_accounting_key(tmp_path):
+    """Golden transaction from p3_seg1/native40_full.jsonl.gz (nonzero tx.value)."""
+    import gzip
+    source=Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/census/p3_seg1/raw/native40_full.jsonl.gz")
+    with gzip.open(source,"rt") as stream:
+        golden=next(json.loads(line) for line in stream
+                    if int((json.loads(line).get("tx") or {}).get("value","0x0"),16)>0)
+    tx,receipt=golden["tx"],golden["receipt"]
+    from tools.chain_census.collect import build_txmeta_record
+    meta=build_txmeta_record(golden["hash"],tx,receipt)
+    meta["logs"]=receipt.get("logs",[])
+    row=_run_rows_full(tmp_path,[meta],decimals={attr.NATIVE_ETH:18},prices={attr.NATIVE_ETH:2000},eth_usd=2000)[0]
+    assert "native_eth" not in row.get("token_net_usd",{})
+    # The native transfer nets to zero across the transaction actors; only receipt gas remains.
+    gas_usd=int(receipt["gasUsed"],16)*int(receipt["effectiveGasPrice"],16)/1e18*2000
+    assert row.get("token_net_usd",{}).get(attr.NATIVE_ETH)==pytest.approx(-gas_usd)
+
+
+def test_receipt_weth_withdrawal_is_counted_once_across_transfers_and_logs(tmp_path):
+    from tools.chain_census.collect import build_txmeta_record
+    from tools.chain_census.profit_census import WETH_WITHDRAW
+    wallet="0x"+"1"*40; tx="0x"+"a"*64; amount=2*10**18
+    event={"address":"0x"+"2"*40,"topics":[WETH_WITHDRAW,_topic_addr(wallet)],"data":hex(amount),
+           "transactionHash":tx,"blockNumber":"0x1","logIndex":"0x1"}
+    receipt={"gasUsed":"0x0","effectiveGasPrice":"0x0","blockNumber":"0x1","transactionIndex":"0x0","logs":[event]}
+    meta=build_txmeta_record(tx,{"from":wallet,"to":"0x"+"3"*40,"value":"0x0"},receipt)
+    meta["logs"]=receipt["logs"]
+    row=_run_rows_full(tmp_path,[meta],decimals={attr.NATIVE_ETH:18},prices={attr.NATIVE_ETH:1})[0]
+    assert row["net_usd"]==2 and row["evidence"]["token_net_usd"]=={attr.NATIVE_ETH:2.0}, row
+
+
 def test_shared_p5_rpc_bucket_rejects_over_limit(tmp_path,monkeypatch):
     from tools.chain_census.collect import SharedP5RateLimiter
     from tools.chain_census import collect, topic_census
@@ -597,8 +641,7 @@ def test_shared_p5_rpc_bucket_rejects_over_limit(tmp_path,monkeypatch):
     with pytest.raises(ValueError,match="max-rps"):
         SharedP5RateLimiter(26,state_file=tmp_path/"bucket")
     with pytest.raises(ValueError,match="max-rps"):
-        topic_census.main(["--rpc","http://offline","--from-block","1","--to-block","2",
-                           "--out",str(tmp_path/"topic.json"),"--max-rps","26"])
+        topic_census.ReadOnlyRpc("rpc://offline",26)
     with pytest.raises(ValueError,match="max-rps"):
         __import__("tools.chain_census.profit_census",fromlist=["main"]).main(
             ["trace-sample","--rpc","http://offline","--tx-list",str(tmp_path/"absent"),
@@ -606,6 +649,12 @@ def test_shared_p5_rpc_bucket_rejects_over_limit(tmp_path,monkeypatch):
     with pytest.raises(ValueError,match="max-rps"):
         collect.main(["txmeta","--rpc","http://offline","--shards-dir",str(tmp_path),
                 "--out",str(tmp_path/"txmeta.jsonl.gz"),"--max-rps","26"])
+
+
+def test_event_rpc_max_rps_is_capped_at_five():
+    from tools.chain_census.topic_census import ReadOnlyRpc
+    with pytest.raises(ValueError,match="max-rps"):
+        ReadOnlyRpc("rpc://offline",6)
 
 
 def test_readonly_rpc_health_gate_and_shared_limiter(monkeypatch):
