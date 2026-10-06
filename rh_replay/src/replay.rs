@@ -529,6 +529,17 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
 
     let mut stats = CompareStats::default();
 
+    let mut dump_orders_writer = if let Some(path) = &config.dump_orders {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let f = std::fs::File::create(path)
+            .map_err(|e| format!("Failed to create dump_orders file {}: {}", path.display(), e))?;
+        Some(std::io::BufWriter::new(f))
+    } else {
+        None
+    };
+
     // 1. Run Eager Bootstrap if Tape RPC is provided
     if let Some(tr) = &mut tape_rpc {
         let pinned_block = 81060223u64;
@@ -1249,6 +1260,21 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                     serialize_estimate_result(Some(&res), Some(&shadow_order));
                                 let order_val = shadow_order.to_json_value();
 
+                                if let Some(w) = &mut dump_orders_writer {
+                                    use std::io::Write;
+                                    let line_obj = serde_json::json!({
+                                        "i": orc.i,
+                                        "block": blk,
+                                        "log_index": idx,
+                                        "pool_cheap": sig.pool_cheap.to_hex(),
+                                        "pool_expensive": sig.pool_expensive.to_hex(),
+                                        "gate_outcome": "order",
+                                        "estimate": &est_val,
+                                        "order": &order_val,
+                                    });
+                                    let _ = writeln!(w, "{}", serde_json::to_string(&line_obj).unwrap());
+                                }
+
                                 rust_signals.push(ReplaySignal {
                                     signal: sig,
                                     gate_outcome: "order".to_string(),
@@ -1321,6 +1347,11 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                 log_idx += 1;
             }
         }
+    }
+
+    if let Some(mut w) = dump_orders_writer {
+        use std::io::Write;
+        let _ = w.flush();
     }
 
     write_reports(&config.out, &stats, &mismatches)?;

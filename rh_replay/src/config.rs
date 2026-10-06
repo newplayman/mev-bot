@@ -63,6 +63,9 @@ pub struct Config {
 
     #[arg(long, default_value_t = 16, help = "Bootstrap concurrency")]
     pub bootstrap_concurrency: usize,
+
+    #[arg(long, help = "Path to dump emitted orders and estimates (.jsonl)")]
+    pub dump_orders: Option<PathBuf>,
 }
 
 impl Default for Config {
@@ -87,6 +90,7 @@ impl Default for Config {
             max_quote_lag_blocks: 2,
             market_refs_interval: 60.0,
             bootstrap_concurrency: 16,
+            dump_orders: None,
         }
     }
 }
