@@ -130,22 +130,26 @@ def gate_result(v2="VERIFIED", v3="STATE_UNVERIFIED"):
         "v3": {"status": v3, "by_factory": {F: {"status": v3}}}}}
 
 
-def test_gate_exclusion_fail_closed():
-    venues = {"a": ("v2", F), "b": ("v2", F), "c": ("v3", F)}
-    ep_ok = {"pool_cheap": "a", "pool_expensive": "b"}
-    ep_bad = {"pool_cheap": "a", "pool_expensive": "c"}
-    g = gate_result()
-    assert R.gate_excludes(ep_ok, g, venues) is False
-    assert R.gate_excludes(ep_bad, g, venues) is True
-    assert R.gate_excludes(ep_ok, None, venues) is True                                     # no gate result
-    assert R.gate_excludes(ep_ok, {"status": "GATE_NOT_RUN", "venues": {}}, venues) is True
-    # unknown venue for a pool: excluded while any group is unverified, included only if all verified
-    assert R.gate_excludes({"pool_cheap": "a", "pool_expensive": "zz"}, g, venues) is True
-    assert R.gate_excludes({"pool_cheap": "a", "pool_expensive": "zz"}, gate_result(v3="VERIFIED"), venues) is False
-    # venue verified but factory group unverified
-    g2 = gate_result()
-    g2["venues"]["v2"]["by_factory"][F]["status"] = "STATE_UNVERIFIED"
-    assert R.gate_excludes(ep_ok, g2, venues) is True
+def write_verdicts(dirpath, verdicts):
+    with gzip.open(dirpath / "gate_pools.jsonl.gz", "wt") as f:
+        for k, v in verdicts.items():
+            f.write(json.dumps({"pool": k, "verdict": v}) + "\n")
+
+
+def test_gate_exclusion_per_episode_fail_closed():
+    ok = {"status": "OK"}
+    ep = {"pool_cheap": "a", "pool_expensive": "b"}
+    vd = {"a": "VERIFIED", "b": "VERIFIED", "c": "TICK_NET_MISMATCH", "d": "NO_ENGINE_STATE"}
+    r = R.gate_exclusion_reason
+    assert r(ep, ok, vd) is None
+    assert r({"pool_cheap": "a", "pool_expensive": "c"}, ok, vd) == "TICK_NET_MISMATCH"       # one bad leg excludes the episode
+    assert r({"pool_cheap": "d", "pool_expensive": "a"}, ok, vd) == "NO_ENGINE_STATE"
+    assert r({"pool_cheap": "a", "pool_expensive": "zz"}, ok, vd) == "NOT_IN_GATE"           # missing from the gate
+    assert r(ep, None, vd) == "GATE_NOT_RUN" and r(ep, {"status": "GATE_NOT_RUN"}, vd) == "GATE_NOT_RUN"
+    assert r(ep, {"status": "REFUSED"}, vd) == "GATE_NOT_RUN"
+    assert r(ep, ok, None) == "NO_POOL_VERDICTS"
+    # venue-level health must not matter: a 100%-rate venue does not rescue an unverified pool
+    assert r({"pool_cheap": "a", "pool_expensive": "c"}, {"status": "OK", "venues": {"v2": {"status": "VERIFIED"}}}, vd) == "TICK_NET_MISMATCH"
 
 
 def test_attribution_section_hand_computed():
@@ -180,6 +184,7 @@ def test_end_to_end_report_coverage_and_hashes(tmp_path):
         json.dump({"last_applied_block": 13, "pools": {C: {"venue": "v2", "factory": F}, E_: {"venue": "v2", "factory": F}}}, f)
     g = tmp_path / "g.json"
     g.write_text(json.dumps(gate_result()))
+    write_verdicts(tmp_path, {C: "VERIFIED", E_: "VERIFIED"})
     oj, om = tmp_path / "r.json", tmp_path / "r.md"
     assert R.main(["--decisions", str(d), "--gate-result", str(g), "--final-state", str(fs),
                    "--out-json", str(oj), "--out-md", str(om)]) == 0
@@ -449,6 +454,7 @@ def test_cli_whitelist_registry_flags_and_report_counts(tmp_path):
         json.dump({"last_applied_block": 10, "pools": {C: {"venue": "v2", "factory": F}, E_: {"venue": "v2", "factory": F}}}, f)
     g = tmp_path / "g.json"
     g.write_text(json.dumps(gate_result()))
+    write_verdicts(tmp_path, {C: "VERIFIED", E_: "VERIFIED"})
     oj, om = tmp_path / "r.json", tmp_path / "r.md"
     assert R.main(["--decisions", str(d), "--pool-whitelist", str(wl), "--gate-result", str(g), "--final-state", str(fs),
                    "--out-json", str(oj), "--out-md", str(om)]) == 0
@@ -542,7 +548,7 @@ def test_beyond_sample_not_counted_as_verified_in_overall(tmp_path):
             "venues": {"v3": {"status": "VERIFIED", "by_factory": {"f": {"status": "VERIFIED"}}},
                        "v4": {"status": "VERIFIED", "by_factory": {"p": {"status": "VERIFIED"}}},
                        "v2": {"status": "VERIFIED", "by_factory": {"f": {"status": "VERIFIED"}}}}}
-    rep = R.build_report(d, gate, None, V)
+    rep = R.build_report(d, gate, None, V, pool_verdicts={V3A: "VERIFIED", V3B: "VERIFIED", C: "VERIFIED"})
     assert rep["overall"]["n_episodes"] == 1 and rep["overall"]["peak_net_usd_sum"] == 1.0
     assert rep["tick_span"]["ticks_beyond_sample"] == {"count": 1, "share": 1 / 3, "peak_net_usd_sum": 3.0}
     assert rep["tick_span"]["tick_span_unknown"] == {"count": 1, "share": 1 / 3, "peak_net_usd_sum": 5.0}
@@ -588,6 +594,7 @@ def test_low_volume_cli_and_header(tmp_path):
         json.dump({"pools": {C: {"venue": "v2", "factory": F}, E_: {"venue": "v2", "factory": F}}}, f)
     g = tmp_path / "g.json"
     g.write_text(json.dumps(gate_result()))
+    write_verdicts(tmp_path, {C: "VERIFIED", E_: "VERIFIED"})
     oj, om = tmp_path / "r.json", tmp_path / "r.md"
     args = ["--decisions", str(d), "--watchlist", str(wl), "--gate-result", str(g), "--final-state", str(fs),
             "--out-json", str(oj), "--out-md", str(om)]
@@ -598,3 +605,139 @@ def test_low_volume_cli_and_header(tmp_path):
     assert "watchlist usd_volume" in om.read_text()
     assert R.main(args + ["--live-min-pool-usd-volume", "10"]) == 0
     assert json.loads(oj.read_text())["volume_filter"]["episodes_low_pool_volume"] == 0
+
+
+# ---------------- r3e: M3 topic join ----------------
+from tools.chain_census import collect as COL
+from tools.chain_census import episodes as EP
+
+T_SWAP = COL.TOPIC_V3_SWAP
+T_SYNC = COL.TOPIC_V2_SYNC
+T_MINT = COL.TOPIC_V3_MINT
+T_FEE = "0x" + "fe" * 32
+
+
+def lookup_of(table):
+    return lambda b, li: table.get((b, li))
+
+
+def test_liquidity_and_fee_logs_do_not_close_but_swap_and_sync_do():
+    table = {(10, 0): T_SWAP, (11, 0): T_MINT, (12, 0): T_FEE, (13, 0): T_SWAP, (20, 0): T_SYNC}
+    recs = [rec(10, C, [pos()]), rec(11, E_, li=0), rec(12, C, li=0), rec(13, E_, li=0)]
+    eps, cov = build_episodes(recs, topic_lookup=lookup_of(table))
+    e = eps[0]
+    assert (e["status"], e["close_block"], e["duration_blocks"]) == ("CLOSED", 13, 3)    # mint@11, fee@12 ignored; swap@13 closes
+    assert cov["ignored_non_touch_lines"] == 2 and cov["join_misses"] == 0
+    # V2 Sync also closes
+    eps, _ = build_episodes([rec(10, C, [pos()]), rec(20, C, li=0)], topic_lookup=lookup_of(table))
+    assert eps[0]["close_block"] == 20
+    # without the join the mint at 11 WOULD close (the old false-close behaviour)
+    eps, _ = build_episodes([rec(10, C, [pos()]), rec(11, E_, li=0)])
+    assert eps[0]["close_block"] == 11
+
+
+def test_join_miss_is_uncertain_and_counted():
+    recs = [rec(10, C, [pos()]), rec(11, E_, li=5), rec(12, E_, li=1)]
+    eps, cov = build_episodes(recs, topic_lookup=lookup_of({(10, 0): T_SWAP, (12, 1): T_MINT}))
+    e = eps[0]
+    assert e["status"] == "RIGHT_CENSORED" and e["uncertain_reasons"] == {"JOIN_MISS": 1}
+    assert e["uncertain_blocks"] == 1 and e["close_uncertain"] is True and cov["join_misses"] == 1
+
+
+def test_swap_touch_beats_join_miss_in_same_block():
+    recs = [rec(10, C, [pos()]), rec(11, E_, li=1), rec(11, E_, li=2)]
+    eps, cov = build_episodes(recs, topic_lookup=lookup_of({(10, 0): T_SWAP, (11, 2): T_SWAP}))
+    assert eps[0]["status"] == "CLOSED" and eps[0]["close_block"] == 11 and cov["join_misses"] == 1
+
+
+def test_open_tx_index_recorded_from_first_positive_log():
+    r1 = rec(10, C, [pos()], tx_index=7)
+    eps, _ = build_episodes([r1])
+    assert eps[0]["open_tx_index"] == 7
+
+
+def test_coverage_gaps_hand_computed():
+    assert EP.coverage_gaps([(100, 199), (200, 299)], 100, 299) == []
+    assert EP.coverage_gaps([(100, 199), (250, 299)], 100, 299) == [(200, 249)]
+    assert EP.coverage_gaps([(120, 199)], 100, 199) == [(100, 119)]
+    assert EP.coverage_gaps([(100, 150)], 100, 199) == [(151, 199)]
+    assert EP.coverage_gaps([], 100, 110) == [(100, 110)]
+    assert EP.coverage_gaps([(100, 150)], None, None) == []
+
+
+def write_shard(dirp, a, b, logs):
+    with gzip.open(dirp / f"logs_{a}_{b}.jsonl.gz", "wt") as f:
+        for lg in logs:
+            f.write(json.dumps(lg) + "\n")
+
+
+def lg(b, li, topic):
+    return {"blockNumber": hex(b), "logIndex": hex(li), "topics": [topic], "transactionHash": f"0x{b}{li}"}
+
+
+def test_report_with_shards_join_flags_gap_and_dedup(tmp_path):
+    d = tmp_path / "d.jsonl.gz"
+    write_dec(d, [rec(10, C, [pos()], li=0), rec(11, E_, li=1), rec(14, E_, li=2)])
+    sh = tmp_path / "sh"
+    sh.mkdir()
+    write_shard(sh, 10, 12, [lg(10, 0, T_SWAP), lg(11, 1, T_MINT)])      # block 13..14 not covered -> gap; (14,2) join miss
+    rep = R.build_report(d, {"status": "OK"}, None, V2ALL, pool_verdicts={C: "VERIFIED", E_: "VERIFIED"}, shards_dir=sh)
+    assert "SHARDS_COVERAGE_GAP" in rep["report_flags"] and rep["shards_coverage"]["gaps"] == [(13, 14)]
+    assert rep["shards_coverage"]["join_misses"] == 1 and rep["shards_coverage"]["ignored_non_touch_lines"] == 1
+    assert rep["overall"]["status_counts"] == {"RIGHT_CENSORED": 1}                      # mint ignored, miss uncertain
+    rep2 = R.build_report(d, {"status": "OK"}, None, {}, pool_verdicts={C: "VERIFIED", E_: "VERIFIED"})
+    assert "SHARDS_NOT_GIVEN" in rep2["report_flags"]
+    assert "声明" in R.render_md(rep) and any("fee untrusted" in c for c in rep["caveats"])
+
+
+# ---------------- r3e: M2 per-episode exclusion ----------------
+P1_, P2_, P3_ = "0x" + "01" * 20, "0x" + "02" * 20, "0x" + "03" * 20
+V2ALL = {k: ("v2", "f") for k in (C, E_, P1_, P2_, P3_)}
+
+
+def test_episode_excluded_when_any_leg_not_verified_with_reasons(tmp_path):
+    d = tmp_path / "d.jsonl.gz"
+    P1, P2, P3 = "0x" + "01" * 20, "0x" + "02" * 20, "0x" + "03" * 20
+    write_dec(d, [rec(10, C, [sig(cheap=C, exp=E_, net=1.0), sig(cheap=C, exp=P1, net=2.0), sig(cheap=C, exp=P2, net=3.0),
+                              sig(cheap=C, exp=P3, net=4.0)])])
+    vd = {C: "VERIFIED", E_: "VERIFIED", P1: "TICK_NET_MISMATCH", P2: "NO_ENGINE_STATE"}      # P3 missing from gate
+    rep = R.build_report(d, {"status": "OK"}, None, V2ALL, pool_verdicts=vd)
+    assert rep["episodes_included"] == 1 and rep["overall"]["peak_net_usd_sum"] == 1.0
+    assert rep["episodes_excluded_by_reason"] == {"TICK_NET_MISMATCH": 1, "NO_ENGINE_STATE": 1, "NOT_IN_GATE": 1}
+
+
+def test_hook_unmodeled_excluded_from_overall_and_listed(tmp_path):
+    d = tmp_path / "d.jsonl.gz"
+    write_dec(d, [rec(10, C, [sig(cheap=C, exp=E_, net=1.0), sig(cheap=E_, exp=C, net=5.0, hook_unmodeled=True)])])
+    rep = R.build_report(d, {"status": "OK"}, None, V2ALL, pool_verdicts={C: "VERIFIED", E_: "VERIFIED"})
+    assert rep["overall"]["peak_net_usd_sum"] == 1.0 and rep["episodes_included"] == 1
+    assert rep["hook_unmodeled_excluded"]["n_episodes"] == 1 and rep["hook_unmodeled_excluded"]["peak_net_usd_sum"] == 5.0
+
+
+# ---------------- r3e: minors ----------------
+def test_degenerate_uses_n_closed_and_shows_censored_share():
+    eps = mk(19) + [{"status": "RIGHT_CENSORED", "duration_blocks": None, "peak_net_usd": 1.0} for _ in range(30)]
+    m = R.episode_metrics(eps)                       # 49 episodes but only 19 closed
+    assert m["degenerate"] is True and m["conclusion"].startswith("DEGENERATE(n_closed<20)")
+    assert abs(m["right_censored_share"] - 30 / 49) < 1e-12 and "61.2%" in m["conclusion"]
+    assert R.episode_metrics(mk(20))["degenerate"] is False
+
+
+def test_parse_float_rejects_non_finite():
+    for v in ("nan", "inf", "-inf", "Infinity", float("inf"), float("nan"), "0x1.0p+1024"):
+        assert parse_float(v) is None
+    assert parse_float("2.5") == 2.5 and parse_float(3) == 3.0
+
+
+def test_schema_missing_block_counted():
+    eps, cov = build_episodes([{"logIndex": 0, "applied": True, "signals": []}, {"block": "x"}, rec(5, C)])
+    assert cov["schema_missing_block"] == 2 and cov["lines"] == 3
+
+
+def test_iter_logs_dedupes_partial_and_full_shards(tmp_path):
+    from tools.chain_census.universe import iter_logs_from_shards
+    write_shard(tmp_path, 1000, 1002, [lg(1000, 0, T_SWAP), lg(1001, 0, T_SWAP), lg(1002, 3, T_SWAP)])      # partial
+    write_shard(tmp_path, 1000, 1999, [lg(1000, 0, T_SWAP), lg(1001, 0, T_SWAP), lg(1002, 3, T_SWAP), lg(1500, 1, T_SWAP)])
+    write_shard(tmp_path, 2000, 2001, [{"topics": [T_SWAP], "no_key": 1}, {"topics": [T_SWAP], "no_key": 1}])  # key-less logs kept
+    keys = [(l.get("blockNumber"), l.get("logIndex")) for l in iter_logs_from_shards(tmp_path)]
+    assert keys == [("0x3e8", "0x0"), ("0x3e9", "0x0"), ("0x3ea", "0x3"), ("0x5dc", "0x1"), (None, None), (None, None)]

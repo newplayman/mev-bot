@@ -26,7 +26,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.chain_census.episodes import (  # noqa: E402
-    LIVE_PATH_WINDOW_MISSING, WINDOW_CAUSES, build_episodes, iter_decisions, parse_float)
+    LIVE_PATH_WINDOW_MISSING, WINDOW_CAUSES, build_episodes, build_topic_index, coverage_gaps, iter_decisions, parse_float)
 
 DEGENERATE_N = 20
 SECONDS_PER_BLOCK_ESTIMATE = 0.1
@@ -72,15 +72,17 @@ def episode_metrics(eps: List[Dict[str, Any]]) -> Dict[str, Any]:
     p50, p90 = compute_linear_percentile(peaks, 50), compute_linear_percentile(peaks, 90)
     total = sum(peaks)
     out = {
-        "n_episodes": n, "degenerate": is_degenerate(n), "status_counts": dict(st),
+        "n_episodes": n, "degenerate": is_degenerate(len(closed)), "status_counts": dict(st),
+        "right_censored_share": (st.get("RIGHT_CENSORED", 0) / n) if n else None,
         "n_closed": len(closed), "close_uncertain_episodes": sum(1 for e in eps if e.get("close_uncertain")), "duration_blocks_p50": d50, "duration_blocks_p90": d90,
         "closed_le1_block_ratio": le1,
         "peak_net_usd_p50": p50, "peak_net_usd_p90": p90, "peak_net_usd_sum": total,
     }
-    tag = "DEGENERATE(n<20) " if out["degenerate"] else ""
+    tag = "DEGENERATE(n_closed<20) " if out["degenerate"] else ""
+    cs = out["right_censored_share"]
     le1_s = f"{le1:.1%}" if le1 is not None else "n/a"
     out["conclusion"] = (
-        f"{tag}共 {n} 个 episode（已关闭 {len(closed)}，右删失 {st.get('RIGHT_CENSORED', 0)}，"
+        f"{tag}共 {n} 个 episode（已关闭 {len(closed)}，右删失 {st.get('RIGHT_CENSORED', 0)}（占比 {('%.1f%%' % (cs * 100)) if cs is not None else 'n/a'}，持续时长统计排除右删失故偏短），"
         f"关闭未知 {st.get('UNKNOWN_CLOSE', 0)}；含无法判定块的 close_uncertain {out['close_uncertain_episodes']}）；持续块数 p50={_f(d50)} p90={_f(d90)}，"
         f"<=1 块关闭占比 {le1_s}；峰值净利 p50={_f(p50)} USD，p90={_f(p90)} USD，窗口内合计 {total:.6g} USD（理论峰值之和，未外推）。"
     )
@@ -365,30 +367,34 @@ def venue_info_from_final_state(path: Optional[Path]) -> Dict[str, Tuple[str, st
             for k, v in (fs.get("pools") or {}).items()}
 
 
-def _group_ok(gate: Dict[str, Any], venue: str, factory: str) -> bool:
-    v = (gate.get("venues") or {}).get(venue)
-    if not v or v.get("status") != "VERIFIED":
-        return False
-    bf = (v.get("by_factory") or {}).get(factory)
-    return bool(bf) and bf.get("status") == "VERIFIED"
+def load_pool_verdicts(path: Optional[Path]) -> Optional[Dict[str, str]]:
+    if not path or not Path(path).exists():
+        return None
+    out: Dict[str, str] = {}
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                r = json.loads(line)
+                out[r["pool"].lower()] = r["verdict"]
+    return out
 
 
-def gate_excludes(ep: Dict[str, Any], gate: Optional[Dict[str, Any]], venues: Dict[str, Tuple[str, str]]) -> bool:
-    """True when the episode must be excluded because a pool's venue/factory is not verified.
-    Fail-closed: no gate result, GATE_NOT_RUN, or a pool whose venue is unknown while any group is unverified."""
+def gate_exclusion_reason(ep: Dict[str, Any], gate: Optional[Dict[str, Any]],
+                          verdicts: Optional[Dict[str, str]]) -> Optional[str]:
+    """None when BOTH leg pools are VERIFIED by the gate; otherwise the reason (first failing pool).
+    Fail-closed: no gate / GATE_NOT_RUN / REFUSED / no per-pool verdicts / pool missing from gate -> excluded.
+    Venue/factory rates are only a health indicator and play no role here."""
     if not gate or gate.get("status") in ("GATE_NOT_RUN", "REFUSED"):
-        return True
+        return "GATE_NOT_RUN"
+    if verdicts is None:
+        return "NO_POOL_VERDICTS"
     for pool in (ep["pool_cheap"], ep["pool_expensive"]):
-        info = venues.get(pool)
-        if info is None:
-            all_ok = all(_group_ok(gate, v, f) for v, g in (gate.get("venues") or {}).items()
-                         for f in (g.get("by_factory") or {}))
-            if not all_ok:
-                return True
-            continue
-        if not _group_ok(gate, info[0], info[1]):
-            return True
-    return False
+        v = verdicts.get(pool)
+        if v is None:
+            return "NOT_IN_GATE"
+        if v != "VERIFIED":
+            return v
+    return None
 
 
 def _combo(ep: Dict[str, Any], venues: Dict[str, Tuple[str, str]]) -> str:
@@ -423,6 +429,10 @@ def attribution_section(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]
         "incumbent_gross_profit_usd_sum": profit_usd, "incumbent_gross_profit_usd_null_count": null_usd,
         "incumbent_gross_profit_raw_by_token": dict(raw_by_token),
         "top10_incumbent_to": [{"to": k, "count": v} for k, v in to_cnt.most_common(10)],
+        "flags": list((attr.get("summary") or {}).get("flags") or []),
+        "coverage": (attr.get("summary") or {}).get("coverage"),
+        "same_block_later_tx_episodes": sum(1 for t in (by_id[e["episode_id"]] for e in eps if e.get("episode_id") in by_id)
+                                            if (t.get("same_block_later_tx") or 0) > 0),
         "direction_unverified_matches": sum(1 for t in taken if t.get("direction_verified") is False),
     }
     tag = "DEGENERATE(n<20) " if out["degenerate"] else ""
@@ -434,24 +444,50 @@ def attribution_section(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]
     return out
 
 
+CAVEATS = [
+    "引擎在 fee untrusted/unresolved 时 try_signal 返回 None：这类机会在 decisions 中不可见（不在 episode 内，也不在漏斗内）。",
+    "决策粒度为区块：块内被对手吃掉的机会（lag=0）不可见；episode 要到下一次触及该池才会被判关闭。",
+    "峰值净利合计为各 episode 峰值之和；共享同一池的 episode 非独立（未去重），金额偏高。",
+    "hook_unmodeled 池仅用于排序，已从总判剔除并单列。",
+    "tick 校验为样本比对（流动性净值与 bitmap 字），非全表；方向未与引擎价格朝向交叉校验（direction_verified）。",
+]
+
+
 def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional[Dict[str, Any]],
                  venues: Dict[str, Tuple[str, str]], warn=print, metrics_path: Optional[Path] = None,
                  whitelist: Optional[set] = None, registry_path: Optional[Path] = None,
-                 watchlist: Optional[Dict[str, Any]] = None, live_min_pool_usd_volume: float = 1000.0) -> Dict[str, Any]:
-    eps, cov = build_episodes(iter_decisions(decisions), warn=warn)
+                 watchlist: Optional[Dict[str, Any]] = None, live_min_pool_usd_volume: float = 1000.0,
+                 pool_verdicts: Optional[Dict[str, str]] = None, shards_dir: Optional[Path] = None) -> Dict[str, Any]:
+    flags: List[str] = []
+    lookup = None
+    shard_ranges: List[Tuple[int, int]] = []
+    if shards_dir:
+        idx, shard_ranges = build_topic_index(Path(shards_dir))
+        lookup = lambda b, li: idx.get((b, li))
+    else:
+        flags.append("SHARDS_NOT_GIVEN")
+        warn("WARNING: no --shards-dir: logs cannot be joined to topics; every applied log counts as touching "
+             "(liquidity/fee logs may close episodes falsely)")
+    eps, cov = build_episodes(iter_decisions(decisions), warn=warn, topic_lookup=lookup)
+    gaps = coverage_gaps(shard_ranges, cov["from_block"], cov["to_block"]) if shards_dir else []
+    if gaps:
+        flags.append("SHARDS_COVERAGE_GAP")
     annotate_episodes(eps, whitelist)
     annotate_volume(eps, watchlist, live_min_pool_usd_volume)
     annotate_tick_spans(eps, gate, venues)
-    gate_pass = [e for e in eps if not gate_excludes(e, gate, venues)]
-    excluded = [e for e in eps if gate_excludes(e, gate, venues)]
+    reasons = {id(e): gate_exclusion_reason(e, gate, pool_verdicts) for e in eps}
+    gate_pass = [e for e in eps if reasons[id(e)] is None]
+    excluded = [e for e in eps if reasons[id(e)] is not None]
+    excluded_by_reason = dict(Counter(reasons[id(e)] for e in excluded))
     tick_section = tick_span_section(gate_pass)
     tick_unverified = [e for e in gate_pass if e["tick_flag"]]
-    included = [e for e in gate_pass if not e["tick_flag"]]
+    verified_eps = [e for e in gate_pass if not e["tick_flag"]]
+    hook_excl = [e for e in verified_eps if e.get("hook_unmodeled")]
+    included = [e for e in verified_eps if not e.get("hook_unmodeled")]
     groups: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for e in included:
         groups[_combo(e, venues)].append(e)
-    hook = {"hook_unmodeled": [e for e in included if e.get("hook_unmodeled")],
-            "hook_modeled_or_none": [e for e in included if not e.get("hook_unmodeled")]}
+    hook = {"hook_unmodeled": hook_excl, "hook_modeled_or_none": included}
     lines = cov["lines"]
     unknown_pool = cov["skip_reasons"].get("unknown_pool", 0)
     nblocks = (cov["to_block"] - cov["from_block"] + 1) if cov["from_block"] is not None else 0
@@ -463,6 +499,14 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         "window_seconds": span, "window_seconds_source": "recv_ns" if span is not None else None,
         "window_seconds_estimate_from_blocks": nblocks * SECONDS_PER_BLOCK_ESTIMATE,
         "engine_flags": engine_flags(metrics_path),
+        "report_flags": flags,
+        "shards_coverage": {"shards_given": bool(shards_dir), "gaps": gaps, "ranges_n": len(shard_ranges),
+                            "join_misses": cov["join_misses"], "touch_filter_active": cov["touch_filter_active"],
+                            "ignored_non_touch_lines": cov["ignored_non_touch_lines"]},
+        "schema_missing_block_lines": cov["schema_missing_block"],
+        "hook_unmodeled_excluded": episode_metrics(hook_excl),
+        "episodes_excluded_by_reason": excluded_by_reason,
+        "caveats": CAVEATS,
         "volume_filter": {
             "watchlist_given": watchlist is not None, "threshold_usd": live_min_pool_usd_volume,
             "source": "watchlist usd_volume" if watchlist else None,
@@ -512,7 +556,9 @@ def render_md(r: Dict[str, Any]) -> str:
          f"低成交量 episode {r['volume_filter']['episodes_low_pool_volume']}，其中 usd_volume 缺失 {r['volume_filter']['episodes_usd_volume_missing']}（缺失按低于阈值处理）",
          f"- 输入 sha256: {json.dumps(r.get('inputs_sha256', {}), ensure_ascii=False)}",
          "", "## 总判（已通过闸门的 episode）", o["conclusion"],
-         f"- 因状态未验证排除: {r['episodes_excluded_state_unverified']} / {r['episodes_total']}",
+         f"- 因池未通过 gate 逐池验证排除: {r['episodes_excluded_state_unverified']} / {r['episodes_total']}，按原因 {r['episodes_excluded_by_reason']}；"
+         f"hook_unmodeled 剔除单列: {r['hook_unmodeled_excluded']['n_episodes']} 个",
+         f"- 报告标记: {r['report_flags']}；shards 覆盖缺口: {r['shards_coverage']['gaps']}；日志联结失败 {r['shards_coverage']['join_misses']}；非触及日志(Mint/Burn/Fee 等)忽略 {r['shards_coverage']['ignored_non_touch_lines']}；decisions 缺 block 字段行 {r['schema_missing_block_lines']}",
          f"- 被排除组（STATE_UNVERIFIED，仅供参考，不入总判）: {r['excluded_unverified_metrics']['conclusion']}",
          f"- tick 跨度: 检查 {r['tick_span']['episodes_checked']} 个；TICKS_BEYOND_SAMPLE {r['tick_span']['ticks_beyond_sample']['count']} 个"
          f"（占比 {_f(r['tick_span']['ticks_beyond_sample']['share'])}，峰值净利合计 {r['tick_span']['ticks_beyond_sample']['peak_net_usd_sum']:.6g} USD）；"
@@ -546,7 +592,7 @@ def render_md(r: Dict[str, Any]) -> str:
     L += ["", "## 覆盖缺口",
           f"- unknown_pool 日志 {c['unknown_pool_lines']} / {c['log_lines']} ({_f(c['unknown_pool_ratio'])})",
           f"- window_missing 日志 {c['window_missing_lines']}；ok:false 原因计数 {c['estimate_not_ok_reason_counts']}",
-          "", "### window_missing 归因（estimate 非 ok 的信号）"]
+          "", "### 口径声明"] + [f"- {c}" for c in r["caveats"]] + ["", "### window_missing 归因（estimate 非 ok 的信号）"]
     for k, v in c["window_missing_attribution"]["rows"].items():
         L.append(f"- {k}: {v['count']}（{v['label']}）")
     L += [f"- 其他 ok:false 原因（非窗口）: {c['window_missing_attribution']['other_not_ok']}",
@@ -569,6 +615,8 @@ def parse_args(argv=None):
     p.add_argument("--txmeta", type=Path, default=None)
     p.add_argument("--engine-metrics", type=Path, default=None, help="engine metrics.json (args -> --census-eager-hooked provenance)")
     p.add_argument("--pool-whitelist", type=Path, default=None, help="live pool whitelist JSON (list, or dict with lists/keys)")
+    p.add_argument("--gate-pools", type=Path, default=None, help="gate_pools.jsonl.gz (default: next to --gate-result)")
+    p.add_argument("--shards-dir", type=Path, default=None, help="window log shards (join to topic0, coverage check)")
     p.add_argument("--watchlist", type=Path, default=None, help="census watchlist json {pools:{key:{usd_volume}}}")
     p.add_argument("--live-min-pool-usd-volume", type=float, default=1000.0)
     p.add_argument("--registry", type=Path, default=None, help="pool_registry.json for unknown_pool classification")
@@ -582,12 +630,15 @@ def main(argv=None) -> int:
     a = parse_args(argv)
     gate = json.load(open(a.gate_result)) if a.gate_result and Path(a.gate_result).exists() else None
     attr = json.load(open(a.attribution)) if a.attribution and Path(a.attribution).exists() else None
+    gp = a.gate_pools or ((Path(gate["pool_verdicts_file"]) if gate and gate.get("pool_verdicts_file") else None)
+                          or (a.gate_result.parent / "gate_pools.jsonl.gz" if a.gate_result else None))
     rep = build_report(a.decisions, gate, attr, venue_info_from_final_state(a.final_state),
                        metrics_path=a.engine_metrics,
                        whitelist=load_whitelist(a.pool_whitelist), registry_path=a.registry,
-                       watchlist=load_watchlist_volumes(a.watchlist), live_min_pool_usd_volume=a.live_min_pool_usd_volume)
+                       watchlist=load_watchlist_volumes(a.watchlist), live_min_pool_usd_volume=a.live_min_pool_usd_volume,
+                       pool_verdicts=load_pool_verdicts(gp), shards_dir=a.shards_dir)
     rep["inputs_sha256"] = {str(p): sha256_file(p) for p in
-                            (a.decisions, a.gate_result, a.attribution, a.txmeta, a.final_state, a.engine_metrics, a.pool_whitelist, a.registry, a.watchlist) if p}
+                            (a.decisions, a.gate_result, gp, a.attribution, a.txmeta, a.final_state, a.engine_metrics, a.pool_whitelist, a.registry, a.watchlist) if p}
     a.out_json.parent.mkdir(parents=True, exist_ok=True)
     with open(a.out_json, "w", encoding="utf-8") as f:
         json.dump({k: v for k, v in rep.items() if k != "_episodes"}, f, indent=2, ensure_ascii=False)

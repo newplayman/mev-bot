@@ -17,10 +17,11 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import math
 import sys
 from collections import Counter
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
@@ -32,14 +33,16 @@ def parse_float(v: Any) -> Optional[float]:
     if v is None or isinstance(v, bool):
         return None
     if isinstance(v, (int, float)):
-        return float(v)
+        return float(v) if math.isfinite(v) else None
     s = str(v).strip()
     try:
         low = s.lower().lstrip("+-")
         if low.startswith("0x") and "p" in low:   # float.hex() format; bare hex like "abc" is NOT a float
-            return float.fromhex(s)
-        return float(s)
-    except ValueError:
+            x = float.fromhex(s)
+        else:
+            x = float(s)
+        return x if math.isfinite(x) else None   # nan / inf are rejected
+    except (ValueError, OverflowError):
         return None
 
 
@@ -57,6 +60,68 @@ def signal_net(sig: Dict[str, Any]) -> Optional[float]:
     if not isinstance(est, dict) or est.get("ok") is not True:
         return None
     return parse_float(est.get("expected_net_profit_usd"))
+
+
+def _topic(sig_text: str) -> str:
+    from Crypto.Hash import keccak
+    k = keccak.new(digest_bits=256)
+    k.update(sig_text.encode("utf-8"))
+    return "0x" + k.hexdigest()
+
+
+# Only these logs change a pool's price / reserves and so "touch" it for close decisions.
+# Mint/Burn/ModifyLiquidity/Initialize/FeeAdjustment (engine returns applied=true, signals=[]) do NOT.
+TOUCH_TOPICS = frozenset(_topic(t) for t in (
+    "Sync(uint112,uint112)",
+    "Swap(address,uint256,uint256,uint256,uint256,address)",
+    "Swap(address,address,int256,int256,uint160,uint128,int24)",
+    "Swap(address,address,int256,int256,uint160,uint128,int24,uint128,uint128)",
+    "Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)"))
+
+
+def _hexint(v: Any) -> Optional[int]:
+    if isinstance(v, int) and not isinstance(v, bool):
+        return v
+    try:
+        return int(v, 16)
+    except (TypeError, ValueError):
+        return None
+
+
+def build_topic_index(shards_dir: Path) -> Tuple[Dict[Tuple[int, int], str], List[Tuple[int, int]]]:
+    """(block, logIndex) -> topic0 from collected shards, plus the covered block ranges (from shard file names)."""
+    import re
+    from tools.chain_census.universe import iter_logs_from_shards
+    idx: Dict[Tuple[int, int], str] = {}
+    for log in iter_logs_from_shards(shards_dir):
+        b, li = _hexint(log.get("blockNumber")), _hexint(log.get("logIndex"))
+        t = log.get("topics") or []
+        if b is not None and li is not None and t:
+            idx[(b, li)] = t[0].lower()
+    ranges = []
+    for f in Path(shards_dir).glob("logs_*_*.jsonl*"):
+        m = re.match(r"logs_(\d+)_(\d+)\.jsonl", f.name)
+        if m:
+            ranges.append((int(m.group(1)), int(m.group(2))))
+    return idx, sorted(ranges)
+
+
+def coverage_gaps(ranges: List[Tuple[int, int]], lo: Optional[int], hi: Optional[int]) -> List[Tuple[int, int]]:
+    """Sub-ranges of [lo, hi] not covered by the union of inclusive `ranges`."""
+    if lo is None or hi is None:
+        return []
+    gaps, cur = [], lo
+    for a, b in sorted(ranges):
+        if b < cur:
+            continue
+        if a > cur:
+            gaps.append((cur, min(a - 1, hi)))
+        cur = max(cur, b + 1)
+        if cur > hi:
+            break
+    if cur <= hi:
+        gaps.append((cur, hi))
+    return [g for g in gaps if g[0] <= g[1]]
 
 
 def effective_would_block(sig: Dict[str, Any]) -> List[str]:
@@ -119,7 +184,8 @@ def record_signal_coverage(cov: Dict[str, Any], sig: Dict[str, Any], cls: str) -
             r["unpriced_by_cause"][k] = r["unpriced_by_cause"].get(k, 0) + 1
 
 
-def build_episodes(records: Iterable[Dict[str, Any]], warn=print) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+def build_episodes(records: Iterable[Dict[str, Any]], warn=print,
+                   topic_lookup: Optional[Callable[[int, int], Optional[str]]] = None) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """Returns (episodes, coverage).  Records must be in chain order."""
     episodes: List[Dict[str, Any]] = []
     open_eps: Dict[Tuple[str, str], Dict[str, Any]] = {}
@@ -127,10 +193,13 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print) -> Tuple[List[
                            "signals": 0, "from_block": None, "to_block": None, "first_recv_ns": None, "last_recv_ns": None,
                            "any_pool_field": False,
                            "window_attribution": Counter(), "gate_signals": {},
-                           "unknown_pool_pools": Counter(), "unknown_pool_no_pool_field": 0}
+                           "unknown_pool_pools": Counter(), "unknown_pool_no_pool_field": 0,
+                           "schema_missing_block": 0, "join_misses": 0, "touch_filter_active": topic_lookup is not None,
+                           "ignored_non_touch_lines": 0}
     cur_block: Optional[int] = None
     block_pos: Dict[Tuple[str, str], Dict[str, Any]] = {}
     block_pools: set = set()
+    block_miss_pools: set = set()
     block_cls: Dict[Tuple[str, str], List[Tuple[str, Optional[str]]]] = {}
 
     def flush_block(b: int) -> None:
@@ -140,7 +209,7 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print) -> Tuple[List[
                 ep = {"episode_id": f"{key[0]}|{key[1]}|{b}", "pool_cheap": key[0], "pool_expensive": key[1],
                       "open_block": b, "close_block": None, "status": "OPEN", "duration_blocks": None,
                       "peak_net_usd": None, "peak_block": None, "peak_signal": None, "positive_blocks": 0,
-                      "would_order": False, "record_all_capped": False, "hook_unmodeled": False,
+                      "open_tx_index": info.get("tx_index"), "would_order": False, "record_all_capped": False, "hook_unmodeled": False,
                       "would_block_union": [], "uncertain_blocks": 0, "uncertain_reasons": {}, "close_uncertain": False}
                 open_eps[key] = ep
                 episodes.append(ep)
@@ -160,8 +229,16 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print) -> Tuple[List[
             for key in list(open_eps):
                 if key in block_pos:
                     continue
-                if key[0] in block_pools or key[1] in block_pools:
+                touched = key[0] in block_pools or key[1] in block_pools
+                miss = key[0] in block_miss_pools or key[1] in block_miss_pools
+                if touched or miss:
                     cls = block_cls.get(key, [])
+                    if not touched:
+                        # only touched by logs that could not be joined to a topic: cannot tell swap from liquidity
+                        ep = open_eps[key]
+                        ep["uncertain_blocks"] += 1
+                        ep["uncertain_reasons"]["JOIN_MISS"] = ep["uncertain_reasons"].get("JOIN_MISS", 0) + 1
+                        continue
                     if cls and not any(c == "nonpos" for c, _ in cls):
                         # signal(s) for K present but no usable estimate: cannot decide -> stay open
                         ep = open_eps[key]
@@ -177,11 +254,13 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print) -> Tuple[List[
     for rec in records:
         cov["lines"] += 1
         b = rec.get("block")
-        if not isinstance(b, int):
+        if not isinstance(b, int) or isinstance(b, bool):
+            cov["schema_missing_block"] += 1
             continue
         if cur_block is not None and b != cur_block:
             flush_block(cur_block)
             block_pos, block_pools, block_cls = {}, set(), {}
+            block_miss_pools = set()
         cur_block = b
         if cov["from_block"] is None or b < cov["from_block"]:
             cov["from_block"] = b
@@ -203,7 +282,19 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print) -> Tuple[List[
         if rec.get("applied"):
             cov["applied_lines"] += 1
             if rec.get("pool"):
-                block_pools.add(rec["pool"].lower())
+                pl = rec["pool"].lower()
+                if topic_lookup is None:
+                    block_pools.add(pl)
+                else:
+                    li = rec.get("logIndex")
+                    t0 = topic_lookup(b, li) if isinstance(li, int) else None
+                    if t0 is None:
+                        cov["join_misses"] += 1
+                        block_miss_pools.add(pl)
+                    elif t0 in TOUCH_TOPICS:
+                        block_pools.add(pl)
+                    else:
+                        cov["ignored_non_touch_lines"] += 1
         for sig in rec.get("signals") or []:
             cov["signals"] += 1
             est = sig.get("estimate")
@@ -224,7 +315,7 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print) -> Tuple[List[
             capped = bool(sig.get("record_all_capped"))
             hook = bool(sig.get("hook_unmodeled"))
             if info is None:
-                block_pos[(ck, ek)] = {"net": net, "sig": sig, "order": order, "capped": capped, "hook": hook,
+                block_pos[(ck, ek)] = {"tx_index": rec.get("tx_index"), "net": net, "sig": sig, "order": order, "capped": capped, "hook": hook,
                                         "wb_union": set(effective_would_block(sig))}
             else:
                 if net > info["net"]:

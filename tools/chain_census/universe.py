@@ -302,26 +302,51 @@ def extract_universe_from_logs(
     return universe, stats
 
 
+def _log_key(log: Dict[str, Any]) -> Optional[Tuple[int, int]]:
+    def h(v):
+        if isinstance(v, int) and not isinstance(v, bool):
+            return v
+        try:
+            return int(v, 16)
+        except (TypeError, ValueError):
+            return None
+    b, i = h(log.get("blockNumber")), h(log.get("logIndex"))
+    return (b, i) if b is not None and i is not None else None
+
+
 def iter_logs_from_shards(shards_dir: Path) -> Iterable[Dict[str, Any]]:
     """
     Iterates through shards strictly sorted by start block number (not string order).
+    Logs are de-duplicated by (blockNumber, logIndex): after a stop-file run a partial shard
+    (logs_1000_1299) may coexist with the later full shard (logs_1000_1999) covering the same blocks.
+    Logs without both fields are yielded as is.
     """
     shards_dir = Path(shards_dir)
 
-    def _shard_start_block(p: Path) -> int:
-        m = re.search(r"logs_(\d+)_", p.name)
-        return int(m.group(1)) if m else 0
+    def _range(p: Path) -> Tuple[int, int]:
+        m = re.search(r"logs_(\d+)_(\d+)", p.name)
+        return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 
-    gz_files = sorted(shards_dir.glob("logs_*.jsonl.gz"), key=_shard_start_block)
-    files = gz_files if gz_files else sorted(shards_dir.glob("logs_*.jsonl"), key=_shard_start_block)
+    gz_files = sorted(shards_dir.glob("logs_*.jsonl.gz"), key=lambda p: (_range(p)[0], -_range(p)[1]))
+    files = gz_files if gz_files else sorted(shards_dir.glob("logs_*.jsonl"), key=lambda p: (_range(p)[0], -_range(p)[1]))
 
+    seen: set = set()
     for fpath in files:
+        start = _range(fpath)[0]
+        seen = {k for k in seen if k[0] >= start}   # keys of earlier, non-overlapping blocks can never repeat
         opener = gzip.open if fpath.suffix == ".gz" else open
         with opener(fpath, "rt", encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
-                if line:
-                    yield json.loads(line)
+                if not line:
+                    continue
+                log = json.loads(line)
+                k = _log_key(log)
+                if k is not None:
+                    if k in seen:
+                        continue
+                    seen.add(k)
+                yield log
 
 
 def compare_universe_with_registry(
