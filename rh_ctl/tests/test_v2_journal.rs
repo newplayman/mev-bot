@@ -382,7 +382,7 @@ fn test_gate_refusal_when_journal_full() {
         0,
         clock.monotonic_now_ns(),
     ));
-    gate.set_nonce_snapshot(snapshot);
+    gate.set_nonce_snapshot(snapshot.clone());
 
     // Grant lease
     gate.grant_lease(&GrantLease {
@@ -443,6 +443,7 @@ fn test_gate_refusal_when_journal_full() {
         lease_remaining_orders: 9,
         lease_remaining_wei: 90_000_000_000,
     });
+    snapshot.update(11, 0, clock.monotonic_now_ns());
 
     let order2 = CheckOrder {
         order_id: "ord-2".to_string(),
@@ -934,4 +935,3 @@ fn test_all_record_types_accepted_and_unknown_type_corrupt_in_all_scanners() {
         res_state.err()
     );
 }
-
