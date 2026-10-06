@@ -875,3 +875,156 @@ def test_attribution_low_coverage_flag_propagates_to_report(tmp_path):
     assert "ATTRIBUTION_LOW_COVERAGE" in rep["report_flags"]
     attr2 = {"summary": {"flags": ["EPISODES_UNFILTERED"]}, "episodes": []}
     assert "EPISODES_UNFILTERED" in R.build_report(d, {"status": "OK"}, attr2, V2ALL, shards_dir=sh)["report_flags"]
+
+
+# ---------------- r3g: block-end semantics, intra-block class, clusters ----------------
+D8803 = "0x8803c117" + "00" * 16                     # the dislocated V2 WETH/USDG pool of the real case
+P_MAIN = "0x52e65b17" + "00" * 16                    # main V3 counterpart (touched by the arb tx at log 35)
+CPS = [P_MAIN] + ["0x" + f"{i:02x}" * 20 for i in range(1, 12)]     # 12 counterpart pools
+BLK = 81647823
+
+
+def tx_lg(b, li, topic, tx):
+    d = lg(b, li, topic)
+    d["transactionHash"] = tx
+    return d
+
+
+def case_8803(tmp_path):
+    """0x8803 / block 81647823: positive at log 5 (tx 2) and log 16 (tx 4) vs ~12 counterparts; the arb tx 7 neutralises it
+    at log 32 (D) and log 35 (the V3 counterpart, SAME tx 7)."""
+    pos_sigs = [sig(cheap=D8803, exp=cp, net=100.0 + j) for j, cp in enumerate(CPS)]
+    pos_sigs2 = [sig(cheap=D8803, exp=cp, net=90.0 + j) for j, cp in enumerate(CPS)]
+    neg_sigs = [sig(cheap=D8803, exp=cp, net=-1.0) for cp in CPS[:6]]       # half: negative; other half: no signal at all
+    recs = [rec(BLK, D8803, pos_sigs, li=5, tx_index=2), rec(BLK, D8803, pos_sigs2, li=16, tx_index=4),
+            rec(BLK, D8803, neg_sigs, li=32, tx_index=7), rec(BLK, P_MAIN, [], li=35, tx_index=7),
+            rec(BLK + 1, "0x" + "ab" * 20, [], li=1, tx_index=0)]
+    d = tmp_path / "d.jsonl.gz"
+    write_dec(d, recs)
+    sh = tmp_path / "sh"
+    sh.mkdir()
+    write_shard(sh, BLK, BLK + 1, [tx_lg(BLK, 5, T_SWAP, "0xtx2"), tx_lg(BLK, 16, T_SWAP, "0xtx4"), tx_lg(BLK, 32, T_SWAP, "0xtx7"),
+                                   tx_lg(BLK, 35, T_SWAP, "0xtx7"), tx_lg(BLK + 1, 1, T_SWAP, "0xtx9")])
+    return d, sh
+
+
+def test_0x8803_block_81647823_no_headline_episode_intra_block_dedup_12_to_1(tmp_path):
+    d, sh = case_8803(tmp_path)
+    allp = {p: "VERIFIED" for p in [D8803, *CPS]}
+    venues = {p: ("v2", "f") for p in allp}
+    rep = R.build_report(d, {"status": "OK"}, None, venues, pool_verdicts=allp, shards_dir=sh)
+    assert rep["episodes_included"] == 0 and rep["clusters"]["n_clusters"] == 0           # nothing capturable at qb+1
+    ib = rep["intra_block_only"]
+    assert ib["pre_dedup"]["count"] == 12                                                # 12 counterpart pairs ...
+    assert ib["post_dedup"]["clusters"] == 1                                              # ... but ONE (pool, block) cluster
+    assert ib["post_dedup"]["value_sum_usd"] == 111.0                                     # max counterpart (100 + 11), not the sum
+    assert ib["pre_dedup"]["peak_sum_usd"] == sum(100.0 + j for j in range(12))           # 1266 summed per pair (the old overcount)
+    assert ib["closed_by_later_tx"] == 12 and ib["closed_by_same_tx"] == 0               # opened by tx 2, neutralised by tx 7
+    assert ib["tx_gap_p50"] == 5.0                                                        # 7 - 2
+    # the old any-positive semantics (secondary diagnostic) WOULD have created the 12 phantom episodes
+    assert rep["any_positive_in_block"]["metrics"]["n_episodes"] == 12
+    assert "块内抹平" in R.render_md(rep)
+
+
+def test_0x8803_intra_records_log_gaps_and_close_ends():
+    # direct builder check with the tx lookup (log 35 closes the V3 counterpart, log 32 the others)
+    pos_sigs = [sig(cheap=D8803, exp=cp, net=100.0 + j) for j, cp in enumerate(CPS[:2])]
+    recs = [rec(BLK, D8803, pos_sigs, li=5, tx_index=2), rec(BLK, D8803, [], li=32, tx_index=7), rec(BLK, P_MAIN, [], li=35, tx_index=7)]
+    table = {(BLK, 5): T_SWAP, (BLK, 32): T_SWAP, (BLK, 35): T_SWAP}
+    txs = {(BLK, 5): "a", (BLK, 32): "c", (BLK, 35): "c"}
+    eps, cov = build_episodes(recs, topic_lookup=lookup_of(table), tx_lookup=lambda b, li: txs.get((b, li)))
+    assert eps == []
+    ib = {r["pool_expensive"]: r for r in cov["intra_block"]}
+    r_main, r_other = ib[CPS[0]], ib[CPS[1]]
+    assert (r_main["open_log_index"], r_main["close_log_index"], r_main["log_gap"], r_main["tx_gap"], r_main["same_tx"]) == (5, 35, 30, 5, False)
+    assert (r_other["close_log_index"], r_other["log_gap"], r_other["same_tx"]) == (32, 27, False)   # key (D, p1): last touch is D's log 32
+
+
+def test_intra_block_same_tx_flag():
+    recs = [rec(10, C, [pos(net=3.0)], li=5, tx_index=4), rec(10, C, [], li=6, tx_index=4)]
+    table = {(10, 5): T_SWAP, (10, 6): T_SWAP}
+    eps, cov = build_episodes(recs, topic_lookup=lookup_of(table), tx_lookup=lambda b, li: "samehash")
+    assert eps == [] and len(cov["intra_block"]) == 1 and cov["intra_block"][0]["same_tx"] is True
+    assert cov["intra_block"][0]["log_gap"] == 1 and cov["intra_block"][0]["tx_gap"] == 0
+    eps, cov = build_episodes(recs, topic_lookup=lookup_of(table), tx_lookup=lambda b, li: f"h{li}")
+    assert cov["intra_block"][0]["same_tx"] is False
+    eps, cov = build_episodes(recs, topic_lookup=lookup_of(table))                      # no tx info anywhere but tx_index equal
+    assert cov["intra_block"][0]["same_tx"] is None or cov["intra_block"][0]["same_tx"] is True
+
+
+def test_genuine_block_end_open_then_closed_next_block():
+    recs = [rec(10, C, [pos(net=5.0)], li=0, tx_index=1), rec(11, E_, [sig(net=-1.0)], li=0, tx_index=0)]
+    eps, cov = build_episodes(recs)
+    assert len(eps) == 1 and cov["intra_block"] == []
+    e = eps[0]
+    assert (e["open_block"], e["close_block"], e["duration_blocks"], e["status"], e["peak_net_usd"]) == (10, 11, 1, "CLOSED", 5.0)
+
+
+def test_last_touch_negative_beats_earlier_positive_but_later_positive_reopens():
+    recs = [rec(10, C, [pos(net=5.0)], li=0), rec(10, C, [sig(net=-2.0)], li=1),     # pos then neg: closed at block end
+            rec(11, C, [sig(net=-2.0)], li=0), rec(11, C, [pos(net=7.0)], li=1)]     # neg then pos: OPEN at block end
+    eps, cov = build_episodes(recs)
+    assert [(e["open_block"], e["peak_net_usd"]) for e in eps] == [(11, 7.0)] and len(cov["intra_block"]) == 1
+    assert cov["intra_block"][0]["block"] == 10 and cov["intra_block"][0]["peak_net_usd"] == 5.0
+
+
+def mkep(a, b, o, c, v, **k):
+    d = {"episode_id": f"{a}|{b}|{o}", "pool_cheap": a, "pool_expensive": b, "open_block": o, "close_block": c, "peak_net_usd": v,
+         "peak_signal": {"would_block": []}, "would_order": False}
+    d.update(k)
+    return d
+
+
+def test_cluster_one_cheap_pool_three_counterparts_value_is_max_not_sum():
+    eps = [mkep("d", "p1", 10, 13, 10.0), mkep("d", "p2", 11, 14, 30.0), mkep("d", "p3", 12, 15, 20.0)]
+    cl = R.build_clusters(eps, 100)
+    assert len(cl) == 1
+    c = cl[0]
+    assert (c["value_usd"], c["sum_of_pairs_usd"], c["n_pairs"]) == (30.0, 60.0, 3)
+    assert (c["open_block"], c["close_block"], c["duration_blocks"]) == (10, 15, 5)
+    sec = R.cluster_section(cl, eps)
+    assert sec["value_sum"] == 30.0 and sec["pre_dedup_pair_level"]["peak_sum_usd"] == 60.0 and sec["n_clusters"] == 1
+    assert sec["pre_dedup_pair_level"]["episodes"] == 3 and sec["post_dedup_cluster_level"]["clusters"] == 1
+
+
+def test_cluster_requires_pool_sharing_and_interval_overlap():
+    # same pool but disjoint intervals [10,12) and [12,14): touching boundaries do NOT overlap
+    assert len(R.build_clusters([mkep("d", "p1", 10, 12, 1.0), mkep("d", "p2", 12, 14, 2.0)], 50)) == 2
+    # overlapping intervals but no shared pool
+    assert len(R.build_clusters([mkep("a", "b", 10, 14, 1.0), mkep("c", "e", 11, 15, 2.0)], 50)) == 2
+    # transitive: A~B (share d, overlap), B~C (share p2, overlap), A!~C directly
+    cl = R.build_clusters([mkep("d", "p1", 10, 12, 1.0), mkep("d", "p2", 11, 14, 5.0), mkep("x", "p2", 13, 16, 3.0)], 50)
+    assert len(cl) == 1 and cl[0]["value_usd"] == 5.0 and (cl[0]["open_block"], cl[0]["close_block"]) == (10, 16)
+    # a still-open episode extends to window_end+1 and overlaps a later one
+    cl = R.build_clusters([mkep("d", "p1", 10, None, 4.0, status="RIGHT_CENSORED"), mkep("d", "p2", 40, 41, 9.0)], 50)
+    assert len(cl) == 1 and cl[0]["status"] == "RIGHT_CENSORED" and cl[0]["close_block"] is None and cl[0]["duration_blocks"] is None
+
+
+def test_cluster_level_funnel_all_vs_any_and_would_order():
+    e1 = mkep("d", "p1", 10, 13, 10.0, peak_signal={"would_block": ["A"]}, would_order=True)
+    e2 = mkep("d", "p2", 11, 14, 20.0, peak_signal={"would_block": ["A", "B"]})
+    e3 = mkep("q", "r", 10, 11, 5.0, peak_signal={"would_block": ["B"]})
+    cl = R.build_clusters([e1, e2, e3], 50)
+    sec = R.cluster_section(cl, [e1, e2, e3])
+    f = sec["funnel"]
+    assert f["A"] == {"all_blocked_clusters": 1, "all_blocked_value_usd": 20.0, "any_blocked_clusters": 1, "any_blocked_value_usd": 20.0}
+    assert f["B"]["all_blocked_clusters"] == 1 and f["B"]["all_blocked_value_usd"] == 5.0        # only cluster {q,r}
+    assert f["B"]["any_blocked_clusters"] == 2 and f["B"]["any_blocked_value_usd"] == 25.0
+    assert (sec["would_order_any"], sec["would_order_all"], sec["would_order_value_any_usd"]) == (1, 0, 20.0)
+
+
+def test_cluster_section_degenerate_uses_closed_clusters():
+    eps = [mkep(f"a{i}", f"b{i}", 10 + 10 * i, 12 + 10 * i, 1.0) for i in range(19)]
+    sec = R.cluster_section(R.build_clusters(eps, 500), eps)
+    assert sec["degenerate"] is True and sec["conclusion"].startswith("DEGENERATE")
+    eps.append(mkep("a99", "b99", 300, 302, 1.0))
+    assert R.cluster_section(R.build_clusters(eps, 500), eps)["degenerate"] is False
+
+
+def test_hook_signal_statistics():
+    hk = sig(cheap=C, exp=E_, net=1.0, hook_unmodeled=True)
+    hk2 = sig(cheap=C, exp=E_, net=2.0, would_block=["V4_HOOKS_NONZERO"])
+    hk3 = sig(cheap=X, exp=E_, net=3.0, hook_unmodeled=True)
+    plain = sig(cheap=X, exp=C, net=1.0)
+    _, cov = build_episodes([rec(10, C, [hk, hk2, hk3, plain])])
+    assert cov["hook_signals"] == 3 and cov["hook_pools"] == 3 and cov["hook_pairs"] == 2

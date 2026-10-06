@@ -414,3 +414,16 @@ def test_window_end_block_defaults_from_episodes_json(tmp_path):
     epf.write_text(_json.dumps({"episodes": [e], "window_end_block": 110, "flags": ["SHARDS_NOT_GIVEN"], "touch_filter": False}))
     A.main(["--episodes", str(epf), "--shards-dir", str(shards), "--watchlist", str(wl), "--out", str(out)])
     assert "EPISODES_UNFILTERED" in _json.loads(out.read_text())["summary"]["flags"]
+
+
+def test_hooked_incumbent_stats_count_and_usd():
+    HK = "0x" + "9a" * 20
+    meta = {PA: {"token0": X, "token1": Y, "hooks": "0x" + "0" * 40}, PB: {"token0": X, "token1": Y, "hooks": HK},
+            PC: {"token0": Y, "token1": Z}}
+    hooked = A.hooked_pools_of(meta)
+    assert hooked == {PB}
+    mk = lambda tx, pools, usd: IncumbentTx(tx_hash=tx, block_number=1, transaction_index=0, invoker_from="f", invoker_to="t",
+                                           swap_count=len(pools), pools=list(pools), tokens=[X] * len(pools), cycle_token=X,
+                                           raw_profit=1, gross_profit_usd=usd, gross_profit_info={})
+    st = A.hooked_incumbent_stats([mk("0x1", (PA, PB), 2.5), mk("0x2", (PA, PC), 9.0), mk("0x3", (PB, PA), None), mk("0x4", (PB, PB), 1.5)], hooked)
+    assert st == {"hooked_pools_known": 1, "incumbent_txs": 3, "gross_usd_sum": 4.0, "gross_usd_null_count": 1, "incumbent_txs_total": 4}
