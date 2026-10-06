@@ -229,7 +229,12 @@ fn test_h3_submitter_level_m2_independent_rejection() {
     // Gate has no block clock, so Gate wouldn't reject head mismatch on its own
     assert!(test_env.block_clock.head_block() > 0);
 
-    let submitter_block_clock = Arc::new(MockBlockClock::new(100));
+    let (input, _, _) = load_one_golden_record();
+    test_env.align_with_input(&input);
+    let plausible_head = input.l2_head_block;
+    assert!(plausible_head > 50_000_000, "Golden record head must be plausible for rh_plan (>50M)");
+
+    let submitter_block_clock = Arc::new(MockBlockClock::new(plausible_head));
 
     let mut submitter = Submitter::new_test_mock(
         test_env.gate.clone(),
@@ -241,13 +246,9 @@ fn test_h3_submitter_level_m2_independent_rejection() {
         SubmitMode::Live,
     );
 
-    let (mut input, _, _) = load_one_golden_record();
-    test_env.align_with_input(&input);
-    input.l2_head_block = 100; // Aligned with submitter_block_clock
-
-    // 1. Forge head block
+    // 1. Forge head block with a value still plausible to rh_plan (>50M) but mismatched with submitter_block_clock
     let mut bad_head_input = input.clone();
-    bad_head_input.l2_head_block = 150; // Different from submitter_block_clock (100)
+    bad_head_input.l2_head_block = plausible_head + 1; // Plausible to plan (>50M), only Submitter M2 check can refuse
     let res = submitter.submit_order(&bad_head_input);
     match res {
         Err(SubmitError::GateRefused(refusal)) => {

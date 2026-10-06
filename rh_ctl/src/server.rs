@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone)]
 pub struct ServerConfig {
@@ -89,6 +89,7 @@ impl TraceLogger {
 pub struct ControlPlaneServer {
     config: ServerConfig,
     running: Arc<AtomicBool>,
+    halted_flushed: Arc<AtomicBool>,
     server_thread: Option<JoinHandle<()>>,
 }
 
@@ -158,6 +159,8 @@ impl ControlPlaneServer {
         let running = Arc::new(AtomicBool::new(true));
         let running_clone = Arc::clone(&running);
         let config_clone = config.clone();
+        let halted_flushed = Arc::new(AtomicBool::new(false));
+        let halted_flushed_clone = Arc::clone(&halted_flushed);
 
         let server_thread = thread::Builder::new()
             .name("rh_ctl_uds_server".to_string())
@@ -170,16 +173,19 @@ impl ControlPlaneServer {
                     outbound_rx,
                     trace_logger,
                     running_clone,
+                    halted_flushed_clone,
                 );
             })?;
 
         Ok(Self {
             config,
             running,
+            halted_flushed,
             server_thread: Some(server_thread),
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn run_loop(
         listener: UnixListener,
         config: ServerConfig,
@@ -188,6 +194,7 @@ impl ControlPlaneServer {
         outbound_rx: Receiver<OutboundMessage>,
         trace_logger: Option<TraceLogger>,
         running: Arc<AtomicBool>,
+        halted_flushed: Arc<AtomicBool>,
     ) {
         let mut active_client: Option<(Arc<AtomicBool>, Sender<OutboundMessage>)> = None;
         let mut last_activity_ns = clock.monotonic_now_ns();
@@ -252,6 +259,7 @@ impl ControlPlaneServer {
                             let running_writer = Arc::clone(&running);
                             let trace_for_writer = trace_logger.clone();
                             let clock_for_writer = clock.clone();
+                            let halted_flushed_writer = Arc::clone(&halted_flushed);
                             thread::spawn(move || {
                                 Self::client_writer_loop(
                                     writer_stream,
@@ -260,6 +268,7 @@ impl ControlPlaneServer {
                                     clock_for_writer,
                                     is_connected_writer,
                                     running_writer,
+                                    halted_flushed_writer,
                                 );
                             });
 
@@ -324,6 +333,7 @@ impl ControlPlaneServer {
         let _ = std::fs::remove_file(&config.socket_path);
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn client_writer_loop(
         mut stream: UnixStream,
         rx: Receiver<OutboundMessage>,
@@ -331,10 +341,12 @@ impl ControlPlaneServer {
         clock: DynClock,
         is_connected: Arc<AtomicBool>,
         running: Arc<AtomicBool>,
+        halted_flushed: Arc<AtomicBool>,
     ) {
         while running.load(Ordering::Relaxed) && is_connected.load(Ordering::Relaxed) {
             match rx.recv_timeout(Duration::from_millis(10)) {
                 Ok(msg) => {
+                    let is_halted_msg = matches!(msg, OutboundMessage::Halted(_));
                     if let Ok(serialized) = serde_json::to_string(&msg) {
                         if let Some(ref logger) = trace_logger {
                             if let Ok(val) = serde_json::from_str::<serde_json::Value>(&serialized) {
@@ -347,6 +359,9 @@ impl ControlPlaneServer {
                             break;
                         }
                         let _ = stream.flush();
+                        if is_halted_msg {
+                            halted_flushed.store(true, Ordering::Release);
+                        }
                     }
                 }
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
@@ -437,6 +452,18 @@ impl ControlPlaneServer {
                 }
             }
         }
+    }
+
+    /// Waits until any pending `halted` message is flushed to the bridge UDS, or up to `timeout`.
+    pub fn wait_for_halted_flush(&self, timeout: Duration) -> bool {
+        let start = Instant::now();
+        while start.elapsed() < timeout {
+            if self.halted_flushed.load(Ordering::Acquire) {
+                return true;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        self.halted_flushed.load(Ordering::Acquire)
     }
 
     pub fn shutdown(mut self) {

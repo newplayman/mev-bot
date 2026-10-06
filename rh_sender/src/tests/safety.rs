@@ -27,7 +27,7 @@ fn make_order(tx: &SignedRawTx) -> CheckOrder {
         order_id: tx.order_id.clone(),
         quote_block: 100,
         head_block: 100,
-        now_unix: 0.0,
+        now_unix: 1.0,
         nonce: tx.nonce,
         worst_case_wei: 1000,
     }

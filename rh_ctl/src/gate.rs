@@ -296,6 +296,19 @@ impl Gate {
         }
     }
 
+    /// Validates whether the executor address matches ^0x[0-9a-fA-F]{40}$ and is not all-zero.
+    pub fn is_valid_executor_address(exec: &str) -> bool {
+        let trimmed = exec.trim();
+        if trimmed.len() != 42 || !trimmed.starts_with("0x") {
+            return false;
+        }
+        let hex_part = &trimmed[2..];
+        if !hex_part.chars().all(|c| c.is_ascii_hexdigit()) {
+            return false;
+        }
+        !hex_part.chars().all(|c| c == '0')
+    }
+
     /// Hot-path lock-free check & reserve (< 2 µs typical).
     /// Enforces §4 items 1-8.
     pub fn check_and_reserve<'a>(&'a self, order: &'a CheckOrder) -> Result<Permit<'a>, Refusal> {
@@ -306,27 +319,20 @@ impl Gate {
             return Err(self.record_refusal(order, RefusalReason::Halted));
         }
 
-        // Recommended check: Gate refuses when executor address is empty or zero
-        let trimmed_exec = self.config.executor.trim();
-        let is_executor_empty_or_zero = trimmed_exec.is_empty()
-            || trimmed_exec == "0x0"
-            || (trimmed_exec.starts_with("0x") && !trimmed_exec[2..].is_empty() && trimmed_exec[2..].chars().all(|c| c == '0'))
-            || trimmed_exec.chars().all(|c| c == '0');
-        if is_executor_empty_or_zero {
+        // Gate refuses when executor address does not match ^0x[0-9a-fA-F]{40}$ or is all-zero (m2)
+        if !Self::is_valid_executor_address(&self.config.executor) {
             return Err(self.record_refusal(order, RefusalReason::InvalidExecutor));
         }
 
-        // H3 check: reject non-finite now (NaN/±inf) via !is_finite() and negative now before any comparison
-        if !order.now_unix.is_finite() || order.now_unix < 0.0 {
+        // H3 & m3 check: reject non-finite now (NaN/±inf) and non-positive now (<= 0.0) before drift check
+        if !order.now_unix.is_finite() || order.now_unix <= 0.0 {
             return Err(self.record_refusal(order, RefusalReason::WallTimeDrift));
         }
 
         // M2 check: wall time drift (|Δnow| <= 2.0 s)
-        if order.now_unix > 0.0 {
-            let gate_now_sec = (self.clock.wall_now_ms() as f64) / 1000.0;
-            if (order.now_unix - gate_now_sec).abs() > 2.0 {
-                return Err(self.record_refusal(order, RefusalReason::WallTimeDrift));
-            }
+        let gate_now_sec = (self.clock.wall_now_ms() as f64) / 1000.0;
+        if (order.now_unix - gate_now_sec).abs() > 2.0 {
+            return Err(self.record_refusal(order, RefusalReason::WallTimeDrift));
         }
 
         // M2 check: block clock monotonicity and head match
@@ -577,8 +583,8 @@ impl Gate {
     ) -> Result<Option<OrderOutcome>, CtlError> {
         // M6+ validation: token_deltas strictly [{token, holder == executor, amount signed decimal string}]
         for delta in &token_deltas {
-            if !delta.token.starts_with("0x") || delta.token.len() != 42 {
-                return Err(CtlError::ProtocolViolation(format!("invalid token address: {}", delta.token)));
+            if let Err(e) = delta.validate() {
+                return Err(CtlError::ProtocolViolation(format!("{}: {}", e, delta.token)));
             }
             if !self.config.executor.is_empty() && !delta.holder.eq_ignore_ascii_case(&self.config.executor) {
                 return Err(CtlError::ProtocolViolation(format!(

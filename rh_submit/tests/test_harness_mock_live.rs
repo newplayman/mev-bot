@@ -265,9 +265,7 @@ fn test_harness_mock_live_full_pipeline() {
     );
 
     // 5. Receive order_sent
-    let sent_line = read_line(&mut reader, Duration::from_secs(5));
-    let sent_json: Value = serde_json::from_str(&sent_line).expect("parse order_sent");
-    assert_eq!(sent_json["type"], "order_sent");
+    let sent_json = read_msg_of_type(&mut reader, "order_sent", Duration::from_secs(5));
     let tx_hash = sent_json["tx_hash"].as_str().expect("tx_hash string").to_string();
     let order_id = sent_json["order_id"].as_str().expect("order_id string").to_string();
     assert!(tx_hash.starts_with("0x") && tx_hash.len() == 66);
@@ -294,8 +292,7 @@ fn test_harness_mock_live_full_pipeline() {
     );
 
     // 7. Receive order_outcome
-    let outcome_line = read_line(&mut reader, Duration::from_secs(5));
-    let outcome_json: Value = serde_json::from_str(&outcome_line).expect("parse order_outcome");
+    let outcome_json = read_msg_of_type(&mut reader, "order_outcome", Duration::from_secs(5));
     assert_eq!(outcome_json["type"], "order_outcome");
     assert_eq!(outcome_json["order_id"], order_id);
     assert_eq!(outcome_json["tx_hash"], tx_hash);

@@ -158,10 +158,14 @@ impl SubmitInput {
             .or_else(|| self.order.get("id"))
             .and_then(|v| v.as_str())
             .map(|s| s.to_string())
-            .unwrap_or_else(|| "syn_0".to_string())
+            .unwrap_or_else(|| {
+                static SYN_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                format!("syn_{}", SYN_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+            })
     }
 
     /// Sets or overrides order identifier.
+    #[cfg(any(test, feature = "test-mock"))]
     pub fn set_order_id(&mut self, id: impl Into<String>) {
         if let Some(obj) = self.order.as_object_mut() {
             obj.insert("order_id".to_string(), serde_json::Value::String(id.into()));
@@ -183,6 +187,7 @@ impl SubmitInput {
     }
 
     /// Re-stamps the input with fresh wall time, block head, and expected nonce.
+    #[cfg(any(test, feature = "test-mock"))]
     pub fn restamp(&mut self, now_unix: f64, head_block: u64, nonce: u64) {
         let lag = self.l2_head_block.saturating_sub(self.quote_block());
         self.now_unix = now_unix;

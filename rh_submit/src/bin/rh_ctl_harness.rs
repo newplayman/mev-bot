@@ -395,6 +395,7 @@ fn load_synthetic_orders(file_path: &Path) -> Result<Vec<SyntheticOrder>, String
             .map_err(|e| format!("parse JSON on line {}: {}", line_no + 1, e))?;
 
         let inputs_val = record.get("inputs").unwrap_or(&record);
+        #[allow(unused_mut)]
         let mut input = SubmitInput::from_json(inputs_val)
             .map_err(|e| format!("parse SubmitInput on line {}: {}", line_no + 1, e))?;
 
@@ -418,6 +419,7 @@ fn load_synthetic_orders(file_path: &Path) -> Result<Vec<SyntheticOrder>, String
             .map(|s| s.to_string())
             .unwrap_or_else(|| line_order_id.clone());
 
+        #[cfg(feature = "test-mock")]
         input.set_order_id(&line_order_id);
 
         orders.push(SyntheticOrder {
@@ -427,6 +429,13 @@ fn load_synthetic_orders(file_path: &Path) -> Result<Vec<SyntheticOrder>, String
     }
 
     Ok(orders)
+}
+
+fn handle_halt_exit(server: ControlPlaneServer, reason: &str) -> ! {
+    eprintln!("rh-ctl-harness fail-closed halt: {}", reason);
+    server.wait_for_halted_flush(Duration::from_millis(500));
+    server.shutdown();
+    std::process::exit(1);
 }
 
 fn main() {
@@ -693,13 +702,13 @@ fn main() {
         trace_path: Some(trace_path.clone()),
     };
 
-    let server = match ControlPlaneServer::start(server_config, gate.clone(), clock.clone()) {
+    let mut server = Some(match ControlPlaneServer::start(server_config, gate.clone(), clock.clone()) {
         Ok(srv) => srv,
         Err(e) => {
             eprintln!("rh-ctl-harness fatal: start ControlPlaneServer failed: {}", e);
             std::process::exit(1);
         }
-    };
+    });
 
     // 11. Print required startup line with executor address
     let pid = std::process::id();
@@ -758,9 +767,7 @@ fn main() {
 
             // Check if fail-closed halt latch tripped
             if gate.is_halted() {
-                eprintln!("rh-ctl-harness fail-closed halt: gate is halted");
-                server.shutdown();
-                std::process::exit(1);
+                handle_halt_exit(server.take().unwrap(), "gate is halted");
             }
 
             // Wait for active lease and governor_ok from Python bridge
@@ -768,9 +775,7 @@ fn main() {
                 && (!gate.is_governor_ok() || gate.current_lease_id().is_empty())
             {
                 if gate.is_halted() {
-                    eprintln!("rh-ctl-harness fail-closed halt: gate halted while waiting for lease");
-                    server.shutdown();
-                    std::process::exit(1);
+                    handle_halt_exit(server.take().unwrap(), "gate halted while waiting for lease");
                 }
                 std::thread::sleep(Duration::from_millis(50));
             }
@@ -778,9 +783,7 @@ fn main() {
             // Wait until previous order's outcome_ack is received
             while running.load(Ordering::Relaxed) && gate.is_outcome_ack_pending() {
                 if gate.is_halted() {
-                    eprintln!("rh-ctl-harness fail-closed halt: gate halted while waiting for outcome_ack");
-                    server.shutdown();
-                    std::process::exit(1);
+                    handle_halt_exit(server.take().unwrap(), "gate halted while waiting for outcome_ack");
                 }
                 std::thread::sleep(Duration::from_millis(10));
             }
@@ -844,11 +847,10 @@ fn main() {
                         err
                     );
                     if matches!(err, SubmitError::Halted(_)) || gate.is_halted() {
-                        eprintln!(
-                            "rh-ctl-harness fail-closed halt: submitter or gate halted during submit_order"
+                        handle_halt_exit(
+                            server.take().unwrap(),
+                            "submitter or gate halted during submit_order",
                         );
-                        server.shutdown();
-                        std::process::exit(1);
                     }
                     continue;
                 }
@@ -936,9 +938,7 @@ fn main() {
                     break;
                 }
                 if gate.is_halted() {
-                    eprintln!("rh-ctl-harness fail-closed halt: gate halted while waiting for outcome_ack");
-                    server.shutdown();
-                    std::process::exit(1);
+                    handle_halt_exit(server.take().unwrap(), "gate halted while waiting for outcome_ack");
                 }
                 std::thread::sleep(Duration::from_millis(10));
             }
@@ -965,8 +965,13 @@ fn main() {
         }
 
         if cli.exit_after_orders {
+            if gate.is_halted() {
+                handle_halt_exit(server.take().unwrap(), "gate is halted before exit_after_orders");
+            }
             println!("rh-ctl-harness synthetic orders completed: clean exit");
-            server.shutdown();
+            if let Some(s) = server.take() {
+                s.shutdown();
+            }
             std::process::exit(0);
         }
     }
@@ -974,15 +979,15 @@ fn main() {
     // Keep running server for heartbeats until termination signal or halt
     while running.load(Ordering::Relaxed) {
         if gate.is_halted() {
-            eprintln!("rh-ctl-harness fail-closed halt: gate entered halted state");
-            server.shutdown();
-            std::process::exit(1);
+            handle_halt_exit(server.take().unwrap(), "gate entered halted state");
         }
         std::thread::sleep(Duration::from_millis(100));
     }
 
     println!("rh-ctl-harness shutting down cleanly...");
-    server.shutdown();
+    if let Some(s) = server.take() {
+        s.shutdown();
+    }
     std::process::exit(0);
 }
 
