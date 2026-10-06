@@ -1,0 +1,1141 @@
+{
+  "attribution": [
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81709345,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 16358,
+        "decoded_raw_profit": 26188,
+        "raw_amount": 26188,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.016358
+      },
+      "gross_profit_usd": 0.016358,
+      "invoker_from": "0x1585631c232796adb463be8f34cf74bc9ac3326f",
+      "invoker_to": "0x076b36019cfb1604ae452a31fafda70dea87fbb0",
+      "last_recipient": "0x076b36019cfb1604ae452a31fafda70dea87fbb0",
+      "meta_sources": [
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0xfbadffca5e8dfa71f33f9cd22bb5ceaab6ad9e17b6f1ce8f0c21012bac3e2db3",
+        "0x7d848146e295397a9ecbc729f2193b96bcf35577"
+      ],
+      "raw_profit": 26188,
+      "swap_count": 2,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x3df3644bcf4ce0d993e18c86c3080e53bfea06f1"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 3,
+      "tx_hash": "0x691257c7d8a5bacf36920fef1eb81a37f6aa246afb13c7152770774655aa488c",
+      "validation": {
+        "confirmed_net_raw": 16358,
+        "confirmed_usd": 0.016358,
+        "cycle_token_net": 16358,
+        "net_over_raw": 0.6246372384298152,
+        "other_net_acquired": {},
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81709357,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 19538,
+        "decoded_raw_profit": 19538,
+        "raw_amount": 19538,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.019538
+      },
+      "gross_profit_usd": 0.019538,
+      "invoker_from": "0xae5ec713342b07ede21643615309a3f776776593",
+      "invoker_to": "0x6c9c7c9cb0995b018cb19065db44f85da39c16af",
+      "last_recipient": "0x6c9c7c9cb0995b018cb19065db44f85da39c16af",
+      "meta_sources": [
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0xe368ca47a402c60babd7c373088873c698501384641927df26f4ba3d1af27cf0",
+        "0x475a7b994a6e5a9166c2df026fdff494b9c06b72"
+      ],
+      "raw_profit": 19538,
+      "swap_count": 2,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x894e1ec2d74ffe5aef8dc8a9e84686accb964f2a"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 10,
+      "tx_hash": "0x3fd192d57c166e15f34c8f3939b77ed329329247ba71f6baccd6f6a345cbe66d",
+      "validation": {
+        "confirmed_net_raw": 19538,
+        "confirmed_usd": 0.019538,
+        "cycle_token_net": 19538,
+        "net_over_raw": 1.0,
+        "other_net_acquired": {},
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81710337,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 15102,
+        "decoded_raw_profit": 15102,
+        "raw_amount": 15102,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.015102
+      },
+      "gross_profit_usd": 0.015102,
+      "invoker_from": "0x05e66e1ca3b95fc7338f27df0755b543c5b65517",
+      "invoker_to": "0x05e66e1ca3b95fc7338f27df0755b543c5b65517",
+      "last_recipient": "0x05e66e1ca3b95fc7338f27df0755b543c5b65517",
+      "meta_sources": [
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0x4ac4259eb99dce57268a856719d087fa1a53569b2fed6f330aabe32d9a4aa4f5",
+        "0x960f79d8dfec7f2f0c1b24cdac6bb9df1371c6e2"
+      ],
+      "raw_profit": 15102,
+      "swap_count": 2,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0xc0d6457c16cc70d6790dd43521c899c87ce02f35"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 5,
+      "tx_hash": "0xe2400122bd69ceb203b7e2ea0537809ee4c20cacb4720a830b719949bb20b0b1",
+      "validation": {
+        "confirmed_net_raw": 15102,
+        "confirmed_usd": 0.015102,
+        "cycle_token_net": 15102,
+        "net_over_raw": 1.0,
+        "other_net_acquired": {},
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81710802,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 17047,
+        "decoded_raw_profit": 26911,
+        "raw_amount": 26911,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.017047
+      },
+      "gross_profit_usd": 0.017047,
+      "invoker_from": "0xe200eef0de55f47cba5bb46f08df4ad9521b5665",
+      "invoker_to": "0x076b36019cfb1604ae452a31fafda70dea87fbb0",
+      "last_recipient": "0x076b36019cfb1604ae452a31fafda70dea87fbb0",
+      "meta_sources": [
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0xfbadffca5e8dfa71f33f9cd22bb5ceaab6ad9e17b6f1ce8f0c21012bac3e2db3",
+        "0x7d848146e295397a9ecbc729f2193b96bcf35577"
+      ],
+      "raw_profit": 26911,
+      "swap_count": 2,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x3df3644bcf4ce0d993e18c86c3080e53bfea06f1"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 1,
+      "tx_hash": "0x4852cdee9e55e100d36ddd3c5765be7aed49cb0a27e506f3f4cd77a3065c34f1",
+      "validation": {
+        "confirmed_net_raw": 17047,
+        "confirmed_usd": 0.017047,
+        "cycle_token_net": 17047,
+        "net_over_raw": 0.633458437070343,
+        "other_net_acquired": {},
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": false,
+      "block_number": 81711495,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 18910,
+        "decoded_raw_profit": 18910,
+        "raw_amount": 18910,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.01891
+      },
+      "gross_profit_usd": 0.01891,
+      "invoker_from": "0x0dce728253f2ee31bf1a82b68713e29350fd1b45",
+      "invoker_to": "0xd4cdaf16504275512fba5ddda17dc70f0a5a40c1",
+      "last_recipient": null,
+      "meta_sources": [
+        "watchlist",
+        "registry",
+        "registry",
+        "registry"
+      ],
+      "pools": [
+        "0x50eb83af544ad347f9c8660aaec4a26bacc7e71b",
+        "0x918d57ecc7ec9189d106745e379811b9fbb79f95",
+        "0x3a38147beb45b2f7d510675b1fa7813a190f66a3",
+        "0x4ad8f87ef75d98b19d55b4b8731ca44cb5e3fabc6d79f66f66aa38c1cd8606e9"
+      ],
+      "raw_profit": 18910,
+      "swap_count": 4,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x98096d17e191b3da1d5f99a6d7b3584351b11e18",
+        "0x813d909bec3d16c10a6e1e5e0a6725c332f735ba",
+        "0x020bfc650a365f8bb26819deaabf3e21291018b4"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 13,
+      "tx_hash": "0xd33019320c29f42625e8ad36b0cdb3c07c56026492c1275d7dc480bd7c375eae",
+      "validation": {
+        "confirmed_net_raw": 18910,
+        "confirmed_usd": 0.01891,
+        "cycle_token_net": 18910,
+        "net_over_raw": 1.0,
+        "other_net_acquired": {},
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81712318,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 243041,
+        "decoded_raw_profit": 243041,
+        "raw_amount": 243041,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.243041
+      },
+      "gross_profit_usd": 0.243041,
+      "invoker_from": "0x044cc0f32173a6f7930741ae7660e03e510c8fa6",
+      "invoker_to": "0xfc39019712e47ba86b9dd8893bd6d6ebe9e7d9f4",
+      "last_recipient": "0xfc39019712e47ba86b9dd8893bd6d6ebe9e7d9f4",
+      "meta_sources": [
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0x8f59bdc52af3d19f2dbf721289c63d40aa6d6e7bf27a7614eb308f42e0b541f9",
+        "0xe2b46c905e12ab8e2f864e4821a4325884c1b126"
+      ],
+      "raw_profit": 243041,
+      "swap_count": 2,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x1b0e319c6a659f002271b69db8a7df2f911c153e"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 1,
+      "tx_hash": "0x604e25299c8b4bee655ad1ac8ffd3addead9cabf35b78277515cf926274da39a",
+      "validation": {
+        "confirmed_net_raw": 243041,
+        "confirmed_usd": 0.243041,
+        "cycle_token_net": 243041,
+        "net_over_raw": 1.0,
+        "other_net_acquired": {},
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81712780,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 35123,
+        "decoded_raw_profit": 35123,
+        "raw_amount": 35123,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.035123
+      },
+      "gross_profit_usd": 0.035123,
+      "invoker_from": "0xa8be888c28d0a81b624bc9937f51293b0f63ffc1",
+      "invoker_to": "0x6c9c7c9cb0995b018cb19065db44f85da39c16af",
+      "last_recipient": "0x6c9c7c9cb0995b018cb19065db44f85da39c16af",
+      "meta_sources": [
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0xed4b84cc4fa3457c2f26a4eef10afb36e9eb2380ccbd8b41e71f79abdf3d362c",
+        "0xb461eff268e45ee19e66fd5cbfc859e68aa85bcf"
+      ],
+      "raw_profit": 35123,
+      "swap_count": 2,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0xab093def657f15df31b33922a95e047add645b29"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 15,
+      "tx_hash": "0x300df5f068f96f28810df25dae9e97b628433e81004b8df9dca1eb23ad07c185",
+      "validation": {
+        "confirmed_net_raw": 35123,
+        "confirmed_usd": 0.035123,
+        "cycle_token_net": 35123,
+        "net_over_raw": 1.0,
+        "other_net_acquired": {},
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81712788,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 20998,
+        "decoded_raw_profit": 23156,
+        "raw_amount": 23156,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.020998
+      },
+      "gross_profit_usd": 0.020998,
+      "invoker_from": "0xae5ec713342b07ede21643615309a3f776776593",
+      "invoker_to": "0x6c9c7c9cb0995b018cb19065db44f85da39c16af",
+      "last_recipient": "0x6c9c7c9cb0995b018cb19065db44f85da39c16af",
+      "meta_sources": [
+        "watchlist",
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0x14f8cf472104b8823340025c004d022de12ab0e4d7e8112a6dc73c1979e044ad",
+        "0xd78480cafef722d75519e13b9f516e5704d0d659",
+        "0x61e1210d8826d9b83702a5c833bbb541eb67b9d6"
+      ],
+      "raw_profit": 23156,
+      "swap_count": 3,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 7,
+      "tx_hash": "0x117c16167a6b2df5125a58bf9783227659409a0092c1a7c58c30f44934eb1e31",
+      "validation": {
+        "confirmed_net_raw": 20998,
+        "confirmed_usd": 0.020998,
+        "cycle_token_net": 20998,
+        "net_over_raw": 0.9068060114009328,
+        "other_net_acquired": {},
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": false,
+      "block_number": 81712796,
+      "cycle_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "gross_profit_info": {
+        "confirmed_net_raw": 24252897333527,
+        "decoded_raw_profit": 24252897333527,
+        "raw_amount": 24252897333527,
+        "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "usd": 0.06536109284918651
+      },
+      "gross_profit_usd": 0.06536109284918651,
+      "invoker_from": "0x337c2539784f42bdf989ba8bb03d20a95c4b1b6e",
+      "invoker_to": "0xa7dfebddcb3de3d74f729ac3e75e2592e77c4645",
+      "last_recipient": "0xa7dfebddcb3de3d74f729ac3e75e2592e77c4645",
+      "meta_sources": [
+        "watchlist",
+        "registry",
+        "watchlist"
+      ],
+      "pools": [
+        "0xd78480cafef722d75519e13b9f516e5704d0d659",
+        "0x87d4b0f84a898afd8c67bbe4e2a54ae88ea59169b12a3071f9617a6bc9c99295",
+        "0x88e97c5b9c8b1183f60d7ce7fca5bab7392fa445"
+      ],
+      "raw_profit": 24252897333527,
+      "swap_count": 3,
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
+        "0xd9db30bb0d2b8d2eae3826a1372117e058791e18"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 3,
+      "tx_hash": "0xb8e3013b8fdeba09f2beb20f511f10c0d2516c241872dfaa7528500c212f879b",
+      "validation": {
+        "confirmed_net_raw": 24252897333527,
+        "confirmed_usd": 0.06536109284918651,
+        "cycle_token_net": 24252897333527,
+        "net_over_raw": 1.0,
+        "other_net_acquired": {},
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81714257,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 14509,
+        "decoded_raw_profit": 14509,
+        "raw_amount": 14509,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.014509
+      },
+      "gross_profit_usd": 0.014509,
+      "invoker_from": "0xf026c816f61166f7ce96c8c132897f341f6ec1b9",
+      "invoker_to": "0x6c9c7c9cb0995b018cb19065db44f85da39c16af",
+      "last_recipient": "0x6c9c7c9cb0995b018cb19065db44f85da39c16af",
+      "meta_sources": [
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0x1db8d059664038a2ce51d10e638df644d08371af718f5a60ea1803e9ecc245dd",
+        "0x56000f3980200d0f39a9f2eefd5233b2196b4445"
+      ],
+      "raw_profit": 14509,
+      "swap_count": 2,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x39dbed3a2bd333467115de45665cc57f813c4571"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 6,
+      "tx_hash": "0x089018eedd4d6f9817cf7429360c7127407718cea293fbe0738950c8585d5ea2",
+      "validation": {
+        "confirmed_net_raw": 14509,
+        "confirmed_usd": 0.014509,
+        "cycle_token_net": 14509,
+        "net_over_raw": 1.0,
+        "other_net_acquired": {},
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81714575,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 13104,
+        "decoded_raw_profit": 18391,
+        "raw_amount": 18391,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.013104
+      },
+      "gross_profit_usd": 0.013104,
+      "invoker_from": "0x961ef5b989b27aa7ffe70190e90a07a11dca0b26",
+      "invoker_to": "0x28c14d5d39752f65f645681c1e22cb9993f075e5",
+      "last_recipient": "0x28c14d5d39752f65f645681c1e22cb9993f075e5",
+      "meta_sources": [
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0x14f8cf472104b8823340025c004d022de12ab0e4d7e8112a6dc73c1979e044ad",
+        "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+      ],
+      "raw_profit": 18391,
+      "swap_count": 2,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 10,
+      "tx_hash": "0x27c2464092c2794bf7afbf23d5fb0aa453ffcaab2c5f2ec6056c2ceb606791e8",
+      "validation": {
+        "confirmed_net_raw": 13104,
+        "confirmed_usd": 0.013104,
+        "cycle_token_net": 13104,
+        "net_over_raw": 0.7125224294491871,
+        "other_net_acquired": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+            "raw": 41,
+            "usd": 1.1049421312282173e-13
+          }
+        },
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81714855,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 14632,
+        "decoded_raw_profit": 21129,
+        "raw_amount": 21129,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.014632
+      },
+      "gross_profit_usd": 0.014632,
+      "invoker_from": "0x477fd98c600c36f46e135376d1e276afc3472ed3",
+      "invoker_to": "0x6c9c7c9cb0995b018cb19065db44f85da39c16af",
+      "last_recipient": "0x6c9c7c9cb0995b018cb19065db44f85da39c16af",
+      "meta_sources": [
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0x14f8cf472104b8823340025c004d022de12ab0e4d7e8112a6dc73c1979e044ad",
+        "0x7a35168956f129c032ec035cc47383a605a71df0"
+      ],
+      "raw_profit": 21129,
+      "swap_count": 2,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 10,
+      "tx_hash": "0x00169bbf17537402173433342ebad8a778c5de5e76faab953e684c757b3311bb",
+      "validation": {
+        "confirmed_net_raw": 14632,
+        "confirmed_usd": 0.014632,
+        "cycle_token_net": 14632,
+        "net_over_raw": 0.692507927493019,
+        "other_net_acquired": {},
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81715281,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 15760,
+        "decoded_raw_profit": 15760,
+        "raw_amount": 15760,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.01576
+      },
+      "gross_profit_usd": 0.01576,
+      "invoker_from": "0x05e66e1ca3b95fc7338f27df0755b543c5b65517",
+      "invoker_to": "0x05e66e1ca3b95fc7338f27df0755b543c5b65517",
+      "last_recipient": null,
+      "meta_sources": [
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0xaae0d815ee56e4092a5e5c2911e676fea50b2d6d",
+        "0x845b21902932be7f77f8ccbf793c17494f0ce7c6ffdcdb675d4dec701bc7601a"
+      ],
+      "raw_profit": 15760,
+      "swap_count": 2,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 6,
+      "tx_hash": "0x81556321db9a1eeb90881d9352e4a064fcfa3a506c78a532143d20d6d8237e7d",
+      "validation": {
+        "confirmed_net_raw": 15760,
+        "confirmed_usd": 0.01576,
+        "cycle_token_net": 15760,
+        "net_over_raw": 1.0,
+        "other_net_acquired": {},
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81718022,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 12827,
+        "decoded_raw_profit": 17970,
+        "raw_amount": 17970,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.012827
+      },
+      "gross_profit_usd": 0.012827,
+      "invoker_from": "0x563d67691a905badaefc3466e1662d8f2dd9b618",
+      "invoker_to": "0x28c14d5d39752f65f645681c1e22cb9993f075e5",
+      "last_recipient": "0x28c14d5d39752f65f645681c1e22cb9993f075e5",
+      "meta_sources": [
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0x14f8cf472104b8823340025c004d022de12ab0e4d7e8112a6dc73c1979e044ad",
+        "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+      ],
+      "raw_profit": 17970,
+      "swap_count": 2,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 6,
+      "tx_hash": "0x6d594a23c47d98ad78eb796cbac4f5a58b682e554bb37cfb26d828316bbd3094",
+      "validation": {
+        "confirmed_net_raw": 12827,
+        "confirmed_usd": 0.012827,
+        "cycle_token_net": 12827,
+        "net_over_raw": 0.7138007790762382,
+        "other_net_acquired": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+            "raw": 43,
+            "usd": 1.1588417473856914e-13
+          }
+        },
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81718334,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 515849,
+        "decoded_raw_profit": 515849,
+        "raw_amount": 515849,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.515849
+      },
+      "gross_profit_usd": 0.515849,
+      "invoker_from": "0xd604707af2b33910685fccf778b4e0cf5f6796c1",
+      "invoker_to": "0xd604707af2b33910685fccf778b4e0cf5f6796c1",
+      "last_recipient": null,
+      "meta_sources": [
+        "watchlist",
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0x9cafbcffc57619ebfe6217c9614a356285bfe6b5",
+        "0x95f9fcf8eb2d707d6c9c8175822c6005fcce759933e54f8d5ca6df458c8ccaf0",
+        "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551"
+      ],
+      "raw_profit": 515849,
+      "swap_count": 3,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x9fa1c5e90a11294f83a9f135b81ad1b537a5ffdc",
+        "0x0000000000000000000000000000000000000000"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 9,
+      "tx_hash": "0x3fb44af90d44a79dbd99fa4f8ef10b32439b82b857fbfa21bca1daa49be8d1a3",
+      "validation": {
+        "confirmed_net_raw": 515849,
+        "confirmed_usd": 0.515849,
+        "cycle_token_net": 0,
+        "net_over_raw": 1.0,
+        "other_net_acquired": {},
+        "profit_recipients": [
+          {
+            "addr": "0xeda7356f851951e061ee2914b7f430c68311099f",
+            "amount": 515849
+          }
+        ],
+        "reason": "PROFIT_TO_SINK_ADDRESS",
+        "sink_entity_evidence": "originator",
+        "status": "CONFIRMED_SINK"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81718340,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 54481,
+        "decoded_raw_profit": 54481,
+        "raw_amount": 54481,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.054481
+      },
+      "gross_profit_usd": 0.054481,
+      "invoker_from": "0xe44dd134b5c3ee711f23a97e5766c4b974e82409",
+      "invoker_to": "0xe44dd134b5c3ee711f23a97e5766c4b974e82409",
+      "last_recipient": null,
+      "meta_sources": [
+        "watchlist",
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+        "0x6f2469103a6047f9022229bca0cd71d48facfb44",
+        "0x8fb2273e40a44bd4b442bf7f24b953e46a7ecae7384038b266008ae44ebe62be"
+      ],
+      "raw_profit": 54481,
+      "swap_count": 3,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x56910d4409f3a0c78c64dd8d0545ff0705389870"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 19,
+      "tx_hash": "0x3fb04c23a9620c74fc60f3c93aa1a63d1adfabf2d56a8a41229c79f93cdd912b",
+      "validation": {
+        "confirmed_net_raw": 54481,
+        "confirmed_usd": 0.054481,
+        "cycle_token_net": 0,
+        "net_over_raw": 1.0,
+        "other_net_acquired": {},
+        "profit_recipients": [
+          {
+            "addr": "0xeda7356f851951e061ee2914b7f430c68311099f",
+            "amount": 54481
+          }
+        ],
+        "reason": "PROFIT_TO_SINK_ADDRESS",
+        "sink_entity_evidence": "originator",
+        "status": "CONFIRMED_SINK"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81718350,
+      "cycle_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "gross_profit_info": {
+        "confirmed_net_raw": 5526947978731,
+        "decoded_raw_profit": 7493413327176,
+        "raw_amount": 7493413327176,
+        "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "usd": 0.014895018728796387
+      },
+      "gross_profit_usd": 0.014895018728796387,
+      "invoker_from": "0x098443b6e0fa9499fb336439c9a7687e548a2a31",
+      "invoker_to": "0x6c9c7c9cb0995b018cb19065db44f85da39c16af",
+      "last_recipient": "0x6c9c7c9cb0995b018cb19065db44f85da39c16af",
+      "meta_sources": [
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0x14f8cf472104b8823340025c004d022de12ab0e4d7e8112a6dc73c1979e044ad",
+        "0x18ab375abb1891f998fb6e342613b339e8752486"
+      ],
+      "raw_profit": 7493413327176,
+      "swap_count": 2,
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 6,
+      "tx_hash": "0xc0b38df36fdd78b03ce6acded6d29a6d73c0ae21386de0014d8912cae4d6d89b",
+      "validation": {
+        "confirmed_net_raw": 5526947978731,
+        "confirmed_usd": 0.014895018728796387,
+        "cycle_token_net": 5526947978731,
+        "net_over_raw": 0.7375741517802955,
+        "other_net_acquired": {},
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81719237,
+      "cycle_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "gross_profit_info": {
+        "confirmed_net_raw": 6208334534622,
+        "decoded_raw_profit": 6208334534622,
+        "raw_amount": 6208334534622,
+        "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "usd": 0.01673134241966579
+      },
+      "gross_profit_usd": 0.01673134241966579,
+      "invoker_from": "0x36af22df5fd3cc170a80fbd7d4f33ecfb74b211d",
+      "invoker_to": "0x4e003d16e066c93b3b868557eeff85894d7984f6",
+      "last_recipient": null,
+      "meta_sources": [
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0x7a35168956f129c032ec035cc47383a605a71df0",
+        "0x14f8cf472104b8823340025c004d022de12ab0e4d7e8112a6dc73c1979e044ad"
+      ],
+      "raw_profit": 6208334534622,
+      "swap_count": 2,
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 5,
+      "tx_hash": "0x0b6f67fa5d2f1df61e02f602e3da76a099bac54c87cb01f5206c471524dfdf19",
+      "validation": {
+        "confirmed_net_raw": 6208334534622,
+        "confirmed_usd": 0.01673134241966579,
+        "cycle_token_net": 6208334534622,
+        "net_over_raw": 1.0,
+        "other_net_acquired": {},
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": false,
+      "block_number": 81719499,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 27282,
+        "decoded_raw_profit": 27282,
+        "raw_amount": 27282,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.027282
+      },
+      "gross_profit_usd": 0.027282,
+      "invoker_from": "0x05e66e1ca3b95fc7338f27df0755b543c5b65517",
+      "invoker_to": "0x05e66e1ca3b95fc7338f27df0755b543c5b65517",
+      "last_recipient": "0x05e66e1ca3b95fc7338f27df0755b543c5b65517",
+      "meta_sources": [
+        "watchlist",
+        "registry",
+        "watchlist"
+      ],
+      "pools": [
+        "0xa213ec692b2d6d37d075e7cb67577a1acae3f3a3",
+        "0xbdc03ad58db8be75c3ec6a7cc43d7f5075120e81cafef061ff1ac77fb07dc211",
+        "0xf896fd1e9076355f2f2d0a1f2dc1cd7b2acd18f6"
+      ],
+      "raw_profit": 27282,
+      "swap_count": 3,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0xd0ca71118ca21d674f9018a53026a38a0ab54dbf",
+        "0x020bfc650a365f8bb26819deaabf3e21291018b4"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 6,
+      "tx_hash": "0x2995bf897a30c06a2205a293af222c366f1d9cc6e25d99d7bf4d444442ce5d6f",
+      "validation": {
+        "confirmed_net_raw": 27282,
+        "confirmed_usd": 0.027282,
+        "cycle_token_net": 27282,
+        "net_over_raw": 1.0,
+        "other_net_acquired": {},
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    },
+    {
+      "all_legs_in_watchlist": true,
+      "block_number": 81720606,
+      "cycle_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "gross_profit_info": {
+        "confirmed_net_raw": 25840,
+        "decoded_raw_profit": 25840,
+        "raw_amount": 25840,
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "usd": 0.02584
+      },
+      "gross_profit_usd": 0.02584,
+      "invoker_from": "0x05e66e1ca3b95fc7338f27df0755b543c5b65517",
+      "invoker_to": "0x05e66e1ca3b95fc7338f27df0755b543c5b65517",
+      "last_recipient": "0x05e66e1ca3b95fc7338f27df0755b543c5b65517",
+      "meta_sources": [
+        "watchlist",
+        "watchlist",
+        "watchlist",
+        "watchlist"
+      ],
+      "pools": [
+        "0xe2b46c905e12ab8e2f864e4821a4325884c1b126",
+        "0xbb15d6b62c893a86912b5d4b14599f9cc72111e5898327dcadefa0352f20ae11",
+        "0xe2b46c905e12ab8e2f864e4821a4325884c1b126",
+        "0xda0ee6b8ef5d3a2338a15621fabf6619070f1b64"
+      ],
+      "raw_profit": 25840,
+      "swap_count": 4,
+      "tokens": [
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x1b0e319c6a659f002271b69db8a7df2f911c153e",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x1b0e319c6a659f002271b69db8a7df2f911c153e"
+      ],
+      "touches_hooked": true,
+      "transaction_index": 30,
+      "tx_hash": "0x655cbf69708b50db857260495c2cbd763ea0ed5017b130f9e714a354726e1d59",
+      "validation": {
+        "confirmed_net_raw": 25840,
+        "confirmed_usd": 0.02584,
+        "cycle_token_net": 25840,
+        "net_over_raw": 1.0,
+        "other_net_acquired": {},
+        "reason": "OK",
+        "status": "CONFIRMED"
+      },
+      "venue_combo": "v3+v4-hooked"
+    }
+  ],
+  "fixture_metadata_note": "Attribution has no pool-level venue labels. The supplied known pool row is exact; other attribution pool rows are explicit unverified V4-hook join assumptions used only to exercise a zero-gap golden.",
+  "registry": {
+    "0x14f8cf472104b8823340025c004d022de12ab0e4d7e8112a6dc73c1979e044ad": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x14f8cf472104b8823340025c004d022de12ab0e4d7e8112a6dc73c1979e044ad",
+      "venue": "uniswap_v4"
+    },
+    "0x16679e2ac1a798865ecf1c1639e67693ddb1c220": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+      "venue": "uniswap_v4"
+    },
+    "0x18ab375abb1891f998fb6e342613b339e8752486": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x18ab375abb1891f998fb6e342613b339e8752486",
+      "venue": "uniswap_v4"
+    },
+    "0x1db8d059664038a2ce51d10e638df644d08371af718f5a60ea1803e9ecc245dd": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x1db8d059664038a2ce51d10e638df644d08371af718f5a60ea1803e9ecc245dd",
+      "venue": "uniswap_v4"
+    },
+    "0x3a38147beb45b2f7d510675b1fa7813a190f66a3": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x3a38147beb45b2f7d510675b1fa7813a190f66a3",
+      "venue": "uniswap_v4"
+    },
+    "0x475a7b994a6e5a9166c2df026fdff494b9c06b72": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x475a7b994a6e5a9166c2df026fdff494b9c06b72",
+      "venue": "uniswap_v4"
+    },
+    "0x4ac4259eb99dce57268a856719d087fa1a53569b2fed6f330aabe32d9a4aa4f5": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x4ac4259eb99dce57268a856719d087fa1a53569b2fed6f330aabe32d9a4aa4f5",
+      "venue": "uniswap_v4"
+    },
+    "0x4ad8f87ef75d98b19d55b4b8731ca44cb5e3fabc6d79f66f66aa38c1cd8606e9": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x4ad8f87ef75d98b19d55b4b8731ca44cb5e3fabc6d79f66f66aa38c1cd8606e9",
+      "venue": "uniswap_v4"
+    },
+    "0x50eb83af544ad347f9c8660aaec4a26bacc7e71b": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x50eb83af544ad347f9c8660aaec4a26bacc7e71b",
+      "venue": "uniswap_v4"
+    },
+    "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "venue": "uniswap_v4"
+    },
+    "0x56000f3980200d0f39a9f2eefd5233b2196b4445": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x56000f3980200d0f39a9f2eefd5233b2196b4445",
+      "venue": "uniswap_v4"
+    },
+    "0x61e1210d8826d9b83702a5c833bbb541eb67b9d6": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x61e1210d8826d9b83702a5c833bbb541eb67b9d6",
+      "venue": "uniswap_v4"
+    },
+    "0x6f2469103a6047f9022229bca0cd71d48facfb44": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x6f2469103a6047f9022229bca0cd71d48facfb44",
+      "venue": "uniswap_v4"
+    },
+    "0x7a35168956f129c032ec035cc47383a605a71df0": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x7a35168956f129c032ec035cc47383a605a71df0",
+      "venue": "uniswap_v4"
+    },
+    "0x7d848146e295397a9ecbc729f2193b96bcf35577": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x7d848146e295397a9ecbc729f2193b96bcf35577",
+      "venue": "uniswap_v4"
+    },
+    "0x845b21902932be7f77f8ccbf793c17494f0ce7c6ffdcdb675d4dec701bc7601a": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x845b21902932be7f77f8ccbf793c17494f0ce7c6ffdcdb675d4dec701bc7601a",
+      "venue": "uniswap_v4"
+    },
+    "0x87d4b0f84a898afd8c67bbe4e2a54ae88ea59169b12a3071f9617a6bc9c99295": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x87d4b0f84a898afd8c67bbe4e2a54ae88ea59169b12a3071f9617a6bc9c99295",
+      "venue": "uniswap_v4"
+    },
+    "0x88e97c5b9c8b1183f60d7ce7fca5bab7392fa445": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x88e97c5b9c8b1183f60d7ce7fca5bab7392fa445",
+      "venue": "uniswap_v4"
+    },
+    "0x8f59bdc52af3d19f2dbf721289c63d40aa6d6e7bf27a7614eb308f42e0b541f9": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x8f59bdc52af3d19f2dbf721289c63d40aa6d6e7bf27a7614eb308f42e0b541f9",
+      "venue": "uniswap_v4"
+    },
+    "0x8fb2273e40a44bd4b442bf7f24b953e46a7ecae7384038b266008ae44ebe62be": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x8fb2273e40a44bd4b442bf7f24b953e46a7ecae7384038b266008ae44ebe62be",
+      "venue": "uniswap_v4"
+    },
+    "0x918d57ecc7ec9189d106745e379811b9fbb79f95": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x918d57ecc7ec9189d106745e379811b9fbb79f95",
+      "venue": "uniswap_v4"
+    },
+    "0x95f9fcf8eb2d707d6c9c8175822c6005fcce759933e54f8d5ca6df458c8ccaf0": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x95f9fcf8eb2d707d6c9c8175822c6005fcce759933e54f8d5ca6df458c8ccaf0",
+      "venue": "uniswap_v4"
+    },
+    "0x960f79d8dfec7f2f0c1b24cdac6bb9df1371c6e2": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x960f79d8dfec7f2f0c1b24cdac6bb9df1371c6e2",
+      "venue": "uniswap_v4"
+    },
+    "0x9cafbcffc57619ebfe6217c9614a356285bfe6b5": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0x9cafbcffc57619ebfe6217c9614a356285bfe6b5",
+      "venue": "uniswap_v4"
+    },
+    "0xa213ec692b2d6d37d075e7cb67577a1acae3f3a3": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0xa213ec692b2d6d37d075e7cb67577a1acae3f3a3",
+      "venue": "uniswap_v4"
+    },
+    "0xaae0d815ee56e4092a5e5c2911e676fea50b2d6d": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0xaae0d815ee56e4092a5e5c2911e676fea50b2d6d",
+      "venue": "uniswap_v4"
+    },
+    "0xb461eff268e45ee19e66fd5cbfc859e68aa85bcf": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0xb461eff268e45ee19e66fd5cbfc859e68aa85bcf",
+      "venue": "uniswap_v4"
+    },
+    "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551",
+      "venue": "uniswap_v4"
+    },
+    "0xbb15d6b62c893a86912b5d4b14599f9cc72111e5898327dcadefa0352f20ae11": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0xbb15d6b62c893a86912b5d4b14599f9cc72111e5898327dcadefa0352f20ae11",
+      "venue": "uniswap_v4"
+    },
+    "0xbdc03ad58db8be75c3ec6a7cc43d7f5075120e81cafef061ff1ac77fb07dc211": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0xbdc03ad58db8be75c3ec6a7cc43d7f5075120e81cafef061ff1ac77fb07dc211",
+      "venue": "uniswap_v4"
+    },
+    "0xd78480cafef722d75519e13b9f516e5704d0d659": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0xd78480cafef722d75519e13b9f516e5704d0d659",
+      "venue": "uniswap_v4"
+    },
+    "0xda0ee6b8ef5d3a2338a15621fabf6619070f1b64": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0xda0ee6b8ef5d3a2338a15621fabf6619070f1b64",
+      "venue": "uniswap_v4"
+    },
+    "0xe2b46c905e12ab8e2f864e4821a4325884c1b126": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0xe2b46c905e12ab8e2f864e4821a4325884c1b126",
+      "venue": "uniswap_v4"
+    },
+    "0xe368ca47a402c60babd7c373088873c698501384641927df26f4ba3d1af27cf0": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0xe368ca47a402c60babd7c373088873c698501384641927df26f4ba3d1af27cf0",
+      "venue": "uniswap_v4"
+    },
+    "0xed4b84cc4fa3457c2f26a4eef10afb36e9eb2380ccbd8b41e71f79abdf3d362c": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0xed4b84cc4fa3457c2f26a4eef10afb36e9eb2380ccbd8b41e71f79abdf3d362c",
+      "venue": "uniswap_v4"
+    },
+    "0xf896fd1e9076355f2f2d0a1f2dc1cd7b2acd18f6": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0xf896fd1e9076355f2f2d0a1f2dc1cd7b2acd18f6",
+      "venue": "uniswap_v4"
+    },
+    "0xfbadffca5e8dfa71f33f9cd22bb5ceaab6ad9e17b6f1ce8f0c21012bac3e2db3": {
+      "fee": 0,
+      "hooks": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "pool_id": "0xfbadffca5e8dfa71f33f9cd22bb5ceaab6ad9e17b6f1ce8f0c21012bac3e2db3",
+      "venue": "uniswap_v4"
+    }
+  },
+  "source": "p3_seg1/raw/attribution.json"
+}

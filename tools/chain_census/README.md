@@ -139,6 +139,8 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shard
 
 离线分型优先使用 registry、Initialize shards、attribution 和已落盘报价/txmeta；只有显式带 `--rpc --code-cache` 才会调用 RPC。只允许 `eth_getCode`、`eth_blockNumber`、`eth_getBlockByNumber` 和 `debug_traceTransaction`；`--max-rps` 默认 5、硬上限 25，控制常规 bytecode 与健康检查请求。trace 使用独立令牌桶，硬上限 2 rps，与 `--max-rps` 无关；启用 trace 时，为使本工具总速率不超过 25 rps，`--max-rps` 应设为最多 23。Pacer 复用 onchain_quoter 的健康检查，本机 head 落后超过 2 秒会暂停；节点健康检查/闸门等待最多 60 秒，超时以非零错误退出。`--pause-file` 可与旁路共用，例如统一使用 `/data/census_work/ONCHAIN_PAUSE`；旁路的 quiet 文件可用 `/data/census_work/ONCHAIN_QUIET`。存在 pause 文件时暂停，移除后恢复；`--stop-file` 停止后续 RPC。bytecode 按 hook 地址缓存供续跑；RPC 错误逐地址记录并继续。HTTP 成功但 JSON-RPC 返回 error 仍算失败，trace 记为 `DEBUG_UNAVAILABLE`，不计入 SAMPLED。节点上所有进程的实际速率分配之和必须不超过 25 rps（例如 hook_census 分配 5 rps、trace 最多 2 rps、其余旁路合计最多 18 rps）。`$/h` 只在提供观测窗时计算，否则为 null。价差/Transfer 对账导出 token 级差异；传 `--token-prices`（token 到 decimals/price_usd 的 JSON map）才估 USD。混合 hooked/普通腿的同笔交易共用 PoolManager 净结算，无法隔离时标 `AMBIGUOUS` 且不输出 `hook_delta`；native 结算和同币多腿也可能无法唯一归因。
 
+registry venue 使用 `chainwide.venue_class` 归一化，因此 `uniswap_v4` 等 V4 标签均可纳入；hook 地址按数值判零，零地址不作为 hooked 池。输出 `realized_join` 对账 `touches_hooked` 且 CONFIRMED / CONFIRMED_SINK 的去重笔数和确认金额与 `ranked_hooks`；未归入排行的记录按 `pool_not_in_registry`、`no_hook`、`other` 计数及金额，笔数或金额差异超过 1% 时设置 `JOIN_GAP`。`fixtures/p5_golden/seg1_realized_join.json` 保存真实 attribution 样本；其已知池元数据有明确来源，其余池标注为仅用于 golden 对账的未核实假设。
+
 P5 节点运行示例（先离线分析，再在获准的节点窗口显式带 RPC 补充；数据目录沿用 `/data/census_work` 与 `/data/census_p3asN`）：
 
 ```bash

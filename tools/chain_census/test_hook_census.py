@@ -67,6 +67,33 @@ def test_real_registry_shape_and_list_compatibility(tmp_path):
     p.write_text(json.dumps({"pools":{"v2":{"pool_id":"v2","venue":"v2","hooks":row["hooks"]},
                              "v4":{"pool_id":"v4","venue":"v4","hooks":row["hooks"]}}}))
     assert list(load_registry(p)) == ["v4"]
+    p.write_text(json.dumps({"pools":{"uv4":{"pool_id":"uv4","venue":"uniswap_v4","hooks":row["hooks"]},
+                             "zero":{"pool_id":"zero","venue":"uniswap_v4","hooks":"0x"+"0"*40}}}))
+    assert list(load_registry(p)) == ["uv4"]
+
+
+def test_real_seg1_hook_join_golden():
+    import json
+    from pathlib import Path
+    from tools.chain_census.hook_census import analyze
+    fixture=Path(__file__).parent/"fixtures"/"p5_golden"/"seg1_realized_join.json"
+    golden=json.loads(fixture.read_text())
+    selected=golden["attribution"]
+    assert len(selected)==20 and any(tx.get("venue_combo")=="v3+v4-hooked" for tx in selected)
+    out=analyze(golden["registry"],[],selected,[],{})
+    join=out["realized_join"]
+    assert join["attribution"]["count"]==join["ranked_hooks"]["count"]==20
+    assert join["difference"]["count"]==0 and join["difference"]["usd"]==pytest.approx(0)
+    assert join["flag"] is None
+
+
+def test_realized_join_gap_has_flag_and_reasons():
+    from tools.chain_census.hook_census import analyze
+    tx={"tx_hash":"gap","touches_hooked":True,"pools":["missing"],
+        "validation":{"status":"CONFIRMED","confirmed_usd":10}}
+    join=analyze({},[],[tx],[],{})["realized_join"]
+    assert join["flag"]=="JOIN_GAP"
+    assert join["difference_reasons"]["pool_not_in_registry"]=={"count":1,"usd":10.0}
 
 
 def test_duplicate_attribution_tx_is_counted_once_and_top_pools_aggregate():

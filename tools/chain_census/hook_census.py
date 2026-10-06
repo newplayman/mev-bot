@@ -108,7 +108,18 @@ def load_registry(path: Path) -> dict[str, dict]:
     if isinstance(rows, dict):
         rows = [dict(v, pool_id=k) for k, v in rows.items() if isinstance(v, dict)]
     return {str(r.get("pool_id") or r.get("id") or r.get("pool")).lower(): r for r in rows
-            if str(r.get("venue", "v4")).lower() == "v4" and (r.get("hooks") or r.get("hook"))}
+            if _venue_class(r) in {"v4", "v4-hooked"} and _hook_address(r) != 0}
+
+
+def _hook_address(meta: dict) -> int:
+    value = str(meta.get("hooks") or meta.get("hook") or "0x0").lower()
+    try: return int(value, 16)
+    except ValueError: return 0
+
+
+def _venue_class(meta: dict) -> str:
+    from tools.chain_census.chainwide import venue_class
+    return venue_class(meta if meta.get("venue") else {**meta, "venue":"v4"})
 
 
 class HookStopRequested(RuntimeError):
@@ -342,7 +353,7 @@ def analyze(registry: dict[str,dict], shards: list[dict], attribution: list[dict
             try: candidate=parse_v4_initialize(row) or {}
             except (ValueError,TypeError): candidate={}
         p = str(candidate.get("pool_id") or candidate.get("pool") or "").lower()
-        if p and (candidate.get("hooks") or candidate.get("hook")): pools.setdefault(p,candidate)
+        if p and _venue_class(candidate) in {"v4", "v4-hooked"} and _hook_address(candidate): pools.setdefault(p,candidate)
     qby = defaultdict(list); revert_hooks=defaultdict(list)
     for q in quotes:
         hook=str(q.get("hook") or q.get("hook_address") or "").lower()
@@ -370,12 +381,12 @@ def analyze(registry: dict[str,dict], shards: list[dict], attribution: list[dict
         amount=val.get("confirmed_usd")
         if amount is None: continue
         hooked=[p for p in tx.get("pools", []) if str(p).lower() in pools and
-                int(str(pools[str(p).lower()].get("hooks") or pools[str(p).lower()].get("hook") or "0x0"),16)!=0]
+                _venue_class(pools[str(p).lower()]) in {"v4", "v4-hooked"} and _hook_address(pools[str(p).lower()])]
         for p in hooked:
             meta=pools.get(str(p).lower())
             if not meta: continue
             hook=str(meta.get("hooks") or meta.get("hook") or "").lower()
-            if not hook or int(hook,16)==0: continue
+            if not _hook_address(meta): continue
             c=code.get(hook,{})
             tags,primary=classify(hook,int(meta.get("fee",0)),set(c.get("hints",[])),qby[hook])
             pool_rows.append({"pool_id":str(p).lower(),"hook":hook,"tags":tags,"primary":primary,"usd":float(amount)/len(hooked),
@@ -425,10 +436,36 @@ def analyze(registry: dict[str,dict], shards: list[dict], attribution: list[dict
     permissions_by_hook={}
     for meta in pools.values():
         hook=str(meta.get("hooks") or meta.get("hook") or "").lower()
-        if hook and int(hook,16):
+        if _hook_address(meta):
             bits=int(hook,16)&0x3fff
             permissions_by_hook[hook]=[name for i,name in enumerate(HOOK_BITS) if bits & (1 << (13-i))]
-    return {"schema":"hook_census_v1","ranked_hooks":ranking,"hook_permissions":permissions_by_hook,"ranked_code_families":rollup(families),"ranked_types":rollup(types),
+    target={}
+    for tx in attribution:
+        val=tx.get("validation") or {}
+        h=str(tx.get("tx_hash") or tx.get("hash") or "").lower()
+        if h and tx.get("touches_hooked") and val.get("status") in {"CONFIRMED","CONFIRMED_SINK"}:
+            target.setdefault(h, (float(val.get("confirmed_usd") or 0), tx))
+    ranked={}
+    for row in pool_rows:
+        ranked.setdefault(str(row.get("tx_hash") or "").lower(), 0.0)
+        ranked[str(row.get("tx_hash") or "").lower()] += float(row["usd"])
+    missing=defaultdict(lambda: {"count":0,"usd":0.0})
+    for h,(usd,tx) in target.items():
+        if h in ranked: continue
+        tx_pools=[str(p).lower() for p in tx.get("pools",[])]
+        registered=[pools[p] for p in tx_pools if p in pools]
+        if not registered: reason="pool_not_in_registry"
+        elif not any(_hook_address(m) for m in registered): reason="no_hook"
+        else: reason="other"
+        missing[reason]["count"]+=1; missing[reason]["usd"]+=usd
+    attr_usd=sum(v[0] for v in target.values()); ranked_usd=sum(ranked.values())
+    gap_count=len(target)-len(ranked); gap_usd=attr_usd-ranked_usd
+    gap_ratio=max(abs(gap_count)/len(target) if target else 0, abs(gap_usd)/abs(attr_usd) if attr_usd else 0)
+    realized_join={"attribution":{"count":len(target),"usd":attr_usd},
+                   "ranked_hooks":{"count":len(ranked),"usd":ranked_usd},
+                   "difference":{"count":gap_count,"usd":gap_usd},"difference_reasons":dict(missing),
+                   "flag":"JOIN_GAP" if gap_ratio>0.01 else None}
+    return {"schema":"hook_census_v1","ranked_hooks":ranking,"hook_permissions":permissions_by_hook,"ranked_code_families":rollup(families),"ranked_types":rollup(types),"realized_join":realized_join,
             "top20_pools":[{"pool_id":p,"hook":rows[0]["hook"],"usd":sum(x["usd"] for x in rows),"tx_count":len({x["tx_hash"] for x in rows}),"evidence_grade":"链上已实现"} for p,rows in sorted(pool_groups.items(),key=lambda kv:sum(x["usd"] for x in kv[1]),reverse=True)[:20]],"pool_count":len(pools),
             "reachability_criteria":{"QUOTED":"精确报价成功","HOOK_REVERT":"报价失败且 revert.hook_address 指向此 hook","CALLER_DEPENDENT":"仅有 ERROR/REVERT/STALE 等非 hook 拒绝状态，或无可用报价证据"},
             "realized_evidence":"CONFIRMED + CONFIRMED_SINK only; confirmed_usd allocated equally across hooked pools in each transaction; lower-bound attribution basis, not pool-local PnL; rollup tx_count counts unique transaction hashes"}
