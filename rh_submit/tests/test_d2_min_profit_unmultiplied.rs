@@ -52,6 +52,7 @@ fn plan_estimate_is_unmultiplied_and_pins_min_profit_to_python_golden() {
     // Golden fixtures pre-date the tax gate: inject KNOWN so parsing reaches the logic under test.
     if let Some(order) = inputs.get_mut("order").and_then(|o| o.as_object_mut()) {
         order.entry("tax_status").or_insert(serde_json::json!("KNOWN"));
+        order.entry("tax_cost_usd").or_insert(serde_json::json!(0.0));
     }
     let input = SubmitInput::from_json(&inputs).unwrap();
 
@@ -90,6 +91,7 @@ fn submitter_uses_unmultiplied_estimate_for_plan_but_multiplied_for_signature() 
     // Golden fixtures pre-date the tax gate: inject KNOWN so parsing reaches the logic under test.
     if let Some(order) = inputs.get_mut("order").and_then(|o| o.as_object_mut()) {
         order.entry("tax_status").or_insert(serde_json::json!("KNOWN"));
+        order.entry("tax_cost_usd").or_insert(serde_json::json!(0.0));
     }
     let input = SubmitInput::from_json(&inputs).unwrap();
 
