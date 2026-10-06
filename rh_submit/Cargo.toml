@@ -73,4 +73,5 @@ required-features = ["test-mock"]
 
 [dev-dependencies]
 trybuild = "1.0"
+regex = "1"
 rh_signer = { path = "../rh_signer", features = ["test-internals"] }
