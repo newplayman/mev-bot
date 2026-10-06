@@ -230,15 +230,15 @@ pub struct CheckDeterminismArgs {
     pub market_refs_interval: f64,
 
     /// Minimum pool USD volume
-    #[arg(long, default_value_t = 0.0)]
+    #[arg(long, default_value_t = 1000.0)]
     pub min_pool_usd_volume: f64,
 
     /// Max pair close fraction
-    #[arg(long, default_value_t = 0.95)]
+    #[arg(long, default_value_t = 0.10)]
     pub max_pair_close_le1_frac: f64,
 
     /// Pair persist unknown
-    #[arg(long, default_value = "pass")]
+    #[arg(long, default_value = "allow")]
     pub pair_persist_unknown: String,
 
     /// Min pair persist p50 blocks
@@ -246,23 +246,23 @@ pub struct CheckDeterminismArgs {
     pub min_pair_persist_p50_blocks: f64,
 
     /// Min net profit USD
-    #[arg(long, default_value_t = 0.0)]
+    #[arg(long, default_value_t = 0.03)]
     pub min_net_profit_usd: f64,
 
     /// Min effective excess bps
-    #[arg(long, default_value_t = 0.0)]
+    #[arg(long, default_value_t = 3.0)]
     pub min_effective_excess_bps: f64,
 
     /// Effective fee hurdle
-    #[arg(long, default_value = "off")]
+    #[arg(long, default_value = "on")]
     pub effective_fee_hurdle: String,
 
     /// Skip hooked signals
-    #[arg(long, default_value_t = false)]
+    #[arg(long, default_value_t = true)]
     pub skip_hooked_signals: bool,
 
     /// Max quote lag blocks
-    #[arg(long, default_value_t = 100)]
+    #[arg(long, default_value_t = 2)]
     pub max_quote_lag_blocks: u64,
 
     /// Bootstrap concurrency
@@ -939,5 +939,39 @@ fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
         stats.logs_matched, stats.signals_matched
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+
+    #[test]
+    fn test_check_determinism_cli_defaults_match_shadow_and_replay() {
+        let dummy_args = [
+            "rh-engine",
+            "check-determinism",
+            "--corpus", "corpus.jsonl",
+            "--decisions", "decisions.jsonl",
+            "--watchlist", "watchlist.json",
+        ];
+        let cli = Cli::try_parse_from(dummy_args).expect("Failed to parse dummy check-determinism args");
+        let check_args = match cli.command {
+            Commands::CheckDeterminism(args) => args,
+            _ => panic!("Expected CheckDeterminism command"),
+        };
+
+        let replay_cfg = rh_replay::config::Config::default();
+
+        assert_eq!(check_args.min_pool_usd_volume, replay_cfg.min_pool_usd_volume);
+        assert_eq!(check_args.max_pair_close_le1_frac, replay_cfg.max_pair_close_le1_frac);
+        assert_eq!(check_args.pair_persist_unknown, replay_cfg.pair_persist_unknown);
+        assert_eq!(check_args.min_pair_persist_p50_blocks, replay_cfg.min_pair_persist_p50_blocks);
+        assert_eq!(check_args.min_net_profit_usd, replay_cfg.min_net_profit_usd);
+        assert_eq!(check_args.min_effective_excess_bps, replay_cfg.min_effective_excess_bps);
+        assert_eq!(check_args.effective_fee_hurdle, replay_cfg.effective_fee_hurdle);
+        assert_eq!(check_args.skip_hooked_signals, replay_cfg.skip_hooked_signals);
+        assert_eq!(check_args.max_quote_lag_blocks, replay_cfg.max_quote_lag_blocks);
+    }
 }
 
