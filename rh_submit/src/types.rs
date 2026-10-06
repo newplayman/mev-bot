@@ -62,6 +62,16 @@ pub struct SubmitInput {
     pub min_profit_floor: Option<u128>,
 }
 
+/// True for Python `float.hex()` / Rust `format_hex_float` spellings of zero, e.g. `0x0p+0`, `0x0.0p+0`, `-0x0.0p+0`.
+fn hex_float_is_zero(s: &str) -> bool {
+    let t = s.strip_prefix('-').unwrap_or(s);
+    let Some(rest) = t.strip_prefix("0x") else {
+        return false;
+    };
+    let mant = rest.split(['p', 'P']).next().unwrap_or("");
+    !mant.is_empty() && mant.chars().all(|c| c == '0' || c == '.')
+}
+
 impl SubmitInput {
     /// Parses SubmitInput from the golden `inputs` JSON structure.
     pub fn from_json(val: &serde_json::Value) -> Result<Self, SubmitError> {
@@ -103,7 +113,7 @@ impl SubmitInput {
                         if let Some(v) = order.get(key) {
                             let parsed = v.as_f64().or_else(|| {
                                 v.as_str().and_then(|s| {
-                                    if s == "0x0p+0" || s == "0x0" || s == "0" {
+                                    if s == "0x0p+0" || s == "0x0" || s == "0" || hex_float_is_zero(s) {
                                         Some(0.0)
                                     } else if s.starts_with("0x") || s.starts_with("-0x") {
                                         Some(1.0)
@@ -112,11 +122,11 @@ impl SubmitInput {
                                     }
                                 })
                             });
-                            if let Some(f) = parsed {
-                                if f > 0.0 {
-                                    is_nonzero = true;
-                                    break;
-                                }
+                            if let Some(f) = parsed
+                                && f > 0.0
+                            {
+                                is_nonzero = true;
+                                break;
                             }
                         }
                     }

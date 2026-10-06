@@ -501,7 +501,6 @@ fn load_synthetic_orders(file_path: &Path) -> Result<Vec<SyntheticOrder>, String
             .map_err(|e| format!("parse JSON on line {}: {}", line_no + 1, e))?;
 
         let inputs_val = record.get("inputs").unwrap_or(&record);
-        #[allow(unused_mut)]
         // test-mock only: golden synthetic orders predate the N1 tax gate. Non-test builds never relax it.
         #[cfg(feature = "test-mock")]
         let inputs_relaxed = {
@@ -513,6 +512,7 @@ fn load_synthetic_orders(file_path: &Path) -> Result<Vec<SyntheticOrder>, String
         };
         #[cfg(feature = "test-mock")]
         let inputs_val = &inputs_relaxed;
+        #[allow(unused_mut)]
         let mut input = SubmitInput::from_json(inputs_val)
             .map_err(|e| format!("parse SubmitInput on line {}: {}", line_no + 1, e))?;
 

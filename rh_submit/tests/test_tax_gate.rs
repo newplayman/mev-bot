@@ -93,6 +93,16 @@ fn test_submit_input_tax_gate_states_and_mutation() {
     inputs_known_zero["order"]["tax_deficit_bps"] = json!(0.0);
     assert!(SubmitInput::from_json(&inputs_known_zero).is_ok());
 
+    // every zero spelling of a hex float passes; a non-zero hex float is refused
+    for z in ["0x0.0p+0", "-0x0.0p+0", "0x0.0000p+0"] {
+        let mut i = inputs_known_zero.clone();
+        i["order"]["tax_cost_usd"] = json!(z);
+        assert!(SubmitInput::from_json(&i).is_ok(), "zero spelling {z} must pass");
+    }
+    let mut nz = inputs_known_zero.clone();
+    nz["order"]["tax_cost_usd"] = json!("0x1.0p-3");
+    assert!(SubmitInput::from_json(&nz).is_err(), "non-zero hex float must be refused");
+
     // MUTATION PROOF: require_base_tax_clear: false bypasses the tax gate
     let mut inputs_lax = base_inputs.clone();
     inputs_lax["config"]["require_base_tax_clear"] = json!(false);

@@ -36,8 +36,7 @@ fn test_tax_gate_states_and_mutation() {
     let (base_order, l2_head_block, now_unix, gas_price_wei, eth_usd, quote_token_usd, gas_limit) = load_first_ok_case();
 
     // 1. Default config has require_base_tax_clear = true
-    let mut cfg_strict = LivePlanConfig::default();
-    cfg_strict.require_base_tax_clear = true;
+    let cfg_strict = LivePlanConfig { require_base_tax_clear: true, ..Default::default() };
 
     // A: UNKNOWN (missing tax_status)
     let mut o_unknown_missing = base_order.clone();
@@ -168,8 +167,7 @@ fn test_tax_gate_states_and_mutation() {
     assert!(res.is_ok(), "expected OK for KNOWN with zero tax, got: {:?}", res);
 
     // MUTATION PROOF: With require_base_tax_clear = false, UNKNOWN/STALE/NONZERO are NOT rejected by tax gate
-    let mut cfg_lax = LivePlanConfig::default();
-    cfg_lax.require_base_tax_clear = false;
+    let cfg_lax = LivePlanConfig { require_base_tax_clear: false, ..Default::default() };
 
     let res_mut_unknown = build_live_plan(
         &o_unknown_missing,
