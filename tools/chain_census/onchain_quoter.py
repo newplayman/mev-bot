@@ -1051,12 +1051,13 @@ def load_bytecode(path: Optional[Path], expected_sha256: Optional[str] = None) -
         if not s:
             raise SystemExit(f"empty bytecode file: {path}")
         code = s.removeprefix("0x")
-        actual = hashlib.sha256(bytes.fromhex(code)).hexdigest()
-        if expected_sha256 and actual.lower() != expected_sha256.lower().removeprefix("0x"):
-            raise SystemExit(f"quoter bytecode sha256 mismatch: expected={expected_sha256} actual={actual}")
-        return "0x" + code
-    from tools.radar_full_scanner import get_quoter_bytecode
-    return get_quoter_bytecode()
+    else:
+        from tools.radar_full_scanner import get_quoter_bytecode
+        code = get_quoter_bytecode().removeprefix("0x")
+    actual = hashlib.sha256(bytes.fromhex(code)).hexdigest()
+    if expected_sha256 and actual.lower() != expected_sha256.lower().removeprefix("0x"):
+        raise SystemExit(f"quoter bytecode sha256 mismatch: expected={expected_sha256} actual={actual}")
+    return "0x" + code
 
 
 def parse_args(argv=None):

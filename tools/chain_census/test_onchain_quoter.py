@@ -1460,5 +1460,16 @@ def test_m6_bytecode_expected_hash_rejects_mutated_file(tmp_path):
     f.write_text(code)
     digest = __import__("hashlib").sha256(bytes.fromhex(code)).hexdigest()
     assert O.load_bytecode(f, digest) == "0x" + code
+    assert O.load_bytecode(f, "0x" + digest) == "0x" + code
     with pytest.raises(SystemExit, match="sha256 mismatch"):
         O.load_bytecode(f, "f" * 64)
+
+
+def test_oq_bytecode_env_fallback_rejects_wrong_expected_hash(tmp_path, monkeypatch):
+    code = "60016000"
+    (tmp_path / "UniversalOpportunityQuoter.bin-runtime.hex").write_text(code + "\n")
+    monkeypatch.setenv("RH_BYTECODE_DIR", str(tmp_path))
+    digest = __import__("hashlib").sha256(bytes.fromhex(code)).hexdigest()
+    assert O.load_bytecode(None, "0x" + digest) == "0x" + code
+    with pytest.raises(SystemExit, match="sha256 mismatch"):
+        O.load_bytecode(None, "0" * 64)
