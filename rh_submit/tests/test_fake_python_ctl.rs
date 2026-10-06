@@ -76,6 +76,7 @@ fn test_fake_python_ctl_client_over_real_uds() {
     let mut py_child = Command::new("python3")
         .arg(&script_path)
         .arg(&test_env.sock_path)
+        .arg("--allow-interleaved-lease-ack")
         .spawn()
         .expect("spawn fake_ctl_client.py");
 

@@ -383,7 +383,9 @@ impl Gate {
         let snap = poller.read();
         let stale_bound = self.poller_stale_bound_ns.load(Ordering::Relaxed);
         let continuous_halt_bound = self.poller_continuous_stale_halt_ns.load(Ordering::Relaxed);
-        let is_stale = !poller.is_alive() || now_ns.saturating_sub(snap.monotonic_ns) > stale_bound;
+        let is_stale = !poller.is_alive()
+            || snap.monotonic_ns == 0
+            || now_ns.saturating_sub(snap.monotonic_ns) > stale_bound;
         if is_stale {
             let prev_stale = self.poller_stale_since_monotonic_ns.load(Ordering::Acquire);
             let stale_start = if prev_stale == 0 {

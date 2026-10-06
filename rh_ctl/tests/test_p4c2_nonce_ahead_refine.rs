@@ -45,6 +45,16 @@ fn snapshot_older_than_last_send_refuses_without_halting() {
 }
 
 #[test]
+fn zero_timestamp_snapshot_is_stale_within_normal_bound() {
+    let env = TestGateEnv::new(0);
+    let snap = Arc::new(AtomicNonceSnapshot::new(0, 0, 0));
+    env.gate.set_nonce_snapshot(snap);
+    let refusal = env.gate.check_and_reserve(&order(&env, "zero-time", 0)).unwrap_err();
+    assert_eq!(refusal.reason, RefusalReason::NoncePollerStale);
+    assert!(!env.gate.is_halted());
+}
+
+#[test]
 fn two_ahead_snapshots_inside_grace_refuse_without_halting() {
     let env = TestGateEnv::new(0);
     let snap = first_order_sent(&env);
