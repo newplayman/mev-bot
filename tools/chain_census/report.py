@@ -160,6 +160,74 @@ def annotate_episodes(eps: List[Dict[str, Any]], whitelist: Optional[set]) -> No
             e["would_block_union"] = sorted(set(e.get("would_block_union") or []) | set(add))
 
 
+def tick_to_word(tick: int, spacing: int) -> int:
+    """compressed = floor(tick / spacing) (floor, not truncation, for negatives); word = compressed >> 8."""
+    return (tick // spacing) >> 8
+
+
+def span_consistent(sp: Dict[str, Any]) -> bool:
+    """word_start/word_end must equal the words derived from tick_start/tick_end and tick_spacing."""
+    ts, te, sc = sp.get("tick_start"), sp.get("tick_end"), sp.get("tick_spacing")
+    if not all(isinstance(x, int) and not isinstance(x, bool) for x in (ts, te, sc)) or sc <= 0:
+        return False
+    return tick_to_word(ts, sc) == sp.get("word_start") and tick_to_word(te, sc) == sp.get("word_end")
+
+
+def tick_span_status(ep: Dict[str, Any], gate: Optional[Dict[str, Any]],
+                     venues: Dict[str, Tuple[str, str]]) -> Tuple[Optional[str], List[int]]:
+    """Checks the peak signal's V3/V4 legs against the gate's verified bitmap words.
+    Returns (flag, words_crossed per leg).  flag: None | TICK_SPAN_UNKNOWN | TICKS_BEYOND_SAMPLE.
+    A pool whose venue is unknown is treated as possibly V3/V4 (fail-closed)."""
+    est = (ep.get("peak_signal") or {}).get("estimate") or {}
+    spans = est.get("leg_tick_spans") if isinstance(est, dict) else None
+    spans = spans if isinstance(spans, list) else []
+    verified = (gate or {}).get("verified_bitmap_words") or {}
+    flag = None
+    crossed: List[int] = []
+    for pool in (ep["pool_cheap"], ep["pool_expensive"]):
+        venue = (venues.get(pool) or (None, None))[0]
+        if venue == "v2":
+            continue
+        legs = [sp for sp in spans if isinstance(sp, dict) and str(sp.get("pool", "")).lower() == pool]
+        words: set = set()
+        ok = bool(legs)
+        for sp in legs:
+            a, b = sp.get("word_start"), sp.get("word_end")
+            if not isinstance(a, int) or not isinstance(b, int) or isinstance(a, bool) or isinstance(b, bool) \
+                    or not span_consistent(sp):
+                ok = False
+                break
+            words |= set(range(min(a, b), max(a, b) + 1))
+        if not ok:
+            return "TICK_SPAN_UNKNOWN", crossed
+        crossed.append(len(words))
+        if not words <= set(verified.get(pool, [])):
+            flag = flag or "TICKS_BEYOND_SAMPLE"
+    return flag, crossed
+
+
+def annotate_tick_spans(eps: List[Dict[str, Any]], gate: Optional[Dict[str, Any]],
+                        venues: Dict[str, Tuple[str, str]]) -> None:
+    for e in eps:
+        e["tick_flag"], e["legs_words_crossed"] = tick_span_status(e, gate, venues)
+
+
+def tick_span_section(checked: List[Dict[str, Any]]) -> Dict[str, Any]:
+    n = len(checked)
+    beyond = [e for e in checked if e["tick_flag"] == "TICKS_BEYOND_SAMPLE"]
+    unk = [e for e in checked if e["tick_flag"] == "TICK_SPAN_UNKNOWN"]
+    legs = [c for e in checked for c in e["legs_words_crossed"]]
+    psum = lambda l: sum(e.get("peak_net_usd") or 0.0 for e in l)
+    return {
+        "episodes_checked": n,
+        "ticks_beyond_sample": {"count": len(beyond), "share": (len(beyond) / n) if n else None, "peak_net_usd_sum": psum(beyond)},
+        "tick_span_unknown": {"count": len(unk), "share": (len(unk) / n) if n else None, "peak_net_usd_sum": psum(unk)},
+        "words_crossed_legs": {"n_legs": len(legs), "p50": compute_linear_percentile(legs, 50),
+                               "p90": compute_linear_percentile(legs, 90), "max": max(legs) if legs else None},
+        "note": "TICKS_BEYOND_SAMPLE / TICK_SPAN_UNKNOWN 视为未验证，不计入已验证总判。",
+    }
+
+
 def unknown_pool_breakdown(pools: Dict[str, int], no_pool_field: int, registry_path: Optional[Path]) -> Dict[str, Any]:
     """Classifies skip_reason=unknown_pool logs by the registry (loaded with the production
     tools.shadow.pool_watchlist.load_json; registry = {"pools": {key: meta}})."""
@@ -337,8 +405,12 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
                  whitelist: Optional[set] = None, registry_path: Optional[Path] = None) -> Dict[str, Any]:
     eps, cov = build_episodes(iter_decisions(decisions), warn=warn)
     annotate_episodes(eps, whitelist)
-    included = [e for e in eps if not gate_excludes(e, gate, venues)]
+    annotate_tick_spans(eps, gate, venues)
+    gate_pass = [e for e in eps if not gate_excludes(e, gate, venues)]
     excluded = [e for e in eps if gate_excludes(e, gate, venues)]
+    tick_section = tick_span_section(gate_pass)
+    tick_unverified = [e for e in gate_pass if e["tick_flag"]]
+    included = [e for e in gate_pass if not e["tick_flag"]]
     groups: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for e in included:
         groups[_combo(e, venues)].append(e)
@@ -361,6 +433,8 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         "gate_status": (gate or {}).get("status", "GATE_NOT_RUN"),
         "gate_flags": (gate or {}).get("flags", []),
         "episodes_total": len(eps), "episodes_excluded_state_unverified": len(excluded),
+        "tick_span": tick_section,
+        "tick_unverified_metrics": episode_metrics(tick_unverified),
         "episodes_included": len(included),
         "overall": episode_metrics(included),
         "excluded_unverified_metrics": episode_metrics(excluded),
@@ -394,8 +468,12 @@ def render_md(r: Dict[str, Any]) -> str:
          f"- 输入 sha256: {json.dumps(r.get('inputs_sha256', {}), ensure_ascii=False)}",
          "", "## 总判（已通过闸门的 episode）", o["conclusion"],
          f"- 因状态未验证排除: {r['episodes_excluded_state_unverified']} / {r['episodes_total']}",
-         f"- 被排除组（STATE_UNVERIFIED，仅供参考，不入总判）: {r['excluded_unverified_metrics']['conclusion']}", "",
-         "## 分组（venue 组合）"]
+         f"- 被排除组（STATE_UNVERIFIED，仅供参考，不入总判）: {r['excluded_unverified_metrics']['conclusion']}",
+         f"- tick 跨度: 检查 {r['tick_span']['episodes_checked']} 个；TICKS_BEYOND_SAMPLE {r['tick_span']['ticks_beyond_sample']['count']} 个"
+         f"（占比 {_f(r['tick_span']['ticks_beyond_sample']['share'])}，峰值净利合计 {r['tick_span']['ticks_beyond_sample']['peak_net_usd_sum']:.6g} USD）；"
+         f"TICK_SPAN_UNKNOWN {r['tick_span']['tick_span_unknown']['count']} 个（合计 {r['tick_span']['tick_span_unknown']['peak_net_usd_sum']:.6g} USD）；"
+         f"单腿跨 word 数 p50={_f(r['tick_span']['words_crossed_legs']['p50'])} p90={_f(r['tick_span']['words_crossed_legs']['p90'])} max={_f(r['tick_span']['words_crossed_legs']['max'])}（均不计入总判）",
+         "", "## 分组（venue 组合）"]
     for k, v in r["by_venue_combo"].items():
         L.append(f"- {k}: {v['conclusion']}")
     L += ["", "## 分组（hook_unmodeled）"]

@@ -458,3 +458,93 @@ def test_cli_whitelist_registry_flags_and_report_counts(tmp_path):
     assert gt["blocked_episodes"] == 1 and gt["union_blocked_episodes"] == 1 and gt["blocked_positive_net_usd"] == 1.0
     assert r["episodes_tax_unknown"] == 1                          # sig() has no tax_status
     assert "unknown_pool 分类" in om.read_text()
+
+
+V3A = "0x" + "a3" * 20
+V3B = "0x" + "b3" * 20
+
+
+def span(pool, ws, we, **k):
+    d = {"pool": pool, "tick_start": ws * 256 * 60, "tick_end": we * 256 * 60, "tick_spacing": 60,
+         "word_start": ws, "word_end": we}
+    d.update(k)
+    return d
+
+
+def tep(spans, net=1.0):
+    est = {"ok": True, "expected_net_profit_usd": hx(net)}
+    if spans is not None:
+        est["leg_tick_spans"] = spans
+    return {"pool_cheap": V3A, "pool_expensive": V3B, "peak_net_usd": net, "peak_signal": {"estimate": est}}
+
+
+V = {V3A: ("v3", "f"), V3B: ("v4", "p"), C: ("v2", "f")}
+G = {"verified_bitmap_words": {V3A: [-2, -1, 0], V3B: [5, 6, 7]}}
+
+
+def test_tick_span_inside_sample_incl_negative_words_and_reversed_order():
+    f, crossed = R.tick_span_status(tep([span(V3A, -1, -2), span(V3B, 5, 5)]), G, V)    # word_start > word_end allowed
+    assert f is None and crossed == [2, 1]
+    f, crossed = R.tick_span_status(tep([span(V3A, 0, 0), span(V3B, 7, 6)]), G, V)
+    assert f is None and crossed == [1, 2]
+
+
+def test_tick_span_beyond_sample_flagged_incl_negative_side():
+    f, _ = R.tick_span_status(tep([span(V3A, -3, -1), span(V3B, 5, 5)]), G, V)          # -3 not verified
+    assert f == "TICKS_BEYOND_SAMPLE"
+    f, crossed = R.tick_span_status(tep([span(V3A, 0, 0), span(V3B, 7, 8)]), G, V)      # 8 not verified
+    assert f == "TICKS_BEYOND_SAMPLE" and crossed == [1, 2]
+    f, _ = R.tick_span_status(tep([span(V3A, 0, 0), span(V3B, 5, 5)]), {"verified_bitmap_words": {V3A: [0]}}, V)
+    assert f == "TICKS_BEYOND_SAMPLE"                                                    # pool absent from gate words
+
+
+def test_span_word_derivation_floor_for_negative_ticks():
+    assert R.tick_to_word(-1, 60) == -1            # compressed floor(-1/60) = -1 -> word -1 (truncation would give 0)
+    assert R.tick_to_word(-15360, 60) == -1        # compressed -256 -> word -1
+    assert R.tick_to_word(-15361, 60) == -2        # compressed -257 (floor) -> word -2
+    assert R.tick_to_word(59, 60) == 0 and R.tick_to_word(15360, 60) == 1
+    ok = tep([span(V3A, -1, -1, tick_start=-1, tick_end=-1), span(V3B, 5, 5)])
+    assert R.tick_span_status(ok, G, V)[0] is None
+    wrong = tep([span(V3A, 0, 0, tick_start=-1, tick_end=-1), span(V3B, 5, 5)])     # engine word inconsistent with its ticks
+    assert R.tick_span_status(wrong, G, V)[0] == "TICK_SPAN_UNKNOWN"
+
+
+def test_tick_span_unknown_cases_and_v2_exempt():
+    assert R.tick_span_status(tep(None), G, V)[0] == "TICK_SPAN_UNKNOWN"                # no leg_tick_spans
+    assert R.tick_span_status(tep([span(V3A, 0, 0)]), G, V)[0] == "TICK_SPAN_UNKNOWN"   # one V3/V4 leg missing
+    assert R.tick_span_status(tep([dict(span(V3A, 0, 0), word_end=None), span(V3B, 5, 5)]), G, V)[0] == "TICK_SPAN_UNKNOWN"
+    assert R.tick_span_status(tep([span(V3A.upper(), 0, 0), span(V3B, 5, 5)]), G, V)[0] is None   # case-insensitive pool
+    v2ep = {"pool_cheap": C, "pool_expensive": C, "peak_signal": {"estimate": {"ok": True}}}
+    assert R.tick_span_status(v2ep, G, V) == (None, [])                                  # V2 legs need no span
+    assert R.tick_span_status(tep(None), G, {})[0] == "TICK_SPAN_UNKNOWN"                # unknown venue: fail-closed
+
+
+def test_tick_span_section_hand_computed():
+    mk = lambda flag, net, wc: {"tick_flag": flag, "peak_net_usd": net, "legs_words_crossed": wc}
+    sec = R.tick_span_section([mk(None, 1.0, [1, 1]), mk("TICKS_BEYOND_SAMPLE", 4.0, [3, 5]),
+                               mk("TICKS_BEYOND_SAMPLE", 2.5, [2]), mk("TICK_SPAN_UNKNOWN", 7.0, [])])
+    assert sec["episodes_checked"] == 4
+    assert sec["ticks_beyond_sample"] == {"count": 2, "share": 0.5, "peak_net_usd_sum": 6.5}
+    assert sec["tick_span_unknown"] == {"count": 1, "share": 0.25, "peak_net_usd_sum": 7.0}
+    wc = sec["words_crossed_legs"]
+    assert (wc["n_legs"], wc["p50"], wc["max"]) == (5, 2.0, 5) and abs(wc["p90"] - 4.2) < 1e-12   # sorted 1,1,2,3,5: idx3.6 -> 3+.6*2
+
+
+def test_beyond_sample_not_counted_as_verified_in_overall(tmp_path):
+    d = tmp_path / "d.jsonl.gz"
+    x = sig(cheap=V3A, exp=V3B, net=3.0)
+    x["estimate"]["leg_tick_spans"] = [span(V3A, -9, -9), span(V3B, 5, 5)]       # -9 outside verified
+    y = sig(cheap=V3B, exp=V3A, net=1.0)
+    y["estimate"]["leg_tick_spans"] = [span(V3A, 0, 0), span(V3B, 6, 6)]          # inside
+    z = sig(cheap=V3A, exp=C, net=5.0)                                            # V3 leg without leg_tick_spans
+    write_dec(d, [rec(10, V3A, [x, y, z])])
+    gate = {"status": "OK", "verified_bitmap_words": G["verified_bitmap_words"],
+            "venues": {"v3": {"status": "VERIFIED", "by_factory": {"f": {"status": "VERIFIED"}}},
+                       "v4": {"status": "VERIFIED", "by_factory": {"p": {"status": "VERIFIED"}}},
+                       "v2": {"status": "VERIFIED", "by_factory": {"f": {"status": "VERIFIED"}}}}}
+    rep = R.build_report(d, gate, None, V)
+    assert rep["overall"]["n_episodes"] == 1 and rep["overall"]["peak_net_usd_sum"] == 1.0
+    assert rep["tick_span"]["ticks_beyond_sample"] == {"count": 1, "share": 1 / 3, "peak_net_usd_sum": 3.0}
+    assert rep["tick_span"]["tick_span_unknown"] == {"count": 1, "share": 1 / 3, "peak_net_usd_sum": 5.0}
+    assert rep["tick_unverified_metrics"]["n_episodes"] == 2
+    assert "TICKS_BEYOND_SAMPLE 1 个" in R.render_md(rep)
