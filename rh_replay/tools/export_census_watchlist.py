@@ -49,6 +49,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--include-hooked", action=argparse.BooleanOptionalAction, default=True,
                    help="keep hooked V4 pools (default on; census ranks them as hook_unmodeled)")
     p.add_argument("--min-pool-usd-volume", type=float, default=0.0)
+    p.add_argument("--max-siblings-per-pair", type=int, default=8,
+                   help="max silent same-pair sibling pools (registry RESOLVED) added per pair, by usd_volume desc")
+    p.add_argument("--max-pools", type=int, default=20000,
+                   help="global cap on active+sibling pools; lowest-volume siblings dropped first, never active pools")
     p.add_argument("--no-pricing-refs", action="store_true", default=False,
                    help="do not add WETH/USDG|USDC pricing-reference pools that are not in the active list")
     p.add_argument("--v3-onchain-fee-venues", type=str, default="ramses_v3,other_v3_factory_0x1ac9db4a")
@@ -102,6 +106,44 @@ def export_census_watchlist(args: argparse.Namespace) -> Dict[str, Any]:
     no_volume_filled_zero = sum(1 for a in candidates if pv.get(a) is None)
     below_volume = sum(1 for a in candidates if pv.get(a) is not None and pv[a] < args.min_pool_usd_volume)
 
+    # ---- F4: add same-pair sibling pools that were silent in the sampling window
+    from tools.radar_full_scanner import normalize_token_addr  # noqa: E402
+
+    def _pair(meta: Dict[str, Any]):
+        t0 = normalize_token_addr(meta.get("token0", ""))
+        t1 = normalize_token_addr(meta.get("token1", ""))
+        return (min(t0, t1), max(t0, t1))
+
+    active_pairs = {_pair(reg_pools[a]) for a in candidates}
+    by_pair: Dict[Any, List[str]] = {}
+    for k, meta in reg_pools.items():
+        if meta.get("status") != "RESOLVED" or k in candidates:
+            continue
+        pr = _pair(meta)
+        if pr in active_pairs:
+            by_pair.setdefault(pr, []).append(k)
+
+    def _vol(k: str) -> float:
+        v = pv.get(k)
+        return float(v) if v is not None else 0.0
+
+    siblings: List[str] = []
+    siblings_capped_per_pair = 0
+    for pr, ks in by_pair.items():
+        ks.sort(key=lambda k: (-_vol(k), k))
+        keep = ks[: max(0, args.max_siblings_per_pair)]
+        siblings_capped_per_pair += len(ks) - len(keep)
+        siblings.extend(keep)
+    siblings_capped_global = 0
+    room = max(0, args.max_pools - len(candidates))
+    if len(siblings) > room:
+        siblings.sort(key=lambda k: (-_vol(k), k))  # highest volume first; the tail is dropped
+        siblings_capped_global = len(siblings) - room
+        siblings = siblings[:room]
+    sibling_set = set(siblings)
+    active_in_registry = len(candidates)
+    candidates = candidates | sibling_set
+
     pricing_refs_added = 0
     if not args.no_pricing_refs:
         for k, meta in reg_pools.items():
@@ -135,6 +177,13 @@ def export_census_watchlist(args: argparse.Namespace) -> Dict[str, Any]:
 
     final_keys = set(payload["pools"])
     census: Dict[str, Any] = {
+        "active_in": len(active_all),
+        "active_in_registry": active_in_registry,
+        "siblings_added": len(sibling_set),
+        "siblings_capped_per_pair": siblings_capped_per_pair,
+        "siblings_capped_global": siblings_capped_global,
+        "max_siblings_per_pair": args.max_siblings_per_pair,
+        "max_pools": args.max_pools,
         "active_pools_total": len(active_all),
         "active_by_kind": {k: len(v) for k, v in active.items()},
         "dropped_not_in_registry": len(not_in_registry),
@@ -148,6 +197,8 @@ def export_census_watchlist(args: argparse.Namespace) -> Dict[str, Any]:
         "dropped_fee_unresolved": len(fee_bad),
         "dropped_after_fee_prune_orphans": 0,
         "kept_pools": len(final_keys),
+        "final_pools": len(final_keys),
+        "final_pairs": len(payload["pair_index"]),
         "include_hooked": bool(args.include_hooked),
         "min_pool_usd_volume": args.min_pool_usd_volume,
     }

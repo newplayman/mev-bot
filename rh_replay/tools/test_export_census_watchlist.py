@@ -52,7 +52,7 @@ def build_fixture(tmp: Path):
     return reg, liq, act, dict(a=a, b=b, c=c, d=d, e=e, f=f, g=g, h=h, i=i)
 
 
-def run(tmp: Path, extra=()):
+def run(tmp: Path, extra=("--max-siblings-per-pair", "0")):
     reg, liq, act, k = build_fixture(tmp)
     out = tmp / "out.json"
     rc = ecw.main(["--registry-file", str(reg), "--liquidity-state-file", str(liq),
@@ -84,7 +84,7 @@ def test_default_keeps_hooked_and_reports_drops(tmp_path):
 
 
 def test_exclude_hooked_drops_it_and_counts(tmp_path):
-    wl, k = run(tmp_path, ["--no-include-hooked"])
+    wl, k = run(tmp_path, ["--no-include-hooked", "--max-siblings-per-pair", "0"])
     assert V4_H not in wl["pools"]
     assert set(wl["pools"]) == {k["a"], k["b"], k["c"]}
     assert wl["_meta"]["census"]["dropped_hooked_v4"] == 1
@@ -102,7 +102,84 @@ def test_same_format_as_production_export(tmp_path):
 
 
 def test_volume_floor_applies(tmp_path):
-    wl, k = run(tmp_path, ["--min-pool-usd-volume", "6000"])
+    wl, k = run(tmp_path, ["--min-pool-usd-volume", "6000", "--max-siblings-per-pair", "0"])
     # every pool with a recorded volume is 5000 < 6000; the missing-volume pool (0.0) is below too
     assert wl["pools"] == {}
     assert wl["_meta"]["census"]["dropped_below_min_volume"] >= 3
+
+
+# ---------------- F4: same-pair siblings ----------------
+
+def sib_fixture(tmp: Path, n_siblings=5):
+    """pair T1/WETH: active pool A; silent registry siblings S0..S{n-1} with volumes 100..;
+    pair T2/WETH: active pool C only (+ silent sibling D); unresolved silent sibling U."""
+    a, c, d, u = "0x" + "a1" * 20, "0x" + "c1" * 20, "0x" + "d1" * 20, "0x" + "e1" * 20
+    sibs = [f"0x{i:02x}" + "5" * 38 for i in range(n_siblings)]
+    pools = {a: v2(a, T(1), WETH), c: v2(c, T(2), WETH), d: v2(d, T(2), WETH),
+             u: {**v2(u, T(1), WETH), "status": "UNRESOLVED"}}
+    vols = {a: 10.0, c: 10.0, d: 50.0}
+    for i, sp in enumerate(sibs):
+        pools[sp] = v2(sp, T(1), WETH)
+        vols[sp] = 100.0 + i          # S{n-1} has the highest volume
+    reg, liq, act = tmp / "r.json", tmp / "l.json", tmp / "a.json"
+    reg.write_text(json.dumps({"pools": pools}))
+    liq.write_text(json.dumps({"pool_usd_volume": vols}))
+    act.write_text(json.dumps({"v2sync": [a, c]}))
+    return reg, liq, act, a, c, d, sibs
+
+
+def run_sib(tmp: Path, extra):
+    reg, liq, act, *rest = sib_fixture(tmp)
+    out = tmp / "o.json"
+    assert ecw.main(["--registry-file", str(reg), "--liquidity-state-file", str(liq),
+                     "--active-pools", str(act), "--out", str(out), *extra]) == 0
+    return json.loads(out.read_text()), rest
+
+
+def test_silent_second_pool_of_active_pair_is_kept(tmp_path):
+    wl, (a, c, d, sibs) = run_sib(tmp_path, [])
+    pools = set(wl["pools"])
+    # C was active but its pair had no active partner: silent sibling D makes the pair two-legged
+    assert {c, d} <= pools
+    assert a in pools and set(sibs) <= pools
+    assert "0x" + "e1" * 20 not in pools          # UNRESOLVED sibling never added
+    cs = wl["_meta"]["census"]
+    assert cs["active_in"] == 2 and cs["active_in_registry"] == 2
+    assert cs["siblings_added"] == 6              # 5 for T1 + D
+    assert cs["siblings_capped_per_pair"] == 0 and cs["siblings_capped_global"] == 0
+    assert cs["final_pools"] == 8 and cs["final_pairs"] == 2
+
+
+def test_per_pair_cap_keeps_highest_volume_siblings(tmp_path):
+    wl, (a, c, d, sibs) = run_sib(tmp_path, ["--max-siblings-per-pair", "2"])
+    pools = set(wl["pools"])
+    assert {a, c, d} <= pools
+    kept_sibs = pools & set(sibs)
+    assert kept_sibs == {sibs[4], sibs[3]}        # volumes 104, 103
+    cs = wl["_meta"]["census"]
+    assert cs["siblings_capped_per_pair"] == 3 and cs["siblings_added"] == 3  # 2 + D
+    assert cs["siblings_capped_global"] == 0
+
+
+def test_global_cap_drops_lowest_volume_siblings_never_active(tmp_path):
+    wl, (a, c, d, sibs) = run_sib(tmp_path, ["--max-pools", "4"])
+    pools = set(wl["pools"])
+    cs = wl["_meta"]["census"]
+    # room for 2 siblings besides the 2 active pools: the two highest-volume ones (104, 103) win over D (50)
+    assert cs["siblings_added"] == 2 and cs["siblings_capped_global"] == 4
+    assert a in pools and sibs[4] in pools and sibs[3] in pools
+    assert d not in pools and sibs[0] not in pools and sibs[1] not in pools and sibs[2] not in pools
+    # the cap itself never removed an active pool: C is absent only because its pair lost its sibling D
+    # and the unchanged arb-pairs pruning then dropped it as a single-pool pair
+    assert c not in pools and cs["dropped_single_pool_pair"] >= 1
+    assert cs["active_in_registry"] == 2
+
+
+def test_global_cap_below_active_count_keeps_all_active(tmp_path):
+    wl, (a, c, d, sibs) = run_sib(tmp_path, ["--max-pools", "1"])
+    cs = wl["_meta"]["census"]
+    assert cs["siblings_added"] == 0
+    # active pools survive the cap even though they exceed it; C's pair lost its only partner and A's too,
+    # so the normal arb-pairs pruning (not the cap) empties the output
+    assert cs["active_in_registry"] == 2
+    assert cs["dropped_single_pool_pair"] >= 2
