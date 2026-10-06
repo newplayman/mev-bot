@@ -88,3 +88,10 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shard
 - **块末状态语义（头条口径）**：episode key 的块末状态由该块内、key 两池上**最后一条**触及日志（Swap/Sync）的信号决定：有正利润估值 → 块末仍开；usable 非正或无信号 → 当块关闭；仅不可用估值 → 状态不变（uncertain）。块内转正但块末已被抹平的机会**不建 episode**，单列为 `intra_block_only`（块内抹平：开/闭两端的 logIndex、tx_index、log/tx 间隔、same_tx 标记；不计入可捕获价值）。旧的"块内任一日志为正即开"仅作次要诊断 `any_positive_in_block`。
 - **机会簇（头条价值）**：共享池且 [open, close) 区间重叠的 episode 并查集合并，簇价值=簇内峰值**最大值**（同一错位池只计一次，不求和；未实现按流动性拆分）；报告并列"pair 级(去重前,非独立)"与"簇级(去重后)"；簇级漏斗给出"全部被挡"与"任一被挡"。块内抹平同样按 (池, 块) 去重（去重前 12 → 去重后 1 的实例见测试 0x8803 / block 81647823）。
 - hook 统计：hook_unmodeled / V4_HOOKS_NONZERO 信号数、涉及的不同 hooked 池/pair 数；attribution 额外输出触及 hooked V4 池的对手环路 tx 数与毛利 USD（池元数据 `hooks` 非零地址）。
+
+## r3h 增补
+- `--exclude-pools <json>`（list 或 `{"pools":[...],"reasons":{pool:reason}}`）与可重复的 `--prior-gate-pools`（早先运行的 gate_pools.jsonl.gz，TICK_NET_MISMATCH 的池自动记 `PRIOR_TICK_NET_MISMATCH`）：触及这些池的 episode/簇不计入任何头条指标，单列 `known_bad_pool_excluded`。
+- TAX_UNKNOWN：峰值或任一正信号 tax_status != KNOWN 的 episode/簇/块内抹平记录，不计入头条、块内抹平、漏斗，单列"未核实税，不计入"。
+- 稳健性：`clusters.ex_top5`（去掉前 5 个簇后的数值）、`time_series`（`--bucket-seconds` 默认 3600，用 shards 的 blockTimestamp，否则 decisions 的 recv_ns；含中位/最差桶）、`incumbent_actual_vs_theoretical`（对手实际毛利 vs 我方理论峰值，CONFIRMED 为头条，含未校验的另列）、簇级归因（簇被吃比例、簇内最小 lag）。
+- 对手回执净流校验：txmeta 存 receipt 的 ERC20 Transfer（旧 txmeta 无该字段 → UNKNOWN）；attribution 的 `--dust-usd`（默认 1）：环路币对 {tx.from, tx.to, 末腿 recipient} 净流入 >0 且其他币未净买入超 dust（无价按任意 >0）才 CONFIRMED，否则 AMBIGUOUS / UNCONFIRMED；report 的对手毛利头条只计 CONFIRMED。
+- 其它：decisions 的 logIndex 在块内非单调 → `LOGINDEX_NOT_MONOTONIC`；所有自动结论句带 `[降级: <report_flags>]` 前缀；`episode_builder.dropped_unopened_uncertain` 计数；块内抹平记录未按 hook/tick 过滤（caveat）。

@@ -527,7 +527,7 @@ def test_txmeta_receipt_transfers_stored_and_erc721_skipped():
     pad = lambda a: "0x" + a[2:].rjust(64, "0")
     rc = {"gasUsed": "0x5", "logs": [
         {"address": t.upper().replace("0X", "0x"), "topics": [C.TRANSFER_TOPIC, pad(PA), pad(FROM_)], "data": hex(7_000_000)},
-        {"address": t, "topics": [C.TRANSFER_TOPIC, pad(PA), pad(FROM_), "0x" + "00" * 31 + "05"], "data": "0x"},      # ERC721
+        {"address": t, "topics": [C.TRANSFER_TOPIC, pad(PA), pad(FROM_), "0x" + "00" * 31 + "05"], "data": "0x" + "00" * 31 + "01"},      # ERC721
         {"address": t, "topics": ["0x" + "ab" * 32], "data": "0x"}]}
     rec = C.build_txmeta_record("0xh", {"from": "0xAA", "to": "0xBB"}, rc)
     assert rec["transfers"] == [{"address": t, "from": PA, "to": FROM_, "value": "7000000"}]

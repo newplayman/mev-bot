@@ -1103,8 +1103,11 @@ def test_known_bad_pool_removes_intra_block_and_cli_flags(tmp_path):
     out = tmp_path / "eps.json"
     ex = tmp_path / "ex.json"
     ex.write_text(json.dumps([BAD]))
-    assert EP.main(["--decisions", str(d), "--no-touch-filter", "--exclude-pools", str(ex), "--out", str(out)]) == 0
-    assert all(e["excluded_pool_reason"] == "KNOWN_BAD_POOL" for e in json.loads(out.read_text())["episodes"])
+    d2 = tmp_path / "d2.jsonl.gz"
+    write_dec(d2, [rec(10, BAD, [sig(cheap=BAD, exp=GOOD1, net=3.0)], li=0), rec(10, GOOD2, [sig(cheap=GOOD2, exp=GOOD1, net=1.0)], li=1)])
+    assert EP.main(["--decisions", str(d2), "--no-touch-filter", "--exclude-pools", str(ex), "--out", str(out)]) == 0
+    got = {e["pool_cheap"]: e["excluded_pool_reason"] for e in json.loads(out.read_text())["episodes"]}
+    assert got == {BAD: "KNOWN_BAD_POOL", GOOD2: None}                                    # only the episode touching BAD is annotated
 
 
 def test_unverified_tax_excluded_from_all_value_metrics(tmp_path):
@@ -1112,9 +1115,9 @@ def test_unverified_tax_excluded_from_all_value_metrics(tmp_path):
     unk = sig(cheap=GOOD1, exp=GOOD2, net=23.0)
     unk["estimate"]["tax_status"] = "UNKNOWN"
     other = sig(cheap=C, exp=E_, net=2.0)                                                       # peak KNOWN
-    mixed_hi = sig(cheap=X, exp=E_, net=9.0)
-    mixed_hi["estimate"]["tax_status"] = "UNKNOWN"                                              # a positive signal with unknown tax -> any
+    mixed_hi = sig(cheap=X, exp=E_, net=9.0)                                                    # peak signal is tax-KNOWN ...
     mixed_lo = sig(cheap=X, exp=E_, net=1.0)
+    mixed_lo["estimate"]["tax_status"] = "UNKNOWN"                                              # ... but another positive one is not -> any
     intra_unk = sig(cheap=BAD, exp=GOOD1, net=8.0)
     intra_unk["estimate"]["tax_status"] = "UNKNOWN"
     write_dec(d, [rec(10, GOOD1, [unk, other, mixed_hi, mixed_lo], li=0), rec(11, GOOD1, [intra_unk], li=0), rec(11, BAD, [], li=1)])
@@ -1240,9 +1243,10 @@ def test_degradation_prefix_on_conclusions_lists_active_flags(tmp_path):
 
 def test_cluster_level_attribution_min_lag_and_eaten_ratio():
     e1, e2 = mkep("d", "p1", 10, 14, 5.0), mkep("d", "p2", 11, 15, 6.0)          # one cluster, two eaten episodes
+    e5 = mkep("d", "p3", 12, 13, 1.0)                                             # same cluster as e1/e2, NOT eaten
     e3 = mkep("x", "y", 10, 12, 1.0)                                              # cluster 2: not eaten
     e4 = mkep("u", "v", 10, 12, 1.0)                                              # cluster 3: eaten at lag 3
-    cl = R.build_clusters([e1, e2, e3, e4], 100)
+    cl = R.build_clusters([e1, e2, e5, e3, e4], 100)
     row = lambda e, lag: {"episode_id": e["episode_id"], "taken_by_incumbent": True, "lag_blocks": lag}
     attr = {"episodes": [row(e1, 3), row(e2, 1), row(e4, 3), {"episode_id": e3["episode_id"], "taken_by_incumbent": False}]}
     s = R.cluster_attribution(cl, attr)
