@@ -63,9 +63,11 @@ fn snapshot_observed_after_last_send_still_behind_halts_nonce_ahead() {
 fn commit_then_not_yet_visible_snapshot_refuses_without_halting() {
     let env = TestGateEnv::new(0);
     let snap = first_order_sent(&env);
-    // A poll started shortly after commit may still see the pre-transaction chain state.
-    env.clock.advance_ms(10);
-    snap.update(0, 0, env.clock.monotonic_now_ns());
+    // This RPC was issued before commit, but only returns 600 ms later while the node still
+    // has not seen the transaction. Keep the poller's request-start timestamp in the snapshot.
+    let issued_ns = snap.read().monotonic_ns;
+    env.clock.advance_ms(600);
+    snap.update(0, 0, issued_ns);
     let r = env.gate.check_and_reserve(&order(&env, "n1-lag", 1)).unwrap_err();
     assert_eq!(r.reason, RefusalReason::NoncePollerStale);
     assert!(!env.gate.is_halted(), "a just-after-commit lag is transient");
