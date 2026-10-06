@@ -146,3 +146,59 @@ def stock_flow(rows: List[Dict[str, Any]], versions: PoolVersions, static_min_bl
             "stock": {**_val(list(stock_vals.values())), **_top(stock_by_pool), "static_quote_rows": stock_rows,
                       "static_groups": len(static_groups),
                       "label": "STATIC_INVENTORY 存量：一次性价值（取最大），不计入流量；理论值"}}
+
+
+def stock_flow_cycles(rows: List[Dict[str, Any]], versions: PoolVersions, static_min_blocks: int = 600) -> Dict[str, Any]:
+    """Stock vs flow for 3-pool cycles (tri_scanner rows with `pools`, `tokens`, `head`, `net_usd`).  Same rules as
+    stock_flow: a positive cycle is counted ONCE per ((pool, version) x 3, token order) with value = max over its quotes;
+    the DECIDING pool is the one of the three with the OLDEST state version (ties -> the earliest leg); a deciding
+    (pool, version) whose positive quotes span >= static_min_blocks heads, or whose pool never appears in the window logs,
+    is STATIC_INVENTORY (stock, one-time value = max per (pool, version)), never in the flow.  `flow_items_detail` holds
+    the deduped flow items (value, deciding pool, venue_combo, hooked_legs, tokens) for report breakdowns."""
+    pos = [r for r in rows if r.get("status") == "QUOTED" and r.get("net_usd") is not None and r["net_usd"] > 0
+           and isinstance(r.get("head"), int) and len(r.get("pools") or []) == 3]
+    uncovered = [r for r in pos if not versions.covers(r["head"])]
+    pos = [r for r in pos if versions.covers(r["head"])]
+    ann = []
+    for r in pos:
+        pools = [p.lower() for p in r["pools"]]
+        vers = [versions.version_at(p, r["head"]) for p in pools]
+        i = min(range(3), key=lambda k: (vers[k], k))      # oldest version; tie -> earliest leg
+        ann.append({"r": r, "key": (tuple(zip(pools, vers)), tuple(r.get("tokens") or ())), "d": pools[i], "vd": vers[i]})
+    groups: Dict[Tuple[str, Tuple[int, int]], List[Dict[str, Any]]] = defaultdict(list)
+    for a in ann:
+        groups[(a["d"], a["vd"])].append(a)
+    static_groups = {}
+    for gk, items in groups.items():
+        heads = [a["r"]["head"] for a in items]
+        span = max(heads) - min(heads)
+        never = not versions.has_touch(gk[0])
+        if never or span >= static_min_blocks:
+            static_groups[gk] = {"span_blocks": span, "never_touched_in_window": never}
+    stock_vals = {gk: max(a["r"]["net_usd"] for a in groups[gk]) for gk in static_groups}
+    flow_items: Dict[Tuple, Dict[str, Any]] = {}
+    for a in ann:
+        if (a["d"], a["vd"]) in static_groups:
+            continue
+        cur = flow_items.get(a["key"])
+        v = a["r"]["net_usd"]
+        if cur is None or v > cur["value"]:
+            flow_items[a["key"]] = {"value": v, "deciding_pool": a["d"], "row": a["r"]}
+    flow_by_pool: Dict[str, List[float]] = defaultdict(list)
+    for it in flow_items.values():
+        flow_by_pool[it["deciding_pool"]].append(it["value"])
+    stock_by_pool: Dict[str, List[float]] = defaultdict(list)
+    for (p, _v), v in stock_vals.items():
+        stock_by_pool[p].append(v)
+    detail = [{"value": it["value"], "deciding_pool": it["deciding_pool"], "venue_combo": it["row"].get("venue_combo"),
+               "hooked_legs": it["row"].get("hooked_legs"), "tokens": it["row"].get("tokens"), "pools": it["row"]["pools"]}
+              for it in flow_items.values()]
+    return {"available": True, "static_min_blocks": static_min_blocks,
+            "deciding_pool_rule": "三池中状态版本最旧（最久未动）者；平手取靠前的腿。近似：行内无价格偏离量",
+            "positive_quote_rows": len(pos) + len(uncovered), "uncovered_by_shards_rows": len(uncovered),
+            "flow": {**_val([it["value"] for it in flow_items.values()]), **_top(flow_by_pool),
+                     "label": "流量：按 (三池版本, 币序) 去重，取最大值；理论值"},
+            "stock": {**_val(list(stock_vals.values())), **_top(stock_by_pool),
+                      "static_quote_rows": sum(len(groups[g]) for g in static_groups), "static_groups": len(static_groups),
+                      "label": "STATIC_INVENTORY 存量：一次性价值（取最大），不计入流量；理论值"},
+            "flow_items_detail": detail}

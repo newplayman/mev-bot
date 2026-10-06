@@ -133,3 +133,20 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shard
 ```bash
 python3 -m tools.chain_census.onchain_quoter --follow-glob '/data/census_p3as*/eng/decisions.jsonl' --watchlist /data/census_work/watchlist.json --registry /data/census_work/pool_registry.json --rpc http://127.0.0.1:8547 --out /data/census_work/onchain/onchain_quotes.jsonl.gz --stop-file /data/census_work/STOP_ONCHAIN
 ```
+
+## 三角环路实时扫描（tri_scanner，步骤 3）
+对"刚被触及的池"枚举以 USDG / WETH 为首尾的 3 腿环路，用链上 `contracts/TriangularQuoter.sol` 的 `quoteTriangular(pools[3], poolKeys[3], tokens[3], amountsIn[])` 做精确报价（`eth_call` + state override 注入到 0x…4663，**一次调用评估所有 size**，钉在同一个 head；hook 在 eth_call 内真实执行）。只读：仅 eth_call / eth_blockNumber / eth_getBlockByNumber，不签名不发送。独立进程，与 onchain_quoter 共用令牌桶 / quiet / pause / 滞后暂停 / stop 机制。
+- 池图：`--registry` + `--watchlist`（registry 为底，watchlist 非空字段覆盖；`usd_volume` 来自 watchlist），只留 status=RESOLVED、费率已知、venue ∈ {v2, v3 类, v4（含 hooked）} 的池；**含单池币对**；每个币对按 usd_volume 取前 `--max-pools-per-pair`（3）。V2 无可信费率的池默认丢弃（`--v2-fee-bps` > 0 才按假设费率保留并标 v2_fee_assumed）；V4 池报价前校验 keccak(PoolKey)==pool id（tick_spacing / tickSpacing 皆可），不符不入图。
+- 触发：decisions 中 `applied=true` 的日志取其 `pool`；另每 `--sweep-interval-blocks`（300）对 Top-`--sweep-top-k`（50）池做一次全量扫。
+- 环路：`--bases`（USDG,WETH）。被触及池 P 不含 base：base→X→Y→base 与 base→Y→X→base（P 为中腿）；P 含 base：base→x→z→base（P 为首腿）与 base→z→x→base（P 为末腿），z 取同时与 x、base 有池的币，按流动性取前 `--max-z`（5）。每条边按池序取组合，单次触发最多 `--max-cycles-per-trigger`（12），去重键 (三个池, 币序, 触发块)。
+- 节流：同一环路每 `--cycle-min-interval-blocks`（10）最多报一次（THROTTLED_CYCLE）；队列只留同环路最新触发（SUPERSEDED）；STALE（head − 触发块 > `--max-lag-blocks` 20）不报价。
+- 报价与 gas：sizes `--sizes-usd`（30,100,300,1000,3000）换算成 base（ETH/USD 取 WETH/USDG 池 slot0）；毛利 = bestAmountOut − bestAmountIn；gas = `--gas-units-tri`（默认 2 腿 MEDIAN_GAS_USED × 1.5，**ESTIMATE**，未实测 3 腿）× baseFee × ETH/USD；hooked 腿每条另加 `--hook-gas-extra`（0 = hook gas 未建模，行内 `hook_gas_not_modeled`）。毛利>0 的在 head 前进至少 1 块后复报最优 size（一次调用），记 `still_positive_next_block`。
+- revert 分类：`LegQuoteFailed`（含 leg 序号、池、内部原因；内部是 WrappedError 则 HOOK_REVERT 并带 hook 地址/选择子）/ `ZeroLegOutput` / `NoValidQuotes` / `REVERT_EMPTY` / `REVERT_<selector>` / `ERROR`（传输错误）。V4 腿的 `address pool` 槽位传零地址（32 字节 pool id 会令 ABI 解码空数据 revert）。
+- 限速：`--max-rps` 默认 50（旁路合计 ≤ 150：onchain_quoter 100 + tri 50），`--quiet-rps` 10，`--workers` 2；ONCHAIN_QUIET / ONCHAIN_PAUSE / 滞后 > 2 s 连续 3 次暂停；HTTP 重试也从全局桶扣令牌。
+- 字节码：节点无 solc → 用 `--quoter-bytecode-file`（solc 0.8.26 `--optimize --bin-runtime` 预编译的 runtime hex），或 `RH_BYTECODE_DIR/TriangularQuoter.bin-runtime.hex`，都没有才回退 solc。
+- 输出：`tri_quotes.jsonl.gz`（每个被报价环路一行）与同目录 `tri_stats.json`（触发数 / 枚举环路数 / 各状态计数 / 实际 rps / 调用数每环路 / 暂停事件 / 图统计）。
+- report：`--tri-quotes tri_quotes.jsonl.gz [--tri-stats ...] [--shards-dir ...]` 增加"三角环路（链上精确报价）"节：报价 / 正利润条数、存量 / 流量拆分（状态版本取三池中最旧者为 deciding，复用 onchain_stock_flow）、next-block 仍正占比、按 hooked 腿数 / venue 组合 / 中间币 Top10 / Top 池集中度拆分、HOOK_REVERT 按 hook 地址 Top10；并列展示对手 3 腿及以上已实现净利（口径不同，**不得相加**）。
+
+```bash
+python3 -m tools.chain_census.tri_scanner --follow-glob '/data/census_p3as*/eng/decisions.jsonl' --watchlist /data/census_work/watchlist.json --registry /data/census_work/pool_registry.json --rpc http://127.0.0.1:8547 --quoter-bytecode-file /data/census_work/TriangularQuoter.bin-runtime.hex --out /data/census_work/onchain/tri_quotes.jsonl.gz --stop-file /data/census_work/STOP_ONCHAIN
+```
