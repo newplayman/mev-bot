@@ -22,6 +22,8 @@ fn main() {
         ],
     );
     let temp_dir = tempfile::tempdir().expect("failed to create temp dir");
+    use std::os::unix::fs::PermissionsExt;
+    let _ = std::fs::set_permissions(temp_dir.path(), std::fs::Permissions::from_mode(0o700));
     let state_file = temp_dir.path().join("live_state.json");
     let kill_file = temp_dir.path().join("LIVE_STOP");
     let journal_path = temp_dir.path().join("presend_intent.bin");

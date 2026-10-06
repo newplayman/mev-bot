@@ -743,15 +743,15 @@ fn test_journal_crash_recovery_torn_tail() {
         journal.append_intent(&order2).unwrap();
     }
 
-    // 2. Simulate mid-write crash on order 3: append partial torn bytes to tail
+    // 2. Simulate mid-write crash on order 3: write partial torn bytes at tail (offset 1536)
     {
-        use std::io::Write;
-        let mut file = std::fs::OpenOptions::new()
-            .append(true)
+        use std::os::unix::fs::FileExt;
+        let file = std::fs::OpenOptions::new()
+            .write(true)
             .open(&env.journal_path)
             .unwrap();
-        // Write torn tail: magic + 10 partial bytes (less than 24 byte header)
-        file.write_all(b"RHPJ\x01\x01\x00\x00\x00\x05\xaa\xbb\xcc").unwrap();
+        // Write torn tail: magic + 10 partial bytes (less than 24 byte header) at next slot position
+        file.write_all_at(b"RHPJ\x01\x01\x00\x00\x00\x05\xaa\xbb\xcc", 1536).unwrap();
         file.sync_data().unwrap();
     }
 
@@ -1704,3 +1704,78 @@ fn test_m4_open_orders_cached_no_rescan_without_state_change() {
         "after a state change the rescan must run and surface the corruption as Err, not an empty list"
     );
 }
+
+#[test]
+fn test_m4_epoch_increments_for_intent_outcome_and_aborted() {
+    let env = TestEnv::new();
+    let journal = PresendJournal::open(&env.journal_path).expect("open");
+    let e0 = journal.change_epoch();
+
+    // 1. Intent append bumps epoch
+    journal.append_intent(&dummy_open_order("ep-1", 1)).unwrap();
+    let e1 = journal.change_epoch();
+    assert_eq!(e1, e0 + 1, "append_intent must bump change_epoch by 1");
+    let open1 = journal.open_orders_cached().expect("cached after intent");
+    assert_eq!(open1.len(), 1);
+    assert_eq!(open1[0].order_id, "ep-1");
+
+    // 2. Second intent append bumps epoch
+    journal.append_intent(&dummy_open_order("ep-2", 2)).unwrap();
+    let e2 = journal.change_epoch();
+    assert_eq!(e2, e1 + 1, "second append_intent must bump change_epoch");
+    let open2 = journal.open_orders_cached().expect("cached after intent 2");
+    assert_eq!(open2.len(), 2);
+
+    // 3. Outcome append bumps epoch
+    journal.append_outcome("ep-1", "success", 1000).unwrap();
+    let e3 = journal.change_epoch();
+    assert_eq!(e3, e2 + 1, "append_outcome must bump change_epoch by 1");
+    let open3 = journal.open_orders_cached().expect("cached after outcome");
+    assert_eq!(open3.len(), 1, "ep-1 completed; only ep-2 remains open");
+    assert_eq!(open3[0].order_id, "ep-2");
+
+    // 4. Abort append bumps epoch
+    journal.append_aborted("ep-2", "timeout").unwrap();
+    let e4 = journal.change_epoch();
+    assert_eq!(e4, e3 + 1, "append_aborted must bump change_epoch by 1");
+    let open4 = journal.open_orders_cached().expect("cached after abort");
+    assert_eq!(open4.len(), 0, "all orders completed");
+}
+
+#[test]
+fn test_hello_scan_outside_inner_lock_does_not_block_append() {
+    let env = TestEnv::new();
+    let journal = Arc::new(PresendJournal::open(&env.journal_path).expect("open"));
+
+    // Write 50 orders so the journal has data
+    for i in 0..50 {
+        journal.append_intent(&dummy_open_order(&format!("bg-{}", i), i + 1)).unwrap();
+    }
+
+    // Trigger open_orders_cached concurrently with an append_intent
+    let j_clone = journal.clone();
+    let barrier = Arc::new(std::sync::Barrier::new(2));
+    let b_clone = barrier.clone();
+
+    let scan_handle = std::thread::spawn(move || {
+        b_clone.wait();
+        j_clone.open_orders_cached().expect("open orders scan")
+    });
+
+    barrier.wait();
+    let t0 = std::time::Instant::now();
+    let res = journal.append_intent(&dummy_open_order("hot-ord", 999));
+    let elapsed = t0.elapsed();
+
+    assert!(res.is_ok());
+    // Append must finish within 50 ms even with concurrent scan running
+    assert!(
+        elapsed < std::time::Duration::from_millis(50),
+        "ANTI-FABRICATION: Hot-path append must execute without waiting for journal scan: elapsed {:?}",
+        elapsed
+    );
+
+    let orders = scan_handle.join().unwrap();
+    assert!(orders.len() >= 50);
+}
+

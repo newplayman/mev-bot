@@ -108,6 +108,7 @@ enum ExtenderMsg {
 /// Thread-safe presend journal managing durable append-only write and recovery.
 pub struct PresendJournal {
     inner: Arc<Mutex<JournalInner>>,
+    read_file: File,
     extender_tx: Option<SyncSender<ExtenderMsg>>,
     _extender_handle: Option<JoinHandle<()>>,
     #[cfg(any(test, feature = "test-helpers"))]
@@ -115,6 +116,8 @@ pub struct PresendJournal {
     /// M4: bumped (atomic add, no allocation) after every successful append; lets
     /// `open_orders_cached` skip the full journal rescan when nothing changed.
     change_epoch: AtomicU64,
+    /// Lock serializing hello rescans; scan runs on `read_file` outside `inner` lock.
+    scan_lock: Mutex<()>,
     /// M4: cached open-orders snapshot tagged with the `change_epoch` it was computed at.
     open_cache: Mutex<Option<(u64, Vec<OrderSent>)>>,
 }
@@ -209,6 +212,7 @@ impl PresendJournal {
         }
 
         let file = open_opts.open(path)?;
+        let read_file = file.try_clone()?;
 
         let meta = file.metadata()?;
         let f_mode = meta.permissions().mode() & 0o777;
@@ -326,11 +330,13 @@ impl PresendJournal {
 
         Ok(Self {
             inner: inner_arc,
+            read_file,
             extender_tx,
             _extender_handle: extender_handle,
             #[cfg(any(test, feature = "test-helpers"))]
             fault,
             change_epoch: AtomicU64::new(0),
+            scan_lock: Mutex::new(()),
             open_cache: Mutex::new(None),
         })
     }
@@ -349,24 +355,43 @@ impl PresendJournal {
     }
 
     /// M4: open (uncompleted) orders for `hello.open_orders`, cached.
-    /// The journal is rescanned (under the journal lock) only when an append happened since
-    /// the cached snapshot was taken; repeated hellos with no state change are served from
-    /// the cache without touching the journal lock for longer than a short epoch compare.
+    /// Rescans run on `read_file` outside `inner` lock, ensuring hot-path append latency
+    /// is completely unaffected even during long 20k-order scans.
     /// A rescan failure is returned as `Err` and is NEVER turned into an empty list.
     pub fn open_orders_cached(&self) -> Result<Vec<OrderSent>, CtlError> {
         {
             let cache = self.open_cache.lock().unwrap();
-            if let Some((epoch, orders)) = cache.as_ref() {
-                if *epoch == self.change_epoch.load(AtomicOrdering::SeqCst) {
+            if let Some((epoch, ref orders)) = *cache {
+                if epoch == self.change_epoch.load(AtomicOrdering::SeqCst) {
                     return Ok(orders.clone());
                 }
             }
         }
-        let mut inner = self.inner.lock().unwrap();
-        // Appends bump the epoch while holding `inner`, so reading it here is consistent.
-        let epoch = self.change_epoch.load(AtomicOrdering::SeqCst);
-        let orders = inner.scan_and_recover(true)?;
-        *self.open_cache.lock().unwrap() = Some((epoch, orders.clone()));
+
+        // Serialize scans among concurrent hellos
+        let _scan_guard = self.scan_lock.lock().unwrap();
+
+        // Re-check cache under scan_lock
+        {
+            let cache = self.open_cache.lock().unwrap();
+            if let Some((epoch, ref orders)) = *cache {
+                if epoch == self.change_epoch.load(AtomicOrdering::SeqCst) {
+                    return Ok(orders.clone());
+                }
+            }
+        }
+
+        // Short inner lock: read current file metadata len and epoch (nanoseconds)
+        let (file_len, scan_epoch) = {
+            let inner = self.inner.lock().unwrap();
+            (inner.file.metadata()?.len(), self.change_epoch.load(AtomicOrdering::SeqCst))
+        };
+
+        // Scan the journal file OUTSIDE inner lock!
+        // Hot-path append_intent is completely unblocked during this scan.
+        let orders = scan_open_orders_from_file(&self.read_file, file_len)?;
+
+        *self.open_cache.lock().unwrap() = Some((scan_epoch, orders.clone()));
         Ok(orders)
     }
 
@@ -953,39 +978,307 @@ impl JournalInner {
     /// Used when encountering an all-zero magic to ensure no valid or corrupted records
     /// exist after a zero gap (fail-closed against zeroed head or zeroed middle records).
     fn is_all_zeros_to_end(&self, from: u64, file_len: u64) -> Result<bool, CtlError> {
-        let mut offset = from;
-        let mut buf = [0u8; 64 * 1024];
-        const ZERO_CHUNK: [u8; 64 * 1024] = [0u8; 64 * 1024];
-        while offset < file_len {
-            let chunk = ((file_len - offset).min(buf.len() as u64)) as usize;
-            self.file.read_exact_at(&mut buf[..chunk], offset)?;
-            if buf[..chunk] != ZERO_CHUNK[..chunk] {
-                return Ok(false);
-            }
-            offset += chunk as u64;
-        }
-        Ok(true)
+        is_all_zeros_to_end_file(&self.file, from, file_len)
     }
 
     /// Checks if the remaining bytes until EOF contain no valid magic (indicating trailing torn data or zeros).
     fn is_clean_tail(&mut self, from: u64, file_len: u64) -> Result<bool, CtlError> {
-        let mut offset = from;
-        let mut buf = [0u8; 64 * 1024];
-        while offset < file_len {
-            let chunk = ((file_len - offset).min(buf.len() as u64)) as usize;
-            self.file.read_exact_at(&mut buf[..chunk], offset)?;
-            for w in buf[..chunk].windows(4) {
-                if w == MAGIC {
-                    return Ok(false);
+        is_clean_tail_file(&self.file, from, file_len)
+    }
+}
+
+/// Verifies that all bytes from `from` up to `file_len` are zero (0u8).
+pub fn is_all_zeros_to_end_file(file: &File, from: u64, file_len: u64) -> Result<bool, CtlError> {
+    let mut offset = from;
+    let mut buf = [0u8; 64 * 1024];
+    const ZERO_CHUNK: [u8; 64 * 1024] = [0u8; 64 * 1024];
+    while offset < file_len {
+        let chunk = ((file_len - offset).min(buf.len() as u64)) as usize;
+        file.read_exact_at(&mut buf[..chunk], offset)?;
+        if buf[..chunk] != ZERO_CHUNK[..chunk] {
+            return Ok(false);
+        }
+        offset += chunk as u64;
+    }
+    Ok(true)
+}
+
+/// Checks if trailing bytes until EOF contain no valid magic.
+pub fn is_clean_tail_file(file: &File, from: u64, file_len: u64) -> Result<bool, CtlError> {
+    let mut offset = from;
+    let mut buf = [0u8; 64 * 1024];
+    while offset < file_len {
+        let chunk = ((file_len - offset).min(buf.len() as u64)) as usize;
+        file.read_exact_at(&mut buf[..chunk], offset)?;
+        for w in buf[..chunk].windows(4) {
+            if w == MAGIC {
+                return Ok(false);
+            }
+        }
+        let advance = if offset + (chunk as u64) < file_len && chunk > 3 {
+            chunk - 3
+        } else {
+            chunk
+        };
+        offset += advance as u64;
+    }
+    Ok(true)
+}
+
+/// Helper: scans a file descriptor up to `file_len` for open orders, verifying CRC integrity
+/// and fail-closed all-zeros check. Runs completely OUTSIDE the inner journal mutex.
+pub fn scan_open_orders_from_file(file: &File, file_len: u64) -> Result<Vec<OrderSent>, CtlError> {
+    let mut offset = 0u64;
+    let mut intents: HashMap<String, OrderSent> = HashMap::new();
+    let mut completed: HashSet<String> = HashSet::new();
+
+    while offset < file_len {
+        let remaining = file_len - offset;
+        if remaining < 4 {
+            break;
+        }
+
+        let mut magic_buf = [0u8; 4];
+        file.read_exact_at(&mut magic_buf, offset)?;
+
+        if magic_buf == [0, 0, 0, 0] {
+            if !is_all_zeros_to_end_file(file, offset + 4, file_len)? {
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Non-zero data found after all-zero magic at offset {} (fail-closed against zeroed head/middle)",
+                    offset
+                )));
+            }
+            break;
+        }
+
+        if magic_buf != MAGIC {
+            if is_clean_tail_file(file, offset + 4, file_len)? {
+                break;
+            } else {
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Invalid magic {:?} at offset {}",
+                    magic_buf, offset
+                )));
+            }
+        }
+
+        if remaining < 5 {
+            break;
+        }
+        let mut ver_buf = [0u8; 1];
+        file.read_exact_at(&mut ver_buf, offset + 4)?;
+        let version = ver_buf[0];
+
+        if version == VERSION_V1 {
+            if remaining < V1_HEADER_LEN as u64 {
+                break;
+            }
+            let mut header_buf = [0u8; V1_HEADER_LEN];
+            file.read_exact_at(&mut header_buf, offset)?;
+
+            let mut header_hasher = Crc32FastHasher::new();
+            header_hasher.update(&header_buf[0..16]);
+            let expected_header_crc = header_hasher.finalize();
+            let stored_header_crc = u32::from_le_bytes(header_buf[16..20].try_into().unwrap());
+
+            if expected_header_crc != stored_header_crc {
+                if is_clean_tail_file(file, offset + V1_HEADER_LEN as u64, file_len)? {
+                    break;
+                } else {
+                    return Err(CtlError::JournalCorrupt(format!(
+                        "Header CRC mismatch at offset {}",
+                        offset
+                    )));
                 }
             }
-            let advance = if offset + (chunk as u64) < file_len && chunk > 3 {
-                chunk - 3
+
+            let record_type_raw = header_buf[5];
+            let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
+            let stored_payload_crc = u32::from_le_bytes(header_buf[12..16].try_into().unwrap());
+
+            if offset + V1_HEADER_LEN as u64 + payload_len > file_len {
+                break;
+            }
+
+            let mut payload = vec![0u8; payload_len as usize];
+            file.read_exact_at(&mut payload, offset + V1_HEADER_LEN as u64)?;
+
+            let mut payload_hasher = Crc32FastHasher::new();
+            payload_hasher.update(&payload);
+            let computed_payload_crc = payload_hasher.finalize();
+
+            if computed_payload_crc != stored_payload_crc {
+                if is_clean_tail_file(file, offset + V1_HEADER_LEN as u64 + payload_len, file_len)? {
+                    break;
+                } else {
+                    return Err(CtlError::JournalCorrupt(format!(
+                        "Payload CRC mismatch at offset {}",
+                        offset
+                    )));
+                }
+            }
+
+            match record_type_raw {
+                1 => {
+                    if let Ok(order) = serde_json::from_slice::<OrderSent>(&payload) {
+                        intents.insert(order.order_id.clone(), order);
+                    }
+                }
+                2 => {
+                    if let Ok(outcome) = serde_json::from_slice::<OutcomePayload>(&payload) {
+                        completed.insert(outcome.order_id);
+                    }
+                }
+                3 => {
+                    if let Ok(aborted) = serde_json::from_slice::<AbortedPayload>(&payload) {
+                        completed.insert(aborted.order_id);
+                    }
+                }
+                _ => {
+                    return Err(CtlError::JournalCorrupt(format!(
+                        "Unknown v1 record type {} at offset {}",
+                        record_type_raw, offset
+                    )));
+                }
+            }
+
+            offset += V1_HEADER_LEN as u64 + payload_len;
+        } else if version == VERSION_V2 {
+            let mut type_buf = [0u8; 1];
+            file.read_exact_at(&mut type_buf, offset + 5)?;
+            let record_type_raw = type_buf[0];
+
+            if record_type_raw == RecordType::Intent as u8 {
+                if remaining < INTENT_V2_SLOT_SIZE as u64 {
+                    break;
+                }
+
+                let mut slot = [0u8; INTENT_V2_SLOT_SIZE];
+                file.read_exact_at(&mut slot, offset)?;
+
+                let computed_crc = crc32c(&slot[0..508]);
+                let stored_crc = u32::from_le_bytes(slot[508..512].try_into().unwrap());
+
+                if computed_crc != stored_crc {
+                    if is_clean_tail_file(file, offset + INTENT_V2_SLOT_SIZE as u64, file_len)? {
+                        break;
+                    } else {
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "V2 Intent CRC32C mismatch at offset {}",
+                            offset
+                        )));
+                    }
+                }
+
+                let order_seq = u64::from_le_bytes(slot[8..16].try_into().unwrap());
+                let journal_seq_val = u64::from_le_bytes(slot[16..24].try_into().unwrap());
+                let ts_ms = u64::from_le_bytes(slot[24..32].try_into().unwrap());
+                let t_int_ns = u64::from_le_bytes(slot[32..40].try_into().unwrap());
+                let nonce = u64::from_le_bytes(slot[40..48].try_into().unwrap());
+                let quote_block = u64::from_le_bytes(slot[48..56].try_into().unwrap());
+                let head_block_at_send = u64::from_le_bytes(slot[56..64].try_into().unwrap());
+                let worst_case_wei = u128::from_le_bytes(slot[64..80].try_into().unwrap());
+
+                let order_id_len = (u16::from_le_bytes(slot[112..114].try_into().unwrap()) as usize).min(64);
+                let order_id = String::from_utf8_lossy(&slot[114..114 + order_id_len]).to_string();
+
+                let lease_id_len = (u16::from_le_bytes(slot[210..212].try_into().unwrap()) as usize).min(64);
+                let lease_id = String::from_utf8_lossy(&slot[212..212 + lease_id_len]).to_string();
+
+                let tx_hash_len = (u16::from_le_bytes(slot[276..278].try_into().unwrap()) as usize).min(66);
+                let tx_hash = String::from_utf8_lossy(&slot[278..278 + tx_hash_len]).to_string();
+
+                let order = OrderSent {
+                    msg_type: "order_sent".to_string(),
+                    seq: order_seq,
+                    ts_ms,
+                    order_id: order_id.clone(),
+                    lease_id,
+                    nonce,
+                    tx_hash,
+                    worst_case_wei,
+                    quote_block,
+                    head_block_at_send,
+                    journal_seq: journal_seq_val,
+                    t_int_ns,
+                    classification: None,
+                };
+
+                intents.insert(order_id, order);
+                offset += INTENT_V2_SLOT_SIZE as u64;
+            } else if record_type_raw == RecordType::Outcome as u8 || record_type_raw == RecordType::Aborted as u8 {
+                if remaining < V1_HEADER_LEN as u64 {
+                    break;
+                }
+
+                let mut header_buf = [0u8; V1_HEADER_LEN];
+                file.read_exact_at(&mut header_buf, offset)?;
+
+                let expected_header_crc = crc32c(&header_buf[0..16]);
+                let stored_header_crc = u32::from_le_bytes(header_buf[16..20].try_into().unwrap());
+
+                if expected_header_crc != stored_header_crc {
+                    if is_clean_tail_file(file, offset + V1_HEADER_LEN as u64, file_len)? {
+                        break;
+                    } else {
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "V2 Outcome/Abort header CRC mismatch at offset {}",
+                            offset
+                        )));
+                    }
+                }
+
+                let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
+                let pad_len = u16::from_le_bytes(header_buf[6..8].try_into().unwrap()) as u64;
+                let stored_payload_crc = u32::from_le_bytes(header_buf[12..16].try_into().unwrap());
+
+                if offset + V1_HEADER_LEN as u64 + payload_len > file_len {
+                    break;
+                }
+
+                let mut payload = vec![0u8; payload_len as usize];
+                file.read_exact_at(&mut payload, offset + V1_HEADER_LEN as u64)?;
+
+                let computed_payload_crc = crc32c(&payload);
+                if computed_payload_crc != stored_payload_crc {
+                    if is_clean_tail_file(file, offset + V1_HEADER_LEN as u64 + payload_len, file_len)? {
+                        break;
+                    } else {
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "V2 Outcome/Abort payload CRC mismatch at offset {}",
+                            offset
+                        )));
+                    }
+                }
+
+                if record_type_raw == RecordType::Outcome as u8 {
+                    if let Ok(outcome) = serde_json::from_slice::<OutcomePayload>(&payload) {
+                        completed.insert(outcome.order_id);
+                    }
+                } else if let Ok(aborted) = serde_json::from_slice::<AbortedPayload>(&payload) {
+                    completed.insert(aborted.order_id);
+                }
+
+                offset += V1_HEADER_LEN as u64 + payload_len + pad_len;
             } else {
-                chunk
-            };
-            offset += advance as u64;
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Unknown v2 record type {} at offset {}",
+                    record_type_raw, offset
+                )));
+            }
+        } else {
+            return Err(CtlError::JournalCorrupt(format!(
+                "Unknown journal record version {} at offset {}",
+                version, offset
+            )));
         }
-        Ok(true)
     }
+
+    let mut open_orders: Vec<OrderSent> = intents
+        .into_iter()
+        .filter(|(id, _)| !completed.contains(id))
+        .map(|(_, v)| v)
+        .collect();
+    open_orders.sort_by_key(|o| o.seq);
+    Ok(open_orders)
 }

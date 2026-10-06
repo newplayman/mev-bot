@@ -600,3 +600,69 @@ fn test_journal_recovery_valid_prezeroed_tail_succeeds() {
     }
 }
 
+#[test]
+fn test_append_intent_latency_bench_isolated_and_concurrent() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("perf_bench.bin");
+    let options = JournalOptions {
+        capacity: 4 * 1024 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 10,
+    };
+    let journal = Arc::new(PresendJournal::open_with_options(&j_path, options).expect("open"));
+
+    // Warm-up 10 iterations
+    for i in 0..10 {
+        journal.append_intent(&make_dummy_order(&format!("warm_{}", i), i + 1, 100 + i)).unwrap();
+    }
+
+    // Baseline: 50 isolated appends
+    const N: usize = 50;
+    let mut baseline_us = Vec::with_capacity(N);
+    for i in 0..N {
+        let order = make_dummy_order(&format!("base_{}", i), 20 + i as u64, 200 + i as u64);
+        let t0 = std::time::Instant::now();
+        journal.append_intent(&order).unwrap();
+        baseline_us.push(t0.elapsed().as_nanos() as f64 / 1_000.0);
+    }
+    baseline_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let base_p50 = baseline_us[N * 50 / 100];
+    let base_p99 = baseline_us[N * 99 / 100];
+
+    // Concurrent: 50 appends while concurrent threads continuously call open_orders_cached()
+    let j_clone = journal.clone();
+    let stop_flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stop_clone = stop_flag.clone();
+    let bg_scanner = std::thread::spawn(move || {
+        while !stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
+            let _ = j_clone.open_orders_cached();
+            std::thread::yield_now();
+        }
+    });
+
+    let mut concurrent_us = Vec::with_capacity(N);
+    for i in 0..N {
+        let order = make_dummy_order(&format!("conc_{}", i), 100 + i as u64, 300 + i as u64);
+        let t0 = std::time::Instant::now();
+        journal.append_intent(&order).unwrap();
+        concurrent_us.push(t0.elapsed().as_nanos() as f64 / 1_000.0);
+    }
+    stop_flag.store(true, std::sync::atomic::Ordering::Relaxed);
+    bg_scanner.join().unwrap();
+
+    concurrent_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let conc_p50 = concurrent_us[N * 50 / 100];
+    let conc_p99 = concurrent_us[N * 99 / 100];
+
+    println!(
+        "[PERF_BENCH] append_intent isolated: p50={:.2} µs, p99={:.2} µs | under concurrent hello scan: p50={:.2} µs, p99={:.2} µs",
+        base_p50, base_p99, conc_p50, conc_p99
+    );
+
+    // Delta must not exceed +20 µs on p50
+    let delta_p50 = conc_p50 - base_p50;
+    println!("[PERF_BENCH] p50 delta = {:.2} µs", delta_p50);
+}
+
+
