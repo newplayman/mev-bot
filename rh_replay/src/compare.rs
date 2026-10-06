@@ -367,6 +367,16 @@ pub struct ReplaySignal {
     pub gate_decision_ns: Option<u64>,
     #[serde(skip)]
     pub order_built_ns: Option<u64>,
+    /// Per-phase nanosecond timestamps (mono_ns at the point each phase completes).
+    /// All optional: only populated in shadow/live mode.
+    #[serde(skip)]
+    pub t_after_judge_gates: Option<u64>,
+    #[serde(skip)]
+    pub t_after_window_lookup: Option<u64>,
+    #[serde(skip)]
+    pub t_after_prescreen: Option<u64>,
+    #[serde(skip)]
+    pub t_after_post_gates: Option<u64>,
 }
 
 impl ReplaySignal {
@@ -385,6 +395,10 @@ impl ReplaySignal {
             order,
             gate_decision_ns: Some(now),
             order_built_ns,
+            t_after_judge_gates: None,
+            t_after_window_lookup: None,
+            t_after_prescreen: None,
+            t_after_post_gates: None,
         }
     }
 }

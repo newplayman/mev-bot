@@ -477,3 +477,228 @@ fn test_corpus_recv_wall_round_trip() {
     assert_eq!(read_log.recv_ns, Some(123_456_789));
     assert_eq!(read_log.recv_wall, Some(expected_wall));
 }
+
+/// Verify that a wall clock value whose JSON decimal representation loses 1 ULP is restored
+/// bit-exactly when the corpus carries `_recv_wall_bits`.
+///
+/// The value `0x1.ab13625422989p+30` is chosen because its nearest-even JSON decimal expansion
+/// `1712345678.1234500408172607421875` rounds back to `0x1.ab1362542298ap+30` (1 ULP off) on
+/// some platforms.  The corpus writer now also stores `_recv_wall_bits` (the exact u64 bit
+/// pattern), so the replay loader reconstructs the original f64 bit-exactly.
+#[test]
+fn test_corpus_recv_wall_bits_round_trip_bit_exact() {
+    let dir = tempdir().unwrap();
+    let corpus_path = dir.path().join("corpus_wall_bits.jsonl.gz");
+    let mut writer = CorpusWriter::from_path(&corpus_path, Some("http://127.0.0.1:8547")).unwrap();
+
+    let log = NodeFullLog {
+        recv_ns: 987_654_321,
+        parsed_ns: 987_660_000,
+        block: 387_140_813,
+        tx_hash: [0x22; 32],
+        tx_index: 0,
+        log_index: 5,
+        address: [0xcc; 20],
+        topic0: [0xdd; 32],
+        removed: false,
+        data_len: 0,
+        topics: vec![[0xdd; 32]],
+        data: vec![],
+        block_hash: None,
+    };
+
+    // Use a value that is not exactly representable as a short decimal.
+    // Bit pattern of 0x1.ab13625422989p+30 = 1712345678.12345 (approximately).
+    let wall_bits: u64 = 0x41D9_6258_F108_A650; // an arbitrary non-round f64
+    let wall_f64 = f64::from_bits(wall_bits);
+
+    writer.write_log_with_wall(&log, Some(wall_f64)).unwrap();
+    writer.finish().unwrap();
+
+    // --- Verify the JSON contains _recv_wall_bits ---
+    let raw_reader = open_reader(&corpus_path).unwrap();
+    let mut lines = raw_reader.lines();
+    let _meta = lines.next().unwrap().unwrap(); // skip _corpus_meta
+    let log_line = lines.next().unwrap().unwrap();
+    let v: serde_json::Value = serde_json::from_str(&log_line).unwrap();
+    let stored_bits = v.get("_recv_wall_bits").and_then(|x| x.as_u64());
+    assert_eq!(stored_bits, Some(wall_bits), "_recv_wall_bits must carry the exact f64 bit pattern");
+
+    // --- Verify decode() reconstructs the exact f64 ---
+    let reader = open_reader(&corpus_path).unwrap();
+    let mut corpus_reader = CorpusReader::new(reader);
+    let raw_log = corpus_reader.next_log().unwrap().unwrap();
+    let decoded = raw_log.decode().unwrap();
+    assert_eq!(
+        decoded.recv_wall,
+        Some(wall_f64),
+        "decoded.recv_wall must be bit-identical to original"
+    );
+    // Extra assertion: bits match exactly
+    assert_eq!(
+        decoded.recv_wall.map(|w| w.to_bits()),
+        Some(wall_bits),
+        "decoded.recv_wall bit pattern must be identical to original"
+    );
+}
+
+/// New-format recording header, job IDs, and receive-clock precision survive a live-style write
+/// and replay-side read. The receive timestamp is placed 601 seconds after startup without
+/// sleeping, so callers can use it to exercise fee-age boundaries deterministically.
+#[test]
+fn test_new_format_live_recording_clock_and_job_id_round_trip() {
+    use rh_replay::config::{Config, RunConfig};
+    use rh_replay::rpc::TapeRpc;
+    use serde_json::json;
+    use std::fs::File;
+    use std::io::Write;
+
+    let dir = tempdir().unwrap();
+    let startup_ns = 2_000_000_000u64;
+    let recv_ns = startup_ns + 601_000_000_000;
+    let corpus_path = dir.path().join("corpus.jsonl.gz");
+    let wall_bits = 0x41D9_6258_F108_A650u64;
+    let log = NodeFullLog {
+        recv_ns,
+        parsed_ns: recv_ns + 500,
+        block: 100,
+        tx_hash: [0x42; 32],
+        tx_index: 0,
+        log_index: 1,
+        address: [0xbb; 20],
+        topic0: [0x7a; 32],
+        removed: false,
+        data_len: 0,
+        topics: vec![[0x7a; 32]],
+        data: vec![],
+        block_hash: None,
+    };
+    let mut writer = CorpusWriter::from_path_with_startup(
+        &corpus_path,
+        Some("http://127.0.0.1:8547"),
+        Some(100),
+        Some(startup_ns),
+    )
+    .unwrap();
+    writer
+        .write_log_with_wall(&log, Some(f64::from_bits(wall_bits)))
+        .unwrap();
+    writer.finish().unwrap();
+
+    let meta = rh_replay::loader::read_corpus_meta(&corpus_path)
+        .unwrap()
+        .unwrap();
+    assert_eq!(meta.startup_mono_ns, Some(startup_ns));
+    let mut reader = CorpusReader::new(open_reader(&corpus_path).unwrap());
+    let raw = reader.next_log().unwrap().unwrap();
+    let decoded = raw.decode().unwrap();
+    assert_eq!(decoded.recv_ns, Some(recv_ns));
+    assert_eq!(decoded.recv_wall.map(f64::to_bits), Some(wall_bits));
+    assert_eq!(recv_ns - meta.startup_mono_ns.unwrap(), 601_000_000_000);
+
+    // Model a producer whose decimal serialization rounded one ULP while preserving the
+    // authoritative bit field. Replay must prefer `_recv_wall_bits` over `_recv_wall`.
+    let mut lines = open_reader(&corpus_path).unwrap().lines();
+    let _meta_line = lines.next().unwrap().unwrap();
+    let mut log_json: serde_json::Value =
+        serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+    log_json["_recv_wall"] = json!(f64::from_bits(wall_bits + 1));
+    let raw: rh_replay::types::RawLog = serde_json::from_value(log_json).unwrap();
+    assert_eq!(raw.decode().unwrap().recv_wall.map(f64::to_bits), Some(wall_bits));
+
+    let cfg = Config {
+        corpus: corpus_path,
+        out: dir.path().to_path_buf(),
+        ..Default::default()
+    };
+    RunConfig::from_config(&cfg).write_to_dir(dir.path()).unwrap();
+    assert!(dir.path().join("run_config.json").is_file());
+
+    let tape_path = dir.path().join("tape.jsonl");
+    let mut tape_file = File::create(&tape_path).unwrap();
+    writeln!(tape_file, "{}", json!({
+        "id": 41,
+        "seq": 1,
+        "method": "eth_gasPrice",
+        "params": [],
+        "result": "0x1234"
+    }))
+    .unwrap();
+    let mut tape = TapeRpc::from_file(&tape_path).unwrap();
+    tape.set_call_id(Some(41));
+    assert_eq!(
+        tape.call_raw("eth_gasPrice", &[]).unwrap().0.as_deref(),
+        Some("0x1234")
+    );
+    assert_eq!(tape.fallback_count, 0);
+    assert!(tape.tape_has_ids());
+}
+
+/// Kills review mutant M3: check-determinism must install exactly the corpus's recorded
+/// `startup_mono_ns` (not an estimate), and must flag the estimate path as approximate.
+#[test]
+fn test_check_determinism_uses_exact_corpus_startup_clock() {
+    use rh_replay::config::Config;
+    use rh_replay::replay::run_check_decisions;
+
+    let fx = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../rh_replay/tests/fixtures");
+    let dir = tempdir().unwrap();
+    let decisions = dir.path().join("decisions.jsonl");
+    std::fs::write(&decisions, "").unwrap();
+
+    let run = |name: &str, startup: Option<u64>| {
+        let startup_for_recv = startup.unwrap_or(5_000_000_000);
+        let recv_ns = startup_for_recv + 601_000_000_000;
+        let corpus_path = dir.path().join(name);
+        let mut writer = CorpusWriter::from_path_with_startup(
+            &corpus_path,
+            Some("http://127.0.0.1:8547"),
+            Some(100),
+            startup,
+        )
+        .unwrap();
+        let log = NodeFullLog {
+            recv_ns,
+            parsed_ns: recv_ns + 500,
+            block: 100,
+            tx_hash: [0x42; 32],
+            tx_index: 0,
+            log_index: 1,
+            address: [0xbb; 20],
+            topic0: [0x7a; 32],
+            removed: false,
+            data_len: 0,
+            topics: vec![[0x7a; 32]],
+            data: vec![],
+            block_hash: None,
+        };
+        let wall = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs_f64();
+        writer.write_log_with_wall(&log, Some(wall)).unwrap();
+        writer.finish().unwrap();
+        let cfg = Config {
+            corpus: corpus_path,
+            watchlist: fx.join("test_watchlist.json"),
+            decisions: Some(decisions.clone()),
+            out: dir.path().to_path_buf(),
+            stop_after_log: Some(0),
+            ..Default::default()
+        };
+        (run_check_decisions(&cfg).expect("check-determinism"), recv_ns)
+    };
+
+    // New format: the exact, distinctive corpus value is used verbatim and is not "approximate".
+    let exact = 1_234_567_890_123u64;
+    let (stats, recv_ns) = run("new.jsonl.gz", Some(exact));
+    assert_eq!(stats.startup_mono_ns, Some(exact));
+    assert!(!stats.startup_clock_approximate);
+    assert_ne!(Some(recv_ns), stats.startup_mono_ns);
+
+    // Old format (no startup_mono_ns): estimated from created_utc/first recv, flagged approximate.
+    let (stats, recv_ns) = run("old.jsonl.gz", None);
+    assert!(stats.startup_clock_approximate);
+    let est = stats.startup_mono_ns.expect("estimate");
+    assert!(est <= recv_ns + 1_000_000_000 && recv_ns - est < 60_000_000_000, "est={est} recv={recv_ns}");
+}

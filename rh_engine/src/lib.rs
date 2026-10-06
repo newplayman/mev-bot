@@ -7,6 +7,8 @@ pub mod order_flow;
 pub mod pool_whitelist;
 pub mod recording_rpc;
 pub mod safety;
+pub mod shadow_instr;
+pub mod timing;
 pub mod worker_pool;
 
 pub mod runner;
@@ -21,4 +23,3 @@ pub use recording_rpc::{RecordingClient, RecordingRpc, SharedTapeRecorder};
 pub use runner::{run_engine, EngineMode, RunArgs};
 pub use safety::{assert_backdoor_build_is_offline, is_loopback_endpoint, verify_endpoint_loopback_if_test_bypasses};
 pub use worker_pool::RpcWorkerPool;
-

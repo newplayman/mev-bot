@@ -44,6 +44,9 @@ pub struct RawLog {
     pub recv_ns: Option<u64>,
     #[serde(rename = "_recv_wall", default)]
     pub recv_wall: Option<f64>,
+    /// Exact IEEE-754 bit pattern of _recv_wall; preferred over _recv_wall when present.
+    #[serde(rename = "_recv_wall_bits", default)]
+    pub recv_wall_bits: Option<u64>,
 }
 
 /// Parsed log owned data ready to be borrowed into LogRef.
@@ -58,6 +61,8 @@ pub struct DecodedLog {
     pub removed: bool,
     pub tx_hash: [u8; 32],
     pub recv_ns: Option<u64>,
+    /// Wall clock as f64 seconds since UNIX epoch: either reconstructed from recv_wall_bits
+    /// (bit-exact) or parsed from recv_wall (JSON f64, may lose 1 ULP on old corpora).
     pub recv_wall: Option<f64>,
 }
 
@@ -91,6 +96,9 @@ impl RawLog {
 
         let removed = self.removed.unwrap_or(false);
 
+        // Prefer bit-exact reconstruction; fall back to JSON f64 for old corpora.
+        let recv_wall = self.recv_wall_bits.map(f64::from_bits).or(self.recv_wall);
+
         Ok(DecodedLog {
             address,
             topics,
@@ -101,7 +109,7 @@ impl RawLog {
             removed,
             tx_hash,
             recv_ns: self.recv_ns,
-            recv_wall: self.recv_wall,
+            recv_wall,
         })
     }
 }

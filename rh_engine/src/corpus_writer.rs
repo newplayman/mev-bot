@@ -18,6 +18,10 @@ pub struct CorpusMeta {
     pub bootstrap_pinned_block: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eth_price_usd: Option<f64>,
+    /// Engine monotonic clock (ns) at which startup eager windows were installed; replay stamps
+    /// the startup fee confirmations with it (live-shadow determinism).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub startup_mono_ns: Option<u64>,
 }
 
 #[derive(Serialize)]
@@ -47,6 +51,11 @@ pub struct CorpusLogEntry {
     pub parsed_ns: u64,
     #[serde(rename = "_recv_wall", skip_serializing_if = "Option::is_none")]
     pub recv_wall: Option<f64>,
+    /// Exact IEEE-754 bit pattern of _recv_wall as u64; replay prefers this over _recv_wall
+    /// to guarantee sub-ULP round-trip fidelity. Written by rh-engine shadow >= this commit;
+    /// old corpora lack this field and fall back to reading _recv_wall as f64.
+    #[serde(rename = "_recv_wall_bits", skip_serializing_if = "Option::is_none")]
+    pub recv_wall_bits: Option<u64>,
 }
 
 pub struct CorpusWriter<W: Write> {
@@ -59,6 +68,15 @@ impl CorpusWriter<GzEncoder<BufWriter<File>>> {
         path: impl AsRef<Path>,
         rpc_host: Option<&str>,
         pinned_block: Option<u64>,
+    ) -> std::io::Result<Self> {
+        Self::from_path_with_startup(path, rpc_host, pinned_block, None)
+    }
+
+    pub fn from_path_with_startup(
+        path: impl AsRef<Path>,
+        rpc_host: Option<&str>,
+        pinned_block: Option<u64>,
+        startup_mono_ns: Option<u64>,
     ) -> std::io::Result<Self> {
         let file = File::create(path)?;
         let buf = BufWriter::with_capacity(128 * 1024, file);
@@ -75,6 +93,7 @@ impl CorpusWriter<GzEncoder<BufWriter<File>>> {
                 from_block: pinned_block,
                 bootstrap_pinned_block: pinned_block,
                 eth_price_usd: None,
+                startup_mono_ns,
             },
         };
         let meta_json = serde_json::to_string(&meta)?;
@@ -97,6 +116,7 @@ impl<W: Write> CorpusWriter<W> {
                 from_block: None,
                 bootstrap_pinned_block: None,
                 eth_price_usd: None,
+                startup_mono_ns: None,
             },
         };
         let meta_json = serde_json::to_string(&meta)?;
@@ -113,6 +133,7 @@ impl<W: Write> CorpusWriter<W> {
         log: &NodeFullLog,
         recv_wall: Option<f64>,
     ) -> std::io::Result<()> {
+        let recv_wall_bits = recv_wall.map(|w| w.to_bits());
         let entry = CorpusLogEntry {
             address: encode_hex_prefixed(&log.address),
             topics: log.topics.iter().map(encode_hex_prefixed).collect(),
@@ -126,6 +147,7 @@ impl<W: Write> CorpusWriter<W> {
             recv_ns: log.recv_ns,
             parsed_ns: log.parsed_ns,
             recv_wall,
+            recv_wall_bits,
         };
 
         let json = serde_json::to_string(&entry)?;

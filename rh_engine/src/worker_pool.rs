@@ -35,6 +35,7 @@ impl RpcWorkerPool {
                         match job {
                             WorkerJob::Shutdown => break,
                             WorkerJob::Bootstrap {
+                                id,
                                 key,
                                 pid: _,
                                 meta,
@@ -43,6 +44,7 @@ impl RpcWorkerPool {
                                 head,
                                 cap_remaining,
                             } => {
+                                rpc.set_call_id(id);
                                 let (res, _) = execute_bootstrap_job_with_rpc(
                                     &mut *rpc,
                                     &key,
@@ -53,12 +55,15 @@ impl RpcWorkerPool {
                                     0,
                                     cap_remaining,
                                 );
-                                if tx.send(WorkerResult::Bootstrap(res)).is_err() {
+                                rpc.set_call_id(None);
+                                if tx.send(WorkerResult::Bootstrap { id, res }).is_err() {
                                     break;
                                 }
                             }
-                            WorkerJob::MarketRefs => {
+                            WorkerJob::MarketRefs { id } => {
+                                rpc.set_call_id(id);
                                 let call_res = rpc.call_raw("eth_gasPrice", &[]);
+                                rpc.set_call_id(None);
                                 let base_fee_wei = match call_res {
                                     Ok((Some(hex_s), _)) => {
                                         let clean = hex_s.strip_prefix("0x").unwrap_or(&hex_s);
@@ -74,6 +79,7 @@ impl RpcWorkerPool {
                                     .unwrap_or(0.0);
                                 if tx
                                     .send(WorkerResult::MarketRefs {
+                                        id,
                                         base_fee_wei,
                                         wall,
                                     })
@@ -125,6 +131,7 @@ impl RpcWorkerPool {
                         match job {
                             WorkerJob::Shutdown => break,
                             WorkerJob::Bootstrap {
+                                id,
                                 key,
                                 pid: _,
                                 meta,
@@ -133,6 +140,7 @@ impl RpcWorkerPool {
                                 head,
                                 cap_remaining,
                             } => {
+                                client.set_call_id(id);
                                 let (res, _) = execute_bootstrap_job_with_rpc(
                                     &mut client,
                                     &key,
@@ -143,12 +151,15 @@ impl RpcWorkerPool {
                                     0,
                                     cap_remaining,
                                 );
-                                if tx.send(WorkerResult::Bootstrap(res)).is_err() {
+                                client.set_call_id(None);
+                                if tx.send(WorkerResult::Bootstrap { id, res }).is_err() {
                                     break;
                                 }
                             }
-                            WorkerJob::MarketRefs => {
+                            WorkerJob::MarketRefs { id } => {
+                                client.set_call_id(id);
                                 let call_res = client.call_raw("eth_gasPrice", &[]);
+                                client.set_call_id(None);
                                 let base_fee_wei = match call_res {
                                     Ok((Some(hex_s), _)) => {
                                         let clean = hex_s.strip_prefix("0x").unwrap_or(&hex_s);
@@ -164,6 +175,7 @@ impl RpcWorkerPool {
                                     .unwrap_or(0.0);
                                 if tx
                                     .send(WorkerResult::MarketRefs {
+                                        id,
                                         base_fee_wei,
                                         wall,
                                     })
@@ -298,7 +310,7 @@ mod tests {
         assert_eq!(pl.hot_thread_rpc_calls, 0);
 
         // Request market refs via channel
-        pl.worker_tx.as_ref().unwrap().send(WorkerJob::MarketRefs).unwrap();
+        pl.worker_tx.as_ref().unwrap().send(WorkerJob::MarketRefs { id: None }).unwrap();
 
         // Wait a few ms for worker to process
         std::thread::sleep(Duration::from_millis(50));

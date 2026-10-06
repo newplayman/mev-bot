@@ -1,20 +1,22 @@
 use clap::{Args, Parser, Subcommand};
 use hdrhistogram::Histogram;
-use rh_engine::converter::node_full_log_to_raw_log_with_wall;
 use rh_engine::corpus_writer::CorpusWriter;
 use rh_engine::live_rpc::{LiveRpc, LiveRpcConfig};
 use rh_engine::recording_rpc::{RecordingRpc, SharedTapeRecorder};
+use rh_engine::shadow_instr::{
+    disk_report, handle_node_log, recount_decisions, spawn_feed_arrivals, LatHists, ShadowInstr,
+};
+use rh_engine::timing::SanityParams;
 use rh_engine::worker_pool::RpcWorkerPool;
 use rh_hotpath::event::HotpathEvent;
 use rh_hotpath::node::{run_node_ingest, NodeIngestConfig};
 use rh_hotpath::stats::LiveCounters;
 use rh_replay::clock::ClockMode;
 use rh_replay::loader::load_watchlist;
-use rh_replay::pipeline::{LogOutcome, Pipeline};
+use rh_replay::pipeline::Pipeline;
 use rh_replay::replay::V4_POOL_MANAGER_ADDRESS;
 use rh_replay::rpc::RpcClient;
 use rh_replay::types::{format_address, PairPersistenceTable, PoolId, TaxCache};
-use serde::Serialize;
 use serde_json::json;
 use std::collections::HashSet;
 use std::fs::{self, File};
@@ -22,7 +24,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 use rh_engine::runner::{run_engine, RunArgs};
 
@@ -169,6 +171,28 @@ pub struct ShadowArgs {
 
     #[arg(long, default_value_t = 0.1, help = "Initial base fee in gwei")]
     pub base_fee_gwei: f64,
+
+    /// Feed WebSocket URL (e.g. ws://127.0.0.1:9642). Starts feed ingest in its own thread
+    /// and records per-block feed-frame arrival times for orders_timing.jsonl.
+    #[arg(long)]
+    pub feed_url: Option<String>,
+
+    /// block = feed sequence number + this offset (feed seq is assumed equal to the L2 block).
+    #[arg(long, default_value_t = 0, allow_hyphen_values = true)]
+    pub feed_seq_offset: i64,
+
+    /// Rotate the tape into parts of at most this many MiB of uncompressed JSONL
+    /// (tape.0.jsonl.gz, tape.1.jsonl.gz, ...). 0 = single tape.jsonl.gz.
+    #[arg(long, default_value_t = 0)]
+    pub tape_max_mb: u64,
+
+    /// Report-only sanity flag: expected gross profit / flash-loan notional above this.
+    #[arg(long, default_value_t = 0.05)]
+    pub sanity_max_gross_frac: f64,
+
+    /// Report-only sanity flag: either pool of an order has fewer applied logs than this in the run.
+    #[arg(long, default_value_t = 5)]
+    pub sanity_min_swaps: u32,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -210,15 +234,15 @@ pub struct CheckDeterminismArgs {
     pub market_refs_interval: f64,
 
     /// Minimum pool USD volume
-    #[arg(long, default_value_t = 0.0)]
+    #[arg(long, default_value_t = 1000.0)]
     pub min_pool_usd_volume: f64,
 
     /// Max pair close fraction
-    #[arg(long, default_value_t = 0.95)]
+    #[arg(long, default_value_t = 0.10)]
     pub max_pair_close_le1_frac: f64,
 
     /// Pair persist unknown
-    #[arg(long, default_value = "pass")]
+    #[arg(long, default_value = "allow")]
     pub pair_persist_unknown: String,
 
     /// Min pair persist p50 blocks
@@ -226,23 +250,23 @@ pub struct CheckDeterminismArgs {
     pub min_pair_persist_p50_blocks: f64,
 
     /// Min net profit USD
-    #[arg(long, default_value_t = 0.0)]
+    #[arg(long, default_value_t = 0.03)]
     pub min_net_profit_usd: f64,
 
     /// Min effective excess bps
-    #[arg(long, default_value_t = 0.0)]
+    #[arg(long, default_value_t = 3.0)]
     pub min_effective_excess_bps: f64,
 
     /// Effective fee hurdle
-    #[arg(long, default_value = "off")]
+    #[arg(long, default_value = "on")]
     pub effective_fee_hurdle: String,
 
     /// Skip hooked signals
-    #[arg(long, default_value_t = false)]
+    #[arg(long, default_value_t = true)]
     pub skip_hooked_signals: bool,
 
     /// Max quote lag blocks
-    #[arg(long, default_value_t = 100)]
+    #[arg(long, default_value_t = 2)]
     pub max_quote_lag_blocks: u64,
 
     /// Bootstrap concurrency
@@ -256,6 +280,22 @@ pub struct CheckDeterminismArgs {
     /// ETH price USD override
     #[arg(long)]
     pub eth_price_usd: Option<f64>,
+
+    /// Explicit path to run_config.json (default: look in corpus parent dir, then --out)
+    #[arg(long)]
+    pub run_config: Option<PathBuf>,
+
+    /// Stop replaying after this many logs (0 = no limit); useful for bisecting divergences
+    #[arg(long, default_value_t = 0)]
+    pub stop_after_log: u64,
+
+    /// Dump full pipeline state snapshot to <out>/state_at_log_N.json at this log index
+    #[arg(long, default_value_t = u64::MAX)]
+    pub dump_state_at_log: u64,
+
+    /// Maximum allowed tape lookup fallback rate before determinism check fails (default 0.0)
+    #[arg(long, default_value_t = 0.0)]
+    pub max_tape_fallback_rate: f64,
 }
 
 pub fn load_addresses(path: &Path) -> anyhow::Result<Vec<String>> {
@@ -515,31 +555,6 @@ fn probe_rpc_calls<R: RpcClient, W: Write>(rpc: &mut RecordingRpc<R, W>, pool_ad
     let _ = rpc.call_raw("eth_call", &[call_obj, json!("latest")]);
 }
 
-#[derive(Serialize)]
-pub struct DecisionSignalJson {
-    pub pool_cheap: String,
-    pub pool_expensive: String,
-    pub gate_outcome: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub estimate: Option<serde_json::Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub order: Option<serde_json::Value>,
-}
-
-#[derive(Serialize)]
-pub struct DecisionLogJson {
-    pub block: u64,
-    #[serde(rename = "logIndex")]
-    pub log_index: u64,
-    pub recv_ns: u64,
-    pub applied: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub skip_reason: Option<String>,
-    pub signals: Vec<DecisionSignalJson>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub applied_jobs: Vec<rh_replay::pipeline::AppliedJob>,
-}
-
 fn summarize_distribution(hist: &Histogram<u64>) -> serde_json::Value {
     let n = hist.len();
     if n < 30 {
@@ -620,9 +635,12 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     let head_block = u64::from_str_radix(clean_head, 16)?;
     println!("[rh-engine shadow] Initial head block from RPC: {}", head_block);
 
-    // Setup tape recorder
-    let tape_path = args.out_dir.join("tape.jsonl.gz");
-    let tape_recorder = SharedTapeRecorder::from_path(&tape_path)?;
+    // Setup tape recorder (single file, or rotating parts when --tape-max-mb > 0)
+    let tape_recorder = if args.tape_max_mb > 0 {
+        SharedTapeRecorder::rotating(&args.out_dir, "tape", args.tape_max_mb)?
+    } else {
+        SharedTapeRecorder::from_path(args.out_dir.join("tape.jsonl.gz"))?
+    };
 
     // Spawn worker pool (4 background threads)
     println!(
@@ -661,6 +679,9 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         eth_price_usd: args.eth_price_usd,
         base_fee_gwei: args.base_fee_gwei,
         clock: ClockMode::Live,
+        stop_after_log: None,
+        dump_state_at_log: None,
+        max_tape_fallback_rate: 0.0,
     };
 
     let mut pl = Pipeline::new(
@@ -691,25 +712,36 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
 
     // Setup corpus writer and decisions writer
     let corpus_path = args.out_dir.join("corpus.jsonl.gz");
-    let mut corpus_writer = CorpusWriter::from_path_with_pinned_block(
+    let mut corpus_writer = CorpusWriter::from_path_with_startup(
         &corpus_path,
         Some(&args.rpc_url),
         Some(head_block),
+        Some(pl.now_ns),
     )?;
 
     let decisions_path = args.out_dir.join("decisions.jsonl");
     let decisions_file = File::create(&decisions_path)?;
     let mut decisions_writer = std::io::BufWriter::new(decisions_file);
 
+    // Write gate-param snapshot so check-determinism can detect config drift.
+    rh_replay::config::RunConfig::from_config(&replay_cfg)
+        .write_to_dir(&args.out_dir)
+        .map_err(|e| anyhow::anyhow!("Failed to write run_config.json: {e}"))?;
+    eprintln!("[rh-engine shadow] run_config.json written to {}", args.out_dir.join("run_config.json").display());
+
+    let orders_timing_path = args.out_dir.join("orders_timing.jsonl");
+    let mut instr = ShadowInstr::new(
+        std::io::BufWriter::new(File::create(&orders_timing_path)?),
+        args.feed_url.is_some(),
+        args.feed_seq_offset,
+        SanityParams {
+            max_gross_over_notional: args.sanity_max_gross_frac,
+            min_swaps_per_pool: args.sanity_min_swaps,
+        },
+    );
+
     // Latency histograms
-    let mut hist_recv_to_parsed = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
-    let mut hist_parsed_to_pipeline = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
-    let mut hist_recv_to_gate = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
-    let mut hist_recv_to_order = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
+    let mut lat = LatHists::new();
 
     // Setup node ingest thread
     let stop_flag = Arc::new(AtomicBool::new(false));
@@ -722,6 +754,16 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
 
     let (tx, rx) = crossbeam_channel::bounded::<HotpathEvent>(65536);
     let counters = LiveCounters::default();
+
+    // Feed thread (optional); see `spawn_feed_arrivals` for the non-blocking handoff.
+    let (arr_rx, feed_handles) = match args.feed_url.clone() {
+        Some(feed_url) => {
+            println!("[rh-engine shadow] Starting feed ingest from {}...", feed_url);
+            spawn_feed_arrivals(feed_url, stop_flag.clone(), counters.clone())?
+        }
+        None => (crossbeam_channel::bounded::<(u64, u64)>(1).1, Vec::new()),
+    };
+
     let node_config = NodeIngestConfig {
         node_ws: args.node_ws.clone(),
         addresses: addresses_vec,
@@ -758,84 +800,32 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         match rx.recv_timeout(Duration::from_millis(10)) {
             Ok(event) => match event {
                 HotpathEvent::NodeFullLog(log) => {
-                    let now_wall = SystemTime::now()
-                        .duration_since(SystemTime::UNIX_EPOCH)
-                        .map(|d| d.as_secs_f64())
-                        .unwrap_or(0.0);
-
-                    corpus_writer.write_log_with_wall(&log, Some(now_wall))?;
-
-                    let raw = node_full_log_to_raw_log_with_wall(&log, Some(now_wall));
-                    if let Ok(decoded) = raw.decode() {
-                        let blk = decoded.block;
-                        let idx = decoded.log_index;
-                        let outcome = pl.handle_log(&decoded);
-                        let pipeline_done_ns = rh_hotpath::clock::mono_ns();
-
-                        let recv_to_parsed_us = log.parsed_ns.saturating_sub(log.recv_ns) / 1000;
-                        let parsed_to_pipeline_us =
-                            pipeline_done_ns.saturating_sub(log.parsed_ns) / 1000;
-                        let _ = hist_recv_to_parsed.record(recv_to_parsed_us.max(1));
-                        let _ = hist_parsed_to_pipeline.record(parsed_to_pipeline_us.max(1));
-
-                        let (applied, skip_reason, signals_out) = match outcome {
-                            LogOutcome::Applied { signals, .. } => {
-                                for s in &signals {
-                                    let gate_ns = s.gate_decision_ns.unwrap_or(pipeline_done_ns);
-                                    let recv_to_gate_us =
-                                        gate_ns.saturating_sub(log.recv_ns) / 1000;
-                                    let _ = hist_recv_to_gate.record(recv_to_gate_us.max(1));
-
-                                    if s.order.is_some() {
-                                        let order_ns =
-                                            s.order_built_ns.unwrap_or(pipeline_done_ns);
-                                        let recv_to_order_us =
-                                            order_ns.saturating_sub(log.recv_ns) / 1000;
-                                        let _ = hist_recv_to_order.record(recv_to_order_us.max(1));
-                                    }
-                                }
-                                let mapped_signals = signals
-                                    .into_iter()
-                                    .map(|s| DecisionSignalJson {
-                                        pool_cheap: s.signal.pool_cheap.to_hex(),
-                                        pool_expensive: s.signal.pool_expensive.to_hex(),
-                                        gate_outcome: s.gate_outcome,
-                                        estimate: s.estimate,
-                                        order: s.order,
-                                    })
-                                    .collect();
-                                (true, None, mapped_signals)
-                            }
-                            LogOutcome::NotApplied { reason } => {
-                                (false, Some(reason.to_string()), Vec::new())
-                            }
-                            LogOutcome::FeeAdjustment => (true, None, Vec::new()),
-                            LogOutcome::Liquidity => (true, None, Vec::new()),
-                        };
-
-                        let applied_jobs = pl.take_applied_jobs();
-                        let dec = DecisionLogJson {
-                            block: blk,
-                            log_index: idx,
-                            recv_ns: log.recv_ns,
-                            applied,
-                            skip_reason,
-                            signals: signals_out,
-                            applied_jobs,
-                        };
-                        let line = serde_json::to_string(&dec)?;
-                        decisions_writer.write_all(line.as_bytes())?;
-                        decisions_writer.write_all(b"\n")?;
+                    let dequeued_ns = rh_hotpath::clock::mono_ns();
+                    while let Ok((seq, recv_ns)) = arr_rx.try_recv() {
+                        instr.feed.insert(seq, recv_ns);
                     }
+                    handle_node_log(
+                        &mut pl,
+                        &mut corpus_writer,
+                        &mut decisions_writer,
+                        &mut instr,
+                        &mut lat,
+                        &log,
+                        dequeued_ns,
+                    )?;
                 }
                 HotpathEvent::NodeHead0(head) => {
                     pl.feed_head = Some(head.block);
+                    let t0 = rh_hotpath::clock::mono_ns();
                     pl.pump_bootstrap_results();
+                    instr.note_idle_pump(rh_hotpath::clock::mono_ns().saturating_sub(t0));
                 }
                 _ => {}
             },
             Err(crossbeam_channel::RecvTimeoutError::Timeout) => {
+                let t0 = rh_hotpath::clock::mono_ns();
                 pl.pump_bootstrap_results();
+                instr.note_idle_pump(rh_hotpath::clock::mono_ns().saturating_sub(t0));
             }
             Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
         }
@@ -844,80 +834,32 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     // Stop node ingest and drain remaining events
     stop_flag.store(true, Ordering::SeqCst);
     let _ = node_handle.join();
+    for h in feed_handles {
+        let _ = h.join();
+    }
+    while let Ok((seq, recv_ns)) = arr_rx.try_recv() {
+        instr.feed.insert(seq, recv_ns);
+    }
 
     while let Ok(event) = rx.try_recv() {
         if let HotpathEvent::NodeFullLog(log) = event {
-            let now_wall = SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .map(|d| d.as_secs_f64())
-                .unwrap_or(0.0);
-
-            corpus_writer.write_log_with_wall(&log, Some(now_wall))?;
-
-            let raw = node_full_log_to_raw_log_with_wall(&log, Some(now_wall));
-            if let Ok(decoded) = raw.decode() {
-                let blk = decoded.block;
-                let idx = decoded.log_index;
-                let outcome = pl.handle_log(&decoded);
-                let pipeline_done_ns = rh_hotpath::clock::mono_ns();
-
-                let recv_to_parsed_us = log.parsed_ns.saturating_sub(log.recv_ns) / 1000;
-                let parsed_to_pipeline_us = pipeline_done_ns.saturating_sub(log.parsed_ns) / 1000;
-                let _ = hist_recv_to_parsed.record(recv_to_parsed_us.max(1));
-                let _ = hist_parsed_to_pipeline.record(parsed_to_pipeline_us.max(1));
-
-                let (applied, skip_reason, signals_out) = match outcome {
-                    LogOutcome::Applied { signals, .. } => {
-                        for s in &signals {
-                            let gate_ns = s.gate_decision_ns.unwrap_or(pipeline_done_ns);
-                            let recv_to_gate_us = gate_ns.saturating_sub(log.recv_ns) / 1000;
-                            let _ = hist_recv_to_gate.record(recv_to_gate_us.max(1));
-
-                            if s.order.is_some() {
-                                let order_ns = s.order_built_ns.unwrap_or(pipeline_done_ns);
-                                let recv_to_order_us = order_ns.saturating_sub(log.recv_ns) / 1000;
-                                let _ = hist_recv_to_order.record(recv_to_order_us.max(1));
-                            }
-                        }
-                        let mapped_signals = signals
-                            .into_iter()
-                            .map(|s| DecisionSignalJson {
-                                pool_cheap: s.signal.pool_cheap.to_hex(),
-                                pool_expensive: s.signal.pool_expensive.to_hex(),
-                                gate_outcome: s.gate_outcome,
-                                estimate: s.estimate,
-                                order: s.order,
-                            })
-                            .collect();
-                        (true, None, mapped_signals)
-                    }
-                    LogOutcome::NotApplied { reason } => {
-                        (false, Some(reason.to_string()), Vec::new())
-                    }
-                    LogOutcome::FeeAdjustment => (true, None, Vec::new()),
-                    LogOutcome::Liquidity => (true, None, Vec::new()),
-                };
-
-                let applied_jobs = pl.take_applied_jobs();
-                let dec = DecisionLogJson {
-                    block: blk,
-                    log_index: idx,
-                    recv_ns: log.recv_ns,
-                    applied,
-                    skip_reason,
-                    signals: signals_out,
-                    applied_jobs,
-                };
-                let line = serde_json::to_string(&dec)?;
-                decisions_writer.write_all(line.as_bytes())?;
-                decisions_writer.write_all(b"\n")?;
-            }
+            let dequeued_ns = rh_hotpath::clock::mono_ns();
+            handle_node_log(
+                &mut pl,
+                &mut corpus_writer,
+                &mut decisions_writer,
+                &mut instr,
+                &mut lat,
+                &log,
+                dequeued_ns,
+            )?;
         }
     }
 
+    instr.flush()?;
     decisions_writer.flush()?;
     let total_logs = corpus_writer.finish()?;
-    let tape_records_written = tape_recorder.finish()?;
+    let (tape_records_written, tape_parts) = tape_recorder.finish_with_parts()?;
     let rpc_metrics = worker_pool.shutdown();
 
     // Hot thread RPC count must be 0 in live mode
@@ -956,39 +898,65 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         json!(null)
     };
 
-    let summary = json!({
-        "duration_s": start_time.elapsed().as_secs_f64(),
+    let duration_s = start_time.elapsed().as_secs_f64();
+    let recount = recount_decisions(&decisions_path);
+    let instr_json = instr.to_json(pl.scheduler_stats.local2_orders_emitted, recount);
+    let disk_json = disk_report(&args.out_dir, &tape_parts, duration_s, args.tape_max_mb);
+    let mut summary = json!({
+        "duration_s": duration_s,
         "total_logs_captured": total_logs,
         "tape_records_written": tape_records_written,
         "hot_thread_rpc_count": hot_thread_rpc_count,
         "refused_in_flight": 0,
         "bootstrap_job_counts": pl.scheduler_stats,
         "T_int_distributions": {
-            "recv_to_parsed_us": summarize_distribution(&hist_recv_to_parsed),
-            "parsed_to_pipeline_done_us": summarize_distribution(&hist_parsed_to_pipeline),
-            "recv_to_gate_decision_us": summarize_distribution(&hist_recv_to_gate),
-            "recv_to_order_built_us": summarize_distribution(&hist_recv_to_order),
+            "recv_to_parsed_us": summarize_distribution(&lat.recv_to_parsed),
+            "parsed_to_pipeline_done_us": summarize_distribution(&lat.parsed_to_pipeline),
+            "recv_to_gate_decision_us": summarize_distribution(&lat.recv_to_gate),
+            "recv_to_order_built_us": summarize_distribution(&lat.recv_to_order),
         },
         "rpc": rpc_json,
+        "disk": disk_json,
+        "feed_counters": {
+            "feed_frames": counters.feed_frames.load(Ordering::Relaxed),
+            "feed_msgs": counters.feed_msgs.load(Ordering::Relaxed),
+            "feed_decode_errors": counters.feed_decode_errors.load(Ordering::Relaxed),
+            "parse_errors_feed": counters.parse_errors_feed.load(Ordering::Relaxed),
+            "reconnects_feed": counters.reconnects_feed.load(Ordering::Relaxed),
+            "dropped": counters.dropped.load(Ordering::Relaxed),
+        },
     });
+    if let (Some(dst), Some(src)) = (summary.as_object_mut(), instr_json.as_object()) {
+        for (k, v) in src {
+            dst.insert(k.clone(), v.clone());
+        }
+    }
 
     serde_json::to_writer_pretty(&mut metrics_file, &summary)?;
     metrics_file.write_all(b"\n")?;
     println!("[rh-engine shadow] Metrics written to {}", metrics_path.display());
     println!(
-        "[rh-engine shadow] Completed: logs={}, tape_records={}, hot_rpc={}",
-        total_logs, tape_records_written, hot_thread_rpc_count
+        "[rh-engine shadow] Completed: logs={}, tape_records={}, hot_rpc={}, tape_parts={}",
+        total_logs,
+        tape_records_written,
+        hot_thread_rpc_count,
+        tape_parts.len()
+    );
+    println!(
+        "[rh-engine shadow] orders_timing.jsonl: {}",
+        orders_timing_path.display()
     );
 
     Ok(())
 }
 
 fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
-    let cfg = rh_replay::config::Config {
+    let corpus_path = args.corpus.clone();
+    let mut cfg = rh_replay::config::Config {
         corpus: args.corpus,
         oracle: None,
         watchlist: args.watchlist,
-        out: args.out,
+        out: args.out.clone(),
         min_pool_usd_volume: args.min_pool_usd_volume,
         max_mismatches: 200,
         tape: args.tape,
@@ -1009,7 +977,55 @@ fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
         eth_price_usd: args.eth_price_usd,
         base_fee_gwei: args.base_fee_gwei,
         clock: args.clock,
+        stop_after_log: if args.stop_after_log == 0 { None } else { Some(args.stop_after_log) },
+        dump_state_at_log: if args.dump_state_at_log == u64::MAX { None } else { Some(args.dump_state_at_log) },
+        max_tape_fallback_rate: args.max_tape_fallback_rate,
     };
+
+    // run_config.json lookup priority:
+    //   1. --run-config <path>  (explicit override)
+    //   2. parent directory of --corpus (recording dir; shadow writes run_config.json there)
+    //   3. --out dir (legacy fallback for older recordings)
+    let run_config_dir: Option<PathBuf> = if let Some(explicit) = &args.run_config {
+        // Explicit --run-config can be a directory or a file path; treat parent as the dir
+        if explicit.is_dir() {
+            Some(explicit.clone())
+        } else {
+            explicit.parent().map(|p| p.to_path_buf())
+        }
+    } else {
+        let corpus_dir = corpus_path.parent().map(|p| p.to_path_buf());
+        let corpus_has_cfg = corpus_dir.as_ref()
+            .is_some_and(|d| d.join("run_config.json").exists());
+        if corpus_has_cfg {
+            corpus_dir
+        } else {
+            let out_has_cfg = args.out.join("run_config.json").exists();
+            if out_has_cfg { Some(args.out.clone()) } else { None }
+        }
+    };
+
+    if let Some(ref rc_dir) = run_config_dir {
+        if let Some(run_cfg) = rh_replay::config::RunConfig::read_from_dir(rc_dir) {
+            let mismatches = rh_replay::config::RunConfig::apply_to_config(&run_cfg, &mut cfg);
+            let rc_path = rc_dir.join("run_config.json");
+            if mismatches.is_empty() {
+                eprintln!("[CheckDeterminism] run_config.json loaded from {}; all gate params applied.", rc_path.display());
+            } else {
+                eprintln!("[CheckDeterminism] run_config.json loaded from {}; CLI overrides for {} field(s):", rc_path.display(), mismatches.len());
+                for m in &mismatches {
+                    eprintln!("{}", m);
+                }
+            }
+        } else {
+            eprintln!("[CheckDeterminism] WARNING: run_config.json not parseable in {}; using CLI/default params.", rc_dir.display());
+        }
+    } else {
+        eprintln!("[CheckDeterminism] run_config.json not found (tried corpus dir and --out dir); using CLI/default params.");
+        eprintln!("[CheckDeterminism]   corpus dir checked: {}", corpus_path.parent().map(|p| p.display().to_string()).unwrap_or_default());
+        eprintln!("[CheckDeterminism]   out dir checked: {}", args.out.display());
+        eprintln!("[CheckDeterminism]   Use --run-config <path> to specify explicitly.");
+    }
 
     let stats = rh_replay::replay::run_check_decisions(&cfg)
         .map_err(|e| anyhow::anyhow!(e))?;
@@ -1019,5 +1035,40 @@ fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
         stats.logs_matched, stats.signals_matched
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+
+    #[test]
+    fn test_check_determinism_cli_defaults_match_shadow_and_replay() {
+        let dummy_args = [
+            "rh-engine",
+            "check-determinism",
+            "--corpus", "corpus.jsonl",
+            "--decisions", "decisions.jsonl",
+            "--watchlist", "watchlist.json",
+        ];
+        let cli = Cli::try_parse_from(dummy_args).expect("Failed to parse dummy check-determinism args");
+        let check_args = match cli.command {
+            Commands::CheckDeterminism(args) => args,
+            _ => panic!("Expected CheckDeterminism command"),
+        };
+
+        let replay_cfg = rh_replay::config::Config::default();
+
+        assert_eq!(check_args.min_pool_usd_volume, replay_cfg.min_pool_usd_volume);
+        assert_eq!(check_args.max_pair_close_le1_frac, replay_cfg.max_pair_close_le1_frac);
+        assert_eq!(check_args.pair_persist_unknown, replay_cfg.pair_persist_unknown);
+        assert_eq!(check_args.min_pair_persist_p50_blocks, replay_cfg.min_pair_persist_p50_blocks);
+        assert_eq!(check_args.min_net_profit_usd, replay_cfg.min_net_profit_usd);
+        assert_eq!(check_args.min_effective_excess_bps, replay_cfg.min_effective_excess_bps);
+        assert_eq!(check_args.effective_fee_hurdle, replay_cfg.effective_fee_hurdle);
+        assert_eq!(check_args.skip_hooked_signals, replay_cfg.skip_hooked_signals);
+        assert_eq!(check_args.max_quote_lag_blocks, replay_cfg.max_quote_lag_blocks);
+        assert_eq!(check_args.max_tape_fallback_rate, replay_cfg.max_tape_fallback_rate);
+    }
 }
 

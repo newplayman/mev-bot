@@ -1,7 +1,8 @@
 use crate::compare::{compare_pool_state, compare_signals, CompareStats};
 use crate::config::Config;
 use crate::loader::{
-    load_watchlist, open_reader, peek_corpus_first_block, read_corpus_meta, CorpusReader,
+    load_watchlist, open_reader, parse_rfc3339_utc_epoch, peek_corpus_first_block,
+    peek_corpus_first_recv, read_corpus_meta, CorpusReader,
     OracleReader,
 };
 use crate::pipeline::{LogOutcome, Pipeline};
@@ -658,6 +659,12 @@ pub struct CheckDecisionsStats {
     pub estimate_matches: u64,
     pub order_matches: u64,
     pub tape_miss_count: u64,
+    pub tape_fallback_count: u64,
+    pub tape_fallback_rate: f64,
+    /// Effective startup monotonic clock (ns) check-determinism installed on the pipeline.
+    pub startup_mono_ns: Option<u64>,
+    /// True when `startup_mono_ns` was estimated (corpus meta lacked an exact value).
+    pub startup_clock_approximate: bool,
 }
 
 impl CheckDecisionsStats {
@@ -701,6 +708,137 @@ struct DecisionLine {
     signals: Vec<DecisionSignalLine>,
     #[serde(default)]
     applied_jobs: Vec<crate::pipeline::AppliedJob>,
+}
+
+/// Serialize a pool state to a JSON value for diagnostics.
+fn pool_state_to_diag(st: Option<&rh_core::amm_state::PoolState>) -> serde_json::Value {
+    match st {
+        None => serde_json::Value::Null,
+        Some(s) => serde_json::to_value(s).unwrap_or(serde_json::Value::Null),
+    }
+}
+
+/// Serialize window state to a JSON value for diagnostics.
+fn window_state_to_diag(win: Option<&crate::window::LocalWindow>) -> serde_json::Value {
+    match win {
+        None => serde_json::json!({"present": false}),
+        Some(w) => {
+            let lw = &w.window;
+            serde_json::json!({
+                "present": true,
+                "initialized": lw.initialized,
+                "tick": lw.tick,
+                "liquidity": lw.liquidity.map(|l| l.to_string()),
+                "sqrt_price_x96": lw.sqrt_price_x96.map(|p| p.to_string()),
+                "fee_pips": lw.fee_pips,
+                "onchain_fee_pips": lw.onchain_fee_pips,
+                "fee_source": lw.fee_source,
+                "tick_spacing": lw.tick_spacing,
+                "last_refresh_block": lw.last_refresh_block,
+                "last_refresh_monotonic_ns": lw.last_refresh_monotonic_ns,
+                "applied_event_max_block": lw.applied_event_max_block,
+                "pinned_block": lw.pinned_block,
+                "init_reason": lw.init_reason,
+                "revision": lw.revision,
+                "last_fee_event_id": w.last_fee_event_id.map(|(blk, li)| serde_json::json!({"block": blk, "log_index": li})),
+            })
+        }
+    }
+}
+
+/// Write divergence.json to out dir on first mismatch.
+fn write_divergence_json(
+    out_dir: &std::path::Path,
+    log_idx: u64,
+    blk: u64,
+    idx: u64,
+    recorded_line_str: &str,
+    actual_applied: bool,
+    actual_skip_reason: Option<&str>,
+    actual_signals: &[crate::compare::ReplaySignal],
+    mismatch_reason: &str,
+    pl: &crate::pipeline::Pipeline<'_>,
+    recent_recorded_jobs: &std::collections::VecDeque<(u64, Vec<crate::pipeline::AppliedJob>)>,
+    recent_replay_jobs: &std::collections::VecDeque<(u64, Vec<crate::pipeline::AppliedJob>)>,
+) {
+    let log_pool = actual_signals.first().map(|log| log.signal.pool_cheap);
+
+    // Collect pool states for all pools involved in signals + the log pool
+    let mut pool_states = serde_json::json!({});
+    let mut window_states = serde_json::json!({});
+
+    // Extra signal pools (the replayed extra signals if count mismatch)
+    for rs in actual_signals {
+        let ck = rs.signal.pool_cheap.to_hex();
+        let ek = rs.signal.pool_expensive.to_hex();
+        for pid in [rs.signal.pool_cheap, rs.signal.pool_expensive] {
+            let k = pid.to_hex();
+            pool_states[&k] = pool_state_to_diag(pl.store.states.get(&pid));
+            let win_key = crate::window::canonical_pool_key(&k);
+            window_states[&k] = window_state_to_diag(pl.lss.windows.get(&win_key));
+        }
+        let _ = ck;
+        let _ = ek;
+    }
+
+    // Log's pool
+    if let Some(lp) = log_pool {
+        let k = lp.to_hex();
+        if pool_states.get(&k).is_none() {
+            pool_states[&k] = pool_state_to_diag(pl.store.states.get(&lp));
+            let win_key = crate::window::canonical_pool_key(&k);
+            window_states[&k] = window_state_to_diag(pl.lss.windows.get(&win_key));
+        }
+    }
+
+    // Gate/estimate trace for each replayed extra signal
+    let signal_traces: Vec<serde_json::Value> = actual_signals.iter().map(|rs| {
+        serde_json::json!({
+            "pool_cheap": rs.signal.pool_cheap.to_hex(),
+            "pool_expensive": rs.signal.pool_expensive.to_hex(),
+            "gate_outcome": rs.gate_outcome,
+            "gap_bps": rs.signal.gap_bps,
+            "hurdle_bps": rs.signal.hurdle_bps,
+            "excess_bps": rs.signal.excess_bps,
+            "fee_cheap_bps": rs.signal.fee_cheap_bps,
+            "fee_expensive_bps": rs.signal.fee_expensive_bps,
+            "estimate": rs.estimate,
+            "order_present": rs.order.is_some(),
+        })
+    }).collect();
+
+    let recent_rec: Vec<serde_json::Value> = recent_recorded_jobs.iter().map(|(li, jobs)| {
+        serde_json::json!({"log_idx": li, "jobs": serde_json::to_value(jobs).unwrap_or_default()})
+    }).collect();
+    let recent_rpl: Vec<serde_json::Value> = recent_replay_jobs.iter().map(|(li, jobs)| {
+        serde_json::json!({"log_idx": li, "jobs": serde_json::to_value(jobs).unwrap_or_default()})
+    }).collect();
+
+    let diag = serde_json::json!({
+        "mismatch_reason": mismatch_reason,
+        "log_idx": log_idx,
+        "block": blk,
+        "log_index": idx,
+        "recorded_decision": recorded_line_str,
+        "replayed_decision": {
+            "applied": actual_applied,
+            "skip_reason": actual_skip_reason,
+            "signals_count": actual_signals.len(),
+        },
+        "replayed_signal_traces": signal_traces,
+        "pool_states_at_mismatch": pool_states,
+        "window_states_at_mismatch": window_states,
+        "last_200_recorded_applied_jobs": recent_rec,
+        "last_200_replay_applied_jobs": recent_rpl,
+    });
+
+    let div_path = out_dir.join("divergence.json");
+    let json_str = serde_json::to_string_pretty(&diag).unwrap_or_else(|e| format!("{{\"error\":\"{e}\"}}"));
+    if let Err(e) = std::fs::write(&div_path, &json_str) {
+        eprintln!("[CheckDeterminism] WARNING: Failed to write divergence.json: {e}");
+    } else {
+        eprintln!("[CheckDeterminism] divergence.json written to {}", div_path.display());
+    }
 }
 
 pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, String> {
@@ -751,6 +889,27 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
         eth_price_seed,
     );
 
+    // Live-shadow recordings: the startup eager windows were built by workers with now_ns = 0 and
+    // installed at the engine's startup monotonic clock. Reproduce that clock (exact when the corpus
+    // meta carries `startup_mono_ns`; otherwise estimated from `created_utc` mapped through the
+    // first log's recv_wall/recv_ns, which is the END of the startup drain, so >= the true value).
+    let first_recv = peek_corpus_first_recv(&config.corpus)?;
+    let (startup_mono_ns, approximate) = resolve_startup_mono_ns(
+        corpus_meta.as_ref().and_then(|m| m.startup_mono_ns),
+        corpus_meta
+            .as_ref()
+            .and_then(|m| m.created_utc.as_deref())
+            .and_then(parse_rfc3339_utc_epoch),
+        first_recv,
+    )?;
+    if approximate {
+        eprintln!(
+            "[CheckDeterminism] corpus meta has no startup_mono_ns; estimated {} from created_utc (approximate)",
+            startup_mono_ns
+        );
+    }
+    pl.startup_mono_ns = Some(startup_mono_ns);
+
     // Initial pinned eager bootstrap if in replay mode
     if pl.rpc.is_some() {
         let first_block = match corpus_meta.as_ref().and_then(|m| m.bootstrap_pinned_block.or(m.from_block)) {
@@ -778,10 +937,33 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
     let decisions_file = open_reader(decisions_path)?;
     let mut decision_lines = decisions_file.lines();
 
-    let mut stats = CheckDecisionsStats::default();
+    let mut stats = CheckDecisionsStats {
+        startup_mono_ns: Some(startup_mono_ns),
+        startup_clock_approximate: approximate,
+        ..Default::default()
+    };
     let mut log_idx = 0u64;
 
+    // Ring buffers for last 200 logs of applied_jobs (recording side and replay side)
+    const RING_SIZE: usize = 200;
+    let mut recent_recorded_jobs: std::collections::VecDeque<(u64, Vec<crate::pipeline::AppliedJob>)> = std::collections::VecDeque::with_capacity(RING_SIZE + 1);
+    let mut recent_replay_jobs: std::collections::VecDeque<(u64, Vec<crate::pipeline::AppliedJob>)> = std::collections::VecDeque::with_capacity(RING_SIZE + 1);
+
+    // Ensure out dir exists for divergence.json
+    let out_dir = &config.out;
+    if !out_dir.as_os_str().is_empty() {
+        let _ = std::fs::create_dir_all(out_dir);
+    }
+
     loop {
+        // stop_after_log support
+        if let Some(limit) = config.stop_after_log {
+            if log_idx >= limit {
+                eprintln!("[CheckDeterminism] Stopped at log {log_idx} (--stop-after-log {limit})");
+                break;
+            }
+        }
+
         let raw_log_opt = corpus_reader.next_log()?;
         let dec_line_opt = decision_lines.next();
 
@@ -818,6 +1000,39 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
                     ));
                 }
 
+                // dump_state_at_log support: write a state snapshot before handling this log
+                if config.dump_state_at_log == Some(log_idx) && !out_dir.as_os_str().is_empty() {
+                    let snap_path = out_dir.join(format!("state_at_log_{log_idx}.json"));
+                    let snap = serde_json::json!({
+                        "log_idx": log_idx,
+                        "block": blk,
+                        "log_index": idx,
+                        "pool_states": pl.store.states.iter().map(|(k, v)| {
+                            (k.to_hex(), serde_json::to_value(v).unwrap_or_default())
+                        }).collect::<std::collections::HashMap<_,_>>(),
+                        "window_states": pl.lss.windows.iter().map(|(k, v)| {
+                            (k.clone(), window_state_to_diag(Some(v)))
+                        }).collect::<std::collections::HashMap<_,_>>(),
+                        "market_refs": {
+                            "eth_price_usd": pl.market.eth_price_usd,
+                            "base_fee_wei": pl.market.base_fee_wei,
+                        },
+                    });
+                    let snap_str = serde_json::to_string_pretty(&snap).unwrap_or_default();
+                    if let Err(e) = std::fs::write(&snap_path, &snap_str) {
+                        eprintln!("[CheckDeterminism] WARNING: Failed to write state snapshot: {e}");
+                    } else {
+                        eprintln!("[CheckDeterminism] State snapshot written to {}", snap_path.display());
+                    }
+                }
+
+                // Track recording-side applied_jobs in ring buffer
+                let rec_jobs = dec.applied_jobs.clone();
+                recent_recorded_jobs.push_back((log_idx, rec_jobs));
+                if recent_recorded_jobs.len() > RING_SIZE {
+                    recent_recorded_jobs.pop_front();
+                }
+
                 pl.pending_apply_jobs = dec.applied_jobs;
                 let outcome = pl.handle_log(&decoded_log);
                 let (actual_applied, actual_skip_reason, actual_signals) = match outcome {
@@ -827,58 +1042,96 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
                     LogOutcome::Liquidity => (true, None, Vec::new()),
                 };
 
+                // Track replay-side applied_jobs in ring buffer
+                {
+                    let replay_jobs = pl.take_applied_jobs();
+                    recent_replay_jobs.push_back((log_idx, replay_jobs));
+                    if recent_replay_jobs.len() > RING_SIZE {
+                        recent_replay_jobs.pop_front();
+                    }
+                }
+
                 if dec.applied != actual_applied {
-                    return Err(format!(
+                    let reason = format!(
                         "Applied mismatch at log {log_idx} (block {blk}, logIndex {idx}): recorded applied={}, replayed applied={}",
                         dec.applied, actual_applied
-                    ));
+                    );
+                    if !out_dir.as_os_str().is_empty() {
+                        write_divergence_json(
+                            out_dir, log_idx, blk, idx, &line_str,
+                            actual_applied, actual_skip_reason.as_deref(), &actual_signals,
+                            &reason, &pl, &recent_recorded_jobs, &recent_replay_jobs,
+                        );
+                    }
+                    return Err(reason);
                 }
 
                 if dec.skip_reason != actual_skip_reason {
-                    return Err(format!(
+                    let reason = format!(
                         "Skip reason mismatch at log {log_idx} (block {blk}, logIndex {idx}): recorded={:?}, replayed={:?}",
                         dec.skip_reason, actual_skip_reason
-                    ));
+                    );
+                    if !out_dir.as_os_str().is_empty() {
+                        write_divergence_json(
+                            out_dir, log_idx, blk, idx, &line_str,
+                            actual_applied, actual_skip_reason.as_deref(), &actual_signals,
+                            &reason, &pl, &recent_recorded_jobs, &recent_replay_jobs,
+                        );
+                    }
+                    return Err(reason);
                 }
 
                 if dec.signals.len() != actual_signals.len() {
-                    return Err(format!(
+                    let reason = format!(
                         "Signals count mismatch at log {log_idx} (block {blk}, logIndex {idx}): recorded={}, replayed={}",
                         dec.signals.len(),
                         actual_signals.len()
-                    ));
+                    );
+                    if !out_dir.as_os_str().is_empty() {
+                        write_divergence_json(
+                            out_dir, log_idx, blk, idx, &line_str,
+                            actual_applied, actual_skip_reason.as_deref(), &actual_signals,
+                            &reason, &pl, &recent_recorded_jobs, &recent_replay_jobs,
+                        );
+                    }
+                    return Err(reason);
                 }
 
+                let mut inner_mismatch: Option<String> = None;
                 for (s_idx, (exp_sig, act_sig)) in dec.signals.iter().zip(actual_signals.iter()).enumerate() {
                     let act_cheap = act_sig.signal.pool_cheap.to_hex();
                     let act_expensive = act_sig.signal.pool_expensive.to_hex();
 
                     if exp_sig.pool_cheap != act_cheap || exp_sig.pool_expensive != act_expensive {
-                        return Err(format!(
+                        inner_mismatch = Some(format!(
                             "Signal pair mismatch at log {log_idx} sig {s_idx}: recorded {}/{}, replayed {}/{}",
                             exp_sig.pool_cheap, exp_sig.pool_expensive, act_cheap, act_expensive
                         ));
+                        break;
                     }
 
                     if exp_sig.gate_outcome != act_sig.gate_outcome {
-                        return Err(format!(
+                        inner_mismatch = Some(format!(
                             "Gate outcome mismatch at log {log_idx} sig {s_idx}: recorded={}, replayed={}",
                             exp_sig.gate_outcome, act_sig.gate_outcome
                         ));
+                        break;
                     }
 
                     if exp_sig.estimate != act_sig.estimate {
-                        return Err(format!(
+                        inner_mismatch = Some(format!(
                             "Estimate mismatch at log {log_idx} sig {s_idx}:\nrecorded: {:?}\nreplayed: {:?}",
                             exp_sig.estimate, act_sig.estimate
                         ));
+                        break;
                     }
 
                     if exp_sig.order != act_sig.order {
-                        return Err(format!(
+                        inner_mismatch = Some(format!(
                             "Order mismatch at log {log_idx} sig {s_idx}:\nrecorded: {:?}\nreplayed: {:?}",
                             exp_sig.order, act_sig.order
                         ));
+                        break;
                     }
 
                     stats.signals_matched += 1;
@@ -889,6 +1142,17 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
                     if act_sig.order.is_some() {
                         stats.order_matches += 1;
                     }
+                }
+
+                if let Some(reason) = inner_mismatch {
+                    if !out_dir.as_os_str().is_empty() {
+                        write_divergence_json(
+                            out_dir, log_idx, blk, idx, &line_str,
+                            actual_applied, actual_skip_reason.as_deref(), &actual_signals,
+                            &reason, &pl, &recent_recorded_jobs, &recent_replay_jobs,
+                        );
+                    }
+                    return Err(reason);
                 }
 
                 stats.logs_total += 1;
@@ -908,6 +1172,31 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
         ));
     }
 
+    let (tape_fallbacks, tape_lookups) = pl.tape_fallback_stats();
+    let tape_has_ids = pl.tape_has_ids();
+    let fallback_rate = if tape_lookups > 0 {
+        tape_fallbacks as f64 / tape_lookups as f64
+    } else {
+        0.0
+    };
+    stats.tape_fallback_count = tape_fallbacks;
+    stats.tape_fallback_rate = fallback_rate;
+
+    println!(
+        "  Tape fallbacks: {} / {} (rate: {:.4}{})",
+        tape_fallbacks,
+        tape_lookups,
+        fallback_rate,
+        if tape_has_ids { "" } else { ", id-less tape" }
+    );
+
+    if tape_has_ids && fallback_rate > config.max_tape_fallback_rate {
+        return Err(format!(
+            "Determinism check failed: tape lookup fallback rate {:.4} ({} / {}) exceeds threshold {:.4}!",
+            fallback_rate, tape_fallbacks, tape_lookups, config.max_tape_fallback_rate
+        ));
+    }
+
     println!("[Determinism Check] PASSED exact reproduction:");
     println!("  Logs verified: {} / {}", stats.logs_matched, stats.logs_total);
     println!("  Signals verified: {} / {}", stats.signals_matched, stats.signals_total);
@@ -915,6 +1204,55 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
     println!("  Estimate matches: {}", stats.estimate_matches);
     println!("  Order matches: {}", stats.order_matches);
     println!("  Tape misses: {}", stats.tape_miss_count);
+    println!(
+        "  Tape fallbacks: {} / {} (rate: {:.4})",
+        tape_fallbacks, tape_lookups, fallback_rate
+    );
 
     Ok(stats)
+}
+
+fn resolve_startup_mono_ns(
+    exact: Option<u64>,
+    created_utc_epoch: Option<f64>,
+    first_recv: Option<(u64, f64)>,
+) -> Result<(u64, bool), String> {
+    if let Some(t) = exact {
+        return Ok((t, false));
+    }
+    if let (Some(created), Some((recv_ns, recv_wall))) = (created_utc_epoch, first_recv) {
+        let estimated = recv_ns as f64 - (recv_wall - created) * 1e9;
+        if estimated.is_finite() && estimated > 0.0 && estimated <= u64::MAX as f64 {
+            return Ok((estimated as u64, true));
+        }
+    }
+    Err("[CheckDeterminism] startup_mono_ns is missing and cannot be estimated: corpus needs created_utc and a first log with receive time".to_string())
+}
+
+#[cfg(test)]
+mod startup_clock_resolution_tests {
+    use super::resolve_startup_mono_ns;
+
+    #[test]
+    fn missing_unestimable_startup_clock_is_an_error() {
+        let error = resolve_startup_mono_ns(None, None, None).unwrap_err();
+        assert!(error.contains("startup_mono_ns is missing and cannot be estimated"));
+    }
+
+    #[test]
+    fn estimated_startup_clock_is_marked_approximate() {
+        let (clock, approximate) = resolve_startup_mono_ns(
+            None,
+            Some(100.0),
+            Some((5_000_000_000, 104.0)),
+        )
+        .unwrap();
+        assert_eq!(clock, 1_000_000_000);
+        assert!(approximate);
+    }
+
+    #[test]
+    fn recorded_startup_clock_is_exact() {
+        assert_eq!(resolve_startup_mono_ns(Some(17), None, None), Ok((17, false)));
+    }
 }

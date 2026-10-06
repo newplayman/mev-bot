@@ -111,6 +111,7 @@ pub struct BootstrapResult {
 #[allow(clippy::large_enum_variant)]
 pub enum WorkerJob {
     Bootstrap {
+        id: Option<u64>,
         key: String,
         pid: PoolId,
         meta: PoolMeta,
@@ -119,15 +120,21 @@ pub enum WorkerJob {
         head: Option<u64>,
         cap_remaining: Option<u64>,
     },
-    MarketRefs,
+    MarketRefs {
+        id: Option<u64>,
+    },
     Shutdown,
 }
 
 #[derive(Debug)]
 #[allow(clippy::large_enum_variant)]
 pub enum WorkerResult {
-    Bootstrap(BootstrapResult),
+    Bootstrap {
+        id: Option<u64>,
+        res: BootstrapResult,
+    },
     MarketRefs {
+        id: Option<u64>,
         base_fee_wei: Result<u64, String>,
         wall: f64,
     },
@@ -162,8 +169,20 @@ impl<'a, R: RpcClient + ?Sized> RpcClient for JobRpc<'a, R> {
         self.rpc.call_raw(method, params)
     }
 
+    fn set_call_id(&mut self, id: Option<u64>) {
+        self.rpc.set_call_id(id);
+    }
+
     fn miss_count(&self) -> u64 {
         self.rpc.miss_count()
+    }
+
+    fn tape_fallback_stats(&self) -> (u64, u64) {
+        self.rpc.tape_fallback_stats()
+    }
+
+    fn tape_has_ids(&self) -> bool {
+        self.rpc.tape_has_ids()
     }
 }
 
@@ -246,6 +265,8 @@ pub fn execute_bootstrap_job_with_rpc<R: RpcClient + ?Sized>(
 pub enum AppliedJob {
     #[serde(rename = "bootstrap")]
     Bootstrap {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        id: Option<u64>,
         key: String,
         pinned: u64,
         #[serde(default)]
@@ -253,6 +274,8 @@ pub enum AppliedJob {
     },
     #[serde(rename = "market_refs")]
     MarketRefs {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        id: Option<u64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         base_fee_wei: Option<u64>,
         #[serde(default)]
@@ -307,6 +330,9 @@ pub struct Pipeline<'w> {
     pub now_ns: u64,
     pub now_wall: f64,
     pub feed_head: Option<u64>,
+    /// Instrumentation only (never read by decision code): ns spent in the
+    /// `pump_bootstrap_results` call at the start of the last `handle_log`.
+    pub last_pump_ns: u64,
     pub log_clock: Option<u64>,
 
     // scheduler
@@ -347,7 +373,13 @@ pub struct Pipeline<'w> {
     pub worker_rx: Option<crossbeam_channel::Receiver<WorkerResult>>,
     pub scheduled_apply_mode: bool,
     pub pending_apply_jobs: Vec<AppliedJob>,
+    /// Live-shadow replay only: monotonic ns at which the live engine installed its startup eager
+    /// windows. Live workers build windows with `now_ns = 0` and the install stamps the fee
+    /// confirmation with this clock; the synthetic `block * 1e9` replay clock would otherwise put
+    /// those timestamps far in the future (never stale). `None` keeps oracle behaviour.
+    pub startup_mono_ns: Option<u64>,
     pub applied_since_last_log: Vec<AppliedJob>,
+    pub next_job_id: u64,
 }
 
 impl<'w> Pipeline<'w> {
@@ -418,6 +450,7 @@ impl<'w> Pipeline<'w> {
             now_ns: 0,
             now_wall: 1_700_000_000.0,
             feed_head: None,
+            last_pump_ns: 0,
             log_clock: None,
             rng: PyRandom::new(JITTER_SEED),
             key_to_pid,
@@ -453,7 +486,9 @@ impl<'w> Pipeline<'w> {
             worker_rx: None,
             scheduled_apply_mode: false,
             pending_apply_jobs: Vec::new(),
+            startup_mono_ns: None,
             applied_since_last_log: Vec::new(),
+            next_job_id: 1,
         }
     }
 
@@ -500,6 +535,14 @@ impl<'w> Pipeline<'w> {
 
     pub fn tape_miss_count(&self) -> u64 {
         self.rpc.as_ref().map(|r| r.miss_count()).unwrap_or(0)
+    }
+
+    pub fn tape_fallback_stats(&self) -> (u64, u64) {
+        self.rpc.as_ref().map(|r| r.tape_fallback_stats()).unwrap_or((0, 0))
+    }
+
+    pub fn tape_has_ids(&self) -> bool {
+        self.rpc.as_ref().map(|r| r.tape_has_ids()).unwrap_or(false)
     }
 
     // --------------------------------------------------------------- helpers
@@ -668,7 +711,10 @@ impl<'w> Pipeline<'w> {
                 if let Some(tx) = &self.worker_tx {
                     while let Some(item) = self.queue.pop() {
                         if let Some(meta) = self.wl.pool_meta.get(&item.pid) {
+                            let job_id = self.next_job_id;
+                            self.next_job_id += 1;
                             let _ = tx.try_send(WorkerJob::Bootstrap {
+                                id: Some(job_id),
                                 key: item.key,
                                 pid: item.pid,
                                 meta: meta.clone(),
@@ -728,7 +774,8 @@ impl<'w> Pipeline<'w> {
         } else {
             None
         };
-        let now_ns = self.now_ns;
+        // Live workers always build windows with `now_ns = 0` (see rh_engine worker_pool).
+        let now_ns = if self.startup_mono_ns.is_some() { 0 } else { self.now_ns };
         let rpc = match self.rpc.as_mut() {
             Some(r) => &mut **r,
             None => {
@@ -741,6 +788,9 @@ impl<'w> Pipeline<'w> {
                 }
             }
         };
+        let job_id = self.next_job_id;
+        self.next_job_id += 1;
+        rpc.set_call_id(Some(job_id));
         let (res, calls) = execute_bootstrap_job_with_rpc(
             rpc,
             key,
@@ -751,6 +801,7 @@ impl<'w> Pipeline<'w> {
             now_ns,
             cap_remaining,
         );
+        rpc.set_call_id(None);
         if proxied {
             self.issued_current_hour += calls;
         }
@@ -801,12 +852,14 @@ impl<'w> Pipeline<'w> {
         }
         let mut rpc_opt = self.rpc.take();
         for job in jobs {
+            self.applied_since_last_log.push(job.clone());
             match job {
-                AppliedJob::Bootstrap { key, pinned, proxied } => {
+                AppliedJob::Bootstrap { id, key, pinned, proxied } => {
                     if let Some(rpc) = rpc_opt.as_mut() {
                         let pid = self.key_to_pid.get(key).copied();
                         if let Some(pid) = pid {
                             if let Some(meta) = self.wl.pool_meta.get(&pid).cloned() {
+                                rpc.set_call_id(*id);
                                 let (res, _) = execute_bootstrap_job_with_rpc(
                                     &mut **rpc,
                                     key,
@@ -817,14 +870,17 @@ impl<'w> Pipeline<'w> {
                                     0,
                                     None,
                                 );
+                                rpc.set_call_id(None);
                                 self.install_result(res);
                             }
                         }
                     }
                 }
-                AppliedJob::MarketRefs { base_fee_wei, wall } => {
+                AppliedJob::MarketRefs { id, base_fee_wei, wall } => {
                     if let Some(rpc) = rpc_opt.as_mut() {
+                        rpc.set_call_id(*id);
                         let call_res = rpc.call_raw("eth_gasPrice", &[]);
+                        rpc.set_call_id(None);
                         let fee = match call_res {
                             Ok((Some(hex_s), _)) => {
                                 let clean = hex_s.strip_prefix("0x").unwrap_or(&hex_s);
@@ -869,16 +925,18 @@ impl<'w> Pipeline<'w> {
             if let Some(rx) = &self.worker_rx {
                 while let Ok(res) = rx.try_recv() {
                     match res {
-                        WorkerResult::Bootstrap(r) => {
+                        WorkerResult::Bootstrap { id, res: r } => {
                             self.applied_since_last_log.push(AppliedJob::Bootstrap {
+                                id,
                                 key: r.key.clone(),
                                 pinned: r.pinned,
                                 proxied: true,
                             });
                             self.results.push_back(r);
                         }
-                        WorkerResult::MarketRefs { base_fee_wei, wall } => {
+                        WorkerResult::MarketRefs { id, base_fee_wei, wall } => {
                             self.applied_since_last_log.push(AppliedJob::MarketRefs {
+                                id,
                                 base_fee_wei: base_fee_wei.as_ref().ok().copied(),
                                 wall,
                             });
@@ -1069,6 +1127,11 @@ impl<'w> Pipeline<'w> {
     /// results committed in sorted pool-key order.
     pub fn run_eager_bootstrap(&mut self, first_block: u64) {
         self.set_clock(first_block, 0);
+        if let Some(t) = self.startup_mono_ns {
+            // Installs below stamp fee confirmations with the live engine's startup clock.
+            self.clock.now_ns = t;
+            self.now_ns = t;
+        }
         self.feed_head = Some(first_block);
         self.log_clock = Some(first_block);
         if !self.rpc_mode || self.eager_pools.is_empty() {
@@ -1131,8 +1194,11 @@ impl<'w> Pipeline<'w> {
             for key in todo {
                 if let Some(pid) = self.key_to_pid.get(&key).copied() {
                     if let Some(meta) = self.wl.pool_meta.get(&pid) {
+                        let job_id = self.next_job_id;
+                        self.next_job_id += 1;
                         self.in_flight.insert(key.clone());
                         let _ = tx.send(WorkerJob::Bootstrap {
+                            id: Some(job_id),
                             key,
                             pid,
                             meta: meta.clone(),
@@ -1227,7 +1293,10 @@ impl<'w> Pipeline<'w> {
         self.feed_head = Some(blk);
         self.log_clock = Some(blk);
 
+        // Instrumentation only: time spent applying worker results at the start of a log.
+        let t_pump0 = rh_hotpath::clock::mono_ns();
         self.pump_bootstrap_results();
+        self.last_pump_ns = rh_hotpath::clock::mono_ns().saturating_sub(t_pump0);
 
         if self.try_apply_fee_adjustment_event(dl) {
             return LogOutcome::FeeAdjustment;
@@ -1365,7 +1434,9 @@ impl<'w> Pipeline<'w> {
 
         if self.live_mode {
             if let Some(tx) = &self.worker_tx {
-                let _ = tx.try_send(WorkerJob::MarketRefs);
+                let job_id = self.next_job_id;
+                self.next_job_id += 1;
+                let _ = tx.try_send(WorkerJob::MarketRefs { id: Some(job_id) });
                 self.market.last_refresh_mono = Some(now);
             }
             return;
@@ -1377,6 +1448,11 @@ impl<'w> Pipeline<'w> {
         }
 
         self.hot_thread_rpc_calls += 1;
+        let job_id = self.next_job_id;
+        self.next_job_id += 1;
+        if let Some(rpc) = self.rpc.as_mut() {
+            rpc.set_call_id(Some(job_id));
+        }
         // eth_gasPrice via the RPC answer source (no RPC => failure path, like an RPC error).
         let mut ok = false;
         if let Some(rpc) = self.rpc.as_mut() {
@@ -1392,6 +1468,9 @@ impl<'w> Pipeline<'w> {
                     }
                 }
             }
+        }
+        if let Some(rpc) = self.rpc.as_mut() {
+            rpc.set_call_id(None);
         }
         if !ok {
             // _on_market_refs_refresh_failed (local2): short back-off, doubling up to the interval.
@@ -1560,6 +1639,9 @@ impl<'w> Pipeline<'w> {
             self.pool_last_signal_time.insert(k, now_mono);
         }
 
+        // Timing phase 1: after judge/pre-gates (judge_pair + hooked/priceable/persistence checks)
+        let t_after_judge_gates = rh_hotpath::clock::mono_ns();
+
         // `signal.warmup`: market refs still unknown at detection time.
         let warmup = self.market.eth_price_usd.is_none() || self.market.base_fee_wei.is_none();
 
@@ -1571,12 +1653,9 @@ impl<'w> Pipeline<'w> {
             || sig.pair.1 == USDC_ADDRESS
             || sig.pair.1 == WETH_ADDRESS;
         if !has_priceable {
-            return Some(ReplaySignal::new(
-                sig,
-                "signals_skipped_unpriced".to_string(),
-                None,
-                None,
-            ));
+            let mut rs = ReplaySignal::new(sig, "signals_skipped_unpriced".to_string(), None, None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            return Some(rs);
         }
 
         // pair persistence
@@ -1589,12 +1668,9 @@ impl<'w> Pipeline<'w> {
             &self.cfg.pair_persist_unknown,
             self.cfg.min_pair_persist_p50_blocks,
         ) {
-            return Some(ReplaySignal::new(
-                sig,
-                drop_reason.to_string(),
-                None,
-                None,
-            ));
+            let mut rs = ReplaySignal::new(sig, drop_reason.to_string(), None, None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            return Some(rs);
         }
 
         // fee ints resolved once (Python `fee_bps_for` -> `int(fee_res.fee_bps)`)
@@ -1610,12 +1686,9 @@ impl<'w> Pipeline<'w> {
             .current_feed_head()
             .map(|h| h.saturating_sub(sig.block_number));
         if lag.is_some_and(|l| l > self.cfg.max_quote_lag_blocks) {
-            return Some(ReplaySignal::new(
-                sig,
-                "stale_lag".to_string(),
-                None,
-                None,
-            ));
+            let mut rs = ReplaySignal::new(sig, "stale_lag".to_string(), None, None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            return Some(rs);
         }
         // per-second rate limit (audit clock = monotonic seconds)
         let now_s = self.now_mono() as i64;
@@ -1629,12 +1702,10 @@ impl<'w> Pipeline<'w> {
                 .no_estimate_by_reason
                 .entry("SKIPPED_BUDGET_OR_RATE_LIMIT".to_string())
                 .or_insert(0) += 1;
-            return Some(ReplaySignal::new(
-                sig,
-                "SKIPPED_BUDGET_OR_RATE_LIMIT".to_string(),
-                None,
-                None,
-            ));
+            let mut rs =
+                ReplaySignal::new(sig, "SKIPPED_BUDGET_OR_RATE_LIMIT".to_string(), None, None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            return Some(rs);
         }
         self.audit_bucket_count += 1;
 
@@ -1674,18 +1745,19 @@ impl<'w> Pipeline<'w> {
                 (b, a, sig.block_number)
             }
         };
+        // Timing phase 2: after window/LocalStateStore lookup
+        let t_after_window_lookup = rh_hotpath::clock::mono_ns();
+
         if self.local2_last_quoted.get(&dk) == Some(&fp) {
             *self
                 .scheduler_stats
                 .no_estimate_by_reason
                 .entry("DEDUP_UNCHANGED_STATE".to_string())
                 .or_insert(0) += 1;
-            return Some(ReplaySignal::new(
-                sig,
-                "DEDUP_UNCHANGED_STATE".to_string(),
-                None,
-                None,
-            ));
+            let mut rs = ReplaySignal::new(sig, "DEDUP_UNCHANGED_STATE".to_string(), None, None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            rs.t_after_window_lookup = Some(t_after_window_lookup);
+            return Some(rs);
         }
 
         // on-chain-fee trust re-check inside the estimate path
@@ -1787,6 +1859,9 @@ impl<'w> Pipeline<'w> {
             &self.clock,
         );
 
+        // Timing phase 3: after local_prescreen_estimate (rh_quote grid)
+        let t_after_prescreen = rh_hotpath::clock::mono_ns();
+
         // window refresh requests (Python: force refresh on STATE_RANGE_INCOMPLETE, then plain requests)
         if !res.ok && res.reason.contains("STATE_RANGE_INCOMPLETE") {
             self.force_window_refresh(&sig.pool_cheap);
@@ -1814,12 +1889,11 @@ impl<'w> Pipeline<'w> {
                 .entry(reason)
                 .or_insert(0) += 1;
             let est_val = serialize_estimate_result(Some(&res), None);
-            return Some(ReplaySignal::new(
-                sig,
-                outcome,
-                Some(est_val),
-                None,
-            ));
+            let mut rs = ReplaySignal::new(sig, outcome, Some(est_val), None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            rs.t_after_window_lookup = Some(t_after_window_lookup);
+            rs.t_after_prescreen = Some(t_after_prescreen);
+            return Some(rs);
         }
 
         // trust checks (post-estimate windows)
@@ -1837,12 +1911,16 @@ impl<'w> Pipeline<'w> {
                         .entry("V3_ONCHAIN_FEE_READ_FAILED".to_string())
                         .or_insert(0) += 1;
                     let est_val = serialize_estimate_result(Some(&res), None);
-                    return Some(ReplaySignal::new(
+                    let mut rs = ReplaySignal::new(
                         sig,
                         "V3_ONCHAIN_FEE_READ_FAILED".to_string(),
                         Some(est_val),
                         None,
-                    ));
+                    );
+                    rs.t_after_judge_gates = Some(t_after_judge_gates);
+                    rs.t_after_window_lookup = Some(t_after_window_lookup);
+                    rs.t_after_prescreen = Some(t_after_prescreen);
+                    return Some(rs);
                 }
             }
         }
@@ -1854,34 +1932,31 @@ impl<'w> Pipeline<'w> {
                 .entry("PARTIAL_GRID".to_string())
                 .or_insert(0) += 1;
             let est_val = serialize_estimate_result(Some(&res), None);
-            return Some(ReplaySignal::new(
-                sig,
-                "PARTIAL_GRID".to_string(),
-                Some(est_val),
-                None,
-            ));
+            let mut rs = ReplaySignal::new(sig, "PARTIAL_GRID".to_string(), Some(est_val), None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            rs.t_after_window_lookup = Some(t_after_window_lookup);
+            rs.t_after_prescreen = Some(t_after_prescreen);
+            return Some(rs);
         }
         let net_usd = match res.best_net_usd {
             Some(v) if v.is_finite() => v,
             _ => {
                 let est_val = serialize_estimate_result(Some(&res), None);
-                return Some(ReplaySignal::new(
-                    sig,
-                    "NONFINITE_NET".to_string(),
-                    Some(est_val),
-                    None,
-                ));
+                let mut rs = ReplaySignal::new(sig, "NONFINITE_NET".to_string(), Some(est_val), None);
+                rs.t_after_judge_gates = Some(t_after_judge_gates);
+                rs.t_after_window_lookup = Some(t_after_window_lookup);
+                rs.t_after_prescreen = Some(t_after_prescreen);
+                return Some(rs);
             }
         };
         if net_usd < self.cfg.min_net_profit_usd {
             self.scheduler_stats.local2_below_min_net_profit += 1;
             let est_val = serialize_estimate_result(Some(&res), None);
-            return Some(ReplaySignal::new(
-                sig,
-                "below_min_net_profit".to_string(),
-                Some(est_val),
-                None,
-            ));
+            let mut rs = ReplaySignal::new(sig, "below_min_net_profit".to_string(), Some(est_val), None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            rs.t_after_window_lookup = Some(t_after_window_lookup);
+            rs.t_after_prescreen = Some(t_after_prescreen);
+            return Some(rs);
         }
 
         let quote = res.best_quote.as_ref()?;
@@ -1917,12 +1992,12 @@ impl<'w> Pipeline<'w> {
         let eff_excess = sig.gap_bps - eff_hurdle;
         if self.cfg.min_effective_excess_bps > 0.0 && eff_excess < self.cfg.min_effective_excess_bps {
             let est_val = serialize_estimate_result(Some(&res), None);
-            return Some(ReplaySignal::new(
-                sig,
-                "order".to_string(),
-                Some(est_val),
-                None,
-            ));
+            let mut rs = ReplaySignal::new(sig, "order".to_string(), Some(est_val), None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            rs.t_after_window_lookup = Some(t_after_window_lookup);
+            rs.t_after_prescreen = Some(t_after_prescreen);
+            rs.t_after_post_gates = Some(rh_hotpath::clock::mono_ns());
+            return Some(rs);
         }
 
         let shadow_order = build_shadow_order(
@@ -1957,6 +2032,9 @@ impl<'w> Pipeline<'w> {
         let est_val = serialize_estimate_result(Some(&res), Some(&shadow_order));
         let order_val = shadow_order.to_json_value();
 
+        // Timing phase 4: after post-gates and order build
+        let t_after_post_gates = rh_hotpath::clock::mono_ns();
+
         self.local2_last_quoted.insert(dk, fp);
         if self.local2_last_quoted.len() > 4096 {
             let cutoff = sig.block_number.saturating_sub(8);
@@ -1964,12 +2042,12 @@ impl<'w> Pipeline<'w> {
         }
         self.scheduler_stats.local2_orders_emitted += 1;
 
-        Some(ReplaySignal::new(
-            sig,
-            "order".to_string(),
-            Some(est_val),
-            Some(order_val),
-        ))
+        let mut rs = ReplaySignal::new(sig, "order".to_string(), Some(est_val), Some(order_val));
+        rs.t_after_judge_gates = Some(t_after_judge_gates);
+        rs.t_after_window_lookup = Some(t_after_window_lookup);
+        rs.t_after_prescreen = Some(t_after_prescreen);
+        rs.t_after_post_gates = Some(t_after_post_gates);
+        Some(rs)
     }
 
     /// Python `_force_window_refresh`.

@@ -78,6 +78,18 @@ pub struct Config {
 
     #[arg(long, value_enum, default_value = "synthetic", help = "Clock mode: synthetic, live, recorded")]
     pub clock: crate::clock::ClockMode,
+
+    /// Stop replaying after this many logs (None = no limit). Only used by check-determinism.
+    #[arg(skip)]
+    pub stop_after_log: Option<u64>,
+
+    /// Dump pipeline state snapshot at this log index. Only used by check-determinism.
+    #[arg(skip)]
+    pub dump_state_at_log: Option<u64>,
+
+    /// Maximum allowed tape lookup fallback rate before determinism check fails (default 0.0)
+    #[arg(long, default_value_t = 0.0)]
+    pub max_tape_fallback_rate: f64,
 }
 
 impl Default for Config {
@@ -107,6 +119,108 @@ impl Default for Config {
             eth_price_usd: None,
             base_fee_gwei: 0.1,
             clock: crate::clock::ClockMode::Synthetic,
+            stop_after_log: None,
+            dump_state_at_log: None,
+            max_tape_fallback_rate: 0.0,
         }
+    }
+}
+
+/// Serializable gate-param snapshot written by `rh-engine shadow` to `<out>/run_config.json`
+/// and read by `rh-engine check-determinism` to prevent silent config drift between runs.
+///
+/// Only gate params that affect decisions are included (paths excluded).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
+pub struct RunConfig {
+    pub min_pool_usd_volume: f64,
+    pub max_pair_close_le1_frac: f64,
+    pub pair_persist_unknown: String,
+    pub min_pair_persist_p50_blocks: f64,
+    pub min_net_profit_usd: f64,
+    pub min_effective_excess_bps: f64,
+    pub effective_fee_hurdle: String,
+    pub skip_hooked_signals: bool,
+    pub max_quote_lag_blocks: u64,
+    pub market_refs_interval: f64,
+    pub bootstrap_concurrency: usize,
+    pub base_fee_gwei: f64,
+}
+
+impl RunConfig {
+    /// Build a RunConfig from a Config.
+    pub fn from_config(cfg: &Config) -> Self {
+        Self {
+            min_pool_usd_volume: cfg.min_pool_usd_volume,
+            max_pair_close_le1_frac: cfg.max_pair_close_le1_frac,
+            pair_persist_unknown: cfg.pair_persist_unknown.clone(),
+            min_pair_persist_p50_blocks: cfg.min_pair_persist_p50_blocks,
+            min_net_profit_usd: cfg.min_net_profit_usd,
+            min_effective_excess_bps: cfg.min_effective_excess_bps,
+            effective_fee_hurdle: cfg.effective_fee_hurdle.clone(),
+            skip_hooked_signals: cfg.skip_hooked_signals,
+            max_quote_lag_blocks: cfg.max_quote_lag_blocks,
+            market_refs_interval: cfg.market_refs_interval,
+            bootstrap_concurrency: cfg.bootstrap_concurrency,
+            base_fee_gwei: cfg.base_fee_gwei,
+        }
+    }
+
+    /// Write to `<dir>/run_config.json`.
+    pub fn write_to_dir(&self, dir: &std::path::Path) -> std::io::Result<()> {
+        let path = dir.join("run_config.json");
+        let json = serde_json::to_string_pretty(self)
+            .map_err(std::io::Error::other)?;
+        std::fs::write(&path, json)
+    }
+
+    /// Read from `<dir>/run_config.json`; returns None if file absent.
+    pub fn read_from_dir(dir: &std::path::Path) -> Option<Self> {
+        let path = dir.join("run_config.json");
+        let bytes = std::fs::read(&path).ok()?;
+        serde_json::from_slice(&bytes).ok()
+    }
+
+    /// Apply values from `recorded` that are not overridden in `cli_cfg`.
+    /// A field is considered "CLI-overridden" when its value in `cli_cfg` differs from the
+    /// default Config.  Returns a list of mismatches (field name, recorded, cli) that were
+    /// printed as warnings; mismatched fields from the CLI take precedence.
+    pub fn apply_to_config(recorded: &RunConfig, cfg: &mut Config) -> Vec<String> {
+        let default = Config::default();
+        let mut mismatches = Vec::new();
+
+        macro_rules! reconcile {
+            ($field:ident) => {{
+                let rec_val = &recorded.$field;
+                let cli_val = &cfg.$field;
+                let def_val = &default.$field;
+                if rec_val != cli_val {
+                    if cli_val == def_val {
+                        // CLI was not explicitly set; apply recorded value
+                        cfg.$field = rec_val.clone();
+                    } else {
+                        // CLI was explicitly set to a non-default value; warn but keep CLI
+                        mismatches.push(format!(
+                            "  {}: run_config.json={:?} cli={:?} (using cli)",
+                            stringify!($field), rec_val, cli_val
+                        ));
+                    }
+                }
+            }};
+        }
+
+        reconcile!(min_pool_usd_volume);
+        reconcile!(max_pair_close_le1_frac);
+        reconcile!(pair_persist_unknown);
+        reconcile!(min_pair_persist_p50_blocks);
+        reconcile!(min_net_profit_usd);
+        reconcile!(min_effective_excess_bps);
+        reconcile!(effective_fee_hurdle);
+        reconcile!(skip_hooked_signals);
+        reconcile!(max_quote_lag_blocks);
+        reconcile!(market_refs_interval);
+        reconcile!(bootstrap_concurrency);
+        reconcile!(base_fee_gwei);
+
+        mismatches
     }
 }

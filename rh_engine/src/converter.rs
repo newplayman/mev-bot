@@ -15,6 +15,8 @@ pub fn node_full_log_to_raw_log_with_wall(log: &NodeFullLog, recv_wall: Option<f
         removed: Some(log.removed),
         recv_ns: Some(log.recv_ns),
         recv_wall,
+        // Bits are not available from NodeFullLog directly; the corpus writer stores them.
+        recv_wall_bits: None,
     }
 }
 
