@@ -8,15 +8,21 @@ use std::io::{BufWriter, Write};
 use std::path::Path;
 
 #[derive(Serialize)]
-struct CorpusMeta {
+pub struct CorpusMeta {
     #[serde(skip_serializing_if = "Option::is_none")]
-    rpc_host: Option<String>,
-    created_utc: String,
+    pub rpc_host: Option<String>,
+    pub created_utc: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from_block: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bootstrap_pinned_block: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub eth_price_usd: Option<f64>,
 }
 
 #[derive(Serialize)]
-struct CorpusMetaLine {
-    _corpus_meta: CorpusMeta,
+pub struct CorpusMetaLine {
+    pub _corpus_meta: CorpusMeta,
 }
 
 #[derive(Serialize)]
@@ -49,7 +55,11 @@ pub struct CorpusWriter<W: Write> {
 }
 
 impl CorpusWriter<GzEncoder<BufWriter<File>>> {
-    pub fn from_path(path: impl AsRef<Path>, rpc_host: Option<&str>) -> std::io::Result<Self> {
+    pub fn from_path_with_pinned_block(
+        path: impl AsRef<Path>,
+        rpc_host: Option<&str>,
+        pinned_block: Option<u64>,
+    ) -> std::io::Result<Self> {
         let file = File::create(path)?;
         let buf = BufWriter::with_capacity(128 * 1024, file);
         let encoder = GzEncoder::new(buf, Compression::default());
@@ -58,17 +68,23 @@ impl CorpusWriter<GzEncoder<BufWriter<File>>> {
             written_count: 0,
         };
 
-        // Write _corpus_meta line
         let meta = CorpusMetaLine {
             _corpus_meta: CorpusMeta {
                 rpc_host: rpc_host.map(|s| s.to_string()),
                 created_utc: Utc::now().to_rfc3339(),
+                from_block: pinned_block,
+                bootstrap_pinned_block: pinned_block,
+                eth_price_usd: None,
             },
         };
         let meta_json = serde_json::to_string(&meta)?;
         writer.writer.write_all(meta_json.as_bytes())?;
         writer.writer.write_all(b"\n")?;
         Ok(writer)
+    }
+
+    pub fn from_path(path: impl AsRef<Path>, rpc_host: Option<&str>) -> std::io::Result<Self> {
+        Self::from_path_with_pinned_block(path, rpc_host, None)
     }
 }
 
@@ -78,6 +94,9 @@ impl<W: Write> CorpusWriter<W> {
             _corpus_meta: CorpusMeta {
                 rpc_host: rpc_host.map(|s| s.to_string()),
                 created_utc: Utc::now().to_rfc3339(),
+                from_block: None,
+                bootstrap_pinned_block: None,
+                eth_price_usd: None,
             },
         };
         let meta_json = serde_json::to_string(&meta)?;

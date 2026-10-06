@@ -11,12 +11,15 @@ pub struct Config {
     pub corpus: PathBuf,
 
     #[arg(long, help = "Path to Python oracle dump (.jsonl or .jsonl.gz)")]
-    pub oracle: PathBuf,
+    pub oracle: Option<PathBuf>,
+
+    #[arg(long, help = "Path to recorded decisions.jsonl for exact determinism check")]
+    pub decisions: Option<PathBuf>,
 
     #[arg(long, help = "Path to exported watchlist JSON")]
     pub watchlist: PathBuf,
 
-    #[arg(long, help = "Output directory for comparison reports")]
+    #[arg(long, default_value = "", help = "Output directory for comparison reports")]
     pub out: PathBuf,
 
     #[arg(long, default_value_t = 1000.0, help = "Minimum pool USD volume for judge_pair")]
@@ -81,7 +84,8 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             corpus: PathBuf::new(),
-            oracle: PathBuf::new(),
+            oracle: None,
+            decisions: None,
             watchlist: PathBuf::new(),
             out: PathBuf::new(),
             min_pool_usd_volume: 1000.0,

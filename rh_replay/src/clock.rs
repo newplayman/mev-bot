@@ -77,7 +77,16 @@ impl PipelineClock {
                 self.set_clock(block, log_index);
             }
             ClockMode::Live => {
-                self.set_clock(block, log_index);
+                let ns = recv_ns.unwrap_or_else(rh_hotpath::clock::mono_ns);
+                let wall = recv_wall.unwrap_or_else(|| {
+                    SystemTime::now()
+                        .duration_since(SystemTime::UNIX_EPOCH)
+                        .map(|d| d.as_secs_f64())
+                        .unwrap_or(0.0)
+                });
+                self.now_ns = ns;
+                self.now_wall = wall;
+                self.quote_clock.ns.store(ns, Ordering::Relaxed);
             }
             ClockMode::Recorded => {
                 let ns = recv_ns.unwrap_or(block * 1_000_000_000 + log_index * 1_000);
@@ -92,44 +101,26 @@ impl PipelineClock {
 
     #[inline]
     pub fn now_ns(&self) -> u64 {
-        match self.mode {
-            ClockMode::Live => rh_hotpath::clock::mono_ns(),
-            _ => self.now_ns,
-        }
+        self.now_ns
     }
 
     #[inline]
     pub fn now_mono(&self) -> f64 {
-        match self.mode {
-            ClockMode::Live => (rh_hotpath::clock::mono_ns() as f64) / 1e9,
-            _ => (self.now_ns as f64) / 1e9,
-        }
+        (self.now_ns as f64) / 1e9
     }
 
     #[inline]
     pub fn now_wall(&self) -> f64 {
-        match self.mode {
-            ClockMode::Live => SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .map(|d| d.as_secs_f64())
-                .unwrap_or(0.0),
-            _ => self.now_wall,
-        }
+        self.now_wall
     }
 }
 
 impl rh_quote::types::Clock for PipelineClock {
     fn perf_counter_ns(&self) -> u64 {
-        match self.mode {
-            ClockMode::Live => rh_hotpath::clock::mono_ns(),
-            _ => self.quote_clock.perf_counter_ns(),
-        }
+        self.quote_clock.perf_counter_ns()
     }
 
     fn monotonic_ns(&self) -> u64 {
-        match self.mode {
-            ClockMode::Live => rh_hotpath::clock::mono_ns(),
-            _ => self.quote_clock.monotonic_ns(),
-        }
+        self.quote_clock.monotonic_ns()
     }
 }

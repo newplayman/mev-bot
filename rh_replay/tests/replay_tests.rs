@@ -18,7 +18,7 @@ fn test_replay_with_fixture() {
 
     let config = Config {
         corpus: corpus_path,
-        oracle: oracle_path,
+        oracle: Some(oracle_path),
         watchlist: watchlist_path,
         out: out_dir.clone(),
         min_pool_usd_volume: 1000.0,

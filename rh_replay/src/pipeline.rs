@@ -458,6 +458,11 @@ impl<'w> Pipeline<'w> {
     }
 
     #[inline]
+    pub fn in_flight_count(&self) -> usize {
+        self.in_flight.len()
+    }
+
+    #[inline]
     fn utc_hour_key(&self) -> i64 {
         (self.now_wall / 3600.0).floor() as i64
     }

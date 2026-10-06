@@ -6,7 +6,8 @@ use crate::loader::{
 };
 use crate::pipeline::{LogOutcome, Pipeline};
 use crate::report::write_reports;
-use crate::rpc::TapeRpc;
+use crate::rpc::{RpcClient, TapeRpc};
+use std::io::BufRead;
 use crate::types::{
     encode_execute_arb, encode_execute_arb_mixed, format_address, format_hex_float,
     leg_bytes_for_pool, serialize_pool_state, MarketRefs, MismatchCategory, MismatchEntry,
@@ -360,6 +361,10 @@ pub fn build_shadow_order(
 
 
 pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
+    if config.decisions.is_some() && config.oracle.is_none() {
+        return run_check_decisions(config).map(|s| s.to_compare_stats());
+    }
+
     let watchlist = load_watchlist(&config.watchlist)?;
 
     let tape_rpc: Option<Box<dyn crate::rpc::RpcClient + Send>> = config
@@ -439,7 +444,11 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
     let corpus_file = open_reader(&config.corpus)?;
     let mut corpus_reader = CorpusReader::new(corpus_file);
 
-    let oracle_file = open_reader(&config.oracle)?;
+    let oracle_path = config
+        .oracle
+        .as_ref()
+        .ok_or_else(|| "Missing either --oracle or --decisions".to_string())?;
+    let oracle_file = open_reader(oracle_path)?;
     let mut oracle_reader = OracleReader::new(oracle_file);
 
     let mut mismatches: Vec<MismatchEntry> = Vec::new();
@@ -637,4 +646,270 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
 
     write_reports(&config.out, &pl.stats, &mismatches)?;
     Ok(std::mem::take(&mut pl.stats))
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct CheckDecisionsStats {
+    pub logs_total: u64,
+    pub logs_matched: u64,
+    pub signals_total: u64,
+    pub signals_matched: u64,
+    pub gate_outcome_matches: u64,
+    pub estimate_matches: u64,
+    pub order_matches: u64,
+    pub tape_miss_count: u64,
+}
+
+impl CheckDecisionsStats {
+    pub fn to_compare_stats(&self) -> CompareStats {
+        CompareStats {
+            logs_total: self.logs_total,
+            logs_compared: self.logs_total,
+            applied_matches: self.logs_matched,
+            signal_exact_matches: self.signals_matched,
+            gate_outcome_matches: self.gate_outcome_matches,
+            order_exact_matches: self.order_matches,
+            tape_miss_count: self.tape_miss_count,
+            ..Default::default()
+        }
+    }
+}
+
+#[derive(serde::Deserialize, Debug)]
+struct DecisionSignalLine {
+    pool_cheap: String,
+    pool_expensive: String,
+    gate_outcome: String,
+    #[serde(default)]
+    estimate: Option<serde_json::Value>,
+    #[serde(default)]
+    order: Option<serde_json::Value>,
+}
+
+#[derive(serde::Deserialize, Debug)]
+struct DecisionLine {
+    block: u64,
+    #[serde(rename = "logIndex")]
+    log_index: u64,
+    #[serde(default)]
+    #[allow(dead_code)]
+    recv_ns: u64,
+    applied: bool,
+    #[serde(default)]
+    skip_reason: Option<String>,
+    #[serde(default)]
+    signals: Vec<DecisionSignalLine>,
+}
+
+pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, String> {
+    let decisions_path = config
+        .decisions
+        .as_ref()
+        .ok_or_else(|| "Missing --decisions flag for determinism check".to_string())?;
+
+    let watchlist = load_watchlist(&config.watchlist)
+        .map_err(|e| format!("Failed to load watchlist from {}: {e}", config.watchlist.display()))?;
+
+    let tape_rpc: Option<Box<dyn RpcClient + Send>> = match &config.tape {
+        Some(tape_path) => {
+            let tr = TapeRpc::from_file(tape_path)
+                .map_err(|e| format!("Tape load error from {}: {e}", tape_path.display()))?;
+            Some(Box::new(tr))
+        }
+        None => None,
+    };
+
+    let pair_persistence = config
+        .pair_persistence
+        .as_ref()
+        .map(PairPersistenceTable::load_from_file)
+        .transpose()
+        .map_err(|e| format!("Pair persistence load error: {e}"))?
+        .unwrap_or_default();
+
+    let tax_cache = config
+        .tax_cache
+        .as_ref()
+        .map(TaxCache::load_from_file)
+        .transpose()
+        .map_err(|e| format!("Tax cache load error: {e}"))?
+        .unwrap_or_default();
+
+    let corpus_meta = read_corpus_meta(&config.corpus)?;
+    let eth_price_seed = config
+        .eth_price_usd
+        .or(corpus_meta.as_ref().and_then(|m| m.eth_price_usd));
+
+    let mut pl = Pipeline::new(
+        config,
+        &watchlist,
+        tape_rpc,
+        tax_cache,
+        pair_persistence,
+        eth_price_seed,
+    );
+
+    // Initial pinned eager bootstrap if in replay mode
+    if pl.rpc.is_some() {
+        let first_block = match corpus_meta.as_ref().and_then(|m| m.bootstrap_pinned_block.or(m.from_block)) {
+            Some(b) => Some(b),
+            None => peek_corpus_first_block(&config.corpus)?,
+        };
+        if let Some(fb) = first_block.filter(|&b| b > 0) {
+            pl.run_eager_bootstrap(fb);
+            let initialized = pl.lss.windows.values().filter(|w| w.window.initialized).count();
+            eprintln!(
+                "eager bootstrap pinned at {fb}: pools={} windows={} initialized={} tape_miss={}",
+                pl.scheduler_stats.eager_attempted,
+                pl.lss.windows.len(),
+                initialized,
+                pl.tape_miss_count()
+            );
+        }
+    }
+
+    let corpus_file = open_reader(&config.corpus)?;
+    let mut corpus_reader = CorpusReader::new(corpus_file);
+
+    let decisions_file = open_reader(decisions_path)?;
+    let mut decision_lines = decisions_file.lines();
+
+    let mut stats = CheckDecisionsStats::default();
+    let mut log_idx = 0u64;
+
+    loop {
+        let raw_log_opt = corpus_reader.next_log()?;
+        let dec_line_opt = decision_lines.next();
+
+        match (raw_log_opt, dec_line_opt) {
+            (None, None) => break,
+            (Some(_), None) => {
+                return Err(format!(
+                    "Corpus has more records than decisions file (stopped at log index {log_idx})"
+                ));
+            }
+            (None, Some(_)) => {
+                return Err(format!(
+                    "Decisions file has more records than Corpus (stopped at log index {log_idx})"
+                ));
+            }
+            (Some(raw_log), Some(line_res)) => {
+                let line_str: String = line_res.map_err(|e: std::io::Error| format!("Failed reading decision line: {e}"))?;
+                if line_str.trim().is_empty() {
+                    continue;
+                }
+                let dec: DecisionLine = serde_json::from_str(&line_str)
+                    .map_err(|e| format!("Failed to parse decision line {log_idx}: {e}"))?;
+
+                let decoded_log = raw_log
+                    .decode()
+                    .map_err(|e| format!("Failed to decode log at index {log_idx}: {e}"))?;
+                let blk = decoded_log.block;
+                let idx = decoded_log.log_index;
+
+                if dec.block != blk || dec.log_index != idx {
+                    return Err(format!(
+                        "Log index mismatch at index {log_idx}: expected block={blk} log_index={idx}, got decision block={} log_index={}",
+                        dec.block, dec.log_index
+                    ));
+                }
+
+                let outcome = pl.handle_log(&decoded_log);
+                let (actual_applied, actual_skip_reason, actual_signals) = match outcome {
+                    LogOutcome::Applied { signals, .. } => (true, None, signals),
+                    LogOutcome::NotApplied { reason } => (false, Some(reason.to_string()), Vec::new()),
+                    LogOutcome::FeeAdjustment => (true, None, Vec::new()),
+                    LogOutcome::Liquidity => (true, None, Vec::new()),
+                };
+
+                if dec.applied != actual_applied {
+                    return Err(format!(
+                        "Applied mismatch at log {log_idx} (block {blk}, logIndex {idx}): recorded applied={}, replayed applied={}",
+                        dec.applied, actual_applied
+                    ));
+                }
+
+                if dec.skip_reason != actual_skip_reason {
+                    return Err(format!(
+                        "Skip reason mismatch at log {log_idx} (block {blk}, logIndex {idx}): recorded={:?}, replayed={:?}",
+                        dec.skip_reason, actual_skip_reason
+                    ));
+                }
+
+                if dec.signals.len() != actual_signals.len() {
+                    return Err(format!(
+                        "Signals count mismatch at log {log_idx} (block {blk}, logIndex {idx}): recorded={}, replayed={}",
+                        dec.signals.len(),
+                        actual_signals.len()
+                    ));
+                }
+
+                for (s_idx, (exp_sig, act_sig)) in dec.signals.iter().zip(actual_signals.iter()).enumerate() {
+                    let act_cheap = act_sig.signal.pool_cheap.to_hex();
+                    let act_expensive = act_sig.signal.pool_expensive.to_hex();
+
+                    if exp_sig.pool_cheap != act_cheap || exp_sig.pool_expensive != act_expensive {
+                        return Err(format!(
+                            "Signal pair mismatch at log {log_idx} sig {s_idx}: recorded {}/{}, replayed {}/{}",
+                            exp_sig.pool_cheap, exp_sig.pool_expensive, act_cheap, act_expensive
+                        ));
+                    }
+
+                    if exp_sig.gate_outcome != act_sig.gate_outcome {
+                        return Err(format!(
+                            "Gate outcome mismatch at log {log_idx} sig {s_idx}: recorded={}, replayed={}",
+                            exp_sig.gate_outcome, act_sig.gate_outcome
+                        ));
+                    }
+
+                    if exp_sig.estimate != act_sig.estimate {
+                        return Err(format!(
+                            "Estimate mismatch at log {log_idx} sig {s_idx}:\nrecorded: {:?}\nreplayed: {:?}",
+                            exp_sig.estimate, act_sig.estimate
+                        ));
+                    }
+
+                    if exp_sig.order != act_sig.order {
+                        return Err(format!(
+                            "Order mismatch at log {log_idx} sig {s_idx}:\nrecorded: {:?}\nreplayed: {:?}",
+                            exp_sig.order, act_sig.order
+                        ));
+                    }
+
+                    stats.signals_matched += 1;
+                    stats.gate_outcome_matches += 1;
+                    if act_sig.estimate.is_some() {
+                        stats.estimate_matches += 1;
+                    }
+                    if act_sig.order.is_some() {
+                        stats.order_matches += 1;
+                    }
+                }
+
+                stats.logs_total += 1;
+                stats.logs_matched += 1;
+                stats.signals_total += actual_signals.len() as u64;
+                log_idx += 1;
+            }
+        }
+    }
+
+    pl.finalize_stats();
+    stats.tape_miss_count = pl.tape_miss_count();
+    if stats.tape_miss_count > 0 {
+        return Err(format!(
+            "Determinism check failed: {} tape misses encountered!",
+            stats.tape_miss_count
+        ));
+    }
+
+    println!("[Determinism Check] PASSED exact reproduction:");
+    println!("  Logs verified: {} / {}", stats.logs_matched, stats.logs_total);
+    println!("  Signals verified: {} / {}", stats.signals_matched, stats.signals_total);
+    println!("  Gate outcome matches: {}", stats.gate_outcome_matches);
+    println!("  Estimate matches: {}", stats.estimate_matches);
+    println!("  Order matches: {}", stats.order_matches);
+    println!("  Tape misses: {}", stats.tape_miss_count);
+
+    Ok(stats)
 }

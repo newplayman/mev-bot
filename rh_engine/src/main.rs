@@ -41,6 +41,8 @@ pub enum Commands {
     Capture(CaptureArgs),
     /// Run live replay pipeline in shadow mode (P3-C3b)
     Shadow(ShadowArgs),
+    /// Replay corpus and tape against decisions.jsonl to verify determinism
+    CheckDeterminism(CheckDeterminismArgs),
 }
 
 #[derive(Args, Debug, Clone)]
@@ -165,6 +167,93 @@ pub struct ShadowArgs {
     pub base_fee_gwei: f64,
 }
 
+#[derive(Args, Debug, Clone)]
+pub struct CheckDeterminismArgs {
+    /// Path to corpus.jsonl or corpus.jsonl.gz
+    #[arg(long)]
+    pub corpus: PathBuf,
+
+    /// Path to tape.jsonl or tape.jsonl.gz
+    #[arg(long)]
+    pub tape: Option<PathBuf>,
+
+    /// Path to decisions.jsonl or decisions.jsonl.gz
+    #[arg(long)]
+    pub decisions: PathBuf,
+
+    /// Path to exported watchlist JSON
+    #[arg(long)]
+    pub watchlist: PathBuf,
+
+    /// Path to tax probe cache JSON
+    #[arg(long)]
+    pub tax_cache: Option<PathBuf>,
+
+    /// Path to pair persistence JSON
+    #[arg(long)]
+    pub pair_persistence: Option<PathBuf>,
+
+    /// Clock mode (default: recorded)
+    #[arg(long, default_value = "recorded")]
+    pub clock: ClockMode,
+
+    /// Output directory
+    #[arg(long, default_value = "/tmp/rh_determinism_check")]
+    pub out: PathBuf,
+
+    /// Market refs refresh interval in seconds
+    #[arg(long, default_value_t = 60.0)]
+    pub market_refs_interval: f64,
+
+    /// Minimum pool USD volume
+    #[arg(long, default_value_t = 0.0)]
+    pub min_pool_usd_volume: f64,
+
+    /// Max pair close fraction
+    #[arg(long, default_value_t = 0.95)]
+    pub max_pair_close_le1_frac: f64,
+
+    /// Pair persist unknown
+    #[arg(long, default_value = "pass")]
+    pub pair_persist_unknown: String,
+
+    /// Min pair persist p50 blocks
+    #[arg(long, default_value_t = 0.0)]
+    pub min_pair_persist_p50_blocks: f64,
+
+    /// Min net profit USD
+    #[arg(long, default_value_t = 0.0)]
+    pub min_net_profit_usd: f64,
+
+    /// Min effective excess bps
+    #[arg(long, default_value_t = 0.0)]
+    pub min_effective_excess_bps: f64,
+
+    /// Effective fee hurdle
+    #[arg(long, default_value = "off")]
+    pub effective_fee_hurdle: String,
+
+    /// Skip hooked signals
+    #[arg(long, default_value_t = false)]
+    pub skip_hooked_signals: bool,
+
+    /// Max quote lag blocks
+    #[arg(long, default_value_t = 100)]
+    pub max_quote_lag_blocks: u64,
+
+    /// Bootstrap concurrency
+    #[arg(long, default_value_t = 16)]
+    pub bootstrap_concurrency: usize,
+
+    /// Base fee Gwei override
+    #[arg(long, default_value_t = 0.1)]
+    pub base_fee_gwei: f64,
+
+    /// ETH price USD override
+    #[arg(long)]
+    pub eth_price_usd: Option<f64>,
+}
+
 pub fn load_addresses(path: &Path) -> anyhow::Result<Vec<String>> {
     let content = fs::read_to_string(path)
         .map_err(|e| anyhow::anyhow!("Failed to read addresses file {}: {}", path.display(), e))?;
@@ -190,6 +279,7 @@ fn main() -> anyhow::Result<()> {
     match cli.command {
         Commands::Capture(args) => run_capture(args),
         Commands::Shadow(args) => run_shadow(args),
+        Commands::CheckDeterminism(args) => run_check_determinism(args),
     }
 }
 
@@ -526,12 +616,13 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     // Setup pipeline in Live mode
     let replay_cfg = rh_replay::config::Config {
         corpus: PathBuf::new(),
-        oracle: PathBuf::new(),
+        oracle: None,
         watchlist: args.watchlist.clone(),
         out: args.out_dir.clone(),
         min_pool_usd_volume: args.min_pool_usd_volume,
         max_mismatches: 200,
         tape: None,
+        decisions: None,
         tax_cache: Some(args.tax_cache.clone()),
         pair_persistence: Some(args.pair_persistence.clone()),
         max_pair_close_le1_frac: args.max_pair_close_le1_frac,
@@ -561,9 +652,27 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     pl.set_worker_channels(worker_pool.job_sender(), worker_pool.result_receiver());
     pl.startup_eager_bootstrap_live(head_block);
 
+    println!("[rh-engine shadow] Draining initial eager bootstrap across worker pool...");
+    while !pl.eager_bootstrap_done && pl.in_flight_count() > 0 {
+        pl.pump_bootstrap_results();
+        if pl.in_flight_count() > 0 {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+    let initialized = pl.lss.windows.values().filter(|w| w.window.initialized).count();
+    println!(
+        "[rh-engine shadow] Eager bootstrap complete: initialized {} windows, in_flight={}",
+        initialized,
+        pl.in_flight_count()
+    );
+
     // Setup corpus writer and decisions writer
     let corpus_path = args.out_dir.join("corpus.jsonl.gz");
-    let mut corpus_writer = CorpusWriter::from_path(&corpus_path, Some(&args.rpc_url))?;
+    let mut corpus_writer = CorpusWriter::from_path_with_pinned_block(
+        &corpus_path,
+        Some(&args.rpc_url),
+        Some(head_block),
+    )?;
 
     let decisions_path = args.out_dir.join("decisions.jsonl");
     let decisions_file = File::create(&decisions_path)?;
@@ -845,3 +954,42 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
 
     Ok(())
 }
+
+fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
+    let cfg = rh_replay::config::Config {
+        corpus: args.corpus,
+        oracle: None,
+        watchlist: args.watchlist,
+        out: args.out,
+        min_pool_usd_volume: args.min_pool_usd_volume,
+        max_mismatches: 200,
+        tape: args.tape,
+        decisions: Some(args.decisions),
+        tax_cache: args.tax_cache,
+        pair_persistence: args.pair_persistence,
+        max_pair_close_le1_frac: args.max_pair_close_le1_frac,
+        pair_persist_unknown: args.pair_persist_unknown,
+        min_pair_persist_p50_blocks: args.min_pair_persist_p50_blocks,
+        min_net_profit_usd: args.min_net_profit_usd,
+        min_effective_excess_bps: args.min_effective_excess_bps,
+        effective_fee_hurdle: args.effective_fee_hurdle,
+        skip_hooked_signals: args.skip_hooked_signals,
+        max_quote_lag_blocks: args.max_quote_lag_blocks,
+        market_refs_interval: args.market_refs_interval,
+        bootstrap_concurrency: args.bootstrap_concurrency,
+        dump_orders: None,
+        eth_price_usd: args.eth_price_usd,
+        base_fee_gwei: args.base_fee_gwei,
+        clock: args.clock,
+    };
+
+    let stats = rh_replay::replay::run_check_decisions(&cfg)
+        .map_err(|e| anyhow::anyhow!(e))?;
+
+    println!(
+        "[CheckDeterminism] Successfully verified exact reproduction: {} logs, {} signals, 0 tape miss",
+        stats.logs_matched, stats.signals_matched
+    );
+    Ok(())
+}
+

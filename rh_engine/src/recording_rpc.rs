@@ -150,7 +150,7 @@ impl<R: RpcClient, W: Write> RpcClient for RecordingRpc<R, W> {
 
 #[derive(Clone)]
 pub struct SharedTapeRecorder {
-    inner: Arc<Mutex<GzEncoder<BufWriter<File>>>>,
+    inner: Arc<Mutex<Option<GzEncoder<BufWriter<File>>>>>,
     seq: Arc<AtomicU64>,
 }
 
@@ -160,7 +160,7 @@ impl SharedTapeRecorder {
         let buf = BufWriter::with_capacity(64 * 1024, file);
         let encoder = GzEncoder::new(buf, Compression::default());
         Ok(Self {
-            inner: Arc::new(Mutex::new(encoder)),
+            inner: Arc::new(Mutex::new(Some(encoder))),
             seq: Arc::new(AtomicU64::new(0)),
         })
     }
@@ -225,21 +225,25 @@ impl SharedTapeRecorder {
             error: error_val,
         };
 
-        if let Ok(mut writer) = self.inner.lock() {
-            if let Ok(line) = serde_json::to_string(&record) {
-                let _ = writer.write_all(line.as_bytes());
-                let _ = writer.write_all(b"\n");
+        if let Ok(mut lock) = self.inner.lock() {
+            if let Some(writer) = lock.as_mut() {
+                if let Ok(line) = serde_json::to_string(&record) {
+                    let _ = writer.write_all(line.as_bytes());
+                    let _ = writer.write_all(b"\n");
+                }
             }
         }
     }
 
     pub fn finish(self) -> std::io::Result<u64> {
         let seq = self.seq.load(Ordering::SeqCst);
-        let mut writer = self.inner.lock().map_err(|_| {
+        let mut lock = self.inner.lock().map_err(|_| {
             std::io::Error::other("Failed to lock tape writer")
         })?;
-        writer.flush()?;
-        writer.try_finish()?;
+        if let Some(encoder) = lock.take() {
+            let mut buf_writer = encoder.finish()?;
+            buf_writer.flush()?;
+        }
         Ok(seq)
     }
 }
