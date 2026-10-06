@@ -1082,13 +1082,14 @@ def test_report_hook_revert_breakdown_and_label():
     rv = {"status": "HOOK_REVERT", "hook_address": HOOK, "hook_selector": "0x575e24b4", "inner_reason_selector": "0x3b99b53d"}
     rows = [dict(qrow("HOOKED", 1, "0xa", "0xb", None, None, status="HOOK_REVERT"), revert=rv),
             dict(qrow("HOOKED", 2, "0xa", "0xb", None, None, status="HOOK_REVERT"), revert=rv),
-            dict(qrow("HOOKED", 2, "0xc", "0xd", None, None, status="HOOK_REVERT"),
+            dict(qrow("HOOKED", 3, "0xc", "0xd", None, None, status="HOOK_REVERT"),
                  revert=dict(rv, inner_reason_selector="0xdeadbeef")),
             qrow("HOOKED", 3, "0xe", "0xf", 1.0, 1.0),
             qrow("HOOKED", 3, "0xe", "0xf", 2.0, 2.0)]
     sec = R.onchain_quotes_section(rows, None)
     hk = sec["hook_revert"]
     assert (hk["hook_revert_rows"], hk["hook_revert_pairs"], hk["hooked_pairs_quoted_ok"]) == (3, 2, 1)
-    assert hk["top20"][0] == {"hook_address": HOOK, "hook_selector": "0x575e24b4", "inner_reason_selector": "0x3b99b53d", "rows": 2}
+    assert hk["top20"] == [{"hook_address": HOOK, "hook_selector": "0x575e24b4", "inner_reason_selector": "0x3b99b53d", "rows": 2},
+                           {"hook_address": HOOK, "hook_selector": "0x575e24b4", "inner_reason_selector": "0xdeadbeef", "rows": 1}]
     assert sec["by_category"]["HOOKED"]["status_counts"] == {"HOOK_REVERT": 3, "QUOTED": 2}
     assert "对我方不可达" in hk["label"]

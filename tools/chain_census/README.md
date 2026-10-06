@@ -126,6 +126,7 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shard
 - 限速/保护：`--max-rps`（默认 150，所有方法合计，令牌桶）；`--quiet-file`（存在则降到 `--quiet-rps` 默认 20）；`--pause-file`（存在则全停）；每 10 s 轮询 head 滞后（复用 health_watch.sample/is_breach），> `--pause-lag-s`（2.0）连续 3 次自动暂停，连续 3 次健康恢复，事件含时间戳写入 stats；`--stop-file` 结束。
 - 对照组：`--control-sample-pct`（默认 2）抽 estimate.ok 信号，在引擎同一 amount_in 上对比 gross；report 的 `--onchain-quotes` 节给出一致性，符号一致率 < 95% 整节标 `ONCHAIN_QUOTER_DISAGREES`。金额全为理论值。
 - 吞吐（fix1/2）：队列按 (cheap,expensive) 只留最新一条（旧的记 SUPERSEDED，无 RPC）、最新块优先；`--pair-min-interval-blocks`（默认 10）同一对每 N 块最多报一次（THROTTLED_PAIR）；先报粗网格 `--coarse-sizes-usd`（30,300,3000），仅当粗网格有正利润才在最优粗尺寸的邻域内细化其余 size；`--workers`（默认 4）线程共享全局令牌桶；过期（STALE）信号入队前即丢弃，不发 RPC。V4 池报价前校验 keccak256(abi.encode(PoolKey)) == pool id，不符记 POOLKEY_MISMATCH（不花 RPC）；tick_spacing / tickSpacing 两种键名均可。stats 按类别给 eligible_unique_pairs、quoted_pairs、coverage_pairs / coverage_signals、calls_per_quoted_pair。
+- V4 腿的 `quoteLeg` pool 参数传零地址（合约 V4 分支只解 PoolKey，32 字节 pool id 放进 address 字对会让 ABI 解码空数据 revert）；编码器对非 20 字节地址直接拒绝。revert 数据解析：PoolManager WrappedError(0x90bfb865) -> `HOOK_REVERT`（hook_address / hook_selector / inner_reason_selector），其它自定义错误 `REVERT_<selector>`，空 `REVERT_EMPTY`；stats 与 report 的 HOOKED 节按状态及 (hook, 内部原因) top20 拆分，并给出成功报价的 hooked 对数。HOOK_REVERT = hook 拒绝我方调用者（可能为白名单/限制交易者），对我方不可达。
 - hook 额外 gas 未建模（`--hook-gas-extra` 默认 0，行内 `hook_gas_not_modeled`）。
 
 ```bash
