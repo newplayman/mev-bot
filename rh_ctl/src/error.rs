@@ -142,6 +142,8 @@ pub enum CtlError {
     /// commit_sent refused at the last moment (lease revoked / governor_ok=false / lease replaced
     /// between reserve and commit). Nothing was journaled, debited or sent.
     CommitRefused(RefusalReason),
+    /// Evidence lookup or RPC query failed during settlement reconciliation.
+    ReconciliationFailed(String),
 }
 
 impl fmt::Display for CtlError {
@@ -158,6 +160,7 @@ impl fmt::Display for CtlError {
             Self::SettlementHalt(s) => write!(f, "Settlement halt: {}", s),
             Self::LeaseRefused(s) => write!(f, "Lease refused: {}", s),
             Self::CommitRefused(r) => write!(f, "Commit refused: {}", r),
+            Self::ReconciliationFailed(s) => write!(f, "Reconciliation failed: {}", s),
         }
     }
 }

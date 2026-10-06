@@ -57,6 +57,12 @@ viol="$(echo "${out}" | sed -n 's/^TOTAL_VIOLATIONS=//p')"
 [ -n "${viol}" ] && [ "${viol}" -gt 0 ] && ok "scan counted ${viol} violations in perf artifacts" || bad "scan counted '${viol}' violations (expected > 0)"
 echo "${out}" | grep -E "pattern=RH_TEST_PAUSE_AFTER_INTENT_BEFORE_SEND count=[1-9]" >/dev/null \
     && ok "hook string RH_TEST_PAUSE_AFTER_INTENT_BEFORE_SEND detected" || bad "hook string not detected"
+echo "${out}" | grep -E "pattern=TEST_FORBIDDEN_PREFIXES count=[1-9]" >/dev/null \
+    && ok "symbol TEST_FORBIDDEN_PREFIXES detected in perf build" || bad "symbol TEST_FORBIDDEN_PREFIXES not detected"
+echo "${out}" | grep -E "pattern=--test-drop-aux-worker count=[1-9]" >/dev/null \
+    && ok "flag --test-drop-aux-worker detected in perf build" || bad "flag --test-drop-aux-worker not detected"
+echo "${out}" | grep -E "pattern=--mock-seq-wrong-hash count=[1-9]" >/dev/null \
+    && ok "flag --mock-seq-wrong-hash detected in perf build" || bad "flag --mock-seq-wrong-hash not detected"
 
 echo "== C6 spoofed path: perf binary copied under a fake /target/release/ must STILL be refused (build-info + scan layers)"
 SPOOF="$(mktemp -d)/target/release"; mkdir -p "${SPOOF}"; cp "${PERF_H}" "${SPOOF}/rh-ctl-harness"
@@ -73,11 +79,17 @@ mk clean '{"bin":"x","version":"0","profile":"release","opt_level":"3","test_byp
 mk bypass '{"bin":"x","version":"0","profile":"release","opt_level":"3","test_bypasses_compiled":true,"features":["test-mock"]}' "bypass"
 mk perfprof '{"bin":"x","version":"0","profile":"perf","opt_level":"3","test_bypasses_compiled":false,"features":[]}' "perfprof"
 mk hook '{"bin":"x","version":"0","profile":"release","opt_level":"3","test_bypasses_compiled":false,"features":[]}' "RH_TEST_PAUSE_AFTER_SEND_RAW"
+mk p_prefix '{"bin":"x","version":"0","profile":"release","opt_level":"3","test_bypasses_compiled":false,"features":[]}' "TEST_FORBIDDEN_PREFIXES"
+mk p_drop '{"bin":"x","version":"0","profile":"release","opt_level":"3","test_bypasses_compiled":false,"features":[]}' "--test-drop-aux-worker"
+mk p_seq '{"bin":"x","version":"0","profile":"release","opt_level":"3","test_bypasses_compiled":false,"features":[]}' "--mock-seq-wrong-hash"
 mk nobuildinfo '' "none"
 "${PRE}" "${FK}/clean" >/dev/null 2>&1; expect_rc "fake clean binary accepted" 0 $?
 "${PRE}" "${FK}/bypass" >/dev/null 2>&1; expect_rc "fake bypass=true refused" nonzero $?
 "${PRE}" "${FK}/perfprof" >/dev/null 2>&1; expect_rc "fake profile=perf refused" nonzero $?
 "${PRE}" "${FK}/hook" >/dev/null 2>&1; expect_rc "fake binary containing RH_TEST_ hook string refused by scan" nonzero $?
+"${PRE}" "${FK}/p_prefix" >/dev/null 2>&1; expect_rc "fake binary containing planted TEST_FORBIDDEN_PREFIXES refused by scan" nonzero $?
+"${PRE}" "${FK}/p_drop" >/dev/null 2>&1; expect_rc "fake binary containing planted --test-drop-aux-worker refused by scan" nonzero $?
+"${PRE}" "${FK}/p_seq" >/dev/null 2>&1; expect_rc "fake binary containing planted --mock-seq-wrong-hash refused by scan" nonzero $?
 "${PRE}" "${FK}/nobuildinfo" >/dev/null 2>&1; expect_rc "binary without --build-info output refused" nonzero $?
 "${PRE}" "${FK}/clean" "${FK}/bypass" >/dev/null 2>&1; expect_rc "one bad binary among good ones fails the whole run" nonzero $?
 

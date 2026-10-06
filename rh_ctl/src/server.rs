@@ -1,6 +1,7 @@
 use crate::clock::DynClock;
 use crate::error::CtlError;
 use crate::gate::Gate;
+use crate::types::{RawJson, EXT_UNACKED_OUTCOMES};
 use crate::types::{
     parse_inbound_line, Halted, Hello, InboundMessage, OutboundMessage,
 };
@@ -235,7 +236,7 @@ impl ControlPlaneServer {
                             // Send `hello` message immediately.
                             // M4: recovery failure is fail-closed: halt + refuse the handshake
                             // (no hello is sent; the client receives `halted` and the socket closes).
-                            let open_orders = match gate.open_orders_for_hello() {
+                            let hello_state = match gate.hello_state_for_hello() {
                                 Ok(v) => v,
                                 Err(_) => {
                                     let reason = gate
@@ -269,7 +270,9 @@ impl ControlPlaneServer {
                                 state_flock_held: gate.is_state_flock_held(),
                                 armed: config.armed && !gate.is_halted(),
                                 local_nonce: gate.local_nonce(),
-                                open_orders,
+                                open_orders: hello_state.0,
+                                ext: vec![EXT_UNACKED_OUTCOMES.to_string()],
+                                unacked_outcomes: hello_state.1.into_iter().map(RawJson).collect(),
                             };
 
                             let _ = client_tx.send(OutboundMessage::Hello(hello));
@@ -431,11 +434,22 @@ impl ControlPlaneServer {
                             InboundMessage::RevokeLease(rev) => {
                                 gate.revoke_lease(&rev.lease_id, &rev.reason);
                                 // M6+: Re-send hello after revoke/reconnect so bridge can grant lease again
-                                // M4: recovery failure -> gate halted (halted msg is routed to the client
-                                // by the server loop); do NOT send a hello with an empty open_orders.
-                                let open_orders = match gate.open_orders_for_hello() {
+                                // M4: recovery failure -> gate halted (send halted msg to client; never send hello)
+                                let hello_state = match gate.hello_state_for_hello() {
                                     Ok(v) => v,
-                                    Err(_) => continue,
+                                    Err(_) => {
+                                        let reason = gate
+                                            .halt_reason()
+                                            .unwrap_or_else(|| "JOURNAL_RECOVERY_FAILED".to_string());
+                                        let halted = Halted {
+                                            msg_type: "halted".to_string(),
+                                            seq: gate.next_seq(),
+                                            ts_ms: clock.wall_now_ms(),
+                                            reason,
+                                        };
+                                        let _ = client_tx.send(OutboundMessage::Halted(halted));
+                                        continue;
+                                    }
                                 };
                                 let hello = Hello {
                                     msg_type: "hello".to_string(),
@@ -449,7 +463,9 @@ impl ControlPlaneServer {
                                     state_flock_held: gate.is_state_flock_held(),
                                     armed: config.armed && !gate.is_halted(),
                                     local_nonce: gate.local_nonce(),
-                                    open_orders,
+                                    open_orders: hello_state.0,
+                                    ext: vec![EXT_UNACKED_OUTCOMES.to_string()],
+                                    unacked_outcomes: hello_state.1.into_iter().map(RawJson).collect(),
                                 };
                                 let _ = client_tx.send(OutboundMessage::Hello(hello));
                             }

@@ -119,13 +119,18 @@ fn wait_seq_count(path: &Path, what: &str, pred: impl Fn(usize, usize) -> bool) 
     }
 }
 
-/// Asserts the mock sequencer counter stays at exactly 0 requests / 0 bytes for `hold`.
-fn assert_seq_count_stays_zero(path: &Path, hold: Duration) {
-    wait_seq_count(path, "restarted counter file exists", |_, _| true);
+/// Asserts the mock sequencer counter stays at exactly (expected_reqs, expected_bytes) for `hold`.
+fn assert_seq_count_unchanged(path: &Path, expected_reqs: usize, expected_bytes: usize, hold: Duration) {
+    wait_seq_count(path, "counter file exists", |_, _| true);
     let t0 = Instant::now();
     while t0.elapsed() < hold {
         let (r, b) = read_seq_count(path).expect("counter file readable");
-        assert_eq!((r, b), (0, 0), "restarted harness must NOT resend: sequencer saw requests={} bytes={}", r, b);
+        assert_eq!(
+            (r, b),
+            (expected_reqs, expected_bytes),
+            "restarted harness must NOT resend: sequencer saw requests={} bytes={}, expected requests={} bytes={}",
+            r, b, expected_reqs, expected_bytes
+        );
         std::thread::sleep(Duration::from_millis(10));
     }
 }
@@ -145,7 +150,6 @@ fn test_kill9_recovery_after_intent_durable_before_send() {
         prepare_test_order(tmp.path(), 80507010, 0);
 
     let seq_count_first = tmp.path().join("seq_count_first.txt");
-    let seq_count_restart = tmp.path().join("seq_count_restart.txt");
 
     let rpc_port = pick_unused_loopback_port();
     let mock_rpc_addr = format!("127.0.0.1:{}", rpc_port);
@@ -276,7 +280,7 @@ fn test_kill9_recovery_after_intent_durable_before_send() {
     // Remove old stale socket file if left over
     let _ = std::fs::remove_file(&sock_path);
 
-    // 3. Restart harness on the SAME state directory!
+    // 3. Restart harness on the SAME state directory, WITH the synthetic order and SAME counter file!
     let mut restart_child = Command::new(&bin)
         .arg("--ctl-sock")
         .arg(&sock_path)
@@ -284,10 +288,13 @@ fn test_kill9_recovery_after_intent_durable_before_send() {
         .arg(&state_dir)
         .arg("--mode")
         .arg("mock-live")
+        .arg("--synthetic-orders")
+        .arg(&synth_path)
         .arg("--mock-rpc-addr")
         .arg(&mock_rpc_addr)
         .arg("--test-seq-count-file")
-        .arg(&seq_count_restart)
+        .arg(&seq_count_first)
+        .arg("--exit-after-orders")
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .spawn()
@@ -327,8 +334,9 @@ fn test_kill9_recovery_after_intent_durable_before_send() {
     let tx_hash = recovered["tx_hash"].as_str().expect("tx_hash");
     assert!(tx_hash.starts_with("0x") && tx_hash.len() == 66);
 
-    // 5. No resend: the restarted harness's mock sequencer counter must stay exactly 0/0.
-    assert_seq_count_stays_zero(&seq_count_restart, Duration::from_millis(500));
+    // 5. No resend: the restarted harness was given the same order and shares the same sequencer
+    //    counter file; verify requests and bytes stay at (0, 0).
+    assert_seq_count_unchanged(&seq_count_first, 0, 0, Duration::from_millis(500));
 
     // Clean exit restarted harness
     unsafe {
@@ -352,7 +360,6 @@ fn test_kill9_recovery_after_send_before_outcome() {
         prepare_test_order(tmp.path(), 80507010, 0);
 
     let seq_count_first = tmp.path().join("seq_count_first.txt");
-    let seq_count_restart = tmp.path().join("seq_count_restart.txt");
 
     let rpc_port = pick_unused_loopback_port();
     let mock_rpc_addr = format!("127.0.0.1:{}", rpc_port);
@@ -485,7 +492,7 @@ fn test_kill9_recovery_after_send_before_outcome() {
     // Remove old stale socket file
     let _ = std::fs::remove_file(&sock_path);
 
-    // 3. Restart harness on the SAME state directory!
+    // 3. Restart harness on the SAME state directory, WITH the synthetic order and SAME counter file!
     let mut restart_child = Command::new(&bin)
         .arg("--ctl-sock")
         .arg(&sock_path)
@@ -493,10 +500,13 @@ fn test_kill9_recovery_after_send_before_outcome() {
         .arg(&state_dir)
         .arg("--mode")
         .arg("mock-live")
+        .arg("--synthetic-orders")
+        .arg(&synth_path)
         .arg("--mock-rpc-addr")
         .arg(&mock_rpc_addr)
         .arg("--test-seq-count-file")
-        .arg(&seq_count_restart)
+        .arg(&seq_count_first)
+        .arg("--exit-after-orders")
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .spawn()
@@ -535,9 +545,9 @@ fn test_kill9_recovery_after_send_before_outcome() {
     assert_eq!(recovered["nonce"], expected_nonce);
     assert_eq!(recovered["tx_hash"], tx_hash);
 
-    // 5. No resend: the restarted harness's own sequencer counter stays exactly 0/0 (the
-    //    pre-kill counter above proved the order really was on the wire exactly once).
-    assert_seq_count_stays_zero(&seq_count_restart, Duration::from_millis(500));
+    // 5. No resend: the restarted harness was given the same order and shares the same sequencer
+    //    counter file; verify requests and bytes stay at (reqs_before, bytes_before), never increasing.
+    assert_seq_count_unchanged(&seq_count_first, reqs_before, bytes_before, Duration::from_millis(500));
 
     // Clean exit restarted harness
     unsafe {

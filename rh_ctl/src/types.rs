@@ -206,7 +206,32 @@ pub struct Hello {
     pub armed: bool,
     pub local_nonce: u64,
     pub open_orders: Vec<OrderSent>,
+    /// Protocol v0.3.1 additive extension list (version stays "0.3").
+    pub ext: Vec<String>,
+    /// Original `order_outcome` lines (byte-identical) the bridge has not ACKed yet.
+    pub unacked_outcomes: Vec<RawJson>,
 }
+
+/// A pre-serialized JSON value embedded verbatim (byte-identical) into an outer message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RawJson(pub String);
+
+impl Serialize for RawJson {
+    fn serialize<S: serde::Serializer>(&self, ser: S) -> Result<S::Ok, S::Error> {
+        let raw = serde_json::value::RawValue::from_string(self.0.clone()).map_err(serde::ser::Error::custom)?;
+        raw.serialize(ser)
+    }
+}
+
+impl<'de> Deserialize<'de> for RawJson {
+    fn deserialize<D: serde::Deserializer<'de>>(de: D) -> Result<Self, D::Error> {
+        let raw = Box::<serde_json::value::RawValue>::deserialize(de)?;
+        Ok(RawJson(raw.get().to_string()))
+    }
+}
+
+/// The only protocol extension rh_ctl advertises in `hello.ext` (v0.3.1).
+pub const EXT_UNACKED_OUTCOMES: &str = "unacked_outcomes";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LeaseAck {

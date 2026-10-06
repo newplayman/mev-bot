@@ -51,11 +51,11 @@ impl TestEnv {
 }
 
 /// Helper to create a Gate and Server with injected mock clock.
-fn setup_system(
+fn setup_system_with_journal(
     env: &TestEnv,
     clock: Arc<MockClock>,
     initial_nonce: u64,
-) -> (Arc<Gate>, ControlPlaneServer) {
+) -> (Arc<PresendJournal>, Arc<Gate>, ControlPlaneServer) {
     let state_flock = StateFlock::acquire(&env.state_file);
     assert!(state_flock.is_held(), "state flock must be held");
 
@@ -78,7 +78,7 @@ fn setup_system(
         gate_config,
         state_flock,
         kill_checker,
-        journal,
+        journal.clone(),
         events,
         tracker,
     ));
@@ -100,6 +100,15 @@ fn setup_system(
     // Wait a brief moment for server to bind
     std::thread::sleep(Duration::from_millis(20));
 
+    (journal, gate, server)
+}
+
+fn setup_system(
+    env: &TestEnv,
+    clock: Arc<MockClock>,
+    initial_nonce: u64,
+) -> (Arc<Gate>, ControlPlaneServer) {
+    let (_journal, gate, server) = setup_system_with_journal(env, clock, initial_nonce);
     (gate, server)
 }
 
@@ -743,15 +752,15 @@ fn test_journal_crash_recovery_torn_tail() {
         journal.append_intent(&order2).unwrap();
     }
 
-    // 2. Simulate mid-write crash on order 3: append partial torn bytes to tail
+    // 2. Simulate mid-write crash on order 3: write partial torn bytes at tail (offset 1536)
     {
-        use std::io::Write;
-        let mut file = std::fs::OpenOptions::new()
-            .append(true)
+        use std::os::unix::fs::FileExt;
+        let file = std::fs::OpenOptions::new()
+            .write(true)
             .open(&env.journal_path)
             .unwrap();
-        // Write torn tail: magic + 10 partial bytes (less than 24 byte header)
-        file.write_all(b"RHPJ\x01\x01\x00\x00\x00\x05\xaa\xbb\xcc").unwrap();
+        // Write torn tail: magic + 10 partial bytes (less than 24 byte header) at next slot position
+        file.write_all_at(b"RHPJ\x01\x01\x00\x00\x00\x05\xaa\xbb\xcc", 1536).unwrap();
         file.sync_data().unwrap();
     }
 
@@ -1352,6 +1361,59 @@ fn test_m6_resend_hello_after_revoke_lease() {
 }
 
 #[test]
+fn test_m4b_revoke_hello_fail_closed_when_journal_corrupt() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(100_000));
+    let (journal, gate, server) = setup_system_with_journal(&env, clock.clone(), 100);
+
+    let stream = UnixStream::connect(&env.sock_path).expect("connect to UDS");
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let mut writer = stream;
+
+    // Initial hello received on connect
+    let line1 = read_line_timeout(&mut reader, 1000);
+    let val1: serde_json::Value = serde_json::from_str(&line1).unwrap();
+    assert_eq!(val1["type"], "hello");
+
+    // Append an intent so an order exists and bumps the gate journal's change_epoch
+    journal
+        .append_intent(&dummy_open_order("rev-fail-1", 1))
+        .unwrap();
+
+    // Now corrupt the journal behind the gate's back
+    {
+        use std::os::unix::fs::FileExt;
+        let file = std::fs::OpenOptions::new().write(true).open(&env.journal_path).unwrap();
+        file.write_all_at(b"BAD_MAGIC_AT_ZERO_OFFSET\x00\x00RHPJ", 0).unwrap();
+        file.sync_all().unwrap();
+    }
+
+    // Client sends revoke_lease
+    let rev = serde_json::json!({
+        "type": "revoke_lease",
+        "seq": 1,
+        "ts_ms": 100_010,
+        "lease_id": "L-test",
+        "reason": "heartbeat_timeout_test"
+    });
+    writeln!(writer, "{}", rev).unwrap();
+    writer.flush().unwrap();
+
+    // FAIL-CLOSED: Recovery fails -> server MUST NOT send a hello with empty orders.
+    // Instead, the gate halts and the server broadcasts halted.
+    let line2 = read_line_timeout(&mut reader, 2000);
+    let val2: serde_json::Value = serde_json::from_str(&line2).unwrap();
+    assert_ne!(
+        val2["type"], "hello",
+        "ANTI-FABRICATION (M4b): Server must NEVER send hello when journal recovery fails on revoke"
+    );
+    assert_eq!(val2["type"], "halted", "Server must send halted on recovery failure");
+    assert!(gate.is_halted(), "Gate must be halted fail-closed");
+
+    server.shutdown();
+}
+
+#[test]
 fn test_m6_token_deltas_strict_validation() {
     let env = TestEnv::new();
     let clock = Arc::new(MockClock::new(100_000));
@@ -1817,3 +1879,78 @@ fn test_f2_no_lease_heartbeat_does_not_refresh_lease_ttl() {
     assert!(gate.current_lease_expiry_ns() > expiry_before, "matching beat must extend TTL");
     server.shutdown();
 }
+
+#[test]
+fn test_m4_epoch_increments_for_intent_outcome_and_aborted() {
+    let env = TestEnv::new();
+    let journal = PresendJournal::open(&env.journal_path).expect("open");
+    let e0 = journal.change_epoch();
+
+    // 1. Intent append bumps epoch
+    journal.append_intent(&dummy_open_order("ep-1", 1)).unwrap();
+    let e1 = journal.change_epoch();
+    assert_eq!(e1, e0 + 1, "append_intent must bump change_epoch by 1");
+    let open1 = journal.open_orders_cached().expect("cached after intent");
+    assert_eq!(open1.len(), 1);
+    assert_eq!(open1[0].order_id, "ep-1");
+
+    // 2. Second intent append bumps epoch
+    journal.append_intent(&dummy_open_order("ep-2", 2)).unwrap();
+    let e2 = journal.change_epoch();
+    assert_eq!(e2, e1 + 1, "second append_intent must bump change_epoch");
+    let open2 = journal.open_orders_cached().expect("cached after intent 2");
+    assert_eq!(open2.len(), 2);
+
+    // 3. Outcome append bumps epoch
+    journal.append_outcome("ep-1", "success", 1000).unwrap();
+    let e3 = journal.change_epoch();
+    assert_eq!(e3, e2 + 1, "append_outcome must bump change_epoch by 1");
+    let open3 = journal.open_orders_cached().expect("cached after outcome");
+    assert_eq!(open3.len(), 1, "ep-1 completed; only ep-2 remains open");
+    assert_eq!(open3[0].order_id, "ep-2");
+
+    // 4. Abort append bumps epoch
+    journal.append_aborted("ep-2", "timeout").unwrap();
+    let e4 = journal.change_epoch();
+    assert_eq!(e4, e3 + 1, "append_aborted must bump change_epoch by 1");
+    let open4 = journal.open_orders_cached().expect("cached after abort");
+    assert_eq!(open4.len(), 0, "all orders completed");
+}
+
+#[test]
+fn test_hello_scan_outside_inner_lock_does_not_block_append() {
+    let env = TestEnv::new();
+    let journal = Arc::new(PresendJournal::open(&env.journal_path).expect("open"));
+
+    // Write 50 orders so the journal has data
+    for i in 0..50 {
+        journal.append_intent(&dummy_open_order(&format!("bg-{}", i), i + 1)).unwrap();
+    }
+
+    // Trigger open_orders_cached concurrently with an append_intent
+    let j_clone = journal.clone();
+    let barrier = Arc::new(std::sync::Barrier::new(2));
+    let b_clone = barrier.clone();
+
+    let scan_handle = std::thread::spawn(move || {
+        b_clone.wait();
+        j_clone.open_orders_cached().expect("open orders scan")
+    });
+
+    barrier.wait();
+    let t0 = std::time::Instant::now();
+    let res = journal.append_intent(&dummy_open_order("hot-ord", 999));
+    let elapsed = t0.elapsed();
+
+    assert!(res.is_ok());
+    // Append must finish within 50 ms even with concurrent scan running
+    assert!(
+        elapsed < std::time::Duration::from_millis(50),
+        "ANTI-FABRICATION: Hot-path append must execute without waiting for journal scan: elapsed {:?}",
+        elapsed
+    );
+
+    let orders = scan_handle.join().unwrap();
+    assert!(orders.len() >= 50);
+}
+

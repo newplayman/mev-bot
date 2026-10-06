@@ -90,6 +90,7 @@ pub enum FundsKind {
     Refused = 2,
     Halted = 3,
     OrderOutcome = 4,
+    SettlementCorrection = 5,
 }
 
 /// Fixed-size binary funds event record (< 256 bytes) on hot path. Zero heap allocation!
@@ -257,6 +258,37 @@ impl FundsEvent {
         let tx_len = tx_bytes.len().min(66);
         ev.tx_hash[..tx_len].copy_from_slice(&tx_bytes[..tx_len]);
         ev.tx_hash_len = tx_len as u8;
+        ev
+    }
+
+    pub fn new_settlement_correction(
+        ts_ms: u64,
+        order_id: &str,
+        tx_hash: &str,
+        original_gas_wei: u128,
+        corrected_gas_wei: u128,
+        reason: &str,
+    ) -> Self {
+        let mut ev = Self::default();
+        ev.kind = FundsKind::SettlementCorrection;
+        ev.ts_ms = ts_ms;
+        ev.worst_case_wei = original_gas_wei;
+        ev.gas_spent_wei = corrected_gas_wei;
+
+        let id_bytes = order_id.as_bytes();
+        let id_len = id_bytes.len().min(64);
+        ev.order_id[..id_len].copy_from_slice(&id_bytes[..id_len]);
+        ev.order_id_len = id_len as u8;
+
+        let tx_bytes = tx_hash.as_bytes();
+        let tx_len = tx_bytes.len().min(66);
+        ev.tx_hash[..tx_len].copy_from_slice(&tx_bytes[..tx_len]);
+        ev.tx_hash_len = tx_len as u8;
+
+        let r_bytes = reason.as_bytes();
+        let r_len = r_bytes.len().min(64);
+        ev.reason[..r_len].copy_from_slice(&r_bytes[..r_len]);
+        ev.reason_len = r_len as u8;
         ev
     }
 }
@@ -659,6 +691,19 @@ fn format_funds_json(ev: &FundsEvent) -> String {
                 "gas_spent_wei": ev.gas_spent_wei,
                 "block": if ev.block > 0 { Some(ev.block) } else { None },
                 "receipt_status": if ev.receipt_status != u64::MAX { Some(ev.receipt_status) } else { None },
+            })
+            .to_string()
+        }
+        FundsKind::SettlementCorrection => {
+            serde_json::json!({
+                "ts_ms": ev.ts_ms,
+                "event_type": "settlement_correction",
+                "type": "settlement_correction",
+                "order_id": order_id,
+                "tx_hash": tx_hash,
+                "original_gas_wei": ev.worst_case_wei,
+                "corrected_gas_wei": ev.gas_spent_wei,
+                "reason": reason,
             })
             .to_string()
         }

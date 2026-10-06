@@ -332,6 +332,7 @@ fn parse_cli() -> Result<HarnessCli, String> {
             }
             #[cfg(feature = "test-mock")]
             "--mock-seq-wrong-hash" => {
+                eprintln!("rh-ctl-harness: test flag --mock-seq-wrong-hash active");
                 mock_seq_wrong_hash = true;
             }
             #[cfg(feature = "test-mock")]
@@ -348,6 +349,7 @@ fn parse_cli() -> Result<HarnessCli, String> {
             }
             #[cfg(feature = "test-mock")]
             "--test-drop-aux-worker" => {
+                eprintln!("rh-ctl-harness: test flag --test-drop-aux-worker active");
                 test_drop_aux_worker = true;
             }
             #[cfg(feature = "test-mock")]
@@ -877,6 +879,20 @@ fn main() {
             // file (atomic rename) so a parent test process can assert "no (re)send" across kill -9.
             if let Some(ref count_path) = cli.test_seq_count_file {
                 let count_path = count_path.clone();
+                let (base_reqs, base_bytes) = if let Ok(content) = std::fs::read_to_string(&count_path) {
+                    let mut r = 0;
+                    let mut b = 0;
+                    for part in content.split_whitespace() {
+                        if let Some(v) = part.strip_prefix("requests=") {
+                            r = v.parse().unwrap_or(0);
+                        } else if let Some(v) = part.strip_prefix("bytes=") {
+                            b = v.parse().unwrap_or(0);
+                        }
+                    }
+                    (r, b)
+                } else {
+                    (0, 0)
+                };
                 let seq_for_count = Arc::clone(&mock_seq);
                 std::thread::spawn(move || {
                     let tmp_path = count_path.with_extension("tmp");
@@ -885,8 +901,8 @@ fn main() {
                         let bytes: usize = reqs.iter().map(|r| r.len()).sum();
                         let line = format!(
                             "requests={} bytes={}\n",
-                            seq_for_count.request_count(),
-                            bytes
+                            base_reqs + seq_for_count.request_count(),
+                            base_bytes + bytes
                         );
                         if std::fs::write(&tmp_path, line).is_ok() {
                             let _ = std::fs::rename(&tmp_path, &count_path);
@@ -987,7 +1003,13 @@ fn main() {
     ) = (None, None, None, cli.read_rpc_url.clone());
 
     // 8. Startup Reconciliation against durable presend journal and read RPC
-    let open_orders = journal.recover_open_orders().unwrap_or_default();
+    let open_orders = match journal.recover_open_orders() {
+        Ok(orders) => orders,
+        Err(e) => {
+            eprintln!("rh-ctl-harness fatal: recover open orders failed: {}", e);
+            std::process::exit(1);
+        }
+    };
     let (derived_nonce, reconciled_orders, halt_on_inconsistency) = if let Some(ref rpc_url) =
         read_rpc_url
     {

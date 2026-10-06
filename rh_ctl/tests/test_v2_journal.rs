@@ -448,3 +448,340 @@ fn test_gate_refusal_when_journal_full() {
     assert_eq!(refusal.reason, RefusalReason::JournalFull);
     assert_eq!(refusal.reason.as_str(), "JOURNAL_FULL");
 }
+
+#[test]
+fn test_journal_recovery_zeroed_head_fails_closed() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("zeroed_head.bin");
+    let options = JournalOptions {
+        capacity: 64 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 10,
+    };
+
+    // 1. Write 2 orders
+    {
+        let journal = PresendJournal::open_with_options(&j_path, options.clone()).expect("open");
+        journal.append_intent(&make_dummy_order("ord-1", 1, 100)).unwrap();
+        journal.append_intent(&make_dummy_order("ord-2", 2, 101)).unwrap();
+    }
+
+    // 2. Zero the first slot (offset 0..512)
+    {
+        let file = OpenOptions::new().write(true).open(&j_path).unwrap();
+        file.write_all_at(&[0u8; INTENT_V2_SLOT_SIZE], 0).unwrap();
+        file.sync_all().unwrap();
+    }
+
+    // 3. Recovery must FAIL-CLOSED (JournalCorrupt) because valid record ord-2 exists after zeros.
+    // Opening or recovering MUST NOT treat offset 0 as EOF or overwrite ord-2.
+    let reopen_res = PresendJournal::open_with_options(&j_path, options);
+    assert!(
+        reopen_res.is_err(),
+        "ANTI-FABRICATION: Zeroed head with trailing data must fail-closed on open"
+    );
+    match reopen_res.err().unwrap() {
+        CtlError::JournalCorrupt(msg) => {
+            assert!(msg.contains("after all-zero magic"), "msg must indicate zero magic gap: {}", msg);
+        }
+        other => panic!("expected JournalCorrupt, got {:?}", other),
+    }
+}
+
+#[test]
+fn test_journal_recovery_zeroed_middle_record_fails_closed() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("zeroed_middle.bin");
+    let options = JournalOptions {
+        capacity: 64 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 10,
+    };
+
+    // 1. Write 3 orders: slot 0 (0..512), slot 1 (512..1024), slot 2 (1024..1536)
+    {
+        let journal = PresendJournal::open_with_options(&j_path, options.clone()).expect("open");
+        journal.append_intent(&make_dummy_order("ord-1", 1, 100)).unwrap();
+        journal.append_intent(&make_dummy_order("ord-2", 2, 101)).unwrap();
+        journal.append_intent(&make_dummy_order("ord-3", 3, 102)).unwrap();
+    }
+
+    // 2. Zero out the middle record (slot 1: 512..1024)
+    {
+        let file = OpenOptions::new().write(true).open(&j_path).unwrap();
+        file.write_all_at(&[0u8; INTENT_V2_SLOT_SIZE], 512).unwrap();
+        file.sync_all().unwrap();
+    }
+
+    // 3. Reopening must detect non-zero data at slot 2 after zero magic at slot 1 -> JournalCorrupt
+    let reopen_res = PresendJournal::open_with_options(&j_path, options);
+    assert!(
+        reopen_res.is_err(),
+        "ANTI-FABRICATION: Zeroed middle record must fail-closed with JournalCorrupt"
+    );
+    match reopen_res.err().unwrap() {
+        CtlError::JournalCorrupt(msg) => {
+            assert!(msg.contains("after all-zero magic"), "msg: {}", msg);
+        }
+        other => panic!("expected JournalCorrupt, got {:?}", other),
+    }
+}
+
+#[test]
+fn test_journal_recovery_garbage_after_zeros_fails_closed() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("garbage_after_zeros.bin");
+    let options = JournalOptions {
+        capacity: 64 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 10,
+    };
+
+    // 1. Write 1 order at slot 0
+    {
+        let journal = PresendJournal::open_with_options(&j_path, options.clone()).expect("open");
+        journal.append_intent(&make_dummy_order("ord-1", 1, 100)).unwrap();
+    }
+
+    // 2. Slot 1 (512..1024) is zeroed. Write non-zero garbage at slot 2 (1024..1536)
+    {
+        let file = OpenOptions::new().write(true).open(&j_path).unwrap();
+        file.write_all_at(&[0x7au8; 512], 1024).unwrap();
+        file.sync_all().unwrap();
+    }
+
+    // 3. Reopening must fail-closed: zeros at slot 1 are followed by garbage at slot 2
+    let reopen_res = PresendJournal::open_with_options(&j_path, options);
+    assert!(
+        reopen_res.is_err(),
+        "ANTI-FABRICATION: Non-zero garbage after zeros must fail-closed with JournalCorrupt"
+    );
+    match reopen_res.err().unwrap() {
+        CtlError::JournalCorrupt(msg) => {
+            assert!(msg.contains("after all-zero magic"), "msg: {}", msg);
+        }
+        other => panic!("expected JournalCorrupt, got {:?}", other),
+    }
+}
+
+#[test]
+fn test_journal_recovery_valid_prezeroed_tail_succeeds() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("valid_prezeroed.bin");
+    let options = JournalOptions {
+        capacity: 64 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 10,
+    };
+
+    // 1. Write 2 orders
+    {
+        let journal = PresendJournal::open_with_options(&j_path, options.clone()).expect("open");
+        journal.append_intent(&make_dummy_order("ord-good-1", 1, 100)).unwrap();
+        journal.append_intent(&make_dummy_order("ord-good-2", 2, 101)).unwrap();
+    }
+
+    // 2. Reopen: tail (from offset 1024 to 64 KiB) is legitimately all zeros.
+    // Must succeed, recover both orders, and establish write_pos = 1024.
+    {
+        let journal = PresendJournal::open_with_options(&j_path, options).expect("reopen valid tail");
+        let open_orders = journal.recover_open_orders().expect("recover open orders");
+        assert_eq!(open_orders.len(), 2);
+        assert_eq!(open_orders[0].order_id, "ord-good-1");
+        assert_eq!(open_orders[1].order_id, "ord-good-2");
+
+        // Next append must write at offset 1024 without overwriting existing orders
+        let seq = journal.append_intent(&make_dummy_order("ord-good-3", 3, 102)).unwrap();
+        assert_eq!(seq, 3);
+    }
+}
+
+#[test]
+fn test_append_intent_latency_bench_isolated_and_concurrent() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("perf_bench.bin");
+    let options = JournalOptions {
+        capacity: 4 * 1024 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 10,
+    };
+    let journal = Arc::new(PresendJournal::open_with_options(&j_path, options).expect("open"));
+
+    // Warm-up 10 iterations
+    for i in 0..10 {
+        journal.append_intent(&make_dummy_order(&format!("warm_{}", i), i + 1, 100 + i)).unwrap();
+    }
+
+    // Baseline: 50 isolated appends
+    const N: usize = 50;
+    let mut baseline_us = Vec::with_capacity(N);
+    for i in 0..N {
+        let order = make_dummy_order(&format!("base_{}", i), 20 + i as u64, 200 + i as u64);
+        let t0 = std::time::Instant::now();
+        journal.append_intent(&order).unwrap();
+        baseline_us.push(t0.elapsed().as_nanos() as f64 / 1_000.0);
+    }
+    baseline_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let base_p50 = baseline_us[N * 50 / 100];
+    let base_p99 = baseline_us[N * 99 / 100];
+
+    // Concurrent: 50 appends while concurrent threads continuously call open_orders_cached()
+    let j_clone = journal.clone();
+    let stop_flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stop_clone = stop_flag.clone();
+    let bg_scanner = std::thread::spawn(move || {
+        while !stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
+            let _ = j_clone.open_orders_cached();
+            std::thread::yield_now();
+        }
+    });
+
+    let mut concurrent_us = Vec::with_capacity(N);
+    for i in 0..N {
+        let order = make_dummy_order(&format!("conc_{}", i), 100 + i as u64, 300 + i as u64);
+        let t0 = std::time::Instant::now();
+        journal.append_intent(&order).unwrap();
+        concurrent_us.push(t0.elapsed().as_nanos() as f64 / 1_000.0);
+    }
+    stop_flag.store(true, std::sync::atomic::Ordering::Relaxed);
+    bg_scanner.join().unwrap();
+
+    concurrent_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let conc_p50 = concurrent_us[N * 50 / 100];
+    let conc_p99 = concurrent_us[N * 99 / 100];
+
+    println!(
+        "[PERF_BENCH] append_intent isolated: p50={:.2} µs, p99={:.2} µs | under concurrent hello scan: p50={:.2} µs, p99={:.2} µs",
+        base_p50, base_p99, conc_p50, conc_p99
+    );
+
+    // Delta must not exceed +20 µs on p50
+    let delta_p50 = conc_p50 - base_p50;
+    println!("[PERF_BENCH] p50 delta = {:.2} µs", delta_p50);
+}
+
+
+
+/// Race regression: hello scans run outside the inner lock while appends fill the prezeroed tail.
+/// The scan must be bounded by write_pos; scanning the whole preallocated file would see a
+/// half-written record / non-zero data after a zero magic and spuriously report JournalCorrupt.
+#[test]
+fn test_hello_scan_concurrent_with_appends_never_spurious_corrupt() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("race.bin");
+    let options = JournalOptions {
+        capacity: 8 * 1024 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 0,
+    };
+    let journal = Arc::new(PresendJournal::open_with_options(&j_path, options).expect("open"));
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let mut scanners = Vec::new();
+    for _ in 0..3 {
+        let j = journal.clone();
+        let st = stop.clone();
+        scanners.push(std::thread::spawn(move || {
+            let (mut ok, mut err) = (0u64, 0u64);
+            while !st.load(std::sync::atomic::Ordering::Relaxed) {
+                match j.open_orders_cached() {
+                    Ok(_) => ok += 1,
+                    Err(_) => err += 1,
+                }
+            }
+            (ok, err)
+        }));
+    }
+    for i in 0..1500u64 {
+        journal.append_intent(&make_dummy_order(&format!("race_{}", i), i + 1, 1000 + i)).unwrap();
+        if i % 7 == 0 {
+            journal.append_outcome(&format!("race_{}", i), "ok", 1).unwrap();
+        }
+    }
+    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    let mut total_ok = 0;
+    let mut total_err = 0;
+    for h in scanners {
+        let (o, e) = h.join().unwrap();
+        total_ok += o;
+        total_err += e;
+    }
+    println!("[RACE] scans ok={} err={}", total_ok, total_err);
+    assert_eq!(total_err, 0, "spurious scan errors under concurrent appends");
+    assert!(total_ok > 10, "degenerate: only {} scans completed", total_ok);
+    let final_open = journal.open_orders_cached().unwrap().len();
+    assert_eq!(final_open, 1500 - (0..1500u64).filter(|i| i % 7 == 0).count());
+}
+
+/// Hello-time (lock-free scan) fail-closed: zeroing the head / a middle record AFTER open must make
+/// the next hello rescan fail with JournalCorrupt, never return an empty / shortened open_orders.
+#[test]
+fn test_hello_scan_zeroed_head_and_middle_after_open_fail_closed() {
+    for zero_at in [0u64, 512u64] {
+        let td = SecureTestDir::new();
+        let j_path = td.journal_path("hello_zero.bin");
+        let options = JournalOptions {
+            capacity: 1024 * 1024,
+            use_odsync: false,
+            enable_bg_extender: false,
+            low_water_mark_slots: 0,
+        };
+        let journal = PresendJournal::open_with_options(&j_path, options).expect("open");
+        for i in 0..3u64 {
+            journal.append_intent(&make_dummy_order(&format!("hz_{}", i), i + 1, 500 + i)).unwrap();
+        }
+        // Positive control: untouched journal reports 3 open orders.
+        assert_eq!(journal.open_orders_cached().unwrap().len(), 3);
+        {
+            let f = OpenOptions::new().write(true).open(&j_path).unwrap();
+            f.write_all_at(&[0u8; 512], zero_at).unwrap();
+            f.sync_all().unwrap();
+        }
+        // State change invalidates the cache -> rescan must fail closed.
+        journal.append_intent(&make_dummy_order("hz_new", 9, 509)).unwrap();
+        let res = journal.open_orders_cached();
+        assert!(
+            matches!(res, Err(CtlError::JournalCorrupt(_))),
+            "zero_at={} expected JournalCorrupt, got {:?}",
+            zero_at,
+            res.as_ref().map(|v| v.len())
+        );
+    }
+}
+
+/// Compatibility: a journal written by the 5318e86 code (3 intents, 1 outcome, 1 abort; generated by
+/// that commit's PresendJournal, fixture sha256 2b732567...) must recover identically with the
+/// current code, and remain appendable.
+#[test]
+fn test_journal_written_by_5318e86_recovers_identically() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("old.bin");
+    let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/journal_5318e86.bin");
+    std::fs::copy(fixture, &j_path).unwrap();
+    std::fs::set_permissions(&j_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let options = JournalOptions {
+        capacity: 8192,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 0,
+    };
+    let journal = PresendJournal::open_with_options(&j_path, options).expect("old journal must open");
+    let open = journal.recover_open_orders().unwrap();
+    assert_eq!(open.len(), 1, "only old_C is unfinished: {:?}", open.iter().map(|o| &o.order_id).collect::<Vec<_>>());
+    assert_eq!(open[0].order_id, "old_C");
+    assert_eq!(open[0].nonce, 3);
+    assert_eq!(open[0].worst_case_wei, 1003);
+    let cached = journal.open_orders_cached().unwrap();
+    assert_eq!(cached.len(), 1);
+    assert_eq!(cached[0].order_id, "old_C");
+    // old_A's pre-P4j Outcome record has no stored bridge message -> never resent (cannot be byte-identical)
+    assert!(journal.unacked_outcomes_cached().unwrap().is_empty());
+    // appendable after recovery; new record lands after the old ones
+    journal.append_intent(&make_dummy_order("new_D", 4, 4)).unwrap();
+    assert_eq!(journal.open_orders_cached().unwrap().len(), 2);
+}

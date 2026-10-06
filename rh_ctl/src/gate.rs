@@ -370,6 +370,23 @@ impl Gate {
         }
     }
 
+    /// P4j item 5: (open_orders, unacked_outcome_lines) for `hello`; same fail-closed contract as
+    /// `open_orders_for_hello` (a journal rescan failure halts and refuses the handshake).
+    /// With reconciled open orders set, the unacked outcomes still come from the journal.
+    pub fn hello_state_for_hello(&self) -> Result<(Vec<OrderSent>, Vec<String>), CtlError> {
+        let reconciled = self.reconciled_open_orders.lock().unwrap().clone();
+        match self.journal.hello_state_cached() {
+            Ok(scan) => {
+                let unacked = scan.unacked_outcomes.into_iter().map(|(_, m)| m).collect();
+                Ok((reconciled.unwrap_or(scan.open_orders), unacked))
+            }
+            Err(e) => {
+                self.halt(&format!("JOURNAL_RECOVERY_FAILED: {}", e));
+                Err(e)
+            }
+        }
+    }
+
     /// Test-only access to the gate's journal (fault injection / on-disk inspection).
     #[cfg(any(test, feature = "test-helpers"))]
     pub fn journal_for_test(&self) -> &Arc<PresendJournal> {
@@ -977,9 +994,18 @@ impl Gate {
             }
 
             // Presend journal durable outcome
+            // The exact line the bridge will receive is journaled with the outcome (item 5).
+            let outcome_line = match serde_json::to_string(&OutboundMessage::OrderOutcome(settlement.outcome.clone())) {
+                Ok(l) => l,
+                Err(e) => {
+                    let e = CtlError::from(e);
+                    self.halt(&format!("JOURNAL_OUTCOME_FAILED: {}", e));
+                    return Err(e);
+                }
+            };
             if let Err(e) = self
                 .journal
-                .append_outcome(order_id, result.as_str(), gas_spent_wei)
+                .append_outcome_with_msg(order_id, result.as_str(), gas_spent_wei, &outcome_line)
             {
                 self.halt(&format!("JOURNAL_WRITE_FAILED: {}", e));
                 return Err(e);
@@ -1024,10 +1050,19 @@ impl Gate {
             // m2: durable outcome FIRST, then release the in-flight slot (same order as
             // report_outcome). If the journal write fails the slot stays held and the gate halts:
             // an order whose outcome is not durable must never be followed by another send.
-            if let Err(e) = self.journal.append_outcome(
+            let outcome_line = match serde_json::to_string(&OutboundMessage::OrderOutcome(settlement.outcome.clone())) {
+                Ok(l) => l,
+                Err(e) => {
+                    let e = CtlError::from(e);
+                    self.halt(&format!("JOURNAL_OUTCOME_FAILED: {}", e));
+                    return Err(e);
+                }
+            };
+            if let Err(e) = self.journal.append_outcome_with_msg(
                 &settlement.order_id,
                 OutcomeResult::ExpiredUnknown.as_str(),
                 settlement.gas_spent_wei,
+                &outcome_line,
             ) {
                 self.halt(&format!("JOURNAL_WRITE_FAILED: {}", e));
                 return Err(e);
@@ -1231,7 +1266,14 @@ impl Gate {
             }
         }
 
+        // Durable ACK record (item 5): only a governor_ok ack counts as delivered. Idempotent:
+        // duplicate / unknown acks append nothing. A write failure only means a harmless resend later.
         let ts_ms = self.clock.wall_now_ms();
+        if ack.governor_ok {
+            if let Err(e) = self.journal.append_outcome_ack(&ack.order_id) {
+                self.events.log(ts_ms, "outcome_ack_journal_failed", &format!("{}: {}", ack.order_id, e));
+            }
+        }
         self.events.log(ts_ms, "outcome_ack", &ack.order_id);
     }
 
