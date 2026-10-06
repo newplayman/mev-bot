@@ -476,6 +476,21 @@ def load_txmeta(path: Optional[Path]) -> Dict[str, Dict[str, Any]]:
     return res
 
 
+ZERO_ADDR = "0x" + "0" * 40
+
+
+def hooked_pools_of(meta: Dict[str, Dict[str, Any]]) -> set:
+    """Pools whose metadata `hooks` is a non-zero address (V4 hooked pools)."""
+    return {p for p, m in meta.items() if str(m.get("hooks") or ZERO_ADDR).lower() not in ("", ZERO_ADDR, "0x")}
+
+
+def hooked_incumbent_stats(incumbents: List["IncumbentTx"], hooked: set) -> Dict[str, Any]:
+    hit = [i for i in incumbents if any(p in hooked for p in i.pools)]
+    usd = [i.gross_profit_usd for i in hit if i.gross_profit_usd is not None]
+    return {"hooked_pools_known": len(hooked), "incumbent_txs": len(hit), "gross_usd_sum": sum(usd),
+            "gross_usd_null_count": len(hit) - len(usd), "incumbent_txs_total": len(incumbents)}
+
+
 def coverage_summary(stats: Dict[str, int], min_cov: float) -> Dict[str, Any]:
     total = stats.get("legs_total", 0)
     dec = stats.get("decoded", 0)
@@ -525,6 +540,7 @@ def main(argv=None):
     matched, summary = match_incumbents(episodes, incumbents, load_txmeta(args.txmeta), window_end)
     summary.update(coverage_summary(stats, args.min_coverage))
     summary["window_end_block_used"] = window_end
+    summary["hooked"] = hooked_incumbent_stats(incumbents, hooked_pools_of(universe))
     if isinstance(ep_data, dict) and ("SHARDS_NOT_GIVEN" in (ep_data.get("flags") or []) or ep_data.get("touch_filter") is False):
         summary["flags"] = list(summary.get("flags") or []) + ["EPISODES_UNFILTERED"]
     args.out.parent.mkdir(parents=True, exist_ok=True)

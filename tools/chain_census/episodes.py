@@ -89,21 +89,30 @@ def _hexint(v: Any) -> Optional[int]:
 
 
 def build_topic_index(shards_dir: Path) -> Tuple[Dict[Tuple[int, int], str], List[Tuple[int, int]]]:
-    """(block, logIndex) -> topic0 from collected shards, plus the covered block ranges (from shard file names)."""
+    idx, _txs, ranges = build_log_index(shards_dir)
+    return idx, ranges
+
+
+def build_log_index(shards_dir: Path):
+    """(block, logIndex) -> topic0, (block, logIndex) -> transactionHash, and the covered block ranges
+    (from shard file names)."""
     import re
     from tools.chain_census.universe import iter_logs_from_shards
     idx: Dict[Tuple[int, int], str] = {}
+    txs: Dict[Tuple[int, int], str] = {}
     for log in iter_logs_from_shards(shards_dir):
         b, li = _hexint(log.get("blockNumber")), _hexint(log.get("logIndex"))
         t = log.get("topics") or []
         if b is not None and li is not None and t:
             idx[(b, li)] = t[0].lower()
+            if log.get("transactionHash"):
+                txs[(b, li)] = str(log["transactionHash"]).lower()
     ranges = []
     for f in Path(shards_dir).glob("logs_*_*.jsonl*"):
         m = re.match(r"logs_(\d+)_(\d+)\.jsonl", f.name)
         if m:
             ranges.append((int(m.group(1)), int(m.group(2))))
-    return idx, sorted(ranges)
+    return idx, txs, sorted(ranges)
 
 
 def coverage_gaps(ranges: List[Tuple[int, int]], lo: Optional[int], hi: Optional[int]) -> List[Tuple[int, int]]:
@@ -184,9 +193,207 @@ def record_signal_coverage(cov: Dict[str, Any], sig: Dict[str, Any], cls: str) -
             r["unpriced_by_cause"][k] = r["unpriced_by_cause"].get(k, 0) + 1
 
 
+def _new_cov(topic_lookup) -> Dict[str, Any]:
+    return {"lines": 0, "applied_lines": 0, "skip_reasons": Counter(), "estimate_not_ok_reasons": Counter(),
+            "signals": 0, "from_block": None, "to_block": None, "first_recv_ns": None, "last_recv_ns": None,
+            "any_pool_field": False, "window_attribution": Counter(), "gate_signals": {},
+            "unknown_pool_pools": Counter(), "unknown_pool_no_pool_field": 0,
+            "schema_missing_block": 0, "join_misses": 0, "touch_filter_active": topic_lookup is not None,
+            "ignored_non_touch_lines": 0, "intra_block": [],
+            "hook_signals": 0, "hook_pools": set(), "hook_pairs": set()}
+
+
+def _note_hook(cov: Dict[str, Any], sig: Dict[str, Any]) -> None:
+    wb = sig.get("would_block") or []
+    if sig.get("hook_unmodeled") or "V4_HOOKS_NONZERO" in wb:
+        cov["hook_signals"] += 1
+        c, e = (sig.get("pool_cheap") or "").lower(), (sig.get("pool_expensive") or "").lower()
+        if c and e:
+            cov["hook_pools"].update((c, e))
+            cov["hook_pairs"].add((c, e))
+
+
 def build_episodes(records: Iterable[Dict[str, Any]], warn=print,
-                   topic_lookup: Optional[Callable[[int, int], Optional[str]]] = None) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-    """Returns (episodes, coverage).  Records must be in chain order."""
+                   topic_lookup: Optional[Callable[[int, int], Optional[str]]] = None,
+                   tx_lookup: Optional[Callable[[int, int], Optional[str]]] = None) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """HEADLINE semantics: block-END state.  For an episode key K=(pool_cheap, pool_expensive) the state at the end of
+    block b is decided by the LAST applied touching log (Swap/Sync via the topic join; every applied log when no join)
+    in b on either pool of K:
+      - its signals contain a positive estimate for K       -> OPEN at block end (opens / continues the episode),
+      - a usable non-positive estimate, or no signal for K   -> CLOSED at b,
+      - only unusable estimates (capped / ok:false / unparsable) or a later un-joinable log -> state unchanged
+        (uncertain, counted).
+    A key that turned positive inside block b but is not open at block end (and was not open before) is an
+    INTRA-BLOCK opportunity: no episode; recorded in cov["intra_block"] with (logIndex, tx_index) of both ends.
+    Records must be in chain order."""
+    episodes: List[Dict[str, Any]] = []
+    open_eps: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    cov = _new_cov(topic_lookup)
+    cur_block: Optional[int] = None
+    lines: List[Dict[str, Any]] = []
+
+    def txid(b: int, li: Any, rec_tx: Any):
+        if tx_lookup is not None and isinstance(li, int):
+            t = tx_lookup(b, li)
+            if t is not None:
+                return t
+        return rec_tx
+
+    def decide(b: int, key: Tuple[str, str], touching: List[Dict[str, Any]]) -> None:
+        c, e = key
+        cand = [l for l in touching if l["pool"] in (c, e) or key in l["sigs"]]
+        ep = open_eps.get(key)
+        nonmiss = [l for l in cand if not l["miss"]]
+        last = nonmiss[-1] if nonmiss else None
+        later_miss = any(l["miss"] and (last is None or l["order"] > last["order"]) for l in cand)
+
+        def uncertain(reason_list):
+            if ep is not None:
+                ep["uncertain_blocks"] += 1
+                for r in reason_list:
+                    ep["uncertain_reasons"][r] = ep["uncertain_reasons"].get(r, 0) + 1
+
+        if later_miss or last is None:
+            if cand:
+                uncertain(["JOIN_MISS"])
+            return
+        entries = last["sigs"].get(key, [])
+        pos = [x for x in entries if x[0] == "pos"]
+        if pos:
+            best = max(pos, key=lambda x: x[2])
+            if ep is None:
+                ep = {"episode_id": f"{c}|{e}|{b}", "pool_cheap": c, "pool_expensive": e, "open_block": b,
+                      "close_block": None, "status": "OPEN", "duration_blocks": None, "peak_net_usd": None,
+                      "peak_block": None, "peak_signal": None, "positive_blocks": 0,
+                      "open_log_index": last["li"], "open_tx_index": last["tx"], "would_order": False,
+                      "record_all_capped": False, "hook_unmodeled": False, "would_block_union": [],
+                      "uncertain_blocks": 0, "uncertain_reasons": {}, "close_uncertain": False}
+                open_eps[key] = ep
+                episodes.append(ep)
+            ep["positive_blocks"] += 1
+            if ep["peak_net_usd"] is None or best[2] > ep["peak_net_usd"]:
+                sg = best[3]
+                ep["peak_net_usd"], ep["peak_block"] = best[2], b
+                ep["peak_signal"] = {"gate_outcome": sg.get("gate_outcome"), "would_block": effective_would_block(sg),
+                                     "estimate": sg.get("estimate")}
+            ep["would_block_union"] = sorted(set(ep["would_block_union"]).union(
+                *[set(effective_would_block(x[3])) for x in pos]))
+            ep["would_order"] = ep["would_order"] or any(x[3].get("order") is not None for x in pos)
+            ep["record_all_capped"] = ep["record_all_capped"] or any(bool(x[3].get("record_all_capped")) for x in pos)
+            ep["hook_unmodeled"] = ep["hook_unmodeled"] or any(bool(x[3].get("hook_unmodeled")) for x in pos)
+            return
+        if any(x[0] == "nonpos" for x in entries) or not entries:
+            if ep is not None:
+                open_eps.pop(key)
+                ep["close_block"], ep["status"] = b, "CLOSED"
+                ep["duration_blocks"] = b - ep["open_block"]
+                return
+            # not open before: intra-block opportunity if it was positive on some earlier touching log of b
+            firsts = [l for l in cand if any(x[0] == "pos" for x in l["sigs"].get(key, []))]
+            if firsts:
+                f = firsts[0]
+                peak = max(x[2] for l in firsts for x in l["sigs"][key] if x[0] == "pos")
+                tf, tl = txid(b, f["li"], f["tx"]), txid(b, last["li"], last["tx"])
+                cov["intra_block"].append({
+                    "block": b, "pool_cheap": c, "pool_expensive": e, "peak_net_usd": peak,
+                    "open_log_index": f["li"], "open_tx_index": f["tx"], "close_log_index": last["li"],
+                    "close_tx_index": last["tx"],
+                    "log_gap": (last["li"] - f["li"]) if isinstance(last["li"], int) and isinstance(f["li"], int) else None,
+                    "tx_gap": (last["tx"] - f["tx"]) if isinstance(last["tx"], int) and isinstance(f["tx"], int) else None,
+                    "same_tx": (tf == tl) if (tf is not None and tl is not None) else None})
+            return
+        uncertain([r for _, r, _, _ in entries])        # only unusable estimates: state unchanged
+
+    def flush(b: int) -> None:
+        touching = [l for l in lines if l["applied"]]
+        keys = set(open_eps)
+        for l in touching:
+            keys.update(l["sigs"])
+        for key in sorted(keys):
+            decide(b, key, touching)
+
+    for rec in records:
+        cov["lines"] += 1
+        b = rec.get("block")
+        if not isinstance(b, int) or isinstance(b, bool):
+            cov["schema_missing_block"] += 1
+            continue
+        if cur_block is not None and b != cur_block:
+            flush(cur_block)
+            lines = []
+        cur_block = b
+        if cov["from_block"] is None or b < cov["from_block"]:
+            cov["from_block"] = b
+        if cov["to_block"] is None or b > cov["to_block"]:
+            cov["to_block"] = b
+        rn = rec.get("recv_ns")
+        if isinstance(rn, int):
+            cov["first_recv_ns"] = rn if cov["first_recv_ns"] is None else min(cov["first_recv_ns"], rn)
+            cov["last_recv_ns"] = rn if cov["last_recv_ns"] is None else max(cov["last_recv_ns"], rn)
+        if rec.get("skip_reason"):
+            cov["skip_reasons"][rec["skip_reason"]] += 1
+            if rec["skip_reason"] == "unknown_pool":
+                if rec.get("pool"):
+                    cov["unknown_pool_pools"][str(rec["pool"]).lower()] += 1
+                else:
+                    cov["unknown_pool_no_pool_field"] += 1
+        pool = rec["pool"].lower() if rec.get("pool") else None
+        if pool:
+            cov["any_pool_field"] = True
+        sigs: Dict[Tuple[str, str], List[Tuple[str, Optional[str], float, Dict[str, Any]]]] = {}
+        for sig in rec.get("signals") or []:
+            cov["signals"] += 1
+            est = sig.get("estimate")
+            if isinstance(est, dict) and est.get("ok") is False:
+                cov["estimate_not_ok_reasons"][str(est.get("reason"))] += 1
+            cls, reason = classify_signal(sig)
+            record_signal_coverage(cov, sig, cls)
+            _note_hook(cov, sig)
+            ck, ek = (sig.get("pool_cheap") or "").lower(), (sig.get("pool_expensive") or "").lower()
+            if ck and ek:
+                net = signal_net(sig) if cls in ("pos", "nonpos") else None
+                sigs.setdefault((ck, ek), []).append((cls, reason, net, sig))
+        applied = bool(rec.get("applied"))
+        if applied:
+            cov["applied_lines"] += 1
+        touch, miss = True, False
+        if applied and pool and topic_lookup is not None:
+            li = rec.get("logIndex")
+            t0 = topic_lookup(b, li) if isinstance(li, int) else None
+            if t0 is None:
+                cov["join_misses"] += 1
+                miss = True
+            elif t0 not in TOUCH_TOPICS:
+                cov["ignored_non_touch_lines"] += 1
+                touch = False
+        if touch:
+            lines.append({"pool": pool, "applied": applied, "miss": miss, "sigs": sigs, "li": rec.get("logIndex"),
+                          "tx": rec.get("tx_index"), "order": len(lines)})
+    if cur_block is not None:
+        flush(cur_block)
+
+    if not cov["any_pool_field"]:
+        warn("WARNING: decisions carry no `pool` field (not a record-all output): episode close cannot be "
+             "determined; all episodes are marked UNKNOWN_CLOSE")
+        for ep in episodes:
+            ep["status"] = "UNKNOWN_CLOSE"
+    else:
+        for ep in episodes:
+            if ep["status"] == "OPEN":
+                ep["status"] = "RIGHT_CENSORED"
+    for ep in episodes:
+        ep["close_uncertain"] = ep["uncertain_blocks"] > 0
+    for k in ("skip_reasons", "estimate_not_ok_reasons", "window_attribution", "unknown_pool_pools"):
+        cov[k] = dict(cov[k])
+    cov["hook_pools"], cov["hook_pairs"] = len(cov["hook_pools"]), len(cov["hook_pairs"])
+    return episodes, cov
+
+
+def build_episodes_anypos(records: Iterable[Dict[str, Any]], warn=print,
+                          topic_lookup: Optional[Callable[[int, int], Optional[str]]] = None) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """SECONDARY DIAGNOSTIC (`any_positive_in_block`): an episode is open as soon as ANY log of a block has a positive
+    signal, even if a later log of the same block neutralised it.  Overstates capturable opportunities and duration.
+    The headline semantics are in build_episodes (block-end state).  Records must be in chain order."""
     episodes: List[Dict[str, Any]] = []
     open_eps: Dict[Tuple[str, str], Dict[str, Any]] = {}
     cov: Dict[str, Any] = {"lines": 0, "applied_lines": 0, "skip_reasons": Counter(), "estimate_not_ok_reasons": Counter(),
@@ -350,15 +557,19 @@ def load_episodes(decisions: Path, shards_dir: Optional[Path], warn=print):
     Returns (episodes, cov, flags, shard_ranges, gaps)."""
     flags: List[str] = []
     lookup = None
+    tx_lookup = None
     ranges: List[Tuple[int, int]] = []
     if shards_dir:
-        idx, ranges = build_topic_index(Path(shards_dir))
+        idx, txs, ranges = build_log_index(Path(shards_dir))
         lookup = lambda b, li: idx.get((b, li))
+        tx_lookup = lambda b, li: txs.get((b, li))
     else:
         flags.append("SHARDS_NOT_GIVEN")
         warn("WARNING: no --shards-dir: logs cannot be joined to topics; every applied log counts as touching "
              "(liquidity/fee logs may close episodes falsely)")
-    eps, cov = build_episodes(iter_decisions(decisions), warn=warn, topic_lookup=lookup)
+    eps, cov = build_episodes(iter_decisions(decisions), warn=warn, topic_lookup=lookup, tx_lookup=tx_lookup)
+    # SECONDARY diagnostic only: the old "any positive log in the block" reading (overstates capturable opportunities)
+    cov["anypos_episodes"], _ = build_episodes_anypos(iter_decisions(decisions), warn=lambda m: None, topic_lookup=lookup)
     gaps = coverage_gaps(ranges, cov["from_block"], cov["to_block"]) if shards_dir else []
     if gaps:
         flags.append("SHARDS_COVERAGE_GAP")

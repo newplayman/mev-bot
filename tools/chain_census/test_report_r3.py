@@ -3,7 +3,7 @@ import hashlib
 import json
 
 from tools.chain_census import report as R
-from tools.chain_census.episodes import build_episodes, parse_float
+from tools.chain_census.episodes import build_episodes, build_episodes_anypos, parse_float
 
 C = "0x" + "c1" * 20
 E_ = "0x" + "e1" * 20
@@ -53,13 +53,15 @@ def test_episode_lifecycle_close_same_block_and_continue():
     assert (e2["open_block"], e2["close_block"], e2["status"], e2["duration_blocks"]) == (14, None, "RIGHT_CENSORED", None)
 
 
-def test_same_block_positive_signal_prevents_close_and_unapplied_does_not_close():
+def test_block_end_last_touch_decides_unapplied_never_closes():
     recs = [rec(10, C, [sig(net=0.5)]),
             rec(11, E_, applied=False),                 # not applied: no close
-            rec(12, E_, [sig(net=0.7)], li=0),          # applied pool change but positive signal present in block
-            rec(12, C, li=1)]
+            rec(12, E_, [sig(net=0.7)], li=0),          # positive early in block 12 ...
+            rec(12, C, li=1)]                           # ... but the LAST touching log has no signal for K -> closed at 12
     eps, _ = build_episodes(recs)
-    assert len(eps) == 1 and eps[0]["status"] == "RIGHT_CENSORED" and eps[0]["positive_blocks"] == 2
+    assert len(eps) == 1 and (eps[0]["status"], eps[0]["close_block"], eps[0]["positive_blocks"]) == ("CLOSED", 12, 1)
+    anyp, _ = build_episodes_anypos(recs)                 # secondary diagnostic keeps the old any-positive-in-block reading
+    assert len(anyp) == 1 and anyp[0]["status"] == "RIGHT_CENSORED" and anyp[0]["positive_blocks"] == 2
 
 
 def test_close_when_pool_change_precedes_positive_signal_in_later_line_of_same_block_is_not_close():
@@ -857,10 +859,13 @@ def test_gate_pools_verdict_keys_lowercased(tmp_path):
     assert R.load_pool_verdicts(tmp_path / "nope.gz") is None
 
 
-def test_open_tx_index_is_first_positive_log_of_the_open_block():
+def test_open_tx_index_is_the_block_end_deciding_log():
     recs = [rec(10, C, [pos(net=1.0)], li=0, tx_index=3), rec(10, E_, [pos(net=9.0)], li=1, tx_index=9)]
     eps, _ = build_episodes(recs)
-    assert len(eps) == 1 and eps[0]["open_tx_index"] == 3 and eps[0]["peak_net_usd"] == 9.0
+    assert len(eps) == 1 and eps[0]["open_tx_index"] == 9 and eps[0]["open_log_index"] == 1 and eps[0]["peak_net_usd"] == 9.0
+    # the any-positive diagnostic keeps the FIRST positive log (old semantics)
+    anyp, _ = build_episodes_anypos(recs)
+    assert anyp[0]["open_tx_index"] == 3
 
 
 def test_attribution_low_coverage_flag_propagates_to_report(tmp_path):

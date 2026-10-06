@@ -27,7 +27,7 @@ if str(ROOT) not in sys.path:
 
 from tools.chain_census.episodes import (  # noqa: E402
     LIVE_PATH_WINDOW_MISSING, WINDOW_CAUSES, build_episodes, build_topic_index, coverage_gaps, iter_decisions,
-    load_episodes, parse_float)
+    build_episodes_anypos, load_episodes, parse_float)
 
 DEGENERATE_N = 20
 SECONDS_PER_BLOCK_ESTIMATE = 0.1
@@ -434,6 +434,7 @@ def attribution_section(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]
         "flags": list((attr.get("summary") or {}).get("flags") or []) + (["EPISODE_ID_MISMATCH"] if id_mismatch else []),
         "episode_id_mismatch": id_mismatch,
         "coverage": (attr.get("summary") or {}).get("coverage"),
+        "hooked": (attr.get("summary") or {}).get("hooked"),
         "same_block_later_tx_episodes": sum(1 for t in (by_id[e["episode_id"]] for e in eps if e.get("episode_id") in by_id)
                                             if (t.get("same_block_later_tx") or 0) > 0),
         "direction_unverified_matches": sum(1 for t in taken if t.get("direction_verified") is False),
@@ -445,6 +446,129 @@ def attribution_section(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]
         f"对手毛利 USD 合计 {profit_usd:.6g}（另 {null_usd} 笔因缺 decimals/价格为 null）。"
     )
     return out
+
+
+
+def _uf_groups(n: int, edges) -> List[List[int]]:
+    parent = list(range(n))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    for a, b in edges:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+    groups: Dict[int, List[int]] = defaultdict(list)
+    for i in range(n):
+        groups[find(i)].append(i)
+    return list(groups.values())
+
+
+def build_clusters(eps: List[Dict[str, Any]], window_end: Optional[int]) -> List[Dict[str, Any]]:
+    """Union-find over episodes that share a pool AND whose [open_block, close_block) intervals overlap
+    (still-open episodes extend to window_end+1).  A dislocated pool is priced ONCE: cluster value = MAX peak over its
+    episodes (never the sum)."""
+    def iv(e):
+        end = e["close_block"] if e.get("close_block") is not None else ((window_end + 1) if window_end is not None else e["open_block"] + 1)
+        return e["open_block"], end
+    edges = []
+    for i in range(len(eps)):
+        ai, bi = iv(eps[i])
+        for j in range(i + 1, len(eps)):
+            if {eps[i]["pool_cheap"], eps[i]["pool_expensive"]} & {eps[j]["pool_cheap"], eps[j]["pool_expensive"]}:
+                aj, bj = iv(eps[j])
+                if ai < bj and aj < bi:
+                    edges.append((i, j))
+    out = []
+    for g in _uf_groups(len(eps), edges):
+        es = [eps[i] for i in g]
+        closed = all(e.get("close_block") is not None for e in es)
+        o = min(e["open_block"] for e in es)
+        c = max(e["close_block"] for e in es) if closed else None
+        out.append({"n_pairs": len(es), "value_usd": max((e.get("peak_net_usd") or 0.0) for e in es),
+                    "sum_of_pairs_usd": sum((e.get("peak_net_usd") or 0.0) for e in es),
+                    "open_block": o, "close_block": c, "duration_blocks": (c - o) if closed else None,
+                    "status": "CLOSED" if closed else "RIGHT_CENSORED",
+                    "episode_ids": [e["episode_id"] for e in es],
+                    "would_order_any": any(e.get("would_order") for e in es),
+                    "would_order_all": all(e.get("would_order") for e in es),
+                    "_eps": es})
+    return out
+
+
+def cluster_section(clusters: List[Dict[str, Any]], pair_eps: List[Dict[str, Any]]) -> Dict[str, Any]:
+    n = len(clusters)
+    closed = [c["duration_blocks"] for c in clusters if c["status"] == "CLOSED"]
+    vals = [c["value_usd"] for c in clusters]
+    gates: Dict[str, Dict[str, Any]] = {}
+    for c in clusters:
+        sets = [set((e.get("peak_signal") or {}).get("would_block") or []) for e in c["_eps"]]
+        for g in set().union(*sets) if sets else set():
+            r = gates.setdefault(g, {"all_blocked_clusters": 0, "all_blocked_value_usd": 0.0,
+                                     "any_blocked_clusters": 0, "any_blocked_value_usd": 0.0})
+            r["any_blocked_clusters"] += 1
+            r["any_blocked_value_usd"] += c["value_usd"]
+            if all(g in x for x in sets):
+                r["all_blocked_clusters"] += 1
+                r["all_blocked_value_usd"] += c["value_usd"]
+    deg = is_degenerate(len(closed))
+    le1 = (sum(1 for d in closed if d <= 1) / len(closed)) if closed else None
+    pair_sum = sum((e.get("peak_net_usd") or 0.0) for e in pair_eps)
+    out = {
+        "n_clusters": n, "degenerate": deg, "n_closed": len(closed),
+        "value_p50": compute_linear_percentile(vals, 50), "value_p90": compute_linear_percentile(vals, 90),
+        "value_sum": sum(vals),
+        "duration_p50": compute_linear_percentile(closed, 50), "duration_p90": compute_linear_percentile(closed, 90),
+        "closed_le1_block_ratio": le1,
+        "right_censored_share": (sum(1 for c in clusters if c["status"] == "RIGHT_CENSORED") / n) if n else None,
+        "pre_dedup_pair_level": {"episodes": len(pair_eps), "peak_sum_usd": pair_sum,
+                                 "note": "pair-level, non-independent: one dislocated pool counted once per counterpart"},
+        "post_dedup_cluster_level": {"clusters": n, "value_sum_usd": sum(vals),
+                                     "note": "cluster value = max over counterparts (liquidity-split allocation NOT implemented)"},
+        "would_order_any": sum(1 for c in clusters if c["would_order_any"]),
+        "would_order_all": sum(1 for c in clusters if c["would_order_all"]),
+        "would_order_value_any_usd": sum(c["value_usd"] for c in clusters if c["would_order_any"]),
+        "funnel": {g: gates[g] for g in sorted(gates)},
+        "top_pairs_share_note": "per-pair top-10 share is a pair-level figure",
+    }
+    tag = "DEGENERATE(n_closed<20) " if deg else ""
+    le1_s = f"{le1:.1%}" if le1 is not None else "n/a"
+    out["conclusion"] = (f"{tag}共 {n} 个机会簇（块末仍开；pair 级 {len(pair_eps)} 个，峰值之和 {pair_sum:.6g} USD 非独立）；"
+                         f"簇价值 p50={_f(out['value_p50'])} p90={_f(out['value_p90'])} 合计 {out['value_sum']:.6g} USD（取簇内最大，未外推）；"
+                         f"持续块数 p50={_f(out['duration_p50'])} p90={_f(out['duration_p90'])}，<=1 块关闭占比 {le1_s}（已关闭 {len(closed)} 个）。")
+    return out
+
+
+def intra_block_section(records: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """块内抹平: positive inside a block but NOT open at block end.  Excluded from capturable value.
+    Pre-dedup = pair records; post-dedup = clusters of records sharing a pool within the same block (value = max)."""
+    n = len(records)
+    edges = []
+    for i in range(n):
+        for j in range(i + 1, n):
+            if records[i]["block"] == records[j]["block"] and \
+                    {records[i]["pool_cheap"], records[i]["pool_expensive"]} & {records[j]["pool_cheap"], records[j]["pool_expensive"]}:
+                edges.append((i, j))
+    groups = _uf_groups(n, edges)
+    same = sum(1 for r in records if r["same_tx"] is True)
+    later = sum(1 for r in records if r["same_tx"] is False)
+    unk = sum(1 for r in records if r["same_tx"] is None)
+    gaps_l = [r["log_gap"] for r in records if r["log_gap"] is not None]
+    gaps_t = [r["tx_gap"] for r in records if r["tx_gap"] is not None]
+    cl_vals = [max(records[i]["peak_net_usd"] for i in g) for g in groups]
+    cl_same = sum(1 for g in groups if all(records[i]["same_tx"] is True for i in g))
+    return {
+        "pre_dedup": {"count": n, "peak_sum_usd": sum(r["peak_net_usd"] for r in records)},
+        "post_dedup": {"clusters": len(groups), "value_sum_usd": sum(cl_vals),
+                       "clusters_all_same_tx": cl_same,
+                       "note": "one (pool, block) cluster counted once, value = max counterpart"},
+        "closed_by_same_tx": same, "closed_by_later_tx": later, "tx_unknown": unk,
+        "log_gap_p50": compute_linear_percentile(gaps_l, 50), "tx_gap_p50": compute_linear_percentile(gaps_t, 50),
+        "excluded_from_capturable_value": True,
+    }
 
 
 CAVEATS = [
@@ -475,6 +599,7 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
     annotate_episodes(eps, whitelist)
     annotate_volume(eps, watchlist, live_min_pool_usd_volume)
     annotate_tick_spans(eps, gate, venues)
+    anypos_eps = cov.pop("anypos_episodes", [])
     reasons = {id(e): gate_exclusion_reason(e, gate, pool_verdicts) for e in eps}
     gate_pass = [e for e in eps if reasons[id(e)] is None]
     excluded = [e for e in eps if reasons[id(e)] is not None]
@@ -484,6 +609,14 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
     verified_eps = [e for e in gate_pass if not e["tick_flag"]]
     hook_excl = [e for e in verified_eps if e.get("hook_unmodeled")]
     included = [e for e in verified_eps if not e.get("hook_unmodeled")]
+    window_end = cov["to_block"]
+    clusters = build_clusters(included, window_end)
+    cluster_sec = cluster_section(clusters, included)
+    intra_ok = [r for r in cov["intra_block"]
+                if gate_exclusion_reason({"pool_cheap": r["pool_cheap"], "pool_expensive": r["pool_expensive"]}, gate, pool_verdicts) is None]
+    intra_sec = intra_block_section(intra_ok)
+    intra_sec["total_before_gate"] = len(cov["intra_block"])
+    anypos_ok = [e for e in anypos_eps if gate_exclusion_reason(e, gate, pool_verdicts) is None]
     attr_sec = attribution_section(included, attr)
     if attr_sec.get("episode_id_mismatch"):
         flags.append("EPISODE_ID_MISMATCH")
@@ -509,6 +642,13 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         "schema_missing_block_lines": cov["schema_missing_block"],
         "hook_unmodeled_excluded": episode_metrics(hook_excl),
         "episodes_excluded_by_reason": excluded_by_reason,
+        "clusters": {k: v for k, v in cluster_sec.items()},
+        "intra_block_only": intra_sec,
+        "any_positive_in_block": {"label": "SECONDARY DIAGNOSTIC: 块内任一日志为正即算开启（高估可捕获机会与持续时间）",
+                                  "metrics": episode_metrics(anypos_ok)},
+        "hook_stats": {"signals_with_hook_unmodeled_or_V4_HOOKS_NONZERO": cov["hook_signals"],
+                       "distinct_hooked_pools": cov["hook_pools"], "distinct_hooked_pairs": cov["hook_pairs"],
+                       "incumbent_hooked": (attr_sec.get("hooked") if attr_sec.get("available") else None)},
         "caveats": CAVEATS,
         "volume_filter": {
             "watchlist_given": watchlist is not None, "threshold_usd": live_min_pool_usd_volume,
@@ -558,7 +698,19 @@ def render_md(r: Dict[str, Any]) -> str:
          f"- 池成交量过滤来源: {('watchlist usd_volume，阈值 %s USD，快照 %s' % (r['volume_filter']['threshold_usd'], r['volume_filter']['liquidity_snapshot'])) if r['volume_filter']['watchlist_given'] else '未提供 watchlist'}；"
          f"低成交量 episode {r['volume_filter']['episodes_low_pool_volume']}，其中 usd_volume 缺失 {r['volume_filter']['episodes_usd_volume_missing']}（缺失按低于阈值处理）",
          f"- 输入 sha256: {json.dumps(r.get('inputs_sha256', {}), ensure_ascii=False)}",
-         "", "## 总判（已通过闸门的 episode）", o["conclusion"],
+         "", "## 头条：机会簇（块末仍开、同池重叠合并、取簇内最大）", r["clusters"]["conclusion"],
+         f"- 并列对照：pair 级（去重前，非独立）{r['clusters']['pre_dedup_pair_level']['episodes']} 个 / 峰值之和 {r['clusters']['pre_dedup_pair_level']['peak_sum_usd']:.6g} USD；"
+         f"簇级（去重后）{r['clusters']['post_dedup_cluster_level']['clusters']} 个 / {r['clusters']['post_dedup_cluster_level']['value_sum_usd']:.6g} USD",
+         f"- 现网会下单的簇: any={r['clusters']['would_order_any']} all={r['clusters']['would_order_all']}（any 口径合计 {r['clusters']['would_order_value_any_usd']:.6g} USD）",
+         *[f"- 簇级漏斗 {g}: 全部被挡 {v['all_blocked_clusters']} 个 ({v['all_blocked_value_usd']:.6g} USD)；任一被挡 {v['any_blocked_clusters']} 个 ({v['any_blocked_value_usd']:.6g} USD)"
+           for g, v in r["clusters"]["funnel"].items()],
+         f"- 块内抹平（不计入可捕获价值）：去重前 {r['intra_block_only']['pre_dedup']['count']} 个 / {r['intra_block_only']['pre_dedup']['peak_sum_usd']:.6g} USD；"
+         f"去重后 {r['intra_block_only']['post_dedup']['clusters']} 簇 / {r['intra_block_only']['post_dedup']['value_sum_usd']:.6g} USD；"
+         f"同 tx 抹平 {r['intra_block_only']['closed_by_same_tx']}，后续 tx 抹平 {r['intra_block_only']['closed_by_later_tx']}，tx 未知 {r['intra_block_only']['tx_unknown']}；"
+         f"log 间隔 p50={_f(r['intra_block_only']['log_gap_p50'])}，tx 间隔 p50={_f(r['intra_block_only']['tx_gap_p50'])}",
+         f"- hook 信号统计: {r['hook_stats']}",
+         "", "## pair 级（非独立，次要）", o["conclusion"],
+         f"- [次要诊断 any_positive_in_block] {r['any_positive_in_block']['metrics']['conclusion']}",
          f"- 因池未通过 gate 逐池验证排除: {r['episodes_excluded_state_unverified']} / {r['episodes_total']}，按原因 {r['episodes_excluded_by_reason']}；"
          f"hook_unmodeled 剔除单列: {r['hook_unmodeled_excluded']['n_episodes']} 个",
          *(["- **警告：未提供 --shards-dir，日志无法联结 topic，Mint/Burn/Fee 等日志可能把 episode 假关闭；"
