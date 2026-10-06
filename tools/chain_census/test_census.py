@@ -584,6 +584,26 @@ def test_v3_window_empty_ticks_causes_wrong_quote():
     assert res_auth.amount_out != res_mutant.amount_out
     assert res_mutant.amount_out > res_auth.amount_out
 
+    # Also assert CensusReplayer uses authentic window and strictly rejects empty tick mutant
+    from tools.chain_census.replay import CensusReplayer
+    from tools.chain_census.state_rebuild import GenesisPoolRebuilder
+    p_addr = make_keccak_addr("p_v3_win")
+    p_meta = {"pool": p_addr, "venue": "v3", "token0": "0xt0", "token1": "0xt1", "fee": 500, "tick_spacing": 10}
+    rebuilder = GenesisPoolRebuilder({p_addr: p_meta})
+    st = rebuilder.states[p_addr]
+    st.sqrt_price_x96 = sqrt_p
+    st.tick = tick
+    st.liquidity = liq
+    rebuilder.windows[p_addr] = auth_win
+
+    replayer = CensusReplayer(
+        in_scope_pools={p_addr: p_meta},
+        rebuilder=rebuilder,
+    )
+    res_leg = replayer.quote_leg(p_meta, st, "0xt1", amt_in)
+    assert res_leg.amount_out == res_auth.amount_out
+    assert res_leg.amount_out != res_mutant.amount_out
+
 
 def test_valuation_non_weth_not_eth_price_and_no_default_18():
     """Mutation D-2 killer: non-WETH token uses authentic decimals (not 18) and null if unpriced."""
@@ -1246,6 +1266,7 @@ def test_kill_mutation_attribution_cyclic_rules_and_decimals():
     }
 
     # 1. Kills mutation: Single swap counted as arbitrage
+    meta_single = {pool1: {"token0": tokA, "token1": tokA, "venue": "V2"}}
     single_log = {
         "address": pool1,
         "topics": ["0x" + swap_topic, "0x" + "00"*12 + invoker[2:], "0x" + "00"*12 + pool2[2:]],
@@ -1255,7 +1276,7 @@ def test_kill_mutation_attribution_cyclic_rules_and_decimals():
         "transactionIndex": 0,
         "logIndex": 1,
     }
-    assert len(extract_incumbent_arbitrages([single_log], pool_meta_map=meta_map)) == 0
+    assert len(extract_incumbent_arbitrages([single_log], pool_meta_map=meta_single)) == 0
 
     # 2. Kills mutation: Non-cyclic multi-hop counted (A -> B, but next is C -> D)
     meta_broken = {
