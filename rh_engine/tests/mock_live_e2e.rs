@@ -23,7 +23,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 use tempfile::{tempdir, TempDir};
@@ -416,6 +416,60 @@ impl Client {
     }
 }
 
+// ------------------------------------------------------------------ watchdog
+
+struct WatchdogHandle {
+    name: &'static str,
+    done: Arc<AtomicBool>,
+    child_pid: Arc<AtomicU32>,
+}
+
+impl WatchdogHandle {
+    fn new(name: &'static str) -> Self {
+        Self {
+            name,
+            done: Arc::new(AtomicBool::new(false)),
+            child_pid: Arc::new(AtomicU32::new(0)),
+        }
+    }
+
+    fn register_child_pid(&self, pid: u32) {
+        self.child_pid.store(pid, Ordering::Release);
+    }
+}
+
+fn run_with_watchdog<F>(name: &'static str, deadline: Duration, f: F)
+where
+    F: FnOnce(&WatchdogHandle) + Send + 'static,
+{
+    let wd = Arc::new(WatchdogHandle::new(name));
+    let wd_clone = wd.clone();
+    let thread = std::thread::Builder::new()
+        .name(format!("test-{}", name))
+        .spawn(move || {
+            f(&wd_clone);
+            wd_clone.done.store(true, Ordering::Release);
+        })
+        .expect("spawn test thread");
+
+    let t0 = Instant::now();
+    while !wd.done.load(Ordering::Acquire) {
+        if t0.elapsed() >= deadline {
+            let pid = wd.child_pid.load(Ordering::Acquire);
+            if pid > 0 {
+                eprintln!("[WATCHDOG] Killing child PID {} spawned by test '{}'", pid, name);
+                let _ = Command::new("kill").arg("-9").arg(pid.to_string()).status();
+            }
+            panic!(
+                "WATCHDOG TIMEOUT: test '{}' exceeded internal deadline of {:?}",
+                wd.name, deadline
+            );
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    thread.join().expect("test execution panicked");
+}
+
 // ------------------------------------------------------------------ tests
 
 fn python_available() -> bool {
@@ -426,177 +480,191 @@ fn python_available() -> bool {
 /// -> order_outcome -> outcome_ack (the Python script asserts hello/lease_ack/order_sent/order_outcome and sends outcome_ack).
 #[test]
 fn test_e2e_mock_live_full_chain_python_client() {
-    assert!(python_available(), "python3 is required for the fake Python client");
-    let mut env = Env::new("mock-live", &[]);
-    let inj = env.write_orders(&[pipeline_shaped_order("0x2222222222222222222222222222222222222222")]);
-    env.args.push("--test-inject-orders".into());
-    env.args.push(inj);
-    let h = env.start();
-    env.wait_sock();
+    run_with_watchdog("test_e2e_mock_live_full_chain_python_client", Duration::from_secs(20), |wd| {
+        assert!(python_available(), "python3 is required for the fake Python client");
+        let mut env = Env::new("mock-live", &[]);
+        let inj = env.write_orders(&[pipeline_shaped_order("0x2222222222222222222222222222222222222222")]);
+        env.args.push("--test-inject-orders".into());
+        env.args.push(inj);
+        let h = env.start();
+        env.wait_sock();
 
-    let script = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("rh_submit/tests/fake_ctl_client.py");
-    let out = Command::new("python3")
-        .arg(&script)
-        .arg(&env.sock)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()
-        .expect("run fake python client");
-    let stdout = String::from_utf8_lossy(&out.stdout).to_string();
-    let stderr = String::from_utf8_lossy(&out.stderr).to_string();
-    assert!(out.status.success(), "python client failed: {stdout}\n{stderr}");
-    assert!(stdout.contains("Sent outcome_ack"), "{stdout}");
+        let script = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("rh_submit/tests/fake_ctl_client.py");
+        let child = Command::new("python3")
+            .arg(&script)
+            .arg(&env.sock)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("run fake python client");
+        wd.register_child_pid(child.id());
+        let out = child.wait_with_output().expect("wait fake python client");
+        let stdout = String::from_utf8_lossy(&out.stdout).to_string();
+        let stderr = String::from_utf8_lossy(&out.stderr).to_string();
+        assert!(out.status.success(), "python client failed: {stdout}\n{stderr}");
+        assert!(stdout.contains("Sent outcome_ack"), "{stdout}");
 
-    // let the engine process the outcome_ack, then stop
-    std::thread::sleep(Duration::from_millis(300));
-    let sum = env.finish(h);
+        // let the engine process the outcome_ack, then stop
+        std::thread::sleep(Duration::from_millis(300));
+        let sum = env.finish(h);
 
-    assert_eq!(sum["orders_sent"], 1, "{sum}");
-    assert_eq!(sum["orders_refused"], 0, "{sum}");
-    let rec = &sum["sent_records"][0];
-    let tx_hash = rec["tx_hash"].as_str().unwrap();
-    // the Python client saw the same tx hash in order_sent and order_outcome
-    assert!(stdout.contains(tx_hash), "python stdout lacks tx hash {tx_hash}: {stdout}");
-    // the sequencer's receipt (independent socket-side capture) equals what the sender built
-    let recv = sum["mock_sequencer_received_hex"].as_array().unwrap();
-    assert_eq!(recv.len(), 1, "exactly one request must reach the mock sequencer: {sum}");
-    assert_eq!(recv[0], rec["request_hex"], "sequencer-received bytes != built request");
-    // and those bytes carry the exact signed raw tx whose keccak is the tx hash
-    let raw = hex::decode(rec["raw_tx_hex"].as_str().unwrap()).unwrap();
-    assert_eq!(keccak_hex(&raw), tx_hash);
-    let req_bytes = hex::decode(recv[0].as_str().unwrap()).unwrap();
-    let req_txt = String::from_utf8_lossy(&req_bytes).to_string();
-    assert!(req_txt.contains(&hex::encode(&raw)), "request body does not contain the signed raw tx");
+        assert_eq!(sum["orders_sent"], 1, "{sum}");
+        assert_eq!(sum["orders_refused"], 0, "{sum}");
+        let rec = &sum["sent_records"][0];
+        let tx_hash = rec["tx_hash"].as_str().unwrap();
+        // the Python client saw the same tx hash in order_sent and order_outcome
+        assert!(stdout.contains(tx_hash), "python stdout lacks tx hash {tx_hash}: {stdout}");
+        // the sequencer's receipt (independent socket-side capture) equals what the sender built
+        let recv = sum["mock_sequencer_received_hex"].as_array().unwrap();
+        assert_eq!(recv.len(), 1, "exactly one request must reach the mock sequencer: {sum}");
+        assert_eq!(recv[0], rec["request_hex"], "sequencer-received bytes != built request");
+        // and those bytes carry the exact signed raw tx whose keccak is the tx hash
+        let raw = hex::decode(rec["raw_tx_hex"].as_str().unwrap()).unwrap();
+        assert_eq!(keccak_hex(&raw), tx_hash);
+        let req_bytes = hex::decode(recv[0].as_str().unwrap()).unwrap();
+        let req_txt = String::from_utf8_lossy(&req_bytes).to_string();
+        assert!(req_txt.contains(&hex::encode(&raw)), "request body does not contain the signed raw tx");
 
-    assert_eq!(sum["hot_thread_file_writes"], 0);
-    assert_eq!(sum["hot_thread_rpc"], 0);
-    assert_eq!(sum["segments"]["stamp_reconstruction_residual"]["n"], 1);
-    // placement line values are in the summary
-    let pl = sum["diag_placement"].as_str().unwrap();
-    assert!(pl.contains("diag_dir=") && pl.contains("st_dev=") && pl.contains("rule="), "{pl}");
-    // FUNDS files live under state_dir, never under diag_dir
-    assert!(env.state_dir.join("events.jsonl").exists());
-    assert!(env.state_dir.join("presend_intent.bin").exists());
-    for e in std::fs::read_dir(&env.diag_dir).unwrap().flatten() {
-        let n = e.file_name().to_string_lossy().to_string();
-        assert!(
-            n.starts_with("engine_diag") || n == "metrics.json",
-            "unexpected file under --diag-dir: {n} (FUNDS events must never be written there)"
-        );
-    }
+        assert_eq!(sum["hot_thread_file_writes"], 0);
+        assert_eq!(sum["hot_thread_rpc"], 0);
+        assert_eq!(sum["segments"]["stamp_reconstruction_residual"]["n"], 1);
+        // placement line values are in the summary
+        let pl = sum["diag_placement"].as_str().unwrap();
+        assert!(pl.contains("diag_dir=") && pl.contains("st_dev=") && pl.contains("rule="), "{pl}");
+        // FUNDS files live under state_dir, never under diag_dir
+        assert!(env.state_dir.join("events.jsonl").exists());
+        assert!(env.state_dir.join("presend_intent.bin").exists());
+        for e in std::fs::read_dir(&env.diag_dir).unwrap().flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            assert!(
+                n.starts_with("engine_diag") || n == "metrics.json",
+                "unexpected file under --diag-dir: {n} (FUNDS events must never be written there)"
+            );
+        }
+    });
 }
 
 /// refuse mode: the order reaches the Gate, `refused{refuse_mode}` goes to the client, and the journal never commits.
 #[test]
 fn test_e2e_refuse_mode_never_commits() {
-    let mut env = Env::new("refuse", &[]);
-    let inj = env.write_orders(&[pipeline_shaped_order("0x2222222222222222222222222222222222222222")]);
-    env.args.push("--test-inject-orders".into());
-    env.args.push(inj);
-    let h = env.start();
-    env.wait_sock();
-    let mut c = Client::connect(&env.sock);
-    c.handshake();
-    let refused = c.expect("refused", 15_000);
-    assert_eq!(refused["reason"], "refuse_mode");
-    let sum = env.finish(h);
-    assert_eq!(sum["orders_sent"], 0, "{sum}");
-    assert_eq!(sum["orders_refused_by_mode"], 1, "{sum}");
-    let j = PresendJournal::open(&env.state_dir.join("presend_intent.bin")).unwrap();
-    assert_eq!(j.current_seq(), 0, "refuse mode must never commit to the journal");
-    assert!(j.recover_open_orders().unwrap().is_empty());
+    run_with_watchdog("test_e2e_refuse_mode_never_commits", Duration::from_secs(15), |_wd| {
+        let mut env = Env::new("refuse", &[]);
+        let inj = env.write_orders(&[pipeline_shaped_order("0x2222222222222222222222222222222222222222")]);
+        env.args.push("--test-inject-orders".into());
+        env.args.push(inj);
+        let h = env.start();
+        env.wait_sock();
+        let mut c = Client::connect(&env.sock);
+        c.handshake();
+        let refused = c.expect("refused", 15_000);
+        assert_eq!(refused["reason"], "refuse_mode");
+        let sum = env.finish(h);
+        assert_eq!(sum["orders_sent"], 0, "{sum}");
+        assert_eq!(sum["orders_refused_by_mode"], 1, "{sum}");
+        let j = PresendJournal::open(&env.state_dir.join("presend_intent.bin")).unwrap();
+        assert_eq!(j.current_seq(), 0, "refuse mode must never commit to the journal");
+        assert!(j.recover_open_orders().unwrap().is_empty());
+    });
 }
 
 /// whitelist refusal: an order touching a non-whitelisted pool is refused with the Python signer's reason string
 /// and never reaches the Gate / journal / sequencer.
 #[test]
 fn test_e2e_whitelist_refusal_via_engine() {
-    let mut env = Env::new("mock-live", &[]);
-    let wl = env.tmp.path().join("wl.json");
-    std::fs::write(&wl, r#"["0x1111111111111111111111111111111111111111", "0x3333333333333333333333333333333333333333"]"#).unwrap();
-    env.args.push("--pool-whitelist".into());
-    env.args.push(wl.display().to_string());
-    let inj = env.write_orders(&[pipeline_shaped_order("0x2222222222222222222222222222222222222222")]);
-    env.args.push("--test-inject-orders".into());
-    env.args.push(inj);
-    let h = env.start();
-    env.wait_sock();
-    let mut c = Client::connect(&env.sock);
-    c.handshake();
-    // wait until the engine has processed the injected order
-    std::thread::sleep(Duration::from_millis(1500));
-    let sum = env.finish(h);
-    assert_eq!(sum["orders_processed"], 1, "{sum}");
-    assert_eq!(sum["orders_sent"], 0, "{sum}");
-    assert_eq!(sum["refusal_counts"]["sign_refused"], 1, "{sum}");
-    assert_eq!(sum["mock_sequencer_received_hex"].as_array().map(|a| a.len()).unwrap_or(0), 0);
-    let j = PresendJournal::open(&env.state_dir.join("presend_intent.bin")).unwrap();
-    assert_eq!(j.current_seq(), 0);
+    run_with_watchdog("test_e2e_whitelist_refusal_via_engine", Duration::from_secs(15), |_wd| {
+        let mut env = Env::new("mock-live", &[]);
+        let wl = env.tmp.path().join("wl.json");
+        std::fs::write(&wl, r#"["0x1111111111111111111111111111111111111111", "0x3333333333333333333333333333333333333333"]"#).unwrap();
+        env.args.push("--pool-whitelist".into());
+        env.args.push(wl.display().to_string());
+        let inj = env.write_orders(&[pipeline_shaped_order("0x2222222222222222222222222222222222222222")]);
+        env.args.push("--test-inject-orders".into());
+        env.args.push(inj);
+        let h = env.start();
+        env.wait_sock();
+        let mut c = Client::connect(&env.sock);
+        c.handshake();
+        // wait until the engine has processed the injected order
+        std::thread::sleep(Duration::from_millis(1500));
+        let sum = env.finish(h);
+        assert_eq!(sum["orders_processed"], 1, "{sum}");
+        assert_eq!(sum["orders_sent"], 0, "{sum}");
+        assert_eq!(sum["refusal_counts"]["sign_refused"], 1, "{sum}");
+        assert_eq!(sum["mock_sequencer_received_hex"].as_array().map(|a| a.len()).unwrap_or(0), 0);
+        let j = PresendJournal::open(&env.state_dir.join("presend_intent.bin")).unwrap();
+        assert_eq!(j.current_seq(), 0);
+    });
 }
 
 /// D8 / startup: same-device vs different-device is decided from st_dev and printed; here both dirs live in one
 /// tempdir (same device) so the rate-limited rule must be reported with real, equal st_dev values.
 #[test]
 fn test_e2e_startup_metrics_and_placement_line() {
-    let mut env = Env::new("refuse", &[]);
-    let h = env.start();
-    env.wait_sock();
-    std::thread::sleep(Duration::from_millis(500));
-    let sum = env.finish(h);
-    let pl = sum["diag_placement"].as_str().unwrap();
-    assert!(pl.contains("SAME_DEVICE"), "{pl}");
-    let devs: Vec<&str> = pl.split("st_dev=").skip(1).map(|s| s.split_whitespace().next().unwrap()).collect();
-    assert_eq!(devs.len(), 2, "{pl}");
-    assert_eq!(devs[0], devs[1], "{pl}");
-    assert_eq!(sum["hot_thread_file_writes"], 0);
-    assert_eq!(sum["hot_thread_rpc"], 0);
-    assert!(env.diag_dir.join("metrics.json").exists());
-    assert_eq!(sum["t_int"]["status"], "DEGENERATE", "n=0 orders must be flagged DEGENERATE: {sum}");
+    run_with_watchdog("test_e2e_startup_metrics_and_placement_line", Duration::from_secs(15), |_wd| {
+        let mut env = Env::new("refuse", &[]);
+        let h = env.start();
+        env.wait_sock();
+        std::thread::sleep(Duration::from_millis(500));
+        let sum = env.finish(h);
+        let pl = sum["diag_placement"].as_str().unwrap();
+        assert!(pl.contains("SAME_DEVICE"), "{pl}");
+        let devs: Vec<&str> = pl.split("st_dev=").skip(1).map(|s| s.split_whitespace().next().unwrap()).collect();
+        assert_eq!(devs.len(), 2, "{pl}");
+        assert_eq!(devs[0], devs[1], "{pl}");
+        assert_eq!(sum["hot_thread_file_writes"], 0);
+        assert_eq!(sum["hot_thread_rpc"], 0);
+        assert!(env.diag_dir.join("metrics.json").exists());
+        assert_eq!(sum["t_int"]["status"], "DEGENERATE", "n=0 orders must be flagged DEGENERATE: {sum}");
+    });
 }
 
 /// FUNDS events / journal / state must never live under --diag-dir: pointing --diag-dir at (or above) the state
 /// dir is refused at startup, before any file is created there.
 #[test]
 fn test_e2e_funds_files_under_diag_dir_refuse_startup() {
-    let mut env = Env::new("refuse", &[]);
-    let i = env.args.iter().position(|a| a == "--diag-dir").unwrap();
-    env.args[i + 1] = env.state_dir.display().to_string();
-    let w = W::try_parse_from(env.args.clone()).expect("parse");
-    let r = run_engine(w.a, env.stop.clone());
-    env.fixture_stop.store(true, Ordering::SeqCst);
-    let e = r.expect_err("must refuse when FUNDS paths are under --diag-dir");
-    assert!(format!("{e}").contains("D8 placement violation"), "{e}");
-    assert!(!env.state_dir.join("events.jsonl").exists(), "events.jsonl must not have been created");
-    assert!(!env.state_dir.join("presend_intent.bin").exists());
-    let leftovers: Vec<_> = std::fs::read_dir(&env.state_dir)
-        .map(|rd| rd.flatten().map(|e| e.file_name()).collect())
-        .unwrap_or_default();
-    assert!(leftovers.is_empty(), "refused startup must leave no files behind, found {leftovers:?}");
+    run_with_watchdog("test_e2e_funds_files_under_diag_dir_refuse_startup", Duration::from_secs(5), |_wd| {
+        let mut env = Env::new("refuse", &[]);
+        let i = env.args.iter().position(|a| a == "--diag-dir").unwrap();
+        env.args[i + 1] = env.state_dir.display().to_string();
+        let w = W::try_parse_from(env.args.clone()).expect("parse");
+        let r = run_engine(w.a, env.stop.clone());
+        env.fixture_stop.store(true, Ordering::SeqCst);
+        let e = r.expect_err("must refuse when FUNDS paths are under --diag-dir");
+        assert!(format!("{e}").contains("D8 placement violation"), "{e}");
+        assert!(!env.state_dir.join("events.jsonl").exists(), "events.jsonl must not have been created");
+        assert!(!env.state_dir.join("presend_intent.bin").exists());
+        let leftovers: Vec<_> = std::fs::read_dir(&env.state_dir)
+            .map(|rd| rd.flatten().map(|e| e.file_name()).collect())
+            .unwrap_or_default();
+        assert!(leftovers.is_empty(), "refused startup must leave no files behind, found {leftovers:?}");
+    });
 }
 
 /// --feed-url: the feed's decoded tx hash is stamped on arrival; an order whose triggering tx was seen in the feed
 /// gets a `feed_arrival_to_order_built` sample (real mono-clock stamps, n=1 => flagged DEGENERATE but numeric).
 #[test]
 fn test_e2e_feed_arrival_stamp_reaches_metrics() {
-    let feed_stop = Arc::new(AtomicBool::new(false));
-    let feed_url = spawn_fake_feed(feed_stop.clone());
-    let mut env = Env::new("refuse", &[("--feed-url", feed_url)]);
-    let mut order = pipeline_shaped_order("0x2222222222222222222222222222222222222222");
-    order["_test_tx_hash"] = json!(first_fixture_feed_tx_hash());
-    let inj = env.write_orders(&[order]);
-    env.args.push("--test-inject-orders".into());
-    env.args.push(inj);
-    let h = env.start();
-    env.wait_sock();
-    let mut c = Client::connect(&env.sock);
-    c.handshake();
-    let _ = c.expect("refused", 15_000);
-    let sum = env.finish(h);
-    feed_stop.store(true, Ordering::SeqCst);
-    assert!(sum["feed_events"].as_u64().unwrap() >= 1, "feed tx events must arrive: {sum}");
-    assert_eq!(sum["orders_with_feed_stamp"], 1, "{sum}");
-    let seg = &sum["segments"]["feed_arrival_to_order_built"];
-    assert_eq!(seg["n"], 1, "{sum}");
-    assert_eq!(seg["status"], "DEGENERATE", "n=1 must be flagged DEGENERATE: {sum}");
-    assert!(seg["p50_ns"].as_u64().unwrap() > 0, "feed->order-built must be a positive real interval: {sum}");
+    run_with_watchdog("test_e2e_feed_arrival_stamp_reaches_metrics", Duration::from_secs(15), |_wd| {
+        let feed_stop = Arc::new(AtomicBool::new(false));
+        let feed_url = spawn_fake_feed(feed_stop.clone());
+        let mut env = Env::new("refuse", &[("--feed-url", feed_url)]);
+        let mut order = pipeline_shaped_order("0x2222222222222222222222222222222222222222");
+        order["_test_tx_hash"] = json!(first_fixture_feed_tx_hash());
+        let inj = env.write_orders(&[order]);
+        env.args.push("--test-inject-orders".into());
+        env.args.push(inj);
+        let h = env.start();
+        env.wait_sock();
+        let mut c = Client::connect(&env.sock);
+        c.handshake();
+        let _ = c.expect("refused", 15_000);
+        let sum = env.finish(h);
+        feed_stop.store(true, Ordering::SeqCst);
+        assert!(sum["feed_events"].as_u64().unwrap() >= 1, "feed tx events must arrive: {sum}");
+        assert_eq!(sum["orders_with_feed_stamp"], 1, "{sum}");
+        let seg = &sum["segments"]["feed_arrival_to_order_built"];
+        assert_eq!(seg["n"], 1, "{sum}");
+        assert_eq!(seg["status"], "DEGENERATE", "n=1 must be flagged DEGENERATE: {sum}");
+        assert!(seg["p50_ns"].as_u64().unwrap() > 0, "feed->order-built must be a positive real interval: {sum}");
+    });
 }
