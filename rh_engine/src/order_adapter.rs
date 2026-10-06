@@ -182,6 +182,21 @@ pub fn order_id_for(order: &Value, run_id: &str, detected_at_utc: f64) -> String
     )
 }
 
+/// Checks if an ArbExecutor leg hex string represents a Uniswap V4 leg with non-zero hooks.
+fn has_hooked_v4_leg(leg_hex: &str) -> Option<String> {
+    let clean = leg_hex.strip_prefix("0x").or_else(|| leg_hex.strip_prefix("0X")).unwrap_or(leg_hex);
+    if let Ok(bytes) = hex::decode(clean) {
+        let info = rh_plan::leg::classify_leg(&bytes);
+        if info.kind == "v4" && !info.hooks.is_empty() {
+            let h = info.hooks.to_ascii_lowercase();
+            if h != "0x0000000000000000000000000000000000000000" {
+                return Some(info.hooks);
+            }
+        }
+    }
+    None
+}
+
 /// Adapts a Pipeline shadow order to a `SubmitInput`. Never signs, never sends.
 pub fn order_to_submit_input(
     inp: &AdapterInput<'_>,
@@ -244,10 +259,35 @@ pub fn order_to_submit_input(
         .to_lowercase();
     let quote_token_usd = if token_quote == WETH_ADDRESS { eth_usd } else { STABLE_USD };
 
-    // 5. pool whitelist (Python applies it in ExecutorSigner._assert_plan -> SignRefused with these exact strings)
+    // 5. DIVERGENCE(D3): any order touching a hooked V4 pool is refused in the adapter (fail-closed).
+    let leg_a = arb_plan.get("legA").and_then(|v| v.as_str()).unwrap_or("");
+    let leg_b = arb_plan.get("legB").and_then(|v| v.as_str()).unwrap_or("");
+    if let Some(hooks) = has_hooked_v4_leg(leg_a) {
+        return refuse(
+            "hooked_v4_pool",
+            format!("order legA touches hooked V4 pool (hooks: {})", hooks),
+        );
+    }
+    if let Some(hooks) = has_hooked_v4_leg(leg_b) {
+        return refuse(
+            "hooked_v4_pool",
+            format!("order legB touches hooked V4 pool (hooks: {})", hooks),
+        );
+    }
+    for pool_key in ["pool_cheap_hooks", "pool_expensive_hooks"] {
+        if let Some(h) = order.get(pool_key).and_then(|v| v.as_str()) {
+            let h_clean = h.to_ascii_lowercase();
+            if !h_clean.is_empty() && h_clean != "0x0000000000000000000000000000000000000000" {
+                return refuse(
+                    "hooked_v4_pool",
+                    format!("order {} indicates hooked V4 pool: {}", pool_key, h),
+                );
+            }
+        }
+    }
+
+    // 6. pool whitelist (Python applies it in ExecutorSigner._assert_plan -> SignRefused with these exact strings)
     if let Some(wl) = whitelist {
-        let leg_a = arb_plan.get("legA").and_then(|v| v.as_str()).unwrap_or("");
-        let leg_b = arb_plan.get("legB").and_then(|v| v.as_str()).unwrap_or("");
         if let Err(reason) = wl.check_legs(leg_a, leg_b) {
             return refuse("sign_refused", reason);
         }
@@ -476,5 +516,44 @@ mod tests {
             .unwrap_err();
         assert_eq!(e.code, "sign_refused");
         assert_eq!(e.detail, "legB pool is not whitelisted");
+    }
+
+    #[test]
+    fn test_d3_hooked_v4_refusal_distinct_reason() {
+        let o = pipeline_order();
+        let pc = plan_cfg();
+        let cfg = OrderAdapterConfig::default();
+
+        // 1. Hooked via order metadata
+        let mut o1 = o.clone();
+        o1.as_object_mut()
+            .unwrap()
+            .insert("pool_cheap_hooks".into(), json!("0x5991A2dF15A8F6A256D3Ec38E83CC5B5d806A365"));
+        let inp1 = base_input(&o1);
+        let err1 = order_to_submit_input(&inp1, None, &cfg, &pc).unwrap_err();
+        assert_eq!(err1.code, "hooked_v4_pool");
+        assert!(err1.detail.contains("hooked V4 pool"), "{err1}");
+
+        // 2. Hooked via leg calldata (160 bytes ArbExecutor leg encoding with non-zero hooks address)
+        let mut leg_bytes = vec![0u8; 160];
+        leg_bytes[31] = 1;
+        leg_bytes[63] = 2;
+        leg_bytes[95] = 0xb8;
+        leg_bytes[94] = 0x0b;
+        leg_bytes[159] = 0x42; // non-zero hook
+        let leg_hex = format!("0x{}", hex::encode(&leg_bytes));
+
+        let mut o2 = o.clone();
+        o2.as_object_mut()
+            .unwrap()
+            .get_mut("arb_plan")
+            .unwrap()
+            .as_object_mut()
+            .unwrap()
+            .insert("legA".into(), json!(leg_hex));
+        let inp2 = base_input(&o2);
+        let err2 = order_to_submit_input(&inp2, None, &cfg, &pc).unwrap_err();
+        assert_eq!(err2.code, "hooked_v4_pool");
+        assert!(err2.detail.contains("order legA touches hooked V4 pool"), "{err2}");
     }
 }
