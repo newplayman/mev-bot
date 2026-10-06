@@ -82,6 +82,8 @@ struct HarnessCli {
     exit_after_orders: bool,
     #[cfg(feature = "test-mock")]
     mock_seq_wrong_hash: bool,
+    #[cfg(feature = "test-mock")]
+    test_drop_aux_worker: bool,
 }
 
 fn print_usage_and_exit(code: i32) -> ! {
@@ -122,6 +124,8 @@ fn parse_cli() -> Result<HarnessCli, String> {
     let mut exit_after_orders = false;
     #[cfg(feature = "test-mock")]
     let mut mock_seq_wrong_hash = false;
+    #[cfg(feature = "test-mock")]
+    let mut test_drop_aux_worker = false;
 
     let mut i = 1;
     while i < args.len() {
@@ -275,6 +279,10 @@ fn parse_cli() -> Result<HarnessCli, String> {
             "--mock-seq-wrong-hash" => {
                 mock_seq_wrong_hash = true;
             }
+            #[cfg(feature = "test-mock")]
+            "--test-drop-aux-worker" => {
+                test_drop_aux_worker = true;
+            }
             unknown => {
                 return Err(format!("unrecognized option '{}'", unknown));
             }
@@ -301,6 +309,8 @@ fn parse_cli() -> Result<HarnessCli, String> {
         exit_after_orders,
         #[cfg(feature = "test-mock")]
         mock_seq_wrong_hash,
+        #[cfg(feature = "test-mock")]
+        test_drop_aux_worker,
     })
 }
 
@@ -742,6 +752,65 @@ fn main() {
     let gate_aux = gate.clone();
     let running_aux = running.clone();
 
+    #[cfg(feature = "test-mock")]
+    let mut aux_handle = if cli.test_drop_aux_worker {
+        drop(aux_rx);
+        None
+    } else {
+        Some(
+            std::thread::Builder::new()
+                .name("aux-outcome-worker".to_string())
+                .spawn(move || {
+                    while let Ok(job) = aux_rx.recv() {
+                        if !running_aux.load(Ordering::Relaxed) {
+                            break;
+                        }
+                        if job.outcome_delay.as_nanos() > 0 {
+                            std::thread::sleep(job.outcome_delay);
+                        }
+
+                        // D5: Presend journal durable outcome fdatasync & Python order_outcome on aux thread!
+                        if let Err(e) = gate_aux.report_outcome(
+                            &job.order_id,
+                            job.outcome_result,
+                            job.gas_spent,
+                            Some(job.cur_head),
+                            Some(job.receipt_status),
+                            job.token_deltas,
+                        ) {
+                            eprintln!(
+                                "rh-ctl-harness aux worker report_outcome failed for {}: {:?}",
+                                job.order_id, e
+                            );
+                        }
+
+                        // Wait for outcome_ack from Python bridge on aux thread
+                        let mut ack_received = false;
+                        let ack_timeout = Instant::now();
+                        while running_aux.load(Ordering::Relaxed) && ack_timeout.elapsed() < Duration::from_secs(15) {
+                            if !gate_aux.is_outcome_ack_pending() {
+                                ack_received = true;
+                                break;
+                            }
+                            if gate_aux.is_halted() {
+                                break;
+                            }
+                            std::thread::sleep(Duration::from_millis(5));
+                        }
+
+                        if !ack_received && running_aux.load(Ordering::Relaxed) && !gate_aux.is_halted() {
+                            eprintln!(
+                                "rh-ctl-harness aux worker timeout waiting for outcome_ack on order {}",
+                                job.order_id
+                            );
+                        }
+                    }
+                })
+                .expect("spawn aux-outcome-worker"),
+        )
+    };
+
+    #[cfg(not(feature = "test-mock"))]
     let mut aux_handle = Some(
         std::thread::Builder::new()
             .name("aux-outcome-worker".to_string())
@@ -976,7 +1045,17 @@ fn main() {
                 token_deltas,
                 outcome_delay,
             };
-            let _ = aux_tx.send(job);
+            if let Err(e) = aux_tx.try_send(job) {
+                eprintln!(
+                    "rh-ctl-harness fail-closed halt: aux outcome handoff failed: {:?}",
+                    e
+                );
+                gate.halt("AUX_OUTCOME_HANDOFF_FAILED");
+                // Allow brief time for server to route halted outbound message if bridge connected
+                std::thread::sleep(Duration::from_millis(50));
+                server.shutdown();
+                std::process::exit(1);
+            }
 
             // Rate pacing on submitting thread
             let elapsed = t_start.elapsed();

@@ -78,3 +78,12 @@ required-features = ["test-mock"]
 [dev-dependencies]
 trybuild = "1.0"
 rh_signer = { path = "../rh_signer", features = ["test-internals"] }
+
+[profile.perf]
+inherits = "dev"
+opt-level = 3
+debug = false
+debug-assertions = false
+overflow-checks = false
+incremental = false
+codegen-units = 16

@@ -1,3 +1,17 @@
+//! Latency Benchmark against Mock Sequencer (spec v0.4 / P3-C2b).
+//!
+//! BENCHMARK INVOCATION COMMAND:
+//! ```sh
+//! cargo test --profile perf --features test-mock --test test_latency_bench -- --nocapture
+//! ```
+//!
+//! NOTE ON COMPILER PROFILES:
+//! Numbers obtained from the default `dev` profile are UNOPTIMIZED and heavily dominated
+//! by debug-mode secp256k1 signing (~5 ms). They are NOT latency numbers.
+//! Valid latency benchmarks MUST be run with `--profile perf` (which inherits from `dev`
+//! with `opt-level = 3`, `debug = false`, `debug-assertions = false`, `overflow-checks = false`,
+//! preserving M4 build.rs guards while providing production-representative codegen).
+
 mod common;
 
 use common::{create_test_mock_sender, create_test_signer, get_golden_path, TestEnv};
@@ -75,8 +89,11 @@ fn test_latency_p50_p99_measurement_against_mock() {
     let num_warmup = 10;
     let num_iterations = 100;
 
+    let mut check_reserve_us = Vec::with_capacity(num_iterations);
+    let mut sign_us = Vec::with_capacity(num_iterations);
+    let mut commit_sent_us = Vec::with_capacity(num_iterations);
+    let mut send_raw_us = Vec::with_capacity(num_iterations);
     let mut in_process_excluding_fdatasync_us = Vec::with_capacity(num_iterations);
-    let mut fdatasync_us = Vec::with_capacity(num_iterations);
     let mut total_in_process_us = Vec::with_capacity(num_iterations);
 
     let total_runs = num_warmup + num_iterations;
@@ -96,13 +113,16 @@ fn test_latency_p50_p99_measurement_against_mock() {
             worst_case_wei: input.worst_case_wei(),
         };
 
-        // --- MEASURED REGION START ---
+        // --- MEASURED REGIONS ---
         let t_chain_start = Instant::now();
 
         // 1. check_and_reserve
+        let t_cr_start = Instant::now();
         let mut permit = test_env.gate.check_and_reserve(&check_order).expect("reserve");
+        let dur_cr_ns = t_cr_start.elapsed().as_nanos() as u64;
 
         // 2. sign_execute_arb_guarded
+        let t_sign_start = Instant::now();
         let signed = signer
             .sign_execute_arb_guarded(
                 &plan_out.calldata_hex,
@@ -116,17 +136,18 @@ fn test_latency_p50_p99_measurement_against_mock() {
                 Some(&plan_out.sim_calldata_hex),
             )
             .expect("sign");
+        let dur_sign_ns = t_sign_start.elapsed().as_nanos() as u64;
 
-        // 3. commit_sent (journal fdatasync) - isolated timing
-        let t_fdatasync_start = Instant::now();
+        // 3. commit_sent (journal fdatasync)
+        let t_cs_start = Instant::now();
         let t_int_ns = test_env.gate.monotonic_now_ns();
         test_env
             .gate
             .commit_sent(&mut permit, signed.tx_hash.clone(), t_int_ns)
             .expect("commit_sent");
-        let dur_fdatasync_ns = t_fdatasync_start.elapsed().as_nanos() as u64;
+        let dur_cs_ns = t_cs_start.elapsed().as_nanos() as u64;
 
-        // 4. send_raw to mock socket
+        // Prepare raw_tx and register mock (outside send_raw timing)
         let raw_tx = SignedRawTx {
             order_id: order_id.clone(),
             tx_hash: signed.tx_hash.clone(),
@@ -134,20 +155,23 @@ fn test_latency_p50_p99_measurement_against_mock() {
             raw_bytes: signed.raw,
             timestamp_max: None,
         };
-
         mock_server.register_tx(&raw_tx.raw_bytes, &raw_tx.tx_hash);
 
+        // 4. send_raw to mock socket
+        let t_send_start = Instant::now();
         let send_res = sender.send_raw(&raw_tx, Some(&keys), &permit, true);
+        let dur_send_ns = t_send_start.elapsed().as_nanos() as u64;
         assert!(send_res.is_ok(), "send_raw failed: {:?}", send_res.err());
 
         let dur_total_ns = t_chain_start.elapsed().as_nanos() as u64;
-        // --- MEASURED REGION END ---
-
-        let dur_excluding_fdatasync_ns = dur_total_ns.saturating_sub(dur_fdatasync_ns);
+        let dur_excluding_fdatasync_ns = dur_total_ns.saturating_sub(dur_cs_ns);
 
         if i >= num_warmup {
+            check_reserve_us.push(dur_cr_ns as f64 / 1_000.0);
+            sign_us.push(dur_sign_ns as f64 / 1_000.0);
+            commit_sent_us.push(dur_cs_ns as f64 / 1_000.0);
+            send_raw_us.push(dur_send_ns as f64 / 1_000.0);
             in_process_excluding_fdatasync_us.push(dur_excluding_fdatasync_ns as f64 / 1_000.0);
-            fdatasync_us.push(dur_fdatasync_ns as f64 / 1_000.0);
             total_in_process_us.push(dur_total_ns as f64 / 1_000.0);
         }
 
@@ -174,36 +198,57 @@ fn test_latency_p50_p99_measurement_against_mock() {
         });
     }
 
+    check_reserve_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    sign_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    commit_sent_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    send_raw_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
     in_process_excluding_fdatasync_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    fdatasync_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
     total_in_process_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+
+    let p50_cr = percentile(&check_reserve_us, 50.0);
+    let p99_cr = percentile(&check_reserve_us, 99.0);
+    let p50_sign = percentile(&sign_us, 50.0);
+    let p99_sign = percentile(&sign_us, 99.0);
+    let p50_cs = percentile(&commit_sent_us, 50.0);
+    let p99_cs = percentile(&commit_sent_us, 99.0);
+    let p50_send = percentile(&send_raw_us, 50.0);
+    let p99_send = percentile(&send_raw_us, 99.0);
 
     let p50_ex_fdatasync = percentile(&in_process_excluding_fdatasync_us, 50.0);
     let p99_ex_fdatasync = percentile(&in_process_excluding_fdatasync_us, 99.0);
     let min_ex = in_process_excluding_fdatasync_us.first().copied().unwrap_or(0.0);
     let max_ex = in_process_excluding_fdatasync_us.last().copied().unwrap_or(0.0);
 
-    let p50_fdatasync = percentile(&fdatasync_us, 50.0);
-    let p99_fdatasync = percentile(&fdatasync_us, 99.0);
-
     let p50_total = percentile(&total_in_process_us, 50.0);
     let p99_total = percentile(&total_in_process_us, 99.0);
 
     println!("\n================== LATENCY BENCHMARK REPORT ==================");
-    println!("Sample size n = {} (warmup = {})", in_process_excluding_fdatasync_us.len(), num_warmup);
-    println!("In-process [check_and_reserve -> send_raw return] excluding fdatasync:");
-    println!("  Min: {:.2} µs | Max: {:.2} µs", min_ex, max_ex);
-    println!("  p50: {:.2} µs | p99: {:.2} µs", p50_ex_fdatasync, p99_ex_fdatasync);
-    println!("Presend Journal fdatasync (reported separately):");
-    println!("  p50: {:.2} µs | p99: {:.2} µs", p50_fdatasync, p99_fdatasync);
-    println!("Total end-to-end latency (including fdatasync):");
-    println!("  p50: {:.2} µs | p99: {:.2} µs", p50_total, p99_total);
+    println!("Platform Note: Measured on macOS local testbed (indicative, not authoritative for production Linux).");
+    println!("Sample size n = {} (warmup = {})", check_reserve_us.len(), num_warmup);
+    println!("Stage-by-stage latency breakdown:");
+    println!("  1. check_and_reserve:      p50: {:>8.2} µs | p99: {:>8.2} µs", p50_cr, p99_cr);
+    println!("  2. sign:                  p50: {:>8.2} µs | p99: {:>8.2} µs", p50_sign, p99_sign);
+    println!("  3. commit_sent(fdatasync): p50: {:>8.2} µs | p99: {:>8.2} µs", p50_cs, p99_cs);
+    println!("  4. send_raw:              p50: {:>8.2} µs | p99: {:>8.2} µs", p50_send, p99_send);
+    println!("Summary aggregates:");
+    println!("  In-process [check_and_reserve -> send_raw return] excluding fdatasync:");
+    println!("    Min: {:.2} µs | Max: {:.2} µs", min_ex, max_ex);
+    println!("    p50: {:.2} µs | p99: {:.2} µs", p50_ex_fdatasync, p99_ex_fdatasync);
+    println!("  Presend Journal fdatasync (reported separately):");
+    println!("    p50: {:.2} µs | p99: {:.2} µs", p50_cs, p99_cs);
+    println!("  Total end-to-end latency (including fdatasync):");
+    println!("    p50: {:.2} µs | p99: {:.2} µs", p50_total, p99_total);
     println!("==============================================================\n");
 
     // Dynamic non-fabricated assertions based on numeric thresholds
-    assert!(
-        in_process_excluding_fdatasync_us.len() == num_iterations,
-        "n must equal requested iterations"
+    assert_eq!(
+        check_reserve_us.len(),
+        num_iterations,
+        "sample size must equal requested iterations"
     );
+    assert!(p50_cr > 0.0, "check_and_reserve p50 must be > 0");
+    assert!(p50_sign > 0.0, "sign p50 must be > 0");
+    assert!(p50_cs > 0.0, "commit_sent p50 must be > 0");
+    assert!(p50_send > 0.0, "send_raw p50 must be > 0");
     assert!(p50_ex_fdatasync > 0.0, "p50 latency must be non-zero");
 }

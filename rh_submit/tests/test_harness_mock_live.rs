@@ -778,3 +778,128 @@ fn test_harness_mock_live_wrong_hash_override_trips_halt_and_propagates_to_clien
         exit_status
     );
 }
+
+#[test]
+fn test_harness_aux_outcome_handoff_failure_halts() {
+    let bin = get_harness_bin();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let sock_dir = tmp.path().join("run");
+    std::fs::create_dir_all(&sock_dir).expect("create sock dir");
+    std::fs::set_permissions(&sock_dir, std::fs::Permissions::from_mode(0o700))
+        .expect("chmod 0700");
+    let sock_path = sock_dir.join("ctl.sock");
+    let state_dir = tmp.path().join("state");
+    std::fs::create_dir_all(&state_dir).expect("create state dir");
+
+    let golden_path = get_golden_path();
+    let synthetic_orders_path = tmp.path().join("synthetic_orders.jsonl");
+    let golden_file = File::open(&golden_path).expect("open golden file");
+    let mut syn_file = File::create(&synthetic_orders_path).expect("create syn file");
+    let mut reader = BufReader::new(golden_file);
+    let mut first_line = String::new();
+    reader.read_line(&mut first_line).expect("read first line");
+    syn_file.write_all(first_line.as_bytes()).expect("write syn file");
+    syn_file.flush().expect("flush syn file");
+
+    let rpc_port = pick_unused_loopback_port();
+    let mock_rpc_addr = format!("127.0.0.1:{}", rpc_port);
+
+    let mut child = Command::new(&bin)
+        .arg("--ctl-sock")
+        .arg(&sock_path)
+        .arg("--state-dir")
+        .arg(&state_dir)
+        .arg("--mode")
+        .arg("mock-live")
+        .arg("--synthetic-orders")
+        .arg(&synthetic_orders_path)
+        .arg("--mock-rpc-addr")
+        .arg(&mock_rpc_addr)
+        .arg("--test-drop-aux-worker")
+        .arg("--exit-after-orders")
+        .spawn()
+        .expect("spawn harness with dropped aux worker");
+
+    let t_wait = Instant::now();
+    while !sock_path.exists() {
+        if t_wait.elapsed() > Duration::from_secs(5) {
+            panic!("harness did not create socket in time");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    let mut stream = UnixStream::connect(&sock_path).expect("connect to UDS");
+    let mut reader = BufReader::new(stream.try_clone().expect("clone unixstream"));
+
+    let hello_line = read_line(&mut reader, Duration::from_secs(5));
+    let hello_json: Value = serde_json::from_str(&hello_line).expect("parse hello");
+    let local_nonce = hello_json["local_nonce"].as_u64().unwrap_or(0);
+
+    let lease_id = "lease-aux-drop-test";
+    send_json(
+        &mut stream,
+        &json!({
+            "type": "grant_lease",
+            "seq": 1,
+            "ts_ms": 1700000000000u64,
+            "lease_id": lease_id,
+            "max_orders": 3,
+            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_gas_wei_per_order": 100_000_000_000_000u128,
+            "ttl_s": 60,
+            "nonce_expected": local_nonce
+        }),
+    );
+
+    loop {
+        let ack_line = read_line(&mut reader, Duration::from_secs(5));
+        let ack_json: Value = serde_json::from_str(&ack_line).expect("parse lease_ack");
+        if ack_json["type"] == "lease_ack"
+            && ack_json.get("lease_id").and_then(|v| v.as_str()) == Some(lease_id)
+        {
+            break;
+        }
+    }
+
+    send_json(
+        &mut stream,
+        &json!({
+            "type": "heartbeat",
+            "seq": 2,
+            "ts_ms": 1700000000100u64,
+            "governor_ok": true,
+            "daily_remaining_wei": 1_000_000_000_000_000_000u128,
+            "lease_id": lease_id,
+            "lease_ttl_refreshed": true
+        }),
+    );
+
+    // Read messages from UDS until halted message is received
+    let mut halted_msg = None;
+    let t_deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < t_deadline {
+        let line = read_line(&mut reader, Duration::from_secs(3));
+        if let Ok(msg) = serde_json::from_str::<Value>(&line)
+            && msg["type"] == "halted"
+        {
+            halted_msg = Some(msg);
+            break;
+        }
+    }
+
+    let halted_json = halted_msg.expect("client must receive 'halted' message");
+    let reason = halted_json["reason"].as_str().expect("halted reason string");
+    assert_eq!(
+        reason, "AUX_OUTCOME_HANDOFF_FAILED",
+        "halt reason must be AUX_OUTCOME_HANDOFF_FAILED, got: {}",
+        reason
+    );
+
+    // Harness process must exit non-zero
+    let exit_status = child.wait().expect("wait for harness child");
+    assert!(
+        !exit_status.success(),
+        "harness must exit non-zero on aux handoff failure halt, got: {:?}",
+        exit_status
+    );
+}
