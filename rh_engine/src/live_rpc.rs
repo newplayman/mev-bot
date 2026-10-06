@@ -91,6 +91,13 @@ impl LiveRpcMetrics {
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static TOTAL_SOCKETS_OPENED: AtomicU64 = AtomicU64::new(0);
+/// Real instrument for the D1/D5 invariant "no RPC on the hot thread": incremented by `LiveRpc::call_raw`
+/// whenever the calling thread is flagged as the hot-path thread (`rh_ctl::events::set_hot_path_thread(true)`).
+static HOT_THREAD_RPC_CALLS: AtomicU64 = AtomicU64::new(0);
+
+pub fn hot_thread_rpc_calls() -> u64 {
+    HOT_THREAD_RPC_CALLS.load(Ordering::SeqCst)
+}
 static ACTIVE_SOCKETS: AtomicU64 = AtomicU64::new(0);
 
 pub fn total_sockets_opened() -> u64 {
@@ -367,6 +374,9 @@ impl RpcClient for LiveRpc {
         method: &str,
         params: &[Value],
     ) -> Result<(Option<String>, Option<String>), RpcError> {
+        if rh_ctl::events::is_hot_path_thread() {
+            HOT_THREAD_RPC_CALLS.fetch_add(1, Ordering::SeqCst);
+        }
         let t0 = Instant::now();
         self.id_counter += 1;
         self.metrics.total_calls += 1;

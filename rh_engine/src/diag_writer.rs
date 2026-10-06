@@ -412,7 +412,6 @@ pub struct AuxDiagWriter {
     placement: DiagPlacement,
     // Isolation audit counters: must strictly remain 0 on hot thread!
     pub hot_thread_file_writes: Arc<AtomicU64>,
-    pub hot_thread_rpc: Arc<AtomicU64>,
 }
 
 impl AuxDiagWriter {
@@ -464,7 +463,6 @@ impl AuxDiagWriter {
             writer_handle: Some(writer_handle),
             placement,
             hot_thread_file_writes,
-            hot_thread_rpc: Arc::new(AtomicU64::new(0)),
         })
     }
 

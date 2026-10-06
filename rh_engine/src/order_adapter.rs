@@ -1,222 +1,480 @@
-//! Adapts a Pipeline ShadowOrder JSON into SubmitInput for rh_submit.
+//! Adapts a Pipeline `ShadowOrder` JSON (oracle-comparison form: hex-float strings) into the `SubmitInput`
+//! of the send chain, following the live Python at 8eef5af (`tools/live/live_runner.py` `_process_order` /
+//! `_fast_tail` / `_submit`, `tools/live/engine.py`). Every divergence is listed in the R5 mapping table of
+//! the final report and marked `DIVERGENCE(Dn)` below.
 //!
-//! Follows Python `tools/live/live_runner.py` and `tools/live/live_submit_adapter.py` at 8eef5af:
-//! - Pool whitelist check on legA and legB.
-//! - Extracts size, flashloan, minProfit, gas_limit, max_fee, deadlines.
-//! - Resolves quote_block, l2_head_block, wall clock now_unix, gas price, eth_usd, quote_token_usd.
+//! Python order of operations (fast path, which is what the Rust hot path replaces):
+//!  1. dedupe by order id, freshness (`detected_at_utc`), eth_usd present / drift, quote block known,
+//!  2. plan from `max(N, head)` at `int(now)`, gas price from the 2 s cache,
+//!  3. `max_fee = max(1, ceil(gas_price * max_fee_multiplier))`,
+//!     `gas_limit = max(1, ceil((gas_limit_est + extra_gas) * gas_limit_multiplier))` (fixed, nothing estimated),
+//!  4. window margins `maxBlockNumber - head >= 15` and `deadline - now >= 1.5 s`,
+//!  5. submit with `min_profit_floor = plan.min_profit_raw`, `max_priority_fee_per_gas = 0`.
 
 use crate::pool_whitelist::PoolWhitelist;
+use rh_plan::{build_live_plan, LivePlanConfig};
 use rh_submit::SubmitInput;
-use serde_json::Value;
+use serde_json::{json, Map, Value};
+use sha2::{Digest, Sha256};
 
-pub const WETH_ADDRESS: &str = "0x82af49447d8a07e3bd95bd0d56f35241523fbab1";
+/// Python `tools/live/governor.py:105`: `WETH_ADDR = "0x0bd7d308f8e1639fab988df18a8011f41eacad73"`.
+pub const WETH_ADDRESS: &str = "0x0bd7d308f8e1639fab988df18a8011f41eacad73";
+/// Python `live_runner.py` `STABLE_USD = 1.0`.
+pub const STABLE_USD: f64 = 1.0;
 
 #[derive(Debug, Clone)]
 pub struct OrderAdapterConfig {
+    /// `DEFAULT_MAX_FEE_MULTIPLIER = 2.0`
     pub max_fee_multiplier: f64,
-    pub default_gas_limit: u64,
-    pub max_quote_lag_blocks: u64,
+    /// `DEFAULT_GAS_LIMIT_MULTIPLIER = 1.3`
+    pub gas_limit_multiplier: f64,
+    /// `MIN_BLOCK_MARGIN = 15`
+    pub min_block_margin: u64,
+    /// `MIN_DEADLINE_MARGIN_S = 1.5`
+    pub min_deadline_margin_s: f64,
+    /// `DEFAULT_MAX_ORDER_AGE_MS = 1500`
+    pub max_order_age_ms: f64,
+    /// Startup ETH/USD for the drift guard (`eth_usd_start`); `None` disables the guard (DIVERGENCE D7).
+    pub eth_usd_start: Option<f64>,
+    /// `DEFAULT_ETH_USD_DRIFT_MAX = 0.2`
+    pub eth_usd_drift_max: f64,
+    /// Session id used in the order id (Python: `order["run_id"]`).
+    pub run_id: String,
 }
 
 impl Default for OrderAdapterConfig {
     fn default() -> Self {
         Self {
             max_fee_multiplier: 2.0,
-            default_gas_limit: 500_000,
-            max_quote_lag_blocks: 100,
+            gas_limit_multiplier: 1.3,
+            min_block_margin: 15,
+            min_deadline_margin_s: 1.5,
+            max_order_age_ms: 1500.0,
+            eth_usd_start: None,
+            eth_usd_drift_max: 0.2,
+            run_id: "rhengine".to_string(),
         }
     }
 }
 
-/// Extracts quote block from order Value.
+/// A refusal before the submit chain. `code` mirrors the Python journal outcome names where one exists.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AdapterRefusal {
+    pub code: &'static str,
+    pub detail: String,
+}
+
+impl std::fmt::Display for AdapterRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.code, self.detail)
+    }
+}
+
+fn refuse<T>(code: &'static str, detail: impl Into<String>) -> Result<T, AdapterRefusal> {
+    Err(AdapterRefusal {
+        code,
+        detail: detail.into(),
+    })
+}
+
+pub struct AdapterInput<'a> {
+    /// The Pipeline order (`ReplaySignal.order`).
+    pub order: &'a Value,
+    /// Wall time (unix seconds) at which the triggering log was received = Python `detected_at_utc`.
+    pub detected_at_utc: f64,
+    /// Wall time now (unix seconds).
+    pub now_wall: f64,
+    /// Highest head seen (node log blocks / heads). Python `_max_head`.
+    pub head: u64,
+    /// Cached `eth_gasPrice` (wei), already checked for freshness by the caller.
+    pub gas_price_wei: u128,
+    /// Local nonce.
+    pub nonce: u64,
+}
+
+fn looks_like_hex_float(s: &str) -> bool {
+    let t = s.strip_prefix('-').unwrap_or(s);
+    t.starts_with("0x") && t.contains(['p', 'P'])
+}
+
+/// Converts the Pipeline's oracle-form order (floats as Python `float.hex()` strings, big ints as
+/// "js-safe" strings) into the numeric form Python orders carry (`json.dumps` floats / ints) that
+/// `rh_plan::build_live_plan` reads with `as_f64()` / `as_u64()`.
+pub fn normalize_pipeline_order(order: &Value) -> Value {
+    let Some(obj) = order.as_object() else {
+        return order.clone();
+    };
+    let mut out = Map::with_capacity(obj.len());
+    for (k, v) in obj {
+        let nv = match v {
+            Value::String(s) if looks_like_hex_float(s) => match rh_core::types::parse_hex_float(s) {
+                Ok(f) if f.is_finite() => serde_json::Number::from_f64(f)
+                    .map(Value::Number)
+                    .unwrap_or_else(|| v.clone()),
+                _ => v.clone(),
+            },
+            Value::String(s)
+                if matches!(
+                    k.as_str(),
+                    "quote_raw_gross_profit_quote_units" | "flashloan_amount_wei" | "size_in_wei"
+                ) && !s.is_empty()
+                    && s.bytes().all(|b| b.is_ascii_digit()) =>
+            {
+                s.parse::<u64>().map(|n| json!(n)).unwrap_or_else(|_| v.clone())
+            }
+            _ => v.clone(),
+        };
+        out.insert(k.clone(), nv);
+    }
+    // arb_plan.amountIn may also arrive as a js-safe string.
+    if let Some(Value::Object(plan)) = out.get_mut("arb_plan") {
+        if let Some(Value::String(s)) = plan.get("amountIn").cloned() {
+            if let Ok(n) = s.parse::<u64>() {
+                plan.insert("amountIn".to_string(), json!(n));
+            }
+        }
+    }
+    Value::Object(out)
+}
+
+/// Python `quote_block_of`: `quote_block_number_used`, else `detected_at_block`, positive ints only.
 pub fn extract_quote_block(order: &Value) -> Option<u64> {
-    if let Some(qb) = order.get("quote_block").and_then(|v| v.as_u64()) {
-        return Some(qb);
-    }
-    if let Some(sb) = order.get("signal_block_number").and_then(|v| v.as_u64()) {
-        return Some(sb);
-    }
-    if let Some(tb) = order
-        .get("arb_plan")
-        .and_then(|p| p.get("target_block"))
-        .and_then(|v| v.as_u64())
-    {
-        return Some(tb);
+    for key in ["quote_block_number_used", "detected_at_block"] {
+        if let Some(n) = order.get(key).and_then(|v| v.as_u64()) {
+            if n > 0 {
+                return Some(n);
+            }
+        }
     }
     None
 }
 
-/// Adapts a Pipeline shadow order JSON to a SubmitInput.
-/// Enforces pool whitelist before creating the input.
+/// Python `order_id_for` (`tools/live/late_log_hook.py:47`): `lr-<run>-<idx>-<sha256(json.dumps([...]))[:10]>`.
+pub fn order_id_for(order: &Value, run_id: &str, detected_at_utc: f64) -> String {
+    let run: String = run_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+        .take(30)
+        .collect();
+    let run = if run.is_empty() { "run".to_string() } else { run };
+    let idx = order.get("signal_log_index").and_then(|v| v.as_u64());
+    let js = |v: Option<&Value>| match v {
+        Some(x) => serde_json::to_string(x).unwrap_or_else(|_| "null".into()),
+        None => "null".into(),
+    };
+    let amount_in = order.get("arb_plan").and_then(|p| p.get("amountIn"));
+    // json.dumps([run_id, idx, detected_at_utc, pool_cheap, pool_expensive, amountIn], sort_keys=True)
+    let ident = format!(
+        "[{}, {}, {}, {}, {}, {}]",
+        serde_json::to_string(run_id).unwrap_or_default(),
+        idx.map(|i| i.to_string()).unwrap_or_else(|| "null".into()),
+        serde_json::to_string(&detected_at_utc).unwrap_or_else(|_| "null".into()),
+        js(order.get("pool_cheap")),
+        js(order.get("pool_expensive")),
+        js(amount_in),
+    );
+    let digest = hex::encode(Sha256::digest(ident.as_bytes()));
+    format!(
+        "lr-{}-{}-{}",
+        run,
+        idx.map(|i| i.to_string()).unwrap_or_else(|| "x".into()),
+        &digest[..10]
+    )
+}
+
+/// Adapts a Pipeline shadow order to a `SubmitInput`. Never signs, never sends.
 pub fn order_to_submit_input(
-    order: &Value,
-    current_head: u64,
-    now_unix: f64,
-    current_gas_price: u128,
+    inp: &AdapterInput<'_>,
     whitelist: Option<&PoolWhitelist>,
-    adapter_cfg: &OrderAdapterConfig,
+    cfg: &OrderAdapterConfig,
     plan_cfg_json: &Value,
-    nonce: u64,
-) -> Result<SubmitInput, String> {
-    // 1. Verify pool whitelist if present
-    let arb_plan = order
-        .get("arb_plan")
-        .ok_or_else(|| "missing 'arb_plan' in order".to_string())?;
+) -> Result<SubmitInput, AdapterRefusal> {
+    let mut order = normalize_pipeline_order(inp.order);
+    let Some(arb_plan) = order.get("arb_plan").cloned().filter(|p| p.is_object()) else {
+        return refuse("rejected_plan", "order has no arb_plan");
+    };
 
-    let leg_a = arb_plan
-        .get("legA")
-        .and_then(|v| v.as_str())
-        .ok_or_else(|| "missing legA in arb_plan".to_string())?;
-    let leg_b = arb_plan
-        .get("legB")
-        .and_then(|v| v.as_str())
-        .ok_or_else(|| "missing legB in arb_plan".to_string())?;
-
-    if let Some(wl) = whitelist {
-        wl.check_legs(leg_a, leg_b)?;
+    // 1. freshness (live_runner.py `_process_order` step 1): fail closed on a missing/garbled timestamp.
+    if !inp.detected_at_utc.is_finite() || inp.detected_at_utc <= 0.0 {
+        return refuse("dropped_age_unknown", "detected_at_utc missing");
+    }
+    let age_ms = (inp.now_wall - inp.detected_at_utc) * 1000.0;
+    if age_ms > cfg.max_order_age_ms {
+        return refuse(
+            "dropped_stale",
+            format!("age_ms={:.1} > max_order_age_ms={}", age_ms, cfg.max_order_age_ms),
+        );
     }
 
-    // 2. Extract quote block
-    let quote_block = extract_quote_block(order).unwrap_or(current_head);
-
-    // Fail closed if quote_block is too far behind current head
-    if current_head > quote_block && (current_head - quote_block) > adapter_cfg.max_quote_lag_blocks {
-        return Err(format!(
-            "quote block {} is too far behind head {} (lag {} > max {})",
-            quote_block,
-            current_head,
-            current_head - quote_block,
-            adapter_cfg.max_quote_lag_blocks
-        ));
+    // 2. eth_usd: must be a positive number on the order (Python `eth_price_missing`) and within drift of the start price.
+    let eth_usd = match order.get("eth_price_usd_used").and_then(|v| v.as_f64()) {
+        Some(e) if e.is_finite() && e > 0.0 => e,
+        _ => return refuse("eth_price_missing", "eth_price_usd_used missing or not > 0"),
+    };
+    if let Some(start) = cfg.eth_usd_start {
+        let drift = (eth_usd / start - 1.0).abs();
+        if drift > cfg.eth_usd_drift_max {
+            return refuse(
+                "eth_price_drift",
+                format!(
+                    "drift={:.4} > {} (eth_usd={}, start={})",
+                    drift, cfg.eth_usd_drift_max, eth_usd, start
+                ),
+            );
+        }
     }
 
-    let l2_head_block = current_head.max(quote_block);
+    // 3. quote block must be known (Python live mode: `quote_block_unknown`); head must have reached it.
+    let Some(quote_block) = extract_quote_block(&order) else {
+        return refuse("quote_block_unknown", "no quote_block_number_used / detected_at_block");
+    };
+    if inp.head < quote_block {
+        // DIVERGENCE(D5): Python waits up to max_head_wait_ms (1500) for the head; the Rust hot path never waits.
+        return refuse(
+            "skipped_head_lag",
+            format!("head {} < quote block {}", inp.head, quote_block),
+        );
+    }
 
-    // 3. Extract prices
-    let eth_usd = order
-        .get("eth_price_usd_used")
-        .and_then(|v| v.as_f64())
-        .or_else(|| order.get("eth_usd").and_then(|v| v.as_f64()))
-        .unwrap_or(3000.0);
-
+    // 4. quote token usd (Python: WETH -> eth_usd else STABLE_USD)
     let token_quote = arb_plan
         .get("tokenQuote")
         .and_then(|v| v.as_str())
-        .unwrap_or("");
+        .unwrap_or("")
+        .to_lowercase();
+    let quote_token_usd = if token_quote == WETH_ADDRESS { eth_usd } else { STABLE_USD };
 
-    let quote_token_usd = if token_quote.eq_ignore_ascii_case(WETH_ADDRESS) {
-        eth_usd
-    } else {
-        1.0
-    };
+    // 5. pool whitelist (Python applies it in ExecutorSigner._assert_plan -> SignRefused with these exact strings)
+    if let Some(wl) = whitelist {
+        let leg_a = arb_plan.get("legA").and_then(|v| v.as_str()).unwrap_or("");
+        let leg_b = arb_plan.get("legB").and_then(|v| v.as_str()).unwrap_or("");
+        if let Err(reason) = wl.check_legs(leg_a, leg_b) {
+            return refuse("sign_refused", reason);
+        }
+    }
 
-    // 4. Gas and fees
-    let gas_price_wei = order
-        .get("gas_price_wei_used")
-        .and_then(|v| v.as_u64().map(|n| n as u128))
-        .or_else(|| order.get("gas_price_wei").and_then(|v| v.as_u64().map(|n| n as u128)))
-        .unwrap_or(current_gas_price);
+    // 6. fees. Python: max_fee = max(1, ceil(gas_price * mult)); gas_limit = max(1, ceil(gas_limit_est * mult)); priority = 0
+    if inp.gas_price_wei == 0 {
+        return refuse("gas_price_unavailable", "gas price is 0");
+    }
+    let plan_cfg = LivePlanConfig::from_json(plan_cfg_json);
+    let max_fee_per_gas = std::cmp::max(
+        1u128,
+        ((inp.gas_price_wei as f64) * cfg.max_fee_multiplier).ceil() as u128,
+    );
+    let gas_limit = std::cmp::max(
+        1u64,
+        ((plan_cfg.gas_limit_est as f64) * cfg.gas_limit_multiplier).ceil() as u64,
+    );
 
-    let gas_limit = order
-        .get("gas_limit_est")
-        .and_then(|v| v.as_u64())
-        .or_else(|| order.get("gas_limit").and_then(|v| v.as_u64()))
-        .unwrap_or(adapter_cfg.default_gas_limit);
+    // 7. identity: Python derives the id from the order; Pipeline orders carry none.
+    let order_id = order_id_for(&order, &cfg.run_id, inp.detected_at_utc);
+    if let Some(obj) = order.as_object_mut() {
+        obj.insert("order_id".to_string(), json!(order_id));
+        obj.insert("detected_at_utc".to_string(), json!(inp.detected_at_utc));
+        // `SubmitInput::quote_block()` and the Gate read `quote_block`.
+        obj.insert("quote_block".to_string(), json!(quote_block));
+    }
 
-    let max_fee_per_gas = ((gas_price_wei as f64) * adapter_cfg.max_fee_multiplier).ceil() as u128;
-    let max_priority_fee_per_gas = 0u128;
-
-    let min_profit_floor = order
-        .get("min_profit_floor")
-        .and_then(|v| v.as_u64().map(|n| n as u128));
+    // 8. plan from max(N, head) at int(now) -> window margins + min_profit_floor (Python `_build_plan` + `_fast_tail`)
+    let l2_head_block = std::cmp::max(quote_block, inp.head);
+    let now_int = inp.now_wall as i64;
+    let plan_out = build_live_plan(
+        &order,
+        l2_head_block as i64,
+        now_int,
+        inp.gas_price_wei as i64,
+        eth_usd,
+        quote_token_usd,
+        &plan_cfg,
+        // DIVERGENCE(D2): the send chain prices minProfit with the SIGNED gas limit (rh_submit/src/submitter.rs
+        // passes `Some(input.gas_limit)`); Python prices with gas_limit_est (live_plan.py:358).
+        Some(gas_limit),
+    )
+    .map_err(|e| AdapterRefusal {
+        code: "rejected_plan",
+        detail: format!("{} {}", e.code, e.detail),
+    })?;
+    let max_block = plan_out.plan_dto.max_block_number.to::<u64>();
+    let deadline = plan_out.plan_dto.deadline.to::<u64>();
+    let block_margin = max_block as i64 - l2_head_block as i64;
+    let deadline_margin = deadline as f64 - inp.now_wall;
+    if block_margin < cfg.min_block_margin as i64 || deadline_margin < cfg.min_deadline_margin_s {
+        return refuse(
+            "skipped_window_margin",
+            format!(
+                "block_margin={} (min {}) deadline_margin_s={:.3} (min {})",
+                block_margin, cfg.min_block_margin, deadline_margin, cfg.min_deadline_margin_s
+            ),
+        );
+    }
 
     Ok(SubmitInput {
-        order: order.clone(),
+        order,
         l2_head_block,
-        now_unix,
-        gas_price_wei,
+        now_unix: inp.now_wall,
+        gas_price_wei: inp.gas_price_wei,
         eth_usd,
         quote_token_usd,
         gas_limit,
-        nonce,
+        nonce: inp.nonce,
         max_fee_per_gas,
-        max_priority_fee_per_gas,
+        max_priority_fee_per_gas: 0,
         config: plan_cfg_json.clone(),
-        min_profit_floor,
+        // Python: `min_profit_floor=pr.min_profit_raw` (live_runner.py `_submit`).
+        min_profit_floor: Some(plan_out.min_profit_raw),
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
-    #[test]
-    fn test_order_to_submit_input_whitelist_pass() {
-        let order = json!({
-            "quote_block": 1000,
-            "eth_price_usd_used": 3200.0,
-            "arb_plan": {
-                "tokenQuote": WETH_ADDRESS,
-                "tokenBase": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-                "legA": "0x00000000000000000000000000000000000000000000000000000000000000020000000000000000000000001111111111111111111111111111111111111111000000000000000000000000000000000000000000000000000000000000001e",
-                "legB": "0x000000000000000000000000000000000000000000000000000000000000000200000000000000000000000022222222222222222222222222222222222222220000000000000000000000000000000000000000000000000000000000000019"
-            }
-        });
+    fn hexf(f: f64) -> String {
+        rh_replay::types::format_hex_float(f)
+    }
 
-        let wl_content = json!(["0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222"]).to_string();
-        let wl = PoolWhitelist::parse_str(&wl_content).unwrap();
-
-        let cfg = OrderAdapterConfig::default();
-        let plan_cfg = json!({});
-        let input = order_to_submit_input(
-            &order,
-            1005,
-            1700000000.0,
-            100_000_000,
-            Some(&wl),
-            &cfg,
-            &plan_cfg,
-            1,
-        )
-        .unwrap();
-
-        assert_eq!(input.l2_head_block, 1005);
-        assert_eq!(input.eth_usd, 3200.0);
-        assert_eq!(input.quote_token_usd, 3200.0);
-        assert_eq!(input.nonce, 1);
-        assert_eq!(input.max_fee_per_gas, 200_000_000);
+    /// The golden (Python-form) order, re-shaped like the Pipeline emits it: floats as `float.hex()` strings,
+    /// big ints as decimal strings, plus the Pipeline-only fields (`eth_price_usd_used`, `quote_block_number_used`...).
+    fn pipeline_order() -> Value {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("tools/live/golden/p2_golden_15dbb6e.jsonl");
+        let text = std::fs::read_to_string(path).expect("golden file");
+        let rec: Value = text
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| serde_json::from_str::<Value>(l).unwrap())
+            .find(|r| r["expected"] == "ok")
+            .expect("ok record");
+        let mut o = rec["inputs"]["order"].clone();
+        let m = o.as_object_mut().unwrap();
+        if let Some(Value::Number(n)) = m.get("excess_bps").cloned() {
+            m.insert("excess_bps".into(), json!(hexf(n.as_f64().unwrap())));
+        }
+        if let Some(Value::Number(n)) = m.get("quote_raw_gross_profit_quote_units").cloned() {
+            m.insert("quote_raw_gross_profit_quote_units".into(), json!(n.to_string()));
+        }
+        m.insert("eth_price_usd_used".into(), json!(hexf(2705.0)));
+        m.insert("quote_block_number_used".into(), json!(80_507_000u64));
+        m.insert("detected_at_block".into(), json!(80_507_000u64));
+        m.insert("pool_cheap".into(), json!("0x1111111111111111111111111111111111111111"));
+        m.insert("pool_expensive".into(), json!("0x2222222222222222222222222222222222222222"));
+        m.insert("signal_log_index".into(), json!(7));
+        o
     }
 
     #[test]
-    fn test_order_to_submit_input_whitelist_refusal() {
-        let order = json!({
-            "quote_block": 1000,
-            "arb_plan": {
-                "tokenQuote": WETH_ADDRESS,
-                "tokenBase": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-                "legA": "0x00000000000000000000000000000000000000000000000000000000000000020000000000000000000000003333333333333333333333333333333333333333000000000000000000000000000000000000000000000000000000000000001e",
-                "legB": "0x000000000000000000000000000000000000000000000000000000000000000200000000000000000000000022222222222222222222222222222222222222220000000000000000000000000000000000000000000000000000000000000019"
-            }
-        });
+    fn test_normalize_converts_hex_floats_and_js_safe_ints() {
+        let n = normalize_pipeline_order(&pipeline_order());
+        assert_eq!(n["eth_price_usd_used"].as_f64(), Some(2705.0));
+        assert!(n["excess_bps"].is_number(), "hex-float excess_bps must become a JSON number");
+        assert!(n["quote_raw_gross_profit_quote_units"].is_u64());
+    }
 
-        let wl_content = json!(["0x1111111111111111111111111111111111111111", "0x2222222222222222222222222222222222222222"]).to_string();
-        let wl = PoolWhitelist::parse_str(&wl_content).unwrap();
+    #[test]
+    fn test_order_id_is_ledger_safe_and_deterministic() {
+        let o = pipeline_order();
+        let a = order_id_for(&o, "sess-1", 1791174746.25);
+        let b = order_id_for(&o, "sess-1", 1791174746.25);
+        let c = order_id_for(&o, "sess-1", 1791174746.5);
+        assert_eq!(a, b);
+        assert_ne!(a, c);
+        assert!(a.starts_with("lr-sess-1-7-"), "{a}");
+        assert!(a.len() <= 80 && a.chars().all(|ch| ch.is_ascii_alphanumeric() || "_.:-".contains(ch)));
+    }
 
+    fn base_input(order: &Value) -> AdapterInput<'_> {
+        AdapterInput {
+            order,
+            detected_at_utc: 1_791_174_746.0,
+            now_wall: 1_791_174_746.2,
+            head: 80_507_010,
+            gas_price_wei: 20_126_000,
+            nonce: 3,
+        }
+    }
+
+    fn plan_cfg() -> Value {
+        json!({"executor_version": "v2", "min_effective_excess_bps": 3.0, "v2_guard_band": "profit_band",
+               "v2_guard_residual_cap": "on", "v2_guard_residual_gas": "once"})
+    }
+
+    #[test]
+    fn test_mapping_fields() {
+        let o = pipeline_order();
+        let inp = base_input(&o);
+        let s = order_to_submit_input(&inp, None, &OrderAdapterConfig::default(), &plan_cfg())
+            .unwrap_or_else(|e| panic!("golden-derived pipeline order must map: {e}"));
+        assert_eq!(s.l2_head_block, 80_507_010);
+        assert_eq!(s.quote_token_usd, 1.0); // tokenQuote is the stable, not WETH
+        assert_eq!(s.eth_usd, 2705.0);
+        assert_eq!(s.max_fee_per_gas, 40_252_000); // ceil(20_126_000 * 2.0)
+        assert_eq!(s.gas_limit, 910_000); // ceil(700_000 * 1.3)
+        assert_eq!(s.max_priority_fee_per_gas, 0);
+        assert_eq!(s.nonce, 3);
+        assert_eq!(s.order["quote_block"].as_u64(), Some(80_507_000));
+        assert!(s.order["order_id"].as_str().unwrap().starts_with("lr-rhengine-7-"));
+        assert!(s.min_profit_floor.unwrap() > 0);
+    }
+
+    #[test]
+    fn test_weth_is_the_python_governor_address() {
+        assert_eq!(WETH_ADDRESS, "0x0bd7d308f8e1639fab988df18a8011f41eacad73");
+    }
+
+    #[test]
+    fn test_refusals_have_python_names() {
+        let o = pipeline_order();
         let cfg = OrderAdapterConfig::default();
-        let plan_cfg = json!({});
-        let err = order_to_submit_input(
-            &order,
-            1005,
-            1700000000.0,
-            100_000_000,
-            Some(&wl),
-            &cfg,
-            &plan_cfg,
-            1,
-        )
-        .unwrap_err();
+        let pc = plan_cfg();
 
-        assert_eq!(err, "legA pool is not whitelisted");
+        let mut inp = base_input(&o);
+        inp.now_wall = inp.detected_at_utc + 5.0;
+        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc).unwrap_err().code, "dropped_stale");
+
+        let mut inp = base_input(&o);
+        inp.detected_at_utc = 0.0;
+        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc).unwrap_err().code, "dropped_age_unknown");
+
+        let mut inp = base_input(&o);
+        inp.head = 80_506_999;
+        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc).unwrap_err().code, "skipped_head_lag");
+
+        let mut o2 = o.clone();
+        o2.as_object_mut().unwrap().remove("eth_price_usd_used");
+        let inp = base_input(&o2);
+        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc).unwrap_err().code, "eth_price_missing");
+
+        let mut o3 = o.clone();
+        let m = o3.as_object_mut().unwrap();
+        m.remove("quote_block_number_used");
+        m.remove("detected_at_block");
+        let inp = base_input(&o3);
+        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc).unwrap_err().code, "quote_block_unknown");
+
+        let mut cfg2 = cfg.clone();
+        cfg2.eth_usd_start = Some(1000.0);
+        let inp = base_input(&o);
+        assert_eq!(order_to_submit_input(&inp, None, &cfg2, &pc).unwrap_err().code, "eth_price_drift");
+
+        let mut inp = base_input(&o);
+        inp.gas_price_wei = 0;
+        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc).unwrap_err().code, "gas_price_unavailable");
+    }
+
+    #[test]
+    fn test_whitelist_refusal_exact_reason() {
+        let o = pipeline_order();
+        let wl = PoolWhitelist::parse_str(
+            r#"["0x1111111111111111111111111111111111111111", "0x3333333333333333333333333333333333333333"]"#,
+        )
+        .unwrap();
+        let inp = base_input(&o);
+        let e = order_to_submit_input(&inp, Some(&wl), &OrderAdapterConfig::default(), &plan_cfg())
+            .unwrap_err();
+        assert_eq!(e.code, "sign_refused");
+        assert_eq!(e.detail, "legB pool is not whitelisted");
     }
 }

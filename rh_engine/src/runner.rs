@@ -12,12 +12,16 @@
 
 use crate::converter::node_full_log_to_raw_log_with_wall;
 use crate::diag_writer::{
-    assert_funds_paths_outside_diag, AuxDiagWriter, DiagWriterConfig, EngineDiagRecord,
+    assert_funds_paths_outside_diag, AuxDiagWriter, DiagWriterConfig,
 };
 use crate::live_rpc::{LiveRpc, LiveRpcConfig};
-use crate::order_adapter::{order_to_submit_input, OrderAdapterConfig};
+use crate::order_adapter::OrderAdapterConfig;
+use crate::order_flow::{
+    spawn_gas_price_refresher, AuxOutcomeJob, FeedArrivals, GasPriceCache, OrderPath, OrderStamps,
+    GAS_PRICE_TTL_MS,
+};
 use crate::pool_whitelist::PoolWhitelist;
-use crate::safety::verify_endpoint_loopback_if_test_bypasses;
+use crate::safety::assert_backdoor_build_is_offline;
 use crate::worker_pool::RpcWorkerPool;
 
 use clap::Args;
@@ -30,7 +34,6 @@ use rh_ctl::journal::PresendJournal;
 use rh_ctl::kill_file::KillFileChecker;
 use rh_ctl::server::{verify_parent_dir, ControlPlaneServer, ServerConfig};
 use rh_ctl::tracker::OutcomeTracker;
-use rh_ctl::types::{OutcomeResult, TokenDelta};
 
 #[cfg(feature = "test-mock")]
 use rh_sender::mock_server::MockTlsServer;
@@ -40,7 +43,7 @@ use rh_sender::Sender;
 use rh_signer::key::load_key_file;
 use rh_signer::signer::ExecutorSigner;
 use rh_submit::path_safety::verify_paths_safe;
-use rh_submit::{SubmitError, SubmitMode, Submitter};
+use rh_submit::{SubmitMode, Submitter};
 
 use rh_hotpath::event::HotpathEvent;
 use rh_hotpath::node::{run_node_ingest, NodeIngestConfig};
@@ -194,6 +197,49 @@ pub struct RunArgs {
     #[arg(long)]
     pub mock_sequencer_port: Option<u16>,
 
+    /// TEST-MOCK ONLY: JSONL of Pipeline-shaped orders injected into the order path once a lease is granted and
+    /// the governor is OK (stands in for orders the Pipeline would emit; the corpus that yields orders is not
+    /// available offline). Compiled out of release binaries.
+    #[cfg(feature = "test-mock")]
+    #[arg(long, hide = true)]
+    pub test_inject_orders: Option<PathBuf>,
+
+    /// Session id used in order ids (default rhengine<unix time>)
+    #[arg(long)]
+    pub run_id: Option<String>,
+
+    /// JSON file in `rh_plan::LivePlanConfig::from_json` form (executor_version, guard band, caps, ...)
+    #[arg(long)]
+    pub plan_config: Option<PathBuf>,
+
+    /// Startup ETH/USD for the order drift guard (omit = guard off)
+    #[arg(long)]
+    pub eth_usd_start: Option<f64>,
+
+    /// Max order age in ms (Python DEFAULT_MAX_ORDER_AGE_MS)
+    #[arg(long, default_value_t = 1500.0)]
+    pub max_order_age_ms: f64,
+
+    /// Python DEFAULT_MAX_FEE_MULTIPLIER
+    #[arg(long, default_value_t = 2.0)]
+    pub max_fee_multiplier: f64,
+
+    /// Python DEFAULT_GAS_LIMIT_MULTIPLIER
+    #[arg(long, default_value_t = 1.3)]
+    pub gas_limit_multiplier: f64,
+
+    /// Python MIN_BLOCK_MARGIN
+    #[arg(long, default_value_t = 15)]
+    pub min_block_margin: u64,
+
+    /// Python MIN_DEADLINE_MARGIN_S
+    #[arg(long, default_value_t = 1.5)]
+    pub min_deadline_margin_s: f64,
+
+    /// eth_gasPrice refresh period of the aux thread (ms)
+    #[arg(long, default_value_t = 1000)]
+    pub gas_price_refresh_ms: u64,
+
     /// Synthetic outcome delay in milliseconds for mock-live receipt polling
     #[arg(long, default_value_t = 50)]
     pub synthetic_outcome_delay_ms: u64,
@@ -228,17 +274,6 @@ impl EngineMode {
             )),
         }
     }
-}
-
-pub struct AuxOutcomeJob {
-    pub order_id: String,
-    pub tx_hash: String,
-    pub cur_head: u64,
-    pub receipt_status: u64,
-    pub outcome_result: OutcomeResult,
-    pub gas_spent: u128,
-    pub token_deltas: Vec<TokenDelta>,
-    pub outcome_delay: Duration,
 }
 
 fn derive_test_key_bytes() -> [u8; 32] {
@@ -318,29 +353,6 @@ fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<Execu
     .map_err(|e| format!("create ExecutorSigner: {:?}", e))
 }
 
-fn summarize_hist(hist: &Histogram<u64>) -> serde_json::Value {
-    let n = hist.len();
-    if n < 30 {
-        json!({
-            "n": n,
-            "status": "DEGENERATE",
-            "p50_ns": if n > 0 { Some(hist.value_at_quantile(0.50)) } else { None },
-            "p90_ns": if n > 0 { Some(hist.value_at_quantile(0.90)) } else { None },
-            "p99_ns": if n > 0 { Some(hist.value_at_quantile(0.99)) } else { None },
-            "max_ns": if n > 0 { Some(hist.max()) } else { None },
-        })
-    } else {
-        json!({
-            "n": n,
-            "status": "OK",
-            "p50_ns": hist.value_at_quantile(0.50),
-            "p90_ns": hist.value_at_quantile(0.90),
-            "p99_ns": hist.value_at_quantile(0.99),
-            "max_ns": hist.max(),
-        })
-    }
-}
-
 pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<serde_json::Value> {
     let mode = EngineMode::parse(&args.mode).map_err(|e| anyhow::anyhow!(e))?;
 
@@ -371,13 +383,13 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             .map_err(|e| anyhow::anyhow!("H1 path safety violation: {}", e))?;
     }
 
-    // 2. H2 Loopback Endpoint Safety
-    verify_endpoint_loopback_if_test_bypasses("node_ws", &args.node_ws)
-        .map_err(|e| anyhow::anyhow!("H2 network safety violation: {}", e))?;
-    verify_endpoint_loopback_if_test_bypasses("rpc_url", &args.rpc_url)
-        .map_err(|e| anyhow::anyhow!("H2 network safety violation: {}", e))?;
-    if let Some(ref feed) = args.feed_url {
-        verify_endpoint_loopback_if_test_bypasses("feed_url", feed)
+    // 2. H2 Loopback Endpoint Safety (local equivalent of the shared helper, see safety.rs)
+    {
+        let mut endpoints: Vec<&str> = vec![args.node_ws.as_str(), args.rpc_url.as_str()];
+        if let Some(ref feed) = args.feed_url {
+            endpoints.push(feed.as_str());
+        }
+        assert_backdoor_build_is_offline(&args.mode, &endpoints)
             .map_err(|e| anyhow::anyhow!("H2 network safety violation: {}", e))?;
     }
 
@@ -535,7 +547,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let sender: Option<Sender> = None;
 
     // 13. Submitter setup
-    let mut submitter = Submitter::new(
+    let submitter = Submitter::new(
         gate.clone(),
         signer,
         sender,
@@ -546,34 +558,53 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     )
     .map_err(|e| anyhow::anyhow!("Failed to create Submitter: {:?}", e))?;
 
+    // 13b. Gas price cache: filled synchronously here (cold path), then refreshed on an aux thread.
+    let gas_cache = Arc::new(GasPriceCache::default());
+    if let Ok((Some(gp), _)) = bootstrap_rpc.call_raw("eth_gasPrice", &[]) {
+        if let Ok(v) = u64::from_str_radix(gp.strip_prefix("0x").unwrap_or(&gp), 16) {
+            gas_cache.set(v);
+        }
+    }
+    let _gas_refresher = spawn_gas_price_refresher(
+        rpc_cfg.clone(),
+        gas_cache.clone(),
+        stop_flag.clone(),
+        Duration::from_millis(args.gas_price_refresh_ms),
+    )?;
+
     // 14. Aux Outcome Worker
     let (aux_tx, aux_rx): (StdSender<AuxOutcomeJob>, Receiver<AuxOutcomeJob>) = channel();
     let gate_aux = gate.clone();
-    let running_aux = stop_flag.clone();
+    let stop_aux = stop_flag.clone();
     let _aux_worker_handle = std::thread::Builder::new()
         .name("aux-outcome-worker".to_string())
         .spawn(move || {
             while let Ok(job) = aux_rx.recv() {
-                if !running_aux.load(Ordering::Relaxed) {
+                // `stop_flag` is the STOP request: true = shutting down.
+                if stop_aux.load(Ordering::Relaxed) {
                     break;
                 }
                 if job.outcome_delay.as_nanos() > 0 {
                     std::thread::sleep(job.outcome_delay);
                 }
-
                 // D5: Presend journal durable outcome fdatasync & Python order_outcome on aux thread!
-                let _ = gate_aux.report_outcome(
+                if let Err(e) = gate_aux.report_outcome(
                     &job.order_id,
                     job.outcome_result,
                     job.gas_spent,
                     Some(job.cur_head),
                     Some(job.receipt_status),
                     job.token_deltas,
-                );
+                ) {
+                    // Fail closed: an outcome that cannot be recorded leaves an unresolved in-flight order.
+                    eprintln!("[aux-outcome] report_outcome({}) failed: {:?}", job.order_id, e);
+                    gate_aux.halt(&format!("report_outcome failed for {}: {:?}", job.order_id, e));
+                    continue;
+                }
 
                 // Wait for outcome_ack from Python bridge
                 let start_wait = Instant::now();
-                while running_aux.load(Ordering::Relaxed) && start_wait.elapsed() < Duration::from_secs(10) {
+                while !stop_aux.load(Ordering::Relaxed) && start_wait.elapsed() < Duration::from_secs(10) {
                     if !gate_aux.is_outcome_ack_pending() || gate_aux.is_halted() {
                         break;
                     }
@@ -655,7 +686,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         node_ws: args.node_ws.clone(),
         addresses: addresses_vec,
         node_core: None,
-        tx,
+        tx: tx.clone(),
         stop_flag: stop_flag.clone(),
         counters: counters.clone(),
         health: None,
@@ -666,27 +697,74 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         .name("node_ingest".to_string())
         .spawn(move || run_node_ingest(node_config))?;
 
-    // T_int latency histograms
-    let mut hist_t_int = Histogram::<u64>::new(3).unwrap();
-    let mut hist_pipeline = Histogram::<u64>::new(3).unwrap();
-    let mut hist_plan = Histogram::<u64>::new(3).unwrap();
-    let mut hist_gate = Histogram::<u64>::new(3).unwrap();
-    let mut hist_sign = Histogram::<u64>::new(3).unwrap();
-    let mut hist_journal = Histogram::<u64>::new(3).unwrap();
-    let mut hist_send = Histogram::<u64>::new(3).unwrap();
-    let mut hist_feed_to_order = Histogram::<u64>::new(3).unwrap();
-
+    // Order path (adapter -> Submitter) + T_int metrics
     let adapter_cfg = OrderAdapterConfig {
-        max_fee_multiplier: 2.0,
-        default_gas_limit: 500_000,
-        max_quote_lag_blocks: args.max_quote_lag_blocks,
+        max_fee_multiplier: args.max_fee_multiplier,
+        gas_limit_multiplier: args.gas_limit_multiplier,
+        min_block_margin: args.min_block_margin,
+        min_deadline_margin_s: args.min_deadline_margin_s,
+        max_order_age_ms: args.max_order_age_ms,
+        eth_usd_start: args.eth_usd_start,
+        eth_usd_drift_max: 0.2,
+        run_id: args
+            .run_id
+            .clone()
+            .unwrap_or_else(|| format!("rhengine{}", chrono::Utc::now().timestamp())),
     };
-    let plan_cfg_json = json!({});
+    let plan_cfg_json: serde_json::Value = match &args.plan_config {
+        Some(p) => serde_json::from_str(&std::fs::read_to_string(p)?)
+            .map_err(|e| anyhow::anyhow!("plan config {:?}: {}", p, e))?,
+        None => json!({}),
+    };
+    let mut order_path = OrderPath::new(
+        gate.clone(),
+        submitter,
+        whitelist,
+        adapter_cfg,
+        plan_cfg_json,
+        diag_writer.clone(),
+        gas_cache.clone(),
+        GAS_PRICE_TTL_MS,
+        aux_tx,
+        Duration::from_millis(args.synthetic_outcome_delay_ms),
+    );
+    let mut hist_pipeline_all = Histogram::<u64>::new(3).unwrap();
+    let mut feed_arrivals = FeedArrivals::new(8192);
+    let mut feed_events = 0u64;
+
+    // Optional feed ingest (T_int feed-arrival stamps only; see D-notes: FeedTx has no L2 block number).
+    let feed_handle = if let Some(ref url) = args.feed_url {
+        let feed_cfg = rh_hotpath::feed::FeedIngestConfig {
+            feed_url: url.clone(),
+            feed_core: None,
+            tx: tx.clone(),
+            stop_flag: stop_flag.clone(),
+            counters: counters.clone(),
+            health: None,
+            extra_root_certs: Vec::new(),
+        };
+        Some(
+            std::thread::Builder::new()
+                .name("feed_ingest".to_string())
+                .spawn(move || rh_hotpath::feed::run_feed_ingest(feed_cfg))?,
+        )
+    } else {
+        None
+    };
 
     let mut current_head = initial_head;
-    let mut orders_processed = 0u64;
-    let mut orders_sent = 0u64;
-    let mut orders_refused = 0u64;
+
+    #[cfg(feature = "test-mock")]
+    let mut injected: Vec<serde_json::Value> = match &args.test_inject_orders {
+        Some(p) => std::fs::read_to_string(p)?
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| serde_json::from_str(l))
+            .collect::<Result<Vec<_>, _>>()?,
+        None => Vec::new(),
+    };
+    #[cfg(feature = "test-mock")]
+    injected.reverse();
 
     let start_instant = Instant::now();
     let target_duration = args.duration_s.map(Duration::from_secs);
@@ -699,6 +777,24 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             if start_instant.elapsed() >= target {
                 break;
             }
+        }
+
+        #[cfg(feature = "test-mock")]
+        if !injected.is_empty() && gate.is_governor_ok() && !gate.current_lease_id().is_empty() {
+            let o = injected.pop().unwrap();
+            let now_wall = SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .map(|d| d.as_secs_f64())
+                .unwrap_or(0.0);
+            let t = rh_hotpath::clock::mono_ns();
+            let st = OrderStamps {
+                t_log_recv: t,
+                t_pipeline_done: t,
+                t_order_built: t,
+                t_feed_arrival: None,
+                detected_at_utc: now_wall,
+            };
+            let r = order_path.handle_order(&o, &st, current_head);
         }
 
         match rx.recv_timeout(Duration::from_millis(10)) {
@@ -714,141 +810,36 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         .duration_since(SystemTime::UNIX_EPOCH)
                         .map(|d| d.as_secs_f64())
                         .unwrap_or(0.0);
+                    // Wall time of the log's arrival = now minus the monotonic time spent since recv.
+                    let since_recv_s =
+                        rh_hotpath::clock::mono_ns().saturating_sub(t_log_recv) as f64 / 1e9;
+                    let detected_at_utc = now_wall - since_recv_s;
 
                     let raw = node_full_log_to_raw_log_with_wall(&log, Some(now_wall));
                     if let Ok(decoded) = raw.decode() {
                         let outcome = pl.handle_log(&decoded);
                         let t_pipeline_done = rh_hotpath::clock::mono_ns();
-                        let pipe_dur = t_pipeline_done.saturating_sub(t_log_recv);
-                        let _ = hist_pipeline.record(pipe_dur.max(1));
+                        let _ = hist_pipeline_all.record(t_pipeline_done.saturating_sub(t_log_recv).max(1));
 
                         if let LogOutcome::Applied { signals, .. } = outcome {
                             for s in signals {
                                 if let Some(order_val) = s.order {
-                                    orders_processed += 1;
-                                    let order_id = order_val
-                                        .get("order_id")
-                                        .or_else(|| order_val.get("id"))
-                                        .and_then(|v| v.as_str())
-                                        .unwrap_or("ord_unknown")
-                                        .to_string();
-
-                                    let t_order_built = s.order_built_ns.unwrap_or(t_pipeline_done);
-                                    let feed_arrival = log.recv_ns; // In feed ingest mode, feed arrival stamp
-                                    if feed_arrival > 0 && t_order_built >= feed_arrival {
-                                        let _ = hist_feed_to_order
-                                            .record(t_order_built.saturating_sub(feed_arrival).max(1));
-                                    }
-
-                                    // Pool whitelist check & adaptation
-                                    let nonce = gate.local_nonce();
-                                    let _t_plan_start = rh_hotpath::clock::mono_ns();
-                                    let sub_input_res = order_to_submit_input(
-                                        &order_val,
-                                        current_head,
-                                        now_wall,
-                                        100_000_000,
-                                        whitelist.as_ref(),
-                                        &adapter_cfg,
-                                        &plan_cfg_json,
-                                        nonce,
-                                    );
-
-                                    let sub_input = match sub_input_res {
-                                        Ok(inp) => inp,
-                                        Err(_refusal_err) => {
-                                            orders_refused += 1;
-                                            diag_writer.emit(EngineDiagRecord::new_signal(
-                                                "refused_wl",
-                                                &order_id,
-                                                1,
-                                            ));
-                                            continue;
-                                        }
+                                    let st = OrderStamps {
+                                        t_log_recv,
+                                        t_pipeline_done,
+                                        t_order_built: s.order_built_ns.unwrap_or(t_pipeline_done),
+                                        t_feed_arrival: feed_arrivals.get(&log.tx_hash),
+                                        detected_at_utc,
                                     };
-
-                                    let t_plan_built = rh_hotpath::clock::mono_ns();
-
-                                    // Submitter execution chain
-                                    match submitter.submit_order(&sub_input) {
-                                        Ok(outcome) => {
-                                            let timing = &outcome.timing;
-                                            let _ = hist_plan.record(timing.plan_ns.max(1));
-                                            let _ = hist_gate.record(timing.gate_reserve_ns.max(1));
-                                            let _ = hist_sign.record(timing.sign_ns.max(1));
-                                            let _ = hist_journal.record(timing.commit_fdatasync_ns.max(1));
-                                            let _ = hist_send.record(timing.send_raw_ns.max(1));
-
-                                            let t_signed = t_plan_built + timing.sign_ns;
-                                            let t_journal_durable = t_signed + timing.commit_fdatasync_ns;
-                                            let t_send_raw_returned = t_journal_durable + timing.send_raw_ns;
-                                            let total_int = t_send_raw_returned.saturating_sub(t_log_recv);
-                                            let _ = hist_t_int.record(total_int.max(1));
-
-                                            if outcome.refused_by_mode {
-                                                orders_refused += 1;
-                                                diag_writer.emit(EngineDiagRecord::new_order_timing(
-                                                    &order_id,
-                                                    2,
-                                                    t_log_recv,
-                                                    t_pipeline_done,
-                                                    t_plan_built,
-                                                    t_signed,
-                                                    t_journal_durable,
-                                                    t_send_raw_returned,
-                                                    feed_arrival,
-                                                ));
-                                            } else {
-                                                orders_sent += 1;
-                                                diag_writer.emit(EngineDiagRecord::new_order_timing(
-                                                    &order_id,
-                                                    1,
-                                                    t_log_recv,
-                                                    t_pipeline_done,
-                                                    t_plan_built,
-                                                    t_signed,
-                                                    t_journal_durable,
-                                                    t_send_raw_returned,
-                                                    feed_arrival,
-                                                ));
-
-                                                // Pass job to aux outcome worker
-                                                let job = AuxOutcomeJob {
-                                                    order_id: outcome.order_id,
-                                                    tx_hash: outcome.tx_hash,
-                                                    cur_head: current_head,
-                                                    receipt_status: 1,
-                                                    outcome_result: OutcomeResult::Success,
-                                                    gas_spent: 100_000,
-                                                    token_deltas: Vec::new(),
-                                                    outcome_delay: Duration::from_millis(
-                                                        args.synthetic_outcome_delay_ms,
-                                                    ),
-                                                };
-                                                let _ = aux_tx.send(job);
-                                            }
-                                        }
-                                        Err(SubmitError::GateRefused(r)) => {
-                                            orders_refused += 1;
-                                            diag_writer.emit(EngineDiagRecord::new_signal(
-                                                "refused_gate",
-                                                &order_id,
-                                                r.reason as u64,
-                                            ));
-                                        }
-                                        Err(_err) => {
-                                            orders_refused += 1;
-                                            diag_writer.emit(EngineDiagRecord::new_signal(
-                                                "submit_err",
-                                                &order_id,
-                                                1,
-                                            ));
-                                        }
-                                    }
+                                    let _ = order_path.handle_order(&order_val, &st, current_head);
                                 }
                             }
                         }
                     }
+                }
+                HotpathEvent::FeedTx(ev) => {
+                    feed_events += 1;
+                    feed_arrivals.note(ev.tx_hash, ev.recv_ns);
                 }
                 HotpathEvent::NodeHead0(head) => {
                     if head.block > current_head {
@@ -868,40 +859,59 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     // Stop node ingest thread and worker pool
     stop_flag.store(true, Ordering::SeqCst);
     let _ = node_handle.join();
+    if let Some(h) = feed_handle {
+        let _ = h.join();
+    }
 
-    // Invariant Audit: hot thread zero writes, zero blocking RPC
+    // Invariant audit: hot thread zero file writes, zero RPC (both are real instruments, see live_rpc / diag_writer)
+    let hot_file_writes = diag_writer.hot_thread_file_writes.load(Ordering::SeqCst);
+    let hot_rpc = pl.hot_thread_rpc_calls + crate::live_rpc::hot_thread_rpc_calls();
     assert_eq!(
-        diag_writer.hot_thread_file_writes.load(Ordering::SeqCst),
-        0,
+        hot_file_writes, 0,
         "CRITICAL INVARIANT VIOLATION: hot thread performed file writes!"
     );
     assert_eq!(
-        diag_writer.hot_thread_rpc.load(Ordering::SeqCst),
-        0,
+        hot_rpc, 0,
         "CRITICAL INVARIANT VIOLATION: hot thread performed blocking RPC!"
     );
 
     // Generate metrics.json
     let metrics_path = diag_dir.join("metrics.json");
+    let m = &order_path.metrics;
+    let ds = diag_writer.stats();
     let summary = json!({
         "mode": args.mode,
-        "orders_processed": orders_processed,
-        "orders_sent": orders_sent,
-        "orders_refused": orders_refused,
+        "test_bypasses_compiled": rh_submit::TEST_BYPASSES_COMPILED,
+        "orders_processed": m.orders_seen,
+        "orders_sent": m.orders_sent,
+        "orders_refused_by_mode": m.orders_refused_by_mode,
+        "orders_refused": m.orders_refused,
+        "refusal_counts": m.refusal_counts,
+        "orders_with_feed_stamp": m.orders_with_feed_stamp,
+        "feed_events": feed_events,
         "diag_dropped": diag_writer.dropped_count(),
-        "hot_thread_file_writes": diag_writer.hot_thread_file_writes.load(Ordering::Relaxed),
-        "hot_thread_rpc": diag_writer.hot_thread_rpc.load(Ordering::Relaxed),
-        "t_int": summarize_hist(&hist_t_int),
-        "segments": {
-            "pipeline": summarize_hist(&hist_pipeline),
-            "plan": summarize_hist(&hist_plan),
-            "gate": summarize_hist(&hist_gate),
-            "sign": summarize_hist(&hist_sign),
-            "journal": summarize_hist(&hist_journal),
-            "send": summarize_hist(&hist_send),
-            "feed_to_order": summarize_hist(&hist_feed_to_order),
-        }
+        "diag_delivered": ds.delivered,
+        "diag_rotations": ds.rotations,
+        "diag_archived_segments": ds.archived_segments,
+        "diag_placement": diag_writer.placement().log_line(),
+        "hot_thread_file_writes": hot_file_writes,
+        "hot_thread_rpc": hot_rpc,
+        "t_int": crate::order_flow::summarize_hist(&m.t_int),
+        "pipeline_all_logs": crate::order_flow::summarize_hist(&hist_pipeline_all),
+        "segments": m.segments_json(),
     });
+
+    #[cfg(feature = "test-mock")]
+    let summary = {
+        let mut v = summary;
+        let recv: Vec<String> = _mock_seq
+            .as_ref()
+            .map(|m| m.received_requests().iter().map(hex::encode).collect())
+            .unwrap_or_default();
+        v["mock_sequencer_received_hex"] = json!(recv);
+        v["sent_records"] = json!(order_path.sent_records);
+        v
+    };
 
     let mut metrics_file = File::create(&metrics_path)?;
     serde_json::to_writer_pretty(&mut metrics_file, &summary)?;
