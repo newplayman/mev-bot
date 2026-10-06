@@ -40,6 +40,7 @@ BASE_NAMES = {"USDG": O.USDG_ADDR, "WETH": O.WETH_ADDR, "USDC": O.USDC_ADDR}
 GAS_UNITS_TRI_DEFAULT = int(MEDIAN_GAS_USED * 1.5)       # ESTIMATE: 2-leg median x 1.5, not measured for 3 legs
 
 ST_QUOTED, ST_ERROR, ST_STALE = "QUOTED", "ERROR", "STALE"
+ST_HEAD_BEHIND = "HEAD_BEHIND_SIGNAL"
 ST_LEG_FAILED, ST_ZERO_LEG, ST_NO_VALID, ST_EMPTY = "LegQuoteFailed", "ZeroLegOutput", "NoValidQuotes", "REVERT_EMPTY"
 ST_DUP, ST_THROTTLED, ST_SUPERSEDED = "DUP", "THROTTLED_CYCLE", "SUPERSEDED"
 ST_RATE, ST_PENDING_END = "RATE_LIMITED", "PENDING_AT_SHUTDOWN"
@@ -280,14 +281,15 @@ def hook_revert_of(revert: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]
 class TriQuoter:
     def __init__(self, client: O.MeteredClient, graph: Graph, bytecode: str, sizes_usd: List[float], gas_units: int,
                  hook_gas_extra: int, max_lag_blocks: int, next_block_max_wait_blocks: int = 20,
-                 head_refresh_s: float = 0.2, clock: Callable[[], float] = time.monotonic):
+                 head_refresh_s: float = 0.2, clock: Callable[[], float] = time.monotonic,
+                 max_head_wait_s: float = 2.0, sleep: Callable[[float], None] = time.sleep):
         self.client, self.graph = client, graph
         self.sizes_usd = sorted(set(float(x) for x in sizes_usd))
         self.gas_units, self.hook_gas_extra = gas_units, hook_gas_extra
         self.max_lag_blocks, self.next_wait_blocks = max_lag_blocks, next_block_max_wait_blocks
         # head / base fee / ETH-USD cache and the state override are the onchain_quoter's (WETH/USDG pool slot0)
         self.chain = O.Quoter(client, {}, bytecode, self.sizes_usd or [1.0], gas_units, hook_gas_extra, max_lag_blocks,
-                              head_refresh_s=head_refresh_s, clock=clock)
+                              head_refresh_s=head_refresh_s, clock=clock, max_head_wait_s=max_head_wait_s, sleep=sleep)
         self.pending: List[Dict[str, Any]] = []
         self.quote_calls = 0
         self._lock = threading.RLock()
@@ -317,7 +319,15 @@ class TriQuoter:
         return {"ok": dec}
 
     def quote(self, cyc: Cycle, trigger_block: int, trigger_pool: str, source: str) -> Tuple[str, Dict[str, Any]]:
-        head, base_fee = self.head()
+        started = self.chain.clock()
+        with self.chain._lock:
+            head, base_fee = self.chain._head_locked(force=True)
+        while head < trigger_block and self.chain.clock() - started < self.chain.max_head_wait_s:
+            self.chain.sleep(min(0.05, max(0.0, self.chain.max_head_wait_s - (self.chain.clock() - started))))
+            with self.chain._lock:
+                head, base_fee = self.chain._head_locked(force=True)
+        if head < trigger_block:
+            return ST_HEAD_BEHIND, {"head": head, "trigger_block": trigger_block, "error": ST_HEAD_BEHIND}
         if head - trigger_block > self.max_lag_blocks:
             return ST_STALE, {"head": head, "lag_blocks": head - trigger_block}
         eth = self.chain.eth_usd(head)
@@ -334,7 +344,8 @@ class TriQuoter:
             "base": base, "tokens": list(cyc.tokens), "pools": list(cyc.pools),
             "venues": [r.venue for r in recs], "venue_combo": "+".join(r.venue for r in recs),
             "hooked_legs": hooked_legs, "hook_gas_not_modeled": hooked_legs > 0 and self.hook_gas_extra == 0,
-            "v2_fee_assumed": [bool(r.info.get("v2_fee_assumed")) for r in recs],
+            "v2_fee_assumed": any(bool(r.info.get("v2_fee_assumed")) for r in recs),
+            "v2_fee_assumed_legs": [bool(r.info.get("v2_fee_assumed")) for r in recs],
             "eth_usd": eth, "base_fee_wei": base_fee, "gas_units": gas_units, "gas_usd": gas_usd,
             "gas_note": "ESTIMATE（2 腿 MEDIAN_GAS_USED x 1.5，未实测 3 腿）", "rpc_calls_quoter": 1,
             "still_positive_next_block": None, "scope": "THEORETICAL"}
@@ -377,6 +388,8 @@ class TriQuoter:
                 row["next_block_note"] = "UNRESOLVED_AT_SHUTDOWN"
                 done.append(row)
             elif head <= p["head"]:
+                keep.append(p)
+            elif head < row.get("trigger_block", 0):
                 keep.append(p)
             elif head - p["head"] > self.next_wait_blocks:
                 row["next_block_note"] = "NEXT_BLOCK_TOO_LATE"
@@ -572,7 +585,8 @@ def run(cfg: Dict[str, Any], client_inner: Any, follower: O.DecisionFollower, by
     pacer = O.Pacer(bucket, client, cfg["max_rps"], cfg["quiet_rps"], cfg.get("quiet_file"), cfg.get("pause_file"),
                     cfg["pause_lag_s"], cfg["health_interval_s"], clock=clock, wall=wall)
     tq = TriQuoter(client, graph, bytecode, cfg["sizes_usd"], cfg["gas_units"], cfg["hook_gas_extra"], cfg["max_lag_blocks"],
-                   head_refresh_s=cfg.get("head_refresh_s", 0.2), clock=clock)
+                   head_refresh_s=cfg.get("head_refresh_s", 0.2), clock=clock,
+                   max_head_wait_s=cfg.get("max_head_wait_s", 2.0), sleep=sleep)
     stats, writer = TriStats(), O.RowWriter(out_path)
     sched = TriScheduler(tq, bucket, stats, writer, cfg["bases"], cfg.get("max_z", 5), cfg.get("max_cycles_per_trigger", 12),
                          cfg.get("cycle_min_interval_blocks", 10), cfg.get("max_queue_wait_s", 2.0))
@@ -700,6 +714,7 @@ def parse_args(argv=None):
     p.add_argument("--out", type=Path, required=True, help="tri_quotes.jsonl.gz (tri_stats.json goes next to it)")
     p.add_argument("--stop-file", type=Path, default=None)
     p.add_argument("--max-lag-blocks", type=int, default=20)
+    p.add_argument("--max-head-wait-s", type=float, default=2.0)
     p.add_argument("--gas-units-tri", type=int, default=GAS_UNITS_TRI_DEFAULT,
                    help="ESTIMATE: 2-leg MEDIAN_GAS_USED (tools/stock_token_radar_engine.py:105) x 1.5")
     p.add_argument("--hook-gas-extra", type=int, default=0, help="extra gas PER hooked leg (0 = hook gas NOT modeled)")
@@ -729,7 +744,7 @@ def main(argv=None) -> int:
     if not graph.pools:
         raise SystemExit("empty pool graph (no RESOLVED pools with known fee/venue)")
     cfg = {"max_rps": a.max_rps, "quiet_rps": a.quiet_rps, "quiet_file": a.quiet_file, "pause_file": a.pause_file,
-           "pause_lag_s": a.pause_lag_s, "health_interval_s": a.health_interval_s,
+           "pause_lag_s": a.pause_lag_s, "health_interval_s": a.health_interval_s, "max_head_wait_s": a.max_head_wait_s,
            "sizes_usd": [float(x) for x in a.sizes_usd.split(",") if x.strip()], "stop_file": a.stop_file,
            "max_lag_blocks": a.max_lag_blocks, "gas_units": a.gas_units_tri, "hook_gas_extra": a.hook_gas_extra,
            "bases": parse_bases(a.bases), "max_z": a.max_z, "max_cycles_per_trigger": a.max_cycles_per_trigger,

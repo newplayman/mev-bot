@@ -913,6 +913,12 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
     """Section "链上精确报价（旁路）": all amounts THEORETICAL (eth_call round trip, not extrapolated)."""
     from tools.chain_census.onchain_stock_flow import malformed_quote_rows
     malformed = malformed_quote_rows(rows)
+    pre_signal = [r for r in rows if r.get("status") == "QUOTED" and isinstance(r.get("head"), int)
+                  and not isinstance(r.get("head"), bool) and isinstance(r.get("block"), int)
+                  and not isinstance(r.get("block"), bool) and r["head"] < r["block"]]
+    pre_signal_net = sum(float(r["net_usd"]) for r in pre_signal if isinstance(r.get("net_usd"), (int, float))
+                         and not isinstance(r.get("net_usd"), bool))
+    rows = [r for r in rows if r not in pre_signal]
     quoted = [r for r in rows if r.get("status") == "QUOTED" and
               (r.get("category") == CONTROL_NAME or
                (isinstance(r.get("head"), int) and not isinstance(r.get("head"), bool)
@@ -960,6 +966,8 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
         agree += 1 if ((q > 0) == (e > 0)) else 0
     rate = (agree / n_cmp) if n_cmp else None
     flags = ["ONCHAIN_ROWS_MALFORMED"] if malformed["total"] else []
+    if pre_signal:
+        flags.append("ONCHAIN_PRE_SIGNAL_ROWS")
     if rate is not None and rate < ONCHAIN_AGREE_MIN:
         flags.append("ONCHAIN_QUOTER_DISAGREES")
     cons = {"n_compared": n_cmp, "degenerate": n_cmp < DEGENERATE_N, "sign_agreement": rate,
@@ -973,6 +981,7 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
                                  "next_block_known": len(known_all),
                                  "next_block_still_positive_share": (sum(1 for r in known_all if r["still_positive_next_block"]) / len(known_all)) if known_all else None},
            "control_consistency": cons, "hook_revert": hook_sec, "stats": stats,
+           "pre_signal_state": {"rows": len(pre_signal), "reference_net_usd": pre_signal_net},
            "malformed_rows": malformed,
            "caveat": "全部为理论值（eth_call 精确往返，hook 在 eth_call 内真实执行；hook 额外 gas 未建模时净利偏高）；"
                      "块末仍开=下一块重报同 size 的近似；仅采集窗口内，不外推；deciding 池取状态版本较旧者，流量可能偏低。"}
@@ -1004,7 +1013,18 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
 def tri_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any]], versions: Any = None,
                        static_min_blocks: int = 600, gap_waterfall_sec: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Section "三角环路（链上精确报价）": tri_scanner rows, all amounts THEORETICAL (one eth_call per cycle, all sizes)."""
-    quoted = [r for r in rows if r.get("status") == "QUOTED"]
+    quoted_all = [r for r in rows if r.get("status") == "QUOTED"]
+    pre_signal = [r for r in quoted_all if isinstance(r.get("head"), int) and not isinstance(r.get("head"), bool)
+                  and isinstance(r.get("trigger_block", r.get("block")), int)
+                  and r["head"] < r.get("trigger_block", r.get("block"))]
+    pre_signal_net = sum(float(r["net_usd"]) for r in pre_signal if isinstance(r.get("net_usd"), (int, float))
+                         and not isinstance(r.get("net_usd"), bool))
+    quoted = [r for r in quoted_all if r not in pre_signal]
+    def is_assumed_fee(r: Dict[str, Any]) -> bool:
+        val = r.get("v2_fee_assumed")
+        return val is True or (isinstance(val, list) and any(val)) or any(r.get("v2_fee_assumed_legs") or [])
+    assumed_rows = [r for r in quoted if is_assumed_fee(r)]
+    quoted = [r for r in quoted if not is_assumed_fee(r)]
     pos_g = [r for r in quoted if r.get("gross_usd") is not None and r["gross_usd"] > 0]
     pos_n = [r for r in quoted if r.get("net_usd") is not None and r["net_usd"] > 0]
     known = [r for r in pos_g if r.get("still_positive_next_block") is not None]
@@ -1023,10 +1043,12 @@ def tri_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any
         "hook_revert": {"label": "HOOK_REVERT = hook 拒绝我方调用者（可能为白名单/限制交易者），对我方不可达",
                         "rows": sum(hr.values()), "top10_hook_address": [{"hook_address": k, "rows": v} for k, v in hr.most_common(10)]},
         "stats": stats}
+    sec["pre_signal_state"] = {"rows": len(pre_signal), "reference_net_usd": pre_signal_net}
+    sec["flags"] = ["ONCHAIN_PRE_SIGNAL_ROWS"] if pre_signal else []
     detail = None
     if versions is not None:
         from tools.chain_census.onchain_stock_flow import stock_flow_cycles
-        sf = stock_flow_cycles(quoted, versions, static_min_blocks)
+        sf = stock_flow_cycles(quoted + assumed_rows, versions, static_min_blocks)
         detail = sf.pop("flow_items_detail")
         sec["stock_flow"] = sf
         items = [{"value": d["value"], "venue_combo": d["venue_combo"], "hooked_legs": d["hooked_legs"], "tokens": d["tokens"]}
@@ -1037,6 +1059,15 @@ def tri_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any
         items = [{"value": r["net_usd"], "venue_combo": r.get("venue_combo"), "hooked_legs": r.get("hooked_legs"),
                   "tokens": r.get("tokens")} for r in pos_n]
         basis = "all_positive_net_rows_not_deduped"
+    assumed_pos = sorted((r for r in assumed_rows if isinstance(r.get("net_usd"), (int, float)) and r["net_usd"] > 0),
+                         key=lambda r: (-r["net_usd"], tuple(r.get("pools") or [])))
+    assumed_sf = sec["stock_flow"].get("assumed_fee", {}) if sec["stock_flow"].get("available") else {}
+    sec["assumed_fee"] = {"rows": len(assumed_rows), "positive_profit_rows": len(assumed_pos),
+                          "flow_value_usd": assumed_sf.get("flow_value_usd", sum(r["net_usd"] for r in assumed_pos)),
+                          "stock_value_usd": assumed_sf.get("stock_value_usd", 0.0),
+                          "top20_cycles": [{"net_usd": r["net_usd"], "pools": r.get("pools"), "tokens": r.get("tokens"),
+                                            "venue_combo": r.get("venue_combo"), "head": r.get("head"),
+                                            "trigger_block": r.get("trigger_block")} for r in assumed_pos[:20]]}
     from tools.chain_census.onchain_stock_flow import malformed_quote_rows
     sec["malformed_rows"] = malformed_quote_rows(rows, cycle=True)
     by_h: Dict[Any, List[float]] = defaultdict(list)
@@ -1257,6 +1288,8 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         rep["onchain_quotes"] = onchain_quotes_section(orows, ost, ver, static_min_blocks)
         if "ONCHAIN_ROWS_MALFORMED" in rep["onchain_quotes"]["flags"] and "ONCHAIN_ROWS_MALFORMED" not in rep["report_flags"]:
             rep["report_flags"].append("ONCHAIN_ROWS_MALFORMED")
+        if "ONCHAIN_PRE_SIGNAL_ROWS" in rep["onchain_quotes"]["flags"] and "ONCHAIN_PRE_SIGNAL_ROWS" not in rep["report_flags"]:
+            rep["report_flags"].append("ONCHAIN_PRE_SIGNAL_ROWS")
     if tri_quotes:
         tst = None
         tp = tri_stats or Path(tri_quotes).with_name("tri_stats.json")
@@ -1269,6 +1302,8 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
             from tools.chain_census.onchain_stock_flow import build_pool_versions
             tver = build_pool_versions(shards_dir, {p for r in trows for p in (r.get("pools") or [])})
         rep["tri_quotes"] = tri_quotes_section(trows, tst, tver, static_min_blocks, rep.get("gap_waterfall"))
+        if rep["tri_quotes"].get("pre_signal_state", {}).get("rows") and "ONCHAIN_PRE_SIGNAL_ROWS" not in rep["report_flags"]:
+            rep["report_flags"].append("ONCHAIN_PRE_SIGNAL_ROWS")
     _degrade(rep)
     return rep
 
@@ -1392,6 +1427,9 @@ def render_md(r: Dict[str, Any]) -> str:
             L.append(f"- **警告 ONCHAIN_ROWS_MALFORMED**: 缺 head/net_usd/池字段计数 {oq['malformed_rows']}（未计入任何金额）")
         if "SHARDS_MISSING" in oq.get("flags", []):
             L.append("- **警告 SHARDS_MISSING**: 未提供 shards，无法区分存量/流量")
+        if oq.get("pre_signal_state", {}).get("rows"):
+            ps = oq["pre_signal_state"]
+            L.append(f"- **警告 ONCHAIN_PRE_SIGNAL_ROWS**: {ps['rows']} 行 head < block，参考净利 {ps['reference_net_usd']:.6g} USD；已排除所有金额")
         hk = oq["hook_revert"]
         L.append(f"- HOOKED 按状态: {oq['by_category'].get('HOOKED', {}).get('status_counts')}；成功报价的 hooked 对 {hk['hooked_pairs_quoted_ok']}，"
                  f"HOOK_REVERT 行 {hk['hook_revert_rows']}（对 {hk['hook_revert_pairs']}）。{hk['label']}")
@@ -1406,6 +1444,15 @@ def render_md(r: Dict[str, Any]) -> str:
     if tq:
         L += ["", "## 三角环路（链上精确报价）", tq["conclusion"], f"- {tq['caveat']}", f"- 状态计数: {tq['status_counts']}"]
         sf = tq["stock_flow"]
+        ps = tq.get("pre_signal_state", {})
+        if ps.get("rows"):
+            L.append(f"- **警告 ONCHAIN_PRE_SIGNAL_ROWS**: {ps['rows']} 行 head < trigger_block，参考净利 {ps['reference_net_usd']:.6g} USD；已排除所有金额")
+        af = tq.get("assumed_fee", {})
+        if af.get("rows"):
+            L.append(f"- 假设费率 assumed_fee（不进入已验证金额/头条）: {af['rows']} 环，正利润 {af['positive_profit_rows']}；"
+                     f"flow {af['flow_value_usd']:.6g} USD，stock {af['stock_value_usd']:.6g} USD")
+            for cyc in af["top20_cycles"]:
+                L.append(f"  - {cyc['net_usd']:.6g} USD: {cyc['pools']} tokens={cyc['tokens']} head={cyc['head']}")
         if sf["available"]:
             for nm in ("flow", "stock"):
                 x = sf[nm]

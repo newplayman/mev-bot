@@ -218,6 +218,36 @@ def test_eth_usd_from_slot0():
     assert O.sqrt_to_eth_usd("0x" + w(0)) is None
 
 
+def test_quote_forces_fresh_head_and_never_pins_before_signal():
+    rpc = FakeRpc(head=100)
+    q, cl, _, clock = mk_quoter(rpc)
+    q.head()                              # deliberately cache a head behind the signal
+    q.head_refresh_s = 1e9
+    q.sleep = clock.sleep
+    rpc.head = 101
+    ctx, err = q.prepare(O.CAT_HOOKED, 101, sig())
+    assert err is None
+    status, row = q.quote(ctx, sig())
+    assert status == O.ST_QUOTED and row["head"] >= 101
+    calls = cl.inner.quoter_calls()
+    assert calls and all(int(p[1], 16) >= 101 for p in calls)
+
+
+def test_quote_head_behind_signal_times_out_without_quote_rpc():
+    rpc = FakeRpc(head=100)
+    clock = FakeClock()
+    bucket = O.TokenBucket(1e6, clock=clock, sleep=clock.sleep)
+    cl = O.MeteredClient(rpc, bucket)
+    q = O.Quoter(cl, META, BYTECODE, [30.0], 100_000, 0, 20, clock=clock,
+                 head_refresh_s=1e9, max_head_wait_s=0.1, sleep=clock.sleep)
+    ctx, err = q.prepare(O.CAT_HOOKED, 101, sig())
+    assert err is None
+    status, row = q.quote(ctx, sig())
+    assert status == O.ST_HEAD_BEHIND and row["head"] < 101
+    assert not cl.inner.quoter_calls()
+    assert not any(m == "eth_call" and p[0]["to"] == O.POOL_WETH_USDG for m, p in rpc.log)
+
+
 # ---------------------------------------------------------------- tokens / usd
 def test_usd_conversion_6_and_18_decimals():
     assert O.usd_to_raw(100, USDG, 2000.0) == 100_000_000
@@ -1238,6 +1268,18 @@ def test_stock_flow_with_real_shards(tmp_path):
     assert fl["top1_share"] == pytest.approx(16.0 / 18.5) and fl["top3_share"] == pytest.approx(1.0)
     assert [(p["pool"], p["value_usd"], p["items"]) for p in fl["top10_pools"]] == [(Y_, 16.0, 2), (Z2, 2.5, 1)]
     assert sf["uncovered_by_shards_rows"] == 1 and sf["positive_quote_rows"] == 50 + 3 + 2 + 2 + 2 + 1
+
+
+def test_pre_signal_rows_excluded_and_flagged_with_reference_amount():
+    v = SF.PoolVersions({PARK: [(10, 0)], OTH: [(11, 0)]}, (0, 100))
+    good = sq(PARK, OTH, 20, 5.0)
+    bad = dict(sq(PARK, OTH, 20, 99.0), block=21)
+    sf = SF.stock_flow([good, bad], v, 600)
+    assert sf["pre_signal_state"] == {"rows": 1, "reference_net_usd": 99.0}
+    assert sf["flow"]["value_sum_usd"] == 5.0 and sf["stock"]["value_sum_usd"] == 0
+    sec = R.onchain_quotes_section([good, bad], None, v)
+    assert sec["pre_signal_state"] == {"rows": 1, "reference_net_usd": 99.0}
+    assert "ONCHAIN_PRE_SIGNAL_ROWS" in sec["flags"] and sec["non_control_total"]["quoted"] == 1
 
 
 def test_stock_flow_static_min_blocks_is_a_parameter(tmp_path):

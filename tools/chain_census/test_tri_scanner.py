@@ -899,6 +899,26 @@ def test_stock_flow_cycles_hand_computed():
     assert sorted(d["value"] for d in det) == [2.0, 2.5, 3.0, 6.0] and {d["deciding_pool"] for d in det} == {P, C, D, G4[0]}
 
 
+def test_tri_quote_head_boundary_refresh_timeout_and_pin():
+    rpc = TriRpc(head=100)
+    tq, cl, _, ck = mk_tq(rpc)
+    tq.head()
+    rpc.head = 101
+    status, row = tq.quote(T.Cycle((USDG, X, Y), (A, P, B)), 101, A, "TEST")
+    assert status == T.ST_QUOTED and row["head"] >= 101
+    assert cl.inner.quoter_calls() and all(int(p[1], 16) >= 101 for p in cl.inner.quoter_calls())
+
+    rpc2 = TriRpc(head=100)
+    bucket = O.TokenBucket(1e6, clock=ck, sleep=ck.sleep)
+    cl2 = O.MeteredClient(rpc2, bucket)
+    tq2 = T.TriQuoter(cl2, graph(), "0x6001", [30.0], GAS_UNITS, 0, 20, clock=ck,
+                      max_head_wait_s=0.1, sleep=ck.sleep)
+    status, row = tq2.quote(T.Cycle((USDG, X, Y), (A, P, B)), 101, A, "TEST")
+    assert status == T.ST_HEAD_BEHIND and row["head"] < 101
+    assert not cl2.inner.quoter_calls()
+    assert not any(m == "eth_call" and p[0]["to"] == O.POOL_WETH_USDG for m, p in rpc2.log)
+
+
 def test_stock_flow_cycles_span_boundary_599_vs_600():
     v = SF.PoolVersions({A: [(1, 0)], P: [(2, 0)], B: [(3, 0)]}, (0, 5000))
     r599 = [trow(G1, 100, 1.0), trow(G1, 699, 2.0)]
@@ -913,6 +933,20 @@ def test_stock_flow_cycles_direction_in_key_and_deciding_is_oldest_of_three():
     rows = [trow(G1, 100, 3.0), trow(G1, 101, 4.0, tokens=(USDG, Y, X))]            # two token orders = two directions
     sf = SF.stock_flow_cycles(rows, v, 600)
     assert sf["flow"]["items"] == 2 and sf["flow"]["top10_pools"][0]["pool"] == B
+
+
+def test_report_tri_pre_signal_and_assumed_fee_are_separate_from_verified_amounts():
+    valid = dict(trow(G1, 100, 6.0), trigger_block=99, v2_fee_assumed=[False, False, False])
+    assumed = dict(trow(G2, 100, 8.0), trigger_block=99, v2_fee_assumed=[True, False, False])
+    assumed_dup = dict(assumed, net_usd=7.0)
+    pre = dict(trow(G4, 100, 50.0), trigger_block=101, v2_fee_assumed=[False, False, False])
+    sec = R.tri_quotes_section([valid, assumed, assumed_dup, pre], None, versions(), 600)
+    assert sec["pre_signal_state"] == {"rows": 1, "reference_net_usd": 50.0}
+    assert sec["assumed_fee"]["rows"] == 2 and sec["assumed_fee"]["positive_profit_rows"] == 2
+    assert sec["assumed_fee"]["flow_value_usd"] == 8.0 and sec["assumed_fee"]["top20_cycles"][0]["pools"] == list(G2)
+    assert sec["stock_flow"]["flow"]["value_sum_usd"] == 6.0
+    assert sec["stock_flow"]["stock"]["value_sum_usd"] == 0
+    assert "8.0" not in sec["conclusion"]
 
 
 # ---------------------------------------------------------------------------------------------- report section

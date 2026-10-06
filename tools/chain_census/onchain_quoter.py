@@ -58,9 +58,10 @@ CAT_CONTROL = "CONTROL"
 CATEGORIES = (CAT_HOOKED, CAT_NOT_INIT, CAT_FEE, CAT_ITER_CAP, CAT_CONTROL)
 
 ST_QUOTED, ST_ERROR, ST_STALE, ST_UNPRICED = "QUOTED", "ERROR", "STALE", "UNPRICED"
+ST_HEAD_BEHIND = "HEAD_BEHIND_SIGNAL"
 ST_MISMATCH = "POOLKEY_MISMATCH"
 ST_RATE, ST_PAUSED_LAG, ST_PAUSED_FILE, ST_DUP = "RATE_LIMITED", "PAUSED_LAG", "PAUSED_FILE", "DUP"
-ROW_STATUSES = (ST_QUOTED, ST_ERROR, ST_STALE, ST_UNPRICED)
+ROW_STATUSES = (ST_QUOTED, ST_ERROR, ST_STALE, ST_UNPRICED, ST_HEAD_BEHIND)
 ALL_STATUSES = (ST_QUOTED, ST_ERROR, ST_STALE, ST_UNPRICED, ST_MISMATCH, ST_RATE, ST_PAUSED_LAG, ST_PAUSED_FILE, ST_DUP)
 
 
@@ -506,7 +507,8 @@ class Quoter:
     def __init__(self, client: MeteredClient, meta: Dict[str, Dict[str, Any]], bytecode: str, sizes_usd: List[float],
                  gas_units: int, hook_gas_extra: int, max_lag_blocks: int, v2_fee_bps_default: int = 30,
                  head_refresh_s: float = 0.2, eth_refresh_s: float = 300.0, next_block_max_wait_blocks: int = 20,
-                 clock: Callable[[], float] = time.monotonic, coarse_sizes_usd: Optional[List[float]] = None):
+                 clock: Callable[[], float] = time.monotonic, coarse_sizes_usd: Optional[List[float]] = None,
+                 max_head_wait_s: float = 2.0, sleep: Callable[[float], None] = time.sleep):
         self.client, self.meta, self.bytecode = client, meta, bytecode
         self.sizes_usd = sorted(float(x) for x in sizes_usd)
         coarse = sorted(set(float(x) for x in (coarse_sizes_usd or [])) & set(self.sizes_usd))
@@ -517,6 +519,7 @@ class Quoter:
         self.max_lag_blocks, self.v2_fee_default = max_lag_blocks, v2_fee_bps_default
         self.head_refresh_s, self.eth_refresh_s, self.clock = head_refresh_s, eth_refresh_s, clock
         self.next_wait_blocks = next_block_max_wait_blocks
+        self.max_head_wait_s, self.sleep = max(0.0, max_head_wait_s), sleep
         self.override = {STATE_OVERRIDE_ADDR: {"code": bytecode}}
         self._head: Optional[int] = None
         self._base_fee = 0
@@ -530,9 +533,9 @@ class Quoter:
         with self._lock:
             return self._head_locked()
 
-    def _head_locked(self) -> Tuple[int, int]:
+    def _head_locked(self, force: bool = False) -> Tuple[int, int]:
         now = self.clock()
-        if self._head is None or now - self._head_t >= self.head_refresh_s:
+        if force or self._head is None or now - self._head_t >= self.head_refresh_s:
             h = int(self.client.call("eth_blockNumber", [])["result"], 16)
             self._head_t = now
             if h != self._head:
@@ -619,7 +622,15 @@ class Quoter:
                 "hooked": bool(info_c.get("hooked") or info_e.get("hooked"))}, None
 
     def quote(self, ctx: Dict[str, Any], sig: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
-        head, base_fee = self.head()
+        started = self.clock()
+        with self._lock:
+            head, base_fee = self._head_locked(force=True)
+        while head < ctx["block"] and self.clock() - started < self.max_head_wait_s:
+            self.sleep(min(0.05, max(0.0, self.max_head_wait_s - (self.clock() - started))))
+            with self._lock:
+                head, base_fee = self._head_locked(force=True)
+        if head < ctx["block"]:
+            return ST_HEAD_BEHIND, {"head": head, "block": ctx["block"], "error": ST_HEAD_BEHIND}
         if head - ctx["block"] > self.max_lag_blocks:
             return ST_STALE, {"head": head, "lag_blocks": head - ctx["block"]}
         eth = self.eth_usd(head)
@@ -704,6 +715,8 @@ class Quoter:
                 p["row"]["next_block_note"] = "UNRESOLVED_AT_SHUTDOWN"
                 done.append(p["row"])
             elif head <= p["head"]:
+                keep.append(p)
+            elif head < p["ctx"]["block"]:
                 keep.append(p)
             elif head - p["head"] > self.next_wait_blocks:
                 p["row"]["next_block_note"] = "NEXT_BLOCK_TOO_LATE"
@@ -952,7 +965,8 @@ def run(cfg: Dict[str, Any], client_inner: Any, follower: DecisionFollower, byte
     pacer = Pacer(bucket, client, cfg["max_rps"], cfg["quiet_rps"], cfg.get("quiet_file"), cfg.get("pause_file"),
                   cfg["pause_lag_s"], cfg["health_interval_s"], clock=clock, wall=wall)
     q = Quoter(client, meta, bytecode, cfg["sizes_usd"], cfg["gas_units"], cfg["hook_gas_extra"], cfg["max_lag_blocks"],
-               v2_fee_bps_default=cfg.get("v2_fee_bps", 30), clock=clock, coarse_sizes_usd=cfg.get("coarse_sizes_usd"))
+               v2_fee_bps_default=cfg.get("v2_fee_bps", 30), clock=clock, coarse_sizes_usd=cfg.get("coarse_sizes_usd"),
+               max_head_wait_s=cfg.get("max_head_wait_s", 2.0), sleep=sleep)
     stats, writer = Stats(), RowWriter(out_path)
     sched = Scheduler(q, bucket, stats, writer, cfg["control_pct"], cfg.get("pair_min_interval_blocks", 10),
                       cfg["max_queue_wait_s"])
@@ -1052,6 +1066,7 @@ def parse_args(argv=None):
     p.add_argument("--stop-file", type=Path, default=None)
     p.add_argument("--control-sample-pct", type=float, default=2.0)
     p.add_argument("--max-lag-blocks", type=int, default=20)
+    p.add_argument("--max-head-wait-s", type=float, default=2.0, help="wait for node head to reach signal block before quoting")
     p.add_argument("--gas-units-two-leg", type=int, default=MEDIAN_GAS_USED,
                    help="default = MEDIAN_GAS_USED of tools/stock_token_radar_engine.py:105")
     p.add_argument("--hook-gas-extra", type=int, default=0, help="extra gas for hooked pools (0 = hook gas NOT modeled)")
@@ -1076,7 +1091,7 @@ def main(argv=None) -> int:
     if not meta:
         raise SystemExit("no pool metadata: give --watchlist and/or --registry")
     cfg = {"max_rps": a.max_rps, "quiet_rps": a.quiet_rps, "quiet_file": a.quiet_file, "pause_file": a.pause_file,
-           "pause_lag_s": a.pause_lag_s, "health_interval_s": a.health_interval_s,
+           "pause_lag_s": a.pause_lag_s, "health_interval_s": a.health_interval_s, "max_head_wait_s": a.max_head_wait_s,
            "sizes_usd": [float(x) for x in a.sizes_usd.split(",") if x.strip()], "stop_file": a.stop_file,
            "control_pct": a.control_sample_pct, "max_lag_blocks": a.max_lag_blocks, "gas_units": a.gas_units_two_leg,
            "hook_gas_extra": a.hook_gas_extra, "v2_fee_bps": a.v2_fee_bps, "max_queue_wait_s": a.max_queue_wait_s,

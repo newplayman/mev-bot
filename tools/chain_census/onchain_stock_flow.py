@@ -131,6 +131,11 @@ def stock_flow(rows: List[Dict[str, Any]], versions: PoolVersions, static_min_bl
     """rows: QUOTED non-control quote rows.  Only rows with net_usd > 0 matter."""
     cand = [r for r in rows if r.get("status") == "QUOTED" and r.get("category") != "CONTROL"]
     malformed = malformed_quote_rows(cand)
+    pre_signal = [r for r in cand if isinstance(r.get("head"), int) and not isinstance(r.get("head"), bool)
+                  and isinstance(r.get("block"), int) and not isinstance(r.get("block"), bool) and r["head"] < r["block"]]
+    pre_signal_amount = sum(float(r["net_usd"]) for r in pre_signal
+                            if isinstance(r.get("net_usd"), (int, float)) and not isinstance(r.get("net_usd"), bool))
+    cand = [r for r in cand if r not in pre_signal]
     pos = []
     for r in cand:                                     # no silent drops: malformed rows are counted and flagged
         if (isinstance(r.get("head"), int) and not isinstance(r.get("head"), bool)
@@ -181,6 +186,7 @@ def stock_flow(rows: List[Dict[str, Any]], versions: PoolVersions, static_min_bl
         return {"pools": len({g[0] for g in gs}), "groups": len(gs), "value_usd": sum(stock_vals[g] for g in gs)}
     top_named = _top_named(static_groups, stock_vals, groups)
     return {"available": True, "static_min_blocks": static_min_blocks, "malformed_rows": malformed,
+            "pre_signal_state": {"rows": len(pre_signal), "reference_net_usd": pre_signal_amount},
             "caveat": "deciding 池取状态版本较旧者，流量可能偏低",
             "deciding_pool_rule": "状态版本较旧（较久未动）的那个池；平手取 cheap。近似：行内无价格偏离量",
             "positive_quote_rows": len(pos) + len(uncovered), "uncovered_by_shards_rows": len(uncovered),
@@ -193,14 +199,27 @@ def stock_flow(rows: List[Dict[str, Any]], versions: PoolVersions, static_min_bl
                       "label": "STATIC_INVENTORY 存量：一次性价值（取最大），不计入流量；理论值"}}
 
 
-def stock_flow_cycles(rows: List[Dict[str, Any]], versions: PoolVersions, static_min_blocks: int = 600) -> Dict[str, Any]:
+def stock_flow_cycles(rows: List[Dict[str, Any]], versions: PoolVersions, static_min_blocks: int = 600,
+                      _partition_assumed: bool = True) -> Dict[str, Any]:
     """Stock vs flow for 3-pool cycles (tri_scanner rows with `pools`, `tokens`, `head`, `net_usd`).  Same rules as
     stock_flow: a positive cycle is counted ONCE per ((pool, version) x 3, token order) with value = max over its quotes;
     the DECIDING pool is the one of the three with the OLDEST state version (ties -> the earliest leg); a deciding
     (pool, version) whose positive quotes span >= static_min_blocks heads, or whose pool never appears in the window logs,
     is STATIC_INVENTORY (stock, one-time value = max per (pool, version)), never in the flow.  `flow_items_detail` holds
     the deduped flow items (value, deciding pool, venue_combo, hooked_legs, tokens) for report breakdowns."""
-    pos = [r for r in rows if r.get("status") == "QUOTED" and r.get("net_usd") is not None and r["net_usd"] > 0
+    quoted = [r for r in rows if r.get("status") == "QUOTED"]
+    pre_signal = [r for r in quoted if isinstance(r.get("head"), int) and not isinstance(r.get("head"), bool)
+                  and isinstance(r.get("trigger_block", r.get("block")), int)
+                  and r["head"] < r.get("trigger_block", r.get("block"))]
+    pre_signal_amount = sum(float(r["net_usd"]) for r in pre_signal
+                            if isinstance(r.get("net_usd"), (int, float)) and not isinstance(r.get("net_usd"), bool))
+    quoted = [r for r in quoted if r not in pre_signal]
+    is_assumed = lambda r: (r.get("v2_fee_assumed") is True or any(r.get("v2_fee_assumed_legs") or [])
+                            or (isinstance(r.get("v2_fee_assumed"), list) and any(r["v2_fee_assumed"])))
+    assumed = [r for r in quoted if is_assumed(r)] if _partition_assumed else []
+    if _partition_assumed:
+        quoted = [r for r in quoted if not is_assumed(r)]
+    pos = [r for r in quoted if r.get("net_usd") is not None and r["net_usd"] > 0
            and isinstance(r.get("head"), int) and len(r.get("pools") or []) == 3]
     uncovered = [r for r in pos if not versions.covers(r["head"])]
     pos = [r for r in pos if versions.covers(r["head"])]
@@ -241,7 +260,18 @@ def stock_flow_cycles(rows: List[Dict[str, Any]], versions: PoolVersions, static
     tri_static = {g: {**v, "reason": "NEVER_TOUCHED_IN_WINDOW" if not versions.has_touch(g[0]) else "SPAN_GE_STATIC_MIN_BLOCKS"}
                   for g, v in static_groups.items()}
     tri_groups = {g: [a for a in ann if (a["d"], a["vd"]) == g] for g in static_groups}
+    assumed_positive = [r for r in assumed if isinstance(r.get("net_usd"), (int, float)) and r["net_usd"] > 0]
+    assumed_sorted = sorted(assumed_positive, key=lambda r: (-r["net_usd"], tuple(r.get("pools") or [])))
+    assumed_sf = stock_flow_cycles(assumed, versions, static_min_blocks, _partition_assumed=False) if assumed else None
     return {"available": True, "static_min_blocks": static_min_blocks,
+            "pre_signal_state": {"rows": len(pre_signal), "reference_net_usd": pre_signal_amount},
+            "assumed_fee": {"rows": len(assumed), "positive_profit_rows": len(assumed_positive),
+                            "flow_value_usd": assumed_sf["flow"]["value_sum_usd"] if assumed_sf else 0.0,
+                            "stock_value_usd": assumed_sf["stock"]["value_sum_usd"] if assumed_sf else 0.0,
+                            "top20_cycles": [{"net_usd": r["net_usd"], "pools": r.get("pools"),
+                                             "tokens": r.get("tokens"), "venue_combo": r.get("venue_combo"),
+                                             "head": r.get("head"), "trigger_block": r.get("trigger_block")}
+                                            for r in assumed_sorted[:20]]},
             "deciding_pool_rule": "三池中状态版本最旧（最久未动）者；平手取靠前的腿。近似：行内无价格偏离量",
             "positive_quote_rows": len(pos) + len(uncovered), "uncovered_by_shards_rows": len(uncovered),
             "flow": {**_val([it["value"] for it in flow_items.values()]), **_top(flow_by_pool),
