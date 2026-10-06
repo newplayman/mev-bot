@@ -19,6 +19,9 @@ fn test_bench_all_modes_durability_and_permissions() {
         prealloc_mb: 1, // 1 MB for fast offline test
         interval_ms: 0,
         bg_writer_mbps: 0,
+        bg_file_mb: 2048,
+        min_free_gb: 0,
+        keep_files: true,
         modes: vec![
             BenchMode::Fdatasync,
             BenchMode::Fsync,
@@ -113,6 +116,9 @@ fn test_refusal_when_base_path_exists() {
         prealloc_mb: 1,
         interval_ms: 0,
         bg_writer_mbps: 0,
+        bg_file_mb: 2048,
+        min_free_gb: 0,
+        keep_files: false,
         modes: vec![BenchMode::None],
     };
 
@@ -140,6 +146,9 @@ fn test_refusal_when_mode_file_exists() {
         prealloc_mb: 1,
         interval_ms: 0,
         bg_writer_mbps: 0,
+        bg_file_mb: 2048,
+        min_free_gb: 0,
+        keep_files: false,
         modes: vec![BenchMode::Fdatasync],
     };
 
@@ -165,6 +174,9 @@ fn test_refusal_when_parent_missing() {
         prealloc_mb: 1,
         interval_ms: 0,
         bg_writer_mbps: 0,
+        bg_file_mb: 2048,
+        min_free_gb: 0,
+        keep_files: false,
         modes: vec![BenchMode::None],
     };
 
@@ -190,6 +202,9 @@ fn test_degenerate_flag_when_n_less_than_30() {
         prealloc_mb: 1,
         interval_ms: 0,
         bg_writer_mbps: 0,
+        bg_file_mb: 2048,
+        min_free_gb: 0,
+        keep_files: false,
         modes: vec![BenchMode::None],
     };
 
@@ -216,6 +231,9 @@ fn test_slot_bytes_validation() {
         prealloc_mb: 1,
         interval_ms: 0,
         bg_writer_mbps: 0,
+        bg_file_mb: 2048,
+        min_free_gb: 0,
+        keep_files: false,
         modes: vec![BenchMode::None],
     };
     let err = run_benchmark(&opts).expect_err("must reject slot_bytes = 1024");
@@ -230,6 +248,9 @@ fn test_slot_bytes_validation() {
         prealloc_mb: 1,
         interval_ms: 0,
         bg_writer_mbps: 0,
+        bg_file_mb: 2048,
+        min_free_gb: 0,
+        keep_files: false,
         modes: vec![BenchMode::None],
     };
     let err_overflow = run_benchmark(&opts_overflow).expect_err("must reject record_bytes > slot_bytes");
@@ -244,6 +265,9 @@ fn test_slot_bytes_validation() {
         prealloc_mb: 1,
         interval_ms: 0,
         bg_writer_mbps: 0,
+        bg_file_mb: 2048,
+        min_free_gb: 0,
+        keep_files: false,
         modes: vec![BenchMode::OdirectDsync],
     };
     let err_odirect = run_benchmark(&opts_odirect).expect_err("must reject odirect with 512");
@@ -263,6 +287,9 @@ fn test_background_writer_portable() {
         prealloc_mb: 1,
         interval_ms: 2, // run for ~200ms so background writer achieves throughput
         bg_writer_mbps: 50,
+        bg_file_mb: 2048,
+        min_free_gb: 0,
+        keep_files: false,
         modes: vec![BenchMode::None],
     };
 
@@ -302,6 +329,7 @@ fn test_cli_end_to_end() {
         .arg("20")
         .arg("--modes")
         .arg("none,fsync")
+        .arg("--keep-files")
         .arg("--out")
         .arg(&out_json)
         .arg("--append-jsonl")
@@ -352,4 +380,81 @@ fn test_cli_end_to_end() {
         .expect("execute cli second time");
 
     assert!(!fail_status.success(), "CLI must fail when mode files already exist");
+}
+
+#[test]
+fn test_measurement_files_removed_by_default() {
+    let dir = tempdir().expect("create tempdir");
+    let base_path = dir.path().join("cleanup_journal");
+
+    let opts = BenchOptions {
+        base_path: base_path.clone(),
+        records: 50,
+        record_bytes: 256,
+        slot_bytes: 4096,
+        prealloc_mb: 1,
+        interval_ms: 0,
+        bg_writer_mbps: 0,
+        bg_file_mb: 2048,
+        min_free_gb: 0,
+        keep_files: false,
+        modes: vec![BenchMode::None],
+    };
+
+    let _ = run_benchmark(&opts).expect("benchmark run succeeds");
+    let mode_file = mode_file_path(&base_path, BenchMode::None);
+    assert!(
+        !mode_file.exists(),
+        "Measurement file must be removed by default when keep_files is false"
+    );
+}
+
+#[test]
+fn test_free_space_guard_refuses_cli() {
+    let dir = tempdir().expect("create tempdir");
+    let base_path = dir.path().join("guard_cli");
+    let bin_path = env!("CARGO_BIN_EXE_rh-journal-bench");
+
+    let output = Command::new(bin_path)
+        .arg("--path")
+        .arg(&base_path)
+        .arg("--records")
+        .arg("50")
+        .arg("--min-free-gb")
+        .arg("999999")
+        .output()
+        .expect("execute cli");
+
+    assert!(!output.status.success(), "CLI must fail when min-free-gb is absurdly high");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("Free-space guard refused"),
+        "Expected free-space guard refusal message, got: {}",
+        stderr
+    );
+}
+
+#[test]
+fn test_bg_file_mb_validation_cli() {
+    let dir = tempdir().expect("create tempdir");
+    let base_path = dir.path().join("bg_cap_cli");
+    let bin_path = env!("CARGO_BIN_EXE_rh-journal-bench");
+
+    let output = Command::new(bin_path)
+        .arg("--path")
+        .arg(&base_path)
+        .arg("--records")
+        .arg("50")
+        .arg("--bg-file-mb")
+        .arg("5000")
+        .output()
+        .expect("execute cli");
+
+    assert!(!output.status.success(), "CLI must fail when bg-file-mb > 4096");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("bg-file-mb (5000) exceeds maximum allowed 4096"),
+        "Expected cap error message, got: {}",
+        stderr
+    );
 }

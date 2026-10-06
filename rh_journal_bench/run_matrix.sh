@@ -14,7 +14,7 @@ mkdir -p "$DIR"
 mkdir -p "$(dirname "$OUTJSONL")"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BIN="$SCRIPT_DIR/target/release/rh-journal-bench"
+BIN="${RH_JBENCH_BIN:-$SCRIPT_DIR/target/release/rh-journal-bench}"
 
 if [ ! -f "$BIN" ]; then
     echo "[run_matrix] Binary $BIN not found, building..."
@@ -24,9 +24,6 @@ fi
 CMD_PREFIX=()
 if command -v nice >/dev/null 2>&1; then
     CMD_PREFIX+=(nice -n 19)
-fi
-if command -v ionice >/dev/null 2>&1; then
-    CMD_PREFIX+=(ionice -c3)
 fi
 
 MODES=(
@@ -47,6 +44,7 @@ echo "==========================================================================
 echo " Starting benchmark matrix"
 echo " Target directory: $DIR"
 echo " Output JSONL:     $OUTJSONL"
+echo " Binary path:      $BIN"
 echo " Modes:            ${MODES[*]}"
 echo " Intervals (ms):   ${INTERVALS[*]}"
 echo " BG rates (MB/s):  ${BG_RATES[*]}"
@@ -54,6 +52,10 @@ echo " Records:          $RECORDS"
 echo " Slot bytes:       $SLOT_BYTES"
 echo " Prefix:           ${CMD_PREFIX[*]:-(none)}"
 echo "================================================================================"
+
+echo "Disk space before matrix run:"
+df -h "$DIR"
+echo ""
 
 TOTAL_RUNS=$(( ${#MODES[@]} * ${#INTERVALS[@]} * ${#BG_RATES[@]} ))
 CURRENT_RUN=0
@@ -74,6 +76,8 @@ for mode in "${MODES[@]}"; do
                 --slot-bytes "$SLOT_BYTES" \
                 --interval-ms "$interval" \
                 --bg-writer-mbps "$bg" \
+                --bg-file-mb 2048 \
+                --min-free-gb 10 \
                 --modes "$mode" \
                 --append-jsonl "$OUTJSONL" || RUN_STATUS=$?
 
@@ -88,6 +92,10 @@ for mode in "${MODES[@]}"; do
 done
 
 echo ""
+echo "Disk space after matrix run:"
+df -h "$DIR"
+echo ""
+
 echo "================================================================================"
 echo " Matrix execution finished. Analyzing results from $OUTJSONL..."
 echo "================================================================================"
@@ -156,7 +164,8 @@ print(f"{'-'*135}\n")
 if degenerate_records:
     print(f"[退化项自检] 发现 {len(degenerate_records)} 个退化档位 (n < 30 或 degenerate=true)，已排除出判据裁决：")
     for d in degenerate_records:
-        print(f"  - 模式: {d.get('mode')}, interval: {d.get('interval_ms')}ms, bg: {d.get('bg_writer_mbps')}MB/s, 样本量 n: {d.get('n')}")
+        reason_msg = f", 原因: {d.get('reason')}" if d.get('reason') else ""
+        print(f"  - 模式: {d.get('mode')}, interval: {d.get('interval_ms')}ms, bg: {d.get('bg_writer_mbps')}MB/s, 样本量 n: {d.get('n')}{reason_msg}")
 else:
     print("[退化项自检] 全部档位样本量均达标 (n >= 30)，无退化项。")
 

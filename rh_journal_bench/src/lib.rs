@@ -83,6 +83,9 @@ pub struct BenchOptions {
     pub prealloc_mb: u64,
     pub interval_ms: u64,
     pub bg_writer_mbps: u64,
+    pub bg_file_mb: u64,
+    pub min_free_gb: u64,
+    pub keep_files: bool,
     pub modes: Vec<BenchMode>,
 }
 
@@ -96,6 +99,9 @@ impl Default for BenchOptions {
             prealloc_mb: 64,
             interval_ms: 20,
             bg_writer_mbps: 0,
+            bg_file_mb: 2048,
+            min_free_gb: 10,
+            keep_files: false,
             modes: vec![
                 BenchMode::Fdatasync,
                 BenchMode::Fsync,
@@ -116,6 +122,8 @@ pub struct Metadata {
     pub interval_ms: u64,
     pub prealloc_mb: u64,
     pub bg_writer_mbps: u64,
+    pub bg_file_mb: u64,
+    pub min_free_gb: u64,
     pub host_uname: String,
 }
 
@@ -129,6 +137,8 @@ pub struct ModeResult {
     pub path: String,
     pub n: u64,
     pub degenerate: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
     pub p50: f64,
     pub p90: f64,
     pub p99: f64,
@@ -143,6 +153,42 @@ pub struct ModeResult {
     pub mean_us: f64,
     pub filesystem_type: String,
     pub device: String,
+}
+
+#[derive(Debug)]
+pub enum BenchError {
+    InvalidInput(String),
+    FloorViolated(Box<ModeResult>),
+    Io(std::io::Error),
+    Other(String),
+}
+
+impl std::fmt::Display for BenchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidInput(msg) => write!(f, "Invalid input: {}", msg),
+            Self::FloorViolated(res) => {
+                let reason = res.reason.as_deref().unwrap_or("Free-space floor violated");
+                write!(f, "Floor violated: {}", reason)
+            }
+            Self::Io(e) => write!(f, "I/O error: {}", e),
+            Self::Other(msg) => write!(f, "{}", msg),
+        }
+    }
+}
+
+impl std::error::Error for BenchError {}
+
+impl From<std::io::Error> for BenchError {
+    fn from(e: std::io::Error) -> Self {
+        Self::Io(e)
+    }
+}
+
+impl From<String> for BenchError {
+    fn from(s: String) -> Self {
+        Self::Other(s)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -278,15 +324,24 @@ impl Drop for AlignedBuffer {
 
 pub struct BackgroundWriter {
     stop_flag: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    total_written: std::sync::Arc<std::sync::atomic::AtomicU64>,
     handle: Option<std::thread::JoinHandle<std::io::Result<u64>>>,
     start_time: std::time::Instant,
     file_path: PathBuf,
 }
 
 impl BackgroundWriter {
-    pub fn start(dir: &Path, rate_mbps: u64) -> std::io::Result<Self> {
+    pub fn start(dir: &Path, rate_mbps: u64, cap_mb: u64) -> std::io::Result<Self> {
         let stop_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let flag_clone = std::sync::Arc::clone(&stop_flag);
+        let total_written = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let total_written_clone = std::sync::Arc::clone(&total_written);
+
+        let cap_bytes: u64 = if cap_mb == 0 {
+            1024 * 1024
+        } else {
+            cap_mb.saturating_mul(1024 * 1024)
+        };
 
         let file_path = dir.join(format!(
             ".rh_bg_writer_{}_{}.tmp",
@@ -303,16 +358,18 @@ impl BackgroundWriter {
             .open(&file_path)?;
 
         let handle = std::thread::spawn(move || {
-            use std::io::Write;
+            use std::io::{Seek, SeekFrom, Write};
 
             let target_bytes_per_sec = rate_mbps * 1024 * 1024;
-            let chunk_size = if target_bytes_per_sec >= 200 * 1024 * 1024 {
+            let base_chunk_size = if target_bytes_per_sec >= 200 * 1024 * 1024 {
                 1024 * 1024
             } else if target_bytes_per_sec >= 50 * 1024 * 1024 {
                 256 * 1024
             } else {
                 64 * 1024
             };
+            let chunk_size = std::cmp::min(base_chunk_size as u64, cap_bytes) as usize;
+            let chunk_size = std::cmp::max(chunk_size, 1);
 
             let chunk = vec![0xa5u8; chunk_size];
             let chunk_duration = Duration::from_secs_f64(
@@ -320,7 +377,7 @@ impl BackgroundWriter {
             );
 
             let sync_threshold: u64 = 64 * 1024 * 1024; // 64 MiB
-            let mut total_written: u64 = 0;
+            let mut current_offset: u64 = 0;
             let mut bytes_since_sync: u64 = 0;
             let mut mut_file = file;
 
@@ -335,9 +392,25 @@ impl BackgroundWriter {
                     break;
                 }
 
-                mut_file.write_all(&chunk)?;
-                total_written += chunk_size as u64;
-                bytes_since_sync += chunk_size as u64;
+                if current_offset >= cap_bytes {
+                    mut_file.seek(SeekFrom::Start(0))?;
+                    current_offset = 0;
+                }
+
+                let to_write = std::cmp::min(chunk.len() as u64, cap_bytes - current_offset) as usize;
+
+                mut_file.write_all(&chunk[..to_write])?;
+                current_offset += to_write as u64;
+                total_written_clone.fetch_add(to_write as u64, std::sync::atomic::Ordering::Relaxed);
+                bytes_since_sync += to_write as u64;
+
+                let file_len = mut_file.metadata()?.len();
+                assert!(
+                    file_len <= cap_bytes,
+                    "Background writer file size {} exceeded cap {}",
+                    file_len,
+                    cap_bytes
+                );
 
                 if bytes_since_sync >= sync_threshold {
                     #[cfg(target_os = "linux")]
@@ -363,7 +436,8 @@ impl BackgroundWriter {
                 }
             }
 
-            Ok(total_written)
+            let thread_written = total_written_clone.load(std::sync::atomic::Ordering::Relaxed);
+            Ok(thread_written)
         });
 
         // Brief warm-up to ensure background thread starts writing before measurement loop starts
@@ -371,19 +445,29 @@ impl BackgroundWriter {
 
         Ok(Self {
             stop_flag,
+            total_written,
             handle: Some(handle),
             start_time: std::time::Instant::now(),
             file_path,
         })
     }
 
+    pub fn total_bytes_written(&self) -> u64 {
+        self.total_written.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub fn file_path(&self) -> &Path {
+        &self.file_path
+    }
+
     pub fn stop(&mut self) -> f64 {
         self.stop_flag.store(true, std::sync::atomic::Ordering::Relaxed);
-        let total_written = if let Some(h) = self.handle.take() {
+        let thread_written = if let Some(h) = self.handle.take() {
             h.join().unwrap_or(Ok(0)).unwrap_or(0)
         } else {
             0
         };
+        let total_written = std::cmp::max(thread_written, self.total_bytes_written());
         let elapsed = self.start_time.elapsed().as_secs_f64();
         let _ = std::fs::remove_file(&self.file_path);
 
@@ -566,6 +650,8 @@ pub fn collect_metadata(base_path: &Path, opts: &BenchOptions) -> Metadata {
         interval_ms: opts.interval_ms,
         prealloc_mb: opts.prealloc_mb,
         bg_writer_mbps: opts.bg_writer_mbps,
+        bg_file_mb: opts.bg_file_mb,
+        min_free_gb: opts.min_free_gb,
         host_uname,
     }
 }
@@ -667,6 +753,65 @@ fn get_host_uname() -> String {
     }
 }
 
+#[allow(clippy::unnecessary_cast)]
+pub fn get_available_space_bytes(path: &Path) -> Result<u64, String> {
+    let probe_path = if path.exists() {
+        path.to_path_buf()
+    } else {
+        path.parent().unwrap_or(Path::new(".")).to_path_buf()
+    };
+
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+
+    let c_path = CString::new(probe_path.as_os_str().as_bytes())
+        .map_err(|e| format!("Invalid path for statvfs: {}", e))?;
+
+    let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
+    let ret = unsafe { libc::statvfs(c_path.as_ptr(), &mut stat) };
+    if ret != 0 {
+        return Err(format!(
+            "statvfs failed on {}: {}",
+            probe_path.display(),
+            std::io::Error::last_os_error()
+        ));
+    }
+
+    let block_size = if stat.f_frsize > 0 {
+        stat.f_frsize as u64
+    } else {
+        stat.f_bsize as u64
+    };
+
+    Ok((stat.f_bavail as u64).saturating_mul(block_size))
+}
+
+pub fn calculate_planned_usage_bytes(opts: &BenchOptions) -> u64 {
+    let bg_cap_bytes = if opts.bg_writer_mbps > 0 {
+        opts.bg_file_mb.saturating_mul(1024 * 1024)
+    } else {
+        0
+    };
+    let prealloc_bytes = opts.prealloc_mb.saturating_mul(1024 * 1024);
+    let record_slot_bytes = (opts.records as u64).saturating_mul(opts.slot_bytes as u64);
+    bg_cap_bytes
+        .saturating_add(prealloc_bytes)
+        .saturating_add(record_slot_bytes)
+}
+
+struct ModeFileGuard {
+    path: PathBuf,
+    keep: bool,
+}
+
+impl Drop for ModeFileGuard {
+    fn drop(&mut self) {
+        if !self.keep && self.path.exists() {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
+}
+
 pub fn validate_options(opts: &BenchOptions) -> Result<(), String> {
     if opts.base_path.exists() {
         return Err(format!(
@@ -706,6 +851,17 @@ pub fn validate_options(opts: &BenchOptions) -> Result<(), String> {
         ));
     }
 
+    if opts.bg_file_mb > 4096 {
+        return Err(format!(
+            "bg-file-mb ({}) exceeds maximum allowed 4096",
+            opts.bg_file_mb
+        ));
+    }
+
+    if opts.bg_writer_mbps > 0 && opts.bg_file_mb == 0 {
+        return Err("bg-file-mb must be greater than 0 when bg-writer-mbps > 0".to_string());
+    }
+
     for mode in &opts.modes {
         if *mode == BenchMode::OdirectDsync && opts.slot_bytes != 4096 {
             return Err("odirect requires slot-bytes to be 4096".to_string());
@@ -738,6 +894,26 @@ pub fn validate_options(opts: &BenchOptions) -> Result<(), String> {
         }
     }
 
+    // Free-space guard before starting any run
+    let available_bytes = get_available_space_bytes(&opts.base_path)?;
+    let planned_usage = calculate_planned_usage_bytes(opts);
+    let min_free_bytes = opts.min_free_gb.saturating_mul(1024 * 1024 * 1024);
+
+    if available_bytes.saturating_sub(planned_usage) < min_free_bytes {
+        return Err(format!(
+            "Free-space guard refused run on {}: available space is {} bytes ({:.2} GB), planned usage is {} bytes ({:.2} GB), projected remaining space is {} bytes ({:.2} GB), which drops below required floor of {} bytes ({} GB)",
+            opts.base_path.display(),
+            available_bytes,
+            available_bytes as f64 / (1024.0 * 1024.0 * 1024.0),
+            planned_usage,
+            planned_usage as f64 / (1024.0 * 1024.0 * 1024.0),
+            available_bytes.saturating_sub(planned_usage),
+            available_bytes.saturating_sub(planned_usage) as f64 / (1024.0 * 1024.0 * 1024.0),
+            min_free_bytes,
+            opts.min_free_gb,
+        ));
+    }
+
     Ok(())
 }
 
@@ -747,6 +923,10 @@ pub fn run_benchmark_for_mode(
     mode: BenchMode,
 ) -> Result<ModeResult, Box<dyn std::error::Error>> {
     let mode_path = mode_file_path(&opts.base_path, mode);
+    let _file_guard = ModeFileGuard {
+        path: mode_path.clone(),
+        keep: opts.keep_files,
+    };
     let prealloc_bytes = opts.prealloc_mb * 1024 * 1024;
 
     let file = if mode.is_prezero() {
@@ -773,10 +953,13 @@ pub fn run_benchmark_for_mode(
 
     let parent_dir = mode_path.parent().unwrap_or(Path::new("."));
     let mut bg_writer = if opts.bg_writer_mbps > 0 {
-        Some(BackgroundWriter::start(parent_dir, opts.bg_writer_mbps)?)
+        Some(BackgroundWriter::start(parent_dir, opts.bg_writer_mbps, opts.bg_file_mb)?)
     } else {
         None
     };
+
+    let min_free_floor_bytes = opts.min_free_gb.saturating_mul(1024 * 1024 * 1024);
+    let mut last_space_check = std::time::Instant::now();
 
     // Setup histogram: 1 ns to 1 hour, 3 significant digits
     let mut histogram = Histogram::<u64>::new_with_bounds(1, 3_600_000_000_000, 3)?;
@@ -787,6 +970,67 @@ pub fn run_benchmark_for_mode(
         let fd = file.as_raw_fd();
 
         for seq in 0..opts.records {
+            if last_space_check.elapsed() >= Duration::from_secs(5) {
+                let curr_free = get_available_space_bytes(parent_dir)
+                    .map_err(std::io::Error::other)?;
+                if curr_free < min_free_floor_bytes {
+                    let achieved = if let Some(ref mut bg) = bg_writer {
+                        bg.stop()
+                    } else {
+                        0.0
+                    };
+                    drop(file);
+                    let n = histogram.len();
+                    let (p50_us, p90_us, p99_us, p999_us, max_us, mean_us) = if n == 0 {
+                        (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+                    } else {
+                        (
+                            histogram.value_at_quantile(0.50) as f64 / 1_000.0,
+                            histogram.value_at_quantile(0.90) as f64 / 1_000.0,
+                            histogram.value_at_quantile(0.99) as f64 / 1_000.0,
+                            histogram.value_at_quantile(0.999) as f64 / 1_000.0,
+                            histogram.max() as f64 / 1_000.0,
+                            histogram.mean() / 1_000.0,
+                        )
+                    };
+                    let (filesystem_type, device) = get_fs_and_device(parent_dir);
+
+                    let abort_result = ModeResult {
+                        mode: mode.as_str().to_string(),
+                        slot_bytes: opts.slot_bytes,
+                        interval_ms: opts.interval_ms,
+                        bg_writer_mbps: opts.bg_writer_mbps,
+                        bg_writer_achieved_mbps: achieved,
+                        path: mode_path.to_string_lossy().to_string(),
+                        n,
+                        degenerate: true,
+                        reason: Some(format!(
+                            "Free space {} bytes ({:.2} GB) dropped below floor {} bytes ({} GB)",
+                            curr_free,
+                            curr_free as f64 / (1024.0 * 1024.0 * 1024.0),
+                            min_free_floor_bytes,
+                            opts.min_free_gb
+                        )),
+                        p50: p50_us,
+                        p90: p90_us,
+                        p99: p99_us,
+                        p999: p999_us,
+                        max: max_us,
+                        mean: mean_us,
+                        p50_us,
+                        p90_us,
+                        p99_us,
+                        p999_us,
+                        max_us,
+                        mean_us,
+                        filesystem_type,
+                        device,
+                    };
+                    return Err(Box::new(BenchError::FloorViolated(Box::new(abort_result))));
+                }
+                last_space_check = std::time::Instant::now();
+            }
+
             let offset = slot_offset(seq, opts.slot_bytes);
             let record = build_record(monotonic_ns(), seq as u64, opts.record_bytes);
             slot_buf.as_mut_slice()[..opts.record_bytes].copy_from_slice(&record);
@@ -813,6 +1057,67 @@ pub fn run_benchmark_for_mode(
         }
     } else {
         for seq in 0..opts.records {
+            if last_space_check.elapsed() >= Duration::from_secs(5) {
+                let curr_free = get_available_space_bytes(parent_dir)
+                    .map_err(std::io::Error::other)?;
+                if curr_free < min_free_floor_bytes {
+                    let achieved = if let Some(ref mut bg) = bg_writer {
+                        bg.stop()
+                    } else {
+                        0.0
+                    };
+                    drop(file);
+                    let n = histogram.len();
+                    let (p50_us, p90_us, p99_us, p999_us, max_us, mean_us) = if n == 0 {
+                        (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+                    } else {
+                        (
+                            histogram.value_at_quantile(0.50) as f64 / 1_000.0,
+                            histogram.value_at_quantile(0.90) as f64 / 1_000.0,
+                            histogram.value_at_quantile(0.99) as f64 / 1_000.0,
+                            histogram.value_at_quantile(0.999) as f64 / 1_000.0,
+                            histogram.max() as f64 / 1_000.0,
+                            histogram.mean() / 1_000.0,
+                        )
+                    };
+                    let (filesystem_type, device) = get_fs_and_device(parent_dir);
+
+                    let abort_result = ModeResult {
+                        mode: mode.as_str().to_string(),
+                        slot_bytes: opts.slot_bytes,
+                        interval_ms: opts.interval_ms,
+                        bg_writer_mbps: opts.bg_writer_mbps,
+                        bg_writer_achieved_mbps: achieved,
+                        path: mode_path.to_string_lossy().to_string(),
+                        n,
+                        degenerate: true,
+                        reason: Some(format!(
+                            "Free space {} bytes ({:.2} GB) dropped below floor {} bytes ({} GB)",
+                            curr_free,
+                            curr_free as f64 / (1024.0 * 1024.0 * 1024.0),
+                            min_free_floor_bytes,
+                            opts.min_free_gb
+                        )),
+                        p50: p50_us,
+                        p90: p90_us,
+                        p99: p99_us,
+                        p999: p999_us,
+                        max: max_us,
+                        mean: mean_us,
+                        p50_us,
+                        p90_us,
+                        p99_us,
+                        p999_us,
+                        max_us,
+                        mean_us,
+                        filesystem_type,
+                        device,
+                    };
+                    return Err(Box::new(BenchError::FloorViolated(Box::new(abort_result))));
+                }
+                last_space_check = std::time::Instant::now();
+            }
+
             let offset = (seq as u64) * (opts.record_bytes as u64);
             let record = build_record(monotonic_ns(), seq as u64, opts.record_bytes);
 
@@ -835,6 +1140,8 @@ pub fn run_benchmark_for_mode(
     } else {
         0.0
     };
+
+    drop(file);
 
     let n = histogram.len();
     let degenerate = n < 30;
@@ -863,6 +1170,7 @@ pub fn run_benchmark_for_mode(
         path: mode_path.to_string_lossy().to_string(),
         n,
         degenerate,
+        reason: None,
         p50: p50_us,
         p90: p90_us,
         p99: p99_us,
@@ -891,6 +1199,10 @@ pub fn run_benchmark_for_mode(
     }
 
     let mode_path = mode_file_path(&opts.base_path, mode);
+    let _file_guard = ModeFileGuard {
+        path: mode_path.clone(),
+        keep: opts.keep_files,
+    };
     let file = open_mode_file(&mode_path, mode)?;
 
     let prealloc_bytes = opts.prealloc_mb * 1024 * 1024;
@@ -898,15 +1210,79 @@ pub fn run_benchmark_for_mode(
 
     let parent_dir = mode_path.parent().unwrap_or(Path::new("."));
     let mut bg_writer = if opts.bg_writer_mbps > 0 {
-        Some(BackgroundWriter::start(parent_dir, opts.bg_writer_mbps)?)
+        Some(BackgroundWriter::start(parent_dir, opts.bg_writer_mbps, opts.bg_file_mb)?)
     } else {
         None
     };
+
+    let min_free_floor_bytes = opts.min_free_gb.saturating_mul(1024 * 1024 * 1024);
+    let mut last_space_check = std::time::Instant::now();
 
     // Setup histogram: 1 ns to 1 hour, 3 significant digits
     let mut histogram = Histogram::<u64>::new_with_bounds(1, 3_600_000_000_000, 3)?;
 
     for seq in 0..opts.records {
+        if last_space_check.elapsed() >= Duration::from_secs(5) {
+            let curr_free = get_available_space_bytes(parent_dir)
+                .map_err(std::io::Error::other)?;
+            if curr_free < min_free_floor_bytes {
+                let achieved = if let Some(ref mut bg) = bg_writer {
+                    bg.stop()
+                } else {
+                    0.0
+                };
+                drop(file);
+                let n = histogram.len();
+                let (p50_us, p90_us, p99_us, p999_us, max_us, mean_us) = if n == 0 {
+                    (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+                } else {
+                    (
+                        histogram.value_at_quantile(0.50) as f64 / 1_000.0,
+                        histogram.value_at_quantile(0.90) as f64 / 1_000.0,
+                        histogram.value_at_quantile(0.99) as f64 / 1_000.0,
+                        histogram.value_at_quantile(0.999) as f64 / 1_000.0,
+                        histogram.max() as f64 / 1_000.0,
+                        histogram.mean() / 1_000.0,
+                    )
+                };
+                let (filesystem_type, device) = get_fs_and_device(parent_dir);
+
+                let abort_result = ModeResult {
+                    mode: mode.as_str().to_string(),
+                    slot_bytes: opts.slot_bytes,
+                    interval_ms: opts.interval_ms,
+                    bg_writer_mbps: opts.bg_writer_mbps,
+                    bg_writer_achieved_mbps: achieved,
+                    path: mode_path.to_string_lossy().to_string(),
+                    n,
+                    degenerate: true,
+                    reason: Some(format!(
+                        "Free space {} bytes ({:.2} GB) dropped below floor {} bytes ({} GB)",
+                        curr_free,
+                        curr_free as f64 / (1024.0 * 1024.0 * 1024.0),
+                        min_free_floor_bytes,
+                        opts.min_free_gb
+                    )),
+                    p50: p50_us,
+                    p90: p90_us,
+                    p99: p99_us,
+                    p999: p999_us,
+                    max: max_us,
+                    mean: mean_us,
+                    p50_us,
+                    p90_us,
+                    p99_us,
+                    p999_us,
+                    max_us,
+                    mean_us,
+                    filesystem_type,
+                    device,
+                };
+                return Err(Box::new(BenchError::FloorViolated(Box::new(abort_result))));
+            }
+            last_space_check = std::time::Instant::now();
+        }
+
         let offset = (seq as u64) * (opts.record_bytes as u64);
         let record = build_record(monotonic_ns(), seq as u64, opts.record_bytes);
 
@@ -928,6 +1304,8 @@ pub fn run_benchmark_for_mode(
     } else {
         0.0
     };
+
+    drop(file);
 
     let n = histogram.len();
     let degenerate = n < 30;
@@ -956,6 +1334,7 @@ pub fn run_benchmark_for_mode(
         path: mode_path.to_string_lossy().to_string(),
         n,
         degenerate,
+        reason: None,
         p50: p50_us,
         p90: p90_us,
         p99: p99_us,
@@ -1069,9 +1448,133 @@ mod tests {
             prealloc_mb: 1,
             interval_ms: 0,
             bg_writer_mbps: 0,
+            bg_file_mb: 2048,
+            min_free_gb: 0,
+            keep_files: false,
             modes: vec![BenchMode::PrezeroFdatasync],
         };
         let err = run_benchmark(&opts).expect_err("new mode must return error on macOS");
         assert!(err.to_string().contains("UNSUPPORTED"));
+    }
+
+    #[test]
+    fn test_circular_background_writer_wrap() {
+        let dir = tempfile::tempdir().expect("create tempdir");
+        let cap_mb = 1; // 1 MiB cap
+        let cap_bytes = 1024 * 1024;
+        let rate_mbps = 50; // 50 MB/s
+
+        let mut bg = BackgroundWriter::start(dir.path(), rate_mbps, cap_mb)
+            .expect("start background writer with 1MB cap");
+
+        let target_written = 3 * cap_bytes;
+        let start_wait = std::time::Instant::now();
+        let timeout = std::time::Duration::from_secs(5);
+
+        while bg.total_bytes_written() <= target_written {
+            if start_wait.elapsed() > timeout {
+                panic!(
+                    "Timed out waiting for background writer to write {} bytes (wrote {} bytes)",
+                    target_written,
+                    bg.total_bytes_written()
+                );
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+
+        let file_path = bg.file_path().to_path_buf();
+        assert!(file_path.exists(), "Background writer file must exist");
+        let meta = std::fs::metadata(&file_path).expect("read metadata");
+        assert_eq!(
+            meta.len(),
+            cap_bytes,
+            "Background writer file size ({}) must equal cap ({}) after circular wrap",
+            meta.len(),
+            cap_bytes
+        );
+
+        let total_written = bg.total_bytes_written();
+        assert!(
+            total_written > target_written,
+            "Total written ({}) must be > 3x cap ({})",
+            total_written,
+            target_written
+        );
+
+        let achieved_mbps = bg.stop();
+        assert!(
+            achieved_mbps > 0.0,
+            "Achieved MB/s must be > 0.0, got {}",
+            achieved_mbps
+        );
+        assert!(!file_path.exists(), "File must be deleted after stop()");
+    }
+
+    #[test]
+    fn test_free_space_guard_refuses_when_min_free_absurdly_high() {
+        let dir = tempfile::tempdir().expect("create tempdir");
+        let base_path = dir.path().join("guard_refusal");
+
+        let opts = BenchOptions {
+            base_path,
+            records: 50,
+            record_bytes: 256,
+            slot_bytes: 4096,
+            prealloc_mb: 1,
+            interval_ms: 0,
+            bg_writer_mbps: 0,
+            bg_file_mb: 2048,
+            min_free_gb: 999_999,
+            keep_files: false,
+            modes: vec![BenchMode::None],
+        };
+
+        let err = run_benchmark(&opts).expect_err("must refuse when min-free is set absurdly high");
+        let err_msg = err.to_string();
+        assert!(
+            err_msg.contains("Free-space guard refused"),
+            "Error message must indicate free-space guard refusal, got: {}",
+            err_msg
+        );
+    }
+
+    #[test]
+    fn test_bg_file_mb_validation() {
+        let dir = tempfile::tempdir().expect("create tempdir");
+        let base_path = dir.path().join("bg_file_mb_val");
+
+        // Cap > 4096 must be rejected
+        let opts_overflow = BenchOptions {
+            base_path: base_path.clone(),
+            records: 50,
+            record_bytes: 256,
+            slot_bytes: 4096,
+            prealloc_mb: 1,
+            interval_ms: 0,
+            bg_writer_mbps: 0,
+            bg_file_mb: 4097,
+            min_free_gb: 0,
+            keep_files: false,
+            modes: vec![BenchMode::None],
+        };
+        let err = run_benchmark(&opts_overflow).expect_err("must reject bg_file_mb > 4096");
+        assert!(err.to_string().contains("bg-file-mb (4097) exceeds maximum allowed 4096"));
+
+        // Cap == 0 when bg_writer_mbps > 0 must be rejected
+        let opts_zero = BenchOptions {
+            base_path,
+            records: 50,
+            record_bytes: 256,
+            slot_bytes: 4096,
+            prealloc_mb: 1,
+            interval_ms: 0,
+            bg_writer_mbps: 50,
+            bg_file_mb: 0,
+            min_free_gb: 0,
+            keep_files: false,
+            modes: vec![BenchMode::None],
+        };
+        let err2 = run_benchmark(&opts_zero).expect_err("must reject bg_file_mb == 0 with writer active");
+        assert!(err2.to_string().contains("bg-file-mb must be greater than 0"));
     }
 }

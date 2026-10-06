@@ -5,7 +5,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use rh_journal_bench::{
-    print_summary_table, run_benchmark, BenchMode, BenchOptions, BenchmarkReport,
+    print_summary_table, run_benchmark, BenchError, BenchMode, BenchOptions, BenchmarkReport,
 };
 
 #[derive(Parser, Debug)]
@@ -41,6 +41,18 @@ struct Cli {
     /// Background writer rate in MB/s (0 = disabled)
     #[arg(long, default_value_t = 0)]
     bg_writer_mbps: u64,
+
+    /// Background writer file cap in megabytes (default 2048, max 4096)
+    #[arg(long, default_value_t = 2048)]
+    bg_file_mb: u64,
+
+    /// Minimum required free disk space floor in gigabytes (default 10)
+    #[arg(long, default_value_t = 10)]
+    min_free_gb: u64,
+
+    /// Keep mode files after run instead of deleting them
+    #[arg(long)]
+    keep_files: bool,
 
     /// Comma-separated durability modes {fdatasync, fsync, odsync, none, prezero_fdatasync, prezero_odsync, odirect_dsync}
     #[arg(
@@ -79,12 +91,31 @@ fn main() -> ExitCode {
         prealloc_mb: cli.prealloc_mb,
         interval_ms: cli.interval_ms,
         bg_writer_mbps: cli.bg_writer_mbps,
+        bg_file_mb: cli.bg_file_mb,
+        min_free_gb: cli.min_free_gb,
+        keep_files: cli.keep_files,
         modes: cli.modes,
     };
 
     let report: BenchmarkReport = match run_benchmark(&opts) {
         Ok(r) => r,
         Err(e) => {
+            if let Some(BenchError::FloorViolated(res)) = e.downcast_ref::<BenchError>() {
+                if let Ok(s) = serde_json::to_string(res) {
+                    println!("{}", s);
+                    if let Some(ref append_path) = cli.append_jsonl {
+                        if let Ok(mut file) = OpenOptions::new()
+                            .create(true)
+                            .append(true)
+                            .open(append_path)
+                        {
+                            let _ = writeln!(file, "{}", s);
+                        }
+                    }
+                }
+                eprintln!("Error: {}", e);
+                return ExitCode::FAILURE;
+            }
             eprintln!("Error: {}", e);
             return ExitCode::FAILURE;
         }
