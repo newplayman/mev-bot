@@ -220,6 +220,7 @@ fn test_live_mode_refuses_with_uncommitted_or_mismatched_permit() {
 
     // Case 1: uncommitted permit
     {
+        gate_env.refresh_nonce_snapshot(check_order.nonce);
         let uncommitted_permit = gate_env.gate.check_and_reserve(&check_order).unwrap();
         let res = sender.send_raw(&tx, Some(&keys), &uncommitted_permit, true);
         match res {
@@ -231,6 +232,7 @@ fn test_live_mode_refuses_with_uncommitted_or_mismatched_permit() {
     }
 
     // Case 2: tx_hash mismatch
+    gate_env.refresh_nonce_snapshot(check_order.nonce);
     let mut permit_wrong_hash = gate_env.gate.check_and_reserve(&check_order).unwrap();
     gate_env.gate.commit_sent(&mut permit_wrong_hash, "0xwronghash".to_string(), 1000).unwrap();
     let res = sender.send_raw(&tx, Some(&keys), &permit_wrong_hash, true);

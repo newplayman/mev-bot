@@ -19,6 +19,7 @@ pub struct TestGateEnv {
     pub events_path: PathBuf,
     pub clock: Arc<MockClock>,
     pub gate: Arc<Gate>,
+    nonce_snapshot: Arc<crate::nonce::AtomicNonceSnapshot>,
     last_order_id: Mutex<Option<String>>,
 }
 
@@ -69,7 +70,7 @@ impl TestGateEnv {
             0,
             clock.monotonic_now_ns(),
         ));
-        gate.set_nonce_snapshot(snapshot);
+        gate.set_nonce_snapshot(snapshot.clone());
 
         // Grant active lease and send valid heartbeat
         gate.grant_lease(&GrantLease {
@@ -102,8 +103,14 @@ impl TestGateEnv {
             events_path,
             clock,
             gate,
+            nonce_snapshot: snapshot,
             last_order_id: Mutex::new(None),
         }
+    }
+
+    pub fn refresh_nonce_snapshot(&self, pending_count: u64) {
+        self.nonce_snapshot
+            .update(pending_count, 0, self.clock.monotonic_now_ns());
     }
 
     pub fn new_unpolled(initial_nonce: u64) -> Self {
@@ -141,6 +148,7 @@ impl TestGateEnv {
         }
 
         self.gate.set_local_nonce_for_test(order.nonce);
+        self.refresh_nonce_snapshot(order.nonce);
 
         let mut permit = self.gate.check_and_reserve(order).expect("check_and_reserve failed");
         self.gate
