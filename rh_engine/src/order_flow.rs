@@ -302,6 +302,23 @@ impl OrderPath {
         }
     }
 
+    /// TEST-MOCK ONLY (compile-time absent otherwise): delivers a SYNTHETIC `Success` receipt (status 1, gas 100000)
+    /// to the aux outcome worker so mock-live e2e can exercise the outcome / ack path. Non-mock builds never
+    /// fabricate receipts: a real receipt path is required before any live mode exists.
+    #[cfg(feature = "test-mock")]
+    fn send_synthetic_mock_success_receipt(&self, order_id: &str, tx_hash: &str, head: u64) {
+        let _ = self.aux_tx.send(AuxOutcomeJob {
+            order_id: order_id.to_string(),
+            tx_hash: tx_hash.to_string(),
+            cur_head: head,
+            receipt_status: 1,
+            outcome_result: OutcomeResult::Success,
+            gas_spent: 100_000,
+            token_deltas: Vec::new(),
+            outcome_delay: self.synthetic_outcome_delay,
+        });
+    }
+
     fn refuse(&mut self, order_id: &str, code: &str, detail: String) -> OrderResult {
         self.metrics.orders_refused += 1;
         *self.metrics.refusal_counts.entry(code.to_string()).or_insert(0) += 1;
@@ -435,16 +452,8 @@ impl OrderPath {
                     "raw_tx_hex": hex::encode(&outcome.raw_tx_bytes),
                     "request_hex": hex::encode(&outcome.request_bytes),
                 }));
-                let _ = self.aux_tx.send(AuxOutcomeJob {
-                    order_id: outcome.order_id.clone(),
-                    tx_hash: outcome.tx_hash.clone(),
-                    cur_head: head,
-                    receipt_status: 1,
-                    outcome_result: OutcomeResult::Success,
-                    gas_spent: 100_000,
-                    token_deltas: Vec::new(),
-                    outcome_delay: self.synthetic_outcome_delay,
-                });
+                #[cfg(feature = "test-mock")]
+                self.send_synthetic_mock_success_receipt(&outcome.order_id, &outcome.tx_hash, head);
                 OrderResult::Sent {
                     order_id: outcome.order_id,
                     tx_hash: outcome.tx_hash,
@@ -480,6 +489,33 @@ impl OrderPath {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Item 3: the synthetic Success receipt (status 1, gas 100000) must exist ONLY in test-mock builds. In a
+    /// non-mock build the Sent path is unreachable (Live is compile-time absent, mock-live needs test-mock), so
+    /// the guarantee is compile-time: every definition and call site of the synthetic helper is cfg-gated.
+    #[test]
+    fn test_synthetic_receipt_is_cfg_gated_at_definition_and_call_site() {
+        let src = include_str!("order_flow.rs");
+        let lines: Vec<&str> = src.lines().collect();
+        let mut sites = 0;
+        for (i, l) in lines.iter().enumerate() {
+            let t = l.trim_start();
+            let is_def = t.starts_with("fn send_synthetic_mock_success_receipt");
+            let is_call = t.starts_with("self.send_synthetic_mock_success_receipt(");
+            if is_def || is_call {
+                sites += 1;
+                let prev = lines[i - 1].trim();
+                assert_eq!(
+                    prev, "#[cfg(feature = \"test-mock\")]",
+                    "line {}: synthetic receipt helper must be directly preceded by the test-mock cfg gate",
+                    i + 1
+                );
+            }
+        }
+        assert_eq!(sites, 2, "expected exactly one definition and one call site, found {sites}");
+        // the literal synthetic receipt payload exists only inside that helper
+        assert_eq!(src.matches(concat!("gas_spent", ": 100_", "000")).count(), 1);
+    }
 
     #[test]
     fn test_feed_arrivals_bounded_fifo() {
