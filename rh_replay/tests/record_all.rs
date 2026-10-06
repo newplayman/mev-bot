@@ -242,7 +242,11 @@ fn record_all_does_not_change_gate_outcomes_orders_or_state() {
         assert_eq!(a["signal"], b["signal"], "signal changed at log {i0}");
         // an estimate present in off mode must be unchanged in on mode
         if !a["estimate"].is_null() {
-            assert_eq!(a["estimate"], b["estimate"], "estimate changed at log {i0}");
+            // record-all adds only `leg_tick_spans` to ok estimates; everything else is identical
+            let mut be = b["estimate"].clone();
+            let had = be.as_object_mut().unwrap().remove("leg_tick_spans");
+            assert_eq!(a["estimate"], be, "estimate changed at log {i0}");
+            assert_eq!(had.is_some(), a["estimate"]["ok"] == json!(true), "spans iff ok at log {i0}");
         }
     }
     // no decision-affecting state / counters moved (bootstrap queue stats, rate/dedup buckets, ...)
@@ -364,9 +368,13 @@ fn extra_estimate_equals_normal_path_estimate_persistence() {
     let norm = est_of(&normal, 4);
     assert!(extra.is_object() && norm.is_object());
     let (obj_e, obj_n) = (extra.as_object().unwrap(), norm.as_object().unwrap());
+    assert_eq!(obj_e["leg_tick_spans"], json!([]), "V2/V2 pair has no V3/V4 legs");
     assert!(obj_e.len() >= 3, "estimate must be a real estimate: {extra}");
     // every field the extra path produced is identical in the normal path (hex floats included)
     for (k, v) in obj_e {
+        if k == "leg_tick_spans" {
+            continue;
+        }
         assert_eq!(Some(v), obj_n.get(k), "field {k} differs: extra={extra} normal={norm}");
     }
     for k in ["amount_in", "expected_gross_profit", "expected_net_profit_usd", "direction"] {

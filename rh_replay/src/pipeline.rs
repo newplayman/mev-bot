@@ -514,6 +514,33 @@ impl<'w> Pipeline<'w> {
         )
     }
 
+    /// Estimate JSON; under record-all every ok estimate additionally carries `leg_tick_spans`.
+    fn est_json(
+        &self,
+        res: &rh_quote::types::LocalPrescreenResult,
+        order: Option<&crate::types::ShadowOrder>,
+        q_meta_c: &rh_quote::types::PoolQuoteMeta,
+        q_meta_e: &rh_quote::types::PoolQuoteMeta,
+        windows: &HashMap<String, LocalTickWindow>,
+    ) -> serde_json::Value {
+        let mut v = serialize_estimate_result(Some(res), order);
+        if self.record_all.is_some() && res.ok {
+            if let (Some(q), Some(o)) = (res.best_quote.as_ref(), v.as_object_mut()) {
+                let spans = crate::census::leg_tick_spans(
+                    q,
+                    q_meta_c,
+                    q_meta_e,
+                    &self.store.states,
+                    windows,
+                    Some(&self.v2_fee_table),
+                    LOCAL2_WORD_BOUNDARY_STEPS,
+                );
+                o.insert("leg_tick_spans".to_string(), serde_json::Value::Array(spans));
+            }
+        }
+        v
+    }
+
     /// Enable census record-all (shadow census only).
     pub fn set_record_all(&mut self, max_extra_estimates_per_sec: u64) {
         self.record_all = Some(RecordAllConfig { max_extra_estimates_per_sec });
@@ -1970,7 +1997,7 @@ impl<'w> Pipeline<'w> {
         }
         // estimate attached to a record-all signal that was blocked before the estimate stage
         let extra_est = if first.is_some() {
-            Some(serialize_estimate_result(Some(&res), None))
+            Some(self.est_json(&res, None, &q_meta_c, &q_meta_e, &quote_windows))
         } else {
             None
         };
@@ -2005,7 +2032,7 @@ impl<'w> Pipeline<'w> {
                     .entry(reason)
                     .or_insert(0) += 1;
             }
-            let est_val = serialize_estimate_result(Some(&res), None);
+            let est_val = self.est_json(&res, None, &q_meta_c, &q_meta_e, &quote_windows);
             gate!(outcome, Some(est_val));
             return Some(self.ra_finish(sig, first, first_est, extra_est, wb, hook_unmodeled, false, ra_cause.clone()));
         }
@@ -2026,7 +2053,7 @@ impl<'w> Pipeline<'w> {
                             .entry("V3_ONCHAIN_FEE_READ_FAILED".to_string())
                             .or_insert(0) += 1;
                     }
-                    let est_val = serialize_estimate_result(Some(&res), None);
+                    let est_val = self.est_json(&res, None, &q_meta_c, &q_meta_e, &quote_windows);
                     gate!("V3_ONCHAIN_FEE_READ_FAILED".to_string(), Some(est_val));
                 }
             }
@@ -2040,13 +2067,13 @@ impl<'w> Pipeline<'w> {
                     .entry("PARTIAL_GRID".to_string())
                     .or_insert(0) += 1;
             }
-            let est_val = serialize_estimate_result(Some(&res), None);
+            let est_val = self.est_json(&res, None, &q_meta_c, &q_meta_e, &quote_windows);
             gate!("PARTIAL_GRID".to_string(), Some(est_val));
         }
         let net_usd = match res.best_net_usd {
             Some(v) if v.is_finite() => v,
             _ => {
-                let est_val = serialize_estimate_result(Some(&res), None);
+                let est_val = self.est_json(&res, None, &q_meta_c, &q_meta_e, &quote_windows);
                 gate!("NONFINITE_NET".to_string(), Some(est_val));
                 return Some(self.ra_finish(sig, first, first_est, extra_est, wb, hook_unmodeled, false, ra_cause.clone()));
             }
@@ -2055,7 +2082,7 @@ impl<'w> Pipeline<'w> {
             if first.is_none() {
                 self.scheduler_stats.local2_below_min_net_profit += 1;
             }
-            let est_val = serialize_estimate_result(Some(&res), None);
+            let est_val = self.est_json(&res, None, &q_meta_c, &q_meta_e, &quote_windows);
             gate!("below_min_net_profit".to_string(), Some(est_val));
         }
 
@@ -2107,7 +2134,7 @@ impl<'w> Pipeline<'w> {
         };
         let eff_excess = sig.gap_bps - eff_hurdle;
         if self.cfg.min_effective_excess_bps > 0.0 && eff_excess < self.cfg.min_effective_excess_bps {
-            let est_val = serialize_estimate_result(Some(&res), None);
+            let est_val = self.est_json(&res, None, &q_meta_c, &q_meta_e, &quote_windows);
             gate!(
                 "order".to_string(),
                 Some(est_val),
@@ -2149,7 +2176,7 @@ impl<'w> Pipeline<'w> {
                 warmup,
             },
         );
-        let est_val = serialize_estimate_result(Some(&res), Some(&shadow_order));
+        let est_val = self.est_json(&res, Some(&shadow_order), &q_meta_c, &q_meta_e, &quote_windows);
         let order_val = shadow_order.to_json_value();
 
         self.local2_last_quoted.insert(dk, fp);
