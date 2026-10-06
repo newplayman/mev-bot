@@ -128,6 +128,20 @@ fn test_submit_input_tax_gate_states_and_mutation() {
     #[cfg(feature = "test-mock")]
     {
         assert!(SubmitInput::from_json_golden(&inputs_lax).is_ok());
+
+        // Legacy golden rows missing tax fields are normalized only by the explicit test-mock parser.
+        let mut legacy = base_inputs.clone();
+        for field in [
+            "tax_status",
+            "tax_deficit_bps_cheap",
+            "tax_deficit_bps_expensive",
+        ] {
+            legacy["order"].as_object_mut().unwrap().remove(field);
+        }
+        let normalized = SubmitInput::from_json_golden(&legacy).unwrap();
+        assert_eq!(normalized.order["tax_status"], json!("KNOWN"));
+        assert_eq!(normalized.order["tax_deficit_bps_cheap"], json!(0.0));
+        assert_eq!(normalized.order["tax_deficit_bps_expensive"], json!(0.0));
     }
 
     // M1 / review probe scenarios:

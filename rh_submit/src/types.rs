@@ -138,7 +138,13 @@ impl SubmitInput {
     /// Only available with feature = "test-mock".
     #[cfg(feature = "test-mock")]
     pub fn from_json_golden(val: &serde_json::Value) -> Result<Self, SubmitError> {
-        Self::from_json_internal(val, false)
+        let mut normalized = val.clone();
+        if let Some(order) = normalized.get_mut("order").and_then(|v| v.as_object_mut()) {
+            order.entry("tax_status").or_insert_with(|| serde_json::json!("KNOWN"));
+            order.entry("tax_deficit_bps_cheap").or_insert_with(|| serde_json::json!(0.0));
+            order.entry("tax_deficit_bps_expensive").or_insert_with(|| serde_json::json!(0.0));
+        }
+        Self::from_json_internal(&normalized, false)
     }
 
     fn from_json_internal(val: &serde_json::Value, require_tax_clear: bool) -> Result<Self, SubmitError> {
