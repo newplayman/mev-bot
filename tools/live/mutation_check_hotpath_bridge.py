@@ -257,15 +257,15 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "M31",
         BRIDGE_FILE,
-        "        # Independent startup reconcile: settle orders in ledger with tx_hash that are not settled\n        unsettled_with_tx = [\n            e for e in list(self.ledger._entries.values())\n            if e.state != STATE_SETTLED and e.tx_hash\n        ]",
-        "        # Independent startup reconcile: settle orders in ledger with tx_hash that are not settled\n        unsettled_with_tx = []",
+        "        stale_leases = [\n            oid\n            for oid in list(self.gov.state.pending_orders.keys())\n            if oid.startswith(\"lease:\") and oid not in self.ledger._entries\n        ]\n        for oid in stale_leases:\n            released = self.gov.release_reservation(oid)\n            self.log_event(\"STARTUP_RELEASE_STALE_LEASE\", order_id=oid, released=released)\n\n        unsettled_with_tx = [\n            e for e in list(self.ledger._entries.values())\n            if e.state != STATE_SETTLED and e.tx_hash\n        ]",
+        "        stale_leases = [\n            oid\n            for oid in list(self.gov.state.pending_orders.keys())\n            if oid.startswith(\"lease:\") and oid not in self.ledger._entries\n        ]\n        for oid in stale_leases:\n            released = self.gov.release_reservation(oid)\n            self.log_event(\"STARTUP_RELEASE_STALE_LEASE\", order_id=oid, released=released)\n\n        unsettled_with_tx = []",
         "startup reconcile: independent settlement skipped and relies on hello",
     ),
     (
         "M32",
         BRIDGE_FILE,
-        "            # Timed out: settle remaining via expired_unknown (worst-case full amount) and log ALERT\n            for e in unsettled_with_tx:\n                sr = self.ledger.settle_expired_unknown(e.order_id)",
-        "            # Timed out: settle remaining via expired_unknown (worst-case full amount) and log ALERT\n            for e in unsettled_with_tx:\n                self.gov.release_reservation(e.order_id)",
+        "            # Settle still-unsettled orders via expired_unknown (worst-case full amount) and log ALERT\n            still_unsettled = [\n                e for e in list(self.ledger._entries.values())\n                if e.state != STATE_SETTLED and e.tx_hash\n            ]\n            for e in still_unsettled:\n                sr = self.ledger.settle_expired_unknown(e.order_id)",
+        "            # Settle still-unsettled orders via expired_unknown (worst-case full amount) and log ALERT\n            still_unsettled = [\n                e for e in list(self.ledger._entries.values())\n                if e.state != STATE_SETTLED and e.tx_hash\n            ]\n            for e in still_unsettled:\n                self.gov.release_reservation(e.order_id)",
         "drain timeout: releases reservation instead of booking full worst-case gas via ledger",
     ),
     (
@@ -274,6 +274,97 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "        # 1. Unbroadcast intents (no tx_hash): keep Governor reservation, emit ALERT, do NOT release or clear\n        for e in list(self.ledger._entries.values()):\n            if e.state != STATE_SETTLED and not e.tx_hash:",
         "        # 1. Unbroadcast intents (no tx_hash): keep Governor reservation, emit ALERT, do NOT release or clear\n        for e in list(self.ledger._entries.values()):\n            if e.state != STATE_SETTLED and not e.tx_hash:\n                self.gov.release_reservation(e.order_id)",
         "drain: unbroadcast intent reservation released instead of preserved",
+    ),
+    (
+        "N02",
+        BRIDGE_FILE,
+        "                except Exception as exc:\n                    self.log_event(\"STARTUP_ORDER_RECEIPT_ERROR\", order_id=order_id, error=str(exc))\n                    self.halt(f\"STARTUP_ORDER_RECEIPT_ERROR: {exc}\")\n                    return",
+        "                except Exception as exc:\n                    self.log_event(\"STARTUP_ORDER_RECEIPT_ERROR\", order_id=order_id, error=str(exc))\n                    pass",
+        "startup reconcile: swallows RPC exception instead of halting",
+    ),
+    (
+        "N06",
+        BRIDGE_FILE,
+        "        for oo in open_orders:\n            order_id = oo.get(\"order_id\")\n            if not order_id:\n                continue\n            if order_id not in self.ledger._entries:\n                self.log_event(\"RECONCILE_MISMATCH\", side=\"rust_extra\", order_id=order_id)",
+        "        for oo in open_orders:\n            pass",
+        "reconcile open orders: skips detecting and reporting rust_extra mismatch",
+    ),
+    (
+        "N07",
+        BRIDGE_FILE,
+        "    def handle_msg(self, msg: Dict[str, Any]) -> None:\n        self.last_rx_from_rust = self.clock()",
+        "    def handle_msg(self, msg: Dict[str, Any]) -> None:\n        if self.draining: self.drain_start_time = self.monotonic()\n        self.last_rx_from_rust = self.clock()",
+        "drain timing: resets drain_start_time upon receiving messages from peer",
+    ),
+    (
+        "N08",
+        BRIDGE_FILE,
+        "        if not self.startup_reconciled or not self.unacked_processed:\n            return None",
+        "        if not self.unacked_processed:\n            return None",
+        "lease gate: skips startup_reconciled gate and grants lease prematurely",
+    ),
+    (
+        "N11",
+        BRIDGE_FILE,
+        "        if self.halted or self.disconnected:\n            return 1\n        return 0",
+        "        if self.halted or self.disconnected:\n            return 0\n        return 0",
+        "exit code: run() returns 0 on halted or disconnected instead of 1",
+    ),
+    (
+        "N12",
+        BRIDGE_FILE,
+        "        while not self.stop_requested and (not (self.halted or self.disconnected) or self.draining):",
+        "        while not self.stop_requested and not (self.halted or self.disconnected):",
+        "run loop: exits immediately on halt without allowing drain loop to complete",
+    ),
+    (
+        "A1_NONE_RECONCILED",
+        BRIDGE_FILE,
+        "        if not timeout:\n            for entry in list(unsettled_with_tx):",
+        "        if not timeout:\n            self.startup_reconciled = True\n            for entry in list(unsettled_with_tx):",
+        "startup reconcile: marks startup_reconciled=True even while receipts are None",
+    ),
+    (
+        "A1_TIMEOUT_NO_FINAL_POLL",
+        BRIDGE_FILE,
+        "        else:\n            # Timeout: final receipt poll first\n            for entry in list(unsettled_with_tx):\n                order_id = entry.order_id\n                tx_hash = entry.tx_hash\n                try:\n                    raw_receipt = self.rpc.get_receipt(tx_hash)\n                    if raw_receipt is not None:\n                        sr = settle_order_receipt(self.ledger, raw_receipt, eth_usd=self.cfg.eth_usd)\n                        self.log_journal(order_id, \"settled\", result=sr.result, gas_wei=sr.gas_wei, gross_usd=sr.gross_usd, pnl_usd=sr.pnl_usd)\n                        self.log_event(\"STARTUP_ORDER_SETTLED_FROM_RECEIPT\", order_id=order_id, tx_hash=tx_hash, result=sr.result)\n                except Exception as exc:\n                    self.log_event(\"STARTUP_ORDER_RECEIPT_ERROR\", order_id=order_id, error=str(exc))\n                    self.halt(f\"STARTUP_ORDER_RECEIPT_ERROR: {exc}\")\n                    return",
+        "        else:\n            # Mutant: skips final receipt poll on timeout\n            pass",
+        "startup reconcile: skips final receipt poll on timeout and directly settles worst-case",
+    ),
+    (
+        "B1_MISSING_VERSION_PASS",
+        BRIDGE_FILE,
+        "        version = msg.get(\"version\")\n        if version is None or str(version).strip() != \"0.3\":",
+        "        version = msg.get(\"version\")\n        if version is not None and str(version).strip() != \"0.3\":",
+        "version handshake: permits missing version instead of fail-closed halt",
+    ),
+    (
+        "B2_CONFLICT_STILL_ACKS",
+        BRIDGE_FILE,
+        "            if not (result_match and gas_match):\n                self.log_event(\n                    \"ALERT\",\n                    alert=\"UNACKED_OUTCOME_CONFLICT\",\n                    order_id=order_id,\n                    rust_result=rust_result,\n                    ledger_result=ledger_result,\n                    rust_gas=rust_gas,\n                    ledger_gas=ledger_gas,\n                )\n                self.halt(\"UNACKED_OUTCOME_CONFLICT\")\n                return",
+        "            if not (result_match and gas_match):\n                self.send_outcome_ack(order_id)\n                self.halt(\"UNACKED_OUTCOME_CONFLICT\")\n                return",
+        "unacked outcomes: emits outcome_ack despite conflict with ledger",
+    ),
+    (
+        "B2_RESETTLE_ALREADY_SETTLED",
+        BRIDGE_FILE,
+        "            # 4. Ledger settled -> do NOT re-settle; compare result and gas_spent_wei\n            settlement = entry.get(\"settlement\", {})",
+        "            # 4. Ledger settled -> do NOT re-settle; compare result and gas_spent_wei\n            if entry.get(\"state\") == STATE_SETTLED: self.ledger.settle_expired_unknown(order_id)\n            settlement = entry.get(\"settlement\", {})",
+        "unacked outcomes: re-settles already settled order instead of comparing results",
+    ),
+    (
+        "B2_GRANT_BEFORE_UNACKED_PROCESSED",
+        BRIDGE_FILE,
+        "        if not self.startup_reconciled or not self.unacked_processed:\n            return None",
+        "        if not self.startup_reconciled:\n            return None",
+        "lease gate: grants lease before unacked_outcomes processing completes",
+    ),
+    (
+        "B2_UNKNOWN_ORDER_DIRECT_ACK",
+        BRIDGE_FILE,
+        "            # 1. Ledger has no such order_id -> ALERT + halt, do not ack\n            if order_id not in self.ledger._entries:\n                self.log_event(\n                    \"ALERT\",\n                    alert=\"UNACKED_OUTCOME_UNKNOWN_ORDER\",\n                    order_id=order_id,\n                    tx_hash=tx_hash,\n                )\n                self.halt(\"UNACKED_OUTCOME_UNKNOWN_ORDER\")\n                return",
+        "            # 1. Ledger has no such order_id -> ALERT + halt, do not ack\n            if order_id not in self.ledger._entries:\n                self.send_outcome_ack(order_id)\n                return",
+        "unacked outcomes: directly sends outcome_ack for unknown order instead of halting",
     ),
 ]
 
@@ -286,7 +377,10 @@ def _copy_tree(dst: Path) -> None:
             shutil.copytree(src, dst / sub, symlinks=True)
 
 
-def _pytest(work_dir: Path) -> subprocess.CompletedProcess[str]:
+MUTANT_TIMEOUT_S = 120
+
+
+def _pytest(work_dir: Path, timeout: int = MUTANT_TIMEOUT_S) -> subprocess.CompletedProcess[str]:
     cmd = [
         sys.executable,
         "-m",
@@ -303,7 +397,7 @@ def _pytest(work_dir: Path) -> subprocess.CompletedProcess[str]:
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-        timeout=180,
+        timeout=timeout,
     )
 
 
@@ -316,7 +410,10 @@ def run_one(m: Tuple[str, str, str, str, str]) -> Tuple[str, str, str]:
         if src.count(old) != 1:
             return mid, "INVALID", f"pattern occurs {src.count(old)}x: {desc}"
         (work / rel).write_text(src.replace(old, new))
-        p = _pytest(work)
+        try:
+            p = _pytest(work)
+        except subprocess.TimeoutExpired:
+            return mid, "KILLED(timeout)", f"pytest exceeded {MUTANT_TIMEOUT_S}s (hang counts as detected): {desc}"
         fails = [
             ln
             for ln in p.stdout.splitlines()
@@ -333,7 +430,11 @@ def control() -> int:
     work = Path(tempfile.mkdtemp(prefix="muthp_ctl_"))
     try:
         _copy_tree(work)
-        p = _pytest(work)
+        try:
+            p = _pytest(work)
+        except subprocess.TimeoutExpired:
+            print(f"control run exceeded {MUTANT_TIMEOUT_S}s")
+            return 3
         if p.returncode != 0:
             print(p.stdout[-3000:])
         return p.returncode
@@ -355,14 +456,22 @@ def main() -> int:
     only = {x.strip() for x in args.only.split(",") if x.strip()}
     ms = [m for m in MUTANTS if not only or m[0] in only]
     bad = []
+    timeouts = []
 
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as ex:
         for mid, status, desc in ex.map(run_one, ms):
             print(f"{mid} {status}: {desc}", flush=True)
-            if status != "KILLED":
+            if status == "KILLED(timeout)":
+                timeouts.append(mid)
+            elif status != "KILLED":
                 bad.append(mid)
 
-    print(f"\nResult: {len(ms)} mutants, {len(ms) - len(bad)} killed; survivors/invalid: {bad or 'none'}", flush=True)
+    killed = len(ms) - len(bad)
+    print(
+        f"\nResult: {len(ms)} mutants, {killed} killed ({len(timeouts)} by timeout {timeouts or ''}); "
+        f"survivors/invalid: {bad or 'none'}",
+        flush=True,
+    )
     return 0 if not bad else 1
 
 

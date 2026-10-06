@@ -293,6 +293,24 @@ def _clean_ledger_records(path: Path) -> List[Dict[str, Any]]:
     return cleaned
 
 
+def bound_run_polls(bridge: HotpathBridge, max_polls: int = 200) -> Dict[str, int]:
+    """Cap run() poll iterations so a behavior regression fails instead of hanging.
+
+    Sets stop_requested after max_polls; callers must assert counter["polls"] < max_polls.
+    """
+    counter = {"polls": 0, "max": max_polls}
+    orig = bridge.poll_once
+
+    def bounded() -> None:
+        counter["polls"] += 1
+        if counter["polls"] >= max_polls:
+            bridge.stop_requested = True
+        orig()
+
+    bridge.poll_once = bounded  # type: ignore[method-assign]
+    return counter
+
+
 def setup_bridge_and_peer(
     tmp_path: Path,
     gov: Optional[Governor] = None,
@@ -2744,7 +2762,9 @@ def test_run_drain_in_loop_settles_and_exits_code_1(tmp_path: Path, monkeypatch:
     peer.send_hello(mode="live", armed=True, state_flock_held=True, executor=executor_addr, local_nonce=2)
     peer.send("halted", reason="HALTED_IN_RUN_TEST")
 
+    polls = bound_run_polls(bridge)
     exit_code = bridge.run()
+    assert polls["polls"] < polls["max"], "run() did not finish drain within poll bound"
 
     # Must exit code 1 (kills N11)
     assert exit_code == 1
@@ -2783,7 +2803,8 @@ def test_run_drain_timeout_in_loop_settles_worst_and_exits_code_1(tmp_path: Path
             self.calls += 1
             if self.calls <= 2:
                 return 1000.0
-            return 1200.0
+            # advances on every read so both startup and drain timeouts can elapse
+            return 1000.0 + 20.0 * (self.calls - 2)
 
     step_clock = SteppingClock()
 
@@ -2801,7 +2822,9 @@ def test_run_drain_timeout_in_loop_settles_worst_and_exits_code_1(tmp_path: Path
     peer.send_hello(mode="live", armed=True, state_flock_held=True, executor=executor_addr, local_nonce=2)
     peer.send("halted", reason="HALTED_FOR_TIMEOUT_RUN")
 
+    polls = bound_run_polls(bridge)
     exit_code = bridge.run()
+    assert polls["polls"] < polls["max"], "run() did not finish drain within poll bound"
 
     assert exit_code == 1
     assert bridge.halted is True
@@ -3546,5 +3569,62 @@ def test_unacked_outcomes_lease_gate_blocks_lease_until_processed(tmp_path: Path
     lease = bridge.maybe_grant_lease()
     assert lease is not None
     assert bridge.active_lease is not None
+
+
+def test_startup_reconcile_timeout_final_poll_settles_receipt_if_available(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """A1 timeout tick: final poll succeeds if receipt arrives just in time."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "recon_timeout_final_poll_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(ledger_dir, gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_unsettled_timeout_final_ok"
+    tx_hash = "0x" + "b3" * 32
+    nonce = 20
+    worst_wei = 100_000_000_000
+    worst_usd = 0.2
+    ledger_init.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd)
+    ledger_init.bind_tx(oid, tx_hash, nonce)
+
+    rpc = FakeRpcClient(nonce=21)
+    clock = MockClock(1000.0)
+
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        rpc=rpc,
+        clock=clock,
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, executor=executor_addr, local_nonce=21)
+    bridge.poll_once()
+
+    assert bridge.startup_reconciled is False
+    assert oid in gov.state.pending_orders
+
+    # Advance clock past timeout, and simultaneously set receipt in RPC
+    clock.advance(125.0)
+    rpc.set_receipt(tx_hash, status=1, gas_used=30000, effective_gas_price=10**9)
+
+    peer.send("lease_ack", lease_id=None, orders_left=0, spend_left_wei=0)
+    bridge.poll_once()
+
+    # Must settle from receipt in final poll, NOT expired_unknown
+    assert bridge.startup_reconciled is True
+    assert oid not in gov.state.pending_orders
+    assert bridge.ledger.get(oid)["state"] == "settled"
+    assert bridge.ledger.get(oid)["settlement"]["result"] == "success"
+    assert gov.state.daily_gas_wei_used == 30000 * 10**9
+    events = load_jsonl(bridge.events_path)
+    assert not any(e.get("alert") == "STARTUP_RECONCILE_TIMEOUT_EXPIRED_UNKNOWN" for e in events)
+
 
 
