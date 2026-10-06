@@ -14,6 +14,7 @@ pub struct RecordingRpc<R: RpcClient, W: Write> {
     pub inner: R,
     writer: W,
     pub seq: u64,
+    pub current_id: Option<u64>,
     unflushed_records: usize,
     flush_interval_records: usize,
     flush_interval_duration: Duration,
@@ -50,6 +51,7 @@ impl<R: RpcClient, W: Write> RecordingRpc<R, W> {
             inner,
             writer,
             seq: 0,
+            current_id: None,
             unflushed_records: 0,
             flush_interval_records,
             flush_interval_duration,
@@ -71,6 +73,11 @@ impl<R: RpcClient, W: Write> RecordingRpc<R, W> {
 }
 
 impl<R: RpcClient, W: Write> RpcClient for RecordingRpc<R, W> {
+    fn set_call_id(&mut self, id: Option<u64>) {
+        self.current_id = id;
+        self.inner.set_call_id(id);
+    }
+
     fn call_raw(
         &mut self,
         method: &str,
@@ -129,6 +136,7 @@ impl<R: RpcClient, W: Write> RpcClient for RecordingRpc<R, W> {
         };
 
         let record = TapeRecord {
+            id: self.current_id,
             seq: Some(self.seq),
             method: method.to_string(),
             params: params.to_vec(),
@@ -258,6 +266,16 @@ impl SharedTapeRecorder {
         params: &[Value],
         call_res: &Result<(Option<String>, Option<String>), RpcError>,
     ) {
+        self.record_with_id(None, method, params, call_res);
+    }
+
+    pub fn record_with_id(
+        &self,
+        id: Option<u64>,
+        method: &str,
+        params: &[Value],
+        call_res: &Result<(Option<String>, Option<String>), RpcError>,
+    ) {
         let seq = self.seq.fetch_add(1, Ordering::SeqCst) + 1;
         let (result_val, error_val, response_val, transport_error_val) = match call_res {
             Ok((Some(res_str), None)) => {
@@ -309,6 +327,7 @@ impl SharedTapeRecorder {
         };
 
         let record = TapeRecord {
+            id,
             seq: Some(seq),
             method: method.to_string(),
             params: params.to_vec(),
@@ -346,15 +365,21 @@ impl SharedTapeRecorder {
 pub struct RecordingClient<R: RpcClient> {
     pub inner: R,
     recorder: Option<SharedTapeRecorder>,
+    pub current_id: Option<u64>,
 }
 
 impl<R: RpcClient> RecordingClient<R> {
     pub fn new(inner: R, recorder: Option<SharedTapeRecorder>) -> Self {
-        Self { inner, recorder }
+        Self { inner, recorder, current_id: None }
     }
 }
 
 impl<R: RpcClient> RpcClient for RecordingClient<R> {
+    fn set_call_id(&mut self, id: Option<u64>) {
+        self.current_id = id;
+        self.inner.set_call_id(id);
+    }
+
     fn call_raw(
         &mut self,
         method: &str,
@@ -362,7 +387,7 @@ impl<R: RpcClient> RpcClient for RecordingClient<R> {
     ) -> Result<(Option<String>, Option<String>), RpcError> {
         let res = self.inner.call_raw(method, params);
         if let Some(recorder) = &self.recorder {
-            recorder.record(method, params, &res);
+            recorder.record_with_id(self.current_id, method, params, &res);
         }
         res
     }
