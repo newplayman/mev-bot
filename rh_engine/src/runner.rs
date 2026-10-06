@@ -684,13 +684,13 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     }
     .map_err(|e| anyhow::anyhow!("Failed to create Submitter: {:?}", e))?;
     // N5: Python `_PreChargeGuard` re-check right before the charge, same thresholds as the adapter's window check.
+    submitter.set_plan_config(plan_cfg.clone());
     submitter.set_pre_send_margins(args.min_block_margin, args.min_deadline_margin_s);
     submitter.set_require_explicit_identity(true);
 
 
 
 
-    submitter.set_plan_config(plan_cfg.clone());
 
     // 13b. Gas price cache: filled synchronously here (cold path), then refreshed on an aux thread.
     let gas_cache = Arc::new(GasPriceCache::default());
@@ -1071,6 +1071,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         v["mock_sequencer_received_hex"] = json!(recv);
         v["sent_records"] = json!(order_path.sent_records);
         v["submitter_has_signer"] = json!(order_path.submitter.has_signer());
+        v["submitter_has_plan_config"] = json!(order_path.submitter.has_plan_config());
         v["submitter_pre_send_margins"] = json!(order_path.submitter.pre_send_margins());
         v["submitter_require_explicit_identity"] = json!(order_path.submitter.require_explicit_identity());
         v

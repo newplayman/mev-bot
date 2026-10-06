@@ -224,6 +224,8 @@ impl Submitter {
         self.pre_send_margins
     }
 
+    pub fn has_plan_config(&self) -> bool { self.plan_config.is_some() }
+
     /// Whether explicit identity is required.
     pub fn require_explicit_identity(&self) -> bool {
         self.require_explicit_identity
@@ -398,7 +400,9 @@ impl Submitter {
         let t_plan = Instant::now();
         let plan_cfg = match &self.plan_config {
             Some(c) => c.as_ref().clone(),
-            None => LivePlanConfig::from_json(&input.config),
+            None => return Err(SubmitError::InvalidInput(
+                "strict plan_config was not attached to Submitter".to_string(),
+            )),
         };
         let plan_out = build_live_plan(
             &input.order,

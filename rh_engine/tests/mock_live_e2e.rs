@@ -554,6 +554,7 @@ fn test_e2e_mock_live_full_chain_python_client() {
         assert_eq!(sum["orders_sent"], 1, "{sum}");
         assert_eq!(sum["orders_refused"], 0, "{sum}");
         assert_eq!(sum["submitter_has_signer"], true, "mock-live submitter must hold a signer");
+        assert_eq!(sum["submitter_has_plan_config"], true, "runner must attach the strict typed plan config (N8)");
         assert_eq!(sum["submitter_require_explicit_identity"], true, "engine submitter must require explicit identity (M14)");
         assert_eq!(sum["submitter_pre_send_margins"], json!([15, 1.5]), "engine submitter must configure pre-send margins (M12)");
         let rec = &sum["sent_records"][0];

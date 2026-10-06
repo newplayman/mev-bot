@@ -12,6 +12,21 @@ use std::io::{BufRead, BufReader};
 use std::sync::Arc;
 use std::time::Duration;
 
+fn strict_golden_plan_config(config: &Value) -> rh_plan::LivePlanConfig {
+    let mut explicit = config.clone();
+    let object = explicit.as_object_mut().expect("golden config object");
+    object.entry("executor_version").or_insert_with(|| Value::from("v2"));
+    object.entry("v2_guard_band").or_insert_with(|| Value::from("profit_band"));
+    object.entry("v2_guard_residual_cap").or_insert_with(|| Value::from("on"));
+    object.entry("v2_guard_residual_gas").or_insert_with(|| Value::from("once"));
+    object.entry("max_amount_in_by_asset").or_insert_with(|| serde_json::json!({
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": "500000000",
+        "0x38b2d137f8646b2b48981442c5b967d8f4bc9243": "500000000",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": "10000000000000000000"
+    }));
+    rh_plan::LivePlanConfig::from_json_strict(&explicit).expect("strict golden plan config")
+}
+
 #[test]
 fn test_golden_live_mode_against_mock_socket_matches_byte_exact() {
     let golden_path = get_golden_path();
@@ -65,6 +80,7 @@ fn test_golden_live_mode_against_mock_socket_matches_byte_exact() {
         let expected_tx_hash = record["tx_hash"].as_str().expect("missing tx_hash");
 
         let input = SubmitInput::from_json_golden(&inputs_val).expect("parse SubmitInput");
+        submitter.set_plan_config(Arc::new(strict_golden_plan_config(&input.config)));
 
         // Align gate clocks and nonce for each golden case (M2)
         test_env.align_with_input(&input);

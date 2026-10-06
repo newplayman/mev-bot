@@ -1496,6 +1496,15 @@ fn main() {
                 block_clock.set_head_block(order_input.l2_head_block);
             }
 
+            let plan_cfg = match rh_plan::LivePlanConfig::from_json_strict(&order_input.config) {
+                Ok(cfg) => Arc::new(cfg),
+                Err(err) => {
+                    eprintln!("rh-ctl-harness strict plan config rejected: {}", err);
+                    continue;
+                }
+            };
+            submitter.set_plan_config(plan_cfg);
+
             let t_start = Instant::now();
 
             // Execute submit chain
