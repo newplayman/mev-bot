@@ -79,6 +79,11 @@ fn start(env: &Env) -> Sys {
         events,
         Arc::new(OutcomeTracker::new()),
     ));
+    gate.set_nonce_snapshot(Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        100,
+        0,
+        clock.monotonic_now_ns(),
+    )));
     let server = ControlPlaneServer::start(
         ServerConfig {
             socket_path: env.sock.clone(),
