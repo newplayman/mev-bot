@@ -48,6 +48,7 @@ impl TestGateEnv {
             max_quote_lag_blocks: 100,
             initial_nonce,
             executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
+            require_nonce_snapshot: true,
         };
 
         let gate = Arc::new(Gate::new(
@@ -59,6 +60,13 @@ impl TestGateEnv {
             events,
             tracker,
         ));
+
+        let snapshot = Arc::new(crate::nonce::AtomicNonceSnapshot::new(
+            initial_nonce,
+            0,
+            clock.monotonic_now_ns(),
+        ));
+        gate.set_nonce_snapshot(snapshot);
 
         // Grant active lease and send valid heartbeat
         gate.grant_lease(&GrantLease {
@@ -93,6 +101,12 @@ impl TestGateEnv {
             gate,
             last_order_id: Mutex::new(None),
         }
+    }
+
+    pub fn new_unpolled(initial_nonce: u64) -> Self {
+        let env = Self::new(initial_nonce);
+        env.gate.clear_nonce_snapshot_for_test();
+        env
     }
 
     pub fn complete_order(&self, order_id: &str) {

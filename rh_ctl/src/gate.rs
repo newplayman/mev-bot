@@ -216,6 +216,13 @@ pub struct GateConfig {
     pub max_quote_lag_blocks: u64,
     pub initial_nonce: u64,
     pub executor: String,
+    pub require_nonce_snapshot: bool,
+}
+
+impl GateConfig {
+    pub fn can_send(&self) -> bool {
+        self.armed && self.mode != "shadow" && self.mode != "refuse"
+    }
 }
 
 /// Fail-closed Gate enforcing all items of §4 of RUST_HOTPATH_SPEC_CN.md & CTL_INTERFACE_DRAFT_CN.md.
@@ -310,6 +317,18 @@ impl Gate {
 
     pub fn set_nonce_snapshot(&self, snapshot: Arc<crate::nonce::AtomicNonceSnapshot>) {
         *self.nonce_snapshot.write().unwrap() = Some(snapshot);
+    }
+
+    pub fn has_nonce_snapshot(&self) -> bool {
+        self.nonce_snapshot.read().unwrap().is_some()
+    }
+
+    pub fn clear_nonce_snapshot_for_test(&self) {
+        *self.nonce_snapshot.write().unwrap() = None;
+    }
+
+    pub fn config(&self) -> &GateConfig {
+        &self.config
     }
 
     pub fn set_outbound_sender(&self, tx: Sender<OutboundMessage>) {
@@ -704,6 +723,9 @@ impl Gate {
                 self.halt("NONCE_AHEAD_OF_CHAIN");
                 return Err(self.record_refusal(order, RefusalReason::NonceAheadOfChain));
             }
+        } else if self.config.require_nonce_snapshot || self.config.can_send() {
+            self.in_flight.store(false, Ordering::Release);
+            return Err(self.record_refusal(order, RefusalReason::NoncePollerStale));
         }
 
         // 11. Check journal remaining capacity (§D3: fail-closed, hot path never grows file)

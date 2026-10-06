@@ -36,7 +36,7 @@ fn new_gate() -> Env {
     let events = Arc::new(EventsLogger::open(&tmp.path().join("events.jsonl")).unwrap());
     let tracker = Arc::new(OutcomeTracker::new());
     let gate = Arc::new(Gate::new(
-        clock,
+        clock.clone(),
         GateConfig {
             mode: "live".to_string(),
             armed: true,
@@ -44,6 +44,7 @@ fn new_gate() -> Env {
             max_quote_lag_blocks: 2,
             initial_nonce: NONCE,
             executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
+            require_nonce_snapshot: true,
         },
         state_flock,
         kill,
@@ -51,6 +52,12 @@ fn new_gate() -> Env {
         events,
         tracker.clone(),
     ));
+    let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        NONCE,
+        0,
+        clock.monotonic_now_ns(),
+    ));
+    gate.set_nonce_snapshot(snapshot);
     Env { gate, tracker, _tmp: tmp }
 }
 

@@ -362,6 +362,7 @@ fn test_gate_refusal_when_journal_full() {
         max_quote_lag_blocks: 10,
         initial_nonce: 10,
         executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
+        require_nonce_snapshot: true,
     };
 
     let gate = Gate::new(
@@ -373,6 +374,12 @@ fn test_gate_refusal_when_journal_full() {
         events,
         tracker,
     );
+    let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        10,
+        0,
+        clock.monotonic_now_ns(),
+    ));
+    gate.set_nonce_snapshot(snapshot);
 
     // Grant lease
     gate.grant_lease(&GrantLease {

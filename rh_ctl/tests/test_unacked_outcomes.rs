@@ -68,6 +68,7 @@ fn start(env: &Env) -> Sys {
             max_quote_lag_blocks: 2,
             initial_nonce: 100,
             executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".into(),
+            require_nonce_snapshot: false,
         },
         flock,
         KillFileChecker::new(env.kill.clone()),

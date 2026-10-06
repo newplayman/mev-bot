@@ -12,7 +12,6 @@
 //! 9. Exits non-zero on any fail-closed halt condition.
 
 use rh_ctl::clock::{MockBlockClock, SystemClock};
-use rh_ctl::Clock;
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
 use rh_ctl::gate::{Gate, GateConfig};
@@ -1002,6 +1001,20 @@ fn main() {
         Option<String>,
     ) = (None, None, None, cli.read_rpc_url.clone());
 
+    // M1 fail-closed: any mode that can SEND must refuse to start without an attached poller.
+    #[cfg(feature = "test-mock")]
+    let can_send = matches!(cli.mode, HarnessMode::MockLive);
+    #[cfg(not(feature = "test-mock"))]
+    let can_send = false;
+
+    if can_send && read_rpc_url.is_none() {
+        eprintln!(
+            "rh-ctl-harness fatal: mode {:?} can send transactions and requires an attached nonce poller (--read-rpc-url)",
+            cli.mode
+        );
+        std::process::exit(1);
+    }
+
     // 8. Startup Reconciliation against durable presend journal and read RPC
     let open_orders = match journal.recover_open_orders() {
         Ok(orders) => orders,
@@ -1043,6 +1056,7 @@ fn main() {
         _ => (cli.mode.as_str().to_string(), false, false),
     };
 
+    let require_nonce_snapshot = armed && cli.mode != HarnessMode::Shadow && cli.mode != HarnessMode::Refuse;
     let gate_config = GateConfig {
         mode: gate_mode,
         armed,
@@ -1050,6 +1064,7 @@ fn main() {
         max_quote_lag_blocks: cli.max_quote_lag_blocks,
         initial_nonce: derived_nonce,
         executor: EXECUTOR_ADDRESS.to_string(),
+        require_nonce_snapshot,
     };
 
     let gate = Arc::new(
@@ -1072,7 +1087,7 @@ fn main() {
         let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
             derived_nonce,
             0,
-            clock.monotonic_now_ns(),
+            0, // M1: initial timestamp 0 so unpolled RPC is treated as stale, never falsely fresh
         ));
         let poller = rh_submit::NoncePoller::start(
             rpc_client,
@@ -1719,6 +1734,7 @@ mod tests {
                 max_quote_lag_blocks: 100,
                 initial_nonce: 0,
                 executor: "0x2222222222222222222222222222222222222222".to_string(),
+                require_nonce_snapshot: false,
             },
             rh_ctl::flock::StateFlock::acquire(&state_file),
             rh_ctl::KillFileChecker::new(temp_dir.path().join("LIVE_STOP")),

@@ -71,6 +71,7 @@ fn setup_system_with_journal(
         max_quote_lag_blocks: 2,
         initial_nonce,
         executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
+        require_nonce_snapshot: true,
     };
 
     let gate = Arc::new(Gate::new(
@@ -82,6 +83,13 @@ fn setup_system_with_journal(
         events,
         tracker,
     ));
+
+    let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        initial_nonce,
+        0,
+        clock.monotonic_now_ns(),
+    ));
+    gate.set_nonce_snapshot(snapshot);
 
     let server_config = ServerConfig {
         socket_path: env.sock_path.clone(),
@@ -481,6 +489,7 @@ fn test_fail_closed_flock_held_by_another_process() {
             max_quote_lag_blocks: 2,
             initial_nonce: 100,
             executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
+            require_nonce_snapshot: false,
         },
         second_flock,
         kill_checker,
@@ -868,6 +877,7 @@ fn test_gate_latency_micro_benchmark() {
             max_quote_lag_blocks: 2,
             initial_nonce: 100,
             executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
+            require_nonce_snapshot: true,
         },
         state_flock,
         kill_checker,
@@ -875,6 +885,12 @@ fn test_gate_latency_micro_benchmark() {
         events,
         tracker,
     );
+    let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        100,
+        0,
+        clock.monotonic_now_ns(),
+    ));
+    gate.set_nonce_snapshot(snapshot);
 
     gate.grant_lease(&GrantLease {
         seq: 1,
@@ -1035,6 +1051,7 @@ fn test_trace_logging_to_file_permissions_0600() {
         max_quote_lag_blocks: 2,
         initial_nonce: 100,
         executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
+        require_nonce_snapshot: false,
     };
 
     let gate = Arc::new(Gate::new(
@@ -1199,6 +1216,7 @@ fn test_m2_forged_head_block_mismatch_and_monotonicity_refused() {
             max_quote_lag_blocks: 10,
             initial_nonce: 100,
             executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
+            require_nonce_snapshot: false,
         },
         state_flock,
         kill_checker,
@@ -1433,6 +1451,7 @@ fn test_m6_token_deltas_strict_validation() {
             max_quote_lag_blocks: 10,
             initial_nonce: 100,
             executor: executor.to_string(),
+            require_nonce_snapshot: false,
         },
         state_flock,
         kill_checker,
@@ -1508,6 +1527,7 @@ fn test_m2_executor_strict_hex_and_non_zero_rejections() {
             max_quote_lag_blocks: 10,
             initial_nonce: 100,
             executor: "0X0000000000000000000000000000000000000000".to_string(),
+            require_nonce_snapshot: false,
         },
         state_flock,
         kill_checker,
@@ -1548,6 +1568,7 @@ fn test_m3_now_unix_zero_must_not_skip_drift_check() {
             max_quote_lag_blocks: 10,
             initial_nonce: 100,
             executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
+            require_nonce_snapshot: false,
         },
         state_flock,
         kill_checker,

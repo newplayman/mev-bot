@@ -143,6 +143,7 @@ impl TestEnv {
             max_quote_lag_blocks: 100,
             initial_nonce,
             executor: EXECUTOR_ADDRESS.to_string(),
+            require_nonce_snapshot: true,
         };
 
         let gate = Arc::new(
@@ -157,6 +158,13 @@ impl TestEnv {
             )
             .with_block_clock(block_clock.clone()),
         );
+
+        let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+            initial_nonce,
+            0,
+            clock.monotonic_now_ns(),
+        ));
+        gate.set_nonce_snapshot(snapshot);
 
         // Initial lease grant and heartbeat so gate is ready for orders
         gate.grant_lease(&GrantLease {
@@ -227,6 +235,7 @@ impl TestEnv {
             max_quote_lag_blocks: 100,
             initial_nonce,
             executor: EXECUTOR_ADDRESS.to_string(),
+            require_nonce_snapshot: true,
         };
 
         let gate = Arc::new(
@@ -242,6 +251,13 @@ impl TestEnv {
             .with_block_clock(block_clock.clone()),
         );
 
+        let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+            initial_nonce,
+            0,
+            clock.monotonic_now_ns(),
+        ));
+        gate.set_nonce_snapshot(snapshot);
+
         Self {
             temp_dir,
             state_file,
@@ -254,6 +270,12 @@ impl TestEnv {
             block_clock,
             gate,
         }
+    }
+
+    pub fn new_unpolled(initial_nonce: u64) -> Self {
+        let env = Self::new(initial_nonce);
+        env.gate.clear_nonce_snapshot_for_test();
+        env
     }
 }
 
@@ -296,6 +318,7 @@ impl TestEnvSystem {
             max_quote_lag_blocks: 100,
             initial_nonce,
             executor: EXECUTOR_ADDRESS.to_string(),
+            require_nonce_snapshot: true,
         };
 
         let gate = Arc::new(
@@ -310,6 +333,13 @@ impl TestEnvSystem {
             )
             .with_block_clock(block_clock.clone()),
         );
+
+        let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+            initial_nonce,
+            0,
+            clock.monotonic_now_ns(),
+        ));
+        gate.set_nonce_snapshot(snapshot);
 
         Self {
             temp_dir,
