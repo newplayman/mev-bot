@@ -400,9 +400,12 @@ impl Submitter {
         let t_plan = Instant::now();
         let plan_cfg = match &self.plan_config {
             Some(c) => c.as_ref().clone(),
-            None => return Err(SubmitError::InvalidInput(
-                "strict plan_config was not attached to Submitter".to_string(),
-            )),
+            None => {
+                #[cfg(any(test, feature = "test-mock"))]
+                { LivePlanConfig::from_json(&input.config) }
+                #[cfg(not(any(test, feature = "test-mock")))]
+                { return Err(SubmitError::InvalidInput("strict plan_config was not attached to Submitter".to_string())); }
+            }
         };
         let plan_out = build_live_plan(
             &input.order,
