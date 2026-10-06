@@ -247,7 +247,9 @@ def test_extraction_coverage_stats_dropped_no_meta_and_flag():
             {"topics": ["0x" + "11" * 32], "address": PA}]                      # not a swap: not counted
     st = {}
     inc = extract_incumbent_arbitrages(logs, meta, stats=st)
+    ml = st.pop("missing_legs")
     assert inc == [] and st == {"legs_total": 4, "decoded": 2, "dropped_no_meta": 2, "meta_from_unknown": 2, "meta_missing": 2}
+    assert ml["total"] == 2 and ml["by_reason"] == {"dropped_no_meta": 2} and ml["by_kind"] == {"V3": 1, "V4": 1}
     cs = A.coverage_summary(st, 0.9)
     assert cs["coverage"]["decoded_ratio"] == 0.5 and cs["flags"] == ["ATTRIBUTION_LOW_COVERAGE"]
     ok = A.coverage_summary({"legs_total": 10, "decoded": 9}, 0.9)

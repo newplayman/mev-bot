@@ -227,6 +227,44 @@ def parse_swap_leg(
     }
 
 
+def _legs_bucket(n: int) -> str:
+    return "1" if n <= 1 else ("2" if n == 2 else ("3" if n == 3 else "4+"))
+
+
+def missing_legs_split(dropped: List[Dict[str, Any]], swaps_per_tx: Dict[str, int]) -> Dict[str, Any]:
+    """Where the legs we could NOT decode sit: by reason, swap-event kind (V2/V3/V4), venue class (from the pool metadata when
+    present, else 'unknown(meta_missing)'), hooked (True/False from metadata, 'unknown' without metadata) and the swap count of
+    the containing tx.  Also the number of distinct txs holding >= 1 missing leg (and those with >= 2 swaps = possible missed
+    cycles).  Lets us test whether the missing share is biased toward hooked / multi-leg / one venue."""
+    from tools.chain_census.chainwide import venue_class
+    out: Dict[str, Any] = {"total": len(dropped), "by_reason": {}, "by_kind": {}, "by_venue_class": {}, "by_hooked": {},
+                           "by_tx_swap_count": {}, "cross_reason_hooked": {}, "cross_reason_legs": {}, "cross_reason_venue": {}}
+
+    def bump(d, k, n=1):
+        d[k] = d.get(k, 0) + n
+    txs, txs_multi = set(), set()
+    for x in dropped:
+        m = x["meta"]
+        vc = venue_class(m) if m else "unknown(meta_missing)"
+        if m:
+            hk = "true" if str(m.get("hooks") or ZERO_ADDR).lower() not in ("", ZERO_ADDR, "0x") else "false"
+        else:
+            hk = "unknown" if x["kind"] == "V4" else "false"
+        # no metadata: V2/V3 pools have no hook concept -> false; V4 without metadata -> unknown
+        legs = _legs_bucket(swaps_per_tx.get(x["tx"], 1))
+        bump(out["by_reason"], x["reason"]), bump(out["by_kind"], x["kind"]), bump(out["by_venue_class"], vc)
+        bump(out["by_hooked"], hk), bump(out["by_tx_swap_count"], legs)
+        bump(out["cross_reason_hooked"], f'{x["reason"]}|hooked={hk}')
+        bump(out["cross_reason_legs"], f'{x["reason"]}|legs={legs}')
+        bump(out["cross_reason_venue"], f'{x["reason"]}|{vc}')
+        txs.add(x["tx"])
+        if swaps_per_tx.get(x["tx"], 1) >= 2:
+            txs_multi.add(x["tx"])
+    out["dropped_tx_with_missing_leg_count"] = len(txs)
+    out["dropped_tx_with_missing_leg_and_ge2_swaps"] = len(txs_multi)
+    return out
+
+
 def extract_incumbent_arbitrages(
     logs: Iterable[Dict[str, Any]],
     pool_meta_map: Optional[Dict[str, Any]] = None,
@@ -241,6 +279,8 @@ def extract_incumbent_arbitrages(
     - Gross profit output formatted strictly as {token, raw_amount, usd|null}.
     """
     tx_swaps: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    dropped: List[Dict[str, Any]] = []                       # missing legs, for the coverage split (stats only)
+    swaps_per_tx: Dict[str, int] = defaultdict(int)
     for log in logs:
         leg = parse_swap_leg(log, pool_meta_map=pool_meta_map)
         if stats is not None:
@@ -254,6 +294,11 @@ def extract_incumbent_arbitrages(
                 src = (m.get("meta_source") or "unknown") if has_meta else "missing"
                 mk = "meta_missing" if src == "missing" else "meta_from_" + src
                 stats[mk] = stats.get(mk, 0) + 1
+                swaps_per_tx[(log.get("transactionHash") or "").lower()] += 1
+                if not leg:
+                    dropped.append({"tx": (log.get("transactionHash") or "").lower(), "kind": SWAP_TOPICS[topics[0].lower()],
+                                    "reason": "dropped_other" if has_meta else "dropped_no_meta",
+                                    "meta": m if has_meta else None})
                 if leg:
                     stats["decoded"] = stats.get("decoded", 0) + 1
                 else:
@@ -262,6 +307,8 @@ def extract_incumbent_arbitrages(
         if leg:
             tx_swaps[leg["tx_hash"]].append(leg)
 
+    if stats is not None:
+        stats["missing_legs"] = missing_legs_split(dropped, swaps_per_tx)
     incumbents: List[IncumbentTx] = []
     decimals_map = token_decimals or {}
     prices_map = token_prices or {}
@@ -799,7 +846,7 @@ def coverage_summary(stats: Dict[str, int], min_cov: float) -> Dict[str, Any]:
     return {"coverage": {"legs_total": total, "decoded": dec, "dropped_no_meta": stats.get("dropped_no_meta", 0),
                          "meta_from_watchlist": stats.get("meta_from_watchlist", 0), "meta_from_registry": stats.get("meta_from_registry", 0),
                          "meta_from_initialize_event": stats.get("meta_from_initialize_event", 0),
-                         "meta_from_universe": stats.get("meta_from_universe", 0), "meta_missing": stats.get("meta_missing", 0),
+                         "meta_from_universe": stats.get("meta_from_universe", 0), "meta_missing": stats.get("meta_missing", 0), "missing_legs": stats.get("missing_legs"),
                          "dropped_other": stats.get("dropped_other", 0), "decoded_ratio": cov, "min_coverage": min_cov},
             "flags": flags}
 
@@ -872,6 +919,7 @@ def main(argv=None):
         json.dump({"summary": summary, "episodes": matched,
                    "incumbents": [dict(asdict(i), touches_hooked=any(p in hooked_set for p in i.pools),
                                        venue_combo=_venue_combo_of(i, universe),
+                                       meta_sources=[(universe.get(p) or {}).get("meta_source") for p in i.pools],
                                        all_legs_in_watchlist=all(p in wl_pools for p in i.pools)) for i in incumbents]}, f, indent=2)
     print(f"incumbents={len(incumbents)} matched={summary['matched_episodes']}/{summary['total_episodes']} -> {args.out}")
 
