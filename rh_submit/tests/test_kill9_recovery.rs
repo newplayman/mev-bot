@@ -596,6 +596,14 @@ fn test_kill9_recovery_after_send_before_outcome() {
         granted_ack["lease_id"], restart_lease,
         "resend would be lease-eligible"
     );
+    send_json(
+        &mut r_stream,
+        &json!({
+            "type": "heartbeat", "seq": 2, "ts_ms": 1700000000100u64,
+            "governor_ok": true, "daily_remaining_wei": 1_000_000_000_000_000_000u128,
+            "lease_id": restart_lease, "lease_ttl_refreshed": true
+        }),
+    );
 
     // 5. With a real active lease and chain nonce evidence, the recovered order is not resent.
     let no_resend = catch_unwind(AssertUnwindSafe(|| {
