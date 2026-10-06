@@ -32,6 +32,8 @@ anyhow = "1.0"
 tempfile = "3"
 sha1 = "0.10"
 base64 = "0.22"
+hex = "0.4"
+ruint = { version = "1.20", features = ["serde"] }
 
 [lints.rust]
 unsafe_code = "forbid"
