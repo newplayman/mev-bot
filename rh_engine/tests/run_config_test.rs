@@ -42,12 +42,10 @@ fn test_run_config_write_read_and_apply() {
     assert!(!cfg.skip_hooked_signals);
 
     // --- apply_to_config: one field explicitly set on CLI → must not be overridden ---
-    let mut cfg2 = Config::default();
-    cfg2.effective_fee_hurdle = "on".to_string(); // same as default? No, default IS "on"
-    // The reconcile macro checks cli_val == def_val. Since default is "on" and the recorded value
-    // is "off", and CLI value here is "on" (== default), it WILL be applied from recorded.
-    // To simulate a real CLI override, we set it to something different from default.
-    cfg2.effective_fee_hurdle = "custom_override".to_string(); // non-default CLI override
+    let mut cfg2 = Config {
+        effective_fee_hurdle: "custom_override".to_string(),
+        ..Default::default()
+    };
     let mismatches2 = RunConfig::apply_to_config(&recorded, &mut cfg2);
     assert_eq!(mismatches2.len(), 1, "One CLI override must produce one mismatch entry");
     assert!(mismatches2[0].contains("effective_fee_hurdle"), "Mismatch must name the field");

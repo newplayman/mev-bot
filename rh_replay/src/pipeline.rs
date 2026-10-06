@@ -176,6 +176,14 @@ impl<'a, R: RpcClient + ?Sized> RpcClient for JobRpc<'a, R> {
     fn miss_count(&self) -> u64 {
         self.rpc.miss_count()
     }
+
+    fn tape_fallback_stats(&self) -> (u64, u64) {
+        self.rpc.tape_fallback_stats()
+    }
+
+    fn tape_has_ids(&self) -> bool {
+        self.rpc.tape_has_ids()
+    }
 }
 
 pub fn execute_bootstrap_job_with_rpc<R: RpcClient + ?Sized>(
@@ -527,6 +535,14 @@ impl<'w> Pipeline<'w> {
 
     pub fn tape_miss_count(&self) -> u64 {
         self.rpc.as_ref().map(|r| r.miss_count()).unwrap_or(0)
+    }
+
+    pub fn tape_fallback_stats(&self) -> (u64, u64) {
+        self.rpc.as_ref().map(|r| r.tape_fallback_stats()).unwrap_or((0, 0))
+    }
+
+    pub fn tape_has_ids(&self) -> bool {
+        self.rpc.as_ref().map(|r| r.tape_has_ids()).unwrap_or(false)
     }
 
     // --------------------------------------------------------------- helpers

@@ -167,3 +167,160 @@ fn test_divergence_json_written_on_mismatch() {
 
     println!("[Divergence JSON Test] PASSED: divergence.json written at log {log_idx} with reason: {mismatch_reason}");
 }
+
+#[test]
+fn test_tape_fallback_threshold_failure_and_idless_allowance() {
+    let run3_dir_str = std::env::var("RH_DET_RUN3_DIR").unwrap_or_else(|_| {
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/detdata_run3".to_string()
+    });
+    let run3_dir = Path::new(&run3_dir_str);
+    let corpus = run3_dir.join("out/corpus.jsonl.gz");
+    let orig_tape = run3_dir.join("out/tape.0.jsonl.gz");
+    let decisions = run3_dir.join("out/decisions.jsonl");
+    let watchlist = run3_dir.join("live_watchlist.json");
+    let tax_cache = run3_dir.join("rh_tax_probe_cache.engine.20261006a.json");
+    let pair_persistence = run3_dir.join("pair_persistence_all3_f7976d5.json");
+
+    if !corpus.exists() || !orig_tape.exists() || !decisions.exists() || !watchlist.exists() {
+        if std::env::var("RH_DET_REQUIRE").as_deref() == Ok("1") {
+            panic!("Required run3 real data missing at {}", run3_dir.display());
+        } else {
+            eprintln!("[SKIP] run3 data not found at {}", run3_dir.display());
+            return;
+        }
+    }
+
+    let bin_path = env!("CARGO_BIN_EXE_rh-engine");
+    let tmp = tempfile::tempdir().expect("create temp dir");
+
+    // 1. Create a tape where entries have mismatched IDs (change the first record's id to 999999)
+    // This tape HAS job IDs, so any fallback when threshold is 0.0 MUST fail.
+    let bad_id_tape_path = tmp.path().join("tape_bad_id.jsonl.gz");
+    {
+        use flate2::read::GzDecoder;
+        use flate2::write::GzEncoder;
+        use flate2::Compression;
+        use std::io::{BufRead, BufReader, Write};
+
+        let file = std::fs::File::open(&orig_tape).unwrap();
+        let gz = GzDecoder::new(file);
+        let reader = BufReader::new(gz);
+
+        let out_file = std::fs::File::create(&bad_id_tape_path).unwrap();
+        let mut encoder = GzEncoder::new(out_file, Compression::default());
+
+        let mut replaced = false;
+        for line_res in reader.lines() {
+            let line = line_res.unwrap();
+            let mut val: serde_json::Value = serde_json::from_str(&line).unwrap();
+            if !replaced && val.get("id").is_some() {
+                val["id"] = serde_json::json!(999999);
+                replaced = true;
+            }
+            let s = serde_json::to_string(&val).unwrap();
+            encoder.write_all(s.as_bytes()).unwrap();
+            encoder.write_all(b"\n").unwrap();
+        }
+        encoder.finish().unwrap();
+    }
+
+    // Run with default threshold 0.0 -> MUST FAIL with distinct message
+    let output_bad_id = Command::new(bin_path)
+        .arg("check-determinism")
+        .arg("--corpus").arg(&corpus)
+        .arg("--tape").arg(&bad_id_tape_path)
+        .arg("--decisions").arg(&decisions)
+        .arg("--watchlist").arg(&watchlist)
+        .arg("--tax-cache").arg(&tax_cache)
+        .arg("--pair-persistence").arg(&pair_persistence)
+        .arg("--stop-after-log").arg("10")
+        .arg("--out").arg(tmp.path().join("out1"))
+        .output()
+        .expect("Failed to execute rh-engine");
+
+    assert!(!output_bad_id.status.success(), "Expected failure due to fallback rate exceeding threshold");
+    let stderr_bad_id = String::from_utf8_lossy(&output_bad_id.stderr);
+    assert!(
+        stderr_bad_id.contains("tape lookup fallback rate") && stderr_bad_id.contains("exceeds threshold"),
+        "Expected fallback rate failure message in stderr, got:\n{}",
+        stderr_bad_id
+    );
+
+    // Run with configured threshold 1.0 -> MUST PASS
+    let output_bad_id_allowed = Command::new(bin_path)
+        .arg("check-determinism")
+        .arg("--corpus").arg(&corpus)
+        .arg("--tape").arg(&bad_id_tape_path)
+        .arg("--decisions").arg(&decisions)
+        .arg("--watchlist").arg(&watchlist)
+        .arg("--tax-cache").arg(&tax_cache)
+        .arg("--pair-persistence").arg(&pair_persistence)
+        .arg("--stop-after-log").arg("10")
+        .arg("--max-tape-fallback-rate").arg("1.0")
+        .arg("--out").arg(tmp.path().join("out2"))
+        .output()
+        .expect("Failed to execute rh-engine");
+
+    let stdout_bad_id_allowed = String::from_utf8_lossy(&output_bad_id_allowed.stdout);
+    let stderr_bad_id_allowed = String::from_utf8_lossy(&output_bad_id_allowed.stderr);
+    assert!(
+        output_bad_id_allowed.status.success(),
+        "Expected success with --max-tape-fallback-rate 1.0, got stderr:\n{}\nstdout:\n{}",
+        stderr_bad_id_allowed, stdout_bad_id_allowed
+    );
+
+    // 2. Create an ID-less tape (strip all "id" fields from entries)
+    // For id-less tapes, check-determinism MUST NOT fail even with default threshold 0.0.
+    let no_id_tape_path = tmp.path().join("tape_no_id.jsonl.gz");
+    {
+        use flate2::read::GzDecoder;
+        use flate2::write::GzEncoder;
+        use flate2::Compression;
+        use std::io::{BufRead, BufReader, Write};
+
+        let file = std::fs::File::open(&orig_tape).unwrap();
+        let gz = GzDecoder::new(file);
+        let reader = BufReader::new(gz);
+
+        let out_file = std::fs::File::create(&no_id_tape_path).unwrap();
+        let mut encoder = GzEncoder::new(out_file, Compression::default());
+
+        for line_res in reader.lines() {
+            let line = line_res.unwrap();
+            let mut val: serde_json::Value = serde_json::from_str(&line).unwrap();
+            if let Some(obj) = val.as_object_mut() {
+                obj.remove("id");
+            }
+            let s = serde_json::to_string(&val).unwrap();
+            encoder.write_all(s.as_bytes()).unwrap();
+            encoder.write_all(b"\n").unwrap();
+        }
+        encoder.finish().unwrap();
+    }
+
+    let output_no_id = Command::new(bin_path)
+        .arg("check-determinism")
+        .arg("--corpus").arg(&corpus)
+        .arg("--tape").arg(&no_id_tape_path)
+        .arg("--decisions").arg(&decisions)
+        .arg("--watchlist").arg(&watchlist)
+        .arg("--tax-cache").arg(&tax_cache)
+        .arg("--pair-persistence").arg(&pair_persistence)
+        .arg("--stop-after-log").arg("10")
+        .arg("--out").arg(tmp.path().join("out3"))
+        .output()
+        .expect("Failed to execute rh-engine");
+
+    let stdout_no_id = String::from_utf8_lossy(&output_no_id.stdout);
+    let stderr_no_id = String::from_utf8_lossy(&output_no_id.stderr);
+    assert!(
+        output_no_id.status.success(),
+        "Expected success for old id-less tape even with fallbacks. stderr:\n{}\nstdout:\n{}",
+        stderr_no_id, stdout_no_id
+    );
+    assert!(
+        stdout_no_id.contains("Tape fallbacks:") && stdout_no_id.contains("id-less tape"),
+        "Expected id-less tape note in stdout, got:\n{}",
+        stdout_no_id
+    );
+}

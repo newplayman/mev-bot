@@ -138,6 +138,14 @@ pub trait RpcClient {
     fn tape_summary(&self) -> Option<String> {
         None
     }
+
+    fn tape_fallback_stats(&self) -> (u64, u64) {
+        (0, 0)
+    }
+
+    fn tape_has_ids(&self) -> bool {
+        false
+    }
 }
 
 /// Recorded tape entry.
@@ -180,6 +188,12 @@ pub struct TapeRpc {
     pub miss_samples: Vec<String>,
     /// Number of calls served per method.
     pub served_by_method: HashMap<String, u64>,
+    /// Whether any record in the loaded tape has an explicit job ID.
+    pub tape_has_ids: bool,
+    /// Number of tape lookups that fell back from (id, key) matching to per-key FIFO.
+    pub fallback_count: u64,
+    /// Total number of tape lookups attempted through `call_raw`.
+    pub total_lookups: u64,
 }
 
 impl TapeRpc {
@@ -196,6 +210,9 @@ impl TapeRpc {
             miss_count: 0,
             miss_samples: Vec::new(),
             served_by_method: HashMap::new(),
+            tape_has_ids: false,
+            fallback_count: 0,
+            total_lookups: 0,
         }
     }
 
@@ -255,6 +272,7 @@ impl TapeRpc {
             let canonical = canonical_json(&serde_json::Value::Array(rec.params.clone()));
             let key = (rec.method.clone(), canonical);
             if let Some(id) = rec.id {
+                tape.tape_has_ids = true;
                 tape.entries_by_id_and_key
                     .entry((id, key.0.clone(), key.1.clone()))
                     .or_default()
@@ -266,6 +284,26 @@ impl TapeRpc {
             tape.total_loaded += 1;
         }
         Ok(tape)
+    }
+
+    pub fn fallback_count(&self) -> u64 {
+        self.fallback_count
+    }
+
+    pub fn total_lookups(&self) -> u64 {
+        self.total_lookups
+    }
+
+    pub fn tape_has_ids(&self) -> bool {
+        self.tape_has_ids
+    }
+
+    pub fn fallback_rate(&self) -> f64 {
+        if self.total_lookups > 0 {
+            self.fallback_count as f64 / self.total_lookups as f64
+        } else {
+            0.0
+        }
     }
 
     pub fn remaining_count(&self) -> usize {
@@ -319,10 +357,12 @@ impl RpcClient for TapeRpc {
         if self.record_calls {
             self.calls.push((method.to_string(), params.to_vec()));
         }
+        self.total_lookups += 1;
         let canonical = canonical_json(&serde_json::Value::Array(params.to_vec()));
         let key = (method.to_string(), canonical);
 
         let mut found_idx = None;
+        let mut fell_back = false;
         if let Some(id) = self.current_id {
             if let Some(q) = self.entries_by_id_and_key.get_mut(&(id, key.0.clone(), key.1.clone())) {
                 while let Some(idx) = q.pop_front() {
@@ -332,14 +372,22 @@ impl RpcClient for TapeRpc {
                     }
                 }
             }
-        }
-        if found_idx.is_none() {
-            if let Some(q) = self.entries_by_key.get_mut(&key) {
-                while let Some(idx) = q.pop_front() {
-                    if !self.consumed[idx] {
-                        found_idx = Some(idx);
-                        break;
+            if found_idx.is_none() {
+                if let Some(q) = self.entries_by_key.get_mut(&key) {
+                    while let Some(idx) = q.pop_front() {
+                        if !self.consumed[idx] {
+                            found_idx = Some(idx);
+                            fell_back = true;
+                            break;
+                        }
                     }
+                }
+            }
+        } else if let Some(q) = self.entries_by_key.get_mut(&key) {
+            while let Some(idx) = q.pop_front() {
+                if !self.consumed[idx] {
+                    found_idx = Some(idx);
+                    break;
                 }
             }
         }
@@ -347,6 +395,9 @@ impl RpcClient for TapeRpc {
         let entry = match found_idx {
             Some(idx) => {
                 self.consumed[idx] = true;
+                if fell_back {
+                    self.fallback_count += 1;
+                }
                 self.records[idx].clone()
             }
             _ => {
@@ -429,10 +480,14 @@ impl RpcClient for TapeRpc {
 
     fn tape_summary(&self) -> Option<String> {
         let mut s = format!(
-            "tape: loaded={} remaining={} misses={} served_by_method={:?}",
+            "tape: loaded={} remaining={} misses={} fallbacks={}/{} (rate={:.4}) has_ids={} served_by_method={:?}",
             self.total_loaded,
             self.remaining_count(),
             self.miss_count,
+            self.fallback_count,
+            self.total_lookups,
+            self.fallback_rate(),
+            self.tape_has_ids,
             self.served_by_method
         );
         for m in self.miss_samples.iter().take(8) {
@@ -442,6 +497,14 @@ impl RpcClient for TapeRpc {
             s.push_str(&format!("\nTAPE_UNSERVED: {m}"));
         }
         Some(s)
+    }
+
+    fn tape_fallback_stats(&self) -> (u64, u64) {
+        (self.fallback_count, self.total_lookups)
+    }
+
+    fn tape_has_ids(&self) -> bool {
+        self.tape_has_ids
     }
 }
 
@@ -608,6 +671,10 @@ mod tests {
         assert_eq!(t.call_raw("eth_gasPrice", &[]).unwrap().0.as_deref(), Some("0x2222"));
         assert_eq!(t.miss_count, 0);
         assert_eq!(t.remaining_count(), 0);
+        assert!(t.tape_has_ids());
+        assert_eq!(t.fallback_count(), 0);
+        assert_eq!(t.total_lookups(), 2);
+        assert_eq!(t.fallback_rate(), 0.0);
     }
 
     #[test]
@@ -617,6 +684,7 @@ mod tests {
             r#"{"method":"eth_gasPrice","params":[],"result":"0xaaaa"}"#,
             r#"{"method":"eth_gasPrice","params":[],"result":"0xbbbb"}"#,
         ]);
+        assert!(!t.tape_has_ids());
         // Calling with set_call_id falls back cleanly to FIFO
         t.set_call_id(Some(42));
         assert_eq!(t.call_raw("eth_gasPrice", &[]).unwrap().0.as_deref(), Some("0xaaaa"));
@@ -624,5 +692,31 @@ mod tests {
         assert_eq!(t.call_raw("eth_gasPrice", &[]).unwrap().0.as_deref(), Some("0xbbbb"));
         assert_eq!(t.miss_count, 0);
         assert_eq!(t.remaining_count(), 0);
+        assert_eq!(t.fallback_count(), 2);
+        assert_eq!(t.total_lookups(), 2);
+        assert_eq!(t.fallback_rate(), 1.0);
+    }
+
+    #[test]
+    fn tape_id_matching_counts_fallbacks_when_id_mismatched() {
+        // Tape with IDs
+        let mut t = tape_from_lines(&[
+            r#"{"id":1,"method":"eth_gasPrice","params":[],"result":"0x1111"}"#,
+            r#"{"id":2,"method":"eth_gasPrice","params":[],"result":"0x2222"}"#,
+        ]);
+        assert!(t.tape_has_ids());
+
+        // First call with matching ID -> no fallback
+        t.set_call_id(Some(1));
+        assert_eq!(t.call_raw("eth_gasPrice", &[]).unwrap().0.as_deref(), Some("0x1111"));
+        assert_eq!(t.fallback_count(), 0);
+        assert_eq!(t.total_lookups(), 1);
+
+        // Second call with mismatched ID -> falls back to FIFO (served record 2)
+        t.set_call_id(Some(999));
+        assert_eq!(t.call_raw("eth_gasPrice", &[]).unwrap().0.as_deref(), Some("0x2222"));
+        assert_eq!(t.fallback_count(), 1);
+        assert_eq!(t.total_lookups(), 2);
+        assert_eq!(t.fallback_rate(), 0.5);
     }
 }

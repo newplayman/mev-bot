@@ -10,7 +10,7 @@ use rh_replay::config::Config;
 use rh_replay::loader::{load_watchlist, open_reader, read_corpus_meta, CorpusReader};
 use rh_replay::pipeline::Pipeline;
 use rh_replay::replay::run_check_decisions;
-use rh_replay::rpc::{canonical_json, RpcClient, RpcError, TapeRpc};
+use rh_replay::rpc::{canonical_json, RpcClient, TapeRpc};
 use rh_replay::types::{PairPersistenceTable, TaxCache};
 use serde_json::json;
 use std::collections::HashMap;
@@ -293,6 +293,7 @@ fn test_synthetic_shadow_determinism_offline() {
         clock: ClockMode::Live,
         stop_after_log: None,
         dump_state_at_log: None,
+        max_tape_fallback_rate: 0.0,
     };
 
     let mut pl = Pipeline::new(
@@ -436,6 +437,7 @@ fn test_synthetic_shadow_determinism_offline() {
         clock: ClockMode::Recorded,
         stop_after_log: None,
         dump_state_at_log: None,
+        max_tape_fallback_rate: 0.0,
     };
 
     let sockets_before = rh_engine::live_rpc::total_sockets_opened();

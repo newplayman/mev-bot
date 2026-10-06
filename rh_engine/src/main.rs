@@ -288,6 +288,10 @@ pub struct CheckDeterminismArgs {
     /// Dump full pipeline state snapshot to <out>/state_at_log_N.json at this log index
     #[arg(long, default_value_t = u64::MAX)]
     pub dump_state_at_log: u64,
+
+    /// Maximum allowed tape lookup fallback rate before determinism check fails (default 0.0)
+    #[arg(long, default_value_t = 0.0)]
+    pub max_tape_fallback_rate: f64,
 }
 
 pub fn load_addresses(path: &Path) -> anyhow::Result<Vec<String>> {
@@ -657,6 +661,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         clock: ClockMode::Live,
         stop_after_log: None,
         dump_state_at_log: None,
+        max_tape_fallback_rate: 0.0,
     };
 
     let mut pl = Pipeline::new(
@@ -953,6 +958,7 @@ fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
         clock: args.clock,
         stop_after_log: if args.stop_after_log == 0 { None } else { Some(args.stop_after_log) },
         dump_state_at_log: if args.dump_state_at_log == u64::MAX { None } else { Some(args.dump_state_at_log) },
+        max_tape_fallback_rate: args.max_tape_fallback_rate,
     };
 
     // run_config.json lookup priority:
@@ -1041,6 +1047,7 @@ mod tests {
         assert_eq!(check_args.effective_fee_hurdle, replay_cfg.effective_fee_hurdle);
         assert_eq!(check_args.skip_hooked_signals, replay_cfg.skip_hooked_signals);
         assert_eq!(check_args.max_quote_lag_blocks, replay_cfg.max_quote_lag_blocks);
+        assert_eq!(check_args.max_tape_fallback_rate, replay_cfg.max_tape_fallback_rate);
     }
 }
 

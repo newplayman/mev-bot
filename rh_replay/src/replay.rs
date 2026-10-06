@@ -659,6 +659,8 @@ pub struct CheckDecisionsStats {
     pub estimate_matches: u64,
     pub order_matches: u64,
     pub tape_miss_count: u64,
+    pub tape_fallback_count: u64,
+    pub tape_fallback_rate: f64,
 }
 
 impl CheckDecisionsStats {
@@ -1166,6 +1168,31 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
         ));
     }
 
+    let (tape_fallbacks, tape_lookups) = pl.tape_fallback_stats();
+    let tape_has_ids = pl.tape_has_ids();
+    let fallback_rate = if tape_lookups > 0 {
+        tape_fallbacks as f64 / tape_lookups as f64
+    } else {
+        0.0
+    };
+    stats.tape_fallback_count = tape_fallbacks;
+    stats.tape_fallback_rate = fallback_rate;
+
+    println!(
+        "  Tape fallbacks: {} / {} (rate: {:.4}{})",
+        tape_fallbacks,
+        tape_lookups,
+        fallback_rate,
+        if tape_has_ids { "" } else { ", id-less tape" }
+    );
+
+    if tape_has_ids && fallback_rate > config.max_tape_fallback_rate {
+        return Err(format!(
+            "Determinism check failed: tape lookup fallback rate {:.4} ({} / {}) exceeds threshold {:.4}!",
+            fallback_rate, tape_fallbacks, tape_lookups, config.max_tape_fallback_rate
+        ));
+    }
+
     println!("[Determinism Check] PASSED exact reproduction:");
     println!("  Logs verified: {} / {}", stats.logs_matched, stats.logs_total);
     println!("  Signals verified: {} / {}", stats.signals_matched, stats.signals_total);
@@ -1173,6 +1200,10 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
     println!("  Estimate matches: {}", stats.estimate_matches);
     println!("  Order matches: {}", stats.order_matches);
     println!("  Tape misses: {}", stats.tape_miss_count);
+    println!(
+        "  Tape fallbacks: {} / {} (rate: {:.4})",
+        tape_fallbacks, tape_lookups, fallback_rate
+    );
 
     Ok(stats)
 }

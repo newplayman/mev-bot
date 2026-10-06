@@ -160,6 +160,14 @@ impl<R: RpcClient, W: Write> RpcClient for RecordingRpc<R, W> {
 
         call_res
     }
+
+    fn tape_fallback_stats(&self) -> (u64, u64) {
+        self.inner.tape_fallback_stats()
+    }
+
+    fn tape_has_ids(&self) -> bool {
+        self.inner.tape_has_ids()
+    }
 }
 
 /// Gzip sink for the shared tape. With `max_bytes == u64::MAX` it is a single file;
@@ -398,5 +406,13 @@ impl<R: RpcClient> RpcClient for RecordingClient<R> {
 
     fn tape_summary(&self) -> Option<String> {
         self.inner.tape_summary()
+    }
+
+    fn tape_fallback_stats(&self) -> (u64, u64) {
+        self.inner.tape_fallback_stats()
+    }
+
+    fn tape_has_ids(&self) -> bool {
+        self.inner.tape_has_ids()
     }
 }

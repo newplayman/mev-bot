@@ -86,6 +86,10 @@ pub struct Config {
     /// Dump pipeline state snapshot at this log index. Only used by check-determinism.
     #[arg(skip)]
     pub dump_state_at_log: Option<u64>,
+
+    /// Maximum allowed tape lookup fallback rate before determinism check fails (default 0.0)
+    #[arg(long, default_value_t = 0.0)]
+    pub max_tape_fallback_rate: f64,
 }
 
 impl Default for Config {
@@ -117,6 +121,7 @@ impl Default for Config {
             clock: crate::clock::ClockMode::Synthetic,
             stop_after_log: None,
             dump_state_at_log: None,
+            max_tape_fallback_rate: 0.0,
         }
     }
 }
