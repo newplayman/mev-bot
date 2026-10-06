@@ -2,7 +2,7 @@ use crate::affinity::pin_current_thread;
 use crate::clock::mono_ns;
 use crate::event::{
     decode_hex_bytes, decode_hex_exact, parse_hex_u64, truncate_snippet, HotpathEvent,
-    NodeFullLogEvent, NodeLogEvent, COMPILED_TOPICS,
+    NodeFullLogEvent, NodeLogEvent, COMPILED_TOPICS, CORPUS_TOPICS,
 };
 use crate::ws::{WebSocket, WsError, WsMessage};
 use crossbeam_channel::Sender;
@@ -12,17 +12,40 @@ use std::sync::Arc;
 use std::time::Duration;
 
 #[derive(Serialize)]
-struct LogsFilter<'a> {
-    address: &'a [String],
-    topics: [&'static [&'static str; 5]; 1],
+pub struct LogsFilter<'a> {
+    pub address: &'a [String],
+    pub topics: [&'a [&'static str]; 1],
 }
 
 #[derive(Serialize)]
-struct SubscribeRequest<'a> {
-    jsonrpc: &'static str,
-    id: u64,
-    method: &'static str,
-    params: (&'static str, LogsFilter<'a>),
+pub struct SubscribeRequest<'a> {
+    pub jsonrpc: &'static str,
+    pub id: u64,
+    pub method: &'static str,
+    pub params: (&'static str, LogsFilter<'a>),
+}
+
+pub fn build_subscribe_request<'a>(
+    addresses: &'a [String],
+    full_logs: bool,
+) -> SubscribeRequest<'a> {
+    let topics_slice: &'static [&'static str] = if full_logs {
+        &CORPUS_TOPICS
+    } else {
+        &COMPILED_TOPICS
+    };
+    SubscribeRequest {
+        jsonrpc: "2.0",
+        id: 2,
+        method: "eth_subscribe",
+        params: (
+            "logs",
+            LogsFilter {
+                address: addresses,
+                topics: [topics_slice],
+            },
+        ),
+    }
 }
 
 #[derive(Serialize)]
@@ -316,18 +339,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                 }
 
                 // Send eth_subscribe (id: 2)
-                let sub_req = SubscribeRequest {
-                    jsonrpc: "2.0",
-                    id: 2,
-                    method: "eth_subscribe",
-                    params: (
-                        "logs",
-                        LogsFilter {
-                            address: &config.addresses,
-                            topics: [&COMPILED_TOPICS],
-                        },
-                    ),
-                };
+                let sub_req = build_subscribe_request(&config.addresses, config.full_logs);
                 if let Ok(json) = serde_json::to_string(&sub_req) {
                     if let Err(e) = ws.write_text(&json) {
                         eprintln!("[node] failed to send eth_subscribe: {}", e);
@@ -607,6 +619,77 @@ mod tests {
                 );
             }
             _ => panic!("expected FullLog"),
+        }
+    }
+
+    #[test]
+    fn test_subscribe_request_serialization_legacy_byte_identical_and_full_logs() {
+        let addresses = vec![
+            "0x1111111111111111111111111111111111111111".to_string(),
+            "0x2222222222222222222222222222222222222222".to_string(),
+        ];
+
+        // 1. Legacy exact struct definition
+        #[derive(Serialize)]
+        struct LegacyLogsFilter<'a> {
+            address: &'a [String],
+            topics: [&'static [&'static str; 5]; 1],
+        }
+
+        #[derive(Serialize)]
+        struct LegacySubscribeRequest<'a> {
+            jsonrpc: &'static str,
+            id: u64,
+            method: &'static str,
+            params: (&'static str, LegacyLogsFilter<'a>),
+        }
+
+        let legacy_req = LegacySubscribeRequest {
+            jsonrpc: "2.0",
+            id: 2,
+            method: "eth_subscribe",
+            params: (
+                "logs",
+                LegacyLogsFilter {
+                    address: &addresses,
+                    topics: [&COMPILED_TOPICS],
+                },
+            ),
+        };
+        let legacy_json = serde_json::to_string(&legacy_req).unwrap();
+
+        // 2. New build_subscribe_request with full_logs = false
+        let false_req = build_subscribe_request(&addresses, false);
+        let false_json = serde_json::to_string(&false_req).unwrap();
+
+        // Assert byte-identical
+        assert_eq!(false_json, legacy_json);
+        assert_eq!(false_json.as_bytes(), legacy_json.as_bytes());
+
+        // 3. New build_subscribe_request with full_logs = true
+        let true_req = build_subscribe_request(&addresses, true);
+        let true_json = serde_json::to_string(&true_req).unwrap();
+
+        // Verify full_logs = true has all 9 topics and correct structure
+        let val: serde_json::Value = serde_json::from_str(&true_json).unwrap();
+        assert_eq!(val["jsonrpc"], "2.0");
+        assert_eq!(val["id"], 2);
+        assert_eq!(val["method"], "eth_subscribe");
+        assert_eq!(val["params"][0], "logs");
+
+        let filter = &val["params"][1];
+        let addrs_arr = filter["address"].as_array().unwrap();
+        assert_eq!(addrs_arr.len(), 2);
+        assert_eq!(addrs_arr[0], "0x1111111111111111111111111111111111111111");
+        assert_eq!(addrs_arr[1], "0x2222222222222222222222222222222222222222");
+
+        let topics_arr = filter["topics"].as_array().unwrap();
+        assert_eq!(topics_arr.len(), 1);
+        let topic0_list = topics_arr[0].as_array().unwrap();
+        assert_eq!(topic0_list.len(), 9);
+
+        for (i, expected_topic) in CORPUS_TOPICS.iter().enumerate() {
+            assert_eq!(topic0_list[i].as_str().unwrap(), *expected_topic);
         }
     }
 }

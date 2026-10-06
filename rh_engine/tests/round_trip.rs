@@ -77,7 +77,24 @@ fn test_corpus_round_trip() {
         assert_eq!(count, 3);
     }
 
-    // 2. Read using rh_replay::loader
+    // 2. Verify raw JSON lines contain _recv_ns and _parsed_ns as u64
+    {
+        let raw_reader = open_reader(&corpus_path).unwrap();
+        let mut lines = raw_reader.lines();
+        let meta_line = lines.next().unwrap().unwrap();
+        assert!(meta_line.contains("\"_corpus_meta\""));
+
+        for (i, orig) in original_logs.iter().enumerate() {
+            let line = lines.next().unwrap().unwrap();
+            let parsed_json: serde_json::Value = serde_json::from_str(&line).unwrap();
+            let recv_ns = parsed_json.get("_recv_ns").and_then(|v| v.as_u64());
+            let parsed_ns = parsed_json.get("_parsed_ns").and_then(|v| v.as_u64());
+            assert_eq!(recv_ns, Some(orig.recv_ns), "log {} must have _recv_ns as u64", i);
+            assert_eq!(parsed_ns, Some(orig.parsed_ns), "log {} must have _parsed_ns as u64", i);
+        }
+    }
+
+    // 3. Read using rh_replay::loader
     let reader = open_reader(&corpus_path).expect("open_reader must succeed on generated gz corpus");
     let mut corpus_reader = CorpusReader::new(reader);
 
@@ -102,6 +119,25 @@ fn test_corpus_round_trip() {
             assert_eq!(&dec.topics[i], top);
         }
     }
+}
+
+#[test]
+fn test_loader_ignores_extra_keys_in_corpus_logs() {
+    let raw_json = r#"{"address":"0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640","topics":["0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1"],"data":"0x00","blockNumber":"0x18e8000","logIndex":"0x1","transactionIndex":"0x0","transactionHash":"0x1111111111111111111111111111111111111111111111111111111111111111","removed":false,"blockHash":"0x2222222222222222222222222222222222222222222222222222222222222222","_recv_ns":1700000000123,"_parsed_ns":1700000000456,"unexpected_extra_key":"ignored"}"#;
+
+    let cursor = std::io::Cursor::new(raw_json);
+    let mut reader = CorpusReader::new(Box::new(std::io::BufReader::new(cursor)));
+
+    let log_opt = reader.next_log().expect("CorpusReader must ignore unknown extra keys without error");
+    assert!(log_opt.is_some(), "must yield RawLog");
+    let raw = log_opt.unwrap();
+    let decoded = raw.decode().expect("RawLog decode must succeed");
+    assert_eq!(decoded.block, 0x18e8000);
+    assert_eq!(decoded.log_index, 1);
+    assert_eq!(
+        rh_core::types::format_address(&decoded.address),
+        "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640"
+    );
 }
 
 #[test]

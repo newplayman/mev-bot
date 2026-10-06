@@ -19,6 +19,27 @@ pub const COMPILED_TOPICS: [&str; 5] = [
     TOPIC_V4_SWAP,
 ];
 
+pub const TOPIC_V3_MINT: &str =
+    "0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde";
+pub const TOPIC_V3_BURN: &str =
+    "0x0c396cd989a39f4459b5fa1aed6a9a8dcdbc45908acfd67e028cd568da98982c";
+pub const TOPIC_V4_MODIFY_LIQUIDITY: &str =
+    "0xf208f4912782fd25c7f114ca3723a2d5dd6f3bcc3ac8db5af63baa85f711d5ec";
+pub const TOPIC_RAMSES_V3_FEE_ADJUSTMENT: &str =
+    "0x0cba87189055d3b5ab05c96fbd641bc766576c9e7cf0d195bdfb58a0c6a6df24";
+
+pub const CORPUS_TOPICS: [&str; 9] = [
+    TOPIC_V2_SYNC,
+    TOPIC_V2_SWAP,
+    TOPIC_V3_SWAP,
+    TOPIC_V3_SWAP_VARIANT,
+    TOPIC_V4_SWAP,
+    TOPIC_V3_MINT,
+    TOPIC_V3_BURN,
+    TOPIC_V4_MODIFY_LIQUIDITY,
+    TOPIC_RAMSES_V3_FEE_ADJUSTMENT,
+];
+
 #[inline(always)]
 fn hex_val(b: u8) -> Result<u8, String> {
     match b {
@@ -547,5 +568,58 @@ mod tests {
         assert!(json_none.contains(r#""selector":null"#));
         let de_none: HotpathEvent = serde_json::from_str(&json_none).unwrap();
         assert_eq!(ev_none, de_none);
+    }
+
+    #[test]
+    fn test_corpus_topics_match_python_capture_script() {
+        let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let py_path = manifest_dir
+            .parent()
+            .unwrap()
+            .join("tools/hotpath_oracle/capture_corpus.py");
+        let content = std::fs::read_to_string(&py_path)
+            .unwrap_or_else(|e| panic!("failed to read {}: {}", py_path.display(), e));
+
+        // Parse TOPIC_* definitions and CORPUS_TOPICS list
+        let mut topic_defs = std::collections::HashMap::new();
+        let mut in_topics_list = false;
+        let mut py_topic_names = Vec::new();
+
+        for line in content.lines() {
+            let trimmed = line.trim();
+            if trimmed.starts_with("TOPIC_") && trimmed.contains(" = ") {
+                let parts: Vec<&str> = trimmed.split(" = ").collect();
+                if parts.len() == 2 {
+                    let name = parts[0].trim();
+                    let val = parts[1].trim().trim_matches('"');
+                    topic_defs.insert(name.to_string(), val.to_string());
+                }
+            } else if trimmed.starts_with("CORPUS_TOPICS:") || trimmed.starts_with("CORPUS_TOPICS =") {
+                in_topics_list = true;
+            } else if in_topics_list {
+                if trimmed.starts_with(']') {
+                    in_topics_list = false;
+                } else {
+                    let name = trimmed.trim_end_matches(',').trim();
+                    if !name.is_empty() {
+                        py_topic_names.push(name.to_string());
+                    }
+                }
+            }
+        }
+
+        assert_eq!(py_topic_names.len(), 9);
+        let py_resolved_topics: Vec<&str> = py_topic_names
+            .iter()
+            .map(|name| {
+                topic_defs
+                    .get(name)
+                    .map(|s| s.as_str())
+                    .unwrap_or_else(|| panic!("unknown topic constant: {}", name))
+            })
+            .collect();
+
+        assert_eq!(CORPUS_TOPICS.len(), 9);
+        assert_eq!(&CORPUS_TOPICS[..], &py_resolved_topics[..]);
     }
 }

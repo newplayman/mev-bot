@@ -35,10 +35,10 @@ pub struct CorpusLogEntry {
     pub removed: bool,
     #[serde(rename = "blockHash", skip_serializing_if = "Option::is_none")]
     pub block_hash: Option<String>,
-    #[serde(rename = "recv_ns", skip_serializing_if = "Option::is_none")]
-    pub recv_ns: Option<u64>,
-    #[serde(rename = "parsed_ns", skip_serializing_if = "Option::is_none")]
-    pub parsed_ns: Option<u64>,
+    #[serde(rename = "_recv_ns")]
+    pub recv_ns: u64,
+    #[serde(rename = "_parsed_ns")]
+    pub parsed_ns: u64,
 }
 
 pub struct CorpusWriter<W: Write> {
@@ -98,8 +98,8 @@ impl<W: Write> CorpusWriter<W> {
             transaction_hash: encode_hex_prefixed(&log.tx_hash),
             removed: log.removed,
             block_hash: log.block_hash.as_ref().map(encode_hex_prefixed),
-            recv_ns: Some(log.recv_ns),
-            parsed_ns: Some(log.parsed_ns),
+            recv_ns: log.recv_ns,
+            parsed_ns: log.parsed_ns,
         };
 
         let json = serde_json::to_string(&entry)?;
