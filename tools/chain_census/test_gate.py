@@ -15,6 +15,8 @@ SEL_LQ = "1a686502"       # liquidity()
 SEL_GS = "e76c01e4"       # globalState()
 SEL_XS = "1e2eaeaf"       # extsload(bytes32)
 SEL_AGG3 = "82ad56cb"
+SEL_TB = "5339c296"       # tickBitmap(int16)
+SEL_TK = "f30dba93"       # ticks(int24)
 
 
 def w(n):
@@ -207,11 +209,13 @@ def test_v3_slot0_and_algebra_fallback_and_unsupported(tmp_path):
     L = 950
     a, b, c = addr(1), addr(2), addr(3)
     pools = {x: {"venue": "v3", "factory": "0xf", "sqrt_price_x96": "79228162514264337593543950336",
-                 "tick": -7, "liquidity": "5000"} for x in (a, b, c)}
+                 "tick": -7, "liquidity": "5000", "tick_sample": [], "bitmap_sample": {"0": "0"}} for x in (a, b, c)}
     s0 = w(1 << 96) + w(-7) + w(0) * 5
     st = {(a, SEL_S0): s0, (a, SEL_LQ): w(5000),
           (b, SEL_GS): s0, (b, SEL_LQ): w(5000),      # b: slot0 fails, globalState ok
           (c, SEL_LQ): w(5000)}                       # c: both fail
+    for x in (a, b, c):
+        st[(x, SEL_TB + w(0).hex())] = w(0)
     res = gate.run_gate(write_fs(tmp_path, L, pools), Chain(1000, {L: st}), None)
     assert res["venues"]["v3"]["verified"] == 2
     assert res["fail_reasons"] == {"UNSUPPORTED_ABI": 1}
@@ -232,9 +236,14 @@ def test_v4_extsload_and_mismatch(tmp_path):
         st[(pm, SEL_XS + s0.hex())] = w(packed)
         st[(pm, SEL_XS + lq.hex())] = w(liq)
     pools = {
-        pid1: {"venue": "v4", "is_v4": True, "factory": pm, "sqrt_price_x96": str(sqrt), "tick": -5, "liquidity": "777"},
-        pid2: {"venue": "v4", "is_v4": True, "factory": pm, "sqrt_price_x96": str(sqrt), "tick": -4, "liquidity": "888"},
+        pid1: {"venue": "v4", "is_v4": True, "factory": pm, "sqrt_price_x96": str(sqrt), "tick": -5, "liquidity": "777",
+               "tick_sample": [], "bitmap_sample": {"0": "0"}},
+        pid2: {"venue": "v4", "is_v4": True, "factory": pm, "sqrt_price_x96": str(sqrt), "tick": -4, "liquidity": "888",
+               "tick_sample": [], "bitmap_sample": {"0": "0"}},
     }
+    for pid in (pid1, pid2):
+        base = int.from_bytes(kec(bytes.fromhex(pid[2:]) + w(6)), "big")
+        st[(pm, SEL_XS + kec(w(0) + w(base + 5)).hex())] = w(0)
     res = gate.run_gate(write_fs(tmp_path, L, pools), Chain(1000, {L: st}), None)
     assert res["venues"]["v4"]["verified"] == 1
     s = res["failure_samples"][0]
@@ -278,3 +287,119 @@ def test_partial_block_touched_pools_unverified_but_in_denominator(tmp_path):
     assert sorted(s["pool"] for s in res["failure_samples"]) == [b, c]
     assert "LAST_BLOCK_INCOMPLETE" in res["flags"]
     assert ch.batch_sizes == [1]                                       # partial pools are not even read
+
+
+# ---------------- tick-table sample check ----------------
+V3P = addr(0x31)
+V4PM = addr(0xAAAA)
+V4ID = "0x" + "44" * 32
+SQRT = 1 << 96
+
+
+def v3_pool(ticks, words, **k):
+    d = {"venue": "v3", "factory": "0xf", "sqrt_price_x96": str(SQRT), "tick": -7, "liquidity": "5000",
+         "tick_sample": [{"tick": t, "liquidity_net": str(n)} for t, n in ticks],
+         "bitmap_sample": {str(a): str(b) for a, b in words}}
+    d.update(k)
+    return d
+
+
+def v3_chain(pool, ticks, words, liq=5000, sqrt=SQRT, tick=-7):
+    st = {(pool, SEL_S0): w(sqrt) + w(tick) + w(0) * 5, (pool, SEL_LQ): w(liq)}
+    for t, net in ticks:       # ticks(int24): liquidityGross, liquidityNet(int128, sign-extended in ABI return), ...
+        st[(pool, SEL_TK + w(t).hex())] = w(abs(net) + 1) + w(net) + w(0) * 4
+    for wd, val in words:
+        st[(pool, SEL_TB + w(wd).hex())] = w(val)
+    return st
+
+
+def run_v3(tmp_path, pool_dict, st, head=1000, L=950):
+    ch = Chain(head, {L: st})
+    return gate.run_gate(write_fs(tmp_path, L, {V3P: pool_dict}), ch, None), ch
+
+
+def test_v3_ticks_and_bitmap_verified_with_negative_net_and_ticks(tmp_path):
+    ticks = [(-60, -5000), (-120, 123456789), (60, -1)]       # negative ticks and negative liquidityNet
+    words = [(-1, (1 << 255) | 1), (0, 2**200 + 5)]
+    res, ch = run_v3(tmp_path, v3_pool(ticks, words), v3_chain(V3P, ticks, words))
+    assert res["venues"]["v3"]["verified"] == 1
+    tc = res["tick_check"]
+    assert (tc["pools_checked"], tc["ticks_checked"], tc["words_checked"], tc["extra_rpc_calls"]) == (1, 3, 2, 1)
+    assert tc["verdict_counts"] == {"VERIFIED": 1}
+    assert res["verified_bitmap_words"] == {V3P: [-1, 0]}
+    assert set(ch.eth_call_blocks) == {hex(950)}
+
+
+def test_v3_tick_net_mismatch_reports_first_diff(tmp_path):
+    ticks = [(-60, -5000), (60, 700)]
+    words = [(0, 9)]
+    st = v3_chain(V3P, [(-60, -5000), (60, -700)], words)       # sign differs on tick 60
+    res, _ = run_v3(tmp_path, v3_pool(ticks, words), st)
+    assert res["venues"]["v3"]["verified"] == 0
+    s = res["failure_samples"][0]
+    assert s["verdict"] == "TICK_NET_MISMATCH" and s["first_diff"] == {"tick": 60, "engine": 700, "chain": -700}
+
+
+def test_v3_bitmap_mismatch_and_matched_words_listed(tmp_path):
+    ticks = [(-60, -5)]
+    words = [(-1, 8), (0, 9)]
+    st = v3_chain(V3P, ticks, [(-1, 8), (0, 10)])               # word 0 differs
+    res, _ = run_v3(tmp_path, v3_pool(ticks, words), st)
+    s = res["failure_samples"][0]
+    assert s["verdict"] == "BITMAP_MISMATCH" and s["first_diff"] == {"word": 0, "engine": 9, "chain": 10}
+    assert res["verified_bitmap_words"][V3P] == [-1]
+
+
+def test_no_tick_sample_is_unverified_but_in_denominator(tmp_path):
+    p = v3_pool([], [])
+    del p["tick_sample"]
+    res, ch = run_v3(tmp_path, p, v3_chain(V3P, [], []))
+    assert (res["venues"]["v3"]["verified"], res["venues"]["v3"]["total"]) == (0, 1)
+    assert res["fail_reasons"] == {"NO_TICK_SAMPLE": 1}
+    assert res["tick_check"]["pools_checked"] == 0
+
+
+def test_tick_read_failure_is_error_not_verified(tmp_path):
+    ticks = [(-60, -5)]
+    st = v3_chain(V3P, [], [(0, 1)])                            # ticks() call reverts
+    res, _ = run_v3(tmp_path, v3_pool(ticks, [(0, 1)]), st)
+    assert res["fail_reasons"] == {"ERROR": 1}
+
+
+def test_price_mismatch_pool_not_tick_read(tmp_path):
+    ticks = [(-60, -5)]
+    st = v3_chain(V3P, ticks, [(0, 1)], liq=4999)
+    res, ch = run_v3(tmp_path, v3_pool(ticks, [(0, 1)]), st)
+    assert res["fail_reasons"] == {"MISMATCH": 1} and res["tick_check"]["extra_rpc_calls"] == 0
+
+
+def v4_chain(ticks, words, liq=777, tick=-5):
+    base = int.from_bytes(kec(bytes.fromhex(V4ID[2:]) + w(6)), "big")
+    packed = SQRT | ((tick & 0xFFFFFF) << 160)
+    st = {(V4PM, SEL_XS + w(base).hex()): w(packed), (V4PM, SEL_XS + w(base + 3).hex()): w(liq)}
+    for t, net in ticks:       # TickInfo slot: low 128 = liquidityGross, high 128 = liquidityNet (two's complement)
+        slot = kec(w(t) + w(base + 4))
+        st[(V4PM, SEL_XS + slot.hex())] = w(((net % (1 << 128)) << 128) | (abs(net) + 1))
+    for wd, val in words:
+        st[(V4PM, SEL_XS + kec(w(wd) + w(base + 5)).hex())] = w(val)
+    return st
+
+
+def v4_pool(ticks, words):
+    return {"venue": "v4", "is_v4": True, "factory": V4PM, "sqrt_price_x96": str(SQRT), "tick": -5, "liquidity": "777",
+            "tick_sample": [{"tick": t, "liquidity_net": str(n)} for t, n in ticks],
+            "bitmap_sample": {str(a): str(b) for a, b in words}}
+
+
+def test_v4_ticks_and_bitmap_via_extsload(tmp_path):
+    ticks = [(-90, -42), (180, 31337)]
+    words = [(-1, 3), (0, 1 << 100), (1, 0)]
+    ok = gate.run_gate(write_fs(tmp_path, 950, {V4ID: v4_pool(ticks, words)}), Chain(1000, {950: v4_chain(ticks, words)}), None)
+    assert ok["venues"]["v4"]["verified"] == 1 and ok["tick_check"]["extra_rpc_calls"] == 1
+    assert ok["verified_bitmap_words"][V4ID] == [-1, 0, 1]
+    bad = gate.run_gate(write_fs(tmp_path, 950, {V4ID: v4_pool(ticks, words)}),
+                        Chain(1000, {950: v4_chain([(-90, 42), (180, 31337)], words)}), None)
+    assert bad["failure_samples"][0]["first_diff"] == {"tick": -90, "engine": -42, "chain": 42}
+    badw = gate.run_gate(write_fs(tmp_path, 950, {V4ID: v4_pool(ticks, words)}),
+                         Chain(1000, {950: v4_chain(ticks, [(-1, 3), (0, 1 << 101), (1, 0)])}), None)
+    assert badw["failure_samples"][0]["verdict"] == "BITMAP_MISMATCH" and badw["failure_samples"][0]["first_diff"]["word"] == 0

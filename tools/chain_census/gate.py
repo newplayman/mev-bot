@@ -6,8 +6,9 @@ Compares the engine's final_state.json.gz (state at block L, the last fully proc
 with on-chain state read at EXACTLY block L via Multicall3.aggregate3 (allowFailure=true):
   V2: getReserves(); V3-like: slot0()+liquidity() (fallback Algebra globalState());
   V4: PoolManager.extsload of Pool.State slot0 (+0) and liquidity (+3).
-Equality is required for reserves / sqrtPriceX96 / tick / liquidity.  Tick tables are NOT compared
-(the engine window is refreshed periodically over RPC) -- this is a documented scope limit.
+Equality is required for reserves / sqrtPriceX96 / tick / liquidity.  For V3/V4 pools the engine's sampled
+ticks (liquidityNet) and bitmap words must also equal the chain at L (reasons TICK_NET_MISMATCH /
+BITMAP_MISMATCH / NO_TICK_SAMPLE); the full tick table is NOT compared (sample only).
 
 Fail-closed rules: denominator = ALL pools in final_state; read failures (ERROR / UNSUPPORTED_ABI)
 count as unverified; no final_state file -> GATE_NOT_RUN and every venue STATE_UNVERIFIED;
@@ -36,7 +37,12 @@ from tools.shadow.local_state import (  # noqa: E402
     SEL_EXTSLOAD,
     SEL_LIQUIDITY,
     SEL_SLOT0,
+    SEL_TICK_BITMAP,
+    SEL_TICKS,
     V4_POOLS_BASE_SLOT,
+    V4_TICK_BITMAP_OFFSET,
+    V4_TICKS_OFFSET,
+    _int24_word,
     _keccak256,
     compute_selector,
     decode_aggregate3,
@@ -215,6 +221,93 @@ def read_chain_state(pools: Dict[str, Dict[str, Any]], reader: RpcReader, block_
     return results
 
 
+def _u256(v: int) -> bytes:
+    return (v & ((1 << 256) - 1)).to_bytes(32, "big")
+
+
+def _int_key(v: Any) -> Optional[int]:
+    try:
+        return int(str(v), 10) if not isinstance(v, int) else v
+    except ValueError:
+        return None
+
+
+def read_tick_state(pools: Dict[str, Dict[str, Any]], reader: RpcReader, block_hex: str) -> Dict[str, Dict[str, Any]]:
+    """For each pool (v3/v4 with tick_sample+bitmap_sample) reads the sampled ticks' liquidityNet and bitmap words
+    at block_hex.  Returns pool -> {"ticks": {tick: net|None}, "words": {w: int|None}, "errors": [...]}.
+    V3 ABI: ticks(int24) returns liquidityGross(uint128) then liquidityNet(int128), each its own 32-byte word
+    (local_state.py _scan_v3_bitmap: data[32:64] signed 128).  V4: PoolManager.extsload of
+    keccak(int24_word(raw_tick) + (state_slot+V4_TICKS_OFFSET)); liquidityNet = upper 128 bits of that slot
+    (local_state.py _scan_v4_bitmap_batch); bitmap word slot = keccak(word_u256 + (state_slot+V4_TICK_BITMAP_OFFSET))."""
+    calls: List[Tuple[str, bytes]] = []
+    index: List[Tuple[str, str, int]] = []
+    for pk, p in pools.items():
+        venue = p["venue"]
+        if venue == "v4":
+            pm = p.get("factory")
+            base = int.from_bytes(v4_state_slot(pk), "big")
+            ticks_base = (base + V4_TICKS_OFFSET).to_bytes(32, "big")
+            bitmap_base = (base + V4_TICK_BITMAP_OFFSET).to_bytes(32, "big")
+        for t in p.get("tick_sample") or []:
+            tk = _int_key(t.get("tick"))
+            if tk is None:
+                continue
+            if venue == "v3":
+                calls.append((pk, bytes.fromhex(SEL_TICKS[2:]) + _u256(tk)))
+            else:
+                calls.append((pm, bytes.fromhex(SEL_EXTSLOAD[2:]) + _keccak256(_int24_word(tk) + ticks_base)))
+            index.append((pk, "tick", tk))
+        for w in (p.get("bitmap_sample") or {}):
+            wi = _int_key(w)
+            if wi is None:
+                continue
+            if venue == "v3":
+                calls.append((pk, bytes.fromhex(SEL_TICK_BITMAP[2:]) + _u256(wi)))
+            else:
+                calls.append((pm, bytes.fromhex(SEL_EXTSLOAD[2:]) + _keccak256(_u256(wi) + bitmap_base)))
+            index.append((pk, "word", wi))
+    raw = _run_batches(reader, calls, block_hex)
+    out: Dict[str, Dict[str, Any]] = {pk: {"ticks": {}, "words": {}, "errors": []} for pk in pools}
+    for (pk, kind, key), (ok, data, err) in zip(index, raw):
+        o = out[pk]
+        v4 = pools[pk]["venue"] == "v4"
+        if not ok or len(data) < (32 if (v4 or kind == "word") else 64):
+            o["errors"].append(err or f"CALL_FAILED:{kind}:{key}")
+            (o["ticks"] if kind == "tick" else o["words"])[key] = None
+        elif kind == "word":
+            o["words"][key] = int.from_bytes(data[:32], "big")
+        elif v4:
+            o["ticks"][key] = _signed(int.from_bytes(data[:32], "big") >> 128, 128)
+        else:
+            o["ticks"][key] = _signed(int.from_bytes(data[32:64], "big"), 128)
+    return out
+
+
+def compare_ticks(eng: Dict[str, Any], chain: Dict[str, Any]) -> Tuple[str, Optional[Dict[str, Any]], List[int]]:
+    """Returns (verdict, first_diff, matched_words).  verdict: VERIFIED|NO_TICK_SAMPLE|TICK_NET_MISMATCH|
+    BITMAP_MISMATCH|ERROR.  matched_words lists sampled words equal on chain (diagnostic / coverage set)."""
+    if eng.get("tick_sample") is None or eng.get("bitmap_sample") is None:
+        return "NO_TICK_SAMPLE", None, []
+    matched = []
+    for w, v in eng["bitmap_sample"].items():
+        wi, ev = _int_key(w), _to_int(v)
+        if wi is not None and ev is not None and chain["words"].get(wi) == ev:
+            matched.append(wi)
+    if chain["errors"]:
+        return "ERROR", {"error": chain["errors"][0]}, sorted(matched)
+    for t in eng["tick_sample"]:
+        tk, ev = _int_key(t.get("tick")), _to_int(t.get("liquidity_net"))
+        if tk is None or ev is None:
+            return "TICK_NET_MISMATCH", {"tick": t.get("tick"), "error": "UNPARSABLE_ENGINE_SAMPLE"}, sorted(matched)
+        if chain["ticks"].get(tk) != ev:
+            return "TICK_NET_MISMATCH", {"tick": tk, "engine": ev, "chain": chain["ticks"].get(tk)}, sorted(matched)
+    for w, v in eng["bitmap_sample"].items():
+        wi, ev = _int_key(w), _to_int(v)
+        if wi is None or ev is None or chain["words"].get(wi) != ev:
+            return "BITMAP_MISMATCH", {"word": wi, "engine": ev, "chain": chain["words"].get(wi)}, sorted(matched)
+    return "VERIFIED", None, sorted(matched)
+
+
 def compare_pool(venue: str, eng: Dict[str, Any], chain: Dict[str, Any]) -> Tuple[str, Optional[Dict[str, Any]]]:
     """Returns (verdict, first_diff).  verdict in VERIFIED|MISMATCH|ERROR|UNSUPPORTED_ABI|MISSING_ENGINE_FIELD."""
     if chain.get("status") != "OK":
@@ -291,6 +384,28 @@ def run_gate(final_state_path: Optional[Path], client: Any, out_path: Optional[P
     # Partial-block-touched pools stay in the denominator but are never compared / never verified.
     chain = read_chain_state({k: v for k, v in pools.items() if k not in partial}, reader, block_hex)
 
+    # tick-table sample check: only pools whose price/liquidity already verified (budget-aware)
+    t_tick = time.monotonic()
+    calls_before = reader.calls
+    price_ok = {pk for pk, p in pools.items()
+                if pk not in partial and p.get("venue") in ("v3", "v4")
+                and compare_pool(p["venue"], p, chain.get(pk, {"status": "ERROR"}))[0] == "VERIFIED"
+                and p.get("tick_sample") is not None and p.get("bitmap_sample") is not None}
+    tick_chain = read_tick_state({k: pools[k] for k in price_ok}, reader, block_hex) if price_ok else {}
+    tick_counts: Counter = Counter()
+    verified_words: Dict[str, List[int]] = {}
+    ticks_checked = words_checked = 0
+    for pk, tc in tick_chain.items():
+        ticks_checked += len(pools[pk].get("tick_sample") or [])
+        words_checked += len(pools[pk].get("bitmap_sample") or {})
+        v, d, mw = compare_ticks(pools[pk], tc)
+        tick_chain[pk] = {"verdict": v, "diff": d}
+        verified_words[pk] = mw
+        tick_counts[v] += 1
+    tick_check = {"pools_checked": len(tick_chain), "ticks_checked": ticks_checked, "words_checked": words_checked,
+                  "extra_rpc_calls": reader.calls - calls_before, "elapsed_s": round(time.monotonic() - t_tick, 3),
+                  "verdict_counts": dict(tick_counts)}
+
     venues: Dict[str, Dict[str, Any]] = {}
     fail_reasons: Counter = Counter()
     samples: List[Dict[str, Any]] = []
@@ -304,6 +419,11 @@ def run_gate(final_state_path: Optional[Path], client: Any, out_path: Optional[P
             verdict, diff = compare_pool(venue, p, chain.get(pk, {"status": "ERROR", "error": "NOT_READ"}))
         else:
             verdict, diff = "ERROR", {"error": "UNKNOWN_VENUE"}
+        if verdict == "VERIFIED" and venue in ("v3", "v4") and pk not in partial:
+            if pk in tick_chain:
+                verdict, diff = tick_chain[pk]["verdict"], tick_chain[pk]["diff"]
+            else:
+                verdict, diff = "NO_TICK_SAMPLE", None
         fac = (p.get("factory") or "none").lower()
         a = acc[(venue, fac)]
         a[1] += 1
@@ -345,11 +465,12 @@ def run_gate(final_state_path: Optional[Path], client: Any, out_path: Optional[P
         "flags": flags, "L": L, "head": head, "stop_reason": fs.get("stop_reason"),
         "pools_total": len(pools), "partial_block_touched_count": len(partial & set(pools)), "venues": venues,
         "fail_reasons": dict(fail_reasons), "failure_samples": samples,
+        "tick_check": tick_check, "verified_bitmap_words": verified_words,
         "reserve_from_snapshot_by_verdict": {k: dict(v) for k, v in snap_by_verdict.items() if v},
         "read_blocks": sorted(set(reader.blocks)), "rpc_calls": reader.calls,
         "duration_s": round(time.monotonic() - t0, 3),
-        "scope_note": "Compared: reserves / sqrtPriceX96 / tick / liquidity at block L. Tick tables NOT compared "
-                      "(engine window is refreshed periodically over RPC).",
+        "scope_note": "Compared at block L: reserves / sqrtPriceX96 / tick / liquidity, plus (V3/V4) sampled ticks' "
+                      "liquidityNet and sampled bitmap words. The full tick table is NOT compared (sample only).",
     }
     return finish(res)
 
