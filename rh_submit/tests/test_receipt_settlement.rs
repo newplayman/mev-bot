@@ -26,7 +26,7 @@ fn get_repo_root() -> PathBuf {
 }
 
 fn pad_address_32(addr: &str) -> String {
-    let clean = if addr.starts_with("0x") { &addr[2..] } else { addr };
+    let clean = addr.strip_prefix("0x").unwrap_or(addr);
     format!("0x{:0>64}", clean.to_lowercase())
 }
 
@@ -202,8 +202,8 @@ fn test_receipt_gas_spent_settlement_parity() {
         let reader = BufReader::new(f);
         for line_res in reader.lines() {
             let line = line_res.expect("read ledger line");
-            if let Ok(entry) = serde_json::from_str::<Value>(&line) {
-                if entry["event"] == "settle" && entry.get("settlement").is_some() {
+            if let Ok(entry) = serde_json::from_str::<Value>(&line)
+                && entry["event"] == "settle" && entry.get("settlement").is_some() {
                     let s = &entry["settlement"];
                     let exp_gu = s["gas_used"].as_u64().unwrap();
                     let exp_egp = s["effective_gas_price"].as_u64().unwrap() as u128;
@@ -242,7 +242,6 @@ fn test_receipt_gas_spent_settlement_parity() {
                         }
                     }
                 }
-            }
         }
     }
 

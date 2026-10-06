@@ -221,12 +221,11 @@ fn test_reconcile_gas_vectors() {
                             case_ok = false;
                             case_err_msg = format!("gas_spent_wei mismatch: got {} exp {}", rcpt.gas_spent_wei, exp_gas_wei);
                         }
-                        if let Some(exp_l1) = expected.get("gas_used_for_l1").and_then(|v| v.as_u64()) {
-                            if rcpt.gas_used_for_l1 != Some(exp_l1) {
+                        if let Some(exp_l1) = expected.get("gas_used_for_l1").and_then(|v| v.as_u64())
+                            && rcpt.gas_used_for_l1 != Some(exp_l1) {
                                 case_ok = false;
                                 case_err_msg = format!("gas_used_for_l1 mismatch: got {:?} exp {:?}", rcpt.gas_used_for_l1, exp_l1);
                             }
-                        }
                     }
                     Err(e) => {
                         case_ok = false;
