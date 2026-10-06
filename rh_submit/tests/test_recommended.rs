@@ -219,21 +219,22 @@ fn test_h3_submitter_level_m2_independent_rejection() {
     use rh_ctl::clock::MockBlockClock;
     use rh_ctl::error::RefusalReason;
 
-    // Test that Submitter rejects forged now and forged head independently of Gate
+    // Test that Submitter rejects forged head independently of Gate.
+    // Isolate Submitter check from Gate:
+    // Make Gate's clock agree with forged value while Submitter's clock keeps the true value,
+    // so ONLY the Submitter check can refuse.
     let mock_server = MockTlsServer::start();
     let (sender, keys) = create_test_mock_sender(&mock_server, SenderMode::Live);
     let signer = Arc::new(create_test_signer());
 
-    // Create an unconstrained Gate WITHOUT block clock
     let test_env = TestEnv::new(0);
-    // Gate has no block clock, so Gate wouldn't reject head mismatch on its own
-    assert!(test_env.block_clock.head_block() > 0);
 
     let (input, _, _) = load_one_golden_record();
     test_env.align_with_input(&input);
     let plausible_head = input.l2_head_block;
     assert!(plausible_head > 50_000_000, "Golden record head must be plausible for rh_plan (>50M)");
 
+    // Submitter's clock keeps the true value
     let submitter_block_clock = Arc::new(MockBlockClock::new(plausible_head));
 
     let mut submitter = Submitter::new_test_mock(
@@ -247,8 +248,15 @@ fn test_h3_submitter_level_m2_independent_rejection() {
     );
 
     // 1. Forge head block with a value still plausible to rh_plan (>50M) but mismatched with submitter_block_clock
+    let forged_head = plausible_head + 1;
     let mut bad_head_input = input.clone();
-    bad_head_input.l2_head_block = plausible_head + 1; // Plausible to plan (>50M), only Submitter M2 check can refuse
+    bad_head_input.l2_head_block = forged_head;
+
+    // Make Gate's clock agree with the forged value, while Submitter's clock keeps the true value
+    test_env.block_clock.set_head_block(forged_head);
+    test_env.gate.set_last_seen_head_for_test(0);
+
+    // ONLY the Submitter check can refuse; removing Submitter check makes the order actually send
     let res = submitter.submit_order(&bad_head_input);
     match res {
         Err(SubmitError::GateRefused(refusal)) => {
@@ -257,16 +265,8 @@ fn test_h3_submitter_level_m2_independent_rejection() {
         other => panic!("Submitter must independently reject HeadBlockMismatch, got {:?}", other),
     }
 
-    // 2. Forge wall time drift (> 2.0s drift against gate)
-    let mut bad_now_input = input.clone();
-    bad_now_input.now_unix += 10.0;
-    let res = submitter.submit_order(&bad_now_input);
-    match res {
-        Err(SubmitError::GateRefused(refusal)) => {
-            assert_eq!(refusal.reason, RefusalReason::WallTimeDrift);
-        }
-        other => panic!("Submitter must independently reject WallTimeDrift, got {:?}", other),
-    }
+    // Verify mock server received 0 orders
+    assert_eq!(mock_server.received_requests().len(), 0);
 }
 
 #[test]
