@@ -199,3 +199,81 @@ fn test_peer_closes_idle_connections_maintenance_heals() {
         "Maintenance thread should have triggered new TLS handshake after peer idle closure"
     );
 }
+
+#[test]
+fn test_keep_alive_stats_and_connection_snapshots_and_reconnect_count() {
+    let mock_server = MockTlsServer::start();
+    let cfg = SenderConfig {
+        mode: Mode::Refuse,
+        host: "localhost".to_string(),
+        port: mock_server.addr().port(),
+        enable_keep_alive_pinger: true,
+    };
+
+    let sender = Sender::new_test_mock(
+        cfg,
+        mock_server.addr(),
+        mock_server.client_config(),
+        None,
+    )
+    .expect("test sender creation failed");
+
+    // 1. Verify connection snapshots
+    let snapshots = sender.connection_snapshots();
+    assert!(snapshots[0].is_some(), "slot 0 must be populated");
+    assert!(snapshots[1].is_some(), "slot 1 must be populated");
+
+    let snap0 = snapshots[0].as_ref().unwrap();
+    let snap1 = snapshots[1].as_ref().unwrap();
+    assert_eq!(snap0.connection_idx, 0);
+    assert_eq!(snap1.connection_idx, 1);
+    assert!(snap0.is_healthy);
+    assert!(snap1.is_healthy);
+    assert!(snap0.tls_handshake_ms > 0.0, "handshake time must be positive");
+    assert!(snap1.tls_handshake_ms > 0.0, "handshake time must be positive");
+    assert!(snap0.peer_addr.is_some(), "peer_addr must be recorded");
+
+    // 2. Wait for keep-alive pinger (idle threshold in test is 100ms)
+    std::thread::sleep(Duration::from_millis(250));
+
+    let stats = sender.keep_alive_stats();
+    assert!(
+        stats.pings_sent >= 1,
+        "keep_alive_stats must record at least 1 ping sent, got {}",
+        stats.pings_sent
+    );
+    assert!(
+        stats.pings_expected >= 1,
+        "keep_alive_stats must record at least 1 expected response (0x1237), got {}",
+        stats.pings_expected
+    );
+    assert_eq!(
+        stats.pings_unexpected, 0,
+        "keep_alive_stats unexpected count must be 0, got {}",
+        stats.pings_unexpected
+    );
+    assert!(
+        stats.rtt_p50_us.is_some(),
+        "rtt_p50_us must be calculated when samples > 0"
+    );
+    assert!(
+        stats.rtt_max_us.is_some(),
+        "rtt_max_us must be calculated when samples > 0"
+    );
+
+    // 3. Reconnect counter check
+    assert_eq!(sender.reconnect_count(), 0, "initial reconnect count must be 0");
+    sender.mark_all_connections_broken_for_test();
+
+    // Allow background maintenance to reconnect broken connections
+    let mut reconnected = false;
+    for _ in 0..50 {
+        if sender.reconnect_count() >= 1 {
+            reconnected = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(reconnected, "reconnect_count must increment after maintenance reconnect");
+}
+

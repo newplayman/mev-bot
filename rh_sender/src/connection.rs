@@ -19,6 +19,15 @@ pub const KEEP_ALIVE_IDLE_INTERVAL: Duration = Duration::from_secs(KEEP_ALIVE_ID
 #[cfg(any(test, feature = "test-mock"))]
 pub const KEEP_ALIVE_IDLE_INTERVAL: Duration = Duration::from_millis(100);
 
+/// Outcome of a keep-alive eth_chainId ping request.
+#[derive(Debug, Clone)]
+pub(crate) struct KeepAlivePingOutcome {
+    pub(crate) rtt_us: u64,
+    #[allow(dead_code)]
+    pub(crate) status: u16,
+    pub(crate) chain_id_matches: bool,
+}
+
 /// Pre-warmed TLS keep-alive connection to sequencer.
 pub(crate) struct PreWarmedConnection {
     stream: TcpStream,
@@ -30,6 +39,9 @@ pub(crate) struct PreWarmedConnection {
     #[allow(dead_code)]
     connection_idx: usize,
     healthy: bool,
+    peer_addr: SocketAddr,
+    local_addr: Option<SocketAddr>,
+    handshake_time_ms: f64,
 }
 
 impl PreWarmedConnection {
@@ -41,6 +53,8 @@ impl PreWarmedConnection {
         connection_idx: usize,
     ) -> Result<Self, std::io::Error> {
         let stream = TcpStream::connect_timeout(&addr, Duration::from_secs(5))?;
+        let peer_addr = stream.peer_addr().unwrap_or(addr);
+        let local_addr = stream.local_addr().ok();
         stream.set_nodelay(true)?;
         stream.set_read_timeout(Some(Duration::from_secs(10)))?;
         stream.set_write_timeout(Some(Duration::from_secs(5)))?;
@@ -61,9 +75,14 @@ impl PreWarmedConnection {
             last_activity: Instant::now(),
             connection_idx,
             healthy: true,
+            peer_addr,
+            local_addr,
+            handshake_time_ms: 0.0,
         };
 
+        let handshake_start = Instant::now();
         conn.complete_handshake()?;
+        conn.handshake_time_ms = handshake_start.elapsed().as_secs_f64() * 1000.0;
         Ok(conn)
     }
 
@@ -89,6 +108,18 @@ impl PreWarmedConnection {
     #[allow(dead_code)]
     pub(crate) fn connection_idx(&self) -> usize {
         self.connection_idx
+    }
+
+    pub(crate) fn peer_addr(&self) -> SocketAddr {
+        self.peer_addr
+    }
+
+    pub(crate) fn local_addr(&self) -> Option<SocketAddr> {
+        self.local_addr
+    }
+
+    pub(crate) fn handshake_time_ms(&self) -> f64 {
+        self.handshake_time_ms
     }
 
     pub(crate) fn last_activity(&self) -> Instant {
@@ -217,7 +248,7 @@ impl PreWarmedConnection {
     }
 
     /// Sends a lightweight keep-alive request (eth_chainId) to prevent idle timeouts.
-    pub(crate) fn send_keep_alive_ping(&mut self) -> Result<(), std::io::Error> {
+    pub(crate) fn send_keep_alive_ping(&mut self) -> Result<KeepAlivePingOutcome, std::io::Error> {
         self.write_buf.clear();
         let body = r#"{"jsonrpc":"2.0","id":0,"method":"eth_chainId","params":[]}"#;
         let req = format!(
@@ -226,15 +257,25 @@ impl PreWarmedConnection {
             body.len(),
             body
         );
+        let ping_start = Instant::now();
         if let Err(e) = self.write_http_request(req.as_bytes()) {
             self.healthy = false;
             return Err(e);
         }
-        if let Err(e) = self.read_http_response() {
-            self.healthy = false;
-            return Err(e);
-        }
-        Ok(())
+        let (status, resp_body) = match self.read_http_response() {
+            Ok(res) => res,
+            Err(e) => {
+                self.healthy = false;
+                return Err(e);
+            }
+        };
+        let rtt_us = ping_start.elapsed().as_micros() as u64;
+        let chain_id_matches = crate::classify::classify_chain_id_response(status, &resp_body);
+        Ok(KeepAlivePingOutcome {
+            rtt_us,
+            status,
+            chain_id_matches,
+        })
     }
 }
 

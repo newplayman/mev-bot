@@ -258,3 +258,103 @@ impl Default for HaltedLatch {
         Self::new()
     }
 }
+
+/// Detailed snapshot of a pre-warmed connection's current status and network endpoints.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ConnectionSnapshot {
+    pub connection_idx: usize,
+    pub peer_addr: Option<String>,
+    pub local_addr: Option<String>,
+    pub tls_handshake_ms: f64,
+    pub is_healthy: bool,
+}
+
+/// Statistics and timing percentiles for keep-alive eth_chainId ping requests.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct KeepAliveStatsReport {
+    pub pings_sent: u64,
+    pub pings_received: u64,
+    pub pings_expected: u64,
+    pub pings_unexpected: u64,
+    pub rtt_p50_us: Option<u64>,
+    pub rtt_p90_us: Option<u64>,
+    pub rtt_max_us: Option<u64>,
+    pub rtt_samples_count: usize,
+}
+
+/// Thread-safe tracker for keep-alive ping requests and latencies.
+#[derive(Debug, Default)]
+pub struct KeepAliveStatsTracker {
+    sent: std::sync::atomic::AtomicU64,
+    received: std::sync::atomic::AtomicU64,
+    expected: std::sync::atomic::AtomicU64,
+    unexpected: std::sync::atomic::AtomicU64,
+    rtt_samples: Mutex<Vec<u64>>,
+}
+
+impl KeepAliveStatsTracker {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn record_sent(&self) {
+        self.sent.fetch_add(1, Ordering::SeqCst);
+    }
+
+    pub fn record_response(&self, rtt_us: u64, is_expected: bool) {
+        self.received.fetch_add(1, Ordering::SeqCst);
+        if is_expected {
+            self.expected.fetch_add(1, Ordering::SeqCst);
+        } else {
+            self.unexpected.fetch_add(1, Ordering::SeqCst);
+        }
+        if let Ok(mut guard) = self.rtt_samples.lock() {
+            guard.push(rtt_us);
+        }
+    }
+
+    pub fn record_failed(&self) {
+        self.unexpected.fetch_add(1, Ordering::SeqCst);
+    }
+
+    pub fn report(&self) -> KeepAliveStatsReport {
+        let sent = self.sent.load(Ordering::SeqCst);
+        let received = self.received.load(Ordering::SeqCst);
+        let expected = self.expected.load(Ordering::SeqCst);
+        let unexpected = self.unexpected.load(Ordering::SeqCst);
+        let mut samples = match self.rtt_samples.lock() {
+            Ok(g) => g.clone(),
+            Err(p) => p.into_inner().clone(),
+        };
+        let rtt_samples_count = samples.len();
+        if samples.is_empty() {
+            KeepAliveStatsReport {
+                pings_sent: sent,
+                pings_received: received,
+                pings_expected: expected,
+                pings_unexpected: unexpected,
+                rtt_p50_us: None,
+                rtt_p90_us: None,
+                rtt_max_us: None,
+                rtt_samples_count: 0,
+            }
+        } else {
+            samples.sort_unstable();
+            let len = samples.len();
+            let p50_us = samples[(len * 50 / 100).min(len - 1)];
+            let p90_us = samples[(len * 90 / 100).min(len - 1)];
+            let max_us = *samples.last().unwrap();
+            KeepAliveStatsReport {
+                pings_sent: sent,
+                pings_received: received,
+                pings_expected: expected,
+                pings_unexpected: unexpected,
+                rtt_p50_us: Some(p50_us),
+                rtt_p90_us: Some(p90_us),
+                rtt_max_us: Some(max_us),
+                rtt_samples_count,
+            }
+        }
+    }
+}
+

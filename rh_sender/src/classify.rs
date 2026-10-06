@@ -235,6 +235,34 @@ pub fn classify_receipt(receipt: &Value) -> Result<ReceiptOutcome, String> {
     })
 }
 
+/// Expected Robinhood Chain chainId in hex format.
+pub const EXPECTED_CHAIN_ID_HEX: &str = "0x1237";
+/// Expected Robinhood Chain chainId in decimal format (4663).
+pub const EXPECTED_CHAIN_ID_NUM: u64 = 4663;
+
+/// Classifies an eth_chainId response from the sequencer.
+/// Returns true if HTTP status is 200 and result is 0x1237 == 4663; false otherwise.
+pub fn classify_chain_id_response(http_status: u16, body: &str) -> bool {
+    if http_status != 200 {
+        return false;
+    }
+    let parsed: Value = match serde_json::from_str(body) {
+        Ok(v) => v,
+        Err(_) => return false,
+    };
+    if let Some(res) = parsed.get("result") {
+        if let Some(s) = res.as_str() {
+            let clean = s.trim();
+            return clean.eq_ignore_ascii_case(EXPECTED_CHAIN_ID_HEX)
+                || clean.eq_ignore_ascii_case("1237");
+        }
+        if let Some(num) = res.as_u64() {
+            return num == EXPECTED_CHAIN_ID_NUM || num == 0x1237;
+        }
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -366,5 +394,41 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn test_classify_chain_id_response() {
+        // Expected cases (0x1237 == 4663)
+        assert!(classify_chain_id_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":0,"result":"0x1237"}"#
+        ));
+        assert!(classify_chain_id_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":0,"result":"0X1237"}"#
+        ));
+        assert!(classify_chain_id_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":0,"result":4663}"#
+        ));
+        assert!(classify_chain_id_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":1,"result":"1237"}"#
+        ));
+
+        // Unexpected cases
+        assert!(!classify_chain_id_response(
+            500,
+            r#"{"jsonrpc":"2.0","id":0,"result":"0x1237"}"#
+        ));
+        assert!(!classify_chain_id_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":0,"result":"0x1"}"#
+        ));
+        assert!(!classify_chain_id_response(
+            200,
+            r#"{"jsonrpc":"2.0","id":0,"error":{"code":-32000,"message":"err"}}"#
+        ));
+        assert!(!classify_chain_id_response(200, "not json"));
     }
 }

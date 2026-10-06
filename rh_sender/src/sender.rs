@@ -75,6 +75,8 @@ pub struct Sender {
     #[allow(dead_code)]
     maintenance_paused: Arc<AtomicBool>,
     shutdown: Arc<AtomicBool>,
+    reconnect_counter: Arc<AtomicU64>,
+    keep_alive_stats: Arc<crate::types::KeepAliveStatsTracker>,
     _worker_threads: Vec<JoinHandle<()>>,
 }
 
@@ -142,6 +144,8 @@ impl Sender {
         let (in_flight_tx, in_flight_rx) = channel::<InFlightTx>();
         let req_counter = Arc::new(AtomicU64::new(1));
         let no_healthy_counter = Arc::new(AtomicU64::new(0));
+        let reconnect_counter = Arc::new(AtomicU64::new(0));
+        let keep_alive_stats = Arc::new(crate::types::KeepAliveStatsTracker::new());
 
         let mut worker_threads = Vec::new();
 
@@ -161,24 +165,21 @@ impl Sender {
 
         // Background keep-alive maintenance thread (reconnects broken connections OFF hot path, pings idle)
         {
-            let connections = connections.clone();
-            let shutdown = shutdown.clone();
-            let host = config.host.clone();
-            let tls_config_clone = tls_config.clone();
-            let enable_pinger = config.enable_keep_alive_pinger;
-            let paused_clone = maintenance_paused.clone();
+            let params = MaintenanceParams {
+                connections: connections.clone(),
+                addr,
+                host: config.host.clone(),
+                tls_config,
+                enable_keep_alive_pinger: config.enable_keep_alive_pinger,
+                maintenance_paused: maintenance_paused.clone(),
+                shutdown: shutdown.clone(),
+                reconnect_counter: reconnect_counter.clone(),
+                keep_alive_stats: keep_alive_stats.clone(),
+            };
             let handle = thread::Builder::new()
                 .name("rh-sender-maintenance".to_string())
                 .spawn(move || {
-                    run_maintenance_loop(
-                        connections,
-                        addr,
-                        host,
-                        tls_config_clone,
-                        enable_pinger,
-                        paused_clone,
-                        shutdown,
-                    );
+                    run_maintenance_loop(params);
                 })
                 .expect("failed to spawn maintenance thread");
             worker_threads.push(handle);
@@ -198,6 +199,8 @@ impl Sender {
             in_flight_tx,
             maintenance_paused,
             shutdown,
+            reconnect_counter,
+            keep_alive_stats,
             _worker_threads: worker_threads,
         })
     }
@@ -250,6 +253,35 @@ impl Sender {
     /// Access to the last built request bytes for audit/testing.
     pub fn last_built_request_bytes(&self) -> Vec<u8> {
         self.last_built_bytes.lock().unwrap().clone()
+    }
+
+    /// Returns the number of background reconnection events performed by the maintenance thread.
+    pub fn reconnect_count(&self) -> u64 {
+        self.reconnect_counter.load(Ordering::SeqCst)
+    }
+
+    /// Returns a report of keep-alive pings sent, responses, classification and RTT percentiles.
+    pub fn keep_alive_stats(&self) -> crate::types::KeepAliveStatsReport {
+        self.keep_alive_stats.report()
+    }
+
+    /// Returns snapshots of both pre-warmed connection slots.
+    pub fn connection_snapshots(&self) -> [Option<crate::types::ConnectionSnapshot>; 2] {
+        let mut snapshots = [None, None];
+        for (idx, slot) in self.connections.iter().enumerate() {
+            if let Ok(guard) = slot.lock()
+                && let Some(ref conn) = *guard
+            {
+                snapshots[idx] = Some(crate::types::ConnectionSnapshot {
+                    connection_idx: idx,
+                    peer_addr: Some(conn.peer_addr().to_string()),
+                    local_addr: conn.local_addr().map(|a| a.to_string()),
+                    tls_handshake_ms: conn.handshake_time_ms(),
+                    is_healthy: conn.is_healthy(),
+                });
+            }
+        }
+        snapshots
     }
 
     /// Broadcasts a signed raw transaction.
@@ -502,7 +534,7 @@ fn run_reader_loop(
     }
 }
 
-fn run_maintenance_loop(
+struct MaintenanceParams {
     connections: [Arc<Mutex<Option<PreWarmedConnection>>>; 2],
     addr: SocketAddr,
     host: String,
@@ -510,7 +542,23 @@ fn run_maintenance_loop(
     enable_keep_alive_pinger: bool,
     maintenance_paused: Arc<AtomicBool>,
     shutdown: Arc<AtomicBool>,
-) {
+    reconnect_counter: Arc<AtomicU64>,
+    keep_alive_stats: Arc<crate::types::KeepAliveStatsTracker>,
+}
+
+fn run_maintenance_loop(params: MaintenanceParams) {
+    let MaintenanceParams {
+        connections,
+        addr,
+        host,
+        tls_config,
+        enable_keep_alive_pinger,
+        maintenance_paused,
+        shutdown,
+        reconnect_counter,
+        keep_alive_stats,
+    } = params;
+
     while !shutdown.load(Ordering::Relaxed) {
         thread::sleep(Duration::from_millis(50));
         if shutdown.load(Ordering::Relaxed) {
@@ -542,15 +590,24 @@ fn run_maintenance_loop(
                     && let Ok(mut guard) = conn_arc.lock()
                 {
                     *guard = Some(new_conn);
+                    reconnect_counter.fetch_add(1, Ordering::SeqCst);
                 }
             } else if enable_keep_alive_pinger
                 && let Ok(mut guard) = conn_arc.try_lock()
                 && let Some(ref mut conn) = *guard
                 && conn.is_healthy()
                 && now.duration_since(conn.last_activity()) >= crate::connection::KEEP_ALIVE_IDLE_INTERVAL
-                && conn.send_keep_alive_ping().is_err()
             {
-                conn.mark_broken();
+                keep_alive_stats.record_sent();
+                match conn.send_keep_alive_ping() {
+                    Ok(outcome) => {
+                        keep_alive_stats.record_response(outcome.rtt_us, outcome.chain_id_matches);
+                    }
+                    Err(_) => {
+                        conn.mark_broken();
+                        keep_alive_stats.record_failed();
+                    }
+                }
             }
         }
     }

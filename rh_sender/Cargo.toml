@@ -29,3 +29,8 @@ tiny-keccak = { version = "2.0.2", features = ["keccak"] }
 [[test]]
 name = "test_mock_echo_hash"
 required-features = ["test-mock"]
+
+[[bin]]
+name = "rh-sender-probe"
+path = "src/bin/rh_sender_probe.rs"
+

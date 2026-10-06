@@ -93,3 +93,29 @@ fn test_broadcast_method_string_appears_in_exactly_one_function_in_src() {
         distinct_functions[0]
     );
 }
+
+#[test]
+fn test_rh_sender_probe_bin_contains_no_sending_or_signing_primitives() {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let probe_src = manifest_dir.join("src/bin/rh_sender_probe.rs");
+    assert!(probe_src.exists(), "src/bin/rh_sender_probe.rs must exist");
+
+    let content = fs::read_to_string(&probe_src).expect("failed to read rh_sender_probe.rs");
+
+    let forbidden_needles = [
+        "send_raw",
+        "Permit",
+        "LiveKeys",
+        "sign",
+        "eth_sendRawTransaction",
+    ];
+
+    for needle in &forbidden_needles {
+        assert!(
+            !content.contains(needle),
+            "rh_sender_probe.rs must NOT contain '{}'! Found violation in binary source.",
+            needle
+        );
+    }
+}
+
