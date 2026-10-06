@@ -51,6 +51,9 @@ impl LeaseSnapshot {
     }
 }
 
+/// Maximum lease_id length in bytes that the lease slot can hold without truncation.
+pub const MAX_LEASE_ID_BYTES: usize = 64;
+
 /// Number of u64 words a [`LeaseSnapshot`] packs into.
 pub const LEASE_WORDS: usize = 16;
 
@@ -1006,6 +1009,23 @@ impl Gate {
     // ========================================================================
 
     pub fn grant_lease(&self, grant: &GrantLease) -> Result<LeaseAck, CtlError> {
+        // 11b: the lease slot holds at most 64 bytes of lease_id. A longer id used to be silently
+        // truncated, so revoke / heartbeat (which carry the full id) could never match it.
+        // Refuse the grant with a distinct reason; no lease state changes.
+        if grant.lease_id.len() > MAX_LEASE_ID_BYTES {
+            let reason = format!(
+                "LEASE_ID_TOO_LONG: lease_id is {} bytes (max {})",
+                grant.lease_id.len(),
+                MAX_LEASE_ID_BYTES
+            );
+            let ts_ms = self.clock.wall_now_ms();
+            self.events.log(
+                ts_ms,
+                "lease_grant_refused",
+                &serde_json::json!({ "lease_id": grant.lease_id, "reason": reason }),
+            );
+            return Err(CtlError::LeaseRefused(reason));
+        }
         // Absolute spend cap (P4e-3 item 3). Python (8eef5af live_submitter.py:420-421):
         //   `if type(m) is not int or not (0 < m <= ABSOLUTE_MAX_SPEND_WEI):` -> SendRefused.
         // A refused grant changes no lease state.

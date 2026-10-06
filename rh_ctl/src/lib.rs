@@ -22,7 +22,7 @@ pub use journal::{AuditPayload, PresendJournal, RecordType};
 pub use kill_file::KillFileChecker;
 pub use nonce::{AtomicNonceSnapshot, NonceSnapshot};
 pub use seqlock::SeqLock;
-pub use gate::{LeaseCell, LEASE_WORDS};
+pub use gate::{LeaseCell, LEASE_WORDS, MAX_LEASE_ID_BYTES};
 pub use server::{verify_parent_dir, ControlPlaneServer, ServerConfig, TraceLogger};
 pub use tracker::{InFlightOrder, InFlightSettlement, OutcomeTracker};
 pub use types::*;
