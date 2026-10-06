@@ -322,19 +322,41 @@ class TokenBucket:
             self.sleep(wait)
 
 
+class BucketLimiter:
+    """RateLimiter-compatible adapter (HttpRpcClient calls .wait() before EVERY HTTP attempt, retries included) that
+    draws from the global token bucket, so retries cannot exceed --max-rps."""
+
+    def __init__(self, bucket: TokenBucket):
+        self.bucket = bucket
+
+    def wait(self) -> None:
+        self.bucket.take(1)
+
+
 class MeteredClient:
     """Wraps an RPC client (call(method, params) -> {"result": ...}); read-only method whitelist, token-bucket rate limit,
     per-method counters."""
 
-    def __init__(self, inner: Any, bucket: TokenBucket):
-        self.inner, self.bucket = inner, bucket
+    def __init__(self, inner: Any, bucket: TokenBucket, take: bool = True):
+        """take=False: the inner client already draws one token per HTTP ATTEMPT (retries included) from `bucket`
+        through BucketLimiter, so this wrapper must not take a second one."""
+        self.inner, self.bucket, self.take = inner, bucket, take
         self.calls: Counter = Counter()
         self._lock = threading.Lock()
+
+    def retry_stats(self) -> Dict[str, Any]:
+        """Per-method HTTP attempts/retries/errors of the inner HttpRpcClient (empty for mocks)."""
+        st = getattr(self.inner, "stats", None)
+        snap = st.snapshot() if st is not None and hasattr(st, "snapshot") else {}
+        return {"by_method": snap, "attempts": int(sum(m["calls"] for m in snap.values())),
+                "retries": int(sum(m["retries"] for m in snap.values())),
+                "errors": int(sum(m["errors"] for m in snap.values()))}
 
     def call(self, method: str, params: List[Any]) -> Dict[str, Any]:
         if method not in ALLOWED_METHODS:
             raise PermissionError(f"RPC method not allowed (read-only quoter): {method}")
-        self.bucket.take(1)
+        if self.take:
+            self.bucket.take(1)
         with self._lock:
             self.calls[method] += 1
         return self.inner.call(method, params)
@@ -751,7 +773,7 @@ class Stats:
         return {"signals_seen": seen, "by_category": cats, "totals_by_status": tot,
                 "eligible_total": elig, "quoted_total": tot[ST_QUOTED], "hook_revert_top20": hook_top,
                 "hook_revert_label": HOOK_REVERT_LABEL,
-                "rpc_calls": dict(client.calls), "rpc_calls_total": calls, "elapsed_s": elapsed,
+                "rpc_calls": dict(client.calls), "rpc_calls_total": calls, "rpc_http": client.retry_stats(), "elapsed_s": elapsed,
                 "actual_rps": (calls / elapsed) if elapsed > 0 else None, "skip_other": skip,
                 "pause_resume_events": pacer.events, "last_lag_s": pacer.last_lag_s,
                 "decisions_bad_lines": follower.bad_lines if follower else 0,
@@ -923,7 +945,10 @@ def run(cfg: Dict[str, Any], client_inner: Any, follower: DecisionFollower, byte
     """cfg["workers"] > 0: that many quote threads share the global bucket.  workers == 0: the main loop quotes
     synchronously (deterministic, used by tests)."""
     bucket = TokenBucket(cfg["max_rps"], clock=clock, sleep=sleep)
-    client = MeteredClient(client_inner, bucket)
+    if callable(client_inner) and not hasattr(client_inner, "call"):     # factory(bucket) -> inner client
+        client = MeteredClient(client_inner(bucket), bucket, take=False)
+    else:
+        client = MeteredClient(client_inner, bucket)
     pacer = Pacer(bucket, client, cfg["max_rps"], cfg["quiet_rps"], cfg.get("quiet_file"), cfg.get("pause_file"),
                   cfg["pause_lag_s"], cfg["health_interval_s"], clock=clock, wall=wall)
     q = Quoter(client, meta, bytecode, cfg["sizes_usd"], cfg["gas_units"], cfg["hook_gas_extra"], cfg["max_lag_blocks"],
@@ -1057,7 +1082,8 @@ def main(argv=None) -> int:
            "hook_gas_extra": a.hook_gas_extra, "v2_fee_bps": a.v2_fee_bps, "max_queue_wait_s": a.max_queue_wait_s,
            "pair_min_interval_blocks": a.pair_min_interval_blocks, "workers": a.workers,
            "coarse_sizes_usd": [float(x) for x in a.coarse_sizes_usd.split(",") if x.strip()]}
-    inner = HttpRpcClient(a.rpc, RateLimiter(1e6), timeout_sec=10.0)
+    def inner(bucket):          # every HTTP attempt, retries included, draws from the global bucket
+        return HttpRpcClient(a.rpc, BucketLimiter(bucket), timeout_sec=10.0)
     follower = DecisionFollower(a.follow_glob or a.decisions, from_start=a.from_start)
     stats_path = a.out.with_name("onchain_quoter_stats.json")
     d = run(cfg, inner, follower, load_bytecode(a.quoter_bytecode_file), meta, a.out, stats_path)

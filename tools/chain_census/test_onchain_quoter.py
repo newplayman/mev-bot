@@ -1093,3 +1093,73 @@ def test_report_hook_revert_breakdown_and_label():
                            {"hook_address": HOOK, "hook_selector": "0x575e24b4", "inner_reason_selector": "0xdeadbeef", "rows": 1}]
     assert sec["by_category"]["HOOKED"]["status_counts"] == {"HOOK_REVERT": 3, "QUOTED": 2}
     assert "对我方不可达" in hk["label"]
+
+
+# ---------------------------------------------------------------- fix3: HTTP retries consume the global bucket
+class _Resp:
+    def __init__(self, body):
+        self.body = body
+
+    def read(self):
+        return self.body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_http_retries_draw_from_global_bucket(monkeypatch):
+    import urllib.error
+    from tools.chain_census import collect as C
+    ok = json.dumps({"jsonrpc": "2.0", "id": 1, "result": "0x10"}).encode()
+    seq = [urllib.error.URLError("x"), urllib.error.URLError("y"), _Resp(ok)]
+
+    def fake_urlopen(req, timeout=None):
+        x = seq.pop(0)
+        if isinstance(x, Exception):
+            raise x
+        return x
+    monkeypatch.setattr(C.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(C.time, "sleep", lambda s: None)
+    ck = FakeClock()
+    bucket = O.TokenBucket(10.0, clock=ck, sleep=ck.sleep)
+    inner = C.HttpRpcClient("http://x", O.BucketLimiter(bucket))
+    cl = O.MeteredClient(inner, bucket, take=False)
+    assert cl.call("eth_blockNumber", [])["result"] == "0x10"
+    assert bucket.tokens == pytest.approx(10.0 - 3.0)          # 1 call + 2 retries = 3 HTTP attempts, 3 tokens
+    assert cl.calls == {"eth_blockNumber": 1}                  # logical calls
+    rs = cl.retry_stats()
+    assert (rs["attempts"], rs["retries"], rs["errors"]) == (3, 2, 2)
+
+
+def test_retries_throttle_when_bucket_empty(monkeypatch):
+    import urllib.error
+    from tools.chain_census import collect as C
+    ok = json.dumps({"jsonrpc": "2.0", "id": 1, "result": "0x1"}).encode()
+    n = {"i": 0}
+
+    def fake_urlopen(req, timeout=None):
+        n["i"] += 1
+        if n["i"] <= 4:
+            raise urllib.error.URLError("x")
+        return _Resp(ok)
+    monkeypatch.setattr(C.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(C.time, "sleep", lambda s: None)
+    ck = FakeClock()
+    bucket = O.TokenBucket(2.0, clock=ck, sleep=ck.sleep)        # burst 2
+    cl = O.MeteredClient(C.HttpRpcClient("http://x", O.BucketLimiter(bucket)), bucket, take=False)
+    cl.call("eth_blockNumber", [])                                 # 5 attempts: 2 free, 3 more at 2/s
+    assert ck.slept == pytest.approx(1.5)
+
+
+def test_run_factory_builds_inner_with_bucket_and_reports_http_stats(tmp_path):
+    seen = {}
+
+    def factory(bucket):
+        seen["b"] = bucket
+        return FakeRpc(head=1000)
+    d = O.run(run_cfg(), factory, ListFollower([[hooked_rec(1000)], []]), BYTECODE, META,
+              tmp_path / "q.gz", tmp_path / "s.json", sleep=lambda s: None, max_loops=2)
+    assert "b" in seen and d["rpc_http"]["retries"] == 0 and d["by_category"]["HOOKED"]["quoted"] == 1
