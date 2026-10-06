@@ -211,6 +211,7 @@ def _new_cov(topic_lookup) -> Dict[str, Any]:
             "unknown_pool_pools": Counter(), "unknown_pool_no_pool_field": 0,
             "schema_missing_block": 0, "join_misses": 0, "touch_filter_active": topic_lookup is not None,
             "ignored_non_touch_lines": 0, "intra_block": [], "block_recv_ns": {},
+            "logindex_inversions": 0, "dropped_unopened_uncertain": 0,
             "hook_signals": 0, "hook_pools": set(), "hook_pairs": set()}
 
 
@@ -241,6 +242,7 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print,
     open_eps: Dict[Tuple[str, str], Dict[str, Any]] = {}
     cov = _new_cov(topic_lookup)
     cur_block: Optional[int] = None
+    last_li: Optional[int] = None
     lines: List[Dict[str, Any]] = []
 
     def txid(b: int, li: Any, rec_tx: Any):
@@ -317,6 +319,8 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print,
                     "tx_gap": (last["tx"] - f["tx"]) if isinstance(last["tx"], int) and isinstance(f["tx"], int) else None,
                     "same_tx": (tf == tl) if (tf is not None and tl is not None) else None})
             return
+        if ep is None:
+            cov["dropped_unopened_uncertain"] += 1      # not open and last touch unusable: silently nothing -> count it
         uncertain([r for _, r, _, _ in entries])        # only unusable estimates: state unchanged
 
     def flush(b: int) -> None:
@@ -336,6 +340,12 @@ def build_episodes(records: Iterable[Dict[str, Any]], warn=print,
         if cur_block is not None and b != cur_block:
             flush(cur_block)
             lines = []
+            last_li = None
+        li_now = rec.get("logIndex")
+        if isinstance(li_now, int) and not isinstance(li_now, bool):
+            if last_li is not None and li_now < last_li:
+                cov["logindex_inversions"] += 1
+            last_li = li_now
         cur_block = b
         if cov["from_block"] is None or b < cov["from_block"]:
             cov["from_block"] = b

@@ -513,6 +513,27 @@ def _ex_top(vals: List[float], k: int) -> Dict[str, Any]:
             "value_p50": compute_linear_percentile(rest, 50), "value_p90": compute_linear_percentile(rest, 90)}
 
 
+def cluster_attribution(clusters: List[Dict[str, Any]], attr: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Cluster level: a cluster is eaten if >=1 of its episodes was matched; its lag is the MIN lag of its eaten episodes."""
+    if not attr:
+        return {"available": False}
+    by_id = {e.get("episode_id"): e for e in attr.get("episodes", [])}
+    lags = []
+    eaten = 0
+    for c in clusters:
+        ls = [by_id[i]["lag_blocks"] for i in c["episode_ids"]
+              if by_id.get(i, {}).get("taken_by_incumbent") and by_id[i].get("lag_blocks") is not None]
+        if ls:
+            eaten += 1
+            lags.append(min(ls))
+    n = len(clusters)
+    dist = dict(sorted(Counter(lags).items()))
+    return {"available": True, "clusters_total": n, "clusters_eaten": eaten, "eaten_ratio": (eaten / n) if n else None,
+            "lag_p50": compute_linear_percentile(lags, 50), "lag_p90": compute_linear_percentile(lags, 90),
+            "lag1_ratio": (sum(1 for x in lags if x == 1) / len(lags)) if lags else None, "lag_distribution": dist,
+            "degenerate": is_degenerate(eaten)}
+
+
 def cluster_section(clusters: List[Dict[str, Any]], pair_eps: List[Dict[str, Any]]) -> Dict[str, Any]:
     n = len(clusters)
     closed = [c["duration_blocks"] for c in clusters if c["status"] == "CLOSED"]
@@ -683,8 +704,21 @@ CAVEATS = [
     "决策粒度为区块：块内被对手吃掉的机会（lag=0）不可见；episode 要到下一次触及该池才会被判关闭。",
     "峰值净利合计为各 episode 峰值之和；共享同一池的 episode 非独立（未去重），金额偏高。",
     "hook_unmodeled 池仅用于排序，已从总判剔除并单列。",
+    "未开启的 key 若最后一次触及的估值不可用，不会建 episode（计数见 episode_builder.dropped_unopened_uncertain）。",
+    "块内抹平记录未按 hook/tick 标记过滤（仅按 gate 逐池、已知坏池、税过滤），其金额只作参考。",
     "tick 校验为样本比对（流动性净值与 bitmap 字），非全表；方向未与引擎价格朝向交叉校验（direction_verified）。",
 ]
+
+
+def _degrade(rep: Dict[str, Any]) -> None:
+    """Every auto-generated headline sentence gets a degradation prefix naming the active report flags."""
+    fl = rep.get("report_flags") or []
+    if not fl:
+        return
+    pre = f"[降级: {', '.join(fl)}] "
+    for holder in (rep.get("clusters"), rep.get("attribution"), rep.get("overall")):
+        if isinstance(holder, dict) and isinstance(holder.get("conclusion"), str):
+            holder["conclusion"] = pre + holder["conclusion"]
 
 
 def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional[Dict[str, Any]],
@@ -743,6 +777,9 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
     block_times, time_src = _block_times(cov, shards_dir)
     time_series = build_time_series(clusters, intra_ok, included, attr, block_times, bucket_seconds, time_src)
     avt = actual_vs_theoretical(included, attr)
+    cluster_attr = cluster_attribution(clusters, attr)
+    if cov["logindex_inversions"] > 0:
+        flags.append("LOGINDEX_NOT_MONOTONIC")
     if attr_sec.get("episode_id_mismatch"):
         flags.append("EPISODE_ID_MISMATCH")
     groups: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
@@ -755,7 +792,7 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
     span = None
     if cov["first_recv_ns"] is not None and cov["last_recv_ns"] is not None:
         span = (cov["last_recv_ns"] - cov["first_recv_ns"]) / 1e9
-    return {
+    rep = {
         "from_block": cov["from_block"], "to_block": cov["to_block"], "blocks": nblocks,
         "window_seconds": span, "window_seconds_source": "recv_ns" if span is not None else None,
         "window_seconds_estimate_from_blocks": nblocks * SECONDS_PER_BLOCK_ESTIMATE,
@@ -781,6 +818,9 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
                            "cluster_value_sum_usd": sum(c["value_usd"] for c in build_clusters(tax_excl, window_end)),
                            "intra_block_records": len(intra_tax), "intra_block_peak_sum_usd": sum(r["peak_net_usd"] for r in intra_tax)},
         "time_series": time_series,
+        "cluster_attribution": cluster_attr,
+        "episode_builder": {"dropped_unopened_uncertain": cov["dropped_unopened_uncertain"],
+                            "logindex_inversions": cov["logindex_inversions"]},
         "incumbent_actual_vs_theoretical": avt,
         "intra_block_only": intra_sec,
         "any_positive_in_block": {"label": "SECONDARY DIAGNOSTIC: 块内任一日志为正即算开启（高估可捕获机会与持续时间）",
@@ -825,6 +865,8 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         "state_gate_scope_note": "闸门比对 reserves / sqrtPriceX96 / tick / liquidity；tick 表未比对。",
         "_episodes": eps,
     }
+    _degrade(rep)
+    return rep
 
 
 def render_md(r: Dict[str, Any]) -> str:
@@ -848,6 +890,7 @@ def render_md(r: Dict[str, Any]) -> str:
          f"同 tx 抹平 {r['intra_block_only']['closed_by_same_tx']}，后续 tx 抹平 {r['intra_block_only']['closed_by_later_tx']}，tx 未知 {r['intra_block_only']['tx_unknown']}；"
          f"log 间隔 p50={_f(r['intra_block_only']['log_gap_p50'])}，tx 间隔 p50={_f(r['intra_block_only']['tx_gap_p50'])}",
          f"- hook 信号统计: {r['hook_stats']}",
+         f"- 簇级归因: {r['cluster_attribution']}",
          f"- 去掉前 5 个簇后: {r['clusters']['ex_top5']}",
          f"- 已知坏池排除（不计入任何头条）: {r['known_bad_pool_excluded']['episodes']} 个 episode / {r['known_bad_pool_excluded']['peak_sum_usd']:.6g} USD，按原因 {r['known_bad_pool_excluded']['by_reason']}",
          f"- 未核实税，不计入: {r['tax_unverified']['episodes']} 个 episode / {r['tax_unverified']['peak_sum_usd']:.6g} USD（簇 {r['tax_unverified']['clusters']}，块内抹平 {r['tax_unverified']['intra_block_records']} 个）",
