@@ -51,7 +51,7 @@ def test_initialize_meta_skips_poolkey_mismatch_and_malformed():
     good = v4_init_log(Y, X, 500, 10, "0x" + "0" * 40)
     bad = v4_init_log(Y, X, 500, 10, "0x" + "0" * 40, pool_id="0x" + "ab" * 32)       # poolId != keccak(PoolKey)
     short = dict(v4_init_log(Z, X, 1, 1, HOOKS), data="0x" + "00" * 64)
-    meta, st = A.initialize_meta([good, bad, short])
+    meta, st = A.initialize_meta([bad, good, short])                                  # bad FIRST: a missing `continue` must not leak `info`
     assert list(meta) == [good["topics"][1]] and meta[good["topics"][1]]["hooks"] == "0x" + "0" * 40
     assert st == {"initialize_events": 3, "initialize_poolkey_mismatch": 1, "initialize_malformed": 1}
 
@@ -197,6 +197,7 @@ def test_chainwide_totals_use_only_confirmed_and_confirmed_sink():
     assert (t["count"], t["gross_usd"], t["gas_usd"], t["gas_unknown"], t["net_usd"], t["net_n"]) == (4, 24.0, 2.0, 3, 10.0, 1)
     assert s["degenerate"] is True and s["conclusion"].startswith("DEGENERATE(n<20)") and "未外推" in s["conclusion"]
     assert CW.build_chainwide({"incumbents": [ci(f"0x{i}", 1.0) for i in range(20)]}, {}, None, {}, 3600.0)["degenerate"] is False
+    assert CW.build_chainwide({"incumbents": [ci(f"0x{i}", 1.0) for i in range(19)]}, {}, None, {}, 3600.0)["degenerate"] is True
     assert CW.build_chainwide(None, {}, None, {}, 3600) == {"available": False} and CW.build_chainwide({"incumbents": []}, {}, None, {}, 3600) == {"available": False}
 
 
@@ -281,3 +282,10 @@ def test_chainwide_in_report_json_md_and_degradation_prefix(tmp_path):
     assert "## 全链已实现套利（对手侧，模型无关）" in md and "不得跨维度相加" in md
     clean = R.build_report(d, {"status": "OK"}, None, V2ALL, pool_verdicts={PC_: "VERIFIED", E_: "VERIFIED"}, shards_dir=sh)
     assert clean["chainwide_realized"] == {"available": False} and "无对手交易输出" in R.render_md(clean)
+
+
+def test_chainwide_null_gross_counted_but_excluded_from_value_and_concentration():
+    inc_ = [ci("0xa", 10.0), ci("0xb", None), ci("0xc", 5.0)]
+    s = CW.build_chainwide({"incumbents": inc_}, {}, None, {}, 3600.0)
+    assert s["total"]["count"] == 3 and s["total"]["gross_null"] == 1 and s["total"]["gross_usd"] == 15.0
+    assert s["concentration"]["n"] == 2 and s["concentration"]["total_usd"] == 15.0 and s["concentration"]["top1_share"] == 10.0 / 15.0
