@@ -16,7 +16,7 @@
 
 mod common;
 
-use common::get_golden_path;
+use common::{get_golden_path, golden_inputs};
 use rh_submit::mock_rpc::{MockReadRpcServer, MockReceiptRecord};
 use serde_json::{json, Value};
 use std::fs::File;
@@ -105,6 +105,7 @@ fn prepare_test_order(dir: &Path, head_block: u64, nonce: u64) -> (PathBuf, Stri
     rec["inputs"]["l2_head_block"] = json!(head_block);
     rec["inputs"]["order"]["quote_block"] = json!(head_block);
     rec["inputs"]["nonce"] = json!(nonce);
+    rec["inputs"] = golden_inputs(&rec["inputs"]);
 
     let order_id = "syn_0".to_string();
     let synth_path = dir.join("synth_order.jsonl");
