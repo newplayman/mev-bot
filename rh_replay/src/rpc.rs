@@ -129,6 +129,8 @@ pub trait RpcClient {
         params: &[serde_json::Value],
     ) -> Result<(Option<String>, Option<String>), RpcError>;
 
+    fn set_call_id(&mut self, _id: Option<u64>) {}
+
     fn miss_count(&self) -> u64 {
         0
     }
@@ -141,6 +143,8 @@ pub trait RpcClient {
 /// Recorded tape entry.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TapeRecord {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<u64>,
     #[serde(default)]
     pub seq: Option<u64>,
     pub method: String,
@@ -157,18 +161,15 @@ pub struct TapeRecord {
 
 /// TapeRpc: reads tools/hotpath_oracle tapes and serves recorded responses as an ANSWER source.
 ///
-/// Matching rule (identical to Python `TapeReplayer` in `oracle_dump.py`): entries are indexed by
-/// `(method, canonical_json(params))` and consumed FIFO within a key. Calls with different keys are
-/// order-insensitive relative to each other (Python's async bootstrap scheduler can interleave
-/// pools, but each pool's own calls have unique params), while repeated identical keys
-/// (e.g. `eth_gasPrice` with `[]`) are served in recorded order.
-///
-/// The tape never decides WHAT to call or WHEN: it only answers calls that the replayed pipeline
-/// issued on its own. A call the tape lacks is a TAPE_MISS: it is counted (`miss_count`) and
-/// surfaces to the caller as an RPC error response (`Ok((None, Some("TAPE_MISS: ...")))`), exactly
-/// like Python treats an `{"ok": False, "error": ...}` RPC failure.
+/// Matching rule: entries with an issue id are matched by (id, key) first;
+/// entries without id (or when id is absent) fall back to FIFO per (method, canonical_json(params)).
+/// Old Python/f2 tapes have no id and replay identically via FIFO.
 pub struct TapeRpc {
-    entries_by_key: HashMap<(String, String), VecDeque<TapeRecord>>,
+    entries_by_id_and_key: HashMap<(u64, String, String), VecDeque<usize>>,
+    entries_by_key: HashMap<(String, String), VecDeque<usize>>,
+    records: Vec<TapeRecord>,
+    consumed: Vec<bool>,
+    pub current_id: Option<u64>,
     pub calls: Vec<(String, Vec<serde_json::Value>)>,
     pub total_loaded: usize,
     /// Keep every issued call in `calls` (tests); disabled for full replays to save memory.
@@ -184,7 +185,11 @@ pub struct TapeRpc {
 impl TapeRpc {
     pub fn new() -> Self {
         Self {
+            entries_by_id_and_key: HashMap::new(),
             entries_by_key: HashMap::new(),
+            records: Vec::new(),
+            consumed: Vec::new(),
+            current_id: None,
             calls: Vec::new(),
             total_loaded: 0,
             record_calls: true,
@@ -246,37 +251,50 @@ impl TapeRpc {
                 Ok(r) => r,
                 Err(_) => continue,
             };
+            let idx = tape.records.len();
             let canonical = canonical_json(&serde_json::Value::Array(rec.params.clone()));
             let key = (rec.method.clone(), canonical);
-            tape.entries_by_key.entry(key).or_default().push_back(rec);
+            if let Some(id) = rec.id {
+                tape.entries_by_id_and_key
+                    .entry((id, key.0.clone(), key.1.clone()))
+                    .or_default()
+                    .push_back(idx);
+            }
+            tape.entries_by_key.entry(key).or_default().push_back(idx);
+            tape.records.push(rec);
+            tape.consumed.push(false);
             tape.total_loaded += 1;
         }
         Ok(tape)
     }
 
     pub fn remaining_count(&self) -> usize {
-        self.entries_by_key.values().map(|q| q.len()).sum()
+        self.consumed.iter().filter(|&&c| !c).count()
     }
 
     /// Short descriptions of tape entries that were never served (diagnostics only).
     pub fn remaining_summary(&self, limit: usize) -> Vec<String> {
         let mut out = Vec::new();
-        for ((method, params), q) in &self.entries_by_key {
-            for rec in q {
-                if out.len() >= limit {
-                    return out;
-                }
-                let head: String = params.chars().take(120).collect();
-                let tail: String = {
-                    let n = params.chars().count();
-                    params.chars().skip(n.saturating_sub(100)).collect()
-                };
-                out.push(format!(
-                    "{method} seq={:?} err={} params={head} ... {tail}",
-                    rec.seq,
-                    rec.error.is_some()
-                ));
+        for (idx, rec) in self.records.iter().enumerate() {
+            if self.consumed[idx] {
+                continue;
             }
+            if out.len() >= limit {
+                return out;
+            }
+            let canonical = canonical_json(&serde_json::Value::Array(rec.params.clone()));
+            let head: String = canonical.chars().take(120).collect();
+            let tail: String = {
+                let n = canonical.chars().count();
+                canonical.chars().skip(n.saturating_sub(100)).collect()
+            };
+            out.push(format!(
+                "{} id={:?} seq={:?} err={} params={head} ... {tail}",
+                rec.method,
+                rec.id,
+                rec.seq,
+                rec.error.is_some()
+            ));
         }
         out
     }
@@ -289,6 +307,10 @@ impl Default for TapeRpc {
 }
 
 impl RpcClient for TapeRpc {
+    fn set_call_id(&mut self, id: Option<u64>) {
+        self.current_id = id;
+    }
+
     fn call_raw(
         &mut self,
         method: &str,
@@ -300,9 +322,33 @@ impl RpcClient for TapeRpc {
         let canonical = canonical_json(&serde_json::Value::Array(params.to_vec()));
         let key = (method.to_string(), canonical);
 
-        let q = self.entries_by_key.get_mut(&key);
-        let entry = match q {
-            Some(queue) if !queue.is_empty() => queue.pop_front().unwrap(),
+        let mut found_idx = None;
+        if let Some(id) = self.current_id {
+            if let Some(q) = self.entries_by_id_and_key.get_mut(&(id, key.0.clone(), key.1.clone())) {
+                while let Some(idx) = q.pop_front() {
+                    if !self.consumed[idx] {
+                        found_idx = Some(idx);
+                        break;
+                    }
+                }
+            }
+        }
+        if found_idx.is_none() {
+            if let Some(q) = self.entries_by_key.get_mut(&key) {
+                while let Some(idx) = q.pop_front() {
+                    if !self.consumed[idx] {
+                        found_idx = Some(idx);
+                        break;
+                    }
+                }
+            }
+        }
+
+        let entry = match found_idx {
+            Some(idx) => {
+                self.consumed[idx] = true;
+                self.records[idx].clone()
+            }
             _ => {
                 self.miss_count += 1;
                 let msg = format!("TAPE_MISS: {} with params {}", method, key.1);
@@ -545,6 +591,38 @@ mod tests {
         let (res, err) = t.call_raw("eth_call", &[serde_json::json!("x")]).unwrap();
         assert!(res.is_none() && err.is_some());
         assert_eq!(t.miss_count, 2);
+        assert_eq!(t.remaining_count(), 0);
+    }
+
+    #[test]
+    fn tape_id_matching_matches_id_regardless_of_order() {
+        let mut t = tape_from_lines(&[
+            r#"{"id":2,"method":"eth_gasPrice","params":[],"result":"0x2222"}"#,
+            r#"{"id":1,"method":"eth_gasPrice","params":[],"result":"0x1111"}"#,
+        ]);
+        // Query id 1 first, even though id 2 is recorded first
+        t.set_call_id(Some(1));
+        assert_eq!(t.call_raw("eth_gasPrice", &[]).unwrap().0.as_deref(), Some("0x1111"));
+        // Query id 2 second
+        t.set_call_id(Some(2));
+        assert_eq!(t.call_raw("eth_gasPrice", &[]).unwrap().0.as_deref(), Some("0x2222"));
+        assert_eq!(t.miss_count, 0);
+        assert_eq!(t.remaining_count(), 0);
+    }
+
+    #[test]
+    fn tape_id_matching_falls_back_to_fifo_when_id_absent() {
+        // Entries have NO id (like old tapes)
+        let mut t = tape_from_lines(&[
+            r#"{"method":"eth_gasPrice","params":[],"result":"0xaaaa"}"#,
+            r#"{"method":"eth_gasPrice","params":[],"result":"0xbbbb"}"#,
+        ]);
+        // Calling with set_call_id falls back cleanly to FIFO
+        t.set_call_id(Some(42));
+        assert_eq!(t.call_raw("eth_gasPrice", &[]).unwrap().0.as_deref(), Some("0xaaaa"));
+        t.set_call_id(Some(99));
+        assert_eq!(t.call_raw("eth_gasPrice", &[]).unwrap().0.as_deref(), Some("0xbbbb"));
+        assert_eq!(t.miss_count, 0);
         assert_eq!(t.remaining_count(), 0);
     }
 }

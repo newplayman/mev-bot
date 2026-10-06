@@ -111,6 +111,7 @@ pub struct BootstrapResult {
 #[allow(clippy::large_enum_variant)]
 pub enum WorkerJob {
     Bootstrap {
+        id: Option<u64>,
         key: String,
         pid: PoolId,
         meta: PoolMeta,
@@ -119,15 +120,21 @@ pub enum WorkerJob {
         head: Option<u64>,
         cap_remaining: Option<u64>,
     },
-    MarketRefs,
+    MarketRefs {
+        id: Option<u64>,
+    },
     Shutdown,
 }
 
 #[derive(Debug)]
 #[allow(clippy::large_enum_variant)]
 pub enum WorkerResult {
-    Bootstrap(BootstrapResult),
+    Bootstrap {
+        id: Option<u64>,
+        res: BootstrapResult,
+    },
     MarketRefs {
+        id: Option<u64>,
         base_fee_wei: Result<u64, String>,
         wall: f64,
     },
@@ -160,6 +167,10 @@ impl<'a, R: RpcClient + ?Sized> RpcClient for JobRpc<'a, R> {
         }
         self.calls += 1;
         self.rpc.call_raw(method, params)
+    }
+
+    fn set_call_id(&mut self, id: Option<u64>) {
+        self.rpc.set_call_id(id);
     }
 
     fn miss_count(&self) -> u64 {
@@ -246,6 +257,8 @@ pub fn execute_bootstrap_job_with_rpc<R: RpcClient + ?Sized>(
 pub enum AppliedJob {
     #[serde(rename = "bootstrap")]
     Bootstrap {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        id: Option<u64>,
         key: String,
         pinned: u64,
         #[serde(default)]
@@ -253,6 +266,8 @@ pub enum AppliedJob {
     },
     #[serde(rename = "market_refs")]
     MarketRefs {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        id: Option<u64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         base_fee_wei: Option<u64>,
         #[serde(default)]
@@ -351,6 +366,7 @@ pub struct Pipeline<'w> {
     pub scheduled_apply_mode: bool,
     pub pending_apply_jobs: Vec<AppliedJob>,
     pub applied_since_last_log: Vec<AppliedJob>,
+    pub next_job_id: u64,
 }
 
 impl<'w> Pipeline<'w> {
@@ -458,6 +474,7 @@ impl<'w> Pipeline<'w> {
             scheduled_apply_mode: false,
             pending_apply_jobs: Vec::new(),
             applied_since_last_log: Vec::new(),
+            next_job_id: 1,
         }
     }
 
@@ -672,7 +689,10 @@ impl<'w> Pipeline<'w> {
                 if let Some(tx) = &self.worker_tx {
                     while let Some(item) = self.queue.pop() {
                         if let Some(meta) = self.wl.pool_meta.get(&item.pid) {
+                            let job_id = self.next_job_id;
+                            self.next_job_id += 1;
                             let _ = tx.try_send(WorkerJob::Bootstrap {
+                                id: Some(job_id),
                                 key: item.key,
                                 pid: item.pid,
                                 meta: meta.clone(),
@@ -745,6 +765,9 @@ impl<'w> Pipeline<'w> {
                 }
             }
         };
+        let job_id = self.next_job_id;
+        self.next_job_id += 1;
+        rpc.set_call_id(Some(job_id));
         let (res, calls) = execute_bootstrap_job_with_rpc(
             rpc,
             key,
@@ -755,6 +778,7 @@ impl<'w> Pipeline<'w> {
             now_ns,
             cap_remaining,
         );
+        rpc.set_call_id(None);
         if proxied {
             self.issued_current_hour += calls;
         }
@@ -806,11 +830,12 @@ impl<'w> Pipeline<'w> {
         let mut rpc_opt = self.rpc.take();
         for job in jobs {
             match job {
-                AppliedJob::Bootstrap { key, pinned, proxied } => {
+                AppliedJob::Bootstrap { id, key, pinned, proxied } => {
                     if let Some(rpc) = rpc_opt.as_mut() {
                         let pid = self.key_to_pid.get(key).copied();
                         if let Some(pid) = pid {
                             if let Some(meta) = self.wl.pool_meta.get(&pid).cloned() {
+                                rpc.set_call_id(*id);
                                 let (res, _) = execute_bootstrap_job_with_rpc(
                                     &mut **rpc,
                                     key,
@@ -821,14 +846,17 @@ impl<'w> Pipeline<'w> {
                                     0,
                                     None,
                                 );
+                                rpc.set_call_id(None);
                                 self.install_result(res);
                             }
                         }
                     }
                 }
-                AppliedJob::MarketRefs { base_fee_wei, wall } => {
+                AppliedJob::MarketRefs { id, base_fee_wei, wall } => {
                     if let Some(rpc) = rpc_opt.as_mut() {
+                        rpc.set_call_id(*id);
                         let call_res = rpc.call_raw("eth_gasPrice", &[]);
+                        rpc.set_call_id(None);
                         let fee = match call_res {
                             Ok((Some(hex_s), _)) => {
                                 let clean = hex_s.strip_prefix("0x").unwrap_or(&hex_s);
@@ -873,16 +901,18 @@ impl<'w> Pipeline<'w> {
             if let Some(rx) = &self.worker_rx {
                 while let Ok(res) = rx.try_recv() {
                     match res {
-                        WorkerResult::Bootstrap(r) => {
+                        WorkerResult::Bootstrap { id, res: r } => {
                             self.applied_since_last_log.push(AppliedJob::Bootstrap {
+                                id,
                                 key: r.key.clone(),
                                 pinned: r.pinned,
                                 proxied: true,
                             });
                             self.results.push_back(r);
                         }
-                        WorkerResult::MarketRefs { base_fee_wei, wall } => {
+                        WorkerResult::MarketRefs { id, base_fee_wei, wall } => {
                             self.applied_since_last_log.push(AppliedJob::MarketRefs {
+                                id,
                                 base_fee_wei: base_fee_wei.as_ref().ok().copied(),
                                 wall,
                             });
@@ -1135,8 +1165,11 @@ impl<'w> Pipeline<'w> {
             for key in todo {
                 if let Some(pid) = self.key_to_pid.get(&key).copied() {
                     if let Some(meta) = self.wl.pool_meta.get(&pid) {
+                        let job_id = self.next_job_id;
+                        self.next_job_id += 1;
                         self.in_flight.insert(key.clone());
                         let _ = tx.send(WorkerJob::Bootstrap {
+                            id: Some(job_id),
                             key,
                             pid,
                             meta: meta.clone(),
@@ -1372,7 +1405,9 @@ impl<'w> Pipeline<'w> {
 
         if self.live_mode {
             if let Some(tx) = &self.worker_tx {
-                let _ = tx.try_send(WorkerJob::MarketRefs);
+                let job_id = self.next_job_id;
+                self.next_job_id += 1;
+                let _ = tx.try_send(WorkerJob::MarketRefs { id: Some(job_id) });
                 self.market.last_refresh_mono = Some(now);
             }
             return;
@@ -1384,6 +1419,11 @@ impl<'w> Pipeline<'w> {
         }
 
         self.hot_thread_rpc_calls += 1;
+        let job_id = self.next_job_id;
+        self.next_job_id += 1;
+        if let Some(rpc) = self.rpc.as_mut() {
+            rpc.set_call_id(Some(job_id));
+        }
         // eth_gasPrice via the RPC answer source (no RPC => failure path, like an RPC error).
         let mut ok = false;
         if let Some(rpc) = self.rpc.as_mut() {
@@ -1399,6 +1439,9 @@ impl<'w> Pipeline<'w> {
                     }
                 }
             }
+        }
+        if let Some(rpc) = self.rpc.as_mut() {
+            rpc.set_call_id(None);
         }
         if !ok {
             // _on_market_refs_refresh_failed (local2): short back-off, doubling up to the interval.
