@@ -888,8 +888,12 @@ impl JournalInner {
         while offset < file_len {
             let remaining = file_len - offset;
             if remaining < 4 {
-                // Not enough bytes for magic: torn tail
-                self.truncate_torn_tail(offset)?;
+                if !self.is_all_zeros_to_end(offset, file_len)? {
+                    return Err(CtlError::JournalCorrupt(format!(
+                        "Truncated magic at offset {} (fail-closed against non-zero tail)",
+                        offset
+                    )));
+                }
                 break;
             }
 
@@ -913,21 +917,18 @@ impl JournalInner {
 
             // Verify Magic
             if magic_buf != MAGIC {
-                if self.is_clean_tail(offset + 4, file_len)? {
-                    self.truncate_torn_tail(offset)?;
-                    break;
-                } else {
-                    return Err(CtlError::JournalCorrupt(format!(
-                        "Invalid magic {:?} at offset {}",
-                        magic_buf, offset
-                    )));
-                }
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Invalid magic {:?} at offset {}",
+                    magic_buf, offset
+                )));
             }
 
             // Read version at offset + 4
             if remaining < 5 {
-                self.truncate_torn_tail(offset)?;
-                break;
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Truncated record header (missing version) at offset {}",
+                    offset
+                )));
             }
             let mut ver_buf = [0u8; 1];
             self.file.read_exact_at(&mut ver_buf, offset + 4)?;
@@ -936,8 +937,10 @@ impl JournalInner {
             if version == VERSION_V1 {
                 // Legacy v1 record (24 byte header + JSON payload)
                 if remaining < V1_HEADER_LEN as u64 {
-                    self.truncate_torn_tail(offset)?;
-                    break;
+                    return Err(CtlError::JournalCorrupt(format!(
+                        "Truncated v1 header at offset {}",
+                        offset
+                    )));
                 }
 
                 let mut header_buf = [0u8; V1_HEADER_LEN];
@@ -949,15 +952,10 @@ impl JournalInner {
                 let stored_header_crc = u32::from_le_bytes(header_buf[16..20].try_into().unwrap());
 
                 if expected_header_crc != stored_header_crc {
-                    if self.is_clean_tail(offset + V1_HEADER_LEN as u64, file_len)? {
-                        self.truncate_torn_tail(offset)?;
-                        break;
-                    } else {
-                        return Err(CtlError::JournalCorrupt(format!(
-                            "Header CRC mismatch at offset {}",
-                            offset
-                        )));
-                    }
+                    return Err(CtlError::JournalCorrupt(format!(
+                        "Header CRC mismatch at offset {}",
+                        offset
+                    )));
                 }
 
                 let record_type_raw = header_buf[5];
@@ -965,8 +963,10 @@ impl JournalInner {
                 let stored_payload_crc = u32::from_le_bytes(header_buf[12..16].try_into().unwrap());
 
                 if offset + V1_HEADER_LEN as u64 + payload_len > file_len {
-                    self.truncate_torn_tail(offset)?;
-                    break;
+                    return Err(CtlError::JournalCorrupt(format!(
+                        "Truncated v1 payload at offset {}",
+                        offset
+                    )));
                 }
 
                 let mut payload = vec![0u8; payload_len as usize];
@@ -977,33 +977,40 @@ impl JournalInner {
                 let computed_payload_crc = payload_hasher.finalize();
 
                 if computed_payload_crc != stored_payload_crc {
-                    if self.is_clean_tail(offset + V1_HEADER_LEN as u64 + payload_len, file_len)? {
-                        self.truncate_torn_tail(offset)?;
-                        break;
-                    } else {
-                        return Err(CtlError::JournalCorrupt(format!(
-                            "Payload CRC mismatch at offset {}",
-                            offset
-                        )));
-                    }
+                    return Err(CtlError::JournalCorrupt(format!(
+                        "Payload CRC mismatch at offset {}",
+                        offset
+                    )));
                 }
 
                 seq += 1;
                 match record_type_raw {
                     1 => {
-                        if let Ok(order) = serde_json::from_slice::<OrderSent>(&payload) {
-                            intents.insert(order.order_id.clone(), order);
-                        }
+                        let order = serde_json::from_slice::<OrderSent>(&payload).map_err(|e| {
+                            CtlError::JournalCorrupt(format!(
+                                "Failed to parse v1 OrderSent at offset {}: {}",
+                                offset, e
+                            ))
+                        })?;
+                        intents.insert(order.order_id.clone(), order);
                     }
                     2 => {
-                        if let Ok(outcome) = serde_json::from_slice::<OutcomePayload>(&payload) {
-                            completed.insert(outcome.order_id);
-                        }
+                        let outcome = serde_json::from_slice::<OutcomePayload>(&payload).map_err(|e| {
+                            CtlError::JournalCorrupt(format!(
+                                "Failed to parse v1 OutcomePayload at offset {}: {}",
+                                offset, e
+                            ))
+                        })?;
+                        completed.insert(outcome.order_id);
                     }
                     3 => {
-                        if let Ok(aborted) = serde_json::from_slice::<AbortedPayload>(&payload) {
-                            completed.insert(aborted.order_id);
-                        }
+                        let aborted = serde_json::from_slice::<AbortedPayload>(&payload).map_err(|e| {
+                            CtlError::JournalCorrupt(format!(
+                                "Failed to parse v1 AbortedPayload at offset {}: {}",
+                                offset, e
+                            ))
+                        })?;
+                        completed.insert(aborted.order_id);
                     }
                     _ => {
                         return Err(CtlError::JournalCorrupt(format!(
@@ -1030,8 +1037,10 @@ impl JournalInner {
                     RecordType::Intent => {
                         // v2 Intent record: fixed 512-byte layout!
                         if remaining < INTENT_V2_SLOT_SIZE as u64 {
-                            self.truncate_torn_tail(offset)?;
-                            break;
+                            return Err(CtlError::JournalCorrupt(format!(
+                                "Truncated v2 intent slot at offset {}",
+                                offset
+                            )));
                         }
 
                         let mut slot = [0u8; INTENT_V2_SLOT_SIZE];
@@ -1041,15 +1050,10 @@ impl JournalInner {
                         let stored_crc = u32::from_le_bytes(slot[508..512].try_into().unwrap());
 
                         if computed_crc != stored_crc {
-                            if self.is_clean_tail(offset + INTENT_V2_SLOT_SIZE as u64, file_len)? {
-                                self.truncate_torn_tail(offset)?;
-                                break;
-                            } else {
-                                return Err(CtlError::JournalCorrupt(format!(
-                                    "V2 Intent CRC32C mismatch at offset {}",
-                                    offset
-                                )));
-                            }
+                            return Err(CtlError::JournalCorrupt(format!(
+                                "V2 Intent CRC32C mismatch at offset {}",
+                                offset
+                            )));
                         }
 
                         // Decode valid v2 Intent record
@@ -1098,8 +1102,10 @@ impl JournalInner {
                     | RecordType::OutcomeAck => {
                         // v2 payload record (Outcome, Aborted, Audit, Correction, OutcomeAck)
                         if remaining < V1_HEADER_LEN as u64 {
-                            self.truncate_torn_tail(offset)?;
-                            break;
+                            return Err(CtlError::JournalCorrupt(format!(
+                                "Truncated v2 payload record header at offset {}",
+                                offset
+                            )));
                         }
 
                         let mut header_buf = [0u8; V1_HEADER_LEN];
@@ -1109,24 +1115,21 @@ impl JournalInner {
                         let stored_header_crc = u32::from_le_bytes(header_buf[16..20].try_into().unwrap());
 
                         if expected_header_crc != stored_header_crc {
-                            if self.is_clean_tail(offset + V1_HEADER_LEN as u64, file_len)? {
-                                self.truncate_torn_tail(offset)?;
-                                break;
-                            } else {
-                                return Err(CtlError::JournalCorrupt(format!(
-                                    "V2 payload record header CRC mismatch at offset {}",
-                                    offset
-                                )));
-                            }
+                            return Err(CtlError::JournalCorrupt(format!(
+                                "V2 payload record header CRC mismatch at offset {}",
+                                offset
+                            )));
                         }
 
                         let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
                         let pad_len = u16::from_le_bytes(header_buf[6..8].try_into().unwrap()) as u64;
                         let stored_payload_crc = u32::from_le_bytes(header_buf[12..16].try_into().unwrap());
 
-                        if offset + V1_HEADER_LEN as u64 + payload_len > file_len {
-                            self.truncate_torn_tail(offset)?;
-                            break;
+                        if offset + V1_HEADER_LEN as u64 + payload_len + pad_len > file_len {
+                            return Err(CtlError::JournalCorrupt(format!(
+                                "Truncated v2 payload record at offset {}",
+                                offset
+                            )));
                         }
 
                         let mut payload = vec![0u8; payload_len as usize];
@@ -1134,41 +1137,53 @@ impl JournalInner {
 
                         let computed_payload_crc = crc32c(&payload);
                         if computed_payload_crc != stored_payload_crc {
-                            if self.is_clean_tail(offset + V1_HEADER_LEN as u64 + payload_len, file_len)? {
-                                self.truncate_torn_tail(offset)?;
-                                break;
-                            } else {
-                                return Err(CtlError::JournalCorrupt(format!(
-                                    "V2 payload record payload CRC mismatch at offset {}",
-                                    offset
-                                )));
-                            }
+                            return Err(CtlError::JournalCorrupt(format!(
+                                "V2 payload record payload CRC mismatch at offset {}",
+                                offset
+                            )));
                         }
 
                         seq += 1;
                         match record_type {
                             RecordType::Outcome => {
-                                if let Ok(outcome) = serde_json::from_slice::<OutcomePayload>(&payload) {
-                                    completed.insert(outcome.order_id);
-                                }
+                                let outcome = serde_json::from_slice::<OutcomePayload>(&payload).map_err(|e| {
+                                    CtlError::JournalCorrupt(format!(
+                                        "Failed to parse OutcomePayload at offset {}: {}",
+                                        offset, e
+                                    ))
+                                })?;
+                                completed.insert(outcome.order_id);
                             }
                             RecordType::Aborted => {
-                                if let Ok(aborted) = serde_json::from_slice::<AbortedPayload>(&payload) {
-                                    completed.insert(aborted.order_id);
-                                }
+                                let aborted = serde_json::from_slice::<AbortedPayload>(&payload).map_err(|e| {
+                                    CtlError::JournalCorrupt(format!(
+                                        "Failed to parse AbortedPayload at offset {}: {}",
+                                        offset, e
+                                    ))
+                                })?;
+                                completed.insert(aborted.order_id);
                             }
                             RecordType::Audit => {
                                 // Audit record: audit action (e.g. nonce reset), does not mark order completed
                             }
                             RecordType::Correction => {
-                                if let Ok(correction) = serde_json::from_slice::<SettlementCorrection>(&payload) {
-                                    if let Some(order) = intents.get_mut(&correction.order_id) {
-                                        order.worst_case_wei = order.worst_case_wei.min(correction.corrected_gas_wei); // decrease-only on replay
-                                    }
+                                let correction = serde_json::from_slice::<SettlementCorrection>(&payload).map_err(|e| {
+                                    CtlError::JournalCorrupt(format!(
+                                        "Failed to parse SettlementCorrection at offset {}: {}",
+                                        offset, e
+                                    ))
+                                })?;
+                                if let Some(order) = intents.get_mut(&correction.order_id) {
+                                    order.worst_case_wei = order.worst_case_wei.min(correction.corrected_gas_wei); // decrease-only on replay
                                 }
                             }
                             RecordType::OutcomeAck => {
-                                // OutcomeAck record in recovery scan
+                                let _ack = serde_json::from_slice::<OutcomeAckPayload>(&payload).map_err(|e| {
+                                    CtlError::JournalCorrupt(format!(
+                                        "Failed to parse OutcomeAckPayload at offset {}: {}",
+                                        offset, e
+                                    ))
+                                })?;
                             }
                             RecordType::Intent => unreachable!(),
                         }
@@ -1200,15 +1215,6 @@ impl JournalInner {
         }
     }
 
-    /// Truncates / zero-fills torn tail at offset to treat it as not written.
-    fn truncate_torn_tail(&mut self, offset: u64) -> Result<(), CtlError> {
-        let zero_buf = [0u8; INTENT_V2_SLOT_SIZE];
-        let _ = self.file.write_all_at(&zero_buf, offset);
-        let _ = self.file.sync_data();
-        self.write_pos = offset;
-        Ok(())
-    }
-
     /// Scans the journal and returns all valid SettlementCorrection records.
     fn scan_corrections(&self) -> Result<Vec<SettlementCorrection>, CtlError> {
         let file_len = self.file.metadata()?.len();
@@ -1221,11 +1227,6 @@ impl JournalInner {
     fn is_all_zeros_to_end(&self, from: u64, file_len: u64) -> Result<bool, CtlError> {
         is_all_zeros_to_end_file(&self.file, from, file_len)
     }
-
-    /// Checks if the remaining bytes until EOF contain no valid magic (indicating trailing torn data or zeros).
-    fn is_clean_tail(&mut self, from: u64, file_len: u64) -> Result<bool, CtlError> {
-        is_clean_tail_file(&self.file, from, file_len)
-    }
 }
 
 /// Scans a journal file descriptor and returns all valid SettlementCorrection records.
@@ -1236,6 +1237,12 @@ pub fn scan_corrections_file(file: &File, file_len: u64) -> Result<Vec<Settlemen
     while offset < file_len {
         let remaining = file_len - offset;
         if remaining < 4 {
+            if !is_all_zeros_to_end_file(file, offset, file_len)? {
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Truncated magic at offset {} (fail-closed against non-zero tail)",
+                    offset
+                )));
+            }
             break;
         }
 
@@ -1246,119 +1253,171 @@ pub fn scan_corrections_file(file: &File, file_len: u64) -> Result<Vec<Settlemen
             if !is_all_zeros_to_end_file(file, offset + 4, file_len)? {
                 return Err(CtlError::JournalCorrupt(format!(
                     "Non-zero data found after all-zero magic at offset {}",
-                        offset
-                    )));
-                }
-                break;
-            }
-
-            if magic_buf != MAGIC {
-                if is_clean_tail_file(file, offset + 4, file_len)? {
-                    break;
-                } else {
-                    return Err(CtlError::JournalCorrupt(format!(
-                        "Invalid magic {:?} at offset {}",
-                        magic_buf, offset
-                    )));
-                }
-            }
-
-            if remaining < 5 {
-                break;
-            }
-            let mut ver_buf = [0u8; 1];
-            file.read_exact_at(&mut ver_buf, offset + 4)?;
-            let version = ver_buf[0];
-
-            if version == VERSION_V1 {
-                if remaining < V1_HEADER_LEN as u64 {
-                    break;
-                }
-                let mut header_buf = [0u8; V1_HEADER_LEN];
-                file.read_exact_at(&mut header_buf, offset)?;
-                let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
-                offset += V1_HEADER_LEN as u64 + payload_len;
-            } else if version == VERSION_V2 {
-                let mut type_buf = [0u8; 1];
-                file.read_exact_at(&mut type_buf, offset + 5)?;
-                let record_type_raw = type_buf[0];
-                let record_type = RecordType::from_u8(record_type_raw).ok_or_else(|| {
-                    CtlError::JournalCorrupt(format!(
-                        "Unknown v2 record type {} at offset {}",
-                        record_type_raw, offset
-                    ))
-                })?;
-
-                match record_type {
-                    RecordType::Intent => {
-                        offset += INTENT_V2_SLOT_SIZE as u64;
-                    }
-                    RecordType::Outcome
-                    | RecordType::Aborted
-                    | RecordType::Audit
-                    | RecordType::Correction
-                    | RecordType::OutcomeAck => {
-                        if remaining < V1_HEADER_LEN as u64 {
-                            break;
-                        }
-                        let mut header_buf = [0u8; V1_HEADER_LEN];
-                        file.read_exact_at(&mut header_buf, offset)?;
-
-                        let expected_header_crc = crc32c(&header_buf[0..16]);
-                        let stored_header_crc = u32::from_le_bytes(header_buf[16..20].try_into().unwrap());
-                        if expected_header_crc != stored_header_crc {
-                            if is_clean_tail_file(file, offset + V1_HEADER_LEN as u64, file_len)? {
-                                break;
-                            } else {
-                                return Err(CtlError::JournalCorrupt(format!(
-                                    "V2 header CRC mismatch at offset {}",
-                                    offset
-                                )));
-                            }
-                        }
-
-                        let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
-                        let pad_len = u16::from_le_bytes(header_buf[6..8].try_into().unwrap()) as u64;
-                        let stored_payload_crc = u32::from_le_bytes(header_buf[12..16].try_into().unwrap());
-
-                        if offset + V1_HEADER_LEN as u64 + payload_len > file_len {
-                            break;
-                        }
-
-                        let mut payload = vec![0u8; payload_len as usize];
-                        file.read_exact_at(&mut payload, offset + V1_HEADER_LEN as u64)?;
-
-                        let computed_payload_crc = crc32c(&payload);
-                        if computed_payload_crc != stored_payload_crc {
-                            if is_clean_tail_file(file, offset + V1_HEADER_LEN as u64 + payload_len, file_len)? {
-                                break;
-                            } else {
-                                return Err(CtlError::JournalCorrupt(format!(
-                                    "V2 payload CRC mismatch at offset {}",
-                                    offset
-                                )));
-                            }
-                        }
-
-                        if record_type == RecordType::Correction {
-                            if let Ok(c) = serde_json::from_slice::<SettlementCorrection>(&payload) {
-                                corrections.push(c);
-                            }
-                        }
-
-                        offset += V1_HEADER_LEN as u64 + payload_len + pad_len;
-                    }
-                }
-            } else {
-                return Err(CtlError::JournalCorrupt(format!(
-                    "Unknown journal version {} at offset {}",
-                    version, offset
+                    offset
                 )));
             }
+            break;
         }
 
-        Ok(corrections)
+        if magic_buf != MAGIC {
+            return Err(CtlError::JournalCorrupt(format!(
+                "Invalid magic {:?} at offset {}",
+                magic_buf, offset
+            )));
+        }
+
+        if remaining < 5 {
+            return Err(CtlError::JournalCorrupt(format!(
+                "Truncated record header (missing version) at offset {}",
+                offset
+            )));
+        }
+        let mut ver_buf = [0u8; 1];
+        file.read_exact_at(&mut ver_buf, offset + 4)?;
+        let version = ver_buf[0];
+
+        if version == VERSION_V1 {
+            if remaining < V1_HEADER_LEN as u64 {
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Truncated v1 header at offset {}",
+                    offset
+                )));
+            }
+            let mut header_buf = [0u8; V1_HEADER_LEN];
+            file.read_exact_at(&mut header_buf, offset)?;
+
+            let mut header_hasher = Crc32FastHasher::new();
+            header_hasher.update(&header_buf[0..16]);
+            let expected_header_crc = header_hasher.finalize();
+            let stored_header_crc = u32::from_le_bytes(header_buf[16..20].try_into().unwrap());
+            if expected_header_crc != stored_header_crc {
+                return Err(CtlError::JournalCorrupt(format!(
+                    "V1 header CRC mismatch at offset {}",
+                    offset
+                )));
+            }
+
+            let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
+            let stored_payload_crc = u32::from_le_bytes(header_buf[12..16].try_into().unwrap());
+            if offset + V1_HEADER_LEN as u64 + payload_len > file_len {
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Truncated v1 payload at offset {}",
+                    offset
+                )));
+            }
+
+            let mut payload = vec![0u8; payload_len as usize];
+            file.read_exact_at(&mut payload, offset + V1_HEADER_LEN as u64)?;
+            let mut payload_hasher = Crc32FastHasher::new();
+            payload_hasher.update(&payload);
+            let computed_payload_crc = payload_hasher.finalize();
+            if computed_payload_crc != stored_payload_crc {
+                return Err(CtlError::JournalCorrupt(format!(
+                    "V1 payload CRC mismatch at offset {}",
+                    offset
+                )));
+            }
+
+            offset += V1_HEADER_LEN as u64 + payload_len;
+        } else if version == VERSION_V2 {
+            let mut type_buf = [0u8; 1];
+            file.read_exact_at(&mut type_buf, offset + 5)?;
+            let record_type_raw = type_buf[0];
+            let record_type = RecordType::from_u8(record_type_raw).ok_or_else(|| {
+                CtlError::JournalCorrupt(format!(
+                    "Unknown v2 record type {} at offset {}",
+                    record_type_raw, offset
+                ))
+            })?;
+
+            match record_type {
+                RecordType::Intent => {
+                    if remaining < INTENT_V2_SLOT_SIZE as u64 {
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "Truncated v2 intent slot at offset {}",
+                            offset
+                        )));
+                    }
+                    let mut slot = [0u8; INTENT_V2_SLOT_SIZE];
+                    file.read_exact_at(&mut slot, offset)?;
+                    let computed_crc = crc32c(&slot[0..508]);
+                    let stored_crc = u32::from_le_bytes(slot[508..512].try_into().unwrap());
+                    if computed_crc != stored_crc {
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "V2 Intent CRC32C mismatch at offset {}",
+                            offset
+                        )));
+                    }
+                    offset += INTENT_V2_SLOT_SIZE as u64;
+                }
+                RecordType::Outcome
+                | RecordType::Aborted
+                | RecordType::Audit
+                | RecordType::Correction
+                | RecordType::OutcomeAck => {
+                    if remaining < V1_HEADER_LEN as u64 {
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "Truncated v2 payload record header at offset {}",
+                            offset
+                        )));
+                    }
+                    let mut header_buf = [0u8; V1_HEADER_LEN];
+                    file.read_exact_at(&mut header_buf, offset)?;
+
+                    let expected_header_crc = crc32c(&header_buf[0..16]);
+                    let stored_header_crc = u32::from_le_bytes(header_buf[16..20].try_into().unwrap());
+                    if expected_header_crc != stored_header_crc {
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "V2 header CRC mismatch at offset {}",
+                            offset
+                        )));
+                    }
+
+                    let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
+                    let pad_len = u16::from_le_bytes(header_buf[6..8].try_into().unwrap()) as u64;
+                    let stored_payload_crc = u32::from_le_bytes(header_buf[12..16].try_into().unwrap());
+
+                    if offset + V1_HEADER_LEN as u64 + payload_len + pad_len > file_len {
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "Truncated v2 payload record at offset {}",
+                            offset
+                        )));
+                    }
+
+                    let mut payload = vec![0u8; payload_len as usize];
+                    file.read_exact_at(&mut payload, offset + V1_HEADER_LEN as u64)?;
+
+                    let computed_payload_crc = crc32c(&payload);
+                    if computed_payload_crc != stored_payload_crc {
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "V2 payload CRC mismatch at offset {}",
+                            offset
+                        )));
+                    }
+
+                    if record_type == RecordType::Correction {
+                        let c = serde_json::from_slice::<SettlementCorrection>(&payload).map_err(|e| {
+                            CtlError::JournalCorrupt(format!(
+                                "Failed to parse SettlementCorrection at offset {}: {}",
+                                offset, e
+                            ))
+                        })?;
+                        corrections.push(c);
+                    }
+
+                    offset += V1_HEADER_LEN as u64 + payload_len + pad_len;
+                }
+            }
+        } else {
+            return Err(CtlError::JournalCorrupt(format!(
+                "Unknown journal version {} at offset {}",
+                version, offset
+            )));
+        }
     }
+
+    Ok(corrections)
+}
 
 /// Tail check mirroring the recovery scan's decision at the first byte past the last parsed record:
 /// all-zero magic -> everything to EOF must be zero; non-magic bytes -> must contain no valid magic
@@ -1433,6 +1492,12 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
     while offset < file_len {
         let remaining = file_len - offset;
         if remaining < 4 {
+            if !is_all_zeros_to_end_file(file, offset, file_len)? {
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Truncated magic at offset {} (fail-closed against non-zero tail)",
+                    offset
+                )));
+            }
             break;
         }
 
@@ -1450,18 +1515,17 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
         }
 
         if magic_buf != MAGIC {
-            if is_clean_tail_file(file, offset + 4, file_len)? {
-                break;
-            } else {
-                return Err(CtlError::JournalCorrupt(format!(
-                    "Invalid magic {:?} at offset {}",
-                    magic_buf, offset
-                )));
-            }
+            return Err(CtlError::JournalCorrupt(format!(
+                "Invalid magic {:?} at offset {}",
+                magic_buf, offset
+            )));
         }
 
         if remaining < 5 {
-            break;
+            return Err(CtlError::JournalCorrupt(format!(
+                "Truncated record header (missing version) at offset {}",
+                offset
+            )));
         }
         let mut ver_buf = [0u8; 1];
         file.read_exact_at(&mut ver_buf, offset + 4)?;
@@ -1469,7 +1533,10 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
 
         if version == VERSION_V1 {
             if remaining < V1_HEADER_LEN as u64 {
-                break;
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Truncated v1 header at offset {}",
+                    offset
+                )));
             }
             let mut header_buf = [0u8; V1_HEADER_LEN];
             file.read_exact_at(&mut header_buf, offset)?;
@@ -1480,14 +1547,10 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
             let stored_header_crc = u32::from_le_bytes(header_buf[16..20].try_into().unwrap());
 
             if expected_header_crc != stored_header_crc {
-                if is_clean_tail_file(file, offset + V1_HEADER_LEN as u64, file_len)? {
-                    break;
-                } else {
-                    return Err(CtlError::JournalCorrupt(format!(
-                        "Header CRC mismatch at offset {}",
-                        offset
-                    )));
-                }
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Header CRC mismatch at offset {}",
+                    offset
+                )));
             }
 
             let record_type_raw = header_buf[5];
@@ -1495,7 +1558,10 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
             let stored_payload_crc = u32::from_le_bytes(header_buf[12..16].try_into().unwrap());
 
             if offset + V1_HEADER_LEN as u64 + payload_len > file_len {
-                break;
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Truncated v1 payload at offset {}",
+                    offset
+                )));
             }
 
             let mut payload = vec![0u8; payload_len as usize];
@@ -1506,31 +1572,39 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
             let computed_payload_crc = payload_hasher.finalize();
 
             if computed_payload_crc != stored_payload_crc {
-                if is_clean_tail_file(file, offset + V1_HEADER_LEN as u64 + payload_len, file_len)? {
-                    break;
-                } else {
-                    return Err(CtlError::JournalCorrupt(format!(
-                        "Payload CRC mismatch at offset {}",
-                        offset
-                    )));
-                }
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Payload CRC mismatch at offset {}",
+                    offset
+                )));
             }
 
             match record_type_raw {
                 1 => {
-                    if let Ok(order) = serde_json::from_slice::<OrderSent>(&payload) {
-                        intents.insert(order.order_id.clone(), order);
-                    }
+                    let order = serde_json::from_slice::<OrderSent>(&payload).map_err(|e| {
+                        CtlError::JournalCorrupt(format!(
+                            "Failed to parse v1 OrderSent at offset {}: {}",
+                            offset, e
+                        ))
+                    })?;
+                    intents.insert(order.order_id.clone(), order);
                 }
                 2 => {
-                    if let Ok(outcome) = serde_json::from_slice::<OutcomePayload>(&payload) {
-                        completed.insert(outcome.order_id);
-                    }
+                    let outcome = serde_json::from_slice::<OutcomePayload>(&payload).map_err(|e| {
+                        CtlError::JournalCorrupt(format!(
+                            "Failed to parse v1 OutcomePayload at offset {}: {}",
+                            offset, e
+                        ))
+                    })?;
+                    completed.insert(outcome.order_id);
                 }
                 3 => {
-                    if let Ok(aborted) = serde_json::from_slice::<AbortedPayload>(&payload) {
-                        completed.insert(aborted.order_id);
-                    }
+                    let aborted = serde_json::from_slice::<AbortedPayload>(&payload).map_err(|e| {
+                        CtlError::JournalCorrupt(format!(
+                            "Failed to parse v1 AbortedPayload at offset {}: {}",
+                            offset, e
+                        ))
+                    })?;
+                    completed.insert(aborted.order_id);
                 }
                 _ => {
                     return Err(CtlError::JournalCorrupt(format!(
@@ -1555,7 +1629,10 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
             match record_type {
                 RecordType::Intent => {
                     if remaining < INTENT_V2_SLOT_SIZE as u64 {
-                        break;
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "Truncated v2 intent slot at offset {}",
+                            offset
+                        )));
                     }
 
                     let mut slot = [0u8; INTENT_V2_SLOT_SIZE];
@@ -1565,14 +1642,10 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
                     let stored_crc = u32::from_le_bytes(slot[508..512].try_into().unwrap());
 
                     if computed_crc != stored_crc {
-                        if is_clean_tail_file(file, offset + INTENT_V2_SLOT_SIZE as u64, file_len)? {
-                            break;
-                        } else {
-                            return Err(CtlError::JournalCorrupt(format!(
-                                "V2 Intent CRC32C mismatch at offset {}",
-                                offset
-                            )));
-                        }
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "V2 Intent CRC32C mismatch at offset {}",
+                            offset
+                        )));
                     }
 
                     let order_seq = u64::from_le_bytes(slot[8..16].try_into().unwrap());
@@ -1618,7 +1691,10 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
                 | RecordType::Correction
                 | RecordType::OutcomeAck => {
                     if remaining < V1_HEADER_LEN as u64 {
-                        break;
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "Truncated v2 payload record header at offset {}",
+                            offset
+                        )));
                     }
 
                     let mut header_buf = [0u8; V1_HEADER_LEN];
@@ -1628,22 +1704,21 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
                     let stored_header_crc = u32::from_le_bytes(header_buf[16..20].try_into().unwrap());
 
                     if expected_header_crc != stored_header_crc {
-                        if is_clean_tail_file(file, offset + V1_HEADER_LEN as u64, file_len)? {
-                            break;
-                        } else {
-                            return Err(CtlError::JournalCorrupt(format!(
-                                "V2 payload record header CRC mismatch at offset {}",
-                                offset
-                            )));
-                        }
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "V2 payload record header CRC mismatch at offset {}",
+                            offset
+                        )));
                     }
 
                     let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
                     let pad_len = u16::from_le_bytes(header_buf[6..8].try_into().unwrap()) as u64;
                     let stored_payload_crc = u32::from_le_bytes(header_buf[12..16].try_into().unwrap());
 
-                    if offset + V1_HEADER_LEN as u64 + payload_len > file_len {
-                        break;
+                    if offset + V1_HEADER_LEN as u64 + payload_len + pad_len > file_len {
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "Truncated v2 payload record at offset {}",
+                            offset
+                        )));
                     }
 
                     let mut payload = vec![0u8; payload_len as usize];
@@ -1651,40 +1726,52 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
 
                     let computed_payload_crc = crc32c(&payload);
                     if computed_payload_crc != stored_payload_crc {
-                        if is_clean_tail_file(file, offset + V1_HEADER_LEN as u64 + payload_len, file_len)? {
-                            break;
-                        } else {
-                            return Err(CtlError::JournalCorrupt(format!(
-                                "V2 payload record payload CRC mismatch at offset {}",
-                                offset
-                            )));
-                        }
+                        return Err(CtlError::JournalCorrupt(format!(
+                            "V2 payload record payload CRC mismatch at offset {}",
+                            offset
+                        )));
                     }
 
                     match record_type {
                         RecordType::Outcome => {
-                            if let Ok(outcome) = serde_json::from_slice::<OutcomePayload>(&payload) {
-                                if let Some(m) = outcome.msg {
-                                    outcome_msgs.push((outcome.order_id.clone(), m));
-                                }
-                                completed.insert(outcome.order_id);
+                            let outcome = serde_json::from_slice::<OutcomePayload>(&payload).map_err(|e| {
+                                CtlError::JournalCorrupt(format!(
+                                    "Failed to parse OutcomePayload at offset {}: {}",
+                                    offset, e
+                                ))
+                            })?;
+                            if let Some(m) = outcome.msg {
+                                outcome_msgs.push((outcome.order_id.clone(), m));
                             }
+                            completed.insert(outcome.order_id);
                         }
                         RecordType::OutcomeAck => {
-                            if let Ok(ack) = serde_json::from_slice::<OutcomeAckPayload>(&payload) {
-                                acked.insert(ack.order_id);
-                            }
+                            let ack = serde_json::from_slice::<OutcomeAckPayload>(&payload).map_err(|e| {
+                                CtlError::JournalCorrupt(format!(
+                                    "Failed to parse OutcomeAckPayload at offset {}: {}",
+                                    offset, e
+                                ))
+                            })?;
+                            acked.insert(ack.order_id);
                         }
                         RecordType::Aborted => {
-                            if let Ok(aborted) = serde_json::from_slice::<AbortedPayload>(&payload) {
-                                completed.insert(aborted.order_id);
-                            }
+                            let aborted = serde_json::from_slice::<AbortedPayload>(&payload).map_err(|e| {
+                                CtlError::JournalCorrupt(format!(
+                                    "Failed to parse AbortedPayload at offset {}: {}",
+                                    offset, e
+                                ))
+                            })?;
+                            completed.insert(aborted.order_id);
                         }
                         RecordType::Correction => {
-                            if let Ok(correction) = serde_json::from_slice::<SettlementCorrection>(&payload) {
-                                if let Some(order) = intents.get_mut(&correction.order_id) {
-                                    order.worst_case_wei = order.worst_case_wei.min(correction.corrected_gas_wei); // decrease-only on replay
-                                }
+                            let correction = serde_json::from_slice::<SettlementCorrection>(&payload).map_err(|e| {
+                                CtlError::JournalCorrupt(format!(
+                                    "Failed to parse SettlementCorrection at offset {}: {}",
+                                    offset, e
+                                ))
+                            })?;
+                            if let Some(order) = intents.get_mut(&correction.order_id) {
+                                order.worst_case_wei = order.worst_case_wei.min(correction.corrected_gas_wei); // decrease-only on replay
                             }
                         }
                         RecordType::Audit => {
@@ -1712,4 +1799,113 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
     open_orders.sort_by_key(|o| o.seq);
     outcome_msgs.retain(|(id, _)| !acked.contains(id));
     Ok(JournalScan { open_orders, unacked_outcomes: outcome_msgs })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_unit_m1_scan_and_recover_rejects_unknown_v2_type() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp_dir = tempfile::tempdir().unwrap();
+        let sec_dir = temp_dir.path().join("secure");
+        std::fs::create_dir_all(&sec_dir).unwrap();
+        std::fs::set_permissions(&sec_dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let path = sec_dir.join("unit_m1.bin");
+        let options = JournalOptions {
+            capacity: 64 * 1024,
+            use_odsync: false,
+            enable_bg_extender: false,
+            low_water_mark_slots: 0,
+        };
+        let journal = PresendJournal::open_with_options(&path, options).unwrap();
+
+        // Append order 1
+        let order = OrderSent {
+            msg_type: "order_sent".to_string(),
+            seq: 1,
+            ts_ms: 1000,
+            order_id: "ord-1".to_string(),
+            lease_id: "L1".to_string(),
+            nonce: 10,
+            tx_hash: "0x111".to_string(),
+            worst_case_wei: 1000,
+            quote_block: 10,
+            head_block_at_send: 10,
+            journal_seq: 1,
+            t_int_ns: 500,
+            classification: None,
+        };
+        journal.append_intent(&order).unwrap();
+
+        // Write unknown v2 record type 0x77 at offset 512
+        let mut unknown_slot = [0u8; INTENT_V2_SLOT_SIZE];
+        unknown_slot[0..4].copy_from_slice(&MAGIC);
+        unknown_slot[4] = VERSION_V2;
+        unknown_slot[5] = 0x77; // unknown!
+        let mut inner = journal.inner.lock().unwrap();
+        inner.file.write_all_at(&unknown_slot, 512).unwrap();
+        inner.file.sync_all().unwrap();
+
+        // Directly test scan_and_recover to ensure M1 is killed
+        let res = inner.scan_and_recover(true);
+        assert!(
+            matches!(res, Err(CtlError::JournalCorrupt(ref s)) if s.contains("Unknown v2 record type 119 at offset 512")),
+            "scan_and_recover must fail on unknown v2 type (kills M1), got: {:?}",
+            res.err()
+        );
+    }
+
+    #[test]
+    fn test_unit_m2_scan_and_recover_rejects_bad_payload_crc() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp_dir = tempfile::tempdir().unwrap();
+        let sec_dir = temp_dir.path().join("secure");
+        std::fs::create_dir_all(&sec_dir).unwrap();
+        std::fs::set_permissions(&sec_dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let path = sec_dir.join("unit_m2.bin");
+        let options = JournalOptions {
+            capacity: 64 * 1024,
+            use_odsync: false,
+            enable_bg_extender: false,
+            low_water_mark_slots: 0,
+        };
+        let journal = PresendJournal::open_with_options(&path, options).unwrap();
+
+        // Append order 1
+        let order = OrderSent {
+            msg_type: "order_sent".to_string(),
+            seq: 1,
+            ts_ms: 1000,
+            order_id: "ord-1".to_string(),
+            lease_id: "L1".to_string(),
+            nonce: 10,
+            tx_hash: "0x111".to_string(),
+            worst_case_wei: 1000,
+            quote_block: 10,
+            head_block_at_send: 10,
+            journal_seq: 1,
+            t_int_ns: 500,
+            classification: None,
+        };
+        journal.append_intent(&order).unwrap();
+        journal.append_outcome("ord-1", "success", 500).unwrap();
+
+        let mut inner = journal.inner.lock().unwrap();
+        // Corrupt payload byte of outcome (offset 512 + 25)
+        let mut b = [0u8; 1];
+        inner.file.read_exact_at(&mut b, 512 + 25).unwrap();
+        b[0] ^= 0xaa;
+        inner.file.write_all_at(&b, 512 + 25).unwrap();
+        inner.file.sync_all().unwrap();
+
+        // Directly test scan_and_recover to ensure M2 is killed
+        let res = inner.scan_and_recover(true);
+        assert!(
+            matches!(res, Err(CtlError::JournalCorrupt(ref s)) if s.contains("V2 payload record payload CRC mismatch at offset 512")),
+            "scan_and_recover must fail on bad payload CRC (kills M2), got: {:?}",
+            res.err()
+        );
+    }
 }

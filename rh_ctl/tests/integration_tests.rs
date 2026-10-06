@@ -1,6 +1,6 @@
 use rh_ctl::clock::MockClock;
 use rh_ctl::Clock;
-use rh_ctl::error::RefusalReason;
+use rh_ctl::error::{CtlError, RefusalReason};
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
 use rh_ctl::gate::{CheckOrder, Gate, GateConfig};
@@ -709,7 +709,7 @@ fn test_strict_parsing_malformed_and_unknown() {
 }
 
 #[test]
-fn test_journal_crash_recovery_torn_tail() {
+fn test_journal_crash_recovery_torn_tail_refused() {
     let env = TestEnv::new();
 
     // 1. First run: write order1 intent + outcome, and order2 intent
@@ -753,6 +753,7 @@ fn test_journal_crash_recovery_torn_tail() {
     }
 
     // 2. Simulate mid-write crash on order 3: write partial torn bytes at tail (offset 1536)
+    let torn_bytes = b"RHPJ\x01\x01\x00\x00\x00\x05\xaa\xbb\xcc";
     {
         use std::os::unix::fs::FileExt;
         let file = std::fs::OpenOptions::new()
@@ -760,37 +761,29 @@ fn test_journal_crash_recovery_torn_tail() {
             .open(&env.journal_path)
             .unwrap();
         // Write torn tail: magic + 10 partial bytes (less than 24 byte header) at next slot position
-        file.write_all_at(b"RHPJ\x01\x01\x00\x00\x00\x05\xaa\xbb\xcc", 1536).unwrap();
+        file.write_all_at(torn_bytes, 1536).unwrap();
         file.sync_data().unwrap();
     }
 
-    // 3. Crash recovery on startup: open journal and recover open orders
+    // 3. Crash recovery on startup: live-host ruling: NO TORN-TAIL EXCEPTION.
+    // Opening torn/truncated journal must REFUSE recovery and HALT (JournalCorrupt).
     {
-        let journal = PresendJournal::open(&env.journal_path).expect("open journal after crash");
-        let open_orders = journal.recover_open_orders().expect("recover open orders");
+        use std::os::unix::fs::FileExt;
+        let res = PresendJournal::open(&env.journal_path);
+        assert!(
+            matches!(res, Err(CtlError::JournalCorrupt(_))),
+            "open must fail with JournalCorrupt on torn tail, got: {:?}",
+            res.err()
+        );
 
-        // Order 1 is completed. Order 2 is uncompleted intent. Order 3 was torn tail and truncated.
-        assert_eq!(open_orders.len(), 1, "must recover exactly order 2");
-        assert_eq!(open_orders[0].order_id, "ord-rec-2");
-        assert_eq!(open_orders[0].nonce, 11);
-
-        // Can continue writing valid records after recovery
-        let order4 = OrderSent {
-            msg_type: "order_sent".to_string(),
-            seq: 3,
-            ts_ms: 1002,
-            order_id: "ord-rec-4".to_string(),
-            lease_id: "L1".to_string(),
-            nonce: 12,
-            tx_hash: "0x444".to_string(),
-            worst_case_wei: 1_500,
-            quote_block: 12,
-            head_block_at_send: 12,
-            journal_seq: 4,
-            t_int_ns: 400,
-            classification: None,
-        };
-        journal.append_intent(&order4).unwrap();
+        // Verify the torn bytes at 1536 were NEVER zeroed or overwritten
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .open(&env.journal_path)
+            .unwrap();
+        let mut read_buf = [0u8; 13];
+        file.read_exact_at(&mut read_buf, 1536).unwrap();
+        assert_eq!(&read_buf, torn_bytes, "Torn bytes must be preserved, never zeroed");
     }
 }
 
