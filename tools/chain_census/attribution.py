@@ -60,6 +60,15 @@ def _to_signed(val: int, bits: int = 256) -> int:
     return val
 
 
+def parse_int_value(value: Any, default: int = 0) -> int:
+    """Parse RPC quantities and decoded decimal integers with one hex/int rule."""
+    if value is None or value == "":
+        return default
+    if isinstance(value, str):
+        return int(value, 16 if value.lower().startswith("0x") else 10)
+    return int(value)
+
+
 @dataclass
 class IncumbentTx:
     tx_hash: str
@@ -104,9 +113,9 @@ def parse_swap_leg(
 
     data_hex = (log.get("data") or "").replace("0x", "")
     tx_hash = (log.get("transactionHash") or "").lower()
-    bn = int(log.get("blockNumber", "0x0"), 16) if isinstance(log.get("blockNumber"), str) else log.get("blockNumber", 0)
-    tx_idx = int(log.get("transactionIndex", "0x0"), 16) if isinstance(log.get("transactionIndex"), str) else log.get("transactionIndex", 0)
-    log_idx = int(log.get("logIndex", "0x0"), 16) if isinstance(log.get("logIndex"), str) else log.get("logIndex", 0)
+    bn = parse_int_value(log.get("blockNumber"))
+    tx_idx = parse_int_value(log.get("transactionIndex"))
+    log_idx = parse_int_value(log.get("logIndex"))
 
     # Invoker fields
     tx_from = (log.get("tx_from") or log.get("from") or "").lower()

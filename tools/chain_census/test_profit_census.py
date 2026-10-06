@@ -355,9 +355,10 @@ def test_liquidation_signature_positive_and_wrong_signature_near_miss(tmp_path):
     assert SIGNATURES["Morpho Blue Liquidate"]=="Liquidate(bytes32,address,address,uint256,uint256,uint256,uint256,uint256)"
     assert SIGNATURES["Morpho Blue Liquidate"]==MORPHO_EVENT_SIGNATURES["Liquidate"]
     assert topic(SIGNATURES["Morpho Blue Liquidate"])=="0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
+    assert "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41" in LIQUIDATION
     assert SIGNATURES["Unverified Morpho-like Liquidate"]=="Liquidate(address,address,address,uint256,uint256,uint256)"
     tx="0x"+"1"*64; wallet="0x"+"2"*40; token="0x"+"2"*40
-    sig=next(iter(LIQUIDATION))
+    sig="0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
     event={"address":"0x"+"3"*40,"topics":[sig],"data":"0x"+"00"*32,"transactionHash":tx,"blockNumber":"0x1","logIndex":"0x1"}
     row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,[event])],{})[0]
     assert row["category"]=="LIQUIDATION" and row["net_usd"]==3.0  # 3 tokens at $1, zero gas
@@ -418,6 +419,44 @@ def test_cw_cyclic_reconciliation_keeps_both_set_differences(tmp_path):
                  registry_path=tmp_path/"full_strategy_registry.json")
     assert out["cw_reconciliation"]["cw_only"]==["0x"+"c"*64]
     assert out["cw_reconciliation"]["local_only"]==[tx]
+
+
+def test_real_shard_hex_index_without_txmeta_is_data_unavailable(tmp_path):
+    from tools.chain_census.profit_census import classify
+    shards=tmp_path/"hex_shards"; shards.mkdir()
+    tx="0x"+"f"*64; pool="0x"+"5"*40
+    log=_v3_swap(tx,pool,1,block=100)
+    log["transactionIndex"]="0x1"
+    (shards/"logs_100_100.jsonl").write_text(json.dumps(log)+"\n")
+    meta=tmp_path/"empty.jsonl"; meta.write_text("")
+    row=classify(shards,meta)["transactions"][0]
+    assert row["tx_hash"]==tx and row["category"]=="DATA_UNAVAILABLE"
+    wallet="0x"+"1"*40; other="0x"+"e"*64; token="0x"+"2"*40
+    known=_run_rows_full(tmp_path,[{"hash":other,"from":wallet,"blockNumber":100,"transfers":[
+        {"address":token,"from":"0x"+"3"*40,"to":wallet,"value":"1000000"}]}])[0]
+    assert known["category"]=="UNKNOWN" and known["category"]!=row["category"]
+    h="0x"+"9"*64; swap=_v3_swap(h,"0x"+"4"*40,1,block=100)
+    unavailable=_run_rows_full(tmp_path,[{"hash":h,"from":wallet,"blockNumber":100,"logs":[swap],"transfers":[
+        {"address":token,"from":"0x"+"3"*40,"to":wallet,"value":"1000000"}]}])[0]
+    assert unavailable["category"]=="DATA_UNAVAILABLE"
+
+
+def test_confirmed_cw_cycle_precedes_missing_registry_and_uses_cw_amount(tmp_path):
+    wallet="0x"+"1"*40; tx="0x"+"a"*64; token="0x"+"2"*40
+    meta={"hash":tx,"from":wallet,"blockNumber":"0x64","transactionIndex":"0x1","gasUsed":"0x10",
+          "effectiveGasPrice":"0x10","transfers":[{"address":token,"from":"0x"+"3"*40,"to":wallet,"value":"3000000"}]}
+    cw={"transactions":[{"tx_hash":tx,"gross_profit_usd":7.25,"validation":{"status":"CONFIRMED"}}]}
+    row=_run_rows_full(tmp_path,[meta],decimals={token:6},prices={token:1},attribution=cw)[0]
+    assert row["category"]=="CYCLIC" and row["net_usd"]==7.25
+
+
+def test_native_profit_from_old_txmeta_is_not_not_profitable(tmp_path):
+    from tools.chain_census.attribution import NATIVE_ETH
+    wallet="0x"+"1"*40; tx="0x"+"b"*64
+    meta={"hash":tx,"from":wallet,"blockNumber":100,"gasUsed":100,"effectiveGasPrice":10**9,"transfers":[]}
+    cw={"transactions":[{"tx_hash":tx,"gross_profit_usd":1.5,"validation":{"status":"UNWRAPPED_NATIVE"}}]}
+    row=_run_rows_full(tmp_path,[meta],decimals={NATIVE_ETH:18},prices={NATIVE_ETH:2000},attribution=cw)[0]
+    assert row["category"]=="NATIVE_UNVERIFIED" and row["net_usd"]==1.5
 
 
 def test_net_sums_signed_token_usd_and_separates_unpriced(tmp_path):
