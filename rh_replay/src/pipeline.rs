@@ -1560,6 +1560,9 @@ impl<'w> Pipeline<'w> {
             self.pool_last_signal_time.insert(k, now_mono);
         }
 
+        // Timing phase 1: after judge/pre-gates (judge_pair + hooked/priceable/persistence checks)
+        let t_after_judge_gates = rh_hotpath::clock::mono_ns();
+
         // `signal.warmup`: market refs still unknown at detection time.
         let warmup = self.market.eth_price_usd.is_none() || self.market.base_fee_wei.is_none();
 
@@ -1571,12 +1574,9 @@ impl<'w> Pipeline<'w> {
             || sig.pair.1 == USDC_ADDRESS
             || sig.pair.1 == WETH_ADDRESS;
         if !has_priceable {
-            return Some(ReplaySignal::new(
-                sig,
-                "signals_skipped_unpriced".to_string(),
-                None,
-                None,
-            ));
+            let mut rs = ReplaySignal::new(sig, "signals_skipped_unpriced".to_string(), None, None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            return Some(rs);
         }
 
         // pair persistence
@@ -1589,12 +1589,9 @@ impl<'w> Pipeline<'w> {
             &self.cfg.pair_persist_unknown,
             self.cfg.min_pair_persist_p50_blocks,
         ) {
-            return Some(ReplaySignal::new(
-                sig,
-                drop_reason.to_string(),
-                None,
-                None,
-            ));
+            let mut rs = ReplaySignal::new(sig, drop_reason.to_string(), None, None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            return Some(rs);
         }
 
         // fee ints resolved once (Python `fee_bps_for` -> `int(fee_res.fee_bps)`)
@@ -1674,18 +1671,22 @@ impl<'w> Pipeline<'w> {
                 (b, a, sig.block_number)
             }
         };
-        if self.local2_last_quoted.get(&dk) == Some(&fp) {
+        // Timing phase 2: after window/LocalStateStore lookup
+        let t_after_window_lookup = rh_hotpath::clock::mono_ns();
+
+        // Compute whether this would be suppressed as a duplicate (Item 3 + Item 2 would_be_dedup)
+        let would_be_dedup = self.local2_last_quoted.get(&dk) == Some(&fp);
+
+        if would_be_dedup {
             *self
                 .scheduler_stats
                 .no_estimate_by_reason
                 .entry("DEDUP_UNCHANGED_STATE".to_string())
                 .or_insert(0) += 1;
-            return Some(ReplaySignal::new(
-                sig,
-                "DEDUP_UNCHANGED_STATE".to_string(),
-                None,
-                None,
-            ));
+            let mut rs = ReplaySignal::new(sig, "DEDUP_UNCHANGED_STATE".to_string(), None, None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            rs.t_after_window_lookup = Some(t_after_window_lookup);
+            return Some(rs);
         }
 
         // on-chain-fee trust re-check inside the estimate path
@@ -1787,6 +1788,9 @@ impl<'w> Pipeline<'w> {
             &self.clock,
         );
 
+        // Timing phase 3: after local_prescreen_estimate (rh_quote grid)
+        let t_after_prescreen = rh_hotpath::clock::mono_ns();
+
         // window refresh requests (Python: force refresh on STATE_RANGE_INCOMPLETE, then plain requests)
         if !res.ok && res.reason.contains("STATE_RANGE_INCOMPLETE") {
             self.force_window_refresh(&sig.pool_cheap);
@@ -1814,12 +1818,11 @@ impl<'w> Pipeline<'w> {
                 .entry(reason)
                 .or_insert(0) += 1;
             let est_val = serialize_estimate_result(Some(&res), None);
-            return Some(ReplaySignal::new(
-                sig,
-                outcome,
-                Some(est_val),
-                None,
-            ));
+            let mut rs = ReplaySignal::new(sig, outcome, Some(est_val), None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            rs.t_after_window_lookup = Some(t_after_window_lookup);
+            rs.t_after_prescreen = Some(t_after_prescreen);
+            return Some(rs);
         }
 
         // trust checks (post-estimate windows)
@@ -1837,12 +1840,16 @@ impl<'w> Pipeline<'w> {
                         .entry("V3_ONCHAIN_FEE_READ_FAILED".to_string())
                         .or_insert(0) += 1;
                     let est_val = serialize_estimate_result(Some(&res), None);
-                    return Some(ReplaySignal::new(
+                    let mut rs = ReplaySignal::new(
                         sig,
                         "V3_ONCHAIN_FEE_READ_FAILED".to_string(),
                         Some(est_val),
                         None,
-                    ));
+                    );
+                    rs.t_after_judge_gates = Some(t_after_judge_gates);
+                    rs.t_after_window_lookup = Some(t_after_window_lookup);
+                    rs.t_after_prescreen = Some(t_after_prescreen);
+                    return Some(rs);
                 }
             }
         }
@@ -1854,34 +1861,31 @@ impl<'w> Pipeline<'w> {
                 .entry("PARTIAL_GRID".to_string())
                 .or_insert(0) += 1;
             let est_val = serialize_estimate_result(Some(&res), None);
-            return Some(ReplaySignal::new(
-                sig,
-                "PARTIAL_GRID".to_string(),
-                Some(est_val),
-                None,
-            ));
+            let mut rs = ReplaySignal::new(sig, "PARTIAL_GRID".to_string(), Some(est_val), None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            rs.t_after_window_lookup = Some(t_after_window_lookup);
+            rs.t_after_prescreen = Some(t_after_prescreen);
+            return Some(rs);
         }
         let net_usd = match res.best_net_usd {
             Some(v) if v.is_finite() => v,
             _ => {
                 let est_val = serialize_estimate_result(Some(&res), None);
-                return Some(ReplaySignal::new(
-                    sig,
-                    "NONFINITE_NET".to_string(),
-                    Some(est_val),
-                    None,
-                ));
+                let mut rs = ReplaySignal::new(sig, "NONFINITE_NET".to_string(), Some(est_val), None);
+                rs.t_after_judge_gates = Some(t_after_judge_gates);
+                rs.t_after_window_lookup = Some(t_after_window_lookup);
+                rs.t_after_prescreen = Some(t_after_prescreen);
+                return Some(rs);
             }
         };
         if net_usd < self.cfg.min_net_profit_usd {
             self.scheduler_stats.local2_below_min_net_profit += 1;
             let est_val = serialize_estimate_result(Some(&res), None);
-            return Some(ReplaySignal::new(
-                sig,
-                "below_min_net_profit".to_string(),
-                Some(est_val),
-                None,
-            ));
+            let mut rs = ReplaySignal::new(sig, "below_min_net_profit".to_string(), Some(est_val), None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            rs.t_after_window_lookup = Some(t_after_window_lookup);
+            rs.t_after_prescreen = Some(t_after_prescreen);
+            return Some(rs);
         }
 
         let quote = res.best_quote.as_ref()?;
@@ -1917,12 +1921,12 @@ impl<'w> Pipeline<'w> {
         let eff_excess = sig.gap_bps - eff_hurdle;
         if self.cfg.min_effective_excess_bps > 0.0 && eff_excess < self.cfg.min_effective_excess_bps {
             let est_val = serialize_estimate_result(Some(&res), None);
-            return Some(ReplaySignal::new(
-                sig,
-                "order".to_string(),
-                Some(est_val),
-                None,
-            ));
+            let mut rs = ReplaySignal::new(sig, "order".to_string(), Some(est_val), None);
+            rs.t_after_judge_gates = Some(t_after_judge_gates);
+            rs.t_after_window_lookup = Some(t_after_window_lookup);
+            rs.t_after_prescreen = Some(t_after_prescreen);
+            rs.t_after_post_gates = Some(rh_hotpath::clock::mono_ns());
+            return Some(rs);
         }
 
         let shadow_order = build_shadow_order(
@@ -1957,6 +1961,9 @@ impl<'w> Pipeline<'w> {
         let est_val = serialize_estimate_result(Some(&res), Some(&shadow_order));
         let order_val = shadow_order.to_json_value();
 
+        // Timing phase 4: after post-gates and order build
+        let t_after_post_gates = rh_hotpath::clock::mono_ns();
+
         self.local2_last_quoted.insert(dk, fp);
         if self.local2_last_quoted.len() > 4096 {
             let cutoff = sig.block_number.saturating_sub(8);
@@ -1964,12 +1971,13 @@ impl<'w> Pipeline<'w> {
         }
         self.scheduler_stats.local2_orders_emitted += 1;
 
-        Some(ReplaySignal::new(
-            sig,
-            "order".to_string(),
-            Some(est_val),
-            Some(order_val),
-        ))
+        let mut rs = ReplaySignal::new(sig, "order".to_string(), Some(est_val), Some(order_val));
+        rs.t_after_judge_gates = Some(t_after_judge_gates);
+        rs.t_after_window_lookup = Some(t_after_window_lookup);
+        rs.t_after_prescreen = Some(t_after_prescreen);
+        rs.t_after_post_gates = Some(t_after_post_gates);
+        rs.would_be_dedup = false; // this order passed dedup, will be emitted
+        Some(rs)
     }
 
     /// Python `_force_window_refresh`.

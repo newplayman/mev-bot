@@ -1,5 +1,5 @@
 use crate::live_rpc::{LiveRpc, LiveRpcConfig, LiveRpcMetrics};
-use crate::recording_rpc::{RecordingClient, SharedTapeRecorder};
+use crate::recording_rpc::{RecordingClient, RotatingRecordingClient, RotatingTapeRecorder, SharedTapeRecorder};
 use crossbeam_channel::{bounded, Receiver, Sender};
 use rh_replay::pipeline::{execute_bootstrap_job_with_rpc, WorkerJob, WorkerResult};
 use rh_replay::rpc::RpcClient;
@@ -218,6 +218,99 @@ impl RpcWorkerPool {
             }
         }
         total
+    }
+
+    /// Spawns `num_workers` live worker threads using `RotatingRecordingClient` (supports tape rotation).
+    pub fn spawn_live_rotating(
+        num_workers: usize,
+        rpc_config: LiveRpcConfig,
+        recorder: Option<Arc<RotatingTapeRecorder>>,
+    ) -> anyhow::Result<Self> {
+        let (job_tx, job_rx) = bounded::<WorkerJob>(65536);
+        let (result_tx, result_rx) = bounded::<WorkerResult>(65536);
+
+        let mut handles = Vec::with_capacity(num_workers);
+        let mut slots = Vec::with_capacity(num_workers);
+
+        for i in 0..num_workers {
+            let slot = Arc::new(Mutex::new(None));
+            slots.push(slot.clone());
+
+            let live_rpc = LiveRpc::new(rpc_config.clone())
+                .map_err(|e| anyhow::anyhow!("Failed to connect LiveRpc worker {i}: {e}"))?;
+            let mut client = RotatingRecordingClient::new(live_rpc, recorder.clone());
+            let rx = job_rx.clone();
+            let tx = result_tx.clone();
+
+            let handle = Builder::new()
+                .name(format!("rpc-worker-{i}"))
+                .spawn(move || {
+                    while let Ok(job) = rx.recv() {
+                        match job {
+                            WorkerJob::Shutdown => break,
+                            WorkerJob::Bootstrap {
+                                key,
+                                pid: _,
+                                meta,
+                                pinned,
+                                proxied,
+                                head,
+                                cap_remaining,
+                            } => {
+                                let (res, _) = execute_bootstrap_job_with_rpc(
+                                    &mut client,
+                                    &key,
+                                    &meta,
+                                    pinned,
+                                    proxied,
+                                    head,
+                                    0,
+                                    cap_remaining,
+                                );
+                                if tx.send(WorkerResult::Bootstrap(res)).is_err() {
+                                    break;
+                                }
+                            }
+                            WorkerJob::MarketRefs => {
+                                let call_res = client.call_raw("eth_gasPrice", &[]);
+                                let base_fee_wei = match call_res {
+                                    Ok((Some(hex_s), _)) => {
+                                        let clean = hex_s.strip_prefix("0x").unwrap_or(&hex_s);
+                                        u64::from_str_radix(clean, 16).map_err(|e| e.to_string())
+                                    }
+                                    Ok((None, Some(err))) => Err(err),
+                                    Ok((None, None)) => Err("empty response".to_string()),
+                                    Err(e) => Err(e.to_string()),
+                                };
+                                let wall = std::time::SystemTime::now()
+                                    .duration_since(std::time::UNIX_EPOCH)
+                                    .map(|d| d.as_secs_f64())
+                                    .unwrap_or(0.0);
+                                if tx
+                                    .send(WorkerResult::MarketRefs {
+                                        base_fee_wei,
+                                        wall,
+                                    })
+                                    .is_err()
+                                {
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if let Ok(mut g) = slot.lock() {
+                        *g = Some(client.inner.metrics);
+                    }
+                })?;
+            handles.push(handle);
+        }
+
+        Ok(Self {
+            job_tx,
+            result_rx,
+            handles,
+            live_metrics_slots: slots,
+        })
     }
 }
 
