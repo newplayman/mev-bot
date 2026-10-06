@@ -97,6 +97,23 @@ fn looks_like_hex_float(s: &str) -> bool {
     t.starts_with("0x") && t.contains(['p', 'P'])
 }
 
+/// Returns true if the string represents zero in standard or hex-float notation (e.g. "0", "0.0", "0x0p+0", "-0x0.0p+0").
+fn tax_spelling_is_zero(s: &str) -> bool {
+    let t = s.trim();
+    let t_nosign = t.strip_prefix('-').or_else(|| t.strip_prefix('+')).unwrap_or(t).trim();
+    if t_nosign.is_empty() {
+        return false;
+    }
+    if let Some(rest) = t_nosign.strip_prefix("0x").or_else(|| t_nosign.strip_prefix("0X")) {
+        let mant = rest.split(['p', 'P']).next().unwrap_or("");
+        !mant.is_empty() && mant.chars().all(|c| c == '0' || c == '.')
+    } else if let Ok(f) = t.parse::<f64>() {
+        f == 0.0
+    } else {
+        false
+    }
+}
+
 /// Converts the Pipeline's oracle-form order (floats as Python `float.hex()` strings, big ints as
 /// "js-safe" strings) into the numeric form Python orders carry (`json.dumps` floats / ints) that
 /// `rh_plan::build_live_plan` reads with `as_f64()` / `as_u64()`.
@@ -237,6 +254,7 @@ pub fn order_to_submit_input(
     inp: &AdapterInput<'_>,
     whitelist: Option<&PoolWhitelist>,
     cfg: &OrderAdapterConfig,
+    plan_cfg: &LivePlanConfig,
     plan_cfg_json: &Value,
 ) -> Result<SubmitInput, AdapterRefusal> {
     let mut order = normalize_pipeline_order(inp.order);
@@ -332,7 +350,6 @@ pub fn order_to_submit_input(
     if inp.gas_price_wei == 0 {
         return refuse("gas_price_unavailable", "gas price is 0");
     }
-    let plan_cfg = LivePlanConfig::from_json(plan_cfg_json);
 
     // 6b. tokenBase transfer-tax gate (Python: require_base_tax_clear=True)
     if plan_cfg.require_base_tax_clear {
@@ -344,7 +361,10 @@ pub fn order_to_submit_input(
 
         match tax_status.as_str() {
             "KNOWN" => {
-                let mut is_nonzero = false;
+                let mut has_any_valid_field = false;
+                let mut has_nonzero = false;
+                let mut has_invalid = false;
+
                 for key in &[
                     "tax_cost_usd",
                     "tax_deficit_bps",
@@ -352,27 +372,66 @@ pub fn order_to_submit_input(
                     "tax_deficit_bps_expensive",
                 ] {
                     if let Some(v) = order.get(key) {
-                        let parsed = v.as_f64().or_else(|| {
-                            v.as_str().and_then(|s| {
-                                if s == "0x0p+0" || s == "0x0" || s == "0" {
-                                    Some(0.0)
-                                } else if s.starts_with("0x") || s.starts_with("-0x") {
-                                    Some(1.0)
-                                } else {
-                                    s.parse::<f64>().ok()
+                        if v.is_null() {
+                            continue;
+                        }
+                        if v.is_boolean() {
+                            has_invalid = true;
+                            continue;
+                        }
+                        if let Some(f) = v.as_f64() {
+                            if f.is_nan() || f.is_infinite() {
+                                has_invalid = true;
+                            } else {
+                                has_any_valid_field = true;
+                                if f.abs() > 0.0 {
+                                    has_nonzero = true;
+                                    break;
                                 }
-                            })
-                        });
-                        if let Some(f) = parsed {
-                            if f > 0.0 {
-                                is_nonzero = true;
-                                break;
                             }
+                        } else if let Some(s) = v.as_str() {
+                            let trimmed = s.trim();
+                            if trimmed.eq_ignore_ascii_case("nan")
+                                || trimmed.eq_ignore_ascii_case("inf")
+                                || trimmed.eq_ignore_ascii_case("+inf")
+                                || trimmed.eq_ignore_ascii_case("-inf")
+                                || trimmed.eq_ignore_ascii_case("infinity")
+                                || trimmed.eq_ignore_ascii_case("+infinity")
+                                || trimmed.eq_ignore_ascii_case("-infinity")
+                            {
+                                has_invalid = true;
+                            } else if tax_spelling_is_zero(trimmed) {
+                                has_any_valid_field = true;
+                            } else {
+                                let t_nosign = trimmed.strip_prefix('-').or_else(|| trimmed.strip_prefix('+')).unwrap_or(trimmed).trim();
+                                if t_nosign.starts_with("0x") || t_nosign.starts_with("0X") {
+                                    has_any_valid_field = true;
+                                    has_nonzero = true;
+                                    break;
+                                } else if let Ok(f) = trimmed.parse::<f64>() {
+                                    if f.is_nan() || f.is_infinite() {
+                                        has_invalid = true;
+                                    } else {
+                                        has_any_valid_field = true;
+                                        if f.abs() > 0.0 {
+                                            has_nonzero = true;
+                                            break;
+                                        }
+                                    }
+                                } else {
+                                    has_invalid = true;
+                                }
+                            }
+                        } else {
+                            has_invalid = true;
                         }
                     }
                 }
-                if is_nonzero {
+                if has_nonzero {
                     return refuse("PLAN_TAX_NONZERO", "tokenBase transfer tax is non-zero");
+                }
+                if has_invalid || !has_any_valid_field {
+                    return refuse("PLAN_TAX_UNKNOWN", "tokenBase transfer tax is unknown (invalid or missing fields)");
                 }
             }
             "STALE" => {
@@ -550,16 +609,35 @@ mod tests {
         }
     }
 
-    fn plan_cfg() -> Value {
-        json!({"executor_version": "v2", "min_effective_excess_bps": 3.0, "v2_guard_band": "profit_band",
-               "v2_guard_residual_cap": "on", "v2_guard_residual_gas": "once"})
+    fn plan_cfg_json() -> Value {
+        json!({
+            "executor_version": "v2",
+            "min_effective_excess_bps": 3.0,
+            "v2_guard_band": "profit_band",
+            "v2_guard_residual_cap": "on",
+            "v2_guard_residual_gas": "once",
+            "max_amount_in_by_asset": {
+                "0x0bd7d308f8e1639fab988df18a8011f41eacad73": "10000000000000000000",
+                "0x38b2d137f8646b2b48981442c5b967d8f4bc9243": "500000000",
+                "0x5fc5360d0400a0fd4f2af552add042d716f1d168": "500000000"
+            },
+            "quote_tokens": {
+                "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 18,
+                "0x38b2d137f8646b2b48981442c5b967d8f4bc9243": 6,
+                "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 6
+            }
+        })
+    }
+
+    fn plan_cfg() -> LivePlanConfig {
+        LivePlanConfig::from_json_strict(&plan_cfg_json()).unwrap()
     }
 
     #[test]
     fn test_mapping_fields() {
         let o = pipeline_order();
         let inp = base_input(&o);
-        let s = order_to_submit_input(&inp, None, &OrderAdapterConfig::default(), &plan_cfg())
+        let s = order_to_submit_input(&inp, None, &OrderAdapterConfig::default(), &plan_cfg(), &plan_cfg_json())
             .unwrap_or_else(|e| panic!("golden-derived pipeline order must map: {e}"));
         assert_eq!(s.l2_head_block, 80_507_010);
         assert_eq!(s.quote_token_usd, 1.0); // tokenQuote is the stable, not WETH
@@ -586,7 +664,7 @@ mod tests {
         // 0.01 WETH of raw gross profit (~$27 at eth_usd 2705) so the plan's profit floor is reachable in WETH units
         o["quote_raw_gross_profit_quote_units"] = json!("10000000000000000");
         let inp = base_input(&o);
-        let r = order_to_submit_input(&inp, None, &OrderAdapterConfig::default(), &plan_cfg());
+        let r = order_to_submit_input(&inp, None, &OrderAdapterConfig::default(), &plan_cfg(), &plan_cfg_json());
         match r {
             Ok(s) => {
                 assert_eq!(s.quote_token_usd, 2705.0, "WETH quote must be priced at eth_usd, not STABLE_USD");
@@ -608,39 +686,40 @@ mod tests {
         let o = pipeline_order();
         let cfg = OrderAdapterConfig::default();
         let pc = plan_cfg();
+        let pc_json = plan_cfg_json();
 
         let mut inp = base_input(&o);
         inp.now_wall = inp.detected_at_utc + 5.0;
-        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc).unwrap_err().code, "dropped_stale");
+        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc, &pc_json).unwrap_err().code, "dropped_stale");
 
         let mut inp = base_input(&o);
         inp.detected_at_utc = 0.0;
-        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc).unwrap_err().code, "dropped_age_unknown");
+        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc, &pc_json).unwrap_err().code, "dropped_age_unknown");
 
         let mut inp = base_input(&o);
         inp.head = 80_506_999;
-        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc).unwrap_err().code, "skipped_head_lag");
+        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc, &pc_json).unwrap_err().code, "skipped_head_lag");
 
         let mut o2 = o.clone();
         o2.as_object_mut().unwrap().remove("eth_price_usd_used");
         let inp = base_input(&o2);
-        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc).unwrap_err().code, "eth_price_missing");
+        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc, &pc_json).unwrap_err().code, "eth_price_missing");
 
         let mut o3 = o.clone();
         let m = o3.as_object_mut().unwrap();
         m.remove("quote_block_number_used");
         m.remove("detected_at_block");
         let inp = base_input(&o3);
-        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc).unwrap_err().code, "quote_block_unknown");
+        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc, &pc_json).unwrap_err().code, "quote_block_unknown");
 
         let mut cfg2 = cfg.clone();
         cfg2.eth_usd_start = Some(1000.0);
         let inp = base_input(&o);
-        assert_eq!(order_to_submit_input(&inp, None, &cfg2, &pc).unwrap_err().code, "eth_price_drift");
+        assert_eq!(order_to_submit_input(&inp, None, &cfg2, &pc, &pc_json).unwrap_err().code, "eth_price_drift");
 
         let mut inp = base_input(&o);
         inp.gas_price_wei = 0;
-        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc).unwrap_err().code, "gas_price_unavailable");
+        assert_eq!(order_to_submit_input(&inp, None, &cfg, &pc, &pc_json).unwrap_err().code, "gas_price_unavailable");
     }
 
     #[test]
@@ -651,7 +730,7 @@ mod tests {
         )
         .unwrap();
         let inp = base_input(&o);
-        let e = order_to_submit_input(&inp, Some(&wl), &OrderAdapterConfig::default(), &plan_cfg())
+        let e = order_to_submit_input(&inp, Some(&wl), &OrderAdapterConfig::default(), &plan_cfg(), &plan_cfg_json())
             .unwrap_err();
         assert_eq!(e.code, "sign_refused");
         assert_eq!(e.detail, "legB pool is not whitelisted");
@@ -660,6 +739,7 @@ mod tests {
     #[test]
     fn test_d3_hooked_v4_refusal_distinct_reason() {
         let o = pipeline_order();
+        let pc_json = plan_cfg_json();
         let pc = plan_cfg();
         let cfg = OrderAdapterConfig::default();
 
@@ -669,7 +749,7 @@ mod tests {
             .unwrap()
             .insert("pool_cheap_hooks".into(), json!("0x5991A2dF15A8F6A256D3Ec38E83CC5B5d806A365"));
         let inp1 = base_input(&o1);
-        let err1 = order_to_submit_input(&inp1, None, &cfg, &pc).unwrap_err();
+        let err1 = order_to_submit_input(&inp1, None, &cfg, &pc, &pc_json).unwrap_err();
         assert_eq!(err1.code, "hooked_v4_pool");
         assert!(err1.detail.contains("hooked V4 pool"), "{err1}");
 
@@ -691,7 +771,7 @@ mod tests {
             .unwrap()
             .insert("legA".into(), json!(leg_hex));
         let inp2 = base_input(&o2);
-        let err2 = order_to_submit_input(&inp2, None, &cfg, &pc).unwrap_err();
+        let err2 = order_to_submit_input(&inp2, None, &cfg, &pc, &pc_json).unwrap_err();
         assert_eq!(err2.code, "hooked_v4_pool");
         assert!(err2.detail.contains("order legA touches hooked V4 pool"), "{err2}");
     }
@@ -700,63 +780,57 @@ mod tests {
     fn test_n1_tax_gate_order_adapter() {
         let o = pipeline_order();
         let cfg = OrderAdapterConfig::default();
-        let pc_strict = json!({
-            "executor_version": "v2",
-            "min_effective_excess_bps": 3.0,
-            "v2_guard_band": "profit_band",
-            "v2_guard_residual_cap": "on",
-            "v2_guard_residual_gas": "once",
-            "require_base_tax_clear": true
-        });
+        let pc_strict_json = plan_cfg_json();
+        let pc_strict = plan_cfg();
 
         // 1. KNOWN with 0 tax -> PASS
         let inp_known = base_input(&o);
-        assert!(order_to_submit_input(&inp_known, None, &cfg, &pc_strict).is_ok());
+        assert!(order_to_submit_input(&inp_known, None, &cfg, &pc_strict, &pc_strict_json).is_ok());
 
         // 2. UNKNOWN -> PLAN_TAX_UNKNOWN
         let mut o_unknown = o.clone();
         o_unknown.as_object_mut().unwrap().insert("tax_status".into(), json!("UNKNOWN"));
         let inp = base_input(&o_unknown);
-        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict).unwrap_err();
+        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict, &pc_strict_json).unwrap_err();
         assert_eq!(err.code, "PLAN_TAX_UNKNOWN");
 
         // Missing tax_status -> PLAN_TAX_UNKNOWN
         let mut o_missing = o.clone();
         o_missing.as_object_mut().unwrap().remove("tax_status");
         let inp = base_input(&o_missing);
-        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict).unwrap_err();
+        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict, &pc_strict_json).unwrap_err();
         assert_eq!(err.code, "PLAN_TAX_UNKNOWN");
 
         // 3. STALE -> PLAN_TAX_STALE
         let mut o_stale = o.clone();
         o_stale.as_object_mut().unwrap().insert("tax_status".into(), json!("STALE"));
         let inp = base_input(&o_stale);
-        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict).unwrap_err();
+        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict, &pc_strict_json).unwrap_err();
         assert_eq!(err.code, "PLAN_TAX_STALE");
 
         // 4. NONZERO status -> PLAN_TAX_NONZERO
         let mut o_nonzero_status = o.clone();
         o_nonzero_status.as_object_mut().unwrap().insert("tax_status".into(), json!("NONZERO"));
         let inp = base_input(&o_nonzero_status);
-        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict).unwrap_err();
+        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict, &pc_strict_json).unwrap_err();
         assert_eq!(err.code, "PLAN_TAX_NONZERO");
 
         // 5. KNOWN with tax_cost_usd > 0 -> PLAN_TAX_NONZERO
         let mut o_nonzero_cost = o.clone();
         o_nonzero_cost.as_object_mut().unwrap().insert("tax_cost_usd".into(), json!(hexf(10.0)));
         let inp = base_input(&o_nonzero_cost);
-        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict).unwrap_err();
+        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict, &pc_strict_json).unwrap_err();
         assert_eq!(err.code, "PLAN_TAX_NONZERO");
 
         // 6. KNOWN with tax_deficit_bps > 0 -> PLAN_TAX_NONZERO
         let mut o_nonzero_deficit = o.clone();
         o_nonzero_deficit.as_object_mut().unwrap().insert("tax_deficit_bps".into(), json!(5.0));
         let inp = base_input(&o_nonzero_deficit);
-        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict).unwrap_err();
+        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict, &pc_strict_json).unwrap_err();
         assert_eq!(err.code, "PLAN_TAX_NONZERO");
 
-        // 7. Mutation proof: setting require_base_tax_clear: false permits all states
-        let pc_lax = json!({
+        // 7. B1: setting require_base_tax_clear: false in plan config CANNOT bypass tax gate
+        let pc_lax_json = json!({
             "executor_version": "v2",
             "min_effective_excess_bps": 3.0,
             "v2_guard_band": "profit_band",
@@ -764,8 +838,132 @@ mod tests {
             "v2_guard_residual_gas": "once",
             "require_base_tax_clear": false
         });
-        assert!(order_to_submit_input(&base_input(&o_unknown), None, &cfg, &pc_lax).is_ok());
-        assert!(order_to_submit_input(&base_input(&o_stale), None, &cfg, &pc_lax).is_ok());
-        assert!(order_to_submit_input(&base_input(&o_nonzero_status), None, &cfg, &pc_lax).is_ok());
+        assert_eq!(
+            order_to_submit_input(&base_input(&o_unknown), None, &cfg, &pc_strict, &pc_lax_json).unwrap_err().code,
+            "PLAN_TAX_UNKNOWN"
+        );
+        assert_eq!(
+            order_to_submit_input(&base_input(&o_stale), None, &cfg, &pc_strict, &pc_lax_json).unwrap_err().code,
+            "PLAN_TAX_STALE"
+        );
+        assert_eq!(
+            order_to_submit_input(&base_input(&o_nonzero_status), None, &cfg, &pc_strict, &pc_lax_json).unwrap_err().code,
+            "PLAN_TAX_NONZERO"
+        );
+
+        // 8. M1 / 9 probe scenarios
+        // probe 1: known_zero_numeric -> OK
+        let mut p1 = o.clone();
+        p1["tax_status"] = json!("KNOWN");
+        p1["tax_deficit_bps"] = json!(0.0);
+        assert!(order_to_submit_input(&base_input(&p1), None, &cfg, &pc_strict, &pc_strict_json).is_ok());
+
+        // probe 2: known_no_fields -> UNKNOWN
+        let mut p2 = o.clone();
+        p2["tax_status"] = json!("KNOWN");
+        p2.as_object_mut().unwrap().remove("tax_cost_usd");
+        p2.as_object_mut().unwrap().remove("tax_deficit_bps");
+        p2.as_object_mut().unwrap().remove("tax_deficit_bps_cheap");
+        p2.as_object_mut().unwrap().remove("tax_deficit_bps_expensive");
+        assert_eq!(order_to_submit_input(&base_input(&p2), None, &cfg, &pc_strict, &pc_strict_json).unwrap_err().code, "PLAN_TAX_UNKNOWN");
+
+        // probe 3: known_neg_deficit -> NONZERO
+        let mut p3 = o.clone();
+        p3["tax_status"] = json!("KNOWN");
+        p3["tax_deficit_bps_cheap"] = json!(-50.0);
+        assert_eq!(order_to_submit_input(&base_input(&p3), None, &cfg, &pc_strict, &pc_strict_json).unwrap_err().code, "PLAN_TAX_NONZERO");
+
+        // probe 4: known_neg_hex -> NONZERO
+        let mut p4 = o.clone();
+        p4["tax_status"] = json!("KNOWN");
+        p4["tax_deficit_bps"] = json!("-0x1.0p+3");
+        assert_eq!(order_to_submit_input(&base_input(&p4), None, &cfg, &pc_strict, &pc_strict_json).unwrap_err().code, "PLAN_TAX_NONZERO");
+
+        // probe 5: known_abc -> UNKNOWN
+        let mut p5 = o.clone();
+        p5["tax_status"] = json!("KNOWN");
+        p5["tax_deficit_bps"] = json!("abc");
+        assert_eq!(order_to_submit_input(&base_input(&p5), None, &cfg, &pc_strict, &pc_strict_json).unwrap_err().code, "PLAN_TAX_UNKNOWN");
+
+        // probe 6: known_nan -> UNKNOWN
+        let mut p6 = o.clone();
+        p6["tax_status"] = json!("KNOWN");
+        p6["tax_deficit_bps"] = json!("nan");
+        assert_eq!(order_to_submit_input(&base_input(&p6), None, &cfg, &pc_strict, &pc_strict_json).unwrap_err().code, "PLAN_TAX_UNKNOWN");
+
+        // probe 7: known_neginf -> UNKNOWN
+        let mut p7 = o.clone();
+        p7["tax_status"] = json!("KNOWN");
+        p7["tax_deficit_bps"] = json!("-inf");
+        assert_eq!(order_to_submit_input(&base_input(&p7), None, &cfg, &pc_strict, &pc_strict_json).unwrap_err().code, "PLAN_TAX_UNKNOWN");
+
+        // probe 8: known_bool_true -> UNKNOWN
+        let mut p8 = o.clone();
+        p8["tax_status"] = json!("KNOWN");
+        p8["tax_deficit_bps"] = json!(true);
+        assert_eq!(order_to_submit_input(&base_input(&p8), None, &cfg, &pc_strict, &pc_strict_json).unwrap_err().code, "PLAN_TAX_UNKNOWN");
+
+        // probe 9: known_null -> UNKNOWN
+        let mut p9 = o.clone();
+        p9["tax_status"] = json!("KNOWN");
+        p9["tax_deficit_bps"] = json!(null);
+        p9["tax_cost_usd"] = json!(null);
+        p9["tax_deficit_bps_cheap"] = json!(null);
+        p9["tax_deficit_bps_expensive"] = json!(null);
+        assert_eq!(order_to_submit_input(&base_input(&p9), None, &cfg, &pc_strict, &pc_strict_json).unwrap_err().code, "PLAN_TAX_UNKNOWN");
+    }
+
+    #[test]
+    fn test_strict_plan_cfg_cap_string_and_quote_tokens() {
+        let o = pipeline_order();
+        let cfg = OrderAdapterConfig::default();
+
+        // 1. Cap string "100" enforced end-to-end
+        let pc_usdg_100_json = json!({
+            "executor_version": "v2",
+            "min_effective_excess_bps": 3.0,
+            "v2_guard_band": "profit_band",
+            "v2_guard_residual_cap": "on",
+            "v2_guard_residual_gas": "once",
+            "max_amount_in_by_asset": {
+                "0x5fc5360d0400a0fd4f2af552add042d716f1d168": "100",
+                "0x0bd7d308f8e1639fab988df18a8011f41eacad73": "10000000000000000000"
+            },
+            "quote_tokens": {
+                "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 6,
+                "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 18
+            }
+        });
+        let pc_usdg_100 = LivePlanConfig::from_json_strict(&pc_usdg_100_json).unwrap();
+        assert_eq!(*pc_usdg_100.max_amount_in_by_asset.get("0x5fc5360d0400a0fd4f2af552add042d716f1d168").unwrap(), 100u128);
+
+        // amountIn 101 exceeds cap 100 -> refused
+        let mut o_over = o.clone();
+        o_over["arb_plan"]["amountIn"] = json!(101);
+        let inp_over = base_input(&o_over);
+        let err = order_to_submit_input(&inp_over, None, &cfg, &pc_usdg_100, &pc_usdg_100_json).unwrap_err();
+        assert_eq!(err.code, "rejected_plan");
+        assert!(err.detail.contains("PLAN_AMOUNT_EXCEEDS_CAP"), "{err}");
+
+        // amountIn 100 within cap 100 -> ok
+        let mut o_exact = o.clone();
+        o_exact["arb_plan"]["amountIn"] = json!(100);
+        let inp_exact = base_input(&o_exact);
+        assert!(order_to_submit_input(&inp_exact, None, &cfg, &pc_usdg_100, &pc_usdg_100_json).is_ok());
+
+        // 2. Undeclared quote token (e.g. USDT) never becomes a quote token
+        let mut o_usdt = o.clone();
+        let usdt = "0x38b2d137f8646b2b48981442c5b967d8f4bc9243";
+        let old_quote = o_usdt["arb_plan"]["tokenQuote"].as_str().unwrap().to_string();
+        o_usdt["arb_plan"]["tokenQuote"] = json!(usdt);
+        if o_usdt.get("pair_token0").and_then(|v| v.as_str()) == Some(&old_quote) {
+            o_usdt["pair_token0"] = json!(usdt);
+        } else if o_usdt.get("pair_token1").and_then(|v| v.as_str()) == Some(&old_quote) {
+            o_usdt["pair_token1"] = json!(usdt);
+        }
+        let inp_usdt = base_input(&o_usdt);
+        let err = order_to_submit_input(&inp_usdt, None, &cfg, &pc_usdg_100, &pc_usdg_100_json).unwrap_err();
+        assert_eq!(err.code, "rejected_plan");
+        assert!(err.detail.contains("PLAN_TOKEN_NOT_WHITELISTED"), "{err}");
     }
 }

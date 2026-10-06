@@ -10,6 +10,7 @@ use crate::pool_whitelist::PoolWhitelist;
 use hdrhistogram::Histogram;
 use rh_ctl::gate::Gate;
 use rh_ctl::types::{OutcomeResult, TokenDelta};
+use rh_plan::LivePlanConfig;
 use rh_replay::rpc::RpcClient;
 use rh_submit::{SubmitError, Submitter};
 use serde_json::{json, Value};
@@ -296,6 +297,7 @@ pub struct OrderPath {
     pub submitter: Submitter,
     pub whitelist: Option<PoolWhitelist>,
     pub adapter_cfg: OrderAdapterConfig,
+    pub plan_cfg: Arc<LivePlanConfig>,
     pub plan_cfg_json: Value,
     pub diag: Arc<AuxDiagWriter>,
     pub gas: Arc<GasPriceCache>,
@@ -316,6 +318,7 @@ impl OrderPath {
         submitter: Submitter,
         whitelist: Option<PoolWhitelist>,
         adapter_cfg: OrderAdapterConfig,
+        plan_cfg: Arc<LivePlanConfig>,
         plan_cfg_json: Value,
         diag: Arc<AuxDiagWriter>,
         gas: Arc<GasPriceCache>,
@@ -328,6 +331,7 @@ impl OrderPath {
             submitter,
             whitelist,
             adapter_cfg,
+            plan_cfg,
             plan_cfg_json,
             diag,
             gas,
@@ -400,7 +404,7 @@ impl OrderPath {
             gas_price_wei: gas_price,
             nonce,
         };
-        let sub_input = match order_to_submit_input(&inp, self.whitelist.as_ref(), &self.adapter_cfg, &self.plan_cfg_json)
+        let sub_input = match order_to_submit_input(&inp, self.whitelist.as_ref(), &self.adapter_cfg, &self.plan_cfg, &self.plan_cfg_json)
         {
             Ok(s) => s,
             Err(AdapterRefusal { code, detail }) => return self.refuse(&tmp_id, code, detail),

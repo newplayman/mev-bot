@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 
 fn base() -> Value {
     json!({
-        "order": {"order_id": "o1", "tax_status": "KNOWN"},
+        "order": {"order_id": "o1", "tax_status": "KNOWN", "tax_cost_usd": 0.0},
         "l2_head_block": 100u64,
         "now_unix": 1_700_000_000.0,
         "gas_price_wei": 1_000_000_000u64,

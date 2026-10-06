@@ -191,7 +191,10 @@ fn test_p2_golden() {
                     .or_else(|| inputs.get("gas_limit_est"))
                     .and_then(|v| v.as_u64());
                 let cfg_val = inputs.get("config").unwrap_or(&Value::Null);
-                let cfg = LivePlanConfig::from_json(cfg_val);
+                let mut cfg = LivePlanConfig::from_json(cfg_val);
+                if cfg_val.get("require_base_tax_clear") == Some(&Value::Bool(false)) || cfg_val.get("require_base_tax_clear").is_none() {
+                    cfg.require_base_tax_clear = false;
+                }
 
                 let res = build_live_plan(
                     order,

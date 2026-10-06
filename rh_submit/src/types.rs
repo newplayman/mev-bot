@@ -69,18 +69,89 @@ pub struct SubmitInput {
 }
 
 /// True for Python `float.hex()` / Rust `format_hex_float` spellings of zero, e.g. `0x0p+0`, `0x0.0p+0`, `-0x0.0p+0`.
-fn hex_float_is_zero(s: &str) -> bool {
-    let t = s.strip_prefix('-').unwrap_or(s);
-    let Some(rest) = t.strip_prefix("0x") else {
+/// Returns true if the string represents zero in standard or hex-float notation (e.g. "0", "0.0", "0x0p+0", "-0x0.0p+0").
+fn tax_spelling_is_zero(s: &str) -> bool {
+    let t = s.trim();
+    let t_nosign = t.strip_prefix('-').or_else(|| t.strip_prefix('+')).unwrap_or(t).trim();
+    if t_nosign.is_empty() {
         return false;
-    };
-    let mant = rest.split(['p', 'P']).next().unwrap_or("");
-    !mant.is_empty() && mant.chars().all(|c| c == '0' || c == '.')
+    }
+    if let Some(rest) = t_nosign.strip_prefix("0x").or_else(|| t_nosign.strip_prefix("0X")) {
+        let mant = rest.split(['p', 'P']).next().unwrap_or("");
+        !mant.is_empty() && mant.chars().all(|c| c == '0' || c == '.')
+    } else if let Ok(f) = t.parse::<f64>() {
+        f == 0.0
+    } else {
+        false
+    }
+}
+
+/// Parses a tax field value according to Python 8eef5af:
+/// - bool, null, or missing -> Err
+/// - NaN or infinite float -> Err
+/// - numeric f64 or parseable hex-float/decimal -> Ok(abs(f))
+fn parse_tax_numeric(v: &serde_json::Value) -> Result<f64, ()> {
+    if v.is_boolean() || v.is_null() {
+        return Err(());
+    }
+    if let Some(f) = v.as_f64() {
+        if f.is_nan() || f.is_infinite() {
+            return Err(());
+        }
+        return Ok(f.abs());
+    }
+    if let Some(s) = v.as_str() {
+        let trimmed = s.trim();
+        if trimmed.eq_ignore_ascii_case("nan")
+            || trimmed.eq_ignore_ascii_case("inf")
+            || trimmed.eq_ignore_ascii_case("+inf")
+            || trimmed.eq_ignore_ascii_case("-inf")
+            || trimmed.eq_ignore_ascii_case("infinity")
+            || trimmed.eq_ignore_ascii_case("+infinity")
+            || trimmed.eq_ignore_ascii_case("-infinity")
+        {
+            return Err(());
+        }
+        if tax_spelling_is_zero(trimmed) {
+            return Ok(0.0);
+        }
+        let t_nosign = trimmed.strip_prefix('-').or_else(|| trimmed.strip_prefix('+')).unwrap_or(trimmed).trim();
+        if t_nosign.starts_with("0x") || t_nosign.starts_with("0X") {
+            // Non-zero hex float: non-zero deficit
+            return Ok(1.0);
+        }
+        if let Ok(f) = trimmed.parse::<f64>() {
+            if f.is_nan() || f.is_infinite() {
+                return Err(());
+            }
+            return Ok(f.abs());
+        }
+        return Err(());
+    }
+    Err(())
 }
 
 impl SubmitInput {
     /// Parses SubmitInput from the golden `inputs` JSON structure.
+    /// The input-data escape hatch `config.require_base_tax_clear` is NOT read; the tax gate is strictly enforced.
     pub fn from_json(val: &serde_json::Value) -> Result<Self, SubmitError> {
+        Self::from_json_internal(val, true)
+    }
+
+    /// Parses SubmitInput for test/golden harnesses where legacy synthetic orders predate the tax gate.
+    /// Only available with feature = "test-mock".
+    #[cfg(feature = "test-mock")]
+    pub fn from_json_golden(val: &serde_json::Value) -> Result<Self, SubmitError> {
+        let mut normalized = val.clone();
+        if let Some(order) = normalized.get_mut("order").and_then(|v| v.as_object_mut()) {
+            order.entry("tax_status").or_insert_with(|| serde_json::json!("KNOWN"));
+            order.entry("tax_deficit_bps_cheap").or_insert_with(|| serde_json::json!(0.0));
+            order.entry("tax_deficit_bps_expensive").or_insert_with(|| serde_json::json!(0.0));
+        }
+        Self::from_json_internal(&normalized, false)
+    }
+
+    fn from_json_internal(val: &serde_json::Value, require_tax_clear: bool) -> Result<Self, SubmitError> {
         let mut order = val
             .get("order")
             .cloned()
@@ -94,12 +165,6 @@ impl SubmitInput {
             obj.insert("order_id".to_string(), id_val.clone());
         }
 
-        let require_tax_clear = val
-            .get("config")
-            .and_then(|c| c.get("require_base_tax_clear"))
-            .and_then(|v| v.as_bool())
-            .unwrap_or(true);
-
         if require_tax_clear {
             let tax_status = order
                 .get("tax_status")
@@ -109,7 +174,10 @@ impl SubmitInput {
 
             match tax_status.as_str() {
                 "KNOWN" => {
-                    let mut is_nonzero = false;
+                    let mut has_any_valid_field = false;
+                    let mut has_nonzero = false;
+                    let mut has_invalid = false;
+
                     for key in &[
                         "tax_cost_usd",
                         "tax_deficit_bps",
@@ -117,29 +185,34 @@ impl SubmitInput {
                         "tax_deficit_bps_expensive",
                     ] {
                         if let Some(v) = order.get(key) {
-                            let parsed = v.as_f64().or_else(|| {
-                                v.as_str().and_then(|s| {
-                                    if s == "0x0p+0" || s == "0x0" || s == "0" || hex_float_is_zero(s) {
-                                        Some(0.0)
-                                    } else if s.starts_with("0x") || s.starts_with("-0x") {
-                                        Some(1.0)
-                                    } else {
-                                        s.parse::<f64>().ok()
+                            if v.is_null() {
+                                continue;
+                            }
+                            match parse_tax_numeric(v) {
+                                Ok(abs_val) => {
+                                    has_any_valid_field = true;
+                                    if abs_val > 0.0 {
+                                        has_nonzero = true;
+                                        break;
                                     }
-                                })
-                            });
-                            if let Some(f) = parsed
-                                && f > 0.0
-                            {
-                                is_nonzero = true;
-                                break;
+                                }
+                                Err(()) => {
+                                    has_invalid = true;
+                                }
                             }
                         }
                     }
-                    if is_nonzero {
+
+                    if has_nonzero {
                         return Err(SubmitError::PlanError {
                             code: "PLAN_TAX_NONZERO".to_string(),
                             detail: "tokenBase transfer tax is non-zero".to_string(),
+                        });
+                    }
+                    if has_invalid || !has_any_valid_field {
+                        return Err(SubmitError::PlanError {
+                            code: "PLAN_TAX_UNKNOWN".to_string(),
+                            detail: "tokenBase transfer tax is unknown (invalid or missing fields)".to_string(),
                         });
                     }
                 }

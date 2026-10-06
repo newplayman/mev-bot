@@ -434,6 +434,23 @@ impl Client {
         self.send(json!({"type":"heartbeat","seq":2,"ts_ms":now_ms+10,"governor_ok":true,
             "daily_remaining_wei":10_000_000_000_000_000u64,"lease_id":"e2e-lease","lease_ttl_refreshed":true}));
     }
+    fn handshake_expecting_address(&mut self, expected_signer_address: &str) {
+        let hello = self.expect("hello", 10_000);
+        assert_eq!(
+            hello["address"].as_str().unwrap_or("missing"),
+            expected_signer_address,
+            "ctl hello signer address mismatch"
+        );
+        let nonce = hello["local_nonce"].as_u64().unwrap();
+        let now_ms = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_millis() as u64;
+        self.send(json!({"type":"grant_lease","seq":1,"ts_ms":now_ms,"lease_id":"e2e-lease","max_orders":3,
+            "max_spend_wei":10_000_000_000_000_000u64,"max_gas_wei_per_order":50_000_000_000_000_000u64,
+            "ttl_s":3600,"nonce_expected":nonce}));
+        self.expect("lease_ack", 10_000);
+        self.send(json!({"type":"heartbeat","seq":2,"ts_ms":now_ms+10,"governor_ok":true,
+            "daily_remaining_wei":10_000_000_000_000_000u64,"lease_id":"e2e-lease","lease_ttl_refreshed":true}));
+    }
+
 }
 
 // ------------------------------------------------------------------ watchdog
@@ -530,7 +547,11 @@ fn test_e2e_mock_live_full_chain_python_client() {
 
         assert_eq!(sum["orders_sent"], 1, "{sum}");
         assert_eq!(sum["orders_refused"], 0, "{sum}");
+        assert_eq!(sum["submitter_has_signer"], true, "mock-live submitter must hold a signer");
+        assert_eq!(sum["submitter_require_explicit_identity"], true, "engine submitter must require explicit identity (M14)");
+        assert_eq!(sum["submitter_pre_send_margins"], json!([15, 1.5]), "engine submitter must configure pre-send margins (M12)");
         let rec = &sum["sent_records"][0];
+
         let tx_hash = rec["tx_hash"].as_str().unwrap();
         // the Python client saw the same tx hash in order_sent and order_outcome
         assert!(stdout.contains(tx_hash), "python stdout lacks tx hash {tx_hash}: {stdout}");
@@ -575,17 +596,21 @@ fn test_e2e_refuse_mode_never_commits() {
         let h = env.start();
         env.wait_sock();
         let mut c = Client::connect(&env.sock);
-        c.handshake();
+        c.handshake_expecting_address("");
         let refused = c.expect("refused", 15_000);
         assert_eq!(refused["reason"], "refuse_mode");
         let sum = env.finish(h);
         assert_eq!(sum["orders_sent"], 0, "{sum}");
         assert_eq!(sum["orders_refused_by_mode"], 1, "{sum}");
+        assert_eq!(sum["submitter_has_signer"], false, "refuse mode submitter must not hold a signer (M13)");
+        assert_eq!(sum["submitter_require_explicit_identity"], true, "engine submitter must require explicit identity (M14)");
+        assert_eq!(sum["submitter_pre_send_margins"], json!([15, 1.5]), "engine submitter must configure pre-send margins (M12)");
         let j = PresendJournal::open(&env.state_dir.join("presend_intent.bin")).unwrap();
         assert_eq!(j.current_seq(), 0, "refuse mode must never commit to the journal");
         assert!(j.recover_open_orders().unwrap().is_empty());
     });
 }
+
 
 /// whitelist refusal: an order touching a non-whitelisted pool is refused with the Python signer's reason string
 /// and never reaches the Gate / journal / sequencer.
@@ -869,5 +894,126 @@ fn test_e2e_plan_config_is_mandatory_and_strict() {
             let e = start_err(env);
             assert!(e.contains("N3/N4") && e.contains(needle), "{name}: {e}");
         }
+    });
+}
+
+/// B2: End-to-end runtime tests verifying that strictly-parsed plan config is enforced:
+/// - A string cap "100" in plan config is enforced end-to-end (amountIn=101 refused, amountIn=100 sent)
+/// - An undeclared quote token (e.g. USDT) is refused end-to-end and never reaches the sequencer
+#[test]
+fn test_e2e_strict_plan_config_cap_and_quote_tokens_end_to_end() {
+    run_with_watchdog("test_e2e_strict_plan_config_cap_and_quote_tokens_end_to_end", Duration::from_secs(20), |_wd| {
+        let mut env = Env::new("mock-live", &[]);
+
+        // Replace plan.json with a strict config specifying USDG cap "100" as a string
+        let plan_custom = env.tmp.path().join("plan_custom.json");
+        std::fs::write(
+            &plan_custom,
+            r#"{
+                "executor_version": "v2",
+                "min_effective_excess_bps": 3.0,
+                "v2_guard_band": "profit_band",
+                "v2_guard_residual_cap": "on",
+                "v2_guard_residual_gas": "once",
+                "max_amount_in_by_asset": {
+                    "0x5fc5360d0400a0fd4f2af552add042d716f1d168": "100",
+                    "0x0bd7d308f8e1639fab988df18a8011f41eacad73": "10000000000000000000"
+                },
+                "quote_tokens": {
+                    "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 6,
+                    "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 18
+                }
+            }"#,
+        ).unwrap();
+        let i = env.args.iter().position(|a| a == "--plan-config").unwrap();
+        env.args[i + 1] = plan_custom.display().to_string();
+
+        // 1. Order 1: amountIn = 101 > 100 -> refused by plan
+        let mut o_over = pipeline_shaped_order("0x2222222222222222222222222222222222222222");
+        o_over["arb_plan"]["amountIn"] = json!(101);
+
+        // 2. Order 2: tokenQuote = USDT (not in quote_tokens) -> refused by plan
+        let mut o_usdt = pipeline_shaped_order("0x2222222222222222222222222222222222222222");
+        let usdt = "0x38b2d137f8646b2b48981442c5b967d8f4bc9243";
+        let old_quote = o_usdt["arb_plan"]["tokenQuote"].as_str().unwrap().to_string();
+        o_usdt["arb_plan"]["tokenQuote"] = json!(usdt);
+        if o_usdt.get("pair_token0").and_then(|v| v.as_str()) == Some(&old_quote) {
+            o_usdt["pair_token0"] = json!(usdt);
+        } else if o_usdt.get("pair_token1").and_then(|v| v.as_str()) == Some(&old_quote) {
+            o_usdt["pair_token1"] = json!(usdt);
+        }
+
+        // 3. Order 3: amountIn = 100 <= 100, quote token USDG -> PASS & sent
+        let mut o_exact = pipeline_shaped_order("0x2222222222222222222222222222222222222222");
+        o_exact["arb_plan"]["amountIn"] = json!(100);
+
+        let inj = env.write_orders(&[o_over, o_usdt, o_exact]);
+        env.args.push("--test-inject-orders".into());
+        env.args.push(inj);
+
+        let h = env.start();
+        env.wait_sock();
+        let mut c = Client::connect(&env.sock);
+        c.handshake();
+        std::thread::sleep(Duration::from_millis(2000));
+        let sum = env.finish(h);
+
+        assert_eq!(sum["orders_processed"], 3, "{sum}");
+        assert_eq!(sum["orders_sent"], 1, "{sum}");
+        assert_eq!(sum["orders_refused"], 2, "{sum}");
+        assert_eq!(sum["refusal_counts"]["rejected_plan"], 2, "{sum}");
+        let recv = sum["mock_sequencer_received_hex"].as_array().unwrap();
+        assert_eq!(recv.len(), 1, "only order 3 should reach sequencer: {sum}");
+    });
+}
+
+/// M13: refuse and shadow modes must NEVER construct a signer in test-mock builds.
+/// Verifies both UDS ctl hello advertises an empty address and runner submitter has no signer.
+#[test]
+fn test_e2e_refuse_and_shadow_modes_never_construct_signer_killing_mutant_m13() {
+    run_with_watchdog("test_e2e_refuse_and_shadow_modes_never_construct_signer_killing_mutant_m13", Duration::from_secs(25), |_wd| {
+        for mode in ["refuse", "shadow"] {
+            let mut env = Env::new(mode, &[]);
+            let h = env.start();
+            env.wait_sock();
+            let mut c = Client::connect(&env.sock);
+            c.handshake_expecting_address("");
+            let sum = env.finish(h);
+            assert_eq!(sum["submitter_has_signer"], false, "mode {mode} submitter must not hold a signer (M13)");
+        }
+    });
+}
+
+/// M14: engine runner must configure `set_require_explicit_identity(true)`.
+#[test]
+fn test_e2e_engine_submitter_requires_explicit_identity_killing_mutant_m14() {
+    run_with_watchdog("test_e2e_engine_submitter_requires_explicit_identity_killing_mutant_m14", Duration::from_secs(20), |_wd| {
+        let mut env = Env::new("mock-live", &[]);
+        let h = env.start();
+        env.wait_sock();
+        let mut c = Client::connect(&env.sock);
+        c.handshake();
+        let sum = env.finish(h);
+        assert_eq!(
+            sum["submitter_require_explicit_identity"], true,
+            "engine runner must have configured require_explicit_identity(true) (M14)"
+        );
+    });
+}
+
+/// M12: engine runner must configure `set_pre_send_margins(args.min_block_margin, args.min_deadline_margin_s)`.
+#[test]
+fn test_e2e_engine_submitter_enforces_pre_send_margins_killing_mutant_m12() {
+    run_with_watchdog("test_e2e_engine_submitter_enforces_pre_send_margins_killing_mutant_m12", Duration::from_secs(20), |_wd| {
+        let mut env = Env::new("mock-live", &[]);
+        let h = env.start();
+        env.wait_sock();
+        let mut c = Client::connect(&env.sock);
+        c.handshake();
+        let sum = env.finish(h);
+        assert_eq!(
+            sum["submitter_pre_send_margins"], json!([15, 1.5]),
+            "engine runner must have configured pre-send margins (M12)"
+        );
     });
 }

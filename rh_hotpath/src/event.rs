@@ -99,8 +99,8 @@ pub fn deserialize_hex_32<'de, D>(deserializer: D) -> Result<[u8; 32], D::Error>
 where
     D: Deserializer<'de>,
 {
-    let s = <&str>::deserialize(deserializer)?;
-    decode_hex_exact::<32>(s).map_err(serde::de::Error::custom)
+    let s = String::deserialize(deserializer)?;
+    decode_hex_exact::<32>(&s).map_err(serde::de::Error::custom)
 }
 
 pub fn serialize_hex_20<S>(bytes: &[u8; 20], serializer: S) -> Result<S::Ok, S::Error>
@@ -114,8 +114,8 @@ pub fn deserialize_hex_20<'de, D>(deserializer: D) -> Result<[u8; 20], D::Error>
 where
     D: Deserializer<'de>,
 {
-    let s = <&str>::deserialize(deserializer)?;
-    decode_hex_exact::<20>(s).map_err(serde::de::Error::custom)
+    let s = String::deserialize(deserializer)?;
+    decode_hex_exact::<20>(&s).map_err(serde::de::Error::custom)
 }
 
 pub fn serialize_opt_hex_20<S>(opt: &Option<[u8; 20]>, serializer: S) -> Result<S::Ok, S::Error>
@@ -132,9 +132,9 @@ pub fn deserialize_opt_hex_20<'de, D>(deserializer: D) -> Result<Option<[u8; 20]
 where
     D: Deserializer<'de>,
 {
-    let opt = Option::<&str>::deserialize(deserializer)?;
+    let opt = Option::<String>::deserialize(deserializer)?;
     match opt {
-        Some(s) => decode_hex_exact::<20>(s).map(Some).map_err(serde::de::Error::custom),
+        Some(s) => decode_hex_exact::<20>(&s).map(Some).map_err(serde::de::Error::custom),
         None => Ok(None),
     }
 }
@@ -153,9 +153,9 @@ pub fn deserialize_opt_hex_4<'de, D>(deserializer: D) -> Result<Option<[u8; 4]>,
 where
     D: Deserializer<'de>,
 {
-    let opt = Option::<&str>::deserialize(deserializer)?;
+    let opt = Option::<String>::deserialize(deserializer)?;
     match opt {
-        Some(s) => decode_hex_exact::<4>(s).map(Some).map_err(serde::de::Error::custom),
+        Some(s) => decode_hex_exact::<4>(&s).map(Some).map_err(serde::de::Error::custom),
         None => Ok(None),
     }
 }
@@ -174,9 +174,9 @@ pub fn deserialize_opt_hex_32<'de, D>(deserializer: D) -> Result<Option<[u8; 32]
 where
     D: Deserializer<'de>,
 {
-    let opt = Option::<&str>::deserialize(deserializer)?;
+    let opt = Option::<String>::deserialize(deserializer)?;
     match opt {
-        Some(s) => decode_hex_exact::<32>(s).map(Some).map_err(serde::de::Error::custom),
+        Some(s) => decode_hex_exact::<32>(&s).map(Some).map_err(serde::de::Error::custom),
         None => Ok(None),
     }
 }
@@ -197,10 +197,10 @@ pub fn deserialize_vec_hex_32<'de, D>(deserializer: D) -> Result<Vec<[u8; 32]>, 
 where
     D: Deserializer<'de>,
 {
-    let strings = Vec::<&str>::deserialize(deserializer)?;
+    let strings = Vec::<String>::deserialize(deserializer)?;
     let mut out = Vec::with_capacity(strings.len());
     for s in strings {
-        out.push(decode_hex_exact::<32>(s).map_err(serde::de::Error::custom)?);
+        out.push(decode_hex_exact::<32>(&s).map_err(serde::de::Error::custom)?);
     }
     Ok(out)
 }
@@ -244,8 +244,8 @@ pub fn deserialize_hex_bytes<'de, D>(deserializer: D) -> Result<Vec<u8>, D::Erro
 where
     D: Deserializer<'de>,
 {
-    let s = <&str>::deserialize(deserializer)?;
-    decode_hex_bytes(s).map_err(serde::de::Error::custom)
+    let s = String::deserialize(deserializer)?;
+    decode_hex_bytes(&s).map_err(serde::de::Error::custom)
 }
 
 

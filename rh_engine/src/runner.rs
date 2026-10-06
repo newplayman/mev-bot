@@ -26,7 +26,7 @@ use crate::worker_pool::RpcWorkerPool;
 
 use clap::Args;
 use hdrhistogram::Histogram;
-use rh_ctl::clock::{MockBlockClock, SystemClock};
+use rh_ctl::clock::{BlockClock, SystemClock};
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
 use rh_ctl::gate::{Gate, GateConfig};
@@ -66,7 +66,7 @@ use std::fs::File;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender as StdSender};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -300,6 +300,30 @@ fn derive_test_key_bytes() -> [u8; 32] {
     hasher.finalize().into()
 }
 
+struct EngineBlockClock {
+    local_head: AtomicU64,
+}
+
+impl EngineBlockClock {
+    fn new(initial_head: u64) -> Self {
+        Self {
+            local_head: AtomicU64::new(initial_head),
+        }
+    }
+
+    fn set_head(&self, head: u64) {
+        self.local_head.fetch_max(head, Ordering::SeqCst);
+    }
+}
+
+impl BlockClock for EngineBlockClock {
+    fn head_block(&self) -> u64 {
+        self.local_head
+            .load(Ordering::SeqCst)
+            .max(rh_hotpath::node::latest_node_head())
+    }
+}
+
 #[cfg(feature = "test-mock")]
 fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<ExecutorSigner, String> {
     let key_bytes = derive_test_key_bytes();
@@ -393,15 +417,15 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     // N3 / N4: the plan config is mandatory and strictly validated BEFORE anything is opened. A missing file, an
     // unknown / unimplemented key, a missing executor_version / band / residual or a missing cap refuses to start.
-    let plan_cfg_json: serde_json::Value = {
+    let (plan_cfg, plan_cfg_json): (Arc<rh_plan::LivePlanConfig>, serde_json::Value) = {
         let p = args.plan_config.as_ref().ok_or_else(|| {
             anyhow::anyhow!("N4 startup error: --plan-config is required (no implicit defaults: executor_version / guard band / residual / caps must be explicit)")
         })?;
         let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p)?)
             .map_err(|e| anyhow::anyhow!("plan config {:?}: {}", p, e))?;
-        rh_plan::LivePlanConfig::from_json_strict(&v)
+        let typed = rh_plan::LivePlanConfig::from_json_strict(&v)
             .map_err(|e| anyhow::anyhow!("N3/N4 plan config {:?} rejected: {}", p, e))?;
-        v
+        (Arc::new(typed), v)
     };
     // D9: a missing --pool-whitelist refuses to start (Python: an empty whitelist is fail-closed).
     if args.pool_whitelist.is_none() {
@@ -521,7 +545,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let head_str = head_res.ok_or_else(|| anyhow::anyhow!("eth_blockNumber returned empty"))?;
     let clean_head = head_str.strip_prefix("0x").unwrap_or(&head_str);
     let initial_head = u64::from_str_radix(clean_head, 16)?;
-    let block_clock = Arc::new(MockBlockClock::new(initial_head));
+    // The node ingest thread refreshes this atomic over its websocket; every BlockClock read sees that latest sample.
+    rh_hotpath::node::reset_latest_node_head(initial_head);
+    let block_clock = Arc::new(EngineBlockClock::new(initial_head));
 
     // 9. Gate setup
     let (gate_mode_str, submit_mode, armed, cli_confirmed) = match mode {
@@ -567,6 +593,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     } else {
         None
     };
+
+
     #[cfg(not(feature = "test-mock"))]
     let signer: Option<Arc<ExecutorSigner>> = None;
     let signer_address: String = match (&signer, &args.signer_expected_address) {
@@ -632,6 +660,11 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     // N5: Python `_PreChargeGuard` re-check right before the charge, same thresholds as the adapter's window check.
     submitter.set_pre_send_margins(args.min_block_margin, args.min_deadline_margin_s);
     submitter.set_require_explicit_identity(true);
+
+
+
+
+    submitter.set_plan_config(plan_cfg.clone());
 
     // 13b. Gas price cache: filled synchronously here (cold path), then refreshed on an aux thread.
     let gas_cache = Arc::new(GasPriceCache::default());
@@ -797,6 +830,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         submitter,
         whitelist,
         adapter_cfg,
+        plan_cfg.clone(),
         plan_cfg_json,
         diag_writer.clone(),
         gas_cache.clone(),
@@ -998,12 +1032,34 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             .unwrap_or_default();
         v["mock_sequencer_received_hex"] = json!(recv);
         v["sent_records"] = json!(order_path.sent_records);
+        v["submitter_has_signer"] = json!(order_path.submitter.has_signer());
+        v["submitter_pre_send_margins"] = json!(order_path.submitter.pre_send_margins());
+        v["submitter_require_explicit_identity"] = json!(order_path.submitter.require_explicit_identity());
         v
     };
+
 
     let mut metrics_file = File::create(&metrics_path)?;
     serde_json::to_writer_pretty(&mut metrics_file, &summary)?;
     metrics_file.write_all(b"\n")?;
 
     Ok(summary)
+}
+
+#[cfg(test)]
+mod ingested_head_tests {
+    use super::*;
+
+    #[test]
+    fn pre_send_clock_reads_head_advanced_by_node_ingest_after_order_build() {
+        rh_hotpath::node::reset_latest_node_head(100);
+        let clock = EngineBlockClock::new(100);
+        assert_eq!(clock.head_block(), 100, "head when the order is built");
+
+        rh_hotpath::node::report_latest_node_head(126);
+        assert_eq!(clock.head_block(), 126, "N5 must read the later ingested head");
+
+        rh_hotpath::node::report_latest_node_head(124);
+        assert_eq!(clock.head_block(), 126, "observed head must be monotonic");
+    }
 }

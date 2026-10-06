@@ -7,9 +7,25 @@ use crate::event::{
 use crate::ws::{WebSocket, WsError, WsMessage};
 use crossbeam_channel::Sender;
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+static LATEST_NODE_HEAD: AtomicU64 = AtomicU64::new(0);
+
+/// Resets the process-local head before an engine run starts ingesting its configured node.
+pub fn reset_latest_node_head(head: u64) {
+    LATEST_NODE_HEAD.store(head, Ordering::SeqCst);
+}
+
+/// Returns the latest head published by the node ingest thread.
+pub fn latest_node_head() -> u64 {
+    LATEST_NODE_HEAD.load(Ordering::SeqCst)
+}
+
+pub fn report_latest_node_head(head: u64) {
+    LATEST_NODE_HEAD.fetch_max(head, Ordering::SeqCst);
+}
 
 #[derive(Serialize)]
 pub struct LogsFilter<'a> {
@@ -334,9 +350,11 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                     method: "eth_blockNumber",
                     params: [],
                 };
+                let mut head_poll_in_flight = false;
                 if let Ok(json) = serde_json::to_string(&bn_req) {
-                    let _ = ws.write_text(&json);
+                    head_poll_in_flight = ws.write_text(&json).is_ok();
                 }
+                let mut next_head_poll = Instant::now() + Duration::from_millis(250);
 
                 // Send eth_subscribe (id: 2)
                 let sub_req = build_subscribe_request(&config.addresses, config.full_logs);
@@ -354,6 +372,19 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                             if e.kind() == std::io::ErrorKind::WouldBlock
                                 || e.kind() == std::io::ErrorKind::TimedOut =>
                         {
+                            let now = Instant::now();
+                            if head_poll_in_flight && now >= next_head_poll + Duration::from_secs(1) {
+                                head_poll_in_flight = false;
+                            }
+                            if !head_poll_in_flight && now >= next_head_poll {
+                                if let Ok(json) = serde_json::to_string(&bn_req) {
+                                    if ws.write_text(&json).is_err() {
+                                        break;
+                                    }
+                                    head_poll_in_flight = true;
+                                    next_head_poll = now + Duration::from_millis(250);
+                                }
+                            }
                             continue;
                         }
                         Err(e) => {
@@ -382,6 +413,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                             match parsed {
                                 Ok(NodeParsedFrame::Log(mut log_event)) => {
                                     log_event.parsed_ns = t_parsed;
+                                    report_latest_node_head(log_event.block);
                                     config.counters.node_logs.fetch_add(1, Ordering::Relaxed);
                                     if config.tx.try_send(HotpathEvent::NodeLog(log_event)).is_err() {
                                         config.counters.dropped.fetch_add(1, Ordering::Relaxed);
@@ -389,12 +421,16 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                 }
                                 Ok(NodeParsedFrame::FullLog(mut full_log)) => {
                                     full_log.parsed_ns = t_parsed;
+                                    report_latest_node_head(full_log.block);
                                     config.counters.node_logs.fetch_add(1, Ordering::Relaxed);
                                     if config.tx.try_send(HotpathEvent::NodeFullLog(full_log)).is_err() {
                                         config.counters.dropped.fetch_add(1, Ordering::Relaxed);
                                     }
                                 }
                                 Ok(NodeParsedFrame::Head(block)) => {
+                                    report_latest_node_head(block);
+                                    head_poll_in_flight = false;
+                                    next_head_poll = Instant::now() + Duration::from_millis(250);
                                     let prev = config.counters.node_start_block.load(Ordering::Relaxed);
                                     if prev == 0 {
                                         config.counters.node_start_block.store(block, Ordering::Relaxed);

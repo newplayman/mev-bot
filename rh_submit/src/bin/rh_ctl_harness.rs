@@ -511,15 +511,10 @@ fn load_synthetic_orders(file_path: &Path) -> Result<Vec<SyntheticOrder>, String
         let inputs_val = record.get("inputs").unwrap_or(&record);
         // test-mock only: golden synthetic orders predate the N1 tax gate. Non-test builds never relax it.
         #[cfg(feature = "test-mock")]
-        let inputs_relaxed = {
-            let mut v = inputs_val.clone();
-            if v.get("config").and_then(|c| c.get("require_base_tax_clear")).is_none() {
-                v["config"]["require_base_tax_clear"] = serde_json::json!(false);
-            }
-            v
-        };
-        #[cfg(feature = "test-mock")]
-        let inputs_val = &inputs_relaxed;
+        #[allow(unused_mut)]
+        let mut input = SubmitInput::from_json_golden(inputs_val)
+            .map_err(|e| format!("parse SubmitInput on line {}: {}", line_no + 1, e))?;
+        #[cfg(not(feature = "test-mock"))]
         #[allow(unused_mut)]
         let mut input = SubmitInput::from_json(inputs_val)
             .map_err(|e| format!("parse SubmitInput on line {}: {}", line_no + 1, e))?;
