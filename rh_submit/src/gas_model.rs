@@ -95,6 +95,11 @@ pub fn validate_gas_price_stale_ok(stale_ok_s: f64, max_fee_multiplier: f64) -> 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum SpendCapMode {
     /// Default mode: cumulative spend strictly charges worst-case signed cost without refund.
+    ///
+    /// NOT USED IN PRODUCTION: the Rust Gate always settles through
+    /// `rh_ctl::gas_settle::settle_order_gas` (refund = worst - actual), i.e. the behaviour of
+    /// `On`. `Off` exists only for Python-parity unit vectors; see
+    /// `tests/test_gas_differential.rs` for the permanent `On` vs `settle_order_gas` check.
     #[default]
     Off,
     /// Actual mode: refunds (worst - actual) fee upon receipt settlement.
