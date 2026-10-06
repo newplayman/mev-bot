@@ -105,6 +105,13 @@ fn test_latency_p50_p99_measurement_against_mock() {
         let current_nonce = input.nonce + i as u64;
         test_env.align_with_input(&input);
         test_env.gate.set_local_nonce_for_test(current_nonce);
+        test_env.gate.set_nonce_snapshot(std::sync::Arc::new(
+            rh_ctl::nonce::AtomicNonceSnapshot::new(
+                current_nonce,
+                0,
+                test_env.clock.monotonic_now_ns(),
+            ),
+        ));
 
         let order_id = format!("ord_bench_{:04}", i);
         let check_order = CheckOrder {

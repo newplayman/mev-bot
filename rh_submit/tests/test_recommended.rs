@@ -337,6 +337,9 @@ fn test_recommended_gate_refuses_empty_or_zero_executor() {
             initial_nonce: 0,
             executor: bad_exec.to_string(),
             require_nonce_snapshot: false,
+            nonce_ahead_grace_ns: 0,
+            poller_stale_bound_ns: 0,
+            poller_continuous_stale_halt_ns: 0,
         };
 
         let gate = Gate::new(
@@ -436,6 +439,9 @@ fn test_m2_executor_rejects_whitespace_padded_addresses() {
             initial_nonce: 0,
             executor: padded_exec.to_string(),
             require_nonce_snapshot: false,
+            nonce_ahead_grace_ns: 0,
+            poller_stale_bound_ns: 0,
+            poller_continuous_stale_halt_ns: 0,
         };
 
         let gate = Gate::new(

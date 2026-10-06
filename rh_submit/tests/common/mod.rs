@@ -210,6 +210,11 @@ impl TestEnv {
         self.block_clock.set_head_block(input.l2_head_block);
         self.gate.set_last_seen_head_for_test(0);
         self.gate.set_local_nonce_for_test(input.nonce);
+        self.gate.set_nonce_snapshot(Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+            input.nonce,
+            0,
+            self.clock.monotonic_now_ns(),
+        )));
     }
 
     pub fn new_unleased(initial_nonce: u64) -> Self {
