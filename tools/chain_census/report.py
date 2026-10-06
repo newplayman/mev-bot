@@ -918,10 +918,24 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
         pos_g = [r for r in rc if r.get("gross_usd") is not None and r["gross_usd"] > 0]
         pos_n = [r for r in rc if r.get("net_usd") is not None and r["net_usd"] > 0]
         known = [r for r in pos_g if r.get("still_positive_next_block") is not None]
-        cats[c] = {"quoted": len(rc), "eligible_unique": st.get("unique_eligible"), "coverage": st.get("coverage"),
+        sc = Counter(r.get("status") for r in rows if r.get("category") == c)
+        cats[c] = {"status_counts": dict(sc), "quoted": len(rc), "eligible_unique": st.get("unique_eligible"), "coverage": st.get("coverage"),
                    "positive_gross": len(pos_g), "positive_net": len(pos_n), "clusters": _val_stats(_onchain_clusters(rc)),
                    "next_block_known": len(known),
                    "next_block_still_positive_share": (sum(1 for r in known if r["still_positive_next_block"]) / len(known)) if known else None}
+    hr = Counter()
+    hr_pairs = set()
+    for r in rows:
+        if r.get("status") == "HOOK_REVERT" and isinstance(r.get("revert"), dict):
+            rv = r["revert"]
+            hr[(rv.get("hook_address"), rv.get("hook_selector"), rv.get("inner_reason_selector"))] += 1
+            hr_pairs.add((r["pool_cheap"], r["pool_expensive"]))
+    hooked_ok = {(r["pool_cheap"], r["pool_expensive"]) for r in quoted if r.get("category") == "HOOKED"}
+    hook_sec = {"label": "HOOK_REVERT = hook 拒绝我方调用者（可能为白名单/限制交易者），对我方不可达",
+                "hook_revert_rows": sum(hr.values()), "hook_revert_pairs": len(hr_pairs),
+                "hooked_pairs_quoted_ok": len(hooked_ok),
+                "top20": [{"hook_address": k[0], "hook_selector": k[1], "inner_reason_selector": k[2], "rows": v}
+                          for k, v in hr.most_common(20)]}
     non_ctl = [r for r in quoted if r.get("category") != CONTROL_NAME]
     pos_all = [r for r in non_ctl if r.get("gross_usd") is not None and r["gross_usd"] > 0]
     known_all = [r for r in pos_all if r.get("still_positive_next_block") is not None]
@@ -949,7 +963,7 @@ def onchain_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str,
                                  "clusters": _val_stats(_onchain_clusters(non_ctl)),
                                  "next_block_known": len(known_all),
                                  "next_block_still_positive_share": (sum(1 for r in known_all if r["still_positive_next_block"]) / len(known_all)) if known_all else None},
-           "control_consistency": cons, "stats": stats,
+           "control_consistency": cons, "hook_revert": hook_sec, "stats": stats,
            "caveat": "全部为理论值（eth_call 精确往返，hook 在 eth_call 内真实执行；hook 额外 gas 未建模时净利偏高）；"
                      "块末仍开=下一块重报同 size 的近似；仅采集窗口内，不外推。"}
     prefix = "[降级: ONCHAIN_QUOTER_DISAGREES] " if flags else ""
@@ -1237,6 +1251,11 @@ def render_md(r: Dict[str, Any]) -> str:
             L.append(f"- {k}: 被报价 {v['quoted']}，合格(去重) {v['eligible_unique']}，覆盖率 {_f(v['coverage'])}；毛利>0 {v['positive_gross']}，净利>0 {v['positive_net']}；"
                      f"簇 {cv['clusters']} 个，合计 {cv['value_sum_usd']:.6g} / p50 {_f(cv['p50_usd'])} / p90 {_f(cv['p90_usd'])} USD（理论值）；"
                      f"下一块仍为正占比 {_f(v['next_block_still_positive_share'])}（已知 {v['next_block_known']}）")
+        hk = oq["hook_revert"]
+        L.append(f"- HOOKED 按状态: {oq['by_category'].get('HOOKED', {}).get('status_counts')}；成功报价的 hooked 对 {hk['hooked_pairs_quoted_ok']}，"
+                 f"HOOK_REVERT 行 {hk['hook_revert_rows']}（对 {hk['hook_revert_pairs']}）。{hk['label']}")
+        for t in hk["top20"]:
+            L.append(f"  - hook {t['hook_address']} {t['hook_selector']} 内部原因 {t['inner_reason_selector']}: {t['rows']}")
         cc = oq["control_consistency"]
         L.append(f"- 对照一致性: n={cc['n_compared']}{' DEGENERATE' if cc['degenerate'] else ''}，符号一致率 {_f(cc['sign_agreement'])}（阈值 {cc['threshold']}），"
                  f"相对差 p50 {_f(cc['rel_diff_p50'])} p90 {_f(cc['rel_diff_p90'])}；标记 {oq['flags']}")

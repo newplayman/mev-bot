@@ -87,7 +87,7 @@ class FakeRpc:
                 assert tin in (USDG, WETH)
                 return {"result": "0x" + w(amt * 2 * 10 ** 12) + w(1)}
             if pool == EXP:
-                assert tin == X
+                assert tin in (X, "0xf0568863195770965a6d8abb0aa87f4314b80320")
                 a = amt // (2 * 10 ** 12)
                 out = 12 * a // 10 - a * a // self.c
                 if out <= 0:
@@ -280,7 +280,7 @@ def test_quote_weth_quote_token_amounts():
             return super().call(method, params)
     q, *_ = mk_quoter(R2(), sizes=(30,), meta=meta)
     status, row = run_quote(q)
-    assert status == "ERROR" and row["error"] == "ALL_SIZES_FAILED"
+    assert status == "REVERT_EMPTY" and row["error"] == "ALL_SIZES_FAILED"
     assert len(seen) == 1 and abs(seen[0] - 15_000_000_000_000_000) <= 15_000_000_000_000_000 * 1e-11   # 30 USD / ~2000 in 18 dec
 
 
@@ -943,3 +943,152 @@ def test_d_run_starts_workers_and_quotes(tmp_path):
               max_loops=300)
     assert d["by_category"]["HOOKED"]["quoted_pairs"] == 2 and d["by_category"]["HOOKED"]["quoted"] == 2
     assert d["by_category"]["HOOKED"]["by_status"]["PENDING_AT_SHUTDOWN"] == 0
+
+
+# ---------------------------------------------------------------- fix2: strict ABI, V4 pool word, hook reverts
+HOOK = "0x4445520306c9c70952bdfec28f3989f53d9f80c4"
+# hand-built PoolManager WrappedError(target=HOOK, selector=0x575e24b4 (beforeSwap), reason=0x3b99b53d, details=0x)
+WRAPPED = ("0x90bfb865" + aw(HOOK) + "575e24b4" + "00" * 28 + w(0x80) + w(0xc0)
+           + w(4) + "3b99b53d" + "00" * 28 + w(0))
+
+
+def json_err(data):
+    return "RPC error response: " + json.dumps({"code": 3, "message": "execution reverted", "data": data})
+
+
+def strict_decode(data_hex):
+    """Strict ABI check of quoteLeg(address,bytes,address,uint256) calldata (what Solidity's decoder enforces)."""
+    assert data_hex.startswith("0x" + kecc("quoteLeg(address,bytes,address,uint256)"))
+    body = bytes.fromhex(data_hex[10:])
+    assert len(body) % 32 == 0
+    words = [body[i:i + 32] for i in range(0, len(body), 32)]
+    for i in (0, 2):                                           # the two address words
+        if any(words[i][:12]):
+            raise RuntimeError("execution reverted")           # ABI decoder revert: empty data, no inner call
+    off = int.from_bytes(words[1], "big")
+    ln = int.from_bytes(body[off:off + 32], "big")
+    assert off == 0x80 and ln % 32 == 0 or ln in (0, 32, 160)
+    return "0x" + body[0:32][12:].hex(), "0x" + words[2][12:].hex(), int.from_bytes(words[3], "big"), ln
+
+
+def test_encode_quote_leg_rejects_non_address_words():
+    with pytest.raises(ValueError, match="NOT_AN_ADDRESS"):
+        O.encode_quote_leg(REAL_ID, b"", USDG, 1)               # 32-byte V4 pool id in an address word
+    with pytest.raises(ValueError, match="NOT_AN_ADDRESS"):
+        O.encode_quote_leg(USDG, b"", REAL_ID, 1)
+    ok = O.encode_quote_leg(USDG, b"", USDG, 1)
+    assert strict_decode(ok)[0] == USDG
+
+
+class V4Rpc(FakeRpc):
+    """Strict ABI decoding like the EVM; V4 legs (poolKey length 160) behave per `v4_mode`."""
+
+    def __init__(self, v4_mode="hook_revert", **kw):
+        super().__init__(**kw)
+        self.v4_mode = v4_mode
+
+    def call(self, method, params):
+        if method == "eth_call" and params[0]["to"] == O.STATE_OVERRIDE_ADDR:
+            self.log.append((method, params))
+            pool, tin, amt, ln = strict_decode(params[0]["data"])     # raises like the decoder on a bad word
+            if ln == 160:                                             # V4 branch ignores `pool`
+                assert pool == O.ZERO_ADDR
+                if self.v4_mode == "hook_revert":
+                    raise RuntimeError(json_err(WRAPPED))
+                if self.v4_mode == "empty":
+                    raise RuntimeError(json_err("0x"))
+                if self.v4_mode == "other":
+                    raise RuntimeError(json_err("0x08c379a0" + w(32) + w(3) + "6e6f".ljust(64, "0")))
+                return {"result": "0x" + w(amt * 2) + w(3)}
+            if self.v4_mode != "ok":                                  # plain pools: simple fixed multipliers
+                return {"result": "0x" + w(amt * (3 if pool == EXP else 2)) + w(1)}
+            return super().call(method, params)
+        return super().call(method, params)
+
+
+def v4_meta():
+    return {REAL_ID: REAL_V4, EXP: dict(META[EXP], token0=WETH, token1=REAL_V4["token1"])}
+
+
+def test_v4_leg_passes_zero_address_pool_word_and_bubbles_hook_revert():
+    rpc = V4Rpc("hook_revert", head=1000)
+    q, *_ = mk_quoter(rpc, sizes=(30,), meta=v4_meta())
+    status, row = run_quote(q, s={"pool_cheap": REAL_ID, "pool_expensive": EXP, "gate_outcome": "signals_skipped_hooked"})
+    assert status == "HOOK_REVERT" and row["error"] == "ALL_SIZES_FAILED"
+    assert row["revert"] == {"status": "HOOK_REVERT", "hook_address": HOOK, "hook_selector": "0x575e24b4",
+                             "hook_function": "beforeSwap", "inner_reason_selector": "0x3b99b53d", "inner_reason_len": 4}
+    assert len(rpc.quoter_calls()) == 1                          # leg 1 reverted -> no leg 2
+
+
+def test_v4_leg_success_with_strict_decoder():
+    rpc = V4Rpc("ok", head=1000)
+    q, *_ = mk_quoter(rpc, sizes=(30,), meta=v4_meta())
+    ctx, why = q.prepare("HOOKED", 1000, {"pool_cheap": REAL_ID, "pool_expensive": EXP})
+    r = q._roundtrip(ctx, 15_000_000_000_000_000, hex(1000))
+    assert r["leg1_out"] == 30_000_000_000_000_000           # V4 leg decoded and returned by the strict mock
+    first = rpc.quoter_calls()[0][0]["data"]
+    assert strict_decode(first)[0] == O.ZERO_ADDR               # V4 leg: pool word is the zero address
+
+
+def test_revert_classification_exact_bytes():
+    c = O.classify_revert(bytes.fromhex(WRAPPED[2:]))
+    assert (c["status"], c["hook_address"], c["hook_selector"], c["inner_reason_selector"]) == \
+        ("HOOK_REVERT", HOOK, "0x575e24b4", "0x3b99b53d")
+    assert O.classify_revert(b"") == {"status": "REVERT_EMPTY"}
+    assert O.classify_revert(bytes.fromhex("08c379a0" + "00" * 32)) == {"status": "REVERT_08c379a0"}
+    assert O.classify_revert(b"\x01\x02") == {"status": "REVERT_SHORT"}
+    assert O.classify_revert(bytes.fromhex("90bfb865" + "00" * 10))["status"] == "REVERT_90bfb865"     # truncated wrapper
+    assert O.revert_data_from_error(json_err(WRAPPED)) == bytes.fromhex(WRAPPED[2:])
+    assert O.revert_data_from_error(json_err("0x")) == b""
+    assert O.revert_data_from_error("RuntimeError: execution reverted") == b""
+    assert O.revert_data_from_error("Failed RPC eth_call after 5 attempts: timed out") is None
+
+
+@pytest.mark.parametrize("mode,status", [("empty", "REVERT_EMPTY"), ("other", "REVERT_08c379a0")])
+def test_other_reverts_get_their_own_status(mode, status):
+    q, *_ = mk_quoter(V4Rpc(mode, head=1000), sizes=(30,), meta=v4_meta())
+    st, row = run_quote(q, s={"pool_cheap": REAL_ID, "pool_expensive": EXP})
+    assert st == status
+
+
+def test_transport_error_stays_plain_error():
+    class Down(FakeRpc):
+        def call(self, method, params):
+            if method == "eth_call" and params[0]["to"] == O.STATE_OVERRIDE_ADDR:
+                raise RuntimeError("Failed RPC eth_call after 5 attempts: timed out")
+            return super().call(method, params)
+    q, *_ = mk_quoter(Down(), sizes=(30,))
+    assert run_quote(q)[0] == "ERROR"
+
+
+def test_hook_revert_stats_top20_and_pairs(tmp_path):
+    rpc = V4Rpc("hook_revert", head=1000)
+    meta = {**v4_meta(), P(1): {"pool": P(1), "token0": WETH, "token1": REAL_V4["token1"], "is_v3": True}}
+    sch, st, _ = mk_sched(rpc, meta=meta, writer=ListWriter())
+    sch.enqueue_record({"block": 1000, "signals": [sig(c=REAL_ID), sig(c=P(1))]}, "RUN")
+    while sch.work_one():
+        pass
+    pc, *_ = mk_pacer(tmp_path, None)
+    d = st.to_dict(sch.q.client, pc, None, 1.0)
+    h = d["by_category"]["HOOKED"]
+    assert h["by_status"]["HOOK_REVERT"] == 1 and h["by_status"]["QUOTED"] == 1
+    assert h["hook_revert_pairs"] == 1 and h["hooked_pairs_quoted_ok"] == 1
+    assert d["hook_revert_top20"] == [{"hook_address": HOOK, "hook_selector": "0x575e24b4",
+                                       "inner_reason_selector": "0x3b99b53d", "signals": 1}]
+    assert d["totals_by_status"]["HOOK_REVERT"] == 1 and "不可达" in d["hook_revert_label"]
+
+
+def test_report_hook_revert_breakdown_and_label():
+    rv = {"status": "HOOK_REVERT", "hook_address": HOOK, "hook_selector": "0x575e24b4", "inner_reason_selector": "0x3b99b53d"}
+    rows = [dict(qrow("HOOKED", 1, "0xa", "0xb", None, None, status="HOOK_REVERT"), revert=rv),
+            dict(qrow("HOOKED", 2, "0xa", "0xb", None, None, status="HOOK_REVERT"), revert=rv),
+            dict(qrow("HOOKED", 2, "0xc", "0xd", None, None, status="HOOK_REVERT"),
+                 revert=dict(rv, inner_reason_selector="0xdeadbeef")),
+            qrow("HOOKED", 3, "0xe", "0xf", 1.0, 1.0),
+            qrow("HOOKED", 3, "0xe", "0xf", 2.0, 2.0)]
+    sec = R.onchain_quotes_section(rows, None)
+    hk = sec["hook_revert"]
+    assert (hk["hook_revert_rows"], hk["hook_revert_pairs"], hk["hooked_pairs_quoted_ok"]) == (3, 2, 1)
+    assert hk["top20"][0] == {"hook_address": HOOK, "hook_selector": "0x575e24b4", "inner_reason_selector": "0x3b99b53d", "rows": 2}
+    assert sec["by_category"]["HOOKED"]["status_counts"] == {"HOOK_REVERT": 3, "QUOTED": 2}
+    assert "对我方不可达" in hk["label"]

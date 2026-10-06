@@ -136,7 +136,51 @@ def _word(v: int) -> str:
 
 
 def _addr_word(a: str) -> str:
-    return a.lower().replace("0x", "").zfill(64)
+    """ABI `address` word: 12 zero bytes + 20 address bytes.  Anything longer (e.g. a 32-byte V4 pool id) would make
+    Solidity's decoder revert with empty data before any inner call, so it is rejected here."""
+    h = a.lower().replace("0x", "")
+    if len(h) > 40:
+        raise ValueError(f"NOT_AN_ADDRESS:{a}")
+    return h.zfill(64)
+
+
+def revert_data_from_error(msg: str) -> Optional[bytes]:
+    """Revert payload out of an RPC error string (HttpRpcClient embeds the JSON error object): the "data" hex.
+    A bare 'execution reverted' without data -> b"" ; anything else (transport error) -> None."""
+    import re
+    m = re.search(r'"data"\s*:\s*"(0x[0-9a-fA-F]*)"', msg)
+    if m:
+        return bytes.fromhex(m.group(1)[2:] if len(m.group(1)) % 2 == 0 else "0" + m.group(1)[2:])
+    if "revert" in msg.lower():
+        return b""
+    return None
+
+
+SEL_WRAPPED_ERROR = "90bfb865"              # PoolManager WrappedError(address target, bytes4 selector, bytes reason, bytes details)
+HOOK_SELECTOR_NAMES = {"575e24b4": "beforeSwap"}     # keccak("beforeSwap(address,(address,address,uint24,int24,address),(bool,int256,uint160),bytes)")
+
+
+def classify_revert(data: bytes) -> Dict[str, Any]:
+    """HOOK_REVERT (WrappedError: a hook rejected the call) / REVERT_EMPTY / REVERT_<selector>."""
+    if len(data) == 0:
+        return {"status": "REVERT_EMPTY"}
+    if len(data) < 4:
+        return {"status": "REVERT_SHORT"}
+    sel = data[:4].hex()
+    if sel == SEL_WRAPPED_ERROR and len(data) >= 4 + 128:
+        body = data[4:]
+        try:
+            target = "0x" + body[12:32].hex()
+            hook_sel = body[32:36].hex()
+            off = int.from_bytes(body[64:96], "big")
+            ln = int.from_bytes(body[off:off + 32], "big")
+            inner = body[off + 32:off + 32 + min(ln, 4)].hex()
+            return {"status": "HOOK_REVERT", "hook_address": target, "hook_selector": "0x" + hook_sel,
+                    "hook_function": HOOK_SELECTOR_NAMES.get(hook_sel), "inner_reason_selector": ("0x" + inner) if inner else None,
+                    "inner_reason_len": ln}
+        except Exception:
+            pass
+    return {"status": "REVERT_" + sel}
 
 
 def encode_pool_key(meta: Dict[str, Any], v2_fee_bps_default: int) -> Tuple[bytes, Dict[str, Any]]:
@@ -172,6 +216,12 @@ def keccak_hex(data: bytes) -> str:
     k = keccak.new(digest_bits=256)
     k.update(data)
     return "0x" + k.hexdigest()
+
+
+def _pool_arg(pool: str, info: Dict[str, Any]) -> str:
+    """quoteLeg ignores `pool` on the V4 branch (it decodes the PoolKey) and the ABI `address` word cannot hold a
+    32-byte pool id, so V4 legs pass the zero address."""
+    return ZERO_ADDR if info.get("venue") == "v4" else pool
 
 
 def encode_quote_leg(pool: str, pool_key: bytes, token_in: str, amount_in: int) -> str:
@@ -498,15 +548,18 @@ class Quoter:
                              "error": None}
         try:
             ctx["calls"] = ctx.get("calls", 0) + 1
-            o1, m1 = self._leg(ctx["cheap"], ctx["key_cheap"], ctx["quote"], amount_in, block_param)
+            o1, m1 = self._leg(_pool_arg(ctx["cheap"], ctx["info_c"]), ctx["key_cheap"], ctx["quote"], amount_in, block_param)
             r["leg1_out"] = o1
             ctx["calls"] += 1
-            o2, m2 = self._leg(ctx["expensive"], ctx["key_exp"], ctx["base"], o1, block_param)
+            o2, m2 = self._leg(_pool_arg(ctx["expensive"], ctx["info_e"]), ctx["key_exp"], ctx["base"], o1, block_param)
             r["leg2_out"] = o2
             r["profit_raw"] = o2 - amount_in
             r["models"] = [m1, m2]
         except Exception as e:  # revert / transport error: this size has no quote
             r["error"] = str(e)[:200]
+            data = revert_data_from_error(str(e))
+            if data is not None:
+                r["revert"] = classify_revert(data)
         return r
 
     # --- one signal
@@ -598,6 +651,12 @@ class Quoter:
                "still_positive_next_block": None, "engine_compare": engine,
                "error": None if good else "ALL_SIZES_FAILED", "scope": "THEORETICAL"}
         if not good:
+            rv = [x["revert"] for x in sizes if x.get("revert")]
+            if rv:
+                top = Counter(json.dumps(x, sort_keys=True) for x in rv).most_common(1)[0][0]
+                row["revert"] = json.loads(top)
+                row["revert_sizes"] = len(rv)
+                return row["revert"]["status"], row
             return ST_ERROR, row
         if best["profit_usd"] > 0:
             with self._lock:
@@ -644,6 +703,7 @@ class Quoter:
 
 
 # ----------------------------------------------------------------------------- driver
+HOOK_REVERT_LABEL = "HOOK_REVERT = hook 拒绝我方调用者（可能为白名单/限制交易者），对我方不可达"
 ST_SUPERSEDED, ST_THROTTLED, ST_PENDING_END = "SUPERSEDED", "THROTTLED_PAIR", "PENDING_AT_SHUTDOWN"
 ALL_STATUSES = ALL_STATUSES + (ST_SUPERSEDED, ST_THROTTLED, ST_PENDING_END)
 
@@ -657,6 +717,8 @@ class Stats:
         self.status: Dict[str, Counter] = {c: Counter() for c in CATEGORIES}
         self.pairs: Dict[str, set] = {c: set() for c in CATEGORIES}
         self.quoted_pairs: Dict[str, set] = {c: set() for c in CATEGORIES}
+        self.hook_reasons: Counter = Counter()          # (hook_address, hook_selector, inner_reason_selector) -> signals
+        self.hook_revert_pairs: set = set()
         self.quoter_calls: Counter = Counter()          # eth_call count of quoter legs, per category (quoted signals)
         self.skip_other: Counter = Counter()
         self.signals_seen = 0
@@ -675,13 +737,20 @@ class Stats:
                            "eligible_unique_pairs": up, "quoted_pairs": qp,
                            "coverage_pairs": (qp / up) if up > 0 else None,
                            "calls_per_quoted_pair": (self.quoter_calls[c] / qp) if qp > 0 else None,
-                           "by_status": {s: self.status[c][s] for s in ALL_STATUSES}}
-            tot = {s: sum(self.status[c][s] for c in CATEGORIES) for s in ALL_STATUSES}
+                           "by_status": {**{s: self.status[c][s] for s in ALL_STATUSES},
+                                         **{k: v for k, v in self.status[c].items() if k not in ALL_STATUSES}}}
+            cats[CAT_HOOKED]["hooked_pairs_quoted_ok"] = len(self.quoted_pairs[CAT_HOOKED])
+            cats[CAT_HOOKED]["hook_revert_pairs"] = len(self.hook_revert_pairs)
+            names = list(ALL_STATUSES) + sorted({k for c in CATEGORIES for k in self.status[c] if k not in ALL_STATUSES})
+            tot = {s: sum(self.status[c][s] for c in CATEGORIES) for s in names}
+            hook_top = [{"hook_address": k[0], "hook_selector": k[1], "inner_reason_selector": k[2], "signals": v}
+                        for k, v in self.hook_reasons.most_common(20)]
             skip = dict(self.skip_other)
             seen, elig = self.signals_seen, sum(self.eligible.values())
         calls = client.total()
         return {"signals_seen": seen, "by_category": cats, "totals_by_status": tot,
-                "eligible_total": elig, "quoted_total": tot[ST_QUOTED],
+                "eligible_total": elig, "quoted_total": tot[ST_QUOTED], "hook_revert_top20": hook_top,
+                "hook_revert_label": HOOK_REVERT_LABEL,
                 "rpc_calls": dict(client.calls), "rpc_calls_total": calls, "elapsed_s": elapsed,
                 "actual_rps": (calls / elapsed) if elapsed > 0 else None, "skip_other": skip,
                 "pause_resume_events": pacer.events, "last_lag_s": pacer.last_lag_s,
@@ -822,6 +891,10 @@ class Scheduler:
             status, row = ST_ERROR, {"error": "QUOTE_EXCEPTION:" + str(ex)[:150]}
         with st.lock:
             self._count(cat, status)
+            if status == "HOOK_REVERT" and isinstance(row.get("revert"), dict):
+                rv = row["revert"]
+                st.hook_reasons[(rv.get("hook_address"), rv.get("hook_selector"), rv.get("inner_reason_selector"))] += 1
+                st.hook_revert_pairs.add(key)
             if status == ST_QUOTED:
                 st.quoted_pairs[cat].add(key)
                 st.quoter_calls[cat] += ctx.get("calls", 0)
