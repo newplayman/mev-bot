@@ -15,6 +15,8 @@ pub fn node_full_log_to_raw_log(log: &NodeFullLog) -> RawLog {
         transaction_index: Some(Value::String(format!("0x{:x}", log.tx_index))),
         transaction_hash: Some(encode_hex_prefixed(&log.tx_hash)),
         removed: Some(log.removed),
+        recv_ns: Some(log.recv_ns),
+        recv_wall: None,
     }
 }
 

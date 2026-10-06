@@ -72,6 +72,9 @@ pub struct Config {
 
     #[arg(long, default_value_t = 0.1, help = "Initial base fee in gwei (oracle `--base-fee-gwei`)")]
     pub base_fee_gwei: f64,
+
+    #[arg(long, value_enum, default_value = "synthetic", help = "Clock mode: synthetic, live, recorded")]
+    pub clock: crate::clock::ClockMode,
 }
 
 impl Default for Config {
@@ -99,6 +102,7 @@ impl Default for Config {
             dump_orders: None,
             eth_price_usd: None,
             base_fee_gwei: 0.1,
+            clock: crate::clock::ClockMode::Synthetic,
         }
     }
 }

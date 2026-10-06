@@ -112,6 +112,14 @@ pub trait RpcClient {
         method: &str,
         params: &[serde_json::Value],
     ) -> Result<(Option<String>, Option<String>), RpcError>;
+
+    fn miss_count(&self) -> u64 {
+        0
+    }
+
+    fn tape_summary(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Recorded tape entry.
@@ -318,6 +326,27 @@ impl RpcClient for TapeRpc {
             Some(other) => Ok((Some(other.to_string()), None)),
             None => Ok((None, None)),
         }
+    }
+
+    fn miss_count(&self) -> u64 {
+        self.miss_count
+    }
+
+    fn tape_summary(&self) -> Option<String> {
+        let mut s = format!(
+            "tape: loaded={} remaining={} misses={} served_by_method={:?}",
+            self.total_loaded,
+            self.remaining_count(),
+            self.miss_count,
+            self.served_by_method
+        );
+        for m in self.miss_samples.iter().take(8) {
+            s.push_str(&format!("\nTAPE_MISS sample: {m}"));
+        }
+        for m in self.remaining_summary(16) {
+            s.push_str(&format!("\nTAPE_UNSERVED: {m}"));
+        }
+        Some(s)
     }
 }
 

@@ -40,6 +40,10 @@ pub struct RawLog {
     pub transaction_hash: Option<String>,
     #[serde(default)]
     pub removed: Option<bool>,
+    #[serde(rename = "_recv_ns", default)]
+    pub recv_ns: Option<u64>,
+    #[serde(rename = "_recv_wall", default)]
+    pub recv_wall: Option<f64>,
 }
 
 /// Parsed log owned data ready to be borrowed into LogRef.
@@ -53,6 +57,8 @@ pub struct DecodedLog {
     pub tx_index: u64,
     pub removed: bool,
     pub tx_hash: [u8; 32],
+    pub recv_ns: Option<u64>,
+    pub recv_wall: Option<f64>,
 }
 
 impl RawLog {
@@ -94,6 +100,8 @@ impl RawLog {
             tx_index,
             removed,
             tx_hash,
+            recv_ns: self.recv_ns,
+            recv_wall: self.recv_wall,
         })
     }
 }

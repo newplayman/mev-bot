@@ -17,13 +17,14 @@ use crate::compare::{
     CompareStats, ReplaySignal, RAMSES_V3_FEE_ADJUSTMENT_TOPIC, V3_BURN_TOPIC, V3_MINT_TOPIC,
     V4_MODIFY_LIQUIDITY_TOPIC,
 };
+use crate::clock::PipelineClock;
 use crate::config::Config;
 use crate::pyrandom::PyRandom;
 use crate::replay::{
-    build_shadow_order, to_quote_meta, DeterministicClock, OrderBuildInputs,
+    build_shadow_order, to_quote_meta, OrderBuildInputs,
     V4_POOL_MANAGER_ADDRESS,
 };
-use crate::rpc::{RpcClient, RpcError, TapeRpc};
+use crate::rpc::{RpcClient, RpcError};
 use crate::types::{
     format_address, serialize_estimate_result, DecodedLog, MarketRefs, PairPersistenceTable,
     PoolId, PoolMeta, RuntimeWatchlist, TaxCache, USDC_ADDRESS, USDG_ADDRESS, WETH_ADDRESS,
@@ -108,7 +109,7 @@ pub struct BootstrapResult {
 /// Per-job RPC proxy: counts calls, enforces the request cap and the pin-expiry check
 /// (Python `_BootstrapClient`; the eager path's `_BootstrapWorkerProxy` has neither).
 struct JobRpc<'a> {
-    rpc: &'a mut TapeRpc,
+    rpc: &'a mut (dyn RpcClient + Send),
     calls: u64,
     cap_remaining: Option<u64>,
     pin: Option<(u64, Option<u64>)>,
@@ -132,6 +133,10 @@ impl RpcClient for JobRpc<'_> {
         }
         self.calls += 1;
         self.rpc.call_raw(method, params)
+    }
+
+    fn miss_count(&self) -> u64 {
+        self.rpc.miss_count()
     }
 }
 
@@ -169,16 +174,16 @@ pub struct Pipeline<'w> {
     pub wl: &'w RuntimeWatchlist,
     pub store: PoolStateStore,
     pub lss: LocalStateStore,
-    pub rpc: Option<TapeRpc>,
+    pub rpc: Option<Box<dyn RpcClient + Send>>,
     pub stats: CompareStats,
     pub market: MarketRefs,
     pub tax_cache: TaxCache,
     pub pair_persistence: PairPersistenceTable,
     pub flashloan_caps: FlashloanCaps,
     pub v2_fee_table: V2FeeTable,
-    pub clock: DeterministicClock,
+    pub clock: PipelineClock,
 
-    // synthetic clock
+    // clock mirrors
     pub now_ns: u64,
     pub now_wall: f64,
     pub feed_head: Option<u64>,
@@ -222,7 +227,7 @@ impl<'w> Pipeline<'w> {
     pub fn new(
         cfg: &'w Config,
         wl: &'w RuntimeWatchlist,
-        rpc: Option<TapeRpc>,
+        rpc: Option<Box<dyn RpcClient + Send>>,
         tax_cache: TaxCache,
         pair_persistence: PairPersistenceTable,
         eth_price_seed: Option<f64>,
@@ -241,11 +246,8 @@ impl<'w> Pipeline<'w> {
             false,
         );
         lss.strict_pinned = true;
-        let mut rpc = rpc;
-        if let Some(r) = rpc.as_mut() {
-            r.record_calls = false;
-        }
         let rpc_mode = rpc.is_some();
+        let clock = PipelineClock::new(cfg.clock);
 
         let mut key_to_pid = HashMap::new();
         for pid in wl.pool_meta.keys() {
@@ -285,7 +287,7 @@ impl<'w> Pipeline<'w> {
                 weth: Some(U256::from(19_000_000_000_000_000_000u128)),
             },
             v2_fee_table: V2FeeTable::default_table(),
-            clock: DeterministicClock::default(),
+            clock,
             now_ns: 0,
             now_wall: 1_700_000_000.0,
             feed_head: None,
@@ -325,17 +327,15 @@ impl<'w> Pipeline<'w> {
 
     /// Python `DeterministicClock.set_block_and_index`.
     pub fn set_clock(&mut self, block: u64, log_index: u64) {
-        self.now_ns = block * 1_000_000_000 + log_index * 1_000;
-        self.now_wall = 1_700_000_000.0 + (block as f64) + (log_index as f64) * 0.001;
-        self.clock
-            .ns
-            .store(self.now_ns, std::sync::atomic::Ordering::Relaxed);
+        self.clock.set_clock(block, log_index);
+        self.now_ns = self.clock.now_ns();
+        self.now_wall = self.clock.now_wall();
     }
 
-    /// `time.monotonic()` under the synthetic clock: `float(ns) / 1e9`.
+    /// `time.monotonic()` under the clock.
     #[inline]
     pub fn now_mono(&self) -> f64 {
-        self.now_ns as f64 / 1e9
+        self.clock.now_mono()
     }
 
     #[inline]
@@ -349,7 +349,7 @@ impl<'w> Pipeline<'w> {
     }
 
     pub fn tape_miss_count(&self) -> u64 {
-        self.rpc.as_ref().map(|r| r.miss_count).unwrap_or(0)
+        self.rpc.as_ref().map(|r| r.miss_count()).unwrap_or(0)
     }
 
     // --------------------------------------------------------------- helpers
@@ -555,7 +555,7 @@ impl<'w> Pipeline<'w> {
         };
         let now_ns = self.now_ns;
         let rpc = match self.rpc.as_mut() {
-            Some(r) => r,
+            Some(r) => &mut **r,
             None => {
                 return BootstrapResult {
                     key: key.to_string(),
@@ -955,7 +955,9 @@ impl<'w> Pipeline<'w> {
     pub fn handle_log(&mut self, dl: &DecodedLog) -> LogOutcome {
         let blk = dl.block;
         let idx = dl.log_index;
-        self.set_clock(blk, idx);
+        self.clock.set_from_log(blk, idx, dl.recv_ns, dl.recv_wall);
+        self.now_ns = self.clock.now_ns();
+        self.now_wall = self.clock.now_wall();
         self.feed_head = Some(blk);
         self.log_clock = Some(blk);
 

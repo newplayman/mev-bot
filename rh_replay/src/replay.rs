@@ -24,7 +24,7 @@ pub const V4_POOL_MANAGER_ADDRESS: [u8; 20] = [
     0xa6, 0x43, 0xe4, 0x09, 0x51,
 ];
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct DeterministicClock {
     pub ns: std::sync::atomic::AtomicU64,
 }
@@ -362,12 +362,17 @@ pub fn build_shadow_order(
 pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
     let watchlist = load_watchlist(&config.watchlist)?;
 
-    let tape_rpc = config
+    let tape_rpc: Option<Box<dyn crate::rpc::RpcClient + Send>> = config
         .tape
         .as_ref()
         .map(TapeRpc::from_file)
         .transpose()
-        .map_err(|e| format!("Tape load error: {e}"))?;
+        .map_err(|e| format!("Tape load error: {e}"))?
+        .map(|mut t| {
+            t.record_calls = false;
+            let b: Box<dyn crate::rpc::RpcClient + Send> = Box::new(t);
+            b
+        });
 
     let pair_persistence = config
         .pair_persistence
@@ -624,18 +629,8 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
 
     pl.finalize_stats();
     if let Some(rpc) = &pl.rpc {
-        eprintln!(
-            "tape: loaded={} remaining={} misses={} served_by_method={:?}",
-            rpc.total_loaded,
-            rpc.remaining_count(),
-            rpc.miss_count,
-            rpc.served_by_method
-        );
-        for m in rpc.miss_samples.iter().take(8) {
-            eprintln!("TAPE_MISS sample: {m}");
-        }
-        for m in rpc.remaining_summary(16) {
-            eprintln!("TAPE_UNSERVED: {m}");
+        if let Some(summary) = rpc.tape_summary() {
+            eprintln!("{summary}");
         }
     }
     eprintln!("scheduler: {:?}", pl.scheduler_stats);
