@@ -197,6 +197,41 @@ fn has_hooked_v4_leg(leg_hex: &str) -> Option<String> {
     None
 }
 
+/// Builds `guard_observed` exactly like the Python Pipeline v2 block, from the order's own local-state snapshot.
+/// Meta-driven (venue_cheap / venue_expensive = the pool meta), NOT data-driven:
+///   v2 -> kind 1 {reserve0, reserve1} (both required), v3 -> kind 2 {value=sqrt_price_x96}, v4 -> kind 3.
+/// Any missing leg / missing field / unknown venue => `None` (fail closed, no partial observation).
+pub fn derive_guard_observation(order: &Value) -> Option<Vec<Value>> {
+    let mut collected = Vec::with_capacity(2);
+    for (pool_key, state_key, venue_key) in [
+        ("pool_cheap", "pool_state_cheap_pre_quote", "venue_cheap"),
+        ("pool_expensive", "pool_state_expensive_pre_quote", "venue_expensive"),
+    ] {
+        let pool_addr = order.get(pool_key).and_then(|v| v.as_str())?;
+        let st = order.get(state_key).and_then(|v| v.as_object())?;
+        let venue = order.get(venue_key).and_then(|v| v.as_str())?;
+        let non_null = |k: &str| st.get(k).filter(|v| !v.is_null()).cloned();
+        let mut obs = serde_json::Map::new();
+        obs.insert("pool".to_string(), json!(pool_addr));
+        match venue {
+            "v2" => {
+                obs.insert("kind".to_string(), json!(1));
+                obs.insert("reserve0".to_string(), non_null("reserve0")?);
+                obs.insert("reserve1".to_string(), non_null("reserve1")?);
+            }
+            "v3" | "v4" => {
+                obs.insert("kind".to_string(), json!(if venue == "v4" { 3 } else { 2 }));
+                obs.insert("value".to_string(), non_null("sqrt_price_x96")?);
+            }
+            _ => return None,
+        }
+        obs.insert("block".to_string(), non_null("block_number")?);
+        obs.insert("log_index".to_string(), non_null("log_index")?);
+        collected.push(Value::Object(obs));
+    }
+    Some(collected)
+}
+
 /// Adapts a Pipeline shadow order to a `SubmitInput`. Never signs, never sends.
 pub fn order_to_submit_input(
     inp: &AdapterInput<'_>,
@@ -370,47 +405,11 @@ pub fn order_to_submit_input(
         obj.insert("quote_block".to_string(), json!(quote_block));
     }
 
-    // 7b. N2 guard observation: derive from local pool state if missing (zero-RPC)
-    if order.get("guard_observed").and_then(|v| v.as_array()).map_or(true, |a| a.is_empty()) {
-        let mut collected = Vec::new();
-        for (pool_key, state_key) in [
-            ("pool_cheap", "pool_state_cheap_pre_quote"),
-            ("pool_expensive", "pool_state_expensive_pre_quote"),
-        ] {
-            let pool_addr = order.get(pool_key).and_then(|v| v.as_str()).unwrap_or("");
-            if let Some(st) = order.get(state_key).and_then(|v| v.as_object()) {
-                let blk = st.get("block_number").and_then(|v| v.as_u64()).unwrap_or(quote_block);
-                let log_idx = st.get("log_index").and_then(|v| v.as_u64()).unwrap_or(0);
-                let venue = st.get("venue").and_then(|v| v.as_str()).unwrap_or("");
-
-                let mut obs = serde_json::Map::new();
-                obs.insert("pool".to_string(), json!(pool_addr));
-                obs.insert("block".to_string(), json!(blk));
-                obs.insert("log_index".to_string(), json!(log_idx));
-
-                if let Some(r0_val) = st.get("reserve0") {
-                    if !r0_val.is_null() {
-                        obs.insert("kind".to_string(), json!(1));
-                        obs.insert("reserve0".to_string(), r0_val.clone());
-                        if let Some(r1_val) = st.get("reserve1") {
-                            obs.insert("reserve1".to_string(), r1_val.clone());
-                        }
-                        collected.push(Value::Object(obs));
-                        continue;
-                    }
-                }
-                if let Some(sq_val) = st.get("sqrt_price_x96") {
-                    if !sq_val.is_null() {
-                        let kind = if venue.contains("v4") { 3 } else { 2 };
-                        obs.insert("kind".to_string(), json!(kind));
-                        obs.insert("value".to_string(), sq_val.clone());
-                        collected.push(Value::Object(obs));
-                        continue;
-                    }
-                }
-            }
-        }
-        if collected.len() == 2 {
+    // 7b. N2 guard observation (Python `Pipeline` v2 block, tools/shadow/pipeline.py:6624-6707 @8eef5af):
+    // observed from the LOCAL window state (`self.store.states[pool]`), zero RPC. In the Rust Pipeline the same
+    // state is serialized into `pool_state_{cheap,expensive}_pre_quote` (rh_replay replay.rs `serialize_pool_state(st_c)`).
+    if order.get("guard_observed").and_then(|v| v.as_array()).is_none_or(|a| a.is_empty()) {
+        if let Some(collected) = derive_guard_observation(&order) {
             if let Some(obj) = order.as_object_mut() {
                 obj.insert("guard_observed".to_string(), Value::Array(collected));
                 if obj.get("guard_status").is_none() {
@@ -418,6 +417,7 @@ pub fn order_to_submit_input(
                 }
             }
         }
+        // else: fail closed. No observation => rh_plan refuses V2_GUARD_UNAVAILABLE (Python: obs_ok False).
     }
 
     // 8. plan from max(N, head) at int(now) -> window margins + min_profit_floor (Python `_build_plan` + `_fast_tail`)
