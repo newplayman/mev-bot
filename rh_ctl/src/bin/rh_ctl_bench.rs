@@ -1,4 +1,5 @@
 use rh_ctl::clock::SystemClock;
+use rh_ctl::Clock;
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
 use rh_ctl::gate::{CheckOrder, Gate, GateConfig};
@@ -45,10 +46,14 @@ fn main() {
         max_quote_lag_blocks: 2,
         initial_nonce: 100,
         executor: String::new(),
+        require_nonce_snapshot: true,
+        nonce_ahead_grace_ns: 0,
+        poller_stale_bound_ns: 0,
+        poller_continuous_stale_halt_ns: 0,
     };
 
     let gate = Gate::new(
-        clock,
+        clock.clone(),
         config,
         state_flock,
         kill_checker,
@@ -56,6 +61,12 @@ fn main() {
         events,
         tracker,
     );
+    let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        100,
+        0,
+        clock.monotonic_now_ns(),
+    ));
+    gate.set_nonce_snapshot(snapshot);
 
     // Grant a lease with high quota for benchmark
     let grant = GrantLease {

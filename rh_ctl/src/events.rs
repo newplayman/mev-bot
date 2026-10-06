@@ -560,6 +560,13 @@ impl EventsLogger {
         }
     }
 
+    /// Emits an ALERT event into DIAG ring (M2: stale poller escalation).
+    #[inline]
+    pub fn emit_alert(&self, ts_ms: u64, message: &str, value_u64: u64) {
+        let ev = DiagEvent::new(ts_ms, "ALERT", message, value_u64);
+        self.emit_diag(ev);
+    }
+
     #[inline]
     pub fn diag_dropped(&self) -> u64 {
         self.diag_dropped.load(Ordering::Relaxed)

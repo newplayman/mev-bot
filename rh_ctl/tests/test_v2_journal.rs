@@ -362,6 +362,10 @@ fn test_gate_refusal_when_journal_full() {
         max_quote_lag_blocks: 10,
         initial_nonce: 10,
         executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
+        require_nonce_snapshot: true,
+        nonce_ahead_grace_ns: 0,
+        poller_stale_bound_ns: 0,
+        poller_continuous_stale_halt_ns: 0,
     };
 
     let gate = Gate::new(
@@ -373,6 +377,12 @@ fn test_gate_refusal_when_journal_full() {
         events,
         tracker,
     );
+    let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        10,
+        0,
+        clock.monotonic_now_ns(),
+    ));
+    gate.set_nonce_snapshot(snapshot.clone());
 
     // Grant lease
     gate.grant_lease(&GrantLease {
@@ -433,6 +443,7 @@ fn test_gate_refusal_when_journal_full() {
         lease_remaining_orders: 9,
         lease_remaining_wei: 90_000_000_000,
     });
+    snapshot.update(11, 0, clock.monotonic_now_ns());
 
     let order2 = CheckOrder {
         order_id: "ord-2".to_string(),
@@ -924,4 +935,3 @@ fn test_all_record_types_accepted_and_unknown_type_corrupt_in_all_scanners() {
         res_state.err()
     );
 }
-

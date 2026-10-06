@@ -3,6 +3,7 @@ mod common;
 use common::{create_test_mock_sender, create_test_signer, get_golden_path, TestEnvSystem};
 use rh_ctl::server::{ControlPlaneServer, ServerConfig};
 use rh_ctl::types::{OutcomeResult, TokenDelta};
+use rh_ctl::Clock;
 use rh_sender::mock_server::MockTlsServer;
 use rh_sender::types::Mode as SenderMode;
 use rh_submit::{SubmitInput, SubmitMode, Submitter};
@@ -155,6 +156,13 @@ fn test_fake_python_ctl_client_over_real_uds() {
         .expect("time since epoch")
         .as_secs_f64();
     test_env.gate.set_local_nonce_for_test(next_input.nonce);
+    test_env.gate.set_nonce_snapshot(std::sync::Arc::new(
+        rh_ctl::nonce::AtomicNonceSnapshot::new(
+            next_input.nonce,
+            0,
+            test_env.clock.monotonic_now_ns(),
+        ),
+    ));
 
     let next_check_order = rh_ctl::gate::CheckOrder {
         order_id: next_input.order_id(),

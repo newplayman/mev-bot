@@ -71,6 +71,10 @@ fn setup_system_with_journal(
         max_quote_lag_blocks: 2,
         initial_nonce,
         executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
+        require_nonce_snapshot: true,
+        nonce_ahead_grace_ns: 0,
+        poller_stale_bound_ns: 0,
+        poller_continuous_stale_halt_ns: 0,
     };
 
     let gate = Arc::new(Gate::new(
@@ -82,6 +86,13 @@ fn setup_system_with_journal(
         events,
         tracker,
     ));
+
+    let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        initial_nonce,
+        0,
+        clock.monotonic_now_ns(),
+    ));
+    gate.set_nonce_snapshot(snapshot);
 
     let server_config = ServerConfig {
         socket_path: env.sock_path.clone(),
@@ -250,6 +261,11 @@ fn test_full_protocol_flow() {
     assert_eq!(deltas[0]["amount"], "50");
 
     // 9. Hot thread tries Order 2 BEFORE outcome_ack: MUST be refused!
+    gate.set_nonce_snapshot(Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        101,
+        0,
+        clock.monotonic_now_ns(),
+    )));
     let order2 = CheckOrder {
         order_id: "ord-002".to_string(),
         quote_block: 501,
@@ -382,6 +398,11 @@ fn test_fail_closed_heartbeat_timeout_at_3001ms() {
 
     // At 2,999 ms: heartbeat still valid
     clock.advance_ms(2_999);
+    gate.set_nonce_snapshot(Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        100,
+        0,
+        clock.monotonic_now_ns(),
+    )));
     order.now_unix = (clock.wall_now_ms() as f64) / 1000.0;
     let permit = gate.check_and_reserve(&order).expect("valid at 2999ms");
     drop(permit);
@@ -394,6 +415,11 @@ fn test_fail_closed_heartbeat_timeout_at_3001ms() {
 
     // New heartbeat restores operation
     gate.process_heartbeat(&hb);
+    gate.set_nonce_snapshot(Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        100,
+        0,
+        clock.monotonic_now_ns(),
+    )));
     let permit = gate.check_and_reserve(&order).expect("valid after heartbeat restored");
     drop(permit);
 
@@ -481,6 +507,10 @@ fn test_fail_closed_flock_held_by_another_process() {
             max_quote_lag_blocks: 2,
             initial_nonce: 100,
             executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
+            require_nonce_snapshot: false,
+            nonce_ahead_grace_ns: 0,
+            poller_stale_bound_ns: 0,
+            poller_continuous_stale_halt_ns: 0,
         },
         second_flock,
         kill_checker,
@@ -868,6 +898,10 @@ fn test_gate_latency_micro_benchmark() {
             max_quote_lag_blocks: 2,
             initial_nonce: 100,
             executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
+            require_nonce_snapshot: true,
+            nonce_ahead_grace_ns: 0,
+            poller_stale_bound_ns: 0,
+            poller_continuous_stale_halt_ns: 0,
         },
         state_flock,
         kill_checker,
@@ -875,6 +909,12 @@ fn test_gate_latency_micro_benchmark() {
         events,
         tracker,
     );
+    let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        100,
+        0,
+        clock.monotonic_now_ns(),
+    ));
+    gate.set_nonce_snapshot(snapshot);
 
     gate.grant_lease(&GrantLease {
         seq: 1,
@@ -1035,6 +1075,10 @@ fn test_trace_logging_to_file_permissions_0600() {
         max_quote_lag_blocks: 2,
         initial_nonce: 100,
         executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
+        require_nonce_snapshot: false,
+        nonce_ahead_grace_ns: 0,
+        poller_stale_bound_ns: 0,
+        poller_continuous_stale_halt_ns: 0,
     };
 
     let gate = Arc::new(Gate::new(
@@ -1199,6 +1243,10 @@ fn test_m2_forged_head_block_mismatch_and_monotonicity_refused() {
             max_quote_lag_blocks: 10,
             initial_nonce: 100,
             executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
+            require_nonce_snapshot: false,
+            nonce_ahead_grace_ns: 0,
+            poller_stale_bound_ns: 0,
+            poller_continuous_stale_halt_ns: 0,
         },
         state_flock,
         kill_checker,
@@ -1206,6 +1254,11 @@ fn test_m2_forged_head_block_mismatch_and_monotonicity_refused() {
         events,
         tracker,
     ).with_block_clock(block_clock.clone());
+    gate.set_nonce_snapshot(Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        100,
+        0,
+        clock.monotonic_now_ns(),
+    )));
 
     gate.grant_lease(&GrantLease {
         seq: 1,
@@ -1433,6 +1486,10 @@ fn test_m6_token_deltas_strict_validation() {
             max_quote_lag_blocks: 10,
             initial_nonce: 100,
             executor: executor.to_string(),
+            require_nonce_snapshot: false,
+            nonce_ahead_grace_ns: 0,
+            poller_stale_bound_ns: 0,
+            poller_continuous_stale_halt_ns: 0,
         },
         state_flock,
         kill_checker,
@@ -1508,6 +1565,10 @@ fn test_m2_executor_strict_hex_and_non_zero_rejections() {
             max_quote_lag_blocks: 10,
             initial_nonce: 100,
             executor: "0X0000000000000000000000000000000000000000".to_string(),
+            require_nonce_snapshot: false,
+            nonce_ahead_grace_ns: 0,
+            poller_stale_bound_ns: 0,
+            poller_continuous_stale_halt_ns: 0,
         },
         state_flock,
         kill_checker,
@@ -1548,6 +1609,10 @@ fn test_m3_now_unix_zero_must_not_skip_drift_check() {
             max_quote_lag_blocks: 10,
             initial_nonce: 100,
             executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
+            require_nonce_snapshot: false,
+            nonce_ahead_grace_ns: 0,
+            poller_stale_bound_ns: 0,
+            poller_continuous_stale_halt_ns: 0,
         },
         state_flock,
         kill_checker,
@@ -1953,4 +2018,3 @@ fn test_hello_scan_outside_inner_lock_does_not_block_append() {
     let orders = scan_handle.join().unwrap();
     assert!(orders.len() >= 50);
 }
-

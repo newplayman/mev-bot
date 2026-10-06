@@ -37,6 +37,20 @@ def read_line(sock, timeout_sec=5.0):
         except socket.timeout:
             continue
 
+def read_message_type(sock, expected_type, timeout_sec=5.0):
+    deadline = time.time() + timeout_sec
+    while True:
+        remaining = deadline - time.time()
+        if remaining <= 0:
+            raise TimeoutError("waiting for {} timed out".format(expected_type))
+        message = json.loads(read_line(sock, timeout_sec=remaining))
+        if message.get("type") == expected_type:
+            return message
+        # The server may have queued its 1 s lease heartbeat just as the grant is processed.
+        if message.get("type") == "lease_ack":
+            continue
+        raise AssertionError("expected {}, got {}".format(expected_type, message))
+
 def main():
     if len(sys.argv) < 2:
         print("Usage: fake_ctl_client.py <uds_socket_path>", file=sys.stderr)
@@ -107,9 +121,7 @@ def main():
     print("[Python] Sent heartbeat (governor_ok=True)")
 
     # 5. Receive `order_sent`
-    sent_line = read_line(sock, timeout_sec=10.0)
-    sent_data = json.loads(sent_line)
-    assert sent_data.get("type") == "order_sent", f"expected order_sent, got {sent_data}"
+    sent_data = read_message_type(sock, "order_sent", timeout_sec=10.0)
     order_id = sent_data["order_id"]
     tx_hash = sent_data["tx_hash"]
     print(f"[Python] Received order_sent: order_id={order_id}, tx_hash={tx_hash}")
@@ -117,9 +129,7 @@ def main():
     # 6. Receive `order_outcome` and verify v0.3 deltas:
     #    (a) tx_hash present and matching order_sent
     #    (b) token_deltas schema: [{"token": "0x...", "holder": "0x...", "amount": "<signed decimal string>"}]
-    outcome_line = read_line(sock, timeout_sec=10.0)
-    outcome_data = json.loads(outcome_line)
-    assert outcome_data.get("type") == "order_outcome", f"expected order_outcome, got {outcome_data}"
+    outcome_data = read_message_type(sock, "order_outcome", timeout_sec=10.0)
     assert outcome_data.get("order_id") == order_id
     assert outcome_data.get("tx_hash") == tx_hash, f"outcome tx_hash {outcome_data.get('tx_hash')} != sent tx_hash {tx_hash}"
 

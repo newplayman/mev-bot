@@ -142,6 +142,13 @@ impl Submitter {
             ));
         }
 
+        // M1 fail-closed: any mode that can SEND must refuse to start without an attached poller snapshot.
+        if (mode == SubmitMode::Live || mode == SubmitMode::MockLive) && !gate.has_nonce_snapshot() {
+            return Err(SubmitError::InvalidInput(
+                "send-capable mode requires Gate with attached nonce poller snapshot (M1 fail-closed)".to_string(),
+            ));
+        }
+
         #[cfg(feature = "test-mock")]
         if mode == SubmitMode::MockLive && live_keys.is_none() {
             live_keys = Some(LiveKeys::new_test_token());

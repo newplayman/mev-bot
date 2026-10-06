@@ -37,6 +37,9 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = ["raw_value"] }
 tempfile = "3"
 
+[dev-dependencies]
+loom = "0.7"
+
 [features]
 default = []
 test-helpers = []
@@ -49,4 +52,3 @@ debug-assertions = false
 overflow-checks = false
 incremental = false
 codegen-units = 16
-

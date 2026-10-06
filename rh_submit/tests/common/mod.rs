@@ -143,6 +143,10 @@ impl TestEnv {
             max_quote_lag_blocks: 100,
             initial_nonce,
             executor: EXECUTOR_ADDRESS.to_string(),
+            require_nonce_snapshot: true,
+            nonce_ahead_grace_ns: 0,
+            poller_stale_bound_ns: 0,
+            poller_continuous_stale_halt_ns: 0,
         };
 
         let gate = Arc::new(
@@ -157,6 +161,13 @@ impl TestEnv {
             )
             .with_block_clock(block_clock.clone()),
         );
+
+        let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+            initial_nonce,
+            0,
+            clock.monotonic_now_ns(),
+        ));
+        gate.set_nonce_snapshot(snapshot);
 
         // Initial lease grant and heartbeat so gate is ready for orders
         gate.grant_lease(&GrantLease {
@@ -199,6 +210,11 @@ impl TestEnv {
         self.block_clock.set_head_block(input.l2_head_block);
         self.gate.set_last_seen_head_for_test(0);
         self.gate.set_local_nonce_for_test(input.nonce);
+        self.gate.set_nonce_snapshot(Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+            input.nonce,
+            0,
+            self.clock.monotonic_now_ns(),
+        )));
     }
 
     pub fn new_unleased(initial_nonce: u64) -> Self {
@@ -227,6 +243,10 @@ impl TestEnv {
             max_quote_lag_blocks: 100,
             initial_nonce,
             executor: EXECUTOR_ADDRESS.to_string(),
+            require_nonce_snapshot: true,
+            nonce_ahead_grace_ns: 0,
+            poller_stale_bound_ns: 0,
+            poller_continuous_stale_halt_ns: 0,
         };
 
         let gate = Arc::new(
@@ -242,6 +262,13 @@ impl TestEnv {
             .with_block_clock(block_clock.clone()),
         );
 
+        let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+            initial_nonce,
+            0,
+            clock.monotonic_now_ns(),
+        ));
+        gate.set_nonce_snapshot(snapshot);
+
         Self {
             temp_dir,
             state_file,
@@ -254,6 +281,12 @@ impl TestEnv {
             block_clock,
             gate,
         }
+    }
+
+    pub fn new_unpolled(initial_nonce: u64) -> Self {
+        let env = Self::new(initial_nonce);
+        env.gate.clear_nonce_snapshot_for_test();
+        env
     }
 }
 
@@ -296,6 +329,10 @@ impl TestEnvSystem {
             max_quote_lag_blocks: 100,
             initial_nonce,
             executor: EXECUTOR_ADDRESS.to_string(),
+            require_nonce_snapshot: true,
+            nonce_ahead_grace_ns: 0,
+            poller_stale_bound_ns: 0,
+            poller_continuous_stale_halt_ns: 0,
         };
 
         let gate = Arc::new(
@@ -310,6 +347,13 @@ impl TestEnvSystem {
             )
             .with_block_clock(block_clock.clone()),
         );
+
+        let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+            initial_nonce,
+            0,
+            clock.monotonic_now_ns(),
+        ));
+        gate.set_nonce_snapshot(snapshot);
 
         Self {
             temp_dir,

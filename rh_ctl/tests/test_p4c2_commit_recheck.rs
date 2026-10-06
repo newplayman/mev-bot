@@ -4,6 +4,7 @@
 //! commit_sent may succeed.
 use rh_ctl::error::{CtlError, RefusalReason};
 use rh_ctl::test_helpers::TestGateEnv;
+use rh_ctl::types::{GrantLease, Heartbeat};
 use rh_ctl::{CheckOrder, Clock};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Barrier};
@@ -65,6 +66,78 @@ fn unrevoked_commit_still_succeeds_control() {
     let sent = env.gate.commit_sent(&mut permit, "0xabc".to_string(), 1).expect("commit");
     assert_eq!(sent.nonce, 0);
     assert_eq!(env.gate.local_nonce(), 1);
+}
+
+/// Forces revoke into the gap immediately before commit takes the lease writer lock. This kills
+/// an implementation that performs its final validation on an unlocked snapshot.
+#[test]
+fn revoke_after_unlocked_precheck_but_before_writer_lock_refuses_commit() {
+    let env = TestGateEnv::new(0);
+    let lease_id = env.gate.current_lease_id();
+    let barriers = Arc::new((Barrier::new(2), Barrier::new(2)));
+    env.gate.set_commit_recheck_barrier_for_test(barriers.clone());
+    let seq_before = env.gate.journal_for_test().current_seq();
+
+    std::thread::scope(|scope| {
+        let gate = env.gate.clone();
+        let env_ref = &env;
+        let worker = scope.spawn(move || {
+            let o = order(env_ref, "o-gap");
+            let mut permit = gate.check_and_reserve(&o).expect("reserve");
+            gate.commit_sent(&mut permit, "0xabc".to_string(), 1)
+        });
+        barriers.0.wait();
+        env.gate.revoke_lease(&lease_id, "deterministic-gap");
+        barriers.1.wait();
+        match worker.join().unwrap() {
+            Err(CtlError::CommitRefused(RefusalReason::NoValidLease)) => {}
+            other => panic!("expected refusal after racing revoke, got {:?}", other.map(|o| o.order_id)),
+        }
+    });
+    assert_eq!(env.gate.local_nonce(), 0);
+    assert_eq!(env.gate.journal_for_test().current_seq(), seq_before);
+}
+
+#[test]
+fn replaced_lease_id_refuses_commit_for_old_permit() {
+    let env = TestGateEnv::new(0);
+    let o = order(&env, "o-old-lease");
+    let mut permit = env.gate.check_and_reserve(&o).expect("reserve old lease");
+    env.gate.grant_lease(&GrantLease {
+        seq: 3,
+        ts_ms: env.clock.wall_now_ms(),
+        lease_id: "lease-replacement".to_string(),
+        max_orders: 100,
+        max_spend_wei: 10_000_000_000_000_000,
+        max_gas_wei_per_order: 100_000_000_000_000,
+        ttl_s: 3600,
+        nonce_expected: 0,
+    }).expect("replace active lease");
+
+    let before = env.gate.journal_for_test().current_seq();
+    assert!(matches!(
+        env.gate.commit_sent(&mut permit, "0xabc".to_string(), 1),
+        Err(CtlError::CommitRefused(RefusalReason::NoValidLease))
+    ));
+    assert_eq!(env.gate.current_lease_id(), "lease-replacement");
+    assert_eq!(env.gate.local_nonce(), 0);
+    assert_eq!(env.gate.journal_for_test().current_seq(), before);
+}
+
+#[test]
+fn empty_lease_id_heartbeat_is_not_a_wildcard() {
+    let env = TestGateEnv::new(0);
+    let expiry_before = env.gate.current_lease_expiry_ns();
+    env.clock.advance_ms(1_000);
+    env.gate.process_heartbeat(&Heartbeat {
+        seq: 3,
+        ts_ms: env.clock.wall_now_ms(),
+        governor_ok: true,
+        daily_remaining_wei: 1_000_000_000_000_000_000,
+        lease_id: Some(String::new()),
+        lease_ttl_refreshed: true,
+    });
+    assert_eq!(env.gate.current_lease_expiry_ns(), expiry_before);
 }
 
 /// Concurrent revoke-vs-commit stress: commit_sent begun after revoke_lease() returned must never succeed.

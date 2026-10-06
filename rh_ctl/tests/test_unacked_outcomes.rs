@@ -68,6 +68,10 @@ fn start(env: &Env) -> Sys {
             max_quote_lag_blocks: 2,
             initial_nonce: 100,
             executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".into(),
+            require_nonce_snapshot: false,
+            nonce_ahead_grace_ns: 0,
+            poller_stale_bound_ns: 0,
+            poller_continuous_stale_halt_ns: 0,
         },
         flock,
         KillFileChecker::new(env.kill.clone()),
@@ -75,6 +79,11 @@ fn start(env: &Env) -> Sys {
         events,
         Arc::new(OutcomeTracker::new()),
     ));
+    gate.set_nonce_snapshot(Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        100,
+        0,
+        clock.monotonic_now_ns(),
+    )));
     let server = ControlPlaneServer::start(
         ServerConfig {
             socket_path: env.sock.clone(),

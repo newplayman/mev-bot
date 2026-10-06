@@ -12,7 +12,6 @@
 //! 9. Exits non-zero on any fail-closed halt condition.
 
 use rh_ctl::clock::{MockBlockClock, SystemClock};
-use rh_ctl::Clock;
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
 use rh_ctl::gate::{Gate, GateConfig};
@@ -53,6 +52,12 @@ const TEST_SIGNER_ADDRESS: &str = "0xeBbd172E9608706716E174b32C7DEeCa5aa6cD2C";
 #[cfg(feature = "test-mock")]
 const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
 const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
+
+#[inline]
+fn halt_then_stop(halt: impl FnOnce(), stop: impl FnOnce()) {
+    halt();
+    stop();
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HarnessMode {
@@ -1002,6 +1007,20 @@ fn main() {
         Option<String>,
     ) = (None, None, None, cli.read_rpc_url.clone());
 
+    // M1 fail-closed: any mode that can SEND must refuse to start without an attached poller.
+    #[cfg(feature = "test-mock")]
+    let can_send = matches!(cli.mode, HarnessMode::MockLive);
+    #[cfg(not(feature = "test-mock"))]
+    let can_send = false;
+
+    if can_send && read_rpc_url.is_none() {
+        eprintln!(
+            "rh-ctl-harness fatal: mode {:?} can send transactions and requires an attached nonce poller (--read-rpc-url)",
+            cli.mode
+        );
+        std::process::exit(1);
+    }
+
     // 8. Startup Reconciliation against durable presend journal and read RPC
     let open_orders = match journal.recover_open_orders() {
         Ok(orders) => orders,
@@ -1043,6 +1062,7 @@ fn main() {
         _ => (cli.mode.as_str().to_string(), false, false),
     };
 
+    let require_nonce_snapshot = armed && cli.mode != HarnessMode::Shadow && cli.mode != HarnessMode::Refuse;
     let gate_config = GateConfig {
         mode: gate_mode,
         armed,
@@ -1050,6 +1070,10 @@ fn main() {
         max_quote_lag_blocks: cli.max_quote_lag_blocks,
         initial_nonce: derived_nonce,
         executor: EXECUTOR_ADDRESS.to_string(),
+        require_nonce_snapshot,
+        nonce_ahead_grace_ns: 0,
+        poller_stale_bound_ns: 0,
+        poller_continuous_stale_halt_ns: 0,
     };
 
     let gate = Arc::new(
@@ -1072,7 +1096,7 @@ fn main() {
         let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
             derived_nonce,
             0,
-            clock.monotonic_now_ns(),
+            0, // M1: initial timestamp 0 so unpolled RPC is treated as stale, never falsely fresh
         ));
         let poller = rh_submit::NoncePoller::start(
             rpc_client,
@@ -1163,15 +1187,20 @@ fn main() {
         // then halt) let the main thread observe running==false while not yet halted and exit(0)
         // without ever sending `halted`.
         let reason = if sig == libc::SIGTERM { "SIGTERM" } else { "SIGINT" };
-        gate_sig.halt(reason);
-        arm_exit_backstop(gate_sig.clone(), flushed_sig.clone());
-        // Test hook: widens the window between the two steps so a wrong order (stop before halt)
-        // is deterministically observable.
-        #[cfg(feature = "test-mock")]
-        if let Ok(ms) = std::env::var("RH_TEST_SIGNAL_GAP_MS") {
-            std::thread::sleep(Duration::from_millis(ms.parse::<u64>().unwrap_or(0)));
-        }
-        r_clone.store(false, Ordering::SeqCst);
+        halt_then_stop(
+            || {
+                gate_sig.halt(reason);
+                arm_exit_backstop(gate_sig.clone(), flushed_sig.clone());
+            },
+            || {
+                // Test hook widens the interval after HALT and before stopping the loop.
+                #[cfg(feature = "test-mock")]
+                if let Ok(ms) = std::env::var("RH_TEST_SIGNAL_GAP_MS") {
+                    std::thread::sleep(Duration::from_millis(ms.parse::<u64>().unwrap_or(0)));
+                }
+                r_clone.store(false, Ordering::SeqCst);
+            },
+        );
     });
 
     // Stop path watcher thread (poll every 20 ms) that halts gate as soon as any stop condition trips
@@ -1685,6 +1714,23 @@ mod ctrlc_compat {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn signal_handler_halts_before_stopping_loop() {
+        let calls = std::sync::Mutex::new(Vec::new());
+        super::halt_then_stop(
+            || calls.lock().unwrap().push("halt"),
+            || calls.lock().unwrap().push("stop"),
+        );
+        assert_eq!(*calls.lock().unwrap(), ["halt", "stop"]);
+    }
+
+    #[test]
+    fn main_loop_keeps_halt_fallback_before_nonzero_exit() {
+        let source = include_str!("rh_ctl_harness.rs");
+        assert!(source.contains("if !gate.is_halted()"), "missing shutdown halt fallback");
+        assert!(source.contains("gate.halt(\"SHUTDOWN_WITHOUT_HALT\")"), "missing fallback halt reason");
+    }
+
     use super::*;
     use std::io::{BufRead, BufReader};
     use std::os::unix::net::UnixStream;
@@ -1719,6 +1765,10 @@ mod tests {
                 max_quote_lag_blocks: 100,
                 initial_nonce: 0,
                 executor: "0x2222222222222222222222222222222222222222".to_string(),
+                require_nonce_snapshot: false,
+                nonce_ahead_grace_ns: 0,
+                poller_stale_bound_ns: 0,
+                poller_continuous_stale_halt_ns: 0,
             },
             rh_ctl::flock::StateFlock::acquire(&state_file),
             rh_ctl::KillFileChecker::new(temp_dir.path().join("LIVE_STOP")),

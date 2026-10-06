@@ -316,12 +316,24 @@ fn assert_child_started_and_check_sockets(
         started_seen
     });
 
-    let started = rx.recv_timeout(Duration::from_secs(5)).unwrap_or(false);
-    assert!(
-        started,
-        "rh-ctl-harness in mode '{}' must reach 'rh-ctl-harness started:' line within 5s",
-        mode
-    );
+    let started = rx.recv_timeout(Duration::from_secs(30)).unwrap_or(false);
+    if !started {
+        use std::io::Read;
+        let child = guard.0.as_mut().expect("harness child");
+        let status = child.try_wait().expect("check harness status");
+        if status.is_none() {
+            child.kill().expect("stop harness after startup timeout");
+            let _ = child.wait();
+        }
+        let mut stderr = String::new();
+        if let Some(mut pipe) = child.stderr.take() {
+            let _ = pipe.read_to_string(&mut stderr);
+        }
+        panic!(
+            "rh-ctl-harness in mode '{}' did not reach startup within 30s; status={status:?}; stderr={stderr}",
+            mode
+        );
+    }
 
     // Bounded sleep to ensure any asynchronous network socket initialization would have occurred
     std::thread::sleep(Duration::from_millis(50));

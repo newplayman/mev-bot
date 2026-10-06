@@ -912,6 +912,10 @@ fn test_stop_path_9_journal_full() {
         max_quote_lag_blocks: 10,
         initial_nonce: 0,
         executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
+        require_nonce_snapshot: true,
+        nonce_ahead_grace_ns: 0,
+        poller_stale_bound_ns: 0,
+        poller_continuous_stale_halt_ns: 0,
     };
 
     let gate = Gate::new(
@@ -923,6 +927,12 @@ fn test_stop_path_9_journal_full() {
         events,
         tracker,
     );
+    let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        0,
+        0,
+        clock.monotonic_now_ns(),
+    ));
+    gate.set_nonce_snapshot(snapshot.clone());
 
     gate.grant_lease(&rh_ctl::types::GrantLease {
         seq: 1,
@@ -965,6 +975,7 @@ fn test_stop_path_9_journal_full() {
         lease_remaining_orders: 9,
         lease_remaining_wei: 900_000,
     });
+    snapshot.update(1, 0, clock.monotonic_now_ns());
 
     assert!(journal.is_full());
 
@@ -1014,6 +1025,10 @@ fn test_stop_path_10_funds_ring_full() {
         max_quote_lag_blocks: 10,
         initial_nonce: 0,
         executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
+        require_nonce_snapshot: true,
+        nonce_ahead_grace_ns: 0,
+        poller_stale_bound_ns: 0,
+        poller_continuous_stale_halt_ns: 0,
     };
 
     let gate = Gate::new(
@@ -1025,6 +1040,12 @@ fn test_stop_path_10_funds_ring_full() {
         events.clone(),
         tracker,
     );
+    let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        0,
+        0,
+        clock.monotonic_now_ns(),
+    ));
+    gate.set_nonce_snapshot(snapshot);
 
     gate.grant_lease(&rh_ctl::types::GrantLease {
         seq: 1,

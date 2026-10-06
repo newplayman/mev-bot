@@ -72,7 +72,7 @@ fn test_startup_local_nonce_ahead_of_chain_halts() {
     );
 }
 
-/// Branch 2: Pre-send local nonce ahead of chain pending count refuses with NonceAheadOfChain and halts gate.
+/// Branch 2: a single ahead snapshot is transient; two consecutive ahead snapshots halt the gate.
 #[test]
 fn test_presend_local_nonce_ahead_of_chain_halts() {
     let test_env = TestEnv::new(2);
@@ -84,7 +84,7 @@ fn test_presend_local_nonce_ahead_of_chain_halts() {
         80507010,
         now_ns,
     ));
-    test_env.gate.set_nonce_snapshot(snapshot);
+    test_env.gate.set_nonce_snapshot(snapshot.clone());
 
     let check_order = CheckOrder {
         order_id: "ahead-order".to_string(),
@@ -100,8 +100,19 @@ fn test_presend_local_nonce_ahead_of_chain_halts() {
     let refusal = res.unwrap_err();
     assert_eq!(
         refusal.reason,
+        RefusalReason::NoncePollerStale,
+        "one post-commit ahead observation only refuses, got {:?}",
+        refusal.reason
+    );
+    assert!(!test_env.gate.is_halted(), "one ahead snapshot must not halt");
+
+    test_env.clock.advance_ms(10);
+    snapshot.update(1, 80507010, test_env.clock.monotonic_now_ns());
+    let refusal = test_env.gate.check_and_reserve(&check_order).unwrap_err();
+    assert_eq!(
+        refusal.reason,
         RefusalReason::NonceAheadOfChain,
-        "ANTI-FABRICATION: refusal reason must be NonceAheadOfChain, got {:?}",
+        "two consecutive ahead snapshots must halt, got {:?}",
         refusal.reason
     );
     assert!(
