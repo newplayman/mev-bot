@@ -433,6 +433,20 @@ fn create_offline_stub_signer(whitelist_pools: Option<&[String]>) -> Result<Exec
 pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<serde_json::Value> {
     let mode = EngineMode::parse(&args.mode).map_err(|e| anyhow::anyhow!(e))?;
 
+    // D7: modes that reach signing (mock-live now, live later) require --eth-usd-start
+    let reaches_signing = matches!(mode, EngineMode::MockLive);
+    if reaches_signing {
+        match args.eth_usd_start {
+            Some(v) if v.is_finite() && v > 0.0 => {}
+            _ => {
+                anyhow::bail!(
+                    "D7 startup error: mode '{}' reaches signing and strictly requires positive --eth-usd-start",
+                    args.mode
+                );
+            }
+        }
+    }
+
     let kill_file = args
         .kill_file
         .clone()

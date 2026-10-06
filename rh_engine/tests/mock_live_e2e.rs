@@ -311,6 +311,10 @@ impl Env {
             "--synthetic-outcome-delay-ms".into(),
             "100".into(),
         ];
+        if mode == "mock-live" || mode == "mock_live" {
+            args.push("--eth-usd-start".into());
+            args.push("2705.0".into());
+        }
         for (k, v) in extra {
             args.push(k.to_string());
             args.push(v.clone());
@@ -666,5 +670,65 @@ fn test_e2e_feed_arrival_stamp_reaches_metrics() {
         assert_eq!(seg["n"], 1, "{sum}");
         assert_eq!(seg["status"], "DEGENERATE", "n=1 must be flagged DEGENERATE: {sum}");
         assert!(seg["p50_ns"].as_u64().unwrap() > 0, "feed->order-built must be a positive real interval: {sum}");
+    });
+}
+
+/// D7 / startup: mock-live strictly requires --eth-usd-start and refuses startup if absent.
+#[test]
+fn test_e2e_d7_mock_live_refuses_startup_without_eth_usd_start() {
+    run_with_watchdog("test_e2e_d7_mock_live_refuses_startup_without_eth_usd_start", Duration::from_secs(5), |_wd| {
+        let mut env = Env::new("mock-live", &[]);
+        // Remove the default --eth-usd-start inserted by Env::new
+        if let Some(pos) = env.args.iter().position(|a| a == "--eth-usd-start") {
+            env.args.remove(pos);
+            env.args.remove(pos);
+        }
+        let w = W::try_parse_from(env.args.clone()).expect("parse RunArgs");
+        let r = run_engine(w.a, env.stop.clone());
+        env.fixture_stop.store(true, Ordering::SeqCst);
+        let err = r.expect_err("mock-live must fail startup without --eth-usd-start");
+        let msg = format!("{err}");
+        assert!(msg.contains("D7 startup error"), "{msg}");
+        assert!(msg.contains("requires positive --eth-usd-start"), "{msg}");
+    });
+}
+
+/// D7 / startup: refuse mode does not require --eth-usd-start (unchanged).
+#[test]
+fn test_e2e_d7_refuse_mode_runs_without_eth_usd_start() {
+    run_with_watchdog("test_e2e_d7_refuse_mode_runs_without_eth_usd_start", Duration::from_secs(10), |_wd| {
+        let env = Env::new("refuse", &[]);
+        assert!(!env.args.iter().any(|a| a == "--eth-usd-start"));
+        let w = W::try_parse_from(env.args.clone()).expect("parse RunArgs");
+        // Starts without startup error
+        let stop_clone = env.stop.clone();
+        let h = std::thread::spawn(move || run_engine(w.a, stop_clone));
+        env.wait_sock();
+        let sum = env.finish(h);
+        assert_eq!(sum["mode"], "refuse");
+    });
+}
+
+/// D7 / drift: order whose eth_price_usd_used drifts > 0.2 (cap 0.2) from start price is refused by adapter.
+#[test]
+fn test_e2e_d7_mock_live_drift_refusal_over_cap_0_2() {
+    run_with_watchdog("test_e2e_d7_mock_live_drift_refusal_over_cap_0_2", Duration::from_secs(15), |_wd| {
+        let mut env = Env::new("mock-live", &[]);
+        // start is 2705.0; drift 0.2 means max acceptable is 2705 * 1.2 = 3246.0
+        // supply order with eth_price_usd_used = 3500.0 (drift ~ 0.294 > 0.2)
+        let mut order = pipeline_shaped_order("0x2222222222222222222222222222222222222222");
+        order["eth_price_usd_used"] = json!(hexf(3500.0));
+        let inj = env.write_orders(&[order]);
+        env.args.push("--test-inject-orders".into());
+        env.args.push(inj);
+        let h = env.start();
+        env.wait_sock();
+        let mut c = Client::connect(&env.sock);
+        c.handshake();
+        std::thread::sleep(Duration::from_millis(1500));
+        let sum = env.finish(h);
+        assert_eq!(sum["orders_processed"], 1, "{sum}");
+        assert_eq!(sum["orders_sent"], 0, "{sum}");
+        assert_eq!(sum["refusal_counts"]["eth_price_drift"], 1, "{sum}");
     });
 }
