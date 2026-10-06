@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """
 tools/chain_census/report.py: Stratified opportunity census reporting (Markdown + JSON).
-Conforms strictly to:
+Conforms strictly to r2 specifications:
 - Stratification: (Two-leg / Three-leg) x (in_whitelist) x (tax_covered) x (passed_persistence) x (passed_min_excess).
-- Segment metrics: sample count, duration p50/p90, <= 1 block close ratio, net profit sum & p50/p90, incumbent take rate.
-- Strict DEGENERATE rule: n < 20 marked as DEGENERATE, excluded from cross-segment extrapolation.
-- Anti-fabrication & no-24h extrapolation: pure interval sums, no synthetic extrapolations.
-- Complete waterfall / filter drop analysis: quantifies how much each filter dropped and missed profit.
+- No default filling for missing fields: missing fields are tallied in missing_fields_count and excluded from stats.
+- Unattributed episodes yield take_rate = null (None).
+- Waterfall and segmentation maintain identical handling for missing persistence.
+- Unknown episode types are surfaced separately / flagged (never coerced to TWO_LEG).
+- Strict DEGENERATE rule: n < 20 marked as DEGENERATE across overview, waterfall, and attribution.
+- Funnel explicitly notes independent marginal counting (non-additive).
+- Theoretical net profit explicitly noted as sum of peak net profits (theoretical upper bound).
+- Outputs from_block and to_block coverage.
 """
 
 from __future__ import annotations
@@ -36,29 +40,53 @@ def compute_linear_percentile(data: List[float], q: float) -> Optional[float]:
 
 
 def build_segment_stats(episodes: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Computes distribution metrics for a single segment of episodes."""
+    """Computes distribution metrics for a single segment of episodes without defaulting missing values."""
     n = len(episodes)
     is_degenerate = bool(n < 20)
     status = "DEGENERATE" if is_degenerate else "VALID"
     degen_reason = f"n_samples={n} < 20" if is_degenerate else None
 
-    durations = [float(e.get("duration_blocks", 1)) for e in episodes]
-    profits = [float(e.get("peak_net_profit_usdg", 0.0)) for e in episodes]
-    taken_count = sum(1 for e in episodes if e.get("taken_by_incumbent"))
+    missing_fields_count = 0
+    valid_durations: List[float] = []
+    valid_profits: List[float] = []
 
-    dur_p50 = compute_linear_percentile(durations, 50)
-    dur_p90 = compute_linear_percentile(durations, 90)
-    close_le1_count = sum(1 for d in durations if d <= 1.0)
-    close_le1_ratio = (close_le1_count / n) if n > 0 else 0.0
+    has_attribution_data = any("taken_by_incumbent" in e for e in episodes)
+    taken_count = 0
 
-    profit_sum = sum(profits)
-    profit_p50 = compute_linear_percentile(profits, 50)
-    profit_p90 = compute_linear_percentile(profits, 90)
+    for e in episodes:
+        dur = e.get("duration_blocks")
+        if dur is not None:
+            valid_durations.append(float(dur))
+        else:
+            missing_fields_count += 1
 
-    take_rate = (taken_count / n) if n > 0 else 0.0
+        prof = e.get("peak_net_profit_usdg")
+        if prof is not None:
+            valid_profits.append(float(prof))
+        else:
+            missing_fields_count += 1
+
+        if has_attribution_data and e.get("taken_by_incumbent") is True:
+            taken_count += 1
+
+    dur_p50 = compute_linear_percentile(valid_durations, 50)
+    dur_p90 = compute_linear_percentile(valid_durations, 90)
+    close_le1_count = sum(1 for d in valid_durations if d <= 1.0)
+    close_le1_ratio = (close_le1_count / len(valid_durations)) if valid_durations else 0.0
+
+    profit_sum = sum(valid_profits)
+    profit_p50 = compute_linear_percentile(valid_profits, 50)
+    profit_p90 = compute_linear_percentile(valid_profits, 90)
+
+    take_rate: Optional[float] = None
+    if has_attribution_data and n > 0:
+        take_rate = round(taken_count / n, 4)
 
     return {
         "n_samples": n,
+        "valid_duration_samples": len(valid_durations),
+        "valid_profit_samples": len(valid_profits),
+        "missing_fields_count": missing_fields_count,
         "status": status,
         "is_degenerate": is_degenerate,
         "degenerate_reason": degen_reason,
@@ -72,72 +100,100 @@ def build_segment_stats(episodes: List[Dict[str, Any]]) -> Dict[str, Any]:
             "total_net_profit_usdg": round(profit_sum, 4),
             "p50": round(profit_p50, 4) if profit_p50 is not None else None,
             "p90": round(profit_p90, 4) if profit_p90 is not None else None,
+            "profit_definition": "sum of peak net profits across episodes (theoretical upper bound)",
         },
         "incumbent_stats": {
-            "taken_count": taken_count,
-            "take_rate": round(take_rate, 4),
+            "taken_count": taken_count if has_attribution_data else None,
+            "take_rate": take_rate,
         },
     }
 
 
 def analyze_filter_waterfall(episodes: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
-    Quantifies the funnel drops:
+    Quantifies the funnel drops without defaulting missing persistence:
     1. Base population (all theoretical opportunities)
     2. Dropped by Whitelist
     3. Dropped by Tax cache missing
     4. Dropped by Persistence filter (close <= 1 block > 10%)
     5. Dropped by Min effective excess (< 3 bps)
     6. Surviving live-executable opportunities
+    Note: drops are independent marginal evaluations and are strictly non-additive.
     """
     total = len(episodes)
-    total_profit = sum(float(e.get("peak_net_profit_usdg", 0.0)) for e in episodes)
+    is_degenerate = bool(total < 20)
+    status = "DEGENERATE" if is_degenerate else "OK"
 
-    not_wl = [e for e in episodes if not e.get("in_whitelist", False)]
-    not_tax = [e for e in episodes if not e.get("tax_covered", False)]
-    not_persist = [e for e in episodes if not e.get("passed_persistence", True)]
-    not_excess = [e for e in episodes if not e.get("passed_min_excess", True)]
+    valid_profits = [float(e["peak_net_profit_usdg"]) for e in episodes if e.get("peak_net_profit_usdg") is not None]
+    total_profit = sum(valid_profits)
 
-    # Combined passing all live filters
-    passed_all = [
-        e for e in episodes
-        if e.get("in_whitelist", False)
-        and e.get("tax_covered", False)
-        and e.get("passed_persistence", True)
-        and e.get("passed_min_excess", True)
-    ]
+    missing_persistence_count = 0
+    not_wl = []
+    not_tax = []
+    not_persist = []
+    not_excess = []
+    passed_all = []
+
+    for e in episodes:
+        in_wl = e.get("in_whitelist")
+        tax_cov = e.get("tax_covered")
+        passed_prs = e.get("passed_persistence")
+        passed_exc = e.get("passed_min_excess")
+
+        if passed_prs is None:
+            missing_persistence_count += 1
+
+        if in_wl is False:
+            not_wl.append(e)
+        if tax_cov is False:
+            not_tax.append(e)
+        if passed_prs is False:
+            not_persist.append(e)
+        if passed_exc is False:
+            not_excess.append(e)
+
+        if in_wl is True and tax_cov is True and passed_prs is True and passed_exc is True:
+            passed_all.append(e)
+
+    def _profit_of(ep_list: List[Dict[str, Any]]) -> float:
+        return sum(float(e["peak_net_profit_usdg"]) for e in ep_list if e.get("peak_net_profit_usdg") is not None)
 
     return {
+        "status": status,
+        "is_degenerate": is_degenerate,
+        "note": "Filter drop counts are independent marginal counts evaluated without short-circuiting; they cannot be summed directly.",
+        "profit_note": "Profits are summed from episode peaks and represent theoretical upper bounds.",
         "total_population": {
             "count": total,
             "profit_usdg": round(total_profit, 2),
+            "missing_persistence_count": missing_persistence_count,
         },
         "filter_drops": {
             "dropped_by_whitelist": {
                 "count": len(not_wl),
                 "ratio": round(len(not_wl) / total, 4) if total > 0 else 0.0,
-                "missed_profit_usdg": round(sum(float(e.get("peak_net_profit_usdg", 0.0)) for e in not_wl), 2),
+                "missed_profit_usdg": round(_profit_of(not_wl), 2),
             },
             "dropped_by_tax_cache": {
                 "count": len(not_tax),
                 "ratio": round(len(not_tax) / total, 4) if total > 0 else 0.0,
-                "missed_profit_usdg": round(sum(float(e.get("peak_net_profit_usdg", 0.0)) for e in not_tax), 2),
+                "missed_profit_usdg": round(_profit_of(not_tax), 2),
             },
             "dropped_by_persistence": {
                 "count": len(not_persist),
                 "ratio": round(len(not_persist) / total, 4) if total > 0 else 0.0,
-                "missed_profit_usdg": round(sum(float(e.get("peak_net_profit_usdg", 0.0)) for e in not_persist), 2),
+                "missed_profit_usdg": round(_profit_of(not_persist), 2),
             },
             "dropped_by_min_excess": {
                 "count": len(not_excess),
                 "ratio": round(len(not_excess) / total, 4) if total > 0 else 0.0,
-                "missed_profit_usdg": round(sum(float(e.get("peak_net_profit_usdg", 0.0)) for e in not_excess), 2),
+                "missed_profit_usdg": round(_profit_of(not_excess), 2),
             },
         },
         "live_executable_survivors": {
             "count": len(passed_all),
             "ratio": round(len(passed_all) / total, 4) if total > 0 else 0.0,
-            "retained_profit_usdg": round(sum(float(e.get("peak_net_profit_usdg", 0.0)) for e in passed_all), 2),
+            "retained_profit_usdg": round(_profit_of(passed_all), 2),
         },
     }
 
@@ -147,24 +203,42 @@ def generate_census_report(
     attribution_summary: Optional[Dict[str, Any]] = None,
 ) -> Tuple[Dict[str, Any], str]:
     """
-    Generates structured JSON data and comprehensive Markdown report.
+    Generates structured JSON data and comprehensive Markdown report conforming to r2 requirements.
     """
+    total_episodes = len(episodes)
+    is_overall_degenerate = bool(total_episodes < 20)
+
+    # Determine from_block and to_block
+    blocks: List[int] = []
+    for ep in episodes:
+        for k in ("open_block", "close_block", "block_number"):
+            v = ep.get(k)
+            if v is not None and isinstance(v, (int, float)):
+                blocks.append(int(v))
+    from_block = min(blocks) if blocks else None
+    to_block = max(blocks) if blocks else None
+
     waterfall = analyze_filter_waterfall(episodes)
 
-    # 32 Segments breakdown
+    # Stratified grouping across segments
     segments: Dict[str, Dict[str, Any]] = {}
     grouped_episodes: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    unknown_type_eps: List[Dict[str, Any]] = []
 
     for ep in episodes:
-        t_type = ep.get("opportunity_type", "TWO_LEG")
-        wl = "WL" if ep.get("in_whitelist") else "NOWL"
-        tax = "TAX" if ep.get("tax_covered") else "NOTAX"
-        prs = "PERSIST" if ep.get("passed_persistence") else "NOPERSIST"
-        exc = "EXCESS" if ep.get("passed_min_excess") else "NOEXCESS"
+        t_type = ep.get("opportunity_type")
+        if t_type not in ("TWO_LEG", "THREE_LEG"):
+            t_type = "UNKNOWN"
+            unknown_type_eps.append(ep)
+
+        wl = "WL" if ep.get("in_whitelist") is True else ("NOWL" if ep.get("in_whitelist") is False else "MISSING_WL")
+        tax = "TAX" if ep.get("tax_covered") is True else ("NOTAX" if ep.get("tax_covered") is False else "MISSING_TAX")
+        prs = "PERSIST" if ep.get("passed_persistence") is True else ("NOPERSIST" if ep.get("passed_persistence") is False else "MISSING_PERSIST")
+        exc = "EXCESS" if ep.get("passed_min_excess") is True else ("NOEXCESS" if ep.get("passed_min_excess") is False else "MISSING_EXCESS")
         seg_name = f"{t_type}_{wl}_{tax}_{prs}_{exc}"
         grouped_episodes[seg_name].append(ep)
 
-    # Populate all possible combination buckets
+    # Build known combinations
     for t_type in ["TWO_LEG", "THREE_LEG"]:
         for wl in ["WL", "NOWL"]:
             for tax in ["TAX", "NOTAX"]:
@@ -174,36 +248,70 @@ def generate_census_report(
                         seg_eps = grouped_episodes.get(seg_name, [])
                         segments[seg_name] = build_segment_stats(seg_eps)
 
+    # Include any dynamically grouped segments (e.g. UNKNOWN or missing persistence buckets)
+    for seg_name, seg_eps in grouped_episodes.items():
+        if seg_name not in segments:
+            segments[seg_name] = build_segment_stats(seg_eps)
+
     # Macro breakdowns
     two_leg_eps = [e for e in episodes if e.get("opportunity_type") == "TWO_LEG"]
     three_leg_eps = [e for e in episodes if e.get("opportunity_type") == "THREE_LEG"]
 
     macro_summary = {
+        "overall_status": "DEGENERATE" if is_overall_degenerate else "OK",
+        "is_degenerate": is_overall_degenerate,
+        "from_block": from_block,
+        "to_block": to_block,
         "two_leg_macro": build_segment_stats(two_leg_eps),
         "three_leg_macro": build_segment_stats(three_leg_eps),
+        "unknown_type_macro": build_segment_stats(unknown_type_eps) if unknown_type_eps else None,
     }
 
+    # Harden attribution summary with DEGENERATE status
+    final_attr_summary = dict(attribution_summary or {})
+    if final_attr_summary:
+        n_attr = final_attr_summary.get("total_episodes", total_episodes)
+        final_attr_summary["is_degenerate"] = bool(n_attr < 20)
+        final_attr_summary["status"] = "DEGENERATE" if n_attr < 20 else "OK"
+
     report_json = {
-        "schema_version": "chain-census/1.0",
-        "total_opportunities": len(episodes),
+        "schema_version": "chain-census/2.0",
+        "coverage": {
+            "from_block": from_block,
+            "to_block": to_block,
+            "total_blocks": (to_block - from_block + 1) if (from_block is not None and to_block is not None) else 0,
+        },
+        "total_opportunities": total_episodes,
+        "overall_status": "DEGENERATE" if is_overall_degenerate else "OK",
+        "is_degenerate": is_overall_degenerate,
         "waterfall": waterfall,
         "macro_summary": macro_summary,
-        "attribution_summary": attribution_summary or {},
+        "attribution_summary": final_attr_summary,
         "segments": segments,
     }
 
     # Format Markdown
+    status_suffix = " (DEGENERATE - 样本量不足20)" if is_overall_degenerate else ""
     md_lines: List[str] = [
-        "# Robinhood 链全链套利机会普查 P1 离线量化报告",
+        f"# Robinhood 链全链套利机会普查 P1 离线量化报告{status_suffix}",
         "",
         "## 1. 机会全集概览",
-        f"- **总识别机会数**: {len(episodes)} 个",
-        f"- **两腿循环机会**: {len(two_leg_eps)} 个 (理论净利: {macro_summary['two_leg_macro']['net_profit_stats']['total_net_profit_usdg']} USDG)",
+        f"- **区块覆盖范围**: {from_block if from_block is not None else 'N/A'} -> {to_block if to_block is not None else 'N/A'}",
+        f"- **总识别机会数**: {total_episodes} 个" + (" *(状态: DEGENERATE, n < 20)*" if is_overall_degenerate else ""),
+        f"- **两腿循环机会**: {len(two_leg_eps)} 个 (理论净利: {macro_summary['two_leg_macro']['net_profit_stats']['total_net_profit_usdg']} USDG，注：各episode峰值之和上界)",
         f"- **三腿循环机会**: {len(three_leg_eps)} 个 (理论净利: {macro_summary['three_leg_macro']['net_profit_stats']['total_net_profit_usdg']} USDG)",
         f"- **两腿持续块数**: p50 = {macro_summary['two_leg_macro']['duration_stats']['p50']} 块, p90 = {macro_summary['two_leg_macro']['duration_stats']['p90']} 块",
         f"- **三腿持续块数**: p50 = {macro_summary['three_leg_macro']['duration_stats']['p50']} 块, p90 = {macro_summary['three_leg_macro']['duration_stats']['p90']} 块",
+    ]
+
+    if unknown_type_eps:
+        md_lines.append(f"- **未知类型机会 (单列)**: {len(unknown_type_eps)} 个")
+
+    md_lines.extend([
         "",
         "## 2. 现网过滤器拦截漏斗 (Filter Waterfall)",
+        "> **注意**: 各过滤器拦截行为独立判定、边际计数，绝不可直接相加；理论净利为各 episode 峰值净利之和（理论上界）。",
+        "",
         "| 过滤器 | 拦截数量 | 拦截占比 | 拦截错失利润 (USDG) |",
         "| :--- | :--- | :--- | :--- |",
         f"| **全链机会基线** | {waterfall['total_population']['count']} | 100.00% | {waterfall['total_population']['profit_usdg']} |",
@@ -214,18 +322,21 @@ def generate_census_report(
         f"| **最终现网可执行** | **{waterfall['live_executable_survivors']['count']}** | **{waterfall['live_executable_survivors']['ratio']*100:.2f}%** | **{waterfall['live_executable_survivors']['retained_profit_usdg']}** |",
         "",
         "## 3. 对手（车队）归因分析",
-    ]
+    ])
 
-    if attribution_summary:
+    if final_attr_summary:
+        take_pct = final_attr_summary.get('overall_take_percentage')
+        take_str = take_pct if take_pct is not None else "null (未归因)"
+        degen_note = " *(状态: DEGENERATE, n < 20)*" if final_attr_summary.get("is_degenerate") else ""
         md_lines.extend([
-            f"- **对手吃掉机会数**: {attribution_summary.get('matched_episodes', 0)} / {attribution_summary.get('total_episodes', 0)} ({attribution_summary.get('overall_take_percentage', '0%')})",
-            f"- **块内位置分布 (Top of Block)**: {attribution_summary.get('in_block_position_stats', {}).get('top_of_block_ratio', 0)*100:.2f}% 在 idx=0 首笔执行",
+            f"- **对手吃掉机会数**: {final_attr_summary.get('matched_episodes', 0)} / {final_attr_summary.get('total_episodes', 0)} ({take_str}){degen_note}",
+            f"- **块内位置分布 (Top of Block)**: {final_attr_summary.get('in_block_position_stats', {}).get('top_of_block_ratio', 0)*100:.2f}% 在 idx=0 首笔执行",
             "- **顶尖对手合约/发送者 Top 5**:",
         ])
-        for invoker, cnt in list(attribution_summary.get("top_invokers", {}).items())[:5]:
+        for invoker, cnt in list(final_attr_summary.get("top_invokers", {}).items())[:5]:
             md_lines.append(f"  - `{invoker}`: 吃掉 {cnt} 次")
     else:
-        md_lines.append("- *(暂无对手归因数据)*")
+        md_lines.append("- *(未提供归因数据，take_rate 标为 null)*")
 
     md_lines.extend([
         "",
@@ -241,7 +352,8 @@ def generate_census_report(
         p90_s = f"{s_data['duration_stats']['p90']}" if s_data['duration_stats']['p90'] is not None else "-"
         le1_s = f"{s_data['duration_stats']['close_le1_ratio']*100:.1f}%"
         profit_s = f"{s_data['net_profit_stats']['total_net_profit_usdg']}"
-        take_s = f"{s_data['incumbent_stats']['take_rate']*100:.1f}%"
+        t_rate = s_data['incumbent_stats']['take_rate']
+        take_s = f"{t_rate*100:.1f}%" if t_rate is not None else "null"
         status_tag = f"**{s_data['status']}**" if s_data['is_degenerate'] else "VALID"
 
         md_lines.append(

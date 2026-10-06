@@ -1089,3 +1089,46 @@ def test_crosscheck_degenerate_and_agreement():
     assert "status: OK" in res_large["conclusion"]
 
 
+def test_report_strict_r2_specifications():
+    from tools.chain_census.report import generate_census_report, build_segment_stats
+
+    # 1. Test missing fields not defaulted
+    episodes_with_missing = [
+        {"open_block": 100, "close_block": 105, "opportunity_type": "TWO_LEG"}, # duration and profit missing
+        {"open_block": 106, "close_block": 110, "duration_blocks": 4, "peak_net_profit_usdg": 50.0, "opportunity_type": "TWO_LEG"},
+    ]
+    stats = build_segment_stats(episodes_with_missing)
+    assert stats["missing_fields_count"] == 2
+    assert stats["valid_duration_samples"] == 1
+    assert stats["valid_profit_samples"] == 1
+    assert stats["net_profit_stats"]["total_net_profit_usdg"] == 50.0
+
+    # 2. Test unattributed episodes yield take_rate = null (None)
+    assert stats["incumbent_stats"]["take_rate"] is None
+    assert stats["incumbent_stats"]["taken_count"] is None
+
+    # 3. Test from_block and to_block, unknown type, and n < 20 DEGENERATE
+    episodes_diverse = [
+        {
+            "open_block": 1000,
+            "close_block": 1010,
+            "duration_blocks": 10,
+            "peak_net_profit_usdg": 10.0,
+            "opportunity_type": "FOUR_LEG", # Unknown type
+            "in_whitelist": True,
+            "tax_covered": True,
+            "passed_persistence": True,
+            "passed_min_excess": True,
+        }
+    ]
+    report_json, report_md = generate_census_report(episodes_diverse)
+    assert report_json["coverage"]["from_block"] == 1000
+    assert report_json["coverage"]["to_block"] == 1010
+    assert report_json["is_degenerate"] is True
+    assert report_json["overall_status"] == "DEGENERATE"
+    assert report_json["macro_summary"]["unknown_type_macro"] is not None
+    assert report_json["macro_summary"]["unknown_type_macro"]["n_samples"] == 1
+    assert "DEGENERATE" in report_md
+
+
+
