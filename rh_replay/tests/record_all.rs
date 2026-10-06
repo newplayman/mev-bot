@@ -211,6 +211,7 @@ fn off_mode_serialization_has_no_record_all_fields() {
         for k in ["would_block", "hook_unmodeled", "record_all_capped"] {
             assert!(!o.contains_key(k), "off mode leaked field {k}");
         }
+        assert!(s["estimate"].get("leg_tick_spans").is_none(), "off mode leaked leg_tick_spans");
     }
 }
 

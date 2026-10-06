@@ -137,12 +137,12 @@ fn swap_up_across_negative_to_positive_word_boundary() {
 
 #[test]
 fn swap_down_from_positive_into_negative_word() {
-    // Start tick 30 (word 0). 2e15 token0 in: sqrt_end = L*sqrt_start/(L + dx*sqrt_start) -> tick_end = floor(-24.97) = -25
-    // -> compressed floor(-25/60) = -1 -> word -1 (truncation toward zero would say word 0).
+    // Start tick 30 (word 0). 2e15 token0 in: sqrt_end = L*sqrt_start/(L + dx*sqrt_start) -> tick_end = floor(-10.0020) = -11
+    // -> compressed floor(-11/60) = -1 -> word -1 (truncation toward zero would say word 0).
     let spans = run(30, true, U256::from(2_000_000_000_000_000u64));
     let s = &spans.as_array().unwrap()[0];
     assert_eq!(s["tick_start"], 30);
-    assert_eq!(s["tick_end"], -25);
+    assert_eq!(s["tick_end"], -11);
     assert_eq!(s["word_start"], 0);
     assert_eq!(s["word_end"], -1);
 }
