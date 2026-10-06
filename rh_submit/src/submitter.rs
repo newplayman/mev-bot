@@ -501,7 +501,7 @@ impl Submitter {
         }
 
         // N5: pre-send window re-check against the LATEST in-memory head and the wall clock (no RPC, no IO).
-        // Python live_runner.py:1076 `_PreChargeGuard._recheck_margins`:
+        // Python live_runner.py:1132-1140 `_PreChargeGuard._recheck_margins`:
         //   blocks_left = max_block - runner._max_head ; secs_left = deadline - utc_epoch()
         //   if blocks_left < min_block_margin or secs_left < min_deadline_margin_s: raise PreChargeSkip
         if let Some((min_block, min_deadline_s)) = self.pre_send_margins {
