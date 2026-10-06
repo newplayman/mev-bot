@@ -24,7 +24,7 @@ def readme_commands():
 def test_readme_has_all_pipeline_steps():
     mods = [shlex.split(c)[2].split(".")[-1] for c in readme_commands()]
     assert mods == ["health_watch", "collect", "gate", "collect", "token_decimals", "episodes", "attribution", "report",
-                   "collect", "attribution", "report", "onchain_quoter", "tri_scanner"]
+                   "collect", "attribution", "report", "hook_census", "onchain_quoter", "tri_scanner"]
 
 
 def test_readme_has_no_ionice():

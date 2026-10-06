@@ -135,6 +135,18 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shard
 - 全链节新增 hooked 子集（及非 hooked）的集中度（前 1/3/5 笔、前 3 发起者）与去尾稳健性（去掉前 5 笔后的余额；整体前 5 笔里 hooked 的个数）。
 - attribution `summary.coverage.missing_legs`：未解码腿按原因（dropped_no_meta / dropped_other）、事件类别（V2/V3/V4）、venue 类别、是否 hooked（无元数据的 V4 记 unknown）、所在 tx 的 swap 数（1/2/3/4+）拆分，并给出含缺失腿的 tx 数（及 ≥2 swap 者），用于检验缺失是否偏向 hooked / 多腿；每笔对手输出 `meta_sources`。
 
+## P5 hook_census
+
+离线分型优先使用 registry、Initialize shards、attribution 和已落盘报价/txmeta；只有显式带 `--rpc --code-cache` 才会调用 `eth_getCode`。字节码 RPC 白名单只有 `eth_getCode`、`eth_blockNumber`、`eth_call`，`--max-rps` 上限 5，并按 hook 地址缓存供续跑。可选 `--trace-sample N --rpc ...` 仅抽取确认交易，`debug_traceTransaction` 限 2 RPS；RPC 不可用时记录 `DEBUG_UNAVAILABLE` 并正常结束。`$/h` 只在提供观测窗时计算，否则为 null。价差/Transfer 对账导出 token 级差异；传 `--token-prices`（token 到 decimals/price_usd 的 JSON map）才估 USD，hook 直接转给用户、native 转账和同币多腿可能无法唯一归因，应标 `AMBIGUOUS`。
+
+P5 节点数据布局示例（建议在分析机离线运行；如需 getCode，另行确认节点窗口并按 5 RPS 上限）：
+
+```bash
+python3 -m tools.chain_census.hook_census --registry /data/census_work/pool_registry.json --shards /data/census_p3asN/shards --attribution /data/census_work/attribution.json --onchain-quotes /data/census_work/onchain_quotes.jsonl.gz --txmeta /data/census_work/txmeta.jsonl.gz --window-hours 24 --out /data/census_work/hook_census.json
+```
+
+可选字节码补全参数：`--rpc http://127.0.0.1:8547 --code-cache /data/census_work/hook_code_cache.json --max-rps 5`。缓存记录 codehash、长度、PUSH4 selector 和**推算**功能提示。receipt 对账使用 shards V4 Swap 与 txmeta Transfer；提供 `--pool-manager` 才执行，另可用 `--token-prices /data/census_work/token_prices.json` 估 USD。缺少必要输入时结果明确标 `NOT_RUN`，不把净额假装成 hook 返利。
+
 ## 链上精确报价旁路（onchain_quoter，步骤 2）
 对引擎估不了价的信号（hooked V4 / 窗口未初始化 / 费率未验证 / 搜索撞上限）在节点上用 `eth_call` + state override 注入 `contracts/UniversalOpportunityQuoter.sol`（地址 0x…4663）做**精确两腿往返**（`quoteLeg`：cheap 池用计价币买入、expensive 池卖出，引擎方向；不用 `quoteRoundtripUniversal` 因其只返回两个方向里最优者）。hook 在 eth_call 里真实执行。只读：仅 eth_call / eth_blockNumber / eth_getBlockByNumber（白名单，其它方法直接拒绝）。
 - 字节码：`--quoter-bytecode-file`（预编译 runtime hex）或 `RH_BYTECODE_DIR/UniversalOpportunityQuoter.bin-runtime.hex`（与 radar_full_scanner 同机制），都没有才回退 solc（节点无 solc 时必须预先提供）。
