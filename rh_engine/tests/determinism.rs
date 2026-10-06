@@ -650,5 +650,4 @@ fn test_concurrent_completion_order_race_repro() {
 
     assert_eq!(id_match_count, num_iterations, "All {}/{} iterations passed with ID matching", id_match_count, num_iterations);
     assert_eq!(fifo_inversion_count, num_iterations, "All {}/{} iterations inverted without ID matching", fifo_inversion_count, num_iterations);
-    println!("[Race Repro Evidence] Fix CONFIRMED: ID matching guarantees 100% replay determinism regardless of completion order!");
 }
