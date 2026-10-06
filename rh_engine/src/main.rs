@@ -1467,7 +1467,7 @@ mod tests {
         let (doc, io) = run_script(&[
             (10, 1, A, false), (10, 2, A, false),
             (11, 1, A, true), (11, 2, A, false), (11, 3, A, false),
-            (12, 1, A, false),
+            (12, 1, A, false), (12, 2, A, false), (13, 1, A, false),
         ]);
         assert_eq!(doc["last_applied_block"], 11);
         assert_eq!(doc["last_block_complete"], true);
@@ -1478,7 +1478,7 @@ mod tests {
         assert_eq!(p["last_applied_block"], 11);
         assert_eq!(p["log_index"], 3);
         assert!(p.get("touched_in_partial_block").is_none());
-        assert!(io.q.is_empty(), "boundary log consumed");
+        assert!(io.q.is_empty(), "boundary log and everything queued after it consumed (drain drops later blocks)");
         assert!(io.now < Duration::from_secs(1), "no waiting needed");
     }
 
