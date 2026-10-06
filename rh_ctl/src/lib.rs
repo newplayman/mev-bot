@@ -9,6 +9,7 @@ pub mod journal;
 pub mod kill_file;
 pub mod seqlock;
 pub mod server;
+pub mod settlement;
 pub mod tracker;
 pub mod types;
 
@@ -17,10 +18,13 @@ pub use error::{CtlError, Refusal, RefusalReason};
 pub use events::{DiagEvent, Event, EventsLogger, FundsEvent, FundsKind, MpmcRing};
 pub use flock::StateFlock;
 pub use gate::{CheckOrder, Gate, GateConfig, LeaseSnapshot, Permit};
-pub use journal::PresendJournal;
+pub use journal::{PresendJournal, SettlementCorrection};
 pub use kill_file::KillFileChecker;
 pub use seqlock::SeqLock;
 pub use server::{verify_parent_dir, ControlPlaneServer, ServerConfig, TraceLogger};
+pub use settlement::{
+    apply_settlement_correction, reconcile_order_settlement, SettlementRpcClient, TxReceipt,
+};
 pub use tracker::{InFlightOrder, InFlightSettlement, OutcomeTracker};
 pub use types::*;
 

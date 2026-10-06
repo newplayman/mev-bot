@@ -127,6 +127,8 @@ pub enum CtlError {
     SettlementHalt(String),
     /// Lease grant refused by the absolute spend / gas cap validation.
     LeaseRefused(String),
+    /// Evidence lookup or RPC query failed during settlement reconciliation.
+    ReconciliationFailed(String),
 }
 
 impl fmt::Display for CtlError {
@@ -142,6 +144,7 @@ impl fmt::Display for CtlError {
             Self::AlreadyHalted(s) => write!(f, "Control plane halted: {}", s),
             Self::SettlementHalt(s) => write!(f, "Settlement halt: {}", s),
             Self::LeaseRefused(s) => write!(f, "Lease refused: {}", s),
+            Self::ReconciliationFailed(s) => write!(f, "Reconciliation failed: {}", s),
         }
     }
 }
