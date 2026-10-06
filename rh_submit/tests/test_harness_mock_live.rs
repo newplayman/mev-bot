@@ -26,7 +26,17 @@ fn get_harness_bin() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_rh-ctl-harness"))
 }
 
+static PORT_COUNTER: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
+
 fn pick_unused_loopback_port() -> u16 {
+    let offset = PORT_COUNTER.fetch_add(7, std::sync::atomic::Ordering::Relaxed) % 5000;
+    for base in 35000..45000 {
+        let port = base + offset;
+        if let Ok(listener) = std::net::TcpListener::bind(("127.0.0.1", port)) {
+            drop(listener);
+            return port;
+        }
+    }
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind free port");
     listener.local_addr().unwrap().port()
 }
@@ -60,6 +70,21 @@ fn send_json(stream: &mut UnixStream, val: &Value) {
     msg.push('\n');
     stream.write_all(msg.as_bytes()).expect("write to UDS");
     stream.flush().expect("flush UDS");
+}
+
+fn connect_uds_retry(sock_path: &Path, timeout: Duration) -> UnixStream {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if sock_path.exists() {
+            if let Ok(stream) = UnixStream::connect(sock_path) {
+                return stream;
+            }
+        }
+        if Instant::now() >= deadline {
+            panic!("failed to connect to UDS at {:?} within {:?}", sock_path, timeout);
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 fn rpc_call(rpc_port: u16, method: &str, params: Value) -> Value {
@@ -193,20 +218,12 @@ fn test_harness_mock_live_full_pipeline() {
         .arg("--synthetic-outcome-delay-ms")
         .arg("150")
         .arg("--exit-after-orders")
+        .stderr(std::process::Stdio::inherit())
         .spawn()
         .expect("spawn harness in mock-live");
 
-    // Wait until socket is created
-    let t_wait = Instant::now();
-    while !sock_path.exists() {
-        if t_wait.elapsed() > Duration::from_secs(5) {
-            panic!("harness did not create socket in time");
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-
     // Connect fake Python client over real UDS
-    let mut stream = UnixStream::connect(&sock_path).expect("connect to UDS");
+    let mut stream = connect_uds_retry(&sock_path, Duration::from_secs(10));
     let mut reader = BufReader::new(stream.try_clone().expect("clone unixstream"));
 
     // 1. Receive hello (v0.3, mock-live)
@@ -520,15 +537,8 @@ fn test_harness_mock_live_consecutive_synthetic_orders_success() {
         .spawn()
         .expect("spawn harness in mock-live");
 
-    let t_wait = Instant::now();
-    while !sock_path.exists() {
-        if t_wait.elapsed() > Duration::from_secs(5) {
-            panic!("harness did not create socket in time");
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-
-    let mut stream = UnixStream::connect(&sock_path).expect("connect to UDS");
+    // Connect fake Python client over real UDS
+    let mut stream = connect_uds_retry(&sock_path, Duration::from_secs(10));
     let mut reader = BufReader::new(stream.try_clone().expect("clone unixstream"));
 
     // 1. Hello
@@ -690,15 +700,8 @@ fn test_harness_mock_live_wrong_hash_override_trips_halt_and_propagates_to_clien
         .spawn()
         .expect("spawn harness in mock-live with wrong-hash override");
 
-    let t_wait = Instant::now();
-    while !sock_path.exists() {
-        if t_wait.elapsed() > Duration::from_secs(5) {
-            panic!("harness did not create socket in time");
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-
-    let mut stream = UnixStream::connect(&sock_path).expect("connect to UDS");
+    // Connect fake Python client over real UDS
+    let mut stream = connect_uds_retry(&sock_path, Duration::from_secs(10));
     let mut reader = BufReader::new(stream.try_clone().expect("clone unixstream"));
 
     let hello_line = read_line(&mut reader, Duration::from_secs(5));
@@ -820,15 +823,8 @@ fn test_harness_aux_outcome_handoff_failure_halts() {
         .spawn()
         .expect("spawn harness with dropped aux worker");
 
-    let t_wait = Instant::now();
-    while !sock_path.exists() {
-        if t_wait.elapsed() > Duration::from_secs(5) {
-            panic!("harness did not create socket in time");
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-
-    let mut stream = UnixStream::connect(&sock_path).expect("connect to UDS");
+    // Connect fake Python client over real UDS
+    let mut stream = connect_uds_retry(&sock_path, Duration::from_secs(10));
     let mut reader = BufReader::new(stream.try_clone().expect("clone unixstream"));
 
     let hello_line = read_line(&mut reader, Duration::from_secs(5));

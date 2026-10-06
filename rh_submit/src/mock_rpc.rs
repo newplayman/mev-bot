@@ -39,12 +39,41 @@ pub struct MockReceiptRecord {
     pub available_at: Option<Instant>,
 }
 
+impl MockReceiptRecord {
+    pub fn new_success(tx_hash: &str, block_number: u64) -> Self {
+        Self {
+            tx_hash: tx_hash.to_string(),
+            status: 1,
+            gas_used: 150_000,
+            effective_gas_price: 1_000_000_000,
+            block_number,
+            outcome_result: OutcomeResult::Success,
+            token_deltas: Vec::new(),
+            available_at: Some(Instant::now()),
+        }
+    }
+
+    pub fn new_revert(tx_hash: &str, block_number: u64) -> Self {
+        Self {
+            tx_hash: tx_hash.to_string(),
+            status: 0,
+            gas_used: 50_000,
+            effective_gas_price: 1_000_000_000,
+            block_number,
+            outcome_result: OutcomeResult::Revert,
+            token_deltas: Vec::new(),
+            available_at: Some(Instant::now()),
+        }
+    }
+}
+
 #[derive(Clone)]
 struct ServerState {
     executor: String,
     signer: String,
     head_block: Arc<AtomicU64>,
     nonce: Arc<AtomicU64>,
+    pending_nonce: Arc<AtomicU64>,
     receipts: Arc<Mutex<HashMap<String, MockReceiptRecord>>>,
     shutdown: Arc<AtomicBool>,
 }
@@ -82,6 +111,7 @@ impl MockReadRpcServer {
             signer,
             head_block: Arc::new(AtomicU64::new(initial_block)),
             nonce: Arc::new(AtomicU64::new(initial_nonce)),
+            pending_nonce: Arc::new(AtomicU64::new(initial_nonce)),
             receipts: Arc::new(Mutex::new(HashMap::new())),
             shutdown: Arc::new(AtomicBool::new(false)),
         };
@@ -125,6 +155,16 @@ impl MockReadRpcServer {
 
     pub fn update_nonce(&self, nonce: u64) {
         self.state.nonce.store(nonce, Ordering::Relaxed);
+        self.state.pending_nonce.store(nonce, Ordering::Relaxed);
+    }
+
+    pub fn update_pending_nonce(&self, nonce: u64) {
+        self.state.pending_nonce.store(nonce, Ordering::Relaxed);
+    }
+
+    pub fn set_nonces(&self, latest: u64, pending: u64) {
+        self.state.nonce.store(latest, Ordering::Relaxed);
+        self.state.pending_nonce.store(pending, Ordering::Relaxed);
     }
 
     pub fn register_receipt(&self, record: MockReceiptRecord) {
@@ -161,10 +201,13 @@ fn handle_connection(mut stream: TcpStream, state: ServerState) {
                 if trimmed.is_empty() {
                     break;
                 }
-                if let Some(rest) = trimmed.strip_prefix("Content-Length:")
-                    && let Ok(len) = rest.trim().parse::<usize>()
-                {
-                    content_length = len;
+                if let Some(colon_pos) = trimmed.find(':') {
+                    let name = trimmed[..colon_pos].trim();
+                    if name.eq_ignore_ascii_case("content-length") {
+                        if let Ok(len) = trimmed[colon_pos + 1..].trim().parse::<usize>() {
+                            content_length = len;
+                        }
+                    }
                 }
             }
             Err(_) => return,
@@ -206,6 +249,7 @@ fn handle_connection(mut stream: TcpStream, state: ServerState) {
 
     let _ = stream.write_all(resp_http.as_bytes());
     let _ = stream.flush();
+    let _ = stream.shutdown(std::net::Shutdown::Both);
 }
 
 fn process_rpc_call(method: &str, params: &Value, state: &ServerState) -> Value {
@@ -217,7 +261,12 @@ fn process_rpc_call(method: &str, params: &Value, state: &ServerState) -> Value 
             json!(format!("0x{:x}", b))
         }
         "eth_getTransactionCount" => {
-            let n = state.nonce.load(Ordering::Relaxed);
+            let tag = params.get(1).and_then(|v| v.as_str()).unwrap_or("latest");
+            let n = if tag == "pending" {
+                state.pending_nonce.load(Ordering::Relaxed)
+            } else {
+                state.nonce.load(Ordering::Relaxed)
+            };
             json!(format!("0x{:x}", n))
         }
         "eth_getBalance" => json!("0x1000000000000000000"), // 1 ETH
