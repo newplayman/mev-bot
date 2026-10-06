@@ -932,7 +932,7 @@ fn test_stop_path_9_journal_full() {
         0,
         clock.monotonic_now_ns(),
     ));
-    gate.set_nonce_snapshot(snapshot);
+    gate.set_nonce_snapshot(snapshot.clone());
 
     gate.grant_lease(&rh_ctl::types::GrantLease {
         seq: 1,
@@ -975,6 +975,7 @@ fn test_stop_path_9_journal_full() {
         lease_remaining_orders: 9,
         lease_remaining_wei: 900_000,
     });
+    snapshot.update(1, 0, clock.monotonic_now_ns());
 
     assert!(journal.is_full());
 
