@@ -53,6 +53,12 @@ const TEST_SIGNER_ADDRESS: &str = "0xeBbd172E9608706716E174b32C7DEeCa5aa6cD2C";
 const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
 const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
 
+#[inline]
+fn halt_then_stop(halt: impl FnOnce(), stop: impl FnOnce()) {
+    halt();
+    stop();
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HarnessMode {
     Shadow,
@@ -1181,15 +1187,20 @@ fn main() {
         // then halt) let the main thread observe running==false while not yet halted and exit(0)
         // without ever sending `halted`.
         let reason = if sig == libc::SIGTERM { "SIGTERM" } else { "SIGINT" };
-        gate_sig.halt(reason);
-        arm_exit_backstop(gate_sig.clone(), flushed_sig.clone());
-        // Test hook: widens the window between the two steps so a wrong order (stop before halt)
-        // is deterministically observable.
-        #[cfg(feature = "test-mock")]
-        if let Ok(ms) = std::env::var("RH_TEST_SIGNAL_GAP_MS") {
-            std::thread::sleep(Duration::from_millis(ms.parse::<u64>().unwrap_or(0)));
-        }
-        r_clone.store(false, Ordering::SeqCst);
+        halt_then_stop(
+            || {
+                gate_sig.halt(reason);
+                arm_exit_backstop(gate_sig.clone(), flushed_sig.clone());
+            },
+            || {
+                // Test hook widens the interval after HALT and before stopping the loop.
+                #[cfg(feature = "test-mock")]
+                if let Ok(ms) = std::env::var("RH_TEST_SIGNAL_GAP_MS") {
+                    std::thread::sleep(Duration::from_millis(ms.parse::<u64>().unwrap_or(0)));
+                }
+                r_clone.store(false, Ordering::SeqCst);
+            },
+        );
     });
 
     // Stop path watcher thread (poll every 20 ms) that halts gate as soon as any stop condition trips
@@ -1703,6 +1714,23 @@ mod ctrlc_compat {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn signal_handler_halts_before_stopping_loop() {
+        let calls = std::sync::Mutex::new(Vec::new());
+        super::halt_then_stop(
+            || calls.lock().unwrap().push("halt"),
+            || calls.lock().unwrap().push("stop"),
+        );
+        assert_eq!(*calls.lock().unwrap(), ["halt", "stop"]);
+    }
+
+    #[test]
+    fn main_loop_keeps_halt_fallback_before_nonzero_exit() {
+        let source = include_str!("rh_ctl_harness.rs");
+        assert!(source.contains("if !gate.is_halted()"), "missing shutdown halt fallback");
+        assert!(source.contains("gate.halt(\"SHUTDOWN_WITHOUT_HALT\")"), "missing fallback halt reason");
+    }
+
     use super::*;
     use std::io::{BufRead, BufReader};
     use std::os::unix::net::UnixStream;

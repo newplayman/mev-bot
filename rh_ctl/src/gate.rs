@@ -277,6 +277,8 @@ pub struct Gate {
     nonce_ahead_grace_ns: AtomicU64,
     poller_stale_bound_ns: AtomicU64,
     poller_continuous_stale_halt_ns: AtomicU64,
+    #[cfg(any(test, feature = "test-helpers"))]
+    commit_recheck_barrier: Mutex<Option<Arc<(std::sync::Barrier, std::sync::Barrier)>>>,
 }
 
 impl Gate {
@@ -339,6 +341,8 @@ impl Gate {
             nonce_ahead_grace_ns: AtomicU64::new(grace),
             poller_stale_bound_ns: AtomicU64::new(stale_bound),
             poller_continuous_stale_halt_ns: AtomicU64::new(continuous_halt),
+            #[cfg(any(test, feature = "test-helpers"))]
+            commit_recheck_barrier: Mutex::new(None),
         }
     }
 
@@ -375,6 +379,14 @@ impl Gate {
     pub fn set_poller_bounds_for_test(&self, stale_bound_ns: u64, continuous_halt_bound_ns: u64) {
         self.poller_stale_bound_ns.store(stale_bound_ns, Ordering::Release);
         self.poller_continuous_stale_halt_ns.store(continuous_halt_bound_ns, Ordering::Release);
+    }
+
+    #[cfg(any(test, feature = "test-helpers"))]
+    pub fn set_commit_recheck_barrier_for_test(
+        &self,
+        barrier: Arc<(std::sync::Barrier, std::sync::Barrier)>,
+    ) {
+        *self.commit_recheck_barrier.lock().unwrap() = Some(barrier);
     }
 
     pub fn set_outbound_sender(&self, tx: Sender<OutboundMessage>) {
@@ -893,6 +905,11 @@ impl Gate {
             Done(u64),
         }
         let worst_case = permit.order.worst_case_wei;
+        #[cfg(any(test, feature = "test-helpers"))]
+        if let Some(barriers) = self.commit_recheck_barrier.lock().unwrap().clone() {
+            barriers.0.wait();
+            barriers.1.wait();
+        }
         let step = self.lease.modify(|l| {
             if !l.active {
                 return CommitStep::Revoked(RefusalReason::NoValidLease);
