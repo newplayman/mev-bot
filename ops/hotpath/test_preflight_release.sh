@@ -105,5 +105,19 @@ echo "== C9 release + test-mock must not build (rh_sender, rh_submit)"
 ( cd "${ROOT}/rh_submit" && cargo build --release --features test-mock >/dev/null 2>&1 ); rc=$?
 [ "${rc}" -eq 101 ] && ok "rh_submit release+test-mock: exit ${rc}" || bad "rh_submit release+test-mock: exit ${rc}, expected 101"
 
+echo "== C10 live + test-mock mutual exclusion must fail in build.rs / compile_error"
+( cd "${ROOT}/rh_submit" && cargo build --release --features live,test-mock >/dev/null 2>&1 ); rc=$?
+[ "${rc}" -eq 101 ] && ok "rh_submit release+live+test-mock: exit ${rc} (mutually exclusive)" || bad "rh_submit release+live+test-mock: exit ${rc}, expected 101"
+( cd "${ROOT}/rh_engine" && cargo build --release --features live,test-mock >/dev/null 2>&1 ); rc=$?
+[ "${rc}" -eq 101 ] && ok "rh_engine release+live+test-mock: exit ${rc} (mutually exclusive)" || bad "rh_engine release+live+test-mock: exit ${rc}, expected 101"
+
+echo "== C11 preflight accepts release binary with live feature"
+mk live_bin '{"bin":"rh-engine","version":"0.1.0","profile":"release","opt_level":"3","test_bypasses_compiled":false,"features":["live"]}' "live_bin"
+"${PRE}" "${FK}/live_bin" >/dev/null 2>&1; expect_rc "fake live binary accepted" 0 $?
+
+echo "== C12 perf + live must fail in build.rs"
+( cd "${ROOT}/rh_submit" && cargo build --profile perf --features live >/dev/null 2>&1 ); rc=$?
+[ "${rc}" -eq 101 ] && ok "perf+live: exit ${rc} (forbidden)" || bad "perf+live: exit ${rc}, expected 101"
+
 echo "== SUMMARY failures=${FAIL}"
 [ "${FAIL}" -eq 0 ]

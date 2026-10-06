@@ -19,6 +19,8 @@ fn main() {
         &[
             #[cfg(feature = "test-helpers")]
             "test-helpers",
+            #[cfg(feature = "live")]
+            "live",
         ],
     );
     let temp_dir = tempfile::tempdir().expect("failed to create temp dir");

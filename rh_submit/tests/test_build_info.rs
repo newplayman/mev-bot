@@ -48,6 +48,12 @@ fn test_harness_build_info_matches_actual_build() {
         "features list must mirror feature set ({})",
         json
     );
+    assert_eq!(
+        json.contains("\"live\""),
+        cfg!(feature = "live"),
+        "features list must mirror live feature ({})",
+        json
+    );
     assert_eq!(rh_submit::TEST_BYPASSES_COMPILED, cfg!(feature = "test-mock"));
 }
 

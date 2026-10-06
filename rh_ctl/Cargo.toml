@@ -40,6 +40,8 @@ tempfile = "3"
 [features]
 default = []
 test-helpers = []
+live = []
+perf = []
 
 [profile.perf]
 inherits = "dev"

@@ -1,3 +1,6 @@
+#[cfg(all(feature = "live", any(feature = "test-mock", feature = "perf")))]
+compile_error!("feature 'live' is mutually exclusive with test-mock / perf");
+
 pub mod converter;
 pub mod corpus_writer;
 pub mod diag_writer;

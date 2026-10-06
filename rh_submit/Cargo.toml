@@ -6,6 +6,8 @@ edition = "2024"
 [features]
 default = []
 test-mock = ["rh_sender/test-mock", "rh_ctl/test-helpers"]
+live = ["rh_sender/live", "rh_ctl/live"]
+perf = []
 
 [dependencies]
 rh_ctl = { path = "../rh_ctl" }

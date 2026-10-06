@@ -6,6 +6,9 @@
 //! - `rh_signer`: Restricted zeroizing ECDSA signer with exact calldata validation
 //! - `rh_sender`: Pre-warmed TLS sender with unforgeable gate permit enforcement (refuse by default)
 
+#[cfg(all(feature = "live", any(feature = "test-mock", feature = "perf")))]
+compile_error!("feature 'live' is mutually exclusive with test-mock / perf");
+
 #[cfg(any(test, feature = "test-mock"))]
 pub mod mock_rpc;
 pub mod gas_model;

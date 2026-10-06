@@ -1,5 +1,8 @@
 //! rh_sender: Low-latency transaction send path and receipt tracker for rh-hotpath.
 
+#[cfg(all(feature = "live", any(feature = "test-mock", feature = "perf")))]
+compile_error!("feature 'live' is mutually exclusive with test-mock / perf");
+
 pub mod classify;
 pub(crate) mod connection;
 pub mod sender;

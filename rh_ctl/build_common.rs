@@ -35,6 +35,20 @@ fn rh_guard_test_features(features: &[(&str, &str)]) {
     let profile = std::env::var("PROFILE").unwrap_or_default();
     let dir = rh_profile_dir();
     let out = std::env::var("OUT_DIR").unwrap_or_default();
+    if std::env::var("CARGO_FEATURE_LIVE").is_ok() {
+        let is_perf = dir == "perf" || out.contains("/perf/");
+        if is_perf {
+            panic!("feature 'live' cannot be enabled in perf builds");
+        }
+        for (env_name, feat) in features {
+            if std::env::var(env_name).is_ok() {
+                panic!("feature 'live' is mutually exclusive with '{}'", feat);
+            }
+        }
+        if std::env::var("CARGO_FEATURE_TEST_HELPERS").is_ok() {
+            panic!("feature 'live' is mutually exclusive with 'test-helpers'");
+        }
+    }
     for (env_name, feat) in features {
         if std::env::var(env_name).is_err() {
             continue;

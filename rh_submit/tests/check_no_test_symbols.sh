@@ -24,9 +24,11 @@ cd "${CRATE_DIR}"
 PROFILE_DIR="release"
 EXPLICIT_FILES=()
 POSITIVE_CONTROL=0
+FEATURES_FLAG=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --positive-control) POSITIVE_CONTROL=1; PROFILE_DIR="debug"; shift ;;
+        --live) FEATURES_FLAG="--features live"; shift ;;
         --profile) PROFILE_DIR="$2"; shift 2 ;;
         --file) shift; while [ $# -gt 0 ] && [[ "$1" != --* ]]; do EXPLICIT_FILES+=("$1"); shift; done ;;
         *) echo "unknown argument: $1"; exit 2 ;;
@@ -45,10 +47,10 @@ if [ "${#EXPLICIT_FILES[@]}" -gt 0 ]; then
     TARGET_FILES=("${EXPLICIT_FILES[@]}")
 else
     if [ "${PROFILE_DIR}" = "release" ]; then
-        echo "Building rh_submit in release mode (no features)..."
-        (cd "${CRATE_DIR}" && cargo build --release)
-        echo "Building rh_engine in release mode (no features)..."
-        (cd "${ENGINE_DIR}" && cargo build --release)
+        echo "Building rh_submit in release mode (${FEATURES_FLAG:-no features})..."
+        (cd "${CRATE_DIR}" && cargo build --release ${FEATURES_FLAG})
+        echo "Building rh_engine in release mode (${FEATURES_FLAG:-no features})..."
+        (cd "${ENGINE_DIR}" && cargo build --release ${FEATURES_FLAG})
     fi
 
     SUBMIT_TARGET="${CARGO_TARGET_DIR:-${CRATE_DIR}/target}"

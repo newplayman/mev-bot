@@ -279,6 +279,20 @@ pub fn load_addresses(path: &Path) -> anyhow::Result<Vec<String>> {
 }
 
 fn main() -> anyhow::Result<()> {
+    rh_ctl::build_info::handle_build_info_flag(
+        "rh-engine",
+        env!("CARGO_PKG_VERSION"),
+        env!("RH_BUILD_PROFILE"),
+        env!("RH_BUILD_OPT_LEVEL"),
+        rh_submit::TEST_BYPASSES_COMPILED,
+        &[
+            #[cfg(feature = "test-mock")]
+            "test-mock",
+            #[cfg(feature = "live")]
+            "live",
+        ],
+    );
+
     let cli = Cli::parse();
     match cli.command {
         Commands::Run(args) => {

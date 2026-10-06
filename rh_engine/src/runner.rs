@@ -260,6 +260,8 @@ pub enum EngineMode {
     Refuse,
     Shadow,
     MockLive,
+    #[cfg(feature = "live")]
+    Live,
 }
 
 impl EngineMode {
@@ -277,10 +279,14 @@ impl EngineMode {
                     Ok(Self::MockLive)
                 }
             }
-            "live" => Err("Live mode is compile-time absent in this binary".to_string()),
+            #[cfg(feature = "live")]
+            "live" => Ok(Self::Live),
+            #[cfg(not(feature = "live"))]
+            "live" => Err("Live mode is compile-time absent in this binary (requires feature 'live')".to_string()),
             other => Err(format!(
-                "invalid mode '{}': must be refuse | shadow | mock-live",
-                other
+                "invalid mode '{}': must be refuse | shadow | mock-live{}",
+                other,
+                if cfg!(feature = "live") { " | live" } else { "" }
             )),
         }
     }
@@ -374,6 +380,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let mode = EngineMode::parse(&args.mode).map_err(|e| anyhow::anyhow!(e))?;
 
     // D7: modes that reach signing (mock-live now, live later) require --eth-usd-start
+    #[cfg(feature = "live")]
+    let reaches_signing = matches!(mode, EngineMode::MockLive | EngineMode::Live);
+    #[cfg(not(feature = "live"))]
     let reaches_signing = matches!(mode, EngineMode::MockLive);
     if reaches_signing {
         match args.eth_usd_start {
@@ -459,6 +468,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             EngineMode::Refuse => SubmitMode::Refuse,
             EngineMode::Shadow => SubmitMode::Shadow,
             EngineMode::MockLive => SubmitMode::MockLive,
+            #[cfg(feature = "live")]
+            EngineMode::Live => SubmitMode::Live,
         };
         assert_backdoor_build_is_offline(submit_mode, &endpoints)
             .map_err(|e| anyhow::anyhow!("H2 network safety violation: {}", e))?;
@@ -524,6 +535,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         EngineMode::Refuse => ("refuse".to_string(), SubmitMode::Refuse, false, false),
         EngineMode::Shadow => ("shadow".to_string(), SubmitMode::Shadow, false, false),
         EngineMode::MockLive => ("mock-live".to_string(), SubmitMode::MockLive, true, true),
+        #[cfg(feature = "live")]
+        EngineMode::Live => ("live".to_string(), SubmitMode::Live, true, true),
     };
 
     let gate_config = GateConfig {
