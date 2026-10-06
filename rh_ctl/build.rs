@@ -1,8 +1,8 @@
+include!("build_common.rs");
+
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
-    if std::env::var("CARGO_FEATURE_TEST_HELPERS").is_ok()
-        && std::env::var("PROFILE").as_deref() == Ok("release")
-    {
-        panic!("feature 'test-helpers' cannot be enabled in release builds");
-    }
+    println!("cargo:rerun-if-changed=build_common.rs");
+    rh_emit_build_env();
+    rh_guard_test_features(&[("CARGO_FEATURE_TEST_HELPERS", "test-helpers")]);
 }

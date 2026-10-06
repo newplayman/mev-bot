@@ -482,6 +482,19 @@ pub(crate) fn flush_halted_and_shutdown(server: ControlPlaneServer, timeout: Dur
 }
 
 fn main() {
+    // --build-info FIRST: no socket, no file, no state is touched.
+    rh_ctl::build_info::handle_build_info_flag(
+        "rh-ctl-harness",
+        env!("CARGO_PKG_VERSION"),
+        env!("RH_BUILD_PROFILE"),
+        env!("RH_BUILD_OPT_LEVEL"),
+        rh_submit::TEST_BYPASSES_COMPILED,
+        &[
+            #[cfg(feature = "test-mock")]
+            "test-mock",
+        ],
+    );
+
     let _ = rustls::crypto::ring::default_provider().install_default();
 
     let cli = match parse_cli() {
@@ -491,6 +504,25 @@ fn main() {
             std::process::exit(1);
         }
     };
+
+    // Defense in depth: a build carrying test bypasses may only run refuse/shadow/mock-live with
+    // loopback-only endpoints; otherwise exit non-zero BEFORE any socket / file is touched.
+    {
+        let guard_mode = match cli.mode {
+            HarnessMode::Shadow => SubmitMode::Shadow,
+            HarnessMode::Refuse => SubmitMode::Refuse,
+            #[cfg(feature = "test-mock")]
+            HarnessMode::MockLive => SubmitMode::MockLive,
+        };
+        #[cfg(feature = "test-mock")]
+        let endpoints: Vec<String> = vec![cli.mock_rpc_addr.to_string()];
+        #[cfg(not(feature = "test-mock"))]
+        let endpoints: Vec<String> = Vec::new();
+        if let Err(e) = rh_submit::assert_backdoor_build_is_offline(guard_mode, &endpoints) {
+            eprintln!("rh-ctl-harness fatal: {}", e);
+            std::process::exit(2);
+        }
+    }
 
     // H1 Check: refuse at startup ANY path under /home/ubuntu/rh before touching filesystem
     if let Err(e) = rh_submit::path_safety::verify_paths_safe(

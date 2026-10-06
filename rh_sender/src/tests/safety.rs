@@ -365,3 +365,25 @@ fn test_unexpected_response_trips_halt_latch_in_reader() {
 
     assert!(tripped, "reader loop must trip halted latch on error response");
 }
+
+/// Defense in depth: a build that carries test bypasses (cfg(test) / feature test-mock) must never
+/// construct a LIVE sender through the production constructor, even for the allowed endpoint.
+#[test]
+fn test_sender_new_live_refused_when_test_bypasses_compiled() {
+    #[allow(clippy::assertions_on_constants)]
+    {
+        assert!(crate::TEST_BYPASSES_COMPILED);
+    }
+    let cfg = SenderConfig {
+        mode: Mode::Live,
+        host: ALLOWED_HOST.to_string(),
+        port: ALLOWED_PORT,
+        enable_keep_alive_pinger: false,
+    };
+    let res = Sender::new(cfg, None);
+    assert!(
+        matches!(res, Err(SenderConfigError::TestBypassesCompiled)),
+        "expected TestBypassesCompiled, got {:?}",
+        res.err()
+    );
+}

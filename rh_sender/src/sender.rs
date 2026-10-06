@@ -29,6 +29,8 @@ pub enum SenderConfigError {
     ResolutionFailed(String),
     #[error("connection failed: {0}")]
     ConnectionFailed(String),
+    #[error("critical safety check: Live sender refused because TEST_BYPASSES_COMPILED is true in this build")]
+    TestBypassesCompiled,
 }
 
 /// Configuration for transaction sender.
@@ -82,6 +84,10 @@ impl Sender {
     /// Creates a production sender.
     /// Strictly verifies host == ALLOWED_HOST and port == ALLOWED_PORT.
     pub fn new(config: SenderConfig, live_keys: Option<LiveKeys>) -> Result<Self, SenderConfigError> {
+        // Defense in depth: a binary that carries test bypasses must never build a LIVE sender.
+        if config.mode == Mode::Live && crate::types::TEST_BYPASSES_COMPILED {
+            return Err(SenderConfigError::TestBypassesCompiled);
+        }
         if config.host != ALLOWED_HOST {
             return Err(SenderConfigError::DisallowedHost(config.host));
         }

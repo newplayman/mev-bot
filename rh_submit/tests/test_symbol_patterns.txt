@@ -1,0 +1,16 @@
+# Forbidden strings/symbols in any deployable (release) artifact. One fixed string per line.
+# Shared by rh_submit/tests/check_no_test_symbols.sh and ops/hotpath/preflight_release.sh.
+# The generic RH_TEST_ prefix covers EVERY test hook env name (grep the code: RH_TEST_*).
+new_test_mock
+MockTlsServer
+rcgen
+MockReadRpcServer
+set_forbidden_prefixes_for_test
+forbidden_prefix_override
+RH_TEST_
+RH_TEST_PAUSE_AFTER_INTENT_BEFORE_SEND
+RH_TEST_PAUSE_AFTER_SEND_RAW
+--test-toctou-swap-target
+--test-drop-aux-worker
+--test-seq-count-file
+--mock-seq-wrong-hash

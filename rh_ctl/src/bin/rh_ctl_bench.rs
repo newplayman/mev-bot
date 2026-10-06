@@ -10,6 +10,17 @@ use std::sync::Arc;
 use std::time::Instant;
 
 fn main() {
+    rh_ctl::build_info::handle_build_info_flag(
+        "rh_ctl_bench",
+        env!("CARGO_PKG_VERSION"),
+        env!("RH_BUILD_PROFILE"),
+        env!("RH_BUILD_OPT_LEVEL"),
+        rh_ctl::build_info::TEST_BYPASSES_COMPILED,
+        &[
+            #[cfg(feature = "test-helpers")]
+            "test-helpers",
+        ],
+    );
     let temp_dir = tempfile::tempdir().expect("failed to create temp dir");
     let state_file = temp_dir.path().join("live_state.json");
     let kill_file = temp_dir.path().join("LIVE_STOP");

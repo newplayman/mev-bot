@@ -252,6 +252,9 @@ pub enum SubmitError {
     #[error("critical safety check: TEST_BYPASSES_COMPILED is compiled into rh_sender")]
     TestBypassesCompiled,
 
+    #[error("backdoor build must stay offline: {0}")]
+    BackdoorBuildNotOffline(String),
+
     #[error("keccak(raw) tx_hash mismatch: computed={computed}, expected={expected}")]
     TxHashMismatch { computed: String, expected: String },
 

@@ -1,3 +1,4 @@
+pub mod build_info;
 pub mod clock;
 pub mod error;
 pub mod events;

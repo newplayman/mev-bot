@@ -67,7 +67,7 @@ impl Submitter {
     ) -> Result<Self, SubmitError> {
         let sender = sender.into();
         if mode == SubmitMode::Live {
-            if rh_sender::TEST_BYPASSES_COMPILED {
+            if crate::TEST_BYPASSES_COMPILED {
                 return Err(SubmitError::TestBypassesCompiled);
             }
             if live_keys.is_none() {

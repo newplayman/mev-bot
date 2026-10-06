@@ -1,61 +1,83 @@
 #!/usr/bin/env bash
+# Scans rh_submit artifacts for test-backdoor symbols / hook strings.
+#
+#   check_no_test_symbols.sh                  build `--release` (no features) and scan target/release (default)
+#   check_no_test_symbols.sh --profile perf   scan EXISTING target/perf artifacts (no build). Use after a
+#                                             perf build; a perf+test-mock build is expected to be FLAGGED.
+#   check_no_test_symbols.sh --profile debug  same for target/debug
+#   check_no_test_symbols.sh --file PATH...   scan exactly these files (no build)
+#
+# Exit 0 = no violation, 1 = violation (or no files / build failure = DEGENERATE).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CRATE_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
-
+PATTERN_FILE="${SCRIPT_DIR}/test_symbol_patterns.txt"
 cd "${CRATE_DIR}"
 
-echo "Building rh_submit in release mode (no features)..."
-cargo build --release
-BUILD_EXIT=$?
-if [ "${BUILD_EXIT}" -ne 0 ]; then
-    echo "BUILD_STATUS=FAIL, exit_code=${BUILD_EXIT}"
-    exit 1
-fi
-
-TARGET_DIR="${CARGO_TARGET_DIR:-target}"
-
-TARGET_FILES=()
-if [ -f "${TARGET_DIR}/release/rh-ctl-harness" ]; then
-    TARGET_FILES+=("${TARGET_DIR}/release/rh-ctl-harness")
-fi
-if [ -f "${TARGET_DIR}/release/librh_submit.rlib" ]; then
-    TARGET_FILES+=("${TARGET_DIR}/release/librh_submit.rlib")
-fi
-for rlib in "${TARGET_DIR}"/release/deps/librh_submit-*.rlib; do
-    if [ -f "${rlib}" ]; then
-        TARGET_FILES+=("${rlib}")
-    fi
+PROFILE_DIR="release"
+EXPLICIT_FILES=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --profile) PROFILE_DIR="$2"; shift 2 ;;
+        --file) shift; while [ $# -gt 0 ] && [[ "$1" != --* ]]; do EXPLICIT_FILES+=("$1"); shift; done ;;
+        *) echo "unknown argument: $1"; exit 2 ;;
+    esac
 done
 
+TARGET_DIR="${CARGO_TARGET_DIR:-target}"
+TARGET_FILES=()
+
+if [ "${#EXPLICIT_FILES[@]}" -gt 0 ]; then
+    TARGET_FILES=("${EXPLICIT_FILES[@]}")
+else
+    if [ "${PROFILE_DIR}" = "release" ]; then
+        echo "Building rh_submit in release mode (no features)..."
+        cargo build --release
+    fi
+    if [ -f "${TARGET_DIR}/${PROFILE_DIR}/rh-ctl-harness" ]; then
+        TARGET_FILES+=("${TARGET_DIR}/${PROFILE_DIR}/rh-ctl-harness")
+    fi
+    if [ -f "${TARGET_DIR}/${PROFILE_DIR}/librh_submit.rlib" ]; then
+        TARGET_FILES+=("${TARGET_DIR}/${PROFILE_DIR}/librh_submit.rlib")
+    fi
+    for rlib in "${TARGET_DIR}/${PROFILE_DIR}"/deps/librh_submit-*.rlib; do
+        if [ -f "${rlib}" ]; then
+            TARGET_FILES+=("${rlib}")
+        fi
+    done
+fi
+
 if [ "${#TARGET_FILES[@]}" -eq 0 ]; then
-    echo "DEGENERATE: target files count is 0, no release binaries found"
+    echo "DEGENERATE: target files count is 0, no ${PROFILE_DIR} binaries found"
     exit 1
 fi
 
-PATTERNS=(
-    "new_test_mock"
-    "MockTlsServer"
-    "rcgen"
-    "MockReadRpcServer"
-    "set_forbidden_prefixes_for_test"
-    "forbidden_prefix_override"
-)
+PATTERNS=()
+while IFS= read -r line; do
+    case "${line}" in ''|\#*) continue ;; esac
+    PATTERNS+=("${line}")
+done < "${PATTERN_FILE}"
 
 TOTAL_VIOLATIONS=0
-
-echo "Scanning release artifacts for forbidden test backdoor patterns:"
+echo "Scanning ${PROFILE_DIR} artifacts for forbidden test backdoor patterns:"
 for pat in "${PATTERNS[@]}"; do
     pat_total=0
     for target in "${TARGET_FILES[@]}"; do
-        cnt=0
+        # Both symbol table (nm) and embedded string literals (strings): env-var names and CLI flags
+        # are string constants that nm never shows.
+        c1=0
+        c2=0
         if command -v nm >/dev/null 2>&1; then
-            cnt=$(nm -C "${target}" 2>/dev/null | (grep -F "${pat}" || true) | wc -l | tr -d ' ')
-        else
-            cnt=$(strings "${target}" 2>/dev/null | (grep -F "${pat}" || true) | wc -l | tr -d ' ')
+            c1=$(nm -C "${target}" 2>/dev/null | (grep -F -- "${pat}" || true) | wc -l | tr -d ' ')
         fi
-        pat_total=$((pat_total + cnt))
+        # rlibs are not deployable and their metadata lists cfg-stripped item names (rustc keeps them
+        # for diagnostics), so string-scanning an rlib would be a false positive: nm only for rlibs.
+        case "${target}" in
+            *.rlib) c2=0 ;;
+            *) c2=$(strings "${target}" 2>/dev/null | (grep -F -- "${pat}" || true) | wc -l | tr -d ' ') ;;
+        esac
+        pat_total=$((pat_total + c1 + c2))
     done
     echo "[PATTERN] pattern=${pat} count=${pat_total}"
     TOTAL_VIOLATIONS=$((TOTAL_VIOLATIONS + pat_total))

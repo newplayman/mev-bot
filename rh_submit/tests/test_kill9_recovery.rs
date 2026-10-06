@@ -97,10 +97,10 @@ fn read_seq_count(path: &Path) -> Option<(usize, usize)> {
 fn wait_seq_count(path: &Path, what: &str, pred: impl Fn(usize, usize) -> bool) -> (usize, usize) {
     let t0 = Instant::now();
     loop {
-        if let Some((r, b)) = read_seq_count(path) {
-            if pred(r, b) {
-                return (r, b);
-            }
+        if let Some((r, b)) = read_seq_count(path)
+            && pred(r, b)
+        {
+            return (r, b);
         }
         if t0.elapsed() > Duration::from_secs(10) {
             panic!("timeout waiting for sequencer counter: {} (last={:?})", what, read_seq_count(path));
