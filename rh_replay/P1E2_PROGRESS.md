@@ -173,4 +173,63 @@ Oracle: `f2.oracle.jsonl.gz` (commit `a6ba740`)
 
 - `liquidity` 状态匹配数: 从 9,805 / 10,063 提升至 10,000 / 10,063 (净增加 195 处 bit-exact 匹配)
 
+---
+
+## 阶段 3: 完善 Effective Fee Hurdle 机制与 V3/V4 动态费率覆盖
+
+日期: 2026-10-06  
+变更内容: `rh_replay/src/replay.rs` 中完整移植 Python `effective_fee_hurdle == "on"` 逻辑：
+1. 普通 V3 池覆盖: 若 local window 存在 `onchain_fee_pips`，以 `onchain_fee_pips / 100.0` 覆盖静态 registry fee，避免 hurdle 虚高阻断合法套利信号。
+2. V4 有效费率计算: 调用 `rh_quote::v4_effective_fee_pips`，优先采用 Swap log 动态费率，回退至 slot0 protocolFee 与 lpFee 混合计算。
+
+### 1. 总体统计
+
+- **Logs Total**: 19,825
+- **Logs Compared**: 19,825
+- **Applied Matches**: 19,825 / 19,825 (100.0%)
+- **Skip Reason Matches**: 8,910 / 8,910 (100.0%)
+- **Fee/Liquidity Events**: 2,072
+- **Signals Detected**: 18,959
+- **Signal Exact Matches**: 17,090 / 19,825 (+367)
+- **Tape Miss Count**: 0
+
+### 2. 差异分类 (Mismatch Categories)
+
+- `STATE_FIELD_MISMATCH`: 421
+- `SIGNAL_COUNT_MISMATCH`: 2,189 (从 2,257 降至 2,189)
+- `GATE_OUTCOME_MISMATCH`: 498 (从 1,305 降至 498，净减少 807 处不匹配，匹配率升至 86.2%)
+- `SIGNAL_FIELD_MISMATCH`: 546 (从 845 降至 546，净减少 299 处不匹配)
+
+### 3. Gate Outcome 混淆矩阵 (Oracle 行 vs Rust 列)
+
+总评估信号数 (对齐比较): 3,608  
+- 匹配数: 3,110 (86.2%)  
+- 不匹配数: 498 (13.8%)  
+
+| Oracle 判定 \ Rust 判定 | PAIR_PERSISTENCE_LOW | NO_FEASIBLE_SIZE_FOUND:... | below_min_net_profit | signals_skipped_hooked | window_missing | 总计 |
+|---|---|---|---|---|---|---|
+| **PAIR_PERSISTENCE_LOW** | 1,396 | 0 | 9 | 6 | 12 | 1,423 |
+| **PARTIAL_GRID** | 0 | 6 | 0 | 0 | 1 | 7 |
+| **below_min_net_profit** | 11 | 0 | 827 | 10 | 416 | 1,264 |
+| **order** | 0 | 0 | 0 | 0 | 7 | 7 |
+| **signals_skipped_hooked** | 3 | 0 | 3 | 651 | 11 | 668 |
+| **window_missing** | 0 | 0 | 2 | 1 | 236 | 239 |
+| **总计** | 1,410 | 6 | 841 | 668 | 683 | 3,608 |
+
+*注: 剩余 498 处不匹配中，有 447 处为 Rust 判定为 `window_missing`（包含全部 7 个待产出的 order），等待运行时 On-Demand Bootstrap 接入。*
+
+### 4. 预估字段匹配统计 (Estimate Fields)
+
+- `ok`: 1,063 / 1,257
+- `reason`: 1,002 / 1,257
+- `tax_status`: 1,081 / 1,257
+- `tax_cost_usd`: 1,465 / 1,257
+- `amount_in`: 821 / 1,257
+- `direction`: 827 / 1,257
+- `expected_gross_profit`: 681 / 1,257
+- `expected_gross_profit_usd`: 681 / 1,257
+- `expected_net_profit_usd`: 627 / 1,257
+- `partial_grid_reason`: 638 / 1,257
+
+
 

@@ -691,7 +691,6 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                          || !win.unwrap().window.initialized
                                          || win.unwrap().window.onchain_fee_pips.is_none()
                                     {
-                                        if orc.i == 97 { eprintln!("DEBUG log 97: skipped a_is_v3_onchain untrusted"); }
                                         stats.signals_skipped_onchain_fee_untrusted += 1;
                                         continue;
                                     }
@@ -703,26 +702,42 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                          || !win.unwrap().window.initialized
                                          || win.unwrap().window.onchain_fee_pips.is_none()
                                     {
-                                        if orc.i == 97 { eprintln!("DEBUG log 97: skipped b_is_v3_onchain untrusted"); }
                                         stats.signals_skipped_onchain_fee_untrusted += 1;
                                         continue;
                                     }
                                     fee_b_bps = win.unwrap().window.onchain_fee_pips.unwrap() as f64 / 100.0;
                                 }
 
-                                if prop_a.is_v4 {
-                                    if let Some(logged) = updated_state.v4_swap_fee_zfo {
-                                        if logged < 1_000_000 {
-                                            fee_a_bps = logged as f64 / 100.0;
+                                if config.effective_fee_hurdle == "on" {
+                                    if prop_a.is_v4 {
+                                        let win_a = local_state_store.windows.get(&canon_a).map(|w| &w.window);
+                                        let qmeta_a = to_quote_meta(updated_state.pool, &watchlist.pool_meta[&updated_state.pool]);
+                                        let (eff_fee, _) = rh_quote::v4_effective_fee_pips(&qmeta_a, updated_state, win_a, true);
+                                        if let Some(f) = eff_fee {
+                                            fee_a_bps = f as f64 / 100.0;
                                             stats.v4_effective_fee_swap_log_applied += 1;
                                         }
+                                    } else if prop_a.is_v3 && !a_is_v3_onchain {
+                                        if let Some(w) = local_state_store.windows.get(&canon_a) {
+                                            if let Some(pips) = w.window.onchain_fee_pips {
+                                                fee_a_bps = pips as f64 / 100.0;
+                                            }
+                                        }
                                     }
-                                }
-                                if prop_b.is_v4 {
-                                    if let Some(logged) = other_state.v4_swap_fee_zfo {
-                                        if logged < 1_000_000 {
-                                            fee_b_bps = logged as f64 / 100.0;
+
+                                    if prop_b.is_v4 {
+                                        let win_b = local_state_store.windows.get(&canon_b).map(|w| &w.window);
+                                        let qmeta_b = to_quote_meta(other_state.pool, &watchlist.pool_meta[&other_state.pool]);
+                                        let (eff_fee, _) = rh_quote::v4_effective_fee_pips(&qmeta_b, other_state, win_b, true);
+                                        if let Some(f) = eff_fee {
+                                            fee_b_bps = f as f64 / 100.0;
                                             stats.v4_effective_fee_swap_log_applied += 1;
+                                        }
+                                    } else if prop_b.is_v3 && !b_is_v3_onchain {
+                                        if let Some(w) = local_state_store.windows.get(&canon_b) {
+                                            if let Some(pips) = w.window.onchain_fee_pips {
+                                                fee_b_bps = pips as f64 / 100.0;
+                                            }
                                         }
                                     }
                                 }
