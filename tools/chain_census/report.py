@@ -1,30 +1,38 @@
 #!/usr/bin/env python3
 """
-tools/chain_census/report.py: Stratified opportunity census reporting (Markdown + JSON).
-Conforms strictly to r2 specifications:
-- Stratification: (Two-leg / Three-leg) x (in_whitelist) x (tax_covered) x (passed_persistence) x (passed_min_excess).
-- No default filling for missing fields: missing fields are tallied in missing_fields_count and excluded from stats.
-- Unattributed episodes yield take_rate = null (None).
-- Waterfall and segmentation maintain identical handling for missing persistence.
-- Unknown episode types are surfaced separately / flagged (never coerced to TWO_LEG).
-- Strict DEGENERATE rule: n < 20 marked as DEGENERATE across overview, waterfall, and attribution.
-- Funnel explicitly notes independent marginal counting (non-additive).
-- Theoretical net profit explicitly noted as sum of peak net profits (theoretical upper bound).
-- Outputs from_block and to_block coverage.
+tools/chain_census/report.py (r3): census report from engine record-all decisions.
+
+Inputs: decisions.jsonl(.gz), gate_result.json, attribution output (optional), txmeta (optional, informational),
+final_state.json.gz (optional, only for pool venue/factory lookup).
+Outputs: census_report.json and census_report.md (Chinese).  Amounts are in-window sums only; they are
+never extrapolated to 24 h.  Samples with n < 20 are DEGENERATE.  All conclusion sentences are assembled
+from the computed numbers.
 """
 
 from __future__ import annotations
 
 import argparse
+import gzip
+import hashlib
 import json
 import math
-from collections import defaultdict
+import sys
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.chain_census.episodes import build_episodes, iter_decisions, parse_float  # noqa: E402
+
+DEGENERATE_N = 20
+SECONDS_PER_BLOCK_ESTIMATE = 0.1
+
 
 def compute_linear_percentile(data: List[float], q: float) -> Optional[float]:
-    """Computes linear percentile matching numpy.percentile(data, q, method='linear')."""
+    """Linear interpolation percentile (numpy method='linear')."""
     if not data:
         return None
     s = sorted(data)
@@ -39,368 +47,265 @@ def compute_linear_percentile(data: List[float], q: float) -> Optional[float]:
     return float(s[i] + f * (s[i + 1] - s[i]))
 
 
-def build_segment_stats(episodes: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Computes distribution metrics for a single segment of episodes without defaulting missing values."""
-    n = len(episodes)
-    is_degenerate = bool(n < 20)
-    status = "DEGENERATE" if is_degenerate else "VALID"
-    degen_reason = f"n_samples={n} < 20" if is_degenerate else None
+def sha256_file(path: Optional[Path]) -> Optional[str]:
+    if not path or not Path(path).exists():
+        return None
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
-    missing_fields_count = 0
-    valid_durations: List[float] = []
-    valid_profits: List[float] = []
 
-    has_attribution_data = any("taken_by_incumbent" in e for e in episodes)
-    taken_count = 0
+def is_degenerate(n: int) -> bool:
+    return n < DEGENERATE_N
 
-    for e in episodes:
-        dur = e.get("duration_blocks")
-        if dur is not None:
-            valid_durations.append(float(dur))
-        else:
-            missing_fields_count += 1
 
-        prof = e.get("peak_net_profit_usdg")
-        if prof is not None:
-            valid_profits.append(float(prof))
-        else:
-            missing_fields_count += 1
+def episode_metrics(eps: List[Dict[str, Any]]) -> Dict[str, Any]:
+    n = len(eps)
+    closed = [e["duration_blocks"] for e in eps if e["status"] == "CLOSED"]
+    peaks = [e["peak_net_usd"] for e in eps if e.get("peak_net_usd") is not None]
+    st = Counter(e["status"] for e in eps)
+    d50, d90 = compute_linear_percentile(closed, 50), compute_linear_percentile(closed, 90)
+    le1 = (sum(1 for d in closed if d <= 1) / len(closed)) if closed else None
+    p50, p90 = compute_linear_percentile(peaks, 50), compute_linear_percentile(peaks, 90)
+    total = sum(peaks)
+    out = {
+        "n_episodes": n, "degenerate": is_degenerate(n), "status_counts": dict(st),
+        "n_closed": len(closed), "duration_blocks_p50": d50, "duration_blocks_p90": d90,
+        "closed_le1_block_ratio": le1,
+        "peak_net_usd_p50": p50, "peak_net_usd_p90": p90, "peak_net_usd_sum": total,
+    }
+    tag = "DEGENERATE(n<20) " if out["degenerate"] else ""
+    le1_s = f"{le1:.1%}" if le1 is not None else "n/a"
+    out["conclusion"] = (
+        f"{tag}共 {n} 个 episode（已关闭 {len(closed)}，右删失 {st.get('RIGHT_CENSORED', 0)}，"
+        f"关闭未知 {st.get('UNKNOWN_CLOSE', 0)}）；持续块数 p50={_f(d50)} p90={_f(d90)}，"
+        f"<=1 块关闭占比 {le1_s}；峰值净利 p50={_f(p50)} USD，p90={_f(p90)} USD，窗口内合计 {total:.6g} USD（理论峰值之和，未外推）。"
+    )
+    return out
 
-        if has_attribution_data and e.get("taken_by_incumbent") is True:
-            taken_count += 1
 
-    dur_p50 = compute_linear_percentile(valid_durations, 50)
-    dur_p90 = compute_linear_percentile(valid_durations, 90)
-    close_le1_count = sum(1 for d in valid_durations if d <= 1.0)
-    close_le1_ratio = (close_le1_count / len(valid_durations)) if valid_durations else 0.0
+def _f(x: Optional[float]) -> str:
+    return "n/a" if x is None else f"{x:.6g}"
 
-    profit_sum = sum(valid_profits)
-    profit_p50 = compute_linear_percentile(valid_profits, 50)
-    profit_p90 = compute_linear_percentile(valid_profits, 90)
 
-    take_rate: Optional[float] = None
-    if has_attribution_data and n > 0:
-        take_rate = round(taken_count / n, 4)
-
+def funnel(eps: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Independent marginal funnel: an episode blocked by two gates counts under both (non-additive)."""
+    gates: Dict[str, Dict[str, float]] = {}
+    for e in eps:
+        wb = set((e.get("peak_signal") or {}).get("would_block") or [])
+        net = e.get("peak_net_usd") or 0.0
+        for g in wb:
+            r = gates.setdefault(g, {"blocked_episodes": 0, "blocked_positive_episodes": 0,
+                                     "blocked_positive_net_usd": 0.0, "only_this_gate_episodes": 0,
+                                     "only_this_gate_net_usd": 0.0})
+            r["blocked_episodes"] += 1
+            if net > 0:
+                r["blocked_positive_episodes"] += 1
+                r["blocked_positive_net_usd"] += net
+            if wb == {g}:
+                r["only_this_gate_episodes"] += 1
+                r["only_this_gate_net_usd"] += net
+    order = [e for e in eps if e.get("would_order")]
+    capped = [e for e in eps if e.get("record_all_capped")]
+    no_block = [e for e in eps if not ((e.get("peak_signal") or {}).get("would_block"))]
     return {
-        "n_samples": n,
-        "valid_duration_samples": len(valid_durations),
-        "valid_profit_samples": len(valid_profits),
-        "missing_fields_count": missing_fields_count,
-        "status": status,
-        "is_degenerate": is_degenerate,
-        "degenerate_reason": degen_reason,
-        "duration_stats": {
-            "p50": round(dur_p50, 2) if dur_p50 is not None else None,
-            "p90": round(dur_p90, 2) if dur_p90 is not None else None,
-            "close_le1_count": close_le1_count,
-            "close_le1_ratio": round(close_le1_ratio, 4),
-        },
-        "net_profit_stats": {
-            "total_net_profit_usdg": round(profit_sum, 4),
-            "p50": round(profit_p50, 4) if profit_p50 is not None else None,
-            "p90": round(profit_p90, 4) if profit_p90 is not None else None,
-            "profit_definition": "sum of peak net profits across episodes (theoretical upper bound)",
-        },
-        "incumbent_stats": {
-            "taken_count": taken_count if has_attribution_data else None,
-            "take_rate": take_rate,
-        },
+        "note": "各门控为独立边际计数（非累加）；only_this_gate 指 would_block 恰好只有该门控；阻挡集取峰值净利所在信号。",
+        "gates": {g: gates[g] for g in sorted(gates)},
+        "would_order_episodes": len(order),
+        "would_order_net_usd": sum(e.get("peak_net_usd") or 0.0 for e in order),
+        "record_all_capped_episodes": len(capped),
+        "no_blocking_gate_episodes": len(no_block),
     }
 
 
-def analyze_filter_waterfall(episodes: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """
-    Quantifies the funnel drops without defaulting missing persistence:
-    1. Base population (all theoretical opportunities)
-    2. Dropped by Whitelist
-    3. Dropped by Tax cache missing
-    4. Dropped by Persistence filter (close <= 1 block > 10%)
-    5. Dropped by Min effective excess (< 3 bps)
-    6. Surviving live-executable opportunities
-    Note: drops are independent marginal evaluations and are strictly non-additive.
-    """
-    total = len(episodes)
-    is_degenerate = bool(total < 20)
-    status = "DEGENERATE" if is_degenerate else "OK"
-
-    valid_profits = [float(e["peak_net_profit_usdg"]) for e in episodes if e.get("peak_net_profit_usdg") is not None]
-    total_profit = sum(valid_profits)
-
-    missing_persistence_count = 0
-    not_wl = []
-    not_tax = []
-    not_persist = []
-    not_excess = []
-    passed_all = []
-
-    for e in episodes:
-        in_wl = e.get("in_whitelist")
-        tax_cov = e.get("tax_covered")
-        passed_prs = e.get("passed_persistence")
-        passed_exc = e.get("passed_min_excess")
-
-        if passed_prs is None:
-            missing_persistence_count += 1
-
-        if in_wl is False:
-            not_wl.append(e)
-        if tax_cov is False:
-            not_tax.append(e)
-        if passed_prs is False:
-            not_persist.append(e)
-        if passed_exc is False:
-            not_excess.append(e)
-
-        if in_wl is True and tax_cov is True and passed_prs is True and passed_exc is True:
-            passed_all.append(e)
-
-    def _profit_of(ep_list: List[Dict[str, Any]]) -> float:
-        return sum(float(e["peak_net_profit_usdg"]) for e in ep_list if e.get("peak_net_profit_usdg") is not None)
-
-    return {
-        "status": status,
-        "is_degenerate": is_degenerate,
-        "note": "Filter drop counts are independent marginal counts evaluated without short-circuiting; they cannot be summed directly.",
-        "profit_note": "Profits are summed from episode peaks and represent theoretical upper bounds.",
-        "total_population": {
-            "count": total,
-            "profit_usdg": round(total_profit, 2),
-            "missing_persistence_count": missing_persistence_count,
-        },
-        "filter_drops": {
-            "dropped_by_whitelist": {
-                "count": len(not_wl),
-                "ratio": round(len(not_wl) / total, 4) if total > 0 else 0.0,
-                "missed_profit_usdg": round(_profit_of(not_wl), 2),
-            },
-            "dropped_by_tax_cache": {
-                "count": len(not_tax),
-                "ratio": round(len(not_tax) / total, 4) if total > 0 else 0.0,
-                "missed_profit_usdg": round(_profit_of(not_tax), 2),
-            },
-            "dropped_by_persistence": {
-                "count": len(not_persist),
-                "ratio": round(len(not_persist) / total, 4) if total > 0 else 0.0,
-                "missed_profit_usdg": round(_profit_of(not_persist), 2),
-            },
-            "dropped_by_min_excess": {
-                "count": len(not_excess),
-                "ratio": round(len(not_excess) / total, 4) if total > 0 else 0.0,
-                "missed_profit_usdg": round(_profit_of(not_excess), 2),
-            },
-        },
-        "live_executable_survivors": {
-            "count": len(passed_all),
-            "ratio": round(len(passed_all) / total, 4) if total > 0 else 0.0,
-            "retained_profit_usdg": round(_profit_of(passed_all), 2),
-        },
-    }
+def venue_info_from_final_state(path: Optional[Path]) -> Dict[str, Tuple[str, str]]:
+    if not path or not Path(path).exists():
+        return {}
+    op = gzip.open if str(path).endswith(".gz") else open
+    with op(path, "rt", encoding="utf-8") as f:
+        fs = json.load(f)
+    return {k.lower(): (v.get("venue") or "?", (v.get("factory") or "none").lower())
+            for k, v in (fs.get("pools") or {}).items()}
 
 
-def generate_census_report(
-    episodes: List[Dict[str, Any]],
-    attribution_summary: Optional[Dict[str, Any]] = None,
-) -> Tuple[Dict[str, Any], str]:
-    """
-    Generates structured JSON data and comprehensive Markdown report conforming to r2 requirements.
-    """
-    total_episodes = len(episodes)
-    is_overall_degenerate = bool(total_episodes < 20)
+def _group_ok(gate: Dict[str, Any], venue: str, factory: str) -> bool:
+    v = (gate.get("venues") or {}).get(venue)
+    if not v or v.get("status") != "VERIFIED":
+        return False
+    bf = (v.get("by_factory") or {}).get(factory)
+    return bool(bf) and bf.get("status") == "VERIFIED"
 
-    # Determine from_block and to_block
-    blocks: List[int] = []
-    for ep in episodes:
-        for k in ("open_block", "close_block", "block_number"):
-            v = ep.get(k)
-            if v is not None and isinstance(v, (int, float)):
-                blocks.append(int(v))
-    from_block = min(blocks) if blocks else None
-    to_block = max(blocks) if blocks else None
 
-    waterfall = analyze_filter_waterfall(episodes)
-
-    # Stratified grouping across segments
-    segments: Dict[str, Dict[str, Any]] = {}
-    grouped_episodes: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
-    unknown_type_eps: List[Dict[str, Any]] = []
-
-    for ep in episodes:
-        t_type = ep.get("opportunity_type")
-        if t_type not in ("TWO_LEG", "THREE_LEG"):
-            t_type = "UNKNOWN"
-            unknown_type_eps.append(ep)
-
-        wl = "WL" if ep.get("in_whitelist") is True else ("NOWL" if ep.get("in_whitelist") is False else "MISSING_WL")
-        tax = "TAX" if ep.get("tax_covered") is True else ("NOTAX" if ep.get("tax_covered") is False else "MISSING_TAX")
-        prs = "PERSIST" if ep.get("passed_persistence") is True else ("NOPERSIST" if ep.get("passed_persistence") is False else "MISSING_PERSIST")
-        exc = "EXCESS" if ep.get("passed_min_excess") is True else ("NOEXCESS" if ep.get("passed_min_excess") is False else "MISSING_EXCESS")
-        seg_name = f"{t_type}_{wl}_{tax}_{prs}_{exc}"
-        grouped_episodes[seg_name].append(ep)
-
-    # Build known combinations
-    for t_type in ["TWO_LEG", "THREE_LEG"]:
-        for wl in ["WL", "NOWL"]:
-            for tax in ["TAX", "NOTAX"]:
-                for prs in ["PERSIST", "NOPERSIST"]:
-                    for exc in ["EXCESS", "NOEXCESS"]:
-                        seg_name = f"{t_type}_{wl}_{tax}_{prs}_{exc}"
-                        seg_eps = grouped_episodes.get(seg_name, [])
-                        segments[seg_name] = build_segment_stats(seg_eps)
-
-    # Include any dynamically grouped segments (e.g. UNKNOWN or missing persistence buckets)
-    for seg_name, seg_eps in grouped_episodes.items():
-        if seg_name not in segments:
-            segments[seg_name] = build_segment_stats(seg_eps)
-
-    # Macro breakdowns
-    two_leg_eps = [e for e in episodes if e.get("opportunity_type") == "TWO_LEG"]
-    three_leg_eps = [e for e in episodes if e.get("opportunity_type") == "THREE_LEG"]
-
-    macro_summary = {
-        "overall_status": "DEGENERATE" if is_overall_degenerate else "OK",
-        "is_degenerate": is_overall_degenerate,
-        "from_block": from_block,
-        "to_block": to_block,
-        "two_leg_macro": build_segment_stats(two_leg_eps),
-        "three_leg_macro": build_segment_stats(three_leg_eps),
-        "unknown_type_macro": build_segment_stats(unknown_type_eps) if unknown_type_eps else None,
-    }
-
-    # Harden attribution summary with DEGENERATE status
-    final_attr_summary = dict(attribution_summary or {})
-    if final_attr_summary:
-        n_attr = final_attr_summary.get("total_episodes", total_episodes)
-        final_attr_summary["is_degenerate"] = bool(n_attr < 20)
-        final_attr_summary["status"] = "DEGENERATE" if n_attr < 20 else "OK"
-
-    report_json = {
-        "schema_version": "chain-census/2.0",
-        "coverage": {
-            "from_block": from_block,
-            "to_block": to_block,
-            "total_blocks": (to_block - from_block + 1) if (from_block is not None and to_block is not None) else 0,
-        },
-        "total_opportunities": total_episodes,
-        "overall_status": "DEGENERATE" if is_overall_degenerate else "OK",
-        "is_degenerate": is_overall_degenerate,
-        "waterfall": waterfall,
-        "macro_summary": macro_summary,
-        "attribution_summary": final_attr_summary,
-        "segments": segments,
-    }
-
-    # Format Markdown
-    status_suffix = " (DEGENERATE - 样本量不足20)" if is_overall_degenerate else ""
-    md_lines: List[str] = [
-        f"# Robinhood 链全链套利机会普查 P1 离线量化报告{status_suffix}",
-        "",
-        "## 1. 机会全集概览",
-        f"- **区块覆盖范围**: {from_block if from_block is not None else 'N/A'} -> {to_block if to_block is not None else 'N/A'}",
-        f"- **总识别机会数**: {total_episodes} 个" + (" *(状态: DEGENERATE, n < 20)*" if is_overall_degenerate else ""),
-        f"- **两腿循环机会**: {len(two_leg_eps)} 个 (理论净利: {macro_summary['two_leg_macro']['net_profit_stats']['total_net_profit_usdg']} USDG，注：各episode峰值之和上界)",
-        f"- **三腿循环机会**: {len(three_leg_eps)} 个 (理论净利: {macro_summary['three_leg_macro']['net_profit_stats']['total_net_profit_usdg']} USDG)",
-        f"- **两腿持续块数**: p50 = {macro_summary['two_leg_macro']['duration_stats']['p50']} 块, p90 = {macro_summary['two_leg_macro']['duration_stats']['p90']} 块",
-        f"- **三腿持续块数**: p50 = {macro_summary['three_leg_macro']['duration_stats']['p50']} 块, p90 = {macro_summary['three_leg_macro']['duration_stats']['p90']} 块",
-    ]
-
-    if unknown_type_eps:
-        md_lines.append(f"- **未知类型机会 (单列)**: {len(unknown_type_eps)} 个")
-
-    md_lines.extend([
-        "",
-        "## 2. 现网过滤器拦截漏斗 (Filter Waterfall)",
-        "> **注意**: 各过滤器拦截行为独立判定、边际计数，绝不可直接相加；理论净利为各 episode 峰值净利之和（理论上界）。",
-        "",
-        "| 过滤器 | 拦截数量 | 拦截占比 | 拦截错失利润 (USDG) |",
-        "| :--- | :--- | :--- | :--- |",
-        f"| **全链机会基线** | {waterfall['total_population']['count']} | 100.00% | {waterfall['total_population']['profit_usdg']} |",
-        f"| **池子白名单过滤** | {waterfall['filter_drops']['dropped_by_whitelist']['count']} | {waterfall['filter_drops']['dropped_by_whitelist']['ratio']*100:.2f}% | {waterfall['filter_drops']['dropped_by_whitelist']['missed_profit_usdg']} |",
-        f"| **代币税缓存覆盖** | {waterfall['filter_drops']['dropped_by_tax_cache']['count']} | {waterfall['filter_drops']['dropped_by_tax_cache']['ratio']*100:.2f}% | {waterfall['filter_drops']['dropped_by_tax_cache']['missed_profit_usdg']} |",
-        f"| **币对持久性过滤** | {waterfall['filter_drops']['dropped_by_persistence']['count']} | {waterfall['filter_drops']['dropped_by_persistence']['ratio']*100:.2f}% | {waterfall['filter_drops']['dropped_by_persistence']['missed_profit_usdg']} |",
-        f"| **最小超额过滤 (min excess)** | {waterfall['filter_drops']['dropped_by_min_excess']['count']} | {waterfall['filter_drops']['dropped_by_min_excess']['ratio']*100:.2f}% | {waterfall['filter_drops']['dropped_by_min_excess']['missed_profit_usdg']} |",
-        f"| **最终现网可执行** | **{waterfall['live_executable_survivors']['count']}** | **{waterfall['live_executable_survivors']['ratio']*100:.2f}%** | **{waterfall['live_executable_survivors']['retained_profit_usdg']}** |",
-        "",
-        "## 3. 对手（车队）归因分析",
-    ])
-
-    if final_attr_summary:
-        take_pct = final_attr_summary.get('overall_take_percentage')
-        take_str = take_pct if take_pct is not None else "null (未归因)"
-        degen_note = " *(状态: DEGENERATE, n < 20)*" if final_attr_summary.get("is_degenerate") else ""
-        md_lines.extend([
-            f"- **对手吃掉机会数**: {final_attr_summary.get('matched_episodes', 0)} / {final_attr_summary.get('total_episodes', 0)} ({take_str}){degen_note}",
-            f"- **块内位置分布 (Top of Block)**: {final_attr_summary.get('in_block_position_stats', {}).get('top_of_block_ratio', 0)*100:.2f}% 在 idx=0 首笔执行",
-            "- **顶尖对手合约/发送者 Top 5**:",
-        ])
-        for invoker, cnt in list(final_attr_summary.get("top_invokers", {}).items())[:5]:
-            md_lines.append(f"  - `{invoker}`: 吃掉 {cnt} 次")
-    else:
-        md_lines.append("- *(未提供归因数据，take_rate 标为 null)*")
-
-    md_lines.extend([
-        "",
-        "## 4. 关键分段细分统计表 (严格执行 n<20 DEGENERATE 纪律)",
-        "| 分段组合 (类型_白名单_税_持久_超额) | 样本数 n | 状态 | 持续 p50 (块) | 持续 p90 (块) | <=1块关闭占比 | 理论净利 (USDG) | 对手吃掉率 |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
-    ])
-
-    for s_name, s_data in sorted(segments.items(), key=lambda x: x[1]["n_samples"], reverse=True):
-        if s_data["n_samples"] == 0:
+def gate_excludes(ep: Dict[str, Any], gate: Optional[Dict[str, Any]], venues: Dict[str, Tuple[str, str]]) -> bool:
+    """True when the episode must be excluded because a pool's venue/factory is not verified.
+    Fail-closed: no gate result, GATE_NOT_RUN, or a pool whose venue is unknown while any group is unverified."""
+    if not gate or gate.get("status") in ("GATE_NOT_RUN", "REFUSED"):
+        return True
+    for pool in (ep["pool_cheap"], ep["pool_expensive"]):
+        info = venues.get(pool)
+        if info is None:
+            all_ok = all(_group_ok(gate, v, f) for v, g in (gate.get("venues") or {}).items()
+                         for f in (g.get("by_factory") or {}))
+            if not all_ok:
+                return True
             continue
-        p50_s = f"{s_data['duration_stats']['p50']}" if s_data['duration_stats']['p50'] is not None else "-"
-        p90_s = f"{s_data['duration_stats']['p90']}" if s_data['duration_stats']['p90'] is not None else "-"
-        le1_s = f"{s_data['duration_stats']['close_le1_ratio']*100:.1f}%"
-        profit_s = f"{s_data['net_profit_stats']['total_net_profit_usdg']}"
-        t_rate = s_data['incumbent_stats']['take_rate']
-        take_s = f"{t_rate*100:.1f}%" if t_rate is not None else "null"
-        status_tag = f"**{s_data['status']}**" if s_data['is_degenerate'] else "VALID"
-
-        md_lines.append(
-            f"| `{s_name}` | {s_data['n_samples']} | {status_tag} | {p50_s} | {p90_s} | {le1_s} | {profit_s} | {take_s} |"
-        )
-
-    md_lines.append("\n> **纪律说明**: 遵循反虚构原则，n < 20 的分段一律标记为 DEGENERATE，不在段间横向比较，严禁将有限区间利润外推至 24 小时。\n")
-
-    return report_json, "\n".join(md_lines)
+        if not _group_ok(gate, info[0], info[1]):
+            return True
+    return False
 
 
-def parse_args():
-    parser = argparse.ArgumentParser(description="Generate census summary and stratified report")
-    parser.add_argument("--episodes", type=Path, required=True, help="Attributed or replay episodes JSON")
-    parser.add_argument("--attribution", type=Path, default=None, help="Attribution summary JSON")
-    parser.add_argument("--out-json", type=Path, default=Path("reports/census_report.json"), help="Output report JSON")
-    parser.add_argument("--out-md", type=Path, default=Path("reports/census_report.md"), help="Output report Markdown")
-    return parser.parse_args()
+def _combo(ep: Dict[str, Any], venues: Dict[str, Tuple[str, str]]) -> str:
+    a = venues.get(ep["pool_cheap"], ("?", ""))[0]
+    b = venues.get(ep["pool_expensive"], ("?", ""))[0]
+    return f"{a}->{b}"
 
 
-def main():
-    args = parse_args()
-    with open(args.episodes, "r", encoding="utf-8") as f:
-        ep_data = json.load(f)
-    episodes = ep_data.get("episodes", ep_data) if isinstance(ep_data, dict) else ep_data
+def attribution_section(eps: List[Dict[str, Any]], attr: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    if attr is None:
+        return {"available": False}
+    by_id = {e.get("episode_id"): e for e in attr.get("episodes", [])}
+    taken = [by_id[e["episode_id"]] for e in eps if by_id.get(e["episode_id"], {}).get("taken_by_incumbent")]
+    lags = [t["lag_blocks"] for t in taken if t.get("lag_blocks") is not None]
+    idxs = [t["tx_index"] for t in taken if t.get("tx_index") is not None]
+    to_cnt = Counter(t.get("incumbent_to") for t in taken)
+    profit_usd = sum(t["incumbent_gross_profit"]["usd"] for t in taken
+                     if t.get("incumbent_gross_profit") and t["incumbent_gross_profit"].get("usd") is not None)
+    null_usd = sum(1 for t in taken if not t.get("incumbent_gross_profit")
+                   or t["incumbent_gross_profit"].get("usd") is None)
+    raw_by_token: Dict[str, int] = defaultdict(int)
+    for t in taken:
+        gp = t.get("incumbent_gross_profit")
+        if gp:
+            raw_by_token[gp["token"]] += gp["raw_amount"]
+    lag1 = (sum(1 for x in lags if x == 1) / len(lags)) if lags else None
+    out = {
+        "available": True, "n_episodes": len(eps), "taken_episodes": len(taken), "degenerate": is_degenerate(len(taken)),
+        "lag_blocks_p50": compute_linear_percentile(lags, 50), "lag_blocks_p90": compute_linear_percentile(lags, 90),
+        "lag1_ratio": lag1, "tx_index_distribution": dict(sorted(Counter(idxs).items())),
+        "tx_index_p50": compute_linear_percentile(idxs, 50),
+        "incumbent_gross_profit_usd_sum": profit_usd, "incumbent_gross_profit_usd_null_count": null_usd,
+        "incumbent_gross_profit_raw_by_token": dict(raw_by_token),
+        "top10_incumbent_to": [{"to": k, "count": v} for k, v in to_cnt.most_common(10)],
+        "direction_unverified_matches": sum(1 for t in taken if t.get("direction_verified") is False),
+    }
+    tag = "DEGENERATE(n<20) " if out["degenerate"] else ""
+    out["conclusion"] = (
+        f"{tag}{len(eps)} 个 episode 中 {len(taken)} 个被对手吃掉；lag 块数 p50={_f(out['lag_blocks_p50'])} "
+        f"p90={_f(out['lag_blocks_p90'])}，lag=1 占比 {('%.1f%%' % (lag1 * 100)) if lag1 is not None else 'n/a'}；"
+        f"对手毛利 USD 合计 {profit_usd:.6g}（另 {null_usd} 笔因缺 decimals/价格为 null）。"
+    )
+    return out
 
-    attr_summary = None
-    if args.attribution and args.attribution.exists():
-        with open(args.attribution, "r", encoding="utf-8") as f:
-            attr_data = json.load(f)
-            attr_summary = attr_data.get("summary", attr_data)
-    elif isinstance(ep_data, dict) and "summary" in ep_data:
-        attr_summary = ep_data["summary"]
 
-    report_json, report_md = generate_census_report(episodes, attr_summary)
+def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional[Dict[str, Any]],
+                 venues: Dict[str, Tuple[str, str]], warn=print) -> Dict[str, Any]:
+    eps, cov = build_episodes(iter_decisions(decisions), warn=warn)
+    included = [e for e in eps if not gate_excludes(e, gate, venues)]
+    excluded = [e for e in eps if gate_excludes(e, gate, venues)]
+    groups: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for e in included:
+        groups[_combo(e, venues)].append(e)
+    hook = {"hook_unmodeled": [e for e in included if e.get("hook_unmodeled")],
+            "hook_modeled_or_none": [e for e in included if not e.get("hook_unmodeled")]}
+    lines = cov["lines"]
+    unknown_pool = cov["skip_reasons"].get("unknown_pool", 0)
+    nblocks = (cov["to_block"] - cov["from_block"] + 1) if cov["from_block"] is not None else 0
+    span = None
+    if cov["first_recv_ns"] is not None and cov["last_recv_ns"] is not None:
+        span = (cov["last_recv_ns"] - cov["first_recv_ns"]) / 1e9
+    return {
+        "from_block": cov["from_block"], "to_block": cov["to_block"], "blocks": nblocks,
+        "window_seconds": span, "window_seconds_source": "recv_ns" if span is not None else None,
+        "window_seconds_estimate_from_blocks": nblocks * SECONDS_PER_BLOCK_ESTIMATE,
+        "gate_status": (gate or {}).get("status", "GATE_NOT_RUN"),
+        "gate_flags": (gate or {}).get("flags", []),
+        "episodes_total": len(eps), "episodes_excluded_state_unverified": len(excluded),
+        "episodes_included": len(included),
+        "overall": episode_metrics(included),
+        "excluded_unverified_metrics": episode_metrics(excluded),
+        "by_venue_combo": {k: episode_metrics(v) for k, v in sorted(groups.items())},
+        "by_hook_unmodeled": {k: episode_metrics(v) for k, v in hook.items()},
+        "funnel": funnel(included),
+        "attribution": attribution_section(included, attr),
+        "coverage": {
+            "log_lines": lines, "unknown_pool_lines": unknown_pool,
+            "unknown_pool_ratio": (unknown_pool / lines) if lines else None,
+            "window_missing_lines": cov["skip_reasons"].get("window_missing", 0),
+            "skip_reason_counts": cov["skip_reasons"],
+            "estimate_not_ok_reason_counts": cov["estimate_not_ok_reasons"],
+            "record_all_capped_episodes": sum(1 for e in eps if e.get("record_all_capped")),
+        },
+        "no_extrapolation": "金额仅为采集窗口内实际合计，未外推到 24 小时。",
+        "state_gate_scope_note": "闸门比对 reserves / sqrtPriceX96 / tick / liquidity；tick 表未比对。",
+        "_episodes": eps,
+    }
 
-    args.out_json.parent.mkdir(parents=True, exist_ok=True)
-    with open(args.out_json, "w", encoding="utf-8") as f:
-        json.dump(report_json, f, indent=2)
 
-    args.out_md.parent.mkdir(parents=True, exist_ok=True)
-    with open(args.out_md, "w", encoding="utf-8") as f:
-        f.write(report_md)
+def render_md(r: Dict[str, Any]) -> str:
+    o, a, c, fu = r["overall"], r["attribution"], r["coverage"], r["funnel"]
+    L = [f"# 链上套利机会普查报告",
+         f"- 区间: {r['from_block']} .. {r['to_block']}（{r['blocks']} 块；时长 "
+         f"{_f(r['window_seconds'])} 秒[{r['window_seconds_source']}]，按块估算 {_f(r['window_seconds_estimate_from_blocks'])} 秒 ESTIMATE）",
+         f"- 状态闸门: {r['gate_status']} {r['gate_flags']}；{r['state_gate_scope_note']}",
+         f"- 输入 sha256: {json.dumps(r.get('inputs_sha256', {}), ensure_ascii=False)}",
+         "", "## 总判（已通过闸门的 episode）", o["conclusion"],
+         f"- 因状态未验证排除: {r['episodes_excluded_state_unverified']} / {r['episodes_total']}",
+         f"- 被排除组（STATE_UNVERIFIED，仅供参考，不入总判）: {r['excluded_unverified_metrics']['conclusion']}", "",
+         "## 分组（venue 组合）"]
+    for k, v in r["by_venue_combo"].items():
+        L.append(f"- {k}: {v['conclusion']}")
+    L += ["", "## 分组（hook_unmodeled）"]
+    for k, v in r["by_hook_unmodeled"].items():
+        L.append(f"- {k}: {v['conclusion']}")
+    L += ["", "## 过滤器漏斗（独立边际，非累加）", fu["note"]]
+    for g, v in fu["gates"].items():
+        L.append(f"- {g}: 挡住 {v['blocked_episodes']} 个，净利>0 {v['blocked_positive_episodes']} 个合计 "
+                 f"{v['blocked_positive_net_usd']:.6g} USD；仅此一门 {v['only_this_gate_episodes']} 个 "
+                 f"{v['only_this_gate_net_usd']:.6g} USD")
+    L += [f"- 现网会下单(order): {fu['would_order_episodes']} 个，合计 {fu['would_order_net_usd']:.6g} USD",
+          f"- 无任何门控阻挡: {fu['no_blocking_gate_episodes']} 个；record_all_capped: {fu['record_all_capped_episodes']} 个",
+          "", "## 对手归因"]
+    L.append(a["conclusion"] if a.get("available") else "未提供归因输出。")
+    if a.get("available"):
+        L.append(f"- 块内 tx_index 分布: {a['tx_index_distribution']}")
+        for t in a["top10_incumbent_to"]:
+            L.append(f"- to={t['to']} 次数={t['count']}")
+    L += ["", "## 覆盖缺口",
+          f"- unknown_pool 日志 {c['unknown_pool_lines']} / {c['log_lines']} ({_f(c['unknown_pool_ratio'])})",
+          f"- window_missing 日志 {c['window_missing_lines']}；ok:false 原因计数 {c['estimate_not_ok_reason_counts']}",
+          f"- skip_reason 计数 {c['skip_reason_counts']}", "", r["no_extrapolation"]]
+    return "\n".join(L) + "\n"
 
-    print(f"[✓] Saved JSON report to {args.out_json}")
-    print(f"[✓] Saved Markdown report to {args.out_md}")
+
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(description="Census report from engine record-all decisions")
+    p.add_argument("--decisions", type=Path, required=True)
+    p.add_argument("--gate-result", type=Path, default=None)
+    p.add_argument("--attribution", type=Path, default=None)
+    p.add_argument("--txmeta", type=Path, default=None)
+    p.add_argument("--final-state", type=Path, default=None, help="for pool venue/factory lookup")
+    p.add_argument("--out-json", type=Path, required=True)
+    p.add_argument("--out-md", type=Path, required=True)
+    return p.parse_args(argv)
+
+
+def main(argv=None) -> int:
+    a = parse_args(argv)
+    gate = json.load(open(a.gate_result)) if a.gate_result and Path(a.gate_result).exists() else None
+    attr = json.load(open(a.attribution)) if a.attribution and Path(a.attribution).exists() else None
+    rep = build_report(a.decisions, gate, attr, venue_info_from_final_state(a.final_state))
+    rep["inputs_sha256"] = {str(p): sha256_file(p) for p in
+                            (a.decisions, a.gate_result, a.attribution, a.txmeta, a.final_state) if p}
+    a.out_json.parent.mkdir(parents=True, exist_ok=True)
+    with open(a.out_json, "w", encoding="utf-8") as f:
+        json.dump({k: v for k, v in rep.items() if k != "_episodes"}, f, indent=2, ensure_ascii=False)
+    with open(a.out_md, "w", encoding="utf-8") as f:
+        f.write(render_md(rep))
+    print(f"report written: {a.out_json} {a.out_md}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
