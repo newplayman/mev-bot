@@ -1104,6 +1104,7 @@ def test_m6_bytecode_hash_validation(tmp_path):
     f.write_text(code)
     digest = __import__("hashlib").sha256(bytes.fromhex(code)).hexdigest()
     assert T.load_tri_bytecode(f, digest) == "0x" + code
+    assert T.load_tri_bytecode(f, "0x" + digest) == "0x" + code
     with pytest.raises(SystemExit, match="sha256 mismatch"):
         T.load_tri_bytecode(f, "0" * 64)
 
