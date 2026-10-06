@@ -16,6 +16,8 @@ pub use classify::{
 pub use sender::{
     build_production_tls_config, Sender, SenderConfig, SenderConfigError, ALLOWED_HOST, ALLOWED_PORT,
 };
+#[cfg(feature = "lprobe")]
+pub use sender::ProbeSendOutcome;
 #[cfg(any(test, feature = "test-mock"))]
 pub use sender::refuse_mode_host_accepted_in_test_build;
 pub use tracker::{

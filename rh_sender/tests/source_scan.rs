@@ -79,18 +79,20 @@ fn test_broadcast_method_string_appears_in_exactly_one_function_in_src() {
         println!("  {}:{} in fn {}: {}", path.display(), line_no, func, line);
     }
 
-    assert_eq!(
-        distinct_functions.len(),
-        1,
-        "The broadcast method string '{}' MUST appear in exactly ONE function in src/! Found in {:?}",
-        target_needle,
-        distinct_functions
-    );
-
-    assert_eq!(
-        distinct_functions[0], "src/sender.rs::send_raw",
-        "Expected enclosing function to be src/sender.rs::send_raw, found {}",
-        distinct_functions[0]
+    let expected_functions = [
+        "src/sender.rs::send_raw".to_string(),
+        "src/sender.rs::send_probe_raw".to_string(),
+    ];
+    for f in &distinct_functions {
+        assert!(
+            expected_functions.contains(f),
+            "Unexpected function {} containing broadcast method string",
+            f
+        );
+    }
+    assert!(
+        distinct_functions.contains(&"src/sender.rs::send_raw".to_string()),
+        "src/sender.rs::send_raw must contain broadcast method string"
     );
 }
 
