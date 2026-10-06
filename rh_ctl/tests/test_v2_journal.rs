@@ -717,3 +717,39 @@ fn test_hello_scan_concurrent_with_appends_never_spurious_corrupt() {
     let final_open = journal.open_orders_cached().unwrap().len();
     assert_eq!(final_open, 1500 - (0..1500u64).filter(|i| i % 7 == 0).count());
 }
+
+/// Hello-time (lock-free scan) fail-closed: zeroing the head / a middle record AFTER open must make
+/// the next hello rescan fail with JournalCorrupt, never return an empty / shortened open_orders.
+#[test]
+fn test_hello_scan_zeroed_head_and_middle_after_open_fail_closed() {
+    for zero_at in [0u64, 512u64] {
+        let td = SecureTestDir::new();
+        let j_path = td.journal_path("hello_zero.bin");
+        let options = JournalOptions {
+            capacity: 1024 * 1024,
+            use_odsync: false,
+            enable_bg_extender: false,
+            low_water_mark_slots: 0,
+        };
+        let journal = PresendJournal::open_with_options(&j_path, options).expect("open");
+        for i in 0..3u64 {
+            journal.append_intent(&make_dummy_order(&format!("hz_{}", i), i + 1, 500 + i)).unwrap();
+        }
+        // Positive control: untouched journal reports 3 open orders.
+        assert_eq!(journal.open_orders_cached().unwrap().len(), 3);
+        {
+            let f = OpenOptions::new().write(true).open(&j_path).unwrap();
+            f.write_all_at(&[0u8; 512], zero_at).unwrap();
+            f.sync_all().unwrap();
+        }
+        // State change invalidates the cache -> rescan must fail closed.
+        journal.append_intent(&make_dummy_order("hz_new", 9, 509)).unwrap();
+        let res = journal.open_orders_cached();
+        assert!(
+            matches!(res, Err(CtlError::JournalCorrupt(_))),
+            "zero_at={} expected JournalCorrupt, got {:?}",
+            zero_at,
+            res.as_ref().map(|v| v.len())
+        );
+    }
+}

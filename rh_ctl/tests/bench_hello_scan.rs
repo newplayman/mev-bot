@@ -31,6 +31,7 @@ fn pct(v: &mut Vec<f64>, p: usize) -> f64 {
 }
 
 #[test]
+#[ignore = "perf evidence (~80 s): run with --ignored --nocapture"]
 fn bench_append_latency_during_hello_scan() {
     let n_orders: u64 = std::env::var("BENCH_ORDERS").ok().and_then(|s| s.parse().ok()).unwrap_or(20_000);
     let dir = tempfile::tempdir().unwrap();

@@ -395,20 +395,38 @@ impl PresendJournal {
             }
         }
 
-        // Short inner lock: read current file metadata len and epoch (nanoseconds)
-        // Bound = `write_pos` (NOT the preallocated file length): everything below write_pos was
-        // completely written under the lock, so lock-free reads never observe a half-written
-        // slot, and the zero tail (which concurrent appends are filling) is never inspected.
-        let (file_len, scan_epoch) = {
+        // Bound = `write_pos` captured under a short inner lock (NOT the preallocated file length):
+        // everything below write_pos was completely written under the lock, so lock-free reads
+        // never observe a half-written slot. The zero tail beyond write_pos is verified separately
+        // (`tail_is_clean`); a dirty tail is only reported as corruption if NO append happened
+        // since the snapshot (otherwise the "dirt" may be a concurrent append -> retry).
+        for _attempt in 0..4 {
+            let (wp, scan_epoch) = {
+                let inner = self.inner.lock().unwrap();
+                (inner.write_pos, self.change_epoch.load(AtomicOrdering::SeqCst))
+            };
+            // Scan OUTSIDE the inner lock: hot-path append_intent is never blocked by this scan.
+            let orders = scan_open_orders_from_file(&self.read_file, wp)?;
+            let file_len = self.read_file.metadata()?.len();
+            if tail_is_clean(&self.read_file, wp, file_len)? {
+                *self.open_cache.lock().unwrap() = Some((scan_epoch, orders.clone()));
+                return Ok(orders);
+            }
             let inner = self.inner.lock().unwrap();
-            (inner.write_pos, self.change_epoch.load(AtomicOrdering::SeqCst))
-        };
+            if inner.write_pos == wp {
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Non-clean tail at offset {} (no concurrent append): fail-closed",
+                    wp
+                )));
+            }
+            // An append raced with the tail check: retry with a fresh snapshot.
+        }
 
-        // Scan the journal file OUTSIDE inner lock!
-        // Hot-path append_intent is completely unblocked during this scan.
-        let orders = scan_open_orders_from_file(&self.read_file, file_len)?;
-
-        *self.open_cache.lock().unwrap() = Some((scan_epoch, orders.clone()));
+        // Appends kept racing the tail check: fall back to the authoritative scan UNDER the lock.
+        let mut inner = self.inner.lock().unwrap();
+        let epoch = self.change_epoch.load(AtomicOrdering::SeqCst);
+        let orders = inner.scan_and_recover(true)?;
+        *self.open_cache.lock().unwrap() = Some((epoch, orders.clone()));
         Ok(orders)
     }
 
@@ -1164,6 +1182,24 @@ impl JournalInner {
     /// Checks if the remaining bytes until EOF contain no valid magic (indicating trailing torn data or zeros).
     fn is_clean_tail(&mut self, from: u64, file_len: u64) -> Result<bool, CtlError> {
         is_clean_tail_file(&self.file, from, file_len)
+    }
+}
+
+/// Tail check mirroring the recovery scan's decision at the first byte past the last parsed record:
+/// all-zero magic -> everything to EOF must be zero; non-magic bytes -> must contain no valid magic
+/// (torn-tail garbage); a valid magic here means an unparsed record -> NOT clean.
+pub fn tail_is_clean(file: &File, from: u64, file_len: u64) -> Result<bool, CtlError> {
+    if from + 4 > file_len {
+        return Ok(true);
+    }
+    let mut magic_buf = [0u8; 4];
+    file.read_exact_at(&mut magic_buf, from)?;
+    if magic_buf == [0, 0, 0, 0] {
+        is_all_zeros_to_end_file(file, from + 4, file_len)
+    } else if magic_buf != MAGIC {
+        is_clean_tail_file(file, from + 4, file_len)
+    } else {
+        Ok(false)
     }
 }
 
