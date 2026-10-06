@@ -388,7 +388,7 @@ pub struct ParseErrorEvent {
     pub snippet: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind")]
 pub enum HotpathEvent {
     #[serde(rename = "node_log")]
@@ -405,6 +405,48 @@ pub enum HotpathEvent {
     Reconnect(ReconnectEvent),
     #[serde(rename = "parse_error")]
     ParseError(ParseErrorEvent),
+}
+
+// Decode tagged payloads through serde_json::Value. This keeps event JSON compatible while
+// avoiding serde's buffered-number representation when arbitrary_precision is unified by a
+// downstream crate such as rh_engine.
+#[derive(Deserialize)]
+#[serde(tag = "kind")]
+enum HotpathEventRepr {
+    #[serde(rename = "node_log")]
+    NodeLog(NodeLogEvent),
+    #[serde(rename = "node_full_log")]
+    NodeFullLog(NodeFullLogEvent),
+    #[serde(rename = "feed_msg")]
+    FeedMsg(FeedMsgEvent),
+    #[serde(rename = "feed_tx")]
+    FeedTx(FeedTxEvent),
+    #[serde(rename = "node_head0")]
+    NodeHead0(NodeHead0Event),
+    #[serde(rename = "reconnect")]
+    Reconnect(ReconnectEvent),
+    #[serde(rename = "parse_error")]
+    ParseError(ParseErrorEvent),
+}
+
+impl<'de> Deserialize<'de> for HotpathEvent {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let value = <serde_json::Value as Deserialize>::deserialize(deserializer)?;
+        let repr: HotpathEventRepr =
+            serde_json::from_value(value).map_err(serde::de::Error::custom)?;
+        Ok(match repr {
+            HotpathEventRepr::NodeLog(v) => Self::NodeLog(v),
+            HotpathEventRepr::NodeFullLog(v) => Self::NodeFullLog(v),
+            HotpathEventRepr::FeedMsg(v) => Self::FeedMsg(v),
+            HotpathEventRepr::FeedTx(v) => Self::FeedTx(v),
+            HotpathEventRepr::NodeHead0(v) => Self::NodeHead0(v),
+            HotpathEventRepr::Reconnect(v) => Self::Reconnect(v),
+            HotpathEventRepr::ParseError(v) => Self::ParseError(v),
+        })
+    }
 }
 
 impl HotpathEvent {
@@ -431,6 +473,20 @@ impl HotpathEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_tagged_event_deserializes_with_arbitrary_precision_numbers() {
+        let json = r#"{"kind":"parse_error","src":"ws","recv_ns":1791288288264690000,"snippet":"bad frame"}"#;
+        let decoded: HotpathEvent = serde_json::from_str(json).unwrap();
+        assert_eq!(
+            decoded,
+            HotpathEvent::ParseError(ParseErrorEvent {
+                src: "ws".to_string(),
+                recv_ns: 1_791_288_288_264_690_000,
+                snippet: "bad frame".to_string(),
+            })
+        );
+    }
 
     #[test]
     fn test_event_serde_node_log() {

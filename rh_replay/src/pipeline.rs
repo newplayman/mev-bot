@@ -260,7 +260,7 @@ pub fn execute_bootstrap_job_with_rpc<R: RpcClient + ?Sized>(
 }
 
 /// A job whose result was applied by `pump_bootstrap_results`.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
+#[derive(Clone, Debug, serde::Serialize, PartialEq)]
 #[serde(tag = "kind")]
 pub enum AppliedJob {
     #[serde(rename = "bootstrap")]
@@ -281,6 +281,52 @@ pub enum AppliedJob {
         #[serde(default)]
         wall: f64,
     },
+}
+
+// serde's internally tagged enum buffers its payload before deserializing the variant.
+// With serde_json/arbitrary_precision enabled elsewhere in the engine dependency graph,
+// that buffer represents JSON numbers using serde_json's private number-map form. Decode
+// through Value first, then deserialize the tagged representation from Value so legacy
+// on-disk JSON (including `wall` as an ordinary JSON number) remains unchanged.
+#[derive(serde::Deserialize)]
+#[serde(tag = "kind")]
+enum AppliedJobRepr {
+    #[serde(rename = "bootstrap")]
+    Bootstrap {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        id: Option<u64>,
+        key: String,
+        pinned: u64,
+        #[serde(default)]
+        proxied: bool,
+    },
+    #[serde(rename = "market_refs")]
+    MarketRefs {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        id: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        base_fee_wei: Option<u64>,
+        #[serde(default)]
+        wall: f64,
+    },
+}
+
+impl<'de> serde::Deserialize<'de> for AppliedJob {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let value = <serde_json::Value as serde::Deserialize>::deserialize(deserializer)?;
+        let repr: AppliedJobRepr = serde_json::from_value(value).map_err(serde::de::Error::custom)?;
+        Ok(match repr {
+            AppliedJobRepr::Bootstrap { id, key, pinned, proxied } => {
+                Self::Bootstrap { id, key, pinned, proxied }
+            }
+            AppliedJobRepr::MarketRefs { id, base_fee_wei, wall } => {
+                Self::MarketRefs { id, base_fee_wei, wall }
+            }
+        })
+    }
 }
 
 /// Outcome of feeding one log through the pipeline.
