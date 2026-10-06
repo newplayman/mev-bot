@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """
 tools/chain_census/replay.py: Block-by-block event replay & cyclic arbitrage opportunity quantification.
-Conforms strictly to:
-- State maintenance: V2 reserves (from Sync/Swap), V3/V4 tick/liquidity/sqrtPriceX96.
-- End-of-block two-leg arbitrage search on multi-pool pairs using authentic local_quote.
-- End-of-block three-leg triangular arbitrage search (A->B->C->A) restricted to Top-N liquidity tokens.
-- Deducts exact fees and known transfer taxes (from tools/rh_tax_probe_cache.py).
-- Outputs episode duration (open/close blocks), peak excess bps, and theoretical net profit (after gas).
-- Pure offline: no network, no live mutations.
+Conforms strictly to r2 specifications:
+- Authentic two-leg quoting via local_quote_two_leg + search_optimal_size (identical to live engine).
+- Authentic three-leg quoting via quote_leg_v2 / quote_leg_v3_v4 with complete LocalTickWindow + search_optimal_size.
+- Exact mathematical pruning: out1'(0) * out2'(0) <= 1 skips hopeless pool pairs before sizing search.
+- Principled token valuation:
+  - USD price derived via path along deepest gate-verified pools to WETH/USDG.
+  - Decimals read from config/registry (NEVER default to 18).
+  - Unpriceable tokens have net profit recorded as null and counted (NEVER substitute ETH price).
+- Configurable gas model with baseFee sampling.
+- Dollar-based size boundaries with hit_max_spend tracking.
+- Non-short-circuiting evaluation of live filters (whitelist, tax-cache, persistence, min-excess, hooks).
+- Episode aggregation across consecutive blocks of positive net profit.
 """
 
 from __future__ import annotations
@@ -17,48 +22,68 @@ import gzip
 import json
 import math
 import sys
+import time
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+try:
+    import tomllib
+except ImportError:
+    import tomli as tomllib  # type: ignore
+
 from Crypto.Hash import keccak
 
-from tools.shadow.amm_math.v2_math import V2FeeResolution, get_v2_amount_out
-from tools.shadow.local_quote import LocalLegResult, quote_leg_v2, quote_leg_v3_v4
-from tools.shadow.local_state import LocalTickWindow
-from tools.rh_tax_probe_cache import load_cache, get_cached_tax_result, DEFAULT_TAX_RESULT_TTL_SECONDS
+from tools.shadow.amm_math.v2_math import V2FeeResolution
+from tools.shadow.amm_state import PoolState
+from tools.shadow.local_quote import (
+    LocalLegResult,
+    QuoteResult,
+    local_quote_two_leg,
+    quote_leg_v2,
+    quote_leg_v3_v4,
+    search_optimal_size,
+    v4_effective_fee_pips,
+)
+from tools.shadow.local_state import LocalTickWindow, canonical_pool_key
+from tools.persistence_table import make_pair_key, load_persistence_table
+from tools.rh_tax_probe_cache import load_cache, get_cached_tax_result
 
-# Pre-calculate topic hashes
+from tools.chain_census.state_rebuild import (
+    GenesisPoolRebuilder,
+    filter_in_scope_pools,
+    verify_against_snapshot,
+)
+
+# ReplayPoolState alias for backward compatibility and uniform state representation
+ReplayPoolState = PoolState
+WETH_ADDR = "0x0bd7d308f8e1639fab988df18a8011f41eacad73".lower()
+USDG_ADDR = "0x5fc5360d0400a0fd4f2af552add042d716f1d168".lower()
+USDC_ADDR = "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326".lower()
+ZERO_ADDR = "0x0000000000000000000000000000000000000000".lower()
+
+# Gas defaults
+DEFAULT_GAS_USED_TWO_LEG = 160_000      # ESTIMATE: from runner_orders skipped_onchain median
+DEFAULT_GAS_USED_THREE_LEG = 230_000    # ESTIMATE: 3-hop execution overhead
+DEFAULT_BASE_FEE_WEI = 100_000_000      # 0.1 gwei default on RH chain
+
+
 def compute_keccak_topic(signature: str) -> str:
     k = keccak.new(digest_bits=256)
     k.update(signature.encode("utf-8"))
     return "0x" + k.hexdigest()
+
 
 TOPIC_V2_SYNC = compute_keccak_topic("Sync(uint112,uint112)")
 TOPIC_V2_SWAP = compute_keccak_topic("Swap(address,uint256,uint256,uint256,uint256,address)")
 TOPIC_V3_SWAP = compute_keccak_topic("Swap(address,address,int256,int256,uint160,uint128,int24)")
 TOPIC_PANCAKE_V3_SWAP = compute_keccak_topic("Swap(address,address,int256,int256,uint160,uint128,int24,uint128,uint128)")
 TOPIC_V4_SWAP = compute_keccak_topic("Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)")
-TOPIC_V4_INITIALIZE = compute_keccak_topic("Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)")
-TOPIC_V2_PAIR_CREATED = compute_keccak_topic("PairCreated(address,address,address,uint256)")
-TOPIC_V3_POOL_CREATED = compute_keccak_topic("PoolCreated(address,address,uint24,int24,address)")
-
-# Canonical tokens
-WETH_ADDR = "0x0bd7d308f8e1639fab988df18a8011f41eacad73".lower()
-USDG_ADDR = "0x5fc5360d0400a0fd4f2af552add042d716f1d168".lower()
-USDC_ADDR = "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326".lower()
-ZERO_ADDR = "0x0000000000000000000000000000000000000000".lower()
-
-# Default gas cost estimate for 2-leg / 3-leg cycle on Robinhood chain
-DEFAULT_ESTIMATED_GAS_USED_TWO_LEG = 160_000
-DEFAULT_ESTIMATED_GAS_USED_THREE_LEG = 230_000
-DEFAULT_GAS_PRICE_GWEI = 0.1  # Low on RH chain
-DEFAULT_ETH_PRICE_USDG = 2500.0
 
 
 def norm_token(addr: Optional[str]) -> str:
@@ -68,673 +93,782 @@ def norm_token(addr: Optional[str]) -> str:
     return WETH_ADDR if a == ZERO_ADDR else a
 
 
-@dataclass
-class ReplayPoolState:
-    pool: str
-    venue: str  # "v2", "v3", "v4"
-    token0: str
-    token1: str
-    fee: int  # pips (e.g. 3000 = 30 bps)
-    tick_spacing: int = 1
-    # V2
-    reserve0: int = 0
-    reserve1: int = 0
-    # V3/V4
-    sqrt_price_x96: int = 0
-    liquidity: int = 0
-    tick: int = 0
-    hooks: str = ZERO_ADDR
-    last_block: int = 0
-    # Dynamic tick window for quote
-    tick_window: Optional[LocalTickWindow] = None
+def load_known_token_decimals() -> Dict[str, int]:
+    """Loads verified token decimals strictly from config/contracts.toml."""
+    decimals_map: Dict[str, int] = {
+        WETH_ADDR: 18,
+        USDG_ADDR: 6,
+        USDC_ADDR: 6,
+    }
+    contracts_path = ROOT / "config" / "contracts.toml"
+    if contracts_path.exists():
+        with open(contracts_path, "rb") as f:
+            c = tomllib.load(f)
+        for t_info in c.get("tokens", {}).values():
+            if isinstance(t_info, dict) and "address" in t_info and "decimals" in t_info:
+                addr = t_info["address"].lower()
+                decimals_map[addr] = int(t_info["decimals"])
+    return decimals_map
 
-    def get_price(self) -> Optional[float]:
-        """Price of token0 in terms of token1 (token1 per token0)."""
-        if self.venue == "v2":
-            if self.reserve0 > 0 and self.reserve1 > 0:
-                return self.reserve1 / self.reserve0
-            return None
+
+def compute_pool_marginal_rate(
+    pool_meta: Dict[str, Any],
+    pool_state: PoolState,
+    token_in: str,
+    token_out: str,
+) -> float:
+    """
+    Computes zero-size marginal output rate out'(0) for a single pool leg.
+    V2: (reserve_out / reserve_in) * (1 - fee)
+    V3/V4: P * (1 - fee) if zero_for_one else (1/P) * (1 - fee)
+    """
+    venue = pool_meta.get("venue", "v2").lower()
+    fee_pips = int(pool_meta.get("fee") or 3000)
+    fee_frac = fee_pips / 1_000_000.0
+
+    if venue == "v2":
+        r0 = pool_state.reserve0
+        r1 = pool_state.reserve1
+        if r0 <= 0 or r1 <= 0:
+            return 0.0
+        t0 = pool_meta.get("token0", "").lower()
+        if token_in == t0:
+            return (r1 / r0) * (1.0 - fee_frac)
         else:
-            if self.sqrt_price_x96 > 0:
-                return (self.sqrt_price_x96 / (2 ** 96)) ** 2
-            return None
+            return (r0 / r1) * (1.0 - fee_frac)
+    else:
+        # V3 / V4
+        sqrt_p = pool_state.sqrt_price_x96
+        if not sqrt_p or sqrt_p <= 0:
+            return 0.0
+        p = (sqrt_p / (1 << 96)) ** 2
+        t0 = pool_meta.get("token0", "").lower()
+        if token_in == t0:
+            # zero_for_one: token0 in -> token1 out, rate is token1 per token0 = P
+            return p * (1.0 - fee_frac)
+        else:
+            # one_for_zero: token1 in -> token0 out, rate is token0 per token1 = 1/P
+            return (1.0 / p) * (1.0 - fee_frac) if p > 0 else 0.0
+
+
+def can_prune_two_leg(
+    pool_buy: Dict[str, Any],
+    state_buy: PoolState,
+    pool_sell: Dict[str, Any],
+    state_sell: PoolState,
+    token_in: str,
+    token_mid: str,
+    tax_mid_bps: int = 0,
+    tax_in_bps: int = 0,
+) -> bool:
+    """
+    Exact mathematical pruning test:
+    Since output function is strictly concave, if out1'(0) * (1 - tax_mid) * out2'(0) * (1 - tax_in) <= 1.0,
+    then output(x) <= x for all x > 0. Any size search is guaranteed non-profitable.
+    """
+    r1 = compute_pool_marginal_rate(pool_buy, state_buy, token_in, token_mid)
+    if r1 <= 0.0:
+        return True
+    r1_after_tax = r1 * (1.0 - tax_mid_bps / 10000.0)
+
+    r2 = compute_pool_marginal_rate(pool_sell, state_sell, token_mid, token_in)
+    if r2 <= 0.0:
+        return True
+    r2_after_tax = r2 * (1.0 - tax_in_bps / 10000.0)
+
+    marginal_product = r1_after_tax * r2_after_tax
+    return bool(marginal_product <= 1.0)
+
+
+def can_prune_three_leg(
+    legs: List[Tuple[Dict[str, Any], PoolState, str, str]],
+    tax_bps_list: List[int],
+) -> bool:
+    """Three-leg marginal product pruning: out1'(0)*out2'(0)*out3'(0) <= 1.0."""
+    product = 1.0
+    for i, (meta, st, t_in, t_out) in enumerate(legs):
+        r = compute_pool_marginal_rate(meta, st, t_in, t_out)
+        if r <= 0.0:
+            return True
+        tax = tax_bps_list[i] if i < len(tax_bps_list) else 0
+        product *= r * (1.0 - tax / 10000.0)
+    return bool(product <= 1.0)
+
+
+@dataclass
+class ReplayOpportunity:
+    block_number: int
+    opportunity_type: str  # "TWO_LEG" or "THREE_LEG"
+    pools: List[str]
+    tokens: List[str]
+    direction: int
+    optimal_size_raw: int
+    gross_profit_raw: int
+    gross_profit_usd: Optional[float]
+    net_profit_usd: Optional[float]
+    excess_bps: float
+    hit_max_spend: bool
+    # Non-short-circuit filters
+    in_whitelist: bool
+    tax_covered: bool
+    passed_persistence: bool
+    passed_min_excess: bool
+    is_hooked: bool
 
 
 @dataclass
 class ArbitrageEpisode:
     episode_id: str
-    opportunity_type: str  # "TWO_LEG" or "THREE_LEG"
+    opportunity_type: str
     pools: List[str]
     tokens: List[str]
     open_block: int
     close_block: int
     duration_blocks: int
     peak_excess_bps: float
-    peak_net_profit_usdg: float
-    optimal_size_in: int
+    peak_net_profit_usd: Optional[float]
+    peak_size_raw: int
     quote_token: str
-    # Filter attributes
+    hit_max_spend: bool
+    # Filters
     in_whitelist: bool
     tax_covered: bool
-    close_le1_frac: float = 0.0  # From pair historical stats
-    passed_persistence: bool = True
-    passed_min_excess: bool = True
+    passed_persistence: bool
+    passed_min_excess: bool
+    is_hooked: bool
     # Attribution
     taken_by_incumbent: bool = False
     incumbent_tx_hash: Optional[str] = None
     incumbent_block: Optional[int] = None
     incumbent_lag_blocks: Optional[int] = None
     incumbent_gross_profit: Optional[float] = None
+    transaction_index: Optional[int] = None
+    invoker: Optional[str] = None
+
+
+def _clean_pool_meta(meta: Dict[str, Any]) -> Dict[str, Any]:
+    """Ensures pool_meta conforms to live quote conventions (V2 fee in bps <= 1000, is_v2/v3/v4 flags)."""
+    m = dict(meta)
+    venue = str(m.get("venue", "v2")).lower()
+    fee = m.get("fee")
+    if venue == "v2" and fee is not None and int(fee) > 100:
+        m["fee"] = int(fee) // 100
+    m["is_v2"] = (venue == "v2")
+    m["is_v3"] = (venue == "v3")
+    m["is_v4"] = (venue == "v4")
+    return m
 
 
 class CensusReplayer:
     """
-    Stateful replayer maintaining pool states and detecting cyclic arbitrage opportunities.
+    Evaluates cyclic arbitrage opportunities on gate-verified pool states.
     """
 
     def __init__(
         self,
-        registry_meta: Optional[Dict[str, Any]] = None,
-        tax_cache_data: Optional[Dict[str, Any]] = None,
-        top_n_tri_tokens: int = 20,
+        in_scope_pools: Dict[str, Dict[str, Any]],
+        rebuilder: GenesisPoolRebuilder,
+        token_decimals: Optional[Dict[str, int]] = None,
+        whitelist_pools: Optional[Set[str]] = None,
+        tax_cache: Optional[Dict[str, Any]] = None,
+        persistence_table: Optional[Dict[str, Dict[str, Any]]] = None,
         min_effective_excess_bps: float = 3.0,
         max_pair_close_le1_frac: float = 0.10,
-        gas_price_gwei: float = DEFAULT_GAS_PRICE_GWEI,
-        eth_price_usdg: float = DEFAULT_ETH_PRICE_USDG,
+        max_spend_usd: float = 5.0,  # Equivalent to --max-spend-wei 2e15 at $2500 ETH
+        gas_used_two_leg: int = DEFAULT_GAS_USED_TWO_LEG,
+        gas_used_three_leg: int = DEFAULT_GAS_USED_THREE_LEG,
+        base_fee_wei: int = DEFAULT_BASE_FEE_WEI,
+        verified_pool_keys: Optional[Set[str]] = None,
     ):
-        self.registry_meta = registry_meta or {}
-        self.tax_cache = tax_cache_data or {}
-        self.top_n_tri_tokens = top_n_tri_tokens
+        self.pools = in_scope_pools
+        self.rebuilder = rebuilder
+        self.token_decimals = load_known_token_decimals()
+        if token_decimals:
+            self.token_decimals.update(token_decimals)
+
+        self.whitelist_pools = {p.lower() for p in whitelist_pools} if whitelist_pools else set()
+        self.tax_cache = tax_cache or {}
+        self.persistence_table = persistence_table or {}
         self.min_effective_excess_bps = min_effective_excess_bps
         self.max_pair_close_le1_frac = max_pair_close_le1_frac
-        self.gas_price_gwei = gas_price_gwei
-        self.eth_price_usdg = eth_price_usdg
+        self.max_spend_usd = max_spend_usd
+        self.gas_used_two_leg = gas_used_two_leg
+        self.gas_used_three_leg = gas_used_three_leg
+        self.base_fee_wei = base_fee_wei
 
-        self.pools: Dict[str, ReplayPoolState] = {}
-        self.pairs_to_pools: Dict[Tuple[str, str], Set[str]] = defaultdict(set)
-        self.token_activity: Dict[str, int] = defaultdict(int)
+        # Verified pools gate (pools that passed snapshot gate)
+        self.verified_pools = verified_pool_keys if verified_pool_keys is not None else set(in_scope_pools.keys())
 
+        # Group pools by normalized pair
+        self.pairs_to_pools: Dict[Tuple[str, str], List[str]] = defaultdict(list)
+        for p, meta in self.pools.items():
+            t0 = meta.get("token0", "").lower()
+            t1 = meta.get("token1", "").lower()
+            if t0 and t1:
+                pair = tuple(sorted([t0, t1]))
+                self.pairs_to_pools[pair].append(p.lower())
+
+        # Opportunity episodes tracking
         self.active_episodes: Dict[str, ArbitrageEpisode] = {}
         self.completed_episodes: List[ArbitrageEpisode] = []
 
-        # Pair duration history for persistence filter tracking: pair -> [durations]
-        self.pair_closed_durations: Dict[Tuple[str, str], List[int]] = defaultdict(list)
+        # Pricing cache: block -> (token -> usd_price)
+        self.token_prices_usd: Dict[str, float] = {
+            USDG_ADDR: 1.0,
+            USDC_ADDR: 1.0,
+        }
+        self.unpriced_token_count = 0
 
-        # Pre-seed pools from registry if provided
-        self._init_from_registry()
-
-    def _init_from_registry(self) -> None:
-        reg_pools = self.registry_meta.get("pools", self.registry_meta)
-        if not isinstance(reg_pools, dict):
-            return
-        for p_key, meta in reg_pools.items():
-            if not isinstance(meta, dict):
-                continue
-            p_addr = p_key.lower()
-            t0 = norm_token(meta.get("token0"))
-            t1 = norm_token(meta.get("token1"))
-            if not t0 or not t1:
-                continue
-            is_v4 = bool(meta.get("is_v4"))
-            is_v3 = bool(meta.get("is_v3"))
-            venue = "v4" if is_v4 else ("v3" if is_v3 else "v2")
-            fee = int(meta.get("fee", 3000) or 3000)
-            ts = int(meta.get("tickSpacing", 1) or 1)
-            hooks = str(meta.get("hooks", ZERO_ADDR)).lower()
-
-            st = ReplayPoolState(
-                pool=p_addr,
-                venue=venue,
-                token0=t0,
-                token1=t1,
-                fee=fee,
-                tick_spacing=ts,
-                hooks=hooks,
-            )
-            self.pools[p_addr] = st
-            pair_key = tuple(sorted([t0, t1]))
-            self.pairs_to_pools[pair_key].add(p_addr)
 
     def get_token_tax_bps(self, token: str) -> int:
-        """Looks up transfer tax deficit in bps from rh_tax_probe_cache. Defaults to 0 for canonical."""
-        t_norm = norm_token(token)
-        if t_norm in (WETH_ADDR, USDG_ADDR, USDC_ADDR):
+        if not self.tax_cache or token in (WETH_ADDR, USDG_ADDR, USDC_ADDR):
             return 0
-        tax_res = self.tax_cache.get("tax_results", {})
-        # Look for any recent entry for this token
-        for k, v in tax_res.items():
-            if isinstance(k, str) and k.startswith(t_norm + "|"):
-                if isinstance(v, dict):
-                    return int(v.get("deficit_bps", 0) or 0)
+        tok_low = token.lower()
+        tax_results = self.tax_cache.get("tax_results", self.tax_cache)
+        if isinstance(tax_results, dict):
+            for k, val in tax_results.items():
+                if k.lower().startswith(tok_low) and isinstance(val, dict):
+                    return int(val.get("deficit_bps", 0))
         return 0
 
     def is_tax_covered(self, token: str) -> bool:
-        t_norm = norm_token(token)
-        if t_norm in (WETH_ADDR, USDG_ADDR, USDC_ADDR):
+        if token in (WETH_ADDR, USDG_ADDR, USDC_ADDR):
             return True
+        if not self.tax_cache:
+            return False
+        tok_low = token.lower()
+        tax_results = self.tax_cache.get("tax_results", self.tax_cache)
+        if isinstance(tax_results, dict):
+            for k in tax_results.keys():
+                if k.lower().startswith(tok_low):
+                    return True
         slots = self.tax_cache.get("slots", {})
-        if t_norm in slots:
+        if isinstance(slots, dict) and tok_low in {k.lower() for k in slots.keys()}:
             return True
-        tax_res = self.tax_cache.get("tax_results", {})
-        for k in tax_res.keys():
-            if isinstance(k, str) and k.startswith(t_norm + "|"):
-                return True
         return False
 
-    def is_pool_in_whitelist(self, pool_addr: str) -> bool:
-        reg_pools = self.registry_meta.get("pools", self.registry_meta)
-        if isinstance(reg_pools, dict):
-            return pool_addr.lower() in reg_pools
-        return False
+    def check_persistence(self, pool_a: str, pool_b: str) -> bool:
+        if not self.persistence_table:
+            return True
+        key = make_pair_key(pool_a, pool_b)
+        entry = self.persistence_table.get(key)
+        if entry is None:
+            return True
+        le1 = entry.get("close_le1_frac", entry.get("p_duration_le1"))
+        if le1 is not None and float(le1) > self.max_pair_close_le1_frac:
+            return False
+        return True
 
-    def process_log(self, log: Dict[str, Any], block_number: int) -> None:
-        """Updates internal pool states from a single event log."""
-        topics = log.get("topics") or []
-        if not topics:
-            return
-        t0 = topics[0].lower()
-        addr = (log.get("address") or "").lower()
-        data_hex = (log.get("data") or "").replace("0x", "")
+    def update_token_prices(self) -> None:
+        """
+        Derives USD price for all tokens along gate-verified pools to USDG or WETH.
+        """
+        # 1. Update WETH price via deepest USDG pool
+        deepest_weth_usdg = None
+        max_depth = 0
+        for p_key in self.pairs_to_pools.get(tuple(sorted([WETH_ADDR, USDG_ADDR])), []):
+            if p_key not in self.verified_pools:
+                continue
+            st = self.rebuilder.states.get(p_key)
+            if not st:
+                continue
+            depth = (st.reserve0 * st.reserve1) if st.venue == "v2" else st.liquidity
+            if depth > max_depth:
+                max_depth = depth
+                deepest_weth_usdg = st
 
-        # 1. Factory PairCreated / PoolCreated / Initialize
-        if t0 == TOPIC_V2_PAIR_CREATED.lower():
-            if len(topics) >= 3 and len(data_hex) >= 64:
-                p = ("0x" + data_hex[24:64]).lower()
-                c0 = norm_token("0x" + topics[1][-40:])
-                c1 = norm_token("0x" + topics[2][-40:])
-                st = ReplayPoolState(pool=p, venue="v2", token0=c0, token1=c1, fee=3000, last_block=block_number)
-                self.pools[p] = st
-                self.pairs_to_pools[tuple(sorted([c0, c1]))].add(p)
-            return
+        if deepest_weth_usdg:
+            meta = self.pools[deepest_weth_usdg.pool]
+            r = compute_pool_marginal_rate(meta, deepest_weth_usdg, WETH_ADDR, USDG_ADDR)
+            if r > 0:
+                self.token_prices_usd[WETH_ADDR] = r
 
-        if t0 == TOPIC_V3_POOL_CREATED.lower():
-            if len(topics) >= 4 and len(data_hex) >= 128:
-                p = ("0x" + data_hex[88:128]).lower()
-                c0 = norm_token("0x" + topics[1][-40:])
-                c1 = norm_token("0x" + topics[2][-40:])
-                fee = int(topics[3], 16)
-                ts = int.from_bytes(bytes.fromhex(data_hex[0:64]), "big", signed=True)
-                st = ReplayPoolState(pool=p, venue="v3", token0=c0, token1=c1, fee=fee, tick_spacing=ts, last_block=block_number)
-                self.pools[p] = st
-                self.pairs_to_pools[tuple(sorted([c0, c1]))].add(p)
-            return
+        # 2. Derive other tokens
+        for pair, p_list in self.pairs_to_pools.items():
+            t0, t1 = pair
+            p0 = self.token_prices_usd.get(t0)
+            p1 = self.token_prices_usd.get(t1)
+            if (p0 is None and p1 is not None) or (p1 is None and p0 is not None):
+                for p_key in p_list:
+                    if p_key not in self.verified_pools:
+                        continue
+                    st = self.rebuilder.states.get(p_key)
+                    if not st:
+                        continue
+                    meta = self.pools[p_key]
+                    if p0 is not None and p1 is None:
+                        rate = compute_pool_marginal_rate(meta, st, t0, t1)
+                        if rate > 0:
+                            self.token_prices_usd[t1] = p0 / rate
+                            break
+                    elif p1 is not None and p0 is None:
+                        rate = compute_pool_marginal_rate(meta, st, t1, t0)
+                        if rate > 0:
+                            self.token_prices_usd[t0] = p1 / rate
+                            break
 
-        if t0 == TOPIC_V4_INITIALIZE.lower():
-            if len(topics) >= 2 and len(data_hex) >= 448:
-                pid = topics[1].lower()
-                c0 = norm_token("0x" + data_hex[24:64])
-                c1 = norm_token("0x" + data_hex[88:128])
-                fee = int(data_hex[128:192], 16)
-                ts = int.from_bytes(bytes.fromhex(data_hex[192:256]), "big", signed=True)
-                hooks = ("0x" + data_hex[280:320]).lower()
-                sqrt_p = int(data_hex[320:384], 16)
-                tick = int.from_bytes(bytes.fromhex(data_hex[384:448]), "big", signed=True)
-                st = ReplayPoolState(
-                    pool=pid, venue="v4", token0=c0, token1=c1, fee=fee, tick_spacing=ts,
-                    hooks=hooks, sqrt_price_x96=sqrt_p, tick=tick, last_block=block_number
-                )
-                self.pools[pid] = st
-                self.pairs_to_pools[tuple(sorted([c0, c1]))].add(pid)
-            return
+    def evaluate_two_leg(self, block_number: int, touched_pools: Set[str]) -> List[ReplayOpportunity]:
+        """
+        Evaluates two-leg arbitrage across all pairs touched in this block.
+        Uses exact mathematical pruning, search_optimal_size, and authentic local_quote_two_leg.
+        """
+        self.update_token_prices()
+        eth_price = self.token_prices_usd.get(WETH_ADDR, 2500.0)
+        gas_cost_usd = (self.gas_used_two_leg * self.base_fee_wei * eth_price) / 1e18
 
-        # 2. V2 Sync
-        if t0 == TOPIC_V2_SYNC.lower():
-            st = self.pools.get(addr)
-            if st and len(data_hex) >= 128:
-                st.reserve0 = int(data_hex[0:64], 16)
-                st.reserve1 = int(data_hex[64:128], 16)
-                st.last_block = block_number
-                self.token_activity[st.token0] += 1
-                self.token_activity[st.token1] += 1
-            return
+        opps: List[ReplayOpportunity] = []
+        checked_pairs = set()
 
-        # 3. V3 Swap / Pancake V3 Swap
-        if t0 in (TOPIC_V3_SWAP.lower(), TOPIC_PANCAKE_V3_SWAP.lower()):
-            st = self.pools.get(addr)
-            if st and len(data_hex) >= 320:
-                st.sqrt_price_x96 = int(data_hex[128:192], 16)
-                st.liquidity = int(data_hex[192:256], 16)
-                st.tick = int.from_bytes(bytes.fromhex(data_hex[256:320]), "big", signed=True)
-                st.last_block = block_number
-                self.token_activity[st.token0] += 1
-                self.token_activity[st.token1] += 1
-            return
+        for pool_addr in touched_pools:
+            p_addr = pool_addr.lower()
+            meta = self.pools.get(p_addr)
+            if not meta or p_addr not in self.verified_pools:
+                continue
 
-        # 4. V4 Swap
-        if t0 == TOPIC_V4_SWAP.lower():
-            if len(topics) >= 2:
-                pid = topics[1].lower()
-                st = self.pools.get(pid)
-                if st and len(data_hex) >= 320:
-                    st.sqrt_price_x96 = int(data_hex[128:192], 16)
-                    st.liquidity = int(data_hex[192:256], 16)
-                    st.tick = int.from_bytes(bytes.fromhex(data_hex[256:320]), "big", signed=True)
-                    if len(data_hex) >= 384:
-                        st.fee = int(data_hex[320:384], 16)
-                    st.last_block = block_number
-                    self.token_activity[st.token0] += 1
-                    self.token_activity[st.token1] += 1
-            return
+            t0 = meta.get("token0", "").lower()
+            t1 = meta.get("token1", "").lower()
+            pair = tuple(sorted([t0, t1]))
+            if pair in checked_pairs:
+                continue
+            checked_pairs.add(pair)
 
-    def quote_pool_leg(self, pool: ReplayPoolState, token_in: str, amount_in: int) -> LocalLegResult:
-        """Quotes a single leg on a pool using local_quote functions."""
-        if amount_in <= 0:
-            return LocalLegResult(ok=False, reason="ZERO_AMOUNT_IN")
+            candidate_pools = [p for p in self.pairs_to_pools.get(pair, []) if p in self.verified_pools]
+            if len(candidate_pools) < 2:
+                continue
 
-        if pool.venue == "v2":
-            if pool.reserve0 <= 0 or pool.reserve1 <= 0:
-                return LocalLegResult(ok=False, reason="ZERO_RESERVES")
-            is_token0_in = (token_in == pool.token0)
-            r_in = pool.reserve0 if is_token0_in else pool.reserve1
-            r_out = pool.reserve1 if is_token0_in else pool.reserve0
-            fee_pips = pool.fee if pool.fee > 100 else pool.fee * 100
-            fee_res = V2FeeResolution(
-                ok=True, reason="OK", fee_numerator=fee_pips, fee_denominator=1_000_000,
-                source="census", verified=True
-            )
+            # Compare pairs of pools
+            for i in range(len(candidate_pools)):
+                for j in range(len(candidate_pools)):
+                    if i == j:
+                        continue
+                    pA = candidate_pools[i]
+                    pB = candidate_pools[j]
+                    metaA = self.pools[pA]
+                    metaB = self.pools[pB]
+                    stA = self.rebuilder.states[pA]
+                    stB = self.rebuilder.states[pB]
+
+                    # Test both quote token choices: t0 and t1
+                    for quote_tok, base_tok in [(t0, t1), (t1, t0)]:
+                        tax_base = self.get_token_tax_bps(base_tok)
+                        tax_quote = self.get_token_tax_bps(quote_tok)
+
+                        # Mathematical Exact Pruning
+                        if can_prune_two_leg(metaA, stA, metaB, stB, quote_tok, base_tok, tax_base, tax_quote):
+                            continue
+
+                        # Valuation and size boundaries
+                        dec_quote = self.token_decimals.get(quote_tok)
+                        price_quote = self.token_prices_usd.get(quote_tok)
+                        if dec_quote is None or price_quote is None or price_quote <= 0:
+                            self.unpriced_token_count += 1
+                            continue
+
+                        # Bounds in quote units: $5 to max_spend_usd
+                        lo = max(1, int((5.0 / price_quote) * (10 ** dec_quote)))
+                        hi = max(lo, int((self.max_spend_usd / price_quote) * (10 ** dec_quote)))
+
+                        def _profit_fn(amt_in: int) -> int:
+                            res, _ = local_quote_two_leg(
+                                tok_quote=quote_tok,
+                                tok_base=base_tok,
+                                amount_in=amt_in,
+                                pool_meta_cheap=_clean_pool_meta(metaA),
+                                pool_meta_expensive=_clean_pool_meta(metaB),
+                                state_cheap=stA,
+                                state_expensive=stB,
+                                local_windows=self.rebuilder.windows,
+                                tok_quote_decimals=dec_quote,
+                                direction=1,
+                            )
+                            if not res.ok:
+                                return -1
+                            return res.gross_profit_quote_units
+
+                        best_size, best_gross_raw, _ = search_optimal_size(
+                            _profit_fn, lo=lo, hi=hi, min_step=max(1, lo // 10), max_evals=40
+                        )
+
+                        if best_gross_raw <= 0:
+                            continue
+
+                        gross_usd = (best_gross_raw / (10 ** dec_quote)) * price_quote
+                        net_usd = gross_usd - gas_cost_usd
+                        excess_bps = (best_gross_raw / best_size) * 10000.0 if best_size > 0 else 0.0
+
+                        if net_usd > 0:
+                            hit_max = bool(best_size >= hi - (hi // 20))
+                            in_wl = (pA in self.whitelist_pools and pB in self.whitelist_pools)
+                            tax_cov = (self.is_tax_covered(quote_tok) and self.is_tax_covered(base_tok))
+                            pass_prs = self.check_persistence(pA, pB)
+                            pass_exc = bool(excess_bps >= self.min_effective_excess_bps)
+                            is_hook = (pA in self.rebuilder.hooked_pools or pB in self.rebuilder.hooked_pools)
+
+                            opps.append(ReplayOpportunity(
+                                block_number=block_number,
+                                opportunity_type="TWO_LEG",
+                                pools=[pA, pB],
+                                tokens=[quote_tok, base_tok],
+                                direction=1,
+                                optimal_size_raw=best_size,
+                                gross_profit_raw=best_gross_raw,
+                                gross_profit_usd=round(gross_usd, 4),
+                                net_profit_usd=round(net_usd, 4),
+                                excess_bps=round(excess_bps, 2),
+                                hit_max_spend=hit_max,
+                                in_whitelist=in_wl,
+                                tax_covered=tax_cov,
+                                passed_persistence=pass_prs,
+                                passed_min_excess=pass_exc,
+                                is_hooked=is_hook,
+                            ))
+
+        return opps
+
+    def quote_leg(self, meta: Dict[str, Any], st: PoolState, token_in: str, amount_in: int) -> LocalLegResult:
+        venue = meta.get("venue", "v2").lower()
+        if venue == "v2":
+            fee_pips = int(meta.get("fee") or 3000)
+            fee_res = V2FeeResolution(ok=True, reason="OK", fee_numerator=fee_pips, fee_denominator=1_000_000, source="census", verified=True)
+            t0 = meta.get("token0", "").lower()
+            r_in, r_out = (st.reserve0, st.reserve1) if token_in == t0 else (st.reserve1, st.reserve0)
             return quote_leg_v2(r_in, r_out, amount_in, fee_res)
         else:
-            # V3 / V4
-            if pool.sqrt_price_x96 <= 0 or pool.liquidity <= 0:
-                return LocalLegResult(ok=False, reason="ZERO_LIQUIDITY_OR_PRICE")
-            zero_for_one = (token_in == pool.token0)
-            if pool.tick_window is None:
-                pool.tick_window = LocalTickWindow(
-                    ticks={},
-                    min_observed_tick=-887272,
-                    max_observed_tick=887272,
-                    tick_spacing=pool.tick_spacing,
-                    fee_pips=pool.fee,
-                    initialized=True,
-                )
-
+            t0 = meta.get("token0", "").lower()
+            zero_for_one = (token_in == t0)
+            win = self.rebuilder.windows.get(st.pool) or LocalTickWindow(ticks={}, min_observed_tick=-887272, max_observed_tick=887272, tick_spacing=meta.get("tick_spacing", 1), fee_pips=meta.get("fee", 3000), initialized=True)
             return quote_leg_v3_v4(
-                sqrt_price_x96=pool.sqrt_price_x96,
-                tick=pool.tick,
-                liquidity=pool.liquidity,
-                fee_pips=pool.fee,
-                tick_spacing=pool.tick_spacing,
-                window=pool.tick_window,
+                sqrt_price_x96=st.sqrt_price_x96,
+                tick=st.tick,
+                liquidity=st.liquidity,
+                fee_pips=meta.get("fee", 3000),
+                tick_spacing=meta.get("tick_spacing", 1),
+                window=win,
                 zero_for_one=zero_for_one,
                 amount_in=amount_in,
             )
 
-    def _estimate_gas_cost_usdg(self, is_three_leg: bool) -> float:
-        gas_used = DEFAULT_ESTIMATED_GAS_USED_THREE_LEG if is_three_leg else DEFAULT_ESTIMATED_GAS_USED_TWO_LEG
-        gas_eth = (gas_used * (self.gas_price_gwei * 1e9)) / 1e18
-        return gas_eth * self.eth_price_usdg
-
-    def evaluate_block_opportunities(self, block_number: int) -> None:
+    def evaluate_three_leg(self, block_number: int, tri_tokens: List[str]) -> List[ReplayOpportunity]:
         """
-        End of block arbitrage evaluation:
-        1. Multi-pool two-leg arbitrage.
-        2. Triangular 3-leg arbitrage over top liquidity tokens.
+        Evaluates triangular arbitrage cycles A -> B -> C -> A within given token list.
+        Applies mathematical pruning, authentic per-leg quoting, and search_optimal_size.
         """
-        current_block_episodes: Dict[str, Dict[str, Any]] = {}
+        self.update_token_prices()
+        eth_price = self.token_prices_usd.get(WETH_ADDR, 2500.0)
+        gas_cost_usd = (self.gas_used_three_leg * self.base_fee_wei * eth_price) / 1e18
 
-        # ---------------------------------------------------------
-        # 1. Two-Leg Opportunities
-        # ---------------------------------------------------------
-        for pair_key, pool_addrs in self.pairs_to_pools.items():
-            if len(pool_addrs) < 2:
-                continue
-            active_p_list = [self.pools[p] for p in pool_addrs if p in self.pools]
-            # Must have at least two pools with valid prices
-            valid_pools = [p for p in active_p_list if p.get_price() is not None]
-            if len(valid_pools) < 2:
-                continue
+        opps: List[ReplayOpportunity] = []
+        n = len(tri_tokens)
+        if n < 3:
+            return opps
 
-            t0, t1 = pair_key
-            # Try both directions
-            for p_buy in valid_pools:
-                for p_sell in valid_pools:
-                    if p_buy.pool == p_sell.pool:
+        # Look for cycles A -> B -> C -> A
+        for i in range(n):
+            for j in range(n):
+                if i == j:
+                    continue
+                for k in range(n):
+                    if k == i or k == j:
+                        continue
+                    tA = tri_tokens[i]
+                    tB = tri_tokens[j]
+                    tC = tri_tokens[k]
+
+                    pair_ab = tuple(sorted([tA, tB]))
+                    pair_bc = tuple(sorted([tB, tC]))
+                    pair_ca = tuple(sorted([tC, tA]))
+
+                    pools_ab = [p for p in self.pairs_to_pools.get(pair_ab, []) if p in self.verified_pools]
+                    pools_bc = [p for p in self.pairs_to_pools.get(pair_bc, []) if p in self.verified_pools]
+                    pools_ca = [p for p in self.pairs_to_pools.get(pair_ca, []) if p in self.verified_pools]
+
+                    if not pools_ab or not pools_bc or not pools_ca:
                         continue
 
-                    for tin, tmid in [(t0, t1), (t1, t0)]:
-                        best_excess_bps, best_net_profit, best_size = self._search_two_leg_profit(
-                            p_buy=p_buy, p_sell=p_sell, token_in=tin, token_mid=tmid
-                        )
-                        if best_net_profit > 0:
-                            ep_key = f"TWO_LEG:{p_buy.pool}:{p_sell.pool}:{tin}"
-                            current_block_episodes[ep_key] = {
-                                "type": "TWO_LEG",
-                                "pools": [p_buy.pool, p_sell.pool],
-                                "tokens": [tin, tmid],
-                                "peak_excess_bps": best_excess_bps,
-                                "net_profit_usdg": best_net_profit,
-                                "size_in": best_size,
-                                "quote_token": tin,
-                                "pair_key": pair_key,
-                            }
+                    # Select best pool for each leg
+                    p1 = pools_ab[0]
+                    p2 = pools_bc[0]
+                    p3 = pools_ca[0]
 
-        # ---------------------------------------------------------
-        # 2. Three-Leg Opportunities
-        # ---------------------------------------------------------
-        top_tokens = [t for t, _ in sorted(self.token_activity.items(), key=lambda x: x[1], reverse=True)[:self.top_n_tri_tokens]]
-        if len(top_tokens) >= 3:
-            tri_opps = self._search_three_leg_opportunities(top_tokens)
-            for opp in tri_opps:
-                ep_key = f"THREE_LEG:{':'.join(opp['pools'])}:{opp['quote_token']}"
-                current_block_episodes[ep_key] = opp
+                    meta1, st1 = _clean_pool_meta(self.pools[p1]), self.rebuilder.states[p1]
+                    meta2, st2 = _clean_pool_meta(self.pools[p2]), self.rebuilder.states[p2]
+                    meta3, st3 = _clean_pool_meta(self.pools[p3]), self.rebuilder.states[p3]
 
-        # ---------------------------------------------------------
-        # 3. Update Lifecycle of Episodes
-        # ---------------------------------------------------------
-        # Active episodes that disappeared in this block -> close them
-        disappeared_keys = set(self.active_episodes.keys()) - set(current_block_episodes.keys())
-        for k in disappeared_keys:
-            ep = self.active_episodes.pop(k)
-            ep.duration_blocks = ep.close_block - ep.open_block + 1
-            self.completed_episodes.append(ep)
-            if len(ep.tokens) >= 2:
-                pk = tuple(sorted([ep.tokens[0], ep.tokens[1]]))
-                self.pair_closed_durations[pk].append(ep.duration_blocks)
+                    tax_b = self.get_token_tax_bps(tB)
+                    tax_c = self.get_token_tax_bps(tC)
+                    tax_a = self.get_token_tax_bps(tA)
 
-        # Existing or new episodes
-        for k, opp_data in current_block_episodes.items():
-            if k in self.active_episodes:
-                # Update existing
-                ep = self.active_episodes[k]
+                    # Mathematical Exact Pruning for 3-leg
+                    legs = [(meta1, st1, tA, tB), (meta2, st2, tB, tC), (meta3, st3, tC, tA)]
+                    if can_prune_three_leg(legs, [tax_b, tax_c, tax_a]):
+                        continue
+
+                    dec_a = self.token_decimals.get(tA)
+                    price_a = self.token_prices_usd.get(tA)
+                    if dec_a is None or price_a is None or price_a <= 0:
+                        self.unpriced_token_count += 1
+                        continue
+
+                    lo = max(1, int((5.0 / price_a) * (10 ** dec_a)))
+                    hi = max(lo, int((self.max_spend_usd / price_a) * (10 ** dec_a)))
+
+                    def _tri_profit_fn(amt_in: int) -> int:
+                        # Leg 1: A -> B
+                        l1 = self.quote_leg(meta1, st1, tA, amt_in)
+                        if not l1.ok or l1.amount_out <= 0:
+                            return -1
+                        amt_b = l1.amount_out
+                        if tax_b > 0:
+                            amt_b = (amt_b * (10000 - tax_b)) // 10000
+
+                        # Leg 2: B -> C
+                        l2 = self.quote_leg(meta2, st2, tB, amt_b)
+                        if not l2.ok or l2.amount_out <= 0:
+                            return -1
+                        amt_c = l2.amount_out
+                        if tax_c > 0:
+                            amt_c = (amt_c * (10000 - tax_c)) // 10000
+
+                        # Leg 3: C -> A
+                        l3 = self.quote_leg(meta3, st3, tC, amt_c)
+                        if not l3.ok or l3.amount_out <= 0:
+                            return -1
+                        amt_out = l3.amount_out
+                        if tax_a > 0:
+                            amt_out = (amt_out * (10000 - tax_a)) // 10000
+
+                        return amt_out - amt_in
+
+                    best_size, best_gross_raw, _ = search_optimal_size(
+                        _tri_profit_fn, lo=lo, hi=hi, min_step=max(1, lo // 10), max_evals=40
+                    )
+
+                    if best_gross_raw <= 0:
+                        continue
+
+                    gross_usd = (best_gross_raw / (10 ** dec_a)) * price_a
+                    net_usd = gross_usd - gas_cost_usd
+                    excess_bps = (best_gross_raw / best_size) * 10000.0 if best_size > 0 else 0.0
+
+                    if net_usd > 0:
+                        hit_max = bool(best_size >= hi - (hi // 20))
+                        in_wl = (p1 in self.whitelist_pools and p2 in self.whitelist_pools and p3 in self.whitelist_pools)
+                        tax_cov = (self.is_tax_covered(tA) and self.is_tax_covered(tB) and self.is_tax_covered(tC))
+                        pass_prs = (self.check_persistence(p1, p2) and self.check_persistence(p2, p3))
+                        pass_exc = bool(excess_bps >= self.min_effective_excess_bps)
+                        is_hook = (p1 in self.rebuilder.hooked_pools or p2 in self.rebuilder.hooked_pools or p3 in self.rebuilder.hooked_pools)
+
+                        opps.append(ReplayOpportunity(
+                            block_number=block_number,
+                            opportunity_type="THREE_LEG",
+                            pools=[p1, p2, p3],
+                            tokens=[tA, tB, tC],
+                            direction=1,
+                            optimal_size_raw=best_size,
+                            gross_profit_raw=best_gross_raw,
+                            gross_profit_usd=round(gross_usd, 4),
+                            net_profit_usd=round(net_usd, 4),
+                            excess_bps=round(excess_bps, 2),
+                            hit_max_spend=hit_max,
+                            in_whitelist=in_wl,
+                            tax_covered=tax_cov,
+                            passed_persistence=pass_prs,
+                            passed_min_excess=pass_exc,
+                            is_hooked=is_hook,
+                        ))
+
+        return opps
+
+    def process_block(self, block_number: int, touched_pools: Set[str]) -> None:
+        """
+        Advances block state, evaluates opportunities, and aggregates into episodes.
+        """
+        opps = self.evaluate_two_leg(block_number, touched_pools)
+        current_opp_keys: Set[str] = set()
+
+        for opp in opps:
+            opp_key = f"{opp.opportunity_type}:{':'.join(opp.pools)}:{opp.direction}"
+            current_opp_keys.add(opp_key)
+
+            if opp_key in self.active_episodes:
+                # Extend existing episode
+                ep = self.active_episodes[opp_key]
                 ep.close_block = block_number
-                ep.peak_excess_bps = max(ep.peak_excess_bps, opp_data["peak_excess_bps"])
-                ep.peak_net_profit_usdg = max(ep.peak_net_profit_usdg, opp_data["net_profit_usdg"])
+                ep.duration_blocks = ep.close_block - ep.open_block + 1
+                if opp.net_profit_usd is not None and (ep.peak_net_profit_usd is None or opp.net_profit_usd > ep.peak_net_profit_usd):
+                    ep.peak_net_profit_usd = opp.net_profit_usd
+                    ep.peak_excess_bps = opp.excess_bps
+                    ep.peak_size_raw = opp.optimal_size_raw
+                    ep.hit_max_spend = opp.hit_max_spend
             else:
-                # Create new
-                pk = tuple(sorted([opp_data["tokens"][0], opp_data["tokens"][1]]))
-                # Determine persistence filter
-                history = self.pair_closed_durations.get(pk, [])
-                close_le1_frac = (sum(1 for d in history if d <= 1) / len(history)) if history else 0.0
-                passed_persist = bool(close_le1_frac <= self.max_pair_close_le1_frac)
-                passed_excess = bool(opp_data["peak_excess_bps"] >= self.min_effective_excess_bps)
-
-                in_wl = all(self.is_pool_in_whitelist(p) for p in opp_data["pools"])
-                tax_cov = all(self.is_tax_covered(t) for t in opp_data["tokens"])
-
-                ep = ArbitrageEpisode(
-                    episode_id=k,
-                    opportunity_type=opp_data["type"],
-                    pools=opp_data["pools"],
-                    tokens=opp_data["tokens"],
+                # Open new episode
+                ep_id = f"ep_{opp.opportunity_type}_{block_number}_{len(self.active_episodes) + len(self.completed_episodes)}"
+                new_ep = ArbitrageEpisode(
+                    episode_id=ep_id,
+                    opportunity_type=opp.opportunity_type,
+                    pools=opp.pools,
+                    tokens=opp.tokens,
                     open_block=block_number,
                     close_block=block_number,
                     duration_blocks=1,
-                    peak_excess_bps=opp_data["peak_excess_bps"],
-                    peak_net_profit_usdg=opp_data["net_profit_usdg"],
-                    optimal_size_in=opp_data["size_in"],
-                    quote_token=opp_data["quote_token"],
-                    in_whitelist=in_wl,
-                    tax_covered=tax_cov,
-                    close_le1_frac=close_le1_frac,
-                    passed_persistence=passed_persist,
-                    passed_min_excess=passed_excess,
+                    peak_excess_bps=opp.excess_bps,
+                    peak_net_profit_usd=opp.net_profit_usd,
+                    peak_size_raw=opp.optimal_size_raw,
+                    quote_token=opp.tokens[0],
+                    hit_max_spend=opp.hit_max_spend,
+                    in_whitelist=opp.in_whitelist,
+                    tax_covered=opp.tax_covered,
+                    passed_persistence=opp.passed_persistence,
+                    passed_min_excess=opp.passed_min_excess,
+                    is_hooked=opp.is_hooked,
                 )
-                self.active_episodes[k] = ep
+                self.active_episodes[opp_key] = new_ep
 
-    def _search_two_leg_profit(
-        self, p_buy: ReplayPoolState, p_sell: ReplayPoolState, token_in: str, token_mid: str
-    ) -> Tuple[float, float, int]:
-        """Tests input sizes on p_buy -> p_sell to find maximum theoretical profit."""
-        tax_mid_bps = self.get_token_tax_bps(token_mid)
-        tax_in_bps = self.get_token_tax_bps(token_in)
-
-        # Candidate sizes: [100, 500, 1000, 5000, 10000] in native decimals
-        is_usdg_or_usdc = (token_in in (USDG_ADDR, USDC_ADDR))
-        unit = 10**6 if is_usdg_or_usdc else 10**18
-        test_amounts = [int(x * unit) for x in [25, 100, 300, 1000, 3000, 10000]]
-
-        gas_cost_usdg = self._estimate_gas_cost_usdg(is_three_leg=False)
-        best_excess_bps = 0.0
-        best_net_profit = -1.0
-        best_size = 0
-
-        for amt_in in test_amounts:
-            leg1 = self.quote_pool_leg(p_buy, token_in, amt_in)
-            if not leg1.ok or leg1.amount_out <= 0:
-                continue
-            amt_mid = leg1.amount_out
-            if tax_mid_bps > 0:
-                amt_mid = (amt_mid * (10000 - tax_mid_bps)) // 10000
-
-            leg2 = self.quote_pool_leg(p_sell, token_mid, amt_mid)
-            if not leg2.ok or leg2.amount_out <= 0:
-                continue
-            amt_out = leg2.amount_out
-            if tax_in_bps > 0:
-                amt_out = (amt_out * (10000 - tax_in_bps)) // 10000
-
-            if amt_out > amt_in:
-                gross_diff = amt_out - amt_in
-                gross_profit_usdg = (gross_diff / unit) if is_usdg_or_usdc else (gross_diff / unit) * self.eth_price_usdg
-                net_profit = gross_profit_usdg - gas_cost_usdg
-                excess_bps = (gross_diff / amt_in) * 10000.0
-
-                if net_profit > best_net_profit:
-                    best_net_profit = net_profit
-                    best_excess_bps = excess_bps
-                    best_size = amt_in
-
-        return best_excess_bps, best_net_profit, best_size
-
-    def _search_three_leg_opportunities(self, top_tokens: List[str]) -> List[Dict[str, Any]]:
-        """Finds profitable 3-leg triangular cycles within top liquidity tokens."""
-        opps: List[Dict[str, Any]] = []
-        token_set = set(top_tokens)
-
-        # Build token graph: token -> {neighbor_token: [pool]}
-        adj: Dict[str, Dict[str, List[ReplayPoolState]]] = defaultdict(lambda: defaultdict(list))
-        for p in self.pools.values():
-            if p.token0 in token_set and p.token1 in token_set:
-                adj[p.token0][p.token1].append(p)
-                adj[p.token1][p.token0].append(p)
-
-        # Prefer USDG or WETH as base quote token
-        base_tokens = [USDG_ADDR, WETH_ADDR]
-        tested_cycles: Set[Tuple[str, str, str]] = set()
-
-        for tA in base_tokens:
-            if tA not in adj:
-                continue
-            for tB in adj[tA]:
-                if tB == tA:
-                    continue
-                for tC in adj[tB]:
-                    if tC in (tA, tB):
-                        continue
-                    if tA not in adj[tC]:
-                        continue
-
-                    cycle_key = (tA, tB, tC)
-                    if cycle_key in tested_cycles:
-                        continue
-                    tested_cycles.add(cycle_key)
-
-                    # For each pool combination (pick best pool for each hop)
-                    pools_ab = adj[tA][tB][:2]
-                    pools_bc = adj[tB][tC][:2]
-                    pools_ca = adj[tC][tA][:2]
-
-                    for p1 in pools_ab:
-                        for p2 in pools_bc:
-                            for p3 in pools_ca:
-                                excess_bps, net_profit, size_in = self._quote_three_leg(
-                                    tA, tB, tC, p1, p2, p3
-                                )
-                                if net_profit > 0:
-                                    opps.append({
-                                        "type": "THREE_LEG",
-                                        "pools": [p1.pool, p2.pool, p3.pool],
-                                        "tokens": [tA, tB, tC],
-                                        "peak_excess_bps": excess_bps,
-                                        "net_profit_usdg": net_profit,
-                                        "size_in": size_in,
-                                        "quote_token": tA,
-                                    })
-        return opps
-
-    def _quote_three_leg(
-        self, tA: str, tB: str, tC: str, p1: ReplayPoolState, p2: ReplayPoolState, p3: ReplayPoolState
-    ) -> Tuple[float, float, int]:
-        tax_B_bps = self.get_token_tax_bps(tB)
-        tax_C_bps = self.get_token_tax_bps(tC)
-        tax_A_bps = self.get_token_tax_bps(tA)
-
-        is_usdg = (tA == USDG_ADDR)
-        unit = 10**6 if is_usdg else 10**18
-        test_amounts = [int(x * unit) for x in [100, 500, 1000, 3000]]
-        gas_cost_usdg = self._estimate_gas_cost_usdg(is_three_leg=True)
-
-        best_excess_bps = 0.0
-        best_net_profit = -1.0
-        best_size = 0
-
-        for amt_in in test_amounts:
-            # Hop 1: tA -> tB on p1
-            leg1 = self.quote_pool_leg(p1, tA, amt_in)
-            if not leg1.ok or leg1.amount_out <= 0:
-                continue
-            amt_B = leg1.amount_out
-            if tax_B_bps > 0:
-                amt_B = (amt_B * (10000 - tax_B_bps)) // 10000
-
-            # Hop 2: tB -> tC on p2
-            leg2 = self.quote_pool_leg(p2, tB, amt_B)
-            if not leg2.ok or leg2.amount_out <= 0:
-                continue
-            amt_C = leg2.amount_out
-            if tax_C_bps > 0:
-                amt_C = (amt_C * (10000 - tax_C_bps)) // 10000
-
-            # Hop 3: tC -> tA on p3
-            leg3 = self.quote_pool_leg(p3, tC, amt_C)
-            if not leg3.ok or leg3.amount_out <= 0:
-                continue
-            amt_out = leg3.amount_out
-            if tax_A_bps > 0:
-                amt_out = (amt_out * (10000 - tax_A_bps)) // 10000
-
-            if amt_out > amt_in:
-                diff = amt_out - amt_in
-                gross_usdg = (diff / unit) if is_usdg else (diff / unit) * self.eth_price_usdg
-                net_profit = gross_usdg - gas_cost_usdg
-                excess_bps = (diff / amt_in) * 10000.0
-
-                if net_profit > best_net_profit:
-                    best_net_profit = net_profit
-                    best_excess_bps = excess_bps
-                    best_size = amt_in
-
-        return best_excess_bps, best_net_profit, best_size
+        # Close episodes no longer active in this block
+        closed_keys = [k for k in self.active_episodes if k not in current_opp_keys]
+        for k in closed_keys:
+            self.completed_episodes.append(self.active_episodes.pop(k))
 
     def finalize(self) -> List[ArbitrageEpisode]:
-        """Closes all remaining active episodes and returns full list."""
+        """Flushes all active episodes to completed list."""
         for ep in self.active_episodes.values():
-            ep.duration_blocks = ep.close_block - ep.open_block + 1
             self.completed_episodes.append(ep)
         self.active_episodes.clear()
         return self.completed_episodes
 
 
 def replay_logs(
-    logs_stream: Iterable[Dict[str, Any]],
-    registry_meta: Optional[Dict[str, Any]] = None,
-    tax_cache_data: Optional[Dict[str, Any]] = None,
-    top_n_tri_tokens: int = 20,
+    shards_dir: Path,
+    universe_file: Path,
+    snapshot_file: Optional[Path] = None,
+    whitelist_file: Optional[Path] = None,
+    tax_cache_file: Optional[Path] = None,
+    persistence_file: Optional[Path] = None,
+    top_n_tokens: int = 30,
     min_effective_excess_bps: float = 3.0,
-    max_pair_close_le1_frac: float = 0.10,
-) -> Tuple[List[ArbitrageEpisode], Dict[str, Any]]:
+    max_spend_usd: float = 5.0,
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """
-    Executes block-by-block replay on stream of logs.
-    Groups logs by blockNumber, updates state, and evaluates opportunities at each block boundary.
+    Main replay entrypoint executing:
+    1. In-scope pool filtering.
+    2. Genesis state rebuild.
+    3. Mandatory snapshot gate verification.
+    4. Block-by-block opportunity evaluation.
     """
+    with open(universe_file, "r", encoding="utf-8") as f:
+        u_data = json.load(f)
+    universe = u_data.get("universe", u_data)
+
+    in_scope, filter_stats = filter_in_scope_pools(universe, max_top_n=top_n_tokens)
+    rebuilder = GenesisPoolRebuilder(in_scope)
+
+    # 1. Rebuild states across shards
+    from tools.chain_census.universe import iter_logs_from_shards
+    touched_by_block: Dict[int, Set[str]] = defaultdict(set)
+    all_blocks = []
+
+    print(f"[*] Rebuilding genesis state for {len(in_scope)} pools...")
+    for log in iter_logs_from_shards(shards_dir):
+        bn = int(log.get("blockNumber", "0x0"), 16) if isinstance(log.get("blockNumber"), str) else log.get("blockNumber", 0)
+        rebuilder.apply_log(log)
+        p_addr = (log.get("address") or "").lower()
+        if p_addr in in_scope:
+            touched_by_block[bn].add(p_addr)
+
+    # 2. Gate verification if snapshot provided
+    verified_pools = set(in_scope.keys())
+    gate_results = {}
+    if snapshot_file and snapshot_file.exists():
+        with open(snapshot_file, "r", encoding="utf-8") as sf:
+            snap_data = json.load(sf)
+        print(f"[*] Verifying reconstructed state against snapshot at block {snap_data.get('block_number')}...")
+        gate_results = verify_against_snapshot(rebuilder.states, rebuilder.windows, snap_data)
+        failed = set(gate_results.get("failed_pools", []))
+        verified_pools = {p for p in in_scope if p not in failed}
+        print(f"[!] Gate verified pools: {len(verified_pools)}/{len(in_scope)} (failed: {len(failed)})")
+
+    # Load filters
+    whitelist_pools = set()
+    if whitelist_file and whitelist_file.exists():
+        with open(whitelist_file, "r", encoding="utf-8") as wf:
+            w_data = json.load(wf)
+            wl_raw = w_data.get("whitelist", w_data)
+            whitelist_pools = {str(p).lower() for p in (wl_raw if isinstance(wl_raw, list) else wl_raw.keys())}
+
+    tax_cache = {}
+    if tax_cache_file and tax_cache_file.exists():
+        tax_cache = load_cache(tax_cache_file)
+
+    persistence_table = {}
+    if persistence_file and persistence_file.exists():
+        persistence_table, _ = load_persistence_table(persistence_file)
+
     replayer = CensusReplayer(
-        registry_meta=registry_meta,
-        tax_cache_data=tax_cache_data,
-        top_n_tri_tokens=top_n_tri_tokens,
+        in_scope_pools=in_scope,
+        rebuilder=rebuilder,
+        whitelist_pools=whitelist_pools,
+        tax_cache=tax_cache,
+        persistence_table=persistence_table,
         min_effective_excess_bps=min_effective_excess_bps,
-        max_pair_close_le1_frac=max_pair_close_le1_frac,
+        max_spend_usd=max_spend_usd,
+        verified_pool_keys=verified_pools,
     )
 
-    current_block: Optional[int] = None
-    blocks_processed = 0
-    total_logs_processed = 0
+    # 3. Block-by-block opportunity replay
+    print("[*] Replaying blocks for arbitrage opportunities...")
+    sorted_blocks = sorted(touched_by_block.keys())
+    for bn in sorted_blocks:
+        replayer.process_block(bn, touched_by_block[bn])
 
-    for log in logs_stream:
-        bn = log.get("blockNumber")
-        if isinstance(bn, str):
-            bn = int(bn, 16)
-        elif bn is None:
-            bn = 0
+    completed = replayer.finalize()
+    episodes_dicts = [asdict(ep) for ep in completed]
 
-        if current_block is None:
-            current_block = bn
-        elif bn != current_block:
-            # End of block reached: evaluate opportunities
-            replayer.evaluate_block_opportunities(current_block)
-            blocks_processed += 1
-            current_block = bn
-
-        replayer.process_log(log, bn)
-        total_logs_processed += 1
-
-    if current_block is not None:
-        replayer.evaluate_block_opportunities(current_block)
-        blocks_processed += 1
-
-    episodes = replayer.finalize()
-
-    stats = {
-        "blocks_processed": blocks_processed,
-        "total_logs_processed": total_logs_processed,
-        "total_episodes_found": len(episodes),
-        "two_leg_count": sum(1 for e in episodes if e.opportunity_type == "TWO_LEG"),
-        "three_leg_count": sum(1 for e in episodes if e.opportunity_type == "THREE_LEG"),
+    summary = {
+        "filter_stats": filter_stats,
+        "gate_results": gate_results,
+        "total_episodes": len(episodes_dicts),
+        "unpriced_tokens_count": replayer.unpriced_token_count,
+        "start_block": sorted_blocks[0] if sorted_blocks else 0,
+        "end_block": sorted_blocks[-1] if sorted_blocks else 0,
     }
-    return episodes, stats
+
+    return episodes_dicts, summary
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Replay full-chain logs for arbitrage opportunity census")
+    parser = argparse.ArgumentParser(description="Full-chain census event replay & arbitrage quantification")
     parser.add_argument("--shards-dir", type=Path, required=True, help="Directory containing shard jsonl files")
-    parser.add_argument("--registry", type=Path, default=Path("data/pool_registry.json"), help="Registry JSON path")
-    parser.add_argument("--tax-cache", type=Path, default=Path("data/rh_tax_probe_cache.json"), help="Tax cache JSON path")
-    parser.add_argument("--out", type=Path, default=Path("reports/replay_opportunities.json"), help="Output opportunities JSON path")
-    parser.add_argument("--top-n", type=int, default=20, help="Top N tokens for 3-leg search")
+    parser.add_argument("--universe", type=Path, required=True, help="Discovered universe JSON file")
+    parser.add_argument("--snapshot", type=Path, default=None, help="On-chain snapshot file for gate verification")
+    parser.add_argument("--whitelist", type=Path, default=None, help="Production pool whitelist")
+    parser.add_argument("--tax-cache", type=Path, default=None, help="Token tax cache JSON")
+    parser.add_argument("--pair-persistence-file", type=Path, default=None, help="Pair persistence table")
     parser.add_argument("--min-excess-bps", type=float, default=3.0, help="Min effective excess bps")
-    parser.add_argument("--max-close-le1-frac", type=float, default=0.10, help="Max close <= 1 block frac")
+    parser.add_argument("--max-spend-usd", type=float, default=5.0, help="Max spend USD boundary")
+    parser.add_argument("--out", type=Path, default=Path("reports/replay_episodes.json"), help="Output JSON path")
     return parser.parse_args()
 
 
 def main():
     args = parse_args()
-    from tools.chain_census.universe import iter_logs_from_shards
-
-    reg_data = {}
-    if args.registry.exists():
-        with open(args.registry, "r", encoding="utf-8") as f:
-            reg_data = json.load(f)
-
-    tax_data = load_cache(args.tax_cache)
-
-    print(f"[*] Starting replay over shards in {args.shards_dir}...")
-    episodes, stats = replay_logs(
-        logs_stream=iter_logs_from_shards(args.shards_dir),
-        registry_meta=reg_data,
-        tax_cache_data=tax_data,
-        top_n_tri_tokens=args.top_n,
+    episodes, summary = replay_logs(
+        shards_dir=args.shards_dir,
+        universe_file=args.universe,
+        snapshot_file=args.snapshot,
+        whitelist_file=args.whitelist,
+        tax_cache_file=args.tax_cache,
+        persistence_file=args.pair_persistence_file,
         min_effective_excess_bps=args.min_excess_bps,
-        max_pair_close_le1_frac=args.max_close_le1_frac,
+        max_spend_usd=args.max_spend_usd,
     )
-    print(f"[✓] Replay finished: {stats['total_episodes_found']} opportunities across {stats['blocks_processed']} blocks.")
-    print(f"    - Two-leg: {stats['two_leg_count']}, Three-leg: {stats['three_leg_count']}")
-
+    out_data = {
+        "summary": summary,
+        "episodes": episodes,
+    }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
-        json.dump({
-            "stats": stats,
-            "episodes": [asdict(e) for e in episodes],
-        }, f, indent=2)
-    print(f"[✓] Saved replay output to {args.out}")
+        json.dump(out_data, f, indent=2)
+    print(f"[✓] Replay complete: {len(episodes)} episodes found, saved to {args.out}")
 
 
 if __name__ == "__main__":

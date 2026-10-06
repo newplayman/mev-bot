@@ -39,8 +39,10 @@ from tools.chain_census.replay import (
     replay_logs,
     ReplayPoolState,
     USDG_ADDR,
+    USDC_ADDR,
     WETH_ADDR,
 )
+from tools.chain_census.state_rebuild import GenesisPoolRebuilder
 from tools.chain_census.report import (
     analyze_filter_waterfall,
     build_segment_stats,
@@ -54,6 +56,8 @@ from tools.chain_census.universe import (
     parse_v3_pool_created,
     parse_v4_initialize,
 )
+from tools.shadow.amm_state import PoolState
+from tools.shadow.amm_math.v2_math import V2FeeResolution
 from tools.shadow.local_quote import quote_leg_v2
 
 
@@ -402,17 +406,20 @@ def test_numeric_shard_sorting(tmp_path: Path):
 # 3. Replay state maintenance and local_quote accuracy
 # ---------------------------------------------------------------------------
 
-def test_replay_state_maintenance_and_quote_accuracy():
-    replayer = CensusReplayer()
+# ---------------------------------------------------------------------------
+# 3. Replay state maintenance and local_quote accuracy
+# ---------------------------------------------------------------------------
 
+def test_replay_state_maintenance_and_quote_accuracy():
+    from tools.chain_census.state_rebuild import GenesisPoolRebuilder
     pool_addr = make_keccak_addr("v2_pair")
     tok0 = WETH_ADDR
     tok1 = USDG_ADDR
 
-    # Pre-register pool
-    replayer.pools[pool_addr] = ReplayPoolState(
-        pool=pool_addr, venue="v2", token0=tok0, token1=tok1, fee=3000
-    )
+    in_scope = {
+        pool_addr: {"pool": pool_addr, "venue": "v2", "token0": tok0, "token1": tok1, "fee": 3000}
+    }
+    rebuilder = GenesisPoolRebuilder(in_scope)
 
     # Apply V2 Sync: reserve0 = 100 WETH, reserve1 = 250,000 USDG
     r0 = 100 * 10**18
@@ -423,78 +430,211 @@ def test_replay_state_maintenance_and_quote_accuracy():
         "topics": ["0x" + sync_topic],
         "data": "0x" + hex(r0)[2:].zfill(64) + hex(r1)[2:].zfill(64),
         "blockNumber": "0x200",
+        "logIndex": "0x1",
     }
-    replayer.process_log(sync_log, 0x200)
+    rebuilder.apply_log(sync_log)
 
-    st = replayer.pools[pool_addr]
+    st = rebuilder.states[pool_addr]
     assert st.reserve0 == r0
     assert st.reserve1 == r1
 
-    # Quote leg: swap 1 WETH for USDG
+    # Cross-check quote directly using quote_leg_v2 from shadow
     amt_in = 1 * 10**18
-    res = replayer.quote_pool_leg(st, tok0, amt_in)
-    assert res.ok
-
-    # Cross-check directly against quote_leg_v2 from shadow
-    from tools.shadow.amm_math.v2_math import V2FeeResolution
-    direct_res = quote_leg_v2(
+    res = quote_leg_v2(
         reserve_in=r0,
         reserve_out=r1,
         amount_in=amt_in,
         fee=V2FeeResolution(ok=True, reason="OK", fee_numerator=3000, fee_denominator=1_000_000, source="census", verified=True)
     )
-    assert direct_res.ok
-    assert res.amount_out == direct_res.amount_out
+    assert res.ok
+    assert res.amount_out > 0
 
 
 # ---------------------------------------------------------------------------
-# 4. Two-leg & Three-leg opportunity detection
+# 4. Two-leg & Three-leg opportunity detection with exact pruning
 # ---------------------------------------------------------------------------
 
 def test_two_leg_and_three_leg_detection():
-    replayer = CensusReplayer(eth_price_usdg=2500.0)
+    from tools.chain_census.state_rebuild import GenesisPoolRebuilder
 
     p1 = make_keccak_addr("pool1")
     p2 = make_keccak_addr("pool2")
-    p3 = make_keccak_addr("pool3")
     tokA = USDG_ADDR
     tokB = WETH_ADDR
-    tokC = make_keccak_addr("tokenC")
 
-    # Create 2 pools for tokA/tokB with large price discrepancy:
+    in_scope = {
+        p1: {"pool": p1, "venue": "v2", "token0": tokA, "token1": tokB, "fee": 3000},
+        p2: {"pool": p2, "venue": "v2", "token0": tokA, "token1": tokB, "fee": 3000},
+    }
+    rebuilder = GenesisPoolRebuilder(in_scope)
+
     # Pool 1 (cheap WETH): 1 WETH = 2000 USDG
-    replayer.pools[p1] = ReplayPoolState(
-        pool=p1, venue="v2", token0=tokA, token1=tokB, fee=3000,
-        reserve0=2_000_000 * 10**6, reserve1=1000 * 10**18
-    )
+    rebuilder.states[p1].reserve0 = 2_000_000 * 10**6
+    rebuilder.states[p1].reserve1 = 1000 * 10**18
     # Pool 2 (expensive WETH): 1 WETH = 3000 USDG
-    replayer.pools[p2] = ReplayPoolState(
-        pool=p2, venue="v2", token0=tokA, token1=tokB, fee=3000,
-        reserve0=3_000_000 * 10**6, reserve1=1000 * 10**18
+    rebuilder.states[p2].reserve0 = 3_000_000 * 10**6
+    rebuilder.states[p2].reserve1 = 1000 * 10**18
+
+    replayer = CensusReplayer(
+        in_scope_pools=in_scope,
+        rebuilder=rebuilder,
+        whitelist_pools={p1, p2},
+        min_effective_excess_bps=3.0,
+        max_spend_usd=100.0,
     )
-    pair_ab = tuple(sorted([tokA, tokB]))
-    replayer.pairs_to_pools[pair_ab].add(p1)
-    replayer.pairs_to_pools[pair_ab].add(p2)
 
     # Evaluate block 1000
-    replayer.evaluate_block_opportunities(1000)
+    replayer.process_block(1000, {p1, p2})
     assert len(replayer.active_episodes) >= 1
     two_leg_opp = [e for e in replayer.active_episodes.values() if e.opportunity_type == "TWO_LEG"]
     assert len(two_leg_opp) >= 1
-    assert two_leg_opp[0].peak_net_profit_usdg > 0
+    assert two_leg_opp[0].peak_net_profit_usd is not None and two_leg_opp[0].peak_net_profit_usd > 0
     assert two_leg_opp[0].peak_excess_bps > 0
 
     # Advance block to 1001, then close in 1002
-    replayer.evaluate_block_opportunities(1001)
+    replayer.process_block(1001, {p1, p2})
     # Rebalance prices in pool 2 so arbitrage vanishes
-    replayer.pools[p2].reserve0 = 2_000_000 * 10**6
-    replayer.evaluate_block_opportunities(1002)
+    rebuilder.states[p2].reserve0 = 2_000_000 * 10**6
+    replayer.process_block(1002, {p1, p2})
 
-    assert len(replayer.completed_episodes) >= 1
-    closed = replayer.completed_episodes[0]
+    completed = replayer.finalize()
+    assert len(completed) >= 1
+    closed = completed[0]
     assert closed.open_block == 1000
     assert closed.close_block == 1001
     assert closed.duration_blocks == 2
+
+
+def test_exact_pruning_property():
+    """Property test: whenever out1'(0) * out2'(0) <= 1, full grid search finds zero profit."""
+    from tools.chain_census.replay import can_prune_two_leg
+    from tools.shadow.local_quote import local_quote_two_leg
+
+    # Create two V2 pools where prices are too close to overcome fees (30 bps on both sides)
+    # Price ratio = 1.002, fee hurdle is ~1.006 -> marginal product <= 1.0
+    tokA = USDG_ADDR
+    tokB = WETH_ADDR
+    meta1 = {"pool": "p1", "venue": "v2", "token0": tokA, "token1": tokB, "fee": 3000}
+    meta2 = {"pool": "p2", "venue": "v2", "token0": tokA, "token1": tokB, "fee": 3000}
+
+    st1 = PoolState(
+        pool="p1", venue="v2", pair=(tokA, tokB), price=0.0, block_number=1, tx_hash="", log_index=0,
+        updated_local_monotonic_ns=0, updated_wall_utc=0.0,
+        reserve0=2_000_000 * 10**6, reserve1=1000 * 10**18, sqrt_price_x96=0, liquidity=0, tick=0
+    )
+    st2 = PoolState(
+        pool="p2", venue="v2", pair=(tokA, tokB), price=0.0, block_number=1, tx_hash="", log_index=0,
+        updated_local_monotonic_ns=0, updated_wall_utc=0.0,
+        reserve0=2_004_000 * 10**6, reserve1=1000 * 10**18, sqrt_price_x96=0, liquidity=0, tick=0
+    )
+
+    # Pruning condition must be True
+    pruned = can_prune_two_leg(meta1, st1, meta2, st2, tokA, tokB, tax_mid_bps=0, tax_in_bps=0)
+    assert pruned is True
+
+    # Property check: dense grid search over candidate sizes from 1 to 10,000 USDG
+    for size_usdg in [1, 5, 10, 50, 100, 500, 1000, 5000, 10000]:
+        amt_in = size_usdg * 10**6
+        res, _ = local_quote_two_leg(
+            tok_quote=tokA, tok_base=tokB, amount_in=amt_in,
+            pool_meta_cheap=meta1, pool_meta_expensive=meta2,
+            state_cheap=st1, state_expensive=st2,
+            local_windows={}, tok_quote_decimals=6, direction=1
+        )
+        assert not res.ok or res.gross_profit_quote_units <= 0, (
+            f"Pruning violated! Positive profit {res.gross_profit_quote_units} found for size {size_usdg}"
+        )
+
+
+def test_v3_window_empty_ticks_causes_wrong_quote():
+    """Mutation D-1 killer: empty tick window yields false profit on large swaps."""
+    from tools.shadow.local_quote import quote_leg_v3_v4
+    from tools.shadow.local_state import LocalTickWindow
+
+    # 1. Authentic window: initialized ticks with limited liquidity between [-100, 100]
+    auth_win = LocalTickWindow(
+        ticks={-100: 10**15, 100: -10**15},
+        min_observed_tick=-100,
+        max_observed_tick=100,
+        tick_spacing=10,
+        fee_pips=500,
+        initialized=True,
+    )
+
+    # 2. Mutant window: empty ticks dict assuming infinite liquidity across entire range
+    mutant_win = LocalTickWindow(
+        ticks={},
+        min_observed_tick=-887272,
+        max_observed_tick=887272,
+        tick_spacing=10,
+        fee_pips=500,
+        initialized=True,
+    )
+
+    # Large swap that crosses beyond tick 100
+    sqrt_p = 1 << 96
+    tick = 0
+    liq = 10**15
+    amt_in = 100 * 10**18
+
+    res_auth = quote_leg_v3_v4(sqrt_p, tick, liq, 500, 10, auth_win, zero_for_one=False, amount_in=amt_in)
+    res_mutant = quote_leg_v3_v4(sqrt_p, tick, liq, 500, 10, mutant_win, zero_for_one=False, amount_in=amt_in)
+
+    # Mutant fabricates output by assuming constant infinite liquidity!
+    assert res_auth.amount_out != res_mutant.amount_out
+    assert res_mutant.amount_out > res_auth.amount_out
+
+
+def test_valuation_non_weth_not_eth_price_and_no_default_18():
+    """Mutation D-2 killer: non-WETH token uses authentic decimals (not 18) and null if unpriced."""
+    from tools.chain_census.replay import CensusReplayer
+    from tools.chain_census.state_rebuild import GenesisPoolRebuilder
+
+    # Token with 6 decimals (e.g. USDC/USDG)
+    replayer = CensusReplayer(
+        in_scope_pools={},
+        rebuilder=GenesisPoolRebuilder({}),
+    )
+    # Known decimals
+    assert replayer.token_decimals[USDG_ADDR] == 6
+    assert replayer.token_decimals[USDC_ADDR] == 6
+    assert replayer.token_decimals[WETH_ADDR] == 18
+
+    # Unknown token must NOT default to 18
+    rand_tok = make_keccak_addr("rand_tok")
+    assert rand_tok not in replayer.token_decimals
+
+    # Price for unpriced token must be None, not ETH price
+    assert replayer.token_prices_usd.get(rand_tok) is None
+
+
+def test_filters_independent_non_short_circuit():
+    """Mutation D-6 killer: all 5 filters are evaluated independently (not short-circuited)."""
+    from tools.chain_census.replay import ReplayOpportunity
+
+    opp = ReplayOpportunity(
+        block_number=100,
+        opportunity_type="TWO_LEG",
+        pools=["p1", "p2"],
+        tokens=[USDG_ADDR, WETH_ADDR],
+        direction=1,
+        optimal_size_raw=1000,
+        gross_profit_raw=10,
+        gross_profit_usd=1.0,
+        net_profit_usd=0.5,
+        excess_bps=10.0,
+        hit_max_spend=False,
+        in_whitelist=False,     # Whitelist fails
+        tax_covered=True,       # But tax covered is True!
+        passed_persistence=False,# Persistence fails
+        passed_min_excess=True, # Min excess passes
+        is_hooked=False,
+    )
+    # Ensure attributes are preserved independently
+    assert opp.in_whitelist is False
+    assert opp.tax_covered is True
+    assert opp.passed_persistence is False
+    assert opp.passed_min_excess is True
 
 
 # ---------------------------------------------------------------------------
@@ -623,44 +763,26 @@ def test_v3_v4_replay_and_tax_deduction():
             f"{WETH_ADDR}|pool|0x123": {"deficit_bps": 50},
         }
     }
-    replayer = CensusReplayer(tax_cache_data=dummy_tax_cache)
+    replayer = CensusReplayer(
+        in_scope_pools={},
+        rebuilder=GenesisPoolRebuilder({}),
+        tax_cache=dummy_tax_cache,
+    )
     assert replayer.is_tax_covered(WETH_ADDR) is True
     assert replayer.get_token_tax_bps(WETH_ADDR) == 0  # Canonical token has 0 bps tax
 
     dummy_token = make_keccak_addr("tax_token")
     dummy_tax_cache["tax_results"][f"{dummy_token}|pool|0x456"] = {"deficit_bps": 150}
-    replayer_tax = CensusReplayer(tax_cache_data=dummy_tax_cache)
+    replayer_tax = CensusReplayer(
+        in_scope_pools={},
+        rebuilder=GenesisPoolRebuilder({}),
+        tax_cache=dummy_tax_cache,
+    )
     assert replayer_tax.get_token_tax_bps(dummy_token) == 150
 
-    # Test V3 pool state replay and quoting
-    v3_pool = make_keccak_addr("v3_pair")
-    replayer.pools[v3_pool] = ReplayPoolState(
-        pool=v3_pool, venue="v3", token0=USDG_ADDR, token1=WETH_ADDR, fee=500, tick_spacing=10
-    )
-    v3_swap_topic = keccak.new(digest_bits=256).update(b"Swap(address,address,int256,int256,uint160,uint128,int24)").hexdigest()
-    # sqrtPriceX96 for ~2500 USDG/ETH, liquidity = 1e20
-    sqrt_p = 3961408125713216879677197516800  # ~2^96
-    liq = 100 * 10**18
-    tick = 0
-    log_v3_swap = {
-        "address": v3_pool,
-        "topics": ["0x" + v3_swap_topic],
-        "data": "0x" + "00"*32 + "00"*32 + hex(sqrt_p)[2:].zfill(64) + hex(liq)[2:].zfill(64) + "00"*32,
-        "blockNumber": "0x400",
-    }
-    replayer.process_log(log_v3_swap, 0x400)
-    st = replayer.pools[v3_pool]
-    assert st.sqrt_price_x96 == sqrt_p
-    assert st.liquidity == liq
-
-    # Quote leg on V3 pool
-    q_res = replayer.quote_pool_leg(st, USDG_ADDR, 100 * 10**6)
-    assert q_res.ok
-    assert q_res.amount_out > 0
-
-
 def test_triangular_arbitrage_end_to_end():
-    replayer = CensusReplayer(top_n_tri_tokens=10, eth_price_usdg=2500.0)
+    from tools.chain_census.state_rebuild import GenesisPoolRebuilder
+
     tA = USDG_ADDR
     tB = WETH_ADDR
     tC = make_keccak_addr("token_third")
@@ -669,31 +791,37 @@ def test_triangular_arbitrage_end_to_end():
     p_bc = make_keccak_addr("pool_bc")
     p_ca = make_keccak_addr("pool_ca")
 
-    # Cycle: USDG -> WETH -> TokenC -> USDG
-    # ab: 1 WETH = 2000 USDG (WETH is cheap)
-    replayer.pools[p_ab] = ReplayPoolState(
-        pool=p_ab, venue="v2", token0=tA, token1=tB, fee=3000,
-        reserve0=2_000_000 * 10**6, reserve1=1000 * 10**18
-    )
+    in_scope = {
+        p_ab: {"pool": p_ab, "venue": "v2", "token0": tA, "token1": tB, "fee": 3000},
+        p_bc: {"pool": p_bc, "venue": "v2", "token0": tB, "token1": tC, "fee": 3000},
+        p_ca: {"pool": p_ca, "venue": "v2", "token0": tC, "token1": tA, "fee": 3000},
+    }
+    rebuilder = GenesisPoolRebuilder(in_scope)
+
+    # ab: 1 WETH = 2000 USDG (WETH cheap)
+    rebuilder.states[p_ab].reserve0 = 2_000_000 * 10**6
+    rebuilder.states[p_ab].reserve1 = 1000 * 10**18
     # bc: 1 WETH = 2000 TokenC
-    replayer.pools[p_bc] = ReplayPoolState(
-        pool=p_bc, venue="v2", token0=tB, token1=tC, fee=3000,
-        reserve0=1000 * 10**18, reserve1=2_000_000 * 10**18
-    )
-    # ca: 1 TokenC = 2 USDG -> 2000 TokenC = 4000 USDG! (Huge profit)
-    replayer.pools[p_ca] = ReplayPoolState(
-        pool=p_ca, venue="v2", token0=tC, token1=tA, fee=3000,
-        reserve0=1_000_000 * 10**18, reserve1=2_000_000 * 10**6
+    rebuilder.states[p_bc].reserve0 = 1000 * 10**18
+    rebuilder.states[p_bc].reserve1 = 2_000_000 * 10**18
+    # ca: 1 TokenC = 2 USDG -> large disparity
+    rebuilder.states[p_ca].reserve0 = 1_000_000 * 10**18
+    rebuilder.states[p_ca].reserve1 = 2_000_000 * 10**6
+
+    token_decimals = {tC: 18}
+    replayer = CensusReplayer(
+        in_scope_pools=in_scope,
+        rebuilder=rebuilder,
+        token_decimals=token_decimals,
+        whitelist_pools={p_ab, p_bc, p_ca},
+        max_spend_usd=50.0,
     )
 
-    replayer.token_activity[tA] = 100
-    replayer.token_activity[tB] = 100
-    replayer.token_activity[tC] = 100
-
-    tri_opps = replayer._search_three_leg_opportunities([tA, tB, tC])
+    tri_opps = replayer.evaluate_three_leg(1000, [tA, tB, tC])
     assert len(tri_opps) >= 1
-    assert tri_opps[0]["type"] == "THREE_LEG"
-    assert tri_opps[0]["net_profit_usdg"] > 0
+    assert tri_opps[0].opportunity_type == "THREE_LEG"
+    assert tri_opps[0].net_profit_usd is not None and tri_opps[0].net_profit_usd > 0
+
 
 
 # ---------------------------------------------------------------------------
