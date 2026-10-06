@@ -577,11 +577,31 @@ fn main() {
             );
 
             // Start in-process loopback mock TLS sequencer on 127.0.0.1:0
-            let mock_seq = MockTlsServer::start_with_san(vec![
+            let mock_seq = Arc::new(MockTlsServer::start_with_san(vec![
                 "127.0.0.1".to_string(),
                 "localhost".to_string(),
-            ]);
+            ]));
             let seq_addr = mock_seq.addr();
+
+            // Track sequencer received bytes to disk for zero-bytes verification
+            let bytes_file = cli.state_dir.join("mock_seq_bytes.txt");
+            let _ = std::fs::write(&bytes_file, "0");
+            let seq_tracker_clone = mock_seq.clone();
+            let b_file = bytes_file.clone();
+            std::thread::Builder::new()
+                .name("mock-seq-bytes-tracker".to_string())
+                .spawn(move || {
+                    loop {
+                        let bytes: usize = seq_tracker_clone
+                            .received_requests()
+                            .iter()
+                            .map(|r| r.len())
+                            .sum();
+                        let _ = std::fs::write(&b_file, bytes.to_string());
+                        std::thread::sleep(Duration::from_millis(20));
+                    }
+                })
+                .expect("spawn mock-seq-bytes-tracker");
 
             if cli.mock_seq_wrong_hash {
                 mock_seq.register_wildcard_tx_hash(

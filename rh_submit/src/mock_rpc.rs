@@ -149,6 +149,10 @@ impl MockReadRpcServer {
         self.addr
     }
 
+    pub fn url(&self) -> String {
+        format!("http://{}", self.addr)
+    }
+
     pub fn update_head_block(&self, block: u64) {
         self.state.head_block.store(block, Ordering::Relaxed);
     }
