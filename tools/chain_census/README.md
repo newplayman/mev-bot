@@ -22,7 +22,7 @@ Python 不再重建状态、不再报价，只做：窗口日志/对手交易元
 ### 节点机（低资源；禁止多实例并行 collect）
 ```bash
 # 1. 健康监控（后台）：head 落后 >5s 连续 3 次 -> 创建 stop-file，退出码 4
-python3 -m tools.chain_census.health_watch --rpc http://172.31.19.150:8547 --interval-s 60 --max-lag-s 5 --consecutive 3 --stop-file /home/ubuntu/census/STOP --out /home/ubuntu/census/health.jsonl
+python3 -m tools.chain_census.health_watch --rpc http://172.31.19.150:8547 --interval-s 60 --max-lag-s 5 --consecutive 3 --stop-file /var/lib/census/STOP --out /var/lib/census/health.jsonl
 ```
 ```text
 # 2. 引擎侧（另一条线，不在本仓库 Python 内）：rh-engine shadow --record-all --no-tape，
@@ -30,16 +30,16 @@ python3 -m tools.chain_census.health_watch --rpc http://172.31.19.150:8547 --int
 ```
 ```bash
 # 3. 窗口日志采集（to-block 运行时解析并写入 manifest；stop-file 出现则写完当前分片后退出码 3）
-python3 -m tools.chain_census.collect collect --rpc http://172.31.19.150:8547 --from-block 78600000 --to-block head --out /home/ubuntu/census/shards --batch-blocks 50 --shard-blocks 1000 --max-rps 30 --stop-file /home/ubuntu/census/STOP
+python3 -m tools.chain_census.collect collect --rpc http://172.31.19.150:8547 --from-block 78600000 --to-block head --out /var/lib/census/shards --batch-blocks 50 --shard-blocks 1000 --max-rps 30 --stop-file /var/lib/census/STOP
 
 # 4. 引擎停止后立即跑末态闸门（L < head-100 会拒绝）
-python3 -m tools.chain_census.gate --rpc http://172.31.19.150:8547 --final-state /home/ubuntu/census/final_state.json.gz --out /home/ubuntu/census/gate_result.json --max-rps 30
+python3 -m tools.chain_census.gate --rpc http://172.31.19.150:8547 --final-state /var/lib/census/final_state.json.gz --out /var/lib/census/gate_result.json --max-rps 30
 
 # 5. 对手交易元数据（可续拉）
-python3 -m tools.chain_census.collect txmeta --rpc http://172.31.19.150:8547 --shards-dir /home/ubuntu/census/shards --out /home/ubuntu/census/txmeta.jsonl.gz --max-rps 30 --max-txs 20000 --watchlist /home/ubuntu/census/census_watchlist.json
+python3 -m tools.chain_census.collect txmeta --rpc http://172.31.19.150:8547 --shards-dir /var/lib/census/shards --out /var/lib/census/txmeta.jsonl.gz --max-rps 30 --max-txs 20000 --watchlist /var/lib/census/census_watchlist.json
 
 # 6. 代币 decimals（节点本地 RPC，免费；固定在同一块，失败的 token 被省略并计数 -> usd=null）
-python3 -m tools.chain_census.token_decimals --rpc http://172.31.19.150:8547 --watchlist /home/ubuntu/census/census_watchlist.json --out /home/ubuntu/census/token_decimals.json --max-rps 30
+python3 -m tools.chain_census.token_decimals --rpc http://172.31.19.150:8547 --watchlist /var/lib/census/census_watchlist.json --out /var/lib/census/token_decimals.json --max-rps 30
 ```
 
 ### 拷到 U26D / Mac 离线分析
@@ -123,7 +123,7 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shard
 ## r3n 增补：全链对手侧（模型无关）
 运行（节点机：采集 → 全链 txmeta → 离线 attribution/report）。**txmeta 用 `--registry`、不给 `--watchlist`**（候选按 registry 元数据预过滤环路；两者都不给则拉取所有 ≥2 swap 的交易；`--max-txs` 默认 200000；可续拉）：
 ```bash
-python3 -m tools.chain_census.collect txmeta --rpc http://172.31.19.150:8547 --shards-dir /home/ubuntu/census/shards --out /home/ubuntu/census/txmeta_chainwide.jsonl.gz --max-rps 30 --registry /home/ubuntu/census/pool_registry.json --max-txs 200000
+python3 -m tools.chain_census.collect txmeta --rpc http://172.31.19.150:8547 --shards-dir /var/lib/census/shards --out /var/lib/census/txmeta_chainwide.jsonl.gz --max-rps 30 --registry /var/lib/census/pool_registry.json --max-txs 200000
 python3 -m tools.chain_census.attribution --episodes reports/episodes.json --shards-dir data/census_shards --registry data/pool_registry.json --decimals data/token_decimals.json --eth-usd 3000 --txmeta data/txmeta_chainwide.jsonl.gz --out reports/attribution_chainwide.json
 python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shards-dir data/census_shards --gate-result data/gate_result.json --gate-pools data/gate_pools.jsonl.gz --attribution reports/attribution_chainwide.json --txmeta data/txmeta_chainwide.jsonl.gz --eth-usd 3000 --out-json reports/census_report_chainwide.json --out-md reports/census_report_chainwide.md
 ```

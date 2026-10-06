@@ -349,7 +349,8 @@ class TriQuoter:
             "v2_fee_assumed_legs": [bool(r.info.get("v2_fee_assumed")) for r in recs],
             "eth_usd": eth, "base_fee_wei": base_fee, "gas_units": gas_units, "gas_usd": gas_usd,
             "gas_note": "ESTIMATE（2 腿 MEDIAN_GAS_USED x 1.5，未实测 3 腿）", "rpc_calls_quoter": 1,
-            "still_positive_next_block": None, "scope": "THEORETICAL"}
+            "still_positive_next_block": None, "next_block_gross_usd": None,
+            "next_block_net_usd": None, "scope": "THEORETICAL"}
         r = self._call(cyc, amounts, head)
         if "ok" not in r:
             row.update({"status": r["status"], "error": r.get("error"), "revert": r.get("revert"),
@@ -402,7 +403,12 @@ class TriQuoter:
                 if "ok" not in r or not r["ok"]["amounts_out"] or r["ok"]["amounts_out"][0] == 0:
                     row["next_block_note"] = "NEXT_BLOCK_QUOTE_FAILED"
                 else:
-                    row["still_positive_next_block"] = (r["ok"]["amounts_out"][0] > p["amount_in"] and row.get("net_usd", 0) > 0)
+                    next_out = r["ok"]["amounts_out"][0]
+                    next_gross = O.raw_to_usd(next_out - p["amount_in"], row["base"], row["eth_usd"])
+                    next_net = next_gross - row["gas_usd"]
+                    row["next_block_gross_usd"] = next_gross
+                    row["next_block_net_usd"] = next_net
+                    row["still_positive_next_block"] = next_net > 0
                 done.append(row)
         if keep:
             with self._lock:
@@ -467,16 +473,24 @@ class TriScheduler:
 
     def __init__(self, tq: TriQuoter, bucket: O.TokenBucket, stats: TriStats, writer: Optional[O.RowWriter],
                  bases: List[str], max_z: int = 5, max_cycles_per_trigger: int = 12, cycle_min_interval_blocks: int = 10,
-                 max_queue_wait_s: float = 2.0):
+                 max_queue_wait_s: float = 2.0, last_quoted_limit: int = 200000):
         self.tq, self.bucket, self.stats, self.writer = tq, bucket, stats, writer
         self.bases, self.max_z, self.max_cycles = bases, max_z, max_cycles_per_trigger
         self.min_interval, self.max_queue_wait_s = cycle_min_interval_blocks, max_queue_wait_s
+        self.last_quoted_limit = max(1, last_quoted_limit)
         self.seen: set = set()                      # (cycle key, trigger block)
         self.seen_max_block = -1
         self.queue: Dict[Tuple, Dict[str, Any]] = {}
         self.last_quoted: Dict[Tuple, int] = {}
         self.state = "RUN"
         self.lock = threading.Lock()
+
+    def _remember_quoted(self, key: Tuple, block: int) -> None:
+        with self.lock:
+            self.last_quoted.pop(key, None)  # refresh insertion order when a cycle is quoted again
+            self.last_quoted[key] = block
+            if len(self.last_quoted) > self.last_quoted_limit:
+                self.last_quoted.pop(next(iter(self.last_quoted)))
 
     def _dup(self, key: Tuple, block: int) -> bool:
         k = (key, block)
@@ -559,8 +573,7 @@ class TriScheduler:
                 st.status[ST_RATE] += 1
                 st.minute[time.strftime("%Y-%m-%dT%H:%M", time.gmtime()) + ":" + ST_RATE] += 1
             return True
-        with self.lock:
-            self.last_quoted[key] = block
+        self._remember_quoted(key, block)
         try:
             status, row = self.tq.quote(item["cyc"], block, item["pool"], item["source"])
         except PermissionError:

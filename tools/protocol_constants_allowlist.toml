@@ -67,6 +67,9 @@ sim_override_4663 = { address = "0x0000000000000000000000000000000000004663", so
 # EVM standard null/zero address
 zero_address = { address = "0x0000000000000000000000000000000000000000", source = "EVM standard zero address" }
 
+# Standard burn address, never used as a profit recipient
+burn_address = { address = "0x000000000000000000000000000000000000dead", source = "Standard EVM burn address; never a profit recipient in tools/chain_census/attribution.py" }
+
 # EVM int256 sign bit mask (32 bytes)
 int256_sign_mask = { hash = "0x8000000000000000000000000000000000000000000000000000000000000000", source = "EVM int256 sign bit constant in multicall3.py" }
 

@@ -1066,12 +1066,19 @@ def tri_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any
     assumed_pos = sorted((r for r in assumed_rows if isinstance(r.get("net_usd"), (int, float)) and r["net_usd"] > 0),
                          key=lambda r: (-r["net_usd"], tuple(r.get("pools") or [])))
     assumed_sf = sec["stock_flow"].get("assumed_fee", {}) if sec["stock_flow"].get("available") else {}
+    def middle_tokens(tokens):
+        tokens = tokens or []
+        if not tokens:
+            return []
+        base = str(tokens[0]).lower()
+        return [token for token in tokens[1:] if str(token).lower() != base]
+
     def assumed_breakdown(field):
         buckets = defaultdict(list)
         for r in assumed_pos:
             key = r.get(field)
             if field == "tokens":
-                for token in (key or [])[1:]:
+                for token in middle_tokens(key):
                     buckets[str(token)].append(float(r["net_usd"]))
             elif field == "pools":
                 for pool in key or []:
@@ -1098,7 +1105,7 @@ def tri_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any
     for it in items:
         by_h[it["hooked_legs"]].append(it["value"])
         by_v[it["venue_combo"]].append(it["value"])
-        for t in (it["tokens"] or [])[1:]:
+        for t in middle_tokens(it["tokens"]):
             by_tok[t].append(it["value"])
     ag = lambda d: {str(k): {"items": len(v), "value_sum_usd": sum(v)} for k, v in sorted(d.items(), key=lambda kv: -sum(kv[1]))}
     top_tok = sorted(by_tok.items(), key=lambda kv: (-sum(kv[1]), kv[0]))[:10]

@@ -16,6 +16,7 @@ World (USDG 6 decimals, X / Y 18 decimals, ETH_USD = 2000 from the WETH/USDG slo
 """
 import gzip
 import json
+import os
 from decimal import Decimal
 from pathlib import Path
 
@@ -560,6 +561,31 @@ def test_next_block_not_positive_when_price_moves():
     assert row["still_positive_next_block"] is False
 
 
+def test_next_block_net_uses_next_quote_gross_and_current_gas_estimate():
+    rpc = TriRpc(head=110)
+    tq, _, _, _ = mk_tq(rpc)
+    _, row = tq.quote(CYC, 110, P, "D")
+    assert row["net_usd"] > 0
+    rpc.k = K // 3  # the next quote still has positive gross (~$1.50) but less than the $6 gas estimate
+    rpc.head = 111
+    tq.service_pending()
+    assert row["next_block_gross_usd"] == pytest.approx(1.5)
+    assert row["next_block_net_usd"] == pytest.approx(-4.5)
+    assert row["still_positive_next_block"] is False
+
+
+def test_weth_base_gross_usd_uses_eth_usd(monkeypatch):
+    rpc = TriRpc(head=110)
+    tq, _, _, _ = mk_tq(rpc, sizes=[300.0])
+    monkeypatch.setattr(tq, "_call", lambda cyc, amounts, head: {
+        "ok": {"amounts_out": [amounts[0] + 10**15], "best_amount_in": amounts[0],
+               "best_amount_out": amounts[0] + 10**15}})
+    cyc = T.Cycle((WETH, X, Y), (E, P, B))
+    _, row = tq.quote(cyc, 110, P, "D")
+    assert row["eth_usd"] == pytest.approx(2000.0)
+    assert row["gross_usd"] == pytest.approx(2.0)
+
+
 def test_next_block_exactly_zero_profit_is_not_positive():
     rpc = TriRpc(head=110)
     tq, _, _, _ = mk_tq(rpc)
@@ -622,6 +648,39 @@ def test_throttle_boundary_dup_and_supersede():
     s.enqueue_trigger(P, 110, "DECISIONS", "RUN")                                # exactly 10 blocks later -> allowed
     assert s.pending_count() == 1 and s.work_one() and st.status["QUOTED"] == 2
     assert len(rpc.quoter_calls()) == 2
+
+
+def test_last_quoted_cache_is_bounded_and_refreshes_recent_keys():
+    rpc = TriRpc(head=110)
+    s, _, _, _ = mk_sched(rpc)
+    assert s.last_quoted_limit == 200000
+    s.last_quoted_limit = 2
+    s._remember_quoted(("a",), 1)
+    s._remember_quoted(("b",), 2)
+    s._remember_quoted(("a",), 3)
+    s._remember_quoted(("c",), 4)
+    assert list(s.last_quoted) == [("a",), ("c",)]
+    assert s.last_quoted[("a",)] == 3 and len(s.last_quoted) == 2
+
+
+def test_tri_stats_coverage_uses_eligible_denominator_and_tracks_it():
+    rpc = TriRpc()
+    tq, client, _, _ = mk_tq(rpc)
+    tq.bytecode = "0x6001"
+    st = T.TriStats()
+    st.cycles_enumerated = 8
+    st.enumerated_eligible = 4
+    st.status[T.ST_QUOTED] = 2
+    d = st.to_dict(client, type("Pacer", (), {"events": [], "last_lag_s": None})(), None, tq, graph(), 1.0)
+    assert d["enumerated_eligible"] == 4 and d["coverage_cycles"] == pytest.approx(0.5)
+    assert d["bytecode_sha256"] == __import__("hashlib").sha256(bytes.fromhex("6001")).hexdigest()
+
+
+def test_scheduler_increments_enumerated_eligible():
+    rpc = TriRpc()
+    s, st, _, _ = mk_sched(rpc, cycles=1)
+    s.enqueue_trigger(P, 110, "DECISIONS", "RUN")
+    assert st.cycles_enumerated == 1 and st.enumerated_eligible == 1
 
 
 def test_supersede_keeps_only_newest_trigger_per_cycle():
@@ -841,10 +900,11 @@ def test_load_tri_bytecode_file_and_env(tmp_path, monkeypatch):
     assert T.load_tri_bytecode(None) == "0x6001"
 
 
-PRECOMPILED = Path("/Users/bendu/work/mev-bot-artifacts/ops/census/TriangularQuoter.bin-runtime.hex")
+PRECOMPILED_DIR = os.environ.get("RH_BYTECODE_DIR")
+PRECOMPILED = Path(PRECOMPILED_DIR) / "TriangularQuoter.bin-runtime.hex" if PRECOMPILED_DIR else None
 
 
-@pytest.mark.skipif(not PRECOMPILED.exists(), reason="precompiled runtime hex only on the dev Mac")
+@pytest.mark.skipif(PRECOMPILED is None or not PRECOMPILED.exists(), reason="set RH_BYTECODE_DIR to the precompiled runtime directory")
 def test_precompiled_runtime_dispatches_quote_triangular_selector():
     code = T.load_tri_bytecode(PRECOMPILED)
     assert code.startswith("0x6080") and "9710c1c0" in code          # PUSH4 quoteTriangular selector in the dispatcher
@@ -958,6 +1018,17 @@ def test_assumed_fee_hook_revert_and_breakdowns_are_separate():
     assert s["positive_net"] == 1 and s["stock_flow"]["flow"]["value_sum_usd"] == 3.0
     assert s["assumed_fee"]["breakdown"]["by_hooked_legs"]["2"]["value_sum_usd"] == 7.0
     assert s["hook_revert"]["rows"] == 0 and s["hook_revert"]["assumed_fee"]["rows"] == 1
+
+
+def test_assumed_and_verified_middle_tokens_exclude_repeated_base():
+    valid = dict(trow(G1, 100, 3.0, tokens=(USDG, X, Y, USDG)),
+                 trigger_block=99, base=USDG, v2_fee_assumed=[False, False, False])
+    assumed = dict(trow(G2, 100, 7.0, tokens=(USDG, X, Y, USDG)),
+                   trigger_block=99, base=USDG, v2_fee_assumed=[True, False, False])
+    sec = R.tri_quotes_section([valid, assumed], None, None)
+    verified_tokens = {x["token"] for x in sec["breakdown"]["middle_tokens_top10"]}
+    assumed_tokens = set(sec["assumed_fee"]["breakdown"]["middle_tokens"])
+    assert verified_tokens == assumed_tokens == {X, Y}
 
 
 def test_m18_flow_dedup_key_keeps_full_pool_versions():
