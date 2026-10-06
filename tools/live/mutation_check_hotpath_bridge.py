@@ -278,9 +278,16 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "N02",
         BRIDGE_FILE,
-        "                except Exception as exc:\n                    self.log_event(\"STARTUP_ORDER_RECEIPT_ERROR\", order_id=order_id, error=str(exc))\n                    self.halt(f\"STARTUP_ORDER_RECEIPT_ERROR: {exc}\")\n                    return",
-        "                except Exception as exc:\n                    self.log_event(\"STARTUP_ORDER_RECEIPT_ERROR\", order_id=order_id, error=str(exc))\n                    pass",
+        '        if not timeout:\n            for entry in list(unsettled_with_tx):\n                order_id = entry.order_id\n                tx_hash = entry.tx_hash\n                try:\n                    raw_receipt = self.rpc.get_receipt(tx_hash)\n                    if raw_receipt is not None:\n                        sr = settle_order_receipt(self.ledger, raw_receipt, eth_usd=self.cfg.eth_usd)\n                        self.log_journal(order_id, "settled", result=sr.result, gas_wei=sr.gas_wei, gross_usd=sr.gross_usd, pnl_usd=sr.pnl_usd)\n                        self.log_event("STARTUP_ORDER_SETTLED_FROM_RECEIPT", order_id=order_id, tx_hash=tx_hash, result=sr.result)\n                except Exception as exc:\n                    self.log_event("STARTUP_ORDER_RECEIPT_ERROR", order_id=order_id, error=str(exc))\n                    self.halt(f"STARTUP_ORDER_RECEIPT_ERROR: {exc}")\n                    return',
+        '        if not timeout:\n            for entry in list(unsettled_with_tx):\n                order_id = entry.order_id\n                tx_hash = entry.tx_hash\n                try:\n                    raw_receipt = self.rpc.get_receipt(tx_hash)\n                    if raw_receipt is not None:\n                        sr = settle_order_receipt(self.ledger, raw_receipt, eth_usd=self.cfg.eth_usd)\n                        self.log_journal(order_id, "settled", result=sr.result, gas_wei=sr.gas_wei, gross_usd=sr.gross_usd, pnl_usd=sr.pnl_usd)\n                        self.log_event("STARTUP_ORDER_SETTLED_FROM_RECEIPT", order_id=order_id, tx_hash=tx_hash, result=sr.result)\n                except Exception as exc:\n                    self.log_event("STARTUP_ORDER_RECEIPT_ERROR", order_id=order_id, error=str(exc))\n                    pass',
         "startup reconcile: swallows RPC exception instead of halting",
+    ),
+    (
+        "N02T",
+        BRIDGE_FILE,
+        '        else:\n            # Timeout: final receipt poll first\n            for entry in list(unsettled_with_tx):\n                order_id = entry.order_id\n                tx_hash = entry.tx_hash\n                try:\n                    raw_receipt = self.rpc.get_receipt(tx_hash)\n                    if raw_receipt is not None:\n                        sr = settle_order_receipt(self.ledger, raw_receipt, eth_usd=self.cfg.eth_usd)\n                        self.log_journal(order_id, "settled", result=sr.result, gas_wei=sr.gas_wei, gross_usd=sr.gross_usd, pnl_usd=sr.pnl_usd)\n                        self.log_event("STARTUP_ORDER_SETTLED_FROM_RECEIPT", order_id=order_id, tx_hash=tx_hash, result=sr.result)\n                except Exception as exc:\n                    self.log_event("STARTUP_ORDER_RECEIPT_ERROR", order_id=order_id, error=str(exc))\n                    self.halt(f"STARTUP_ORDER_RECEIPT_ERROR: {exc}")\n                    return',
+        '        else:\n            # Timeout: final receipt poll first\n            for entry in list(unsettled_with_tx):\n                order_id = entry.order_id\n                tx_hash = entry.tx_hash\n                try:\n                    raw_receipt = self.rpc.get_receipt(tx_hash)\n                    if raw_receipt is not None:\n                        sr = settle_order_receipt(self.ledger, raw_receipt, eth_usd=self.cfg.eth_usd)\n                        self.log_journal(order_id, "settled", result=sr.result, gas_wei=sr.gas_wei, gross_usd=sr.gross_usd, pnl_usd=sr.pnl_usd)\n                        self.log_event("STARTUP_ORDER_SETTLED_FROM_RECEIPT", order_id=order_id, tx_hash=tx_hash, result=sr.result)\n                except Exception as exc:\n                    self.log_event("STARTUP_ORDER_RECEIPT_ERROR", order_id=order_id, error=str(exc))\n                    pass',
+        "startup reconcile: swallows RPC exception in timeout final poll instead of halting",
     ),
     (
         "N06",
@@ -292,9 +299,9 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
     (
         "N07",
         BRIDGE_FILE,
-        "    def handle_msg(self, msg: Dict[str, Any]) -> None:\n        self.last_rx_from_rust = self.clock()",
-        "    def handle_msg(self, msg: Dict[str, Any]) -> None:\n        if self.draining: self.drain_start_time = self.monotonic()\n        self.last_rx_from_rust = self.clock()",
-        "drain timing: resets drain_start_time upon receiving messages from peer",
+        '                            if self.draining:\n                                self.log_event("DRAIN_RUST_MSG_IGNORED", msg_type=msg.get("type"), msg=msg)\n                                continue',
+        '                            if self.draining:\n                                self.log_event("DRAIN_RUST_MSG_IGNORED", msg_type=msg.get("type"), msg=msg)\n                                self.drain_start_time = self.monotonic()\n                                continue',
+        "drain timing: ignored Rust messages during drain reset drain_start_time",
     ),
     (
         "N08",

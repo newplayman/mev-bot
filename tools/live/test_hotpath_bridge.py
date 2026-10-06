@@ -3628,3 +3628,145 @@ def test_startup_reconcile_timeout_final_poll_settles_receipt_if_available(
 
 
 
+def test_run_continues_polling_during_drain_until_late_receipt_settles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Kills N12: run() must keep polling after halt until the late receipt settles the order."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "run_late_receipt_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    ledger_init = ReceiptLedger(state_dir / "ledger", gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_run_late_receipt"
+    tx_hash = "0x" + "31" * 32
+    ledger_init.register_order(oid, gas_wei_estimate=80_000_000_000, worst_loss_usd=0.16)
+    ledger_init.bind_tx(oid, tx_hash, 1)
+
+    rpc = FakeRpcClient(nonce=2)
+    clock = MockClock(1000.0)
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path, gov=gov, rpc=rpc, clock=clock, executor_address=executor_addr, state_dir=state_dir
+    )
+    bridge.cfg.poll_interval_s = 0.0001
+    bridge.cfg.drain_timeout_s = 1000.0
+    bridge.cfg.startup_reconcile_timeout_s = 1000.0
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, executor=executor_addr, local_nonce=2)
+    peer.send("halted", reason="HALTED_LATE_RECEIPT")
+
+    polls = bound_run_polls(bridge, max_polls=60)
+    inner = bridge.poll_once  # bounded wrapper
+
+    def delayed() -> None:
+        # receipt only becomes visible on the 8th poll, long after halt has started the drain
+        if polls["polls"] == 7:
+            rpc.set_receipt(tx_hash, status=1, gas_used=40000, effective_gas_price=10**9)
+        inner()
+
+    bridge.poll_once = delayed  # type: ignore[method-assign]
+
+    exit_code = bridge.run()
+
+    assert polls["polls"] < polls["max"], "run() did not settle within poll bound"
+    assert polls["polls"] >= 8
+    assert exit_code == 1
+    assert bridge.halted is True
+    assert bridge.draining is False
+    assert bridge.ledger.get(oid)["state"] == "settled"
+    assert bridge.ledger.get(oid)["settlement"]["result"] == "success"
+    assert gov.state.daily_gas_wei_used == 40000 * 10**9
+    assert oid not in gov.state.pending_orders
+
+
+def test_drain_timeout_not_reset_by_ignored_rust_messages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Kills N7: Rust messages ignored during drain must not restart the drain timer."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    wall_clock = MockClock(10000.0)
+    mono_clock = MockClock(100.0)
+    bridge, peer, _, rpc = setup_bridge_and_peer(tmp_path, clock=wall_clock, monotonic=mono_clock)
+    bridge.cfg.drain_timeout_s = 60.0
+
+    oid = "ord_drain_msgs_timer"
+    tx_hash = "0x" + "32" * 32
+    bridge.ledger.register_order(oid, gas_wei_estimate=50_000_000_000, worst_loss_usd=0.1)
+    bridge.ledger.bind_tx(oid, tx_hash, 1)
+    bridge.enter_drain("msgs_reset_timer_test")
+    assert bridge.draining is True
+
+    for _ in range(3):
+        mono_clock.advance(25.0)
+        peer.send("lease_ack", lease_id="x", orders_left=1, spend_left_wei=1)
+        bridge.poll_once()
+        if not bridge.draining:
+            break
+
+    # 75s of monotonic time elapsed > 60s timeout: worst-case booked despite continuous peer chatter
+    assert bridge.draining is False
+    assert bridge.ledger.get(oid)["settlement"]["result"] == "expired_unknown"
+    assert bridge.gov.state.daily_gas_wei_used == 50_000_000_000
+    assert oid not in bridge.gov.state.pending_orders
+
+
+def test_maybe_grant_lease_direct_requires_startup_reconciled(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Kills N8: the lease gate itself must refuse when startup_reconciled is False."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, _, _ = setup_bridge_and_peer(tmp_path)
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=10)
+    bridge.poll_once()
+    assert bridge.active_lease is not None
+    peer.read_msgs()
+
+    bridge.active_lease = None
+    bridge.startup_reconciled = False
+    bridge.unacked_processed = True
+    assert bridge.maybe_grant_lease() is None
+    assert bridge.active_lease is None
+    assert not any(m.get("type") == "grant_lease" for m in peer.read_msgs())
+
+    bridge.startup_reconciled = True
+    assert bridge.maybe_grant_lease() is not None
+
+
+def test_startup_reconcile_timeout_final_poll_rpc_exception_halts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Kills N2 (timeout branch): RPC exception in the final poll must halt, not book worst and proceed."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "n2t_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    ledger_init = ReceiptLedger(state_dir / "ledger", gov, executor_address=executor_addr, clock=lambda: 1000.0)
+    oid = "ord_n2t_rpc_err"
+    tx_hash = "0x" + "a2" * 32
+    ledger_init.register_order(oid, gas_wei_estimate=100_000_000_000, worst_loss_usd=0.2)
+    ledger_init.bind_tx(oid, tx_hash, 1)
+
+    class FlakyRpc(FakeRpcClient):
+        fail = False
+
+        def get_receipt(self, h: str):
+            if self.fail:
+                raise RuntimeError("RPC_UNAVAILABLE_N2T")
+            return None
+
+    rpc = FlakyRpc()
+    clock = MockClock(1000.0)
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path, gov=gov, rpc=rpc, clock=clock, executor_address=executor_addr, state_dir=state_dir
+    )
+    bridge.startup_reconcile_step()
+    assert bridge.startup_reconciled is False
+    assert bridge.halted is False
+
+    clock.advance(500.0)
+    rpc.fail = True
+    bridge.startup_reconcile_step()
+
+    assert bridge.halted is True
+    assert "STARTUP_ORDER_RECEIPT_ERROR" in (bridge.halt_reason or "")
+    assert bridge.startup_reconciled is False
+    assert bridge.ledger.get(oid)["state"] != "settled"
