@@ -203,7 +203,99 @@ def test_debug_trace_degradation_is_explicit():
     r = debug_trace_probe("mock", ["tx"], 1, call=lambda *_: (_ for _ in ()).throw(RuntimeError("method unavailable")))
     assert r["status"] == "DEBUG_UNAVAILABLE" and r["sampled"] == 0
     with pytest.raises(ValueError, match="max-rps"):
-        debug_trace_probe("mock", [], 1, max_rps=3)
+        debug_trace_probe("mock", [], 1, max_rps=26)
+
+
+def test_rpc_json_errors_are_explicit_and_bytecode_continues(tmp_path):
+    trace = debug_trace_probe("mock", ["tx"], 1,
+                              call=lambda *_: {"error":{"code":-32601,"message":"method not found"}})
+    assert trace["status"] == "DEBUG_UNAVAILABLE" and trace["sampled"] == 0
+    cache=tmp_path/"code.json"; addresses={"0x1","0x2"}; seen=[]
+    def rpc(method, params):
+        seen.append(params[0])
+        if params[0] == "0x1": return {"error":{"code":-32000,"message":"denied"}}
+        return "0x6000"
+    result=bytecode_probe("mock",addresses,cache,call=rpc)
+    assert set(seen)==addresses and result["0x1"]["evidence"]=="RPC_ERROR"
+    assert result["0x2"]["code_length"]==2
+
+
+def test_rpc_rate_cap_and_lag_pacer_pauses_then_resumes(tmp_path):
+    from tools.chain_census.hook_census import make_hook_pacer
+    with pytest.raises(ValueError, match="max-rps"):
+        make_hook_pacer("mock",26)
+    now=[1000.0]; mono=[0.0]; sleeps=[]; calls=[]; heads=[996,996,1000]
+    class FakeRpc:
+        def call(self, method, params):
+            calls.append(method)
+            if method=="eth_blockNumber": return {"result":"0x1"}
+            if method=="eth_getBlockByNumber": return {"result":{"timestamp":hex(heads.pop(0) if heads else 1000)}}
+            return {"result":False}
+    def sleep(seconds):
+        sleeps.append(seconds); mono[0]+=seconds
+        if len(sleeps)>=1: now[0]=1000
+    # Pacer's health threshold uses the supplied wall clock; first health sample is stale,
+    # the next tick observes a fresh head and lets the requested operation proceed.
+    client, gate=make_hook_pacer("mock",25,client=FakeRpc(),sleep=sleep,wall=lambda:now[0],clock=lambda:mono[0])
+    gate()
+    client.call("eth_getCode",["0x1","latest"])
+    assert calls.count("eth_getCode")==1
+    assert "eth_blockNumber" in calls and sleeps
+    assert client is not None
+
+
+def test_rpc_pause_and_stop_files(tmp_path, monkeypatch):
+    from tools.chain_census.hook_census import HookStopRequested, make_hook_pacer
+    from pathlib import Path
+    now=[1000.0]; mono=[0.0]; pause=tmp_path/"PAUSE"; pause.touch(); calls=[]
+    class FakeRpc:
+        def call(self, method, params):
+            calls.append(method)
+            if method=="eth_blockNumber": return {"result":"0x1"}
+            return {"result":{"timestamp":"0x3e8"}}
+    original_exists=Path.exists
+    def exists(path):
+        if path==pause and mono[0]>=1: return False
+        return original_exists(path)
+    monkeypatch.setattr(Path,"exists",exists)
+    def sleep(seconds): mono[0]+=seconds
+    client, gate=make_hook_pacer("mock",5,pause_file=pause,client=FakeRpc(),sleep=sleep,
+                                 wall=lambda:now[0],clock=lambda:mono[0])
+    gate()
+    assert "eth_blockNumber" in calls
+    stop=tmp_path/"STOP"; stop.touch()
+    _, stopped=make_hook_pacer("mock",5,stop_file=stop,client=FakeRpc(),sleep=sleep,
+                               wall=lambda:now[0],clock=lambda:mono[0])
+    before=len(calls)
+    with pytest.raises(HookStopRequested): stopped()
+    assert len(calls)==before
+
+
+def test_bytecode_rpc_calls_draw_from_shared_token_bucket(monkeypatch):
+    from tools.chain_census.hook_census import HookRpcClient
+    from tools.chain_census.onchain_quoter import TokenBucket
+    slept=[]; now=[0.0]
+    def sleep(seconds): slept.append(seconds); now[0]+=seconds
+    bucket=TokenBucket(1,clock=lambda:now[0],sleep=sleep)
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self,*_): return False
+        def read(self): return b'{"result":"0x"}'
+    monkeypatch.setattr("tools.chain_census.hook_census.urllib.request.urlopen",lambda *_a,**_k:Response())
+    client=HookRpcClient("http://mock",bucket)
+    client.call("eth_getCode",["0x1","latest"])
+    client.call("eth_getCode",["0x2","latest"])
+    assert slept == [1.0]
+
+
+def test_no_rpc_main_trace_remains_debug_unavailable(tmp_path):
+    import json
+    from tools.chain_census.hook_census import main
+    reg=tmp_path/"registry.json"; reg.write_text('{"pools":{}}')
+    attr=tmp_path/"attr.json"; attr.write_text("[]")
+    out=tmp_path/"out.json"
+    assert main(["--registry",str(reg),"--attribution",str(attr),"--trace-sample","1","--out",str(out)])==0
+    assert json.loads(out.read_text())["debug_trace"]["status"]=="DEBUG_UNAVAILABLE"
 
 
 def test_reconcile_pm_transfer_signed_hand_calculation():

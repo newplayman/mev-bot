@@ -14,9 +14,11 @@ from pathlib import Path
 from typing import Any
 
 from Crypto.Hash import keccak
+from tools.chain_census.onchain_quoter import Pacer, TokenBucket
 
-# Uniswap v4-core Hooks.sol permission bits, low 14 address bits in bit order
-# (Uniswap/v4-core release v4.0.0, src/libraries/Hooks.sol):
+# Uniswap v4-core Hooks.sol permission bits, low 14 address bits in bit order.
+# src/libraries/Hooks.sol and src/libraries/LPFeeLibrary.sol; commit sha unavailable,
+# 未联网核对 (2026-10-07).
 # BEFORE_INITIALIZE, AFTER_INITIALIZE, BEFORE_ADD_LIQUIDITY, AFTER_ADD_LIQUIDITY,
 # BEFORE_REMOVE_LIQUIDITY, AFTER_REMOVE_LIQUIDITY, BEFORE_SWAP, AFTER_SWAP,
 # BEFORE_DONATE, AFTER_DONATE, BEFORE_SWAP_RETURNS_DELTA, AFTER_SWAP_RETURNS_DELTA,
@@ -25,7 +27,7 @@ HOOK_BITS = ("before_initialize", "after_initialize", "before_add_liquidity", "a
              "before_remove_liquidity", "after_remove_liquidity", "before_swap", "after_swap",
              "before_donate", "after_donate", "before_swap_returns_delta", "after_swap_returns_delta",
              "after_add_liquidity_returns_delta", "after_remove_liquidity_returns_delta")
-DYNAMIC_FEE_FLAG = 0x800000  # LPFeeLibrary.DYNAMIC_FEE_FLAG
+DYNAMIC_FEE_FLAG = 0x800000  # src/libraries/LPFeeLibrary.sol; commit sha unavailable, 未联网核对 (2026-10-07)
 SIGNATURES = {
     "observe(uint32[])": "oracle_observe", "getReserves()": "reserves",
     "owner()": "owner_access", "transferOwnership(address)": "owner_access",
@@ -109,24 +111,74 @@ def load_registry(path: Path) -> dict[str, dict]:
             if str(r.get("venue", "v4")).lower() == "v4" and (r.get("hooks") or r.get("hook"))}
 
 
-def bytecode_probe(rpc: str, hooks: set[str], cache: Path, max_rps: float = 5.0, call=None) -> dict:
-    if max_rps <= 0 or max_rps > 5: raise ValueError("max-rps must be in (0, 5]")
+class HookStopRequested(RuntimeError):
+    pass
+
+
+class HookRpcClient:
+    """Read-only hook RPC adapter; shares onchain_quoter's bucket and health pacer."""
+    METHODS = {"eth_getCode", "eth_blockNumber", "eth_getBlockByNumber", "debug_traceTransaction"}
+
+    def __init__(self, rpc: str, bucket: TokenBucket):
+        self.rpc, self.bucket = rpc, bucket
+
+    def call(self, method: str, params: list) -> dict:
+        if method not in self.METHODS:
+            raise PermissionError(f"RPC method denied: {method}")
+        self.bucket.take(1)
+        body = json.dumps({"jsonrpc":"2.0", "id":1, "method":method, "params":params}).encode()
+        req = urllib.request.Request(self.rpc, body, {"Content-Type":"application/json"})
+        with urllib.request.urlopen(req, timeout=30) as res:
+            return json.load(res)
+
+
+def make_hook_pacer(rpc: str, max_rps: float, pause_file: Path | None = None, stop_file: Path | None = None,
+                    client=None, sleep=time.sleep, wall=time.time, clock=time.monotonic):
+    if max_rps <= 0 or max_rps > 25:
+        raise ValueError("max-rps must be in (0, 25]")
+    bucket = TokenBucket(max_rps, clock=clock, sleep=sleep)
+    client = client or HookRpcClient(rpc, bucket)
+    pacer = Pacer(bucket, client, max_rps, max_rps, None, pause_file, 2.0, 1.0,
+                  consecutive=1, clock=clock, wall=wall)
+
+    def gate():
+        while True:
+            if stop_file and stop_file.exists():
+                raise HookStopRequested("stop file present")
+            if pacer.tick() == "RUN":
+                return
+            sleep(0.1)
+    return client, gate
+
+
+def bytecode_probe(rpc: str, hooks: set[str], cache: Path, max_rps: float = 5.0, call=None, gate=None) -> dict:
+    if max_rps <= 0 or max_rps > 25: raise ValueError("max-rps must be in (0, 25]")
     data = json.loads(cache.read_text()) if cache.exists() else {}
-    last = 0.0
     def request(method: str, params: list):
-        nonlocal last
         validate_rpc_method(method)
-        delay = 1 / max_rps - (time.monotonic() - last)
-        if delay > 0: time.sleep(delay)
-        if call: result = call(method, params)
+        if gate: gate()
+        if call:
+            result = call(method, params)
+            if isinstance(result, dict) and result.get("error"):
+                raise RuntimeError(str(result["error"]))
+            if isinstance(result, dict) and "result" in result:
+                result = result["result"]
         else:
-            body = json.dumps({"jsonrpc":"2.0", "id":1, "method":method, "params":params}).encode()
-            req = urllib.request.Request(rpc, body, {"Content-Type":"application/json"})
-            with urllib.request.urlopen(req, timeout=20) as res: result = json.load(res)["result"]
-        last = time.monotonic(); return result
+            response = call_rpc(method, params)
+            if response.get("error"): raise RuntimeError(str(response["error"]))
+            result = response["result"]
+        return result
+    call_rpc = HookRpcClient(rpc, TokenBucket(max_rps)).call
     for addr in sorted(hooks):
         if addr.lower() in data: continue
-        code = request("eth_getCode", [addr, "latest"])
+        try:
+            code = request("eth_getCode", [addr, "latest"])
+        except HookStopRequested:
+            break
+        except Exception as exc:
+            data[addr.lower()] = {"error": str(exc)[:240], "evidence":"RPC_ERROR"}
+            cache.parent.mkdir(parents=True, exist_ok=True); cache.write_text(json.dumps(data, indent=2, sort_keys=True)+"\n")
+            continue
         raw = bytes.fromhex(code.removeprefix("0x"))
         sels = push4_selectors(code)
         kh=keccak.new(digest_bits=256); kh.update(raw)
@@ -146,19 +198,21 @@ def debug_trace_result(requested: int, available: bool = False) -> dict:
             "reason":None if available else "trace RPC unavailable; no tracing RPC issued"}
 
 
-def debug_trace_probe(rpc: str, tx_hashes: list[str], sample: int, call=None, max_rps: float = 2.0) -> dict:
-    if max_rps <= 0 or max_rps > 2: raise ValueError("debug trace max-rps must be in (0, 2]")
-    selected=tx_hashes[:max(0,sample)]; last=0.0; successes=0
+def debug_trace_probe(rpc: str, tx_hashes: list[str], sample: int, call=None, max_rps: float = 5.0, gate=None) -> dict:
+    if max_rps <= 0 or max_rps > 25: raise ValueError("debug trace max-rps must be in (0, 25]")
+    selected=tx_hashes[:max(0,sample)]; successes=0
+    call_rpc = HookRpcClient(rpc, TokenBucket(max_rps)).call
     try:
         for txh in selected:
-            delay=1/max_rps-(time.monotonic()-last)
-            if delay>0: time.sleep(delay)
-            if call: call("debug_traceTransaction",[txh,{}])
+            if gate: gate()
+            if call:
+                response = call("debug_traceTransaction",[txh,{}])
+                if isinstance(response, dict) and response.get("error"):
+                    raise RuntimeError(str(response["error"]))
             else:
-                body=json.dumps({"jsonrpc":"2.0","id":1,"method":"debug_traceTransaction","params":[txh,{}]}).encode()
-                req=urllib.request.Request(rpc,body,{"Content-Type":"application/json"})
-                with urllib.request.urlopen(req,timeout=30) as res: json.load(res)
-            last=time.monotonic(); successes+=1
+                response=call_rpc("debug_traceTransaction",[txh,{}])
+                if response.get("error"): raise RuntimeError(str(response["error"]))
+            successes+=1
     except Exception as exc:
         return {"status":"DEBUG_UNAVAILABLE","requested":sample,"sampled":successes,"reason":str(exc)[:240]}
     return {"status":"SAMPLED","requested":sample,"sampled":successes,"reason":None}
@@ -376,6 +430,7 @@ def parse_args(argv=None):
     p.add_argument("--pool-manager"); p.add_argument("--token-prices",type=Path,help="JSON map token -> {decimals, price_usd}")
     p.add_argument("--trace-sample",type=int,default=0); p.add_argument("--out",type=Path,required=True)
     p.add_argument("--window-hours",type=float,help="observed window duration; omitted means $/h is null")
+    p.add_argument("--pause-file",type=Path); p.add_argument("--stop-file",type=Path)
     return p.parse_args(argv)
 
 
@@ -386,7 +441,11 @@ def main(argv=None):
     quotes=read_records(a.onchain_quotes)
     code={}
     hooks={str(x.get("hooks") or x.get("hook")).lower() for x in reg.values()}
-    if a.rpc and a.code_cache: code=bytecode_probe(a.rpc,hooks,a.code_cache,a.max_rps)
+    if a.max_rps <= 0 or a.max_rps > 25: raise ValueError("max-rps must be in (0, 25]")
+    rpc_client = gate = None
+    if a.rpc:
+        rpc_client, gate = make_hook_pacer(a.rpc,a.max_rps,a.pause_file,a.stop_file)
+    if a.rpc and a.code_cache: code=bytecode_probe(a.rpc,hooks,a.code_cache,a.max_rps,call=rpc_client.call,gate=gate)
     result=analyze(reg,shards,attrs,quotes,code,a.window_hours)
     prices=json.loads(a.token_prices.read_text()) if a.token_prices else None
     result["delta_reconciliation"]=(receipt_reconciliation(shards,read_records(a.txmeta),attrs,reg,a.pool_manager,prices)
@@ -394,7 +453,7 @@ def main(argv=None):
     if a.trace_sample:
         hashes=[str(t.get("tx_hash") or t.get("hash")) for t in attrs
                 if (t.get("validation") or {}).get("status") in {"CONFIRMED","CONFIRMED_SINK"} and (t.get("tx_hash") or t.get("hash"))]
-        result["debug_trace"]=debug_trace_probe(a.rpc,hashes,a.trace_sample) if a.rpc else debug_trace_result(a.trace_sample)
+        result["debug_trace"]=debug_trace_probe(a.rpc,hashes,a.trace_sample,call=rpc_client.call,max_rps=a.max_rps,gate=gate) if a.rpc else debug_trace_result(a.trace_sample)
     a.out.parent.mkdir(parents=True,exist_ok=True); a.out.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n")
     print(f"hooks={len(result['ranked_hooks'])} top_pools={len(result['top20_pools'])} output={a.out}")
     return 0
