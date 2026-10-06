@@ -704,6 +704,9 @@ def test_onchain_coverage_excludes_pre_signal_and_counts_it_separately():
     assert sec["by_category"]["HOOKED"]["coverage"] == 0.25
     assert sec["by_category"]["HOOKED"]["pre_signal_rows"] == 1
     assert sec["pre_signal_state"] == {"rows": 1, "reference_net_usd": 80.0}
+    assert sec["stats"]["by_category"]["HOOKED"]["quoted"] == 1
+    assert sec["stats"]["by_category"]["HOOKED"]["coverage"] == 0.25
+    assert sec["stats"]["by_category"]["HOOKED"]["pre_signal_rows"] == 1
 
 
 def test_onchain_report_section_counts_clusters_and_next_block():
