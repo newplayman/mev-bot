@@ -116,6 +116,17 @@ def hourly_series(items: List[Tuple[int, Optional[float], Optional[float]]], blo
             "worst_bucket": vals[0] if vals else None, "best_bucket": vals[-1] if vals else None}
 
 
+def tail_robustness(conc: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Value left after removing the top-5 txs (overall and within the hooked subset) and how many of the overall top-5 are hooked."""
+    def ex5(items):
+        v = sorted((i["value"] for i in items), reverse=True)
+        return {"n": len(v), "total_usd": sum(v), "top5_usd": sum(v[:5]), "ex_top5_total_usd": sum(v[5:]),
+                "ex_top5_share_of_total": (sum(v[5:]) / sum(v)) if sum(v) > 0 else None}
+    top5 = sorted(conc, key=lambda i: -i["value"])[:5]
+    return {"all": ex5(conc), "hooked": ex5([i for i in conc if i["hooked"]]),
+            "top5_overall_hooked_count": sum(1 for i in top5 if i["hooked"]), "top5_overall_n": len(top5)}
+
+
 def build_chainwide(attr: Optional[Dict[str, Any]], txmeta: Optional[Dict[str, Dict[str, Any]]], eth_usd: Optional[float],
                     block_times: Dict[int, float], bucket_seconds: float,
                     waterfall: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -145,7 +156,7 @@ def build_chainwide(attr: Optional[Dict[str, Any]], txmeta: Optional[Dict[str, D
         items.append((x.get("block_number"), g, gas))
         if g is not None:
             conc.append({"tx": x.get("tx_hash"), "from": (x.get("invoker_from") or "").lower(), "value": g - (gas or 0.0),
-                         "gas_known": gas is not None})
+                         "gas_known": gas is not None, "hooked": bool(x.get("touches_hooked"))})
     tn = total["net_usd"]
     tv = total["value_usd"]
     n = total["count"]
@@ -165,7 +176,11 @@ def build_chainwide(attr: Optional[Dict[str, Any]], txmeta: Optional[Dict[str, D
         "by_hooked": dict(by_hook), "by_venue_combo": dict(sorted(by_venue.items())),
         "top10_cycle_tokens": _top(by_token, tn, tv, key_name="token"),
         "top10_tx_to": _top(by_to, tn, tv, key_name="to"), "top10_tx_from": _top(by_from, tn, tv, key_name="from"),
-        "concentration": concentration(conc), "link_to_our_scope": link,
+        "concentration": concentration(conc),
+        "concentration_hooked": concentration([i for i in conc if i["hooked"]]),
+        "concentration_non_hooked": concentration([i for i in conc if not i["hooked"]]),
+        "tail_robustness": tail_robustness(conc),
+        "link_to_our_scope": link,
         "dimension_note": "腿数/hooked/venue 组合/环路币/主体为相互重叠的维度，分别给出，不得跨维度相加。不外推。",
     }
     tag = "DEGENERATE(n<20) " if deg else ""
@@ -185,6 +200,8 @@ def render_md(sec: Dict[str, Any]) -> List[str]:
     L.append(f"- venue 组合: { {k: (v['count'], round(v['net_usd'], 6)) for k, v in sec['by_venue_combo'].items()} }")
     for name, key in (("环路币 Top10", "top10_cycle_tokens"), ("tx.to Top10", "top10_tx_to"), ("tx.from Top10", "top10_tx_from")):
         L.append(f"- {name}: " + "; ".join(f"{r[{'top10_cycle_tokens': 'token', 'top10_tx_to': 'to', 'top10_tx_from': 'from'}[key]]} {r['count']}笔 净{r['net_usd']:.6g} 值{r['value_usd']:.6g} 占比{('%.1f%%' % (r['value_share'] * 100)) if r['value_share'] is not None else 'n/a'}" for r in sec[key]))
-    L.append(f"- 集中度: {sec['concentration']}")
+    L.append(f"- 集中度（全部）: {sec['concentration']}")
+    L.append(f"- 集中度（hooked 子集）: {sec['concentration_hooked']}；（非 hooked）: {sec['concentration_non_hooked']}")
+    L.append(f"- 去尾稳健性（去掉前 5 笔后；整体前 5 笔中 hooked 的个数）: {sec['tail_robustness']}")
     L.append(f"- 与我方口径衔接: {sec['link_to_our_scope']}")
     return L

@@ -83,6 +83,7 @@ def test_attribution_cli_fills_missing_v4_pool_from_initialize_and_reports_sourc
     i = r["incumbents"][0]
     assert i["cycle_token"] == X and i["raw_profit"] == 500_000 and i["pools"] == [PA, pid]
     assert i["touches_hooked"] is True and i["venue_combo"] == "v2+v4-hooked"
+    assert i["meta_sources"] == ["watchlist", "initialize_event"]
     assert r["summary"]["hooked"]["incumbent_txs"] == 1
 
 

@@ -25,8 +25,9 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.chain_census import chainwide  # noqa: E402
-from tools.chain_census.attribution import ALL_STATUSES, CONFIRMED_STATUSES, load_txmeta  # noqa: E402
+from tools.chain_census import chainwide, reconcile  # noqa: E402
+from tools.chain_census.attribution import (ALL_STATUSES, CONFIRMED_STATUSES, load_decimals, load_prices,  # noqa: E402
+                                            load_txmeta)
 from tools.chain_census.episodes import (  # noqa: E402
     LIVE_PATH_WINDOW_MISSING, WINDOW_CAUSES, build_episodes, build_topic_index, coverage_gaps, iter_decisions,
     build_block_times, build_episodes_anypos, load_episodes, load_exclude_pools, parse_float)
@@ -884,7 +885,8 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
                  watchlist: Optional[Dict[str, Any]] = None, live_min_pool_usd_volume: float = 1000.0,
                  pool_verdicts: Optional[Dict[str, str]] = None, shards_dir: Optional[Path] = None,
                  exclude_pools: Optional[Dict[str, str]] = None, bucket_seconds: float = 3600.0,
-                 txmeta: Optional[Dict[str, Dict[str, Any]]] = None, eth_usd: Optional[float] = None) -> Dict[str, Any]:
+                 txmeta: Optional[Dict[str, Dict[str, Any]]] = None, eth_usd: Optional[float] = None,
+                 recon_cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     attr_flags = list(((attr or {}).get("summary") or {}).get("flags") or [])
     eps, cov, flags, shard_ranges, gaps = load_episodes(decisions, shards_dir, warn=warn)
     if "ATTRIBUTION_LOW_COVERAGE" in attr_flags:
@@ -985,6 +987,7 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         "incumbent_actual_vs_theoretical": avt,
         "cluster_actual_vs_theoretical": cluster_avt,
         "gap_waterfall": waterfall,
+        "reconciliation": reconcile.build_reconciliation(attr, **(recon_cfg or {})),
         "chainwide_realized": chainwide.build_chainwide(attr, txmeta, eth_usd, block_times, bucket_seconds, waterfall),
         "intra_block_only": intra_sec,
         "any_positive_in_block": {"label": "SECONDARY DIAGNOSTIC: 块内任一日志为正即算开启（高估可捕获机会与持续时间）",
@@ -1126,6 +1129,7 @@ def render_md(r: Dict[str, Any]) -> str:
         L.append(f"- factory {t['factory']}: 日志 {t['logs']}，不同池 {t['distinct_pools']}")
     L += [f"- skip_reason 计数 {c['skip_reason_counts']}", "", r["no_extrapolation"]]
     L += chainwide.render_md(r["chainwide_realized"])
+    L += reconcile.render_md(r["reconciliation"])
     return "\n".join(L) + "\n"
 
 
@@ -1140,6 +1144,11 @@ def parse_args(argv=None):
     p.add_argument("--exclude-pools", type=Path, default=None, help="known-bad pools JSON (list or {pools, reasons})")
     p.add_argument("--prior-gate-pools", type=Path, action="append", default=[], help="earlier gate_pools.jsonl.gz (repeatable)")
     p.add_argument("--eth-usd", type=float, default=None, help="ETH/USD for the incumbent gas cost in the gap waterfall")
+    p.add_argument("--decimals", type=Path, default=None, help="token decimals JSON (reconciliation dust floor)")
+    p.add_argument("--token-prices", type=Path, default=None, help="token prices JSON {token: usd} (reconciliation dust floor)")
+    p.add_argument("--old-rel-tol", type=float, default=0.01, help="reconciliation: OLD magnitude relative tolerance")
+    p.add_argument("--old-dust-usd", type=float, default=1.0, help="reconciliation: OLD dust floor in USD")
+    p.add_argument("--sink-min-repeats", type=int, default=3, help="reconciliation: sink evidence repeats")
     p.add_argument("--bucket-seconds", type=float, default=3600.0, help="time-series bucket (default hourly)")
     p.add_argument("--gate-pools", type=Path, default=None, help="gate_pools.jsonl.gz (default: next to --gate-result)")
     p.add_argument("--shards-dir", type=Path, default=None, help="window log shards (join to topic0, coverage check)")
@@ -1164,7 +1173,9 @@ def main(argv=None) -> int:
                        watchlist=load_watchlist_volumes(a.watchlist), live_min_pool_usd_volume=a.live_min_pool_usd_volume,
                        pool_verdicts=load_pool_verdicts(gp), shards_dir=a.shards_dir,
                        exclude_pools=load_exclude_pools(a.exclude_pools, a.prior_gate_pools), bucket_seconds=a.bucket_seconds,
-                       txmeta=(load_txmeta(a.txmeta) if a.txmeta else None), eth_usd=a.eth_usd)
+                       txmeta=(load_txmeta(a.txmeta) if a.txmeta else None), eth_usd=a.eth_usd,
+                       recon_cfg=dict(decimals=load_decimals(a.decimals), prices=load_prices(a.token_prices, a.eth_usd),
+                                      old_rel=a.old_rel_tol, old_dust_usd=a.old_dust_usd, min_repeats=a.sink_min_repeats))
     rep["inputs_sha256"] = {str(p): sha256_file(p) for p in
                             (a.decisions, a.gate_result, gp, a.attribution, a.txmeta, a.final_state, a.engine_metrics, a.pool_whitelist, a.registry, a.watchlist, a.exclude_pools, *a.prior_gate_pools) if p}
     a.out_json.parent.mkdir(parents=True, exist_ok=True)
