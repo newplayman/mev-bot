@@ -12,13 +12,19 @@ pub const ARB_SKIPPED_TOPIC0: &str =
 const COND_REJECT_CODES: [i64; 2] = [-32000, -32003];
 
 fn is_nonce_too_low(lower: &str) -> bool {
-    lower.contains("nonce too low") || lower.contains("nonce too high")
+    lower.contains("nonce too low")
+        || lower.contains("nonce too high")
+        || lower.contains("transaction nonce too high")
+        || lower.contains("nonce has reached maximum")
+        || lower.contains("nonce max")
 }
 
 fn is_already_known(lower: &str) -> bool {
     lower.contains("already known")
         || lower.contains("replacement transaction")
+        || lower.contains("replacement transaction underpriced")
         || lower.contains("known transaction")
+        || lower.contains("transaction already in pool")
 }
 
 fn is_insufficient_funds(lower: &str) -> bool {
@@ -552,5 +558,61 @@ mod tests {
         );
         assert_eq!(res_chain_mismatch, KeepAliveClassification::Garbage);
         assert!(!res_chain_mismatch.is_success());
+    }
+
+    #[test]
+    fn test_rule_nonce_too_low() {
+        let body = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"nonce too low"}}"#;
+        let c = classify_response(200, body, "0xabc");
+        assert!(matches!(c, ResponseClassification::NonceTooLow { .. }));
+        assert!(c.should_halt(), "nonce too low must halt");
+    }
+
+    #[test]
+    fn test_rule_nonce_too_high() {
+        let body = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"nonce too high"}}"#;
+        let c = classify_response(200, body, "0xabc");
+        assert!(matches!(c, ResponseClassification::NonceTooLow { .. }));
+        assert!(c.should_halt(), "nonce too high must halt");
+    }
+
+    #[test]
+    fn test_rule_nonce_has_reached_maximum() {
+        let body = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"nonce has reached maximum"}}"#;
+        let c = classify_response(200, body, "0xabc");
+        assert!(matches!(c, ResponseClassification::NonceTooLow { .. }));
+        assert!(c.should_halt(), "nonce max must halt");
+    }
+
+    #[test]
+    fn test_rule_already_known() {
+        let body = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"already known"}}"#;
+        let c = classify_response(200, body, "0xabc");
+        assert!(matches!(c, ResponseClassification::AlreadyKnown { .. }));
+        assert!(c.should_halt(), "already known must halt");
+    }
+
+    #[test]
+    fn test_rule_replacement_transaction_underpriced() {
+        let body = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"replacement transaction underpriced"}}"#;
+        let c = classify_response(200, body, "0xabc");
+        assert!(matches!(c, ResponseClassification::AlreadyKnown { .. }));
+        assert!(c.should_halt(), "replacement transaction underpriced must halt");
+    }
+
+    #[test]
+    fn test_rule_known_transaction() {
+        let body = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"known transaction"}}"#;
+        let c = classify_response(200, body, "0xabc");
+        assert!(matches!(c, ResponseClassification::AlreadyKnown { .. }));
+        assert!(c.should_halt(), "known transaction must halt");
+    }
+
+    #[test]
+    fn test_rule_transaction_already_in_pool() {
+        let body = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"transaction already in pool"}}"#;
+        let c = classify_response(200, body, "0xabc");
+        assert!(matches!(c, ResponseClassification::AlreadyKnown { .. }));
+        assert!(c.should_halt(), "transaction already in pool must halt");
     }
 }

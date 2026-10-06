@@ -12,6 +12,7 @@
 //! 9. Exits non-zero on any fail-closed halt condition.
 
 use rh_ctl::clock::{MockBlockClock, SystemClock};
+use rh_ctl::Clock;
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
 use rh_ctl::gate::{Gate, GateConfig};
@@ -930,6 +931,26 @@ fn main() {
         )
         .with_block_clock(block_clock.clone()),
     );
+
+    let mut _nonce_poller: Option<rh_submit::NoncePoller> = None;
+    if let Some(ref rpc_url) = read_rpc_url {
+        use rh_submit::reconcile::HttpReadRpcClient;
+        let rpc_client = Arc::new(HttpReadRpcClient::new(rpc_url));
+        let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+            derived_nonce,
+            0,
+            clock.monotonic_now_ns(),
+        ));
+        let poller = rh_submit::NoncePoller::start(
+            rpc_client,
+            signer_address.clone(),
+            clock.clone(),
+            snapshot.clone(),
+            Duration::from_millis(50),
+        );
+        gate.set_nonce_snapshot(snapshot);
+        _nonce_poller = Some(poller);
+    }
 
     gate.set_reconciled_open_orders(reconciled_orders);
     if let Some(reason) = halt_on_inconsistency {

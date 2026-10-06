@@ -143,6 +143,7 @@ pub struct GateConfig {
 pub struct Gate {
     clock: DynClock,
     block_clock: Option<crate::clock::DynBlockClock>,
+    nonce_snapshot: std::sync::RwLock<Option<Arc<crate::nonce::AtomicNonceSnapshot>>>,
     last_seen_head: AtomicU64,
     config: GateConfig,
     state_flock: StateFlock,
@@ -187,6 +188,7 @@ impl Gate {
         Self {
             clock,
             block_clock: None,
+            nonce_snapshot: std::sync::RwLock::new(None),
             last_seen_head: AtomicU64::new(0),
             config,
             state_flock,
@@ -215,6 +217,15 @@ impl Gate {
     pub fn with_block_clock(mut self, block_clock: crate::clock::DynBlockClock) -> Self {
         self.block_clock = Some(block_clock);
         self
+    }
+
+    pub fn with_nonce_snapshot(self, snapshot: Arc<crate::nonce::AtomicNonceSnapshot>) -> Self {
+        *self.nonce_snapshot.write().unwrap() = Some(snapshot);
+        self
+    }
+
+    pub fn set_nonce_snapshot(&self, snapshot: Arc<crate::nonce::AtomicNonceSnapshot>) {
+        *self.nonce_snapshot.write().unwrap() = Some(snapshot);
     }
 
     pub fn set_outbound_sender(&self, tx: Sender<OutboundMessage>) {
@@ -556,6 +567,26 @@ impl Gate {
                 expected_nonce, order.nonce
             ));
             return Err(self.record_refusal(order, RefusalReason::NonceMismatch));
+        }
+
+        // 10b. Pre-send nonce check against background poller snapshot (zero RPC on hot path)
+        let poller_opt = self.nonce_snapshot.read().unwrap().clone();
+        if let Some(ref poller) = poller_opt {
+            let snap = poller.read();
+            if !poller.is_alive() || now_ns.saturating_sub(snap.monotonic_ns) > 2_000_000_000 {
+                self.in_flight.store(false, Ordering::Release);
+                return Err(self.record_refusal(order, RefusalReason::NoncePollerStale));
+            }
+            if order.nonce < snap.pending_count {
+                self.in_flight.store(false, Ordering::Release);
+                self.halt("NONCE_MISMATCH_PRESEND");
+                return Err(self.record_refusal(order, RefusalReason::NonceMismatchPreSend));
+            }
+            if order.nonce > snap.pending_count {
+                self.in_flight.store(false, Ordering::Release);
+                self.halt("NONCE_AHEAD_OF_CHAIN");
+                return Err(self.record_refusal(order, RefusalReason::NonceAheadOfChain));
+            }
         }
 
         // 11. Check journal remaining capacity (§D3: fail-closed, hot path never grows file)

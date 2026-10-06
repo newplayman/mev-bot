@@ -9,11 +9,13 @@
 #[cfg(any(test, feature = "test-mock"))]
 pub mod mock_rpc;
 pub mod gas_model;
+pub mod nonce_poller;
 pub mod path_safety;
 pub mod reconcile;
 pub mod submitter;
 pub mod types;
 
+pub use nonce_poller::NoncePoller;
 pub use submitter::Submitter;
 pub use types::{SubmitError, SubmitInput, SubmitMode, SubmitOutcome, SubmitTiming};
 
