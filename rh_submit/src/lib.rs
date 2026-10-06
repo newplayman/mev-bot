@@ -16,6 +16,7 @@ pub mod submitter;
 pub mod types;
 
 pub use nonce_poller::NoncePoller;
+pub use reconcile::{verify_local_nonce, verify_local_nonce_ext, NONCE_CHECK_POLL_S, NONCE_CHECK_WINDOW_S};
 pub use submitter::Submitter;
 pub use types::{SubmitError, SubmitInput, SubmitMode, SubmitOutcome, SubmitTiming};
 

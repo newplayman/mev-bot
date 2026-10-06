@@ -1064,6 +1064,12 @@ fn main() {
     let gate_aux = gate.clone();
     let running_aux = running.clone();
 
+    let aux_rpc_client: Option<Arc<dyn rh_submit::reconcile::ReadRpcClient>> = read_rpc_url
+        .as_ref()
+        .map(|url| Arc::new(rh_submit::reconcile::HttpReadRpcClient::new(url)) as Arc<dyn rh_submit::reconcile::ReadRpcClient>);
+    let signer_address_aux = signer_address.clone();
+    let clock_aux = clock.clone();
+
     #[cfg(feature = "test-mock")]
     let mut aux_handle = if cli.test_drop_aux_worker {
         drop(aux_rx);
@@ -1094,6 +1100,24 @@ fn main() {
                                 "rh-ctl-harness aux worker report_outcome failed for {}: {:?}",
                                 job.order_id, e
                             );
+                        }
+
+                        // Post-receipt nonce verification equivalent to live_runner.py:3617 _verify_local_nonce
+                        if let Some(ref rpc) = aux_rpc_client {
+                            let cur_local_nonce = gate_aux.local_nonce();
+                            if let Err(e) = rh_submit::reconcile::verify_local_nonce(
+                                &signer_address_aux,
+                                cur_local_nonce,
+                                &job.order_id,
+                                rpc.as_ref(),
+                                clock_aux.as_ref(),
+                            ) {
+                                eprintln!(
+                                    "rh-ctl-harness post-receipt nonce mismatch halt for {}: {}",
+                                    job.order_id, e
+                                );
+                                gate_aux.halt(&e);
+                            }
                         }
 
                         // Wait for outcome_ack from Python bridge on aux thread
