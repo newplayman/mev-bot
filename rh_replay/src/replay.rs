@@ -695,8 +695,9 @@ impl CheckDecisionsStats {
     }
 }
 
-#[derive(serde::Deserialize, Debug)]
-struct DecisionSignalLine {
+#[doc(hidden)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq)]
+pub struct DecisionSignalLine {
     pool_cheap: String,
     pool_expensive: String,
     gate_outcome: String,
@@ -706,8 +707,9 @@ struct DecisionSignalLine {
     order: Option<serde_json::Value>,
 }
 
-#[derive(serde::Deserialize, Debug)]
-struct DecisionLine {
+#[doc(hidden)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq)]
+pub struct DecisionLine {
     block: u64,
     #[serde(rename = "logIndex")]
     log_index: u64,

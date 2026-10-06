@@ -121,7 +121,11 @@ fn arbitrary_precision_float_bits_match_std_parser_for_run3_corpus() {
     for (path, _, serde_bits, std_bits) in &mismatches {
         assert!(path.contains("corpus:") && path.ends_with("._recv_wall"),
             "new serde/std float divergence outside legacy corpus recv_wall: {path}, {serde_bits} vs {std_bits}");
-        assert_eq!(serde_bits.abs_diff(*std_bits), 1, "unexpected divergence magnitude at {path}");
+        assert_eq!(
+            serde_bits.abs_diff(*std_bits),
+            1,
+            "unexpected divergence magnitude at {path}"
+        );
     }
     eprintln!(
         "float bit comparison: {} run3 numeric samples, {} one-ULP corpus._recv_wall mismatches; all remaining values and edge cases matched",
@@ -209,6 +213,15 @@ fn applied_jobs_and_decision_line_round_trip_in_engine_build() {
         "signals": [],
         "applied_jobs": jobs,
     });
+    let parsed: rh_replay::replay::DecisionLine =
+        serde_json::from_value(line.clone()).expect("full DecisionLine deserialize");
+    let encoded = serde_json::to_string(&parsed).expect("full DecisionLine serialize");
+    let decoded: rh_replay::replay::DecisionLine =
+        serde_json::from_str(&encoded).expect("full DecisionLine re-deserialize");
+    assert_eq!(
+        decoded, parsed,
+        "full DecisionLine with applied_jobs must round-trip"
+    );
     std::fs::write(&decisions, format!("{line}\n")).unwrap();
     let config = Config {
         corpus: corpus_path,
