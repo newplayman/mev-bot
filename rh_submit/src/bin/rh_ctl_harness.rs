@@ -596,11 +596,17 @@ fn drain_and_exit(
         })
         .ok();
     drop(aux_tx);
+    // After a journal write failure the in-flight outcome can never be made durable, so waiting for it
+    // is pointless (the slot stays held by design): skip straight to the flush + exit.
+    let journal_dead = gate
+        .halt_reason()
+        .map(|r| r.starts_with("JOURNAL_WRITE_FAILED"))
+        .unwrap_or(false);
     let wait_start = Instant::now();
-    while gate.has_in_flight() && wait_start.elapsed() < Duration::from_secs(30) {
+    while !journal_dead && gate.has_in_flight() && wait_start.elapsed() < Duration::from_secs(30) {
         std::thread::sleep(Duration::from_millis(10));
     }
-    if gate.has_in_flight() {
+    if !journal_dead && gate.has_in_flight() {
         let _ = gate.poll_timeouts();
     }
     if let Some(h) = aux_handle.take() {
