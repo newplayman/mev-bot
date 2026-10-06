@@ -83,3 +83,8 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shard
 - `token_decimals`：节点机生成 `token_decimals.json`（含 `_meta`：块号、ok/failed、失败列表），给 attribution `--decimals`。
 - gate：引擎 bitmap 多出的位若对应 tick_sample 中 liquidity_net=="0" 的 tick（链上该位为 0，已烧空），视为一致并计 `zero_net_stale_ticks`；缺位、净值非 0 或不在样本内仍为 BITMAP_MISMATCH。
 - report：任一 venue 通过率 <0.99 → `VENUE_UNHEALTHY`（仅健康指标，不改变逐 episode 排除）；无 shards 时报告顶部有警告句。
+
+## r3g 增补（方法学）
+- **块末状态语义（头条口径）**：episode key 的块末状态由该块内、key 两池上**最后一条**触及日志（Swap/Sync）的信号决定：有正利润估值 → 块末仍开；usable 非正或无信号 → 当块关闭；仅不可用估值 → 状态不变（uncertain）。块内转正但块末已被抹平的机会**不建 episode**，单列为 `intra_block_only`（块内抹平：开/闭两端的 logIndex、tx_index、log/tx 间隔、same_tx 标记；不计入可捕获价值）。旧的"块内任一日志为正即开"仅作次要诊断 `any_positive_in_block`。
+- **机会簇（头条价值）**：共享池且 [open, close) 区间重叠的 episode 并查集合并，簇价值=簇内峰值**最大值**（同一错位池只计一次，不求和；未实现按流动性拆分）；报告并列"pair 级(去重前,非独立)"与"簇级(去重后)"；簇级漏斗给出"全部被挡"与"任一被挡"。块内抹平同样按 (池, 块) 去重（去重前 12 → 去重后 1 的实例见测试 0x8803 / block 81647823）。
+- hook 统计：hook_unmodeled / V4_HOOKS_NONZERO 信号数、涉及的不同 hooked 池/pair 数；attribution 额外输出触及 hooked V4 池的对手环路 tx 数与毛利 USD（池元数据 `hooks` 非零地址）。

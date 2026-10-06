@@ -1028,3 +1028,14 @@ def test_hook_signal_statistics():
     plain = sig(cheap=X, exp=C, net=1.0)
     _, cov = build_episodes([rec(10, C, [hk, hk2, hk3, plain])])
     assert cov["hook_signals"] == 3 and cov["hook_pools"] == 3 and cov["hook_pairs"] == 2
+
+
+def test_intra_block_dedup_is_per_block_and_headline_in_markdown(tmp_path):
+    mk = lambda b, a, c_, v: {"block": b, "pool_cheap": a, "pool_expensive": c_, "peak_net_usd": v, "log_gap": 1, "tx_gap": 1, "same_tx": False}
+    sec = R.intra_block_section([mk(10, "d", "p1", 5.0), mk(10, "d", "p2", 9.0), mk(11, "d", "p1", 4.0)])
+    assert sec["pre_dedup"]["count"] == 3 and sec["post_dedup"]["clusters"] == 2        # same pool, different block -> separate
+    assert sec["post_dedup"]["value_sum_usd"] == 13.0                                    # max(5,9) + 4
+    d, sh = f1_scenario(tmp_path)
+    rep = R.build_report(d, {"status": "OK"}, None, V2ALL, pool_verdicts={C: "VERIFIED", E_: "VERIFIED"}, shards_dir=sh)
+    md = R.render_md(rep)
+    assert rep["clusters"]["conclusion"] in md and "机会簇" in md and "pair 级" in md
