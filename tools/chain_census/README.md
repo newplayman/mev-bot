@@ -95,3 +95,9 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shard
 - 稳健性：`clusters.ex_top5`（去掉前 5 个簇后的数值）、`time_series`（`--bucket-seconds` 默认 3600，用 shards 的 blockTimestamp，否则 decisions 的 recv_ns；含中位/最差桶）、`incumbent_actual_vs_theoretical`（对手实际毛利 vs 我方理论峰值，CONFIRMED 为头条，含未校验的另列）、簇级归因（簇被吃比例、簇内最小 lag）。
 - 对手回执净流校验：txmeta 存 receipt 的 ERC20 Transfer（旧 txmeta 无该字段 → UNKNOWN）；attribution 的 `--dust-usd`（默认 1）：环路币对 {tx.from, tx.to, 末腿 recipient} 净流入 >0 且其他币未净买入超 dust（无价按任意 >0）才 CONFIRMED，否则 AMBIGUOUS / UNCONFIRMED；report 的对手毛利头条只计 CONFIRMED。
 - 其它：decisions 的 logIndex 在块内非单调 → `LOGINDEX_NOT_MONOTONIC`；所有自动结论句带 `[降级: <report_flags>]` 前缀；`episode_builder.dropped_unopened_uncertain` 计数；块内抹平记录未按 hook/tick 过滤（caveat）。
+
+## r3i 增补（回执校验）
+- `UNKNOWN_NATIVE`：环路币为原生 ETH（零地址，V4 原生币池）——ERC20 Transfer 日志永远看不到，历史 trace 不可得，不再计为 UNCONFIRMED，单独计数/金额。
+- `CONFIRMED_SINK`：actors（from/to/末腿 recipient）无净流入，但**非池地址**（排除 watchlist/registry 池地址、本笔腿的池、V4 PoolManager、Multicall3）的环路币净流入合计 ≥ 0.99×raw_profit，且这些地址没有净买入其他币超过 dust → 记 `profit_recipients`。注意规则按字面"≥0.99×raw_profit"无上界；净流入远大于 raw_profit 的情形也会通过（见 OPEN）。
+- 对手毛利头条 = CONFIRMED + CONFIRMED_SINK；各状态（含 UNKNOWN_NATIVE）分别列出笔数与金额；hooked 对手环路按状态拆分，头条只计确认状态。
+- attribution 把 txmeta（键 `hash`）join 回对手交易：`invoker_from/invoker_to` 用真实 tx.from/tx.to（不再是日志里的 sender/recipient，也不再是 "unknown"），输出 `summary.txmeta_join`。
