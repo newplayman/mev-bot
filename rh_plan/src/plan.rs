@@ -38,68 +38,6 @@ fn parse_u256(v: &Value) -> Option<U256> {
     }
 }
 
-/// Returns true if the string represents zero in standard or hex-float notation (e.g. "0", "0.0", "0x0p+0", "-0x0.0p+0").
-fn tax_spelling_is_zero(s: &str) -> bool {
-    let t = s.trim();
-    let t_nosign = t.strip_prefix('-').or_else(|| t.strip_prefix('+')).unwrap_or(t).trim();
-    if t_nosign.is_empty() {
-        return false;
-    }
-    if let Some(rest) = t_nosign.strip_prefix("0x").or_else(|| t_nosign.strip_prefix("0X")) {
-        let mant = rest.split(['p', 'P']).next().unwrap_or("");
-        !mant.is_empty() && mant.chars().all(|c| c == '0' || c == '.')
-    } else if let Ok(f) = t.parse::<f64>() {
-        f == 0.0
-    } else {
-        false
-    }
-}
-
-/// Parses a tax field value according to Python 8eef5af:
-/// - bool, null, or missing -> Err
-/// - NaN or infinite float -> Err
-/// - numeric f64 or parseable hex-float/decimal -> Ok(abs(f))
-fn parse_tax_numeric(v: &Value) -> Result<f64, ()> {
-    if v.is_boolean() || v.is_null() {
-        return Err(());
-    }
-    if let Some(f) = v.as_f64() {
-        if f.is_nan() || f.is_infinite() {
-            return Err(());
-        }
-        return Ok(f.abs());
-    }
-    if let Some(s) = v.as_str() {
-        let trimmed = s.trim();
-        if trimmed.eq_ignore_ascii_case("nan")
-            || trimmed.eq_ignore_ascii_case("inf")
-            || trimmed.eq_ignore_ascii_case("+inf")
-            || trimmed.eq_ignore_ascii_case("-inf")
-            || trimmed.eq_ignore_ascii_case("infinity")
-            || trimmed.eq_ignore_ascii_case("+infinity")
-            || trimmed.eq_ignore_ascii_case("-infinity")
-        {
-            return Err(());
-        }
-        if tax_spelling_is_zero(trimmed) {
-            return Ok(0.0);
-        }
-        let t_nosign = trimmed.strip_prefix('-').or_else(|| trimmed.strip_prefix('+')).unwrap_or(trimmed).trim();
-        if t_nosign.starts_with("0x") || t_nosign.starts_with("0X") {
-            // Non-zero hex float: non-zero deficit
-            return Ok(1.0);
-        }
-        if let Ok(f) = trimmed.parse::<f64>() {
-            if f.is_nan() || f.is_infinite() {
-                return Err(());
-            }
-            return Ok(f.abs());
-        }
-        return Err(());
-    }
-    Err(())
-}
-
 #[allow(clippy::too_many_arguments)]
 pub fn build_live_plan(
     order: &Value,
@@ -370,48 +308,12 @@ pub fn build_live_plan(
             .to_uppercase();
 
         match tax_status.as_str() {
-            "KNOWN" => {
-                let mut has_any_valid_field = false;
-                let mut has_nonzero = false;
-                let mut has_invalid = false;
-
-                for key in &[
-                    "tax_cost_usd",
-                    "tax_deficit_bps",
-                    "tax_deficit_bps_cheap",
-                    "tax_deficit_bps_expensive",
-                ] {
-                    if let Some(v) = order.get(key) {
-                        if v.is_null() {
-                            continue;
-                        }
-                        match parse_tax_numeric(v) {
-                            Ok(abs_val) => {
-                                has_any_valid_field = true;
-                                if abs_val > 0.0 {
-                                    has_nonzero = true;
-                                    break;
-                                }
-                            }
-                            Err(()) => {
-                                has_invalid = true;
-                            }
-                        }
-                    }
-                }
-                if has_nonzero {
-                    return Err(PlanRefusal {
-                        code: PlanRejectCode::PlanTaxNonzero,
-                        detail: "tokenBase transfer tax is non-zero".to_string(),
-                    });
-                }
-                if has_invalid || !has_any_valid_field {
-                    return Err(PlanRefusal {
-                        code: PlanRejectCode::PlanTaxUnknown,
-                        detail: "tokenBase transfer tax is unknown (invalid or missing fields)".to_string(),
-                    });
-                }
-            }
+            "KNOWN" => match crate::tax::classify_base_tax(Some(&tax_status), order) {
+                crate::tax::BaseTaxVerdict::Clear => {}
+                crate::tax::BaseTaxVerdict::Unknown => return Err(PlanRefusal { code: PlanRejectCode::PlanTaxUnknown, detail: "tokenBase transfer tax is unknown (missing or invalid leg deficit)".to_string() }),
+                crate::tax::BaseTaxVerdict::Stale => return Err(PlanRefusal { code: PlanRejectCode::PlanTaxStale, detail: "tokenBase transfer tax entry is stale".to_string() }),
+                crate::tax::BaseTaxVerdict::Nonzero => return Err(PlanRefusal { code: PlanRejectCode::PlanTaxNonzero, detail: "tokenBase transfer tax is non-zero".to_string() }),
+            },
             "STALE" => {
                 return Err(PlanRefusal {
                     code: PlanRejectCode::PlanTaxStale,

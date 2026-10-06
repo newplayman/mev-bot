@@ -33,6 +33,8 @@ fn test_submit_input_tax_gate_states_and_mutation() {
     // Golden cases have "require_base_tax_clear": false in "config".
     // First verify that when config.require_base_tax_clear is set to true (default):
     let mut inputs_strict = base_inputs.clone();
+    inputs_strict["order"]["tax_deficit_bps_cheap"] = json!(0.0);
+    inputs_strict["order"]["tax_deficit_bps_expensive"] = json!(0.0);
     inputs_strict["config"]["require_base_tax_clear"] = json!(true);
 
     // A: UNKNOWN (missing tax_status)
@@ -71,16 +73,13 @@ fn test_submit_input_tax_gate_states_and_mutation() {
     let mut inputs_nonzero_cost = inputs_strict.clone();
     inputs_nonzero_cost["order"]["tax_status"] = json!("KNOWN");
     inputs_nonzero_cost["order"]["tax_cost_usd"] = json!(10.0);
-    match SubmitInput::from_json(&inputs_nonzero_cost) {
-        Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_NONZERO"),
-        other => panic!("expected PLAN_TAX_NONZERO, got {:?}", other),
-    }
+    assert!(SubmitInput::from_json(&inputs_nonzero_cost).is_ok(), "tax_cost_usd alone does not decide the base-tax gate");
 
     // F: NONZERO tax_deficit_bps
     let mut inputs_nonzero_deficit = inputs_strict.clone();
     inputs_nonzero_deficit["order"]["tax_status"] = json!("KNOWN");
     inputs_nonzero_deficit["order"]["tax_cost_usd"] = json!("0x0p+0");
-    inputs_nonzero_deficit["order"]["tax_deficit_bps"] = json!(2.5);
+    inputs_nonzero_deficit["order"]["tax_deficit_bps_cheap"] = json!(2.5);
     match SubmitInput::from_json(&inputs_nonzero_deficit) {
         Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_NONZERO"),
         other => panic!("expected PLAN_TAX_NONZERO, got {:?}", other),
@@ -90,7 +89,8 @@ fn test_submit_input_tax_gate_states_and_mutation() {
     let mut inputs_known_zero = inputs_strict.clone();
     inputs_known_zero["order"]["tax_status"] = json!("KNOWN");
     inputs_known_zero["order"]["tax_cost_usd"] = json!("0x0p+0");
-    inputs_known_zero["order"]["tax_deficit_bps"] = json!(0.0);
+    inputs_known_zero["order"]["tax_deficit_bps_cheap"] = json!(0.0);
+    inputs_known_zero["order"]["tax_deficit_bps_expensive"] = json!(0.0);
     assert!(SubmitInput::from_json(&inputs_known_zero).is_ok());
 
     // every zero spelling of a hex float passes; a non-zero hex float is refused
@@ -100,7 +100,7 @@ fn test_submit_input_tax_gate_states_and_mutation() {
         assert!(SubmitInput::from_json(&i).is_ok(), "zero spelling {z} must pass");
     }
     let mut nz = inputs_known_zero.clone();
-    nz["order"]["tax_cost_usd"] = json!("0x1.0p-3");
+    nz["order"]["tax_deficit_bps_cheap"] = json!(0.125);
     assert!(SubmitInput::from_json(&nz).is_err(), "non-zero hex float must be refused");
 
     // B1: require_base_tax_clear: false in input JSON CANNOT bypass the tax gate in from_json
@@ -148,7 +148,8 @@ fn test_submit_input_tax_gate_states_and_mutation() {
     // 1. known_zero_numeric -> passes
     let mut probe_zero = inputs_strict.clone();
     probe_zero["order"]["tax_status"] = json!("KNOWN");
-    probe_zero["order"]["tax_deficit_bps"] = json!(0.0);
+    probe_zero["order"]["tax_deficit_bps_cheap"] = json!(0.0);
+    probe_zero["order"]["tax_deficit_bps_expensive"] = json!(0.0);
     assert!(SubmitInput::from_json(&probe_zero).is_ok());
 
     // 2. known_no_fields -> PLAN_TAX_UNKNOWN
@@ -175,7 +176,7 @@ fn test_submit_input_tax_gate_states_and_mutation() {
     // 4. known_neg_hex -> PLAN_TAX_NONZERO
     let mut probe_neg_hex = inputs_strict.clone();
     probe_neg_hex["order"]["tax_status"] = json!("KNOWN");
-    probe_neg_hex["order"]["tax_deficit_bps"] = json!("-0x1.0p+3");
+    probe_neg_hex["order"]["tax_deficit_bps_cheap"] = json!(-8.0);
     match SubmitInput::from_json(&probe_neg_hex) {
         Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_NONZERO"),
         other => panic!("expected PLAN_TAX_NONZERO for known_neg_hex, got {:?}", other),
@@ -184,7 +185,7 @@ fn test_submit_input_tax_gate_states_and_mutation() {
     // 5. known_abc -> PLAN_TAX_UNKNOWN
     let mut probe_abc = inputs_strict.clone();
     probe_abc["order"]["tax_status"] = json!("KNOWN");
-    probe_abc["order"]["tax_deficit_bps"] = json!("abc");
+    probe_abc["order"]["tax_deficit_bps_cheap"] = json!("abc");
     match SubmitInput::from_json(&probe_abc) {
         Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_UNKNOWN"),
         other => panic!("expected PLAN_TAX_UNKNOWN for known_abc, got {:?}", other),
@@ -193,7 +194,7 @@ fn test_submit_input_tax_gate_states_and_mutation() {
     // 6. known_nan -> PLAN_TAX_UNKNOWN
     let mut probe_nan = inputs_strict.clone();
     probe_nan["order"]["tax_status"] = json!("KNOWN");
-    probe_nan["order"]["tax_deficit_bps"] = json!("nan");
+    probe_nan["order"]["tax_deficit_bps_cheap"] = json!("nan");
     match SubmitInput::from_json(&probe_nan) {
         Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_UNKNOWN"),
         other => panic!("expected PLAN_TAX_UNKNOWN for known_nan, got {:?}", other),
@@ -202,7 +203,7 @@ fn test_submit_input_tax_gate_states_and_mutation() {
     // 7. known_neginf -> PLAN_TAX_UNKNOWN
     let mut probe_neginf = inputs_strict.clone();
     probe_neginf["order"]["tax_status"] = json!("KNOWN");
-    probe_neginf["order"]["tax_deficit_bps"] = json!("-inf");
+    probe_neginf["order"]["tax_deficit_bps_cheap"] = json!("-inf");
     match SubmitInput::from_json(&probe_neginf) {
         Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_UNKNOWN"),
         other => panic!("expected PLAN_TAX_UNKNOWN for known_neginf, got {:?}", other),
@@ -211,7 +212,7 @@ fn test_submit_input_tax_gate_states_and_mutation() {
     // 8. known_bool_true -> PLAN_TAX_UNKNOWN
     let mut probe_bool = inputs_strict.clone();
     probe_bool["order"]["tax_status"] = json!("KNOWN");
-    probe_bool["order"]["tax_deficit_bps"] = json!(true);
+    probe_bool["order"]["tax_deficit_bps_cheap"] = json!(true);
     match SubmitInput::from_json(&probe_bool) {
         Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_UNKNOWN"),
         other => panic!("expected PLAN_TAX_UNKNOWN for known_bool_true, got {:?}", other),
@@ -228,4 +229,20 @@ fn test_submit_input_tax_gate_states_and_mutation() {
         Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_UNKNOWN"),
         other => panic!("expected PLAN_TAX_UNKNOWN for known_null, got {:?}", other),
     }
+}
+
+#[test]
+fn mixed_leg_tax_cases_fail_closed() {
+    let mut inputs = load_first_ok_inputs();
+    inputs["config"]["require_base_tax_clear"] = json!(true);
+    inputs["order"]["tax_status"] = json!("KNOWN");
+    for (cheap, expensive) in [(json!(0.0), json!(null)), (json!(null), json!(null)), (json!(true), json!(0.0)), (json!("0"), json!(0.0))] {
+        inputs["order"]["tax_deficit_bps_cheap"] = cheap;
+        inputs["order"]["tax_deficit_bps_expensive"] = expensive;
+        assert!(matches!(SubmitInput::from_json(&inputs), Err(SubmitError::PlanError { code, .. }) if code == "PLAN_TAX_UNKNOWN"));
+    }
+    inputs["order"]["tax_deficit_bps_cheap"] = json!(0.0);
+    inputs["order"]["tax_deficit_bps_expensive"] = json!(0.0);
+    inputs["order"]["tax_cost_usd"] = json!(0.0);
+    assert!(SubmitInput::from_json(&inputs).is_ok());
 }

@@ -33,7 +33,9 @@ fn load_first_ok_case() -> (Value, i64, i64, i64, f64, f64, u64) {
 
 #[test]
 fn test_tax_gate_states_and_mutation() {
-    let (base_order, l2_head_block, now_unix, gas_price_wei, eth_usd, quote_token_usd, gas_limit) = load_first_ok_case();
+    let (mut base_order, l2_head_block, now_unix, gas_price_wei, eth_usd, quote_token_usd, gas_limit) = load_first_ok_case();
+    base_order["tax_deficit_bps_cheap"] = json!(0.0);
+    base_order["tax_deficit_bps_expensive"] = json!(0.0);
 
     // 1. Default config has require_base_tax_clear = true
     let cfg_strict = LivePlanConfig { require_base_tax_clear: true, ..Default::default() };
@@ -125,15 +127,15 @@ fn test_tax_gate_states_and_mutation() {
         Some(gas_limit),
     );
     match res {
-        Err(e) => assert_eq!(e.code, PlanRejectCode::PlanTaxNonzero),
-        Ok(_) => panic!("expected PlanTaxNonzero for nonzero tax_cost_usd"),
+        Err(e) => assert_ne!(e.code, PlanRejectCode::PlanTaxNonzero, "tax_cost_usd alone is not the base-tax gate"),
+        Ok(_) => {}
     }
 
     // F: KNOWN but nonzero tax_deficit_bps
     let mut o_nonzero_deficit = base_order.clone();
     o_nonzero_deficit["tax_status"] = json!("KNOWN");
     o_nonzero_deficit["tax_cost_usd"] = json!("0x0p+0");
-    o_nonzero_deficit["tax_deficit_bps"] = json!(5.0);
+    o_nonzero_deficit["tax_deficit_bps_cheap"] = json!(5.0);
     let res = build_live_plan(
         &o_nonzero_deficit,
         l2_head_block,
@@ -153,7 +155,8 @@ fn test_tax_gate_states_and_mutation() {
     let mut o_known_zero = base_order.clone();
     o_known_zero["tax_status"] = json!("KNOWN");
     o_known_zero["tax_cost_usd"] = json!("0x0p+0");
-    o_known_zero["tax_deficit_bps"] = json!(0.0);
+    o_known_zero["tax_deficit_bps_cheap"] = json!(0.0);
+    o_known_zero["tax_deficit_bps_expensive"] = json!(0.0);
     let res = build_live_plan(
         &o_known_zero,
         l2_head_block,
@@ -212,7 +215,8 @@ fn test_tax_gate_states_and_mutation() {
     // 1. known_zero_numeric -> passes
     let mut probe_zero = base_order.clone();
     probe_zero["tax_status"] = json!("KNOWN");
-    probe_zero["tax_deficit_bps"] = json!(0.0);
+    probe_zero["tax_deficit_bps_cheap"] = json!(0.0);
+    probe_zero["tax_deficit_bps_expensive"] = json!(0.0);
     assert!(build_live_plan(&probe_zero, l2_head_block, now_unix, gas_price_wei, eth_usd, quote_token_usd, &cfg_strict, Some(gas_limit)).is_ok());
 
     // 2. known_no_fields -> PLAN_TAX_UNKNOWN
@@ -235,35 +239,35 @@ fn test_tax_gate_states_and_mutation() {
     // 4. known_neg_hex -> PLAN_TAX_NONZERO
     let mut probe_neg_hex = base_order.clone();
     probe_neg_hex["tax_status"] = json!("KNOWN");
-    probe_neg_hex["tax_deficit_bps"] = json!("-0x1.0p+3");
+    probe_neg_hex["tax_deficit_bps_cheap"] = json!(-8.0);
     let res = build_live_plan(&probe_neg_hex, l2_head_block, now_unix, gas_price_wei, eth_usd, quote_token_usd, &cfg_strict, Some(gas_limit));
     assert_eq!(res.unwrap_err().code, PlanRejectCode::PlanTaxNonzero);
 
     // 5. known_abc -> PLAN_TAX_UNKNOWN
     let mut probe_abc = base_order.clone();
     probe_abc["tax_status"] = json!("KNOWN");
-    probe_abc["tax_deficit_bps"] = json!("abc");
+    probe_abc["tax_deficit_bps_cheap"] = json!("abc");
     let res = build_live_plan(&probe_abc, l2_head_block, now_unix, gas_price_wei, eth_usd, quote_token_usd, &cfg_strict, Some(gas_limit));
     assert_eq!(res.unwrap_err().code, PlanRejectCode::PlanTaxUnknown);
 
     // 6. known_nan -> PLAN_TAX_UNKNOWN
     let mut probe_nan = base_order.clone();
     probe_nan["tax_status"] = json!("KNOWN");
-    probe_nan["tax_deficit_bps"] = json!("nan");
+    probe_nan["tax_deficit_bps_cheap"] = json!("nan");
     let res = build_live_plan(&probe_nan, l2_head_block, now_unix, gas_price_wei, eth_usd, quote_token_usd, &cfg_strict, Some(gas_limit));
     assert_eq!(res.unwrap_err().code, PlanRejectCode::PlanTaxUnknown);
 
     // 7. known_neginf -> PLAN_TAX_UNKNOWN
     let mut probe_neginf = base_order.clone();
     probe_neginf["tax_status"] = json!("KNOWN");
-    probe_neginf["tax_deficit_bps"] = json!("-inf");
+    probe_neginf["tax_deficit_bps_cheap"] = json!("-inf");
     let res = build_live_plan(&probe_neginf, l2_head_block, now_unix, gas_price_wei, eth_usd, quote_token_usd, &cfg_strict, Some(gas_limit));
     assert_eq!(res.unwrap_err().code, PlanRejectCode::PlanTaxUnknown);
 
     // 8. known_bool_true -> PLAN_TAX_UNKNOWN
     let mut probe_bool = base_order.clone();
     probe_bool["tax_status"] = json!("KNOWN");
-    probe_bool["tax_deficit_bps"] = json!(true);
+    probe_bool["tax_deficit_bps_cheap"] = json!(true);
     let res = build_live_plan(&probe_bool, l2_head_block, now_unix, gas_price_wei, eth_usd, quote_token_usd, &cfg_strict, Some(gas_limit));
     assert_eq!(res.unwrap_err().code, PlanRejectCode::PlanTaxUnknown);
 

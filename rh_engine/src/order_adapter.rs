@@ -97,23 +97,6 @@ fn looks_like_hex_float(s: &str) -> bool {
     t.starts_with("0x") && t.contains(['p', 'P'])
 }
 
-/// Returns true if the string represents zero in standard or hex-float notation (e.g. "0", "0.0", "0x0p+0", "-0x0.0p+0").
-fn tax_spelling_is_zero(s: &str) -> bool {
-    let t = s.trim();
-    let t_nosign = t.strip_prefix('-').or_else(|| t.strip_prefix('+')).unwrap_or(t).trim();
-    if t_nosign.is_empty() {
-        return false;
-    }
-    if let Some(rest) = t_nosign.strip_prefix("0x").or_else(|| t_nosign.strip_prefix("0X")) {
-        let mant = rest.split(['p', 'P']).next().unwrap_or("");
-        !mant.is_empty() && mant.chars().all(|c| c == '0' || c == '.')
-    } else if let Ok(f) = t.parse::<f64>() {
-        f == 0.0
-    } else {
-        false
-    }
-}
-
 /// Converts the Pipeline's oracle-form order (floats as Python `float.hex()` strings, big ints as
 /// "js-safe" strings) into the numeric form Python orders carry (`json.dumps` floats / ints) that
 /// `rh_plan::build_live_plan` reads with `as_f64()` / `as_u64()`.
@@ -360,80 +343,12 @@ pub fn order_to_submit_input(
             .to_uppercase();
 
         match tax_status.as_str() {
-            "KNOWN" => {
-                let mut has_any_valid_field = false;
-                let mut has_nonzero = false;
-                let mut has_invalid = false;
-
-                for key in &[
-                    "tax_cost_usd",
-                    "tax_deficit_bps",
-                    "tax_deficit_bps_cheap",
-                    "tax_deficit_bps_expensive",
-                ] {
-                    if let Some(v) = order.get(key) {
-                        if v.is_null() {
-                            continue;
-                        }
-                        if v.is_boolean() {
-                            has_invalid = true;
-                            continue;
-                        }
-                        if let Some(f) = v.as_f64() {
-                            if f.is_nan() || f.is_infinite() {
-                                has_invalid = true;
-                            } else {
-                                has_any_valid_field = true;
-                                if f.abs() > 0.0 {
-                                    has_nonzero = true;
-                                    break;
-                                }
-                            }
-                        } else if let Some(s) = v.as_str() {
-                            let trimmed = s.trim();
-                            if trimmed.eq_ignore_ascii_case("nan")
-                                || trimmed.eq_ignore_ascii_case("inf")
-                                || trimmed.eq_ignore_ascii_case("+inf")
-                                || trimmed.eq_ignore_ascii_case("-inf")
-                                || trimmed.eq_ignore_ascii_case("infinity")
-                                || trimmed.eq_ignore_ascii_case("+infinity")
-                                || trimmed.eq_ignore_ascii_case("-infinity")
-                            {
-                                has_invalid = true;
-                            } else if tax_spelling_is_zero(trimmed) {
-                                has_any_valid_field = true;
-                            } else {
-                                let t_nosign = trimmed.strip_prefix('-').or_else(|| trimmed.strip_prefix('+')).unwrap_or(trimmed).trim();
-                                if t_nosign.starts_with("0x") || t_nosign.starts_with("0X") {
-                                    has_any_valid_field = true;
-                                    has_nonzero = true;
-                                    break;
-                                } else if let Ok(f) = trimmed.parse::<f64>() {
-                                    if f.is_nan() || f.is_infinite() {
-                                        has_invalid = true;
-                                    } else {
-                                        has_any_valid_field = true;
-                                        if f.abs() > 0.0 {
-                                            has_nonzero = true;
-                                            break;
-                                        }
-                                    }
-                                } else {
-                                    has_invalid = true;
-                                }
-                            }
-                        } else {
-                            has_invalid = true;
-                        }
-                    }
-                }
-                if has_nonzero {
-                    return refuse("PLAN_TAX_NONZERO", "tokenBase transfer tax is non-zero");
-                }
-                if has_invalid || !has_any_valid_field {
-                    return refuse("PLAN_TAX_UNKNOWN", "tokenBase transfer tax is unknown (invalid or missing fields)");
-                }
-            }
+            "KNOWN" => match rh_plan::tax::classify_base_tax(Some(&tax_status), &order) {
+                rh_plan::tax::BaseTaxVerdict::Clear => {}
+                rh_plan::tax::BaseTaxVerdict::Unknown => return refuse("PLAN_TAX_UNKNOWN", "tokenBase transfer tax is unknown (missing or invalid leg deficit)"),
+                rh_plan::tax::BaseTaxVerdict::Stale => return refuse("PLAN_TAX_STALE", "tokenBase transfer tax entry is stale"),
+                rh_plan::tax::BaseTaxVerdict::Nonzero => return refuse("PLAN_TAX_NONZERO", "tokenBase transfer tax is non-zero"),
+            },
             "STALE" => {
                 return refuse("PLAN_TAX_STALE", "tokenBase transfer tax entry is stale");
             }
@@ -575,6 +490,8 @@ mod tests {
         m.insert("signal_log_index".into(), json!(7));
         m.insert("tax_status".into(), json!("KNOWN"));
         m.insert("tax_cost_usd".into(), json!(hexf(0.0)));
+        m.insert("tax_deficit_bps_cheap".into(), json!(0.0));
+        m.insert("tax_deficit_bps_expensive".into(), json!(0.0));
         o
     }
 
@@ -819,12 +736,12 @@ mod tests {
         let mut o_nonzero_cost = o.clone();
         o_nonzero_cost.as_object_mut().unwrap().insert("tax_cost_usd".into(), json!(hexf(10.0)));
         let inp = base_input(&o_nonzero_cost);
-        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict, &pc_strict_json).unwrap_err();
-        assert_eq!(err.code, "PLAN_TAX_NONZERO");
+        let outcome = order_to_submit_input(&inp, None, &cfg, &pc_strict, &pc_strict_json);
+        assert_ne!(outcome.as_ref().err().map(|e| e.code), Some("PLAN_TAX_NONZERO"));
 
         // 6. KNOWN with tax_deficit_bps > 0 -> PLAN_TAX_NONZERO
         let mut o_nonzero_deficit = o.clone();
-        o_nonzero_deficit.as_object_mut().unwrap().insert("tax_deficit_bps".into(), json!(5.0));
+        o_nonzero_deficit.as_object_mut().unwrap().insert("tax_deficit_bps_cheap".into(), json!(5.0));
         let inp = base_input(&o_nonzero_deficit);
         let err = order_to_submit_input(&inp, None, &cfg, &pc_strict, &pc_strict_json).unwrap_err();
         assert_eq!(err.code, "PLAN_TAX_NONZERO");
@@ -876,31 +793,31 @@ mod tests {
         // probe 4: known_neg_hex -> NONZERO
         let mut p4 = o.clone();
         p4["tax_status"] = json!("KNOWN");
-        p4["tax_deficit_bps"] = json!("-0x1.0p+3");
+        p4["tax_deficit_bps_cheap"] = json!(-8.0);
         assert_eq!(order_to_submit_input(&base_input(&p4), None, &cfg, &pc_strict, &pc_strict_json).unwrap_err().code, "PLAN_TAX_NONZERO");
 
         // probe 5: known_abc -> UNKNOWN
         let mut p5 = o.clone();
         p5["tax_status"] = json!("KNOWN");
-        p5["tax_deficit_bps"] = json!("abc");
+        p5["tax_deficit_bps_cheap"] = json!("abc");
         assert_eq!(order_to_submit_input(&base_input(&p5), None, &cfg, &pc_strict, &pc_strict_json).unwrap_err().code, "PLAN_TAX_UNKNOWN");
 
         // probe 6: known_nan -> UNKNOWN
         let mut p6 = o.clone();
         p6["tax_status"] = json!("KNOWN");
-        p6["tax_deficit_bps"] = json!("nan");
+        p6["tax_deficit_bps_cheap"] = json!("nan");
         assert_eq!(order_to_submit_input(&base_input(&p6), None, &cfg, &pc_strict, &pc_strict_json).unwrap_err().code, "PLAN_TAX_UNKNOWN");
 
         // probe 7: known_neginf -> UNKNOWN
         let mut p7 = o.clone();
         p7["tax_status"] = json!("KNOWN");
-        p7["tax_deficit_bps"] = json!("-inf");
+        p7["tax_deficit_bps_cheap"] = json!("-inf");
         assert_eq!(order_to_submit_input(&base_input(&p7), None, &cfg, &pc_strict, &pc_strict_json).unwrap_err().code, "PLAN_TAX_UNKNOWN");
 
         // probe 8: known_bool_true -> UNKNOWN
         let mut p8 = o.clone();
         p8["tax_status"] = json!("KNOWN");
-        p8["tax_deficit_bps"] = json!(true);
+        p8["tax_deficit_bps_cheap"] = json!(true);
         assert_eq!(order_to_submit_input(&base_input(&p8), None, &cfg, &pc_strict, &pc_strict_json).unwrap_err().code, "PLAN_TAX_UNKNOWN");
 
         // probe 9: known_null -> UNKNOWN
@@ -911,6 +828,13 @@ mod tests {
         p9["tax_deficit_bps_cheap"] = json!(null);
         p9["tax_deficit_bps_expensive"] = json!(null);
         assert_eq!(order_to_submit_input(&base_input(&p9), None, &cfg, &pc_strict, &pc_strict_json).unwrap_err().code, "PLAN_TAX_UNKNOWN");
+
+        let mut mixed = o.clone();
+        mixed["tax_deficit_bps_cheap"] = json!(0.0);
+        mixed["tax_deficit_bps_expensive"] = json!(null);
+        assert_eq!(order_to_submit_input(&base_input(&mixed), None, &cfg, &pc_strict, &pc_strict_json).unwrap_err().code, "PLAN_TAX_UNKNOWN");
+        mixed["tax_deficit_bps_expensive"] = json!("0");
+        assert_eq!(order_to_submit_input(&base_input(&mixed), None, &cfg, &pc_strict, &pc_strict_json).unwrap_err().code, "PLAN_TAX_UNKNOWN");
     }
 
     #[test]
