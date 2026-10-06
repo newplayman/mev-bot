@@ -1,5 +1,5 @@
 use rh_signer::abi::{encode_execute_arb, encode_execute_arb_guarded};
-use rh_signer::key::{check_key_file_perms, load_key_file};
+use rh_signer::key::check_key_file_perms;
 use rh_signer::signer::ExecutorSigner;
 use rh_signer::types::{ArbPlan, PoolGuard};
 use sha2::{Digest, Sha256};
@@ -8,6 +8,19 @@ use std::fs::File;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+
+/// Address derived from the deterministic TEST ONLY key. Every key load in tests goes through
+/// the expected-address check; the raw (unchecked) loader is crate-private.
+#[allow(dead_code)]
+const TEST_SIGNER_ADDRESS: &str = "0xeBbd172E9608706716E174b32C7DEeCa5aa6cD2C";
+
+#[allow(dead_code)]
+fn load_test_key(
+    path: impl AsRef<std::path::Path>,
+) -> Result<rh_signer::key::RedactedKey, rh_signer::error::KeyFileError> {
+    rh_signer::key::load_key_file_with_expected_address(path, TEST_SIGNER_ADDRESS)
+}
+
 
 const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
 const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
@@ -39,7 +52,7 @@ fn create_test_signer() -> ExecutorSigner {
     }
     std::fs::set_permissions(&key_file, std::fs::Permissions::from_mode(0o600)).unwrap();
 
-    let key = load_key_file(&key_file).expect("valid test key");
+    let key = load_test_key(&key_file).expect("valid test key");
 
     let allowed_tokens = vec![
         "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(), // WETH
@@ -74,6 +87,7 @@ fn create_test_signer() -> ExecutorSigner {
 
     ExecutorSigner::new(
         key,
+        TEST_SIGNER_ADDRESS,
         EXECUTOR_ADDRESS,
         &allowed_tokens,
         &allowed_pools,
@@ -326,7 +340,7 @@ fn test_key_file_permissions() {
     let perms = check_key_file_perms(&key_file_path);
     assert!(perms.is_empty(), "0600 file in 0700 dir should have no problems: {:?}", perms);
 
-    let loaded = load_key_file(&key_file_path).expect("load 0600 key file");
+    let loaded = load_test_key(&key_file_path).expect("load 0600 key file");
     let addr = format!("0x{}", hex::encode(loaded.ethereum_address()));
     assert_eq!(
         addr.to_lowercase(),
@@ -349,7 +363,7 @@ fn test_key_file_permissions() {
         "should flag 0644 mode: {:?}",
         perms_0644
     );
-    let err_0644 = load_key_file(&key_0644_path).unwrap_err();
+    let err_0644 = load_test_key(&key_0644_path).unwrap_err();
     assert!(err_0644.0.contains("0644"));
 
     // 3. Symlink -> Refuse
@@ -358,7 +372,7 @@ fn test_key_file_permissions() {
 
     let perms_symlink = check_key_file_perms(&symlink_path);
     assert_eq!(perms_symlink, vec!["key file is a symlink"]);
-    let err_symlink = load_key_file(&symlink_path).unwrap_err();
+    let err_symlink = load_test_key(&symlink_path).unwrap_err();
     assert!(err_symlink.0.contains("symlink"));
 
     // 4. Parent dir mode 0755 -> Refuse
@@ -380,7 +394,7 @@ fn test_key_file_permissions() {
         "should flag 0755 parent dir: {:?}",
         perms_bad_parent
     );
-    let err_bad_parent = load_key_file(&key_in_bad_dir).unwrap_err();
+    let err_bad_parent = load_test_key(&key_in_bad_dir).unwrap_err();
     assert!(err_bad_parent.0.contains("0755"));
 }
 
@@ -444,7 +458,7 @@ fn test_source_scan_no_generic_sign_api_and_no_key_logging() {
     let key_file = dir.join("test_key.txt");
     std::fs::write(&key_file, format!("0x{}\n", key_hex)).unwrap();
     std::fs::set_permissions(&key_file, std::fs::Permissions::from_mode(0o600)).unwrap();
-    let key = load_key_file(&key_file).unwrap();
+    let key = load_test_key(&key_file).unwrap();
     assert_eq!(format!("{:?}", key), "<redacted>");
     assert_eq!(format!("{}", key), "<redacted>");
 }

@@ -1,6 +1,5 @@
 use rh_signer::key::{
-    check_key_file_perms, check_key_file_perms_with_uid, load_key_file,
-    load_key_file_with_expected_address,
+    check_key_file_perms, check_key_file_perms_with_uid, load_key_file_with_expected_address,
 };
 use sha2::{Digest, Sha256};
 use std::fs::File;
@@ -8,6 +7,19 @@ use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use zeroize::{Zeroize, Zeroizing};
+
+/// Address derived from the deterministic TEST ONLY key. Every key load in tests goes through
+/// the expected-address check; the raw (unchecked) loader is crate-private.
+#[allow(dead_code)]
+const TEST_SIGNER_ADDRESS: &str = "0xeBbd172E9608706716E174b32C7DEeCa5aa6cD2C";
+
+#[allow(dead_code)]
+fn load_test_key(
+    path: impl AsRef<std::path::Path>,
+) -> Result<rh_signer::key::RedactedKey, rh_signer::error::KeyFileError> {
+    rh_signer::key::load_key_file_with_expected_address(path, TEST_SIGNER_ADDRESS)
+}
+
 
 const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
 const EXPECTED_ADDRESS_CHECKSUM: &str = "0xeBbd172E9608706716E174b32C7DEeCa5aa6cD2C";
@@ -55,7 +67,7 @@ fn test_permission_matrix() {
         "0600 file owned by current user must have 0 problems: {:?}",
         probs_0600
     );
-    assert!(load_key_file(&p_0600).is_ok());
+    assert!(load_test_key(&p_0600).is_ok());
 
     // 2. 0640 owned by current user -> REFUSED (group readable)
     let p_0640 = dir.join("key_0640.txt");
@@ -67,7 +79,7 @@ fn test_permission_matrix() {
         "0640 must be flagged: {:?}",
         probs_0640
     );
-    let err_0640 = load_key_file(&p_0640).unwrap_err();
+    let err_0640 = load_test_key(&p_0640).unwrap_err();
     assert!(err_0640.0.contains("0640"));
 
     // 3. 0644 owned by current user -> REFUSED (group + other readable)
@@ -80,7 +92,7 @@ fn test_permission_matrix() {
         "0644 must be flagged: {:?}",
         probs_0644
     );
-    let err_0644 = load_key_file(&p_0644).unwrap_err();
+    let err_0644 = load_test_key(&p_0644).unwrap_err();
     assert!(err_0644.0.contains("0644"));
 
     // 4. 0400 owned by another user -> REFUSED (both mode 0400 and non-owner)
@@ -112,7 +124,7 @@ fn test_permission_matrix() {
     std::os::unix::fs::symlink(&p_0600, &p_symlink).unwrap();
     let probs_symlink = check_key_file_perms(&p_symlink);
     assert_eq!(probs_symlink, vec!["key file is a symlink"]);
-    let err_symlink = load_key_file(&p_symlink).unwrap_err();
+    let err_symlink = load_test_key(&p_symlink).unwrap_err();
     assert!(err_symlink.0.contains("symlink"));
 
     // 7. Parent directory mode 0755 -> REFUSED
@@ -128,11 +140,11 @@ fn test_permission_matrix() {
         "0755 parent dir must be flagged: {:?}",
         probs_bad_parent
     );
-    let err_bad_parent = load_key_file(&p_in_bad_parent).unwrap_err();
+    let err_bad_parent = load_test_key(&p_in_bad_parent).unwrap_err();
     assert!(err_bad_parent.0.contains("0755"));
 
     // 8. Empty path -> REFUSED
-    let err_empty = load_key_file(Path::new("")).unwrap_err();
+    let err_empty = load_test_key(Path::new("")).unwrap_err();
     assert!(err_empty.0.contains("empty") || err_empty.0.contains("not exist"));
 }
 
@@ -146,7 +158,7 @@ fn test_zeroize_and_type_level_guarantees() {
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).unwrap();
     let key_file = create_valid_key_file(dir, "key_zeroize.txt");
 
-    let key = load_key_file(&key_file).expect("load key");
+    let key = load_test_key(&key_file).expect("load key");
 
     // 1. Debug and Display implementations output "<redacted>" (never leak secret)
     assert_eq!(format!("{:?}", key), "<redacted>");
@@ -278,7 +290,7 @@ fn test_malformed_key_never_leaks_in_errors_or_panics() {
         }
         std::fs::set_permissions(&fpath, std::fs::Permissions::from_mode(0o600)).unwrap();
 
-        let res = load_key_file(&fpath);
+        let res = load_test_key(&fpath);
         assert!(
             res.is_err(),
             "sample '{}' should fail to load but returned Ok",

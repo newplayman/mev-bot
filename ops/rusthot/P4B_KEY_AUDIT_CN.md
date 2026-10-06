@@ -25,7 +25,7 @@
 | 9 | **内存表示与析构零化 (In-Memory Representation: Zeroize on Drop)** | [`tools/live/executor_signer.py:123-143`](file:///Users/bendu/work/wt-p4b/tools/live/executor_signer.py#L123-L143) | `Redacted` 封装不可变 `bytes`。Python 依靠垃圾回收，**无法提供底层物理内存清零保证** | [`rh_signer/src/key.rs:15-19`](file:///Users/bendu/work/wt-p4b/rh_signer/src/key.rs#L15-L19)<br>[`rh_signer/src/key.rs:240`](file:///Users/bendu/work/wt-p4b/rh_signer/src/key.rs#L240)<br>[`rh_signer/src/key.rs:263`](file:///Users/bendu/work/wt-p4b/rh_signer/src/key.rs#L263) | `RedactedKey` 封装 `k256::ecdsa::SigningKey`（实现 `ZeroizeOnDrop`）；中间缓冲区包裹在 `zeroize::Zeroizing` 中 | **Rust PASS / Python GAP** | Rust 具备严格类型级与系统级析构零化保障；测试覆盖内存清零与析构逻辑 (`test_zeroize_and_type_level_guarantees`) |
 | 10 | **防泄露表示与防序列化 (No Clone / Debug / Display / Serialize Leak)** | [`tools/live/executor_signer.py:133-142`](file:///Users/bendu/work/wt-p4b/tools/live/executor_signer.py#L133-L142) | `__repr__`/`__str__` 返回 `"Redacted(****)"`；`__reduce__`/`__getstate__` 抛异常阻断序列化 | [`rh_signer/src/key.rs:21-31`](file:///Users/bendu/work/wt-p4b/rh_signer/src/key.rs#L21-L31) | 未实现 `Clone`；未实现 `Serialize`；`fmt::Debug` 与 `fmt::Display` 固定输出 `"<redacted>"` | **PASS** | 类型级无 Clone、无 Serialize；测试断言格式化输出永远为 `"<redacted>"` (`test_zeroize_and_type_level_guarantees`) |
 | 11 | **日志静态扫描防泄露 (No Secret Logging)** | [`tools/live/test_executor_signer.py`](file:///Users/bendu/work/wt-p4b/tools/live/test_executor_signer.py) | 静态测试扫描禁止在代码中打印私钥 | [`rh_signer/tests/test_signer.rs:388-436`](file:///Users/bendu/work/wt-p4b/rh_signer/tests/test_signer.rs#L388-L436)<br>[`rh_signer/tests/test_key_audit.rs:258-292`](file:///Users/bendu/work/wt-p4b/rh_signer/tests/test_key_audit.rs#L258-L292) | 源码遍历断言 `src/` 不存在 `println!`, `eprintln!`, `print!`, `eprint!`, `log::`, `tracing::` | **PASS** | 静态源码扫描测试持续生效并作为发布与 CI 门禁 |
-| 12 | **地址派生与预期地址校验 (Address Derivation & Expected-Address Check)** | [`tools/live/executor_signer.py:322`](file:///Users/bendu/work/wt-p4b/tools/live/executor_signer.py#L322)<br>[`tools/live/executor_signer.py:384`](file:///Users/bendu/work/wt-p4b/tools/live/executor_signer.py#L384) | 仅单向派生 `self._address = acct.address`；**`from_key_file` 与构造函数均未校验预期地址** | [`rh_signer/src/key.rs:44-82`](file:///Users/bendu/work/wt-p4b/rh_signer/src/key.rs#L44-L82)<br>[`rh_signer/src/key.rs:280-287`](file:///Users/bendu/work/wt-p4b/rh_signer/src/key.rs#L280-L287) | 原有实现仅派生 `ethereum_address()`，未提供入口处预期地址强核验 | **FIXED GAP (原GAP已修复)** | **加固新增**：实现 `load_key_file_with_expected_address` 与 `verify_expected_address`；严格校验 20 字节、大小写不敏感匹配以及 EIP-55 校验和；任何地址不符立即拒绝 (`test_wrong_expected_address_refused`) |
+| 12 | **地址派生与预期地址校验 (Address Derivation & Expected-Address Check)** | [`tools/live/executor_signer.py:322`](file:///Users/bendu/work/wt-p4b/tools/live/executor_signer.py#L322)<br>[`tools/live/executor_signer.py:384`](file:///Users/bendu/work/wt-p4b/tools/live/executor_signer.py#L384) | 仅单向派生 `self._address = acct.address`；**`from_key_file` 与构造函数均未校验预期地址** | [`rh_signer/src/key.rs:44-82`](file:///Users/bendu/work/wt-p4b/rh_signer/src/key.rs#L44-L82)<br>[`rh_signer/src/key.rs:280-287`](file:///Users/bendu/work/wt-p4b/rh_signer/src/key.rs#L280-L287) | 原有实现仅派生 `ethereum_address()`，未提供入口处预期地址强核验 | **FIXED GAP (原GAP已修复)** | **加固新增**：实现 `load_key_file_with_expected_address` 与 `verify_expected_address`；原始 `load_key_file` 已降为 `pub(crate)`，`ExecutorSigner::new` 强制传入 expected_signer_address 并 fail-closed（`rh_signer/tests/test_no_unchecked_key_path.rs` + lib.rs compile_fail doctest 证明无公开的无校验加载路径）；严格校验 20 字节、大小写不敏感匹配以及 EIP-55 校验和；任何地址不符立即拒绝 (`test_wrong_expected_address_refused`) |
 | 13 | **畸形密钥报错与内容回显防御 (Malformed Key Handling & No Leakage in Errors)** | [`tools/live/executor_signer.py:205-207`](file:///Users/bendu/work/wt-p4b/tools/live/executor_signer.py#L205-L207)<br>[`tools/live/executor_signer.py:228-232`](file:///Users/bendu/work/wt-p4b/tools/live/executor_signer.py#L228-L232) | 清空内容局部变量 `content = b""`；抛出固定 `KeyFileError`，绝不拼接输入内容或 traceback locals | [`rh_signer/src/key.rs:247-271`](file:///Users/bendu/work/wt-p4b/rh_signer/src/key.rs#L247-L271) | 所有错误信息均为静态常量或纯描述性文字，绝不拼接私钥内容；绝不 panic | **PASS** | Fuzz 11 种畸形私钥输入（全零、超界、奇数长度、非十六进制、空白污染、超长），断言均返回受检错误且无任何输入子串泄露 (`test_malformed_key_never_leaks_in_errors_or_panics`) |
 | 14 | **离线与无网络保证 (Offline & No Network Linked)** | [`tools/live/signer.py:1-25`](file:///Users/bendu/work/wt-p4b/tools/live/signer.py#L1-L25)<br>[`tools/live/executor_signer.py:1-35`](file:///Users/bendu/work/wt-p4b/tools/live/executor_signer.py#L1-L35) | 签名模块为纯计算，无网络调用；广播逻辑由 `live_submitter` 独立负责 | [`rh_signer/tests/test_key_audit.rs:258-292`](file:///Users/bendu/work/wt-p4b/rh_signer/tests/test_key_audit.rs#L258-L292)<br>[`rh_signer/bin/rh_signer_dryrun.rs:1-300`](file:///Users/bendu/work/wt-p4b/rh_signer/bin/rh_signer_dryrun.rs#L1-L300) | `rh_signer` 库及 `rh-signer-dryrun` 工具均不依赖任何网络包；源码扫描无任何网络符号 | **PASS** | 源码扫描测试验证无 `TcpStream`, `UdpSocket`, `tokio::net`, `reqwest`, `hyper`, `std::net` |
 
@@ -95,21 +95,26 @@ test src/signer.rs - signer::_ (line 803) - compile fail ... ok
 ```
 
 ### 3.2 离线 Dry-Run 签名与 Python 8eef5af 逐字节对照结果 (60/60 与 370/370)
-运行对比工具：
+运行对比工具（输出目录必须是私有 0700 目录，不得在 /tmp 或 world-writable 目录下；产物均为 0600 且不覆盖已存在文件）：
 ```bash
+# 无 git 的节点模式：--py-root 指向已有 live-engine 检出（只读导入，不写 .pyc）
 python3 tools/live/dryrun_sign_compare.py \
   --key-file <KEY_FILE> \
-  --expected-address 0xebbd172e9608706716e174b32c7deeca5aa6cd2c \
+  --expected-address <EXPECTED_SIGNER_ADDRESS> \
   --orders tools/live/golden/golden_60.jsonl \
-  --rust-out /tmp/rust_out_60.jsonl \
   --rust-bin rh_signer/target/release/rh-signer-dryrun \
-  --commit 8eef5af
+  --rust-out <PRIVATE_0700_OUTPUT_DIR>/out_60.jsonl \
+  --report-out <PRIVATE_0700_OUTPUT_DIR>/report.json \
+  --py-root <LIVE_ENGINE_CHECKOUT>
+# 有 git 的开发机：去掉 --py-root，改用 --commit 8eef5af（git show 模式）
 ```
+`--rust-bin` 给出时 `--rust-out` 必须尚不存在（杜绝复用陈旧产物）；不给 `--rust-bin` 时 `--rust-out` 必须是已存在的预先产物。
 
 **输出结果**：
 ```
 === DRYRUN SIGN COMPARISON RESULTS ===
-PYTHON_REFERENCE_COMMIT: 8eef5af
+REFERENCE_MODE: git-show
+REFERENCE_COMMIT: 8eef5af
 DERIVED_SIGNER_ADDRESS: 0xeBbd172E9608706716E174b32C7DEeCa5aa6cD2C
 EXPECTED_SIGNER_ADDRESS: 0xebbd172e9608706716e174b32c7deeca5aa6cd2c
 ORDERS_FILE: tools/live/golden/golden_60.jsonl
@@ -125,7 +130,8 @@ VERDICT: PASS (exact byte-for-byte match: 60/60 identical, diff=0)
 全量 Golden 样本 (370 笔 OK 订单) 对照结果：
 ```
 === DRYRUN SIGN COMPARISON RESULTS ===
-PYTHON_REFERENCE_COMMIT: 8eef5af
+REFERENCE_MODE: git-show
+REFERENCE_COMMIT: 8eef5af
 DERIVED_SIGNER_ADDRESS: 0xeBbd172E9608706716E174b32C7DEeCa5aa6cD2C
 EXPECTED_SIGNER_ADDRESS: 0xebbd172e9608706716e174b32c7deeca5aa6cd2c
 ORDERS_FILE: tools/live/golden/p2_golden_15dbb6e.jsonl

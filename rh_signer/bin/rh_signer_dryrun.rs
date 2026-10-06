@@ -3,8 +3,9 @@ use rh_signer::key::load_key_file_with_expected_address;
 use rh_signer::signer::ExecutorSigner;
 use rh_signer::types::{ArbPlan, PoolGuard};
 use std::collections::HashMap;
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 const DEFAULT_EXECUTOR: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
@@ -131,6 +132,7 @@ fn create_signer(
 
     ExecutorSigner::new(
         key,
+        expected_address,
         executor_address,
         &allowed_tokens,
         &allowed_pools,
@@ -140,6 +142,62 @@ fn create_signer(
         120,
         600,
     )
+}
+
+/// Directories that are never acceptable as an output location (shared, world-writable).
+const FORBIDDEN_OUT_PREFIXES: &[&str] = &["/tmp", "/private/tmp", "/var/tmp", "/private/var/tmp", "/dev/shm"];
+
+/// Validate the output path BEFORE any signing happens.
+/// - the file must not exist yet (we never overwrite);
+/// - the (symlink-resolved) parent directory must exist, must not be under a shared temp
+///   location, and must not be world-writable.
+fn validate_out_path(out: &Path) -> Result<PathBuf, String> {
+    let file_name = out
+        .file_name()
+        .ok_or_else(|| "output path has no file name".to_string())?;
+    let parent = match out.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+        _ => PathBuf::from("."),
+    };
+    let canon_parent = std::fs::canonicalize(&parent)
+        .map_err(|e| format!("output directory {:?} is not accessible: {}", parent, e))?;
+    for pre in FORBIDDEN_OUT_PREFIXES {
+        if canon_parent.starts_with(pre) {
+            return Err(format!(
+                "output directory {:?} is under shared temp location {}; use a private (0700) directory",
+                canon_parent, pre
+            ));
+        }
+    }
+    let md = std::fs::metadata(&canon_parent)
+        .map_err(|e| format!("cannot stat output directory {:?}: {}", canon_parent, e))?;
+    if !md.is_dir() {
+        return Err(format!("output parent {:?} is not a directory", canon_parent));
+    }
+    let mode = md.permissions().mode() & 0o777;
+    if mode & 0o002 != 0 {
+        return Err(format!(
+            "output directory {:?} is world-writable (mode {:04o}); use a private (0700) directory",
+            canon_parent, mode
+        ));
+    }
+    let cur_uid = unsafe { libc::getuid() };
+    if md.uid() != cur_uid {
+        return Err(format!(
+            "output directory {:?} is not owned by the current user",
+            canon_parent
+        ));
+    }
+    Ok(canon_parent.join(file_name))
+}
+
+/// Create the output file with mode 0600, refusing to overwrite or follow an existing path.
+fn create_out_file(path: &Path) -> std::io::Result<File> {
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)
 }
 
 fn parse_plan(plan_val: &serde_json::Value) -> Result<ArbPlan, String> {
@@ -267,6 +325,14 @@ fn main() {
         }
     };
 
+    let out_path = match validate_out_path(&args.out_path) {
+        Ok(p) => p,
+        Err(e) => {
+            let _ = writeln!(std::io::stderr(), "Refusing output path: {}", e);
+            std::process::exit(1);
+        }
+    };
+
     let signer = match create_signer(
         &args.key_file,
         &args.expected_address,
@@ -292,13 +358,13 @@ fn main() {
         }
     };
 
-    let mut out_file = match File::create(&args.out_path) {
+    let mut out_file = match create_out_file(&out_path) {
         Ok(f) => f,
         Err(e) => {
             let _ = writeln!(
                 std::io::stderr(),
-                "Error creating output file {:?}: {}",
-                args.out_path,
+                "Error creating output file {:?} (must not already exist): {}",
+                out_path,
                 e
             );
             std::process::exit(1);

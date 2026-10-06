@@ -56,6 +56,7 @@ impl ExecutorSigner {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         key: RedactedKey,
+        expected_signer_address: &str,
         executor_address: &str,
         allowed_tokens: &[String],
         allowed_pools: &[String],
@@ -65,6 +66,11 @@ impl ExecutorSigner {
         max_deadline_horizon_s: u64,
         max_block_horizon: u64,
     ) -> Result<Self, String> {
+        // Fail-closed: verify the key's derived address equals the expected signer address
+        // BEFORE accepting the key into the signer.  No public code path can bypass this.
+        key.verify_expected_address(expected_signer_address)
+            .map_err(|e| format!("signer address check failed: {}", e))?;
+
         let addr = key.ethereum_address();
         let address = format!("0x{}", hex::encode(addr));
 
@@ -894,6 +900,8 @@ mod tests {
     }
 
     fn create_test_signer_with_key(key: RedactedKey) -> ExecutorSigner {
+        // Derive the expected signer address from the key itself for test purposes
+        let expected_addr = crate::abi::to_checksum_address(&key.ethereum_address());
         let allowed_tokens = vec![
             "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(), // WETH
             "0x5fc5360d0400a0fd4f2af552add042d716f1d168".to_string(), // USDC
@@ -927,6 +935,7 @@ mod tests {
 
         ExecutorSigner::new(
             key,
+            &expected_addr,
             "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D",
             &allowed_tokens,
             &allowed_pools,

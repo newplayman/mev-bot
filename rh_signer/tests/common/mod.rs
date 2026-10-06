@@ -1,4 +1,4 @@
-use rh_signer::key::{load_key_file, RedactedKey};
+use rh_signer::key::RedactedKey;
 use rh_signer::signer::ExecutorSigner;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -6,6 +6,19 @@ use std::fs::File;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+
+/// Address derived from the deterministic TEST ONLY key. Every key load in tests goes through
+/// the expected-address check; the raw (unchecked) loader is crate-private.
+#[allow(dead_code)]
+const TEST_SIGNER_ADDRESS: &str = "0xeBbd172E9608706716E174b32C7DEeCa5aa6cD2C";
+
+#[allow(dead_code)]
+fn load_test_key(
+    path: impl AsRef<std::path::Path>,
+) -> Result<rh_signer::key::RedactedKey, rh_signer::error::KeyFileError> {
+    rh_signer::key::load_key_file_with_expected_address(path, TEST_SIGNER_ADDRESS)
+}
+
 
 pub const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
 pub const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
@@ -38,7 +51,7 @@ pub fn create_test_key() -> RedactedKey {
     }
     std::fs::set_permissions(&key_file, std::fs::Permissions::from_mode(0o600)).unwrap();
 
-    load_key_file(&key_file).expect("valid test key")
+    load_test_key(&key_file).expect("valid test key")
 }
 
 pub fn create_test_signer() -> ExecutorSigner {
@@ -77,6 +90,7 @@ pub fn create_test_signer() -> ExecutorSigner {
 
     ExecutorSigner::new(
         key,
+        TEST_SIGNER_ADDRESS,
         EXECUTOR_ADDRESS,
         &allowed_tokens,
         &allowed_pools,

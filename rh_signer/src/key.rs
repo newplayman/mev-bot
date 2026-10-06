@@ -179,7 +179,7 @@ const SECPK1_N: [u8; 32] = [
     0x41, 0x41,
 ];
 
-pub fn load_key_file(path: impl AsRef<Path>) -> Result<RedactedKey, KeyFileError> {
+pub(crate) fn load_key_file(path: impl AsRef<Path>) -> Result<RedactedKey, KeyFileError> {
     let p = path.as_ref();
     if p.as_os_str().is_empty() {
         return Err(KeyFileError("key file path cannot be empty".into()));

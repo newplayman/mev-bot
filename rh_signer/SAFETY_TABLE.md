@@ -9,61 +9,61 @@
 
 | # | Case ID | 规则描述 | 预期错误信息 | Rust 函数 | 文件与行号 |
 |---|---|---|---|---|---|
-| 1 | `refuse_signer_type_not_2` | 交易类型非 2 (EIP-1559) | `type must be 2 (EIP-1559)` | `assert_tx_json_impl` | [`src/signer.rs:655`](src/signer.rs#L655) |
-| 2 | `refuse_signer_chain_id_mismatch` | chainId 非 4663 | `chainId must be 4663` | `assert_tx_json_impl` | [`src/signer.rs:651`](src/signer.rs#L651) |
-| 3 | `refuse_signer_value_nonzero` | value 不为 0 | `value must be 0` | `assert_tx_json_impl` | [`src/signer.rs:647`](src/signer.rs#L647) |
-| 4 | `refuse_signer_to_not_executor` | to 非绑定的执行器地址 | `to must be the pinned ArbExecutorV1 address` | `assert_tx_json_impl` | [`src/signer.rs:641`](src/signer.rs#L641) |
-| 5 | `refuse_signer_extra_keys` | tx 包含额外字段 (如 accessList) | `tx has unexpected fields (accessList and extra keys are not allowed)` | `assert_tx_json_impl` | [`src/signer.rs:631`](src/signer.rs#L631) |
-| 6 | `refuse_signer_gas_zero` | gas limit <= 0 | `gas out of bounds` | `validate_gas_fee_prio` | [`src/signer.rs:592`](src/signer.rs#L592) |
-| 7 | `refuse_signer_gas_exceeds_max` | gas limit 超过上限 | `gas out of bounds` | `validate_gas_fee_prio` | [`src/signer.rs:592`](src/signer.rs#L592) |
-| 8 | `refuse_signer_fee_zero` | maxFeePerGas <= 0 | `maxFeePerGas out of bounds` | `validate_gas_fee_prio` | [`src/signer.rs:595`](src/signer.rs#L595) |
-| 9 | `refuse_signer_fee_exceeds_max` | maxFeePerGas 超过上限 | `maxFeePerGas out of bounds` | `validate_gas_fee_prio` | [`src/signer.rs:595`](src/signer.rs#L595) |
-| 10 | `refuse_signer_prio_exceeds_fee` | maxPriorityFeePerGas > maxFeePerGas | `maxPriorityFeePerGas out of bounds` | `validate_gas_fee_prio` | [`src/signer.rs:598`](src/signer.rs#L598) |
-| 11 | `refuse_signer_nonce_negative` | nonce 为负数 | `nonce must be an int in [0, 2**64)` | `assert_tx_json_impl` | [`src/signer.rs:682`](src/signer.rs#L682) |
-| 12 | `refuse_signer_nonce_too_large` | nonce 超出 uint64 范围 | `nonce must be an int in [0, 2**64)` | `assert_tx_json_impl` | [`src/signer.rs:682`](src/signer.rs#L682) |
-| 13 | `refuse_signer_nonce_bool` | nonce 传入 bool 类型 | `nonce must be an int in [0, 2**64)` | `assert_tx_json_impl` | [`src/signer.rs:682`](src/signer.rs#L682) |
-| 14 | `refuse_signer_now_nonpositive` | 当前时间戳 now <= 0 | `now must be a finite positive number` | `sign_execute_arb_guarded` | [`src/signer.rs:712`](src/signer.rs#L712) |
-| 15 | `refuse_signer_min_profit_floor_invalid` | min_profit_floor <= 0 | `min_profit_floor must be a positive int` | `sign_execute_arb_guarded` | [`src/signer.rs:707`](src/signer.rs#L707) |
-| 16 | `refuse_signer_min_profit_below_floor` | minProfit 低于调用的 gas 底线 | `minProfit is below the caller's gas-cost floor` | `validate_plan_calldata_impl` | [`src/signer.rs:490`](src/signer.rs#L490) |
-| 17 | `refuse_signer_calldata_not_hex` | calldata 格式非 0x hex | `data must be a 0x hex string` | `validate_plan_calldata_impl` | [`src/signer.rs:258`](src/signer.rs#L258) |
-| 18 | `refuse_signer_calldata_wrong_selector` | calldata selector 错误 | `calldata selector must be executeArb or executeArbGuarded` | `validate_plan_calldata_impl` | [`src/signer.rs:264`](src/signer.rs#L264) |
+| 1 | `refuse_signer_type_not_2` | 交易类型非 2 (EIP-1559) | `type must be 2 (EIP-1559)` | `assert_tx_json_impl` | [`src/signer.rs:661`](src/signer.rs#L661) |
+| 2 | `refuse_signer_chain_id_mismatch` | chainId 非 4663 | `chainId must be 4663` | `assert_tx_json_impl` | [`src/signer.rs:657`](src/signer.rs#L657) |
+| 3 | `refuse_signer_value_nonzero` | value 不为 0 | `value must be 0` | `assert_tx_json_impl` | [`src/signer.rs:653`](src/signer.rs#L653) |
+| 4 | `refuse_signer_to_not_executor` | to 非绑定的执行器地址 | `to must be the pinned ArbExecutorV1 address` | `assert_tx_json_impl` | [`src/signer.rs:647`](src/signer.rs#L647) |
+| 5 | `refuse_signer_extra_keys` | tx 包含额外字段 (如 accessList) | `tx has unexpected fields (accessList and extra keys are not allowed)` | `assert_tx_json_impl` | [`src/signer.rs:637`](src/signer.rs#L637) |
+| 6 | `refuse_signer_gas_zero` | gas limit <= 0 | `gas out of bounds` | `validate_gas_fee_prio` | [`src/signer.rs:598`](src/signer.rs#L598) |
+| 7 | `refuse_signer_gas_exceeds_max` | gas limit 超过上限 | `gas out of bounds` | `validate_gas_fee_prio` | [`src/signer.rs:598`](src/signer.rs#L598) |
+| 8 | `refuse_signer_fee_zero` | maxFeePerGas <= 0 | `maxFeePerGas out of bounds` | `validate_gas_fee_prio` | [`src/signer.rs:601`](src/signer.rs#L601) |
+| 9 | `refuse_signer_fee_exceeds_max` | maxFeePerGas 超过上限 | `maxFeePerGas out of bounds` | `validate_gas_fee_prio` | [`src/signer.rs:601`](src/signer.rs#L601) |
+| 10 | `refuse_signer_prio_exceeds_fee` | maxPriorityFeePerGas > maxFeePerGas | `maxPriorityFeePerGas out of bounds` | `validate_gas_fee_prio` | [`src/signer.rs:604`](src/signer.rs#L604) |
+| 11 | `refuse_signer_nonce_negative` | nonce 为负数 | `nonce must be an int in [0, 2**64)` | `assert_tx_json_impl` | [`src/signer.rs:688`](src/signer.rs#L688) |
+| 12 | `refuse_signer_nonce_too_large` | nonce 超出 uint64 范围 | `nonce must be an int in [0, 2**64)` | `assert_tx_json_impl` | [`src/signer.rs:688`](src/signer.rs#L688) |
+| 13 | `refuse_signer_nonce_bool` | nonce 传入 bool 类型 | `nonce must be an int in [0, 2**64)` | `assert_tx_json_impl` | [`src/signer.rs:688`](src/signer.rs#L688) |
+| 14 | `refuse_signer_now_nonpositive` | 当前时间戳 now <= 0 | `now must be a finite positive number` | `sign_execute_arb_guarded` | [`src/signer.rs:718`](src/signer.rs#L718) |
+| 15 | `refuse_signer_min_profit_floor_invalid` | min_profit_floor <= 0 | `min_profit_floor must be a positive int` | `sign_execute_arb_guarded` | [`src/signer.rs:713`](src/signer.rs#L713) |
+| 16 | `refuse_signer_min_profit_below_floor` | minProfit 低于调用的 gas 底线 | `minProfit is below the caller's gas-cost floor` | `validate_plan_calldata_impl` | [`src/signer.rs:496`](src/signer.rs#L496) |
+| 17 | `refuse_signer_calldata_not_hex` | calldata 格式非 0x hex | `data must be a 0x hex string` | `validate_plan_calldata_impl` | [`src/signer.rs:264`](src/signer.rs#L264) |
+| 18 | `refuse_signer_calldata_wrong_selector` | calldata selector 错误 | `calldata selector must be executeArb or executeArbGuarded` | `validate_plan_calldata_impl` | [`src/signer.rs:270`](src/signer.rs#L270) |
 | 19 | `refuse_signer_calldata_truncated` | calldata 截断无法解码 | `calldata does not decode as an executeArbGuarded plan` | `decode_execute_arb_guarded` | [`src/abi.rs:254`](src/abi.rs#L254) |
-| 20 | `refuse_signer_sim_calldata_missing` | v2 缺少 sim_calldata | `sim_calldata is required for guarded calldata in v2` | `validate_plan_calldata_impl` | [`src/signer.rs:280`](src/signer.rs#L280) |
-| 21 | `refuse_signer_sim_calldata_not_hex` | sim_calldata 非 0x hex | `sim_calldata must be a 0x hex string` | `validate_plan_calldata_impl` | [`src/signer.rs:285`](src/signer.rs#L285) |
-| 22 | `refuse_signer_sim_calldata_wrong_selector` | sim_calldata selector 错误 | `sim_calldata selector must be executeArb (0x5e24f239)` | `validate_plan_calldata_impl` | [`src/signer.rs:290`](src/signer.rs#L290) |
+| 20 | `refuse_signer_sim_calldata_missing` | v2 缺少 sim_calldata | `sim_calldata is required for guarded calldata in v2` | `validate_plan_calldata_impl` | [`src/signer.rs:286`](src/signer.rs#L286) |
+| 21 | `refuse_signer_sim_calldata_not_hex` | sim_calldata 非 0x hex | `sim_calldata must be a 0x hex string` | `validate_plan_calldata_impl` | [`src/signer.rs:291`](src/signer.rs#L291) |
+| 22 | `refuse_signer_sim_calldata_wrong_selector` | sim_calldata selector 错误 | `sim_calldata selector must be executeArb (0x5e24f239)` | `validate_plan_calldata_impl` | [`src/signer.rs:296`](src/signer.rs#L296) |
 | 23 | `refuse_signer_sim_calldata_truncated` | sim_calldata 截断无法解码 | `sim_calldata does not decode as an executeArb ArbPlan` | `decode_execute_arb` | [`src/abi.rs:213`](src/abi.rs#L213) |
-| 24 | `refuse_signer_sim_calldata_not_canonical` | sim_calldata 带脏填充字节 | `sim_calldata is not in canonical ABI form` | `validate_plan_calldata_impl` | [`src/signer.rs:305`](src/signer.rs#L305) |
-| 25 | `refuse_signer_sim_plan_mismatch_amount_in` | 模拟计划 amountIn 不一致 | `plan in guarded calldata does not match simulation plan: amountIn` | `validate_plan_calldata_impl` | [`src/signer.rs:335`](src/signer.rs#L335) |
-| 26 | `refuse_signer_guarded_calldata_not_canonical` | calldata 尾部带脏填充字节 | `guarded calldata is not in canonical ABI form` | `validate_plan_calldata_impl` | [`src/signer.rs:481`](src/signer.rs#L481) |
-| 27 | `refuse_signer_guards_count_zero` | 守卫数量为 0 | `guards count must be between 1 and 4` | `validate_plan_calldata_impl` | [`src/signer.rs:357`](src/signer.rs#L357) |
-| 28 | `refuse_signer_guards_count_exceeded` | 守卫数量超过 4 | `guards count must be between 1 and 4` | `validate_plan_calldata_impl` | [`src/signer.rs:357`](src/signer.rs#L357) |
-| 29 | `refuse_signer_guard_lo_gt_hi` | 守卫 lo > hi | `guard lo > hi` | `validate_plan_calldata_impl` | [`src/signer.rs:394`](src/signer.rs#L394) |
-| 30 | `refuse_signer_guard_which_invalid_v2` | V2 守卫 which 既非 0 也非 1 | `guard which invalid for kind 1` | `validate_plan_calldata_impl` | [`src/signer.rs:403`](src/signer.rs#L403) |
-| 31 | `refuse_signer_guard_target_mismatch_v2` | V2 守卫目标池不在计划中 | `guard kind 1 target must be a V2 pair in the plan` | `validate_plan_calldata_impl` | [`src/signer.rs:406`](src/signer.rs#L406) |
-| 32 | `refuse_signer_guard_which_nonzero_v3` | V3 守卫 which != 0 | `guard which must be 0 for kind 2` | `validate_plan_calldata_impl` | [`src/signer.rs:414`](src/signer.rs#L414) |
-| 33 | `refuse_signer_guard_target_mismatch_v3` | V3 守卫目标池不在计划中 | `guard kind 2 target must be a V3 pool in the plan` | `validate_plan_calldata_impl` | [`src/signer.rs:417`](src/signer.rs#L417) |
-| 34 | `refuse_signer_guard_which_nonzero_v4` | V4 守卫 which != 0 | `guard which must be 0 for kind 3` | `validate_plan_calldata_impl` | [`src/signer.rs:425`](src/signer.rs#L425) |
-| 35 | `refuse_signer_guard_v4_target_not_pool_manager` | V4 守卫 target 非 PoolManager | `guard kind 3 target must be PoolManager` | `validate_plan_calldata_impl` | [`src/signer.rs:428`](src/signer.rs#L428) |
-| 36 | `refuse_signer_guard_v4_pool_id_mismatch` | V4 守卫 poolId 不在计划中 | `guard kind 3 poolId not in plan` | `validate_plan_calldata_impl` | [`src/signer.rs:431`](src/signer.rs#L431) |
-| 37 | `refuse_signer_guard_v2_missing_reserve1` | V2 池缺少 reserve1 守卫 | `requires both reserve0 and reserve1 guards` | `validate_plan_calldata_impl` | [`src/signer.rs:445`](src/signer.rs#L445) |
-| 38 | `refuse_signer_guard_v3_missing` | V3 池缺少 sqrtPrice 守卫 | `requires a sqrtPrice guard` | `validate_plan_calldata_impl` | [`src/signer.rs:455`](src/signer.rs#L455) |
-| 39 | `refuse_signer_guard_v4_missing` | V4 池缺少 sqrtPrice 守卫 | `requires a sqrtPrice guard` | `validate_plan_calldata_impl` | [`src/signer.rs:464`](src/signer.rs#L464) |
-| 40 | `refuse_signer_min_profit_zero` | minProfit <= 0 | `minProfit must be > 0` | `validate_plan_calldata_impl` | [`src/signer.rs:486`](src/signer.rs#L486) |
-| 41 | `refuse_signer_direction_zero` | direction 为 0 | `direction must be 1 or 2` | `validate_plan_calldata_impl` | [`src/signer.rs:496`](src/signer.rs#L496) |
-| 42 | `refuse_signer_direction_three` | direction 为 3 | `direction must be 1 or 2` | `validate_plan_calldata_impl` | [`src/signer.rs:496`](src/signer.rs#L496) |
-| 43 | `refuse_signer_current_block_implausible` | current_block <= 1000 | `current_block must be an L2-scale block number` | `validate_plan_calldata_impl` | [`src/signer.rs:499`](src/signer.rs#L499) |
-| 44 | `refuse_signer_deadline_expired` | deadline <= now | `deadline is not in the future` | `validate_plan_calldata_impl` | [`src/signer.rs:505`](src/signer.rs#L505) |
-| 45 | `refuse_signer_deadline_too_far` | deadline 超过 horizon (120s) | `deadline is too far in the future` | `validate_plan_calldata_impl` | [`src/signer.rs:508`](src/signer.rs#L508) |
-| 46 | `refuse_signer_max_block_expired` | maxBlockNumber <= current_block | `maxBlockNumber is not after the current block` | `validate_plan_calldata_impl` | [`src/signer.rs:516`](src/signer.rs#L516) |
-| 47 | `refuse_signer_max_block_too_far` | maxBlockNumber 超过 horizon (600) | `maxBlockNumber is too far ahead` | `validate_plan_calldata_impl` | [`src/signer.rs:525`](src/signer.rs#L525) |
-| 48 | `refuse_signer_token_quote_equals_base` | tokenQuote 与 tokenBase 相同 | `tokenQuote and tokenBase must differ` | `validate_plan_calldata_impl` | [`src/signer.rs:529`](src/signer.rs#L529) |
-| 49 | `refuse_signer_token_quote_not_whitelisted` | tokenQuote 不在白名单 | `tokenQuote is not whitelisted` | `validate_plan_calldata_impl` | [`src/signer.rs:532`](src/signer.rs#L532) |
-| 50 | `refuse_signer_token_base_not_whitelisted` | tokenBase 不在白名单 | `tokenBase is not whitelisted` | `validate_plan_calldata_impl` | [`src/signer.rs:535`](src/signer.rs#L535) |
-| 51 | `refuse_signer_amount_in_zero` | amountIn <= 0 | `amountIn out of bounds` | `validate_plan_calldata_impl` | [`src/signer.rs:545`](src/signer.rs#L545) |
-| 52 | `refuse_signer_amount_in_exceeds_cap` | amountIn 超过白名单额度上限 | `amountIn out of bounds` | `validate_plan_calldata_impl` | [`src/signer.rs:545`](src/signer.rs#L545) |
-| 53 | `refuse_signer_leg_a_pool_not_whitelisted` | legA 池不在白名单 | `legA pool is not whitelisted` | `validate_plan_calldata_impl` | [`src/signer.rs:550`](src/signer.rs#L550) |
-| 54 | `refuse_signer_leg_b_pool_not_whitelisted` | legB 池不在白名单 | `legB pool is not whitelisted` | `validate_plan_calldata_impl` | [`src/signer.rs:554`](src/signer.rs#L554) |
-| 55 | `refuse_signer_leg_kind_unknown` | leg 字节长度异常无法识别 | `unknown leg kind in plan` | `validate_plan_calldata_impl` | [`src/signer.rs:364`](src/signer.rs#L364) |
+| 24 | `refuse_signer_sim_calldata_not_canonical` | sim_calldata 带脏填充字节 | `sim_calldata is not in canonical ABI form` | `validate_plan_calldata_impl` | [`src/signer.rs:311`](src/signer.rs#L311) |
+| 25 | `refuse_signer_sim_plan_mismatch_amount_in` | 模拟计划 amountIn 不一致 | `plan in guarded calldata does not match simulation plan: amountIn` | `validate_plan_calldata_impl` | [`src/signer.rs:341`](src/signer.rs#L341) |
+| 26 | `refuse_signer_guarded_calldata_not_canonical` | calldata 尾部带脏填充字节 | `guarded calldata is not in canonical ABI form` | `validate_plan_calldata_impl` | [`src/signer.rs:487`](src/signer.rs#L487) |
+| 27 | `refuse_signer_guards_count_zero` | 守卫数量为 0 | `guards count must be between 1 and 4` | `validate_plan_calldata_impl` | [`src/signer.rs:363`](src/signer.rs#L363) |
+| 28 | `refuse_signer_guards_count_exceeded` | 守卫数量超过 4 | `guards count must be between 1 and 4` | `validate_plan_calldata_impl` | [`src/signer.rs:363`](src/signer.rs#L363) |
+| 29 | `refuse_signer_guard_lo_gt_hi` | 守卫 lo > hi | `guard lo > hi` | `validate_plan_calldata_impl` | [`src/signer.rs:400`](src/signer.rs#L400) |
+| 30 | `refuse_signer_guard_which_invalid_v2` | V2 守卫 which 既非 0 也非 1 | `guard which invalid for kind 1` | `validate_plan_calldata_impl` | [`src/signer.rs:409`](src/signer.rs#L409) |
+| 31 | `refuse_signer_guard_target_mismatch_v2` | V2 守卫目标池不在计划中 | `guard kind 1 target must be a V2 pair in the plan` | `validate_plan_calldata_impl` | [`src/signer.rs:412`](src/signer.rs#L412) |
+| 32 | `refuse_signer_guard_which_nonzero_v3` | V3 守卫 which != 0 | `guard which must be 0 for kind 2` | `validate_plan_calldata_impl` | [`src/signer.rs:420`](src/signer.rs#L420) |
+| 33 | `refuse_signer_guard_target_mismatch_v3` | V3 守卫目标池不在计划中 | `guard kind 2 target must be a V3 pool in the plan` | `validate_plan_calldata_impl` | [`src/signer.rs:423`](src/signer.rs#L423) |
+| 34 | `refuse_signer_guard_which_nonzero_v4` | V4 守卫 which != 0 | `guard which must be 0 for kind 3` | `validate_plan_calldata_impl` | [`src/signer.rs:431`](src/signer.rs#L431) |
+| 35 | `refuse_signer_guard_v4_target_not_pool_manager` | V4 守卫 target 非 PoolManager | `guard kind 3 target must be PoolManager` | `validate_plan_calldata_impl` | [`src/signer.rs:434`](src/signer.rs#L434) |
+| 36 | `refuse_signer_guard_v4_pool_id_mismatch` | V4 守卫 poolId 不在计划中 | `guard kind 3 poolId not in plan` | `validate_plan_calldata_impl` | [`src/signer.rs:437`](src/signer.rs#L437) |
+| 37 | `refuse_signer_guard_v2_missing_reserve1` | V2 池缺少 reserve1 守卫 | `requires both reserve0 and reserve1 guards` | `validate_plan_calldata_impl` | [`src/signer.rs:451`](src/signer.rs#L451) |
+| 38 | `refuse_signer_guard_v3_missing` | V3 池缺少 sqrtPrice 守卫 | `requires a sqrtPrice guard` | `validate_plan_calldata_impl` | [`src/signer.rs:461`](src/signer.rs#L461) |
+| 39 | `refuse_signer_guard_v4_missing` | V4 池缺少 sqrtPrice 守卫 | `requires a sqrtPrice guard` | `validate_plan_calldata_impl` | [`src/signer.rs:470`](src/signer.rs#L470) |
+| 40 | `refuse_signer_min_profit_zero` | minProfit <= 0 | `minProfit must be > 0` | `validate_plan_calldata_impl` | [`src/signer.rs:492`](src/signer.rs#L492) |
+| 41 | `refuse_signer_direction_zero` | direction 为 0 | `direction must be 1 or 2` | `validate_plan_calldata_impl` | [`src/signer.rs:502`](src/signer.rs#L502) |
+| 42 | `refuse_signer_direction_three` | direction 为 3 | `direction must be 1 or 2` | `validate_plan_calldata_impl` | [`src/signer.rs:502`](src/signer.rs#L502) |
+| 43 | `refuse_signer_current_block_implausible` | current_block <= 1000 | `current_block must be an L2-scale block number` | `validate_plan_calldata_impl` | [`src/signer.rs:505`](src/signer.rs#L505) |
+| 44 | `refuse_signer_deadline_expired` | deadline <= now | `deadline is not in the future` | `validate_plan_calldata_impl` | [`src/signer.rs:511`](src/signer.rs#L511) |
+| 45 | `refuse_signer_deadline_too_far` | deadline 超过 horizon (120s) | `deadline is too far in the future` | `validate_plan_calldata_impl` | [`src/signer.rs:514`](src/signer.rs#L514) |
+| 46 | `refuse_signer_max_block_expired` | maxBlockNumber <= current_block | `maxBlockNumber is not after the current block` | `validate_plan_calldata_impl` | [`src/signer.rs:522`](src/signer.rs#L522) |
+| 47 | `refuse_signer_max_block_too_far` | maxBlockNumber 超过 horizon (600) | `maxBlockNumber is too far ahead` | `validate_plan_calldata_impl` | [`src/signer.rs:531`](src/signer.rs#L531) |
+| 48 | `refuse_signer_token_quote_equals_base` | tokenQuote 与 tokenBase 相同 | `tokenQuote and tokenBase must differ` | `validate_plan_calldata_impl` | [`src/signer.rs:535`](src/signer.rs#L535) |
+| 49 | `refuse_signer_token_quote_not_whitelisted` | tokenQuote 不在白名单 | `tokenQuote is not whitelisted` | `validate_plan_calldata_impl` | [`src/signer.rs:538`](src/signer.rs#L538) |
+| 50 | `refuse_signer_token_base_not_whitelisted` | tokenBase 不在白名单 | `tokenBase is not whitelisted` | `validate_plan_calldata_impl` | [`src/signer.rs:541`](src/signer.rs#L541) |
+| 51 | `refuse_signer_amount_in_zero` | amountIn <= 0 | `amountIn out of bounds` | `validate_plan_calldata_impl` | [`src/signer.rs:551`](src/signer.rs#L551) |
+| 52 | `refuse_signer_amount_in_exceeds_cap` | amountIn 超过白名单额度上限 | `amountIn out of bounds` | `validate_plan_calldata_impl` | [`src/signer.rs:551`](src/signer.rs#L551) |
+| 53 | `refuse_signer_leg_a_pool_not_whitelisted` | legA 池不在白名单 | `legA pool is not whitelisted` | `validate_plan_calldata_impl` | [`src/signer.rs:556`](src/signer.rs#L556) |
+| 54 | `refuse_signer_leg_b_pool_not_whitelisted` | legB 池不在白名单 | `legB pool is not whitelisted` | `validate_plan_calldata_impl` | [`src/signer.rs:560`](src/signer.rs#L560) |
+| 55 | `refuse_signer_leg_kind_unknown` | leg 字节长度异常无法识别 | `unknown leg kind in plan` | `validate_plan_calldata_impl` | [`src/signer.rs:370`](src/signer.rs#L370) |
 
 ---
 
@@ -71,14 +71,14 @@
 
 | 项 | 严重级别 | 缺陷内容与修复方案 | 核心实现位置 | 专用回归测试名称 |
 |---|---|---|---|---|
-| **F1** | MAJOR (实盘闸门) | per-token cap map 与白名单地址键大小写规范化，拒绝重复键（禁止静默覆盖） | [`src/signer.rs:137`](src/signer.rs#L137) (`new`) | `test_regressions::test_f1_duplicate_keys_in_cap_map_rejected`<br>`test_regressions::test_f1_duplicate_keys_in_whitelist_rejected`<br>`test_regressions::test_f1_normalized_token_caps_lookup` |
+| **F1** | MAJOR (实盘闸门) | per-token cap map 与白名单地址键大小写规范化，拒绝重复键（禁止静默覆盖） | [`src/signer.rs:143`](src/signer.rs#L143) (`new`) | `test_regressions::test_f1_duplicate_keys_in_cap_map_rejected`<br>`test_regressions::test_f1_duplicate_keys_in_whitelist_rejected`<br>`test_regressions::test_f1_normalized_token_caps_lookup` |
 | **F2** | MINOR | 无 panic 字节输入：.get(..)、checked_* 溢出防护、is_ascii 前置校验，所有 panic 转为错误 | [`src/abi.rs:203`](src/abi.rs#L203) (`decode_dynamic_bytes_slice`) | `test_fuzz::proptest_structured_fuzz_never_panics_and_accepted_is_canonical (10,000 cases)`<br>`test_regressions::test_f2_no_panic_on_non_ascii_and_malformed_calldata`<br>`test_boundaries::test_block_bounds (i64::MAX boundary overflow safety)` |
-| **F3** | MINOR | 拦截 non-finite now (NaN/±inf) 防范穿透；收敛内部验证函数可见性为 pub(crate) | [`src/signer.rs:712`](src/signer.rs#L712) (`sign_execute_arb_guarded`) | `test_regressions::test_f3_validate_plan_calldata_rejects_nan_and_inf_now`<br>`test_golden_refuse_records_error_exact (refuse_signer_now_nonpositive)` |
-| **F4** | MINOR | 签名后必须通过 ecrecover 从 (prehash, sig, recid) 恢复地址并严格比对 self.address；提供 cfg(test) 专用的注入点模拟地址不符与签名篡改，闭环拒绝分支并击杀删除校验的变异体 | [`src/signer.rs:754`](src/signer.rs#L754) (`sign_execute_arb_guarded`) | `signer::tests::test_f4_negative_recovered_address_mismatch_refused`<br>`signer::tests::test_f4_negative_signature_tamper_refused`<br>`test_regressions::test_f4_signature_recovery_verifies_signer_address`<br>`test_regressions::test_f4_release_artifact_absence_of_test_hooks`<br>`test_golden_ok_records_byte_exact (370/370 passes recover check)` |
-| **F5** | MINOR | 执行器地址构造时强制要求 EIP-55 校验和格式与非零，与 Python 完全一致 | [`src/signer.rs:71`](src/signer.rs#L71) (`new`) | `test_regressions::test_f5_reject_non_checksum_executor_address` |
+| **F3** | MINOR | 拦截 non-finite now (NaN/±inf) 防范穿透；收敛内部验证函数可见性为 pub(crate) | [`src/signer.rs:718`](src/signer.rs#L718) (`sign_execute_arb_guarded`) | `test_regressions::test_f3_validate_plan_calldata_rejects_nan_and_inf_now`<br>`test_golden_refuse_records_error_exact (refuse_signer_now_nonpositive)` |
+| **F4** | MINOR | 签名后必须通过 ecrecover 从 (prehash, sig, recid) 恢复地址并严格比对 self.address；提供 cfg(test) 专用的注入点模拟地址不符与签名篡改，闭环拒绝分支并击杀删除校验的变异体 | [`src/signer.rs:760`](src/signer.rs#L760) (`sign_execute_arb_guarded`) | `signer::tests::test_f4_negative_recovered_address_mismatch_refused`<br>`signer::tests::test_f4_negative_signature_tamper_refused`<br>`test_regressions::test_f4_signature_recovery_verifies_signer_address`<br>`test_regressions::test_f4_release_artifact_absence_of_test_hooks`<br>`test_golden_ok_records_byte_exact (370/370 passes recover check)` |
+| **F5** | MINOR | 执行器地址构造时强制要求 EIP-55 校验和格式与非零，与 Python 完全一致 | [`src/signer.rs:77`](src/signer.rs#L77) (`new`) | `test_regressions::test_f5_reject_non_checksum_executor_address` |
 | **F6** | MINOR | key.rs 加载过程中所有临时密钥缓冲与错误路径全部用 zeroize::Zeroizing 包装清零 | [`src/key.rs:265`](src/key.rs#L265) (`load_key_file`) | `test_regressions::test_f6_zeroizing_on_key_error_path` |
 | **F7** | MINOR | 关键规则变异测试 (44 组变异，实测 44/44 KILLED 100%) 与全量边界比较符专项测试 | [`tools/run_mutations.py:1`](tools/run_mutations.py#L1) (`mutation_harness`) | `tools/run_mutations.py (44/44 KILLED, 100.0%)`<br>`test_boundaries::test_gas_bounds`<br>`test_boundaries::test_fee_bounds`<br>`test_boundaries::test_priority_fee_bounds`<br>`test_boundaries::test_deadline_bounds`<br>`test_boundaries::test_block_bounds`<br>`test_boundaries::test_amount_in_bounds`<br>`test_boundaries::test_min_profit_bounds`<br>`test_boundaries::test_guard_count_bounds`<br>`test_boundaries::test_direction_bounds`<br>`test_boundaries::test_json_tx_fields_boundaries`<br>`test_regressions::test_sim_plan_mismatch_all_fields_rejected` |
-| **F8** | MINOR | 合并 gas/fee/prio 上限及下限检查为单一实现 validate_gas_fee_prio，签名与 assert 路径共用 | [`src/signer.rs:586`](src/signer.rs#L586) (`validate_gas_fee_prio`) | `test_regressions::test_f8_merged_gas_fee_prio_semantics`<br>`test_boundaries::test_gas_bounds`<br>`test_boundaries::test_fee_bounds`<br>`test_boundaries::test_priority_fee_bounds` |
+| **F8** | MINOR | 合并 gas/fee/prio 上限及下限检查为单一实现 validate_gas_fee_prio，签名与 assert 路径共用 | [`src/signer.rs:592`](src/signer.rs#L592) (`validate_gas_fee_prio`) | `test_regressions::test_f8_merged_gas_fee_prio_semantics`<br>`test_boundaries::test_gas_bounds`<br>`test_boundaries::test_fee_bounds`<br>`test_boundaries::test_priority_fee_bounds` |
 
 ---
 
