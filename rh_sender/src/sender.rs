@@ -29,6 +29,8 @@ pub enum SenderConfigError {
     ResolutionFailed(String),
     #[error("connection failed: {0}")]
     ConnectionFailed(String),
+    #[error("TLS configuration error: {0}")]
+    TlsConfigError(String),
 }
 
 /// Configuration for transaction sender.
@@ -80,14 +82,58 @@ pub struct Sender {
     _worker_threads: Vec<JoinHandle<()>>,
 }
 
+fn is_loopback_or_unroutable(host: &str) -> bool {
+    if host == "localhost" {
+        return true;
+    }
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        match ip {
+            std::net::IpAddr::V4(ipv4) => {
+                let octets = ipv4.octets();
+                ipv4.is_loopback()
+                    || ipv4.is_unspecified()
+                    || (octets[0] == 192 && octets[1] == 0 && octets[2] == 2)
+                    || (octets[0] == 198 && octets[1] == 51 && octets[2] == 100)
+                    || (octets[0] == 203 && octets[1] == 0 && octets[2] == 113)
+            }
+            std::net::IpAddr::V6(ipv6) => {
+                ipv6.is_loopback() || ipv6.is_unspecified()
+            }
+        }
+    } else {
+        false
+    }
+}
+
+/// Builds the production rustls ClientConfig using an explicit ring CryptoProvider
+/// and webpki root certificates.
+pub fn build_production_tls_config() -> Result<Arc<ClientConfig>, rustls::Error> {
+    let mut root_store = rustls::RootCertStore::empty();
+    root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    let client_config = ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        .with_safe_default_protocol_versions()?
+        .with_root_certificates(root_store)
+        .with_no_client_auth();
+    Ok(Arc::new(client_config))
+}
+
 impl Sender {
+    /// Builds the production rustls ClientConfig using an explicit ring CryptoProvider.
+    pub fn build_production_tls_config() -> Result<Arc<ClientConfig>, rustls::Error> {
+        build_production_tls_config()
+    }
+
     /// Creates a production sender.
-    /// Strictly verifies host == ALLOWED_HOST and port == ALLOWED_PORT.
+    /// Strictly verifies host == ALLOWED_HOST and port == ALLOWED_PORT,
+    /// or safe loopback/unroutable target in Refuse mode for drill and test verification.
     pub fn new(config: SenderConfig, live_keys: Option<LiveKeys>) -> Result<Self, SenderConfigError> {
-        if config.host != ALLOWED_HOST {
+        let is_allowed_host = config.host == ALLOWED_HOST;
+        let is_refuse_safe_target = config.mode == Mode::Refuse && is_loopback_or_unroutable(&config.host);
+
+        if !is_allowed_host && !is_refuse_safe_target {
             return Err(SenderConfigError::DisallowedHost(config.host));
         }
-        if config.port != ALLOWED_PORT {
+        if is_allowed_host && config.port != ALLOWED_PORT {
             return Err(SenderConfigError::DisallowedPort(config.port));
         }
 
@@ -97,13 +143,8 @@ impl Sender {
             .next()
             .ok_or_else(|| SenderConfigError::ResolutionFailed("no socket addresses found".to_string()))?;
 
-        let mut root_store = rustls::RootCertStore::empty();
-        root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        let tls_config = Arc::new(
-            ClientConfig::builder()
-                .with_root_certificates(root_store)
-                .with_no_client_auth(),
-        );
+        let tls_config = build_production_tls_config()
+            .map_err(|e| SenderConfigError::TlsConfigError(e.to_string()))?;
 
         Self::init_with_addr(config, addr, tls_config, live_keys)
     }

@@ -13,7 +13,9 @@ pub use classify::{
     classify_chain_id_response, classify_receipt, classify_response, ARB_SKIPPED_TOPIC0,
     EXPECTED_CHAIN_ID_HEX, EXPECTED_CHAIN_ID_NUM,
 };
-pub use sender::{Sender, SenderConfig, SenderConfigError, ALLOWED_HOST, ALLOWED_PORT};
+pub use sender::{
+    build_production_tls_config, Sender, SenderConfig, SenderConfigError, ALLOWED_HOST, ALLOWED_PORT,
+};
 pub use tracker::{
     ReceiptCallback, ReceiptTracker, DEFAULT_LOCAL_NODE_URL, RECEIPT_POLL_INTERVAL,
     RECEIPT_TIMEOUT,

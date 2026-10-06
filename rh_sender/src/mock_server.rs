@@ -52,8 +52,6 @@ pub struct MockTlsServer {
 impl MockTlsServer {
     /// Spawns a new mock TLS server on 127.0.0.1 with random port and specified SAN list.
     pub fn start_with_san(san: Vec<String>) -> Self {
-        let _ = rustls::crypto::ring::default_provider().install_default();
-
         let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind mock listener");
         let addr = listener.local_addr().unwrap();
 
@@ -67,7 +65,9 @@ impl MockTlsServer {
 
         // 2. Server config
         let server_config = Arc::new(
-            ServerConfig::builder()
+            ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+                .with_safe_default_protocol_versions()
+                .unwrap()
                 .with_no_client_auth()
                 .with_single_cert(vec![cert_der.clone()], key_der)
                 .unwrap(),
@@ -77,7 +77,9 @@ impl MockTlsServer {
         let mut root_store = rustls::RootCertStore::empty();
         root_store.add(cert_der).unwrap();
         let client_config = Arc::new(
-            ClientConfig::builder()
+            ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+                .with_safe_default_protocol_versions()
+                .unwrap()
                 .with_root_certificates(root_store)
                 .with_no_client_auth(),
         );
