@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -118,10 +118,15 @@ mod head_freshness_tests {
 
     #[test]
     fn head_freshness_fails_closed_and_allows_exact_boundary() {
-        assert!(!HeadStatus { age_ms: None, ws_up: true }.is_fresh(300));
-        assert!(!HeadStatus { age_ms: Some(0), ws_up: false }.is_fresh(300));
+        let statuses = [
+            HeadStatus { age_ms: Some(0), ws_up: false },
+            HeadStatus { age_ms: None, ws_up: true },
+            HeadStatus { age_ms: Some(301), ws_up: true },
+        ];
+        for status in statuses { assert!(!status.is_fresh(300)); }
         assert!(HeadStatus { age_ms: Some(300), ws_up: true }.is_fresh(300));
         assert!(!HeadStatus { age_ms: Some(301), ws_up: true }.is_fresh(300));
+        assert!(!HeadStatus { age_ms: None, ws_up: false }.is_fresh(300));
     }
 }
 
@@ -131,13 +136,22 @@ pub type DynBlockClock = Arc<dyn BlockClock>;
 #[derive(Debug, Default)]
 pub struct MockBlockClock {
     head: AtomicU64,
+    head_age_ms: AtomicU64,
+    ws_up: AtomicBool,
 }
 
 impl MockBlockClock {
     pub fn new(initial_head: u64) -> Self {
         Self {
             head: AtomicU64::new(initial_head),
+            head_age_ms: AtomicU64::new(0),
+            ws_up: AtomicBool::new(true),
         }
+    }
+
+    pub fn set_head_status(&self, age_ms: Option<u64>, ws_up: bool) {
+        self.head_age_ms.store(age_ms.unwrap_or(u64::MAX), Ordering::SeqCst);
+        self.ws_up.store(ws_up, Ordering::SeqCst);
     }
 
     pub fn set_head(&self, head: u64) {
@@ -162,5 +176,8 @@ impl BlockClock for MockBlockClock {
         self.head.load(Ordering::SeqCst)
     }
 
-    fn head_status(&self) -> HeadStatus { HeadStatus { age_ms: Some(0), ws_up: true } }
+    fn head_status(&self) -> HeadStatus {
+        let age_ms = self.head_age_ms.load(Ordering::SeqCst);
+        HeadStatus { age_ms: (age_ms != u64::MAX).then_some(age_ms), ws_up: self.ws_up.load(Ordering::SeqCst) }
+    }
 }

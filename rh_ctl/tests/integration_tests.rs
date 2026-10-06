@@ -1289,6 +1289,30 @@ fn test_m2_forged_head_block_mismatch_and_monotonicity_refused() {
     let permit = gate.check_and_reserve(&valid_order).expect("head matches");
     drop(permit);
 
+    for (id, age, ws_up) in [
+        ("ord-head-ws-down", Some(0), false),
+        ("ord-head-never", None, true),
+        ("ord-head-too-old", Some(301), true),
+    ] {
+        block_clock.set_head_status(age, ws_up);
+        let order = CheckOrder { order_id: id.into(), ..valid_order.clone() };
+        assert_eq!(gate.check_and_reserve(&order).unwrap_err().reason, RefusalReason::HeadStale);
+    }
+    block_clock.set_head_status(Some(300), true);
+    let boundary = CheckOrder { order_id: "ord-head-boundary".into(), ..valid_order.clone() };
+    drop(gate.check_and_reserve(&boundary).expect("age equal to max is accepted"));
+
+    block_clock.set_head_status(Some(0), false);
+    let recovering = CheckOrder { order_id: "ord-head-recovering".into(), ..valid_order.clone() };
+    assert_eq!(gate.check_and_reserve(&recovering).unwrap_err().reason, RefusalReason::HeadStale);
+    block_clock.set_head_status(Some(0), true);
+    let recovered = CheckOrder { order_id: "ord-head-recovered".into(), ..valid_order.clone() };
+    drop(gate.check_and_reserve(&recovered).expect("first received frame restores freshness"));
+    assert_eq!(gate.refusal_count(RefusalReason::HeadStale), 4);
+    block_clock.set_head_status(Some(0), true);
+    let stale_quote = CheckOrder { order_id: "ord-stale-quote".into(), quote_block: 989, ..valid_order.clone() };
+    assert_eq!(gate.check_and_reserve(&stale_quote).unwrap_err().reason, RefusalReason::StaleQuoteBlock);
+
     // Forged head: order head 1005 != block_clock 1000 -> HeadBlockMismatch
     let forged_order = CheckOrder {
         order_id: "ord-head-forged".to_string(),

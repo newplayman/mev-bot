@@ -2,14 +2,14 @@
 mod common;
 
 use common::{create_test_mock_sender, create_test_signer, get_golden_path, TestEnv};
-use rh_ctl::clock::BlockClock;
+use rh_ctl::clock::{BlockClock, HeadStatus};
 use rh_sender::mock_server::MockTlsServer;
 use rh_sender::types::Mode as SenderMode;
 use rh_submit::{pre_send_window_check, SubmitError, SubmitInput, SubmitMode, Submitter};
 use serde_json::Value;
 use std::io::{BufRead, BufReader};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 fn plan_dto(max_block: u64, deadline: u64) -> rh_plan::PlanDto {
     serde_json::from_value(serde_json::json!({
@@ -108,6 +108,84 @@ fn run(jump: u64, min_block: u64, min_deadline: f64) -> (Result<rh_submit::Submi
     s.set_pre_send_margins(min_block, min_deadline);
     let r = s.submit_order(&input);
     (r, env.journal.recover_open_orders().unwrap().len(), mock_server.request_count())
+}
+
+struct StatusClock { head: u64, status: Mutex<HeadStatus> }
+impl BlockClock for StatusClock {
+    fn head_block(&self) -> u64 { self.head }
+    fn head_status(&self) -> HeadStatus { *self.status.lock().unwrap() }
+}
+
+fn status_submit(status: HeadStatus) -> (Result<rh_submit::SubmitOutcome, SubmitError>, usize) {
+    let server = MockTlsServer::start();
+    let (sender, keys) = create_test_mock_sender(&server, SenderMode::Live);
+    let input = golden_input();
+    let env = TestEnv::new(input.nonce);
+    env.align_with_input(&input);
+    let clock = Arc::new(StatusClock { head: input.l2_head_block, status: Mutex::new(status) });
+    let mut submitter = Submitter::new_test_mock(env.gate.clone(), Arc::new(create_test_signer()), sender, clock, Some(keys), true, SubmitMode::Live);
+    let result = submitter.submit_order(&input);
+    (result, server.request_count())
+}
+
+#[test]
+fn submitter_m2_head_freshness_matrix_and_recovery() {
+    for status in [
+        HeadStatus { age_ms: Some(0), ws_up: false },
+        HeadStatus { age_ms: None, ws_up: true },
+        HeadStatus { age_ms: Some(301), ws_up: true },
+    ] {
+        let (result, requests) = status_submit(status);
+        assert!(matches!(result, Err(SubmitError::GateRefused(rh_ctl::Refusal { reason: rh_ctl::error::RefusalReason::HeadStale, .. }))));
+        assert_eq!(requests, 0);
+    }
+    let (boundary, _) = status_submit(HeadStatus { age_ms: Some(300), ws_up: true });
+    assert!(boundary.is_ok(), "max age is inclusive: {:?}", boundary.err());
+
+    let server = MockTlsServer::start();
+    let (sender, keys) = create_test_mock_sender(&server, SenderMode::Live);
+    let input = golden_input();
+    let env = TestEnv::new(input.nonce);
+    env.align_with_input(&input);
+    let clock = Arc::new(StatusClock { head: input.l2_head_block, status: Mutex::new(HeadStatus { age_ms: Some(0), ws_up: false }) });
+    let mut submitter = Submitter::new_test_mock(env.gate.clone(), Arc::new(create_test_signer()), sender, clock.clone(), Some(keys), true, SubmitMode::Live);
+    assert!(matches!(submitter.submit_order(&input), Err(SubmitError::GateRefused(rh_ctl::Refusal { reason: rh_ctl::error::RefusalReason::HeadStale, .. }))));
+    *clock.status.lock().unwrap() = HeadStatus { age_ms: Some(0), ws_up: true };
+    assert!(submitter.submit_order(&input).is_ok(), "first head frame after reconnect restores allowance");
+}
+
+struct N5StaleClock { head: u64, calls: AtomicU64, n5_status: HeadStatus }
+impl BlockClock for N5StaleClock {
+    fn head_block(&self) -> u64 { self.head }
+    fn head_status(&self) -> HeadStatus {
+        if self.calls.fetch_add(1, Ordering::SeqCst) == 0 { HeadStatus { age_ms: Some(0), ws_up: true } }
+        else { self.n5_status }
+    }
+}
+
+fn n5_submit(status: HeadStatus) -> (Result<rh_submit::SubmitOutcome, SubmitError>, usize) {
+    let server = MockTlsServer::start();
+    let (sender, keys) = create_test_mock_sender(&server, SenderMode::Live);
+    let input = golden_input();
+    let env = TestEnv::new(input.nonce);
+    env.align_with_input(&input);
+    let clock = Arc::new(N5StaleClock { head: input.l2_head_block, calls: AtomicU64::new(0), n5_status: status });
+    let mut submitter = Submitter::new_test_mock(env.gate.clone(), Arc::new(create_test_signer()), sender, clock.clone(), Some(keys), true, SubmitMode::Live);
+    submitter.set_pre_send_margins(15, 1.5);
+    let result = submitter.submit_order(&input);
+    assert!(clock.calls.load(Ordering::SeqCst) >= 2, "both M2 and N5 freshness checks must be reached");
+    (result, server.request_count())
+}
+
+#[test]
+fn n5_pre_send_freshness_matrix() {
+    for status in [HeadStatus { age_ms: Some(0), ws_up: false }, HeadStatus { age_ms: None, ws_up: true }, HeadStatus { age_ms: Some(301), ws_up: true }] {
+        let (result, requests) = n5_submit(status);
+        assert!(matches!(result, Err(SubmitError::GateRefused(rh_ctl::Refusal { reason: rh_ctl::error::RefusalReason::HeadStale, .. }))), "expected N5 HeadStale, got {result:?}");
+        assert_eq!(requests, 0);
+    }
+    let (boundary, _) = n5_submit(HeadStatus { age_ms: Some(300), ws_up: true });
+    assert!(boundary.is_ok(), "age == max must pass N5: {:?}", boundary.err());
 }
 
 #[test]
