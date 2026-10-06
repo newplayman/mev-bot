@@ -489,7 +489,7 @@ pub fn order_to_submit_input(
         inp.gas_price_wei as i64,
         eth_usd,
         quote_token_usd,
-        &plan_cfg,
+        plan_cfg,
         // D2: plan prices minProfit with the UN-multiplied estimate (plan_cfg.gas_limit_est, matching Python live_plan.py:358);
         // the x1.3 signed gas_limit is only used in the signed tx, not in rh_plan.
         Some(plan_cfg.gas_limit_est),

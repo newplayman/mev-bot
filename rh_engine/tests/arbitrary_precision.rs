@@ -144,7 +144,7 @@ fn applied_jobs_and_decision_line_round_trip_in_engine_build() {
         AppliedJob::MarketRefs {
             id: Some(18),
             base_fee_wei: Some(20_000_000),
-            wall: 1_791_288_288.26469,
+            wall: 1_791_288_288.264_69,
         },
         AppliedJob::MarketRefs {
             id: None,
