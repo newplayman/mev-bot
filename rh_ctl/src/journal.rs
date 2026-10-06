@@ -1567,13 +1567,10 @@ pub fn scan_records_range(
         file.read_exact_at(&mut magic_buf, offset)?;
 
         if magic_buf == [0, 0, 0, 0] {
-            if !is_all_zeros_to_end_file(file, offset + 4, bound)? {
-                return Err(CtlError::JournalCorrupt(format!(
-                    "Non-zero data found after all-zero magic at offset {} (fail-closed against zeroed head/middle)",
-                    offset
-                )));
-            }
-            break;
+            return Err(CtlError::JournalCorrupt(format!(
+                "All-zero magic inside write_pos at offset {} (fail-closed against zeroed record)",
+                offset
+            )));
         }
 
         if magic_buf != MAGIC {
