@@ -69,11 +69,11 @@ pub fn parse_endpoint_ip(endpoint: &str) -> Option<std::net::IpAddr> {
     }
 
     // Handle bracketed IPv6: [2001:db8::1]:80 or [::1]:80 or [::1]
-    if let Some(stripped) = ep.strip_prefix('[') {
-        if let Some(end_bracket) = stripped.find(']') {
-            let ip_str = &stripped[..end_bracket];
-            return ip_str.parse::<std::net::IpAddr>().ok();
-        }
+    if let Some(stripped) = ep.strip_prefix('[')
+        && let Some(end_bracket) = stripped.find(']')
+    {
+        let ip_str = &stripped[..end_bracket];
+        return ip_str.parse::<std::net::IpAddr>().ok();
     }
 
     // Direct IpAddr parse (no port)
@@ -109,19 +109,19 @@ pub fn is_socket_line_strictly_loopback(s: &str) -> bool {
     // If string is from Linux proc: local=HEXIP:PORT rem=HEXIP:PORT
     if clean.starts_with("local=") {
         for part in clean.split_whitespace() {
-            if let Some(val) = part.strip_prefix("local=").or_else(|| part.strip_prefix("rem=")) {
-                if let Some(colon) = val.find(':') {
-                    let hex_ip = &val[..colon];
-                    if hex_ip.len() == 8 {
-                        if let Ok(num) = u32::from_str_radix(hex_ip, 16) {
-                            let ip = std::net::Ipv4Addr::from(u32::from_be(num));
-                            if part.starts_with("rem=") && ip == std::net::Ipv4Addr::UNSPECIFIED {
-                                continue;
-                            }
-                            if !ip.is_loopback() {
-                                return false;
-                            }
-                        }
+            if let Some(val) = part.strip_prefix("local=").or_else(|| part.strip_prefix("rem="))
+                && let Some(colon) = val.find(':')
+            {
+                let hex_ip = &val[..colon];
+                if hex_ip.len() == 8
+                    && let Ok(num) = u32::from_str_radix(hex_ip, 16)
+                {
+                    let ip = std::net::Ipv4Addr::from(u32::from_be(num));
+                    if part.starts_with("rem=") && ip == std::net::Ipv4Addr::UNSPECIFIED {
+                        continue;
+                    }
+                    if !ip.is_loopback() {
+                        return false;
                     }
                 }
             }

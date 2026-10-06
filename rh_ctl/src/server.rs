@@ -2,7 +2,7 @@ use crate::clock::DynClock;
 use crate::error::CtlError;
 use crate::gate::Gate;
 use crate::types::{
-    parse_inbound_line, Hello, InboundMessage, OutboundMessage,
+    parse_inbound_line, Halted, Hello, InboundMessage, OutboundMessage,
 };
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
@@ -232,10 +232,30 @@ impl ControlPlaneServer {
                         if let Ok(reader_stream) = stream.try_clone() {
                             let writer_stream = stream;
 
-                            // Send `hello` message immediately
-                            let open_orders = gate
-                                .recover_open_orders_from_journal()
-                                .unwrap_or_default();
+                            // Send `hello` message immediately.
+                            // M4: recovery failure is fail-closed: halt + refuse the handshake
+                            // (no hello is sent; the client receives `halted` and the socket closes).
+                            let open_orders = match gate.open_orders_for_hello() {
+                                Ok(v) => v,
+                                Err(_) => {
+                                    let reason = gate
+                                        .halt_reason()
+                                        .unwrap_or_else(|| "JOURNAL_RECOVERY_FAILED".to_string());
+                                    let halted = Halted {
+                                        msg_type: "halted".to_string(),
+                                        seq: gate.next_seq(),
+                                        ts_ms: clock.wall_now_ms(),
+                                        reason,
+                                    };
+                                    let mut ws = writer_stream;
+                                    if let Ok(line) = serde_json::to_string(&OutboundMessage::Halted(halted)) {
+                                        let _ = ws.write_all(format!("{}\n", line).as_bytes());
+                                        let _ = ws.flush();
+                                    }
+                                    halted_flushed.store(true, Ordering::Release);
+                                    continue;
+                                }
+                            };
 
                             let hello = Hello {
                                 msg_type: "hello".to_string(),
@@ -411,7 +431,12 @@ impl ControlPlaneServer {
                             InboundMessage::RevokeLease(rev) => {
                                 gate.revoke_lease(&rev.lease_id, &rev.reason);
                                 // M6+: Re-send hello after revoke/reconnect so bridge can grant lease again
-                                let open_orders = gate.recover_open_orders_from_journal().unwrap_or_default();
+                                // M4: recovery failure -> gate halted (halted msg is routed to the client
+                                // by the server loop); do NOT send a hello with an empty open_orders.
+                                let open_orders = match gate.open_orders_for_hello() {
+                                    Ok(v) => v,
+                                    Err(_) => continue,
+                                };
                                 let hello = Hello {
                                     msg_type: "hello".to_string(),
                                     seq: gate.next_seq(),

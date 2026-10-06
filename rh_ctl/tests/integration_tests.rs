@@ -1541,3 +1541,162 @@ fn test_m4_server_wait_for_halted_flush_with_connected_client() {
     server.shutdown();
 }
 
+
+// ============================================================================
+// M4 (v0.4 review): journal recovery failure must be fail-closed, never an empty hello.
+// ============================================================================
+
+/// Reads lines until EOF / timeout; returns every line received.
+fn read_all_lines(reader: &mut BufReader<UnixStream>, timeout_ms: u64) -> Vec<String> {
+    let mut out = Vec::new();
+    let start = Instant::now();
+    loop {
+        let mut line = String::new();
+        match reader.read_line(&mut line) {
+            Ok(0) => return out,
+            Ok(_) => out.push(line),
+            Err(ref e)
+                if e.kind() == std::io::ErrorKind::WouldBlock
+                    || e.kind() == std::io::ErrorKind::TimedOut =>
+            {
+                if start.elapsed().as_millis() > timeout_ms as u128 {
+                    return out;
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(_) => return out,
+        }
+    }
+}
+
+fn write_v1_intent_record(path: &std::path::Path, order: &OrderSent) {
+    use std::os::unix::fs::OpenOptionsExt;
+    let payload = serde_json::to_vec(order).unwrap();
+    let mut ph = crc32fast::Hasher::new();
+    ph.update(&payload);
+    let mut header = [0u8; 24];
+    header[0..4].copy_from_slice(b"RHPJ");
+    header[4] = 1; // v1
+    header[5] = 1; // intent
+    header[8..12].copy_from_slice(&(payload.len() as u32).to_le_bytes());
+    header[12..16].copy_from_slice(&ph.finalize().to_le_bytes());
+    let mut hh = crc32fast::Hasher::new();
+    hh.update(&header[0..16]);
+    header[16..20].copy_from_slice(&hh.finalize().to_le_bytes());
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path)
+        .unwrap();
+    f.write_all(&header).unwrap();
+    f.write_all(&payload).unwrap();
+    f.sync_all().unwrap();
+}
+
+fn dummy_open_order(id: &str, nonce: u64) -> OrderSent {
+    OrderSent {
+        msg_type: "order_sent".to_string(),
+        seq: 1,
+        ts_ms: 1000,
+        order_id: id.to_string(),
+        lease_id: "L1".to_string(),
+        nonce,
+        tx_hash: "0x111".to_string(),
+        worst_case_wei: 1_000,
+        quote_block: 10,
+        head_block_at_send: 10,
+        journal_seq: 1,
+        t_int_ns: 500,
+    }
+}
+
+#[test]
+fn test_m4_hello_reports_unfinished_v1_intent_in_open_orders() {
+    let env = TestEnv::new();
+    write_v1_intent_record(&env.journal_path, &dummy_open_order("v1-unfinished-hello", 42));
+    let clock = Arc::new(MockClock::new(1_000));
+    let (gate, server) = setup_system(&env, clock, 100);
+
+    let stream = UnixStream::connect(&env.sock_path).expect("connect");
+    stream.set_read_timeout(Some(Duration::from_millis(50))).unwrap();
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let hello: serde_json::Value =
+        serde_json::from_str(&read_line_timeout(&mut reader, 2000)).expect("parse hello");
+    assert_eq!(hello["type"], "hello");
+    let open = hello["open_orders"].as_array().expect("open_orders array");
+    assert_eq!(open.len(), 1, "hello.open_orders: {:?}", open);
+    assert_eq!(open[0]["order_id"], "v1-unfinished-hello");
+    assert_eq!(open[0]["nonce"], 42);
+    assert!(!gate.is_halted());
+    server.shutdown();
+}
+
+#[test]
+fn test_m4_corrupt_journal_halts_and_refuses_handshake() {
+    let env = TestEnv::new();
+    let clock = Arc::new(MockClock::new(1_000));
+    let (gate, server) = setup_system(&env, clock, 100);
+
+    // Corrupt the journal AFTER it was opened: invalid magic at offset 0 followed by a valid
+    // magic later (so it is not a clean torn tail) -> JournalCorrupt on rescan.
+    {
+        use std::os::unix::fs::FileExt;
+        let f = std::fs::OpenOptions::new().write(true).open(&env.journal_path).unwrap();
+        f.write_all_at(b"XXXXXXXXRHPJ", 0).unwrap();
+        f.sync_all().unwrap();
+    }
+
+    let stream = UnixStream::connect(&env.sock_path).expect("connect");
+    stream.set_read_timeout(Some(Duration::from_millis(50))).unwrap();
+    let mut reader = BufReader::new(stream.try_clone().unwrap());
+    let lines = read_all_lines(&mut reader, 3000);
+
+    assert!(
+        !lines.iter().any(|l| l.contains("\"type\":\"hello\"")),
+        "hello must NOT be sent (fail-open with empty open_orders): {:?}",
+        lines
+    );
+    let halted_line = lines
+        .iter()
+        .find(|l| l.contains("\"type\":\"halted\""))
+        .unwrap_or_else(|| panic!("client must receive halted, got {:?}", lines));
+    let halted: serde_json::Value = serde_json::from_str(halted_line).unwrap();
+    let reason = halted["reason"].as_str().unwrap();
+    assert!(reason.starts_with("JOURNAL_RECOVERY_FAILED"), "reason={}", reason);
+    assert!(gate.is_halted(), "gate must be latched halted");
+    assert!(gate.halt_reason().unwrap().starts_with("JOURNAL_RECOVERY_FAILED"));
+    server.shutdown();
+}
+
+#[test]
+fn test_m4_open_orders_cached_no_rescan_without_state_change() {
+    let env = TestEnv::new();
+    let journal = PresendJournal::open(&env.journal_path).expect("open");
+    journal.append_intent(&dummy_open_order("cache-1", 1)).unwrap();
+
+    let first = journal.open_orders_cached().expect("first");
+    assert_eq!(first.len(), 1);
+
+    // Corrupt the file behind the journal's back. With no append since the snapshot, the cache
+    // must be served WITHOUT a rescan (a rescan would now fail with JournalCorrupt).
+    {
+        use std::os::unix::fs::FileExt;
+        let f = std::fs::OpenOptions::new().write(true).open(&env.journal_path).unwrap();
+        f.write_all_at(b"XXXXXXXXRHPJ", 0).unwrap();
+        f.sync_all().unwrap();
+    }
+    let epoch = journal.change_epoch();
+    let second = journal.open_orders_cached().expect("served from cache, no rescan");
+    assert_eq!(second.len(), 1, "cached snapshot unchanged");
+    assert_eq!(journal.change_epoch(), epoch);
+
+    // A state change (append) invalidates the cache -> next call rescans and now FAILS (never empty).
+    let _ = journal.append_aborted("cache-1", "test");
+    assert!(journal.change_epoch() > epoch, "append must bump the epoch");
+    assert!(
+        journal.open_orders_cached().is_err(),
+        "after a state change the rescan must run and surface the corruption as Err, not an empty list"
+    );
+}

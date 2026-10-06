@@ -246,6 +246,20 @@ impl Gate {
         self.last_seen_head.store(head, Ordering::Release);
     }
 
+    /// M4: open orders for `hello.open_orders`, served from the journal's epoch cache.
+    /// FAIL-CLOSED: if the journal cannot be recovered (corrupt, I/O error) the gate latches
+    /// `halt("JOURNAL_RECOVERY_FAILED: ...")` and this returns `Err`; callers must refuse the
+    /// handshake. An empty list is returned ONLY when recovery succeeded and nothing is open.
+    pub fn open_orders_for_hello(&self) -> Result<Vec<OrderSent>, CtlError> {
+        match self.journal.open_orders_cached() {
+            Ok(v) => Ok(v),
+            Err(e) => {
+                self.halt(&format!("JOURNAL_RECOVERY_FAILED: {}", e));
+                Err(e)
+            }
+        }
+    }
+
     pub fn recover_open_orders_from_journal(&self) -> Result<Vec<OrderSent>, CtlError> {
         self.journal.recover_open_orders()
     }

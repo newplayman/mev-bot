@@ -8,9 +8,10 @@ use std::io::{Seek, SeekFrom, Write};
 use std::os::unix::fs::{FileExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{sync_channel, SyncSender};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 #[cfg(any(test, feature = "test-helpers"))]
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering as AtomicOrdering};
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 pub const MAGIC: [u8; 4] = *b"RHPJ";
@@ -107,6 +108,11 @@ pub struct PresendJournal {
     _extender_handle: Option<JoinHandle<()>>,
     #[cfg(any(test, feature = "test-helpers"))]
     fault: Arc<SyncFaultHook>,
+    /// M4: bumped (atomic add, no allocation) after every successful append; lets
+    /// `open_orders_cached` skip the full journal rescan when nothing changed.
+    change_epoch: AtomicU64,
+    /// M4: cached open-orders snapshot tagged with the `change_epoch` it was computed at.
+    open_cache: Mutex<Option<(u64, Vec<OrderSent>)>>,
 }
 
 impl std::fmt::Debug for PresendJournal {
@@ -309,6 +315,8 @@ impl PresendJournal {
             _extender_handle: extender_handle,
             #[cfg(any(test, feature = "test-helpers"))]
             fault,
+            change_epoch: AtomicU64::new(0),
+            open_cache: Mutex::new(None),
         })
     }
 
@@ -318,10 +326,38 @@ impl PresendJournal {
         self.fault.clone()
     }
 
-    /// Recovers uncompleted intents on startup for `hello.open_orders`.
+    /// Full journal rescan under the journal lock (startup / explicit recovery only).
+    /// NOT for per-hello use: see `open_orders_cached`.
     pub fn recover_open_orders(&self) -> Result<Vec<OrderSent>, CtlError> {
         let mut inner = self.inner.lock().unwrap();
         inner.scan_and_recover(true)
+    }
+
+    /// M4: open (uncompleted) orders for `hello.open_orders`, cached.
+    /// The journal is rescanned (under the journal lock) only when an append happened since
+    /// the cached snapshot was taken; repeated hellos with no state change are served from
+    /// the cache without touching the journal lock for longer than a short epoch compare.
+    /// A rescan failure is returned as `Err` and is NEVER turned into an empty list.
+    pub fn open_orders_cached(&self) -> Result<Vec<OrderSent>, CtlError> {
+        {
+            let cache = self.open_cache.lock().unwrap();
+            if let Some((epoch, orders)) = cache.as_ref() {
+                if *epoch == self.change_epoch.load(AtomicOrdering::SeqCst) {
+                    return Ok(orders.clone());
+                }
+            }
+        }
+        let mut inner = self.inner.lock().unwrap();
+        // Appends bump the epoch while holding `inner`, so reading it here is consistent.
+        let epoch = self.change_epoch.load(AtomicOrdering::SeqCst);
+        let orders = inner.scan_and_recover(true)?;
+        *self.open_cache.lock().unwrap() = Some((epoch, orders.clone()));
+        Ok(orders)
+    }
+
+    /// Test/diagnostic: number of successful appends so far (cache invalidation epoch).
+    pub fn change_epoch(&self) -> u64 {
+        self.change_epoch.load(AtomicOrdering::SeqCst)
     }
 
     /// Appends a fixed-layout binary intent record (v2) and fdatasyncs before the permit can be committed.
@@ -329,6 +365,7 @@ impl PresendJournal {
     pub fn append_intent(&self, order: &OrderSent) -> Result<u64, CtlError> {
         let mut inner = self.inner.lock().unwrap();
         let (seq, needs_extend, next_target) = inner.write_intent_v2(order)?;
+        self.change_epoch.fetch_add(1, AtomicOrdering::SeqCst);
 
         // Trigger background extender asynchronously if below low-water mark (non-blocking)
         if needs_extend {
@@ -350,7 +387,9 @@ impl PresendJournal {
             gas_spent_wei,
         })?;
         let mut inner = self.inner.lock().unwrap();
-        inner.write_v2_payload_record(RecordType::Outcome, &payload)
+        let r = inner.write_v2_payload_record(RecordType::Outcome, &payload)?;
+        self.change_epoch.fetch_add(1, AtomicOrdering::SeqCst);
+        Ok(r)
     }
 
     /// Appends an abort record and fdatasyncs (called from aux path).
@@ -360,7 +399,9 @@ impl PresendJournal {
             reason: reason.to_string(),
         })?;
         let mut inner = self.inner.lock().unwrap();
-        inner.write_v2_payload_record(RecordType::Aborted, &payload)
+        let r = inner.write_v2_payload_record(RecordType::Aborted, &payload)?;
+        self.change_epoch.fetch_add(1, AtomicOrdering::SeqCst);
+        Ok(r)
     }
 
     pub fn current_seq(&self) -> u64 {
