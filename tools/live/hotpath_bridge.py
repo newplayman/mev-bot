@@ -24,6 +24,7 @@ import time
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 from urllib import request as url_request
 from urllib.error import URLError
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
@@ -207,6 +208,100 @@ class ReadRpcClient:
         return self._call("eth_getTransactionReceipt", [tx_hash])
 
 
+MOCK_LIVE_BANNER = (
+    "================================================================================\n"
+    "                      MOCK-LIVE TEST MODE (loopback only)                       \n"
+    "================================================================================"
+)
+
+
+def is_under_forbidden_path(path: Any, forbidden_root: str = "/home/ubuntu/rh") -> bool:
+    """Check if path or its realpath target is under forbidden_root.
+
+    Protects against symlink escapes by resolving realpath as well as raw path.
+    """
+    if path is None or not str(path).strip():
+        return False
+    path_str = str(path).strip()
+    try:
+        p_abs = os.path.abspath(os.path.expanduser(path_str))
+        p_real = os.path.realpath(p_abs)
+    except Exception:
+        return False
+
+    f_abs = os.path.abspath(os.path.expanduser(forbidden_root))
+    f_real = os.path.realpath(f_abs)
+    roots = [f_abs]
+    if f_real not in roots:
+        roots.append(f_real)
+
+    for r in roots:
+        r_clean = r.rstrip(os.sep)
+        for p in (p_abs, p_real):
+            p_clean = p.rstrip(os.sep)
+            if p_clean == r_clean or p_clean.startswith(r_clean + os.sep):
+                return True
+    return False
+
+
+def is_loopback_rpc_url(rpc_url: Optional[str]) -> bool:
+    """Check if RPC URL hostname is strictly 127.0.0.1 or localhost."""
+    if not rpc_url or not str(rpc_url).strip():
+        return False
+    raw = str(rpc_url).strip()
+    to_parse = raw if "://" in raw else f"//{raw}"
+    try:
+        parsed = urlparse(to_parse)
+        host = (parsed.hostname or "").lower()
+        return host in ("127.0.0.1", "localhost")
+    except Exception:
+        return False
+
+
+def validate_mock_live_safety(cfg: BridgeConfig, gov: Optional[Governor] = None) -> None:
+    """Validate safety invariants when --accept-mock-live is enabled.
+
+    Must fail-closed and exit non-zero if:
+    1. --state-dir, --out-dir, --ctl-sock, or Governor state/audit/kill are under /home/ubuntu/rh
+    2. --read-rpc-url is not loopback (127.0.0.1 or localhost)
+    3. --limits-file is under /home/ubuntu/rh/secrets/
+    """
+    forbidden_rh = "/home/ubuntu/rh"
+    paths_to_check: List[Tuple[str, Any]] = [
+        ("--ctl-sock", cfg.ctl_sock),
+        ("--out-dir", cfg.out_dir),
+    ]
+    if cfg.state_dir is not None:
+        paths_to_check.append(("--state-dir", cfg.state_dir))
+
+    if gov is not None:
+        paths_to_check.extend([
+            ("governor.state_file", gov.config.state_file),
+            ("governor.audit_log_path", gov.config.audit_log_path),
+            ("governor.kill_switch_file", gov.config.kill_switch_file),
+        ])
+
+    for name, p in paths_to_check:
+        if p is not None and is_under_forbidden_path(p, forbidden_rh):
+            sys.stderr.write(
+                f"FATAL: [mock-live safety check] {name} ({p}) is under {forbidden_rh}\n"
+            )
+            sys.exit(1)
+
+    if not is_loopback_rpc_url(cfg.read_rpc_url):
+        sys.stderr.write(
+            f"FATAL: [mock-live safety check] --read-rpc-url host must be 127.0.0.1 or localhost (got: {cfg.read_rpc_url})\n"
+        )
+        sys.exit(1)
+
+    forbidden_secrets = "/home/ubuntu/rh/secrets"
+    if cfg.limits_file is not None and is_under_forbidden_path(cfg.limits_file, forbidden_secrets):
+        sys.stderr.write(
+            f"FATAL: [mock-live safety check] --limits-file ({cfg.limits_file}) is under {forbidden_secrets}\n"
+        )
+        sys.exit(1)
+
+
 @dataclass
 class BridgeConfig:
     ctl_sock: Path
@@ -224,6 +319,7 @@ class BridgeConfig:
     executor_address: Optional[str] = None
     max_spend_wei: Optional[int] = DEFAULT_MAX_SPEND_WEI
     max_gas_wei_per_order: Optional[int] = None
+    accept_mock_live: bool = False
 
 
 class HotpathBridge:
@@ -239,10 +335,17 @@ class HotpathBridge:
         self.rpc = rpc_client
         self.clock = clock or time.time
 
+        if self.cfg.accept_mock_live:
+            validate_mock_live_safety(self.cfg, self.gov)
+
         self.out_dir = Path(config.out_dir)
         self.out_dir.mkdir(parents=True, exist_ok=True)
         self.events_path = self.out_dir / "bridge_events.jsonl"
         self.journal_path = self.out_dir / "runner_orders.jsonl"
+
+        if self.cfg.accept_mock_live:
+            print(MOCK_LIVE_BANNER)
+            self.log_event("MOCK_LIVE_ENABLED")
 
         self.executor_address = config.executor_address.lower() if config.executor_address else None
         self._sent_orders: Dict[str, Dict[str, Any]] = {}
@@ -378,8 +481,17 @@ class HotpathBridge:
             return False, "STATE_FLOCK_NOT_HELD"
         if self.rust_hello.get("armed") not in (True, 1):
             return False, "RUST_NOT_ARMED"
-        if self.rust_hello.get("mode") != "live":
-            return False, "RUST_MODE_NOT_LIVE"
+        mode = self.rust_hello.get("mode")
+        if self.cfg.accept_mock_live:
+            if mode == "live":
+                return False, "live_mode_rejected_in_mock_live"
+            if mode != "mock-live":
+                return False, "RUST_MODE_NOT_MOCK_LIVE"
+        else:
+            if mode == "mock-live":
+                return False, "mock_live_not_accepted"
+            if mode != "live":
+                return False, "RUST_MODE_NOT_LIVE"
         ver = self.rust_hello.get("version")
         if ver is not None and str(ver).strip() != "0.3":
             return False, "UNSUPPORTED_VERSION"
@@ -1016,6 +1128,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Maximum spend limit in wei (aligns with live_runner)")
     p.add_argument("--max-gas-wei-per-order", type=int, default=None,
                    help="Maximum gas wei per order for lease")
+    p.add_argument("--accept-mock-live", action="store_true", default=False,
+                   help="Accept mock-live mode from Rust harness (TEST ENV ONLY; loopback RPC only, non-production paths)")
     add_governor_cli_arguments(p)
     return p
 
@@ -1026,6 +1140,17 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     state_dir = args.state_dir or (Path.home() / ".local" / "state" / "ats" / "bridge")
     out_dir = args.out_dir or (state_dir / "logs")
+
+    if args.accept_mock_live:
+        early_cfg = BridgeConfig(
+            ctl_sock=args.ctl_sock,
+            out_dir=out_dir,
+            state_dir=state_dir,
+            limits_file=args.limits_file,
+            read_rpc_url=args.read_rpc_url,
+            accept_mock_live=True,
+        )
+        validate_mock_live_safety(early_cfg, gov=None)
 
     # Build Governor
     governor = None
@@ -1060,6 +1185,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         executor_address=args.executor_address,
         max_spend_wei=args.max_spend_wei,
         max_gas_wei_per_order=args.max_gas_wei_per_order,
+        accept_mock_live=args.accept_mock_live,
     )
 
     bridge = HotpathBridge(cfg, governor, rpc_client)

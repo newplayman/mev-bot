@@ -300,20 +300,31 @@ def setup_bridge_and_peer(
     grant_leases: bool = True,
     executor_address: Optional[str] = "0x2222222222222222222222222222222222222222",
     state_dir: Optional[Path] = None,
+    accept_mock_live: bool = False,
+    read_rpc_url: Optional[str] = None,
+    limits_file: Optional[Path] = None,
+    ctl_sock: Optional[Path] = None,
+    out_dir: Optional[Path] = None,
 ) -> Tuple[HotpathBridge, FakeRustPeer, MockClock, FakeRpcClient]:
     clock = clock or MockClock()
     gov = gov or make_test_governor(tmp_path)
     rpc = rpc or FakeRpcClient(nonce=42)
 
+    if accept_mock_live and read_rpc_url is None:
+        read_rpc_url = "http://127.0.0.1:8545"
+
     s_bridge, s_peer = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
     cfg = BridgeConfig(
-        ctl_sock=tmp_path / "ctl.sock",
-        out_dir=tmp_path / "out",
+        ctl_sock=ctl_sock or (tmp_path / "ctl.sock"),
+        out_dir=out_dir or (tmp_path / "out"),
         state_dir=state_dir or tmp_path,
         grant_leases=grant_leases,
         receipt_timeout_s=30.0,
         heartbeat_timeout_s=3.0,
         executor_address=executor_address,
+        accept_mock_live=accept_mock_live,
+        read_rpc_url=read_rpc_url,
+        limits_file=limits_file or (tmp_path / "live_limits.toml"),
     )
     bridge = HotpathBridge(cfg, gov, rpc, clock=clock)
     bridge.attach_socket(s_bridge)
@@ -1628,5 +1639,298 @@ def test_v03_hello_version_validation(
     events2 = [json.loads(line) for line in bridge2.events_path.read_text().splitlines() if line]
     warn_events = [e for e in events2 if e.get("kind") == "HELLO_MISSING_VERSION_WARNING"]
     assert len(warn_events) == 1
+
+
+# ==============================================================================
+# MOCK-LIVE TESTS
+# ==============================================================================
+
+
+def test_mock_live_preflight_forbidden_paths(tmp_path: Path):
+    """Test mock-live preflight fails closed when paths are under /home/ubuntu/rh (including symlinks)."""
+    # 1. --state-dir under /home/ubuntu/rh
+    cfg = BridgeConfig(
+        ctl_sock=tmp_path / "ctl.sock",
+        out_dir=tmp_path / "out",
+        state_dir=Path("/home/ubuntu/rh/state"),
+        accept_mock_live=True,
+        read_rpc_url="http://127.0.0.1:8545",
+    )
+    with pytest.raises(SystemExit) as exc:
+        HotpathBridge(cfg, make_test_governor(tmp_path))
+    assert exc.value.code != 0
+
+    # 2. --out-dir under /home/ubuntu/rh
+    cfg = BridgeConfig(
+        ctl_sock=tmp_path / "ctl.sock",
+        out_dir=Path("/home/ubuntu/rh/logs"),
+        state_dir=tmp_path / "state",
+        accept_mock_live=True,
+        read_rpc_url="http://127.0.0.1:8545",
+    )
+    with pytest.raises(SystemExit) as exc:
+        HotpathBridge(cfg, make_test_governor(tmp_path))
+    assert exc.value.code != 0
+
+    # 3. --ctl-sock under /home/ubuntu/rh
+    cfg = BridgeConfig(
+        ctl_sock=Path("/home/ubuntu/rh/run/ctl.sock"),
+        out_dir=tmp_path / "out",
+        state_dir=tmp_path / "state",
+        accept_mock_live=True,
+        read_rpc_url="http://127.0.0.1:8545",
+    )
+    with pytest.raises(SystemExit) as exc:
+        HotpathBridge(cfg, make_test_governor(tmp_path))
+    assert exc.value.code != 0
+
+    # 4. Governor state_file under /home/ubuntu/rh
+    gov = make_test_governor(tmp_path, state_file=Path("/home/ubuntu/rh/gov_state.json"))
+    cfg = BridgeConfig(
+        ctl_sock=tmp_path / "ctl.sock",
+        out_dir=tmp_path / "out",
+        state_dir=tmp_path / "state",
+        accept_mock_live=True,
+        read_rpc_url="http://127.0.0.1:8545",
+    )
+    with pytest.raises(SystemExit) as exc:
+        HotpathBridge(cfg, gov)
+    assert exc.value.code != 0
+
+    # 5. Governor audit_log_path under /home/ubuntu/rh
+    gov = make_test_governor(tmp_path, audit_log_path=Path("/home/ubuntu/rh/gov_audit.jsonl"))
+    with pytest.raises(SystemExit) as exc:
+        HotpathBridge(cfg, gov)
+    assert exc.value.code != 0
+
+    # 6. Governor kill_switch_file under /home/ubuntu/rh
+    gov = make_test_governor(tmp_path, kill_switch_file=Path("/home/ubuntu/rh/LIVE_STOP"))
+    with pytest.raises(SystemExit) as exc:
+        HotpathBridge(cfg, gov)
+    assert exc.value.code != 0
+
+    # 7. Symlink escape check: ctl.sock symlink points into /home/ubuntu/rh
+    symlink_sock = tmp_path / "escape.sock"
+    try:
+        import os
+        os.symlink("/home/ubuntu/rh/run/ctl.sock", symlink_sock)
+        cfg_symlink = BridgeConfig(
+            ctl_sock=symlink_sock,
+            out_dir=tmp_path / "out",
+            state_dir=tmp_path / "state",
+            accept_mock_live=True,
+            read_rpc_url="http://127.0.0.1:8545",
+        )
+        with pytest.raises(SystemExit) as exc:
+            HotpathBridge(cfg_symlink, make_test_governor(tmp_path))
+        assert exc.value.code != 0
+    finally:
+        if symlink_sock.is_symlink() or symlink_sock.exists():
+            symlink_sock.unlink()
+
+
+def test_mock_live_preflight_limits_file(tmp_path: Path):
+    """Test mock-live preflight rejects limits file under /home/ubuntu/rh/secrets/."""
+    # Negative 1: direct secrets path
+    cfg = BridgeConfig(
+        ctl_sock=tmp_path / "ctl.sock",
+        out_dir=tmp_path / "out",
+        state_dir=tmp_path / "state",
+        limits_file=Path("/home/ubuntu/rh/secrets/live_limits.approved.toml"),
+        accept_mock_live=True,
+        read_rpc_url="http://127.0.0.1:8545",
+    )
+    with pytest.raises(SystemExit) as exc:
+        HotpathBridge(cfg, make_test_governor(tmp_path))
+    assert exc.value.code != 0
+
+    # Negative 2: symlink pointing into secrets
+    symlink_limits = tmp_path / "symlink_limits.toml"
+    try:
+        import os
+        os.symlink("/home/ubuntu/rh/secrets/live_limits.approved.toml", symlink_limits)
+        cfg_symlink = BridgeConfig(
+            ctl_sock=tmp_path / "ctl.sock",
+            out_dir=tmp_path / "out",
+            state_dir=tmp_path / "state",
+            limits_file=symlink_limits,
+            accept_mock_live=True,
+            read_rpc_url="http://127.0.0.1:8545",
+        )
+        with pytest.raises(SystemExit) as exc:
+            HotpathBridge(cfg_symlink, make_test_governor(tmp_path))
+        assert exc.value.code != 0
+    finally:
+        if symlink_limits.is_symlink() or symlink_limits.exists():
+            symlink_limits.unlink()
+
+
+def test_mock_live_preflight_rpc_url(tmp_path: Path):
+    """Test mock-live preflight enforces loopback-only RPC URL."""
+    # Negative 1: external IP
+    cfg1 = BridgeConfig(
+        ctl_sock=tmp_path / "ctl.sock",
+        out_dir=tmp_path / "out",
+        state_dir=tmp_path / "state",
+        accept_mock_live=True,
+        read_rpc_url="http://192.168.1.1:8545",
+    )
+    with pytest.raises(SystemExit) as exc:
+        HotpathBridge(cfg1, make_test_governor(tmp_path))
+    assert exc.value.code != 0
+
+    # Negative 2: public node domain
+    cfg2 = BridgeConfig(
+        ctl_sock=tmp_path / "ctl.sock",
+        out_dir=tmp_path / "out",
+        state_dir=tmp_path / "state",
+        accept_mock_live=True,
+        read_rpc_url="https://arbitrum-one.publicnode.com",
+    )
+    with pytest.raises(SystemExit) as exc:
+        HotpathBridge(cfg2, make_test_governor(tmp_path))
+    assert exc.value.code != 0
+
+    # Negative 3: None RPC URL
+    cfg3 = BridgeConfig(
+        ctl_sock=tmp_path / "ctl.sock",
+        out_dir=tmp_path / "out",
+        state_dir=tmp_path / "state",
+        accept_mock_live=True,
+        read_rpc_url=None,
+    )
+    with pytest.raises(SystemExit) as exc:
+        HotpathBridge(cfg3, make_test_governor(tmp_path))
+    assert exc.value.code != 0
+
+    # Positive 1: 127.0.0.1
+    cfg_ok1 = BridgeConfig(
+        ctl_sock=tmp_path / "ctl.sock",
+        out_dir=tmp_path / "out_ok1",
+        state_dir=tmp_path / "state_ok1",
+        accept_mock_live=True,
+        read_rpc_url="http://127.0.0.1:8545",
+    )
+    b1 = HotpathBridge(cfg_ok1, make_test_governor(tmp_path / "gov_ok1"))
+    assert b1 is not None
+
+    # Positive 2: localhost
+    cfg_ok2 = BridgeConfig(
+        ctl_sock=tmp_path / "ctl.sock",
+        out_dir=tmp_path / "out_ok2",
+        state_dir=tmp_path / "state_ok2",
+        accept_mock_live=True,
+        read_rpc_url="http://localhost:8545",
+    )
+    b2 = HotpathBridge(cfg_ok2, make_test_governor(tmp_path / "gov_ok2"))
+    assert b2 is not None
+
+
+def test_mock_live_banner_and_event_logged(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    """Test mock-live test mode prints banner and logs MOCK_LIVE_ENABLED event."""
+    bridge, peer, clock, rpc = setup_bridge_and_peer(
+        tmp_path,
+        accept_mock_live=True,
+        read_rpc_url="http://127.0.0.1:8545",
+    )
+    captured = capsys.readouterr()
+    assert "MOCK-LIVE TEST MODE (loopback only)" in captured.out or "MOCK-LIVE TEST MODE (loopback only)" in captured.err
+
+    events = [json.loads(line) for line in bridge.events_path.read_text().splitlines() if line]
+    mock_events = [e for e in events if e.get("kind") == "MOCK_LIVE_ENABLED"]
+    assert len(mock_events) == 1
+
+
+def test_mode_and_switch_matrix_4_quadrants(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Test the 4 quadrants of (accept_mock_live, mode) matrix."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+
+    # Q1: accept_mock_live=False, mode="live" -> GRANTED
+    b1, p1, _, _ = setup_bridge_and_peer(tmp_path / "q1", accept_mock_live=False)
+    p1.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=10)
+    b1.poll_once()
+    assert b1.active_lease is not None
+    assert len([m for m in p1.read_msgs() if m["type"] == "grant_lease"]) == 1
+
+    # Q2: accept_mock_live=False, mode="mock-live" -> REFUSED with reason=mock_live_not_accepted
+    b2, p2, _, _ = setup_bridge_and_peer(tmp_path / "q2", accept_mock_live=False)
+    p2.send_hello(mode="mock-live", armed=True, state_flock_held=True, local_nonce=10)
+    b2.poll_once()
+    assert b2.active_lease is None
+    assert len([m for m in p2.read_msgs() if m["type"] == "grant_lease"]) == 0
+    ev2 = [json.loads(line) for line in b2.events_path.read_text().splitlines() if line]
+    lease_refused = [e for e in ev2 if e.get("kind") == "LEASE_NOT_GRANTED"]
+    assert len(lease_refused) >= 1
+    assert lease_refused[-1]["reason"] == "mock_live_not_accepted"
+
+    # Q3: accept_mock_live=True, mode="mock-live" -> GRANTED
+    b3, p3, _, _ = setup_bridge_and_peer(tmp_path / "q3", accept_mock_live=True)
+    p3.send_hello(mode="mock-live", armed=True, state_flock_held=True, local_nonce=10)
+    b3.poll_once()
+    assert b3.active_lease is not None
+    assert len([m for m in p3.read_msgs() if m["type"] == "grant_lease"]) == 1
+
+    # Q4: accept_mock_live=True, mode="live" -> REFUSED (prevent connecting real rust)
+    b4, p4, _, _ = setup_bridge_and_peer(tmp_path / "q4", accept_mock_live=True)
+    p4.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=10)
+    b4.poll_once()
+    assert b4.active_lease is None
+    assert len([m for m in p4.read_msgs() if m["type"] == "grant_lease"]) == 0
+    ev4 = [json.loads(line) for line in b4.events_path.read_text().splitlines() if line]
+    lease_refused4 = [e for e in ev4 if e.get("kind") == "LEASE_NOT_GRANTED"]
+    assert len(lease_refused4) >= 1
+    assert "live_mode_rejected_in_mock_live" in lease_refused4[-1]["reason"]
+
+
+def test_mock_live_full_lifecycle_grant_sent_outcome_ack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Test full grant->sent->outcome->ack lifecycle with fake peer in mock-live mode."""
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(
+        tmp_path,
+        accept_mock_live=True,
+        read_rpc_url="http://127.0.0.1:8545",
+    )
+
+    # 1. Hello from fake Rust peer in mock-live mode
+    peer.send_hello(mode="mock-live", armed=True, state_flock_held=True, local_nonce=77)
+    bridge.poll_once()
+
+    # 2. Bridge issues grant_lease
+    grants = [m for m in peer.read_msgs() if m["type"] == "grant_lease"]
+    assert len(grants) == 1
+    grant = grants[0]
+    lease_id = grant["lease_id"]
+    assert grant["nonce_expected"] == 42
+    assert bridge.active_lease is not None
+
+    # 3. Rust sends order_sent
+    tx_hash = "0x" + "bb" * 32
+    rpc.set_receipt(tx_hash, status=1, gas_used=50000, effective_gas_price=10**9)
+    peer.send_order_sent(
+        order_id="mock_ord_1",
+        lease_id=lease_id,
+        tx_hash=tx_hash,
+        nonce=42,
+        worst_case_wei=200_000_000_000_000,
+    )
+    bridge.poll_once()
+    assert bridge.in_flight_order_id == "mock_ord_1"
+
+    # 4. Rust sends order_outcome
+    peer.send_order_outcome(
+        order_id="mock_ord_1",
+        result="success",
+        gas_spent_wei=50000 * 10**9,
+        tx_hash=tx_hash,
+    )
+    bridge.poll_once()
+
+    # 5. Bridge verifies receipt and responds with outcome_ack
+    assert bridge.in_flight_order_id is None
+    acks = [m for m in peer.read_msgs() if m["type"] == "outcome_ack"]
+    assert len(acks) == 1
+    assert acks[0]["order_id"] == "mock_ord_1"
+    assert acks[0]["governor_ok"] is True
+
 
 

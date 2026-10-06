@@ -128,3 +128,53 @@ python -m tools.live.hotpath_bridge \
 1. **`order_outcome` 必带 `tx_hash` 且校验一致性**：若缺失或与 `order_sent` 记录不一致，判为协议违规立即 revoke lease 并进入 halted 状态；按 order_id 回溯仅在日志中记录作为诊断依据，不再作为放行放行依据。
 2. **Rust 心跳与静默安全闭环**：支持 Rust 空闲时每 1 s 发送 `lease_ack`（包含无 lease 时 `lease_id=null`）维持心跳；超过 3 s 未收到任何合法消息触发 `RUST_SILENT` 撤销 lease 并停止续发与新发；恢复收到非 hello 消息不自动恢复发 lease，严格要求重新握手 hello 并执行启动对账。同时在 hello 中严格校验协议版本为 `0.3`。
 3. **`token_deltas` 严格结构解析与二阶核验**：标准化解析 `[{"token": "0x...", "holder": "0x...(executor_address)", "amount": "<十进制有符号字符串>"}]`；结构非法立即协议违规 halt；与读通道 receipt 从 Transfer/ArbExecuted 事件计算的 token 净变动交叉核验，若不一致触发 `OUTCOME_DELTAS_MISMATCH` 告警并撤销 lease。
+
+---
+
+## 五、mock-live 联调
+
+为了支持在开发与 CI 测试环境中与 `rh-ctl-harness` 联调全链路（`grant_lease` → `order_sent` → `order_outcome` → `outcome_ack`），热路径桥接提供了 `--accept-mock-live` CLI 开关。
+
+### 1. 为什么需要 mock-live 模式
+在生产环境下，热路径桥接严格要求 Rust 对端在 `hello` 握手中上报 `mode == "live"` 才允许发放交易 lease。但在本地或测试自动化环境中，测试桩或 harness 通常以 `mode = "mock-live"` 启动，既能模拟真实生产的订单生命周期状态流转，又避免被误判为真实线上热路径进程。
+
+### 2. 严格安全前置检查（Fail-Closed 安全屏障）
+开启 `--accept-mock-live` 开关时，桥接将在启动阶段进行严格的前置安全校验，**必须同时满足**以下全部条件，否则立即以非零状态码退出并打印原因：
+1. **生产路径隔离与防逃逸**：
+   - `--state-dir`、`--out-dir`、`--ctl-sock`、以及 Governor 的 `state_file`、`audit_log_path`、`kill_switch_file` 均**不在** `/home/ubuntu/rh` 之下。
+   - 使用规范化绝对路径与 `realpath` 进行深度前缀比较，坚决拒绝符号链接（symlink）逃逸。
+2. **环回 RPC 隔离（Loopback Only）**：
+   - `--read-rpc-url` 必须显式提供，且其主机名严格限定为 `127.0.0.1` 或 `localhost`，禁止外联任何远程或外部 RPC 节点。
+3. **机密配置隔离**：
+   - `--limits-file` 若提供，严禁指向 `/home/ubuntu/rh/secrets/` 及其子路径。
+4. **启动横幅与审计事件**：
+   - 安全检查全部通过后，启动时在终端打印醒目横幅：
+     ```
+     ================================================================================
+                           MOCK-LIVE TEST MODE (loopback only)                       
+     ================================================================================
+     ```
+   - 并在 `bridge_events.jsonl` 中写入事件 `MOCK_LIVE_ENABLED`。
+
+### 3. 模式与开关双向互斥矩阵
+为了彻底防止测试配置与生产实盘混淆，桥接实现了严格的模式互斥：
+| `--accept-mock-live` 开关 | Rust `hello.mode` | 处理动作 | 事件记录 |
+|---|---|---|---|
+| 关闭（默认） | `"live"` | **允许**发放 lease | `LEASE_GRANTED` |
+| 关闭（默认） | `"mock-live"` | **拒绝**发放 lease | `LEASE_NOT_GRANTED reason=mock_live_not_accepted` |
+| 开启 | `"mock-live"` | **允许**发放 lease | `LEASE_GRANTED` |
+| 开启 | `"live"` | **拒绝**发放 lease（防误连真实 Rust） | `LEASE_NOT_GRANTED reason=live_mode_rejected_in_mock_live` |
+
+### 4. 联调启动示例
+在联调时，启动 harness 并使用 loopback RPC 运行桥接：
+```bash
+python -m tools.live.hotpath_bridge \
+  --ctl-sock /tmp/hotpath_test/run/ctl.sock \
+  --state-dir /tmp/hotpath_test/state \
+  --out-dir /tmp/hotpath_test/logs \
+  --limits-file config/live_limits.toml \
+  --read-rpc-url http://127.0.0.1:8545 \
+  --grant-leases \
+  --accept-mock-live
+```
+

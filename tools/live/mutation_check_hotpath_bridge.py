@@ -15,6 +15,9 @@ Validates that test_hotpath_bridge.py kills >= 20 critical regressions:
   M21: Outcome tx_hash mismatch ignored
   M22: Rust silence detection bypassed
   M23: Token deltas holder check bypassed
+  M24: Path under /home/ubuntu/rh check bypassed
+  M25: Non-loopback RPC allowed in mock-live mode
+  M26: Bridge accepts mode=live when accept_mock_live is True
 """
 
 from __future__ import annotations
@@ -194,6 +197,27 @@ MUTANTS: List[Tuple[str, str, str, str, str]] = [
         "        if not exec_lower or holder.lower() != exec_lower:\n            return False, f\"TOKEN_DELTAS_HOLDER_MISMATCH:{holder}\", {}",
         "        if False and (not exec_lower or holder.lower() != exec_lower):\n            return False, f\"TOKEN_DELTAS_HOLDER_MISMATCH:{holder}\", {}",
         "protocol validation: token_deltas holder check bypassed",
+    ),
+    (
+        "M24",
+        BRIDGE_FILE,
+        '        if p is not None and is_under_forbidden_path(p, forbidden_rh):\n            sys.stderr.write(\n                f"FATAL: [mock-live safety check] {name} ({p}) is under {forbidden_rh}\\n"\n            )\n            sys.exit(1)',
+        '        if False and (p is not None and is_under_forbidden_path(p, forbidden_rh)):\n            sys.stderr.write(\n                f"FATAL: [mock-live safety check] {name} ({p}) is under {forbidden_rh}\\n"\n            )\n            sys.exit(1)',
+        "safety preflight: path under /home/ubuntu/rh check bypassed",
+    ),
+    (
+        "M25",
+        BRIDGE_FILE,
+        '    if not is_loopback_rpc_url(cfg.read_rpc_url):\n        sys.stderr.write(\n            f"FATAL: [mock-live safety check] --read-rpc-url host must be 127.0.0.1 or localhost (got: {cfg.read_rpc_url})\\n"\n        )\n        sys.exit(1)',
+        '    if False and not is_loopback_rpc_url(cfg.read_rpc_url):\n        sys.stderr.write(\n            f"FATAL: [mock-live safety check] --read-rpc-url host must be 127.0.0.1 or localhost (got: {cfg.read_rpc_url})\\n"\n        )\n        sys.exit(1)',
+        "safety preflight: non-loopback RPC allowed in mock-live mode",
+    ),
+    (
+        "M26",
+        BRIDGE_FILE,
+        '        mode = self.rust_hello.get("mode")\n        if self.cfg.accept_mock_live:\n            if mode == "live":\n                return False, "live_mode_rejected_in_mock_live"',
+        '        mode = self.rust_hello.get("mode")\n        if self.cfg.accept_mock_live:\n            if False and mode == "live":\n                return False, "live_mode_rejected_in_mock_live"',
+        "mock-live isolation: bridge accepts mode=live when accept_mock_live is True",
     ),
 ]
 
