@@ -54,6 +54,24 @@ struct OutcomePayload {
     order_id: String,
     result: String,
     gas_spent_wei: u128,
+    /// P4j item 5: the exact `order_outcome` line (without newline) that was handed to the bridge.
+    /// Absent in records written by pre-P4j code (those are never resent).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    msg: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct OutcomeAckPayload {
+    order_id: String,
+}
+
+/// Result of the lock-free journal scan used by `hello`.
+#[derive(Debug, Clone, Default)]
+pub struct JournalScan {
+    /// Intents without outcome/abort, ordered by seq.
+    pub open_orders: Vec<OrderSent>,
+    /// Original `order_outcome` messages (journal order) with no ACK record yet.
+    pub unacked_outcomes: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -133,7 +151,10 @@ pub struct PresendJournal {
     /// Lock serializing hello rescans; scan runs on `read_file` outside `inner` lock.
     scan_lock: Mutex<()>,
     /// M4: cached open-orders snapshot tagged with the `change_epoch` it was computed at.
-    open_cache: Mutex<Option<(u64, Vec<OrderSent>)>>,
+    open_cache: Mutex<Option<(u64, JournalScan)>>,
+    /// Order ids whose outcome (with stored message) has no ACK record yet; gates ACK writes so
+    /// duplicate / unknown acks append nothing. Lock order: `inner` then `unacked_ids`.
+    unacked_ids: Mutex<HashSet<String>>,
 }
 
 impl std::fmt::Debug for PresendJournal {
@@ -342,7 +363,7 @@ impl PresendJournal {
             (None, None)
         };
 
-        Ok(Self {
+        let this = Self {
             inner: inner_arc,
             read_file,
             extender_tx,
@@ -352,7 +373,13 @@ impl PresendJournal {
             change_epoch: AtomicU64::new(0),
             scan_lock: Mutex::new(()),
             open_cache: Mutex::new(None),
-        })
+            unacked_ids: Mutex::new(HashSet::new()),
+        };
+        // Seed the unacked-outcome id set from the recovered journal (nobody appends yet).
+        let wp = this.inner.lock().unwrap().write_pos;
+        let scan = scan_journal_state(&this.read_file, wp)?;
+        *this.unacked_ids.lock().unwrap() = scan.unacked_outcomes.iter().map(|(id, _)| id.clone()).collect();
+        Ok(this)
     }
 
     /// Test-only: shared fault-injection hook for the data sync (see `SyncFaultHook`).
@@ -373,11 +400,22 @@ impl PresendJournal {
     /// is completely unaffected even during long 20k-order scans.
     /// A rescan failure is returned as `Err` and is NEVER turned into an empty list.
     pub fn open_orders_cached(&self) -> Result<Vec<OrderSent>, CtlError> {
+        Ok(self.hello_state_cached()?.open_orders)
+    }
+
+    /// P4j item 5: original `order_outcome` lines (journal order) that have no ACK record yet,
+    /// from the same cached lock-free scan as `open_orders_cached`.
+    pub fn unacked_outcomes_cached(&self) -> Result<Vec<String>, CtlError> {
+        Ok(self.hello_state_cached()?.unacked_outcomes.into_iter().map(|(_, m)| m).collect())
+    }
+
+    /// Cached lock-free scan result (open orders + unacked outcomes), keyed by `change_epoch`.
+    pub fn hello_state_cached(&self) -> Result<JournalScan, CtlError> {
         {
             let cache = self.open_cache.lock().unwrap();
-            if let Some((epoch, ref orders)) = *cache {
+            if let Some((epoch, ref scan)) = *cache {
                 if epoch == self.change_epoch.load(AtomicOrdering::SeqCst) {
-                    return Ok(orders.clone());
+                    return Ok(scan.clone());
                 }
             }
         }
@@ -388,9 +426,9 @@ impl PresendJournal {
         // Re-check cache under scan_lock
         {
             let cache = self.open_cache.lock().unwrap();
-            if let Some((epoch, ref orders)) = *cache {
+            if let Some((epoch, ref scan)) = *cache {
                 if epoch == self.change_epoch.load(AtomicOrdering::SeqCst) {
-                    return Ok(orders.clone());
+                    return Ok(scan.clone());
                 }
             }
         }
@@ -406,11 +444,11 @@ impl PresendJournal {
                 (inner.write_pos, self.change_epoch.load(AtomicOrdering::SeqCst))
             };
             // Scan OUTSIDE the inner lock: hot-path append_intent is never blocked by this scan.
-            let orders = scan_open_orders_from_file(&self.read_file, wp)?;
+            let scan = scan_journal_state(&self.read_file, wp)?;
             let file_len = self.read_file.metadata()?.len();
             if tail_is_clean(&self.read_file, wp, file_len)? {
-                *self.open_cache.lock().unwrap() = Some((scan_epoch, orders.clone()));
-                return Ok(orders);
+                *self.open_cache.lock().unwrap() = Some((scan_epoch, scan.clone()));
+                return Ok(scan);
             }
             let inner = self.inner.lock().unwrap();
             if inner.write_pos == wp {
@@ -425,9 +463,11 @@ impl PresendJournal {
         // Appends kept racing the tail check: fall back to the authoritative scan UNDER the lock.
         let mut inner = self.inner.lock().unwrap();
         let epoch = self.change_epoch.load(AtomicOrdering::SeqCst);
-        let orders = inner.scan_and_recover(true)?;
-        *self.open_cache.lock().unwrap() = Some((epoch, orders.clone()));
-        Ok(orders)
+        let _ = inner.scan_and_recover(true)?;
+        let wp = inner.write_pos;
+        let scan = scan_journal_state(&inner.file, wp)?;
+        *self.open_cache.lock().unwrap() = Some((epoch, scan.clone()));
+        Ok(scan)
     }
 
     /// Test/diagnostic: number of successful appends so far (cache invalidation epoch).
@@ -468,16 +508,58 @@ impl PresendJournal {
     }
 
     /// Appends an outcome record and fdatasyncs (called from aux path).
+    /// Legacy form: no stored bridge message (never resent in `hello.unacked_outcomes`).
     pub fn append_outcome(&self, order_id: &str, result: &str, gas_spent_wei: u128) -> Result<u64, CtlError> {
+        self.append_outcome_inner(order_id, result, gas_spent_wei, None)
+    }
+
+    /// Appends an outcome record that also stores the exact `order_outcome` line sent to the bridge
+    /// so it can be resent byte-identically until an ACK record exists.
+    pub fn append_outcome_with_msg(
+        &self,
+        order_id: &str,
+        result: &str,
+        gas_spent_wei: u128,
+        msg: &str,
+    ) -> Result<u64, CtlError> {
+        self.append_outcome_inner(order_id, result, gas_spent_wei, Some(msg.to_string()))
+    }
+
+    fn append_outcome_inner(
+        &self,
+        order_id: &str,
+        result: &str,
+        gas_spent_wei: u128,
+        msg: Option<String>,
+    ) -> Result<u64, CtlError> {
+        let has_msg = msg.is_some();
         let payload = serde_json::to_vec(&OutcomePayload {
             order_id: order_id.to_string(),
             result: result.to_string(),
             gas_spent_wei,
+            msg,
         })?;
         let mut inner = self.inner.lock().unwrap();
         let r = inner.write_v2_payload_record(RecordType::Outcome, &payload)?;
+        if has_msg {
+            self.unacked_ids.lock().unwrap().insert(order_id.to_string());
+        }
         self.change_epoch.fetch_add(1, AtomicOrdering::SeqCst);
         Ok(r)
+    }
+
+    /// Writes the durable ACK record for `order_id` (CRC + 512 alignment) iff an unacked outcome with a
+    /// stored message exists for it. Duplicate / unknown acks append nothing and return `Ok(None)`.
+    pub fn append_outcome_ack(&self, order_id: &str) -> Result<Option<u64>, CtlError> {
+        let mut inner = self.inner.lock().unwrap();
+        if !self.unacked_ids.lock().unwrap().contains(order_id) {
+            return Ok(None);
+        }
+        let payload = serde_json::to_vec(&OutcomeAckPayload { order_id: order_id.to_string() })?;
+        let r = inner.write_v2_payload_record(RecordType::OutcomeAck, &payload)?;
+        self.unacked_ids.lock().unwrap().remove(order_id);
+        self.change_epoch.fetch_add(1, AtomicOrdering::SeqCst);
+        Ok(Some(r))
     }
 
     /// Appends an abort record and fdatasyncs (called from aux path).
@@ -1244,9 +1326,16 @@ pub fn is_clean_tail_file(file: &File, from: u64, file_len: u64) -> Result<bool,
 /// Helper: scans a file descriptor up to `file_len` for open orders, verifying CRC integrity
 /// and fail-closed all-zeros check. Runs completely OUTSIDE the inner journal mutex.
 pub fn scan_open_orders_from_file(file: &File, file_len: u64) -> Result<Vec<OrderSent>, CtlError> {
+    Ok(scan_journal_state(file, file_len)?.open_orders)
+}
+
+/// Same scan, additionally returning the unacked outcomes (original messages, journal order).
+pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, CtlError> {
     let mut offset = 0u64;
     let mut intents: HashMap<String, OrderSent> = HashMap::new();
     let mut completed: HashSet<String> = HashSet::new();
+    let mut outcome_msgs: Vec<(String, String)> = Vec::new();
+    let mut acked: HashSet<String> = HashSet::new();
 
     while offset < file_len {
         let remaining = file_len - offset;
@@ -1473,7 +1562,14 @@ pub fn scan_open_orders_from_file(file: &File, file_len: u64) -> Result<Vec<Orde
 
                 if record_type_raw == RecordType::Outcome as u8 {
                     if let Ok(outcome) = serde_json::from_slice::<OutcomePayload>(&payload) {
+                        if let Some(m) = outcome.msg {
+                            outcome_msgs.push((outcome.order_id.clone(), m));
+                        }
                         completed.insert(outcome.order_id);
+                    }
+                } else if record_type_raw == RecordType::OutcomeAck as u8 {
+                    if let Ok(ack) = serde_json::from_slice::<OutcomeAckPayload>(&payload) {
+                        acked.insert(ack.order_id);
                     }
                 } else if record_type_raw == RecordType::Aborted as u8 {
                     if let Ok(aborted) = serde_json::from_slice::<AbortedPayload>(&payload) {
@@ -1508,5 +1604,6 @@ pub fn scan_open_orders_from_file(file: &File, file_len: u64) -> Result<Vec<Orde
         .map(|(_, v)| v)
         .collect();
     open_orders.sort_by_key(|o| o.seq);
-    Ok(open_orders)
+    outcome_msgs.retain(|(id, _)| !acked.contains(id));
+    Ok(JournalScan { open_orders, unacked_outcomes: outcome_msgs })
 }

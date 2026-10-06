@@ -779,6 +779,8 @@ fn test_journal_written_by_5318e86_recovers_identically() {
     let cached = journal.open_orders_cached().unwrap();
     assert_eq!(cached.len(), 1);
     assert_eq!(cached[0].order_id, "old_C");
+    // old_A's pre-P4j Outcome record has no stored bridge message -> never resent (cannot be byte-identical)
+    assert!(journal.unacked_outcomes_cached().unwrap().is_empty());
     // appendable after recovery; new record lands after the old ones
     journal.append_intent(&make_dummy_order("new_D", 4, 4)).unwrap();
     assert_eq!(journal.open_orders_cached().unwrap().len(), 2);
