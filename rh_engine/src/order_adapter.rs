@@ -466,6 +466,9 @@ pub fn order_to_submit_input(
         eth_usd,
         quote_token_usd,
         gas_limit,
+        // D2: plan prices minProfit with the UN-multiplied estimate (plan_cfg.gas_limit_est);
+        // the x1.3 signed gas_limit is only used in the signed tx, not in rh_plan.
+        plan_gas_limit_est: plan_cfg.gas_limit_est,
         nonce: inp.nonce,
         max_fee_per_gas,
         max_priority_fee_per_gas: 0,
