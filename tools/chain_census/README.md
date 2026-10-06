@@ -101,3 +101,9 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shard
 - `CONFIRMED_SINK`：actors（from/to/末腿 recipient）无净流入，但**非池地址**（排除 watchlist/registry 池地址、本笔腿的池、V4 PoolManager、Multicall3）的环路币净流入合计 ≥ 0.99×raw_profit，且这些地址没有净买入其他币超过 dust → 记 `profit_recipients`。注意规则按字面"≥0.99×raw_profit"无上界；净流入远大于 raw_profit 的情形也会通过（见 OPEN）。
 - 对手毛利头条 = CONFIRMED + CONFIRMED_SINK；各状态（含 UNKNOWN_NATIVE）分别列出笔数与金额；hooked 对手环路按状态拆分，头条只计确认状态。
 - attribution 把 txmeta（键 `hash`）join 回对手交易：`invoker_from/invoker_to` 用真实 tx.from/tx.to（不再是日志里的 sender/recipient，也不再是 "unknown"），输出 `summary.txmeta_join`。
+
+## r3j 增补
+- 时间序列：从第一个到最后一个桶**全部**输出（空桶为 0）；末尾不足 `bucket_seconds` 的桶标 `partial`（含实际秒数），单列 `partial_bucket`，不进中位/最差/最佳统计。
+- 回执量级校验：CONFIRMED / CONFIRMED_SINK 要求确认净流入 N 满足 |N − raw_profit| ≤ max(1%·raw_profit, dust_raw)（dust_raw=dust_usd 按价格/decimals 换算，未知则 0），双向；否则 `MAGNITUDE_MISMATCH`（不计头条，记录 N/raw 比值 `net_over_raw`）。对手"实际毛利"用确认净流入 N 折算 USD，而不是 raw_profit。
+- 簇级"对手实际毛利 vs 簇价值"：按簇汇总 CONFIRMED/CONFIRMED_SINK 对手的实际毛利，对比簇价值（取最大）；无确认对手的簇单列。
+- `summary.sink_recipient_top`：sink 接收地址 Top20（按次数、按金额），用于审计路由/聚合器是否被当成 sink（尚无进一步规则）。

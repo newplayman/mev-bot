@@ -1334,3 +1334,17 @@ def test_cluster_level_actual_vs_theoretical_sums_confirmed_and_lists_unconfirme
     # the same incumbent tx matched twice is not double counted
     attr2 = {"episodes": [dict(attr["episodes"][0]), dict(attr["episodes"][1], incumbent_tx_hash="0xa")]}
     assert R.cluster_actual_vs_theoretical(cl, attr2)["rows"][0]["confirmed_incumbents"] == 1
+
+
+def test_magnitude_mismatch_never_in_headline_gross_or_hooked_confirmed():
+    from tools.chain_census import attribution as A2
+    eps = [{"episode_id": f"e{i}"} for i in range(3)]
+    mk_ = lambda i, st, usd: {"episode_id": f"e{i}", "taken_by_incumbent": True, "lag_blocks": 1, "tx_index": 0, "incumbent_to": "r",
+                              "incumbent_validation": st, "incumbent_gross_profit": {"token": "T", "raw_amount": 1, "usd": usd}}
+    s = R.attribution_section(eps, {"episodes": [mk_(0, "CONFIRMED", 2.0), mk_(1, "MAGNITUDE_MISMATCH", 50.0), mk_(2, "CONFIRMED_SINK", 3.0)]})
+    assert s["incumbent_gross_profit_usd_sum"] == 5.0
+    assert s["incumbent_validation_taken"]["MAGNITUDE_MISMATCH"] == {"count": 1, "gross_usd_sum": 50.0}
+    assert "MAGNITUDE_MISMATCH" in A2.ALL_STATUSES and "MAGNITUDE_MISMATCH" not in A2.CONFIRMED_STATUSES
+    e = [{"episode_id": "e0", "peak_net_usd": 1.0}, {"episode_id": "e1", "peak_net_usd": 1.0}]
+    v = R.actual_vs_theoretical(e, {"episodes": [mk_(0, "CONFIRMED", 2.0), mk_(1, "MAGNITUDE_MISMATCH", 50.0)]})
+    assert v["confirmed_only"]["actual_sum"] == 2.0 and v["by_validation"] == {"CONFIRMED": 1, "MAGNITUDE_MISMATCH": 1}
