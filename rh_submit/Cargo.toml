@@ -71,6 +71,10 @@ required-features = ["test-mock"]
 name = "test_harness_h1_paths"
 required-features = ["test-mock"]
 
+[[test]]
+name = "test_kill9_recovery"
+required-features = ["test-mock"]
+
 [dev-dependencies]
 trybuild = "1.0"
 rh_signer = { path = "../rh_signer", features = ["test-internals"] }

@@ -390,6 +390,16 @@ impl Submitter {
         }
         let commit_fdatasync_ns = t_commit.elapsed().as_nanos() as u64;
 
+        #[cfg(feature = "test-mock")]
+        if std::env::var("RH_TEST_PAUSE_AFTER_INTENT_BEFORE_SEND").is_ok() {
+            use std::io::Write;
+            eprintln!("RH_TEST: INTENT_DURABLE_BEFORE_SEND");
+            let _ = std::io::stderr().flush();
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        }
+
         // 5. Stage 5: rh_sender send_raw
         let raw_tx = SignedRawTx {
             order_id: order_id.clone(),

@@ -727,7 +727,74 @@ fn main() {
             .expect("spawn sender-halt-watcher");
     }
 
-    // 12. Main event loop: if synthetic orders provided, execute full pipeline
+    // 12. D5 Aux Outcome Worker Thread (handles post-send outcome, receipt tracking, outcome fdatasync and Python order_outcome message off submitting thread)
+    struct AuxOutcomeJob {
+        order_id: String,
+        outcome_result: OutcomeResult,
+        gas_spent: u128,
+        cur_head: u64,
+        receipt_status: u64,
+        token_deltas: Vec<TokenDelta>,
+        outcome_delay: Duration,
+    }
+
+    let (aux_tx, aux_rx) = std::sync::mpsc::sync_channel::<AuxOutcomeJob>(64);
+    let gate_aux = gate.clone();
+    let running_aux = running.clone();
+
+    let mut aux_handle = Some(
+        std::thread::Builder::new()
+            .name("aux-outcome-worker".to_string())
+            .spawn(move || {
+                while let Ok(job) = aux_rx.recv() {
+                    if !running_aux.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    if job.outcome_delay.as_nanos() > 0 {
+                        std::thread::sleep(job.outcome_delay);
+                    }
+
+                    // D5: Presend journal durable outcome fdatasync & Python order_outcome on aux thread!
+                    if let Err(e) = gate_aux.report_outcome(
+                        &job.order_id,
+                        job.outcome_result,
+                        job.gas_spent,
+                        Some(job.cur_head),
+                        Some(job.receipt_status),
+                        job.token_deltas,
+                    ) {
+                        eprintln!(
+                            "rh-ctl-harness aux worker report_outcome failed for {}: {:?}",
+                            job.order_id, e
+                        );
+                    }
+
+                    // Wait for outcome_ack from Python bridge on aux thread
+                    let mut ack_received = false;
+                    let ack_timeout = Instant::now();
+                    while running_aux.load(Ordering::Relaxed) && ack_timeout.elapsed() < Duration::from_secs(15) {
+                        if !gate_aux.is_outcome_ack_pending() {
+                            ack_received = true;
+                            break;
+                        }
+                        if gate_aux.is_halted() {
+                            break;
+                        }
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+
+                    if !ack_received && running_aux.load(Ordering::Relaxed) && !gate_aux.is_halted() {
+                        eprintln!(
+                            "rh-ctl-harness aux worker timeout waiting for outcome_ack on order {}",
+                            job.order_id
+                        );
+                    }
+                }
+            })
+            .expect("spawn aux-outcome-worker"),
+    );
+
+    // 13. Main event loop: if synthetic orders provided, execute full pipeline
     if let Some(orders) = synthetic_orders {
         let order_delay = match cli.rate_per_min {
             Some(rate) if rate > 0 => Duration::from_millis(60_000 / rate),
@@ -898,47 +965,20 @@ fn main() {
                 });
             }
 
-            // Wait for synthetic outcome delay
-            std::thread::sleep(outcome_delay);
-
-            if let Err(e) = submitter.report_outcome(
-                &outcome.order_id,
-                cli.synthetic_outcome.clone(),
+            // D5: Submitting thread returns immediately after send!
+            // Offload receipt tracking, outcome journal fdatasync and Python order_outcome to aux thread.
+            let job = AuxOutcomeJob {
+                order_id: outcome.order_id.clone(),
+                outcome_result: cli.synthetic_outcome.clone(),
                 gas_spent,
-                Some(cur_head),
-                Some(receipt_status),
+                cur_head,
+                receipt_status,
                 token_deltas,
-            ) {
-                eprintln!(
-                    "rh-ctl-harness report_outcome failed for {}: {:?}",
-                    outcome.order_id, e
-                );
-            }
+                outcome_delay,
+            };
+            let _ = aux_tx.send(job);
 
-            // Wait for outcome_ack from Python bridge
-            let mut ack_received = false;
-            let ack_timeout = Instant::now();
-            while running.load(Ordering::Relaxed) && ack_timeout.elapsed() < Duration::from_secs(15) {
-                if !gate.is_outcome_ack_pending() {
-                    ack_received = true;
-                    break;
-                }
-                if gate.is_halted() {
-                    eprintln!("rh-ctl-harness fail-closed halt: gate halted while waiting for outcome_ack");
-                    server.shutdown();
-                    std::process::exit(1);
-                }
-                std::thread::sleep(Duration::from_millis(10));
-            }
-
-            if !ack_received && running.load(Ordering::Relaxed) {
-                eprintln!(
-                    "rh-ctl-harness timeout waiting for outcome_ack on order {}",
-                    outcome.order_id
-                );
-            }
-
-            // Rate pacing
+            // Rate pacing on submitting thread
             let elapsed = t_start.elapsed();
             if elapsed < order_delay {
                 std::thread::sleep(order_delay - elapsed);
@@ -953,6 +993,18 @@ fn main() {
         }
 
         if cli.exit_after_orders {
+            drop(aux_tx);
+            if let Some(h) = aux_handle.take() {
+                let _ = h.join();
+            }
+            if gate.is_halted() {
+                eprintln!(
+                    "rh-ctl-harness fail-closed halt: gate is halted after synthetic orders ({})",
+                    gate.halt_reason().unwrap_or_default()
+                );
+                server.shutdown();
+                std::process::exit(1);
+            }
             println!("rh-ctl-harness synthetic orders completed: clean exit");
             server.shutdown();
             std::process::exit(0);
