@@ -50,6 +50,7 @@ fn make_dummy_order(id: &str, seq: u64, nonce: u64) -> OrderSent {
         head_block_at_send: 80507000 + seq,
         journal_seq: seq,
         t_int_ns: 100_000 + seq,
+        classification: None,
     }
 }
 

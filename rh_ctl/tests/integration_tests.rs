@@ -716,6 +716,7 @@ fn test_journal_crash_recovery_torn_tail() {
             head_block_at_send: 10,
             journal_seq: 1,
             t_int_ns: 500,
+            classification: None,
         };
         journal.append_intent(&order1).unwrap();
         journal.append_outcome("ord-rec-1", "success", 800).unwrap();
@@ -733,6 +734,7 @@ fn test_journal_crash_recovery_torn_tail() {
             head_block_at_send: 11,
             journal_seq: 2,
             t_int_ns: 600,
+            classification: None,
         };
         journal.append_intent(&order2).unwrap();
     }
@@ -773,6 +775,7 @@ fn test_journal_crash_recovery_torn_tail() {
             head_block_at_send: 12,
             journal_seq: 4,
             t_int_ns: 400,
+            classification: None,
         };
         journal.append_intent(&order4).unwrap();
     }

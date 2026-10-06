@@ -226,9 +226,7 @@ impl ControlPlaneServer {
                             let writer_stream = stream;
 
                             // Send `hello` message immediately
-                            let open_orders = gate
-                                .recover_open_orders_from_journal()
-                                .unwrap_or_default();
+                            let open_orders = gate.open_orders();
 
                             let hello = Hello {
                                 msg_type: "hello".to_string(),
@@ -240,7 +238,7 @@ impl ControlPlaneServer {
                                 address: config.address.clone(),
                                 executor: config.executor.clone(),
                                 state_flock_held: gate.is_state_flock_held(),
-                                armed: config.armed,
+                                armed: config.armed && !gate.is_halted(),
                                 local_nonce: gate.local_nonce(),
                                 open_orders,
                             };
@@ -396,7 +394,7 @@ impl ControlPlaneServer {
                             InboundMessage::RevokeLease(rev) => {
                                 gate.revoke_lease(&rev.lease_id, &rev.reason);
                                 // M6+: Re-send hello after revoke/reconnect so bridge can grant lease again
-                                let open_orders = gate.recover_open_orders_from_journal().unwrap_or_default();
+                                let open_orders = gate.open_orders();
                                 let hello = Hello {
                                     msg_type: "hello".to_string(),
                                     seq: gate.next_seq(),
@@ -407,7 +405,7 @@ impl ControlPlaneServer {
                                     address: config.address.clone(),
                                     executor: config.executor.clone(),
                                     state_flock_held: gate.is_state_flock_held(),
-                                    armed: config.armed,
+                                    armed: config.armed && !gate.is_halted(),
                                     local_nonce: gate.local_nonce(),
                                     open_orders,
                                 };

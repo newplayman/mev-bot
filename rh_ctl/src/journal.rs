@@ -691,6 +691,7 @@ impl JournalInner {
                         head_block_at_send,
                         journal_seq: journal_seq_val,
                         t_int_ns,
+                        classification: None,
                     };
 
                     intents.insert(order_id, order);

@@ -95,6 +95,35 @@ pub struct OrderSent {
     pub head_block_at_send: u64,
     pub journal_seq: u64,
     pub t_int_ns: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classification: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum IntentClassification {
+    #[serde(rename = "mined-success")]
+    MinedSuccess,
+    #[serde(rename = "mined-revert")]
+    MinedRevert,
+    #[serde(rename = "pending-in-mempool")]
+    PendingInMempool,
+    #[serde(rename = "dropped")]
+    Dropped,
+    #[serde(rename = "unknown")]
+    Unknown,
+}
+
+impl IntentClassification {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            IntentClassification::MinedSuccess => "mined-success",
+            IntentClassification::MinedRevert => "mined-revert",
+            IntentClassification::PendingInMempool => "pending-in-mempool",
+            IntentClassification::Dropped => "dropped",
+            IntentClassification::Unknown => "unknown",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
