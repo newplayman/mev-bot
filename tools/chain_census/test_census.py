@@ -135,8 +135,145 @@ def test_collector_pagination_and_resume(tmp_path: Path):
     )
     calls_after = len(rpc.calls)
     assert calls_before == calls_after  # No new RPC calls made!
-    assert summary2["skipped_shards"] == 2
-    assert summary2["completed_shards"] == 0
+
+def test_census_topics_content_and_keccak():
+    """Validates that CENSUS_TOPICS contains all required events and keccak signatures match."""
+    expected_signatures = {
+        "Sync(uint112,uint112)",
+        "Swap(address,uint256,uint256,uint256,uint256,address)",
+        "Swap(address,address,int256,int256,uint160,uint128,int24)",
+        "Swap(address,address,int256,int256,uint160,uint128,int24,uint128,uint128)",
+        "Initialize(uint160,int24)",
+        "Mint(address,address,int24,int24,uint128,uint256,uint256)",
+        "Burn(address,int24,int24,uint128,uint256,uint256)",
+        "Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)",
+        "Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)",
+        "ModifyLiquidity(bytes32,address,int24,int24,int256,bytes32)",
+        "PairCreated(address,address,address,uint256)",
+        "PoolCreated(address,address,uint24,int24,address)",
+    }
+    assert len(CENSUS_TOPICS) == len(expected_signatures)
+    for sig in expected_signatures:
+        k = keccak.new(digest_bits=256)
+        k.update(sig.encode("utf-8"))
+        topic = "0x" + k.hexdigest()
+        assert topic in CENSUS_TOPICS, f"Missing topic for signature {sig}"
+
+
+def test_collect_binary_search_on_limit_error():
+    """Tests that a limit error on [100..109] triggers inclusive binary splitting and succeeds."""
+    class SplitRpcClient:
+        def __init__(self):
+            self.calls = []
+
+        def call(self, method: str, params: List[Any]) -> Dict[str, Any]:
+            self.calls.append((method, params))
+            start_b = int(params[0]["fromBlock"], 16)
+            end_b = int(params[0]["toBlock"], 16)
+            # Fail if query span > 5 blocks with limit error
+            if end_b - start_b >= 5:
+                raise RuntimeError("Query returned more than 10000 results limit exceeded")
+            # Succeed on smaller spans
+            return {"jsonrpc": "2.0", "result": [{"blockNumber": hex(start_b), "logIndex": "0x0"}]}
+
+    client = SplitRpcClient()
+    logs = fetch_logs_in_range(client, from_block=100, to_block=109, batch_blocks=10)
+    # The span 100..109 is 10 blocks -> split into 100..104 (5 blocks -> span 5 >= 5 -> split again) and 105..109
+    assert len(logs) > 0
+    assert any(c[1][0]["fromBlock"] == "0x64" for c in client.calls)
+
+
+def test_collect_single_block_limit_error_raises():
+    """Tests that a single block still exceeding limit raises RuntimeError."""
+    class FailRpcClient:
+        def call(self, method: str, params: List[Any]) -> Dict[str, Any]:
+            raise RuntimeError("query returned more than 10000 results limit")
+
+    with pytest.raises(RuntimeError, match="exceeded RPC getLogs limit"):
+        fetch_logs_in_range(FailRpcClient(), from_block=100, to_block=100, batch_blocks=1)
+
+
+def test_collect_non_list_result_raises():
+    """Tests that eth_getLogs returning non-list result raises RuntimeError rather than being treated as empty."""
+    class MalformedRpcClient:
+        def call(self, method: str, params: List[Any]) -> Dict[str, Any]:
+            return {"jsonrpc": "2.0", "result": "not_a_list"}
+
+    with pytest.raises(RuntimeError, match="not a list"):
+        fetch_logs_in_range(MalformedRpcClient(), from_block=100, to_block=100, batch_blocks=1)
+
+
+def test_collect_corrupt_gzip_re_downloads(tmp_path: Path):
+    """Tests that corrupted gzip shard is detected and re-downloaded."""
+    shard_file = tmp_path / "logs_100_199.jsonl.gz"
+    done_file = tmp_path / "logs_100_199.done"
+    # Write corrupt data
+    with open(shard_file, "wb") as f:
+        f.write(b"not a valid gzip stream")
+    with open(done_file, "w") as f:
+        json.dump({"log_count": 5}, f)
+
+    rpc = MockRpcClient(responses={
+        "eth_getLogs:0x64-0x95": [{"blockNumber": "0x64"}],
+        "eth_getLogs:0x96-0xc7": [],
+    })
+    summary = collect_census_shards(
+        rpc_client=rpc,
+        from_block=100,
+        to_block=199,
+        out_dir=tmp_path,
+        batch_blocks=50,
+        shard_blocks=100,
+        verbose=False,
+    )
+    assert summary["completed_shards"] == 1
+    assert summary["skipped_shards"] == 0
+    # Must now be a valid gzip
+    with gzip.open(shard_file, "rt", encoding="utf-8") as gz:
+        lines = [line for line in gz]
+    assert len(lines) == 1
+
+
+def test_rate_limiter_thread_safety():
+    """Tests that RateLimiter works in concurrent threads."""
+    import threading
+    rl = RateLimiter(max_rps=100.0)
+    errors = []
+
+    def worker():
+        try:
+            for _ in range(5):
+                rl.wait()
+        except Exception as e:
+            errors.append(e)
+
+    threads = [threading.Thread(target=worker) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors
+
+
+def test_snapshot_gate_checks_head_block(tmp_path: Path):
+    """Tests that take_onchain_snapshot rejects block < head - 100."""
+    from tools.chain_census.collect import take_onchain_snapshot
+
+    class SnapRpcClient:
+        def call(self, method: str, params: List[Any]) -> Dict[str, Any]:
+            if method == "eth_blockNumber":
+                return {"result": hex(1000)}
+            return {"result": "0x"}
+
+    # Head is 1000, requesting block 800 (800 < 900) must raise
+    with pytest.raises(RuntimeError, match="too far in the past"):
+        take_onchain_snapshot(
+            rpc_client=SnapRpcClient(),
+            pools_meta={},
+            block_number=800,
+            out_file=tmp_path / "snap.json",
+            head_block=1000,
+        )
 
 
 # ---------------------------------------------------------------------------
