@@ -520,9 +520,23 @@ impl OrderPath {
             }
             Err(e) => {
                 self.metrics.orders_refused += 1;
-                let code = "submit_err".to_string();
+                let code = match &e {
+                    SubmitError::PlanError { code, .. } => format!("submit_plan_{code}"),
+                    SubmitError::GateRefused(r) => format!("gate_{:?}", r.reason),
+                    SubmitError::SignRefused(r) => format!("sign_{:?}", r.0),
+                    SubmitError::GateCommitError(c) => format!("submit_gate_commit_{:?}", c),
+                    SubmitError::SendError(s) => format!("submit_send_{:?}", s),
+                    SubmitError::Halted(h) => format!("submit_halted_{h}"),
+                    SubmitError::TestBypassesCompiled => "submit_test_bypasses_compiled".to_string(),
+                    SubmitError::BackdoorBuildNotOffline(_) => "submit_backdoor".to_string(),
+                    SubmitError::TxHashMismatch { .. } => "submit_tx_hash_mismatch".to_string(),
+                    SubmitError::InvalidInput(i) => format!("submit_invalid_input_{i}"),
+                    SubmitError::Ctl(c) => format!("submit_ctl_{:?}", c),
+                    SubmitError::PreSendWindowExpired { .. } => "pre_send_window_expired".to_string(),
+                    SubmitError::NoSignerInMode { mode } => format!("submit_no_signer_{mode:?}"),
+                };
                 *self.metrics.refusal_counts.entry(code.clone()).or_insert(0) += 1;
-                self.diag.emit(EngineDiagRecord::new_signal("submit_err", &order_id, 1));
+                self.diag.emit(EngineDiagRecord::new_signal(&code, &order_id, 1));
                 OrderResult::Error(format!("{:?}", e))
             }
         }
