@@ -254,9 +254,7 @@ pub fn u256_div_to_f64(num: U256, den: U256) -> f64 {
 
     // Round half to even
     let rem2 = rem_1024 << 1;
-    if rem2 > divisor {
-        q += 1;
-    } else if rem2 == divisor && (q & 1) != 0 {
+    if rem2 > divisor || (rem2 == divisor && (q & 1) != 0) {
         q += 1;
     }
 

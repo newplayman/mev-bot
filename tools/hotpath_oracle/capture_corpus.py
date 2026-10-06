@@ -132,17 +132,11 @@ def parse_args(argv: List[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def run_capture(args: argparse.Namespace) -> Path:
-    out_path = Path(args.out)
-    if not str(out_path).endswith(".jsonl.gz"):
-        raise ValueError(f"--out must end with .jsonl.gz: got {out_path}")
-    if out_path.exists():
-        raise FileExistsError(f"Output file already exists, refusing to overwrite: {out_path}")
-
-    # Load and validate addresses
-    if not args.addresses_file.is_file():
-        raise FileNotFoundError(f"--addresses-file not found: {args.addresses_file}")
-    with open(args.addresses_file, "r", encoding="utf-8") as f:
+def load_addresses(addresses_file: Path) -> Tuple[List[str], str]:
+    """Loads and validates up to 1000 addresses from a JSON file, returning (sorted addresses, sha256)."""
+    if not addresses_file.is_file():
+        raise FileNotFoundError(f"--addresses-file not found: {addresses_file}")
+    with open(addresses_file, "r", encoding="utf-8") as f:
         raw_addrs = json.load(f)
     if not isinstance(raw_addrs, list):
         raise ValueError("--addresses-file must contain a JSON array of addresses")
@@ -157,6 +151,36 @@ def run_capture(args: argparse.Namespace) -> Path:
 
     sorted_addrs = sorted(addresses)
     addrs_sha256 = hashlib.sha256(json.dumps(sorted_addrs).encode("utf-8")).hexdigest()
+    return sorted_addrs, addrs_sha256
+
+
+def fetch_logs(
+    rpc_url: str,
+    from_block: int,
+    to_block: int,
+    addresses: List[str],
+    req_id: int = 1,
+) -> List[Dict[str, Any]]:
+    """Fetches logs for the given block range and addresses filter using eth_getLogs."""
+    filter_params = {
+        "fromBlock": hex(from_block),
+        "toBlock": hex(to_block),
+        "address": addresses,
+        "topics": [CORPUS_TOPICS],
+    }
+    logs_chunk = rpc_request(rpc_url, "eth_getLogs", [filter_params], req_id=req_id)
+    return logs_chunk if isinstance(logs_chunk, list) else []
+
+
+def run_capture(args: argparse.Namespace) -> Path:
+    out_path = Path(args.out)
+    if not str(out_path).endswith(".jsonl.gz"):
+        raise ValueError(f"--out must end with .jsonl.gz: got {out_path}")
+    if out_path.exists():
+        raise FileExistsError(f"Output file already exists, refusing to overwrite: {out_path}")
+
+    # Load and validate addresses
+    addresses, addrs_sha256 = load_addresses(args.addresses_file)
 
     # Determine block range
     req_id = 1
@@ -188,16 +212,9 @@ def run_capture(args: argparse.Namespace) -> Path:
     cur_start = from_block
     while cur_start <= to_block:
         cur_end = min(cur_start + chunk_size - 1, to_block)
-        filter_params = {
-            "fromBlock": hex(cur_start),
-            "toBlock": hex(cur_end),
-            "address": addresses,
-            "topics": [CORPUS_TOPICS],
-        }
-        logs_chunk = rpc_request(args.rpc_url, "eth_getLogs", [filter_params], req_id=req_id)
+        logs_chunk = fetch_logs(args.rpc_url, cur_start, cur_end, addresses, req_id=req_id)
         req_id += 1
-        if isinstance(logs_chunk, list):
-            all_logs.extend(logs_chunk)
+        all_logs.extend(logs_chunk)
         cur_start = cur_end + 1
 
     # Sort strictly by (blockNumber, logIndex)

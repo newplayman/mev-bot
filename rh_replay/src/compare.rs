@@ -4,6 +4,7 @@ use crate::types::{
 use rh_core::amm_state::PoolState;
 use rh_core::detect::MispriceSignal;
 use rh_core::types::parse_hex_float;
+use serde::Serialize;
 use std::collections::HashMap;
 
 pub const RAMSES_V3_FEE_ADJUSTMENT_TOPIC: [u8; 32] = [
@@ -56,6 +57,17 @@ pub struct CompareStats {
     pub signals_skipped_onchain_fee_untrusted: u64,
     pub signals_skipped_fee_unresolved: u64,
     pub v4_effective_fee_swap_log_applied: u64,
+    pub confusion_matrix: std::collections::BTreeMap<String, std::collections::BTreeMap<String, u64>>,
+    pub estimate_field_matches: HashMap<String, u64>,
+    pub estimate_field_totals: HashMap<String, u64>,
+    pub order_field_matches: HashMap<String, u64>,
+    pub order_field_totals: HashMap<String, u64>,
+    pub tape_miss_count: u64,
+    pub total_signals_evaluated: u64,
+    pub gate_outcome_matches: u64,
+    pub gate_outcome_mismatches: u64,
+    pub order_exact_matches: u64,
+    pub order_mismatches: u64,
     pub mismatch_categories: HashMap<String, u64>,
 }
 
@@ -68,6 +80,31 @@ impl CompareStats {
         *self.state_field_totals.entry(field.to_string()).or_insert(0) += 1;
         if is_match {
             *self.state_field_matches.entry(field.to_string()).or_insert(0) += 1;
+        }
+    }
+
+    pub fn record_confusion(&mut self, oracle_outcome: &str, rust_outcome: &str) {
+        let row = self.confusion_matrix.entry(oracle_outcome.to_string()).or_default();
+        *row.entry(rust_outcome.to_string()).or_insert(0) += 1;
+        self.total_signals_evaluated += 1;
+        if oracle_outcome == rust_outcome {
+            self.gate_outcome_matches += 1;
+        } else {
+            self.gate_outcome_mismatches += 1;
+        }
+    }
+
+    pub fn record_estimate_field(&mut self, field: &str, is_match: bool) {
+        *self.estimate_field_totals.entry(field.to_string()).or_insert(0) += 1;
+        if is_match {
+            *self.estimate_field_matches.entry(field.to_string()).or_insert(0) += 1;
+        }
+    }
+
+    pub fn record_order_field(&mut self, field: &str, is_match: bool) {
+        *self.order_field_totals.entry(field.to_string()).or_insert(0) += 1;
+        if is_match {
+            *self.order_field_matches.entry(field.to_string()).or_insert(0) += 1;
         }
     }
 }
@@ -317,10 +354,132 @@ pub fn compare_pool_state(
     }
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct ReplaySignal {
+    pub signal: MispriceSignal,
+    pub gate_outcome: String,
+    pub estimate: Option<serde_json::Value>,
+    pub order: Option<serde_json::Value>,
+}
+
+pub fn compare_estimate(
+    rust_est: Option<&serde_json::Value>,
+    orc_est: Option<&serde_json::Value>,
+    stats: &mut CompareStats,
+    diffs: &mut Vec<String>,
+) {
+    match (rust_est, orc_est) {
+        (None, None) => {}
+        (Some(_), None) => {
+            diffs.push("Rust produced estimate but Oracle had None".to_string());
+        }
+        (None, Some(_)) => {
+            diffs.push("Oracle produced estimate but Rust had None".to_string());
+        }
+        (Some(re), Some(oe)) => {
+            if let (Some(rm), Some(om)) = (re.as_object(), oe.as_object()) {
+                for (k, ov) in om {
+                    let rv = rm.get(k);
+                    let is_match = match (rv, ov) {
+                        (Some(serde_json::Value::String(rs)), serde_json::Value::String(os)) => {
+                            if k.ends_with("_usd") || k == "effective_excess" {
+                                if let (Ok(rf), Ok(of)) = (parse_hex_float(rs), parse_hex_float(os)) {
+                                    rf.to_bits() == of.to_bits()
+                                } else {
+                                    rs == os
+                                }
+                            } else {
+                                rs == os
+                            }
+                        }
+                        (Some(r_val), o_val) => r_val == o_val,
+                        (None, _) => false,
+                    };
+                    stats.record_estimate_field(k, is_match);
+                    if !is_match {
+                        diffs.push(format!("estimate.{} mismatch: rust={:?} vs oracle={:?}", k, rv, ov));
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn compare_order(
+    rust_order: Option<&serde_json::Value>,
+    orc_order: Option<&serde_json::Value>,
+    stats: &mut CompareStats,
+    diffs: &mut Vec<String>,
+) {
+    match (rust_order, orc_order) {
+        (None, None) => {}
+        (Some(_), None) => {
+            diffs.push("Rust produced order but Oracle had None".to_string());
+            stats.order_mismatches += 1;
+        }
+        (None, Some(_)) => {
+            diffs.push("Oracle produced order but Rust had None".to_string());
+            stats.order_mismatches += 1;
+        }
+        (Some(ro), Some(oo)) => {
+            let mut all_order_fields_matched = true;
+            if let (Some(rm), Some(om)) = (ro.as_object(), oo.as_object()) {
+                for (k, ov) in om {
+                    let rv = rm.get(k);
+                    let is_match = match (rv, ov) {
+                        (Some(serde_json::Value::String(rs)), serde_json::Value::String(os)) => {
+                            if k.ends_with("_usd") || k == "excess_bps" || k == "gap_bps" || k == "hurdle_bps" || k == "submit_latency_ms_assumed" || k == "eth_price_usd_used" || k.starts_with("tax_deficit_bps") {
+                                if let (Ok(rf), Ok(of)) = (parse_hex_float(rs), parse_hex_float(os)) {
+                                    rf.to_bits() == of.to_bits()
+                                } else {
+                                    rs == os
+                                }
+                            } else {
+                                rs == os
+                            }
+                        }
+                        (Some(serde_json::Value::Object(ro_sub)), serde_json::Value::Object(oo_sub)) => {
+                            let mut sub_match = true;
+                            for (sub_k, sub_ov) in oo_sub {
+                                if let Some(sub_rv) = ro_sub.get(sub_k) {
+                                    if sub_k.ends_with("_utc") || sub_k == "price" {
+                                        if let (Some(s_rs), Some(s_os)) = (sub_rv.as_str(), sub_ov.as_str()) {
+                                            if let (Ok(rf), Ok(of)) = (parse_hex_float(s_rs), parse_hex_float(s_os)) {
+                                                if rf.to_bits() != of.to_bits() { sub_match = false; }
+                                            } else if s_rs != s_os { sub_match = false; }
+                                        } else if sub_rv != sub_ov { sub_match = false; }
+                                    } else if sub_rv != sub_ov {
+                                        sub_match = false;
+                                    }
+                                } else {
+                                    sub_match = false;
+                                }
+                            }
+                            sub_match
+                        }
+                        (Some(r_val), o_val) => r_val == o_val,
+                        (None, _) => false,
+                    };
+                    stats.record_order_field(k, is_match);
+                    if !is_match {
+                        all_order_fields_matched = false;
+                        diffs.push(format!("order.{} mismatch: rust={:?} vs oracle={:?}", k, rv, ov));
+                    }
+                }
+            }
+            if all_order_fields_matched {
+                stats.order_exact_matches += 1;
+            } else {
+                stats.order_mismatches += 1;
+            }
+        }
+    }
+}
+
 /// Compares judge_pair signals between Rust and Oracle.
 #[allow(clippy::too_many_arguments)]
 pub fn compare_signals(
-    rust_signals: &[MispriceSignal],
+    rust_signals: &[ReplaySignal],
     orc_signals: &[OracleSignal],
     i: u64,
     block: u64,
@@ -334,28 +493,46 @@ pub fn compare_signals(
         let mut diff_reasons = Vec::new();
 
         for (idx, (rs, os)) in rust_signals.iter().zip(orc_signals.iter()).enumerate() {
-            let cheap_match = rs.pool_cheap.to_hex() == os.pool_cheap;
-            let exp_match = rs.pool_expensive.to_hex() == os.pool_expensive;
-            let blk_match = rs.block_number == os.block_number;
+            let sig = &rs.signal;
+            let cheap_match = sig.pool_cheap.to_hex() == os.pool_cheap;
+            let exp_match = sig.pool_expensive.to_hex() == os.pool_expensive;
+            let blk_match = sig.block_number == os.block_number;
 
             // Bit-exact float comparisons
-            let p_cheap_match = parse_hex_float(&os.price_cheap).map(|v| rs.price_cheap.to_bits() == v.to_bits()).unwrap_or(false);
-            let p_exp_match = parse_hex_float(&os.price_expensive).map(|v| rs.price_expensive.to_bits() == v.to_bits()).unwrap_or(false);
-            let gap_match = parse_hex_float(&os.gap_bps).map(|v| rs.gap_bps.to_bits() == v.to_bits()).unwrap_or(false);
-            let hurdle_match = parse_hex_float(&os.hurdle_bps).map(|v| rs.hurdle_bps.to_bits() == v.to_bits()).unwrap_or(false);
-            let excess_match = parse_hex_float(&os.excess_bps).map(|v| rs.excess_bps.to_bits() == v.to_bits()).unwrap_or(false);
-            let fee_c_match = parse_hex_float(&os.fee_cheap_bps).map(|v| rs.fee_cheap_bps.to_bits() == v.to_bits()).unwrap_or(false);
-            let fee_e_match = parse_hex_float(&os.fee_expensive_bps).map(|v| rs.fee_expensive_bps.to_bits() == v.to_bits()).unwrap_or(false);
-            let vol_c_match = parse_hex_float(&os.usd_volume_cheap).map(|v| rs.usd_volume_cheap.to_bits() == v.to_bits()).unwrap_or(false);
-            let vol_e_match = parse_hex_float(&os.usd_volume_expensive).map(|v| rs.usd_volume_expensive.to_bits() == v.to_bits()).unwrap_or(false);
+            let p_cheap_match = parse_hex_float(&os.price_cheap).map(|v| sig.price_cheap.to_bits() == v.to_bits()).unwrap_or(false);
+            let p_exp_match = parse_hex_float(&os.price_expensive).map(|v| sig.price_expensive.to_bits() == v.to_bits()).unwrap_or(false);
+            let gap_match = parse_hex_float(&os.gap_bps).map(|v| sig.gap_bps.to_bits() == v.to_bits()).unwrap_or(false);
+            let hurdle_match = parse_hex_float(&os.hurdle_bps).map(|v| sig.hurdle_bps.to_bits() == v.to_bits()).unwrap_or(false);
+            let excess_match = parse_hex_float(&os.excess_bps).map(|v| sig.excess_bps.to_bits() == v.to_bits()).unwrap_or(false);
+            let fee_c_match = parse_hex_float(&os.fee_cheap_bps).map(|v| sig.fee_cheap_bps.to_bits() == v.to_bits()).unwrap_or(false);
+            let fee_e_match = parse_hex_float(&os.fee_expensive_bps).map(|v| sig.fee_expensive_bps.to_bits() == v.to_bits()).unwrap_or(false);
+            let vol_c_match = parse_hex_float(&os.usd_volume_cheap).map(|v| sig.usd_volume_cheap.to_bits() == v.to_bits()).unwrap_or(false);
+            let vol_e_match = parse_hex_float(&os.usd_volume_expensive).map(|v| sig.usd_volume_expensive.to_bits() == v.to_bits()).unwrap_or(false);
 
             if !cheap_match || !exp_match || !blk_match || !fee_c_match || !fee_e_match || !vol_c_match || !vol_e_match || !p_cheap_match || !p_exp_match || !gap_match || !hurdle_match || !excess_match {
                 all_matched = false;
                 diff_reasons.push(format!("signal[{idx}] field diff"));
             }
+
+            // Gate outcome confusion matrix recording & check (if oracle provided it)
+            if let Some(o_outcome) = os.gate_outcome.as_deref() {
+                let r_outcome = &rs.gate_outcome;
+                stats.record_confusion(o_outcome, r_outcome);
+                if o_outcome != r_outcome {
+                    all_matched = false;
+                    diff_reasons.push(format!("signal[{idx}] outcome diff: rust={r_outcome} vs oracle={o_outcome}"));
+                    stats.record_category(MismatchCategory::GATE_OUTCOME_MISMATCH);
+                }
+            }
+
+            // Estimate field comparison
+            compare_estimate(rs.estimate.as_ref(), os.estimate.as_ref(), stats, &mut diff_reasons);
+
+            // Order field comparison
+            compare_order(rs.order.as_ref(), os.order.as_ref(), stats, &mut diff_reasons);
         }
 
-        if all_matched {
+        if all_matched && diff_reasons.is_empty() {
             stats.signal_exact_matches += 1;
         } else {
             stats.signal_mismatches += 1;
@@ -366,7 +543,7 @@ pub fn compare_signals(
                     block,
                     log_index,
                     category: MismatchCategory::SIGNAL_FIELD_MISMATCH.as_str().to_string(),
-                    message: format!("Signals field mismatch within same count: {:?}", diff_reasons),
+                    message: format!("Signals diff within same count: {:?}", diff_reasons),
                     rust_side: serde_json::to_value(rust_signals).unwrap_or(serde_json::Value::Null),
                     oracle_side: serde_json::to_value(orc_signals).unwrap_or(serde_json::Value::Null),
                 });
@@ -392,3 +569,4 @@ pub fn compare_signals(
         }
     }
 }
+

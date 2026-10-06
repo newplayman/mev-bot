@@ -212,6 +212,9 @@ def test_oracle_stub_with_rpc_url_method_allowlist() -> None:
         assert len(captured_requests) == 1
         # Block parameter must be pinned to hex(123456) == '0x1e240'
         assert captured_requests[0]["params"][1] == hex(123456)
+        assert client.calls_by_method.get("eth_call") == 1
+        assert client.errors_by_method.get("eth_getLogs") == 1
+        assert client.errors_by_method.get("eth_sendRawTransaction") == 1
 
 
 def test_oracle_dump_field_serialization_format(tmp_path: Path) -> None:
@@ -273,4 +276,662 @@ def test_cli_help() -> None:
     p2 = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "oracle_dump.py"), "--help"], capture_output=True, text=True)
     assert p2.returncode == 0, f"oracle_dump --help failed: {p2.stderr}"
     assert "oracle_dump" in p2.stdout or "usage" in p2.stdout.lower()
+
+
+def test_oracle_dump_rpc_url_bootstrap_local2(tmp_path: Path) -> None:
+    """Tests P1-B2: mock RPC with V3/V4 canned responses, asserts pinned block tags,
+
+    order/estimate extraction, and byte-level determinism.
+    """
+    from tools.test_shadow_local_batch import ChainModel, V3Model, V4Model, _w
+
+    v3 = V3Model(
+        spacing=60,
+        tick=0,
+        ticks={-60: (10**18, 10**18), 60: (10**18, -10**18)},
+        liquidity=10**18,
+    )
+    v4 = V4Model(
+        pool_id="0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+        spacing=60,
+        tick=0,
+        ticks={-60: (10**18, 10**18), 60: (10**18, -10**18)},
+        liquidity=10**18,
+    )
+    chain = ChainModel(
+        v3={"0x4444444444444444444444444444444444444444": v3},
+        v4={v4.pool_id: v4},
+    )
+
+    orig_v3_field = chain._v3_field
+
+    def mocked_v3_field(to: str, cd: bytes) -> Any:
+        sel = "0x" + cd[:4].hex()
+        if sel == "0xddca3f43":  # fee()
+            return True, _w(3000)
+        return orig_v3_field(to, cd)
+
+    chain._v3_field = mocked_v3_field
+
+    captured_calls: List[Dict[str, Any]] = []
+
+    def mocked_urlopen(req: Any, timeout: float = 10.0) -> Any:
+        body = json.loads(req.data.decode("utf-8"))
+        method = body.get("method")
+        params = body.get("params", [])
+        captured_calls.append({"method": method, "params": params})
+
+        if method == "eth_call":
+            res = chain.call_raw(method, params)
+        elif method == "eth_getBlockByNumber":
+            res = {"ok": True, "result": {"timestamp": "0x65123456", "number": params[0]}}
+        elif method == "eth_blockNumber":
+            res = {"ok": True, "result": "0x67"}
+        elif method == "eth_getStorageAt":
+            res = {"ok": True, "result": "0x" + "00" * 32}
+        else:
+            res = {"ok": False, "error": f"Method {method} not handled"}
+
+        resp_bytes = json.dumps({
+            "jsonrpc": "2.0",
+            "id": body.get("id"),
+            "result": res.get("result"),
+        }).encode("utf-8")
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = resp_bytes
+        mock_resp.__enter__.return_value = mock_resp
+        return mock_resp
+
+    corpus_file = FIXTURES_DIR / "corpus_fixture.jsonl.gz"
+    reg_file = FIXTURES_DIR / "pool_registry.json"
+    liq_file = FIXTURES_DIR / "liquidity_state.json"
+    tax_file = FIXTURES_DIR / "tax_cache.json"
+    pers_file = FIXTURES_DIR / "pair_persistence.json"
+
+    out1 = tmp_path / "run1.jsonl.gz"
+    out2 = tmp_path / "run2.jsonl.gz"
+
+    args1 = [
+        "--corpus", str(corpus_file),
+        "--registry-file", str(reg_file),
+        "--liquidity-state-file", str(liq_file),
+        "--tax-cache-file", str(tax_file),
+        "--pair-persistence-file", str(pers_file),
+        "--rpc-url", "http://127.0.0.1:8547",
+        "--eth-price-usd", "2500.0",
+        "--out", str(out1),
+    ]
+    args2 = [
+        "--corpus", str(corpus_file),
+        "--registry-file", str(reg_file),
+        "--liquidity-state-file", str(liq_file),
+        "--tax-cache-file", str(tax_file),
+        "--pair-persistence-file", str(pers_file),
+        "--rpc-url", "http://127.0.0.1:8547",
+        "--eth-price-usd", "2500.0",
+        "--out", str(out2),
+    ]
+
+    with patch("urllib.request.urlopen", side_effect=mocked_urlopen):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(args1))
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(args2))
+
+    # Assert 1: Only allowed read methods were called
+    allowed = oracle_mod.OracleStubClient.ALLOWED_NODE_METHODS
+    called_methods = {c["method"] for c in captured_calls}
+    assert called_methods.issubset(allowed), f"Disallowed methods called: {called_methods - allowed}"
+
+    # Assert 2: All calls pinned block tag to a hex block (never 'latest' / 'pending')
+    for c in captured_calls:
+        m = c["method"]
+        p = c["params"]
+        if m == "eth_call":
+            assert len(p) >= 2, f"eth_call missing block param: {p}"
+            blk_tag = p[1]
+            assert isinstance(blk_tag, str) and blk_tag.startswith("0x") and blk_tag not in ("latest", "pending"), f"eth_call block not pinned: {blk_tag}"
+        elif m == "eth_getStorageAt":
+            assert len(p) >= 3, f"eth_getStorageAt missing block param: {p}"
+            blk_tag = p[2]
+            assert isinstance(blk_tag, str) and blk_tag.startswith("0x") and blk_tag not in ("latest", "pending"), f"eth_getStorageAt block not pinned: {blk_tag}"
+        elif m == "eth_getBlockByNumber":
+            assert len(p) >= 1, f"eth_getBlockByNumber missing block param: {p}"
+            blk_tag = p[0]
+            assert isinstance(blk_tag, str) and blk_tag.startswith("0x") and blk_tag not in ("latest", "pending"), f"eth_getBlockByNumber block not pinned: {blk_tag}"
+
+    # Assert 3: Output determinism (byte-identical sha256)
+    sha1 = hashlib.sha256(out1.read_bytes()).hexdigest()
+    sha2 = hashlib.sha256(out2.read_bytes()).hexdigest()
+    assert sha1 == sha2, f"Runs produced different sha256: {sha1} != {sha2}"
+
+    # Assert 4: Signal reached local2, produced order & estimate fields
+    lines = gzip.decompress(out1.read_bytes()).decode("utf-8").splitlines()
+    found_order_signal = False
+    for line in lines[:-1]:
+        rec = json.loads(line)
+        for sig in rec.get("signals", []):
+            if sig.get("gate_outcome") == "order":
+                found_order_signal = True
+                assert "estimate" in sig, "Signal missing estimate dictionary"
+                assert "order" in sig, "Signal missing order dictionary"
+
+                est = sig["estimate"]
+                for key in ("amount_in", "direction", "expected_gross_profit", "expected_net_profit_usd", "effective_excess"):
+                    assert key in est, f"Estimate missing key {key}: {est}"
+                    # Big ints as decimal strings
+                    if key in ("amount_in", "expected_gross_profit"):
+                        assert isinstance(est[key], str) and est[key].isdigit(), f"{key} not decimal string: {est[key]}"
+                    # Floats as float.hex()
+                    elif key in ("expected_net_profit_usd", "effective_excess"):
+                        assert isinstance(est[key], str) and ("p" in est[key] or "0x" in est[key]), f"{key} not float.hex(): {est[key]}"
+
+                order_dict = sig["order"]
+                # Must exclude wall-clock fields
+                for wc_field in oracle_mod.WALL_CLOCK_FIELDS:
+                    assert wc_field not in order_dict, f"Wall-clock field {wc_field} leaked into order dictionary"
+
+    assert found_order_signal, "Expected at least one signal to reach local2 and produce an order"
+
+    # Assert 5: Summary line records rpc calls and errors by method
+    summary_obj = json.loads(lines[-1])
+    assert "rpc_calls_by_method" in summary_obj, "Summary missing rpc_calls_by_method"
+    assert "rpc_errors_by_method" in summary_obj, "Summary missing rpc_errors_by_method"
+    assert summary_obj["rpc_calls_by_method"].get("eth_call", 0) > 0, "No eth_call accounted in summary"
+
+
+def make_mock_logs_for_blocks(start_block: int = 998) -> Dict[int, List[Dict[str, Any]]]:
+    """Generates valid log records for testing by mapping fixture logs across given block numbers."""
+    corpus_file = FIXTURES_DIR / "corpus_fixture.jsonl.gz"
+    lines = gzip.decompress(corpus_file.read_bytes()).decode("utf-8").splitlines()
+    raw_logs = [json.loads(line) for line in lines[1:] if "_corpus_meta" not in line]
+    logs_by_block: Dict[int, List[Dict[str, Any]]] = {}
+    for i, log in enumerate(raw_logs):
+        blk_num = start_block + (i // 2)
+        log_copy = dict(log)
+        log_copy["blockNumber"] = hex(blk_num)
+        log_copy["logIndex"] = hex(i % 2)
+        logs_by_block.setdefault(blk_num, []).append(log_copy)
+    return logs_by_block
+
+
+class FakeNitroNode:
+    """Mock Nitro full node that advances head over time and rejects reads older than head - 128."""
+
+    def __init__(self, start_head: int = 1000, window_size: int = 128, advance_step: int = 1):
+        self.head = start_head
+        self.window_size = window_size
+        self.advance_step = advance_step
+        self.calls: List[Dict[str, Any]] = []
+        self.logs_by_block = make_mock_logs_for_blocks(start_block=start_head - 2)
+
+        from tools.test_shadow_local_batch import ChainModel, V3Model, V4Model, _w
+
+        v3 = V3Model(
+            spacing=60,
+            tick=0,
+            ticks={-60: (10**18, 10**18), 60: (10**18, -10**18)},
+            liquidity=10**18,
+        )
+        v4 = V4Model(
+            pool_id="0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            spacing=60,
+            tick=0,
+            ticks={-60: (10**18, 10**18), 60: (10**18, -10**18)},
+            liquidity=10**18,
+        )
+        self.chain = ChainModel(
+            v3={"0x4444444444444444444444444444444444444444": v3},
+            v4={v4.pool_id: v4},
+        )
+        orig_v3_field = self.chain._v3_field
+
+        def mocked_v3_field(to: str, cd: bytes) -> Any:
+            sel = "0x" + cd[:4].hex()
+            if sel == "0xddca3f43":  # fee()
+                return True, _w(3000)
+            return orig_v3_field(to, cd)
+
+        self.chain._v3_field = mocked_v3_field
+
+    def handle_request(self, body: Dict[str, Any]) -> Dict[str, Any]:
+        req_id = body.get("id", 1)
+        method = body.get("method")
+        params = body.get("params", [])
+        self.calls.append({"method": method, "params": params, "head_at_call": self.head})
+
+        if method == "eth_blockNumber":
+            curr = self.head
+            self.head += self.advance_step
+            return {"jsonrpc": "2.0", "id": req_id, "result": hex(curr)}
+
+        elif method == "eth_getLogs":
+            filt = params[0] if params else {}
+            from_b = int(filt.get("fromBlock", "0x0"), 16)
+            to_b = int(filt.get("toBlock", hex(self.head)), 16)
+            matched = []
+            for b in range(from_b, to_b + 1):
+                if b in self.logs_by_block:
+                    matched.extend(self.logs_by_block[b])
+            return {"jsonrpc": "2.0", "id": req_id, "result": matched}
+
+        elif method in ("eth_call", "eth_getStorageAt", "eth_getBlockByNumber"):
+            # Extract pinned block tag
+            if method == "eth_call":
+                tag = params[1] if len(params) > 1 else None
+            elif method == "eth_getStorageAt":
+                tag = params[2] if len(params) > 2 else None
+            else:  # eth_getBlockByNumber
+                tag = params[0] if len(params) > 0 else None
+
+            pinned_blk = None
+            if tag is not None and str(tag).startswith("0x"):
+                try:
+                    pinned_blk = int(tag, 16)
+                except ValueError:
+                    pass
+            elif isinstance(tag, int):
+                pinned_blk = tag
+
+            # Enforce non-archive Nitro ~128 block in-memory window check
+            if pinned_blk is not None and pinned_blk < (self.head - self.window_size):
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "error": {
+                        "code": -32000,
+                        "message": f"historical state {hex(pinned_blk)} is not available",
+                    },
+                }
+
+            if method == "eth_call":
+                res = self.chain.call_raw(method, params)
+                return {"jsonrpc": "2.0", "id": req_id, "result": res.get("result")}
+            elif method == "eth_getStorageAt":
+                return {"jsonrpc": "2.0", "id": req_id, "result": "0x" + "00" * 32}
+            elif method == "eth_getBlockByNumber":
+                blk_num = pinned_blk if pinned_blk is not None else self.head
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {
+                        "timestamp": hex(1700000000 + blk_num),
+                        "number": hex(blk_num),
+                    },
+                }
+
+        return {"jsonrpc": "2.0", "id": req_id, "error": f"Method {method} not handled"}
+
+
+def test_fake_node_rejection_of_historical_state() -> None:
+    """Verifies that FakeNitroNode serves near-head reads and rejects reads older than head - 128."""
+    fake_node = FakeNitroNode(start_head=1000, window_size=128, advance_step=0)
+
+    # Near-head read at block 998 (1000 - 2) -> must succeed
+    req_good = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "eth_call",
+        "params": [{"to": "0x4444444444444444444444444444444444444444", "data": "0xddca3f43"}, hex(998)],
+    }
+    resp_good = fake_node.handle_request(req_good)
+    assert "result" in resp_good
+    assert "error" not in resp_good
+
+    # Stale read at block 870 (1000 - 130 < 1000 - 128) -> must reject with Nitro historical state error
+    req_stale = {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "eth_call",
+        "params": [{"to": "0x4444444444444444444444444444444444444444", "data": "0xddca3f43"}, hex(870)],
+    }
+    resp_stale = fake_node.handle_request(req_stale)
+    assert "error" in resp_stale
+    assert resp_stale["error"]["code"] == -32000
+    assert "historical state" in resp_stale["error"]["message"]
+    assert "not available" in resp_stale["error"]["message"]
+
+
+def test_oracle_follow_mode_window_and_tape_replay_sha256(tmp_path: Path) -> None:
+    """Verifies follow mode stays within ~128 block window, records tape, and tape replay reproduces exact sha256."""
+    fake_node = FakeNitroNode(start_head=1000, window_size=128, advance_step=1)
+
+    corpus_out = tmp_path / "corpus_follow.jsonl.gz"
+    tape_out = tmp_path / "tape_follow.jsonl.gz"
+    out_follow = tmp_path / "out_follow.jsonl.gz"
+    out_replay = tmp_path / "out_replay.jsonl.gz"
+    addrs_file = FIXTURES_DIR / "addresses.json"
+
+    def mock_urlopen(req: Any, timeout: float = 10.0) -> Any:
+        body = json.loads(req.data.decode("utf-8"))
+        resp_obj = fake_node.handle_request(body)
+        resp_bytes = json.dumps(resp_obj).encode("utf-8")
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = resp_bytes
+        mock_resp.__enter__.return_value = mock_resp
+        return mock_resp
+
+    follow_args = [
+        "--follow",
+        "--rpc-url", "http://127.0.0.1:8547",
+        "--minutes", "0.05",
+        "--max-blocks", "4",
+        "--poll-interval-ms", "10",
+        "--addresses-file", str(addrs_file),
+        "--corpus-out", str(corpus_out),
+        "--tape-out", str(tape_out),
+        "--out", str(out_follow),
+        "--registry-file", str(FIXTURES_DIR / "pool_registry.json"),
+        "--liquidity-state-file", str(FIXTURES_DIR / "liquidity_state.json"),
+        "--tax-cache-file", str(FIXTURES_DIR / "tax_cache.json"),
+        "--pair-persistence-file", str(FIXTURES_DIR / "pair_persistence.json"),
+        "--eth-price-usd", "2500.0",
+    ]
+
+    with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(follow_args))
+
+    assert corpus_out.exists(), f"Corpus output missing: {corpus_out}"
+    assert tape_out.exists(), f"Tape output missing: {tape_out}"
+    assert out_follow.exists(), f"Oracle dump output missing: {out_follow}"
+
+    # Verify all calls stayed within window and only allowed methods were called
+    allowed_methods = {"eth_blockNumber", "eth_getLogs", "eth_call", "eth_getStorageAt", "eth_getBlockByNumber"}
+    called_methods = {c["method"] for c in fake_node.calls}
+    assert called_methods.issubset(allowed_methods), f"Disallowed RPC methods called: {called_methods - allowed_methods}"
+
+    # Verify follow mode kept within window (lag overrun count == 0) and eager bootstrap succeeded
+    follow_bytes = out_follow.read_bytes()
+    follow_lines = gzip.decompress(follow_bytes).decode("utf-8").splitlines()
+    follow_summary = json.loads(follow_lines[-1])
+    assert follow_summary["lag_overrun_count"] == 0, f"Expected 0 lag overruns, got {follow_summary['lag_overrun_count']}"
+    assert follow_summary["rpc_calls_by_method"]["eth_call"] > 0
+    assert follow_summary["_oracle_summary"]["local2"]["bootstrap_eager_succeeded"] > 0
+
+    # Verify that at least one signal reached local2 and produced an order
+    found_order_signal = False
+    for line in follow_lines[:-1]:
+        rec = json.loads(line)
+        for sig in rec.get("signals", []):
+            if sig.get("gate_outcome") == "order":
+                found_order_signal = True
+                assert "estimate" in sig
+                assert "order" in sig
+    assert found_order_signal, "Expected at least one signal in follow mode to produce an order"
+
+    # Now execute batch replay with --corpus and --tape-in (URLLIB MUST NOT BE CALLED: strict offline isolation)
+    replay_args = [
+        "--corpus", str(corpus_out),
+        "--tape-in", str(tape_out),
+        "--out", str(out_replay),
+        "--registry-file", str(FIXTURES_DIR / "pool_registry.json"),
+        "--liquidity-state-file", str(FIXTURES_DIR / "liquidity_state.json"),
+        "--tax-cache-file", str(FIXTURES_DIR / "tax_cache.json"),
+        "--pair-persistence-file", str(FIXTURES_DIR / "pair_persistence.json"),
+        "--eth-price-usd", "2500.0",
+    ]
+
+    def forbidden_urlopen(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("Network accessed during offline tape replay!")
+
+    with patch("urllib.request.urlopen", side_effect=forbidden_urlopen):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(replay_args))
+
+    assert out_replay.exists(), f"Replay output missing: {out_replay}"
+    replay_bytes = out_replay.read_bytes()
+
+    sha_follow = hashlib.sha256(follow_bytes).hexdigest()
+    sha_replay = hashlib.sha256(replay_bytes).hexdigest()
+
+    assert sha_follow == sha_replay, f"Byte-for-byte mismatch: follow={sha_follow} vs replay={sha_replay}"
+
+
+def test_tape_miss_raised(tmp_path: Path) -> None:
+    """Verifies TapeMiss is raised when an unrecorded request is attempted."""
+    tape_file = tmp_path / "test_tape.jsonl.gz"
+    recorder = oracle_mod.TapeRecorder(tape_file)
+    recorder.record("eth_call", [{"to": "0x1111"}, "0x64"], result="0x123")
+    recorder.close()
+
+    replayer = oracle_mod.TapeReplayer(tape_file)
+    # Known request succeeds
+    res = replayer.get_response("eth_call", [{"to": "0x1111"}, "0x64"])
+    assert res["result"] == "0x123"
+
+    # Subsequent request for same key (deque empty now) raises TapeMiss
+    with pytest.raises(oracle_mod.TapeMiss, match="TAPE_MISS"):
+        replayer.get_response("eth_call", [{"to": "0x1111"}, "0x64"])
+
+    # Unknown key raises TapeMiss
+    with pytest.raises(oracle_mod.TapeMiss, match="TAPE_MISS"):
+        replayer.get_response("eth_call", [{"to": "0x9999"}, "0x64"])
+
+
+def test_lag_overrun_recording(tmp_path: Path) -> None:
+    """Verifies that follow mode records lag_overrun events when lag > 64 blocks and continues without crashing."""
+    fake_node = FakeNitroNode(start_head=1000, window_size=128, advance_step=0)
+
+    # Force a jump on second eth_blockNumber call
+    call_count = 0
+    orig_handle = fake_node.handle_request
+
+    def jumping_handle(body: Dict[str, Any]) -> Dict[str, Any]:
+        nonlocal call_count
+        if body.get("method") == "eth_blockNumber":
+            call_count += 1
+            if call_count >= 2:
+                fake_node.head = 1080  # jump from 1000 to 1080 (lag = 1080 - 999 = 81 > 64)
+        return orig_handle(body)
+
+    fake_node.handle_request = jumping_handle
+
+    corpus_out = tmp_path / "corpus_lag.jsonl.gz"
+    out_lag = tmp_path / "out_lag.jsonl.gz"
+    addrs_file = FIXTURES_DIR / "addresses.json"
+
+    def mock_urlopen(req: Any, timeout: float = 10.0) -> Any:
+        body = json.loads(req.data.decode("utf-8"))
+        resp_obj = fake_node.handle_request(body)
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps(resp_obj).encode("utf-8")
+        mock_resp.__enter__.return_value = mock_resp
+        return mock_resp
+
+    args = [
+        "--follow",
+        "--rpc-url", "http://127.0.0.1:8547",
+        "--minutes", "0.05",
+        "--max-blocks", "3",
+        "--poll-interval-ms", "10",
+        "--addresses-file", str(addrs_file),
+        "--corpus-out", str(corpus_out),
+        "--out", str(out_lag),
+        "--registry-file", str(FIXTURES_DIR / "pool_registry.json"),
+        "--liquidity-state-file", str(FIXTURES_DIR / "liquidity_state.json"),
+        "--tax-cache-file", str(FIXTURES_DIR / "tax_cache.json"),
+        "--pair-persistence-file", str(FIXTURES_DIR / "pair_persistence.json"),
+        "--eth-price-usd", "2500.0",
+    ]
+
+    with patch("urllib.request.urlopen", side_effect=mock_urlopen):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(args))
+
+    assert out_lag.exists()
+    lines = gzip.decompress(out_lag.read_bytes()).decode("utf-8").splitlines()
+    summary = json.loads(lines[-1])
+    assert summary["lag_overrun_count"] >= 1, f"Expected at least 1 lag overrun, got {summary['lag_overrun_count']}"
+
+
+def test_oracle_batch_mode_tape_record_and_replay_sha256(tmp_path: Path) -> None:
+    """Verifies that batch mode with --rpc-url and --tape-out produces a tape, and --tape-in replay reproduces exact sha256."""
+    from tools.test_shadow_local_batch import ChainModel, V3Model, V4Model, _w
+
+    v3 = V3Model(
+        spacing=60,
+        tick=0,
+        ticks={-60: (10**18, 10**18), 60: (10**18, -10**18)},
+        liquidity=10**18,
+    )
+    v4 = V4Model(
+        pool_id="0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+        spacing=60,
+        tick=0,
+        ticks={-60: (10**18, 10**18), 60: (10**18, -10**18)},
+        liquidity=10**18,
+    )
+    chain = ChainModel(
+        v3={"0x4444444444444444444444444444444444444444": v3},
+        v4={v4.pool_id: v4},
+    )
+    orig_v3_field = chain._v3_field
+
+    def mocked_v3_field(to: str, cd: bytes) -> Any:
+        sel = "0x" + cd[:4].hex()
+        if sel == "0xddca3f43":
+            return True, _w(3000)
+        return orig_v3_field(to, cd)
+
+    chain._v3_field = mocked_v3_field
+
+    def mocked_urlopen(req: Any, timeout: float = 10.0) -> Any:
+        body = json.loads(req.data.decode("utf-8"))
+        method = body.get("method")
+        params = body.get("params", [])
+        if method == "eth_call":
+            res = chain.call_raw(method, params)
+        elif method == "eth_getBlockByNumber":
+            res = {"ok": True, "result": {"timestamp": "0x65123456", "number": params[0]}}
+        elif method == "eth_blockNumber":
+            res = {"ok": True, "result": "0x67"}
+        elif method == "eth_getStorageAt":
+            res = {"ok": True, "result": "0x" + "00" * 32}
+        else:
+            res = {"ok": False, "error": f"Method {method} not handled"}
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps({"jsonrpc": "2.0", "id": body["id"], "result": res.get("result")}).encode("utf-8")
+        mock_resp.__enter__.return_value = mock_resp
+        return mock_resp
+
+    corpus_file = FIXTURES_DIR / "corpus_fixture.jsonl.gz"
+    tape_out = tmp_path / "batch_tape.jsonl.gz"
+    out_record = tmp_path / "batch_out_record.jsonl.gz"
+    out_replay = tmp_path / "batch_out_replay.jsonl.gz"
+
+    record_args = [
+        "--corpus", str(corpus_file),
+        "--rpc-url", "http://127.0.0.1:8547",
+        "--tape-out", str(tape_out),
+        "--out", str(out_record),
+        "--registry-file", str(FIXTURES_DIR / "pool_registry.json"),
+        "--liquidity-state-file", str(FIXTURES_DIR / "liquidity_state.json"),
+        "--tax-cache-file", str(FIXTURES_DIR / "tax_cache.json"),
+        "--pair-persistence-file", str(FIXTURES_DIR / "pair_persistence.json"),
+        "--eth-price-usd", "2500.0",
+    ]
+
+    with patch("urllib.request.urlopen", side_effect=mocked_urlopen):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(record_args))
+
+    assert tape_out.exists()
+    assert out_record.exists()
+
+    replay_args = [
+        "--corpus", str(corpus_file),
+        "--tape-in", str(tape_out),
+        "--out", str(out_replay),
+        "--registry-file", str(FIXTURES_DIR / "pool_registry.json"),
+        "--liquidity-state-file", str(FIXTURES_DIR / "liquidity_state.json"),
+        "--tax-cache-file", str(FIXTURES_DIR / "tax_cache.json"),
+        "--pair-persistence-file", str(FIXTURES_DIR / "pair_persistence.json"),
+        "--eth-price-usd", "2500.0",
+    ]
+
+    def forbidden_urlopen(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("Network accessed during offline tape replay!")
+
+    with patch("urllib.request.urlopen", side_effect=forbidden_urlopen):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(replay_args))
+
+    assert out_replay.exists()
+    sha_rec = hashlib.sha256(out_record.read_bytes()).hexdigest()
+    sha_rep = hashlib.sha256(out_replay.read_bytes()).hexdigest()
+    assert sha_rec == sha_rep, f"Batch tape mismatch: {sha_rec} != {sha_rep}"
+
+
+def test_oracle_replay_fails_loudly_on_tape_miss(tmp_path: Path) -> None:
+    """Verifies that running batch replay on a truncated/insufficient tape raises TapeMiss (TAPE_MISS)."""
+    corpus_file = FIXTURES_DIR / "corpus_fixture.jsonl.gz"
+    sparse_tape = tmp_path / "sparse_tape.jsonl.gz"
+    out_file = tmp_path / "out_miss.jsonl.gz"
+
+    # Write a tape containing only a single dummy call
+    rec = oracle_mod.TapeRecorder(sparse_tape)
+    rec.record("eth_call", [{"to": "0x0000000000000000000000000000000000000000"}, "0x1"], result="0x")
+    rec.close()
+
+    replay_args = [
+        "--corpus", str(corpus_file),
+        "--tape-in", str(sparse_tape),
+        "--out", str(out_file),
+        "--registry-file", str(FIXTURES_DIR / "pool_registry.json"),
+        "--liquidity-state-file", str(FIXTURES_DIR / "liquidity_state.json"),
+        "--tax-cache-file", str(FIXTURES_DIR / "tax_cache.json"),
+        "--pair-persistence-file", str(FIXTURES_DIR / "pair_persistence.json"),
+        "--eth-price-usd", "2500.0",
+    ]
+
+    with pytest.raises(oracle_mod.TapeMiss, match="TAPE_MISS"):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(replay_args))
+
+
+def test_oracle_dump_validation_errors(tmp_path: Path) -> None:
+    """Verifies CLI argument validation rules for follow mode and tape mode."""
+    # Follow mode requires rpc-url
+    args1 = [
+        "--follow",
+        "--minutes", "1.0",
+        "--addresses-file", str(FIXTURES_DIR / "addresses.json"),
+        "--corpus-out", str(tmp_path / "c.jsonl.gz"),
+        "--out", str(tmp_path / "o.jsonl.gz"),
+        "--registry-file", str(FIXTURES_DIR / "pool_registry.json"),
+        "--liquidity-state-file", str(FIXTURES_DIR / "liquidity_state.json"),
+    ]
+    with pytest.raises(ValueError, match="--rpc-url is required in --follow mode"):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(args1))
+
+    # Follow mode requires minutes
+    args2 = [
+        "--follow",
+        "--rpc-url", "http://127.0.0.1:8547",
+        "--addresses-file", str(FIXTURES_DIR / "addresses.json"),
+        "--corpus-out", str(tmp_path / "c.jsonl.gz"),
+        "--out", str(tmp_path / "o.jsonl.gz"),
+        "--registry-file", str(FIXTURES_DIR / "pool_registry.json"),
+        "--liquidity-state-file", str(FIXTURES_DIR / "liquidity_state.json"),
+    ]
+    with pytest.raises(ValueError, match="--minutes > 0 is required"):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(args2))
+
+    # Follow mode requires corpus-out
+    args3 = [
+        "--follow",
+        "--rpc-url", "http://127.0.0.1:8547",
+        "--minutes", "1.0",
+        "--addresses-file", str(FIXTURES_DIR / "addresses.json"),
+        "--out", str(tmp_path / "o.jsonl.gz"),
+        "--registry-file", str(FIXTURES_DIR / "pool_registry.json"),
+        "--liquidity-state-file", str(FIXTURES_DIR / "liquidity_state.json"),
+    ]
+    with pytest.raises(ValueError, match="--corpus-out is required in --follow mode"):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(args3))
+
+    # Batch mode without corpus fails
+    args4 = [
+        "--out", str(tmp_path / "o.jsonl.gz"),
+        "--registry-file", str(FIXTURES_DIR / "pool_registry.json"),
+        "--liquidity-state-file", str(FIXTURES_DIR / "liquidity_state.json"),
+    ]
+    with pytest.raises(ValueError, match="--corpus is required in batch mode"):
+        oracle_mod.run_oracle_dump(oracle_mod.build_parser().parse_args(args4))
+
+
+
 
