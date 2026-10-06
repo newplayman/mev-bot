@@ -3239,6 +3239,7 @@ dependencies = [
  "clap",
  "crossbeam-channel",
  "ctrlc",
+ "flate2",
  "hdrhistogram",
  "parking_lot",
  "reqwest",

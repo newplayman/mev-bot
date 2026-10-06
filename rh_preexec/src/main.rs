@@ -10,6 +10,7 @@ use rh_preexec::cache::{
 };
 use rh_preexec::decoder::{decode_and_recover_tx, DecodedTx};
 use rh_preexec::engine::{simulate_block, BlockSimReport, SimulationConfig, COMPILED_TOPICS};
+use rh_preexec::guard::{BacklogDecision, BacklogGuard, BacklogGuardConfig};
 use rh_preexec::metrics::{ActualNodeLog, MetricsAggregator};
 use rh_preexec::rpc::{NodeHeadTracker, NodeRpcClient, RpcError};
 use serde::{Deserialize, Serialize};
@@ -39,7 +40,21 @@ pub enum Commands {
     Run(RunArgs),
     /// Replay pre-execution offline with recorded feed frames, node logs, and prestate diffs
     Replay(ReplayArgs),
+    /// Offline correctness check against a recorded P5 fixture
+    FixtureCheck(FixtureCheckArgs),
 }
+
+#[derive(Args, Debug, Clone)]
+pub struct FixtureCheckArgs {
+    /// Path to recorded fixture file (.jsonl or .jsonl.gz)
+    #[arg(long)]
+    pub fixture: PathBuf,
+
+    /// Output directory for summary.json and mismatches.jsonl (optional)
+    #[arg(long)]
+    pub out: Option<PathBuf>,
+}
+
 
 #[derive(Args, Debug, Clone)]
 pub struct RunArgs {
@@ -86,6 +101,10 @@ pub struct RunArgs {
     /// State cache source: "rpc" (query on miss) or "trace" (maintain via debug_traceBlockByNumber)
     #[arg(long, default_value = "rpc")]
     pub state_source: String,
+
+    /// Maximum simulation backlog blocks (head - next_block) before skipping ahead (default 8)
+    #[arg(long, default_value_t = 8)]
+    pub max_backlog_blocks: u64,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -402,7 +421,12 @@ fn main() -> anyhow::Result<()> {
     match cli.command {
         Commands::Run(args) => run_spike(args),
         Commands::Replay(args) => run_replay(args),
+        Commands::FixtureCheck(args) => {
+            rh_preexec::fixture::run_fixture_check(&args.fixture, args.out.as_deref())
+                .map(|_| ())
+        }
     }
+
 }
 
 fn run_spike(args: RunArgs) -> anyhow::Result<()> {
@@ -437,6 +461,12 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
     let (node_log_tx, node_log_rx) = bounded::<ActualNodeLog>(8192);
     let (new_head_tx, new_head_rx) = bounded::<u64>(128);
     let (skipped_parent_tx, skipped_parent_rx) = bounded::<u64>(1024);
+    let (skipped_backlog_tx, skipped_backlog_rx) = bounded::<u64>(1024);
+
+    let backlog_guard = Arc::new(BacklogGuard::new(BacklogGuardConfig {
+        max_backlog_blocks: args.max_backlog_blocks,
+        max_history_blocks: 100,
+    }));
 
     let cache = Arc::new(PersistentStateCache::new());
     let rpc_client = NodeRpcClient::new(args.node_http.clone(), args.max_rps_node);
@@ -478,13 +508,47 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
         let head_tracker = head_tracker.clone();
         let touched_history = touched_history.clone();
         let skipped_parent_tx = skipped_parent_tx;
+        let skipped_backlog_tx = skipped_backlog_tx;
+        let backlog_guard = backlog_guard.clone();
 
         std::thread::Builder::new()
             .name("sim_worker".to_string())
             .spawn(move || {
-                while !stop_flag.load(Ordering::Relaxed) {
+                'worker_loop: while !stop_flag.load(Ordering::Relaxed) {
                     match sim_task_rx.recv_timeout(Duration::from_millis(100)) {
                         Ok(task) => {
+                            let mut cur_task = task;
+                            'backlog_eval: loop {
+                                let current_head = head_tracker.latest_head();
+                                match backlog_guard.evaluate(current_head, cur_task.sequence_number) {
+                                    BacklogDecision::Simulate => {
+                                        break 'backlog_eval;
+                                    }
+                                    BacklogDecision::SkipBacklog { backlog: _, target_head } => {
+                                        let _ = skipped_backlog_tx.send(cur_task.sequence_number);
+                                        let mut found_next = false;
+                                        while let Ok(buffered_task) = sim_task_rx.try_recv() {
+                                            if buffered_task.sequence_number < target_head {
+                                                backlog_guard.skipped_backlog_blocks.fetch_add(1, Ordering::Relaxed);
+                                                let _ = skipped_backlog_tx.send(buffered_task.sequence_number);
+                                            } else {
+                                                cur_task = buffered_task;
+                                                found_next = true;
+                                                break;
+                                            }
+                                        }
+                                        if !found_next {
+                                            continue 'worker_loop;
+                                        }
+                                    }
+                                    BacklogDecision::SkipStale { age: _ } => {
+                                        let _ = skipped_backlog_tx.send(cur_task.sequence_number);
+                                        continue 'worker_loop;
+                                    }
+                                }
+                            }
+                            let task = cur_task;
+
                             let parent_block = if task.sequence_number > 0 {
                                 task.sequence_number - 1
                             } else {
@@ -818,6 +882,9 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
             recv(skipped_parent_rx) -> _ => {
                 aggregator.record_skipped_parent_not_ready();
             }
+            recv(skipped_backlog_rx) -> _ => {
+                aggregator.record_skipped_backlog_block();
+            }
             default(Duration::from_millis(50)) => {}
         }
 
@@ -825,7 +892,8 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
             last_stats_print = Instant::now();
             let elapsed_s = start_time.elapsed().as_secs();
             let total_blocks = aggregator.simulated_blocks.len();
-            let skipped = aggregator.skipped_parent_not_ready;
+            let skipped_parent = aggregator.skipped_parent_not_ready;
+            let skipped_backlog = aggregator.skipped_backlog_blocks;
             let total_sim_txs = aggregator.all_sim_latencies_us.len();
             let pred_logs: usize = aggregator.predicted_logs_by_tx.values().map(|v| v.len()).sum();
             let node_logs: usize = aggregator.node_logs_by_tx.values().map(|v| v.len()).sum();
@@ -833,8 +901,8 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
             let stale_txs = aggregator.txs_with_stale_slot_reads;
 
             println!(
-                "[rh-preexec] Elapsed: {}s | Blks: {} (Skipped: {}) | SimTxs: {} | PredLogs: {} | NodeLogs: {} | StaleReads: {} | RPC Misses: {}",
-                elapsed_s, total_blocks, skipped, total_sim_txs, pred_logs, node_logs, stale_txs, rpc_misses
+                "[rh-preexec] Elapsed: {}s | Blks: {} (SkippedParent: {}, SkippedBacklog: {}) | SimTxs: {} | PredLogs: {} | NodeLogs: {} | StaleReads: {} | RPC Misses: {}",
+                elapsed_s, total_blocks, skipped_parent, skipped_backlog, total_sim_txs, pred_logs, node_logs, stale_txs, rpc_misses
             );
         }
     }
@@ -857,6 +925,14 @@ fn run_spike(args: RunArgs) -> anyhow::Result<()> {
     }
     while skipped_parent_rx.try_recv().is_ok() {
         aggregator.record_skipped_parent_not_ready();
+    }
+    while skipped_backlog_rx.try_recv().is_ok() {
+        aggregator.record_skipped_backlog_block();
+    }
+
+    let guard_skipped = backlog_guard.skipped_backlog_count() as usize;
+    if guard_skipped > aggregator.skipped_backlog_blocks {
+        aggregator.skipped_backlog_blocks = guard_skipped;
     }
 
 
@@ -1054,6 +1130,7 @@ fn print_summary_report(summary: &rh_preexec::metrics::MetricsSummary, summary_p
     println!("Trace Failures Count:    {}", summary.trace_failures_count);
     println!("Total Simulated Blocks:  {}", summary.total_simulated_blocks);
     println!("Skipped (Parent Not Ready): {}", summary.skipped_parent_not_ready);
+    println!("Skipped (Backlog):        {}", summary.skipped_backlog_blocks);
     println!("Total Simulated Txs:     {}", summary.total_simulated_txs);
     println!("Txs with Stale Reads:    {}", summary.txs_with_stale_slot_reads_count);
     println!("Predicted Watchlist Logs: {}", summary.total_predicted_watchlist_logs);

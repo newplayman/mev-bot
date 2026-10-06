@@ -80,6 +80,7 @@ pub struct MetricsSummary {
     pub state_source_effective: String,
     pub trace_failures_count: u64,
     pub skipped_parent_not_ready: usize,
+    pub skipped_backlog_blocks: usize,
     pub parent_ready_lag_ms: LeadDistribution,
     pub verdict: String,
     pub verdict_detail: String,
@@ -103,6 +104,7 @@ pub struct MetricsAggregator {
     pub state_source_effective: String,
     pub trace_failures_count: u64,
     pub skipped_parent_not_ready: usize,
+    pub skipped_backlog_blocks: usize,
     pub parent_ready_lags_ms: Vec<f64>,
 }
 
@@ -116,6 +118,10 @@ impl MetricsAggregator {
 
     pub fn record_skipped_parent_not_ready(&mut self) {
         self.skipped_parent_not_ready += 1;
+    }
+
+    pub fn record_skipped_backlog_block(&mut self) {
+        self.skipped_backlog_blocks += 1;
     }
 
 
@@ -350,7 +356,7 @@ impl MetricsAggregator {
             };
 
             let detail = format!(
-                "状态: {}; 样本 n = {}; 匹配率: {:.2}% ({} / {}); 前置时间 lead_ms p50 = {:.2} ms (p10 = {:.2} ms, p90 = {:.2} ms); 父块就绪延迟 p50 = {:.2} ms; 跳过未就绪父块数: {}; 阈值差值: 匹配率 - 90% = {:+.2}%, p50 - 0ms = {:+.2} ms; 冷命中 RPC misses: {}; 读过时槽的交易数: {}; 缺失分解: 回滚={}, 成功无日志={}, 成功异日志={}, 未入feed={}",
+                "状态: {}; 样本 n = {}; 匹配率: {:.2}% ({} / {}); 前置时间 lead_ms p50 = {:.2} ms (p10 = {:.2} ms, p90 = {:.2} ms); 父块就绪延迟 p50 = {:.2} ms; 跳过未就绪父块数: {}; 跳过积压块数: {}; 阈值差值: 匹配率 - 90% = {:+.2}%, p50 - 0ms = {:+.2} ms; 冷命中 RPC misses: {}; 读过时槽的交易数: {}; 缺失分解: 回滚={}, 成功无日志={}, 成功异日志={}, 未入feed={}",
                 status,
                 total_compared,
                 match_rate_pct,
@@ -361,6 +367,7 @@ impl MetricsAggregator {
                 lead_dist.p90_ms,
                 parent_ready_lag_dist.p50_ms,
                 self.skipped_parent_not_ready,
+                self.skipped_backlog_blocks,
                 match_rate_pct - 90.0,
                 p50,
                 self.total_rpc_misses,
@@ -398,6 +405,7 @@ impl MetricsAggregator {
             state_source_effective: self.state_source_effective.clone(),
             trace_failures_count: self.trace_failures_count,
             skipped_parent_not_ready: self.skipped_parent_not_ready,
+            skipped_backlog_blocks: self.skipped_backlog_blocks,
             parent_ready_lag_ms: parent_ready_lag_dist,
             verdict,
             verdict_detail,

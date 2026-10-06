@@ -40,6 +40,8 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 rh_hotpath = { package = "rh-hotpath", path = "../rh_hotpath" }
 rh_fastpath = { path = "../rust_fastpath", default-features = false }
 alloy-eips = "2.1.1"
+flate2 = "1.0"
+
 
 [dev-dependencies]
 tempfile = "3.10"

@@ -237,9 +237,10 @@ pub fn simulate_block(
             ArbPrecompileInspector::new(cfg.sequence_number, cfg.chain_id, cfg.basefee);
 
         let mut ctx = Context::mainnet();
-        // Matching Nitro ArbOS spec (Prague-equivalent incl. EIP-7702 set-code txs)
-        ctx.cfg.spec = SpecId::PRAGUE;
+        // Matching Nitro ArbOS spec (OSAKA-equivalent incl. EIP-7702 set-code txs and CLZ opcode)
+        ctx.cfg.spec = SpecId::OSAKA;
         ctx.cfg.chain_id = cfg.chain_id;
+        ctx.cfg.tx_gas_limit_cap = Some(u64::MAX);
         ctx.cfg.disable_nonce_check = true;
         ctx.cfg.disable_balance_check = true;
         ctx.cfg.disable_base_fee = true;

@@ -1,4 +1,5 @@
 use alloy_primitives::{address, Address, Bytes, U256};
+
 use revm::{
     context_interface::ContextTr,
     inspector::Inspector,
@@ -30,14 +31,28 @@ pub const SEL_GET_MINIMUM_GAS_PRICE: [u8; 4] = [0xf9, 0x18, 0x37, 0x9a]; // getM
 pub const SEL_GET_CURRENT_TX_L1_GAS_FEES: [u8; 4] = [0xc6, 0xf7, 0xde, 0x0e]; // getCurrentTxL1GasFees()
 
 #[derive(Clone, Debug)]
+pub struct SubcallTrace {
+    pub caller: Address,
+    pub target: Address,
+    pub selector: [u8; 4],
+    pub result: InstructionResult,
+    pub output: Bytes,
+}
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+#[derive(Clone, Debug)]
 pub struct ArbPrecompileInspector {
     pub l2_block_number: u64,
     pub chain_id: u64,
     pub basefee: u64,
+    pub block_hashes: Arc<HashMap<u64, alloy_primitives::B256>>,
     pub has_unsupported_precompile: bool,
     pub unsupported_calls: Vec<(Address, [u8; 4])>,
     pub has_unsupported_opcode: bool,
     pub unsupported_opcodes: Vec<u8>,
+    pub subcall_reverts: Vec<SubcallTrace>,
 }
 
 impl ArbPrecompileInspector {
@@ -46,11 +61,18 @@ impl ArbPrecompileInspector {
             l2_block_number,
             chain_id,
             basefee,
+            block_hashes: Arc::new(HashMap::new()),
             has_unsupported_precompile: false,
             unsupported_calls: Vec::new(),
             has_unsupported_opcode: false,
             unsupported_opcodes: Vec::new(),
+            subcall_reverts: Vec::new(),
         }
+    }
+
+    pub fn with_block_hashes(mut self, block_hashes: Arc<HashMap<u64, alloy_primitives::B256>>) -> Self {
+        self.block_hashes = block_hashes;
+        self
     }
 
     pub fn handle_arbsys(&mut self, calldata: &[u8], _gas_limit: u64) -> Option<(InstructionResult, Bytes)> {
@@ -75,8 +97,13 @@ impl ArbPrecompileInspector {
                 Some((InstructionResult::Return, Bytes::copy_from_slice(&out)))
             }
             SEL_ARB_BLOCK_HASH => {
-                let out = [0u8; 32];
-                Some((InstructionResult::Return, Bytes::copy_from_slice(&out)))
+                let block_num = if calldata.len() >= 36 {
+                    U256::from_be_slice(&calldata[4..36]).to::<u64>()
+                } else {
+                    0
+                };
+                let hash = self.block_hashes.get(&block_num).cloned().unwrap_or(alloy_primitives::B256::ZERO);
+                Some((InstructionResult::Return, Bytes::copy_from_slice(hash.as_slice())))
             }
             _ => {
                 self.has_unsupported_precompile = true;
@@ -138,6 +165,8 @@ impl ArbPrecompileInspector {
 impl<CTX: ContextTr, INTR: InterpreterTypes> Inspector<CTX, INTR> for ArbPrecompileInspector {
     fn call(&mut self, context: &mut CTX, inputs: &mut CallInputs) -> Option<CallOutcome> {
         let addr = inputs.bytecode_address;
+        let calldata = inputs.input.as_bytes(context);
+
         let is_arb_precompile = addr >= address!("0000000000000000000000000000000000000064")
             && addr <= address!("00000000000000000000000000000000000000ff");
 
@@ -145,7 +174,7 @@ impl<CTX: ContextTr, INTR: InterpreterTypes> Inspector<CTX, INTR> for ArbPrecomp
             return None;
         }
 
-        let calldata = inputs.input.as_bytes(context);
+
         let result_opt = if addr == ARB_SYS_ADDRESS {
             self.handle_arbsys(&calldata, inputs.gas_limit)
         } else if addr == ARB_GAS_INFO_ADDRESS {
@@ -169,7 +198,31 @@ impl<CTX: ContextTr, INTR: InterpreterTypes> Inspector<CTX, INTR> for ArbPrecomp
 
         None
     }
+
+    fn call_end(
+        &mut self,
+        context: &mut CTX,
+        inputs: &CallInputs,
+        outcome: &mut CallOutcome,
+    ) {
+        if outcome.result.result.is_revert() {
+            let calldata = inputs.input.as_bytes(context);
+            let sel = if calldata.len() >= 4 {
+                [calldata[0], calldata[1], calldata[2], calldata[3]]
+            } else {
+                [0u8; 4]
+            };
+            self.subcall_reverts.push(SubcallTrace {
+                caller: inputs.caller,
+                target: inputs.bytecode_address,
+                selector: sel,
+                result: outcome.result.result,
+                output: outcome.result.output.clone(),
+            });
+        }
+    }
 }
+
 
 #[cfg(test)]
 mod tests {
@@ -225,5 +278,31 @@ mod tests {
         let res_bad = insp.handle_arbgasinfo(&fake_sel, 100_000).unwrap();
         assert_eq!(res_bad.0, InstructionResult::Revert);
         assert!(insp.has_unsupported_precompile);
+    }
+
+    #[test]
+    fn test_arb_block_hash() {
+        use alloy_primitives::B256;
+        let mut map = HashMap::new();
+        let test_hash = B256::from([0x42; 32]);
+        map.insert(81347388, test_hash);
+        let mut insp = ArbPrecompileInspector::new(81347396, 4663, 100_000_000)
+            .with_block_hashes(Arc::new(map));
+
+        let mut cd = Vec::new();
+        cd.extend_from_slice(&SEL_ARB_BLOCK_HASH);
+        cd.extend_from_slice(&U256::from(81347388).to_be_bytes::<32>());
+
+        let res = insp.handle_arbsys(&cd, 100_000).unwrap();
+        assert_eq!(res.0, InstructionResult::Return);
+        assert_eq!(res.1.as_ref(), test_hash.as_slice());
+
+        // Test non-existent block
+        let mut cd_missing = Vec::new();
+        cd_missing.extend_from_slice(&SEL_ARB_BLOCK_HASH);
+        cd_missing.extend_from_slice(&U256::from(999999).to_be_bytes::<32>());
+        let res_missing = insp.handle_arbsys(&cd_missing, 100_000).unwrap();
+        assert_eq!(res_missing.0, InstructionResult::Return);
+        assert_eq!(res_missing.1.as_ref(), [0u8; 32]);
     }
 }
