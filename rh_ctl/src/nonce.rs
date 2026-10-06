@@ -67,10 +67,14 @@ mod tests {
     fn test_concurrent_writer_reader_stress_no_torn_reads() {
         let snapshot = Arc::new(AtomicNonceSnapshot::new(0, 0, 0));
         let done = Arc::new(AtomicBool::new(false));
+        // Barrier ensures writer does not race ahead of reader thread startup.
+        let barrier = Arc::new(std::sync::Barrier::new(2));
 
         let s_writer = snapshot.clone();
         let d_writer = done.clone();
+        let b_writer = barrier.clone();
         let writer = std::thread::spawn(move || {
+            b_writer.wait(); // ensure reader is already spinning before writer begins
             for i in 1..=1_000_000u64 {
                 // Writer writes all three fields equal to i
                 s_writer.update(i, i, i);
@@ -80,8 +84,10 @@ mod tests {
 
         let s_reader = snapshot.clone();
         let d_reader = done.clone();
+        let b_reader = barrier.clone();
         let reader = std::thread::spawn(move || {
             let mut read_count = 0u64;
+            b_reader.wait(); // synchronise with writer start
             while !d_reader.load(Ordering::Acquire) {
                 let snap = s_reader.read();
                 // Check for torn reads: all 3 fields MUST be identical
@@ -95,6 +101,17 @@ mod tests {
                 );
                 read_count += 1;
             }
+            // One final read after writer finishes; value must still be consistent.
+            let snap = s_reader.read();
+            assert_eq!(
+                snap.pending_count, snap.observed_block,
+                "torn read detected on final read"
+            );
+            assert_eq!(
+                snap.pending_count, snap.monotonic_ns,
+                "torn read detected on final read"
+            );
+            read_count += 1; // count the final read
             read_count
         });
 
