@@ -91,6 +91,7 @@ pub enum FundsKind {
     Halted = 3,
     OrderOutcome = 4,
     SettlementCorrection = 5,
+    Alert = 6,
 }
 
 /// Fixed-size binary funds event record (< 256 bytes) on hot path. Zero heap allocation!
@@ -108,7 +109,7 @@ pub struct FundsEvent {
     pub t_int_ns: u64,
     pub block: u64,
     pub receipt_status: u64, // u64::MAX if None
-    pub result: u8,          // 1: success, 2: revert, 3: not_included, 4: expired_unknown, 5: skipped_onchain
+    pub result: u8, // 1: success, 2: revert, 3: not_included, 4: expired_unknown, 5: skipped_onchain
     pub order_id: [u8; 64],
     pub order_id_len: u8,
     pub lease_id: [u8; 64],
@@ -150,6 +151,18 @@ impl Default for FundsEvent {
 #[allow(clippy::field_reassign_with_default)]
 #[allow(clippy::too_many_arguments)]
 impl FundsEvent {
+    pub fn new_alert(ts_ms: u64, message: &str, value_u64: u64) -> Self {
+        let mut ev = Self::default();
+        ev.kind = FundsKind::Alert;
+        ev.ts_ms = ts_ms;
+        ev.gas_spent_wei = value_u64 as u128;
+        let bytes = message.as_bytes();
+        let len = bytes.len().min(64);
+        ev.reason[..len].copy_from_slice(&bytes[..len]);
+        ev.reason_len = len as u8;
+        ev
+    }
+
     pub fn new_halted(ts_ms: u64, seq: u64, reason: &str) -> Self {
         let mut ev = Self::default();
         ev.kind = FundsKind::Halted;
@@ -560,11 +573,18 @@ impl EventsLogger {
         }
     }
 
-    /// Emits an ALERT event into DIAG ring (M2: stale poller escalation).
+    /// Emits an ALERT into the durable events ring and keeps a DIAG copy for local diagnostics.
     #[inline]
-    pub fn emit_alert(&self, ts_ms: u64, message: &str, value_u64: u64) {
+    pub fn emit_alert(
+        &self,
+        ts_ms: u64,
+        message: &str,
+        value_u64: u64,
+    ) -> Result<(), FundsRingFull> {
+        self.emit_funds(FundsEvent::new_alert(ts_ms, message, value_u64))?;
         let ev = DiagEvent::new(ts_ms, "ALERT", message, value_u64);
         self.emit_diag(ev);
+        Ok(())
     }
 
     #[inline]
@@ -638,47 +658,41 @@ fn format_funds_json(ev: &FundsEvent) -> String {
     let reason = std::str::from_utf8(&ev.reason[..ev.reason_len as usize]).unwrap_or("");
 
     match ev.kind {
-        FundsKind::OrderSent => {
-            serde_json::json!({
-                "ts_ms": ev.ts_ms,
-                "event_type": "order_sent",
-                "type": "order_sent",
-                "seq": ev.seq,
-                "order_id": order_id,
-                "lease_id": lease_id,
-                "nonce": ev.nonce,
-                "tx_hash": tx_hash,
-                "worst_case_wei": ev.worst_case_wei,
-                "quote_block": ev.quote_block,
-                "head_block_at_send": ev.head_block,
-                "journal_seq": ev.journal_seq,
-                "t_int_ns": ev.t_int_ns,
-            })
-            .to_string()
-        }
-        FundsKind::Refused => {
-            serde_json::json!({
-                "ts_ms": ev.ts_ms,
-                "event_type": "refused",
-                "type": "refused",
-                "seq": ev.seq,
-                "order_id": order_id,
-                "reason": reason,
-                "quote_block": ev.quote_block,
-                "head_block": ev.head_block,
-            })
-            .to_string()
-        }
-        FundsKind::Halted => {
-            serde_json::json!({
-                "ts_ms": ev.ts_ms,
-                "event_type": "halted",
-                "type": "halted",
-                "seq": ev.seq,
-                "reason": reason,
-            })
-            .to_string()
-        }
+        FundsKind::OrderSent => serde_json::json!({
+            "ts_ms": ev.ts_ms,
+            "event_type": "order_sent",
+            "type": "order_sent",
+            "seq": ev.seq,
+            "order_id": order_id,
+            "lease_id": lease_id,
+            "nonce": ev.nonce,
+            "tx_hash": tx_hash,
+            "worst_case_wei": ev.worst_case_wei,
+            "quote_block": ev.quote_block,
+            "head_block_at_send": ev.head_block,
+            "journal_seq": ev.journal_seq,
+            "t_int_ns": ev.t_int_ns,
+        })
+        .to_string(),
+        FundsKind::Refused => serde_json::json!({
+            "ts_ms": ev.ts_ms,
+            "event_type": "refused",
+            "type": "refused",
+            "seq": ev.seq,
+            "order_id": order_id,
+            "reason": reason,
+            "quote_block": ev.quote_block,
+            "head_block": ev.head_block,
+        })
+        .to_string(),
+        FundsKind::Halted => serde_json::json!({
+            "ts_ms": ev.ts_ms,
+            "event_type": "halted",
+            "type": "halted",
+            "seq": ev.seq,
+            "reason": reason,
+        })
+        .to_string(),
         FundsKind::OrderOutcome => {
             let result_str = match ev.result {
                 1 => "success",
@@ -701,19 +715,26 @@ fn format_funds_json(ev: &FundsEvent) -> String {
             })
             .to_string()
         }
-        FundsKind::SettlementCorrection => {
-            serde_json::json!({
-                "ts_ms": ev.ts_ms,
-                "event_type": "settlement_correction",
-                "type": "settlement_correction",
-                "order_id": order_id,
-                "tx_hash": tx_hash,
-                "original_gas_wei": ev.worst_case_wei,
-                "corrected_gas_wei": ev.gas_spent_wei,
-                "reason": reason,
-            })
-            .to_string()
-        }
+        FundsKind::SettlementCorrection => serde_json::json!({
+            "ts_ms": ev.ts_ms,
+            "event_type": "settlement_correction",
+            "type": "settlement_correction",
+            "order_id": order_id,
+            "tx_hash": tx_hash,
+            "original_gas_wei": ev.worst_case_wei,
+            "corrected_gas_wei": ev.gas_spent_wei,
+            "reason": reason,
+        })
+        .to_string(),
+        FundsKind::Alert => serde_json::json!({
+            "ts_ms": ev.ts_ms,
+            "event_type": "alert",
+            "type": "alert",
+            "tag": "ALERT",
+            "message": reason,
+            "value": ev.gas_spent_wei,
+        })
+        .to_string(),
     }
 }
 

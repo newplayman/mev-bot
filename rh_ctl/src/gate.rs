@@ -8,8 +8,8 @@ use crate::kill_file::KillFileChecker;
 use crate::seqlock::SeqLock;
 use crate::tracker::{InFlightOrder, OutcomeTracker};
 use crate::types::{
-    GrantLease, Halted, Heartbeat, LeaseAck, OrderOutcome, OrderSent, OutboundMessage, OutboundRefused,
-    OutcomeAck, OutcomeResult, TokenDelta,
+    GrantLease, Halted, Heartbeat, LeaseAck, OrderOutcome, OrderSent, OutboundMessage,
+    OutboundRefused, OutcomeAck, OutcomeResult, TokenDelta,
 };
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
@@ -389,24 +389,31 @@ impl Gate {
         if is_stale {
             let prev_stale = self.poller_stale_since_monotonic_ns.load(Ordering::Acquire);
             let stale_start = if prev_stale == 0 {
-                self.poller_stale_since_monotonic_ns.store(now_ns, Ordering::Release);
+                self.poller_stale_since_monotonic_ns
+                    .store(now_ns, Ordering::Release);
                 now_ns
             } else {
                 prev_stale
             };
             if now_ns.saturating_sub(stale_start) >= continuous_halt_bound {
-                if !self.stale_alert_emitted.swap(true, Ordering::AcqRel) {
-                    self.events.emit_alert(
-                        now_ns / 1_000_000,
-                        "NONCE_POLLER_STALE_CONTINUOUS",
-                        now_ns.saturating_sub(stale_start),
-                    );
+                if !self.stale_alert_emitted.swap(true, Ordering::AcqRel)
+                    && self
+                        .events
+                        .emit_alert(
+                            now_ns / 1_000_000,
+                            "NONCE_POLLER_STALE_CONTINUOUS",
+                            now_ns.saturating_sub(stale_start),
+                        )
+                        .is_err()
+                {
+                    self.halt("FUNDS_RING_FULL");
                 }
                 // halt() writes the durable FUNDS event and sends `halted` to the bridge.
                 self.halt("NONCE_POLLER_STALE_CONTINUOUS");
             }
         } else {
-            self.poller_stale_since_monotonic_ns.store(0, Ordering::Release);
+            self.poller_stale_since_monotonic_ns
+                .store(0, Ordering::Release);
             self.stale_alert_emitted.store(false, Ordering::Release);
         }
         is_stale
@@ -421,7 +428,9 @@ impl Gate {
     }
 
     pub fn head_is_fresh(&self) -> bool {
-        self.block_clock.as_ref().is_some_and(|clock| clock.head_is_fresh(self.config.max_head_age_ms))
+        self.block_clock
+            .as_ref()
+            .is_some_and(|clock| clock.head_is_fresh(self.config.max_head_age_ms))
     }
 
     pub fn set_nonce_ahead_grace_ns_for_test(&self, grace_ns: u64) {
@@ -430,13 +439,17 @@ impl Gate {
 
     #[cfg(any(test, feature = "test-helpers"))]
     pub fn set_poller_health_bounds_for_test(&self, stale_bound_ns: u64, halt_bound_ns: u64) {
-        self.poller_stale_bound_ns.store(stale_bound_ns, Ordering::Release);
-        self.poller_continuous_stale_halt_ns.store(halt_bound_ns, Ordering::Release);
+        self.poller_stale_bound_ns
+            .store(stale_bound_ns, Ordering::Release);
+        self.poller_continuous_stale_halt_ns
+            .store(halt_bound_ns, Ordering::Release);
     }
 
     pub fn set_poller_bounds_for_test(&self, stale_bound_ns: u64, continuous_halt_bound_ns: u64) {
-        self.poller_stale_bound_ns.store(stale_bound_ns, Ordering::Release);
-        self.poller_continuous_stale_halt_ns.store(continuous_halt_bound_ns, Ordering::Release);
+        self.poller_stale_bound_ns
+            .store(stale_bound_ns, Ordering::Release);
+        self.poller_continuous_stale_halt_ns
+            .store(continuous_halt_bound_ns, Ordering::Release);
     }
 
     #[cfg(any(test, feature = "test-helpers"))]
@@ -750,7 +763,11 @@ impl Gate {
         }
 
         // 6. Check stale quote block (§4 item 6)
-        let effective_head = self.block_clock.as_ref().map(|b| b.head_block()).unwrap_or(order.head_block);
+        let effective_head = self
+            .block_clock
+            .as_ref()
+            .map(|b| b.head_block())
+            .unwrap_or(order.head_block);
         let min_quote_block = effective_head.saturating_sub(self.config.max_quote_lag_blocks);
         if order.quote_block < min_quote_block {
             self.in_flight.store(false, Ordering::Release);
@@ -837,7 +854,9 @@ impl Gate {
                 let last_send = self.last_commit_monotonic_ns.load(Ordering::Acquire);
                 let grace_ns = self.nonce_ahead_grace_ns.load(Ordering::Relaxed);
 
-                let prev_ahead_snap = self.last_ahead_snapshot_monotonic_ns.load(Ordering::Acquire);
+                let prev_ahead_snap = self
+                    .last_ahead_snapshot_monotonic_ns
+                    .load(Ordering::Acquire);
                 let grace_end = last_send.saturating_add(grace_ns);
                 let current_after_grace = last_send != 0 && snap.monotonic_ns >= grace_end;
                 let prev_after_grace = last_send != 0 && prev_ahead_snap >= grace_end;
@@ -847,7 +866,8 @@ impl Gate {
                     && current_after_grace;
 
                 // Update tracked ahead snapshot timestamp
-                self.last_ahead_snapshot_monotonic_ns.store(snap.monotonic_ns, Ordering::Release);
+                self.last_ahead_snapshot_monotonic_ns
+                    .store(snap.monotonic_ns, Ordering::Release);
 
                 // Live-host ruling (M2):
                 // Halt only when this snapshot is past grace, or two distinct ahead snapshots
@@ -863,7 +883,8 @@ impl Gate {
                 }
             } else {
                 // Caught up or order.nonce <= pending: reset consecutive ahead tracking
-                self.last_ahead_snapshot_monotonic_ns.store(0, Ordering::Release);
+                self.last_ahead_snapshot_monotonic_ns
+                    .store(0, Ordering::Release);
             }
         } else if self.config.require_nonce_snapshot || self.config.can_send() {
             self.in_flight.store(false, Ordering::Release);
@@ -910,7 +931,9 @@ impl Gate {
         raw_tx_keccak: [u8; 32],
     ) -> Result<OrderSent, CtlError> {
         if permit.committed {
-            return Err(CtlError::ProtocolViolation("Permit already committed".to_string()));
+            return Err(CtlError::ProtocolViolation(
+                "Permit already committed".to_string(),
+            ));
         }
 
         let seq = self.next_seq();
@@ -963,7 +986,10 @@ impl Gate {
                 // the lease the permit was reserved under has been replaced
                 return CommitStep::Revoked(RefusalReason::NoValidLease);
             }
-            match self.journal.append_intent_with_raw(&order_sent, raw_tx_len, raw_tx_keccak) {
+            match self
+                .journal
+                .append_intent_with_raw(&order_sent, raw_tx_len, raw_tx_keccak)
+            {
                 Err(e) => CommitStep::Journal(e),
                 Ok(js) => {
                     l.orders_left = l.orders_left.saturating_sub(1);
@@ -1036,7 +1062,9 @@ impl Gate {
     /// Aborts an uncommitted permit.
     pub fn abort(&self, mut permit: Permit<'_>, reason: &str) -> Result<(), CtlError> {
         if permit.committed {
-            return Err(CtlError::ProtocolViolation("Cannot abort a committed permit".to_string()));
+            return Err(CtlError::ProtocolViolation(
+                "Cannot abort a committed permit".to_string(),
+            ));
         }
 
         if let Err(e) = self.journal.append_aborted(&permit.order.order_id, reason) {
@@ -1064,9 +1092,15 @@ impl Gate {
     /// Refuses an order before commit (M5).
     /// Does NOT append to journal, does NOT debit lease, does NOT increment nonce.
     /// Emits `refused` message over control plane channel.
-    pub fn refuse_order(&self, mut permit: Permit<'_>, reason: &str) -> Result<OutboundRefused, CtlError> {
+    pub fn refuse_order(
+        &self,
+        mut permit: Permit<'_>,
+        reason: &str,
+    ) -> Result<OutboundRefused, CtlError> {
         if permit.committed {
-            return Err(CtlError::ProtocolViolation("Cannot refuse an already committed permit".to_string()));
+            return Err(CtlError::ProtocolViolation(
+                "Cannot refuse an already committed permit".to_string(),
+            ));
         }
         self.in_flight.store(false, Ordering::Release);
         permit.committed = true;
@@ -1116,16 +1150,24 @@ impl Gate {
         // M6+ validation: token_deltas strictly [{token, holder == executor, amount signed decimal string}]
         for delta in &token_deltas {
             if let Err(e) = delta.validate() {
-                return Err(CtlError::ProtocolViolation(format!("{}: {}", e, delta.token)));
+                return Err(CtlError::ProtocolViolation(format!(
+                    "{}: {}",
+                    e, delta.token
+                )));
             }
-            if !self.config.executor.is_empty() && !delta.holder.eq_ignore_ascii_case(&self.config.executor) {
+            if !self.config.executor.is_empty()
+                && !delta.holder.eq_ignore_ascii_case(&self.config.executor)
+            {
                 return Err(CtlError::ProtocolViolation(format!(
                     "holder {} does not match executor {}",
                     delta.holder, self.config.executor
                 )));
             }
             if delta.amount.parse::<i128>().is_err() {
-                return Err(CtlError::ProtocolViolation(format!("invalid signed decimal amount: {}", delta.amount)));
+                return Err(CtlError::ProtocolViolation(format!(
+                    "invalid signed decimal amount: {}",
+                    delta.amount
+                )));
             }
         }
 
@@ -1164,7 +1206,9 @@ impl Gate {
 
             // Presend journal durable outcome
             // The exact line the bridge will receive is journaled with the outcome (item 5).
-            let outcome_line = match serde_json::to_string(&OutboundMessage::OrderOutcome(settlement.outcome.clone())) {
+            let outcome_line = match serde_json::to_string(&OutboundMessage::OrderOutcome(
+                settlement.outcome.clone(),
+            )) {
                 Ok(l) => l,
                 Err(e) => {
                     let e = CtlError::from(e);
@@ -1172,10 +1216,12 @@ impl Gate {
                     return Err(e);
                 }
             };
-            if let Err(e) = self
-                .journal
-                .append_outcome_with_msg(order_id, result.as_str(), gas_spent_wei, &outcome_line)
-            {
+            if let Err(e) = self.journal.append_outcome_with_msg(
+                order_id,
+                result.as_str(),
+                gas_spent_wei,
+                &outcome_line,
+            ) {
                 self.halt(&format!("JOURNAL_WRITE_FAILED: {}", e));
                 return Err(e);
             }
@@ -1219,7 +1265,9 @@ impl Gate {
             // m2: durable outcome FIRST, then release the in-flight slot (same order as
             // report_outcome). If the journal write fails the slot stays held and the gate halts:
             // an order whose outcome is not durable must never be followed by another send.
-            let outcome_line = match serde_json::to_string(&OutboundMessage::OrderOutcome(settlement.outcome.clone())) {
+            let outcome_line = match serde_json::to_string(&OutboundMessage::OrderOutcome(
+                settlement.outcome.clone(),
+            )) {
                 Ok(l) => l,
                 Err(e) => {
                     let e = CtlError::from(e);
@@ -1295,7 +1343,9 @@ impl Gate {
         // Absolute spend cap (P4e-3 item 3). Python (8eef5af live_submitter.py:420-421):
         //   `if type(m) is not int or not (0 < m <= ABSOLUTE_MAX_SPEND_WEI):` -> SendRefused.
         // A refused grant changes no lease state.
-        if let Err(e) = gas_settle::validate_lease_limits(grant.max_spend_wei, grant.max_gas_wei_per_order) {
+        if let Err(e) =
+            gas_settle::validate_lease_limits(grant.max_spend_wei, grant.max_gas_wei_per_order)
+        {
             let ts_ms = self.clock.wall_now_ms();
             self.events.log(
                 ts_ms,
@@ -1420,7 +1470,8 @@ impl Gate {
         }
 
         let ts_ms = self.clock.wall_now_ms();
-        self.events.log(ts_ms, "heartbeat", &hb.lease_id.as_deref().unwrap_or("-"));
+        self.events
+            .log(ts_ms, "heartbeat", &hb.lease_id.as_deref().unwrap_or("-"));
     }
 
     pub fn process_outcome_ack(&self, ack: &OutcomeAck) {
@@ -1440,7 +1491,11 @@ impl Gate {
         let ts_ms = self.clock.wall_now_ms();
         if ack.governor_ok {
             if let Err(e) = self.journal.append_outcome_ack(&ack.order_id) {
-                self.events.log(ts_ms, "outcome_ack_journal_failed", &format!("{}: {}", ack.order_id, e));
+                self.events.log(
+                    ts_ms,
+                    "outcome_ack_journal_failed",
+                    &format!("{}: {}", ack.order_id, e),
+                );
             }
         }
         self.events.log(ts_ms, "outcome_ack", &ack.order_id);

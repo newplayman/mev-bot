@@ -26,8 +26,13 @@ fn first_order_sent(env: &TestGateEnv) -> Arc<AtomicNonceSnapshot> {
     env.gate.set_nonce_snapshot(snap.clone());
     env.clock.advance_ms(10);
     let o0 = order(env, "n0", 0);
-    let mut p = env.gate.check_and_reserve(&o0).expect("nonce 0 == pending 0 passes");
-    env.gate.commit_sent(&mut p, "0xaa".into(), 1).expect("commit");
+    let mut p = env
+        .gate
+        .check_and_reserve(&o0)
+        .expect("nonce 0 == pending 0 passes");
+    env.gate
+        .commit_sent(&mut p, "0xaa".into(), 1)
+        .expect("commit");
     std::mem::forget(p);
     env.complete_order("n0");
     env.clock.advance_ms(10);
@@ -39,7 +44,10 @@ fn snapshot_older_than_last_send_refuses_without_halting() {
     let env = TestGateEnv::new(0);
     let _snap = first_order_sent(&env);
     // snapshot still says pending=0 and was observed BEFORE our send -> cannot reflect nonce 0 yet
-    let r = env.gate.check_and_reserve(&order(&env, "n1", 1)).unwrap_err();
+    let r = env
+        .gate
+        .check_and_reserve(&order(&env, "n1", 1))
+        .unwrap_err();
     assert_eq!(r.reason, RefusalReason::NoncePollerStale);
     assert!(!env.gate.is_halted(), "transient staleness must not halt");
 }
@@ -49,7 +57,10 @@ fn zero_timestamp_snapshot_is_stale_within_normal_bound() {
     let env = TestGateEnv::new(0);
     let snap = Arc::new(AtomicNonceSnapshot::new(0, 0, 0));
     env.gate.set_nonce_snapshot(snap);
-    let refusal = env.gate.check_and_reserve(&order(&env, "zero-time", 0)).unwrap_err();
+    let refusal = env
+        .gate
+        .check_and_reserve(&order(&env, "zero-time", 0))
+        .unwrap_err();
     assert_eq!(refusal.reason, RefusalReason::NoncePollerStale);
     assert!(!env.gate.is_halted());
 }
@@ -60,14 +71,20 @@ fn two_ahead_snapshots_inside_grace_refuse_without_halting() {
     let snap = first_order_sent(&env);
     // One post-commit poll can still precede node visibility, so it only refuses.
     snap.update(0, 0, env.clock.monotonic_now_ns());
-    let r = env.gate.check_and_reserve(&order(&env, "n1-first", 1)).unwrap_err();
+    let r = env
+        .gate
+        .check_and_reserve(&order(&env, "n1-first", 1))
+        .unwrap_err();
     assert_eq!(r.reason, RefusalReason::NoncePollerStale);
     assert!(!env.gate.is_halted());
 
     // A second distinct snapshot inside the grace still cannot contribute to a halt.
     env.clock.advance_ms(10);
     snap.update(0, 0, env.clock.monotonic_now_ns());
-    let r = env.gate.check_and_reserve(&order(&env, "n1-second", 1)).unwrap_err();
+    let r = env
+        .gate
+        .check_and_reserve(&order(&env, "n1-second", 1))
+        .unwrap_err();
     assert_eq!(r.reason, RefusalReason::NoncePollerStale);
     assert!(!env.gate.is_halted());
 }
@@ -78,10 +95,16 @@ fn two_ahead_snapshots_after_grace_halt_nonce_ahead() {
     let snap = first_order_sent(&env);
     env.clock.advance_ms(500);
     snap.update(0, 0, env.clock.monotonic_now_ns());
-    let r = env.gate.check_and_reserve(&order(&env, "n1-first-after-grace", 1)).unwrap_err();
+    let r = env
+        .gate
+        .check_and_reserve(&order(&env, "n1-first-after-grace", 1))
+        .unwrap_err();
     assert_eq!(r.reason, RefusalReason::NonceAheadOfChain);
     assert!(env.gate.is_halted());
-    assert_eq!(env.gate.halt_reason().as_deref(), Some("NONCE_AHEAD_OF_CHAIN"));
+    assert_eq!(
+        env.gate.halt_reason().as_deref(),
+        Some("NONCE_AHEAD_OF_CHAIN")
+    );
 }
 
 #[test]
@@ -93,9 +116,15 @@ fn commit_then_not_yet_visible_snapshot_refuses_without_halting() {
     let issued_ns = snap.read().monotonic_ns;
     env.clock.advance_ms(600);
     snap.update(0, 0, issued_ns);
-    let r = env.gate.check_and_reserve(&order(&env, "n1-lag", 1)).unwrap_err();
+    let r = env
+        .gate
+        .check_and_reserve(&order(&env, "n1-lag", 1))
+        .unwrap_err();
     assert_eq!(r.reason, RefusalReason::NoncePollerStale);
-    assert!(!env.gate.is_halted(), "a just-after-commit lag is transient");
+    assert!(
+        !env.gate.is_halted(),
+        "a just-after-commit lag is transient"
+    );
 }
 
 #[test]
@@ -104,7 +133,10 @@ fn ahead_snapshot_after_default_grace_halts() {
     let snap = first_order_sent(&env);
     env.clock.advance_ms(500);
     snap.update(0, 0, env.clock.monotonic_now_ns());
-    let r = env.gate.check_and_reserve(&order(&env, "n1-old", 1)).unwrap_err();
+    let r = env
+        .gate
+        .check_and_reserve(&order(&env, "n1-old", 1))
+        .unwrap_err();
     assert_eq!(r.reason, RefusalReason::NonceAheadOfChain);
     assert!(env.gate.is_halted());
 }
@@ -115,9 +147,15 @@ fn continuously_stale_poller_halts_and_emits_alert() {
     let snap = Arc::new(AtomicNonceSnapshot::new(0, 0, env.clock.monotonic_now_ns()));
     snap.set_alive(false);
     env.gate.set_nonce_snapshot(snap);
-    let r = env.gate.check_and_reserve(&order(&env, "stale-1", 0)).unwrap_err();
+    let r = env
+        .gate
+        .check_and_reserve(&order(&env, "stale-1", 0))
+        .unwrap_err();
     assert_eq!(r.reason, RefusalReason::NoncePollerStale);
-    assert!(!env.gate.is_halted(), "initial stale observation only refuses");
+    assert!(
+        !env.gate.is_halted(),
+        "initial stale observation only refuses"
+    );
 
     env.clock.advance_ms(10_001);
     env.gate.process_heartbeat(&rh_ctl::types::Heartbeat {
@@ -128,19 +166,37 @@ fn continuously_stale_poller_halts_and_emits_alert() {
         lease_id: Some("lease-test-01".to_string()),
         lease_ttl_refreshed: true,
     });
-    let r = env.gate.check_and_reserve(&order(&env, "stale-2", 0)).unwrap_err();
+    let r = env
+        .gate
+        .check_and_reserve(&order(&env, "stale-2", 0))
+        .unwrap_err();
     assert_eq!(r.reason, RefusalReason::NoncePollerStale);
     assert!(env.gate.is_halted());
-    assert_eq!(env.gate.halt_reason().as_deref(), Some("NONCE_POLLER_STALE_CONTINUOUS"));
+    assert_eq!(
+        env.gate.halt_reason().as_deref(),
+        Some("NONCE_POLLER_STALE_CONTINUOUS")
+    );
 
     let mut events = String::new();
     for _ in 0..100 {
         events = std::fs::read_to_string(&env.events_path).unwrap_or_default();
-        if events.contains("\"tag\":\"ALERT\"") { break; }
+        if events.contains("\"tag\":\"ALERT\"") {
+            break;
+        }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    assert!(events.contains("\"tag\":\"ALERT\""), "missing ALERT event: {events}");
-    assert!(events.contains("NONCE_POLLER_STALE_CONTINUOUS"), "missing stale alert reason: {events}");
+    assert!(
+        events.contains("\"tag\":\"ALERT\""),
+        "missing ALERT event: {events}"
+    );
+    assert!(
+        events.contains("\"event_type\":\"alert\""),
+        "ALERT missing from durable events ring: {events}"
+    );
+    assert!(
+        events.contains("NONCE_POLLER_STALE_CONTINUOUS"),
+        "missing stale alert reason: {events}"
+    );
 }
 
 #[test]
@@ -163,19 +219,28 @@ fn server_periodically_escalates_stale_poller_without_orders() {
         },
         env.gate.clone(),
         env.clock.clone(),
-    ).expect("start control plane server");
+    )
+    .expect("start control plane server");
 
     let mut stream = None;
     for _ in 0..100 {
-        if let Ok(s) = UnixStream::connect(&env.sock_path) { stream = Some(s); break; }
+        if let Ok(s) = UnixStream::connect(&env.sock_path) {
+            stream = Some(s);
+            break;
+        }
         std::thread::sleep(Duration::from_millis(5));
     }
     let stream = stream.expect("connect bridge client");
-    stream.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(1)))
+        .unwrap();
     let mut reader = std::io::BufReader::new(stream);
     let mut line = String::new();
     reader.read_line(&mut line).expect("read hello");
-    assert!(line.contains("\"type\":\"hello\""), "expected hello: {line}");
+    assert!(
+        line.contains("\"type\":\"hello\""),
+        "expected hello: {line}"
+    );
 
     env.clock.advance_ms(10);
     let mut saw_halted = false;
@@ -189,18 +254,33 @@ fn server_periodically_escalates_stale_poller_without_orders() {
         }
     }
     assert!(saw_halted, "periodic stale escalation did not reach bridge");
-    assert_eq!(env.gate.halt_reason().as_deref(), Some("NONCE_POLLER_STALE_CONTINUOUS"));
+    assert_eq!(
+        env.gate.halt_reason().as_deref(),
+        Some("NONCE_POLLER_STALE_CONTINUOUS")
+    );
     drop(reader);
     server.shutdown();
 
     let mut events = String::new();
     for _ in 0..100 {
         events = std::fs::read_to_string(&env.events_path).unwrap_or_default();
-        if events.contains("NONCE_POLLER_STALE_CONTINUOUS") { break; }
+        if events.contains("NONCE_POLLER_STALE_CONTINUOUS") {
+            break;
+        }
         std::thread::sleep(Duration::from_millis(5));
     }
-    assert!(events.contains("\"tag\":\"ALERT\""), "missing ALERT event: {events}");
-    assert!(events.contains("\"event_type\":\"halted\""), "missing durable halted event: {events}");
+    assert!(
+        events.contains("\"tag\":\"ALERT\""),
+        "missing ALERT event: {events}"
+    );
+    assert!(
+        events.contains("\"event_type\":\"halted\""),
+        "missing durable halted event: {events}"
+    );
+    assert!(
+        events.contains("\"event_type\":\"alert\""),
+        "ALERT missing from durable events ring: {events}"
+    );
 }
 
 #[test]
@@ -209,6 +289,9 @@ fn snapshot_observed_after_last_send_and_caught_up_passes() {
     let snap = first_order_sent(&env);
     snap.update(1, 0, env.clock.monotonic_now_ns());
     let o1 = order(&env, "n1", 1);
-    let p = env.gate.check_and_reserve(&o1).expect("caught-up snapshot passes");
+    let p = env
+        .gate
+        .check_and_reserve(&o1)
+        .expect("caught-up snapshot passes");
     drop(p);
 }
