@@ -109,6 +109,22 @@ required-features = ["test-mock"]
 name = "test_p4c_nonce_recovery"
 required-features = ["test-mock"]
 
+[[test]]
+name = "test_p4c2_r2_semantics"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_d2_min_profit_unmultiplied"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_p4c_item4_nonce_ahead"
+required-features = ["test-mock"]
+
+[[test]]
+name = "test_p4c_presend_nonce"
+required-features = ["test-mock"]
+
 [dev-dependencies]
 trybuild = "1.0"
 regex = "1"
