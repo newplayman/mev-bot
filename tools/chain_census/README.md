@@ -37,12 +37,15 @@ python3 -m tools.chain_census.gate --rpc http://172.31.19.150:8547 --final-state
 
 # 5. 对手交易元数据（可续拉）
 python3 -m tools.chain_census.collect txmeta --rpc http://172.31.19.150:8547 --shards-dir /home/ubuntu/census/shards --out /home/ubuntu/census/txmeta.jsonl.gz --max-rps 30 --max-txs 20000 --watchlist /home/ubuntu/census/census_watchlist.json
+
+# 6. 代币 decimals（节点本地 RPC，免费；固定在同一块，失败的 token 被省略并计数 -> usd=null）
+python3 -m tools.chain_census.token_decimals --rpc http://172.31.19.150:8547 --watchlist /home/ubuntu/census/census_watchlist.json --out /home/ubuntu/census/token_decimals.json --max-rps 30
 ```
 
 ### 拷到 U26D / Mac 离线分析
 ```bash
 # 6. 拷贝：shards、decisions.jsonl、final_state.json.gz、gate_result.json、txmeta.jsonl.gz（scp 自行执行）
-python3 -m tools.chain_census.episodes --decisions data/decisions.jsonl.gz --out reports/episodes.json
+python3 -m tools.chain_census.episodes --decisions data/decisions.jsonl.gz --shards-dir data/census_shards --out reports/episodes.json
 python3 -m tools.chain_census.attribution --episodes reports/episodes.json --shards-dir data/census_shards --watchlist data/census_watchlist.json --registry data/pool_registry.json --decimals data/token_decimals.json --eth-usd 3000 --txmeta data/txmeta.jsonl.gz --out reports/attribution.json
 python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shards-dir data/census_shards --gate-result data/gate_result.json --gate-pools data/gate_pools.jsonl.gz --watchlist data/census_watchlist.json --attribution reports/attribution.json --txmeta data/txmeta.jsonl.gz --final-state data/final_state.json.gz --out-json reports/census_report.json --out-md reports/census_report.md
 ```
@@ -73,3 +76,10 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shard
 - report：按 episode 排除——任一腿池非 VERIFIED（含 TICK_NET_MISMATCH / NO_ENGINE_STATE / 不在 gate 中）即排除并按原因计数。`--shards-dir` 用于把 decisions 按 (block, logIndex) 联结 topic0：只有 Swap/Sync 算"触及"，Mint/Burn/Fee 不关闭 episode；联结失败 → uncertain(JOIN_MISS)；shards 不覆盖 decisions 区间 → `SHARDS_COVERAGE_GAP`。
 - attribution：池元数据优先 `--watchlist`，其次 `--registry`，再 `--universe`；输出 legs_total/decoded/dropped_no_meta，覆盖 <0.9 → `ATTRIBUTION_LOW_COVERAGE`；`--window-end-block` 默认取 episodes.json 的 window_end_block；另计 `same_block_later_tx`。decimals 必须来自 `--decimals`（{token: int}），缺失则 usd=null。`--eth-usd 3000` 仅为示例，需换成窗口期实际价格。
 - txmeta：只拉环路候选（有池元数据时先过滤），`--max-txs` 上限，单笔错误记录后继续，异常也会落盘。
+
+## r3f 增补
+- `episodes` 现在需要 `--shards-dir`（与 report 共用同一建模路径 `load_episodes`）；不给则拒绝运行（退出码 2），除非显式 `--no-touch-filter`（输出带 `SHARDS_NOT_GIVEN` 标记，attribution/report 会标 `EPISODES_UNFILTERED`）。
+- report/attribution 的 episode_id 对不上 → `EPISODE_ID_MISMATCH` 标记与计数，不会静默当"未被吃"。
+- `token_decimals`：节点机生成 `token_decimals.json`（含 `_meta`：块号、ok/failed、失败列表），给 attribution `--decimals`。
+- gate：引擎 bitmap 多出的位若对应 tick_sample 中 liquidity_net=="0" 的 tick（链上该位为 0，已烧空），视为一致并计 `zero_net_stale_ticks`；缺位、净值非 0 或不在样本内仍为 BITMAP_MISMATCH。
+- report：任一 venue 通过率 <0.99 → `VENUE_UNHEALTHY`（仅健康指标，不改变逐 episode 排除）；无 shards 时报告顶部有警告句。
