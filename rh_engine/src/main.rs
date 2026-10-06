@@ -1,6 +1,9 @@
 use clap::{Args, Parser, Subcommand};
 use hdrhistogram::Histogram;
 use rh_engine::converter::node_full_log_to_raw_log_with_wall;
+use rh_engine::final_state::{
+    build_final_state, now_wall_ns, open_tape, write_final_state, BlockProgress, StopReason,
+};
 use rh_engine::corpus_writer::CorpusWriter;
 use rh_engine::live_rpc::{LiveRpc, LiveRpcConfig};
 use rh_engine::recording_rpc::{RecordingRpc, SharedTapeRecorder};
@@ -10,7 +13,7 @@ use rh_hotpath::node::{run_node_ingest, NodeIngestConfig};
 use rh_hotpath::stats::LiveCounters;
 use rh_replay::clock::ClockMode;
 use rh_replay::loader::load_watchlist;
-use rh_replay::pipeline::{LogOutcome, Pipeline};
+use rh_replay::pipeline::{pid_key, LogOutcome, Pipeline};
 use rh_replay::replay::V4_POOL_MANAGER_ADDRESS;
 use rh_replay::rpc::RpcClient;
 use rh_replay::types::{format_address, PairPersistenceTable, PoolId, TaxCache};
@@ -165,6 +168,20 @@ pub struct ShadowArgs {
 
     #[arg(long, default_value_t = 0.1, help = "Initial base fee in gwei")]
     pub base_fee_gwei: f64,
+
+    /// CENSUS ONLY: keep evaluating signals after the first blocking gate and record every gate
+    /// that would block (`would_block`) plus a read-only estimate. Gate decisions are unchanged.
+    /// Exists only on `shadow` (clap); never combine with any sending/signing mode.
+    #[arg(long, default_value_t = false)]
+    pub record_all: bool,
+
+    /// CENSUS ONLY: per-second cap on the extra (post-first-block) estimates under --record-all
+    #[arg(long, default_value_t = 500)]
+    pub record_all_max_extra_estimates_per_sec: u64,
+
+    /// Do not write tape.jsonl.gz (metrics.json gets "tape": "disabled")
+    #[arg(long, default_value_t = false)]
+    pub no_tape: bool,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -500,6 +517,13 @@ pub struct DecisionSignalJson {
     pub pool_cheap: String,
     pub pool_expensive: String,
     pub gate_outcome: String,
+    /// record-all only (empty => omitted)
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub would_block: Vec<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hook_unmodeled: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub record_all_capped: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub estimate: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -511,6 +535,12 @@ pub struct DecisionLogJson {
     pub block: u64,
     #[serde(rename = "logIndex")]
     pub log_index: u64,
+    /// record-all only: canonical pool key of the log's pool (V4: poolId)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pool: Option<String>,
+    /// record-all only
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tx_index: Option<u64>,
     pub recv_ns: u64,
     pub applied: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -541,6 +571,101 @@ fn summarize_distribution(hist: &Histogram<u64>) -> serde_json::Value {
             "max_us": hist.max(),
         })
     }
+}
+
+const BOUNDARY_WAIT_S: u64 = 5;
+
+struct ProcState {
+    corpus_writer: CorpusWriter<flate2::write::GzEncoder<std::io::BufWriter<File>>>,
+    decisions_writer: std::io::BufWriter<File>,
+    hist_recv_to_parsed: Histogram<u64>,
+    hist_parsed_to_pipeline: Histogram<u64>,
+    hist_recv_to_gate: Histogram<u64>,
+    hist_recv_to_order: Histogram<u64>,
+    record_all: bool,
+    progress: BlockProgress,
+}
+
+fn process_log(
+    pl: &mut Pipeline<'_>,
+    st: &mut ProcState,
+    log: &rh_hotpath::event::NodeFullLog,
+) -> anyhow::Result<()> {
+    let now_wall = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0);
+
+    st.corpus_writer.write_log_with_wall(log, Some(now_wall))?;
+
+    let raw = node_full_log_to_raw_log_with_wall(log, Some(now_wall));
+    if let Ok(decoded) = raw.decode() {
+        let blk = decoded.block;
+        let idx = decoded.log_index;
+        st.progress.last_block = Some(st.progress.last_block.map_or(blk, |b| b.max(blk)));
+        st.progress.boundary_seen = false;
+        let outcome = pl.handle_log(&decoded);
+        let pipeline_done_ns = rh_hotpath::clock::mono_ns();
+
+        let recv_to_parsed_us = log.parsed_ns.saturating_sub(log.recv_ns) / 1000;
+        let parsed_to_pipeline_us = pipeline_done_ns.saturating_sub(log.parsed_ns) / 1000;
+        let _ = st.hist_recv_to_parsed.record(recv_to_parsed_us.max(1));
+        let _ = st.hist_parsed_to_pipeline.record(parsed_to_pipeline_us.max(1));
+
+        let (applied, skip_reason, signals_out) = match outcome {
+            LogOutcome::Applied { signals, .. } => {
+                for s in &signals {
+                    let gate_ns = s.gate_decision_ns.unwrap_or(pipeline_done_ns);
+                    let recv_to_gate_us = gate_ns.saturating_sub(log.recv_ns) / 1000;
+                    let _ = st.hist_recv_to_gate.record(recv_to_gate_us.max(1));
+
+                    if s.order.is_some() {
+                        let order_ns = s.order_built_ns.unwrap_or(pipeline_done_ns);
+                        let recv_to_order_us = order_ns.saturating_sub(log.recv_ns) / 1000;
+                        let _ = st.hist_recv_to_order.record(recv_to_order_us.max(1));
+                    }
+                }
+                let mapped_signals = signals
+                    .into_iter()
+                    .map(|s| DecisionSignalJson {
+                        pool_cheap: s.signal.pool_cheap.to_hex(),
+                        pool_expensive: s.signal.pool_expensive.to_hex(),
+                        gate_outcome: s.gate_outcome,
+                        would_block: s.would_block,
+                        hook_unmodeled: s.hook_unmodeled,
+                        record_all_capped: s.record_all_capped,
+                        estimate: s.estimate,
+                        order: s.order,
+                    })
+                    .collect();
+                (true, None, mapped_signals)
+            }
+            LogOutcome::NotApplied { reason } => (false, Some(reason.to_string()), Vec::new()),
+            LogOutcome::FeeAdjustment => (true, None, Vec::new()),
+            LogOutcome::Liquidity => (true, None, Vec::new()),
+        };
+
+        let applied_jobs = pl.take_applied_jobs();
+        let dec = DecisionLogJson {
+            block: blk,
+            log_index: idx,
+            pool: if st.record_all {
+                Some(pid_key(&Pipeline::log_pool_id(&decoded)))
+            } else {
+                None
+            },
+            tx_index: if st.record_all { Some(decoded.tx_index) } else { None },
+            recv_ns: log.recv_ns,
+            applied,
+            skip_reason,
+            signals: signals_out,
+            applied_jobs,
+        };
+        let line = serde_json::to_string(&dec)?;
+        st.decisions_writer.write_all(line.as_bytes())?;
+        st.decisions_writer.write_all(b"\n")?;
+    }
+    Ok(())
 }
 
 pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
@@ -601,8 +726,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     println!("[rh-engine shadow] Initial head block from RPC: {}", head_block);
 
     // Setup tape recorder
-    let tape_path = args.out_dir.join("tape.jsonl.gz");
-    let tape_recorder = SharedTapeRecorder::from_path(&tape_path)?;
+    let tape_recorder: Option<SharedTapeRecorder> = open_tape(&args.out_dir, args.no_tape)?;
 
     // Spawn worker pool (4 background threads)
     println!(
@@ -612,7 +736,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     let worker_pool = RpcWorkerPool::spawn_live(
         args.num_workers,
         rpc_cfg,
-        Some(tape_recorder.clone()),
+        tape_recorder.clone(),
     )?;
 
     // Setup pipeline in Live mode
@@ -651,6 +775,9 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         pair_persistence,
         args.eth_price_usd,
     );
+    if args.record_all {
+        pl.set_record_all(args.record_all_max_extra_estimates_per_sec);
+    }
     pl.set_worker_channels(worker_pool.job_sender(), worker_pool.result_receiver());
     pl.startup_eager_bootstrap_live(head_block);
 
@@ -671,7 +798,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
 
     // Setup corpus writer and decisions writer
     let corpus_path = args.out_dir.join("corpus.jsonl.gz");
-    let mut corpus_writer = CorpusWriter::from_path_with_pinned_block(
+    let corpus_writer = CorpusWriter::from_path_with_pinned_block(
         &corpus_path,
         Some(&args.rpc_url),
         Some(head_block),
@@ -679,23 +806,31 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
 
     let decisions_path = args.out_dir.join("decisions.jsonl");
     let decisions_file = File::create(&decisions_path)?;
-    let mut decisions_writer = std::io::BufWriter::new(decisions_file);
+    let decisions_writer = std::io::BufWriter::new(decisions_file);
 
     // Latency histograms
-    let mut hist_recv_to_parsed = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
-    let mut hist_parsed_to_pipeline = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
-    let mut hist_recv_to_gate = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
-    let mut hist_recv_to_order = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
-        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
+    let mut st = ProcState {
+        corpus_writer,
+        decisions_writer,
+        hist_recv_to_parsed: Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
+            .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap()),
+        hist_parsed_to_pipeline: Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
+            .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap()),
+        hist_recv_to_gate: Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
+            .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap()),
+        hist_recv_to_order: Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
+            .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap()),
+        record_all: args.record_all,
+        progress: BlockProgress::default(),
+    };
 
-    // Setup node ingest thread
+    // Setup node ingest thread. `stop_flag` stops the ingest thread; Ctrl-C only sets
+    // `ctrlc_flag` so the main loop can stop on a block boundary before ingest is stopped.
     let stop_flag = Arc::new(AtomicBool::new(false));
-    let stop_flag_clone = stop_flag.clone();
+    let ctrlc_flag = Arc::new(AtomicBool::new(false));
+    let ctrlc_flag_clone = ctrlc_flag.clone();
     ctrlc::set_handler(move || {
-        stop_flag_clone.store(true, Ordering::SeqCst);
+        ctrlc_flag_clone.store(true, Ordering::SeqCst);
         eprintln!("\n[rh-engine shadow] Shutdown signal received, flushing output...");
     })
     .expect("Error setting signal handler");
@@ -723,8 +858,14 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
 
     let start_time = Instant::now();
     let target_duration = args.duration_s.map(Duration::from_secs);
+    let mut stop_reason = StopReason::Duration;
+    let mut loop_err: Option<anyhow::Error> = None;
 
-    while !stop_flag.load(Ordering::Relaxed) {
+    loop {
+        if ctrlc_flag.load(Ordering::Relaxed) {
+            stop_reason = StopReason::CtrlC;
+            break;
+        }
         if let Some(target) = target_duration {
             if start_time.elapsed() >= target {
                 println!(
@@ -738,74 +879,10 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         match rx.recv_timeout(Duration::from_millis(10)) {
             Ok(event) => match event {
                 HotpathEvent::NodeFullLog(log) => {
-                    let now_wall = SystemTime::now()
-                        .duration_since(SystemTime::UNIX_EPOCH)
-                        .map(|d| d.as_secs_f64())
-                        .unwrap_or(0.0);
-
-                    corpus_writer.write_log_with_wall(&log, Some(now_wall))?;
-
-                    let raw = node_full_log_to_raw_log_with_wall(&log, Some(now_wall));
-                    if let Ok(decoded) = raw.decode() {
-                        let blk = decoded.block;
-                        let idx = decoded.log_index;
-                        let outcome = pl.handle_log(&decoded);
-                        let pipeline_done_ns = rh_hotpath::clock::mono_ns();
-
-                        let recv_to_parsed_us = log.parsed_ns.saturating_sub(log.recv_ns) / 1000;
-                        let parsed_to_pipeline_us =
-                            pipeline_done_ns.saturating_sub(log.parsed_ns) / 1000;
-                        let _ = hist_recv_to_parsed.record(recv_to_parsed_us.max(1));
-                        let _ = hist_parsed_to_pipeline.record(parsed_to_pipeline_us.max(1));
-
-                        let (applied, skip_reason, signals_out) = match outcome {
-                            LogOutcome::Applied { signals, .. } => {
-                                for s in &signals {
-                                    let gate_ns = s.gate_decision_ns.unwrap_or(pipeline_done_ns);
-                                    let recv_to_gate_us =
-                                        gate_ns.saturating_sub(log.recv_ns) / 1000;
-                                    let _ = hist_recv_to_gate.record(recv_to_gate_us.max(1));
-
-                                    if s.order.is_some() {
-                                        let order_ns =
-                                            s.order_built_ns.unwrap_or(pipeline_done_ns);
-                                        let recv_to_order_us =
-                                            order_ns.saturating_sub(log.recv_ns) / 1000;
-                                        let _ = hist_recv_to_order.record(recv_to_order_us.max(1));
-                                    }
-                                }
-                                let mapped_signals = signals
-                                    .into_iter()
-                                    .map(|s| DecisionSignalJson {
-                                        pool_cheap: s.signal.pool_cheap.to_hex(),
-                                        pool_expensive: s.signal.pool_expensive.to_hex(),
-                                        gate_outcome: s.gate_outcome,
-                                        estimate: s.estimate,
-                                        order: s.order,
-                                    })
-                                    .collect();
-                                (true, None, mapped_signals)
-                            }
-                            LogOutcome::NotApplied { reason } => {
-                                (false, Some(reason.to_string()), Vec::new())
-                            }
-                            LogOutcome::FeeAdjustment => (true, None, Vec::new()),
-                            LogOutcome::Liquidity => (true, None, Vec::new()),
-                        };
-
-                        let applied_jobs = pl.take_applied_jobs();
-                        let dec = DecisionLogJson {
-                            block: blk,
-                            log_index: idx,
-                            recv_ns: log.recv_ns,
-                            applied,
-                            skip_reason,
-                            signals: signals_out,
-                            applied_jobs,
-                        };
-                        let line = serde_json::to_string(&dec)?;
-                        decisions_writer.write_all(line.as_bytes())?;
-                        decisions_writer.write_all(b"\n")?;
+                    if let Err(e) = process_log(&mut pl, &mut st, &log) {
+                        stop_reason = StopReason::Error;
+                        loop_err = Some(e);
+                        break;
                     }
                 }
                 HotpathEvent::NodeHead0(head) => {
@@ -817,87 +894,95 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
             Err(crossbeam_channel::RecvTimeoutError::Timeout) => {
                 pl.pump_bootstrap_results();
             }
-            Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
-        }
-    }
-
-    // Stop node ingest and drain remaining events
-    stop_flag.store(true, Ordering::SeqCst);
-    let _ = node_handle.join();
-
-    while let Ok(event) = rx.try_recv() {
-        if let HotpathEvent::NodeFullLog(log) = event {
-            let now_wall = SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .map(|d| d.as_secs_f64())
-                .unwrap_or(0.0);
-
-            corpus_writer.write_log_with_wall(&log, Some(now_wall))?;
-
-            let raw = node_full_log_to_raw_log_with_wall(&log, Some(now_wall));
-            if let Ok(decoded) = raw.decode() {
-                let blk = decoded.block;
-                let idx = decoded.log_index;
-                let outcome = pl.handle_log(&decoded);
-                let pipeline_done_ns = rh_hotpath::clock::mono_ns();
-
-                let recv_to_parsed_us = log.parsed_ns.saturating_sub(log.recv_ns) / 1000;
-                let parsed_to_pipeline_us = pipeline_done_ns.saturating_sub(log.parsed_ns) / 1000;
-                let _ = hist_recv_to_parsed.record(recv_to_parsed_us.max(1));
-                let _ = hist_parsed_to_pipeline.record(parsed_to_pipeline_us.max(1));
-
-                let (applied, skip_reason, signals_out) = match outcome {
-                    LogOutcome::Applied { signals, .. } => {
-                        for s in &signals {
-                            let gate_ns = s.gate_decision_ns.unwrap_or(pipeline_done_ns);
-                            let recv_to_gate_us = gate_ns.saturating_sub(log.recv_ns) / 1000;
-                            let _ = hist_recv_to_gate.record(recv_to_gate_us.max(1));
-
-                            if s.order.is_some() {
-                                let order_ns = s.order_built_ns.unwrap_or(pipeline_done_ns);
-                                let recv_to_order_us = order_ns.saturating_sub(log.recv_ns) / 1000;
-                                let _ = hist_recv_to_order.record(recv_to_order_us.max(1));
-                            }
-                        }
-                        let mapped_signals = signals
-                            .into_iter()
-                            .map(|s| DecisionSignalJson {
-                                pool_cheap: s.signal.pool_cheap.to_hex(),
-                                pool_expensive: s.signal.pool_expensive.to_hex(),
-                                gate_outcome: s.gate_outcome,
-                                estimate: s.estimate,
-                                order: s.order,
-                            })
-                            .collect();
-                        (true, None, mapped_signals)
-                    }
-                    LogOutcome::NotApplied { reason } => {
-                        (false, Some(reason.to_string()), Vec::new())
-                    }
-                    LogOutcome::FeeAdjustment => (true, None, Vec::new()),
-                    LogOutcome::Liquidity => (true, None, Vec::new()),
-                };
-
-                let applied_jobs = pl.take_applied_jobs();
-                let dec = DecisionLogJson {
-                    block: blk,
-                    log_index: idx,
-                    recv_ns: log.recv_ns,
-                    applied,
-                    skip_reason,
-                    signals: signals_out,
-                    applied_jobs,
-                };
-                let line = serde_json::to_string(&dec)?;
-                decisions_writer.write_all(line.as_bytes())?;
-                decisions_writer.write_all(b"\n")?;
+            Err(crossbeam_channel::RecvTimeoutError::Disconnected) => {
+                stop_reason = StopReason::Error;
+                break;
             }
         }
     }
 
-    decisions_writer.flush()?;
+    // Finish the block in progress (stop on a block boundary): keep consuming logs of the last
+    // processed block until a later block's first log shows up (that log is dropped, not applied).
+    if loop_err.is_none() && st.progress.last_block.is_some() {
+        let deadline = Instant::now() + Duration::from_secs(BOUNDARY_WAIT_S);
+        while Instant::now() < deadline && !st.progress.boundary_seen {
+            match rx.recv_timeout(Duration::from_millis(10)) {
+                Ok(HotpathEvent::NodeFullLog(log)) => {
+                    if st.progress.last_block.is_some_and(|lb| log.block > lb) {
+                        st.progress.boundary_seen = true;
+                        break;
+                    }
+                    if let Err(e) = process_log(&mut pl, &mut st, &log) {
+                        stop_reason = StopReason::Error;
+                        loop_err = Some(e);
+                        break;
+                    }
+                }
+                Ok(HotpathEvent::NodeHead0(head)) => {
+                    pl.feed_head = Some(head.block);
+                    pl.pump_bootstrap_results();
+                }
+                Ok(_) => {}
+                Err(crossbeam_channel::RecvTimeoutError::Timeout) => {
+                    pl.pump_bootstrap_results();
+                }
+                Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
+            }
+        }
+    }
+
+    // Stop node ingest and drain remaining events (same-block logs only; later blocks are dropped)
+    stop_flag.store(true, Ordering::SeqCst);
+    let _ = node_handle.join();
+
+    if loop_err.is_none() {
+        while let Ok(event) = rx.try_recv() {
+            if let HotpathEvent::NodeFullLog(log) = event {
+                if st.progress.last_block.is_some_and(|lb| log.block > lb) {
+                    st.progress.boundary_seen = true;
+                    continue;
+                }
+                if let Err(e) = process_log(&mut pl, &mut st, &log) {
+                    stop_reason = StopReason::Error;
+                    loop_err = Some(e);
+                    break;
+                }
+            }
+        }
+    }
+
+    // Final state dump: ingest is stopped, nothing else mutates the pipeline.
+    let flush_res = st.decisions_writer.flush();
+    let final_state_doc = build_final_state(
+        &pl,
+        &watchlist,
+        st.progress,
+        stop_reason,
+        now_wall_ns(),
+    );
+    write_final_state(&args.out_dir.join("final_state.json.gz"), &final_state_doc)?;
+    println!(
+        "[rh-engine shadow] final_state.json.gz written (stop_reason={}, last_applied_block={})",
+        stop_reason.as_str(),
+        final_state_doc["last_applied_block"]
+    );
+    if let Some(e) = loop_err {
+        return Err(e);
+    }
+    flush_res?;
+    let ProcState {
+        corpus_writer,
+        hist_recv_to_parsed,
+        hist_parsed_to_pipeline,
+        hist_recv_to_gate,
+        hist_recv_to_order,
+        ..
+    } = st;
     let total_logs = corpus_writer.finish()?;
-    let tape_records_written = tape_recorder.finish()?;
+    let tape_records_written = match tape_recorder {
+        Some(t) => t.finish()?,
+        None => 0,
+    };
     let rpc_metrics = worker_pool.shutdown();
 
     // Hot thread RPC count must be 0 in live mode
@@ -951,6 +1036,18 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         "rpc": rpc_json,
     });
 
+    let mut summary = summary;
+    if args.no_tape {
+        summary["tape"] = json!("disabled");
+    }
+    if args.record_all {
+        summary["record_all"] = json!({
+            "enabled": true,
+            "max_extra_estimates_per_sec": args.record_all_max_extra_estimates_per_sec,
+            "extra_estimates": pl.record_all_stats.extra_estimates,
+            "capped": pl.record_all_stats.capped,
+        });
+    }
     serde_json::to_writer_pretty(&mut metrics_file, &summary)?;
     metrics_file.write_all(b"\n")?;
     println!("[rh-engine shadow] Metrics written to {}", metrics_path.display());
@@ -1000,3 +1097,207 @@ fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
     Ok(())
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rh_hotpath::event::NodeFullLog;
+    use rh_replay::config::Config;
+    use rh_replay::pipeline::Pipeline;
+    use tempfile::tempdir;
+
+    fn parse(args: &[&str]) -> Result<Cli, clap::Error> {
+        let mut v = vec!["rh-engine"];
+        v.extend_from_slice(args);
+        Cli::try_parse_from(v)
+    }
+
+    const SHADOW_BASE: &[&str] = &[
+        "shadow", "--watchlist", "w.json", "--tax-cache", "t.json", "--pair-persistence", "p.json",
+        "--out-dir", "out",
+    ];
+
+    #[test]
+    fn record_all_parses_only_on_shadow() {
+        let mut ok = SHADOW_BASE.to_vec();
+        ok.push("--record-all");
+        let cli = parse(&ok).expect("shadow --record-all must parse");
+        match cli.command {
+            Commands::Shadow(a) => {
+                assert!(a.record_all);
+                assert_eq!(a.record_all_max_extra_estimates_per_sec, 500);
+                assert!(!a.no_tape);
+            }
+            _ => panic!("expected shadow"),
+        }
+        // default: switch off
+        match parse(SHADOW_BASE).unwrap().command {
+            Commands::Shadow(a) => assert!(!a.record_all),
+            _ => panic!(),
+        }
+        // capture / check-determinism must reject it at parse time
+        assert!(parse(&[
+            "capture", "--addresses", "a.json", "--out-dir", "o", "--duration-s", "1", "--record-all"
+        ])
+        .is_err());
+        assert!(parse(&[
+            "check-determinism", "--corpus", "c", "--decisions", "d", "--watchlist", "w",
+            "--record-all"
+        ])
+        .is_err());
+        // and the cap/no-tape flags are shadow-only too
+        assert!(parse(&[
+            "capture", "--addresses", "a.json", "--out-dir", "o", "--duration-s", "1", "--no-tape"
+        ])
+        .is_err());
+        assert!(parse(&[
+            "check-determinism", "--corpus", "c", "--decisions", "d", "--watchlist", "w",
+            "--record-all-max-extra-estimates-per-sec", "5"
+        ])
+        .is_err());
+    }
+
+    fn sync_log(blk: u64, idx: u64, tx_index: u64, addr: [u8; 20]) -> NodeFullLog {
+        let topic0 = hex_topic("1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1");
+        let mut data = vec![0u8; 64];
+        data[15] = 1; // reserve0 low bytes
+        data[63] = 5;
+        NodeFullLog {
+            recv_ns: 1_000,
+            parsed_ns: 2_000,
+            block: blk,
+            tx_hash: [0x11; 32],
+            tx_index,
+            log_index: idx,
+            address: addr,
+            topic0,
+            removed: false,
+            data_len: 64,
+            topics: vec![topic0],
+            data,
+            block_hash: None,
+        }
+    }
+
+    fn hex_topic(h: &str) -> [u8; 32] {
+        let mut out = [0u8; 32];
+        for i in 0..32 {
+            out[i] = u8::from_str_radix(&h[2 * i..2 * i + 2], 16).unwrap();
+        }
+        out
+    }
+
+    fn proc_state(dir: &std::path::Path, record_all: bool) -> ProcState {
+        ProcState {
+            corpus_writer: CorpusWriter::from_path(dir.join("c.jsonl.gz"), None).unwrap(),
+            decisions_writer: std::io::BufWriter::new(File::create(dir.join("d.jsonl")).unwrap()),
+            hist_recv_to_parsed: Histogram::<u64>::new(3).unwrap(),
+            hist_parsed_to_pipeline: Histogram::<u64>::new(3).unwrap(),
+            hist_recv_to_gate: Histogram::<u64>::new(3).unwrap(),
+            hist_recv_to_order: Histogram::<u64>::new(3).unwrap(),
+            record_all,
+            progress: BlockProgress::default(),
+        }
+    }
+
+    fn tiny_watchlist(dir: &std::path::Path) -> rh_replay::types::RuntimeWatchlist {
+        let a = format!("0x{}", "aa".repeat(20));
+        let wl = serde_json::json!({
+            "_meta": {}, "v3_onchain_fee_venues": [],
+            "pools": { a.clone(): {
+                "pool": a, "token0": format!("0x{:040x}", 1), "token1": format!("0x{:040x}", 2),
+                "fee": null, "is_v3": false, "is_v4": false, "tick_spacing": null, "hooks": null,
+                "usd_volume": 50000.0, "factory": null, "fee_bps": 30.0, "fee_ok": true,
+                "venue": "uniswap_v2" }},
+            "pair_index": []
+        });
+        let p = dir.join("wl.json");
+        std::fs::write(&p, wl.to_string()).unwrap();
+        load_watchlist(&p).unwrap()
+    }
+
+    fn run_one(record_all: bool) -> (String, serde_json::Value) {
+        let dir = tempdir().unwrap();
+        let wl = tiny_watchlist(dir.path());
+        let cfg = Config::default();
+        let mut pl = Pipeline::new(&cfg, &wl, None, TaxCache::default(), PairPersistenceTable::default(), Some(2000.0));
+        let mut st = proc_state(dir.path(), record_all);
+        process_log(&mut pl, &mut st, &sync_log(100, 4, 9, [0xaa; 20])).unwrap();
+        st.decisions_writer.flush().unwrap();
+        let line = std::fs::read_to_string(dir.path().join("d.jsonl")).unwrap();
+        let doc = build_final_state(&pl, &wl, st.progress, StopReason::Duration, 42);
+        (line, doc)
+    }
+
+    #[test]
+    fn decisions_line_has_pool_and_tx_index_only_with_record_all() {
+        let (off, _) = run_one(false);
+        let v: serde_json::Value = serde_json::from_str(off.trim()).unwrap();
+        assert!(v.get("pool").is_none() && v.get("tx_index").is_none(), "{off}");
+        let (on, _) = run_one(true);
+        let v: serde_json::Value = serde_json::from_str(on.trim()).unwrap();
+        assert_eq!(v["pool"], format!("0x{}", "aa".repeat(20)));
+        assert_eq!(v["tx_index"], 9);
+        assert_eq!(v["block"], 100);
+        assert_eq!(v["logIndex"], 4);
+    }
+
+    #[test]
+    fn final_state_has_all_fields_and_block_progress() {
+        let (_, doc) = run_one(false);
+        // block 100 was only partially processed (no later block seen): L = 99, flagged
+        assert_eq!(doc["last_applied_block"], 99);
+        assert_eq!(doc["last_block_complete"], false);
+        assert_eq!(doc["partial_block"], 100);
+        assert_eq!(doc["stop_reason"], "duration");
+        assert_eq!(doc["final_state_written_at_ns"], 42);
+        let p = &doc["pools"][format!("0x{}", "aa".repeat(20))];
+        assert_eq!(p["venue"], "v2");
+        assert_eq!(p["is_v4"], false);
+        assert!(p["hooks"].is_null() && p["factory"].is_null());
+        assert_eq!(p["last_applied_block"], 100);
+        assert_eq!(p["log_index"], 4);
+        assert_eq!(p["update_count"], 1);
+        assert_eq!(p["reserve_source_block"], 100);
+        assert!(p.get("reserve_from_snapshot").is_none());
+        assert_eq!(p["reserve0"], "340282366920938463463374607431768211456"); // 1 << 128 (byte 15 of a 32-byte word)
+        assert_eq!(p["reserve1"], "5");
+    }
+
+    #[test]
+    fn block_progress_boundary_semantics() {
+        let none = BlockProgress::default();
+        assert_eq!(none.resolve(), (None, true, None));
+        let done = BlockProgress { last_block: Some(10), boundary_seen: true };
+        assert_eq!(done.resolve(), (Some(10), true, None));
+        let part = BlockProgress { last_block: Some(10), boundary_seen: false };
+        assert_eq!(part.resolve(), (Some(9), false, Some(10)));
+    }
+
+    #[test]
+    fn no_tape_creates_no_file_and_default_does() {
+        let d1 = tempdir().unwrap();
+        assert!(open_tape(d1.path(), true).unwrap().is_none());
+        assert!(!d1.path().join("tape.jsonl.gz").exists());
+        let d2 = tempdir().unwrap();
+        let t = open_tape(d2.path(), false).unwrap();
+        assert!(t.is_some());
+        assert!(d2.path().join("tape.jsonl.gz").exists());
+        t.unwrap().finish().unwrap();
+    }
+
+    #[test]
+    fn final_state_file_round_trips_gz() {
+        use std::io::Read;
+        let (_, doc) = run_one(false);
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("final_state.json.gz");
+        write_final_state(&path, &doc).unwrap();
+        let mut s = String::new();
+        flate2::read::GzDecoder::new(File::open(&path).unwrap())
+            .read_to_string(&mut s)
+            .unwrap();
+        let back: serde_json::Value = serde_json::from_str(s.trim()).unwrap();
+        assert_eq!(back, doc);
+    }
+}

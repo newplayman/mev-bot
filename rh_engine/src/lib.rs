@@ -1,5 +1,6 @@
 pub mod converter;
 pub mod corpus_writer;
+pub mod final_state;
 pub mod live_rpc;
 pub mod recording_rpc;
 pub mod worker_pool;
