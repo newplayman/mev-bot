@@ -30,7 +30,9 @@ fn test_run_config_write_read_and_apply() {
     assert!(json_path.exists(), "run_config.json must be created");
 
     // Read back
-    let read_back = RunConfig::read_from_dir(dir.path()).expect("read_from_dir must find file");
+    let read_back = RunConfig::read_from_dir(dir.path())
+        .expect("read_from_dir must succeed")
+        .expect("read_from_dir must find file");
     assert_eq!(recorded, read_back, "RunConfig must round-trip through JSON identically");
 
     // --- apply_to_config: all fields at default → all should be overridden ---
@@ -58,10 +60,37 @@ fn test_run_config_write_read_and_apply() {
     assert_eq!(cfg2.min_pool_usd_volume, 2500.0);
 }
 
-/// read_from_dir returns None when the file is absent.
+/// read_from_dir returns Ok(None) when the file is absent.
 #[test]
 fn test_run_config_read_absent_returns_none() {
     let dir = tempdir().unwrap();
-    let result = RunConfig::read_from_dir(dir.path());
+    let result = RunConfig::read_from_dir(dir.path()).expect("read_from_dir must not fail when absent");
     assert!(result.is_none(), "Must return None when run_config.json is absent");
 }
+
+/// read_from_dir returns Err when orders_per_log is missing (never silently falls back).
+#[test]
+fn test_run_config_missing_field_fails_deserialization() {
+    let dir = tempdir().unwrap();
+    let json_without_orders_per_log = r#"{
+        "min_pool_usd_volume": 1000.0,
+        "max_pair_close_le1_frac": 0.1,
+        "pair_persist_unknown": "allow",
+        "min_pair_persist_p50_blocks": 0.0,
+        "min_net_profit_usd": 0.03,
+        "min_effective_excess_bps": 3.0,
+        "effective_fee_hurdle": "on",
+        "skip_hooked_signals": true,
+        "max_quote_lag_blocks": 2,
+        "market_refs_interval": 60.0,
+        "bootstrap_concurrency": 16,
+        "base_fee_gwei": 0.1
+    }"#;
+    std::fs::write(dir.path().join("run_config.json"), json_without_orders_per_log).unwrap();
+    let result = RunConfig::read_from_dir(dir.path());
+    assert!(
+        result.is_err(),
+        "read_from_dir must return Err when orders_per_log is missing"
+    );
+}
+

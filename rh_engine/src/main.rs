@@ -168,7 +168,8 @@ pub struct ShadowArgs {
     #[arg(long, default_value_t = 0.1, help = "Initial base fee in gwei")]
     pub base_fee_gwei: f64,
 
-    #[arg(long, value_enum, default_value = "best1", help = "Orders built per log: best1 or all")]
+    /// Orders built per log: best1 or all (rh-engine shadow/run default: best1)
+    #[arg(long, value_enum, default_value = "best1", help = "Orders built per log: best1 or all (rh-engine shadow/run default: best1)")]
     pub orders_per_log: rh_replay::config::OrdersPerLog,
 
     /// Feed WebSocket URL (e.g. ws://127.0.0.1:9642). Starts feed ingest in its own thread
@@ -280,8 +281,9 @@ pub struct CheckDeterminismArgs {
     #[arg(long)]
     pub eth_price_usd: Option<f64>,
 
-    #[arg(long, value_enum, default_value = "best1", help = "Orders built per log: best1 or all")]
-    pub orders_per_log: rh_replay::config::OrdersPerLog,
+    /// Orders built per log: best1 or all (default: whatever recording used in run_config.json, else best1)
+    #[arg(long, value_enum, help = "Orders built per log: best1 or all (default: whatever recording used in run_config.json, else best1)")]
+    pub orders_per_log: Option<rh_replay::config::OrdersPerLog>,
 }
 
 pub fn load_addresses(path: &Path) -> anyhow::Result<Vec<String>> {
@@ -918,7 +920,49 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// check-determinism `orders_per_log` resolution. Default = whatever the RECORDING used
+/// (run_config.json). An explicit CLI value wins (and is reported if it differs from the
+/// recording). If there is no recording config at all, fall back to `best1` (the rh-engine
+/// default) -- never silently to `all`.
+pub fn resolve_check_orders_per_log(
+    cli: Option<rh_replay::config::OrdersPerLog>,
+    recorded: Option<rh_replay::config::OrdersPerLog>,
+) -> (rh_replay::config::OrdersPerLog, &'static str) {
+    use rh_replay::config::OrdersPerLog;
+    match (cli, recorded) {
+        (Some(c), Some(r)) if c != r => (c, "CLI override differs from recording"),
+        (Some(c), _) => (c, "from CLI"),
+        (None, Some(r)) => (r, "inherited from recording run_config.json"),
+        (None, None) => (OrdersPerLog::Best1, "no run_config.json found; engine default best1"),
+    }
+}
+
 fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
+    // Locate and load run_config.json from recording directory (decisions parent) or output directory.
+    let (run_cfg_opt, run_cfg_dir) = if let Some(parent) = args.decisions.parent() {
+        if let Some(cfg) = rh_replay::config::RunConfig::read_from_dir(parent)
+            .map_err(|e| anyhow::anyhow!("Failed to read run_config.json from {}: {e}", parent.display()))?
+        {
+            (Some(cfg), parent.to_path_buf())
+        } else if let Some(cfg) = rh_replay::config::RunConfig::read_from_dir(&args.out)
+            .map_err(|e| anyhow::anyhow!("Failed to read run_config.json from {}: {e}", args.out.display()))?
+        {
+            (Some(cfg), args.out.clone())
+        } else {
+            (None, args.out.clone())
+        }
+    } else if let Some(cfg) = rh_replay::config::RunConfig::read_from_dir(&args.out)
+        .map_err(|e| anyhow::anyhow!("Failed to read run_config.json from {}: {e}", args.out.display()))?
+    {
+        (Some(cfg), args.out.clone())
+    } else {
+        (None, args.out.clone())
+    };
+
+    let (effective_orders_per_log, opl_note) =
+        resolve_check_orders_per_log(args.orders_per_log, run_cfg_opt.as_ref().map(|c| c.orders_per_log));
+    eprintln!("[CheckDeterminism] orders_per_log={:?} ({})", effective_orders_per_log, opl_note);
+
     let mut cfg = rh_replay::config::Config {
         corpus: args.corpus,
         oracle: None,
@@ -944,26 +988,27 @@ fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
         eth_price_usd: args.eth_price_usd,
         base_fee_gwei: args.base_fee_gwei,
         clock: args.clock,
-        orders_per_log: args.orders_per_log,
+        orders_per_log: effective_orders_per_log,
         check_subset_all: None,
         check_subset_best1: None,
     };
 
-    // Load run_config.json from the output directory when present.
+    // Load run_config.json when present.
     // Recorded values are applied for fields not explicitly set on the CLI (i.e. still at their
     // default), so defaults can never silently drift between shadow and replay.
-    if let Some(run_cfg) = rh_replay::config::RunConfig::read_from_dir(&args.out) {
-        let mismatches = rh_replay::config::RunConfig::apply_to_config(&run_cfg, &mut cfg);
+    if let Some(ref run_cfg) = run_cfg_opt {
+        let mismatches = rh_replay::config::RunConfig::apply_to_config(run_cfg, &mut cfg);
+        cfg.orders_per_log = effective_orders_per_log;
         if mismatches.is_empty() {
-            eprintln!("[CheckDeterminism] run_config.json loaded from {}; all gate params applied.", args.out.display());
+            eprintln!("[CheckDeterminism] run_config.json loaded from {}; all gate params applied.", run_cfg_dir.display());
         } else {
-            eprintln!("[CheckDeterminism] run_config.json loaded from {}; CLI overrides for {} field(s):", args.out.display(), mismatches.len());
+            eprintln!("[CheckDeterminism] run_config.json loaded from {}; CLI overrides for {} field(s):", run_cfg_dir.display(), mismatches.len());
             for m in &mismatches {
                 eprintln!("{}", m);
             }
         }
     } else {
-        eprintln!("[CheckDeterminism] run_config.json not found in {}; using CLI/default params.", args.out.display());
+        eprintln!("[CheckDeterminism] run_config.json not found in {}; using CLI/default params.", run_cfg_dir.display());
     }
 
     let stats = rh_replay::replay::run_check_decisions(&cfg)
@@ -980,6 +1025,28 @@ fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
 mod tests {
     use super::*;
     use clap::Parser;
+
+    #[test]
+    fn test_shadow_cli_default_orders_per_log_is_best1() {
+        let dummy_args = [
+            "rh-engine",
+            "shadow",
+            "--watchlist", "watchlist.json",
+            "--tax-cache", "tax.json",
+            "--pair-persistence", "pair.json",
+            "--out-dir", "/tmp/shadow_out",
+        ];
+        let cli = Cli::try_parse_from(dummy_args).expect("Failed to parse dummy shadow args");
+        let shadow_args = match cli.command {
+            Commands::Shadow(args) => args,
+            _ => panic!("Expected Shadow command"),
+        };
+        assert_eq!(
+            shadow_args.orders_per_log,
+            rh_replay::config::OrdersPerLog::Best1,
+            "rh-engine shadow CLI default must be OrdersPerLog::Best1"
+        );
+    }
 
     #[test]
     fn test_check_determinism_cli_defaults_match_shadow_and_replay() {
@@ -1007,6 +1074,23 @@ mod tests {
         assert_eq!(check_args.effective_fee_hurdle, replay_cfg.effective_fee_hurdle);
         assert_eq!(check_args.skip_hooked_signals, replay_cfg.skip_hooked_signals);
         assert_eq!(check_args.max_quote_lag_blocks, replay_cfg.max_quote_lag_blocks);
+        assert!(
+            check_args.orders_per_log.is_none(),
+            "check-determinism CLI default should be None so it inherits from recording"
+        );
+    }
+
+    #[test]
+    fn test_check_determinism_orders_per_log_resolution() {
+        use rh_replay::config::OrdersPerLog::{All, Best1};
+        // inherits from recording, both values
+        assert_eq!(resolve_check_orders_per_log(None, Some(All)).0, All);
+        assert_eq!(resolve_check_orders_per_log(None, Some(Best1)).0, Best1);
+        // CLI wins
+        assert_eq!(resolve_check_orders_per_log(Some(All), Some(Best1)).0, All);
+        assert_eq!(resolve_check_orders_per_log(Some(Best1), None).0, Best1);
+        // no recording, no CLI: best1, never all
+        assert_eq!(resolve_check_orders_per_log(None, None).0, Best1);
     }
 }
 
