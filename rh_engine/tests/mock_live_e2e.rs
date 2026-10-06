@@ -492,8 +492,11 @@ where
     let thread = std::thread::Builder::new()
         .name(format!("test-{}", name))
         .spawn(move || {
-            f(&wd_clone);
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&wd_clone)));
             wd_clone.done.store(true, Ordering::Release);
+            if let Err(panic) = result {
+                std::panic::resume_unwind(panic);
+            }
         })
         .expect("spawn test thread");
 
@@ -902,6 +905,12 @@ fn test_e2e_plan_config_is_mandatory_and_strict() {
             std::fs::write(&p, body).unwrap();
             let i = env.args.iter().position(|a| a == "--plan-config").unwrap();
             env.args[i + 1] = p.display().to_string();
+            if name == "unknown key" {
+                // If a lenient parser accepts this otherwise-valid config, the independent
+                // mandatory-whitelist check returns promptly. This makes M4 fail by the
+                // N3/N4 assertion instead of hanging until the watchdog fires.
+                drop_flag(&mut env, "--pool-whitelist");
+            }
             let e = start_err(env);
             assert!(e.contains("N3/N4") && e.contains(needle), "{name}: {e}");
         }
