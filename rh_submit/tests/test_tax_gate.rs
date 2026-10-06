@@ -1,0 +1,107 @@
+use rh_submit::{SubmitError, SubmitInput};
+use serde_json::{json, Value};
+use std::fs::File;
+use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
+
+fn get_golden_path() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("parent of rh_submit")
+        .join("tools/live/golden/p2_golden_15dbb6e.jsonl")
+}
+
+fn load_first_ok_inputs() -> Value {
+    let file = File::open(get_golden_path()).expect("open golden");
+    for line in BufReader::new(file).lines() {
+        let line = line.unwrap();
+        if line.trim().is_empty() {
+            continue;
+        }
+        let rec: Value = serde_json::from_str(&line).unwrap();
+        if rec.get("expected").and_then(|v| v.as_str()) == Some("ok") {
+            return rec["inputs"].clone();
+        }
+    }
+    panic!("no golden ok case");
+}
+
+#[test]
+fn test_submit_input_tax_gate_states_and_mutation() {
+    let base_inputs = load_first_ok_inputs();
+
+    // Golden cases have "require_base_tax_clear": false in "config".
+    // First verify that when config.require_base_tax_clear is set to true (default):
+    let mut inputs_strict = base_inputs.clone();
+    inputs_strict["config"]["require_base_tax_clear"] = json!(true);
+
+    // A: UNKNOWN (missing tax_status)
+    let mut inputs_unknown_missing = inputs_strict.clone();
+    inputs_unknown_missing["order"].as_object_mut().unwrap().remove("tax_status");
+    match SubmitInput::from_json(&inputs_unknown_missing) {
+        Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_UNKNOWN"),
+        other => panic!("expected PLAN_TAX_UNKNOWN, got {:?}", other),
+    }
+
+    // B: UNKNOWN (explicit "UNKNOWN")
+    let mut inputs_unknown_explicit = inputs_strict.clone();
+    inputs_unknown_explicit["order"]["tax_status"] = json!("UNKNOWN");
+    match SubmitInput::from_json(&inputs_unknown_explicit) {
+        Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_UNKNOWN"),
+        other => panic!("expected PLAN_TAX_UNKNOWN, got {:?}", other),
+    }
+
+    // C: STALE
+    let mut inputs_stale = inputs_strict.clone();
+    inputs_stale["order"]["tax_status"] = json!("STALE");
+    match SubmitInput::from_json(&inputs_stale) {
+        Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_STALE"),
+        other => panic!("expected PLAN_TAX_STALE, got {:?}", other),
+    }
+
+    // D: NONZERO (status="NONZERO")
+    let mut inputs_nonzero = inputs_strict.clone();
+    inputs_nonzero["order"]["tax_status"] = json!("NONZERO");
+    match SubmitInput::from_json(&inputs_nonzero) {
+        Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_NONZERO"),
+        other => panic!("expected PLAN_TAX_NONZERO, got {:?}", other),
+    }
+
+    // E: NONZERO tax_cost_usd
+    let mut inputs_nonzero_cost = inputs_strict.clone();
+    inputs_nonzero_cost["order"]["tax_status"] = json!("KNOWN");
+    inputs_nonzero_cost["order"]["tax_cost_usd"] = json!(10.0);
+    match SubmitInput::from_json(&inputs_nonzero_cost) {
+        Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_NONZERO"),
+        other => panic!("expected PLAN_TAX_NONZERO, got {:?}", other),
+    }
+
+    // F: NONZERO tax_deficit_bps
+    let mut inputs_nonzero_deficit = inputs_strict.clone();
+    inputs_nonzero_deficit["order"]["tax_status"] = json!("KNOWN");
+    inputs_nonzero_deficit["order"]["tax_cost_usd"] = json!("0x0p+0");
+    inputs_nonzero_deficit["order"]["tax_deficit_bps"] = json!(2.5);
+    match SubmitInput::from_json(&inputs_nonzero_deficit) {
+        Err(SubmitError::PlanError { code, .. }) => assert_eq!(code, "PLAN_TAX_NONZERO"),
+        other => panic!("expected PLAN_TAX_NONZERO, got {:?}", other),
+    }
+
+    // G: KNOWN & ZERO -> passes tax gate
+    let mut inputs_known_zero = inputs_strict.clone();
+    inputs_known_zero["order"]["tax_status"] = json!("KNOWN");
+    inputs_known_zero["order"]["tax_cost_usd"] = json!("0x0p+0");
+    inputs_known_zero["order"]["tax_deficit_bps"] = json!(0.0);
+    assert!(SubmitInput::from_json(&inputs_known_zero).is_ok());
+
+    // MUTATION PROOF: require_base_tax_clear: false bypasses the tax gate
+    let mut inputs_lax = base_inputs.clone();
+    inputs_lax["config"]["require_base_tax_clear"] = json!(false);
+    inputs_lax["order"]["tax_status"] = json!("UNKNOWN");
+    assert!(SubmitInput::from_json(&inputs_lax).is_ok());
+
+    inputs_lax["order"]["tax_status"] = json!("STALE");
+    assert!(SubmitInput::from_json(&inputs_lax).is_ok());
+
+    inputs_lax["order"]["tax_status"] = json!("NONZERO");
+    assert!(SubmitInput::from_json(&inputs_lax).is_ok());
+}

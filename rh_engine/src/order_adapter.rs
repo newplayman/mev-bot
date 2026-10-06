@@ -298,6 +298,60 @@ pub fn order_to_submit_input(
         return refuse("gas_price_unavailable", "gas price is 0");
     }
     let plan_cfg = LivePlanConfig::from_json(plan_cfg_json);
+
+    // 6b. tokenBase transfer-tax gate (Python: require_base_tax_clear=True)
+    if plan_cfg.require_base_tax_clear {
+        let tax_status = order
+            .get("tax_status")
+            .and_then(|v| v.as_str())
+            .unwrap_or("UNKNOWN")
+            .to_uppercase();
+
+        match tax_status.as_str() {
+            "KNOWN" => {
+                let mut is_nonzero = false;
+                for key in &[
+                    "tax_cost_usd",
+                    "tax_deficit_bps",
+                    "tax_deficit_bps_cheap",
+                    "tax_deficit_bps_expensive",
+                ] {
+                    if let Some(v) = order.get(key) {
+                        let parsed = v.as_f64().or_else(|| {
+                            v.as_str().and_then(|s| {
+                                if s == "0x0p+0" || s == "0x0" || s == "0" {
+                                    Some(0.0)
+                                } else if s.starts_with("0x") || s.starts_with("-0x") {
+                                    Some(1.0)
+                                } else {
+                                    s.parse::<f64>().ok()
+                                }
+                            })
+                        });
+                        if let Some(f) = parsed {
+                            if f > 0.0 {
+                                is_nonzero = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if is_nonzero {
+                    return refuse("PLAN_TAX_NONZERO", "tokenBase transfer tax is non-zero");
+                }
+            }
+            "STALE" => {
+                return refuse("PLAN_TAX_STALE", "tokenBase transfer tax entry is stale");
+            }
+            "NONZERO" => {
+                return refuse("PLAN_TAX_NONZERO", "tokenBase transfer tax is non-zero");
+            }
+            _ => {
+                return refuse("PLAN_TAX_UNKNOWN", format!("tokenBase transfer tax is unknown (tax_status={})", tax_status));
+            }
+        }
+    }
+
     let max_fee_per_gas = std::cmp::max(
         1u128,
         ((inp.gas_price_wei as f64) * cfg.max_fee_multiplier).ceil() as u128,
@@ -332,7 +386,12 @@ pub fn order_to_submit_input(
         Some(gas_limit),
     )
     .map_err(|e| AdapterRefusal {
-        code: "rejected_plan",
+        code: match e.code {
+            rh_plan::PlanRejectCode::PlanTaxUnknown => "PLAN_TAX_UNKNOWN",
+            rh_plan::PlanRejectCode::PlanTaxStale => "PLAN_TAX_STALE",
+            rh_plan::PlanRejectCode::PlanTaxNonzero => "PLAN_TAX_NONZERO",
+            _ => "rejected_plan",
+        },
         detail: format!("{} {}", e.code, e.detail),
     })?;
     let max_block = plan_out.plan_dto.max_block_number.to::<u64>();
@@ -402,6 +461,8 @@ mod tests {
         m.insert("pool_cheap".into(), json!("0x1111111111111111111111111111111111111111"));
         m.insert("pool_expensive".into(), json!("0x2222222222222222222222222222222222222222"));
         m.insert("signal_log_index".into(), json!(7));
+        m.insert("tax_status".into(), json!("KNOWN"));
+        m.insert("tax_cost_usd".into(), json!(hexf(0.0)));
         o
     }
 
@@ -555,5 +616,78 @@ mod tests {
         let err2 = order_to_submit_input(&inp2, None, &cfg, &pc).unwrap_err();
         assert_eq!(err2.code, "hooked_v4_pool");
         assert!(err2.detail.contains("order legA touches hooked V4 pool"), "{err2}");
+    }
+
+    #[test]
+    fn test_n1_tax_gate_order_adapter() {
+        let o = pipeline_order();
+        let cfg = OrderAdapterConfig::default();
+        let pc_strict = json!({
+            "executor_version": "v2",
+            "min_effective_excess_bps": 3.0,
+            "v2_guard_band": "profit_band",
+            "v2_guard_residual_cap": "on",
+            "v2_guard_residual_gas": "once",
+            "require_base_tax_clear": true
+        });
+
+        // 1. KNOWN with 0 tax -> PASS
+        let inp_known = base_input(&o);
+        assert!(order_to_submit_input(&inp_known, None, &cfg, &pc_strict).is_ok());
+
+        // 2. UNKNOWN -> PLAN_TAX_UNKNOWN
+        let mut o_unknown = o.clone();
+        o_unknown.as_object_mut().unwrap().insert("tax_status".into(), json!("UNKNOWN"));
+        let inp = base_input(&o_unknown);
+        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict).unwrap_err();
+        assert_eq!(err.code, "PLAN_TAX_UNKNOWN");
+
+        // Missing tax_status -> PLAN_TAX_UNKNOWN
+        let mut o_missing = o.clone();
+        o_missing.as_object_mut().unwrap().remove("tax_status");
+        let inp = base_input(&o_missing);
+        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict).unwrap_err();
+        assert_eq!(err.code, "PLAN_TAX_UNKNOWN");
+
+        // 3. STALE -> PLAN_TAX_STALE
+        let mut o_stale = o.clone();
+        o_stale.as_object_mut().unwrap().insert("tax_status".into(), json!("STALE"));
+        let inp = base_input(&o_stale);
+        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict).unwrap_err();
+        assert_eq!(err.code, "PLAN_TAX_STALE");
+
+        // 4. NONZERO status -> PLAN_TAX_NONZERO
+        let mut o_nonzero_status = o.clone();
+        o_nonzero_status.as_object_mut().unwrap().insert("tax_status".into(), json!("NONZERO"));
+        let inp = base_input(&o_nonzero_status);
+        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict).unwrap_err();
+        assert_eq!(err.code, "PLAN_TAX_NONZERO");
+
+        // 5. KNOWN with tax_cost_usd > 0 -> PLAN_TAX_NONZERO
+        let mut o_nonzero_cost = o.clone();
+        o_nonzero_cost.as_object_mut().unwrap().insert("tax_cost_usd".into(), json!(hexf(10.0)));
+        let inp = base_input(&o_nonzero_cost);
+        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict).unwrap_err();
+        assert_eq!(err.code, "PLAN_TAX_NONZERO");
+
+        // 6. KNOWN with tax_deficit_bps > 0 -> PLAN_TAX_NONZERO
+        let mut o_nonzero_deficit = o.clone();
+        o_nonzero_deficit.as_object_mut().unwrap().insert("tax_deficit_bps".into(), json!(5.0));
+        let inp = base_input(&o_nonzero_deficit);
+        let err = order_to_submit_input(&inp, None, &cfg, &pc_strict).unwrap_err();
+        assert_eq!(err.code, "PLAN_TAX_NONZERO");
+
+        // 7. Mutation proof: setting require_base_tax_clear: false permits all states
+        let pc_lax = json!({
+            "executor_version": "v2",
+            "min_effective_excess_bps": 3.0,
+            "v2_guard_band": "profit_band",
+            "v2_guard_residual_cap": "on",
+            "v2_guard_residual_gas": "once",
+            "require_base_tax_clear": false
+        });
+        assert!(order_to_submit_input(&base_input(&o_unknown), None, &cfg, &pc_lax).is_ok());
+        assert!(order_to_submit_input(&base_input(&o_stale), None, &cfg, &pc_lax).is_ok());
+        assert!(order_to_submit_input(&base_input(&o_nonzero_status), None, &cfg, &pc_lax).is_ok());
     }
 }

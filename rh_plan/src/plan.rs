@@ -299,6 +299,71 @@ pub fn build_live_plan(
 
     gas_limit += extra_gas_total;
 
+    // tokenBase transfer-tax gate (Python: require_base_tax_clear=True)
+    if cfg.require_base_tax_clear {
+        let tax_status = order
+            .get("tax_status")
+            .and_then(|v| v.as_str())
+            .unwrap_or("UNKNOWN")
+            .to_uppercase();
+
+        match tax_status.as_str() {
+            "KNOWN" => {
+                let mut is_nonzero = false;
+                for key in &[
+                    "tax_cost_usd",
+                    "tax_deficit_bps",
+                    "tax_deficit_bps_cheap",
+                    "tax_deficit_bps_expensive",
+                ] {
+                    if let Some(v) = order.get(key) {
+                        let parsed = v.as_f64().or_else(|| {
+                            v.as_str().and_then(|s| {
+                                if s == "0x0p+0" || s == "0x0" || s == "0" {
+                                    Some(0.0)
+                                } else if s.starts_with("0x") || s.starts_with("-0x") {
+                                    Some(1.0)
+                                } else {
+                                    s.parse::<f64>().ok()
+                                }
+                            })
+                        });
+                        if let Some(f) = parsed {
+                            if f > 0.0 {
+                                is_nonzero = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if is_nonzero {
+                    return Err(PlanRefusal {
+                        code: PlanRejectCode::PlanTaxNonzero,
+                        detail: "tokenBase transfer tax is non-zero".to_string(),
+                    });
+                }
+            }
+            "STALE" => {
+                return Err(PlanRefusal {
+                    code: PlanRejectCode::PlanTaxStale,
+                    detail: "tokenBase transfer tax entry is stale".to_string(),
+                });
+            }
+            "NONZERO" => {
+                return Err(PlanRefusal {
+                    code: PlanRejectCode::PlanTaxNonzero,
+                    detail: "tokenBase transfer tax is non-zero".to_string(),
+                });
+            }
+            _ => {
+                return Err(PlanRefusal {
+                    code: PlanRejectCode::PlanTaxUnknown,
+                    detail: format!("tokenBase transfer tax is unknown (tax_status={})", tax_status),
+                });
+            }
+        }
+    }
+
     // 7. minProfit computation
     let tax_cost_usd = order.get("tax_cost_usd").and_then(|v| v.as_f64()).unwrap_or(0.0);
     let (min_profit_raw, gas_cost_usd_est_f64) = compute_gross_min_profit(

@@ -60,11 +60,14 @@ fn test_golden_live_mode_against_mock_socket_matches_byte_exact() {
         }
 
         let case_id = record["case_id"].as_str().unwrap_or("unknown");
-        let inputs_val = &record["inputs"];
+        let mut inputs_val = record["inputs"].clone();
+        if inputs_val.get("config").and_then(|c| c.get("require_base_tax_clear")).is_none() {
+            inputs_val["config"]["require_base_tax_clear"] = serde_json::json!(false);
+        }
         let expected_raw_hex = record["raw_tx_hex"].as_str().expect("missing raw_tx_hex");
         let expected_tx_hash = record["tx_hash"].as_str().expect("missing tx_hash");
 
-        let input = SubmitInput::from_json(inputs_val).expect("parse SubmitInput");
+        let input = SubmitInput::from_json(&inputs_val).expect("parse SubmitInput");
 
         // Align gate clocks and nonce for each golden case (M2)
         test_env.align_with_input(&input);
@@ -200,8 +203,11 @@ fn test_golden_refuse_mode_writes_nothing_to_socket() {
             continue;
         }
 
-        let inputs_val = &record["inputs"];
-        let input = SubmitInput::from_json(inputs_val).expect("parse SubmitInput");
+        let mut inputs_val = record["inputs"].clone();
+        if inputs_val.get("config").and_then(|c| c.get("require_base_tax_clear")).is_none() {
+            inputs_val["config"]["require_base_tax_clear"] = serde_json::json!(false);
+        }
+        let input = SubmitInput::from_json(&inputs_val).expect("parse SubmitInput");
 
         test_env.align_with_input(&input);
 

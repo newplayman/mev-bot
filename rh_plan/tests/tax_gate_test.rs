@@ -1,0 +1,197 @@
+use rh_plan::{build_live_plan, LivePlanConfig, PlanRejectCode};
+use serde_json::{json, Value};
+use std::fs::File;
+use std::io::{BufRead, BufReader};
+use std::path::PathBuf;
+
+fn load_first_ok_case() -> (Value, i64, i64, i64, f64, f64, u64) {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let golden_path = manifest_dir.join("../tools/live/golden/p2_golden_15dbb6e.jsonl");
+    let file = File::open(&golden_path).expect("open golden");
+    let reader = BufReader::new(file);
+
+    for line_res in reader.lines() {
+        let line = line_res.expect("read line");
+        if line.trim().is_empty() {
+            continue;
+        }
+        let case: Value = serde_json::from_str(&line).expect("parse json");
+        if case.get("expected").and_then(|v| v.as_str()) == Some("ok") {
+            let inputs = case.get("inputs").expect("inputs");
+            let order = inputs.get("order").expect("order").clone();
+            let l2_head_block = inputs["l2_head_block"].as_i64().unwrap();
+            let now_unix = inputs["now_unix"].as_i64().unwrap();
+            let gas_price_wei = inputs["gas_price_wei"].as_i64().unwrap();
+            let eth_usd = inputs["eth_usd"].as_f64().unwrap();
+            let quote_token_usd = inputs["quote_token_usd"].as_f64().unwrap();
+            let gas_limit = inputs.get("gas_limit").or_else(|| inputs.get("gas_limit_est")).unwrap().as_u64().unwrap();
+            return (order, l2_head_block, now_unix, gas_price_wei, eth_usd, quote_token_usd, gas_limit);
+        }
+    }
+    panic!("no ok case found");
+}
+
+#[test]
+fn test_tax_gate_states_and_mutation() {
+    let (base_order, l2_head_block, now_unix, gas_price_wei, eth_usd, quote_token_usd, gas_limit) = load_first_ok_case();
+
+    // 1. Default config has require_base_tax_clear = true
+    let mut cfg_strict = LivePlanConfig::default();
+    cfg_strict.require_base_tax_clear = true;
+
+    // A: UNKNOWN (missing tax_status)
+    let mut o_unknown_missing = base_order.clone();
+    o_unknown_missing.as_object_mut().unwrap().remove("tax_status");
+    let res = build_live_plan(
+        &o_unknown_missing,
+        l2_head_block,
+        now_unix,
+        gas_price_wei,
+        eth_usd,
+        quote_token_usd,
+        &cfg_strict,
+        Some(gas_limit),
+    );
+    match res {
+        Err(e) => assert_eq!(e.code, PlanRejectCode::PlanTaxUnknown),
+        Ok(_) => panic!("expected PlanTaxUnknown for missing tax_status"),
+    }
+
+    // B: UNKNOWN (explicit "UNKNOWN")
+    let mut o_unknown_explicit = base_order.clone();
+    o_unknown_explicit["tax_status"] = json!("UNKNOWN");
+    let res = build_live_plan(
+        &o_unknown_explicit,
+        l2_head_block,
+        now_unix,
+        gas_price_wei,
+        eth_usd,
+        quote_token_usd,
+        &cfg_strict,
+        Some(gas_limit),
+    );
+    match res {
+        Err(e) => assert_eq!(e.code, PlanRejectCode::PlanTaxUnknown),
+        Ok(_) => panic!("expected PlanTaxUnknown for tax_status=UNKNOWN"),
+    }
+
+    // C: STALE
+    let mut o_stale = base_order.clone();
+    o_stale["tax_status"] = json!("STALE");
+    let res = build_live_plan(
+        &o_stale,
+        l2_head_block,
+        now_unix,
+        gas_price_wei,
+        eth_usd,
+        quote_token_usd,
+        &cfg_strict,
+        Some(gas_limit),
+    );
+    match res {
+        Err(e) => assert_eq!(e.code, PlanRejectCode::PlanTaxStale),
+        Ok(_) => panic!("expected PlanTaxStale for tax_status=STALE"),
+    }
+
+    // D: NONZERO (status="NONZERO")
+    let mut o_nonzero_status = base_order.clone();
+    o_nonzero_status["tax_status"] = json!("NONZERO");
+    let res = build_live_plan(
+        &o_nonzero_status,
+        l2_head_block,
+        now_unix,
+        gas_price_wei,
+        eth_usd,
+        quote_token_usd,
+        &cfg_strict,
+        Some(gas_limit),
+    );
+    match res {
+        Err(e) => assert_eq!(e.code, PlanRejectCode::PlanTaxNonzero),
+        Ok(_) => panic!("expected PlanTaxNonzero for tax_status=NONZERO"),
+    }
+
+    // E: KNOWN but nonzero tax_cost_usd
+    let mut o_nonzero_cost = base_order.clone();
+    o_nonzero_cost["tax_status"] = json!("KNOWN");
+    o_nonzero_cost["tax_cost_usd"] = json!(12.5);
+    let res = build_live_plan(
+        &o_nonzero_cost,
+        l2_head_block,
+        now_unix,
+        gas_price_wei,
+        eth_usd,
+        quote_token_usd,
+        &cfg_strict,
+        Some(gas_limit),
+    );
+    match res {
+        Err(e) => assert_eq!(e.code, PlanRejectCode::PlanTaxNonzero),
+        Ok(_) => panic!("expected PlanTaxNonzero for nonzero tax_cost_usd"),
+    }
+
+    // F: KNOWN but nonzero tax_deficit_bps
+    let mut o_nonzero_deficit = base_order.clone();
+    o_nonzero_deficit["tax_status"] = json!("KNOWN");
+    o_nonzero_deficit["tax_cost_usd"] = json!("0x0p+0");
+    o_nonzero_deficit["tax_deficit_bps"] = json!(5.0);
+    let res = build_live_plan(
+        &o_nonzero_deficit,
+        l2_head_block,
+        now_unix,
+        gas_price_wei,
+        eth_usd,
+        quote_token_usd,
+        &cfg_strict,
+        Some(gas_limit),
+    );
+    match res {
+        Err(e) => assert_eq!(e.code, PlanRejectCode::PlanTaxNonzero),
+        Ok(_) => panic!("expected PlanTaxNonzero for nonzero tax_deficit_bps"),
+    }
+
+    // G: KNOWN & zero -> OK
+    let mut o_known_zero = base_order.clone();
+    o_known_zero["tax_status"] = json!("KNOWN");
+    o_known_zero["tax_cost_usd"] = json!("0x0p+0");
+    o_known_zero["tax_deficit_bps"] = json!(0.0);
+    let res = build_live_plan(
+        &o_known_zero,
+        l2_head_block,
+        now_unix,
+        gas_price_wei,
+        eth_usd,
+        quote_token_usd,
+        &cfg_strict,
+        Some(gas_limit),
+    );
+    assert!(res.is_ok(), "expected OK for KNOWN with zero tax, got: {:?}", res);
+
+    // MUTATION PROOF: With require_base_tax_clear = false, UNKNOWN/STALE/NONZERO are NOT rejected by tax gate
+    let mut cfg_lax = LivePlanConfig::default();
+    cfg_lax.require_base_tax_clear = false;
+
+    let res_mut_unknown = build_live_plan(
+        &o_unknown_missing,
+        l2_head_block,
+        now_unix,
+        gas_price_wei,
+        eth_usd,
+        quote_token_usd,
+        &cfg_lax,
+        Some(gas_limit),
+    );
+    assert!(res_mut_unknown.is_ok(), "mutation proof failed: unknown should pass when tax clear not required");
+
+    let res_mut_stale = build_live_plan(
+        &o_stale,
+        l2_head_block,
+        now_unix,
+        gas_price_wei,
+        eth_usd,
+        quote_token_usd,
+        &cfg_lax,
+        Some(gas_limit),
+    );
+    assert!(res_mut_stale.is_ok(), "mutation proof failed: stale should pass when tax clear not required");
+}

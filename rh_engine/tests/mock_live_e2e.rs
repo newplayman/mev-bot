@@ -247,6 +247,8 @@ fn pipeline_shaped_order(pool_b: &str) -> Value {
     m.insert("pool_cheap".into(), json!("0x1111111111111111111111111111111111111111"));
     m.insert("pool_expensive".into(), json!(pool_b));
     m.insert("signal_log_index".into(), json!(7));
+    m.insert("tax_status".into(), json!("KNOWN"));
+    m.insert("tax_cost_usd".into(), json!("0x0p+0"));
     o
 }
 

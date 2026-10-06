@@ -63,6 +63,76 @@ impl SubmitInput {
             obj.insert("order_id".to_string(), id_val.clone());
         }
 
+        let require_tax_clear = val
+            .get("config")
+            .and_then(|c| c.get("require_base_tax_clear"))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
+
+        if require_tax_clear {
+            let tax_status = order
+                .get("tax_status")
+                .and_then(|v| v.as_str())
+                .unwrap_or("UNKNOWN")
+                .to_uppercase();
+
+            match tax_status.as_str() {
+                "KNOWN" => {
+                    let mut is_nonzero = false;
+                    for key in &[
+                        "tax_cost_usd",
+                        "tax_deficit_bps",
+                        "tax_deficit_bps_cheap",
+                        "tax_deficit_bps_expensive",
+                    ] {
+                        if let Some(v) = order.get(key) {
+                            let parsed = v.as_f64().or_else(|| {
+                                v.as_str().and_then(|s| {
+                                    if s == "0x0p+0" || s == "0x0" || s == "0" {
+                                        Some(0.0)
+                                    } else if s.starts_with("0x") || s.starts_with("-0x") {
+                                        Some(1.0)
+                                    } else {
+                                        s.parse::<f64>().ok()
+                                    }
+                                })
+                            });
+                            if let Some(f) = parsed {
+                                if f > 0.0 {
+                                    is_nonzero = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if is_nonzero {
+                        return Err(SubmitError::PlanError {
+                            code: "PLAN_TAX_NONZERO".to_string(),
+                            detail: "tokenBase transfer tax is non-zero".to_string(),
+                        });
+                    }
+                }
+                "STALE" => {
+                    return Err(SubmitError::PlanError {
+                        code: "PLAN_TAX_STALE".to_string(),
+                        detail: "tokenBase transfer tax entry is stale".to_string(),
+                    });
+                }
+                "NONZERO" => {
+                    return Err(SubmitError::PlanError {
+                        code: "PLAN_TAX_NONZERO".to_string(),
+                        detail: "tokenBase transfer tax is non-zero".to_string(),
+                    });
+                }
+                _ => {
+                    return Err(SubmitError::PlanError {
+                        code: "PLAN_TAX_UNKNOWN".to_string(),
+                        detail: format!("tokenBase transfer tax is unknown (tax_status={})", tax_status),
+                    });
+                }
+            }
+        }
+
         let l2_head_block = val
             .get("l2_head_block")
             .and_then(|v| v.as_u64().or_else(|| v.as_i64().map(|i| i as u64)))

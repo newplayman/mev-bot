@@ -165,7 +165,7 @@ impl Default for LivePlanConfig {
         Self {
             max_amount_in_by_asset,
             quote_tokens,
-            require_base_tax_clear: false,
+            require_base_tax_clear: true,
             gas_limit_est: DEFAULT_GAS_LIMIT_EST,
             gas_buffer: DEFAULT_GAS_BUFFER,
             target_net_usd: DEFAULT_TARGET_NET_USD,
@@ -250,6 +250,9 @@ impl LivePlanConfig {
             }
             if let Some(me) = obj.get("v2_guard_band_max_excess_bps").and_then(|x| x.as_f64()) {
                 cfg.v2_guard_band_max_excess_bps = me;
+            }
+            if let Some(rbtc) = obj.get("require_base_tax_clear").and_then(|x| x.as_bool()) {
+                cfg.require_base_tax_clear = rbtc;
             }
         }
         cfg

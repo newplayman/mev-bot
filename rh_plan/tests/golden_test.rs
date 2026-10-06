@@ -81,7 +81,11 @@ fn test_p2_golden() {
                 .and_then(|v| v.as_u64())
                 .expect("missing gas_limit");
             let cfg_val = inputs.get("config").unwrap_or(&Value::Null);
-            let cfg = LivePlanConfig::from_json(cfg_val);
+            let mut cfg = LivePlanConfig::from_json(cfg_val);
+            if cfg_val.get("require_base_tax_clear").is_none() {
+                // gen_p2_golden.py:306 generated golden samples with require_base_tax_clear=False
+                cfg.require_base_tax_clear = false;
+            }
 
             let res = build_live_plan(
                 order,
