@@ -536,6 +536,46 @@ struct AuxOutcomeJob {
     outcome_delay: Duration,
 }
 
+/// P4d review item 3: total time budget from the moment the gate halts until the process is forced
+/// to exit even if the main thread is stuck (send_raw / RPC / fdatasync).
+const HALT_EXIT_BACKSTOP: Duration = Duration::from_secs(10);
+/// Max time we wait for the `halted` message to be confirmed written to the bridge before the backstop
+/// is allowed to fire (never exit without having tried to deliver `halted`).
+const HALTED_FLUSH_WAIT: Duration = Duration::from_millis(500);
+static EXIT_BACKSTOP_ARMED: AtomicBool = AtomicBool::new(false);
+
+/// Arms (once per process) a backstop that terminates the process `HALT_EXIT_BACKSTOP` after the gate
+/// halted, regardless of what the main thread is doing. Called by the signal thread / stop-path watcher
+/// at halt time, NOT by the main thread (which may be the one that is blocked). The exit code is never 0:
+/// 143 for SIGTERM, 1 otherwise. The thread first waits up to 500 ms for `halted_flushed` so the bridge
+/// gets the `halted` message when it is reachable.
+fn arm_exit_backstop(gate: Arc<Gate>, halted_flushed: Arc<AtomicBool>) {
+    if EXIT_BACKSTOP_ARMED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let _ = std::thread::Builder::new()
+        .name("halt-exit-backstop".to_string())
+        .spawn(move || {
+            let t0 = Instant::now();
+            while !halted_flushed.load(Ordering::Acquire) && t0.elapsed() < HALTED_FLUSH_WAIT {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let flushed = halted_flushed.load(Ordering::Acquire);
+            if let Some(rest) = HALT_EXIT_BACKSTOP.checked_sub(t0.elapsed()) {
+                std::thread::sleep(rest);
+            }
+            let code = if gate.halt_reason().as_deref() == Some("SIGTERM") { 143 } else { 1 };
+            eprintln!(
+                "rh-ctl-harness halt-exit backstop fired after {:?}: halted_flushed={} reason={:?} -> exit({})",
+                t0.elapsed(),
+                flushed,
+                gate.halt_reason(),
+                code
+            );
+            std::process::exit(code);
+        });
+}
+
 fn drain_and_exit(
     gate: &Arc<Gate>,
     server: ControlPlaneServer,
@@ -543,6 +583,8 @@ fn drain_and_exit(
     mut aux_handle: Option<std::thread::JoinHandle<()>>,
     exit_code: i32,
 ) -> ! {
+    // A SIGTERM-initiated halt always exits 143, whichever loop noticed the halt first.
+    let exit_code = if exit_code != 0 && gate.halt_reason().as_deref() == Some("SIGTERM") { 143 } else { exit_code };
     // Absolute backstop: whatever blocks below (aux join, in-flight wait, server shutdown),
     // the process MUST terminate non-zero rather than hang.
     std::thread::Builder::new()
@@ -1040,10 +1082,21 @@ fn main() {
     let running = Arc::new(AtomicBool::new(true));
     let r_clone = running.clone();
     let gate_sig = gate.clone();
+    let flushed_sig = server.as_ref().expect("server started").halted_flushed_flag();
     ctrlc_compat::setup_handler(move |sig| {
-        r_clone.store(false, Ordering::SeqCst);
+        // P4d review item 3: HALT FIRST, then ask the main loop to stop. The old order (running=false,
+        // then halt) let the main thread observe running==false while not yet halted and exit(0)
+        // without ever sending `halted`.
         let reason = if sig == libc::SIGTERM { "SIGTERM" } else { "SIGINT" };
         gate_sig.halt(reason);
+        arm_exit_backstop(gate_sig.clone(), flushed_sig.clone());
+        // Test hook: widens the window between the two steps so a wrong order (stop before halt)
+        // is deterministically observable.
+        #[cfg(feature = "test-mock")]
+        if let Ok(ms) = std::env::var("RH_TEST_SIGNAL_GAP_MS") {
+            std::thread::sleep(Duration::from_millis(ms.parse::<u64>().unwrap_or(0)));
+        }
+        r_clone.store(false, Ordering::SeqCst);
     });
 
     // Stop path watcher thread (poll every 20 ms) that halts gate as soon as any stop condition trips
@@ -1052,6 +1105,7 @@ fn main() {
     let running_watcher = running.clone();
     let halt_on_disc = cli.halt_on_disconnect;
     let halt_on_hb_to = cli.halt_on_heartbeat_timeout;
+    let flushed_watcher = server.as_ref().expect("server started").halted_flushed_flag();
     std::thread::Builder::new()
         .name("stop-path-watcher".to_string())
         .spawn(move || {
@@ -1075,6 +1129,11 @@ fn main() {
                     break;
                 }
                 std::thread::sleep(Duration::from_millis(20));
+            }
+            // P4d review item 3: whoever halted the gate (this watcher, the submitter, the aux thread),
+            // the exit backstop is armed from HERE, not from the possibly-blocked main thread.
+            if gate_watcher.is_halted() {
+                arm_exit_backstop(gate_watcher.clone(), flushed_watcher);
             }
         })
         .expect("spawn stop-path-watcher");
@@ -1473,6 +1532,14 @@ fn main() {
     if gate.is_halted() {
         let exit_code = if gate.halt_reason().as_deref() == Some("SIGTERM") { 143 } else { 1 };
         drain_and_exit(&gate, server.take().unwrap(), Some(aux_tx), aux_handle.take(), exit_code);
+    }
+
+    // Never exit(0) from a stop request that did not halt the gate: the bridge must always receive
+    // `halted`. (running==false is only ever set after halt(); this guards any future path.)
+    if !gate.is_halted() {
+        eprintln!("rh-ctl-harness stop requested without halt: halting before exit");
+        gate.halt("SHUTDOWN_WITHOUT_HALT");
+        drain_and_exit(&gate, server.take().unwrap(), Some(aux_tx), aux_handle.take(), 1);
     }
 
     println!("rh-ctl-harness shutting down cleanly...");

@@ -479,6 +479,12 @@ impl ControlPlaneServer {
         }
     }
 
+    /// Shared flag that turns true once a `halted` message has been written to the bridge UDS
+    /// (P4d review item 3: lets a signal/watcher thread arm an exit backstop without owning the server).
+    pub fn halted_flushed_flag(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.halted_flushed)
+    }
+
     /// Waits until any pending `halted` message is flushed to the bridge UDS, or up to `timeout`.
     pub fn wait_for_halted_flush(&self, timeout: Duration) -> bool {
         let start = Instant::now();
