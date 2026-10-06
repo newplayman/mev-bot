@@ -175,7 +175,7 @@ pub fn sync_request_window(
             }
         }
     }
-    if !force && !local_state_store.needs_refresh(&canon, None, Some(240.0), now_mono_ns) {
+    if !force && !local_state_store.needs_refresh(&canon, None, None, now_mono_ns) {
         return;
     }
     let tr = match tape_rpc.as_mut() {
@@ -523,7 +523,7 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
     store.inherit_v2_swap_reserves = true;
 
     let mut local_state_store =
-        LocalStateStore::new(300.0, 16, BootstrapMode::Batch, 256, true);
+        LocalStateStore::new(1800.0, 16, BootstrapMode::Batch, 256, true);
 
     let mut tape_rpc = config
         .tape
@@ -949,31 +949,11 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                 let canon_b = canonical_pool_key(&other_state.pool.to_hex());
 
                                 if a_is_v3_onchain {
-                                    let mut untrusted = false;
-                                    let mut is_stale = false;
-                                    let mut onchain_fee = None;
-                                    match local_state_store.windows.get(&canon_a) {
-                                        Some(win) if win.window.initialized => {
-                                            if let Some(fee) = win.window.onchain_fee_pips {
-                                                const V3_FEE_MAX_AGE_NS: u64 = 600_000_000_000;
-                                                match win.window.fee_last_confirmed_monotonic_ns {
-                                                    Some(last_conf) if synth_mono_ns.saturating_sub(last_conf) <= V3_FEE_MAX_AGE_NS => {
-                                                        onchain_fee = Some(fee);
-                                                    }
-                                                    _ => {
-                                                        untrusted = true;
-                                                        is_stale = true;
-                                                    }
-                                                }
-                                            } else {
-                                                untrusted = true;
-                                            }
-                                        }
-                                        _ => {
-                                            untrusted = true;
-                                        }
-                                    }
-                                    if untrusted {
+                                    let win = local_state_store.windows.get(&canon_a);
+                                    if win.is_none()
+                                         || !win.unwrap().window.initialized
+                                         || win.unwrap().window.onchain_fee_pips.is_none()
+                                    {
                                         sync_request_window(
                                             &mut tape_rpc,
                                             &mut local_state_store,
@@ -981,7 +961,7 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                             &updated_state.pool,
                                             &watchlist.pool_meta[&updated_state.pool],
                                             blk,
-                                            is_stale,
+                                            false,
                                             synth_mono_ns,
                                             &mut bootstrap_cooldowns,
                                             &mut stats,
@@ -989,34 +969,14 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                         stats.signals_skipped_onchain_fee_untrusted += 1;
                                         continue;
                                     }
-                                    fee_a_bps = onchain_fee.unwrap() as f64 / 100.0;
+                                    fee_a_bps = win.unwrap().window.onchain_fee_pips.unwrap() as f64 / 100.0;
                                 }
                                 if b_is_v3_onchain {
-                                    let mut untrusted = false;
-                                    let mut is_stale = false;
-                                    let mut onchain_fee = None;
-                                    match local_state_store.windows.get(&canon_b) {
-                                        Some(win) if win.window.initialized => {
-                                            if let Some(fee) = win.window.onchain_fee_pips {
-                                                const V3_FEE_MAX_AGE_NS: u64 = 600_000_000_000;
-                                                match win.window.fee_last_confirmed_monotonic_ns {
-                                                    Some(last_conf) if synth_mono_ns.saturating_sub(last_conf) <= V3_FEE_MAX_AGE_NS => {
-                                                        onchain_fee = Some(fee);
-                                                    }
-                                                    _ => {
-                                                        untrusted = true;
-                                                        is_stale = true;
-                                                    }
-                                                }
-                                            } else {
-                                                untrusted = true;
-                                            }
-                                        }
-                                        _ => {
-                                            untrusted = true;
-                                        }
-                                    }
-                                    if untrusted {
+                                    let win = local_state_store.windows.get(&canon_b);
+                                    if win.is_none()
+                                         || !win.unwrap().window.initialized
+                                         || win.unwrap().window.onchain_fee_pips.is_none()
+                                    {
                                         sync_request_window(
                                             &mut tape_rpc,
                                             &mut local_state_store,
@@ -1024,7 +984,7 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                             &other_state.pool,
                                             &watchlist.pool_meta[&other_state.pool],
                                             blk,
-                                            is_stale,
+                                            false,
                                             synth_mono_ns,
                                             &mut bootstrap_cooldowns,
                                             &mut stats,
@@ -1032,7 +992,7 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
                                         stats.signals_skipped_onchain_fee_untrusted += 1;
                                         continue;
                                     }
-                                    fee_b_bps = onchain_fee.unwrap() as f64 / 100.0;
+                                    fee_b_bps = win.unwrap().window.onchain_fee_pips.unwrap() as f64 / 100.0;
                                 }
 
                                 if config.effective_fee_hurdle == "on" {
