@@ -13,17 +13,42 @@ pub const DEFAULT_GAS_LIMIT_EST: u64 = 700_000;
 /// Default multiplier for max_fee_per_gas: 2.0 (live_runner.py DEFAULT_MAX_FEE_MULTIPLIER).
 pub const DEFAULT_MAX_FEE_MULTIPLIER: f64 = 2.0;
 
-/// Default gas limit multiplier: 1.0 (live_runner.py DEFAULT_GAS_LIMIT_MULTIPLIER).
-pub const DEFAULT_GAS_LIMIT_MULTIPLIER: f64 = 1.0;
+/// Default gas limit multiplier: 1.3.
+/// Python (8eef5af tools/live/live_runner.py:120): `DEFAULT_GAS_LIMIT_MULTIPLIER = 1.3`.
+pub const DEFAULT_GAS_LIMIT_MULTIPLIER: f64 = 1.3;
+
+/// Validates the gas-limit / max-fee multipliers before they reach `fast_gas_limit` /
+/// `compute_max_fee_per_gas` (which would silently turn NaN into 1 / saturate inf).
+///
+/// Python (8eef5af tools/live/live_runner.py:464-467):
+/// ```text
+/// if isinstance(cfg.max_fee_multiplier, bool) or not isinstance(cfg.max_fee_multiplier, (int, float)) or not math.isfinite(cfg.max_fee_multiplier):
+///     problems.append("--max-fee-multiplier must be a finite number")
+/// elif not (cfg.gas_limit_multiplier >= 1.0) or not (cfg.max_fee_multiplier >= 1.0):
+///     problems.append("--gas-limit-multiplier / --max-fee-multiplier must be >= 1.0")
+/// ```
+/// Deviation (stricter, fail-closed): Python never checks that `gas_limit_multiplier` is finite
+/// (+inf passes `>= 1.0` and then `math.ceil(inf)` raises OverflowError at use time); here both
+/// multipliers must be finite.
+pub fn validate_multipliers(gas_limit_multiplier: f64, max_fee_multiplier: f64) -> Result<(), &'static str> {
+    if !max_fee_multiplier.is_finite() {
+        return Err("--max-fee-multiplier must be a finite number");
+    }
+    if !gas_limit_multiplier.is_finite() {
+        return Err("--gas-limit-multiplier must be a finite number");
+    }
+    if !(gas_limit_multiplier >= 1.0) || !(max_fee_multiplier >= 1.0) {
+        return Err("--gas-limit-multiplier / --max-fee-multiplier must be >= 1.0");
+    }
+    Ok(())
+}
 
 /// Gas price cache TTL in seconds: 2.0s (live_runner.py GAS_PRICE_TTL_S).
 pub const GAS_PRICE_TTL_S: f64 = 2.0;
 
-/// Default max cumulative spend: 10^15 wei (0.001 ETH, live_submitter.py DEFAULT_MAX_SPEND_WEI).
-pub const DEFAULT_MAX_SPEND_WEI: u128 = 1_000_000_000_000_000;
-
-/// Absolute maximum spend wei cap: 10^18 wei (1 ETH, live_submitter.py ABSOLUTE_MAX_SPEND_WEI).
-pub const ABSOLUTE_MAX_SPEND_WEI: u128 = 1_000_000_000_000_000_000;
+/// Spend constants have ONE source of truth (the enforcing crate): DEFAULT_MAX_SPEND_WEI = 5e15
+/// (live_submitter.py:117) and ABSOLUTE_MAX_SPEND_WEI = 1e16 (live_submitter.py:118).
+pub use rh_ctl::gas_settle::{ABSOLUTE_MAX_SPEND_WEI, DEFAULT_MAX_SPEND_WEI};
 
 /// Gas price cache evaluation decision (live_runner.py lines 2158-2184).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

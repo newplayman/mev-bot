@@ -1,5 +1,6 @@
 //! Types and data models for rh_submit.
 
+use crate::gas_model;
 use rh_ctl::error::Refusal;
 use rh_sender::types::{Mode as SenderMode, SendError, SendOutcome};
 use rh_signer::error::SignRefused;
@@ -99,22 +100,42 @@ impl SubmitInput {
             .and_then(|v| v.as_f64())
             .ok_or_else(|| SubmitError::InvalidInput("missing 'quote_token_usd'".into()))?;
 
-        let gas_limit = val
-            .get("gas_limit")
-            .or_else(|| val.get("gas_limit_est"))
-            .and_then(|v| {
-                v.as_u64()
-                    .or_else(|| v.as_i64().map(|n| n as u64))
-                    .or_else(|| v.as_str().and_then(|s| {
-                        let clean = s.trim();
-                        if clean.starts_with("0x") || clean.starts_with("0X") {
-                            u64::from_str_radix(&clean[2..], 16).ok()
-                        } else {
-                            clean.parse::<u64>().ok()
-                        }
-                    }))
-            })
-            .ok_or_else(|| SubmitError::InvalidInput("missing 'gas_limit'".into()))?;
+        // P4e-3 item 3/5: multipliers are validated by the gas model (finite, >= 1.0) before use.
+        let gas_limit_multiplier = val
+            .get("gas_limit_multiplier")
+            .map(|v| v.as_f64().ok_or_else(|| SubmitError::InvalidInput("gas_limit_multiplier must be a number".into())))
+            .transpose()?
+            .unwrap_or(gas_model::DEFAULT_GAS_LIMIT_MULTIPLIER);
+        let max_fee_multiplier = val
+            .get("max_fee_multiplier")
+            .map(|v| v.as_f64().ok_or_else(|| SubmitError::InvalidInput("max_fee_multiplier must be a number".into())))
+            .transpose()?
+            .unwrap_or(gas_model::DEFAULT_MAX_FEE_MULTIPLIER);
+        gas_model::validate_multipliers(gas_limit_multiplier, max_fee_multiplier)
+            .map_err(|e| SubmitError::InvalidInput(e.to_string()))?;
+
+        let parse_u64 = |v: &serde_json::Value| -> Option<u64> {
+            v.as_u64()
+                .or_else(|| v.as_i64().map(|n| n as u64))
+                .or_else(|| v.as_str().and_then(|s| {
+                    let clean = s.trim();
+                    if clean.starts_with("0x") || clean.starts_with("0X") {
+                        u64::from_str_radix(&clean[2..], 16).ok()
+                    } else {
+                        clean.parse::<u64>().ok()
+                    }
+                }))
+        };
+        // An explicit `gas_limit` is the signed limit. Only an ESTIMATE (`gas_limit_est`) is scaled by
+        // the gas model (Python live_runner.py:2711 `max(1, ceil(est * multiplier))`).
+        let gas_limit = if let Some(v) = val.get("gas_limit") {
+            parse_u64(v)
+        } else {
+            val.get("gas_limit_est")
+                .and_then(parse_u64)
+                .map(|est| gas_model::fast_gas_limit(est, 0, gas_limit_multiplier))
+        }
+        .ok_or_else(|| SubmitError::InvalidInput("missing 'gas_limit'".into()))?;
 
         let nonce = val
             .get("nonce")
@@ -136,7 +157,9 @@ impl SubmitInput {
                         }
                     }))
             })
-            .unwrap_or(gas_price_wei);
+            // Absent => the gas model's multiplier rule (Python live_runner.py:2538
+            // `max(1, ceil(gas_price * cfg.max_fee_multiplier))`), NOT the bare gas price.
+            .unwrap_or_else(|| gas_model::compute_max_fee_per_gas(gas_price_wei, max_fee_multiplier));
 
         let max_priority_fee_per_gas = val
             .get("max_priority_fee_per_gas")
@@ -211,7 +234,7 @@ impl SubmitInput {
 
     /// Worst-case transaction cost in wei: gas_limit * max_fee_per_gas.
     pub fn worst_case_wei(&self) -> u128 {
-        (self.gas_limit as u128).saturating_mul(self.max_fee_per_gas)
+        gas_model::worst_case_wei(self.gas_limit, self.max_fee_per_gas)
     }
 
     /// Re-stamps the input with fresh wall time, block head, and expected nonce.
