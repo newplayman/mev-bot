@@ -755,3 +755,125 @@ fn test_best1_vs_all_latency_and_subset() {
     println!("Reduction in handle_node_log:  {:.1}%", reduction_pct);
     println!("=======================================================================");
 }
+
+// ---------------------------------------------------------------------------------------------
+// B3 fix round 1 (items 2/3/4): best1 semantics pinned by tests
+// ---------------------------------------------------------------------------------------------
+
+const BURST_BLOCK: u64 = 101;
+
+fn sync_raw_log(pool: &[u8; 20], r0: U256, r1: U256, block: u64, log_index: u64) -> RawLog {
+    RawLog {
+        address: Some(format_address(pool)),
+        topics: vec![format!("0x{}", hex::encode(V2_SYNC_TOPIC))],
+        data: Some(format!("0x{}", hex::encode(sync_log_data(r0, r1)))),
+        block_number: Some(serde_json::json!(block)),
+        log_index: Some(serde_json::json!(log_index)),
+        transaction_index: Some(serde_json::json!(0)),
+        transaction_hash: Some(format!("0x{:064x}", block * 1000 + log_index)),
+        removed: Some(false),
+        recv_ns: None,
+        recv_wall: None,
+        recv_wall_bits: None,
+    }
+}
+
+/// Seeds `n` candidate pools at block 100 and returns (pipeline-ready watchlist, trigger, candidates).
+/// Runs one burst log (trigger price 3000 vs 2000) at block 101, then (optionally) a second,
+/// byte-identical Sync on the trigger pool in the same block. Returns the gate outcomes
+/// of each log's signals plus the pipeline counters.
+#[allow(dead_code)]
+struct BurstRun {
+    outcomes_log1: Vec<String>,
+    outcomes_log2: Vec<String>,
+    builds_log1: u64,
+    builds_log2: u64,
+    emitted: u64,
+    suppressed: u64,
+    max_cands: u64,
+}
+
+fn run_burst_two_logs(mode: rh_replay::config::OrdersPerLog, n: usize) -> BurstRun {
+    use rh_replay::pipeline::LogOutcome;
+    let (wl, trigger_pool, candidates) = create_burst_fixture(n);
+    let tmp = tempfile::tempdir().unwrap();
+    let cfg = Config {
+        out: tmp.path().to_path_buf(),
+        clock: ClockMode::Live,
+        min_net_profit_usd: 0.03,
+        min_effective_excess_bps: 3.0,
+        orders_per_log: mode,
+        ..Default::default()
+    };
+    let mut pl = Pipeline::new(
+        &cfg,
+        &wl,
+        None,
+        TaxCache::default(),
+        PairPersistenceTable::default(),
+        Some(2500.0),
+    );
+    let eth_unit = U256::from(10).pow(U256::from(18));
+    let usdc_unit = U256::from(10).pow(U256::from(6));
+    let r0_seed = U256::from(100) * eth_unit;
+    let r1_seed = U256::from(200_000) * usdc_unit;
+    for (i, pool) in candidates.iter().enumerate() {
+        pl.handle_log(&sync_raw_log(pool, r0_seed, r1_seed, 100, i as u64 + 1).decode().unwrap());
+    }
+    let r1_burst = U256::from(300_000) * usdc_unit;
+    let signals_of = |o: LogOutcome| -> Vec<String> {
+        match o {
+            LogOutcome::Applied { signals, .. } => signals.into_iter().map(|s| s.gate_outcome).collect(),
+            _ => panic!("burst log must be Applied"),
+        }
+    };
+    let b0 = rh_replay::replay::build_shadow_order_calls();
+    let o1 = signals_of(pl.handle_log(&sync_raw_log(&trigger_pool, r0_seed, r1_burst, BURST_BLOCK, 1).decode().unwrap()));
+    let b1 = rh_replay::replay::build_shadow_order_calls();
+    // identical state, same block, next log index
+    let o2 = signals_of(pl.handle_log(&sync_raw_log(&trigger_pool, r0_seed, r1_burst, BURST_BLOCK, 2).decode().unwrap()));
+    let b2 = rh_replay::replay::build_shadow_order_calls();
+    BurstRun {
+        outcomes_log1: o1,
+        outcomes_log2: o2,
+        builds_log1: b1 - b0,
+        builds_log2: b2 - b1,
+        emitted: pl.scheduler_stats.local2_orders_emitted,
+        suppressed: 0,
+        max_cands: 0,
+    }
+}
+
+fn count(v: &[String], what: &str) -> usize {
+    v.iter().filter(|s| s.as_str() == what).count()
+}
+
+/// Item 2 (kills mutant M3): in best1 mode only the winner reaches `build_shadow_order`;
+/// in all mode every candidate does. Counted by the hook inside `build_shadow_order` itself.
+#[test]
+fn test_best1_non_winners_never_call_build_shadow_order() {
+    use rh_replay::config::OrdersPerLog;
+    const N: usize = 34;
+    let best1 = run_burst_two_logs(OrdersPerLog::Best1, N);
+    let all = run_burst_two_logs(OrdersPerLog::All, N);
+
+    let n_orders_best1 = count(&best1.outcomes_log1, "order");
+    let n_supp_best1 = count(&best1.outcomes_log1, "order_suppressed_best1");
+    let n_orders_all = count(&all.outcomes_log1, "order");
+    println!(
+        "best1: outcomes={} orders={} suppressed={} builds={} | all: orders={} builds={}",
+        best1.outcomes_log1.len(), n_orders_best1, n_supp_best1, best1.builds_log1, n_orders_all, all.builds_log1
+    );
+    // all mode: one build per order-candidate (fixture yields N candidates)
+    assert_eq!(n_orders_all, N, "fixture must give {N} order candidates in all mode");
+    assert_eq!(all.builds_log1, n_orders_all as u64, "all mode: builds == orders");
+    // best1 mode: exactly one build, N-1 suppressed, and builds == emitted orders
+    assert_eq!(n_orders_best1, 1);
+    assert_eq!(n_supp_best1, N - 1);
+    assert_eq!(
+        best1.builds_log1, n_orders_best1 as u64,
+        "best1 must build only the winner: builds={} orders={} suppressed={}",
+        best1.builds_log1, n_orders_best1, n_supp_best1
+    );
+    assert_eq!(best1.emitted, 1);
+}
