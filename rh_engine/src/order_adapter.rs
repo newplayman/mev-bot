@@ -568,6 +568,45 @@ mod tests {
         assert!(s.min_profit_floor.unwrap() > 0);
     }
 
+    #[test]
+    fn min_profit_uses_unmultiplied_estimate_while_submit_gas_is_multiplied() {
+        let o = pipeline_order();
+        let input = base_input(&o);
+        let plan_config = plan_cfg();
+        let config = OrderAdapterConfig::default();
+        let submit = order_to_submit_input(&input, None, &config, &plan_config, &plan_cfg_json())
+            .expect("fixture order must produce a submit input");
+
+        let estimated_gas = plan_config.gas_limit_est;
+        let expected_plan = build_live_plan(
+            &submit.order,
+            submit.l2_head_block as i64,
+            submit.now_unix as i64,
+            input.gas_price_wei as i64,
+            submit.eth_usd,
+            submit.quote_token_usd,
+            &plan_config,
+            Some(estimated_gas),
+        ).expect("plan from unmultiplied estimate");
+        let multiplied_plan = build_live_plan(
+            &submit.order,
+            submit.l2_head_block as i64,
+            submit.now_unix as i64,
+            input.gas_price_wei as i64,
+            submit.eth_usd,
+            submit.quote_token_usd,
+            &plan_config,
+            Some(submit.gas_limit),
+        ).expect("plan from multiplied gas");
+
+        assert_eq!(submit.min_profit_floor, Some(expected_plan.min_profit_raw));
+        assert_ne!(expected_plan.min_profit_raw, multiplied_plan.min_profit_raw,
+            "fixture must distinguish estimated gas from signed gas");
+        assert_eq!(submit.gas_limit,
+            ((estimated_gas as f64) * config.gas_limit_multiplier).ceil() as u64);
+        assert_eq!(submit.plan_gas_limit_est, estimated_gas);
+    }
+
     /// MINOR: behaviour of the WETH-quoted branch (`quote_token_usd = eth_usd`, Python live_runner) was untested:
     /// turning the branch off left the whole suite green.
     #[test]
