@@ -234,8 +234,11 @@ pub struct ProbeTarget {
 pub struct KeepAliveSection {
     pub sent: u64,
     pub responses: u64,
-    pub expected_chain_id: u64,
-    pub unexpected: u64,
+    pub ok_result: u64,
+    pub method_not_found: u64,
+    pub other_error: u64,
+    pub http_error: u64,
+    pub garbage: u64,
     pub rtt_p50_us: Option<u64>,
     pub rtt_p90_us: Option<u64>,
     pub rtt_max_us: Option<u64>,
@@ -342,14 +345,30 @@ fn main() {
             elapsed_s
         ));
         (true, format!("DEGENERATE: pings_sent=0, elapsed_s={:.2}", elapsed_s))
-    } else if ping_stats.pings_unexpected == 0 && ping_stats.pings_expected == ping_stats.pings_received {
-        (true, format!("PASS: expected={}, unexpected=0, diff=0", ping_stats.pings_expected))
+    } else if ping_stats.other_error == 0
+        && ping_stats.http_error == 0
+        && ping_stats.garbage == 0
+        && (ping_stats.ok_result + ping_stats.method_not_found == ping_stats.pings_sent)
+    {
+        (
+            true,
+            format!(
+                "PASS: ok_result={}, method_not_found={}, failures=0",
+                ping_stats.ok_result, ping_stats.method_not_found
+            ),
+        )
     } else {
+        let failures = ping_stats.other_error + ping_stats.http_error + ping_stats.garbage;
         (
             false,
             format!(
-                "FAIL: expected={}, unexpected={}, diff={}",
-                ping_stats.pings_expected, ping_stats.pings_unexpected, ping_stats.pings_unexpected
+                "FAIL: ok_result={}, method_not_found={}, other_error={}, http_error={}, garbage={}, diff=-{}",
+                ping_stats.ok_result,
+                ping_stats.method_not_found,
+                ping_stats.other_error,
+                ping_stats.http_error,
+                ping_stats.garbage,
+                failures
             ),
         )
     };
@@ -359,8 +378,11 @@ fn main() {
     let keep_alive_section = KeepAliveSection {
         sent: ping_stats.pings_sent,
         responses: ping_stats.pings_received,
-        expected_chain_id: ping_stats.pings_expected,
-        unexpected: ping_stats.pings_unexpected,
+        ok_result: ping_stats.ok_result,
+        method_not_found: ping_stats.method_not_found,
+        other_error: ping_stats.other_error,
+        http_error: ping_stats.http_error,
+        garbage: ping_stats.garbage,
         rtt_p50_us: ping_stats.rtt_p50_us,
         rtt_p90_us: ping_stats.rtt_p90_us,
         rtt_max_us: ping_stats.rtt_max_us,
@@ -417,8 +439,11 @@ fn main() {
     println!("Keep-alive pings:");
     println!("  Sent: {}", ping_stats.pings_sent);
     println!("  Responses received: {}", ping_stats.pings_received);
-    println!("  Expected (0x1237 == 4663): {}", ping_stats.pings_expected);
-    println!("  Unexpected: {}", ping_stats.pings_unexpected);
+    println!("  Ok result: {}", ping_stats.ok_result);
+    println!("  Method not found (-32601): {}", ping_stats.method_not_found);
+    println!("  Other JSON-RPC error: {}", ping_stats.other_error);
+    println!("  HTTP error: {}", ping_stats.http_error);
+    println!("  Garbage: {}", ping_stats.garbage);
     if let (Some(p50), Some(p90), Some(max)) = (
         ping_stats.rtt_p50_us,
         ping_stats.rtt_p90_us,

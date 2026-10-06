@@ -642,7 +642,7 @@ fn run_maintenance_loop(params: MaintenanceParams) {
                 keep_alive_stats.record_sent();
                 match conn.send_keep_alive_ping() {
                     Ok(outcome) => {
-                        keep_alive_stats.record_response(outcome.rtt_us, outcome.chain_id_matches);
+                        keep_alive_stats.record_response(outcome.rtt_us, outcome.classification);
                     }
                     Err(_) => {
                         conn.mark_broken();

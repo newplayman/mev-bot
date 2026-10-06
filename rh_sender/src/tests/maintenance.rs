@@ -243,8 +243,17 @@ fn test_keep_alive_stats_and_connection_snapshots_and_reconnect_count() {
         stats.pings_sent
     );
     assert!(
+        stats.method_not_found >= 1,
+        "mock sequencer returns -32601 for eth_chainId, expected method_not_found >= 1, got {}",
+        stats.method_not_found
+    );
+    assert_eq!(stats.ok_result, 0, "ok_result must be 0 when mock returns -32601");
+    assert_eq!(stats.other_error, 0, "other_error must be 0");
+    assert_eq!(stats.http_error, 0, "http_error must be 0");
+    assert_eq!(stats.garbage, 0, "garbage must be 0");
+    assert!(
         stats.pings_expected >= 1,
-        "keep_alive_stats must record at least 1 expected response (0x1237), got {}",
+        "pings_expected (ok_result + method_not_found) must be >= 1, got {}",
         stats.pings_expected
     );
     assert_eq!(
@@ -275,5 +284,112 @@ fn test_keep_alive_stats_and_connection_snapshots_and_reconnect_count() {
         std::thread::sleep(Duration::from_millis(20));
     }
     assert!(reconnected, "reconnect_count must increment after maintenance reconnect");
+}
+
+#[test]
+fn test_pinger_treats_method_not_found_as_healthy() {
+    let mock_server = MockTlsServer::start();
+    let cfg = SenderConfig {
+        mode: Mode::Refuse,
+        host: "localhost".to_string(),
+        port: mock_server.addr().port(),
+        enable_keep_alive_pinger: true,
+    };
+
+    let sender = Sender::new_test_mock(
+        cfg,
+        mock_server.addr(),
+        mock_server.client_config(),
+        None,
+    )
+    .expect("test sender creation failed");
+
+    // Wait for at least 1 keep-alive ping (idle threshold in test is 100ms)
+    std::thread::sleep(Duration::from_millis(250));
+
+    let stats = sender.keep_alive_stats();
+    assert!(
+        stats.pings_sent >= 1,
+        "pings_sent must be >= 1, got {}",
+        stats.pings_sent
+    );
+    assert!(
+        stats.method_not_found >= 1,
+        "method_not_found (-32601) must be >= 1, got {}",
+        stats.method_not_found
+    );
+    assert_eq!(stats.ok_result, 0);
+    assert_eq!(stats.other_error, 0);
+    assert_eq!(stats.http_error, 0);
+    assert_eq!(stats.garbage, 0);
+    assert_eq!(stats.pings_unexpected, 0);
+
+    // Connections must remain healthy despite receiving -32601
+    let snapshots = sender.connection_snapshots();
+    assert!(snapshots[0].is_some());
+    assert!(snapshots[1].is_some());
+    assert!(snapshots[0].as_ref().unwrap().is_healthy);
+    assert!(snapshots[1].as_ref().unwrap().is_healthy);
+}
+
+#[test]
+fn test_pinger_counts_http_error_and_garbage_as_failure() {
+    let mock_server = MockTlsServer::start();
+    let cfg = SenderConfig {
+        mode: Mode::Refuse,
+        host: "localhost".to_string(),
+        port: mock_server.addr().port(),
+        enable_keep_alive_pinger: true,
+    };
+
+    // Configure mock server to return HTTP 500
+    mock_server.set_response_mode(crate::mock_server::MockServerResponse::HttpStatus(
+        500,
+        "Internal Server Error".to_string(),
+    ));
+
+    let sender = Sender::new_test_mock(
+        cfg,
+        mock_server.addr(),
+        mock_server.client_config(),
+        None,
+    )
+    .expect("test sender creation failed");
+
+    // Wait for keep-alive ping under HTTP 500
+    std::thread::sleep(Duration::from_millis(250));
+
+    let stats = sender.keep_alive_stats();
+    assert!(
+        stats.http_error >= 1,
+        "http_error must be >= 1 after HTTP 500 response, got {}",
+        stats.http_error
+    );
+    assert!(
+        stats.pings_unexpected >= 1,
+        "pings_unexpected must be >= 1 after HTTP 500 response, got {}",
+        stats.pings_unexpected
+    );
+
+    // Now switch mock server to return garbage JSON body with HTTP 200
+    mock_server.set_response_mode(crate::mock_server::MockServerResponse::FixedJson(
+        "<html>not jsonrpc</html>".to_string(),
+    ));
+
+    // Wait for subsequent ping under garbage response
+    std::thread::sleep(Duration::from_millis(250));
+
+    let stats2 = sender.keep_alive_stats();
+    assert!(
+        stats2.garbage >= 1,
+        "garbage must be >= 1 after non-JSON response, got {}",
+        stats2.garbage
+    );
+    assert!(
+        stats2.pings_unexpected > stats.pings_unexpected,
+        "pings_unexpected must increment after garbage response, got before={} after={}",
+        stats.pings_unexpected,
+        stats2.pings_unexpected
+    );
 }
 

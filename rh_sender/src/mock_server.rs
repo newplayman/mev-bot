@@ -306,12 +306,13 @@ fn handle_client(
                         MockServerResponse::EchoHash => {
                             let body_bytes = &req_bytes[pos..total_len];
                             let body_json: Value = serde_json::from_slice(body_bytes).unwrap_or(Value::Null);
-                            let req_id = body_json.get("id").and_then(|i| i.as_u64()).unwrap_or(1);
+                            let req_id_str = body_json.get("id").map(|v| v.to_string()).unwrap_or_else(|| "1".to_string());
                             let method = body_json.get("method").and_then(|m| m.as_str()).unwrap_or("");
 
-                            if method == "eth_chainId" {
-                                (200, format!(r#"{{"jsonrpc":"2.0","id":{},"result":"0x1237"}}"#, req_id))
-                            } else {
+                            let is_broadcast_method = method == concat!("eth_send", "RawTransaction")
+                                || method == concat!("eth_send", "RawTransactionConditional");
+
+                            if is_broadcast_method {
                                 // Extract tx hash from raw tx in params if possible
                                 let tx_hash = body_json
                                     .get("params")
@@ -335,7 +336,16 @@ fn handle_client(
                                     })
                                     .unwrap_or_else(|| "0x0000000000000000000000000000000000000000000000000000000000000000".to_string());
 
-                                (200, format!(r#"{{"jsonrpc":"2.0","id":{},"result":"{}"}}"#, req_id, tx_hash))
+                                (200, format!(r#"{{"jsonrpc":"2.0","id":{},"result":"{}"}}"#, req_id_str, tx_hash))
+                            } else {
+                                let err_msg = format!("the method {} does not exist/is not available", method);
+                                (
+                                    200,
+                                    format!(
+                                        r#"{{"jsonrpc":"2.0","id":{},"error":{{"code":-32601,"message":"{}"}}}}"#,
+                                        req_id_str, err_msg
+                                    ),
+                                )
                             }
                         }
                     }

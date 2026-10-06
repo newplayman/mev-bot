@@ -19,13 +19,13 @@ pub const KEEP_ALIVE_IDLE_INTERVAL: Duration = Duration::from_secs(KEEP_ALIVE_ID
 #[cfg(any(test, feature = "test-mock"))]
 pub const KEEP_ALIVE_IDLE_INTERVAL: Duration = Duration::from_millis(100);
 
-/// Outcome of a keep-alive eth_chainId ping request.
+/// Outcome of a keep-alive ping request.
 #[derive(Debug, Clone)]
 pub(crate) struct KeepAlivePingOutcome {
     pub(crate) rtt_us: u64,
     #[allow(dead_code)]
     pub(crate) status: u16,
-    pub(crate) chain_id_matches: bool,
+    pub(crate) classification: crate::types::KeepAliveClassification,
 }
 
 /// Pre-warmed TLS keep-alive connection to sequencer.
@@ -248,6 +248,17 @@ impl PreWarmedConnection {
     }
 
     /// Sends a lightweight keep-alive request (eth_chainId) to prevent idle timeouts.
+    ///
+    /// Choice of request:
+    /// On the real Robinhood sequencer (sequencer.mainnet.chain.robinhood.com), methods other
+    /// than transaction broadcast (such as eth_chainId, net_version, eth_blockNumber) return
+    /// HTTP 200 with JSON-RPC error -32601 ("the method ... does not exist/is not available").
+    /// We keep `eth_chainId` because:
+    /// - It is standard and neutral across EVM tooling, carrying no state-mutation risk.
+    /// - It has minimal payload size: `{"jsonrpc":"2.0","id":0,"method":"eth_chainId","params":[]}`.
+    /// - Alternative read methods yield the identical -32601 error with zero byte or compute savings.
+    /// - If the sequencer gateway enables chainId querying in the future, the response seamlessly
+    ///   validates against Ok("0x1237").
     pub(crate) fn send_keep_alive_ping(&mut self) -> Result<KeepAlivePingOutcome, std::io::Error> {
         self.write_buf.clear();
         let body = r#"{"jsonrpc":"2.0","id":0,"method":"eth_chainId","params":[]}"#;
@@ -270,11 +281,11 @@ impl PreWarmedConnection {
             }
         };
         let rtt_us = ping_start.elapsed().as_micros() as u64;
-        let chain_id_matches = crate::classify::classify_chain_id_response(status, &resp_body);
+        let classification = crate::classify::classify_keep_alive_response(status, &resp_body);
         Ok(KeepAlivePingOutcome {
             rtt_us,
             status,
-            chain_id_matches,
+            classification,
         })
     }
 }
