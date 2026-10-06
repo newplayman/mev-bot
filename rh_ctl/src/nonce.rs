@@ -1,4 +1,5 @@
-use std::sync::atomic::{fence, AtomicBool, AtomicU64, Ordering};
+use crate::seqlock::SeqLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Snapshot of the account nonce on chain published by the background poller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -8,15 +9,11 @@ pub struct NonceSnapshot {
     pub monotonic_ns: u64,
 }
 
-/// Word-wise atomic snapshot for lock-free, tear-free reads on the hot path.
-/// Guaranteed sound under the Rust abstract machine: all fields are AtomicU64,
-/// preventing any data races or invalid bit pattern reads.
+/// Lock-free, tear-free snapshot published by the nonce poller, built on the word-wise atomic
+/// [`SeqLock`] (no `unsafe`, no data race under the Rust abstract machine). The three fields are
+/// read together as ONE consistent snapshot.
 pub struct AtomicNonceSnapshot {
-    sequence: AtomicU64,
-    writing: AtomicBool,
-    pending_count: AtomicU64,
-    observed_block: AtomicU64,
-    monotonic_ns: AtomicU64,
+    cell: SeqLock<3>,
     alive: AtomicBool,
 }
 
@@ -29,11 +26,7 @@ impl Default for AtomicNonceSnapshot {
 impl AtomicNonceSnapshot {
     pub fn new(pending_count: u64, observed_block: u64, monotonic_ns: u64) -> Self {
         Self {
-            sequence: AtomicU64::new(0),
-            writing: AtomicBool::new(false),
-            pending_count: AtomicU64::new(pending_count),
-            observed_block: AtomicU64::new(observed_block),
-            monotonic_ns: AtomicU64::new(monotonic_ns),
+            cell: SeqLock::new([pending_count, observed_block, monotonic_ns]),
             alive: AtomicBool::new(true),
         }
     }
@@ -49,54 +42,19 @@ impl AtomicNonceSnapshot {
     }
 
     /// Lock-free, zero-allocation read on the hot thread.
-    /// Retries if writer is concurrently modifying the fields.
     #[inline(always)]
     pub fn read(&self) -> NonceSnapshot {
-        loop {
-            let seq1 = self.sequence.load(Ordering::Acquire);
-            if seq1 & 1 != 0 {
-                std::hint::spin_loop();
-                continue;
-            }
-
-            let pending = self.pending_count.load(Ordering::Relaxed);
-            let block = self.observed_block.load(Ordering::Relaxed);
-            let mono = self.monotonic_ns.load(Ordering::Relaxed);
-
-            fence(Ordering::Acquire);
-            let seq2 = self.sequence.load(Ordering::Acquire);
-            if seq1 == seq2 {
-                return NonceSnapshot {
-                    pending_count: pending,
-                    observed_block: block,
-                    monotonic_ns: mono,
-                };
-            }
-            std::hint::spin_loop();
+        let w = self.cell.read();
+        NonceSnapshot {
+            pending_count: w[0],
+            observed_block: w[1],
+            monotonic_ns: w[2],
         }
     }
 
     /// Background writer update.
     pub fn update(&self, pending_count: u64, observed_block: u64, monotonic_ns: u64) {
-        while self
-            .writing
-            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
-            .is_err()
-        {
-            std::hint::spin_loop();
-        }
-
-        let seq = self.sequence.load(Ordering::Relaxed);
-        self.sequence.store(seq.wrapping_add(1), Ordering::Release);
-        fence(Ordering::Release);
-
-        self.pending_count.store(pending_count, Ordering::Relaxed);
-        self.observed_block.store(observed_block, Ordering::Relaxed);
-        self.monotonic_ns.store(monotonic_ns, Ordering::Relaxed);
-
-        fence(Ordering::Release);
-        self.sequence.store(seq.wrapping_add(2), Ordering::Release);
-        self.writing.store(false, Ordering::Release);
+        self.cell.write([pending_count, observed_block, monotonic_ns]);
     }
 }
 

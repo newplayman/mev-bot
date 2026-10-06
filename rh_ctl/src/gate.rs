@@ -51,6 +51,82 @@ impl LeaseSnapshot {
     }
 }
 
+/// Number of u64 words a [`LeaseSnapshot`] packs into.
+pub const LEASE_WORDS: usize = 16;
+
+impl LeaseSnapshot {
+    /// Packs into plain integer words (no padding / no invalid bit patterns possible).
+    /// w0: bit0 = active, bits 8..16 = lease_id_len, bits 32..64 = orders_left;
+    /// w1..=8: lease_id bytes (LE); w9/w10 spend_left (lo/hi); w11/w12 max_gas (lo/hi);
+    /// w13 ttl_s; w14 expiry_monotonic_ns; w15 nonce_expected.
+    pub fn to_words(&self) -> [u64; LEASE_WORDS] {
+        let mut w = [0u64; LEASE_WORDS];
+        w[0] = (self.active as u64)
+            | ((self.lease_id_len.min(64) as u64) << 8)
+            | ((self.orders_left as u64) << 32);
+        for i in 0..8 {
+            let mut b = [0u8; 8];
+            b.copy_from_slice(&self.lease_id_bytes[i * 8..i * 8 + 8]);
+            w[1 + i] = u64::from_le_bytes(b);
+        }
+        w[9] = self.spend_left_wei as u64;
+        w[10] = (self.spend_left_wei >> 64) as u64;
+        w[11] = self.max_gas_wei_per_order as u64;
+        w[12] = (self.max_gas_wei_per_order >> 64) as u64;
+        w[13] = self.ttl_s;
+        w[14] = self.expiry_monotonic_ns;
+        w[15] = self.nonce_expected;
+        w
+    }
+
+    pub fn from_words(w: &[u64; LEASE_WORDS]) -> Self {
+        let mut id = [0u8; 64];
+        for i in 0..8 {
+            id[i * 8..i * 8 + 8].copy_from_slice(&w[1 + i].to_le_bytes());
+        }
+        Self {
+            active: w[0] & 1 != 0,
+            lease_id_bytes: id,
+            lease_id_len: (((w[0] >> 8) & 0xff) as usize).min(64),
+            orders_left: (w[0] >> 32) as u32,
+            spend_left_wei: (w[9] as u128) | ((w[10] as u128) << 64),
+            max_gas_wei_per_order: (w[11] as u128) | ((w[12] as u128) << 64),
+            ttl_s: w[13],
+            expiry_monotonic_ns: w[14],
+            nonce_expected: w[15],
+        }
+    }
+}
+
+/// Typed view of the lease over the word-wise atomic [`SeqLock`].
+pub struct LeaseCell(SeqLock<LEASE_WORDS>);
+
+impl LeaseCell {
+    pub fn new(l: LeaseSnapshot) -> Self {
+        Self(SeqLock::new(l.to_words()))
+    }
+
+    #[inline(always)]
+    pub fn read(&self) -> LeaseSnapshot {
+        LeaseSnapshot::from_words(&self.0.read())
+    }
+
+    pub fn write(&self, l: LeaseSnapshot) {
+        self.0.write(l.to_words());
+    }
+
+    /// Atomic read-modify-write; `f` may return a value (e.g. a refusal decision) and may leave the
+    /// snapshot unchanged. A panic in `f` publishes nothing and does not wedge the lease.
+    pub fn modify<R>(&self, f: impl FnOnce(&mut LeaseSnapshot) -> R) -> R {
+        self.0.modify(|words| {
+            let mut snap = LeaseSnapshot::from_words(words);
+            let r = f(&mut snap);
+            *words = snap.to_words();
+            r
+        })
+    }
+}
+
 /// Parameters for checking an order on the hot path.
 #[derive(Debug, Clone)]
 pub struct CheckOrder {
@@ -148,7 +224,7 @@ pub struct Gate {
     config: GateConfig,
     state_flock: StateFlock,
     kill_checker: KillFileChecker,
-    lease: SeqLock<LeaseSnapshot>,
+    lease: LeaseCell,
 
     halted: AtomicBool,
     halt_reason: Mutex<Option<String>>,
@@ -193,7 +269,7 @@ impl Gate {
             config,
             state_flock,
             kill_checker,
-            lease: SeqLock::new(LeaseSnapshot::default()),
+            lease: LeaseCell::new(LeaseSnapshot::default()),
             halted: AtomicBool::new(false),
             halt_reason: Mutex::new(None),
             governor_ok: AtomicBool::new(false),
@@ -339,6 +415,10 @@ impl Gate {
 
     pub fn current_lease_id(&self) -> String {
         self.lease.read().lease_id_str().to_string()
+    }
+
+    pub fn lease_is_active(&self) -> bool {
+        self.lease.read().active
     }
 
     pub fn current_lease_expiry_ns(&self) -> u64 {
