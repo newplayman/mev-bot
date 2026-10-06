@@ -226,6 +226,7 @@ def extract_incumbent_arbitrages(
     pool_meta_map: Optional[Dict[str, Any]] = None,
     token_decimals: Optional[Dict[str, int]] = None,
     token_prices: Optional[Dict[str, float]] = None,
+    stats: Optional[Dict[str, int]] = None,
 ) -> List[IncumbentTx]:
     """
     Identifies cyclic arbitrage transactions:
@@ -236,6 +237,18 @@ def extract_incumbent_arbitrages(
     tx_swaps: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for log in logs:
         leg = parse_swap_leg(log, pool_meta_map=pool_meta_map)
+        if stats is not None:
+            topics = log.get("topics") or []
+            if topics and topics[0].lower() in SWAP_TOPICS:
+                stats["legs_total"] = stats.get("legs_total", 0) + 1
+                if leg:
+                    stats["decoded"] = stats.get("decoded", 0) + 1
+                else:
+                    pk = ((topics[1].lower() if SWAP_TOPICS[topics[0].lower()] == "V4" and len(topics) > 1
+                           else (log.get("address") or "").lower()))
+                    m = (pool_meta_map or {}).get(pk) or {}
+                    key = "dropped_no_meta" if not (m.get("token0") and m.get("token1")) else "dropped_other"
+                    stats[key] = stats.get(key, 0) + 1
         if leg:
             tx_swaps[leg["tx_hash"]].append(leg)
 
@@ -395,6 +408,12 @@ def match_incumbents(
         ep.update(taken_by_incumbent=False, incumbent_tx_hash=None, lag_blocks=None,
                   tx_index=None, incumbent_from=None, incumbent_to=None,
                   incumbent_gross_profit=None, direction_verified=None)
+        ep["same_block_later_tx"] = None
+        if ob is not None and ep.get("open_tx_index") is not None and ep.get("pool_cheap") and ep.get("pool_expensive"):
+            ep["same_block_later_tx"] = sum(
+                1 for inc in by_pair.get(_pair_key(ep["pool_cheap"], ep["pool_expensive"]), [])
+                if inc.block_number == ob and inc.transaction_index > ep["open_tx_index"]
+                and direction_ok(ep, inc) is not False)
         if ob is not None and cb is not None and ep.get("pool_cheap") and ep.get("pool_expensive"):
             for inc in by_pair.get(_pair_key(ep["pool_cheap"], ep["pool_expensive"]), []):
                 if inc.tx_hash in used:
@@ -417,8 +436,29 @@ def match_incumbents(
         result[i] = ep
     out = [result[i] for i in range(len(episodes))]
     matched = sum(1 for e in out if e["taken_by_incumbent"])
+    later = sum(1 for e in out if e.get("same_block_later_tx"))
     return out, {"total_episodes": len(episodes), "matched_episodes": matched,
+                 "same_block_later_tx_episodes": later,
                  "unique_incumbents_matched": len(used)}
+
+
+def load_pool_meta(watchlist: Optional[Path] = None, registry: Optional[Path] = None,
+                   universe: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
+    """pool(lowercase) -> meta with token0/token1.  Priority: census watchlist, then registry, then universe
+    (window factory events).  Both watchlist and registry are {"pools": {key: {token0, token1, ...}}}."""
+    meta: Dict[str, Dict[str, Any]] = {}
+
+    def add(d, src):
+        pools = d.get("pools") if isinstance(d.get("pools"), dict) else d
+        for k, v in pools.items():
+            if isinstance(v, dict) and v.get("token0") and v.get("token1") and k.lower() not in meta:
+                meta[k.lower()] = dict(v, token0=v["token0"].lower(), token1=v["token1"].lower(), meta_source=src)
+    for path, src in ((watchlist, "watchlist"), (registry, "registry"), (universe, "universe")):
+        if path:
+            with open(path, "r", encoding="utf-8") as f:
+                d = json.load(f)
+            add(d.get("universe", d) if src == "universe" and isinstance(d, dict) else d, src)
+    return meta
 
 
 def load_txmeta(path: Optional[Path]) -> Dict[str, Dict[str, Any]]:
@@ -436,11 +476,26 @@ def load_txmeta(path: Optional[Path]) -> Dict[str, Dict[str, Any]]:
     return res
 
 
+def coverage_summary(stats: Dict[str, int], min_cov: float) -> Dict[str, Any]:
+    total = stats.get("legs_total", 0)
+    dec = stats.get("decoded", 0)
+    cov = (dec / total) if total else None
+    flags = []
+    if cov is None or cov < min_cov:
+        flags.append("ATTRIBUTION_LOW_COVERAGE")
+    return {"coverage": {"legs_total": total, "decoded": dec, "dropped_no_meta": stats.get("dropped_no_meta", 0),
+                         "dropped_other": stats.get("dropped_other", 0), "decoded_ratio": cov, "min_coverage": min_cov},
+            "flags": flags}
+
+
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Incumbent cyclic-arbitrage attribution (r3)")
     parser.add_argument("--episodes", type=Path, required=True, help="episodes JSON produced by report --out-episodes")
     parser.add_argument("--shards-dir", type=Path, required=True, help="collected log shards")
-    parser.add_argument("--universe", type=Path, required=True, help="pool meta JSON: pool -> {token0, token1}")
+    parser.add_argument("--universe", type=Path, default=None, help="fallback pool meta JSON: pool -> {token0, token1}")
+    parser.add_argument("--watchlist", type=Path, default=None, help="census watchlist json {pools:{key:{token0,token1,...}}} (first choice)")
+    parser.add_argument("--registry", type=Path, default=None, help="pool_registry.json (fallback after watchlist)")
+    parser.add_argument("--min-coverage", type=float, default=0.9, help="below this decoded/total -> ATTRIBUTION_LOW_COVERAGE")
     parser.add_argument("--decimals", type=Path, default=None, help="token decimals JSON (e.g. data/token_registry.json)")
     parser.add_argument("--token-prices", type=Path, default=None, help="JSON {token: usd}; overrides built-ins")
     parser.add_argument("--eth-usd", type=float, default=None, help="WETH USD price (USDG/USDC are built in as 1.0)")
@@ -455,15 +510,21 @@ def main(argv=None):
     with open(args.episodes, "r", encoding="utf-8") as f:
         ep_data = json.load(f)
     episodes = ep_data.get("episodes", ep_data) if isinstance(ep_data, dict) else ep_data
-    with open(args.universe, "r", encoding="utf-8") as f:
-        u_data = json.load(f)
-    universe = u_data.get("universe", u_data)
+    universe = load_pool_meta(args.watchlist, args.registry, args.universe)
+    if not universe:
+        raise SystemExit("no pool metadata: give --watchlist and/or --registry and/or --universe")
+    window_end = args.window_end_block
+    if window_end is None and isinstance(ep_data, dict):
+        window_end = ep_data.get("window_end_block")
     from tools.chain_census.universe import iter_logs_from_shards
+    stats: Dict[str, int] = {}
     incumbents = extract_incumbent_arbitrages(
         iter_logs_from_shards(args.shards_dir), pool_meta_map=universe,
         token_decimals=load_decimals(args.decimals),
-        token_prices=load_prices(args.token_prices, args.eth_usd))
-    matched, summary = match_incumbents(episodes, incumbents, load_txmeta(args.txmeta), args.window_end_block)
+        token_prices=load_prices(args.token_prices, args.eth_usd), stats=stats)
+    matched, summary = match_incumbents(episodes, incumbents, load_txmeta(args.txmeta), window_end)
+    summary.update(coverage_summary(stats, args.min_coverage))
+    summary["window_end_block_used"] = window_end
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump({"summary": summary, "episodes": matched,

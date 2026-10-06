@@ -220,3 +220,168 @@ def test_load_prices_file_overrides_and_ignores_bad(tmp_path):
 def test_cli_accepts_price_flags():
     a = A.parse_args(["--episodes", "e", "--shards-dir", "s", "--universe", "u", "--token-prices", "p.json", "--eth-usd", "1800.5"])
     assert a.eth_usd == 1800.5 and str(a.token_prices) == "p.json"
+
+
+# ---------------- r3e ----------------
+import gzip as _gz
+import json as _json
+
+
+def test_load_pool_meta_priority_and_formats(tmp_path):
+    wl, rg, un = tmp_path / "wl.json", tmp_path / "rg.json", tmp_path / "un.json"
+    wl.write_text(_json.dumps({"pools": {PA.upper(): {"token0": X.upper(), "token1": Y, "venue": "v3"}, "0xbad": {"token0": X}}}))
+    rg.write_text(_json.dumps({"pools": {PA: {"token0": Z, "token1": W}, PB: {"token0": X, "token1": Y}}}))
+    un.write_text(_json.dumps({"universe": {PC: {"token0": Y, "token1": Z}, PB: {"token0": W, "token1": W}}}))
+    m = A.load_pool_meta(wl, rg, un)
+    assert m[PA]["token0"] == X and m[PA]["meta_source"] == "watchlist"        # watchlist beats registry
+    assert m[PB]["token1"] == Y and m[PB]["meta_source"] == "registry"        # registry beats universe
+    assert m[PC]["meta_source"] == "universe" and "0xbad" not in m             # incomplete entry skipped
+    assert A.load_pool_meta() == {}
+
+
+def test_extraction_coverage_stats_dropped_no_meta_and_flag():
+    meta = {PA: {"token0": X, "token1": Y}}                                     # PB has no metadata
+    logs = [v2_swap("0xa", 1, PA, 1_000_000, 0, 0, 500), v3_swap("0xa", 2, PB, -1_500_000, 500),
+            v2_swap("0xb", 1, PA, 5, 0, 0, 3),
+            {"topics": [A.TOPIC_V4_SWAP, POOL_V4, topic_addr(SENDER)], "data": "0x" + "00" * 100, "transactionHash": "0xc"},  # short -> other
+            {"topics": ["0x" + "11" * 32], "address": PA}]                      # not a swap: not counted
+    st = {}
+    inc = extract_incumbent_arbitrages(logs, meta, stats=st)
+    assert inc == [] and st == {"legs_total": 4, "decoded": 2, "dropped_no_meta": 2}
+    cs = A.coverage_summary(st, 0.9)
+    assert cs["coverage"]["decoded_ratio"] == 0.5 and cs["flags"] == ["ATTRIBUTION_LOW_COVERAGE"]
+    ok = A.coverage_summary({"legs_total": 10, "decoded": 9}, 0.9)
+    assert ok["flags"] == [] and ok["coverage"]["decoded_ratio"] == 0.9            # boundary: 0.9 is enough
+    assert A.coverage_summary({}, 0.9)["flags"] == ["ATTRIBUTION_LOW_COVERAGE"]    # nothing seen -> flagged
+
+
+def test_same_block_later_tx_counted_not_matched():
+    e = ep(open_b=100, close_b=103, open_tx_index=5)
+    incs = [inc("0xearly", 100, 3), inc("0xlate1", 100, 6), inc("0xlate2", 100, 9),
+            inc("0xother", 100, 8, pools=(PA, PC)), inc("0xreverse", 100, 7, pools=(PB, PA), tokens=(X, Y))]
+    res, summ = match_incumbents([e], incs)
+    assert res[0]["same_block_later_tx"] == 2 and res[0]["taken_by_incumbent"] is False
+    assert summ["same_block_later_tx_episodes"] == 1
+    res, _ = match_incumbents([ep(open_b=100, close_b=103)], incs)             # no open_tx_index -> unknown
+    assert res[0]["same_block_later_tx"] is None
+
+
+# --- review gaps N20/N22/N24/N28 ---
+def test_incumbent_min_tx_index_chosen_within_block():
+    incs = [inc("0xhi", 101, 40), inc("0xlo", 101, 2), inc("0xmid", 101, 17)]
+    res, _ = match_incumbents([ep()], incs)
+    assert res[0]["incumbent_tx_hash"] == "0xlo" and res[0]["tx_index"] == 2
+
+
+def test_three_leg_incumbent_never_matches_two_pool_episode():
+    three = inc("0x3leg", 101, 0, pools=(PA, PB, PC), tokens=(X, Y, Z))
+    res, _ = match_incumbents([ep()], [three])
+    assert res[0]["taken_by_incumbent"] is False
+
+
+def test_v3_leg_token_direction_both_signs():
+    pos0 = parse_swap_leg(v3_swap("0xt", 1, PA, 700, -300), META)      # pool receives token0, pays token1
+    assert (pos0["token_in"], pos0["amount_in"], pos0["token_out"], pos0["amount_out"]) == (X, 700, Y, 300)
+    neg0 = parse_swap_leg(v3_swap("0xt", 2, PA, -700, 300), META)
+    assert (neg0["token_in"], neg0["amount_in"], neg0["token_out"], neg0["amount_out"]) == (Y, 300, X, 700)
+    assert parse_swap_leg(v3_swap("0xt", 3, PA, 700, 300), META) is None     # both positive: not a swap
+    assert parse_swap_leg(v3_swap("0xt", 4, PA, 0, 300), META) is None
+
+
+def test_attribution_section_degenerate_boundary():
+    from tools.chain_census import report as R
+    mk_ = lambda i: {"episode_id": f"e{i}", "taken_by_incumbent": True, "lag_blocks": 1, "tx_index": 0, "incumbent_to": "r",
+                     "incumbent_gross_profit": {"token": "T", "raw_amount": 1, "usd": 1.0}}
+    for n, deg in ((19, True), (20, False)):
+        eps = [{"episode_id": f"e{i}"} for i in range(n)]
+        s = R.attribution_section(eps, {"episodes": [mk_(i) for i in range(n)]})
+        assert s["degenerate"] is deg and s["conclusion"].startswith("DEGENERATE") == deg
+
+
+# --- txmeta (N31 + r3e) ---
+def _shard(tmp_path, logs):
+    d = tmp_path / "s"
+    d.mkdir(exist_ok=True)
+    with _gz.open(d / "logs_100_199.jsonl.gz", "wt") as f:
+        for l in logs:
+            f.write(_json.dumps(l) + "\n")
+    return d
+
+
+class TxRpc:
+    def __init__(self, fail=()):
+        self.calls, self.fail = [], set(fail)
+
+    def call(self, method, params):
+        self.calls.append((method, params[0]))
+        if params[0] in self.fail and method == "eth_getTransactionByHash":
+            raise RuntimeError("boom")
+        if method == "eth_getTransactionByHash":
+            return {"result": {"from": "0xAA", "to": "0xBB", "nonce": "0x1"}}
+        return {"result": {"gasUsed": "0x5", "status": "0x1", "transactionIndex": "0x0", "blockNumber": "0x64"}}
+
+
+def _swaps(tx, pools_amounts, block=100):
+    out = []
+    for i, (pool, a_in, a_out) in enumerate(pools_amounts):
+        l = v2_swap(tx, i + 1, pool, a_in, 0, 0, a_out, block=block)
+        out.append(l)
+    return out
+
+
+def test_txmeta_cycle_prefilter_cap_stopfile_and_error_resume(tmp_path):
+    from tools.chain_census import collect as C
+    meta = {PA: {"token0": X, "token1": Y}, PB: {"token0": X, "token1": Y}, PC: {"token0": Y, "token1": Z}}
+    logs = (_swaps("0xnoncyc", [(PA, 10, 5), (PC, 5, 7)], block=101)                 # X->Y, Y->Z : ends in Z != X : filtered
+            + [v2_swap("0xcycle", 1, PA, 10, 0, 0, 5, block=102), v3_swap("0xcycle", 2, PB, -12, 5, block=102)]   # X->Y, Y->X : cycle
+            + [v2_swap("0xunk", 1, "0x" + "ee" * 20, 10, 0, 0, 5, block=103), v2_swap("0xunk", 2, PB, 5, 0, 0, 1, block=103)])  # undecodable leg: kept
+    d = _shard(tmp_path, logs)
+    assert C.find_multi_swap_txs(d, meta) == ["0xcycle", "0xunk"]
+    cands = C.find_multi_swap_txs(d, meta)
+    assert "0xnoncyc" not in cands and "0xcycle" in cands and "0xunk" in cands
+    assert "0xnoncyc" in C.find_multi_swap_txs(d, None)                     # no metadata -> no filtering
+    # cap
+    r = C.collect_txmeta(TxRpc(), d, tmp_path / "t1.jsonl.gz", pool_meta=meta, max_txs=1)
+    assert r["candidates"] == 1 and r["truncated_by_max_txs"] == len(cands) - 1
+    # stop-file honoured before any fetch (N31)
+    stop = tmp_path / "STOP"
+    stop.touch()
+    rpc = TxRpc()
+    r = C.collect_txmeta(rpc, d, tmp_path / "t2.jsonl.gz", pool_meta=meta, stop_file=stop)
+    assert r["stopped"] is True and r["fetched"] == 0 and rpc.calls == []
+    # per-tx error recorded, others continue, flushed; resume retries the errored tx only
+    out = tmp_path / "t3.jsonl.gz"
+    rpc = TxRpc(fail={"0xcycle"})
+    r = C.collect_txmeta(rpc, d, out, pool_meta=meta)
+    recs = {x["hash"]: x for x in map(_json.loads, _gz.open(out, "rt"))}
+    assert r["errors"] == 1 and "error" in recs["0xcycle"] and recs["0xunk"]["from"] == "0xaa"
+    rpc2 = TxRpc()
+    r2 = C.collect_txmeta(rpc2, d, out, pool_meta=meta)
+    assert [c[1] for c in rpc2.calls if c[0] == "eth_getTransactionByHash"] == ["0xcycle"]
+    recs = {x["hash"]: x for x in map(_json.loads, _gz.open(out, "rt"))}
+    assert "error" not in recs["0xcycle"]
+
+
+def test_txmeta_flushes_on_unexpected_exception(tmp_path):
+    from tools.chain_census import collect as C
+    d = _shard(tmp_path, _swaps("0xa", [(PA, 10, 5), (PB, 5, 9)], block=100) + _swaps("0xb", [(PA, 10, 5), (PB, 5, 9)], block=101))
+
+    class Kill(TxRpc):
+        def call(self, method, params):
+            if params[0] == "0xb":
+                raise KeyboardInterrupt()
+            return super().call(method, params)
+    out = tmp_path / "t.jsonl.gz"
+    try:
+        C.collect_txmeta(Kill(), d, out)
+    except KeyboardInterrupt:
+        pass
+    assert [x["hash"] for x in map(_json.loads, _gz.open(out, "rt"))] == ["0xa"]
+
+
+def test_txmeta_cli_has_cap_and_meta_flags():
+    from tools.chain_census import collect as C
+    a = C.parse_args(["txmeta", "--shards-dir", "s", "--out", "o"])
+    assert a.max_txs == 20000
+    a = C.parse_args(["txmeta", "--shards-dir", "s", "--out", "o", "--max-txs", "5", "--watchlist", "w.json"])
+    assert a.max_txs == 5 and str(a.watchlist) == "w.json"

@@ -690,17 +690,31 @@ SWAP_TOPICS_FOR_TXMETA = {TOPIC_V2_SWAP.lower(), TOPIC_V3_SWAP.lower(), TOPIC_PA
                           TOPIC_V4_SWAP.lower()}
 
 
-def find_multi_swap_txs(shards_dir: Path) -> List[str]:
-    """Tx hashes having >= 2 Swap logs in the collected shards (cyclic-arbitrage candidates)."""
+def find_multi_swap_txs(shards_dir: Path, pool_meta: Optional[Dict[str, Any]] = None) -> List[str]:
+    """Tx hashes with >= 2 Swap logs (cyclic-arbitrage candidates).  When pool metadata is given and every leg of a
+    tx decodes, the tx must also close a cycle (first token_in == last token_out); a tx with an undecodable leg is
+    kept (cannot be ruled out)."""
     from tools.chain_census.universe import iter_logs_from_shards
-    counts: Dict[str, int] = {}
+    groups: Dict[str, List[Dict[str, Any]]] = {}
     for log in iter_logs_from_shards(shards_dir):
         topics = log.get("topics") or []
         if topics and topics[0].lower() in SWAP_TOPICS_FOR_TXMETA:
             h = (log.get("transactionHash") or "").lower()
             if h:
-                counts[h] = counts.get(h, 0) + 1
-    return sorted(h for h, c in counts.items() if c >= 2)
+                groups.setdefault(h, []).append(log)
+    out = []
+    for h, logs in sorted(groups.items()):
+        if len(logs) < 2:
+            continue
+        if pool_meta:
+            from tools.chain_census.attribution import parse_swap_leg
+            legs = [parse_swap_leg(l, pool_meta_map=pool_meta) for l in logs]
+            if all(legs):
+                legs.sort(key=lambda x: x["log_index"])
+                if legs[0]["token_in"] != legs[-1]["token_out"]:
+                    continue
+        out.append(h)
+    return out
 
 
 def _hex_int(v: Any) -> Optional[int]:
@@ -732,9 +746,12 @@ def build_txmeta_record(tx_hash: str, tx: Optional[Dict[str, Any]], rc: Optional
 
 
 def collect_txmeta(rpc_client: Any, shards_dir: Path, out_file: Path, flush_every: int = 200,
-                   stop_file: Optional[Path] = None) -> Dict[str, Any]:
-    """Fetches eth_getTransactionByHash + eth_getTransactionReceipt for multi-swap txs.
-    Resumable: hashes already present in out_file are skipped; out_file is rewritten atomically."""
+                   stop_file: Optional[Path] = None, pool_meta: Optional[Dict[str, Any]] = None,
+                   max_txs: int = 20000) -> Dict[str, Any]:
+    """Fetches eth_getTransactionByHash + eth_getTransactionReceipt for cycle-candidate txs (see find_multi_swap_txs).
+    Resumable: hashes with a successful record in out_file are skipped (records holding "error" are retried);
+    out_file is rewritten atomically, also on exceptions (try/finally).  A per-tx RPC error is recorded and the
+    run continues.  At most max_txs candidates are processed (the rest is reported as truncated)."""
     out_file = Path(out_file)
     done: Dict[str, Dict[str, Any]] = {}
     if out_file.exists():
@@ -743,8 +760,10 @@ def collect_txmeta(rpc_client: Any, shards_dir: Path, out_file: Path, flush_ever
                 if line.strip():
                     r = json.loads(line)
                     done[r["hash"]] = r
-    hashes = find_multi_swap_txs(shards_dir)
-    todo = [h for h in hashes if h not in done]
+    hashes = find_multi_swap_txs(shards_dir, pool_meta)
+    truncated = max(0, len(hashes) - max_txs)
+    hashes = hashes[:max_txs]
+    todo = [h for h in hashes if h not in done or "error" in done[h]]
 
     def flush() -> None:
         out_file.parent.mkdir(parents=True, exist_ok=True)
@@ -754,21 +773,27 @@ def collect_txmeta(rpc_client: Any, shards_dir: Path, out_file: Path, flush_ever
                 g.write(json.dumps(done[h]) + "\n")
         tmp.replace(out_file)
 
-    fetched = 0
+    fetched = errors = 0
     stopped = False
-    for h in todo:
-        if stop_file and Path(stop_file).exists():
-            stopped = True
-            break
-        tx = rpc_client.call("eth_getTransactionByHash", [h]).get("result")
-        rc = rpc_client.call("eth_getTransactionReceipt", [h]).get("result")
-        done[h] = build_txmeta_record(h, tx, rc)
-        fetched += 1
-        if fetched % flush_every == 0:
-            flush()
-    flush()
-    return {"candidates": len(hashes), "already_done": len(hashes) - len(todo), "fetched": fetched,
-            "stopped": stopped, "out": str(out_file)}
+    try:
+        for h in todo:
+            if stop_file and Path(stop_file).exists():
+                stopped = True
+                break
+            try:
+                tx = rpc_client.call("eth_getTransactionByHash", [h]).get("result")
+                rc = rpc_client.call("eth_getTransactionReceipt", [h]).get("result")
+                done[h] = build_txmeta_record(h, tx, rc)
+            except Exception as e:
+                done[h] = {"hash": h, "error": f"{type(e).__name__}: {e}"}
+                errors += 1
+            fetched += 1
+            if fetched % flush_every == 0:
+                flush()
+    finally:
+        flush()
+    return {"candidates": len(hashes), "truncated_by_max_txs": truncated, "already_done": len(hashes) - len(todo),
+            "fetched": fetched, "errors": errors, "stopped": stopped, "out": str(out_file)}
 
 
 def write_stats(out_dir: Path, stats: RpcStats, wall_s: float, summary: Dict[str, Any]) -> Dict[str, Any]:
@@ -816,6 +841,9 @@ def parse_args(argv=None):
     p_tx.add_argument("--out", type=Path, required=True, help="txmeta jsonl.gz (resumable)")
     p_tx.add_argument("--max-rps", type=float, default=30.0)
     p_tx.add_argument("--stop-file", type=Path, default=None)
+    p_tx.add_argument("--max-txs", type=int, default=20000, help="cap on candidate txs fetched")
+    p_tx.add_argument("--watchlist", type=Path, default=None, help="pool meta to pre-filter non-cycle txs")
+    p_tx.add_argument("--registry", type=Path, default=None, help="pool meta fallback")
 
     p_snap = subparsers.add_parser("snapshot", help="Run the end-state gate (alias of tools.chain_census.gate)")
     p_snap.add_argument("--rpc", type=str, default="http://172.31.19.150:8547")
@@ -843,7 +871,12 @@ def main(argv=None):
     client = HttpRpcClient(rpc_url=args.rpc, rate_limiter=RateLimiter(max_rps=args.max_rps), stats=stats)
 
     if subcmd == "txmeta":
-        res = collect_txmeta(client, args.shards_dir, args.out, stop_file=args.stop_file)
+        meta = None
+        if args.watchlist or args.registry:
+            from tools.chain_census.attribution import load_pool_meta
+            meta = load_pool_meta(args.watchlist, args.registry)
+        res = collect_txmeta(client, args.shards_dir, args.out, stop_file=args.stop_file, pool_meta=meta,
+                             max_txs=args.max_txs)
         print(json.dumps(res))
         return 3 if res["stopped"] else 0
 

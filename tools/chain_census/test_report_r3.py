@@ -741,3 +741,19 @@ def test_iter_logs_dedupes_partial_and_full_shards(tmp_path):
     write_shard(tmp_path, 2000, 2001, [{"topics": [T_SWAP], "no_key": 1}, {"topics": [T_SWAP], "no_key": 1}])  # key-less logs kept
     keys = [(l.get("blockNumber"), l.get("logIndex")) for l in iter_logs_from_shards(tmp_path)]
     assert keys == [("0x3e8", "0x0"), ("0x3e9", "0x0"), ("0x3ea", "0x3"), ("0x5dc", "0x1"), (None, None), (None, None)]
+
+
+# --- review gaps N12 / N34 ---
+def test_episode_key_keeps_direction():
+    recs = [rec(10, C, [sig(cheap=C, exp=E_, net=1.0)]), rec(11, E_, [sig(cheap=E_, exp=C, net=2.0)])]
+    eps, _ = build_episodes(recs)
+    keys = {(e["pool_cheap"], e["pool_expensive"]) for e in eps}
+    assert keys == {(C, E_), (E_, C)} and len(eps) == 2        # A->B and B->A are different episodes
+
+
+def test_no_extrapolation_statement_present_in_json_and_md(tmp_path):
+    d = tmp_path / "d.jsonl.gz"
+    write_dec(d, [rec(10, C, [pos()])])
+    rep = R.build_report(d, None, None, {})
+    assert "未外推" in rep["no_extrapolation"] and "24" in rep["no_extrapolation"]
+    assert rep["no_extrapolation"] in R.render_md(rep)

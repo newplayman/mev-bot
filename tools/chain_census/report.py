@@ -468,6 +468,8 @@ def build_report(decisions: Path, gate: Optional[Dict[str, Any]], attr: Optional
         flags.append("SHARDS_NOT_GIVEN")
         warn("WARNING: no --shards-dir: logs cannot be joined to topics; every applied log counts as touching "
              "(liquidity/fee logs may close episodes falsely)")
+    if attr and "ATTRIBUTION_LOW_COVERAGE" in ((attr.get("summary") or {}).get("flags") or []):
+        flags.append("ATTRIBUTION_LOW_COVERAGE")
     eps, cov = build_episodes(iter_decisions(decisions), warn=warn, topic_lookup=lookup)
     gaps = coverage_gaps(shard_ranges, cov["from_block"], cov["to_block"]) if shards_dir else []
     if gaps:
@@ -587,6 +589,8 @@ def render_md(r: Dict[str, Any]) -> str:
     L.append(a["conclusion"] if a.get("available") else "未提供归因输出。")
     if a.get("available"):
         L.append(f"- 块内 tx_index 分布: {a['tx_index_distribution']}")
+        L.append(f"- same_block_later_tx（开启块内 tx_index 更大的对手，未匹配）episode 数: {a['same_block_later_tx_episodes']}；"
+                 f"归因覆盖: {a['coverage']}；标记: {a['flags']}")
         for t in a["top10_incumbent_to"]:
             L.append(f"- to={t['to']} 次数={t['count']}")
     L += ["", "## 覆盖缺口",

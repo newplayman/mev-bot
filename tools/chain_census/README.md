@@ -36,16 +36,15 @@ python3 -m tools.chain_census.collect collect --rpc http://172.31.19.150:8547 --
 python3 -m tools.chain_census.gate --rpc http://172.31.19.150:8547 --final-state /home/ubuntu/census/final_state.json.gz --out /home/ubuntu/census/gate_result.json --max-rps 30
 
 # 5. 对手交易元数据（可续拉）
-python3 -m tools.chain_census.collect txmeta --rpc http://172.31.19.150:8547 --shards-dir /home/ubuntu/census/shards --out /home/ubuntu/census/txmeta.jsonl.gz --max-rps 30
+python3 -m tools.chain_census.collect txmeta --rpc http://172.31.19.150:8547 --shards-dir /home/ubuntu/census/shards --out /home/ubuntu/census/txmeta.jsonl.gz --max-rps 30 --max-txs 20000 --watchlist /home/ubuntu/census/census_watchlist.json
 ```
 
 ### 拷到 U26D / Mac 离线分析
 ```bash
 # 6. 拷贝：shards、decisions.jsonl、final_state.json.gz、gate_result.json、txmeta.jsonl.gz（scp 自行执行）
-python3 -m tools.chain_census.universe --shards-dir data/census_shards --out reports/universe.json
 python3 -m tools.chain_census.episodes --decisions data/decisions.jsonl.gz --out reports/episodes.json
-python3 -m tools.chain_census.attribution --episodes reports/episodes.json --shards-dir data/census_shards --universe reports/universe.json --decimals data/token_registry.json --txmeta data/txmeta.jsonl.gz --out reports/attribution.json
-python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --gate-result data/gate_result.json --attribution reports/attribution.json --txmeta data/txmeta.jsonl.gz --final-state data/final_state.json.gz --out-json reports/census_report.json --out-md reports/census_report.md
+python3 -m tools.chain_census.attribution --episodes reports/episodes.json --shards-dir data/census_shards --watchlist data/census_watchlist.json --registry data/pool_registry.json --decimals data/token_decimals.json --eth-usd 3000 --txmeta data/txmeta.jsonl.gz --out reports/attribution.json
+python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --shards-dir data/census_shards --gate-result data/gate_result.json --gate-pools data/gate_pools.jsonl.gz --watchlist data/census_watchlist.json --attribution reports/attribution.json --txmeta data/txmeta.jsonl.gz --final-state data/final_state.json.gz --out-json reports/census_report.json --out-md reports/census_report.md
 ```
 > `attribution --window-end-block` 可指定右删失 episode 的匹配上界（默认右删失 episode 不匹配）。
 
@@ -68,3 +67,9 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --gate-
 - report 可选输入：`--engine-metrics`（是否 `--census-eager-hooked`；打开时 hooked 池窗口与现网不一一对应，只用于排序）、`--pool-whitelist`（NOT_IN_WHITELIST 行）、`--registry`（unknown_pool 分类）。TAX_UNKNOWN 行取峰值信号 `tax_status != KNOWN`。
 - episode 的 V3/V4 腿用 `leg_tick_spans` 对照 gate 已验证的 bitmap 字：越界 → `TICKS_BEYOND_SAMPLE`，缺失/不自洽 → `TICK_SPAN_UNKNOWN`，均不计入已验证总判。
 - window_missing 归因：仅 `BOOTSTRAP_FAILED` 为真池失效，其余 `ra_window_cause` 为普查口径伪影。
+
+## r3e 增补
+- gate：V4 一律用常量 PoolManager `0x8366a39c…0951`（与引擎 `rh_replay/src/replay.rs:23` 一致），忽略 factory；`NO_ENGINE_STATE`（从未被触及的池）不进分母但计数；逐池 verdict 写入 `gate_pools.jsonl.gz`。venue 通过率仅作健康指标。
+- report：按 episode 排除——任一腿池非 VERIFIED（含 TICK_NET_MISMATCH / NO_ENGINE_STATE / 不在 gate 中）即排除并按原因计数。`--shards-dir` 用于把 decisions 按 (block, logIndex) 联结 topic0：只有 Swap/Sync 算"触及"，Mint/Burn/Fee 不关闭 episode；联结失败 → uncertain(JOIN_MISS)；shards 不覆盖 decisions 区间 → `SHARDS_COVERAGE_GAP`。
+- attribution：池元数据优先 `--watchlist`，其次 `--registry`，再 `--universe`；输出 legs_total/decoded/dropped_no_meta，覆盖 <0.9 → `ATTRIBUTION_LOW_COVERAGE`；`--window-end-block` 默认取 episodes.json 的 window_end_block；另计 `same_block_later_tx`。decimals 必须来自 `--decimals`（{token: int}），缺失则 usd=null。`--eth-usd 3000` 仅为示例，需换成窗口期实际价格。
+- txmeta：只拉环路候选（有池元数据时先过滤），`--max-txs` 上限，单笔错误记录后继续，异常也会落盘。
