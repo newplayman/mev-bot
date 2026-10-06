@@ -296,6 +296,19 @@ fn derive_test_key_bytes() -> [u8; 32] {
     hasher.finalize().into()
 }
 
+fn publish_ingested_head(event: &HotpathEvent, block_clock: &MockBlockClock) {
+    let observed = match event {
+        HotpathEvent::NodeHead0(head) => Some(head.block),
+        HotpathEvent::NodeFullLog(log) => Some(log.block),
+        _ => None,
+    };
+    if let Some(head) = observed {
+        if head > block_clock.head_block() {
+            block_clock.set_head(head);
+        }
+    }
+}
+
 #[cfg(feature = "test-mock")]
 fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<ExecutorSigner, String> {
     let key_bytes = derive_test_key_bytes();
@@ -755,12 +768,25 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     // Node Ingest
     let (tx, rx) = crossbeam_channel::bounded::<HotpathEvent>(65536);
+    let (node_tx, node_rx) = crossbeam_channel::bounded::<HotpathEvent>(65536);
+    let head_publisher_clock = block_clock.clone();
+    let head_publisher_tx = tx.clone();
+    let head_publisher = std::thread::Builder::new()
+        .name("node_head_publish".to_string())
+        .spawn(move || {
+            while let Ok(event) = node_rx.recv() {
+                publish_ingested_head(&event, &head_publisher_clock);
+                if head_publisher_tx.send(event).is_err() {
+                    break;
+                }
+            }
+        })?;
     let counters = LiveCounters::default();
     let node_config = NodeIngestConfig {
         node_ws: args.node_ws.clone(),
         addresses: addresses_vec,
         node_core: None,
-        tx: tx.clone(),
+        tx: node_tx,
         stop_flag: stop_flag.clone(),
         counters: counters.clone(),
         health: None,
@@ -940,6 +966,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     // Stop node ingest thread and worker pool
     stop_flag.store(true, Ordering::SeqCst);
     let _ = node_handle.join();
+    let _ = head_publisher.join();
     if let Some(h) = feed_handle {
         let _ = h.join();
     }
@@ -1004,4 +1031,18 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     metrics_file.write_all(b"\n")?;
 
     Ok(summary)
+}
+
+#[cfg(test)]
+mod ingested_head_tests {
+    use super::*;
+
+    #[test]
+    fn node_ingest_updates_atomic_head_before_forwarding_event() {
+        let clock = MockBlockClock::new(100);
+        publish_ingested_head(&HotpathEvent::node_head0(105), &clock);
+        assert_eq!(clock.head_block(), 105);
+        publish_ingested_head(&HotpathEvent::node_head0(103), &clock);
+        assert_eq!(clock.head_block(), 105, "head publication must be monotonic");
+    }
 }
