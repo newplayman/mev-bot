@@ -162,17 +162,73 @@ fn applied_jobs_and_decision_line_round_trip_in_engine_build() {
         assert_eq!(decoded, *job);
     }
 
-    let event_json =
-        r#"{"kind":"parse_error","src":"ws","recv_ns":1791288288264690000,"snippet":"bad frame"}"#;
-    let event: rh_hotpath::event::HotpathEvent =
-        serde_json::from_str(event_json).expect("tagged hotpath event with arbitrary precision");
-    assert_eq!(
-        serde_json::from_str::<rh_hotpath::event::HotpathEvent>(
-            &serde_json::to_string(&event).unwrap()
-        )
-        .unwrap(),
-        event
-    );
+    use rh_hotpath::event::{
+        FeedMsgEvent, FeedTxEvent, HotpathEvent, NodeFullLogEvent, NodeHead0Event, NodeLogEvent,
+        ParseErrorEvent, ReconnectEvent,
+    };
+    let events = vec![
+        HotpathEvent::NodeLog(NodeLogEvent {
+            recv_ns: 1_791_288_288_264_690_000,
+            parsed_ns: 1_791_288_288_264_690_123,
+            block: 81_616_244,
+            tx_hash: [0x11; 32],
+            tx_index: 4,
+            log_index: 7,
+            address: [0x22; 20],
+            topic0: [0x33; 32],
+            removed: false,
+            data_len: 64,
+        }),
+        HotpathEvent::NodeFullLog(NodeFullLogEvent {
+            recv_ns: 101,
+            parsed_ns: 102,
+            block: 81_616_245,
+            tx_hash: [0x44; 32],
+            tx_index: 5,
+            log_index: 8,
+            address: [0x55; 20],
+            topic0: [0x66; 32],
+            removed: false,
+            data_len: 2,
+            topics: vec![[0x66; 32]],
+            data: vec![0xaa, 0xbb],
+            block_hash: Some([0x77; 32]),
+        }),
+        HotpathEvent::FeedMsg(FeedMsgEvent {
+            recv_ns: 201,
+            parsed_ns: 202,
+            seq: 91,
+            n_msgs_in_frame: 2,
+            frame_compressed_bytes: Some(128),
+        }),
+        HotpathEvent::FeedTx(FeedTxEvent {
+            seq: 92,
+            recv_ns: 301,
+            decoded_ns: 302,
+            tx_hash: [0x88; 32],
+            tx_type: 2,
+            to: Some([0x99; 20]),
+            selector: Some([0xaa; 4]),
+            idx_in_block: 3,
+            nonce: Some(17),
+        }),
+        HotpathEvent::NodeHead0(NodeHead0Event { block: 81_616_246 }),
+        HotpathEvent::Reconnect(ReconnectEvent {
+            src: "ws".to_string(),
+            reason: "closed".to_string(),
+        }),
+        HotpathEvent::ParseError(ParseErrorEvent {
+            src: "ws".to_string(),
+            recv_ns: 1_791_288_288_264_690_000,
+            snippet: "bad frame".to_string(),
+        }),
+    ];
+    for event in events {
+        let encoded = serde_json::to_string(&event).unwrap();
+        let decoded: HotpathEvent =
+            serde_json::from_str(&encoded).expect("tagged hotpath event with arbitrary precision");
+        assert_eq!(decoded, event);
+    }
 
     // Exercise the private DecisionLine deserializer through the exact public replay entry point
     // compiled in this rh_engine integration-test build.
