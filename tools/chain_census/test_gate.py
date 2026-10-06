@@ -259,3 +259,22 @@ def test_multicall_not_deployed_refuses(tmp_path):
     pools = {addr(1): v2pool(5, 6)}
     with pytest.raises(gate.GateRefused):
         gate.run_gate(write_fs(tmp_path, 950, pools), Chain(1000, {}, mc_code="0x"), None)
+
+
+def test_partial_block_touched_pools_unverified_but_in_denominator(tmp_path):
+    L = 950
+    a, b, c = addr(1), addr(2), addr(3)
+    pools = {a: v2pool(5, 6), b: dict(v2pool(5, 6), touched_in_partial_block=True), c: v2pool(5, 6)}
+    st = {}
+    for x in (a, b, c):                    # chain state equals engine state for ALL, incl. b: still must not verify b
+        st.update(v2state(x, 5, 6))
+    fs = write_fs(tmp_path, L, pools, last_block_complete=False, partial_block_touched_pools=[c.upper()])
+    ch = Chain(1000, {L: st})
+    res = gate.run_gate(fs, ch, None)
+    v2 = res["venues"]["v2"]
+    assert (v2["verified"], v2["total"]) == (1, 3)                    # only a verified; b and c in denominator
+    assert res["fail_reasons"] == {"PARTIAL_BLOCK_TOUCHED": 2}
+    assert res["partial_block_touched_count"] == 2
+    assert sorted(s["pool"] for s in res["failure_samples"]) == [b, c]
+    assert "LAST_BLOCK_INCOMPLETE" in res["flags"]
+    assert ch.batch_sizes == [1]                                       # partial pools are not even read

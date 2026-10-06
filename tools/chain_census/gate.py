@@ -286,7 +286,10 @@ def run_gate(final_state_path: Optional[Path], client: Any, out_path: Optional[P
         finish(res)
         raise GateRefused(res["reason"])
 
-    chain = read_chain_state(pools, reader, block_hex)
+    partial = {x.lower() for x in (fs.get("partial_block_touched_pools") or [])}
+    partial |= {k for k, v in pools.items() if v.get("touched_in_partial_block")}
+    # Partial-block-touched pools stay in the denominator but are never compared / never verified.
+    chain = read_chain_state({k: v for k, v in pools.items() if k not in partial}, reader, block_hex)
 
     venues: Dict[str, Dict[str, Any]] = {}
     fail_reasons: Counter = Counter()
@@ -295,8 +298,12 @@ def run_gate(final_state_path: Optional[Path], client: Any, out_path: Optional[P
     acc: Dict[Tuple[str, str], List[int]] = defaultdict(lambda: [0, 0])  # (venue,factory)->[verified,total]
     for pk, p in pools.items():
         venue = p.get("venue") if p.get("venue") in ("v2", "v3", "v4") else "unknown"
-        verdict, diff = compare_pool(venue, p, chain.get(pk, {"status": "ERROR", "error": "NOT_READ"})) \
-            if venue != "unknown" else ("ERROR", {"error": "UNKNOWN_VENUE"})
+        if pk in partial:
+            verdict, diff = "PARTIAL_BLOCK_TOUCHED", {"reason": "engine state inconsistent with chain at L by construction"}
+        elif venue != "unknown":
+            verdict, diff = compare_pool(venue, p, chain.get(pk, {"status": "ERROR", "error": "NOT_READ"}))
+        else:
+            verdict, diff = "ERROR", {"error": "UNKNOWN_VENUE"}
         fac = (p.get("factory") or "none").lower()
         a = acc[(venue, fac)]
         a[1] += 1
@@ -336,7 +343,7 @@ def run_gate(final_state_path: Optional[Path], client: Any, out_path: Optional[P
     res = {
         "status": "ENGINE_STOPPED_ON_ERROR" if "ENGINE_STOPPED_ON_ERROR" in flags else "OK",
         "flags": flags, "L": L, "head": head, "stop_reason": fs.get("stop_reason"),
-        "pools_total": len(pools), "venues": venues,
+        "pools_total": len(pools), "partial_block_touched_count": len(partial & set(pools)), "venues": venues,
         "fail_reasons": dict(fail_reasons), "failure_samples": samples,
         "reserve_from_snapshot_by_verdict": {k: dict(v) for k, v in snap_by_verdict.items() if v},
         "read_blocks": sorted(set(reader.blocks)), "rpc_calls": reader.calls,
