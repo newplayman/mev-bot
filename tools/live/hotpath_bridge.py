@@ -731,6 +731,14 @@ class HotpathBridge:
                     sr = self.ledger.settle_expired_unknown(order_id)
                     self.log_journal(order_id, "settled", result="expired_unknown", gas_wei=0, gross_usd=0.0, pnl_usd=0.0)
                     self.log_event("OPEN_ORDER_SETTLED_EXPIRED_UNKNOWN", order_id=order_id)
+                else:
+                    # fix6b: in-flight order with tx_hash and no receipt joins the A1 pending set.
+                    # Fail-closed: reopen the startup gate (no lease) until startup_reconcile_step
+                    # settles it from a receipt, or books worst-case after the timeout + final poll.
+                    if self.startup_reconciled:
+                        self.startup_reconciled = False
+                        self.startup_reconcile_start_time = None
+                        self.log_event("STARTUP_RECONCILE_REOPENED_OPEN_ORDER", order_id=order_id, tx_hash=tx_hash)
         self.log_event("RECONCILE_OPEN_ORDERS_COMPLETE")
 
     # -- Lease Management (Steps 1, 4, 5, 7) --
@@ -910,6 +918,8 @@ class HotpathBridge:
             self.halt("UNACKED_OUTCOMES_EXT_UNDECLARED")
             return
 
+        # fix6b: every hello brings a fresh unacked set; reopen the gate before (re)processing.
+        self.unacked_processed = False
         if "unacked_outcomes" not in ext:
             self.unacked_processed = True
 

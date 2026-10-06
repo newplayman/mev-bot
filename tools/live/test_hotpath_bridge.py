@@ -3770,3 +3770,226 @@ def test_startup_reconcile_timeout_final_poll_rpc_exception_halts(tmp_path: Path
     assert "STARTUP_ORDER_RECEIPT_ERROR" in (bridge.halt_reason or "")
     assert bridge.startup_reconciled is False
     assert bridge.ledger.get(oid)["state"] != "settled"
+
+
+# ------------------------------ fix6b ------------------------------
+
+_FIX6B_CAP_WEI = 2_000_000_000_000_000
+_FIX6B_EXEC = "0x" + "ee" * 20
+
+
+def _fix6b_open_order_bridge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rpc: Optional[FakeRpcClient] = None):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    clock = MockClock(1000.0)
+    bridge, peer, _, rpc = setup_bridge_and_peer(
+        tmp_path, rpc=rpc or FakeRpcClient(nonce=10), clock=clock, executor_address=_FIX6B_EXEC
+    )
+    bridge.cfg.max_spend_wei = _FIX6B_CAP_WEI
+    bridge.cfg.max_gas_wei_per_order = _FIX6B_CAP_WEI
+    return bridge, peer, clock, rpc
+
+
+def _fix6b_grants(peer: FakeRustPeer) -> List[Dict[str, Any]]:
+    return [m for m in peer.read_msgs() if m.get("type") == "grant_lease"]
+
+
+def test_open_order_with_tx_hash_and_no_receipt_blocks_lease_then_settles_from_receipt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """MAJOR-3 probe P1: Rust open order with tx_hash and no receipt must not release a lease."""
+    bridge, peer, clock, rpc = _fix6b_open_order_bridge(tmp_path, monkeypatch)
+    tx = "0x" + "c1" * 32
+    peer.send_hello(
+        executor=_FIX6B_EXEC, open_orders=[{"order_id": "o1", "tx_hash": tx, "nonce": 10}]
+    )
+    bridge.poll_once()
+    bridge.poll_once()
+
+    assert bridge.startup_reconciled is False
+    assert bridge.active_lease is None
+    assert _fix6b_grants(peer) == []
+    assert "o1" in bridge.gov.state.pending_orders
+    assert bridge.gov.state.pending_orders["o1"]["gas_wei_estimate"] == _FIX6B_CAP_WEI
+    assert not any(k.startswith("lease:") for k in bridge.gov.state.pending_orders)
+    assert bridge.ledger.get("o1")["state"] != "settled"
+    assert bridge.halted is False
+
+    # receipt arrives: settled from receipt, then (and only then) lease is granted
+    rpc.set_receipt(tx, status=1, gas_used=30000, effective_gas_price=10**9)
+    bridge.poll_once()
+    assert bridge.ledger.get("o1")["state"] == "settled"
+    assert "o1" not in bridge.gov.state.pending_orders
+    assert bridge.gov.state.daily_gas_wei_used == 30000 * 10**9
+    assert bridge.startup_reconciled is True
+    assert bridge.active_lease is not None
+
+
+def test_open_order_with_tx_hash_timeout_final_poll_then_worst_and_alert(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    bridge, peer, clock, rpc = _fix6b_open_order_bridge(tmp_path, monkeypatch)
+    tx = "0x" + "c2" * 32
+    peer.send_hello(
+        executor=_FIX6B_EXEC, open_orders=[{"order_id": "o2", "tx_hash": tx, "nonce": 10}]
+    )
+    bridge.poll_once()
+    bridge.poll_once()
+    assert bridge.active_lease is None
+
+    # timeout tick: final poll finds the receipt -> settled from receipt, not worst
+    clock.advance(500.0)
+    rpc.set_receipt(tx, status=1, gas_used=30000, effective_gas_price=10**9)
+    bridge.poll_once()
+    assert bridge.ledger.get("o2")["settlement"]["result"] == "success"
+    assert bridge.gov.state.daily_gas_wei_used == 30000 * 10**9
+    events = load_jsonl(bridge.events_path)
+    assert not any(e.get("alert") == "STARTUP_RECONCILE_TIMEOUT_EXPIRED_UNKNOWN" for e in events)
+
+
+def test_open_order_with_tx_hash_timeout_without_receipt_books_worst_and_reopens_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    bridge, peer, clock, rpc = _fix6b_open_order_bridge(tmp_path, monkeypatch)
+    tx = "0x" + "c3" * 32
+    peer.send_hello(
+        executor=_FIX6B_EXEC, open_orders=[{"order_id": "o3", "tx_hash": tx, "nonce": 10}]
+    )
+    bridge.poll_once()
+    bridge.poll_once()
+    assert bridge.active_lease is None
+
+    clock.advance(500.0)
+    bridge.poll_once()
+    assert bridge.ledger.get("o3")["settlement"]["result"] == "expired_unknown"
+    assert bridge.gov.state.daily_gas_wei_used == _FIX6B_CAP_WEI
+    assert "o3" not in bridge.gov.state.pending_orders
+    events = load_jsonl(bridge.events_path)
+    assert any(
+        e.get("alert") == "STARTUP_RECONCILE_TIMEOUT_EXPIRED_UNKNOWN" and e.get("order_id") == "o3" for e in events
+    )
+    # gate reopened only after worst-case booking; whether a lease then issues is up to Governor limits
+    assert bridge.startup_reconciled is True
+
+
+def test_open_order_with_tx_hash_and_no_rpc_halts_without_lease(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    bridge, peer, clock, rpc = _fix6b_open_order_bridge(tmp_path, monkeypatch)
+    bridge.rpc = None
+    tx = "0x" + "c4" * 32
+    peer.send_hello(
+        executor=_FIX6B_EXEC, open_orders=[{"order_id": "o4", "tx_hash": tx, "nonce": 10}]
+    )
+    bridge.poll_once()
+    bridge.poll_once()
+
+    assert bridge.halted is True
+    assert "STARTUP_NO_RPC_WITH_UNSETTLED" in (bridge.halt_reason or "")
+    assert bridge.active_lease is None
+    assert _fix6b_grants(peer) == []
+    assert "o4" in bridge.gov.state.pending_orders
+
+
+def _fix6b_settled_order_bridge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / name
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    ledger_init = ReceiptLedger(state_dir / "ledger", gov, executor_address=_FIX6B_EXEC, clock=lambda: 1000.0)
+    oid = "ord_" + name
+    tx = "0x" + "d5" * 32
+    ledger_init.register_order(oid, gas_wei_estimate=100_000_000_000, worst_loss_usd=0.2)
+    ledger_init.bind_tx(oid, tx, 1)
+    rpc = FakeRpcClient()
+    rpc.set_receipt(tx, status=1, gas_used=21000, effective_gas_price=10**9)
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path, gov=gov, rpc=rpc, executor_address=_FIX6B_EXEC, state_dir=state_dir
+    )
+    bridge.startup_reconcile()
+    assert bridge.ledger.get(oid)["state"] == "settled"
+    return bridge, peer, gov, oid, tx
+
+
+def _fix6b_hello_unacked(peer: FakeRustPeer, items: List[Dict[str, Any]]) -> None:
+    peer.send(
+        "hello",
+        instance_id="rh-fix6b",
+        version="0.3",
+        mode="live",
+        address="0x1111111111111111111111111111111111111111",
+        executor=_FIX6B_EXEC,
+        state_flock_held=True,
+        armed=True,
+        local_nonce=5,
+        open_orders=[],
+        ext=["unacked_outcomes"],
+        unacked_outcomes=items,
+    )
+
+
+def test_unacked_outcome_gas_conflict_with_matching_result_halts_without_ack(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Kills Q12: result equal but gas_spent_wei differs from the on-chain ledger -> conflict, no ack."""
+    bridge, peer, gov, oid, tx = _fix6b_settled_order_bridge(tmp_path, monkeypatch, "gasconf")
+    used_before = gov.state.daily_gas_wei_used
+    assert used_before == 21000 * 10**9
+    _fix6b_hello_unacked(
+        peer, [{"order_id": oid, "tx_hash": tx, "result": "success", "gas_spent_wei": 21000 * 10**9 + 1}]
+    )
+    bridge.poll_once()
+
+    assert bridge.halted is True
+    assert "UNACKED_OUTCOME_CONFLICT" in (bridge.halt_reason or "")
+    assert bridge.active_lease is None
+    assert not any(m.get("type") == "outcome_ack" for m in peer.read_msgs())
+    assert gov.state.daily_gas_wei_used == used_before
+    ev = [e for e in load_jsonl(bridge.events_path) if e.get("alert") == "UNACKED_OUTCOME_CONFLICT"]
+    assert len(ev) == 1
+    assert ev[0]["rust_gas"] == 21000 * 10**9 + 1
+    assert ev[0]["ledger_gas"] == 21000 * 10**9
+
+
+def test_second_hello_with_new_unacked_outcome_is_processed_before_lease(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """fix6b-2: each hello's unacked set is processed afresh; ghost order on 2nd hello halts, no ack/lease."""
+    bridge, peer, gov, oid, tx = _fix6b_settled_order_bridge(tmp_path, monkeypatch, "rehello")
+    _fix6b_hello_unacked(peer, [])
+    bridge.poll_once()
+    assert bridge.unacked_processed is True
+    assert bridge.active_lease is not None
+    peer.read_msgs()
+    bridge.active_lease = None  # lease revoked/expired; Rust re-sends hello
+
+    ghost = {"order_id": "ghost_1", "tx_hash": "0x" + "ab" * 32, "result": "success", "gas_spent_wei": 1}
+    good = {"order_id": oid, "tx_hash": tx, "result": "success", "gas_spent_wei": 21000 * 10**9}
+    _fix6b_hello_unacked(peer, [good, ghost])
+    bridge.poll_once()
+
+    assert bridge.halted is True
+    assert "UNACKED_OUTCOME_UNKNOWN_ORDER" in (bridge.halt_reason or "")
+    assert bridge.unacked_processed is False
+    assert bridge.active_lease is None
+    assert _fix6b_grants(peer) == []
+    assert gov.state.daily_gas_wei_used == 21000 * 10**9
+
+
+def test_second_hello_with_consistent_unacked_outcome_acks_once_then_leases(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    bridge, peer, gov, oid, tx = _fix6b_settled_order_bridge(tmp_path, monkeypatch, "rehello2")
+    _fix6b_hello_unacked(peer, [])
+    bridge.poll_once()
+    peer.read_msgs()
+    bridge.active_lease = None
+
+    good = {"order_id": oid, "tx_hash": tx, "result": "success", "gas_spent_wei": 21000 * 10**9}
+    _fix6b_hello_unacked(peer, [good])
+    bridge.poll_once()
+
+    msgs = peer.read_msgs()
+    assert len([m for m in msgs if m.get("type") == "outcome_ack"]) == 1
+    assert bridge.halted is False
+    assert bridge.unacked_processed is True
+    assert bridge.active_lease is not None
+    assert gov.state.daily_gas_wei_used == 21000 * 10**9
