@@ -252,7 +252,8 @@ def extract_incumbent_arbitrages(
                 m = (pool_meta_map or {}).get(pk) or {}
                 has_meta = bool(m.get("token0") and m.get("token1"))
                 src = (m.get("meta_source") or "unknown") if has_meta else "missing"
-                stats["meta_from_" + src] = stats.get("meta_from_" + src, 0) + 1
+                mk = "meta_missing" if src == "missing" else "meta_from_" + src
+                stats[mk] = stats.get(mk, 0) + 1
                 if leg:
                     stats["decoded"] = stats.get("decoded", 0) + 1
                 else:
