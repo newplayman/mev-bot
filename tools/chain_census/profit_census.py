@@ -25,6 +25,21 @@ def load_rows(path):
     op=gzip.open if str(path).endswith(".gz") else open
     with op(path,"rt",encoding="utf8") as f: return [json.loads(x) for x in f if x.strip()]
 
+def _signed_topic_int(value: str, bits: int) -> int:
+    raw=int(str(value),16) if str(value).startswith("0x") else int(str(value),16)
+    raw &= (1<<bits)-1
+    return raw-(1<<bits) if raw&(1<<(bits-1)) else raw
+
+def _liquidity_position(log: dict, t0: str, topics: list[str]) -> tuple | None:
+    if t0 in (MINT,BURN) and len(topics)>3:
+        return (_signed_topic_int(topics[2],24),_signed_topic_int(topics[3],24),None)
+    if t0==MODIFY and len(topics)>2:
+        data=str(log.get("data") or "0x").removeprefix("0x")
+        if len(data)<256: return None
+        lower=_signed_topic_int(data[:64],24); upper=_signed_topic_int(data[64:128],24)
+        return (lower,upper,"0x"+data[192:256].lower())
+    return None
+
 def cw_confirmed_amount(entry):
     if not isinstance(entry,dict): return None
     value=entry.get("gross_profit_usd")
@@ -109,12 +124,19 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
              eth_usd: float|None=None, attribution_path: Path|None=None, topic_path: Path|None=None,
              big_swap_usd: float=10000, new_pool_blocks: int=100, aggregate_routes: set[str]|None=None,
              registry_path: Path|None=None,
-             seed: int=5091) -> dict:
+             seed: int=5091, extra_logs_path: Path|None=None) -> dict:
     txmeta={x.get("hash","").lower():x for x in load_rows(txmeta_path)}
     logs_by_tx=defaultdict(list)
     for l in iter_logs_from_shards(shards_dir):
         h=(l.get("transactionHash") or "").lower()
         if h: logs_by_tx[h].append(l)
+    if extra_logs_path:
+        op=gzip.open if str(extra_logs_path).endswith(".gz") else open
+        with op(extra_logs_path,"rt",encoding="utf8") as f:
+            for line in f:
+                if line.strip():
+                    l=json.loads(line); h=str(l.get("transactionHash") or "").lower()
+                    if h: logs_by_tx[h].append(l)
     # Receipts supply Transfer/WETH logs absent from the pre-filtered census shards.
     for h,m in txmeta.items():
         if isinstance(m.get("logs"),list): logs_by_tx[h].extend(m["logs"])
@@ -147,7 +169,7 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
     cw=read_json(attribution_path) if attribution_path else {}
     cw_map={str(x.get("tx_hash",x.get("hash")) or "").lower():x for x in cw.get("transactions",cw.get("incumbents",[]))} if isinstance(cw,dict) else {}
     # Build chronological pool swaps and liquidity / protocol trigger indexes.
-    swaps_by_pool=defaultdict(list); pool_birth={}; oracle_by_block=defaultdict(list); liquidity_by_pool=defaultdict(list); rows=[]
+    swaps_by_pool=defaultdict(list); pool_birth={}; oracle_by_block=defaultdict(list); liquidity_by_pool=defaultdict(list); rows=[]; data_missing_hashes=set()
     for h,ls in logs_by_tx.items():
         m=txmeta.get(h,{})
         try:
@@ -168,16 +190,16 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
                 if t0==ORACLE: oracle_by_block[block].append((idx,h))
                 if t0==MINT and len(ts)>3:
                     pool=str(l.get("address") or "").lower(); owner="0x"+str(ts[1])[-40:].lower()
-                    liquidity_by_pool[pool].append((block,tx_index,idx,"add",owner,h,"V3_OWNER"))
+                    liquidity_by_pool[pool].append((block,tx_index,idx,"add",owner,h,"V3_OWNER",_liquidity_position(l,t0,ts)))
                 elif t0==BURN and len(ts)>1:
                     pool=str(l.get("address") or "").lower(); owner="0x"+str(ts[1])[-40:].lower()
-                    liquidity_by_pool[pool].append((block,tx_index,idx,"remove",owner,h,"V3_OWNER"))
+                    liquidity_by_pool[pool].append((block,tx_index,idx,"remove",owner,h,"V3_OWNER",_liquidity_position(l,t0,ts)))
                 elif t0==MODIFY and len(ts)>2:
                     pool=str(ts[1]).lower(); data=str(l.get("data") or "0x0").removeprefix("0x")
                     raw=int(data[128:192],16)&((1<<256)-1) if len(data)>=192 else 0
                     delta=raw-(1<<256) if raw&(1<<255) else raw
                     owner="0x"+str(ts[2])[-40:].lower()
-                    if delta: liquidity_by_pool[pool].append((block,tx_index,idx,"add" if delta>0 else "remove",owner,h,"V4_SENDER"))
+                    if delta: liquidity_by_pool[pool].append((block,tx_index,idx,"add" if delta>0 else "remove",owner,h,"V4_SENDER",_liquidity_position(l,t0,ts)))
         except Exception:
             malformed_logs.add(h)
     for seq in swaps_by_pool.values(): seq.sort(key=lambda x:(x[0],x[4],x[1]))
@@ -269,13 +291,17 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
                             if not own_leg or not vleg: continue
                             for before in same[:j]:
                                 for after in same[j+1:]:
-                                    if before[2]==h and (txmeta.get(after[2],{}).get("from") or "").lower()==txfrom:
+                                    if before[2]==h:
                                         a=own_leg; z=attr.parse_swap_leg(after[3],pool_meta_map=poolmeta)
-                                        if z and a["token_in"]==vleg["token_in"] and a["token_out"]==vleg["token_out"] and a["token_in"]==z["token_out"] and a["token_out"]==z["token_in"]:
+                                        reciprocal=z and a["token_in"]==vleg["token_in"] and a["token_out"]==vleg["token_out"] and a["token_in"]==z["token_out"] and a["token_out"]==z["token_in"]
+                                        if reciprocal and after[2] not in txmeta: data_missing_hashes.add(h)
+                                        elif reciprocal and (txmeta.get(after[2],{}).get("from") or "").lower()==txfrom:
                                             cat="SANDWICH"; triggered={"pool":p,"victim_tx":victim[2],"counterpart_tx":after[2],"front_tx":h,"direction":own_dir}; break
-                                    if after[2]==h and (txmeta.get(before[2],{}).get("from") or "").lower()==txfrom:
+                                    if after[2]==h:
                                         a=attr.parse_swap_leg(before[3],pool_meta_map=poolmeta); z=own_leg
-                                        if a and a["token_in"]==vleg["token_in"] and a["token_out"]==vleg["token_out"] and a["token_in"]==z["token_out"] and a["token_out"]==z["token_in"]:
+                                        reciprocal=a and a["token_in"]==vleg["token_in"] and a["token_out"]==vleg["token_out"] and a["token_in"]==z["token_out"] and a["token_out"]==z["token_in"]
+                                        if reciprocal and before[2] not in txmeta: data_missing_hashes.add(h)
+                                        elif reciprocal and (txmeta.get(before[2],{}).get("from") or "").lower()==txfrom:
                                             cat="SANDWICH"; triggered={"pool":p,"victim_tx":victim[2],"counterpart_tx":before[2],"back_tx":h,"direction":own_dir}; break
                                 if triggered: break
                             if triggered: break
@@ -289,16 +315,12 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
                             swap_key=(swap_item[0],swap_item[4],swap_item[1])
                             if swap_item[0]!=block or swap_item[2]==h or not (add[:3]<swap_key): continue
                             for remove in pool_events:
-                                if remove[3]=="remove" and remove[4]==add[4] and remove[5]==h and swap_key<remove[:3]:
+                                if (add[7] is not None and remove[3]=="remove" and remove[4]==add[4] and remove[7]==add[7]
+                                        and remove[5]==h and swap_item[2]!=add[5] and swap_item[2]!=remove[5] and swap_key<remove[:3]):
                                     cat="JIT"; triggered={"pool":p,"liquidity_actor":add[4],"actor_kind":add[6],"add_tx":add[5],"swap_tx":swap_item[2],"remove_tx":remove[5],"block":block,
                                         "liquidity_log_indexes":[add[2],remove[2]],"swap_log_index":swap_item[1]}; break
                             if triggered: break
                         if triggered: break
-                    if triggered is None and pool_events and own:
-                        # Retain same-receipt form, including a liquidity sequence surrounding this tx swap.
-                        sidx=(block,attr.parse_int_value(m.get("transactionIndex")),own[1])
-                        if any(a[3]=="add" and a[:3]<sidx and any(r[3]=="remove" and r[4]==a[4] and r[:3]>sidx for r in pool_events) for a in pool_events):
-                            cat="JIT"; triggered={"pool":p,"liquidity_events":pool_events}
                     if triggered: break
                     if own:
                         prior=next((x for x in reversed(same) if x[1]<own[1] and x[2]!=h),None)
@@ -318,8 +340,8 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
                 if cat is None and any((str((l.get("topics") or [""])[0]).lower() in attr.SWAP_TOPICS and
                                         not poolmeta.get(str((l.get("topics") or [None,None])[1]).lower() if str((l.get("topics") or [""])[0]).lower()==attr.TOPIC_V4_SWAP.lower() and len(l.get("topics") or [])>1 else str(l.get("address") or "").lower())) for l in ls):
                     cat="DATA_UNAVAILABLE"; evidence["reason"]="missing registry pool metadata"
-                if cat is None: cat="UNKNOWN"
-                evidence["decision_rule"]={"CYCLIC":"Attribution decoder finds a closed, continuous profitable swap cycle.","LIQUIDATION":"Receipt contains a repository-verified liquidation event topic.","UNVERIFIED_LIQUIDATION":"Receipt contains a liquidation-like topic without repository ABI confirmation.","AGG_SETTLE":"tx.to is in the supplied route-address set.","SANDWICH":"Same beneficiary has opposite-direction same-pool swaps on both sides of a same-block intervening swap.","JIT":"Same receipt adds and removes same-pool liquidity around the swap; owner equality required.","BACKRUN":f"Profitable swap follows a same-block same-pool swap with known input value at least ${big_swap_usd}.","NEW_POOL":f"Pool initialization/creation is within {new_pool_blocks} blocks.","ORACLE_BACKRUN":"An AnswerUpdated event precedes the transaction swap in the same block.","UNKNOWN":"No higher-priority rule matched."}.get(cat,"Unpriced net receipt flow.")
+                if cat is None: cat="DATA_MISSING" if h in data_missing_hashes else "UNKNOWN"
+                evidence["decision_rule"]={"CYCLIC":"Attribution decoder finds a closed, continuous profitable swap cycle.","LIQUIDATION":"Receipt contains a repository-verified liquidation event topic.","UNVERIFIED_LIQUIDATION":"Receipt contains a liquidation-like topic without repository ABI confirmation.","AGG_SETTLE":"tx.to is in the supplied route-address set.","SANDWICH":"Same beneficiary has opposite-direction same-pool swaps on both sides of a same-block intervening swap; missing counterpart txmeta is DATA_MISSING.","JIT":"Same owner and exact tick range (plus V4 salt) adds then removes liquidity around a distinct third-party swap in the same block.","BACKRUN":f"Profitable swap follows a same-block same-pool swap with known input value at least ${big_swap_usd}.","NEW_POOL":f"Pool initialization/creation is within {new_pool_blocks} blocks.","ORACLE_BACKRUN":"An AnswerUpdated event precedes the transaction swap in the same block.","DATA_MISSING":"Required sandwich counterpart transaction metadata is missing.","UNKNOWN":"No higher-priority rule matched."}.get(cat,"Unpriced net receipt flow.")
             trigger=evidence.get("trigger")
             if trigger:
                 trigger_block=trigger.get("trigger_block",trigger.get("pool_created_block",block))
@@ -399,7 +421,7 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
         if a is not None and b is not None: diffs.append(b-a)
     reconcile={"cw_count":len(cw_map),"local_cyclic_count":len(classified_cyclic),"intersection_count":len(common),"cw_only":sorted(set(cw_map)-set(classified_cyclic)),"local_only":sorted(set(classified_cyclic)-set(cw_map)),"amount_difference_usd":round(sum(diffs),8) if diffs else None,"amount_comparable_count":len(diffs)}
     qb1=qb1_position_statistics(cw,txmeta,observed_max_index) if cw else None
-    return {"window":{"from_block":start,"to_block":end,"window_seconds":window_seconds,"timestamp_source":"shard blockTimestamp, then txmeta blockTimestamp/timestamp"},"summary":summaries,"qb1_position_statistics":qb1,"classification_errors":{"count":sum(r["category"]=="CLASSIFICATION_ERROR" for r in rows)},"not_profitable":{"count":sum(r["category"]=="NOT_PROFITABLE" for r in rows)},"unpriced":{"count":sum(r["category"]=="UNPRICED" for r in rows),"rows":[r for r in rows if r["category"]=="UNPRICED"]},"unverified_liquidation_count":sum(r["category"]=="UNVERIFIED_LIQUIDATION" for r in rows),"unknown_sample":{"top_amount":amount_top,"random_seed":seed,"random_tx_hashes":random_extra},"transactions":rows,"cw_reconciliation":reconcile,"limitations":["Pure native ETH internal transfers without logs are not observable.","Strategy inference fields are heuristic where protocol-specific decoding is unavailable.","QB+1 relative positions use the max observed transaction index as a block transaction-count lower bound; index 0 is Nitro's system transaction and excluded."]}
+    return {"window":{"from_block":start,"to_block":end,"window_seconds":window_seconds,"timestamp_source":"shard blockTimestamp, then txmeta blockTimestamp/timestamp"},"summary":summaries,"qb1_position_statistics":qb1,"classification_errors":{"count":sum(r["category"]=="CLASSIFICATION_ERROR" for r in rows)},"data_missing":{"count":sum(r["category"]=="DATA_MISSING" for r in rows)},"not_profitable":{"count":sum(r["category"]=="NOT_PROFITABLE" for r in rows)},"unpriced":{"count":sum(r["category"]=="UNPRICED" for r in rows),"rows":[r for r in rows if r["category"]=="UNPRICED"]},"unverified_liquidation_count":sum(r["category"]=="UNVERIFIED_LIQUIDATION" for r in rows),"unknown_sample":{"top_amount":amount_top,"random_seed":seed,"random_tx_hashes":random_extra},"transactions":rows,"cw_reconciliation":reconcile,"limitations":["Pure native ETH internal transfers without logs are not observable.","Strategy inference fields are heuristic where protocol-specific decoding is unavailable.","QB+1 relative positions use the max observed transaction index as a block transaction-count lower bound; index 0 is Nitro's system transaction and excluded."]}
 
 def render_md(data):
     out=["# Profit census","",f"Window: {data['window']}","","| 分类 | 笔数 | 已实现净额 USD | USD/h 下界 | 去前5簇 USD |", "|---|---:|---:|---:|---:|"]
@@ -431,7 +453,7 @@ def trace_sample(rpc: Any, tx_hashes: list[str], limit: int=10) -> dict:
 def parse_args(argv=None):
     p=argparse.ArgumentParser(); sub=p.add_subparsers(dest="command",required=True); c=sub.add_parser("classify")
     for n in ("shards-dir","txmeta","out"): c.add_argument("--"+n,required=True,type=Path)
-    c.add_argument("--decimals",type=Path); c.add_argument("--prices",type=Path); c.add_argument("--eth-usd",type=float); c.add_argument("--attribution",type=Path); c.add_argument("--topic-census",type=Path); c.add_argument("--registry",type=Path); c.add_argument("--routes",type=Path,help="JSON array or {routes:[addresses]}"); c.add_argument("--big-swap-usd",type=float,default=10000); c.add_argument("--new-pool-blocks",type=int,default=100); c.add_argument("--seed",type=int,default=5091)
+    c.add_argument("--decimals",type=Path); c.add_argument("--prices",type=Path); c.add_argument("--eth-usd",type=float); c.add_argument("--attribution",type=Path); c.add_argument("--topic-census",type=Path); c.add_argument("--extra-logs",type=Path,help="JSONL or JSONL.GZ from topic_census event_fetch"); c.add_argument("--registry",type=Path); c.add_argument("--routes",type=Path,help="JSON array or {routes:[addresses]}"); c.add_argument("--big-swap-usd",type=float,default=10000); c.add_argument("--new-pool-blocks",type=int,default=100); c.add_argument("--seed",type=int,default=5091)
     t=sub.add_parser("trace-sample"); t.add_argument("--rpc",required=True); t.add_argument("--tx-list",type=Path,required=True); t.add_argument("--out",type=Path,required=True); t.add_argument("--limit",type=int,default=10); t.add_argument("--max-rps",type=float,default=2); t.add_argument("--health-url")
     return p.parse_args(argv)
 
@@ -444,5 +466,5 @@ def main(argv=None):
     routes=set()
     if a.routes:
         rd=read_json(a.routes); routes={str(x).lower() for x in (rd.get("routes",[]) if isinstance(rd,dict) else rd)}
-    d=classify(a.shards_dir,a.txmeta,a.decimals,a.prices,a.eth_usd,a.attribution,a.topic_census,a.big_swap_usd,a.new_pool_blocks,aggregate_routes=routes,registry_path=a.registry,seed=a.seed); a.out.write_text(json.dumps(d,indent=2)+"\n"); a.out.with_suffix(".md").write_text(render_md(d)); return 0
+    d=classify(a.shards_dir,a.txmeta,a.decimals,a.prices,a.eth_usd,a.attribution,a.topic_census,a.big_swap_usd,a.new_pool_blocks,aggregate_routes=routes,registry_path=a.registry,seed=a.seed,extra_logs_path=a.extra_logs); a.out.write_text(json.dumps(d,indent=2)+"\n"); a.out.with_suffix(".md").write_text(render_md(d)); return 0
 if __name__=="__main__": sys.exit(main())

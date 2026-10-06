@@ -131,12 +131,12 @@ def _classify_one(tmp_path, logs, *, owner="0x"+"1"*40, extra_meta=None):
     return classify(shards,meta,decimals,prices,registry_path=registry)["transactions"][0]
 
 
-def test_v3_jit_uses_mint_and_burn_owner_topic1(tmp_path):
+def test_v3_same_transaction_liquidity_is_not_jit(tmp_path):
     pool="0x"+"5"*40; wallet="0x"+"1"*40; other="0x"+"6"*40
     same=_classify_one(tmp_path,[_v3_mint(pool,"0x"+"b"*64,wallet,wallet,1),
                                   _v3_swap("0x"+"b"*64,pool,2),
                                   _v3_burn(pool,"0x"+"b"*64,wallet,3)],extra_meta={pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}})
-    assert same["category"]=="JIT"  # 3 token transferred to wallet: $3 net before gas
+    assert same["category"]!="JIT"  # JIT requires three distinct transactions with a third-party swap.
     diff=_classify_one(tmp_path,[_v3_mint(pool,"0x"+"b"*64,wallet,other,1),
                                   _v3_swap("0x"+"b"*64,pool,2),
                                   _v3_burn(pool,"0x"+"b"*64,wallet,3)],extra_meta={pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}})
@@ -204,6 +204,11 @@ def test_new_pool_pair_created_positive_and_expired_near_miss(tmp_path):
     row=_run_rows_full(tmp_path,[_profitable_meta(tx,wallet,[swap],block=10),
                                  {"hash":"0x"+"2"*64,"from":"0x"+"3"*40,"blockNumber":7,"logs":[create]}],
                        {pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}},new_pool_blocks=2)[0]
+    assert row["category"]!="NEW_POOL"
+    future=_pair_created(pool,1,"0x"+"3"*64,block=12)
+    row=_run_rows_full(tmp_path,[_profitable_meta(tx,wallet,[swap],block=10),
+                                 {"hash":"0x"+"3"*64,"from":"0x"+"8"*40,"blockNumber":12,"logs":[future]}],
+                       {pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}})[0]
     assert row["category"]!="NEW_POOL"
 
 
@@ -298,7 +303,7 @@ def test_v4_jit_signed_modify_liquidity_positive_and_near_miss(tmp_path):
     pool="0x"+"5"*64; manager="0x"+"6"*40; wallet="0x"+"1"*40; other="0x"+"7"*40; tx="0x"+"d"*64
     logs=[_v4_modify(pool,manager,wallet,100,1,tx),_v4_swap_for(pool,wallet,tx,2),_v4_modify(pool,manager,wallet,-100,3,tx)]
     row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,logs)],{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"8"*40}})[0]
-    assert row["category"]=="JIT" and row["net_usd"]==3.0  # 3 received tokens at $1, less zero gas
+    assert row["category"]!="JIT"  # Same-receipt add/swap/remove is not the required third-party sequence.
     logs=[_v4_modify(pool,manager,wallet,-100,1,tx),_v4_swap_for(pool,wallet,tx,2),_v4_modify(pool,manager,wallet,100,3,tx)]
     row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,logs)],{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"8"*40}})[0]
     assert row["category"]!="JIT"  # negative delta removes; positive delta adds
@@ -314,6 +319,20 @@ def test_v4_modify_liquidity_owner_is_indexed_sender_topic2(tmp_path):
            _profitable_meta(remove_tx,other,[logs[2]],ti=2)]
     row=_run_rows(tmp_path,metas,{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"8"*40}})[-1]
     assert row["category"]!="JIT"  # topic[2] sender differs; topic[1] poolId equality is not owner equality.
+
+def test_v4_jit_requires_same_ticks_and_salt_across_transactions(tmp_path):
+    pool="0x"+"5"*64; manager="0x"+"6"*40; owner="0x"+"1"*40; trader="0x"+"8"*40
+    add_tx="0x"+"a"*64; swap_tx="0x"+"b"*64; remove_tx="0x"+"c"*64
+    add=_v4_modify(pool,manager,owner,100,1,add_tx); swap=_v4_swap_for(pool,trader,swap_tx,2)
+    remove=_v4_modify(pool,manager,owner,-100,3,remove_tx)
+    metas=[{"hash":add_tx,"from":owner,"blockNumber":10,"transactionIndex":0,"logs":[add]},
+           {"hash":swap_tx,"from":trader,"blockNumber":10,"transactionIndex":1,"logs":[swap]},
+           _profitable_meta(remove_tx,owner,[remove],ti=2)]
+    row=_run_rows(tmp_path,metas,{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"8"*40}})[-1]
+    assert row["category"]=="JIT"
+    remove["data"]="0x"+"".join(_word(x) for x in (-60,60,-100,99))
+    row=_run_rows(tmp_path,metas,{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"8"*40}})[-1]
+    assert row["category"]!="JIT"
 
 
 def test_v3_jit_spans_mint_swap_burn_transactions_same_block(tmp_path):
@@ -331,6 +350,18 @@ def test_v3_jit_spans_mint_swap_burn_transactions_same_block(tmp_path):
     assert row["evidence"]["trigger"]["swap_tx"]==swap_tx
     assert row["evidence"]["trigger"]["actor_kind"]=="V3_OWNER"
     assert row["evidence"]["trigger"]["swap_log_index"]==2
+
+def test_jit_requires_matching_tick_range_across_transactions(tmp_path):
+    pool="0x"+"5"*40; owner="0x"+"1"*40; other="0x"+"8"*40
+    mint_tx="0x"+"a"*64; swap_tx="0x"+"b"*64; burn_tx="0x"+"c"*64
+    mint=_v3_mint(pool,mint_tx,owner,owner,1)
+    swap=_swap_for(swap_tx,pool,2)
+    burn=_v3_burn(pool,burn_tx,owner,3); burn["topics"][2]=_word(-600); burn["topics"][3]=_word(600)
+    metas=[{"hash":mint_tx,"from":owner,"blockNumber":10,"transactionIndex":0,"logs":[mint]},
+           {"hash":swap_tx,"from":other,"blockNumber":10,"transactionIndex":1,"logs":[swap]},
+           _profitable_meta(burn_tx,owner,[burn],ti=2)]
+    row=_run_rows(tmp_path,metas,{pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}})[-1]
+    assert row["category"]!="JIT"
 
 
 def test_backrun_large_prior_swap_positive_and_near_miss(tmp_path):
@@ -368,6 +399,50 @@ def test_liquidation_signature_positive_and_wrong_signature_near_miss(tmp_path):
     event["topics"]=["0x"+"0"*64]
     row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,[event])],{})[0]
     assert row["category"]!="LIQUIDATION"
+
+def test_extra_event_fetch_logs_reach_liquidation_classifier(tmp_path):
+    tx="0x"+"1"*64; wallet="0x"+"2"*40
+    from tools.chain_census.profit_census import LIQUIDATION
+    event={"address":"0x"+"3"*40,"topics":[next(iter(LIQUIDATION))],"data":"0x","transactionHash":tx,"blockNumber":"0x1","logIndex":"0x1"}
+    shards=tmp_path/"extra_shards"; shards.mkdir()
+    meta=tmp_path/"extra_meta.jsonl"; meta.write_text(json.dumps(_profitable_meta(tx,wallet,[]))+"\n")
+    extra=tmp_path/"events.jsonl.gz"
+    with gzip.open(extra,"wt") as f: f.write(json.dumps(event)+"\n")
+    token="0x"+"2"*40; dec=tmp_path/"extra_dec.json"; dec.write_text(json.dumps({token:6}))
+    prices=tmp_path/"extra_prices.json"; prices.write_text(json.dumps({token:1}))
+    out=classify(shards,meta,dec,prices,extra_logs_path=extra)
+    assert out["transactions"][0]["category"]=="LIQUIDATION"
+
+def test_topic_event_fetch_writes_and_resumes_completed_chunks(tmp_path):
+    from tools.chain_census.topic_census import event_fetch, topic
+    calls=[]
+    class Rpc:
+        def call(self,method,params):
+            if len(calls)==1:
+                with gzip.open(out,"rt") as f: assert json.loads(f.readline())["transactionHash"]=="0xfirst"
+            n=len(calls); calls.append(params[0]); return {"result":[{"transactionHash":"0xfirst" if n==0 else "0xsecond"}]}
+    out=tmp_path/"events.jsonl.gz"
+    first=event_fetch(Rpc(),10,15,out,["Chainlink AnswerUpdated"],3)
+    assert first["completed_chunks"]==2 and len(calls)==2
+    event_fetch(Rpc(),10,15,out,["Chainlink AnswerUpdated"],3)
+    assert len(calls)==2
+    assert calls[0]["topics"]==[[topic("AnswerUpdated(int256,uint256,uint256)")]]
+
+def test_sandwich_missing_counterparty_txmeta_is_counted(tmp_path):
+    pool="0x"+"5"*40; wallet="0x"+"1"*40; victim="0x"+"8"*40
+    front="0x"+"a"*64; mid="0x"+"b"*64; back="0x"+"c"*64
+    logs=[_swap_for(front,pool,1),_swap_for(mid,pool,2),_swap_for(back,pool,3,reverse=True)]
+    for log,txi in zip(logs,(0,1,2)): log["transactionIndex"]=hex(txi)
+    shards=tmp_path/"missing_counterpart_shards"; shards.mkdir()
+    (shards/"logs_10_10.jsonl").write_text("".join(json.dumps(x)+"\n" for x in logs))
+    metas=[_profitable_meta(front,wallet,[_transfer("0x"+"2"*40,wallet,3_000_000,90)],ti=0)]
+    meta=tmp_path/"missing_counterpart.jsonl"; meta.write_text("".join(json.dumps(x)+"\n" for x in metas))
+    token="0x"+"2"*40; dp=tmp_path/"missing_dec.json"; dp.write_text(json.dumps({token:6}))
+    px=tmp_path/"missing_px.json"; px.write_text(json.dumps({token:1}))
+    rp=tmp_path/"missing_registry.json"; rp.write_text(json.dumps({"pools":{pool:{"token0":token,"token1":"0x"+"7"*40}}}))
+    result=classify(shards,meta,dp,px,registry_path=rp)
+    assert result["data_missing"]["count"]>=1
+    assert any(x["category"]=="DATA_MISSING" for x in result["transactions"])
 
 
 def test_cyclic_attribution_positive_and_broken_cycle_near_miss(tmp_path):
@@ -409,7 +484,7 @@ def test_cw_cyclic_reconciliation_keeps_both_set_differences(tmp_path):
     logs=[v2(p0,1),_swap_for(tx,p1,2,block=10)]
     logs[1]["data"]="0x"+"".join(_word(n) for n in (-1_500_000,500,1<<96,1000,0,3000))
     meta=_profitable_meta(tx,wallet,logs)
-    cw={"transactions":[{"tx_hash":"0x"+"c"*64,"gross_profit_usd":9.0}]}
+    cw={"transactions":[{"tx_hash":"0x"+"c"*64,"gross_profit_usd":9.0},{"tx_hash":tx,"gross_profit_usd":9.0}]}
     row=_run_rows_full(tmp_path,[meta],{p0:{"token0":x,"token1":y},p1:{"token0":x,"token1":y}},attribution=cw)
     # One local closed-cycle tx absent from cw; one cw tx absent locally. Neither set delta may disappear.
     assert row[0]["category"]=="CYCLIC"
@@ -418,7 +493,8 @@ def test_cw_cyclic_reconciliation_keeps_both_set_differences(tmp_path):
                  attribution_path=tmp_path/"full_strategy_attribution.json",
                  registry_path=tmp_path/"full_strategy_registry.json")
     assert out["cw_reconciliation"]["cw_only"]==["0x"+"c"*64]
-    assert out["cw_reconciliation"]["local_only"]==[tx]
+    assert out["cw_reconciliation"]["local_only"]==[]
+    assert out["cw_reconciliation"]["amount_difference_usd"]==-6.0
 
 
 def test_real_shard_hex_index_without_txmeta_is_data_unavailable(tmp_path):
@@ -549,6 +625,28 @@ def test_readonly_rpc_health_gate_and_shared_limiter(monkeypatch):
     assert calls==[("rpc://health","eth_blockNumber"),("rpc://health","eth_getBlockByNumber"),
                    ("rpc://data","eth_getLogs")]
     assert clients[0].rate_limiter is clients[1].rate_limiter
+
+def test_topic_census_health_lag_threshold_is_two_seconds(monkeypatch):
+    from tools.chain_census import collect, topic_census
+    calls=[]; health_blocks=0; clock=[0.0]; wall=[1000.0]
+    class FakeClient:
+        def __init__(self,url,rate_limiter): self.rate_limiter=rate_limiter
+        def call(self,method,params):
+            nonlocal health_blocks
+            calls.append(method)
+            if method=="eth_blockNumber": return {"result":"0x10"}
+            if method=="eth_getBlockByNumber":
+                health_blocks+=1
+                return {"result":{"timestamp":"0x3e5" if health_blocks==1 else "0x3e8"}}
+            return {"result":[]}
+    monkeypatch.setattr(collect,"HttpRpcClient",FakeClient)
+    monkeypatch.setattr(topic_census.time,"monotonic",lambda:clock[0])
+    monkeypatch.setattr(topic_census.time,"sleep",lambda seconds:(clock.__setitem__(0,clock[0]+seconds),wall.__setitem__(0,wall[0]+seconds)))
+    rpc=topic_census.ReadOnlyRpc("rpc://node",5,"rpc://health")
+    rpc.pacer.clock=lambda:clock[0]; rpc.pacer.wall=lambda:wall[0]
+    rpc.pacer.health_interval_s=.5; rpc.pacer.consecutive=1
+    rpc.call("eth_getLogs",[{}])
+    assert calls.count("eth_blockNumber")==2
 
 
 def test_no_swap_oracle_record_and_bad_record_continue(tmp_path):

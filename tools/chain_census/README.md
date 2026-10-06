@@ -34,9 +34,16 @@ values above the cap are rejected.
 python3 -m tools.chain_census.collect txmeta --rpc http://127.0.0.1:8547 --shards-dir /data/census_p3asN/logs --out /data/census_work/txmeta_p5.jsonl.gz --min-swaps 1 --include-liquidity --max-rps 20 --pause-file /data/census_work/PAUSE_P5 --stop-file /data/census_work/STOP_P5 --health-url http://127.0.0.1:8547
 ```
 
-`topic_census` deterministically samples block numbers (10% by default), calls
-unfiltered `eth_getLogs`, and binary-splits limited ranges. Each request waits
-for a healthy head timestamp and uses the shared host token bucket.
+`topic_census census` deterministically samples block numbers (10% by default),
+calls unfiltered `eth_getLogs`, and binary-splits limited ranges. Completed
+chunks are appended to JSONL gzip and recorded in a `.progress.json` file, so
+the same command can resume. `event_fetch` fetches only the selected event
+topics, defaults to Morpho/Aave/Compound liquidation and Chainlink
+`AnswerUpdated`, and uses the same health gate plus shared token bucket. Both
+commands support `--pause-file` and `--stop-file`; their rate ceiling defaults
+to 5 RPC attempts/second and cannot exceed 5. Pass the resulting JSONL.GZ to
+`profit_census classify --extra-logs` to make liquidation and oracle events
+available to classification.
 `profit_census classify` consumes local shards and txmeta only and writes JSON
 and Markdown. Prices and decimals must be supplied for non-native tokens;
 missing prices are preserved under UNPRICED. `trace-sample` is read-only, uses
@@ -44,8 +51,9 @@ callTracer and reports DEBUG_UNAVAILABLE without retrying. Its requests share
 the same total RPC ceiling and health gate.
 
 ```bash
-python3 -m tools.chain_census.topic_census --rpc http://127.0.0.1:8547 --from-block 1 --to-block 100000 --out /data/census_work/topic_census.json
-python3 -m tools.chain_census.profit_census classify --shards-dir /data/census_p3asN/logs --txmeta /data/census_work/txmeta_p5.jsonl.gz --decimals /data/census_work/decimals.json --prices /data/census_work/prices.json --eth-usd 3000 --out /data/census_work/profit_census.json
+python3 -m tools.chain_census.topic_census census --rpc http://127.0.0.1:8547 --from-block 1 --to-block 100000 --chunk 50 --max-rps 5 --out /data/census_work/topic_census.json --pause-file /data/census_work/PAUSE_P5 --stop-file /data/census_work/STOP_P5
+python3 -m tools.chain_census.topic_census event_fetch --rpc http://127.0.0.1:8547 --from-block 1 --to-block 100000 --chunk 1000 --max-rps 5 --events 'Morpho Blue Liquidate' 'Aave LiquidationCall' 'Compound LiquidateBorrow' 'Chainlink AnswerUpdated' --out /data/census_work/event_logs.jsonl.gz --pause-file /data/census_work/PAUSE_P5 --stop-file /data/census_work/STOP_P5
+python3 -m tools.chain_census.profit_census classify --shards-dir /data/census_p3asN/logs --txmeta /data/census_work/txmeta_p5.jsonl.gz --extra-logs /data/census_work/event_logs.jsonl.gz --decimals /data/census_work/decimals.json --prices /data/census_work/prices.json --eth-usd 3000 --out /data/census_work/profit_census.json
 ```
 
 Current strategy rules are evidence-bearing heuristics; protocol-specific
