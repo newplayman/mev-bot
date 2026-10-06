@@ -66,10 +66,10 @@ fn send_json(stream: &mut UnixStream, val: &Value) {
 fn connect_uds_retry(sock_path: &Path, timeout: Duration) -> UnixStream {
     let deadline = Instant::now() + timeout;
     loop {
-        if sock_path.exists() {
-            if let Ok(stream) = UnixStream::connect(sock_path) {
-                return stream;
-            }
+        if sock_path.exists()
+            && let Ok(stream) = UnixStream::connect(sock_path)
+        {
+            return stream;
         }
         if Instant::now() >= deadline {
             panic!("failed to connect to UDS at {:?} within {:?}", sock_path, timeout);
@@ -117,12 +117,11 @@ fn prepare_test_order(dir: &Path, head_block: u64, nonce: u64) -> (PathBuf, Stri
 fn read_recovery_sequencer_bytes(state_dir: &Path) -> usize {
     let bytes_file = state_dir.join("mock_seq_bytes.txt");
     for _ in 0..20 {
-        if bytes_file.exists() {
-            if let Ok(content) = std::fs::read_to_string(&bytes_file) {
-                if let Ok(bytes) = content.trim().parse::<usize>() {
-                    return bytes;
-                }
-            }
+        if bytes_file.exists()
+            && let Ok(content) = std::fs::read_to_string(&bytes_file)
+            && let Ok(bytes) = content.trim().parse::<usize>()
+        {
+            return bytes;
         }
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -696,11 +695,11 @@ fn test_scenario_f_python_nonce_expected_mismatch_halts() {
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
         let line = read_line(&mut reader, Duration::from_secs(3));
-        if let Ok(msg) = serde_json::from_str::<Value>(&line) {
-            if msg["type"] == "halted" {
-                halted_msg = Some(msg);
-                break;
-            }
+        if let Ok(msg) = serde_json::from_str::<Value>(&line)
+            && msg["type"] == "halted"
+        {
+            halted_msg = Some(msg);
+            break;
         }
     }
     let halted = halted_msg.expect("must receive halted notification on nonce mismatch");

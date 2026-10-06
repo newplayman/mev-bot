@@ -207,10 +207,10 @@ fn handle_connection(mut stream: TcpStream, state: ServerState) {
                 }
                 if let Some(colon_pos) = trimmed.find(':') {
                     let name = trimmed[..colon_pos].trim();
-                    if name.eq_ignore_ascii_case("content-length") {
-                        if let Ok(len) = trimmed[colon_pos + 1..].trim().parse::<usize>() {
-                            content_length = len;
-                        }
+                    if name.eq_ignore_ascii_case("content-length")
+                        && let Ok(len) = trimmed[colon_pos + 1..].trim().parse::<usize>()
+                    {
+                        content_length = len;
                     }
                 }
             }

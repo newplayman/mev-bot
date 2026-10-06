@@ -75,10 +75,10 @@ fn send_json(stream: &mut UnixStream, val: &Value) {
 fn connect_uds_retry(sock_path: &Path, timeout: Duration) -> UnixStream {
     let deadline = Instant::now() + timeout;
     loop {
-        if sock_path.exists() {
-            if let Ok(stream) = UnixStream::connect(sock_path) {
-                return stream;
-            }
+        if sock_path.exists()
+            && let Ok(stream) = UnixStream::connect(sock_path)
+        {
+            return stream;
         }
         if Instant::now() >= deadline {
             panic!("failed to connect to UDS at {:?} within {:?}", sock_path, timeout);
