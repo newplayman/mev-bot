@@ -366,4 +366,42 @@ mod tests {
         let miss = rpc.call_raw("eth_call", &params);
         assert!(miss.is_err());
     }
+
+    fn tape_from_lines(lines: &[&str]) -> TapeRpc {
+        TapeRpc::from_reader(std::io::Cursor::new(lines.join("\n"))).unwrap()
+    }
+
+    #[test]
+    fn tape_is_fifo_per_key_and_order_insensitive_across_keys() {
+        let mut t = tape_from_lines(&[
+            r#"{"method":"eth_call","params":[{"data":"0xaa","to":"0x1"},"0x10"],"result":"0x01"}"#,
+            r#"{"method":"eth_call","params":[{"data":"0xbb","to":"0x1"},"0x10"],"result":"0x02"}"#,
+            r#"{"method":"eth_call","params":[{"data":"0xaa","to":"0x1"},"0x10"],"result":"0x03"}"#,
+        ]);
+        let pa = [serde_json::json!({"to":"0x1","data":"0xaa"}), serde_json::json!("0x10")];
+        let pb = [serde_json::json!({"to":"0x1","data":"0xbb"}), serde_json::json!("0x10")];
+        // key B first although it was recorded second: order across keys does not matter
+        assert_eq!(t.call_raw("eth_call", &pb).unwrap().0.as_deref(), Some("0x02"));
+        // same key is served in recorded order
+        assert_eq!(t.call_raw("eth_call", &pa).unwrap().0.as_deref(), Some("0x01"));
+        assert_eq!(t.call_raw("eth_call", &pa).unwrap().0.as_deref(), Some("0x03"));
+        assert_eq!(t.miss_count, 0);
+    }
+
+    #[test]
+    fn tape_miss_is_counted_and_returned_as_rpc_error() {
+        let mut t = tape_from_lines(&[
+            r#"{"method":"eth_gasPrice","params":[],"result":"0x5"}"#,
+        ]);
+        assert_eq!(t.call_raw("eth_gasPrice", &[]).unwrap().0.as_deref(), Some("0x5"));
+        // second identical call: tape exhausted => miss, surfaced as RPC error (not a hard Err)
+        let (res, err) = t.call_raw("eth_gasPrice", &[]).unwrap();
+        assert!(res.is_none());
+        assert!(err.unwrap().starts_with("TAPE_MISS"));
+        // unknown key
+        let (res, err) = t.call_raw("eth_call", &[serde_json::json!("x")]).unwrap();
+        assert!(res.is_none() && err.is_some());
+        assert_eq!(t.miss_count, 2);
+        assert_eq!(t.remaining_count(), 0);
+    }
 }
