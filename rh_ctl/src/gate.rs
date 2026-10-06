@@ -240,6 +240,10 @@ pub struct Gate {
     in_flight: AtomicBool,
     outcome_ack_pending: AtomicBool,
     last_sent_order_id: Mutex<Option<String>>,
+    /// Monotonic ns of the last successful commit_sent (0 = none yet). Used by the pre-send nonce check
+    /// to tell "chain is behind our local nonce" (halt) from "the poller snapshot predates our own last
+    /// send and cannot reflect it yet" (transient refusal).
+    last_commit_monotonic_ns: AtomicU64,
     local_nonce: AtomicU64,
     reconciled_open_orders: Mutex<Option<Vec<OrderSent>>>,
 
@@ -282,6 +286,7 @@ impl Gate {
             in_flight: AtomicBool::new(false),
             outcome_ack_pending: AtomicBool::new(false),
             last_sent_order_id: Mutex::new(None),
+            last_commit_monotonic_ns: AtomicU64::new(0),
             local_nonce: AtomicU64::new(initial_nonce),
             reconciled_open_orders: Mutex::new(None),
             seq_counter: AtomicU64::new(1),
@@ -671,6 +676,14 @@ impl Gate {
             }
             if order.nonce > snap.pending_count {
                 self.in_flight.store(false, Ordering::Release);
+                // R2 refinement: a snapshot whose observation began at/before our own last send cannot yet
+                // show that send in the pending count, so "local ahead of chain" is not evidence of an
+                // anomaly. Refuse (fail-closed) WITHOUT halting; the next poll resolves it. Only a
+                // snapshot observed AFTER our last send that is still behind our local nonce halts.
+                let last_send = self.last_commit_monotonic_ns.load(Ordering::Acquire);
+                if last_send != 0 && snap.monotonic_ns <= last_send {
+                    return Err(self.record_refusal(order, RefusalReason::NoncePollerStale));
+                }
                 self.halt("NONCE_AHEAD_OF_CHAIN");
                 return Err(self.record_refusal(order, RefusalReason::NonceAheadOfChain));
             }
@@ -789,6 +802,8 @@ impl Gate {
             }
         };
         order_sent.journal_seq = journal_seq;
+        self.last_commit_monotonic_ns
+            .store(self.clock.monotonic_now_ns().max(1), Ordering::Release);
 
         // 3. Set outcome ack pending gate and advance nonce
         self.outcome_ack_pending.store(true, Ordering::Release);

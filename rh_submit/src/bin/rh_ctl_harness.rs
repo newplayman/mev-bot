@@ -1369,6 +1369,19 @@ fn main() {
                 if let Some(ref rpc) = mock_rpc {
                     rpc.update_head_block(cur_head);
                     rpc.update_nonce(expected_nonce);
+                    // The mock chain "includes" the previous order instantly; wait (bounded) until the
+                    // background nonce poller has observed it, as the real node would be observed
+                    // before the next order is released by the bridge. Without this the pre-send nonce
+                    // check would (correctly) refuse the order as stale.
+                    if let Some(ref p) = _nonce_poller {
+                        let snap = p.snapshot();
+                        let t_wait = Instant::now();
+                        while snap.read().pending_count != expected_nonce
+                            && t_wait.elapsed() < Duration::from_secs(1)
+                        {
+                            std::thread::sleep(Duration::from_millis(5));
+                        }
+                    }
                 }
             } else if order_input.l2_head_block > cur_head {
                 block_clock.set_head_block(order_input.l2_head_block);
@@ -1448,6 +1461,17 @@ fn main() {
                 }
                 OutcomeResult::NotIncluded | OutcomeResult::ExpiredUnknown => None,
             };
+
+            #[cfg(feature = "test-mock")]
+            if let Some(ref rpc) = mock_rpc
+                && matches!(
+                    cli.synthetic_outcome,
+                    OutcomeResult::Success | OutcomeResult::Revert | OutcomeResult::SkippedOnchain
+                )
+            {
+                // A receipt exists => the mock chain included the tx and consumed the nonce.
+                rpc.update_nonce(order_input.nonce + 1);
+            }
 
             #[cfg(feature = "test-mock")]
             if let Some(ref rpc) = mock_rpc {

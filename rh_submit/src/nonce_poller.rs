@@ -37,10 +37,13 @@ impl NoncePoller {
                 let _guard = LivenessGuard(snap_clone.clone());
 
                 while !stop_clone.load(Ordering::Acquire) {
+                    // Stamp the observation with the time the request was ISSUED: the node may have
+                    // evaluated the call at any point up to the response, so only "issued after our
+                    // last send" proves the answer can reflect that send (conservative for staleness too).
+                    let issued_ns = clock.monotonic_now_ns();
                     match rpc.get_transaction_count(&address, BlockTag::Pending) {
                         Ok(count) => {
-                            let now_ns = clock.monotonic_now_ns();
-                            snap_clone.update(count, 0, now_ns);
+                            snap_clone.update(count, 0, issued_ns);
                         }
                         Err(e) => {
                             tracing::warn!("nonce poller read failed: {}", e);
