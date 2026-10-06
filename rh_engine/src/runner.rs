@@ -26,7 +26,7 @@ use crate::worker_pool::RpcWorkerPool;
 
 use clap::Args;
 use hdrhistogram::Histogram;
-use rh_ctl::clock::{MockBlockClock, SystemClock};
+use rh_ctl::clock::{BlockClock, SystemClock};
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
 use rh_ctl::gate::{Gate, GateConfig};
@@ -66,7 +66,7 @@ use std::fs::File;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender as StdSender};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -296,16 +296,27 @@ fn derive_test_key_bytes() -> [u8; 32] {
     hasher.finalize().into()
 }
 
-fn publish_ingested_head(event: &HotpathEvent, block_clock: &MockBlockClock) {
-    let observed = match event {
-        HotpathEvent::NodeHead0(head) => Some(head.block),
-        HotpathEvent::NodeFullLog(log) => Some(log.block),
-        _ => None,
-    };
-    if let Some(head) = observed {
-        if head > block_clock.head_block() {
-            block_clock.set_head(head);
+struct EngineBlockClock {
+    local_head: AtomicU64,
+}
+
+impl EngineBlockClock {
+    fn new(initial_head: u64) -> Self {
+        Self {
+            local_head: AtomicU64::new(initial_head),
         }
+    }
+
+    fn set_head(&self, head: u64) {
+        self.local_head.fetch_max(head, Ordering::SeqCst);
+    }
+}
+
+impl BlockClock for EngineBlockClock {
+    fn head_block(&self) -> u64 {
+        self.local_head
+            .load(Ordering::SeqCst)
+            .max(rh_hotpath::node::latest_node_head())
     }
 }
 
@@ -530,7 +541,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let head_str = head_res.ok_or_else(|| anyhow::anyhow!("eth_blockNumber returned empty"))?;
     let clean_head = head_str.strip_prefix("0x").unwrap_or(&head_str);
     let initial_head = u64::from_str_radix(clean_head, 16)?;
-    let block_clock = Arc::new(MockBlockClock::new(initial_head));
+    // The node ingest thread refreshes this atomic over its websocket; every BlockClock read sees that latest sample.
+    rh_hotpath::node::reset_latest_node_head(initial_head);
+    let block_clock = Arc::new(EngineBlockClock::new(initial_head));
 
     // 9. Gate setup
     let (gate_mode_str, submit_mode, armed, cli_confirmed) = match mode {
@@ -768,25 +781,12 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     // Node Ingest
     let (tx, rx) = crossbeam_channel::bounded::<HotpathEvent>(65536);
-    let (node_tx, node_rx) = crossbeam_channel::bounded::<HotpathEvent>(65536);
-    let head_publisher_clock = block_clock.clone();
-    let head_publisher_tx = tx.clone();
-    let head_publisher = std::thread::Builder::new()
-        .name("node_head_publish".to_string())
-        .spawn(move || {
-            while let Ok(event) = node_rx.recv() {
-                publish_ingested_head(&event, &head_publisher_clock);
-                if head_publisher_tx.send(event).is_err() {
-                    break;
-                }
-            }
-        })?;
     let counters = LiveCounters::default();
     let node_config = NodeIngestConfig {
         node_ws: args.node_ws.clone(),
         addresses: addresses_vec,
         node_core: None,
-        tx: node_tx,
+        tx: tx.clone(),
         stop_flag: stop_flag.clone(),
         counters: counters.clone(),
         health: None,
@@ -966,7 +966,6 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     // Stop node ingest thread and worker pool
     stop_flag.store(true, Ordering::SeqCst);
     let _ = node_handle.join();
-    let _ = head_publisher.join();
     if let Some(h) = feed_handle {
         let _ = h.join();
     }
@@ -1038,11 +1037,15 @@ mod ingested_head_tests {
     use super::*;
 
     #[test]
-    fn node_ingest_updates_atomic_head_before_forwarding_event() {
-        let clock = MockBlockClock::new(100);
-        publish_ingested_head(&HotpathEvent::node_head0(105), &clock);
-        assert_eq!(clock.head_block(), 105);
-        publish_ingested_head(&HotpathEvent::node_head0(103), &clock);
-        assert_eq!(clock.head_block(), 105, "head publication must be monotonic");
+    fn pre_send_clock_reads_head_advanced_by_node_ingest_after_order_build() {
+        rh_hotpath::node::reset_latest_node_head(100);
+        let clock = EngineBlockClock::new(100);
+        assert_eq!(clock.head_block(), 100, "head when the order is built");
+
+        rh_hotpath::node::report_latest_node_head(126);
+        assert_eq!(clock.head_block(), 126, "N5 must read the later ingested head");
+
+        rh_hotpath::node::report_latest_node_head(124);
+        assert_eq!(clock.head_block(), 126, "observed head must be monotonic");
     }
 }
