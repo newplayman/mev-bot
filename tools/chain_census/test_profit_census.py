@@ -8,6 +8,7 @@ from tools.chain_census.collect import build_txmeta_record
 from tools.chain_census.topic_census import ReadOnlyRpc, census, sampled_blocks
 from tools.chain_census.profit_census import trace_sample
 from tools.chain_census.profit_census import classify
+from tools.chain_census import attribution as attr
 
 
 def test_txmeta_keeps_value_receipt_logs_and_l1_fields():
@@ -89,3 +90,59 @@ def test_classifier_preserves_unpriced_positive_receipt(tmp_path):
     out=classify(shards,txmeta)
     assert out["unpriced"]["count"]==1
     assert out["unpriced"]["rows"][0]["tx_hash"]==h
+
+
+def _word(n):
+    return (n % (1 << 256)).to_bytes(32, "big").hex()
+
+
+def _topic_addr(addr):
+    return "0x" + addr.removeprefix("0x").rjust(64, "0")
+
+
+def _v3_swap(tx, pool, li, block=10):
+    return {"address":pool,"topics":[attr.TOPIC_V3_SWAP,_topic_addr("0x"+"3"*40),_topic_addr("0x"+"3"*40)],
+            "data":"0x"+"".join(_word(x) for x in (1,-1,1<<96,1000,0,3000)),
+            "transactionHash":tx,"blockNumber":hex(block),"logIndex":hex(li)}
+
+
+def _v3_mint(pool, tx, sender, owner, li):
+    sig=__import__("tools.chain_census.profit_census",fromlist=["MINT"]).MINT
+    return {"address":pool,"topics":[sig,_topic_addr(sender),_topic_addr(owner)],
+            "data":"0x"+"".join(_word(x) for x in (-60,60,1,100,200)),"transactionHash":tx,"blockNumber":"0xa","logIndex":hex(li)}
+
+
+def _v3_burn(pool, tx, owner, li):
+    sig=__import__("tools.chain_census.profit_census",fromlist=["BURN"]).BURN
+    return {"address":pool,"topics":[sig,_topic_addr(owner)],
+            "data":"0x"+"".join(_word(x) for x in (-60,60,1,100,200)),"transactionHash":tx,"blockNumber":"0xa","logIndex":hex(li)}
+
+
+def _classify_one(tmp_path, logs, *, owner="0x"+"1"*40, extra_meta=None):
+    shards=tmp_path/"abi_shards"; shards.mkdir(exist_ok=True)
+    wallet=owner; token="0x"+"2"*40; tx="0x"+"b"*64
+    rows=[{"hash":tx,"from":wallet,"to":"0x"+"4"*40,"blockNumber":10,"transactionIndex":0,
+           "gasUsed":0,"value":0,"logs":[_transfer(token,wallet,3_000_000,99),*logs]}]
+    meta=tmp_path/"abi_txmeta.jsonl"; meta.write_text("".join(json.dumps(x)+"\n" for x in rows))
+    decimals=tmp_path/"abi_decimals.json"; decimals.write_text(json.dumps({token:6}))
+    prices=tmp_path/"abi_prices.json"; prices.write_text(json.dumps({token:1}))
+    registry=tmp_path/"abi_registry.json"; registry.write_text(json.dumps({"pools":extra_meta or {}}))
+    return classify(shards,meta,decimals,prices,registry_path=registry)["transactions"][0]
+
+
+def test_v3_jit_uses_mint_owner_topic2_and_burn_owner_topic1(tmp_path):
+    pool="0x"+"5"*40; wallet="0x"+"1"*40; other="0x"+"6"*40
+    same=_classify_one(tmp_path,[_v3_mint(pool,"0x"+"b"*64,wallet,wallet,1),
+                                  _v3_swap("0x"+"b"*64,pool,2),
+                                  _v3_burn(pool,"0x"+"b"*64,wallet,3)],extra_meta={pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}})
+    assert same["category"]=="JIT"  # 3 token transferred to wallet: $3 net before gas
+    diff=_classify_one(tmp_path,[_v3_mint(pool,"0x"+"b"*64,wallet,other,1),
+                                  _v3_swap("0x"+"b"*64,pool,2),
+                                  _v3_burn(pool,"0x"+"b"*64,wallet,3)],extra_meta={pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}})
+    assert diff["category"]!="JIT"
+
+
+def test_multiple_transfer_logs_sum_for_receipt_net(tmp_path):
+    tok="0x"+"2"*40; wallet="0x"+"1"*40
+    row=_classify_one(tmp_path,[_transfer(tok,wallet,2_000_000,1),_transfer(tok,wallet,3_000_000,2)])
+    assert row["net_usd"]==8.0  # three ABI Transfer logs, each positive amount is summed

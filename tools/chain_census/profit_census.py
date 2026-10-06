@@ -14,8 +14,8 @@ LIQUIDATION={topic(s).lower() for s in ("LiquidationCall(address,address,address
 ORACLE=topic("AnswerUpdated(int256,uint256,uint256)").lower(); PAIR=topic("PairCreated(address,address,address,uint256)").lower()
 INIT=topic("Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)").lower()
 POOL_CREATED=topic("PoolCreated(address,address,uint24,int24,address)").lower()
-MINT=topic("Mint(address,address,int24,int24,uint128,uint256,uint256)").lower()
-BURN=topic("Burn(address,int24,int24,uint128,uint256,uint256)").lower()
+MINT=topic("Mint(address,address,int24,int24,uint128,uint256,uint256)").lower()  # Uniswap V3
+BURN=topic("Burn(address,int24,int24,uint128,uint256,uint256)").lower()  # Uniswap V3
 MODIFY=topic("ModifyLiquidity(bytes32,address,int24,int24,int256,bytes32)").lower()
 TRANSFER=attr.TRANSFER_TOPIC.lower()
 
@@ -88,7 +88,7 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
             if isinstance(rec,dict) and rec.get("addr"): actors.add(str(rec["addr"]).lower())
         net_by_token=defaultdict(int)
         for (a,tok),v in flows.items():
-            if a in actors: net_by_token[tok]=max(net_by_token[tok],v)
+            if a in actors: net_by_token[tok]+=v
         # Native value is an explicit sender outflow / recipient inflow; gas uses receipt gas fields.
         value=int(m.get("value") or 0)
         net_by_token[attr.NATIVE_ETH]-=value
@@ -143,7 +143,9 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
                     et=(e.get("topics") or [""])[0].lower(); ets=e.get("topics") or []
                     epool=(str(ets[1]).lower() if et==MODIFY and len(ets)>1 else str(e.get("address") or "").lower())
                     if epool!=p: continue
-                    if et in (MINT,BURN) and len(ets)>1: pool_events.append((int(e.get("logIndex","0x0"),16),"add" if et==MINT else "remove","0x"+str(ets[1])[-40:].lower()))
+                    # V3 Mint indexes sender at topic[1], owner at topic[2]; Burn indexes owner at topic[1].
+                    if et==MINT and len(ets)>2: pool_events.append((int(e.get("logIndex","0x0"),16),"add","0x"+str(ets[2])[-40:].lower()))
+                    elif et==BURN and len(ets)>1: pool_events.append((int(e.get("logIndex","0x0"),16),"remove","0x"+str(ets[1])[-40:].lower()))
                     elif et==MODIFY and len(ets)>2:
                         raw=int(str(e.get("data") or "0x0"),16)&((1<<256)-1); delta=raw-(1<<256) if raw&(1<<255) else raw
                         pool_events.append((int(e.get("logIndex","0x0"),16),"add" if delta>0 else "remove","0x"+str(ets[2])[-40:].lower()))
