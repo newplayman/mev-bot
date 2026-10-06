@@ -12,6 +12,8 @@ use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 #[cfg(any(test, feature = "test-helpers"))]
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
+#[cfg(test)]
+use std::sync::Barrier;
 use std::thread::JoinHandle;
 
 pub const MAGIC: [u8; 4] = *b"RHPJ";
@@ -197,6 +199,8 @@ pub struct PresendJournal {
     change_epoch: AtomicU64,
     /// Lock serializing hello rescans; scan runs on `read_file` outside `inner` lock.
     scan_lock: Mutex<()>,
+    #[cfg(test)]
+    hello_scan_test_hook: Mutex<Option<Arc<(Barrier, Barrier)>>>,
     /// M4: cached open-orders snapshot tagged with the `change_epoch` it was computed at.
     open_cache: Mutex<Option<(u64, JournalScan)>>,
     /// Order ids whose outcome (with stored message) has no ACK record yet; gates ACK writes so
@@ -419,6 +423,8 @@ impl PresendJournal {
             fault,
             change_epoch: AtomicU64::new(0),
             scan_lock: Mutex::new(()),
+            #[cfg(test)]
+            hello_scan_test_hook: Mutex::new(None),
             open_cache: Mutex::new(None),
             unacked_ids: Mutex::new(HashSet::new()),
         };
@@ -495,6 +501,11 @@ impl PresendJournal {
             };
 
             if target_wp > scanned_wp {
+                #[cfg(test)]
+                if let Some(hook) = self.hello_scan_test_hook.lock().unwrap().take() {
+                    hook.0.wait();
+                    hook.1.wait();
+                }
                 scan_records_range(
                     &self.read_file,
                     scanned_wp,
@@ -533,6 +544,11 @@ impl PresendJournal {
             (inner.write_pos, self.change_epoch.load(AtomicOrdering::SeqCst))
         };
         if final_wp > scanned_wp {
+            #[cfg(test)]
+            if let Some(hook) = self.hello_scan_test_hook.lock().unwrap().take() {
+                hook.0.wait();
+                hook.1.wait();
+            }
             scan_records_range(
                 &self.read_file,
                 scanned_wp,
@@ -1974,5 +1990,63 @@ mod tests {
             "scan_and_recover must fail on bad payload CRC (kills M2), got: {:?}",
             res.err()
         );
+    }
+
+    #[test]
+    fn test_m18_hello_scan_does_not_hold_append_lock() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let temp_dir = tempfile::tempdir().unwrap();
+        let dir = temp_dir.path().join("secure");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let journal = Arc::new(
+            PresendJournal::open_with_options(
+                &dir.join("m18_hello_lock.bin"),
+                JournalOptions {
+                    capacity: 64 * 1024,
+                    use_odsync: false,
+                    enable_bg_extender: false,
+                    low_water_mark_slots: 0,
+                },
+            )
+            .unwrap(),
+        );
+        journal
+            .append_intent(&OrderSent {
+                msg_type: "order_sent".to_string(),
+                seq: 1,
+                ts_ms: 1000,
+                order_id: "m18-open".to_string(),
+                lease_id: "L1".to_string(),
+                nonce: 10,
+                tx_hash: "0x111".to_string(),
+                worst_case_wei: 1000,
+                quote_block: 10,
+                head_block_at_send: 10,
+                journal_seq: 1,
+                t_int_ns: 500,
+                classification: None,
+            })
+            .unwrap();
+
+        let hook = Arc::new((Barrier::new(2), Barrier::new(2)));
+        *journal.hello_scan_test_hook.lock().unwrap() = Some(hook.clone());
+        let scanner_journal = journal.clone();
+        let scanner = std::thread::spawn(move || scanner_journal.hello_state_cached());
+
+        // Stop the hello scan at its read phase, then inspect the append lock without timing noise.
+        hook.0.wait();
+        let append_lock_free = match journal.inner.try_lock() {
+            Ok(guard) => {
+                drop(guard);
+                true
+            }
+            Err(_) => false,
+        };
+        hook.1.wait();
+        scanner.join().unwrap().unwrap();
+
+        assert!(append_lock_free, "M18 regression: hello scan held the append lock while reading");
     }
 }
