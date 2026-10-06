@@ -480,40 +480,85 @@ impl PresendJournal {
             }
         }
 
-        // Bound = `write_pos` captured under a short inner lock (NOT the preallocated file length):
-        // everything below write_pos was completely written under the lock, so lock-free reads
-        // never observe a half-written slot. The zero tail beyond write_pos is verified separately
-        // (`tail_is_clean`); a dirty tail is only reported as corruption if NO append happened
-        // since the snapshot (otherwise the "dirt" may be a concurrent append -> retry).
-        for _attempt in 0..4 {
-            let (wp, scan_epoch) = {
+        let mut intents = HashMap::new();
+        let mut completed = HashSet::new();
+        let mut outcome_msgs = Vec::new();
+        let mut acked = HashSet::new();
+        let mut scanned_wp = 0u64;
+
+        // Perform at most 3 incremental phases OUTSIDE the inner lock.
+        // Hot-path append is NEVER blocked for more than a few nanoseconds (reading write_pos).
+        for _round in 0..3 {
+            let (target_wp, epoch) = {
                 let inner = self.inner.lock().unwrap();
                 (inner.write_pos, self.change_epoch.load(AtomicOrdering::SeqCst))
             };
-            // Scan OUTSIDE the inner lock: hot-path append_intent is never blocked by this scan.
-            let scan = scan_journal_state(&self.read_file, wp)?;
+
+            if target_wp > scanned_wp {
+                scan_records_range(
+                    &self.read_file,
+                    scanned_wp,
+                    target_wp,
+                    &mut intents,
+                    &mut completed,
+                    &mut outcome_msgs,
+                    &mut acked,
+                )?;
+                scanned_wp = target_wp;
+            }
+
             let file_len = self.read_file.metadata()?.len();
-            if tail_is_clean(&self.read_file, wp, file_len)? {
-                *self.open_cache.lock().unwrap() = Some((scan_epoch, scan.clone()));
+            let tail_clean = tail_is_clean(&self.read_file, scanned_wp, file_len)?;
+            let curr_wp = self.inner.lock().unwrap().write_pos;
+            if curr_wp == scanned_wp {
+                // No concurrent append raced: tail beyond scanned_wp MUST be clean!
+                if !tail_clean {
+                    return Err(CtlError::JournalCorrupt(format!(
+                        "Non-clean tail at offset {} (no concurrent append): fail-closed",
+                        scanned_wp
+                    )));
+                }
+                let scan = build_scan_result(intents, &completed, outcome_msgs, &acked);
+                *self.open_cache.lock().unwrap() = Some((epoch, scan.clone()));
                 return Ok(scan);
             }
-            let inner = self.inner.lock().unwrap();
-            if inner.write_pos == wp {
-                return Err(CtlError::JournalCorrupt(format!(
-                    "Non-clean tail at offset {} (no concurrent append): fail-closed",
-                    wp
-                )));
-            }
-            // An append raced with the tail check: retry with a fresh snapshot.
+            // A concurrent append happened; proceed to next round to incrementally scan the delta.
         }
 
-        // Appends kept racing the tail check: fall back to the authoritative scan UNDER the lock.
-        let mut inner = self.inner.lock().unwrap();
-        let epoch = self.change_epoch.load(AtomicOrdering::SeqCst);
-        let _ = inner.scan_and_recover(true)?;
-        let wp = inner.write_pos;
-        let scan = scan_journal_state(&inner.file, wp)?;
-        *self.open_cache.lock().unwrap() = Some((epoch, scan.clone()));
+        // Under sustained high-frequency concurrent appends:
+        // Do one last incremental scan up to the latest snapshot outside the lock,
+        // and return the valid point-in-time snapshot. NEVER hold inner lock across any full scan!
+        let (final_wp, final_epoch) = {
+            let inner = self.inner.lock().unwrap();
+            (inner.write_pos, self.change_epoch.load(AtomicOrdering::SeqCst))
+        };
+        if final_wp > scanned_wp {
+            scan_records_range(
+                &self.read_file,
+                scanned_wp,
+                final_wp,
+                &mut intents,
+                &mut completed,
+                &mut outcome_msgs,
+                &mut acked,
+            )?;
+            scanned_wp = final_wp;
+        }
+
+        let file_len = self.read_file.metadata()?.len();
+        let tail_clean = tail_is_clean(&self.read_file, scanned_wp, file_len)?;
+        let curr_wp = self.inner.lock().unwrap().write_pos;
+        if curr_wp == scanned_wp {
+            if !tail_clean {
+                return Err(CtlError::JournalCorrupt(format!(
+                    "Non-clean tail at offset {} (no concurrent append): fail-closed",
+                    scanned_wp
+                )));
+            }
+        }
+
+        let scan = build_scan_result(intents, &completed, outcome_msgs, &acked);
+        *self.open_cache.lock().unwrap() = Some((final_epoch, scan.clone()));
         Ok(scan)
     }
 
@@ -1481,18 +1526,21 @@ pub fn scan_open_orders_from_file(file: &File, file_len: u64) -> Result<Vec<Orde
     Ok(scan_journal_state(file, file_len)?.open_orders)
 }
 
-/// Same scan, additionally returning the unacked outcomes (original messages, journal order).
-pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, CtlError> {
-    let mut offset = 0u64;
-    let mut intents: HashMap<String, OrderSent> = HashMap::new();
-    let mut completed: HashSet<String> = HashSet::new();
-    let mut outcome_msgs: Vec<(String, String)> = Vec::new();
-    let mut acked: HashSet<String> = HashSet::new();
-
-    while offset < file_len {
-        let remaining = file_len - offset;
+/// Scans journal records in the range [from, bound) from `file`, accumulating into
+/// intents, completed, outcome_msgs, and acked.
+pub fn scan_records_range(
+    file: &File,
+    mut offset: u64,
+    bound: u64,
+    intents: &mut HashMap<String, OrderSent>,
+    completed: &mut HashSet<String>,
+    outcome_msgs: &mut Vec<(String, String)>,
+    acked: &mut HashSet<String>,
+) -> Result<u64, CtlError> {
+    while offset < bound {
+        let remaining = bound - offset;
         if remaining < 4 {
-            if !is_all_zeros_to_end_file(file, offset, file_len)? {
+            if !is_all_zeros_to_end_file(file, offset, bound)? {
                 return Err(CtlError::JournalCorrupt(format!(
                     "Truncated magic at offset {} (fail-closed against non-zero tail)",
                     offset
@@ -1505,7 +1553,7 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
         file.read_exact_at(&mut magic_buf, offset)?;
 
         if magic_buf == [0, 0, 0, 0] {
-            if !is_all_zeros_to_end_file(file, offset + 4, file_len)? {
+            if !is_all_zeros_to_end_file(file, offset + 4, bound)? {
                 return Err(CtlError::JournalCorrupt(format!(
                     "Non-zero data found after all-zero magic at offset {} (fail-closed against zeroed head/middle)",
                     offset
@@ -1557,7 +1605,7 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
             let payload_len = u32::from_le_bytes(header_buf[8..12].try_into().unwrap()) as u64;
             let stored_payload_crc = u32::from_le_bytes(header_buf[12..16].try_into().unwrap());
 
-            if offset + V1_HEADER_LEN as u64 + payload_len > file_len {
+            if offset + V1_HEADER_LEN as u64 + payload_len > bound {
                 return Err(CtlError::JournalCorrupt(format!(
                     "Truncated v1 payload at offset {}",
                     offset
@@ -1714,7 +1762,7 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
                     let pad_len = u16::from_le_bytes(header_buf[6..8].try_into().unwrap()) as u64;
                     let stored_payload_crc = u32::from_le_bytes(header_buf[12..16].try_into().unwrap());
 
-                    if offset + V1_HEADER_LEN as u64 + payload_len + pad_len > file_len {
+                    if offset + V1_HEADER_LEN as u64 + payload_len + pad_len > bound {
                         return Err(CtlError::JournalCorrupt(format!(
                             "Truncated v2 payload record at offset {}",
                             offset
@@ -1790,7 +1838,16 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
             )));
         }
     }
+    Ok(offset)
+}
 
+/// Builds the final JournalScan from accumulated parsed intents, completions, outcomes, and ACKs.
+pub fn build_scan_result(
+    intents: HashMap<String, OrderSent>,
+    completed: &HashSet<String>,
+    mut outcome_msgs: Vec<(String, String)>,
+    acked: &HashSet<String>,
+) -> JournalScan {
     let mut open_orders: Vec<OrderSent> = intents
         .into_iter()
         .filter(|(id, _)| !completed.contains(id))
@@ -1798,7 +1855,17 @@ pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, Ctl
         .collect();
     open_orders.sort_by_key(|o| o.seq);
     outcome_msgs.retain(|(id, _)| !acked.contains(id));
-    Ok(JournalScan { open_orders, unacked_outcomes: outcome_msgs })
+    JournalScan { open_orders, unacked_outcomes: outcome_msgs }
+}
+
+/// Same scan, additionally returning the unacked outcomes (original messages, journal order).
+pub fn scan_journal_state(file: &File, file_len: u64) -> Result<JournalScan, CtlError> {
+    let mut intents = HashMap::new();
+    let mut completed = HashSet::new();
+    let mut outcome_msgs = Vec::new();
+    let mut acked = HashSet::new();
+    scan_records_range(file, 0, file_len, &mut intents, &mut completed, &mut outcome_msgs, &mut acked)?;
+    Ok(build_scan_result(intents, &completed, outcome_msgs, &acked))
 }
 
 #[cfg(test)]
