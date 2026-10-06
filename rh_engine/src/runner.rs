@@ -1,0 +1,888 @@
+//! `rh-engine run` coordinator connecting Pipeline to the send chain (P3-C3c).
+//!
+//! SAFETY GUARANTEES:
+//! 1. NEVER broadcasts real transactions: only refuse | shadow | mock-live modes are accepted.
+//!    Live mode is compile-time absent.
+//! 2. H1 path safety: strictly rejects ANY path under /home/ubuntu/rh.
+//! 3. H2 loopback network safety: verifies loopback endpoint when TEST_BYPASSES_COMPILED.
+//! 4. T2b + D8: Hot thread NEVER performs file IO (`hot_thread_file_writes == 0`) or blocking RPC (`hot_thread_rpc == 0`).
+//!    Diagnostics go through lock-free SPSC ring to AuxDiagWriter.
+//! 5. Rate limits AuxDiagWriter to `--diag-max-mbps` when diag-dir and state-dir reside on the same device.
+//! 6. Full control plane v0.3 protocol support over UDS (`ctl.sock`).
+
+use crate::converter::node_full_log_to_raw_log_with_wall;
+use crate::diag_writer::{AuxDiagWriter, EngineDiagRecord};
+use crate::live_rpc::{LiveRpc, LiveRpcConfig};
+use crate::order_adapter::{order_to_submit_input, OrderAdapterConfig};
+use crate::pool_whitelist::PoolWhitelist;
+use crate::safety::verify_endpoint_loopback_if_test_bypasses;
+use crate::worker_pool::RpcWorkerPool;
+
+use clap::Args;
+use hdrhistogram::Histogram;
+use rh_ctl::clock::{MockBlockClock, SystemClock};
+use rh_ctl::events::EventsLogger;
+use rh_ctl::flock::StateFlock;
+use rh_ctl::gate::{Gate, GateConfig};
+use rh_ctl::journal::PresendJournal;
+use rh_ctl::kill_file::KillFileChecker;
+use rh_ctl::server::{verify_parent_dir, ControlPlaneServer, ServerConfig};
+use rh_ctl::tracker::OutcomeTracker;
+use rh_ctl::types::{OutcomeResult, TokenDelta};
+
+#[cfg(feature = "test-mock")]
+use rh_sender::mock_server::MockTlsServer;
+#[cfg(feature = "test-mock")]
+use rh_sender::{LiveKeys, SenderConfig};
+use rh_sender::Sender;
+use rh_signer::key::load_key_file;
+use rh_signer::signer::ExecutorSigner;
+use rh_submit::path_safety::verify_paths_safe;
+use rh_submit::{SubmitError, SubmitMode, Submitter};
+
+use rh_hotpath::event::HotpathEvent;
+use rh_hotpath::node::{run_node_ingest, NodeIngestConfig};
+use rh_hotpath::stats::LiveCounters;
+use rh_replay::clock::ClockMode;
+use rh_replay::loader::load_watchlist;
+use rh_replay::pipeline::{LogOutcome, Pipeline};
+use rh_replay::replay::V4_POOL_MANAGER_ADDRESS;
+use rh_replay::rpc::RpcClient;
+use rh_replay::types::{format_address, PairPersistenceTable, PoolId, TaxCache};
+
+use serde_json::json;
+use sha2::{Digest, Sha256};
+use std::collections::{HashMap, HashSet};
+use std::fs::File;
+use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{channel, Receiver, Sender as StdSender};
+use std::sync::Arc;
+use std::time::{Duration, Instant, SystemTime};
+
+const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
+const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
+
+#[derive(Args, Debug, Clone)]
+pub struct RunArgs {
+    /// Operational mode: refuse | shadow | mock-live (Live is compile-time absent)
+    #[arg(long)]
+    pub mode: String,
+
+    /// Control plane UDS socket path (parent directory must be 0700)
+    #[arg(long)]
+    pub ctl_sock: PathBuf,
+
+    /// State directory for presend journal, state flock, events, trace
+    #[arg(long)]
+    pub state_dir: PathBuf,
+
+    /// Path to pool whitelist file
+    #[arg(long)]
+    pub pool_whitelist: Option<PathBuf>,
+
+    /// Diagnostic directory for engine_diag.jsonl and metrics.json
+    #[arg(long)]
+    pub diag_dir: Option<PathBuf>,
+
+    /// Maximum disk throughput for diag writer in MB/s when on same device as state_dir
+    #[arg(long, default_value_t = 2)]
+    pub diag_max_mbps: u64,
+
+    /// Optional path to kill file (default: <state-dir>/LIVE_STOP)
+    #[arg(long)]
+    pub kill_file: Option<PathBuf>,
+
+    /// Nitro node WebSocket endpoint
+    #[arg(long, default_value = "ws://127.0.0.1:8548")]
+    pub node_ws: String,
+
+    /// Nitro node RPC HTTP URL
+    #[arg(long, default_value = "http://127.0.0.1:8547")]
+    pub rpc_url: String,
+
+    /// Optional feed WebSocket or HTTP URL
+    #[arg(long)]
+    pub feed_url: Option<String>,
+
+    /// Path to exported watchlist JSON
+    #[arg(long)]
+    pub watchlist: PathBuf,
+
+    /// Path to tax cache JSON
+    #[arg(long)]
+    pub tax_cache: PathBuf,
+
+    /// Path to pair persistence table JSON
+    #[arg(long)]
+    pub pair_persistence: PathBuf,
+
+    /// Run duration in seconds (optional)
+    #[arg(long)]
+    pub duration_s: Option<u64>,
+
+    /// Number of worker threads for background RPC (default 4)
+    #[arg(long, default_value_t = 4)]
+    pub num_workers: usize,
+
+    /// Per-call RPC timeout in milliseconds
+    #[arg(long, default_value_t = 800)]
+    pub rpc_timeout_ms: u64,
+
+    /// Allow non-loopback RPC URL
+    #[arg(long, default_value_t = false)]
+    pub allow_remote_rpc: bool,
+
+    /// Maximum quote lag in blocks
+    #[arg(long, default_value_t = 100)]
+    pub max_quote_lag_blocks: u64,
+
+    // Pipeline tuning flags
+    #[arg(long, default_value_t = 1000.0)]
+    pub min_pool_usd_volume: f64,
+
+    #[arg(long, default_value_t = 0.10)]
+    pub max_pair_close_le1_frac: f64,
+
+    #[arg(long, default_value = "allow")]
+    pub pair_persist_unknown: String,
+
+    #[arg(long, default_value_t = 0.0)]
+    pub min_pair_persist_p50_blocks: f64,
+
+    #[arg(long, default_value_t = 0.03)]
+    pub min_net_profit_usd: f64,
+
+    #[arg(long, default_value_t = 3.0)]
+    pub min_effective_excess_bps: f64,
+
+    #[arg(long, default_value = "on")]
+    pub effective_fee_hurdle: String,
+
+    #[arg(long, default_value_t = true)]
+    pub skip_hooked_signals: bool,
+
+    #[arg(long, default_value_t = 60.0)]
+    pub market_refs_interval: f64,
+
+    #[arg(long, default_value_t = 16)]
+    pub bootstrap_concurrency: usize,
+
+    #[arg(long)]
+    pub eth_price_usd: Option<f64>,
+
+    #[arg(long, default_value_t = 0.1)]
+    pub base_fee_gwei: f64,
+
+    /// Optional mock sequencer port for test-mock mode
+    #[arg(long)]
+    pub mock_sequencer_port: Option<u16>,
+
+    /// Synthetic outcome delay in milliseconds for mock-live receipt polling
+    #[arg(long, default_value_t = 50)]
+    pub synthetic_outcome_delay_ms: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EngineMode {
+    Refuse,
+    Shadow,
+    MockLive,
+}
+
+impl EngineMode {
+    pub fn parse(s: &str) -> Result<Self, String> {
+        match s.to_ascii_lowercase().as_str() {
+            "refuse" => Ok(Self::Refuse),
+            "shadow" => Ok(Self::Shadow),
+            "mock-live" | "mock_live" => {
+                #[cfg(not(feature = "test-mock"))]
+                {
+                    Err("mock-live mode is compile-time absent in this build (requires feature test-mock)".to_string())
+                }
+                #[cfg(feature = "test-mock")]
+                {
+                    Ok(Self::MockLive)
+                }
+            }
+            "live" => Err("Live mode is compile-time absent in this binary".to_string()),
+            other => Err(format!(
+                "invalid mode '{}': must be refuse | shadow | mock-live",
+                other
+            )),
+        }
+    }
+}
+
+pub struct AuxOutcomeJob {
+    pub order_id: String,
+    pub tx_hash: String,
+    pub cur_head: u64,
+    pub receipt_status: u64,
+    pub outcome_result: OutcomeResult,
+    pub gas_spent: u128,
+    pub token_deltas: Vec<TokenDelta>,
+    pub outcome_delay: Duration,
+}
+
+fn derive_test_key_bytes() -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    hasher.update(TEST_SEED);
+    hasher.finalize().into()
+}
+
+fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<ExecutorSigner, String> {
+    let key_bytes = derive_test_key_bytes();
+    let key_hex = hex::encode(key_bytes);
+
+    let tmp = tempfile::tempdir().map_err(|e| format!("create key tempdir: {}", e))?;
+    let dir = tmp.path();
+    let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+    let key_file = dir.join("test_golden_key.txt");
+    {
+        let mut f = File::create(&key_file).map_err(|e| format!("create key file: {}", e))?;
+        f.write_all(format!("0x{}\n", key_hex).as_bytes())
+            .map_err(|e| format!("write key file: {}", e))?;
+    }
+    let _ = std::fs::set_permissions(&key_file, std::fs::Permissions::from_mode(0o600));
+
+    let redacted_key =
+        load_key_file(&key_file).map_err(|e| format!("load test key file: {}", e))?;
+
+    let allowed_tokens = vec![
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(), // WETH
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168".to_string(), // USDC
+        "0x38b2d137f8646b2b48981442c5b967d8f4bc9243".to_string(), // USDT
+    ];
+
+    let mut max_amount_in = HashMap::new();
+    max_amount_in.insert(
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168".to_string(),
+        500_000_000u128,
+    );
+    max_amount_in.insert(
+        "0x38b2d137f8646b2b48981442c5b967d8f4bc9243".to_string(),
+        500_000_000u128,
+    );
+    max_amount_in.insert(
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(),
+        200_000_000_000_000_000u128,
+    );
+
+    let mut allowed_pools = vec![
+        "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443".to_string(),
+        "0x17c14d2c404d167802b16c450d3c99f88f2c4f4d".to_string(),
+        "0x1111111111111111111111111111111111111111".to_string(),
+        "0x2222222222222222222222222222222222222222".to_string(),
+        "0x3333333333333333333333333333333333333333".to_string(),
+        "0x4444444444444444444444444444444444444444".to_string(),
+        "0x5555555555555555555555555555555555555555".to_string(),
+    ];
+
+    if let Some(wp) = whitelist_pools {
+        for p in wp {
+            let p_norm = p.to_lowercase();
+            if !allowed_pools.iter().any(|x| x.eq_ignore_ascii_case(&p_norm)) {
+                allowed_pools.push(p_norm);
+            }
+        }
+    }
+
+    ExecutorSigner::new(
+        redacted_key,
+        EXECUTOR_ADDRESS,
+        &allowed_tokens,
+        &allowed_pools,
+        &max_amount_in,
+        3_000_000,
+        1_000_000_000,
+        120,
+        600,
+    )
+    .map_err(|e| format!("create ExecutorSigner: {:?}", e))
+}
+
+fn summarize_hist(hist: &Histogram<u64>) -> serde_json::Value {
+    let n = hist.len();
+    if n < 30 {
+        json!({
+            "n": n,
+            "status": "DEGENERATE",
+            "p50_ns": if n > 0 { Some(hist.value_at_quantile(0.50)) } else { None },
+            "p90_ns": if n > 0 { Some(hist.value_at_quantile(0.90)) } else { None },
+            "p99_ns": if n > 0 { Some(hist.value_at_quantile(0.99)) } else { None },
+            "max_ns": if n > 0 { Some(hist.max()) } else { None },
+        })
+    } else {
+        json!({
+            "n": n,
+            "status": "OK",
+            "p50_ns": hist.value_at_quantile(0.50),
+            "p90_ns": hist.value_at_quantile(0.90),
+            "p99_ns": hist.value_at_quantile(0.99),
+            "max_ns": hist.max(),
+        })
+    }
+}
+
+pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<serde_json::Value> {
+    let mode = EngineMode::parse(&args.mode).map_err(|e| anyhow::anyhow!(e))?;
+
+    let kill_file = args
+        .kill_file
+        .clone()
+        .unwrap_or_else(|| args.state_dir.join("LIVE_STOP"));
+
+    let diag_dir = args
+        .diag_dir
+        .clone()
+        .unwrap_or_else(|| args.state_dir.join("diag"));
+
+    // 1. H1 Path Safety: strictly reject ANY path under /home/ubuntu/rh
+    verify_paths_safe(
+        &args.ctl_sock,
+        &args.state_dir,
+        &kill_file,
+        args.pool_whitelist.as_deref(),
+    )
+    .map_err(|e| anyhow::anyhow!("H1 path safety violation: {}", e))?;
+
+    verify_paths_safe(&diag_dir, &args.watchlist, &args.tax_cache, Some(&args.pair_persistence))
+        .map_err(|e| anyhow::anyhow!("H1 path safety violation: {}", e))?;
+
+    // 2. H2 Loopback Endpoint Safety
+    verify_endpoint_loopback_if_test_bypasses("node_ws", &args.node_ws)
+        .map_err(|e| anyhow::anyhow!("H2 network safety violation: {}", e))?;
+    verify_endpoint_loopback_if_test_bypasses("rpc_url", &args.rpc_url)
+        .map_err(|e| anyhow::anyhow!("H2 network safety violation: {}", e))?;
+    if let Some(ref feed) = args.feed_url {
+        verify_endpoint_loopback_if_test_bypasses("feed_url", feed)
+            .map_err(|e| anyhow::anyhow!("H2 network safety violation: {}", e))?;
+    }
+
+    // 3. Pool whitelist loading
+    let whitelist = if let Some(ref wl_path) = args.pool_whitelist {
+        Some(PoolWhitelist::load_from_file(wl_path).map_err(|e| anyhow::anyhow!(e))?)
+    } else {
+        None
+    };
+
+    // 4. Verify ctl_sock parent dir permissions (0700 & current uid)
+    verify_parent_dir(&args.ctl_sock)
+        .map_err(|e| anyhow::anyhow!("ctl_sock parent directory permission error: {:?}", e))?;
+
+    // 5. State directory initialization (0700)
+    std::fs::create_dir_all(&args.state_dir)?;
+    let _ = std::fs::set_permissions(&args.state_dir, std::fs::Permissions::from_mode(0o700));
+
+    // 6. Non-blocking state flock
+    let state_file = args.state_dir.join("submitter_state.json");
+    let state_flock = StateFlock::acquire(&state_file);
+    if !state_flock.is_held() {
+        anyhow::bail!(
+            "unable to acquire exclusive state flock on {:?}.lock",
+            state_file
+        );
+    }
+
+    // 7. Presend journal & events logger
+    let journal_path = args.state_dir.join("presend_intent.bin");
+    let events_path = args.state_dir.join("events.jsonl");
+
+    let journal = Arc::new(PresendJournal::open(&journal_path)?);
+    let events = Arc::new(EventsLogger::open(&events_path)?);
+    let kill_checker = KillFileChecker::new(kill_file.clone());
+    let tracker = Arc::new(OutcomeTracker::new());
+    let clock = Arc::new(SystemClock::new());
+
+    // 8. Aux Diag Writer (T2b + D8)
+    let diag_writer = Arc::new(AuxDiagWriter::spawn(
+        &diag_dir,
+        &args.state_dir,
+        args.diag_max_mbps,
+        8192,
+    )?);
+
+    // Initial head block via RPC
+    let rpc_cfg = LiveRpcConfig {
+        url: args.rpc_url.clone(),
+        timeout: Duration::from_millis(args.rpc_timeout_ms),
+        allow_remote_rpc: args.allow_remote_rpc,
+    };
+    let mut bootstrap_rpc = LiveRpc::new(rpc_cfg.clone())
+        .map_err(|e| anyhow::anyhow!("Failed to connect LiveRpc at {}: {}", args.rpc_url, e))?;
+    let (head_res, _) = bootstrap_rpc
+        .call_raw("eth_blockNumber", &[])
+        .map_err(|e| anyhow::anyhow!("Initial eth_blockNumber failed: {}", e))?;
+    let head_str = head_res.ok_or_else(|| anyhow::anyhow!("eth_blockNumber returned empty"))?;
+    let clean_head = head_str.strip_prefix("0x").unwrap_or(&head_str);
+    let initial_head = u64::from_str_radix(clean_head, 16)?;
+    let block_clock = Arc::new(MockBlockClock::new(initial_head));
+
+    // 9. Gate setup
+    let (gate_mode_str, submit_mode, armed, cli_confirmed) = match mode {
+        EngineMode::Refuse => ("refuse".to_string(), SubmitMode::Refuse, false, false),
+        EngineMode::Shadow => ("shadow".to_string(), SubmitMode::Shadow, false, false),
+        EngineMode::MockLive => ("mock-live".to_string(), SubmitMode::MockLive, true, true),
+    };
+
+    let gate_config = GateConfig {
+        mode: gate_mode_str.clone(),
+        armed,
+        cli_confirmed,
+        max_quote_lag_blocks: args.max_quote_lag_blocks,
+        initial_nonce: 0,
+        executor: EXECUTOR_ADDRESS.to_string(),
+    };
+
+    let gate = Arc::new(
+        Gate::new(
+            clock.clone(),
+            gate_config,
+            state_flock,
+            kill_checker,
+            journal,
+            events,
+            tracker,
+        )
+        .with_block_clock(block_clock.clone()),
+    );
+
+    // 10. Signer setup
+    let wl_pools_ref = whitelist.as_ref().map(|w| w.allowed_pools());
+    let signer = Arc::new(create_test_golden_signer(wl_pools_ref).map_err(|e| anyhow::anyhow!(e))?);
+
+    // 11. ControlPlaneServer setup
+    let server_cfg = ServerConfig {
+        socket_path: args.ctl_sock.clone(),
+        instance_id: "rh_engine".to_string(),
+        version: "0.3".to_string(),
+        mode: gate_mode_str.clone(),
+        address: signer.address().to_string(),
+        executor: EXECUTOR_ADDRESS.to_string(),
+        armed,
+        trace_path: Some(args.state_dir.join("ctl_trace.jsonl")),
+    };
+    let _ctl_server = ControlPlaneServer::start(server_cfg, gate.clone(), clock.clone())
+        .map_err(|e| anyhow::anyhow!("Failed to start ControlPlaneServer: {:?}", e))?;
+
+    // 12. Sender & Mock Sequencer setup
+    #[cfg(feature = "test-mock")]
+    let (_mock_seq, sender) = if mode == EngineMode::MockLive {
+        let (seq, port) = if let Some(p) = args.mock_sequencer_port {
+            (None, p)
+        } else {
+            let mock_server = MockTlsServer::start_with_san(vec![
+                "127.0.0.1".to_string(),
+                "localhost".to_string(),
+            ]);
+            let p = mock_server.addr().port();
+            (Some(mock_server), p)
+        };
+
+        let sender_cfg = SenderConfig {
+            mode: rh_sender::Mode::Live,
+            host: "127.0.0.1".to_string(),
+            port,
+            enable_keep_alive_pinger: false,
+            pinger_interval_secs: 60,
+            pinger_max_per_hour: 10,
+            socket_connect_timeout_ms: 1000,
+            socket_read_timeout_ms: 2000,
+            socket_write_timeout_ms: 1000,
+            idle_reconnect_secs: 1800,
+            mock_in_process: true,
+            mock_write_delay_ms: 0,
+            mock_return_empty: false,
+            mock_disconnect_after_write: false,
+            mock_garbage_bytes: 0,
+        };
+
+        let live_keys = LiveKeys::new_test_token();
+        let s = Sender::new(sender_cfg, live_keys)
+            .map_err(|e| anyhow::anyhow!("Failed to create Sender: {:?}", e))?;
+        (seq, Some(s))
+    } else {
+        (None, None)
+    };
+
+    #[cfg(not(feature = "test-mock"))]
+    let sender: Option<Sender> = None;
+
+    // 13. Submitter setup
+    let mut submitter = Submitter::new(
+        gate.clone(),
+        signer,
+        sender,
+        block_clock.clone(),
+        None,
+        cli_confirmed,
+        submit_mode,
+    )
+    .map_err(|e| anyhow::anyhow!("Failed to create Submitter: {:?}", e))?;
+
+    // 14. Aux Outcome Worker
+    let (aux_tx, aux_rx): (StdSender<AuxOutcomeJob>, Receiver<AuxOutcomeJob>) = channel();
+    let gate_aux = gate.clone();
+    let running_aux = stop_flag.clone();
+    let _aux_worker_handle = std::thread::Builder::new()
+        .name("aux-outcome-worker".to_string())
+        .spawn(move || {
+            while let Ok(job) = aux_rx.recv() {
+                if !running_aux.load(Ordering::Relaxed) {
+                    break;
+                }
+                if job.outcome_delay.as_nanos() > 0 {
+                    std::thread::sleep(job.outcome_delay);
+                }
+
+                // D5: Presend journal durable outcome fdatasync & Python order_outcome on aux thread!
+                let _ = gate_aux.report_outcome(
+                    &job.order_id,
+                    job.outcome_result,
+                    job.gas_spent,
+                    Some(job.cur_head),
+                    Some(job.receipt_status),
+                    job.token_deltas,
+                );
+
+                // Wait for outcome_ack from Python bridge
+                let start_wait = Instant::now();
+                while running_aux.load(Ordering::Relaxed) && start_wait.elapsed() < Duration::from_secs(10) {
+                    if !gate_aux.is_outcome_ack_pending() || gate_aux.is_halted() {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            }
+        })?;
+
+    // 15. Pipeline & Ingest setup
+    let watchlist = load_watchlist(&args.watchlist).map_err(|e| anyhow::anyhow!(e))?;
+    let tax_cache = TaxCache::load_from_file(&args.tax_cache).map_err(|e| anyhow::anyhow!(e))?;
+    let pair_persistence =
+        PairPersistenceTable::load_from_file(&args.pair_persistence).map_err(|e| anyhow::anyhow!(e))?;
+
+    let mut addresses: HashSet<String> = HashSet::new();
+    for pid in watchlist.pool_meta.keys() {
+        match pid {
+            PoolId::Address(addr) => {
+                addresses.insert(format_address(addr));
+            }
+            PoolId::V4(_) => {
+                addresses.insert(format_address(&V4_POOL_MANAGER_ADDRESS));
+            }
+        }
+    }
+    let addresses_vec: Vec<String> = addresses.into_iter().collect();
+
+    let worker_pool = RpcWorkerPool::spawn_live(args.num_workers, rpc_cfg, None)?;
+
+    let replay_cfg = rh_replay::config::Config {
+        corpus: PathBuf::new(),
+        oracle: None,
+        watchlist: args.watchlist.clone(),
+        out: diag_dir.clone(),
+        min_pool_usd_volume: args.min_pool_usd_volume,
+        max_mismatches: 200,
+        tape: None,
+        decisions: None,
+        tax_cache: Some(args.tax_cache.clone()),
+        pair_persistence: Some(args.pair_persistence.clone()),
+        max_pair_close_le1_frac: args.max_pair_close_le1_frac,
+        pair_persist_unknown: args.pair_persist_unknown.clone(),
+        min_pair_persist_p50_blocks: args.min_pair_persist_p50_blocks,
+        min_net_profit_usd: args.min_net_profit_usd,
+        min_effective_excess_bps: args.min_effective_excess_bps,
+        effective_fee_hurdle: args.effective_fee_hurdle.clone(),
+        skip_hooked_signals: args.skip_hooked_signals,
+        max_quote_lag_blocks: args.max_quote_lag_blocks,
+        market_refs_interval: args.market_refs_interval,
+        bootstrap_concurrency: args.bootstrap_concurrency,
+        dump_orders: None,
+        eth_price_usd: args.eth_price_usd,
+        base_fee_gwei: args.base_fee_gwei,
+        clock: ClockMode::Live,
+    };
+
+    let mut pl = Pipeline::new(
+        &replay_cfg,
+        &watchlist,
+        None,
+        tax_cache,
+        pair_persistence,
+        args.eth_price_usd,
+    );
+    pl.set_worker_channels(worker_pool.job_sender(), worker_pool.result_receiver());
+    pl.startup_eager_bootstrap_live(initial_head);
+
+    while !pl.eager_bootstrap_done && pl.in_flight_count() > 0 {
+        pl.pump_bootstrap_results();
+        if pl.in_flight_count() > 0 {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    // Node Ingest
+    let (tx, rx) = crossbeam_channel::bounded::<HotpathEvent>(65536);
+    let counters = LiveCounters::default();
+    let node_config = NodeIngestConfig {
+        node_ws: args.node_ws.clone(),
+        addresses: addresses_vec,
+        node_core: None,
+        tx,
+        stop_flag: stop_flag.clone(),
+        counters: counters.clone(),
+        health: None,
+        full_logs: true,
+    };
+
+    let node_handle = std::thread::Builder::new()
+        .name("node_ingest".to_string())
+        .spawn(move || run_node_ingest(node_config))?;
+
+    // T_int latency histograms
+    let mut hist_t_int = Histogram::<u64>::new(3).unwrap();
+    let mut hist_pipeline = Histogram::<u64>::new(3).unwrap();
+    let mut hist_plan = Histogram::<u64>::new(3).unwrap();
+    let mut hist_gate = Histogram::<u64>::new(3).unwrap();
+    let mut hist_sign = Histogram::<u64>::new(3).unwrap();
+    let mut hist_journal = Histogram::<u64>::new(3).unwrap();
+    let mut hist_send = Histogram::<u64>::new(3).unwrap();
+    let mut hist_feed_to_order = Histogram::<u64>::new(3).unwrap();
+
+    let adapter_cfg = OrderAdapterConfig {
+        max_fee_multiplier: 2.0,
+        default_gas_limit: 500_000,
+        max_quote_lag_blocks: args.max_quote_lag_blocks,
+    };
+    let plan_cfg_json = json!({});
+
+    let mut current_head = initial_head;
+    let mut orders_processed = 0u64;
+    let mut orders_sent = 0u64;
+    let mut orders_refused = 0u64;
+
+    let start_instant = Instant::now();
+    let target_duration = args.duration_s.map(Duration::from_secs);
+
+    // Main Engine Hot Path Loop
+    rh_ctl::events::set_hot_path_thread(true);
+
+    while !stop_flag.load(Ordering::Relaxed) {
+        if let Some(target) = target_duration {
+            if start_instant.elapsed() >= target {
+                break;
+            }
+        }
+
+        match rx.recv_timeout(Duration::from_millis(10)) {
+            Ok(event) => match event {
+                HotpathEvent::NodeFullLog(log) => {
+                    let t_log_recv = log.recv_ns;
+                    if log.block > current_head {
+                        current_head = log.block;
+                        block_clock.set_head(current_head);
+                    }
+
+                    let now_wall = SystemTime::now()
+                        .duration_since(SystemTime::UNIX_EPOCH)
+                        .map(|d| d.as_secs_f64())
+                        .unwrap_or(0.0);
+
+                    let raw = node_full_log_to_raw_log_with_wall(&log, Some(now_wall));
+                    if let Ok(decoded) = raw.decode() {
+                        let outcome = pl.handle_log(&decoded);
+                        let t_pipeline_done = rh_hotpath::clock::mono_ns();
+                        let pipe_dur = t_pipeline_done.saturating_sub(t_log_recv);
+                        let _ = hist_pipeline.record(pipe_dur.max(1));
+
+                        if let LogOutcome::Applied { signals, .. } = outcome {
+                            for s in signals {
+                                if let Some(order_val) = s.order {
+                                    orders_processed += 1;
+                                    let order_id = order_val
+                                        .get("order_id")
+                                        .or_else(|| order_val.get("id"))
+                                        .and_then(|v| v.as_str())
+                                        .unwrap_or("ord_unknown")
+                                        .to_string();
+
+                                    let t_order_built = s.order_built_ns.unwrap_or(t_pipeline_done);
+                                    let feed_arrival = log.recv_ns; // In feed ingest mode, feed arrival stamp
+                                    if feed_arrival > 0 && t_order_built >= feed_arrival {
+                                        let _ = hist_feed_to_order
+                                            .record(t_order_built.saturating_sub(feed_arrival).max(1));
+                                    }
+
+                                    // Pool whitelist check & adaptation
+                                    let nonce = gate.local_nonce();
+                                    let _t_plan_start = rh_hotpath::clock::mono_ns();
+                                    let sub_input_res = order_to_submit_input(
+                                        &order_val,
+                                        current_head,
+                                        now_wall,
+                                        100_000_000,
+                                        whitelist.as_ref(),
+                                        &adapter_cfg,
+                                        &plan_cfg_json,
+                                        nonce,
+                                    );
+
+                                    let sub_input = match sub_input_res {
+                                        Ok(inp) => inp,
+                                        Err(_refusal_err) => {
+                                            orders_refused += 1;
+                                            diag_writer.emit(EngineDiagRecord::new_signal(
+                                                "refused_wl",
+                                                &order_id,
+                                                1,
+                                            ));
+                                            continue;
+                                        }
+                                    };
+
+                                    let t_plan_built = rh_hotpath::clock::mono_ns();
+
+                                    // Submitter execution chain
+                                    match submitter.submit_order(&sub_input) {
+                                        Ok(outcome) => {
+                                            let timing = &outcome.timing;
+                                            let _ = hist_plan.record(timing.plan_ns.max(1));
+                                            let _ = hist_gate.record(timing.gate_reserve_ns.max(1));
+                                            let _ = hist_sign.record(timing.sign_ns.max(1));
+                                            let _ = hist_journal.record(timing.commit_fdatasync_ns.max(1));
+                                            let _ = hist_send.record(timing.send_raw_ns.max(1));
+
+                                            let t_signed = t_plan_built + timing.sign_ns;
+                                            let t_journal_durable = t_signed + timing.commit_fdatasync_ns;
+                                            let t_send_raw_returned = t_journal_durable + timing.send_raw_ns;
+                                            let total_int = t_send_raw_returned.saturating_sub(t_log_recv);
+                                            let _ = hist_t_int.record(total_int.max(1));
+
+                                            if outcome.refused_by_mode {
+                                                orders_refused += 1;
+                                                diag_writer.emit(EngineDiagRecord::new_order_timing(
+                                                    &order_id,
+                                                    2,
+                                                    t_log_recv,
+                                                    t_pipeline_done,
+                                                    t_plan_built,
+                                                    t_signed,
+                                                    t_journal_durable,
+                                                    t_send_raw_returned,
+                                                    feed_arrival,
+                                                ));
+                                            } else {
+                                                orders_sent += 1;
+                                                diag_writer.emit(EngineDiagRecord::new_order_timing(
+                                                    &order_id,
+                                                    1,
+                                                    t_log_recv,
+                                                    t_pipeline_done,
+                                                    t_plan_built,
+                                                    t_signed,
+                                                    t_journal_durable,
+                                                    t_send_raw_returned,
+                                                    feed_arrival,
+                                                ));
+
+                                                // Pass job to aux outcome worker
+                                                let job = AuxOutcomeJob {
+                                                    order_id: outcome.order_id,
+                                                    tx_hash: outcome.tx_hash,
+                                                    cur_head: current_head,
+                                                    receipt_status: 1,
+                                                    outcome_result: OutcomeResult::Success,
+                                                    gas_spent: 100_000,
+                                                    token_deltas: Vec::new(),
+                                                    outcome_delay: Duration::from_millis(
+                                                        args.synthetic_outcome_delay_ms,
+                                                    ),
+                                                };
+                                                let _ = aux_tx.send(job);
+                                            }
+                                        }
+                                        Err(SubmitError::GateRefused(r)) => {
+                                            orders_refused += 1;
+                                            diag_writer.emit(EngineDiagRecord::new_signal(
+                                                "refused_gate",
+                                                &order_id,
+                                                r.reason as u64,
+                                            ));
+                                        }
+                                        Err(_err) => {
+                                            orders_refused += 1;
+                                            diag_writer.emit(EngineDiagRecord::new_signal(
+                                                "submit_err",
+                                                &order_id,
+                                                1,
+                                            ));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                HotpathEvent::NodeHead0(head) => {
+                    if head.block > current_head {
+                        current_head = head.block;
+                        block_clock.set_head(current_head);
+                    }
+                }
+                _ => {}
+            },
+            Err(crossbeam_channel::RecvTimeoutError::Timeout) => {}
+            Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
+        }
+    }
+
+    rh_ctl::events::set_hot_path_thread(false);
+
+    // Stop node ingest thread and worker pool
+    stop_flag.store(true, Ordering::SeqCst);
+    let _ = node_handle.join();
+
+    // Invariant Audit: hot thread zero writes, zero blocking RPC
+    assert_eq!(
+        diag_writer.hot_thread_file_writes.load(Ordering::SeqCst),
+        0,
+        "CRITICAL INVARIANT VIOLATION: hot thread performed file writes!"
+    );
+    assert_eq!(
+        diag_writer.hot_thread_rpc.load(Ordering::SeqCst),
+        0,
+        "CRITICAL INVARIANT VIOLATION: hot thread performed blocking RPC!"
+    );
+
+    // Generate metrics.json
+    let metrics_path = diag_dir.join("metrics.json");
+    let summary = json!({
+        "mode": args.mode,
+        "orders_processed": orders_processed,
+        "orders_sent": orders_sent,
+        "orders_refused": orders_refused,
+        "diag_dropped": diag_writer.dropped_count(),
+        "hot_thread_file_writes": diag_writer.hot_thread_file_writes.load(Ordering::Relaxed),
+        "hot_thread_rpc": diag_writer.hot_thread_rpc.load(Ordering::Relaxed),
+        "t_int": summarize_hist(&hist_t_int),
+        "segments": {
+            "pipeline": summarize_hist(&hist_pipeline),
+            "plan": summarize_hist(&hist_plan),
+            "gate": summarize_hist(&hist_gate),
+            "sign": summarize_hist(&hist_sign),
+            "journal": summarize_hist(&hist_journal),
+            "send": summarize_hist(&hist_send),
+            "feed_to_order": summarize_hist(&hist_feed_to_order),
+        }
+    });
+
+    let mut metrics_file = File::create(&metrics_path)?;
+    serde_json::to_writer_pretty(&mut metrics_file, &summary)?;
+    metrics_file.write_all(b"\n")?;
+
+    Ok(summary)
+}

@@ -2800,6 +2800,7 @@ dependencies = [
  "ctrlc",
  "flate2",
  "hdrhistogram",
+ "hex",
  "rh-hotpath",
  "rh_core",
  "rh_ctl",

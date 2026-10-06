@@ -24,11 +24,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
+use rh_engine::runner::{run_engine, RunArgs};
+
 #[derive(Parser, Debug)]
 #[command(
     name = "rh-engine",
     version,
-    about = "Rust engine capture and live RPC ingest (P3-C3a/P3-C3b)"
+    about = "Rust engine capture and live RPC ingest (P3-C3a/P3-C3b/P3-C3c)"
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -37,6 +39,8 @@ pub struct Cli {
 
 #[derive(Subcommand, Debug)]
 pub enum Commands {
+    /// Run live replay pipeline and connect to send chain (P3-C3c)
+    Run(RunArgs),
     /// Capture full logs from Nitro node and optionally record RPC probe calls
     Capture(CaptureArgs),
     /// Run live replay pipeline in shadow mode (P3-C3b)
@@ -277,6 +281,21 @@ pub fn load_addresses(path: &Path) -> anyhow::Result<Vec<String>> {
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     match cli.command {
+        Commands::Run(args) => {
+            let stop_flag = Arc::new(AtomicBool::new(false));
+            let stop_flag_clone = stop_flag.clone();
+            ctrlc::set_handler(move || {
+                stop_flag_clone.store(true, Ordering::SeqCst);
+                eprintln!("\n[rh-engine run] Shutdown signal received, exiting gracefully...");
+            })
+            .expect("Error setting signal handler");
+            let summary = run_engine(args, stop_flag)?;
+            println!(
+                "[rh-engine run] Run completed successfully:\n{}",
+                serde_json::to_string_pretty(&summary)?
+            );
+            Ok(())
+        }
         Commands::Capture(args) => run_capture(args),
         Commands::Shadow(args) => run_shadow(args),
         Commands::CheckDeterminism(args) => run_check_determinism(args),
