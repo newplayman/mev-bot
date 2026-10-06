@@ -74,6 +74,8 @@ class IncumbentTx:
     raw_profit: int
     gross_profit_usd: Optional[float]
     gross_profit_info: Dict[str, Any]
+    last_recipient: Optional[str] = None
+    validation: Optional[Dict[str, Any]] = None
 
     @property
     def invoker(self) -> str:
@@ -125,6 +127,7 @@ def parse_swap_leg(
     token_out = ""
     amount_in = 0
     amount_out = 0
+    leg_recipient = ""
 
     if venue == "V2":
         if len(data_hex) < 256:
@@ -136,6 +139,7 @@ def parse_swap_leg(
 
         sender = ("0x" + topics[1][-40:].lower()) if len(topics) > 1 else ""
         to_addr = ("0x" + topics[2][-40:].lower()) if len(topics) > 2 else ""
+        leg_recipient = to_addr
         if not tx_from:
             tx_from = sender
         if not tx_to:
@@ -160,6 +164,7 @@ def parse_swap_leg(
 
         sender = ("0x" + topics[1][-40:].lower()) if len(topics) > 1 else ""
         recipient = ("0x" + topics[2][-40:].lower()) if len(topics) > 2 else ""
+        leg_recipient = recipient
         if not tx_from:
             tx_from = sender
         if not tx_to:
@@ -218,6 +223,7 @@ def parse_swap_leg(
         "token_out": token_out,
         "amount_in": amount_in,
         "amount_out": amount_out,
+        "recipient": leg_recipient,
     }
 
 
@@ -314,6 +320,7 @@ def extract_incumbent_arbitrages(
             raw_profit=raw_profit,
             gross_profit_usd=usd_profit,
             gross_profit_info=profit_info,
+            last_recipient=(swaps[-1].get("recipient") or None),
         ))
 
     return incumbents
@@ -354,6 +361,65 @@ def load_prices(path: Optional[Path], eth_usd: Optional[float]) -> Dict[str, flo
                 if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
                     prices[k.lower()] = float(v)
     return prices
+
+
+TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+
+
+def validate_incumbent(inc: "IncumbentTx", rec: Optional[Dict[str, Any]], decimals: Optional[Dict[str, int]] = None,
+                       prices: Optional[Dict[str, float]] = None, dust_usd: float = 1.0) -> Dict[str, Any]:
+    """Receipt net-flow validation of a cyclic incumbent.  actors = {tx.from, tx.to, decoded recipient of the last leg}.
+    net(token) = sum of ERC20 Transfer values INTO actors minus OUT of actors.
+      UNKNOWN      no txmeta record, or the record carries no receipt transfers (older txmeta);
+      UNCONFIRMED  the cycle token has no positive net inflow into the actors;
+      AMBIGUOUS    another token is net-acquired beyond dust (> dust_usd at known price+decimals, or any amount > 0
+                   when price/decimals are unknown) -- e.g. an aggregator split mistaken for a cycle;
+      CONFIRMED    cycle token net inflow > 0 and nothing else net-acquired beyond dust."""
+    if not rec or rec.get("error") or not isinstance(rec.get("transfers"), list):
+        return {"status": "UNKNOWN", "reason": "NO_RECEIPT_TRANSFERS"}
+    actors = {a for a in (str(rec.get("from") or "").lower(), str(rec.get("to") or "").lower(),
+                          str(inc.last_recipient or "").lower()) if a}
+    net: Dict[str, int] = defaultdict(int)
+    for t in rec["transfers"]:
+        tok = str(t.get("address") or "").lower()
+        try:
+            v = int(t.get("value"))
+        except (TypeError, ValueError):
+            continue
+        if str(t.get("to") or "").lower() in actors:
+            net[tok] += v
+        if str(t.get("from") or "").lower() in actors:
+            net[tok] -= v
+    cyc = inc.cycle_token.lower()
+    out = {"cycle_token_net": net.get(cyc, 0), "other_net_acquired": {}}
+    if net.get(cyc, 0) <= 0:
+        out.update(status="UNCONFIRMED", reason="NO_CYCLE_TOKEN_NET_INFLOW")
+        return out
+    decimals, prices = decimals or {}, prices or {}
+    for tok, v in net.items():
+        if tok == cyc or v <= 0:
+            continue
+        d, px = decimals.get(tok), prices.get(tok)
+        if d is not None and px is not None and px > 0:
+            usd = v / (10 ** d) * px
+            out["other_net_acquired"][tok] = {"raw": v, "usd": usd}
+            if usd > dust_usd:
+                out.update(status="AMBIGUOUS", reason="OTHER_TOKEN_NET_ACQUIRED")
+        else:
+            out["other_net_acquired"][tok] = {"raw": v, "usd": None}
+            out.update(status="AMBIGUOUS", reason="OTHER_TOKEN_NET_ACQUIRED_UNPRICED")
+    if "status" not in out:
+        out.update(status="CONFIRMED", reason="OK")
+    return out
+
+
+def validation_summary(incumbents: List["IncumbentTx"]) -> Dict[str, Any]:
+    out: Dict[str, Dict[str, Any]] = {}
+    for st in ("CONFIRMED", "AMBIGUOUS", "UNCONFIRMED", "UNKNOWN"):
+        grp = [i for i in incumbents if ((i.validation or {}).get("status") or "UNKNOWN") == st]
+        usd = [i.gross_profit_usd for i in grp if i.gross_profit_usd is not None]
+        out[st] = {"count": len(grp), "gross_usd_sum": sum(usd), "gross_usd_null_count": len(grp) - len(usd)}
+    return out
 
 
 def _pair_key(a: str, b: str) -> frozenset:
@@ -407,7 +473,8 @@ def match_incumbents(
             cb = window_end_block
         ep.update(taken_by_incumbent=False, incumbent_tx_hash=None, lag_blocks=None,
                   tx_index=None, incumbent_from=None, incumbent_to=None,
-                  incumbent_gross_profit=None, direction_verified=None)
+                  incumbent_gross_profit=None, direction_verified=None,
+                  incumbent_validation=None)
         ep["same_block_later_tx"] = None
         if ob is not None and ep.get("open_tx_index") is not None and ep.get("pool_cheap") and ep.get("pool_expensive"):
             ep["same_block_later_tx"] = sum(
@@ -431,6 +498,7 @@ def match_incumbents(
                           incumbent_from=meta.get("from") or inc.invoker_from,
                           incumbent_to=meta.get("to") or inc.invoker_to,
                           incumbent_gross_profit=inc.gross_profit_info,
+                          incumbent_validation=((inc.validation or {}).get("status") or "UNKNOWN"),
                           direction_verified=(d is True))
                 break
         result[i] = ep
@@ -515,6 +583,7 @@ def parse_args(argv=None):
     parser.add_argument("--token-prices", type=Path, default=None, help="JSON {token: usd}; overrides built-ins")
     parser.add_argument("--eth-usd", type=float, default=None, help="WETH USD price (USDG/USDC are built in as 1.0)")
     parser.add_argument("--txmeta", type=Path, default=None, help="txmeta jsonl(.gz) from collect txmeta")
+    parser.add_argument("--dust-usd", type=float, default=1.0, help="receipt validation: other-token net acquisition above this USD (or unpriced) -> AMBIGUOUS")
     parser.add_argument("--window-end-block", type=int, default=None, help="close bound for RIGHT_CENSORED episodes")
     parser.add_argument("--out", type=Path, default=Path("reports/attribution.json"))
     return parser.parse_args(argv)
@@ -537,7 +606,12 @@ def main(argv=None):
         iter_logs_from_shards(args.shards_dir), pool_meta_map=universe,
         token_decimals=load_decimals(args.decimals),
         token_prices=load_prices(args.token_prices, args.eth_usd), stats=stats)
-    matched, summary = match_incumbents(episodes, incumbents, load_txmeta(args.txmeta), window_end)
+    txm = load_txmeta(args.txmeta)
+    dmap, pmap = load_decimals(args.decimals), load_prices(args.token_prices, args.eth_usd)
+    for inc in incumbents:
+        inc.validation = validate_incumbent(inc, txm.get(inc.tx_hash.lower()), dmap, pmap, args.dust_usd)
+    matched, summary = match_incumbents(episodes, incumbents, txm, window_end)
+    summary["incumbent_validation"] = validation_summary(incumbents)
     summary.update(coverage_summary(stats, args.min_coverage))
     summary["window_end_block_used"] = window_end
     summary["hooked"] = hooked_incumbent_stats(incumbents, hooked_pools_of(universe))

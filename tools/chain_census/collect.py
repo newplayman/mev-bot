@@ -726,10 +726,32 @@ def _hex_int(v: Any) -> Optional[int]:
         return None
 
 
+TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+
+
+def receipt_transfers(rc: Dict[str, Any]) -> Optional[List[Dict[str, Any]]]:
+    """ERC20 Transfer logs of a receipt (3 topics; ERC721 has 4 and is skipped).  None when the receipt has no
+    `logs` list at all (cannot validate)."""
+    logs = rc.get("logs")
+    if not isinstance(logs, list):
+        return None
+    out = []
+    for l in logs:
+        t = l.get("topics") or []
+        if len(t) == 3 and str(t[0]).lower() == TRANSFER_TOPIC:
+            try:
+                val = int(l.get("data") or "0x0", 16)
+            except ValueError:
+                continue
+            out.append({"address": str(l.get("address") or "").lower(), "from": "0x" + str(t[1])[-40:].lower(),
+                        "to": "0x" + str(t[2])[-40:].lower(), "value": str(val)})
+    return out
+
+
 def build_txmeta_record(tx_hash: str, tx: Optional[Dict[str, Any]], rc: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     if not tx or not rc:
         return {"hash": tx_hash, "error": "TX_OR_RECEIPT_NOT_FOUND"}
-    return {
+    rec = {
         "hash": tx_hash,
         "from": (tx.get("from") or "").lower(),
         "to": (tx.get("to") or "").lower() or None,
@@ -743,6 +765,10 @@ def build_txmeta_record(tx_hash: str, tx: Optional[Dict[str, Any]], rc: Optional
         "blockNumber": _hex_int(rc.get("blockNumber")),
         "status": _hex_int(rc.get("status")),
     }
+    tr = receipt_transfers(rc)
+    if tr is not None:
+        rec["transfers"] = tr
+    return rec
 
 
 def collect_txmeta(rpc_client: Any, shards_dir: Path, out_file: Path, flush_every: int = 200,

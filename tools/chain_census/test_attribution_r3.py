@@ -427,3 +427,139 @@ def test_hooked_incumbent_stats_count_and_usd():
                                            raw_profit=1, gross_profit_usd=usd, gross_profit_info={})
     st = A.hooked_incumbent_stats([mk("0x1", (PA, PB), 2.5), mk("0x2", (PA, PC), 9.0), mk("0x3", (PB, PA), None), mk("0x4", (PB, PB), 1.5)], hooked)
     assert st == {"hooked_pools_known": 1, "incumbent_txs": 3, "gross_usd_sum": 4.0, "gross_usd_null_count": 1, "incumbent_txs_total": 4}
+
+
+# ---------------- r3h: receipt net-flow validation ----------------
+FROM_ = "0x455cf4c4" + "00" * 16
+TO_ = "0x" + "7a" * 20
+OTHER = "0x5173d4" + "00" * 17
+T6 = "0x" + "66" * 20          # a 6-decimals cycle token (USDC-like)
+RECIP = "0x" + "9b" * 20
+
+
+def vinc(cycle=X, recipient=None):
+    return IncumbentTx(tx_hash="0xv", block_number=1, transaction_index=0, invoker_from=FROM_, invoker_to=TO_, swap_count=2,
+                       pools=[PA, PB], tokens=[cycle, Y], cycle_token=cycle, raw_profit=1, gross_profit_usd=1.0,
+                       gross_profit_info={}, last_recipient=recipient)
+
+
+def tr(token, frm, to, v):
+    return {"address": token, "from": frm, "to": to, "value": str(v)}
+
+
+def vrec(transfers, **k):
+    d = {"hash": "0xv", "from": FROM_, "to": TO_}
+    if transfers is not None:
+        d["transfers"] = transfers
+    d.update(k)
+    return d
+
+
+def test_validation_confirmed_when_only_cycle_token_net_inflow():
+    ts = [tr(X, PA, TO_, 1_500_000), tr(X, TO_, PB, 1_000_000), tr(X, PB, FROM_, 400_000),     # net into {from,to}: +900k
+          tr(Y, PB, PA, 55)]                                                                   # pools shuffle Y among themselves
+    v = A.validate_incumbent(vinc(), vrec(ts))
+    assert v["status"] == "CONFIRMED" and v["cycle_token_net"] == 900_000
+
+
+def test_validation_ambiguous_other_token_net_acquired_real_evidence_shape():
+    # tx 0x2b9c9ef5.. from 0x455cf4c4: net-acquired 7.04e18 of token 0x5173d4.. -> AMBIGUOUS (unpriced -> any raw > 0)
+    ts = [tr(X, PA, FROM_, 10_000), tr(OTHER, PA, FROM_, 7_040_000_000_000_000_000)]
+    v = A.validate_incumbent(vinc(), vrec(ts))
+    assert v["status"] == "AMBIGUOUS" and v["reason"] == "OTHER_TOKEN_NET_ACQUIRED_UNPRICED"
+    assert v["other_net_acquired"][OTHER]["raw"] == 7_040_000_000_000_000_000
+
+
+def test_validation_dust_threshold_with_known_price_and_decimals():
+    small = [tr(X, PA, FROM_, 10_000), tr(OTHER, PA, FROM_, 500_000)]               # 0.5 USDC-like token at $1.0
+    big = [tr(X, PA, FROM_, 10_000), tr(OTHER, PA, FROM_, 1_000_001)]               # just over $1
+    d, p = {OTHER: 6}, {OTHER: 1.0}
+    assert A.validate_incumbent(vinc(), vrec(small), d, p, 1.0)["status"] == "CONFIRMED"
+    assert A.validate_incumbent(vinc(), vrec(big), d, p, 1.0)["status"] == "AMBIGUOUS"
+    exact = [tr(X, PA, FROM_, 10_000), tr(OTHER, PA, FROM_, 1_000_000)]              # exactly the dust -> not beyond dust
+    assert A.validate_incumbent(vinc(), vrec(exact), d, p, 1.0)["status"] == "CONFIRMED"
+    assert A.validate_incumbent(vinc(), vrec(big), d, p, 2.0)["status"] == "CONFIRMED"      # configurable dust
+    assert A.validate_incumbent(vinc(), vrec(big), {}, p, 1.0)["status"] == "AMBIGUOUS"     # decimals unknown -> ambiguous
+
+
+def test_validation_unconfirmed_no_net_inflow_to_from_to():
+    # profit went somewhere else (e.g. a third wallet): txs 0xfae85.. / 0xd516c.. show no net inflow to from/to
+    ts = [tr(X, PA, "0x" + "ee" * 20, 900_000), tr(X, FROM_, PB, 1_000_000), tr(X, PB, FROM_, 1_000_000)]
+    v = A.validate_incumbent(vinc(), vrec(ts))
+    assert v["status"] == "UNCONFIRMED" and v["cycle_token_net"] == 0
+    assert A.validate_incumbent(vinc(), vrec([tr(X, FROM_, PB, 5)]))["status"] == "UNCONFIRMED"      # net outflow
+    assert A.validate_incumbent(vinc(), vrec([]))["status"] == "UNCONFIRMED"                          # no transfers at all
+
+
+def test_validation_last_leg_recipient_counts_as_actor():
+    ts = [tr(X, PB, RECIP, 700)]
+    assert A.validate_incumbent(vinc(), vrec(ts))["status"] == "UNCONFIRMED"                          # recipient unknown
+    assert A.validate_incumbent(vinc(recipient=RECIP), vrec(ts))["status"] == "CONFIRMED"
+
+
+def test_validation_unknown_without_receipt_transfers_backward_compat():
+    assert A.validate_incumbent(vinc(), None)["status"] == "UNKNOWN"
+    assert A.validate_incumbent(vinc(), vrec(None))["status"] == "UNKNOWN"             # old txmeta without "transfers"
+    assert A.validate_incumbent(vinc(), {"hash": "0xv", "error": "boom"})["status"] == "UNKNOWN"
+
+
+def test_validation_summary_counts_and_sums():
+    mk = lambda st, usd: IncumbentTx(tx_hash="0x", block_number=1, transaction_index=0, invoker_from="f", invoker_to="t", swap_count=2,
+                                     pools=[PA, PB], tokens=[X, Y], cycle_token=X, raw_profit=1, gross_profit_usd=usd,
+                                     gross_profit_info={}, validation=({"status": st} if st else None))
+    s = A.validation_summary([mk("CONFIRMED", 2.0), mk("CONFIRMED", None), mk("AMBIGUOUS", 100.0), mk("UNCONFIRMED", 7.0), mk(None, 3.0)])
+    assert s["CONFIRMED"] == {"count": 2, "gross_usd_sum": 2.0, "gross_usd_null_count": 1}
+    assert s["AMBIGUOUS"]["gross_usd_sum"] == 100.0 and s["UNCONFIRMED"]["count"] == 1
+    assert s["UNKNOWN"] == {"count": 1, "gross_usd_sum": 3.0, "gross_usd_null_count": 0}
+
+
+def test_leg_recipient_decoded_for_v2_and_v3():
+    assert parse_swap_leg(v2_swap("0xt", 1, PA, 10, 0, 0, 5), META)["recipient"] == SENDER
+    lg3 = v3_swap("0xt", 2, PA, 10, -5)
+    assert parse_swap_leg(lg3, META)["recipient"] == SENDER
+    i = extract_incumbent_arbitrages(cycle_logs(), META)[0]
+    assert i.last_recipient == SENDER
+
+
+def test_txmeta_receipt_transfers_stored_and_erc721_skipped():
+    from tools.chain_census import collect as C
+    t = "0x" + "11" * 20
+    pad = lambda a: "0x" + a[2:].rjust(64, "0")
+    rc = {"gasUsed": "0x5", "logs": [
+        {"address": t.upper().replace("0X", "0x"), "topics": [C.TRANSFER_TOPIC, pad(PA), pad(FROM_)], "data": hex(7_000_000)},
+        {"address": t, "topics": [C.TRANSFER_TOPIC, pad(PA), pad(FROM_), "0x" + "00" * 31 + "05"], "data": "0x"},      # ERC721
+        {"address": t, "topics": ["0x" + "ab" * 32], "data": "0x"}]}
+    rec = C.build_txmeta_record("0xh", {"from": "0xAA", "to": "0xBB"}, rc)
+    assert rec["transfers"] == [{"address": t, "from": PA, "to": FROM_, "value": "7000000"}]
+    assert "transfers" not in C.build_txmeta_record("0xh", {"from": "0xAA"}, {"gasUsed": "0x5"})        # no logs list -> absent
+    assert C.build_txmeta_record("0xh", {"from": "0xAA"}, {"gasUsed": "0x5", "logs": []})["transfers"] == []
+
+
+def test_matching_carries_validation_status():
+    i = inc("0xm", 101, 0)
+    i.validation = {"status": "CONFIRMED"}
+    res, _ = match_incumbents([ep()], [i])
+    assert res[0]["incumbent_validation"] == "CONFIRMED"
+    res, _ = match_incumbents([ep()], [inc("0xn", 101, 0)])
+    assert res[0]["incumbent_validation"] == "UNKNOWN"
+
+
+def test_attribution_cli_runs_validation_end_to_end(tmp_path):
+    shards = tmp_path / "s"
+    shards.mkdir()
+    logs = cycle_logs(tx="0xarb", block=105, tx_idx=2)
+    with _gz.open(shards / "logs_100_199.jsonl.gz", "wt") as f:
+        for l in logs:
+            f.write(_json.dumps(l) + "\n")
+    wl = tmp_path / "wl.json"
+    wl.write_text(_json.dumps({"pools": {PA: {"token0": X, "token1": Y}, PB: {"token0": X, "token1": Y}}}))
+    epf = tmp_path / "ep.json"
+    epf.write_text(_json.dumps({"episodes": [dict(ep(open_b=100, close_b=110), episode_id="e1")], "window_end_block": 110, "flags": []}))
+    tm = tmp_path / "tm.jsonl.gz"
+    with _gz.open(tm, "wt") as f:
+        f.write(_json.dumps({"hash": "0xarb", "from": FROM_, "to": TO_, "transfers": [tr(X, PA, FROM_, 500_000)]}) + "\n")
+    out = tmp_path / "o.json"
+    A.main(["--episodes", str(epf), "--shards-dir", str(shards), "--watchlist", str(wl), "--txmeta", str(tm), "--out", str(out)])
+    r = _json.loads(out.read_text())
+    assert r["summary"]["incumbent_validation"]["CONFIRMED"]["count"] == 1
+    assert r["episodes"][0]["incumbent_validation"] == "CONFIRMED"
