@@ -6,7 +6,9 @@ import argparse
 import gzip
 import hashlib
 import json
+import os
 import re
+import tempfile
 import time
 import urllib.request
 from collections import defaultdict
@@ -168,6 +170,9 @@ def make_hook_pacer(rpc: str, max_rps: float, pause_file: Path | None = None, st
 def bytecode_probe(rpc: str, hooks: set[str], cache: Path, max_rps: float = 5.0, call=None, gate=None) -> dict:
     if max_rps <= 0 or max_rps > 25: raise ValueError("max-rps must be in (0, 25]")
     data = json.loads(cache.read_text()) if cache.exists() else {}
+    # Drop poisoned entries created by earlier versions so resume retries them.
+    data = {k:v for k,v in data.items() if not (isinstance(v, dict) and
+            (v.get("evidence") == "RPC_ERROR" or v.get("error")))}
     def request(method: str, params: list):
         validate_rpc_method(method)
         if gate: gate()
@@ -183,24 +188,32 @@ def bytecode_probe(rpc: str, hooks: set[str], cache: Path, max_rps: float = 5.0,
             result = response["result"]
         return result
     call_rpc = HookRpcClient(rpc, TokenBucket(max_rps)).call
+    calls = 0
     for addr in sorted(hooks):
         if addr.lower() in data: continue
-        try:
-            code = request("eth_getCode", [addr, "latest"])
-        except HookStopRequested:
-            break
-        except Exception as exc:
-            data[addr.lower()] = {"error": str(exc)[:240], "evidence":"RPC_ERROR"}
-            cache.parent.mkdir(parents=True, exist_ok=True); cache.write_text(json.dumps(data, indent=2, sort_keys=True)+"\n")
-            continue
+        calls += 1
+        code = request("eth_getCode", [addr, "latest"])
         raw = bytes.fromhex(code.removeprefix("0x"))
         sels = push4_selectors(code)
         kh=keccak.new(digest_bits=256); kh.update(raw)
         data[addr.lower()] = {"codehash": "0x"+kh.hexdigest(), "code_length":len(raw),
                               "selectors":sorted(sels), "hints":sorted({SELECTOR_HINTS[s] for s in sels if s in SELECTOR_HINTS}),
                               "hint_evidence":"INFERRED"}
-        cache.parent.mkdir(parents=True, exist_ok=True); cache.write_text(json.dumps(data, indent=2, sort_keys=True)+"\n")
+        _atomic_json(cache, data)
+    bytecode_probe.last_call_count = calls
     return data
+
+
+def _atomic_json(path: Path, value: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(value, stream, indent=2, sort_keys=True); stream.write("\n")
+            stream.flush(); os.fsync(stream.fileno())
+        os.replace(name, path)
+    finally:
+        if os.path.exists(name): os.unlink(name)
 
 
 def validate_rpc_method(method: str) -> None:
@@ -230,8 +243,8 @@ def debug_trace_probe(rpc: str, tx_hashes: list[str], sample: int, call=None, ma
                 response=call_rpc("debug_traceTransaction",[txh,{}])
                 if response.get("error"): raise RuntimeError(str(response["error"]))
             successes+=1
-    except Exception as exc:
-        return {"status":"DEBUG_UNAVAILABLE","requested":sample,"sampled":successes,"reason":str(exc)[:240]}
+    except Exception:
+        raise
     return {"status":"SAMPLED","requested":sample,"sampled":successes,"reason":None}
 
 
@@ -444,7 +457,7 @@ def analyze(registry: dict[str,dict], shards: list[dict], attribution: list[dict
         val=tx.get("validation") or {}
         h=str(tx.get("tx_hash") or tx.get("hash") or "").lower()
         if h and tx.get("touches_hooked") and val.get("status") in {"CONFIRMED","CONFIRMED_SINK"}:
-            target.setdefault(h, (float(val.get("confirmed_usd") or 0), tx))
+            target.setdefault(h, (float(val["confirmed_usd"]) if val.get("confirmed_usd") is not None else None, tx))
     ranked={}
     for row in pool_rows:
         ranked.setdefault(str(row.get("tx_hash") or "").lower(), 0.0)
@@ -454,12 +467,13 @@ def analyze(registry: dict[str,dict], shards: list[dict], attribution: list[dict
         if h in ranked: continue
         tx_pools=[str(p).lower() for p in tx.get("pools",[])]
         registered=[pools[p] for p in tx_pools if p in pools]
-        if not registered: reason="pool_not_in_registry"
-        elif not any(_hook_address(m) for m in registered): reason="no_hook"
-        else: reason="other"
-        missing[reason]["count"]+=1; missing[reason]["usd"]+=usd
-    attr_usd=sum(v[0] for v in target.values()); ranked_usd=sum(ranked.values())
-    gap_count=len(target)-len(ranked); gap_usd=attr_usd-ranked_usd
+        if usd is None and tx.get("validation",{}).get("cycle_token_net") is not None: reason="UNPRICED_CYCLE_TOKEN"
+        elif not registered: reason="POOL_NOT_IN_REGISTRY"
+        elif not any(_hook_address(m) for m in registered): reason="NO_HOOK"
+        else: reason="OTHER"
+        missing[reason]["count"]+=1; missing[reason]["usd"]+=usd or 0
+    attr_usd=sum(v[0] for v in target.values() if v[0] is not None); ranked_usd=sum(ranked.values())
+    gap_count=len(target)-len(set(target).intersection(ranked)); gap_usd=attr_usd-ranked_usd
     gap_ratio=max(abs(gap_count)/len(target) if target else 0, abs(gap_usd)/abs(attr_usd) if attr_usd else 0)
     realized_join={"attribution":{"count":len(target),"usd":attr_usd},
                    "ranked_hooks":{"count":len(ranked),"usd":ranked_usd},
@@ -477,6 +491,8 @@ def parse_args(argv=None):
     p.add_argument("--attribution",type=Path,action="append",required=True); p.add_argument("--onchain-quotes",type=Path)
     p.add_argument("--txmeta",type=Path); p.add_argument("--code-cache",type=Path)
     p.add_argument("--rpc"); p.add_argument("--max-rps",type=float,default=5)
+    p.add_argument("--hooks-from-attribution", dest="hooks_from_attribution", action="store_true", default=True)
+    p.add_argument("--all-registry-hooks", dest="hooks_from_attribution", action="store_false")
     p.add_argument("--pool-manager"); p.add_argument("--token-prices",type=Path,help="JSON map token -> {decimals, price_usd}")
     p.add_argument("--trace-sample",type=int,default=0); p.add_argument("--out",type=Path,required=True)
     p.add_argument("--window-hours",type=float,help="observed window duration; omitted means $/h is null")
@@ -490,12 +506,19 @@ def main(argv=None):
     for attribution_path in a.attribution: attrs.extend(read_records(attribution_path))
     quotes=read_records(a.onchain_quotes)
     code={}
-    hooks={str(x.get("hooks") or x.get("hook")).lower() for x in reg.values()}
+    registry_hooks={str(x.get("hooks") or x.get("hook")).lower() for x in reg.values()}
+    attr_pool_ids={str(pool).lower() for tx in attrs for pool in tx.get("pools",[])}
+    hooks=({str(reg[p].get("hooks") or reg[p].get("hook")).lower() for p in attr_pool_ids if p in reg}
+           if a.hooks_from_attribution else registry_hooks)
+    hooks.discard("none")
     if a.max_rps <= 0 or a.max_rps > 25: raise ValueError("max-rps must be in (0, 25]")
     rpc_client = gate = None
     if a.rpc:
         rpc_client, gate = make_hook_pacer(a.rpc,a.max_rps,a.pause_file,a.stop_file)
-    if a.rpc and a.code_cache: code=bytecode_probe(a.rpc,hooks,a.code_cache,a.max_rps,call=rpc_client.call,gate=gate)
+    calls=0
+    if a.rpc and a.code_cache:
+        code=bytecode_probe(a.rpc,hooks,a.code_cache,a.max_rps,call=rpc_client.call,gate=gate)
+        calls=bytecode_probe.last_call_count
     result=analyze(reg,shards,attrs,quotes,code,a.window_hours)
     prices=json.loads(a.token_prices.read_text()) if a.token_prices else None
     result["delta_reconciliation"]=(receipt_reconciliation(shards,read_records(a.txmeta),attrs,reg,a.pool_manager,prices)
@@ -505,7 +528,7 @@ def main(argv=None):
                 if (t.get("validation") or {}).get("status") in {"CONFIRMED","CONFIRMED_SINK"} and (t.get("tx_hash") or t.get("hash"))]
         result["debug_trace"]=debug_trace_probe(a.rpc,hashes,a.trace_sample,call=rpc_client.call,max_rps=a.max_rps,gate=gate) if a.rpc else debug_trace_result(a.trace_sample)
     a.out.parent.mkdir(parents=True,exist_ok=True); a.out.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n")
-    print(f"hooks={len(result['ranked_hooks'])} top_pools={len(result['top20_pools'])} output={a.out}")
+    print(f"hooks={len(result['ranked_hooks'])} getCode_calls={calls} top_pools={len(result['top20_pools'])} output={a.out}")
     return 0
 
 

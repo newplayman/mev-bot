@@ -93,7 +93,50 @@ def test_realized_join_gap_has_flag_and_reasons():
         "validation":{"status":"CONFIRMED","confirmed_usd":10}}
     join=analyze({},[],[tx],[],{})["realized_join"]
     assert join["flag"]=="JOIN_GAP"
-    assert join["difference_reasons"]["pool_not_in_registry"]=={"count":1,"usd":10.0}
+    assert join["difference_reasons"]["POOL_NOT_IN_REGISTRY"]=={"count":1,"usd":10.0}
+
+
+def test_join_gap_reasons_cover_unpriced_no_hook_and_other():
+    from tools.chain_census.hook_census import analyze
+    hook="0x0000000000000000000000000000000000002000"
+    registry={"h":{"hooks":hook,"venue":"v2"},"z":{"hooks":"0x"+"0"*40,"venue":"v4"}}
+    attrs=[
+        {"tx_hash":"unpriced","touches_hooked":True,"pools":["h"],"validation":{"status":"CONFIRMED","cycle_token_net":5}},
+        {"tx_hash":"nohook","touches_hooked":True,"pools":["z"],"validation":{"status":"CONFIRMED","confirmed_usd":2}},
+        {"tx_hash":"other","touches_hooked":True,"pools":["h"],"validation":{"status":"CONFIRMED","confirmed_usd":3}},
+    ]
+    join=analyze(registry,[],attrs,[],{})["realized_join"]
+    assert join["difference_reasons"]=={
+        "UNPRICED_CYCLE_TOKEN":{"count":1,"usd":0.0},"NO_HOOK":{"count":1,"usd":2.0},"OTHER":{"count":1,"usd":3.0}}
+
+
+def test_join_gap_counts_missing_rows_even_when_usd_difference_is_zero():
+    from tools.chain_census.hook_census import analyze
+    tx={"tx_hash":"zero","touches_hooked":True,"pools":["absent"],"validation":{"status":"CONFIRMED","confirmed_usd":0}}
+    join=analyze({},[],[tx],[],{})["realized_join"]
+    assert join["difference"]["count"]==1 and join["flag"]=="JOIN_GAP"
+
+
+def test_analyze_rechecks_hook_address_before_allocating(monkeypatch):
+    import tools.chain_census.hook_census as h
+    hook="0x0000000000000000000000000000000000002000"
+    tx={"tx_hash":"zero-hook","touches_hooked":True,"pools":["p"],"validation":{"status":"CONFIRMED","confirmed_usd":1}}
+    checks=[]
+    def address(meta):
+        checks.append(meta)
+        return int(hook,16) if len(checks)==1 else 0
+    monkeypatch.setattr(h,"_hook_address",address)
+    out=h.analyze({"p":{"hooks":hook,"venue":"v4"}},[],[tx],[],{})
+    assert not out["ranked_hooks"]
+    assert out["realized_join"]["difference_reasons"]["NO_HOOK"]["count"]==1
+
+
+def test_join_target_requires_touches_hooked():
+    from tools.chain_census.hook_census import analyze
+    hook="0x0000000000000000000000000000000000002000"
+    tx={"tx_hash":"ordinary","touches_hooked":False,"pools":["p"],"validation":{"status":"CONFIRMED","confirmed_usd":5}}
+    join=analyze({"p":{"hooks":hook,"venue":"v4"}},[],[tx],[],{})["realized_join"]
+    assert join["attribution"]=={"count":0,"usd":0}
 
 
 def test_duplicate_attribution_tx_is_counted_once_and_top_pools_aggregate():
@@ -176,6 +219,8 @@ def test_receipt_filters_nonhooked_and_native_and_deduplicates_transfer_logs():
     n=reconcile_receipt([{"currency0":"a","currency1":native,"amount0":-4,"amount1":4}],
                         [{"address":"a","from":"user","to":"manager","value":"4","logIndex":"4"}],"manager")
     assert n["hook_delta_by_token"] == {"a":0}
+    native_swap=calculate_hook_delta([{"currency0":"a","currency1":"native","amount0":-4,"amount1":4}],[])
+    assert "native" not in native_swap["hook_delta_by_token"]
 
 
 def test_receipt_same_pair_two_legs_is_decomposed_but_unknown_token_is_ambiguous():
@@ -303,8 +348,8 @@ def test_trace_urlopen_json_rpc_error_fails(monkeypatch):
         def __exit__(self,*_): return False
         def read(self): return b'{"error":{"code":-32601,"message":"unsupported"}}'
     monkeypatch.setattr("tools.chain_census.hook_census.urllib.request.urlopen",lambda *_a,**_k:Response())
-    result=debug_trace_probe("http://mock",["tx"],1)
-    assert result["status"]=="DEBUG_UNAVAILABLE" and result["sampled"]==0
+    with pytest.raises(RuntimeError,match="unsupported"):
+        debug_trace_probe("http://mock",["tx"],1)
 
 
 def test_caller_dependent_reachability_counts_error_subtypes():
@@ -345,24 +390,82 @@ def test_debug_trace_degradation_is_explicit():
     a = parse_args(["--registry","r","--attribution","a","--trace-sample","3","--out","o"])
     assert a.trace_sample == 3
     assert debug_trace_result(a.trace_sample)["status"] == "DEBUG_UNAVAILABLE"
-    r = debug_trace_probe("mock", ["tx"], 1, call=lambda *_: (_ for _ in ()).throw(RuntimeError("method unavailable")))
-    assert r["status"] == "DEBUG_UNAVAILABLE" and r["sampled"] == 0
+    with pytest.raises(RuntimeError,match="method unavailable"):
+        debug_trace_probe("mock", ["tx"], 1, call=lambda *_: (_ for _ in ()).throw(RuntimeError("method unavailable")))
     with pytest.raises(ValueError, match="max-rps"):
         debug_trace_probe("mock", [], 1, max_rps=26)
 
 
-def test_rpc_json_errors_are_explicit_and_bytecode_continues(tmp_path):
-    trace = debug_trace_probe("mock", ["tx"], 1,
-                              call=lambda *_: {"error":{"code":-32601,"message":"method not found"}})
-    assert trace["status"] == "DEBUG_UNAVAILABLE" and trace["sampled"] == 0
+def test_rpc_json_error_is_not_cached_and_resume_retries(tmp_path):
+    import json
+    with pytest.raises(RuntimeError,match="method not found"):
+        debug_trace_probe("mock", ["tx"], 1,
+                          call=lambda *_: {"error":{"code":-32601,"message":"method not found"}})
     cache=tmp_path/"code.json"; addresses={"0x1","0x2"}; seen=[]
     def rpc(method, params):
         seen.append(params[0])
-        if params[0] == "0x1": return {"error":{"code":-32000,"message":"denied"}}
+        if params[0] == "0x2": return {"error":{"code":-32000,"message":"denied"}}
         return "0x6000"
-    result=bytecode_probe("mock",addresses,cache,call=rpc)
-    assert set(seen)==addresses and result["0x1"]["evidence"]=="RPC_ERROR"
-    assert result["0x2"]["code_length"]==2
+    with pytest.raises(RuntimeError,match="denied"):
+        bytecode_probe("mock",addresses,cache,call=rpc)
+    saved=json.loads(cache.read_text())
+    assert "0x2" not in saved and len(saved)==1
+    with pytest.raises(RuntimeError,match="denied"):
+        bytecode_probe("mock",{"0x2"},cache,call=rpc)
+    assert seen.count("0x2")==2
+
+
+def test_bytecode_connection_timeout_and_stop_leave_cache_unpoisoned(tmp_path):
+    from tools.chain_census.hook_census import HookStopRequested
+    cache=tmp_path/"cache.json"
+    for error in (OSError("connection refused"),TimeoutError("request timed out"),HookStopRequested("stop")):
+        with pytest.raises(type(error)):
+            bytecode_probe("mock",{"0x1"},cache,call=lambda *_:(_ for _ in ()).throw(error))
+        assert not cache.exists()
+    with pytest.raises(TimeoutError,match="health pause"):
+        bytecode_probe("mock",{"0x1"},cache,call=lambda *_:"0x6000",
+                       gate=lambda:(_ for _ in ()).throw(TimeoutError("health pause timeout")))
+    assert not cache.exists()
+
+
+def test_bytecode_retries_preexisting_rpc_error_cache_entry(tmp_path):
+    import json
+    cache=tmp_path/"cache.json"
+    cache.write_text(json.dumps({"0x1":{"error":"old timeout","evidence":"RPC_ERROR"}}))
+    called=[]
+    result=bytecode_probe("mock",{"0x1"},cache,call=lambda *_:(called.append(1) or "0x6000"))
+    assert called==[1] and result["0x1"]["code_length"]==2
+
+
+def test_atomic_cache_replace_failure_preserves_previous_cache(tmp_path, monkeypatch):
+    import tools.chain_census.hook_census as h
+    cache=tmp_path/"cache.json"; cache.write_text('{"existing": {"code_length": 1}}\n')
+    before=cache.read_bytes()
+    monkeypatch.setattr(h.os,"replace",lambda *_:(_ for _ in ()).throw(OSError("interrupted before rename")))
+    with pytest.raises(OSError,match="interrupted"):
+        bytecode_probe("mock",{"0x1"},cache,call=lambda *_:"0x6000")
+    assert cache.read_bytes()==before
+    assert not list(tmp_path.glob(".cache.json.*.tmp"))
+
+
+def test_main_defaults_getcode_to_attribution_hooks_and_all_registry_is_explicit(tmp_path, monkeypatch, capsys):
+    import json
+    import tools.chain_census.hook_census as h
+    hook_a="0x0000000000000000000000000000000000002000"
+    hook_b="0x0000000000000000000000000000000000002040"
+    registry=tmp_path/"registry.json"; registry.write_text(json.dumps({"pools":{"a":{"hooks":hook_a,"venue":"v4"},"b":{"hooks":hook_b,"venue":"v4"}}}))
+    attr=tmp_path/"attr.json"; attr.write_text(json.dumps([{"pools":["a"]}]))
+    observed=[]
+    class Rpc:
+        def call(self,*_): raise AssertionError("probe should be stubbed")
+    monkeypatch.setattr(h,"make_hook_pacer",lambda *_:(Rpc(),lambda:None))
+    def probe(_rpc,hooks,*_args,**_kwargs):
+        observed.append(set(hooks)); h.bytecode_probe.last_call_count=len(hooks); return {}
+    monkeypatch.setattr(h,"bytecode_probe",probe)
+    base=["--registry",str(registry),"--attribution",str(attr),"--rpc","mock","--code-cache",str(tmp_path/"cache"),"--out",str(tmp_path/"out")]
+    assert h.main(base)==0 and observed[-1]=={hook_a}
+    assert "getCode_calls=1" in capsys.readouterr().out
+    assert h.main([*base,"--all-registry-hooks"])==0 and observed[-1]=={hook_a,hook_b}
 
 
 def test_rpc_rate_cap_and_lag_pacer_pauses_then_resumes(tmp_path):
