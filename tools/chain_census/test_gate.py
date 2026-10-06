@@ -528,3 +528,49 @@ def test_null_last_applied_block_is_no_engine_state_even_with_fields(tmp_path):
     res = gate.run_gate(write_fs(tmp_path, L, pools), Chain(1000, {L: st}), None)
     assert res["no_engine_state_counts"] == {"NO_ENGINE_STATE": 1}
     assert (res["venues"]["v2"]["verified"], res["venues"]["v2"]["total"]) == (1, 1)
+
+
+# ---------------- benign zero-net stale bitmap bits ----------------
+STALE_TICK = 219240            # compressed 3654 (spacing 60) -> word 3654>>8 == 14, bit 70
+LIVE_TICK = (3584 + 3) * 60    # word 14, bit 3
+
+
+def stale_pool(ticks, eng_word, **k):
+    return v3_pool(ticks, [(14, eng_word)], tick_spacing=60, **k)
+
+
+def test_zero_net_stale_extra_bit_is_consistent(tmp_path):
+    assert (STALE_TICK // 60) >> 8 == 14 and (STALE_TICK // 60) & 255 == 70
+    ticks = [(LIVE_TICK, 777), (STALE_TICK, 0)]
+    pool = stale_pool(ticks, (1 << 3) | (1 << 70))
+    res, _ = run_v3(tmp_path, pool, v3_chain(V3P, ticks, [(14, 1 << 3)]))
+    assert res["venues"]["v3"]["verified"] == 1
+    assert res["tick_check"]["zero_net_stale_ticks"] == 1
+    assert res["verified_bitmap_words"][V3P] == [14]
+
+
+def test_extra_bit_with_nonzero_net_or_unknown_tick_still_mismatch(tmp_path):
+    nz = [(LIVE_TICK, 777), (STALE_TICK, 5)]                                    # net != 0 on the extra tick
+    res, _ = run_v3(tmp_path, stale_pool(nz, (1 << 3) | (1 << 70)), v3_chain(V3P, nz, [(14, 1 << 3)]))
+    assert res["failure_samples"][0]["verdict"] == "BITMAP_MISMATCH"
+    assert res["failure_samples"][0]["first_diff"]["word"] == 14
+    unk = [(LIVE_TICK, 777)]                                                     # extra tick absent from tick_sample
+    res, _ = run_v3(tmp_path, stale_pool(unk, (1 << 3) | (1 << 70)), v3_chain(V3P, unk, [(14, 1 << 3)]))
+    assert res["failure_samples"][0]["verdict"] == "BITMAP_MISMATCH"
+    assert res["tick_check"]["zero_net_stale_ticks"] == 0
+
+
+def test_missing_bit_stays_mismatch_even_with_stale_extra(tmp_path):
+    ticks = [(LIVE_TICK, 777), (STALE_TICK, 0)]
+    # engine: bits {70}; chain: bits {3}  -> engine lacks live bit 3 (chain has it) AND has stale bit 70
+    res, _ = run_v3(tmp_path, stale_pool(ticks, 1 << 70), v3_chain(V3P, ticks, [(14, 1 << 3)]))
+    assert res["failure_samples"][0]["verdict"] == "BITMAP_MISMATCH"
+
+
+def test_word_consistency_unit_cases():
+    eng = {"tick_spacing": 60, "tick_sample": [{"tick": STALE_TICK, "liquidity_net": "0"}]}
+    assert gate.word_consistency(eng, 14, 1 << 70, 0) == ("zero_net_stale", 1)
+    assert gate.word_consistency(eng, 14, 5, 5) == ("equal", 0)
+    assert gate.word_consistency(eng, 14, 1 << 70, None)[0] == "mismatch"
+    assert gate.word_consistency(dict(eng, tick_spacing=None), 14, 1 << 70, 0)[0] == "mismatch"
+    assert gate.word_consistency(eng, 15, 1 << 70, 0)[0] == "mismatch"          # same bit, other word -> different tick

@@ -310,31 +310,70 @@ def read_tick_state(pools: Dict[str, Dict[str, Any]], reader: RpcReader, block_h
     return out
 
 
-def compare_ticks(eng: Dict[str, Any], chain: Dict[str, Any]) -> Tuple[str, Optional[Dict[str, Any]], List[int]]:
-    """Returns (verdict, first_diff, matched_words).  verdict: VERIFIED|NO_TICK_SAMPLE|TICK_NET_MISMATCH|
-    BITMAP_MISMATCH|ERROR.  Only samples inside the engine window are compared; matched_words are the
-    in-window sampled words equal on chain (words outside the window are WORD_NOT_IN_WINDOW: never matched)."""
+def word_consistency(eng: Dict[str, Any], wi: int, ev: int, cv: Optional[int]) -> Tuple[str, int]:
+    """Compares one bitmap word.  Returns ("equal"|"zero_net_stale"|"mismatch", n_stale_bits).
+    Benign case: every bit the ENGINE has but the chain lacks is a tick present in the engine's tick_sample with
+    liquidity_net == 0 (burned to zero; the engine keeps a zero-net entry, harmless since crossing adds 0).
+    A bit missing in the engine (chain has, engine lacks), or an extra bit whose tick is not in tick_sample
+    (net unknown) / has net != 0, stays a mismatch."""
+    if cv is None:
+        return "mismatch", 0
+    if ev == cv:
+        return "equal", 0
+    if cv & ~ev:                                   # chain has bits the engine lacks
+        return "mismatch", 0
+    sp = _to_int(eng.get("tick_spacing"))
+    if sp is None or sp <= 0:
+        return "mismatch", 0
+    nets = {}
+    for t in eng.get("tick_sample") or []:
+        tk, net = _int_key(t.get("tick")), _to_int(t.get("liquidity_net"))
+        if tk is not None and net is not None:
+            nets[tk] = net
+    extra = ev & ~cv
+    n = 0
+    for bit in range(256):
+        if (extra >> bit) & 1:
+            tick = (wi * 256 + bit) * sp
+            if nets.get(tick) != 0:
+                return "mismatch", 0
+            n += 1
+    return "zero_net_stale", n
+
+
+def compare_ticks(eng: Dict[str, Any], chain: Dict[str, Any]) -> Tuple[str, Optional[Dict[str, Any]], List[int], int]:
+    """Returns (verdict, first_diff, matched_words, zero_net_stale_ticks).  verdict: VERIFIED|NO_TICK_SAMPLE|
+    TICK_NET_MISMATCH|BITMAP_MISMATCH|ERROR.  Only samples inside the engine window are compared; matched_words are
+    the in-window sampled words equal (or benignly zero-net-stale) on chain."""
     if eng.get("tick_sample") is None or eng.get("bitmap_sample") is None:
-        return "NO_TICK_SAMPLE", None, []
+        return "NO_TICK_SAMPLE", None, [], 0
     t_in, w_in, _w_out, _t_out = split_by_window(eng)
-    matched = []
+    matched: List[int] = []
+    stale = 0
+    first_bad = None
     for w in w_in:
         wi, ev = _int_key(w), _to_int(eng["bitmap_sample"][w])
-        if wi is not None and ev is not None and chain["words"].get(wi) == ev:
+        if wi is None or ev is None:
+            first_bad = first_bad or {"word": wi, "engine": ev, "chain": None}
+            continue
+        st, n = word_consistency(eng, wi, ev, chain["words"].get(wi))
+        if st == "mismatch":
+            first_bad = first_bad or {"word": wi, "engine": ev, "chain": chain["words"].get(wi)}
+        else:
             matched.append(wi)
+            stale += n
+    matched.sort()
     if chain["errors"]:
-        return "ERROR", {"error": chain["errors"][0]}, sorted(matched)
+        return "ERROR", {"error": chain["errors"][0]}, matched, stale
     for t in t_in:
         tk, ev = _int_key(t.get("tick")), _to_int(t.get("liquidity_net"))
         if tk is None or ev is None:
-            return "TICK_NET_MISMATCH", {"tick": t.get("tick"), "error": "UNPARSABLE_ENGINE_SAMPLE"}, sorted(matched)
+            return "TICK_NET_MISMATCH", {"tick": t.get("tick"), "error": "UNPARSABLE_ENGINE_SAMPLE"}, matched, stale
         if chain["ticks"].get(tk) != ev:
-            return "TICK_NET_MISMATCH", {"tick": tk, "engine": ev, "chain": chain["ticks"].get(tk)}, sorted(matched)
-    for w in w_in:
-        wi, ev = _int_key(w), _to_int(eng["bitmap_sample"][w])
-        if wi is None or ev is None or chain["words"].get(wi) != ev:
-            return "BITMAP_MISMATCH", {"word": wi, "engine": ev, "chain": chain["words"].get(wi)}, sorted(matched)
-    return "VERIFIED", None, sorted(matched)
+            return "TICK_NET_MISMATCH", {"tick": tk, "engine": ev, "chain": chain["ticks"].get(tk)}, matched, stale
+    if first_bad is not None:
+        return "BITMAP_MISMATCH", first_bad, matched, stale
+    return "VERIFIED", None, matched, stale
 
 
 def engine_state_class(venue: str, p: Dict[str, Any]) -> Optional[str]:
@@ -440,18 +479,19 @@ def run_gate(final_state_path: Optional[Path], client: Any, out_path: Optional[P
     tick_chain = read_tick_state({k: pools[k] for k in price_ok}, reader, block_hex) if price_ok else {}
     tick_counts: Counter = Counter()
     verified_words: Dict[str, List[int]] = {}
-    ticks_checked = words_checked = words_not_in_window = ticks_not_in_window = 0
+    ticks_checked = words_checked = words_not_in_window = ticks_not_in_window = zero_net_stale_ticks = 0
     for pk, tc in tick_chain.items():
         t_in, w_in, w_out, t_out = split_by_window(pools[pk])
         ticks_checked += len(t_in)
         words_checked += len(w_in)
         words_not_in_window += len(w_out)
         ticks_not_in_window += len(t_out)
-        v, d, mw = compare_ticks(pools[pk], tc)
+        v, d, mw, zs = compare_ticks(pools[pk], tc)
+        zero_net_stale_ticks += zs
         tick_chain[pk] = {"verdict": v, "diff": d}
         verified_words[pk] = mw
         tick_counts[v] += 1
-    tick_check = {"pools_checked": len(tick_chain), "ticks_checked": ticks_checked, "words_checked": words_checked,
+    tick_check = {"pools_checked": len(tick_chain), "ticks_checked": ticks_checked, "words_checked": words_checked, "zero_net_stale_ticks": zero_net_stale_ticks,
                   "words_not_in_window": words_not_in_window, "ticks_not_in_window": ticks_not_in_window,
                   "extra_rpc_calls": reader.calls - calls_before, "elapsed_s": round(time.monotonic() - t_tick, 3),
                   "verdict_counts": dict(tick_counts)}
