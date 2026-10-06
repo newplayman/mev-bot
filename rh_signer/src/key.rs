@@ -103,6 +103,19 @@ impl RedactedKey {
     }
 }
 
+#[cfg(feature = "lprobe")]
+impl RedactedKey {
+    /// Narrow accessor strictly enabled under the `lprobe` feature for the landing probe tool.
+    /// Exposes a temporary borrow of the signing key for signing pure probe transfers.
+    /// Real engine and submit builds compile with default features (no `lprobe`).
+    pub fn with_signing_key_for_lprobe<F, R>(&self, f: F) -> R
+    where
+        F: FnOnce(&k256::ecdsa::SigningKey) -> R,
+    {
+        f(&self.signing_key)
+    }
+}
+
 #[cfg(test)]
 impl RedactedKey {
     pub fn from_signing_key(signing_key: SigningKey) -> Self {

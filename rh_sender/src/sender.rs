@@ -559,6 +559,151 @@ impl Sender {
             connection_idx: conn_idx,
         })
     }
+
+    /// Narrow, direct transaction transmission path for the landing probe (rh-lprobe).
+    ///
+    /// Exclusively compiled under the `lprobe` feature. Never compiled into rh_engine or rh_submit.
+    /// Reuses the exact same production TLS + keep-alive connection pool as `send_raw`,
+    /// but measures synchronous write latency and HTTP response latency without involving
+    /// the arbitrage journal/Permit system or background reader threads.
+    #[cfg(feature = "lprobe")]
+    pub fn send_probe_raw(
+        &mut self,
+        raw_tx_bytes: &[u8],
+        tx_hash: &str,
+    ) -> Result<ProbeSendOutcome, SendError> {
+        if self.halted.is_halted() {
+            let reason = self.halted.reason().unwrap_or_else(|| "previous failure".to_string());
+            return Err(SendError::Halted(format!("sender is halted: {}", reason)));
+        }
+
+        let req_id = self.req_counter.fetch_add(1, Ordering::SeqCst);
+        self.write_buf.clear();
+        let hex_payload = hex::encode(raw_tx_bytes);
+        let json_body = format!(
+            r#"{{"jsonrpc":"2.0","id":{},"method":"eth_sendRawTransaction","params":["0x{}"]}}"#,
+            req_id, hex_payload
+        );
+        let http_request = format!(
+            "POST / HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{}",
+            self.host,
+            json_body.len(),
+            json_body
+        );
+        self.write_buf.extend_from_slice(http_request.as_bytes());
+        *self.last_built_bytes.lock().unwrap() = self.write_buf.clone();
+
+        if self.mode != Mode::Live {
+            return Err(SendError::Refused(
+                "refuse mode: built request bytes, refused broadcast at choke point without writing".to_string(),
+            ));
+        }
+
+        // Select a healthy pre-warmed connection without inline reconnect
+        let mut chosen_slot = None;
+        for offset in 0..2 {
+            let idx = (self.active_conn_idx + offset) % 2;
+            let conn_arc = &self.connections[idx];
+            if let Ok(guard) = conn_arc.try_lock()
+                && let Some(ref conn) = *guard
+                && conn.is_healthy()
+            {
+                chosen_slot = Some((idx, conn_arc.clone()));
+                break;
+            }
+        }
+
+        let (conn_idx, conn_arc) = match chosen_slot {
+            Some(pair) => pair,
+            None => {
+                let mut found = None;
+                for offset in 0..2 {
+                    let idx = (self.active_conn_idx + offset) % 2;
+                    let conn_arc = &self.connections[idx];
+                    if let Ok(guard) = conn_arc.lock()
+                        && let Some(ref conn) = *guard
+                        && conn.is_healthy()
+                    {
+                        found = Some((idx, conn_arc.clone()));
+                        break;
+                    }
+                }
+                match found {
+                    Some(pair) => pair,
+                    None => {
+                        self.no_healthy_counter.fetch_add(1, Ordering::SeqCst);
+                        return Err(SendError::NoHealthyConnection);
+                    }
+                }
+            }
+        };
+
+        self.active_conn_idx = (conn_idx + 1) % 2;
+
+        let mut conn_guard = conn_arc.lock().map_err(|_| {
+            SendError::Transport("failed to acquire connection lock".to_string())
+        })?;
+
+        let conn = match conn_guard.as_mut() {
+            Some(c) if c.is_healthy() => c,
+            _ => {
+                self.no_healthy_counter.fetch_add(1, Ordering::SeqCst);
+                return Err(SendError::NoHealthyConnection);
+            }
+        };
+
+        let write_start = Instant::now();
+        let bytes_written = match conn.write_http_request(&self.write_buf) {
+            Ok(n) => n,
+            Err(e) => {
+                conn.mark_broken();
+                self.halted.trip(&format!("write failure: {}", e));
+                return Err(SendError::Transport(e.to_string()));
+            }
+        };
+        let write_latency_ns = write_start.elapsed().as_nanos() as u64;
+
+        let resp_start = Instant::now();
+        let (status, body) = match conn.read_http_response() {
+            Ok(pair) => pair,
+            Err(e) => {
+                conn.mark_broken();
+                self.halted.trip(&format!("read failure: {}", e));
+                return Err(SendError::Transport(e.to_string()));
+            }
+        };
+        let response_latency_ns = resp_start.elapsed().as_nanos() as u64;
+
+        let classification = crate::classify::classify_response(status, &body, tx_hash);
+        if classification.should_halt() {
+            let snippet: String = body.chars().take(200).collect();
+            self.halted.trip(&format!(
+                "classification {}: {}",
+                classification.as_str(),
+                snippet
+            ));
+        }
+
+        Ok(ProbeSendOutcome {
+            bytes_written,
+            write_latency_ns,
+            response_latency_ns,
+            http_status: status,
+            classification,
+            response_body: body,
+        })
+    }
+}
+
+#[cfg(feature = "lprobe")]
+#[derive(Debug, Clone)]
+pub struct ProbeSendOutcome {
+    pub bytes_written: usize,
+    pub write_latency_ns: u64,
+    pub response_latency_ns: u64,
+    pub http_status: u16,
+    pub classification: crate::types::ResponseClassification,
+    pub response_body: String,
 }
 
 impl Drop for Sender {
