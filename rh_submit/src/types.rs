@@ -65,7 +65,7 @@ impl SubmitInput {
 
         let l2_head_block = val
             .get("l2_head_block")
-            .and_then(|v| v.as_u64().or_else(|| v.as_i64().map(|i| i as u64)))
+            .and_then(|v| v.as_u64())
             .ok_or_else(|| SubmitError::InvalidInput("missing 'l2_head_block'".into()))?;
 
         let now_unix = val
@@ -78,7 +78,6 @@ impl SubmitInput {
             .and_then(|v| {
                 v.as_u64()
                     .map(|n| n as u128)
-                    .or_else(|| v.as_i64().map(|n| n as u128))
                     .or_else(|| v.as_str().and_then(|s| {
                         let clean = s.trim();
                         if clean.starts_with("0x") || clean.starts_with("0X") {
@@ -115,8 +114,8 @@ impl SubmitInput {
             .map_err(|e| SubmitError::InvalidInput(e.to_string()))?;
 
         let parse_u64 = |v: &serde_json::Value| -> Option<u64> {
+            // Negative numbers are rejected (as_u64() is None for them); never wrap via `as u64`.
             v.as_u64()
-                .or_else(|| v.as_i64().map(|n| n as u64))
                 .or_else(|| v.as_str().and_then(|s| {
                     let clean = s.trim();
                     if clean.starts_with("0x") || clean.starts_with("0X") {
@@ -147,7 +146,6 @@ impl SubmitInput {
             .and_then(|v| {
                 v.as_u64()
                     .map(|n| n as u128)
-                    .or_else(|| v.as_i64().map(|n| n as u128))
                     .or_else(|| v.as_str().and_then(|s| {
                         let clean = s.trim();
                         if clean.starts_with("0x") || clean.starts_with("0X") {
@@ -166,7 +164,6 @@ impl SubmitInput {
             .and_then(|v| {
                 v.as_u64()
                     .map(|n| n as u128)
-                    .or_else(|| v.as_i64().map(|n| n as u128))
                     .or_else(|| v.as_str().and_then(|s| {
                         let clean = s.trim();
                         if clean.starts_with("0x") || clean.starts_with("0X") {
