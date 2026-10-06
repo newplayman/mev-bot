@@ -62,3 +62,9 @@ python3 -m tools.chain_census.report --decisions data/decisions.jsonl.gz --gate-
 2. 金额只报采集窗口内实际合计，禁止外推 24h。
 3. decimals 来自 registry，读不到填 null，禁止默认 18。
 4. 闸门 fail-closed：未验证/未运行的 venue/factory 其 episode 从总判中排除并计数。
+
+## r3c 增补（口径）
+- gate 现在对 V3/V4 池额外校验引擎导出的 `tick_sample`（liquidityNet）与 `bitmap_sample`（tickBitmap 字），仍钉在 L；缺样本 → `NO_TICK_SAMPLE`（未验证，仍在分母）。tick 表只比样本，不是全表。
+- report 可选输入：`--engine-metrics`（是否 `--census-eager-hooked`；打开时 hooked 池窗口与现网不一一对应，只用于排序）、`--pool-whitelist`（NOT_IN_WHITELIST 行）、`--registry`（unknown_pool 分类）。TAX_UNKNOWN 行取峰值信号 `tax_status != KNOWN`。
+- episode 的 V3/V4 腿用 `leg_tick_spans` 对照 gate 已验证的 bitmap 字：越界 → `TICKS_BEYOND_SAMPLE`，缺失/不自洽 → `TICK_SPAN_UNKNOWN`，均不计入已验证总判。
+- window_missing 归因：仅 `BOOTSTRAP_FAILED` 为真池失效，其余 `ra_window_cause` 为普查口径伪影。
