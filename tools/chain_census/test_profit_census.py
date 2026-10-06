@@ -329,6 +329,8 @@ def test_v3_jit_spans_mint_swap_burn_transactions_same_block(tmp_path):
     assert row["category"]=="JIT"
     assert row["evidence"]["trigger"]["add_tx"]==mint_tx
     assert row["evidence"]["trigger"]["swap_tx"]==swap_tx
+    assert row["evidence"]["trigger"]["actor_kind"]=="V3_OWNER"
+    assert row["evidence"]["trigger"]["swap_log_index"]==2
 
 
 def test_backrun_large_prior_swap_positive_and_near_miss(tmp_path):

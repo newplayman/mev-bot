@@ -83,16 +83,16 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
             tx_index=int(m.get("transactionIndex") or l.get("transactionIndex") or 0)
             if t0==MINT and len(ts)>3:
                 pool=str(l.get("address") or "").lower(); owner="0x"+str(ts[1])[-40:].lower()
-                liquidity_by_pool[pool].append((block,tx_index,idx,"add",owner,h))
+                liquidity_by_pool[pool].append((block,tx_index,idx,"add",owner,h,"V3_OWNER"))
             elif t0==BURN and len(ts)>1:
                 pool=str(l.get("address") or "").lower(); owner="0x"+str(ts[1])[-40:].lower()
-                liquidity_by_pool[pool].append((block,tx_index,idx,"remove",owner,h))
+                liquidity_by_pool[pool].append((block,tx_index,idx,"remove",owner,h,"V3_OWNER"))
             elif t0==MODIFY and len(ts)>2:
                 pool=str(ts[1]).lower(); data=str(l.get("data") or "0x0").removeprefix("0x")
                 raw=int(data[128:192],16)&((1<<256)-1) if len(data)>=192 else 0
                 delta=raw-(1<<256) if raw&(1<<255) else raw
                 owner="0x"+str(ts[2])[-40:].lower()
-                if delta: liquidity_by_pool[pool].append((block,tx_index,idx,"add" if delta>0 else "remove",owner,h))
+                if delta: liquidity_by_pool[pool].append((block,tx_index,idx,"add" if delta>0 else "remove",owner,h,"V4_SENDER"))
     for seq in swaps_by_pool.values(): seq.sort(key=lambda x:(x[0],x[4],x[1]))
     for seq in liquidity_by_pool.values(): seq.sort()
     for h,m in txmeta.items():
@@ -179,7 +179,6 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
                     # JIT sequence may span three transactions in one block; event owner is the
                     # V3 indexed owner or the V4 indexed sender, using the declared event layout.
                     pool_events=[x for x in liquidity_by_pool.get(p,[]) if x[0]==block]
-                    own_key=(block,int(m.get("transactionIndex") or 0),10**18)
                     for add in pool_events:
                         if add[3]!="add" or add[5]==h: continue
                         for swap_item in swaps_by_pool.get(p,[]):
@@ -187,8 +186,8 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
                             if swap_item[0]!=block or swap_item[2]==h or not (add[:3]<swap_key): continue
                             for remove in pool_events:
                                 if remove[3]=="remove" and remove[4]==add[4] and remove[5]==h and swap_key<remove[:3]:
-                                    cat="JIT"; triggered={"pool":p,"owner":add[4],"add_tx":add[5],"swap_tx":swap_item[2],"remove_tx":remove[5],"block":block,
-                                        "liquidity_log_indexes":[add[2],remove[2]],"swap_log_index":swap_item[2]}; break
+                                    cat="JIT"; triggered={"pool":p,"liquidity_actor":add[4],"actor_kind":add[6],"add_tx":add[5],"swap_tx":swap_item[2],"remove_tx":remove[5],"block":block,
+                                        "liquidity_log_indexes":[add[2],remove[2]],"swap_log_index":swap_item[1]}; break
                             if triggered: break
                         if triggered: break
                     if triggered is None and pool_events and own:
