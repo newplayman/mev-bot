@@ -502,7 +502,7 @@ impl PresendJournal {
 
             if target_wp > scanned_wp {
                 #[cfg(test)]
-                if let Some(hook) = self.hello_scan_test_hook.lock().unwrap().take() {
+                if let Some(hook) = self.hello_scan_test_hook.lock().unwrap().clone() {
                     hook.0.wait();
                     hook.1.wait();
                 }
@@ -545,7 +545,7 @@ impl PresendJournal {
         };
         if final_wp > scanned_wp {
             #[cfg(test)]
-            if let Some(hook) = self.hello_scan_test_hook.lock().unwrap().take() {
+            if let Some(hook) = self.hello_scan_test_hook.lock().unwrap().clone() {
                 hook.0.wait();
                 hook.1.wait();
             }
@@ -2046,5 +2046,72 @@ mod tests {
         scanner.join().unwrap().unwrap();
 
         assert!(append_lock_free, "M18 regression: hello scan held the append lock while reading");
+    }
+
+    #[test]
+    fn test_hello_final_round_fallback_scans_outside_append_lock_and_accepts_racing_append() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let temp_dir = tempfile::tempdir().unwrap();
+        let dir = temp_dir.path().join("secure");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let journal = Arc::new(
+            PresendJournal::open_with_options(
+                &dir.join("hello_final_round.bin"),
+                JournalOptions {
+                    capacity: 64 * 1024,
+                    use_odsync: false,
+                    enable_bg_extender: false,
+                    low_water_mark_slots: 0,
+                },
+            )
+            .unwrap(),
+        );
+        let make_order = |id: &str, seq| OrderSent {
+            msg_type: "order_sent".to_string(),
+            seq,
+            ts_ms: 1000,
+            order_id: id.to_string(),
+            lease_id: "L1".to_string(),
+            nonce: seq,
+            tx_hash: "0x111".to_string(),
+            worst_case_wei: 1000,
+            quote_block: 10,
+            head_block_at_send: 10,
+            journal_seq: seq,
+            t_int_ns: 500,
+            classification: None,
+        };
+        journal.append_intent(&make_order("baseline", 1)).unwrap();
+
+        // Three races force all incremental rounds to retry; the fourth pauses the fallback scan.
+        let hook = Arc::new((Barrier::new(2), Barrier::new(2)));
+        *journal.hello_scan_test_hook.lock().unwrap() = Some(hook.clone());
+        let scanner_journal = journal.clone();
+        let scanner = std::thread::spawn(move || scanner_journal.hello_state_cached());
+        let mut append_lock_free = Vec::new();
+        for round in 0..4 {
+            hook.0.wait();
+            let lock_free = match journal.inner.try_lock() {
+                Ok(guard) => {
+                    drop(guard);
+                    true
+                }
+                Err(_) => false,
+            };
+            append_lock_free.push(lock_free);
+            if lock_free {
+                journal
+                    .append_intent(&make_order(&format!("racing-{round}"), round + 2))
+                    .unwrap();
+            }
+            hook.1.wait();
+        }
+
+        let scan = scanner.join().unwrap().expect("final-round hello scan");
+        assert!(append_lock_free.into_iter().all(|free| free), "hello scan held append lock in a round or final fallback");
+        assert!(scan.open_orders.iter().any(|order| order.order_id == "racing-2"));
+        assert!(!scan.open_orders.iter().any(|order| order.order_id == "racing-3"));
     }
 }
