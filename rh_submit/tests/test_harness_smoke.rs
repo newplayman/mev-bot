@@ -1,3 +1,5 @@
+mod common;
+
 use serde_json::Value;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
@@ -71,7 +73,7 @@ fn test_harness_full_chain_smoke() {
             break;
         }
     }
-    let golden_record_str = first_golden_line.expect("no ok golden record found");
+    let golden_record_str = common::golden_record_line(&first_golden_line.expect("no ok golden record found"));
     let mut golden_record: Value = serde_json::from_str(&golden_record_str).unwrap();
     let current_now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

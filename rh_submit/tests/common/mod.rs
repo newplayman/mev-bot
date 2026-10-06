@@ -396,10 +396,28 @@ pub fn create_test_mock_sender(mock_server: &MockTlsServer, mode: SenderMode) ->
 /// Golden orders predate the N1 tokenBase tax gate; tests that replay them provide known-zero tax.
 pub fn golden_inputs(inputs: &serde_json::Value) -> serde_json::Value {
     let mut v = inputs.clone();
+    if let Some(config) = v.get_mut("config").and_then(|c| c.as_object_mut()) {
+        config.entry("executor_version").or_insert_with(|| serde_json::json!("v2"));
+        config.entry("v2_guard_band").or_insert_with(|| serde_json::json!("profit_band"));
+        config.entry("v2_guard_residual_cap").or_insert_with(|| serde_json::json!("on"));
+        config.entry("v2_guard_residual_gas").or_insert_with(|| serde_json::json!("once"));
+        config.entry("max_amount_in_by_asset").or_insert_with(|| serde_json::json!({
+            "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 500000000,
+            "0x0bd7d308f8e1639fab988df18a8011f41eacad73": "10000000000000000000"
+        }));
+    }
     if let Some(order) = v.get_mut("order").and_then(|o| o.as_object_mut()) {
         order.entry("tax_status").or_insert_with(|| serde_json::json!("KNOWN"));
         order.entry("tax_deficit_bps_cheap").or_insert_with(|| serde_json::json!(0.0));
         order.entry("tax_deficit_bps_expensive").or_insert_with(|| serde_json::json!(0.0));
     }
     v
+}
+
+pub fn golden_record_line(line: &str) -> String {
+    let mut record: serde_json::Value = serde_json::from_str(line).expect("parse golden record");
+    if let Some(inputs) = record.get("inputs").cloned() {
+        record["inputs"] = golden_inputs(&inputs);
+    }
+    serde_json::to_string(&record).expect("serialize normalized golden record")
 }

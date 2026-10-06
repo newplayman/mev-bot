@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::{get_golden_path, TEST_SIGNER_ADDRESS};
+use common::{get_golden_path, golden_inputs, TEST_SIGNER_ADDRESS};
 use rh_submit::mock_rpc::{MockReadRpcServer, MockReceiptRecord};
 use serde_json::{json, Value};
 use std::fs::File;
@@ -95,6 +95,7 @@ fn prepare_test_order(dir: &Path, head_block: u64, nonce: u64) -> (PathBuf, Stri
     rec["inputs"]["l2_head_block"] = json!(head_block);
     rec["inputs"]["order"]["quote_block"] = json!(head_block);
     rec["inputs"]["nonce"] = json!(nonce);
+    rec["inputs"] = golden_inputs(&rec["inputs"]);
 
     // Harness re-stamps synthetic orders with order_id = "syn_{idx}" (here idx = 0)
     let order_id = "syn_0".to_string();

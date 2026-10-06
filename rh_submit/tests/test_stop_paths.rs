@@ -20,7 +20,7 @@
 
 mod common;
 
-use common::get_golden_path;
+use common::{get_golden_path, golden_inputs};
 use rh_ctl::clock::{Clock, SystemClock};
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
@@ -239,6 +239,7 @@ impl TestEnv {
         rec["inputs"]["l2_head_block"] = json!(80507010u64);
         rec["inputs"]["order"]["quote_block"] = json!(80507010u64);
         rec["inputs"]["nonce"] = json!(0u64);
+        rec["inputs"] = golden_inputs(&rec["inputs"]);
         let golden_line = serde_json::to_string(&rec).unwrap();
         let synth_path = self.tmp_root.path().join("synthetic_orders.jsonl");
         std::fs::write(&synth_path, format!("{}\n", golden_line)).expect("write synthetic order");

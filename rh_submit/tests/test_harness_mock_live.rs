@@ -10,7 +10,7 @@
 
 mod common;
 
-use common::get_golden_path;
+use common::{get_golden_path, golden_record_line};
 use serde_json::{json, Value};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -186,7 +186,7 @@ fn test_harness_mock_live_full_pipeline() {
             break;
         }
     }
-    let golden_line = golden_line.expect("found golden ok case");
+    let golden_line = golden_record_line(&golden_line.expect("found golden ok case"));
 
     let tmp_root = tempfile::tempdir().expect("tempdir");
     let sock_dir = tmp_root.path().join("run");
@@ -402,7 +402,7 @@ fn test_mock_live_raw_tx_matches_golden_re_stamped() {
             break;
         }
     }
-    let golden_line = golden_line.expect("found golden ok case");
+    let golden_line = golden_record_line(&golden_line.expect("found golden ok case"));
     let rec: Value = serde_json::from_str(&golden_line).unwrap();
     let mut input = rh_submit::SubmitInput::from_json(&common::golden_inputs(&rec["inputs"])).unwrap();
 
@@ -489,7 +489,7 @@ fn test_harness_mock_live_consecutive_synthetic_orders_success() {
         if let Ok(rec) = serde_json::from_str::<Value>(&line)
             && rec.get("expected").and_then(|v| v.as_str()) == Some("ok")
         {
-            golden_lines.push(line);
+            golden_lines.push(golden_record_line(&line));
             if golden_lines.len() >= 3 {
                 break;
             }
@@ -663,7 +663,7 @@ fn test_harness_mock_live_wrong_hash_override_trips_halt_and_propagates_to_clien
             break;
         }
     }
-    let golden_line = golden_line.expect("found golden ok case");
+    let golden_line = golden_record_line(&golden_line.expect("found golden ok case"));
 
     let tmp_root = tempfile::tempdir().expect("tempdir");
     let sock_dir = tmp_root.path().join("run");
@@ -798,6 +798,7 @@ fn test_harness_aux_outcome_handoff_failure_halts() {
     let mut reader = BufReader::new(golden_file);
     let mut first_line = String::new();
     reader.read_line(&mut first_line).expect("read first line");
+    first_line = golden_record_line(&first_line);
     syn_file.write_all(first_line.as_bytes()).expect("write syn file");
     syn_file.flush().expect("flush syn file");
 
@@ -912,7 +913,7 @@ fn test_m5_exit_after_orders_final_halt_check() {
             break;
         }
     }
-    let golden_line = golden_line.expect("found golden ok case");
+    let golden_line = golden_record_line(&golden_line.expect("found golden ok case"));
 
     let tmp_root = tempfile::tempdir().expect("tempdir");
     let sock_dir = tmp_root.path().join("run");
