@@ -159,6 +159,93 @@ def _run_rows(tmp_path, metas, pools, *, big_swap_usd=10_000):
     return classify(shards,meta,decimals,prices,big_swap_usd=big_swap_usd,registry_path=registry)["transactions"]
 
 
+def _run_rows_full(tmp_path, metas, pools=None, *, routes=None, decimals=None, prices=None,
+                   new_pool_blocks=100, attribution=None):
+    shards=tmp_path/"full_strategy_shards"; shards.mkdir(exist_ok=True)
+    meta=tmp_path/"full_strategy_txmeta.jsonl"
+    meta.write_text("".join(json.dumps(x)+"\n" for x in metas))
+    tok="0x"+"2"*40
+    dp=tmp_path/"full_strategy_decimals.json"; dp.write_text(json.dumps(decimals if decimals is not None else {tok:6}))
+    pp=tmp_path/"full_strategy_prices.json"; pp.write_text(json.dumps(prices if prices is not None else {tok:1}))
+    rp=tmp_path/"full_strategy_registry.json"; rp.write_text(json.dumps({"pools":pools or {}}))
+    ap=None
+    if attribution is not None:
+        ap=tmp_path/"full_strategy_attribution.json"; ap.write_text(json.dumps(attribution))
+    return classify(shards,meta,dp,pp,attribution_path=ap,aggregate_routes=set(routes or ()),
+                    registry_path=rp,new_pool_blocks=new_pool_blocks)["transactions"]
+
+
+def _pair_created(pool, li, tx, block=10):
+    # Uniswap V2 PairCreated ABI: token0/token1 indexed; pair and index in data.
+    from tools.chain_census.profit_census import PAIR
+    return {"address":"0x"+"9"*40,"topics":[PAIR,_topic_addr("0x"+"2"*40),_topic_addr("0x"+"7"*40)],
+            "data":"0x"+_word(int(pool,16))+_word(1),"transactionHash":tx,"blockNumber":hex(block),"logIndex":hex(li)}
+
+
+def _answer_updated(li, tx, block=10):
+    from tools.chain_census.profit_census import ORACLE
+    # AnswerUpdated has no indexed parameters; answer, roundId, updatedAt are data words.
+    return {"address":"0x"+"8"*40,"topics":[ORACLE],"data":"0x"+"".join(_word(x) for x in (2000,1,100)),
+            "transactionHash":tx,"blockNumber":hex(block),"logIndex":hex(li)}
+
+
+def test_new_pool_pair_created_positive_and_expired_near_miss(tmp_path):
+    pool="0x"+"5"*40; wallet="0x"+"1"*40; tx="0x"+"1"*64
+    create=_pair_created(pool,1,"0x"+"2"*64,block=8)
+    swap=_swap_for(tx,pool,3,block=10)
+    row=_run_rows_full(tmp_path,[_profitable_meta(tx,wallet,[swap],block=10),
+                                 {"hash":"0x"+"2"*64,"from":"0x"+"3"*40,"blockNumber":8,"logs":[create]}],
+                       {pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}},new_pool_blocks=2)[0]
+    assert row["category"]=="NEW_POOL" and row["net_usd"]==3.0  # +3 USDC-equivalent receipt, zero gas = +$3.
+    create["blockNumber"]="0x7"
+    row=_run_rows_full(tmp_path,[_profitable_meta(tx,wallet,[swap],block=10),
+                                 {"hash":"0x"+"2"*64,"from":"0x"+"3"*40,"blockNumber":7,"logs":[create]}],
+                       {pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}},new_pool_blocks=2)[0]
+    assert row["category"]!="NEW_POOL"
+
+
+def test_aggregate_settle_route_positive_and_wrong_destination_near_miss(tmp_path):
+    wallet="0x"+"1"*40; route="0x"+"4"*40; tx="0x"+"3"*64
+    meta=_profitable_meta(tx,wallet,[],block=10); meta["to"]=route
+    row=_run_rows_full(tmp_path,[meta],routes={route})[0]
+    assert row["category"]=="AGG_SETTLE" and row["net_usd"]==3.0  # +3 tokens at $1, no gas = +$3.
+    meta["to"]="0x"+"5"*40
+    row=_run_rows_full(tmp_path,[meta],routes={route})[0]
+    assert row["category"]!="AGG_SETTLE"
+
+
+def test_oracle_backrun_precedes_swap_positive_and_late_update_near_miss(tmp_path):
+    wallet="0x"+"1"*40; pool="0x"+"5"*40; tx="0x"+"4"*64; oracle_tx="0x"+"5"*64
+    oracle=_answer_updated(1,oracle_tx); swap=_swap_for(tx,pool,2)
+    rows=_run_rows_full(tmp_path,[_profitable_meta(tx,wallet,[swap]),
+                                 {"hash":oracle_tx,"from":"0x"+"8"*40,"blockNumber":10,"logs":[oracle]}],
+                       {pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}})
+    assert rows[0]["category"]=="ORACLE_BACKRUN" and rows[0]["net_usd"]==3.0  # +3 tokens at $1, zero gas.
+    oracle["logIndex"]="0x3"
+    rows=_run_rows_full(tmp_path,[_profitable_meta(tx,wallet,[swap]),
+                                 {"hash":oracle_tx,"from":"0x"+"8"*40,"blockNumber":10,"logs":[oracle]}],
+                       {pool:{"token0":"0x"+"2"*40,"token1":"0x"+"7"*40}})
+    assert rows[0]["category"]!="ORACLE_BACKRUN"
+
+
+def test_unknown_positive_and_aggregate_route_near_miss(tmp_path):
+    wallet="0x"+"1"*40; tx="0x"+"6"*64
+    row=_run_rows_full(tmp_path,[_profitable_meta(tx,wallet,[])])[0]
+    assert row["category"]=="UNKNOWN" and row["net_usd"]==3.0  # +3 tokens at $1, zero gas = +$3.
+    meta=_profitable_meta(tx,wallet,[]); meta["to"]="0x"+"4"*40
+    row=_run_rows_full(tmp_path,[meta],routes={"0x"+"4"*40})[0]
+    assert row["category"]=="AGG_SETTLE"
+
+
+def test_unpriced_positive_flow_and_priced_unknown_near_miss(tmp_path):
+    wallet="0x"+"1"*40; tx="0x"+"7"*64; token="0x"+"2"*40
+    meta={"hash":tx,"from":wallet,"to":"0x"+"4"*40,"blockNumber":10,"logs":[_transfer(token,wallet,3_000_000,1)]}
+    row=_run_rows_full(tmp_path,[meta],decimals={},prices={})[0]
+    assert row["category"]=="UNPRICED" and row["net_usd"] is None  # +3,000,000 raw units, but no decimal/price means no USD net.
+    row=_run_rows_full(tmp_path,[meta])[0]
+    assert row["category"]=="UNKNOWN" and row["net_usd"]==3.0
+
+
 def _swap_for(tx, pool, li, *, reverse=False, block=10):
     # V3 Swap ABI: indexed sender/recipient, then signed amount0/amount1 and four static words.
     a0,a1=(-1,1) if reverse else (1,-1)
@@ -249,3 +336,24 @@ def test_cyclic_attribution_positive_and_broken_cycle_near_miss(tmp_path):
     logs[1]["data"]="0x"+"".join(_word(n) for n in (1, -1,1<<96,1000,0,3000))
     row=_run_rows(tmp_path,[_profitable_meta(tx,wallet,logs)],{p0:{"token0":x,"token1":y},p1:{"token0":x,"token1":y}})[0]
     assert row["category"]!="CYCLIC"
+
+
+def test_cw_cyclic_reconciliation_keeps_both_set_differences(tmp_path):
+    x="0x"+"2"*40; y="0x"+"7"*40; p0="0x"+"5"*40; p1="0x"+"6"*40
+    wallet="0x"+"1"*40; tx="0x"+"a"*64
+    def v2(pool, idx):
+        return {"address":pool,"topics":[attr.TOPIC_V2_SWAP,_topic_addr(wallet),_topic_addr(wallet)],
+                "data":"0x"+"".join(_word(n) for n in (1_000_000,0,0,500)),"transactionHash":tx,"blockNumber":"0xa","logIndex":hex(idx)}
+    logs=[v2(p0,1),_swap_for(tx,p1,2,block=10)]
+    logs[1]["data"]="0x"+"".join(_word(n) for n in (-1_500_000,500,1<<96,1000,0,3000))
+    meta=_profitable_meta(tx,wallet,logs)
+    cw={"transactions":[{"tx_hash":"0x"+"c"*64,"gross_profit_usd":9.0}]}
+    row=_run_rows_full(tmp_path,[meta],{p0:{"token0":x,"token1":y},p1:{"token0":x,"token1":y}},attribution=cw)
+    # One local closed-cycle tx absent from cw; one cw tx absent locally. Neither set delta may disappear.
+    assert row[0]["category"]=="CYCLIC"
+    out=classify(tmp_path/"full_strategy_shards",tmp_path/"full_strategy_txmeta.jsonl",
+                 tmp_path/"full_strategy_decimals.json",tmp_path/"full_strategy_prices.json",
+                 attribution_path=tmp_path/"full_strategy_attribution.json",
+                 registry_path=tmp_path/"full_strategy_registry.json")
+    assert out["cw_reconciliation"]["cw_only"]==["0x"+"c"*64]
+    assert out["cw_reconciliation"]["local_only"]==[tx]
