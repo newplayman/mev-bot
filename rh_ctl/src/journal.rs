@@ -396,9 +396,12 @@ impl PresendJournal {
         }
 
         // Short inner lock: read current file metadata len and epoch (nanoseconds)
+        // Bound = `write_pos` (NOT the preallocated file length): everything below write_pos was
+        // completely written under the lock, so lock-free reads never observe a half-written
+        // slot, and the zero tail (which concurrent appends are filling) is never inspected.
         let (file_len, scan_epoch) = {
             let inner = self.inner.lock().unwrap();
-            (inner.file.metadata()?.len(), self.change_epoch.load(AtomicOrdering::SeqCst))
+            (inner.write_pos, self.change_epoch.load(AtomicOrdering::SeqCst))
         };
 
         // Scan the journal file OUTSIDE inner lock!

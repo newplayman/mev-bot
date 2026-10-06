@@ -666,3 +666,54 @@ fn test_append_intent_latency_bench_isolated_and_concurrent() {
 }
 
 
+
+/// Race regression: hello scans run outside the inner lock while appends fill the prezeroed tail.
+/// The scan must be bounded by write_pos; scanning the whole preallocated file would see a
+/// half-written record / non-zero data after a zero magic and spuriously report JournalCorrupt.
+#[test]
+fn test_hello_scan_concurrent_with_appends_never_spurious_corrupt() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("race.bin");
+    let options = JournalOptions {
+        capacity: 8 * 1024 * 1024,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 0,
+    };
+    let journal = Arc::new(PresendJournal::open_with_options(&j_path, options).expect("open"));
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let mut scanners = Vec::new();
+    for _ in 0..3 {
+        let j = journal.clone();
+        let st = stop.clone();
+        scanners.push(std::thread::spawn(move || {
+            let (mut ok, mut err) = (0u64, 0u64);
+            while !st.load(std::sync::atomic::Ordering::Relaxed) {
+                match j.open_orders_cached() {
+                    Ok(_) => ok += 1,
+                    Err(_) => err += 1,
+                }
+            }
+            (ok, err)
+        }));
+    }
+    for i in 0..1500u64 {
+        journal.append_intent(&make_dummy_order(&format!("race_{}", i), i + 1, 1000 + i)).unwrap();
+        if i % 7 == 0 {
+            journal.append_outcome(&format!("race_{}", i), "ok", 1).unwrap();
+        }
+    }
+    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    let mut total_ok = 0;
+    let mut total_err = 0;
+    for h in scanners {
+        let (o, e) = h.join().unwrap();
+        total_ok += o;
+        total_err += e;
+    }
+    println!("[RACE] scans ok={} err={}", total_ok, total_err);
+    assert_eq!(total_err, 0, "spurious scan errors under concurrent appends");
+    assert!(total_ok > 10, "degenerate: only {} scans completed", total_ok);
+    let final_open = journal.open_orders_cached().unwrap().len();
+    assert_eq!(final_open, 1500 - (0..1500u64).filter(|i| i % 7 == 0).count());
+}
