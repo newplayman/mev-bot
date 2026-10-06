@@ -257,7 +257,7 @@ def test_extraction_coverage_stats_dropped_no_meta_and_flag():
 
 def test_same_block_later_tx_counted_not_matched():
     e = ep(open_b=100, close_b=103, open_tx_index=5)
-    incs = [inc("0xearly", 100, 3), inc("0xlate1", 100, 6), inc("0xlate2", 100, 9),
+    incs = [inc("0xearly", 100, 3), inc("0xsame", 100, 5), inc("0xlate1", 100, 6), inc("0xlate2", 100, 9),
             inc("0xother", 100, 8, pools=(PA, PC)), inc("0xreverse", 100, 7, pools=(PB, PA), tokens=(X, Y))]
     res, summ = match_incumbents([e], incs)
     assert res[0]["same_block_later_tx"] == 2 and res[0]["taken_by_incumbent"] is False

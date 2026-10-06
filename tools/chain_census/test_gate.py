@@ -518,3 +518,13 @@ def test_missing_engine_field_partial_state_stays_in_denominator(tmp_path):
     res = gate.run_gate(write_fs(tmp_path, L, pools), Chain(1000, {L: v2state(addr(1), 5, 6)}), None)
     assert (res["venues"]["v2"]["verified"], res["venues"]["v2"]["total"]) == (0, 1)
     assert res["fail_reasons"] == {"MISSING_ENGINE_FIELD": 1}
+
+
+def test_null_last_applied_block_is_no_engine_state_even_with_fields(tmp_path):
+    L = 950
+    pools = {addr(1): dict(v2pool(5, 6), last_applied_block=None), addr(2): dict(v2pool(5, 6), last_applied_block=940)}
+    st = v2state(addr(1), 5, 6)
+    st.update(v2state(addr(2), 5, 6))
+    res = gate.run_gate(write_fs(tmp_path, L, pools), Chain(1000, {L: st}), None)
+    assert res["no_engine_state_counts"] == {"NO_ENGINE_STATE": 1}
+    assert (res["venues"]["v2"]["verified"], res["venues"]["v2"]["total"]) == (1, 1)
