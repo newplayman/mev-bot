@@ -739,6 +739,22 @@ mod tests {
     }
 
     #[test]
+    fn test_nonce_cache_rejects_snapshot_older_than_ten_seconds() {
+        let cache = NonceCache::new();
+        cache.set(7);
+        let now_ns = rh_hotpath::clock::mono_ns();
+        const TEN_SECONDS_NS: u64 = 10_000_000_000;
+        assert!(now_ns > TEN_SECONDS_NS + 1);
+        let stale_ns = now_ns - TEN_SECONDS_NS - 1;
+        cache.updated_mono_ns.store(stale_ns, Ordering::Release);
+        assert!(
+            rh_hotpath::clock::mono_ns().saturating_sub(stale_ns) > TEN_SECONDS_NS,
+            "fixture must be strictly older than ten seconds"
+        );
+        assert_eq!(cache.get_fresh(10_000), None);
+    }
+
+    #[test]
     fn test_wait_outcome_ack_semantics() {
         use std::sync::atomic::AtomicU32;
         let stop = AtomicBool::new(false);
