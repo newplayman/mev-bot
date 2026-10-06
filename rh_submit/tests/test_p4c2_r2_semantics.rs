@@ -21,7 +21,7 @@ fn load_one_golden() -> SubmitInput {
         }
         let r: Value = serde_json::from_str(&line).unwrap();
         if r.get("expected").and_then(|v| v.as_str()) == Some("ok") {
-            return SubmitInput::from_json(&r["inputs"]).unwrap();
+            return SubmitInput::from_json(&common::golden_inputs(&r["inputs"])).unwrap();
         }
     }
     panic!("no ok golden");
