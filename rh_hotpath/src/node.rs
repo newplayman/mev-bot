@@ -763,6 +763,8 @@ mod tests {
 }
 
 #[cfg(test)]
+// These tests reset and publish the process-global LATEST_NODE_HEAD; run this
+// test binary with `--test-threads=1` to avoid cross-test interference.
 mod publish_head_tests {
     use super::{publish_frame_head, NodeParsedFrame};
     use crate::event::{NodeFullLogEvent, NodeLogEvent};

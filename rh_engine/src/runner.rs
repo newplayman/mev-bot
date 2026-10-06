@@ -1091,6 +1091,8 @@ fn validate_max_head_age_ms(value: u64) -> anyhow::Result<()> {
 }
 
 #[cfg(test)]
+// Uses rh_hotpath's process-global LATEST_NODE_HEAD; run this test binary with
+// `--test-threads=1` so concurrent runner tests cannot reset or advance its head.
 mod ingested_head_tests {
     use super::*;
 
