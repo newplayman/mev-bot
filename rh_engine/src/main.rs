@@ -879,6 +879,8 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         "tape_records_written": tape_records_written,
         "hot_thread_rpc_count": hot_thread_rpc_count,
         "bootstrap_job_counts": pl.scheduler_stats,
+        "orders_suppressed_best1": pl.scheduler_stats.orders_suppressed_best1,
+        "best1_max_candidates_per_log": pl.scheduler_stats.best1_max_candidates_per_log,
         "T_int_distributions": {
             "recv_to_parsed_us": summarize_distribution(&lat.recv_to_parsed),
             "parsed_to_pipeline_done_us": summarize_distribution(&lat.parsed_to_pipeline),

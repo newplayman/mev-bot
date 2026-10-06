@@ -782,7 +782,6 @@ fn sync_raw_log(pool: &[u8; 20], r0: U256, r1: U256, block: u64, log_index: u64)
 /// Runs one burst log (trigger price 3000 vs 2000) at block 101, then (optionally) a second,
 /// byte-identical Sync on the trigger pool in the same block. Returns the gate outcomes
 /// of each log's signals plus the pipeline counters.
-#[allow(dead_code)]
 struct BurstRun {
     outcomes_log1: Vec<String>,
     outcomes_log2: Vec<String>,
@@ -791,6 +790,7 @@ struct BurstRun {
     emitted: u64,
     suppressed: u64,
     max_cands: u64,
+    stats_json: serde_json::Value,
 }
 
 fn run_burst_two_logs(mode: rh_replay::config::OrdersPerLog, n: usize) -> BurstRun {
@@ -839,8 +839,9 @@ fn run_burst_two_logs(mode: rh_replay::config::OrdersPerLog, n: usize) -> BurstR
         builds_log1: b1 - b0,
         builds_log2: b2 - b1,
         emitted: pl.scheduler_stats.local2_orders_emitted,
-        suppressed: 0,
-        max_cands: 0,
+        suppressed: pl.scheduler_stats.orders_suppressed_best1,
+        max_cands: pl.scheduler_stats.best1_max_candidates_per_log,
+        stats_json: serde_json::to_value(&pl.scheduler_stats).unwrap(),
     }
 }
 
@@ -901,4 +902,29 @@ fn test_best1_suppressed_signal_marks_dedup_like_all_mode() {
     assert_eq!(count(&best1.outcomes_log2, dedup), N, "all {N} pairs (1 winner + {} suppressed) must be deduped", N - 1);
     assert_eq!(best1.builds_log2, 0, "no order may be rebuilt on unchanged state");
     assert_eq!(best1.emitted, 1, "only the first log's winner was ever emitted");
+}
+
+/// Item 4: suppressed count and per-log max candidates are counted and exported
+/// (SchedulerStats is the `bootstrap_job_counts` block of metrics.json; main.rs also
+/// mirrors both as top-level metrics.json keys).
+#[test]
+fn test_best1_suppressed_and_max_candidates_counters() {
+    use rh_replay::config::OrdersPerLog;
+    const N: usize = 34;
+    let best1 = run_burst_two_logs(OrdersPerLog::Best1, N);
+    let all = run_burst_two_logs(OrdersPerLog::All, N);
+    println!(
+        "best1: suppressed={} max_cands={} json_suppressed={} json_max={} | all: suppressed={} max_cands={}",
+        best1.suppressed, best1.max_cands,
+        best1.stats_json["orders_suppressed_best1"], best1.stats_json["best1_max_candidates_per_log"],
+        all.suppressed, all.max_cands
+    );
+    assert_eq!(best1.suppressed, (N - 1) as u64);
+    assert_eq!(best1.suppressed, count(&best1.outcomes_log1, "order_suppressed_best1") as u64);
+    assert_eq!(best1.max_cands, N as u64);
+    assert_eq!(best1.stats_json["orders_suppressed_best1"], serde_json::json!(N - 1));
+    assert_eq!(best1.stats_json["best1_max_candidates_per_log"], serde_json::json!(N));
+    // all mode never suppresses
+    assert_eq!(all.suppressed, 0);
+    assert_eq!(all.max_cands, 0);
 }

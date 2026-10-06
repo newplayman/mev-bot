@@ -303,6 +303,14 @@ pub struct SchedulerStats {
     pub no_estimate_by_reason: HashMap<String, u64>,
     pub local2_below_min_net_profit: u64,
     pub local2_orders_emitted: u64,
+    /// best1 only: order-eligible signals that lost to the per-log winner (decision record
+    /// `order_suppressed_best1`, no order built). Always 0 in `all` mode.
+    #[serde(default)]
+    pub orders_suppressed_best1: u64,
+    /// best1 only: largest number of order-eligible candidates seen in one log
+    /// (1 = no burst; 0 = no log had a candidate). Always 0 in `all` mode.
+    #[serde(default)]
+    pub best1_max_candidates_per_log: u64,
 }
 
 pub struct Pipeline<'w> {
@@ -1460,6 +1468,13 @@ impl<'w> Pipeline<'w> {
                             }
                         }
 
+                        let n_cand = cand_indices.len() as u64;
+                        if n_cand > self.scheduler_stats.best1_max_candidates_per_log {
+                            self.scheduler_stats.best1_max_candidates_per_log = n_cand;
+                        }
+                        if n_cand > 1 {
+                            self.scheduler_stats.orders_suppressed_best1 += n_cand - 1;
+                        }
                         if cand_indices.is_empty() {
                             for out in outcomes {
                                 if let SignalOutcome::Evaluated(s) = out {
