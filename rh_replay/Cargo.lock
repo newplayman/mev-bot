@@ -1764,6 +1764,7 @@ name = "rh_replay"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "crossbeam-channel",
  "flate2",
  "hex",
  "rh-hotpath",

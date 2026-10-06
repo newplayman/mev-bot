@@ -98,6 +98,7 @@ struct QueueItem {
     pinned_hint: u64,
 }
 
+#[derive(Clone, Debug)]
 pub struct BootstrapResult {
     pub key: String,
     pub win: Option<LocalTickWindow>,
@@ -106,16 +107,40 @@ pub struct BootstrapResult {
     pub err: Option<String>,
 }
 
-/// Per-job RPC proxy: counts calls, enforces the request cap and the pin-expiry check
-/// (Python `_BootstrapClient`; the eager path's `_BootstrapWorkerProxy` has neither).
-struct JobRpc<'a> {
-    rpc: &'a mut (dyn RpcClient + Send),
-    calls: u64,
-    cap_remaining: Option<u64>,
-    pin: Option<(u64, Option<u64>)>,
+#[derive(Clone, Debug)]
+pub enum WorkerJob {
+    Bootstrap {
+        key: String,
+        pid: PoolId,
+        meta: PoolMeta,
+        pinned: u64,
+        proxied: bool,
+        head: Option<u64>,
+        cap_remaining: Option<u64>,
+    },
+    MarketRefs,
+    Shutdown,
 }
 
-impl RpcClient for JobRpc<'_> {
+#[derive(Debug)]
+pub enum WorkerResult {
+    Bootstrap(BootstrapResult),
+    MarketRefs {
+        base_fee_wei: Result<u64, String>,
+        wall: f64,
+    },
+}
+
+/// Per-job RPC proxy: counts calls, enforces the request cap and the pin-expiry check
+/// (Python `_BootstrapClient`; the eager path's `_BootstrapWorkerProxy` has neither).
+pub struct JobRpc<'a, R: RpcClient + ?Sized> {
+    pub rpc: &'a mut R,
+    pub calls: u64,
+    pub cap_remaining: Option<u64>,
+    pub pin: Option<(u64, Option<u64>)>,
+}
+
+impl<'a, R: RpcClient + ?Sized> RpcClient for JobRpc<'a, R> {
     fn call_raw(
         &mut self,
         method: &str,
@@ -138,6 +163,79 @@ impl RpcClient for JobRpc<'_> {
     fn miss_count(&self) -> u64 {
         self.rpc.miss_count()
     }
+}
+
+pub fn execute_bootstrap_job_with_rpc<R: RpcClient + ?Sized>(
+    rpc: &mut R,
+    key: &str,
+    meta: &PoolMeta,
+    pinned: u64,
+    proxied: bool,
+    head: Option<u64>,
+    now_ns: u64,
+    cap_remaining: Option<u64>,
+) -> (BootstrapResult, u64) {
+    let mut job = JobRpc {
+        rpc,
+        calls: 0,
+        cap_remaining,
+        pin: if proxied { Some((pinned, head)) } else { None },
+    };
+    let mut scratch = LocalStateStore::new(
+        LOCAL_STATE_REFRESH_S,
+        LOCAL_STATE_HALF_WIDTH_WORDS,
+        BootstrapMode::Batch,
+        LOCAL_BOOTSTRAP_MULTICALL_MAX_SUBCALLS,
+        true,
+    );
+    let block_ref = format!("0x{:x}", pinned);
+    let res: Result<LocalTickWindow, RpcError> = if meta.is_v4 {
+        match (meta.fee, meta.tick_spacing) {
+            (Some(fee), Some(ts)) => scratch.init_v4_window(
+                &mut job,
+                key,
+                &format_address(&V4_POOL_MANAGER_ADDRESS),
+                ts,
+                fee,
+                &block_ref,
+                Some(pinned),
+                now_ns,
+            ),
+            _ => Err(RpcError::RpcFailed("TypeError".to_string())),
+        }
+    } else {
+        match meta.fee {
+            Some(fee) => scratch.init_v3_window(
+                &mut job,
+                key,
+                None,
+                fee,
+                &block_ref,
+                Some(pinned),
+                Some(true),
+                now_ns,
+            ),
+            None => Err(RpcError::RpcFailed("TypeError".to_string())),
+        }
+    };
+    let calls = job.calls;
+    let b_res = match res {
+        Ok(win) => BootstrapResult {
+            key: key.to_string(),
+            win: Some(win),
+            calls,
+            pinned,
+            err: None,
+        },
+        Err(e) => BootstrapResult {
+            key: key.to_string(),
+            win: None,
+            calls,
+            pinned,
+            err: Some(e.to_string()),
+        },
+    };
+    (b_res, calls)
 }
 
 /// Outcome of feeding one log through the pipeline.
@@ -221,6 +319,10 @@ pub struct Pipeline<'w> {
     market_backoff_s: f64,
 
     pub scheduler_stats: SchedulerStats,
+    pub live_mode: bool,
+    pub hot_thread_rpc_calls: u64,
+    pub worker_tx: Option<crossbeam_channel::Sender<WorkerJob>>,
+    pub worker_rx: Option<crossbeam_channel::Receiver<WorkerResult>>,
 }
 
 impl<'w> Pipeline<'w> {
@@ -320,7 +422,22 @@ impl<'w> Pipeline<'w> {
             market_next_interval_s: None,
             market_backoff_s: MARKET_REFS_BACKOFF_START_S,
             scheduler_stats: SchedulerStats::default(),
+            live_mode: false,
+            hot_thread_rpc_calls: 0,
+            worker_tx: None,
+            worker_rx: None,
         }
+    }
+
+    pub fn set_worker_channels(
+        &mut self,
+        tx: crossbeam_channel::Sender<WorkerJob>,
+        rx: crossbeam_channel::Receiver<WorkerResult>,
+    ) {
+        self.worker_tx = Some(tx);
+        self.worker_rx = Some(rx);
+        self.live_mode = true;
+        self.rpc_mode = true;
     }
 
     // ------------------------------------------------------------------ clock
@@ -426,7 +543,7 @@ impl<'w> Pipeline<'w> {
         current_block: Option<u64>,
         force: bool,
     ) -> ReqStatus {
-        if !self.rpc_mode {
+        if !self.rpc_mode && !self.live_mode {
             return ReqStatus::Disabled;
         }
         let wl = self.wl;
@@ -514,9 +631,27 @@ impl<'w> Pipeline<'w> {
             .entry(format!("{res:?}"))
             .or_insert(0) += 1;
         if res == ReqStatus::Queued && !self.in_sync_req {
-            self.in_sync_req = true;
-            self.drain_and_execute_bootstrap_sync(current_block);
-            self.in_sync_req = false;
+            if self.live_mode {
+                if let Some(tx) = &self.worker_tx {
+                    while let Some(item) = self.queue.pop() {
+                        if let Some(meta) = self.wl.pool_meta.get(&item.pid) {
+                            let _ = tx.try_send(WorkerJob::Bootstrap {
+                                key: item.key,
+                                pid: item.pid,
+                                meta: meta.clone(),
+                                pinned: item.pinned_hint,
+                                proxied: true,
+                                head: self.current_feed_head(),
+                                cap_remaining: None,
+                            });
+                        }
+                    }
+                }
+            } else {
+                self.in_sync_req = true;
+                self.drain_and_execute_bootstrap_sync(current_block);
+                self.in_sync_req = false;
+            }
         }
         res
     }
@@ -530,6 +665,11 @@ impl<'w> Pipeline<'w> {
         pinned: u64,
         proxied: bool,
     ) -> BootstrapResult {
+        if self.live_mode {
+            self.hot_thread_rpc_calls += 1;
+            panic!("zero RPC calls issued from the hot thread in live mode: attempted call for {}", key);
+        }
+        self.hot_thread_rpc_calls += 1;
         let meta = match self.wl.pool_meta.get(pid) {
             Some(m) => m.clone(),
             None => {
@@ -566,69 +706,20 @@ impl<'w> Pipeline<'w> {
                 }
             }
         };
-        let mut job = JobRpc {
+        let (res, calls) = execute_bootstrap_job_with_rpc(
             rpc,
-            calls: 0,
+            key,
+            &meta,
+            pinned,
+            proxied,
+            head,
+            now_ns,
             cap_remaining,
-            pin: if proxied { Some((pinned, head)) } else { None },
-        };
-        let mut scratch = LocalStateStore::new(
-            LOCAL_STATE_REFRESH_S,
-            LOCAL_STATE_HALF_WIDTH_WORDS,
-            BootstrapMode::Batch,
-            LOCAL_BOOTSTRAP_MULTICALL_MAX_SUBCALLS,
-            true,
         );
-        let block_ref = format!("0x{:x}", pinned);
-        let res: Result<LocalTickWindow, RpcError> = if meta.is_v4 {
-            match (meta.fee, meta.tick_spacing) {
-                (Some(fee), Some(ts)) => scratch.init_v4_window(
-                    &mut job,
-                    key,
-                    &format_address(&V4_POOL_MANAGER_ADDRESS),
-                    ts,
-                    fee,
-                    &block_ref,
-                    Some(pinned),
-                    now_ns,
-                ),
-                _ => Err(RpcError::RpcFailed("TypeError".to_string())),
-            }
-        } else {
-            match meta.fee {
-                Some(fee) => scratch.init_v3_window(
-                    &mut job,
-                    key,
-                    None,
-                    fee,
-                    &block_ref,
-                    Some(pinned),
-                    Some(true),
-                    now_ns,
-                ),
-                None => Err(RpcError::RpcFailed("TypeError".to_string())),
-            }
-        };
-        let calls = job.calls;
         if proxied {
             self.issued_current_hour += calls;
         }
-        match res {
-            Ok(win) => BootstrapResult {
-                key: key.to_string(),
-                win: Some(win),
-                calls,
-                pinned,
-                err: None,
-            },
-            Err(e) => BootstrapResult {
-                key: key.to_string(),
-                win: None,
-                calls,
-                pinned,
-                err: Some(e.to_string()),
-            },
-        }
+        res
     }
 
     /// Python `_drain_and_execute_bootstrap_sync`.
@@ -669,8 +760,37 @@ impl<'w> Pipeline<'w> {
 
     /// Python `pump_bootstrap_results`.
     pub fn pump_bootstrap_results(&mut self) {
-        if !self.rpc_mode {
+        if !self.rpc_mode && !self.live_mode {
             return;
+        }
+        if self.live_mode {
+            if let Some(rx) = &self.worker_rx {
+                while let Ok(res) = rx.try_recv() {
+                    match res {
+                        WorkerResult::Bootstrap(r) => {
+                            self.results.push_back(r);
+                        }
+                        WorkerResult::MarketRefs { base_fee_wei, wall } => {
+                            match base_fee_wei {
+                                Ok(wei) => {
+                                    self.market.base_fee_wei = Some(wei);
+                                    self.market.base_fee_source = Some("eth_gasPrice".to_string());
+                                    self.market_next_interval_s = None;
+                                    self.market_backoff_s = MARKET_REFS_BACKOFF_START_S;
+                                }
+                                Err(_) => {
+                                    let now = self.now_mono();
+                                    self.market.last_refresh_mono = Some(now);
+                                    let backoff = self.market_backoff_s;
+                                    self.market_next_interval_s = Some(backoff);
+                                    self.market_backoff_s = self.cfg.market_refs_interval.min(backoff * 2.0);
+                                }
+                            }
+                            self.market.last_refreshed_at_utc = Some(wall);
+                        }
+                    }
+                }
+            }
         }
         while let Some(r) = self.results.pop_front() {
             self.install_result(r);
@@ -777,7 +897,9 @@ impl<'w> Pipeline<'w> {
 
     /// Python `_pump_eager_bootstrap_queue`.
     fn pump_eager_bootstrap_queue(&mut self) {
-        if (self.eager_todo.is_empty() && self.eager_retry.is_empty()) || !self.rpc_mode {
+        if (self.eager_todo.is_empty() && self.eager_retry.is_empty())
+            || (!self.rpc_mode && !self.live_mode)
+        {
             return;
         }
         let head = match self.current_feed_head() {
@@ -880,6 +1002,39 @@ impl<'w> Pipeline<'w> {
             self.eager_bootstrap_done = true;
         }
         self.scheduler_stats.eager_completed_after_round1 = self.eager_completed.len() as u64;
+    }
+
+    /// Startup eager bootstrap for live mode: pins all eager pools to `head_block`
+    /// and enqueues them to the worker pool off the hot path.
+    pub fn startup_eager_bootstrap_live(&mut self, head_block: u64) {
+        self.set_clock(head_block, 0);
+        self.feed_head = Some(head_block);
+        self.log_clock = Some(head_block);
+        if !self.rpc_mode || self.eager_pools.is_empty() {
+            return;
+        }
+        if let Some(tx) = &self.worker_tx {
+            let mut todo = self.eager_todo.clone();
+            todo.sort();
+            self.scheduler_stats.eager_attempted += todo.len() as u64;
+            for key in todo {
+                if let Some(pid) = self.key_to_pid.get(&key).copied() {
+                    if let Some(meta) = self.wl.pool_meta.get(&pid) {
+                        self.in_flight.insert(key.clone());
+                        let _ = tx.send(WorkerJob::Bootstrap {
+                            key,
+                            pid,
+                            meta: meta.clone(),
+                            pinned: head_block,
+                            proxied: false,
+                            head: Some(head_block),
+                            cap_remaining: None,
+                        });
+                    }
+                }
+            }
+            self.eager_todo.clear();
+        }
     }
 
     // ------------------------------------------------- fee adjustment events
@@ -1097,6 +1252,15 @@ impl<'w> Pipeline<'w> {
             }
         }
 
+        if self.live_mode {
+            if let Some(tx) = &self.worker_tx {
+                let _ = tx.try_send(WorkerJob::MarketRefs);
+                self.market.last_refresh_mono = Some(now);
+            }
+            return;
+        }
+
+        self.hot_thread_rpc_calls += 1;
         // eth_gasPrice via the RPC answer source (no RPC => failure path, like an RPC error).
         let mut ok = false;
         if let Some(rpc) = self.rpc.as_mut() {
