@@ -208,9 +208,10 @@ python -m tools.live.hotpath_bridge \
     - `heartbeat` 消息字段列表：`governor_ok`, `daily_remaining_wei`, `lease_id`, `lease_ttl_refreshed`(bool)。
     - 对照 `lease_ack` 明确标注了 `lease_id(或 null)`，而 `heartbeat` 表中并未允许 `null`。
 - **问题根因**：
-  - 桥接在无活跃租约时原先序列化出 `lease_id: null`。Rust 端协议反序列化使用 `get_string` 读取字段，当字段显式为 JSON `null` 时类型不匹配导致消息被静默丢弃。
+  - 桥接在无活跃租约时原先序列化出 `lease_id: null`。Rust 端旧版协议反序列化使用 `get_string` 读取字段，当字段显式为 JSON `null` 或缺失时类型不匹配导致消息被静默丢弃。
 - **解决方案与选择**：
-  - 无活跃租约时，按协议文档省略 `lease_id` 键（不发送 `lease_id` 字段），绝不输出 `null`；仅在存在有效 `active_lease` 时发送 `lease_id: "<id>"`。
+  - Python 桥接端：保持"无租约时省略 lease_id"（不发送 `lease_id` 键），绝不输出 `null`；仅在存在有效 `active_lease` 时发送 `lease_id: "<id>"`。
+  - Rust 依赖说明：Rust 端解析由节点会话在 P4c-2 第 6 项改为"lease_id 缺失或 null = 无租约心跳"。**依赖警告**：在完成该 Rust 改造集成前，旧版 Rust 会丢弃无租约心跳；若无租约期间开启了 `--halt-on-heartbeat-timeout`，可能会误触发 halt。集成验收时必须核对该项。
 
 ### 2. halt 与断连排空结算 (drain 模式) (F1)
 - **问题根因**：
