@@ -193,11 +193,21 @@ fn test_harness_full_chain_smoke() {
     );
 
     // 9. M5 Zero Commit Pollution Invariants:
-    // Assert journal has 0 entries (no append before commit)
+    // Assert journal has 0 entries (no append before commit, prezeroed file remains unwritten)
     let journal_path = state_dir.join("presend_intent.bin");
     if journal_path.exists() {
-        let meta = std::fs::metadata(&journal_path).expect("journal meta");
-        assert_eq!(meta.len(), 0, "presend journal must be empty in refuse mode");
+        use std::io::Read;
+        let mut f = std::fs::File::open(&journal_path).expect("open journal file");
+        let mut first_bytes = [0u8; 16];
+        f.read_exact(&mut first_bytes).expect("read first bytes");
+        assert_eq!(
+            first_bytes, [0u8; 16],
+            "presend journal must have 0 committed entries (all zeros) in refuse mode"
+        );
+        let journal = rh_ctl::journal::PresendJournal::open(&journal_path).expect("open journal");
+        assert_eq!(journal.current_seq(), 0, "journal seq must be 0 in refuse mode");
+        let open_orders = journal.recover_open_orders().expect("recover open orders");
+        assert!(open_orders.is_empty(), "presend journal must have 0 open orders in refuse mode");
     }
 
     // 10. Verify <state-dir>/ctl_trace.jsonl

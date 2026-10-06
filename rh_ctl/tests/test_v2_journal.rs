@@ -1,0 +1,398 @@
+use rh_ctl::clock::SystemClock;
+use rh_ctl::error::{CtlError, RefusalReason};
+use rh_ctl::events::EventsLogger;
+use rh_ctl::flock::StateFlock;
+use rh_ctl::gate::{CheckOrder, Gate, GateConfig};
+use rh_ctl::journal::{
+    JournalOptions, PresendJournal, INTENT_V2_SLOT_SIZE, MAGIC, VERSION_V1,
+};
+use rh_ctl::kill_file::KillFileChecker;
+use rh_ctl::tracker::OutcomeTracker;
+use rh_ctl::types::{GrantLease, OrderSent};
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::os::unix::fs::{FileExt, OpenOptionsExt, PermissionsExt};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+#[allow(dead_code)]
+struct SecureTestDir {
+    dir: tempfile::TempDir,
+    path: PathBuf,
+}
+
+impl SecureTestDir {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("secure");
+        std::fs::create_dir_all(&path).expect("create secure");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700))
+            .expect("set 0700");
+        Self { dir, path }
+    }
+
+    fn journal_path(&self, name: &str) -> PathBuf {
+        self.path.join(name)
+    }
+}
+
+fn make_dummy_order(id: &str, seq: u64, nonce: u64) -> OrderSent {
+    OrderSent {
+        msg_type: "order_sent".to_string(),
+        seq,
+        ts_ms: 1728189600000 + seq,
+        order_id: id.to_string(),
+        lease_id: "lease_test".to_string(),
+        nonce,
+        tx_hash: format!("0x{:064x}", nonce),
+        worst_case_wei: 10_000_000_000 + (nonce as u128),
+        quote_block: 80507000 + seq,
+        head_block_at_send: 80507000 + seq,
+        journal_seq: seq,
+        t_int_ns: 100_000 + seq,
+    }
+}
+
+#[test]
+fn test_v2_binary_record_append_and_recovery() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("v2_test.bin");
+
+    // 1. Write intents and outcome using v2 journal
+    {
+        let options = JournalOptions {
+            capacity: 64 * 1024,
+            use_odsync: false,
+            enable_bg_extender: false,
+            low_water_mark_slots: 10,
+        };
+        let journal = PresendJournal::open_with_options(&j_path, options).expect("open");
+
+        let o1 = make_dummy_order("ord-1", 1, 100);
+        let o2 = make_dummy_order("ord-2", 2, 101);
+        let o3 = make_dummy_order("ord-3", 3, 102);
+
+        journal.append_intent(&o1).unwrap();
+        journal.append_outcome("ord-1", "success", 5_000_000).unwrap();
+        journal.append_intent(&o2).unwrap();
+        journal.append_intent(&o3).unwrap();
+        journal.append_aborted("ord-3", "timeout").unwrap();
+    }
+
+    // 2. Reopen and recover open orders
+    {
+        let options = JournalOptions {
+            capacity: 64 * 1024,
+            use_odsync: false,
+            enable_bg_extender: false,
+            low_water_mark_slots: 10,
+        };
+        let journal = PresendJournal::open_with_options(&j_path, options).expect("reopen");
+        let open_orders = journal.recover_open_orders().expect("recover");
+
+        // ord-1 completed, ord-3 aborted -> only ord-2 remains open
+        assert_eq!(open_orders.len(), 1, "Only ord-2 should be open");
+        assert_eq!(open_orders[0].order_id, "ord-2");
+        assert_eq!(open_orders[0].nonce, 101);
+        assert_eq!(open_orders[0].seq, 2);
+        assert_eq!(open_orders[0].quote_block, 80507002);
+        assert_eq!(open_orders[0].worst_case_wei, 10_000_000_101);
+    }
+}
+
+#[test]
+fn test_mixed_v1_and_v2_journal_recovery() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("mixed_test.bin");
+
+    // 1. Manually write a legacy v1 JSON intent record
+    {
+        let mut file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&j_path)
+            .unwrap();
+
+        let v1_order = make_dummy_order("v1-ord-open", 1, 50);
+        let payload = serde_json::to_vec(&v1_order).unwrap();
+        let payload_len = payload.len() as u32;
+
+        let mut payload_hasher = crc32fast::Hasher::new();
+        payload_hasher.update(&payload);
+        let payload_crc = payload_hasher.finalize();
+
+        let mut header = [0u8; 24];
+        header[0..4].copy_from_slice(&MAGIC);
+        header[4] = VERSION_V1;
+        header[5] = 1; // Intent
+        header[8..12].copy_from_slice(&payload_len.to_le_bytes());
+        header[12..16].copy_from_slice(&payload_crc.to_le_bytes());
+
+        let mut header_hasher = crc32fast::Hasher::new();
+        header_hasher.update(&header[0..16]);
+        let header_crc = header_hasher.finalize();
+        header[16..20].copy_from_slice(&header_crc.to_le_bytes());
+
+        file.write_all(&header).unwrap();
+        file.write_all(&payload).unwrap();
+        file.sync_all().unwrap();
+    }
+
+    // 2. Open with PresendJournal (which reads v1, prezeroes remaining, and appends v2)
+    {
+        let options = JournalOptions {
+            capacity: 64 * 1024,
+            use_odsync: false,
+            enable_bg_extender: false,
+            low_water_mark_slots: 10,
+        };
+        let journal = PresendJournal::open_with_options(&j_path, options).expect("open mixed");
+
+        // Append a v2 intent
+        let v2_order = make_dummy_order("v2-ord-open", 2, 51);
+        journal.append_intent(&v2_order).unwrap();
+
+        // Append outcome for v1 order
+        journal.append_outcome("v1-ord-open", "success", 1_000).unwrap();
+    }
+
+    // 3. Reopen and verify mixed recovery reconciliation
+    {
+        let options = JournalOptions {
+            capacity: 64 * 1024,
+            use_odsync: false,
+            enable_bg_extender: false,
+            low_water_mark_slots: 10,
+        };
+        let journal = PresendJournal::open_with_options(&j_path, options).expect("reopen mixed");
+        let open_orders = journal.recover_open_orders().expect("recover mixed");
+
+        // v1 order was completed by outcome; v2 order is still open
+        assert_eq!(open_orders.len(), 1, "Only v2 order should be open");
+        assert_eq!(open_orders[0].order_id, "v2-ord-open");
+        assert_eq!(open_orders[0].nonce, 51);
+    }
+}
+
+#[test]
+fn test_torn_tail_and_crc_corruption_recovery() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("torn_test.bin");
+
+    // 1. Write two valid v2 orders
+    {
+        let options = JournalOptions {
+            capacity: 64 * 1024,
+            use_odsync: false,
+            enable_bg_extender: false,
+            low_water_mark_slots: 10,
+        };
+        let journal = PresendJournal::open_with_options(&j_path, options).expect("open");
+        journal.append_intent(&make_dummy_order("ord-good-1", 1, 10)).unwrap();
+        journal.append_intent(&make_dummy_order("ord-good-2", 2, 11)).unwrap();
+    }
+
+    // 2. Simulate torn write on 3rd slot: write partial / bad CRC slot at offset 1024
+    {
+        let file = OpenOptions::new().write(true).open(&j_path).unwrap();
+        let mut corrupt_slot = [0u8; INTENT_V2_SLOT_SIZE];
+        corrupt_slot[0..4].copy_from_slice(&MAGIC);
+        corrupt_slot[4] = 2; // version 2
+        corrupt_slot[5] = 1; // intent
+        // Bad CRC intentionally (stored 0xdeadbeef vs actual)
+        corrupt_slot[508..512].copy_from_slice(&0xdeadbeefu32.to_le_bytes());
+        file.write_all_at(&corrupt_slot, 1024).unwrap();
+        file.sync_all().unwrap();
+    }
+
+    // 3. Reopen: torn tail must be detected, treated as not written, and repaired
+    {
+        let options = JournalOptions {
+            capacity: 64 * 1024,
+            use_odsync: false,
+            enable_bg_extender: false,
+            low_water_mark_slots: 10,
+        };
+        let journal = PresendJournal::open_with_options(&j_path, options).expect("reopen after torn");
+        let open_orders = journal.recover_open_orders().expect("recover");
+
+        assert_eq!(open_orders.len(), 2, "Both good orders must be recovered");
+        assert_eq!(open_orders[0].order_id, "ord-good-1");
+        assert_eq!(open_orders[1].order_id, "ord-good-2");
+
+        // Next append should cleanly overwrite the repaired slot 3 at offset 1024
+        let seq = journal.append_intent(&make_dummy_order("ord-good-3", 3, 12)).unwrap();
+        assert!(seq >= 3, "New order append succeeds");
+    }
+}
+
+#[test]
+fn test_journal_prezeroed_and_no_hot_path_grow() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("full_test.bin");
+
+    // Capacity = exactly 2 slots (1024 bytes)
+    let exact_cap = (2 * INTENT_V2_SLOT_SIZE) as u64;
+    let options = JournalOptions {
+        capacity: exact_cap,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 0,
+    };
+
+    let journal = PresendJournal::open_with_options(&j_path, options).expect("open tiny");
+
+    // Verify file is prezeroed to exact capacity
+    let disk_len = std::fs::metadata(&j_path).unwrap().len();
+    assert_eq!(
+        disk_len, exact_cap,
+        "ANTI-FABRICATION: file must be prezeroed to exactly {} bytes, measured {}",
+        exact_cap, disk_len
+    );
+    assert_eq!(journal.remaining_slots(), 2);
+    assert!(!journal.is_full());
+
+    // Slot 1: succeeds
+    journal.append_intent(&make_dummy_order("o1", 1, 1)).unwrap();
+    assert_eq!(journal.remaining_slots(), 1);
+    assert!(!journal.is_full());
+
+    // Slot 2: succeeds
+    journal.append_intent(&make_dummy_order("o2", 2, 2)).unwrap();
+    assert_eq!(journal.remaining_slots(), 0);
+    assert!(journal.is_full());
+
+    // Slot 3: MUST FAIL-CLOSED with JournalFull; NEVER grow file!
+    let res = journal.append_intent(&make_dummy_order("o3", 3, 3));
+    assert!(
+        matches!(res, Err(CtlError::JournalFull)),
+        "Must return CtlError::JournalFull when slots exhausted"
+    );
+
+    // Verify file length is STILL strictly exact_cap (HOT PATH NEVER GROWS FILE)
+    let disk_len_after = std::fs::metadata(&j_path).unwrap().len();
+    assert_eq!(
+        disk_len_after, exact_cap,
+        "ANTI-FABRICATION: hot path NEVER grows file! len before={}, len after={}",
+        exact_cap, disk_len_after
+    );
+}
+
+#[test]
+fn test_gate_refusal_when_journal_full() {
+    let td = SecureTestDir::new();
+    let j_path = td.journal_path("gate_full_test.bin");
+    let state_file = td.journal_path("state.json");
+    let kill_file = td.journal_path("LIVE_STOP");
+    let events_path = td.journal_path("events.jsonl");
+
+    // Capacity of 1 intent slot (512B) + outcome space (200B) = 712B. Exactly 1 intent slot!
+    let options = JournalOptions {
+        capacity: (INTENT_V2_SLOT_SIZE + 200) as u64,
+        use_odsync: false,
+        enable_bg_extender: false,
+        low_water_mark_slots: 0,
+    };
+    let journal = Arc::new(PresendJournal::open_with_options(&j_path, options).unwrap());
+    let clock = Arc::new(SystemClock::new());
+    let state_flock = StateFlock::acquire(&state_file);
+    let kill_checker = KillFileChecker::new(kill_file);
+    let events = Arc::new(EventsLogger::open(&events_path).unwrap());
+    let tracker = Arc::new(OutcomeTracker::new());
+
+    let gate_cfg = GateConfig {
+        mode: "live".to_string(),
+        armed: true,
+        cli_confirmed: true,
+        max_quote_lag_blocks: 10,
+        initial_nonce: 10,
+        executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
+    };
+
+    let gate = Gate::new(
+        clock,
+        gate_cfg,
+        state_flock,
+        kill_checker,
+        journal.clone(),
+        events,
+        tracker,
+    );
+
+    // Grant lease
+    gate.grant_lease(&GrantLease {
+        seq: 1,
+        ts_ms: 1000,
+        lease_id: "L1".to_string(),
+        max_orders: 10,
+        max_spend_wei: 100_000_000_000,
+        max_gas_wei_per_order: 10_000_000_000,
+        ttl_s: 3600,
+        nonce_expected: 10,
+    })
+    .unwrap();
+
+    // Heartbeat
+    gate.process_heartbeat(&rh_ctl::types::Heartbeat {
+        seq: 2,
+        ts_ms: 1000,
+        governor_ok: true,
+        daily_remaining_wei: 100_000_000_000,
+        lease_id: "L1".to_string(),
+        lease_ttl_refreshed: false,
+    });
+
+    let order1 = CheckOrder {
+        order_id: "ord-1".to_string(),
+        quote_block: 100,
+        head_block: 100,
+        now_unix: 0.0,
+        nonce: 10,
+        worst_case_wei: 10_000,
+    };
+
+    // First order reserves and commits into the single available slot
+    let mut permit1 = gate.check_and_reserve(&order1).expect("check_and_reserve 1");
+    gate.commit_sent(&mut permit1, "0xaaa".to_string(), 100).expect("commit 1");
+
+    // Report outcome to clear in_flight
+    gate.report_outcome(
+        "ord-1",
+        rh_ctl::types::OutcomeResult::Success,
+        1_000,
+        Some(100),
+        Some(1),
+        vec![],
+    )
+    .expect("report_outcome");
+
+    // Journal is now full for new intent slots!
+    assert!(journal.is_full());
+
+    // Ack previous order so ack_pending does not mask JournalFull
+    gate.process_outcome_ack(&rh_ctl::types::OutcomeAck {
+        seq: 3,
+        ts_ms: 1001,
+        order_id: "ord-1".to_string(),
+        governor_ok: true,
+        lease_remaining_orders: 9,
+        lease_remaining_wei: 90_000_000_000,
+    });
+
+    let order2 = CheckOrder {
+        order_id: "ord-2".to_string(),
+        quote_block: 100,
+        head_block: 100,
+        now_unix: 0.0,
+        nonce: 11,
+        worst_case_wei: 10_000,
+    };
+
+    // Gate must fail-closed refuse with RefusalReason::JournalFull
+    let refusal = gate.check_and_reserve(&order2).expect_err("Must refuse when journal is full");
+    assert_eq!(refusal.reason, RefusalReason::JournalFull);
+    assert_eq!(refusal.reason.as_str(), "JOURNAL_FULL");
+}

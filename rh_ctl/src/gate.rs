@@ -167,7 +167,7 @@ pub struct Gate {
     outbound_tx: Mutex<Option<Sender<OutboundMessage>>>,
 
     // Observability counters per RefusalReason
-    refusal_counters: [AtomicU64; 20],
+    refusal_counters: [AtomicU64; 32],
 }
 
 impl Gate {
@@ -425,6 +425,12 @@ impl Gate {
                 expected_nonce, order.nonce
             ));
             return Err(self.record_refusal(order, RefusalReason::NonceMismatch));
+        }
+
+        // 11. Check journal remaining capacity (§D3: fail-closed, hot path never grows file)
+        if self.journal.is_full() {
+            self.in_flight.store(false, Ordering::Release);
+            return Err(self.record_refusal(order, RefusalReason::JournalFull));
         }
 
         Ok(Permit {
