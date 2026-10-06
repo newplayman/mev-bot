@@ -176,7 +176,7 @@ impl TestEnv {
             ts_ms: clock.wall_now_ms(),
             governor_ok: true,
             daily_remaining_wei: 1_000_000_000_000_000_000_000,
-            lease_id: "lease-test-submit".to_string(),
+            lease_id: Some("lease-test-submit".to_string()),
             lease_ttl_refreshed: true,
         });
 

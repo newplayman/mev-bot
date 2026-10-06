@@ -73,7 +73,7 @@ fn heartbeat(gate: &Gate) {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 1_000_000_000_000_000,
-        lease_id: "lease-gas".to_string(),
+        lease_id: Some("lease-gas".to_string()),
         lease_ttl_refreshed: false,
     });
 }

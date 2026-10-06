@@ -341,6 +341,10 @@ impl Gate {
         self.lease.read().lease_id_str().to_string()
     }
 
+    pub fn current_lease_expiry_ns(&self) -> u64 {
+        self.lease.read().expiry_monotonic_ns
+    }
+
     pub fn current_lease_nonce_expected(&self) -> u64 {
         self.lease.read().nonce_expected
     }
@@ -1039,9 +1043,10 @@ impl Gate {
         if !hb.governor_ok {
             // governor_ok = false treated as revoke per spec
             self.lease.modify(|l| l.active = false);
-        } else if hb.lease_ttl_refreshed {
+        } else if hb.lease_ttl_refreshed && hb.lease_id.is_some() {
+            let hb_lease = hb.lease_id.as_deref().unwrap_or("");
             self.lease.modify(|l| {
-                if l.active && l.lease_id_str() == hb.lease_id {
+                if l.active && l.lease_id_str() == hb_lease {
                     l.expiry_monotonic_ns =
                         now_ns.saturating_add(l.ttl_s.saturating_mul(1_000_000_000));
                 }
@@ -1049,7 +1054,7 @@ impl Gate {
         }
 
         let ts_ms = self.clock.wall_now_ms();
-        self.events.log(ts_ms, "heartbeat", &hb.lease_id);
+        self.events.log(ts_ms, "heartbeat", &hb.lease_id.as_deref().unwrap_or("-"));
     }
 
     pub fn process_outcome_ack(&self, ack: &OutcomeAck) {

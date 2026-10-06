@@ -66,7 +66,7 @@ fn test_fail_closed_lease_expiry() {
         ts_ms: test_env.gate.wall_now_ms(),
         governor_ok: true,
         daily_remaining_wei: 1_000_000_000_000_000_000_000,
-        lease_id: "lease-test-submit".to_string(),
+        lease_id: Some("lease-test-submit".to_string()),
         lease_ttl_refreshed: false,
     });
 

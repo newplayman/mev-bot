@@ -54,7 +54,9 @@ pub struct Heartbeat {
     pub ts_ms: u64,
     pub governor_ok: bool,
     pub daily_remaining_wei: u128,
-    pub lease_id: String,
+    /// `None` = "no-lease heartbeat" (bridge sent `lease_id` null or omitted it): refreshes the
+    /// heartbeat clock and applies governor_ok, but associates with no lease (no TTL refresh).
+    pub lease_id: Option<String>,
     pub lease_ttl_refreshed: bool,
 }
 
@@ -320,6 +322,17 @@ fn get_string(map: &serde_json::Map<String, serde_json::Value>, key: &'static st
     }
 }
 
+/// F2: `lease_id` may be absent or JSON null (no-lease heartbeat); a present non-string is still an error.
+fn get_opt_string(map: &serde_json::Map<String, serde_json::Value>, key: &'static str) -> Result<Option<String>, ParseError> {
+    match map.get(key) {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(v) => match v.as_str() {
+            Some(s) => Ok(Some(s.to_string())),
+            None => Err(ParseError::InvalidType(key)),
+        },
+    }
+}
+
 fn get_bool(map: &serde_json::Map<String, serde_json::Value>, key: &'static str) -> Result<bool, ParseError> {
     let val = map.get(key).ok_or(ParseError::MissingField(key))?;
     if let Some(b) = val.as_bool() {
@@ -443,7 +456,7 @@ pub fn parse_inbound_line(line: &str) -> Result<Option<InboundMessage>, ParseErr
 
             let governor_ok = get_bool(map, "governor_ok")?;
             let daily_remaining_wei = get_u128(map, "daily_remaining_wei")?;
-            let lease_id = get_string(map, "lease_id")?;
+            let lease_id = get_opt_string(map, "lease_id")?;
             let lease_ttl_refreshed = get_bool(map, "lease_ttl_refreshed")?;
 
             Ok(Some(InboundMessage::Heartbeat(Heartbeat {

@@ -393,7 +393,7 @@ fn test_gate_refusal_when_journal_full() {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 100_000_000_000,
-        lease_id: "L1".to_string(),
+        lease_id: Some("L1".to_string()),
         lease_ttl_refreshed: false,
     });
 

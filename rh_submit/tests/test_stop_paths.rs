@@ -941,7 +941,7 @@ fn test_stop_path_9_journal_full() {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 1_000_000_000,
-        lease_id: "L1".to_string(),
+        lease_id: Some("L1".to_string()),
         lease_ttl_refreshed: false,
     });
 
@@ -1043,7 +1043,7 @@ fn test_stop_path_10_funds_ring_full() {
         ts_ms: 1000,
         governor_ok: true,
         daily_remaining_wei: 1_000_000_000,
-        lease_id: "L1".to_string(),
+        lease_id: Some("L1".to_string()),
         lease_ttl_refreshed: true,
     });
 
