@@ -1,0 +1,275 @@
+//! Census `--record-all` pipeline tests (offline, synthetic corpus built in-test).
+//!
+//! The expected values here are derived from the scenario construction (which pool is hooked,
+//! which pair has a persistence entry, ...), never by re-running the implementation's own logic.
+
+use rh_replay::config::Config;
+use rh_replay::loader::load_watchlist;
+use rh_replay::pipeline::{LogOutcome, Pipeline};
+use rh_replay::types::{PairPersistenceEntry, PairPersistenceTable, RawLog, TaxCache};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::io::Write;
+
+const WETH: &str = "0x0bd7d308f8e1639fab988df18a8011f41eacad73";
+const V2_SYNC: &str = "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1";
+const V4_SWAP: &str = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f";
+const PM: &str = "0x8366a39cc670b4001a1121b8f6a443a643e40951";
+const V4_ID: &str = "0x00000000000000000000000000000000000000000000000000000000000000c4";
+
+fn tok(n: u8) -> String {
+    format!("0x{:040x}", n)
+}
+fn addr(c: char) -> String {
+    format!("0x{}", c.to_string().repeat(40))
+}
+
+fn v2_pool(a: &str, t0: &str, t1: &str) -> Value {
+    json!({"pool": a, "token0": t0, "token1": t1, "fee": null, "is_v3": false, "is_v4": false,
+           "tick_spacing": null, "hooks": null, "usd_volume": 50000.0,
+           "factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+           "fee_bps": 30.0, "fee_ok": true, "venue": "uniswap_v2"})
+}
+
+fn watchlist() -> Value {
+    let (p1, p2, p3) = (tok(1), tok(2), tok(3));
+    let mut pools = serde_json::Map::new();
+    // pair 1: two plain V2 pools (A, B)
+    pools.insert(addr('a'), v2_pool(&addr('a'), &p1, WETH));
+    pools.insert(addr('b'), v2_pool(&addr('b'), &p1, WETH));
+    // pair 2: two plain V2 pools (C, D), pair has a persistence entry that blocks it
+    pools.insert(addr('c'), v2_pool(&addr('c'), &p2, WETH));
+    pools.insert(addr('d'), v2_pool(&addr('d'), &p2, WETH));
+    // pair 3: V2 pool E + hooked V4 pool
+    pools.insert(addr('e'), v2_pool(&addr('e'), &p3, WETH));
+    pools.insert(
+        V4_ID.to_string(),
+        json!({"pool": V4_ID, "token0": p3, "token1": WETH, "fee": 3000, "is_v3": false,
+               "is_v4": true, "tick_spacing": 60,
+               "hooks": "0x000000000000000000000000000000000000dead",
+               "usd_volume": 50000.0, "factory": null, "fee_bps": 30.0, "fee_ok": true,
+               "venue": "uniswap_v4"}),
+    );
+    json!({"_meta": {}, "v3_onchain_fee_venues": [], "pools": pools,
+        "pair_index": [
+            {"pair": [p1, WETH], "pools": [addr('a'), addr('b')]},
+            {"pair": [p2, WETH], "pools": [addr('c'), addr('d')]},
+            {"pair": [p3, WETH], "pools": [addr('e'), V4_ID]},
+        ]})
+}
+
+fn word(v: u128) -> String {
+    format!("{:064x}", v)
+}
+
+fn sync_log(a: &str, r0: u128, r1: u128, blk: u64, idx: u64) -> Value {
+    json!({"address": a, "topics": [V2_SYNC], "data": format!("0x{}{}", word(r0), word(r1)),
+           "blockNumber": blk, "logIndex": idx, "transactionIndex": idx + 7,
+           "transactionHash": format!("0x{:064x}", blk * 1000 + idx), "removed": false})
+}
+
+fn v4_log(sqrt: u128, blk: u64, idx: u64) -> Value {
+    // data words: amount0, amount1, sqrtPriceX96, liquidity, tick, fee
+    let data = format!(
+        "0x{}{}{:064x}{}{}{}",
+        word(0),
+        word(0),
+        sqrt,
+        word(1_000_000_000),
+        word(0),
+        word(3000)
+    );
+    json!({"address": PM, "topics": [V4_SWAP, V4_ID, format!("0x{:064x}", 1u8)], "data": data,
+           "blockNumber": blk, "logIndex": idx, "transactionIndex": 3,
+           "transactionHash": format!("0x{:064x}", blk * 1000 + idx), "removed": false})
+}
+
+/// token1(WETH)/token0 price = r1/r0.
+fn corpus() -> Vec<Value> {
+    let big = 1_000_000_000_000_000_000_000_000u128; // 1e24
+    let mut v = Vec::new();
+    // pair 1: A price 100, B price 101 (1% gap) -> a real signal chain, plus a duplicate Sync
+    v.push(sync_log(&addr('a'), big, big * 100, 100, 1));
+    v.push(sync_log(&addr('b'), big, big * 101, 100, 2));
+    v.push(sync_log(&addr('b'), big, big * 101, 100, 3)); // unchanged state, same block -> dedup
+    // pair 2: persistence-blocked
+    v.push(sync_log(&addr('c'), big, big * 100, 100, 4));
+    v.push(sync_log(&addr('d'), big, big * 101, 100, 5));
+    // pair 3: hooked V4 pool H (price 100.? via sqrt) vs V2 pool E (price 100)
+    v.push(sync_log(&addr('e'), big, big * 100, 100, 6));
+    // sqrt = sqrt(101) * 2^96 ~= 10.0498756 * 2^96
+    let sqrt = (100_498_756u128 << 96) / 10_000_000;
+    v.push(v4_log(sqrt, 100, 7));
+    // next block: pair 1 moves again
+    v.push(sync_log(&addr('a'), big, big * 102, 101, 1));
+    v.push(sync_log(&addr('b'), big, big * 101, 101, 2));
+    v
+}
+
+fn write_watchlist() -> tempfile::NamedTempFile {
+    let mut f = tempfile::NamedTempFile::new().unwrap();
+    f.write_all(serde_json::to_string(&watchlist()).unwrap().as_bytes()).unwrap();
+    f
+}
+
+fn persistence() -> PairPersistenceTable {
+    let key = PairPersistenceTable::make_pair_key(&addr('c'), &addr('d'));
+    let mut entries = HashMap::new();
+    entries.insert(
+        key,
+        PairPersistenceEntry {
+            close_le1_frac: Some(0.9),
+            p_duration_le1: None,
+            duration_p50: Some(5.0),
+            insufficient: false,
+        },
+    );
+    PairPersistenceTable { entries }
+}
+
+struct RunOut {
+    /// (log idx, gate_outcome, estimate?, order?, serialized signal)
+    signals: Vec<(u64, Value)>,
+    stats: Value,
+    signals_detected: u64,
+}
+
+fn run(record_all: Option<u64>) -> RunOut {
+    let wf = write_watchlist();
+    let wl = load_watchlist(wf.path()).unwrap();
+    let cfg = Config::default();
+    let mut pl = Pipeline::new(&cfg, &wl, None, TaxCache::default(), persistence(), Some(2000.0));
+    if let Some(cap) = record_all {
+        pl.set_record_all(cap);
+    }
+    let mut signals = Vec::new();
+    for (i, l) in corpus().into_iter().enumerate() {
+        let raw: RawLog = serde_json::from_value(l).unwrap();
+        let dl = raw.decode().unwrap();
+        if let LogOutcome::Applied { signals: sigs, .. } = pl.handle_log(&dl) {
+            for s in sigs {
+                signals.push((i as u64, serde_json::to_value(&s).unwrap()));
+            }
+        }
+    }
+    RunOut {
+        signals,
+        stats: serde_json::to_value(&pl.scheduler_stats).unwrap(),
+        signals_detected: pl.stats.signals_detected,
+    }
+}
+
+fn outcome(v: &Value) -> &str {
+    v["gate_outcome"].as_str().unwrap()
+}
+
+#[test]
+fn off_mode_serialization_has_no_record_all_fields() {
+    let off = run(None);
+    assert!(!off.signals.is_empty(), "scenario must produce signals");
+    for (_, s) in &off.signals {
+        let o = s.as_object().unwrap();
+        for k in ["would_block", "hook_unmodeled", "record_all_capped"] {
+            assert!(!o.contains_key(k), "off mode leaked field {k}");
+        }
+    }
+}
+
+#[test]
+fn scenario_covers_expected_off_mode_outcomes() {
+    // Independent expectation from the scenario construction.
+    let off = run(None);
+    let outs: Vec<(u64, String)> =
+        off.signals.iter().map(|(i, s)| (*i, outcome(s).to_string())).collect();
+    // log 1 (B sync) -> real signal that reaches order
+    assert!(outs.contains(&(1, "order".to_string())), "{outs:?}");
+    // log 2 (B duplicate) -> dedup
+    assert!(outs.contains(&(2, "DEDUP_UNCHANGED_STATE".to_string())), "{outs:?}");
+    // log 4 (D sync) -> persistence
+    assert!(outs.contains(&(4, "PAIR_PERSISTENCE_LOW".to_string())), "{outs:?}");
+    // log 6 (V4 hooked) -> hooked
+    assert!(outs.contains(&(6, "signals_skipped_hooked".to_string())), "{outs:?}");
+}
+
+#[test]
+fn record_all_does_not_change_gate_outcomes_orders_or_state() {
+    let off = run(None);
+    let on = run(Some(500));
+    assert_eq!(off.signals.len(), on.signals.len());
+    for ((i0, a), (i1, b)) in off.signals.iter().zip(on.signals.iter()) {
+        assert_eq!(i0, i1);
+        assert_eq!(outcome(a), outcome(b), "gate_outcome changed at log {i0}");
+        assert_eq!(a["order"], b["order"], "order changed at log {i0}");
+        assert_eq!(a["signal"], b["signal"], "signal changed at log {i0}");
+        // an estimate present in off mode must be unchanged in on mode
+        if !a["estimate"].is_null() {
+            assert_eq!(a["estimate"], b["estimate"], "estimate changed at log {i0}");
+        }
+    }
+    // no decision-affecting state / counters moved (bootstrap queue stats, rate/dedup buckets, ...)
+    assert_eq!(off.stats, on.stats, "scheduler_stats changed with record-all");
+    assert_eq!(off.signals_detected, on.signals_detected);
+}
+
+#[test]
+fn hooked_signal_has_estimate_and_hook_unmodeled() {
+    let on = run(Some(500));
+    let (_, s) = on.signals.iter().find(|(i, _)| *i == 6).expect("hooked signal");
+    assert_eq!(outcome(s), "signals_skipped_hooked");
+    assert_eq!(s["hook_unmodeled"], json!(true));
+    assert!(s["estimate"].is_object(), "hooked signal must carry an estimate: {s}");
+    assert_eq!(s["would_block"][0], json!("signals_skipped_hooked"));
+    assert!(s["order"].is_null());
+    // non-hooked signals never carry the flag
+    for (i, s) in &on.signals {
+        if *i != 6 {
+            assert!(s.get("hook_unmodeled").is_none(), "unexpected hook flag at {i}");
+        }
+    }
+}
+
+#[test]
+fn persistence_blocked_signal_has_would_block_and_estimate() {
+    let on = run(Some(500));
+    let (_, s) = on.signals.iter().find(|(i, _)| *i == 4).expect("persistence signal");
+    assert_eq!(outcome(s), "PAIR_PERSISTENCE_LOW");
+    let wb: Vec<&str> = s["would_block"].as_array().unwrap().iter().map(|x| x.as_str().unwrap()).collect();
+    assert_eq!(wb[0], "PAIR_PERSISTENCE_LOW", "first would_block must be the first blocker");
+    assert!(s["estimate"].is_object(), "must carry an estimate: {s}");
+    assert!(s.get("record_all_capped").is_none());
+    assert!(s["order"].is_null());
+}
+
+#[test]
+fn dedup_signal_keeps_first_blocker_and_gets_estimate() {
+    let on = run(Some(500));
+    let (_, s) = on.signals.iter().find(|(i, _)| *i == 2).expect("dedup signal");
+    assert_eq!(outcome(s), "DEDUP_UNCHANGED_STATE");
+    assert_eq!(s["would_block"][0], json!("DEDUP_UNCHANGED_STATE"));
+    assert!(s["estimate"].is_object());
+}
+
+#[test]
+fn cap_zero_marks_every_extra_computation_capped() {
+    let off = run(None);
+    let on = run(Some(0));
+    // gate decisions are unchanged even when everything extra is capped
+    for ((_, a), (_, b)) in off.signals.iter().zip(on.signals.iter()) {
+        assert_eq!(outcome(a), outcome(b));
+        assert_eq!(a["order"], b["order"]);
+    }
+    let mut capped = 0;
+    for ((_, a), (i, b)) in off.signals.iter().zip(on.signals.iter()) {
+        // signals that off-mode blocked BEFORE any estimate existed need an extra computation
+        let pre_estimate_block = a["estimate"].is_null() && a["order"].is_null();
+        if pre_estimate_block {
+            assert_eq!(b["record_all_capped"], json!(true), "log {i} should be capped");
+            assert!(b["estimate"].is_null(), "capped signal must not carry an estimate");
+            assert!(!b["would_block"].as_array().unwrap().is_empty());
+            capped += 1;
+        } else {
+            assert!(b.get("record_all_capped").is_none(), "log {i} must not be flagged");
+        }
+    }
+    assert!(capped >= 3, "scenario has dedup+persistence+hooked, got {capped}");
+}
