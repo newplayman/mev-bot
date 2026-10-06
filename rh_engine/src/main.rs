@@ -1185,16 +1185,26 @@ mod tests {
     }
 
     #[test]
-    fn explicit_run_config_file_loads_that_file_and_directory_loads_run_config_json() {
+    fn explicit_run_config_file_wins_over_recording_directory_config() {
         let root = tempfile::tempdir().unwrap();
         let file = root.path().join("chosen.json");
-        std::fs::write(&file, serde_json::to_vec(&sample_run_config()).unwrap()).unwrap();
-        assert_eq!(read_explicit_run_config(&file).unwrap(), Some(sample_run_config()));
+        let mut explicit = sample_run_config();
+        explicit.orders_per_log = rh_replay::config::OrdersPerLog::All;
+        std::fs::write(&file, serde_json::to_vec(&explicit).unwrap()).unwrap();
 
         let dir = root.path().join("recording");
         std::fs::create_dir(&dir).unwrap();
         sample_run_config().write_to_dir(&dir).unwrap();
-        assert_eq!(read_explicit_run_config(&dir).unwrap(), Some(sample_run_config()));
+
+        let loaded_explicit = read_explicit_run_config(&file).unwrap().unwrap();
+        let loaded_recording = read_explicit_run_config(&dir).unwrap().unwrap();
+        assert_eq!(loaded_explicit.orders_per_log, rh_replay::config::OrdersPerLog::All);
+        assert_eq!(loaded_recording.orders_per_log, rh_replay::config::OrdersPerLog::Best1);
+        assert_eq!(
+            resolve_check_orders_per_log(None, Some(loaded_explicit.orders_per_log)).0,
+            rh_replay::config::OrdersPerLog::All,
+            "the explicit file's setting must drive check-determinism"
+        );
     }
 
     #[test]
