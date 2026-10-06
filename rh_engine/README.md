@@ -56,3 +56,25 @@ python3 rh_engine/tools/verify_capture.py /tmp/capture_run/corpus.jsonl.gz confi
    - `MATCH`：基准日志数 $n \ge 100$ 且 `missing == 0` 且 `extra == 0` 且 `field_diff == 0`。
    - `DEGENERATE`：基准日志数 $n < 100$ 或区块窗口不足 2 个区块（显式标退化，不伪造正向结论）。
    - `MISMATCH`：存在缺失、多余日志或字段差异，并输出 `missing_by_topic0` 分布与样本。
+
+---
+
+## 确定性回放机制与异步调度保障（Deterministic Replay）
+
+在高并发与高机器负载（如 load average > 30）场景下，实时影子运行（live shadow run）与离线回放（replay）可能产生状态偏离。`rh-engine` 与 `rh-replay` 采用以下三层机制保障 100% 确定性回放：
+
+### 1. 零网络与套接字隔离（Zero Network Sockets in Replay）
+- 离线回放语义（`TapeRpc`）**严格禁止**发起任何实时网络通信，所有 RPC 应答仅从录制磁带文件（`tape.jsonl.gz`）中消费。
+- 底层 HTTP/TCP 传输层集成原子套接字追踪器（`TOTAL_SOCKETS_OPENED` 与 `ACTIVE_SOCKETS`）。
+- 确定性测试中通过严格断言（`assert_eq!(sockets_before, sockets_after)` 与 `assert_eq!(active_sockets, 0)`）确保回放期间没有任何套接字被打开或泄露。
+
+### 2. 传输错误等价回放（Recorded Transport Errors）
+- live 运行期间由网络闪断、套接字重置（`Connection reset by peer`）或超时引发的底层 IO 错误，均作为 `transport_error` 字段结构化记录进 `tape.jsonl.gz`。
+- `TapeRpc` 回放时识别 `transport_error` 记录，并直接抛回等价的 `Err(RpcError)`，而不是伪装为 JSON-RPC 成功响应。
+- 这避免了由于将 IO 错误解析为响应而引发的本地状态异常（例如错误的 tick window 初始化），使回放端错误短路分支与 live 运行完全同构。
+
+### 3. 异步任务应用步点精准对齐（Exact Result-Apply Points）
+- **异步调度解耦**：live 影子运行中，Bootstrap（如 Uniswap V3/V4 tick window 异步拉取）及 MarketRefs（如 gasPrice 定时刷新）由后台工作线程池（`RpcWorkerPool`）异步执行。
+- **生效步点记录**：主热循环通过 `pump_bootstrap_results()` 获取就绪结果并更新本地状态（`lss.windows` 与 `base_fee_wei`）。系统在决策日志中记录每个任务实际落地的日志步点（log index）以及对应的 `AppliedJob` 序列。
+- **回放模式精确安装**：回放器运行在 `scheduled_apply_mode` 下，在每个 log 处理前按记录严格应用对应的 `AppliedJob`；同时在该模式下禁用一切内联同步排空（inline eager drain）与即时网络刷新，杜绝因机器负载差异引起的异步竞态时差，确保 signals、estimates 与 orders 在所有步点绝对确定。
+

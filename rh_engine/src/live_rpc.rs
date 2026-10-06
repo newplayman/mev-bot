@@ -88,9 +88,43 @@ impl LiveRpcMetrics {
     }
 }
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static TOTAL_SOCKETS_OPENED: AtomicU64 = AtomicU64::new(0);
+static ACTIVE_SOCKETS: AtomicU64 = AtomicU64::new(0);
+
+pub fn total_sockets_opened() -> u64 {
+    TOTAL_SOCKETS_OPENED.load(Ordering::SeqCst)
+}
+
+pub fn active_sockets() -> u64 {
+    ACTIVE_SOCKETS.load(Ordering::SeqCst)
+}
+
+struct TrackedTcpStream(BufReader<TcpStream>);
+
+impl std::ops::Deref for TrackedTcpStream {
+    type Target = BufReader<TcpStream>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for TrackedTcpStream {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+impl Drop for TrackedTcpStream {
+    fn drop(&mut self) {
+        ACTIVE_SOCKETS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 pub struct LiveRpc {
     config: LiveRpcConfig,
-    stream: Option<BufReader<TcpStream>>,
+    stream: Option<TrackedTcpStream>,
     host: String,
     port: u16,
     path: String,
@@ -146,7 +180,7 @@ impl LiveRpc {
         })
     }
 
-    fn connect_stream(&self) -> Result<BufReader<TcpStream>, RpcError> {
+    fn connect_stream(&self) -> Result<TrackedTcpStream, RpcError> {
         let addr = format!("{}:{}", self.host, self.port);
         let tcp = TcpStream::connect_timeout(
             &addr
@@ -165,7 +199,9 @@ impl LiveRpc {
         tcp.set_write_timeout(Some(self.config.timeout))
             .map_err(|e| RpcError::Io(e.to_string()))?;
 
-        Ok(BufReader::with_capacity(32 * 1024, tcp))
+        TOTAL_SOCKETS_OPENED.fetch_add(1, Ordering::SeqCst);
+        ACTIVE_SOCKETS.fetch_add(1, Ordering::SeqCst);
+        Ok(TrackedTcpStream(BufReader::with_capacity(32 * 1024, tcp)))
     }
 
     fn ensure_connected(&mut self) -> Result<(), RpcError> {

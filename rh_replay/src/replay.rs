@@ -699,6 +699,8 @@ struct DecisionLine {
     skip_reason: Option<String>,
     #[serde(default)]
     signals: Vec<DecisionSignalLine>,
+    #[serde(default)]
+    applied_jobs: Vec<crate::pipeline::AppliedJob>,
 }
 
 pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, String> {
@@ -768,6 +770,8 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
         }
     }
 
+    pl.scheduled_apply_mode = true;
+
     let corpus_file = open_reader(&config.corpus)?;
     let mut corpus_reader = CorpusReader::new(corpus_file);
 
@@ -814,6 +818,7 @@ pub fn run_check_decisions(config: &Config) -> Result<CheckDecisionsStats, Strin
                     ));
                 }
 
+                pl.pending_apply_jobs = dec.applied_jobs;
                 let outcome = pl.handle_log(&decoded_log);
                 let (actual_applied, actual_skip_reason, actual_signals) = match outcome {
                     LogOutcome::Applied { signals, .. } => (true, None, signals),

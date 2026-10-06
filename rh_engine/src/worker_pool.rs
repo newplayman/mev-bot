@@ -197,15 +197,15 @@ impl RpcWorkerPool {
         self.result_rx.clone()
     }
 
-    pub fn shutdown(self) -> Option<LiveRpcMetrics> {
+    pub fn shutdown(mut self) -> Option<LiveRpcMetrics> {
         for _ in 0..self.handles.len() {
             let _ = self.job_tx.send(WorkerJob::Shutdown);
         }
-        for h in self.handles {
+        for h in self.handles.drain(..) {
             let _ = h.join();
         }
         let mut total = None;
-        for slot in self.live_metrics_slots {
+        for slot in self.live_metrics_slots.drain(..) {
             if let Ok(guard) = slot.lock() {
                 if let Some(m) = guard.as_ref() {
                     if total.is_none() {
@@ -218,6 +218,17 @@ impl RpcWorkerPool {
             }
         }
         total
+    }
+}
+
+impl Drop for RpcWorkerPool {
+    fn drop(&mut self) {
+        for _ in 0..self.handles.len() {
+            let _ = self.job_tx.send(WorkerJob::Shutdown);
+        }
+        for h in self.handles.drain(..) {
+            let _ = h.join();
+        }
     }
 }
 

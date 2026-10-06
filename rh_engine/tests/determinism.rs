@@ -43,6 +43,8 @@ struct DecisionLogJson {
     #[serde(skip_serializing_if = "Option::is_none")]
     skip_reason: Option<String>,
     signals: Vec<DecisionSignalJson>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    applied_jobs: Vec<rh_replay::pipeline::AppliedJob>,
 }
 
 fn spawn_fixture_rpc_server(
@@ -280,6 +282,7 @@ fn test_synthetic_shadow_determinism_offline() {
         drain_start.elapsed(),
         pl.lss.windows.values().filter(|w| w.window.initialized).count()
     );
+    let _ = pl.take_applied_jobs();
 
     let mut corpus_writer = CorpusWriter::from_path_with_pinned_block(
         &corpus_out_path,
@@ -337,6 +340,7 @@ fn test_synthetic_shadow_determinism_offline() {
         let blk = live_decoded.block;
         let idx = live_decoded.log_index;
         let outcome = pl.handle_log(&live_decoded);
+        let applied_jobs = pl.take_applied_jobs();
 
         let (applied, skip_reason, mapped_signals) = match outcome {
             LogOutcome::Applied { signals, .. } => {
@@ -366,6 +370,7 @@ fn test_synthetic_shadow_determinism_offline() {
             applied,
             skip_reason,
             signals: mapped_signals,
+            applied_jobs,
         };
         let line = serde_json::to_string(&dec).expect("Failed to serialize decision line");
         decisions_writer
@@ -379,7 +384,7 @@ fn test_synthetic_shadow_determinism_offline() {
     corpus_writer.finish().expect("Failed to finish corpus");
     decisions_writer.flush().expect("Failed to flush decisions");
     drop(decisions_writer);
-    drop(worker_pool);
+    let _ = worker_pool.shutdown();
     let tape_records = tape_recorder.finish().expect("Failed to finish tape");
 
     // Hot thread must have issued 0 direct RPC calls
@@ -429,7 +434,20 @@ fn test_synthetic_shadow_determinism_offline() {
         clock: ClockMode::Recorded,
     };
 
+    let sockets_before = rh_engine::live_rpc::total_sockets_opened();
     let check_stats = run_check_decisions(&check_cfg).expect("Determinism check failed!");
+    let sockets_after = rh_engine::live_rpc::total_sockets_opened();
+
+    assert_eq!(
+        sockets_before, sockets_after,
+        "Replay must open zero sockets (assert)! sockets_before={}, sockets_after={}",
+        sockets_before, sockets_after
+    );
+    assert_eq!(
+        rh_engine::live_rpc::active_sockets(),
+        0,
+        "No active sockets should remain open after mock server and workers shut down"
+    );
 
     assert_eq!(check_stats.tape_miss_count, 0, "Encountered tape misses!");
     assert_eq!(

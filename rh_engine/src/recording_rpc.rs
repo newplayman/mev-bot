@@ -79,13 +79,14 @@ impl<R: RpcClient, W: Write> RpcClient for RecordingRpc<R, W> {
         let call_res = self.inner.call_raw(method, params);
         self.seq += 1;
 
-        let (result_val, error_val, response_val) = match &call_res {
+        let (result_val, error_val, response_val, transport_error_val) = match &call_res {
             Ok((Some(res_str), None)) => {
                 let res = Value::String(res_str.clone());
                 (
                     Some(res.clone()),
                     None,
                     Some(serde_json::json!({ "result": res })),
+                    None,
                 )
             }
             Ok((None, None)) => {
@@ -94,6 +95,7 @@ impl<R: RpcClient, W: Write> RpcClient for RecordingRpc<R, W> {
                     Some(res.clone()),
                     None,
                     Some(serde_json::json!({ "result": res })),
+                    None,
                 )
             }
             Ok((None, Some(err_str))) => {
@@ -102,6 +104,7 @@ impl<R: RpcClient, W: Write> RpcClient for RecordingRpc<R, W> {
                     None,
                     Some(err.clone()),
                     Some(serde_json::json!({ "error": err })),
+                    None,
                 )
             }
             Err(rpc_err) => {
@@ -109,7 +112,8 @@ impl<R: RpcClient, W: Write> RpcClient for RecordingRpc<R, W> {
                 (
                     None,
                     Some(err.clone()),
-                    Some(serde_json::json!({ "error": err })),
+                    None,
+                    Some(rpc_err.to_string()),
                 )
             }
             Ok((Some(res_str), Some(err_str))) => {
@@ -119,6 +123,7 @@ impl<R: RpcClient, W: Write> RpcClient for RecordingRpc<R, W> {
                     Some(res.clone()),
                     Some(err.clone()),
                     Some(serde_json::json!({ "result": res, "error": err })),
+                    None,
                 )
             }
         };
@@ -130,6 +135,7 @@ impl<R: RpcClient, W: Write> RpcClient for RecordingRpc<R, W> {
             response: response_val,
             result: result_val,
             error: error_val,
+            transport_error: transport_error_val,
         };
 
         if let Ok(line) = serde_json::to_string(&record) {
@@ -172,13 +178,14 @@ impl SharedTapeRecorder {
         call_res: &Result<(Option<String>, Option<String>), RpcError>,
     ) {
         let seq = self.seq.fetch_add(1, Ordering::SeqCst) + 1;
-        let (result_val, error_val, response_val) = match call_res {
+        let (result_val, error_val, response_val, transport_error_val) = match call_res {
             Ok((Some(res_str), None)) => {
                 let res = Value::String(res_str.clone());
                 (
                     Some(res.clone()),
                     None,
                     Some(serde_json::json!({ "result": res })),
+                    None,
                 )
             }
             Ok((None, None)) => {
@@ -187,6 +194,7 @@ impl SharedTapeRecorder {
                     Some(res.clone()),
                     None,
                     Some(serde_json::json!({ "result": res })),
+                    None,
                 )
             }
             Ok((None, Some(err_str))) => {
@@ -195,6 +203,7 @@ impl SharedTapeRecorder {
                     None,
                     Some(err.clone()),
                     Some(serde_json::json!({ "error": err })),
+                    None,
                 )
             }
             Err(rpc_err) => {
@@ -202,7 +211,8 @@ impl SharedTapeRecorder {
                 (
                     None,
                     Some(err.clone()),
-                    Some(serde_json::json!({ "error": err })),
+                    None,
+                    Some(rpc_err.to_string()),
                 )
             }
             Ok((Some(res_str), Some(err_str))) => {
@@ -212,6 +222,7 @@ impl SharedTapeRecorder {
                     Some(res.clone()),
                     Some(err.clone()),
                     Some(serde_json::json!({ "result": res, "error": err })),
+                    None,
                 )
             }
         };
@@ -223,6 +234,7 @@ impl SharedTapeRecorder {
             response: response_val,
             result: result_val,
             error: error_val,
+            transport_error: transport_error_val,
         };
 
         if let Ok(mut lock) = self.inner.lock() {

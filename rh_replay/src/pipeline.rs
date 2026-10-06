@@ -240,6 +240,26 @@ pub fn execute_bootstrap_job_with_rpc<R: RpcClient + ?Sized>(
     (b_res, calls)
 }
 
+/// A job whose result was applied by `pump_bootstrap_results`.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
+#[serde(tag = "kind")]
+pub enum AppliedJob {
+    #[serde(rename = "bootstrap")]
+    Bootstrap {
+        key: String,
+        pinned: u64,
+        #[serde(default)]
+        proxied: bool,
+    },
+    #[serde(rename = "market_refs")]
+    MarketRefs {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        base_fee_wei: Option<u64>,
+        #[serde(default)]
+        wall: f64,
+    },
+}
+
 /// Outcome of feeding one log through the pipeline.
 pub enum LogOutcome {
     /// Ramses `FeeAdjustment` log (absorbed by the fee path).
@@ -325,6 +345,9 @@ pub struct Pipeline<'w> {
     pub hot_thread_rpc_calls: u64,
     pub worker_tx: Option<crossbeam_channel::Sender<WorkerJob>>,
     pub worker_rx: Option<crossbeam_channel::Receiver<WorkerResult>>,
+    pub scheduled_apply_mode: bool,
+    pub pending_apply_jobs: Vec<AppliedJob>,
+    pub applied_since_last_log: Vec<AppliedJob>,
 }
 
 impl<'w> Pipeline<'w> {
@@ -428,6 +451,9 @@ impl<'w> Pipeline<'w> {
             hot_thread_rpc_calls: 0,
             worker_tx: None,
             worker_rx: None,
+            scheduled_apply_mode: false,
+            pending_apply_jobs: Vec::new(),
+            applied_since_last_log: Vec::new(),
         }
     }
 
@@ -654,6 +680,8 @@ impl<'w> Pipeline<'w> {
                         }
                     }
                 }
+            } else if self.scheduled_apply_mode {
+                self.queue.clear();
             } else {
                 self.in_sync_req = true;
                 self.drain_and_execute_bootstrap_sync(current_block);
@@ -763,10 +791,77 @@ impl<'w> Pipeline<'w> {
         }
     }
 
-    // ------------------------------------------------------ scheduler (pump)
+    pub fn take_applied_jobs(&mut self) -> Vec<AppliedJob> {
+        std::mem::take(&mut self.applied_since_last_log)
+    }
+
+    pub fn apply_recorded_jobs(&mut self, jobs: &[AppliedJob]) {
+        if jobs.is_empty() {
+            return;
+        }
+        let mut rpc_opt = self.rpc.take();
+        for job in jobs {
+            match job {
+                AppliedJob::Bootstrap { key, pinned, proxied } => {
+                    if let Some(rpc) = rpc_opt.as_mut() {
+                        let pid = self.key_to_pid.get(key).copied();
+                        if let Some(pid) = pid {
+                            if let Some(meta) = self.wl.pool_meta.get(&pid).cloned() {
+                                let (res, _) = execute_bootstrap_job_with_rpc(
+                                    &mut **rpc,
+                                    key,
+                                    &meta,
+                                    *pinned,
+                                    *proxied,
+                                    self.current_feed_head(),
+                                    0,
+                                    None,
+                                );
+                                self.install_result(res);
+                            }
+                        }
+                    }
+                }
+                AppliedJob::MarketRefs { base_fee_wei, wall } => {
+                    if let Some(rpc) = rpc_opt.as_mut() {
+                        let call_res = rpc.call_raw("eth_gasPrice", &[]);
+                        let fee = match call_res {
+                            Ok((Some(hex_s), _)) => {
+                                let clean = hex_s.strip_prefix("0x").unwrap_or(&hex_s);
+                                u64::from_str_radix(clean, 16).ok()
+                            }
+                            _ => None,
+                        };
+                        let resolved_fee = fee.or(*base_fee_wei);
+                        match resolved_fee {
+                            Some(wei) => {
+                                self.market.base_fee_wei = Some(wei);
+                                self.market.base_fee_source = Some("eth_gasPrice".to_string());
+                                self.market_next_interval_s = None;
+                                self.market_backoff_s = MARKET_REFS_BACKOFF_START_S;
+                            }
+                            None => {
+                                let now = self.now_mono();
+                                self.market.last_refresh_mono = Some(now);
+                                let backoff = self.market_backoff_s;
+                                self.market_next_interval_s = Some(backoff);
+                                self.market_backoff_s = self.cfg.market_refs_interval.min(backoff * 2.0);
+                            }
+                        }
+                        self.market.last_refreshed_at_utc = Some(*wall);
+                    }
+                }
+            }
+        }
+        self.rpc = rpc_opt;
+    }
 
     /// Python `pump_bootstrap_results`.
     pub fn pump_bootstrap_results(&mut self) {
+        if self.scheduled_apply_mode {
+            let jobs = std::mem::take(&mut self.pending_apply_jobs);
+            self.apply_recorded_jobs(&jobs);
+        }
         if !self.rpc_mode && !self.live_mode {
             return;
         }
@@ -775,9 +870,18 @@ impl<'w> Pipeline<'w> {
                 while let Ok(res) = rx.try_recv() {
                     match res {
                         WorkerResult::Bootstrap(r) => {
+                            self.applied_since_last_log.push(AppliedJob::Bootstrap {
+                                key: r.key.clone(),
+                                pinned: r.pinned,
+                                proxied: true,
+                            });
                             self.results.push_back(r);
                         }
                         WorkerResult::MarketRefs { base_fee_wei, wall } => {
+                            self.applied_since_last_log.push(AppliedJob::MarketRefs {
+                                base_fee_wei: base_fee_wei.as_ref().ok().copied(),
+                                wall,
+                            });
                             match base_fee_wei {
                                 Ok(wei) => {
                                     self.market.base_fee_wei = Some(wei);
@@ -1264,6 +1368,11 @@ impl<'w> Pipeline<'w> {
                 let _ = tx.try_send(WorkerJob::MarketRefs);
                 self.market.last_refresh_mono = Some(now);
             }
+            return;
+        }
+
+        if self.scheduled_apply_mode {
+            self.market.last_refresh_mono = Some(now);
             return;
         }
 
