@@ -873,7 +873,7 @@ def test_unwrapped_native_counted_separately_in_summary_and_report():
     from tools.chain_census import report as R
     eps = [{"episode_id": "e0"}]
     attr = {"episodes": [{"episode_id": "e0", "taken_by_incumbent": True, "lag_blocks": 1, "tx_index": 0, "incumbent_to": "r",
-                          "incumbent_validation": "UNWRAPPED_NATIVE", "incumbent_gross_profit": {"usd": 12.5}}]}
+                          "incumbent_validation": "UNWRAPPED_NATIVE", "incumbent_gross_profit": {"token": "T", "raw_amount": 1, "usd": 12.5}}]}
     sec = R.attribution_section(eps, attr)
     assert sec["incumbent_gross_profit_usd_sum"] == 0.0 and sec["incumbent_validation_taken"]["UNWRAPPED_NATIVE"] == {"count": 1, "gross_usd_sum": 12.5}
     assert "UNWRAPPED_NATIVE 1" in sec["conclusion"]
