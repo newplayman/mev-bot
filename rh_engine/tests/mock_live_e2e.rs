@@ -871,3 +871,74 @@ fn test_e2e_plan_config_is_mandatory_and_strict() {
         }
     });
 }
+
+/// B2: End-to-end runtime tests verifying that strictly-parsed plan config is enforced:
+/// - A string cap "100" in plan config is enforced end-to-end (amountIn=101 refused, amountIn=100 sent)
+/// - An undeclared quote token (e.g. USDT) is refused end-to-end and never reaches the sequencer
+#[test]
+fn test_e2e_strict_plan_config_cap_and_quote_tokens_end_to_end() {
+    run_with_watchdog("test_e2e_strict_plan_config_cap_and_quote_tokens_end_to_end", Duration::from_secs(20), |_wd| {
+        let mut env = Env::new("mock-live", &[]);
+
+        // Replace plan.json with a strict config specifying USDG cap "100" as a string
+        let plan_custom = env.tmp.path().join("plan_custom.json");
+        std::fs::write(
+            &plan_custom,
+            r#"{
+                "executor_version": "v2",
+                "min_effective_excess_bps": 3.0,
+                "v2_guard_band": "profit_band",
+                "v2_guard_residual_cap": "on",
+                "v2_guard_residual_gas": "once",
+                "max_amount_in_by_asset": {
+                    "0x5fc5360d0400a0fd4f2af552add042d716f1d168": "100",
+                    "0x0bd7d308f8e1639fab988df18a8011f41eacad73": "10000000000000000000"
+                },
+                "quote_tokens": {
+                    "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 6,
+                    "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 18
+                }
+            }"#,
+        ).unwrap();
+        let i = env.args.iter().position(|a| a == "--plan-config").unwrap();
+        env.args[i + 1] = plan_custom.display().to_string();
+
+        // 1. Order 1: amountIn = 101 > 100 -> refused by plan
+        let mut o_over = pipeline_shaped_order("0x2222222222222222222222222222222222222222");
+        o_over["arb_plan"]["amountIn"] = json!(101);
+
+        // 2. Order 2: tokenQuote = USDT (not in quote_tokens) -> refused by plan
+        let mut o_usdt = pipeline_shaped_order("0x2222222222222222222222222222222222222222");
+        let usdt = "0x38b2d137f8646b2b48981442c5b967d8f4bc9243";
+        let old_quote = o_usdt["arb_plan"]["tokenQuote"].as_str().unwrap().to_string();
+        o_usdt["arb_plan"]["tokenQuote"] = json!(usdt);
+        if o_usdt.get("pair_token0").and_then(|v| v.as_str()) == Some(&old_quote) {
+            o_usdt["pair_token0"] = json!(usdt);
+        } else if o_usdt.get("pair_token1").and_then(|v| v.as_str()) == Some(&old_quote) {
+            o_usdt["pair_token1"] = json!(usdt);
+        }
+
+        // 3. Order 3: amountIn = 100 <= 100, quote token USDG -> PASS & sent
+        let mut o_exact = pipeline_shaped_order("0x2222222222222222222222222222222222222222");
+        o_exact["arb_plan"]["amountIn"] = json!(100);
+
+        let inj = env.write_orders(&[o_over, o_usdt, o_exact]);
+        env.args.push("--test-inject-orders".into());
+        env.args.push(inj);
+
+        let h = env.start();
+        env.wait_sock();
+        let mut c = Client::connect(&env.sock);
+        c.handshake();
+        std::thread::sleep(Duration::from_millis(2000));
+        let sum = env.finish(h);
+
+        assert_eq!(sum["orders_processed"], 3, "{sum}");
+        assert_eq!(sum["orders_sent"], 1, "{sum}");
+        assert_eq!(sum["orders_refused"], 2, "{sum}");
+        assert_eq!(sum["refusal_counts"]["rejected_plan"], 2, "{sum}");
+        let recv = sum["mock_sequencer_received_hex"].as_array().unwrap();
+        assert_eq!(recv.len(), 1, "only order 3 should reach sequencer: {sum}");
+    });
+}
+

@@ -75,6 +75,7 @@ pub struct Submitter {
     pre_send_margins: Option<(u64, f64)>,
     /// When true, `submit_order` rejects an input without explicit order id / quote block.
     require_explicit_identity: bool,
+    plan_config: Option<Arc<LivePlanConfig>>,
     #[cfg(any(test, feature = "test-mock"))]
     tamper_tx_hash: bool,
 }
@@ -162,6 +163,7 @@ impl Submitter {
             mode,
             pre_send_margins: None,
             require_explicit_identity: false,
+            plan_config: None,
             #[cfg(any(test, feature = "test-mock"))]
             tamper_tx_hash: false,
         })
@@ -188,9 +190,15 @@ impl Submitter {
             mode,
             pre_send_margins: None,
             require_explicit_identity: false,
+            plan_config: None,
             #[cfg(any(test, feature = "test-mock"))]
             tamper_tx_hash: false,
         })
+    }
+
+    /// Explicitly configure the strictly-parsed typed plan config (P4/B2: avoids re-parsing lax config at runtime).
+    pub fn set_plan_config(&mut self, cfg: Arc<LivePlanConfig>) {
+        self.plan_config = Some(cfg);
     }
 
     /// Enables the N5 pre-send window re-check (Python `_PreChargeGuard`: `maxBlock - highest head >= min_block_margin`
@@ -239,6 +247,7 @@ impl Submitter {
             mode,
             pre_send_margins: None,
             require_explicit_identity: false,
+            plan_config: None,
             tamper_tx_hash: false,
         }
     }
@@ -363,7 +372,10 @@ impl Submitter {
 
         // 1. Stage 1: rh_plan
         let t_plan = Instant::now();
-        let plan_cfg = LivePlanConfig::from_json(&input.config);
+        let plan_cfg = match &self.plan_config {
+            Some(c) => c.as_ref().clone(),
+            None => LivePlanConfig::from_json(&input.config),
+        };
         let plan_out = build_live_plan(
             &input.order,
             input.l2_head_block as i64,

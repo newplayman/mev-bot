@@ -389,15 +389,15 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     // N3 / N4: the plan config is mandatory and strictly validated BEFORE anything is opened. A missing file, an
     // unknown / unimplemented key, a missing executor_version / band / residual or a missing cap refuses to start.
-    let plan_cfg_json: serde_json::Value = {
+    let (plan_cfg, plan_cfg_json): (Arc<rh_plan::LivePlanConfig>, serde_json::Value) = {
         let p = args.plan_config.as_ref().ok_or_else(|| {
             anyhow::anyhow!("N4 startup error: --plan-config is required (no implicit defaults: executor_version / guard band / residual / caps must be explicit)")
         })?;
         let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p)?)
             .map_err(|e| anyhow::anyhow!("plan config {:?}: {}", p, e))?;
-        rh_plan::LivePlanConfig::from_json_strict(&v)
+        let typed = rh_plan::LivePlanConfig::from_json_strict(&v)
             .map_err(|e| anyhow::anyhow!("N3/N4 plan config {:?} rejected: {}", p, e))?;
-        v
+        (Arc::new(typed), v)
     };
     // D9: a missing --pool-whitelist refuses to start (Python: an empty whitelist is fail-closed).
     if args.pool_whitelist.is_none() {
@@ -624,6 +624,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     // N5: Python `_PreChargeGuard` re-check right before the charge, same thresholds as the adapter's window check.
     submitter.set_pre_send_margins(args.min_block_margin, args.min_deadline_margin_s);
     submitter.set_require_explicit_identity(true);
+    submitter.set_plan_config(plan_cfg.clone());
 
     // 13b. Gas price cache: filled synchronously here (cold path), then refreshed on an aux thread.
     let gas_cache = Arc::new(GasPriceCache::default());
@@ -783,6 +784,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         submitter,
         whitelist,
         adapter_cfg,
+        plan_cfg.clone(),
         plan_cfg_json,
         diag_writer.clone(),
         gas_cache.clone(),

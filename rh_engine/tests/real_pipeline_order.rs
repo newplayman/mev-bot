@@ -77,9 +77,28 @@ fn derivation_is_meta_driven_and_fails_closed() {
     assert!(derive_guard_observation(&nv).is_none());
 }
 
-fn plan_cfg() -> Value {
-    json!({"executor_version":"v2","min_effective_excess_bps":3.0,"v2_guard_band":"profit_band",
-           "v2_guard_residual_cap":"on","v2_guard_residual_gas":"once"})
+fn plan_cfg_json() -> Value {
+    json!({
+        "executor_version": "v2",
+        "min_effective_excess_bps": 3.0,
+        "v2_guard_band": "profit_band",
+        "v2_guard_residual_cap": "on",
+        "v2_guard_residual_gas": "once",
+        "max_amount_in_by_asset": {
+            "0x0bd7d308f8e1639fab988df18a8011f41eacad73": "10000000000000000000",
+            "0x38b2d137f8646b2b48981442c5b967d8f4bc9243": "500000000",
+            "0x5fc5360d0400a0fd4f2af552add042d716f1d168": "500000000"
+        },
+        "quote_tokens": {
+            "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 18,
+            "0x38b2d137f8646b2b48981442c5b967d8f4bc9243": 6,
+            "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 6
+        }
+    })
+}
+
+fn plan_cfg() -> rh_plan::LivePlanConfig {
+    rh_plan::LivePlanConfig::from_json_strict(&plan_cfg_json()).unwrap()
 }
 
 fn adapt(order: &Value) -> Result<rh_submit::SubmitInput, rh_engine::order_adapter::AdapterRefusal> {
@@ -100,7 +119,7 @@ fn adapt(order: &Value) -> Result<rh_submit::SubmitInput, rh_engine::order_adapt
         gas_price_wei: 20_126_000,
         nonce: 0,
     };
-    order_to_submit_input(&inp, Some(&wl), &cfg, &plan_cfg())
+    order_to_submit_input(&inp, Some(&wl), &cfg, &plan_cfg(), &plan_cfg_json())
 }
 
 #[test]
