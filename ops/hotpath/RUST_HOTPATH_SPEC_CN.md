@@ -154,3 +154,13 @@ Rust stable；`rust_fastpath` crate（复用）；热线程阻塞 socket + `rust
 - **不排队、按报价块新鲜度丢弃**：热线程在途 ≤1；在途期间到达的新信号不排队；发送前若报价块 < 当前头 − `max_quote_lag_blocks` 直接丢弃（`refused{STALE_QUOTE_BLOCK}`）。依据：节点机首窗串行执行器积压，同报价块第二单排队 762 ms 后在 k=+9 发出（实盘主脑 10/5 观测）。Python 侧同类开关 `--max-dequeue-quote-lag-blocks`（r20/stale-dequeue）。
 - **触发源再评估**：§5 实测节点 WS logs 晚于官方 feed p50 9.8 ms（Chainstack 9.85 ms，打平）；实盘主脑节点机 A/B：Python 处理完 feed 帧比 Chainstack logs 晚 ~7.6 ms（主线程排队）。→ Rust 热线程直接接官方 feed 并解码；"feed 交易本地预执行"（§10）的优先级上调，待 P1 全量差分 100% 后立项。
 - **控制接口**：见 `ops/hotpath/CTL_INTERFACE_DRAFT_CN.md`（lease/心跳/outcome/fail-closed，待实盘主脑对照 Governor 确认）。
+
+## v0.4 增补（2026-10-06 05:10Z）— 落盘与日志优化
+全文见 `ops/hotpath/SPEC_V04_DISK_ADDENDUM_CN.md`（实盘主脑起草，节点会话审定）。要点：热线程 syscall 白名单（D1）、意图记录二进制定长 + 单次 pwrite（D2）、预写零日志文件且热线程永不扩容（D3）、事件/诊断 SPSC 环（资金类不可丢满即 halt，诊断类满即丢计数）（D4）、发出后零写盘（D5）、介质实测与预注册决策规则（D6/D7）、诊断与意图日志隔离（D8）、可选 mlockall（D9）。
+
+节点会话审定意见：
+1. **不变量保留**：发送前意图记录必须持久化（fdatasync 或 O_DSYNC），D1–D3 只改写法不改语义；Gate 的 commit_sent 仍在意图落盘成功之后。
+2. **D1 补充**：rh_sender 写 socket 时持连接 Mutex（无竞争时不进内核，可接受）；写完后向 reader 线程投递 in-flight（crossbeam send 可能触发 futex 唤醒）发生在"最后一字节写出"之后，不计入白名单区间，但须在审计报告中单列。
+3. **D4 范围**：gate.rs 中 order_sent（:503）、refused（:563）、halted（:294）事件目前在调用线程同步写盘，属于 T2a 改造对象；halted 必须走资金环（不可丢）。
+4. **分派调整**：T2 拆为 T2a（rh_ctl/rh_submit 的环与发出后辅助线程，现在做，与 T1 合并在 r20/rust-p3c-submit）和 T2b（rh_engine/rh_hotpath 的诊断环，并入引擎 C 段，避免与等待 P1-E2 的 B 段冲突）。T3（rh_journal_bench 新模式）独立在 r20/rust-journal-bench。
+5. **D3 补充**：预写零与扩容线程使用独立文件描述符；恢复工具须能读旧 JSON 记录与新二进制记录（版本字段区分），旧格式只读。
