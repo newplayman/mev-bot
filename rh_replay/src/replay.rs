@@ -517,7 +517,7 @@ pub fn run_replay(config: &Config) -> Result<CompareStats, String> {
         .map_err(|e| format!("Tax cache load error: {e}"))?
         .unwrap_or_default();
 
-    let mut market_refs = MarketRefs::new(&watchlist, true);
+    let mut market_refs = MarketRefs::new(&watchlist, false);
 
     let flashloan_caps = FlashloanCaps {
         usdg: Some(U256::from(48_000_000_000_000u64)),

@@ -602,11 +602,13 @@ impl MarketRefs {
     pub fn new(watchlist: &RuntimeWatchlist, exclude_hooked: bool) -> Self {
         let mut weth_stable_pools = Vec::new();
         for (pid, meta) in &watchlist.pool_meta {
-            let has_weth = meta.token0 == WETH_ADDRESS || meta.token1 == WETH_ADDRESS;
-            let has_stable = meta.token0 == USDG_ADDRESS
-                || meta.token1 == USDG_ADDRESS
-                || meta.token0 == USDC_ADDRESS
-                || meta.token1 == USDC_ADDRESS;
+            let t0 = rh_core::normalize_token_addr(meta.token0);
+            let t1 = rh_core::normalize_token_addr(meta.token1);
+            let has_weth = t0 == WETH_ADDRESS || t1 == WETH_ADDRESS;
+            let has_stable = t0 == USDG_ADDRESS
+                || t1 == USDG_ADDRESS
+                || t0 == USDC_ADDRESS
+                || t1 == USDC_ADDRESS;
             if has_weth && has_stable {
                 if exclude_hooked && meta.is_v4 && meta.hooks.is_some() {
                     continue;
