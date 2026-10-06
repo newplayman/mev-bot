@@ -2125,3 +2125,306 @@ def test_heartbeat_omits_lease_id_when_no_active_lease(
     hb2 = hbs2[-1]
     assert "lease_id" in hb2
     assert hb2["lease_id"] == active_id
+
+
+def test_drain_on_halt_with_receipt_arrived(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
+
+    # 1. Hello and grant lease
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=10)
+    bridge.poll_once()
+    assert bridge.active_lease is not None
+    lease_id = bridge.active_lease["lease_id"]
+
+    # 2. Rust sends order_sent
+    oid = "drain_ord_1"
+    tx_hash = "0x" + "aa" * 32
+    nonce = 10
+    worst_wei = 100_000_000_000
+    peer.send(
+        "order_sent",
+        order_id=oid,
+        lease_id=lease_id,
+        nonce=nonce,
+        tx_hash=tx_hash,
+        worst_case_wei=worst_wei,
+        quote_block=1000,
+        head_block_at_send=1000,
+        journal_seq=1,
+        t_int_ns=123,
+    )
+    bridge.poll_once()
+    assert oid in bridge.gov.state.pending_orders
+    assert bridge.ledger.get(oid)["state"] == "submitted"
+
+    # 3. Rust sends halted message
+    peer.send("halted", reason="critical_error")
+    bridge.poll_once()
+    assert bridge.halted is True
+    assert bridge.draining is True
+    assert bridge.active_lease is None
+
+    # Order is still unsettled
+    assert oid in bridge.gov.state.pending_orders
+
+    # 4. Receipt arrives during drain
+    rcpt = {
+        "transactionHash": tx_hash,
+        "status": 1,
+        "gasUsed": 40000,
+        "effectiveGasPrice": 10**9,
+        "blockNumber": 1001,
+        "logs": [],
+    }
+    rpc.set_raw_receipt(tx_hash, rcpt)
+
+    # Poll once: order is drained and settled
+    bridge.poll_once()
+    assert bridge.draining is False
+    assert oid not in bridge.gov.state.pending_orders
+    assert bridge.ledger.get(oid)["state"] == "settled"
+    assert bridge.gov.state.daily_gas_wei_used == 40000 * 10**9
+
+    # Verify run() returns exit code 1
+    exit_code = bridge.run()
+    assert exit_code == 1
+
+
+def test_drain_timeout_settles_expired_unknown_and_alerts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
+    bridge.cfg.drain_timeout_s = 60.0
+
+    # 1. Hello and grant lease
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=10)
+    bridge.poll_once()
+    lease_id = bridge.active_lease["lease_id"]
+
+    # 2. Rust sends order_sent
+    oid = "drain_ord_timeout"
+    tx_hash = "0x" + "bb" * 32
+    nonce = 10
+    worst_wei = 100_000_000_000
+    peer.send(
+        "order_sent",
+        order_id=oid,
+        lease_id=lease_id,
+        nonce=nonce,
+        tx_hash=tx_hash,
+        worst_case_wei=worst_wei,
+        quote_block=1000,
+        head_block_at_send=1000,
+        journal_seq=1,
+        t_int_ns=123,
+    )
+    bridge.poll_once()
+
+    # 3. Halt
+    bridge.halt("manual_emergency_halt")
+    assert bridge.draining is True
+    assert oid in bridge.gov.state.pending_orders
+
+    # Advance clock past drain_timeout_s without receipt
+    clock.advance(65.0)
+    bridge.poll_once()
+
+    assert bridge.draining is False
+    assert oid not in bridge.gov.state.pending_orders
+    entry = bridge.ledger.get(oid)
+    assert entry["state"] == "settled"
+    assert entry["settlement"]["result"] == "expired_unknown"
+    # Full worst-case gas booked in Governor
+    assert bridge.gov.state.daily_gas_wei_used == worst_wei
+
+    # Alert event recorded
+    events = load_jsonl(bridge.events_path)
+    timeout_alerts = [e for e in events if e.get("alert") == "DRAIN_TIMEOUT_EXPIRED_UNKNOWN" or e.get("kind") == "DRAIN_TIMEOUT_EXPIRED_UNKNOWN"]
+    assert len(timeout_alerts) >= 1
+    assert timeout_alerts[0]["order_id"] == oid
+
+
+def test_drain_unbroadcast_intent_preserves_reservation_and_alerts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
+
+    # Register an intent directly in ledger without tx_hash (unbroadcast intent)
+    oid = "intent_without_tx"
+    worst_wei = 50_000_000_000
+    worst_usd = 0.1
+    bridge.ledger.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd)
+    assert oid in bridge.gov.state.pending_orders
+
+    # Trigger halt
+    bridge.halt("pre_broadcast_failure")
+
+    # Invariant: Governor reservation MUST be preserved, not released, not cleared!
+    assert oid in bridge.gov.state.pending_orders
+    assert bridge.gov.state.pending_orders[oid]["gas_wei_estimate"] == worst_wei
+    assert bridge.ledger.get(oid)["state"] != "settled"
+
+    # Alert recorded
+    events = load_jsonl(bridge.events_path)
+    unbroadcast_alerts = [e for e in events if e.get("alert") == "DRAIN_UNBROADCAST_INTENT_UNKNOWN" or e.get("kind") == "DRAIN_UNBROADCAST_INTENT_UNKNOWN"]
+    assert len(unbroadcast_alerts) >= 1
+    assert unbroadcast_alerts[0]["order_id"] == oid
+
+
+def test_drain_on_connection_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
+
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=10)
+    bridge.poll_once()
+    lease_id = bridge.active_lease["lease_id"]
+
+    oid = "conn_closed_ord"
+    tx_hash = "0x" + "cc" * 32
+    peer.send(
+        "order_sent",
+        order_id=oid,
+        lease_id=lease_id,
+        nonce=10,
+        tx_hash=tx_hash,
+        worst_case_wei=60000,
+        quote_block=1000,
+        head_block_at_send=1000,
+        journal_seq=1,
+        t_int_ns=123,
+    )
+    bridge.poll_once()
+    assert oid in bridge.gov.state.pending_orders
+
+    # Peer closes socket
+    peer.sock.close()
+    bridge.poll_once()
+
+    assert bridge.disconnected is True
+    assert bridge.halted is True
+    assert bridge.draining is True
+
+    # Receipt arrives
+    rcpt = {
+        "transactionHash": tx_hash,
+        "status": 1,
+        "gasUsed": 21000,
+        "effectiveGasPrice": 10**9,
+        "blockNumber": 1002,
+        "logs": [],
+    }
+    rpc.set_raw_receipt(tx_hash, rcpt)
+
+    bridge.poll_once()
+    assert bridge.draining is False
+    assert oid not in bridge.gov.state.pending_orders
+    assert bridge.ledger.get(oid)["state"] == "settled"
+    assert bridge.gov.state.daily_gas_wei_used == 21000 * 10**9
+
+
+def test_startup_reconcile_independent_of_empty_rust_hello(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    state_dir = tmp_path / "recon_state"
+    gov_dir = state_dir / "governor"
+    gov_dir.mkdir(parents=True, exist_ok=True)
+    gov = make_test_governor(gov_dir)
+    executor_addr = "0x" + "ee" * 20
+
+    # 1. Preset unsettled order in ledger and Governor
+    ledger_dir = state_dir / "ledger"
+    ledger_init = ReceiptLedger(
+        ledger_dir,
+        gov,
+        executor_address=executor_addr,
+        clock=lambda: 1000.0,
+    )
+    oid = "ord_restart_independent_1"
+    tx_hash = "0x" + "dd" * 32
+    nonce = 8
+    worst_wei = 100_000_000_000
+    worst_usd = 0.2
+    ledger_init.register_order(oid, gas_wei_estimate=worst_wei, worst_loss_usd=worst_usd)
+    ledger_init.bind_tx(oid, tx_hash, nonce)
+
+    # Receipt is available on RPC before bridge starts
+    rpc = FakeRpcClient()
+    rcpt = {
+        "transactionHash": tx_hash,
+        "status": 1,
+        "gasUsed": 25000,
+        "effectiveGasPrice": 10**9,
+        "blockNumber": 1005,
+        "logs": [],
+    }
+    rpc.set_raw_receipt(tx_hash, rcpt)
+
+    # 2. Start bridge with this state_dir
+    clock = MockClock(1005.0)
+    bridge, peer, _, _ = setup_bridge_and_peer(
+        tmp_path,
+        gov=gov,
+        rpc=rpc,
+        clock=clock,
+        executor_address=executor_addr,
+        state_dir=state_dir,
+    )
+
+    # startup_reconcile independently settles it without Rust hello
+    bridge.startup_reconcile()
+
+    assert oid not in gov.state.pending_orders
+    assert bridge.ledger.get(oid)["state"] == "settled"
+    assert gov.state.daily_gas_wei_used == 25000 * 10**9
+
+    # 3. Rust sends hello with EMPTY open_orders
+    peer.send_hello(
+        mode="live",
+        armed=True,
+        state_flock_held=True,
+        executor=executor_addr,
+        open_orders=[],
+        local_nonce=9,
+    )
+    bridge.poll_once()
+
+    # Mismatch event logged (side=ledger_extra because ledger had unsettled order at startup that Rust did not report)
+    events = load_jsonl(bridge.events_path)
+    mismatches = [e for e in events if e.get("kind") == "RECONCILE_MISMATCH"]
+    assert len(mismatches) >= 1
+    assert any(m.get("side") == "ledger_extra" and m.get("order_id") == oid for m in mismatches)
+
+    # Now lease can be granted because order is already settled
+    assert bridge.active_lease is not None
+
+
+def test_drain_ignores_rust_messages_and_refuses_lease(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    bridge, peer, clock, rpc = setup_bridge_and_peer(tmp_path)
+
+    # 1. Preset an in-flight order with tx_hash so drain stays active awaiting receipt
+    oid = "drain_gate_ord"
+    tx_hash = "0x" + "ff" * 32
+    bridge.ledger.register_order(oid, gas_wei_estimate=50000, worst_loss_usd=0.1)
+    bridge.ledger.bind_tx(oid, tx_hash, 1)
+
+    # Put bridge into drain state
+    bridge.enter_drain("testing_drain_gate")
+    assert bridge.draining is True
+
+    # Attempt to call maybe_grant_lease directly: must return None (drain gate kills M30)
+    assert bridge.maybe_grant_lease() is None
+
+    # Rust sends hello and lease_ack during drain
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=10)
+    peer.send("lease_ack", lease_id="fake_lease", orders_left=3, spend_left_wei=1000)
+    bridge.poll_once()
+
+    # Must NOT grant lease!
+    assert bridge.active_lease is None
+    msgs = peer.read_msgs()
+    grants = [m for m in msgs if m["type"] == "grant_lease"]
+    assert len(grants) == 0
+
+    # Events show messages were ignored in drain
+    events = load_jsonl(bridge.events_path)
+    ignored = [e for e in events if e.get("kind") == "DRAIN_RUST_MSG_IGNORED"]
+    assert len(ignored) >= 1
