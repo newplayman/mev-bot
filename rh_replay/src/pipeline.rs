@@ -108,6 +108,7 @@ pub struct BootstrapResult {
 }
 
 #[derive(Clone, Debug)]
+#[allow(clippy::large_enum_variant)]
 pub enum WorkerJob {
     Bootstrap {
         key: String,
@@ -123,6 +124,7 @@ pub enum WorkerJob {
 }
 
 #[derive(Debug)]
+#[allow(clippy::large_enum_variant)]
 pub enum WorkerResult {
     Bootstrap(BootstrapResult),
     MarketRefs {
@@ -251,7 +253,7 @@ pub enum LogOutcome {
 }
 
 /// Diagnostics of the scheduler (not used for decisions).
-#[derive(Default, Debug, Clone)]
+#[derive(Default, Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SchedulerStats {
     pub jobs_ok: u64,
     pub jobs_failed: u64,
@@ -1427,12 +1429,12 @@ impl<'w> Pipeline<'w> {
         let has_v4h = (meta_c.is_v4 && meta_c.hooks.is_some())
             || (meta_e.is_v4 && meta_e.hooks.is_some());
         if self.cfg.skip_hooked_signals && has_v4h {
-            return Some(ReplaySignal {
-                signal: sig,
-                gate_outcome: "signals_skipped_hooked".to_string(),
-                estimate: None,
-                order: None,
-            });
+            return Some(ReplaySignal::new(
+                sig,
+                "signals_skipped_hooked".to_string(),
+                None,
+                None,
+            ));
         }
         self.stats.signals_detected += 1;
 
@@ -1455,12 +1457,12 @@ impl<'w> Pipeline<'w> {
             || sig.pair.1 == USDC_ADDRESS
             || sig.pair.1 == WETH_ADDRESS;
         if !has_priceable {
-            return Some(ReplaySignal {
-                signal: sig,
-                gate_outcome: "signals_skipped_unpriced".to_string(),
-                estimate: None,
-                order: None,
-            });
+            return Some(ReplaySignal::new(
+                sig,
+                "signals_skipped_unpriced".to_string(),
+                None,
+                None,
+            ));
         }
 
         // pair persistence
@@ -1473,12 +1475,12 @@ impl<'w> Pipeline<'w> {
             &self.cfg.pair_persist_unknown,
             self.cfg.min_pair_persist_p50_blocks,
         ) {
-            return Some(ReplaySignal {
-                signal: sig,
-                gate_outcome: drop_reason.to_string(),
-                estimate: None,
-                order: None,
-            });
+            return Some(ReplaySignal::new(
+                sig,
+                drop_reason.to_string(),
+                None,
+                None,
+            ));
         }
 
         // fee ints resolved once (Python `fee_bps_for` -> `int(fee_res.fee_bps)`)
@@ -1494,12 +1496,12 @@ impl<'w> Pipeline<'w> {
             .current_feed_head()
             .map(|h| h.saturating_sub(sig.block_number));
         if lag.is_some_and(|l| l > self.cfg.max_quote_lag_blocks) {
-            return Some(ReplaySignal {
-                signal: sig,
-                gate_outcome: "stale_lag".to_string(),
-                estimate: None,
-                order: None,
-            });
+            return Some(ReplaySignal::new(
+                sig,
+                "stale_lag".to_string(),
+                None,
+                None,
+            ));
         }
         // per-second rate limit (audit clock = monotonic seconds)
         let now_s = self.now_mono() as i64;
@@ -1513,12 +1515,12 @@ impl<'w> Pipeline<'w> {
                 .no_estimate_by_reason
                 .entry("SKIPPED_BUDGET_OR_RATE_LIMIT".to_string())
                 .or_insert(0) += 1;
-            return Some(ReplaySignal {
-                signal: sig,
-                gate_outcome: "SKIPPED_BUDGET_OR_RATE_LIMIT".to_string(),
-                estimate: None,
-                order: None,
-            });
+            return Some(ReplaySignal::new(
+                sig,
+                "SKIPPED_BUDGET_OR_RATE_LIMIT".to_string(),
+                None,
+                None,
+            ));
         }
         self.audit_bucket_count += 1;
 
@@ -1564,12 +1566,12 @@ impl<'w> Pipeline<'w> {
                 .no_estimate_by_reason
                 .entry("DEDUP_UNCHANGED_STATE".to_string())
                 .or_insert(0) += 1;
-            return Some(ReplaySignal {
-                signal: sig,
-                gate_outcome: "DEDUP_UNCHANGED_STATE".to_string(),
-                estimate: None,
-                order: None,
-            });
+            return Some(ReplaySignal::new(
+                sig,
+                "DEDUP_UNCHANGED_STATE".to_string(),
+                None,
+                None,
+            ));
         }
 
         // on-chain-fee trust re-check inside the estimate path
@@ -1596,12 +1598,12 @@ impl<'w> Pipeline<'w> {
                     .or_insert(0) += 1;
                 self.request_window_async(&sig.pool_cheap, Some(sig.block_number), false);
                 self.request_window_async(&sig.pool_expensive, Some(sig.block_number), false);
-                return Some(ReplaySignal {
-                    signal: sig,
-                    gate_outcome: "V3_ONCHAIN_FEE_READ_FAILED".to_string(),
-                    estimate: None,
-                    order: None,
-                });
+                return Some(ReplaySignal::new(
+                    sig,
+                    "V3_ONCHAIN_FEE_READ_FAILED".to_string(),
+                    None,
+                    None,
+                ));
             }
             let max_age_ns = (V3_ONCHAIN_FEE_MAX_AGE_S * 1e9) as i128;
             let stale = match last_conf {
@@ -1621,12 +1623,12 @@ impl<'w> Pipeline<'w> {
                     Some(sig.block_number),
                     !side_is_cheap,
                 );
-                return Some(ReplaySignal {
-                    signal: sig,
-                    gate_outcome: "V3_ONCHAIN_FEE_STALE".to_string(),
-                    estimate: None,
-                    order: None,
-                });
+                return Some(ReplaySignal::new(
+                    sig,
+                    "V3_ONCHAIN_FEE_STALE".to_string(),
+                    None,
+                    None,
+                ));
             }
         }
 
@@ -1698,12 +1700,12 @@ impl<'w> Pipeline<'w> {
                 .entry(reason)
                 .or_insert(0) += 1;
             let est_val = serialize_estimate_result(Some(&res), None);
-            return Some(ReplaySignal {
-                signal: sig,
-                gate_outcome: outcome,
-                estimate: Some(est_val),
-                order: None,
-            });
+            return Some(ReplaySignal::new(
+                sig,
+                outcome,
+                Some(est_val),
+                None,
+            ));
         }
 
         // trust checks (post-estimate windows)
@@ -1721,12 +1723,12 @@ impl<'w> Pipeline<'w> {
                         .entry("V3_ONCHAIN_FEE_READ_FAILED".to_string())
                         .or_insert(0) += 1;
                     let est_val = serialize_estimate_result(Some(&res), None);
-                    return Some(ReplaySignal {
-                        signal: sig,
-                        gate_outcome: "V3_ONCHAIN_FEE_READ_FAILED".to_string(),
-                        estimate: Some(est_val),
-                        order: None,
-                    });
+                    return Some(ReplaySignal::new(
+                        sig,
+                        "V3_ONCHAIN_FEE_READ_FAILED".to_string(),
+                        Some(est_val),
+                        None,
+                    ));
                 }
             }
         }
@@ -1738,34 +1740,34 @@ impl<'w> Pipeline<'w> {
                 .entry("PARTIAL_GRID".to_string())
                 .or_insert(0) += 1;
             let est_val = serialize_estimate_result(Some(&res), None);
-            return Some(ReplaySignal {
-                signal: sig,
-                gate_outcome: "PARTIAL_GRID".to_string(),
-                estimate: Some(est_val),
-                order: None,
-            });
+            return Some(ReplaySignal::new(
+                sig,
+                "PARTIAL_GRID".to_string(),
+                Some(est_val),
+                None,
+            ));
         }
         let net_usd = match res.best_net_usd {
             Some(v) if v.is_finite() => v,
             _ => {
                 let est_val = serialize_estimate_result(Some(&res), None);
-                return Some(ReplaySignal {
-                    signal: sig,
-                    gate_outcome: "NONFINITE_NET".to_string(),
-                    estimate: Some(est_val),
-                    order: None,
-                });
+                return Some(ReplaySignal::new(
+                    sig,
+                    "NONFINITE_NET".to_string(),
+                    Some(est_val),
+                    None,
+                ));
             }
         };
         if net_usd < self.cfg.min_net_profit_usd {
             self.scheduler_stats.local2_below_min_net_profit += 1;
             let est_val = serialize_estimate_result(Some(&res), None);
-            return Some(ReplaySignal {
-                signal: sig,
-                gate_outcome: "below_min_net_profit".to_string(),
-                estimate: Some(est_val),
-                order: None,
-            });
+            return Some(ReplaySignal::new(
+                sig,
+                "below_min_net_profit".to_string(),
+                Some(est_val),
+                None,
+            ));
         }
 
         let quote = res.best_quote.as_ref()?;
@@ -1801,12 +1803,12 @@ impl<'w> Pipeline<'w> {
         let eff_excess = sig.gap_bps - eff_hurdle;
         if self.cfg.min_effective_excess_bps > 0.0 && eff_excess < self.cfg.min_effective_excess_bps {
             let est_val = serialize_estimate_result(Some(&res), None);
-            return Some(ReplaySignal {
-                signal: sig,
-                gate_outcome: "order".to_string(),
-                estimate: Some(est_val),
-                order: None,
-            });
+            return Some(ReplaySignal::new(
+                sig,
+                "order".to_string(),
+                Some(est_val),
+                None,
+            ));
         }
 
         let shadow_order = build_shadow_order(
@@ -1848,12 +1850,12 @@ impl<'w> Pipeline<'w> {
         }
         self.scheduler_stats.local2_orders_emitted += 1;
 
-        Some(ReplaySignal {
-            signal: sig,
-            gate_outcome: "order".to_string(),
-            estimate: Some(est_val),
-            order: Some(order_val),
-        })
+        Some(ReplaySignal::new(
+            sig,
+            "order".to_string(),
+            Some(est_val),
+            Some(order_val),
+        ))
     }
 
     /// Python `_force_window_refresh`.

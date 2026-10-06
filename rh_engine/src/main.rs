@@ -1,25 +1,34 @@
 use clap::{Args, Parser, Subcommand};
 use hdrhistogram::Histogram;
+use rh_engine::converter::node_full_log_to_raw_log_with_wall;
 use rh_engine::corpus_writer::CorpusWriter;
 use rh_engine::live_rpc::{LiveRpc, LiveRpcConfig};
-use rh_engine::recording_rpc::RecordingRpc;
+use rh_engine::recording_rpc::{RecordingRpc, SharedTapeRecorder};
+use rh_engine::worker_pool::RpcWorkerPool;
 use rh_hotpath::event::HotpathEvent;
 use rh_hotpath::node::{run_node_ingest, NodeIngestConfig};
 use rh_hotpath::stats::LiveCounters;
+use rh_replay::clock::ClockMode;
+use rh_replay::loader::load_watchlist;
+use rh_replay::pipeline::{LogOutcome, Pipeline};
+use rh_replay::replay::V4_POOL_MANAGER_ADDRESS;
 use rh_replay::rpc::RpcClient;
+use rh_replay::types::{format_address, PairPersistenceTable, PoolId, TaxCache};
+use serde::Serialize;
 use serde_json::json;
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 #[derive(Parser, Debug)]
 #[command(
     name = "rh-engine",
     version,
-    about = "Rust engine capture and live RPC ingest (P3-C3a)"
+    about = "Rust engine capture and live RPC ingest (P3-C3a/P3-C3b)"
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -30,6 +39,8 @@ pub struct Cli {
 pub enum Commands {
     /// Capture full logs from Nitro node and optionally record RPC probe calls
     Capture(CaptureArgs),
+    /// Run live replay pipeline in shadow mode (P3-C3b)
+    Shadow(ShadowArgs),
 }
 
 #[derive(Args, Debug, Clone)]
@@ -71,6 +82,89 @@ pub struct CaptureArgs {
     pub slot0_pool: Option<String>,
 }
 
+#[derive(Args, Debug, Clone)]
+pub struct ShadowArgs {
+    /// Nitro node WebSocket endpoint
+    #[arg(long, default_value = "ws://127.0.0.1:8548")]
+    pub node_ws: String,
+
+    /// Nitro node RPC HTTP URL
+    #[arg(long, default_value = "http://127.0.0.1:8547")]
+    pub rpc_url: String,
+
+    /// Path to exported watchlist JSON
+    #[arg(long)]
+    pub watchlist: PathBuf,
+
+    /// Path to tax probe cache JSON
+    #[arg(long)]
+    pub tax_cache: PathBuf,
+
+    /// Path to pair persistence table JSON
+    #[arg(long)]
+    pub pair_persistence: PathBuf,
+
+    /// Output directory for decisions.jsonl, corpus.jsonl.gz, tape.jsonl.gz, and metrics.json
+    #[arg(long)]
+    pub out_dir: PathBuf,
+
+    /// Duration in seconds to run shadow (optional: if omitted, runs until Ctrl-C)
+    #[arg(long)]
+    pub duration_s: Option<u64>,
+
+    /// Number of worker threads for background RPC (default 4)
+    #[arg(long, default_value_t = 4)]
+    pub num_workers: usize,
+
+    /// Per-call RPC timeout in milliseconds
+    #[arg(long, default_value_t = 800)]
+    pub rpc_timeout_ms: u64,
+
+    /// Allow non-loopback RPC URL
+    #[arg(long, default_value_t = false)]
+    pub allow_remote_rpc: bool,
+
+    // Config flags identical to rh-replay's Config
+    #[arg(long, default_value_t = 1000.0, help = "Minimum pool USD volume for judge_pair")]
+    pub min_pool_usd_volume: f64,
+
+    #[arg(long, default_value_t = 0.10, help = "Maximum pair close LE1 fraction")]
+    pub max_pair_close_le1_frac: f64,
+
+    #[arg(long, default_value = "allow", help = "Pair persistence unknown policy: allow or drop")]
+    pub pair_persist_unknown: String,
+
+    #[arg(long, default_value_t = 0.0, help = "Minimum pair persistence duration p50 blocks")]
+    pub min_pair_persist_p50_blocks: f64,
+
+    #[arg(long, default_value_t = 0.03, help = "Minimum net profit in USD")]
+    pub min_net_profit_usd: f64,
+
+    #[arg(long, default_value_t = 3.0, help = "Minimum effective excess in bps")]
+    pub min_effective_excess_bps: f64,
+
+    #[arg(long, default_value = "on", help = "Effective fee hurdle mode: on or off")]
+    pub effective_fee_hurdle: String,
+
+    #[arg(long, default_value_t = true, help = "Skip signals involving hooked V4 pools")]
+    pub skip_hooked_signals: bool,
+
+    #[arg(long, default_value_t = 2, help = "Maximum quote lag in blocks")]
+    pub max_quote_lag_blocks: u64,
+
+    #[arg(long, default_value_t = 60.0, help = "Market refs refresh interval in seconds")]
+    pub market_refs_interval: f64,
+
+    #[arg(long, default_value_t = 16, help = "Bootstrap concurrency")]
+    pub bootstrap_concurrency: usize,
+
+    #[arg(long, help = "Explicit initial ETH/USD seed")]
+    pub eth_price_usd: Option<f64>,
+
+    #[arg(long, default_value_t = 0.1, help = "Initial base fee in gwei")]
+    pub base_fee_gwei: f64,
+}
+
 pub fn load_addresses(path: &Path) -> anyhow::Result<Vec<String>> {
     let content = fs::read_to_string(path)
         .map_err(|e| anyhow::anyhow!("Failed to read addresses file {}: {}", path.display(), e))?;
@@ -95,6 +189,7 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     match cli.command {
         Commands::Capture(args) => run_capture(args),
+        Commands::Shadow(args) => run_shadow(args),
     }
 }
 
@@ -308,4 +403,445 @@ fn probe_rpc_calls<R: RpcClient, W: Write>(rpc: &mut RecordingRpc<R, W>, pool_ad
         "data": "0x3850c7bd",
     });
     let _ = rpc.call_raw("eth_call", &[call_obj, json!("latest")]);
+}
+
+#[derive(Serialize)]
+pub struct DecisionSignalJson {
+    pub pool_cheap: String,
+    pub pool_expensive: String,
+    pub gate_outcome: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub estimate: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order: Option<serde_json::Value>,
+}
+
+#[derive(Serialize)]
+pub struct DecisionLogJson {
+    pub block: u64,
+    #[serde(rename = "logIndex")]
+    pub log_index: u64,
+    pub recv_ns: u64,
+    pub applied: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skip_reason: Option<String>,
+    pub signals: Vec<DecisionSignalJson>,
+}
+
+fn summarize_distribution(hist: &Histogram<u64>) -> serde_json::Value {
+    let n = hist.len();
+    if n < 30 {
+        json!({
+            "n": n,
+            "status": "DEGENERATE",
+            "p50_us": if n > 0 { Some(hist.value_at_quantile(0.50)) } else { None },
+            "p90_us": if n > 0 { Some(hist.value_at_quantile(0.90)) } else { None },
+            "p99_us": if n > 0 { Some(hist.value_at_quantile(0.99)) } else { None },
+            "max_us": if n > 0 { Some(hist.max()) } else { None },
+        })
+    } else {
+        json!({
+            "n": n,
+            "status": "OK",
+            "p50_us": hist.value_at_quantile(0.50),
+            "p90_us": hist.value_at_quantile(0.90),
+            "p99_us": hist.value_at_quantile(0.99),
+            "max_us": hist.max(),
+        })
+    }
+}
+
+pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
+    fs::create_dir_all(&args.out_dir)?;
+
+    println!(
+        "[rh-engine shadow] Loading watchlist from {}...",
+        args.watchlist.display()
+    );
+    let watchlist = load_watchlist(&args.watchlist)
+        .map_err(|e| anyhow::anyhow!("Failed to load watchlist: {e}"))?;
+
+    println!(
+        "[rh-engine shadow] Loading tax cache from {}...",
+        args.tax_cache.display()
+    );
+    let tax_cache = TaxCache::load_from_file(&args.tax_cache)
+        .map_err(|e| anyhow::anyhow!("Failed to load tax cache: {e}"))?;
+
+    println!(
+        "[rh-engine shadow] Loading pair persistence from {}...",
+        args.pair_persistence.display()
+    );
+    let pair_persistence = PairPersistenceTable::load_from_file(&args.pair_persistence)
+        .map_err(|e| anyhow::anyhow!("Failed to load pair persistence: {e}"))?;
+
+    // Collect addresses to subscribe to (V2/V3 pools + V4 pool manager)
+    let mut addresses: HashSet<String> = HashSet::new();
+    for pid in watchlist.pool_meta.keys() {
+        match pid {
+            PoolId::Address(addr) => {
+                addresses.insert(format_address(addr));
+            }
+            PoolId::V4(_) => {
+                addresses.insert(format_address(&V4_POOL_MANAGER_ADDRESS));
+            }
+        }
+    }
+    let addresses_vec: Vec<String> = addresses.into_iter().collect();
+    if addresses_vec.is_empty() {
+        anyhow::bail!("No pool addresses found in watchlist");
+    }
+
+    // Connect initial LiveRpc to get head block
+    let rpc_cfg = LiveRpcConfig {
+        url: args.rpc_url.clone(),
+        timeout: Duration::from_millis(args.rpc_timeout_ms),
+        allow_remote_rpc: args.allow_remote_rpc,
+    };
+    let mut bootstrap_rpc = LiveRpc::new(rpc_cfg.clone())
+        .map_err(|e| anyhow::anyhow!("Failed to connect LiveRpc at {}: {}", args.rpc_url, e))?;
+    let (head_res, _) = bootstrap_rpc
+        .call_raw("eth_blockNumber", &[])
+        .map_err(|e| anyhow::anyhow!("Initial eth_blockNumber failed: {}", e))?;
+    let head_str = head_res.ok_or_else(|| anyhow::anyhow!("eth_blockNumber returned empty"))?;
+    let clean_head = head_str.strip_prefix("0x").unwrap_or(&head_str);
+    let head_block = u64::from_str_radix(clean_head, 16)?;
+    println!("[rh-engine shadow] Initial head block from RPC: {}", head_block);
+
+    // Setup tape recorder
+    let tape_path = args.out_dir.join("tape.jsonl.gz");
+    let tape_recorder = SharedTapeRecorder::from_path(&tape_path)?;
+
+    // Spawn worker pool (4 background threads)
+    println!(
+        "[rh-engine shadow] Spawning {} background worker threads...",
+        args.num_workers
+    );
+    let worker_pool = RpcWorkerPool::spawn_live(
+        args.num_workers,
+        rpc_cfg,
+        Some(tape_recorder.clone()),
+    )?;
+
+    // Setup pipeline in Live mode
+    let replay_cfg = rh_replay::config::Config {
+        corpus: PathBuf::new(),
+        oracle: PathBuf::new(),
+        watchlist: args.watchlist.clone(),
+        out: args.out_dir.clone(),
+        min_pool_usd_volume: args.min_pool_usd_volume,
+        max_mismatches: 200,
+        tape: None,
+        tax_cache: Some(args.tax_cache.clone()),
+        pair_persistence: Some(args.pair_persistence.clone()),
+        max_pair_close_le1_frac: args.max_pair_close_le1_frac,
+        pair_persist_unknown: args.pair_persist_unknown.clone(),
+        min_pair_persist_p50_blocks: args.min_pair_persist_p50_blocks,
+        min_net_profit_usd: args.min_net_profit_usd,
+        min_effective_excess_bps: args.min_effective_excess_bps,
+        effective_fee_hurdle: args.effective_fee_hurdle.clone(),
+        skip_hooked_signals: args.skip_hooked_signals,
+        max_quote_lag_blocks: args.max_quote_lag_blocks,
+        market_refs_interval: args.market_refs_interval,
+        bootstrap_concurrency: args.bootstrap_concurrency,
+        dump_orders: None,
+        eth_price_usd: args.eth_price_usd,
+        base_fee_gwei: args.base_fee_gwei,
+        clock: ClockMode::Live,
+    };
+
+    let mut pl = Pipeline::new(
+        &replay_cfg,
+        &watchlist,
+        None,
+        tax_cache,
+        pair_persistence,
+        args.eth_price_usd,
+    );
+    pl.set_worker_channels(worker_pool.job_sender(), worker_pool.result_receiver());
+    pl.startup_eager_bootstrap_live(head_block);
+
+    // Setup corpus writer and decisions writer
+    let corpus_path = args.out_dir.join("corpus.jsonl.gz");
+    let mut corpus_writer = CorpusWriter::from_path(&corpus_path, Some(&args.rpc_url))?;
+
+    let decisions_path = args.out_dir.join("decisions.jsonl");
+    let decisions_file = File::create(&decisions_path)?;
+    let mut decisions_writer = std::io::BufWriter::new(decisions_file);
+
+    // Latency histograms
+    let mut hist_recv_to_parsed = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
+        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
+    let mut hist_parsed_to_pipeline = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
+        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
+    let mut hist_recv_to_gate = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
+        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
+    let mut hist_recv_to_order = Histogram::<u64>::new_with_bounds(1, 60_000_000, 3)
+        .unwrap_or_else(|_| Histogram::<u64>::new(3).unwrap());
+
+    // Setup node ingest thread
+    let stop_flag = Arc::new(AtomicBool::new(false));
+    let stop_flag_clone = stop_flag.clone();
+    ctrlc::set_handler(move || {
+        stop_flag_clone.store(true, Ordering::SeqCst);
+        eprintln!("\n[rh-engine shadow] Shutdown signal received, flushing output...");
+    })
+    .expect("Error setting signal handler");
+
+    let (tx, rx) = crossbeam_channel::bounded::<HotpathEvent>(65536);
+    let counters = LiveCounters::default();
+    let node_config = NodeIngestConfig {
+        node_ws: args.node_ws.clone(),
+        addresses: addresses_vec,
+        node_core: None,
+        tx,
+        stop_flag: stop_flag.clone(),
+        counters: counters.clone(),
+        health: None,
+        full_logs: true,
+    };
+
+    println!(
+        "[rh-engine shadow] Starting node ingest from {}...",
+        args.node_ws
+    );
+    let node_handle = std::thread::Builder::new()
+        .name("node_ingest".to_string())
+        .spawn(move || run_node_ingest(node_config))?;
+
+    let start_time = Instant::now();
+    let target_duration = args.duration_s.map(Duration::from_secs);
+
+    while !stop_flag.load(Ordering::Relaxed) {
+        if let Some(target) = target_duration {
+            if start_time.elapsed() >= target {
+                println!(
+                    "[rh-engine shadow] Target duration reached ({} s), stopping...",
+                    target.as_secs()
+                );
+                break;
+            }
+        }
+
+        match rx.recv_timeout(Duration::from_millis(10)) {
+            Ok(event) => match event {
+                HotpathEvent::NodeFullLog(log) => {
+                    let now_wall = SystemTime::now()
+                        .duration_since(SystemTime::UNIX_EPOCH)
+                        .map(|d| d.as_secs_f64())
+                        .unwrap_or(0.0);
+
+                    corpus_writer.write_log_with_wall(&log, Some(now_wall))?;
+
+                    let raw = node_full_log_to_raw_log_with_wall(&log, Some(now_wall));
+                    if let Ok(decoded) = raw.decode() {
+                        let blk = decoded.block;
+                        let idx = decoded.log_index;
+                        let outcome = pl.handle_log(&decoded);
+                        let pipeline_done_ns = rh_hotpath::clock::mono_ns();
+
+                        let recv_to_parsed_us = log.parsed_ns.saturating_sub(log.recv_ns) / 1000;
+                        let parsed_to_pipeline_us =
+                            pipeline_done_ns.saturating_sub(log.parsed_ns) / 1000;
+                        let _ = hist_recv_to_parsed.record(recv_to_parsed_us.max(1));
+                        let _ = hist_parsed_to_pipeline.record(parsed_to_pipeline_us.max(1));
+
+                        let (applied, skip_reason, signals_out) = match outcome {
+                            LogOutcome::Applied { signals, .. } => {
+                                for s in &signals {
+                                    let gate_ns = s.gate_decision_ns.unwrap_or(pipeline_done_ns);
+                                    let recv_to_gate_us =
+                                        gate_ns.saturating_sub(log.recv_ns) / 1000;
+                                    let _ = hist_recv_to_gate.record(recv_to_gate_us.max(1));
+
+                                    if s.order.is_some() {
+                                        let order_ns =
+                                            s.order_built_ns.unwrap_or(pipeline_done_ns);
+                                        let recv_to_order_us =
+                                            order_ns.saturating_sub(log.recv_ns) / 1000;
+                                        let _ = hist_recv_to_order.record(recv_to_order_us.max(1));
+                                    }
+                                }
+                                let mapped_signals = signals
+                                    .into_iter()
+                                    .map(|s| DecisionSignalJson {
+                                        pool_cheap: s.signal.pool_cheap.to_hex(),
+                                        pool_expensive: s.signal.pool_expensive.to_hex(),
+                                        gate_outcome: s.gate_outcome,
+                                        estimate: s.estimate,
+                                        order: s.order,
+                                    })
+                                    .collect();
+                                (true, None, mapped_signals)
+                            }
+                            LogOutcome::NotApplied { reason } => {
+                                (false, Some(reason.to_string()), Vec::new())
+                            }
+                            LogOutcome::FeeAdjustment => (true, None, Vec::new()),
+                            LogOutcome::Liquidity => (true, None, Vec::new()),
+                        };
+
+                        let dec = DecisionLogJson {
+                            block: blk,
+                            log_index: idx,
+                            recv_ns: log.recv_ns,
+                            applied,
+                            skip_reason,
+                            signals: signals_out,
+                        };
+                        let line = serde_json::to_string(&dec)?;
+                        decisions_writer.write_all(line.as_bytes())?;
+                        decisions_writer.write_all(b"\n")?;
+                    }
+                }
+                HotpathEvent::NodeHead0(head) => {
+                    pl.feed_head = Some(head.block);
+                    pl.pump_bootstrap_results();
+                }
+                _ => {}
+            },
+            Err(crossbeam_channel::RecvTimeoutError::Timeout) => {
+                pl.pump_bootstrap_results();
+            }
+            Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
+        }
+    }
+
+    // Stop node ingest and drain remaining events
+    stop_flag.store(true, Ordering::SeqCst);
+    let _ = node_handle.join();
+
+    while let Ok(event) = rx.try_recv() {
+        if let HotpathEvent::NodeFullLog(log) = event {
+            let now_wall = SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)
+                .map(|d| d.as_secs_f64())
+                .unwrap_or(0.0);
+
+            corpus_writer.write_log_with_wall(&log, Some(now_wall))?;
+
+            let raw = node_full_log_to_raw_log_with_wall(&log, Some(now_wall));
+            if let Ok(decoded) = raw.decode() {
+                let blk = decoded.block;
+                let idx = decoded.log_index;
+                let outcome = pl.handle_log(&decoded);
+                let pipeline_done_ns = rh_hotpath::clock::mono_ns();
+
+                let recv_to_parsed_us = log.parsed_ns.saturating_sub(log.recv_ns) / 1000;
+                let parsed_to_pipeline_us = pipeline_done_ns.saturating_sub(log.parsed_ns) / 1000;
+                let _ = hist_recv_to_parsed.record(recv_to_parsed_us.max(1));
+                let _ = hist_parsed_to_pipeline.record(parsed_to_pipeline_us.max(1));
+
+                let (applied, skip_reason, signals_out) = match outcome {
+                    LogOutcome::Applied { signals, .. } => {
+                        for s in &signals {
+                            let gate_ns = s.gate_decision_ns.unwrap_or(pipeline_done_ns);
+                            let recv_to_gate_us = gate_ns.saturating_sub(log.recv_ns) / 1000;
+                            let _ = hist_recv_to_gate.record(recv_to_gate_us.max(1));
+
+                            if s.order.is_some() {
+                                let order_ns = s.order_built_ns.unwrap_or(pipeline_done_ns);
+                                let recv_to_order_us = order_ns.saturating_sub(log.recv_ns) / 1000;
+                                let _ = hist_recv_to_order.record(recv_to_order_us.max(1));
+                            }
+                        }
+                        let mapped_signals = signals
+                            .into_iter()
+                            .map(|s| DecisionSignalJson {
+                                pool_cheap: s.signal.pool_cheap.to_hex(),
+                                pool_expensive: s.signal.pool_expensive.to_hex(),
+                                gate_outcome: s.gate_outcome,
+                                estimate: s.estimate,
+                                order: s.order,
+                            })
+                            .collect();
+                        (true, None, mapped_signals)
+                    }
+                    LogOutcome::NotApplied { reason } => {
+                        (false, Some(reason.to_string()), Vec::new())
+                    }
+                    LogOutcome::FeeAdjustment => (true, None, Vec::new()),
+                    LogOutcome::Liquidity => (true, None, Vec::new()),
+                };
+
+                let dec = DecisionLogJson {
+                    block: blk,
+                    log_index: idx,
+                    recv_ns: log.recv_ns,
+                    applied,
+                    skip_reason,
+                    signals: signals_out,
+                };
+                let line = serde_json::to_string(&dec)?;
+                decisions_writer.write_all(line.as_bytes())?;
+                decisions_writer.write_all(b"\n")?;
+            }
+        }
+    }
+
+    decisions_writer.flush()?;
+    let total_logs = corpus_writer.finish()?;
+    let tape_records_written = tape_recorder.finish()?;
+    let rpc_metrics = worker_pool.shutdown();
+
+    // Hot thread RPC count must be 0 in live mode
+    let hot_thread_rpc_count = pl.hot_thread_rpc_calls;
+    assert_eq!(
+        hot_thread_rpc_count, 0,
+        "CRITICAL: Hot thread issued {} RPC calls in live mode! Expected 0.",
+        hot_thread_rpc_count
+    );
+
+    // Build metrics.json
+    let metrics_path = args.out_dir.join("metrics.json");
+    let mut metrics_file = File::create(&metrics_path)?;
+
+    let rpc_json = if let Some(rm) = rpc_metrics {
+        let mut methods_json = json!({});
+        for (m, metric) in &rm.method_metrics {
+            methods_json[m] = json!({
+                "calls": metric.calls,
+                "errors": metric.errors,
+                "p50_us": metric.latency_hist.value_at_quantile(0.50),
+                "p90_us": metric.latency_hist.value_at_quantile(0.90),
+                "p99_us": metric.latency_hist.value_at_quantile(0.99),
+                "max_us": metric.latency_hist.max(),
+            });
+        }
+        json!({
+            "total_calls": rm.total_calls,
+            "total_errors": rm.total_errors,
+            "bytes_sent": rm.bytes_sent,
+            "bytes_recv": rm.bytes_recv,
+            "reconnects": rm.reconnects,
+            "methods": methods_json,
+        })
+    } else {
+        json!(null)
+    };
+
+    let summary = json!({
+        "duration_s": start_time.elapsed().as_secs_f64(),
+        "total_logs_captured": total_logs,
+        "tape_records_written": tape_records_written,
+        "hot_thread_rpc_count": hot_thread_rpc_count,
+        "bootstrap_job_counts": pl.scheduler_stats,
+        "T_int_distributions": {
+            "recv_to_parsed_us": summarize_distribution(&hist_recv_to_parsed),
+            "parsed_to_pipeline_done_us": summarize_distribution(&hist_parsed_to_pipeline),
+            "recv_to_gate_decision_us": summarize_distribution(&hist_recv_to_gate),
+            "recv_to_order_built_us": summarize_distribution(&hist_recv_to_order),
+        },
+        "rpc": rpc_json,
+    });
+
+    serde_json::to_writer_pretty(&mut metrics_file, &summary)?;
+    metrics_file.write_all(b"\n")?;
+    println!("[rh-engine shadow] Metrics written to {}", metrics_path.display());
+    println!(
+        "[rh-engine shadow] Completed: logs={}, tape_records={}, hot_rpc={}",
+        total_logs, tape_records_written, hot_thread_rpc_count
+    );
+
+    Ok(())
 }

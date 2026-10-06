@@ -2,10 +2,8 @@ use rh_hotpath::event::{encode_hex_bytes, encode_hex_prefixed, NodeFullLog};
 use rh_replay::types::RawLog;
 use serde_json::Value;
 
-/// Converts a NodeFullLog into rh_replay::types::RawLog.
-/// All hex strings use lowercase 0x, and quantities (blockNumber, logIndex, transactionIndex)
-/// are formatted as 0x-hex strings matching eth_subscribe output.
-pub fn node_full_log_to_raw_log(log: &NodeFullLog) -> RawLog {
+/// Converts a NodeFullLog into rh_replay::types::RawLog with explicit wall time.
+pub fn node_full_log_to_raw_log_with_wall(log: &NodeFullLog, recv_wall: Option<f64>) -> RawLog {
     RawLog {
         address: Some(encode_hex_prefixed(&log.address)),
         topics: log.topics.iter().map(encode_hex_prefixed).collect(),
@@ -16,8 +14,15 @@ pub fn node_full_log_to_raw_log(log: &NodeFullLog) -> RawLog {
         transaction_hash: Some(encode_hex_prefixed(&log.tx_hash)),
         removed: Some(log.removed),
         recv_ns: Some(log.recv_ns),
-        recv_wall: None,
+        recv_wall,
     }
+}
+
+/// Converts a NodeFullLog into rh_replay::types::RawLog.
+/// All hex strings use lowercase 0x, and quantities (blockNumber, logIndex, transactionIndex)
+/// are formatted as 0x-hex strings matching eth_subscribe output.
+pub fn node_full_log_to_raw_log(log: &NodeFullLog) -> RawLog {
+    node_full_log_to_raw_log_with_wall(log, None)
 }
 
 #[cfg(test)]

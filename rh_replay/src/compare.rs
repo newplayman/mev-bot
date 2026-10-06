@@ -363,6 +363,30 @@ pub struct ReplaySignal {
     pub gate_outcome: String,
     pub estimate: Option<serde_json::Value>,
     pub order: Option<serde_json::Value>,
+    #[serde(skip)]
+    pub gate_decision_ns: Option<u64>,
+    #[serde(skip)]
+    pub order_built_ns: Option<u64>,
+}
+
+impl ReplaySignal {
+    pub fn new(
+        signal: MispriceSignal,
+        gate_outcome: String,
+        estimate: Option<serde_json::Value>,
+        order: Option<serde_json::Value>,
+    ) -> Self {
+        let now = rh_hotpath::clock::mono_ns();
+        let order_built_ns = if order.is_some() { Some(now) } else { None };
+        Self {
+            signal,
+            gate_outcome,
+            estimate,
+            order,
+            gate_decision_ns: Some(now),
+            order_built_ns,
+        }
+    }
 }
 
 pub fn compare_estimate(

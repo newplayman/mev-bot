@@ -39,6 +39,8 @@ pub struct CorpusLogEntry {
     pub recv_ns: u64,
     #[serde(rename = "_parsed_ns")]
     pub parsed_ns: u64,
+    #[serde(rename = "_recv_wall", skip_serializing_if = "Option::is_none")]
+    pub recv_wall: Option<f64>,
 }
 
 pub struct CorpusWriter<W: Write> {
@@ -87,7 +89,11 @@ impl<W: Write> CorpusWriter<W> {
         })
     }
 
-    pub fn write_log(&mut self, log: &NodeFullLog) -> std::io::Result<()> {
+    pub fn write_log_with_wall(
+        &mut self,
+        log: &NodeFullLog,
+        recv_wall: Option<f64>,
+    ) -> std::io::Result<()> {
         let entry = CorpusLogEntry {
             address: encode_hex_prefixed(&log.address),
             topics: log.topics.iter().map(encode_hex_prefixed).collect(),
@@ -100,6 +106,7 @@ impl<W: Write> CorpusWriter<W> {
             block_hash: log.block_hash.as_ref().map(encode_hex_prefixed),
             recv_ns: log.recv_ns,
             parsed_ns: log.parsed_ns,
+            recv_wall,
         };
 
         let json = serde_json::to_string(&entry)?;
@@ -107,6 +114,10 @@ impl<W: Write> CorpusWriter<W> {
         self.writer.write_all(b"\n")?;
         self.written_count += 1;
         Ok(())
+    }
+
+    pub fn write_log(&mut self, log: &NodeFullLog) -> std::io::Result<()> {
+        self.write_log_with_wall(log, None)
     }
 
     pub fn flush(&mut self) -> std::io::Result<()> {

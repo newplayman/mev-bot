@@ -471,6 +471,6 @@ mod tests {
             format!("{:x}", MAX_SQRT_P_BOUND),
             "fffd8963efd1fc6a506488495d951d5263988d25"
         );
-        assert!(!(expected < MAX_SQRT_P_BOUND), "sqrt_p == bound must be rejected");
+        assert!(expected >= MAX_SQRT_P_BOUND, "sqrt_p == bound must be rejected");
     }
 }

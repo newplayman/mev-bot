@@ -44,7 +44,7 @@ pub fn is_loopback_host(host_str: &str) -> bool {
     false
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct MethodMetric {
     pub calls: u64,
     pub errors: u64,
@@ -62,7 +62,7 @@ impl Default for MethodMetric {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct LiveRpcMetrics {
     pub total_calls: u64,
     pub total_errors: u64,
@@ -70,6 +70,22 @@ pub struct LiveRpcMetrics {
     pub bytes_recv: u64,
     pub reconnects: u64,
     pub method_metrics: HashMap<String, MethodMetric>,
+}
+
+impl LiveRpcMetrics {
+    pub fn merge(&mut self, other: &LiveRpcMetrics) {
+        self.total_calls += other.total_calls;
+        self.total_errors += other.total_errors;
+        self.bytes_sent += other.bytes_sent;
+        self.bytes_recv += other.bytes_recv;
+        self.reconnects += other.reconnects;
+        for (m, metric) in &other.method_metrics {
+            let entry = self.method_metrics.entry(m.clone()).or_default();
+            entry.calls += metric.calls;
+            entry.errors += metric.errors;
+            let _ = entry.latency_hist.add(&metric.latency_hist);
+        }
+    }
 }
 
 pub struct LiveRpc {

@@ -410,3 +410,70 @@ fn test_live_rpc_non_loopback_refusal() {
     let ok = LiveRpc::new(allowed_cfg);
     assert!(ok.is_ok());
 }
+
+#[test]
+fn test_shared_tape_recorder_concurrent() {
+    use rh_engine::recording_rpc::SharedTapeRecorder;
+    let dir = tempdir().unwrap();
+    let tape_path = dir.path().join("shared_tape.jsonl.gz");
+    let recorder = SharedTapeRecorder::from_path(&tape_path).expect("create shared tape recorder");
+
+    let num_threads = 4;
+    let calls_per_thread = 25;
+    let mut handles = Vec::new();
+
+    for t in 0..num_threads {
+        let rec = recorder.clone();
+        handles.push(std::thread::spawn(move || {
+            for i in 0..calls_per_thread {
+                let method = "eth_call";
+                let params = vec![json!({"thread": t, "index": i})];
+                let res = Ok((Some(format!("0x{:x}{:x}", t, i)), None));
+                rec.record(method, &params, &res);
+            }
+        }));
+    }
+
+    for h in handles {
+        h.join().unwrap();
+    }
+
+    let total = recorder.finish().expect("finish tape");
+    assert_eq!(total, (num_threads * calls_per_thread) as u64);
+
+    let tape_rpc = TapeRpc::from_file(&tape_path).expect("read tape");
+    assert_eq!(tape_rpc.total_loaded, num_threads * calls_per_thread);
+}
+
+#[test]
+fn test_corpus_recv_wall_round_trip() {
+    let dir = tempdir().unwrap();
+    let corpus_path = dir.path().join("corpus_wall.jsonl.gz");
+    let mut writer = CorpusWriter::from_path(&corpus_path, Some("http://127.0.0.1:8547")).unwrap();
+
+    let log = NodeFullLog {
+        recv_ns: 123_456_789,
+        parsed_ns: 123_460_000,
+        block: 81000000,
+        tx_hash: [0x11; 32],
+        tx_index: 1,
+        log_index: 2,
+        address: [0xaa; 20],
+        topic0: [0xbb; 32],
+        removed: false,
+        data_len: 2,
+        topics: vec![[0xbb; 32]],
+        data: vec![0x12, 0x34],
+        block_hash: None,
+    };
+
+    let expected_wall = 1712345678.12345;
+    writer.write_log_with_wall(&log, Some(expected_wall)).unwrap();
+    writer.finish().unwrap();
+
+    let reader = open_reader(&corpus_path).unwrap();
+    let mut corpus_reader = CorpusReader::new(reader);
+    let read_log = corpus_reader.next_log().unwrap().unwrap();
+    assert_eq!(read_log.recv_ns, Some(123_456_789));
+    assert_eq!(read_log.recv_wall, Some(expected_wall));
+}
