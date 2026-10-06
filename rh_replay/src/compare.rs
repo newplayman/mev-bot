@@ -372,6 +372,9 @@ pub struct ReplaySignal {
     /// Census record-all only: extra estimate skipped because of the per-second cap.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub record_all_capped: bool,
+    /// Census record-all only: why the extra estimate failed on a missing/uninitialized window.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ra_window_cause: Option<String>,
     #[serde(skip)]
     pub gate_decision_ns: Option<u64>,
     #[serde(skip)]
@@ -395,6 +398,7 @@ impl ReplaySignal {
             would_block: Vec::new(),
             hook_unmodeled: false,
             record_all_capped: false,
+            ra_window_cause: None,
             gate_decision_ns: Some(now),
             order_built_ns,
         }

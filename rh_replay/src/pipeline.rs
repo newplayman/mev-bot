@@ -310,6 +310,8 @@ pub struct Pipeline<'w> {
     pub record_all_stats: RecordAllStats,
     ra_bucket_sec: i64,
     ra_bucket_count: u64,
+    /// census only (shadow --census-eager-hooked): also eagerly bootstrap hooked V4 pools, AFTER the normal set
+    census_eager_hooked: bool,
     pub wl: &'w RuntimeWatchlist,
     pub store: PoolStateStore,
     pub lss: LocalStateStore,
@@ -423,6 +425,7 @@ impl<'w> Pipeline<'w> {
             record_all_stats: RecordAllStats::default(),
             ra_bucket_sec: -1,
             ra_bucket_count: 0,
+            census_eager_hooked: false,
             wl,
             store,
             lss,
@@ -514,6 +517,81 @@ impl<'w> Pipeline<'w> {
     /// Enable census record-all (shadow census only).
     pub fn set_record_all(&mut self, max_extra_estimates_per_sec: u64) {
         self.record_all = Some(RecordAllConfig { max_extra_estimates_per_sec });
+    }
+
+    /// Census only: also eagerly bootstrap hooked V4 pools (appended after the normal eager set).
+    pub fn set_census_eager_hooked(&mut self, on: bool) {
+        self.census_eager_hooked = on;
+    }
+
+    /// Hooked V4 pools of the pair index that census eager bootstrap would add (sorted keys).
+    fn census_hooked_eager_keys(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for (_, pools) in &self.wl.pair_index {
+            for pid in pools {
+                if let Some(m) = self.wl.pool_meta.get(pid) {
+                    if m.is_v4 && m.hooks.is_some() && m.fee.is_some() && m.tick_spacing.is_some() {
+                        let k = pid_key(pid);
+                        if !out.contains(&k) {
+                            out.push(k);
+                        }
+                    }
+                }
+            }
+        }
+        out.sort();
+        out
+    }
+
+    /// Order in which `startup_eager_bootstrap_live` sends bootstrap jobs: the normal eager set
+    /// (sorted, exactly as before) first, then -- census only -- the hooked V4 pools (sorted).
+    pub fn live_eager_order(&self) -> Vec<String> {
+        let mut todo = self.eager_todo.clone();
+        todo.sort();
+        if self.census_eager_hooked {
+            for k in self.census_hooked_eager_keys() {
+                if !todo.contains(&k) {
+                    todo.push(k);
+                }
+            }
+        }
+        todo
+    }
+
+    /// Read-only classification of why a signal's window-dependent estimate failed (record-all only).
+    #[doc(hidden)]
+    pub fn classify_window_cause(&self, pids: &[PoolId], reason: &str) -> Option<&'static str> {
+        let uninit = reason.contains("NOT_INITIALIZED") || reason.contains("NO_LOCAL_TICK_WINDOW");
+        if !uninit {
+            if reason.contains("STATE_RANGE_INCOMPLETE") {
+                // window exists but is too narrow: the normal path force-refreshes, record-all suppressed it
+                return Some("REFRESH_SUPPRESSED");
+            }
+            return None;
+        }
+        for pid in pids {
+            let Some(m) = self.wl.pool_meta.get(pid) else { continue };
+            if !(m.is_v3 || m.is_v4) {
+                continue;
+            }
+            let key = pid_key(pid);
+            if self.lss.windows.get(&key).is_some_and(|w| w.window.initialized) {
+                continue;
+            }
+            if self.in_flight.contains(&key) {
+                return Some("IN_FLIGHT");
+            }
+            if self.lss.windows.contains_key(&key) || self.fail_until.contains_key(&key) {
+                return Some("BOOTSTRAP_FAILED");
+            }
+            return Some("NEVER_REQUESTED");
+        }
+        None
+    }
+
+    #[doc(hidden)]
+    pub fn test_mark_in_flight(&mut self, key: &str) {
+        self.in_flight.insert(key.to_string());
     }
 
     pub fn set_worker_channels(
@@ -1184,8 +1262,7 @@ impl<'w> Pipeline<'w> {
             return;
         }
         if let Some(tx) = &self.worker_tx {
-            let mut todo = self.eager_todo.clone();
-            todo.sort();
+            let todo = self.live_eager_order();
             self.scheduler_stats.eager_attempted += todo.len() as u64;
             for key in todo {
                 if let Some(pid) = self.key_to_pid.get(&key).copied() {
@@ -1608,6 +1685,7 @@ impl<'w> Pipeline<'w> {
         let mut wb: Vec<String> = Vec::new();
         let mut hook_unmodeled = false;
         let mut unpriced = false;
+        let mut ra_cause: Option<String> = None;
         macro_rules! gate {
             ($name:expr, $est:expr) => {
                 gate!($name, $est, None::<String>)
@@ -1826,7 +1904,7 @@ impl<'w> Pipeline<'w> {
         // estimate read-only (no queue / dedup / rate-bucket / stats mutation), under a per-second cap.
         if first.is_some() {
             if unpriced {
-                return Some(self.ra_finish(sig, first, first_est, None, wb, hook_unmodeled, false));
+                return Some(self.ra_finish(sig, first, first_est, None, wb, hook_unmodeled, false, ra_cause.clone()));
             }
             let max_extra = self
                 .record_all
@@ -1839,7 +1917,7 @@ impl<'w> Pipeline<'w> {
             }
             if self.ra_bucket_count >= max_extra {
                 self.record_all_stats.capped += 1;
-                return Some(self.ra_finish(sig, first, first_est, None, wb, hook_unmodeled, true));
+                return Some(self.ra_finish(sig, first, first_est, None, wb, hook_unmodeled, true, ra_cause.clone()));
             }
             self.ra_bucket_count += 1;
             self.record_all_stats.extra_estimates += 1;
@@ -1885,6 +1963,11 @@ impl<'w> Pipeline<'w> {
             LOCAL2_WORD_BOUNDARY_STEPS,
             &self.clock,
         );
+        if first.is_some() && !res.ok {
+            ra_cause = self
+                .classify_window_cause(&[sig.pool_cheap, sig.pool_expensive], &res.reason)
+                .map(|c| c.to_string());
+        }
         // estimate attached to a record-all signal that was blocked before the estimate stage
         let extra_est = if first.is_some() {
             Some(serialize_estimate_result(Some(&res), None))
@@ -1924,7 +2007,7 @@ impl<'w> Pipeline<'w> {
             }
             let est_val = serialize_estimate_result(Some(&res), None);
             gate!(outcome, Some(est_val));
-            return Some(self.ra_finish(sig, first, first_est, extra_est, wb, hook_unmodeled, false));
+            return Some(self.ra_finish(sig, first, first_est, extra_est, wb, hook_unmodeled, false, ra_cause.clone()));
         }
 
         // trust checks (post-estimate windows)
@@ -1965,7 +2048,7 @@ impl<'w> Pipeline<'w> {
             _ => {
                 let est_val = serialize_estimate_result(Some(&res), None);
                 gate!("NONFINITE_NET".to_string(), Some(est_val));
-                return Some(self.ra_finish(sig, first, first_est, extra_est, wb, hook_unmodeled, false));
+                return Some(self.ra_finish(sig, first, first_est, extra_est, wb, hook_unmodeled, false, ra_cause.clone()));
             }
         };
         if net_usd < self.cfg.min_net_profit_usd {
@@ -1987,7 +2070,7 @@ impl<'w> Pipeline<'w> {
                         extra_est,
                         wb,
                         hook_unmodeled,
-                        false,
+                        false, ra_cause.clone(),
                     ));
                 }
                 return None;
@@ -2034,7 +2117,7 @@ impl<'w> Pipeline<'w> {
 
         // record-all: blocked earlier, never build an order / touch the dedup memo.
         if first.is_some() {
-            return Some(self.ra_finish(sig, first, first_est, extra_est, wb, hook_unmodeled, false));
+            return Some(self.ra_finish(sig, first, first_est, extra_est, wb, hook_unmodeled, false, ra_cause.clone()));
         }
 
         let shadow_order = build_shadow_order(
@@ -2094,12 +2177,14 @@ impl<'w> Pipeline<'w> {
         wb: Vec<String>,
         hook_unmodeled: bool,
         capped: bool,
+        ra_cause: Option<String>,
     ) -> ReplaySignal {
         let outcome = first.unwrap_or_default();
         let mut out = ReplaySignal::new(sig, outcome, first_est.or(extra_est), None);
         out.would_block = wb;
         out.hook_unmodeled = hook_unmodeled;
         out.record_all_capped = capped;
+        out.ra_window_cause = ra_cause;
         out
     }
 

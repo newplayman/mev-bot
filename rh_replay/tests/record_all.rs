@@ -44,6 +44,11 @@ fn watchlist() -> Value {
     pools.insert(addr('e'), v2_pool(&addr('e'), &p3, WETH));
     pools.insert(addr('f'), v2_pool(&addr('f'), &tok(4), WETH));
     pools.insert(addr('9'), v2_pool(&addr('9'), &tok(4), WETH));
+    // pair 5: V3 pool X (no window anywhere in these tests) vs V2 pool Y, persistence-blocked
+    pools.insert(addr('7'), json!({"pool": addr('7'), "token0": tok(5), "token1": WETH, "fee": 500,
+        "is_v3": true, "is_v4": false, "tick_spacing": 10, "hooks": null, "usd_volume": 50000.0,
+        "factory": null, "fee_bps": 5.0, "fee_ok": true, "venue": "uniswap_v3"}));
+    pools.insert(addr('8'), v2_pool(&addr('8'), &tok(5), WETH));
     pools.insert(
         V4_ID.to_string(),
         json!({"pool": V4_ID, "token0": p3, "token1": WETH, "fee": 3000, "is_v3": false,
@@ -58,6 +63,7 @@ fn watchlist() -> Value {
             {"pair": [p2, WETH], "pools": [addr('c'), addr('d')]},
             {"pair": [p3, WETH], "pools": [addr('e'), V4_ID]},
             {"pair": [tok(4), WETH], "pools": [addr('f'), addr('9')]},
+            {"pair": [tok(5), WETH], "pools": [addr('7'), addr('8')]},
         ]})
 }
 
@@ -68,6 +74,13 @@ fn word(v: u128) -> String {
 fn sync_log(a: &str, r0: u128, r1: u128, blk: u64, idx: u64) -> Value {
     json!({"address": a, "topics": [V2_SYNC], "data": format!("0x{}{}", word(r0), word(r1)),
            "blockNumber": blk, "logIndex": idx, "transactionIndex": idx + 7,
+           "transactionHash": format!("0x{:064x}", blk * 1000 + idx), "removed": false})
+}
+
+fn v3_log(a: &str, sqrt: u128, blk: u64, idx: u64) -> Value {
+    let data = format!("0x{}{}{:064x}{}{}", word(0), word(0), sqrt, word(1_000_000_000), word(0));
+    json!({"address": a, "topics": ["0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"],
+           "data": data, "blockNumber": blk, "logIndex": idx, "transactionIndex": 4,
            "transactionHash": format!("0x{:064x}", blk * 1000 + idx), "removed": false})
 }
 
@@ -112,6 +125,9 @@ fn corpus() -> Vec<Value> {
     // pair 4: 61 bps gap against a 60 bps (2 x 30) hurdle -> excess ~1 bps < min_effective_excess 3
     v.push(sync_log(&addr('f'), big * 10000, big * 1_000_000, 102, 1));
     v.push(sync_log(&addr('9'), big * 10000, big * 1_000_000 + big * 6100, 102, 2));
+    // pair 5: Y price 100 (index 13), then V3 swap on X at price ~101 (index 14)
+    v.push(sync_log(&addr('8'), big, big * 100, 103, 1));
+    v.push(v3_log(&addr('7'), (100_498_756u128 << 96) / 10_000_000, 103, 2));
     v
 }
 
@@ -124,6 +140,10 @@ fn write_watchlist() -> tempfile::NamedTempFile {
 fn persistence() -> PairPersistenceTable {
     let key = PairPersistenceTable::make_pair_key(&addr('c'), &addr('d'));
     let mut entries = HashMap::new();
+    entries.insert(
+        PairPersistenceTable::make_pair_key(&addr('7'), &addr('8')),
+        PairPersistenceEntry { close_le1_frac: Some(0.9), p_duration_le1: None, duration_p50: Some(5.0), insufficient: false },
+    );
     entries.insert(
         key,
         PairPersistenceEntry {
@@ -149,12 +169,17 @@ fn run(record_all: Option<u64>) -> RunOut {
 }
 
 fn run_with(record_all: Option<u64>, cfg: Config, pers: PairPersistenceTable) -> RunOut {
+    run_setup(record_all, cfg, pers, &|_| {})
+}
+
+fn run_setup(record_all: Option<u64>, cfg: Config, pers: PairPersistenceTable, setup: &dyn for<'p> Fn(&mut Pipeline<'p>)) -> RunOut {
     let wf = write_watchlist();
     let wl = load_watchlist(wf.path()).unwrap();
     let mut pl = Pipeline::new(&cfg, &wl, None, TaxCache::default(), pers, Some(2000.0));
     if let Some(cap) = record_all {
         pl.set_record_all(cap);
     }
+    setup(&mut pl);
     let mut signals = Vec::new();
     for (i, l) in corpus().into_iter().enumerate() {
         let raw: RawLog = serde_json::from_value(l).unwrap();
@@ -359,4 +384,116 @@ fn extra_estimate_equals_normal_path_estimate_hooked() {
     let norm = est_of(&normal, 6);
     assert!(extra.is_object() && norm.is_object(), "extra={extra} normal={norm}");
     assert_eq!(strip_order(extra), strip_order(norm));
+}
+
+fn v4_key() -> String {
+    V4_ID.to_string()
+}
+
+#[test]
+fn window_cause_never_requested_when_no_window_exists() {
+    let on = run(Some(500));
+    let (_, s) = on.signals.iter().find(|(i, _)| *i == 14).expect("pair 5 signal");
+    assert_eq!(outcome(s), "PAIR_PERSISTENCE_LOW");
+    assert_eq!(s["estimate"]["ok"], json!(false), "V3 pool has no window: {s}");
+    assert_eq!(s["ra_window_cause"], json!("NEVER_REQUESTED"));
+    // hooked pool: estimate refused for hooks (not a window problem) -> no window cause
+    let (_, h) = on.signals.iter().find(|(i, _)| *i == 6).unwrap();
+    assert!(h.get("ra_window_cause").is_none(), "{h}");
+    // signals whose estimate is ok never carry a cause
+    for (i, s) in &on.signals {
+        if *i != 14 {
+            assert!(s.get("ra_window_cause").is_none(), "unexpected cause at {i}: {s}");
+        }
+    }
+    // off mode never emits it
+    for (_, s) in &run(None).signals {
+        assert!(s.get("ra_window_cause").is_none());
+    }
+}
+
+#[test]
+fn window_cause_bootstrap_failed_when_uninitialized_window_recorded() {
+    use rh_quote::LocalTickWindow;
+    use rh_replay::window::LocalWindow;
+    let on = run_setup(Some(500), Config::default(), persistence(), &|pl| {
+        let win = LocalTickWindow {
+            initialized: false,
+            init_reason: "SLOT0_CALL_FAILED: MULTICALL_SUBCALL_FAILED".to_string(),
+            ..Default::default()
+        };
+        pl.lss.windows.insert(addr('7'), LocalWindow::new(win));
+    });
+    let (_, s) = on.signals.iter().find(|(i, _)| *i == 14).unwrap();
+    assert_eq!(s["ra_window_cause"], json!("BOOTSTRAP_FAILED"), "{s}");
+}
+
+#[test]
+fn window_cause_in_flight_when_bootstrap_pending() {
+    let on = run_setup(Some(500), Config::default(), persistence(), &|pl| {
+        pl.test_mark_in_flight(&addr('7'));
+    });
+    let (_, s) = on.signals.iter().find(|(i, _)| *i == 14).unwrap();
+    assert_eq!(s["ra_window_cause"], json!("IN_FLIGHT"), "{s}");
+}
+
+#[test]
+fn window_cause_refresh_suppressed_classifier() {
+    use rh_quote::LocalTickWindow;
+    use rh_replay::types::PoolId;
+    use rh_replay::window::LocalWindow;
+    let wf = write_watchlist();
+    let wl = load_watchlist(wf.path()).unwrap();
+    let cfg = Config::default();
+    let mut pl = Pipeline::new(&cfg, &wl, None, TaxCache::default(), persistence(), Some(2000.0));
+    let pid: PoolId = V4_ID.parse().unwrap();
+    pl.lss.windows.insert(
+        v4_key(),
+        LocalWindow::new(LocalTickWindow { initialized: true, ..Default::default() }),
+    );
+    // existing initialized window, estimate says the range is incomplete: refresh was suppressed
+    assert_eq!(
+        pl.classify_window_cause(&[pid], "STATE_RANGE_INCOMPLETE: tick outside window"),
+        Some("REFRESH_SUPPRESSED")
+    );
+    // initialized window + NOT_INITIALIZED-style reason on that pool -> no uninitialized pool to blame
+    assert_eq!(pl.classify_window_cause(&[pid], "NO_LOCAL_TICK_WINDOW"), None);
+    // unrelated failure reasons are not window causes
+    assert_eq!(pl.classify_window_cause(&[pid], "UNVERIFIED_V2_FEE:x"), None);
+}
+
+#[test]
+fn census_eager_hooked_appends_hooked_after_normal_set() {
+    // watchlist with a normal V3 pool + hooked V4 pool in one pair
+    let t0 = tok(1);
+    let v3 = addr('3');
+    let hooked = "0x".to_string() + &"d4".repeat(32);
+    let wl_json = json!({"_meta": {}, "v3_onchain_fee_venues": [], "pools": {
+        v3.clone(): {"pool": v3, "token0": t0, "token1": WETH, "fee": 500, "is_v3": true, "is_v4": false,
+            "tick_spacing": 10, "hooks": null, "usd_volume": 1.0e5, "factory": null, "fee_bps": 5.0,
+            "fee_ok": true, "venue": "uniswap_v3"},
+        "0x".to_string() + &"a1".repeat(32): {"pool": "0x".to_string() + &"a1".repeat(32), "token0": t0, "token1": WETH,
+            "fee": 3000, "is_v3": false, "is_v4": true, "tick_spacing": 60, "hooks": null,
+            "usd_volume": 1.0e5, "factory": null, "fee_bps": 30.0, "fee_ok": true, "venue": "uniswap_v4"},
+        hooked.clone(): {"pool": hooked, "token0": t0, "token1": WETH, "fee": 3000, "is_v3": false, "is_v4": true,
+            "tick_spacing": 60, "hooks": "0x000000000000000000000000000000000000dead",
+            "usd_volume": 1.0e5, "factory": null, "fee_bps": 30.0, "fee_ok": true, "venue": "uniswap_v4"},
+    }, "pair_index": [{"pair": [t0, WETH], "pools": [v3, "0x".to_string() + &"a1".repeat(32), hooked]}]});
+    let mut f = tempfile::NamedTempFile::new().unwrap();
+    f.write_all(wl_json.to_string().as_bytes()).unwrap();
+    let wl = load_watchlist(f.path()).unwrap();
+    let cfg = Config::default();
+    let mk = |on: bool| {
+        let mut pl = Pipeline::new(&cfg, &wl, None, TaxCache::default(), PairPersistenceTable::default(), Some(2000.0));
+        pl.set_census_eager_hooked(on);
+        pl.live_eager_order()
+    };
+    let off = mk(false);
+    let on = mk(true);
+    let hk = "0x".to_string() + &"d4".repeat(32);
+    assert_eq!(off.len(), 2, "hooked pool never in the normal eager set: {off:?}");
+    assert!(!off.contains(&hk));
+    assert_eq!(&on[..2], &off[..], "normal eager order must be unchanged and first");
+    assert_eq!(on.len(), 3);
+    assert_eq!(on[2], hk, "hooked pool appended last");
 }
