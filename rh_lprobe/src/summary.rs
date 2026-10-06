@@ -17,11 +17,14 @@ pub struct ProbeRecord {
     pub response_classification: String,
     pub tx_hash: String,
     pub nonce: u64,
+    pub gas_limit: u64,
     pub max_fee_per_gas: u128,
     pub max_priority_fee_per_gas: u128,
     pub dry_run: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub raw_tx_hex: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sequencer_response_body: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub landed_block: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]

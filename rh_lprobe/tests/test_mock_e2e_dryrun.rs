@@ -72,7 +72,9 @@ fn test_mock_offline_dryrun_end_to_end() {
             };
             let req = String::from_utf8_lossy(&buf[..n]);
 
-            let resp_json = if req.contains("eth_getTransactionCount") {
+            let resp_json = if req.contains("eth_estimateGas") {
+                r#"{"jsonrpc":"2.0","id":1,"result":"0x5a8a"}"#.to_string()
+            } else if req.contains("eth_getTransactionCount") {
                 r#"{"jsonrpc":"2.0","id":1,"result":"0xa"}"#.to_string()
             } else if req.contains("eth_gasPrice") {
                 r#"{"jsonrpc":"2.0","id":1,"result":"0x5f5e100"}"#.to_string()
@@ -220,6 +222,7 @@ fn test_mock_offline_dryrun_end_to_end() {
         assert!(line.contains(r#""bytes_written_ns":0"#));
         assert!(line.contains(r#""raw_tx_hex":"0x"#));
         let record: serde_json::Value = serde_json::from_str(line).unwrap();
+        assert_eq!(record["gas_limit"].as_u64(), Some(27_814));
         let trigger_arrival = record["feed_arrival_ns"].as_u64().unwrap();
         assert!(record["next_block_feed_arrival_ns"].as_u64().unwrap() >= trigger_arrival);
         assert!(record["next_next_block_feed_arrival_ns"].as_u64().unwrap() >= trigger_arrival);

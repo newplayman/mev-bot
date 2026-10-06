@@ -101,6 +101,19 @@ impl LocalRpcClient {
         Err(RpcError::Rpc("cannot determine base fee".into()))
     }
 
+    /// Estimates gas for the probe's fixed-shape, zero-value self-transfer.
+    pub fn estimate_self_transfer_gas(&self, address: &str) -> Result<u64, RpcError> {
+        let request = json!({
+            "from": address,
+            "to": address,
+            "value": "0x0",
+            "data": "0x",
+        });
+        let result = self.call("eth_estimateGas", json!([request]))?;
+        let estimate = result.as_str().ok_or(RpcError::MissingResult)?;
+        parse_hex_u64(estimate)
+    }
+
     /// Fetches transaction receipt. Returns None if pending / unmined.
     pub fn get_receipt(&self, tx_hash: &str) -> Result<Option<ReceiptInfo>, RpcError> {
         let res = self.call("eth_getTransactionReceipt", json!([tx_hash]))?;

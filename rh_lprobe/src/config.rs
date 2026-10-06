@@ -8,8 +8,8 @@ pub const COMPILED_MAX_FEE_PER_GAS_WEI: u128 = 1_000_000_000;
 /// Hard compile-time maximum number of transactions permitted: 60.
 pub const HARD_MAX_TXS_CAP: usize = 60;
 
-/// Fixed EIP-1559 gas limit for simple value-free self-transfer.
-pub const FIXED_GAS_LIMIT: u64 = 21_000;
+/// Hard compile-time gas limit ceiling for probe self-transfers.
+pub const HARD_MAX_GAS_LIMIT: u64 = 50_000;
 
 /// Fixed Robinhood L2 Chain ID: 4663.
 pub const FIXED_CHAIN_ID: u64 = 4663;

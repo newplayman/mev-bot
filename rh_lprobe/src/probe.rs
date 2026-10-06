@@ -1,12 +1,12 @@
 use crate::clock::{mono_ns, spin_until};
-use crate::config::{Cli, COMPILED_MAX_FEE_PER_GAS_WEI, FIXED_GAS_LIMIT, HARD_MAX_TXS_CAP};
+use crate::config::{Cli, COMPILED_MAX_FEE_PER_GAS_WEI, HARD_MAX_TXS_CAP};
 use crate::feed::{FeedError, FeedReceiver};
 use crate::offset::calibrate_feed_offset;
 use crate::rpc::LocalRpcClient;
 use crate::summary::{generate_summary, ProbeRecord};
 use crate::tx::build_and_sign_probe_tx;
 use crossbeam_channel::Receiver;
-use rh_sender::{Mode, ProbeSendOutcome, Sender, SenderConfig};
+use rh_sender::{Mode, ProbeSendOutcome, ResponseClassification, Sender, SenderConfig};
 use rh_signer::key::load_key_file_with_expected_address;
 use std::collections::{BTreeMap, VecDeque};
 use std::fs::{File, OpenOptions};
@@ -234,6 +234,52 @@ trait ArmedProbeIo {
     fn get_receipt(&mut self, tx_hash: &str) -> Result<Option<crate::rpc::ReceiptInfo>, String>;
 }
 
+trait GasEstimateRpc {
+    fn estimate_self_transfer_gas(&self, address: &str) -> Result<u64, crate::rpc::RpcError>;
+}
+
+impl GasEstimateRpc for LocalRpcClient {
+    fn estimate_self_transfer_gas(&self, address: &str) -> Result<u64, crate::rpc::RpcError> {
+        LocalRpcClient::estimate_self_transfer_gas(self, address)
+    }
+}
+
+fn estimate_probe_gas_limit<R: GasEstimateRpc>(
+    rpc: &R,
+    address: &str,
+) -> Result<u64, ProbeRunError> {
+    let estimate = rpc.estimate_self_transfer_gas(address)?;
+    crate::tx::gas_limit_from_estimate(estimate).map_err(ProbeRunError::Tx)
+}
+
+fn worst_case_fee(gas_limit: u64, max_fee_per_gas: u128) -> Option<u128> {
+    (gas_limit as u128).checked_mul(max_fee_per_gas)
+}
+
+fn truncate_response_body(body: &str, max_bytes: usize) -> String {
+    if body.len() <= max_bytes {
+        return body.to_string();
+    }
+    let mut end = max_bytes;
+    while !body.is_char_boundary(end) {
+        end -= 1;
+    }
+    body[..end].to_string()
+}
+
+fn attach_sequencer_rejection(record: &mut ProbeRecord, outcome: &ProbeSendOutcome) -> String {
+    let body = truncate_response_body(&outcome.response_body, 512);
+    record.http_status = outcome.http_status;
+    record.response_classification = outcome.classification.as_str().to_string();
+    record.sequencer_response_body = Some(body.clone());
+    format!(
+        "[rh-lprobe FATAL] sequencer rejected probe: http_status={} classification={} response_body={:?}",
+        outcome.http_status,
+        outcome.classification.as_str(),
+        body
+    )
+}
+
 struct LiveProbeIo<'a> {
     sender: &'a mut Sender,
     rpc: &'a LocalRpcClient,
@@ -259,7 +305,8 @@ impl ArmedProbeIo for LiveProbeIo<'_> {
 struct ArmedExecution {
     send_start_mono_ns: u64,
     outcome: ProbeSendOutcome,
-    receipt: crate::rpc::ReceiptInfo,
+    receipt: Option<crate::rpc::ReceiptInfo>,
+    rejected_by_sequencer: bool,
 }
 
 struct ArmedExecutionOptions {
@@ -300,11 +347,13 @@ where
     let outcome = io
         .send_probe_raw(signed_tx)
         .map_err(ProbeRunError::Sender)?;
-    if outcome.classification.should_halt() {
-        return Err(ProbeRunError::Sender(format!(
-            "sequencer response requires immediate halt: {}",
-            outcome.classification.as_str()
-        )));
+    if !matches!(&outcome.classification, ResponseClassification::Ok { .. }) {
+        return Ok(ArmedExecution {
+            send_start_mono_ns,
+            outcome,
+            receipt: None,
+            rejected_by_sequencer: true,
+        });
     }
 
     let receipt_start = Instant::now();
@@ -341,7 +390,8 @@ where
     Ok(ArmedExecution {
         send_start_mono_ns,
         outcome,
-        receipt,
+        receipt: Some(receipt),
+        rejected_by_sequencer: false,
     })
 }
 
@@ -357,6 +407,22 @@ fn check_next_probe_budget(
         return Err(ProbeRunError::BudgetExceeded(max_total_fee_wei));
     }
     Ok(())
+}
+
+fn check_next_probe_budget_for_gas(
+    accumulated_worst_fee: u128,
+    gas_limit: u64,
+    max_fee_per_gas: u128,
+    max_total_fee_wei: u128,
+) -> Result<u128, ProbeRunError> {
+    let next_worst_case_cost = worst_case_fee(gas_limit, max_fee_per_gas)
+        .ok_or(ProbeRunError::BudgetExceeded(max_total_fee_wei))?;
+    check_next_probe_budget(
+        accumulated_worst_fee,
+        next_worst_case_cost,
+        max_total_fee_wei,
+    )?;
+    Ok(next_worst_case_cost)
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -513,11 +579,11 @@ impl LandingProbeRunner {
                 return Err(ProbeRunError::StoppedByFile(stop_path));
             }
 
-            // Check budget: worst case cost = 21000 * runtime_max_fee
-            let worst_case_cost = (FIXED_GAS_LIMIT as u128) * runtime_max_fee;
-            check_next_probe_budget(
+            let gas_limit = estimate_probe_gas_limit(&rpc, &expected_addr_str)?;
+            let worst_case_cost = check_next_probe_budget_for_gas(
                 accumulated_worst_fee,
-                worst_case_cost,
+                gas_limit,
+                runtime_max_fee,
                 self.cli.max_total_fee_wei,
             )?;
 
@@ -526,6 +592,7 @@ impl LandingProbeRunner {
                 &key,
                 &expected_addr_bytes,
                 current_nonce,
+                gas_limit,
                 runtime_max_fee,
                 self.cli.tip_wei,
             )?;
@@ -574,6 +641,7 @@ impl LandingProbeRunner {
             let target_send_mono_ns = feed_arrival_ns + (target_delay_ms * 1_000_000);
 
             let mut armed_receipt = None;
+            let mut rejected_response = None;
             let (
                 send_start_mono_ns,
                 bytes_written_ns,
@@ -606,7 +674,10 @@ impl LandingProbeRunner {
                     },
                 )?;
                 let outcome = execution.outcome;
-                armed_receipt = Some(execution.receipt);
+                if execution.rejected_by_sequencer {
+                    rejected_response = Some(outcome.clone());
+                }
+                armed_receipt = execution.receipt;
                 (
                     execution.send_start_mono_ns,
                     outcome.write_latency_ns,
@@ -635,36 +706,38 @@ impl LandingProbeRunner {
             // Gather landed details after the armed path has obtained its receipt.
             let (landed_block, k, tx_index, block_tx_count, gas_used, eff_gas_price, actual_fee) =
                 if is_armed {
-                    let receipt = armed_receipt.expect("armed execution must return a receipt");
+                    if let Some(receipt) = armed_receipt {
+                        let k_val = (receipt.block_number as i64) - (trigger_block as i64);
+                        let block_info = rpc.get_block_summary(receipt.block_number)?;
+                        let fee = (receipt.gas_used as u128) * receipt.effective_gas_price;
+                        accumulated_worst_fee += worst_case_cost;
 
-                    let k_val = (receipt.block_number as i64) - (trigger_block as i64);
-                    let block_info = rpc.get_block_summary(receipt.block_number)?;
-                    let fee = (receipt.gas_used as u128) * receipt.effective_gas_price;
-                    accumulated_worst_fee += worst_case_cost;
+                        println!(
+                            "[rh-lprobe] LANDED: block={} (trigger={}), k={}, tx_idx={}/{}, gas_used={}, fee={} wei",
+                            receipt.block_number, trigger_block, k_val, receipt.transaction_index, block_info.tx_count, receipt.gas_used, fee
+                        );
 
-                    println!(
-                        "[rh-lprobe] LANDED: block={} (trigger={}), k={}, tx_idx={}/{}, gas_used={}, fee={} wei",
-                        receipt.block_number, trigger_block, k_val, receipt.transaction_index, block_info.tx_count, receipt.gas_used, fee
-                    );
+                        last_probe_block = receipt.block_number;
 
-                    last_probe_block = receipt.block_number;
-
-                    (
-                        Some(receipt.block_number),
-                        Some(k_val),
-                        Some(receipt.transaction_index),
-                        Some(block_info.tx_count),
-                        Some(receipt.gas_used),
-                        Some(receipt.effective_gas_price),
-                        Some(fee),
-                    )
+                        (
+                            Some(receipt.block_number),
+                            Some(k_val),
+                            Some(receipt.transaction_index),
+                            Some(block_info.tx_count),
+                            Some(receipt.gas_used),
+                            Some(receipt.effective_gas_price),
+                            Some(fee),
+                        )
+                    } else {
+                        (None, None, None, None, None, None, None)
+                    }
                 } else {
                     current_nonce += 1;
                     last_probe_block = trigger_block;
                     (None, None, None, None, None, None, None)
                 };
 
-            let record = ProbeRecord {
+            let mut record = ProbeRecord {
                 sequence_number: trigger_msg.sequence_number,
                 sequence_offset: offset,
                 trigger_block,
@@ -679,10 +752,12 @@ impl LandingProbeRunner {
                 response_classification: classification,
                 tx_hash: signed_tx.tx_hash,
                 nonce: signed_tx.nonce,
+                gas_limit,
                 max_fee_per_gas: signed_tx.max_fee_per_gas,
                 max_priority_fee_per_gas: signed_tx.max_priority_fee_per_gas,
                 dry_run: !is_armed,
                 raw_tx_hex: raw_hex_opt,
+                sequencer_response_body: None,
                 landed_block,
                 k,
                 transaction_index: tx_index,
@@ -694,8 +769,18 @@ impl LandingProbeRunner {
                 next_next_block_feed_arrival_ns: None,
             };
 
+            let sequencer_rejection = rejected_response.as_ref().map(|outcome| {
+                let diagnostic = attach_sequencer_rejection(&mut record, outcome);
+                println!("{diagnostic}");
+                diagnostic
+            });
+
             probe_records.push(record.clone());
             record_writer.write_record(record)?;
+            if let Some(diagnostic) = sequencer_rejection {
+                record_writer.finish()?;
+                return Err(ProbeRunError::Sender(diagnostic));
+            }
         }
 
         record_writer.finish()?;
@@ -729,10 +814,13 @@ mod tests {
     struct MockSequencer {
         sent_nonces: Vec<u64>,
         classification: ResponseClassification,
+        http_status: u16,
+        response_body: String,
     }
 
     struct MockRpc {
         receipts: VecDeque<Result<Option<crate::rpc::ReceiptInfo>, String>>,
+        receipt_polls: usize,
     }
 
     struct MockSequencerAndRpc {
@@ -750,9 +838,9 @@ mod tests {
                 bytes_written: tx.raw_bytes.len(),
                 write_latency_ns: 10,
                 response_latency_ns: 20,
-                http_status: 200,
+                http_status: self.sequencer.http_status,
                 classification: self.sequencer.classification.clone(),
-                response_body: String::new(),
+                response_body: self.sequencer.response_body.clone(),
             })
         }
 
@@ -760,6 +848,7 @@ mod tests {
             &mut self,
             _tx_hash: &str,
         ) -> Result<Option<crate::rpc::ReceiptInfo>, String> {
+            self.rpc.receipt_polls += 1;
             self.rpc.receipts.pop_front().unwrap_or(Ok(None))
         }
     }
@@ -795,10 +884,60 @@ mod tests {
                 classification: ResponseClassification::Ok {
                     tx_hash: "0xaccepted".into(),
                 },
+                http_status: 200,
+                response_body: String::new(),
             },
             rpc: MockRpc {
                 receipts: receipts.into_iter().collect(),
+                receipt_polls: 0,
             },
+        }
+    }
+
+    struct MockGasRpc {
+        result: Result<u64, &'static str>,
+        calls: std::sync::atomic::AtomicUsize,
+    }
+
+    impl GasEstimateRpc for MockGasRpc {
+        fn estimate_self_transfer_gas(&self, _address: &str) -> Result<u64, crate::rpc::RpcError> {
+            self.calls.fetch_add(1, Ordering::Relaxed);
+            self.result
+                .map_err(|message| crate::rpc::RpcError::Rpc(message.into()))
+        }
+    }
+
+    fn record_for_test(http_status: u16, body: Option<String>) -> ProbeRecord {
+        ProbeRecord {
+            sequence_number: 10,
+            sequence_offset: 0,
+            trigger_block: 10,
+            feed_arrival_ns: 100,
+            feed_arrival_utc: String::new(),
+            target_delay_ms: 0,
+            actual_delay_ns: 0,
+            send_start_mono_ns: 100,
+            bytes_written_ns: 0,
+            http_response_ns: 0,
+            http_status,
+            response_classification: "unexpected_rpc_error".into(),
+            tx_hash: "0xdead".into(),
+            nonce: 4,
+            gas_limit: 27_814,
+            max_fee_per_gas: 20_000_000,
+            max_priority_fee_per_gas: 0,
+            dry_run: false,
+            raw_tx_hex: None,
+            sequencer_response_body: body,
+            landed_block: None,
+            k: None,
+            transaction_index: None,
+            block_tx_count: None,
+            gas_used: None,
+            effective_gas_price: None,
+            actual_fee_wei: None,
+            next_block_feed_arrival_ns: None,
+            next_next_block_feed_arrival_ns: None,
         }
     }
 
@@ -869,10 +1008,10 @@ mod tests {
         let mut nonce = 12;
 
         let first = execute_mock(&mut io, &signed_tx(nonce), &mut nonce).unwrap();
-        assert_eq!(first.receipt.block_number, 101);
+        assert_eq!(first.receipt.as_ref().unwrap().block_number, 101);
         assert_eq!(nonce, 13);
         let second = execute_mock(&mut io, &signed_tx(nonce), &mut nonce).unwrap();
-        assert_eq!(second.receipt.block_number, 102);
+        assert_eq!(second.receipt.as_ref().unwrap().block_number, 102);
         assert_eq!(nonce, 14);
         assert_eq!(io.sequencer.sent_nonces, vec![12, 13]);
     }
@@ -910,20 +1049,78 @@ mod tests {
     }
 
     #[test]
-    fn halt_classification_stops_before_receipt_polling() {
+    fn sequencer_error_classification_is_returned_for_recording_without_receipt_polling() {
         let mut io = mock_io([]);
         io.sequencer.classification = ResponseClassification::NonceTooLow {
             message: "nonce too low".into(),
         };
         let mut nonce = 4;
 
-        let result = execute_mock(&mut io, &signed_tx(nonce), &mut nonce);
+        let result = execute_mock(&mut io, &signed_tx(nonce), &mut nonce).unwrap();
 
-        assert!(
-            matches!(result, Err(ProbeRunError::Sender(message)) if message.contains("immediate halt"))
-        );
+        assert!(result.rejected_by_sequencer);
+        assert!(result.receipt.is_none());
         assert_eq!(io.sequencer.sent_nonces, vec![4]);
+        assert_eq!(io.rpc.receipt_polls, 0);
         assert_eq!(nonce, 4);
+    }
+
+    #[test]
+    fn mock_rpc_estimate_failure_stops_without_fixed_gas_fallback() {
+        let rpc = MockGasRpc {
+            result: Err("mock estimate failure"),
+            calls: std::sync::atomic::AtomicUsize::new(0),
+        };
+        let result = estimate_probe_gas_limit(&rpc, "0xd1ebb375c7a860d866ed9d8061f95ccbd525d510");
+
+        assert!(matches!(result, Err(ProbeRunError::Rpc(_))));
+        assert_eq!(rpc.calls.load(Ordering::Relaxed), 1);
+    }
+
+    #[test]
+    fn sequencer_error_body_is_printable_and_persisted_with_http_status() {
+        let mut io = mock_io([]);
+        io.sequencer.classification = ResponseClassification::UnexpectedRpcError {
+            code: -32000,
+            message: "intrinsic gas too low".into(),
+        };
+        io.sequencer.http_status = 200;
+        io.sequencer.response_body = format!("intrinsic gas too low {}", "x".repeat(600));
+        let mut nonce = 4;
+        let execution = execute_mock(&mut io, &signed_tx(nonce), &mut nonce).unwrap();
+        assert!(execution.rejected_by_sequencer);
+        assert!(execution.receipt.is_none());
+        assert_eq!(io.rpc.receipt_polls, 0);
+
+        let mut record = record_for_test(0, None);
+        let diagnostic = attach_sequencer_rejection(&mut record, &execution.outcome);
+        let body = record.sequencer_response_body.clone().unwrap();
+        assert_eq!(body.len(), 512);
+        assert!(diagnostic.contains("http_status=200"));
+        assert!(diagnostic.contains("intrinsic gas too low"));
+        assert_eq!(record.http_status, 200);
+        assert_eq!(record.response_classification, "unexpected_rpc_error");
+
+        let dir = tempfile::tempdir().unwrap();
+        let output_path = dir.path().join("probe.jsonl");
+        let tracker = FeedArrivalTracker::default();
+        tracker.finish();
+        let mut writer =
+            AsyncProbeRecordWriter::new(std::fs::File::create(&output_path).unwrap(), tracker);
+        writer.write_record(record).unwrap();
+        writer.finish().unwrap();
+
+        let line = std::fs::read_to_string(output_path).unwrap();
+        let record: serde_json::Value = serde_json::from_str(line.trim()).unwrap();
+        assert_eq!(record["http_status"].as_u64(), Some(200));
+        assert_eq!(
+            record["sequencer_response_body"].as_str(),
+            Some(body.as_str())
+        );
+        assert_eq!(
+            record["sequencer_response_body"].as_str().unwrap().len(),
+            512
+        );
     }
 
     #[test]
@@ -937,6 +1134,21 @@ mod tests {
             Err(ProbeRunError::BudgetExceeded(u128::MAX))
         ));
         assert!(check_next_probe_budget(79, 21, 100).is_ok());
+        assert_eq!(worst_case_fee(27_814, 2_000_000), Some(55_628_000_000));
+        assert!(matches!(
+            check_next_probe_budget_for_gas(0, 27_814, 2_000_000, 55_600_000_000),
+            Err(ProbeRunError::BudgetExceeded(55_600_000_000))
+        ));
+    }
+
+    #[test]
+    fn budget_gate_uses_estimated_gas_limit_not_the_old_21000_constant() {
+        let cap = 55_600_000_000;
+        assert!(matches!(
+            check_next_probe_budget_for_gas(0, 27_814, 2_000_000, cap),
+            Err(ProbeRunError::BudgetExceeded(value)) if value == cap
+        ));
+        assert!(check_next_probe_budget_for_gas(0, 21_000, 2_000_000, cap).is_ok());
     }
 
     #[test]

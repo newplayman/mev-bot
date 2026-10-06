@@ -1,4 +1,4 @@
-use crate::config::{COMPILED_MAX_FEE_PER_GAS_WEI, FIXED_CHAIN_ID, FIXED_GAS_LIMIT};
+use crate::config::{COMPILED_MAX_FEE_PER_GAS_WEI, FIXED_CHAIN_ID, HARD_MAX_GAS_LIMIT};
 use k256::ecdsa::{RecoveryId, Signature, SigningKey, VerifyingKey};
 use rh_signer::key::RedactedKey;
 use tiny_keccak::{Hasher, Keccak};
@@ -29,6 +29,14 @@ pub enum TxBuildError {
     MaxFeeExceedsLimit(u128),
     #[error("tip {0} exceeds max_fee_per_gas {1}")]
     TipExceedsMaxFee(u128, u128),
+    #[error("gas estimate is zero")]
+    GasEstimateZero,
+    #[error("gas estimate arithmetic overflow")]
+    GasEstimateOverflow,
+    #[error("gas estimate {estimate} with 20% margin requires {gas_limit}, above hard cap {HARD_MAX_GAS_LIMIT}")]
+    GasLimitExceedsHardCap { estimate: u64, gas_limit: u64 },
+    #[error("gas_limit {0} exceeds hard cap {HARD_MAX_GAS_LIMIT}")]
+    GasLimitExceedsCap(u64),
     #[error("signing error: {0}")]
     SigningFailed(String),
     #[error("address decoding error: {0}")]
@@ -38,11 +46,13 @@ pub enum TxBuildError {
 }
 
 /// Builds and signs an immutable, fixed-shape EIP-1559 0-value self-transfer transaction.
-/// HARD RULE: to == from == expected_address, value == 0, data == [], gas_limit == 21000, chain_id == 4663.
+/// HARD RULE: to == from == expected_address, value == 0, data == [],
+/// gas_limit <= 50,000, chain_id == 4663.
 pub fn build_and_sign_probe_tx(
     key: &RedactedKey,
     expected_address: &[u8; 20],
     nonce: u64,
+    gas_limit: u64,
     max_fee_per_gas: u128,
     tip_wei: u128,
 ) -> Result<SignedProbeTx, TxBuildError> {
@@ -50,6 +60,7 @@ pub fn build_and_sign_probe_tx(
         key,
         expected_address,
         nonce,
+        gas_limit,
         max_fee_per_gas,
         tip_wei,
         verify_probe_tx_shape,
@@ -60,12 +71,13 @@ fn build_and_sign_probe_tx_with_verifier<V>(
     key: &RedactedKey,
     expected_address: &[u8; 20],
     nonce: u64,
+    gas_limit: u64,
     max_fee_per_gas: u128,
     tip_wei: u128,
     verify: V,
 ) -> Result<SignedProbeTx, TxBuildError>
 where
-    V: FnOnce(&[u8], &[u8; 20], u64, u128, u128) -> Result<(), TxBuildError>,
+    V: FnOnce(&[u8], &[u8; 20], u64, u64, u128, u128) -> Result<(), TxBuildError>,
 {
     // 1. Verify fee ceilings
     if max_fee_per_gas > COMPILED_MAX_FEE_PER_GAS_WEI {
@@ -74,10 +86,12 @@ where
     if tip_wei > max_fee_per_gas {
         return Err(TxBuildError::TipExceedsMaxFee(tip_wei, max_fee_per_gas));
     }
+    if gas_limit > HARD_MAX_GAS_LIMIT {
+        return Err(TxBuildError::GasLimitExceedsCap(gas_limit));
+    }
 
-    // 2. Shape is strictly hard-coded
+    // 2. Transaction shape is fixed; gas limit is estimated with a bounded margin.
     let chain_id = FIXED_CHAIN_ID;
-    let gas_limit = FIXED_GAS_LIMIT;
     let to = *expected_address;
     let value = 0u128;
     let data = &[][..];
@@ -138,6 +152,7 @@ where
         &raw_bytes,
         expected_address,
         nonce,
+        gas_limit,
         max_fee_per_gas,
         tip_wei,
     )?;
@@ -155,6 +170,24 @@ where
         tx_hash,
         tx_hash_bytes,
     })
+}
+
+pub fn gas_limit_from_estimate(estimate: u64) -> Result<u64, TxBuildError> {
+    if estimate == 0 {
+        return Err(TxBuildError::GasEstimateZero);
+    }
+    let gas_limit = estimate
+        .checked_mul(12)
+        .and_then(|value| value.checked_add(9))
+        .map(|value| value / 10)
+        .ok_or(TxBuildError::GasEstimateOverflow)?;
+    if gas_limit > HARD_MAX_GAS_LIMIT {
+        return Err(TxBuildError::GasLimitExceedsHardCap {
+            estimate,
+            gas_limit,
+        });
+    }
+    Ok(gas_limit)
 }
 
 #[cfg(test)]
@@ -195,9 +228,10 @@ mod verifier_tests {
             &key,
             &address,
             7,
+            27_814,
             20_000_000,
             0,
-            |_, _, _, _, _| {
+            |_, _, _, _, _, _| {
                 Err(TxBuildError::ShapeVerificationFailed(
                     "injected verifier rejection".into(),
                 ))
@@ -218,9 +252,13 @@ pub fn verify_probe_tx_shape(
     raw_bytes: &[u8],
     expected_address: &[u8; 20],
     expected_nonce: u64,
+    expected_gas_limit: u64,
     expected_max_fee: u128,
     expected_tip: u128,
 ) -> Result<(), TxBuildError> {
+    if expected_gas_limit > HARD_MAX_GAS_LIMIT {
+        return Err(TxBuildError::GasLimitExceedsCap(expected_gas_limit));
+    }
     if raw_bytes.is_empty() || raw_bytes[0] != 0x02 {
         return Err(TxBuildError::ShapeVerificationFailed(
             "tx type is not 0x02".into(),
@@ -289,10 +327,10 @@ pub fn verify_probe_tx_shape(
             "max_fee mismatch".into(),
         ));
     }
-    if gas_limit != FIXED_GAS_LIMIT as u128 {
+    if gas_limit != expected_gas_limit as u128 {
         return Err(TxBuildError::ShapeVerificationFailed(format!(
-            "gas_limit mismatch: {}",
-            gas_limit
+            "gas_limit mismatch: got {}, expected {}",
+            gas_limit, expected_gas_limit
         )));
     }
     if to_bytes.as_slice() != expected_address.as_slice() {
@@ -333,7 +371,7 @@ pub fn verify_probe_tx_shape(
         expected_nonce,
         expected_tip,
         expected_max_fee,
-        FIXED_GAS_LIMIT,
+        expected_gas_limit,
         expected_address,
         0,
         &[],
@@ -489,7 +527,7 @@ mod tests {
     #[test]
     fn test_shape_and_signature_verification() {
         let (_dir, key, addr) = create_test_key_file();
-        let tx = build_and_sign_probe_tx(&key, &addr, 5, 20_000_000, 0).expect("build ok");
+        let tx = build_and_sign_probe_tx(&key, &addr, 5, 27_814, 20_000_000, 0).expect("build ok");
         assert_eq!(tx.nonce, 5);
         assert_eq!(tx.max_fee_per_gas, 20_000_000);
         assert!(tx.tx_hash.starts_with("0x"));
@@ -499,14 +537,36 @@ mod tests {
     #[test]
     fn test_max_fee_ceiling_enforced() {
         let (_dir, key, addr) = create_test_key_file();
-        let err = build_and_sign_probe_tx(&key, &addr, 0, COMPILED_MAX_FEE_PER_GAS_WEI + 1, 0);
+        let err =
+            build_and_sign_probe_tx(&key, &addr, 0, 27_814, COMPILED_MAX_FEE_PER_GAS_WEI + 1, 0);
         assert!(matches!(err, Err(TxBuildError::MaxFeeExceedsLimit(_))));
     }
 
     #[test]
     fn test_tip_exceeds_max_fee_rejected() {
         let (_dir, key, addr) = create_test_key_file();
-        let err = build_and_sign_probe_tx(&key, &addr, 0, 10_000_000, 10_000_001);
+        let err = build_and_sign_probe_tx(&key, &addr, 0, 27_814, 10_000_000, 10_000_001);
         assert!(matches!(err, Err(TxBuildError::TipExceedsMaxFee(_, _))));
+    }
+
+    #[test]
+    fn estimated_gas_gets_ceil_twenty_percent_margin() {
+        assert_eq!(gas_limit_from_estimate(23_178).unwrap(), 27_814);
+    }
+
+    #[test]
+    fn estimate_over_hard_gas_cap_is_rejected() {
+        assert!(matches!(
+            gas_limit_from_estimate(50_001),
+            Err(TxBuildError::GasLimitExceedsHardCap { .. })
+        ));
+    }
+
+    #[test]
+    fn zero_estimate_does_not_fall_back_to_a_fixed_limit() {
+        assert!(matches!(
+            gas_limit_from_estimate(0),
+            Err(TxBuildError::GasEstimateZero)
+        ));
     }
 }

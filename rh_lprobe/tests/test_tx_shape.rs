@@ -45,11 +45,13 @@ fn test_exact_tx_shape_and_hand_calculated_fields() {
     let key = load_key_file_with_expected_address(&key_path, &expected_addr_str).unwrap();
 
     let test_nonce = 42;
+    let gas_limit = 27_814;
     let max_fee = 25_000_000; // 0.025 gwei
     let tip = 0;
 
-    let signed_tx = build_and_sign_probe_tx(&key, &expected_addr, test_nonce, max_fee, tip)
-        .expect("build and sign must succeed");
+    let signed_tx =
+        build_and_sign_probe_tx(&key, &expected_addr, test_nonce, gas_limit, max_fee, tip)
+            .expect("build and sign must succeed");
 
     // 1. Assert raw bytes properties
     assert_eq!(signed_tx.raw_bytes[0], 0x02, "EIP-1559 type byte MUST be 0x02");
@@ -62,6 +64,7 @@ fn test_exact_tx_shape_and_hand_calculated_fields() {
         &signed_tx.raw_bytes,
         &expected_addr,
         test_nonce,
+        gas_limit,
         max_fee,
         tip,
     );
@@ -86,22 +89,30 @@ fn test_immutable_hard_rule_values_enforced() {
         &key,
         &expected_addr,
         1,
+        50_000,
         COMPILED_MAX_FEE_PER_GAS_WEI,
         0,
     );
     assert!(signed.is_ok());
+
+    let err_gas = build_and_sign_probe_tx(&key, &expected_addr, 1, 50_001, 20_000_000, 0);
+    assert!(matches!(
+        err_gas,
+        Err(TxBuildError::GasLimitExceedsCap(50_001))
+    ));
 
     // Max fee exceeding compile time cap of 1 gwei MUST fail
     let err = build_and_sign_probe_tx(
         &key,
         &expected_addr,
         1,
+        50_000,
         COMPILED_MAX_FEE_PER_GAS_WEI + 1,
         0,
     );
     assert!(matches!(err, Err(TxBuildError::MaxFeeExceedsLimit(_))));
 
     // Tip exceeding max fee MUST fail
-    let err_tip = build_and_sign_probe_tx(&key, &expected_addr, 1, 100, 101);
+    let err_tip = build_and_sign_probe_tx(&key, &expected_addr, 1, 50_000, 100, 101);
     assert!(matches!(err_tip, Err(TxBuildError::TipExceedsMaxFee(_, _))));
 }

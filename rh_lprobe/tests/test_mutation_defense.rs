@@ -46,7 +46,7 @@ fn test_mutation_defense_1_value_nonzero_rejected() {
     let mut raw_bytes = vec![0x02];
     rh_signer::rlp::rlp_encode_list(&payload, &mut raw_bytes);
 
-    let res = verify_probe_tx_shape(&raw_bytes, &expected_addr, 1, 20_000_000, 0);
+    let res = verify_probe_tx_shape(&raw_bytes, &expected_addr, 1, 21_000, 20_000_000, 0);
     assert!(
         matches!(res, Err(TxBuildError::ShapeVerificationFailed(ref msg)) if msg.contains("value must be 0")),
         "Mutant allowing value > 0 MUST be detected and rejected! Got: {:?}",
@@ -78,7 +78,7 @@ fn test_mutation_defense_2_to_not_self_rejected() {
     let mut raw_bytes = vec![0x02];
     rh_signer::rlp::rlp_encode_list(&payload, &mut raw_bytes);
 
-    let res = verify_probe_tx_shape(&raw_bytes, &expected_addr, 1, 20_000_000, 0);
+    let res = verify_probe_tx_shape(&raw_bytes, &expected_addr, 1, 21_000, 20_000_000, 0);
     assert!(
         matches!(res, Err(TxBuildError::ShapeVerificationFailed(_))),
         "Mutant allowing to != self MUST be rejected! Got: {:?}",
