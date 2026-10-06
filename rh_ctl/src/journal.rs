@@ -1556,6 +1556,7 @@ pub fn scan_records_range(
     scan_records_range_impl(file, offset, bound, intents, completed, outcome_msgs, acked, false)
 }
 
+#[allow(clippy::too_many_arguments)] // Retains the public scanner's accumulator shape plus one scan policy.
 fn scan_records_range_impl(
     file: &File,
     mut offset: u64,
