@@ -582,6 +582,21 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         .with_block_clock(block_clock.clone()),
     );
 
+    // mock-live has no external account poller; give its test-only sequencer a local nonce
+    // snapshot and advance it after each submit attempt, matching the committed gate nonce.
+    #[cfg(feature = "test-mock")]
+    let mock_nonce_snapshot = if mode == EngineMode::MockLive {
+        let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+            gate.local_nonce(),
+            initial_head,
+            rh_hotpath::clock::mono_ns(),
+        ));
+        gate.set_nonce_snapshot(snapshot.clone());
+        Some(snapshot)
+    } else {
+        None
+    };
+
     // 10. Signer setup. refuse/shadow construct NO signer (no key material in the process). Only the test-mock
     //     mock-live mode derives the public golden test signer; there is no other signer constructor in the
     //     engine (the live loader `rh_submit::signer_load::load_signer_from_files` is not wired to any mode yet).
@@ -916,6 +931,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 detected_at_utc: now_wall,
             };
             let _ = order_path.handle_order(&o, &st, current_head);
+            #[cfg(feature = "test-mock")]
+            if let Some(snapshot) = &mock_nonce_snapshot {
+                snapshot.update(gate.local_nonce(), current_head, rh_hotpath::clock::mono_ns());
+            }
         }
 
         match rx.recv_timeout(Duration::from_millis(10)) {
@@ -953,6 +972,14 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                         detected_at_utc,
                                     };
                                     let _ = order_path.handle_order(&order_val, &st, current_head);
+                                    #[cfg(feature = "test-mock")]
+                                    if let Some(snapshot) = &mock_nonce_snapshot {
+                                        snapshot.update(
+                                            gate.local_nonce(),
+                                            current_head,
+                                            rh_hotpath::clock::mono_ns(),
+                                        );
+                                    }
                                 }
                             }
                         }

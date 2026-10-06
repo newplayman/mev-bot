@@ -356,7 +356,13 @@ impl Env {
     fn start(&mut self) -> std::thread::JoinHandle<anyhow::Result<Value>> {
         let w = W::try_parse_from(self.args.clone()).expect("parse RunArgs");
         let stop = self.stop.clone();
-        std::thread::spawn(move || run_engine(w.a, stop))
+        std::thread::spawn(move || {
+            let result = run_engine(w.a, stop);
+            if let Err(error) = &result {
+                eprintln!("mock-live e2e runner exited before ready: {error:#}");
+            }
+            result
+        })
     }
 
     fn wait_sock(&self) {
@@ -806,9 +812,11 @@ fn test_e2e_d10_refused_in_flight_counter() {
 /// `guard_status`. It must pass the adapter (guard observation derived from local window state, zero RPC) and reach a
 /// signed tx at the mock sequencer.
 #[test]
-fn test_e2e_mock_live_real_pipeline_order_from_rh_replay() {
-    run_with_watchdog("test_e2e_mock_live_real_pipeline_order_from_rh_replay", Duration::from_secs(20), |_wd| {
+fn test_e2e_mock_live_best1_pipeline_winner_reaches_adapter() {
+    run_with_watchdog("test_e2e_mock_live_best1_pipeline_winner_reaches_adapter", Duration::from_secs(20), |_wd| {
         let mut env = Env::new("mock-live", &[]);
+        // real_pipeline_orders is configured with OrdersPerLog::Best1. Its emitted winner is
+        // then driven through the runner's OrderPath and Adapter into the mock-live submit chain.
         let orders = common::real_pipeline_orders(env.tmp.path(), &common::tax_known_zero_json(), HEAD);
         assert_eq!(orders.len(), 1, "Pipeline must emit exactly one order from the fixture logs");
         let order = orders[0].clone();

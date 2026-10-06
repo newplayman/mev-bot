@@ -2,7 +2,7 @@
 //! the live engine runs) with in-repo synthetic V2 Sync logs. Nothing here is derived from golden JSON.
 #![allow(dead_code)]
 
-use rh_replay::config::Config;
+use rh_replay::config::{Config, OrdersPerLog};
 use rh_replay::loader::load_watchlist;
 use rh_replay::pipeline::{LogOutcome, Pipeline};
 use rh_replay::types::{PairPersistenceTable, RawLog, TaxCache};
@@ -61,6 +61,7 @@ pub fn real_pipeline_orders(tmp: &Path, tax_json: &str, block: u64) -> Vec<Value
     let cfg = Config {
         watchlist: wl_path.clone(),
         tax_cache: Some(tax_path),
+        orders_per_log: OrdersPerLog::Best1,
         ..Default::default()
     };
     let mut pl = Pipeline::new(&cfg, &wl, None, tax, PairPersistenceTable::default(), Some(3000.0));
