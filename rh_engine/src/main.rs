@@ -683,6 +683,12 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     let decisions_file = File::create(&decisions_path)?;
     let mut decisions_writer = std::io::BufWriter::new(decisions_file);
 
+    // Write gate-param snapshot so check-determinism can detect config drift.
+    rh_replay::config::RunConfig::from_config(&replay_cfg)
+        .write_to_dir(&args.out_dir)
+        .map_err(|e| anyhow::anyhow!("Failed to write run_config.json: {e}"))?;
+    eprintln!("[rh-engine shadow] run_config.json written to {}", args.out_dir.join("run_config.json").display());
+
     let orders_timing_path = args.out_dir.join("orders_timing.jsonl");
     let mut instr = ShadowInstr::new(
         std::io::BufWriter::new(File::create(&orders_timing_path)?),
@@ -904,11 +910,11 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
 }
 
 fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
-    let cfg = rh_replay::config::Config {
+    let mut cfg = rh_replay::config::Config {
         corpus: args.corpus,
         oracle: None,
         watchlist: args.watchlist,
-        out: args.out,
+        out: args.out.clone(),
         min_pool_usd_volume: args.min_pool_usd_volume,
         max_mismatches: 200,
         tape: args.tape,
@@ -930,6 +936,23 @@ fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
         base_fee_gwei: args.base_fee_gwei,
         clock: args.clock,
     };
+
+    // Load run_config.json from the output directory when present.
+    // Recorded values are applied for fields not explicitly set on the CLI (i.e. still at their
+    // default), so defaults can never silently drift between shadow and replay.
+    if let Some(run_cfg) = rh_replay::config::RunConfig::read_from_dir(&args.out) {
+        let mismatches = rh_replay::config::RunConfig::apply_to_config(&run_cfg, &mut cfg);
+        if mismatches.is_empty() {
+            eprintln!("[CheckDeterminism] run_config.json loaded from {}; all gate params applied.", args.out.display());
+        } else {
+            eprintln!("[CheckDeterminism] run_config.json loaded from {}; CLI overrides for {} field(s):", args.out.display(), mismatches.len());
+            for m in &mismatches {
+                eprintln!("{}", m);
+            }
+        }
+    } else {
+        eprintln!("[CheckDeterminism] run_config.json not found in {}; using CLI/default params.", args.out.display());
+    }
 
     let stats = rh_replay::replay::run_check_decisions(&cfg)
         .map_err(|e| anyhow::anyhow!(e))?;

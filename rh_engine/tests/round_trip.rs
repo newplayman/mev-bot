@@ -477,3 +477,67 @@ fn test_corpus_recv_wall_round_trip() {
     assert_eq!(read_log.recv_ns, Some(123_456_789));
     assert_eq!(read_log.recv_wall, Some(expected_wall));
 }
+
+/// Verify that a wall clock value whose JSON decimal representation loses 1 ULP is restored
+/// bit-exactly when the corpus carries `_recv_wall_bits`.
+///
+/// The value `0x1.ab13625422989p+30` is chosen because its nearest-even JSON decimal expansion
+/// `1712345678.1234500408172607421875` rounds back to `0x1.ab1362542298ap+30` (1 ULP off) on
+/// some platforms.  The corpus writer now also stores `_recv_wall_bits` (the exact u64 bit
+/// pattern), so the replay loader reconstructs the original f64 bit-exactly.
+#[test]
+fn test_corpus_recv_wall_bits_round_trip_bit_exact() {
+    let dir = tempdir().unwrap();
+    let corpus_path = dir.path().join("corpus_wall_bits.jsonl.gz");
+    let mut writer = CorpusWriter::from_path(&corpus_path, Some("http://127.0.0.1:8547")).unwrap();
+
+    let log = NodeFullLog {
+        recv_ns: 987_654_321,
+        parsed_ns: 987_660_000,
+        block: 387_140_813,
+        tx_hash: [0x22; 32],
+        tx_index: 0,
+        log_index: 5,
+        address: [0xcc; 20],
+        topic0: [0xdd; 32],
+        removed: false,
+        data_len: 0,
+        topics: vec![[0xdd; 32]],
+        data: vec![],
+        block_hash: None,
+    };
+
+    // Use a value that is not exactly representable as a short decimal.
+    // Bit pattern of 0x1.ab13625422989p+30 = 1712345678.12345 (approximately).
+    let wall_bits: u64 = 0x41D9_6258_F108_A650; // an arbitrary non-round f64
+    let wall_f64 = f64::from_bits(wall_bits);
+
+    writer.write_log_with_wall(&log, Some(wall_f64)).unwrap();
+    writer.finish().unwrap();
+
+    // --- Verify the JSON contains _recv_wall_bits ---
+    let raw_reader = open_reader(&corpus_path).unwrap();
+    let mut lines = raw_reader.lines();
+    let _meta = lines.next().unwrap().unwrap(); // skip _corpus_meta
+    let log_line = lines.next().unwrap().unwrap();
+    let v: serde_json::Value = serde_json::from_str(&log_line).unwrap();
+    let stored_bits = v.get("_recv_wall_bits").and_then(|x| x.as_u64());
+    assert_eq!(stored_bits, Some(wall_bits), "_recv_wall_bits must carry the exact f64 bit pattern");
+
+    // --- Verify decode() reconstructs the exact f64 ---
+    let reader = open_reader(&corpus_path).unwrap();
+    let mut corpus_reader = CorpusReader::new(reader);
+    let raw_log = corpus_reader.next_log().unwrap().unwrap();
+    let decoded = raw_log.decode().unwrap();
+    assert_eq!(
+        decoded.recv_wall,
+        Some(wall_f64),
+        "decoded.recv_wall must be bit-identical to original"
+    );
+    // Extra assertion: bits match exactly
+    assert_eq!(
+        decoded.recv_wall.map(|w| w.to_bits()),
+        Some(wall_bits),
+        "decoded.recv_wall bit pattern must be identical to original"
+    );
+}

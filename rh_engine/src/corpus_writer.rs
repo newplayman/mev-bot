@@ -47,6 +47,11 @@ pub struct CorpusLogEntry {
     pub parsed_ns: u64,
     #[serde(rename = "_recv_wall", skip_serializing_if = "Option::is_none")]
     pub recv_wall: Option<f64>,
+    /// Exact IEEE-754 bit pattern of _recv_wall as u64; replay prefers this over _recv_wall
+    /// to guarantee sub-ULP round-trip fidelity. Written by rh-engine shadow >= this commit;
+    /// old corpora lack this field and fall back to reading _recv_wall as f64.
+    #[serde(rename = "_recv_wall_bits", skip_serializing_if = "Option::is_none")]
+    pub recv_wall_bits: Option<u64>,
 }
 
 pub struct CorpusWriter<W: Write> {
@@ -113,6 +118,7 @@ impl<W: Write> CorpusWriter<W> {
         log: &NodeFullLog,
         recv_wall: Option<f64>,
     ) -> std::io::Result<()> {
+        let recv_wall_bits = recv_wall.map(|w| w.to_bits());
         let entry = CorpusLogEntry {
             address: encode_hex_prefixed(&log.address),
             topics: log.topics.iter().map(encode_hex_prefixed).collect(),
@@ -126,6 +132,7 @@ impl<W: Write> CorpusWriter<W> {
             recv_ns: log.recv_ns,
             parsed_ns: log.parsed_ns,
             recv_wall,
+            recv_wall_bits,
         };
 
         let json = serde_json::to_string(&entry)?;

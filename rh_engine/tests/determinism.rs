@@ -10,9 +10,10 @@ use rh_replay::config::Config;
 use rh_replay::loader::{load_watchlist, open_reader, read_corpus_meta, CorpusReader};
 use rh_replay::pipeline::Pipeline;
 use rh_replay::replay::run_check_decisions;
-use rh_replay::rpc::{RpcClient, RpcError, TapeRpc};
+use rh_replay::rpc::{canonical_json, RpcClient, RpcError, TapeRpc};
 use rh_replay::types::{PairPersistenceTable, TaxCache};
 use serde_json::json;
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
@@ -23,8 +24,68 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tempfile::tempdir;
 
+/// Content-addressed idempotent fixture: the same (method, canonical_params) always returns the
+/// same recorded answer and entries are NEVER consumed.  This is critical for the determinism
+/// test: 4 concurrent workers may issue the same RPC request; they must all receive the same
+/// answer regardless of arrival order, so the engine's output is a pure function of the corpus
+/// log stream — not of thread scheduling.
+///
+/// Build: scan the tape once; for each unique (method, canonical_params) key keep the FIRST
+/// recorded answer (bootstraps are pinned-block calls, so the first answer is the relevant one).
+struct DeterministicFixture {
+    /// (method, canonical_params_json) -> (result_opt, error_opt)
+    answers: HashMap<(String, String), (Option<String>, Option<String>)>,
+}
+
+impl DeterministicFixture {
+    fn from_tape(tape: &TapeRpc) -> Self {
+        let mut answers: HashMap<(String, String), (Option<String>, Option<String>)> = HashMap::new();
+        for rec in tape.records.iter() {
+            let canonical = canonical_json(&serde_json::Value::Array(rec.params.clone()));
+            let key = (rec.method.clone(), canonical);
+            if answers.contains_key(&key) {
+                continue; // keep first recorded answer per key
+            }
+            // Resolve result / error same way TapeRpc does
+            let mut err = rec.error.clone();
+            if err.is_none() {
+                if let Some(resp) = &rec.response {
+                    if let Some(e) = resp.get("error") {
+                        if !e.is_null() { err = Some(e.clone()); }
+                    }
+                }
+            }
+            let result_str = if err.is_some() {
+                None
+            } else {
+                let mut res = rec.result.clone();
+                if res.is_none() {
+                    if let Some(resp) = &rec.response {
+                        if let Some(r) = resp.get("result") {
+                            if !r.is_null() { res = Some(r.clone()); }
+                        }
+                    }
+                }
+                match res {
+                    Some(serde_json::Value::String(s)) if !s.is_empty() && s != "0x" => Some(s),
+                    Some(other) => Some(other.to_string()),
+                    None => None,
+                }
+            };
+            let err_str = err.map(|e| {
+                if let Some(s) = e.as_str() { s.to_string() }
+                else { rh_replay::rpc::py_repr(&e) }
+            });
+            answers.insert(key, (result_str, err_str));
+        }
+        Self { answers }
+    }
+}
+
+/// Spawn a deterministic content-addressed HTTP fixture server.
+/// The fixture is wrapped in `Arc<DeterministicFixture>` (read-only, no mutex needed).
 fn spawn_fixture_rpc_server(
-    tape_rpc: Arc<Mutex<TapeRpc>>,
+    fixture: Arc<DeterministicFixture>,
 ) -> (String, Arc<AtomicBool>, std::thread::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -44,7 +105,7 @@ fn spawn_fixture_rpc_server(
                 Err(_) => break,
             };
 
-            let tape_rpc_inner = tape_rpc.clone();
+            let fixture_inner = fixture.clone();
             let running_inner = running_clone.clone();
 
             std::thread::spawn(move || {
@@ -97,43 +158,20 @@ fn spawn_fixture_rpc_server(
                         .cloned()
                         .unwrap_or_default();
 
-                    let resp_body = {
-                        let mut lock = tape_rpc_inner.lock().unwrap();
-                        let res = lock.call_raw(method, &params);
-                        match res {
-                            Ok((Some(res_str), _)) => {
-                                json!({
-                                    "jsonrpc": "2.0",
-                                    "id": id,
-                                    "result": res_str,
-                                })
-                            }
-                            Ok((None, Some(err_str))) => {
-                                json!({
-                                    "jsonrpc": "2.0",
-                                    "id": id,
-                                    "error": { "code": -32000, "message": err_str },
-                                })
-                            }
-                            Ok((None, None)) => {
-                                json!({
-                                    "jsonrpc": "2.0",
-                                    "id": id,
-                                    "result": "0x",
-                                })
-                            }
-                            Err(e) => {
-                                let err_msg: String = match e {
-                                    RpcError::TapeMiss(m) => format!("TAPE_MISS: {m}"),
-                                    RpcError::RpcFailed(m) => m,
-                                    other => other.to_string(),
-                                };
-                                json!({
-                                    "jsonrpc": "2.0",
-                                    "id": id,
-                                    "error": { "code": -32000, "message": err_msg },
-                                })
-                            }
+                    let canonical = canonical_json(&serde_json::Value::Array(params));
+                    let key = (method.to_string(), canonical.clone());
+                    let resp_body = match fixture_inner.answers.get(&key) {
+                        Some((Some(res_str), _)) => {
+                            json!({"jsonrpc": "2.0", "id": id, "result": res_str})
+                        }
+                        Some((None, Some(err_str))) => {
+                            json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000, "message": err_str}})
+                        }
+                        Some((None, None)) => {
+                            json!({"jsonrpc": "2.0", "id": id, "result": "0x"})
+                        }
+                        None => {
+                            json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000, "message": format!("FIXTURE_MISS: {method} {canonical}")}})
                         }
                     };
 
@@ -184,11 +222,14 @@ fn test_synthetic_shadow_determinism_offline() {
 
     println!("[Determinism Test] Loading f2 tape fixture...");
     let tape_rpc_fixture = TapeRpc::from_file(&f2_tape).expect("Failed to load f2 tape");
-    let tape_rpc_shared = Arc::new(Mutex::new(tape_rpc_fixture));
+    // Build a content-addressed idempotent fixture from the tape; no FIFO consumption,
+    // so concurrent workers always get the same answer for the same request.
+    let fixture = Arc::new(DeterministicFixture::from_tape(&tape_rpc_fixture));
+    println!("[Determinism Test] Fixture built: {} unique (method,params) keys", fixture.answers.len());
 
     let (fake_rpc_url, server_running, server_handle) =
-        spawn_fixture_rpc_server(tape_rpc_shared.clone());
-    println!("[Determinism Test] Spawned fake live RPC server at {fake_rpc_url}");
+        spawn_fixture_rpc_server(fixture.clone());
+    println!("[Determinism Test] Spawned deterministic fake live RPC server at {fake_rpc_url}");
 
     let out_dir = tempdir().expect("Failed to create tempdir");
     let corpus_out_path = out_dir.path().join("corpus.jsonl.gz");

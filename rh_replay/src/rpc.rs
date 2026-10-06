@@ -167,7 +167,7 @@ pub struct TapeRecord {
 pub struct TapeRpc {
     entries_by_id_and_key: HashMap<(u64, String, String), VecDeque<usize>>,
     entries_by_key: HashMap<(String, String), VecDeque<usize>>,
-    records: Vec<TapeRecord>,
+    pub records: Vec<TapeRecord>,
     consumed: Vec<bool>,
     pub current_id: Option<u64>,
     pub calls: Vec<(String, Vec<serde_json::Value>)>,
