@@ -212,4 +212,23 @@ python -m tools.live.hotpath_bridge \
 - **解决方案与选择**：
   - 无活跃租约时，按协议文档省略 `lease_id` 键（不发送 `lease_id` 字段），绝不输出 `null`；仅在存在有效 `active_lease` 时发送 `lease_id: "<id>"`。
 
+### 2. halt 与断连排空结算 (drain 模式) (F1)
+- **问题根因**：
+  - 桥接收到 Rust `halted` 或连接断开时直接退出主循环，导致已发送链上（已有 `tx_hash`）但尚未拿到回执的在途订单无法获得桥接侧结算，残留 Governor 预留悬挂直到 TTL 超时。
+- **排空状态机 (drain)**：
+  1. **Fail-Closed 立即生效**：进入 `draining` 状态时立即撤销/拒绝任何 lease，主循环继续运行。
+  2. **在途订单结算**：主循环轮询读 RPC 通道回执，按生产路径 `settle_order_receipt` 结算、写 journal 与事件。
+  3. **超时与降级**：若超过 `--drain-timeout-s`（默认 120s）仍未拿到回执，走现有生产路径 `ledger.settle_expired_unknown` 全额 worst-case 记账并触发 `ALERT`（`DRAIN_TIMEOUT_EXPIRED_UNKNOWN`）。
+  4. **未广播意图保护**：无 `tx_hash` 的意图保持 Governor 预留，绝不释放、不清零，触发 `ALERT`（`DRAIN_UNBROADCAST_INTENT_UNKNOWN`）。
+  5. **消息抑制与退出**：drain 期间收到的 Rust 消息只记录 `DRAIN_RUST_MSG_IGNORED` 不处理（不发租约）；全部结算完毕或超时后干净退出，退出码非零（1）。
+
+### 3. 重启独立启动对账 (startup_reconcile) (F1)
+- **问题根因**：
+  - 重启后若 Rust `hello.open_orders` 为空，旧逻辑跳过未结单对账，导致真实订单无法结算。
+- **独立对账机制**：
+  1. `startup_reconcile` 不依赖 `hello.open_orders`，直接扫描账本中所有未结算且有 `tx_hash` 的订单，主动查 RPC 回执并结算。
+  2. 在未完成独立对账与未结算订单清理之前，严格禁止发放任何租约（`maybe_grant_lease` 拦截门禁）。
+  3. 收到 `hello` 时比对 `hello.open_orders` 与账本记录，任一侧多出均写 `RECONCILE_MISMATCH` 事件（`side="ledger_extra"` / `side="rust_extra"`）。Rust 报告而账本缺失的维持现有保守 cap 逻辑。
+
+
 
