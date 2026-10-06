@@ -6,8 +6,14 @@ from tools.chain_census.hook_census import (HOOK_BITS, DYNAMIC_FEE_FLAG, classif
 
 @pytest.mark.parametrize("i,name", list(enumerate(HOOK_BITS)))
 def test_each_permission_bit(i, name):
-    address = "0x" + (1 << (13-i)).to_bytes(20, "big").hex()
-    from tools.chain_census.hook_census import classify
+    expected = [8192,4096,2048,1024,512,256,128,64,32,16,8,4,2,1][i]
+    expected_name = ["before_initialize","after_initialize","before_add_liquidity","after_add_liquidity",
+                     "before_remove_liquidity","after_remove_liquidity","before_swap","after_swap",
+                     "before_donate","after_donate","before_swap_returns_delta","after_swap_returns_delta",
+                     "after_add_liquidity_returns_delta","after_remove_liquidity_returns_delta"][i]
+    assert name == expected_name
+    address = "0x" + expected.to_bytes(20, "big").hex()
+    assert int(address,16) == expected
     tags, _ = classify(address, 0, set(), [])
     if "returns_delta" in name: assert "RETURN_DELTA" in tags
     if name in {"before_swap", "after_swap"}: assert "LIQUIDITY_ONLY" not in tags
@@ -48,6 +54,140 @@ def test_hook_delta_two_legs_and_ambiguous_same_currency():
     a = calculate_hook_delta([{"currency0":"a","currency1":"b","amount0":-5,"amount1":5},
                               {"currency0":"a","currency1":"c","amount0":-2,"amount1":2}], [])
     assert a["status"] == "AMBIGUOUS"
+
+
+def test_real_registry_shape_and_list_compatibility(tmp_path):
+    import json
+    from tools.chain_census.hook_census import load_registry
+    row={"hooks":"0x0000000000000000000000000000000000002000","venue":"v4"}
+    p=tmp_path/"registry.json"; p.write_text(json.dumps({"pools":{"0xpool":row}}))
+    assert load_registry(p)["0xpool"]["pool_id"] == "0xpool"
+    p.write_text(json.dumps([{"pool_id":"0xlist",**row}]))
+    assert "0xlist" in load_registry(p)
+    p.write_text(json.dumps({"pools":{"v2":{"pool_id":"v2","venue":"v2","hooks":row["hooks"]},
+                             "v4":{"pool_id":"v4","venue":"v4","hooks":row["hooks"]}}}))
+    assert list(load_registry(p)) == ["v4"]
+
+
+def test_duplicate_attribution_tx_is_counted_once_and_top_pools_aggregate():
+    from tools.chain_census.hook_census import analyze
+    hook="0x0000000000000000000000000000000000002000"
+    reg={"p1":{"pool_id":"p1","hooks":hook,"fee":0,"venue":"v4"}}
+    tx={"tx_hash":"0xtx","pools":["p1"],"validation":{"status":"CONFIRMED","confirmed_usd":10}}
+    out=analyze(reg,[],[tx,dict(tx)],[],{})
+    assert out["ranked_hooks"][0]["count"] == 1 and out["ranked_hooks"][0]["usd"] == 10
+    assert out["top20_pools"] == [{"pool_id":"p1","hook":hook,"usd":10.0,"tx_count":1,"evidence_grade":"链上已实现"}]
+
+
+def test_revert_hook_address_only_gates_actual_hook_and_permissions_are_literal():
+    from tools.chain_census.hook_census import analyze
+    h1="0x0000000000000000000000000000000000002080"
+    h2="0x0000000000000000000000000000000000002040"
+    reg={"cheap":{"hooks":h1,"fee":0},"exp":{"hooks":h2,"fee":0}}
+    q=[{"status":"HOOK_REVERT","pool_cheap":"cheap","pool_expensive":"exp","revert":{"hook_address":h1}}]
+    tx={"tx_hash":"t","pools":["cheap","exp"],"validation":{"status":"CONFIRMED","confirmed_usd":1}}
+    out=analyze(reg,[],[tx],q,{})
+    by_hook={r["hook"]:r for r in out["ranked_hooks"]}
+    assert by_hook[h1]["permissions"] == ["before_initialize","before_swap"]
+    assert "SWAP_GATED" in by_hook[h1]["tags"]
+    assert "SWAP_GATED" not in by_hook[h2]["tags"]
+    nested=analyze(reg,[],[tx],[{"status":"HOOK_REVERT","pool_cheap":"cheap","pool_expensive":"exp",
+                                 "inner":{"revert":{"hook_address":h1}}}],{})
+    nested_by={r["hook"]:r for r in nested["ranked_hooks"]}
+    assert "SWAP_GATED" in nested_by[h1]["tags"] and "SWAP_GATED" not in nested_by[h2]["tags"]
+
+
+def test_zero_permission_hook_is_not_liquidity_only_and_fee_needs_exact_flag():
+    from tools.chain_census.hook_census import analyze
+    tags,_=classify("0x0000000000000000000000000000000000000000",0,set(),[])
+    assert "NO_PERMISSIONS" in tags and "LIQUIDITY_ONLY" not in tags
+    assert "DYNAMIC_FEE" not in classify("0x0000000000000000000000000000000000000000",DYNAMIC_FEE_FLAG+1,set(),[])[0]
+    assert "DYNAMIC_FEE" not in classify("0x0000000000000000000000000000000000002000",1,set(),[])[0]
+
+
+def test_rollup_and_reachability_use_unique_tx_and_explicit_evidence():
+    from tools.chain_census.hook_census import analyze
+    h="0x0000000000000000000000000000000000002000"
+    reg={"p":{"hooks":h,"fee":0}}
+    t={"tx_hash":"x","pools":["p"],"validation":{"status":"CONFIRMED","confirmed_usd":3}}
+    out=analyze(reg,[],[t,dict(t)],[],{})
+    row=out["ranked_hooks"][0]
+    assert row["evidence_grade"]=="链上已实现" and row["count"]==1
+    assert row["reachability"]=="UNKNOWN" and out["ranked_types"][0]["tx_count"]==1
+    assert "CALLER_DEPENDENT" in out["reachability_criteria"]
+    quote_only="0x0000000000000000000000000000000000000040"
+    q=analyze({},[],[],[{"hook":quote_only,"status":"QUOTED"}],{})["ranked_hooks"][0]
+    assert q["evidence_grade"]=="精确报价" and q["reachability"]=="QUOTED"
+
+
+def test_ranking_hooked_pool_split_order_revert_ratio_and_v4_filter():
+    from tools.chain_census.hook_census import analyze
+    high="0x0000000000000000000000000000000000002000"
+    low="0x0000000000000000000000000000000000001000"
+    reg={"a":{"hooks":high,"fee":0,"venue":"v4"},"b":{"hooks":low,"fee":0,"venue":"v4"},
+         "notv4":{"hooks":high,"fee":0,"venue":"v2"}}
+    tx1={"tx_hash":"high","pools":["a","b"],"validation":{"status":"CONFIRMED","confirmed_usd":100}}
+    tx2={"tx_hash":"low","pools":["b"],"validation":{"status":"CONFIRMED","confirmed_usd":20}}
+    quotes=[{"hook":high,"status":"QUOTED"},{"hook":high,"status":"HOOK_REVERT"},{"hook":high,"status":"HOOK_REVERT"}]
+    out=analyze(reg,[],[tx1,tx2],quotes,{})
+    by={r["hook"]:r for r in out["ranked_hooks"]}
+    assert by[high]["usd"]==50 and by[low]["usd"]==70
+    assert by[high]["hook_revert_ratio"]==pytest.approx(2/3) and by[high]["quoted_ratio"]==pytest.approx(1/3)
+    assert out["ranked_hooks"][0]["hook"]==low
+    assert "notv4" not in out["top20_pools"]
+
+
+def test_receipt_filters_nonhooked_and_native_and_deduplicates_transfer_logs():
+    swaps=[{"currency0":"a","currency1":"b","amount0":-8,"amount1":8}]
+    transfers=[{"address":"a","from":"user","to":"manager","value":"8","logIndex":"1"},
+               {"address":"a","from":"user","to":"manager","value":"8","logIndex":"1"},
+               {"address":"b","from":"manager","to":"user","value":"8","logIndex":"2"},
+               {"address":"other","from":"user","to":"manager","value":"999","logIndex":"3"},
+               {"from":"user","to":"manager","value":"123"}]
+    assert reconcile_receipt(swaps,transfers,"manager")["hook_delta_by_token"] == {"a":0,"b":0}
+    native="0x"+"0"*40
+    n=reconcile_receipt([{"currency0":"a","currency1":native,"amount0":-4,"amount1":4}],
+                        [{"address":"a","from":"user","to":"manager","value":"4","logIndex":"4"}],"manager")
+    assert n["hook_delta_by_token"] == {"a":0}
+
+
+def test_receipt_same_pair_two_legs_is_decomposed_but_unknown_token_is_ambiguous():
+    legs=[{"currency0":"a","currency1":"b","amount0":-5,"amount1":5},
+          {"currency0":"b","currency1":"a","amount0":-5,"amount1":5}]
+    assert calculate_hook_delta(legs,[{"token":"a","amount":0},{"token":"b","amount":0}])["status"]=="DECOMPOSED"
+    assert calculate_hook_delta(legs,[{"token":"outside","amount":1}])["status"]=="AMBIGUOUS"
+
+
+def test_receipt_reconciliation_reports_ambiguous_ratio_for_missing_settlement():
+    from tools.chain_census.hook_census import V4_SWAP_TOPIC, receipt_reconciliation
+    def word(n): return (n % (1<<256)).to_bytes(32,"big").hex()
+    def log(pool, index, a0, a1):
+        return {"topics":[V4_SWAP_TOPIC,pool],"transactionHash":"tx","logIndex":index,
+                "data":"0x"+word(a0)+word(a1)}
+    pools={"p1":{"currency0":"a","currency1":"b"},"p2":{"currency0":"b","currency1":"c"}}
+    shards=[log("p1","1",-5,5),log("p2","2",-5,5)]
+    attr=[{"tx_hash":"tx","pools":["p1","p2"],"validation":{"status":"CONFIRMED","confirmed_usd":1}}]
+    txmeta=[{"hash":"tx","transfers":[{"address":"a","from":"user","to":"manager","value":"5","logIndex":"3"}]}]
+    result=receipt_reconciliation(shards,txmeta,attr,pools,"manager")
+    assert result["transactions"][0]["classification"]=="AMBIGUOUS"
+    assert result["ambiguous_count"]==1 and result["ambiguous_ratio"]==1.0
+
+
+def test_attribution_arg_accepts_multiple_files(tmp_path):
+    import json
+    from tools.chain_census.hook_census import main
+    from tools.chain_census.hook_census import parse_args
+    args=parse_args(["--registry","r","--attribution","a","--attribution","b","--out","o"])
+    assert [str(x) for x in args.attribution] == ["a","b"]
+    hook="0x0000000000000000000000000000000000002000"
+    registry=tmp_path/"registry.json"; registry.write_text(json.dumps({"pools":{"p":{"hooks":hook,"fee":0,"venue":"v4"}}}))
+    attrs=[]
+    tx={"tx_hash":"same","pools":["p"],"validation":{"status":"CONFIRMED","confirmed_usd":8}}
+    for i in range(2):
+        path=tmp_path/f"attr{i}.json"; path.write_text(json.dumps([tx])); attrs.extend(["--attribution",str(path)])
+    output=tmp_path/"out.json"
+    assert main(["--registry",str(registry),*attrs,"--out",str(output)]) == 0
+    assert json.loads(output.read_text())["ranked_hooks"][0]["count"] == 1
 
 
 def test_rpc_write_method_denied_before_call(tmp_path):

@@ -15,7 +15,8 @@ from typing import Any
 
 from Crypto.Hash import keccak
 
-# Uniswap v4-core Hooks.sol permission bits, low 14 address bits in bit order:
+# Uniswap v4-core Hooks.sol permission bits, low 14 address bits in bit order
+# (Uniswap/v4-core release v4.0.0, src/libraries/Hooks.sol):
 # BEFORE_INITIALIZE, AFTER_INITIALIZE, BEFORE_ADD_LIQUIDITY, AFTER_ADD_LIQUIDITY,
 # BEFORE_REMOVE_LIQUIDITY, AFTER_REMOVE_LIQUIDITY, BEFORE_SWAP, AFTER_SWAP,
 # BEFORE_DONATE, AFTER_DONATE, BEFORE_SWAP_RETURNS_DELTA, AFTER_SWAP_RETURNS_DELTA,
@@ -68,9 +69,10 @@ def classify(hook: str, fee: int, hints: set[str], quoted: list[str]) -> tuple[l
     if swap and ("HOOK_REVERT" in quoted or "access_control" in hints): tags.append("SWAP_GATED")
     if "limit_order" in hints: tags.append("LIMIT_ORDER")
     if "twamm" in hints: tags.append("TWAMM")
-    if not swap: tags.append("LIQUIDITY_ONLY")
+    if bits == 0: tags.append("NO_PERMISSIONS")
+    elif not swap: tags.append("LIQUIDITY_ONLY")
     if not tags: tags.append("OTHER")
-    priority = ("DYNAMIC_FEE", "RETURN_DELTA", "SWAP_GATED", "LIMIT_ORDER", "TWAMM", "LIQUIDITY_ONLY", "OTHER")
+    priority = ("DYNAMIC_FEE", "RETURN_DELTA", "SWAP_GATED", "LIMIT_ORDER", "TWAMM", "LIQUIDITY_ONLY", "NO_PERMISSIONS", "OTHER")
     return tags, next(t for t in priority if t in tags)
 
 
@@ -101,6 +103,8 @@ def read_records(path: Path | None) -> list[dict]:
 def load_registry(path: Path) -> dict[str, dict]:
     obj = json.loads(path.read_text())
     rows = obj if isinstance(obj, list) else obj.get("pools", obj.get("registry", []))
+    if isinstance(rows, dict):
+        rows = [dict(v, pool_id=k) for k, v in rows.items() if isinstance(v, dict)]
     return {str(r.get("pool_id") or r.get("id") or r.get("pool")).lower(): r for r in rows
             if str(r.get("venue", "v4")).lower() == "v4" and (r.get("hooks") or r.get("hook"))}
 
@@ -178,22 +182,37 @@ def calculate_hook_delta(swaps: list[dict], transfers: list[dict]) -> dict:
     swap_totals, transfer_totals = defaultdict(int), defaultdict(int)
     for row in swaps:
         if row.get("currency0") and row.get("currency1"):
-            swap_totals[row["currency0"].lower()] += int(row["amount0"])
-            swap_totals[row["currency1"].lower()] += int(row["amount1"])
-    for row in transfers: transfer_totals[row["token"].lower()] += int(row["amount"])
+            if str(row["currency0"]).lower() not in {"native", "0x"+"0"*40}:
+                swap_totals[row["currency0"].lower()] += int(row["amount0"])
+            if str(row["currency1"]).lower() not in {"native", "0x"+"0"*40}:
+                swap_totals[row["currency1"].lower()] += int(row["amount1"])
+    unknown_transfer = False
+    for row in transfers:
+        token = row["token"].lower()
+        if token == "native": continue
+        if token not in swap_totals: unknown_transfer = True
+        transfer_totals[token] += int(row["amount"])
+    missing_multi_leg_settlement=len(swaps)>1 and not set(swap_totals).issubset(transfer_totals)
     tokens = set(swap_totals)|set(transfer_totals)
     delta = {t:transfer_totals[t]-swap_totals[t] for t in tokens}
-    return {"status":"AMBIGUOUS" if len(swaps)>1 and len(tokens)<len(swaps)*2 else "DECOMPOSED",
+    return {"status":"AMBIGUOUS" if unknown_transfer or missing_multi_leg_settlement else "DECOMPOSED",
             "hook_delta_by_token":delta, "assumption":"PoolManager net Transfer deltas reconcile to V4 Swap event amounts; signs use PoolManager perspective."}
 
 
 def reconcile_receipt(swaps: list[dict], transfers: list[dict], manager: str) -> dict:
-    normalized=[]
+    currencies = {str(t).lower() for s in swaps for t in (s.get("currency0"), s.get("currency1"))
+                  if t and str(t).lower() not in {"native", "0x"+"0"*40}}
+    normalized=[]; seen=set()
     for t in transfers:
+        idx=str(t.get("logIndex", "")); key=(str(t.get("transactionHash", "")).lower(),idx)
+        if idx and key in seen: continue
+        if idx: seen.add(key)
+        token=str(t.get("address") or "native").lower()
+        if token in {"native", "0x"+"0"*40} or token not in currencies: continue
         if str(t.get("from","")).lower()==manager.lower(): amount=int(t["value"])
         elif str(t.get("to","")).lower()==manager.lower(): amount=-int(t["value"])
         else: continue
-        normalized.append({"token":str(t.get("address") or "native").lower(),"amount":amount})
+        normalized.append({"token":token,"amount":amount})
     return calculate_hook_delta(swaps,normalized)
 
 
@@ -201,9 +220,13 @@ def receipt_reconciliation(shards: list[dict], txmeta: list[dict], attribution: 
                            prices: dict[str,dict] | None = None) -> dict:
     txs={str(x.get("hash") or x.get("tx_hash") or "").lower():x for x in txmeta}
     swaps=defaultdict(list)
+    seen_logs=set()
     for log in shards:
         topics=log.get("topics") or []; txh=str(log.get("transactionHash") or log.get("tx_hash") or "").lower()
         if not topics or str(topics[0]).lower()!=V4_SWAP_TOPIC or not txh: continue
+        log_index=str(log.get("logIndex", "")); dedup_key=(txh, log_index)
+        if log_index and dedup_key in seen_logs: continue
+        if log_index: seen_logs.add(dedup_key)
         pid=str(topics[1]).lower() if len(topics)>1 else ""
         meta=registry.get(pid,{})
         data=str(log.get("data") or "").removeprefix("0x")
@@ -218,7 +241,14 @@ def receipt_reconciliation(shards: list[dict], txmeta: list[dict], attribution: 
         if val.get("status") not in {"CONFIRMED","CONFIRMED_SINK"} or txh not in txs: continue
         relevant=[s for s in swaps.get(txh,[]) if s["pool_id"] in {str(p).lower() for p in tx.get("pools",[])}]
         if not relevant: continue
-        rec=reconcile_receipt(relevant,txs[txh].get("transfers",[]),manager)
+        receipt=txs[txh].get("transfers",[])
+        unique_receipt=[]; seen_receipts=set()
+        for transfer in receipt:
+            key=(str(transfer.get("transactionHash") or txh).lower(), str(transfer.get("logIndex", "")))
+            if key[1] and key in seen_receipts: continue
+            if key[1]: seen_receipts.add(key)
+            unique_receipt.append(transfer)
+        rec=reconcile_receipt(relevant,unique_receipt,manager)
         usd_by_token={}; inputs=prices or {}
         for token,delta in rec["hook_delta_by_token"].items():
             meta=inputs.get(token.lower()) or {}
@@ -228,7 +258,9 @@ def receipt_reconciliation(shards: list[dict], txmeta: list[dict], attribution: 
                        "hook_delta_usd":sum(usd_by_token.values()) if priced else None,
                        "classification":"AMBIGUOUS" if rec["status"]=="AMBIGUOUS" else ("DECOMPOSED" if priced else "TOKEN_DELTA_USD_UNPRICED")})
     usd_ok=[r["hook_delta_usd"] for r in result if r["hook_delta_usd"] is not None]
+    ambiguous=sum(r["classification"]=="AMBIGUOUS" for r in result)
     return {"status":"RECONCILED" if result else "NO_MATCHED_RECEIPTS","transactions":result,
+            "ambiguous_count":ambiguous,"ambiguous_ratio":ambiguous/len(result) if result else None,
             "hook_delta_usd":sum(usd_ok) if len(usd_ok)==len(result) and result else None,
             "limitation":"Direct hook-to-user transfers and native settlement may be outside ERC20 PM transfer netting; mixed same-token legs are ambiguous."}
 
@@ -244,20 +276,28 @@ def analyze(registry: dict[str,dict], shards: list[dict], attribution: list[dict
             except (ValueError,TypeError): candidate={}
         p = str(candidate.get("pool_id") or candidate.get("pool") or "").lower()
         if p and (candidate.get("hooks") or candidate.get("hook")): pools.setdefault(p,candidate)
-    qby = defaultdict(list)
+    qby = defaultdict(list); revert_hooks=defaultdict(list)
     for q in quotes:
         hook=str(q.get("hook") or q.get("hook_address") or "").lower()
         if not hook and q.get("pool_id"):
             qm=pools.get(str(q["pool_id"]).lower(),{}); hook=str(qm.get("hooks") or qm.get("hook") or "").lower()
-        if hook: qby[hook].append(q.get("status"))
+        revert=q.get("revert") or (q.get("inner") or {}).get("revert") or {}
+        reverted=str(revert.get("hook_address") or "").lower() if isinstance(revert,dict) else ""
+        if q.get("status")=="HOOK_REVERT" and reverted:
+            qby[reverted].append("HOOK_REVERT"); revert_hooks[reverted].append(q)
+        elif hook: qby[hook].append(q.get("status"))
         else:
             # onchain_quoter rows identify pool_cheap/pool_expensive; attach reachability to each involved hook.
             for field in ("pool_cheap","pool_expensive"):
                 qm=pools.get(str(q.get(field) or "").lower(),{})
                 h=str(qm.get("hooks") or qm.get("hook") or "").lower()
-                if h and int(h,16): qby[h].append(q.get("status"))
+                if h and int(h,16) and not reverted: qby[h].append(q.get("status"))
     pool_rows=[]
+    seen_tx=set()
     for tx in attribution:
+        tx_hash=str(tx.get("tx_hash") or tx.get("hash") or "").lower()
+        if tx_hash and tx_hash in seen_tx: continue
+        if tx_hash: seen_tx.add(tx_hash)
         val=tx.get("validation") or {}
         if val.get("status") not in {"CONFIRMED","CONFIRMED_SINK"}: continue
         amount=val.get("confirmed_usd")
@@ -276,14 +316,29 @@ def analyze(registry: dict[str,dict], shards: list[dict], attribution: list[dict
                               "quote_statuses":qby[hook]})
     byhook=defaultdict(list)
     for r in pool_rows: byhook[r["hook"]].append(r)
-    ranking=[]
+    hook_tx_rows={}
     for hook, rows in byhook.items():
+        grouped=defaultdict(list)
+        for row in rows: grouped[row["tx_hash"]].append(row)
+        hook_tx_rows[hook]=[{**items[0],"usd":sum(x["usd"] for x in items)} for items in grouped.values()]
+    ranking=[]
+    for hook in sorted(set(byhook)|set(qby)):
+        rows=hook_tx_rows.get(hook,[])
         stats=trim5(rows); hours=window_hours or 0
         status=qby[hook]
-        ranking.append({"hook":hook,"codehash":code.get(hook,{}).get("codehash"),"primary":rows[0]["primary"],"tags":rows[0]["tags"],
+        meta_bits=int(hook,16)&0x3fff
+        permissions=[name for i,name in enumerate(HOOK_BITS) if meta_bits & (1 << (13-i))]
+        fallback_tags,fallback_primary=classify(hook,0,set(code.get(hook,{}).get("hints",[])),status)
+        caller_dependent=sum(s in {"ERROR","REVERT_EMPTY","STALE","REVERT_UNKNOWN"} or
+                             (isinstance(s,str) and s.startswith("REVERT_")) for s in status)
+        ranking.append({"hook":hook,"permissions":permissions,"codehash":code.get(hook,{}).get("codehash"),"primary":rows[0]["primary"] if rows else fallback_primary,"tags":rows[0]["tags"] if rows else fallback_tags,
                         **stats,"usd_per_hour":stats["usd"]/hours if hours else None,"usd_per_hour_ex_top5":stats["usd_ex_top5"]/hours if hours else None,
                         "quoted_ratio":sum(s=="QUOTED" for s in status)/len(status) if status else None,
-                        "hook_revert_ratio":sum(s=="HOOK_REVERT" for s in status)/len(status) if status else None})
+                        "hook_revert_ratio":sum(s=="HOOK_REVERT" for s in status)/len(status) if status else None,
+                        "caller_dependent_ratio":caller_dependent/len(status) if status else None,
+                        "reachability":("QUOTED" if any(s=="QUOTED" for s in status) else "HOOK_REVERT" if any(s=="HOOK_REVERT" for s in status) else "CALLER_DEPENDENT" if status else "UNKNOWN"),
+                        "reachability_counts":{"QUOTED":sum(s=="QUOTED" for s in status),"HOOK_REVERT":sum(s=="HOOK_REVERT" for s in status),"CALLER_DEPENDENT":caller_dependent},
+                        "evidence_grade":"链上已实现" if stats["count"] else ("精确报价" if any(s=="QUOTED" for s in status) else "推算")})
     ranking.sort(key=lambda r:r["usd"], reverse=True)
     families=defaultdict(list); types=defaultdict(list)
     for row in ranking:
@@ -292,20 +347,30 @@ def analyze(registry: dict[str,dict], shards: list[dict], attribution: list[dict
     def rollup(groups):
         out=[]
         for key, items in groups.items():
-            out.append({"key":key,**trim5([{"usd":r["usd"],"entity":r["hook"]} for r in items]),
+            tx_hashes={row["tx_hash"] for row in pool_rows if row["hook"] in {x["hook"] for x in items}}
+            summary=trim5([{"usd":r["usd"],"entity":r["hook"]} for r in items])
+            out.append({"key":key,**summary,"count":len(tx_hashes),"tx_count":len(tx_hashes),"hook_count":len(items),
                         "usd_per_hour":sum(r["usd_per_hour"] for r in items if r["usd_per_hour"] is not None) or None,
-                        "usd_per_hour_ex_top5":sum(r["usd_per_hour_ex_top5"] for r in items if r["usd_per_hour_ex_top5"] is not None) or None,
-                        "hooks":len(items)})
+                        "usd_per_hour_ex_top5":sum(r["usd_per_hour_ex_top5"] for r in items if r["usd_per_hour_ex_top5"] is not None) or None})
         return sorted(out,key=lambda r:r["usd"],reverse=True)
-    return {"schema":"hook_census_v1","ranked_hooks":ranking,"ranked_code_families":rollup(families),"ranked_types":rollup(types),
-            "top20_pools":sorted(pool_rows,key=lambda r:r["usd"],reverse=True)[:20],"pool_count":len(pools),
-            "realized_evidence":"CONFIRMED + CONFIRMED_SINK only; confirmed_usd allocated equally across hooked pools in each transaction; lower-bound attribution basis, not pool-local PnL"}
+    pool_groups=defaultdict(list)
+    for row in pool_rows: pool_groups[row["pool_id"]].append(row)
+    permissions_by_hook={}
+    for meta in pools.values():
+        hook=str(meta.get("hooks") or meta.get("hook") or "").lower()
+        if hook and int(hook,16):
+            bits=int(hook,16)&0x3fff
+            permissions_by_hook[hook]=[name for i,name in enumerate(HOOK_BITS) if bits & (1 << (13-i))]
+    return {"schema":"hook_census_v1","ranked_hooks":ranking,"hook_permissions":permissions_by_hook,"ranked_code_families":rollup(families),"ranked_types":rollup(types),
+            "top20_pools":[{"pool_id":p,"hook":rows[0]["hook"],"usd":sum(x["usd"] for x in rows),"tx_count":len({x["tx_hash"] for x in rows}),"evidence_grade":"链上已实现"} for p,rows in sorted(pool_groups.items(),key=lambda kv:sum(x["usd"] for x in kv[1]),reverse=True)[:20]],"pool_count":len(pools),
+            "reachability_criteria":{"QUOTED":"精确报价成功","HOOK_REVERT":"报价失败且 revert.hook_address 指向此 hook","CALLER_DEPENDENT":"仅有 ERROR/REVERT/STALE 等非 hook 拒绝状态，或无可用报价证据"},
+            "realized_evidence":"CONFIRMED + CONFIRMED_SINK only; confirmed_usd allocated equally across hooked pools in each transaction; lower-bound attribution basis, not pool-local PnL; rollup tx_count counts unique transaction hashes"}
 
 
 def parse_args(argv=None):
     p=argparse.ArgumentParser(description="Offline V4 hook census")
     p.add_argument("--registry",type=Path,required=True); p.add_argument("--shards",type=Path)
-    p.add_argument("--attribution",type=Path,required=True); p.add_argument("--onchain-quotes",type=Path)
+    p.add_argument("--attribution",type=Path,action="append",required=True); p.add_argument("--onchain-quotes",type=Path)
     p.add_argument("--txmeta",type=Path); p.add_argument("--code-cache",type=Path)
     p.add_argument("--rpc"); p.add_argument("--max-rps",type=float,default=5)
     p.add_argument("--pool-manager"); p.add_argument("--token-prices",type=Path,help="JSON map token -> {decimals, price_usd}")
@@ -316,7 +381,9 @@ def parse_args(argv=None):
 
 def main(argv=None):
     a=parse_args(argv); reg=load_registry(a.registry); shards=read_records(a.shards)
-    attrs=read_records(a.attribution); quotes=read_records(a.onchain_quotes)
+    attrs=[]
+    for attribution_path in a.attribution: attrs.extend(read_records(attribution_path))
+    quotes=read_records(a.onchain_quotes)
     code={}
     hooks={str(x.get("hooks") or x.get("hook")).lower() for x in reg.values()}
     if a.rpc and a.code_cache: code=bytecode_probe(a.rpc,hooks,a.code_cache,a.max_rps)
