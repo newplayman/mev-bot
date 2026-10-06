@@ -706,3 +706,66 @@ fn test_concurrent_completion_order_race_repro() {
     assert_eq!(id_match_count, num_iterations, "All {}/{} iterations passed with ID matching", id_match_count, num_iterations);
     assert_eq!(fifo_inversion_count, num_iterations, "All {}/{} iterations inverted without ID matching", fifo_inversion_count, num_iterations);
 }
+
+#[test]
+fn live_worker_job_id_reaches_tape_and_pipeline_apply() {
+    use rh_replay::pipeline::{AppliedJob, WorkerJob};
+    use std::io::{Read, Write};
+
+    let dir = tempdir().unwrap();
+    let tape_path = dir.path().join("worker_ids.jsonl.gz");
+    let recorder = SharedTapeRecorder::from_path(&tape_path).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = Vec::new();
+        let mut chunk = [0u8; 1024];
+        loop {
+            let n = stream.read(&mut chunk).unwrap();
+            if n == 0 { break; }
+            request.extend_from_slice(&chunk[..n]);
+            let Some(pos) = request.windows(4).position(|w| w == b"\r\n\r\n") else { continue };
+            let headers = String::from_utf8_lossy(&request[..pos]);
+            let content_len = headers.lines().find_map(|line| line.to_ascii_lowercase()
+                .strip_prefix("content-length:").and_then(|v| v.trim().parse::<usize>().ok()))
+                .unwrap_or(0);
+            if request.len() >= pos + 4 + content_len { break; }
+        }
+        let body = String::from_utf8_lossy(&request);
+        let request_json: serde_json::Value = serde_json::from_str(body.split("\r\n\r\n").nth(1).unwrap()).unwrap();
+        let response = serde_json::to_vec(&json!({"jsonrpc":"2.0", "id":request_json["id"], "result":"0x3b9aca00"})).unwrap();
+        write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", response.len()).unwrap();
+        stream.write_all(&response).unwrap();
+    });
+
+    let pool = RpcWorkerPool::spawn_live(1, LiveRpcConfig {
+        url,
+        timeout: Duration::from_secs(2),
+        allow_remote_rpc: false,
+    }, Some(recorder.clone())).unwrap();
+    let fixture_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rh_replay/tests/fixtures");
+    let watchlist = load_watchlist(&fixture_dir.join("test_watchlist.json")).unwrap();
+    let cfg = Config { clock: ClockMode::Live, ..Default::default() };
+    let mut pipeline = Pipeline::new(&cfg, &watchlist, None, TaxCache::default(), PairPersistenceTable::default(), None);
+    pipeline.set_worker_channels(pool.job_sender(), pool.result_receiver());
+    let job_id = 0x5a17_u64;
+    pool.job_sender().send(WorkerJob::MarketRefs { id: Some(job_id) }).unwrap();
+    server.join().unwrap();
+
+    let deadline = Instant::now() + Duration::from_secs(3);
+    loop {
+        pipeline.pump_bootstrap_results();
+        if !pipeline.applied_since_last_log.is_empty() { break; }
+        assert!(Instant::now() < deadline, "worker result was not pumped");
+        std::thread::yield_now();
+    }
+    assert!(matches!(pipeline.take_applied_jobs().as_slice(), [AppliedJob::MarketRefs { id: Some(id), .. }] if *id == job_id));
+
+    pool.shutdown();
+    let count = recorder.finish().unwrap();
+    assert_eq!(count, 1);
+    let recorded = TapeRpc::from_file(&tape_path).unwrap();
+    assert_eq!(recorded.records.len(), 1);
+    assert_eq!(recorded.records[0].id, Some(job_id));
+}
