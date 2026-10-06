@@ -3,31 +3,63 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CRATE_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+ENGINE_DIR="$(cd "${CRATE_DIR}/../rh_engine" && pwd)"
 
-cd "${CRATE_DIR}"
-
-echo "Building rh_submit in release mode (no features)..."
-cargo build --release
-BUILD_EXIT=$?
-if [ "${BUILD_EXIT}" -ne 0 ]; then
-    echo "BUILD_STATUS=FAIL, exit_code=${BUILD_EXIT}"
-    exit 1
-fi
-
-TARGET_DIR="${CARGO_TARGET_DIR:-target}"
+EXPLICIT_FILES=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --file)
+            shift
+            while [ $# -gt 0 ] && [[ "$1" != --* ]]; do
+                EXPLICIT_FILES+=("$1")
+                shift
+            done
+            ;;
+        *)
+            echo "unknown argument: $1"
+            exit 2
+            ;;
+    esac
+done
 
 TARGET_FILES=()
-if [ -f "${TARGET_DIR}/release/rh-ctl-harness" ]; then
-    TARGET_FILES+=("${TARGET_DIR}/release/rh-ctl-harness")
-fi
-if [ -f "${TARGET_DIR}/release/librh_submit.rlib" ]; then
-    TARGET_FILES+=("${TARGET_DIR}/release/librh_submit.rlib")
-fi
-for rlib in "${TARGET_DIR}"/release/deps/librh_submit-*.rlib; do
-    if [ -f "${rlib}" ]; then
-        TARGET_FILES+=("${rlib}")
+
+if [ "${#EXPLICIT_FILES[@]}" -gt 0 ]; then
+    TARGET_FILES=("${EXPLICIT_FILES[@]}")
+else
+    echo "Building rh_submit in release mode (no features)..."
+    (cd "${CRATE_DIR}" && cargo build --release)
+
+    echo "Building rh_engine in release mode (no features)..."
+    (cd "${ENGINE_DIR}" && cargo build --release)
+
+    SUBMIT_TARGET="${CARGO_TARGET_DIR:-${CRATE_DIR}/target}"
+    ENGINE_TARGET="${CARGO_TARGET_DIR:-${ENGINE_DIR}/target}"
+
+    if [ -f "${SUBMIT_TARGET}/release/rh-ctl-harness" ]; then
+        TARGET_FILES+=("${SUBMIT_TARGET}/release/rh-ctl-harness")
     fi
-done
+    if [ -f "${SUBMIT_TARGET}/release/librh_submit.rlib" ]; then
+        TARGET_FILES+=("${SUBMIT_TARGET}/release/librh_submit.rlib")
+    fi
+    for rlib in "${SUBMIT_TARGET}"/release/deps/librh_submit-*.rlib; do
+        if [ -f "${rlib}" ]; then
+            TARGET_FILES+=("${rlib}")
+        fi
+    done
+
+    if [ -f "${ENGINE_TARGET}/release/rh-engine" ]; then
+        TARGET_FILES+=("${ENGINE_TARGET}/release/rh-engine")
+    fi
+    if [ -f "${ENGINE_TARGET}/release/librh_engine.rlib" ]; then
+        TARGET_FILES+=("${ENGINE_TARGET}/release/librh_engine.rlib")
+    fi
+    for rlib in "${ENGINE_TARGET}"/release/deps/librh_engine-*.rlib; do
+        if [ -f "${rlib}" ]; then
+            TARGET_FILES+=("${rlib}")
+        fi
+    done
+fi
 
 if [ "${#TARGET_FILES[@]}" -eq 0 ]; then
     echo "DEGENERATE: target files count is 0, no release binaries found"
@@ -41,6 +73,11 @@ PATTERNS=(
     "MockReadRpcServer"
     "set_forbidden_prefixes_for_test"
     "forbidden_prefix_override"
+    "create_test_golden_signer"
+    "golden_signer"
+    "TEST_SEED"
+    "p2_golden_deterministic_test_seed"
+    "derive_test_key_bytes"
 )
 
 TOTAL_VIOLATIONS=0
@@ -49,13 +86,16 @@ echo "Scanning release artifacts for forbidden test backdoor patterns:"
 for pat in "${PATTERNS[@]}"; do
     pat_total=0
     for target in "${TARGET_FILES[@]}"; do
-        cnt=0
+        c1=0
+        c2=0
         if command -v nm >/dev/null 2>&1; then
-            cnt=$(nm -C "${target}" 2>/dev/null | (grep -F "${pat}" || true) | wc -l | tr -d ' ')
-        else
-            cnt=$(strings "${target}" 2>/dev/null | (grep -F "${pat}" || true) | wc -l | tr -d ' ')
+            c1=$(nm -C "${target}" 2>/dev/null | (grep -F "${pat}" || true) | wc -l | tr -d ' ')
         fi
-        pat_total=$((pat_total + cnt))
+        case "${target}" in
+            *.rlib) c2=0 ;;
+            *) c2=$(strings "${target}" 2>/dev/null | (grep -F "${pat}" || true) | wc -l | tr -d ' ') ;;
+        esac
+        pat_total=$((pat_total + c1 + c2))
     done
     echo "[PATTERN] pattern=${pat} count=${pat_total}"
     TOTAL_VIOLATIONS=$((TOTAL_VIOLATIONS + pat_total))

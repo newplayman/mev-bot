@@ -56,6 +56,7 @@ use rh_replay::rpc::RpcClient;
 use rh_replay::types::{format_address, PairPersistenceTable, PoolId, TaxCache};
 
 use serde_json::json;
+#[cfg(any(test, feature = "test-mock"))]
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
@@ -67,6 +68,7 @@ use std::sync::mpsc::{channel, Receiver, Sender as StdSender};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
+#[cfg(any(test, feature = "test-mock"))]
 const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
 const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
 
@@ -276,12 +278,14 @@ impl EngineMode {
     }
 }
 
+#[cfg(any(test, feature = "test-mock"))]
 fn derive_test_key_bytes() -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(TEST_SEED);
     hasher.finalize().into()
 }
 
+#[cfg(any(test, feature = "test-mock"))]
 fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<ExecutorSigner, String> {
     let key_bytes = derive_test_key_bytes();
     let key_hex = hex::encode(key_bytes);
@@ -299,6 +303,79 @@ fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<Execu
 
     let redacted_key =
         load_key_file(&key_file).map_err(|e| format!("load test key file: {}", e))?;
+
+    let allowed_tokens = vec![
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(), // WETH
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168".to_string(), // USDC
+        "0x38b2d137f8646b2b48981442c5b967d8f4bc9243".to_string(), // USDT
+    ];
+
+    let mut max_amount_in = HashMap::new();
+    max_amount_in.insert(
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168".to_string(),
+        500_000_000u128,
+    );
+    max_amount_in.insert(
+        "0x38b2d137f8646b2b48981442c5b967d8f4bc9243".to_string(),
+        500_000_000u128,
+    );
+    max_amount_in.insert(
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(),
+        200_000_000_000_000_000u128,
+    );
+
+    let mut allowed_pools = vec![
+        "0xc31e54c7a869b9fcbecc14363cf510d1c41fa443".to_string(),
+        "0x17c14d2c404d167802b16c450d3c99f88f2c4f4d".to_string(),
+        "0x1111111111111111111111111111111111111111".to_string(),
+        "0x2222222222222222222222222222222222222222".to_string(),
+        "0x3333333333333333333333333333333333333333".to_string(),
+        "0x4444444444444444444444444444444444444444".to_string(),
+        "0x5555555555555555555555555555555555555555".to_string(),
+    ];
+
+    if let Some(wp) = whitelist_pools {
+        for p in wp {
+            let p_norm = p.to_lowercase();
+            if !allowed_pools.iter().any(|x| x.eq_ignore_ascii_case(&p_norm)) {
+                allowed_pools.push(p_norm);
+            }
+        }
+    }
+
+    ExecutorSigner::new(
+        redacted_key,
+        EXECUTOR_ADDRESS,
+        &allowed_tokens,
+        &allowed_pools,
+        &max_amount_in,
+        3_000_000,
+        1_000_000_000,
+        120,
+        600,
+    )
+    .map_err(|e| format!("create ExecutorSigner: {:?}", e))
+}
+
+#[cfg(not(any(test, feature = "test-mock")))]
+fn create_offline_stub_signer(whitelist_pools: Option<&[String]>) -> Result<ExecutorSigner, String> {
+    // In release builds without test-mock, signing is compile-time absent:
+    // Live mode is absent and MockLive requires test-mock.
+    // Refuse and Shadow modes never sign transactions.
+    // An offline stub signer with an ephemeral dummy key is used purely to satisfy Submitter initialization.
+    let tmp = tempfile::tempdir().map_err(|e| format!("create stub key tempdir: {}", e))?;
+    let dir = tmp.path();
+    let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+    let key_file = dir.join("offline_stub_key.txt");
+    {
+        let mut f = File::create(&key_file).map_err(|e| format!("create stub key file: {}", e))?;
+        f.write_all(b"0x0000000000000000000000000000000000000000000000000000000000000001\n")
+            .map_err(|e| format!("write stub key file: {}", e))?;
+    }
+    let _ = std::fs::set_permissions(&key_file, std::fs::Permissions::from_mode(0o600));
+
+    let redacted_key =
+        load_key_file(&key_file).map_err(|e| format!("load stub key file: {}", e))?;
 
     let allowed_tokens = vec![
         "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(), // WETH
@@ -498,7 +575,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     // 10. Signer setup
     let wl_pools_ref = whitelist.as_ref().map(|w| w.allowed_pools());
+    #[cfg(any(test, feature = "test-mock"))]
     let signer = Arc::new(create_test_golden_signer(wl_pools_ref).map_err(|e| anyhow::anyhow!(e))?);
+    #[cfg(not(any(test, feature = "test-mock")))]
+    let signer = Arc::new(create_offline_stub_signer(wl_pools_ref).map_err(|e| anyhow::anyhow!(e))?);
 
     // 11. ControlPlaneServer setup
     let server_cfg = ServerConfig {
