@@ -43,6 +43,7 @@ from tools.live.governor import (
 )
 from tools.live.limits import DEFAULT_LIMITS_PATH, LimitsError, load_live_limits
 from tools.live.receipt_ledger import (
+    STATE_SETTLED,
     ReceiptError,
     ReceiptLedger,
     SettleResult,
@@ -57,6 +58,7 @@ log = logging.getLogger("tools.live.hotpath_bridge")
 STABLE_USD = 1.0
 HEARTBEAT_TIMEOUT_S = 3.0
 RECEIPT_POLL_TIMEOUT_S = 30.0
+DEFAULT_DRAIN_TIMEOUT_S = 120.0
 MAX_LEASE_ORDERS = 3
 MAX_LEASE_SPEND_WEI = 6_000_000_000_000_000  # 6e15 wei
 DEFAULT_LEASE_TTL_S = 60.0
@@ -320,6 +322,7 @@ class BridgeConfig:
     max_spend_wei: Optional[int] = DEFAULT_MAX_SPEND_WEI
     max_gas_wei_per_order: Optional[int] = None
     accept_mock_live: bool = False
+    drain_timeout_s: float = DEFAULT_DRAIN_TIMEOUT_S
 
 
 class HotpathBridge:
@@ -372,6 +375,15 @@ class HotpathBridge:
         self.halt_reason: Optional[str] = None
         self.disconnected: bool = False
         self.stop_requested: bool = False
+
+        self.draining: bool = False
+        self.drain_start_time: Optional[float] = None
+        self.startup_reconciled: bool = False
+        self._drain_alerted_unbroadcast: Set[str] = set()
+        self.initial_unsettled_oids: Set[str] = {
+            oid for oid, e in self.ledger._entries.items()
+            if e.state != STATE_SETTLED
+        }
 
         self._lease_counter = 0
         self._sock: Optional[socket.socket] = None
@@ -510,7 +522,7 @@ class HotpathBridge:
     # -- Lifecycle Step 6: Startup Reconciliation --
 
     def startup_reconcile(self) -> None:
-        """Release any leftover lease:* reservations in Governor."""
+        """Release leftover lease:* reservations in Governor and independently settle in-flight orders."""
         stale_leases = [
             oid
             for oid in list(self.gov.state.pending_orders.keys())
@@ -520,8 +532,48 @@ class HotpathBridge:
             released = self.gov.release_reservation(oid)
             self.log_event("STARTUP_RELEASE_STALE_LEASE", order_id=oid, released=released)
 
+        # Independent startup reconcile: settle orders in ledger with tx_hash that are not settled
+        unsettled_with_tx = [
+            e for e in list(self.ledger._entries.values())
+            if e.state != STATE_SETTLED and e.tx_hash
+        ]
+        self.log_event("STARTUP_INDEPENDENT_RECONCILE_START", count=len(unsettled_with_tx))
+        for entry in unsettled_with_tx:
+            order_id = entry.order_id
+            tx_hash = entry.tx_hash
+            if tx_hash and self.rpc is not None:
+                try:
+                    raw_receipt = self.rpc.get_receipt(tx_hash)
+                    if raw_receipt is not None:
+                        sr = settle_order_receipt(self.ledger, raw_receipt, eth_usd=self.cfg.eth_usd)
+                        self.log_journal(order_id, "settled", result=sr.result, gas_wei=sr.gas_wei, gross_usd=sr.gross_usd, pnl_usd=sr.pnl_usd)
+                        self.log_event("STARTUP_ORDER_SETTLED_FROM_RECEIPT", order_id=order_id, tx_hash=tx_hash, result=sr.result)
+                except Exception as exc:
+                    self.log_event("STARTUP_ORDER_RECEIPT_ERROR", order_id=order_id, error=str(exc))
+                    self.halt(f"STARTUP_ORDER_RECEIPT_ERROR: {exc}")
+                    return
+
+        self.startup_reconciled = True
+        self.log_event("STARTUP_INDEPENDENT_RECONCILE_COMPLETE")
+
     def reconcile_open_orders(self, open_orders: List[Dict[str, Any]]) -> None:
-        """Settle open orders reported by Rust hello before granting any lease."""
+        """Settle open orders reported by Rust hello before granting any lease and detect mismatches."""
+        rust_oids = {oo.get("order_id") for oo in open_orders if oo.get("order_id")}
+
+        # Check mismatches:
+        # 1. Orders present in ledger at startup but missing from Rust hello
+        for oid in sorted(self.initial_unsettled_oids):
+            if oid not in rust_oids:
+                self.log_event("RECONCILE_MISMATCH", side="ledger_extra", order_id=oid)
+
+        # 2. Orders reported by Rust hello but missing from ledger
+        for oo in open_orders:
+            order_id = oo.get("order_id")
+            if not order_id:
+                continue
+            if order_id not in self.ledger._entries:
+                self.log_event("RECONCILE_MISMATCH", side="rust_extra", order_id=order_id)
+
         if not open_orders:
             return
         self.log_event("RECONCILE_OPEN_ORDERS_START", count=len(open_orders))
@@ -529,6 +581,10 @@ class HotpathBridge:
             order_id = oo.get("order_id")
             tx_hash = oo.get("tx_hash")
             if not order_id:
+                continue
+
+            entry = self.ledger.get(order_id)
+            if entry is not None and entry.get("state") == STATE_SETTLED:
                 continue
 
             # Ensure order is in ledger if historical/unregistered
@@ -597,7 +653,12 @@ class HotpathBridge:
         """Issue a new lease if eligible and none active."""
         if self.active_lease is not None:
             return None
-        if self.halted:
+        if self.halted or self.draining:
+            return None
+        if not self.startup_reconciled:
+            return None
+        if any(e.state != STATE_SETTLED for e in self.ledger._entries.values()):
+            self.log_event("LEASE_NOT_GRANTED", reason="UNSETTLED_ORDERS_IN_LEDGER")
             return None
         if self.rust_silent:
             self.log_event("LEASE_NOT_GRANTED", reason="RUST_SILENT")
@@ -978,6 +1039,116 @@ class HotpathBridge:
         reason = msg.get("reason", "unknown")
         self.halt(f"RUST_HALTED: {reason}")
 
+    def enter_drain(self, reason: str) -> None:
+        """Enter drain state: cancel leases, poll receipts for in-flight orders until settled or timeout."""
+        if self.draining:
+            return
+        self.draining = True
+        self.drain_start_time = self.clock()
+        self.log_event("BRIDGE_DRAIN_START", reason=reason)
+        self.revoke_lease(f"DRAIN: {reason}")
+        self.drain_step()
+
+    def drain_step(self) -> None:
+        """Poll and settle in-flight orders with tx_hash; handle timeouts and unbroadcast intents."""
+        if not self.draining:
+            return
+
+        # 1. Unbroadcast intents (no tx_hash): keep Governor reservation, emit ALERT, do NOT release or clear
+        for e in list(self.ledger._entries.values()):
+            if e.state != STATE_SETTLED and not e.tx_hash:
+                if e.order_id not in self._drain_alerted_unbroadcast:
+                    self._drain_alerted_unbroadcast.add(e.order_id)
+                    self.log_event(
+                        "ALERT",
+                        alert="DRAIN_UNBROADCAST_INTENT_UNKNOWN",
+                        order_id=e.order_id,
+                    )
+                    if hasattr(self.ledger, "_commit"):
+                        try:
+                            self.ledger._commit("alert", order_id=e.order_id, kind="DRAIN_UNBROADCAST_INTENT_UNKNOWN")
+                        except Exception:
+                            pass
+
+        # 2. In-flight orders with tx_hash
+        unsettled_with_tx = [
+            e for e in list(self.ledger._entries.values())
+            if e.state != STATE_SETTLED and e.tx_hash
+        ]
+
+        if not unsettled_with_tx:
+            self.draining = False
+            self.log_event("BRIDGE_DRAIN_COMPLETE")
+            return
+
+        now = self.clock()
+        elapsed = now - (self.drain_start_time if self.drain_start_time is not None else now)
+        timeout = elapsed >= self.cfg.drain_timeout_s
+
+        if not timeout:
+            if self.rpc is not None:
+                for e in unsettled_with_tx:
+                    try:
+                        raw_receipt = self.rpc.get_receipt(e.tx_hash)
+                        if raw_receipt is not None:
+                            sr = settle_order_receipt(self.ledger, raw_receipt, eth_usd=self.cfg.eth_usd)
+                            self.log_journal(
+                                e.order_id,
+                                "settled",
+                                result=sr.result,
+                                gas_wei=sr.gas_wei,
+                                gross_usd=sr.gross_usd,
+                                pnl_usd=sr.pnl_usd,
+                            )
+                            self.log_event(
+                                "DRAIN_ORDER_SETTLED_FROM_RECEIPT",
+                                order_id=e.order_id,
+                                tx_hash=e.tx_hash,
+                                result=sr.result,
+                            )
+                    except Exception as exc:
+                        self.log_event(
+                            "DRAIN_RECEIPT_ERROR",
+                            order_id=e.order_id,
+                            tx_hash=e.tx_hash,
+                            error=str(exc),
+                        )
+
+            # Re-check remaining after fetching receipts
+            remaining = [
+                e for e in list(self.ledger._entries.values())
+                if e.state != STATE_SETTLED and e.tx_hash
+            ]
+            if not remaining:
+                self.draining = False
+                self.log_event("BRIDGE_DRAIN_COMPLETE")
+                return
+        else:
+            # Timed out: settle remaining via expired_unknown (worst-case full amount) and log ALERT
+            for e in unsettled_with_tx:
+                sr = self.ledger.settle_expired_unknown(e.order_id)
+                self.log_journal(
+                    e.order_id,
+                    "settled",
+                    result="expired_unknown",
+                    gas_wei=0,
+                    gross_usd=0.0,
+                    pnl_usd=0.0,
+                )
+                self.log_event(
+                    "ALERT",
+                    alert="DRAIN_TIMEOUT_EXPIRED_UNKNOWN",
+                    order_id=e.order_id,
+                    tx_hash=e.tx_hash,
+                )
+                if hasattr(self.ledger, "_commit"):
+                    try:
+                        self.ledger._commit("alert", order_id=e.order_id, kind="DRAIN_TIMEOUT_EXPIRED_UNKNOWN")
+                    except Exception:
+                        pass
+            self.draining = False
+            self.log_event("BRIDGE_DRAIN_TIMEOUT_COMPLETE")
+
     def halt(self, reason: str) -> None:
         if self.halted:
             return
@@ -985,6 +1156,7 @@ class HotpathBridge:
         self.halt_reason = reason
         self.revoke_lease(f"HALTED: {reason}")
         self.log_event("BRIDGE_HALTED", reason=reason)
+        self.enter_drain(reason)
 
     # -- Heartbeat & Fail-closed Timers --
 
@@ -1097,6 +1269,9 @@ class HotpathBridge:
                                 self.log_event("JSON_DECODE_ERROR", line=line, error=str(exc))
                                 self.halt(f"JSON_DECODE_ERROR: {exc}")
                                 continue
+                            if self.draining:
+                                self.log_event("DRAIN_RUST_MSG_IGNORED", msg_type=msg.get("type"), msg=msg)
+                                continue
                             try:
                                 self.handle_msg(msg)
                             except Exception as exc:
@@ -1117,6 +1292,8 @@ class HotpathBridge:
                 self.halt("SOCKET_RECV_ERROR")
 
         self.check_heartbeat_and_timers()
+        if self.draining:
+            self.drain_step()
 
     def get_unexpected_ledger_alerts(self) -> List[Dict[str, Any]]:
         """Filter ledger alerts: ignore expected lease:* pending reservation alerts.
@@ -1144,7 +1321,7 @@ class HotpathBridge:
             else:
                 self.connect()
 
-        while not self.stop_requested and not self.halted and not self.disconnected:
+        while not self.stop_requested and (not (self.halted or self.disconnected) or self.draining):
             self.poll_once()
             time.sleep(self.cfg.poll_interval_s)
 
@@ -1181,6 +1358,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Maximum gas wei per order for lease")
     p.add_argument("--accept-mock-live", action="store_true", default=False,
                    help="Accept mock-live mode from Rust harness (TEST ENV ONLY; loopback RPC only, non-production paths)")
+    p.add_argument("--drain-timeout-s", type=float, default=DEFAULT_DRAIN_TIMEOUT_S,
+                   help="Drain timeout in seconds after halt or disconnect (default: 120)")
     add_governor_cli_arguments(p)
     return p
 
@@ -1200,6 +1379,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             limits_file=args.limits_file,
             read_rpc_url=args.read_rpc_url,
             accept_mock_live=True,
+            drain_timeout_s=args.drain_timeout_s,
         )
         validate_mock_live_safety(early_cfg, gov=None)
 
@@ -1237,6 +1417,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         max_spend_wei=args.max_spend_wei,
         max_gas_wei_per_order=args.max_gas_wei_per_order,
         accept_mock_live=args.accept_mock_live,
+        drain_timeout_s=args.drain_timeout_s,
     )
 
     bridge = HotpathBridge(cfg, governor, rpc_client)
