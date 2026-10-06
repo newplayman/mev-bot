@@ -480,6 +480,37 @@ impl<'w> Pipeline<'w> {
         }
     }
 
+    /// Test/diagnostic digest of every decision-affecting piece of scheduler state that
+    /// record-all must leave untouched (rate bucket, signal counters, dedup memo, queues).
+    #[doc(hidden)]
+    pub fn decision_state_digest(&self) -> String {
+        let mut counts: Vec<_> = self.pool_signal_counts.iter().collect();
+        counts.sort();
+        let mut last: Vec<_> = self
+            .pool_last_signal_time
+            .iter()
+            .map(|(k, v)| (k.clone(), v.to_bits()))
+            .collect();
+        last.sort();
+        let mut memo: Vec<_> = self.local2_last_quoted.iter().collect();
+        memo.sort();
+        let mut fails: Vec<_> = self.fail_until.iter().map(|(k, v)| (k.clone(), v.to_bits())).collect();
+        fails.sort();
+        format!(
+            "bucket={}/{} counts={:?} last={:?} memo={:?} queue={} seq={} in_flight={} fail_until={:?} results={}",
+            self.audit_bucket_sec,
+            self.audit_bucket_count,
+            counts,
+            last,
+            memo,
+            self.queue.len(),
+            self.queue_seq,
+            self.in_flight.len(),
+            fails,
+            self.results.len()
+        )
+    }
+
     /// Enable census record-all (shadow census only).
     pub fn set_record_all(&mut self, max_extra_estimates_per_sec: u64) {
         self.record_all = Some(RecordAllConfig { max_extra_estimates_per_sec });

@@ -135,6 +135,7 @@ struct RunOut {
     signals: Vec<(u64, Value)>,
     stats: Value,
     signals_detected: u64,
+    digest: String,
 }
 
 fn run(record_all: Option<u64>) -> RunOut {
@@ -159,6 +160,7 @@ fn run(record_all: Option<u64>) -> RunOut {
         signals,
         stats: serde_json::to_value(&pl.scheduler_stats).unwrap(),
         signals_detected: pl.stats.signals_detected,
+        digest: pl.decision_state_digest(),
     }
 }
 
@@ -212,6 +214,7 @@ fn record_all_does_not_change_gate_outcomes_orders_or_state() {
     // no decision-affecting state / counters moved (bootstrap queue stats, rate/dedup buckets, ...)
     assert_eq!(off.stats, on.stats, "scheduler_stats changed with record-all");
     assert_eq!(off.signals_detected, on.signals_detected);
+    assert_eq!(off.digest, on.digest, "decision-affecting scheduler state changed with record-all");
 }
 
 #[test]
