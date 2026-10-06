@@ -21,7 +21,7 @@
 mod common;
 
 use common::get_golden_path;
-use rh_ctl::clock::SystemClock;
+use rh_ctl::clock::{Clock, SystemClock};
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
 use rh_ctl::gate::{CheckOrder, Gate, GateConfig};
@@ -294,7 +294,7 @@ fn test_stop_path_1_live_stop_idle() {
             "ts_ms": now_ms(),
             "lease_id": "idle-lease",
             "max_orders": 3,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": local_nonce
@@ -372,7 +372,7 @@ fn test_stop_path_2_live_stop_between_reserve_and_commit() {
             "ts_ms": now_ms(),
             "lease_id": "test-lease-r2",
             "max_orders": 3,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": local_nonce
@@ -458,7 +458,7 @@ fn test_stop_path_3_live_stop_between_commit_and_send() {
             "ts_ms": now_ms(),
             "lease_id": "test-lease-r3",
             "max_orders": 3,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": local_nonce
@@ -545,7 +545,7 @@ fn test_stop_path_4_live_stop_after_send_before_outcome() {
             "ts_ms": now_ms(),
             "lease_id": "test-lease-r4",
             "max_orders": 3,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": local_nonce
@@ -593,7 +593,7 @@ fn test_stop_path_4_live_stop_after_send_before_outcome() {
             "order_id": outcome["order_id"],
             "governor_ok": true,
             "lease_remaining_orders": 4,
-            "lease_remaining_wei": 999_000_000_000_000_000u128
+            "lease_remaining_wei": 9_900_000_000_000_000u128
         }),
     );
 
@@ -640,7 +640,7 @@ fn test_stop_path_5_heartbeat_timeout() {
             "ts_ms": now_ms(),
             "lease_id": "test-lease-r5",
             "max_orders": 3,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": local_nonce
@@ -708,7 +708,7 @@ fn test_stop_path_6_governor_ok_false() {
             "ts_ms": now_ms(),
             "lease_id": "test-lease-r6",
             "max_orders": 3,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": local_nonce
@@ -777,7 +777,7 @@ fn test_stop_path_7_revoke_lease() {
             "ts_ms": now_ms(),
             "lease_id": "test-lease-r7",
             "max_orders": 3,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": local_nonce
@@ -848,7 +848,7 @@ fn test_stop_path_8_sender_halted() {
             "ts_ms": now_ms(),
             "lease_id": "test-lease-r8",
             "max_orders": 3,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": local_nonce
@@ -891,9 +891,9 @@ fn test_stop_path_9_journal_full() {
     let journal_path = tmp.path().join("journal.bin");
     let events_path = tmp.path().join("events.jsonl");
 
-    // Capacity of exactly 1 intent slot
+    // Capacity of exactly 1 intent slot + 1 outcome slot (m10: outcome padded to 512B)
     let options = JournalOptions {
-        capacity: (INTENT_V2_SLOT_SIZE + 200) as u64,
+        capacity: (INTENT_V2_SLOT_SIZE * 2) as u64,
         use_odsync: false,
         enable_bg_extender: false,
         low_water_mark_slots: 0,
@@ -915,7 +915,7 @@ fn test_stop_path_9_journal_full() {
     };
 
     let gate = Gate::new(
-        clock,
+        clock.clone(),
         gate_cfg,
         state_flock,
         kill_checker,
@@ -949,7 +949,7 @@ fn test_stop_path_9_journal_full() {
         order_id: "ord-1".to_string(),
         quote_block: 100,
         head_block: 100,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 0,
         worst_case_wei: 10_000,
     };
@@ -972,7 +972,7 @@ fn test_stop_path_9_journal_full() {
         order_id: "ord-2".to_string(),
         quote_block: 100,
         head_block: 100,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 1,
         worst_case_wei: 10_000,
     };
@@ -1017,7 +1017,7 @@ fn test_stop_path_10_funds_ring_full() {
     };
 
     let gate = Gate::new(
-        clock,
+        clock.clone(),
         gate_cfg,
         state_flock,
         kill_checker,
@@ -1054,7 +1054,7 @@ fn test_stop_path_10_funds_ring_full() {
         order_id: "ord-1".to_string(),
         quote_block: 1,
         head_block: 100,
-        now_unix: 0.0,
+        now_unix: (clock.wall_now_ms() as f64) / 1000.0,
         nonce: 0,
         worst_case_wei: 10_000,
     };
@@ -1122,7 +1122,7 @@ fn test_stop_path_11_sigterm() {
             "ts_ms": now_ms(),
             "lease_id": "test-lease-r11",
             "max_orders": 3,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": local_nonce
@@ -1188,7 +1188,7 @@ fn test_stop_path_12_sigkill() {
             "ts_ms": now_ms(),
             "lease_id": "test-lease-r12",
             "max_orders": 3,
-            "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128,
             "ttl_s": 60,
             "nonce_expected": local_nonce
@@ -1302,7 +1302,7 @@ fn start_session(
         &mut stream,
         &json!({
             "type": "grant_lease", "seq": 1, "ts_ms": now_ms(), "lease_id": lease_id,
-            "max_orders": 3, "max_spend_wei": 1_000_000_000_000_000_000u128,
+            "max_orders": 3, "max_spend_wei": 10_000_000_000_000_000u128,
             "max_gas_wei_per_order": 100_000_000_000_000u128, "ttl_s": 60,
             "nonce_expected": local_nonce
         }),
@@ -1373,7 +1373,7 @@ fn complete_first_order(sess: &mut Session) {
         &json!({
             "type": "outcome_ack", "seq": 3, "ts_ms": now_ms(), "order_id": outcome["order_id"],
             "governor_ok": true, "lease_remaining_orders": 2,
-            "lease_remaining_wei": 999_000_000_000_000_000u128
+            "lease_remaining_wei": 9_900_000_000_000_000u128
         }),
     );
 }
@@ -1517,7 +1517,7 @@ fn test_stop_path_9b_journal_full_through_harness() {
     let env = TestEnv::new();
     let orders = prepare_two_orders(&env);
     let orders_s = orders.to_str().unwrap().to_string();
-    let cap = (INTENT_V2_SLOT_SIZE + 200).to_string();
+    let cap = (INTENT_V2_SLOT_SIZE * 2).to_string();
     let mut sess = start_session(
         &env,
         "lease-9b",
