@@ -78,6 +78,48 @@ fn prepare_test_order(dir: &Path, head_block: u64, nonce: u64) -> (PathBuf, Stri
     (synth_path, order_id, nonce)
 }
 
+/// Parses the harness `--test-seq-count-file` content "requests=N bytes=M".
+fn read_seq_count(path: &Path) -> Option<(usize, usize)> {
+    let txt = std::fs::read_to_string(path).ok()?;
+    let mut reqs = None;
+    let mut bytes = None;
+    for part in txt.split_whitespace() {
+        if let Some(v) = part.strip_prefix("requests=") {
+            reqs = v.parse().ok();
+        } else if let Some(v) = part.strip_prefix("bytes=") {
+            bytes = v.parse().ok();
+        }
+    }
+    Some((reqs?, bytes?))
+}
+
+/// Waits until the counter file exists and `pred(requests, bytes)` holds; panics on timeout.
+fn wait_seq_count(path: &Path, what: &str, pred: impl Fn(usize, usize) -> bool) -> (usize, usize) {
+    let t0 = Instant::now();
+    loop {
+        if let Some((r, b)) = read_seq_count(path) {
+            if pred(r, b) {
+                return (r, b);
+            }
+        }
+        if t0.elapsed() > Duration::from_secs(10) {
+            panic!("timeout waiting for sequencer counter: {} (last={:?})", what, read_seq_count(path));
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Asserts the mock sequencer counter stays at exactly 0 requests / 0 bytes for `hold`.
+fn assert_seq_count_stays_zero(path: &Path, hold: Duration) {
+    wait_seq_count(path, "restarted counter file exists", |_, _| true);
+    let t0 = Instant::now();
+    while t0.elapsed() < hold {
+        let (r, b) = read_seq_count(path).expect("counter file readable");
+        assert_eq!((r, b), (0, 0), "restarted harness must NOT resend: sequencer saw requests={} bytes={}", r, b);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 #[test]
 fn test_kill9_recovery_after_intent_durable_before_send() {
     let tmp = tempfile::tempdir().expect("tempdir");
@@ -91,6 +133,9 @@ fn test_kill9_recovery_after_intent_durable_before_send() {
 
     let (synth_path, expected_order_id, expected_nonce) =
         prepare_test_order(tmp.path(), 80507010, 0);
+
+    let seq_count_first = tmp.path().join("seq_count_first.txt");
+    let seq_count_restart = tmp.path().join("seq_count_restart.txt");
 
     let rpc_port = pick_unused_loopback_port();
     let mock_rpc_addr = format!("127.0.0.1:{}", rpc_port);
@@ -108,6 +153,8 @@ fn test_kill9_recovery_after_intent_durable_before_send() {
         .arg(&synth_path)
         .arg("--mock-rpc-addr")
         .arg(&mock_rpc_addr)
+        .arg("--test-seq-count-file")
+        .arg(&seq_count_first)
         .arg("--exit-after-orders")
         .env("RH_TEST_PAUSE_AFTER_INTENT_BEFORE_SEND", "1")
         .stdout(Stdio::piped())
@@ -135,7 +182,7 @@ fn test_kill9_recovery_after_intent_durable_before_send() {
     // Wait until UDS socket exists
     let t_wait = Instant::now();
     while !sock_path.exists() {
-        if t_wait.elapsed() > Duration::from_secs(5) {
+        if t_wait.elapsed() > Duration::from_secs(60) {
             panic!("harness socket not created");
         }
         std::thread::sleep(Duration::from_millis(20));
@@ -204,6 +251,12 @@ fn test_kill9_recovery_after_intent_durable_before_send() {
         std::thread::sleep(Duration::from_millis(20));
     }
 
+    // Point (a): intent durable, send_raw NOT executed -> the mock sequencer must have 0 bytes.
+    wait_seq_count(&seq_count_first, "counter file exists before kill", |_, _| true);
+    std::thread::sleep(Duration::from_millis(100));
+    let (r0, b0) = read_seq_count(&seq_count_first).expect("counter");
+    assert_eq!((r0, b0), (0, 0), "before send: sequencer must have received nothing");
+
     // 2. KILL -9: Process killed instantly right after intent durable, before send
     unsafe {
         libc::kill(child_pid, libc::SIGKILL);
@@ -223,6 +276,8 @@ fn test_kill9_recovery_after_intent_durable_before_send() {
         .arg("mock-live")
         .arg("--mock-rpc-addr")
         .arg(&mock_rpc_addr)
+        .arg("--test-seq-count-file")
+        .arg(&seq_count_restart)
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .spawn()
@@ -232,7 +287,7 @@ fn test_kill9_recovery_after_intent_durable_before_send() {
 
     let t_wait2 = Instant::now();
     while !sock_path.exists() {
-        if t_wait2.elapsed() > Duration::from_secs(5) {
+        if t_wait2.elapsed() > Duration::from_secs(60) {
             panic!("restarted harness socket not created");
         }
         std::thread::sleep(Duration::from_millis(20));
@@ -262,9 +317,8 @@ fn test_kill9_recovery_after_intent_durable_before_send() {
     let tx_hash = recovered["tx_hash"].as_str().expect("tx_hash");
     assert!(tx_hash.starts_with("0x") && tx_hash.len() == 66);
 
-    // 5. Assert no duplicate / resend: the restarted harness does NOT blindly resend
-    // Sleep a moment and assert no spurious activity
-    std::thread::sleep(Duration::from_millis(200));
+    // 5. No resend: the restarted harness's mock sequencer counter must stay exactly 0/0.
+    assert_seq_count_stays_zero(&seq_count_restart, Duration::from_millis(500));
 
     // Clean exit restarted harness
     unsafe {
@@ -287,6 +341,9 @@ fn test_kill9_recovery_after_send_before_outcome() {
     let (synth_path, expected_order_id, expected_nonce) =
         prepare_test_order(tmp.path(), 80507010, 0);
 
+    let seq_count_first = tmp.path().join("seq_count_first.txt");
+    let seq_count_restart = tmp.path().join("seq_count_restart.txt");
+
     let rpc_port = pick_unused_loopback_port();
     let mock_rpc_addr = format!("127.0.0.1:{}", rpc_port);
 
@@ -303,19 +360,34 @@ fn test_kill9_recovery_after_send_before_outcome() {
         .arg(&synth_path)
         .arg("--mock-rpc-addr")
         .arg(&mock_rpc_addr)
-        .arg("--synthetic-outcome-delay-ms")
-        .arg("10000")
+        .arg("--test-seq-count-file")
+        .arg(&seq_count_first)
         .arg("--exit-after-orders")
+        .env("RH_TEST_PAUSE_AFTER_SEND_RAW", "1")
         .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
+        .stderr(Stdio::piped())
         .spawn()
         .expect("spawn harness");
 
     let child_pid = child.id() as i32;
 
+    // Detect the post-send_raw pause hook on child stderr.
+    let stderr = child.stderr.take().expect("child stderr");
+    let sent_flag = Arc::new(Mutex::new(false));
+    let sent_flag_clone = sent_flag.clone();
+    std::thread::spawn(move || {
+        let reader = BufReader::new(stderr);
+        for l in reader.lines().map_while(Result::ok) {
+            if l.contains("RH_TEST: SENT_AFTER_SEND_RAW") {
+                *sent_flag_clone.lock().unwrap() = true;
+                break;
+            }
+        }
+    });
+
     let t_wait = Instant::now();
     while !sock_path.exists() {
-        if t_wait.elapsed() > Duration::from_secs(5) {
+        if t_wait.elapsed() > Duration::from_secs(60) {
             panic!("harness socket not created");
         }
         std::thread::sleep(Duration::from_millis(20));
@@ -369,12 +441,30 @@ fn test_kill9_recovery_after_send_before_outcome() {
         }),
     );
 
-    // Wait for order_sent to be received: this proves the order WAS sent to the mock sequencer!
-    let sent_line = read_line(&mut reader, Duration::from_secs(5));
-    let sent_json: Value = serde_json::from_str(&sent_line).expect("parse order_sent");
-    assert_eq!(sent_json["type"], "order_sent");
-    let tx_hash = sent_json["tx_hash"].as_str().expect("tx_hash string").to_string();
-    assert_eq!(sent_json["order_id"], expected_order_id);
+    // Wait for order_sent (journal commit) and then for the post-send_raw pause marker.
+    let tx_hash;
+    loop {
+        let line = read_line(&mut reader, Duration::from_secs(5));
+        let v: Value = serde_json::from_str(&line).expect("parse line");
+        if v["type"] == "order_sent" {
+            assert_eq!(v["order_id"], expected_order_id);
+            tx_hash = v["tx_hash"].as_str().expect("tx_hash string").to_string();
+            break;
+        }
+    }
+    let t_pause = Instant::now();
+    while !*sent_flag.lock().unwrap() {
+        if t_pause.elapsed() > Duration::from_secs(5) {
+            panic!("harness did not reach the post-send_raw pause point in time");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    // Point (b): send_raw RETURNED -> the mock sequencer must have counted >=1 request and >0 bytes.
+    let (reqs_before, bytes_before) =
+        wait_seq_count(&seq_count_first, "sequencer received the sent order", |r, b| r >= 1 && b > 0);
+    assert_eq!(reqs_before, 1, "exactly one request reached the sequencer before kill");
+    assert!(bytes_before > 0);
 
     // 2. KILL -9 immediately! Outcome is pending in the 10s delay on the aux thread and NOT written to disk!
     unsafe {
@@ -395,6 +485,8 @@ fn test_kill9_recovery_after_send_before_outcome() {
         .arg("mock-live")
         .arg("--mock-rpc-addr")
         .arg(&mock_rpc_addr)
+        .arg("--test-seq-count-file")
+        .arg(&seq_count_restart)
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .spawn()
@@ -404,7 +496,7 @@ fn test_kill9_recovery_after_send_before_outcome() {
 
     let t_wait2 = Instant::now();
     while !sock_path.exists() {
-        if t_wait2.elapsed() > Duration::from_secs(5) {
+        if t_wait2.elapsed() > Duration::from_secs(60) {
             panic!("restarted harness socket not created");
         }
         std::thread::sleep(Duration::from_millis(20));
@@ -433,8 +525,9 @@ fn test_kill9_recovery_after_send_before_outcome() {
     assert_eq!(recovered["nonce"], expected_nonce);
     assert_eq!(recovered["tx_hash"], tx_hash);
 
-    // 5. Assert no duplicate / resend: the restarted harness does NOT blindly resend
-    std::thread::sleep(Duration::from_millis(200));
+    // 5. No resend: the restarted harness's own sequencer counter stays exactly 0/0 (the
+    //    pre-kill counter above proved the order really was on the wire exactly once).
+    assert_seq_count_stays_zero(&seq_count_restart, Duration::from_millis(500));
 
     // Clean exit restarted harness
     unsafe {

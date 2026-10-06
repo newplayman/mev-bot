@@ -84,7 +84,10 @@ struct HarnessCli {
     mock_seq_wrong_hash: bool,
     #[cfg(feature = "test-mock")]
     test_drop_aux_worker: bool,
+    #[cfg(feature = "test-mock")]
     test_toctou_swap_target: Option<PathBuf>,
+    #[cfg(feature = "test-mock")]
+    test_seq_count_file: Option<PathBuf>,
 }
 
 fn print_usage_and_exit(code: i32) -> ! {
@@ -127,7 +130,10 @@ fn parse_cli() -> Result<HarnessCli, String> {
     let mut mock_seq_wrong_hash = false;
     #[cfg(feature = "test-mock")]
     let mut test_drop_aux_worker = false;
+    #[cfg(feature = "test-mock")]
     let mut test_toctou_swap_target = None;
+    #[cfg(feature = "test-mock")]
+    let mut test_seq_count_file: Option<PathBuf> = None;
 
     let mut i = 1;
     while i < args.len() {
@@ -293,6 +299,14 @@ fn parse_cli() -> Result<HarnessCli, String> {
                 }
                 test_toctou_swap_target = Some(PathBuf::from(&args[i]));
             }
+            #[cfg(feature = "test-mock")]
+            "--test-seq-count-file" => {
+                i += 1;
+                if i >= args.len() {
+                    return Err("--test-seq-count-file requires an argument".to_string());
+                }
+                test_seq_count_file = Some(PathBuf::from(&args[i]));
+            }
             unknown => {
                 return Err(format!("unrecognized option '{}'", unknown));
             }
@@ -321,7 +335,10 @@ fn parse_cli() -> Result<HarnessCli, String> {
         mock_seq_wrong_hash,
         #[cfg(feature = "test-mock")]
         test_drop_aux_worker,
+        #[cfg(feature = "test-mock")]
         test_toctou_swap_target,
+        #[cfg(feature = "test-mock")]
+        test_seq_count_file,
     })
 }
 
@@ -642,7 +659,31 @@ fn main() {
                 "127.0.0.1".to_string(),
                 "localhost".to_string(),
             ]);
+            let mock_seq = Arc::new(mock_seq);
             let seq_addr = mock_seq.addr();
+
+            // M3 (test-mock only): publish the mock sequencer's received-request/byte counters to a
+            // file (atomic rename) so a parent test process can assert "no (re)send" across kill -9.
+            if let Some(ref count_path) = cli.test_seq_count_file {
+                let count_path = count_path.clone();
+                let seq_for_count = Arc::clone(&mock_seq);
+                std::thread::spawn(move || {
+                    let tmp_path = count_path.with_extension("tmp");
+                    loop {
+                        let reqs = seq_for_count.received_requests();
+                        let bytes: usize = reqs.iter().map(|r| r.len()).sum();
+                        let line = format!(
+                            "requests={} bytes={}\n",
+                            seq_for_count.request_count(),
+                            bytes
+                        );
+                        if std::fs::write(&tmp_path, line).is_ok() {
+                            let _ = std::fs::rename(&tmp_path, &count_path);
+                        }
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                });
+            }
 
             if cli.mock_seq_wrong_hash {
                 mock_seq.register_wildcard_tx_hash(

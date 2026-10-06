@@ -458,6 +458,18 @@ impl Submitter {
             }
         };
 
+        // M3 (test-mock only): pause AFTER send_raw returned (bytes are on the wire / counted by the
+        // mock sequencer) and BEFORE any outcome handling, so a kill -9 lands strictly after send.
+        #[cfg(feature = "test-mock")]
+        if std::env::var("RH_TEST_PAUSE_AFTER_SEND_RAW").is_ok() {
+            use std::io::Write;
+            eprintln!("RH_TEST: SENT_AFTER_SEND_RAW");
+            let _ = std::io::stderr().flush();
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        }
+
         self.check_propagate_sender_halt();
 
         let total_ns = t_total_start.elapsed().as_nanos() as u64;
