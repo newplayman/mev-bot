@@ -40,7 +40,7 @@ pub fn validate_multipliers(gas_limit_multiplier: f64, max_fee_multiplier: f64) 
     if !gas_limit_multiplier.is_finite() {
         return Err("--gas-limit-multiplier must be a finite number");
     }
-    if !(gas_limit_multiplier >= 1.0) || !(max_fee_multiplier >= 1.0) {
+    if gas_limit_multiplier < 1.0 || max_fee_multiplier < 1.0 {  // both finite here, so NaN cannot slip through
         return Err("--gas-limit-multiplier / --max-fee-multiplier must be >= 1.0");
     }
     Ok(())
