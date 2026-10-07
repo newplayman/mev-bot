@@ -914,6 +914,105 @@ fn test_live_running_tax_cache_expiry_triggers_latched_halt() {
 }
 
 #[test]
+fn test_live_timing_missing_parameters_refuses_startup() {
+    let _lock = lock_env();
+    let tmp = tempdir().unwrap();
+    let rpc_stop = Arc::new(AtomicBool::new(false));
+    let rpc_url = spawn_fake_rpc_with_nonce(rpc_stop.clone(), Some("0x1"));
+    let key_file = create_valid_key_file(tmp.path());
+    let limits_file = create_valid_limits_file(tmp.path());
+
+    // 1. Missing max_head_age_ms
+    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(limits_file.clone()));
+    args.max_head_age_ms = None;
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+    std::env::remove_var("RH_LIVE_ARMED");
+    assert!(format!("{err:#}").contains("max-head-age-ms"), "Must refuse missing max-head-age-ms: {err:#}");
+
+    // 2. Missing head_stale_halt_ms
+    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(limits_file.clone()));
+    args.head_stale_halt_ms = None;
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+    std::env::remove_var("RH_LIVE_ARMED");
+    assert!(format!("{err:#}").contains("head-stale-halt-ms"), "Must refuse missing head-stale-halt-ms: {err:#}");
+
+    // 3. Missing nonce_ahead_grace_ns
+    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(limits_file.clone()));
+    args.nonce_ahead_grace_ns = None;
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+    std::env::remove_var("RH_LIVE_ARMED");
+    assert!(format!("{err:#}").contains("nonce-ahead-grace-ns"), "Must refuse missing nonce-ahead-grace-ns: {err:#}");
+
+    // 4. Missing poller_stale_bound_ns
+    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(limits_file.clone()));
+    args.poller_stale_bound_ns = None;
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+    std::env::remove_var("RH_LIVE_ARMED");
+    assert!(format!("{err:#}").contains("poller-stale-bound-ns"), "Must refuse missing poller-stale-bound-ns: {err:#}");
+
+    // 5. Missing poller_continuous_stale_halt_ns
+    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file), Some(limits_file));
+    args.poller_continuous_stale_halt_ns = None;
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+    std::env::remove_var("RH_LIVE_ARMED");
+    assert!(format!("{err:#}").contains("poller-continuous-stale-halt-ns"), "Must refuse missing poller-continuous-stale-halt-ns: {err:#}");
+
+    rpc_stop.store(true, Ordering::Relaxed);
+}
+
+#[test]
+fn test_live_timing_combination_checks_refuse_startup() {
+    let _lock = lock_env();
+    let tmp = tempdir().unwrap();
+    let rpc_stop = Arc::new(AtomicBool::new(false));
+    let rpc_url = spawn_fake_rpc_with_nonce(rpc_stop.clone(), Some("0x1"));
+    let key_file = create_valid_key_file(tmp.path());
+    let limits_file = create_valid_limits_file(tmp.path());
+
+    // 1. head_stale_halt_ms <= max_head_age_ms (e.g. 300 <= 300)
+    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(limits_file.clone()));
+    args.max_head_age_ms = Some(300);
+    args.head_stale_halt_ms = Some(300);
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+    std::env::remove_var("RH_LIVE_ARMED");
+    assert!(
+        format!("{err:#}").contains("head_stale_halt_ms must exceed max_head_age_ms"),
+        "Must refuse when head_stale_halt_ms <= max_head_age_ms: {err:#}"
+    );
+
+    // 2. max_head_age_ms > 1000 (e.g. 1001)
+    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(limits_file.clone()));
+    args.max_head_age_ms = Some(1001);
+    args.head_stale_halt_ms = Some(600_000);
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+    std::env::remove_var("RH_LIVE_ARMED");
+    assert!(
+        format!("{err:#}").contains("max_head_age_ms must be <= 1000"),
+        "Must refuse when max_head_age_ms > 1000: {err:#}"
+    );
+
+    // 3. live poller snapshot bound > 2s (e.g. 2_000_000_001 ns)
+    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file), Some(limits_file));
+    args.poller_stale_bound_ns = Some(2_000_000_001);
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+    std::env::remove_var("RH_LIVE_ARMED");
+    assert!(
+        format!("{err:#}").contains("live poller snapshot bound must be <= 2000000000 ns"),
+        "Must refuse when live snapshot bound > 2s: {err:#}"
+    );
+
+    rpc_stop.store(true, Ordering::Relaxed);
+}
+
+#[test]
 fn test_live_startup_refused_when_address_mismatches() {
     let _lock = lock_env();
     let tmp = tempdir().unwrap();
