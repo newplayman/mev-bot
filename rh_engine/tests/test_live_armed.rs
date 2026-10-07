@@ -211,6 +211,16 @@ fn make_base_run_args(
         rpc_url,
         "--eth-usd-start",
         "3000.0",
+        "--max-head-age-ms",
+        "300",
+        "--head-stale-halt-ms",
+        "600000",
+        "--nonce-ahead-grace-ns",
+        "500000000",
+        "--poller-stale-bound-ns",
+        "2000000000",
+        "--poller-continuous-stale-halt-ns",
+        "10000000000",
     ]).args;
 
     args.key_file = key_file;
