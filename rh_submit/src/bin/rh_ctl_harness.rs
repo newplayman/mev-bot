@@ -1185,15 +1185,16 @@ fn main() {
         let reason = if sig == libc::SIGTERM { "SIGTERM" } else { "SIGINT" };
         halt_then_stop(
             || {
-                gate_sig.halt(reason);
-                arm_exit_backstop(gate_sig.clone(), flushed_sig.clone());
-            },
-            || {
-                // Test hook widens the interval after HALT and before stopping the loop.
+                // Test hook widens the interval before halt, so stop-before-halt mutants
+                // let the main loop observe shutdown and take the fallback path first.
                 #[cfg(feature = "test-mock")]
                 if let Ok(ms) = std::env::var("RH_TEST_SIGNAL_GAP_MS") {
                     std::thread::sleep(Duration::from_millis(ms.parse::<u64>().unwrap_or(0)));
                 }
+                gate_sig.halt(reason);
+                arm_exit_backstop(gate_sig.clone(), flushed_sig.clone());
+            },
+            || {
                 r_clone.store(false, Ordering::SeqCst);
             },
         );

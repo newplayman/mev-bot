@@ -848,4 +848,89 @@ mod publish_head_tests {
         ingest.join().unwrap();
         server.join().unwrap();
     }
+
+    #[test]
+    fn run_node_ingest_marks_websocket_down_on_peer_close() {
+        use tungstenite::Message;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let stop_flag = Arc::new(AtomicBool::new(false));
+        let server_stop = stop_flag.clone();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut ws = tungstenite::accept(stream).unwrap();
+            let _ = ws.read().unwrap();
+            ws.send(Message::Text(r#"{"jsonrpc":"2.0","id":1,"result":"0x1234"}"#.into())).unwrap();
+            let _ = ws.read().unwrap();
+            ws.send(Message::Text(r#"{"jsonrpc":"2.0","id":2,"result":"0xsub"}"#.into())).unwrap();
+            std::thread::sleep(Duration::from_millis(50));
+            ws.close(None).unwrap();
+            server_stop.store(true, Ordering::Relaxed);
+        });
+
+        crate::node::reset_latest_node_head(0);
+        let config = NodeIngestConfig {
+            node_ws: format!("ws://{address}"),
+            addresses: Vec::new(),
+            node_core: None,
+            tx: crossbeam_channel::bounded(16).0,
+            stop_flag: stop_flag.clone(),
+            counters: crate::stats::LiveCounters::default(),
+            health: None,
+            full_logs: false,
+        };
+        let ingest = std::thread::spawn(move || run_node_ingest(config));
+        ingest.join().unwrap();
+        server.join().unwrap();
+        assert!(!crate::node::latest_node_head_status().ws_up, "peer close must mark head status down");
+    }
+
+    #[test]
+    fn unanswered_head_poll_retries_after_300ms_and_head_ages_stale() {
+        use tungstenite::Message;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let (retry_tx, retry_rx) = std::sync::mpsc::channel();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut ws = tungstenite::accept(stream).unwrap();
+            let _ = ws.read().unwrap();
+            ws.send(Message::Text(r#"{"jsonrpc":"2.0","id":1,"result":"0x1234"}"#.into())).unwrap();
+            let _ = ws.read().unwrap();
+            ws.send(Message::Text(r#"{"jsonrpc":"2.0","id":2,"result":"0xsub"}"#.into())).unwrap();
+            let first_poll = ws.read().unwrap().into_text().unwrap();
+            assert!(first_poll.contains("eth_blockNumber"));
+            ws.get_mut().set_read_timeout(Some(Duration::from_millis(800))).unwrap();
+            let retried = ws.read().is_ok();
+            retry_tx.send(retried).unwrap();
+            let _ = ws.close(None);
+        });
+
+        crate::node::reset_latest_node_head(0);
+        let stop_flag = Arc::new(AtomicBool::new(false));
+        let config = NodeIngestConfig {
+            node_ws: format!("ws://{address}"),
+            addresses: Vec::new(),
+            node_core: None,
+            tx: crossbeam_channel::bounded(16).0,
+            stop_flag: stop_flag.clone(),
+            counters: crate::stats::LiveCounters::default(),
+            health: None,
+            full_logs: false,
+        };
+        let ingest = std::thread::spawn(move || run_node_ingest(config));
+        let retried = retry_rx.recv_timeout(Duration::from_millis(750)).unwrap_or(false);
+        if !retried {
+            stop_flag.store(true, Ordering::Relaxed);
+        }
+        let status = crate::node::latest_node_head_status();
+        assert!(retried, "300 ms poll timeout did not schedule a retry");
+        assert!(status.ws_up);
+        assert!(status.age_ms.unwrap() > 300, "failed polls must age into HeadStale: {status:?}");
+        stop_flag.store(true, Ordering::Relaxed);
+        ingest.join().unwrap();
+        server.join().unwrap();
+    }
 }

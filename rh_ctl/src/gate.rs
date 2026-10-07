@@ -967,6 +967,11 @@ impl Gate {
             Done(u64),
         }
         let worst_case = permit.order.worst_case_wei;
+        // Fast rejection only; the authoritative check remains under the writer lock below.
+        // The second check is required because revocation may race after this snapshot.
+        if !self.lease.read().active {
+            return Err(CtlError::CommitRefused(RefusalReason::NoValidLease));
+        }
         #[cfg(any(test, feature = "test-helpers"))]
         if let Some(barriers) = self.commit_recheck_barrier.lock().unwrap().clone() {
             barriers.0.wait();
