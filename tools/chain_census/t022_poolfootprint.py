@@ -191,6 +191,7 @@ def analyze_pool_footprint(
     
     # Cycle classification counters
     cycle_categories: Dict[str, Dict[str, Any]] = {
+        "UNKNOWN_METADATA": {"count": 0, "raw_cash_by_token": defaultdict(int), "tx_hashes": []},
         "2leg_samepair_crossfactory": {"count": 0, "raw_cash_by_token": defaultdict(int), "tx_hashes": []},
         "2leg_samepair_samefactory": {"count": 0, "raw_cash_by_token": defaultdict(int), "tx_hashes": []},
         "2leg_differingtokens": {"count": 0, "raw_cash_by_token": defaultdict(int), "tx_hashes": []},
@@ -252,8 +253,8 @@ def analyze_pool_footprint(
                     "token0": "UNKNOWN",
                     "token1": "UNKNOWN",
                     "normalized_token_pair": ("UNKNOWN", "UNKNOWN"),
-                    "current_fee": "UNKNOWN",
-                    "current_fee_bps": "UNKNOWN",
+                    "metadata_fee": "UNKNOWN",
+                    "metadata_fee_bps": "UNKNOWN",
                     "liquidity": "UNKNOWN",
                     "historic_policy": "UNKNOWN",
                 }
@@ -277,8 +278,8 @@ def analyze_pool_footprint(
                     "token0": t0.lower() if t0 else "UNKNOWN",
                     "token1": t1.lower() if t1 else "UNKNOWN",
                     "normalized_token_pair": norm_p,
-                    "current_fee": fee_val if fee_val is not None else "UNKNOWN",
-                    "current_fee_bps": fee_bps_val if fee_bps_val is not None else "UNKNOWN",
+                    "metadata_fee": fee_val if fee_val is not None else "UNKNOWN",
+                    "metadata_fee_bps": fee_bps_val if fee_bps_val is not None else "UNKNOWN",
                     "liquidity": "UNKNOWN",       # Absent depth from source
                     "historic_policy": "UNKNOWN", # Absent historical fee policy
                 }
@@ -302,7 +303,9 @@ def analyze_pool_footprint(
         tok_agg["pool_paths"][p_path_str] += raw_cash
         
         # Categorize cycle
-        if leg_count == 2:
+        if any(pair == ("UNKNOWN", "UNKNOWN") for pair in leg_norm_pairs) or any(f == "UNKNOWN" for f in leg_factories):
+            cat = "UNKNOWN_METADATA"
+        elif leg_count == 2:
             pair0 = leg_norm_pairs[0]
             pair1 = leg_norm_pairs[1]
             fac0 = leg_factories[0]

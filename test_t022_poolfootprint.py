@@ -70,6 +70,7 @@ def test_missingmeta():
     # Pool B should be gracefully tagged with UNKNOWN
     entry_b = pools_map[POOL_B]
     assert entry_b["metadata_status"] == "UNKNOWN"
+    assert result["cycle_categories"]["UNKNOWN_METADATA"]["count"] == 1
     assert entry_b["venue"] == "UNKNOWN"
     assert entry_b["factory"] == "UNKNOWN"
     assert entry_b["token0"] == "UNKNOWN"
