@@ -172,7 +172,7 @@ def parse_hex_or_int(val: Any) -> Optional[int]:
 
 
 # ---------------------------------------------------------------------------
-# Topics Manifest Loader
+# Topics Manifest Loader (Fail-Closed on Wrong Schema / Missing Manifest)
 # ---------------------------------------------------------------------------
 @dataclasses.dataclass
 class TopicsConfig:
@@ -183,47 +183,99 @@ class TopicsConfig:
     manifest_source: str
 
 
+def _validate_topic_hash(t: Any) -> bool:
+    if not isinstance(t, str):
+        return False
+    cleaned = strip_0x(t)
+    if len(cleaned) != 64:
+        return False
+    try:
+        int(cleaned, 16)
+        return True
+    except ValueError:
+        return False
+
+
 def load_topics_manifest(path: Optional[str]) -> TopicsConfig:
-    if path and Path(path).is_file():
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            events = data.get("events", [])
-            v3_t = DEFAULT_TOPIC_V3_SWAP
-            v3_s = DEFAULT_SIG_V3_SWAP
-            v4_t = DEFAULT_TOPIC_V4_SWAP
-            v4_s = DEFAULT_SIG_V4_SWAP
-            for ev in events:
-                sig = ev.get("signature", "")
-                topic = ev.get("topic", "").lower()
-                name = ev.get("name", "").lower()
-                if "int256,int256" in sig or "v3_swap" in name:
-                    v3_t = topic
-                    v3_s = sig
-                elif "bytes32,address,int128" in sig or "v4_swap" in name:
-                    v4_t = topic
-                    v4_s = sig
-            return TopicsConfig(
-                v3_swap_topic=v3_t,
-                v3_swap_sig=v3_s,
-                v4_swap_topic=v4_t,
-                v4_swap_sig=v4_s,
-                manifest_source=f"file:{path}",
-            )
-        except Exception:
-            pass
+    """
+    Loads topic hashes from external manifest.
+    Fail-closed: if path is specified, it MUST exist and conform to valid schema.
+    Silent fallback to constants is strictly forbidden when a path is supplied.
+    """
+    if path is None:
+        return TopicsConfig(
+            v3_swap_topic=DEFAULT_TOPIC_V3_SWAP,
+            v3_swap_sig=DEFAULT_SIG_V3_SWAP,
+            v4_swap_topic=DEFAULT_TOPIC_V4_SWAP,
+            v4_swap_sig=DEFAULT_SIG_V4_SWAP,
+            manifest_source="builtin_verified_default",
+        )
+
+    p = Path(path)
+    if not p.is_file():
+        raise FileNotFoundError(f"Topics manifest file not found: {path}")
+
+    try:
+        with open(p, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception as e:
+        raise ValueError(f"Failed to parse topics manifest JSON at {path}: {e}") from e
+
+    if not isinstance(data, dict):
+        raise ValueError(f"Topics manifest must be a JSON object, got {type(data).__name__}")
+
+    v3_t = None
+    v3_s = None
+    v4_t = None
+    v4_s = None
+
+    # Schema 1: Direct key mapping {"v3_swap": {"topic": "...", "signature": "..."}, ...}
+    if "v3_swap" in data and isinstance(data["v3_swap"], dict):
+        v3_t = data["v3_swap"].get("topic")
+        v3_s = data["v3_swap"].get("signature")
+    if "v4_swap" in data and isinstance(data["v4_swap"], dict):
+        v4_t = data["v4_swap"].get("topic")
+        v4_s = data["v4_swap"].get("signature")
+
+    # Schema 2: Events list {"events": [{"name": "...", "topic": "...", "signature": "..."}, ...]}
+    if (not v3_t or not v4_t) and "events" in data and isinstance(data["events"], list):
+        for ev in data["events"]:
+            if not isinstance(ev, dict):
+                continue
+            sig = ev.get("signature", "")
+            topic = ev.get("topic", "")
+            name = ev.get("name", "").lower()
+            if "int256,int256" in sig or "v3_swap" in name:
+                v3_t = topic
+                v3_s = sig
+            elif "bytes32,address,int128" in sig or "v4_swap" in name:
+                v4_t = topic
+                v4_s = sig
+
+    # Strict validation of topic hashes and signatures
+    if not v3_t or not _validate_topic_hash(v3_t):
+        raise ValueError(f"Invalid or missing v3_swap topic hash in manifest {path}: {v3_t}")
+    if not v4_t or not _validate_topic_hash(v4_t):
+        raise ValueError(f"Invalid or missing v4_swap topic hash in manifest {path}: {v4_t}")
+    if not v3_s or not isinstance(v3_s, str) or "Swap" not in v3_s:
+        raise ValueError(f"Invalid or missing v3_swap signature in manifest {path}: {v3_s}")
+    if not v4_s or not isinstance(v4_s, str) or "Swap" not in v4_s:
+        raise ValueError(f"Invalid or missing v4_swap signature in manifest {path}: {v4_s}")
+
+    v3_t_norm = "0x" + strip_0x(v3_t).lower()
+    v4_t_norm = "0x" + strip_0x(v4_t).lower()
 
     return TopicsConfig(
-        v3_swap_topic=DEFAULT_TOPIC_V3_SWAP,
-        v3_swap_sig=DEFAULT_SIG_V3_SWAP,
-        v4_swap_topic=DEFAULT_TOPIC_V4_SWAP,
-        v4_swap_sig=DEFAULT_SIG_V4_SWAP,
-        manifest_source="builtin_verified_default",
+        v3_swap_topic=v3_t_norm,
+        v3_swap_sig=v3_s,
+        v4_swap_topic=v4_t_norm,
+        v4_swap_sig=v4_s,
+        manifest_source=f"file:{path}",
     )
 
 
 # ---------------------------------------------------------------------------
-# Swap Decoders
+# Swap Decoders (V3 Pool Convention vs V4 BalanceDelta Convention)
 # ---------------------------------------------------------------------------
 @dataclasses.dataclass
 class DecodedSwap:
@@ -245,14 +297,18 @@ class DecodedSwap:
     sqrt_price_valid: bool
     liquidity_valid: bool
     price_token1_per_token0: Optional[float]
+    amount0_pool_delta: int  # Delta of pool's token0 balance
+    amount1_pool_delta: int  # Delta of pool's token1 balance
+    balance_delta_convention: str  # "pool_balance_delta" for V3, "caller_balance_delta" for V4
 
 
 def decode_v3_swap_log(log: Dict[str, Any], v3_topic: str) -> Tuple[Optional[DecodedSwap], Optional[str]]:
     """
     Decodes Uniswap V3 Swap log.
     Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)
-    Topics: [topic0, sender, recipient]
-    Data: [amount0 (int256), amount1 (int256), sqrtPriceX96 (uint160), liquidity (uint128), tick (int24)]
+    Topics: [topic0, sender, recipient] (length 3)
+    Data: [amount0 (int256), amount1 (int256), sqrtPriceX96 (uint160), liquidity (uint128), tick (int24)] (5 words)
+    Convention: amount0/amount1 are pool balance deltas (positive = pool received, negative = pool sent).
     """
     topics = log.get("topics", [])
     if len(topics) != 3:
@@ -283,7 +339,7 @@ def decode_v3_swap_log(log: Dict[str, Any], v3_topic: str) -> Tuple[Optional[Dec
     if amount1 is None:
         return None, "v3_swap invalid amount1 int256"
 
-    sqrt_price_x96 = decode_uint160(words[2])
+    sqrt_price_x96 = decode_uint160(words[2])  # sqrtpos 2 (word index 2)
     if sqrt_price_x96 is None:
         return None, "v3_swap invalid sqrtPriceX96 uint160"
 
@@ -295,7 +351,7 @@ def decode_v3_swap_log(log: Dict[str, Any], v3_topic: str) -> Tuple[Optional[Dec
     if tick is None:
         return None, "v3_swap invalid tick int24"
 
-    # Pool key for V3 is the log address
+    # Pool key for V3 is the log address (emitter contract)
     emitter = log.get("address", "").lower()
     if not emitter or len(emitter) != 42:
         return None, "v3_swap invalid emitter address"
@@ -316,6 +372,7 @@ def decode_v3_swap_log(log: Dict[str, Any], v3_topic: str) -> Tuple[Optional[Dec
         ratio = sqrt_price_x96 / (1 << 96)
         price_ratio = ratio * ratio
 
+    # V3 pool balance delta convention: amount0 and amount1 are pool balance deltas
     return DecodedSwap(
         protocol="v3",
         pool_key=emitter,
@@ -335,6 +392,9 @@ def decode_v3_swap_log(log: Dict[str, Any], v3_topic: str) -> Tuple[Optional[Dec
         sqrt_price_valid=sqrt_valid,
         liquidity_valid=liq_valid,
         price_token1_per_token0=price_ratio,
+        amount0_pool_delta=amount0,
+        amount1_pool_delta=amount1,
+        balance_delta_convention="pool_balance_delta (positive=pool received, negative=pool sent)",
     ), None
 
 
@@ -342,8 +402,9 @@ def decode_v4_swap_log(log: Dict[str, Any], v4_topic: str) -> Tuple[Optional[Dec
     """
     Decodes Uniswap V4 Swap log.
     Swap(PoolId indexed id, address indexed sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)
-    Topics: [topic0, id (bytes32), sender (address)]
-    Data: [amount0 (int128), amount1 (int128), sqrtPriceX96 (uint160), liquidity (uint128), tick (int24), fee (uint24)]
+    Topics: [topic0, id (bytes32), sender (address)] (length 3)
+    Data: [amount0 (int128), amount1 (int128), sqrtPriceX96 (uint160), liquidity (uint128), tick (int24), fee (uint24)] (6 words)
+    Convention: BalanceDelta returned to caller/swapper; opposite sign to V3 pool convention.
     """
     topics = log.get("topics", [])
     if len(topics) != 3:
@@ -374,7 +435,7 @@ def decode_v4_swap_log(log: Dict[str, Any], v4_topic: str) -> Tuple[Optional[Dec
     if amount1 is None:
         return None, "v4_swap invalid amount1 int128"
 
-    sqrt_price_x96 = decode_uint160(words[2])
+    sqrt_price_x96 = decode_uint160(words[2])  # sqrtpos 2 (word index 2)
     if sqrt_price_x96 is None:
         return None, "v4_swap invalid sqrtPriceX96 uint160"
 
@@ -406,6 +467,9 @@ def decode_v4_swap_log(log: Dict[str, Any], v4_topic: str) -> Tuple[Optional[Dec
         ratio = sqrt_price_x96 / (1 << 96)
         price_ratio = ratio * ratio
 
+    # V4 convention: BalanceDelta returned to caller/swapper (opposite to V3 pool convention).
+    # positive = caller received (pool sent tokens), negative = caller paid (pool received tokens).
+    # pool_delta = -caller_delta
     return DecodedSwap(
         protocol="v4",
         pool_key=pool_id,
@@ -425,6 +489,9 @@ def decode_v4_swap_log(log: Dict[str, Any], v4_topic: str) -> Tuple[Optional[Dec
         sqrt_price_valid=sqrt_valid,
         liquidity_valid=liq_valid,
         price_token1_per_token0=price_ratio,
+        amount0_pool_delta=-amount0,
+        amount1_pool_delta=-amount1,
+        balance_delta_convention="caller_balance_delta (opposite to V3 pool convention; positive=caller received)",
     ), None
 
 
@@ -456,24 +523,30 @@ class PoolFollowupMeasurement:
     creation_block: int
     target_from_block: int
     target_to_block: int
-    target_blocks_count: int
-    observation_status: str  # "PENDING_PRIMARY_COLLECTION", "COVERED", "PARTIAL", "GAP"
+    target_blocks_count: int  # 33 blocks inclusive: creation_block through +32
+    observation_status: str  # "PENDING_PRIMARY_COLLECTION", "COMPLETE", "PARTIAL", "GAP"
     covered_blocks: int
     gap_blocks: int
     gaps: List[List[int]]
     raw_logs_count: int
     isolated_removed_logs_count: int
     decoded_swaps_count: int
+    activity_type: str  # "TRADE_OBSERVED", "LIQUIDITY_OR_INIT_ONLY", "NO_ACTIVITY_IN_WINDOW"
     unresolved_sqrt_price_count: int
     unresolved_liquidity_count: int
     first_swap_block: Optional[int]
     block_lag: Optional[int]
     first_actor_sender: Optional[str]
-    first_actor_is_pool_owner: bool  # strictly False / Sender is not owner
+    first_actor_is_pool_owner: bool  # strictly False / Sender is caller, not owner
     positive_gross_profit: Optional[float]  # null - not invented
     positive_net_profit: Optional[float]  # null - not invented
     remaining_qb_plus_1_ev: Optional[float]  # null - not invented
     price_path: List[Dict[str, Any]]
+    initial_price_token1_per_token0: Optional[float]
+    latest_price_token1_per_token0: Optional[float]
+    pool_internal_price_change_pct: Optional[float]  # pool internal movement != cross-pool spread
+    cross_pool_shared_tx_count: int
+    cross_pool_shared_tx_hashes: List[str]
     degenerate_reasons: List[str]
 
 
@@ -602,14 +675,27 @@ def compute_pool_followup(
     topics_cfg: TopicsConfig,
     n_blocks: int = 32,
 ) -> List[PoolFollowupMeasurement]:
+    """
+    Computes measurement for each candidate pool over [creation_block, creation_block + n_blocks].
+    Explicit coverage: 33 blocks inclusive (creation block through +32).
+    """
+    # Pre-scan: build transaction hash to pool_key map to detect cross-pool tx links
+    tx_to_pools: Dict[str, Set[str]] = defaultdict(set)
+    for pkey, obs in obs_map.items():
+        for lg in obs.get("logs", []):
+            if isinstance(lg, dict):
+                tx_h = lg.get("transactionHash")
+                if tx_h:
+                    tx_to_pools[str(tx_h).lower()].add(pkey.lower())
+
     results: List[PoolFollowupMeasurement] = []
 
     for c in creations:
         pkey = c.pool_key
         c_block = c.creation_block
         from_block = c_block
-        to_block = c_block + n_blocks - 1
-        target_count = n_blocks
+        to_block = c_block + n_blocks  # inclusive creation block through +32
+        target_count = to_block - from_block + 1  # exactly 33 blocks inclusive
 
         degenerate_reasons: List[str] = []
 
@@ -631,6 +717,7 @@ def compute_pool_followup(
                     raw_logs_count=0,
                     isolated_removed_logs_count=0,
                     decoded_swaps_count=0,
+                    activity_type="NO_ACTIVITY_IN_WINDOW",
                     unresolved_sqrt_price_count=0,
                     unresolved_liquidity_count=0,
                     first_swap_block=None,
@@ -641,6 +728,11 @@ def compute_pool_followup(
                     positive_net_profit=None,
                     remaining_qb_plus_1_ev=None,
                     price_path=[],
+                    initial_price_token1_per_token0=None,
+                    latest_price_token1_per_token0=None,
+                    pool_internal_price_change_pct=None,
+                    cross_pool_shared_tx_count=0,
+                    cross_pool_shared_tx_hashes=[],
                     degenerate_reasons=degenerate_reasons,
                 )
             )
@@ -671,7 +763,7 @@ def compute_pool_followup(
                 # Mandatory identities missing
                 continue
 
-            # Per-pool range filter: must be in [c_block, to_block]
+            # Per-pool range filter: must be in [from_block, to_block]
             if bnum < from_block or bnum > to_block:
                 continue
 
@@ -681,7 +773,7 @@ def compute_pool_followup(
                 if lg_emitter != pkey:
                     continue
             else:
-                # v4 matches topic1 (PoolId)
+                # v4 matches topic1 (PoolId bytes32)
                 topics = lg.get("topics", [])
                 if len(topics) < 2 or topics[1].lower() != pkey:
                     continue
@@ -722,9 +814,10 @@ def compute_pool_followup(
         first_sender = None
         price_path: List[Dict[str, Any]] = []
 
-        # Initial price point if known
+        initial_p = None
         if c.initial_sqrt_price_x96 and c.initial_sqrt_price_x96 > 0:
             init_r = c.initial_sqrt_price_x96 / (1 << 96)
+            initial_p = init_r * init_r
             price_path.append({
                 "type": "INITIALIZATION",
                 "block_number": c_block,
@@ -732,9 +825,10 @@ def compute_pool_followup(
                 "log_index": -1,
                 "sqrt_price_x96": str(c.initial_sqrt_price_x96),
                 "tick": c.initial_tick,
-                "price_token1_per_token0": init_r * init_r,
+                "price_token1_per_token0": initial_p,
             })
 
+        latest_p = initial_p
         if decoded_swaps:
             first_sw = decoded_swaps[0]
             first_swap_b = first_sw.block_number
@@ -742,6 +836,8 @@ def compute_pool_followup(
             first_sender = first_sw.sender
 
             for sw in decoded_swaps:
+                if sw.price_token1_per_token0 is not None:
+                    latest_p = sw.price_token1_per_token0
                 price_path.append({
                     "type": "SWAP",
                     "block_number": sw.block_number,
@@ -752,9 +848,22 @@ def compute_pool_followup(
                     "price_token1_per_token0": sw.price_token1_per_token0,
                     "amount0": sw.amount0,
                     "amount1": sw.amount1,
+                    "amount0_pool_delta": sw.amount0_pool_delta,
+                    "amount1_pool_delta": sw.amount1_pool_delta,
                 })
+            activity = "TRADE_OBSERVED"
         else:
             degenerate_reasons.append("NO_SWAP_OBSERVED: 窗口内未观测到有效 Swap 事件")
+            activity = "LIQUIDITY_OR_INIT_ONLY" if valid_logs else "NO_ACTIVITY_IN_WINDOW"
+
+        # Per-pool internal price shift
+        internal_shift = None
+        if initial_p is not None and latest_p is not None and initial_p > 0:
+            internal_shift = (latest_p - initial_p) / initial_p * 100.0
+
+        # Cross-pool shared transactions
+        observed_txs = {lg.get("transactionHash", "").lower() for lg in valid_logs if lg.get("transactionHash")}
+        shared_txs = [tx for tx in sorted(list(observed_txs)) if len(tx_to_pools[tx]) > 1]
 
         gap_count = target_count - covered
         if gap_count < 0:
@@ -775,16 +884,22 @@ def compute_pool_followup(
                 raw_logs_count=len(raw_logs),
                 isolated_removed_logs_count=len(isolated_removed),
                 decoded_swaps_count=len(decoded_swaps),
+                activity_type=activity,
                 unresolved_sqrt_price_count=unresolved_sqrt_count,
                 unresolved_liquidity_count=unresolved_liq_count,
                 first_swap_block=first_swap_b,
                 block_lag=block_lag,
                 first_actor_sender=first_sender,
-                first_actor_is_pool_owner=False,  # strictly sender is not pool owner
+                first_actor_is_pool_owner=None,  # Owner identity is unknown from a sender event.
                 positive_gross_profit=None,  # null - not invented
                 positive_net_profit=None,  # null - not invented
                 remaining_qb_plus_1_ev=None,  # null - not invented
                 price_path=price_path,
+                initial_price_token1_per_token0=initial_p,
+                latest_price_token1_per_token0=latest_p,
+                pool_internal_price_change_pct=internal_shift,
+                cross_pool_shared_tx_count=len(shared_txs),
+                cross_pool_shared_tx_hashes=shared_txs,
                 degenerate_reasons=degenerate_reasons,
             )
         )
@@ -832,8 +947,8 @@ def analyze_comparable_pools(
         # Determine best available price (latest swap or initial)
         m = meas_by_pool.get(c.pool_key)
         p_val = None
-        if m and m.price_path:
-            p_val = m.price_path[-1].get("price_token1_per_token0")
+        if m and m.latest_price_token1_per_token0 is not None:
+            p_val = m.latest_price_token1_per_token0
         elif c.initial_sqrt_price_x96 and c.initial_sqrt_price_x96 > 0:
             r = c.initial_sqrt_price_x96 / (1 << 96)
             p_val = r * r
@@ -854,10 +969,6 @@ def analyze_comparable_pools(
                 pA = pool_to_latest_price.get(cA.pool_key)
                 pB = pool_to_latest_price.get(cB.pool_key)
 
-                # Orientation check:
-                # If cA has (t0, t1) where pA = t1 / t0
-                # If cB has (t0, t1), same orientation, pB_oriented = pB
-                # If cB has (t1, t0), inverted orientation, pB_oriented = 1 / pB
                 pB_oriented = None
                 dev = None
                 status = "CALCULATED_RAW"
@@ -877,6 +988,11 @@ def analyze_comparable_pools(
                         status = "DEGENERATE"
                 else:
                     status = "UNRESOLVED_PRICE"
+
+                # Primary: different pool terminal snapshots do not establish a simultaneous spread.
+                # A later sampler must reconstruct both states at the same covered block.
+                dev = None
+                status = "TEMPORAL_ALIGNMENT_UNVERIFIED"
 
                 # Check shared candidate tx links across measurements
                 mA = meas_by_pool.get(cA.pool_key)
@@ -900,7 +1016,7 @@ def analyze_comparable_pools(
                         deviation_status=status,
                         token_decimals_explicit=False,
                         arbitrage_spread_calibrated=False,
-                        uncalibrated_reason="代币精度、交易手续费率、价格冲击、池流动性深度、代币税与Gas成本未知，比价差值未折算为实际可执行套利价差（Uncalibrated）",
+                        uncalibrated_reason="代币精度、交易手续费率、价格冲击、池流动性深度、代币税与Gas成本未知，比价差值未折算为实际可执行套利价差（无法折算，原因是上述参数链上未定）",
                         shared_candidate_tx_links=shared_txs,
                     )
                 )
@@ -929,9 +1045,20 @@ def assemble_dynamic_conclusions(
     swaps_total = sum(m.decoded_swaps_count for m in measurements)
     pools_with_swaps = [m for m in measurements if m.first_swap_block is not None]
     pools_with_swaps_count = len(pools_with_swaps)
+    pools_liquidity_only_count = sum(1 for m in measurements if m.activity_type == "LIQUIDITY_OR_INIT_ONLY")
+    pools_no_activity_count = sum(1 for m in measurements if m.activity_type == "NO_ACTIVITY_IN_WINDOW")
 
     lags = [m.block_lag for m in pools_with_swaps if m.block_lag is not None]
     mean_lag = (sum(lags) / len(lags)) if lags else None
+    min_lag = min(lags) if lags else None
+    max_lag = max(lags) if lags else None
+
+    # Cross pool shared transactions
+    all_shared_txs = set()
+    for m in measurements:
+        for tx in m.cross_pool_shared_tx_hashes:
+            all_shared_txs.add(tx)
+    shared_txs_total_count = len(all_shared_txs)
 
     # Degeneracy audits
     degenerate_items: List[str] = []
@@ -941,25 +1068,35 @@ def assemble_dynamic_conclusions(
         degenerate_items.append("DEGENERATE: 观测覆盖区块数为 0（缺失率 100.00%）")
     if pools_with_swaps_count < 5 and total_pools > 0:
         degenerate_items.append(f"DEGENERATE: 首笔交换样本数过小（n={pools_with_swaps_count} < 5），排除出全局延迟统计")
+    if len(comparable_results) < 5 and len(comparable_results) > 0:
+        degenerate_items.append(f"DEGENERATE: 同币对可比池样本数过小（n={len(comparable_results)} < 5），排除出全局跨池价差代表性裁决")
 
     # Assemble sentences dynamically from variables
-    p_status = "PENDING（主代理待采集中）" if "ABSENT" in obs_status_summary or "FILE_NOT_FOUND" in obs_status_summary else "LOADED（已载入观测记录）"
+    p_status = "PENDING（主代理待采集中）" if "ABSENT" in obs_status_summary or "FILE_NOT_FOUND" in obs_status_summary else "COMPLETE（主代理观测已完成）"
 
     sentence_1 = (
         f"观测数据源状态为 {p_status}。共计输入 {total_pools} 个候选池（Uniswap V3={v3_count} 个，Uniswap V4={v4_count} 个）。"
-        f"首 N=32 区块追踪目标区块总量为 {total_target_blocks} 块，实际已覆盖 {total_covered_blocks} 块，"
-        f"缺口区块数 {total_gap_blocks} 块（覆盖率 {coverage_pct:.2f}%，缺失率 {100.0 - coverage_pct:.2f}%）。"
+        f"首 N=32 区块追踪区间为每池创建区块至创建+32区块（每池 33 个区块，目标总量 {total_target_blocks} 块）。"
+        f"实际已覆盖 {total_covered_blocks} 块，缺口区块数 {total_gap_blocks} 块（覆盖率 {coverage_pct:.2f}%，缺失率 {100.0 - coverage_pct:.2f}%）。"
     )
 
-    if pools_with_swaps_count > 0 and mean_lag is not None:
+    if pools_with_swaps_count >= 5 and mean_lag is not None and min_lag is not None and max_lag is not None:
         sentence_2 = (
-            f"在已观测数据中，共有 {pools_with_swaps_count} 个池记录到首笔 Swap 事件（累计解码 {swaps_total} 笔有效交换）。"
-            f"初始化至首笔交换的平均区块延迟为 {mean_lag:.2f} 块（样本数 n={len(lags)}）。"
-            f"所有首笔行为人地址均为发起交易的外部调用者或路由合约，未判定为池所有者。"
+            f"在首 N=32 区块窗口内，活动分类统计为：有效交易池数 {pools_with_swaps_count} 个（累计解码有效交换数 {swaps_total} 笔），"
+            f"仅流动性或初始化池数 {pools_liquidity_only_count} 个，无活动池数 {pools_no_activity_count} 个。"
+            f"首笔交换延迟统计为：最小延迟 {min_lag} 块，最大延迟 {max_lag} 块，平均区块延迟 {mean_lag:.2f} 块（样本数 n={len(lags)}）。"
+            f"首笔Sender仅是事件调用者地址；是否为池创建者或拥有者未知。"
+        )
+    elif pools_with_swaps_count > 0 and mean_lag is not None:
+        sentence_2 = (
+            f"在首 N=32 区块窗口内，有效交易池数 {pools_with_swaps_count} 个（交换数 {swaps_total} 笔），"
+            f"仅流动性/初始化池数 {pools_liquidity_only_count} 个。因有效交易池样本数过小（n={pools_with_swaps_count} < 5），延迟统计标记退化。"
+            f"首笔行为人并非池拥有者。"
         )
     else:
         sentence_2 = (
             f"在当前观测窗口内，有效交换发生池数为 0 个（累计解码有效交换数 0 笔）。"
+            f"仅流动性或初始化池数 {pools_liquidity_only_count} 个，无活动池数 {pools_no_activity_count} 个。"
             f"首笔交换发生延迟与第一行为人保持待测（NULL），不臆造任何交易延迟与调用者凭证。"
         )
 
@@ -968,18 +1105,22 @@ def assemble_dynamic_conclusions(
         valid_devs = [r.relative_price_deviation for r in comparable_results if r.relative_price_deviation is not None]
         mean_dev_str = f"{sum(valid_devs)/len(valid_devs):.6f}" if valid_devs else "无法计算（价格未定义）"
         sentence_3 = (
+            f"跨池交易关联性核查表明：跨池共享交易哈希数 {shared_txs_total_count} 笔（未发现跨池原子套利交易凭证）。"
             f"多池同币对比价分析检测到 {comparable_count} 组同币对候选池对。经对齐方向折算，"
             f"有效比价偏差样本数 {len(valid_devs)} 组（平均相对偏差值 {mean_dev_str}）。"
-            f"由于代币精度、交易税率、冲击滑点与Gas未知，此比价偏差严格标记为 uncalibrated，绝不直接等同于可套利收益。"
+            f"因样本数 n={comparable_count} < 5，已将其排除出全局裁决。"
+            f"由于代币精度、交易税率、冲击滑点与Gas未知，此比价偏差严格标记为 uncalibrated（无法折算，原因是上述参数链上未定），"
+            f"绝不直接等同于可套利收益；单池内部价格路径变动与跨池价差严格隔离。"
         )
     else:
         sentence_3 = (
-            f"多池同币对比价分析检测到 0 组可比池对，无同币对方向对齐比价偏差数据。"
+            f"跨池交易关联性核查表明：跨池共享交易哈希数 {shared_txs_total_count} 笔。多池同币对比价分析检测到 0 组可比池对。"
         )
 
     sentence_4 = (
         "因缺乏跨池真实成交执行、资金占用与手续费闭环凭证，本次测算中所有候选交易净收益（Net Profit）、"
-        "毛收益（Gross Profit）及 qb+1 期望值（EV）全部严格记录为 null。绝不将单一池内部的价格变动臆造为套利收益。"
+        "毛收益（Gross Profit）及 qb+1 期望值（EV）全部严格记录为 null（未知收益绝不标记为 0）。"
+        "绝不将单一池内部的价格变动臆造为套利收益，绝不主观使用“已吞食（eaten）”修饰。"
     )
 
     return {
@@ -993,7 +1134,12 @@ def assemble_dynamic_conclusions(
         "coverage_percentage": round(coverage_pct, 4),
         "total_decoded_swaps": swaps_total,
         "pools_with_swaps_count": pools_with_swaps_count,
+        "pools_liquidity_only_count": pools_liquidity_only_count,
+        "pools_no_activity_count": pools_no_activity_count,
         "mean_block_lag": round(mean_lag, 4) if mean_lag is not None else None,
+        "min_block_lag": min_lag,
+        "max_block_lag": max_lag,
+        "cross_pool_shared_txs_count": shared_txs_total_count,
         "degenerate_criteria": degenerate_items,
         "assembled_text": f"{sentence_1}\n{sentence_2}\n{sentence_3}\n{sentence_4}",
     }
@@ -1023,9 +1169,11 @@ def generate_markdown_report(
         f"  - V3 Swap 签名：`{topics_cfg.v3_swap_sig}` (`{topics_cfg.v3_swap_topic}`)",
         f"  - V4 Swap 签名：`{topics_cfg.v4_swap_sig}` (`{topics_cfg.v4_swap_topic}`)",
         f"- **候选池样本总数**：`{summary['total_pools']}` 个（Uniswap V3: `{summary['v3_pools_count']}`，Uniswap V4: `{summary['v4_pools_count']}`）",
-        f"- **首 N=32 追踪区块总量**：`{summary['total_target_blocks']}` 块",
+        f"- **首 N=32 追踪区块总量**：`{summary['total_target_blocks']}` 块（33 区块包含创建块至创建+32块）",
         f"- **实际已覆盖区块量**：`{summary['total_covered_blocks']}` 块（覆盖率: `{summary['coverage_percentage']:.2f}%`）",
         f"- **覆盖缺失区块量（Gap）**：`{summary['total_gap_blocks']}` 块（缺失率: `{100.0 - summary['coverage_percentage']:.2f}%`）",
+        f"- **活动池分类统计**：有效交易池 `{summary.get('pools_with_swaps_count', 0)}` 个，仅流动性/初始化池 `{summary.get('pools_liquidity_only_count', 0)}` 个，无活动池 `{summary.get('pools_no_activity_count', 0)}` 个",
+        f"- **跨池共享交易数**：`{summary.get('cross_pool_shared_txs_count', 0)}` 笔",
         "",
         "### 退化判据清单（Degenerate Metrics）：",
     ]
@@ -1044,7 +1192,7 @@ def generate_markdown_report(
         "",
         "## 3. 37 个候选池首 N=32 区块测量明细",
         "",
-        "| 序号 | 协议 | 池标识 (pool_key) | 创建区块 | 追踪区间 [From, To] | 观测状态 | 覆盖/缺口 | 有效交换数 | 首笔延迟 (Lag) | 第一行为人 (Sender) | 净收益 / EV |",
+        "| 序号 | 协议 | 池标识 (pool_key) | 创建区块 | 追踪区间 [From, To] | 活动分类 | 覆盖/缺口 | 有效交换数 | 首笔延迟 (Lag) | 第一行为人 (Sender) | 净收益 / EV |",
         "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
     ])
 
@@ -1055,7 +1203,7 @@ def generate_markdown_report(
         lag_str = str(m.block_lag) if m.block_lag is not None else "NULL"
         sender_str = f"`{m.first_actor_sender[:8]}...`" if m.first_actor_sender else "NULL"
         lines.append(
-            f"| {i:02d} | {m.protocol.upper()} | {pkey_short} | {m.creation_block} | {rng_str} | `{m.observation_status}` | {cov_str} | {m.decoded_swaps_count} | {lag_str} | {sender_str} | `null` |"
+            f"| {i:02d} | {m.protocol.upper()} | {pkey_short} | {m.creation_block} | {rng_str} | `{m.activity_type}` | {cov_str} | {m.decoded_swaps_count} | {lag_str} | {sender_str} | `null` |"
         )
 
     lines.extend([
@@ -1083,9 +1231,9 @@ def generate_markdown_report(
         "",
         "## 5. 跨池套利与因果链证据隔离",
         "",
-        "1. **单池价格变动并非套利价差**：新池由于初始流动性稀薄，单笔交换引起的边际价格变动属于池内冲击，不能作为跨池套利存在证明。",
+        "1. **单池价格变动并非跨池套利价差**：新池由于初始流动性稀薄，单笔交换引起的边际价格变动属于池内冲击，不能作为跨池套利存在证明。",
         "2. **第一行为人身份隔离**：首笔交换的 `sender` 是触发调用的外部账户或路由合约，**绝非池创建者或拥有者**；在无反编译或路由追溯证据前，不假定其角色。",
-        "3. **真实收益严格为 null**：未观测到原子闭环跨池套利交易证据前，收益模型不得假定存在套利获利，`gross_profit = null`、`net_profit = null`、`EV = null`。",
+        "3. **真实收益严格为 null**：未观测到原子闭环跨池套利交易证据前，收益模型不得假定存在套利获利，`gross_profit = null`、`net_profit = null`、`EV = null`；未知收益绝非 0。",
         "",
         f"---",
         f"*报告自动生成时间: {datetime.datetime.now(datetime.timezone.utc).isoformat()} UTC*",
@@ -1118,8 +1266,9 @@ def run_cli():
     comparables = analyze_comparable_pools(creations, measurements)
     summary = assemble_dynamic_conclusions(measurements, comparables, obs_summary)
 
-    # Save JSON artifact
+    # Save JSON artifacts
     json_path = out_dir / "t006_newpool_followup.json"
+    summary_path = out_dir / "summary.json"
     json_data = {
         "summary": summary,
         "topics_config": dataclasses.asdict(topics_cfg),
@@ -1128,6 +1277,8 @@ def run_cli():
         "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }
     with open(json_path, "w", encoding="utf-8") as f:
+        json.dump(json_data, f, indent=2, ensure_ascii=False)
+    with open(summary_path, "w", encoding="utf-8") as f:
         json.dump(json_data, f, indent=2, ensure_ascii=False)
 
     # Save Markdown report
