@@ -99,6 +99,15 @@ fn serve_rpc_conn(mut s: TcpStream, stop: Arc<AtomicBool>) {
             let result = match req.get("method").and_then(|m| m.as_str()) {
                 Some("eth_blockNumber") => json!(format!("0x{:x}", HEAD)),
                 Some("eth_gasPrice") => json!(format!("0x{:x}", GAS_PRICE)),
+                Some("eth_getTransactionCount") => json!("0x0"),
+                Some("eth_getTransactionReceipt") => json!({
+                    "transactionHash": req["params"][0],
+                    "status": "0x1",
+                    "gasUsed": "0x186a0",
+                    "effectiveGasPrice": "0x1",
+                    "blockNumber": format!("0x{:x}", HEAD),
+                    "logs": []
+                }),
                 _ => Value::Null,
             };
             json!({"jsonrpc":"2.0","id":id,"result":result})
@@ -224,7 +233,7 @@ fn hexf(f: f64) -> String {
 }
 
 /// Golden-derived order in the Pipeline's oracle form (hex-float strings, js-safe ints, Pipeline-only fields).
-fn pipeline_shaped_order(pool_b: &str) -> Value {
+pub(crate) fn pipeline_shaped_order(pool_b: &str) -> Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()
@@ -257,18 +266,18 @@ fn pipeline_shaped_order(pool_b: &str) -> Value {
     o
 }
 
-struct Env {
-    tmp: TempDir,
-    state_dir: PathBuf,
-    diag_dir: PathBuf,
-    sock: PathBuf,
+pub(crate) struct Env {
+    pub(crate) tmp: TempDir,
+    pub(crate) state_dir: PathBuf,
+    pub(crate) diag_dir: PathBuf,
+    pub(crate) sock: PathBuf,
     stop: Arc<AtomicBool>,
     fixture_stop: Arc<AtomicBool>,
-    args: Vec<String>,
+    pub(crate) args: Vec<String>,
 }
 
 impl Env {
-    fn new(mode: &str, extra: &[(&str, String)]) -> Self {
+    pub(crate) fn new(mode: &str, extra: &[(&str, String)]) -> Self {
         let tmp = tempdir().unwrap();
         std::fs::set_permissions(tmp.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
         let d = tmp.path();
@@ -348,14 +357,14 @@ impl Env {
         }
     }
 
-    fn write_orders(&self, orders: &[Value]) -> String {
+    pub(crate) fn write_orders(&self, orders: &[Value]) -> String {
         let p = self.tmp.path().join("inject.jsonl");
         let body: Vec<String> = orders.iter().map(|o| o.to_string()).collect();
         std::fs::write(&p, body.join("\n")).unwrap();
         p.display().to_string()
     }
 
-    fn start(&mut self) -> std::thread::JoinHandle<anyhow::Result<Value>> {
+    pub(crate) fn start(&mut self) -> std::thread::JoinHandle<anyhow::Result<Value>> {
         let w = W::try_parse_from(self.args.clone()).expect("parse RunArgs");
         let stop = self.stop.clone();
         std::thread::spawn(move || {
@@ -367,7 +376,7 @@ impl Env {
         })
     }
 
-    fn wait_sock(&self) {
+    pub(crate) fn wait_sock(&self) {
         let t0 = Instant::now();
         while !self.sock.exists() {
             assert!(t0.elapsed() < Duration::from_secs(20), "ctl.sock never appeared");
@@ -376,7 +385,7 @@ impl Env {
         std::thread::sleep(Duration::from_millis(100));
     }
 
-    fn finish(&self, h: std::thread::JoinHandle<anyhow::Result<Value>>) -> Value {
+    pub(crate) fn finish(&self, h: std::thread::JoinHandle<anyhow::Result<Value>>) -> Value {
         self.stop.store(true, Ordering::SeqCst);
         let v = h.join().expect("engine thread").expect("run_engine ok");
         self.fixture_stop.store(true, Ordering::SeqCst);
@@ -522,79 +531,6 @@ where
 
 fn python_available() -> bool {
     Command::new("python3").arg("--version").output().map(|o| o.status.success()).unwrap_or(false)
-}
-
-/// mock-live over a real UDS with the fake PYTHON client: order_sent -> mock sequencer got the exact signed bytes
-/// -> order_outcome -> outcome_ack (the Python script asserts hello/lease_ack/order_sent/order_outcome and sends outcome_ack).
-#[test]
-fn test_e2e_mock_live_full_chain_python_client() {
-    run_with_watchdog("test_e2e_mock_live_full_chain_python_client", Duration::from_secs(20), |wd| {
-        assert!(python_available(), "python3 is required for the fake Python client");
-        let mut env = Env::new("mock-live", &[]);
-        let inj = env.write_orders(&[pipeline_shaped_order("0x2222222222222222222222222222222222222222")]);
-        env.args.push("--test-inject-orders".into());
-        env.args.push(inj);
-        let h = env.start();
-        env.wait_sock();
-
-        let script = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("rh_submit/tests/fake_ctl_client.py");
-        let child = Command::new("python3")
-            .arg(&script)
-            .arg(&env.sock)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("run fake python client");
-        wd.register_child_pid(child.id());
-        let out = child.wait_with_output().expect("wait fake python client");
-        let stdout = String::from_utf8_lossy(&out.stdout).to_string();
-        let stderr = String::from_utf8_lossy(&out.stderr).to_string();
-        assert!(out.status.success(), "python client failed: {stdout}\n{stderr}");
-        assert!(stdout.contains("Sent outcome_ack"), "{stdout}");
-
-        // let the engine process the outcome_ack, then stop
-        std::thread::sleep(Duration::from_millis(300));
-        let sum = env.finish(h);
-
-        assert_eq!(sum["orders_sent"], 1, "{sum}");
-        assert_eq!(sum["orders_refused"], 0, "{sum}");
-        assert_eq!(sum["submitter_has_signer"], true, "mock-live submitter must hold a signer");
-        assert_eq!(sum["submitter_has_plan_config"], true, "runner must attach the strict typed plan config (N8)");
-        assert_eq!(sum["submitter_require_explicit_identity"], true, "engine submitter must require explicit identity (M14)");
-        assert_eq!(sum["submitter_pre_send_margins"], json!([15, 1.5]), "engine submitter must configure pre-send margins (M12)");
-        let rec = &sum["sent_records"][0];
-
-        let tx_hash = rec["tx_hash"].as_str().unwrap();
-        // the Python client saw the same tx hash in order_sent and order_outcome
-        assert!(stdout.contains(tx_hash), "python stdout lacks tx hash {tx_hash}: {stdout}");
-        // the sequencer's receipt (independent socket-side capture) equals what the sender built
-        let recv = sum["mock_sequencer_received_hex"].as_array().unwrap();
-        assert_eq!(recv.len(), 1, "exactly one request must reach the mock sequencer: {sum}");
-        assert_eq!(recv[0], rec["request_hex"], "sequencer-received bytes != built request");
-        // and those bytes carry the exact signed raw tx whose keccak is the tx hash
-        let raw = hex::decode(rec["raw_tx_hex"].as_str().unwrap()).unwrap();
-        assert_eq!(keccak_hex(&raw), tx_hash);
-        let req_bytes = hex::decode(recv[0].as_str().unwrap()).unwrap();
-        let req_txt = String::from_utf8_lossy(&req_bytes).to_string();
-        assert!(req_txt.contains(&hex::encode(&raw)), "request body does not contain the signed raw tx");
-
-        assert_eq!(sum["hot_thread_file_writes"], 0);
-        assert_eq!(sum["hot_thread_rpc"], 0);
-        assert_eq!(sum["segments"]["stamp_reconstruction_residual"]["n"], 1);
-        // placement line values are in the summary
-        let pl = sum["diag_placement"].as_str().unwrap();
-        assert!(pl.contains("diag_dir=") && pl.contains("st_dev=") && pl.contains("rule="), "{pl}");
-        // FUNDS files live under state_dir, never under diag_dir
-        assert!(env.state_dir.join("events.jsonl").exists());
-        assert!(env.state_dir.join("presend_intent.bin").exists());
-        for e in std::fs::read_dir(&env.diag_dir).unwrap().flatten() {
-            let n = e.file_name().to_string_lossy().to_string();
-            assert!(
-                n.starts_with("engine_diag") || n == "metrics.json",
-                "unexpected file under --diag-dir: {n} (FUNDS events must never be written there)"
-            );
-        }
-    });
 }
 
 /// refuse mode: the order reaches the Gate, `refused{refuse_mode}` goes to the client, and the journal never commits.
