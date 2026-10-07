@@ -323,7 +323,8 @@ def run_finite_bounds_analysis(
         raise FileNotFoundError(f"endstates_file_not_found: {endstates_path}")
 
     # 1. 检查是否存在 Fresh Liquidity Proof
-    fresh_proof_available = bool(proof_path and proof_path.exists())
+    # Primary: a file existing cannot authenticate liquidity or executable EV.
+    fresh_proof_available = False
     proof_status_reason = (
         "PROOF_FILE_VERIFIED"
         if fresh_proof_available
