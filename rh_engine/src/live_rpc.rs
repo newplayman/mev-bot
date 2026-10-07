@@ -138,6 +138,7 @@ pub struct LiveRpc {
     id_counter: u64,
     pub metrics: LiveRpcMetrics,
     response_body_limit: Option<usize>,
+    call_deadline: Option<Instant>,
 }
 
 impl std::fmt::Debug for LiveRpc {
@@ -154,6 +155,77 @@ impl std::fmt::Debug for LiveRpc {
 }
 
 impl LiveRpc {
+    const MAX_HTTP_LINE_BYTES: usize = 8 * 1024;
+    const MAX_HTTP_HEADER_BYTES: usize = 64 * 1024;
+
+    fn read_line_bounded(
+        reader: &mut BufReader<TcpStream>,
+        deadline: Instant,
+        cap: usize,
+        what: &str,
+    ) -> Result<Vec<u8>, RpcError> {
+        let mut out = Vec::with_capacity(128);
+        loop {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(RpcError::Io(format!(
+                    "HTTP absolute deadline exceeded while reading {what}"
+                )));
+            }
+            reader
+                .get_mut()
+                .set_read_timeout(Some(remaining))
+                .map_err(|e| RpcError::Io(e.to_string()))?;
+            let mut byte = [0u8; 1];
+            match reader.read(&mut byte) {
+                Ok(0) if out.is_empty() => return Ok(out),
+                Ok(0) => return Err(RpcError::Io(format!("connection closed in {what}"))),
+                Ok(_) => {
+                    out.push(byte[0]);
+                    if out.len() > cap {
+                        return Err(RpcError::MalformedResponse(format!(
+                            "HTTP {what} exceeds {cap} byte limit"
+                        )));
+                    }
+                    if byte[0] == b'\n' {
+                        return Ok(out);
+                    }
+                }
+                Err(e) => return Err(RpcError::Io(format!("HTTP {what}: {e}"))),
+            }
+        }
+    }
+
+    fn read_exact_deadline(
+        reader: &mut BufReader<TcpStream>,
+        mut dst: &mut [u8],
+        deadline: Instant,
+        what: &str,
+    ) -> Result<(), RpcError> {
+        while !dst.is_empty() {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(RpcError::Io(format!(
+                    "HTTP absolute deadline exceeded while reading {what}"
+                )));
+            }
+            reader
+                .get_mut()
+                .set_read_timeout(Some(remaining))
+                .map_err(|e| RpcError::Io(e.to_string()))?;
+            let n = reader
+                .read(dst)
+                .map_err(|e| RpcError::Io(format!("HTTP {what}: {e}")))?;
+            if n == 0 {
+                return Err(RpcError::Io(format!(
+                    "connection closed while reading {what}"
+                )));
+            }
+            dst = &mut dst[n..];
+        }
+        Ok(())
+    }
+
     pub fn new(config: LiveRpcConfig) -> Result<Self, RpcError> {
         let parsed = Url::parse(&config.url)
             .map_err(|e| RpcError::RpcFailed(format!("Invalid RPC URL '{}': {}", config.url, e)))?;
@@ -186,22 +258,31 @@ impl LiveRpc {
             id_counter: 0,
             metrics: LiveRpcMetrics::default(),
             response_body_limit: None,
+            call_deadline: None,
         })
     }
 
     /// Caps HTTP response allocation for dedicated high-volume RPC workers. The default remains
     /// unlimited to preserve existing callers; block-final sets a fixed bound before use.
-    pub fn set_response_body_limit(&mut self, limit: usize) { self.response_body_limit = Some(limit); }
+    pub fn set_response_body_limit(&mut self, limit: usize) {
+        self.response_body_limit = Some(limit);
+    }
 
-    fn connect_stream(&self) -> Result<TrackedTcpStream, RpcError> {
+    fn connect_stream(&self, deadline: Instant) -> Result<TrackedTcpStream, RpcError> {
         let addr = format!("{}:{}", self.host, self.port);
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(RpcError::Io(
+                "HTTP absolute deadline exceeded before connect".into(),
+            ));
+        }
         let tcp = TcpStream::connect_timeout(
             &addr
                 .to_socket_addrs()
                 .map_err(|e| RpcError::Io(format!("DNS resolution failed for {}: {}", addr, e)))?
                 .next()
                 .ok_or_else(|| RpcError::Io(format!("No address found for {}", addr)))?,
-            self.config.timeout,
+            self.config.timeout.min(remaining),
         )
         .map_err(|e| RpcError::Io(format!("Connect failed to {}: {}", addr, e)))?;
 
@@ -217,21 +298,30 @@ impl LiveRpc {
         Ok(TrackedTcpStream(BufReader::with_capacity(32 * 1024, tcp)))
     }
 
-    fn ensure_connected(&mut self) -> Result<(), RpcError> {
+    fn ensure_connected(&mut self, deadline: Instant) -> Result<(), RpcError> {
         if self.stream.is_none() {
-            self.stream = Some(self.connect_stream()?);
+            self.stream = Some(self.connect_stream(deadline)?);
         }
         Ok(())
     }
 
-    fn read_http_response(reader: &mut BufReader<TcpStream>, body_limit: Option<usize>) -> Result<(u16, Vec<u8>, bool), RpcError> {
+    fn read_http_response(
+        reader: &mut BufReader<TcpStream>,
+        body_limit: Option<usize>,
+        deadline: Instant,
+    ) -> Result<(u16, Vec<u8>, bool), RpcError> {
         // 1. Read status line
-        let mut status_line = String::new();
-        reader
-            .read_line(&mut status_line)
-            .map_err(|e| RpcError::Io(format!("Failed to read HTTP status line: {}", e)))?;
+        let status_line = String::from_utf8_lossy(&Self::read_line_bounded(
+            reader,
+            deadline,
+            Self::MAX_HTTP_LINE_BYTES,
+            "status line",
+        )?)
+        .into_owned();
         if status_line.is_empty() {
-            return Err(RpcError::Io("Connection closed by peer before response".to_string()));
+            return Err(RpcError::Io(
+                "Connection closed by peer before response".to_string(),
+            ));
         }
 
         let parts: Vec<&str> = status_line.split_whitespace().collect();
@@ -250,11 +340,21 @@ impl LiveRpc {
         let mut is_chunked = false;
         let mut should_close = false;
 
+        let mut header_bytes = 0usize;
         loop {
-            let mut line = String::new();
-            reader
-                .read_line(&mut line)
-                .map_err(|e| RpcError::Io(format!("Failed to read HTTP header: {}", e)))?;
+            let line = String::from_utf8_lossy(&Self::read_line_bounded(
+                reader,
+                deadline,
+                Self::MAX_HTTP_LINE_BYTES,
+                "header line",
+            )?)
+            .into_owned();
+            header_bytes = header_bytes.saturating_add(line.len());
+            if header_bytes > Self::MAX_HTTP_HEADER_BYTES {
+                return Err(RpcError::MalformedResponse(
+                    "HTTP headers exceed configured byte limit".into(),
+                ));
+            }
             let trimmed = line.trim();
             if trimmed.is_empty() {
                 break;
@@ -267,7 +367,8 @@ impl LiveRpc {
                     if let Ok(len) = val.parse::<usize>() {
                         content_length = Some(len);
                     }
-                } else if key == "transfer-encoding" && val.to_ascii_lowercase().contains("chunked") {
+                } else if key == "transfer-encoding" && val.to_ascii_lowercase().contains("chunked")
+                {
                     is_chunked = true;
                 } else if key == "connection" && val.to_ascii_lowercase().contains("close") {
                     should_close = true;
@@ -279,51 +380,95 @@ impl LiveRpc {
         let mut body = Vec::new();
         if is_chunked {
             loop {
-                let mut size_line = String::new();
-                reader
-                    .read_line(&mut size_line)
-                    .map_err(|e| RpcError::Io(format!("Failed to read chunk size: {}", e)))?;
+                let size_line = String::from_utf8_lossy(&Self::read_line_bounded(
+                    reader,
+                    deadline,
+                    Self::MAX_HTTP_LINE_BYTES,
+                    "chunk size line",
+                )?)
+                .into_owned();
                 let chunk_size_str = size_line.trim().split(';').next().unwrap_or("").trim();
                 let chunk_size = usize::from_str_radix(chunk_size_str, 16).map_err(|_| {
                     RpcError::MalformedResponse(format!("Invalid chunk size: {}", chunk_size_str))
                 })?;
 
                 if body_limit.is_some_and(|limit| chunk_size > limit.saturating_sub(body.len())) {
-                    return Err(RpcError::MalformedResponse("HTTP response body exceeds configured limit".into()));
+                    return Err(RpcError::MalformedResponse(
+                        "HTTP response body exceeds configured limit".into(),
+                    ));
                 }
 
                 if chunk_size == 0 {
                     // Consume trailing CRLF
-                    let mut trailer = String::new();
-                    let _ = reader.read_line(&mut trailer);
+                    let mut trailer_bytes = 0usize;
+                    loop {
+                        let trailer = Self::read_line_bounded(
+                            reader,
+                            deadline,
+                            Self::MAX_HTTP_LINE_BYTES,
+                            "chunk trailer",
+                        )?;
+                        trailer_bytes = trailer_bytes.saturating_add(trailer.len());
+                        if trailer_bytes > Self::MAX_HTTP_HEADER_BYTES {
+                            return Err(RpcError::MalformedResponse(
+                                "HTTP chunk trailers exceed configured byte limit".into(),
+                            ));
+                        }
+                        if trailer == b"\r\n" || trailer == b"\n" {
+                            break;
+                        }
+                    }
                     break;
                 }
 
                 let mut chunk_buf = vec![0u8; chunk_size];
-                reader
-                    .read_exact(&mut chunk_buf)
-                    .map_err(|e| RpcError::Io(format!("Failed to read chunk data: {}", e)))?;
+                Self::read_exact_deadline(reader, &mut chunk_buf, deadline, "chunk body")?;
                 body.extend_from_slice(&chunk_buf);
 
                 // Consume trailing CRLF after chunk
                 let mut crlf = [0u8; 2];
-                let _ = reader.read_exact(&mut crlf);
+                Self::read_exact_deadline(reader, &mut crlf, deadline, "chunk separator")?;
             }
         } else if let Some(len) = content_length {
             if body_limit.is_some_and(|limit| len > limit) {
-                return Err(RpcError::MalformedResponse("HTTP response body exceeds configured limit".into()));
+                return Err(RpcError::MalformedResponse(
+                    "HTTP response body exceeds configured limit".into(),
+                ));
             }
             body.resize(len, 0);
-            reader
-                .read_exact(&mut body)
-                .map_err(|e| RpcError::Io(format!("Failed to read body: {}", e)))?;
+            Self::read_exact_deadline(reader, &mut body, deadline, "body")?;
         } else {
             // Read until EOF
-            let mut limited = (&mut *reader).take(body_limit.map(|n| (n as u64).saturating_add(1)).unwrap_or(u64::MAX));
-            limited.read_to_end(&mut body)
-                .map_err(|e| RpcError::Io(format!("Failed to read body to EOF: {}", e)))?;
+            let max = body_limit
+                .map(|n| n.saturating_add(1))
+                .unwrap_or(usize::MAX);
+            let mut buf = [0u8; 8192];
+            while body.len() < max {
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                if remaining.is_zero() {
+                    return Err(RpcError::Io(
+                        "HTTP absolute deadline exceeded while reading body".into(),
+                    ));
+                }
+                reader
+                    .get_mut()
+                    .set_read_timeout(Some(remaining))
+                    .map_err(|e| RpcError::Io(e.to_string()))?;
+                let cap = buf.len().min(max - body.len());
+                match reader.read(&mut buf[..cap]) {
+                    Ok(0) => break,
+                    Ok(n) => body.extend_from_slice(&buf[..n]),
+                    Err(e) => {
+                        return Err(RpcError::Io(format!(
+                            "Failed to read body before deadline: {e}"
+                        )))
+                    }
+                }
+            }
             if body_limit.is_some_and(|limit| body.len() > limit) {
-                return Err(RpcError::MalformedResponse("HTTP response body exceeds configured limit".into()));
+                return Err(RpcError::MalformedResponse(
+                    "HTTP response body exceeds configured limit".into(),
+                ));
             }
             should_close = true;
         }
@@ -331,16 +476,42 @@ impl LiveRpc {
         Ok((status_code, body, should_close))
     }
 
+    /// Existing legacy transport behavior; strict bounds are opted into only by block-final RPC.
+    fn read_http_response_legacy(reader: &mut BufReader<TcpStream>) -> Result<(u16, Vec<u8>, bool), RpcError> {
+        let mut status_line=String::new();reader.read_line(&mut status_line).map_err(|e|RpcError::Io(format!("Failed to read HTTP status line: {e}")))?;
+        if status_line.is_empty(){return Err(RpcError::Io("Connection closed by peer before response".into()));}
+        let parts:Vec<_>=status_line.split_whitespace().collect();if parts.len()<2{return Err(RpcError::MalformedResponse(format!("Malformed HTTP status line: {}",status_line.trim())));}
+        let status:u16=parts[1].parse().map_err(|_|RpcError::MalformedResponse(format!("Invalid HTTP status code: {}",parts[1])))?;
+        let(mut len,mut chunked,mut close)=(None,false,false);
+        loop {let mut line=String::new();reader.read_line(&mut line).map_err(|e|RpcError::Io(format!("Failed to read HTTP header: {e}")))?;let t=line.trim();if t.is_empty(){break;}
+            if let Some((k,v))=t.split_once(':'){let key=k.trim().to_ascii_lowercase();let val=v.trim();if key=="content-length"{if let Ok(n)=val.parse::<usize>(){len=Some(n);}}
+                else if key=="transfer-encoding"&&val.to_ascii_lowercase().contains("chunked"){chunked=true;}else if key=="connection"&&val.to_ascii_lowercase().contains("close"){close=true;}}
+        }
+        let mut body=Vec::new();if chunked{loop{let mut line=String::new();reader.read_line(&mut line).map_err(|e|RpcError::Io(format!("Failed to read chunk size: {e}")))?;
+            let text=line.trim().split(';').next().unwrap_or("").trim();let n=usize::from_str_radix(text,16).map_err(|_|RpcError::MalformedResponse(format!("Invalid chunk size: {text}")))?;
+            if n==0{let mut trailer=String::new();let _=reader.read_line(&mut trailer);break;}let mut buf=vec![0;n];reader.read_exact(&mut buf).map_err(|e|RpcError::Io(format!("Failed to read chunk data: {e}")))?;body.extend_from_slice(&buf);let mut crlf=[0;2];let _=reader.read_exact(&mut crlf);}}
+        else if let Some(n)=len{body.resize(n,0);reader.read_exact(&mut body).map_err(|e|RpcError::Io(format!("Failed to read body: {e}")))?;}
+        else{reader.read_to_end(&mut body).map_err(|e|RpcError::Io(format!("Failed to read body to EOF: {e}")))?;close=true;}
+        Ok((status,body,close))
+    }
+
     fn execute_http_roundtrip(&mut self, request_bytes: &[u8]) -> Result<(u16, Vec<u8>), RpcError> {
+        let strict_boundary=self.call_deadline.is_some() || self.response_body_limit.is_some();
+        let deadline = self.call_deadline.map_or_else(|| Instant::now() + self.config.timeout, |d| d.min(Instant::now() + self.config.timeout));
         let response_body_limit = self.response_body_limit;
-        self.ensure_connected()?;
+        self.ensure_connected(deadline)?;
 
         let mut should_reconnect = false;
         let send_res = {
             let reader = self.stream.as_mut().unwrap();
             let tcp = reader.get_mut();
-            tcp.write_all(request_bytes)
-                .and_then(|_| tcp.flush())
+            tcp.set_write_timeout(Some(
+                deadline
+                    .saturating_duration_since(Instant::now())
+                    .min(self.config.timeout),
+            ))
+            .map_err(|e| RpcError::Io(e.to_string()))?;
+            tcp.write_all(request_bytes).and_then(|_| tcp.flush())
         };
 
         if send_res.is_err() {
@@ -349,7 +520,8 @@ impl LiveRpc {
 
         if !should_reconnect {
             let reader = self.stream.as_mut().unwrap();
-            match Self::read_http_response(reader, response_body_limit) {
+            let read_result=if strict_boundary {Self::read_http_response(reader,response_body_limit,deadline)} else {Self::read_http_response_legacy(reader)};
+            match read_result {
                 Ok((status, body, close)) => {
                     if close {
                         self.stream = None;
@@ -364,28 +536,43 @@ impl LiveRpc {
         }
 
         if should_reconnect {
+            if Instant::now() >= deadline {
+                return Err(RpcError::Io(
+                    "HTTP absolute deadline exceeded before retry".into(),
+                ));
+            }
             self.metrics.reconnects += 1;
             self.stream = None;
-            self.stream = Some(self.connect_stream()?);
+            self.stream = Some(self.connect_stream(deadline)?);
 
             let reader = self.stream.as_mut().unwrap();
             let tcp = reader.get_mut();
+            tcp.set_write_timeout(Some(
+                deadline
+                    .saturating_duration_since(Instant::now())
+                    .min(self.config.timeout),
+            ))
+            .map_err(|e| RpcError::Io(e.to_string()))?;
             tcp.write_all(request_bytes)
                 .and_then(|_| tcp.flush())
                 .map_err(|e| RpcError::Io(format!("Write failed after reconnect: {}", e)))?;
 
-            let (status, body, close) = Self::read_http_response(reader, response_body_limit)?;
+            let (status, body, close) = if strict_boundary {Self::read_http_response(reader,response_body_limit,deadline)?} else {Self::read_http_response_legacy(reader)?};
             if close {
                 self.stream = None;
             }
             return Ok((status, body));
         }
 
-        Err(RpcError::RpcFailed("HTTP roundtrip unexpected state".to_string()))
+        Err(RpcError::RpcFailed(
+            "HTTP roundtrip unexpected state".to_string(),
+        ))
     }
 }
 
 impl RpcClient for LiveRpc {
+    fn set_call_deadline(&mut self, deadline: Option<Instant>) { self.call_deadline = deadline; }
+
     fn call_raw(
         &mut self,
         method: &str,
@@ -412,8 +599,8 @@ impl RpcClient for LiveRpc {
             "params": params,
         });
 
-        let body_str = serde_json::to_string(&json_req)
-            .map_err(|e| RpcError::Json(e.to_string()))?;
+        let body_str =
+            serde_json::to_string(&json_req).map_err(|e| RpcError::Json(e.to_string()))?;
 
         let request_str = format!(
             "POST {} HTTP/1.1\r\nHost: {}:{}\r\nContent-Type: application/json\r\nConnection: keep-alive\r\nContent-Length: {}\r\n\r\n{}",
@@ -523,17 +710,72 @@ mod bounded_response_tests {
 
     #[test]
     fn declared_oversized_response_is_rejected_before_body_allocation() {
-        let (stream, server) = response_head("HTTP/1.1 200 OK\r\nContent-Length: 104857600\r\n\r\n");
-        let err = LiveRpc::read_http_response(&mut BufReader::new(stream), Some(1024)).unwrap_err();
+        let (stream, server) =
+            response_head("HTTP/1.1 200 OK\r\nContent-Length: 104857600\r\n\r\n");
+        let err = LiveRpc::read_http_response(
+            &mut BufReader::new(stream),
+            Some(1024),
+            Instant::now() + Duration::from_secs(1),
+        )
+        .unwrap_err();
         assert!(err.to_string().contains("exceeds configured limit"));
         server.join().unwrap();
     }
 
     #[test]
     fn oversized_chunk_is_rejected_before_chunk_allocation() {
-        let (stream, server) = response_head("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1000000\r\n");
-        let err = LiveRpc::read_http_response(&mut BufReader::new(stream), Some(1024)).unwrap_err();
+        let (stream, server) =
+            response_head("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1000000\r\n");
+        let err = LiveRpc::read_http_response(
+            &mut BufReader::new(stream),
+            Some(1024),
+            Instant::now() + Duration::from_secs(1),
+        )
+        .unwrap_err();
         assert!(err.to_string().contains("exceeds configured limit"));
         server.join().unwrap();
+    }
+
+    #[test]
+    fn oversized_header_line_is_rejected_with_bounded_allocation() {
+        let (stream, server) = response_head(&format!(
+            "HTTP/1.1 200 OK\r\nX-Long: {}\r\n\r\n",
+            "x".repeat(LiveRpc::MAX_HTTP_LINE_BYTES + 10)
+        ));
+        let err = LiveRpc::read_http_response(
+            &mut BufReader::new(stream),
+            Some(1024),
+            Instant::now() + Duration::from_secs(1),
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("header line exceeds"));
+        let _ = server.join();
+    }
+
+    #[test]
+    fn slow_drip_status_line_obeys_absolute_deadline() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            for b in b"HTTP/1.1 200 OK\r\n" {
+                if stream.write_all(&[*b]).is_err() {
+                    break;
+                }
+                let _ = stream.flush();
+                thread::sleep(Duration::from_millis(20));
+            }
+        });
+        let stream = TcpStream::connect(addr).unwrap();
+        let start = Instant::now();
+        let err = LiveRpc::read_http_response(
+            &mut BufReader::new(stream),
+            Some(1024),
+            start + Duration::from_millis(90),
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("deadline") || err.to_string().contains("timed out") || err.to_string().contains("temporarily"), "{err}");
+        assert!(start.elapsed() < Duration::from_millis(500));
+        let _ = server.join();
     }
 }

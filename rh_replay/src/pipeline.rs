@@ -1124,6 +1124,7 @@ impl<'w> Pipeline<'w> {
                         }
                         WorkerResult::MarketRefs { id, base_fee_wei, wall } => {
                             if self.batch_touched_pools.is_some() { self.batch_market_changed = true; }
+                            else { self.worker_market_dirty = true; }
                             self.applied_since_last_log.push(AppliedJob::MarketRefs {
                                 id,
                                 base_fee_wei: base_fee_wei.as_ref().ok().copied(),
@@ -1771,6 +1772,10 @@ impl<'w> Pipeline<'w> {
         if let Some((epoch, block, _hash, ns, wall)) = self.last_verified_batch {
             if batch.epoch() != epoch { return Err("epoch change requires explicit runtime resync"); }
             if batch.block() <= block { return Err("duplicate or descending block batch"); }
+            if matches!(batch.scope(), crate::block_batch::CompletionScope::CanonicalFilteredLogs { .. })
+                && batch.block() != block.saturating_add(1) {
+                return Err("canonical block batch gap requires explicit resync");
+            }
             if batch.completed_ns() <= ns || batch.completed_wall() < wall { return Err("batch completion clock regression"); }
         }
         let (mut application_ns, mut application_wall) = self.last_verified_batch
@@ -1789,10 +1794,11 @@ impl<'w> Pipeline<'w> {
         self.pump_bootstrap_results();
         // Empty canonical responses are valid, but do not fabricate an anchor log/tx identity.
         let Some(anchor) = batch.logs().last().map(|entry| entry.log.clone()) else {
-            let mut touched = self.batch_touched_pools.take().unwrap();
-            touched.extend(std::mem::take(&mut self.worker_dirty_pools));
-            if self.worker_market_dirty { self.batch_market_changed = true; self.worker_market_dirty = false; }
-            if self.batch_market_changed { touched.extend(self.store.states.keys().copied()); }
+            let touched = self.batch_touched_pools.take().unwrap();
+            self.worker_dirty_pools.extend(touched.iter().copied());
+            if self.batch_market_changed { self.worker_market_dirty = true; }
+            // Empty blocks have no quote anchor. Keep worker changes pending until a later real
+            // log provides candidate context; do not consume dirty bits without evaluating pairs.
             self.batch_market_changed = false;
             result.touched_pools = touched.into_iter().collect();
             result.touched_pools.sort();
@@ -1824,12 +1830,24 @@ impl<'w> Pipeline<'w> {
         result.touched_pools = touched.iter().copied().collect();
         result.touched_pools.sort();
         let pairs = self.touched_pair_closure(&touched);
+        let mut blocked_pairs = Vec::new();
         if self.block_final_runtime_enabled {
             self.advance_window_coverage(batch.block())?;
-            self.validate_pair_window_coverage(batch.block(), &pairs)?;
+            for (a,b) in &pairs {
+                if let Some(reason)=self.pair_window_coverage_error(batch.block(),a,b) {
+                    blocked_pairs.push(((a.clone(),b.clone()),reason));
+                    self.worker_dirty_pools.insert(*a);
+                    self.worker_dirty_pools.insert(*b);
+                }
+            }
             self.last_completed_canonical_block = Some(batch.block());
         }
         result.evaluated_pairs = pairs.clone();
+        for ((a,b),reason) in &blocked_pairs {
+            result.pair_traces.push(PairEvaluationTrace { pair:Self::trace_pair(a,b), outcome:PairEvaluationOutcome::Unknown,
+                final_state_fingerprint:self.pair_final_state_fingerprint(a,b), gate_summary:Some("block-final pair proof unavailable".into()), gate_reason:Some((*reason).into()) });
+        }
+        let pairs: Vec<_> = pairs.into_iter().filter(|(a,b)| !blocked_pairs.iter().any(|((x,y),_)| x==a && y==b)).collect();
         // No synthetic block timestamp or new fake log identity: the anchor is a real batch log,
         // while evaluation time is separately the verified completion time.
         self.now_ns = batch.completed_ns(); self.now_wall = batch.completed_wall();
@@ -1940,25 +1958,28 @@ impl<'w> Pipeline<'w> {
         Ok(())
     }
 
-    fn validate_pair_window_coverage(&self, block: u64, pairs: &[(PoolId, PoolId)]) -> Result<(), &'static str> {
-        for pid in pairs.iter().flat_map(|(a,b)| [a,b]) {
+    fn pair_window_coverage_error(&self, block: u64, a: &PoolId, b: &PoolId) -> Option<&'static str> {
+        for pid in [a,b] {
             if self.store.states.get(pid).is_some_and(|state| state.block_number > block) {
-                return Err("pair closure Store state is pinned after quote block");
+                return Some("pair closure Store state is pinned after quote block");
             }
-            let Some(meta) = self.wl.pool_meta.get(pid) else { return Err("pair closure pool metadata missing"); };
+            let Some(meta) = self.wl.pool_meta.get(pid) else { return Some("pair closure pool metadata missing"); };
+            // Existing hooked-pool skip runs before all quote/window gates; don't turn an
+            // unsupported venue into a block-wide halt or bypass its existing skip behavior.
+            if self.cfg.skip_hooked_signals && meta.is_v4 && meta.hooks.is_some() { continue; }
             if !meta.is_v3 && !meta.is_v4 { continue; }
-            let window = self.lss.windows.get(&pid_key(pid)).ok_or("pair closure window missing")?;
-            if !window.window.initialized { return Err("pair closure window is not initialized"); }
-            if !window.coverage_valid { return Err("pair closure tickmap replay coverage is invalid"); }
-            let pinned = window.window.pinned_block.filter(|p| *p > 0).ok_or("pair closure window has no trusted pin")?;
-            if pinned > block { return Err("pair closure window snapshot is pinned after quote block"); }
-            let start = self.liquidity_ledger_start_block.ok_or("missing trusted window coverage start")?;
-            if pinned < start { return Err("pair closure window pin predates trusted ledger coverage"); }
+            let Some(window) = self.lss.windows.get(&pid_key(pid)) else { return Some("pair closure window missing"); };
+            if !window.window.initialized { return Some("pair closure window is not initialized"); }
+            if !window.coverage_valid { return Some("pair closure tickmap replay coverage is invalid"); }
+            let Some(pinned) = window.window.pinned_block.filter(|p| *p > 0) else { return Some("pair closure window has no trusted pin"); };
+            if pinned > block { return Some("pair closure window snapshot is pinned after quote block"); }
+            let Some(start) = self.liquidity_ledger_start_block else { return Some("missing trusted window coverage start"); };
+            if pinned < start { return Some("pair closure window pin predates trusted ledger coverage"); }
             if window.covered_through_block.is_none_or(|covered| covered < block) {
-                return Err("pair closure tickmap does not cover quote block");
+                return Some("pair closure tickmap does not cover quote block");
             }
         }
-        Ok(())
+        None
     }
 
     fn liquidity_event_pool_key(event: &DecodedLog) -> Option<String> {
@@ -2782,6 +2803,18 @@ mod block_final_tests {
         for log in logs { b.push(BufferedLog{log,block_hash:[9;32],epoch:1,applied_jobs:vec![]}).unwrap(); }
         b.seal_offline(OfflineCorpusSeal{epoch:1,input_fingerprint:"synthetic-test-subset".into(),completed_ns:2000,completed_wall:101.0}).unwrap()
     }
+    fn canonical_empty(block:u64,completed_ns:u64)->crate::block_batch::VerifiedBlockBatch {
+        let mut b=BlockBatchBuffer::new(block,[9;32],1,"fixture-filter".into(),10,completed_ns+1);
+        b.seal_canonical(crate::block_batch::CanonicalLogsSeal{epoch:1,block,canonical_hash_before:[9;32],canonical_hash_after:[9;32],
+            filter_fingerprint:"fixture-filter".into(),response_complete:true,started_ns:completed_ns-10,completed_ns,completed_wall:101.0},vec![]).unwrap()
+    }
+    fn canonical_with_logs(logs:Vec<DecodedLog>,block:u64,completed_ns:u64)->crate::block_batch::VerifiedBlockBatch {
+        let mut b=BlockBatchBuffer::new(block,[9;32],1,"fixture-filter".into(),10,completed_ns+1);
+        let entries:Vec<_>=logs.into_iter().map(|log|BufferedLog{log,block_hash:[9;32],epoch:1,applied_jobs:vec![]}).collect();
+        for entry in entries.iter().cloned(){b.push(entry).unwrap();}
+        b.seal_canonical(crate::block_batch::CanonicalLogsSeal{epoch:1,block,canonical_hash_before:[9;32],canonical_hash_after:[9;32],
+            filter_fingerprint:"fixture-filter".into(),response_complete:true,started_ns:completed_ns-10,completed_ns,completed_wall:102.0},entries).unwrap()
+    }
     #[test]
     fn block_final_state_apply_has_no_evaluation_and_same_tx_final_state() {
         let cfg=Config::default(); let wl=watchlist();
@@ -2827,6 +2860,15 @@ mod block_final_tests {
         assert_eq!(p.evaluate_verified_batch(empty(101,1,1999)).err(),Some("batch completion clock regression"));
         assert!(p.store.states.is_empty());
     }
+
+    #[test]
+    fn block_final_canonical_api_rejects_height_gap_before_advancing_coverage() {
+        let cfg=Config::default();let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.enable_block_final_runtime(100);
+        p.evaluate_verified_batch(canonical_empty(100,2000)).unwrap();
+        assert_eq!(p.evaluate_verified_batch(canonical_empty(102,3000)).err(),Some("canonical block batch gap requires explicit resync"));
+    }
     #[test]
     fn block_final_installed_snapshot_cannot_overwrite_already_logged_state() {
         let cfg=Config::default();let wl=watchlist();let pid=PoolId::Address([0xaa;20]);
@@ -2870,6 +2912,61 @@ mod block_final_tests {
     }
 
     #[test]
+    fn block_final_empty_batch_preserves_worker_dirty_until_real_anchor() {
+        let cfg=Config::default();let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.enable_block_final_runtime(99);
+        let dirty=PoolId::Address([0xaa;20]);
+        p.apply_log_state(&sync(0xaa,1,2000));p.apply_log_state(&sync(0xbb,2,2000));
+        p.worker_dirty_pools.insert(dirty);
+        let (job_tx,_job_rx)=crossbeam_channel::unbounded();
+        let (result_tx,result_rx)=crossbeam_channel::unbounded();
+        p.set_worker_channels(job_tx,result_rx);
+        result_tx.send(WorkerResult::MarketRefs{id:Some(4),base_fee_wei:Ok(42),wall:101.0}).unwrap();
+        let empty=p.evaluate_verified_batch(canonical_empty(100,2000)).unwrap();
+        assert!(empty.evaluated_pairs.is_empty());
+        assert!(p.worker_dirty_pools.contains(&dirty), "empty block cannot consume an unevaluated worker change");
+        assert!(p.worker_market_dirty,"empty block must retain MarketRefs worker updates");
+        let mut next_log=sync(0xaa,3,2100);next_log.block=101;
+        let sealed=canonical_with_logs(vec![next_log],101,3000);
+        let later=p.evaluate_verified_batch(sealed).unwrap();
+        assert!(later.touched_pools.contains(&PoolId::Address([0xbb;20])));
+        assert_eq!(later.evaluated_pairs.len(),1,"pending worker and market changes close over the real next anchor");
+        assert!(!p.worker_market_dirty);
+    }
+
+    #[test]
+    fn block_final_failed_window_replay_stays_invalid_when_coverage_advances() {
+        let cfg=Config::default();let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.enable_block_final_runtime(100);
+        let key=pid_key(&PoolId::Address([0xbb;20]));
+        let win=crate::window::LocalTickWindow{initialized:true,pinned_block:Some(100),..Default::default()};
+        let mut window=LocalWindow::new(win); window.covered_through_block=None; window.coverage_valid=false;
+        p.lss.windows.insert(key.clone(),window);
+        assert!(p.advance_window_coverage(105).is_ok());
+        assert!(!p.lss.windows[&key].coverage_valid);
+        assert_eq!(p.lss.windows[&key].covered_through_block,None);
+    }
+
+    #[test]
+    fn block_final_future_store_pin_fails_closed_for_touched_pair() {
+        let cfg=Config::default();let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.enable_block_final_runtime(99);
+        let mut log=sync(0xaa,1,2000);log.block=101;
+        let mut other=sync(0xbb,2,1000);other.block=101;
+        p.apply_log_state(&sync(0xaa,1,2000)); p.apply_log_state(&sync(0xbb,2,1000));
+        p.store.states.get_mut(&PoolId::Address([0xbb;20])).unwrap().block_number=102;
+        let mut b=BlockBatchBuffer::new(101,[9;32],1,"fixture-filter".into(),10,10000);
+        b.push(BufferedLog{log,block_hash:[9;32],epoch:1,applied_jobs:vec![]}).unwrap();
+        let sealed=b.seal_offline(OfflineCorpusSeal{epoch:1,input_fingerprint:"synthetic-test-subset".into(),completed_ns:2000,completed_wall:101.0}).unwrap();
+        let result=p.evaluate_verified_batch(sealed).unwrap();
+        assert_eq!(result.candidate_count,0);
+        assert!(result.pair_traces.iter().any(|t|t.gate_reason.as_deref()==Some("pair closure Store state is pinned after quote block")));
+    }
+
+    #[test]
     fn block_final_future_window_pin_fails_closed_for_touched_pair() {
         let cfg=Config::default();
         let raw: serde_json::Value=serde_json::from_str(include_str!("../tests/fixtures/test_watchlist.json")).unwrap();
@@ -2878,34 +2975,45 @@ mod block_final_tests {
         p.enable_block_final_runtime(100);
         let v3=PoolId::Address([0xbb;20]);
         let win=crate::window::LocalTickWindow { initialized:true, pinned_block:Some(101), tick:Some(0), ..Default::default() };
-        p.lss.windows.insert(pid_key(&v3),LocalWindow::new(win));
-        let e=p.evaluate_verified_batch(batch(vec![sync(0xaa,1,2000),sync(0xbb,2,1000)])).err().unwrap();
-        assert!(e.contains("future") || e.contains("coverage is invalid"), "unexpected rejection: {e}");
+        let mut local=LocalWindow::new(win);local.coverage_valid=true;
+        p.lss.windows.insert(pid_key(&v3),local);
+        let e=p.evaluate_verified_batch(batch(vec![sync(0xaa,1,2000),sync(0xbb,2,1000)])).unwrap();
+        assert_eq!(e.candidate_count,0);
+        assert!(e.pair_traces.iter().any(|t|t.gate_reason.as_deref().is_some_and(|r|r.contains("pinned after quote block"))));
     }
 
     #[test]
     fn block_final_runtime_v2_positive_fixture_reaches_existing_candidate_path() {
-        let mut cfg=Config::default(); cfg.min_pool_usd_volume=0.0; cfg.min_net_profit_usd=0.0;
-        cfg.min_effective_excess_bps=0.0; cfg.eth_price_usd=Some(3000.0);
+        let cfg=Config::default();
         let mut raw: serde_json::Value=serde_json::from_str(include_str!("../tests/fixtures/test_watchlist.json")).unwrap();
-        let weth=format_address(&WETH_ADDRESS);
-        raw["pools"]["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]["token0"]=weth.clone().into();
-        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["token0"]=weth.into();
+        let weth="0x0bd7d308f8e1639fab988df18a8011f41eacad73";
+        let usdg="0x5fc5360d0400a0fd4f2af552add042d716f1d168";
+        let factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f";
+        for address in ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] {
+            raw["pools"][address]["token0"]=weth.into();
+            raw["pools"][address]["token1"]=usdg.into();
+            raw["pools"][address]["factory"]=factory.into();
+            raw["pools"][address]["usd_volume"]=500000.0.into();
+            raw["pools"][address]["fee_bps"]=30.0.into();
+            raw["pools"][address]["fee_ok"]=true.into();
+        }
         raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["is_v3"]=false.into();
         raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["venue"]="uniswap_v2".into();
-        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["fee_bps"]=30.0.into();
-        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["fee"]=3000.into();
-        let factory: [u8;20] = hex::decode("c802a440559cee8a66e2023403d34be9084a720e").unwrap().try_into().unwrap();
-        raw["pools"]["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]["factory"]="0xc802a440559cee8a66e2023403d34be9084a720e".into();
-        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["factory"]="0xc802a440559cee8a66e2023403d34be9084a720e".into();
-        raw["pair_index"][0]["pair"][0]=format_address(&WETH_ADDRESS).into();
+        raw["pools"]["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]["venue"]="uniswap_v2".into();
+        raw["pair_index"][0]["pair"]=serde_json::json!([weth,usdg]);
         let wl=RuntimeWatchlist::from_exported(serde_json::from_value(raw).unwrap()).unwrap();
-        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),Some(3000.0));
-        p.v2_fee_table.factories.insert(factory, rh_core::V2FeeTableEntry{fee_numerator:9970,fee_denominator:10000,source:"test verified fixture".into(),verified:true});
+        let mut tax=TaxCache::default();
+        for pool in ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] {
+            tax.tax_results.insert(format!("{weth}|V2_PAIR|{pool}"),serde_json::json!({"rule_version":1,"deficit_bps":0.0}));
+        }
+        let mut p=Pipeline::new(&cfg,&wl,None,tax,PairPersistenceTable::default(),Some(3000.0));
         p.enable_block_final_runtime(99);
-        let result=p.evaluate_verified_batch(batch(vec![sync_wide(0xaa,1,100_000_000_000_000_000_000,200_000_000_000_000_000_000_000),sync_wide(0xbb,2,100_000_000_000_000_000_000,100_000_000_000_000_000_000_000)])).unwrap();
+        let result=p.evaluate_verified_batch(batch(vec![sync_wide(0xaa,1,10_000_000_000_000_000_000,30_000_000_000),sync_wide(0xbb,2,10_000_000_000_000_000_000,30_450_000_000)])).unwrap();
+        let gas_cost=(MEDIAN_GAS_USED as f64*p.market.base_fee_wei.unwrap_or_default() as f64/1e18)*p.market.eth_price_usd.unwrap_or_default();
+        eprintln!("block-final positive fixture: min_profit_usd={} median_gas={} base_fee_wei={:?} eth_usd={:?} derived_gas_cost_usd={} estimate={:?}",
+            cfg.min_net_profit_usd,MEDIAN_GAS_USED,p.market.base_fee_wei,p.market.eth_price_usd,gas_cost,result.signals.first().and_then(|s|s.estimate.as_ref()));
         assert_eq!(result.evaluated_pairs.len(),1);
-        assert!(result.candidate_count>0,"fixture must reach the existing eligible candidate path; traces={:?}",result.pair_traces);
+        assert!(result.candidate_count>0,"fixture must reach existing candidate path; min_profit={} eth_usd={:?}, traces={:?}, signals={:?}",cfg.min_net_profit_usd,p.market.eth_price_usd,result.pair_traces,result.signals);
         assert!(result.pair_traces.iter().any(|t| t.outcome==PairEvaluationOutcome::Candidate));
         assert!(!result.pair_traces[0].final_state_fingerprint.is_empty());
     }

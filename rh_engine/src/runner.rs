@@ -1632,6 +1632,11 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 stop_flag.store(true, Ordering::SeqCst);
             }
             while let Ok(result) = worker.try_result() {
+                if rh_hotpath::node::node_source_invalid() {
+                    gate.halt("BLOCK_FINAL_NODE_EPOCH_INVALID");
+                    stop_flag.store(true, Ordering::SeqCst);
+                    break;
+                }
                 match result {
                     Err(reason) => {
                         eprintln!("[block-final] canonical seal failed: {reason}");
@@ -1640,8 +1645,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         break;
                     }
                     Ok(verified) if !gate.is_halt_latched() => {
-                        let receive_ns = verified.logs().last().and_then(|l| l.log.recv_ns).unwrap_or(verified.verification_started_ns());
-                        let receive_wall = verified.logs().last().and_then(|l| l.log.recv_wall).unwrap_or(verified.completed_wall());
+                        let receive_ns = verified.first_observed_ns().or_else(|| verified.logs().first().and_then(|l| l.log.recv_ns)).unwrap_or(verified.verification_started_ns());
+                        let receive_wall = verified.first_observed_wall().or_else(|| verified.logs().first().and_then(|l| l.log.recv_wall)).unwrap_or(verified.completed_wall());
+                        let receive_source = if verified.first_observed_ns().is_some() { "ws-first-observed" } else { "rpc-acquisition" };
                         let block = verified.block();
                         let hash = verified.block_hash();
                         let verification_started_ns = verified.verification_started_ns();
@@ -1659,7 +1665,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                             }
                             Ok(evaluation) => {
                                 let completed_ns = rh_hotpath::clock::mono_ns();
-                                eprintln!("[block-final] mode=block-final seal=canonical block={block} hash={} filter={} epoch=1 source=rpc scope=canonical-filtered-logs wait_ns={} apply_eval_ns={} logs={} touched={} pairs={} candidates={}",
+                                eprintln!("[block-final] mode=block-final seal=canonical block={block} hash={} filter={} epoch=1 source=canonical-rpc scope=canonical-filtered-logs trigger=block-completion anchor=block-hash log_recv_source={receive_source} canonical_verify_ns={} apply_eval_ns={} logs={} touched={} pairs={} candidates={}",
                                     rh_replay::types::format_b256(&hash),
                                     filter_fp,
                                     evaluation.completed_ns.saturating_sub(verification_started_ns),
@@ -1798,6 +1804,12 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                     if let Some(worker) = &canonical_worker {
                         if log.removed || log.block_hash.is_none() {
                             gate.halt("BLOCK_FINAL_NODE_LOG_INVALID");
+                            stop_flag.store(true, Ordering::SeqCst);
+                            continue;
+                        }
+                        if let Err(reason) = worker.observe_ws_log(&log, 1) {
+                            eprintln!("[block-final] WS observation rejected: {reason}");
+                            gate.halt("BLOCK_FINAL_WS_OBSERVATION_INVALID");
                             stop_flag.store(true, Ordering::SeqCst);
                             continue;
                         }

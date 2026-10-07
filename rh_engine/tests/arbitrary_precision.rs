@@ -189,6 +189,7 @@ fn applied_jobs_and_decision_line_round_trip_in_engine_build() {
         }),
         HotpathEvent::NodeFullLog(NodeFullLogEvent {
             recv_ns: 101,
+            recv_wall_bits: Some(1700000000.0f64.to_bits()),
             parsed_ns: 102,
             block: 81_616_245,
             tx_hash: [0x44; 32],

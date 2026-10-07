@@ -77,6 +77,8 @@ pub struct VerifiedBlockBatch {
     completed_ns: u64,
     completed_wall: f64,
     verification_started_ns: u64,
+    first_observed_ns: Option<u64>,
+    first_observed_wall: Option<f64>,
 }
 
 impl VerifiedBlockBatch {
@@ -88,6 +90,8 @@ impl VerifiedBlockBatch {
     pub fn completed_ns(&self) -> u64 { self.completed_ns }
     pub fn completed_wall(&self) -> f64 { self.completed_wall }
     pub fn verification_started_ns(&self) -> u64 { self.verification_started_ns }
+    pub fn first_observed_ns(&self) -> Option<u64> { self.first_observed_ns }
+    pub fn first_observed_wall(&self) -> Option<f64> { self.first_observed_wall }
 }
 
 pub struct BlockBatchBuffer {
@@ -166,7 +170,7 @@ impl BlockBatchBuffer {
             previous = Some(entry);
         }
         self.sealed = true;
-        Ok(VerifiedBlockBatch { epoch: self.epoch, block: self.block, block_hash: self.hash, logs, scope, completed_ns: ns, completed_wall: wall, verification_started_ns: started_ns })
+        Ok(VerifiedBlockBatch { epoch: self.epoch, block: self.block, block_hash: self.hash, logs, scope, completed_ns: ns, completed_wall: wall, verification_started_ns: started_ns, first_observed_ns: None, first_observed_wall: None })
     }
     pub fn seal_offline(&mut self, proof: OfflineCorpusSeal) -> Result<VerifiedBlockBatch, BatchError> {
         if proof.epoch != self.epoch { return self.fail(BatchError::WrongEpoch); }
@@ -194,7 +198,10 @@ impl BlockBatchBuffer {
             if !r.applied_jobs.is_empty() && r.applied_jobs != old.applied_jobs { return self.fail(BatchError::ConflictingDuplicate); }
             *r = old.clone();
         }
-        self.finish(response, CompletionScope::CanonicalFilteredLogs { filter_fingerprint: proof.filter_fingerprint }, proof.started_ns, proof.completed_ns, proof.completed_wall)
+        let first_observed = self.observed.values().filter_map(|e| Some((e.log.recv_ns?, e.log.recv_wall?))).min_by_key(|v| v.0);
+        let mut sealed = self.finish(response, CompletionScope::CanonicalFilteredLogs { filter_fingerprint: proof.filter_fingerprint }, proof.started_ns, proof.completed_ns, proof.completed_wall)?;
+        if let Some((ns, wall)) = first_observed { sealed.first_observed_ns=Some(ns); sealed.first_observed_wall=Some(wall); }
+        Ok(sealed)
     }
 }
 

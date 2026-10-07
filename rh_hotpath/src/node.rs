@@ -18,6 +18,9 @@ static NODE_SOURCE_INVALID: AtomicBool = AtomicBool::new(false);
 
 pub fn node_source_invalid() -> bool { NODE_SOURCE_INVALID.load(Ordering::SeqCst) }
 fn invalidate_node_source() { NODE_SOURCE_INVALID.store(true, Ordering::SeqCst); }
+fn revoke_on_unstable_full_log(removed: bool, has_block_hash: bool) {
+    if removed || !has_block_hash { invalidate_node_source(); }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HeadStatus { pub age_ms: Option<u64>, pub ws_up: bool }
@@ -304,6 +307,7 @@ pub fn parse_node_frame_full(
 
             return Ok(NodeParsedFrame::FullLog(NodeFullLogEvent {
                 recv_ns,
+                recv_wall_bits: None,
                 parsed_ns,
                 block,
                 tx_hash,
@@ -466,6 +470,9 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                 }
                                 Ok(NodeParsedFrame::FullLog(mut full_log)) => {
                                     full_log.parsed_ns = t_parsed;
+                                    full_log.recv_wall_bits = Some(std::time::SystemTime::now()
+                                        .duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs_f64().to_bits());
+                                    revoke_on_unstable_full_log(full_log.removed, full_log.block_hash.is_some());
                                     config.counters.node_logs.fetch_add(1, Ordering::Relaxed);
                                     if config.tx.try_send(HotpathEvent::NodeFullLog(full_log)).is_err() {
                                         config.counters.dropped.fetch_add(1, Ordering::Relaxed);
@@ -795,7 +802,20 @@ mod publish_head_tests {
     }
 
     fn full_log(block: u64) -> NodeFullLogEvent {
-        NodeFullLogEvent { recv_ns: 1, parsed_ns: 2, block, tx_hash: [0; 32], tx_index: 0, log_index: 0, address: [0; 20], topic0: [0; 32], removed: false, data_len: 0, topics: Vec::new(), data: Vec::new(), block_hash: None }
+        NodeFullLogEvent { recv_ns: 1, recv_wall_bits: Some(1.0f64.to_bits()), parsed_ns: 2, block, tx_hash: [0; 32], tx_index: 0, log_index: 0, address: [0; 20], topic0: [0; 32], removed: false, data_len: 0, topics: Vec::new(), data: Vec::new(), block_hash: None }
+    }
+
+    #[test]
+    fn removed_or_unanchored_full_log_revokes_epoch_synchronously() {
+        crate::node::reset_latest_node_head(10);
+        crate::node::revoke_on_unstable_full_log(true, true);
+        assert!(crate::node::node_source_invalid());
+        crate::node::reset_latest_node_head(10);
+        crate::node::revoke_on_unstable_full_log(false, false);
+        assert!(crate::node::node_source_invalid());
+        crate::node::reset_latest_node_head(10);
+        crate::node::revoke_on_unstable_full_log(false, true);
+        assert!(!crate::node::node_source_invalid());
     }
 
     #[test]

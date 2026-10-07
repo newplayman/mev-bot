@@ -290,6 +290,8 @@ pub struct NodeLogEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NodeFullLogEvent {
     pub recv_ns: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recv_wall_bits: Option<u64>,
     pub parsed_ns: u64,
     pub block: u64,
     #[serde(
@@ -516,6 +518,7 @@ mod tests {
     fn test_event_serde_node_full_log() {
         let ev = HotpathEvent::NodeFullLog(NodeFullLogEvent {
             recv_ns: 123456789,
+            recv_wall_bits: Some(1700000000.0f64.to_bits()),
             parsed_ns: 123457000,
             block: 26000000,
             tx_hash: [0xaa; 32],

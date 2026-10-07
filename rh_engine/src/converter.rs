@@ -35,6 +35,7 @@ mod tests {
     fn test_converter_node_full_log_to_raw_log() {
         let log = NodeFullLog {
             recv_ns: 1000,
+            recv_wall_bits: None,
             parsed_ns: 2000,
             block: 100,
             tx_hash: [0x11; 32],
@@ -83,4 +84,3 @@ mod tests {
         assert!(!decoded.removed);
     }
 }
-

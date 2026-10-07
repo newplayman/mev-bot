@@ -131,6 +131,10 @@ pub trait RpcClient {
 
     fn set_call_id(&mut self, _id: Option<u64>) {}
 
+    /// Optional absolute deadline for the next transport call. Live transports enforce it in
+    /// connect, write and each individual read; tape/mock clients may ignore it.
+    fn set_call_deadline(&mut self, _deadline: Option<std::time::Instant>) {}
+
     fn miss_count(&self) -> u64 {
         0
     }
