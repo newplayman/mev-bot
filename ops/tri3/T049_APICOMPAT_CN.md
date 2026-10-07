@@ -5,8 +5,8 @@
 本清单为针对提议的 `quote_valid` 字段以及 `cachepair` 缓存修复方案构建的独立生产 API 与集成构建兼容性清单。本评估严格基于提供的 7 个固定原始输入源文件，不涉及并发变更中的工作区，不部署任何生产二进制。
 
 ### 规则执行记录
-1. **结论动态拼装，禁止写死结论性语句**：
-   - 裁决状态：`VERDICT_STATUS=PASS`
+1. **文本清单检查结果，不能代替真实编译**：
+   - 文本检查状态：`VERDICT_STATUS=PASS`；API 编译对应仍 UNKNOWN
    - 检查项通过：`PASSED_CHECKS=3/3`（`diff=0`）
    - 检查项失败：`FAILED_CHECKS=0/3`（`diff=0`）
    - 显式通知：结论为负是可接受、甚至预期的结果，不进行粉饰。
@@ -131,7 +131,7 @@
 2. **源码树同步**：引入完整 `rh_core`、`rh_quote` 等内部 crate 源码，配置外部离线只读 target 目录（`offline locked target external`）。
 3. **字段变更同步**：
    - 在 `TriDecisionRecord` 添加 `pub quote_valid: bool`。
-   - 同步修改 `tri_runner.rs:348` 处结构体实例化，赋值 `quote_valid: best.quote.is_some()`。
+   - 同步修改 `tri_runner.rs:348` 处结构体实例化，仅将真实 quote 与请求输入成对核对，并验证 gross==total_out-input、terminalout==lastleg、各腿正输出后赋值 quote_valid；Some 本身不足。
    - 检查并适配 `rh_replay` 等外部 crate 中关于 `TriDecisionRecord` 的反序列化或构造点。
 4. **编译告警与兼容性验证**：
    - 运行真实 `cargo check --offline`，确认无 `E0063`（缺少字段）、无 `E0609`（未知字段）编译错误。
