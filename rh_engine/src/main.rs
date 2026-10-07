@@ -716,7 +716,6 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         dump_state_at_log: None,
         max_tape_fallback_rate: 0.0,
         orders_per_log: args.orders_per_log,
-        quote_mode: rh_replay::config::QuoteMode::Legacy,
         check_subset_all: None,
         check_subset_best1: None,
     };
@@ -1093,7 +1092,6 @@ pub fn build_check_determinism_config(
         dump_state_at_log: if args.dump_state_at_log == u64::MAX { None } else { Some(args.dump_state_at_log) },
         max_tape_fallback_rate: args.max_tape_fallback_rate,
         orders_per_log: effective_orders_per_log,
-        quote_mode: rh_replay::config::QuoteMode::Legacy,
         check_subset_all: None,
         check_subset_best1: None,
     };
@@ -1123,11 +1121,13 @@ pub fn build_check_determinism_config(
 
 fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
     let (cfg, _) = build_check_determinism_config(args)?;
-    let stats = rh_replay::replay::run_replay(&cfg)
-        .map_err(|e| anyhow::anyhow!(e))?;
     if cfg.quote_mode == rh_replay::config::QuoteMode::BlockFinal {
+        rh_replay::replay::run_block_final_offline(&cfg)
+            .map_err(|e| anyhow::anyhow!(e))?;
         println!("[CheckDeterminism] Offline block-final replay completed; inspect summary.json and raw_diff.jsonl.");
     } else {
+        let stats = rh_replay::replay::run_check_decisions(&cfg)
+            .map_err(|e| anyhow::anyhow!(e))?;
         println!(
             "[CheckDeterminism] Successfully verified exact reproduction: {} logs, {} signals, 0 tape miss",
             stats.logs_matched, stats.signals_matched
