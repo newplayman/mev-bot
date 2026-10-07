@@ -101,7 +101,8 @@ class Graph:
                 "excluded": dict(self.excluded), "max_pools_per_pair": self.max_pools_per_pair}
 
 
-def build_graph(meta: Dict[str, Dict[str, Any]], max_pools_per_pair: int = 3, v2_fee_bps: int = 0) -> Graph:
+def build_graph(meta: Dict[str, Dict[str, Any]], max_pools_per_pair: int = 3, v2_fee_bps: int = 0,
+                v2_fee_table: Optional[Dict[str, Any]] = None) -> Graph:
     """token -> pool adjacency from pool metadata.  Keeps status==RESOLVED pools with a known fee and a known venue
     (v2 / v3-like / v4 incl. hooked); single-pool pairs are KEPT (a triangle needs them).  Per token pair only the
     `max_pools_per_pair` pools with the highest usd_volume.  V2 pools without a trustworthy fee are dropped unless
@@ -111,6 +112,11 @@ def build_graph(meta: Dict[str, Dict[str, Any]], max_pools_per_pair: int = 3, v2
     by_pair: Dict[frozenset, List[PoolRec]] = {}
     for pool, m in meta.items():
         pool = pool.lower()
+        inferred = (v2_fee_table or {}).get(pool)
+        if isinstance(inferred, dict):
+            inferred = inferred.get("fee_bps") if inferred.get("status") != "UNRESOLVED" else None
+        if isinstance(inferred, int) and 0 < inferred < 10000:
+            m = dict(m, fee=inferred, _v2_fee_source="INFERRED")
         if str(m.get("status") or "").upper() != "RESOLVED":
             g.excluded["NOT_RESOLVED"] += 1
             continue
@@ -138,6 +144,9 @@ def build_graph(meta: Dict[str, Dict[str, Any]], max_pools_per_pair: int = 3, v2
         if info["venue"] != venue:
             g.excluded["VENUE_MISMATCH"] += 1
             continue
+        if venue == "v2" and m.get("_v2_fee_source") == "INFERRED":
+            info["v2_fee_source"] = "INFERRED"
+            info["v2_fee_assumed"] = False
         if venue == "v4" and O.keccak_hex(key) != pool:
             g.excluded["POOLKEY_MISMATCH"] += 1
             continue
@@ -350,6 +359,9 @@ class TriQuoter:
             "hooked_legs": hooked_legs, "hook_gas_not_modeled": hooked_legs > 0 and self.hook_gas_extra == 0,
             "v2_fee_assumed": any(bool(r.info.get("v2_fee_assumed")) for r in recs),
             "v2_fee_assumed_legs": [bool(r.info.get("v2_fee_assumed")) for r in recs],
+            "v2_fee_source_legs": [r.info.get("v2_fee_source", "ASSUMED" if r.info.get("v2_fee_assumed") else "VERIFIED")
+                                   if r.venue == "v2" else None for r in recs],
+            "v2_fee_inferred_legs": [bool(r.info.get("v2_fee_source") == "INFERRED") for r in recs],
             "eth_usd": eth, "base_fee_wei": base_fee, "gas_units": gas_units, "gas_usd": gas_usd,
             "gas_note": "ESTIMATE（2 腿 MEDIAN_GAS_USED x 1.5，未实测 3 腿）", "rpc_calls_quoter": 1,
             "still_positive_next_block": None, "next_block_gross_usd": None,
@@ -430,6 +442,8 @@ class TriStats:
         self.cycles_enumerated = 0
         self.status: Counter = Counter()            # cycle-level
         self.cycles_sent = 0                        # cycles that reached the quoter RPC
+        self.v2_fee_inferred_rows = 0
+        self.v2_fee_assumed_rows = 0
         self.hook_reasons: Counter = Counter()
         self.skip_other: Counter = Counter()
         self.records_seen = 0
@@ -451,6 +465,8 @@ class TriStats:
                  "status_minute_series": dict(self.minute),
                  "records_seen": self.records_seen, "skip_other": dict(self.skip_other),
                  "hook_revert_top20": hook_top, "hook_revert_label": HOOK_REVERT_LABEL}
+            d["v2_fee_inferred_rows"] = self.v2_fee_inferred_rows
+            d["v2_fee_assumed_rows"] = self.v2_fee_assumed_rows
         calls = client.total()
         d.update({"quote_calls": tq.quote_calls,
                   "calls_per_cycle": (tq.quote_calls / self.cycles_sent) if self.cycles_sent else None,
@@ -585,6 +601,9 @@ class TriScheduler:
             status, row = ST_ERROR, {"error": "QUOTE_EXCEPTION:" + str(ex)[:150]}
         with st.lock:
             st.status[status] += 1
+            if status == ST_QUOTED:
+                st.v2_fee_inferred_rows += int(any(row.get("v2_fee_inferred_legs") or []))
+                st.v2_fee_assumed_rows += int(bool(row.get("v2_fee_assumed")))
             st.minute[time.strftime("%Y-%m-%dT%H:%M", time.gmtime()) + ":" + status] += 1
             if status != ST_STALE and "head" in row and row.get("rpc_calls_quoter"):
                 st.cycles_sent += 1
@@ -764,6 +783,7 @@ def parse_args(argv=None):
                    help="ESTIMATE: 2-leg MEDIAN_GAS_USED (tools/stock_token_radar_engine.py:105) x 1.5")
     p.add_argument("--hook-gas-extra", type=int, default=0, help="extra gas PER hooked leg (0 = hook gas NOT modeled)")
     p.add_argument("--v2-fee-bps", type=int, default=0, help="assumed V2 fee when the registry has none (0 = drop such V2 pools)")
+    p.add_argument("--v2-fee-file", type=Path, default=None, help="pool fee JSON emitted by tri_assumed_verify.py; overrides per-pool")
     p.add_argument("--bases", type=str, default="USDG,WETH")
     p.add_argument("--max-pools-per-pair", type=int, default=3)
     p.add_argument("--max-z", type=int, default=5)
@@ -786,7 +806,10 @@ def main(argv=None) -> int:
     meta = load_graph_meta(a.watchlist, a.registry)
     if not meta:
         raise SystemExit("no pool metadata: give --watchlist and/or --registry")
-    graph = build_graph(meta, a.max_pools_per_pair, a.v2_fee_bps)
+    fee_table = json.loads(a.v2_fee_file.read_text(encoding="utf-8")) if a.v2_fee_file else None
+    if fee_table and "fee_table" in fee_table:
+        fee_table = fee_table["fee_table"]
+    graph = build_graph(meta, a.max_pools_per_pair, a.v2_fee_bps, fee_table)
     if not graph.pools:
         raise SystemExit("empty pool graph (no RESOLVED pools with known fee/venue)")
     cfg = {"max_rps": a.max_rps, "quiet_rps": a.quiet_rps, "quiet_file": a.quiet_file, "pause_file": a.pause_file,

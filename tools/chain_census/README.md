@@ -165,3 +165,10 @@ python3 -m tools.chain_census.onchain_quoter --follow-glob '/data/census_p3as*/e
 ```bash
 python3 -m tools.chain_census.tri_scanner --follow-glob '/data/census_p3as*/eng/decisions.jsonl' --watchlist /data/census_work/watchlist.json --registry /data/census_work/pool_registry.json --rpc http://127.0.0.1:8547 --quoter-bytecode-file /data/census_work/TriangularQuoter.bin-runtime.hex --out /data/census_work/onchain/tri_quotes.jsonl.gz --stop-file /data/census_work/STOP_ONCHAIN
 ```
+
+假设费率离线复核（不访问 RPC）：读取 census shard 的 V2 Sync/Swap 事件，并对 tri quote 行做小额费率敏感性重估。推断状态不确定的池不替换 30 bps 假设，也不计入通过头条。
+```bash
+python3 -m tools.chain_census.tri_assumed_verify --shards-dir /data/census_p3asN/logs --tri-quotes /data/census_work/tri_p3b/tri_quotes.jsonl.gz --out /data/census_work/tri_p3b/tri_assumed_fee_review.json
+python3 -m tools.chain_census.tri_scanner --follow-glob '/data/census_p3as*/eng/decisions.jsonl' --watchlist /data/census_work/watchlist.json --registry /data/census_work/pool_registry.json --v2-fee-file /data/census_work/tri_p3b/tri_assumed_fee_review.json --out /data/census_work/tri_p3b/tri_quotes_inferred.jsonl.gz
+```
+该复核采用 out' = out × Π(1−f)/(1−0.003) 的小额近似，假定路径与储备不变；费率比例校正不包含价格冲击。对非微额交换，忽略价格冲击通常高估费率变化带来的绝对输出差；结果证据等级为“推算”，不是历史区块精确重放或成交证据。

@@ -1193,3 +1193,54 @@ def test_report_degrade_prefix_reaches_tri_conclusion():
     rep = {"report_flags": ["EPISODES_UNFILTERED"], "tri_quotes": sec}
     R._degrade(rep)
     assert rep["tri_quotes"]["conclusion"].startswith("[降级: EPISODES_UNFILTERED] ")
+
+
+def test_tri_inferred_fee_override_and_three_report_buckets():
+    meta = {A: {"status":"RESOLVED", "token0":USDG, "token1":X, "kind":"v2", "fee":0}}
+    graph = T.build_graph(meta, v2_fee_bps=30, v2_fee_table={A:{"fee_bps":25,"status":"CONSISTENT_TIGHT"}})
+    assert graph.pools[A].info["v2_fee_bps"] == 25
+    assert graph.pools[A].info["v2_fee_source"] == "INFERRED"
+    assert graph.pools[A].info["v2_fee_assumed"] is False
+    inferred = dict(trow(G1, 100, 4.0), v2_fee_source_legs=["INFERRED", None, None],
+                    v2_fee_inferred_legs=[True, False, False], v2_fee_assumed_legs=[False]*3)
+    assumed = dict(trow(G2, 100, 8.0), v2_fee_assumed_legs=[True, False, False])
+    verified = dict(trow(G3, 100, 3.0), v2_fee_assumed_legs=[False]*3)
+    sec = R.tri_quotes_section([inferred, assumed, verified], None)
+    assert sec["inferred_fee"]["rows"] == 1 and sec["assumed_fee"]["rows"] == 1
+    assert sec["positive_net"] == 1
+
+
+def test_tri_assumed_fee_reestimate_exact_scaling_and_unresolved():
+    from tools.chain_census.tri_assumed_verify import reestimate
+    row = {"pools":[A, B], "venues":["v2", "v3"], "v2_fee_assumed_legs":[True, False],
+           "gross_usd":10.0, "net_usd":8.0}
+    got = reestimate(row, {A.lower():{"fee_bps":25,"status":"CONSISTENT_TIGHT"}})
+    expected = 10.0 * (0.9975 / 0.997)
+    assert got["gross_usd"] == pytest.approx(expected)
+    assert got["net_usd"] == pytest.approx(8 + expected - 10)
+    assert reestimate(row, {A.lower():{"fee_bps":25,"status":"UNRESOLVED"}})["classification"] == "无法判定"
+
+
+def test_tri_fee_inference_adapts_shard_v2_sync_swap_layout(tmp_path):
+    import gzip, json
+    from tools.chain_census.collect import TOPIC_V2_SYNC, TOPIC_V2_SWAP
+    from tools.chain_census.tri_assumed_verify import infer_pool_table
+    pool = A.lower()
+    # Canonical V2 Swap: amount0In=100, amount1Out=98; Sync carries post-reserves.
+    # With pre-reserves 10000/10000 this is feasible at the 20 bps integer fee.
+    def word(n): return f"{n:064x}"
+    records=[]
+    pre0, pre1 = 10000, 10000
+    for i in range(5):
+        ain=100+i; out=(ain*9970*10000)//(10000*10000+ain*9970)
+        post0, post1=pre0+ain, pre1-out
+        records += [
+            {"address":pool,"topics":[TOPIC_V2_SYNC],"data":"0x"+word(post0)+word(post1),"blockNumber":hex(100+i),"transactionIndex":"0x0","logIndex":"0x0"},
+            {"address":pool,"topics":[TOPIC_V2_SWAP],"data":"0x"+word(ain)+word(0)+word(0)+word(out)+word(0)+word(0),"blockNumber":hex(100+i),"transactionIndex":"0x0","logIndex":"0x1"},
+        ]
+        pre0, pre1 = post0, post1
+    with gzip.open(tmp_path/"logs_100_200.jsonl.gz","wt") as f:
+        for r in records: f.write(json.dumps(r)+"\n")
+    table=infer_pool_table(tmp_path,[pool])
+    assert table[pool]["total_swaps"] == 5
+    assert table[pool]["status"] in ("CONSISTENT_TIGHT", "UNRESOLVED")

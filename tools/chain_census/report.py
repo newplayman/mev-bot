@@ -1095,10 +1095,15 @@ def tri_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any
     def is_assumed_fee(r: Dict[str, Any]) -> bool:
         val = r.get("v2_fee_assumed")
         return val is True or (isinstance(val, list) and any(val)) or any(r.get("v2_fee_assumed_legs") or [])
+    def is_inferred_fee(r: Dict[str, Any]) -> bool:
+        return any(r.get("v2_fee_inferred_legs") or []) or "INFERRED" in (r.get("v2_fee_source_legs") or [])
     assumed_rows = [r for r in quoted if is_assumed_fee(r)]
-    quoted = [r for r in quoted if not is_assumed_fee(r)]
-    verified_status = Counter(r.get("status") for r in rows if not is_assumed_fee(r))
+    inferred_rows = [r for r in quoted if not is_assumed_fee(r) and is_inferred_fee(r)]
+    verified_rows = [r for r in quoted if not is_assumed_fee(r) and not is_inferred_fee(r)]
+    quoted = verified_rows
+    verified_status = Counter(r.get("status") for r in rows if not is_assumed_fee(r) and not is_inferred_fee(r))
     assumed_status = Counter(r.get("status") for r in rows if is_assumed_fee(r))
+    inferred_status = Counter(r.get("status") for r in rows if not is_assumed_fee(r) and is_inferred_fee(r))
     pos_g = [r for r in quoted if r.get("gross_usd") is not None and r["gross_usd"] > 0]
     pos_n = [r for r in quoted if r.get("net_usd") is not None and r["net_usd"] > 0]
     known = [r for r in pos_g if r.get("still_positive_next_block") is not None]
@@ -1119,7 +1124,10 @@ def tri_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any
         stats_view["pre_signal_rows"] = len(pre_signal)
     sec: Dict[str, Any] = {
         "available": True, "rows": len(rows), "status_counts": dict(sc),
-        "verified_status_counts": dict(verified_status), "assumed_status_counts": dict(assumed_status), "quoted": len(quoted),
+        "verified_status_counts": dict(verified_status), "inferred_status_counts": dict(inferred_status),
+        "assumed_status_counts": dict(assumed_status), "quoted": len(quoted),
+        "inferred_fee": {"rows": len(inferred_rows), "positive_profit_rows": sum(1 for r in inferred_rows if r.get("net_usd", 0) > 0),
+                          "positive_net_usd": sum(float(r.get("net_usd", 0)) for r in inferred_rows if isinstance(r.get("net_usd"), (int, float)))},
         "positive_gross": len(pos_g), "positive_net": len(pos_n),
         "next_block_known": len(known),
         "next_block_still_positive_share": (sum(1 for r in known if r["still_positive_next_block"]) / len(known)) if known else None,
@@ -1132,7 +1140,7 @@ def tri_quotes_section(rows: List[Dict[str, Any]], stats: Optional[Dict[str, Any
     detail = None
     if versions is not None:
         from tools.chain_census.onchain_stock_flow import stock_flow_cycles
-        sf = stock_flow_cycles(quoted + assumed_rows, versions, static_min_blocks)
+        sf = stock_flow_cycles(quoted + inferred_rows + assumed_rows, versions, static_min_blocks)
         detail = sf.pop("flow_items_detail")
         sec["stock_flow"] = sf
         items = [{"value": d["value"], "venue_combo": d["venue_combo"], "hooked_legs": d["hooked_legs"], "tokens": d["tokens"]}
@@ -1563,6 +1571,7 @@ def render_md(r: Dict[str, Any]) -> str:
         st = tq.get("stats") or {}
         if st:
             L.append(f"- 覆盖率: trigger={st.get('triggers_total')} enumerated={st.get('cycles_enumerated')} eligible={st.get('enumerated_eligible')} quoted={st.get('quoted_total')} coverage_cycles={st.get('coverage_cycles')}；丢弃占比(STALE/SUPERSEDED/THROTTLED/HEAD_BEHIND_SIGNAL)={st.get('drop_share_of_enumerated')}；逐分钟={st.get('status_minute_series')}")
+            L.append(f"- 费率行计数: verified={st.get('quoted_total', 0) - st.get('v2_fee_inferred_rows', 0) - st.get('v2_fee_assumed_rows', 0)} inferred={st.get('v2_fee_inferred_rows', 0)} assumed={st.get('v2_fee_assumed_rows', 0)}")
             L.append(f"- rps需求估算（ESTIMATE，按实测 calls_per_cycle 外推）: {st.get('estimated_rps_for_coverage')}")
             L.append(f"- 字节码 SHA-256: {st.get('bytecode_sha256')}")
         sf = tq["stock_flow"]
@@ -1570,6 +1579,9 @@ def render_md(r: Dict[str, Any]) -> str:
         if ps.get("rows"):
             L.append(f"- **警告 ONCHAIN_PRE_SIGNAL_ROWS**: {ps['rows']} 行 head < trigger_block，参考净利 {ps['reference_net_usd']:.6g} USD；已排除所有金额")
         af = tq.get("assumed_fee", {})
+        inf = tq.get("inferred_fee", {})
+        if inf.get("rows"):
+            L.append(f"- 推断费率 inferred_fee（独立于 verified/assumed）: {inf['rows']} 环，正利润 {inf['positive_profit_rows']}，正净利 {inf['positive_net_usd']:.6g} USD；证据等级为推算")
         if af.get("rows"):
             L.append(f"- 假设费率 assumed_fee（不进入已验证金额/头条）: {af['rows']} 环，正利润 {af['positive_profit_rows']}；"
                      f"flow {af['flow_value_usd']:.6g} USD，stock {af['stock_value_usd']:.6g} USD")
