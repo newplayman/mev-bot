@@ -18,6 +18,7 @@ fn test_corpus_round_trip() {
     let corpus_path = dir.path().join("test_corpus.jsonl.gz");
 
     let log1 = NodeFullLog {
+        recv_wall_bits: None,
         recv_ns: 100_000,
         parsed_ns: 200_000,
         block: 100,
@@ -34,6 +35,7 @@ fn test_corpus_round_trip() {
     };
 
     let log2 = NodeFullLog {
+        recv_wall_bits: None,
         recv_ns: 300_000,
         parsed_ns: 400_000,
         block: 101,
@@ -50,6 +52,7 @@ fn test_corpus_round_trip() {
     };
 
     let log3 = NodeFullLog {
+        recv_wall_bits: None,
         recv_ns: 500_000,
         parsed_ns: 600_000,
         block: 102,
@@ -452,6 +455,7 @@ fn test_corpus_recv_wall_round_trip() {
     let mut writer = CorpusWriter::from_path(&corpus_path, Some("http://127.0.0.1:8547")).unwrap();
 
     let log = NodeFullLog {
+        recv_wall_bits: None,
         recv_ns: 123_456_789,
         parsed_ns: 123_460_000,
         block: 81000000,
@@ -492,6 +496,7 @@ fn test_corpus_recv_wall_bits_round_trip_bit_exact() {
     let mut writer = CorpusWriter::from_path(&corpus_path, Some("http://127.0.0.1:8547")).unwrap();
 
     let log = NodeFullLog {
+        recv_wall_bits: None,
         recv_ns: 987_654_321,
         parsed_ns: 987_660_000,
         block: 387_140_813,
@@ -559,6 +564,7 @@ fn test_new_format_live_recording_clock_and_job_id_round_trip() {
     let corpus_path = dir.path().join("corpus.jsonl.gz");
     let wall_bits = 0x41D9_6258_F108_A650u64;
     let log = NodeFullLog {
+        recv_wall_bits: None,
         recv_ns,
         parsed_ns: recv_ns + 500,
         block: 100,
@@ -658,6 +664,7 @@ fn test_check_determinism_uses_exact_corpus_startup_clock() {
         )
         .unwrap();
         let log = NodeFullLog {
+        recv_wall_bits: None,
             recv_ns,
             parsed_ns: recv_ns + 500,
             block: 100,
