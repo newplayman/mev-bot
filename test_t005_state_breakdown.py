@@ -233,7 +233,7 @@ class TestStateBreakdown(unittest.TestCase):
         self.assertEqual(res["exception_families"]["conservation_delta"], 0)
         self.assertEqual(res["rollups"]["historical_state_unavailable"], 152175)
         self.assertEqual(res["rollups"]["ticks_layer_stale"], 725)
-        self.assertEqual(res["rollups"]["total_node_state_pruning"], 152900)
+        self.assertEqual(res["rollups"]["historical_plus_stale_cause_unverified"], 152900)
 
         # Check recalc comparison deltas
         rc = res["recalc_comparison"]

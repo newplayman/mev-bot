@@ -245,8 +245,8 @@ def analyze_state_breakdown(
             "historical_state_unavailable": historical_state_total,
             "historical_state_ratio": historical_share_of_incomplete,
             "ticks_layer_stale": family_counts["ticks_layer_stale"],
-            "total_node_state_pruning": node_state_pruning_total,
-            "total_node_state_pruning_ratio": node_pruning_share_of_incomplete,
+            "historical_plus_stale_cause_unverified": node_state_pruning_total,
+            "historical_plus_stale_ratio": node_pruning_share_of_incomplete,
             "distinct_missing_pool_addresses": len(set(missing_pool_addresses)),
         },
         "opportunity_attribution_limitation": {
@@ -302,8 +302,8 @@ def render_markdown_report(analysis: Dict[str, Any]) -> str:
         "v4_ticks_historical": "V4 ticks extsload failed due to historical state unavailable",
         "v4_tick_bitmap_historical": "V4 tickBitmap extsload failed due to historical state unavailable",
         "other_historical": "Other calls failed due to historical state unavailable",
-        "ticks_layer_stale": "Geth/Nitro layer stale trie node pruned",
-        "slot0_subcall": "V3 slot0 multicall subcall failed (non-state-pruning RPC subcall error)",
+        "ticks_layer_stale": "Layer stale / missing trie node error; root cause unverified",
+        "slot0_subcall": "V3 slot0 multicall subcall failed (cause unverified RPC subcall error)",
         "missing_pool": "PoolState absent from PoolStateStore (pool event not yet ingested)",
         "local_market_ref": "Base fee or ETH price reference missing at evaluation time",
         "unknown_reasons": "Unrecognized error reason strings (count conservation buffer)",
@@ -327,7 +327,7 @@ def render_markdown_report(analysis: Dict[str, Any]) -> str:
     lines.append("## 3. High-Level Rollups & State Pruning Impact")
     lines.append(f"- **Historical State Unavailable (`code -32000`)**: `{ro['historical_state_unavailable']}` ({ro['historical_state_ratio'] * 100:.4f}%)")
     lines.append(f"- **Layer Stale Trie Pruned**: `{ro['ticks_layer_stale']}`")
-    lines.append(f"- **Total Node State Pruning Combined**: `{ro['total_node_state_pruning']}` ({ro['total_node_state_pruning_ratio'] * 100:.4f}%)")
+    lines.append(f"- **Historical + stale rows (root cause unverified)**: `{ro['historical_plus_stale_cause_unverified']}` ({ro['historical_plus_stale_ratio'] * 100:.4f}%)")
     lines.append(f"- **Missing Pool State Rows**: `{counts['missing_pool']}` (Distinct Pool Addresses: `{ro['distinct_missing_pool_addresses']}`)")
     lines.append(f"- **Slot0 Subcall Failed**: `{counts['slot0_subcall']}`")
     lines.append(f"- **Missing Local Market Reference**: `{counts['local_market_ref']}`")
