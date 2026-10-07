@@ -53,6 +53,7 @@ use rh_hotpath::node::{run_node_ingest, NodeIngestConfig};
 use rh_hotpath::stats::LiveCounters;
 use rh_replay::clock::ClockMode;
 use rh_replay::loader::load_watchlist;
+use rh_replay::compare::Local2DedupTicket;
 use rh_replay::pipeline::{LogOutcome, Pipeline};
 use rh_replay::replay::V4_POOL_MANAGER_ADDRESS;
 use rh_replay::rpc::RpcClient;
@@ -76,6 +77,82 @@ use std::time::{Duration, Instant, SystemTime};
 #[cfg(feature = "test-mock")]
 const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
 const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
+
+trait Local2DedupCommit {
+    fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket);
+}
+
+impl Local2DedupCommit for Pipeline<'_> {
+    fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket) {
+        Pipeline::record_local2_order_sent(self, ticket);
+    }
+}
+
+fn commit_local2_ticket_if_sent<P: Local2DedupCommit>(
+    pipeline: &mut P,
+    ticket: Option<Local2DedupTicket>,
+    result: &crate::order_flow::OrderResult,
+) {
+    if matches!(result, crate::order_flow::OrderResult::Sent { .. }) {
+        if let Some(ticket) = ticket {
+            pipeline.record_local2_order_sent(ticket);
+        }
+    }
+}
+
+fn handle_order_and_commit_sent(
+    order_path: &mut OrderPath,
+    pipeline: &mut Pipeline<'_>,
+    order: &serde_json::Value,
+    stamps: &OrderStamps,
+    head: u64,
+    ticket: Option<Local2DedupTicket>,
+) -> crate::order_flow::OrderResult {
+    let result = order_path.handle_order(order, stamps, head);
+    commit_local2_ticket_if_sent(pipeline, ticket, &result);
+    result
+}
+
+#[cfg(test)]
+mod local2_sent_ticket_tests {
+    use super::commit_local2_ticket_if_sent;
+    use crate::order_flow::OrderResult;
+    use rh_replay::compare::Local2DedupTicket;
+    use std::cell::RefCell;
+
+    #[test]
+    fn only_exact_sent_result_commits_candidate_ticket() {
+        #[derive(Default)]
+        struct CommitLog(RefCell<Vec<Local2DedupTicket>>);
+        impl super::Local2DedupCommit for CommitLog {
+            fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket) {
+                self.0.borrow_mut().push(ticket);
+            }
+        }
+        let mut pipeline = CommitLog::default();
+        let ticket = Local2DedupTicket {
+            dk: ("a".into(), "b".into(), 900),
+            fingerprint: "fp-ticket".into(),
+            block: 900,
+        };
+
+        for result in [
+            OrderResult::RefusedByMode { order_id: "x".into() },
+            OrderResult::Refused { code: "gate_in_flight".into(), detail: "held".into() },
+            OrderResult::Error("submit failure".into()),
+        ] {
+            commit_local2_ticket_if_sent(&mut pipeline, Some(ticket.clone()), &result);
+            assert!(pipeline.0.borrow().is_empty());
+        }
+        commit_local2_ticket_if_sent(
+            &mut pipeline,
+            Some(ticket.clone()),
+            &OrderResult::Sent { order_id: "x".into(), tx_hash: "0xabc".into() },
+        );
+        assert_eq!(&*pipeline.0.borrow(), &[ticket]);
+        println!("ORDER_RESULT_TICKET_BRANCH refused_by_mode/refused/error=unmarked sent=marked");
+    }
+}
 
 #[cfg(feature = "live")]
 struct ShutdownCompletion(Arc<AtomicBool>);
@@ -1461,6 +1538,11 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         pair_persistence,
         args.eth_price_usd,
     );
+    if mode != EngineMode::Shadow {
+        let gate_probe = gate.clone();
+        pl.set_gate_in_flight_reader(Arc::new(move || gate_probe.has_in_flight()));
+        pl.set_winner_dedup_on_sent(true);
+    }
     pl.set_worker_channels(worker_pool.job_sender(), worker_pool.result_receiver());
     pl.startup_eager_bootstrap_live(initial_head);
 
@@ -1652,9 +1734,49 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 t_feed_arrival: feed_ns,
                 detected_at_utc: now_wall,
             };
-            let _result = order_path.handle_order(&o, &st, current_head);
+            // The hidden ticket field is accepted only by the test-mock injection hook. It lets the
+            // offline E2E feed a real Pipeline-produced winner through the same result/commit wrapper
+            // used by live signals, without adding ticket data to the serialized order schema.
+            #[cfg(feature = "test-mock")]
+            let injected_ticket = o.get("_test_local2_dedup_ticket").and_then(|v| {
+                let dk = v.get("dk")?.as_array()?;
+                Some(Local2DedupTicket {
+                    dk: (
+                        dk.first()?.as_str()?.to_string(),
+                        dk.get(1)?.as_str()?.to_string(),
+                        dk.get(2)?.as_u64()?,
+                    ),
+                    fingerprint: v.get("fingerprint")?.as_str()?.to_string(),
+                    block: v.get("block")?.as_u64()?,
+                })
+            });
+            #[cfg(feature = "test-mock")]
+            let ticket_for_observation = injected_ticket.clone();
+            #[cfg(feature = "test-mock")]
+            let mut order_for_path = o.clone();
+            #[cfg(feature = "test-mock")]
+            if let Some(obj) = order_for_path.as_object_mut() {
+                obj.remove("_test_local2_dedup_ticket");
+            }
+            #[cfg(feature = "test-mock")]
+            let _result = handle_order_and_commit_sent(
+                &mut order_path,
+                &mut pl,
+                &order_for_path,
+                &st,
+                current_head,
+                injected_ticket,
+            );
+            #[cfg(not(feature = "test-mock"))]
+            let _result = handle_order_and_commit_sent(&mut order_path, &mut pl, &o, &st, current_head, None);
             #[cfg(feature = "test-mock")]
             if let Some(path) = &args.test_inject_observation_file {
+                #[cfg(all(feature = "test-mock", debug_assertions))]
+                let ticket_commit_observation = ticket_for_observation
+                    .as_ref()
+                    .map(|ticket| pl.local2_ticket_is_committed(ticket));
+                #[cfg(all(feature = "test-mock", not(debug_assertions)))]
+                let ticket_commit_observation: Option<bool> = None;
                 let observation = match &_result {
                     crate::order_flow::OrderResult::Sent { order_id, tx_hash } => json!({"kind":"sent","order_id":order_id,"tx_hash":tx_hash}),
                     crate::order_flow::OrderResult::RefusedByMode { order_id } => json!({"kind":"refused_by_mode","order_id":order_id}),
@@ -1663,6 +1785,12 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 };
                 let observation = json!({
                     "order_result": observation,
+                    "local2_ticket": ticket_for_observation.as_ref().map(|ticket| json!({
+                        "dk": [&ticket.dk.0, &ticket.dk.1, ticket.dk.2],
+                        "fingerprint": &ticket.fingerprint,
+                        "block": ticket.block,
+                    })),
+                    "local2_ticket_committed": ticket_commit_observation,
                     "head_fresh": gate.head_is_fresh(),
                     "halt_latched": gate.is_halt_latched(),
                     "halt_reason": gate.halt_reason(),
@@ -1704,6 +1832,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
                         if let LogOutcome::Applied { signals, .. } = outcome {
                             for s in signals {
+                                let ticket = s.local2_dedup_ticket;
                                 if let Some(order_val) = s.order {
                                     let st = OrderStamps {
                                         t_log_recv,
@@ -1712,7 +1841,14 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                         t_feed_arrival: feed_arrivals.get(&log.tx_hash),
                                         detected_at_utc,
                                     };
-                                    let _ = order_path.handle_order(&order_val, &st, current_head);
+                                    let _ = handle_order_and_commit_sent(
+                                        &mut order_path,
+                                        &mut pl,
+                                        &order_val,
+                                        &st,
+                                        current_head,
+                                        ticket,
+                                    );
                                     #[cfg(feature = "test-mock")]
                                     if let Some(snapshot) = &mock_nonce_snapshot {
                                         snapshot.update(

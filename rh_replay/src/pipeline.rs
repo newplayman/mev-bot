@@ -14,7 +14,7 @@
 //!   order as Python (`uniform(-j, j)` per installed window, `uniform(0, cj)` per failed bootstrap).
 
 use crate::compare::{
-    CompareStats, ReplaySignal, RAMSES_V3_FEE_ADJUSTMENT_TOPIC, V3_BURN_TOPIC, V3_MINT_TOPIC,
+    CompareStats, Local2DedupTicket, ReplaySignal, RAMSES_V3_FEE_ADJUSTMENT_TOPIC, V3_BURN_TOPIC, V3_MINT_TOPIC,
     V4_MODIFY_LIQUIDITY_TOPIC,
 };
 use crate::clock::PipelineClock;
@@ -39,6 +39,7 @@ use rh_quote::types::FlashloanCaps;
 use rh_quote::LocalTickWindow;
 use ruint::aliases::U256;
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::Arc;
 
 // ---- Python `PipelineConfig` defaults used by the oracle run (not fixture-specific) ----
 /// `local_state_refresh_seconds`: age-based window refresh interval for ordinary pools.
@@ -435,6 +436,12 @@ pub struct Pipeline<'w> {
     pub startup_mono_ns: Option<u64>,
     pub applied_since_last_log: Vec<AppliedJob>,
     pub next_job_id: u64,
+    /// Optional read-only Gate probe. Called once at each estimate entry.
+    gate_in_flight_reader: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
+    /// Live engine delays a winner's local2 write until OrderPath confirms Sent.
+    /// Replay and shadow retain their deterministic simulated-order behavior.
+    dedup_winner_on_sent: bool,
+    dedup_rule: DedupRule,
 }
 
 /// Context required to finalize and build a shadow order for a candidate signal.
@@ -458,6 +465,8 @@ pub struct OrderCandidateInputs {
     pub t_after_window_lookup: u64,
     pub t_after_prescreen: u64,
     pub t_after_post_gates: u64,
+    /// Gate state captured immediately before this candidate's estimate.
+    pub gate_in_flight_at_estimate: bool,
 }
 
 impl OrderCandidateInputs {
@@ -508,6 +517,74 @@ impl OrderCandidateInputs {
 pub enum SignalOutcome {
     Evaluated(ReplaySignal),
     Candidate(Box<OrderCandidateInputs>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DedupRule {
+    #[cfg(test)]
+    Old,
+    BPrime,
+}
+
+#[derive(Clone, Debug)]
+#[cfg(test)]
+pub struct DedupAbEvent {
+    pub block: u64,
+    pub log_index: u64,
+    pub pair: (String, String),
+    pub fingerprint: String,
+    pub gate_in_flight: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg(test)]
+pub struct DedupAbDifference {
+    pub block: u64,
+    pub log_index: u64,
+    pub pair: (String, String),
+}
+
+/// Replay one deterministic estimate-entry schedule through old and B′ dedup rules.
+#[cfg(test)]
+pub fn compare_dedup_schedule(events: &[DedupAbEvent]) -> Vec<DedupAbDifference> {
+    fn run(events: &[DedupAbEvent], rule: DedupRule) -> Vec<bool> {
+        let mut entries = HashMap::new();
+        let mut blocked = Vec::with_capacity(events.len());
+        for event in events {
+            let key = (event.pair.0.clone(), event.pair.1.clone(), event.block);
+            let was_blocked = entries.get(&key) == Some(&event.fingerprint);
+            blocked.push(was_blocked);
+            if !was_blocked {
+                mark_local2_dedup(&mut entries, &key, &event.fingerprint, event.block,
+                    event.gate_in_flight, rule);
+            }
+        }
+        blocked
+    }
+    let old = run(events, DedupRule::Old);
+    let bprime = run(events, DedupRule::BPrime);
+    events.iter().zip(old.iter().zip(&bprime))
+        .filter(|(_, (old_blocked, new_blocked))| **old_blocked && !**new_blocked)
+        .map(|(event, _)| DedupAbDifference {
+            block: event.block, log_index: event.log_index, pair: event.pair.clone(),
+        })
+        .collect()
+}
+
+fn mark_local2_dedup(entries: &mut HashMap<(String, String, u64), String>,
+    key: &(String, String, u64), fingerprint: &str, block: u64,
+    gate_in_flight_at_estimate: bool, rule: DedupRule) {
+    let is_bprime = match rule {
+        #[cfg(test)]
+        DedupRule::Old => false,
+        DedupRule::BPrime => true,
+    };
+    if is_bprime && gate_in_flight_at_estimate { return; }
+    entries.insert(key.clone(), fingerprint.to_owned());
+    if entries.len() > 4096 {
+        let cutoff = block.saturating_sub(8);
+        entries.retain(|k, _| k.2 >= cutoff);
+    }
 }
 
 impl<'w> Pipeline<'w> {
@@ -617,6 +694,9 @@ impl<'w> Pipeline<'w> {
             startup_mono_ns: None,
             applied_since_last_log: Vec::new(),
             next_job_id: 1,
+            gate_in_flight_reader: None,
+            dedup_winner_on_sent: false,
+            dedup_rule: DedupRule::BPrime,
         }
     }
 
@@ -638,6 +718,43 @@ impl<'w> Pipeline<'w> {
         self.clock.set_clock(block, log_index);
         self.now_ns = self.clock.now_ns();
         self.now_wall = self.clock.now_wall();
+    }
+
+    /// Install the read-only Gate probe used at each estimate entry.
+    pub fn set_gate_in_flight_reader(&mut self, reader: Arc<dyn Fn() -> bool + Send + Sync>) {
+        self.gate_in_flight_reader = Some(reader);
+    }
+
+    /// Configure live winner dedup to be committed only after a successful OrderPath send.
+    pub fn set_winner_dedup_on_sent(&mut self, enabled: bool) {
+        self.dedup_winner_on_sent = enabled;
+    }
+
+    /// Record the exact opportunity carried from estimate entry after OrderPath returned Sent.
+    pub fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket) {
+        mark_local2_dedup(
+            &mut self.local2_last_quoted,
+            &ticket.dk,
+            &ticket.fingerprint,
+            ticket.block,
+            false,
+            self.dedup_rule,
+        );
+    }
+
+    #[cfg(test)]
+    fn set_dedup_rule(&mut self, rule: DedupRule) {
+        self.dedup_rule = rule;
+    }
+
+    fn local2_dedup_blocks(&self, key: &(String, String, u64), fingerprint: &str) -> bool {
+        self.local2_last_quoted.get(key).is_some_and(|entry| entry == fingerprint)
+    }
+
+    /// Test-mock observation for proving the exact estimate ticket was committed after OrderPath::Sent.
+    #[cfg(all(feature = "test-mock", debug_assertions))]
+    pub fn local2_ticket_is_committed(&self, ticket: &Local2DedupTicket) -> bool {
+        self.local2_last_quoted.get(&ticket.dk) == Some(&ticket.fingerprint)
     }
 
     /// `time.monotonic()` under the clock.
@@ -1733,14 +1850,20 @@ impl<'w> Pipeline<'w> {
 
         let t_after_post_gates = rh_hotpath::clock::mono_ns();
 
-        self.local2_last_quoted.insert(cand.dk, cand.fp);
-        if self.local2_last_quoted.len() > 4096 {
-            let cutoff = cand.sig.block_number.saturating_sub(8);
-            self.local2_last_quoted.retain(|k, _| k.2 >= cutoff);
+        let block = cand.sig.block_number;
+        let gate_in_flight_at_estimate = cand.gate_in_flight_at_estimate;
+        let mut rs = ReplaySignal::new(cand.sig, "order".to_string(), Some(est_val), Some(order_val));
+        if self.dedup_winner_on_sent && self.dedup_rule == DedupRule::BPrime {
+            rs.local2_dedup_ticket = Some(Local2DedupTicket {
+                dk: cand.dk,
+                fingerprint: cand.fp,
+                block,
+            });
+        } else {
+            mark_local2_dedup(&mut self.local2_last_quoted, &cand.dk, &cand.fp,
+                block, gate_in_flight_at_estimate, self.dedup_rule);
         }
         self.scheduler_stats.local2_orders_emitted += 1;
-
-        let mut rs = ReplaySignal::new(cand.sig, "order".to_string(), Some(est_val), Some(order_val));
         rs.t_after_judge_gates = Some(cand.t_after_judge_gates);
         rs.t_after_window_lookup = Some(cand.t_after_window_lookup);
         rs.t_after_prescreen = Some(cand.t_after_prescreen);
@@ -1752,13 +1875,14 @@ impl<'w> Pipeline<'w> {
     ///
     /// Dedup-state semantics (`local2_last_quoted`), DEFINED here and pinned by
     /// `test_best1_suppressed_signal_marks_dedup_like_all_mode`:
-    /// a suppressed signal MARKS its (pair, block) -> state-fingerprint entry exactly like an
-    /// emitted order does. Reason: the signal was fully evaluated against precisely this
+    /// a suppressed signal marks its (pair, block) -> state-fingerprint entry like an
+    /// emitted order unless its estimate-entry Gate snapshot reported an order in flight.
+    /// Outside that B′ exception, the signal was fully evaluated against precisely this
     /// state; a later log in the same block that leaves both pools' state unchanged would
     /// re-derive the identical estimate. In `all` mode that repeat is answered with
-    /// `DEDUP_UNCHANGED_STATE`, so best1 answers it the same way. Consequence: for every
-    /// later signal, best1's dedup decision equals what `all` mode would decide, and the
-    /// winner's own entry is written by `build_candidate_order` as before. If suppressed
+    /// `DEDUP_UNCHANGED_STATE`, so best1 answers it the same way. In live mode the winner's
+    /// own ticket is committed by the runner only after OrderPath returns Sent; deterministic
+    /// replay/shadow keeps its simulated-order write in `build_candidate_order`. If suppressed
     /// signals did NOT mark, a repeat log would re-evaluate them, pick a new winner among
     /// them and emit a second order on state the engine already evaluated.
     fn build_suppressed_candidate_signal(
@@ -1767,11 +1891,8 @@ impl<'w> Pipeline<'w> {
     ) -> ReplaySignal {
         let est_val = serialize_estimate_result_suppressed(Some(&cand.res), cand.eff_excess);
 
-        self.local2_last_quoted.insert(cand.dk, cand.fp);
-        if self.local2_last_quoted.len() > 4096 {
-            let cutoff = cand.sig.block_number.saturating_sub(8);
-            self.local2_last_quoted.retain(|k, _| k.2 >= cutoff);
-        }
+        mark_local2_dedup(&mut self.local2_last_quoted, &cand.dk, &cand.fp,
+            cand.sig.block_number, cand.gate_in_flight_at_estimate, self.dedup_rule);
 
         let mut rs = ReplaySignal::new(
             cand.sig,
@@ -2064,7 +2185,7 @@ impl<'w> Pipeline<'w> {
         // Timing phase 2: after window/LocalStateStore lookup
         let t_after_window_lookup = rh_hotpath::clock::mono_ns();
 
-        if self.local2_last_quoted.get(&dk) == Some(&fp) {
+        if self.local2_dedup_blocks(&dk, &fp) {
             *self
                 .scheduler_stats
                 .no_estimate_by_reason
@@ -2156,6 +2277,10 @@ impl<'w> Pipeline<'w> {
         let q_meta_c = to_quote_meta(sig.pool_cheap, meta_c);
         let q_meta_e = to_quote_meta(sig.pool_expensive, meta_e);
 
+        // Read Gate immediately before the real estimate call; carry this exact state into
+        // best1 winner/suppressed candidate construction below.
+        let gate_in_flight_at_estimate = self.gate_in_flight_reader.as_ref()
+            .is_some_and(|reader| reader());
         let res = rh_quote::prescreen::local_prescreen_estimate(
             &sig,
             &q_meta_c,
@@ -2340,6 +2465,7 @@ impl<'w> Pipeline<'w> {
             t_after_window_lookup,
             t_after_prescreen,
             t_after_post_gates,
+            gate_in_flight_at_estimate,
         })))
     }
 
@@ -2366,5 +2492,376 @@ impl<'w> Pipeline<'w> {
                 .entry("TAPE_MISS".to_string())
                 .or_insert(0) += misses;
         }
+    }
+}
+
+#[cfg(test)]
+mod bprime_dedup_tests {
+    use super::{compare_dedup_schedule, mark_local2_dedup, DedupAbEvent, DedupRule, LogOutcome, Pipeline};
+    use crate::clock::ClockMode;
+    use crate::config::Config;
+    use crate::loader::{load_watchlist, open_reader, parse_rfc3339_utc_epoch, peek_corpus_first_recv, read_corpus_meta, CorpusReader};
+    use crate::rpc::{RpcClient, TapeRpc};
+    use crate::types::{PairPersistenceTable, TaxCache};
+    use std::collections::{HashMap, HashSet};
+    use std::path::Path;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::io::BufRead;
+    use rh_core::detect::MispriceSignal;
+    use rh_core::types::PoolId;
+    use rh_quote::types::{LocalPrescreenResult, QuoteResult};
+    use super::OrderCandidateInputs;
+
+    type Key = (String, String, u64);
+
+    #[test]
+    fn gate_in_flight_suppresses_winner_and_nonwinner_dedup_writes() {
+        let mut entries: HashMap<Key, String> = HashMap::new();
+        let winner = ("pool-a".to_string(), "pool-b".to_string(), 100);
+        let nonwinner = ("pool-c".to_string(), "pool-d".to_string(), 100);
+        mark_local2_dedup(&mut entries, &winner, "fp-w", 100, true, DedupRule::BPrime);
+        mark_local2_dedup(&mut entries, &nonwinner, "fp-n", 100, true, DedupRule::BPrime);
+        assert!(entries.is_empty());
+        assert!(!entries.contains_key(&winner));
+        mark_local2_dedup(&mut entries, &winner, "fp-w", 100, false, DedupRule::BPrime);
+        assert_eq!(entries.get(&winner).map(String::as_str), Some("fp-w"));
+        assert_eq!(entries.get(&nonwinner), None);
+
+        let order_key = ("pool-e".to_string(), "pool-f".to_string(), 101);
+        mark_local2_dedup(&mut entries, &order_key, "fp-order", 101, false, DedupRule::BPrime);
+        mark_local2_dedup(&mut entries, &order_key, "fp-order", 101, true, DedupRule::BPrime);
+        assert_eq!(entries.get(&order_key).map(String::as_str), Some("fp-order"));
+        let shadow_key = ("pool-g".to_string(), "pool-h".to_string(), 102);
+        mark_local2_dedup(&mut entries, &shadow_key, "fp-shadow", 102, false, DedupRule::BPrime);
+        assert_eq!(entries.get(&shadow_key).map(String::as_str), Some("fp-shadow"));
+    }
+
+    #[test]
+    fn deterministic_ab_lists_same_block_recoveries() {
+        let event = |block, log_index, a: &str, b: &str, gate_in_flight| DedupAbEvent {
+            block, log_index, pair: (a.into(), b.into()), fingerprint: "same-state".into(), gate_in_flight,
+        };
+        let events = vec![
+            event(500, 1, "a", "b", false), event(500, 2, "a", "b", true),
+            event(500, 3, "c", "d", true), event(500, 4, "e", "f", true),
+            event(500, 5, "c", "d", false), event(500, 6, "e", "f", false),
+        ];
+        assert_eq!(compare_dedup_schedule(&events), vec![
+            super::DedupAbDifference { block: 500, log_index: 5, pair: ("c".into(), "d".into()) },
+            super::DedupAbDifference { block: 500, log_index: 6, pair: ("e".into(), "f".into()) },
+        ]);
+        let differences = compare_dedup_schedule(&events);
+        println!("SYNTHETIC_AB_DEDUP_DIFFERENCES={}", differences.len());
+        for diff in differences {
+            println!("SYNTHETIC_OLD_BLOCKED_BPRIME_ALLOWS\t{}\t{}\t{}:{}", diff.block, diff.log_index, diff.pair.0, diff.pair.1);
+        }
+    }
+
+    fn mock_state(pool: PoolId) -> rh_core::amm_state::PoolState {
+        rh_core::amm_state::PoolState {
+            pool, venue: rh_core::types::Venue::V2, pair: ([0; 20], [1; 20]), price: 1.0,
+            block_number: 500, tx_hash: None, log_index: None, updated_local_monotonic_ns: 0,
+            updated_wall_utc: 0.0, reserve0: None, reserve1: None, sqrt_price_x96: None,
+            liquidity: None, tick: None, logs_in_block: 0, block_to_local_latency_ms: None,
+            update_count: 0, tx_index: None, v4_swap_fee_zfo: None, v4_swap_fee_ofz: None,
+            reserve_source_tx: None, reserve_source_log_index: None, reserve_source_block: None,
+        }
+    }
+
+    fn mock_candidate(in_flight: bool) -> OrderCandidateInputs {
+        let cheap: PoolId = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".parse().unwrap();
+        let expensive: PoolId = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".parse().unwrap();
+        OrderCandidateInputs {
+            sig: MispriceSignal { pool_cheap: cheap, pool_expensive: expensive, pair: ([0; 20], [1; 20]),
+                price_cheap: 1.0, price_expensive: 1.1, gap_bps: 1000.0, hurdle_bps: 100.0,
+                excess_bps: 900.0, fee_cheap_bps: 30.0, fee_expensive_bps: 30.0,
+                usd_volume_cheap: 100_000.0, usd_volume_expensive: 100_000.0, block_number: 500,
+                detected_local_monotonic_ns: 1000, warmup: false },
+            res: LocalPrescreenResult { ok: true, reason: String::new(), latency_ms: 0.0,
+                dir1_ok: false, dir1_size: None, dir1_size_usd: None, dir1_amount_out: None,
+                dir1_gross: None, dir1_gross_usd: None, dir1_net_usd: None, dir2_ok: false,
+                dir2_size: None, dir2_size_usd: None, dir2_amount_out: None, dir2_gross: None,
+                dir2_gross_usd: None, dir2_net_usd: None, best_dir: Some(1), best_size: None,
+                best_size_usd: None, best_gross: None, best_gross_usd: None, best_net_usd: Some(10.0),
+                grid_evals: Default::default(), grid_net_usd: Default::default(), tax_status: String::new(),
+                tax_cost_usd: 0.0, block_cheap: None, block_expensive: None, window_last_refresh_block_cheap: None,
+                window_last_refresh_block_expensive: None, window_age_s_cheap: None, window_age_s_expensive: None,
+                window_pinned_cheap: None, window_pinned_expensive: None, grid_leg_info: Default::default(),
+                window_n_ticks_cheap: None, window_n_ticks_expensive: None, partial_grid_reason: None, best_quote: None },
+            quote: QuoteResult::default(), cached_tax: rh_quote::types::CachedTaxStatus::unknown(),
+            eff_hurdle: 100.0, eff_excess: 900.0, snap_c: mock_state(cheap), snap_e: mock_state(expensive),
+            st_c_block: 500, st_e_block: 500, fee_bps_cheap_int: 30, fee_bps_expensive_int: 30,
+            warmup: false, dk: (cheap.to_hex(), expensive.to_hex(), 500), fp: "stable-fp".into(),
+            t_after_judge_gates: 1, t_after_window_lookup: 2, t_after_prescreen: 3,
+            t_after_post_gates: 4, gate_in_flight_at_estimate: in_flight,
+        }
+    }
+
+    #[test]
+    fn candidate_order_and_best1_suppressed_builders_apply_bprime() {
+        let watchlist_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/test_watchlist.json");
+        let watchlist = load_watchlist(&watchlist_path).unwrap();
+        let config = Config::default();
+        let mut bprime = Pipeline::new(&config, &watchlist, None, TaxCache::default(), PairPersistenceTable::default(), None);
+        let in_flight = mock_candidate(true);
+        let key = in_flight.dk.clone();
+        let fingerprint = in_flight.fp.clone();
+        let emitted = bprime.build_candidate_order(in_flight, 500, 1);
+        assert_eq!(emitted.gate_outcome, "order");
+        assert!(emitted.order.is_some());
+        assert!(!bprime.local2_dedup_blocks(&key, &fingerprint));
+        let suppressed = bprime.build_suppressed_candidate_signal(mock_candidate(true));
+        assert_eq!(suppressed.gate_outcome, "order_suppressed_best1");
+        assert!(!bprime.local2_dedup_blocks(&key, &fingerprint));
+
+        // Once flight ends, the same actual order builder emits and records the opportunity.
+        let emitted_after_flight = bprime.build_candidate_order(mock_candidate(false), 500, 2);
+        assert_eq!(emitted_after_flight.gate_outcome, "order");
+        assert!(emitted_after_flight.order.is_some());
+        assert!(bprime.local2_dedup_blocks(&key, &fingerprint));
+
+        // The OLD rule wrote the first in-flight candidate, so the pipeline's real dedup
+        // predicate would block the same opportunity at the next estimate entry.
+        let mut old = Pipeline::new(&config, &watchlist, None, TaxCache::default(), PairPersistenceTable::default(), None);
+        old.set_dedup_rule(DedupRule::Old);
+        old.build_candidate_order(mock_candidate(true), 500, 1);
+        assert!(old.local2_dedup_blocks(&key, &fingerprint));
+    }
+
+    #[test]
+    fn live_winner_dedup_is_committed_only_after_sent_ticket() {
+        let watchlist_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/test_watchlist.json");
+        let watchlist = load_watchlist(&watchlist_path).unwrap();
+        let config = Config::default();
+        let mut pipeline = Pipeline::new(&config, &watchlist, None, TaxCache::default(), PairPersistenceTable::default(), None);
+        pipeline.set_winner_dedup_on_sent(true);
+
+        // true→false + Sent: the estimate-entry snapshot is preserved in the ticket, then
+        // the successful submit commits exactly its original key/fingerprint.
+        let old_flight = Arc::new(AtomicBool::new(true));
+        let read_flight = old_flight.clone();
+        pipeline.set_gate_in_flight_reader(Arc::new(move || read_flight.load(Ordering::Acquire)));
+        let first = mock_candidate(true);
+        let key = first.dk.clone();
+        let fp = first.fp.clone();
+        let signal = pipeline.build_candidate_order(first, 500, 1);
+        assert_eq!(signal.local2_dedup_ticket.as_ref().map(|t| t.dk.clone()), Some(key.clone()));
+        assert!(!pipeline.local2_dedup_blocks(&key, &fp));
+        old_flight.store(false, Ordering::Release);
+        pipeline.record_local2_order_sent(signal.local2_dedup_ticket.unwrap());
+        assert!(pipeline.local2_dedup_blocks(&key, &fp));
+        println!("TICKET_CASE true_to_false result=Sent committed=true duplicate_blocked=true");
+
+        // false→true + Gate refusal (or any other non-Sent result): no early write exists
+        // to roll back, so once the external flight clears the opportunity remains eligible.
+        let mut rejected = Pipeline::new(&config, &watchlist, None, TaxCache::default(), PairPersistenceTable::default(), None);
+        rejected.set_winner_dedup_on_sent(true);
+        let reject_key = mock_candidate(false).dk.clone();
+        let reject_fp = mock_candidate(false).fp.clone();
+        let rejected_signal = rejected.build_candidate_order(mock_candidate(false), 500, 2);
+        assert!(rejected_signal.local2_dedup_ticket.is_some());
+        assert!(!rejected.local2_dedup_blocks(&reject_key, &reject_fp));
+        let later_retry = rejected.build_candidate_order(mock_candidate(false), 500, 3);
+        assert!(later_retry.order.is_some(), "Gate rejection leaves same opportunity retryable");
+        assert!(!rejected.local2_dedup_blocks(&reject_key, &reject_fp));
+        println!("TICKET_CASE false_to_true result=GateRefused committed=false retry_candidate_built=true");
+
+        // A non-Gate submit error follows the same no-commit rule. This represents the
+        // caller not invoking record_local2_order_sent for every non-Sent OrderResult.
+        let failed = rejected.build_candidate_order(mock_candidate(false), 500, 4);
+        assert!(failed.local2_dedup_ticket.is_some());
+        assert!(!rejected.local2_dedup_blocks(&reject_key, &reject_fp));
+        println!("TICKET_CASE submit_error result=Error committed=false duplicate_blocked=false");
+
+        // Normal false→Sent marks only this candidate's ticket before the next signal.
+        let sent = rejected.build_candidate_order(mock_candidate(false), 500, 5);
+        let ticket = sent.local2_dedup_ticket.unwrap();
+        assert_eq!(ticket.dk, reject_key);
+        assert_eq!(ticket.fingerprint, reject_fp);
+        rejected.record_local2_order_sent(ticket);
+        assert!(rejected.local2_dedup_blocks(&reject_key, &reject_fp));
+        println!("TICKET_CASE false_to_false result=Sent exact_ticket_committed=true duplicate_blocked=true");
+    }
+
+    #[test]
+    fn shadow_and_best1_nonwinner_dedup_semantics_remain_unchanged() {
+        let watchlist_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/test_watchlist.json");
+        let watchlist = load_watchlist(&watchlist_path).unwrap();
+        let config = Config::default();
+        let mut shadow = Pipeline::new(&config, &watchlist, None, TaxCache::default(), PairPersistenceTable::default(), None);
+        let candidate = mock_candidate(false);
+        let key = candidate.dk.clone();
+        let fp = candidate.fp.clone();
+        let signal = shadow.build_candidate_order(candidate, 500, 1);
+        assert!(signal.local2_dedup_ticket.is_none(), "default replay/shadow simulates successful construction inline");
+        assert!(shadow.local2_dedup_blocks(&key, &fp));
+
+        let mut live = Pipeline::new(&config, &watchlist, None, TaxCache::default(), PairPersistenceTable::default(), None);
+        live.set_winner_dedup_on_sent(true);
+        let nonwinner = mock_candidate(true);
+        let nonwinner_key = nonwinner.dk.clone();
+        let nonwinner_fp = nonwinner.fp.clone();
+        let suppressed = live.build_suppressed_candidate_signal(nonwinner);
+        assert!(suppressed.local2_dedup_ticket.is_none());
+        assert!(!live.local2_dedup_blocks(&nonwinner_key, &nonwinner_fp));
+        println!("TICKET_CASE shadow=unchanged best1_nonwinner_snapshot_in_flight=not_marked");
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+    struct SignalId(u64, u64, String, String);
+
+    #[derive(Clone, Debug)]
+    struct ObservedSignal { id: SignalId, outcome: String }
+
+    #[derive(Debug)]
+    struct ReplayRun { signals: Vec<ObservedSignal>, logs: usize, estimates: usize, orders: usize, tape_misses: u64 }
+
+    fn run_pipeline(corpus: &Path, decisions: &Path, tape: &Path, watchlist_path: &Path, tax_path: &Path, pair_path: &Path,
+        schedule: &HashSet<(u64, u64)>, rule: DedupRule) -> ReplayRun {
+        let watchlist = load_watchlist(watchlist_path).expect("load watchlist");
+        let corpus_meta = read_corpus_meta(corpus).expect("read corpus metadata");
+        let config = Config {
+            corpus: corpus.to_path_buf(),
+            watchlist: watchlist_path.to_path_buf(),
+            tape: Some(tape.to_path_buf()),
+            tax_cache: Some(tax_path.to_path_buf()),
+            pair_persistence: Some(pair_path.to_path_buf()),
+            clock: ClockMode::Recorded,
+            eth_price_usd: corpus_meta.as_ref().and_then(|meta| meta.eth_price_usd),
+            ..Config::default()
+        };
+        let rpc: Option<Box<dyn RpcClient + Send>> = Some(Box::new(TapeRpc::from_file(tape).expect("load tape")));
+        let tax_cache = TaxCache::load_from_file(tax_path).expect("load tax cache");
+        let pair_persistence = PairPersistenceTable::load_from_file(pair_path).expect("load pair persistence");
+        let mut pipeline = Pipeline::new(&config, &watchlist, rpc, tax_cache, pair_persistence, config.eth_price_usd);
+        pipeline.set_dedup_rule(rule);
+        if rule == DedupRule::BPrime {
+            pipeline.set_winner_dedup_on_sent(true);
+        }
+        pipeline.scheduled_apply_mode = true;
+        let active = Arc::new(AtomicBool::new(false));
+        let reader_active = active.clone();
+        pipeline.set_gate_in_flight_reader(Arc::new(move || reader_active.load(Ordering::Acquire)));
+        let mut corpus_reader = CorpusReader::new(open_reader(corpus).expect("open corpus"));
+        let mut logs = Vec::new();
+        while let Some(raw) = corpus_reader.next_log().expect("read corpus") {
+            logs.push(raw.decode().expect("decode log"));
+        }
+        if let Some(first) = logs.first() {
+            let first_recv = peek_corpus_first_recv(corpus).expect("read first receive time");
+            let startup = corpus_meta.as_ref().and_then(|meta| meta.startup_mono_ns).or_else(|| {
+                let created = corpus_meta.as_ref().and_then(|meta| meta.created_utc.as_deref())
+                    .and_then(parse_rfc3339_utc_epoch);
+                match (created, first_recv) {
+                    (Some(created), Some((recv_ns, recv_wall))) => {
+                        let ns = recv_ns as f64 - (recv_wall - created) * 1e9;
+                        (ns.is_finite() && ns > 0.0 && ns <= u64::MAX as f64).then_some(ns as u64)
+                    }
+                    _ => None,
+                }
+            }).expect("resolve recorded startup clock");
+            pipeline.startup_mono_ns = Some(startup);
+            let pinned = corpus_meta.as_ref().and_then(|meta| meta.bootstrap_pinned_block.or(meta.from_block)).unwrap_or(first.block);
+            pipeline.run_eager_bootstrap(pinned);
+        }
+        let mut decision_lines = open_reader(decisions).expect("open decisions").lines();
+        let mut observed = Vec::new();
+        let mut estimates = 0;
+        let mut orders = 0;
+        let mut logs_seen = 0;
+        for log in logs {
+            logs_seen += 1;
+            let line = decision_lines.next().expect("matching decision line").expect("read decision line");
+            let decision: serde_json::Value = serde_json::from_str(&line).expect("parse decision line");
+            pipeline.pending_apply_jobs = decision.get("applied_jobs").cloned()
+                .map(serde_json::from_value).transpose().expect("decode applied jobs").unwrap_or_default();
+            active.store(schedule.contains(&(log.block, log.log_index)), Ordering::Release);
+            if let LogOutcome::Applied { signals, .. } = pipeline.handle_log(&log) {
+                for signal in signals {
+                    // A deterministic replay treats every constructed order as a successful
+                    // submit. This models OrderPath::Sent explicitly while keeping the exact
+                    // live commit API exercised; replay has no live Gate side effects.
+                    if signal.order.is_some() {
+                        if let Some(ticket) = signal.local2_dedup_ticket.clone() {
+                            pipeline.record_local2_order_sent(ticket);
+                        }
+                    }
+                    estimates += usize::from(signal.estimate.is_some());
+                    orders += usize::from(signal.order.is_some());
+                    observed.push(ObservedSignal { id: SignalId(log.block, log.log_index,
+                        signal.signal.pool_cheap.to_hex(), signal.signal.pool_expensive.to_hex()),
+                        outcome: signal.gate_outcome });
+                }
+            }
+        }
+        pipeline.finalize_stats();
+        ReplayRun { signals: observed, logs: logs_seen, estimates, orders, tape_misses: pipeline.tape_miss_count() }
+    }
+
+    #[test]
+    fn run3_pipeline_ab_uses_same_explicit_in_flight_schedule() {
+        let root = std::env::var("RH_DET_RUN3_DIR").unwrap_or_else(|_|
+            "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/detdata_run3".into());
+        let root = Path::new(&root);
+        let input_path = |env_name: &str, default: std::path::PathBuf| {
+            std::env::var_os(env_name).map(std::path::PathBuf::from).unwrap_or(default)
+        };
+        let custom_inputs = ["RH_DET_AB_CORPUS", "RH_DET_AB_DECISIONS", "RH_DET_AB_TAPE",
+            "RH_DET_AB_WATCHLIST", "RH_DET_AB_TAX_CACHE", "RH_DET_AB_PAIR_PERSISTENCE"]
+            .iter().any(|name| std::env::var_os(name).is_some());
+        let corpus = input_path("RH_DET_AB_CORPUS", root.join("out/corpus.jsonl.gz"));
+        let decisions = input_path("RH_DET_AB_DECISIONS", root.join("out/decisions.jsonl"));
+        let tape = input_path("RH_DET_AB_TAPE", root.join("out/tape.0.jsonl.gz"));
+        let watchlist = input_path("RH_DET_AB_WATCHLIST", root.join("live_watchlist.json"));
+        let tax_cache = input_path("RH_DET_AB_TAX_CACHE", root.join("rh_tax_probe_cache.engine.20261006a.json"));
+        let pair_persistence = input_path("RH_DET_AB_PAIR_PERSISTENCE", root.join("pair_persistence_all3_f7976d5.json"));
+        if !corpus.exists() || !decisions.exists() || !tape.exists() || !watchlist.exists() || !tax_cache.exists() || !pair_persistence.exists() {
+            if std::env::var("RH_DET_REQUIRE").as_deref() == Ok("1") { panic!("Required run3 inputs missing"); }
+            eprintln!("[SKIP] run3 inputs missing under {}", root.display());
+            return;
+        }
+        let mut reader = CorpusReader::new(open_reader(&corpus).unwrap());
+        let mut schedule = HashSet::new();
+        if let Some(schedule_path) = std::env::var_os("RH_DET_AB_SCHEDULE") {
+            use std::io::BufRead;
+            for line in open_reader(Path::new(&schedule_path)).unwrap().lines() {
+                let line = line.unwrap();
+                let fields: Vec<_> = line.split_whitespace().collect();
+                if fields.is_empty() || fields[0].starts_with('#') { continue; }
+                assert_eq!(fields.len(), 2, "schedule rows must be: block logIndex");
+                schedule.insert((fields[0].parse().unwrap(), fields[1].parse().unwrap()));
+            }
+        } else {
+            while let Some(raw) = reader.next_log().unwrap() {
+                let log = raw.decode().unwrap();
+                if log.log_index % 2 == 0 { schedule.insert((log.block, log.log_index)); }
+            }
+        }
+        let old = run_pipeline(&corpus, &decisions, &tape, &watchlist, &tax_cache, &pair_persistence, &schedule, DedupRule::Old);
+        let bprime = run_pipeline(&corpus, &decisions, &tape, &watchlist, &tax_cache, &pair_persistence, &schedule, DedupRule::BPrime);
+        let old_by_id: HashMap<_, _> = old.signals.iter().map(|s| (s.id.clone(), &s.outcome)).collect();
+        let differences: Vec<_> = bprime.signals.iter().filter_map(|s| {
+            (old_by_id.get(&s.id).is_some_and(|o| **o == "DEDUP_UNCHANGED_STATE")
+                && s.outcome != "DEDUP_UNCHANGED_STATE").then_some(&s.id)
+        }).collect();
+        println!("AB_INPUT corpus={} decisions={} tape={} watchlist={} tax={} pair={}", corpus.display(), decisions.display(), tape.display(), watchlist.display(), tax_cache.display(), pair_persistence.display());
+        println!("AB_SCHEDULE={} points={}", std::env::var("RH_DET_AB_SCHEDULE").unwrap_or_else(|_| "every decoded log with logIndex%2==0".into()), schedule.len());
+        println!("RUN3_OLD logs={} signals={} estimates={} orders={} tape_misses={}", old.logs, old.signals.len(), old.estimates, old.orders, old.tape_misses);
+        println!("RUN3_BPRIME logs={} signals={} estimates={} orders={} tape_misses={}", bprime.logs, bprime.signals.len(), bprime.estimates, bprime.orders, bprime.tape_misses);
+        assert_eq!(old.tape_misses, 0, "OLD replay had tape misses");
+        assert_eq!(bprime.tape_misses, 0, "B′ replay had tape misses");
+        let expected = std::env::var("RH_DET_AB_BASELINE").ok().map(|value| {
+            let parts: Vec<u64> = value.split(',').map(|part| part.parse().expect("baseline is logs,signals,estimates,orders,tape_misses")).collect();
+            assert_eq!(parts.len(), 5, "baseline must have five comma-separated counts");
+            (parts[0], parts[1], parts[2], parts[3], parts[4])
+        }).or_else(|| (!custom_inputs).then_some((6759, 3301, 1802, 0, 0)));
+        if let Some(expected) = expected {
+            assert_eq!((old.logs as u64, old.signals.len() as u64, old.estimates as u64, old.orders as u64, old.tape_misses), expected, "OLD baseline mismatch");
+            assert_eq!((bprime.logs as u64, bprime.signals.len() as u64, bprime.estimates as u64, bprime.orders as u64, bprime.tape_misses), expected, "B′ baseline mismatch");
+        }
+        println!("RUN3_AB_DEDUP_DIFFERENCES={}", differences.len());
+        for id in &differences { println!("OLD_BLOCKED_BPRIME_ALLOWS\t{}\t{}\t{}\t{}", id.0, id.1, id.2, id.3); }
+        if differences.is_empty() { println!("RUN3_AB_DEGENERATE=no old-blocked signal was allowed by B′"); }
     }
 }

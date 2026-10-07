@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 use rh_replay::config::{Config, OrdersPerLog};
+use rh_replay::compare::Local2DedupTicket;
 use rh_replay::loader::load_watchlist;
 use rh_replay::pipeline::{LogOutcome, Pipeline};
 use rh_replay::types::{PairPersistenceTable, RawLog, TaxCache};
@@ -93,6 +94,44 @@ pub fn real_pipeline_orders(tmp: &Path, tax_json: &str, block: u64) -> Vec<Value
         }
     }
     orders
+}
+
+/// Produces the same real Best1 winner while retaining its process-local B′ ticket for the
+/// test-mock runner result-hook E2E. The ticket is never serialized by ReplaySignal itself.
+pub fn real_pipeline_winner_with_ticket(
+    tmp: &Path,
+    tax_json: &str,
+    block: u64,
+    gate_in_flight_at_estimate: bool,
+) -> (Value, Local2DedupTicket) {
+    let wl_path = tmp.join("ticket_real_wl.json");
+    std::fs::write(&wl_path, watchlist_json().to_string()).unwrap();
+    let tax_path = tmp.join("ticket_real_tax.json");
+    std::fs::write(&tax_path, tax_json).unwrap();
+    let wl = load_watchlist(&wl_path).expect("watchlist");
+    let tax = TaxCache::load_from_file(&tax_path).expect("tax");
+    let cfg = Config {
+        watchlist: wl_path,
+        tax_cache: Some(tax_path),
+        orders_per_log: OrdersPerLog::Best1,
+        ..Default::default()
+    };
+    let mut pl = Pipeline::new(&cfg, &wl, None, tax, PairPersistenceTable::default(), Some(3000.0));
+    pl.set_winner_dedup_on_sent(true);
+    pl.set_gate_in_flight_reader(std::sync::Arc::new(move || gate_in_flight_at_estimate));
+    for raw in [
+        sync_log(POOL_A, block, 1, 10_000_000_000_000_000_000, 30_000_000_000, 0x11),
+        sync_log(POOL_B, block, 2, 10_000_000_000_000_000_000, 30_450_000_000, 0x22),
+    ] {
+        if let LogOutcome::Applied { signals, .. } = pl.handle_log(&raw.decode().expect("decode")) {
+            for signal in signals {
+                if let (Some(order), Some(ticket)) = (signal.order, signal.local2_dedup_ticket) {
+                    return (order, ticket);
+                }
+            }
+        }
+    }
+    panic!("fixture Pipeline did not emit a winner with a deferred ticket");
 }
 
 /// Tax cache with tokenBase=WETH KNOWN and zero on both V2 pairs (cache key format of `TaxCache::lookup`).

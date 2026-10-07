@@ -542,22 +542,35 @@ fn test_e2e_d10_refused_in_flight_counter() {
 /// `guard_status`. It must pass the adapter (guard observation derived from local window state, zero RPC) and reach a
 /// signed tx at the mock sequencer.
 #[test]
-fn test_e2e_mock_live_best1_pipeline_winner_reaches_adapter() {
-    run_with_watchdog("test_e2e_mock_live_best1_pipeline_winner_reaches_adapter", Duration::from_secs(20), |_wd| {
+fn review_snapshot_true_to_false_sent_commits_exact_pipeline_ticket() {
+    run_with_watchdog("review_snapshot_true_to_false_sent_commits_exact_pipeline_ticket", Duration::from_secs(20), |_wd| {
         let mut env = Env::new("mock-live", &[]);
         // real_pipeline_orders is configured with OrdersPerLog::Best1. Its emitted winner is
         // then driven through the runner's OrderPath and Adapter into the mock-live submit chain.
-        let orders = common::real_pipeline_orders(env.tmp.path(), &common::tax_known_zero_json(), HEAD);
-        assert_eq!(orders.len(), 1, "Pipeline must emit exactly one order from the fixture logs");
-        let order = orders[0].clone();
+        let (mut order, ticket) = common::real_pipeline_winner_with_ticket(
+            env.tmp.path(),
+            &common::tax_known_zero_json(),
+            HEAD,
+            true,
+        );
+        // The candidate and ticket come from the same real estimate. This private field is consumed
+        // by the test-mock injection adapter, then stripped before OrderPath sees the order.
+        order["_test_local2_dedup_ticket"] = json!({
+            "dk": [&ticket.dk.0, &ticket.dk.1, ticket.dk.2],
+            "fingerprint": &ticket.fingerprint,
+            "block": ticket.block,
+        });
         assert!(order.get("guard_observed").is_none(), "Pipeline order must not carry guard_observed");
         assert!(order.get("guard_status").is_none(), "Pipeline order must not carry guard_status");
         assert_eq!(order["tax_status"], "KNOWN");
         assert_eq!(order["run_id"], "oracle_replay", "order must be the Pipeline's own, not hand-built");
 
         let inj = env.write_orders(&[order]);
+        let observation_path = env.diag_dir.join("local2-sent-ticket-observation.json");
         env.args.push("--test-inject-orders".into());
         env.args.push(inj);
+        env.args.push("--test-inject-observation-file".into());
+        env.args.push(observation_path.to_string_lossy().to_string());
         let h = env.start();
         env.wait_sock();
         let mut c = Client::connect(&env.sock);
@@ -569,6 +582,10 @@ fn test_e2e_mock_live_best1_pipeline_winner_reaches_adapter() {
         assert_eq!(sum["refusal_counts"], json!({}), "unexpected refusal: {sum}");
         assert_eq!(sum["orders_sent"], 1, "{sum}");
         assert_eq!(sum["orders_refused"], 0, "{sum}");
+        let observation: Value = serde_json::from_str(&std::fs::read_to_string(observation_path).unwrap()).unwrap();
+        assert_eq!(observation["order_result"]["kind"], "sent", "{observation}");
+        assert_eq!(observation["local2_ticket_committed"], true, "exact real Pipeline ticket must be recorded only after OrderPath::Sent: {observation}");
+        assert_eq!(observation["local2_ticket"]["fingerprint"], ticket.fingerprint);
 
         let recv = sum["mock_sequencer_received_hex"].as_array().unwrap();
         assert_eq!(recv.len(), 1, "exactly one tx reached mock sequencer: {sum}");
@@ -577,6 +594,47 @@ fn test_e2e_mock_live_best1_pipeline_winner_reaches_adapter() {
         let raw = hex::decode(rec["raw_tx_hex"].as_str().unwrap()).unwrap();
         assert_eq!(keccak_hex(&raw), tx_hash);
         assert_eq!(sum["hot_thread_rpc"], 0, "guard observation must cost zero hot-thread RPC");
+    });
+}
+
+/// A real OrderPath Gate in-flight refusal must leave a false-at-estimate winner ticket uncommitted.
+#[test]
+fn review_false_to_true_gate_refusal_does_not_commit_pipeline_ticket() {
+    run_with_watchdog("review_false_to_true_gate_refusal_does_not_commit_pipeline_ticket", Duration::from_secs(20), |_wd| {
+        let mut env = Env::new("mock-live", &[]);
+        let (mut candidate, ticket) = common::real_pipeline_winner_with_ticket(
+            env.tmp.path(),
+            &common::tax_known_zero_json(),
+            HEAD,
+            false,
+        );
+        candidate["_test_local2_dedup_ticket"] = json!({
+            "dk": [&ticket.dk.0, &ticket.dk.1, ticket.dk.2],
+            "fingerprint": &ticket.fingerprint,
+            "block": ticket.block,
+        });
+        // Runner pops injected orders in reverse: the first order commits Gate in-flight, then
+        // the actual Pipeline winner reaches OrderPath and is refused while its ticket is still fresh.
+        let prior_sent = pipeline_shaped_order("0x2222222222222222222222222222222222222222");
+        let inj = env.write_orders(&[prior_sent, candidate]);
+        let observation_path = env.diag_dir.join("local2-refused-ticket-observation.json");
+        env.args.push("--test-inject-orders".into());
+        env.args.push(inj);
+        env.args.push("--test-inject-observation-file".into());
+        env.args.push(observation_path.to_string_lossy().to_string());
+        let h = env.start();
+        env.wait_sock();
+        let mut c = Client::connect(&env.sock);
+        c.handshake();
+        std::thread::sleep(Duration::from_millis(1500));
+        let sum = env.finish(h);
+        assert_eq!(sum["orders_processed"], 2, "{sum}");
+        assert_eq!(sum["orders_sent"], 1, "{sum}");
+        assert_eq!(sum["refused_in_flight"], 1, "{sum}");
+        let observation: Value = serde_json::from_str(&std::fs::read_to_string(observation_path).unwrap()).unwrap();
+        assert_eq!(observation["order_result"]["kind"], "refused", "{observation}");
+        assert_eq!(observation["local2_ticket_committed"], false, "failed candidate ticket must remain uncommitted: {observation}");
+        assert_eq!(observation["local2_ticket"]["fingerprint"], ticket.fingerprint);
     });
 }
 
