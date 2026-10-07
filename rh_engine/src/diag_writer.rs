@@ -50,6 +50,19 @@ pub struct EngineDiagRecord {
     pub t_send_raw_returned: u64,
     pub t_feed_arrival: u64,
     pub value_u64: u64,
+    // Plan refusal observation fields (< 256 bytes total)
+    pub has_plan_obs: u8,
+    pub reject_code_id: u8,
+    pub missing_reason_id: u8,
+    pub has_min_profit: u8,
+    pub has_expected_net: u8,
+    pub has_gas_cost: u8,
+    pub has_excess_bps: u8,
+    pub _pad: u8,
+    pub expected_net_usd: f64,
+    pub gas_cost_usd: f64,
+    pub excess_bps: f64,
+    pub min_profit_raw: u128,
 }
 
 impl Default for EngineDiagRecord {
@@ -69,7 +82,83 @@ impl Default for EngineDiagRecord {
             t_send_raw_returned: 0,
             t_feed_arrival: 0,
             value_u64: 0,
+            has_plan_obs: 0,
+            reject_code_id: 0,
+            missing_reason_id: 0,
+            has_min_profit: 0,
+            has_expected_net: 0,
+            has_gas_cost: 0,
+            has_excess_bps: 0,
+            _pad: 0,
+            expected_net_usd: 0.0,
+            gas_cost_usd: 0.0,
+            excess_bps: 0.0,
+            min_profit_raw: 0,
         }
+    }
+}
+
+pub fn plan_reject_code_to_id(code: &rh_plan::PlanRejectCode) -> u8 {
+    match code {
+        rh_plan::PlanRejectCode::PlanNoArbPlan => 1,
+        rh_plan::PlanRejectCode::PlanBadInput => 2,
+        rh_plan::PlanRejectCode::PlanL2BlockImplausible => 3,
+        rh_plan::PlanRejectCode::PlanNotTwoLegLoop => 4,
+        rh_plan::PlanRejectCode::PlanTokenNotWhitelisted => 5,
+        rh_plan::PlanRejectCode::PlanBadAmount => 6,
+        rh_plan::PlanRejectCode::PlanAmountExceedsCap => 7,
+        rh_plan::PlanRejectCode::PlanPoolTypeHookedV4 => 8,
+        rh_plan::PlanRejectCode::PlanPoolTypeHookedV4DynamicFee => 9,
+        rh_plan::PlanRejectCode::PlanPoolHookDenied => 10,
+        rh_plan::PlanRejectCode::PlanPoolTypeAlgebra => 11,
+        rh_plan::PlanRejectCode::PlanPoolTypeUnknown => 12,
+        rh_plan::PlanRejectCode::PlanMinProfitUnreachable => 13,
+        rh_plan::PlanRejectCode::PlanBuildError => 14,
+        rh_plan::PlanRejectCode::PlanSelfCheckFailed => 15,
+        rh_plan::PlanRejectCode::V2GuardUnavailable => 16,
+        rh_plan::PlanRejectCode::GuardResidualNonpositive => 17,
+        rh_plan::PlanRejectCode::MinEffectiveExcess => 18,
+        rh_plan::PlanRejectCode::PlanTaxUnknown => 19,
+        rh_plan::PlanRejectCode::PlanTaxNonzero => 20,
+        rh_plan::PlanRejectCode::PlanTaxStale => 21,
+    }
+}
+
+pub fn plan_reject_id_to_str(id: u8) -> Option<&'static str> {
+    match id {
+        1 => Some(rh_plan::PlanRejectCode::PlanNoArbPlan.as_str()),
+        2 => Some(rh_plan::PlanRejectCode::PlanBadInput.as_str()),
+        3 => Some(rh_plan::PlanRejectCode::PlanL2BlockImplausible.as_str()),
+        4 => Some(rh_plan::PlanRejectCode::PlanNotTwoLegLoop.as_str()),
+        5 => Some(rh_plan::PlanRejectCode::PlanTokenNotWhitelisted.as_str()),
+        6 => Some(rh_plan::PlanRejectCode::PlanBadAmount.as_str()),
+        7 => Some(rh_plan::PlanRejectCode::PlanAmountExceedsCap.as_str()),
+        8 => Some(rh_plan::PlanRejectCode::PlanPoolTypeHookedV4.as_str()),
+        9 => Some(rh_plan::PlanRejectCode::PlanPoolTypeHookedV4DynamicFee.as_str()),
+        10 => Some(rh_plan::PlanRejectCode::PlanPoolHookDenied.as_str()),
+        11 => Some(rh_plan::PlanRejectCode::PlanPoolTypeAlgebra.as_str()),
+        12 => Some(rh_plan::PlanRejectCode::PlanPoolTypeUnknown.as_str()),
+        13 => Some(rh_plan::PlanRejectCode::PlanMinProfitUnreachable.as_str()),
+        14 => Some(rh_plan::PlanRejectCode::PlanBuildError.as_str()),
+        15 => Some(rh_plan::PlanRejectCode::PlanSelfCheckFailed.as_str()),
+        16 => Some(rh_plan::PlanRejectCode::V2GuardUnavailable.as_str()),
+        17 => Some(rh_plan::PlanRejectCode::GuardResidualNonpositive.as_str()),
+        18 => Some(rh_plan::PlanRejectCode::MinEffectiveExcess.as_str()),
+        19 => Some(rh_plan::PlanRejectCode::PlanTaxUnknown.as_str()),
+        20 => Some(rh_plan::PlanRejectCode::PlanTaxNonzero.as_str()),
+        21 => Some(rh_plan::PlanRejectCode::PlanTaxStale.as_str()),
+        _ => None,
+    }
+}
+
+pub fn missing_reason_id_to_str(id: u8) -> Option<&'static str> {
+    match id {
+        1 => Some("missing_arb_plan_or_inputs"),
+        2 => Some("token_quote_not_whitelisted_or_unknown"),
+        3 => Some("math_computation_failed"),
+        4 => Some("order_estimate_fields_missing"),
+        5 => Some("partial_data_early_rejection"),
+        _ => None,
     }
 }
 
@@ -125,6 +214,40 @@ impl EngineDiagRecord {
         rec
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_plan_refusal(
+        tag: &str,
+        order_id: &str,
+        reject_code_id: u8,
+        expected_net_usd: Option<f64>,
+        min_profit_raw: Option<u128>,
+        gas_cost_usd: Option<f64>,
+        excess_bps: Option<f64>,
+        missing_reason_id: u8,
+    ) -> Self {
+        let mut rec = Self::new_signal(tag, order_id, 1);
+        rec.has_plan_obs = 1;
+        rec.reject_code_id = reject_code_id;
+        if let Some(net) = expected_net_usd {
+            rec.has_expected_net = 1;
+            rec.expected_net_usd = net;
+        }
+        if let Some(mp) = min_profit_raw {
+            rec.has_min_profit = 1;
+            rec.min_profit_raw = mp;
+        }
+        if let Some(gc) = gas_cost_usd {
+            rec.has_gas_cost = 1;
+            rec.gas_cost_usd = gc;
+        }
+        if let Some(eb) = excess_bps {
+            rec.has_excess_bps = 1;
+            rec.excess_bps = eb;
+        }
+        rec.missing_reason_id = missing_reason_id;
+        rec
+    }
+
     pub fn order_id_str(&self) -> &str {
         std::str::from_utf8(&self.order_id[..self.order_id_len as usize]).unwrap_or("")
     }
@@ -157,6 +280,18 @@ pub struct DiagJsonLine<'a> {
     pub t_feed_arrival: u64,
     #[serde(skip_serializing_if = "is_zero")]
     pub value: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plan_reject_code: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expected_net_usd: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_profit_floor_quote_units: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gas_cost_usd: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub excess_bps: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refusal_data_missing_reason: Option<&'a str>,
 }
 
 
@@ -563,6 +698,41 @@ impl Drop for AuxDiagWriter {
 }
 
 fn format_diag_line(rec: &EngineDiagRecord, out: &mut Vec<u8>) {
+    let (
+        plan_reject_code,
+        expected_net_usd,
+        min_profit_floor_quote_units,
+        gas_cost_usd,
+        excess_bps,
+        refusal_data_missing_reason,
+    ) = if rec.has_plan_obs != 0 {
+        let code = plan_reject_id_to_str(rec.reject_code_id);
+        let net = if rec.has_expected_net != 0 {
+            Some(rec.expected_net_usd)
+        } else {
+            None
+        };
+        let mp = if rec.has_min_profit != 0 {
+            Some(rec.min_profit_raw.to_string())
+        } else {
+            None
+        };
+        let gc = if rec.has_gas_cost != 0 {
+            Some(rec.gas_cost_usd)
+        } else {
+            None
+        };
+        let eb = if rec.has_excess_bps != 0 {
+            Some(rec.excess_bps)
+        } else {
+            None
+        };
+        let mr = missing_reason_id_to_str(rec.missing_reason_id);
+        (code, net, mp, gc, eb, mr)
+    } else {
+        (None, None, None, None, None, None)
+    };
+
     let line_obj = DiagJsonLine {
         ts_ns: rec.ts_ns,
         tag: rec.tag_str(),
@@ -576,6 +746,12 @@ fn format_diag_line(rec: &EngineDiagRecord, out: &mut Vec<u8>) {
         t_send_raw_returned: rec.t_send_raw_returned,
         t_feed_arrival: rec.t_feed_arrival,
         value: rec.value_u64,
+        plan_reject_code,
+        expected_net_usd,
+        min_profit_floor_quote_units,
+        gas_cost_usd,
+        excess_bps,
+        refusal_data_missing_reason,
     };
     if serde_json::to_writer(&mut *out, &line_obj).is_ok() {
         out.push(b'\n');
@@ -1150,5 +1326,114 @@ mod tests {
         eprintln!("stress: pushed={} delivered={} dropped={} file_lines={} per_producer_delivered={:?}", P * N, s.delivered, s.dropped, lines, per);
         assert_eq!(s.delivered + s.dropped, P * N);
         assert_eq!(lines, s.delivered);
+    }
+
+    #[test]
+    fn test_engine_diag_record_size_invariant() {
+        let size = std::mem::size_of::<EngineDiagRecord>();
+        assert!(size < 256, "EngineDiagRecord size must be < 256 bytes, got {}", size);
+    }
+
+    #[test]
+    fn test_diag_json_line_no_null_pollution_for_normal_record() {
+        let rec = EngineDiagRecord::new_order_timing("ord_test", 1, 100, 200, 300, 400, 500, 600, 700);
+        let mut buf = Vec::new();
+        format_diag_line(&rec, &mut buf);
+        let s = String::from_utf8(buf).unwrap();
+        assert!(!s.contains("null"), "Normal record must not contain null: {}", s);
+        assert!(!s.contains("plan_reject_code"), "Normal record must not contain plan_reject_code");
+        assert!(!s.contains("expected_net_usd"), "Normal record must not contain expected_net_usd");
+        assert!(!s.contains("min_profit_floor_quote_units"), "Normal record must not contain min_profit_floor");
+    }
+
+    #[test]
+    fn test_diag_json_line_plan_refusal_serialization() {
+        let rec = EngineDiagRecord::new_plan_refusal(
+            "rejected_plan",
+            "ord_refused",
+            13, // PlanMinProfitUnreachable
+            Some(1.2345),
+            Some(123456789012345678901234567890u128),
+            Some(0.0456),
+            Some(12.5),
+            0,
+        );
+        let mut buf = Vec::new();
+        format_diag_line(&rec, &mut buf);
+        let s = String::from_utf8(buf).unwrap();
+        let val: serde_json::Value = serde_json::from_str(&s).unwrap();
+        assert_eq!(val["tag"], "rejected_plan");
+        assert_eq!(val["order_id"], "ord_refused");
+        assert_eq!(val["plan_reject_code"], "PLAN_MIN_PROFIT_UNREACHABLE");
+        assert_eq!(val["expected_net_usd"], 1.2345);
+        assert_eq!(val["min_profit_floor_quote_units"], "123456789012345678901234567890");
+        assert_eq!(val["gas_cost_usd"], 0.0456);
+        assert_eq!(val["excess_bps"], 12.5);
+        assert!(val.get("refusal_data_missing_reason").is_none());
+    }
+
+    #[test]
+    fn test_diag_json_line_plan_refusal_missing_data_honest() {
+        let rec = EngineDiagRecord::new_plan_refusal(
+            "rejected_plan",
+            "ord_early_refused",
+            5, // PlanTokenNotWhitelisted
+            None,
+            None,
+            None,
+            None,
+            2, // token_quote_not_whitelisted_or_unknown
+        );
+        let mut buf = Vec::new();
+        format_diag_line(&rec, &mut buf);
+        let s = String::from_utf8(buf).unwrap();
+        let val: serde_json::Value = serde_json::from_str(&s).unwrap();
+        assert_eq!(val["plan_reject_code"], "PLAN_TOKEN_NOT_WHITELISTED");
+        assert_eq!(val["refusal_data_missing_reason"], "token_quote_not_whitelisted_or_unknown");
+        assert!(val.get("expected_net_usd").is_none(), "Must not fabricate zero for missing expected_net");
+        assert!(val.get("min_profit_floor_quote_units").is_none(), "Must not fabricate zero for missing min_profit");
+        assert!(val.get("gas_cost_usd").is_none(), "Must not fabricate zero for missing gas_cost");
+        assert!(val.get("excess_bps").is_none(), "Must not fabricate zero for missing excess_bps");
+    }
+
+    #[test]
+    fn test_all_21_plan_reject_codes_mapping() {
+        let codes = [
+            rh_plan::PlanRejectCode::PlanNoArbPlan,
+            rh_plan::PlanRejectCode::PlanBadInput,
+            rh_plan::PlanRejectCode::PlanL2BlockImplausible,
+            rh_plan::PlanRejectCode::PlanNotTwoLegLoop,
+            rh_plan::PlanRejectCode::PlanTokenNotWhitelisted,
+            rh_plan::PlanRejectCode::PlanBadAmount,
+            rh_plan::PlanRejectCode::PlanAmountExceedsCap,
+            rh_plan::PlanRejectCode::PlanPoolTypeHookedV4,
+            rh_plan::PlanRejectCode::PlanPoolTypeHookedV4DynamicFee,
+            rh_plan::PlanRejectCode::PlanPoolHookDenied,
+            rh_plan::PlanRejectCode::PlanPoolTypeAlgebra,
+            rh_plan::PlanRejectCode::PlanPoolTypeUnknown,
+            rh_plan::PlanRejectCode::PlanMinProfitUnreachable,
+            rh_plan::PlanRejectCode::PlanBuildError,
+            rh_plan::PlanRejectCode::PlanSelfCheckFailed,
+            rh_plan::PlanRejectCode::V2GuardUnavailable,
+            rh_plan::PlanRejectCode::GuardResidualNonpositive,
+            rh_plan::PlanRejectCode::MinEffectiveExcess,
+            rh_plan::PlanRejectCode::PlanTaxUnknown,
+            rh_plan::PlanRejectCode::PlanTaxNonzero,
+            rh_plan::PlanRejectCode::PlanTaxStale,
+        ];
+        assert_eq!(codes.len(), 21);
+        for code in codes {
+            let id = plan_reject_code_to_id(&code);
+            assert!(id >= 1 && id <= 21);
+            let s = plan_reject_id_to_str(id).expect("valid str");
+            assert_eq!(s, code.as_str());
+            assert!(s.len() <= 36, "unexpected PlanRejectCode length: {s}");
+
+            let rec = EngineDiagRecord::new_plan_refusal("sig", "o", id, None, None, None, None, 0);
+            let mut buf = Vec::new();
+            format_diag_line(&rec, &mut buf);
+            let val: serde_json::Value = serde_json::from_str(&String::from_utf8(buf).unwrap()).unwrap();
+            assert_eq!(val["plan_reject_code"], code.as_str());
+        }
     }
 }

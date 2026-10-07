@@ -12,7 +12,7 @@
 //!  5. submit with `min_profit_floor = plan.min_profit_raw`, `max_priority_fee_per_gas = 0`.
 
 use crate::pool_whitelist::PoolWhitelist;
-use rh_plan::{build_live_plan, LivePlanConfig};
+use rh_plan::{build_live_plan, LivePlanConfig, PlanRejectCode};
 use rh_submit::SubmitInput;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
@@ -62,6 +62,17 @@ impl Default for OrderAdapterConfig {
 pub struct AdapterRefusal {
     pub code: &'static str,
     pub detail: String,
+    pub plan_obs: Option<PlanRefusalObservation>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlanRefusalObservation {
+    pub reject_code_id: u8,
+    pub expected_net_usd: Option<f64>,
+    pub min_profit_raw: Option<u128>,
+    pub gas_cost_usd: Option<f64>,
+    pub excess_bps: Option<f64>,
+    pub missing_reason_id: u8,
 }
 
 impl std::fmt::Display for AdapterRefusal {
@@ -74,7 +85,55 @@ fn refuse<T>(code: &'static str, detail: impl Into<String>) -> Result<T, Adapter
     Err(AdapterRefusal {
         code,
         detail: detail.into(),
+        plan_obs: None,
     })
+}
+
+fn refusal_with_observation(code: &'static str, detail: impl Into<String>, plan_obs: PlanRefusalObservation) -> AdapterRefusal {
+    AdapterRefusal { code, detail: detail.into(), plan_obs: Some(plan_obs) }
+}
+
+fn plan_code_id(code: &PlanRejectCode) -> u8 {
+    crate::diag_writer::plan_reject_code_to_id(code)
+}
+
+fn plan_observation(order: &Value, inp: &AdapterInput<'_>, cfg: &LivePlanConfig, code: PlanRejectCode) -> PlanRefusalObservation {
+    // Callers pass the already normalized order; reuse it to avoid a second clone on refusal paths.
+    let normalized = order;
+    let expected_net_usd = normalized.get("est_net_profit_usd")
+        .or_else(|| normalized.get("expected_net_profit_usd"))
+        .and_then(Value::as_f64).filter(|v| v.is_finite());
+    let excess_bps = normalized.get("excess_bps").and_then(Value::as_f64).filter(|v| v.is_finite());
+    let quote = normalized.get("arb_plan").and_then(|v| v.get("tokenQuote")).and_then(Value::as_str)
+        .map(str::to_ascii_lowercase);
+    let decimals = quote.as_ref().and_then(|q| cfg.quote_tokens.get(q)).copied();
+    let eth_usd = normalized.get("eth_price_usd_used").and_then(Value::as_f64).filter(|v| v.is_finite() && *v > 0.0);
+    let quote_usd = quote.as_deref().map(|q| if q == WETH_ADDRESS { eth_usd.unwrap_or(0.0) } else { STABLE_USD });
+    // Include only configured hook extra gas. The planner uses the unmultiplied estimate.
+    let mut extra_gas = 0u64;
+    if let Some(plan) = normalized.get("arb_plan") {
+        for key in ["legA", "legB"] {
+            if let Some(leg) = plan.get(key).and_then(Value::as_str).and_then(|s| hex::decode(s.strip_prefix("0x").unwrap_or(s)).ok()) {
+                let info = rh_plan::leg::classify_leg(&leg);
+                if info.kind == "v4" && info.hooks != "0x0000000000000000000000000000000000000000" && !cfg.allow_hooked_v4 {
+                    if let Some(g) = cfg.allowed_v4_hooks.get(&info.hooks.to_ascii_lowercase()) {
+                        extra_gas = extra_gas.saturating_add(g.extra_gas);
+                    }
+                }
+            }
+        }
+    }
+    let gas_limit = cfg.gas_limit_est.checked_add(extra_gas);
+    let computed = match (decimals, eth_usd, quote_usd, gas_limit, i64::try_from(inp.gas_price_wei).ok()) {
+        (Some(d), Some(eth), Some(q), Some(gl), Some(gp)) if q > 0.0 && gp > 0 && gl > 0 => {
+            let tax_cost = normalized.get("tax_cost_usd").and_then(Value::as_f64).unwrap_or(0.0);
+            rh_plan::math::compute_gross_min_profit(gl, gp as u128, eth, cfg.gas_buffer, tax_cost, cfg.target_net_usd, q, d).ok()
+        }
+        _ => None,
+    };
+    let (min_profit_raw, gas_cost_usd) = computed.map(|(m, g)| (Some(m), Some(g))).unwrap_or((None, None));
+    let missing_reason_id = if min_profit_raw.is_none() || gas_cost_usd.is_none() { 3 } else if expected_net_usd.is_none() || excess_bps.is_none() { 4 } else { 0 };
+    PlanRefusalObservation { reject_code_id: plan_code_id(&code), expected_net_usd, min_profit_raw, gas_cost_usd, excess_bps, missing_reason_id }
 }
 
 pub struct AdapterInput<'a> {
@@ -242,7 +301,11 @@ pub fn order_to_submit_input(
 ) -> Result<SubmitInput, AdapterRefusal> {
     let mut order = normalize_pipeline_order(inp.order);
     let Some(arb_plan) = order.get("arb_plan").cloned().filter(|p| p.is_object()) else {
-        return refuse("rejected_plan", "order has no arb_plan");
+        return Err(AdapterRefusal {
+            code: "rejected_plan",
+            detail: "order has no arb_plan".to_string(),
+            plan_obs: Some(plan_observation(&order, inp, plan_cfg, PlanRejectCode::PlanNoArbPlan)),
+        });
     };
 
     // 1. freshness (live_runner.py `_process_order` step 1): fail closed on a missing/garbled timestamp.
@@ -345,18 +408,18 @@ pub fn order_to_submit_input(
         match tax_status.as_str() {
             "KNOWN" => match rh_plan::tax::classify_base_tax(Some(&tax_status), &order) {
                 rh_plan::tax::BaseTaxVerdict::Clear => {}
-                rh_plan::tax::BaseTaxVerdict::Unknown => return refuse("PLAN_TAX_UNKNOWN", "tokenBase transfer tax is unknown (missing or invalid leg deficit)"),
-                rh_plan::tax::BaseTaxVerdict::Stale => return refuse("PLAN_TAX_STALE", "tokenBase transfer tax entry is stale"),
-                rh_plan::tax::BaseTaxVerdict::Nonzero => return refuse("PLAN_TAX_NONZERO", "tokenBase transfer tax is non-zero"),
+                rh_plan::tax::BaseTaxVerdict::Unknown => return Err(refusal_with_observation("PLAN_TAX_UNKNOWN", "tokenBase transfer tax is unknown (missing or invalid leg deficit)", plan_observation(&order, inp, plan_cfg, PlanRejectCode::PlanTaxUnknown))),
+                rh_plan::tax::BaseTaxVerdict::Stale => return Err(refusal_with_observation("PLAN_TAX_STALE", "tokenBase transfer tax entry is stale", plan_observation(&order, inp, plan_cfg, PlanRejectCode::PlanTaxStale))),
+                rh_plan::tax::BaseTaxVerdict::Nonzero => return Err(refusal_with_observation("PLAN_TAX_NONZERO", "tokenBase transfer tax is non-zero", plan_observation(&order, inp, plan_cfg, PlanRejectCode::PlanTaxNonzero))),
             },
             "STALE" => {
-                return refuse("PLAN_TAX_STALE", "tokenBase transfer tax entry is stale");
+                return Err(refusal_with_observation("PLAN_TAX_STALE", "tokenBase transfer tax entry is stale", plan_observation(&order, inp, plan_cfg, PlanRejectCode::PlanTaxStale)));
             }
             "NONZERO" => {
-                return refuse("PLAN_TAX_NONZERO", "tokenBase transfer tax is non-zero");
+                return Err(refusal_with_observation("PLAN_TAX_NONZERO", "tokenBase transfer tax is non-zero", plan_observation(&order, inp, plan_cfg, PlanRejectCode::PlanTaxNonzero)));
             }
             _ => {
-                return refuse("PLAN_TAX_UNKNOWN", format!("tokenBase transfer tax is unknown (tax_status={})", tax_status));
+                return Err(refusal_with_observation("PLAN_TAX_UNKNOWN", format!("tokenBase transfer tax is unknown (tax_status={})", tax_status), plan_observation(&order, inp, plan_cfg, PlanRejectCode::PlanTaxUnknown)));
             }
         }
     }
@@ -417,6 +480,7 @@ pub fn order_to_submit_input(
             _ => "rejected_plan",
         },
         detail: format!("{} {}", e.code, e.detail),
+        plan_obs: Some(plan_observation(&order, inp, plan_cfg, e.code)),
     })?;
     let max_block = plan_out.plan_dto.max_block_number.to::<u64>();
     let deadline = plan_out.plan_dto.deadline.to::<u64>();
@@ -903,10 +967,17 @@ mod tests {
         // amountIn 101 exceeds cap 100 -> refused
         let mut o_over = o.clone();
         o_over["arb_plan"]["amountIn"] = json!(101);
+        o_over["est_net_profit_usd"] = json!(hexf(0.25));
+        o_over["expected_net_profit_usd"] = json!(hexf(0.30));
         let inp_over = base_input(&o_over);
         let err = order_to_submit_input(&inp_over, None, &cfg, &pc_usdg_100, &pc_usdg_100_json).unwrap_err();
         assert_eq!(err.code, "rejected_plan");
         assert!(err.detail.contains("PLAN_AMOUNT_EXCEEDS_CAP"), "{err}");
+        let obs = err.plan_obs.expect("planner rejection carries diagnostic observation");
+        assert_eq!(obs.reject_code_id, crate::diag_writer::plan_reject_code_to_id(&PlanRejectCode::PlanAmountExceedsCap));
+        assert_eq!(obs.expected_net_usd, Some(0.25), "normalized pipeline est_net field takes precedence");
+        assert_eq!(obs.excess_bps, Some(25.0));
+        assert!(obs.min_profit_raw.is_some() && obs.gas_cost_usd.is_some());
 
         // amountIn 100 within cap 100 -> ok
         let mut o_exact = o.clone();
@@ -928,5 +999,44 @@ mod tests {
         let err = order_to_submit_input(&inp_usdt, None, &cfg, &pc_usdg_100, &pc_usdg_100_json).unwrap_err();
         assert_eq!(err.code, "rejected_plan");
         assert!(err.detail.contains("PLAN_TOKEN_NOT_WHITELISTED"), "{err}");
+    }
+
+    #[test]
+    fn test_plan_rejection_observations_cover_early_tax_and_math_paths() {
+        let cfg = OrderAdapterConfig::default();
+        let pc_json = plan_cfg_json();
+        let pc = LivePlanConfig::from_json_strict(&pc_json).unwrap();
+        let mut no_arb = pipeline_order();
+        no_arb.as_object_mut().unwrap().remove("arb_plan");
+        let err = order_to_submit_input(&base_input(&no_arb), None, &cfg, &pc, &pc_json).unwrap_err();
+        assert_eq!(err.code, "rejected_plan");
+        assert_eq!(err.plan_obs.unwrap().reject_code_id, crate::diag_writer::plan_reject_code_to_id(&PlanRejectCode::PlanNoArbPlan));
+
+        let mut taxed = pipeline_order();
+        taxed["tax_status"] = json!("NONZERO");
+        let err = order_to_submit_input(&base_input(&taxed), None, &cfg, &pc, &pc_json).unwrap_err();
+        assert_eq!(err.code, "PLAN_TAX_NONZERO");
+        assert_eq!(err.plan_obs.unwrap().reject_code_id, crate::diag_writer::plan_reject_code_to_id(&PlanRejectCode::PlanTaxNonzero));
+
+        let mut below_floor = pipeline_order();
+        below_floor["quote_raw_gross_profit_quote_units"] = json!("0");
+        let err = order_to_submit_input(&base_input(&below_floor), None, &cfg, &pc, &pc_json).unwrap_err();
+        assert_eq!(err.code, "rejected_plan");
+        assert!(err.detail.contains("required minProfit 87163"), "diagnostic floor must match the refusal threshold: {}", err.detail);
+        let obs = err.plan_obs.unwrap();
+        assert_eq!(obs.reject_code_id, crate::diag_writer::plan_reject_code_to_id(&PlanRejectCode::PlanMinProfitUnreachable));
+        assert_eq!(obs.min_profit_raw, Some(87_163));
+        assert!((obs.gas_cost_usd.unwrap() - 0.038108581).abs() < 1e-12);
+
+        let mut low_excess = pipeline_order();
+        low_excess["excess_bps"] = json!(hexf(1.0));
+        let mut strict_json = pc_json.clone();
+        strict_json["min_effective_excess_bps"] = json!(100.0);
+        let strict = LivePlanConfig::from_json_strict(&strict_json).unwrap();
+        let err = order_to_submit_input(&base_input(&low_excess), None, &cfg, &strict, &strict_json).unwrap_err();
+        assert_eq!(err.code, "rejected_plan");
+        let obs = err.plan_obs.unwrap();
+        assert_eq!(obs.reject_code_id, crate::diag_writer::plan_reject_code_to_id(&PlanRejectCode::MinEffectiveExcess));
+        assert_eq!(obs.excess_bps, Some(1.0));
     }
 }
