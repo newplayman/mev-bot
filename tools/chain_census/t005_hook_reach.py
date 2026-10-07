@@ -489,6 +489,7 @@ def compute_coverage_and_unjoined(
     basis_stats: Dict[str, HookRealizedStats],
     joined_hooks: List[JoinedHookEvidence],
     total_hooked_net_usd: float,
+    basis_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """计算精准未关联覆盖率与覆盖统计。"""
     total_hooks_count = len(basis_stats)
@@ -506,7 +507,33 @@ def compute_coverage_and_unjoined(
     unknown_codefamily_net = sum(j.basis_realized.known_net_usd for j in joined_hooks if j.codefamily == "UNKNOWN_CODEFAMILY")
 
     probe_quoted_net = sum(j.basis_realized.known_net_usd for j in joined_hooks if j.seg1_census_reachability == "QUOTED")
-    probe_unquoted_net = total_hooked_net_usd - probe_quoted_net
+    group_known_net, group_unknown_net, group_quoted_net = known_codefamily_net, unknown_codefamily_net, probe_quoted_net
+    known_codefamily_net = probe_quoted_net = None
+    unknown_codefamily_net = probe_unquoted_net = None
+    if basis_path is not None:
+        known_hooks = {j.hook_address for j in joined_hooks if j.codefamily != "UNKNOWN_CODEFAMILY"}
+        quoted_hooks = {j.hook_address for j in joined_hooks if j.seg1_census_reachability == "QUOTED"}
+        known_codefamily_net = probe_quoted_net = 0.0
+        seen = set()
+        with open(basis_path, encoding="utf-8") as stream:
+            for line in stream:
+                row = json.loads(line)
+                tx = str(row.get("tx_hash", "")).lower()
+                if not tx or tx in seen or row.get("validation_status") not in STRICT_REALIZED_STATUSES:
+                    continue
+                seen.add(tx)
+                if not row.get("touches_hooked") or row.get("net_usd") is None:
+                    continue
+                details = row.get("pool_details") or {}
+                details = details.values() if isinstance(details, dict) else details
+                hooks = {str(pd.get("hooks") or pd.get("hook") or pd.get("hook_address") or "").strip().lower() for pd in details if isinstance(pd, dict)}
+                net = float(row["net_usd"])
+                if hooks & known_hooks:
+                    known_codefamily_net += net
+                if hooks & quoted_hooks:
+                    probe_quoted_net += net
+        unknown_codefamily_net = total_hooked_net_usd - known_codefamily_net
+        probe_unquoted_net = total_hooked_net_usd - probe_quoted_net
 
     return {
         "total_hooks_count": total_hooks_count,
@@ -523,10 +550,15 @@ def compute_coverage_and_unjoined(
         "known_codefamily_ratio": known_codefamily_count / total_hooks_count if total_hooks_count > 0 else 0.0,
         "known_codefamily_net_usd": known_codefamily_net,
         "unknown_codefamily_net_usd": unknown_codefamily_net,
-        "known_codefamily_net_share": known_codefamily_net / total_hooked_net_usd if total_hooked_net_usd > EPSILON else 0.0,
+        "known_codefamily_net_share": known_codefamily_net / total_hooked_net_usd if known_codefamily_net is not None and total_hooked_net_usd > EPSILON else None,
         "probe_quoted_net_usd": probe_quoted_net,
         "probe_unquoted_net_usd": probe_unquoted_net,
-        "probe_quoted_net_share": probe_quoted_net / total_hooked_net_usd if total_hooked_net_usd > EPSILON else 0.0,
+        "probe_quoted_net_share": probe_quoted_net / total_hooked_net_usd if probe_quoted_net is not None and total_hooked_net_usd > EPSILON else None,
+        "group_known_codefamily_net_nonadditive": group_known_net,
+        "group_unknown_codefamily_net_nonadditive": group_unknown_net,
+        "group_probe_quoted_net_nonadditive": group_quoted_net,
+        "coverage_basis": "deduplicated_any_known_hook_association" if basis_path else "UNKNOWN_MISSING_TRANSACTION_BASIS",
+        "coverage_caveat": "At least one associated hook per transaction; not full-route modeling or attainable profit.",
     }
 
 
@@ -632,7 +664,7 @@ def main() -> int:
     # 4. 覆盖度与退化指标
     groups_overlap_usd = groups_sum_usd - hooked_net_usd
     groups_overlap_ratio = groups_overlap_usd / hooked_net_usd if hooked_net_usd > EPSILON else 0.0
-    coverage_metrics = compute_coverage_and_unjoined(hooks_stats, joined_hooks, hooked_net_usd)
+    coverage_metrics = compute_coverage_and_unjoined(hooks_stats, joined_hooks, hooked_net_usd, basis_path=args.basis)
 
     degeneracy_details = []
     # 检查总样本量退化
