@@ -982,7 +982,6 @@ fn test_l6_drill_revoke_lease_pauses_sending() {
 }
 
 #[test]
-#[ignore = "requires K5b prolonged-outage halt latch"]
 fn test_live_feed_head_outage_10m_recovery_does_not_resume_sending() {
     use rh_ctl::clock::{Clock, MockBlockClock, MockClock};
     use rh_ctl::events::EventsLogger;
@@ -993,6 +992,7 @@ fn test_live_feed_head_outage_10m_recovery_does_not_resume_sending() {
     use rh_ctl::tracker::OutcomeTracker;
     use rh_ctl::types::{GrantLease, Heartbeat};
 
+    for mode in ["live", "mock-live"] {
     let tmp = tempdir().unwrap();
     std::fs::set_permissions(tmp.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
     let clock = Arc::new(MockClock::new(1_000));
@@ -1000,17 +1000,17 @@ fn test_live_feed_head_outage_10m_recovery_does_not_resume_sending() {
     let gate = Gate::new(
         clock.clone(),
         GateConfig {
-            mode: "live".to_string(),
+            mode: mode.to_string(),
             armed: true,
             cli_confirmed: true,
             max_quote_lag_blocks: 2,
-            max_head_age_ms: GateConfig::DEFAULT_MAX_HEAD_AGE_MS,
+            max_head_age_ms: 300,
             initial_nonce: 0,
             executor: EXECUTOR_ADDR.to_string(),
             require_nonce_snapshot: true,
-            nonce_ahead_grace_ns: GateConfig::DEFAULT_NONCE_AHEAD_GRACE_NS,
-            poller_stale_bound_ns: GateConfig::DEFAULT_POLLER_STALE_BOUND_NS,
-            poller_continuous_stale_halt_ns: GateConfig::DEFAULT_POLLER_CONTINUOUS_STALE_HALT_NS,
+            nonce_ahead_grace_ns: 500_000_000,
+            poller_stale_bound_ns: 2_000_000_000,
+            poller_continuous_stale_halt_ns: 10_000_000_000,
         },
         StateFlock::acquire(&tmp.path().join("state.lock")),
         KillFileChecker::new(tmp.path().join("LIVE_STOP")),
@@ -1044,10 +1044,20 @@ fn test_live_feed_head_outage_10m_recovery_does_not_resume_sending() {
         lease_ttl_refreshed: true,
     });
 
-    // Advance the mock clock through a 10-minute feed/head outage. The current L2 gate
-    // refuses on stale head; K5b must latch a halt for this prolonged outage.
+    // Advance the mock clock through a 10-minute feed/head outage and apply the same
+    // runner latch transition used by live and mock-live modes.
+    let mut outage_latch = crate::runner::HeadOutageLatch::default();
+    assert!(!outage_latch.observe(
+        rh_ctl::clock::HeadStatus { age_ms: Some(301), ws_up: false },
+        0, 300, 600_000,
+    ));
     clock.advance_ms(10 * 60 * 1_000);
     block_clock.set_head_status(Some(10 * 60 * 1_000), false);
+    assert!(outage_latch.observe(
+        rh_ctl::clock::HeadStatus { age_ms: Some(600_000), ws_up: false },
+        600_000, 300, 600_000,
+    ));
+    gate.halt_with_alert("NODE_HEAD_STALE_PROLONGED", outage_latch.stale_duration_ms(600_000));
     gate.process_heartbeat(&Heartbeat {
         seq: 2,
         ts_ms: 601_000,
@@ -1077,6 +1087,10 @@ fn test_live_feed_head_outage_10m_recovery_does_not_resume_sending() {
     // Restoring node heads must not clear that latch or permit another order.
     clock.advance_ms(1);
     block_clock.set_head_status(Some(0), true);
+    assert!(!outage_latch.observe(
+        rh_ctl::clock::HeadStatus { age_ms: Some(0), ws_up: true },
+        600_001, 300, 600_000,
+    ));
     let recovered = CheckOrder {
         order_id: "after-recovery".to_string(),
         quote_block: 100,
@@ -1091,6 +1105,53 @@ fn test_live_feed_head_outage_10m_recovery_does_not_resume_sending() {
     };
     assert_eq!(recovery_reason, rh_ctl::error::RefusalReason::Halted);
     assert!(gate.is_halt_latched());
+    assert!(gate.recover_open_orders_from_journal().unwrap().is_empty(),
+        "no order may be recorded as sent during the outage or automatic recovery");
+
+    // Operator resume is an explicit runner restart after inspection.
+    let resume_tmp = tempdir().unwrap();
+    std::fs::set_permissions(resume_tmp.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+    let resume_clock = Arc::new(MockClock::new(601_001));
+    let resume_block = Arc::new(MockBlockClock::new(100));
+    resume_block.set_head_status(Some(0), true);
+    let resumed_gate = Gate::new(
+        resume_clock.clone(),
+        GateConfig {
+            mode: mode.to_string(), armed: true, cli_confirmed: true,
+            max_quote_lag_blocks: 2, max_head_age_ms: 300, initial_nonce: 0,
+            executor: EXECUTOR_ADDR.to_string(), require_nonce_snapshot: true,
+            nonce_ahead_grace_ns: 500_000_000, poller_stale_bound_ns: 2_000_000_000,
+            poller_continuous_stale_halt_ns: 10_000_000_000,
+        },
+        StateFlock::acquire(&resume_tmp.path().join("state.lock")),
+        KillFileChecker::new(resume_tmp.path().join("LIVE_STOP")),
+        Arc::new(PresendJournal::open(&resume_tmp.path().join("journal.bin")).unwrap()),
+        Arc::new(EventsLogger::open(&resume_tmp.path().join("events.jsonl")).unwrap()),
+        Arc::new(OutcomeTracker::new()),
+    ).with_block_clock(resume_block);
+    resumed_gate.set_nonce_snapshot(Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        0, 100, resume_clock.monotonic_now_ns(),
+    )));
+    resumed_gate.grant_lease(&GrantLease {
+        seq: 1, ts_ms: 601_001, lease_id: "operator-resume".to_string(),
+        max_orders: 1, max_spend_wei: 1_000, max_gas_wei_per_order: 1_000,
+        ttl_s: 60, nonce_expected: 0,
+    }).unwrap();
+    resumed_gate.process_heartbeat(&Heartbeat {
+        seq: 1, ts_ms: 601_001, governor_ok: true, daily_remaining_wei: 1_000,
+        lease_id: Some("operator-resume".to_string()), lease_ttl_refreshed: true,
+    });
+    let resumed_order = CheckOrder {
+        order_id: "operator-resumed-order".to_string(), quote_block: 100,
+        head_block: 100, now_unix: 601.001, nonce: 0, worst_case_wei: 100,
+    };
+    let mut permit = resumed_gate.check_and_reserve(&resumed_order)
+        .expect("operator restart permits sending");
+    let sent = resumed_gate.commit_sent(
+        &mut permit, format!("0x{}", "ab".repeat(32)), resume_clock.monotonic_now_ns(),
+    ).unwrap();
+    assert_eq!(sent.order_id, "operator-resumed-order");
+    }
 }
 
 #[test]
