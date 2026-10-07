@@ -371,6 +371,93 @@ pub struct PairEvaluationTrace {
     pub gate_reason: Option<String>,
 }
 
+/// Immutable, batch-local cache of each pool's mutable final state/window quote inputs. It freezes
+/// only inputs/provenance affecting this batch's pair evaluation; pure scheduling knobs/counters
+/// are outside its contract.
+/// Immutable watchlist/config identity is bound separately by the run-level config SHA.
+/// Pair fingerprints are composed from these snapshots so each shared pool is serialized once.
+/// The cache is constructed after state/window application and dropped with this batch evaluation.
+struct BatchPairFingerprintCache {
+    pool_fingerprints: HashMap<PoolId, [u8; 32]>,
+}
+
+impl BatchPairFingerprintCache {
+    fn new(pipeline: &Pipeline, pairs: &[(PoolId, PoolId)]) -> Self {
+        let mut pool_fingerprints = HashMap::new();
+        for (a, b) in pairs {
+            for pool in [*a, *b] {
+                if pool_fingerprints.contains_key(&pool) { continue; }
+                let input = pool_final_quote_input(pipeline, pool);
+                let mut bytes = b"rh-pool-quote-input-v3\0".to_vec();
+                bytes.extend(serde_json::to_vec(&input).expect("quote-input snapshot uses JSON-safe explicit fields"));
+                pool_fingerprints.insert(pool, crate::window::keccak256(&bytes));
+            }
+        }
+        Self { pool_fingerprints }
+    }
+
+    fn pair_fingerprint(&self, a: &PoolId, b: &PoolId) -> String {
+        let (first, second) = if a.to_hex() <= b.to_hex() { (*a, *b) } else { (*b, *a) };
+        let first_id = first.to_hex();
+        let second_id = second.to_hex();
+        let mut bytes = b"rh-block-final-pair-v4\0".to_vec();
+        bytes.extend((first_id.len() as u32).to_be_bytes());
+        bytes.extend(first_id.as_bytes());
+        bytes.extend(self.pool_fingerprints[&first]);
+        bytes.extend((second_id.len() as u32).to_be_bytes());
+        bytes.extend(second_id.as_bytes());
+        bytes.extend(self.pool_fingerprints[&second]);
+        format!("bfp4:{}", hex::encode(crate::window::keccak256(&bytes)))
+    }
+}
+
+/// Build a lossless JSON snapshot of final state/window quote inputs and proof gates. It excludes
+/// pure scheduling metadata such as refresh jitter/bootstrap counts, retaining refresh provenance
+/// that affects estimates or evaluation diagnostics. Wide amounts are decimal strings.
+fn pool_final_quote_input(pipeline: &Pipeline, pool: PoolId) -> serde_json::Value {
+    let state = pipeline.store.states.get(&pool).map(|state| serde_json::json!({
+        "state_projection":crate::types::serialize_pool_state(state),
+        "pair":[crate::types::format_address(&state.pair.0),crate::types::format_address(&state.pair.1)],
+        "updated_local_monotonic_ns":state.updated_local_monotonic_ns,
+        "v4_swap_fee_zfo":state.v4_swap_fee_zfo,
+        "v4_swap_fee_ofz":state.v4_swap_fee_ofz
+    }));
+    let window = pipeline.lss.windows.get(&pid_key(&pool)).map(|local| {
+        let win = &local.window;
+        serde_json::json!({
+            "quote_window": {
+                "ticks": win.ticks.iter().map(|(tick, liquidity_net)| (*tick, liquidity_net.to_string())).collect::<Vec<_>>(),
+                "min_observed_tick": win.min_observed_tick,
+                "max_observed_tick": win.max_observed_tick,
+                "tick_spacing": win.tick_spacing,
+                "fee_pips": win.fee_pips,
+                "initialized": win.initialized,
+                "last_refresh_block": win.last_refresh_block,
+                "last_refresh_monotonic_ns": win.last_refresh_monotonic_ns,
+                "init_reason": win.init_reason,
+                "sqrt_price_x96": win.sqrt_price_x96.map(|value| value.to_string()),
+                "tick": win.tick,
+                "liquidity": win.liquidity.map(|value| value.to_string()),
+                "pinned_block": win.pinned_block,
+                "applied_event_max_block": win.applied_event_max_block,
+                "v4_protocol_fee": win.v4_protocol_fee,
+                "v4_lp_fee": win.v4_lp_fee,
+                "onchain_fee_pips": win.onchain_fee_pips,
+                "onchain_fee_margin_pips": win.onchain_fee_margin_pips,
+                "onchain_fee_attempted": win.onchain_fee_attempted,
+                "onchain_fee_required": win.onchain_fee_required,
+                "fee_last_confirmed_monotonic_ns": win.fee_last_confirmed_monotonic_ns,
+                "fee_source": win.fee_source,
+                "revision": win.revision
+            },
+            "coverage_valid": local.coverage_valid,
+            "covered_through_block": local.covered_through_block,
+            "last_fee_event_id": local.last_fee_event_id.map(|(block,log_index)|serde_json::json!([block,log_index]))
+        })
+    });
+    serde_json::json!({"pool":pool.to_hex(),"state":state,"window":window})
+}
+
 /// Diagnostics of the scheduler (not used for decisions).
 #[derive(Default, Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SchedulerStats {
@@ -1843,9 +1930,10 @@ impl<'w> Pipeline<'w> {
             self.last_completed_canonical_block = Some(batch.block());
         }
         result.evaluated_pairs = pairs.clone();
+        let fingerprint_cache = BatchPairFingerprintCache::new(self, &pairs);
         for ((a,b),reason) in &blocked_pairs {
             result.pair_traces.push(PairEvaluationTrace { pair:Self::trace_pair(a,b), outcome:PairEvaluationOutcome::Unknown,
-                final_state_fingerprint:self.pair_final_state_fingerprint(a,b), gate_summary:Some("block-final pair proof unavailable".into()), gate_reason:Some((*reason).into()) });
+                final_state_fingerprint:fingerprint_cache.pair_fingerprint(a,b), gate_summary:Some("block-final pair proof unavailable".into()), gate_reason:Some((*reason).into()) });
         }
         let pairs: Vec<_> = pairs.into_iter().filter(|(a,b)| !blocked_pairs.iter().any(|((x,y),_)| x==a && y==b)).collect();
         // No synthetic block timestamp or new fake log identity: the anchor is a real batch log,
@@ -1856,7 +1944,7 @@ impl<'w> Pipeline<'w> {
         match self.cfg.orders_per_log {
             OrdersPerLog::All => {
                 for (a, b) in pairs {
-                    let fp = self.pair_final_state_fingerprint(&a, &b);
+                    let fp = fingerprint_cache.pair_fingerprint(&a, &b);
                     match self.try_signal_candidate(&a, &b, &anchor) {
                         None => result.pair_traces.push(PairEvaluationTrace { pair: Self::trace_pair(&a, &b), outcome: PairEvaluationOutcome::Unknown,
                             final_state_fingerprint: fp, gate_summary: None, gate_reason: Some("not exposed by try_signal_candidate".into()) }),
@@ -1879,7 +1967,7 @@ impl<'w> Pipeline<'w> {
             OrdersPerLog::Best1 => {
                 let mut outcomes = Vec::new(); let mut candidates = Vec::new(); let mut trace_for_outcome = Vec::new();
                 for (a, b) in pairs {
-                    let fp = self.pair_final_state_fingerprint(&a, &b);
+                    let fp = fingerprint_cache.pair_fingerprint(&a, &b);
                     let pair = Self::trace_pair(&a, &b);
                     if let Some(outcome) = self.try_signal_candidate(&a, &b, &anchor) {
                         if matches!(outcome, SignalOutcome::Candidate(_)) { candidates.push(outcomes.len()); }
@@ -1926,22 +2014,6 @@ impl<'w> Pipeline<'w> {
     }
 
     fn trace_pair(a: &PoolId, b: &PoolId) -> (String, String) { (format!("{a:?}"), format!("{b:?}")) }
-
-    fn pair_final_state_fingerprint(&self, a: &PoolId, b: &PoolId) -> String {
-        let state_a = self.store.states.get(a).map(crate::types::serialize_pool_state);
-        let state_b = self.store.states.get(b).map(crate::types::serialize_pool_state);
-        let window = |pid: &PoolId| self.lss.windows.get(&pid_key(pid)).map(|w| {
-            let win = &w.window;
-            serde_json::json!({"pinned_block":win.pinned_block,"covered_through_block":w.covered_through_block,
-                "ticks":win.ticks.iter().map(|(t,l)|(*t,l.to_string())).collect::<Vec<_>>(),
-                "fee_pips":win.fee_pips,"initialized":win.initialized,"sqrt_price_x96":win.sqrt_price_x96.map(|v|v.to_string()),
-                "tick":win.tick,"liquidity":win.liquidity.map(|v|v.to_string()),"onchain_fee_pips":win.onchain_fee_pips,
-                "fee_last_confirmed_monotonic_ns":win.fee_last_confirmed_monotonic_ns})
-        });
-        let data = serde_json::json!({"pair":[Self::trace_pair(a,b).0,Self::trace_pair(a,b).1],"state_a":state_a,"state_b":state_b,
-            "window_a":window(a),"window_b":window(b)});
-        hex::encode(crate::window::keccak256(&serde_json::to_vec(&data).unwrap_or_default()))
-    }
 
     fn advance_window_coverage(&mut self, block: u64) -> Result<(), &'static str> {
         if self.liquidity_ledger_overflowed { return Err("liquidity event ledger capacity exceeded; canonical resync required"); }
@@ -2840,6 +2912,72 @@ mod block_final_tests {
         for log in logs{b.push(BufferedLog{log,block_hash:[9;32],epoch:1,applied_jobs:vec![]}).unwrap();}
         b.seal_offline(OfflineCorpusSeal{epoch:1,input_fingerprint:"synthetic-test-subset".into(),completed_ns,completed_wall:102.0}).unwrap()
     }
+
+    #[test]
+    fn batch_fingerprint_cache_changes_after_mint_tickmap_update() {
+        let cfg=Config::default(); let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.apply_log_state(&sync(0xaa,1,2000));
+        p.apply_log_state(&sync(0xbb,2,2000));
+        let pool=PoolId::Address([0xbb;20]); let other=PoolId::Address([0xaa;20]);
+        let win=LocalTickWindow{initialized:true,pinned_block:Some(99),..Default::default()};
+        p.lss.windows.insert(pid_key(&pool),LocalWindow::new(win));
+        let pairs=vec![(other,pool)];
+        let before=BatchPairFingerprintCache::new(&p,&pairs).pair_fingerprint(&other,&pool);
+        let mut state=p.store.states.get(&pool).cloned();
+        let delta=i128::from(u64::MAX)+1;
+        assert!(p.lss.apply_liquidity_delta(&pool.to_hex(),-60,60,delta,Some(100),Some(0),state.as_mut(),Some(3)));
+        assert_eq!(p.lss.windows[&pid_key(&pool)].window.ticks.get(&-60),Some(&delta));
+        let snapshot=pool_final_quote_input(&p,pool);
+        let expected=delta.to_string();
+        assert_eq!(snapshot["window"]["quote_window"]["ticks"][0][1].as_str(),Some(expected.as_str()),
+            "large V3 Mint net liquidity is preserved losslessly as decimal text");
+        let after=BatchPairFingerprintCache::new(&p,&pairs).pair_fingerprint(&other,&pool);
+        assert_ne!(before,after,"a V3 Mint tickmap change must change the pair final-input fingerprint");
+        assert!(after.starts_with("bfp4:"));
+    }
+
+    #[test]
+    fn batch_fingerprint_cache_reuses_shared_pool_but_keeps_pair_identity() {
+        let cfg=Config::default(); let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.apply_log_state(&sync(0xaa,1,2000));
+        p.apply_log_state(&sync(0xbb,2,2000));
+        let a=PoolId::Address([0xaa;20]); let b=PoolId::Address([0xbb;20]); let c=PoolId::Address([0xcc;20]);
+        p.lss.windows.insert(pid_key(&a),LocalWindow::new(LocalTickWindow::default()));
+        p.lss.windows.get_mut(&pid_key(&a)).unwrap().refresh_jitter=0.75;
+        let pairs=vec![(a,b),(a,c)];
+        let cache=BatchPairFingerprintCache::new(&p,&pairs);
+        assert_eq!(cache.pool_fingerprints.len(),3,"shared pool A is snapshotted once for this batch");
+        assert_ne!(cache.pair_fingerprint(&a,&b),cache.pair_fingerprint(&a,&c),"pair identity is part of v3 composition");
+        let before_jitter_change=cache.pair_fingerprint(&a,&b);
+        p.lss.windows.get_mut(&pid_key(&a)).unwrap().refresh_jitter=0.0;
+        let after_jitter_change=BatchPairFingerprintCache::new(&p,&pairs).pair_fingerprint(&a,&b);
+        assert_eq!(before_jitter_change,after_jitter_change,"scheduler-only refresh jitter is outside the quote-input snapshot");
+    }
+
+    #[test]
+    fn batch_fingerprint_includes_v4_logged_fee_and_age_clock() {
+        let cfg=Config::default(); let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.apply_log_state(&sync(0xaa,1,2000));
+        p.apply_log_state(&sync(0xbb,2,2000));
+        let a=PoolId::Address([0xaa;20]); let b=PoolId::Address([0xbb;20]);
+        p.lss.windows.insert(pid_key(&b),LocalWindow::new(LocalTickWindow::default()));
+        let pairs=vec![(a,b)];
+        let initial=BatchPairFingerprintCache::new(&p,&pairs).pair_fingerprint(&a,&b);
+        p.lss.windows.get_mut(&pid_key(&b)).unwrap().window.revision+=1;
+        let revision_changed=BatchPairFingerprintCache::new(&p,&pairs).pair_fingerprint(&a,&b);
+        assert_ne!(initial,revision_changed,"window revision participates in the runtime dedup fingerprint");
+        let state=p.store.states.get_mut(&b).unwrap();
+        state.updated_local_monotonic_ns+=1;
+        let age_changed=BatchPairFingerprintCache::new(&p,&pairs).pair_fingerprint(&a,&b);
+        assert_ne!(revision_changed,age_changed,"detect_pair's age clock is a final evaluation input");
+        p.store.states.get_mut(&b).unwrap().v4_swap_fee_zfo=Some(1234);
+        let fee_changed=BatchPairFingerprintCache::new(&p,&pairs).pair_fingerprint(&a,&b);
+        assert_ne!(age_changed,fee_changed,"logged V4 direction fee is used by leg quoting");
+    }
+
     fn canonical_empty(block:u64,completed_ns:u64)->crate::block_batch::VerifiedBlockBatch {
         let mut b=BlockBatchBuffer::new(block,[9;32],1,"fixture-filter".into(),10,completed_ns+1);
         b.seal_canonical(crate::block_batch::CanonicalLogsSeal{epoch:1,block,canonical_hash_before:[9;32],canonical_hash_after:[9;32],
