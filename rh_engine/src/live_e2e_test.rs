@@ -1064,11 +1064,10 @@ fn test_live_feed_head_outage_10m_recovery_does_not_resume_sending() {
         nonce: 0,
         worst_case_wei: 100,
     };
-    let during_reason = gate
-        .check_and_reserve(&during)
-        .err()
-        .expect("outage refusal")
-        .reason;
+    let during_reason = match gate.check_and_reserve(&during) {
+        Err(refusal) => refusal.reason,
+        Ok(_) => panic!("outage order unexpectedly reserved"),
+    };
     assert!(matches!(
         during_reason,
         rh_ctl::error::RefusalReason::HeadStale | rh_ctl::error::RefusalReason::Halted
@@ -1086,13 +1085,11 @@ fn test_live_feed_head_outage_10m_recovery_does_not_resume_sending() {
         nonce: 0,
         worst_case_wei: 100,
     };
-    assert_eq!(
-        gate.check_and_reserve(&recovered)
-            .err()
-            .expect("latched halt refusal")
-            .reason,
-        rh_ctl::error::RefusalReason::Halted
-    );
+    let recovery_reason = match gate.check_and_reserve(&recovered) {
+        Err(refusal) => refusal.reason,
+        Ok(_) => panic!("recovered order unexpectedly reserved"),
+    };
+    assert_eq!(recovery_reason, rh_ctl::error::RefusalReason::Halted);
     assert!(gate.is_halt_latched());
 }
 

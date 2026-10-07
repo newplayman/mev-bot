@@ -1748,32 +1748,6 @@ fn validate_max_head_age_ms(value: u64) -> anyhow::Result<()> {
     Ok(())
 }
 
-#[cfg(test)]
-// Uses rh_hotpath's process-global LATEST_NODE_HEAD; run this test binary with
-// `--test-threads=1` so concurrent runner tests cannot reset or advance its head.
-mod ingested_head_tests {
-    use super::*;
-
-    #[test]
-    fn max_head_age_hard_bound_rejects_1001_ms() {
-        assert!(validate_max_head_age_ms(1000).is_ok());
-        assert!(validate_max_head_age_ms(1001).is_err());
-    }
-
-    #[test]
-    fn pre_send_clock_reads_head_advanced_by_node_ingest_after_order_build() {
-        rh_hotpath::node::reset_latest_node_head(100);
-        let clock = EngineBlockClock::new(100);
-        assert_eq!(clock.head_block(), 100, "head when the order is built");
-
-        rh_hotpath::node::report_latest_node_head(126);
-        assert_eq!(clock.head_block(), 126, "N5 must read the later ingested head");
-
-        rh_hotpath::node::report_latest_node_head(124);
-        assert_eq!(clock.head_block(), 126, "observed head must be monotonic");
-    }
-}
-
 #[cfg(all(feature = "live", test))]
 fn build_loopback_mock_tls_config() -> Result<Arc<rustls::ClientConfig>, anyhow::Error> {
     #[derive(Debug)]
@@ -1821,4 +1795,30 @@ fn build_loopback_mock_tls_config() -> Result<Arc<rustls::ClientConfig>, anyhow:
         .with_custom_certificate_verifier(Arc::new(AcceptLoopbackCert(provider)))
         .with_no_client_auth();
     Ok(Arc::new(cfg))
+}
+
+#[cfg(test)]
+// Uses rh_hotpath's process-global LATEST_NODE_HEAD; run this test binary with
+// `--test-threads=1` so concurrent runner tests cannot reset or advance its head.
+mod ingested_head_tests {
+    use super::*;
+
+    #[test]
+    fn max_head_age_hard_bound_rejects_1001_ms() {
+        assert!(validate_max_head_age_ms(1000).is_ok());
+        assert!(validate_max_head_age_ms(1001).is_err());
+    }
+
+    #[test]
+    fn pre_send_clock_reads_head_advanced_by_node_ingest_after_order_build() {
+        rh_hotpath::node::reset_latest_node_head(100);
+        let clock = EngineBlockClock::new(100);
+        assert_eq!(clock.head_block(), 100, "head when the order is built");
+
+        rh_hotpath::node::report_latest_node_head(126);
+        assert_eq!(clock.head_block(), 126, "N5 must read the later ingested head");
+
+        rh_hotpath::node::report_latest_node_head(124);
+        assert_eq!(clock.head_block(), 126, "observed head must be monotonic");
+    }
 }
