@@ -614,6 +614,16 @@ impl TestEnv {
             "l6-test".into(),
             "--eth-usd-start".into(),
             "2705.0".into(),
+            "--max-head-age-ms".into(),
+            "300".into(),
+            "--head-stale-halt-ms".into(),
+            "600000".into(),
+            "--nonce-ahead-grace-ns".into(),
+            "500000000".into(),
+            "--poller-stale-bound-ns".into(),
+            "2000000000".into(),
+            "--poller-continuous-stale-halt-ns".into(),
+            "10000000000".into(),
         ];
 
         Self {
