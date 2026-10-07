@@ -14,6 +14,10 @@ use std::time::{Duration, Instant};
 static LATEST_NODE_HEAD: AtomicU64 = AtomicU64::new(0);
 static LAST_HEAD_UPDATE_MONO_NS: AtomicU64 = AtomicU64::new(0);
 static NODE_WS_UP: AtomicBool = AtomicBool::new(false);
+static NODE_SOURCE_INVALID: AtomicBool = AtomicBool::new(false);
+
+pub fn node_source_invalid() -> bool { NODE_SOURCE_INVALID.load(Ordering::SeqCst) }
+fn invalidate_node_source() { NODE_SOURCE_INVALID.store(true, Ordering::SeqCst); }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HeadStatus { pub age_ms: Option<u64>, pub ws_up: bool }
@@ -30,6 +34,7 @@ pub fn reset_latest_node_head(head: u64) {
     LATEST_NODE_HEAD.store(head, Ordering::SeqCst);
     LAST_HEAD_UPDATE_MONO_NS.store(0, Ordering::SeqCst);
     NODE_WS_UP.store(false, Ordering::SeqCst);
+    NODE_SOURCE_INVALID.store(false, Ordering::SeqCst);
 }
 
 /// Returns the latest head published by the node ingest thread.
@@ -360,6 +365,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
         match WebSocket::connect(&config.node_ws, &[], tls_config.clone(), true) {
             Ok(mut ws) => {
                 if ever_connected {
+                    invalidate_node_source();
                     config.counters.reconnects_node.fetch_add(1, Ordering::Relaxed);
                     let _ = config.tx.try_send(HotpathEvent::reconnect(
                         "node",
@@ -391,6 +397,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                 let sub_req = build_subscribe_request(&config.addresses, config.full_logs);
                 if let Ok(json) = serde_json::to_string(&sub_req) {
                     if let Err(e) = ws.write_text(&json) {
+                        invalidate_node_source();
                         eprintln!("[node] failed to send eth_subscribe: {}", e);
                         continue;
                     }
@@ -410,6 +417,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                             if !head_poll_in_flight && now >= next_head_poll {
                                 if let Ok(json) = serde_json::to_string(&bn_req) {
                                     if ws.write_text(&json).is_err() {
+                                        invalidate_node_source();
                                         break;
                                     }
                                     head_poll_in_flight = true;
@@ -420,6 +428,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                         }
                         Err(e) => {
                             report_node_ws_down();
+                            invalidate_node_source();
                             eprintln!("[node] read error: {}", e);
                             let _ = config.tx.try_send(HotpathEvent::reconnect(
                                 "node",
@@ -452,6 +461,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                     config.counters.node_logs.fetch_add(1, Ordering::Relaxed);
                                     if config.tx.try_send(HotpathEvent::NodeLog(log_event)).is_err() {
                                         config.counters.dropped.fetch_add(1, Ordering::Relaxed);
+                                        invalidate_node_source();
                                     }
                                 }
                                 Ok(NodeParsedFrame::FullLog(mut full_log)) => {
@@ -459,6 +469,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                     config.counters.node_logs.fetch_add(1, Ordering::Relaxed);
                                     if config.tx.try_send(HotpathEvent::NodeFullLog(full_log)).is_err() {
                                         config.counters.dropped.fetch_add(1, Ordering::Relaxed);
+                                        invalidate_node_source();
                                     }
                                 }
                                 Ok(NodeParsedFrame::Head(block)) => {
@@ -473,6 +484,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                         .is_err()
                                     {
                                         config.counters.dropped.fetch_add(1, Ordering::Relaxed);
+                                        invalidate_node_source();
                                     }
                                 }
                                 Ok(NodeParsedFrame::Ack(_id)) => {
@@ -484,6 +496,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                 }
                                 Err(err) => {
                                     config.counters.parse_errors_node.fetch_add(1, Ordering::Relaxed);
+                                    invalidate_node_source();
                                     let snippet = truncate_snippet(&text, 200);
                                     if config.tx
                                         .try_send(HotpathEvent::parse_error(
@@ -497,11 +510,12 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                 }
                             }
                         }
-                        WsMessage::Binary(_, _) => {}
+                        WsMessage::Binary(_, _) => { invalidate_node_source(); }
                         WsMessage::Ping(_) => {}
                         WsMessage::Pong(_) => {}
                         WsMessage::Close(_) => {
                             report_node_ws_down();
+                            invalidate_node_source();
                             eprintln!("[node] connection closed by peer");
                             let _ = config.tx.try_send(HotpathEvent::reconnect(
                                 "node",
@@ -515,6 +529,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
             Err(e) => {
                 eprintln!("[node] connect failed: {}", e);
                 if ever_connected {
+                    invalidate_node_source();
                     config.counters.reconnects_node.fetch_add(1, Ordering::Relaxed);
                     let _ = config.tx.try_send(HotpathEvent::reconnect(
                         "node",

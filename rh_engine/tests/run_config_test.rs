@@ -22,6 +22,7 @@ fn test_run_config_write_read_and_apply() {
         bootstrap_concurrency: 8,
         base_fee_gwei: 0.5,
         orders_per_log: rh_replay::config::OrdersPerLog::Best1,
+        quote_mode: rh_replay::config::QuoteMode::Legacy,
     };
 
     // Write

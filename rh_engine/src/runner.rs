@@ -23,6 +23,7 @@ use crate::order_flow::{
 use crate::pool_whitelist::PoolWhitelist;
 use crate::safety::assert_backdoor_build_is_offline;
 use crate::worker_pool::RpcWorkerPool;
+use crate::canonical_batch::CanonicalBatchWorker;
 
 use clap::Args;
 use hdrhistogram::Histogram;
@@ -92,6 +93,11 @@ pub struct RunArgs {
     /// Operational mode: refuse | shadow | mock-live; live is available only with feature `live`.
     #[arg(long)]
     pub mode: String,
+
+    /// Quote only after a complete canonical block batch has been verified.
+    /// Defaults to the existing per-log path for compatibility.
+    #[arg(long, value_enum, default_value = "legacy")]
+    pub quote_mode: rh_replay::config::QuoteMode,
 
     /// Control plane UDS socket path (parent directory must be 0700)
     #[arg(long)]
@@ -782,6 +788,18 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let head_str = head_res.ok_or_else(|| anyhow::anyhow!("eth_blockNumber returned empty"))?;
     let clean_head = head_str.strip_prefix("0x").unwrap_or(&head_str);
     let initial_head = u64::from_str_radix(clean_head, 16)?;
+    let initial_head_hash = if args.quote_mode == rh_replay::config::QuoteMode::BlockFinal {
+        let (anchor_res, anchor_err) = bootstrap_rpc.call_raw(
+            "eth_getBlockByNumber",
+            &[json!(format!("0x{initial_head:x}")), json!(false)],
+        ).map_err(|e| anyhow::anyhow!("Initial canonical anchor read failed: {e}"))?;
+        let anchor_value: serde_json::Value = serde_json::from_str(
+            &anchor_res.ok_or_else(|| anyhow::anyhow!("Initial canonical anchor empty: {}", anchor_err.unwrap_or_default()))?,
+        ).map_err(|e| anyhow::anyhow!("Initial canonical anchor JSON failed: {e}"))?;
+        rh_replay::types::parse_b256(
+            anchor_value.get("hash").and_then(serde_json::Value::as_str).ok_or_else(|| anyhow::anyhow!("Initial canonical anchor hash missing"))?,
+        ).map_err(|e| anyhow::anyhow!("Initial canonical anchor hash malformed: {e}"))?
+    } else { [0; 32] };
     // The node ingest thread refreshes this atomic over its websocket; every BlockClock read sees that latest sample.
     rh_hotpath::node::reset_latest_node_head(initial_head);
     let block_clock = Arc::new(EngineBlockClock::new(initial_head));
@@ -1420,6 +1438,20 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     let worker_pool = RpcWorkerPool::spawn_live(args.num_workers, rpc_cfg, None)?;
 
+    let canonical_worker = if args.quote_mode == rh_replay::config::QuoteMode::BlockFinal {
+        let mut rpc = LiveRpc::new(LiveRpcConfig {
+            url: args.rpc_url.clone(),
+            timeout: Duration::from_millis(args.rpc_timeout_ms),
+            allow_remote_rpc: args.allow_remote_rpc,
+        }).map_err(|e| anyhow::anyhow!("Failed to start canonical verification RPC worker: {e}"))?;
+        rpc.set_response_body_limit(64 * 1024 * 1024);
+        Some(CanonicalBatchWorker::spawn(
+            Box::new(rpc), addresses_vec.clone(), 1, initial_head,
+            initial_head_hash,
+            Duration::from_millis(args.rpc_timeout_ms), stop_flag.clone(),
+        ))
+    } else { None };
+
     let replay_cfg = rh_replay::config::Config {
         corpus: PathBuf::new(),
         oracle: None,
@@ -1451,6 +1483,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         eth_price_usd: args.eth_price_usd,
         base_fee_gwei: args.base_fee_gwei,
         clock: ClockMode::Live,
+        quote_mode: args.quote_mode,
     };
 
     let mut pl = Pipeline::new(
@@ -1461,6 +1494,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         pair_persistence,
         args.eth_price_usd,
     );
+    if canonical_worker.is_some() { pl.enable_block_final_runtime(initial_head); }
     pl.set_worker_channels(worker_pool.job_sender(), worker_pool.result_receiver());
     pl.startup_eager_bootstrap_live(initial_head);
 
@@ -1559,6 +1593,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     };
 
     let mut current_head = initial_head;
+    let mut canonical_requested_through = initial_head;
+    let ingress_drop_baseline = 0;
+    let ingress_parse_baseline = 0;
 
     #[cfg(any(test, feature = "test-mock"))]
     let mut injected: Vec<serde_json::Value> = match &args.test_inject_orders {
@@ -1582,6 +1619,77 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     rh_ctl::events::set_hot_path_thread(true);
 
     while !stop_flag.load(Ordering::Relaxed) {
+        if let Some(worker) = &canonical_worker {
+            if rh_hotpath::node::node_source_invalid() {
+                gate.halt("BLOCK_FINAL_NODE_EPOCH_INVALID");
+                stop_flag.store(true, Ordering::SeqCst);
+                continue;
+            }
+            let drops = counters.dropped.load(Ordering::Relaxed);
+            let parse_errors = counters.parse_errors_node.load(Ordering::Relaxed);
+            if drops > ingress_drop_baseline || parse_errors > ingress_parse_baseline {
+                gate.halt("BLOCK_FINAL_INGRESS_GAP");
+                stop_flag.store(true, Ordering::SeqCst);
+            }
+            while let Ok(result) = worker.try_result() {
+                match result {
+                    Err(reason) => {
+                        eprintln!("[block-final] canonical seal failed: {reason}");
+                        gate.halt("BLOCK_FINAL_CANONICAL_PROOF_FAILED");
+                        stop_flag.store(true, Ordering::SeqCst);
+                        break;
+                    }
+                    Ok(verified) if !gate.is_halt_latched() => {
+                        let receive_ns = verified.logs().last().and_then(|l| l.log.recv_ns).unwrap_or(verified.verification_started_ns());
+                        let receive_wall = verified.logs().last().and_then(|l| l.log.recv_wall).unwrap_or(verified.completed_wall());
+                        let block = verified.block();
+                        let hash = verified.block_hash();
+                        let verification_started_ns = verified.verification_started_ns();
+                        let filter_fp = match verified.scope() {
+                            rh_replay::block_batch::CompletionScope::CanonicalFilteredLogs { filter_fingerprint } => filter_fingerprint.clone(),
+                            rh_replay::block_batch::CompletionScope::OfflineCorpusSubset { .. } => String::from("invalid-live-scope"),
+                        };
+                        let applied = pl.evaluate_verified_batch(verified);
+                        match applied {
+                            Err(reason) => {
+                                eprintln!("[block-final] verified block {block} rejected: {reason}");
+                                gate.halt("BLOCK_FINAL_PIPELINE_PROOF_FAILED");
+                                stop_flag.store(true, Ordering::SeqCst);
+                                break;
+                            }
+                            Ok(evaluation) => {
+                                let completed_ns = rh_hotpath::clock::mono_ns();
+                                eprintln!("[block-final] mode=block-final seal=canonical block={block} hash={} filter={} epoch=1 source=rpc scope=canonical-filtered-logs wait_ns={} apply_eval_ns={} logs={} touched={} pairs={} candidates={}",
+                                    rh_replay::types::format_b256(&hash),
+                                    filter_fp,
+                                    evaluation.completed_ns.saturating_sub(verification_started_ns),
+                                    completed_ns.saturating_sub(evaluation.completed_ns),
+                                    evaluation.applied_logs, evaluation.touched_pools.len(), evaluation.evaluated_pairs.len(), evaluation.candidate_count);
+                                let detected_at_utc = receive_wall;
+                                for signal in evaluation.signals {
+                                    if let Some(order_val) = signal.order {
+                                        if rh_hotpath::node::node_source_invalid() {
+                                            gate.halt("BLOCK_FINAL_NODE_EPOCH_INVALID");
+                                            stop_flag.store(true, Ordering::SeqCst);
+                                            break;
+                                        }
+                                        let stamps = OrderStamps {
+                                            t_log_recv: receive_ns,
+                                            t_pipeline_done: completed_ns,
+                                            t_order_built: signal.order_built_ns.unwrap_or(completed_ns),
+                                            t_feed_arrival: None,
+                                            detected_at_utc,
+                                        };
+                                        let _ = order_path.handle_order(&order_val, &stamps, current_head);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Ok(_) => {}
+                }
+            }
+        }
         let now_mono_ms = rh_hotpath::clock::mono_ns() / 1_000_000;
         let node_status = rh_hotpath::node::latest_node_head_status();
         apply_head_outage_gate(
@@ -1687,6 +1795,22 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         block_clock.set_head(current_head);
                     }
 
+                    if let Some(worker) = &canonical_worker {
+                        if log.removed || log.block_hash.is_none() {
+                            gate.halt("BLOCK_FINAL_NODE_LOG_INVALID");
+                            stop_flag.store(true, Ordering::SeqCst);
+                            continue;
+                        }
+                        if current_head > canonical_requested_through {
+                            if let Err(reason) = worker.request_through(current_head) {
+                                eprintln!("[block-final] request rejected: {reason}");
+                                gate.halt("BLOCK_FINAL_QUEUE_OVERFLOW");
+                                stop_flag.store(true, Ordering::SeqCst);
+                            } else { canonical_requested_through = current_head; }
+                        }
+                        continue;
+                    }
+
                     let now_wall = SystemTime::now()
                         .duration_since(SystemTime::UNIX_EPOCH)
                         .map(|d| d.as_secs_f64())
@@ -1735,11 +1859,29 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         current_head = head.block;
                         block_clock.set_head(current_head);
                     }
+                    if let Some(worker) = &canonical_worker {
+                        if current_head > canonical_requested_through {
+                            if let Err(reason) = worker.request_through(current_head) {
+                                eprintln!("[block-final] request rejected: {reason}");
+                                gate.halt("BLOCK_FINAL_QUEUE_OVERFLOW");
+                                stop_flag.store(true, Ordering::SeqCst);
+                            } else { canonical_requested_through = current_head; }
+                        }
+                    }
+                }
+                HotpathEvent::Reconnect(_) | HotpathEvent::ParseError(_) if canonical_worker.is_some() => {
+                    gate.halt("BLOCK_FINAL_NODE_EPOCH_INVALID");
+                    stop_flag.store(true, Ordering::SeqCst);
                 }
                 _ => {}
             },
             Err(crossbeam_channel::RecvTimeoutError::Timeout) => {}
-            Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
+            Err(crossbeam_channel::RecvTimeoutError::Disconnected) => {
+                if canonical_worker.is_some() {
+                    gate.halt("BLOCK_FINAL_NODE_DISCONNECTED");
+                }
+                break;
+            }
         }
     }
 
