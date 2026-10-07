@@ -135,6 +135,43 @@ def position_distribution(name: str, items: list[dict]) -> dict | str:
             if isinstance(delta,int) and delta>=0: positions.append(delta)
     return {"same_block":sum(n==0 for n in positions),"next_block":sum(n==1 for n in positions),"multiple_blocks":sum(n>=2 for n in positions)}
 
+def native_cycle_closure(logs: list[dict], poolmeta: dict, decimals: dict, prices: dict,
+                         gas_wei: int=0, eth_usd: float|None=None) -> dict:
+    """Infer swapper-side same-tx closure from pool deltas; never identifies a beneficiary."""
+    deltas=defaultdict(int); gross=defaultdict(int); pools=[]
+    for log in logs:
+        topics=log.get("topics") or []; t0=str(topics[0]).lower() if topics else ""
+        if t0 not in attr.SWAP_TOPICS: continue
+        pool=(str(topics[1]).lower() if t0==attr.TOPIC_V4_SWAP.lower() and len(topics)>1 else str(log.get("address") or "").lower())
+        meta=poolmeta.get(pool)
+        if not meta:
+            pools.append(pool); continue
+        leg=attr.parse_swap_leg(log,pool_meta_map=poolmeta)
+        if not leg: continue
+        # parse_swap_leg returns normalized positive in/out amounts; convert to swapper signed flows.
+        token_in=attr.NATIVE_ETH if leg["token_in"]=="0x"+"0"*40 else leg["token_in"]
+        token_out=attr.NATIVE_ETH if leg["token_out"]=="0x"+"0"*40 else leg["token_out"]
+        deltas[token_in]-=int(leg["amount_in"]); deltas[token_out]+=int(leg["amount_out"])
+        gross[token_in]+=int(leg["amount_in"]); gross[token_out]+=int(leg["amount_out"])
+    vector={k:int(v) for k,v in deltas.items()}
+    if pools:
+        return {"status":"UNRESOLVED_POOL","deltas_raw":vector,"unresolved_pools":sorted(set(pools)),"profit_token":None,"profit_raw":None,"profit_usd":None}
+    tol=attr.MAGNITUDE_REL_TOL
+    positive=[]
+    for token,amount in vector.items():
+        if amount>0: positive.append((token,amount))
+    candidates=[]
+    for token,amount in positive:
+        if all(other==token or abs(value)<=max(1,int(gross[other]*tol)) for other,value in vector.items()):
+            candidates.append((token,amount))
+    if len(candidates)!=1:
+        residual={k:v for k,v in vector.items() if abs(v)>max(1,int(gross[k]*tol))}
+        return {"status":"NOT_CLOSED","deltas_raw":vector,"unclosed_deltas_raw":residual,"profit_token":None,"profit_raw":None,"profit_usd":None}
+    token,amount=candidates[0]; price=eth_usd if token==attr.NATIVE_ETH else prices.get(token)
+    scale=18 if token==attr.NATIVE_ETH else decimals.get(token)
+    profit=(amount/(10**scale)*price-gas_wei/1e18*(eth_usd or 0)) if scale is not None and price is not None else None
+    return {"status":"CLOSED_CYCLE","deltas_raw":vector,"unclosed_deltas_raw":{},"profit_token":token,"profit_raw":amount,"profit_usd":profit}
+
 def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None, prices_path: Path|None=None,
              eth_usd: float|None=None, attribution_path: Path|None=None, topic_path: Path|None=None,
              big_swap_usd: float=10000, new_pool_blocks: int=100, aggregate_routes: set[str]|None=None,
@@ -289,7 +326,11 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
             if cw_status in ("CONFIRMED","CONFIRMED_SINK"):
                 if cw_amount is not None: usd=float(cw_amount)
             elif cw_status in ("UNWRAPPED_NATIVE","UNKNOWN_NATIVE"):
-                rows.append({"tx_hash":h,"block":block,"category":"NATIVE_UNVERIFIED","net_usd":float(cw_amount) if cw_amount is not None else None,"token_net_usd":token_usd,"beneficiary":txfrom or txto or "UNKNOWN","primary_pool":None,"evidence_grade":"INCOMPLETE_NATIVE","evidence":{"cw_status":cw_status}}); continue
+                cycle=native_cycle_closure(ls,poolmeta,dec,prices,gas,eth_usd)
+                cat=cycle["status"]
+                rows.append({"tx_hash":h,"block":block,"category":cat,"net_usd":round(cycle["profit_usd"],8) if cycle.get("profit_usd") is not None else None,
+                    "token_net_usd":token_usd,"beneficiary":"UNKNOWN（无 trace）","primary_pool":None,"evidence_grade":"推算",
+                    "evidence":{"cw_status":cw_status,"native_cycle_closure":cycle,"certainty":"推算","gas_wei":str(gas),"gas_basis":"gasUsed*effectiveGasPrice"}}); continue
             if usd is None:
                 rows.append({"tx_hash":h,"block":block,"category":"UNPRICED","net_usd":None,"token_net_usd":token_usd,"evidence_grade":"UNPRICED"}); continue
             if usd<=0 and cw_status not in ("CONFIRMED","CONFIRMED_SINK"):
@@ -402,7 +443,7 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
     cats=defaultdict(list)
     for r in rows:
         if r["category"] not in ("UNPRICED","CLASSIFICATION_ERROR"): cats[r["category"]].append(r)
-    for name in ("CYCLIC","CYCLIC_UNCONFIRMED","NATIVE_UNVERIFIED","UNKNOWN","NEW_POOL","BACKRUN","DATA_MISSING","DATA_UNAVAILABLE","NOT_PROFITABLE","SANDWICH","JIT","LIQUIDATION","ORACLE_BACKRUN","AGG_SETTLE","UNVERIFIED_LIQUIDATION"):
+    for name in ("CYCLIC","CYCLIC_UNCONFIRMED","NATIVE_UNVERIFIED","CLOSED_CYCLE","NOT_CLOSED","UNRESOLVED_POOL","UNKNOWN","NEW_POOL","BACKRUN","DATA_MISSING","DATA_UNAVAILABLE","NOT_PROFITABLE","SANDWICH","JIT","LIQUIDATION","ORACLE_BACKRUN","AGG_SETTLE","UNVERIFIED_LIQUIDATION"):
         cats.setdefault(name,[])
     summaries={}
     for name,items in cats.items():
@@ -416,7 +457,7 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
         if cur: clusters.append(cur)
         largest=sorted(clusters,key=lambda c:sum(x["net_usd"] or 0 for x in c),reverse=True)
         total=sum(amounts); drop=sum(sum(x["net_usd"] or 0 for x in c) for c in largest[:5])
-        summaries[name]={"count":len(items),"realized_net_usd":round(total,8),"usd_per_hour_lower_bound":None,"top1_concentration":top[0]/total if total else None,"top3_concentration":sum(top[:3])/total if total else None,"drop_top5_clusters_usd":round(total-drop,8),"cluster_count":len(clusters),"position_distribution":position_distribution(name,items),"evidence_grade":"推算" if name=="CYCLIC_UNCONFIRMED" else "REALIZED_ONCHAIN"}
+        summaries[name]={"count":len(items),"realized_net_usd":round(total,8),"net_usd_null_count":sum(r.get("net_usd") is None for r in items),"usd_per_hour_lower_bound":None,"top1_concentration":top[0]/total if total else None,"top3_concentration":sum(top[:3])/total if total else None,"drop_top5_clusters_usd":round(total-drop,8),"cluster_count":len(clusters),"position_distribution":position_distribution(name,items),"evidence_grade":"推算" if name in ("CYCLIC_UNCONFIRMED","CLOSED_CYCLE","NOT_CLOSED","UNRESOLVED_POOL") else "REALIZED_ONCHAIN"}
         if sample_frac is not None:
             summaries[name]["sample_frac"] = sample_frac
             if name in ("SANDWICH", "JIT", "BACKRUN"):
@@ -468,7 +509,8 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
         if a is not None and b is not None: diffs.append(b-a)
     reconcile={"cw_count":len(cw_map),"local_cyclic_count":len(classified_cyclic),"intersection_count":len(common),"cw_only":sorted(set(cw_map)-set(classified_cyclic)),"local_only":sorted(set(classified_cyclic)-set(cw_map)),"amount_difference_usd":round(sum(diffs),8) if diffs else None,"amount_comparable_count":len(diffs)}
     qb1=qb1_position_statistics(cw,txmeta,observed_max_index) if cw else None
-    return {"window":{"from_block":start,"to_block":end,"window_seconds":window_seconds,"timestamp_source":"shard blockTimestamp, then txmeta blockTimestamp/timestamp"},"sample_frac":sample_frac,"summary":summaries,"position_distribution_definition":"CYCLIC and CYCLIC_UNCONFIRMED use cw attribution episode lag_blocks: 1 means qb+1 and >=2 means multiple blocks; lag 0 is impossible. BACKRUN, SANDWICH and ORACLE_BACKRUN use trigger-event block minus profitable transaction block (same-block=0). Classes without a defined trigger report NOT_APPLICABLE.","qb1_position_statistics":qb1,"classification_errors":{"count":sum(r["category"]=="CLASSIFICATION_ERROR" for r in rows)},"data_missing":{"count":sum(r["category"]=="DATA_MISSING" for r in rows)},"not_profitable":{"count":sum(r["category"]=="NOT_PROFITABLE" for r in rows)},"unpriced":{"count":sum(r["category"]=="UNPRICED" for r in rows),"rows":[r for r in rows if r["category"]=="UNPRICED"]},"unverified_liquidation_count":sum(r["category"]=="UNVERIFIED_LIQUIDATION" for r in rows),"unknown_sample":{"top_amount":amount_top,"random_seed":seed,"random_tx_hashes":random_extra},"transactions":rows,"cw_reconciliation":reconcile,"limitations":["Pure native ETH internal transfers without logs are not observable.","Strategy inference fields are heuristic where protocol-specific decoding is unavailable.","QB+1 relative positions use the max observed transaction index as a block transaction-count lower bound; index 0 is Nitro's system transaction and excluded."]}
+    native_cycle_summary={name:{"count":summaries[name]["count"],"economic_profit_usd":summaries[name]["realized_net_usd"],"amount_null_count":summaries[name]["net_usd_null_count"],"drop_top5_clusters_usd":summaries[name]["drop_top5_clusters_usd"],"evidence_grade":"推算"} for name in ("CLOSED_CYCLE","NOT_CLOSED","UNRESOLVED_POOL")}
+    return {"window":{"from_block":start,"to_block":end,"window_seconds":window_seconds,"timestamp_source":"shard blockTimestamp, then txmeta blockTimestamp/timestamp"},"sample_frac":sample_frac,"summary":summaries,"native_cycle_closure_summary":native_cycle_summary,"position_distribution_definition":"CYCLIC and CYCLIC_UNCONFIRMED use cw attribution episode lag_blocks: 1 means qb+1 and >=2 means multiple blocks; lag 0 is impossible. BACKRUN, SANDWICH and ORACLE_BACKRUN use trigger-event block minus profitable transaction block (same-block=0). Classes without a defined trigger report NOT_APPLICABLE.","qb1_position_statistics":qb1,"classification_errors":{"count":sum(r["category"]=="CLASSIFICATION_ERROR" for r in rows)},"data_missing":{"count":sum(r["category"]=="DATA_MISSING" for r in rows)},"not_profitable":{"count":sum(r["category"]=="NOT_PROFITABLE" for r in rows)},"unpriced":{"count":sum(r["category"]=="UNPRICED" for r in rows),"rows":[r for r in rows if r["category"]=="UNPRICED"]},"unverified_liquidation_count":sum(r["category"]=="UNVERIFIED_LIQUIDATION" for r in rows),"unknown_sample":{"top_amount":amount_top,"random_seed":seed,"random_tx_hashes":random_extra},"transactions":rows,"cw_reconciliation":reconcile,"limitations":["Pure native ETH internal transfers without logs are not observable.","Strategy inference fields are heuristic where protocol-specific decoding is unavailable.","QB+1 relative positions use the max observed transaction index as a block transaction-count lower bound; index 0 is Nitro's system transaction and excluded."]}
 
 def render_md(data):
     out=["# Profit census","",f"Window: {data['window']}",f"抽样比例：{data.get('sample_frac') if data.get('sample_frac') is not None else '全量/混合未知'}","","| 分类 | 笔数 | 已实现净额 USD | USD/h 下界 | 去前5簇 USD | position_distribution |", "|---|---:|---:|---:|---:|---|"]

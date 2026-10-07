@@ -546,7 +546,7 @@ def test_native_profit_from_old_txmeta_is_not_not_profitable(tmp_path):
     meta={"hash":tx,"from":wallet,"blockNumber":100,"gasUsed":100,"effectiveGasPrice":10**9,"transfers":[]}
     cw={"transactions":[{"tx_hash":tx,"gross_profit_usd":1.5,"validation":{"status":"UNWRAPPED_NATIVE"}}]}
     row=_run_rows_full(tmp_path,[meta],decimals={NATIVE_ETH:18},prices={NATIVE_ETH:2000},attribution=cw)[0]
-    assert row["category"]=="NATIVE_UNVERIFIED" and row["net_usd"]==1.5
+    assert row["category"]=="NOT_CLOSED" and row["net_usd"] is None
 
 
 def test_net_sums_signed_token_usd_and_separates_unpriced(tmp_path):
@@ -619,6 +619,52 @@ def test_real_native_receipt_uses_single_native_accounting_key(tmp_path):
     # The native transfer nets to zero across the transaction actors; only receipt gas remains.
     gas_usd=int(receipt["gasUsed"],16)*int(receipt["effectiveGasPrice"],16)/1e18*2000
     assert row.get("token_net_usd",{}).get(attr.NATIVE_ETH)==pytest.approx(-gas_usd)
+
+
+def test_native_cycle_golden_three_native40_transactions():
+    """Hand sums: tx A +14,896,081,743,387 wei; B +4,178,856,264,283; C +24,813,166,711,622.
+    In each, all registry non-native currency deltas sum to zero. B contains the V4 native leg.
+    """
+    import gzip
+    from tools.chain_census.profit_census import native_cycle_closure
+    from tools.chain_census.attribution import load_pool_meta
+    source=Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/census/p3_seg1/raw/native40_full.jsonl.gz")
+    registry=Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/census/p3_seg1/raw/native40_registry_subset.json")
+    ids={"0x9b656dd9d4cdd8f6217035dec544ae94de8a8461099bb8a3f030d862fc2fce23":14896081743387,
+         "0x199dd9c3664ae65232b026377f092d5b901e27e60b8cd48b5d82e52928db5029":4178856264283,
+         "0x270a5083db37d0491049cedc187c1901eeaa0ff678b622b7261cf2485a73e8f2":24813166711622}
+    found={}; saw_v4_native=False; poolmeta=load_pool_meta(None,registry)
+    with gzip.open(source,"rt") as stream:
+        for line in stream:
+            row=json.loads(line)
+            if row["hash"] not in ids: continue
+            for log in row["receipt"]["logs"]:
+                topics=log.get("topics") or []
+                if topics and topics[0].lower()==attr.TOPIC_V4_SWAP.lower() and len(topics)>1:
+                    meta=poolmeta.get(topics[1].lower(),{})
+                    if meta.get("token0")=="0x"+"0"*40 or meta.get("token1")=="0x"+"0"*40:
+                        saw_v4_native=True
+            result=native_cycle_closure(row["receipt"]["logs"],poolmeta,{}, {},0)
+            assert result["status"]=="CLOSED_CYCLE"
+            assert result["profit_raw"]==ids[row["hash"]]
+            found[row["hash"]]=result
+    assert found.keys()==ids.keys()
+    assert saw_v4_native
+    # B's expected +4,178,856,264,283 is the signed BalanceDelta sum across its two native V4 legs.
+
+
+def test_native_cycle_tolerance_and_unresolved_pool_guards():
+    from tools.chain_census.profit_census import native_cycle_closure
+    # A small residual in the non-profit currency is inside attribution's 5% relative tolerance.
+    # Removing that tolerance must turn this candidate into NOT_CLOSED.
+    a="0x"+"1"*40; b="0x"+"2"*40; pool="0x"+"3"*40
+    meta={pool:{"token0":a,"token1":b}}
+    def v3(address,amt0,amt1,index):
+        return {"address":address,"topics":[attr.TOPIC_V3_SWAP,"0x"+"0"*64,"0x"+"0"*64],
+                "data":"0x"+f"{amt0%(1<<256):064x}{amt1%(1<<256):064x}"+"0"*192,"transactionHash":"0x1","blockNumber":"0x1","logIndex":hex(index)}
+    logs=[v3(pool,1000,-1000,1),v3(pool,-1050,1040,2)]
+    assert native_cycle_closure(logs,meta,{a:0,b:0},{a:1,b:1})["status"]=="CLOSED_CYCLE"
+    assert native_cycle_closure(logs,{}, {a:0,b:0},{a:1,b:1})["status"]=="UNRESOLVED_POOL"
 
 
 def test_receipt_weth_withdrawal_is_counted_once_across_transfers_and_logs(tmp_path):

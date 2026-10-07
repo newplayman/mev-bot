@@ -65,6 +65,14 @@ P5 classification keeps `CYCLIC` for cw `CONFIRMED` and `CONFIRMED_SINK`
 only. A locally decoded cycle whose cw status is another state (including
 `MAGNITUDE_MISMATCH`, `AMBIGUOUS`, or `UNCONFIRMED`) is `CYCLIC_UNCONFIRMED`
 with evidence grade `推算`; it is excluded from the `CYCLIC` headline.
+`UNWRAPPED_NATIVE` and `UNKNOWN_NATIVE` are separately decoded as swapper-side
+same-transaction deltas from registry V2/V3 swap amounts and V4 `BalanceDelta`.
+They are classified as `CLOSED_CYCLE`, `NOT_CLOSED`, or `UNRESOLVED_POOL`;
+their summaries (including `drop_top5_clusters_usd`) stay outside the `CYCLIC`
+headline. Closure uses attribution's 5% relative tolerance. A closed cycle's
+economic profit is its positive residual currency value less receipt gas where
+price and decimals exist. Beneficiary is always `UNKNOWN（无 trace）`; evidence
+grade is `推算`, not trace-confirmed attribution.
 `position_distribution` uses attribution episode `lag_blocks` for both cyclic
 classes (`1` = qb+1, `>=2` = multiple blocks; zero is impossible), and trigger
 event block minus profitable transaction block for `BACKRUN`, `SANDWICH`, and
