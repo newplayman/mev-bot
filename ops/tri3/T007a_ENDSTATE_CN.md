@@ -1,3 +1,5 @@
+> 主代理实际输入已采3117行。原schema coverage对象→FULL价格覆盖的适配另存；原浮点近零门槛造成144行分类差异，已用Fraction修正，独立算式对账全0。基于登记fee的条件spot诊断，非已证明触发、有限额执行/利润、资金与gas。Mint/Burn未更新L，不能把价格FULL当执行state完整。详artifacts REPORT-T007a。
+
 # T007a 跨块微分即期价差（Endstate Diagnostic）状态诊断与时序拆分报告
 
 > **评定纪律与第一性原理声明**：

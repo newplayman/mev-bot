@@ -16,6 +16,7 @@ import argparse
 import hashlib
 import json
 import math
+from fractions import Fraction
 import sys
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
@@ -166,8 +167,7 @@ def compute_canonical_price(
     # 高精度浮点 / 分数折算
     # sqrtPriceX96 / 2^96 的平方
     try:
-        ratio = sqrtPriceX96 / float(TWO_POW_96)
-        raw_price = ratio * ratio
+        raw_price = Fraction(sqrtPriceX96 * sqrtPriceX96, TWO_POW_96 * TWO_POW_96)
     except OverflowError:
         return None, "SQRT_PRICE_OVERFLOW"
 
@@ -177,9 +177,7 @@ def compute_canonical_price(
     if p0 == c0 and p1 == c1:
         return raw_price, None
     elif p0 == c1 and p1 == c0:
-        if raw_price < MIN_DENOMINATOR_EPSILON:
-            return None, "INVERT_DENOMINATOR_NEAR_ZERO"
-        return 1.0 / raw_price, None
+        return Fraction(1, 1) / raw_price, None
     else:
         return None, "TOKEN_PAIR_MISMATCH_WITH_CANONICAL"
 
@@ -238,26 +236,26 @@ def compute_infinitesimal_spread(
         high_p, low_p = price1, price0
         fee_high, fee_low = fee1, fee0
 
-    if low_p < MIN_DENOMINATOR_EPSILON:
+    if not isinstance(low_p, Fraction) and low_p < MIN_DENOMINATOR_EPSILON:
         return InfinitesimalSpreadResult(
             passed=False,
             cycle_multiplier=None,
-            high_price=high_p,
-            low_price=low_p,
+            high_price=float(high_p),
+            low_price=float(low_p),
             fee_high=fee_high,
             fee_low=fee_low,
             degenerate=True,
             degenerate_reason="LOW_PRICE_NEAR_ZERO",
         )
 
-    retention_high = 1.0 - (fee_high / 1_000_000.0)
-    retention_low = 1.0 - (fee_low / 1_000_000.0)
+    retention_high = Fraction(1_000_000 - fee_high, 1_000_000)
+    retention_low = Fraction(1_000_000 - fee_low, 1_000_000)
     if retention_high <= 0.0 or retention_low <= 0.0:
         return InfinitesimalSpreadResult(
             passed=False,
             cycle_multiplier=None,
-            high_price=high_p,
-            low_price=low_p,
+            high_price=float(high_p),
+            low_price=float(low_p),
             fee_high=fee_high,
             fee_low=fee_low,
             degenerate=True,
@@ -269,9 +267,9 @@ def compute_infinitesimal_spread(
 
     return InfinitesimalSpreadResult(
         passed=passed,
-        cycle_multiplier=multiplier,
-        high_price=high_p,
-        low_price=low_p,
+        cycle_multiplier=float(multiplier),
+        high_price=float(high_p),
+        low_price=float(low_p),
         fee_high=fee_high,
         fee_low=fee_low,
         degenerate=False,
