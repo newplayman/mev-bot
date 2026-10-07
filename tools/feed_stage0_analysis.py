@@ -450,8 +450,8 @@ def run_analysis(artifacts_root: Path, out_dir: Path) -> Dict[str, Any]:
         "0x8876789976decbfcbbbe364623c63652db8c0904": "Uniswap Universal Router (pool_registry.py verified)",
     }
     VERIFIED_AGGREGATOR_OR_MULTICALL = {
-        
-        
+
+
     }
     VERIFIED_V4_MANAGERS = {
         "0x8366a39cc670b4001a1121b8f6a443a643e40951": "Uniswap V4 PoolManager",
@@ -776,7 +776,7 @@ def run_analysis(artifacts_root: Path, out_dir: Path) -> Dict[str, Any]:
             "trigger_blocks_total": None,
             "true_trigger_coverage_ratio": None,
             "denominator_note": "All feed blocks are not all our-pool trigger blocks; no trigger missing rate can be derived.",
-            
+
             "diag_non_timing_records_warning": (
                 "Other diag tags (rejected_plan, PLAN_TAX_UNKNOWN, refused_gate) record order_id='pre-adapter' "
                 "without blockNumber or t_log_recv; they CANNOT provide log arrival timestamps."
