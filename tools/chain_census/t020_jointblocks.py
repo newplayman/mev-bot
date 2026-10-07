@@ -9,6 +9,7 @@ T020: 真实高 Revert 发送方联合入块同步、重叠与执行特征普查
 3. 判据退化要自己发现并报告。分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
 """
 
+from datetime import datetime, timezone
 import argparse
 import glob
 import itertools
@@ -257,7 +258,7 @@ def analyze_shared_blocks_micro(
         statuses_a = [t.get("status") for t in t_a]
         statuses_b = [t.get("status") for t in t_b]
 
-        has_unknown = any(s is None for s in statuses_a + statuses_b)
+        has_unknown = any(s not in (0, 1) for s in statuses_a + statuses_b)
         if has_unknown:
             unknown_status += 1
         else:
@@ -393,10 +394,10 @@ def build_dynamic_pairwise_verdict(pair_data: Dict[str, Any]) -> Dict[str, Any]:
     sb_st = micro["status_breakdown"]
     micro_text = (
         f"共享块={observed}块 (Jaccard={jaccard * 100:.2f}%)；"
-        f"相对状态: 双方皆revert={sb_st['both_revert']}块({sb_st['both_revert_ratio']*100:.1f}%), "
+        f"相对状态: 双方均出现至少一笔revert={sb_st['both_revert']}块({sb_st['both_revert_ratio']*100:.1f}%), "
         f"仅一方revert={sb_st['a_revert_b_success'] + sb_st['b_revert_a_success']}块("
         f"{(sb_st['a_revert_b_success_ratio'] + sb_st['b_revert_a_success_ratio'])*100:.1f}%), "
-        f"双方皆success={sb_st['none_revert']}块({sb_st['none_revert_ratio']*100:.1f}%)"
+        f"双方交易均为success={sb_st['none_revert']}块({sb_st['none_revert_ratio']*100:.1f}%)"
     )
 
     narrative = (
@@ -634,7 +635,7 @@ def run_census(
     # 7. 汇总对象构造
     summary_doc = {
         "task": "T020_jointblocks",
-        "timestamp_iso": "2026-10-08T05:50:00Z",
+        "timestamp_iso": datetime.now(timezone.utc).isoformat(),
         "benchmark_denominators": {
             "source": "heads_selection_summary.json:observed_blocks_by_segment",
             "segment_0_observed_blocks": seg0_blocks_total,
