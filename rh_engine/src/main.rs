@@ -1008,7 +1008,9 @@ fn read_explicit_run_config(path: &Path) -> std::io::Result<Option<rh_replay::co
     serde_json::from_slice(&bytes).map(Some).map_err(std::io::Error::other)
 }
 
-fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
+pub fn build_check_determinism_config(
+    args: CheckDeterminismArgs,
+) -> anyhow::Result<(rh_replay::config::Config, Option<rh_replay::config::RunConfig>)> {
     let corpus_path = args.corpus.clone();
     let decisions_path = args.decisions.clone();
 
@@ -1104,6 +1106,11 @@ fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
         eprintln!("[CheckDeterminism]   Use --run-config <path> to specify explicitly.");
     }
 
+    Ok((cfg, run_cfg_opt))
+}
+
+fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
+    let (cfg, _) = build_check_determinism_config(args)?;
     let stats = rh_replay::replay::run_check_decisions(&cfg)
         .map_err(|e| anyhow::anyhow!(e))?;
 
@@ -1249,6 +1256,34 @@ mod tests {
             rh_replay::config::OrdersPerLog::All,
             "the explicit file's setting must drive check-determinism"
         );
+    }
+
+    #[test]
+    fn check_determinism_main_flow_applies_explicit_run_config_file() {
+        let temp = tempfile::tempdir().unwrap();
+        let explicit_file = temp.path().join("my_run_config.json");
+        let mut custom = sample_run_config();
+        custom.min_pool_usd_volume = 99999.0;
+        custom.orders_per_log = rh_replay::config::OrdersPerLog::All;
+        std::fs::write(&explicit_file, serde_json::to_vec(&custom).unwrap()).unwrap();
+
+        let parsed = Cli::try_parse_from([
+            "rh-engine", "check-determinism",
+            "--corpus", "corpus.jsonl",
+            "--decisions", "decisions.jsonl",
+            "--watchlist", "watchlist.json",
+            "--run-config", explicit_file.to_str().unwrap(),
+            "--out", temp.path().to_str().unwrap(),
+        ]).unwrap();
+        let args = match parsed.command {
+            Commands::CheckDeterminism(args) => args,
+            _ => unreachable!(),
+        };
+
+        let (cfg, run_cfg_opt) = build_check_determinism_config(args).expect("must parse and load explicit file");
+        assert!(run_cfg_opt.is_some(), "explicit run config must not be discarded in main flow");
+        assert_eq!(cfg.min_pool_usd_volume, 99999.0);
+        assert_eq!(cfg.orders_per_log, rh_replay::config::OrdersPerLog::All);
     }
 
     #[test]

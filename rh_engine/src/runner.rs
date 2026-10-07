@@ -919,6 +919,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     };
 
     // Attach the P4c2 pre-send nonce snapshot poller to the Gate that reserves orders.
+    #[cfg(feature = "live")]
     let p4c_start_mono_ns = clock.monotonic_now_ns();
     #[cfg(feature = "live")]
     let _p4c_nonce_poller = if mode == EngineMode::Live {
@@ -1194,6 +1195,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     if mode != EngineMode::Refuse {
         nonce_cache.set(initial_nonce);
     }
+    #[cfg(feature = "live")]
     let poller_start_mono_ns = rh_hotpath::clock::mono_ns();
     let mut nonce_poller_attached = false;
     if !args.no_nonce_poller {
