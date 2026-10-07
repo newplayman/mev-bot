@@ -16,12 +16,14 @@ pub mod nonce_poller;
 pub mod path_safety;
 pub mod reconcile;
 pub mod signer_load;
+pub mod shadow_observer;
 pub mod submitter;
 pub mod types;
 
 pub use nonce_poller::NoncePoller;
 pub use reconcile::{verify_local_nonce, verify_local_nonce_ext, NONCE_CHECK_POLL_S, NONCE_CHECK_WINDOW_S};
 pub use submitter::{pre_send_window_check, Submitter};
+pub use shadow_observer::ShadowCandidateObserver;
 pub use types::{SubmitError, SubmitInput, SubmitMode, SubmitOutcome, SubmitTiming};
 
 /// Guard constant indicating whether test bypasses are compiled into ANY crate of the send chain

@@ -14,6 +14,7 @@ pub mod receipt_poll;
 pub mod recording_rpc;
 pub mod safety;
 pub mod shadow_instr;
+pub mod shadow_candidates;
 pub mod tax_guard;
 pub mod timing;
 pub mod worker_pool;
