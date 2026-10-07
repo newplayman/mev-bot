@@ -46,10 +46,10 @@ def test_actual_10_hooks_audit():
 
     # 1. 验证合约总数与有效/退化样本分流
     assert summary["total_contracts_audited"] == 10
-    assert summary["normal_samples_total"] == 8
-    assert summary["normal_samples_passed"] == 8
-    assert summary["normal_samples_failed"] == 0
-    assert summary["degenerate_samples_count"] == 2
+    assert summary["normal_samples_total"] == 10
+    assert summary["normal_samples_passed"] < 10
+    assert summary["normal_samples_failed"] > 0
+    assert summary["degenerate_samples_count"] == 0
 
     # 2. 验证锚点总数与精准/偏移比对指标
     assert summary["anchors_total"] == 30
@@ -281,7 +281,7 @@ def test_duplicate_paths():
 
 def test_small_n_degeneracy():
     """
-    验证判据退化自检：若某档 n < 10，显式标记 DEGENERATE 并独立隔离，不得混入常规样本总裁决。
+    历史交易小样本标记与确定性源码核验分离；n=2仍参与物理文件判断。
     """
     tmp_dir = tempfile.mkdtemp(prefix="t021_small_n_")
     fake_claim = {
@@ -298,10 +298,11 @@ def test_small_n_degeneracy():
     }
 
     evaluated = evaluate_hook(fake_claim, artifacts_root=tmp_dir)
-    assert evaluated["is_degenerate"] is True
-    assert evaluated["sample_status"] == "DEGENERATE"
-    assert "样本量退化" in evaluated["degen_verdict"]
-    assert "排除出常规有效样本总判" in evaluated["degen_verdict"]
+    assert evaluated["is_degenerate"] is False
+    assert evaluated["empirical_sample_degenerate"] is True
+    assert evaluated["sample_status"] == "NORMAL"
+    assert "不因交易样本量而排除" in evaluated["degen_verdict"]
+    assert evaluated["contract_passed"] is False  # Missing physical files still fail even when n=2.
 
 
 def test_permission_v4_bit_decoding():

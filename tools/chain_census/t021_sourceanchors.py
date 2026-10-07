@@ -387,14 +387,9 @@ def evaluate_hook(hook_claim: Dict[str, Any], artifacts_root: str) -> Dict[str, 
 
     # 4. 判据退化判断 (Degeneracy Check)
     sample_n = hook_claim.get("sample_n", 0)
-    is_degenerate = (sample_n < 10) or (hook_claim.get("sample_status") == "DEGENERATE")
-    degen_verdict = build_dynamic_verdict(
-        is_degenerate,
-        "样本量退化（实测观测样本数 n={sample_n} < 10 门限，触发 DEGENERATE 状态，严格排除出常规有效样本总判）",
-        "样本量充足（实测观测样本数 n={sample_n} >= 10 门限，差值 delta={diff:+d}，归入 NORMAL 正常样本池参与总判）",
-        sample_n=sample_n,
-        diff=sample_n - 10
-    )
+    empirical_sample_degenerate = (sample_n < 5)
+    is_degenerate = False  # Deterministic source/hash/anchor checks never depend on trade sample n.
+    degen_verdict = f"历史交易样本 n={sample_n}；物理源码检查不因交易样本量而排除"
 
     # 5. 认识论四层状态
     epistemological_tiers = {
@@ -440,6 +435,8 @@ def evaluate_hook(hook_claim: Dict[str, Any], artifacts_root: str) -> Dict[str, 
         and (lines_delta == 0)
         and mask_match
         and (anchor_missing_files == 0)
+        and (anchor_mismatches == 0)
+        and len(anchor_audits) > 0
     )
 
     contract_overall_verdict = build_dynamic_verdict(
@@ -458,6 +455,7 @@ def evaluate_hook(hook_claim: Dict[str, Any], artifacts_root: str) -> Dict[str, 
         "address": addr,
         "contract_name": contract_name,
         "is_degenerate": is_degenerate,
+        "empirical_sample_degenerate": empirical_sample_degenerate,
         "sample_n": sample_n,
         "sample_status": "DEGENERATE" if is_degenerate else "NORMAL",
         "permissions": perm_decoded,
