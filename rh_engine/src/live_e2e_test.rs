@@ -982,6 +982,121 @@ fn test_l6_drill_revoke_lease_pauses_sending() {
 }
 
 #[test]
+#[ignore = "requires K5b prolonged-outage halt latch"]
+fn test_live_feed_head_outage_10m_recovery_does_not_resume_sending() {
+    use rh_ctl::clock::{Clock, MockBlockClock, MockClock};
+    use rh_ctl::events::EventsLogger;
+    use rh_ctl::flock::StateFlock;
+    use rh_ctl::gate::{CheckOrder, Gate, GateConfig};
+    use rh_ctl::journal::PresendJournal;
+    use rh_ctl::kill_file::KillFileChecker;
+    use rh_ctl::tracker::OutcomeTracker;
+    use rh_ctl::types::{GrantLease, Heartbeat};
+
+    let tmp = tempdir().unwrap();
+    std::fs::set_permissions(tmp.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+    let clock = Arc::new(MockClock::new(1_000));
+    let block_clock = Arc::new(MockBlockClock::new(100));
+    let gate = Gate::new(
+        clock.clone(),
+        GateConfig {
+            mode: "live".to_string(),
+            armed: true,
+            cli_confirmed: true,
+            max_quote_lag_blocks: 2,
+            max_head_age_ms: GateConfig::DEFAULT_MAX_HEAD_AGE_MS,
+            initial_nonce: 0,
+            executor: EXECUTOR_ADDR.to_string(),
+            require_nonce_snapshot: true,
+            nonce_ahead_grace_ns: GateConfig::DEFAULT_NONCE_AHEAD_GRACE_NS,
+            poller_stale_bound_ns: GateConfig::DEFAULT_POLLER_STALE_BOUND_NS,
+            poller_continuous_stale_halt_ns: GateConfig::DEFAULT_POLLER_CONTINUOUS_STALE_HALT_NS,
+        },
+        StateFlock::acquire(&tmp.path().join("state.lock")),
+        KillFileChecker::new(tmp.path().join("LIVE_STOP")),
+        Arc::new(PresendJournal::open(&tmp.path().join("journal.bin")).unwrap()),
+        Arc::new(EventsLogger::open(&tmp.path().join("events.jsonl")).unwrap()),
+        Arc::new(OutcomeTracker::new()),
+    )
+    .with_block_clock(block_clock.clone());
+    gate.set_nonce_snapshot(Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        0,
+        100,
+        clock.monotonic_now_ns(),
+    )));
+    gate.grant_lease(&GrantLease {
+        seq: 1,
+        ts_ms: 1_000,
+        lease_id: "l6-outage".to_string(),
+        max_orders: 3,
+        max_spend_wei: 1_000_000,
+        max_gas_wei_per_order: 1_000_000,
+        ttl_s: 3_600,
+        nonce_expected: 0,
+    })
+    .unwrap();
+    gate.process_heartbeat(&Heartbeat {
+        seq: 1,
+        ts_ms: 1_000,
+        governor_ok: true,
+        daily_remaining_wei: 1_000_000,
+        lease_id: Some("l6-outage".to_string()),
+        lease_ttl_refreshed: true,
+    });
+
+    // Advance the mock clock through a 10-minute feed/head outage. The current L2 gate
+    // refuses on stale head; K5b must latch a halt for this prolonged outage.
+    clock.advance_ms(10 * 60 * 1_000);
+    block_clock.set_head_status(Some(10 * 60 * 1_000), false);
+    gate.process_heartbeat(&Heartbeat {
+        seq: 2,
+        ts_ms: 601_000,
+        governor_ok: true,
+        daily_remaining_wei: 1_000_000,
+        lease_id: Some("l6-outage".to_string()),
+        lease_ttl_refreshed: true,
+    });
+    let during = CheckOrder {
+        order_id: "during-outage".to_string(),
+        quote_block: 100,
+        head_block: 100,
+        now_unix: 601.0,
+        nonce: 0,
+        worst_case_wei: 100,
+    };
+    let during_reason = gate
+        .check_and_reserve(&during)
+        .err()
+        .expect("outage refusal")
+        .reason;
+    assert!(matches!(
+        during_reason,
+        rh_ctl::error::RefusalReason::HeadStale | rh_ctl::error::RefusalReason::Halted
+    ));
+    assert!(gate.is_halt_latched(), "10-minute outage must latch halt");
+
+    // Restoring node heads must not clear that latch or permit another order.
+    clock.advance_ms(1);
+    block_clock.set_head_status(Some(0), true);
+    let recovered = CheckOrder {
+        order_id: "after-recovery".to_string(),
+        quote_block: 100,
+        head_block: 100,
+        now_unix: 601.001,
+        nonce: 0,
+        worst_case_wei: 100,
+    };
+    assert_eq!(
+        gate.check_and_reserve(&recovered)
+            .err()
+            .expect("latched halt refusal")
+            .reason,
+        rh_ctl::error::RefusalReason::Halted
+    );
+    assert!(gate.is_halt_latched());
+}
+
+#[test]
 fn test_l6_drill_sigterm_or_stop_signal_exits_cleanly() {
     let _guard = lock_env();
     std::env::set_var("RH_LIVE_ARMED", "1");
