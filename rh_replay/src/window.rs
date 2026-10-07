@@ -268,6 +268,12 @@ pub struct LocalWindow {
     pub window: LocalTickWindow,
     pub applied_event_ids: HashSet<(u64, i64)>,
     pub refresh_jitter: f64,
+    /// Highest canonical block whose complete filtered event set has been applied to this window.
+    /// This is runtime proof metadata; a pinned snapshot alone does not establish later coverage.
+    pub covered_through_block: Option<u64>,
+    /// Sticky proof bit: a failed ledger replay remains invalid until a trusted resync installs
+    /// a new snapshot and full event coverage is replayed successfully.
+    pub coverage_valid: bool,
     /// (block, logIndex) of the last applied Ramses FeeAdjustment event (Python `last_fee_event_id`).
     pub last_fee_event_id: Option<(u64, u64)>,
 }
@@ -278,6 +284,8 @@ impl LocalWindow {
             window,
             applied_event_ids: HashSet::new(),
             refresh_jitter: 1.0,
+            covered_through_block: None,
+            coverage_valid: false,
             last_fee_event_id: None,
         }
     }

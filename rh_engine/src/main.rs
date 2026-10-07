@@ -716,6 +716,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         dump_state_at_log: None,
         max_tape_fallback_rate: 0.0,
         orders_per_log: args.orders_per_log,
+        quote_mode: rh_replay::config::QuoteMode::Legacy,
         check_subset_all: None,
         check_subset_best1: None,
     };
@@ -1092,6 +1093,7 @@ pub fn build_check_determinism_config(
         dump_state_at_log: if args.dump_state_at_log == u64::MAX { None } else { Some(args.dump_state_at_log) },
         max_tape_fallback_rate: args.max_tape_fallback_rate,
         orders_per_log: effective_orders_per_log,
+        quote_mode: rh_replay::config::QuoteMode::Legacy,
         check_subset_all: None,
         check_subset_best1: None,
     };
@@ -1246,6 +1248,7 @@ mod tests {
             bootstrap_concurrency: 16,
             base_fee_gwei: 0.1,
             orders_per_log: rh_replay::config::OrdersPerLog::Best1,
+            quote_mode: rh_replay::config::QuoteMode::Legacy,
         }
     }
 

@@ -3,6 +3,7 @@ compile_error!("feature 'live' is mutually exclusive with test-mock / perf");
 
 pub mod converter;
 pub mod corpus_writer;
+pub mod canonical_batch;
 pub mod diag_writer;
 pub mod live_rpc;
 pub mod order_adapter;

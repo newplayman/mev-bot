@@ -137,6 +137,7 @@ pub struct LiveRpc {
     path: String,
     id_counter: u64,
     pub metrics: LiveRpcMetrics,
+    response_body_limit: Option<usize>,
 }
 
 impl std::fmt::Debug for LiveRpc {
@@ -184,8 +185,13 @@ impl LiveRpc {
             path,
             id_counter: 0,
             metrics: LiveRpcMetrics::default(),
+            response_body_limit: None,
         })
     }
+
+    /// Caps HTTP response allocation for dedicated high-volume RPC workers. The default remains
+    /// unlimited to preserve existing callers; block-final sets a fixed bound before use.
+    pub fn set_response_body_limit(&mut self, limit: usize) { self.response_body_limit = Some(limit); }
 
     fn connect_stream(&self) -> Result<TrackedTcpStream, RpcError> {
         let addr = format!("{}:{}", self.host, self.port);
@@ -218,7 +224,7 @@ impl LiveRpc {
         Ok(())
     }
 
-    fn read_http_response(reader: &mut BufReader<TcpStream>) -> Result<(u16, Vec<u8>, bool), RpcError> {
+    fn read_http_response(reader: &mut BufReader<TcpStream>, body_limit: Option<usize>) -> Result<(u16, Vec<u8>, bool), RpcError> {
         // 1. Read status line
         let mut status_line = String::new();
         reader
@@ -282,6 +288,10 @@ impl LiveRpc {
                     RpcError::MalformedResponse(format!("Invalid chunk size: {}", chunk_size_str))
                 })?;
 
+                if body_limit.is_some_and(|limit| chunk_size > limit.saturating_sub(body.len())) {
+                    return Err(RpcError::MalformedResponse("HTTP response body exceeds configured limit".into()));
+                }
+
                 if chunk_size == 0 {
                     // Consume trailing CRLF
                     let mut trailer = String::new();
@@ -300,15 +310,21 @@ impl LiveRpc {
                 let _ = reader.read_exact(&mut crlf);
             }
         } else if let Some(len) = content_length {
+            if body_limit.is_some_and(|limit| len > limit) {
+                return Err(RpcError::MalformedResponse("HTTP response body exceeds configured limit".into()));
+            }
             body.resize(len, 0);
             reader
                 .read_exact(&mut body)
                 .map_err(|e| RpcError::Io(format!("Failed to read body: {}", e)))?;
         } else {
             // Read until EOF
-            reader
-                .read_to_end(&mut body)
+            let mut limited = (&mut *reader).take(body_limit.map(|n| (n as u64).saturating_add(1)).unwrap_or(u64::MAX));
+            limited.read_to_end(&mut body)
                 .map_err(|e| RpcError::Io(format!("Failed to read body to EOF: {}", e)))?;
+            if body_limit.is_some_and(|limit| body.len() > limit) {
+                return Err(RpcError::MalformedResponse("HTTP response body exceeds configured limit".into()));
+            }
             should_close = true;
         }
 
@@ -316,6 +332,7 @@ impl LiveRpc {
     }
 
     fn execute_http_roundtrip(&mut self, request_bytes: &[u8]) -> Result<(u16, Vec<u8>), RpcError> {
+        let response_body_limit = self.response_body_limit;
         self.ensure_connected()?;
 
         let mut should_reconnect = false;
@@ -332,7 +349,7 @@ impl LiveRpc {
 
         if !should_reconnect {
             let reader = self.stream.as_mut().unwrap();
-            match Self::read_http_response(reader) {
+            match Self::read_http_response(reader, response_body_limit) {
                 Ok((status, body, close)) => {
                     if close {
                         self.stream = None;
@@ -357,7 +374,7 @@ impl LiveRpc {
                 .and_then(|_| tcp.flush())
                 .map_err(|e| RpcError::Io(format!("Write failed after reconnect: {}", e)))?;
 
-            let (status, body, close) = Self::read_http_response(reader)?;
+            let (status, body, close) = Self::read_http_response(reader, response_body_limit)?;
             if close {
                 self.stream = None;
             }
@@ -483,5 +500,40 @@ impl RpcClient for LiveRpc {
         Err(RpcError::MalformedResponse(
             "JSON-RPC response missing both result and error".to_string(),
         ))
+    }
+}
+
+#[cfg(test)]
+mod bounded_response_tests {
+    use super::*;
+    use std::net::TcpListener;
+    use std::thread;
+
+    fn response_head(body: &str) -> (TcpStream, thread::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let response = body.to_owned();
+        let handle = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream.write_all(response.as_bytes()).unwrap();
+            stream.flush().unwrap();
+        });
+        (TcpStream::connect(addr).unwrap(), handle)
+    }
+
+    #[test]
+    fn declared_oversized_response_is_rejected_before_body_allocation() {
+        let (stream, server) = response_head("HTTP/1.1 200 OK\r\nContent-Length: 104857600\r\n\r\n");
+        let err = LiveRpc::read_http_response(&mut BufReader::new(stream), Some(1024)).unwrap_err();
+        assert!(err.to_string().contains("exceeds configured limit"));
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn oversized_chunk_is_rejected_before_chunk_allocation() {
+        let (stream, server) = response_head("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1000000\r\n");
+        let err = LiveRpc::read_http_response(&mut BufReader::new(stream), Some(1024)).unwrap_err();
+        assert!(err.to_string().contains("exceeds configured limit"));
+        server.join().unwrap();
     }
 }

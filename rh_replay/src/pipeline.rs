@@ -355,6 +355,20 @@ pub struct BlockEvaluation {
     pub signals: Vec<ReplaySignal>,
     pub candidate_count: usize,
     pub suppressed_best1: usize,
+    pub pair_traces: Vec<PairEvaluationTrace>,
+}
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PairEvaluationOutcome { Unknown, EvaluatedSignal, Candidate, Best1Suppressed }
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+pub struct PairEvaluationTrace {
+    pub pair: (String, String),
+    pub outcome: PairEvaluationOutcome,
+    pub final_state_fingerprint: String,
+    pub gate_summary: Option<String>,
+    pub gate_reason: Option<String>,
 }
 
 /// Diagnostics of the scheduler (not used for decisions).
@@ -453,6 +467,14 @@ pub struct Pipeline<'w> {
     batch_touched_pools: Option<HashSet<PoolId>>,
     last_verified_batch: Option<(u64, u64, [u8;32], u64, f64)>,
     batch_market_changed: bool,
+    worker_dirty_pools: HashSet<PoolId>,
+    worker_market_dirty: bool,
+    block_final_runtime_enabled: bool,
+    liquidity_event_ledger: VecDeque<DecodedLog>,
+    liquidity_event_ledger_bytes: usize,
+    liquidity_ledger_overflowed: bool,
+    liquidity_ledger_start_block: Option<u64>,
+    last_completed_canonical_block: Option<u64>,
 }
 
 /// Context required to finalize and build a shadow order for a candidate signal.
@@ -638,6 +660,14 @@ impl<'w> Pipeline<'w> {
             batch_touched_pools: None,
             last_verified_batch: None,
             batch_market_changed: false,
+            worker_dirty_pools: HashSet::new(),
+            worker_market_dirty: false,
+            block_final_runtime_enabled: false,
+            liquidity_event_ledger: VecDeque::new(),
+            liquidity_event_ledger_bytes: 0,
+            liquidity_ledger_overflowed: false,
+            liquidity_ledger_start_block: None,
+            last_completed_canonical_block: None,
         }
     }
 
@@ -650,6 +680,13 @@ impl<'w> Pipeline<'w> {
         self.worker_rx = Some(rx);
         self.live_mode = true;
         self.rpc_mode = true;
+    }
+
+    /// Explicit opt-in for the runtime adapter after it has established canonical batch seals.
+    /// The default stays false so live mode cannot accidentally switch from per-log decisions.
+    pub fn enable_block_final_runtime(&mut self, trusted_start_block: u64) {
+        self.block_final_runtime_enabled = true;
+        self.liquidity_ledger_start_block = Some(trusted_start_block);
     }
 
     // ------------------------------------------------------------------ clock
@@ -1027,6 +1064,7 @@ impl<'w> Pipeline<'w> {
                 }
                 AppliedJob::MarketRefs { id, base_fee_wei, wall } => {
                     if self.batch_touched_pools.is_some() && rpc_opt.is_some() { self.batch_market_changed = true; }
+                    else if rpc_opt.is_some() { self.worker_market_dirty = true; }
                     if let Some(rpc) = rpc_opt.as_mut() {
                         rpc.set_call_id(*id);
                         let call_res = rpc.call_raw("eth_gasPrice", &[]);
@@ -1134,6 +1172,7 @@ impl<'w> Pipeline<'w> {
         let old_initialized = self.lss.windows.get(&key).map(|w| w.window.initialized);
         let applying_batch = self.batch_touched_pools.is_some();
         let pid = self.key_to_pid.get(&key).copied();
+        if let Some(pid) = pid { self.worker_dirty_pools.insert(pid); }
         if let (Some(touched), Some(pid)) = (self.batch_touched_pools.as_mut(), pid) {
             touched.insert(pid); // Installed result, never a pending request/queue entry.
         }
@@ -1192,7 +1231,37 @@ impl<'w> Pipeline<'w> {
                 let mut lw = LocalWindow::new(win);
                 lw.refresh_jitter = refresh_jitter;
                 lw.last_fee_event_id = fee_event_id;
-                self.lss.windows.insert(key, lw);
+                lw.covered_through_block = lw.window.pinned_block;
+                lw.coverage_valid = !self.block_final_runtime_enabled;
+                self.lss.windows.insert(key.clone(), lw);
+                if let Some(pinned) = self.lss.windows.get(&key).and_then(|w| w.window.pinned_block) {
+                    let mut replay_complete = !self.liquidity_ledger_overflowed;
+                    if self.liquidity_ledger_overflowed {
+                        self.lss.windows.get_mut(&key).unwrap().covered_through_block = None;
+                    } else {
+                        let replay: Vec<_> = self.liquidity_event_ledger.iter()
+                            .filter(|event| event.block > pinned && Self::liquidity_event_pool_key(event).as_deref() == Some(key.as_str()))
+                            .cloned().collect();
+                        for event in replay {
+                            let topics: Vec<String> = event.topics.iter().map(|t| format!("0x{}", hex::encode(t))).collect();
+                            let data = format!("0x{}", hex::encode(&event.data));
+                            let address = format_address(&event.address);
+                            let applied = self.lss.try_apply_liquidity_event(&topics, &data, &address,
+                                Some(event.block), Some(event.log_index as i64), None, None);
+                            replay_complete &= applied;
+                        }
+                        let window = self.lss.windows.get_mut(&key).unwrap();
+                        window.coverage_valid = replay_complete && self.liquidity_ledger_start_block.is_some_and(|start| pinned >= start);
+                        if !window.coverage_valid { window.covered_through_block = None; }
+                    }
+                    if !applying_batch && !self.liquidity_ledger_overflowed {
+                        if replay_complete && self.lss.windows.get(&key).is_some_and(|w| w.coverage_valid) {
+                            if let Some(completed) = self.last_completed_canonical_block.filter(|b| *b >= pinned) {
+                            if replay_complete { self.lss.windows.get_mut(&key).unwrap().covered_through_block = Some(completed); }
+                            }
+                        }
+                    }
+                }
             }
             other => {
                 self.scheduler_stats.jobs_failed += 1;
@@ -1338,6 +1407,9 @@ impl<'w> Pipeline<'w> {
     /// Startup eager bootstrap for live mode: pins all eager pools to `head_block`
     /// and enqueues them to the worker pool off the hot path.
     pub fn startup_eager_bootstrap_live(&mut self, head_block: u64) {
+        if self.block_final_runtime_enabled {
+            self.liquidity_ledger_start_block = Some(head_block);
+        }
         self.set_clock(head_block, 0);
         self.feed_head = Some(head_block);
         self.log_clock = Some(head_block);
@@ -1492,6 +1564,20 @@ impl<'w> Pipeline<'w> {
                         .is_some();
             if decodable {
                 let pool_id = Self::log_pool_id(dl);
+                if self.block_final_runtime_enabled {
+                    const LEDGER_MAX_EVENTS: usize = 100_000;
+                    const LEDGER_MAX_BYTES: usize = 64 * 1024 * 1024;
+                    let event_bytes = dl.data.len().saturating_add(dl.topics.len().saturating_mul(32)).saturating_add(128);
+                    if self.liquidity_event_ledger.len() >= LEDGER_MAX_EVENTS
+                        || self.liquidity_event_ledger_bytes.saturating_add(event_bytes) > LEDGER_MAX_BYTES {
+                        self.liquidity_ledger_overflowed = true;
+                        self.liquidity_event_ledger.clear();
+                        self.liquidity_event_ledger_bytes = 0;
+                    } else if !self.liquidity_ledger_overflowed {
+                        self.liquidity_event_ledger.push_back(dl.clone());
+                        self.liquidity_event_ledger_bytes += event_bytes;
+                    }
+                }
                 let pool_state = self.store.states.get_mut(&pool_id);
                 let applied = self.lss.try_apply_liquidity_event(
                     &topics_hex,
@@ -1671,7 +1757,10 @@ impl<'w> Pipeline<'w> {
     ) -> Result<BlockEvaluation, &'static str> {
         if self.batch_touched_pools.is_some() { return Err("nested block evaluation"); }
         // Runtime integration must first own cross-batch worker dirty sets and epoch revocation.
-        if self.live_mode { return Err("live block-final adapter not implemented"); }
+        if self.live_mode && !self.block_final_runtime_enabled { return Err("live block-final adapter not enabled"); }
+        if self.live_mode && !matches!(batch.scope(), crate::block_batch::CompletionScope::CanonicalFilteredLogs { .. }) {
+            return Err("live block-final requires canonical filtered-log proof");
+        }
         if !self.pending_apply_jobs.is_empty() { return Err("unassigned pending recorded jobs"); }
         if self.rpc_mode && !self.scheduled_apply_mode && !self.live_mode {
             return Err("block-final evaluation requires recorded or asynchronous worker scheduling");
@@ -1691,11 +1780,28 @@ impl<'w> Pipeline<'w> {
             block: batch.block(), block_hash: batch.block_hash(), scope: batch.scope().clone(),
             completed_ns: batch.completed_ns(), applied_logs: 0, touched_pools: Vec::new(),
             evaluated_pairs: Vec::new(), signals: Vec::new(), candidate_count: 0, suppressed_best1: 0,
+            pair_traces: Vec::new(),
         };
-        // Empty canonical responses are valid, but do not fabricate an anchor log/tx identity.
-        let Some(anchor) = batch.logs().last().map(|entry| entry.log.clone()) else { return Ok(result); };
         self.batch_touched_pools = Some(HashSet::new());
         self.batch_market_changed = false;
+        // Worker completions are part of this batch's state boundary, even for a complete empty
+        // canonical response. Legacy still pumps only at its original per-log points.
+        self.pump_bootstrap_results();
+        // Empty canonical responses are valid, but do not fabricate an anchor log/tx identity.
+        let Some(anchor) = batch.logs().last().map(|entry| entry.log.clone()) else {
+            let mut touched = self.batch_touched_pools.take().unwrap();
+            touched.extend(std::mem::take(&mut self.worker_dirty_pools));
+            if self.worker_market_dirty { self.batch_market_changed = true; self.worker_market_dirty = false; }
+            if self.batch_market_changed { touched.extend(self.store.states.keys().copied()); }
+            self.batch_market_changed = false;
+            result.touched_pools = touched.into_iter().collect();
+            result.touched_pools.sort();
+            if self.block_final_runtime_enabled {
+                self.advance_window_coverage(batch.block())?;
+                self.last_completed_canonical_block = Some(batch.block());
+            }
+            return Ok(result);
+        };
         for entry in batch.logs() {
             if self.scheduled_apply_mode { self.pending_apply_jobs = entry.applied_jobs.clone(); }
             // Preserve raw acquisition stamps while using a separate monotonic application
@@ -1711,11 +1817,18 @@ impl<'w> Pipeline<'w> {
             }
         }
         let mut touched = self.batch_touched_pools.take().unwrap();
+        touched.extend(std::mem::take(&mut self.worker_dirty_pools));
+        if self.worker_market_dirty { self.batch_market_changed = true; self.worker_market_dirty = false; }
         if self.batch_market_changed { touched.extend(self.store.states.keys().copied()); }
         self.batch_market_changed = false;
         result.touched_pools = touched.iter().copied().collect();
         result.touched_pools.sort();
         let pairs = self.touched_pair_closure(&touched);
+        if self.block_final_runtime_enabled {
+            self.advance_window_coverage(batch.block())?;
+            self.validate_pair_window_coverage(batch.block(), &pairs)?;
+            self.last_completed_canonical_block = Some(batch.block());
+        }
         result.evaluated_pairs = pairs.clone();
         // No synthetic block timestamp or new fake log identity: the anchor is a real batch log,
         // while evaluation time is separately the verified completion time.
@@ -1725,18 +1838,42 @@ impl<'w> Pipeline<'w> {
         match self.cfg.orders_per_log {
             OrdersPerLog::All => {
                 for (a, b) in pairs {
-                    if let Some(signal) = self.try_signal(&a, &b, &anchor) {
-                        if signal.order.is_some() { result.candidate_count += 1; }
-                        result.signals.push(signal);
+                    let fp = self.pair_final_state_fingerprint(&a, &b);
+                    match self.try_signal_candidate(&a, &b, &anchor) {
+                        None => result.pair_traces.push(PairEvaluationTrace { pair: Self::trace_pair(&a, &b), outcome: PairEvaluationOutcome::Unknown,
+                            final_state_fingerprint: fp, gate_summary: None, gate_reason: Some("not exposed by try_signal_candidate".into()) }),
+                        Some(SignalOutcome::Evaluated(signal)) => {
+                            result.pair_traces.push(PairEvaluationTrace { pair: Self::trace_pair(&a, &b), outcome: PairEvaluationOutcome::EvaluatedSignal,
+                                final_state_fingerprint: fp, gate_summary: Some(signal.gate_outcome.clone()), gate_reason: Some(signal.gate_outcome.clone()) });
+                            if signal.order.is_some() { result.candidate_count += 1; }
+                            result.signals.push(signal);
+                        }
+                        Some(SignalOutcome::Candidate(candidate)) => {
+                            let signal = self.build_candidate_order(*candidate, anchor.block, anchor.log_index);
+                            result.pair_traces.push(PairEvaluationTrace { pair: Self::trace_pair(&a, &b), outcome: PairEvaluationOutcome::Candidate,
+                                final_state_fingerprint: fp, gate_summary: Some(signal.gate_outcome.clone()), gate_reason: None });
+                            if signal.order.is_some() { result.candidate_count += 1; }
+                            result.signals.push(signal);
+                        }
                     }
                 }
             }
             OrdersPerLog::Best1 => {
-                let mut outcomes = Vec::new(); let mut candidates = Vec::new();
+                let mut outcomes = Vec::new(); let mut candidates = Vec::new(); let mut trace_for_outcome = Vec::new();
                 for (a, b) in pairs {
+                    let fp = self.pair_final_state_fingerprint(&a, &b);
+                    let pair = Self::trace_pair(&a, &b);
                     if let Some(outcome) = self.try_signal_candidate(&a, &b, &anchor) {
                         if matches!(outcome, SignalOutcome::Candidate(_)) { candidates.push(outcomes.len()); }
+                        let initial = match &outcome { SignalOutcome::Candidate(_) => PairEvaluationOutcome::Candidate,
+                            SignalOutcome::Evaluated(_) => PairEvaluationOutcome::EvaluatedSignal };
+                        result.pair_traces.push(PairEvaluationTrace { pair, outcome: initial, final_state_fingerprint: fp,
+                            gate_summary: match &outcome { SignalOutcome::Evaluated(s) => Some(s.gate_outcome.clone()), _ => None }, gate_reason: None });
+                        trace_for_outcome.push(result.pair_traces.len()-1);
                         outcomes.push(outcome);
+                    } else {
+                        result.pair_traces.push(PairEvaluationTrace { pair, outcome: PairEvaluationOutcome::Unknown, final_state_fingerprint: fp,
+                            gate_summary: None, gate_reason: Some("not exposed by try_signal_candidate".into()) });
                     }
                 }
                 result.candidate_count = candidates.len();
@@ -1751,13 +1888,87 @@ impl<'w> Pipeline<'w> {
                     match outcome {
                         SignalOutcome::Evaluated(signal) => result.signals.push(signal),
                         SignalOutcome::Candidate(candidate) if Some(index) == winner =>
-                            result.signals.push(self.build_candidate_order(*candidate, anchor.block, anchor.log_index)),
-                        SignalOutcome::Candidate(candidate) => result.signals.push(self.build_suppressed_candidate_signal(*candidate)),
+                            {
+                                result.pair_traces[trace_for_outcome[index]].outcome = PairEvaluationOutcome::Candidate;
+                                let signal = self.build_candidate_order(*candidate, anchor.block, anchor.log_index);
+                                result.pair_traces[trace_for_outcome[index]].gate_summary = Some(signal.gate_outcome.clone());
+                                result.signals.push(signal)
+                            },
+                        SignalOutcome::Candidate(candidate) => {
+                            result.pair_traces[trace_for_outcome[index]].outcome = PairEvaluationOutcome::Best1Suppressed;
+                            let signal = self.build_suppressed_candidate_signal(*candidate);
+                            result.pair_traces[trace_for_outcome[index]].gate_summary = Some(signal.gate_outcome.clone());
+                            result.signals.push(signal)
+                        },
                     }
                 }
             }
         }
         Ok(result)
+    }
+
+    fn trace_pair(a: &PoolId, b: &PoolId) -> (String, String) { (format!("{a:?}"), format!("{b:?}")) }
+
+    fn pair_final_state_fingerprint(&self, a: &PoolId, b: &PoolId) -> String {
+        let state_a = self.store.states.get(a).map(crate::types::serialize_pool_state);
+        let state_b = self.store.states.get(b).map(crate::types::serialize_pool_state);
+        let window = |pid: &PoolId| self.lss.windows.get(&pid_key(pid)).map(|w| {
+            let win = &w.window;
+            serde_json::json!({"pinned_block":win.pinned_block,"covered_through_block":w.covered_through_block,
+                "ticks":win.ticks.iter().map(|(t,l)|(*t,l.to_string())).collect::<Vec<_>>(),
+                "fee_pips":win.fee_pips,"initialized":win.initialized,"sqrt_price_x96":win.sqrt_price_x96.map(|v|v.to_string()),
+                "tick":win.tick,"liquidity":win.liquidity.map(|v|v.to_string()),"onchain_fee_pips":win.onchain_fee_pips,
+                "fee_last_confirmed_monotonic_ns":win.fee_last_confirmed_monotonic_ns})
+        });
+        let data = serde_json::json!({"pair":[Self::trace_pair(a,b).0,Self::trace_pair(a,b).1],"state_a":state_a,"state_b":state_b,
+            "window_a":window(a),"window_b":window(b)});
+        hex::encode(crate::window::keccak256(&serde_json::to_vec(&data).unwrap_or_default()))
+    }
+
+    fn advance_window_coverage(&mut self, block: u64) -> Result<(), &'static str> {
+        if self.liquidity_ledger_overflowed { return Err("liquidity event ledger capacity exceeded; canonical resync required"); }
+        let start = self.liquidity_ledger_start_block.ok_or("missing trusted window coverage start")?;
+        for window in self.lss.windows.values_mut() {
+            if let Some(pinned) = window.window.pinned_block.filter(|p| *p > 0) {
+                if pinned >= start && pinned <= block && window.window.initialized && window.coverage_valid {
+                    window.covered_through_block = Some(block);
+                } else if pinned < start || pinned > block || !window.coverage_valid {
+                    window.covered_through_block = None;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_pair_window_coverage(&self, block: u64, pairs: &[(PoolId, PoolId)]) -> Result<(), &'static str> {
+        for pid in pairs.iter().flat_map(|(a,b)| [a,b]) {
+            if self.store.states.get(pid).is_some_and(|state| state.block_number > block) {
+                return Err("pair closure Store state is pinned after quote block");
+            }
+            let Some(meta) = self.wl.pool_meta.get(pid) else { return Err("pair closure pool metadata missing"); };
+            if !meta.is_v3 && !meta.is_v4 { continue; }
+            let window = self.lss.windows.get(&pid_key(pid)).ok_or("pair closure window missing")?;
+            if !window.window.initialized { return Err("pair closure window is not initialized"); }
+            if !window.coverage_valid { return Err("pair closure tickmap replay coverage is invalid"); }
+            let pinned = window.window.pinned_block.filter(|p| *p > 0).ok_or("pair closure window has no trusted pin")?;
+            if pinned > block { return Err("pair closure window snapshot is pinned after quote block"); }
+            let start = self.liquidity_ledger_start_block.ok_or("missing trusted window coverage start")?;
+            if pinned < start { return Err("pair closure window pin predates trusted ledger coverage"); }
+            if window.covered_through_block.is_none_or(|covered| covered < block) {
+                return Err("pair closure tickmap does not cover quote block");
+            }
+        }
+        Ok(())
+    }
+
+    fn liquidity_event_pool_key(event: &DecodedLog) -> Option<String> {
+        let topics: Vec<String> = event.topics.iter().map(|t| format!("0x{}", hex::encode(t))).collect();
+        let data = format!("0x{}", hex::encode(&event.data));
+        let address = format_address(&event.address);
+        LocalStateStore::decode_v3_mint_or_burn_log(&topics, &data, &address)
+            .map(|decoded| decoded.pool)
+            .or_else(|| LocalStateStore::decode_v4_modify_liquidity_log(&topics, &data).map(|decoded| decoded.pool_id))
+            .map(|key| crate::window::canonical_pool_key(&key))
     }
 
     fn touched_pair_closure(&self, touched: &HashSet<PoolId>) -> Vec<(PoolId, PoolId)> {
@@ -2559,8 +2770,15 @@ mod block_final_tests {
         DecodedLog {address:[address;20],topics:vec![topic].into(),data,block:100,log_index:index,tx_index:0,
             removed:false,tx_hash:[1;32],recv_ns:Some(1000+index),recv_wall:Some(100.0)}
     }
+    fn sync_wide(address: u8, index: u64, reserve0: u128, reserve1: u128) -> DecodedLog {
+        let topic: [u8;32] = hex::decode("1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1").unwrap().try_into().unwrap();
+        let mut data=vec![0;64]; data[16..32].copy_from_slice(&reserve0.to_be_bytes()); data[48..64].copy_from_slice(&reserve1.to_be_bytes());
+        DecodedLog {address:[address;20],topics:vec![topic].into(),data,block:100,log_index:index,tx_index:0,
+            removed:false,tx_hash:[1;32],recv_ns:Some(1000+index),recv_wall:Some(100.0)}
+    }
     fn batch(logs: Vec<DecodedLog>) -> crate::block_batch::VerifiedBlockBatch {
-        let mut b=BlockBatchBuffer::new(100,[9;32],1,"fixture-filter".into(),10,10000);
+        let block = logs.first().map(|l| l.block).unwrap_or(100);
+        let mut b=BlockBatchBuffer::new(block,[9;32],1,"fixture-filter".into(),10,10000);
         for log in logs { b.push(BufferedLog{log,block_hash:[9;32],epoch:1,applied_jobs:vec![]}).unwrap(); }
         b.seal_offline(OfflineCorpusSeal{epoch:1,input_fingerprint:"synthetic-test-subset".into(),completed_ns:2000,completed_wall:101.0}).unwrap()
     }
@@ -2648,6 +2866,47 @@ mod block_final_tests {
         let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
         assert!(p.evaluate_verified_batch(batch(vec![])).unwrap().signals.is_empty());
         p.live_mode=true;
-        assert_eq!(p.evaluate_verified_batch(batch(vec![])).err(),Some("live block-final adapter not implemented"));
+        assert_eq!(p.evaluate_verified_batch(batch(vec![])).err(),Some("live block-final adapter not enabled"));
+    }
+
+    #[test]
+    fn block_final_future_window_pin_fails_closed_for_touched_pair() {
+        let cfg=Config::default();
+        let raw: serde_json::Value=serde_json::from_str(include_str!("../tests/fixtures/test_watchlist.json")).unwrap();
+        let wl=RuntimeWatchlist::from_exported(serde_json::from_value(raw).unwrap()).unwrap();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),Some(3000.0));
+        p.enable_block_final_runtime(100);
+        let v3=PoolId::Address([0xbb;20]);
+        let win=crate::window::LocalTickWindow { initialized:true, pinned_block:Some(101), tick:Some(0), ..Default::default() };
+        p.lss.windows.insert(pid_key(&v3),LocalWindow::new(win));
+        let e=p.evaluate_verified_batch(batch(vec![sync(0xaa,1,2000),sync(0xbb,2,1000)])).err().unwrap();
+        assert!(e.contains("future") || e.contains("coverage is invalid"), "unexpected rejection: {e}");
+    }
+
+    #[test]
+    fn block_final_runtime_v2_positive_fixture_reaches_existing_candidate_path() {
+        let mut cfg=Config::default(); cfg.min_pool_usd_volume=0.0; cfg.min_net_profit_usd=0.0;
+        cfg.min_effective_excess_bps=0.0; cfg.eth_price_usd=Some(3000.0);
+        let mut raw: serde_json::Value=serde_json::from_str(include_str!("../tests/fixtures/test_watchlist.json")).unwrap();
+        let weth=format_address(&WETH_ADDRESS);
+        raw["pools"]["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]["token0"]=weth.clone().into();
+        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["token0"]=weth.into();
+        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["is_v3"]=false.into();
+        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["venue"]="uniswap_v2".into();
+        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["fee_bps"]=30.0.into();
+        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["fee"]=3000.into();
+        let factory: [u8;20] = hex::decode("c802a440559cee8a66e2023403d34be9084a720e").unwrap().try_into().unwrap();
+        raw["pools"]["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]["factory"]="0xc802a440559cee8a66e2023403d34be9084a720e".into();
+        raw["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["factory"]="0xc802a440559cee8a66e2023403d34be9084a720e".into();
+        raw["pair_index"][0]["pair"][0]=format_address(&WETH_ADDRESS).into();
+        let wl=RuntimeWatchlist::from_exported(serde_json::from_value(raw).unwrap()).unwrap();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),Some(3000.0));
+        p.v2_fee_table.factories.insert(factory, rh_core::V2FeeTableEntry{fee_numerator:9970,fee_denominator:10000,source:"test verified fixture".into(),verified:true});
+        p.enable_block_final_runtime(99);
+        let result=p.evaluate_verified_batch(batch(vec![sync_wide(0xaa,1,100_000_000_000_000_000_000,200_000_000_000_000_000_000_000),sync_wide(0xbb,2,100_000_000_000_000_000_000,100_000_000_000_000_000_000_000)])).unwrap();
+        assert_eq!(result.evaluated_pairs.len(),1);
+        assert!(result.candidate_count>0,"fixture must reach the existing eligible candidate path; traces={:?}",result.pair_traces);
+        assert!(result.pair_traces.iter().any(|t| t.outcome==PairEvaluationOutcome::Candidate));
+        assert!(!result.pair_traces[0].final_state_fingerprint.is_empty());
     }
 }

@@ -28,6 +28,7 @@ pub struct CanonicalLogsSeal {
     pub canonical_hash_after: [u8; 32],
     pub filter_fingerprint: String,
     pub response_complete: bool,
+    pub started_ns: u64,
     pub completed_ns: u64,
     pub completed_wall: f64,
 }
@@ -75,6 +76,7 @@ pub struct VerifiedBlockBatch {
     scope: CompletionScope,
     completed_ns: u64,
     completed_wall: f64,
+    verification_started_ns: u64,
 }
 
 impl VerifiedBlockBatch {
@@ -85,6 +87,7 @@ impl VerifiedBlockBatch {
     pub fn scope(&self) -> &CompletionScope { &self.scope }
     pub fn completed_ns(&self) -> u64 { self.completed_ns }
     pub fn completed_wall(&self) -> f64 { self.completed_wall }
+    pub fn verification_started_ns(&self) -> u64 { self.verification_started_ns }
 }
 
 pub struct BlockBatchBuffer {
@@ -144,10 +147,10 @@ impl BlockBatchBuffer {
         if !self.sealed && now_ns >= self.deadline_ns { return self.fail(BatchError::Timeout); }
         Ok(())
     }
-    fn finish(&mut self, logs: Vec<BufferedLog>, scope: CompletionScope, ns: u64, wall: f64) -> Result<VerifiedBlockBatch, BatchError> {
+    fn finish(&mut self, logs: Vec<BufferedLog>, scope: CompletionScope, started_ns: u64, ns: u64, wall: f64) -> Result<VerifiedBlockBatch, BatchError> {
         if self.invalid.is_some() { return Err(BatchError::Invalidated); }
         if self.sealed { return Err(BatchError::AlreadySealed); }
-        if ns == 0 || !wall.is_finite() || wall <= 0.0 || ns >= self.deadline_ns { return self.fail(BatchError::InvalidClock); }
+        if started_ns == 0 || started_ns > ns || !wall.is_finite() || wall <= 0.0 || ns >= self.deadline_ns { return self.fail(BatchError::InvalidClock); }
         let mut previous: Option<&BufferedLog> = None;
         for entry in &logs {
             if let Err(e) = self.check_log(entry) { return self.fail(e); }
@@ -163,13 +166,13 @@ impl BlockBatchBuffer {
             previous = Some(entry);
         }
         self.sealed = true;
-        Ok(VerifiedBlockBatch { epoch: self.epoch, block: self.block, block_hash: self.hash, logs, scope, completed_ns: ns, completed_wall: wall })
+        Ok(VerifiedBlockBatch { epoch: self.epoch, block: self.block, block_hash: self.hash, logs, scope, completed_ns: ns, completed_wall: wall, verification_started_ns: started_ns })
     }
     pub fn seal_offline(&mut self, proof: OfflineCorpusSeal) -> Result<VerifiedBlockBatch, BatchError> {
         if proof.epoch != self.epoch { return self.fail(BatchError::WrongEpoch); }
         if proof.input_fingerprint.is_empty() { return self.fail(BatchError::MissingFingerprint); }
         let logs = self.observed.values().cloned().collect();
-        self.finish(logs, CompletionScope::OfflineCorpusSubset { input_fingerprint: proof.input_fingerprint }, proof.completed_ns, proof.completed_wall)
+        self.finish(logs, CompletionScope::OfflineCorpusSubset { input_fingerprint: proof.input_fingerprint }, proof.completed_ns, proof.completed_ns, proof.completed_wall)
     }
     /// The authoritative complete response may contain logs missing from the WS observer. Every
     /// observed chain payload must occur unchanged in it; observed clocks/jobs are retained.
@@ -191,7 +194,7 @@ impl BlockBatchBuffer {
             if !r.applied_jobs.is_empty() && r.applied_jobs != old.applied_jobs { return self.fail(BatchError::ConflictingDuplicate); }
             *r = old.clone();
         }
-        self.finish(response, CompletionScope::CanonicalFilteredLogs { filter_fingerprint: proof.filter_fingerprint }, proof.completed_ns, proof.completed_wall)
+        self.finish(response, CompletionScope::CanonicalFilteredLogs { filter_fingerprint: proof.filter_fingerprint }, proof.started_ns, proof.completed_ns, proof.completed_wall)
     }
 }
 
@@ -205,7 +208,7 @@ mod tests {
     }
     fn buffer() -> BlockBatchBuffer { BlockBatchBuffer::new(10,[9;32],1,"filter".into(),8,1000) }
     fn offline() -> OfflineCorpusSeal { OfflineCorpusSeal { epoch: 1,input_fingerprint:"corpus-sha".into(),completed_ns:100,completed_wall:101.0 } }
-    fn canonical() -> CanonicalLogsSeal { CanonicalLogsSeal { epoch:1,block:10,canonical_hash_before:[9;32],canonical_hash_after:[9;32],filter_fingerprint:"filter".into(),response_complete:true,completed_ns:100,completed_wall:101.0 } }
+    fn canonical() -> CanonicalLogsSeal { CanonicalLogsSeal { epoch:1,block:10,canonical_hash_before:[9;32],canonical_hash_after:[9;32],filter_fingerprint:"filter".into(),response_complete:true,started_ns:50,completed_ns:100,completed_wall:101.0 } }
     #[test] fn block_batch_heads_and_quiet_do_not_seal() {
         let mut b=buffer();b.push(log(1)).unwrap();b.note_head(100);b.check_timeout(999).unwrap();assert!(!b.is_sealed());
         assert_eq!(b.check_timeout(1000),Err(BatchError::Timeout));assert!(b.seal_offline(offline()).is_err());
