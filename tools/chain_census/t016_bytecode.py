@@ -3,6 +3,7 @@
 本模块针对离线捕获的 EVM 字节码执行无网络静态反汇编与操作码统计，
 区分 PUSH 立即数与真实可执行指令（JUMPI/REVERT），识别编译器 CBOR 元数据尾部，
 提取 PUSH4 选择器常数与可打印 revert 诊断字符串，
+精确核算执行域与剥离元数据域的字节守恒关系，
 并依据第一性原理组装无硬编码结论的运行时证据裁决。
 """
 
@@ -42,10 +43,95 @@ def clean_hex_string(hex_str: str) -> bytes:
     return bytes.fromhex(s)
 
 
+def parse_cbor_item(data: bytes, offset: int = 0) -> Tuple[Any, int]:
+    """严格递归解析单个确定长度有界 CBOR 数据项，不支持不定长度。"""
+    if offset >= len(data):
+        raise ValueError(f"数据在偏移量 {offset} 处过早耗尽")
+
+    first = data[offset]
+    major = first >> 5
+    info = first & 0x1F
+    offset += 1
+
+    if info < 24:
+        val = info
+    elif info == 24:
+        if offset + 1 > len(data):
+            raise ValueError("截断的 1 字节整数")
+        val = data[offset]
+        offset += 1
+    elif info == 25:
+        if offset + 2 > len(data):
+            raise ValueError("截断的 2 字节整数")
+        val = int.from_bytes(data[offset : offset + 2], "big")
+        offset += 2
+    elif info == 26:
+        if offset + 4 > len(data):
+            raise ValueError("截断的 4 字节整数")
+        val = int.from_bytes(data[offset : offset + 4], "big")
+        offset += 4
+    elif info == 27:
+        if offset + 8 > len(data):
+            raise ValueError("截断的 8 字节整数")
+        val = int.from_bytes(data[offset : offset + 8], "big")
+        offset += 8
+    elif info == 31:
+        raise ValueError("不支持不定长度编码 (indefinite unsupported)")
+    else:
+        raise ValueError(f"保留或非法的 CBOR 附加信息值: {info}")
+
+    if major in (0, 1):
+        return val, offset
+    elif major in (2, 3):
+        if offset + val > len(data):
+            raise ValueError(f"截断的字符串/字节串 (预期长度 {val})")
+        content = data[offset : offset + val]
+        offset += val
+        return content, offset
+    elif major == 4:
+        items = []
+        for _ in range(val):
+            item, offset = parse_cbor_item(data, offset)
+            items.append(item)
+        return items, offset
+    elif major == 5:
+        map_dict = {}
+        for _ in range(val):
+            k, offset = parse_cbor_item(data, offset)
+            v, offset = parse_cbor_item(data, offset)
+            map_dict[k] = v
+        return map_dict, offset
+    elif major == 6:
+        item, offset = parse_cbor_item(data, offset)
+        return (val, item), offset
+    elif major == 7:
+        return val, offset
+    else:
+        raise ValueError(f"未知的主类型: {major}")
+
+
+def parse_strict_bounded_cbor_map(data: bytes) -> Dict[Any, Any]:
+    """严格解析确定长度有界的根 CBOR map，所有字节必须完全消耗无剩余。"""
+    if not data:
+        raise ValueError("CBOR 数据为空")
+    if (data[0] >> 5) != 5:
+        raise ValueError(f"根 CBOR 项不是 map (主类型 {(data[0] >> 5)})")
+    if (data[0] & 0x1F) == 31:
+        raise ValueError("不支持不定长 map 编码")
+
+    parsed, end_offset = parse_cbor_item(data, 0)
+    if end_offset != len(data):
+        raise ValueError(
+            f"CBOR map 解析后存在未消耗剩余字节: 剩余 {len(data) - end_offset} 字节"
+        )
+    return parsed
+
+
 def detect_cbor_trailer(bytecode: bytes) -> Tuple[bool, int, Optional[bytes], str]:
-    """检测编译器 CBOR 元数据尾部并做严格长度验证（不做未经证实的元数据内容验证）。
+    """严格检测编译器 CBOR 元数据候选尾部并进行确定长度有界解析验证。
 
     返回: (is_valid, trailer_length, trailer_bytes, diagnostic_detail)
+    注意：通过 CBOR 语法校验仅证明其为格式合规的元数据候选，不代表元数据事实认证（attestation）。
     """
     total_len = len(bytecode)
     if total_len < 2:
@@ -60,7 +146,6 @@ def detect_cbor_trailer(bytecode: bytes) -> Tuple[bool, int, Optional[bytes], st
     cbor_len = int.from_bytes(bytecode[-2:], "big")
     expected_trailer_slice_len = cbor_len + 2
 
-    # 严格长度校验
     if expected_trailer_slice_len > total_len:
         return (
             False,
@@ -82,46 +167,61 @@ def detect_cbor_trailer(bytecode: bytes) -> Tuple[bool, int, Optional[bytes], st
             False,
             0,
             None,
-            f"尾部声明元数据长度为 0，差值 0 字节，判定为无有效元数据尾部",
+            "尾部声明元数据长度为 0，差值 0 字节，判定为无有效元数据尾部",
         )
 
-    trailer_slice = bytecode[-expected_trailer_slice_len:]
-    header_byte = trailer_slice[0]
+    metadata_body = bytecode[-expected_trailer_slice_len:-2]
 
-    # 标准 CBOR map 头字节通常在 0xa0 ~ 0xbf 范围
-    if not (0xA0 <= header_byte <= 0xBF):
+    # 严格 CBOR 确定长度解析校验
+    try:
+        parsed_map = parse_strict_bounded_cbor_map(metadata_body)
+    except Exception as e:
         return (
             False,
             0,
             None,
-            f"尾部首字节 (0x{header_byte:02x}) 不在标准 CBOR map 编码范围 [0xa0, 0xbf]，判定为无效 CBOR 尾部",
+            f"CBOR 严格语法解析失败 ({e})，非严格规范元数据，禁止自动剥离",
         )
 
+    trailer_slice = bytecode[-expected_trailer_slice_len:]
     return (
         True,
         expected_trailer_slice_len,
         trailer_slice,
-        f"检测到有效 CBOR 元数据尾部：总长 {expected_trailer_slice_len} 字节 (元数据 {cbor_len} 字节 + 长度标头 2 字节)，首字节 0x{header_byte:02x}",
+        f"检测到严格有效的确定长度 CBOR 候选尾部：总长 {expected_trailer_slice_len} 字节 "
+        f"(元数据主体 {cbor_len} 字节，包含 {len(parsed_map)} 个键值对；长度标头 2 字节；"
+        f"注：此项仅证明语法合规的候选元数据，不构成编译器开源一致性认证)",
     )
 
 
 def disassemble_bytecode(
     bytecode: bytes, separate_cbor: bool = True
 ) -> Dict[str, Any]:
-    """反汇编 EVM 字节码，精确统计可执行指令与 PUSH 立即数中的伪操作码。"""
+    """反汇编 EVM 字节码，精确统计可执行指令、PUSH 立即数伪操作码，并核算守恒关系。"""
     cbor_valid, cbor_len, cbor_bytes, cbor_detail = detect_cbor_trailer(bytecode)
 
     if separate_cbor and cbor_valid:
         exec_bytes = bytecode[:-cbor_len]
+        metadata_bytes = bytecode[-cbor_len:]
     else:
         exec_bytes = bytecode
+        metadata_bytes = b""
 
     raw_len = len(bytecode)
     exec_len = len(exec_bytes)
+    meta_len = len(metadata_bytes)
 
-    # 统计原始二进制字节中的出现频次
-    raw_0x57_count = bytecode.count(bytes([OP_JUMPI]))
-    raw_0xfd_count = bytecode.count(bytes([OP_REVERT]))
+    # 1. 全字节码范围 (whole bytecode scope) 统计
+    raw_whole_0x57_count = bytecode.count(bytes([OP_JUMPI]))
+    raw_whole_0xfd_count = bytecode.count(bytes([OP_REVERT]))
+
+    # 2. 剥离元数据范围 (stripped metadata scope) 统计
+    metadata_0x57_count = metadata_bytes.count(bytes([OP_JUMPI]))
+    metadata_0xfd_count = metadata_bytes.count(bytes([OP_REVERT]))
+
+    # 3. 执行域范围 (raw exec scope) 统计
+    raw_exec_0x57_count = exec_bytes.count(bytes([OP_JUMPI]))
+    raw_exec_0xfd_count = exec_bytes.count(bytes([OP_REVERT]))
 
     pc = 0
     total_exec_instructions = 0
@@ -129,12 +229,13 @@ def disassemble_bytecode(
     exec_revert_count = 0
     push0_count = 0
     push_counts = {f"PUSH{i}": 0 for i in range(1, 33)}
+    push_payload_0x57_count = 0
+    push_payload_0xfd_count = 0
+    total_push_payload_bytes = 0
     truncated_pushes: List[Dict[str, Any]] = []
 
     push4_selectors: List[Dict[str, Any]] = []
     printable_strings: List[Dict[str, Any]] = []
-
-    instructions_trace: List[Dict[str, Any]] = []
 
     while pc < exec_len:
         op = exec_bytes[pc]
@@ -151,6 +252,11 @@ def disassemble_bytecode(
             if pc + 1 + n > exec_len:
                 # 截断的 PUSH
                 actual_imm_len = exec_len - (pc + 1)
+                imm = exec_bytes[pc + 1 : exec_len]
+                push_payload_0x57_count += imm.count(bytes([OP_JUMPI]))
+                push_payload_0xfd_count += imm.count(bytes([OP_REVERT]))
+                total_push_payload_bytes += actual_imm_len
+
                 truncated_pushes.append(
                     {
                         "pc": op_pc,
@@ -163,6 +269,9 @@ def disassemble_bytecode(
                 pc = exec_len
             else:
                 imm = exec_bytes[pc + 1 : pc + 1 + n]
+                push_payload_0x57_count += imm.count(bytes([OP_JUMPI]))
+                push_payload_0xfd_count += imm.count(bytes([OP_REVERT]))
+                total_push_payload_bytes += n
 
                 # 提取 PUSH4 候选选择器
                 if op == OP_PUSH4:
@@ -174,7 +283,6 @@ def disassemble_bytecode(
                     )
 
                 # 诊断提取 PUSH 立即数中的可打印字符串
-                # 过滤掉末尾 \x00
                 stripped_imm = imm.rstrip(b"\x00")
                 if len(stripped_imm) >= 3 and all(
                     32 <= b <= 126 for b in stripped_imm
@@ -201,34 +309,79 @@ def disassemble_bytecode(
                 exec_revert_count += 1
             pc += 1
 
-    # 计算伪指令差值
-    delta_jumpi = raw_0x57_count - exec_jumpi_count
-    delta_revert = raw_0xfd_count - exec_revert_count
+    # 守恒律验证
+    # 字节总长度守恒: raw_len == exec_len + meta_len
+    len_conservation = (raw_len == exec_len + meta_len)
+    # 执行域字节守恒: exec_len == 指令操作码字节数 (每个指令 1 字节) + PUSH 立即数总字节数
+    exec_bytes_conservation = (exec_len == total_exec_instructions + total_push_payload_bytes)
+    # 0x57 守恒:
+    # 1. 执行域守恒: raw_exec_0x57 == exec_jumpi + push_payload_0x57
+    jumpi_exec_conservation = (raw_exec_0x57_count == exec_jumpi_count + push_payload_0x57_count)
+    # 2. 全局守恒: raw_whole_0x57 == exec_jumpi + push_payload_0x57 + metadata_0x57
+    jumpi_whole_conservation = (
+        raw_whole_0x57_count
+        == exec_jumpi_count + push_payload_0x57_count + metadata_0x57_count
+    )
+    # 0xfd 守恒:
+    revert_exec_conservation = (raw_exec_0xfd_count == exec_revert_count + push_payload_0xfd_count)
+    revert_whole_conservation = (
+        raw_whole_0xfd_count
+        == exec_revert_count + push_payload_0xfd_count + metadata_0xfd_count
+    )
+
+    delta_whole_jumpi = raw_whole_0x57_count - exec_jumpi_count
+    delta_whole_revert = raw_whole_0xfd_count - exec_revert_count
 
     unique_selectors = sorted(list({s["selector_hex"] for s in push4_selectors}))
 
     return {
         "raw_bytes_len": raw_len,
         "exec_bytes_len": exec_len,
+        "metadata_bytes_len": meta_len,
         "sha256": hashlib.sha256(bytecode).hexdigest(),
         "cbor_trailer": {
             "detected": cbor_valid,
             "trailer_length": cbor_len,
             "trailer_hex": cbor_bytes.hex() if cbor_bytes else None,
             "detail": cbor_detail,
+            "is_candidate_metadata_only": True,
+            "attestation": "UNKNOWN_METADATA_CANDIDATE_NOT_VERIFIED",
+        },
+        "scopes": {
+            "raw_exec_bytes_scope": exec_len,
+            "metadata_bytes_scope": meta_len,
+            "total_push_payload_bytes": total_push_payload_bytes,
+            "total_instruction_opcode_bytes": total_exec_instructions,
         },
         "instruction_metrics": {
             "total_executable_instructions": total_exec_instructions,
             "push0_count": push0_count,
             "push_counts": push_counts,
-            "raw_0x57_byte_count": raw_0x57_count,
+            # JUMPI 详细分域
+            "raw_whole_0x57_count": raw_whole_0x57_count,
+            "raw_exec_0x57_count": raw_exec_0x57_count,
+            "metadata_0x57_count": metadata_0x57_count,
             "executable_jumpi_count": exec_jumpi_count,
-            "delta_jumpi_inside_push": delta_jumpi,
-            "raw_0xfd_byte_count": raw_0xfd_count,
+            "push_payload_0x57_count": push_payload_0x57_count,
+            "delta_whole_minus_executable_jumpi": delta_whole_jumpi,
+            # REVERT 详细分域
+            "raw_whole_0xfd_count": raw_whole_0xfd_count,
+            "raw_exec_0xfd_count": raw_exec_0xfd_count,
+            "metadata_0xfd_count": metadata_0xfd_count,
             "executable_revert_count": exec_revert_count,
-            "delta_revert_inside_push": delta_revert,
+            "push_payload_0xfd_count": push_payload_0xfd_count,
+            "delta_whole_minus_executable_revert": delta_whole_revert,
+            # 截断检测
             "truncated_push_count": len(truncated_pushes),
             "truncated_pushes": truncated_pushes,
+        },
+        "conservation_audit": {
+            "len_conservation": len_conservation,
+            "exec_bytes_conservation": exec_bytes_conservation,
+            "jumpi_exec_conservation": jumpi_exec_conservation,
+            "jumpi_whole_conservation": jumpi_whole_conservation,
+            "revert_exec_conservation": revert_exec_conservation,
+            "revert_whole_conservation": revert_whole_conservation,
         },
         "selectors": {
             "total_push4_count": len(push4_selectors),
@@ -247,43 +400,38 @@ def evaluate_runtime_evidence(
     address: str,
     disasm_res: Dict[str, Any],
     sourcify_record: Optional[Dict[str, Any]],
-    pinned_block: int,
+    pinned_block: Any,
     total_n: int,
 ) -> Dict[str, Any]:
-    """依据数值与严谨逻辑动态拼装证据结论，不预写任何死句子。"""
-    # 判据退化检测
+    """依据第一性原理拼装证据结论，不预写任何死句子，所有结论随数据翻转。"""
     is_degenerate = False
     degenerate_reasons = []
 
     exec_inst_count = disasm_res["instruction_metrics"][
         "total_executable_instructions"
     ]
+    code_bytes_len = disasm_res["raw_bytes_len"]
+
+    # 分母接近 0 或空字节码退化
     if exec_inst_count == 0:
         is_degenerate = True
         degenerate_reasons.append("可执行指令总数为 0，分母退化")
-
-    if total_n < 5:
+    if code_bytes_len == 0:
         is_degenerate = True
-        degenerate_reasons.append(
-            f"样本量 n={total_n} 属于极小样本档位 (n < 5)，标记为 DEGENERATE，排除出总裁决"
-        )
+        degenerate_reasons.append("字节码长度为 0，分母退化")
 
-    # 1. 源码与控制流/数据流判定
+    # 1. 源码与控制流/数据流判定 (No source/CFG/flow => UNKNOWN)
     sourcify_error = (
         sourcify_record.get("error") if sourcify_record else "No record"
     )
     is_sourcify_404 = (
         "404" in str(sourcify_error) if sourcify_record else False
     )
-    has_verified_source = (
-        False if is_sourcify_404 else (sourcify_record is not None and not sourcify_error)
-    )
 
-    # 静态操作码分析无法提供控制流与符号数据流
+    has_verified_source = False if is_sourcify_404 else (sourcify_record is not None and not sourcify_error)
     has_cfg = False
     has_dataflow = False
 
-    # 动态组装 profit_check 结论
     if not has_verified_source and not (has_cfg and has_dataflow):
         profit_check_verdict = "UNKNOWN"
         profit_check_reason = (
@@ -294,61 +442,60 @@ def evaluate_runtime_evidence(
         profit_check_verdict = "PROVEN" if (has_cfg and has_dataflow) else "PARTIAL"
         profit_check_reason = f"具备控制流与数据流证明，判定为 {profit_check_verdict}"
 
-    # 2. REVERT 操作码与盲喷判定
+    # 2. REVERT 操作码与机理推断 (Linear opcode positions do NOT prove executed/reachable conditions)
     revert_count = disasm_res["instruction_metrics"]["executable_revert_count"]
-    has_revert = revert_count > 0
-    if has_revert:
-        blind_spray_verdict = "CANNOT_PROVE_BLIND_SPRAY"
-        blind_spray_reason = (
-            f"合约包含可执行 REVERT 操作码共 {revert_count} 次，证明存在条件回滚分支；"
-            f"任何包含 REVERT 的合约均无法被证明为盲喷，但操作码存在本身亦不能证明具体触发意图，故判定为 {blind_spray_verdict}"
-        )
-    else:
-        blind_spray_verdict = "POTENTIAL_UNCONDITIONAL_EXECUTION"
-        blind_spray_reason = (
-            f"合约未检测到可执行 REVERT 操作码 (revert_count=0)，执行无显式 revert 回滚，判定为 {blind_spray_verdict}"
-        )
+    blind_spray_verdict = "UNKNOWN"
+    blind_spray_reason = (
+        f"线性操作码反汇编测得可执行 REVERT 操作码共 {revert_count} 次，可执行 JUMPI 共 "
+        f"{disasm_res['instruction_metrics']['executable_jumpi_count']} 次；"
+        f"线性操作码位置无法证明实际执行条件或可达性 (REVERT 出现甚至为 0 均无法证明条件回滚、"
+        f"无条件执行、私有交易或盲喷行为)；在缺少动态执行追踪与控制流可达性分析时，机理推断统一判定为 {blind_spray_verdict}"
+    )
 
-    # 3. 历史连续性判定
+    # 3. 历史连续性判定 (Current code != historical continuity proof)
     historical_continuity_verdict = "UNKNOWN"
     historical_continuity_reason = (
         f"当前静态字节码提取自固定块高度 {pinned_block} (样本 N={total_n})；"
         f"单点块高度代码切片与历史全量区块时间跨度的代码一致性无法折算，原因是 缺少历史分叉块状态的逐块字节码比对数据，判定为 {historical_continuity_verdict}"
     )
 
-    # 4. 实体与路由聚合判定
-    router_grouping_entity_verdict = "NOT_AN_ENTITY"
+    # 4. 路由分组与实体判定 (Router grouping common entity UNKNOWN not NOT_AN_ENTITY)
+    router_grouping_entity_verdict = "UNKNOWN"
     router_grouping_reason = (
         f"路由合约或目标地址聚合包含操作码共 {exec_inst_count} 条，仅代表代码部署实例；"
-        f"将多笔交易按 Router 归类无法折算为单一操作主体实体，原因是 缺少链下发起者凭据与签名密钥对归属证据，判定为 {router_grouping_entity_verdict}"
+        f"将多笔交易按 Router 归类为单一操作主体实体判定为 {router_grouping_entity_verdict}，"
+        f"原因是 原假设既无法证实亦无法证伪，缺少链下发起者凭据与签名密钥对归属证据"
     )
 
-    # 5. Sourcify 404 与全局开源判定
+    # 5. Sourcify 404 与全局开源判定 (404 ≠ no open source globally)
+    sourcify_open_source_verdict = "UNKNOWN"
     if is_sourcify_404:
         sourcify_interpretation = (
             f"Sourcify 返回 404 Not Found 仅代表 Sourcify 节点指定链路 (chainId 4663) 未收录匹配元数据；"
-            f"无法折算为全网闭源，原因是 404 ≠ 全网无开源代码，存在未在 Sourcify 归档但已在 BscScan 等浏览器验证或第三方公开的可能"
+            f"无法折算为全网闭源，原因是 404 ≠ 全网无开源代码，存在未在 Sourcify 归档但已在 BscScan 等浏览器验证或第三方公开的可能，判定为 {sourcify_open_source_verdict}"
         )
     else:
         sourcify_interpretation = (
-            f"Sourcify 返回状态为 {sourcify_error}，需进一步独立核查"
+            f"Sourcify 返回状态为 {sourcify_error}，判定为 {sourcify_open_source_verdict}"
         )
 
-    # 6. 伪操作码数值与差值计算
-    delta_j = disasm_res["instruction_metrics"]["delta_jumpi_inside_push"]
-    delta_r = disasm_res["instruction_metrics"]["delta_revert_inside_push"]
-    pseudocode_report = (
-        f"JUMPI: 原始字节 0x57 出现 {disasm_res['instruction_metrics']['raw_0x57_byte_count']} 次，"
-        f"真实可执行指令 {disasm_res['instruction_metrics']['executable_jumpi_count']} 次，"
-        f"PUSH 立即数内伪指令差值 {delta_j} 次；"
-        f"REVERT: 原始字节 0xfd 出现 {disasm_res['instruction_metrics']['raw_0xfd_byte_count']} 次，"
-        f"真实可执行指令 {disasm_res['instruction_metrics']['executable_revert_count']} 次，"
-        f"PUSH 立即数内伪指令差值 {delta_r} 次。"
+    # 6. 精确守恒报告
+    audit = disasm_res["conservation_audit"]
+    m = disasm_res["instruction_metrics"]
+    conservation_report = (
+        f"JUMPI 守恒: 全局 {m['raw_whole_0x57_count']} = 执行指令 {m['executable_jumpi_count']} + "
+        f"PUSH负荷 {m['push_payload_0x57_count']} + 剥离元数据 {m['metadata_0x57_count']} "
+        f"(全守恒={audit['jumpi_whole_conservation']})；"
+        f"REVERT 守恒: 全局 {m['raw_whole_0xfd_count']} = 执行指令 {m['executable_revert_count']} + "
+        f"PUSH负荷 {m['push_payload_0xfd_count']} + 剥离元数据 {m['metadata_0xfd_count']} "
+        f"(全守恒={audit['revert_whole_conservation']})；"
+        f"字节长度守恒: 原始 {disasm_res['raw_bytes_len']} = 执行域 {disasm_res['exec_bytes_len']} + "
+        f"元数据域 {disasm_res['metadata_bytes_len']} (守恒={audit['len_conservation']})。"
     )
 
     return {
         "address": address,
-        "code_bytes_len": disasm_res["raw_bytes_len"],
+        "code_bytes_len": code_bytes_len,
         "sha256": disasm_res["sha256"],
         "degradation": {
             "is_degenerate": is_degenerate,
@@ -372,13 +519,13 @@ def evaluate_runtime_evidence(
                 "reason": router_grouping_reason,
             },
             "sourcify_open_source_scope": {
+                "verdict": sourcify_open_source_verdict,
                 "sourcify_404": is_sourcify_404,
                 "reason": sourcify_interpretation,
             },
-            "pseudocode_separation": {
-                "delta_jumpi": delta_j,
-                "delta_revert": delta_r,
-                "report": pseudocode_report,
+            "exact_conservation_report": {
+                "audit": audit,
+                "report": conservation_report,
             },
         },
     }
@@ -403,12 +550,17 @@ def run_pipeline(
 
     sourcify_map = {item["address"].lower(): item for item in sourcify_list}
 
-    pinned_block = meta_data.get("block", 82783870)
+    # 移除编造的默认值，若缺失则显式标记为 UNKNOWN
+    pinned_block = meta_data.get("block")
+    if pinned_block is None:
+        pinned_block = "UNKNOWN"
+
     contracts = meta_data.get("contracts", {})
     total_n = len(contracts)
 
     analyzed_contracts = {}
     evaluation_contracts = {}
+    has_any_degenerate = False
 
     for addr_raw, c_info in contracts.items():
         addr = addr_raw.lower()
@@ -427,22 +579,29 @@ def run_pipeline(
             total_n=total_n,
         )
         evaluation_contracts[addr] = eval_res
+        if eval_res["degradation"]["is_degenerate"]:
+            has_any_degenerate = True
 
-    overall_degenerate = total_n < 5
+    # 确定性 2 runtime disassembly 无统计 n<5 退化要求
+    if total_n == 0:
+        overall_status = "DEGENERATE"
+        overall_reason = "合约输入列表为空 (n=0)，分母退化"
+        is_overall_degenerate = True
+    elif has_any_degenerate:
+        overall_status = "DEGENERATE"
+        overall_reason = "存在指令数或字节码长度为 0 的退化合约"
+        is_overall_degenerate = True
+    else:
+        overall_status = "VALID"
+        overall_reason = f"确定性反汇编完成，共分析 {total_n} 个合约，无指令数退化；机理推断统一判定为 UNKNOWN"
+        is_overall_degenerate = False
+
     summary = {
         "pinned_block": pinned_block,
         "contracts_count_n": total_n,
-        "is_overall_degenerate": overall_degenerate,
-        "overall_status": (
-            "DEGENERATE"
-            if overall_degenerate
-            else "VALID"
-        ),
-        "overall_reason": (
-            f"总分析合约数 n={total_n} 小于独立统计最小样本档位阈值 5，标记为 DEGENERATE，排除出总裁决"
-            if overall_degenerate
-            else f"总分析合约数 n={total_n} 满足独立统计最小样本档位阈值"
-        ),
+        "is_overall_degenerate": is_overall_degenerate,
+        "overall_status": overall_status,
+        "overall_reason": overall_reason,
         "contracts": evaluation_contracts,
     }
 
@@ -482,7 +641,7 @@ def main():
     )
     parser.add_argument(
         "--out-dir",
-        default="../mev-bot-artifacts/ops/t2/census/T016_bytecode",
+        default="../mev-bot-artifacts/ops/t2/census/T016_bytecode_retry",
         help="产物输出目录",
     )
     args = parser.parse_args()
@@ -490,7 +649,7 @@ def main():
     res = run_pipeline(args.metadata, args.sourcify, args.out_dir)
     print(f"完成 T016 字节码分析，输出至 {args.out_dir}")
     print(f"分析合约数量: {res['summary']['contracts_count_n']}")
-    print(f"退化状态: {res['summary']['overall_status']}")
+    print(f"状态: {res['summary']['overall_status']}")
     for addr, ev in res["summary"]["contracts"].items():
         print(f"合约 {addr}:")
         print(f"  SHA256: {ev['sha256']}")
