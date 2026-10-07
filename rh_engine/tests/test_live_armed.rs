@@ -498,13 +498,13 @@ fn make_test_gate_and_submitter(dir: &Path) -> (Arc<Gate>, Submitter) {
         armed: true,
         cli_confirmed: true,
         max_quote_lag_blocks: 100,
-        max_head_age_ms: GateConfig::DEFAULT_MAX_HEAD_AGE_MS,
+        max_head_age_ms: 300,
         initial_nonce: 0,
         executor: EXECUTOR_ADDR.to_string(),
         require_nonce_snapshot: true,
-        nonce_ahead_grace_ns: GateConfig::DEFAULT_NONCE_AHEAD_GRACE_NS,
-        poller_stale_bound_ns: GateConfig::DEFAULT_POLLER_STALE_BOUND_NS,
-        poller_continuous_stale_halt_ns: GateConfig::DEFAULT_POLLER_CONTINUOUS_STALE_HALT_NS,
+        nonce_ahead_grace_ns: 500_000_000,
+        poller_stale_bound_ns: 2_000_000_000,
+        poller_continuous_stale_halt_ns: 10_000_000_000,
     };
     let lock_path = dir.join("test.lock");
     let flock = StateFlock::acquire(&lock_path);

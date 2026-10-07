@@ -501,7 +501,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     validate_max_head_age_ms(max_head_age_ms)?;
     #[cfg(feature = "live")]
     if mode == EngineMode::Live {
-        anyhow::ensure!(poller_stale_bound_ns <= GateConfig::DEFAULT_POLLER_STALE_BOUND_NS,
+        anyhow::ensure!(poller_stale_bound_ns <= 2_000_000_000,
             "live poller snapshot bound must be <= 2000000000 ns");
     }
 
@@ -790,7 +790,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         armed,
         cli_confirmed,
         max_quote_lag_blocks: args.max_quote_lag_blocks,
-        max_head_age_ms: Some(max_head_age_ms),
+        max_head_age_ms,
         initial_nonce,
         executor: EXECUTOR_ADDRESS.to_string(),
         require_nonce_snapshot: armed,
@@ -1846,7 +1846,7 @@ fn build_loopback_mock_tls_config() -> Result<Arc<rustls::ClientConfig>, anyhow:
 }
 
 #[derive(Default)]
-struct HeadOutageLatch {
+pub(super) struct HeadOutageLatch {
     stale_since_ms: Option<u64>,
     latched: bool,
 }
@@ -1884,7 +1884,7 @@ mod head_outage_latch_tests {
 
 impl HeadOutageLatch {
     /// Returns true only on the transition into the permanent halt state.
-    fn observe(
+    pub(super) fn observe(
         &mut self,
         status: HeadStatus,
         now_ms: u64,
@@ -1906,7 +1906,7 @@ impl HeadOutageLatch {
         false
     }
 
-    fn stale_duration_ms(&self, now_ms: u64) -> u64 {
+    pub(super) fn stale_duration_ms(&self, now_ms: u64) -> u64 {
         self.stale_since_ms
             .map(|start| now_ms.saturating_sub(start))
             .unwrap_or(0)
