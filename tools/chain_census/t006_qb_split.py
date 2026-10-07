@@ -18,6 +18,7 @@ import argparse
 import gzip
 import json
 import math
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,6 +27,33 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 MIN_STATISTICAL_SAMPLE_N = 10
 MIN_DENOMINATOR_EPSILON = 1e-9
+
+HASH_REGEX = re.compile(r"^0x[0-9a-fA-F]{64}$")
+ALLOWED_EVIDENCE_LEVELS = frozenset({"CAUSAL_VERIFIED", "PRECEDING_POOL_SWAP_ONLY"})
+
+
+def is_valid_0x64hex(val: Any) -> bool:
+    """严格校验是否为 66 字符长 (0x + 64 hex) 的十六进制字符串。"""
+    if not isinstance(val, str):
+        return False
+    return bool(HASH_REGEX.match(val.strip()))
+
+
+def normalize_0x64hex(val: Any) -> Optional[str]:
+    """若为合法 0x64hex 则返回小写规范化字符串，否则返回 None。"""
+    if not isinstance(val, str):
+        return None
+    cleaned = val.strip().lower()
+    if HASH_REGEX.match(cleaned):
+        return cleaned
+    return None
+
+
+def parse_strict_nonnegative_int(val: Any) -> Optional[int]:
+    """严格解析非负整数：必须是 int 类型，且不能是 bool (bool 为 int 子类)，且 >= 0。"""
+    if isinstance(val, int) and not isinstance(val, bool) and val >= 0:
+        return val
+    return None
 
 
 class TimingClass:
@@ -59,11 +87,39 @@ class TriggerEvidence:
     precursors: List[Dict[str, Any]] = field(default_factory=list)
 
 
-def parse_trigger_evidence_file(path: Optional[Path]) -> Dict[str, List[TriggerEvidence]]:
+@dataclass
+class EvidenceParseDiagnostics:
+    total_lines: int = 0
+    valid_count: int = 0
+    invalid_syntax_count: int = 0
+    invalid_reasons: Dict[str, int] = field(default_factory=lambda: defaultdict(int))
+
+    def record_invalid(self, reason: str) -> None:
+        self.invalid_syntax_count += 1
+        self.invalid_reasons[reason] += 1
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "total_lines": self.total_lines,
+            "valid_count": self.valid_count,
+            "invalid_syntax_count": self.invalid_syntax_count,
+            "invalid_reasons": dict(self.invalid_reasons),
+        }
+
+
+def parse_trigger_evidence_file(
+    path: Optional[Path],
+    diagnostics: Optional[EvidenceParseDiagnostics] = None,
+) -> Dict[str, List[TriggerEvidence]]:
     """解析可选的 --trigger-evidence JSONL 证据文件。
     
-    支持标准 flat 证据 schema 以及 precursors.jsonl 列表 schema。
-    返回以 tx_hash (小写) 为键的证据列表映射。
+    严格执行第一性原理输入安全校验：
+    1. tx_hash 与 trigger_tx_hash 必须为规范的 0x + 64 hex 小写字符；
+    2. 布尔字段严格 fail-closed：只有严格的 Python True 才是 True，严禁 bool("false") 或 1 冒充；
+    3. 块号与索引严格要求非负 int，拒绝 bool、负数或浮点数；
+    4. evidence_level 必须在白名单内 (CAUSAL_VERIFIED, PRECEDING_POOL_SWAP_ONLY)；
+    5. source 必须为非空有效字符串；
+    6. 显式记录并报告语法无效行数及原因，严禁静默放行。
     """
     evidence_map: Dict[str, List[TriggerEvidence]] = defaultdict(list)
     if not path or not path.exists():
@@ -75,65 +131,125 @@ def parse_trigger_evidence_file(path: Optional[Path]) -> Dict[str, List[TriggerE
             text = line.strip()
             if not text:
                 continue
+            if diagnostics is not None:
+                diagnostics.total_lines += 1
+
             try:
                 data = json.loads(text)
             except Exception:
+                if diagnostics is not None:
+                    diagnostics.record_invalid("JSON_PARSE_ERROR")
                 continue
 
-            tx_hash = str(data.get("tx_hash") or "").strip().lower()
+            if not isinstance(data, dict):
+                if diagnostics is not None:
+                    diagnostics.record_invalid("ROW_NOT_DICT")
+                continue
+
+            tx_hash = normalize_0x64hex(data.get("tx_hash"))
             if not tx_hash:
+                if diagnostics is not None:
+                    diagnostics.record_invalid("INVALID_OR_MISSING_TX_HASH")
                 continue
 
-            arb_blk = data.get("arbitrage_block")
-            arb_idx = data.get("arbitrage_tx_index")
-            dir_ver = bool(data.get("direction_verified", False))
-            pool_ver = bool(data.get("pool_match_verified", False))
-            ev_level = str(data.get("evidence_level") or "").strip()
-            source = str(data.get("source") or "").strip()
+            # 严格 fail-closed typed boolean
+            raw_dir = data.get("direction_verified")
+            raw_pool = data.get("pool_match_verified")
+            if raw_dir is not None and type(raw_dir) is not bool:
+                if diagnostics is not None:
+                    diagnostics.record_invalid("TYPED_BOOLEAN_REQUIRED_FOR_DIRECTION")
+            if raw_pool is not None and type(raw_pool) is not bool:
+                if diagnostics is not None:
+                    diagnostics.record_invalid("TYPED_BOOLEAN_REQUIRED_FOR_POOL")
+
+            dir_ver = (raw_dir is True)
+            pool_ver = (raw_pool is True)
+
+            # 严格 evidence_level 白名单校验
+            raw_ev_level = data.get("evidence_level")
+            ev_level = str(raw_ev_level or "").strip()
+            if ev_level not in ALLOWED_EVIDENCE_LEVELS:
+                if diagnostics is not None:
+                    diagnostics.record_invalid(f"DISALLOWED_EVIDENCE_LEVEL: {ev_level or 'EMPTY'}")
+                continue
+
+            # 严格 source 非空校验
+            raw_source = data.get("source")
+            if not isinstance(raw_source, str) or not raw_source.strip():
+                if diagnostics is not None:
+                    diagnostics.record_invalid("EMPTY_OR_NON_STRING_SOURCE")
+                continue
+            source = raw_source.strip()
 
             raw_precursors = data.get("precursors")
             if isinstance(raw_precursors, list):
                 # 嵌套 precursors 模式 (如 precursors.jsonl)
+                arb_blk = None
+                if "arbitrage_block" in data and data["arbitrage_block"] is not None:
+                    arb_blk = parse_strict_nonnegative_int(data["arbitrage_block"])
+                    if arb_blk is None:
+                        if diagnostics is not None:
+                            diagnostics.record_invalid("INVALID_ARBITRAGE_BLOCK_INT")
+                        continue
+
+                arb_idx = None
+                if "arbitrage_tx_index" in data and data["arbitrage_tx_index"] is not None:
+                    arb_idx = parse_strict_nonnegative_int(data["arbitrage_tx_index"])
+                    if arb_idx is None:
+                        if diagnostics is not None:
+                            diagnostics.record_invalid("INVALID_ARBITRAGE_TX_INDEX_INT")
+                        continue
+
                 valid_precs = [p for p in raw_precursors if isinstance(p, dict)]
                 ev = TriggerEvidence(
                     tx_hash=tx_hash,
                     trigger_tx_hash="",
                     trigger_block=None,
                     trigger_tx_index=None,
-                    arbitrage_block=int(arb_blk) if arb_blk is not None else None,
-                    arbitrage_tx_index=int(arb_idx) if arb_idx is not None else None,
+                    arbitrage_block=arb_blk,
+                    arbitrage_tx_index=arb_idx,
                     direction_verified=dir_ver,
                     pool_match_verified=pool_ver,
-                    evidence_level=ev_level or "PRECEDING_POOL_SWAP_ONLY",
+                    evidence_level=ev_level,
                     source=source,
                     precursors=valid_precs,
                 )
                 evidence_map[tx_hash].append(ev)
+                if diagnostics is not None:
+                    diagnostics.valid_count += 1
             else:
                 # 标准 flat 触发证据模式
-                trig_hash = str(data.get("trigger_tx_hash") or "").strip().lower()
-                trig_blk = data.get("trigger_block")
-                trig_idx = data.get("trigger_tx_index")
-                if trig_blk is None or trig_idx is None or arb_blk is None or arb_idx is None:
+                trig_hash = normalize_0x64hex(data.get("trigger_tx_hash"))
+                if not trig_hash:
+                    if diagnostics is not None:
+                        diagnostics.record_invalid("INVALID_OR_MISSING_TRIGGER_TX_HASH")
                     continue
 
-                try:
-                    ev = TriggerEvidence(
-                        tx_hash=tx_hash,
-                        trigger_tx_hash=trig_hash,
-                        trigger_block=int(trig_blk),
-                        trigger_tx_index=int(trig_idx),
-                        arbitrage_block=int(arb_blk),
-                        arbitrage_tx_index=int(arb_idx),
-                        direction_verified=dir_ver,
-                        pool_match_verified=pool_ver,
-                        evidence_level=ev_level,
-                        source=source,
-                        precursors=[],
-                    )
-                    evidence_map[tx_hash].append(ev)
-                except (ValueError, TypeError):
+                trig_blk = parse_strict_nonnegative_int(data.get("trigger_block"))
+                trig_idx = parse_strict_nonnegative_int(data.get("trigger_tx_index"))
+                arb_blk = parse_strict_nonnegative_int(data.get("arbitrage_block"))
+                arb_idx = parse_strict_nonnegative_int(data.get("arbitrage_tx_index"))
+                if trig_blk is None or trig_idx is None or arb_blk is None or arb_idx is None:
+                    if diagnostics is not None:
+                        diagnostics.record_invalid("INVALID_OR_NON_INT_BLOCK_OR_INDEX")
                     continue
+
+                ev = TriggerEvidence(
+                    tx_hash=tx_hash,
+                    trigger_tx_hash=trig_hash,
+                    trigger_block=trig_blk,
+                    trigger_tx_index=trig_idx,
+                    arbitrage_block=arb_blk,
+                    arbitrage_tx_index=arb_idx,
+                    direction_verified=dir_ver,
+                    pool_match_verified=pool_ver,
+                    evidence_level=ev_level,
+                    source=source,
+                    precursors=[],
+                )
+                evidence_map[tx_hash].append(ev)
+                if diagnostics is not None:
+                    diagnostics.valid_count += 1
 
     return evidence_map
 
@@ -165,25 +281,89 @@ def check_is_crossfee(pool_details: Optional[Dict[str, Any]]) -> bool:
     return False
 
 
+def validate_trigger_evidence_syntax(ev: TriggerEvidence) -> Tuple[bool, str]:
+    """严格校验 TriggerEvidence 数据类实例的语法与类型合法性。
+    
+    防范绕过解析器直接传入畸变/未受控对象。
+    注意：语法合法 (syntax valid) 仅代表结构符合格式，绝不代表该证据已在链上形成密码学因果证明。
+    """
+    if not isinstance(ev, TriggerEvidence):
+        return False, "EVIDENCE_NOT_DATACLASS"
+    if not is_valid_0x64hex(ev.tx_hash):
+        return False, f"INVALID_TX_HASH_SYNTAX: {ev.tx_hash!r}"
+    if type(ev.direction_verified) is not bool:
+        return False, f"INVALID_DIRECTION_VERIFIED_BOOLEAN: {ev.direction_verified!r}"
+    if type(ev.pool_match_verified) is not bool:
+        return False, f"INVALID_POOL_MATCH_VERIFIED_BOOLEAN: {ev.pool_match_verified!r}"
+    if ev.evidence_level not in ALLOWED_EVIDENCE_LEVELS:
+        return False, f"DISALLOWED_EVIDENCE_LEVEL: {ev.evidence_level!r}"
+    if not isinstance(ev.source, str) or not ev.source.strip():
+        return False, f"EMPTY_OR_NON_STRING_SOURCE: {ev.source!r}"
+
+    # precursors 列表模式
+    if ev.precursors or ev.evidence_level == "PRECEDING_POOL_SWAP_ONLY":
+        if ev.arbitrage_block is not None and parse_strict_nonnegative_int(ev.arbitrage_block) is None:
+            return False, f"INVALID_ARBITRAGE_BLOCK: {ev.arbitrage_block!r}"
+        if ev.arbitrage_tx_index is not None and parse_strict_nonnegative_int(ev.arbitrage_tx_index) is None:
+            return False, f"INVALID_ARBITRAGE_TX_INDEX: {ev.arbitrage_tx_index!r}"
+        return True, ""
+
+    # flat 证据模式
+    if ev.trigger_tx_hash != "" and not is_valid_0x64hex(ev.trigger_tx_hash):
+        return False, f"INVALID_TRIGGER_TX_HASH_SYNTAX: {ev.trigger_tx_hash!r}"
+    if parse_strict_nonnegative_int(ev.trigger_block) is None:
+        return False, f"INVALID_TRIGGER_BLOCK: {ev.trigger_block!r}"
+    if parse_strict_nonnegative_int(ev.trigger_tx_index) is None:
+        return False, f"INVALID_TRIGGER_TX_INDEX: {ev.trigger_tx_index!r}"
+    if parse_strict_nonnegative_int(ev.arbitrage_block) is None:
+        return False, f"INVALID_ARBITRAGE_BLOCK: {ev.arbitrage_block!r}"
+    if parse_strict_nonnegative_int(ev.arbitrage_tx_index) is None:
+        return False, f"INVALID_ARBITRAGE_TX_INDEX: {ev.arbitrage_tx_index!r}"
+
+    return True, ""
+
+
 def classify_tx_timing(
     row: Dict[str, Any],
     evidence_list: List[TriggerEvidence],
 ) -> Tuple[str, str, str]:
-    """对单笔套利交易进行严格时序分类与候选分类。
+    """对单笔套利交易进行声明式时序分类 (declared-evidence timing) 与候选分类。
     
     返回元组: (timing_class, unknown_reason, candidate_category)
-    严格执行第一性原理校验：
-    1. 校验证据中的 arbitrage position 是否与 basis 完全一致；
-    2. 严格区分 PRECEDING_POOL_SWAP_ONLY/候选与因果证实；
-    3. 存在多个 precursors 时严格保留为歧义 (ambiguity)，严禁挑 min lag 伪造因果触发；
-    4. 仅在有效 trigger_tx_hash、pool_match_verified=True、direction_verified=True 且因果证实凭证下才准入严格时序类。
+    
+    【因果声明与信任边界第一性原理】：
+    1. 声明时序 vs 链上因果事实：
+       本分类器所得分类（如 SAME_BLOCK_LATER, QB_PLUS1, QB_PLUS2PLUS）严格属于「声明式证据时序 (declared-evidence timing)」；
+       标记为 CAUSAL_VERIFIED 本身仅为数据层输入的声明性注解 (untrusted annotation)，绝非链上密码学或物理因果必然性证明 (not cryptographic causality proof)。
+       外部 TriggerEvidence.source 字符串无法在链外自证其真实可信度，链上真实因果信任度依然标注为 UNKNOWN。
+    2. 防范绕过解析器直接注入：
+       即使调用方绕过 parse_trigger_evidence_file 直接传入 dataclass，同样执行语法有效性校验 (syntax validity check)；
+       凡布尔非 strict bool、哈希非 0x64hex、块号非正整型、source 为空或等级超纲者，直接拒绝并标为 MALFORMED_EVIDENCE。
+    3. 基准位置一致性校验：
+       校验证据中的 arbitrage block/index 是否与 basis 行完全一致，不一致判定为 CONFLICT。
+    4. 严格区分候选池交互与因果证实：
+       PRECEDING_POOL_SWAP_ONLY 仅代表该池在前序区块有交互，严禁提升为触发因果；
+       存在多个 precursors 时严格保留为歧义 (ambiguity)，严禁按 min lag 捏造因果触发；
+       必须在有效 trigger_tx_hash、pool_match_verified is True、direction_verified is True 且非前序池候选时才归入声明时序类。
+    5. 保守且稳定的失败标签：
+       对未证实因果的原因采用保守且明确的枚举/原因字符串（如 DIRECTION_NOT_VERIFIED、POOL_MATCH_NOT_VERIFIED、PRECEDING_POOL_SWAP_ONLY_NOT_CAUSAL_PROOF 等）。
     """
     basis_blk = row.get("block_number")
     basis_idx = row.get("transaction_index")
 
     # 1. 优先检查外部显式证据
     if evidence_list:
-        # 首先校验套利执行位置是否与基准数据一致
+        # 语法与数据完整性校验（防范绕过解析器直接传入未受控 dataclass）
+        for ev in evidence_list:
+            is_valid, err_msg = validate_trigger_evidence_syntax(ev)
+            if not is_valid:
+                return (
+                    TimingClass.UNKNOWN,
+                    f"MALFORMED_EVIDENCE: {err_msg}",
+                    CandidateCategory.NONE,
+                )
+
+        # 校验套利执行位置是否与基准数据一致
         for ev in evidence_list:
             if ev.arbitrage_block is not None and basis_blk is not None:
                 if ev.arbitrage_block != basis_blk:
@@ -312,13 +492,14 @@ def classify_tx_timing(
         for ep in episodes:
             if not isinstance(ep, dict):
                 continue
-            dv = ep.get("direction_verified", False)
-            lag = ep.get("lag_blocks")
+            dv = (ep.get("direction_verified") is True)
+            raw_lag = ep.get("lag_blocks")
+            lag = parse_strict_nonnegative_int(raw_lag) if raw_lag is not None else None
             if lag is None and "open_block" in ep and "close_block" in ep:
-                try:
-                    lag = int(ep["close_block"]) - int(ep["open_block"])
-                except (ValueError, TypeError):
-                    lag = None
+                ob = parse_strict_nonnegative_int(ep["open_block"])
+                cb = parse_strict_nonnegative_int(ep["close_block"])
+                if ob is not None and cb is not None:
+                    lag = cb - ob
             if dv is True:
                 has_verified_direction = True
                 if lag is not None:
@@ -944,7 +1125,8 @@ def run_pipeline(
 ) -> Dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    evidence_map = parse_trigger_evidence_file(trigger_evidence_path)
+    diagnostics = EvidenceParseDiagnostics()
+    evidence_map = parse_trigger_evidence_file(trigger_evidence_path, diagnostics=diagnostics)
     engine = QBSplitEngine(trigger_evidence_map=evidence_map)
 
     opener = gzip.open if basis_path.suffix == ".gz" else open
@@ -957,6 +1139,8 @@ def run_pipeline(
             engine.process_row(row)
 
     summary = engine.finalize()
+    if trigger_evidence_path is not None:
+        summary["evidence_diagnostics"] = diagnostics.to_dict()
 
     # 输出 summary.json
     sum_path = out_dir / "summary.json"

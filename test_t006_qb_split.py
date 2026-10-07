@@ -33,6 +33,27 @@ REAL_BASIS_PATH = Path(
 TMPDIR_ENV = os.environ.get("TMPDIR", "/tmp")
 FIXTURE_DIR = Path(tempfile.mkdtemp(prefix="t006_fixtures_", dir=TMPDIR_ENV))
 
+# 符合以太坊 32-byte 规范 (66 字符 0x + 64 hex) 的测试用交易哈希
+HEX32_ARB01 = "0x" + "01" * 32
+HEX32_ARB02 = "0x" + "02" * 32
+HEX32_ARB03 = "0x" + "03" * 32
+HEX32_ARB10 = "0x" + "10" * 32
+HEX32_ARB11 = "0x" + "11" * 32
+HEX32_ARB12 = "0x" + "12" * 32
+HEX32_ARB20 = "0x" + "20" * 32
+HEX32_DUP01 = "0x" + "d1" * 32
+HEX32_NET01 = "0x" + "e1" * 32
+HEX32_NET02 = "0x" + "e2" * 32
+HEX32_CONTRACT = "0x" + "c0" * 32
+
+HEX32_TRIG01 = "0x" + "f1" * 32
+HEX32_TRIG02 = "0x" + "f2" * 32
+HEX32_TRIG03 = "0x" + "f3" * 32
+HEX32_TRIG11 = "0x" + "fa" * 32
+HEX32_TRIG12 = "0x" + "fb" * 32
+HEX32_TRIGA = "0x" + "aa" * 32
+HEX32_TRIGB = "0x" + "bb" * 32
+
 
 class TestGroup1_SameBlockAndReverseDirection(unittest.TestCase):
     """Group 1: 同块内序前后与反向判定逻辑测试。"""
@@ -40,7 +61,7 @@ class TestGroup1_SameBlockAndReverseDirection(unittest.TestCase):
     def test_same_block_valid_ordering_verified(self):
         """套利交易在同一区块且序号严格晚于触发交易，证实同块后发套利。"""
         row = {
-            "tx_hash": "0xarb01",
+            "tx_hash": HEX32_ARB01,
             "block_number": 1000,
             "transaction_index": 10,
             "validation_status": "CONFIRMED",
@@ -49,8 +70,8 @@ class TestGroup1_SameBlockAndReverseDirection(unittest.TestCase):
             "touches_hooked": False,
         }
         ev = TriggerEvidence(
-            tx_hash="0xarb01",
-            trigger_tx_hash="0xtrig01",
+            tx_hash=HEX32_ARB01,
+            trigger_tx_hash=HEX32_TRIG01,
             trigger_block=1000,
             trigger_tx_index=3,
             arbitrage_block=1000,
@@ -68,15 +89,15 @@ class TestGroup1_SameBlockAndReverseDirection(unittest.TestCase):
     def test_same_block_invalid_ordering_arbitrage_not_later(self):
         """套利交易在触发交易之前或序号相同，不符合同块后发时序因果。"""
         row = {
-            "tx_hash": "0xarb02",
+            "tx_hash": HEX32_ARB02,
             "block_number": 1000,
             "transaction_index": 2,
             "validation_status": "CONFIRMED",
             "net_usd": 3.0,
         }
         ev = TriggerEvidence(
-            tx_hash="0xarb02",
-            trigger_tx_hash="0xtrig02",
+            tx_hash=HEX32_ARB02,
+            trigger_tx_hash=HEX32_TRIG02,
             trigger_block=1000,
             trigger_tx_index=5,
             arbitrage_block=1000,
@@ -93,15 +114,15 @@ class TestGroup1_SameBlockAndReverseDirection(unittest.TestCase):
     def test_same_block_reverse_direction_not_verified(self):
         """交易方向未证实 (direction_verified=False) 时，严禁归入严格证实类别。"""
         row = {
-            "tx_hash": "0xarb03",
+            "tx_hash": HEX32_ARB03,
             "block_number": 1000,
             "transaction_index": 8,
             "validation_status": "CONFIRMED",
             "net_usd": 2.5,
         }
         ev = TriggerEvidence(
-            tx_hash="0xarb03",
-            trigger_tx_hash="0xtrig03",
+            tx_hash=HEX32_ARB03,
+            trigger_tx_hash=HEX32_TRIG03,
             trigger_block=1000,
             trigger_tx_index=4,
             arbitrage_block=1000,
@@ -122,9 +143,9 @@ class TestGroup2_MissingHashAndFalseAssociation(unittest.TestCase):
 
     def test_missing_trigger_tx_hash(self):
         """缺失 trigger_tx_hash 时无法构成链上因果凭证。"""
-        row = {"tx_hash": "0xarb10", "block_number": 1001, "transaction_index": 5}
+        row = {"tx_hash": HEX32_ARB10, "block_number": 1001, "transaction_index": 5}
         ev = TriggerEvidence(
-            tx_hash="0xarb10",
+            tx_hash=HEX32_ARB10,
             trigger_tx_hash="",
             trigger_block=1000,
             trigger_tx_index=2,
@@ -141,10 +162,10 @@ class TestGroup2_MissingHashAndFalseAssociation(unittest.TestCase):
 
     def test_pool_match_not_verified(self):
         """池匹配未证实 (pool_match_verified=False) 无法证明触发因果。"""
-        row = {"tx_hash": "0xarb11", "block_number": 1001, "transaction_index": 5}
+        row = {"tx_hash": HEX32_ARB11, "block_number": 1001, "transaction_index": 5}
         ev = TriggerEvidence(
-            tx_hash="0xarb11",
-            trigger_tx_hash="0xtrig11",
+            tx_hash=HEX32_ARB11,
+            trigger_tx_hash=HEX32_TRIG11,
             trigger_block=1000,
             trigger_tx_index=2,
             arbitrage_block=1001,
@@ -160,10 +181,10 @@ class TestGroup2_MissingHashAndFalseAssociation(unittest.TestCase):
 
     def test_preceding_pool_swap_only_remains_candidate(self):
         """证据级别仅为 PRECEDING_POOL_SWAP_ONLY 时，保持为候选，严禁进入严格证实。"""
-        row = {"tx_hash": "0xarb12", "block_number": 1001, "transaction_index": 5}
+        row = {"tx_hash": HEX32_ARB12, "block_number": 1001, "transaction_index": 5}
         ev = TriggerEvidence(
-            tx_hash="0xarb12",
-            trigger_tx_hash="0xtrig12",
+            tx_hash=HEX32_ARB12,
+            trigger_tx_hash=HEX32_TRIG12,
             trigger_block=1000,
             trigger_tx_index=2,
             arbitrage_block=1001,
@@ -184,10 +205,10 @@ class TestGroup3_DuplicateAndConflictingLinks(unittest.TestCase):
 
     def test_conflicting_trigger_evidence_marked_conflict(self):
         """当外部证据对同一 tx_hash 指向不同触发区块时，严格标记为 CONFLICT。"""
-        row = {"tx_hash": "0xarb20", "block_number": 1005, "transaction_index": 1}
+        row = {"tx_hash": HEX32_ARB20, "block_number": 1005, "transaction_index": 1}
         ev1 = TriggerEvidence(
-            tx_hash="0xarb20",
-            trigger_tx_hash="0xtrigA",
+            tx_hash=HEX32_ARB20,
+            trigger_tx_hash=HEX32_TRIGA,
             trigger_block=1004,
             trigger_tx_index=1,
             arbitrage_block=1005,
@@ -198,8 +219,8 @@ class TestGroup3_DuplicateAndConflictingLinks(unittest.TestCase):
             source="src1",
         )
         ev2 = TriggerEvidence(
-            tx_hash="0xarb20",
-            trigger_tx_hash="0xtrigB",
+            tx_hash=HEX32_ARB20,
+            trigger_tx_hash=HEX32_TRIGB,
             trigger_block=1003,
             trigger_tx_index=2,
             arbitrage_block=1005,
@@ -218,13 +239,13 @@ class TestGroup3_DuplicateAndConflictingLinks(unittest.TestCase):
         engine = QBSplitEngine()
         engine.process_metadata({"total_window_seconds": 3600.0})
         row1 = {
-            "tx_hash": "0xdup01",
+            "tx_hash": HEX32_DUP01,
             "validation_status": "CONFIRMED",
             "net_usd": 10.0,
             "swap_count": 2,
         }
         row2 = {
-            "tx_hash": "0xdup01",
+            "tx_hash": HEX32_DUP01,
             "validation_status": "CONFIRMED",
             "net_usd": 10.0,
             "swap_count": 2,
@@ -246,13 +267,13 @@ class TestGroup4_NullNetAndMissingFieldsConservation(unittest.TestCase):
         engine = QBSplitEngine()
         engine.process_metadata({"total_window_seconds": 7200.0})
         row_known = {
-            "tx_hash": "0xnet01",
+            "tx_hash": HEX32_NET01,
             "validation_status": "CONFIRMED",
             "net_usd": 15.0,
             "swap_count": 3,
         }
         row_null = {
-            "tx_hash": "0xnet02",
+            "tx_hash": HEX32_NET02,
             "validation_status": "CONFIRMED",
             "net_usd": None,
             "swap_count": 3,
@@ -271,7 +292,7 @@ class TestGroup4_NullNetAndMissingFieldsConservation(unittest.TestCase):
         engine = QBSplitEngine()
         engine.process_metadata({"total_window_seconds": 3600.0})
         row_sink_contract = {
-            "tx_hash": "0xcontract",
+            "tx_hash": HEX32_CONTRACT,
             "validation_status": "CONFIRMED_SINK_CONTRACT",
             "net_usd": 50.0,
         }
@@ -338,7 +359,7 @@ class TestGroup5_CategoriesWindowConservationAndPlantedLagMutation(unittest.Test
         # 1. 注入 lag=1 证据 (QB_PLUS1)
         ev_lag1 = TriggerEvidence(
             tx_hash="0x691257c7d8a5bacf36920fef1eb81a37f6aa246afb13c7152770774655aa488c",
-            trigger_tx_hash="0xseed_trigger_1",
+            trigger_tx_hash="0x" + "5e" * 32,
             trigger_block=81709344,
             trigger_tx_index=1,
             arbitrage_block=81709345,
@@ -369,7 +390,7 @@ class TestGroup5_CategoriesWindowConservationAndPlantedLagMutation(unittest.Test
         # 2. 变异 lag 从 1 突变为 2 (QB_PLUS2PLUS)
         ev_lag2 = TriggerEvidence(
             tx_hash="0x691257c7d8a5bacf36920fef1eb81a37f6aa246afb13c7152770774655aa488c",
-            trigger_tx_hash="0xseed_trigger_1",
+            trigger_tx_hash="0x" + "5e" * 32,
             trigger_block=81709343,  # 81709345 - 81709343 = lag 2
             trigger_tx_index=1,
             arbitrage_block=81709345,
