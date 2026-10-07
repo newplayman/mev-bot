@@ -1,4 +1,4 @@
-//! Joint mock-live check against the accepted Python bridge checkout.
+//! Joint mock-live check against the accepted fix7 Python bridge checkout.
 //! Run with `RH_BRIDGE_DIR=... cargo test --features test-mock --test joint_bridge_e2e -- --ignored --test-threads=1`.
 #![cfg(feature = "test-mock")]
 #![allow(dead_code, unused_imports, unused_attributes)]
@@ -53,13 +53,6 @@ fn spawn_mock_bridge(root: &Path, bridge: &Path, ctl: &Path, state: &Path, limit
             "--governor-live-trading-config-flag", "--governor-audit-log", state.join("governor/audit.jsonl").to_str().unwrap(),
             "--governor-state-file", state.join("governor/state.json").to_str().unwrap(),
             "--governor-kill-switch-file", state.join("governor/TRADING_KILL_SWITCH").to_str().unwrap(),
-            "--governor-max-borrow-wei-per-trade-weth", "10000000000000000000",
-            "--governor-max-borrow-wei-per-trade-usdg", "10000000000",
-            "--governor-max-borrow-wei-per-trade-usdc", "10000000000",
-            "--governor-max-gas-wei-per-trade", "50000000000000000",
-            "--governor-max-gas-wei-per-day", "100000000000000000",
-            "--governor-max-loss-usd-per-day", "100", "--governor-max-consecutive-failures", "3",
-            "--governor-total-stop-loss-usd", "100", "--governor-stop-loss-baseline-usd", "100",
             "--grant-leases", "--accept-mock-live"])
         .env("LIVE_TRADING", "1")
         .stdout(Stdio::from(file.try_clone().unwrap()))
@@ -75,15 +68,15 @@ fn wait_for(path: &Path, needle: &str, timeout: Duration, child: &mut ChildGuard
             return text;
         }
         if let Some(status) = child.0.try_wait().expect("poll bridge child") {
-            let log = path.parent().and_then(Path::parent).map(|p| p.join("bridge.log"));
-            let details = log.and_then(|p| fs::read_to_string(p).ok()).unwrap_or_default();
-            panic!("bridge exited before {needle}: {status}; log: {details}");
+            let details = [path.parent().map(|p| p.join("bridge.log")), path.parent().and_then(Path::parent).map(|p| p.join("bridge.log"))]
+                .into_iter().flatten().find_map(|p| fs::read_to_string(p).ok()).unwrap_or_default();
+            panic!("FAILED bridge exited before {needle}: {status}; log: {}", details.replace('\n', " | "));
         }
         thread::sleep(Duration::from_millis(20));
     }
     let text = fs::read_to_string(path).unwrap_or_default();
-    let bridge_log = path.parent().and_then(Path::parent).map(|p| p.join("bridge.log"));
-    let details = bridge_log.and_then(|p| fs::read_to_string(p).ok()).unwrap_or_default();
+    let details = [path.parent().map(|p| p.join("bridge.log")), path.parent().and_then(Path::parent).map(|p| p.join("bridge.log"))]
+        .into_iter().flatten().find_map(|p| fs::read_to_string(p).ok()).unwrap_or_default();
     let event_summary: Vec<String> = text.lines().filter_map(|line| serde_json::from_str::<Value>(line).ok()).map(|event| {
         let msg = &event["msg"];
         format!("{}:{}:{}", event["kind"].as_str().unwrap_or("?"), event["reason"].as_str().or_else(|| event["alert"].as_str()).unwrap_or(""), msg["type"].as_str().unwrap_or(""))
@@ -92,7 +85,7 @@ fn wait_for(path: &Path, needle: &str, timeout: Duration, child: &mut ChildGuard
     let engine_summary = engine_events.map(|p| json_lines(&p)).unwrap_or_default();
     let ctl_trace = path.parent().and_then(Path::parent).map(|p| p.join("state/ctl_trace.jsonl"));
     let trace_summary = ctl_trace.map(|p| json_lines(&p)).unwrap_or_default();
-    panic!("timed out waiting for {needle} in {}; bridge_events={event_summary:?}; engine_events={engine_summary:?}; ctl_trace={trace_summary:?}; bridge log: {}", path.display(), details.chars().rev().take(3000).collect::<String>().chars().rev().collect::<String>());
+    panic!("timed out waiting for {needle} in {}; bridge_events={event_summary:?}; engine_events={engine_summary:?}; ctl_trace={trace_summary:?}; bridge log: {}", path.display(), details.replace('\n', " | ").chars().rev().take(3000).collect::<String>().chars().rev().collect::<String>());
 }
 
 struct ChildGuard(std::process::Child);
@@ -262,10 +255,64 @@ fn wait_for_ack_count(path: &Path, expected: usize) -> String {
     }
 }
 
+fn assert_balance_rejected(mode: u8, expected_event: &str, expected_reason: &str, name: &str) {
+    let bridge = bridge_dir();
+    let mut env = Env::new("mock-live", &[]);
+    env.set_rpc_balance_mode(mode);
+    let root = env.tmp.path().to_path_buf();
+    let state = root.join(format!("{name}-state"));
+    let out = root.join(format!("{name}-out"));
+    let limits = root.join(format!("{name}-limits.toml"));
+    let log = out.join("bridge.log");
+    fs::create_dir_all(state.join("governor")).unwrap();
+    fs::create_dir_all(&out).unwrap();
+    write_test_limits(&limits);
+    let rpc = env.args.windows(2).find(|pair| pair[0] == "--rpc-url").unwrap()[1].clone();
+    assert_bridge_isolated(&root, &env.sock, &state, &limits, &rpc, &out);
+    let order = env.write_orders(&[pipeline_shaped_order("0x2222222222222222222222222222222222222222")]);
+    env.args.extend(["--test-inject-orders".into(), order]);
+    let engine = env.start();
+    env.wait_sock();
+    let file = File::create(&log).unwrap();
+    let mut child = ChildGuard(Command::new(python()).current_dir(&bridge)
+        .arg(bridge.join("tools/live/hotpath_bridge.py"))
+        .args(["--ctl-sock", env.sock.to_str().unwrap(), "--state-dir", state.to_str().unwrap(),
+            "--limits-file", limits.to_str().unwrap(), "--read-rpc-url", &rpc, "--out-dir", out.to_str().unwrap(),
+            "--executor-address", EXECUTOR, "--governor-live-trading-config-flag",
+            "--governor-audit-log", state.join("governor/audit.jsonl").to_str().unwrap(),
+            "--governor-state-file", state.join("governor/state.json").to_str().unwrap(),
+            "--governor-kill-switch-file", state.join("governor/TRADING_KILL_SWITCH").to_str().unwrap(),
+            "--grant-leases", "--accept-mock-live"])
+        .env("LIVE_TRADING", "1")
+        .stdout(Stdio::from(file.try_clone().unwrap())).stderr(Stdio::from(file))
+        .spawn().expect("spawn isolated balance-negative bridge"));
+    let events = wait_for(&out.join("bridge_events.jsonl"), expected_event, Duration::from_secs(12), &mut child);
+    assert!(events.contains(expected_reason), "missing refusal reason {expected_reason}: {events}");
+    drop(child);
+    let summary = env.finish(engine);
+    assert_eq!(summary["orders_sent"], 0, "balance refusal must block engine sends: {summary}");
+    assert_eq!(summary["mock_sequencer_received_hex"].as_array().unwrap().len(), 0,
+        "balance refusal reached mock sequencer: {summary}");
+}
+
+/// EOA balance below the file-configured floor refuses the lease and sends nothing.
+#[test]
+#[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge fix7; mock only"]
+fn jg_balance_below_floor_refuses_lease() {
+    assert_balance_rejected(2, "LEASE_EVALUATE_REJECTED", "EOA_BALANCE_TOO_LOW", "jg-low-balance");
+}
+
+/// An eth_getBalance RPC error fails closed before the engine can send.
+#[test]
+#[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge fix7; mock only"]
+fn jh_balance_rpc_error_refuses_lease() {
+    assert_balance_rejected(1, "LEASE_NOT_GRANTED", "EOA_BALANCE_RPC_ERROR", "jh-balance-rpc-error");
+}
+
 /// JA: the accepted bridge grants a lease, receives one engine-signed mock tx,
 /// settles the loopback receipt, and acknowledges the durable engine outcome.
 #[test]
-#[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge e21edb65; mock only"]
+#[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge fix7; mock only"]
 fn ja_real_bridge_full_chain() {
     let bridge = bridge_dir();
     let script = bridge.join("tools/live/hotpath_bridge.py");
@@ -315,20 +362,8 @@ fn ja_real_bridge_full_chain() {
         "--governor-audit-log".to_string(), state.join("governor/audit.jsonl").display().to_string(),
         "--governor-state-file".to_string(), state.join("governor/state.json").display().to_string(),
         "--governor-kill-switch-file".to_string(), state.join("governor/TRADING_KILL_SWITCH").display().to_string(),
-        "--governor-max-borrow-wei-per-trade-weth".to_string(), "10000000000000000000".to_string(),
-        "--governor-max-borrow-wei-per-trade-usdg".to_string(), "10000000000".to_string(),
-        "--governor-max-borrow-wei-per-trade-usdc".to_string(), "10000000000".to_string(),
-        "--governor-max-gas-wei-per-trade".to_string(), "50000000000000000".to_string(),
-        "--governor-max-gas-wei-per-day".to_string(), "100000000000000000".to_string(),
-        "--governor-max-loss-usd-per-day".to_string(), "100".to_string(),
-        "--governor-max-consecutive-failures".to_string(), "3".to_string(),
-        "--governor-total-stop-loss-usd".to_string(), "100".to_string(),
-        "--governor-stop-loss-baseline-usd".to_string(), "100".to_string(),
         "--grant-leases".to_string(), "--accept-mock-live".to_string(),
     ];
-    // Accepted bridge defect workaround: approved limits require a positive EOA floor, but its dummy lease
-    // evaluate() supplies no balance. Keep the TEST limits artifact, while CLI overrides select equivalent
-    // bounded mock settings with the GovernorConfig default floor (zero) for this protocol-only test.
     for pair in bridge_args.chunks_exact(2) {
         if matches!(pair[0].as_str(), "--ctl-sock" | "--state-dir" | "--limits-file" | "--out-dir" | "--governor-audit-log" | "--governor-state-file" | "--governor-kill-switch-file") {
             assert!(Path::new(&pair[1]).starts_with(&root), "bridge argument escaped tempdir: {pair:?}");
@@ -364,6 +399,7 @@ fn ja_real_bridge_full_chain() {
     let request = hex::decode(received[0].as_str().unwrap()).unwrap();
     assert!(String::from_utf8_lossy(&request).contains(&hex::encode(&raw_tx)), "sequencer request omitted signed raw transaction");
     assert!(bridge_events.contains("LEASE_GRANTED"), "{bridge_events}");
+    println!("LEASE_FILE_LIMITS {}", bridge_events.lines().find(|line| line.contains("LEASE_GRANTED")).expect("lease grant log"));
     assert!(bridge_events.contains("OUTCOME_ACK_SENT"), "{bridge_events}");
     let gov: Value = serde_json::from_slice(
         &fs::read(state.join("governor/state.json")).expect("isolated governor state"),
@@ -384,7 +420,7 @@ fn ja_real_bridge_full_chain() {
 
 /// JC: lease-less bridge heartbeat must continue without either endpoint timing out.
 #[test]
-#[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge e21edb65; mock only"]
+#[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge fix7; mock only"]
 fn jc_lease_less_heartbeat_survives_three_timeouts() {
     let bridge = bridge_dir();
     let mut env = Env::new("mock-live", &[]);
@@ -428,7 +464,7 @@ fn jc_lease_less_heartbeat_survives_three_timeouts() {
 
 /// JD: a local proxy mutates hello.version and the accepted bridge must fail closed before sending.
 #[test]
-#[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge e21edb65; mock only"]
+#[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge fix7; mock only"]
 fn jd_wrong_hello_version_fails_closed() {
     let bridge = bridge_dir();
     let mut env = Env::new("mock-live", &[]);
@@ -473,7 +509,7 @@ fn jd_wrong_hello_version_fails_closed() {
 
 /// JE: disconnect after first outcome_ack is withheld; the queued second order must not reach the sequencer.
 #[test]
-#[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge e21edb65; mock only"]
+#[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge fix7; mock only"]
 fn je_bridge_disconnect_stops_queued_sends() {
     let bridge = bridge_dir();
     let mut env = Env::new("mock-live", &[]);
@@ -509,13 +545,6 @@ fn je_bridge_disconnect_stops_queued_sends() {
             "--governor-audit-log", state.join("governor/audit.jsonl").to_str().unwrap(),
             "--governor-state-file", state.join("governor/state.json").to_str().unwrap(),
             "--governor-kill-switch-file", state.join("governor/TRADING_KILL_SWITCH").to_str().unwrap(),
-            "--governor-max-borrow-wei-per-trade-weth", "10000000000000000000",
-            "--governor-max-borrow-wei-per-trade-usdg", "10000000000",
-            "--governor-max-borrow-wei-per-trade-usdc", "10000000000",
-            "--governor-max-gas-wei-per-trade", "50000000000000000",
-            "--governor-max-gas-wei-per-day", "100000000000000000",
-            "--governor-max-loss-usd-per-day", "100", "--governor-max-consecutive-failures", "3",
-            "--governor-total-stop-loss-usd", "100", "--governor-stop-loss-baseline-usd", "100",
             "--grant-leases", "--accept-mock-live"])
         .env("LIVE_TRADING", "1")
         .stdout(Stdio::from(file.try_clone().unwrap()))

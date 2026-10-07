@@ -6,7 +6,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tempfile::{tempdir, TempDir};
@@ -21,7 +21,7 @@ pub(crate) struct W {
     pub(crate) a: RunArgs,
 }
 
-fn spawn_fake_rpc(stop: Arc<AtomicBool>) -> String {
+fn spawn_fake_rpc(stop: Arc<AtomicBool>, balance_mode: Arc<AtomicU8>) -> String {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     l.set_nonblocking(true).unwrap();
     let url = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
@@ -30,7 +30,8 @@ fn spawn_fake_rpc(stop: Arc<AtomicBool>) -> String {
             match l.accept() {
                 Ok((s, _)) => {
                     let stop2 = stop.clone();
-                    std::thread::spawn(move || serve_rpc_conn(s, stop2));
+                    let balance_mode2 = balance_mode.clone();
+                    std::thread::spawn(move || serve_rpc_conn(s, stop2, balance_mode2));
                 }
                 Err(_) => std::thread::sleep(Duration::from_millis(5)),
             }
@@ -39,7 +40,7 @@ fn spawn_fake_rpc(stop: Arc<AtomicBool>) -> String {
     url
 }
 
-fn serve_rpc_conn(mut s: TcpStream, stop: Arc<AtomicBool>) {
+fn serve_rpc_conn(mut s: TcpStream, stop: Arc<AtomicBool>, balance_mode: Arc<AtomicU8>) {
     let _ = s.set_nonblocking(false);
     let _ = s.set_read_timeout(Some(Duration::from_millis(200)));
     let mut r = BufReader::new(s.try_clone().unwrap());
@@ -74,6 +75,13 @@ fn serve_rpc_conn(mut s: TcpStream, stop: Arc<AtomicBool>) {
         let req: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
         let reply = |req: &Value| -> Value {
             let id = req.get("id").cloned().unwrap_or(json!(1));
+            if req.get("method").and_then(|m| m.as_str()) == Some("eth_getBalance") {
+                return match balance_mode.load(Ordering::Relaxed) {
+                    1 => json!({"jsonrpc":"2.0","id":id,"error":{"code":-32000,"message":"mock balance RPC failure"}}),
+                    2 => json!({"jsonrpc":"2.0","id":id,"result":"0x0"}),
+                    _ => json!({"jsonrpc":"2.0","id":id,"result":"0x100000000000000000"}),
+                };
+            }
             let result = match req.get("method").and_then(|m| m.as_str()) {
                 Some("eth_blockNumber") => json!(format!("0x{:x}", HEAD)),
                 Some("eth_gasPrice") => json!(format!("0x{:x}", GAS_PRICE)),
@@ -196,6 +204,8 @@ pub(crate) struct Env {
     pub(crate) sock: PathBuf,
     pub(crate) stop: Arc<AtomicBool>,
     pub(crate) fixture_stop: Arc<AtomicBool>,
+    #[allow(dead_code)]
+    rpc_balance_mode: Arc<AtomicU8>,
     pub(crate) args: Vec<String>,
 }
 
@@ -208,7 +218,8 @@ impl Env {
         let diag_dir = d.join("diag");
         let sock = d.join("ctl.sock");
         let fixture_stop = Arc::new(AtomicBool::new(false));
-        let rpc = spawn_fake_rpc(fixture_stop.clone());
+        let rpc_balance_mode = Arc::new(AtomicU8::new(0));
+        let rpc = spawn_fake_rpc(fixture_stop.clone(), rpc_balance_mode.clone());
         let ws = spawn_fake_node_ws(fixture_stop.clone());
 
         // empty watchlist (no pools => no bootstrap RPC), empty tax cache / pair persistence
@@ -276,8 +287,14 @@ impl Env {
             sock,
             stop: Arc::new(AtomicBool::new(false)),
             fixture_stop,
+            rpc_balance_mode,
             args,
         }
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn set_rpc_balance_mode(&self, mode: u8) {
+        self.rpc_balance_mode.store(mode, Ordering::Relaxed);
     }
 
     pub(crate) fn write_orders(&self, orders: &[Value]) -> String {
