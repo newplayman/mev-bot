@@ -19,16 +19,28 @@ use ruint::aliases::U256;
 use std::collections::HashMap;
 
 #[cfg(feature = "python")]
-#[pyfunction]
-fn decode_l2_msg_tx_hashes<'py>(
-    py: Python<'py>,
-    l2msg_b64: &str,
-) -> (
+type DecodedL2Message = (
     Vec<String>,
     HashMap<u8, usize>,
     HashMap<u8, usize>,
     Option<String>,
-) {
+);
+#[cfg(feature = "python")]
+type PyU256Tuple4<'py> = (
+    Bound<'py, PyAny>,
+    Bound<'py, PyAny>,
+    Bound<'py, PyAny>,
+    Bound<'py, PyAny>,
+);
+#[cfg(feature = "python")]
+type PyQuoteLegResult<'py> = (bool, String, Bound<'py, PyAny>, usize, Bound<'py, PyAny>);
+
+#[cfg(feature = "python")]
+#[pyfunction]
+fn decode_l2_msg_tx_hashes<'py>(
+    py: Python<'py>,
+    l2msg_b64: &str,
+) -> DecodedL2Message {
     let b64_mod = match py.import("base64") {
         Ok(m) => m,
         Err(e) => {
@@ -166,12 +178,7 @@ fn compute_swap_step<'py>(
     amount_remaining: &Bound<'py, PyAny>,
     fee_pips: u32,
     zero_for_one: bool,
-) -> PyResult<(
-    Bound<'py, PyAny>,
-    Bound<'py, PyAny>,
-    Bound<'py, PyAny>,
-    Bound<'py, PyAny>,
-)> {
+) -> PyResult<PyU256Tuple4<'py>> {
     let p_cur = py_to_u256(sqrt_price_current)?;
     let p_tgt = py_to_u256(sqrt_price_target)?;
     let rem = py_to_u256(amount_remaining)?;
@@ -186,6 +193,8 @@ fn compute_swap_step<'py>(
 }
 
 #[cfg(feature = "python")]
+// Preserve the established Python keyword and positional arguments.
+#[allow(clippy::too_many_arguments)] // The explicit inputs are part of the public Python API.
 #[pyfunction]
 #[pyo3(signature = (sqrt_price_x96, tick, liquidity, fee_pips, tick_spacing, min_observed_tick, max_observed_tick, sorted_ticks, sorted_liq_nets, zero_for_one, amount_in, word_boundary_steps=false))]
 fn quote_leg_v3_v4_step_loop<'py>(
@@ -202,7 +211,7 @@ fn quote_leg_v3_v4_step_loop<'py>(
     zero_for_one: bool,
     amount_in: &Bound<'py, PyAny>,
     word_boundary_steps: bool,
-) -> PyResult<(bool, String, Bound<'py, PyAny>, usize, Bound<'py, PyAny>)> {
+) -> PyResult<PyQuoteLegResult<'py>> {
     let price = py_to_u256(sqrt_price_x96)?;
     let amt = py_to_u256(amount_in)?;
     let res = local_quote::quote_leg_v3_v4_step_loop(

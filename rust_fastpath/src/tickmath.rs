@@ -41,7 +41,7 @@ fn mul_shift_128(a: U256, b: U256) -> U256 {
 }
 
 pub fn get_sqrt_ratio_at_tick(tick: i32) -> Result<U256, String> {
-    if tick < MIN_TICK || tick > MAX_TICK {
+    if !(MIN_TICK..=MAX_TICK).contains(&tick) {
         return Err(format!("TICK_OUT_OF_BOUNDS: {tick}"));
     }
     let abs_tick = tick.unsigned_abs();
@@ -51,9 +51,9 @@ pub fn get_sqrt_ratio_at_tick(tick: i32) -> Result<U256, String> {
         U256::from(1) << 128usize
     };
 
-    for i in 1..20 {
+    for (i, constant) in LADDER_CONSTANTS.iter().enumerate().skip(1) {
         if (abs_tick & (1 << i)) != 0 {
-            ratio = mul_shift_128(ratio, LADDER_CONSTANTS[i]);
+            ratio = mul_shift_128(ratio, *constant);
         }
     }
 
