@@ -1,3 +1,6 @@
+#[cfg(all(feature = "live", any(feature = "test-helpers", feature = "perf")))]
+compile_error!("feature 'live' is mutually exclusive with test-helpers / perf");
+
 pub mod build_info;
 pub mod clock;
 pub mod error;

@@ -148,6 +148,7 @@ pub struct Permit<'a> {
     committed: bool,
     committed_tx_hash: Option<String>,
     in_flight_ref: &'a AtomicBool,
+    shutdown_ref: Option<&'a AtomicBool>,
     _private: (),
 }
 
@@ -185,6 +186,13 @@ impl<'a> Permit<'a> {
     #[inline]
     pub fn worst_case_wei(&self) -> u128 {
         self.order.worst_case_wei
+    }
+
+    /// Whether process shutdown was requested after this permit was reserved.
+    #[inline]
+    pub fn shutdown_requested(&self) -> bool {
+        self.shutdown_ref
+            .is_some_and(|flag| flag.load(Ordering::Acquire))
     }
 }
 
@@ -246,7 +254,9 @@ pub struct Gate {
     lease: LeaseCell,
 
     halted: AtomicBool,
+    halted_notified: AtomicBool,
     halt_reason: Mutex<Option<String>>,
+    shutdown_flag: Option<Arc<AtomicBool>>,
 
     governor_ok: AtomicBool,
     has_heartbeat: AtomicBool,
@@ -281,6 +291,13 @@ pub struct Gate {
     poller_continuous_stale_halt_ns: AtomicU64,
     #[cfg(any(test, feature = "test-helpers"))]
     commit_recheck_barrier: Mutex<Option<Arc<(std::sync::Barrier, std::sync::Barrier)>>>,
+    // Session-level limits & counters (P4 / L3)
+    session_orders_count: AtomicU64,
+    session_worst_gas_wei: Mutex<u128>,
+    max_orders_session: AtomicU64, // 0 = unlimited
+    max_worst_gas_wei_session: Mutex<Option<u128>>,
+    signer_limits_max_gas: AtomicU64, // 0 = not configured
+    signer_limits_max_fee: Mutex<Option<u128>>,
 }
 
 impl Gate {
@@ -320,7 +337,9 @@ impl Gate {
             kill_checker,
             lease: LeaseCell::new(LeaseSnapshot::default()),
             halted: AtomicBool::new(false),
+            halted_notified: AtomicBool::new(false),
             halt_reason: Mutex::new(None),
+            shutdown_flag: None,
             governor_ok: AtomicBool::new(false),
             has_heartbeat: AtomicBool::new(false),
             last_heartbeat_monotonic_ns: AtomicU64::new(0),
@@ -345,11 +364,23 @@ impl Gate {
             poller_continuous_stale_halt_ns: AtomicU64::new(continuous_halt),
             #[cfg(any(test, feature = "test-helpers"))]
             commit_recheck_barrier: Mutex::new(None),
+            session_orders_count: AtomicU64::new(0),
+            session_worst_gas_wei: Mutex::new(0),
+            max_orders_session: AtomicU64::new(0),
+            max_worst_gas_wei_session: Mutex::new(None),
+            signer_limits_max_gas: AtomicU64::new(0),
+            signer_limits_max_fee: Mutex::new(None),
         }
     }
 
     pub fn with_block_clock(mut self, block_clock: crate::clock::DynBlockClock) -> Self {
         self.block_clock = Some(block_clock);
+        self
+    }
+
+    /// Shares the process stop token so reserve, commit, and sender checks see SIGTERM promptly.
+    pub fn with_shutdown_flag(mut self, shutdown_flag: Arc<AtomicBool>) -> Self {
+        self.shutdown_flag = Some(shutdown_flag);
         self
     }
 
@@ -458,6 +489,67 @@ impl Gate {
         barrier: Arc<(std::sync::Barrier, std::sync::Barrier)>,
     ) {
         *self.commit_recheck_barrier.lock().unwrap() = Some(barrier);
+    }
+
+    pub fn with_session_limits(
+        self,
+        max_orders: Option<u64>,
+        max_worst_gas_wei: Option<u128>,
+    ) -> Self {
+        if let Some(m) = max_orders {
+            self.max_orders_session.store(m, Ordering::Release);
+        }
+        {
+            let mut slot = self.max_worst_gas_wei_session.lock().unwrap();
+            *slot = max_worst_gas_wei;
+        }
+        self
+    }
+
+    pub fn with_signer_limits(self, max_gas_limit: u64, max_fee_per_gas: u128) -> Self {
+        self.signer_limits_max_gas.store(max_gas_limit, Ordering::Release);
+        {
+            let mut slot = self.signer_limits_max_fee.lock().unwrap();
+            *slot = Some(max_fee_per_gas);
+        }
+        self
+    }
+
+    pub fn set_session_limits(&self, max_orders: Option<u64>, max_worst_gas_wei: Option<u128>) {
+        if let Some(m) = max_orders {
+            self.max_orders_session.store(m, Ordering::Release);
+        }
+        let mut slot = self.max_worst_gas_wei_session.lock().unwrap();
+        *slot = max_worst_gas_wei;
+    }
+
+    pub fn set_signer_limits(&self, max_gas_limit: u64, max_fee_per_gas: u128) {
+        self.signer_limits_max_gas.store(max_gas_limit, Ordering::Release);
+        let mut slot = self.signer_limits_max_fee.lock().unwrap();
+        *slot = Some(max_fee_per_gas);
+    }
+
+    pub fn session_orders_count(&self) -> u64 {
+        self.session_orders_count.load(Ordering::Acquire)
+    }
+
+    pub fn session_worst_gas_wei(&self) -> u128 {
+        *self.session_worst_gas_wei.lock().unwrap()
+    }
+
+    /// Pre-signing gate check against configured SignerLimits caps.
+    pub fn check_signer_limits(&self, gas_limit: u64, max_fee_per_gas: u128) -> Result<(), RefusalReason> {
+        let max_gas = self.signer_limits_max_gas.load(Ordering::Acquire);
+        if max_gas > 0 && gas_limit > max_gas {
+            return Err(RefusalReason::SignerLimitExceeded);
+        }
+        let max_fee_slot = self.signer_limits_max_fee.lock().unwrap();
+        if let Some(max_fee) = *max_fee_slot {
+            if max_fee_per_gas > max_fee {
+                return Err(RefusalReason::SignerLimitExceeded);
+            }
+        }
+        Ok(())
     }
 
     pub fn set_outbound_sender(&self, tx: Sender<OutboundMessage>) {
@@ -570,6 +662,7 @@ impl Gate {
         self.state_flock.is_held()
     }
 
+    /// True for a latched halt, an unpersisted funds event, or a process shutdown request.
     pub fn is_halted(&self) -> bool {
         if self.halted.load(Ordering::Acquire) {
             return true;
@@ -579,7 +672,18 @@ impl Gate {
             self.halt("FUNDS_EVENT_WRITE_FAILED");
             return true;
         }
-        false
+        self.shutdown_requested()
+    }
+
+    /// True only after a halt reason has been recorded, excluding a pending shutdown request.
+    pub fn is_halt_latched(&self) -> bool {
+        self.halted.load(Ordering::Acquire)
+    }
+
+    fn shutdown_requested(&self) -> bool {
+        self.shutdown_flag
+            .as_ref()
+            .is_some_and(|flag| flag.load(Ordering::Acquire))
     }
 
     pub fn is_governor_ok(&self) -> bool {
@@ -636,27 +740,50 @@ impl Gate {
         slot.clone()
     }
 
-    pub fn halt(&self, reason: &str) {
-        let was_halted = self.halted.swap(true, Ordering::SeqCst);
-        if !was_halted {
-            {
-                let mut slot = self.halt_reason.lock().unwrap();
-                *slot = Some(reason.to_string());
-            }
-
-            let seq = self.next_seq();
-            let ts_ms = self.clock.wall_now_ms();
-            let msg = Halted {
-                msg_type: "halted".to_string(),
-                seq,
-                ts_ms,
-                reason: reason.to_string(),
-            };
-
-            let ev = FundsEvent::new_halted(ts_ms, seq, reason);
-            let _ = self.events.emit_funds(ev);
-            self.send_outbound(OutboundMessage::Halted(msg));
+    fn latch_halt(&self, reason: &str) {
+        let mut slot = self.halt_reason.lock().unwrap();
+        if self.halted.load(Ordering::Acquire) {
+            return;
         }
+        *slot = Some(reason.to_string());
+        self.halted.store(true, Ordering::Release);
+        drop(slot);
+
+        let seq = self.next_seq();
+        let ts_ms = self.clock.wall_now_ms();
+        let ev = FundsEvent::new_halted(ts_ms, seq, reason);
+        let _ = self.events.emit_funds(ev);
+    }
+
+    /// Latches the halt immediately but lets the caller defer the bridge message until any committed
+    /// in-flight outcome has been journaled and acknowledged.
+    pub fn halt_deferred(&self, reason: &str) {
+        self.latch_halt(reason);
+    }
+
+    /// Flushes the first latched halt reason to the bridge. Repeated calls are idempotent.
+    pub fn flush_halted(&self) {
+        if !self.halted.load(Ordering::Acquire)
+            || self.halted_notified.swap(true, Ordering::AcqRel)
+        {
+            return;
+        }
+        let reason = self
+            .halt_reason()
+            .unwrap_or_else(|| "HALTED".to_string());
+        let seq = self.next_seq();
+        let msg = Halted {
+            msg_type: "halted".to_string(),
+            seq,
+            ts_ms: self.clock.wall_now_ms(),
+            reason,
+        };
+        self.send_outbound(OutboundMessage::Halted(msg));
+    }
+
+    pub fn halt(&self, reason: &str) {
+        self.latch_halt(reason);
+        self.flush_halted();
     }
 
     #[inline]
@@ -688,7 +815,7 @@ impl Gate {
         let now_ns = self.clock.monotonic_now_ns();
 
         // 1. Check Halted Latch (§4 item 8)
-        if self.halted.load(Ordering::Acquire) {
+        if self.is_halted() {
             return Err(self.record_refusal(order, RefusalReason::Halted));
         }
 
@@ -778,6 +905,26 @@ impl Gate {
         if self.outcome_ack_pending.load(Ordering::Acquire) {
             self.in_flight.store(false, Ordering::Release);
             return Err(self.record_refusal(order, RefusalReason::PreviousOutcomeAckPending));
+        }
+
+        // Session caps are checked only after the prior order has been ACKed. Otherwise a repeated
+        // signal while an outcome is pending could send `halted` before that outcome is delivered.
+        let max_orders = self.max_orders_session.load(Ordering::Acquire);
+        if max_orders > 0
+            && self.session_orders_count.load(Ordering::Acquire) >= max_orders
+        {
+            self.in_flight.store(false, Ordering::Release);
+            self.halt("SESSION_ORDERS_LIMIT_EXCEEDED");
+            return Err(self.record_refusal(order, RefusalReason::Halted));
+        }
+        let max_worst_wei = *self.max_worst_gas_wei_session.lock().unwrap();
+        if let Some(cap) = max_worst_wei {
+            let cur_wei = *self.session_worst_gas_wei.lock().unwrap();
+            if cur_wei.saturating_add(order.worst_case_wei) > cap {
+                self.in_flight.store(false, Ordering::Release);
+                self.halt("SESSION_WORST_GAS_LIMIT_EXCEEDED");
+                return Err(self.record_refusal(order, RefusalReason::Halted));
+            }
         }
 
         // 8. Check heartbeat age <= 3.0 s and governor_ok (§4 item 2)
@@ -905,6 +1052,7 @@ impl Gate {
             committed: false,
             committed_tx_hash: None,
             in_flight_ref: &self.in_flight,
+            shutdown_ref: self.shutdown_flag.as_deref(),
             _private: (),
         })
     }
@@ -976,6 +1124,9 @@ impl Gate {
             barriers.1.wait();
         }
         let step = self.lease.modify(|l| {
+            if self.shutdown_requested() || self.halted.load(Ordering::Acquire) {
+                return CommitStep::Revoked(RefusalReason::Halted);
+            }
             if !l.active {
                 return CommitStep::Revoked(RefusalReason::NoValidLease);
             }
@@ -1016,6 +1167,13 @@ impl Gate {
         order_sent.journal_seq = journal_seq;
         self.last_commit_monotonic_ns
             .store(self.clock.monotonic_now_ns().max(1), Ordering::Release);
+
+        // Track session counters (L3)
+        self.session_orders_count.fetch_add(1, Ordering::SeqCst);
+        {
+            let mut w = self.session_worst_gas_wei.lock().unwrap();
+            *w = w.saturating_add(worst_case);
+        }
 
         // 3. Set outcome ack pending gate and advance nonce
         self.outcome_ack_pending.store(true, Ordering::Release);
@@ -1313,7 +1471,7 @@ impl Gate {
         // R2: a halted gate (startup reconciliation inconsistency, NONCE_AHEAD_OF_CHAIN, any halt) never
         // grants a lease; it waits for a human. Reconciliation always runs before the control plane
         // accepts a bridge, so a lease can only ever follow a clean reconciliation.
-        if self.halted.load(Ordering::Acquire) {
+        if self.is_halted() {
             let reason = self.halt_reason().unwrap_or_else(|| "HALTED".to_string());
             let ts_ms = self.clock.wall_now_ms();
             self.events.log(

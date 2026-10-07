@@ -15,6 +15,8 @@ path = "src/main.rs"
 [features]
 default = []
 test-mock = ["rh_submit/test-mock", "rh_sender/test-mock", "rh_ctl/test-helpers"]
+live = ["rh_submit/live", "rh_sender/live", "rh_ctl/live"]
+perf = []
 
 [dependencies]
 rh_core = { path = "../rh_core" }
@@ -33,14 +35,23 @@ flate2 = "1.0"
 hdrhistogram = "7.6"
 crossbeam-channel = "0.5"
 crossbeam-queue = "0.3"
-ctrlc = "3.4"
+ctrlc = { version = "3.4", features = ["termination"] }
 url = "2.5"
 chrono = { version = "0.4", features = ["serde"] }
 anyhow = "1.0"
 sha2 = "0.10"
 hex = "0.4"
+num-bigint = "0.4"
 tempfile = "3"
 rustls = { version = "0.23.45", features = ["ring"] }
+
+[[test]]
+name = "test_receipt_poll"
+required-features = ["live"]
+
+[[test]]
+name = "test_differential_python"
+required-features = ["live"]
 
 [dev-dependencies]
 tempfile = "3"
@@ -49,6 +60,7 @@ base64 = "0.22"
 tungstenite = { version = "0.24", default-features = false, features = ["handshake"] }
 tiny-keccak = { version = "2.0.2", features = ["keccak"] }
 ruint = { version = "1.20", features = ["serde"] }
+rcgen = "0.14"
 
 [lints.rust]
 unsafe_code = "forbid"

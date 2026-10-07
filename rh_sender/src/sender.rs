@@ -160,6 +160,7 @@ impl Sender {
     /// cfg(any(test, feature = "test-mock")).
     pub fn new(config: SenderConfig, live_keys: Option<LiveKeys>) -> Result<Self, SenderConfigError> {
         // Defense in depth: a binary that carries test bypasses must never build a LIVE sender.
+        #[cfg(any(feature = "live", feature = "test-mock", test))]
         if config.mode == Mode::Live && crate::types::TEST_BYPASSES_COMPILED {
             return Err(SenderConfigError::TestBypassesCompiled);
         }
@@ -204,6 +205,20 @@ impl Sender {
         live_keys: Option<LiveKeys>,
     ) -> Result<Self, SenderConfigError> {
         Self::init_with_addr(config, addr, client_tls_config, live_keys)
+    }
+
+    /// Loopback-only constructor for offline test and verification in live feature builds.
+    #[cfg(feature = "live")]
+    pub fn init_with_addr_loopback(
+        config: SenderConfig,
+        addr: SocketAddr,
+        tls_config: Arc<ClientConfig>,
+        live_keys: Option<LiveKeys>,
+    ) -> Result<Self, SenderConfigError> {
+        if !addr.ip().is_loopback() {
+            return Err(SenderConfigError::DisallowedHost(addr.to_string()));
+        }
+        Self::init_with_addr(config, addr, tls_config, live_keys)
     }
 
     fn init_with_addr(
@@ -460,7 +475,11 @@ impl Sender {
         *self.last_built_bytes.lock().unwrap() = self.write_buf.clone();
 
         // 4. Safety mode checks
-        if self.mode != Mode::Live {
+        #[cfg(any(feature = "live", feature = "test-mock", test))]
+        let is_live_mode = self.mode == Mode::Live;
+        #[cfg(not(any(feature = "live", feature = "test-mock", test)))]
+        let is_live_mode = false;
+        if !is_live_mode {
             return Err(SendError::Refused(
                 "refuse mode: built request bytes, refused broadcast at choke point without writing".to_string(),
             ));
@@ -529,6 +548,12 @@ impl Sender {
                 return Err(SendError::NoHealthyConnection);
             }
         };
+
+        if permit.shutdown_requested() {
+            return Err(SendError::Refused(
+                "shutdown requested before transaction write".to_string(),
+            ));
+        }
 
         // 7. Direct write onto the pre-warmed socket (measure write latency)
         // NEVER reconnects inline and NEVER retries a send!

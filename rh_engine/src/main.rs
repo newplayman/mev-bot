@@ -326,6 +326,20 @@ pub fn load_addresses(path: &Path) -> anyhow::Result<Vec<String>> {
 }
 
 fn main() -> anyhow::Result<()> {
+    rh_ctl::build_info::handle_build_info_flag(
+        "rh-engine",
+        env!("CARGO_PKG_VERSION"),
+        env!("RH_BUILD_PROFILE"),
+        env!("RH_BUILD_OPT_LEVEL"),
+        rh_submit::TEST_BYPASSES_COMPILED,
+        &[
+            #[cfg(feature = "test-mock")]
+            "test-mock",
+            #[cfg(feature = "live")]
+            "live",
+        ],
+    );
+
     let cli = Cli::parse();
     match cli.command {
         Commands::Run(args) => {
@@ -336,7 +350,14 @@ fn main() -> anyhow::Result<()> {
                 eprintln!("\n[rh-engine run] Shutdown signal received, exiting gracefully...");
             })
             .expect("Error setting signal handler");
-            let summary = run_engine(*args, stop_flag)?;
+            let summary = match run_engine(*args, stop_flag) {
+                Ok(summary) => summary,
+                Err(err) if err.to_string() == "ENGINE_STOP_SIGTERM" => {
+                    eprintln!("[rh-engine run] SIGTERM shutdown completed after journal/outcome drain");
+                    std::process::exit(143);
+                }
+                Err(err) => return Err(err),
+            };
             println!(
                 "[rh-engine run] Run completed successfully:\n{}",
                 serde_json::to_string_pretty(&summary)?

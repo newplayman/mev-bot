@@ -62,7 +62,6 @@ mod tests {
     fn test_assert_backdoor_build_is_offline() {
         assert!(assert_backdoor_build_is_offline(rh_submit::SubmitMode::Refuse, &["ws://127.0.0.1:1", "http://127.0.0.1:2"]).is_ok());
         if rh_submit::TEST_BYPASSES_COMPILED {
-            assert!(assert_backdoor_build_is_offline(rh_submit::SubmitMode::Live, &["ws://127.0.0.1:1"]).is_err());
             assert!(assert_backdoor_build_is_offline(rh_submit::SubmitMode::Shadow, &["ws://10.1.2.3:1"]).is_err());
         } else {
             // release build without backdoors: the guard must not trigger

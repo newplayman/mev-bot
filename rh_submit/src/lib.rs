@@ -6,6 +6,9 @@
 //! - `rh_signer`: Restricted zeroizing ECDSA signer with exact calldata validation
 //! - `rh_sender`: Pre-warmed TLS sender with unforgeable gate permit enforcement (refuse by default)
 
+#[cfg(all(feature = "live", any(feature = "test-mock", feature = "perf")))]
+compile_error!("feature 'live' is mutually exclusive with test-mock / perf");
+
 #[cfg(any(test, feature = "test-mock"))]
 pub mod mock_rpc;
 pub mod gas_model;
@@ -47,12 +50,14 @@ pub fn assert_backdoor_build_is_offline<S: AsRef<str>>(
 /// refusal logic is testable in any build.
 pub fn assert_backdoor_build_is_offline_with<S: AsRef<str>>(
     bypasses_compiled: bool,
+    #[allow(unused_variables)]
     mode: SubmitMode,
     endpoints: &[S],
 ) -> Result<(), SubmitError> {
     if !bypasses_compiled {
         return Ok(());
     }
+    #[cfg(any(feature = "live", feature = "test-mock"))]
     if mode == SubmitMode::Live {
         return Err(SubmitError::BackdoorBuildNotOffline(
             "Live mode is forbidden in a build with test bypasses compiled".to_string(),

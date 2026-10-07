@@ -2812,6 +2812,8 @@ dependencies = [
  "flate2",
  "hdrhistogram",
  "hex",
+ "num-bigint",
+ "rcgen",
  "rh-hotpath",
  "rh_core",
  "rh_ctl",

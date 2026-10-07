@@ -665,6 +665,8 @@ fn main() {
         &[
             #[cfg(feature = "test-mock")]
             "test-mock",
+            #[cfg(feature = "live")]
+            "live",
         ],
     );
 

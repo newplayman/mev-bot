@@ -1,10 +1,9 @@
 //! Integration tests verifying safety constraints from external crate consumer perspective.
 #![allow(clippy::assertions_on_constants)]
 
-use rh_sender::{
-    LiveKeyError, LiveKeys, Mode, Sender, SenderConfig, SenderConfigError, ALLOWED_HOST,
-    ALLOWED_PORT, TEST_BYPASSES_COMPILED,
-};
+use rh_sender::{Mode, Sender, SenderConfig, SenderConfigError, ALLOWED_HOST, ALLOWED_PORT, TEST_BYPASSES_COMPILED};
+#[cfg(any(feature = "live", feature = "test-mock"))]
+use rh_sender::{LiveKeyError, LiveKeys};
 
 #[test]
 fn test_consumer_view_test_bypasses_compiled_is_false() {
@@ -57,6 +56,7 @@ fn test_consumer_view_endpoint_allow_list() {
 }
 
 #[test]
+#[cfg(any(feature = "live", feature = "test-mock"))]
 fn test_consumer_view_live_keys_enforcement() {
     // Verify LiveKeys cannot be loaded without RH_LIVE_ARMED=1
     // (Ensure env var is not set in this test scope)

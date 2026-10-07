@@ -2,6 +2,7 @@
 //! shared `assert_backdoor_build_is_offline` helper. Runs under dev, perf and release profiles; every
 //! expectation is derived from the profile directory of the binary actually under test.
 
+#[cfg(any(feature = "live", feature = "test-mock"))]
 use rh_submit::{assert_backdoor_build_is_offline_with, SubmitError, SubmitMode};
 use std::path::PathBuf;
 use std::process::Command;
@@ -48,6 +49,12 @@ fn test_harness_build_info_matches_actual_build() {
         "features list must mirror feature set ({})",
         json
     );
+    assert_eq!(
+        json.contains("\"live\""),
+        cfg!(feature = "live"),
+        "features list must mirror live feature ({})",
+        json
+    );
     assert_eq!(rh_submit::TEST_BYPASSES_COMPILED, cfg!(feature = "test-mock"));
 }
 
@@ -62,6 +69,7 @@ fn test_build_info_prints_before_touching_anything() {
 }
 
 #[test]
+#[cfg(any(feature = "live", feature = "test-mock"))]
 fn test_backdoor_guard_table_when_bypasses_compiled() {
     let ok = |m, eps: &[&str]| assert_backdoor_build_is_offline_with(true, m, eps).is_ok();
     // allowed: refuse / shadow / mock-live with loopback-only endpoints
@@ -84,12 +92,14 @@ fn test_backdoor_guard_table_when_bypasses_compiled() {
 }
 
 #[test]
+#[cfg(any(feature = "live", feature = "test-mock"))]
 fn test_backdoor_guard_is_noop_when_no_bypasses_compiled() {
     // A normal (production) build imposes no restriction here; the Live gate lives in Submitter::new.
     assert!(assert_backdoor_build_is_offline_with(false, SubmitMode::Live, &["8.8.8.8:443"]).is_ok());
 }
 
 #[test]
+#[cfg(any(feature = "live", feature = "test-mock"))]
 fn test_public_guard_follows_compiled_flag() {
     // The un-injected public entry point must agree with the injected one for THIS build.
     let a = rh_submit::assert_backdoor_build_is_offline(SubmitMode::Live, &["8.8.8.8:443"]);

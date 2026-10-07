@@ -1,3 +1,6 @@
+#[cfg(all(feature = "live", any(feature = "test-mock", feature = "perf")))]
+compile_error!("feature 'live' is mutually exclusive with test-mock / perf");
+
 pub mod converter;
 pub mod corpus_writer;
 pub mod diag_writer;
@@ -5,6 +8,8 @@ pub mod live_rpc;
 pub mod order_adapter;
 pub mod order_flow;
 pub mod pool_whitelist;
+#[cfg(feature = "live")]
+pub mod receipt_poll;
 pub mod recording_rpc;
 pub mod safety;
 pub mod shadow_instr;
@@ -12,6 +17,9 @@ pub mod timing;
 pub mod worker_pool;
 
 pub mod runner;
+
+#[cfg(all(test, feature = "live"))]
+mod live_e2e_test;
 
 pub use converter::{node_full_log_to_raw_log, node_full_log_to_raw_log_with_wall};
 pub use corpus_writer::CorpusWriter;
