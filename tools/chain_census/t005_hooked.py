@@ -109,7 +109,9 @@ class TransactionRecord:
         self.touches_hooked = bool(touches_hooked)
         self.venue_combo = venue_combo or "unknown"
         self.all_legs_in_watchlist = bool(all_legs_in_watchlist)
-        self.pool_details = pool_details or []
+        # Primary: basis/v1 pool_details is keyed by pool ID; skip unresolved null rows.
+        details = pool_details.values() if isinstance(pool_details, dict) else (pool_details or [])
+        self.pool_details = [pd for pd in details if isinstance(pd, dict)]
         self.linked_episodes = linked_episodes
 
         # Extract explicit hook addresses
@@ -117,7 +119,7 @@ class TransactionRecord:
         if self.touches_hooked:
             found_hooks = set()
             for pd in self.pool_details:
-                h = pd.get("hook_address") or pd.get("hook")
+                h = pd.get("hook_address") or pd.get("hook") or pd.get("hooks")
                 if h and not is_zero_address(h):
                     found_hooks.add(h.lower())
             if found_hooks:
@@ -272,6 +274,9 @@ class HookedStreamingAnalyzer:
 
     def _parse_metadata(self, meta: Dict[str, Any]) -> None:
         windows = meta.get("segment_windows") or {}
+        # Primary: actual basis/v1 records windows in a segments list.
+        if not windows:
+            windows = {x['segment']: x.get('window_seconds', 0) for x in meta.get('segments', [])}
         for seg, win_info in windows.items():
             if isinstance(win_info, dict):
                 sec = float(win_info.get("seconds") or 0.0)
