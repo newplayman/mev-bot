@@ -181,6 +181,8 @@ def compute_conditional_ev_row(
         "skip_fee_eth": str(skip_fee_eth),
         "revert_fee_eth": str(revert_fee_eth),
         "unknown_other_cost_status": "UNKNOWN_NOT_FREE",
+        "actual_strategy_ev": "UNKNOWN",
+        "net_ev_eth_per_h_scope": "CONDITIONAL_KNOWN_COST_COMPONENT_ONLY",
         "is_degenerate": False,
         "degenerate_reason": None,
     }
@@ -271,11 +273,11 @@ def compute_conditional_ev_row(
         row["is_profitable"] = net_ev_per_h >= Decimal("0")
 
         # Dynamic verdict assembled strictly from criteria variables (Rule 1 & 2)
-        status_word = "达标（非负EV）" if net_ev_per_h >= Decimal("0") else "不达标（净亏损）"
+        status_word = "达标（条件余额非负；其它成本UNKNOWN，真实EV UNKNOWN）" if net_ev_per_h >= Decimal("0") else "不达标（净亏损）"
         row["verdict"] = (
             f"在 attempts/h={attempts_per_h}, winrate={winrate} 下，"
             f"假定单笔毛利 {assumed_gross_per_win_eth} ETH 对比保本所需毛利 {required_gross_per_win_eth:.8f} ETH "
-            f"差值为 {profit_delta_eth:+.8f} ETH，每小时净EV为 {net_ev_per_h:+.8f} ETH，判决为 {status_word}。"
+            f"差值为 {profit_delta_eth:+.8f} ETH，每小时已计费用条件余额为 {net_ev_per_h:+.8f} ETH，判决为 {status_word}。"
         )
     else:
         # Default neutral descriptive verdict without assuming profits
