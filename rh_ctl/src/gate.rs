@@ -642,6 +642,19 @@ impl Gate {
         }
     }
 
+    /// Persist an alert before latching a halt for a prolonged upstream outage.
+    pub fn halt_with_alert(&self, reason: &str, value_u64: u64) {
+        if self
+            .events
+            .emit_alert(self.clock.wall_now_ms(), reason, value_u64)
+            .is_err()
+        {
+            self.halt("FUNDS_RING_FULL");
+            return;
+        }
+        self.halt(reason);
+    }
+
     #[inline]
     fn emit_funds_event(&self, event: FundsEvent) {
         if self.events.emit_funds(event).is_err() {

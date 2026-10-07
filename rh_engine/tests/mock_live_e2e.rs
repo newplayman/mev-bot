@@ -315,6 +315,8 @@ impl Env {
             "e2e".into(),
             "--max-head-age-ms".into(),
             "300".into(),
+            "--head-stale-halt-ms".into(),
+            "600000".into(),
             "--nonce-ahead-grace-ns".into(),
             "500000000".into(),
             "--poller-stale-bound-ns".into(),
@@ -398,6 +400,7 @@ fn missing_required_head_or_nonce_threshold_refuses_cli_startup() {
         let env = Env::new(mode, &[]);
         for missing in [
             "--max-head-age-ms",
+            "--head-stale-halt-ms",
             "--nonce-ahead-grace-ns",
             "--poller-stale-bound-ns",
             "--poller-continuous-stale-halt-ns",

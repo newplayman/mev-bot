@@ -26,7 +26,7 @@ use crate::worker_pool::RpcWorkerPool;
 
 use clap::Args;
 use hdrhistogram::Histogram;
-use rh_ctl::clock::{BlockClock, SystemClock};
+use rh_ctl::clock::{BlockClock, HeadStatus, SystemClock};
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
 use rh_ctl::gate::{Gate, GateConfig};
@@ -164,6 +164,10 @@ pub struct RunArgs {
     /// Maximum node head age in milliseconds (hard upper bound 1000)
     #[arg(long)]
     pub max_head_age_ms: Option<u64>,
+
+    /// Required prolonged head-stale threshold; halt remains latched after feed recovery.
+    #[arg(long)]
+    pub head_stale_halt_ms: Option<u64>,
 
     /// Required post-send nonce-ahead grace window in nanoseconds.
     #[arg(long)]
@@ -422,6 +426,11 @@ fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<Execu
 pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<serde_json::Value> {
     let mode = EngineMode::parse(&args.mode).map_err(|e| anyhow::anyhow!(e))?;
     let max_head_age_ms = required_gate_timing("max-head-age-ms", args.max_head_age_ms, mode)?;
+    let head_stale_halt_ms = args.head_stale_halt_ms.ok_or_else(|| {
+        anyhow::anyhow!("startup error: --head-stale-halt-ms is required")
+    })?;
+    anyhow::ensure!(head_stale_halt_ms > max_head_age_ms,
+        "head_stale_halt_ms must exceed max_head_age_ms to preserve the refuse-only interval");
     let nonce_ahead_grace_ns = required_gate_timing(
         "nonce-ahead-grace-ns", args.nonce_ahead_grace_ns, mode)?;
     let poller_stale_bound_ns = required_gate_timing(
@@ -923,11 +932,26 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     let start_instant = Instant::now();
     let target_duration = args.duration_s.map(Duration::from_secs);
+    let mut head_outage = HeadOutageLatch::default();
 
     // Main Engine Hot Path Loop
     rh_ctl::events::set_hot_path_thread(true);
 
     while !stop_flag.load(Ordering::Relaxed) {
+        let now_mono_ms = rh_hotpath::clock::mono_ns() / 1_000_000;
+        let node_status = rh_hotpath::node::latest_node_head_status();
+        if head_outage.observe(
+            HeadStatus { age_ms: node_status.age_ms, ws_up: node_status.ws_up },
+            now_mono_ms,
+            max_head_age_ms,
+            head_stale_halt_ms,
+        ) {
+            gate.halt_with_alert(
+                "NODE_HEAD_STALE_PROLONGED",
+                head_outage.stale_duration_ms(now_mono_ms),
+            );
+        }
+
         if let Some(target) = target_duration {
             if start_instant.elapsed() >= target {
                 break;
@@ -1107,6 +1131,79 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 fn validate_max_head_age_ms(value: u64) -> anyhow::Result<()> {
     anyhow::ensure!(value <= 1000, "max_head_age_ms must be <= 1000");
     Ok(())
+}
+
+#[derive(Default)]
+struct HeadOutageLatch {
+    stale_since_ms: Option<u64>,
+    latched: bool,
+}
+
+#[cfg(test)]
+mod head_outage_latch_tests {
+    use super::HeadOutageLatch;
+    use rh_ctl::clock::HeadStatus;
+
+    #[test]
+    fn ten_minute_outage_latches_across_head_recovery() {
+        let mut latch = HeadOutageLatch::default();
+        let down = HeadStatus { age_ms: None, ws_up: false };
+        let fresh = HeadStatus { age_ms: Some(0), ws_up: true };
+
+        assert!(!latch.observe(down, 0, 300, 600_000));
+        assert!(!latch.observe(down, 599_999, 300, 600_000));
+        assert!(latch.observe(down, 600_000, 300, 600_000));
+        assert!(latch.is_latched());
+        assert!(!latch.observe(fresh, 600_001, 300, 600_000));
+        assert!(latch.is_latched(), "fresh head must not clear prolonged-outage halt");
+    }
+
+    #[test]
+    fn short_staleness_recovers_without_latching() {
+        let mut latch = HeadOutageLatch::default();
+        let stale = HeadStatus { age_ms: Some(301), ws_up: true };
+        let fresh = HeadStatus { age_ms: Some(0), ws_up: true };
+        assert!(!latch.observe(stale, 10, 300, 600_000));
+        assert!(!latch.observe(fresh, 1_000, 300, 600_000));
+        assert!(!latch.is_latched());
+        assert_eq!(latch.stale_duration_ms(1_000), 0);
+    }
+}
+
+impl HeadOutageLatch {
+    /// Returns true only on the transition into the permanent halt state.
+    fn observe(
+        &mut self,
+        status: HeadStatus,
+        now_ms: u64,
+        max_head_age_ms: u64,
+        halt_after_ms: u64,
+    ) -> bool {
+        if self.latched {
+            return false;
+        }
+        if status.ws_up && status.age_ms.is_some_and(|age| age <= max_head_age_ms) {
+            self.stale_since_ms = None;
+            return false;
+        }
+        let stale_since = *self.stale_since_ms.get_or_insert(now_ms);
+        if now_ms.saturating_sub(stale_since) >= halt_after_ms {
+            self.latched = true;
+            return true;
+        }
+        false
+    }
+
+    fn stale_duration_ms(&self, now_ms: u64) -> u64 {
+        self.stale_since_ms
+            .map(|start| now_ms.saturating_sub(start))
+            .unwrap_or(0)
+    }
+
+    #[cfg(test)]
+    fn is_latched(&self) -> bool {
+        self.latched
+    }
 }
 
 fn required_gate_timing(name: &str, value: Option<u64>, mode: EngineMode) -> anyhow::Result<u64> {
