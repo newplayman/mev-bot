@@ -8,7 +8,17 @@ Forwarding pauses while:
   * or the P4 pause file exists (--pause-file).
 Health probes do NOT call upstream when pause-file exists.
 Admission recheck occurs immediately after bucket wait before forwarding to close stale admission.
-Enforces read-only method allowlist; rejects send/sign/wallet/admin/debug methods.
+Enforces read-only method allowlist including eth_gasPrice; rejects send/sign/wallet/admin/debug methods.
+
+Accounting and Metrics:
+  * paused_s_total: cumulative waiter-seconds (per-waiter 0.1s increments in wait_open).
+    When multiple requests wait concurrently, this accumulates concurrency * pause duration,
+    and is NOT wall-clock pause duration (wall pause). Aliased as paused_waiter_s_total.
+  * upstream_error: count of upstream network / HTTP errors.
+  * client_response_error: count of client disconnect / BrokenPipe errors during response writing.
+    BrokenPipe during response delivery does NOT retry upstream and does NOT increment upstream_error.
+  * errors: backward-compatible metric tracking total errors (upstream_error + client_response_error).
+
 Stats line every 60 s to --stats (JSONL).
 """
 import argparse
@@ -33,6 +43,7 @@ READ_ONLY_ALLOWLIST = frozenset({
     "eth_getBlockTransactionCountByNumber",
     "eth_call",
     "eth_estimateGas",
+    "eth_gasPrice",
     "eth_getCode",
     "eth_getStorageAt",
     "eth_getBalance",
@@ -61,6 +72,7 @@ DENY_PREFIXES = (
     "miner_",
     "engine_",
     "txpool_",
+    "wallet_",
 )
 
 
@@ -117,12 +129,50 @@ class Gate:
         self.bad = 0
         self.lock = threading.Lock()
         self.fwd = 0
-        self.err = 0
+        self.err = 0  # compat metric: total errors (upstream + client response)
+        self.upstream_err = 0  # upstream failure count
+        self.client_err = 0  # client response / disconnect failure count
         self.denied = 0
-        self.paused_s = 0.0
+        self.paused_s = 0.0  # cumulative waiter-seconds (per-waiter 0.1s increments in wait_open)
         self.t0 = time.time()
         self.last_lag: Optional[float] = None
         self.last_health_reason = "init"
+
+    @property
+    def upstream_error(self) -> int:
+        return self.upstream_err
+
+    @upstream_error.setter
+    def upstream_error(self, val: int) -> None:
+        self.upstream_err = val
+
+    @property
+    def client_response_error(self) -> int:
+        return self.client_err
+
+    @client_response_error.setter
+    def client_response_error(self, val: int) -> None:
+        self.client_err = val
+
+    @property
+    def client_error(self) -> int:
+        return self.client_err
+
+    @client_error.setter
+    def client_error(self, val: int) -> None:
+        self.client_err = val
+
+    @property
+    def errors(self) -> int:
+        return self.err
+
+    @errors.setter
+    def errors(self, val: int) -> None:
+        self.err = val
+
+    @property
+    def paused_waiter_s_total(self) -> float:
+        return self.paused_s
 
     def upstream(self, body: bytes) -> bytes:
         req = urllib.request.Request(self.a.upstream, data=body, headers={"content-type": "application/json"})
@@ -196,6 +246,11 @@ class Gate:
         return False
 
     def wait_open(self) -> None:
+        """Waits while gate is paused.
+        Increments paused_s by 0.1s per waiter per 0.1s sleep.
+        This metric accumulates waiter-seconds across concurrent waiting handlers,
+        and is NOT wall-clock pause duration (wall pause).
+        """
         while self.is_paused():
             time.sleep(0.1)
             with self.lock:
@@ -248,6 +303,7 @@ class Gate:
                     "rps_60s": round((self.fwd - last_fwd) / dt, 2),
                     "rps_avg": round(self.fwd / dt_avg, 2),
                     "paused_s_total": round(self.paused_s, 1),
+                    "paused_waiter_s_total": round(self.paused_s, 1),
                     "paused_now": self.is_paused(),
                     "p4_paused": self.is_p4_paused(),
                     "unlimited_config": (self.a.max_rps == 0.0),
@@ -255,6 +311,8 @@ class Gate:
                     "health_ok": health_ok,
                     "health_reason": health_reason,
                     "errors": self.err,
+                    "upstream_error": self.upstream_err,
+                    "client_response_error": self.client_err,
                     "denied": self.denied,
                     "last_lag_s": None if self.last_lag is None else round(self.last_lag, 2),
                 }
@@ -278,36 +336,59 @@ def make_handler(g: Gate):
             try:
                 msg = json.loads(body)
             except Exception:
-                return self._send(400, b'{"error":"bad json"}')
+                try:
+                    self._send(400, b'{"error":"bad json"}')
+                except Exception:
+                    pass
+                return
             calls = msg if isinstance(msg, list) else [msg]
             for c in calls:
-                method = c.get("method", "")
+                method = c.get("method", "") if isinstance(c, dict) else ""
                 if not is_method_allowed(method):
                     with g.lock:
                         g.denied += 1
                     call_id = calls[0].get("id") if isinstance(calls[0], dict) else None
-                    return self._send(
-                        200,
-                        json.dumps({
-                            "jsonrpc": "2.0",
-                            "id": call_id,
-                            "error": {
-                                "code": -32601,
-                                "message": f"denied by rpc_gate: method not allowed (read-only allowlist, denied: {method})"
-                            }
-                        }).encode()
-                    )
+                    try:
+                        self._send(
+                            200,
+                            json.dumps({
+                                "jsonrpc": "2.0",
+                                "id": call_id,
+                                "error": {
+                                    "code": -32601,
+                                    "message": f"denied by rpc_gate: method not allowed (read-only allowlist, denied: {method})"
+                                }
+                            }).encode()
+                        )
+                    except Exception:
+                        pass
+                    return
 
             g.wait_admission(len(calls))
             try:
                 out = g.upstream(body)
-                with g.lock:
-                    g.fwd += len(calls)
-                self._send(200, out)
             except Exception as e:
                 with g.lock:
+                    g.upstream_err += 1
                     g.err += 1
-                self._send(502, json.dumps({"error": str(e)[:200]}).encode())
+                try:
+                    self._send(502, json.dumps({"error": str(e)[:200]}).encode())
+                except Exception:
+                    # Upstream already failed; client disconnect during 502 must NOT double count
+                    pass
+                return
+
+            with g.lock:
+                g.fwd += len(calls)
+
+            try:
+                self._send(200, out)
+            except Exception:
+                with g.lock:
+                    g.client_err += 1
+                    g.err += 1
+                # Never retry upstream after reply BrokenPipe
+                return
 
         def _send(self, code, data):
             self.send_response(code)
