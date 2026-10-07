@@ -5,7 +5,7 @@ edition = "2024"
 
 [features]
 default = []
-test-mock = ["rh_sender/test-mock", "rh_ctl/test-helpers"]
+test-mock = ["rh_sender/test-mock", "rh_ctl/test-helpers", "rh_plan/test-mock"]
 
 [dependencies]
 rh_ctl = { path = "../rh_ctl" }

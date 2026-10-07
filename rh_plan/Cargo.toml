@@ -3,6 +3,10 @@ name = "rh_plan"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+test-mock = []
+
 [dependencies]
 alloy-primitives = { version = "1.7.3", features = ["serde"] }
 alloy-sol-types = "1.7.3"
