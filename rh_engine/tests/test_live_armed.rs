@@ -441,6 +441,78 @@ fn test_live_startup_refused_when_limits_executor_address_mismatches() {
 }
 
 #[test]
+fn test_live_startup_refused_without_max_orders_session() {
+    let _lock = lock_env();
+    let tmp = tempdir().unwrap();
+    let rpc_stop = Arc::new(AtomicBool::new(false));
+    let rpc_url = spawn_fake_rpc_with_nonce(rpc_stop.clone(), Some("0x1"));
+    let key_file = create_valid_key_file(tmp.path());
+    let limits_file = create_valid_limits_file(tmp.path());
+
+    // 1. Missing max-orders-session (must refuse, no implicit default 20)
+    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(limits_file.clone()));
+    args.max_orders_session = None;
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+    std::env::remove_var("RH_LIVE_ARMED");
+    assert!(
+        err.to_string().contains("requires --max-orders-session"),
+        "Must require --max-orders-session: {}",
+        err
+    );
+
+    // 2. Zero max-orders-session (must refuse)
+    let mut args_zero = make_base_run_args(tmp.path(), &rpc_url, Some(key_file), Some(limits_file));
+    args_zero.max_orders_session = Some(0);
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    let err_zero = run_engine(args_zero, Arc::new(AtomicBool::new(false))).unwrap_err();
+    std::env::remove_var("RH_LIVE_ARMED");
+    assert!(
+        err_zero.to_string().contains("refuses --max-orders-session 0"),
+        "Must refuse 0 max orders: {}",
+        err_zero
+    );
+
+    rpc_stop.store(true, Ordering::Relaxed);
+}
+
+#[test]
+fn test_live_startup_refused_without_max_worst_gas_wei_session() {
+    let _lock = lock_env();
+    let tmp = tempdir().unwrap();
+    let rpc_stop = Arc::new(AtomicBool::new(false));
+    let rpc_url = spawn_fake_rpc_with_nonce(rpc_stop.clone(), Some("0x1"));
+    let key_file = create_valid_key_file(tmp.path());
+    let limits_file = create_valid_limits_file(tmp.path());
+
+    // 1. Missing max-worst-gas-wei-session (must refuse)
+    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(limits_file.clone()));
+    args.max_worst_gas_wei_session = None;
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+    std::env::remove_var("RH_LIVE_ARMED");
+    assert!(
+        err.to_string().contains("requires --max-worst-gas-wei-session"),
+        "Must require --max-worst-gas-wei-session: {}",
+        err
+    );
+
+    // 2. Zero max-worst-gas-wei-session (must refuse)
+    let mut args_zero = make_base_run_args(tmp.path(), &rpc_url, Some(key_file), Some(limits_file));
+    args_zero.max_worst_gas_wei_session = Some("0".to_string());
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    let err_zero = run_engine(args_zero, Arc::new(AtomicBool::new(false))).unwrap_err();
+    std::env::remove_var("RH_LIVE_ARMED");
+    assert!(
+        err_zero.to_string().contains("refuses --max-worst-gas-wei-session 0"),
+        "Must refuse 0 worst gas session cap: {}",
+        err_zero
+    );
+
+    rpc_stop.store(true, Ordering::Relaxed);
+}
+
+#[test]
 fn test_live_startup_refused_when_live_stop_file_present() {
     let _lock = lock_env();
     let tmp = tempdir().unwrap();

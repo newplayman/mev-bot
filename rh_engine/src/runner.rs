@@ -597,7 +597,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 EXECUTOR_ADDRESS
             );
         }
-        if args.max_orders_session == Some(0) {
+        let session_max_orders = args
+            .max_orders_session
+            .ok_or_else(|| anyhow::anyhow!("L3 live mode requires --max-orders-session (no implicit default)"))?;
+        if session_max_orders == 0 {
             anyhow::bail!("L3 live session limit refuses --max-orders-session 0");
         }
         let session_gas_cap = args
@@ -815,16 +818,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         poller_continuous_stale_halt_ns,
     };
 
-    // Session limits determination (P4 / L3)
-    #[cfg(feature = "live")]
-    let default_max_orders = if mode == EngineMode::Live { Some(20) } else { None };
-    #[cfg(not(feature = "live"))]
-    let default_max_orders = None;
-
     // 10. Signer setup. refuse/shadow construct NO signer (no key material in the process). Only the test-mock
     //     mock-live mode derives the public golden test signer; there is no other signer constructor in the
     //     engine (the live loader `rh_submit::signer_load::load_signer_from_files` is not wired to any mode yet).
-    let effective_max_orders = args.max_orders_session.or(default_max_orders);
+    let effective_max_orders = args.max_orders_session;
     let effective_max_worst_wei = args
         .max_worst_gas_wei_session
         .as_deref()
