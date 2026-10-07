@@ -172,26 +172,40 @@ impl LiveRpc {
                     "HTTP absolute deadline exceeded while reading {what}"
                 )));
             }
-            reader
-                .get_mut()
-                .set_read_timeout(Some(remaining))
-                .map_err(|e| RpcError::Io(e.to_string()))?;
-            let mut byte = [0u8; 1];
-            match reader.read(&mut byte) {
-                Ok(0) if out.is_empty() => return Ok(out),
-                Ok(0) => return Err(RpcError::Io(format!("connection closed in {what}"))),
-                Ok(_) => {
-                    out.push(byte[0]);
-                    if out.len() > cap {
-                        return Err(RpcError::MalformedResponse(format!(
-                            "HTTP {what} exceeds {cap} byte limit"
-                        )));
-                    }
-                    if byte[0] == b'\n' {
-                        return Ok(out);
-                    }
-                }
-                Err(e) => return Err(RpcError::Io(format!("HTTP {what}: {e}"))),
+            // Set the socket timeout only when BufReader has no cached bytes and the
+            // following fill_buf can block on the socket. Updating SO_RCVTIMEO for
+            // every byte was especially expensive on headers split across reads.
+            if reader.buffer().is_empty() {
+                reader
+                    .get_mut()
+                    .set_read_timeout(Some(remaining))
+                    .map_err(|e| RpcError::Io(e.to_string()))?;
+            }
+
+            let buffer = reader
+                .fill_buf()
+                .map_err(|e| RpcError::Io(format!("HTTP {what}: {e}")))?;
+            if buffer.is_empty() {
+                return Err(RpcError::Io(format!("connection closed in {what}")));
+            }
+
+            let remaining_cap = cap.saturating_sub(out.len());
+            let scan_len = buffer.len().min(remaining_cap.saturating_add(1));
+            let scanned = &buffer[..scan_len];
+            let take = scanned
+                .iter()
+                .position(|byte| *byte == b'\n')
+                .map_or(scan_len, |newline| newline + 1);
+            if take > remaining_cap {
+                return Err(RpcError::MalformedResponse(format!(
+                    "HTTP {what} exceeds {cap} byte limit"
+                )));
+            }
+            let ended = scanned[take - 1] == b'\n';
+            out.extend_from_slice(&scanned[..take]);
+            reader.consume(take);
+            if ended {
+                return Ok(out);
             }
         }
     }
@@ -750,6 +764,38 @@ mod bounded_response_tests {
         .unwrap_err();
         assert!(err.to_string().contains("header line exceeds"));
         let _ = server.join();
+    }
+
+    #[test]
+    fn unterminated_http_line_fails_closed_on_eof() {
+        let (stream, server) = response_head("HTTP/1.1 200 OK");
+        let err = LiveRpc::read_http_response(
+            &mut BufReader::new(stream),
+            Some(1024),
+            Instant::now() + Duration::from_secs(1),
+        )
+        .unwrap_err();
+        assert!(
+            err.to_string().contains("connection closed in status line"),
+            "{err}"
+        );
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn incomplete_header_block_fails_closed_on_eof() {
+        let (stream, server) = response_head("HTTP/1.1 200 OK\r\n");
+        let err = LiveRpc::read_http_response(
+            &mut BufReader::new(stream),
+            Some(1024),
+            Instant::now() + Duration::from_secs(1),
+        )
+        .unwrap_err();
+        assert!(
+            err.to_string().contains("connection closed in header line"),
+            "{err}"
+        );
+        server.join().unwrap();
     }
 
     #[test]
