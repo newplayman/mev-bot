@@ -176,7 +176,8 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
              eth_usd: float|None=None, attribution_path: Path|None=None, topic_path: Path|None=None,
              big_swap_usd: float=10000, new_pool_blocks: int=100, aggregate_routes: set[str]|None=None,
              registry_path: Path|None=None,
-             seed: int=5091, extra_logs_path: Path|None=None) -> dict:
+             seed: int=5091, extra_logs_path: Path|None=None,
+             implausible_floor_usd: float=1000, implausible_input_fraction: float=0.50) -> dict:
     txmeta={x.get("hash","").lower():x for x in load_rows(txmeta_path)}
     sample_fracs={float(x["sample_frac"]) for x in txmeta.values() if x.get("sample_frac") is not None}
     sample_frac=next(iter(sample_fracs)) if len(sample_fracs)==1 else None
@@ -322,7 +323,19 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
             all_prices=dict(prices)
             if eth_usd and eth_usd>0: all_prices[attr.NATIVE_ETH]=eth_usd
             usd,token_usd=attr.net_usd_by_token(dict(net_by_token),all_dec,all_prices)
+            unpriced_tokens={t:str(v) for t,v in net_by_token.items()
+                             if v and (all_dec.get(t) is None or all_prices.get(t) is None or all_prices.get(t,0)<=0)}
+            priced_input_usd=0.0
+            for token,raw in net_by_token.items():
+                spend_raw=-(raw+gas) if token==attr.NATIVE_ETH else -raw
+                d,p=all_dec.get(token),all_prices.get(token)
+                if spend_raw>0 and d is not None and p is not None and p>0:
+                    priced_input_usd += spend_raw/(10**d)*p
             cw_amount=cw_confirmed_amount(cw_entry)
+            if unpriced_tokens:
+                rows.append({"tx_hash":h,"block":block,"category":"UNPRICED","net_usd":None,
+                    "token_net_usd":token_usd,"evidence_grade":"UNPRICED",
+                    "evidence":{"unpriced_token_net_raw":unpriced_tokens,"token_net_raw":{t:str(v) for t,v in net_by_token.items() if v}}}); continue
             if cw_status in ("CONFIRMED","CONFIRMED_SINK"):
                 if cw_amount is not None: usd=float(cw_amount)
             elif cw_status in ("UNWRAPPED_NATIVE","UNKNOWN_NATIVE"):
@@ -335,6 +348,13 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
                 rows.append({"tx_hash":h,"block":block,"category":"UNPRICED","net_usd":None,"token_net_usd":token_usd,"evidence_grade":"UNPRICED"}); continue
             if usd<=0 and cw_status not in ("CONFIRMED","CONFIRMED_SINK"):
                 rows.append({"tx_hash":h,"block":block,"category":"NOT_PROFITABLE","net_usd":round(usd,8),"token_net_usd":token_usd,"beneficiary":txfrom or txto or "UNKNOWN","primary_pool":None,"evidence_grade":"REALIZED_ONCHAIN"}); continue
+            plausibility_threshold=max(implausible_floor_usd,priced_input_usd*implausible_input_fraction)
+            if usd>plausibility_threshold and cw_status not in ("CONFIRMED","CONFIRMED_SINK"):
+                rows.append({"tx_hash":h,"block":block,"category":"IMPLAUSIBLE_PROFIT","net_usd":round(usd,8),
+                    "token_net_usd":token_usd,"beneficiary":txfrom or txto or "UNKNOWN","evidence_grade":"UNCONFIRMED",
+                    "evidence":{"reason":"net exceeds plausibility threshold without cw confirmation",
+                        "priced_input_usd":round(priced_input_usd,8),"threshold_usd":round(plausibility_threshold,8),
+                        "threshold_parameters":{"floor_usd":implausible_floor_usd,"input_fraction":implausible_input_fraction}}}); continue
             evidence={"beneficiaries":sorted(actors),"token_net_usd":token_usd,"gas_wei":str(gas),"gas_usd":(gas/1e18*eth_usd if eth_usd else None),"gas_basis":"gasUsed*effectiveGasPrice; l1Fee excluded"}
             cat=None
             if cw_status in ("CONFIRMED","CONFIRMED_SINK"):
@@ -442,7 +462,7 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
     # Summaries, contiguous clusters separated by at most three blocks.
     cats=defaultdict(list)
     for r in rows:
-        if r["category"] not in ("UNPRICED","CLASSIFICATION_ERROR"): cats[r["category"]].append(r)
+        if r["category"] not in ("UNPRICED","CLASSIFICATION_ERROR","IMPLAUSIBLE_PROFIT"): cats[r["category"]].append(r)
     for name in ("CYCLIC","CYCLIC_UNCONFIRMED","NATIVE_UNVERIFIED","CLOSED_CYCLE","NOT_CLOSED","UNRESOLVED_POOL","UNKNOWN","NEW_POOL","BACKRUN","DATA_MISSING","DATA_UNAVAILABLE","NOT_PROFITABLE","SANDWICH","JIT","LIQUIDATION","ORACLE_BACKRUN","AGG_SETTLE","UNVERIFIED_LIQUIDATION"):
         cats.setdefault(name,[])
     summaries={}
@@ -457,7 +477,8 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
         if cur: clusters.append(cur)
         largest=sorted(clusters,key=lambda c:sum(x["net_usd"] or 0 for x in c),reverse=True)
         total=sum(amounts); drop=sum(sum(x["net_usd"] or 0 for x in c) for c in largest[:5])
-        summaries[name]={"count":len(items),"realized_net_usd":round(total,8),"net_usd_null_count":sum(r.get("net_usd") is None for r in items),"usd_per_hour_lower_bound":None,"top1_concentration":top[0]/total if total else None,"top3_concentration":sum(top[:3])/total if total else None,"drop_top5_clusters_usd":round(total-drop,8),"cluster_count":len(clusters),"position_distribution":position_distribution(name,items),"evidence_grade":"推算" if name in ("CYCLIC_UNCONFIRMED","CLOSED_CYCLE","NOT_CLOSED","UNRESOLVED_POOL") else "REALIZED_ONCHAIN"}
+        is_directional=name=="NOT_PROFITABLE"
+        summaries[name]={"count":len(items),"realized_net_usd":None if is_directional else round(total,8),"net_usd_null_count":sum(r.get("net_usd") is None for r in items),"usd_per_hour_lower_bound":None,"top1_concentration":None if is_directional else (top[0]/total if total else None),"top3_concentration":None if is_directional else (sum(top[:3])/total if total else None),"drop_top5_clusters_usd":None if is_directional else round(total-drop,8),"cluster_count":len(clusters),"position_distribution":position_distribution(name,items),"evidence_grade":"方向性净流（非损失口径）" if is_directional else ("推算" if name in ("CYCLIC_UNCONFIRMED","CLOSED_CYCLE","NOT_CLOSED","UNRESOLVED_POOL") else "REALIZED_ONCHAIN")}
         if sample_frac is not None:
             summaries[name]["sample_frac"] = sample_frac
             if name in ("SANDWICH", "JIT", "BACKRUN"):
@@ -494,7 +515,9 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
             except (TypeError,ValueError): pass
     first_ts,last_ts=block_times.get(start),block_times.get(end)
     window_seconds=last_ts-first_ts if first_ts is not None and last_ts is not None and last_ts>first_ts else None
-    for summary in summaries.values(): summary["usd_per_hour_lower_bound"]=round(summary["realized_net_usd"]*3600/window_seconds,8) if window_seconds else None
+    for summary in summaries.values():
+        if summary["realized_net_usd"] is not None:
+            summary["usd_per_hour_lower_bound"]=round(summary["realized_net_usd"]*3600/window_seconds,8) if window_seconds else None
     def amount(row):
         if not isinstance(row,dict): return None
         v=row.get("gross_profit_usd")
@@ -509,14 +532,23 @@ def classify(shards_dir: Path, txmeta_path: Path, decimals_path: Path|None=None,
         if a is not None and b is not None: diffs.append(b-a)
     reconcile={"cw_count":len(cw_map),"local_cyclic_count":len(classified_cyclic),"intersection_count":len(common),"cw_only":sorted(set(cw_map)-set(classified_cyclic)),"local_only":sorted(set(classified_cyclic)-set(cw_map)),"amount_difference_usd":round(sum(diffs),8) if diffs else None,"amount_comparable_count":len(diffs)}
     qb1=qb1_position_statistics(cw,txmeta,observed_max_index) if cw else None
+    implausible=sorted((r for r in rows if r["category"]=="IMPLAUSIBLE_PROFIT"),key=lambda r:r["net_usd"] or 0,reverse=True)
     native_cycle_summary={name:{"count":summaries[name]["count"],"economic_profit_usd":summaries[name]["realized_net_usd"],"amount_null_count":summaries[name]["net_usd_null_count"],"drop_top5_clusters_usd":summaries[name]["drop_top5_clusters_usd"],"evidence_grade":"推算"} for name in ("CLOSED_CYCLE","NOT_CLOSED","UNRESOLVED_POOL")}
-    return {"window":{"from_block":start,"to_block":end,"window_seconds":window_seconds,"timestamp_source":"shard blockTimestamp, then txmeta blockTimestamp/timestamp"},"sample_frac":sample_frac,"summary":summaries,"native_cycle_closure_summary":native_cycle_summary,"position_distribution_definition":"CYCLIC and CYCLIC_UNCONFIRMED use cw attribution episode lag_blocks: 1 means qb+1 and >=2 means multiple blocks; lag 0 is impossible. BACKRUN, SANDWICH and ORACLE_BACKRUN use trigger-event block minus profitable transaction block (same-block=0). Classes without a defined trigger report NOT_APPLICABLE.","qb1_position_statistics":qb1,"classification_errors":{"count":sum(r["category"]=="CLASSIFICATION_ERROR" for r in rows)},"data_missing":{"count":sum(r["category"]=="DATA_MISSING" for r in rows)},"not_profitable":{"count":sum(r["category"]=="NOT_PROFITABLE" for r in rows)},"unpriced":{"count":sum(r["category"]=="UNPRICED" for r in rows),"rows":[r for r in rows if r["category"]=="UNPRICED"]},"unverified_liquidation_count":sum(r["category"]=="UNVERIFIED_LIQUIDATION" for r in rows),"unknown_sample":{"top_amount":amount_top,"random_seed":seed,"random_tx_hashes":random_extra},"transactions":rows,"cw_reconciliation":reconcile,"limitations":["Pure native ETH internal transfers without logs are not observable.","Strategy inference fields are heuristic where protocol-specific decoding is unavailable.","QB+1 relative positions use the max observed transaction index as a block transaction-count lower bound; index 0 is Nitro's system transaction and excluded."]}
+    return {"window":{"from_block":start,"to_block":end,"window_seconds":window_seconds,"timestamp_source":"shard blockTimestamp, then txmeta blockTimestamp/timestamp"},"sample_frac":sample_frac,"summary":summaries,"implausible_profit":{"count":len(implausible),"parameters":{"floor_usd":implausible_floor_usd,"input_fraction":implausible_input_fraction},"top20":implausible[:20]},"native_cycle_closure_summary":native_cycle_summary,"position_distribution_definition":"CYCLIC and CYCLIC_UNCONFIRMED use cw attribution episode lag_blocks: 1 means qb+1 and >=2 means multiple blocks; lag 0 is impossible. BACKRUN, SANDWICH and ORACLE_BACKRUN use trigger-event block minus profitable transaction block (same-block=0). Classes without a defined trigger report NOT_APPLICABLE.","qb1_position_statistics":qb1,"classification_errors":{"count":sum(r["category"]=="CLASSIFICATION_ERROR" for r in rows)},"data_missing":{"count":sum(r["category"]=="DATA_MISSING" for r in rows)},"not_profitable":{"count":sum(r["category"]=="NOT_PROFITABLE" for r in rows)},"unpriced":{"count":sum(r["category"]=="UNPRICED" for r in rows),"rows":[r for r in rows if r["category"]=="UNPRICED"]},"unverified_liquidation_count":sum(r["category"]=="UNVERIFIED_LIQUIDATION" for r in rows),"unknown_sample":{"top_amount":amount_top,"random_seed":seed,"random_tx_hashes":random_extra},"transactions":rows,"cw_reconciliation":reconcile,"limitations":["Pure native ETH internal transfers without logs are not observable.","Strategy inference fields are heuristic where protocol-specific decoding is unavailable.","QB+1 relative positions use the max observed transaction index as a block transaction-count lower bound; index 0 is Nitro's system transaction and excluded."]}
 
 def render_md(data):
     out=["# Profit census","",f"Window: {data['window']}",f"抽样比例：{data.get('sample_frac') if data.get('sample_frac') is not None else '全量/混合未知'}","","| 分类 | 笔数 | 已实现净额 USD | USD/h 下界 | 去前5簇 USD | position_distribution |", "|---|---:|---:|---:|---:|---|"]
     for k,v in sorted(data["summary"].items()):
         pos=v["position_distribution"] if isinstance(v["position_distribution"],str) else json.dumps(v["position_distribution"],ensure_ascii=False,sort_keys=True)
-        out.append(f"| {k} | {v['count']} | {v['realized_net_usd']} | {v['usd_per_hour_lower_bound']} | {v['drop_top5_clusters_usd']} | {pos} |")
+        if k=="NOT_PROFITABLE":
+            out.append(f"| {k} | {v['count']} | 方向性净流（非损失口径） | n/a | n/a | {pos} |")
+        else:
+            out.append(f"| {k} | {v['count']} | {v['realized_net_usd']} | {v['usd_per_hour_lower_bound']} | {v['drop_top5_clusters_usd']} | {pos} |")
+    implausible=data.get("implausible_profit",{})
+    out += ["",f"IMPLAUSIBLE_PROFIT: {implausible.get('count',0)} 笔（单独审查，不计入头条；阈值 {implausible.get('parameters',{})}）","","| 排名 | tx_hash | 净额 USD | 投入估计 USD | 门槛 USD |","|---:|---|---:|---:|---:|"]
+    for i,row in enumerate(implausible.get("top20",[]),1):
+        ev=row.get("evidence",{})
+        out.append(f"| {i} | {row['tx_hash']} | {row['net_usd']} | {ev.get('priced_input_usd')} | {ev.get('threshold_usd')} |")
     out += ["", data.get("position_distribution_definition", "")]
     pos=data.get("qb1_position_statistics")
     if pos:
@@ -545,7 +577,7 @@ def trace_sample(rpc: Any, tx_hashes: list[str], limit: int=10) -> dict:
 def parse_args(argv=None):
     p=argparse.ArgumentParser(); sub=p.add_subparsers(dest="command",required=True); c=sub.add_parser("classify")
     for n in ("shards-dir","txmeta","out"): c.add_argument("--"+n,required=True,type=Path)
-    c.add_argument("--decimals",type=Path); c.add_argument("--prices",type=Path); c.add_argument("--eth-usd",type=float); c.add_argument("--attribution",type=Path); c.add_argument("--topic-census",type=Path); c.add_argument("--extra-logs",type=Path,help="JSONL or JSONL.GZ from topic_census event_fetch"); c.add_argument("--registry",type=Path); c.add_argument("--routes",type=Path,help="JSON array or {routes:[addresses]}"); c.add_argument("--big-swap-usd",type=float,default=10000); c.add_argument("--new-pool-blocks",type=int,default=100); c.add_argument("--seed",type=int,default=5091)
+    c.add_argument("--decimals",type=Path); c.add_argument("--prices",type=Path); c.add_argument("--eth-usd",type=float); c.add_argument("--attribution",type=Path); c.add_argument("--topic-census",type=Path); c.add_argument("--extra-logs",type=Path,help="JSONL or JSONL.GZ from topic_census event_fetch"); c.add_argument("--registry",type=Path); c.add_argument("--routes",type=Path,help="JSON array or {routes:[addresses]}"); c.add_argument("--big-swap-usd",type=float,default=10000); c.add_argument("--new-pool-blocks",type=int,default=100); c.add_argument("--implausible-floor-usd",type=float,default=1000); c.add_argument("--implausible-input-fraction",type=float,default=0.50); c.add_argument("--seed",type=int,default=5091)
     t=sub.add_parser("trace-sample"); t.add_argument("--rpc",required=True); t.add_argument("--tx-list",type=Path,required=True); t.add_argument("--out",type=Path,required=True); t.add_argument("--limit",type=int,default=10); t.add_argument("--max-rps",type=float,default=2); t.add_argument("--health-url")
     return p.parse_args(argv)
 
@@ -558,5 +590,6 @@ def main(argv=None):
     routes=set()
     if a.routes:
         rd=read_json(a.routes); routes={str(x).lower() for x in (rd.get("routes",[]) if isinstance(rd,dict) else rd)}
-    d=classify(a.shards_dir,a.txmeta,a.decimals,a.prices,a.eth_usd,a.attribution,a.topic_census,a.big_swap_usd,a.new_pool_blocks,aggregate_routes=routes,registry_path=a.registry,seed=a.seed,extra_logs_path=a.extra_logs); a.out.write_text(json.dumps(d,indent=2)+"\n"); a.out.with_suffix(".md").write_text(render_md(d)); return 0
+    if a.implausible_floor_usd < 0 or a.implausible_input_fraction < 0: raise ValueError("implausibility thresholds must be nonnegative")
+    d=classify(a.shards_dir,a.txmeta,a.decimals,a.prices,a.eth_usd,a.attribution,a.topic_census,a.big_swap_usd,a.new_pool_blocks,aggregate_routes=routes,registry_path=a.registry,seed=a.seed,extra_logs_path=a.extra_logs,implausible_floor_usd=a.implausible_floor_usd,implausible_input_fraction=a.implausible_input_fraction); a.out.write_text(json.dumps(d,indent=2)+"\n"); a.out.with_suffix(".md").write_text(render_md(d)); return 0
 if __name__=="__main__": sys.exit(main())

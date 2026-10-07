@@ -93,6 +93,43 @@ def test_classifier_preserves_unpriced_positive_receipt(tmp_path):
     assert out["unpriced"]["rows"][0]["tx_hash"]==h
 
 
+def test_real_transfer_golden_unpriced_outflow_is_not_profit(tmp_path):
+    fixture=json.loads((Path(__file__).parent/"fixtures"/"p5_golden"/"records.json").read_text())["unpriced_real_tx"]
+    tx=fixture["txmeta"]; token=tx["transfers"][0]["address"]
+    row=_run_rows_full(tmp_path,[tx],decimals={token:6},prices={token:1})[0]
+    assert row["tx_hash"]==tx["hash"] and row["category"]=="UNPRICED" and row["net_usd"] is None
+    assert row["evidence"]["unpriced_token_net_raw"]=={tx["transfers"][1]["address"]:"-987654321000000000000"}
+
+
+def test_implausible_profit_is_separate_and_parameterized(tmp_path):
+    wallet="0x"+"1"*40; token="0x"+"2"*40
+    meta={"hash":"0x"+"d"*64,"from":wallet,"blockNumber":1,"gasUsed":0,"effectiveGasPrice":0,
+          "transfers":[{"address":token,"from":"0x"+"3"*40,"to":wallet,"value":"2000000000"}]}
+    row=_run_rows_full(tmp_path,[meta],decimals={token:6},prices={token:1},implausible_floor_usd=1000,
+                       implausible_input_fraction=.5)[0]
+    assert row["category"]=="IMPLAUSIBLE_PROFIT"
+    out=classify(tmp_path/"full_strategy_shards",tmp_path/"full_strategy_txmeta.jsonl",
+                 tmp_path/"full_strategy_decimals.json",tmp_path/"full_strategy_prices.json",
+                 implausible_floor_usd=1000,implausible_input_fraction=.5)
+    assert out["implausible_profit"]["count"]==1 and len(out["implausible_profit"]["top20"])==1
+    assert out["summary"]["UNKNOWN"]["count"]==0
+
+
+def test_not_profitable_summary_is_count_only_and_marked_directional(tmp_path):
+    wallet="0x"+"1"*40; token="0x"+"2"*40
+    meta={"hash":"0x"+"e"*64,"from":wallet,"blockNumber":1,"gasUsed":0,"effectiveGasPrice":0,
+          "transfers":[{"address":token,"from":wallet,"to":"0x"+"3"*40,"value":"1000000"}]}
+    _run_rows_full(tmp_path,[meta],decimals={token:6},prices={token:1})
+    out=classify(tmp_path/"full_strategy_shards",tmp_path/"full_strategy_txmeta.jsonl",
+                 tmp_path/"full_strategy_decimals.json",tmp_path/"full_strategy_prices.json")
+    summary=out["summary"]["NOT_PROFITABLE"]
+    assert summary["count"]==1 and summary["realized_net_usd"] is None
+    assert summary["evidence_grade"]=="方向性净流（非损失口径）"
+    from tools.chain_census.profit_census import render_md
+    md=render_md(out)
+    assert "方向性净流（非损失口径）" in md and "NOT_PROFITABLE | 1 | -1.0" not in md
+
+
 def _word(n):
     return (n % (1 << 256)).to_bytes(32, "big").hex()
 
@@ -174,7 +211,8 @@ def _run_rows(tmp_path, metas, pools, *, big_swap_usd=10_000):
 
 
 def _run_rows_full(tmp_path, metas, pools=None, *, routes=None, decimals=None, prices=None,
-                   new_pool_blocks=100, attribution=None, eth_usd=None):
+                   new_pool_blocks=100, attribution=None, eth_usd=None,
+                   implausible_floor_usd=1000, implausible_input_fraction=0.50):
     shards=tmp_path/"full_strategy_shards"; shards.mkdir(exist_ok=True)
     meta=tmp_path/"full_strategy_txmeta.jsonl"
     meta.write_text("".join(json.dumps(x)+"\n" for x in metas))
@@ -186,7 +224,8 @@ def _run_rows_full(tmp_path, metas, pools=None, *, routes=None, decimals=None, p
     if attribution is not None:
         ap=tmp_path/"full_strategy_attribution.json"; ap.write_text(json.dumps(attribution))
     return classify(shards,meta,dp,pp,eth_usd=eth_usd,attribution_path=ap,aggregate_routes=set(routes or ()),
-                    registry_path=rp,new_pool_blocks=new_pool_blocks)["transactions"]
+                    registry_path=rp,new_pool_blocks=new_pool_blocks,implausible_floor_usd=implausible_floor_usd,
+                    implausible_input_fraction=implausible_input_fraction)["transactions"]
 
 
 def _pair_created(pool, li, tx, block=10):
@@ -536,7 +575,7 @@ def test_confirmed_cw_cycle_precedes_missing_registry_and_uses_cw_amount(tmp_pat
     meta={"hash":tx,"from":wallet,"blockNumber":"0x64","transactionIndex":"0x1","gasUsed":"0x10",
           "effectiveGasPrice":"0x10","transfers":[{"address":token,"from":"0x"+"3"*40,"to":wallet,"value":"3000000"}]}
     cw={"transactions":[{"tx_hash":tx,"gross_profit_usd":7.25,"validation":{"status":"CONFIRMED"}}]}
-    row=_run_rows_full(tmp_path,[meta],decimals={token:6},prices={token:1},attribution=cw)[0]
+    row=_run_rows_full(tmp_path,[meta],decimals={token:6},prices={token:1},attribution=cw,eth_usd=2000)[0]
     assert row["category"]=="CYCLIC" and row["net_usd"]==7.25
 
 

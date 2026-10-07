@@ -6,17 +6,28 @@
 
 P5 profit classification computes transaction USD net as the sum of all signed
 beneficiary token balances through the shared attribution receipt/pricing
-helpers. Any nonzero token balance without a price is UNPRICED; a priced net
-at or below zero is NOT_PROFITABLE. Gas is charged as
+helpers. Any nonzero token balance without both a price and decimals is
+UNPRICED, with original raw net quantities preserved in evidence; this takes
+precedence over local cycle labels and cw amount overrides. A priced net at or
+below zero is NOT_PROFITABLE, a directional net-flow bucket rather than a
+strategy-loss measure. Its report summary contains counts only. Positive
+unconfirmed net above `max(--implausible-floor-usd, priced_input_usd *
+--implausible-input-fraction)` is placed in the separate IMPLAUSIBLE_PROFIT
+review bucket (defaults: $1,000 and 50%) and excluded from headline totals;
+the report lists at most 20 largest rows. Gas is charged as
 gasUsed * effectiveGasPrice (the txmeta receipt basis); l1Fee is not added
 again. USD/hour uses the first and last block timestamps observed in the window
 and reports window_seconds plus the timestamp source; it stays null when the
 window has no positive timestamp span.
 
 The fixtures/p5_golden/records.json file contains three small records copied
-from the P3 seg1 raw receipt/shard and attribution outputs: a receipt-confirmed
+from P3 seg1 raw receipt/shard and attribution outputs: a receipt-confirmed
 CYCLIC transaction, a single-swap transaction, and a real V3 Mint log with all
-four topics. The fixture deliberately stores no machine-specific path.
+four topics. It also contains a minimal UNPRICED regression reconstruction
+using the supplied real transaction hash. That exact receipt was not found in
+the local P3 seg1 extracts, so the unknown token address and raw amount are
+synthetic and are explicitly not treated as source observations. The fixture
+deliberately stores no machine-specific path.
 
 `collect.py txmeta` remains resumable and defaults to the historical two-swap
 filter. `--min-swaps 1` includes single-swap transactions even with a registry;

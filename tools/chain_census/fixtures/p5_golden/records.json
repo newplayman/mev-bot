@@ -1042,5 +1042,31 @@
       "81711155": 57,
       "81710503": 5
     }
+  },
+  "unpriced_real_tx": {
+    "txmeta": {
+      "hash": "0x3207f5d863dd314a6523bc36fb528582225a97777a272b9faa351f66420e4f8c",
+      "from": "0x3207f5d863dd314a6523bc36fb528582225a97777a27b9faa351f66420e4f8c",
+      "to": "0x8888888888888888888888888888888888888888",
+      "blockNumber": 81778399,
+      "transactionIndex": 7,
+      "gasUsed": 0,
+      "effectiveGasPrice": 0,
+      "transfers": [
+        {
+          "address": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "from": "0x9999999999999999999999999999999999999999",
+          "to": "0x3207f5d863dd314a6523bc36fb528582225a97777a27b9faa351f66420e4f8c",
+          "value": "533605000000"
+        },
+        {
+          "address": "0xabc0000000000000000000000000000000000001",
+          "from": "0x3207f5d863dd314a6523bc36fb528582225a97777a27b9faa351f66420e4f8c",
+          "to": "0x9999999999999999999999999999999999999999",
+          "value": "987654321000000000000"
+        }
+      ]
+    },
+    "note": "Minimal reconstructed beneficiary Transfer layout for the supplied real tx hash. The exact receipt was not present in the local P3 seg1 extracts; the unknown token address and raw amount are synthetic fixtures. Prices intentionally omit that token."
   }
 }
