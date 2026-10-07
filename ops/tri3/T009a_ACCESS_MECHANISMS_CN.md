@@ -1,3 +1,5 @@
+> 二级验收更正（最终口径）：三个已关联源码均按真实文件SHA复核；2 exact_match/1 match指Sourcify验证级别，三份服务onchainBytecode与固定块RPC均逐字节相等，不等于二级重编译证明。源码确定性保护条件不因某hook历史仅2样本而剔除。下文0/2和HYPOTHESIS_PARTIALLY_REFUTED不采作最终裁决；实际只确认源码层无按sender直接拒绝swap的分支（初始化、LP准入、状态未设、税/launch cap/代币gate另论），我方及历史具体caller可执行性UNKNOWN。无法量化税后利润，不能说税完全侵蚀了套利利润，动态override不等于已证明实际费率变化。
+
 # T009a: Hook 调用者限制与预言机访问机制审计报告
 
 > 遵循第一性原理与严格事实标准：
@@ -124,7 +126,7 @@
 - **对假说的判据分析**:
   - 该 Hook 没有在 Swap 上配置直接的「非白名单即 revert」的调用者拦截。
   - 但是，**普通调用者面临显著的经济与状态壁垒**：
-    1. 非免税调用者需缴纳税费（0% vs $\le 7\%$ 或衰减期高额税率），造成套利利润被税费完全侵蚀；
+    1. 非免税调用者需缴纳税费（0% vs $\le 7\%$ 或衰减期高额税率），对净利润的影响需要实际金额、成本和状态才能量化；
     2. 发射期存在 `LaunchTxCapExceeded` 额度回滚；
     3. 未网关化的池在代币层可能因缺乏授权额度而转账回滚。
 
@@ -184,7 +186,7 @@
     ```
   - **关键机制审查**:
     1. Swap 调用者参数本身未受校验（函数签名第 1 个参数匿名 `address,`）。
-    2. **但是存在致命的前置状态条件**：若该池尚未在 Hook 中由 Executor 设定模块参数（即 `feesData[poolId].module == address(0)`），**任何地址发起的 Swap 将百分之百触发 `revert ModuleNotSet()` 回滚**！
+    2. **但是存在致命的前置状态条件**：若该池尚未在 Hook 中由 Executor 设定模块参数（即 `feesData[poolId].module == address(0)`），**该分支将触发 `revert ModuleNotSet()`，实际该slot取值未知**。
     3. 费率设置入口 `setFees` (Lines 90-191):
        - Line 123-125: 仅允许私有金库的执行者调用 (`if (msg.sender != executor) revert OnlyVaultExecutor();`)。
        - Line 162-165: 金库必须在工厂登记为私有金库 (`if (!IArrakisMetaVaultFactory(factory).isPrivateVault(_vault)) revert OnlyPrivateVault();`)。
