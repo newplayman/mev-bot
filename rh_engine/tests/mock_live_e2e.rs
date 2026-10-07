@@ -394,20 +394,22 @@ impl Env {
 
 #[test]
 fn missing_required_head_or_nonce_threshold_refuses_cli_startup() {
-    let env = Env::new("refuse", &[]);
-    for missing in [
-        "--max-head-age-ms",
-        "--nonce-ahead-grace-ns",
-        "--poller-stale-bound-ns",
-        "--poller-continuous-stale-halt-ns",
-    ] {
-        let mut args = env.args.clone();
-        let index = args.iter().position(|arg| arg == missing).unwrap();
-        args.drain(index..=index + 1);
-        let parsed = W::try_parse_from(args).expect("missing field reaches runner validation");
-        let error = run_engine(parsed.a, Arc::new(AtomicBool::new(false)))
-            .expect_err("missing threshold must refuse startup");
-        assert!(format!("{error:#}").contains(missing), "{missing}: {error:#}");
+    for mode in ["refuse", "mock-live"] {
+        let env = Env::new(mode, &[]);
+        for missing in [
+            "--max-head-age-ms",
+            "--nonce-ahead-grace-ns",
+            "--poller-stale-bound-ns",
+            "--poller-continuous-stale-halt-ns",
+        ] {
+            let mut args = env.args.clone();
+            let index = args.iter().position(|arg| arg == missing).unwrap();
+            args.drain(index..=index + 1);
+            let parsed = W::try_parse_from(args).expect("missing field reaches runner validation");
+            let error = run_engine(parsed.a, Arc::new(AtomicBool::new(false)))
+                .expect_err("missing threshold must refuse startup");
+            assert!(format!("{error:#}").contains(missing), "{mode} {missing}: {error:#}");
+        }
     }
 }
 
