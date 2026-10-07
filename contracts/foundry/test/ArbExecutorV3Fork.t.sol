@@ -18,15 +18,17 @@ interface IUniswapV3PoolSlot0 is IUniswapV3Pool {
     );
 }
 
+/// @notice Explicit synthetic model for Arbitrum Nitro precompile (0x64).
+///         Not a live precompile; used exclusively as a test model in fork environment.
 contract ArbSysMockV3 {
     function arbBlockNumber() external view returns (uint256) {
         return block.number;
     }
 }
 
-/// @notice T3c: Real Robinhood Chain fork test suite for ArbExecutorV3 and authentic pools.
+/// @notice T3c/T3d review: Robinhood Chain fork test suite for ArbExecutorV3.
 ///         Auto-skips when RH_FORK_URL is empty (safe for offline local runs).
-///         Never deploys or broadcasts to live network.
+///         Never deploys or broadcasts to live network. Requires explicit RH_FORK_BLOCK_NUMBER.
 contract ArbExecutorV3ForkTest is Test {
     // Canonical Robinhood Chain Contract Addresses
     address internal constant POOL_MANAGER = 0x8366a39CC670B4001A1121B8F6A443A643e40951;
@@ -97,7 +99,18 @@ contract ArbExecutorV3ForkTest is Test {
         if (bytes(forkUrl).length == 0) {
             return;
         }
-        vm.createSelectFork(forkUrl);
+        uint256 forkBlock = vm.envOr("RH_FORK_BLOCK_NUMBER", uint256(0));
+        require(
+            forkBlock != 0,
+            "RH_FORK_BLOCK_NUMBER must be explicit and non-zero when RH_FORK_URL is supplied"
+        );
+        vm.createSelectFork(forkUrl, forkBlock);
+        console.log("Fork active at block number: %s", block.number);
+        if (block.number > 0) {
+            console.logBytes32(blockhash(block.number - 1));
+        }
+
+        // ArbSys mock remains explicitly a synthetic model for Nitro precompile 0x64
         vm.etch(ARBSYS, address(new ArbSysMockV3()).code);
         exec = new ArbExecutorV3(POOL_MANAGER);
         harness = new ArbExecutorV3Harness(POOL_MANAGER);
@@ -116,7 +129,8 @@ contract ArbExecutorV3ForkTest is Test {
     // =========================================================================
     function test_fork_routeA_pureV3_legs() public onlyFork {
         console.log("=== Running Route (a): Pure V3 3-Leg (Source: #9) ===");
-        uint256 amountIn = 1_000_000; // 1 USDG (6 decimals)
+        // Synthetic initial actor funding for test harness (1 USDG, 6 decimals)
+        uint256 amountIn = 1_000_000;
         deal(USDG, address(harness), amountIn);
         assertEq(IERC20(USDG).balanceOf(address(harness)), amountIn, "USDG balance confirmed");
 
@@ -213,7 +227,8 @@ contract ArbExecutorV3ForkTest is Test {
     // =========================================================================
     function test_fork_routeB_pureV4_legs() public onlyFork {
         console.log("=== Running Route (b): Pure V4 3-Leg (Source: #6, 91 txs) ===");
-        uint256 amountIn = 1_000_000; // 1 USDG (6 decimals)
+        // Synthetic initial actor funding for test harness (1 USDG, 6 decimals)
+        uint256 amountIn = 1_000_000;
         deal(USDG, address(harness), amountIn);
         assertEq(IERC20(USDG).balanceOf(address(harness)), amountIn, "USDG balance confirmed");
 
@@ -285,7 +300,8 @@ contract ArbExecutorV3ForkTest is Test {
     // =========================================================================
     function test_fork_routeC_hookedV4_legs() public onlyFork {
         console.log("=== Running Route (c): Hooked V4 3-Leg (Source: #2, Hook: 0xe5e7) ===");
-        uint256 amountIn = 1_000_000; // 1 USDG (6 decimals)
+        // Synthetic initial actor funding for test harness (1 USDG, 6 decimals)
+        uint256 amountIn = 1_000_000;
         deal(USDG, address(harness), amountIn);
         assertEq(IERC20(USDG).balanceOf(address(harness)), amountIn, "USDG balance confirmed");
 
@@ -360,7 +376,8 @@ contract ArbExecutorV3ForkTest is Test {
     // =========================================================================
     function test_fork_routeD_nativeETH_legs() public onlyFork {
         console.log("=== Running Route (d): Native ETH Quoted V4 3-Leg (Source: #13) ===");
-        uint256 amountIn = 0.01 ether; // 0.01 ETH
+        // Synthetic initial actor funding for test harness (0.01 ETH)
+        uint256 amountIn = 0.01 ether;
         vm.deal(address(harness), amountIn);
 
         _verifyV4PoolIdAndSlot0(KEY_D_LEG0, 0x75b4c094fc280fdf7f4b887d0f5cd888c06d140ec09f077ded8232ed5d764d48);
@@ -443,12 +460,13 @@ contract ArbExecutorV3ForkTest is Test {
         plan.deadline = block.timestamp + 3600;
         plan.maxBlockNumber = type(uint256).max;
 
-        // Deal amountIn to exec as reserve buffer so that Morpho flash repayment succeeds
-        // even when market slippage/fees produce output < amountIn. This guarantees
-        // execution advances through full borrow -> unlock -> 3 swaps -> take -> repay -> profit assertion.
+        // Synthetic initial actor funding: deal amountIn buffer to exec harness so that
+        // Morpho flash repayment succeeds when market slippage/fees produce output < amountIn.
+        // NOTE: Artificial deal(USDG, MORPHO_BLUE, ...) reserve injection has been strictly removed.
+        // Authentic Morpho Blue pool liquidity at the explicit fork block must be used;
+        // if Morpho Blue lacks liquidity upstream, the flash loan failure must propagate authentically.
         deal(USDG, address(exec), amountIn);
         assertEq(IERC20(USDG).balanceOf(address(exec)), amountIn, "USDG balance confirmed");
-        deal(USDG, MORPHO_BLUE, 100_000_000_000_000);
 
         uint256 gasStart = gasleft();
         try exec.executeArbN(plan) {
