@@ -22,6 +22,7 @@ use rh_sender::types::{LiveKeys, SignedRawTx};
 use rh_sender::types::Mode as SenderMode;
 use rh_sender::Sender;
 use rh_signer::signer::ExecutorSigner;
+use crate::shadow_observer::ShadowCandidateObserver;
 use std::sync::Arc;
 use std::time::Instant;
 use tiny_keccak::{Hasher, Keccak};
@@ -77,6 +78,8 @@ pub struct Submitter {
     pre_send_margins: Option<(u64, f64)>,
     /// When true, `submit_order` rejects an input without explicit order id / quote block.
     require_explicit_identity: bool,
+    /// Opt-in, bounded observer for shadow candidate eth_call replay. Never enabled implicitly.
+    shadow_candidate_observer: Option<ShadowCandidateObserver>,
     plan_config: Option<Arc<LivePlanConfig>>,
     #[cfg(any(test, feature = "test-mock"))]
     tamper_tx_hash: bool,
@@ -181,6 +184,7 @@ impl Submitter {
             mode,
             pre_send_margins: None,
             require_explicit_identity: false,
+            shadow_candidate_observer: None,
             plan_config: None,
             #[cfg(any(test, feature = "test-mock"))]
             tamper_tx_hash: false,
@@ -208,6 +212,7 @@ impl Submitter {
             mode,
             pre_send_margins: None,
             require_explicit_identity: false,
+            shadow_candidate_observer: None,
             plan_config: None,
             #[cfg(any(test, feature = "test-mock"))]
             tamper_tx_hash: false,
@@ -228,6 +233,35 @@ impl Submitter {
     /// Production switch: reject inputs without explicit order id / quote block instead of synthesising them.
     pub fn set_require_explicit_identity(&mut self, on: bool) {
         self.require_explicit_identity = on;
+    }
+
+    /// Attach a report-only candidate observer. The observer is restricted to Shadow mode so
+    /// simulation artifacts cannot become a side channel in a send-capable mode.
+    pub fn set_shadow_candidate_observer(
+        &mut self,
+        observer: ShadowCandidateObserver,
+    ) -> Result<(), SubmitError> {
+        if self.mode != SubmitMode::Shadow {
+            return Err(SubmitError::InvalidInput(
+                "shadow candidate observer is only available in Shadow mode".to_string(),
+            ));
+        }
+        self.shadow_candidate_observer = Some(observer);
+        Ok(())
+    }
+
+    fn observe_shadow_candidate(&self, candidate_id: Option<u64>, stage: &str, detail: serde_json::Value) {
+        let (Some(observer), Some(candidate_id)) = (&self.shadow_candidate_observer, candidate_id) else {
+            return;
+        };
+        let mut record = serde_json::Map::new();
+        record.insert("schema".into(), serde_json::json!("shadow_candidate_observation_v1"));
+        record.insert("candidate_seq".into(), serde_json::json!(candidate_id));
+        record.insert("record".into(), serde_json::json!(stage));
+        if let Some(fields) = detail.as_object() {
+            record.extend(fields.iter().map(|(key, value)| (key.clone(), value.clone())));
+        }
+        let _ = observer.try_record(serde_json::Value::Object(record));
     }
 
     /// Configured pre-send margins `(min_block_margin, min_deadline_margin_s)`.
@@ -278,6 +312,7 @@ impl Submitter {
             mode,
             pre_send_margins: None,
             require_explicit_identity: false,
+            shadow_candidate_observer: None,
             plan_config: None,
             tamper_tx_hash: false,
         }
@@ -370,6 +405,11 @@ impl Submitter {
     /// Any failure before `send_raw` results in `gate.abort(permit, reason)` with zero bytes written.
     pub fn submit_order(&mut self, input: &SubmitInput) -> Result<SubmitOutcome, SubmitError> {
         let t_total_start = Instant::now();
+        let shadow_candidate_id = if self.mode == SubmitMode::Shadow {
+            self.shadow_candidate_observer.as_ref().map(ShadowCandidateObserver::next_candidate_id)
+        } else {
+            None
+        };
 
         // production path: explicit identity (no synthetic id / head-block fallback)
         if self.require_explicit_identity {
@@ -436,7 +476,7 @@ impl Submitter {
                 { return Err(SubmitError::InvalidInput("strict plan_config was not attached to Submitter".to_string())); }
             }
         };
-        let plan_out = build_live_plan(
+        let plan_out = match build_live_plan(
             &input.order,
             input.l2_head_block as i64,
             input.now_unix as i64,
@@ -447,12 +487,45 @@ impl Submitter {
             // D2: minProfit is priced with the UN-multiplied estimate (Python live_plan.py:358);
             // only the signed tx gas limit below carries the x1.3 multiplier.
             Some(input.plan_gas_limit_est),
-        )
-        .map_err(|e| SubmitError::PlanError {
-            code: e.code.to_string(),
-            detail: e.detail,
-        })?;
+        ) {
+            Ok(plan) => plan,
+            Err(e) => {
+                self.observe_shadow_candidate(shadow_candidate_id, "plan_rejected", serde_json::json!({
+                    "order_id": input.order_id(),
+                    "quote_block": input.quote_block(),
+                    "head_block": input.l2_head_block,
+                    "code": e.code.to_string(),
+                    "detail": e.detail,
+                }));
+                return Err(SubmitError::PlanError {
+                    code: e.code.to_string(),
+                    detail: e.detail,
+                });
+            }
+        };
         let plan_ns = t_plan.elapsed().as_nanos() as u64;
+
+        self.observe_shadow_candidate(shadow_candidate_id, "plan_built", serde_json::json!({
+            "order_id": input.order_id(),
+            "quote_block": input.quote_block(),
+            "head_block": input.l2_head_block,
+            "now_unix": input.now_unix,
+            "gas_limit": input.gas_limit,
+            "gas_price_wei": input.gas_price_wei.to_string(),
+            "max_fee_per_gas": input.max_fee_per_gas.to_string(),
+            "max_priority_fee_per_gas": input.max_priority_fee_per_gas.to_string(),
+            "eth_usd": input.eth_usd,
+            "quote_token_usd": input.quote_token_usd,
+            "min_profit_floor": input.min_profit_floor.map(|v| v.to_string()),
+            "plan": &plan_out.plan_dto,
+            "guards": &plan_out.guards_dto,
+            "calldata": &plan_out.calldata_hex,
+            "sim_calldata": &plan_out.sim_calldata_hex,
+            "min_profit_raw": plan_out.min_profit_raw.to_string(),
+            "v2_guard_band_fallback_exact": plan_out.v2_guard_band_fallback_exact,
+            "v2_guard_band_fallback_large_excess": plan_out.v2_guard_band_fallback_large_excess,
+            "candidate_order": &input.order,
+        }));
 
         // 2. Stage 2: rh_ctl check_and_reserve
         let order_id = input.order_id();
@@ -469,10 +542,22 @@ impl Submitter {
         };
 
         let t_gate = Instant::now();
-        let mut permit = self
-            .gate
-            .check_and_reserve(&check_order)
-            .map_err(SubmitError::GateRefused)?;
+        let mut permit = match self.gate.check_and_reserve(&check_order) {
+            Ok(permit) => {
+                self.observe_shadow_candidate(shadow_candidate_id, "gate_result", serde_json::json!({
+                    "order_id": input.order_id(), "outcome": "accepted"
+                }));
+                permit
+            }
+            Err(refusal) => {
+                self.observe_shadow_candidate(shadow_candidate_id, "gate_result", serde_json::json!({
+                    "order_id": input.order_id(), "outcome": "refused",
+                    "reason": format!("{:?}", refusal.reason),
+                    "quote_block": refusal.quote_block, "head_block": refusal.head_block,
+                }));
+                return Err(SubmitError::GateRefused(refusal));
+            }
+        };
         let gate_reserve_ns = t_gate.elapsed().as_nanos() as u64;
 
         // Pre-signing SignerLimits check in Gate (L3)
@@ -501,6 +586,11 @@ impl Submitter {
                 }
             };
         if !reaches_signing {
+            self.observe_shadow_candidate(shadow_candidate_id, "submit_mode_result", serde_json::json!({
+                "order_id": input.order_id(), "result": "refused_by_mode",
+                "submit_mode": "Shadow", "signing_reached": false,
+                "journal_written": false, "send_called": false
+            }));
             let total_ns = t_total_start.elapsed().as_nanos() as u64;
             let _ = self.gate.refuse_order(permit, "refuse_mode");
             return Ok(SubmitOutcome {
