@@ -858,8 +858,9 @@ impl Gate {
                     .last_ahead_snapshot_monotonic_ns
                     .load(Ordering::Acquire);
                 let grace_end = last_send.saturating_add(grace_ns);
-                let current_after_grace = last_send != 0 && snap.monotonic_ns >= grace_end;
-                let prev_after_grace = last_send != 0 && prev_ahead_snap >= grace_end;
+                let never_sent = last_send == 0;
+                let current_after_grace = !never_sent && snap.monotonic_ns >= grace_end;
+                let prev_after_grace = !never_sent && prev_ahead_snap >= grace_end;
                 let two_consecutive = prev_ahead_snap != 0
                     && prev_ahead_snap != snap.monotonic_ns
                     && prev_after_grace
@@ -875,11 +876,11 @@ impl Gate {
                 // observations cannot contribute to the consecutive pair.
                 let past_grace = current_after_grace;
 
-                if past_grace || two_consecutive {
+                if never_sent || past_grace || two_consecutive {
                     self.halt("NONCE_AHEAD_OF_CHAIN");
                     return Err(self.record_refusal(order, RefusalReason::NonceAheadOfChain));
                 } else {
-                    return Err(self.record_refusal(order, RefusalReason::NoncePollerStale));
+                    return Err(self.record_refusal(order, RefusalReason::NonceAheadWithinGrace));
                 }
             } else {
                 // Caught up or order.nonce <= pending: reset consecutive ahead tracking
