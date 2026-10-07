@@ -138,6 +138,7 @@ def compact_oq_row(row: Dict[str, Any]) -> Dict[str, Any]:
         "head": _parse_int(row.get("head")),
         "pool_cheap": row.get("pool_cheap"),
         "pool_expensive": row.get("pool_expensive"),
+        "quote_choice_ambiguous": bool(row.get("quote_choice_ambiguous", False)),
     }
     if "gross_usd" in row and row["gross_usd"] is not None:
         try:
@@ -787,7 +788,7 @@ def analyze_single_segment(
     coverage_type = (
         "absent_coverage"
         if total_rows == 0
-        else ("genuine_zero" if total_quoted == 0 else "active_coverage")
+        else ("no_successful_verified_quotes" if total_quoted == 0 else "active_coverage")
     )
 
     return {
