@@ -7,6 +7,8 @@ use std::path::PathBuf;
     about = "Replay real EVM logs through rh_core and verify against Python oracle dump"
 )]
 pub struct Config {
+    #[arg(long, value_enum, default_value = "legacy", help = "Quote evaluation mode: legacy or block-final (offline only)")]
+    pub quote_mode: QuoteMode,
     #[arg(long, help = "Path to input corpus (.jsonl or .jsonl.gz)")]
     pub corpus: PathBuf,
 
@@ -101,6 +103,17 @@ pub struct Config {
     pub check_subset_best1: Option<PathBuf>,
 }
 
+/// Opt-in mode selector shared by replay frontends. The default preserves the historic path.
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum QuoteMode {
+    #[default]
+    #[value(name = "legacy")]
+    Legacy,
+    #[value(name = "block-final")]
+    BlockFinal,
+}
+
 /// Order building mode per decoded log:
 /// - `All`: evaluate and emit orders for every valid candidate signal in the log (rh-replay default).
 /// - `Best1`: rank candidates deterministically by expected net profit and emit an order only for top-1 (rh-engine shadow default).
@@ -117,6 +130,7 @@ pub enum OrdersPerLog {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            quote_mode: QuoteMode::Legacy,
             corpus: PathBuf::new(),
             oracle: None,
             decisions: None,
@@ -158,6 +172,8 @@ impl Default for Config {
 /// A missing field must never silently fall back to default (e.g. `orders_per_log` is mandatory).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct RunConfig {
+    #[serde(default)]
+    pub quote_mode: QuoteMode,
     pub min_pool_usd_volume: f64,
     pub max_pair_close_le1_frac: f64,
     pub pair_persist_unknown: String,
@@ -177,6 +193,7 @@ impl RunConfig {
     /// Build a RunConfig from a Config.
     pub fn from_config(cfg: &Config) -> Self {
         Self {
+            quote_mode: cfg.quote_mode,
             min_pool_usd_volume: cfg.min_pool_usd_volume,
             max_pair_close_le1_frac: cfg.max_pair_close_le1_frac,
             pair_persist_unknown: cfg.pair_persist_unknown.clone(),
