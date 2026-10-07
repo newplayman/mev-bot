@@ -88,6 +88,16 @@ fn canonical_batch_identity_sha256(batch: &rh_replay::block_batch::VerifiedBlock
     hex::encode(digest.finalize())
 }
 
+fn startup_anchor_is_still_current(
+    startup_ready: bool,
+    catchup_inflight: bool,
+    current_head: u64,
+    producer_head: u64,
+    initial_head: u64,
+) -> bool {
+    !startup_ready && !catchup_inflight && current_head <= initial_head && producer_head <= initial_head
+}
+
 struct BlockFinalTimingWriter {
     tx: Option<SyncSender<serde_json::Value>>,
     dropped: Arc<AtomicU64>,
@@ -2063,7 +2073,13 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         block_clock.set_head(current_head);
                     }
                     if let Some(worker) = &canonical_worker {
-                        if !startup_catchup_ready && head.block <= initial_head {
+                        if startup_anchor_is_still_current(
+                            startup_catchup_ready,
+                            startup_catchup_inflight,
+                            current_head,
+                            rh_hotpath::node::latest_node_head(),
+                            initial_head,
+                        ) {
                             startup_catchup_ready = true;
                             startup_catchup_started = None;
                             eprintln!("[block-final] startup_ready block={initial_head} anchor_verified=true state_only=false candidates=0");
@@ -2325,6 +2341,29 @@ fn build_loopback_mock_tls_config() -> Result<Arc<rustls::ClientConfig>, anyhow:
 pub(super) struct HeadOutageLatch {
     stale_since_ms: Option<u64>,
     latched: bool,
+}
+
+#[cfg(test)]
+mod startup_catchup_readiness_tests {
+    use super::startup_anchor_is_still_current;
+
+    #[test]
+    fn stale_anchor_head_cannot_cancel_an_active_catchup() {
+        let initial_head = 100;
+        let current_head = 400;
+        let producer_head = 400;
+        let catchup_inflight = true;
+        // A delayed poll event at the original anchor is insufficient to claim readiness.
+        assert!(!startup_anchor_is_still_current(
+            false, catchup_inflight, current_head, producer_head, initial_head,
+        ));
+        assert!(!startup_anchor_is_still_current(
+            false, false, current_head, producer_head, initial_head,
+        ));
+        assert!(startup_anchor_is_still_current(
+            false, false, initial_head, initial_head, initial_head,
+        ));
+    }
 }
 
 #[cfg(test)]
