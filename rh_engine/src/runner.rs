@@ -1514,7 +1514,15 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     let worker_pool = RpcWorkerPool::spawn_live(args.num_workers, rpc_cfg, None)?;
 
-    let canonical_worker = if args.quote_mode == rh_replay::config::QuoteMode::BlockFinal {
+    let canonical_head_proofs = if args.quote_mode == rh_replay::config::QuoteMode::BlockFinal {
+        let cache = Arc::new(rh_hotpath::node::CanonicalHeadProofCache::default());
+        cache.set_anchor(initial_head, initial_head_hash)
+            .map_err(|e| anyhow::anyhow!("initialize canonical head proof anchor: {e}"))?;
+        Some(cache)
+    } else {
+        None
+    };
+    let canonical_worker = if let Some(head_proofs) = canonical_head_proofs.as_ref() {
         let mut rpc = LiveRpc::new(LiveRpcConfig {
             url: args.rpc_url.clone(),
             timeout: Duration::from_millis(args.rpc_timeout_ms),
@@ -1525,6 +1533,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             Box::new(rpc), addresses_vec.clone(), 1, initial_head,
             initial_head_hash,
             Duration::from_millis(args.rpc_timeout_ms), stop_flag.clone(),
+            head_proofs.clone(),
         ))
     } else { None };
     let mut blockfinal_timing_writer = if canonical_worker.is_some() {
@@ -1599,6 +1608,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         health: None,
         full_logs: true,
         canonical_head_subscription: canonical_worker.is_some(),
+        canonical_head_proofs: canonical_head_proofs.clone(),
     };
 
     let node_handle = std::thread::Builder::new()
@@ -1780,7 +1790,13 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                         "canonical_log_count":canonical_log_count,
                                         "canonical_identity_sha256":canonical_identity_sha256,
                                         "eval_start_ns":eval_start_ns,"eval_end_ns":eval_end_ns,
-                                        "startup_catchup":catching_up,"pipeline_error":true}));
+                                        "startup_catchup":catching_up,"pipeline_error":true,
+                                        "header_proof_source":batch_result.header_proof_source,
+                                        "header_proof_recv_ns":batch_result.header_proof_recv_ns,
+                                        "before_header_rpc_ns":batch_result.before_header_rpc_ns,
+                                        "get_logs_rpc_ns":batch_result.get_logs_rpc_ns,
+                                        "after_header_rpc_ns":batch_result.after_header_rpc_ns,
+                                        "head_proof_wait_ns":batch_result.head_proof_wait_ns}));
                                 }
                                 eprintln!("[block-final] verified block {block} rejected: {reason}");
                                 gate.halt("BLOCK_FINAL_PIPELINE_PROOF_FAILED");
@@ -1798,7 +1814,13 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                         "eval_start_ns":eval_start_ns,
                                         "eval_end_ns":eval_end_ns,
                                         "startup_catchup":catching_up,
-                                        "pipeline_error":false
+                                        "pipeline_error":false,
+                                        "header_proof_source":batch_result.header_proof_source,
+                                        "header_proof_recv_ns":batch_result.header_proof_recv_ns,
+                                        "before_header_rpc_ns":batch_result.before_header_rpc_ns,
+                                        "get_logs_rpc_ns":batch_result.get_logs_rpc_ns,
+                                        "after_header_rpc_ns":batch_result.after_header_rpc_ns,
+                                        "head_proof_wait_ns":batch_result.head_proof_wait_ns
                                     }));
                                 }
                                 if catching_up {
@@ -1825,9 +1847,15 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                         eprintln!("[block-final] startup_ready block={block} latest_head={latest_head} state_only=true candidates=0");
                                     }
                                 }
-                                eprintln!("[block-final] mode=block-final seal=canonical block={block} hash={} filter={} epoch=1 source=canonical-rpc scope=canonical-filtered-logs trigger=canonical-request anchor=block-hash log_recv_source={receive_source} trigger_source={} trigger_ns={} last_merged_ws_prefix_recv_ns={} last_merged_ws_prefix_to_eval_start_ns={} request_to_fetch_ns={} result_ready_to_eval_start_ns={} canonical_verify_ns={} pipeline_call_ns={} eval_start_ns={} eval_end_ns={} startup_catchup={} logs={} touched={} pairs={} candidates={}",
+                                eprintln!("[block-final] mode=block-final seal=canonical block={block} hash={} filter={} epoch=1 source=canonical-rpc scope=canonical-filtered-logs trigger=canonical-request anchor=block-hash header_proof_source={} head_proof_recv_ns={} head_proof_wait_ns={} before_header_rpc_ns={} eth_getlogs_rpc_ns={} after_header_rpc_ns={} log_recv_source={receive_source} trigger_source={} trigger_ns={} last_merged_ws_prefix_recv_ns={} last_merged_ws_prefix_to_eval_start_ns={} request_to_fetch_ns={} result_ready_to_eval_start_ns={} canonical_verify_ns={} pipeline_call_ns={} eval_start_ns={} eval_end_ns={} startup_catchup={} logs={} touched={} pairs={} candidates={}",
                                     rh_replay::types::format_b256(&hash),
                                     filter_fp,
+                                    batch_result.header_proof_source,
+                                    batch_result.header_proof_recv_ns.map(|n| n.to_string()).unwrap_or_else(|| "none".into()),
+                                    batch_result.head_proof_wait_ns,
+                                    batch_result.before_header_rpc_ns,
+                                    batch_result.get_logs_rpc_ns,
+                                    batch_result.after_header_rpc_ns,
                                     batch_result.trigger_source,
                                     batch_result.trigger_ns,
                                     batch_result.last_ws_recv_ns.map(|n| n.to_string()).unwrap_or_else(|| "none".into()),

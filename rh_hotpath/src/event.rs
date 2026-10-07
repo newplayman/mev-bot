@@ -379,6 +379,10 @@ pub struct NodeHead0Event {
     pub recv_ns: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head_hash: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent_hash: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -472,17 +476,41 @@ impl HotpathEvent {
     }
 
     pub fn node_head0(block: u64) -> Self {
-        HotpathEvent::NodeHead0(NodeHead0Event { block, recv_ns: None, source: None })
+        HotpathEvent::NodeHead0(NodeHead0Event { block, recv_ns: None, source: None, head_hash: None, parent_hash: None })
     }
 
     pub fn node_head0_observed(block: u64, recv_ns: u64, source: impl Into<String>) -> Self {
-        HotpathEvent::NodeHead0(NodeHead0Event { block, recv_ns: Some(recv_ns), source: Some(source.into()) })
+        HotpathEvent::NodeHead0(NodeHead0Event { block, recv_ns: Some(recv_ns), source: Some(source.into()), head_hash: None, parent_hash: None })
+    }
+
+    pub fn node_head0_with_proof(
+        block: u64,
+        recv_ns: u64,
+        source: impl Into<String>,
+        head_hash: String,
+        parent_hash: String,
+    ) -> Self {
+        HotpathEvent::NodeHead0(NodeHead0Event {
+            block,
+            recv_ns: Some(recv_ns),
+            source: Some(source.into()),
+            head_hash: Some(head_hash),
+            parent_hash: Some(parent_hash),
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn legacy_head_event_keeps_optional_proof_fields_omitted() {
+        let json = serde_json::to_string(&HotpathEvent::node_head0(7)).unwrap();
+        assert_eq!(json, r#"{"kind":"node_head0","block":7}"#);
+        let decoded: HotpathEvent = serde_json::from_str(&json).unwrap();
+        assert_eq!(decoded, HotpathEvent::node_head0(7));
+    }
 
     #[test]
     fn test_tagged_event_deserializes_with_arbitrary_precision_numbers() {

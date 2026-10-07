@@ -7,14 +7,147 @@ use crate::event::{
 use crate::ws::{WebSocket, WsError, WsMessage};
 use crossbeam_channel::Sender;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 static LATEST_NODE_HEAD: AtomicU64 = AtomicU64::new(0);
 static LAST_HEAD_UPDATE_MONO_NS: AtomicU64 = AtomicU64::new(0);
 static NODE_WS_UP: AtomicBool = AtomicBool::new(false);
 static NODE_SOURCE_INVALID: AtomicBool = AtomicBool::new(false);
+
+const MAX_CACHED_HEAD_PROOFS: usize = 512;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CanonicalHeadProof {
+    pub number: u64,
+    pub hash: [u8; 32],
+    pub parent_hash: [u8; 32],
+    pub recv_ns: u64,
+}
+
+#[derive(Default)]
+struct HeadProofCacheState {
+    proofs: BTreeMap<u64, CanonicalHeadProof>,
+    highest: Option<u64>,
+    anchor: Option<(u64, [u8; 32])>,
+    invalid: Option<String>,
+}
+
+/// Bounded strict-mode cache of ACK/subscription-validated newHeads proofs.
+/// Invalidity is sticky for the lifetime of a run and is never cleared by eviction.
+#[derive(Default)]
+pub struct CanonicalHeadProofCache {
+    state: Mutex<HeadProofCacheState>,
+    changed: Condvar,
+}
+
+impl CanonicalHeadProofCache {
+    pub fn set_anchor(&self, number: u64, hash: [u8; 32]) -> Result<(), String> {
+        let mut state = self.state.lock().map_err(|_| "head proof cache poisoned")?;
+        if let Some((old_number, old_hash)) = state.anchor {
+            if old_number != number || old_hash != hash {
+                let reason = "canonical head proof anchor changed".to_owned();
+                state.invalid = Some(reason.clone());
+                self.changed.notify_all();
+                return Err(reason);
+            }
+        }
+        if let Some(proof) = state.proofs.get(&number) {
+            if proof.hash != hash {
+                let reason = format!("newHeads proof conflicts with anchor at height {number}");
+                state.invalid = Some(reason.clone());
+                self.changed.notify_all();
+                return Err(reason);
+            }
+        }
+        state.anchor = Some((number, hash));
+        Ok(())
+    }
+
+    pub fn insert(&self, proof: CanonicalHeadProof) -> Result<(), String> {
+        let mut state = self.state.lock().map_err(|_| "head proof cache poisoned")?;
+        if let Some(reason) = &state.invalid {
+            return Err(reason.clone());
+        }
+        if let Some((anchor_number, anchor_hash)) = state.anchor {
+            if proof.number < anchor_number {
+                let reason = "newHeads proof precedes canonical startup anchor".to_owned();
+                state.invalid = Some(reason.clone());
+                self.changed.notify_all();
+                return Err(reason);
+            }
+            if proof.number == anchor_number && proof.hash != anchor_hash {
+                let reason = format!("newHeads proof conflicts with anchor at height {anchor_number}");
+                state.invalid = Some(reason.clone());
+                self.changed.notify_all();
+                return Err(reason);
+            }
+        }
+        if let Some(highest) = state.highest {
+            if proof.number.saturating_add(MAX_CACHED_HEAD_PROOFS as u64) <= highest {
+                let reason = "newHeads proof older than retained cache window".to_owned();
+                state.invalid = Some(reason.clone());
+                self.changed.notify_all();
+                return Err(reason);
+            }
+        }
+        if let Some(previous) = state.proofs.get(&proof.number) {
+            if previous.hash != proof.hash || previous.parent_hash != proof.parent_hash {
+                let reason = format!("conflicting newHeads proof at height {}", proof.number);
+                state.invalid = Some(reason.clone());
+                self.changed.notify_all();
+                return Err(reason);
+            }
+        } else {
+            state.proofs.insert(proof.number, proof.clone());
+        }
+        state.highest = Some(state.highest.map_or(proof.number, |n| n.max(proof.number)));
+        while state.proofs.len() > MAX_CACHED_HEAD_PROOFS {
+            if let Some(oldest) = state.proofs.keys().next().copied() {
+                state.proofs.remove(&oldest);
+            }
+        }
+        self.changed.notify_all();
+        Ok(())
+    }
+
+    pub fn get_or_wait(
+        &self,
+        number: u64,
+        wait: Duration,
+    ) -> Result<Option<CanonicalHeadProof>, String> {
+        let deadline = Instant::now() + wait;
+        let mut state = self.state.lock().map_err(|_| "head proof cache poisoned")?;
+        loop {
+            if let Some(reason) = &state.invalid {
+                return Err(reason.clone());
+            }
+            if let Some(proof) = state.proofs.get(&number) {
+                return Ok(Some(proof.clone()));
+            }
+            if wait.is_zero() {
+                return Ok(None);
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Ok(None);
+            }
+            let (next, timed) = self
+                .changed
+                .wait_timeout(state, remaining)
+                .map_err(|_| "head proof cache poisoned")?;
+            state = next;
+            if timed.timed_out() && !state.proofs.contains_key(&number) {
+                return match &state.invalid {
+                    Some(reason) => Err(reason.clone()),
+                    None => Ok(None),
+                };
+            }
+        }
+    }
+}
 
 pub fn node_source_invalid() -> bool { NODE_SOURCE_INVALID.load(Ordering::SeqCst) }
 fn invalidate_node_source() { NODE_SOURCE_INVALID.store(true, Ordering::SeqCst); }
@@ -144,11 +277,12 @@ struct NodeLogBorrowed<'a> {
     transaction_index: &'a str,
 }
 
+#[derive(Debug)]
 pub enum NodeParsedFrame {
     Log(NodeLogEvent),
     FullLog(NodeFullLogEvent),
     Head(u64),
-    HeadAt { block: u64, recv_ns: u64, source: &'static str, subscription_id: Option<String> },
+    HeadAt { block: u64, recv_ns: u64, source: &'static str, subscription_id: Option<String>, head_hash: Option<String>, parent_hash: Option<String> },
     HeadSubscriptionAck { accepted: bool, subscription_id: Option<String> },
     Ack(u64),
     Ignored,
@@ -263,7 +397,12 @@ struct NewHeadsParams<'a> {
 }
 
 #[derive(Deserialize)]
-struct NewHeadResult<'a> { #[serde(default, borrow)] number: Option<&'a str> }
+struct NewHeadResult<'a> {
+    #[serde(default, borrow)] number: Option<&'a str>,
+    #[serde(default, borrow, rename = "blockNumber")] block_number: Option<&'a str>,
+    #[serde(default, borrow)] hash: Option<&'a str>,
+    #[serde(default, borrow, rename = "parentHash")] parent_hash: Option<&'a str>,
+}
 
 fn parse_new_heads_or_ack(raw: &str, recv_ns: u64) -> Result<Option<NodeParsedFrame>, String> {
     let frame: NewHeadsFrame = serde_json::from_str(raw).map_err(|e| e.to_string())?;
@@ -274,8 +413,28 @@ fn parse_new_heads_or_ack(raw: &str, recv_ns: u64) -> Result<Option<NodeParsedFr
     }
     if frame.method == Some("eth_subscription") {
         if let Some(params) = frame.params {
-            if let Some(number) = params.result.and_then(|r| r.number) {
-                return Ok(Some(NodeParsedFrame::HeadAt { block: parse_hex_u64(number)?, recv_ns, source: "newheads", subscription_id: params.subscription.map(str::to_owned) }));
+            if let Some(result) = params.result {
+                if let Some(number) = result.number {
+                    let proof = match (result.hash, result.parent_hash) {
+                        (None, None) => (None, None),
+                        (Some(hash), Some(parent)) => {
+                            decode_hex_exact::<32>(hash)?;
+                            decode_hex_exact::<32>(parent)?;
+                            (Some(hash.to_owned()), Some(parent.to_owned()))
+                        }
+                        _ => return Err("newHeads header has only one of hash/parentHash".into()),
+                    };
+                    return Ok(Some(NodeParsedFrame::HeadAt {
+                        block: parse_hex_u64(number)?,
+                        recv_ns,
+                        source: "newheads",
+                        subscription_id: params.subscription.map(str::to_owned),
+                        head_hash: proof.0,
+                        parent_hash: proof.1,
+                    }));
+                } else if result.block_number.is_none() {
+                    return Err("newHeads header missing number".into());
+                }
             }
         }
     }
@@ -378,7 +537,7 @@ pub fn parse_node_frame_full(
         if id == 1 {
             if let Some(res) = frame.result {
                 let block = parse_hex_u64(res)?;
-                return Ok(NodeParsedFrame::HeadAt { block, recv_ns, source: "poll-head", subscription_id: None });
+                return Ok(NodeParsedFrame::HeadAt { block, recv_ns, source: "poll-head", subscription_id: None, head_hash: None, parent_hash: None });
             }
         }
         return Ok(NodeParsedFrame::Ack(id));
@@ -398,6 +557,8 @@ pub struct NodeIngestConfig {
     pub full_logs: bool,
     /// Subscribe to newHeads only for canonical block-final runs; legacy callers keep polling.
     pub canonical_head_subscription: bool,
+    /// Populated only for strict canonical runs; legacy node ingestion never caches heads.
+    pub canonical_head_proofs: Option<Arc<CanonicalHeadProofCache>>,
 }
 
 pub fn run_node_ingest(config: NodeIngestConfig) {
@@ -573,18 +734,45 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                         invalidate_node_source();
                                     }
                                 }
-                                Ok(NodeParsedFrame::HeadAt { block, recv_ns, source, subscription_id }) => {
+                                Ok(NodeParsedFrame::HeadAt { block, recv_ns, source, subscription_id, head_hash, parent_hash }) => {
                                     if source == "newheads" && (!head_subscription_ready || subscription_id.as_deref() != new_heads_subscription_id.as_deref()) {
                                         invalidate_node_source();
                                         let _ = config.tx.try_send(HotpathEvent::parse_error("node-newheads", recv_ns, "newHeads notification subscription identity mismatch"));
                                         continue;
+                                    }
+                                    if source == "newheads" {
+                                        if let (Some(hash), Some(parent_hash), Some(cache)) =
+                                            (head_hash.as_deref(), parent_hash.as_deref(), config.canonical_head_proofs.as_ref())
+                                        {
+                                            let proof = match (decode_hex_exact::<32>(hash), decode_hex_exact::<32>(parent_hash)) {
+                                                (Ok(hash), Ok(parent_hash)) => CanonicalHeadProof {
+                                                    number: block,
+                                                    hash,
+                                                    parent_hash,
+                                                    recv_ns,
+                                                },
+                                                _ => {
+                                                    invalidate_node_source();
+                                                    let _ = config.tx.try_send(HotpathEvent::parse_error("node-newheads", recv_ns, "newHeads proof changed after parse"));
+                                                    continue;
+                                                }
+                                            };
+                                            if let Err(reason) = cache.insert(proof) {
+                                                invalidate_node_source();
+                                                let _ = config.tx.try_send(HotpathEvent::parse_error("node-newheads", recv_ns, reason));
+                                                continue;
+                                            }
+                                        }
                                     }
                                     head_poll_in_flight = false;
                                     next_head_poll = Instant::now() + Duration::from_millis(100);
                                     let prev = config.counters.node_start_block.load(Ordering::Relaxed);
                                     if prev == 0 { config.counters.node_start_block.store(block, Ordering::Relaxed); }
                                     let event = if config.canonical_head_subscription {
-                                        HotpathEvent::node_head0_observed(block, recv_ns, source)
+                                        match (head_hash, parent_hash) {
+                                            (Some(hash), Some(parent)) => HotpathEvent::node_head0_with_proof(block, recv_ns, source, hash, parent),
+                                            _ => HotpathEvent::node_head0_observed(block, recv_ns, source),
+                                        }
                                     } else { HotpathEvent::node_head0(block) };
                                     if config.tx.try_send(event).is_err() {
                                         config.counters.dropped.fetch_add(1, Ordering::Relaxed);
@@ -688,13 +876,81 @@ mod tests {
     #[test]
     fn parses_newheads_with_original_receive_stamp_and_poll_source() {
         let raw = r#"{"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0xhead","result":{"number":"0x18e8001","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","parentHash":"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}}"#;
-        assert!(matches!(parse_node_frame_full(raw, 123_456, 123_999).unwrap(), NodeParsedFrame::HeadAt { block: 0x18e8001, recv_ns: 123_456, source: "newheads", subscription_id: Some(id) } if id == "0xhead"));
+        assert!(matches!(parse_node_frame_full(raw, 123_456, 123_999).unwrap(), NodeParsedFrame::HeadAt { block: 0x18e8001, recv_ns: 123_456, source: "newheads", subscription_id: Some(id), head_hash: Some(_), parent_hash: Some(_) } if id == "0xhead"));
         let poll = r#"{"jsonrpc":"2.0","id":1,"result":"0x18e8002"}"#;
-        assert!(matches!(parse_node_frame_full(poll, 222, 333).unwrap(), NodeParsedFrame::HeadAt { block: 0x18e8002, recv_ns: 222, source: "poll-head", subscription_id: None }));
+        assert!(matches!(parse_node_frame_full(poll, 222, 333).unwrap(), NodeParsedFrame::HeadAt { block: 0x18e8002, recv_ns: 222, source: "poll-head", subscription_id: None, head_hash: None, parent_hash: None }));
         let ack = r#"{"jsonrpc":"2.0","id":3,"result":"0xhead"}"#;
         assert!(matches!(parse_node_frame_full(ack, 1, 2).unwrap(), NodeParsedFrame::HeadSubscriptionAck { accepted: true, subscription_id: Some(id) } if id == "0xhead"));
         let rejected = r#"{"jsonrpc":"2.0","id":3,"error":{"code":-32601,"message":"unsupported"}}"#;
         assert!(matches!(parse_node_frame_full(rejected, 1, 2).unwrap(), NodeParsedFrame::HeadSubscriptionAck { accepted: false, subscription_id: None }));
+        let incomplete = r#"{"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0xhead","result":{"number":"0x18e8001","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}}"#;
+        assert!(parse_node_frame_full(incomplete, 1, 2).unwrap_err().contains("only one of hash/parentHash"));
+        let malformed_hash = format!("0x{}", "z".repeat(64));
+        let malformed = format!(r#"{{"jsonrpc":"2.0","method":"eth_subscription","params":{{"subscription":"0xhead","result":{{"number":"0x18e8001","hash":"{malformed_hash}","parentHash":"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}}}}}"#);
+        assert!(parse_node_frame_full(&malformed, 1, 2).unwrap_err().contains("invalid hex character"));
+    }
+
+    #[test]
+    fn head_proof_cache_conflicts_are_sticky_and_bounded() {
+        let cache = CanonicalHeadProofCache::default();
+        cache.insert(CanonicalHeadProof { number: 100, hash: [1; 32], parent_hash: [9; 32], recv_ns: 10 }).unwrap();
+        assert_eq!(cache.get_or_wait(100, Duration::ZERO).unwrap().unwrap().recv_ns, 10);
+        let err = cache.insert(CanonicalHeadProof { number: 100, hash: [2; 32], parent_hash: [9; 32], recv_ns: 11 }).unwrap_err();
+        assert!(err.contains("conflicting newHeads proof"));
+        assert!(cache.insert(CanonicalHeadProof { number: 101, hash: [3; 32], parent_hash: [1; 32], recv_ns: 12 }).unwrap_err().contains("conflicting"));
+        assert!(cache.get_or_wait(101, Duration::ZERO).unwrap_err().contains("conflicting"));
+    }
+
+    #[test]
+    fn head_proof_cache_conflicts_with_startup_anchor_fail_closed() {
+        let cache = CanonicalHeadProofCache::default();
+        cache.set_anchor(50, [5; 32]).unwrap();
+        assert!(cache.insert(CanonicalHeadProof { number: 49, hash: [4; 32], parent_hash: [3; 32], recv_ns: 10 }).unwrap_err().contains("precedes"));
+        assert!(cache.get_or_wait(51, Duration::ZERO).unwrap_err().contains("precedes"));
+
+        let other = CanonicalHeadProofCache::default();
+        other.set_anchor(50, [5; 32]).unwrap();
+        assert!(other.insert(CanonicalHeadProof { number: 50, hash: [6; 32], parent_hash: [4; 32], recv_ns: 11 }).unwrap_err().contains("conflicts with anchor"));
+    }
+
+    #[test]
+    fn head_proof_cache_rejects_entries_older_than_retained_range() {
+        let cache = CanonicalHeadProofCache::default();
+        cache.insert(CanonicalHeadProof { number: 1_000, hash: [1; 32], parent_hash: [9; 32], recv_ns: 10 }).unwrap();
+        let err = cache.insert(CanonicalHeadProof { number: 487, hash: [2; 32], parent_hash: [1; 32], recv_ns: 11 }).unwrap_err();
+        assert!(err.contains("older than retained"));
+        assert!(cache.get_or_wait(1_000, Duration::ZERO).unwrap_err().contains("older than retained"));
+    }
+
+    #[test]
+    fn head_proof_cache_retains_only_latest_512_heights() {
+        let cache = CanonicalHeadProofCache::default();
+        for number in 1..=600 {
+            cache.insert(CanonicalHeadProof {
+                number,
+                hash: [number as u8; 32],
+                parent_hash: [(number - 1) as u8; 32],
+                recv_ns: number,
+            }).unwrap();
+        }
+        let state = cache.state.lock().unwrap();
+        assert_eq!(state.proofs.len(), MAX_CACHED_HEAD_PROOFS);
+        assert!(!state.proofs.contains_key(&88));
+        assert!(state.proofs.contains_key(&89));
+        assert!(state.proofs.contains_key(&600));
+    }
+
+    #[test]
+    fn head_proof_cache_wait_wakes_only_for_requested_height() {
+        let cache = Arc::new(CanonicalHeadProofCache::default());
+        let producer = cache.clone();
+        let thread = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_micros(100));
+            producer.insert(CanonicalHeadProof { number: 22, hash: [2; 32], parent_hash: [1; 32], recv_ns: 55 }).unwrap();
+        });
+        assert_eq!(cache.get_or_wait(22, Duration::from_millis(1)).unwrap().unwrap().recv_ns, 55);
+        thread.join().unwrap();
+        assert!(cache.get_or_wait(23, Duration::from_micros(100)).unwrap().is_none());
     }
 
     #[test]
@@ -918,12 +1174,12 @@ mod tests {
 // These tests reset and publish the process-global LATEST_NODE_HEAD; run this
 // test binary with `--test-threads=1` to avoid cross-test interference.
 mod publish_head_tests {
-    use super::{publish_frame_head, run_node_ingest, NodeIngestConfig, NodeParsedFrame};
+    use super::{node_source_invalid, publish_frame_head, reset_latest_node_head, run_node_ingest, CanonicalHeadProofCache, NodeIngestConfig, NodeParsedFrame};
     use crate::event::{HotpathEvent, NodeFullLogEvent, NodeLogEvent};
     use std::net::TcpListener;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     fn log(block: u64) -> NodeLogEvent {
         NodeLogEvent { recv_ns: 1, parsed_ns: 2, block, tx_hash: [0; 32], tx_index: 0, log_index: 0, address: [0; 20], topic0: [0; 32], removed: false, data_len: 0 }
@@ -999,6 +1255,7 @@ mod publish_head_tests {
             health: None,
             full_logs: false,
             canonical_head_subscription: false,
+            canonical_head_proofs: None,
         };
         let ingest = std::thread::spawn(move || run_node_ingest(config));
         for _ in 0..3 {
@@ -1035,9 +1292,10 @@ mod publish_head_tests {
         });
         let (tx, rx) = crossbeam_channel::bounded(16);
         let stop_flag = Arc::new(AtomicBool::new(false));
+        let proofs = Arc::new(CanonicalHeadProofCache::default());
         let config = NodeIngestConfig { node_ws: format!("ws://{address}"), addresses: Vec::new(), node_core: None, tx,
             stop_flag: stop_flag.clone(), counters: crate::stats::LiveCounters::default(), health: None,
-            full_logs: true, canonical_head_subscription: true };
+            full_logs: true, canonical_head_subscription: true, canonical_head_proofs: Some(proofs.clone()) };
         let ingest = std::thread::spawn(move || run_node_ingest(config));
         let head = loop {
             match rx.recv_timeout(Duration::from_secs(2)) {
@@ -1048,7 +1306,53 @@ mod publish_head_tests {
         };
         assert_eq!(head.source.as_deref(), Some("newheads"));
         assert!(head.recv_ns.is_some());
+        assert_eq!(head.head_hash.as_deref(), Some("0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+        assert_eq!(head.parent_hash.as_deref(), Some("0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
+        let cached = proofs.get_or_wait(0x11, Duration::ZERO).unwrap().unwrap();
+        assert_eq!(cached.hash, [0xaa; 32]);
+        assert_eq!(cached.parent_hash, [0xbb; 32]);
         stop_flag.store(true, Ordering::Relaxed);
+        ingest.join().unwrap();
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn conflicting_same_height_newheads_invalidates_node_epoch() {
+        use tungstenite::Message;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut ws = tungstenite::accept(stream).unwrap();
+            let _ = ws.read().unwrap();
+            ws.send(Message::Text(r#"{"jsonrpc":"2.0","id":1,"result":"0x10"}"#.into())).unwrap();
+            let _ = ws.read().unwrap();
+            ws.send(Message::Text(r#"{"jsonrpc":"2.0","id":2,"result":"0xlogs"}"#.into())).unwrap();
+            let _ = ws.read().unwrap();
+            ws.send(Message::Text(r#"{"jsonrpc":"2.0","id":3,"result":"0xheads"}"#.into())).unwrap();
+            let first = r#"{"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0xheads","result":{"number":"0x11","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","parentHash":"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}}"#;
+            let conflict = r#"{"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0xheads","result":{"number":"0x11","hash":"0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","parentHash":"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}}"#;
+            ws.send(Message::Text(first.into())).unwrap();
+            ws.send(Message::Text(conflict.into())).unwrap();
+            std::thread::sleep(Duration::from_millis(100));
+        });
+        reset_latest_node_head(16);
+        let stop = Arc::new(AtomicBool::new(false));
+        let proofs = Arc::new(CanonicalHeadProofCache::default());
+        let config = NodeIngestConfig {
+            node_ws: format!("ws://{address}"), addresses: Vec::new(), node_core: None,
+            tx: crossbeam_channel::bounded(16).0, stop_flag: stop.clone(),
+            counters: crate::stats::LiveCounters::default(), health: None, full_logs: true,
+            canonical_head_subscription: true, canonical_head_proofs: Some(proofs.clone()),
+        };
+        let ingest = std::thread::spawn(move || run_node_ingest(config));
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while !node_source_invalid() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(node_source_invalid(), "same-height conflict must revoke the source epoch");
+        assert!(proofs.get_or_wait(0x11, Duration::ZERO).unwrap_err().contains("conflicting"));
+        stop.store(true, Ordering::Relaxed);
         ingest.join().unwrap();
         server.join().unwrap();
     }
@@ -1084,6 +1388,7 @@ mod publish_head_tests {
             health: None,
             full_logs: false,
             canonical_head_subscription: false,
+            canonical_head_proofs: None,
         };
         let ingest = std::thread::spawn(move || run_node_ingest(config));
         ingest.join().unwrap();
@@ -1129,6 +1434,7 @@ mod publish_head_tests {
             health: None,
             full_logs: false,
             canonical_head_subscription: false,
+            canonical_head_proofs: None,
         };
         let ingest = std::thread::spawn(move || run_node_ingest(config));
         let retried = retry_rx.recv_timeout(Duration::from_millis(750)).unwrap_or(false);

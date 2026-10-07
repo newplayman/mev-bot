@@ -5,6 +5,7 @@ use rh_replay::block_batch::{
 };
 use rh_replay::rpc::RpcClient;
 use rh_replay::types::RawLog;
+use rh_hotpath::node::{CanonicalHeadProof, CanonicalHeadProofCache};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -153,6 +154,21 @@ pub struct CanonicalBatchResult {
     pub result_ready_ns: u64,
     pub last_ws_recv_ns: Option<u64>,
     pub startup_catchup: bool,
+    pub header_proof_source: &'static str,
+    pub header_proof_recv_ns: Option<u64>,
+    pub before_header_rpc_ns: u64,
+    pub get_logs_rpc_ns: u64,
+    pub after_header_rpc_ns: u64,
+    pub head_proof_wait_ns: u64,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct CanonicalRpcTimings {
+    header_proof_source: &'static str,
+    header_proof_recv_ns: Option<u64>,
+    before_header_rpc_ns: u64,
+    get_logs_rpc_ns: u64,
+    after_header_rpc_ns: u64,
 }
 
 impl CanonicalBatchWorker {
@@ -164,6 +180,7 @@ impl CanonicalBatchWorker {
         expected_anchor_hash: [u8; 32],
         timeout: Duration,
         stop: Arc<AtomicBool>,
+        head_proofs: Arc<CanonicalHeadProofCache>,
     ) -> Self {
         let (request_tx, request_rx) = bounded::<CanonicalRequest>(MAX_PENDING_BLOCKS);
         let (result_tx, result_rx) = bounded(MAX_PENDING_BLOCKS);
@@ -177,6 +194,7 @@ impl CanonicalBatchWorker {
         let thread_observations = observations.clone();
         let observation_bytes=Arc::new(AtomicUsize::new(0));
         let thread_observation_bytes=observation_bytes.clone();
+        let thread_head_proofs = head_proofs.clone();
         thread::Builder::new()
             .name("canonical-log-seal".into())
             .spawn(move || {
@@ -220,26 +238,60 @@ impl CanonicalBatchWorker {
                             }
                             timeout.min(remaining)
                         } else { timeout };
-                        let batch = fetch_block_with_timing(
+                        let block_deadline = Instant::now() + block_timeout;
+                        let may_wait_for_head = !request.startup_catchup
+                            && request.trigger_source == "ws-log"
+                            && next_block == request.through;
+                        let proof_wait = if may_wait_for_head {
+                            Duration::from_millis(1)
+                                .min(block_deadline.saturating_duration_since(Instant::now()))
+                        } else {
+                            Duration::ZERO
+                        };
+                        let proof_wait_started = Instant::now();
+                        let head_proof = if request.startup_catchup {
+                            None
+                        } else {
+                            match thread_head_proofs.get_or_wait(next_block, proof_wait) {
+                                Ok(proof) => proof,
+                                Err(reason) => {
+                                    let _ = result_tx.send(Err(format!("newHeads proof cache invalid: {reason}")));
+                                    let _ = wake_tx.try_send(());
+                                    return;
+                                }
+                            }
+                        };
+                        let head_proof_wait_ns = proof_wait_started.elapsed().as_nanos().min(u64::MAX as u128) as u64;
+                        let batch = fetch_block_with_head_proof_until(
                             &mut *rpc,
                             next_block,
                             parent_hash,
                             epoch,
                             &addresses,
                             &fingerprint_for_thread,
-                        block_timeout,
-                        thread_observations.clone(),
+                            block_timeout,
+                            block_deadline,
+                            head_proof,
+                            thread_observations.clone(),
                             thread_observation_bytes.clone(),
+                            || {},
                         );
                         match batch {
-                            Ok((sealed, hash, last_ws_recv_ns)) => {
+                            Ok((sealed, hash, last_ws_recv_ns, rpc_timings)) => {
                                 let fetch_started_ns = sealed.verification_started_ns();
                                 parent_hash = hash;
                                 next_block = next_block.saturating_add(1);
                                 let result = CanonicalBatchResult { verified: sealed,
                                     trigger_ns: request.trigger_ns, trigger_source: request.trigger_source.clone(),
                                     fetch_started_ns, result_ready_ns: rh_hotpath::clock::mono_ns(), last_ws_recv_ns,
-                                    startup_catchup: request.startup_catchup };
+                                    startup_catchup: request.startup_catchup,
+                                    header_proof_source: rpc_timings.header_proof_source,
+                                    header_proof_recv_ns: rpc_timings.header_proof_recv_ns,
+                                    before_header_rpc_ns: rpc_timings.before_header_rpc_ns,
+                                    get_logs_rpc_ns: rpc_timings.get_logs_rpc_ns,
+                                    after_header_rpc_ns: rpc_timings.after_header_rpc_ns,
+                                    head_proof_wait_ns,
+                                };
                                 if result_tx.send(Ok(result)).is_err() {
                                     return;
                                 }
@@ -388,6 +440,7 @@ fn header(rpc: &mut dyn RpcClient, block: u64, deadline: Instant) -> Result<([u8
     ))
 }
 
+#[cfg(test)]
 fn fetch_block(
     rpc: &mut dyn RpcClient,
     block: u64,
@@ -403,6 +456,7 @@ fn fetch_block(
         observations, observation_bytes).map(|(batch, hash, _)| (batch, hash))
 }
 
+#[cfg(test)]
 fn fetch_block_with_timing(
     rpc: &mut dyn RpcClient,
     block: u64,
@@ -418,6 +472,7 @@ fn fetch_block_with_timing(
         observations, observation_bytes, || {})
 }
 
+#[cfg(test)]
 fn fetch_block_with_after_rpc_hook<F: FnOnce()>(
     rpc: &mut dyn RpcClient,
     block: u64,
@@ -434,6 +489,7 @@ fn fetch_block_with_after_rpc_hook<F: FnOnce()>(
         observations, observation_bytes, after_rpc_before_merge).map(|(batch, hash, _)| (batch, hash))
 }
 
+#[cfg(test)]
 fn fetch_block_with_after_rpc_hook_timed<F: FnOnce()>(
     rpc: &mut dyn RpcClient,
     block: u64,
@@ -446,15 +502,66 @@ fn fetch_block_with_after_rpc_hook_timed<F: FnOnce()>(
     observation_bytes: Arc<AtomicUsize>,
     after_rpc_before_merge: F,
 ) -> Result<(VerifiedBlockBatch, [u8; 32], Option<u64>), String> {
-    let total_deadline=Instant::now()+timeout;
+    fetch_block_with_head_proof_until(
+        rpc,
+        block,
+        expected_parent,
+        epoch,
+        addresses,
+        fingerprint,
+        timeout,
+        Instant::now() + timeout,
+        None,
+        observations,
+        observation_bytes,
+        after_rpc_before_merge,
+    )
+    .map(|(batch, hash, last_ws_recv_ns, _)| (batch, hash, last_ws_recv_ns))
+}
+
+fn fetch_block_with_head_proof_until<F: FnOnce()>(
+    rpc: &mut dyn RpcClient,
+    block: u64,
+    expected_parent: [u8; 32],
+    epoch: u64,
+    addresses: &[String],
+    fingerprint: &str,
+    timeout: Duration,
+    total_deadline: Instant,
+    head_proof: Option<CanonicalHeadProof>,
+    observations: Arc<Mutex<ObservationState>>,
+    observation_bytes: Arc<AtomicUsize>,
+    after_rpc_before_merge: F,
+) -> Result<(VerifiedBlockBatch, [u8; 32], Option<u64>, CanonicalRpcTimings), String> {
     let began = rh_hotpath::clock::mono_ns().max(1);
-    let (before, parent, _) = header(rpc, block,total_deadline)?;
+    let (before, parent, header_proof_source, header_proof_recv_ns, before_header_rpc_ns) =
+        if let Some(proof) = head_proof {
+            if proof.number != block {
+                return Err("newHeads proof height mismatch".into());
+            }
+            (proof.hash, proof.parent_hash, "newheads", Some(proof.recv_ns), 0)
+        } else {
+            let rpc_started = Instant::now();
+            let (hash, parent, number) = header(rpc, block, total_deadline)?;
+            if number != block {
+                return Err("canonical before-header height mismatch".into());
+            }
+            (
+                hash,
+                parent,
+                "rpc",
+                None,
+                rpc_started.elapsed().as_nanos().min(u64::MAX as u128) as u64,
+            )
+        };
     if parent != expected_parent {
         return Err("parent hash discontinuity".into());
     }
     let mut filter = json!({"blockHash": rh_replay::types::format_b256(&before), "address": addresses,
         "topics": [rh_hotpath::event::CORPUS_TOPICS]});
+    let get_logs_started = Instant::now();
     let logs_value = rpc_value(rpc, "eth_getLogs", &[filter.take()],total_deadline)?;
+    let get_logs_rpc_ns = get_logs_started.elapsed().as_nanos().min(u64::MAX as u128) as u64;
     let response_bytes = serde_json::to_vec(&logs_value)
         .map_err(|e| e.to_string())?
         .len();
@@ -503,8 +610,10 @@ fn fetch_block_with_after_rpc_hook_timed<F: FnOnce()>(
         });
     }
     response.sort_by_key(|entry| (entry.log.tx_index, entry.log.log_index));
-    let (after, _, _) = header(rpc, block,total_deadline)?;
-    if after != before {
+    let after_header_started = Instant::now();
+    let (after, after_parent, after_number) = header(rpc, block,total_deadline)?;
+    let after_header_rpc_ns = after_header_started.elapsed().as_nanos().min(u64::MAX as u128) as u64;
+    if after_number != block || after != before || after_parent != parent {
         return Err("canonical hash changed during getLogs".into());
     }
     // The absolute RPC deadline covers all three proof calls. Batch completion time is sampled
@@ -535,7 +644,7 @@ fn fetch_block_with_after_rpc_hook_timed<F: FnOnce()>(
     let drained_bytes:usize=observed.iter().map(|e|observation_size(e.log.data.len(),e.log.topics.len())).sum();
     observation_bytes.fetch_sub(drained_bytes,Ordering::AcqRel);
     let last_ws_recv_ns = observed.iter().filter_map(|entry| entry.log.recv_ns).max();
-    let mut max_recv_ns = buffer_max_recv_ns(&response);
+    let mut max_recv_ns = buffer_max_recv_ns(&response).max(header_proof_recv_ns.unwrap_or_default());
     for entry in observed {
         max_recv_ns = max_recv_ns.max(entry.log.recv_ns.unwrap_or_default());
         buffer
@@ -576,7 +685,18 @@ fn fetch_block_with_after_rpc_hook_timed<F: FnOnce()>(
     {
         return Err("canonical verification timeout while recording sealed history".into());
     }
-    Ok((batch, before, last_ws_recv_ns))
+    Ok((
+        batch,
+        before,
+        last_ws_recv_ns,
+        CanonicalRpcTimings {
+            header_proof_source,
+            header_proof_recv_ns,
+            before_header_rpc_ns,
+            get_logs_rpc_ns,
+            after_header_rpc_ns,
+        },
+    ))
 }
 
 fn buffer_max_recv_ns(logs:&[BufferedLog])->u64 {
@@ -599,15 +719,17 @@ mod tests {
     struct MockRpc {
         replies: VecDeque<String>,
         methods: Vec<String>,
+        params: Vec<Vec<Value>>,
         deadlines: Vec<Option<Instant>>,
     }
     impl RpcClient for MockRpc {
         fn call_raw(
             &mut self,
             method: &str,
-            _params: &[Value],
+            params: &[Value],
         ) -> Result<(Option<String>, Option<String>), rh_replay::rpc::RpcError> {
             self.methods.push(method.to_owned());
+            self.params.push(params.to_vec());
             self.replies
                 .pop_front()
                 .map(|r| (Some(r), None))
@@ -622,6 +744,7 @@ mod tests {
         MockRpc {
             replies: replies.into(),
             methods: Vec::new(),
+            params: Vec::new(),
             deadlines: Vec::new(),
         }
     }
@@ -683,10 +806,68 @@ mod tests {
     }
 
     #[test]
+    fn complete_newheads_proof_removes_only_before_header_rpc() {
+        let proof = CanonicalHeadProof { number: 10, hash: [12; 32], parent_hash: [9; 32], recv_ns: 1234 };
+        let mut rpc = mock(vec!["[]".into(), hdr(10, 12, 9)]);
+        let (batch, hash, last_ws, timing) = fetch_block_with_head_proof_until(
+            &mut rpc,
+            10,
+            [9; 32],
+            1,
+            &[],
+            "fp",
+            Duration::from_secs(2),
+            Instant::now() + Duration::from_secs(2),
+            Some(proof),
+            no_obs(),
+            no_count(),
+            || {},
+        ).unwrap();
+        assert!(batch.logs().is_empty());
+        assert_eq!(hash, [12; 32]);
+        assert_eq!(last_ws, None);
+        assert_eq!(rpc.methods, ["eth_getLogs", "eth_getBlockByNumber"]);
+        assert_eq!(rpc.params[0][0]["blockHash"], rh_replay::types::format_b256(&[12; 32]));
+        assert_eq!(timing.header_proof_source, "newheads");
+        assert_eq!(timing.header_proof_recv_ns, Some(1234));
+        assert_eq!(timing.before_header_rpc_ns, 0);
+        assert!(timing.after_header_rpc_ns > 0);
+    }
+
+    #[test]
+    fn newheads_proof_requires_exact_height_parent_and_after_header_identity() {
+        let proof = CanonicalHeadProof { number: 11, hash: [12; 32], parent_hash: [9; 32], recv_ns: 1234 };
+        let mut wrong_height = mock(Vec::new());
+        let err = fetch_block_with_head_proof_until(
+            &mut wrong_height, 10, [9; 32], 1, &[], "fp", Duration::from_secs(1),
+            Instant::now() + Duration::from_secs(1), Some(proof.clone()), no_obs(), no_count(), || {},
+        ).err().unwrap();
+        assert!(err.contains("height mismatch"));
+        assert!(wrong_height.methods.is_empty());
+
+        let wrong_parent = CanonicalHeadProof { parent_hash: [8; 32], ..proof.clone() };
+        let mut parent = mock(Vec::new());
+        assert!(fetch_block_with_head_proof_until(
+            &mut parent, 11, [9; 32], 1, &[], "fp", Duration::from_secs(1),
+            Instant::now() + Duration::from_secs(1), Some(wrong_parent), no_obs(), no_count(), || {},
+        ).err().unwrap().contains("parent hash discontinuity"));
+        assert!(parent.methods.is_empty());
+
+        for changed in [hdr(11, 13, 9), hdr(11, 12, 8)] {
+            let mut after = mock(vec!["[]".into(), changed]);
+            assert!(fetch_block_with_head_proof_until(
+                &mut after, 11, [9; 32], 1, &[], "fp", Duration::from_secs(1),
+                Instant::now() + Duration::from_secs(1), Some(proof.clone()), no_obs(), no_count(), || {},
+            ).err().unwrap().contains("canonical hash changed"));
+            assert_eq!(after.methods, ["eth_getLogs", "eth_getBlockByNumber"]);
+        }
+    }
+
+    #[test]
     fn canonical_worker_result_carries_trigger_and_wakes_runner_on_completion() {
         let rpc = mock(vec![hdr(9, 9, 8), hdr(10, 12, 9), "[]".into(), hdr(10, 12, 9)]);
         let stop = Arc::new(AtomicBool::new(false));
-        let worker = CanonicalBatchWorker::spawn(Box::new(rpc), Vec::new(), 1, 9, [9; 32], Duration::from_secs(2), stop);
+        let worker = CanonicalBatchWorker::spawn(Box::new(rpc), Vec::new(), 1, 9, [9; 32], Duration::from_secs(2), stop, Arc::new(CanonicalHeadProofCache::default()));
         let trigger_ns = rh_hotpath::clock::mono_ns();
         worker.request_through(10, trigger_ns, "newheads").unwrap();
         worker.wake_receiver().recv_timeout(Duration::from_secs(1)).expect("canonical completion must wake the runner");
@@ -697,6 +878,36 @@ mod tests {
         assert!(result.fetch_started_ns >= trigger_ns);
         assert!(result.result_ready_ns >= result.fetch_started_ns);
         assert_eq!(result.last_ws_recv_ns, None);
+        assert_eq!(result.header_proof_source, "rpc");
+    }
+
+    #[test]
+    fn canonical_worker_uses_cached_proof_only_for_its_exact_height() {
+        let rpc = mock(vec![hdr(9, 9, 8), "[]".into(), hdr(10, 12, 9)]);
+        let stop = Arc::new(AtomicBool::new(false));
+        let proofs = Arc::new(CanonicalHeadProofCache::default());
+        proofs.insert(CanonicalHeadProof { number: 10, hash: [12; 32], parent_hash: [9; 32], recv_ns: 99 }).unwrap();
+        let worker = CanonicalBatchWorker::spawn(Box::new(rpc), Vec::new(), 1, 9, [9; 32], Duration::from_secs(2), stop, proofs);
+        worker.request_through(10, rh_hotpath::clock::mono_ns(), "newheads").unwrap();
+        worker.wake_receiver().recv_timeout(Duration::from_secs(1)).unwrap();
+        let result = worker.try_result().unwrap().unwrap();
+        assert_eq!(result.header_proof_source, "newheads");
+        assert_eq!(result.header_proof_recv_ns, Some(99));
+    }
+
+    #[test]
+    fn startup_catchup_ignores_cached_live_heads_and_uses_full_rpc_proof() {
+        let rpc = mock(vec![hdr(9, 9, 8), hdr(10, 12, 9), "[]".into(), hdr(10, 12, 9)]);
+        let stop = Arc::new(AtomicBool::new(false));
+        let proofs = Arc::new(CanonicalHeadProofCache::default());
+        proofs.insert(CanonicalHeadProof { number: 10, hash: [12; 32], parent_hash: [9; 32], recv_ns: 99 }).unwrap();
+        let worker = CanonicalBatchWorker::spawn(Box::new(rpc), Vec::new(), 1, 9, [9; 32], Duration::from_secs(2), stop, proofs);
+        worker.request_startup_catchup_through(10, rh_hotpath::clock::mono_ns(), "startup-catchup").unwrap();
+        worker.wake_receiver().recv_timeout(Duration::from_secs(1)).unwrap();
+        let result = worker.try_result().unwrap().unwrap();
+        assert!(result.startup_catchup);
+        assert_eq!(result.header_proof_source, "rpc");
+        assert_eq!(result.header_proof_recv_ns, None);
     }
 
     #[test]

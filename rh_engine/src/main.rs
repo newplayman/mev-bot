@@ -408,6 +408,7 @@ fn run_capture(args: CaptureArgs) -> anyhow::Result<()> {
         health: None,
         full_logs: true,
         canonical_head_subscription: false,
+        canonical_head_proofs: None,
     };
 
     println!(
@@ -811,6 +812,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         health: None,
         full_logs: true,
         canonical_head_subscription: false,
+        canonical_head_proofs: None,
     };
 
     println!(
