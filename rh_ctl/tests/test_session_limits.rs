@@ -34,14 +34,19 @@ fn new_gate_with_limits(
     let events = Arc::new(EventsLogger::open(&tmp.path().join("events.jsonl")).unwrap());
     let tracker = Arc::new(OutcomeTracker::new());
     let mut gate = Gate::new(
-        clock,
+        clock.clone(),
         GateConfig {
             mode: "live".to_string(),
             armed: true,
             cli_confirmed: true,
             max_quote_lag_blocks: 2,
+            max_head_age_ms: GateConfig::DEFAULT_MAX_HEAD_AGE_MS,
             initial_nonce: NONCE,
             executor: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef".to_string(),
+            require_nonce_snapshot: true,
+            nonce_ahead_grace_ns: GateConfig::DEFAULT_NONCE_AHEAD_GRACE_NS,
+            poller_stale_bound_ns: GateConfig::DEFAULT_POLLER_STALE_BOUND_NS,
+            poller_continuous_stale_halt_ns: GateConfig::DEFAULT_POLLER_CONTINUOUS_STALE_HALT_NS,
         },
         state_flock,
         kill,
@@ -50,6 +55,11 @@ fn new_gate_with_limits(
         tracker,
     )
     .with_session_limits(max_orders, max_worst_gas_wei);
+    gate.set_nonce_snapshot(Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        NONCE,
+        50,
+        clock.monotonic_now_ns(),
+    )));
 
     if let (Some(gas), Some(fee)) = (max_gas_limit, max_fee_per_gas) {
         gate = gate.with_signer_limits(gas, fee);
