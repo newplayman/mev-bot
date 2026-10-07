@@ -16,6 +16,7 @@ const NONCE: u64 = 100;
 
 struct Env {
     gate: Arc<Gate>,
+    nonce_snapshot: Arc<rh_ctl::nonce::AtomicNonceSnapshot>,
     _tmp: tempfile::TempDir,
 }
 
@@ -55,11 +56,12 @@ fn new_gate_with_limits(
         tracker,
     )
     .with_session_limits(max_orders, max_worst_gas_wei);
-    gate.set_nonce_snapshot(Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+    let nonce_snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
         NONCE,
         50,
         clock.monotonic_now_ns(),
-    )));
+    ));
+    gate.set_nonce_snapshot(nonce_snapshot.clone());
 
     if let (Some(gas), Some(fee)) = (max_gas_limit, max_fee_per_gas) {
         gate = gate.with_signer_limits(gas, fee);
@@ -67,6 +69,7 @@ fn new_gate_with_limits(
 
     Env {
         gate: Arc::new(gate),
+        nonce_snapshot,
         _tmp: tmp,
     }
 }
@@ -136,6 +139,7 @@ fn test_session_orders_limit_exceeded_halts_gate() {
     });
 
     // Order 2
+    env.nonce_snapshot.update(NONCE + 1, 50, 1_000_000_001);
     let o2 = make_order("ord-2", NONCE + 1, 100_000);
     let mut p2 = env.gate.check_and_reserve(&o2).expect("reserve ord-2");
     env.gate
@@ -158,6 +162,7 @@ fn test_session_orders_limit_exceeded_halts_gate() {
     });
 
     // Order 3: session limit reached -> should halt immediately and refuse
+    env.nonce_snapshot.update(NONCE + 2, 50, 1_000_000_002);
     let o3 = make_order("ord-3", NONCE + 2, 100_000);
     let res3 = env.gate.check_and_reserve(&o3);
     assert!(res3.is_err(), "Order 3 must be refused");
@@ -199,6 +204,7 @@ fn test_session_worst_gas_wei_limit_exceeded_halts_gate() {
     });
 
     // Order 2 with 150_000 -> 150_000 + 150_000 = 300_000 > 250_000 -> halts gate
+    env.nonce_snapshot.update(NONCE + 1, 50, 1_000_000_001);
     let o2 = make_order("ord-g2", NONCE + 1, 150_000);
     let res2 = env.gate.check_and_reserve(&o2);
     assert!(res2.is_err(), "Order g2 must exceed cumulative worst gas wei");
