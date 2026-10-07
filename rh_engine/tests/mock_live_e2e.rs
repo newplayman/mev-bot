@@ -22,7 +22,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -181,6 +181,10 @@ impl WatchdogHandle {
         }
     }
 
+    fn register_child_pid(&self, pid: u32) {
+        self.child_pid.store(pid, Ordering::Release);
+    }
+
 }
 
 fn run_with_watchdog<F>(name: &'static str, deadline: Duration, f: F)
@@ -219,6 +223,83 @@ where
 }
 
 // ------------------------------------------------------------------ tests
+
+fn python_available() -> bool {
+    Command::new("python3").arg("--version").output().map(|o| o.status.success()).unwrap_or(false)
+}
+
+/// mock-live over a real UDS with the fake PYTHON client: order_sent -> mock sequencer got the exact signed bytes
+/// -> order_outcome -> outcome_ack (the Python script asserts hello/lease_ack/order_sent/order_outcome and sends outcome_ack).
+#[test]
+fn test_e2e_mock_live_full_chain_python_client() {
+    run_with_watchdog("test_e2e_mock_live_full_chain_python_client", Duration::from_secs(20), |wd| {
+        assert!(python_available(), "python3 is required for the fake Python client");
+        let mut env = Env::new("mock-live", &[]);
+        let inj = env.write_orders(&[pipeline_shaped_order("0x2222222222222222222222222222222222222222")]);
+        env.args.push("--test-inject-orders".into());
+        env.args.push(inj);
+        let h = env.start();
+        env.wait_sock();
+
+        let script = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("rh_submit/tests/fake_ctl_client.py");
+        let child = Command::new("python3")
+            .arg(&script)
+            .arg(&env.sock)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("run fake python client");
+        wd.register_child_pid(child.id());
+        let out = child.wait_with_output().expect("wait fake python client");
+        let stdout = String::from_utf8_lossy(&out.stdout).to_string();
+        let stderr = String::from_utf8_lossy(&out.stderr).to_string();
+        assert!(out.status.success(), "python client failed: {stdout}\n{stderr}");
+        assert!(stdout.contains("Sent outcome_ack"), "{stdout}");
+
+        // let the engine process the outcome_ack, then stop
+        std::thread::sleep(Duration::from_millis(300));
+        let sum = env.finish(h);
+
+        assert_eq!(sum["orders_sent"], 1, "{sum}");
+        assert_eq!(sum["orders_refused"], 0, "{sum}");
+        assert_eq!(sum["submitter_has_signer"], true, "mock-live submitter must hold a signer");
+        assert_eq!(sum["submitter_has_plan_config"], true, "runner must attach the strict typed plan config (N8)");
+        assert_eq!(sum["submitter_require_explicit_identity"], true, "engine submitter must require explicit identity (M14)");
+        assert_eq!(sum["submitter_pre_send_margins"], json!([15, 1.5]), "engine submitter must configure pre-send margins (M12)");
+        let rec = &sum["sent_records"][0];
+
+        let tx_hash = rec["tx_hash"].as_str().unwrap();
+        // the Python client saw the same tx hash in order_sent and order_outcome
+        assert!(stdout.contains(tx_hash), "python stdout lacks tx hash {tx_hash}: {stdout}");
+        // the sequencer's receipt (independent socket-side capture) equals what the sender built
+        let recv = sum["mock_sequencer_received_hex"].as_array().unwrap();
+        assert_eq!(recv.len(), 1, "exactly one request must reach the mock sequencer: {sum}");
+        assert_eq!(recv[0], rec["request_hex"], "sequencer-received bytes != built request");
+        // and those bytes carry the exact signed raw tx whose keccak is the tx hash
+        let raw = hex::decode(rec["raw_tx_hex"].as_str().unwrap()).unwrap();
+        assert_eq!(keccak_hex(&raw), tx_hash);
+        let req_bytes = hex::decode(recv[0].as_str().unwrap()).unwrap();
+        let req_txt = String::from_utf8_lossy(&req_bytes).to_string();
+        assert!(req_txt.contains(&hex::encode(&raw)), "request body does not contain the signed raw tx");
+
+        assert_eq!(sum["hot_thread_file_writes"], 0);
+        assert_eq!(sum["hot_thread_rpc"], 0);
+        assert_eq!(sum["segments"]["stamp_reconstruction_residual"]["n"], 1);
+        // placement line values are in the summary
+        let pl = sum["diag_placement"].as_str().unwrap();
+        assert!(pl.contains("diag_dir=") && pl.contains("st_dev=") && pl.contains("rule="), "{pl}");
+        // FUNDS files live under state_dir, never under diag_dir
+        assert!(env.state_dir.join("events.jsonl").exists());
+        assert!(env.state_dir.join("presend_intent.bin").exists());
+        for e in std::fs::read_dir(&env.diag_dir).unwrap().flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            assert!(
+                n.starts_with("engine_diag") || n == "metrics.json",
+                "unexpected file under --diag-dir: {n} (FUNDS events must never be written there)"
+            );
+        }
+    });
+}
 
 /// refuse mode: the order reaches the Gate, `refused{refuse_mode}` goes to the client, and the journal never commits.
 #[test]
