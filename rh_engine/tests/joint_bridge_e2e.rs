@@ -50,9 +50,7 @@ fn spawn_mock_bridge(root: &Path, bridge: &Path, ctl: &Path, state: &Path, limit
         .args(["--ctl-sock", ctl.to_str().unwrap(), "--state-dir", state.to_str().unwrap(),
             "--limits-file", limits.to_str().unwrap(), "--read-rpc-url", rpc, "--out-dir", out.to_str().unwrap(),
             "--executor-address", EXECUTOR, "--max-spend-wei", "100000000000000000", "--max-gas-wei-per-order", "50000000000000000",
-            "--governor-live-trading-config-flag", "--governor-audit-log", state.join("governor/audit.jsonl").to_str().unwrap(),
-            "--governor-state-file", state.join("governor/state.json").to_str().unwrap(),
-            "--governor-kill-switch-file", state.join("governor/TRADING_KILL_SWITCH").to_str().unwrap(),
+            "--governor-live-trading-config-flag",
             "--grant-leases", "--accept-mock-live"])
         .env("LIVE_TRADING", "1")
         .stdout(Stdio::from(file.try_clone().unwrap()))
@@ -279,14 +277,12 @@ fn assert_balance_rejected(mode: u8, expected_event: &str, expected_reason: &str
         .args(["--ctl-sock", env.sock.to_str().unwrap(), "--state-dir", state.to_str().unwrap(),
             "--limits-file", limits.to_str().unwrap(), "--read-rpc-url", &rpc, "--out-dir", out.to_str().unwrap(),
             "--executor-address", EXECUTOR, "--governor-live-trading-config-flag",
-            "--governor-audit-log", state.join("governor/audit.jsonl").to_str().unwrap(),
-            "--governor-state-file", state.join("governor/state.json").to_str().unwrap(),
-            "--governor-kill-switch-file", state.join("governor/TRADING_KILL_SWITCH").to_str().unwrap(),
             "--grant-leases", "--accept-mock-live"])
         .env("LIVE_TRADING", "1")
         .stdout(Stdio::from(file.try_clone().unwrap())).stderr(Stdio::from(file))
         .spawn().expect("spawn isolated balance-negative bridge"));
-    let events = wait_for(&out.join("bridge_events.jsonl"), expected_event, Duration::from_secs(12), &mut child);
+    let events = wait_for(&out.join("bridge_events.jsonl"), expected_reason, Duration::from_secs(12), &mut child);
+    assert!(events.contains(expected_event), "missing refusal event {expected_event}: {events}");
     assert!(events.contains(expected_reason), "missing refusal reason {expected_reason}: {events}");
     drop(child);
     let summary = env.finish(engine);
@@ -299,7 +295,7 @@ fn assert_balance_rejected(mode: u8, expected_event: &str, expected_reason: &str
 #[test]
 #[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge fix7; mock only"]
 fn jg_balance_below_floor_refuses_lease() {
-    assert_balance_rejected(2, "LEASE_EVALUATE_REJECTED", "EOA_BALANCE_TOO_LOW", "jg-low-balance");
+    assert_balance_rejected(2, "LEASE_EVALUATE_REJECTED", "EOA_BALANCE_BELOW_FLOOR", "jg-low-balance");
 }
 
 /// An eth_getBalance RPC error fails closed before the engine can send.
@@ -324,7 +320,7 @@ fn ja_real_bridge_full_chain() {
     let out = root.join("bridge-out");
     let limits = root.join("TEST-live-limits.toml");
     let log = root.join("bridge.log");
-    // Governor's fail-closed kill-file check treats a missing parent as active; create its isolated parent first.
+    // The file-backed governor paths are rooted in the bridge's isolated state/governor directory.
     fs::create_dir_all(state.join("governor")).unwrap();
     fs::write(
         &limits,
@@ -359,13 +355,10 @@ fn ja_real_bridge_full_chain() {
         "--max-spend-wei".to_string(), "100000000000000000".to_string(),
         "--max-gas-wei-per-order".to_string(), "50000000000000000".to_string(),
         "--governor-live-trading-config-flag".to_string(),
-        "--governor-audit-log".to_string(), state.join("governor/audit.jsonl").display().to_string(),
-        "--governor-state-file".to_string(), state.join("governor/state.json").display().to_string(),
-        "--governor-kill-switch-file".to_string(), state.join("governor/TRADING_KILL_SWITCH").display().to_string(),
         "--grant-leases".to_string(), "--accept-mock-live".to_string(),
     ];
     for pair in bridge_args.chunks_exact(2) {
-        if matches!(pair[0].as_str(), "--ctl-sock" | "--state-dir" | "--limits-file" | "--out-dir" | "--governor-audit-log" | "--governor-state-file" | "--governor-kill-switch-file") {
+        if matches!(pair[0].as_str(), "--ctl-sock" | "--state-dir" | "--limits-file" | "--out-dir") {
             assert!(Path::new(&pair[1]).starts_with(&root), "bridge argument escaped tempdir: {pair:?}");
         }
     }
@@ -399,12 +392,17 @@ fn ja_real_bridge_full_chain() {
     let request = hex::decode(received[0].as_str().unwrap()).unwrap();
     assert!(String::from_utf8_lossy(&request).contains(&hex::encode(&raw_tx)), "sequencer request omitted signed raw transaction");
     assert!(bridge_events.contains("LEASE_GRANTED"), "{bridge_events}");
-    println!("LEASE_FILE_LIMITS {}", bridge_events.lines().find(|line| line.contains("LEASE_GRANTED")).expect("lease grant log"));
+    let lease_log = bridge_events.lines().find(|line| line.contains("LEASE_GRANTED")).expect("lease grant log");
+    assert!(lease_log.contains("295147905179352825856"), "lease grant did not report expected EOA balance: {lease_log}");
+    println!("LEASE_FILE_LIMITS {lease_log}");
     assert!(bridge_events.contains("OUTCOME_ACK_SENT"), "{bridge_events}");
     let gov: Value = serde_json::from_slice(
-        &fs::read(state.join("governor/state.json")).expect("isolated governor state"),
+        &fs::read(state.join("governor/governor_state.json")).expect("isolated governor state"),
     )
     .unwrap();
+    assert!(state.join("governor/governor_audit.jsonl").is_file(), "file-backed governor audit missing under state dir");
+    assert!(state.join("governor").starts_with(&state), "kill-switch parent escaped state dir");
+    assert!(!state.join("governor/TRADING_KILL_SWITCH").exists(), "kill switch unexpectedly active");
     assert_eq!(gov["daily_gas_wei_used"], 100000, "bridge accounting: {gov}");
     assert_eq!(bridge_events.matches("\"kind\":\"OUTCOME_ACK_SENT\"").count(), 1, "duplicate bridge ack: {bridge_events}");
     assert!(!bridge_events.contains("OUTCOME_GAS_MISMATCH") && !bridge_events.contains("OUTCOME_DELTAS_MISMATCH"), "receipt mismatch: {bridge_events}");
@@ -519,7 +517,6 @@ fn je_bridge_disconnect_stops_queued_sends() {
     let limits = root.join("je-limits.toml");
     let log = root.join("je-bridge.log");
     let proxy = root.join("proxy.sock");
-    fs::create_dir_all(&state).unwrap();
     fs::create_dir_all(state.join("governor")).unwrap();
     fs::create_dir_all(&out).unwrap();
     fs::write(&limits, "[meta]\napproved_by_user = true\n\n[governor]\nmax_borrow_wei_per_trade = { WETH = 10000000000000000000, USDG = 10000000000, USDC = 10000000000 }\nmax_gas_wei_per_trade = 50000000000000000\nmax_gas_wei_per_day = 100000000000000000\nmax_loss_usd_per_day = 100.0\nmax_consecutive_failures = 3\ntotal_stop_loss_usd = 100.0\nstop_loss_baseline_usd = 100.0\nmin_eoa_balance_wei = 1\n\n[plan]\ngas_limit_est = 700000\ngas_buffer = 1.5\n").unwrap();
@@ -542,9 +539,6 @@ fn je_bridge_disconnect_stops_queued_sends() {
             "--limits-file", limits.to_str().unwrap(), "--read-rpc-url", &rpc, "--out-dir", out.to_str().unwrap(),
             "--executor-address", EXECUTOR, "--max-spend-wei", "100000000000000000", "--max-gas-wei-per-order", "50000000000000000",
             "--governor-live-trading-config-flag",
-            "--governor-audit-log", state.join("governor/audit.jsonl").to_str().unwrap(),
-            "--governor-state-file", state.join("governor/state.json").to_str().unwrap(),
-            "--governor-kill-switch-file", state.join("governor/TRADING_KILL_SWITCH").to_str().unwrap(),
             "--grant-leases", "--accept-mock-live"])
         .env("LIVE_TRADING", "1")
         .stdout(Stdio::from(file.try_clone().unwrap()))
@@ -632,7 +626,7 @@ fn recovery_case(restart_engine: bool) {
     proxy2.join().expect("second recovery proxy exit");
 
     assert_eq!(second_summary["mock_sequencer_received_hex"].as_array().unwrap().len(), usize::from(!restart_engine), "unexpected additional tx after recovery: {second_summary}");
-    let governor: Value = serde_json::from_slice(&fs::read(state.join("governor/state.json")).unwrap()).unwrap();
+    let governor: Value = serde_json::from_slice(&fs::read(state.join("governor/governor_state.json")).unwrap()).unwrap();
     assert_eq!(governor["daily_gas_wei_used"], 100000, "duplicate accounting after bridge recovery: {governor}");
     assert_eq!(events.matches("\"kind\":\"OUTCOME_ACK_SENT\"").count(), 2, "expected one initial and one idempotent recovery ack");
     let recovery_logs: Vec<_> = json_lines(&out.join("bridge_events.jsonl")).into_iter()
