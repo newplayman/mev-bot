@@ -344,6 +344,10 @@ fn spawn_mock_ws(stop: Arc<AtomicBool>, connected: Arc<AtomicBool>) -> String {
                         let Ok(mut ws) = tungstenite::accept(s) else {
                             return;
                         };
+                        // This fixture models an already-synced local node. Publish a fresh head
+                        // after the mock WebSocket handshake so L6 tests exercise the live head
+                        // gate without depending on transport-frame timing.
+                        rh_hotpath::node::report_latest_node_head(0x4cc7082);
                         connected2.store(true, Ordering::Release);
                         while !stop2.load(Ordering::Relaxed) {
                             match ws.read() {
