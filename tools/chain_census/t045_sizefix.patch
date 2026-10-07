@@ -1,0 +1,191 @@
+--- a/rh_tri/src/size.rs	2026-10-08 07:24:57
++++ b/rh_tri/src/size.rs	2026-10-08 07:25:44
+@@ -129,6 +129,17 @@
+         }
+     }
+ 
++    // If no valid quote was obtained during grid probing, preserve explicit invalid status
++    let Some(valid_grid_quote) = best_grid_quote else {
++        return BestSizeResult {
++            optimal_amount_in: U256::ZERO,
++            gross_profit: sentinel_neg,
++            net_profit: sub_gas(sentinel_neg, gas_cost_in_base),
++            evals: total_evals,
++            quote: None,
++        };
++    };
++
+     // Step 2: Determine refinement bounds around best grid point
+     let lo = if best_grid_idx > 0 {
+         grid_sizes[best_grid_idx - 1]
+@@ -148,39 +159,42 @@
+     };
+ 
+     // Step 3: Refine with golden-section search
+-    let (refined_x, refined_gross, refine_evals) = {
+-        let probe = |x: U256| -> Option<SignedU256> {
+-            if deadline.is_some_and(|d| Instant::now() >= d) {
+-                return None;
+-            }
+-            quote_cycle(cycle, pool_metas, states, local_windows, v2_fee_table, x)
+-                .ok()
+-                .map(|q| q.gross_profit)
++    let mut refined_quote_candidate: Option<(U256, CycleQuoteResult)> = None;
++
++    if !deadline.is_some_and(|d| Instant::now() >= d) && max_evals > 0 {
++        let (refined_x, _refined_gross, refine_evals) = {
++            let probe = |x: U256| -> Option<SignedU256> {
++                if deadline.is_some_and(|d| Instant::now() >= d) {
++                    return None;
++                }
++                quote_cycle(cycle, pool_metas, states, local_windows, v2_fee_table, x)
++                    .ok()
++                    .map(|q| q.gross_profit)
++            };
++            search_optimal_size(probe, lo, hi, min_step, max_evals)
+         };
+-        search_optimal_size(probe, lo, hi, min_step, max_evals)
+-    };
+-    total_evals += refine_evals;
++        total_evals += refine_evals;
+ 
+-    // Pick best between refined and grid
+-    let (final_x, final_gross) = if refined_gross >= best_grid_profit {
+-        (refined_x, refined_gross)
+-    } else {
+-        (best_grid_size, best_grid_profit)
+-    };
+-
+-    // Re-quote at optimal point if different from cached grid quote
+-    let final_quote = if deadline.is_some_and(|d| Instant::now() >= d) {
+-        best_grid_quote
+-    } else if let Some(ref bq) = best_grid_quote {
+-        if final_x == best_grid_size {
+-            Some(bq.clone())
+-        } else {
+-            quote_cycle(cycle, pool_metas, states, local_windows, v2_fee_table, final_x).ok()
++        // Accept refined candidate only if deadline permits, input differs from grid,
++        // real quote exists, and gross_profit strictly improves over valid_grid_quote.
++        if !deadline.is_some_and(|d| Instant::now() >= d) && refined_x != best_grid_size {
++            if let Ok(rq) = quote_cycle(cycle, pool_metas, states, local_windows, v2_fee_table, refined_x) {
++                let expected_gross = SignedU256::sub(rq.total_out, refined_x);
++                if rq.gross_profit == expected_gross && rq.gross_profit > valid_grid_quote.gross_profit {
++                    refined_quote_candidate = Some((refined_x, rq));
++                }
++            }
+         }
+-    } else {
+-        quote_cycle(cycle, pool_metas, states, local_windows, v2_fee_table, final_x).ok()
++    }
++
++    // Step 4: Pick best candidate: refined candidate if valid and strictly superior, else valid cached grid quote
++    let (final_x, final_quote) = match refined_quote_candidate {
++        Some((rx, rq)) => (rx, rq),
++        None => (best_grid_size, valid_grid_quote),
+     };
+ 
++    // Recompute chosen reported gross from chosen actual quote
++    let final_gross = final_quote.gross_profit;
+     let net_profit = sub_gas(final_gross, gas_cost_in_base);
+ 
+     BestSizeResult {
+@@ -188,6 +202,6 @@
+         gross_profit: final_gross,
+         net_profit,
+         evals: total_evals,
+-        quote: final_quote,
++        quote: Some(final_quote),
+     }
+ }
+--- a/rh_engine/src/tri_runner.rs	2026-10-08 07:24:57
++++ b/rh_engine/src/tri_runner.rs	2026-10-08 07:25:44
+@@ -69,6 +69,7 @@
+     pub state_complete: bool,
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub state_incomplete_reason: Option<String>,
++    pub quote_valid: bool,
+     pub hooked_skipped: usize,
+     pub gas_estimate: String,
+ }
+@@ -268,7 +269,7 @@
+                     }
+                 }
+ 
+-                let (best_in_str, legs_out, gross_raw, gross_usd, net_usd) = if !state_complete {
++                let (best_in_str, legs_out, gross_raw, gross_usd, net_usd, quote_valid) = if !state_complete {
+                     self.stats.state_incomplete_count += 1;
+                     (
+                         "0".to_string(),
+@@ -276,6 +277,7 @@
+                         "0".to_string(),
+                         None,
+                         None,
++                        false,
+                     )
+                 } else {
+                     let eth_price = eth_price.expect("state_complete requires ETH/USD");
+@@ -323,26 +325,36 @@
+                         budget_hit = true;
+                     }
+ 
+-                    let decimals = if is_usdg { 6 } else { 18 };
+-                    let g_usd = quote_units_to_usd_signed(best.gross_profit, decimals, is_usdg, Some(eth_price));
+-                    let n_usd = quote_units_to_usd_signed(best.net_profit, decimals, is_usdg, Some(eth_price));
+-
+-                    let l_out = match &best.quote {
+-                        Some(q) => [
+-                            q.leg_outs[0].to_string(),
+-                            q.leg_outs[1].to_string(),
+-                            q.leg_outs[2].to_string(),
+-                        ],
+-                        None => ["0".into(), "0".into(), "0".into()],
+-                    };
+-
+-                    (
+-                        best.optimal_amount_in.to_string(),
+-                        l_out,
+-                        format_signed_u256(best.gross_profit),
+-                        g_usd,
+-                        n_usd,
+-                    )
++                    match &best.quote {
++                        Some(q) if best.optimal_amount_in > U256::ZERO => {
++                            let decimals = if is_usdg { 6 } else { 18 };
++                            let g_usd = quote_units_to_usd_signed(best.gross_profit, decimals, is_usdg, Some(eth_price));
++                            let n_usd = quote_units_to_usd_signed(best.net_profit, decimals, is_usdg, Some(eth_price));
++                            let l_out = [
++                                q.leg_outs[0].to_string(),
++                                q.leg_outs[1].to_string(),
++                                q.leg_outs[2].to_string(),
++                            ];
++                            (
++                                best.optimal_amount_in.to_string(),
++                                l_out,
++                                format_signed_u256(best.gross_profit),
++                                g_usd,
++                                n_usd,
++                                true,
++                            )
++                        }
++                        _ => {
++                            (
++                                "0".to_string(),
++                                ["0".into(), "0".into(), "0".into()],
++                                "0".to_string(),
++                                None,
++                                None,
++                                false,
++                            )
++                        }
++                    }
+                 };
+ 
+                 let record = TriDecisionRecord {
+@@ -370,6 +382,7 @@
+                     net_usd,
+                     state_complete,
+                     state_incomplete_reason: incomplete_reason,
++                    quote_valid,
+                     hooked_skipped: self.stats.hooked_excluded + self.stats.hooked_skipped_runtime as usize,
+                     gas_estimate: GAS_TAG.to_string(),
+                 };
