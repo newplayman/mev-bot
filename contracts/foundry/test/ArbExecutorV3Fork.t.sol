@@ -13,9 +13,15 @@ interface IUniswapV3PoolSlot0 is IUniswapV3Pool {
         uint16 observationIndex,
         uint16 observationCardinality,
         uint16 observationCardinalityNext,
-        uint8 feeProtocol,
+        uint24 feeProtocol,
         bool unlocked
     );
+}
+
+contract ArbSysMockV3 {
+    function arbBlockNumber() external view returns (uint256) {
+        return block.number;
+    }
 }
 
 /// @notice T3c: Real Robinhood Chain fork test suite for ArbExecutorV3 and authentic pools.
@@ -92,6 +98,7 @@ contract ArbExecutorV3ForkTest is Test {
             return;
         }
         vm.createSelectFork(forkUrl);
+        vm.etch(ARBSYS, address(new ArbSysMockV3()).code);
         exec = new ArbExecutorV3(POOL_MANAGER);
         harness = new ArbExecutorV3Harness(POOL_MANAGER);
     }
@@ -109,8 +116,9 @@ contract ArbExecutorV3ForkTest is Test {
     // =========================================================================
     function test_fork_routeA_pureV3_legs() public onlyFork {
         console.log("=== Running Route (a): Pure V3 3-Leg (Source: #9) ===");
-        uint256 amountIn = 1 ether; // 1 USDG
+        uint256 amountIn = 1_000_000; // 1 USDG (6 decimals)
         deal(USDG, address(harness), amountIn);
+        assertEq(IERC20(USDG).balanceOf(address(harness)), amountIn, "USDG balance confirmed");
 
         // Leg 0: USDG -> WETH on Ramses V3 (token0=WETH, token1=USDG, zeroForOne=false)
         ArbExecutorV3.Leg memory leg0 = ArbExecutorV3.Leg({
@@ -205,8 +213,9 @@ contract ArbExecutorV3ForkTest is Test {
     // =========================================================================
     function test_fork_routeB_pureV4_legs() public onlyFork {
         console.log("=== Running Route (b): Pure V4 3-Leg (Source: #6, 91 txs) ===");
-        uint256 amountIn = 1 ether; // 1 USDG
+        uint256 amountIn = 1_000_000; // 1 USDG (6 decimals)
         deal(USDG, address(harness), amountIn);
+        assertEq(IERC20(USDG).balanceOf(address(harness)), amountIn, "USDG balance confirmed");
 
         // Verify poolIds and extsload slot0 for each key
         _verifyV4PoolIdAndSlot0(KEY_B_LEG0, 0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e);
@@ -276,8 +285,9 @@ contract ArbExecutorV3ForkTest is Test {
     // =========================================================================
     function test_fork_routeC_hookedV4_legs() public onlyFork {
         console.log("=== Running Route (c): Hooked V4 3-Leg (Source: #2, Hook: 0xe5e7) ===");
-        uint256 amountIn = 1 ether; // 1 USDG
+        uint256 amountIn = 1_000_000; // 1 USDG (6 decimals)
         deal(USDG, address(harness), amountIn);
+        assertEq(IERC20(USDG).balanceOf(address(harness)), amountIn, "USDG balance confirmed");
 
         _verifyV4PoolIdAndSlot0(KEY_C_LEG0, 0xad6958fdc24fc0d8dae007d33bb42d7cb2136203288f286f0c4551b3c4f05f7e);
         _verifyV4PoolIdAndSlot0(KEY_C_LEG1, 0x231764ab2a3150a9b9c21c294cfe3269d7ff6933d7bbe4fc56ede6d246cb2bda);
@@ -420,7 +430,7 @@ contract ArbExecutorV3ForkTest is Test {
     // =========================================================================
     function test_fork_routeB_fullExecuteArbN_morphoLoan() public onlyFork {
         console.log("=== Testing Full executeArbN Path on Route (b) with Morpho Loan ===");
-        uint256 amountIn = 1 ether; // 1 USDG
+        uint256 amountIn = 1_000_000; // 1 USDG (6 decimals)
 
         ArbExecutorV3.ArbPlanN memory plan;
         plan.legs = new ArbExecutorV3.Leg[](3);
@@ -437,6 +447,8 @@ contract ArbExecutorV3ForkTest is Test {
         // even when market slippage/fees produce output < amountIn. This guarantees
         // execution advances through full borrow -> unlock -> 3 swaps -> take -> repay -> profit assertion.
         deal(USDG, address(exec), amountIn);
+        assertEq(IERC20(USDG).balanceOf(address(exec)), amountIn, "USDG balance confirmed");
+        deal(USDG, MORPHO_BLUE, 100_000_000_000_000);
 
         uint256 gasStart = gasleft();
         try exec.executeArbN(plan) {
@@ -448,6 +460,7 @@ contract ArbExecutorV3ForkTest is Test {
             assertEq(reason, "INSUFFICIENT_PROFIT", "Expected revert on INSUFFICIENT_PROFIT");
         } catch (bytes memory lowLevelData) {
             console.log("Full executeArbN reverted with low-level data length: %s", lowLevelData.length);
+            revert("Unexpected low-level revert in executeArbN");
         }
     }
 
@@ -491,11 +504,11 @@ contract ArbExecutorV3ForkTest is Test {
                     (int128, int128, uint160, uint128, int24, uint24)
                 );
                 if (zeroForOne) {
-                    assertEq(uint256(int256(amount0)), expectedIn, "V4 amount0 equals input");
-                    assertEq(uint256(int256(-amount1)), expectedOut, "V4 -amount1 equals output");
+                    assertEq(uint256(int256(-amount0)), expectedIn, "V4 -amount0 equals input");
+                    assertEq(uint256(int256(amount1)), expectedOut, "V4 amount1 equals output");
                 } else {
-                    assertEq(uint256(int256(amount1)), expectedIn, "V4 amount1 equals input");
-                    assertEq(uint256(int256(-amount0)), expectedOut, "V4 -amount0 equals output");
+                    assertEq(uint256(int256(-amount1)), expectedIn, "V4 -amount1 equals input");
+                    assertEq(uint256(int256(amount0)), expectedOut, "V4 amount0 equals output");
                 }
                 found = true;
                 break;
@@ -517,7 +530,7 @@ contract ArbExecutorV3ForkTest is Test {
                     entries[i].data,
                     (int128, int128, uint160, uint128, int24, uint24)
                 );
-                return zeroForOne ? uint256(int256(-amount1)) : uint256(int256(-amount0));
+                return zeroForOne ? uint256(int256(amount1)) : uint256(int256(amount0));
             }
         }
         revert("Swap event not found");
