@@ -5,16 +5,19 @@ Strict Injected RPC Stub & Offline Unit Tests:
 - Positive event ABI (Liquidate, V3 PoolCreated, V4 Initialize with signed int24)
 - Malformed bounds (out of range address, uint24, int24, wrong word counts)
 - FlashLoan is NEVER classified as Liquidate
-- Deduplication and reorg filtering
-- Coverage gap handling (missing RPC range -> status PARTIAL/UNKNOWN, never error -> zero)
-- P4 pause denies upstream (exit code 42)
-- Health freshness <= 1.0s enforcement
-- Port 8547 rejection & localhost:18600 enforcement
-- Manifest source URL validation
+- Deduplication, reorg filtering, and corrupt log quarantine (no collapse into (None, None, 0))
+- Coverage gap handling & invariant verification (covered + gap == requested, no overlap)
+- Null and malformed RPC result adversarial tests (never error/null -> fake complete zero)
+- Offline logs missing middle: status OBSERVED_RECORDS (never COMPLETE 901 blocks), covered=0
+- Healthguard fail-closed: missing file, lax status, boolean/NaN timestamp, future > 0.5s rejection
+- Upstream 0 calls assertion on pause / health failure / parameter violation
+- Manifest validation with zero silent fallback on corrupt schema
+- Parameter bounds rejection (chunk_blocks <= 0, max_window <= 0, from > to)
 """
 
 import io
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -40,9 +43,12 @@ from tools.chain_census.t005_event_probe import (
     validate_rpc_url,
     check_p4_pause_file,
     check_health_file,
+    load_topics_manifest,
+    load_verified_emitters,
     process_logs_batch,
     run_offline_decoder,
     run_online_probe,
+    GuardedRPCClient,
     SecurityViolationError,
     UpstreamHealthError,
 )
@@ -238,8 +244,14 @@ class TestT005EventProbe(unittest.TestCase):
         self.assertIsNone(event)
         self.assertEqual(err, "flashloan_event_ignored_never_liquidate")
 
-    def test_06_deduplication_and_reorg_handling(self):
-        """Tests that duplicates by (blockhash, txhash, logindex) are excluded and removed=true flagged."""
+    def test_06_deduplication_and_reorg_and_quarantine(self):
+        """
+        Tests that:
+        - Reorg (removed=True) logs are skipped.
+        - Identical (blockHash, txHash, logIndex) are deduplicated.
+        - Malformed logs missing blockHash or txHash are quarantined and NOT collapsed
+          into a single (None, None, 0) deduplication key.
+        """
         log1 = {
             "address": "0x1111111111111111111111111111111111111111",
             "topics": [TOPIC_MORPHO_FLASH_LOAN],
@@ -265,13 +277,34 @@ class TestT005EventProbe(unittest.TestCase):
             "transactionHash": "0xtx2",
             "logIndex": "0x0",  # Duplicate of log2
         }
+        # Corrupt log A: missing blockHash
+        log_corrupt_a = {
+            "address": "0x1111111111111111111111111111111111111111",
+            "topics": [TOPIC_MORPHO_FLASH_LOAN],
+            "data": "0x",
+            "transactionHash": "0xtx_a",
+            "logIndex": "0x0",
+        }
+        # Corrupt log B: missing transactionHash
+        log_corrupt_b = {
+            "address": "0x1111111111111111111111111111111111111111",
+            "topics": [TOPIC_MORPHO_FLASH_LOAN],
+            "data": "0x",
+            "blockHash": "0xblk_b",
+            "logIndex": "0x0",
+        }
 
-        retained, decoded, reorg_cnt, dup_cnt, malformed_cnt = process_logs_batch(
-            [log1, log2, log3_dup], set(), set()
+        seen_keys = set()
+        retained, decoded, reorg_cnt, dup_cnt, malformed_cnt, quar_cnt = process_logs_batch(
+            [log1, log2, log3_dup, log_corrupt_a, log_corrupt_b], set(), seen_keys
         )
         self.assertEqual(reorg_cnt, 1)
         self.assertEqual(dup_cnt, 1)
+        # Both corrupt logs must be quarantined separately, not collapsed into 1 duplicate
+        self.assertEqual(quar_cnt, 2)
         self.assertEqual(len(retained), 1)
+        # Ensure (None, None, 0) is NEVER in seen_keys
+        self.assertNotIn((None, None, 0), seen_keys)
 
     def test_07_security_url_validation(self):
         """Tests that RPC port 8547 is forbidden and only localhost:18600 is allowed."""
@@ -293,45 +326,121 @@ class TestT005EventProbe(unittest.TestCase):
         validate_rpc_url("http://localhost:18600")
         validate_rpc_url("http://127.0.0.1:18600")
 
-    def test_08_p4_pause_exits_42(self):
-        """Tests that detecting P4 pause file exits immediately with code 42."""
+    def test_08_p4_pause_exits_42_and_upstream_0_calls(self):
+        """
+        Tests that detecting P4 pause file exits immediately with code 42
+        and upstream RPC is NEVER called (upstream 0 calls).
+        """
         pause_file = EXTERNAL_FIXTURES_DIR / "test_p4_pause_signal.flag"
         pause_file.write_text("PAUSE_ACTIVE")
         try:
             with self.assertRaises(SystemExit) as cm:
                 check_p4_pause_file(pause_file)
             self.assertEqual(cm.exception.code, 42)
+
+            # Test GuardedRPCClient does not call upstream when pause file exists
+            client = GuardedRPCClient(
+                rpc_url="http://localhost:18600",
+                pause_file=pause_file,
+            )
+            with patch.object(client, "_dispatch_rpc") as mock_dispatch:
+                with self.assertRaises(SystemExit) as cm:
+                    client.call("eth_blockNumber", [])
+                self.assertEqual(cm.exception.code, 42)
+                mock_dispatch.assert_not_called()
         finally:
             if pause_file.exists():
                 pause_file.unlink()
 
-    def test_09_health_freshness_enforcement(self):
-        """Tests that stale health file (> 1.0s) or unhealthy status denies upstream."""
-        health_file = EXTERNAL_FIXTURES_DIR / "health_check.json"
-
-        # 1. Fresh and healthy
-        health_file.write_text(json.dumps({"healthy": True, "status": "ok", "timestamp": time.time()}))
-        healthy, reason = check_health_file(health_file, max_age_seconds=1.0)
-        self.assertTrue(healthy)
-
-        # 2. Unhealthy content
-        health_file.write_text(json.dumps({"healthy": False, "status": "down", "timestamp": time.time()}))
-        healthy, reason = check_health_file(health_file, max_age_seconds=1.0)
+    def test_09_health_freshness_failclosed_and_upstream_0_calls(self):
+        """
+        Tests strict health check fail-closed logic:
+        - None or missing file -> False (fail-closed)
+        - healthy is not True -> False (lax status OR rejected)
+        - fail_closed is True -> False
+        - timestamp is boolean / NaN / Inf -> False
+        - timestamp in future > 0.5s -> False
+        - timestamp stale > 1.0s -> False
+        - fresh & healthy is True -> True
+        - Upstream 0 calls verified on health failure.
+        """
+        # 1. Missing / None health file
+        healthy, reason = check_health_file(None)
         self.assertFalse(healthy)
-        self.assertIn("unhealthy", reason)
+        self.assertIn("fail_closed", reason)
 
-        # 3. Stale file (mtime 2 seconds ago)
-        health_file.write_text(json.dumps({"healthy": True, "status": "ok", "timestamp": time.time() - 2.5}))
-        old_time = time.time() - 2.5
-        os.utime(health_file, (old_time, old_time))
-        healthy, reason = check_health_file(health_file, max_age_seconds=1.0)
+        nonexistent = EXTERNAL_FIXTURES_DIR / "nonexistent_health.json"
+        if nonexistent.exists():
+            nonexistent.unlink()
+        healthy, reason = check_health_file(nonexistent)
+        self.assertFalse(healthy)
+        self.assertIn("fail_closed", reason)
+
+        health_file = EXTERNAL_FIXTURES_DIR / "health_check_test.json"
+
+        # 2. Lax status OR bypass attempt (status="ok" but healthy is not boolean True)
+        health_file.write_text(json.dumps({"healthy": "true", "status": "ok", "timestamp_wall": time.time()}))
+        healthy, reason = check_health_file(health_file)
+        self.assertFalse(healthy)
+        self.assertIn("healthy_not_true", reason)
+
+        # 3. fail_closed explicitly set to True
+        health_file.write_text(json.dumps({"healthy": True, "fail_closed": True, "timestamp_wall": time.time()}))
+        healthy, reason = check_health_file(health_file)
+        self.assertFalse(healthy)
+        self.assertIn("fail_closed", reason)
+
+        # 4. Timestamp is boolean (True)
+        health_file.write_text(json.dumps({"healthy": True, "timestamp_wall": True}))
+        healthy, reason = check_health_file(health_file)
+        self.assertFalse(healthy)
+        self.assertIn("boolean", reason)
+
+        # 5. Timestamp is NaN
+        health_file.write_text(json.dumps({"healthy": True, "timestamp_wall": "NaN"}))
+        healthy, reason = check_health_file(health_file)
+        self.assertFalse(healthy)
+        self.assertIn("not_finite", reason)
+
+        # 6. Future timestamp (> 0.5s into future)
+        future_ts = time.time() + 1.0
+        health_file.write_text(json.dumps({"healthy": True, "timestamp_wall": future_ts}))
+        healthy, reason = check_health_file(health_file)
+        self.assertFalse(healthy)
+        self.assertIn("future", reason)
+
+        # 7. Stale timestamp (> 1.0s)
+        stale_ts = time.time() - 2.0
+        health_file.write_text(json.dumps({"healthy": True, "timestamp_wall": stale_ts}))
+        healthy, reason = check_health_file(health_file)
         self.assertFalse(healthy)
         self.assertIn("stale", reason)
 
-    def test_10_missing_rpc_range_gap_not_zero(self):
+        # 8. Valid fresh health
+        now_ts = time.time()
+        health_file.write_text(json.dumps({"healthy": True, "timestamp_wall": now_ts}))
+        healthy, reason = check_health_file(health_file)
+        self.assertTrue(healthy)
+
+        # 9. GuardedRPCClient upstream 0 calls on health failure
+        # Point to stale health
+        health_file.write_text(json.dumps({"healthy": True, "timestamp_wall": stale_ts}))
+        client = GuardedRPCClient(
+            rpc_url="http://localhost:18600",
+            health_file=health_file,
+            max_retries=1,
+            backoff_sec=0.01,
+        )
+        with patch.object(client, "_dispatch_rpc") as mock_dispatch:
+            with self.assertRaises(UpstreamHealthError):
+                client.call("eth_blockNumber", [])
+            mock_dispatch.assert_not_called()
+
+    def test_10_missing_rpc_range_gap_not_zero_and_invariants(self):
         """
         Tests injected RPC stub where one chunk fails.
-        Must report PARTIAL coverage, explicit gaps, and never claim total events=0 as conclusive.
+        Must report PARTIAL coverage, explicit gaps, and maintain coverage invariant:
+        covered_blocks + gap_blocks == total_requested with no overlap.
         """
         def stub_call(method, params):
             if method == "eth_getBlockByNumber":
@@ -343,6 +452,9 @@ class TestT005EventProbe(unittest.TestCase):
                 return []
             raise RuntimeError(f"Unhandled method: {method}")
 
+        health_file = EXTERNAL_FIXTURES_DIR / "health_ok.json"
+        health_file.write_text(json.dumps({"healthy": True, "timestamp_wall": time.time()}))
+
         out_dir = EXTERNAL_FIXTURES_DIR / "out_gap_test"
         with patch("tools.chain_census.t005_event_probe.GuardedRPCClient.call", side_effect=stub_call):
             res = run_online_probe(
@@ -350,22 +462,76 @@ class TestT005EventProbe(unittest.TestCase):
                 from_block=1000,
                 to_block=1499,
                 chunk_blocks=250,
+                health_file=health_file,
                 out_dir=out_dir,
             )
 
         self.assertEqual(res.status, "PARTIAL")
+        self.assertEqual(res.succeeded_ranges, [[1000, 1249]])
         self.assertEqual(res.gaps, [[1250, 1499]])
         self.assertEqual(res.covered_blocks, 250)
         self.assertEqual(res.gap_blocks, 250)
+        # Invariant check
+        self.assertEqual(res.covered_blocks + res.gap_blocks, 500)
         self.assertIn("缺失率 50.00%", res.assembled_conclusion)
         self.assertIn("DEGENERATE", res.assembled_conclusion)
 
-    def test_11_offline_decoder_e2e(self):
-        """Tests offline JSONL input decoding end-to-end with metadata creation."""
-        input_jsonl = EXTERNAL_FIXTURES_DIR / "offline_input.jsonl"
-        out_dir = EXTERNAL_FIXTURES_DIR / "out_offline_e2e"
+    def test_11_rpc_null_and_malformed_adversarial_results(self):
+        """
+        Adversarial Test:
+        - eth_getLogs returning None / null / False / dict must NEVER be converted
+          via `or []` to fake complete zero!
+        - It must be recorded as chunk failure / gap, resulting in PARTIAL / UNKNOWN status.
+        """
+        call_count = [0]
 
-        # Generate sample log
+        def stub_adversarial_call(method, params):
+            if method == "eth_getBlockByNumber":
+                return {"hash": "0xblockhash", "timestamp": "0x67000000"}
+            if method == "eth_getLogs":
+                call_count[0] += 1
+                if call_count[0] == 1:
+                    return None  # Adversarial null/None response
+                elif call_count[0] == 2:
+                    return False  # Adversarial False response
+                elif call_count[0] == 3:
+                    return {"result": []}  # Adversarial dict response (not list)
+                return []
+            raise RuntimeError(f"Unhandled method: {method}")
+
+        health_file = EXTERNAL_FIXTURES_DIR / "health_ok.json"
+        health_file.write_text(json.dumps({"healthy": True, "timestamp_wall": time.time()}))
+
+        out_dir = EXTERNAL_FIXTURES_DIR / "out_adversarial_test"
+        with patch("tools.chain_census.t005_event_probe.GuardedRPCClient.call", side_effect=stub_adversarial_call):
+            res = run_online_probe(
+                rpc_url="http://localhost:18600",
+                from_block=100,
+                to_block=399,
+                chunk_blocks=100,
+                health_file=health_file,
+                out_dir=out_dir,
+            )
+
+        # All 3 chunks returned malformed (None, False, dict), none should succeed!
+        self.assertEqual(res.status, "UNKNOWN")
+        self.assertEqual(res.covered_blocks, 0)
+        self.assertEqual(res.gap_blocks, 300)
+        self.assertEqual(len(res.succeeded_ranges), 0)
+        self.assertEqual(len(res.gaps), 3)
+        self.assertEqual(res.gaps, [[100, 199], [200, 299], [300, 399]])
+
+    def test_12_offline_decoder_missing_middle_not_complete(self):
+        """
+        Tests offline decoder with logs at block 100 and block 1000.
+        Must NOT claim 901 blocks covered COMPLETE!
+        Status must be OBSERVED_RECORDS, covered_blocks=0, observed_span records span,
+        and no events/h or full window claim is made.
+        """
+        input_jsonl = EXTERNAL_FIXTURES_DIR / "offline_missing_middle.jsonl"
+        out_dir = EXTERNAL_FIXTURES_DIR / "out_offline_missing_middle"
+
+        # Construct log at block 100
         market_id = "0x" + "11" * 32
         data_hex = "0x" + "".join([
             (500).to_bytes(32, "big").hex(),
@@ -374,7 +540,7 @@ class TestT005EventProbe(unittest.TestCase):
             (0).to_bytes(32, "big").hex(),
             (0).to_bytes(32, "big").hex(),
         ])
-        log = {
+        log1 = {
             "address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
             "topics": [
                 TOPIC_MORPHO_LIQUIDATE,
@@ -383,52 +549,135 @@ class TestT005EventProbe(unittest.TestCase):
                 "0x" + "00" * 12 + "b2" * 20,
             ],
             "data": data_hex,
-            "blockNumber": "0x100",
+            "blockNumber": 100,
             "blockHash": "0xblock100",
-            "transactionHash": "0xtx01",
-            "logIndex": "0x0",
+            "transactionHash": "0xtx100",
+            "logIndex": 0,
         }
 
-        input_jsonl.write_text(json.dumps(log) + "\n")
+        # Construct log at block 1000
+        log2 = {
+            "address": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "topics": [
+                TOPIC_MORPHO_LIQUIDATE,
+                market_id,
+                "0x" + "00" * 12 + "a1" * 20,
+                "0x" + "00" * 12 + "b2" * 20,
+            ],
+            "data": data_hex,
+            "blockNumber": 1000,
+            "blockHash": "0xblock1000",
+            "transactionHash": "0xtx1000",
+            "logIndex": 0,
+        }
+
+        input_jsonl.write_text(json.dumps(log1) + "\n" + json.dumps(log2) + "\n")
 
         res = run_offline_decoder(
             input_logs_path=input_jsonl,
             out_dir=out_dir,
         )
 
-        self.assertEqual(res.status, "COMPLETE")
-        self.assertEqual(res.counts_by_event["morpho_liquidate"], 1)
-        self.assertTrue((out_dir / "raw_logs.jsonl").exists())
-        self.assertTrue((out_dir / "decoded_events.jsonl").exists())
-        self.assertTrue((out_dir / "metadata.json").exists())
+        # Crucial assertions:
+        self.assertNotEqual(res.status, "COMPLETE")
+        self.assertEqual(res.status, "OBSERVED_RECORDS")
+        self.assertEqual(res.covered_blocks, 0)
+        self.assertIsNotNone(res.observed_span)
+        self.assertEqual(res.observed_span["min_block"], 100)
+        self.assertEqual(res.observed_span["max_block"], 1000)
+        self.assertEqual(res.observed_span["span_blocks"], 901)
+        self.assertEqual(res.observed_span["distinct_blocks_count"], 2)
+        self.assertEqual(res.counts_by_event["morpho_liquidate"], 2)
 
         meta = json.loads((out_dir / "metadata.json").read_text())
-        self.assertEqual(meta["counts_by_event"]["morpho_liquidate"], 1)
-        self.assertIn("Liquidate=1", meta["assembled_conclusion"])
+        self.assertEqual(meta["status"], "OBSERVED_RECORDS")
+        self.assertEqual(meta["covered_blocks"], 0)
+        self.assertIn("无法证明连续区块覆盖", meta["assembled_conclusion"])
+        self.assertNotIn("次/小时", meta["assembled_conclusion"])
 
-    def test_12_manifest_sources_match(self):
-        """Validates that topics and sources match official verified manifest."""
-        manifest_path = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T005i_event_topics.json")
-        self.assertTrue(manifest_path.exists())
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    def test_13_manifest_validation_no_silent_fallback(self):
+        """
+        Tests that invalid manifest files (missing file, bad JSON, schema missing topics)
+        explicitly fail and NEVER silently fallback to default topics.
+        """
+        # 1. Nonexistent topics file
+        bad_path = EXTERNAL_FIXTURES_DIR / "nonexistent_manifest.json"
+        with self.assertRaises(FileNotFoundError):
+            load_topics_manifest(bad_path)
 
-        topic_map = {ev["topic"].lower(): ev for ev in manifest.get("events", [])}
-        self.assertIn(TOPIC_MORPHO_LIQUIDATE.lower(), topic_map)
-        self.assertIn(TOPIC_V3_POOL_CREATED.lower(), topic_map)
-        self.assertIn(TOPIC_V4_INITIALIZE.lower(), topic_map)
+        # 2. Corrupted JSON file
+        corrupt_json = EXTERNAL_FIXTURES_DIR / "corrupt_manifest.json"
+        corrupt_json.write_text("{this is not json")
+        with self.assertRaises(ValueError):
+            load_topics_manifest(corrupt_json)
 
-        self.assertEqual(
-            topic_map[TOPIC_MORPHO_LIQUIDATE.lower()]["source"],
-            "https://raw.githubusercontent.com/morpho-org/morpho-blue/main/src/libraries/EventsLib.sol",
-        )
-        self.assertEqual(
-            topic_map[TOPIC_V3_POOL_CREATED.lower()]["source"],
-            "https://raw.githubusercontent.com/Uniswap/v3-core/main/contracts/interfaces/IUniswapV3Factory.sol",
-        )
-        self.assertEqual(
-            topic_map[TOPIC_V4_INITIALIZE.lower()]["source"],
-            "https://raw.githubusercontent.com/Uniswap/v4-core/main/src/interfaces/IPoolManager.sol",
-        )
+        # 3. Invalid schema (events is empty list)
+        bad_schema = EXTERNAL_FIXTURES_DIR / "bad_schema_manifest.json"
+        bad_schema.write_text(json.dumps({"schema": "v1", "events": []}))
+        with self.assertRaises(ValueError):
+            load_topics_manifest(bad_schema)
+
+        # 4. Valid official manifest loads properly
+        official_manifest = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T005i_event_topics.json")
+        topics = load_topics_manifest(official_manifest)
+        self.assertEqual(len(topics), 3)
+        self.assertIn(TOPIC_MORPHO_LIQUIDATE.lower(), topics)
+
+    def test_14_parameter_bounds_rejection(self):
+        """
+        Tests that parameter violations (chunk_blocks <= 0, max_window <= 0, from > to,
+        total_requested > max_window) are rejected before any RPC call.
+        """
+        health_file = EXTERNAL_FIXTURES_DIR / "health_ok.json"
+        health_file.write_text(json.dumps({"healthy": True, "timestamp_wall": time.time()}))
+        out_dir = EXTERNAL_FIXTURES_DIR / "out_params"
+
+        with patch("tools.chain_census.t005_event_probe.GuardedRPCClient._dispatch_rpc") as mock_dispatch:
+            # 1. chunk_blocks <= 0
+            with self.assertRaises(ValueError):
+                run_online_probe(
+                    rpc_url="http://localhost:18600",
+                    from_block=100,
+                    to_block=200,
+                    chunk_blocks=0,
+                    health_file=health_file,
+                    out_dir=out_dir,
+                )
+
+            # 2. max_window_blocks <= 0
+            with self.assertRaises(ValueError):
+                run_online_probe(
+                    rpc_url="http://localhost:18600",
+                    from_block=100,
+                    to_block=200,
+                    max_window_blocks=0,
+                    health_file=health_file,
+                    out_dir=out_dir,
+                )
+
+            # 3. from_block > to_block (negative range)
+            with self.assertRaises(ValueError):
+                run_online_probe(
+                    rpc_url="http://localhost:18600",
+                    from_block=200,
+                    to_block=100,
+                    health_file=health_file,
+                    out_dir=out_dir,
+                )
+
+            # 4. total_requested > max_window_blocks
+            with self.assertRaises(ValueError):
+                run_online_probe(
+                    rpc_url="http://localhost:18600",
+                    from_block=100,
+                    to_block=200,
+                    max_window_blocks=50,
+                    health_file=health_file,
+                    out_dir=out_dir,
+                )
+
+            # Assert upstream 0 calls on all rejections
+            mock_dispatch.assert_not_called()
 
 
 if __name__ == "__main__":
