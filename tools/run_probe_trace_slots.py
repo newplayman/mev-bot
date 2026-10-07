@@ -25,11 +25,28 @@ def _word(value: int)->str:
     return '0x'+format(value,'064x')
 def _balance_data(): return '0x70a08231'+TARGET[2:].rjust(64,'0')
 
+def normalize_stack_word(value: Any)->str:
+    """Normalize a JSON-RPC stack word without coercing non-string values."""
+    if not isinstance(value,str): raise ValueError('stackword-not-string')
+    raw=value[2:] if value.startswith('0x') else value
+    if not 1<=len(raw)<=64 or not re.fullmatch(r'[0-9a-fA-F]+',raw):
+        raise ValueError('stackword-invalid-hex-or-width')
+    return raw.lower().rjust(64,'0')
+
+def _invalid_stackword_diagnostic(value: Any, op: str, index: int)->Dict[str,Any]:
+    # Keep only the smallest useful mismatch sample; never persist a full trace here.
+    if isinstance(value,str): text=value
+    elif value is None or type(value) in (int,float,bool): text=repr(value)
+    else: text='<'+type(value).__name__+'>'
+    diagnostic={'op':op,'index':index,'value_type':type(value).__name__,'value_preview':text[:80]}
+    if len(text)>80: diagnostic['value_length']=len(text)
+    return diagnostic
+
 def extract_sloads(trace: Dict[str,Any], token: str)->Dict[str,Any]:
     """Reconstruct EVM storage context for Geth structLogs; unknown on ambiguity."""
     if not isinstance(trace,dict) or trace.get('failed') or trace.get('error') or not isinstance(trace.get('structLogs'),list):
         return {'status':'UNKNOWN','reason':'TRACE_ERROR_OR_MISSING_STRUCTLOGS','candidates':[],'external':[]}
-    token=token.lower(); logs=trace['structLogs']; frames={}; pending={}; candidates=[]; external=[]; prev_depth=None; prev_op=None
+    token=token.lower(); logs=trace['structLogs']; frames={}; pending={}; candidates=[]; external=[]; prev_depth=None; prev_op=None; invalid_stackword=None
     for i,step in enumerate(logs):
         try:
             depth=int(step['depth']); op=str(step['op']).upper(); stack=step['stack']
@@ -55,20 +72,29 @@ def extract_sloads(trace: Dict[str,Any], token: str)->Dict[str,Any]:
             if op in ('CALL','STATICCALL','DELEGATECALL','CALLCODE'):
                 minimum=7 if op in ('CALL','CALLCODE') else 6
                 if len(stack)<minimum: raise ValueError('call-stack-short')
-                if not re.fullmatch(r'(?:0x)?[0-9a-fA-F]{64}',str(stack[-2])): raise ValueError('call-target-malformed')
-                target=_addr(stack[-2])
+                try:
+                    call_target_word=normalize_stack_word(stack[-2])
+                except ValueError:
+                    invalid_stackword=_invalid_stackword_diagnostic(stack[-2],op,i)
+                    raise ValueError('call-target-malformed')
+                target=_addr(call_target_word)
                 child_storage=storage if op in ('DELEGATECALL','CALLCODE') else target
                 pending[depth]=(target,child_storage)
             elif op=='SLOAD':
                 if len(stack)<1: raise ValueError('sload-stack-short')
-                key=str(stack[-1]).lower().removeprefix('0x')
-                if not re.fullmatch(r'[0-9a-f]{64}',key): raise ValueError('sload-key-malformed')
+                try:
+                    key=normalize_stack_word(stack[-1])
+                except ValueError:
+                    invalid_stackword=_invalid_stackword_diagnostic(stack[-1],op,i)
+                    raise ValueError('sload-key-malformed')
                 row={'key':'0x'+key,'code_address':code,'storage_address':storage,'depth':depth,'step':i}
                 (candidates if storage==token else external).append(row)
             prev_depth=depth
             prev_op=op
         except Exception as exc:
-            return {'status':'UNKNOWN','reason':'MALFORMED_TRACE:'+str(exc),'candidates':candidates,'candidate_records':candidates,'external':external}
+            result={'status':'UNKNOWN','reason':'MALFORMED_TRACE:'+str(exc),'candidates':candidates,'candidate_records':candidates,'external':external}
+            if invalid_stackword is not None: result['invalid_stackword']=invalid_stackword
+            return result
     if not candidates: return {'status':'UNKNOWN','reason':'NO_ROOT_STORAGE_SLOAD','candidates':[],'external':external}
     if prev_depth!=1: return {'status':'UNKNOWN','reason':'TRUNCATED_NESTED_FRAME','candidates':[],'candidate_records':candidates,'external':external}
     seen=[]
@@ -209,11 +235,12 @@ def run_round(client,cache:Dict[str,Any],failed:Dict[str,Any],bytecode:str,block
             check_health(client,output_dir,health_fn)
             tr=trace_token(client,token,block_ref); traced+=1
             if not tr.get('ok'):
-                evidence.append({'token':token,'trace_status':'RPC_ERROR','error':tr.get('error')})
+                evidence.append({'token':token,'trace_status':'RPC_ERROR','trace_block_hash':block_ref.get('blockHash'),'error':tr.get('error')})
                 if client.transport_failures: stop='RPC_TRANSPORT_FAILURE'; break
                 continue
             parsed=extract_sloads(tr.get('result'),token)
-            rowev={'token':token,'trace_status':parsed['status'],'reason':parsed.get('reason'),'candidate_evidence':parsed.get('candidate_records',[]),'external_sloads':parsed.get('external',[]),'candidate_checks':[]}
+            rowev={'token':token,'trace_block_hash':block_ref.get('blockHash'),'trace_status':parsed['status'],'reason':parsed.get('reason'),'candidate_evidence':parsed.get('candidate_records',[]),'external_sloads':parsed.get('external',[]),'candidate_checks':[]}
+            if 'invalid_stackword' in parsed: rowev['invalid_stackword']=parsed['invalid_stackword']
             if parsed['status']!='OK':
                 evidence.append(rowev); continue
             chosen=None

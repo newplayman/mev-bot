@@ -1,5 +1,5 @@
 """Offline-only tests for trace context, sentinel validation and new client bounds."""
-import contextlib, io, json, os, threading, time, unittest
+import contextlib, io, json, os, re, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
@@ -20,7 +20,110 @@ class Server:
     def close(self): self.server.shutdown(); self.server.server_close(); self.thread.join()
 
 def call_stack(target): return ['0x0']*5+[target[2:].zfill(64),'0x0']
+def compact_call_stack(target):
+    stack=call_stack(target); stack[-2]=target[2:]; return stack
 class TraceTests(unittest.TestCase):
+    def test_short_and_padded_stack_words_normalize_to_same_candidate(self):
+        compact_logs=[
+            {'depth':1,'op':'DELEGATECALL','stack':compact_call_stack(OTHER)},
+            {'depth':2,'op':'SLOAD','stack':['0xabc']},
+            {'depth':1,'op':'STOP','stack':[]},
+        ]
+        padded_logs=[
+            {'depth':1,'op':'DELEGATECALL','stack':call_stack(OTHER)},
+            {'depth':2,'op':'SLOAD','stack':['0x'+'0'*61+'abc']},
+            {'depth':1,'op':'STOP','stack':[]},
+        ]
+        compact=trace.extract_sloads({'structLogs':compact_logs},TOKEN)
+        padded=trace.extract_sloads({'structLogs':padded_logs},TOKEN)
+        expected='0x'+'0'*61+'abc'
+        self.assertEqual(compact['status'],'OK'); self.assertEqual(padded['status'],'OK')
+        self.assertEqual(compact['candidates'],[expected]); self.assertEqual(padded['candidates'],[expected])
+        self.assertEqual(compact['candidate_records'][0]['storage_address'],TOKEN)
+        self.assertEqual(compact['candidate_records'][0]['key'],padded['candidate_records'][0]['key'])
+
+    def test_zero_odd_length_and_mixed_call_contexts(self):
+        zero=trace.extract_sloads({'structLogs':[{'depth':1,'op':'SLOAD','stack':['0x0']},{'depth':1,'op':'STOP','stack':[]}]},TOKEN)
+        odd=trace.extract_sloads({'structLogs':[{'depth':1,'op':'SLOAD','stack':['f']},{'depth':1,'op':'STOP','stack':[]}]},TOKEN)
+        self.assertEqual(zero['candidates'],['0x'+'0'*64])
+        self.assertEqual(odd['candidates'],['0x'+'0'*63+'f'])
+        for op in ('CALL','STATICCALL','DELEGATECALL','CALLCODE'):
+            parsed=trace.extract_sloads({'structLogs':[
+                {'depth':1,'op':'SLOAD','stack':['0x1']},
+                {'depth':1,'op':op,'stack':compact_call_stack(OTHER)},
+                {'depth':2,'op':'SLOAD','stack':['2']},
+                {'depth':1,'op':'STOP','stack':[]},
+            ]},TOKEN)
+            self.assertEqual(parsed['status'],'OK',op)
+            if op in ('DELEGATECALL','CALLCODE'):
+                self.assertEqual(parsed['candidate_records'][1]['code_address'],OTHER)
+                self.assertEqual(parsed['candidate_records'][1]['storage_address'],TOKEN)
+                self.assertEqual(parsed['candidates'],['0x'+'0'*63+'1','0x'+'0'*63+'2'])
+            else:
+                self.assertEqual(parsed['candidates'],['0x'+'0'*63+'1'])
+                self.assertEqual(parsed['candidate_records'][0]['code_address'],TOKEN)
+                self.assertEqual(parsed['external'][0]['code_address'],OTHER)
+                self.assertEqual(parsed['external'][0]['storage_address'],OTHER)
+
+    def test_all_invalid_stackword_shapes_fail_closed_with_bounded_diagnostic(self):
+        invalid=['','0x'+'a'*65,'0x12xz',' 1','-1',1,-1]
+        for value in invalid:
+            parsed=trace.extract_sloads({'structLogs':[{'depth':1,'op':'SLOAD','stack':[value]}]},TOKEN)
+            self.assertEqual(parsed['status'],'UNKNOWN',repr(value))
+            self.assertEqual(parsed['reason'],'MALFORMED_TRACE:sload-key-malformed',repr(value))
+            self.assertIn('invalid_stackword',parsed)
+            self.assertEqual(parsed['invalid_stackword']['value_type'],type(value).__name__)
+            self.assertLessEqual(len(parsed['invalid_stackword']['value_preview']),80)
+        bad_call=call_stack(OTHER); bad_call[-2]='0x'+'g'*64
+        parsed=trace.extract_sloads({'structLogs':[{'depth':1,'op':'CALL','stack':bad_call}]},TOKEN)
+        self.assertEqual(parsed['status'],'UNKNOWN')
+        self.assertEqual(parsed['reason'],'MALFORMED_TRACE:call-target-malformed')
+        self.assertEqual(parsed['invalid_stackword']['op'],'CALL')
+
+    def test_compact_word_does_not_pass_legacy_strict_width_mutation(self):
+        compact={'structLogs':[
+            {'depth':1,'op':'DELEGATECALL','stack':compact_call_stack(OTHER)},
+            {'depth':2,'op':'SLOAD','stack':['0xabc']},
+            {'depth':1,'op':'STOP','stack':[]},
+        ]}
+        current=trace.extract_sloads(compact,TOKEN)
+        self.assertEqual(current['status'],'OK')
+        def old_fixed_width(value):
+            if not isinstance(value,str): raise ValueError('legacy-type')
+            raw=value.removeprefix('0x')
+            if not re.fullmatch(r'[0-9a-fA-F]{64}',raw): raise ValueError('legacy-fixed-width')
+            return raw.lower()
+        with mock.patch.object(trace,'normalize_stack_word',side_effect=old_fixed_width):
+            mutated=trace.extract_sloads(compact,TOKEN)
+        self.assertEqual(mutated['status'],'UNKNOWN')
+        self.assertEqual(mutated['reason'],'MALFORMED_TRACE:call-target-malformed')
+
+    def test_invalid_word_after_sload_stays_unknown_and_records_fixed_block_hash(self):
+        block_hash='0x'+'34'*32
+        malformed={'structLogs':[
+            {'depth':1,'op':'SLOAD','stack':['0x1']},
+            {'depth':1,'op':'CALL','stack':call_stack('0x'+'f'*65)},
+        ]}
+        class FakeClient:
+            attempts_count=0; transport_failures=0
+            def __init__(self): self.methods=[]
+            def call_raw(self,method,params):
+                self.methods.append(method); self.attempts_count+=1
+                return {'ok':True,'result':malformed}
+        fake=FakeClient(); data={'slots':{},'tax_results':{}}
+        key=f'{TOKEN}|V2_PAIR|{OTHER}'
+        rows={key:{'outcome':{'status':'SLOT_PROBE_FAILED'},'tok_base':TOKEN,'recipient_kind':'V2_PAIR','recipient':OTHER,'key':key}}
+        with mock.patch.object(trace,'check_health',return_value={}):
+            summary=trace.run_round(fake,data,rows,'0x00',{'blockHash':block_hash,'requireCanonical':True},lambda:{},Path(os.environ['TMPDIR']))
+        evidence=summary['evidence'][0]
+        self.assertEqual(fake.methods,['debug_traceCall'])
+        self.assertEqual(evidence['trace_status'],'UNKNOWN')
+        self.assertEqual(evidence['trace_block_hash'],block_hash)
+        self.assertEqual(evidence['reason'],'MALFORMED_TRACE:call-target-malformed')
+        self.assertEqual(evidence['invalid_stackword']['value_preview'],'f'*65)
+        self.assertEqual(evidence['candidate_evidence'][0]['key'],'0x'+'0'*63+'1')
+        self.assertEqual(data,{'slots':{},'tax_results':{}})
+
     def test_delegatecall_sload_maps_to_root_storage_and_call_excluded(self):
         logs=[{'depth':1,'op':'DELEGATECALL','stack':call_stack(OTHER)}, {'depth':2,'op':'SLOAD','stack':[KEY[2:]]}, {'depth':1,'op':'CALL','stack':call_stack(OTHER)}, {'depth':2,'op':'SLOAD','stack':['cd'*32]}, {'depth':1,'op':'STOP','stack':[]}]
         parsed=trace.extract_sloads({'structLogs':logs},TOKEN)
