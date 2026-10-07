@@ -95,7 +95,7 @@
   41:     revert("NO_BRIDGE_MINT");
   42: }
   ```
-  **显式重写并直接 revert**，代码注释明确注明「保证 WETH 始终为 100% 底层抵押」，彻底切断跨链直接凭空增发铸造路径。
+  **显式重写并直接 revert**，仅证明此入口拒绝铸造。注释表达全额抵押设计意图，未测全部供给、原生余额、升级连续性或负债，不能认证全账户抵押率。
 - **`bridgeBurn(address account, uint256 amount)`** (`aeWETH.sol:44-48`)：
   ```solidity
   44: function bridgeBurn(address account, uint256 amount) external virtual override onlyGateway {

@@ -435,7 +435,7 @@ def assemble_bridge_semantics_verdict(
     """
     details = []
     if bridge_mint_reverts:
-        details.append("bridgeMint显式revert('NO_BRIDGE_MINT')保证WETH资产100%全额底层抵押 (支持跨链铸造=False)")
+        details.append("bridgeMint显式revert('NO_BRIDGE_MINT')，此入口拒绝铸造；全账户抵押率未实测 (此入口支持铸造=False)")
     else:
         details.append("bridgeMint支持外部/网关铸造 (支持跨链铸造=True)")
 
@@ -445,6 +445,7 @@ def assemble_bridge_semantics_verdict(
         )
 
     return {
+        "collateral_ratio_verified": None,
         "bridge_mint_reverts": bridge_mint_reverts,
         "bridge_burn_only_gateway": bridge_burn_only_gateway,
         "bridge_burn_recipient_is_gateway": bridge_burn_recipient_is_gateway,
