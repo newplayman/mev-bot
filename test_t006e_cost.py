@@ -109,7 +109,8 @@ def test_negative_positive_input_flips():
     assert row_positive["is_profitable"] is True
     assert Decimal(row_positive["profit_delta_eth"]) > Decimal("0")
     assert Decimal(row_positive["net_ev_eth_per_h"]) > Decimal("0")
-    assert "达标（非负EV）" in row_positive["verdict"]
+    assert row_positive["actual_strategy_ev"] == "UNKNOWN"
+    assert row_positive["net_ev_eth_per_h_scope"] == "CONDITIONAL_KNOWN_COST_COMPONENT_ONLY"
 
     # Case B: Negative flip (assumed profit = 0.00005 ETH < 0.0001 ETH)
     row_negative = compute_conditional_ev_row(
