@@ -396,12 +396,7 @@ impl Env {
 
 #[test]
 fn missing_required_head_or_nonce_threshold_refuses_cli_startup() {
-    let modes: &[&str] = if cfg!(feature = "live") {
-        &["refuse", "mock-live", "live"]
-    } else {
-        &["refuse", "mock-live"]
-    };
-    for mode in modes {
+    for mode in ["refuse", "mock-live"] {
         let env = Env::new(mode, &[]);
         for missing in [
             "--max-head-age-ms",
@@ -419,19 +414,6 @@ fn missing_required_head_or_nonce_threshold_refuses_cli_startup() {
             assert!(format!("{error:#}").contains(missing), "{mode} {missing}: {error:#}");
         }
     }
-}
-
-#[cfg(feature = "live")]
-#[test]
-fn live_nonce_snapshot_bound_cannot_exceed_two_seconds() {
-    let env = Env::new("live", &[]);
-    let mut args = env.args.clone();
-    let index = args.iter().position(|arg| arg == "--poller-stale-bound-ns").unwrap();
-    args[index + 1] = "2000000001".into();
-    let parsed = W::try_parse_from(args).expect("live args parse");
-    let error = run_engine(parsed.a, Arc::new(AtomicBool::new(false)))
-        .expect_err("live nonce freshness looser than two seconds must refuse startup");
-    assert!(format!("{error:#}").contains("<= 2000000000 ns"), "{error:#}");
 }
 
 fn keccak_hex(bytes: &[u8]) -> String {

@@ -237,6 +237,45 @@ fn make_base_run_args(
 // -----------------------------------------------------------------------------
 
 #[test]
+fn live_gate_timing_values_are_required_and_snapshot_bound_is_capped() {
+    let _lock = lock_env();
+    let tmp = tempdir().unwrap();
+    let rpc_stop = Arc::new(AtomicBool::new(false));
+    let rpc_url = spawn_fake_rpc_with_nonce(rpc_stop.clone(), Some("0x1"));
+    let key_file = create_valid_key_file(tmp.path());
+    let limits_file = create_valid_limits_file(tmp.path());
+    let base = make_base_run_args(tmp.path(), &rpc_url, Some(key_file), Some(limits_file));
+
+    for missing in [
+        "--max-head-age-ms",
+        "--head-stale-halt-ms",
+        "--nonce-ahead-grace-ns",
+        "--poller-stale-bound-ns",
+        "--poller-continuous-stale-halt-ns",
+    ] {
+        let mut args = base.clone();
+        match missing {
+            "--max-head-age-ms" => args.max_head_age_ms = None,
+            "--head-stale-halt-ms" => args.head_stale_halt_ms = None,
+            "--nonce-ahead-grace-ns" => args.nonce_ahead_grace_ns = None,
+            "--poller-stale-bound-ns" => args.poller_stale_bound_ns = None,
+            "--poller-continuous-stale-halt-ns" => {
+                args.poller_continuous_stale_halt_ns = None
+            }
+            _ => unreachable!(),
+        }
+        let error = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+        assert!(error.to_string().contains(missing), "{missing}: {error:#}");
+    }
+
+    let mut too_stale = base;
+    too_stale.poller_stale_bound_ns = Some(2_000_000_001);
+    let error = run_engine(too_stale, Arc::new(AtomicBool::new(false))).unwrap_err();
+    assert!(error.to_string().contains("<= 2000000000 ns"), "{error:#}");
+    rpc_stop.store(true, Ordering::Relaxed);
+}
+
+#[test]
 fn test_live_startup_refused_without_confirm_flag() {
     let _lock = lock_env();
     let tmp = tempdir().unwrap();
