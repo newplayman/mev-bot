@@ -384,19 +384,9 @@ impl BatchPairFingerprintCache {
         for (a, b) in pairs {
             for pool in [*a, *b] {
                 if pool_fingerprints.contains_key(&pool) { continue; }
-                let state = pipeline.store.states.get(&pool).map(|state| {
-                    serde_json::to_value(state).unwrap_or_else(|error| serde_json::json!({"serialization_error":error.to_string()}))
-                });
-                let window = pipeline.lss.windows.get(&pid_key(&pool)).map(|local| serde_json::json!({
-                    "quote_window":&local.window,
-                    "coverage_valid":local.coverage_valid,
-                    "covered_through_block":local.covered_through_block,
-                    "refresh_jitter":local.refresh_jitter,
-                    "last_fee_event_id":local.last_fee_event_id.map(|(block,log_index)|serde_json::json!([block,log_index]))
-                }));
-                let input = serde_json::json!({"pool":pool.to_hex(),"state":state,"window":window});
+                let input = pool_final_quote_input(pipeline, pool);
                 let mut bytes = b"rh-pool-quote-input-v1\0".to_vec();
-                bytes.extend(serde_json::to_vec(&input).unwrap_or_default());
+                bytes.extend(serde_json::to_vec(&input).expect("quote-input snapshot uses JSON-safe explicit fields"));
                 pool_fingerprints.insert(pool, crate::window::keccak256(&bytes));
             }
         }
@@ -416,6 +406,47 @@ impl BatchPairFingerprintCache {
         bytes.extend(self.pool_fingerprints[&second]);
         format!("bfp2:{}", hex::encode(crate::window::keccak256(&bytes)))
     }
+}
+
+/// Build a lossless JSON snapshot of every state/window input covered by the diagnostic final
+/// fingerprint. Amounts wider than serde_json's integer range are decimal strings by design.
+fn pool_final_quote_input(pipeline: &Pipeline, pool: PoolId) -> serde_json::Value {
+    let state = pipeline.store.states.get(&pool).map(crate::types::serialize_pool_state);
+    let window = pipeline.lss.windows.get(&pid_key(&pool)).map(|local| {
+        let win = &local.window;
+        serde_json::json!({
+            "quote_window": {
+                "ticks": win.ticks.iter().map(|(tick, liquidity_net)| (*tick, liquidity_net.to_string())).collect::<Vec<_>>(),
+                "min_observed_tick": win.min_observed_tick,
+                "max_observed_tick": win.max_observed_tick,
+                "tick_spacing": win.tick_spacing,
+                "fee_pips": win.fee_pips,
+                "initialized": win.initialized,
+                "last_refresh_block": win.last_refresh_block,
+                "last_refresh_monotonic_ns": win.last_refresh_monotonic_ns,
+                "init_reason": win.init_reason,
+                "sqrt_price_x96": win.sqrt_price_x96.map(|value| value.to_string()),
+                "tick": win.tick,
+                "liquidity": win.liquidity.map(|value| value.to_string()),
+                "bootstrap_calls": win.bootstrap_calls,
+                "pinned_block": win.pinned_block,
+                "applied_event_max_block": win.applied_event_max_block,
+                "v4_protocol_fee": win.v4_protocol_fee,
+                "v4_lp_fee": win.v4_lp_fee,
+                "onchain_fee_pips": win.onchain_fee_pips,
+                "onchain_fee_margin_pips": win.onchain_fee_margin_pips,
+                "onchain_fee_attempted": win.onchain_fee_attempted,
+                "onchain_fee_required": win.onchain_fee_required,
+                "fee_last_confirmed_monotonic_ns": win.fee_last_confirmed_monotonic_ns,
+                "fee_source": win.fee_source,
+                "revision": win.revision
+            },
+            "coverage_valid": local.coverage_valid,
+            "covered_through_block": local.covered_through_block,
+            "last_fee_event_id": local.last_fee_event_id.map(|(block,log_index)|serde_json::json!([block,log_index]))
+        })
+    });
+    serde_json::json!({"pool":pool.to_hex(),"state":state,"window":window})
 }
 
 /// Diagnostics of the scheduler (not used for decisions).
@@ -2848,8 +2879,13 @@ mod block_final_tests {
         let pairs=vec![(other,pool)];
         let before=BatchPairFingerprintCache::new(&p,&pairs).pair_fingerprint(&other,&pool);
         let mut state=p.store.states.get(&pool).cloned();
-        assert!(p.lss.apply_liquidity_delta(&pool.to_hex(),-60,60,100,Some(100),Some(0),state.as_mut(),Some(3)));
-        assert_eq!(p.lss.windows[&pid_key(&pool)].window.ticks.get(&-60),Some(&100));
+        let delta=i128::from(u64::MAX)+1;
+        assert!(p.lss.apply_liquidity_delta(&pool.to_hex(),-60,60,delta,Some(100),Some(0),state.as_mut(),Some(3)));
+        assert_eq!(p.lss.windows[&pid_key(&pool)].window.ticks.get(&-60),Some(&delta));
+        let snapshot=pool_final_quote_input(&p,pool);
+        let expected=delta.to_string();
+        assert_eq!(snapshot["window"]["quote_window"]["ticks"][0][1].as_str(),Some(expected.as_str()),
+            "large V3 Mint net liquidity is preserved losslessly as decimal text");
         let after=BatchPairFingerprintCache::new(&p,&pairs).pair_fingerprint(&other,&pool);
         assert_ne!(before,after,"a V3 Mint tickmap change must change the pair final-input fingerprint");
         assert!(after.starts_with("bfp2:"));
