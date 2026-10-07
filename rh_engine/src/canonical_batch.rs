@@ -18,13 +18,112 @@ const MAX_LOGS_PER_BLOCK: usize = 100_000;
 const MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_WS_OBSERVATION_BYTES: usize = 64 * 1024 * 1024;
 const MAX_CATCHUP_BLOCKS: u64 = 32;
+const MAX_SEALED_HISTORY_BLOCKS: usize = 8;
+const MAX_SEALED_HISTORY_LOGS: usize = 800_000;
+// Conservative accounted allocation per map entry (identity key + digest + tree/allocator overhead).
+const SEALED_LOG_ACCOUNTED_BYTES: usize = 128;
+const MAX_SEALED_HISTORY_BYTES: usize = 128 * 1024 * 1024;
+
+struct SealedBlockHistory {
+    hash: [u8; 32],
+    logs: BTreeMap<u64, [u8; 32]>,
+}
+
+struct ObservationState {
+    pending: BTreeMap<(u64, u64), BufferedLog>,
+    sealed_through: u64,
+    history: BTreeMap<u64, SealedBlockHistory>,
+    history_log_count: usize,
+    history_bytes: usize,
+}
+
+impl ObservationState {
+    fn new(anchor_block: u64) -> Self {
+        Self { pending: BTreeMap::new(), sealed_through: anchor_block, history: BTreeMap::new(),
+            history_log_count: 0, history_bytes: 0 }
+    }
+
+    fn validate_late(&self, event: &rh_hotpath::event::NodeFullLogEvent, hash: [u8; 32]) -> Result<(), &'static str> {
+        let Some(block) = self.history.get(&event.block) else {
+            // Startup anchor and blocks older than the retained eight-block proof window fail closed.
+            return Err("late WS log is outside retained canonical history");
+        };
+        if block.hash != hash { return Err("late WS log blockHash conflicts with sealed canonical header"); }
+        let Some(digest) = block.logs.get(&event.log_index) else {
+            return Err("unexpected late WS log absent from sealed canonical block");
+        };
+        if *digest != ws_log_digest(event, hash) { return Err("late WS log payload conflicts with sealed canonical log"); }
+        Ok(())
+    }
+
+    fn record_sealed(&mut self, block: u64, hash: [u8; 32], logs: &[BufferedLog]) -> Result<(), String> {
+        if block != self.sealed_through.saturating_add(1) {
+            return Err(format!("sealed history discontinuity: expected {}, got {block}", self.sealed_through.saturating_add(1)));
+        }
+        if logs.len() > MAX_LOGS_PER_BLOCK { return Err("sealed block exceeds history log cap".into()); }
+        let mut digests = BTreeMap::new();
+        for entry in logs {
+            if entry.block_hash != hash || entry.log.block != block || entry.log.removed {
+                return Err("sealed history contains inconsistent canonical log".into());
+            }
+            digests.insert(entry.log.log_index, decoded_log_digest(&entry.log, hash));
+        }
+        if digests.len() != logs.len() { return Err("sealed canonical block contains duplicate log identity".into()); }
+        self.history_log_count = self.history_log_count.saturating_add(digests.len());
+        self.history_bytes = self.history_bytes.saturating_add(digests.len().saturating_mul(SEALED_LOG_ACCOUNTED_BYTES).saturating_add(64));
+        self.history.insert(block, SealedBlockHistory { hash, logs: digests });
+        self.sealed_through = block;
+        while self.history.len() > MAX_SEALED_HISTORY_BLOCKS
+            || self.history_log_count > MAX_SEALED_HISTORY_LOGS
+            || self.history_bytes > MAX_SEALED_HISTORY_BYTES
+        {
+            let Some(oldest) = self.history.keys().next().copied() else { break };
+            if let Some(removed) = self.history.remove(&oldest) {
+                self.history_log_count = self.history_log_count.saturating_sub(removed.logs.len());
+                self.history_bytes = self.history_bytes.saturating_sub(removed.logs.len().saturating_mul(SEALED_LOG_ACCOUNTED_BYTES).saturating_add(64));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn decoded_log_digest(log: &rh_replay::types::DecodedLog, block_hash: [u8; 32]) -> [u8; 32] {
+    let mut digest = Sha256::new();
+    digest.update(log.block.to_be_bytes());
+    digest.update(block_hash);
+    digest.update(log.log_index.to_be_bytes());
+    digest.update(log.tx_index.to_be_bytes());
+    digest.update(log.tx_hash);
+    digest.update(log.address);
+    digest.update((log.topics.len() as u64).to_be_bytes());
+    for topic in log.topics.iter() { digest.update(topic); }
+    digest.update((log.data.len() as u64).to_be_bytes());
+    digest.update(&log.data);
+    digest.update([u8::from(log.removed)]);
+    digest.finalize().into()
+}
+
+fn ws_log_digest(event: &rh_hotpath::event::NodeFullLogEvent, block_hash: [u8; 32]) -> [u8; 32] {
+    let mut digest = Sha256::new();
+    digest.update(event.block.to_be_bytes());
+    digest.update(block_hash);
+    digest.update(event.log_index.to_be_bytes());
+    digest.update(event.tx_index.to_be_bytes());
+    digest.update(event.tx_hash);
+    digest.update(event.address);
+    digest.update((event.topics.len() as u64).to_be_bytes());
+    for topic in &event.topics { digest.update(topic); }
+    digest.update((event.data.len() as u64).to_be_bytes());
+    digest.update(&event.data);
+    digest.update([u8::from(event.removed)]);
+    digest.finalize().into()
+}
 
 pub struct CanonicalBatchWorker {
     requests: Sender<u64>,
     results: Receiver<Result<VerifiedBlockBatch, String>>,
     filter_fingerprint: String,
-    observations: Arc<Mutex<BTreeMap<(u64, u64), BufferedLog>>>,
-    sealed_through: Arc<std::sync::atomic::AtomicU64>,
+    observations: Arc<Mutex<ObservationState>>,
     observation_bytes: Arc<AtomicUsize>,
 }
 
@@ -45,13 +144,10 @@ impl CanonicalBatchWorker {
             serde_json::to_vec(&filter).unwrap_or_default(),
         ));
         let fingerprint_for_thread = filter_fingerprint.clone();
-        let observations: Arc<Mutex<BTreeMap<(u64, u64), BufferedLog>>> =
-            Arc::new(Mutex::new(BTreeMap::new()));
+        let observations = Arc::new(Mutex::new(ObservationState::new(anchor_block)));
         let thread_observations = observations.clone();
         let observation_bytes=Arc::new(AtomicUsize::new(0));
         let thread_observation_bytes=observation_bytes.clone();
-        let sealed_through = Arc::new(std::sync::atomic::AtomicU64::new(anchor_block));
-        let thread_sealed_through = sealed_through.clone();
         thread::Builder::new()
             .name("canonical-log-seal".into())
             .spawn(move || {
@@ -98,18 +194,11 @@ impl CanonicalBatchWorker {
                             &fingerprint_for_thread,
                         timeout,
                         thread_observations.clone(),
-                        thread_observation_bytes.clone(),
+                            thread_observation_bytes.clone(),
                         );
                         match batch {
                             Ok((sealed, hash)) => {
                                 parent_hash = hash;
-                                thread_sealed_through.store(next_block, Ordering::Release);
-                            if let Ok(mut map) = thread_observations.lock() {
-                                let bytes:usize=map.iter().filter(|((b,_),_)|*b<=next_block)
-                                    .map(|(_,e)|observation_size(e.log.data.len(),e.log.topics.len())).sum();
-                                map.retain(|(b, _), _| *b > next_block);
-                                thread_observation_bytes.fetch_sub(bytes,Ordering::AcqRel);
-                                }
                                 next_block = next_block.saturating_add(1);
                                 if result_tx.send(Ok(sealed)).is_err() {
                                     return;
@@ -129,7 +218,6 @@ impl CanonicalBatchWorker {
             results: result_rx,
             filter_fingerprint,
             observations,
-            sealed_through,
             observation_bytes,
         }
     }
@@ -157,9 +245,6 @@ impl CanonicalBatchWorker {
         event: &rh_hotpath::event::NodeFullLogEvent,
         epoch: u64,
     ) -> Result<(), &'static str> {
-        if event.block <= self.sealed_through.load(Ordering::Acquire) {
-            return Ok(());
-        }
         let hash = event.block_hash.ok_or("WS log missing blockHash")?;
         if event.removed {
             return Err("WS log marked removed");
@@ -172,11 +257,14 @@ impl CanonicalBatchWorker {
             .observations
             .lock()
             .map_err(|_| "WS observation lock poisoned")?;
-        if observations.len() >= MAX_LOGS_PER_BLOCK.saturating_mul(2) {
+        if event.block <= observations.sealed_through {
+            return observations.validate_late(event, hash);
+        }
+        if observations.pending.len() >= MAX_LOGS_PER_BLOCK.saturating_mul(2) {
             return Err("WS observation buffer capacity exceeded");
         }
         let key = (event.block, event.log_index);
-        if let Some(old)=observations.get(&key) {
+        if let Some(old)=observations.pending.get(&key) {
             let a=&old.log;
             if old.block_hash==hash && a.tx_hash==event.tx_hash && a.tx_index==event.tx_index
                 && a.address==event.address && a.topics.as_slice()==event.topics.as_slice() && a.data==event.data { return Ok(()); }
@@ -197,7 +285,7 @@ impl CanonicalBatchWorker {
             epoch,
             applied_jobs: Vec::new(),
         };
-        observations.insert(key, entry);
+        observations.pending.insert(key, entry);
         Ok(())
     }
 }
@@ -255,15 +343,27 @@ fn fetch_block(
     addresses: &[String],
     fingerprint: &str,
     timeout: Duration,
-    observations: Arc<Mutex<BTreeMap<(u64, u64), BufferedLog>>>,
+    observations: Arc<Mutex<ObservationState>>,
     observation_bytes: Arc<AtomicUsize>,
+) -> Result<(VerifiedBlockBatch, [u8; 32]), String> {
+    fetch_block_with_after_rpc_hook(rpc, block, expected_parent, epoch, addresses, fingerprint, timeout,
+        observations, observation_bytes, || {})
+}
+
+fn fetch_block_with_after_rpc_hook<F: FnOnce()>(
+    rpc: &mut dyn RpcClient,
+    block: u64,
+    expected_parent: [u8; 32],
+    epoch: u64,
+    addresses: &[String],
+    fingerprint: &str,
+    timeout: Duration,
+    observations: Arc<Mutex<ObservationState>>,
+    observation_bytes: Arc<AtomicUsize>,
+    after_rpc_before_merge: F,
 ) -> Result<(VerifiedBlockBatch, [u8; 32]), String> {
     let total_deadline=Instant::now()+timeout;
     let began = rh_hotpath::clock::mono_ns().max(1);
-    let began_wall = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|e| e.to_string())?
-        .as_secs_f64();
     let (before, parent, _) = header(rpc, block,total_deadline)?;
     if parent != expected_parent {
         return Err("parent hash discontinuity".into());
@@ -323,36 +423,36 @@ fn fetch_block(
     if after != before {
         return Err("canonical hash changed during getLogs".into());
     }
-    let finished_ns = rh_hotpath::clock::mono_ns().max(stamp_ns + 1);
-    if finished_ns.saturating_sub(began) > timeout.as_nanos().min(u64::MAX as u128) as u64 {
+    // The absolute RPC deadline covers all three proof calls. Batch completion time is sampled
+    // later, after WS observations are merged, so a normal late WS recv timestamp is not future.
+    if Instant::now() >= total_deadline {
         return Err("canonical verification timeout".into());
     }
-    let completed_wall = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|e| e.to_string())?
-        .as_secs_f64();
-    let deadline = finished_ns.saturating_add(timeout.as_nanos().min(u64::MAX as u128) as u64);
+    // Test seam for a WS notification arriving after the RPC proof has completed but before
+    // the canonical result is merged. Production supplies a no-op; completion is sampled later.
+    after_rpc_before_merge();
+    let merge_deadline_ns = began.saturating_add(timeout.as_nanos().min(u64::MAX as u128) as u64);
     let mut buffer = BlockBatchBuffer::new(
         block,
         before,
         epoch,
         fingerprint.to_owned(),
         MAX_LOGS_PER_BLOCK,
-        deadline,
+        merge_deadline_ns,
     );
-    let observed: Vec<_> = observations
-        .lock()
-        .map(|mut m| {
-            let keys: Vec<_> = m
-                .range((block, 0)..=(block, u64::MAX))
-                .map(|(k, _)| *k)
-                .collect();
-            keys.into_iter().filter_map(|k| m.remove(&k)).collect()
-        })
-        .unwrap_or_default();
+    // Serialize the final merge and history publication with WS observation. Any notification
+    // racing after this seal will see the newly-published digest record and be checked as late.
+    let mut state = observations.lock().map_err(|_| "WS observation lock poisoned")?;
+    if block != state.sealed_through.saturating_add(1) {
+        return Err(format!("sealed history discontinuity: expected {}, got {block}", state.sealed_through.saturating_add(1)));
+    }
+    let keys: Vec<_> = state.pending.range((block, 0)..=(block, u64::MAX)).map(|(k, _)| *k).collect();
+    let observed: Vec<_> = keys.into_iter().filter_map(|k| state.pending.remove(&k)).collect();
     let drained_bytes:usize=observed.iter().map(|e|observation_size(e.log.data.len(),e.log.topics.len())).sum();
     observation_bytes.fetch_sub(drained_bytes,Ordering::AcqRel);
+    let mut max_recv_ns = buffer_max_recv_ns(&response);
     for entry in observed {
+        max_recv_ns = max_recv_ns.max(entry.log.recv_ns.unwrap_or_default());
         buffer
             .push(entry)
             .map_err(|e| format!("WS observation rejected: {e:?}"))?;
@@ -362,6 +462,17 @@ fn fetch_block(
             .push(entry)
             .map_err(|e| format!("buffer rejected RPC response: {e:?}"))?;
     }
+    let finished_ns = rh_hotpath::clock::mono_ns();
+    if Instant::now() >= total_deadline
+        || finished_ns.saturating_sub(began) >= timeout.as_nanos().min(u64::MAX as u128) as u64
+    {
+        return Err("canonical verification timeout including observation merge".into());
+    }
+    if finished_ns <= max_recv_ns { return Err("canonical completion precedes merged WS receive timestamp".into()); }
+    let completed_wall = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_secs_f64();
     let seal = CanonicalLogsSeal {
         epoch,
         block,
@@ -376,14 +487,19 @@ fn fetch_block(
     let batch = buffer
         .seal_canonical(seal, response)
         .map_err(|e| format!("canonical seal rejected: {e:?}"))?;
-    let _ = began_wall;
+    state.record_sealed(block, before, batch.logs())?;
     Ok((batch, before))
+}
+
+fn buffer_max_recv_ns(logs:&[BufferedLog])->u64 {
+    logs.iter().filter_map(|entry| entry.log.recv_ns).max().unwrap_or(0)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::collections::VecDeque;
+    use std::sync::atomic::AtomicU64;
     struct MockRpc {
         replies: VecDeque<String>,
         methods: Vec<String>,
@@ -413,8 +529,22 @@ mod tests {
             deadlines: Vec::new(),
         }
     }
-    fn no_obs() -> Arc<Mutex<BTreeMap<(u64,u64), BufferedLog>>> { Arc::new(Mutex::new(BTreeMap::new())) }
+    fn no_obs() -> Arc<Mutex<ObservationState>> { Arc::new(Mutex::new(ObservationState::new(9))) }
     fn no_count() -> Arc<AtomicUsize> { Arc::new(AtomicUsize::new(0)) }
+
+    fn rpc_log(block:u64,hash:u8,index:u64,data:&[u8])->Value {
+        json!({"address":format!("0x{}",hex::encode([0xaa;20])),"topics":[rh_replay::types::format_b256(&[7;32])],
+            "data":format!("0x{}",hex::encode(data)),"blockNumber":format!("0x{block:x}"),
+            "blockHash":rh_replay::types::format_b256(&[hash;32]),"transactionHash":rh_replay::types::format_b256(&[8;32]),
+            "transactionIndex":"0x0","logIndex":format!("0x{index:x}"),"removed":false})
+    }
+
+    fn ws_event(block:u64,hash:[u8;32],index:u64,data:Vec<u8>)->rh_hotpath::event::NodeFullLogEvent {
+        rh_hotpath::event::NodeFullLogEvent {recv_ns:rh_hotpath::clock::mono_ns(),
+            recv_wall_bits:Some(SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs_f64().to_bits()),
+            parsed_ns:rh_hotpath::clock::mono_ns(),block,tx_hash:[8;32],tx_index:0,log_index:index,address:[0xaa;20],
+            topic0:[7;32],removed:false,data_len:data.len(),topics:vec![[7;32]],data,block_hash:Some(hash)}
+    }
 
     #[test]
     fn canonical_mock_full_empty_response_seals_after_hash_recheck() {
@@ -427,7 +557,7 @@ mod tests {
             &["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into()],
             "fp",
             Duration::from_secs(2),
-            Arc::new(Mutex::new(BTreeMap::new())),
+            no_obs(),
             no_count(),
         )
         .unwrap();
@@ -512,12 +642,62 @@ mod tests {
     #[test]
     fn canonical_ws_observation_bytes_are_rejected_before_clone() {
         let (requests, _)=bounded(1);let (_result_tx,results)=bounded(1);
-        let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:Arc::new(Mutex::new(BTreeMap::new())),
-            sealed_through:Arc::new(std::sync::atomic::AtomicU64::new(0)),observation_bytes:Arc::new(AtomicUsize::new(MAX_WS_OBSERVATION_BYTES))};
+        let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:Arc::new(Mutex::new(ObservationState::new(0))),
+            observation_bytes:Arc::new(AtomicUsize::new(MAX_WS_OBSERVATION_BYTES))};
         let event=rh_hotpath::event::NodeFullLogEvent{recv_ns:1,recv_wall_bits:Some(1.0f64.to_bits()),parsed_ns:2,block:1,tx_hash:[1;32],tx_index:0,
             log_index:0,address:[2;20],topic0:[3;32],removed:false,data_len:1,topics:vec![[3;32]],data:vec![4],block_hash:Some([5;32])};
         assert_eq!(worker.observe_ws_log(&event,1),Err("WS observation byte capacity exceeded"));
-        assert!(worker.observations.lock().unwrap().is_empty());
+        assert!(worker.observations.lock().unwrap().pending.is_empty());
+    }
+
+    #[test]
+    fn canonical_late_ws_arrival_merges_before_completion_clock_is_sampled() {
+        let state=no_obs();
+        let (requests,_)=bounded(1);let (_tx,results)=bounded(1);
+        let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:state.clone(),
+            observation_bytes:Arc::new(AtomicUsize::new(0))};
+        let mut rpc=mock(vec![hdr(10,12,9),json!([rpc_log(10,12,0,&[1,2])]).to_string(),hdr(10,12,9)]);
+        let late_recv=AtomicU64::new(0);
+        let (batch,_)=fetch_block_with_after_rpc_hook(&mut rpc,10,[9;32],1,&[],"fp",Duration::from_secs(2),
+            state,Arc::new(AtomicUsize::new(0)),|| {
+                let event=ws_event(10,[12;32],0,vec![1,2]);
+                late_recv.store(event.recv_ns,Ordering::Release);
+                worker.observe_ws_log(&event,1).expect("matching delayed WS observation should be merged");
+            }).unwrap();
+        assert_eq!(batch.logs().len(),1);
+        let recv=late_recv.load(Ordering::Acquire);
+        assert!(recv>batch.verification_started_ns(),"test late log should arrive after RPC verification began");
+        assert!(batch.completed_ns()>recv,"finished_ns must be sampled after the delayed observation is merged");
+    }
+
+    #[test]
+    fn canonical_late_ws_log_must_match_recent_sealed_hash_and_payload() {
+        let state=no_obs();let (requests,_)=bounded(1);let (_tx,results)=bounded(1);
+        let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:state.clone(),
+            observation_bytes:Arc::new(AtomicUsize::new(0))};
+        let mut rpc=mock(vec![hdr(10,12,9),json!([rpc_log(10,12,0,&[1,2])]).to_string(),hdr(10,12,9)]);
+        fetch_block(&mut rpc,10,[9;32],1,&[],"fp",Duration::from_secs(2),state,no_count()).unwrap();
+        assert!(worker.observe_ws_log(&ws_event(10,[12;32],0,vec![1,2]),1).is_ok(),"identical late payload is tolerated");
+        assert_eq!(worker.observe_ws_log(&ws_event(10,[13;32],0,vec![1,2]),1),Err("late WS log blockHash conflicts with sealed canonical header"));
+        assert_eq!(worker.observe_ws_log(&ws_event(10,[12;32],0,vec![1,3]),1),Err("late WS log payload conflicts with sealed canonical log"));
+        assert_eq!(worker.observe_ws_log(&ws_event(10,[12;32],1,vec![9]),1),Err("unexpected late WS log absent from sealed canonical block"));
+    }
+
+    #[test]
+    fn canonical_empty_seal_rejects_late_log_and_unretained_anchor_fails_closed() {
+        let state=no_obs();let (requests,_)=bounded(1);let (_tx,results)=bounded(1);
+        let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:state.clone(),
+            observation_bytes:Arc::new(AtomicUsize::new(0))};
+        let mut rpc=mock(vec![hdr(10,12,9),"[]".into(),hdr(10,12,9)]);
+        fetch_block(&mut rpc,10,[9;32],1,&[],"fp",Duration::from_secs(2),state,no_count()).unwrap();
+        assert_eq!(worker.observe_ws_log(&ws_event(10,[12;32],0,vec![1]),1),Err("unexpected late WS log absent from sealed canonical block"));
+        assert_eq!(worker.observe_ws_log(&ws_event(9,[9;32],0,vec![1]),1),Err("late WS log is outside retained canonical history"));
+
+        let mut history=ObservationState::new(9);
+        for block in 10..=18 { history.record_sealed(block,[block as u8;32],&[]).unwrap(); }
+        assert_eq!(history.history.len(),MAX_SEALED_HISTORY_BLOCKS);
+        assert!(!history.history.contains_key(&10),"proofs older than the 8-block window are evicted");
+        assert!(history.history.contains_key(&11) && history.history.contains_key(&18));
     }
 
     #[test]
