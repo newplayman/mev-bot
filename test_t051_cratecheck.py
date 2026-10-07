@@ -5,13 +5,15 @@ Unit and integration tests for T051 Cratecheck tool.
 
 Tests verify:
 1. Safe archive validation (rejects absolute paths, traversal '..', symlinks, handles missing mandatory files).
-2. SHA comparison and detection of exact T042, T028 and frozen patch hashes.
+2. SHA comparison and detection of exact T042, T028, frozen patch, and v2_fee_table hashes.
 3. Cargo manifests verification (edition 2021, rust-version >= 1.85, no build scripts).
 4. CycleQuoteResult API verification (ensuring amount_in is strictly absent).
-5. Dynamic verdict assembly (reverses with criterion variables, no hardcoded conclusions).
-6. Degenerate criterion isolation (rh_engine without manifest has n=0 and is isolated).
-7. Non-deletion rule: all test fixtures retained with mkdtemp under external directory; no rmtree/unlink.
-8. End-to-end execution against real provided inputs (reporting honest BLOCKED on missing config).
+5. Fresh fixture repeated safe execution (each run gets unique retained mkdtemp).
+6. Patch rc!=0 fail-closed behavior (rejects before compilation, patch_applied=False, no masking).
+7. Source config proof (v2_fee_table.toml hash manifest copied and verified without guessing/editing).
+8. rh_engine compilation explicit UNKNOWN verification (not omitted as passed or degenerate-excluded).
+9. Dynamic verdict assembly (reverses with criterion variables, no hardcoded conclusions).
+10. Non-deletion rule: all test fixtures retained with mkdtemp under external directory; no rmtree/unlink.
 """
 
 import os
@@ -20,6 +22,7 @@ import tarfile
 import tempfile
 import unittest
 import io
+import shutil
 from pathlib import Path
 
 from tools.chain_census.t051_cratecheck import (
@@ -28,11 +31,14 @@ from tools.chain_census.t051_cratecheck import (
     EXPECTED_FROZEN_PATCH_SHA,
     EXPECTED_T042_TRI_SIZE_SHA,
     EXPECTED_T028_TRI_RUNNER_SHA,
+    EXPECTED_V2_FEE_TABLE_SHA,
     safe_validate_archive,
     compare_shas,
     inspect_cargo_manifests_and_scripts,
+    prepare_and_apply_patch,
     execute_cargo_check,
     evaluate_cratecheck_run,
+    inject_source_config,
     run_cratecheck,
 )
 
@@ -114,15 +120,17 @@ class TestT051CrateCheck(unittest.TestCase):
         self.assertLess(res["metrics"]["diff_mandatory_files"], 0)
 
     def test_06_sha_matching_exactness(self):
-        """Verify SHA matching logic matches exact T042, T028, and frozen patch."""
+        """Verify SHA matching logic matches exact T042, T028, frozen patch, and v2_fee_table."""
         baseline_fixture = os.path.join(DEFAULT_OUT_DIR, "fixtures", "baseline")
         patch_file = os.path.join(DEFAULT_INPUT_DIR, "frozen_sizefix.patch")
+        cfg_file = os.path.join(DEFAULT_INPUT_DIR, "v2_fee_table.toml")
         if not os.path.isdir(baseline_fixture) or not os.path.isfile(patch_file):
             self.skipTest("Baseline fixture or patch not present yet")
 
-        res = compare_shas(baseline_fixture, patch_file)
+        cfg_manifest = inject_source_config(baseline_fixture, cfg_file)
+        res = compare_shas(baseline_fixture, patch_file, cfg_manifest)
         self.assertTrue(res["all_matched"])
-        self.assertEqual(res["metrics"]["passed_checks"], 3)
+        self.assertEqual(res["metrics"]["passed_checks"], 4)
         self.assertEqual(res["metrics"]["diff_checks"], 0)
 
     def test_07_manifest_and_api_rules(self):
@@ -140,7 +148,70 @@ class TestT051CrateCheck(unittest.TestCase):
         self.assertIn("total_out", res["api_check"]["fields"])
         self.assertIn("gross_profit", res["api_check"]["fields"])
 
-    def test_08_dynamic_verdict_assembly_flips_with_variables(self):
+    def test_08_fresh_fixture_repeated_safe(self):
+        """Verify repeated executions use unique mkdtemp fixtures without overwriting or deleting."""
+        run1 = run_cratecheck(out_dir=self.retained_test_dir)
+        run2 = run_cratecheck(out_dir=self.retained_test_dir)
+
+        dir1 = run1["run_fixture_dir"]
+        dir2 = run2["run_fixture_dir"]
+
+        self.assertNotEqual(dir1, dir2, "Each run must generate a unique fixture directory")
+        self.assertTrue(os.path.isdir(dir1), "Run 1 fixture must be retained")
+        self.assertTrue(os.path.isdir(dir2), "Run 2 fixture must be retained")
+
+    def test_09_patch_rc1_fail_closed(self):
+        """Verify patch returncode != 0 causes strict fail-closed (patch_applied=False, rejected before compile)."""
+        test_fixture_dir = tempfile.mkdtemp(prefix="t051_patch_fail_", dir=self.retained_test_dir)
+        baseline_sub = os.path.join(test_fixture_dir, "baseline")
+        patched_sub = os.path.join(test_fixture_dir, "patched")
+        os.makedirs(os.path.join(baseline_sub, "rh_tri", "src"), exist_ok=True)
+        os.makedirs(os.path.join(baseline_sub, "rh_engine", "src"), exist_ok=True)
+
+        # Create mismatched file content that will cause patch to fail (exit code 1)
+        with open(os.path.join(baseline_sub, "rh_tri", "src", "size.rs"), "w") as f:
+            f.write("// mismatched content that cannot be patched\n")
+        with open(os.path.join(baseline_sub, "rh_engine", "src", "tri_runner.rs"), "w") as f:
+            f.write("// mismatched content\n")
+
+        patch_file = os.path.join(DEFAULT_INPUT_DIR, "frozen_sizefix.patch")
+        if not os.path.isfile(patch_file):
+            self.skipTest("Patch file not present")
+
+        res = prepare_and_apply_patch(baseline_sub, patched_sub, patch_file)
+        self.assertFalse(res["patch_applied"], "Non-zero patch returncode must result in patch_applied=False")
+        self.assertNotEqual(res["returncode"], 0, "Patch command must exit with non-zero")
+        self.assertTrue(res["patch_status"].startswith("REJECTED_RC_"))
+
+    def test_10_source_cfg_proof(self):
+        """Verify source config v2_fee_table.toml is copied with cryptographic hash manifest."""
+        test_fixture_dir = tempfile.mkdtemp(prefix="t051_cfg_proof_", dir=self.retained_test_dir)
+        cfg_src = os.path.join(DEFAULT_INPUT_DIR, "v2_fee_table.toml")
+        if not os.path.isfile(cfg_src):
+            self.skipTest("v2_fee_table.toml not present")
+
+        res = inject_source_config(test_fixture_dir, cfg_src)
+        self.assertTrue(res["supplied"])
+        self.assertEqual(res["status"], "COPIED_VERIFIED")
+        self.assertEqual(res["sha256"], EXPECTED_V2_FEE_TABLE_SHA)
+        self.assertEqual(res["size_bytes"], 6444)
+        self.assertTrue(os.path.isfile(res["destination_path"]))
+
+    def test_11_engine_unknown_explicit(self):
+        """Verify rh_engine is explicitly labeled UNKNOWN and cannot be claimed as passed."""
+        verdict = evaluate_cratecheck_run(
+            archive_result={"safe": True},
+            sha_result={"all_matched": True},
+            manifest_result={"metrics": {"diff_manifests": 0}, "api_check": {"valid_api_shape": True}},
+            baseline_cargo_result={"status": "PASSED"},
+            patch_result={"patch_applied": True},
+            patched_cargo_result={"status": "PASSED"},
+            rh_engine_supplied=False,
+        )
+        self.assertEqual(verdict["rh_engine_build_status"]["status"], "UNKNOWN")
+        self.assertIn("RH_ENGINE_STATUS=UNKNOWN", verdict["verdict_summary"])
+
+    def test_12_dynamic_verdict_assembly_flips_with_variables(self):
         """Verify verdict strings are dynamically constructed and flip cleanly."""
         # Simulated PASS case
         v_pass = evaluate_cratecheck_run(
@@ -148,44 +219,44 @@ class TestT051CrateCheck(unittest.TestCase):
             sha_result={"all_matched": True},
             manifest_result={"metrics": {"diff_manifests": 0}, "api_check": {"valid_api_shape": True}},
             baseline_cargo_result={"status": "PASSED"},
+            patch_result={"patch_applied": True},
             patched_cargo_result={"status": "PASSED"},
             rh_engine_supplied=False,
         )
         self.assertEqual(v_pass["primary_verdict"], "PASS")
         self.assertIn("VERDICT_STATUS=PASS", v_pass["verdict_summary"])
-        self.assertEqual(v_pass["metrics"]["passed_checks"], 5)
+        self.assertEqual(v_pass["metrics"]["passed_checks"], 6)
         self.assertEqual(v_pass["metrics"]["failed_checks"], 0)
-        self.assertEqual(v_pass["metrics"]["degenerate_checks"], 1)
-        self.assertEqual(v_pass["rh_engine_build_status"]["status"], "DEGENERATE")
 
-        # Simulated FAIL case
+        # Simulated FAIL case (e.g. patch fails closed)
         v_fail = evaluate_cratecheck_run(
-            archive_result={"safe": False},
-            sha_result={"all_matched": False},
-            manifest_result={"metrics": {"diff_manifests": -1}, "api_check": {"valid_api_shape": False}},
-            baseline_cargo_result={"status": "FAILED"},
-            patched_cargo_result={"status": "FAILED"},
+            archive_result={"safe": True},
+            sha_result={"all_matched": True},
+            manifest_result={"metrics": {"diff_manifests": 0}, "api_check": {"valid_api_shape": True}},
+            baseline_cargo_result={"status": "PASSED"},
+            patch_result={"patch_applied": False},
+            patched_cargo_result={"status": "SKIPPED_PATCH_FAILED"},
             rh_engine_supplied=False,
         )
         self.assertEqual(v_fail["primary_verdict"], "FAIL")
         self.assertIn("VERDICT_STATUS=FAIL", v_fail["verdict_summary"])
-        self.assertEqual(v_fail["metrics"]["failed_checks"], 5)
-        self.assertEqual(v_fail["metrics"]["passed_checks"], 0)
+        self.assertEqual(v_fail["metrics"]["failed_checks"], 1)
 
         # Simulated BLOCKED case
         v_blocked = evaluate_cratecheck_run(
             archive_result={"safe": True},
             sha_result={"all_matched": True},
             manifest_result={"metrics": {"diff_manifests": 0}, "api_check": {"valid_api_shape": True}},
-            baseline_cargo_result={"status": "BLOCKED"},
-            patched_cargo_result={"status": "BLOCKED"},
+            baseline_cargo_result={"status": "UNKNOWN_DEPENDENCY_BLOCKED"},
+            patch_result={"patch_applied": True},
+            patched_cargo_result={"status": "UNKNOWN_DEPENDENCY_BLOCKED"},
             rh_engine_supplied=False,
         )
         self.assertEqual(v_blocked["primary_verdict"], "BLOCKED")
         self.assertIn("VERDICT_STATUS=BLOCKED", v_blocked["verdict_summary"])
         self.assertEqual(v_blocked["metrics"]["blocked_checks"], 2)
 
-    def test_09_no_files_deleted_retention(self):
+    def test_13_no_files_deleted_retention(self):
         """Verify retained directory persists and contains files without deletion."""
         self.assertTrue(os.path.isdir(self.retained_test_dir))
         files = os.listdir(self.retained_test_dir)

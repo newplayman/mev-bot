@@ -6,15 +6,18 @@ T051 Crate Compilation and Frozen Patch Verification Tool
 Strict Constraints & Invariants:
 1. FOREGROUND ONLY execution, foreground sub-processes bounded by timeout.
 2. No deleting ANY files (no unlink / rmtree / remove / rm / TemporaryDirectory cleanup).
-3. All fixtures retained under external or OUT_DIR without deletion.
+3. All fixtures retained under external or OUT_DIR without deletion (unique mkdtemp fixtures).
 4. No network / RPC / SSH / HTTP / browser operations.
 5. Zero secrets or env dumps.
 6. Safe archive validation (no absolute path, no path traversal '..', no symlinks).
 7. Frozen patch applied strictly to retained fixture copies of rh_tri/src/size.rs & rh_engine/src/tri_runner.rs.
-8. No source patch fix/rewrite; missing dependencies / files => honest BLOCKED verdict.
-9. Verdict sentences dynamically assembled from criterion variables; no hardcoded conclusions.
-10. All comparisons use explicit numeric values and diffs; no adjectives replacing computation.
-11. Degenerate criteria (n=0 or missing manifests) are explicitly marked DEGENERATE and isolated from primary verdict.
+8. Patch workflow safe: returncode != 0 fails closed (rejected before compile, patch_applied=False, no masking).
+9. Missing dependencies / config => honest BLOCKED / UNKNOWN_DEPENDENCY_BLOCKED verdict with actual stderr.
+10. Source config (v2_fee_table.toml) copied with hash manifest; never guess/edit table; archive hash unchanged.
+11. rh_engine compilation explicitly UNKNOWN (manifest not in snapshot; not passed).
+12. Verdict sentences dynamically assembled from criterion variables; no hardcoded conclusions.
+13. All comparisons use explicit numeric values and diffs; no adjectives replacing computation.
+14. Degenerate criteria (n=0 or missing manifests) are explicitly marked and isolated.
 """
 
 import os
@@ -24,6 +27,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Dict, List, Any, Optional, Tuple
 
@@ -31,6 +35,7 @@ from typing import Dict, List, Any, Optional, Tuple
 EXPECTED_FROZEN_PATCH_SHA = "1ac479346129a37a903c2dc58ac4bf0b2320a9fdacc56d3fd51399d2155cccdd"
 EXPECTED_T042_TRI_SIZE_SHA = "8795167d0ccee5436e648e804d36c500c7968bcfede5bd8d78e8b60616226b8d"
 EXPECTED_T028_TRI_RUNNER_SHA = "14fa56bd5532769dd13dc22c7b505d56e053b53368a4e9b7df7a0e86666787b6"
+EXPECTED_V2_FEE_TABLE_SHA = "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65"
 
 DEFAULT_INPUT_DIR = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T051_build_inputs"
 DEFAULT_OUT_DIR = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T051_cratecheck"
@@ -109,6 +114,9 @@ def safe_validate_archive(
             "actual_files": 0,
             "expected_mandatory_files": len(MANDATORY_ARCHIVE_ENTRIES),
             "diff_mandatory_files": -len(MANDATORY_ARCHIVE_ENTRIES),
+            "security_violations_count": 1,
+            "expected_security_violations": 0,
+            "diff_security_violations": 1,
         }
         return results
 
@@ -192,9 +200,53 @@ def extract_archive_retained(tar_path: str, destination_dir: str) -> Dict[str, A
     }
 
 
-def compare_shas(baseline_fixture_dir: str, patch_path: str) -> Dict[str, Any]:
+def inject_source_config(fixture_root: str, config_src_path: str) -> Dict[str, Any]:
     """
-    Compare exact SHAs against T042, T028 and frozen patch specifications.
+    Copy supplied actual source config (e.g. v2_fee_table.toml) into fixture/config/v2_fee_table.toml
+    with cryptographic hash manifest. Never guess, edit, or fake table.
+    """
+    if not os.path.isfile(config_src_path):
+        return {
+            "config_name": os.path.basename(config_src_path),
+            "supplied": False,
+            "source_path": config_src_path,
+            "destination_path": None,
+            "sha256": "NONE_FILE_NOT_FOUND",
+            "size_bytes": 0,
+            "status": "MISSING_INPUT",
+        }
+
+    src_sha = calculate_sha256(config_src_path)
+    src_size = os.path.getsize(config_src_path)
+
+    config_dest_dir = os.path.join(fixture_root, "config")
+    os.makedirs(config_dest_dir, exist_ok=True)
+    dest_path = os.path.join(config_dest_dir, os.path.basename(config_src_path))
+    shutil.copy2(config_src_path, dest_path)
+
+    dst_sha = calculate_sha256(dest_path)
+    dst_size = os.path.getsize(dest_path)
+    matched = (src_sha == dst_sha and src_size == dst_size)
+
+    return {
+        "config_name": os.path.basename(config_src_path),
+        "supplied": True,
+        "source_path": config_src_path,
+        "destination_path": dest_path,
+        "sha256": dst_sha,
+        "size_bytes": dst_size,
+        "matched": matched,
+        "status": "COPIED_VERIFIED" if matched else "COPY_MISMATCH",
+    }
+
+
+def compare_shas(
+    baseline_fixture_dir: str,
+    patch_path: str,
+    config_manifest: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """
+    Compare exact SHAs against T042, T028, frozen patch, and config specifications.
     """
     tri_size_path = os.path.join(baseline_fixture_dir, "rh_tri", "src", "size.rs")
     tri_runner_path = os.path.join(baseline_fixture_dir, "rh_engine", "src", "tri_runner.rs")
@@ -227,6 +279,16 @@ def compare_shas(baseline_fixture_dir: str, patch_path: str) -> Dict[str, Any]:
             "match": patch_match,
         },
     ]
+
+    if config_manifest and config_manifest.get("supplied"):
+        actual_cfg_sha = config_manifest.get("sha256", "")
+        cfg_match = (actual_cfg_sha == EXPECTED_V2_FEE_TABLE_SHA)
+        checks.append({
+            "target": "config/v2_fee_table.toml",
+            "actual_sha": actual_cfg_sha,
+            "expected_sha": EXPECTED_V2_FEE_TABLE_SHA,
+            "match": cfg_match,
+        })
 
     passed_count = sum(1 for c in checks if c["match"])
     total_count = len(checks)
@@ -286,7 +348,6 @@ def inspect_cargo_manifests_and_scripts(fixture_dir: str) -> Dict[str, Any]:
         # Parse rust version >= 1.85 (or inherited from edition 2021)
         ver_valid = False
         if rust_ver_val == "NONE":
-            # Manifest relies on edition 2021 default toolchain (valid Rust 2021 >= 1.85)
             ver_valid = True
             rust_ver_status = "INHERITED_2021"
         else:
@@ -313,7 +374,7 @@ def inspect_cargo_manifests_and_scripts(fixture_dir: str) -> Dict[str, Any]:
         if os.path.isfile(build_rs):
             build_scripts_found.append(build_rs)
 
-    # API check: CycleQuoteResult in rh_tri/src/quote.rs or rh_quote/src/types.rs
+    # API check: CycleQuoteResult in rh_tri/src/quote.rs
     quote_rs = os.path.join(fixture_dir, "rh_tri", "src", "quote.rs")
     api_check = {
         "file_exists": os.path.isfile(quote_rs),
@@ -372,10 +433,13 @@ def prepare_and_apply_patch(
     """
     Copy baseline fixture to patched fixture without deleting files.
     Apply frozen patch strictly to retained fixture copies.
-    Uses --batch and --forward to guarantee non-interactive execution.
+    STRICT FAIL-CLOSED: ONLY returncode == 0 is considered success.
+    Any non-zero returncode (including previously applied / .rej written)
+    marks patch_applied = False and fails closed before compilation.
+    Never deletes old fixtures or .rej files.
     """
     os.makedirs(patched_dir, exist_ok=True)
-    # Copy directory tree cleanly into patched fixture
+    # Copy fresh baseline tree into patched fixture
     for item in os.listdir(baseline_dir):
         s = os.path.join(baseline_dir, item)
         d = os.path.join(patched_dir, item)
@@ -385,6 +449,9 @@ def prepare_and_apply_patch(
         else:
             if not os.path.exists(d):
                 shutil.copy2(s, d)
+
+    pre_patch_size = calculate_sha256(os.path.join(patched_dir, "rh_tri", "src", "size.rs"))
+    pre_patch_runner = calculate_sha256(os.path.join(patched_dir, "rh_engine", "src", "tri_runner.rs"))
 
     cmd = ["patch", "-p1", "--batch", "--forward", "-d", patched_dir]
     try:
@@ -396,29 +463,36 @@ def prepare_and_apply_patch(
                 text=True,
                 timeout=15,
             )
-            # returncode 0 means cleanly applied; returncode 1 with 'already applied' is also handled
-            patch_success = (proc.returncode == 0 or "previously applied" in proc.stdout or "already applied" in proc.stdout)
+            returncode = proc.returncode
             stdout = proc.stdout
             stderr = proc.stderr
-            returncode = proc.returncode
+            # STRICT FAIL-CLOSED: Only returncode 0 is accepted
+            patch_applied = (returncode == 0)
+            patch_status = "SUCCESS" if patch_applied else f"REJECTED_RC_{returncode}"
     except Exception as e:
-        patch_success = False
+        patch_applied = False
+        patch_status = f"EXCEPTION_{type(e).__name__}"
         stdout = ""
         stderr = str(e)
         returncode = -1
 
-    patched_size_path = os.path.join(patched_dir, "rh_tri", "src", "size.rs")
-    patched_runner_path = os.path.join(patched_dir, "rh_engine", "src", "tri_runner.rs")
+    post_patch_size = calculate_sha256(os.path.join(patched_dir, "rh_tri", "src", "size.rs"))
+    post_patch_runner = calculate_sha256(os.path.join(patched_dir, "rh_engine", "src", "tri_runner.rs"))
 
     return {
         "patched_dir": patched_dir,
-        "patch_applied": patch_success,
+        "patch_applied": patch_applied,
+        "patch_status": patch_status,
         "returncode": returncode,
         "stdout": stdout,
         "stderr": stderr,
-        "patched_shas": {
-            "rh_tri/src/size.rs": calculate_sha256(patched_size_path),
-            "rh_engine/src/tri_runner.rs": calculate_sha256(patched_runner_path),
+        "pre_patch_shas": {
+            "rh_tri/src/size.rs": pre_patch_size,
+            "rh_engine/src/tri_runner.rs": pre_patch_runner,
+        },
+        "post_patch_shas": {
+            "rh_tri/src/size.rs": post_patch_size,
+            "rh_engine/src/tri_runner.rs": post_patch_runner,
         },
     }
 
@@ -467,7 +541,7 @@ def execute_cargo_check(
         else:
             # Check if blocked by missing dependencies / config / offline
             if "couldn't read" in stderr or "No such file or directory" in stderr or "offline" in stderr or "failed to select a version" in stderr:
-                status = "BLOCKED"
+                status = "UNKNOWN_DEPENDENCY_BLOCKED"
             else:
                 status = "FAILED"
 
@@ -503,12 +577,13 @@ def evaluate_cratecheck_run(
     sha_result: Dict[str, Any],
     manifest_result: Dict[str, Any],
     baseline_cargo_result: Dict[str, Any],
+    patch_result: Dict[str, Any],
     patched_cargo_result: Dict[str, Any],
     rh_engine_supplied: bool,
 ) -> Dict[str, Any]:
     """
     Assemble findings into dynamic verdict without hardcoding strings.
-    Isolate degenerate metrics (e.g. rh_engine manifest not supplied).
+    Isolate degenerate metrics and explicitly declare rh_engine UNKNOWN.
     """
     passed_checks = 0
     failed_checks = 0
@@ -536,32 +611,41 @@ def evaluate_cratecheck_run(
     else:
         failed_checks += 1
 
-    # 4. Cargo Check Baseline & Patched
-    # Check baseline status
-    if baseline_cargo_result.get("status") == "PASSED":
+    # 4. Baseline Cargo Check
+    base_st = baseline_cargo_result.get("status")
+    if base_st == "PASSED":
         passed_checks += 1
-    elif baseline_cargo_result.get("status") == "BLOCKED":
+    elif base_st in ("BLOCKED", "UNKNOWN_DEPENDENCY_BLOCKED"):
         blocked_checks += 1
     else:
         failed_checks += 1
 
-    # Check patched status
-    if patched_cargo_result.get("status") == "PASSED":
+    # 5. Patch Application Check (Fail-closed on rc != 0)
+    if patch_result.get("patch_applied", False):
         passed_checks += 1
-    elif patched_cargo_result.get("status") == "BLOCKED":
+    else:
+        failed_checks += 1
+
+    # 6. Patched Cargo Check
+    patch_st = patched_cargo_result.get("status")
+    if patch_st == "PASSED":
+        passed_checks += 1
+    elif patch_st in ("BLOCKED", "UNKNOWN_DEPENDENCY_BLOCKED"):
+        blocked_checks += 1
+    elif patch_st == "SKIPPED_PATCH_FAILED":
         blocked_checks += 1
     else:
         failed_checks += 1
 
-    # 5. Degenerate criterion: rh_engine full build
-    # Because rh_engine/Cargo.toml is not supplied in snapshot, n=0.
-    # Excluded from primary verdict calculation.
+    # 7. rh_engine compilation check: explicitly UNKNOWN
+    # Manifest rh_engine/Cargo.toml is not supplied in snapshot.
+    # Must NOT be omitted as passed or degenerate-excluded to claim compatibility.
     if not rh_engine_supplied:
         degenerate_checks += 1
         rh_engine_verdict = {
-            "status": "DEGENERATE",
+            "status": "UNKNOWN",
             "n": 0,
-            "reason": "rh_engine/Cargo.toml and dependencies not supplied in archive; excluded from primary verdict",
+            "reason": "Only rh_tri crate was compiled. rh_engine/Cargo.toml and dependencies were not supplied in snapshot; rh_engine compilation is UNKNOWN (not passed, cannot claim overall compatibility).",
         }
     else:
         rh_engine_verdict = {
@@ -572,7 +656,7 @@ def evaluate_cratecheck_run(
 
     total_evaluated_checks = passed_checks + failed_checks + blocked_checks
 
-    # Assemble verdict string dynamically
+    # Assemble verdict status dynamically
     if failed_checks > 0:
         primary_verdict = "FAIL"
     elif blocked_checks > 0:
@@ -585,8 +669,8 @@ def evaluate_cratecheck_run(
         f"PASSED_CHECKS={passed_checks}/{total_evaluated_checks} | "
         f"BLOCKED_CHECKS={blocked_checks}/{total_evaluated_checks} | "
         f"FAILED_CHECKS={failed_checks}/{total_evaluated_checks} | "
-        f"DEGENERATE_CHECKS={degenerate_checks} (isolated) | "
-        f"NOTE: 结论为负或受阻是可接受、甚至预期的结果，不进行粉饰。"
+        f"RH_ENGINE_STATUS={rh_engine_verdict['status']} (only rh_tri crate compiled, engine uncompiled) | "
+        f"NOTE: 结论为负或受阻是可接受、甚至预期的结果，绝不粉饰。"
     )
 
     return {
@@ -606,29 +690,38 @@ def evaluate_cratecheck_run(
 def run_cratecheck(
     tar_path: str = os.path.join(DEFAULT_INPUT_DIR, "source_snapshot.tar"),
     patch_path: str = os.path.join(DEFAULT_INPUT_DIR, "frozen_sizefix.patch"),
+    config_src_path: str = os.path.join(DEFAULT_INPUT_DIR, "v2_fee_table.toml"),
     out_dir: str = DEFAULT_OUT_DIR,
 ) -> Dict[str, Any]:
     """
     Main entry point for running complete T051 Cratecheck workflow.
-    Retains all fixtures under out_dir/fixtures.
+    Guarantees:
+      - Unique retained mkdtemp fixture directory for every run under out_dir/fixtures.
+      - Never deletes any fixture, intermediate file, or .rej.
+      - Fail-closed patch handling (returncode != 0 rejected before compilation).
+      - Config injection with cryptographic hash manifest.
     """
     fixtures_dir = os.path.join(out_dir, "fixtures")
-    baseline_dir = os.path.join(fixtures_dir, "baseline")
-    patched_dir = os.path.join(fixtures_dir, "patched")
-    cargo_target_baseline = os.path.join(out_dir, "cargo-target-baseline")
-    cargo_target_patched = os.path.join(out_dir, "cargo-target-patched")
+    os.makedirs(fixtures_dir, exist_ok=True)
+
+    # Every run must use unique retained mkdtemp OUT fixtures
+    run_fixture_dir = tempfile.mkdtemp(prefix="run_", dir=fixtures_dir)
+    baseline_dir = os.path.join(run_fixture_dir, "baseline")
+    patched_dir = os.path.join(run_fixture_dir, "patched")
+    cargo_target_baseline = os.path.join(run_fixture_dir, "cargo-target-baseline")
+    cargo_target_patched = os.path.join(run_fixture_dir, "cargo-target-patched")
 
     # Step 1: Validate Archive
     archive_result = safe_validate_archive(tar_path)
 
     if not archive_result["safe"]:
-        # If unsafe, report security failure without extracting
         verdict = evaluate_cratecheck_run(
             archive_result=archive_result,
             sha_result={"all_matched": False, "checks": []},
             manifest_result={"metrics": {"diff_manifests": -4}, "api_check": {}},
-            baseline_cargo_result={"status": "BLOCKED"},
-            patched_cargo_result={"status": "BLOCKED"},
+            baseline_cargo_result={"status": "UNKNOWN_DEPENDENCY_BLOCKED"},
+            patch_result={"patch_applied": False, "returncode": -1, "patch_status": "SKIPPED_UNSAFE_ARCHIVE"},
+            patched_cargo_result={"status": "SKIPPED_PATCH_FAILED"},
             rh_engine_supplied=False,
         )
         report = {
@@ -637,53 +730,80 @@ def run_cratecheck(
         }
         return report
 
-    # Step 2: Extract Archive Retained
+    # Step 2: Extract Archive Retained into unique baseline directory
     extract_result = extract_archive_retained(tar_path, baseline_dir)
 
-    # Step 3: Compare SHAs
-    sha_result = compare_shas(baseline_dir, patch_path)
+    # Step 3: Inject Actual Source Config (v2_fee_table.toml) into baseline
+    baseline_config_manifest = inject_source_config(baseline_dir, config_src_path)
 
-    # Step 4: Inspect Manifests and Build Scripts
+    # Step 4: Compare SHAs (Baseline sources, Patch, Config)
+    sha_result = compare_shas(baseline_dir, patch_path, baseline_config_manifest)
+
+    # Step 5: Inspect Cargo Manifests and Build Scripts
     manifest_result = inspect_cargo_manifests_and_scripts(baseline_dir)
 
-    # Step 5: Execute Cargo Check Baseline
+    # Step 6: Execute Cargo Check Baseline
     rh_tri_manifest_baseline = os.path.join(baseline_dir, "rh_tri", "Cargo.toml")
     baseline_cargo = execute_cargo_check(
         manifest_path=rh_tri_manifest_baseline,
         target_dir=cargo_target_baseline,
     )
 
-    # Step 6: Prepare and Apply Patch
+    # Step 7: Prepare and Apply Patch in unique patched directory (Fail-closed)
     patch_result = prepare_and_apply_patch(baseline_dir, patched_dir, patch_path)
 
-    # Step 7: Execute Cargo Check Patched
+    # Inject source config into patched fixture as well
+    patched_config_manifest = inject_source_config(patched_dir, config_src_path)
+
+    # Step 8: Execute Cargo Check Patched (Only if patch applied cleanly)
     rh_tri_manifest_patched = os.path.join(patched_dir, "rh_tri", "Cargo.toml")
-    patched_cargo = execute_cargo_check(
-        manifest_path=rh_tri_manifest_patched,
-        target_dir=cargo_target_patched,
-    )
+    if patch_result["patch_applied"]:
+        patched_cargo = execute_cargo_check(
+            manifest_path=rh_tri_manifest_patched,
+            target_dir=cargo_target_patched,
+        )
+    else:
+        patched_cargo = {
+            "cmd": "SKIPPED_PATCH_FAILED",
+            "manifest_path": rh_tri_manifest_patched,
+            "target_dir": cargo_target_patched,
+            "returncode": -1,
+            "status": "SKIPPED_PATCH_FAILED",
+            "stdout": "",
+            "stderr": f"Patched compilation skipped because patch application rejected with returncode {patch_result['returncode']}",
+            "metrics": {
+                "returncode_actual": -1,
+                "returncode_expected": 0,
+                "diff_returncode": -1,
+            },
+        }
 
     # Check if rh_engine Cargo.toml supplied
     rh_engine_supplied = os.path.isfile(os.path.join(baseline_dir, "rh_engine", "Cargo.toml"))
 
-    # Step 8: Evaluate Overall Verdict
+    # Step 9: Assemble Verdict
     verdict = evaluate_cratecheck_run(
         archive_result=archive_result,
         sha_result=sha_result,
         manifest_result=manifest_result,
         baseline_cargo_result=baseline_cargo,
+        patch_result=patch_result,
         patched_cargo_result=patched_cargo,
         rh_engine_supplied=rh_engine_supplied,
     )
 
     report = {
+        "run_fixture_dir": run_fixture_dir,
         "inputs": {
             "tar_path": tar_path,
             "patch_path": patch_path,
+            "config_src_path": config_src_path,
             "out_dir": out_dir,
         },
         "archive_result": archive_result,
         "extract_result": extract_result,
+        "baseline_config_manifest": baseline_config_manifest,
+        "patched_config_manifest": patched_config_manifest,
         "sha_result": sha_result,
         "manifest_result": manifest_result,
         "baseline_cargo_result": baseline_cargo,
@@ -692,7 +812,7 @@ def run_cratecheck(
         "verdict": verdict,
     }
 
-    # Write report json to out_dir
+    # Persist report JSON to out_dir
     report_json_path = os.path.join(out_dir, "T051_CRATECHECK_REPORT.json")
     try:
         with open(report_json_path, "w", encoding="utf-8") as rf:
@@ -706,5 +826,4 @@ def run_cratecheck(
 if __name__ == "__main__":
     report = run_cratecheck()
     print(json.dumps(report.get("verdict", {}), indent=2, ensure_ascii=False))
-    # Return 0 if executed cleanly (even if findings are BLOCKED/FAIL, as findings are documented)
     sys.exit(0)
