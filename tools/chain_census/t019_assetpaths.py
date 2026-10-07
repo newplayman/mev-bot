@@ -66,7 +66,7 @@ def validate_cash_record(record: Dict[str, Any]) -> RecordValidationResult:
         return RecordValidationResult(False, "INVALID_OR_MISSING_TX_HASH")
     
     raw_cash = record.get("raw_cash")
-    if raw_cash is None or not isinstance(raw_cash, int) or raw_cash <= 0:
+    if raw_cash is None or type(raw_cash) is not int or raw_cash <= 0:
         return RecordValidationResult(False, "INVALID_OR_NON_POSITIVE_RAW_CASH")
     
     token = record.get("cycle_token")
@@ -91,7 +91,7 @@ def deduplicate_records(records: List[Dict[str, Any]]) -> Tuple[List[Dict[str, A
     duplicate_count = 0
     
     for r in records:
-        tx_hash = r.get("tx_hash")
+        tx_hash = r.get("tx_hash", "").lower()
         if tx_hash in seen_hashes:
             duplicate_count += 1
             continue
@@ -470,7 +470,7 @@ def analyze_assetpaths(
 
     # Missing venue detail clause
     verdict_clauses.append(
-        "场所元数据判定: 原始字段仅含具体 Pool 合约地址与路径跳数 (2腿 108 笔, 3腿 37 笔, 4腿 1 笔)，缺失协议/场所标签，依规标记 venue=UNKNOWN，严禁臆测 pair/venue"
+        f"场所元数据判定: 原始字段仅含Pool地址，实测腿数分布={dict((k, v['tx_count']) for k, v in leg_count_distribution.items())}；没有协议标签输入，venue=UNKNOWN。"
     )
 
     dynamic_verdict_summary = "\n".join(verdict_clauses)
