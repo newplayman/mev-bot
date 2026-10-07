@@ -721,11 +721,27 @@ impl TestEnv {
         .unwrap();
 
         let tax_path = d.join("tax.json");
-        std::fs::write(
-            &tax_path,
-            r#"{"tax_results":{"0x0bd7d308f8e1639fab988df18a8011f41eacad73":{"buy_tax_bps":0,"sell_tax_bps":0,"status":"KNOWN"},"0x5fc5360d0400a0fd4f2af552add042d716f1d168":{"buy_tax_bps":0,"sell_tax_bps":0,"status":"KNOWN"}}}"#,
-        )
-        .unwrap();
+        let tax_probed_at = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+        let tax_data = json!({
+            "tax_results": {
+                (WETH_ADDR): {
+                    "probed_at": tax_probed_at,
+                    "buy_tax_bps": 0,
+                    "sell_tax_bps": 0,
+                    "status": "KNOWN"
+                },
+                "0x5fc5360d0400a0fd4f2af552add042d716f1d168": {
+                    "probed_at": tax_probed_at,
+                    "buy_tax_bps": 0,
+                    "sell_tax_bps": 0,
+                    "status": "KNOWN"
+                }
+            }
+        });
+        std::fs::write(&tax_path, tax_data.to_string()).unwrap();
         let wl_export = d.join("watchlist.json");
         std::fs::write(
             &wl_export,

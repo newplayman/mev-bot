@@ -30,5 +30,7 @@ pub use runner::{run_engine, EngineMode, RunArgs};
 pub use safety::{assert_backdoor_build_is_offline, is_loopback_endpoint, verify_endpoint_loopback_if_test_bypasses};
 pub use worker_pool::RpcWorkerPool;
 
-#[cfg(all(test, feature = "live"))]
+// These hermetic tests bind ephemeral RPC ports; release live builds hard-lock
+// read RPC to 127.0.0.1:8547, so keep the e2e drills in the debug test profile.
+#[cfg(all(test, feature = "live", debug_assertions))]
 mod live_e2e_test;

@@ -79,7 +79,6 @@ pub fn validate_tax_cache_freshness_at(
                 let ts = v
                     .get("probed_at_utc")
                     .or_else(|| v.get("probed_at"))
-                    .or_else(|| v.get("timestamp"))
                     .and_then(parse_timestamp_value);
                 if let Some(ts) = ts {
                     entry_timestamps.push(ts);
@@ -104,7 +103,6 @@ pub fn validate_tax_cache_freshness_at(
                 let ts = v
                     .get("probed_at_utc")
                     .or_else(|| v.get("probed_at"))
-                    .or_else(|| v.get("timestamp"))
                     .and_then(parse_timestamp_value);
                 if let Some(ts) = ts {
                     entry_timestamps.push(ts);
@@ -234,6 +232,27 @@ mod tests {
             err_obj.to_string().contains("contains zero entries"),
             "Expected zero entries error, got: {}",
             err_obj
+        );
+    }
+
+    #[test]
+    fn test_generic_timestamp_field_is_not_accepted() {
+        let mut file = NamedTempFile::new().unwrap();
+        let json_data = serde_json::json!({
+            "tax_results": {
+                "0x1111111111111111111111111111111111111111": {
+                    "timestamp": 1791262100,
+                    "status": "OK"
+                }
+            }
+        });
+        write!(file, "{}", json_data).unwrap();
+
+        let err = validate_tax_cache_freshness_at(file.path(), 86400, 1791262105).unwrap_err();
+        assert!(
+            err.to_string().contains("missing a parseable timestamp"),
+            "Expected strict timestamp field error, got: {}",
+            err
         );
     }
 

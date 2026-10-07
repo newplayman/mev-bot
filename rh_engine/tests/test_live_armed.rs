@@ -1,6 +1,8 @@
 //! Integration tests for L2 live mode armed guards & nonce poller gating.
 //! Compiled only under `feature = "live"`.
-#![cfg(feature = "live")]
+// Release live builds hard-lock read RPC to 127.0.0.1:8547; these hermetic
+// integration tests bind ephemeral mock RPC ports, so run them in debug only.
+#![cfg(all(feature = "live", debug_assertions))]
 
 use clap::Parser;
 use rh_ctl::clock::{MockBlockClock, SystemClock};
@@ -26,7 +28,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::channel;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tempfile::tempdir;
 
 const TEST_RAW_KEY_HEX: &str = "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20";
@@ -290,7 +292,15 @@ fn make_base_run_args(
     let wl = dir.join("watchlist.json");
     std::fs::write(&wl, r#"{"tokens":{},"pools":{},"pool_meta":{}}"#).unwrap();
     let tc = dir.join("tax_cache.json");
-    std::fs::write(&tc, "{}").unwrap();
+    let probed_at = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    std::fs::write(
+        &tc,
+        json!({"tax_results": {"fixture": {"probed_at": probed_at}}}).to_string(),
+    )
+    .unwrap();
     let pp = dir.join("pair_persistence.json");
     std::fs::write(&pp, "{}").unwrap();
     let plan = dir.join("plan.json");
