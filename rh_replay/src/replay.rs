@@ -681,7 +681,7 @@ pub struct CheckDecisionsStats {
     pub tape_miss_count: u64,
     pub tape_fallback_count: u64,
     pub tape_fallback_rate: f64,
-    /// Offline block-final evaluated pairs without an exposed signal/rejection trace.
+    /// Offline block-final pairs whose exposed PairEvaluationOutcome is Unknown.
     pub unknown_pair_count: u64,
     /// Effective startup monotonic clock (ns) check-determinism installed on the pipeline.
     pub startup_mono_ns: Option<u64>,
@@ -1293,6 +1293,7 @@ pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, S
             .map_err(|e| format!("write incomplete summary: {e}"))?;
         return Err(format!("block-final unsupported: oracle lacks recorded applied_jobs; explicit incomplete artifacts retained at {}", config.out.display()));
     }
+    let tape_inputs = tape_input_manifest(config.tape.as_deref())?;
     let watchlist = load_watchlist(&config.watchlist)?;
     let tape_rpc: Option<Box<dyn RpcClient + Send>> = config.tape.as_ref()
         .map(TapeRpc::from_file).transpose().map_err(|e| format!("Tape load error: {e}"))?
@@ -1335,13 +1336,15 @@ pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, S
     if let Some(sha)=&decisions_sha { config_hasher.update(sha.as_bytes()); }
     if let Some(sha)=&oracle_sha { config_hasher.update(sha.as_bytes()); }
     config_hasher.update(format!("clock={:?};quote_mode={:?};max_tape_fallback_rate_bits={:016x};startup_mono_ns={};startup_clock_approximate={};eth_price_seed_bits={:016x};schedule={}",config.clock,config.quote_mode,config.max_tape_fallback_rate.to_bits(),startup_mono_ns,approximate,eth_price_seed.unwrap_or(0.0).to_bits(),schedule_status));
-    for (tag,path) in [("watchlist",Some(&config.watchlist)),("tax_cache",config.tax_cache.as_ref()),("pair_persistence",config.pair_persistence.as_ref()),("tape",config.tape.as_ref())] {
+    for (tag,path) in [("watchlist",Some(&config.watchlist)),("tax_cache",config.tax_cache.as_ref()),("pair_persistence",config.pair_persistence.as_ref())] {
         config_hasher.update(tag.as_bytes());
         if let Some(path)=path {
             let bytes=std::fs::read(path).map_err(|e|format!("read config input {} for hash: {e}",path.display()))?;
             config_hasher.update(Sha256::digest(bytes));
         } else { config_hasher.update(b"absent"); }
     }
+    let tape_manifest_json: Vec<_> = tape_inputs.iter().map(|(path,sha)| serde_json::json!({"path":path,"sha256":sha})).collect();
+    config_hasher.update(serde_json::to_vec(&tape_manifest_json).map_err(|e|e.to_string())?);
     let config_sha = hex::encode(config_hasher.finalize());
 
     let mut final_states = std::io::BufWriter::new(std::fs::File::create(config.out.join("final_states.jsonl"))
@@ -1366,6 +1369,7 @@ pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, S
     let mut last_completed_wall = 0.0f64;
     let mut stats = CheckDecisionsStats { startup_mono_ns: Some(startup_mono_ns), startup_clock_approximate: approximate, ..Default::default() };
     let mut block_count = 0u64;
+    let mut eval_durations_ns = Vec::<u128>::new();
 
     let flush_block = |pending: &mut Vec<BufferedLog>, old_signals: &mut Vec<OldBlockSignal>,
                        block: u64, block_hash: [u8;32], last_completed_ns: &mut u64,
@@ -1375,7 +1379,7 @@ pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, S
                        diagnostics: &mut std::io::BufWriter<std::fs::File>,
                        orders: &mut std::io::BufWriter<std::fs::File>,
                        raw_diff: &mut std::io::BufWriter<std::fs::File>,
-                       input_sha: &str, config_sha: &str| -> Result<(), String> {
+                       input_sha: &str, config_sha: &str, eval_durations_ns: &mut Vec<u128>| -> Result<(), String> {
         if pending.is_empty() { return Ok(()); }
         let batch_log_count=pending.len() as u64;
         let max_recv_ns = pending.iter().filter_map(|x| x.log.recv_ns).max().ok_or("offline subset has no receive clock")?;
@@ -1386,7 +1390,9 @@ pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, S
         for entry in pending.drain(..) { buffer.push(entry).map_err(|e| format!("block {block} buffer: {e:?}"))?; }
         let batch = buffer.seal_offline(OfflineCorpusSeal { epoch: 1, input_fingerprint: input_sha.into(), completed_ns, completed_wall })
             .map_err(|e| format!("block {block} offline seal: {e:?}"))?;
+        let eval_started = std::time::Instant::now();
         let ev = pl.evaluate_verified_batch(batch).map_err(|e| format!("block {block} evaluate: {e}"))?;
+        eval_durations_ns.push(eval_started.elapsed().as_nanos());
         let mut pair_fp = std::collections::BTreeMap::<(String,String),String>::new();
         let traces:std::collections::BTreeMap<(String,String),&crate::pipeline::PairEvaluationTrace>=ev.pair_traces.iter().map(|trace| {
             let key=if trace.pair.0<=trace.pair.1 {(trace.pair.0.clone(),trace.pair.1.clone())} else {(trace.pair.1.clone(),trace.pair.0.clone())};
@@ -1495,7 +1501,7 @@ pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, S
                 let hash=raw.block_hash.as_deref().ok_or_else(||format!("missing blockHash at corpus row {log_idx}"))
                     .and_then(|s|parse_b256(s).map_err(|e|format!("bad blockHash row {log_idx}: {e}")))?;
                 if current_block.is_some_and(|b|b!=log.block) {
-                    flush_block(&mut pending,&mut old_block_signals,current_block.unwrap(),current_hash.unwrap(),&mut last_completed_ns,&mut last_completed_wall,&mut pl,&mut stats,&mut final_states,&mut final_pairs,&mut diagnostics,&mut orders,&mut raw_diff,&input_sha,&config_sha)?;
+                    flush_block(&mut pending,&mut old_block_signals,current_block.unwrap(),current_hash.unwrap(),&mut last_completed_ns,&mut last_completed_wall,&mut pl,&mut stats,&mut final_states,&mut final_pairs,&mut diagnostics,&mut orders,&mut raw_diff,&input_sha,&config_sha,&mut eval_durations_ns)?;
                     block_count+=1;
                 }
                 if current_block.is_none() || current_block!=Some(log.block) {current_block=Some(log.block);current_hash=Some(hash);}
@@ -1507,7 +1513,7 @@ pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, S
         }
     }
     if let Some(block)=current_block {
-        flush_block(&mut pending,&mut old_block_signals,block,current_hash.unwrap(),&mut last_completed_ns,&mut last_completed_wall,&mut pl,&mut stats,&mut final_states,&mut final_pairs,&mut diagnostics,&mut orders,&mut raw_diff,&input_sha,&config_sha)?;
+        flush_block(&mut pending,&mut old_block_signals,block,current_hash.unwrap(),&mut last_completed_ns,&mut last_completed_wall,&mut pl,&mut stats,&mut final_states,&mut final_pairs,&mut diagnostics,&mut orders,&mut raw_diff,&input_sha,&config_sha,&mut eval_durations_ns)?;
         block_count+=1;
     }
     for writer in [&mut final_states,&mut final_pairs,&mut diagnostics,&mut orders,&mut raw_diff] {writer.flush().map_err(|e|e.to_string())?;}
@@ -1520,7 +1526,11 @@ pub fn run_block_final_offline(config: &Config) -> Result<CheckDecisionsStats, S
     let degenerate=stats.order_matches==0;
     let fallback_status=if lookups==0{"NO_LOOKUPS"}else if !tape_has_ids{"UNKNOWN_IDLESS_TAPE"}else if fallback_violation{"FAIL"}else{"PASS"};
     let orders_status=if schedule_status!="conditional_recorded_jobs"{"INCOMPLETE_UNKNOWN_SCHEDULE_NO_RECORDED_APPLIED_JOBS"}else if degenerate{"DEGENERATE"}else{"OBSERVED"};
-    let summary=serde_json::json!({"evaluation_mode":"block-final","completion_scope":"corpus_subset_final","canonical_completeness":"UNKNOWN","window_query_coverage":"UNKNOWN: pair trace covers final state fingerprint and evaluation trace, but not RPC/window query completeness","schedule":schedule_status,"corpus_sha256":input_sha,"decisions_sha256":decisions_sha,"oracle_sha256":oracle_sha,"config_sha256":config_sha,"blocks":block_count,"logs":log_idx,"signals":stats.signals_total,"evaluated_pairs_without_trace":stats.unknown_pair_count,"orders":stats.order_matches,"orders_status":orders_status,"financial_status":if stats.order_matches==0{"DEGENERATE_NO_ORDER_PNL_INFERENCE"}else{"NOT_A_FILL_RECORD"},"tape_misses":stats.tape_miss_count,"tape_lookups":lookups,"tape_lookup_status":if lookups==0{"NO_LOOKUPS"}else{"OBSERVED"},"tape_has_ids":tape_has_ids,"tape_identity_status":if tape_has_ids{"ID_MATCHING_AVAILABLE"}else{"IDLESS_UNVERIFIED"},"tape_fallbacks":fallbacks,"tape_fallback_rate":stats.tape_fallback_rate,"tape_fallback_threshold":config.max_tape_fallback_rate,"tape_fallback_status":fallback_status,"startup_mono_ns":startup_mono_ns,"startup_clock_approximate":approximate,"effective_eth_price_seed_bits":format!("{:016x}",eth_price_seed.unwrap_or(0.0).to_bits()),"orders_per_log":format!("{:?}",config.orders_per_log),"best1_scope":if config.orders_per_log==crate::config::OrdersPerLog::Best1{"one winner per closed block batch"}else{"all candidates per closed block batch"}});
+    let mut sorted_eval_ns=eval_durations_ns.clone(); sorted_eval_ns.sort_unstable();
+    let percentile=|p:usize| -> Option<u128> { if sorted_eval_ns.is_empty(){None}else{Some(sorted_eval_ns[((sorted_eval_ns.len()-1)*p/100).min(sorted_eval_ns.len()-1)])} };
+    let performance=serde_json::json!({"measurement":"time spent inside Pipeline::evaluate_verified_batch only; excludes tape load, block buffering, rawdiff/artifact IO","unit":"nanoseconds","batches":sorted_eval_ns.len(),"total_ns":sorted_eval_ns.iter().sum::<u128>(),"p50_ns":percentile(50),"p99_ns":percentile(99),"max_ns":sorted_eval_ns.last(),"min_ns":sorted_eval_ns.first()});
+    std::fs::write(config.out.join("performance.json"),serde_json::to_vec_pretty(&performance).map_err(|e|e.to_string())?).map_err(|e|format!("write performance: {e}"))?;
+    let summary=serde_json::json!({"evaluation_mode":"block-final","completion_scope":"corpus_subset_final","canonical_completeness":"UNKNOWN","window_query_coverage":"UNKNOWN: pair trace covers final state fingerprint and evaluation trace, but not RPC/window query completeness","schedule":schedule_status,"corpus_sha256":input_sha,"decisions_sha256":decisions_sha,"oracle_sha256":oracle_sha,"config_sha256":config_sha,"tape_inputs":tape_manifest_json,"blocks":block_count,"logs":log_idx,"signals":stats.signals_total,"pair_trace_unknown_count":stats.unknown_pair_count,"orders":stats.order_matches,"orders_status":orders_status,"financial_status":if stats.order_matches==0{"DEGENERATE_NO_ORDER_PNL_INFERENCE"}else{"NOT_A_FILL_RECORD"},"tape_misses":stats.tape_miss_count,"tape_lookups":lookups,"tape_lookup_status":if lookups==0{"NO_LOOKUPS"}else{"OBSERVED"},"tape_has_ids":tape_has_ids,"tape_identity_status":if tape_has_ids{"ID_MATCHING_AVAILABLE"}else{"IDLESS_UNVERIFIED"},"tape_fallbacks":fallbacks,"tape_fallback_rate":stats.tape_fallback_rate,"tape_fallback_threshold":config.max_tape_fallback_rate,"tape_fallback_status":fallback_status,"startup_mono_ns":startup_mono_ns,"startup_clock_approximate":approximate,"effective_eth_price_seed_bits":format!("{:016x}",eth_price_seed.unwrap_or(0.0).to_bits()),"orders_per_log":format!("{:?}",config.orders_per_log),"best1_scope":if config.orders_per_log==crate::config::OrdersPerLog::Best1{"one winner per closed block batch"}else{"all candidates per closed block batch"}});
     std::fs::write(config.out.join("summary.json"),serde_json::to_vec_pretty(&summary).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
     if stats.tape_miss_count>0 {return Err(format!("block-final strict miss: {} tape misses; artifacts retained at {}",stats.tape_miss_count,config.out.display()));}
     if fallback_violation {return Err(format!("block-final strict fallback validation failed: id_bearing={} rate={:.6} ({} / {}) threshold={:.6}; artifacts retained at {}",tape_has_ids,stats.tape_fallback_rate,fallbacks,lookups,config.max_tape_fallback_rate,config.out.display()));}
@@ -1543,6 +1553,76 @@ fn resolve_startup_mono_ns(
         }
     }
     Err("[CheckDeterminism] startup_mono_ns is missing and cannot be estimated: corpus needs created_utc and a first log with receive time".to_string())
+}
+
+/// Mirror TapeRpc's numbered gzip shard discovery while binding every consumed shard into
+/// the replay identity. A higher-numbered file after a gap means the loader would silently
+/// stop early, so block-final refuses that ambiguous tape.
+fn tape_input_manifest(tape: Option<&std::path::Path>) -> Result<Vec<(String, String)>, String> {
+    let Some(path) = tape else { return Ok(Vec::new()); };
+    let mut paths = Vec::new();
+    if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+        if let Some(stem) = name.strip_suffix(".0.jsonl.gz") {
+            let dir = path.parent().unwrap_or_else(|| std::path::Path::new("."));
+            let prefix = format!("{stem}.");
+            let mut max_index = None;
+            for entry in std::fs::read_dir(dir).map_err(|e| format!("read tape directory {}: {e}", dir.display()))? {
+                let entry = entry.map_err(|e| e.to_string())?;
+                let Some(part_name) = entry.file_name().to_str().map(str::to_owned) else { continue; };
+                if let Some(index) = part_name.strip_prefix(&prefix).and_then(|s| s.strip_suffix(".jsonl.gz"))
+                    .and_then(|s| s.parse::<u32>().ok()) {
+                    max_index = Some(max_index.map_or(index, |old: u32| old.max(index)));
+                }
+            }
+            let mut i = 0u32;
+            loop {
+                let part = dir.join(format!("{stem}.{i}.jsonl.gz"));
+                if !part.exists() {
+                    if max_index.is_some_and(|max| max >= i) { return Err(format!("tape shard gap at {}", part.display())); }
+                    break;
+                }
+                paths.push(part);
+                i = i.checked_add(1).ok_or("tape shard index overflow")?;
+            }
+            if paths.is_empty() { return Err(format!("no tape shards found for {}", path.display())); }
+        } else {
+            paths.push(path.to_path_buf());
+        }
+    } else { paths.push(path.to_path_buf()); }
+    paths.into_iter().map(|p| {
+        let bytes = std::fs::read(&p).map_err(|e| format!("read tape input {} for SHA-256: {e}", p.display()))?;
+        Ok((p.display().to_string(), hex::encode(Sha256::digest(bytes))))
+    }).collect()
+}
+
+#[cfg(test)]
+mod tape_input_manifest_tests {
+    use super::tape_input_manifest;
+    use std::io::Write;
+
+    #[test]
+    fn rotated_tape_manifest_hashes_every_contiguous_shard() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().join("tape.0.jsonl.gz");
+        for (name, bytes) in [("tape.0.jsonl.gz", b"shard0".as_slice()), ("tape.1.jsonl.gz", b"shard1".as_slice())] {
+            std::fs::File::create(dir.path().join(name)).unwrap().write_all(bytes).unwrap();
+        }
+        let manifest = tape_input_manifest(Some(&base)).unwrap();
+        assert_eq!(manifest.len(), 2);
+        assert!(manifest[0].0.ends_with("tape.0.jsonl.gz"));
+        assert!(manifest[1].0.ends_with("tape.1.jsonl.gz"));
+        assert_ne!(manifest[0].1, manifest[1].1);
+    }
+
+    #[test]
+    fn rotated_tape_manifest_rejects_missing_shard_before_later_part() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().join("tape.0.jsonl.gz");
+        std::fs::write(&base, b"shard0").unwrap();
+        std::fs::write(dir.path().join("tape.2.jsonl.gz"), b"shard2").unwrap();
+        let error = tape_input_manifest(Some(&base)).unwrap_err();
+        assert!(error.contains("tape shard gap"));
+    }
 }
 
 #[cfg(test)]
