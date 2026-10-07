@@ -1,3 +1,5 @@
+> 主代理终检：原20min预算到时，逐源码before/after语义未全部交付，不宣称机制解析完成。主代理采到10/10固定块代码与Sourcify源记录，字节逐一匹配；解析器8/10通过完整反汇编，另2因末端截断隔离（非RPC缺失）。源码认证须真实provenance+fresh hash匹配，已修复仅文件存在即verified。详artifacts REPORT-T006b。
+
 # T006b: Top 10 Hook 代码与证据矩阵审计报告
 
 > 遵循第一性原理与严格事实标准：

@@ -530,15 +530,16 @@ def parse_bytecode_hex(
     src_verif = "UNVERIFIED"
     src_prov = None
     if source_dir is not None and source_dir.exists():
-        cand_files = list(source_dir.glob(f"*{norm_addr}*"))
-        if cand_files:
-            target_f = cand_files[0]
-            src_verif = "SOURCE_VERIFIED"
-            src_prov = {
-                "file": str(target_f.name),
-                "sha256": hashlib.sha256(target_f.read_bytes()).hexdigest(),
-                "provenance_dir": str(source_dir),
-            }
+        provfile = source_dir / norm_addr / "provenance.json"
+        if provfile.is_file():
+            prov = json.loads(provfile.read_text())
+            if (prov.get("address", "").lower() == norm_addr
+                    and prov.get("source_runtime_byte_for_byte_matches_fresh") is True
+                    and prov.get("fresh_runtime_SHA256") == hashlib.sha256(raw_bytes).hexdigest()
+                    and prov.get("runtimeMatch") in ("match", "exact_match")
+                    and str(prov.get("source_chain_id")) == "4663"):
+                src_verif = "SOURCE_VERIFIED"
+                src_prov = prov
 
     return BytecodeAnalysisResult(
         address=norm_addr,
