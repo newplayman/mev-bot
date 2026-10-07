@@ -1,0 +1,5573 @@
+{
+  "summary": {
+    "total_qualified_txs": 8511,
+    "missing_confirmed_usd_count": 89,
+    "episodes_total": 6797,
+    "episodes_matched_txs": 670,
+    "tri3_total_txs": 4066,
+    "tri3_total_usd": 885.7482,
+    "tri3_unique_triplets": 2359,
+    "tri3_recurring_triplets_count": 576,
+    "tri3_recurring_triplets_usd": 352.8693,
+    "tri3_one_off_triplets_count": 1783,
+    "tri3_one_off_triplets_usd": 532.8789
+  },
+  "module1_leg_matrix": {
+    "seg1": {
+      "2leg_plain_wlin": {
+        "leg": "2",
+        "hooked": "plain",
+        "watchlist": "in",
+        "count": 863,
+        "total_usd": 89.1895,
+        "usd_ex_top5": 61.14
+      },
+      "2leg_plain_wlout": {
+        "leg": "2",
+        "hooked": "plain",
+        "watchlist": "out",
+        "count": 8,
+        "total_usd": 0.9578,
+        "usd_ex_top5": 0.0416
+      },
+      "2leg_hooked_wlin": {
+        "leg": "2",
+        "hooked": "hooked",
+        "watchlist": "in",
+        "count": 199,
+        "total_usd": 23.4576,
+        "usd_ex_top5": 10.4281
+      },
+      "2leg_hooked_wlout": {
+        "leg": "2",
+        "hooked": "hooked",
+        "watchlist": "out",
+        "count": 12,
+        "total_usd": 3.7809,
+        "usd_ex_top5": 0.2993
+      },
+      "3leg_plain_wlin": {
+        "leg": "3",
+        "hooked": "plain",
+        "watchlist": "in",
+        "count": 494,
+        "total_usd": 71.3299,
+        "usd_ex_top5": 51.1884
+      },
+      "3leg_plain_wlout": {
+        "leg": "3",
+        "hooked": "plain",
+        "watchlist": "out",
+        "count": 245,
+        "total_usd": 24.9348,
+        "usd_ex_top5": 15.6402
+      },
+      "3leg_hooked_wlin": {
+        "leg": "3",
+        "hooked": "hooked",
+        "watchlist": "in",
+        "count": 120,
+        "total_usd": 98.5065,
+        "usd_ex_top5": 26.6812
+      },
+      "3leg_hooked_wlout": {
+        "leg": "3",
+        "hooked": "hooked",
+        "watchlist": "out",
+        "count": 206,
+        "total_usd": 187.8697,
+        "usd_ex_top5": 23.7764
+      },
+      "4+leg_plain_wlin": {
+        "leg": "4+",
+        "hooked": "plain",
+        "watchlist": "in",
+        "count": 24,
+        "total_usd": 12.213,
+        "usd_ex_top5": 1.7626
+      },
+      "4+leg_plain_wlout": {
+        "leg": "4+",
+        "hooked": "plain",
+        "watchlist": "out",
+        "count": 162,
+        "total_usd": 15.9682,
+        "usd_ex_top5": 10.0721
+      },
+      "4+leg_hooked_wlin": {
+        "leg": "4+",
+        "hooked": "hooked",
+        "watchlist": "in",
+        "count": 27,
+        "total_usd": 2.7759,
+        "usd_ex_top5": 1.3068
+      },
+      "4+leg_hooked_wlout": {
+        "leg": "4+",
+        "hooked": "hooked",
+        "watchlist": "out",
+        "count": 80,
+        "total_usd": 5.7045,
+        "usd_ex_top5": 4.3317
+      }
+    },
+    "seg2": {
+      "2leg_plain_wlin": {
+        "leg": "2",
+        "hooked": "plain",
+        "watchlist": "in",
+        "count": 863,
+        "total_usd": 128.9843,
+        "usd_ex_top5": 89.5231
+      },
+      "2leg_plain_wlout": {
+        "leg": "2",
+        "hooked": "plain",
+        "watchlist": "out",
+        "count": 33,
+        "total_usd": 8.8521,
+        "usd_ex_top5": 0.8326
+      },
+      "2leg_hooked_wlin": {
+        "leg": "2",
+        "hooked": "hooked",
+        "watchlist": "in",
+        "count": 193,
+        "total_usd": 80.9835,
+        "usd_ex_top5": 14.3218
+      },
+      "2leg_hooked_wlout": {
+        "leg": "2",
+        "hooked": "hooked",
+        "watchlist": "out",
+        "count": 2,
+        "total_usd": 0.0403,
+        "usd_ex_top5": 0.0
+      },
+      "3leg_plain_wlin": {
+        "leg": "3",
+        "hooked": "plain",
+        "watchlist": "in",
+        "count": 638,
+        "total_usd": 105.9718,
+        "usd_ex_top5": 73.1272
+      },
+      "3leg_plain_wlout": {
+        "leg": "3",
+        "hooked": "plain",
+        "watchlist": "out",
+        "count": 274,
+        "total_usd": 47.1116,
+        "usd_ex_top5": 23.7077
+      },
+      "3leg_hooked_wlin": {
+        "leg": "3",
+        "hooked": "hooked",
+        "watchlist": "in",
+        "count": 135,
+        "total_usd": 67.7118,
+        "usd_ex_top5": 17.769
+      },
+      "3leg_hooked_wlout": {
+        "leg": "3",
+        "hooked": "hooked",
+        "watchlist": "out",
+        "count": 221,
+        "total_usd": 27.8143,
+        "usd_ex_top5": 13.8789
+      },
+      "4+leg_plain_wlin": {
+        "leg": "4+",
+        "hooked": "plain",
+        "watchlist": "in",
+        "count": 20,
+        "total_usd": 1.4193,
+        "usd_ex_top5": 0.5062
+      },
+      "4+leg_plain_wlout": {
+        "leg": "4+",
+        "hooked": "plain",
+        "watchlist": "out",
+        "count": 160,
+        "total_usd": 17.012,
+        "usd_ex_top5": 10.4698
+      },
+      "4+leg_hooked_wlin": {
+        "leg": "4+",
+        "hooked": "hooked",
+        "watchlist": "in",
+        "count": 17,
+        "total_usd": 2.4612,
+        "usd_ex_top5": 0.5145
+      },
+      "4+leg_hooked_wlout": {
+        "leg": "4+",
+        "hooked": "hooked",
+        "watchlist": "out",
+        "count": 80,
+        "total_usd": 7.8833,
+        "usd_ex_top5": 4.9678
+      }
+    },
+    "seg3": {
+      "2leg_plain_wlin": {
+        "leg": "2",
+        "hooked": "plain",
+        "watchlist": "in",
+        "count": 1210,
+        "total_usd": 94.0038,
+        "usd_ex_top5": 75.1079
+      },
+      "2leg_plain_wlout": {
+        "leg": "2",
+        "hooked": "plain",
+        "watchlist": "out",
+        "count": 10,
+        "total_usd": 0.2931,
+        "usd_ex_top5": 0.052
+      },
+      "2leg_hooked_wlin": {
+        "leg": "2",
+        "hooked": "hooked",
+        "watchlist": "in",
+        "count": 160,
+        "total_usd": 12.4944,
+        "usd_ex_top5": 8.2398
+      },
+      "2leg_hooked_wlout": {
+        "leg": "2",
+        "hooked": "hooked",
+        "watchlist": "out",
+        "count": 6,
+        "total_usd": 0.796,
+        "usd_ex_top5": 0.0191
+      },
+      "3leg_plain_wlin": {
+        "leg": "3",
+        "hooked": "plain",
+        "watchlist": "in",
+        "count": 988,
+        "total_usd": 105.1242,
+        "usd_ex_top5": 88.0927
+      },
+      "3leg_plain_wlout": {
+        "leg": "3",
+        "hooked": "plain",
+        "watchlist": "out",
+        "count": 276,
+        "total_usd": 24.3411,
+        "usd_ex_top5": 13.264
+      },
+      "3leg_hooked_wlin": {
+        "leg": "3",
+        "hooked": "hooked",
+        "watchlist": "in",
+        "count": 225,
+        "total_usd": 74.0393,
+        "usd_ex_top5": 32.4293
+      },
+      "3leg_hooked_wlout": {
+        "leg": "3",
+        "hooked": "hooked",
+        "watchlist": "out",
+        "count": 244,
+        "total_usd": 50.9933,
+        "usd_ex_top5": 20.794
+      },
+      "4+leg_plain_wlin": {
+        "leg": "4+",
+        "hooked": "plain",
+        "watchlist": "in",
+        "count": 11,
+        "total_usd": 2.3002,
+        "usd_ex_top5": 0.2773
+      },
+      "4+leg_plain_wlout": {
+        "leg": "4+",
+        "hooked": "plain",
+        "watchlist": "out",
+        "count": 197,
+        "total_usd": 13.6922,
+        "usd_ex_top5": 10.7754
+      },
+      "4+leg_hooked_wlin": {
+        "leg": "4+",
+        "hooked": "hooked",
+        "watchlist": "in",
+        "count": 13,
+        "total_usd": 2.5645,
+        "usd_ex_top5": 0.4431
+      },
+      "4+leg_hooked_wlout": {
+        "leg": "4+",
+        "hooked": "hooked",
+        "watchlist": "out",
+        "count": 95,
+        "total_usd": 11.6294,
+        "usd_ex_top5": 5.6746
+      }
+    },
+    "all": {
+      "2leg_plain_wlin": {
+        "leg": "2",
+        "hooked": "plain",
+        "watchlist": "in",
+        "count": 2936,
+        "total_usd": 312.1776,
+        "usd_ex_top5": 260.5845
+      },
+      "2leg_plain_wlout": {
+        "leg": "2",
+        "hooked": "plain",
+        "watchlist": "out",
+        "count": 51,
+        "total_usd": 10.1031,
+        "usd_ex_top5": 1.8003
+      },
+      "2leg_hooked_wlin": {
+        "leg": "2",
+        "hooked": "hooked",
+        "watchlist": "in",
+        "count": 552,
+        "total_usd": 116.9355,
+        "usd_ex_top5": 43.0984
+      },
+      "2leg_hooked_wlout": {
+        "leg": "2",
+        "hooked": "hooked",
+        "watchlist": "out",
+        "count": 20,
+        "total_usd": 4.6172,
+        "usd_ex_top5": 0.7081
+      },
+      "3leg_plain_wlin": {
+        "leg": "3",
+        "hooked": "plain",
+        "watchlist": "in",
+        "count": 2120,
+        "total_usd": 282.4259,
+        "usd_ex_top5": 241.7292
+      },
+      "3leg_plain_wlout": {
+        "leg": "3",
+        "hooked": "plain",
+        "watchlist": "out",
+        "count": 795,
+        "total_usd": 96.3875,
+        "usd_ex_top5": 66.3528
+      },
+      "3leg_hooked_wlin": {
+        "leg": "3",
+        "hooked": "hooked",
+        "watchlist": "in",
+        "count": 480,
+        "total_usd": 240.2576,
+        "usd_ex_top5": 124.3028
+      },
+      "3leg_hooked_wlout": {
+        "leg": "3",
+        "hooked": "hooked",
+        "watchlist": "out",
+        "count": 671,
+        "total_usd": 266.6773,
+        "usd_ex_top5": 84.7962
+      },
+      "4+leg_plain_wlin": {
+        "leg": "4+",
+        "hooked": "plain",
+        "watchlist": "in",
+        "count": 55,
+        "total_usd": 15.9324,
+        "usd_ex_top5": 4.9663
+      },
+      "4+leg_plain_wlout": {
+        "leg": "4+",
+        "hooked": "plain",
+        "watchlist": "out",
+        "count": 519,
+        "total_usd": 46.6725,
+        "usd_ex_top5": 37.5673
+      },
+      "4+leg_hooked_wlin": {
+        "leg": "4+",
+        "hooked": "hooked",
+        "watchlist": "in",
+        "count": 57,
+        "total_usd": 7.8016,
+        "usd_ex_top5": 3.832
+      },
+      "4+leg_hooked_wlout": {
+        "leg": "4+",
+        "hooked": "hooked",
+        "watchlist": "out",
+        "count": 255,
+        "total_usd": 25.2173,
+        "usd_ex_top5": 18.3202
+      }
+    }
+  },
+  "module2_tri3_details": {
+    "venue_distribution": [
+      {
+        "venue_combo": "v3",
+        "count": 1142,
+        "count_pct": 28.09,
+        "total_usd": 165.4783,
+        "usd_pct": 18.68
+      },
+      {
+        "venue_combo": "v4",
+        "count": 810,
+        "count_pct": 19.92,
+        "total_usd": 102.3353,
+        "usd_pct": 11.55
+      },
+      {
+        "venue_combo": "v3+v4",
+        "count": 726,
+        "count_pct": 17.86,
+        "total_usd": 85.0375,
+        "usd_pct": 9.6
+      },
+      {
+        "venue_combo": "v4+v4-hooked",
+        "count": 633,
+        "count_pct": 15.57,
+        "total_usd": 370.1923,
+        "usd_pct": 41.79
+      },
+      {
+        "venue_combo": "v3+v4+v4-hooked",
+        "count": 241,
+        "count_pct": 5.93,
+        "total_usd": 40.7296,
+        "usd_pct": 4.6
+      },
+      {
+        "venue_combo": "v3+v4-hooked",
+        "count": 235,
+        "count_pct": 5.78,
+        "total_usd": 92.1211,
+        "usd_pct": 10.4
+      },
+      {
+        "venue_combo": "v2+v3",
+        "count": 124,
+        "count_pct": 3.05,
+        "total_usd": 16.5326,
+        "usd_pct": 1.87
+      },
+      {
+        "venue_combo": "v2+v3+v4",
+        "count": 82,
+        "count_pct": 2.02,
+        "total_usd": 5.5207,
+        "usd_pct": 0.62
+      },
+      {
+        "venue_combo": "v2+v4",
+        "count": 27,
+        "count_pct": 0.66,
+        "total_usd": 3.6477,
+        "usd_pct": 0.41
+      },
+      {
+        "venue_combo": "v2+v3+v4-hooked",
+        "count": 23,
+        "count_pct": 0.57,
+        "total_usd": 1.3825,
+        "usd_pct": 0.16
+      },
+      {
+        "venue_combo": "v2+v4+v4-hooked",
+        "count": 12,
+        "count_pct": 0.3,
+        "total_usd": 1.4238,
+        "usd_pct": 0.16
+      },
+      {
+        "venue_combo": "v4-hooked",
+        "count": 5,
+        "count_pct": 0.12,
+        "total_usd": 1.0398,
+        "usd_pct": 0.12
+      },
+      {
+        "venue_combo": "v2",
+        "count": 4,
+        "count_pct": 0.1,
+        "total_usd": 0.2613,
+        "usd_pct": 0.03
+      },
+      {
+        "venue_combo": "v2+v4-hooked",
+        "count": 2,
+        "count_pct": 0.05,
+        "total_usd": 0.0458,
+        "usd_pct": 0.01
+      }
+    ],
+    "cycle_token_distribution": [
+      {
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "symbol": "USDG",
+        "count": 3516,
+        "count_pct": 86.47,
+        "total_usd": 845.2696,
+        "usd_pct": 95.43
+      },
+      {
+        "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "symbol": "WETH",
+        "count": 537,
+        "count_pct": 13.21,
+        "total_usd": 40.4787,
+        "usd_pct": 4.57
+      },
+      {
+        "token": "0x813d909bec3d16c10a6e1e5e0a6725c332f735ba",
+        "symbol": "SEA",
+        "count": 3,
+        "count_pct": 0.07,
+        "total_usd": 0.0,
+        "usd_pct": 0.0
+      },
+      {
+        "token": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
+        "symbol": "AI",
+        "count": 3,
+        "count_pct": 0.07,
+        "total_usd": 0.0,
+        "usd_pct": 0.0
+      },
+      {
+        "token": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+        "symbol": "SPY",
+        "count": 2,
+        "count_pct": 0.05,
+        "total_usd": 0.0,
+        "usd_pct": 0.0
+      },
+      {
+        "token": "0x70c533d3aee516b5b3d2c577188d2bac858d5f7b",
+        "symbol": "UNKNOWN",
+        "count": 1,
+        "count_pct": 0.02,
+        "total_usd": 0.0,
+        "usd_pct": 0.0
+      },
+      {
+        "token": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+        "symbol": "SPCX",
+        "count": 1,
+        "count_pct": 0.02,
+        "total_usd": 0.0,
+        "usd_pct": 0.0
+      },
+      {
+        "token": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+        "symbol": "NVDA",
+        "count": 1,
+        "count_pct": 0.02,
+        "total_usd": 0.0,
+        "usd_pct": 0.0
+      },
+      {
+        "token": "0x3458e003f6ed93df0f537b8acac6fbe08e41247f",
+        "symbol": "ROO",
+        "count": 1,
+        "count_pct": 0.02,
+        "total_usd": 0.0,
+        "usd_pct": 0.0
+      },
+      {
+        "token": "0xcec185eb182c47d1ba1efc84e6959e18cd620be4",
+        "symbol": "cbBTC",
+        "count": 1,
+        "count_pct": 0.02,
+        "total_usd": 0.0,
+        "usd_pct": 0.0
+      }
+    ],
+    "mid_token_distribution": [
+      {
+        "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "symbol": "WETH",
+        "count": 1268,
+        "total_usd": 383.9927
+      },
+      {
+        "token": "0x0000000000000000000000000000000000000000",
+        "symbol": "ETH",
+        "count": 1135,
+        "total_usd": 278.6609
+      },
+      {
+        "token": "0x3458e003f6ed93df0f537b8acac6fbe08e41247f",
+        "symbol": "ROO",
+        "count": 532,
+        "total_usd": 52.0614
+      },
+      {
+        "token": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
+        "symbol": "AI",
+        "count": 472,
+        "total_usd": 103.2735
+      },
+      {
+        "token": "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+        "symbol": "SPY",
+        "count": 422,
+        "total_usd": 31.4828
+      },
+      {
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "symbol": "USDG",
+        "count": 368,
+        "total_usd": 17.5287
+      },
+      {
+        "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+        "symbol": "ORBIO",
+        "count": 314,
+        "total_usd": 48.1535
+      },
+      {
+        "token": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+        "symbol": "NVDA",
+        "count": 186,
+        "total_usd": 41.8467
+      },
+      {
+        "token": "0x39dbed3a2bd333467115de45665cc57f813c4571",
+        "symbol": "PONS",
+        "count": 169,
+        "total_usd": 39.1084
+      },
+      {
+        "token": "0x020bfc650a365f8bb26819deaabf3e21291018b4",
+        "symbol": "CASHCAT",
+        "count": 160,
+        "total_usd": 39.1377
+      }
+    ]
+  },
+  "module3_timing_and_invokers": {
+    "lag_blocks_3leg": {
+      "total_matched": 0,
+      "same_block_count": 0,
+      "same_block_pct": 0.0,
+      "qb_plus_1_count": 0,
+      "qb_plus_1_pct": 0.0,
+      "multi_block_count": 0,
+      "multi_block_pct": 0.0,
+      "breakdown": {}
+    },
+    "lag_blocks_all": {
+      "total_matched": 670,
+      "same_block_count": 0,
+      "same_block_pct": 0.0,
+      "qb_plus_1_count": 536,
+      "qb_plus_1_pct": 80.0,
+      "multi_block_count": 134,
+      "multi_block_pct": 20.0,
+      "breakdown": {
+        "1": 536,
+        "2": 68,
+        "3": 23,
+        "4": 13,
+        "5": 7,
+        "6": 5,
+        "7": 3,
+        "8": 2,
+        "9": 3,
+        "11": 2,
+        "17": 1,
+        "20": 2,
+        "21": 1,
+        "22": 2,
+        "29": 1,
+        "34": 1
+      }
+    },
+    "transaction_index_3leg": {
+      "count": 4066,
+      "min": 1,
+      "p25": 2,
+      "median": 5,
+      "p75": 14,
+      "max": 570,
+      "buckets": {
+        "0-2": 1138,
+        "3-5": 962,
+        "6-10": 688,
+        "11-20": 552,
+        "21+": 726
+      }
+    },
+    "invoker_from_concentration": {
+      "top_1": {
+        "count": 27,
+        "count_pct": 0.66,
+        "usd": 143.5648,
+        "usd_pct": 16.21,
+        "addresses": [
+          "0x56cafaf48907fe77fb8cb40e4d84712f01e7a15c"
+        ]
+      },
+      "top_3": {
+        "count": 78,
+        "count_pct": 1.92,
+        "usd": 217.1264,
+        "usd_pct": 24.51,
+        "addresses": [
+          "0x56cafaf48907fe77fb8cb40e4d84712f01e7a15c",
+          "0x1a74547f120f33ce50bf7faca27729ac498218ca",
+          "0x5086bffc7a4845f4f58097b247b3d74cb522a1f4"
+        ]
+      },
+      "top_10": {
+        "count": 533,
+        "count_pct": 13.11,
+        "usd": 353.031,
+        "usd_pct": 39.86,
+        "addresses": [
+          "0x56cafaf48907fe77fb8cb40e4d84712f01e7a15c",
+          "0x1a74547f120f33ce50bf7faca27729ac498218ca",
+          "0x5086bffc7a4845f4f58097b247b3d74cb522a1f4",
+          "0x9b4013654f4c68f525dee1b076f5db64b2843d97",
+          "0x091fb4373482f304283dd1ec3409be3062beca02",
+          "0x11c89f17d7fc4109036ddf38fa0341d2d4ecf249",
+          "0xe25fc652dc8a510634241852a53a96ea1c694fde",
+          "0x7814bae641b9f74a04f3ab59f824cc66449e18c0",
+          "0xad88609d8bb153ee84acb8265a4445b4fb60f6a1",
+          "0xacaa09b158f11ed62a10c85d66a206000eb16d5a"
+        ]
+      }
+    },
+    "invoker_to_concentration": {
+      "top_1": {
+        "count": 27,
+        "count_pct": 0.66,
+        "usd": 143.5648,
+        "usd_pct": 16.21,
+        "addresses": [
+          "0x56cafaf48907fe77fb8cb40e4d84712f01e7a15c"
+        ]
+      },
+      "top_3": {
+        "count": 78,
+        "count_pct": 1.92,
+        "usd": 217.1264,
+        "usd_pct": 24.51,
+        "addresses": [
+          "0x56cafaf48907fe77fb8cb40e4d84712f01e7a15c",
+          "0x1a74547f120f33ce50bf7faca27729ac498218ca",
+          "0x5086bffc7a4845f4f58097b247b3d74cb522a1f4"
+        ]
+      },
+      "top_10": {
+        "count": 698,
+        "count_pct": 17.17,
+        "usd": 364.4817,
+        "usd_pct": 41.15,
+        "addresses": [
+          "0x56cafaf48907fe77fb8cb40e4d84712f01e7a15c",
+          "0x1a74547f120f33ce50bf7faca27729ac498218ca",
+          "0x5086bffc7a4845f4f58097b247b3d74cb522a1f4",
+          "0x9b4013654f4c68f525dee1b076f5db64b2843d97",
+          "0xa7dfebddcb3de3d74f729ac3e75e2592e77c4645",
+          "0x091fb4373482f304283dd1ec3409be3062beca02",
+          "0x11c89f17d7fc4109036ddf38fa0341d2d4ecf249",
+          "0xe25fc652dc8a510634241852a53a96ea1c694fde",
+          "0x7814bae641b9f74a04f3ab59f824cc66449e18c0",
+          "0xacaa09b158f11ed62a10c85d66a206000eb16d5a"
+        ]
+      }
+    },
+    "top_contract_profiles": [
+      {
+        "contract": "0x56cafaf48907fe77fb8cb40e4d84712f01e7a15c",
+        "tri3_usd": 143.5648,
+        "tri3_count": 27,
+        "all_legs_count": 40,
+        "leg_distribution": {
+          "2": 12,
+          "3": 27,
+          "4+": 1
+        },
+        "top_venues": [
+          {
+            "venue": "v3",
+            "count": 15
+          },
+          {
+            "venue": "v4",
+            "count": 13
+          },
+          {
+            "venue": "v4+v4-hooked",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "contract": "0x1a74547f120f33ce50bf7faca27729ac498218ca",
+        "tri3_usd": 40.4414,
+        "tri3_count": 23,
+        "all_legs_count": 33,
+        "leg_distribution": {
+          "2": 8,
+          "3": 23,
+          "4+": 2
+        },
+        "top_venues": [
+          {
+            "venue": "v3",
+            "count": 13
+          },
+          {
+            "venue": "v4",
+            "count": 10
+          },
+          {
+            "venue": "v4+v4-hooked",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "contract": "0x5086bffc7a4845f4f58097b247b3d74cb522a1f4",
+        "tri3_usd": 33.1203,
+        "tri3_count": 28,
+        "all_legs_count": 37,
+        "leg_distribution": {
+          "2": 8,
+          "3": 28,
+          "4+": 1
+        },
+        "top_venues": [
+          {
+            "venue": "v3",
+            "count": 16
+          },
+          {
+            "venue": "v4",
+            "count": 9
+          },
+          {
+            "venue": "v3+v4",
+            "count": 5
+          }
+        ]
+      },
+      {
+        "contract": "0x9b4013654f4c68f525dee1b076f5db64b2843d97",
+        "tri3_usd": 29.2968,
+        "tri3_count": 12,
+        "all_legs_count": 17,
+        "leg_distribution": {
+          "2": 3,
+          "3": 12,
+          "4+": 2
+        },
+        "top_venues": [
+          {
+            "venue": "v3",
+            "count": 7
+          },
+          {
+            "venue": "v4",
+            "count": 5
+          },
+          {
+            "venue": "v4+v4-hooked",
+            "count": 2
+          }
+        ]
+      },
+      {
+        "contract": "0xa7dfebddcb3de3d74f729ac3e75e2592e77c4645",
+        "tri3_usd": 26.183,
+        "tri3_count": 517,
+        "all_legs_count": 1332,
+        "leg_distribution": {
+          "2": 625,
+          "3": 517,
+          "4+": 190
+        },
+        "top_venues": [
+          {
+            "venue": "v3",
+            "count": 643
+          },
+          {
+            "venue": "v3+v4",
+            "count": 309
+          },
+          {
+            "venue": "v3+v4-hooked",
+            "count": 106
+          }
+        ]
+      }
+    ]
+  },
+  "module4_target_list": {
+    "summary": {
+      "top_100_count": 100,
+      "top_100_total_usd": 628.7246,
+      "top_100_usd_pct_of_all_3leg": 70.98,
+      "t4_plain_watchlist_target_count": 37,
+      "t4_plain_watchlist_target_usd": 149.9847,
+      "t4_target_share_of_top100_usd": 23.86,
+      "t4_target_share_of_all_3leg_usd": 16.93
+    },
+    "top_100_triplets": [
+      {
+        "rank": 1,
+        "pools": [
+          "0x8352f777f926bc7d51581a3a3233a34c0b5ae0ed7857e78c47eec68e8063efef",
+          "0x32e2be8f1294bf13005ed69250af13c55eea3a562a620f01390c49929cabe2dc",
+          "0x14f8cf472104b8823340025c004d022de12ab0e4d7e8112a6dc73c1979e044ad"
+        ],
+        "count": 1,
+        "total_usd": 131.7208,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81845653,
+        "block_max": 81845653,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x8352f777f926bc7d51581a3a3233a34c0b5ae0ed7857e78c47eec68e8063efef",
+            "venue": "v4-hooked",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "未知(未登记动态池)"
+          },
+          {
+            "pool": "0x32e2be8f1294bf13005ed69250af13c55eea3a562a620f01390c49929cabe2dc",
+            "venue": "v4-hooked",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "未知(未登记动态池)"
+          },
+          {
+            "pool": "0x14f8cf472104b8823340025c004d022de12ab0e4d7e8112a6dc73c1979e044ad",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x64e9ae1066c47ac4a3cc0a5bd7b135908590e088"
+          }
+        ],
+        "hook_addresses": [
+          "未知(未登记动态池)",
+          "0x64e9ae1066c47ac4a3cc0a5bd7b135908590e088"
+        ],
+        "venue_summary": "v4-hooked/v4-hooked/v4-hooked",
+        "watchlist_summary": "N/N/Y"
+      },
+      {
+        "rank": 2,
+        "pools": [
+          "0xad6958fdc24fc0d8dae007d33bb42d7cb2136203288f286f0c4551b3c4f05f7e",
+          "0x231764ab2a3150a9b9c21c294cfe3269d7ff6933d7bbe4fc56ede6d246cb2bda",
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e"
+        ],
+        "count": 1,
+        "total_usd": 34.49,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81807468,
+        "block_max": 81807468,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xad6958fdc24fc0d8dae007d33bb42d7cb2136203288f286f0c4551b3c4f05f7e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x231764ab2a3150a9b9c21c294cfe3269d7ff6933d7bbe4fc56ede6d246cb2bda",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          },
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 3,
+        "pools": [
+          "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551",
+          "0x84ee7bda8d15c2605eb78326862827f961d659cc2ba97d26845cd0156e6e5606",
+          "0x6331f5f1452a1da0055ebbd1a5d1bc0516517fcc140fa9bfe47877d02eff6955"
+        ],
+        "count": 1,
+        "total_usd": 28.8353,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81895801,
+        "block_max": 81895801,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x06a889870c8f83640d6816319f72e2aa579b6080"
+          },
+          {
+            "pool": "0x84ee7bda8d15c2605eb78326862827f961d659cc2ba97d26845cd0156e6e5606",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          },
+          {
+            "pool": "0x6331f5f1452a1da0055ebbd1a5d1bc0516517fcc140fa9bfe47877d02eff6955",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0x06a889870c8f83640d6816319f72e2aa579b6080",
+          "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        ],
+        "venue_summary": "v4-hooked/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 4,
+        "pools": [
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "0xd78480cafef722d75519e13b9f516e5704d0d659",
+          "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96"
+        ],
+        "count": 3,
+        "total_usd": 28.3578,
+        "segs_present": [
+          2,
+          3
+        ],
+        "segs_count": 2,
+        "block_min": 81852533,
+        "block_max": 82124232,
+        "block_span": 271699,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xd78480cafef722d75519e13b9f516e5704d0d659",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x08e52564bad99e05a694b4809f397edca417a080"
+          }
+        ],
+        "hook_addresses": [
+          "0x08e52564bad99e05a694b4809f397edca417a080"
+        ],
+        "venue_summary": "v3/v3/v4-hooked",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 5,
+        "pools": [
+          "0x98dbe86895a576f964c039c9e35c50a24f02de508e308207ec38efbe8b63f35e",
+          "0xcde4d35e341901bc0308c2ffc789448ccd0f238a59597fe702e6710484b9c370",
+          "0xa3318d6ff46aa685b3dcee29cb09211d19a53b142fe503f8ff572258fd4c5aad"
+        ],
+        "count": 1,
+        "total_usd": 23.383,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81838831,
+        "block_max": 81838831,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x98dbe86895a576f964c039c9e35c50a24f02de508e308207ec38efbe8b63f35e",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xa4e6f5500e88691fdcb289aa0e99067481434880"
+          },
+          {
+            "pool": "0xcde4d35e341901bc0308c2ffc789448ccd0f238a59597fe702e6710484b9c370",
+            "venue": "v4-hooked",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          },
+          {
+            "pool": "0xa3318d6ff46aa685b3dcee29cb09211d19a53b142fe503f8ff572258fd4c5aad",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+          "0xa4e6f5500e88691fdcb289aa0e99067481434880"
+        ],
+        "venue_summary": "v4-hooked/v4-hooked/v4",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 6,
+        "pools": [
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+          "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+          "0x0e44ed3a915856c833274e7b4915ab7a0e767347e68c12678db81880d7dc0d29"
+        ],
+        "count": 91,
+        "total_usd": 14.2835,
+        "segs_present": [
+          1,
+          2,
+          3
+        ],
+        "segs_count": 3,
+        "block_min": 81715605,
+        "block_max": 82132543,
+        "block_span": 416938,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x0e44ed3a915856c833274e7b4915ab7a0e767347e68c12678db81880d7dc0d29",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v4/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 7,
+        "pools": [
+          "0xe90375640d0998080e1b8f0dec0e29d12034287c336a528940dda28e49457379",
+          "0xc750066996221bab2021706bc2c44653f01a569c4dfbd7163eea62778d610e00",
+          "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6"
+        ],
+        "count": 2,
+        "total_usd": 13.7292,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81959308,
+        "block_max": 81960949,
+        "block_span": 1641,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xe90375640d0998080e1b8f0dec0e29d12034287c336a528940dda28e49457379",
+            "venue": "v4",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xc750066996221bab2021706bc2c44653f01a569c4dfbd7163eea62778d610e00",
+            "venue": "v4",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v4/v4",
+        "watchlist_summary": "N/N/Y"
+      },
+      {
+        "rank": 8,
+        "pools": [
+          "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96",
+          "0x230bc4a0fb5fb7ab27f6e72350dfa3f2489b0cdbaf34f0189d68672086ccb919",
+          "0x4be9657ec9002e528f4f17a5c43edc525a07f888f7b180c2afbf75e096c4f38a"
+        ],
+        "count": 1,
+        "total_usd": 12.7084,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82122067,
+        "block_max": 82122067,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x08e52564bad99e05a694b4809f397edca417a080"
+          },
+          {
+            "pool": "0x230bc4a0fb5fb7ab27f6e72350dfa3f2489b0cdbaf34f0189d68672086ccb919",
+            "venue": "v4",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x4be9657ec9002e528f4f17a5c43edc525a07f888f7b180c2afbf75e096c4f38a",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0x08e52564bad99e05a694b4809f397edca417a080"
+        ],
+        "venue_summary": "v4-hooked/v4/v4",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 9,
+        "pools": [
+          "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0",
+          "0x8fb9301586f27e2cff85312f7c1d0f16c6167cde",
+          "0x5c0eaa89799f7b76606f4ff66c92a2654d178927"
+        ],
+        "count": 1,
+        "total_usd": 12.3421,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81949539,
+        "block_max": 81949539,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x8fb9301586f27e2cff85312f7c1d0f16c6167cde",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x5c0eaa89799f7b76606f4ff66c92a2654d178927",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 10,
+        "pools": [
+          "0x7a35168956f129c032ec035cc47383a605a71df0",
+          "0x319d7f2008b77c097d324221404f060654547f6c",
+          "0xd44d41fff9964b78dda4e434b926e86e23c03018c20dee7bf5be833fae3bb704"
+        ],
+        "count": 1,
+        "total_usd": 12.1981,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81899052,
+        "block_max": 81899052,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x7a35168956f129c032ec035cc47383a605a71df0",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x319d7f2008b77c097d324221404f060654547f6c",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xd44d41fff9964b78dda4e434b926e86e23c03018c20dee7bf5be833fae3bb704",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          }
+        ],
+        "hook_addresses": [
+          "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        ],
+        "venue_summary": "v3/v3/v4-hooked",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 11,
+        "pools": [
+          "0xa7b68ce0cf9eb5a3d3880d3a4853aa4c77db2567",
+          "0x7ce69a29e50d26fa96f7331516789fb834cd542469c86bce303b4352c85b2327",
+          "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551"
+        ],
+        "count": 1,
+        "total_usd": 12.181,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81838672,
+        "block_max": 81838672,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xa7b68ce0cf9eb5a3d3880d3a4853aa4c77db2567",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x7ce69a29e50d26fa96f7331516789fb834cd542469c86bce303b4352c85b2327",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x06a889870c8f83640d6816319f72e2aa579b6080"
+          }
+        ],
+        "hook_addresses": [
+          "0x06a889870c8f83640d6816319f72e2aa579b6080"
+        ],
+        "venue_summary": "v3/v4/v4-hooked",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 12,
+        "pools": [
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+          "0xe85f633a1374ee279140fa997b547d6a2ccd94fc5eae0e98f7d15ce0e3ddfa93",
+          "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96"
+        ],
+        "count": 2,
+        "total_usd": 9.9749,
+        "segs_present": [
+          1,
+          2
+        ],
+        "segs_count": 2,
+        "block_min": 81811614,
+        "block_max": 81855697,
+        "block_span": 44083,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xe85f633a1374ee279140fa997b547d6a2ccd94fc5eae0e98f7d15ce0e3ddfa93",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x594e8e6281edf2d363a0293a50004cf868e7a080"
+          },
+          {
+            "pool": "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x08e52564bad99e05a694b4809f397edca417a080"
+          }
+        ],
+        "hook_addresses": [
+          "0x08e52564bad99e05a694b4809f397edca417a080",
+          "0x594e8e6281edf2d363a0293a50004cf868e7a080"
+        ],
+        "venue_summary": "v4/v4-hooked/v4-hooked",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 13,
+        "pools": [
+          "0x97f48c8d9639b7940874b6c6a43b3d606d070a694920b545acff9c35926593a6",
+          "0x75b4c094fc280fdf7f4b887d0f5cd888c06d140ec09f077ded8232ed5d764d48",
+          "0x387bf619da4d3fb62bb276482693dba1b9b3520f573cabdfe033384a24125982"
+        ],
+        "count": 1,
+        "total_usd": 9.9091,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81976133,
+        "block_max": 81976133,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x97f48c8d9639b7940874b6c6a43b3d606d070a694920b545acff9c35926593a6",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x75b4c094fc280fdf7f4b887d0f5cd888c06d140ec09f077ded8232ed5d764d48",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x387bf619da4d3fb62bb276482693dba1b9b3520f573cabdfe033384a24125982",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v4/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 14,
+        "pools": [
+          "0xc2327f726375923b0b85a3010bfea1e534614948940e3405571f8a3db1201cdf",
+          "0xe85a8f60ad2b0b7e97b745bac661671223100ea6089fe8ff0e93ba7d6894bdea",
+          "0xcad2c1fbcd29985d991eedd54a32622ad42b306dbcbae257e5d86b2d16dd96bb"
+        ],
+        "count": 2,
+        "total_usd": 9.6787,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82081247,
+        "block_max": 82081247,
+        "block_span": 0,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xc2327f726375923b0b85a3010bfea1e534614948940e3405571f8a3db1201cdf",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xe85a8f60ad2b0b7e97b745bac661671223100ea6089fe8ff0e93ba7d6894bdea",
+            "venue": "v4-hooked",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x4e3468951d49f2eea976ed0d6e75ffcb44a9a544"
+          },
+          {
+            "pool": "0xcad2c1fbcd29985d991eedd54a32622ad42b306dbcbae257e5d86b2d16dd96bb",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0x4e3468951d49f2eea976ed0d6e75ffcb44a9a544"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 15,
+        "pools": [
+          "0x0e44ed3a915856c833274e7b4915ab7a0e767347e68c12678db81880d7dc0d29",
+          "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e"
+        ],
+        "count": 99,
+        "total_usd": 9.3159,
+        "segs_present": [
+          1,
+          2,
+          3
+        ],
+        "segs_count": 3,
+        "block_min": 81723761,
+        "block_max": 82129901,
+        "block_span": 406140,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x0e44ed3a915856c833274e7b4915ab7a0e767347e68c12678db81880d7dc0d29",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v4/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 16,
+        "pools": [
+          "0x3b0cbf0603ecc67b5fc9bb4fbb6ac9e08d3b2f406b63d1662a36063a7fe5e866",
+          "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+          "0x0e44ed3a915856c833274e7b4915ab7a0e767347e68c12678db81880d7dc0d29"
+        ],
+        "count": 88,
+        "total_usd": 8.8934,
+        "segs_present": [
+          1,
+          2,
+          3
+        ],
+        "segs_count": 3,
+        "block_min": 81788103,
+        "block_max": 82127692,
+        "block_span": 339589,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x3b0cbf0603ecc67b5fc9bb4fbb6ac9e08d3b2f406b63d1662a36063a7fe5e866",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x0e44ed3a915856c833274e7b4915ab7a0e767347e68c12678db81880d7dc0d29",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v4/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 17,
+        "pools": [
+          "0x090f2f033c16fe92e28f0204435590548aedc3f0",
+          "0xa5d2fa75a050327b6a0e3a6020994fea5a9df413e0e031045399411e1616b2e3",
+          "0x4f76e65b162606f0c846a979f198ec21b0350bfe17ac6ae3858df9aeebe7fbd3"
+        ],
+        "count": 1,
+        "total_usd": 8.7251,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81820905,
+        "block_max": 81820905,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x090f2f033c16fe92e28f0204435590548aedc3f0",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xa5d2fa75a050327b6a0e3a6020994fea5a9df413e0e031045399411e1616b2e3",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x4f76e65b162606f0c846a979f198ec21b0350bfe17ac6ae3858df9aeebe7fbd3",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v4/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 18,
+        "pools": [
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "0xd42a491087a15e5afd51feb3606066cc152d2b09",
+          "0x31608601d541e868706aa557558a4d4f99c57e6dd13bd3362edcf05d00a16212"
+        ],
+        "count": 1,
+        "total_usd": 8.2536,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81775290,
+        "block_max": 81775290,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xd42a491087a15e5afd51feb3606066cc152d2b09",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x31608601d541e868706aa557558a4d4f99c57e6dd13bd3362edcf05d00a16212",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x08e52564bad99e05a694b4809f397edca417a080"
+          }
+        ],
+        "hook_addresses": [
+          "0x08e52564bad99e05a694b4809f397edca417a080"
+        ],
+        "venue_summary": "v3/v3/v4-hooked",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 19,
+        "pools": [
+          "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+          "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+          "0x16679e2ac1a798865ecf1c1639e67693ddb1c220"
+        ],
+        "count": 7,
+        "total_usd": 8.1773,
+        "segs_present": [
+          2,
+          3
+        ],
+        "segs_count": 2,
+        "block_min": 81861033,
+        "block_max": 82094826,
+        "block_span": 233793,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 20,
+        "pools": [
+          "0xf2a0be59ab76b96f957bd5e5b967f2b75e8db269",
+          "0x230bc4a0fb5fb7ab27f6e72350dfa3f2489b0cdbaf34f0189d68672086ccb919",
+          "0x7aebd80541bfaaf23dbb6e99ce13d4d31c1a84c91414f971eadbff7db5f85995"
+        ],
+        "count": 1,
+        "total_usd": 7.5196,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82133470,
+        "block_max": 82133470,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xf2a0be59ab76b96f957bd5e5b967f2b75e8db269",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x230bc4a0fb5fb7ab27f6e72350dfa3f2489b0cdbaf34f0189d68672086ccb919",
+            "venue": "v4",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x7aebd80541bfaaf23dbb6e99ce13d4d31c1a84c91414f971eadbff7db5f85995",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v4/v4",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 21,
+        "pools": [
+          "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+          "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+          "0x7a35168956f129c032ec035cc47383a605a71df0"
+        ],
+        "count": 12,
+        "total_usd": 7.4602,
+        "segs_present": [
+          2,
+          3
+        ],
+        "segs_count": 2,
+        "block_min": 81859379,
+        "block_max": 82012317,
+        "block_span": 152938,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x7a35168956f129c032ec035cc47383a605a71df0",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 22,
+        "pools": [
+          "0xf3247d91a19ef90a2f487d2849812ec587bf3cbc7ce78d9c944f7cc854724d53",
+          "0xa8be680ba766b363d09846117f744cbc115244f0abf723b8d80243dd728a2d11",
+          "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96"
+        ],
+        "count": 3,
+        "total_usd": 7.4386,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82052365,
+        "block_max": 82065732,
+        "block_span": 13367,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xf3247d91a19ef90a2f487d2849812ec587bf3cbc7ce78d9c944f7cc854724d53",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "未知(未登记动态池)"
+          },
+          {
+            "pool": "0xa8be680ba766b363d09846117f744cbc115244f0abf723b8d80243dd728a2d11",
+            "venue": "v4-hooked",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x4e3468951d49f2eea976ed0d6e75ffcb44a9a544"
+          },
+          {
+            "pool": "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x08e52564bad99e05a694b4809f397edca417a080"
+          }
+        ],
+        "hook_addresses": [
+          "0x4e3468951d49f2eea976ed0d6e75ffcb44a9a544",
+          "0x08e52564bad99e05a694b4809f397edca417a080",
+          "未知(未登记动态池)"
+        ],
+        "venue_summary": "v4-hooked/v4-hooked/v4-hooked",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 23,
+        "pools": [
+          "0x0e44ed3a915856c833274e7b4915ab7a0e767347e68c12678db81880d7dc0d29",
+          "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+          "0x3b0cbf0603ecc67b5fc9bb4fbb6ac9e08d3b2f406b63d1662a36063a7fe5e866"
+        ],
+        "count": 82,
+        "total_usd": 7.4162,
+        "segs_present": [
+          1,
+          2,
+          3
+        ],
+        "segs_count": 3,
+        "block_min": 81718256,
+        "block_max": 82133074,
+        "block_span": 414818,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x0e44ed3a915856c833274e7b4915ab7a0e767347e68c12678db81880d7dc0d29",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x3b0cbf0603ecc67b5fc9bb4fbb6ac9e08d3b2f406b63d1662a36063a7fe5e866",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v4/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 24,
+        "pools": [
+          "0xc099f92decbf61797d8ddc79562975409513e0bfb5fbdbe3dfd3061370bbc56c",
+          "0xe6ef6c42bb00854ededfa6de43e007284af96dbfc0c17a5db41d26966bbd602d",
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e"
+        ],
+        "count": 1,
+        "total_usd": 7.2187,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81819320,
+        "block_max": 81819320,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xc099f92decbf61797d8ddc79562975409513e0bfb5fbdbe3dfd3061370bbc56c",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xe6ef6c42bb00854ededfa6de43e007284af96dbfc0c17a5db41d26966bbd602d",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          },
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 25,
+        "pools": [
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+          "0x30259b5d141ac9639ba3b1188bb3df3bb8c3b305424787831e9152e9ee6baee0",
+          "0x565b8fc779e5e7a2984c4ff730fd509f9290ecdcfddf79f1a4cdc62a5c4c95dd"
+        ],
+        "count": 1,
+        "total_usd": 7.0398,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81814327,
+        "block_max": 81814327,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x30259b5d141ac9639ba3b1188bb3df3bb8c3b305424787831e9152e9ee6baee0",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          },
+          {
+            "pool": "0x565b8fc779e5e7a2984c4ff730fd509f9290ecdcfddf79f1a4cdc62a5c4c95dd",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 26,
+        "pools": [
+          "0x92aaaf4a05ba9db4de829e4c273c0dba2e1d3d49",
+          "0x2de8077b1ca0dd7b9dbf0dc5f70a8a1215306b4c",
+          "0xcb69f1b3d627d84795f6ba157faa1051f6160919d7f3cd0e510ff6afcbe03961"
+        ],
+        "count": 3,
+        "total_usd": 6.0104,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81867747,
+        "block_max": 81918120,
+        "block_span": 50373,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x92aaaf4a05ba9db4de829e4c273c0dba2e1d3d49",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x2de8077b1ca0dd7b9dbf0dc5f70a8a1215306b4c",
+            "venue": "v3",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xcb69f1b3d627d84795f6ba157faa1051f6160919d7f3cd0e510ff6afcbe03961",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x08e52564bad99e05a694b4809f397edca417a080"
+          }
+        ],
+        "hook_addresses": [
+          "0x08e52564bad99e05a694b4809f397edca417a080"
+        ],
+        "venue_summary": "v3/v3/v4-hooked",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 27,
+        "pools": [
+          "0xc3fc1d3d70d94772c6f6b3491af14bbc11b5f75ae2bd66b63890bd89ee830b19",
+          "0x00d2c56a451d9b7ffacd3046d6adbcb9376b3119a4faa786e868686fa7257e43",
+          "0xaae0d815ee56e4092a5e5c2911e676fea50b2d6d"
+        ],
+        "count": 5,
+        "total_usd": 5.7033,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81730523,
+        "block_max": 81730720,
+        "block_span": 197,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xc3fc1d3d70d94772c6f6b3491af14bbc11b5f75ae2bd66b63890bd89ee830b19",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+          },
+          {
+            "pool": "0x00d2c56a451d9b7ffacd3046d6adbcb9376b3119a4faa786e868686fa7257e43",
+            "venue": "v4-hooked",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+          },
+          {
+            "pool": "0xaae0d815ee56e4092a5e5c2911e676fea50b2d6d",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+        ],
+        "venue_summary": "v4-hooked/v4-hooked/v3",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 28,
+        "pools": [
+          "0x367f70f096068468a0fbceaefa6e892adc5b55cceee9cf4117f938a8d1198b99",
+          "0x432733840e61898919abd6850d94e2a708621d82fa84656cea0db33142f610a3",
+          "0x3b0cbf0603ecc67b5fc9bb4fbb6ac9e08d3b2f406b63d1662a36063a7fe5e866"
+        ],
+        "count": 4,
+        "total_usd": 5.4928,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82083643,
+        "block_max": 82091844,
+        "block_span": 8201,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x367f70f096068468a0fbceaefa6e892adc5b55cceee9cf4117f938a8d1198b99",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x432733840e61898919abd6850d94e2a708621d82fa84656cea0db33142f610a3",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xd405e0dff2d0cc7eaa48b3aec2e3f2456c072000"
+          },
+          {
+            "pool": "0x3b0cbf0603ecc67b5fc9bb4fbb6ac9e08d3b2f406b63d1662a36063a7fe5e866",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xd405e0dff2d0cc7eaa48b3aec2e3f2456c072000"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 29,
+        "pools": [
+          "0xd60f7a1c654b0596e6c8e5b7984568bf3b8126135716ee037adb3afab9249dc7",
+          "0xfae05f0de699abfb7541108b42be62bf10587d0732f7be1be260c28a9f235ce0",
+          "0xea9f200e13055b82f175f44f592c4c13dd8c9d9320a66487d3c5cd90d68550ef"
+        ],
+        "count": 1,
+        "total_usd": 5.4739,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81968573,
+        "block_max": 81968573,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xd60f7a1c654b0596e6c8e5b7984568bf3b8126135716ee037adb3afab9249dc7",
+            "venue": "v4-hooked",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "未知(未登记动态池)"
+          },
+          {
+            "pool": "0xfae05f0de699abfb7541108b42be62bf10587d0732f7be1be260c28a9f235ce0",
+            "venue": "v4-hooked",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "未知(未登记动态池)"
+          },
+          {
+            "pool": "0xea9f200e13055b82f175f44f592c4c13dd8c9d9320a66487d3c5cd90d68550ef",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "未知(未登记动态池)"
+        ],
+        "venue_summary": "v4-hooked/v4-hooked/v4",
+        "watchlist_summary": "N/N/Y"
+      },
+      {
+        "rank": 30,
+        "pools": [
+          "0x5480d9f41570017257dfe216ab35b46acdb802a3",
+          "0x6f2469103a6047f9022229bca0cd71d48facfb44",
+          "0x7a35168956f129c032ec035cc47383a605a71df0"
+        ],
+        "count": 3,
+        "total_usd": 5.3218,
+        "segs_present": [
+          2,
+          3
+        ],
+        "segs_count": 2,
+        "block_min": 81897609,
+        "block_max": 82020582,
+        "block_span": 122973,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x5480d9f41570017257dfe216ab35b46acdb802a3",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x6f2469103a6047f9022229bca0cd71d48facfb44",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x7a35168956f129c032ec035cc47383a605a71df0",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 31,
+        "pools": [
+          "0x3b0cbf0603ecc67b5fc9bb4fbb6ac9e08d3b2f406b63d1662a36063a7fe5e866",
+          "0xd2e55bf2b9389719cd157105f30ad329ef17820a2cccc3809b8afbaa17245d85",
+          "0xd9793c5c87b5d8bbadd145000000b330cf6e679309990bbf444bd6bcb15b3ab2"
+        ],
+        "count": 1,
+        "total_usd": 4.7192,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81744637,
+        "block_max": 81744637,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x3b0cbf0603ecc67b5fc9bb4fbb6ac9e08d3b2f406b63d1662a36063a7fe5e866",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xd2e55bf2b9389719cd157105f30ad329ef17820a2cccc3809b8afbaa17245d85",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          },
+          {
+            "pool": "0xd9793c5c87b5d8bbadd145000000b330cf6e679309990bbf444bd6bcb15b3ab2",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 32,
+        "pools": [
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+          "0x43fea2e267164122909aa6336cd89142df28027aba8ed0c81d414a4e953e86e8",
+          "0x7baedde6eb2537c5aa36427edc4003f861ae3d6527f48476ab3b5d495230b787"
+        ],
+        "count": 3,
+        "total_usd": 4.6732,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81910152,
+        "block_max": 81913063,
+        "block_span": 2911,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x43fea2e267164122909aa6336cd89142df28027aba8ed0c81d414a4e953e86e8",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          },
+          {
+            "pool": "0x7baedde6eb2537c5aa36427edc4003f861ae3d6527f48476ab3b5d495230b787",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 33,
+        "pools": [
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+          "0x6538e2c223ed70228114983afecbe5e69fe627e2fafdf367bdd6bdeff2ad391f",
+          "0x1097a1ec4902ed6b60d5f2d00c335c0907945b636a8f4fb7876534656551f8f3"
+        ],
+        "count": 2,
+        "total_usd": 4.5449,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81721164,
+        "block_max": 81743413,
+        "block_span": 22249,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x6538e2c223ed70228114983afecbe5e69fe627e2fafdf367bdd6bdeff2ad391f",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          },
+          {
+            "pool": "0x1097a1ec4902ed6b60d5f2d00c335c0907945b636a8f4fb7876534656551f8f3",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 34,
+        "pools": [
+          "0x7a35168956f129c032ec035cc47383a605a71df0",
+          "0x417e0a3a9d03ddee6749f21aa02498338a652786",
+          "0x573c2e3e35fd7ef9ba1eacb7374ec8ab1f298dd6"
+        ],
+        "count": 1,
+        "total_usd": 4.4867,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81947041,
+        "block_max": 81947041,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x7a35168956f129c032ec035cc47383a605a71df0",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x417e0a3a9d03ddee6749f21aa02498338a652786",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x573c2e3e35fd7ef9ba1eacb7374ec8ab1f298dd6",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 35,
+        "pools": [
+          "0x7a35168956f129c032ec035cc47383a605a71df0",
+          "0xd42a491087a15e5afd51feb3606066cc152d2b09",
+          "0xa92a3df27a00a276183ff7265fd8affa11df1fe8bb23ddfaf13f6c879a3f818b"
+        ],
+        "count": 1,
+        "total_usd": 4.3451,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81775369,
+        "block_max": 81775369,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x7a35168956f129c032ec035cc47383a605a71df0",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xd42a491087a15e5afd51feb3606066cc152d2b09",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xa92a3df27a00a276183ff7265fd8affa11df1fe8bb23ddfaf13f6c879a3f818b",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 36,
+        "pools": [
+          "0x18a5af4e442f8be68968cc1f00d537f8af2d12cd",
+          "0xcde4d35e341901bc0308c2ffc789448ccd0f238a59597fe702e6710484b9c370",
+          "0x96a075e458ec5d18d120f2ea933d269c69272a8d"
+        ],
+        "count": 1,
+        "total_usd": 4.2363,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81838831,
+        "block_max": 81838831,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x18a5af4e442f8be68968cc1f00d537f8af2d12cd",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xcde4d35e341901bc0308c2ffc789448ccd0f238a59597fe702e6710484b9c370",
+            "venue": "v4-hooked",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          },
+          {
+            "pool": "0x96a075e458ec5d18d120f2ea933d269c69272a8d",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        ],
+        "venue_summary": "v3/v4-hooked/v3",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 37,
+        "pools": [
+          "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a",
+          "0x7eee2452354eb8cfc233f380e0f5da8e385f743c",
+          "0x59f95461e68e0c77605299791e1449f175165b54"
+        ],
+        "count": 9,
+        "total_usd": 4.2173,
+        "segs_present": [
+          1,
+          3
+        ],
+        "segs_count": 2,
+        "block_min": 81757602,
+        "block_max": 82106950,
+        "block_span": 349348,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x7eee2452354eb8cfc233f380e0f5da8e385f743c",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x59f95461e68e0c77605299791e1449f175165b54",
+            "venue": "v2",
+            "in_watchlist": true,
+            "v2_fee_known": "需 registry 核对",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v2",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 38,
+        "pools": [
+          "0x87e804201f9a668235226cd3265e2273c35d95a98fb0eb59caf4c034212ad5d7",
+          "0x432733840e61898919abd6850d94e2a708621d82fa84656cea0db33142f610a3",
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e"
+        ],
+        "count": 4,
+        "total_usd": 4.1307,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82083627,
+        "block_max": 82083865,
+        "block_span": 238,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x87e804201f9a668235226cd3265e2273c35d95a98fb0eb59caf4c034212ad5d7",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x432733840e61898919abd6850d94e2a708621d82fa84656cea0db33142f610a3",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xd405e0dff2d0cc7eaa48b3aec2e3f2456c072000"
+          },
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xd405e0dff2d0cc7eaa48b3aec2e3f2456c072000"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 39,
+        "pools": [
+          "0xc61284332117c3fb23a2a56cceffd07f7af60029",
+          "0x78c1d75b5af054c894070d9c69009b61da4a4cfb",
+          "0x92aaaf4a05ba9db4de829e4c273c0dba2e1d3d49"
+        ],
+        "count": 2,
+        "total_usd": 3.5544,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81785716,
+        "block_max": 81797118,
+        "block_span": 11402,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xc61284332117c3fb23a2a56cceffd07f7af60029",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x78c1d75b5af054c894070d9c69009b61da4a4cfb",
+            "venue": "v3",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x92aaaf4a05ba9db4de829e4c273c0dba2e1d3d49",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 40,
+        "pools": [
+          "0xaae0d815ee56e4092a5e5c2911e676fea50b2d6d",
+          "0x00d2c56a451d9b7ffacd3046d6adbcb9376b3119a4faa786e868686fa7257e43",
+          "0xc3fc1d3d70d94772c6f6b3491af14bbc11b5f75ae2bd66b63890bd89ee830b19"
+        ],
+        "count": 2,
+        "total_usd": 3.1366,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81728148,
+        "block_max": 81728212,
+        "block_span": 64,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xaae0d815ee56e4092a5e5c2911e676fea50b2d6d",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x00d2c56a451d9b7ffacd3046d6adbcb9376b3119a4faa786e868686fa7257e43",
+            "venue": "v4-hooked",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+          },
+          {
+            "pool": "0xc3fc1d3d70d94772c6f6b3491af14bbc11b5f75ae2bd66b63890bd89ee830b19",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+          }
+        ],
+        "hook_addresses": [
+          "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+        ],
+        "venue_summary": "v3/v4-hooked/v4-hooked",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 41,
+        "pools": [
+          "0x7baedde6eb2537c5aa36427edc4003f861ae3d6527f48476ab3b5d495230b787",
+          "0x43fea2e267164122909aa6336cd89142df28027aba8ed0c81d414a4e953e86e8",
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e"
+        ],
+        "count": 3,
+        "total_usd": 3.0098,
+        "segs_present": [
+          1,
+          2
+        ],
+        "segs_count": 2,
+        "block_min": 81816801,
+        "block_max": 81933148,
+        "block_span": 116347,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x7baedde6eb2537c5aa36427edc4003f861ae3d6527f48476ab3b5d495230b787",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x43fea2e267164122909aa6336cd89142df28027aba8ed0c81d414a4e953e86e8",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          },
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 42,
+        "pools": [
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "0xddcbba3666f578e3f09516f21ff85bfee859ab5e",
+          "0x05e146f995aa70d0bf8481ee3d27368a537a8e0d"
+        ],
+        "count": 26,
+        "total_usd": 2.9388,
+        "segs_present": [
+          2,
+          3
+        ],
+        "segs_count": 2,
+        "block_min": 81871339,
+        "block_max": 82128402,
+        "block_span": 257063,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xddcbba3666f578e3f09516f21ff85bfee859ab5e",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x05e146f995aa70d0bf8481ee3d27368a537a8e0d",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 43,
+        "pools": [
+          "0xa95732060867f07aa9b8ae9a4b7b8d737bc3374f1dfbb952759c5ed676e8737c",
+          "0xa20b68e2e1de71f1426b546ed5514bf253215a48",
+          "0x0fbd1aab9d8af6c6bbffbbc72be2c02e9d45e0833211482ddcdf96f3bb3acb6a"
+        ],
+        "count": 3,
+        "total_usd": 2.8263,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81722529,
+        "block_max": 81725767,
+        "block_span": 3238,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xa95732060867f07aa9b8ae9a4b7b8d737bc3374f1dfbb952759c5ed676e8737c",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xa20b68e2e1de71f1426b546ed5514bf253215a48",
+            "venue": "v2",
+            "in_watchlist": false,
+            "v2_fee_known": "需 registry 核对",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x0fbd1aab9d8af6c6bbffbbc72be2c02e9d45e0833211482ddcdf96f3bb3acb6a",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v2/v4",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 44,
+        "pools": [
+          "0x92aaaf4a05ba9db4de829e4c273c0dba2e1d3d49",
+          "0x2313416bef5d09dd71540b55ccafe99c8ce07d7a",
+          "0xf2a0be59ab76b96f957bd5e5b967f2b75e8db269"
+        ],
+        "count": 3,
+        "total_usd": 2.7888,
+        "segs_present": [
+          1,
+          2
+        ],
+        "segs_count": 2,
+        "block_min": 81717429,
+        "block_max": 81918120,
+        "block_span": 200691,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x92aaaf4a05ba9db4de829e4c273c0dba2e1d3d49",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x2313416bef5d09dd71540b55ccafe99c8ce07d7a",
+            "venue": "v3",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xf2a0be59ab76b96f957bd5e5b967f2b75e8db269",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 45,
+        "pools": [
+          "0x367f70f096068468a0fbceaefa6e892adc5b55cceee9cf4117f938a8d1198b99",
+          "0x432733840e61898919abd6850d94e2a708621d82fa84656cea0db33142f610a3",
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e"
+        ],
+        "count": 5,
+        "total_usd": 2.7809,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82083629,
+        "block_max": 82091316,
+        "block_span": 7687,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x367f70f096068468a0fbceaefa6e892adc5b55cceee9cf4117f938a8d1198b99",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x432733840e61898919abd6850d94e2a708621d82fa84656cea0db33142f610a3",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xd405e0dff2d0cc7eaa48b3aec2e3f2456c072000"
+          },
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xd405e0dff2d0cc7eaa48b3aec2e3f2456c072000"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 46,
+        "pools": [
+          "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+          "0x647d6b700c120398dbbff556abce98c35c192e77",
+          "0x4543861ba87b3dc1f47a01def943ff5d46b06667b7dbe54f227d8f371ad887ff"
+        ],
+        "count": 1,
+        "total_usd": 2.6629,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81884153,
+        "block_max": 81884153,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x647d6b700c120398dbbff556abce98c35c192e77",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x4543861ba87b3dc1f47a01def943ff5d46b06667b7dbe54f227d8f371ad887ff",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 47,
+        "pools": [
+          "0x3986840e83e64c113b4ebeeed6b3223528e06ed9",
+          "0xad75bcd63abf014e45cb4ce437c95746760925b2",
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+        ],
+        "count": 1,
+        "total_usd": 2.6102,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81914379,
+        "block_max": 81914379,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x3986840e83e64c113b4ebeeed6b3223528e06ed9",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xad75bcd63abf014e45cb4ce437c95746760925b2",
+            "venue": "v3",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 48,
+        "pools": [
+          "0x0e44ed3a915856c833274e7b4915ab7a0e767347e68c12678db81880d7dc0d29",
+          "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+          "0x54f7883914619af9105355bf83ed678bcf9f63560218ac61c9963b9503d0ba32"
+        ],
+        "count": 15,
+        "total_usd": 2.6084,
+        "segs_present": [
+          1,
+          2,
+          3
+        ],
+        "segs_count": 3,
+        "block_min": 81785507,
+        "block_max": 82107434,
+        "block_span": 321927,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x0e44ed3a915856c833274e7b4915ab7a0e767347e68c12678db81880d7dc0d29",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x54f7883914619af9105355bf83ed678bcf9f63560218ac61c9963b9503d0ba32",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v4/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 49,
+        "pools": [
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+          "0x25c0dad350613a02f2c0843f02dd15c30c45e20417909bef8a6311d54dc4d43a",
+          "0x7e5aafb3de29074b3d62a6a39c18fb73ad11b9e77a9991a682465ef498d3683c"
+        ],
+        "count": 2,
+        "total_usd": 2.5719,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82074142,
+        "block_max": 82074176,
+        "block_span": 34,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x25c0dad350613a02f2c0843f02dd15c30c45e20417909bef8a6311d54dc4d43a",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          },
+          {
+            "pool": "0x7e5aafb3de29074b3d62a6a39c18fb73ad11b9e77a9991a682465ef498d3683c",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 50,
+        "pools": [
+          "0x7a35168956f129c032ec035cc47383a605a71df0",
+          "0xd42a491087a15e5afd51feb3606066cc152d2b09",
+          "0x4b0c312ffbb068f6a0bea128759e35d94b94d0e1"
+        ],
+        "count": 1,
+        "total_usd": 2.5534,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81774260,
+        "block_max": 81774260,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x7a35168956f129c032ec035cc47383a605a71df0",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xd42a491087a15e5afd51feb3606066cc152d2b09",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x4b0c312ffbb068f6a0bea128759e35d94b94d0e1",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 51,
+        "pools": [
+          "0x92aaaf4a05ba9db4de829e4c273c0dba2e1d3d49",
+          "0x1926ebbcc08f531f81f32bd372c3a2b33fe64218",
+          "0x58b68552d45529cc6c3b35faeaa75e47f4e2bcf2afb2399597acbc39e34a9a8a"
+        ],
+        "count": 5,
+        "total_usd": 2.4993,
+        "segs_present": [
+          1,
+          2,
+          3
+        ],
+        "segs_count": 3,
+        "block_min": 81752951,
+        "block_max": 82058068,
+        "block_span": 305117,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x92aaaf4a05ba9db4de829e4c273c0dba2e1d3d49",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x1926ebbcc08f531f81f32bd372c3a2b33fe64218",
+            "venue": "v3",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x58b68552d45529cc6c3b35faeaa75e47f4e2bcf2afb2399597acbc39e34a9a8a",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v4",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 52,
+        "pools": [
+          "0x3b0cbf0603ecc67b5fc9bb4fbb6ac9e08d3b2f406b63d1662a36063a7fe5e866",
+          "0x432733840e61898919abd6850d94e2a708621d82fa84656cea0db33142f610a3",
+          "0x367f70f096068468a0fbceaefa6e892adc5b55cceee9cf4117f938a8d1198b99"
+        ],
+        "count": 2,
+        "total_usd": 2.4666,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82083653,
+        "block_max": 82083711,
+        "block_span": 58,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x3b0cbf0603ecc67b5fc9bb4fbb6ac9e08d3b2f406b63d1662a36063a7fe5e866",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x432733840e61898919abd6850d94e2a708621d82fa84656cea0db33142f610a3",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xd405e0dff2d0cc7eaa48b3aec2e3f2456c072000"
+          },
+          {
+            "pool": "0x367f70f096068468a0fbceaefa6e892adc5b55cceee9cf4117f938a8d1198b99",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xd405e0dff2d0cc7eaa48b3aec2e3f2456c072000"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 53,
+        "pools": [
+          "0xdab5deed00cd98f597f16215932224a83e7d62f3",
+          "0x6ca02248dbaca0649f2279947639043f7eee10c5",
+          "0xdec74a2afabd34aa6f268c5161d2e9e210ca7185"
+        ],
+        "count": 1,
+        "total_usd": 2.4635,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81991980,
+        "block_max": 81991980,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xdab5deed00cd98f597f16215932224a83e7d62f3",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x6ca02248dbaca0649f2279947639043f7eee10c5",
+            "venue": "v3",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xdec74a2afabd34aa6f268c5161d2e9e210ca7185",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 54,
+        "pools": [
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "0x74d6e6a1221b2ae5bb4edefd230b621bbb7b235a",
+          "0x18a1afa849a6940870c2163b7ecbcc85d455ad99"
+        ],
+        "count": 1,
+        "total_usd": 2.4631,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81758550,
+        "block_max": 81758550,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x74d6e6a1221b2ae5bb4edefd230b621bbb7b235a",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x18a1afa849a6940870c2163b7ecbcc85d455ad99",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 55,
+        "pools": [
+          "0x869f9515aab75505a9ab29bbc33002c4e958ea76bc596ea2f8af006814323aeb",
+          "0x5860dd468b4fc1740eaf80a3b7f22e78d70a076a",
+          "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6"
+        ],
+        "count": 1,
+        "total_usd": 2.4583,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82115858,
+        "block_max": 82115858,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x869f9515aab75505a9ab29bbc33002c4e958ea76bc596ea2f8af006814323aeb",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x5860dd468b4fc1740eaf80a3b7f22e78d70a076a",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v3/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 56,
+        "pools": [
+          "0x54f7883914619af9105355bf83ed678bcf9f63560218ac61c9963b9503d0ba32",
+          "0x25c0dad350613a02f2c0843f02dd15c30c45e20417909bef8a6311d54dc4d43a",
+          "0x7e5aafb3de29074b3d62a6a39c18fb73ad11b9e77a9991a682465ef498d3683c"
+        ],
+        "count": 1,
+        "total_usd": 2.4037,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82073736,
+        "block_max": 82073736,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x54f7883914619af9105355bf83ed678bcf9f63560218ac61c9963b9503d0ba32",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x25c0dad350613a02f2c0843f02dd15c30c45e20417909bef8a6311d54dc4d43a",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          },
+          {
+            "pool": "0x7e5aafb3de29074b3d62a6a39c18fb73ad11b9e77a9991a682465ef498d3683c",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 57,
+        "pools": [
+          "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96",
+          "0xe85f633a1374ee279140fa997b547d6a2ccd94fc5eae0e98f7d15ce0e3ddfa93",
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e"
+        ],
+        "count": 3,
+        "total_usd": 2.3601,
+        "segs_present": [
+          1,
+          3
+        ],
+        "segs_count": 2,
+        "block_min": 81811031,
+        "block_max": 82123760,
+        "block_span": 312729,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x08e52564bad99e05a694b4809f397edca417a080"
+          },
+          {
+            "pool": "0xe85f633a1374ee279140fa997b547d6a2ccd94fc5eae0e98f7d15ce0e3ddfa93",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x594e8e6281edf2d363a0293a50004cf868e7a080"
+          },
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0x08e52564bad99e05a694b4809f397edca417a080",
+          "0x594e8e6281edf2d363a0293a50004cf868e7a080"
+        ],
+        "venue_summary": "v4-hooked/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 58,
+        "pools": [
+          "0xf2a0be59ab76b96f957bd5e5b967f2b75e8db269",
+          "0x230bc4a0fb5fb7ab27f6e72350dfa3f2489b0cdbaf34f0189d68672086ccb919",
+          "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96"
+        ],
+        "count": 4,
+        "total_usd": 2.3374,
+        "segs_present": [
+          1,
+          2,
+          3
+        ],
+        "segs_count": 3,
+        "block_min": 81811614,
+        "block_max": 82098559,
+        "block_span": 286945,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xf2a0be59ab76b96f957bd5e5b967f2b75e8db269",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x230bc4a0fb5fb7ab27f6e72350dfa3f2489b0cdbaf34f0189d68672086ccb919",
+            "venue": "v4",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x08e52564bad99e05a694b4809f397edca417a080"
+          }
+        ],
+        "hook_addresses": [
+          "0x08e52564bad99e05a694b4809f397edca417a080"
+        ],
+        "venue_summary": "v3/v4/v4-hooked",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 59,
+        "pools": [
+          "0x647bfd55cc873f3a4165064cf423d505d95289cd",
+          "0xd78480cafef722d75519e13b9f516e5704d0d659",
+          "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6"
+        ],
+        "count": 1,
+        "total_usd": 2.3313,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82133470,
+        "block_max": 82133470,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x647bfd55cc873f3a4165064cf423d505d95289cd",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xd78480cafef722d75519e13b9f516e5704d0d659",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 60,
+        "pools": [
+          "0x293d3859c7fea76391b6e68627f12509b85f8f5aa61522e26c0dfcb63d57e2fb",
+          "0x43fea2e267164122909aa6336cd89142df28027aba8ed0c81d414a4e953e86e8",
+          "0x3b0cbf0603ecc67b5fc9bb4fbb6ac9e08d3b2f406b63d1662a36063a7fe5e866"
+        ],
+        "count": 5,
+        "total_usd": 2.3068,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81903890,
+        "block_max": 81910248,
+        "block_span": 6358,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x293d3859c7fea76391b6e68627f12509b85f8f5aa61522e26c0dfcb63d57e2fb",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x43fea2e267164122909aa6336cd89142df28027aba8ed0c81d414a4e953e86e8",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          },
+          {
+            "pool": "0x3b0cbf0603ecc67b5fc9bb4fbb6ac9e08d3b2f406b63d1662a36063a7fe5e866",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 61,
+        "pools": [
+          "0xc3fc1d3d70d94772c6f6b3491af14bbc11b5f75ae2bd66b63890bd89ee830b19",
+          "0xbdc03ad58db8be75c3ec6a7cc43d7f5075120e81cafef061ff1ac77fb07dc211",
+          "0x4b0c312ffbb068f6a0bea128759e35d94b94d0e1"
+        ],
+        "count": 5,
+        "total_usd": 2.2783,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81730558,
+        "block_max": 81730724,
+        "block_span": 166,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xc3fc1d3d70d94772c6f6b3491af14bbc11b5f75ae2bd66b63890bd89ee830b19",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+          },
+          {
+            "pool": "0xbdc03ad58db8be75c3ec6a7cc43d7f5075120e81cafef061ff1ac77fb07dc211",
+            "venue": "v4-hooked",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+          },
+          {
+            "pool": "0x4b0c312ffbb068f6a0bea128759e35d94b94d0e1",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+        ],
+        "venue_summary": "v4-hooked/v4-hooked/v3",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 62,
+        "pools": [
+          "0x4b0c312ffbb068f6a0bea128759e35d94b94d0e1",
+          "0xbdc03ad58db8be75c3ec6a7cc43d7f5075120e81cafef061ff1ac77fb07dc211",
+          "0xc3fc1d3d70d94772c6f6b3491af14bbc11b5f75ae2bd66b63890bd89ee830b19"
+        ],
+        "count": 1,
+        "total_usd": 2.1945,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81728208,
+        "block_max": 81728208,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x4b0c312ffbb068f6a0bea128759e35d94b94d0e1",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xbdc03ad58db8be75c3ec6a7cc43d7f5075120e81cafef061ff1ac77fb07dc211",
+            "venue": "v4-hooked",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+          },
+          {
+            "pool": "0xc3fc1d3d70d94772c6f6b3491af14bbc11b5f75ae2bd66b63890bd89ee830b19",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+          }
+        ],
+        "hook_addresses": [
+          "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+        ],
+        "venue_summary": "v3/v4-hooked/v4-hooked",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 63,
+        "pools": [
+          "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96",
+          "0x0ade8baa67807ef25fb088ce605650824621201dfd782c91762906c81349b06e",
+          "0x59de14b62a322e317e753fa23a23b72db0b8c4b593649e69ebcef09c456e2718"
+        ],
+        "count": 7,
+        "total_usd": 2.1885,
+        "segs_present": [
+          1,
+          2,
+          3
+        ],
+        "segs_count": 3,
+        "block_min": 81810567,
+        "block_max": 82122069,
+        "block_span": 311502,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x08e52564bad99e05a694b4809f397edca417a080"
+          },
+          {
+            "pool": "0x0ade8baa67807ef25fb088ce605650824621201dfd782c91762906c81349b06e",
+            "venue": "v4",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x59de14b62a322e317e753fa23a23b72db0b8c4b593649e69ebcef09c456e2718",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0x08e52564bad99e05a694b4809f397edca417a080"
+        ],
+        "venue_summary": "v4-hooked/v4/v4",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 64,
+        "pools": [
+          "0x49ffa9b5cb6c94b2fc99e8649c3e4c18f619e149",
+          "0xb87c3c63b53d19984f3b4a927e26b667e32087e8",
+          "0xa3318d6ff46aa685b3dcee29cb09211d19a53b142fe503f8ff572258fd4c5aad"
+        ],
+        "count": 1,
+        "total_usd": 2.0548,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81807589,
+        "block_max": 81807589,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x49ffa9b5cb6c94b2fc99e8649c3e4c18f619e149",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xb87c3c63b53d19984f3b4a927e26b667e32087e8",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xa3318d6ff46aa685b3dcee29cb09211d19a53b142fe503f8ff572258fd4c5aad",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 65,
+        "pools": [
+          "0xc641a0dc848e7aadd7c69d800bae2fea9b258610",
+          "0x850cd68840dd3725359e6aec94fdd9d490ac57b1",
+          "0x1c7d14d2147795daf0b534521fec5dbb6579b2d6"
+        ],
+        "count": 2,
+        "total_usd": 2.0519,
+        "segs_present": [
+          2,
+          3
+        ],
+        "segs_count": 2,
+        "block_min": 81978889,
+        "block_max": 82051308,
+        "block_span": 72419,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xc641a0dc848e7aadd7c69d800bae2fea9b258610",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x850cd68840dd3725359e6aec94fdd9d490ac57b1",
+            "venue": "v2",
+            "in_watchlist": false,
+            "v2_fee_known": "需 registry 核对",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x1c7d14d2147795daf0b534521fec5dbb6579b2d6",
+            "venue": "v2",
+            "in_watchlist": false,
+            "v2_fee_known": "需 registry 核对",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v2/v2",
+        "watchlist_summary": "Y/N/N"
+      },
+      {
+        "rank": 66,
+        "pools": [
+          "0x387bf619da4d3fb62bb276482693dba1b9b3520f573cabdfe033384a24125982",
+          "0xa5d2fa75a050327b6a0e3a6020994fea5a9df413e0e031045399411e1616b2e3",
+          "0xf399bd1544377680d48c62fd85c2105b869e55906c4189cc5ab3b4e83446928c"
+        ],
+        "count": 1,
+        "total_usd": 2.026,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81824558,
+        "block_max": 81824558,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x387bf619da4d3fb62bb276482693dba1b9b3520f573cabdfe033384a24125982",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xa5d2fa75a050327b6a0e3a6020994fea5a9df413e0e031045399411e1616b2e3",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xf399bd1544377680d48c62fd85c2105b869e55906c4189cc5ab3b4e83446928c",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v4/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 67,
+        "pools": [
+          "0xa213ec692b2d6d37d075e7cb67577a1acae3f3a3",
+          "0xbdc03ad58db8be75c3ec6a7cc43d7f5075120e81cafef061ff1ac77fb07dc211",
+          "0x31608601d541e868706aa557558a4d4f99c57e6dd13bd3362edcf05d00a16212"
+        ],
+        "count": 1,
+        "total_usd": 1.9974,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81946114,
+        "block_max": 81946114,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xa213ec692b2d6d37d075e7cb67577a1acae3f3a3",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xbdc03ad58db8be75c3ec6a7cc43d7f5075120e81cafef061ff1ac77fb07dc211",
+            "venue": "v4-hooked",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+          },
+          {
+            "pool": "0x31608601d541e868706aa557558a4d4f99c57e6dd13bd3362edcf05d00a16212",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x08e52564bad99e05a694b4809f397edca417a080"
+          }
+        ],
+        "hook_addresses": [
+          "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc",
+          "0x08e52564bad99e05a694b4809f397edca417a080"
+        ],
+        "venue_summary": "v3/v4-hooked/v4-hooked",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 68,
+        "pools": [
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+          "0x487a11b00b9c552a085e126be4ad8766ac19b97289aded03525c5ba4f1f4f186",
+          "0xf1b76ce1940492c60cd8748af63645d846afa79ad425a262c1b77fdca2664f25"
+        ],
+        "count": 1,
+        "total_usd": 1.9778,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81809074,
+        "block_max": 81809074,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x487a11b00b9c552a085e126be4ad8766ac19b97289aded03525c5ba4f1f4f186",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          },
+          {
+            "pool": "0xf1b76ce1940492c60cd8748af63645d846afa79ad425a262c1b77fdca2664f25",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 69,
+        "pools": [
+          "0xc3c9f0171490ef0f4536fe493f3b0ebb5ee0cb5e",
+          "0x78c1d75b5af054c894070d9c69009b61da4a4cfb",
+          "0xdab5deed00cd98f597f16215932224a83e7d62f3"
+        ],
+        "count": 2,
+        "total_usd": 1.9737,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81892676,
+        "block_max": 81924305,
+        "block_span": 31629,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xc3c9f0171490ef0f4536fe493f3b0ebb5ee0cb5e",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x78c1d75b5af054c894070d9c69009b61da4a4cfb",
+            "venue": "v3",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xdab5deed00cd98f597f16215932224a83e7d62f3",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 70,
+        "pools": [
+          "0x1c7d14d2147795daf0b534521fec5dbb6579b2d6",
+          "0x3c02085dc8abef1ef552520da95845183c4daa06",
+          "0xda4eca29d0dd6ed72a0c570bf8de04086b37d3e2"
+        ],
+        "count": 4,
+        "total_usd": 1.9055,
+        "segs_present": [
+          1,
+          2
+        ],
+        "segs_count": 2,
+        "block_min": 81832896,
+        "block_max": 81928846,
+        "block_span": 95950,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x1c7d14d2147795daf0b534521fec5dbb6579b2d6",
+            "venue": "v2",
+            "in_watchlist": false,
+            "v2_fee_known": "需 registry 核对",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x3c02085dc8abef1ef552520da95845183c4daa06",
+            "venue": "v2",
+            "in_watchlist": false,
+            "v2_fee_known": "需 registry 核对",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xda4eca29d0dd6ed72a0c570bf8de04086b37d3e2",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v2/v2/v3",
+        "watchlist_summary": "N/N/Y"
+      },
+      {
+        "rank": 71,
+        "pools": [
+          "0x01d765acde015ba40ffd4fa6b98af6fb98f43571472e0fdcb9e9c830a4f15d2d",
+          "0x1d152043154a2e20e8366607e9138fd1b4d72812361769264bd4ced2eb9184ad",
+          "0x738fed9a8c36c1aa69240cab1e616963b61ffe7cea409a725dd2e57f5b0bb97f"
+        ],
+        "count": 1,
+        "total_usd": 1.8403,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81846415,
+        "block_max": 81846415,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x01d765acde015ba40ffd4fa6b98af6fb98f43571472e0fdcb9e9c830a4f15d2d",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x1d152043154a2e20e8366607e9138fd1b4d72812361769264bd4ced2eb9184ad",
+            "venue": "v4",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x738fed9a8c36c1aa69240cab1e616963b61ffe7cea409a725dd2e57f5b0bb97f",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v4/v4",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 72,
+        "pools": [
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "0x43343e5881c9382bbdc7b8fb44e837d7a6c254ad",
+          "0xabe817af4fe3420152ab1464a45dc971e7eaaeae"
+        ],
+        "count": 3,
+        "total_usd": 1.8287,
+        "segs_present": [
+          1,
+          2,
+          3
+        ],
+        "segs_count": 3,
+        "block_min": 81803412,
+        "block_max": 82103469,
+        "block_span": 300057,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x43343e5881c9382bbdc7b8fb44e837d7a6c254ad",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xabe817af4fe3420152ab1464a45dc971e7eaaeae",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 73,
+        "pools": [
+          "0xd75a3f0ce28c54ccfdbf0a1c54d5297750bd97e6",
+          "0x590dcb6a87828bf688b48089a62239b693378f1fb64d2286e6a399ed8c005fdf",
+          "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551"
+        ],
+        "count": 1,
+        "total_usd": 1.8236,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82052141,
+        "block_max": 82052141,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xd75a3f0ce28c54ccfdbf0a1c54d5297750bd97e6",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x590dcb6a87828bf688b48089a62239b693378f1fb64d2286e6a399ed8c005fdf",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x06a889870c8f83640d6816319f72e2aa579b6080"
+          }
+        ],
+        "hook_addresses": [
+          "0x06a889870c8f83640d6816319f72e2aa579b6080"
+        ],
+        "venue_summary": "v3/v4/v4-hooked",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 74,
+        "pools": [
+          "0xdac1904d823f7d6bcaaf431ceee40c934fed321b",
+          "0x62ab521f71431f78ac374cdbadc6cda3c8916b6c",
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+        ],
+        "count": 7,
+        "total_usd": 1.7659,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82108297,
+        "block_max": 82127448,
+        "block_span": 19151,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0xdac1904d823f7d6bcaaf431ceee40c934fed321b",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x62ab521f71431f78ac374cdbadc6cda3c8916b6c",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 75,
+        "pools": [
+          "0x49ffa9b5cb6c94b2fc99e8649c3e4c18f619e149",
+          "0xca5ffd0da15bc96ef7ffee8b7c1d9cd224058f47",
+          "0x031fe000f185cdf1b8850821d22bdf4ed1e337909be7caa00c2b68594da83f03"
+        ],
+        "count": 1,
+        "total_usd": 1.7643,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81928750,
+        "block_max": 81928750,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x49ffa9b5cb6c94b2fc99e8649c3e4c18f619e149",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xca5ffd0da15bc96ef7ffee8b7c1d9cd224058f47",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x031fe000f185cdf1b8850821d22bdf4ed1e337909be7caa00c2b68594da83f03",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 76,
+        "pools": [
+          "0xc9dc17b3fa4d12022e980b1e8ed118d29c58f2a8",
+          "0x48abc7052509caf820c4c22559f08381f9afd823",
+          "0x7ba01313dc121a75f254d7830c8099633a86b4f7ccac8568887938aa011c7ed5"
+        ],
+        "count": 1,
+        "total_usd": 1.6825,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81990327,
+        "block_max": 81990327,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xc9dc17b3fa4d12022e980b1e8ed118d29c58f2a8",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x48abc7052509caf820c4c22559f08381f9afd823",
+            "venue": "v3",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x7ba01313dc121a75f254d7830c8099633a86b4f7ccac8568887938aa011c7ed5",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v4",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 77,
+        "pools": [
+          "0x387bf619da4d3fb62bb276482693dba1b9b3520f573cabdfe033384a24125982",
+          "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+          "0x0e44ed3a915856c833274e7b4915ab7a0e767347e68c12678db81880d7dc0d29"
+        ],
+        "count": 15,
+        "total_usd": 1.6732,
+        "segs_present": [
+          1,
+          2,
+          3
+        ],
+        "segs_count": 3,
+        "block_min": 81805904,
+        "block_max": 82106511,
+        "block_span": 300607,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x387bf619da4d3fb62bb276482693dba1b9b3520f573cabdfe033384a24125982",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x0e44ed3a915856c833274e7b4915ab7a0e767347e68c12678db81880d7dc0d29",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v4/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 78,
+        "pools": [
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+          "0x71f9660f9535e3e81d720696a58ea80274da8b2c6eb7c3acb22611d977439a5c",
+          "0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5"
+        ],
+        "count": 2,
+        "total_usd": 1.6531,
+        "segs_present": [
+          1,
+          3
+        ],
+        "segs_count": 2,
+        "block_min": 81850604,
+        "block_max": 82111753,
+        "block_span": 261149,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x71f9660f9535e3e81d720696a58ea80274da8b2c6eb7c3acb22611d977439a5c",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v4/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 79,
+        "pools": [
+          "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+          "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+          "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98"
+        ],
+        "count": 3,
+        "total_usd": 1.6451,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81859523,
+        "block_max": 81936218,
+        "block_span": 76695,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 80,
+        "pools": [
+          "0x54f7883914619af9105355bf83ed678bcf9f63560218ac61c9963b9503d0ba32",
+          "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+          "0x0e44ed3a915856c833274e7b4915ab7a0e767347e68c12678db81880d7dc0d29"
+        ],
+        "count": 15,
+        "total_usd": 1.6137,
+        "segs_present": [
+          1,
+          2,
+          3
+        ],
+        "segs_count": 3,
+        "block_min": 81725751,
+        "block_max": 82116606,
+        "block_span": 390855,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x54f7883914619af9105355bf83ed678bcf9f63560218ac61c9963b9503d0ba32",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x0e44ed3a915856c833274e7b4915ab7a0e767347e68c12678db81880d7dc0d29",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v4/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 81,
+        "pools": [
+          "0xd43499bbe3150f7e888a0c5f08d6214c34e38fd2",
+          "0xfae6999716eb1aeaf6326ad286ca6ef032ada3827816c36be12d4bc73fb87b76",
+          "0x22c95a267e8f7460199eeae42b626d251168a4f48cacd6b177e19f03cfe2be80"
+        ],
+        "count": 2,
+        "total_usd": 1.5861,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82047327,
+        "block_max": 82047327,
+        "block_span": 0,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xd43499bbe3150f7e888a0c5f08d6214c34e38fd2",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xfae6999716eb1aeaf6326ad286ca6ef032ada3827816c36be12d4bc73fb87b76",
+            "venue": "v4",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x22c95a267e8f7460199eeae42b626d251168a4f48cacd6b177e19f03cfe2be80",
+            "venue": "v4",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v4/v4",
+        "watchlist_summary": "Y/N/N"
+      },
+      {
+        "rank": 82,
+        "pools": [
+          "0x4230750b3c69ae6054a3f778d75adc2e9a27d70f",
+          "0x0aba92f531d81711316c3cec22eb368f9e153e396006725692132394e4c48594",
+          "0xcb69f1b3d627d84795f6ba157faa1051f6160919d7f3cd0e510ff6afcbe03961"
+        ],
+        "count": 2,
+        "total_usd": 1.5855,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82119428,
+        "block_max": 82121221,
+        "block_span": 1793,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x4230750b3c69ae6054a3f778d75adc2e9a27d70f",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x0aba92f531d81711316c3cec22eb368f9e153e396006725692132394e4c48594",
+            "venue": "v4",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xcb69f1b3d627d84795f6ba157faa1051f6160919d7f3cd0e510ff6afcbe03961",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x08e52564bad99e05a694b4809f397edca417a080"
+          }
+        ],
+        "hook_addresses": [
+          "0x08e52564bad99e05a694b4809f397edca417a080"
+        ],
+        "venue_summary": "v3/v4/v4-hooked",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 83,
+        "pools": [
+          "0xd10e6245961d697d975963682ece9979e9917fbc",
+          "0xc8c90d3a1c1a24967e773ac2ad0d456ba3e31f64",
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+        ],
+        "count": 2,
+        "total_usd": 1.5847,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82106924,
+        "block_max": 82106924,
+        "block_span": 0,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0xd10e6245961d697d975963682ece9979e9917fbc",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xc8c90d3a1c1a24967e773ac2ad0d456ba3e31f64",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 84,
+        "pools": [
+          "0x38e8a8476759a69365d9e71dec3777376a42c27650a5266028d0982956b44959",
+          "0x7c01efade09995658699ed3c0519628af562bc2823032abd4aed7556c85018e5",
+          "0x54f7883914619af9105355bf83ed678bcf9f63560218ac61c9963b9503d0ba32"
+        ],
+        "count": 1,
+        "total_usd": 1.5779,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81915544,
+        "block_max": 81915544,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x38e8a8476759a69365d9e71dec3777376a42c27650a5266028d0982956b44959",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "未知(未登记动态池)"
+          },
+          {
+            "pool": "0x7c01efade09995658699ed3c0519628af562bc2823032abd4aed7556c85018e5",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "未知(未登记动态池)"
+          },
+          {
+            "pool": "0x54f7883914619af9105355bf83ed678bcf9f63560218ac61c9963b9503d0ba32",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "未知(未登记动态池)"
+        ],
+        "venue_summary": "v4-hooked/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 85,
+        "pools": [
+          "0x05e146f995aa70d0bf8481ee3d27368a537a8e0d",
+          "0xf224a070c8626c890a085b258cf562ee4bf052b6d1d59104b3b44d722640c001",
+          "0x97f48c8d9639b7940874b6c6a43b3d606d070a694920b545acff9c35926593a6"
+        ],
+        "count": 1,
+        "total_usd": 1.5646,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 81997329,
+        "block_max": 81997329,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x05e146f995aa70d0bf8481ee3d27368a537a8e0d",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xf224a070c8626c890a085b258cf562ee4bf052b6d1d59104b3b44d722640c001",
+            "venue": "v4-hooked",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x16d1560630ce74af4478d9b8ad46548a092a2000"
+          },
+          {
+            "pool": "0x97f48c8d9639b7940874b6c6a43b3d606d070a694920b545acff9c35926593a6",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0x16d1560630ce74af4478d9b8ad46548a092a2000"
+        ],
+        "venue_summary": "v3/v4-hooked/v4",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 86,
+        "pools": [
+          "0x0e44ed3a915856c833274e7b4915ab7a0e767347e68c12678db81880d7dc0d29",
+          "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+          "0xefcec38281d4cccaf9c9d7da02aff071d3b94d54fa50bb14b8e6b8e74529a16b"
+        ],
+        "count": 38,
+        "total_usd": 1.4831,
+        "segs_present": [
+          2,
+          3
+        ],
+        "segs_count": 2,
+        "block_min": 81857032,
+        "block_max": 82132236,
+        "block_span": 275204,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x0e44ed3a915856c833274e7b4915ab7a0e767347e68c12678db81880d7dc0d29",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x91e9823a895a2d05a2c853fbd1619da089b36054f0a342039a0e8046608bbece",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xefcec38281d4cccaf9c9d7da02aff071d3b94d54fa50bb14b8e6b8e74529a16b",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v4/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 87,
+        "pools": [
+          "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+          "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+        ],
+        "count": 7,
+        "total_usd": 1.473,
+        "segs_present": [
+          1,
+          2,
+          3
+        ],
+        "segs_count": 3,
+        "block_min": 81819174,
+        "block_max": 82127120,
+        "block_span": 307946,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 88,
+        "pools": [
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+          "0x43fea2e267164122909aa6336cd89142df28027aba8ed0c81d414a4e953e86e8",
+          "0x293d3859c7fea76391b6e68627f12509b85f8f5aa61522e26c0dfcb63d57e2fb"
+        ],
+        "count": 4,
+        "total_usd": 1.4442,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81905093,
+        "block_max": 81922249,
+        "block_span": 17156,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x43fea2e267164122909aa6336cd89142df28027aba8ed0c81d414a4e953e86e8",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          },
+          {
+            "pool": "0x293d3859c7fea76391b6e68627f12509b85f8f5aa61522e26c0dfcb63d57e2fb",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 89,
+        "pools": [
+          "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96",
+          "0x84fe111519638620cb03f6aebde729985336accdeecf9dd87a627f74504a9daf",
+          "0xee53240450839ada47d40c6335135cbcd5cb924ad048ed6c2a5703970c880546"
+        ],
+        "count": 18,
+        "total_usd": 1.4035,
+        "segs_present": [
+          1,
+          2,
+          3
+        ],
+        "segs_count": 3,
+        "block_min": 81780118,
+        "block_max": 82125568,
+        "block_span": 345450,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x592e3fb7ea947506b36481025abc15baada8e1839a50fded46ecf08b3182fa96",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x08e52564bad99e05a694b4809f397edca417a080"
+          },
+          {
+            "pool": "0x84fe111519638620cb03f6aebde729985336accdeecf9dd87a627f74504a9daf",
+            "venue": "v4",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xee53240450839ada47d40c6335135cbcd5cb924ad048ed6c2a5703970c880546",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0x08e52564bad99e05a694b4809f397edca417a080"
+        ],
+        "venue_summary": "v4-hooked/v4/v4",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 90,
+        "pools": [
+          "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+          "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+          "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0"
+        ],
+        "count": 3,
+        "total_usd": 1.4026,
+        "segs_present": [
+          1,
+          2
+        ],
+        "segs_count": 2,
+        "block_min": 81801802,
+        "block_max": 81970054,
+        "block_span": 168252,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 91,
+        "pools": [
+          "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+          "0xae2b8300e072aeb64752c2605f9fba0e9df7b43055cef72506a96607a1e07f5f",
+          "0x3b71a82f23102a4599e7b575b1f2c7143d1ceed83d40c9b0db600ad28e3930f9"
+        ],
+        "count": 6,
+        "total_usd": 1.3927,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81938449,
+        "block_max": 81953218,
+        "block_span": 14769,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xae2b8300e072aeb64752c2605f9fba0e9df7b43055cef72506a96607a1e07f5f",
+            "venue": "v4-hooked",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "未知(未登记动态池)"
+          },
+          {
+            "pool": "0x3b71a82f23102a4599e7b575b1f2c7143d1ceed83d40c9b0db600ad28e3930f9",
+            "venue": "v4-hooked",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "未知(未登记动态池)"
+          }
+        ],
+        "hook_addresses": [
+          "未知(未登记动态池)"
+        ],
+        "venue_summary": "v3/v4-hooked/v4-hooked",
+        "watchlist_summary": "Y/N/N"
+      },
+      {
+        "rank": 92,
+        "pools": [
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+          "0x432733840e61898919abd6850d94e2a708621d82fa84656cea0db33142f610a3",
+          "0x367f70f096068468a0fbceaefa6e892adc5b55cceee9cf4117f938a8d1198b99"
+        ],
+        "count": 5,
+        "total_usd": 1.3841,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82083653,
+        "block_max": 82112781,
+        "block_span": 29128,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x432733840e61898919abd6850d94e2a708621d82fa84656cea0db33142f610a3",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xd405e0dff2d0cc7eaa48b3aec2e3f2456c072000"
+          },
+          {
+            "pool": "0x367f70f096068468a0fbceaefa6e892adc5b55cceee9cf4117f938a8d1198b99",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xd405e0dff2d0cc7eaa48b3aec2e3f2456c072000"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 93,
+        "pools": [
+          "0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
+          "0x8d26fb7f828a65ff983db43798300a4dd9dec494afa2fb1b8d4047a992ff74de",
+          "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98"
+        ],
+        "count": 5,
+        "total_usd": 1.3633,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81859595,
+        "block_max": 81864278,
+        "block_span": 4683,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x8d26fb7f828a65ff983db43798300a4dd9dec494afa2fb1b8d4047a992ff74de",
+            "venue": "v4",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v4/v3",
+        "watchlist_summary": "Y/N/Y"
+      },
+      {
+        "rank": 94,
+        "pools": [
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "0xd42a491087a15e5afd51feb3606066cc152d2b09",
+          "0xf896fd1e9076355f2f2d0a1f2dc1cd7b2acd18f6"
+        ],
+        "count": 2,
+        "total_usd": 1.3546,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81770622,
+        "block_max": 81774221,
+        "block_span": 3599,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xd42a491087a15e5afd51feb3606066cc152d2b09",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xf896fd1e9076355f2f2d0a1f2dc1cd7b2acd18f6",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 95,
+        "pools": [
+          "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6",
+          "0x647d6b700c120398dbbff556abce98c35c192e77",
+          "0x3abde0b4ba06b591c27e2c2d008c073cccb66ee64858a0f1843da05b545f89b8"
+        ],
+        "count": 1,
+        "total_usd": 1.2709,
+        "segs_present": [
+          2
+        ],
+        "segs_count": 1,
+        "block_min": 81949923,
+        "block_max": 81949923,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x647d6b700c120398dbbff556abce98c35c192e77",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x3abde0b4ba06b591c27e2c2d008c073cccb66ee64858a0f1843da05b545f89b8",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v4/v3/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 96,
+        "pools": [
+          "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+          "0x98ee4aa349d837961abede0ed2aa121f161668b6",
+          "0xfee4638485d736bf7bf7222d2dcb11a298d44d41"
+        ],
+        "count": 1,
+        "total_usd": 1.2547,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82065606,
+        "block_max": 82065606,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x98ee4aa349d837961abede0ed2aa121f161668b6",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xfee4638485d736bf7bf7222d2dcb11a298d44d41",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v3",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 97,
+        "pools": [
+          "0xd769b1b17ba6936d0f9efd289526c74f582a15daebd2bdf86134518010d5ec7b",
+          "0x432733840e61898919abd6850d94e2a708621d82fa84656cea0db33142f610a3",
+          "0x387bf619da4d3fb62bb276482693dba1b9b3520f573cabdfe033384a24125982"
+        ],
+        "count": 1,
+        "total_usd": 1.252,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82087668,
+        "block_max": 82087668,
+        "block_span": 0,
+        "is_recurring": false,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xd769b1b17ba6936d0f9efd289526c74f582a15daebd2bdf86134518010d5ec7b",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x432733840e61898919abd6850d94e2a708621d82fa84656cea0db33142f610a3",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0xd405e0dff2d0cc7eaa48b3aec2e3f2456c072000"
+          },
+          {
+            "pool": "0x387bf619da4d3fb62bb276482693dba1b9b3520f573cabdfe033384a24125982",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0xd405e0dff2d0cc7eaa48b3aec2e3f2456c072000"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 98,
+        "pools": [
+          "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+          "0xe85f633a1374ee279140fa997b547d6a2ccd94fc5eae0e98f7d15ce0e3ddfa93",
+          "0x7aebd80541bfaaf23dbb6e99ce13d4d31c1a84c91414f971eadbff7db5f85995"
+        ],
+        "count": 4,
+        "total_usd": 1.2291,
+        "segs_present": [
+          1,
+          3
+        ],
+        "segs_count": 2,
+        "block_min": 81780323,
+        "block_max": 82125566,
+        "block_span": 345243,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xe85f633a1374ee279140fa997b547d6a2ccd94fc5eae0e98f7d15ce0e3ddfa93",
+            "venue": "v4-hooked",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "0x594e8e6281edf2d363a0293a50004cf868e7a080"
+          },
+          {
+            "pool": "0x7aebd80541bfaaf23dbb6e99ce13d4d31c1a84c91414f971eadbff7db5f85995",
+            "venue": "v4",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [
+          "0x594e8e6281edf2d363a0293a50004cf868e7a080"
+        ],
+        "venue_summary": "v4/v4-hooked/v4",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 99,
+        "pools": [
+          "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0",
+          "0x7eee2452354eb8cfc233f380e0f5da8e385f743c",
+          "0x59f95461e68e0c77605299791e1449f175165b54"
+        ],
+        "count": 8,
+        "total_usd": 1.2268,
+        "segs_present": [
+          1
+        ],
+        "segs_count": 1,
+        "block_min": 81775812,
+        "block_max": 81838622,
+        "block_span": 62810,
+        "is_recurring": true,
+        "is_t4_target": true,
+        "legs": [
+          {
+            "pool": "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x7eee2452354eb8cfc233f380e0f5da8e385f743c",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x59f95461e68e0c77605299791e1449f175165b54",
+            "venue": "v2",
+            "in_watchlist": true,
+            "v2_fee_known": "需 registry 核对",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v3/v2",
+        "watchlist_summary": "Y/Y/Y"
+      },
+      {
+        "rank": 100,
+        "pools": [
+          "0xd78480cafef722d75519e13b9f516e5704d0d659",
+          "0x230bc4a0fb5fb7ab27f6e72350dfa3f2489b0cdbaf34f0189d68672086ccb919",
+          "0xed50bdeea8adc232f159486192a4157281d722ff"
+        ],
+        "count": 2,
+        "total_usd": 1.2144,
+        "segs_present": [
+          3
+        ],
+        "segs_count": 1,
+        "block_min": 82124232,
+        "block_max": 82125566,
+        "block_span": 1334,
+        "is_recurring": true,
+        "is_t4_target": false,
+        "legs": [
+          {
+            "pool": "0xd78480cafef722d75519e13b9f516e5704d0d659",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0x230bc4a0fb5fb7ab27f6e72350dfa3f2489b0cdbaf34f0189d68672086ccb919",
+            "venue": "v4",
+            "in_watchlist": false,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          },
+          {
+            "pool": "0xed50bdeea8adc232f159486192a4157281d722ff",
+            "venue": "v3",
+            "in_watchlist": true,
+            "v2_fee_known": "N/A(非V2)",
+            "hook_addr": "N/A"
+          }
+        ],
+        "hook_addresses": [],
+        "venue_summary": "v3/v4/v3",
+        "watchlist_summary": "Y/N/Y"
+      }
+    ]
+  }
+}
