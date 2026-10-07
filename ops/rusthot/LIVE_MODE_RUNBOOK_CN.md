@@ -20,7 +20,7 @@
 
 ### 1.3 启动前核查清单
 1. 确认基于最新已审计提交（基线 `fd293730fc662310dbfc8400267ebf80874612f3`），并检查 `git status` 干净。
-2. 仅在发布模式构建 live 二进制：`cargo build --release --features live`。
+2. 在 `rh_engine` 目录构建 live 二进制：`cargo build --locked --release --features live`，target 必须在外置盘或节点授权目录。
 3. 执行发布预检，核对 `--build-info` 中 `profile=release`、`test_bypasses_compiled=false`、`features` 含 `live`。
 4. 密钥文件由操作者预先放置；必须属于当前运行用户且权限严格为 `0600` 或 `0400`。严禁在命令行、日志、配置文件或本手册中出现私钥明文。
 5. `--signer-expected-address` 必须与密钥派生地址一致；加载器会强校验属主、权限及派生地址。
@@ -54,7 +54,7 @@ Bridge 生产形态必须包含且仅包含以下参数，显式区分 stage（`
 ```bash
 env LIVE_TRADING=1 python3 tools/live/hotpath_bridge.py \
   --stage canary \
-  --eth-usd <CURRENT_ETH_USD_PRICE> \
+  --eth-usd "${ETH_USD_PRICE:?由用户填写启动时参考价}" \
   --ctl-sock /path/to/run/ctl.sock \
   --state-dir /path/to/bridge/state \
   --limits-file /path/to/live_limits.approved.v3.toml \
@@ -73,7 +73,7 @@ env LIVE_TRADING=1 python3 tools/live/hotpath_bridge.py \
 
 ### 2.2 Engine Live 完整参数说明（衍生自 `rh-engine run --help`）
 
-以下为实盘运行必需提供的全部参数（含 K3 时序参数与会话级硬约束）：
+以下为完整模板参数（含 K3 时序参数与会话级硬约束）。时序示例取 `rh_engine/tests/test_live_armed.rs:338-346` 的 300ms / 600000ms / 500000000ns / 2000000000ns / 10000000000ns，作为待一级确认的候选值，不构成生产参数批准：
 
 | 参数名 | 属性 | 说明与约束 |
 |---|---|---|
@@ -91,8 +91,8 @@ env LIVE_TRADING=1 python3 tools/live/hotpath_bridge.py \
 | `--plan-config <PATH>` | **REQUIRED** | 套利计划严格配置（执行器版本、保护频带、金额上限） |
 | `--max-orders-session <N>` | **REQUIRED** | 会话最大发单数（L-fix 取消隐式默认，显式必填且 `> 0`；**canary 阶段设为 `1`**，window 阶段设为 `20` 或 `200`） |
 | `--max-worst-gas-wei-session <WEI>` | **REQUIRED** | 会话累计最大 worst-case gas 限制（wei，显式必填且 `> 0`；**canary 阶段设为单笔最坏上限 `200000000000000` 即 2e14 wei / 0.0002 ETH**；window 阶段设为会话总上限如 `2000000000000000` 即 2e15 wei / 0.002 ETH） |
-| `--max-head-age-ms <MS>` | **REQUIRED** | K3 参数 1：节点最新区块 head 最大容忍时延（毫秒，硬上限 `≤ 1000`，推荐 `200`） |
-| `--head-stale-halt-ms <MS>` | **REQUIRED** | K3 参数 2：head 持续陈旧触发停机阈值（毫秒，必须 `> max-head-age-ms`，推荐 `500` 或 `1000`） |
+| `--max-head-age-ms <MS>` | **REQUIRED** | K3 参数 1：节点最新区块 head 最大容忍时延（毫秒，硬上限 `≤ 1000`，候选示例 `300`） |
+| `--head-stale-halt-ms <MS>` | **REQUIRED** | K3 参数 2：head 持续陈旧触发停机阈值（毫秒，必须 `> max-head-age-ms`，候选示例 `600000`（10min）） |
 | `--nonce-ahead-grace-ns <NS>` | **REQUIRED** | K3 参数 3：发单后 nonce ahead 宽限窗口（纳秒，推荐 `500000000` 即 500 ms） |
 | `--poller-stale-bound-ns <NS>` | **REQUIRED** | K3 参数 4：nonce poller 快照最大容忍陈旧时间（纳秒，Live 模式强制 `≤ 2000000000` 即 2 s，推荐 `2000000000`） |
 | `--poller-continuous-stale-halt-ns <NS>` | **REQUIRED** | K3 参数 5：nonce poller 持续陈旧触发停机阈值（纳秒，推荐 `10000000000` 即 10 s） |
@@ -117,7 +117,7 @@ RH_LIVE_ARMED=1 /path/to/rh-engine run \
   --state-dir /path/to/engine/state \
   --diag-dir /path/to/engine/diag \
   --key-file /path/to/protected/signer.key \
-  --signer-expected-address 0x6370ef2f4db3611d657b90667de398a2cc2a370c \
+  --signer-expected-address "${SIGNER_EXPECTED_ADDRESS:?填写已核对的实际 EOA}" \
   --limits-file /path/to/limits.json \
   --pool-whitelist /path/to/whitelist.json \
   --watchlist /path/to/watchlist.json \
@@ -126,12 +126,12 @@ RH_LIVE_ARMED=1 /path/to/rh-engine run \
   --plan-config /path/to/plan_config.json \
   --max-orders-session 1 \
   --max-worst-gas-wei-session 200000000000000 \
-  --max-head-age-ms 200 \
-  --head-stale-halt-ms 500 \
+  --max-head-age-ms 300 \
+  --head-stale-halt-ms 600000 \
   --nonce-ahead-grace-ns 500000000 \
   --poller-stale-bound-ns 2000000000 \
   --poller-continuous-stale-halt-ns 10000000000 \
-  --eth-usd-start 2450.0 \
+  --eth-usd-start "${ETH_USD_PRICE:?用户填写当前参考价}" \
   --min-block-margin 15 \
   --min-deadline-margin-s 1.5 \
   --rpc-url http://127.0.0.1:8547 \
@@ -148,21 +148,22 @@ RH_LIVE_ARMED=1 /path/to/rh-engine run \
   --state-dir /path/to/engine/state \
   --diag-dir /path/to/engine/diag \
   --key-file /path/to/protected/signer.key \
-  --signer-expected-address 0x6370ef2f4db3611d657b90667de398a2cc2a370c \
+  --signer-expected-address "${SIGNER_EXPECTED_ADDRESS:?填写已核对的实际 EOA}" \
   --limits-file /path/to/limits.json \
   --pool-whitelist /path/to/whitelist.json \
   --watchlist /path/to/watchlist.json \
   --tax-cache /path/to/tax_cache.json \
   --pair-persistence /path/to/pair_persistence.json \
   --plan-config /path/to/plan_config.json \
+  --duration-s 21600 \
   --max-orders-session 200 \
   --max-worst-gas-wei-session 2000000000000000 \
-  --max-head-age-ms 200 \
-  --head-stale-halt-ms 500 \
+  --max-head-age-ms 300 \
+  --head-stale-halt-ms 600000 \
   --nonce-ahead-grace-ns 500000000 \
   --poller-stale-bound-ns 2000000000 \
   --poller-continuous-stale-halt-ns 10000000000 \
-  --eth-usd-start 2450.0 \
+  --eth-usd-start "${ETH_USD_PRICE:?用户填写当前参考价}" \
   --min-block-margin 15 \
   --min-deadline-margin-s 1.5 \
   --rpc-url http://127.0.0.1:8547 \
@@ -197,7 +198,7 @@ RH_LIVE_ARMED=1 /path/to/rh-engine run \
 - **核心核验项**：
   1. `status == "0x1"`（交易执行成功）；
   2. `to` 地址严格等于 `0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D`；
-  3. **L1 Gas 与实际消耗**：检查 `gasUsed` 与 Arbitrum Nitro 特有的 `gasUsedForL1` 字段，确认两者合计折算之实际费用在评估 floor 范围内；
+  3. **L1 Gas 与实际消耗**：检查 `gasUsed` 与 Arbitrum Nitro 特有的 `gasUsedForL1` 字段，确认`gasUsedForL1` 已包含在 `gasUsed` 中，禁止重复加算；总费用按 `gasUsed × effectiveGasPrice` 计算并对照评估 floor；
   4. **合约跳过检查 (`ArbSkipped`)**：解析回执 Logs 中的事件。若目标池流动性或套利利润在链上瞬时未达 `minProfit`，`ArbExecutorV2` 会安全跳过套利操作（触发 `ArbSkipped` 事件而不是整笔 revert），此时仅消耗基础执行 gas；若成功套利则确认代币增量净利润已归集入 Executor 合约。
 
 ### 3.4 链上余额与 Nonce 前后对比 (Balance & Nonce Verification)
@@ -231,19 +232,22 @@ RH_LIVE_ARMED=1 /path/to/rh-engine run \
 1. **第一防线：Engine `LIVE_STOP` 杀手开关**
    - 执行命令：`touch <engine-state-dir>/LIVE_STOP`
    - **效果**：Engine 的文件系统监听线程（20 ms 周期）和发单链路立即感知，阻断后续任何订单的 `check_and_reserve`；若该文件在启动时存在，Engine 将直接拒绝拉起。
-2. **第二防线：Bridge 状态目录杀手开关**
-   - 执行命令：`touch <bridge-state-dir>/LIVE_STOP`
+2. **第二防线：Bridge Governor 杀手开关（limits-file 模式）**
+   - 执行命令：`touch <bridge-state-dir>/governor/TRADING_KILL_SWITCH`
    - **效果**：Bridge 立即停止发放新的可用交易租约（leases），并向控制面通知停机。
 3. **第三防线：撤销租约 (Revoke Lease)**
    - 通过控制面或 Bridge 发出撤销指令，令当前 lease 立即标记为 `active = false`。
    - **效果**：Gate 在 commit 期对未完成租约直接拒绝（`RefusalReason::NoValidLease`），阻止后续发单。
 4. **第四防线：按明确 PID 优雅退出信号 (SIGTERM)**
-   - 执行命令：`kill -TERM <ENGINE_PID>`（及 `kill -TERM <BRIDGE_PID>`）
+   - 执行命令：`kill -TERM <ENGINE_PID>`（先等 engine 回执/ACK 收尾，再确认 bridge drain 已完成；必要时对该 bridge 的明确 PID 发 SIGTERM）
    - **绝对禁止 `pkill`**：严禁使用 `pkill -f rh-engine` 或任何按进程名模糊匹配的杀进程命令，防止误伤节点守护进程或其它测试实例！
-   - **效果**：Engine 立即拒绝新单，允许在途单的回执轮询在 10 秒超时窗口内安全收尾并落盘 journal，向 Bridge 回应 ACK 后发出 `halted`，最终以规范退出码 `143` 退出。
+   - **效果**：Engine 立即拒绝新单，允许在途单的回执轮询在 10 秒超时窗口内安全收尾并落盘 journal，向 Bridge 回应 ACK 后发出 `halted`，最终以规范退出码 `143` 退出。Bridge 默认 SIGTERM 会直接退出；不得在 ledger/ACK 未收尾时同时杀掉 bridge。
 
 ### 4.2 回滚与状态恢复步骤
 1. 确认已向进程发送停机信号，按明确 PID 检查进程已退出：`ps -p <ENGINE_PID>`。
 2. 保持 `<state-dir>/presend_intent.bin` 完好，严禁在故障后手动删除或截断 journal 文件。
 3. 检查链上最后一笔交易状态及 nonce。
 4. 若需恢复测试或重新启动，必须先移除 `LIVE_STOP` 文件，并重新执行启动前核查清单。
+
+
+具体部署命令与启动顺序见 `P4_LAUNCH_COMMANDS_CN.md`。engine 必须先建立 socket，再在 30s bridge startup timeout 内启动 bridge；两阶段共用 Governor 状态以保留累计预算。
