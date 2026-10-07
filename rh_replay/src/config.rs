@@ -263,6 +263,7 @@ impl RunConfig {
             }};
         }
 
+        reconcile!(quote_mode);
         reconcile!(min_pool_usd_volume);
         reconcile!(max_pair_close_le1_frac);
         reconcile!(pair_persist_unknown);
