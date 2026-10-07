@@ -2,13 +2,13 @@
 
 > [!IMPORTANT]
 > **裁决说明与权限边界**：本审计工具仅执行物理文件与文本引用的客观机械化核验，绝不声明 Primary 验证已完成（Primary 后续将独立重新评估裁决）。
-> 总体审计裁决：正常有效样本池 (8 个) 物理实测全量符合预期（通过=8，失败=0，差值 delta=0）；另有 2 个样本因 n < 10 判定为 DEGENERATE 并独立隔离，未混入常规裁决。结论由动态数值生成，若底层数据变动则自动翻转。
+> 总体审计裁决：正常有效样本池中出现不合规项（通过=5，失败=5，差值 delta=5 项未通过）；退化样本隔离数=0；结论为负，拒绝通过。
 
 ## 1. 核心核验指标概览 (Core Metrics Summary)
 
 - **审计 Hook 合约总数**: 10 个
-- **常规有效样本池总数**: 8 个（全部通过: 8 个，失败: 0 个）
-- **退化样本隔离总数 (n < 10)**: 2 个（已显式标记 DEGENERATE 并排除出常规总判）
+- **常规有效样本池总数**: 10 个（全部通过: 5 个，失败: 5 个）
+- **退化样本隔离总数 (n < 10)**: 0 个（已显式标记 DEGENERATE 并排除出常规总判）
 - **回调函数锚点核验总数**: 30 个
 - **锚点行号精准匹配数**: 24 个 (差值 delta=0 行)
 - **锚点行号偏移偏差数**: 6 个 (偏差率: 20.00%)
@@ -18,15 +18,15 @@
 | 排名 | Hook 地址 | 合约名称 | 物理行数 (实测 / 申报) | 物理字节数 (实测 / 申报) | 物理源文件 SHA-256 | 掩码实测 (申报) | 权限位总数 | 样本档位 | 主文件核验结果 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | #1 | `0xe5e70264...` | `PonsV2MemeHook` | 887 / 887 (delta=+0) | 43299 / 43299 (delta=+0) | `07c4a6adcf202727...` | `0x2044` | 3 项 | `NORMAL` | 通过 (delta=0) |
-| #2 | `0x08e52564...` | `FablesRamp (ERC20)` | 82 / 82 (delta=+0) | 4840 / 4840 (delta=+0) | `3277ad5c64415845...` | `0x2080` | 2 项 | `NORMAL` | 通过 (delta=0) |
+| #2 | `0x08e52564...` | `FablesRamp (ERC20)` | 82 / 82 (delta=+0) | 4840 / 4840 (delta=+0) | `3277ad5c64415845...` | `0x2080` | 2 项 | `NORMAL` | 未通过 |
 | #3 | `0x64e9ae10...` | `ZiaFeeHook` | 256 / 256 (delta=+0) | 11131 / 11131 (delta=+0) | `d478c5ed5a5d08e5...` | `0x2088` | 3 项 | `NORMAL` | 通过 (delta=0) |
-| #4 | `0x06a88987...` | `FablesRampETH (Legacy Monolithic)` | 126 / 126 (delta=+0) | 7818 / 7818 (delta=+0) | `24fb1207d02c7657...` | `0x2080` | 2 项 | `NORMAL` | 通过 (delta=0) |
-| #5 | `0x1af6269a...` | `PremiumLaunchHook` | 263 / 263 (delta=+0) | 11551 / 11551 (delta=+0) | `b27d0cf9cdd54535...` | `0x2acc` | 7 项 | `DEGENERATE` | 通过 (delta=0) |
-| #6 | `0x594e8e62...` | `FablesRampETH (Modular Native ETH)` | 39 / 39 (delta=+0) | 1468 / 1468 (delta=+0) | `821fd90b16b83aaa...` | `0x2080` | 2 项 | `NORMAL` | 通过 (delta=0) |
+| #4 | `0x06a88987...` | `FablesRampETH (Legacy Monolithic)` | 126 / 126 (delta=+0) | 7818 / 7818 (delta=+0) | `24fb1207d02c7657...` | `0x2080` | 2 项 | `NORMAL` | 未通过 |
+| #5 | `0x1af6269a...` | `PremiumLaunchHook` | 263 / 263 (delta=+0) | 11551 / 11551 (delta=+0) | `b27d0cf9cdd54535...` | `0x2acc` | 7 项 | `NORMAL` | 未通过 |
+| #6 | `0x594e8e62...` | `FablesRampETH (Modular Native ETH)` | 39 / 39 (delta=+0) | 1468 / 1468 (delta=+0) | `821fd90b16b83aaa...` | `0x2080` | 2 项 | `NORMAL` | 未通过 |
 | #7 | `0xd405e0df...` | `ClankInitializationGuardHook` | 73 / 73 (delta=+0) | 3222 / 3222 (delta=+0) | `f107894233eca5b5...` | `0x2000` | 1 项 | `NORMAL` | 通过 (delta=0) |
 | #8 | `0xfbf47e5d...` | `DucatOracleHook` | 1006 / 1006 (delta=+0) | 57344 / 57344 (delta=+0) | `c73e807e961eb023...` | `0x1ddc` | 9 项 | `NORMAL` | 通过 (delta=0) |
-| #9 | `0xa4e6f550...` | `ArrakisPrivateHook` | 396 / 396 (delta=+0) | 11568 / 11568 (delta=+0) | `440ba2097f6436c7...` | `0x880` | 2 项 | `DEGENERATE` | 通过 (delta=0) |
-| #10 | `0x4e346895...` | `DopplerHookInitializer` | 581 / 581 (delta=+0) | 24196 / 24196 (delta=+0) | `822b03697cc97a66...` | `0x2544` | 5 项 | `NORMAL` | 通过 (delta=0) |
+| #9 | `0xa4e6f550...` | `ArrakisPrivateHook` | 396 / 396 (delta=+0) | 11568 / 11568 (delta=+0) | `440ba2097f6436c7...` | `0x880` | 2 项 | `NORMAL` | 通过 (delta=0) |
+| #10 | `0x4e346895...` | `DopplerHookInitializer` | 581 / 581 (delta=+0) | 24196 / 24196 (delta=+0) | `822b03697cc97a66...` | `0x2544` | 5 项 | `NORMAL` | 未通过 |
 
 ## 3. 回调函数锚点物理行号精准核验与偏差诊断明细表
 
@@ -92,8 +92,6 @@
 
 ## 6. 退化样本隔离说明 (Degeneracy Handling)
 
-- **Hook `0x1af6269a7e53422406ff2410b8ed5590f610aacc` (#5 PremiumLaunchHook)**: 样本量退化（实测观测样本数 n=2 < 10 门限，触发 DEGENERATE 状态，严格排除出常规有效样本总判）
-- **Hook `0xa4e6f5500e88691fdcb289aa0e99067481434880` (#9 ArrakisPrivateHook)**: 样本量退化（实测观测样本数 n=2 < 10 门限，触发 DEGENERATE 状态，严格排除出常规有效样本总判）
 
 ---
 *报告由 tools/chain_census/t021_sourceanchors.py 机械化审计程序自动生成，无任何预设写死结论，所有判定由判据变量与真实差值驱动。*
