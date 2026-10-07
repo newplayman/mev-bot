@@ -268,6 +268,8 @@ def decode_v3_address(hex_str: Any) -> str:
     raw = _clean_hex(hex_str)
     if len(raw) != 64:
         raise ValueError(f"address hex length must be exactly 64 chars, got {len(raw)}")
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", raw) or int(raw[:24], 16) != 0:
+        raise ValueError("Address ABI padding or hex invalid")
     addr_part = raw[-40:].lower()
     if addr_part == "0000000000000000000000000000000000000000":
         raise ValueError("address is zero address")
@@ -294,9 +296,9 @@ class CoherentRpcClient:
             raise GuardViolationError(f"RPC URL rejected: {rpc_url!r}. Only {ALLOWED_RPC_URL} is permitted.")
         if not health_file or not pause_file:
             raise GuardViolationError("Mandatory health and pause paths must be specified.")
-        if not math.isfinite(max_health_age_s) or not 0 < max_health_age_s <= 1.0:
+        if isinstance(max_health_age_s, bool) or not math.isfinite(max_health_age_s) or not 0 < max_health_age_s <= 1.0:
             raise GuardViolationError("Health age must be finite and <= 1.0s")
-        if not math.isfinite(wall_budget_s) or not 0 < wall_budget_s <= 90.0:
+        if isinstance(wall_budget_s, bool) or not math.isfinite(wall_budget_s) or not 0 < wall_budget_s <= 90.0:
             raise GuardViolationError("Wall budget must be finite and <= 90.0s")
 
         self.rpc_url = rpc_url
@@ -342,6 +344,8 @@ class CoherentRpcClient:
             raise SubcallBudgetExceededError(
                 f"Exceeded max RPC subcalls budget: {self.subcalls_count + 1} > {MAX_RPC_SUBCALLS}"
             )
+        if method == "eth_call":
+            raise GuardViolationError("State getters must use validated pinned batch")
         self.subcalls_count += 1
         self.dispatches_count += 1
 
@@ -376,6 +380,8 @@ class CoherentRpcClient:
             if not isinstance(resp, dict):
                 meta["status"] = "INVALID_RESPONSE_TYPE"
                 return None, {"message": f"Expected dict response, got {type(resp).__name__}"}, meta
+            if resp.get("id") != payload["id"] or isinstance(resp.get("id"), bool):
+                return None, {"message": "single_response_id_mismatch"}, meta
             if "error" in resp and resp["error"] is not None:
                 meta["status"] = "RPC_ERROR"
                 return None, resp["error"], meta
@@ -422,6 +428,10 @@ class CoherentRpcClient:
 
         for req in batch_requests:
             req_id = req["id"]
+            if not isinstance(req_id, int) or isinstance(req_id, bool):
+                raise GuardViolationError("Batch id must be integer")
+            if req.get("data") not in V3_SELECTORS.values() or not re.fullmatch(r"0x[0-9a-fA-F]{40}", str(req.get("to"))):
+                raise GuardViolationError("Only static V3 getters and valid pool addresses")
             if req_id in seen_ids:
                 raise GuardViolationError(f"Duplicate batch request id {req_id}")
             seen_ids.add(req_id)
@@ -434,6 +444,8 @@ class CoherentRpcClient:
             if not isinstance(block_ref, dict) or "blockHash" not in block_ref or block_ref.get("requireCanonical") is not True:
                 raise GuardViolationError("Batch call must use EIP-1898 blockref {'blockHash': ..., 'requireCanonical': True}")
 
+            if set(block_ref) != {"blockHash", "requireCanonical"} or not re.fullmatch(r"0x[0-9a-fA-F]{64}", str(block_ref["blockHash"])):
+                raise GuardViolationError("Invalid pinned block reference")
             rpc_payload_list.append({
                 "jsonrpc": "2.0",
                 "id": req_id,
@@ -587,7 +599,7 @@ def run_coherent_probe(
     # Re-read original N header again to catch hash change
     recheck_res, recheck_err, recheck_meta = rpc_client.call("eth_getBlockByNumber", [target_hex, False])
     recheck_hash = recheck_res.get("hash") if isinstance(recheck_res, dict) else None
-    hash_matched = (recheck_hash == header_hash)
+    hash_matched = (not recheck_err and recheck_hash == header_hash and recheck_res.get("number") == h_res.get("number"))
 
     # Step 6: Parse batch responses and detect EIP-1898 support
     field_records_by_pool: Dict[str, Dict[str, Any]] = {p: {} for p in pools}
@@ -687,7 +699,7 @@ def run_coherent_probe(
 
             # fee uint24 > 0
             fee_val = p_fields["fee"]["decoded"]
-            if not isinstance(fee_val, int) or fee_val <= 0:
+            if not isinstance(fee_val, int) or not 0 <= fee_val < 1000000:
                 p_coherent = False
                 p_reasons.append(f"fee_non_positive={fee_val}")
             else:
@@ -768,7 +780,9 @@ def run_coherent_probe(
         conclusion_parts.append(
             f"判定：区块头哈希前后不匹配（原始={header_hash}，复测={recheck_hash}），一致性样本无法认证。"
         )
-    elif all_pools_coherent and valid_decoded_fields_count == total_expected_fields:
+    elif (all_pools_coherent and valid_decoded_fields_count == total_expected_fields
+          and batch_meta.get("status") == "OK"
+          and len({(p["token0"], p["token1"]) for p in pool_coherence.values()}) == 1):
         final_verdict = "COHERENT_VERIFIED"
         conclusion_parts.append(
             f"判定：在指定区块哈希锁定下，EIP-1898 单批次 {total_expected_fields} 项状态调用均返回有效且同时自洽数据（L>0, token0<token1, 头部哈希差值=0）。"

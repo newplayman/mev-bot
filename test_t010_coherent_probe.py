@@ -526,3 +526,24 @@ class TestCoherenceProbeWorkflow(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class PrimaryAcceptanceRegression(unittest.TestCase):
+    def test_invalid_address_padding_and_boolean_limits(self):
+        with self.assertRaises(ValueError):
+            decode_v3_address("0x" + f"{(1 << 200) + 123:064x}")
+        with self.assertRaises(GuardViolationError):
+            CoherentRpcClient(health_file="fixture", pause_file="fixture_pause", wall_budget_s=True)
+
+    def test_duplicate_valid_batch_cannot_verify(self):
+        fixture = TestCoherenceProbeWorkflow()
+        fixture.setUp()
+        original = fixture._build_mock_transport()
+        def duplicate(url, body, timeout):
+            response = json.loads(original(url, body, timeout))
+            if isinstance(response, list):
+                response.append(response[0])
+            return json.dumps(response).encode()
+        client = CoherentRpcClient(health_file=fixture.health_path, pause_file=fixture.pause_path, transport_fn=duplicate)
+        result = run_coherent_probe(client)
+        self.assertEqual(result["batch_meta"]["status"], "ID_VALIDATION_FAILED")
+        self.assertNotEqual(result["metrics"]["final_verdict"], "COHERENT_VERIFIED")
