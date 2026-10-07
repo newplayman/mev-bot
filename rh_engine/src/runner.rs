@@ -1461,6 +1461,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         pair_persistence,
         args.eth_price_usd,
     );
+    if mode != EngineMode::Shadow {
+        let gate_probe = gate.clone();
+        pl.set_gate_in_flight_reader(Arc::new(move || gate_probe.has_in_flight()));
+    }
     pl.set_worker_channels(worker_pool.job_sender(), worker_pool.result_receiver());
     pl.startup_eager_bootstrap_live(initial_head);
 
