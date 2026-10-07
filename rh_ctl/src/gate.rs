@@ -15,6 +15,10 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
+const _: () = {
+    assert!(crate::error::RefusalReason::VARIANT_COUNT <= 32);
+};
+
 /// Snapshot of the lease state stored in a lock-free SeqLock.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LeaseSnapshot {
@@ -1720,6 +1724,19 @@ impl Gate {
             self.refusal_counters[idx].load(Ordering::Relaxed)
         } else {
             0
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refusal_counters_capacity_covers_all_variants() {
+        assert!(RefusalReason::VARIANT_COUNT <= 32);
+        for variant in RefusalReason::ALL {
+            assert!((variant as usize) < 32);
         }
     }
 }

@@ -73,6 +73,39 @@ pub enum RefusalReason {
 }
 
 impl RefusalReason {
+    pub const ALL: [Self; 28] = [
+        Self::NoValidLease,
+        Self::LeaseExpired,
+        Self::OrdersLeftZero,
+        Self::SpendInsufficient,
+        Self::HeartbeatTimeout,
+        Self::GovernorNotOk,
+        Self::PreviousOutcomeAckPending,
+        Self::KillFilePresent,
+        Self::KeysNotMet,
+        Self::StateFlockNotHeld,
+        Self::InFlightFull,
+        Self::StaleQuoteBlock,
+        Self::NonceMismatch,
+        Self::Halted,
+        Self::WallTimeDrift,
+        Self::HeadBlockMismatch,
+        Self::HeadNonMonotonic,
+        Self::HeadStale,
+        Self::InvalidExecutor,
+        Self::RefuseMode,
+        Self::JournalFull,
+        Self::OrderIdTooLong,
+        Self::GasPerOrderExceeded,
+        Self::NonceMismatchPreSend,
+        Self::NonceAheadOfChain,
+        Self::NonceAheadWithinGrace,
+        Self::NoncePollerStale,
+        Self::SignerLimitExceeded,
+    ];
+
+    pub const VARIANT_COUNT: usize = Self::ALL.len();
+
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::NoValidLease => "NO_VALID_LEASE",
