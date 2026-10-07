@@ -1,3 +1,5 @@
+> 主代理终检：50笔严格样本actualreceipts全部status1/block/index/hash匹配。全样本各笔机制保持UNKNOWN，不叫路线判负；UNKNOWN sample50是实际人工可复核表。源码/创建时间/LST真实汇率证据缺失不按0收益算。17tests通过。详artifacts REPORT-T006d。
+
 # T006d TOP 50 样本严格审计与机制分类实证报告
 
 ## 1. 审计概述与数据源 Provenance

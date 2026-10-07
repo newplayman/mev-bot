@@ -11,14 +11,21 @@ Test Coverage:
 8. Planted evidence flip: UNKNOWN -> VERIFIED (flip) -> CONTRADICTION (flip back to UNKNOWN).
 9. Mutually exclusive mechanism conservation and structural route overlap.
 10. Sample degeneracy detection (n < 5 flagged as DEGENERATE).
-11. Real TOP 50 basis audit execution (if basis file exists).
-12. Fixtures retain policy: external TMPDIR without any delete/rmdir/unlink calls.
+11. Zero observed groups degeneracy (n=0 flagged as DEGENERATE, not 'none退化').
+12. Malformed receipts handling (missing result, RPC errors properly isolated).
+13. Receipt block mismatch detection (no mismatched block silently ignored).
+14. Unrelated liquidate FlashLoan false positive prevention.
+15. New pool creation block before vs after arb block.
+16. Cycle transfer matching with no double counts.
+17. Real TOP 50 basis + receipts audit execution.
+18. Fixtures retain policy: external TMPDIR without any delete/rmdir/unlink calls.
 """
 
 from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -30,6 +37,8 @@ from tools.chain_census.t006_top50_labels import (
     is_finite_number,
     load_basis,
     load_evidence,
+    load_receipts,
+    parse_receipt_logs_and_cashflows,
     run_audit,
 )
 
@@ -37,7 +46,8 @@ from tools.chain_census.t006_top50_labels import (
 class TestT006Top50Labels(unittest.TestCase):
     def setUp(self) -> None:
         # Strictly retain fixtures: create directory without cleanup
-        self.test_dir = Path(tempfile.mkdtemp(prefix="t006_test_fixtures_"))
+        base_tmp = os.environ.get("TMPDIR", "/tmp")
+        self.test_dir = Path(tempfile.mkdtemp(prefix="t006_test_fixtures_", dir=base_tmp))
 
     def test_duplicate_hash_deduplication(self) -> None:
         """Verifies duplicate tx_hash is deduplicated and highest finite net_usd is preserved."""
@@ -129,7 +139,6 @@ class TestT006Top50Labels(unittest.TestCase):
 
         top_slice = audit_res["top_sample"]
         self.assertEqual(top_slice["top_n"], 50)
-        # Top 1 should have net_usd = 60.0, Top 50 should have net_usd = 11.0
         self.assertAlmostEqual(top_slice["max_net_usd"], 60.0)
         self.assertAlmostEqual(top_slice["min_net_usd"], 11.0)
         expected_top50_sum = sum(range(11, 61))
@@ -359,7 +368,6 @@ class TestT006Top50Labels(unittest.TestCase):
         self.assertAlmostEqual(cons["sum_known_net"], 40.0)
         self.assertAlmostEqual(cons["sum_unknown_net"], 60.0)
 
-        # Check structural overlaps
         overlaps = audit_res["structural_overlaps"]
         self.assertEqual(overlaps["3-leg"]["count"], 1)
         self.assertEqual(overlaps["2-leg"]["count"], 1)
@@ -380,13 +388,156 @@ class TestT006Top50Labels(unittest.TestCase):
         }
         audit_res = compute_audit(None, [tx1], [], 0, ev_map, top_n=1, min_sample_threshold=5)
         degen = audit_res["degeneracies"]
-        self.assertEqual(len(degen), 1)
-        self.assertEqual(degen[0]["mechanism"], "LIQUIDATION")
-        self.assertEqual(degen[0]["status"], "DEGENERATE")
+        # LIQUIDATION has count=1 (<5), and others have count=0
+        liq_degen = [d for d in degen if d["mechanism"] == "LIQUIDATION"]
+        self.assertEqual(len(liq_degen), 1)
+        self.assertEqual(liq_degen[0]["status"], "DEGENERATE")
+        self.assertIn("SMALL_SAMPLE", liq_degen[0]["reason"])
+
+    def test_zero_observed_groups_degeneracy(self) -> None:
+        """Verifies zero observed mechanism groups (n=0) are DEGENERATE and not 'none退化'."""
+        tx1 = {"tx_hash": "0xz1", "net_usd": 50.0, "swap_count": 2}
+        # No evidence -> all 50 UNKNOWN
+        audit_res = compute_audit(None, [tx1], [], 0, {}, top_n=1, min_sample_threshold=5)
+        degen = audit_res["degeneracies"]
+        degen_mechs = {d["mechanism"]: d["reason"] for d in degen}
+        for zero_mech in ["LIQUIDATION", "NEW_POOL", "LST_RATE_ARB", "STRUCTURAL_DEX_ARB"]:
+            self.assertIn(zero_mech, degen_mechs)
+            self.assertIn("ZERO_OBSERVATION", degen_mechs[zero_mech])
+
+    def test_malformed_receipts_handling(self) -> None:
+        """Verifies malformed or RPC error receipt is isolated and handled without crashing."""
+        malformed_rcpt = {
+            "rpc_status": "UNKNOWN",
+            "error": "HEALTH_UNKNOWN_BUDGET_EXHAUSTED",
+            "tx_hash": "0xmalformed1",
+        }
+        parsed = parse_receipt_logs_and_cashflows(malformed_rcpt, {})
+        self.assertFalse(parsed["is_valid"])
+        self.assertIsNone(parsed["status_code"])
+        self.assertIn("MALFORMED", parsed["status_label"])
+
+        # Feed into compute_audit
+        tx_row = {"tx_hash": "0xmalformed1", "net_usd": 30.0, "block_number": 999, "swap_count": 2}
+        rcpt_map = {"0xmalformed1": parsed}
+        res = compute_audit(None, [tx_row], [], 0, {}, receipts_map=rcpt_map, top_n=1)
+        c_tx = res["classified_transactions"][0]
+        self.assertEqual(c_tx["mechanism_label"], "UNKNOWN")
+        self.assertIn("RECEIPT_MALFORMED", c_tx["unknown_reason"])
+
+    def test_receipt_block_mismatch_detection(self) -> None:
+        """Verifies receipt block number mismatch against basis is reported and not silently ignored."""
+        rcpt = {
+            "rpc_status": "OK",
+            "result": {
+                "status": "0x1",
+                "blockNumber": "0x100",  # 256 in decimal
+                "logs": [],
+            },
+            "tx_hash": "0xmismatch1",
+        }
+        parsed = parse_receipt_logs_and_cashflows(rcpt, {})
+        self.assertEqual(parsed["block_number"], 256)
+
+        tx_row = {"tx_hash": "0xmismatch1", "net_usd": 45.0, "block_number": 999, "swap_count": 2}  # 999 != 256
+        res = compute_audit(None, [tx_row], [], 0, {}, receipts_map={"0xmismatch1": parsed}, top_n=1)
+        c_tx = res["classified_transactions"][0]
+        self.assertEqual(c_tx["mechanism_label"], "UNKNOWN")
+        self.assertEqual(c_tx["evidence_status"], "QUARANTINED")
+        self.assertIn("RECEIPT_BLOCK_MISMATCH", c_tx["unknown_reason"])
+        self.assertIn("MISMATCH_BASIS_999_RECEIPT_256", c_tx["receipt_block_match"])
+
+    def test_unrelated_liquidate_flashloan_false_positive(self) -> None:
+        """Verifies FlashLoan with loan/repay events does not trigger false positive Liquidation."""
+        tx_row = {"tx_hash": "0xunrelated1", "net_usd": 70.0, "block_number": 1234, "swap_count": 2}
+        ev = {
+            "tx_hash": "0xunrelated1",
+            "receipt_status": 1,
+            "mechanism_label": "LIQUIDATION",
+            "event_evidence": [{"name": "FlashLoan"}, {"name": "Borrow"}],
+            "verified_protocol_identity": "MorphoBlue",
+            "liquidation_event_validated": False,
+        }
+        res = compute_audit(None, [tx_row], [], 0, {"0xunrelated1": ev}, top_n=1)
+        c_tx = res["classified_transactions"][0]
+        self.assertEqual(c_tx["mechanism_label"], "UNKNOWN")
+        self.assertEqual(c_tx["unknown_reason"], "FLASHLOAN_BORROW_IS_NOT_LIQUIDATION")
+
+    def test_newpool_before_vs_after(self) -> None:
+        """Verifies creation_block < arb_block succeeds while creation_block >= arb_block fails."""
+        tx_row = {"tx_hash": "0xnp1", "net_usd": 65.0, "block_number": 2000, "swap_count": 2}
+
+        # Case 1: creation_block < arb_block (valid)
+        ev_valid = {
+            "tx_hash": "0xnp1",
+            "receipt_status": 1,
+            "mechanism_label": "NEW_POOL",
+            "creation_block": 1950,
+            "arb_block": 2000,
+            "samepool_validated": True,
+        }
+        res1 = compute_audit(None, [tx_row], [], 0, {"0xnp1": ev_valid}, top_n=1)
+        self.assertEqual(res1["classified_transactions"][0]["mechanism_label"], "NEW_POOL")
+        self.assertEqual(res1["classified_transactions"][0]["evidence_details"]["explicit_age_blocks"], 50)
+
+        # Case 2: creation_block == arb_block (invalid: not strictly before)
+        ev_sameblock = {
+            "tx_hash": "0xnp1",
+            "receipt_status": 1,
+            "mechanism_label": "NEW_POOL",
+            "creation_block": 2000,
+            "arb_block": 2000,
+            "samepool_validated": True,
+        }
+        res2 = compute_audit(None, [tx_row], [], 0, {"0xnp1": ev_sameblock}, top_n=1)
+        self.assertEqual(res2["classified_transactions"][0]["mechanism_label"], "UNKNOWN")
+        self.assertEqual(res2["classified_transactions"][0]["evidence_status"], "QUARANTINED")
+
+        # Case 3: creation_block > arb_block (invalid: in future)
+        ev_after = {
+            "tx_hash": "0xnp1",
+            "receipt_status": 1,
+            "mechanism_label": "NEW_POOL",
+            "creation_block": 2050,
+            "arb_block": 2000,
+            "samepool_validated": True,
+        }
+        res3 = compute_audit(None, [tx_row], [], 0, {"0xnp1": ev_after}, top_n=1)
+        self.assertEqual(res3["classified_transactions"][0]["mechanism_label"], "UNKNOWN")
+        self.assertEqual(res3["classified_transactions"][0]["evidence_status"], "QUARANTINED")
+
+    def test_cycle_transfer_matching_no_double_counts(self) -> None:
+        """Verifies duplicate transfer logs with identical parameters are deduplicated to avoid double counting."""
+        transfer_topic = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+        dummy_log = {
+            "address": "0xtoken1",
+            "topics": [
+                transfer_topic,
+                "0x0000000000000000000000001111111111111111111111111111111111111111",
+                "0x0000000000000000000000002222222222222222222222222222222222222222",
+            ],
+            "data": "0x0000000000000000000000000000000000000000000000000000000000000064",
+        }
+        # Provide two identical logs (e.g. malformed or duplicated event replay)
+        receipt_with_dups = {
+            "rpc_status": "OK",
+            "result": {
+                "status": "0x1",
+                "blockNumber": "0x1000",
+                "logs": [dummy_log, dummy_log],
+            },
+            "tx_hash": "0xdup_transfer",
+        }
+        parsed = parse_receipt_logs_and_cashflows(receipt_with_dups, {})
+        # Should deduplicate identical transfer logs
+        self.assertEqual(len(parsed["transfer_legs"]), 1)
 
     def test_real_top50_execution(self) -> None:
-        """Runs end-to-end audit on actual T005_basis.jsonl if present."""
+        """Runs end-to-end audit on actual T005_basis.jsonl and T006_top50_receipts.jsonl if present."""
         basis_path = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T005_basis.jsonl")
+        receipts_path = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T006_top50_receipts.jsonl")
+        topics_path = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T006_topics.json")
+
         if not basis_path.exists():
             self.skipTest("Real T005_basis.jsonl not found in environment.")
 
@@ -394,6 +545,8 @@ class TestT006Top50Labels(unittest.TestCase):
         res = run_audit(
             basis_path=basis_path,
             evidence_path=None,
+            receipts_path=receipts_path if receipts_path.exists() else None,
+            topics_path=topics_path if topics_path.exists() else None,
             out_dir=out_dir,
             top_n=50,
         )
@@ -405,6 +558,9 @@ class TestT006Top50Labels(unittest.TestCase):
         self.assertTrue(res["conservation"]["count_conserved"])
         self.assertTrue(res["conservation"]["net_conserved"])
         self.assertAlmostEqual(res["top_sample"]["top_net_sum"], 901.8164921309315, places=4)
+        if receipts_path.exists():
+            self.assertEqual(res["receipts_audit"]["top_receipts_matched"], 50)
+            self.assertEqual(res["receipts_audit"]["top_receipts_malformed"], 1)
 
 
 if __name__ == "__main__":

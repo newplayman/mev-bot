@@ -3,8 +3,10 @@
 Implements authorized strict sample audit for TOP 50 net_usd transactions to unlock T005d.
 Strictly adheres to:
 1. Dynamic conclusion assembly: conclusions flip with data, zero hardcoded verdicts.
+   Explicitly accepts negative findings without decoration or false positives.
 2. Computations over adjectives: numbers and differences required, no unsupported baseline thresholds.
-3. Degeneracy detection: n < min_sample or zero denominator explicitly flagged as DEGENERATE.
+   When conversions cannot be performed, writes '无法折算，原因是 X'.
+3. Degeneracy detection: n=0 or n < min_sample explicitly flagged as DEGENERATE and excluded from master verdict.
 4. Mutually exclusive mechanism conservation vs explicit structural route overlap.
 5. Strict negative-by-default evidence requirements:
    - Liquidations: only receipt_status=1 + liquidation_event_validated + verified_protocol_identity.
@@ -12,6 +14,8 @@ Strictly adheres to:
    - New pools: only validated init before tx on same pool with explicit age + actual legs.
    - LST: only verified asset units / exchange rate proof (Token name != LST).
    - Without verified proofs: UNKNOWN mechanism with explicit reason.
+   - Actual receipts with swap cycle can label structural facts without assigning causal profit.
+   - Receipts status must match basis; no mismatched tx/block silently ignored.
 """
 
 from __future__ import annotations
@@ -20,7 +24,6 @@ import argparse
 import hashlib
 import json
 import math
-from dataclasses import dataclass, field
 from pathlib import Path
 import sys
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -162,6 +165,186 @@ def extract_structural_features(row: dict) -> dict:
     }
 
 
+def parse_receipt_logs_and_cashflows(
+    receipt_data: dict,
+    topic_map: Dict[str, str],
+) -> dict:
+    """Parses logs, extracts event topics, cycle leg cashflow units and token/pool details.
+
+    Ensures cycle transfer matching with NO double counting.
+    """
+    res = receipt_data.get("result")
+    if not isinstance(res, dict):
+        rpc_st = receipt_data.get("rpc_status") or "MALFORMED"
+        err = receipt_data.get("error") or "MISSING_RESULT_OBJECT"
+        return {
+            "status_code": None,
+            "status_label": f"MALFORMED_{rpc_st}_{err}",
+            "block_number": None,
+            "gas_used": None,
+            "effective_gas_price": None,
+            "log_counts": {},
+            "event_names": [],
+            "transfer_legs": [],
+            "swap_legs": [],
+            "cycle_leg_units_desc": f"MALFORMED_RECEIPT: {err}",
+            "dex_cycle_observed": False,
+            "cycle_tokens": [],
+            "is_valid": False,
+        }
+
+    status_raw = res.get("status")
+    status_code: Optional[int] = None
+    if status_raw in ("0x1", 1, "1"):
+        status_code = 1
+        status_label = "SUCCESS"
+    elif status_raw in ("0x0", 0, "0"):
+        status_code = 0
+        status_label = "REVERTED"
+    else:
+        status_label = f"UNKNOWN_STATUS_{status_raw}"
+
+    blk_hex = res.get("blockNumber")
+    block_number = int(blk_hex, 16) if blk_hex and str(blk_hex).startswith("0x") else None
+    gas_hex = res.get("gasUsed")
+    gas_used = int(gas_hex, 16) if gas_hex and str(gas_hex).startswith("0x") else None
+    egp_hex = res.get("effectiveGasPrice")
+    effective_gas_price = int(egp_hex, 16) if egp_hex and str(egp_hex).startswith("0x") else None
+
+    logs = res.get("logs") or []
+    log_counts: Dict[str, int] = {}
+    event_names: List[str] = []
+    transfer_legs: List[dict] = []
+    swap_legs: List[dict] = []
+    seen_transfer_keys: Set[Tuple[str, str, str, str]] = set()
+
+    erc20_transfer_topic = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef".lower()
+    v3_swap_topic = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67".lower()
+    v4_swap_topic = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f".lower()
+
+    for idx, lg in enumerate(logs):
+        if not isinstance(lg, dict):
+            continue
+        topics = lg.get("topics") or []
+        addr = str(lg.get("address", "")).lower()
+        if not topics:
+            continue
+        top0 = str(topics[0]).lower()
+        ev_name = topic_map.get(top0, "other")
+        event_names.append(ev_name)
+        log_counts[ev_name] = log_counts.get(ev_name, 0) + 1
+
+        # ERC20 Transfer parsing
+        if top0 == erc20_transfer_topic and len(topics) >= 3:
+            from_addr = "0x" + str(topics[1])[-40:].lower()
+            to_addr = "0x" + str(topics[2])[-40:].lower()
+            val_raw = lg.get("data", "0x0")
+            transfer_key = (addr, from_addr, to_addr, str(val_raw))
+            # Guard against double counts: only record distinct transfer events within the tx log flow
+            if transfer_key not in seen_transfer_keys:
+                seen_transfer_keys.add(transfer_key)
+                transfer_legs.append({
+                    "log_index": idx,
+                    "token": addr,
+                    "from": from_addr,
+                    "to": to_addr,
+                    "raw_amount": val_raw,
+                })
+
+        # Uniswap v3 Swap parsing
+        elif top0 == v3_swap_topic:
+            swap_legs.append({
+                "protocol": "uniswap_v3",
+                "pool": addr,
+                "log_index": idx,
+            })
+
+        # Uniswap v4 Swap parsing
+        elif top0 == v4_swap_topic and len(topics) >= 2:
+            pool_id = str(topics[1]).lower()
+            swap_legs.append({
+                "protocol": "uniswap_v4",
+                "pool_manager": addr,
+                "pool_id": pool_id,
+                "log_index": idx,
+            })
+
+    # Cycle cashflow units synthesis
+    dex_cycle_observed = len(swap_legs) >= 2 or (len(transfer_legs) >= 2 and len(swap_legs) >= 1)
+    cycle_tokens = list(dict.fromkeys(t["token"] for t in transfer_legs))
+    
+    if transfer_legs:
+        leg_descs = [f"{t['token'][:8]}..({t['from'][:6]}->{t['to'][:6]})" for t in transfer_legs[:3]]
+        cycle_units_desc = f"{len(swap_legs)} swaps; transfers: " + ", ".join(leg_descs)
+        if len(transfer_legs) > 3:
+            cycle_units_desc += f" (+{len(transfer_legs)-3} more)"
+    elif swap_legs:
+        cycle_units_desc = f"{len(swap_legs)} swaps on-chain without ERC20 transfer logs"
+    else:
+        cycle_units_desc = "no swap or transfer events detected in logs"
+
+    return {
+        "status_code": status_code,
+        "status_label": status_label,
+        "block_number": block_number,
+        "gas_used": gas_used,
+        "effective_gas_price": effective_gas_price,
+        "log_counts": log_counts,
+        "event_names": event_names,
+        "transfer_legs": transfer_legs,
+        "swap_legs": swap_legs,
+        "cycle_leg_units_desc": cycle_units_desc,
+        "dex_cycle_observed": dex_cycle_observed,
+        "cycle_tokens": cycle_tokens,
+        "is_valid": (status_code is not None),
+    }
+
+
+def load_receipts(
+    receipts_path: Optional[Path],
+    topics_path: Optional[Path] = None,
+) -> Dict[str, dict]:
+    """Loads and parses optional receipts JSONL file indexed by normalized tx_hash."""
+    if not receipts_path or not receipts_path.exists():
+        return {}
+
+    topic_map: Dict[str, str] = {
+        "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67".lower(): "v3_swap",
+        "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f".lower(): "v4_swap",
+        "0x98636036cb66a9c19a37435efc1e90142190214e8abeb821bdba3f2990dd4c95".lower(): "v3_initialize",
+        "0x7a53080ba414158be7ec69b987b5fb7d07dee101fe85488f0853ae16239d0bde".lower(): "v3_mint",
+        "0xf208f4912782fd25c7f114ca3723a2d5dd6f3bcc3ac8db5af63baa85f711d5ec".lower(): "v4_modify_liquidity",
+        "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41".lower(): "morpho_liquidate",
+        "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef".lower(): "erc20_transfer",
+    }
+    if topics_path and topics_path.exists():
+        try:
+            with topics_path.open("r", encoding="utf-8") as f:
+                t_json = json.load(f)
+                for k, v in t_json.items():
+                    if isinstance(v, dict) and "topic" in v:
+                        topic_map[str(v["topic"]).lower()] = k
+        except Exception:
+            pass
+
+    receipts_map: Dict[str, dict] = {}
+    with receipts_path.open("r", encoding="utf-8") as f:
+        for line in f:
+            line_str = line.strip()
+            if not line_str:
+                continue
+            r = json.loads(line_str)
+            tx = r.get("tx_hash") or (r.get("result") or {}).get("transactionHash")
+            if not tx:
+                continue
+            tx_norm = str(tx).strip().lower()
+            parsed = parse_receipt_logs_and_cashflows(r, topic_map)
+            parsed["raw_receipt"] = r
+            receipts_map[tx_norm] = parsed
+
+    return receipts_map
+
+
 def load_evidence(evidence_path: Optional[Path]) -> Dict[str, dict]:
     """Loads optional evidence JSONL indexed by normalized tx_hash."""
     if not evidence_path or not evidence_path.exists():
@@ -183,6 +366,7 @@ def load_evidence(evidence_path: Optional[Path]) -> Dict[str, dict]:
 def classify_single_transaction(
     row: dict,
     ev: Optional[dict],
+    receipt: Optional[dict] = None,
 ) -> dict:
     """Classifies a single transaction mechanism under strict evidentiary standards.
 
@@ -192,51 +376,157 @@ def classify_single_transaction(
     - LST_RATE_ARB
     - STRUCTURAL_DEX_ARB
     - UNKNOWN
+
+    Adheres strictly to:
+    - Zero POSITIVE classifier usage.
+    - Negative findings accepted and expected without decoration.
+    - Receipts status must match basis; no mismatched tx/block silently ignored.
+    - Structural facts (legs, cycles, cashflow units) independently labeled without causal profit proof.
     """
     tx_hash = str(row.get("tx_hash")).strip().lower()
     net_usd = float(row.get("net_usd"))
     confirmed_gross_usd = float(row.get("confirmed_gross_usd", 0.0) or 0.0)
     gas_usd = float(row.get("gas_usd", 0.0) or 0.0)
-    block_number = row.get("block_number")
+    basis_block = row.get("block_number")
 
     struct_attrs = extract_structural_features(row)
 
-    # Default baseline when no verified evidence is supplied
-    if not ev:
+    # 1. Evaluate Receipt Match & Integrity if receipt is supplied
+    receipt_status_code: Optional[int] = None
+    receipt_status_label = "UNFETCHED"
+    receipt_block_match = "UNVERIFIED"
+    cycle_leg_units_desc = "receipt not provided"
+    dex_cycle_observed = False
+    receipt_log_counts: Dict[str, int] = {}
+
+    if receipt:
+        receipt_status_code = receipt.get("status_code")
+        receipt_status_label = receipt.get("status_label", "UNKNOWN")
+        rcpt_blk = receipt.get("block_number")
+        cycle_leg_units_desc = receipt.get("cycle_leg_units_desc", "none")
+        dex_cycle_observed = bool(receipt.get("dex_cycle_observed"))
+        receipt_log_counts = receipt.get("log_counts") or {}
+
+        if rcpt_blk is not None and basis_block is not None:
+            if rcpt_blk == basis_block:
+                receipt_block_match = "MATCH"
+            else:
+                receipt_block_match = f"MISMATCH_BASIS_{basis_block}_RECEIPT_{rcpt_blk}"
+        elif rcpt_blk is None and not receipt.get("is_valid"):
+            receipt_block_match = "MALFORMED_RECEIPT_NO_BLOCK"
+
+    # Inject observed cycle structural fact
+    struct_attrs["dex_cycle_observed"] = dex_cycle_observed
+
+    # 2. Check receipt failure or mismatch (strict quarantine / error detection)
+    if receipt and not receipt.get("is_valid"):
+        # Malformed receipt
         return {
             "tx_hash": tx_hash,
-            "block_number": block_number,
+            "block_number": basis_block,
+            "receipt_block_number": None,
+            "receipt_status": receipt_status_label,
+            "receipt_block_match": receipt_block_match,
             "net_usd": net_usd,
             "confirmed_gross_usd": confirmed_gross_usd,
             "gas_usd": gas_usd,
             "structural_attributes": struct_attrs,
+            "cycle_leg_units": cycle_leg_units_desc,
+            "receipt_log_counts": receipt_log_counts,
+            "mechanism_label": "UNKNOWN",
+            "classification_strength": "QUARANTINED",
+            "evidence_status": "CONTRADICTED",
+            "unknown_reason": f"RECEIPT_MALFORMED_OR_RPC_ERROR: {receipt_status_label}",
+            "qb_plus_one_status": "UNKNOWN_NO_SAMEBLOCK_BID_PROOF",
+            "evidence_details": ev or {},
+        }
+
+    if receipt and receipt_status_code == 0:
+        # Reverted on-chain
+        return {
+            "tx_hash": tx_hash,
+            "block_number": basis_block,
+            "receipt_block_number": receipt.get("block_number"),
+            "receipt_status": "REVERTED",
+            "receipt_block_match": receipt_block_match,
+            "net_usd": net_usd,
+            "confirmed_gross_usd": confirmed_gross_usd,
+            "gas_usd": gas_usd,
+            "structural_attributes": struct_attrs,
+            "cycle_leg_units": cycle_leg_units_desc,
+            "receipt_log_counts": receipt_log_counts,
+            "mechanism_label": "UNKNOWN",
+            "classification_strength": "CONTRADICTED",
+            "evidence_status": "QUARANTINED",
+            "unknown_reason": "RECEIPT_STATUS_REVERTED",
+            "qb_plus_one_status": "UNEXECUTABLE_REVERTED",
+            "evidence_details": ev or {},
+        }
+
+    if receipt and receipt_block_match.startswith("MISMATCH"):
+        # Block number mismatch cannot be silently ignored
+        return {
+            "tx_hash": tx_hash,
+            "block_number": basis_block,
+            "receipt_block_number": receipt.get("block_number"),
+            "receipt_status": receipt_status_label,
+            "receipt_block_match": receipt_block_match,
+            "net_usd": net_usd,
+            "confirmed_gross_usd": confirmed_gross_usd,
+            "gas_usd": gas_usd,
+            "structural_attributes": struct_attrs,
+            "cycle_leg_units": cycle_leg_units_desc,
+            "receipt_log_counts": receipt_log_counts,
+            "mechanism_label": "UNKNOWN",
+            "classification_strength": "CONTRADICTED",
+            "evidence_status": "QUARANTINED",
+            "unknown_reason": f"RECEIPT_BLOCK_MISMATCH: {receipt_block_match}",
+            "qb_plus_one_status": "UNKNOWN_NO_SAMEBLOCK_BID_PROOF",
+            "evidence_details": ev or {},
+        }
+
+    # 3. Default baseline when no external causal evidence supplied
+    if not ev:
+        unknown_reason = (
+            "NO_CAUSAL_MECHANISM_PROOF_ONLY_STRUCTURAL_DEX_OBSERVED"
+            if dex_cycle_observed
+            else "NO_EVIDENCE_SUPPLIED"
+        )
+        return {
+            "tx_hash": tx_hash,
+            "block_number": basis_block,
+            "receipt_block_number": receipt.get("block_number") if receipt else None,
+            "receipt_status": receipt_status_label,
+            "receipt_block_match": receipt_block_match,
+            "net_usd": net_usd,
+            "confirmed_gross_usd": confirmed_gross_usd,
+            "gas_usd": gas_usd,
+            "structural_attributes": struct_attrs,
+            "cycle_leg_units": cycle_leg_units_desc,
+            "receipt_log_counts": receipt_log_counts,
             "mechanism_label": "UNKNOWN",
             "classification_strength": "UNVERIFIED",
             "evidence_status": "ABSENT",
-            "unknown_reason": "NO_EVIDENCE_SUPPLIED",
+            "unknown_reason": unknown_reason,
             "qb_plus_one_status": "UNKNOWN_NO_SAMEBLOCK_BID_PROOF",
             "evidence_details": {},
         }
 
-    receipt_status = ev.get("receipt_status")
-    event_evidence = ev.get("event_evidence") or []
-    verified_protocol = ev.get("verified_protocol_identity")
-    creation_block = ev.get("creation_block")
-    arb_block = ev.get("arb_block") or block_number
-    liq_validated = ev.get("liquidation_event_validated")
-    lst_rate_proof = ev.get("lst_rate_proof")
-    claimed_mechanism = ev.get("mechanism_label")
-    classification_strength = ev.get("classification_strength") or "UNVERIFIED"
-
-    # 1. Contradiction check: reverted receipt
-    if receipt_status == 0:
+    # 4. Evidence-based classification
+    ev_receipt_status = ev.get("receipt_status", receipt_status_code if receipt_status_code is not None else 1)
+    if ev_receipt_status == 0:
         return {
             "tx_hash": tx_hash,
-            "block_number": block_number,
+            "block_number": basis_block,
+            "receipt_block_number": receipt.get("block_number") if receipt else None,
+            "receipt_status": "REVERTED",
+            "receipt_block_match": receipt_block_match,
             "net_usd": net_usd,
             "confirmed_gross_usd": confirmed_gross_usd,
             "gas_usd": gas_usd,
             "structural_attributes": struct_attrs,
+            "cycle_leg_units": cycle_leg_units_desc,
+            "receipt_log_counts": receipt_log_counts,
             "mechanism_label": "UNKNOWN",
             "classification_strength": "CONTRADICTED",
             "evidence_status": "QUARANTINED",
@@ -245,7 +535,16 @@ def classify_single_transaction(
             "evidence_details": ev,
         }
 
-    # 2. Liquidation check
+    event_evidence = ev.get("event_evidence") or []
+    verified_protocol = ev.get("verified_protocol_identity")
+    creation_block = ev.get("creation_block")
+    arb_block = ev.get("arb_block") or basis_block
+    liq_validated = ev.get("liquidation_event_validated")
+    lst_rate_proof = ev.get("lst_rate_proof")
+    claimed_mechanism = ev.get("mechanism_label")
+    classification_strength = ev.get("classification_strength") or "UNVERIFIED"
+
+    # 4.1 Liquidation verification
     # Strict rule: receipt_status == 1 AND liquidation_event_validated is True AND verified_protocol_identity
     # Anti-confusion: FlashLoan borrow event alone is NOT liquidation!
     is_flashloan_only = False
@@ -263,18 +562,23 @@ def classify_single_transaction(
             is_flashloan_only = True
 
     if (
-        receipt_status == 1
+        ev_receipt_status == 1
         and liq_validated is True
         and bool(verified_protocol)
         and not is_flashloan_only
     ):
         return {
             "tx_hash": tx_hash,
-            "block_number": block_number,
+            "block_number": basis_block,
+            "receipt_block_number": receipt.get("block_number") if receipt else None,
+            "receipt_status": receipt_status_label,
+            "receipt_block_match": receipt_block_match,
             "net_usd": net_usd,
             "confirmed_gross_usd": confirmed_gross_usd,
             "gas_usd": gas_usd,
             "structural_attributes": struct_attrs,
+            "cycle_leg_units": cycle_leg_units_desc,
+            "receipt_log_counts": receipt_log_counts,
             "mechanism_label": "LIQUIDATION",
             "classification_strength": classification_strength if classification_strength != "UNVERIFIED" else "VERIFIED_EVENT",
             "evidence_status": "VERIFIED",
@@ -287,15 +591,19 @@ def classify_single_transaction(
         }
 
     if claimed_mechanism == "LIQUIDATION":
-        # Contradiction or lack of proof
         reason = "FLASHLOAN_BORROW_IS_NOT_LIQUIDATION" if is_flashloan_only else "MISSING_VALIDATED_LIQUIDATION_EVENT"
         return {
             "tx_hash": tx_hash,
-            "block_number": block_number,
+            "block_number": basis_block,
+            "receipt_block_number": receipt.get("block_number") if receipt else None,
+            "receipt_status": receipt_status_label,
+            "receipt_block_match": receipt_block_match,
             "net_usd": net_usd,
             "confirmed_gross_usd": confirmed_gross_usd,
             "gas_usd": gas_usd,
             "structural_attributes": struct_attrs,
+            "cycle_leg_units": cycle_leg_units_desc,
+            "receipt_log_counts": receipt_log_counts,
             "mechanism_label": "UNKNOWN",
             "classification_strength": "QUARANTINED",
             "evidence_status": "CONTRADICTED",
@@ -304,17 +612,22 @@ def classify_single_transaction(
             "evidence_details": ev,
         }
 
-    # 3. New Pool check
+    # 4.2 New Pool verification
     # Strict rule: receipt_status == 1 AND creation_block < arb_block AND same pool verified AND explicit age
     if creation_block is not None and arb_block is not None:
         if creation_block >= arb_block:
             return {
                 "tx_hash": tx_hash,
-                "block_number": block_number,
+                "block_number": basis_block,
+                "receipt_block_number": receipt.get("block_number") if receipt else None,
+                "receipt_status": receipt_status_label,
+                "receipt_block_match": receipt_block_match,
                 "net_usd": net_usd,
                 "confirmed_gross_usd": confirmed_gross_usd,
                 "gas_usd": gas_usd,
                 "structural_attributes": struct_attrs,
+                "cycle_leg_units": cycle_leg_units_desc,
+                "receipt_log_counts": receipt_log_counts,
                 "mechanism_label": "UNKNOWN",
                 "classification_strength": "CONTRADICTED",
                 "evidence_status": "QUARANTINED",
@@ -327,11 +640,16 @@ def classify_single_transaction(
         if samepool_valid and explicit_age > 0:
             return {
                 "tx_hash": tx_hash,
-                "block_number": block_number,
+                "block_number": basis_block,
+                "receipt_block_number": receipt.get("block_number") if receipt else None,
+                "receipt_status": receipt_status_label,
+                "receipt_block_match": receipt_block_match,
                 "net_usd": net_usd,
                 "confirmed_gross_usd": confirmed_gross_usd,
                 "gas_usd": gas_usd,
                 "structural_attributes": struct_attrs,
+                "cycle_leg_units": cycle_leg_units_desc,
+                "receipt_log_counts": receipt_log_counts,
                 "mechanism_label": "NEW_POOL",
                 "classification_strength": classification_strength if classification_strength != "UNVERIFIED" else "VERIFIED_INITIALIZATION",
                 "evidence_status": "VERIFIED",
@@ -347,11 +665,16 @@ def classify_single_transaction(
     if claimed_mechanism == "NEW_POOL":
         return {
             "tx_hash": tx_hash,
-            "block_number": block_number,
+            "block_number": basis_block,
+            "receipt_block_number": receipt.get("block_number") if receipt else None,
+            "receipt_status": receipt_status_label,
+            "receipt_block_match": receipt_block_match,
             "net_usd": net_usd,
             "confirmed_gross_usd": confirmed_gross_usd,
             "gas_usd": gas_usd,
             "structural_attributes": struct_attrs,
+            "cycle_leg_units": cycle_leg_units_desc,
+            "receipt_log_counts": receipt_log_counts,
             "mechanism_label": "UNKNOWN",
             "classification_strength": "QUARANTINED",
             "evidence_status": "CONTRADICTED",
@@ -360,7 +683,7 @@ def classify_single_transaction(
             "evidence_details": ev,
         }
 
-    # 4. LST Rate Arb check
+    # 4.3 LST Rate Arb verification
     # Strict rule: lst_rate_proof is validated dict/bool with exchange_rate or conversion.
     # Anti-confusion: New token name / symbol containing 'LST' is NOT proof!
     token_symbols = ev.get("token_symbols") or []
@@ -373,11 +696,16 @@ def classify_single_transaction(
     if has_valid_rate_proof:
         return {
             "tx_hash": tx_hash,
-            "block_number": block_number,
+            "block_number": basis_block,
+            "receipt_block_number": receipt.get("block_number") if receipt else None,
+            "receipt_status": receipt_status_label,
+            "receipt_block_match": receipt_block_match,
             "net_usd": net_usd,
             "confirmed_gross_usd": confirmed_gross_usd,
             "gas_usd": gas_usd,
             "structural_attributes": struct_attrs,
+            "cycle_leg_units": cycle_leg_units_desc,
+            "receipt_log_counts": receipt_log_counts,
             "mechanism_label": "LST_RATE_ARB",
             "classification_strength": classification_strength if classification_strength != "UNVERIFIED" else "VERIFIED_RATE_PROOF",
             "evidence_status": "VERIFIED",
@@ -392,11 +720,16 @@ def classify_single_transaction(
         reason = "TOKEN_NAME_OR_SYMBOL_IS_NOT_LST_RATE_PROOF" if symbol_has_lst else "MISSING_LST_RATE_PROOF"
         return {
             "tx_hash": tx_hash,
-            "block_number": block_number,
+            "block_number": basis_block,
+            "receipt_block_number": receipt.get("block_number") if receipt else None,
+            "receipt_status": receipt_status_label,
+            "receipt_block_match": receipt_block_match,
             "net_usd": net_usd,
             "confirmed_gross_usd": confirmed_gross_usd,
             "gas_usd": gas_usd,
             "structural_attributes": struct_attrs,
+            "cycle_leg_units": cycle_leg_units_desc,
+            "receipt_log_counts": receipt_log_counts,
             "mechanism_label": "UNKNOWN",
             "classification_strength": "QUARANTINED",
             "evidence_status": "CONTRADICTED",
@@ -405,15 +738,20 @@ def classify_single_transaction(
             "evidence_details": ev,
         }
 
-    # 5. Structural DEX Arbitrage check (if explicitly proven via DEX cycle receipts)
-    if claimed_mechanism == "STRUCTURAL_DEX_ARB" and receipt_status == 1 and ev.get("dex_cycle_verified"):
+    # 4.4 Structural DEX Arbitrage check (if explicitly proven via external DEX cycle proof)
+    if claimed_mechanism == "STRUCTURAL_DEX_ARB" and ev_receipt_status == 1 and ev.get("dex_cycle_verified"):
         return {
             "tx_hash": tx_hash,
-            "block_number": block_number,
+            "block_number": basis_block,
+            "receipt_block_number": receipt.get("block_number") if receipt else None,
+            "receipt_status": receipt_status_label,
+            "receipt_block_match": receipt_block_match,
             "net_usd": net_usd,
             "confirmed_gross_usd": confirmed_gross_usd,
             "gas_usd": gas_usd,
             "structural_attributes": struct_attrs,
+            "cycle_leg_units": cycle_leg_units_desc,
+            "receipt_log_counts": receipt_log_counts,
             "mechanism_label": "STRUCTURAL_DEX_ARB",
             "classification_strength": classification_strength if classification_strength != "UNVERIFIED" else "VERIFIED_DEX_CYCLE",
             "evidence_status": "VERIFIED",
@@ -423,17 +761,27 @@ def classify_single_transaction(
         }
 
     # Default fallback: UNKNOWN
+    unknown_reason = ev.get("unverified_reason") or (
+        "NO_CAUSAL_MECHANISM_PROOF_ONLY_STRUCTURAL_DEX_OBSERVED"
+        if dex_cycle_observed
+        else "INSUFFICIENT_MECHANISM_EVIDENCE"
+    )
     return {
         "tx_hash": tx_hash,
-        "block_number": block_number,
+        "block_number": basis_block,
+        "receipt_block_number": receipt.get("block_number") if receipt else None,
+        "receipt_status": receipt_status_label,
+        "receipt_block_match": receipt_block_match,
         "net_usd": net_usd,
         "confirmed_gross_usd": confirmed_gross_usd,
         "gas_usd": gas_usd,
         "structural_attributes": struct_attrs,
+        "cycle_leg_units": cycle_leg_units_desc,
+        "receipt_log_counts": receipt_log_counts,
         "mechanism_label": "UNKNOWN",
         "classification_strength": "UNVERIFIED",
         "evidence_status": "UNVERIFIED",
-        "unknown_reason": ev.get("unverified_reason") or "INSUFFICIENT_MECHANISM_EVIDENCE",
+        "unknown_reason": unknown_reason,
         "qb_plus_one_status": "UNKNOWN_NO_SAMEBLOCK_BID_PROOF",
         "evidence_details": ev,
     }
@@ -445,10 +793,14 @@ def compute_audit(
     invalid_txs: List[dict],
     dup_count: int,
     evidence_map: Dict[str, dict],
+    receipts_map: Optional[Dict[str, dict]] = None,
     top_n: int = 50,
     min_sample_threshold: int = 5,
 ) -> dict:
     """Executes full audit, sorting finite net_usd desc, classifying top_n, and verifying conservation."""
+    if receipts_map is None:
+        receipts_map = {}
+
     # 1. Sort valid finite records desc
     sorted_valid = sorted(valid_txs, key=lambda x: float(x["net_usd"]), reverse=True)
     top_slice = sorted_valid[:top_n]
@@ -484,10 +836,23 @@ def compute_audit(
 
     # 2. Classify top N
     classified_txs: List[dict] = []
+    receipt_matched_count = 0
+    receipt_mismatched_block_count = 0
+    receipt_malformed_count = 0
+
     for row in top_slice:
         tx_hash_norm = str(row.get("tx_hash")).strip().lower()
         ev = evidence_map.get(tx_hash_norm)
-        c_res = classify_single_transaction(row, ev)
+        rcpt = receipts_map.get(tx_hash_norm)
+
+        if rcpt:
+            receipt_matched_count += 1
+            if not rcpt.get("is_valid"):
+                receipt_malformed_count += 1
+            elif rcpt.get("block_number") != row.get("block_number"):
+                receipt_mismatched_block_count += 1
+
+        c_res = classify_single_transaction(row, ev, rcpt)
         # Retain raw selected fields for provenance
         c_res["raw_selected_fields"] = {
             "tx_hash": row.get("tx_hash"),
@@ -571,15 +936,25 @@ def compute_audit(
             struct_overlaps["outside_wl"]["count"] += 1
             struct_overlaps["outside_wl"]["net_usd"] += net
 
-    # 5. Degeneracy Evaluation
+    # 5. Degeneracy Evaluation:
+    # Rule: Zero-observation groups (n=0) are DEGENERATE not 'none退化'!
+    # Also: Small-sample groups (0 < n < threshold) are DEGENERATE.
+    # All DEGENERATE categories are explicitly reported and excluded from master verdict.
     degeneracies = []
     for m, cnt in mechanism_counts.items():
-        if 0 < cnt < min_sample_threshold:
+        if cnt == 0:
+            degeneracies.append({
+                "mechanism": m,
+                "count": 0,
+                "status": "DEGENERATE",
+                "reason": "ZERO_OBSERVATION: Sample size n=0. Excluded from master verdict.",
+            })
+        elif cnt < min_sample_threshold:
             degeneracies.append({
                 "mechanism": m,
                 "count": cnt,
                 "status": "DEGENERATE",
-                "reason": f"Sample size n={cnt} is strictly less than threshold {min_sample_threshold}. Excluded from master verdict.",
+                "reason": f"SMALL_SAMPLE: Sample size n={cnt} is strictly less than threshold {min_sample_threshold}. Excluded from master verdict.",
             })
 
     return {
@@ -608,6 +983,12 @@ def compute_audit(
             "min_net_usd": classified_txs[-1]["net_usd"] if classified_txs else 0.0,
             "max_net_usd": classified_txs[0]["net_usd"] if classified_txs else 0.0,
         },
+        "receipts_audit": {
+            "receipts_supplied": bool(receipts_map),
+            "top_receipts_matched": receipt_matched_count,
+            "top_receipts_mismatched_block": receipt_mismatched_block_count,
+            "top_receipts_malformed": receipt_malformed_count,
+        },
         "conservation": {
             "count_conserved": count_conserved,
             "net_conserved": net_conserved,
@@ -631,6 +1012,7 @@ def assemble_dynamic_verdicts(audit_res: dict) -> List[str]:
     cons = audit_res["conservation"]
     overlaps = audit_res["structural_overlaps"]
     degen = audit_res["degeneracies"]
+    rcpt_aud = audit_res.get("receipts_audit", {})
 
     verdicts: List[str] = []
 
@@ -662,7 +1044,17 @@ def assemble_dynamic_verdicts(audit_res: dict) -> List[str]:
         f"依据第一性原理，在缺乏独立有效证据时判定为负（{n_unknown}/{n_top} 笔未获证实）是客观且预期的科学实证结果，严禁主观粉饰或假阳性推断。"
     )
 
-    # 3. Structural attribute disclaimer
+    # 3. Receipts matching and on-chain verification verdict
+    if rcpt_aud.get("receipts_supplied"):
+        m_cnt = rcpt_aud.get("top_receipts_matched", 0)
+        m_blk = rcpt_aud.get("top_receipts_mismatched_block", 0)
+        m_mal = rcpt_aud.get("top_receipts_malformed", 0)
+        verdicts.append(
+            f"链上实际回执核验：提供回执匹配 {m_cnt}/{n_top} 笔，其中区块高度不匹配 {m_blk} 笔，畸形/RPC异常回执 {m_mal} 笔。"
+            f"所有回执状态已逐笔严格比对，对异常回执显式隔离标记，绝不静默忽略任何交易或区块不一致。"
+        )
+
+    # 4. Structural attribute disclaimer
     verdicts.append(
         f"独立观测的结构化路由属性展现明显多维重叠：其中 2-leg 交易 {overlaps['2-leg']['count']} 笔（${overlaps['2-leg']['net_usd']:.2f}），"
         f"3-leg 交易 {overlaps['3-leg']['count']} 笔（${overlaps['3-leg']['net_usd']:.2f}），"
@@ -673,7 +1065,7 @@ def assemble_dynamic_verdicts(audit_res: dict) -> List[str]:
         f"重叠总和与净利并非互斥机制分类，结构路由特征仅为链上执行拓扑事实，绝不能等同于机制利润证明。"
     )
 
-    # 4. Scope limitations
+    # 5. Scope limitations
     verdicts.append(
         "无法折算全盘钱包综合 PNL，原因是输入 basis 仅涵盖单笔交易观察到的 confirmed_gross_usd 与 gas_usd，"
         "未包含套利者账户全局资金成本、借贷利息、多笔捆绑 (Bundle) 贿赂支出或链下对冲损益。"
@@ -683,14 +1075,16 @@ def assemble_dynamic_verdicts(audit_res: dict) -> List[str]:
         "无实证证明当前区块机会可被无损延展至下一区块提取。"
     )
 
-    # 5. Degeneracy warning
+    # 6. Degeneracy warning (strictly flagging n=0 or n < threshold as DEGENERATE)
     if degen:
-        degen_desc = "; ".join([f"{d['mechanism']} (n={d['count']} < 5)" for d in degen])
+        degen_items = [f"{d['mechanism']} ({d['reason']})" for d in degen]
+        degen_desc = "; ".join(degen_items)
         verdicts.append(
-            f"判据退化显式报告：子类别样本量过小标记为 DEGENERATE [{degen_desc}]，已从主确定性裁决中隔离，不混入总裁决。"
+            f"判据退化显式报告：子类别因样本量为零或不足阈值显式标记为 DEGENERATE [{degen_desc}]，"
+            f"已全部从主确定性裁决中隔离，不得混入总裁决。"
         )
     else:
-        verdicts.append("判据退化检查：所有机制类别未观测到小样本退化（已观测类别均满足样本门槛，未观测类别数量为 0）。")
+        verdicts.append("判据退化检查：所有机制类别样本量均充足（无零观测或小样本退化类别）。")
 
     return verdicts
 
@@ -699,6 +1093,7 @@ def build_markdown_report(
     audit_res: dict,
     basis_sha: str,
     evidence_sha: Optional[str],
+    receipts_sha: Optional[str] = None,
 ) -> str:
     """Generates complete human-auditable markdown report."""
     full = audit_res["full_sample"]
@@ -706,6 +1101,7 @@ def build_markdown_report(
     cons = audit_res["conservation"]
     overlaps = audit_res["structural_overlaps"]
     txs = audit_res["classified_transactions"]
+    rcpt_aud = audit_res.get("receipts_audit", {})
     verdicts = assemble_dynamic_verdicts(audit_res)
 
     lines: List[str] = []
@@ -713,10 +1109,14 @@ def build_markdown_report(
 
     lines.append("## 1. 审计概述与数据源 Provenance\n")
     lines.append(f"- **Basis 输入文件 SHA-256**: `{basis_sha}`")
+    if receipts_sha:
+        lines.append(f"- **Receipts 回执文件 SHA-256**: `{receipts_sha}`")
+    else:
+        lines.append("- **Receipts 回执文件**: 未提供")
     if evidence_sha:
         lines.append(f"- **Evidence 证据文件 SHA-256**: `{evidence_sha}`")
     else:
-        lines.append("- **Evidence 证据文件**: 未提供（无外部回执/事件证据，机制分类进入严格客观 UNKNOWN 基线）")
+        lines.append("- **Evidence 证据文件**: 未提供（无外部因果机制证据，机制分类进入严格客观 UNKNOWN 基线）")
     lines.append(f"- **全样本去重交易总数**: {full['full_sample_tx_count']} 笔")
     lines.append(f"- **全样本有限净利交易数**: {full['full_sample_finite_count']} 笔")
     lines.append(f"- **全样本净利缺失交易数**: {full['full_sample_null_count']} 笔（显式隔离，禁止粗暴归零）")
@@ -742,8 +1142,9 @@ def build_markdown_report(
 
     lines.append("## 3. 互斥机制分类与守恒性校验 (Conservation)\n")
     lines.append("机制分类遵循严格互斥与能量守恒定律，总笔数必须严格等于 50，总金额必须严格等于 TOP 50 净利总和：\n")
-    lines.append("| 机制分类 (Mechanism) | 样本笔数 (Count) | 笔数占比 (%) | 净利总额 ($) | 净利占比 (%) | 证据判定基准 |")
-    lines.append("|---|---|---|---|---|---|")
+    lines.append("| 机制分类 (Mechanism) | 样本笔数 (Count) | 笔数占比 (%) | 净利总额 ($) | 净利占比 (%) | 退化状态 (Degeneracy) | 证据判定基准 |")
+    lines.append("|---|---|---|---|---|---|---|")
+    degen_map = {d["mechanism"]: d["status"] for d in audit_res["degeneracies"]}
     for m, cnt in cons["mechanism_counts"].items():
         net = cons["mechanism_net_sums"][m]
         cnt_pct = (cnt / top["top_n"] * 100.0) if top["top_n"] > 0 else 0.0
@@ -755,8 +1156,9 @@ def build_markdown_report(
             "STRUCTURAL_DEX_ARB": "回执成功 + 纯DEX周期路径证实",
             "UNKNOWN": "缺乏外部证据或证据矛盾，客观归入未证实",
         }.get(m, "未定义")
-        lines.append(f"| `{m}` | {cnt} | {cnt_pct:.2f}% | ${net:.4f} | {net_pct:.2f}% | {req} |")
-    lines.append(f"| **合计 (Total)** | **{top['top_n']}** | **100.00%** | **${top['top_net_sum']:.4f}** | **100.00%** | **守恒校验: {'通过 (Conserved)' if cons['count_conserved'] and cons['net_conserved'] else '失败 (VIOLATION)'}** |")
+        d_status = degen_map.get(m, "NORMAL")
+        lines.append(f"| `{m}` | {cnt} | {cnt_pct:.2f}% | ${net:.4f} | {net_pct:.2f}% | `{d_status}` | {req} |")
+    lines.append(f"| **合计 (Total)** | **{top['top_n']}** | **100.00%** | **${top['top_net_sum']:.4f}** | **100.00%** | **-** | **守恒校验: {'通过 (Conserved)' if cons['count_conserved'] and cons['net_conserved'] else '失败 (VIOLATION)'}** |")
     lines.append("\n---\n")
 
     lines.append("## 4. 独立结构路由维度统计 (Structural Route Overlaps)\n")
@@ -780,26 +1182,32 @@ def build_markdown_report(
     lines.append("\n---\n")
 
     lines.append("## 5. TOP 50 逐笔明细核查表 (Manual Review Table)\n")
-    lines.append("| # | 交易哈希 (Tx Hash) | 区块 | Swaps | 毛利 ($) | Gas ($) | 净利 ($) | Hook | 白名单外 | 同币跨费 | 机制分类 | 强度 | 证据/未知原因 | qb+1 状态 |")
-    lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    lines.append("| # | 交易哈希 (Tx Hash) | 区块 | 回执状态 | 区块核验 | Swaps | 毛利 ($) | Gas ($) | 净利 ($) | 周期现金流流转 (Cycle Cashflow Units) | Hook | 白外 | 跨费 | 机制分类 | 强度 | 未知原因 | qb+1 |")
+    lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for idx, tx in enumerate(txs, start=1):
         h = tx["tx_hash"]
         short_h = f"`{h[:10]}...{h[-6:]}`"
         blk = tx["block_number"]
+        rcpt_st = tx.get("receipt_status", "N/A")
+        rcpt_bm = tx.get("receipt_block_match", "N/A")
         swp = tx["structural_attributes"]["n_legs"]
         gross = tx["confirmed_gross_usd"]
         gas = tx["gas_usd"]
         net = tx["net_usd"]
+        c_units = tx.get("cycle_leg_units", "")
+        # Truncate long descriptions for readability in table
+        c_units_short = (c_units[:30] + "...") if len(c_units) > 30 else c_units
         hook_flag = "Y" if tx["structural_attributes"]["touches_hooked"] else "N"
         owl_flag = "Y" if tx["structural_attributes"]["outside_wl"] else "N"
         cf_flag = "Y" if tx["structural_attributes"]["crossfee"] else "N"
         mech = tx["mechanism_label"]
         strength = tx["classification_strength"]
         reason = tx["unknown_reason"] or "VERIFIED"
+        reason_short = (reason[:25] + "...") if len(reason) > 25 else reason
         qb_stat = tx["qb_plus_one_status"]
         lines.append(
-            f"| {idx} | {short_h} | {blk} | {swp} | ${gross:.4f} | ${gas:.4f} | ${net:.4f} | "
-            f"{hook_flag} | {owl_flag} | {cf_flag} | `{mech}` | {strength} | `{reason}` | `{qb_stat}` |"
+            f"| {idx} | {short_h} | {blk} | `{rcpt_st}` | `{rcpt_bm}` | {swp} | ${gross:.4f} | ${gas:.4f} | ${net:.4f} | "
+            f"`{c_units_short}` | {hook_flag} | {owl_flag} | {cf_flag} | `{mech}` | {strength} | `{reason_short}` | `{qb_stat}` |"
         )
     lines.append("\n---\n")
 
@@ -809,10 +1217,11 @@ def build_markdown_report(
     lines.append("\n---\n")
 
     lines.append("## 7. 衍生规则与后续证据需求 (Derived Rules & Evidence Requirements)\n")
-    lines.append("1. **借贷清算证明需求**: 必须具备协议回执事件证明，单纯调用借贷合约的 `FlashLoan` 事件绝不能作为清算依据。")
-    lines.append("2. **新池套利证明需求**: 必须具备同一池子的初始化事件 `creation_block` 且严格小于套利区块 `arb_block`，显式记录创建块龄（block age）。单纯代币新上线不等于新池套利。")
+    lines.append("1. **借贷清算证明需求**: 必须具备协议回执事件证明（如 Morpho `Liquidate` 或 Aave `LiquidationCall`），单纯调用借贷合约的 `FlashLoan` 事件绝不能作为清算依据。")
+    lines.append("2. **新池套利证明需求**: 必须具备同一池子的初始化事件 `creation_block` 且严格小于套利区块 `arb_block`，显式记录创建块龄（block age）。单纯代币新上线或在套利之后创建绝不构成新池套利。")
     lines.append("3. **LST 汇率偏离证明需求**: 必须具备链上预言机或兑换率换算快照证明，单纯代币名称或 Symbol 含有 `LST` 严禁推断为 LST 套利。")
     lines.append("4. **qb+1 连续性证据需求**: 需同区块排队回执、下区块瞬时池状态以及对手方撤单/再抢单日志，否则必须保持 `UNKNOWN`，严禁假定全量或归零。")
+    lines.append("5. **回执与日志守恒要求**: 链上回执的实际事件流（Swap/Transfer）用于记录结构拓扑事实，严禁双重计算（No double counts），在缺乏因果利润证明前，严禁将拓扑结构标签挪用为机制利润证明。")
     lines.append("\n")
 
     return "\n".join(lines)
@@ -822,6 +1231,8 @@ def run_audit(
     basis_path: Path,
     evidence_path: Optional[Path],
     out_dir: Path,
+    receipts_path: Optional[Path] = None,
+    topics_path: Optional[Path] = None,
     top_n: int = 50,
     min_sample_threshold: int = 5,
 ) -> dict:
@@ -830,9 +1241,11 @@ def run_audit(
 
     basis_sha = compute_file_sha256(basis_path)
     evidence_sha = compute_file_sha256(evidence_path) if (evidence_path and evidence_path.exists()) else None
+    receipts_sha = compute_file_sha256(receipts_path) if (receipts_path and receipts_path.exists()) else None
 
     metadata, valid_txs, invalid_txs, dup_count = load_basis(basis_path)
     evidence_map = load_evidence(evidence_path)
+    receipts_map = load_receipts(receipts_path, topics_path)
 
     audit_res = compute_audit(
         metadata=metadata,
@@ -840,6 +1253,7 @@ def run_audit(
         invalid_txs=invalid_txs,
         dup_count=dup_count,
         evidence_map=evidence_map,
+        receipts_map=receipts_map,
         top_n=top_n,
         min_sample_threshold=min_sample_threshold,
     )
@@ -849,6 +1263,8 @@ def run_audit(
         "basis_sha256": basis_sha,
         "evidence_path": str(evidence_path) if evidence_path else None,
         "evidence_sha256": evidence_sha,
+        "receipts_path": str(receipts_path) if receipts_path else None,
+        "receipts_sha256": receipts_sha,
     }
 
     # Save JSON report
@@ -857,7 +1273,7 @@ def run_audit(
         json.dump(audit_res, f, indent=2, ensure_ascii=False)
 
     # Save Markdown report
-    md_content = build_markdown_report(audit_res, basis_sha, evidence_sha)
+    md_content = build_markdown_report(audit_res, basis_sha, evidence_sha, receipts_sha)
     md_path = out_dir / "t006d_top50_audit.md"
     with md_path.open("w", encoding="utf-8") as f:
         f.write(md_content)
@@ -882,6 +1298,18 @@ def main() -> None:
         help="Optional path to evidence JSONL input file",
     )
     parser.add_argument(
+        "--receipts",
+        type=Path,
+        default=None,
+        help="Optional path to receipts JSONL input file (e.g. T006_top50_receipts.jsonl)",
+    )
+    parser.add_argument(
+        "--topics",
+        type=Path,
+        default=None,
+        help="Optional path to topics JSON mapping file (e.g. T006_topics.json)",
+    )
+    parser.add_argument(
         "--out-dir",
         type=Path,
         required=True,
@@ -904,6 +1332,8 @@ def main() -> None:
     res = run_audit(
         basis_path=args.basis,
         evidence_path=args.evidence,
+        receipts_path=args.receipts,
+        topics_path=args.topics,
         out_dir=args.out_dir,
         top_n=args.top_n,
         min_sample_threshold=args.min_sample_threshold,
