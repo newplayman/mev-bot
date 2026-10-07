@@ -1,3 +1,5 @@
+> 主代理12tests+actual CLI16边界fixture已跑。SOURCE/公式身份核查仅fee-model原型，未证明链上报价/执行器一致性或EV；source/runtime对应10记录由主代理独核。详artifacts REPORT-T007b。
+
 # T007b 源码级数学模型独立验证报告（主代理纯数学版）
 
 ## 1. 执行摘要与判定矩阵
