@@ -396,7 +396,8 @@ class QuoteProvenanceValidator:
                     )
                 )
                 quote_validity = "INVALID_QUOTE"
-            elif not closed_valid:
+            elif not closed_valid or issues:
+                # Primary: a declared valid quote must satisfy every checked invariant.
                 quote_validity = "INVALID_QUOTE"
             else:
                 quote_validity = "VALID_QUOTE"

@@ -388,3 +388,12 @@ class TestT046QuoteProvenance(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_declared_valid_quote_cannot_override_failed_invariants():
+    base = make_valid_base_row()
+    for update in ({"gross_raw": "199"}, {"legs_in": ["1000", "1049", "1100"]}):
+        row = {**base, **update}
+        result = QuoteProvenanceValidator.validate_row(row)
+        assert result.quote_validity == "INVALID_QUOTE"
+        assert not result.is_structurally_valid
