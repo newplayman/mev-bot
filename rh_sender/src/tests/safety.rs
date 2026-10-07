@@ -368,6 +368,152 @@ fn test_unexpected_response_trips_halt_latch_in_reader() {
     assert!(tripped, "reader loop must trip halted latch on error response");
 }
 
+/// Kills M18: after pre-write point, set shutdown -> write must not happen.
+#[cfg(feature = "test-mock")]
+#[test]
+fn test_m18_shutdown_requested_before_write_refuses_and_does_not_write() {
+    use rh_ctl::Clock;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let mock_server = MockTlsServer::start();
+    mock_server.set_response_mode(MockServerResponse::EchoHash);
+
+    let cfg = SenderConfig {
+        mode: Mode::Live,
+        host: "localhost".to_string(),
+        port: mock_server.addr().port(),
+        enable_keep_alive_pinger: false,
+    };
+
+    let keys = LiveKeys::new_test_token();
+    let mut sender = Sender::new_test_mock(
+        cfg,
+        mock_server.addr(),
+        mock_server.client_config(),
+        Some(keys.clone()),
+    )
+    .expect("test sender creation failed");
+
+    // Wait for warmup handshake
+    for _ in 0..50 {
+        if mock_server.handshake_count() == 2 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    let temp_dir_path = std::env::temp_dir().join(format!(
+        "rh_m18_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&temp_dir_path).expect("create temp dir");
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&temp_dir_path, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let state_file = temp_dir_path.join("submitter_state.json");
+    let kill_file = temp_dir_path.join("LIVE_STOP");
+    let journal_path = temp_dir_path.join("presend_intent.bin");
+    let events_path = temp_dir_path.join("events.jsonl");
+
+    let clock = Arc::new(rh_ctl::clock::MockClock::new(1000));
+    let state_flock = rh_ctl::flock::StateFlock::acquire(&state_file);
+    let kill_checker = rh_ctl::kill_file::KillFileChecker::new(kill_file);
+    let journal = Arc::new(rh_ctl::journal::PresendJournal::open(&journal_path).expect("open journal"));
+    let events = Arc::new(rh_ctl::events::EventsLogger::open(&events_path).expect("open events"));
+    let tracker = Arc::new(rh_ctl::OutcomeTracker::new());
+
+    let gate_cfg = rh_ctl::GateConfig {
+        mode: "live".to_string(),
+        armed: true,
+        cli_confirmed: true,
+        max_quote_lag_blocks: 100,
+        max_head_age_ms: 300,
+        initial_nonce: 16,
+        executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
+        require_nonce_snapshot: true,
+        nonce_ahead_grace_ns: 0,
+        poller_stale_bound_ns: 0,
+        poller_continuous_stale_halt_ns: 0,
+    };
+
+    let shutdown_flag = Arc::new(AtomicBool::new(false));
+    let gate = Arc::new(
+        rh_ctl::Gate::new(
+            clock.clone(),
+            gate_cfg,
+            state_flock,
+            kill_checker,
+            journal,
+            events,
+            tracker,
+        )
+        .with_shutdown_flag(shutdown_flag.clone()),
+    );
+
+    let snapshot = Arc::new(rh_ctl::AtomicNonceSnapshot::new(
+        16,
+        0,
+        clock.monotonic_now_ns(),
+    ));
+    gate.set_nonce_snapshot(snapshot);
+
+    gate.grant_lease(&rh_ctl::types::GrantLease {
+        seq: 1,
+        ts_ms: 1000,
+        lease_id: "lease-m18-01".to_string(),
+        max_orders: 100_000,
+        max_spend_wei: 10_000_000_000_000_000,
+        max_gas_wei_per_order: 100_000_000_000_000,
+        ttl_s: 3600,
+        nonce_expected: 16,
+    })
+    .expect("grant initial lease");
+
+    gate.process_heartbeat(&rh_ctl::types::Heartbeat {
+        seq: 2,
+        ts_ms: 1000,
+        governor_ok: true,
+        daily_remaining_wei: 1_000_000_000_000_000_000,
+        lease_id: Some("lease-m18-01".to_string()),
+        lease_ttl_refreshed: true,
+    });
+
+    let tx = sample_signed_tx("ord_m18_shutdown", 16);
+    mock_server.register_tx(&tx.raw_bytes, &tx.tx_hash);
+    let order = make_order(&tx);
+    let mut permit = gate.check_and_reserve(&order).expect("check_and_reserve failed");
+    gate.commit_sent(&mut permit, tx.tx_hash.clone(), 1000).expect("commit_sent failed");
+    assert!(permit.is_committed());
+
+    // After pre-write point: shutdown is requested on Gate
+    shutdown_flag.store(true, Ordering::SeqCst);
+    assert!(permit.shutdown_requested(), "permit must see shutdown requested");
+
+    let initial_req_count = mock_server.request_count();
+
+    // send_raw must refuse at line 553 before writing to the socket
+    let res = sender.send_raw(&tx, Some(&keys), &permit, true);
+    match res {
+        Err(SendError::Refused(reason)) => {
+            assert!(
+                reason.contains("shutdown requested before transaction write"),
+                "unexpected refusal reason: {reason}"
+            );
+        }
+        other => panic!("expected SendError::Refused, got {:?}", other),
+    }
+
+    // Assert that the write NEVER happened on the socket
+    assert_eq!(
+        mock_server.request_count(),
+        initial_req_count,
+        "write must not happen after shutdown is requested"
+    );
+}
+
 /// Defense in depth: a build that carries test bypasses (cfg(test) / feature test-mock) must never
 /// construct a LIVE sender through the production constructor, even for the allowed endpoint.
 #[test]

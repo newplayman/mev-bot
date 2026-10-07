@@ -1502,3 +1502,122 @@ fn test_l6_process_drill_child() {
         }
     }
 }
+
+/// Kills M16b through the engine live lib path:
+/// Reserve a permit, set shutdown/halted, then commit -> must be refused.
+#[test]
+fn test_m16b_commit_recheck_shutdown_or_halt_refused() {
+    let _guard = lock_env();
+    let tmp = tempdir().unwrap();
+    std::fs::set_permissions(tmp.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+
+    let state_file = tmp.path().join("submitter_state.json");
+    let kill_file = tmp.path().join("LIVE_STOP");
+    let journal_path = tmp.path().join("presend_intent.bin");
+    let events_path = tmp.path().join("events.jsonl");
+
+    use rh_ctl::Clock;
+    let clock = Arc::new(rh_ctl::clock::MockClock::new(1000));
+    let state_flock = rh_ctl::flock::StateFlock::acquire(&state_file);
+    let kill_checker = rh_ctl::kill_file::KillFileChecker::new(kill_file);
+    let journal = Arc::new(rh_ctl::journal::PresendJournal::open(&journal_path).expect("open journal"));
+    let events = Arc::new(rh_ctl::events::EventsLogger::open(&events_path).expect("open events"));
+    let tracker = Arc::new(rh_ctl::OutcomeTracker::new());
+
+    let cfg = rh_ctl::gate::GateConfig {
+        mode: "live".to_string(),
+        armed: true,
+        cli_confirmed: true,
+        max_quote_lag_blocks: 100,
+        max_head_age_ms: 300,
+        initial_nonce: 0,
+        executor: EXECUTOR_ADDR.to_string(),
+        require_nonce_snapshot: true,
+        nonce_ahead_grace_ns: 0,
+        poller_stale_bound_ns: 0,
+        poller_continuous_stale_halt_ns: 0,
+    };
+
+    let shutdown_flag = Arc::new(AtomicBool::new(false));
+    let gate = Arc::new(
+        rh_ctl::gate::Gate::new(
+            clock.clone(),
+            cfg,
+            state_flock,
+            kill_checker,
+            journal,
+            events,
+            tracker,
+        )
+        .with_shutdown_flag(shutdown_flag.clone()),
+    );
+
+    let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        0,
+        0,
+        clock.monotonic_now_ns(),
+    ));
+    gate.set_nonce_snapshot(snapshot);
+
+    gate.grant_lease(&rh_ctl::types::GrantLease {
+        seq: 1,
+        ts_ms: 1000,
+        lease_id: "lease-m16b-01".to_string(),
+        max_orders: 100_000,
+        max_spend_wei: 10_000_000_000_000_000,
+        max_gas_wei_per_order: 100_000_000_000_000,
+        ttl_s: 3600,
+        nonce_expected: 0,
+    })
+    .expect("grant lease");
+
+    gate.process_heartbeat(&rh_ctl::types::Heartbeat {
+        seq: 2,
+        ts_ms: 1000,
+        governor_ok: true,
+        daily_remaining_wei: 1_000_000_000_000_000_000,
+        lease_id: Some("lease-m16b-01".to_string()),
+        lease_ttl_refreshed: true,
+    });
+
+    let order = rh_ctl::gate::CheckOrder {
+        order_id: "ord-m16b".to_string(),
+        quote_block: 100,
+        head_block: 100,
+        now_unix: clock.wall_now_ms() as f64 / 1000.0,
+        nonce: 0,
+        worst_case_wei: 1000,
+    };
+
+    // 1. Reserve permit
+    let mut permit = gate.check_and_reserve(&order).expect("reserve");
+
+    // 2. Set shutdown
+    shutdown_flag.store(true, Ordering::SeqCst);
+
+    // 3. Commit must be refused with Halted
+    let res = gate.commit_sent(&mut permit, "0xabcdef".to_string(), 1);
+    match res {
+        Err(rh_ctl::error::CtlError::CommitRefused(rh_ctl::error::RefusalReason::Halted)) => {}
+        other => panic!("expected CommitRefused(Halted), got {:?}", other),
+    }
+
+    assert!(!permit.is_committed());
+    assert_eq!(gate.local_nonce(), 0, "nonce must not advance");
+    drop(permit);
+
+    // 4. Also test halt
+    shutdown_flag.store(false, Ordering::SeqCst);
+    let order2 = rh_ctl::gate::CheckOrder {
+        order_id: "ord-m16b-halt".to_string(),
+        ..order
+    };
+    let mut permit2 = gate.check_and_reserve(&order2).expect("reserve permit2");
+    gate.halt("m16b-halt-test");
+    let res2 = gate.commit_sent(&mut permit2, "0xabcdef".to_string(), 1);
+    match res2 {
+        Err(rh_ctl::error::CtlError::CommitRefused(rh_ctl::error::RefusalReason::Halted)) => {}
+        other => panic!("expected CommitRefused(Halted), got {:?}", other),
+    }
+    assert!(!permit2.is_committed());
+}
