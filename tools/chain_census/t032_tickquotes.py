@@ -14,7 +14,11 @@ Strict rules:
      Rounding input UP / output DOWN consistent with source.
      At uncovered edge stop PARTIAL, not invent ticks.
   6. 26 deterministic input ladder points vary raw amounts bounded local coverage, two directional cycles.
-  7. No asset different units sum or USD price guesses. No claimed executable profit/EV.
+  7. Fail-closed actual state validation:
+     - Pure injected format always is_actual_state_present=False even with valid pure math.
+     - Collector input lacking complete raw getter/bitmap/tick proof and provenance cannot be actual verified.
+     - Typed integer bounds, tickSpacing, liquidity, fees < 1e6, contiguous 3-word positions, and bit-to-tick coverage.
+     - Reject bool, float, fee >= 1e6, sqrtQ96 out of range, mixed hashes, uninitialized or omitted setbit ticks.
 """
 
 from __future__ import annotations
@@ -55,8 +59,147 @@ class DegenerateEvaluationError(Exception):
     """Raised when evaluation encounters degenerate inputs or zero denominators."""
 
 
+class ABIDecodeError(Exception):
+    """Raised when raw ABI bytes fail to match expected structure."""
+
+
 # ---------------------------------------------------------------------------
-# 1. Exact Integer Canonical TickMath & SqrtPriceMath
+# Strict Type & Format Validators (Anti-Bool, Anti-Float)
+# ---------------------------------------------------------------------------
+
+def is_strictly_int(val: Any) -> bool:
+    """Returns True if val is int and NOT bool."""
+    return type(val) is int
+
+
+def is_valid_hex_hash(val: Any) -> bool:
+    """Validates 32-byte hex hash (0x + 64 hex characters)."""
+    if not isinstance(val, str) or len(val) != 66 or not val.startswith("0x"):
+        return False
+    hex_body = val[2:]
+    return all(c in "0123456789abcdefABCDEF" for c in hex_body)
+
+
+def is_valid_hex_address(val: Any) -> bool:
+    """Validates 20-byte hex address (0x + 40 hex characters)."""
+    if not isinstance(val, str) or len(val) != 42 or not val.startswith("0x"):
+        return False
+    hex_body = val[2:]
+    return all(c in "0123456789abcdefABCDEF" for c in hex_body)
+
+
+def clean_hex(val: Any) -> str:
+    """Cleans hex string, stripping 0x prefix."""
+    if not isinstance(val, str):
+        raise ValueError(f"Hex output must be str, got {type(val).__name__}")
+    raw = val.strip()
+    if raw.startswith("0x") or raw.startswith("0X"):
+        raw = raw[2:]
+    if not all(c in "0123456789abcdefABCDEF" for c in raw):
+        raise ValueError("Invalid hex characters")
+    return raw
+
+
+# ---------------------------------------------------------------------------
+# Raw ABI Decoders for Independent Verification (No Blind Trust in Decoded)
+# ---------------------------------------------------------------------------
+
+def decode_raw_slot0(hex_str: Any) -> Tuple[int, int]:
+    """Decodes raw slot0 hex returning (sqrtPriceX96, tick)."""
+    raw = clean_hex(hex_str)
+    if len(raw) != 448:
+        raise ABIDecodeError(f"slot0 hex length must be 448 chars (224 bytes), got {len(raw)}")
+    words = [raw[i : i + 64] for i in range(0, 448, 64)]
+    sqrt_price = int(words[0], 16)
+    if sqrt_price < MIN_SQRT_RATIO or sqrt_price >= MAX_SQRT_RATIO:
+        raise ABIDecodeError(f"sqrtPriceX96 out of canonical bounds: {sqrt_price}")
+    tick_raw = int(words[1], 16)
+    tick = tick_raw - (1 << 256) if tick_raw >= (1 << 255) else tick_raw
+    if tick < MIN_TICK or tick > MAX_TICK:
+        raise ABIDecodeError(f"tick out of canonical bounds: {tick}")
+    return sqrt_price, tick
+
+
+def decode_raw_liquidity(hex_str: Any) -> int:
+    """Decodes raw liquidity uint128."""
+    raw = clean_hex(hex_str)
+    if len(raw) != 64:
+        raise ABIDecodeError(f"liquidity hex length must be 64 chars, got {len(raw)}")
+    val = int(raw, 16)
+    if val < 0 or val >= (1 << 128):
+        raise ABIDecodeError(f"liquidity out of uint128 bounds: {val}")
+    return val
+
+
+def decode_raw_fee(hex_str: Any) -> int:
+    """Decodes raw fee uint24, strictly < 1_000_000."""
+    raw = clean_hex(hex_str)
+    if len(raw) != 64:
+        raise ABIDecodeError(f"fee hex length must be 64 chars, got {len(raw)}")
+    val = int(raw, 16)
+    if val <= 0 or val >= FEE_DENOMINATOR:
+        raise ABIDecodeError(f"fee out of bounds [1, {FEE_DENOMINATOR}): {val}")
+    return val
+
+
+def decode_raw_tick_spacing(hex_str: Any) -> int:
+    """Decodes raw tickSpacing int24."""
+    raw = clean_hex(hex_str)
+    if len(raw) != 64:
+        raise ABIDecodeError(f"tickSpacing hex length must be 64 chars, got {len(raw)}")
+    val_raw = int(raw, 16)
+    val = val_raw - (1 << 256) if val_raw >= (1 << 255) else val_raw
+    if val <= 0 or val > 16384:
+        raise ABIDecodeError(f"tickSpacing out of bounds [1, 16384]: {val}")
+    return val
+
+
+def decode_raw_token_address(hex_str: Any) -> str:
+    """Decodes raw token address word."""
+    raw = clean_hex(hex_str)
+    if len(raw) != 64:
+        raise ABIDecodeError(f"address hex length must be 64 chars, got {len(raw)}")
+    padding = raw[:24]
+    if padding != "000000000000000000000000":
+        raise ABIDecodeError(f"non-canonical address padding: {padding}")
+    addr = "0x" + raw[24:].lower()
+    if addr == "0x0000000000000000000000000000000000000000":
+        raise ABIDecodeError("address returned zero address")
+    return addr
+
+
+def decode_raw_tick_bitmap(hex_str: Any) -> int:
+    """Decodes raw tickBitmap uint256 word."""
+    raw = clean_hex(hex_str)
+    if len(raw) != 64:
+        raise ABIDecodeError(f"tickBitmap hex length must be 64 chars, got {len(raw)}")
+    val = int(raw, 16)
+    if val < 0 or val >= (1 << 256):
+        raise ABIDecodeError(f"tickBitmap out of uint256 bounds: {val}")
+    return val
+
+
+def decode_raw_ticks(hex_str: Any) -> Tuple[int, int, bool]:
+    """Decodes raw ticks returning (liquidityGross, liquidityNet, initialized)."""
+    raw = clean_hex(hex_str)
+    if len(raw) != 512:
+        raise ABIDecodeError(f"ticks hex length must be 512 chars, got {len(raw)}")
+    words = [raw[i : i + 64] for i in range(0, 512, 64)]
+    gross = int(words[0], 16)
+    if gross >= (1 << 128):
+        raise ABIDecodeError(f"liquidityGross out of uint128 bounds: {gross}")
+    net_raw = int(words[1], 16)
+    net = net_raw - (1 << 256) if net_raw >= (1 << 255) else net_raw
+    if net < -(1 << 127) or net >= (1 << 127):
+        raise ABIDecodeError(f"liquidityNet out of int128 bounds: {net}")
+    init_raw = int(words[7], 16)
+    if init_raw not in (0, 1):
+        raise ABIDecodeError(f"initialized flag invalid: {init_raw}")
+    return gross, net, bool(init_raw)
+
+
+# ---------------------------------------------------------------------------
+# Canonical Math Functions
 # ---------------------------------------------------------------------------
 
 def _mul_shift_128(a: int, b: int) -> int:
@@ -65,7 +208,7 @@ def _mul_shift_128(a: int, b: int) -> int:
 
 def get_sqrt_ratio_at_tick(tick: int) -> int:
     """Exact canonical TickMath.getSqrtRatioAtTick (Q64.96 sqrt price)."""
-    if type(tick) is bool or not isinstance(tick, int):
+    if not is_strictly_int(tick):
         raise TypeError(f"Tick must be integer, got {type(tick).__name__}")
     if not (MIN_TICK <= tick <= MAX_TICK):
         raise ValueError(f"TICK_OUT_OF_BOUNDS: {tick}")
@@ -123,7 +266,7 @@ def _msb(x: int) -> int:
 
 def get_tick_at_sqrt_ratio(sqrt_price_x96: int) -> int:
     """Exact canonical TickMath.getTickAtSqrtRatio."""
-    if type(sqrt_price_x96) is bool or not isinstance(sqrt_price_x96, int):
+    if not is_strictly_int(sqrt_price_x96):
         raise TypeError(f"sqrt_price_x96 must be integer, got {type(sqrt_price_x96).__name__}")
     if not (MIN_SQRT_RATIO <= sqrt_price_x96 < MAX_SQRT_RATIO):
         raise ValueError(f"SQRT_RATIO_OUT_OF_BOUNDS: {sqrt_price_x96}")
@@ -208,7 +351,7 @@ def compute_swap_step(
 
     Returns (sqrt_price_next, amount_in_used, amount_out, fee_amount).
     """
-    if fee_pips < 0 or fee_pips >= FEE_DENOMINATOR:
+    if not is_strictly_int(fee_pips) or fee_pips < 0 or fee_pips >= FEE_DENOMINATOR:
         raise ValueError(f"Fee pips out of range [0, {FEE_DENOMINATOR}): {fee_pips}")
 
     amount_remaining_less_fee = (amount_remaining * (FEE_DENOMINATOR - fee_pips)) // FEE_DENOMINATOR
@@ -243,20 +386,22 @@ def compute_swap_step(
 
 
 # ---------------------------------------------------------------------------
-# 2. Local 3-Word Coverage Bounds and Tick Indexing
+# Local 3-Word Coverage Bounds & Bit-to-Tick Validation
 # ---------------------------------------------------------------------------
 
 def compute_compressed_tick(tick: int, tick_spacing: int) -> int:
     """Floored compressed tick = tick // tickSpacing."""
-    if type(tick) is bool or not isinstance(tick, int):
+    if not is_strictly_int(tick):
         raise TypeError(f"tick must be int, got {type(tick).__name__}")
-    if type(tick_spacing) is bool or not isinstance(tick_spacing, int) or tick_spacing <= 0:
+    if not is_strictly_int(tick_spacing) or tick_spacing <= 0:
         raise ValueError(f"tick_spacing must be positive int, got {tick_spacing}")
     return tick // tick_spacing
 
 
 def compute_center_word(compressed_tick: int) -> int:
     """Word position in tickBitmap = compressed_tick >> 8 (int16)."""
+    if not is_strictly_int(compressed_tick):
+        raise TypeError(f"compressed_tick must be int, got {type(compressed_tick).__name__}")
     word_pos = compressed_tick >> 8
     if word_pos < -32768 or word_pos > 32767:
         raise ValueError(f"center wordPos out of int16 bounds: {word_pos}")
@@ -265,6 +410,8 @@ def compute_center_word(compressed_tick: int) -> int:
 
 def get_local_3_words(center_word: int) -> List[int]:
     """Returns local 3 word indices [center - 1, center, center + 1]."""
+    if not is_strictly_int(center_word):
+        raise TypeError(f"center_word must be int, got {type(center_word).__name__}")
     words = [center_word - 1, center_word, center_word + 1]
     for w in words:
         if w < -32768 or w > 32767:
@@ -281,8 +428,59 @@ def compute_3word_tick_bounds(local_words: Sequence[int], tick_spacing: int) -> 
     return min_tick, max_tick
 
 
+def validate_contiguous_3words_and_coverage(
+    center_word: int,
+    tick_spacing: int,
+    words_data: Dict[int, int],
+    ticks_data: Dict[int, int],
+) -> Tuple[bool, List[str]]:
+    """Validates that provided words are strictly contiguous [center-1, center, center+1]
+
+    and that every set bit in the 3 words corresponds to an initialized tick in ticks_data,
+    and no initialized tick is unmapped.
+    """
+    errors: List[str] = []
+    expected_words = [center_word - 1, center_word, center_word + 1]
+
+    for ew in expected_words:
+        if ew not in words_data:
+            errors.append(f"MISSING_BITMAP_WORD_{ew}")
+
+    if errors:
+        return False, errors
+
+    # Check contiguous ordering
+    actual_words = sorted(words_data.keys())
+    if actual_words != expected_words:
+        errors.append(f"WORDS_NOT_EXACTLY_CONTIGUOUS_3_WORDS: expected {expected_words}, got {actual_words}")
+
+    # Bit-to-tick coverage validation
+    expected_ticks: set[int] = set()
+    for w_pos in expected_words:
+        word_val = words_data[w_pos]
+        if not is_strictly_int(word_val) or word_val < 0 or word_val >= (1 << 256):
+            errors.append(f"INVALID_BITMAP_WORD_VALUE_AT_{w_pos}")
+            continue
+
+        for bit in range(256):
+            if (word_val >> bit) & 1:
+                compressed = (w_pos << 8) | bit
+                t = compressed * tick_spacing
+                expected_ticks.add(t)
+                if t not in ticks_data:
+                    errors.append(f"OMITTED_SETBIT_TICK_{t}_WORD_{w_pos}_BIT_{bit}")
+
+    # Check if ticks_data has ticks that fall in these 3 words but are not set in bitmap
+    min_tick, max_tick = compute_3word_tick_bounds(expected_words, tick_spacing)
+    for t in ticks_data.keys():
+        if min_tick <= t <= max_tick and t not in expected_ticks:
+            errors.append(f"UNINITIALIZED_TICK_IN_BITMAP_{t}")
+
+    return len(errors) == 0, errors
+
+
 # ---------------------------------------------------------------------------
-# 3. Finite V3 Tick-Aware Conditional Swap Simulator
+# Swap Simulation Engine
 # ---------------------------------------------------------------------------
 
 @dataclass
@@ -325,7 +523,7 @@ def simulate_v3_exact_input_swap(
       - Stops PARTIAL at uncovered edge, does NOT invent ticks.
       - Pure integer calculations, no float shortcuts.
     """
-    if type(amount_in) is bool or not isinstance(amount_in, int):
+    if not is_strictly_int(amount_in):
         raise TypeError(f"amount_in must be integer, got {type(amount_in).__name__}")
     if amount_in < 0:
         raise ValueError(f"amount_in must be non-negative, got {amount_in}")
@@ -371,7 +569,7 @@ def simulate_v3_exact_input_swap(
             status = "MAX_STEPS_EXCEEDED_PARTIAL"
             break
 
-        # Zero liquidity handling: fast jump to next initialized tick
+        # Zero liquidity handling: jump to next initialized tick
         if curr_liq == 0:
             if zero_for_one:
                 cands = [t for t in sorted_init_ticks if t <= curr_tick and t >= min_tick_covered]
@@ -434,25 +632,20 @@ def simulate_v3_exact_input_swap(
         # Check if target tick boundary was reached
         if curr_price == target_price:
             if is_edge:
-                # Reached edge of 3-word coverage with no further verified ticks
                 if rem > 0:
                     stopped_at_edge = True
                     status = "UNCOVERED_EDGE_STOP_PARTIAL"
                     break
             else:
-                # Cross initialized tick: update liquidityNet
                 net = initialized_ticks.get(target_tick, 0)
                 if zero_for_one:
-                    # L - net decreasing price
                     curr_liq -= net
                     curr_tick = target_tick - 1
                 else:
-                    # L + net increasing price
                     curr_liq += net
                     curr_tick = target_tick
                 ticks_crossed += 1
         else:
-            # Swap fully satisfied within this step before reaching target tick
             curr_tick = get_tick_at_sqrt_ratio(curr_price)
             break
 
@@ -480,12 +673,12 @@ def simulate_v3_exact_input_swap(
 
 
 # ---------------------------------------------------------------------------
-# 4. 26-Point Deterministic Ladder & 2-Directional Cycles
+# 26-Point Deterministic Ladder & 2-Directional Cycles
 # ---------------------------------------------------------------------------
 
 def generate_26_ladder_points(base_amount: int = DEFAULT_LADDER_BASE_WEI) -> List[int]:
     """Generates 26 deterministic integer input ladder points."""
-    if type(base_amount) is bool or not isinstance(base_amount, int) or base_amount <= 0:
+    if not is_strictly_int(base_amount) or base_amount <= 0:
         raise ValueError(f"base_amount must be positive int, got {base_amount}")
     return [base_amount * (2 ** i) for i in range(LADDER_POINTS_COUNT)]
 
@@ -493,7 +686,7 @@ def generate_26_ladder_points(base_amount: int = DEFAULT_LADDER_BASE_WEI) -> Lis
 @dataclass
 class CycleQuoteResult:
     ladder_index: int
-    cycle_direction: str  # "CYCLE_0_TOKEN0_IN_OUT" or "CYCLE_1_TOKEN1_IN_OUT"
+    cycle_direction: str
     input_token: str
     output_token: str
     amount_in_raw: int
@@ -505,7 +698,7 @@ class CycleQuoteResult:
     leg2_in_used: int
     leg2_out: int
     leg2_status: str
-    net_token_delta: int  # leg2_out - amount_in_raw (strictly in native input token units)
+    net_token_delta: int
     is_partial: bool
     status: str
 
@@ -515,17 +708,10 @@ def evaluate_two_pool_ladder(
     pool_b_data: Dict[str, Any],
     ladder_points: Sequence[int],
 ) -> Tuple[List[CycleQuoteResult], Dict[str, Any]]:
-    """Evaluates 26 ladder points across two directional cycles between two pools.
-
-    Checks:
-      - Both pools share identical verified token0 and token1.
-      - Pinned header hash matches between pools.
-      - Pure integer calculations; no different unit sums, no USD guesses.
-    """
+    """Evaluates 26 ladder points across two directional cycles between two pools."""
     if len(ladder_points) != LADDER_POINTS_COUNT:
         raise ValueError(f"Ladder points count must be {LADDER_POINTS_COUNT}, got {len(ladder_points)}")
 
-    # Token pair matching verification
     p_a_t0 = pool_a_data["token0"].lower()
     p_a_t1 = pool_a_data["token1"].lower()
     p_b_t0 = pool_b_data["token0"].lower()
@@ -536,16 +722,13 @@ def evaluate_two_pool_ladder(
             f"Token pair mismatch: pool_a=({p_a_t0}, {p_a_t1}) vs pool_b=({p_b_t0}, {p_b_t1})"
         )
 
-    # Pinned header hash verification
     hash_a = pool_a_data.get("header_hash", "").lower()
     hash_b = pool_b_data.get("header_hash", "").lower()
-    if not hash_a or not hash_b or hash_a != hash_b:
-        raise GuardViolationError(f"Pinned header hash mismatch or empty: {hash_a} vs {hash_b}")
+    if not is_valid_hex_hash(hash_a) or not is_valid_hex_hash(hash_b) or hash_a != hash_b:
+        raise GuardViolationError(f"Pinned header hash mismatch or invalid: {hash_a} vs {hash_b}")
 
     results: List[CycleQuoteResult] = []
 
-    # Direction 0: Input Token 0 -> Pool A (Token 0 -> 1) -> Pool B (Token 1 -> 0)
-    # Direction 1: Input Token 1 -> Pool A (Token 1 -> 0) -> Pool B (Token 0 -> 1)
     for idx, amt in enumerate(ladder_points):
         # --- Cycle 0 (Token 0) ---
         leg1_c0 = simulate_v3_exact_input_swap(
@@ -558,7 +741,7 @@ def evaluate_two_pool_ladder(
             local_words=pool_a_data["local_words"],
             initialized_ticks=pool_a_data["ticks"],
             amount_in=amt,
-            zero_for_one=True,  # Token 0 -> Token 1
+            zero_for_one=True,
         )
         if leg1_c0.amount_out > 0:
             leg2_c0 = simulate_v3_exact_input_swap(
@@ -571,7 +754,7 @@ def evaluate_two_pool_ladder(
                 local_words=pool_b_data["local_words"],
                 initialized_ticks=pool_b_data["ticks"],
                 amount_in=leg1_c0.amount_out,
-                zero_for_one=False,  # Token 1 -> Token 0
+                zero_for_one=False,
             )
         else:
             leg2_c0 = SwapSimulationResult(
@@ -629,7 +812,7 @@ def evaluate_two_pool_ladder(
             local_words=pool_a_data["local_words"],
             initialized_ticks=pool_a_data["ticks"],
             amount_in=amt,
-            zero_for_one=False,  # Token 1 -> Token 0
+            zero_for_one=False,
         )
         if leg1_c1.amount_out > 0:
             leg2_c1 = simulate_v3_exact_input_swap(
@@ -642,7 +825,7 @@ def evaluate_two_pool_ladder(
                 local_words=pool_b_data["local_words"],
                 initialized_ticks=pool_b_data["ticks"],
                 amount_in=leg1_c1.amount_out,
-                zero_for_one=True,  # Token 0 -> Token 1
+                zero_for_one=True,
             )
         else:
             leg2_c1 = SwapSimulationResult(
@@ -689,7 +872,6 @@ def evaluate_two_pool_ladder(
             )
         )
 
-    # Compute aggregate metrics
     c0_items = [r for r in results if r.cycle_direction == "CYCLE_0_TOKEN0_IN_OUT"]
     c1_items = [r for r in results if r.cycle_direction == "CYCLE_1_TOKEN1_IN_OUT"]
 
@@ -726,11 +908,15 @@ def evaluate_two_pool_ladder(
 
 
 # ---------------------------------------------------------------------------
-# 5. Dataset Ingestion, Validation & Injected Fixtures
+# Injected Fixtures & Fail-Closed Collector Verification
 # ---------------------------------------------------------------------------
 
 def build_coherent_injected_fixture() -> Dict[str, Any]:
-    """Constructs deterministic coherent injected fixture based on verified V3 pair."""
+    """Constructs deterministic coherent injected fixture based on verified V3 pair.
+
+    Strict rule: Input injection for pure math NEVER constitutes on-chain attestation.
+    Always marks is_actual_state_present=False.
+    """
     pool1 = "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
     pool2 = "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a"
     tok0 = "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
@@ -739,7 +925,16 @@ def build_coherent_injected_fixture() -> Dict[str, Any]:
     block_n = 82764120
 
     # Pool 1: fee=100 (10 bps = 100/1e6), spacing=1, tick=-197808, word=-773
+    # tick = -197808, compressed = -197808, word = -197808 >> 8 = -773
+    # bit in word -773: -197808 - (-773 << 8) = -197808 - (-197888) = 80
+    # bit in word -774: -198072 - (-774 << 8) = -198072 - (-198144) = 72
+    # bit in word -773: -197802 - (-773 << 8) = -197802 - (-197888) = 86
     p1_words = [-774, -773, -772]
+    p1_bitmap = {
+        -774: 1 << 72,
+        -773: (1 << 80) | (1 << 86),
+        -772: 0,
+    }
     p1_ticks = {
         -198072: 500_000,
         -197808: 1_000_000,
@@ -747,7 +942,15 @@ def build_coherent_injected_fixture() -> Dict[str, Any]:
     }
 
     # Pool 2: fee=500 (50 bps = 500/1e6), spacing=10, tick=-197809, word=-78
+    # tick = -197809, compressed = -19781, word = -19781 >> 8 = -78
+    # tick -197810: compressed = -19781, word = -78, bit = -19781 - (-78 << 8) = -19781 - (-19968) = 187
+    # tick -197070: compressed = -19707, word = -77, bit = -19707 - (-77 << 8) = -19707 - (-19712) = 5
     p2_words = [-79, -78, -77]
+    p2_bitmap = {
+        -79: 0,
+        -78: 1 << 187,
+        -77: 1 << 5,
+    }
     p2_ticks = {
         -197810: 800_000,
         -197070: -400_000,
@@ -774,6 +977,7 @@ def build_coherent_injected_fixture() -> Dict[str, Any]:
                 "fee": 100,
                 "tickSpacing": 1,
                 "local_words": p1_words,
+                "bitmap_words": p1_bitmap,
                 "ticks": p1_ticks,
                 "is_truncated": False,
             },
@@ -788,6 +992,7 @@ def build_coherent_injected_fixture() -> Dict[str, Any]:
                 "fee": 500,
                 "tickSpacing": 10,
                 "local_words": p2_words,
+                "bitmap_words": p2_bitmap,
                 "ticks": p2_ticks,
                 "is_truncated": False,
             },
@@ -800,7 +1005,11 @@ def validate_and_parse_bundle(
 ) -> Tuple[bool, List[str], Dict[str, Any], bool]:
     """Validates bundle dataset sourceIDs/pinnedhash/allgetter ABI coverage.
 
-    Strict rule: No adoption of final_verdict string alone.
+    Strict rules:
+      - pure injected format ALWAYS yields is_actual_state_present=False.
+      - Any collector input lacking complete raw getter/bitmap/tick proof cannot be actual verified.
+      - Bit-to-tick coverage and contiguous 3-word bounds strictly validated.
+      - No adoption of final_verdict string alone.
     Returns (is_valid, reasons, parsed_pools, is_actual_state_present).
     """
     reasons: List[str] = []
@@ -808,91 +1017,253 @@ def validate_and_parse_bundle(
     if not isinstance(raw_bundle, dict):
         return False, ["RAW_BUNDLE_NOT_DICT"], {}, False
 
-    # Check for T030 wrapper format where actual_pinned_state might be null
+    # Check for T030 wrapper format where actual_pinned_state might be null / unperformed
     if raw_bundle.get("actual_rpc_performed") is False or raw_bundle.get("actual_pinned_state") is None:
         if "actual_rpc_performed" in raw_bundle or "actual_pinned_state" in raw_bundle:
             return False, ["ACTUAL_COLLECTOR_STATE_NULL_OR_UNPERFORMED"], {}, False
 
-    # Check for T024/T030 collector schema structure
+    # Check for direct injected fixture format
+    # Injected format can be valid for pure math simulation, but NEVER on-chain attestation!
+    if "pools" in raw_bundle:
+        pools = raw_bundle["pools"]
+        if not isinstance(pools, dict) or len(pools) < 2:
+            return False, ["INJECTED_POOLS_LESS_THAN_2"], {}, False
+
+        # Validate typed bounds on injected format
+        parsed_injected: Dict[str, Any] = {}
+        for p_addr, p_data in pools.items():
+            if not is_valid_hex_address(p_addr):
+                reasons.append(f"INVALID_POOL_ADDRESS: {p_addr}")
+                continue
+            t0 = p_data.get("token0")
+            t1 = p_data.get("token1")
+            h = p_data.get("header_hash")
+            sqrt_p = p_data.get("sqrtPriceX96")
+            tick = p_data.get("tick")
+            liq = p_data.get("liquidity")
+            fee = p_data.get("fee")
+            ts = p_data.get("tickSpacing")
+            words = p_data.get("local_words")
+            ticks_map = p_data.get("ticks")
+
+            if not is_valid_hex_address(t0) or not is_valid_hex_address(t1) or t0.lower() >= t1.lower():
+                reasons.append(f"POOL_{p_addr}_INVALID_OR_UNSORTED_TOKENS")
+            if not is_valid_hex_hash(h):
+                reasons.append(f"POOL_{p_addr}_INVALID_HEADER_HASH")
+            if not is_strictly_int(sqrt_p) or not (MIN_SQRT_RATIO <= sqrt_p < MAX_SQRT_RATIO):
+                reasons.append(f"POOL_{p_addr}_INVALID_SQRT_PRICE")
+            if not is_strictly_int(tick) or not (MIN_TICK <= tick <= MAX_TICK):
+                reasons.append(f"POOL_{p_addr}_INVALID_TICK")
+            if not is_strictly_int(liq) or liq < 0 or liq >= (1 << 128):
+                reasons.append(f"POOL_{p_addr}_INVALID_LIQUIDITY")
+            if not is_strictly_int(fee) or fee <= 0 or fee >= FEE_DENOMINATOR:
+                reasons.append(f"POOL_{p_addr}_INVALID_FEE_OR_GTE_1E6")
+            if not is_strictly_int(ts) or ts <= 0:
+                reasons.append(f"POOL_{p_addr}_INVALID_TICK_SPACING")
+            if not isinstance(words, (list, tuple)) or len(words) != 3 or any(not is_strictly_int(w) for w in words):
+                reasons.append(f"POOL_{p_addr}_INVALID_LOCAL_WORDS")
+            if not isinstance(ticks_map, dict):
+                reasons.append(f"POOL_{p_addr}_INVALID_TICKS_MAP")
+
+            # Validate contiguous 3 words
+            if is_strictly_int(tick) and is_strictly_int(ts) and ts > 0 and isinstance(words, (list, tuple)) and len(words) == 3:
+                comp = compute_compressed_tick(tick, ts)
+                center_w = compute_center_word(comp)
+                expected_w = get_local_3_words(center_w)
+                if list(words) != expected_w:
+                    reasons.append(f"POOL_{p_addr}_WORDS_NOT_CENTERED_ON_TICK: {words} != {expected_w}")
+
+                # If bitmap_words is provided, validate bit-to-tick coverage
+                b_words = p_data.get("bitmap_words")
+                if isinstance(b_words, dict) and isinstance(ticks_map, dict):
+                    valid_cov, cov_errs = validate_contiguous_3words_and_coverage(
+                        center_w, ts, b_words, ticks_map
+                    )
+                    if not valid_cov:
+                        reasons.extend([f"POOL_{p_addr}_{e}" for e in cov_errs])
+
+            parsed_injected[p_addr.lower()] = p_data
+
+        is_valid = len(parsed_injected) >= 2 and len(reasons) == 0
+        # Pure injected format ALWAYS has is_actual_state_present=False
+        return is_valid, reasons, parsed_injected, False
+
+    # Check for collector schema structure with full raw proof requirements
     if "pool_records" in raw_bundle and "parameters" in raw_bundle:
         params = raw_bundle.get("parameters", {})
         header_hash = params.get("header_hash")
         block_n = params.get("fixed_head_n")
         pool_records = raw_bundle.get("pool_records", {})
+        pool_words_decoded = raw_bundle.get("pool_words_decoded", {})
         pool_ticks_decoded = raw_bundle.get("pool_ticks_decoded", {})
+        metrics = raw_bundle.get("metrics", {})
 
-        if not header_hash or not isinstance(header_hash, str) or len(header_hash) != 66:
+        if not is_valid_hex_hash(header_hash):
             reasons.append(f"INVALID_HEADER_HASH: {header_hash}")
+        if not is_strictly_int(block_n) or block_n <= 0:
+            reasons.append(f"INVALID_BLOCK_N: {block_n}")
+
+        # is_truncated must enforce coverage: if truncated, fail actual state validation
+        is_truncated = metrics.get("is_truncated", False)
+        if type(is_truncated) is not bool or is_truncated:
+            reasons.append("COLLECTOR_STATE_IS_TRUNCATED")
 
         parsed_pools: Dict[str, Any] = {}
         for p_addr, p_rec in pool_records.items():
-            slot0_data = p_rec.get("slot0", {}).get("decoded")
-            liq_data = p_rec.get("liquidity", {}).get("decoded")
-            fee_data = p_rec.get("fee", {}).get("decoded")
-            ts_data = p_rec.get("tickSpacing", {}).get("decoded")
-            t0_data = p_rec.get("token0", {}).get("decoded")
-            t1_data = p_rec.get("token1", {}).get("decoded")
-
-            if not slot0_data or not isinstance(slot0_data, dict):
-                reasons.append(f"POOL_{p_addr}_MISSING_SLOT0")
-                continue
-            if not isinstance(liq_data, int) or liq_data < 0:
-                reasons.append(f"POOL_{p_addr}_INVALID_LIQUIDITY")
-                continue
-            if not isinstance(fee_data, int) or fee_data <= 0:
-                reasons.append(f"POOL_{p_addr}_INVALID_FEE")
-                continue
-            if not isinstance(ts_data, int) or ts_data <= 0:
-                reasons.append(f"POOL_{p_addr}_INVALID_TICK_SPACING")
-                continue
-            if not isinstance(t0_data, str) or not isinstance(t1_data, str):
-                reasons.append(f"POOL_{p_addr}_INVALID_TOKENS")
+            if not is_valid_hex_address(p_addr):
+                reasons.append(f"INVALID_POOL_ADDR: {p_addr}")
                 continue
 
-            current_tick = slot0_data.get("tick")
-            sqrt_price = slot0_data.get("sqrtPriceX96")
-            comp = compute_compressed_tick(current_tick, ts_data)
+            # Core getters rawABI checks and decoded match checks
+            slot0_rec = p_rec.get("slot0", {})
+            liq_rec = p_rec.get("liquidity", {})
+            fee_rec = p_rec.get("fee", {})
+            ts_rec = p_rec.get("tickSpacing", {})
+            t0_rec = p_rec.get("token0", {})
+            t1_rec = p_rec.get("token1", {})
+
+            # 1. slot0 verification
+            slot0_raw = slot0_rec.get("raw_result")
+            slot0_dec = slot0_rec.get("decoded")
+            if not slot0_raw or not slot0_dec:
+                reasons.append(f"POOL_{p_addr}_MISSING_RAW_OR_DECODED_SLOT0")
+                continue
+            try:
+                raw_sqrt, raw_tick = decode_raw_slot0(slot0_raw)
+                if raw_sqrt != slot0_dec.get("sqrtPriceX96") or raw_tick != slot0_dec.get("tick"):
+                    reasons.append(f"POOL_{p_addr}_SLOT0_RAW_DECODED_MISMATCH")
+            except Exception as ex:
+                reasons.append(f"POOL_{p_addr}_SLOT0_RAW_DECODE_FAILED: {ex}")
+                continue
+
+            # 2. liquidity verification
+            liq_raw = liq_rec.get("raw_result")
+            liq_dec = liq_rec.get("decoded")
+            if not liq_raw or not is_strictly_int(liq_dec):
+                reasons.append(f"POOL_{p_addr}_MISSING_RAW_OR_DECODED_LIQUIDITY")
+                continue
+            try:
+                raw_liq = decode_raw_liquidity(liq_raw)
+                if raw_liq != liq_dec:
+                    reasons.append(f"POOL_{p_addr}_LIQUIDITY_RAW_DECODED_MISMATCH")
+            except Exception as ex:
+                reasons.append(f"POOL_{p_addr}_LIQUIDITY_RAW_DECODE_FAILED: {ex}")
+                continue
+
+            # 3. fee verification
+            fee_raw = fee_rec.get("raw_result")
+            fee_dec = fee_rec.get("decoded")
+            if not fee_raw or not is_strictly_int(fee_dec) or fee_dec >= FEE_DENOMINATOR:
+                reasons.append(f"POOL_{p_addr}_INVALID_OR_MISSING_FEE")
+                continue
+            try:
+                raw_fee = decode_raw_fee(fee_raw)
+                if raw_fee != fee_dec:
+                    reasons.append(f"POOL_{p_addr}_FEE_RAW_DECODED_MISMATCH")
+            except Exception as ex:
+                reasons.append(f"POOL_{p_addr}_FEE_RAW_DECODE_FAILED: {ex}")
+                continue
+
+            # 4. tickSpacing verification
+            ts_raw = ts_rec.get("raw_result")
+            ts_dec = ts_rec.get("decoded")
+            if not ts_raw or not is_strictly_int(ts_dec) or ts_dec <= 0:
+                reasons.append(f"POOL_{p_addr}_INVALID_OR_MISSING_TICK_SPACING")
+                continue
+            try:
+                raw_ts = decode_raw_tick_spacing(ts_raw)
+                if raw_ts != ts_dec:
+                    reasons.append(f"POOL_{p_addr}_TICK_SPACING_RAW_DECODED_MISMATCH")
+            except Exception as ex:
+                reasons.append(f"POOL_{p_addr}_TICK_SPACING_RAW_DECODE_FAILED: {ex}")
+                continue
+
+            # 5. tokens verification
+            t0_raw = t0_rec.get("raw_result")
+            t0_dec = t0_rec.get("decoded")
+            t1_raw = t1_rec.get("raw_result")
+            t1_dec = t1_rec.get("decoded")
+            if not t0_raw or not t0_dec or not t1_raw or not t1_dec:
+                reasons.append(f"POOL_{p_addr}_MISSING_RAW_OR_DECODED_TOKENS")
+                continue
+            try:
+                raw_t0 = decode_raw_token_address(t0_raw)
+                raw_t1 = decode_raw_token_address(t1_raw)
+                if raw_t0 != t0_dec.lower() or raw_t1 != t1_dec.lower():
+                    reasons.append(f"POOL_{p_addr}_TOKENS_RAW_DECODED_MISMATCH")
+                if raw_t0 >= raw_t1:
+                    reasons.append(f"POOL_{p_addr}_TOKENS_NOT_CANONICALLY_SORTED")
+            except Exception as ex:
+                reasons.append(f"POOL_{p_addr}_TOKENS_RAW_DECODE_FAILED: {ex}")
+                continue
+
+            # 6. Center word and local 3 words verification from tick
+            comp = compute_compressed_tick(raw_tick, raw_ts)
             center_w = compute_center_word(comp)
-            local_w = get_local_3_words(center_w)
+            expected_local_words = get_local_3_words(center_w)
 
-            # Build ticks mapping
-            t_map: Dict[int, int] = {}
+            # 7. Check actual bitmap words provided
+            words_dict: Dict[int, int] = {}
+            for w_item in pool_words_decoded.get(p_addr, []):
+                w_pos = w_item.get("word_pos")
+                w_raw = w_item.get("raw_result")
+                w_dec = w_item.get("decoded_word")
+                if is_strictly_int(w_pos) and w_raw and is_strictly_int(w_dec):
+                    try:
+                        raw_w_val = decode_raw_tick_bitmap(w_raw)
+                        if raw_w_val != w_dec:
+                            reasons.append(f"POOL_{p_addr}_WORD_{w_pos}_RAW_DECODED_MISMATCH")
+                        words_dict[w_pos] = raw_w_val
+                    except Exception as ex:
+                        reasons.append(f"POOL_{p_addr}_WORD_{w_pos}_DECODE_FAILED: {ex}")
+
+            # 8. Check ticks and bit-to-tick coverage
+            ticks_dict: Dict[int, int] = {}
             for t_item in pool_ticks_decoded.get(p_addr, []):
                 t_val = t_item.get("tick")
-                dec = t_item.get("decoded", {})
-                if isinstance(t_val, int) and isinstance(dec, dict):
-                    t_map[t_val] = dec.get("liquidityNet", 0)
+                t_raw = t_item.get("raw_result")
+                t_dec = t_item.get("decoded", {})
+                if is_strictly_int(t_val) and t_raw and isinstance(t_dec, dict):
+                    try:
+                        t_gross, t_net, t_init = decode_raw_ticks(t_raw)
+                        if t_net != t_dec.get("liquidityNet") or t_init != t_dec.get("initialized"):
+                            reasons.append(f"POOL_{p_addr}_TICK_{t_val}_RAW_DECODED_MISMATCH")
+                        if t_init:
+                            ticks_dict[t_val] = t_net
+                    except Exception as ex:
+                        reasons.append(f"POOL_{p_addr}_TICK_{t_val}_DECODE_FAILED: {ex}")
+
+            # Verify contiguous 3-word bitmap coverage
+            valid_coverage, cov_errs = validate_contiguous_3words_and_coverage(
+                center_w, raw_ts, words_dict, ticks_dict
+            )
+            if not valid_coverage:
+                reasons.extend([f"POOL_{p_addr}_{err}" for err in cov_errs])
 
             parsed_pools[p_addr.lower()] = {
                 "address": p_addr.lower(),
-                "token0": t0_data.lower(),
-                "token1": t1_data.lower(),
+                "token0": raw_t0,
+                "token1": raw_t1,
                 "header_hash": header_hash.lower(),
-                "sqrtPriceX96": sqrt_price,
-                "tick": current_tick,
-                "liquidity": liq_data,
-                "fee": fee_data,
-                "tickSpacing": ts_data,
-                "local_words": local_w,
-                "ticks": t_map,
-                "is_truncated": raw_bundle.get("metrics", {}).get("is_truncated", False),
+                "sqrtPriceX96": raw_sqrt,
+                "tick": raw_tick,
+                "liquidity": raw_liq,
+                "fee": raw_fee,
+                "tickSpacing": raw_ts,
+                "local_words": expected_local_words,
+                "bitmap_words": words_dict,
+                "ticks": ticks_dict,
+                "is_truncated": is_truncated,
             }
 
         is_valid = len(parsed_pools) >= 2 and len(reasons) == 0
-        return is_valid, reasons, parsed_pools, True
-
-    # Check for direct injected fixture format
-    if "pools" in raw_bundle:
-        pools = raw_bundle["pools"]
-        if not isinstance(pools, dict) or len(pools) < 2:
-            return False, ["INJECTED_POOLS_LESS_THAN_2"], {}, True
-        return True, [], pools, True
+        return is_valid, reasons, parsed_pools, is_valid
 
     return False, ["UNRECOGNIZED_BUNDLE_SCHEMA"], {}, False
 
 
 # ---------------------------------------------------------------------------
-# 6. Evaluator Engine & Dynamic Verdict Assembly
+# Evaluator Engine & Dynamic Verdict Assembly
 # ---------------------------------------------------------------------------
 
 class TickQuotesEvaluator:
@@ -945,7 +1316,7 @@ class TickQuotesEvaluator:
                 actual_collector_verified = True
             else:
                 actual_collector_verified = False
-                actual_reason = "; ".join(val_reasons)
+                actual_reason = "; ".join(val_reasons) if val_reasons else "COLLECTOR_EVIDENCE_NOT_ACTUAL_ATTESTED"
                 # Fallback to injected fixture for pure math evaluation
                 input_source = f"{input_source} (UNVERIFIED: {actual_reason})"
                 raw_bundle = build_coherent_injected_fixture()
@@ -998,9 +1369,6 @@ class TickQuotesEvaluator:
         wall_duration = time.time() - self.start_wall
 
         # Step 4: Assembled Dynamic Verdict and Conclusion
-        # Rule 1: No hardcoded conclusion sentences; all verdicts assembled from variables.
-        # Rule 2: No adjectives replacing calculations; exact numbers and deltas required.
-        # Rule 3: Degenerate cases reported and excluded from positive final verdict.
         if is_degenerate:
             final_verdict = "DEGENERATE_DATASET_EXCLUDED"
         elif not actual_collector_verified:
@@ -1045,6 +1413,7 @@ class TickQuotesEvaluator:
             "provenance": {
                 "input_source": input_source,
                 "actual_input_found": actual_input_found,
+                "actual_collector_verified": actual_collector_verified,
                 "wall_start_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.start_wall)),
                 "wall_duration_s": round(wall_duration, 4),
                 "mono_duration_s": round(mono_duration, 4),
@@ -1088,7 +1457,6 @@ class TickQuotesEvaluator:
             "cycle_results": [asdict(r) for r in cycle_results],
         }
 
-        # Write output files if out_dir specified
         if self.out_dir:
             os.makedirs(self.out_dir, exist_ok=True)
             json_path = os.path.join(self.out_dir, "t032_tickquotes_evaluation.json")
@@ -1099,7 +1467,7 @@ class TickQuotesEvaluator:
             with open(md_path, "w", encoding="utf-8") as f:
                 f.write(f"# T032: V3 局部 Tick-Aware 条件报价评估报告\n\n")
                 f.write(f"- **裁决结果**: `{final_verdict}`\n")
-                f.write(f"- **输入源**: `{input_source}` (实际输入存在: `{actual_input_found}`)\n")
+                f.write(f"- **输入源**: `{input_source}` (实际输入存在: `{actual_input_found}`, 真实采集就绪: `{actual_collector_verified}`)\n")
                 f.write(f"- **退化状态**: `{is_degenerate}`\n\n")
                 f.write(f"## 结论陈述\n\n> {assembled_conclusion}\n\n")
                 f.write(f"## 关键数值指标\n\n")
@@ -1134,6 +1502,7 @@ def main(args: Optional[Sequence[str]] = None) -> None:
         "final_verdict": res["final_verdict"],
         "is_degenerate": res["is_degenerate"],
         "actual_input_found": res["provenance"]["actual_input_found"],
+        "actual_collector_verified": res["provenance"]["actual_collector_verified"],
         "metrics": res["metrics"],
     }, indent=2))
 

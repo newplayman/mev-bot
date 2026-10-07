@@ -9,11 +9,18 @@ Verifies:
   4. Exact edge handling: stops PARTIAL at uncovered local 3-word boundary, does NOT invent ticks.
   5. Unknown next ticks / sparse bitmap handling.
   6. Unchanged same-pool roundtrip nonpositive (out <= in).
-  7. Float/bool inputs rejection and mixed hash rejection.
+  7. Float/bool inputs rejection, fee >= 1e6 rejection, and mixed hash rejection.
   8. Meaningful source anchors to canonical TickMath/SqrtPriceMath.
   9. Exact SHA tests on evaluation outputs.
   10. Degeneracy reporting on zero denominators or small samples.
   11. Retains fixtures under external TMPDIR without deleting any files.
+  12. Fail-closed actual state validation mutations:
+      - direct fixture pretending actual is always is_actual_state_present=False
+      - raw_result mismatched decoded fails verification
+      - omitted bitmap / setbit tick fails verification
+      - truncated state rejected / UNKNOWN
+      - non-hex hash rejected
+      - invalid bool / float rejected
 """
 
 from __future__ import annotations
@@ -48,6 +55,13 @@ from tools.chain_census.t032_tickquotes import (
     compute_center_word,
     compute_compressed_tick,
     compute_swap_step,
+    decode_raw_fee,
+    decode_raw_liquidity,
+    decode_raw_slot0,
+    decode_raw_tick_bitmap,
+    decode_raw_tick_spacing,
+    decode_raw_ticks,
+    decode_raw_token_address,
     evaluate_two_pool_ladder,
     generate_26_ladder_points,
     get_amount0_delta,
@@ -56,8 +70,12 @@ from tools.chain_census.t032_tickquotes import (
     get_next_sqrt_price_from_input,
     get_sqrt_ratio_at_tick,
     get_tick_at_sqrt_ratio,
+    is_strictly_int,
+    is_valid_hex_address,
+    is_valid_hex_hash,
     simulate_v3_exact_input_swap,
     validate_and_parse_bundle,
+    validate_contiguous_3words_and_coverage,
 )
 
 
@@ -75,24 +93,18 @@ class TestT032TickQuotes(unittest.TestCase):
     def test_fee_unit_30bps_raw_3000_vs_3000bps(self) -> None:
         """Verifies fee=3000 is 30 bps (0.3% of 1e6) and distinct from 3000 bps (300_000 raw)."""
         amount_in = 1_000_000_000  # 1e9 wei
-        # 30 bps raw 3000
         fee_pips_30bps = 3000
         rem_30bps = (amount_in * (FEE_DENOMINATOR - fee_pips_30bps)) // FEE_DENOMINATOR
         deducted_30bps = amount_in - rem_30bps
-        # 30 bps of 1e9 = 3_000_000
         self.assertEqual(deducted_30bps, 3_000_000)
 
-        # 3000 bps = 30% -> raw fee pips = 300_000
         fee_pips_3000bps = 300_000
         rem_3000bps = (amount_in * (FEE_DENOMINATOR - fee_pips_3000bps)) // FEE_DENOMINATOR
         deducted_3000bps = amount_in - rem_3000bps
-        # 30% of 1e9 = 300_000_000
         self.assertEqual(deducted_3000bps, 300_000_000)
 
-        # Ensure raw 3000 is 100 times smaller than 3000 bps (300_000)
         self.assertEqual(deducted_3000bps // deducted_30bps, 100)
 
-        # Test compute_swap_step respects denominator 1e6
         sqrt_curr = Q96
         sqrt_target = Q96 // 2
         liq = 10_000_000_000
@@ -107,7 +119,6 @@ class TestT032TickQuotes(unittest.TestCase):
 
     def test_negative_compressed_tick_and_net_liquidity_cross(self) -> None:
         """Verifies negative tick indexing and signed net liquidity crossing."""
-        # Negative tick: -197808 with tickSpacing=10 -> compressed = -197808 // 10 = -19781
         tick = -197808
         spacing = 10
         compressed = compute_compressed_tick(tick, spacing)
@@ -117,17 +128,13 @@ class TestT032TickQuotes(unittest.TestCase):
         local_words = get_local_3_words(word)
         self.assertEqual(local_words, [-79, -78, -77])
 
-        # Test signed liquidityNet crossing:
-        # Initial liquidity = 10_000_000
-        # Tick at -197810 has liquidityNet = +2_000_000
         init_liq = 10_000_000
         net = 2_000_000
         init_ticks = {-197810: net}
 
-        # Decreasing price (zeroForOne=True): price moves down through -197810
-        # Crossing decreasing: L_new = L - net = 10_000_000 - 2_000_000 = 8_000_000
+        # Decreasing price (zeroForOne=True): L - net
         res_down = simulate_v3_exact_input_swap(
-            pool="0xpool",
+            pool="0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
             sqrt_price_x96=get_sqrt_ratio_at_tick(-197800),
             current_tick=-197800,
             liquidity=init_liq,
@@ -141,10 +148,9 @@ class TestT032TickQuotes(unittest.TestCase):
         self.assertGreater(res_down.ticks_crossed_count, 0)
         self.assertEqual(res_down.liquidity_after, init_liq - net)
 
-        # Increasing price (zeroForOne=False): price moves up through -197810
-        # Crossing increasing: L_new = L + net = 10_000_000 + 2_000_000 = 12_000_000
+        # Increasing price (zeroForOne=False): L + net
         res_up = simulate_v3_exact_input_swap(
-            pool="0xpool",
+            pool="0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
             sqrt_price_x96=get_sqrt_ratio_at_tick(-197820),
             current_tick=-197820,
             liquidity=init_liq,
@@ -166,12 +172,10 @@ class TestT032TickQuotes(unittest.TestCase):
         """Verifies integer rounding: input rounded UP, output rounded DOWN in both directions."""
         sqrt_curr = Q96
         sqrt_target_down = Q96 - 1000
-        sqrt_target_up = Q96 + 1000
         liq = 1_000_000_000_000
 
-        # Small amount: 1 wei
         res_zero_for_one = simulate_v3_exact_input_swap(
-            pool="0xpool",
+            pool="0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
             sqrt_price_x96=sqrt_curr,
             current_tick=0,
             liquidity=liq,
@@ -183,12 +187,11 @@ class TestT032TickQuotes(unittest.TestCase):
             zero_for_one=True,
         )
         self.assertEqual(res_zero_for_one.amount_in_used, 1)
-        # Small swap output should be non-negative and integer
         self.assertIsInstance(res_zero_for_one.amount_out, int)
         self.assertGreaterEqual(res_zero_for_one.amount_out, 0)
 
         res_one_for_zero = simulate_v3_exact_input_swap(
-            pool="0xpool",
+            pool="0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
             sqrt_price_x96=sqrt_curr,
             current_tick=0,
             liquidity=liq,
@@ -203,7 +206,6 @@ class TestT032TickQuotes(unittest.TestCase):
         self.assertIsInstance(res_one_for_zero.amount_out, int)
         self.assertGreaterEqual(res_one_for_zero.amount_out, 0)
 
-        # Delta functions rounding test
         out_rounded_down = get_amount1_delta(sqrt_target_down, sqrt_curr, liq, round_up=False)
         out_rounded_up = get_amount1_delta(sqrt_target_down, sqrt_curr, liq, round_up=True)
         self.assertLessEqual(out_rounded_down, out_rounded_up)
@@ -218,12 +220,10 @@ class TestT032TickQuotes(unittest.TestCase):
         spacing = 60
         min_tick, max_tick = compute_3word_tick_bounds(local_words, spacing)
         liq = 1_000_000_000
-
-        # Massive input amount that exceeds available liquidity within the 3 words
         huge_amount = 10**24
 
         res = simulate_v3_exact_input_swap(
-            pool="0xpool",
+            pool="0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
             sqrt_price_x96=Q96,
             current_tick=0,
             liquidity=liq,
@@ -239,7 +239,6 @@ class TestT032TickQuotes(unittest.TestCase):
         self.assertTrue(res.stopped_at_edge)
         self.assertEqual(res.status, "UNCOVERED_EDGE_STOP_PARTIAL")
         self.assertLess(res.amount_in_used, huge_amount)
-        # Price after must not go beyond min_tick sqrt price
         min_sqrt = get_sqrt_ratio_at_tick(min_tick)
         self.assertEqual(res.sqrt_price_after, min_sqrt)
 
@@ -249,13 +248,12 @@ class TestT032TickQuotes(unittest.TestCase):
 
     def test_unknown_next_ticks_and_sparse_bitmap(self) -> None:
         """Verifies simulation handles sparse ticks correctly."""
-        # Only one tick far away
         sparse_ticks = {1200: 500_000}
         local_words = [0, 1, 2]
         spacing = 60
 
         res = simulate_v3_exact_input_swap(
-            pool="0xpool",
+            pool="0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
             sqrt_price_x96=Q96,
             current_tick=0,
             liquidity=10_000_000,
@@ -268,7 +266,7 @@ class TestT032TickQuotes(unittest.TestCase):
         )
         self.assertEqual(res.status, "EXACT_FILL")
         self.assertFalse(res.is_partial)
-        self.assertEqual(res.ticks_crossed_count, 0)  # Amount not enough to reach 1200
+        self.assertEqual(res.ticks_crossed_count, 0)
 
     # -----------------------------------------------------------------------
     # 6. Unchanged Same-Pool Roundtrip Nonpositive
@@ -278,12 +276,11 @@ class TestT032TickQuotes(unittest.TestCase):
         """Verifies roundtrip across the same pool with non-zero fee is strictly nonpositive (out <= in)."""
         pool_addr = "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
         liq = 2_000_000_000_000
-        fee_pips = 3000  # 30 bps
+        fee_pips = 3000
         spacing = 1
         local_words = [-1, 0, 1]
         amt_in = 1_000_000
 
-        # Leg 1: Token 0 -> Token 1
         leg1 = simulate_v3_exact_input_swap(
             pool=pool_addr,
             sqrt_price_x96=Q96,
@@ -298,7 +295,6 @@ class TestT032TickQuotes(unittest.TestCase):
         )
         self.assertGreater(leg1.amount_out, 0)
 
-        # Leg 2: Token 1 -> Token 0 on same pool state
         leg2 = simulate_v3_exact_input_swap(
             pool=pool_addr,
             sqrt_price_x96=leg1.sqrt_price_after,
@@ -313,15 +309,15 @@ class TestT032TickQuotes(unittest.TestCase):
         )
 
         net_profit = leg2.amount_out - amt_in
-        self.assertLessEqual(net_profit, 0, f"Expected nonpositive return, got {net_profit}")
+        self.assertLessEqual(net_profit, 0)
         self.assertLess(leg2.amount_out, amt_in)
 
     # -----------------------------------------------------------------------
-    # 7. Float/Bool Inputs and Mixed Hash Rejection
+    # 7. Float/Bool Inputs, Fee Bound and Mixed Hash Rejection
     # -----------------------------------------------------------------------
 
     def test_float_bool_inputs_rejected(self) -> None:
-        """Verifies passing float or bool where int is required raises TypeError."""
+        """Verifies passing float or bool where int is required raises TypeError or ValueError."""
         with self.assertRaises(TypeError):
             get_sqrt_ratio_at_tick(True)
         with self.assertRaises(TypeError):
@@ -329,7 +325,7 @@ class TestT032TickQuotes(unittest.TestCase):
 
         with self.assertRaises(TypeError):
             simulate_v3_exact_input_swap(
-                pool="0xpool",
+                pool="0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
                 sqrt_price_x96=Q96,
                 current_tick=0,
                 liquidity=1000,
@@ -343,7 +339,7 @@ class TestT032TickQuotes(unittest.TestCase):
 
         with self.assertRaises(TypeError):
             simulate_v3_exact_input_swap(
-                pool="0xpool",
+                pool="0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
                 sqrt_price_x96=Q96,
                 current_tick=0,
                 liquidity=1000,
@@ -355,12 +351,15 @@ class TestT032TickQuotes(unittest.TestCase):
                 zero_for_one=True,
             )
 
+        # Fee >= 1e6 rejection
+        with self.assertRaises(ValueError):
+            compute_swap_step(Q96, Q96 - 1, 1000, 100, 1_000_000, True)
+
     def test_mixed_hash_rejection(self) -> None:
         """Verifies evaluating pools with different pinned hashes raises GuardViolationError."""
         fixture = build_coherent_injected_fixture()
         pools = fixture["pools"]
         p_keys = list(pools.keys())
-        # Corrupt one pool's header hash
         pools[p_keys[1]]["header_hash"] = "0xdeadbeef00000000000000000000000000000000000000000000000000000000"
 
         ladder = generate_26_ladder_points()
@@ -378,7 +377,6 @@ class TestT032TickQuotes(unittest.TestCase):
         self.assertEqual(ladder[0], 1000)
         self.assertEqual(ladder[1], 2000)
         self.assertEqual(ladder[25], 1000 * (2**25))
-        # Ensure monotonically increasing
         for i in range(25):
             self.assertLess(ladder[i], ladder[i + 1])
 
@@ -396,7 +394,76 @@ class TestT032TickQuotes(unittest.TestCase):
         self.assertEqual(get_tick_at_sqrt_ratio(Q96), 0)
 
     # -----------------------------------------------------------------------
-    # 10. Evaluator End-to-End & Exact SHA Verification
+    # 10. Fail-Closed Mutations & Proof Verifications
+    # -----------------------------------------------------------------------
+
+    def test_direct_fixture_pretending_actual_always_not_present(self) -> None:
+        """Verifies pure injected fixture ALWAYS yields is_actual_state_present=False."""
+        fixture = build_coherent_injected_fixture()
+        is_valid, reasons, pools, is_actual = validate_and_parse_bundle(fixture)
+        self.assertTrue(is_valid)
+        self.assertEqual(len(reasons), 0)
+        self.assertFalse(is_actual, "Direct fixture MUST NOT be marked actual state present!")
+
+    def test_mutation_raw_result_mismatched_decoded(self) -> None:
+        """Verifies collector bundle with raw_result mismatching decoded is rejected."""
+        mock_bundle = {
+            "parameters": {
+                "header_hash": "0xcaa9e42c0649f70c655bce11e53e256d88689036638cc2cc67237cdf81a49b38",
+                "fixed_head_n": 82764120,
+            },
+            "metrics": {"is_truncated": False},
+            "pool_records": {
+                "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca": {
+                    "slot0": {
+                        "raw_result": "0x" + "0" * 448,  # Decodes to 0 which is out of bounds
+                        "decoded": {"sqrtPriceX96": Q96, "tick": 0},
+                    },
+                    "liquidity": {"raw_result": "0x" + "0" * 64, "decoded": 1000},  # 0 != 1000
+                    "fee": {"raw_result": hex(100)[2:].zfill(64), "decoded": 100},
+                    "tickSpacing": {"raw_result": hex(1)[2:].zfill(64), "decoded": 1},
+                    "token0": {"raw_result": "0x" + "0" * 24 + "0bd7d308f8e1639fab988df18a8011f41eacad73", "decoded": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"},
+                    "token1": {"raw_result": "0x" + "0" * 24 + "5fc5360d0400a0fd4f2af552add042d716f1d168", "decoded": "0x5fc5360d0400a0fd4f2af552add042d716f1d168"},
+                }
+            },
+        }
+        is_valid, reasons, _, is_actual = validate_and_parse_bundle(mock_bundle)
+        self.assertFalse(is_valid)
+        self.assertFalse(is_actual)
+        self.assertTrue(any("MISMATCH" in r or "DECODE_FAILED" in r for r in reasons))
+
+    def test_mutation_omitted_setbit_tick_in_bitmap(self) -> None:
+        """Verifies that an omitted initialized tick when bit is set fails coverage check."""
+        # Word pos 0 has bit 5 set, so compressed tick is 5, tick spacing 10 -> tick 50
+        words_data = {-1: 0, 0: 1 << 5, 1: 0}
+        ticks_data = {}  # Tick 50 omitted!
+        valid, errors = validate_contiguous_3words_and_coverage(0, 10, words_data, ticks_data)
+        self.assertFalse(valid)
+        self.assertTrue(any("OMITTED_SETBIT_TICK_50" in e for e in errors))
+
+    def test_mutation_truncated_state_fails_actual_verification(self) -> None:
+        """Verifies that collector input with is_truncated=True fails actual verification."""
+        mock_bundle = {
+            "parameters": {
+                "header_hash": "0xcaa9e42c0649f70c655bce11e53e256d88689036638cc2cc67237cdf81a49b38",
+                "fixed_head_n": 82764120,
+            },
+            "metrics": {"is_truncated": True},  # Truncated state!
+            "pool_records": {},
+        }
+        is_valid, reasons, _, is_actual = validate_and_parse_bundle(mock_bundle)
+        self.assertFalse(is_valid)
+        self.assertFalse(is_actual)
+        self.assertIn("COLLECTOR_STATE_IS_TRUNCATED", reasons)
+
+    def test_mutation_non_hex_header_hash_rejected(self) -> None:
+        """Verifies header hash with invalid hex characters is rejected."""
+        self.assertFalse(is_valid_hex_hash("0x" + "g" * 64))
+        self.assertFalse(is_valid_hex_hash("0x" + "1" * 63))  # 65 chars
+        self.assertTrue(is_valid_hex_hash("0x" + "a" * 64))
+
+    # -----------------------------------------------------------------------
+    # 11. Evaluator End-to-End & Exact SHA Verification
     # -----------------------------------------------------------------------
 
     def test_evaluator_end_to_end_and_exact_sha(self) -> None:
@@ -409,8 +476,10 @@ class TestT032TickQuotes(unittest.TestCase):
         self.assertFalse(res["is_degenerate"])
         self.assertEqual(res["metrics"]["ladder_points_count"], 26)
         self.assertEqual(res["metrics"]["total_evaluations"], 52)
+        # Because only injected fixture is used, actual_collector_verified MUST be False
+        self.assertFalse(res["provenance"]["actual_collector_verified"])
+        self.assertIn("UNKNOWN", res["final_verdict"])
 
-        # Check output JSON on disk and compute exact SHA256
         out_json = os.path.join(self.retained_dir, "t032_tickquotes_evaluation.json")
         self.assertTrue(os.path.exists(out_json))
         with open(out_json, "rb") as f:
