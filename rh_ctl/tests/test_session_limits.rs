@@ -1,6 +1,6 @@
 //! Unit & integration tests for L3 session limits and SignerLimits pre-signing gate enforcement.
 
-use rh_ctl::clock::MockClock;
+use rh_ctl::clock::{Clock, MockClock};
 use rh_ctl::error::{CtlError, RefusalReason};
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
