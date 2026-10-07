@@ -53,7 +53,10 @@ use rh_hotpath::event::HotpathEvent;
 use rh_hotpath::node::{run_node_ingest, NodeIngestConfig};
 use rh_hotpath::stats::LiveCounters;
 use rh_replay::clock::ClockMode;
+#[cfg(all(feature = "test-mock", debug_assertions))]
+use rh_replay::block_batch::VerifiedBlockBatch;
 use rh_replay::loader::load_watchlist;
+use rh_replay::compare::Local2DedupTicket;
 use rh_replay::pipeline::{LogOutcome, Pipeline};
 use rh_replay::replay::V4_POOL_MANAGER_ADDRESS;
 use rh_replay::rpc::RpcClient;
@@ -77,6 +80,92 @@ use std::time::{Duration, Instant, SystemTime};
 #[cfg(feature = "test-mock")]
 const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
 const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
+
+trait Local2DedupCommit {
+    fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket);
+}
+
+impl Local2DedupCommit for Pipeline<'_> {
+    fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket) {
+        Pipeline::record_local2_order_sent(self, ticket);
+    }
+}
+
+fn commit_local2_ticket_if_sent<P: Local2DedupCommit>(
+    pipeline: &mut P,
+    ticket: Option<Local2DedupTicket>,
+    result: &crate::order_flow::OrderResult,
+) {
+    if matches!(result, crate::order_flow::OrderResult::Sent { .. }) {
+        if let Some(ticket) = ticket {
+            pipeline.record_local2_order_sent(ticket);
+        }
+    }
+}
+
+fn handle_order_and_commit_sent(
+    order_path: &mut OrderPath,
+    pipeline: &mut Pipeline<'_>,
+    order: &serde_json::Value,
+    stamps: &OrderStamps,
+    head: u64,
+    ticket: Option<Local2DedupTicket>,
+) -> crate::order_flow::OrderResult {
+    let result = order_path.handle_order(order, stamps, head);
+    commit_local2_ticket_if_sent(pipeline, ticket, &result);
+    result
+}
+
+#[cfg(all(feature = "test-mock", debug_assertions))]
+fn test_order_result_kind(result: &crate::order_flow::OrderResult) -> String {
+    match result {
+        crate::order_flow::OrderResult::Sent { .. } => "sent".into(),
+        crate::order_flow::OrderResult::RefusedByMode { .. } => "refused_by_mode".into(),
+        crate::order_flow::OrderResult::Refused { code, .. } => format!("refused:{code}"),
+        crate::order_flow::OrderResult::Error(_) => "error".into(),
+    }
+}
+
+#[cfg(test)]
+mod local2_sent_ticket_tests {
+    use super::commit_local2_ticket_if_sent;
+    use crate::order_flow::OrderResult;
+    use rh_replay::compare::Local2DedupTicket;
+    use std::cell::RefCell;
+
+    #[test]
+    fn only_exact_sent_result_commits_candidate_ticket() {
+        #[derive(Default)]
+        struct CommitLog(RefCell<Vec<Local2DedupTicket>>);
+        impl super::Local2DedupCommit for CommitLog {
+            fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket) {
+                self.0.borrow_mut().push(ticket);
+            }
+        }
+        let mut pipeline = CommitLog::default();
+        let ticket = Local2DedupTicket {
+            dk: ("a".into(), "b".into(), 900),
+            fingerprint: "fp-ticket".into(),
+            block: 900,
+        };
+
+        for result in [
+            OrderResult::RefusedByMode { order_id: "x".into() },
+            OrderResult::Refused { code: "gate_in_flight".into(), detail: "held".into() },
+            OrderResult::Error("submit failure".into()),
+        ] {
+            commit_local2_ticket_if_sent(&mut pipeline, Some(ticket.clone()), &result);
+            assert!(pipeline.0.borrow().is_empty());
+        }
+        commit_local2_ticket_if_sent(
+            &mut pipeline,
+            Some(ticket.clone()),
+            &OrderResult::Sent { order_id: "x".into(), tx_hash: "0xabc".into() },
+        );
+        assert_eq!(&*pipeline.0.borrow(), &[ticket]);
+        println!("ORDER_RESULT_TICKET_BRANCH refused_by_mode/refused/error=unmarked sent=marked");
+    }
+}
 
 #[cfg(feature = "live")]
 struct ShutdownCompletion(Arc<AtomicBool>);
@@ -265,6 +354,18 @@ pub struct RunArgs {
     #[arg(long, hide = true)]
     pub test_inject_observation_file: Option<PathBuf>,
 
+    /// Debug-only test seam: feed a checked canonical fixture batch into this same runner Pipeline.
+    #[cfg(all(feature = "test-mock", debug_assertions))]
+    #[arg(skip)]
+    pub test_verified_batch_rx: Option<crossbeam_channel::Receiver<VerifiedBlockBatch>>,
+    /// Debug-only observation/control for the same-Pipeline batch dispatch race regression.
+    #[cfg(all(feature = "test-mock", debug_assertions))]
+    #[arg(skip)]
+    pub test_batch_event_tx: Option<crossbeam_channel::Sender<TestBatchDispatchEvent>>,
+    #[cfg(all(feature = "test-mock", debug_assertions))]
+    #[arg(skip)]
+    pub test_batch_control_rx: Option<crossbeam_channel::Receiver<TestBatchDispatchControl>>,
+
     /// Session id used in order ids (default rhengine<unix time>)
     #[arg(long)]
     pub run_id: Option<String>,
@@ -348,6 +449,37 @@ pub struct RunArgs {
     /// Seconds to wait for a valid bridge lease and governor heartbeat during live startup.
     #[arg(long, default_value_t = 30)]
     pub bridge_startup_timeout_seconds: u64,
+}
+
+/// These controls exist only in debug test-mock builds and never enter CLI or serialized schemas.
+#[cfg(all(feature = "test-mock", debug_assertions))]
+#[derive(Clone, Debug)]
+pub enum TestBatchDispatchControl {
+    Continue,
+    ContinueAfterGateReleased,
+    SendOrderBeforeCandidate(serde_json::Value),
+}
+
+#[cfg(all(feature = "test-mock", debug_assertions))]
+#[derive(Clone, Debug)]
+pub enum TestBatchDispatchEvent {
+    CandidateEvaluated {
+        block: u64,
+        ticket: Local2DedupTicket,
+        gate_snapshot: Option<bool>,
+        gate_in_flight_now: bool,
+        committed_before_send: bool,
+    },
+    GateReleased { gate_in_flight: bool, outcome_ack_pending: bool },
+    InterposedOrder {
+        result_kind: String,
+        gate_in_flight_after: bool,
+    },
+    CandidateDispatched {
+        result_kind: String,
+        gate_in_flight_after: bool,
+        committed_after_send: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -788,7 +920,11 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let head_str = head_res.ok_or_else(|| anyhow::anyhow!("eth_blockNumber returned empty"))?;
     let clean_head = head_str.strip_prefix("0x").unwrap_or(&head_str);
     let initial_head = u64::from_str_radix(clean_head, 16)?;
-    let initial_head_hash = if args.quote_mode == rh_replay::config::QuoteMode::BlockFinal {
+    #[cfg(all(feature = "test-mock", debug_assertions))]
+    let test_batch_injection = args.test_verified_batch_rx.is_some();
+    #[cfg(not(all(feature = "test-mock", debug_assertions)))]
+    let test_batch_injection = false;
+    let initial_head_hash = if args.quote_mode == rh_replay::config::QuoteMode::BlockFinal && !test_batch_injection {
         let (anchor_res, anchor_err) = bootstrap_rpc.call_raw(
             "eth_getBlockByNumber",
             &[json!(format!("0x{initial_head:x}")), json!(false)],
@@ -1438,7 +1574,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     let worker_pool = RpcWorkerPool::spawn_live(args.num_workers, rpc_cfg, None)?;
 
-    let canonical_worker = if args.quote_mode == rh_replay::config::QuoteMode::BlockFinal {
+    let canonical_worker = if args.quote_mode == rh_replay::config::QuoteMode::BlockFinal && !test_batch_injection {
         let mut rpc = LiveRpc::new(LiveRpcConfig {
             url: args.rpc_url.clone(),
             timeout: Duration::from_millis(args.rpc_timeout_ms),
@@ -1494,7 +1630,12 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         pair_persistence,
         args.eth_price_usd,
     );
-    if canonical_worker.is_some() { pl.enable_block_final_runtime(initial_head); }
+    if args.quote_mode == rh_replay::config::QuoteMode::BlockFinal { pl.enable_block_final_runtime(initial_head); }
+    if mode != EngineMode::Shadow {
+        let gate_probe = gate.clone();
+        pl.set_gate_in_flight_reader(Arc::new(move || gate_probe.has_in_flight()));
+        pl.set_winner_dedup_on_sent(true);
+    }
     pl.set_worker_channels(worker_pool.job_sender(), worker_pool.result_receiver());
     pl.startup_eager_bootstrap_live(initial_head);
 
@@ -1686,13 +1827,91 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                             t_feed_arrival: None,
                                             detected_at_utc,
                                         };
-                                        let _ = order_path.handle_order(&order_val, &stamps, current_head);
+                                        let _result = handle_order_and_commit_sent(
+                                            &mut order_path,
+                                            &mut pl,
+                                            &order_val,
+                                            &stamps,
+                                            current_head,
+                                            signal.local2_dedup_ticket,
+                                        );
                                     }
                                 }
                             }
                         }
                     }
                     Ok(_) => {}
+                }
+            }
+        }
+        // Offline regression seam: this batch is still sealed and evaluated by the same
+        // Pipeline instance used by the live runner; only acquisition is fixture-injected.
+        #[cfg(all(feature = "test-mock", debug_assertions))]
+        if let Some(batch_rx) = &args.test_verified_batch_rx {
+            if let Ok(verified) = batch_rx.try_recv() {
+                let receive_ns = verified.first_observed_ns().unwrap_or(verified.verification_started_ns());
+                let receive_wall = verified.first_observed_wall().unwrap_or(verified.completed_wall());
+                let applied = pl.evaluate_verified_batch(verified).map_err(|reason| anyhow::anyhow!("test canonical fixture rejected: {reason}"))?;
+                let completed_ns = rh_hotpath::clock::mono_ns();
+                for signal in applied.signals {
+                    let Some(order) = signal.order else { continue };
+                    let Some(ticket) = signal.local2_dedup_ticket.clone() else {
+                        anyhow::bail!("test canonical candidate did not carry a local2 ticket");
+                    };
+                    if let Some(tx) = &args.test_batch_event_tx {
+                        tx.send(TestBatchDispatchEvent::CandidateEvaluated {
+                            block: ticket.block,
+                            gate_snapshot: signal.local2_gate_in_flight_at_estimate,
+                            gate_in_flight_now: gate.has_in_flight(),
+                            committed_before_send: pl.local2_ticket_is_committed(&ticket),
+                            ticket: ticket.clone(),
+                        }).map_err(|_| anyhow::anyhow!("test event receiver dropped"))?;
+                    }
+                    if let Some(control) = &args.test_batch_control_rx {
+                        match control.recv_timeout(Duration::from_secs(20)) {
+                            Ok(TestBatchDispatchControl::Continue) => {}
+                            Ok(TestBatchDispatchControl::ContinueAfterGateReleased) => {
+                                let deadline = Instant::now() + Duration::from_secs(3);
+                                while (gate.has_in_flight() || gate.is_outcome_ack_pending()) && Instant::now() < deadline {
+                                    std::thread::yield_now();
+                                }
+                                if gate.has_in_flight() || gate.is_outcome_ack_pending() {
+                                    anyhow::bail!("test Gate did not clear after real outcome ACK");
+                                }
+                                if let Some(tx) = &args.test_batch_event_tx {
+                                    tx.send(TestBatchDispatchEvent::GateReleased {
+                                        gate_in_flight: gate.has_in_flight(),
+                                        outcome_ack_pending: gate.is_outcome_ack_pending(),
+                                    }).map_err(|_| anyhow::anyhow!("test event receiver dropped"))?;
+                                }
+                            }
+                            Ok(TestBatchDispatchControl::SendOrderBeforeCandidate(blocker)) => {
+                                let blocker_stamps = OrderStamps { t_log_recv: receive_ns, t_pipeline_done: completed_ns,
+                                    t_order_built: completed_ns, t_feed_arrival: None, detected_at_utc: receive_wall };
+                                let blocker_result = handle_order_and_commit_sent(&mut order_path, &mut pl, &blocker,
+                                    &blocker_stamps, current_head, None);
+                                if let Some(tx) = &args.test_batch_event_tx {
+                                    tx.send(TestBatchDispatchEvent::InterposedOrder {
+                                        result_kind: test_order_result_kind(&blocker_result),
+                                        gate_in_flight_after: gate.has_in_flight(),
+                                    }).map_err(|_| anyhow::anyhow!("test event receiver dropped"))?;
+                                }
+                            }
+                            Err(error) => anyhow::bail!("test batch control timed out or disconnected: {error}"),
+                        }
+                    }
+                    let stamps = OrderStamps { t_log_recv: receive_ns, t_pipeline_done: completed_ns,
+                        t_order_built: signal.order_built_ns.unwrap_or(completed_ns), t_feed_arrival: None,
+                        detected_at_utc: receive_wall };
+                    let result = handle_order_and_commit_sent(&mut order_path, &mut pl, &order, &stamps,
+                        current_head, Some(ticket.clone()));
+                    if let Some(tx) = &args.test_batch_event_tx {
+                        tx.send(TestBatchDispatchEvent::CandidateDispatched {
+                            result_kind: test_order_result_kind(&result),
+                            gate_in_flight_after: gate.has_in_flight(),
+                            committed_after_send: pl.local2_ticket_is_committed(&ticket),
+                        }).map_err(|_| anyhow::anyhow!("test event receiver dropped"))?;
+                    }
                 }
             }
         }
@@ -1766,9 +1985,49 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 t_feed_arrival: feed_ns,
                 detected_at_utc: now_wall,
             };
-            let _result = order_path.handle_order(&o, &st, current_head);
+            // The hidden ticket field is accepted only by the test-mock injection hook. It lets the
+            // offline E2E feed a real Pipeline-produced winner through the same result/commit wrapper
+            // used by live signals, without adding ticket data to the serialized order schema.
+            #[cfg(feature = "test-mock")]
+            let injected_ticket = o.get("_test_local2_dedup_ticket").and_then(|v| {
+                let dk = v.get("dk")?.as_array()?;
+                Some(Local2DedupTicket {
+                    dk: (
+                        dk.first()?.as_str()?.to_string(),
+                        dk.get(1)?.as_str()?.to_string(),
+                        dk.get(2)?.as_u64()?,
+                    ),
+                    fingerprint: v.get("fingerprint")?.as_str()?.to_string(),
+                    block: v.get("block")?.as_u64()?,
+                })
+            });
+            #[cfg(feature = "test-mock")]
+            let ticket_for_observation = injected_ticket.clone();
+            #[cfg(feature = "test-mock")]
+            let mut order_for_path = o.clone();
+            #[cfg(feature = "test-mock")]
+            if let Some(obj) = order_for_path.as_object_mut() {
+                obj.remove("_test_local2_dedup_ticket");
+            }
+            #[cfg(feature = "test-mock")]
+            let _result = handle_order_and_commit_sent(
+                &mut order_path,
+                &mut pl,
+                &order_for_path,
+                &st,
+                current_head,
+                injected_ticket,
+            );
+            #[cfg(not(feature = "test-mock"))]
+            let _result = handle_order_and_commit_sent(&mut order_path, &mut pl, &o, &st, current_head, None);
             #[cfg(feature = "test-mock")]
             if let Some(path) = &args.test_inject_observation_file {
+                #[cfg(all(feature = "test-mock", debug_assertions))]
+                let ticket_commit_observation = ticket_for_observation
+                    .as_ref()
+                    .map(|ticket| pl.local2_ticket_is_committed(ticket));
+                #[cfg(all(feature = "test-mock", not(debug_assertions)))]
+                let ticket_commit_observation: Option<bool> = None;
                 let observation = match &_result {
                     crate::order_flow::OrderResult::Sent { order_id, tx_hash } => json!({"kind":"sent","order_id":order_id,"tx_hash":tx_hash}),
                     crate::order_flow::OrderResult::RefusedByMode { order_id } => json!({"kind":"refused_by_mode","order_id":order_id}),
@@ -1777,6 +2036,12 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 };
                 let observation = json!({
                     "order_result": observation,
+                    "local2_ticket": ticket_for_observation.as_ref().map(|ticket| json!({
+                        "dk": [&ticket.dk.0, &ticket.dk.1, ticket.dk.2],
+                        "fingerprint": &ticket.fingerprint,
+                        "block": ticket.block,
+                    })),
+                    "local2_ticket_committed": ticket_commit_observation,
                     "head_fresh": gate.head_is_fresh(),
                     "halt_latched": gate.is_halt_latched(),
                     "halt_reason": gate.halt_reason(),
@@ -1840,6 +2105,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
                         if let LogOutcome::Applied { signals, .. } = outcome {
                             for s in signals {
+                                let ticket = s.local2_dedup_ticket;
                                 if let Some(order_val) = s.order {
                                     let st = OrderStamps {
                                         t_log_recv,
@@ -1848,7 +2114,14 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                         t_feed_arrival: feed_arrivals.get(&log.tx_hash),
                                         detected_at_utc,
                                     };
-                                    let _ = order_path.handle_order(&order_val, &st, current_head);
+                                    let _ = handle_order_and_commit_sent(
+                                        &mut order_path,
+                                        &mut pl,
+                                        &order_val,
+                                        &st,
+                                        current_head,
+                                        ticket,
+                                    );
                                     #[cfg(feature = "test-mock")]
                                     if let Some(snapshot) = &mock_nonce_snapshot {
                                         snapshot.update(

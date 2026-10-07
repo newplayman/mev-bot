@@ -1424,7 +1424,7 @@ mod tests {
         assert_eq!(codes.len(), 21);
         for code in codes {
             let id = plan_reject_code_to_id(&code);
-            assert!(id >= 1 && id <= 21);
+            assert!((1..=21).contains(&id));
             let s = plan_reject_id_to_str(id).expect("valid str");
             assert_eq!(s, code.as_str());
             assert!(s.len() <= 36, "unexpected PlanRejectCode length: {s}");

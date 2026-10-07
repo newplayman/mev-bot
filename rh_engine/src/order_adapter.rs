@@ -62,7 +62,7 @@ impl Default for OrderAdapterConfig {
 pub struct AdapterRefusal {
     pub code: &'static str,
     pub detail: String,
-    pub plan_obs: Option<PlanRefusalObservation>,
+    pub plan_obs: Option<Box<PlanRefusalObservation>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -90,7 +90,7 @@ fn refuse<T>(code: &'static str, detail: impl Into<String>) -> Result<T, Adapter
 }
 
 fn refusal_with_observation(code: &'static str, detail: impl Into<String>, plan_obs: PlanRefusalObservation) -> AdapterRefusal {
-    AdapterRefusal { code, detail: detail.into(), plan_obs: Some(plan_obs) }
+    AdapterRefusal { code, detail: detail.into(), plan_obs: Some(Box::new(plan_obs)) }
 }
 
 fn plan_code_id(code: &PlanRejectCode) -> u8 {
@@ -304,7 +304,7 @@ pub fn order_to_submit_input(
         return Err(AdapterRefusal {
             code: "rejected_plan",
             detail: "order has no arb_plan".to_string(),
-            plan_obs: Some(plan_observation(&order, inp, plan_cfg, PlanRejectCode::PlanNoArbPlan)),
+            plan_obs: Some(Box::new(plan_observation(&order, inp, plan_cfg, PlanRejectCode::PlanNoArbPlan))),
         });
     };
 
@@ -480,7 +480,7 @@ pub fn order_to_submit_input(
             _ => "rejected_plan",
         },
         detail: format!("{} {}", e.code, e.detail),
-        plan_obs: Some(plan_observation(&order, inp, plan_cfg, e.code)),
+        plan_obs: Some(Box::new(plan_observation(&order, inp, plan_cfg, e.code))),
     })?;
     let max_block = plan_out.plan_dto.max_block_number.to::<u64>();
     let deadline = plan_out.plan_dto.deadline.to::<u64>();

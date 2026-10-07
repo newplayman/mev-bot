@@ -24,6 +24,17 @@ const MAX_SEALED_HISTORY_LOGS: usize = 800_000;
 const SEALED_LOG_ACCOUNTED_BYTES: usize = 128;
 const MAX_SEALED_HISTORY_BYTES: usize = 128 * 1024 * 1024;
 
+struct FetchBlockContext<'a> {
+    block: u64,
+    expected_parent: [u8; 32],
+    epoch: u64,
+    addresses: &'a [String],
+    fingerprint: &'a str,
+    timeout: Duration,
+    observations: Arc<Mutex<ObservationState>>,
+    observation_bytes: Arc<AtomicUsize>,
+}
+
 struct SealedBlockHistory {
     hash: [u8; 32],
     logs: BTreeMap<u64, [u8; 32]>,
@@ -185,17 +196,16 @@ impl CanonicalBatchWorker {
                         return;
                     }
                     while next_block <= target && !stop.load(Ordering::Acquire) {
-                        let batch = fetch_block(
-                            &mut *rpc,
-                            next_block,
-                            parent_hash,
+                        let batch = fetch_block(&mut *rpc, FetchBlockContext {
+                            block: next_block,
+                            expected_parent: parent_hash,
                             epoch,
-                            &addresses,
-                            &fingerprint_for_thread,
-                        timeout,
-                        thread_observations.clone(),
-                            thread_observation_bytes.clone(),
-                        );
+                            addresses: &addresses,
+                            fingerprint: &fingerprint_for_thread,
+                            timeout,
+                            observations: thread_observations.clone(),
+                            observation_bytes: thread_observation_bytes.clone(),
+                        });
                         match batch {
                             Ok((sealed, hash)) => {
                                 parent_hash = hash;
@@ -337,31 +347,18 @@ fn header(rpc: &mut dyn RpcClient, block: u64, deadline: Instant) -> Result<([u8
 
 fn fetch_block(
     rpc: &mut dyn RpcClient,
-    block: u64,
-    expected_parent: [u8; 32],
-    epoch: u64,
-    addresses: &[String],
-    fingerprint: &str,
-    timeout: Duration,
-    observations: Arc<Mutex<ObservationState>>,
-    observation_bytes: Arc<AtomicUsize>,
+    context: FetchBlockContext<'_>,
 ) -> Result<(VerifiedBlockBatch, [u8; 32]), String> {
-    fetch_block_with_after_rpc_hook(rpc, block, expected_parent, epoch, addresses, fingerprint, timeout,
-        observations, observation_bytes, || {})
+    fetch_block_with_after_rpc_hook(rpc, context, || {})
 }
 
 fn fetch_block_with_after_rpc_hook<F: FnOnce()>(
     rpc: &mut dyn RpcClient,
-    block: u64,
-    expected_parent: [u8; 32],
-    epoch: u64,
-    addresses: &[String],
-    fingerprint: &str,
-    timeout: Duration,
-    observations: Arc<Mutex<ObservationState>>,
-    observation_bytes: Arc<AtomicUsize>,
+    context: FetchBlockContext<'_>,
     after_rpc_before_merge: F,
 ) -> Result<(VerifiedBlockBatch, [u8; 32]), String> {
+    let FetchBlockContext { block, expected_parent, epoch, addresses, fingerprint, timeout,
+        observations, observation_bytes } = context;
     let total_deadline=Instant::now()+timeout;
     let began = rh_hotpath::clock::mono_ns().max(1);
     let (before, parent, _) = header(rpc, block,total_deadline)?;
@@ -534,6 +531,10 @@ mod tests {
     }
     fn no_obs() -> Arc<Mutex<ObservationState>> { Arc::new(Mutex::new(ObservationState::new(9))) }
     fn no_count() -> Arc<AtomicUsize> { Arc::new(AtomicUsize::new(0)) }
+    fn fetch_context<'a>(block: u64, addresses: &'a [String]) -> FetchBlockContext<'a> {
+        FetchBlockContext { block, expected_parent: [9; 32], epoch: 1, addresses,
+            fingerprint: "fp", timeout: Duration::from_secs(2), observations: no_obs(), observation_bytes: no_count() }
+    }
 
     fn rpc_log(block:u64,hash:u8,index:u64,data:&[u8])->Value {
         json!({"address":format!("0x{}",hex::encode([0xaa;20])),"topics":[rh_replay::types::format_b256(&[7;32])],
@@ -553,7 +554,7 @@ mod tests {
     fn canonical_rpc_only_log_retains_acquisition_clock_without_ws_provenance() {
         let log=rpc_log(10,12,1,&[1,2]);
         let mut rpc=mock(vec![hdr(10,12,9),json!([log]).to_string(),hdr(10,12,9)]);
-        let (batch,_)=fetch_block(&mut rpc,10,[9;32],1,&[],"fp",Duration::from_secs(2),no_obs(),no_count()).unwrap();
+        let (batch,_)=fetch_block(&mut rpc,fetch_context(10,&[])).unwrap();
         assert_eq!(batch.logs().len(),1);
         assert!(batch.logs()[0].log.recv_ns.is_some(),"RPC acquisition clock remains available");
         assert_eq!(batch.first_observed_ns(),None,"RPC data is not a WS observation");
@@ -563,18 +564,8 @@ mod tests {
     #[test]
     fn canonical_mock_full_empty_response_seals_after_hash_recheck() {
         let mut rpc = mock(vec![hdr(10, 12, 9), "[]".into(), hdr(10, 12, 9)]);
-        let (batch, hash) = fetch_block(
-            &mut rpc,
-            10,
-            [9; 32],
-            1,
-            &["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into()],
-            "fp",
-            Duration::from_secs(2),
-            no_obs(),
-            no_count(),
-        )
-        .unwrap();
+        let addresses = vec!["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into()];
+        let (batch, hash) = fetch_block(&mut rpc, fetch_context(10, &addresses)).unwrap();
         assert_eq!(hash, [12; 32]);
         assert!(batch.logs().is_empty());
         assert_eq!(rpc.deadlines.len(),3);
@@ -592,62 +583,31 @@ mod tests {
     #[test]
     fn canonical_mock_wrong_parent_changed_hash_bad_shape_timeout_and_overflow_reject() {
         let mut parent = mock(vec![hdr(10, 12, 8)]);
-        assert!(fetch_block(
-            &mut parent,
-            10,
-            [9; 32],
-            1,
-            &[],
-            "fp",
-            Duration::from_secs(2), no_obs(), no_count()
-        )
+        assert!(fetch_block(&mut parent,fetch_context(10,&[]))
         .err()
         .unwrap()
         .contains("parent"));
         let mut reorg = mock(vec![hdr(10, 12, 9), "[]".into(), hdr(10, 13, 9)]);
-        assert!(fetch_block(
-            &mut reorg,
-            10,
-            [9; 32],
-            1,
-            &[],
-            "fp",
-            Duration::from_secs(2), no_obs(), no_count()
-        )
+        assert!(fetch_block(&mut reorg,fetch_context(10,&[]))
         .err()
         .unwrap()
         .contains("changed"));
         let mut malformed = mock(vec![hdr(10, 12, 9), "{}".into()]);
-        assert!(fetch_block(
-            &mut malformed,
-            10,
-            [9; 32],
-            1,
-            &[],
-            "fp",
-            Duration::from_secs(2), no_obs(), no_count()
-        )
+        assert!(fetch_block(&mut malformed,fetch_context(10,&[]))
         .err()
         .unwrap()
         .contains("array"));
         let mut timeout = mock(vec![hdr(10, 12, 9), "[]".into(), hdr(10, 12, 9)]);
+        let mut timeout_context=fetch_context(10,&[]); timeout_context.timeout=Duration::ZERO;
         assert!(
-            fetch_block(&mut timeout, 10, [9; 32], 1, &[], "fp", Duration::ZERO, no_obs(), no_count())
+            fetch_block(&mut timeout, timeout_context)
                 .err()
                 .unwrap()
                 .contains("timeout")
         );
         let huge = json!(vec![Value::Null; MAX_LOGS_PER_BLOCK + 1]).to_string();
         let mut overflow = mock(vec![hdr(10, 12, 9), huge]);
-        assert!(fetch_block(
-            &mut overflow,
-            10,
-            [9; 32],
-            1,
-            &[],
-            "fp",
-            Duration::from_secs(2), no_obs(), no_count()
-        )
+        assert!(fetch_block(&mut overflow,fetch_context(10,&[]))
         .err()
         .unwrap()
         .contains("max logs"));
@@ -673,8 +633,8 @@ mod tests {
             observation_bytes:observation_bytes.clone()};
         let mut rpc=mock(vec![hdr(10,12,9),json!([rpc_log(10,12,0,&[1,2])]).to_string(),hdr(10,12,9)]);
         let late_recv=AtomicU64::new(0);
-        let (batch,_)=fetch_block_with_after_rpc_hook(&mut rpc,10,[9;32],1,&[],"fp",Duration::from_secs(2),
-            state,observation_bytes.clone(),|| {
+        let mut context=fetch_context(10,&[]); context.observations=state; context.observation_bytes=observation_bytes.clone();
+        let (batch,_)=fetch_block_with_after_rpc_hook(&mut rpc,context,|| {
                 let event=ws_event(10,[12;32],0,vec![1,2]);
                 late_recv.store(event.recv_ns,Ordering::Release);
                 worker.observe_ws_log(&event,1).expect("matching delayed WS observation should be merged");
@@ -692,7 +652,7 @@ mod tests {
         let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:state.clone(),
             observation_bytes:Arc::new(AtomicUsize::new(0))};
         let mut rpc=mock(vec![hdr(10,12,9),json!([rpc_log(10,12,0,&[1,2])]).to_string(),hdr(10,12,9)]);
-        fetch_block(&mut rpc,10,[9;32],1,&[],"fp",Duration::from_secs(2),state,no_count()).unwrap();
+        let mut context=fetch_context(10,&[]); context.observations=state; fetch_block(&mut rpc,context).unwrap();
         assert!(worker.observe_ws_log(&ws_event(10,[12;32],0,vec![1,2]),1).is_ok(),"identical late payload is tolerated");
         assert_eq!(worker.observe_ws_log(&ws_event(10,[13;32],0,vec![1,2]),1),Err("late WS log blockHash conflicts with sealed canonical header"));
         assert_eq!(worker.observe_ws_log(&ws_event(10,[12;32],0,vec![1,3]),1),Err("late WS log payload conflicts with sealed canonical log"));
@@ -705,7 +665,7 @@ mod tests {
         let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:state.clone(),
             observation_bytes:Arc::new(AtomicUsize::new(0))};
         let mut rpc=mock(vec![hdr(10,12,9),"[]".into(),hdr(10,12,9)]);
-        fetch_block(&mut rpc,10,[9;32],1,&[],"fp",Duration::from_secs(2),state,no_count()).unwrap();
+        let mut context=fetch_context(10,&[]); context.observations=state; fetch_block(&mut rpc,context).unwrap();
         assert_eq!(worker.observe_ws_log(&ws_event(10,[12;32],0,vec![1]),1),Err("unexpected late WS log absent from sealed canonical block"));
         assert_eq!(worker.observe_ws_log(&ws_event(9,[9;32],0,vec![1]),1),Err("late WS log is outside retained canonical history"));
 
@@ -723,7 +683,8 @@ mod tests {
         let log=json!({"address":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","topics":[rh_replay::types::format_b256(&[7;32])],"data":"0x",
             "blockNumber":"0xa","blockHash":rh_replay::types::format_b256(&[12;32]),"transactionIndex":"0x0","logIndex":"0x0","removed":false});
         let mut bad_log=mock(vec![hdr(10,12,9),json!([log]).to_string()]);
-        let error=match fetch_block(&mut bad_log,10,[9;32],1,&[],"fp",Duration::from_secs(1),no_obs(),no_count()){Err(e)=>e,Ok(_)=>panic!("malformed identity unexpectedly sealed")};
+        let mut context=fetch_context(10,&[]); context.timeout=Duration::from_secs(1);
+        let error=match fetch_block(&mut bad_log,context){Err(e)=>e,Ok(_)=>panic!("malformed identity unexpectedly sealed")};
         assert!(error.contains("transactionHash missing"));
     }
 }

@@ -27,6 +27,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 use tempfile::tempdir;
+use rh_replay::block_batch::{BlockBatchBuffer, BufferedLog, CanonicalLogsSeal, VerifiedBlockBatch};
 
 mod common;
 #[path = "common/joint_support.rs"]
@@ -37,6 +38,55 @@ const HEAD: u64 = 80_507_010;
 // ------------------------------------------------------------------ fixtures
 
 use joint_support::{hexf, keccak_hex, pipeline_shaped_order, Env, W};
+
+fn sealed_runner_candidate_batch(block: u64) -> VerifiedBlockBatch {
+    let mono = rh_hotpath::clock::mono_ns();
+    let wall = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs_f64();
+    let block_hash = [0x77; 32];
+    let mut raw_logs = vec![
+        common::sync_log(common::POOL_A, block, 1, 10_000_000_000_000_000_000, 30_000_000_000, 0x11),
+        common::sync_log(common::POOL_B, block, 2, 10_000_000_000_000_000_000, 30_450_000_000, 0x11),
+    ];
+    let mut logs = Vec::new();
+    for raw in &mut raw_logs {
+        raw.recv_ns = Some(mono);
+        raw.recv_wall = Some(wall);
+        let decoded = raw.decode().expect("fixture Sync decode");
+        logs.push(BufferedLog { log: decoded, block_hash, epoch: 1, applied_jobs: vec![] });
+    }
+    let filter = "offline-checked-e2e-fixture-filter".to_string();
+    let mut buffer = BlockBatchBuffer::new(block, block_hash, 1, filter.clone(), 8, mono + 10_000_000_000);
+    for entry in &logs { buffer.push(entry.clone()).expect("fixture log admitted"); }
+    buffer.seal_canonical(CanonicalLogsSeal {
+        epoch: 1, block, canonical_hash_before: block_hash, canonical_hash_after: block_hash,
+        filter_fingerprint: filter, response_complete: true, started_ns: mono,
+        completed_ns: mono + 2, completed_wall: wall + 0.001,
+    }, logs).expect("checked local canonical seal")
+}
+
+#[cfg(debug_assertions)]
+fn configure_block_final_fixture(env: &mut Env) {
+    let wl = env.tmp.path().join("same-runner-pipeline-watchlist.json");
+    std::fs::write(&wl, common::watchlist_json().to_string()).unwrap();
+    let tax = env.tmp.path().join("same-runner-pipeline-tax.json");
+    std::fs::write(&tax, common::tax_known_zero_json()).unwrap();
+    env.set_arg("--watchlist", &wl.display().to_string());
+    env.set_arg("--tax-cache", &tax.display().to_string());
+    env.set_arg("--quote-mode", "block-final");
+    env.set_arg("--orders-per-log", "best1");
+    env.set_arg("--eth-price-usd", "3000");
+    // Keep the genuine quote/order path inside its existing 1500 ms staleness bound while
+    // still allowing the test to observe and ACK the outcome between candidate evaluation/send.
+    env.set_arg("--synthetic-outcome-delay-ms", "200");
+}
+
+#[cfg(debug_assertions)]
+fn ack_outcome(client: &mut Client, outcome: &Value, seq: u64) {
+    client.send(json!({"type":"outcome_ack", "seq":seq,
+        "ts_ms":SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_millis() as u64,
+        "order_id":outcome["order_id"], "governor_ok":true,
+        "lease_remaining_orders":2, "lease_remaining_wei":9_990_000_000_000_000u64}));
+}
 
 fn spawn_fake_feed(stop: Arc<AtomicBool>) -> String {
     let frame = std::fs::read_to_string(
@@ -542,22 +592,35 @@ fn test_e2e_d10_refused_in_flight_counter() {
 /// `guard_status`. It must pass the adapter (guard observation derived from local window state, zero RPC) and reach a
 /// signed tx at the mock sequencer.
 #[test]
-fn test_e2e_mock_live_best1_pipeline_winner_reaches_adapter() {
-    run_with_watchdog("test_e2e_mock_live_best1_pipeline_winner_reaches_adapter", Duration::from_secs(20), |_wd| {
+fn review_snapshot_true_to_false_sent_commits_exact_pipeline_ticket() {
+    run_with_watchdog("review_snapshot_true_to_false_sent_commits_exact_pipeline_ticket", Duration::from_secs(20), |_wd| {
         let mut env = Env::new("mock-live", &[]);
         // real_pipeline_orders is configured with OrdersPerLog::Best1. Its emitted winner is
         // then driven through the runner's OrderPath and Adapter into the mock-live submit chain.
-        let orders = common::real_pipeline_orders(env.tmp.path(), &common::tax_known_zero_json(), HEAD);
-        assert_eq!(orders.len(), 1, "Pipeline must emit exactly one order from the fixture logs");
-        let order = orders[0].clone();
+        let (mut order, ticket) = common::real_pipeline_winner_with_ticket(
+            env.tmp.path(),
+            &common::tax_known_zero_json(),
+            HEAD,
+            true,
+        );
+        // The candidate and ticket come from the same real estimate. This private field is consumed
+        // by the test-mock injection adapter, then stripped before OrderPath sees the order.
+        order["_test_local2_dedup_ticket"] = json!({
+            "dk": [&ticket.dk.0, &ticket.dk.1, ticket.dk.2],
+            "fingerprint": &ticket.fingerprint,
+            "block": ticket.block,
+        });
         assert!(order.get("guard_observed").is_none(), "Pipeline order must not carry guard_observed");
         assert!(order.get("guard_status").is_none(), "Pipeline order must not carry guard_status");
         assert_eq!(order["tax_status"], "KNOWN");
         assert_eq!(order["run_id"], "oracle_replay", "order must be the Pipeline's own, not hand-built");
 
         let inj = env.write_orders(&[order]);
+        let observation_path = env.diag_dir.join("local2-sent-ticket-observation.json");
         env.args.push("--test-inject-orders".into());
         env.args.push(inj);
+        env.args.push("--test-inject-observation-file".into());
+        env.args.push(observation_path.to_string_lossy().to_string());
         let h = env.start();
         env.wait_sock();
         let mut c = Client::connect(&env.sock);
@@ -569,6 +632,10 @@ fn test_e2e_mock_live_best1_pipeline_winner_reaches_adapter() {
         assert_eq!(sum["refusal_counts"], json!({}), "unexpected refusal: {sum}");
         assert_eq!(sum["orders_sent"], 1, "{sum}");
         assert_eq!(sum["orders_refused"], 0, "{sum}");
+        let observation: Value = serde_json::from_str(&std::fs::read_to_string(observation_path).unwrap()).unwrap();
+        assert_eq!(observation["order_result"]["kind"], "sent", "{observation}");
+        assert_eq!(observation["local2_ticket_committed"], true, "exact real Pipeline ticket must be recorded only after OrderPath::Sent: {observation}");
+        assert_eq!(observation["local2_ticket"]["fingerprint"], ticket.fingerprint);
 
         let recv = sum["mock_sequencer_received_hex"].as_array().unwrap();
         assert_eq!(recv.len(), 1, "exactly one tx reached mock sequencer: {sum}");
@@ -577,6 +644,142 @@ fn test_e2e_mock_live_best1_pipeline_winner_reaches_adapter() {
         let raw = hex::decode(rec["raw_tx_hex"].as_str().unwrap()).unwrap();
         assert_eq!(keccak_hex(&raw), tx_hash);
         assert_eq!(sum["hot_thread_rpc"], 0, "guard observation must cost zero hot-thread RPC");
+    });
+}
+
+/// A real OrderPath Gate in-flight refusal must leave a false-at-estimate winner ticket uncommitted.
+#[test]
+fn review_false_to_true_gate_refusal_does_not_commit_pipeline_ticket() {
+    run_with_watchdog("review_false_to_true_gate_refusal_does_not_commit_pipeline_ticket", Duration::from_secs(20), |_wd| {
+        let mut env = Env::new("mock-live", &[]);
+        let (mut candidate, ticket) = common::real_pipeline_winner_with_ticket(
+            env.tmp.path(),
+            &common::tax_known_zero_json(),
+            HEAD,
+            false,
+        );
+        candidate["_test_local2_dedup_ticket"] = json!({
+            "dk": [&ticket.dk.0, &ticket.dk.1, ticket.dk.2],
+            "fingerprint": &ticket.fingerprint,
+            "block": ticket.block,
+        });
+        // Runner pops injected orders in reverse: the first order commits Gate in-flight, then
+        // the actual Pipeline winner reaches OrderPath and is refused while its ticket is still fresh.
+        let prior_sent = pipeline_shaped_order("0x2222222222222222222222222222222222222222");
+        let inj = env.write_orders(&[prior_sent, candidate]);
+        let observation_path = env.diag_dir.join("local2-refused-ticket-observation.json");
+        env.args.push("--test-inject-orders".into());
+        env.args.push(inj);
+        env.args.push("--test-inject-observation-file".into());
+        env.args.push(observation_path.to_string_lossy().to_string());
+        let h = env.start();
+        env.wait_sock();
+        let mut c = Client::connect(&env.sock);
+        c.handshake();
+        std::thread::sleep(Duration::from_millis(1500));
+        let sum = env.finish(h);
+        assert_eq!(sum["orders_processed"], 2, "{sum}");
+        assert_eq!(sum["orders_sent"], 1, "{sum}");
+        assert_eq!(sum["refused_in_flight"], 1, "{sum}");
+        let observation: Value = serde_json::from_str(&std::fs::read_to_string(observation_path).unwrap()).unwrap();
+        assert_eq!(observation["order_result"]["kind"], "refused", "{observation}");
+        assert_eq!(observation["local2_ticket_committed"], false, "failed candidate ticket must remain uncommitted: {observation}");
+        assert_eq!(observation["local2_ticket"]["fingerprint"], ticket.fingerprint);
+    });
+}
+
+/// Same-runner canonical fixture batch captures the real Gate in flight at estimate entry.
+/// After the normal delayed outcome and ACK release that Gate, the same candidate passes the
+/// real OrderPath and commits its exact Pipeline ticket. Acquisition is a checked local fixture,
+/// not an assertion about node RPC canonicality.
+#[cfg(debug_assertions)]
+#[test]
+fn review_same_pipeline_gate_true_to_false_after_outcome_ack_sent_commits_ticket() {
+    run_with_watchdog("review_same_pipeline_gate_true_to_false_after_outcome_ack_sent_commits_ticket", Duration::from_secs(30), |_wd| {
+        let mut env = Env::new("mock-live", &[]);
+        configure_block_final_fixture(&mut env);
+        let blocker_path = env.write_orders(&[pipeline_shaped_order("0x2222222222222222222222222222222222222222")]);
+        env.set_arg("--test-inject-orders", &blocker_path);
+        let (batch_tx, batch_rx) = crossbeam_channel::bounded(1);
+        let (event_tx, event_rx) = crossbeam_channel::unbounded();
+        let (control_tx, control_rx) = crossbeam_channel::bounded(1);
+        let h = env.start_with_test_batch_channels(batch_rx, event_tx, control_rx);
+        env.wait_sock();
+        let mut client = Client::connect(&env.sock);
+        client.handshake();
+        let blocker_sent = client.expect("order_sent", 10_000);
+        batch_tx.send(sealed_runner_candidate_batch(HEAD)).unwrap();
+        let evaluated = event_rx.recv_timeout(Duration::from_secs(10)).expect("same-runner candidate evaluated");
+        let ticket = match evaluated {
+            rh_engine::runner::TestBatchDispatchEvent::CandidateEvaluated { block, ticket, gate_snapshot, gate_in_flight_now, committed_before_send } => {
+                assert_eq!(block, HEAD);
+                assert_eq!(gate_snapshot, Some(true));
+                assert!(gate_in_flight_now, "candidate must be estimated while blocker Gate is in flight");
+                assert!(!committed_before_send);
+                ticket
+            }
+            other => panic!("unexpected event: {other:?}"),
+        };
+        let blocker_outcome = client.expect("order_outcome", 10_000);
+        assert_eq!(blocker_outcome["order_id"], blocker_sent["order_id"]);
+        ack_outcome(&mut client, &blocker_outcome, 3);
+        control_tx.send(rh_engine::runner::TestBatchDispatchControl::ContinueAfterGateReleased).unwrap();
+        let released = event_rx.recv_timeout(Duration::from_secs(3)).expect("same Gate released by real outcome ACK");
+        assert!(matches!(released, rh_engine::runner::TestBatchDispatchEvent::GateReleased {
+            gate_in_flight: false, outcome_ack_pending: false }), "{released:?}");
+        let dispatched = event_rx.recv_timeout(Duration::from_secs(10)).expect("candidate OrderPath result");
+        assert!(matches!(dispatched,
+            rh_engine::runner::TestBatchDispatchEvent::CandidateDispatched { ref result_kind, gate_in_flight_after: true, committed_after_send: true }
+                if result_kind == "sent"), "{dispatched:?}");
+        let candidate_sent = client.expect("order_sent", 10_000);
+        let candidate_outcome = client.expect("order_outcome", 10_000);
+        assert_eq!(candidate_outcome["order_id"], candidate_sent["order_id"]);
+        ack_outcome(&mut client, &candidate_outcome, 4);
+        let sum = env.finish(h);
+        assert_eq!(sum["orders_sent"], 2, "{sum}");
+        assert_eq!(sum["mock_sequencer_received_hex"].as_array().unwrap().len(), 2, "{sum}");
+        assert_eq!(ticket.block, HEAD);
+    });
+}
+
+/// False-at-entry snapshot followed by a real Gate-accepted blocker must hit the Gate's
+/// in-flight refusal branch and leave the same Pipeline ticket uncommitted.
+#[cfg(debug_assertions)]
+#[test]
+fn review_same_pipeline_gate_false_to_true_refusal_does_not_commit_ticket() {
+    run_with_watchdog("review_same_pipeline_gate_false_to_true_refusal_does_not_commit_ticket", Duration::from_secs(30), |_wd| {
+        let mut env = Env::new("mock-live", &[]);
+        configure_block_final_fixture(&mut env);
+        let (batch_tx, batch_rx) = crossbeam_channel::bounded(1);
+        let (event_tx, event_rx) = crossbeam_channel::unbounded();
+        let (control_tx, control_rx) = crossbeam_channel::bounded(1);
+        let h = env.start_with_test_batch_channels(batch_rx, event_tx, control_rx);
+        env.wait_sock();
+        let mut client = Client::connect(&env.sock);
+        client.handshake();
+        batch_tx.send(sealed_runner_candidate_batch(HEAD)).unwrap();
+        let evaluated = event_rx.recv_timeout(Duration::from_secs(10)).expect("same-runner candidate evaluated");
+        assert!(matches!(evaluated,
+            rh_engine::runner::TestBatchDispatchEvent::CandidateEvaluated { gate_snapshot: Some(false), gate_in_flight_now: false, committed_before_send: false, .. }),
+            "{evaluated:?}");
+        let blocker = pipeline_shaped_order("0x2222222222222222222222222222222222222222");
+        control_tx.send(rh_engine::runner::TestBatchDispatchControl::SendOrderBeforeCandidate(blocker)).unwrap();
+        let interposed = event_rx.recv_timeout(Duration::from_secs(10)).expect("real blocker OrderPath result");
+        assert!(matches!(interposed,
+            rh_engine::runner::TestBatchDispatchEvent::InterposedOrder { ref result_kind, gate_in_flight_after: true }
+                if result_kind == "sent"), "{interposed:?}");
+        let dispatched = event_rx.recv_timeout(Duration::from_secs(10)).expect("candidate refusal result");
+        assert!(matches!(dispatched,
+            rh_engine::runner::TestBatchDispatchEvent::CandidateDispatched { ref result_kind, committed_after_send: false, .. }
+                if result_kind == "refused:gate_InFlightFull"), "{dispatched:?}");
+        let blocker_sent = client.expect("order_sent", 10_000);
+        let outcome = client.expect("order_outcome", 10_000);
+        assert_eq!(outcome["order_id"], blocker_sent["order_id"]);
+        ack_outcome(&mut client, &outcome, 3);
+        let sum = env.finish(h);
+        assert_eq!(sum["orders_sent"], 1, "{sum}");
+        assert_eq!(sum["refusal_counts"]["gate_InFlightFull"], 1, "{sum}");
+        assert_eq!(sum["mock_sequencer_received_hex"].as_array().unwrap().len(), 1, "{sum}");
     });
 }
 
