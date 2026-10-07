@@ -760,10 +760,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         max_head_age_ms: args.max_head_age_ms,
         initial_nonce,
         executor: EXECUTOR_ADDRESS.to_string(),
-        require_nonce_snapshot: armed && mode == EngineMode::MockLive,
-        nonce_ahead_grace_ns: 0,
-        poller_stale_bound_ns: 0,
-        poller_continuous_stale_halt_ns: 0,
+        require_nonce_snapshot: armed,
+        nonce_ahead_grace_ns: GateConfig::DEFAULT_NONCE_AHEAD_GRACE_NS,
+        poller_stale_bound_ns: GateConfig::DEFAULT_POLLER_STALE_BOUND_NS,
+        poller_continuous_stale_halt_ns: GateConfig::DEFAULT_POLLER_CONTINUOUS_STALE_HALT_NS,
     };
 
     // Session limits determination (P4 / L3)
