@@ -1257,7 +1257,12 @@ def validate_and_parse_bundle(
             }
 
         is_valid = len(parsed_pools) >= 2 and len(reasons) == 0
-        return is_valid, reasons, parsed_pools, is_valid
+        # Primary: raw ABI consistency alone does not establish dispatch IDs,
+        # immutable EIP-1898 request references, or independently matched header recheck.
+        # Current collector schema omits complete request/response proof. Keep live trust UNKNOWN.
+        if is_valid:
+            reasons.append("PRIMARY_REQUIRED_DISPATCH_AND_HEADER_PROOF_NOT_IMPLEMENTED")
+        return is_valid, reasons, parsed_pools, False
 
     return False, ["UNRECOGNIZED_BUNDLE_SCHEMA"], {}, False
 
