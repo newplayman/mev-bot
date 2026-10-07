@@ -370,7 +370,9 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                 backoff = Duration::from_millis(500);
                 report_node_ws_down();
                 let _ = ws.set_nodelay(true);
-                let _ = ws.set_read_timeout(Some(Duration::from_millis(500)));
+                // Keep the receive cadence below the 300 ms in-flight expiry so a quiet
+                // chain is actively confirmed before the head freshness gate can expire.
+                let _ = ws.set_read_timeout(Some(Duration::from_millis(100)));
 
                 // Send one eth_blockNumber on connect (id: 1)
                 let bn_req = BlockNumberRequest {
@@ -383,7 +385,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                 if let Ok(json) = serde_json::to_string(&bn_req) {
                     head_poll_in_flight = ws.write_text(&json).is_ok();
                 }
-                let mut next_head_poll = Instant::now() + Duration::from_millis(250);
+                let mut next_head_poll = Instant::now() + Duration::from_millis(100);
 
                 // Send eth_subscribe (id: 2)
                 let sub_req = build_subscribe_request(&config.addresses, config.full_logs);
@@ -411,7 +413,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                         break;
                                     }
                                     head_poll_in_flight = true;
-                                    next_head_poll = now + Duration::from_millis(250);
+                                    next_head_poll = now + Duration::from_millis(100);
                                 }
                             }
                             continue;
@@ -461,7 +463,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                 }
                                 Ok(NodeParsedFrame::Head(block)) => {
                                     head_poll_in_flight = false;
-                                    next_head_poll = Instant::now() + Duration::from_millis(250);
+                                    next_head_poll = Instant::now() + Duration::from_millis(100);
                                     let prev = config.counters.node_start_block.load(Ordering::Relaxed);
                                     if prev == 0 {
                                         config.counters.node_start_block.store(block, Ordering::Relaxed);
@@ -771,7 +773,7 @@ mod publish_head_tests {
     use std::net::TcpListener;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     fn log(block: u64) -> NodeLogEvent {
         NodeLogEvent { recv_ns: 1, parsed_ns: 2, block, tx_hash: [0; 32], tx_index: 0, log_index: 0, address: [0; 20], topic0: [0; 32], removed: false, data_len: 0 }
@@ -803,6 +805,7 @@ mod publish_head_tests {
 
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
+        let (poll_tx, poll_rx) = std::sync::mpsc::channel();
         let server = std::thread::spawn(move || {
             let (stream, _) = listener.accept().unwrap();
             let mut ws = tungstenite::accept(stream).unwrap();
@@ -812,7 +815,13 @@ mod publish_head_tests {
             let second = ws.read().unwrap().into_text().unwrap();
             assert!(second.contains("eth_subscribe"), "unexpected second request: {second}");
             ws.send(Message::Text(r#"{"jsonrpc":"2.0","id":2,"result":"0xsub"}"#.into())).unwrap();
-            std::thread::sleep(Duration::from_secs(2));
+            for _ in 0..3 {
+                let poll = ws.read().unwrap().into_text().unwrap();
+                assert!(poll.contains("eth_blockNumber"), "unexpected poll: {poll}");
+                ws.send(Message::Text(r#"{"jsonrpc":"2.0","id":1,"result":"0x1234"}"#.into())).unwrap();
+                poll_tx.send(()).unwrap();
+            }
+            std::thread::sleep(Duration::from_millis(200));
         });
 
         crate::node::reset_latest_node_head(0);
@@ -828,15 +837,15 @@ mod publish_head_tests {
             full_logs: false,
         };
         let ingest = std::thread::spawn(move || run_node_ingest(config));
-        let deadline = Instant::now() + Duration::from_secs(1);
-        while crate::node::latest_node_head_status().age_ms.is_none() && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(5));
+        for _ in 0..3 {
+            poll_rx.recv_timeout(Duration::from_secs(1)).expect("silent-chain head poll did not complete");
         }
+        let status = crate::node::latest_node_head_status();
+        assert!(status.ws_up, "successful same-height polls must confirm the head as fresh");
+        assert!(status.age_ms.unwrap() < 300, "confirmed silent head aged out: {status:?}");
+        assert_eq!(crate::node::latest_node_head(), 0x1234);
         stop_flag.store(true, Ordering::Relaxed);
         ingest.join().unwrap();
         server.join().unwrap();
-        let status = crate::node::latest_node_head_status();
-        assert!(status.ws_up, "the actual ingest call site did not publish the polled head");
-        assert_eq!(crate::node::latest_node_head(), 0x1234);
     }
 }
