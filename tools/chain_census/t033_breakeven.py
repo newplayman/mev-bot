@@ -237,6 +237,7 @@ def build_dynamic_verdict(
     raw_gas_total: int,
     window_seconds: Fraction,
     non_cash_actor_count: int,
+    total_actor_count: Optional[int] = None,
 ) -> Dict[str, Any]:
     """
     Constructs dynamic verdicts based entirely on criteria variables.
@@ -245,7 +246,7 @@ def build_dynamic_verdict(
     """
     # 1. Root verdict
     if aggregate_form.is_slope_zero:
-        root_verdict = f"全量合资格参与者汇总斜率精确退化为0(S=0 ETH)，常数项C={float(aggregate_form.constant_c_usd):.6f} USD，分类为{aggregate_form.root_classification}，无有限非零交点。"
+        root_verdict = f"有已观察现金子集的参与者条件汇总斜率精确退化为0(S=0 ETH)，常数项C={float(aggregate_form.constant_c_usd):.6f} USD，分类为{aggregate_form.root_classification}，无有限非零交点。"
     elif aggregate_form.root_eth_usd is not None and aggregate_form.root_eth_usd > 0:
         p_star = float(aggregate_form.root_eth_usd)
         slope_sign = "负" if aggregate_form.slope_s_eth < 0 else "正"
@@ -253,9 +254,9 @@ def build_dynamic_verdict(
             dynamics = f"因净ETH斜率为负(S={float(aggregate_form.slope_s_eth):.8f} ETH，gas支出绝对值大于WETH收入)，当ETH价格高于{p_star:.4f} USD时净现金收益转为负值；低于{p_star:.4f} USD时净现金为正。"
         else:
             dynamics = f"因净ETH斜率为正(S={float(aggregate_form.slope_s_eth):.8f} ETH)，当ETH价格高于{p_star:.4f} USD时净现金为正；低于{p_star:.4f} USD时净现金为负。"
-        root_verdict = f"在条件情景(WETH=ETH且USDG=1)下，全量汇总存在正的有限盈亏平衡根 P*={p_star:.4f} USD/ETH。{dynamics}"
+        root_verdict = f"在条件情景(WETH=ETH且USDG=1)下，已观察现金子集参与者条件汇总存在正的有限盈亏平衡根 P*={p_star:.4f} USD/ETH。{dynamics}"
     else:
-        root_verdict = f"全量汇总盈亏平衡根为非物理负根或零根(P*={float(aggregate_form.root_eth_usd) if aggregate_form.root_eth_usd is not None else 'NONE'} USD/ETH)，分类为{aggregate_form.root_classification}。"
+        root_verdict = f"已观察现金子集参与者条件汇总盈亏平衡根为非物理负根或零根(P*={float(aggregate_form.root_eth_usd) if aggregate_form.root_eth_usd is not None else 'NONE'} USD/ETH)，分类为{aggregate_form.root_classification}。"
 
     # 2. Illustrative price verdicts
     price_observations = []
@@ -279,13 +280,15 @@ def build_dynamic_verdict(
     # 4. Scope and Unknowns statement
     scope_statement = (
         f"测量窗口有效时间精确为{float(window_seconds):.6f}秒（排除了已知断档）。"
-        f"总计4430个参与者中，有{non_cash_actor_count}个参与者未在此次选定目标合约中观察到严格闭环现金记录；"
-        f"由于排除项中的原生燃烧(Native Burn)、Uniswap V4池、未识别库存(Inventory)及非目标合约交互成本与收益均为UNKNOWN，"
+        f"总计{total_actor_count if total_actor_count is not None else 'UNKNOWN'}个参与者中，有{non_cash_actor_count}个参与者未在此次选定目标合约中观察到严格闭环现金记录；"
+        f"由于排除项中的包装代币销毁兑付(Wrapped Token Burn Payout)、Uniswap V4池、未识别库存(Inventory)及非目标合约交互成本与收益均为UNKNOWN，"
         f"绝对禁止仅凭包含的gas支出将其标定为亏损者(Loss Makers)；全量利润状态依法保持为UNKNOWN。"
     )
 
     # 5. Negative finding acceptability statement
-    neg_statement = "依据审计准则，净收益结论为负是可接受且符合第一性原理预期的客观结果，已按数值完整披露，无任何粉饰。"
+    negative_n = sum(aggregate_form.evaluate_at(p) < 0 for p in price_evaluations)
+    positive_n = sum(aggregate_form.evaluate_at(p) > 0 for p in price_evaluations)
+    neg_statement = f"条件情景数={len(price_evaluations)}，表达式负值={negative_n}，正值={positive_n}；仅指已观察现金子集减全部目标内gas，全账户利润UNKNOWN。"
 
     return {
         "root_verdict": root_verdict,
@@ -611,6 +614,7 @@ def analyze_breakeven(
         raw_gas_total=aggregate_gas_wei,
         window_seconds=window_seconds,
         non_cash_actor_count=unobserved_actors_count,
+        total_actor_count=total_actors,
     )
 
     # Exclusions metadata from T016 and T019
@@ -624,7 +628,7 @@ def analyze_breakeven(
         "t016_burn_raw": t016_burn_raw,
         "t016_mint_raw": t016_mint_raw,
         "t016_v4_exclusions": t016_v4_exclusions,
-        "status_native_burn_cost": "UNKNOWN_REVENUE_LIABILITY",
+        "status_wrapped_token_burn_payout": "UNKNOWN_REVENUE_LIABILITY",
         "status_v4_cost_and_ev": "UNKNOWN_NOT_IN_PLAIN_SCOPE",
         "status_inventory_cost": "UNKNOWN_OFFCHAIN_INTERNAL",
         "scope_all_4430_actors": "NON_CASH_ACTORS_RETAINED_UNKNOWN_NEVER_ASSUMED_ZERO_OR_LOSS",
