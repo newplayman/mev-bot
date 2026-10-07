@@ -48,19 +48,21 @@ class CandidateCategory:
 class TriggerEvidence:
     tx_hash: str
     trigger_tx_hash: str
-    trigger_block: int
-    trigger_tx_index: int
-    arbitrage_block: int
-    arbitrage_tx_index: int
+    trigger_block: Optional[int]
+    trigger_tx_index: Optional[int]
+    arbitrage_block: Optional[int]
+    arbitrage_tx_index: Optional[int]
     direction_verified: bool
     pool_match_verified: bool
     evidence_level: str
     source: str
+    precursors: List[Dict[str, Any]] = field(default_factory=list)
 
 
 def parse_trigger_evidence_file(path: Optional[Path]) -> Dict[str, List[TriggerEvidence]]:
     """解析可选的 --trigger-evidence JSONL 证据文件。
     
+    支持标准 flat 证据 schema 以及 precursors.jsonl 列表 schema。
     返回以 tx_hash (小写) 为键的证据列表映射。
     """
     evidence_map: Dict[str, List[TriggerEvidence]] = defaultdict(list)
@@ -82,9 +84,6 @@ def parse_trigger_evidence_file(path: Optional[Path]) -> Dict[str, List[TriggerE
             if not tx_hash:
                 continue
 
-            trig_hash = str(data.get("trigger_tx_hash") or "").strip().lower()
-            trig_blk = data.get("trigger_block")
-            trig_idx = data.get("trigger_tx_index")
             arb_blk = data.get("arbitrage_block")
             arb_idx = data.get("arbitrage_tx_index")
             dir_ver = bool(data.get("direction_verified", False))
@@ -92,25 +91,49 @@ def parse_trigger_evidence_file(path: Optional[Path]) -> Dict[str, List[TriggerE
             ev_level = str(data.get("evidence_level") or "").strip()
             source = str(data.get("source") or "").strip()
 
-            if trig_blk is None or trig_idx is None or arb_blk is None or arb_idx is None:
-                continue
-
-            try:
+            raw_precursors = data.get("precursors")
+            if isinstance(raw_precursors, list):
+                # 嵌套 precursors 模式 (如 precursors.jsonl)
+                valid_precs = [p for p in raw_precursors if isinstance(p, dict)]
                 ev = TriggerEvidence(
                     tx_hash=tx_hash,
-                    trigger_tx_hash=trig_hash,
-                    trigger_block=int(trig_blk),
-                    trigger_tx_index=int(trig_idx),
-                    arbitrage_block=int(arb_blk),
-                    arbitrage_tx_index=int(arb_idx),
+                    trigger_tx_hash="",
+                    trigger_block=None,
+                    trigger_tx_index=None,
+                    arbitrage_block=int(arb_blk) if arb_blk is not None else None,
+                    arbitrage_tx_index=int(arb_idx) if arb_idx is not None else None,
                     direction_verified=dir_ver,
                     pool_match_verified=pool_ver,
-                    evidence_level=ev_level,
+                    evidence_level=ev_level or "PRECEDING_POOL_SWAP_ONLY",
                     source=source,
+                    precursors=valid_precs,
                 )
                 evidence_map[tx_hash].append(ev)
-            except (ValueError, TypeError):
-                continue
+            else:
+                # 标准 flat 触发证据模式
+                trig_hash = str(data.get("trigger_tx_hash") or "").strip().lower()
+                trig_blk = data.get("trigger_block")
+                trig_idx = data.get("trigger_tx_index")
+                if trig_blk is None or trig_idx is None or arb_blk is None or arb_idx is None:
+                    continue
+
+                try:
+                    ev = TriggerEvidence(
+                        tx_hash=tx_hash,
+                        trigger_tx_hash=trig_hash,
+                        trigger_block=int(trig_blk),
+                        trigger_tx_index=int(trig_idx),
+                        arbitrage_block=int(arb_blk),
+                        arbitrage_tx_index=int(arb_idx),
+                        direction_verified=dir_ver,
+                        pool_match_verified=pool_ver,
+                        evidence_level=ev_level,
+                        source=source,
+                        precursors=[],
+                    )
+                    evidence_map[tx_hash].append(ev)
+                except (ValueError, TypeError):
+                    continue
 
     return evidence_map
 
@@ -149,11 +172,63 @@ def classify_tx_timing(
     """对单笔套利交易进行严格时序分类与候选分类。
     
     返回元组: (timing_class, unknown_reason, candidate_category)
-    timing_class 必须为 TimingClass 中的严格枚举之一。
+    严格执行第一性原理校验：
+    1. 校验证据中的 arbitrage position 是否与 basis 完全一致；
+    2. 严格区分 PRECEDING_POOL_SWAP_ONLY/候选与因果证实；
+    3. 存在多个 precursors 时严格保留为歧义 (ambiguity)，严禁挑 min lag 伪造因果触发；
+    4. 仅在有效 trigger_tx_hash、pool_match_verified=True、direction_verified=True 且因果证实凭证下才准入严格时序类。
     """
+    basis_blk = row.get("block_number")
+    basis_idx = row.get("transaction_index")
+
     # 1. 优先检查外部显式证据
     if evidence_list:
-        # 去重相同证据
+        # 首先校验套利执行位置是否与基准数据一致
+        for ev in evidence_list:
+            if ev.arbitrage_block is not None and basis_blk is not None:
+                if ev.arbitrage_block != basis_blk:
+                    return (
+                        TimingClass.CONFLICT,
+                        f"ARBITRAGE_POSITION_MISMATCH_WITH_BASIS: block mismatch (basis={basis_blk} vs evidence={ev.arbitrage_block})",
+                        CandidateCategory.NONE,
+                    )
+            if ev.arbitrage_tx_index is not None and basis_idx is not None:
+                if ev.arbitrage_tx_index != basis_idx:
+                    return (
+                        TimingClass.CONFLICT,
+                        f"ARBITRAGE_POSITION_MISMATCH_WITH_BASIS: tx_index mismatch (basis={basis_idx} vs evidence={ev.arbitrage_tx_index})",
+                        CandidateCategory.NONE,
+                    )
+
+        # 检查是否包含 precursors 列表证据
+        precursor_evs = [ev for ev in evidence_list if ev.precursors or ev.evidence_level == "PRECEDING_POOL_SWAP_ONLY"]
+        if precursor_evs:
+            ev = precursor_evs[0]
+            precs = ev.precursors
+            if not precs:
+                if ev.trigger_tx_hash:
+                    return (
+                        TimingClass.UNKNOWN,
+                        "PRECEDING_POOL_SWAP_ONLY_NOT_CAUSAL_PROOF",
+                        CandidateCategory.CANDIDATE_POOL_SWAP_ONLY,
+                    )
+                return (TimingClass.UNKNOWN, "NO_PRECEDING_POOL_SWAPS", CandidateCategory.NONE)
+
+            cand_cat = CandidateCategory.CANDIDATE_POOL_SWAP_ONLY
+            if len(precs) > 1:
+                return (
+                    TimingClass.UNKNOWN,
+                    f"PRECEDING_POOL_SWAP_MULTIPLE_AMBIGUITY (count={len(precs)}, not causal proof)",
+                    cand_cat,
+                )
+            else:
+                return (
+                    TimingClass.UNKNOWN,
+                    "PRECEDING_POOL_SWAP_ONLY_NOT_CAUSAL_PROOF",
+                    cand_cat,
+                )
+
+        # 去重相同 flat 证据
         unique_evs = []
         seen_keys = set()
         for ev in evidence_list:
@@ -173,7 +248,6 @@ def classify_tx_timing(
 
         # 检查是否有多条相互冲突的证据
         if len(unique_evs) > 1:
-            # 检查是否有实质冲突（不同 trigger block 或不同 trigger tx hash）
             trig_blocks = {ev.trigger_block for ev in unique_evs}
             trig_hashes = {ev.trigger_tx_hash for ev in unique_evs if ev.trigger_tx_hash}
             if len(trig_blocks) > 1 or len(trig_hashes) > 1:
@@ -192,7 +266,7 @@ def classify_tx_timing(
         elif not ev.direction_verified:
             cand_cat = CandidateCategory.CANDIDATE_EPISODE_ASSOCIATED
 
-        # 严格时序准入校验
+        # 严格时序准入校验 (Strict True Proof Requirements)
         if not ev.trigger_tx_hash:
             return (TimingClass.UNKNOWN, "MISSING_TRIGGER_TX_HASH", cand_cat)
         if not ev.pool_match_verified:
@@ -205,6 +279,8 @@ def classify_tx_timing(
                 "PRECEDING_POOL_SWAP_ONLY_NOT_CAUSAL_PROOF",
                 cand_cat,
             )
+        if ev.trigger_block is None or ev.arbitrage_block is None:
+            return (TimingClass.UNKNOWN, "MISSING_TRIGGER_BLOCK_NUMBER", cand_cat)
 
         # 验证块序与延迟
         lag = ev.arbitrage_block - ev.trigger_block
@@ -215,12 +291,13 @@ def classify_tx_timing(
                 cand_cat,
             )
         elif lag == 0:
-            if ev.arbitrage_tx_index <= ev.trigger_tx_index:
-                return (
-                    TimingClass.UNKNOWN,
-                    f"SAME_BLOCK_ORDERING_INVALID_ARBITRAGE_NOT_LATER (arb_idx={ev.arbitrage_tx_index} <= trig_idx={ev.trigger_tx_index})",
-                    cand_cat,
-                )
+            if ev.arbitrage_tx_index is not None and ev.trigger_tx_index is not None:
+                if ev.arbitrage_tx_index <= ev.trigger_tx_index:
+                    return (
+                        TimingClass.UNKNOWN,
+                        f"SAME_BLOCK_ORDERING_INVALID_ARBITRAGE_NOT_LATER (arb_idx={ev.arbitrage_tx_index} <= trig_idx={ev.trigger_tx_index})",
+                        cand_cat,
+                    )
             return (TimingClass.SAME_BLOCK_LATER, "", cand_cat)
         elif lag == 1:
             return (TimingClass.QB_PLUS1, "", cand_cat)
@@ -426,6 +503,32 @@ class QBSplitEngine:
         self.candidate_associated_unknown_net_count: int = 0
         self.candidate_associated_net_usd: float = 0.0
 
+        # 候选详细统计 (包含前序池交互与 episode)
+        self.raw_candidate_summary: Dict[str, Any] = {
+            "total_with_precursors": 0,
+            "single_precursor_count": 0,
+            "multiple_precursors_count": 0,
+            "no_precursors_count": 0,
+            "overall_min_lag": None,
+            "overall_max_lag": None,
+            "lag_counts": defaultdict(int),
+        }
+        self.category_candidate_stats: Dict[str, Dict[str, Any]] = {
+            k: {
+                "category": k,
+                "candidate_tx_count": 0,
+                "known_net_tx_count": 0,
+                "unknown_net_tx_count": 0,
+                "candidate_net_usd": 0.0,
+                "candidate_net_usd_per_h": 0.0,
+                "min_lag": None,
+                "max_lag": None,
+                "multiple_precursors_count": 0,
+                "lags": [],
+            }
+            for k in ("2legplain", "3leg", "hooked", "crossfee", "whitelistoutside")
+        }
+
         # 5 个边缘维度统计 (允许重叠)
         self.category_buckets: Dict[str, CategoryStats] = {
             "2legplain": CategoryStats("2legplain", "2腿且无Hook触碰 (swap_count == 2 and not touches_hooked)"),
@@ -515,6 +618,49 @@ class QBSplitEngine:
             else:
                 self.candidate_associated_unknown_net_count += 1
 
+        # 提取候选前序 lag 与多前序歧义特征
+        tx_candidate_lags: List[int] = []
+        is_multi_prec: bool = False
+        basis_blk = row.get("block_number")
+
+        if ev_list:
+            precursor_evs = [ev for ev in ev_list if ev.precursors or ev.evidence_level == "PRECEDING_POOL_SWAP_ONLY"]
+            if precursor_evs:
+                ev_prec = precursor_evs[0]
+                precs = ev_prec.precursors
+                if not precs:
+                    self.raw_candidate_summary["no_precursors_count"] += 1
+                else:
+                    self.raw_candidate_summary["total_with_precursors"] += 1
+                    if len(precs) == 1:
+                        self.raw_candidate_summary["single_precursor_count"] += 1
+                    else:
+                        self.raw_candidate_summary["multiple_precursors_count"] += 1
+                        is_multi_prec = True
+                    if basis_blk is not None:
+                        for p in precs:
+                            p_blk = p.get("block")
+                            if p_blk is not None:
+                                tx_candidate_lags.append(int(basis_blk) - int(p_blk))
+        else:
+            episodes = row.get("linked_episodes") or []
+            if episodes and isinstance(episodes, list):
+                for ep in episodes:
+                    if isinstance(ep, dict):
+                        lag = ep.get("lag_blocks")
+                        if lag is None and "open_block" in ep and "close_block" in ep:
+                            try:
+                                lag = int(ep["close_block"]) - int(ep["open_block"])
+                            except (ValueError, TypeError):
+                                lag = None
+                        if lag is not None:
+                            tx_candidate_lags.append(int(lag))
+                if len(episodes) > 1:
+                    is_multi_prec = True
+
+        for lag in tx_candidate_lags:
+            self.raw_candidate_summary["lag_counts"][lag] += 1
+
         # 2. 5 个重叠边缘分类
         swap_cnt = row.get("swap_count")
         touches_hooked = bool(row.get("touches_hooked", False))
@@ -536,6 +682,18 @@ class QBSplitEngine:
                 b.net_usd += net_usd
             else:
                 b.unknown_net_tx_count += 1
+
+            if is_candidate_associated:
+                cs = self.category_candidate_stats[cat_key]
+                cs["candidate_tx_count"] += 1
+                if has_net:
+                    cs["known_net_tx_count"] += 1
+                    cs["candidate_net_usd"] += net_usd
+                else:
+                    cs["unknown_net_tx_count"] += 1
+                if is_multi_prec:
+                    cs["multiple_precursors_count"] += 1
+                cs["lags"].extend(tx_candidate_lags)
 
         _update_cat("2legplain", is_2leg_plain)
         _update_cat("3leg", is_3leg)
@@ -572,6 +730,9 @@ class QBSplitEngine:
             "touches_hooked": touches_hooked,
             "is_crossfee": is_crossfee,
             "all_legs_in_watchlist": all_wl,
+            "candidate_min_lag": min(tx_candidate_lags) if tx_candidate_lags else None,
+            "candidate_max_lag": max(tx_candidate_lags) if tx_candidate_lags else None,
+            "candidate_multiple_precursors": is_multi_prec,
         })
 
         return True
@@ -584,6 +745,26 @@ class QBSplitEngine:
 
         for cb in self.category_buckets.values():
             cb.finalize(self.total_valid_tx_count, self.total_window_hours)
+
+        # 完成类别候选统计计算
+        all_lags = list(self.raw_candidate_summary["lag_counts"].keys())
+        if all_lags:
+            self.raw_candidate_summary["overall_min_lag"] = min(all_lags)
+            self.raw_candidate_summary["overall_max_lag"] = max(all_lags)
+
+        for cs in self.category_candidate_stats.values():
+            if self.total_window_hours > MIN_DENOMINATOR_EPSILON:
+                cs["candidate_net_usd_per_h"] = round(cs["candidate_net_usd"] / self.total_window_hours, 6)
+            else:
+                cs["candidate_net_usd_per_h"] = 0.0
+            cs["candidate_net_usd"] = round(cs["candidate_net_usd"], 6)
+            if cs["lags"]:
+                cs["min_lag"] = min(cs["lags"])
+                cs["max_lag"] = max(cs["lags"])
+            else:
+                cs["min_lag"] = None
+                cs["max_lag"] = None
+            del cs["lags"]
 
         # 2. 守恒性校验断言 (Conserved Totals Assertions)
         timing_sum_tx = sum(tb.tx_count for tb in self.timing_buckets.values())
@@ -621,45 +802,62 @@ class QBSplitEngine:
         strict_qb1_net = strict_qb1.net_usd
         strict_qb1_rate = strict_qb1.net_usd_per_h
 
+        strict_verified_total_tx = (
+            self.timing_buckets[TimingClass.SAME_BLOCK_LATER].tx_count
+            + self.timing_buckets[TimingClass.QB_PLUS1].tx_count
+            + self.timing_buckets[TimingClass.QB_PLUS2PLUS].tx_count
+        )
+
         # 4. 动态结论拼装 (依据数据与判据变量拼装，无写死结论，能随数据翻转)
         verdict_statements = []
         if self.total_valid_tx_count == 0:
             verdict_statements.append("【判据退化】全链有效套利交易样本量 n=0，所有时序判定退化，无法形成有效结论。")
         else:
-            # 严格 QB+1 判定
-            if strict_qb1_tx == 0:
-                diff_to_total = round(0.0 - total_rate, 4)
+            # 严格因果时序判定
+            if strict_verified_total_tx == 0:
                 verdict_statements.append(
-                    f"【严格因果时序判定】在未提供显式证实触发源证据（或证据缺失/未经验证）的情形下，"
-                    f"严格证实 QB+1 笔数 n=0，占总样本 0.0000%，对应实现净额为 $0.000000 ($0.0000/h)。"
-                    f"严格证实收益与全链总收益差值为 {diff_to_total:+.4f}/h（证实占比 0.00%）。"
-                    f"结论为负是符合真实链上证据链与第一性原理的客观结果，不可虚假粉饰。"
+                    f"【严格因果时序判定】在未提供显式证实因果触发凭证（证据缺失或全为未经验证前序/池交互候选）的情形下，"
+                    f"严格证实触发笔数 n=0，严格证实 QB+1 笔数 n=0（此档位显式标为 DEGENERATE 并排除出总判）。"
+                    f"第一性原理与纪律核定：观测证实证明数为 0 (observed proof count = 0) 绝不代表实际因果利润为 0 (proof count 0 is not profit 0)。"
+                    f"严格因果收益率当前无法折算，原因是全样本无显式证实因果触发源（verified_triggers=0），因果可执行收益处于 UNKNOWN 状态，"
+                    f"当前属于不可测算估计值 (unattainable estimate)；严禁主观宣称因果净额为 $0/h 或负收益。"
                 )
             else:
-                share_pct = round((strict_qb1_tx / self.total_valid_tx_count) * 100.0, 4)
-                rate_pct = (
-                    round((strict_qb1_rate / total_rate) * 100.0, 4)
-                    if total_rate > MIN_DENOMINATOR_EPSILON
-                    else 0.0
-                )
-                verdict_statements.append(
-                    f"【严格因果时序判定】依据显式因果触发证据，严格证实 QB+1 笔数 n={strict_qb1_tx}，"
-                    f"占总样本 {share_pct:.2f}%，对应实现净额为 ${strict_qb1_net:.6f} (${strict_qb1_rate:.4f}/h)，"
-                    f"占全链总观测实现净额的 {rate_pct:.2f}%。"
-                )
+                if strict_qb1_tx == 0:
+                    diff_to_total = round(0.0 - total_rate, 4)
+                    verdict_statements.append(
+                        f"【严格因果时序判定】在已验证因果触发源样本中（已证实总笔数 n={strict_verified_total_tx}），"
+                        f"严格证实 QB+1 笔数 n=0，对应实现净额为 $0.000000 ($0.0000/h)，"
+                        f"与全链总收益差值为 {diff_to_total:+.4f}/h。在此特定验证样本下结论为负，不可粉饰。"
+                    )
+                else:
+                    share_pct = round((strict_qb1_tx / self.total_valid_tx_count) * 100.0, 4)
+                    rate_pct = (
+                        round((strict_qb1_rate / total_rate) * 100.0, 4)
+                        if total_rate > MIN_DENOMINATOR_EPSILON
+                        else 0.0
+                    )
+                    verdict_statements.append(
+                        f"【严格因果时序判定】依据显式因果触发证据，严格证实 QB+1 笔数 n={strict_qb1_tx}，"
+                        f"占总样本 {share_pct:.2f}%，对应实现净额为 ${strict_qb1_net:.6f} (${strict_qb1_rate:.4f}/h)，"
+                        f"占全链总观测实现净额的 {rate_pct:.2f}%。"
+                    )
 
-            # 候选关联对比说明
+            # 候选关联与前序池交互说明
             cand_share_pct = (
                 round((self.candidate_associated_tx_count / self.total_valid_tx_count) * 100.0, 4)
                 if self.total_valid_tx_count > 0
                 else 0.0
             )
+            multi_prec_tx = self.raw_candidate_summary["multiple_precursors_count"]
+            min_l = self.raw_candidate_summary["overall_min_lag"]
+            max_l = self.raw_candidate_summary["overall_max_lag"]
+            lag_str = f"[{min_l}, {max_l}]" if min_l is not None else "N/A"
             verdict_statements.append(
-                f"【候选关联与严格证实分离】全链共有推测关联候选 {self.candidate_associated_tx_count} 笔（占比 {cand_share_pct:.2f}%），"
-                f"候选关联净额为 ${self.candidate_associated_net_usd:.6f} (${cand_rate:.4f}/h)。"
-                f"由于其关联方向未经证实 (direction_verified=False) 或仅为池前序交易，属于机会候选而非因果证明。"
-                f"候选关联金额与严格证实 QB+1 之间存在差值 +${self.candidate_associated_net_usd - strict_qb1_net:.6f} "
-                f"(+${cand_rate - strict_qb1_rate:.4f}/h)，严禁将推测候选混同于证实实现。"
+                f"【候选关联与前序池交互分析】全链共有推测关联/前序池交互候选 {self.candidate_associated_tx_count} 笔（占比 {cand_share_pct:.2f}%），"
+                f"候选关联净额为 ${self.candidate_associated_net_usd:.6f} (${cand_rate:.4f}/h)，候选滞后范围为 {lag_str} 块。"
+                f"其中存在多前序池交互歧义的交易高达 {multi_prec_tx} 笔；由于方向未证实 (direction_verified=False) 或仅为池前序交易，"
+                f"属于潜在机会候选，绝非因果证明。严禁对多前序交易挑选最小滞后 (min lag) 伪造因果触发，严禁将推测候选混同于证实实现。"
             )
 
             # 理论上限警告
@@ -707,6 +905,16 @@ class QBSplitEngine:
                 "candidate_net_usd_per_h": cand_rate,
                 "note": "direction_verified=False 或 PRECEDING_POOL_SWAP_ONLY，仅作候选，严禁纳入严格证实",
             },
+            "raw_candidate_summary": {
+                "total_with_precursors": self.raw_candidate_summary["total_with_precursors"],
+                "single_precursor_count": self.raw_candidate_summary["single_precursor_count"],
+                "multiple_precursors_count": self.raw_candidate_summary["multiple_precursors_count"],
+                "no_precursors_count": self.raw_candidate_summary["no_precursors_count"],
+                "overall_min_lag": self.raw_candidate_summary["overall_min_lag"],
+                "overall_max_lag": self.raw_candidate_summary["overall_max_lag"],
+                "lag_counts": dict(sorted(self.raw_candidate_summary["lag_counts"].items())),
+            },
+            "category_candidate_stats": self.category_candidate_stats,
             "theoretical_capture_ceiling": {
                 "observed_realized_net_usd": round(self.total_net_usd, 6),
                 "observed_rate_per_h": total_rate,
@@ -803,6 +1011,11 @@ def main() -> None:
     print("\n--- 5 维度重叠边缘分布 (Marginal Overlapping) ---")
     for k, v in summary["overlapping_categories_marginal"].items():
         print(f"  {k:18s}: {v['tx_count']:5d} 笔 ({v['tx_share_pct']:6.2f}%), 净额: ${v['net_usd']:10.4f} (${v['net_usd_per_h']:8.4f}/h) [{v['degeneracy_reason']}]")
+
+    print("\n--- 各类别候选分布与前序滞后范围 (Raw Candidate Per Category) ---")
+    for k, cs in summary["category_candidate_stats"].items():
+        lag_str = f"[{cs['min_lag']}, {cs['max_lag']}]" if cs["min_lag"] is not None else "N/A"
+        print(f"  {k:18s}: candidate_tx={cs['candidate_tx_count']:5d}, multi_prec={cs['multiple_precursors_count']:4d}, lag_range={lag_str:10s}, net=${cs['candidate_net_usd']:10.4f} (${cs['candidate_net_usd_per_h']:7.4f}/h)")
 
     print("\n--- 动态判决结论 (Verdicts) ---")
     for v in summary["verdicts"]:
