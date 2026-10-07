@@ -333,6 +333,39 @@ def fast_extract_feed_txs(raw_l2_msg_b64: str, sequence_number: int) -> Tuple[Li
 # Stream Analyzer Engine
 # ---------------------------------------------------------------------------
 
+def classify_known_system_message(message: Dict[str, Any]) -> Optional[str]:
+    """Pinned Nitro parse_l2.go:59/67/76; validate structure, never synthesize internal hashes."""
+    header = message.get("header", {})
+    kind = header.get("kind")
+    if kind not in (9, 12, 13):
+        return None
+    body = base64.b64decode(message.get("l2Msg", ""), validate=True)
+    if len(body) > 256 * 1024:
+        raise ValueError("system payload exceeds Nitro MaxL2MessageSize")
+    if kind in (9, 12):
+        rid = header.get("requestId")
+        if not isinstance(rid, str) or not rid.startswith("0x") or len(rid) != 66 or len(bytes.fromhex(rid[2:])) != 32:
+            raise ValueError("system requestId missing/malformed")
+    if kind == 12:
+        if len(body) != 52:
+            raise ValueError("EthDeposit payload must contain address20/value32")
+        return "EthDeposit"
+    if kind == 9:
+        if len(body) < 288 or int.from_bytes(body[256:288], "big") != len(body) - 288:
+            raise ValueError("SubmitRetryable payload length mismatch")
+        if int.from_bytes(body[192:224], "big") >= 2**64:
+            raise ValueError("SubmitRetryable gasLimit exceeds uint64")
+        return "SubmitRetryable"
+    if len(body) not in (148, 156) or int.from_bytes(body[84:116], "big") >= 2**64:
+        raise ValueError("BatchPostingReport fields truncated/nonuint64 batchNum")
+    gas = message.get("batchGasCost")
+    tokens = message.get("batchDataTokens")
+    valid_gas = isinstance(gas, int) and not isinstance(gas, bool) and 0 <= gas < 2**64
+    valid_tokens = isinstance(tokens, dict) and all(isinstance(tokens.get(k), int) and not isinstance(tokens.get(k), bool) and 0 <= tokens[k] < 2**64 for k in ("length", "nonzeros")) and tokens["nonzeros"] <= tokens["length"]
+    if not (valid_gas or valid_tokens):
+        raise ValueError("BatchPostingReport lacks valid gas metadata")
+    return "BatchPostingReport"
+
 class FeedStage0T002Analyzer:
     def __init__(
         self,
@@ -366,6 +399,7 @@ class FeedStage0T002Analyzer:
 
         self.tx_type_counts: Counter[int] = Counter()
         self.internal_tx_count = 0
+        self.system_message_records: List[Dict[str, Any]] = []
         self.unsupported_items: List[Dict[str, Any]] = []
         self.frame_decode_errors: List[Dict[str, Any]] = []
 
@@ -497,6 +531,22 @@ class FeedStage0T002Analyzer:
             header_kind = header.get("kind")
 
             if header_kind != L1_MSG_KIND_L2_MESSAGE:
+                try:
+                    system_name = classify_known_system_message(inner_msg)
+                except Exception as ex:
+                    self.frame_decode_errors.append({"line_index": line_idx, "sequence_number": seq, "error": str(ex)})
+                    continue
+                if system_name:
+                    if seq is None:
+                        self.frame_decode_errors.append({"line_index": line_idx, "error": "system sequence missing"})
+                        continue
+                    prior = self.feed_sequence_signatures.get(seq)
+                    if prior is not None and prior != ():
+                        self.feed_sequence_conflicts.append({"sequence_number": seq, "reason": "system/signed sequence conflict"})
+                    self.feed_sequence_signatures[seq] = ()
+                    self.feed_valid_sequences.add(seq)
+                    self.system_message_records.append({"sequence_number": seq, "header_kind": header_kind, "name": system_name, "mono_ns": mono_ns, "payload_bytes": len(base64.b64decode(inner_msg["l2Msg"])), "signed_user_count": 0, "internal_hashes_decoded": False})
+                    continue
                 self.unsupported_items.append({
                     "sequence_number": seq,
                     "encounter_ordinal": 0,
@@ -1099,6 +1149,8 @@ class FeedStage0T002Analyzer:
                 "repeat_tx_count": self.feed_repeat_tx_count,
                 "tx_type_breakdown": {str(k): v for k, v in self.tx_type_counts.items()},
                 "internal_arbitrum_tx_count": self.internal_tx_count,
+                "known_system_header_count": len(self.system_message_records),
+                "known_system_header_types": dict(Counter(r["name"] for r in self.system_message_records)),
                 "unsupported_items_count": len(self.unsupported_items),
                 "sequence_conflicts_count": len(self.feed_sequence_conflicts),
                 "frame_decode_errors_count": len(self.frame_decode_errors),
@@ -1123,6 +1175,8 @@ class FeedStage0T002Analyzer:
         self.outdir.mkdir(parents=True, exist_ok=True)
         res_json_path = self.outdir / "result.json"
         res_json_path.write_text(json.dumps(result_payload, indent=2), encoding="utf-8")
+
+        (self.outdir / "system_messages.jsonl").write_text("".join(json.dumps(r) + "\n" for r in self.system_message_records), encoding="utf-8")
 
         # Distributions and comparisons
         dist_jsonl_path = self.outdir / "distributions_and_comparisons.jsonl"

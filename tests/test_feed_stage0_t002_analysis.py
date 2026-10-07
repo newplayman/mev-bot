@@ -296,6 +296,24 @@ class TestFeedStage0T002Analysis(unittest.TestCase):
         self.assertEqual(comp["exact_matches"], 0)  # Differs on full-block exact because internal tx exists!
         self.assertEqual(comp["records"][0]["rpc_internal_tx_count"], 1)
 
+    def test_known_system_payloads_have_no_signed_hashes_and_reject_truncation(self):
+        import base64
+        from tools.feed_stage0_t002_analysis import classify_known_system_message
+        rid = "0x" + "12" * 32
+        deposit = {"header": {"kind": 12, "requestId": rid}, "l2Msg": base64.b64encode(b"\0" * 52).decode()}
+        self.assertEqual(classify_known_system_message(deposit), "EthDeposit")
+        deposit["l2Msg"] = base64.b64encode(b"\0" * 51).decode()
+        with self.assertRaises(ValueError): classify_known_system_message(deposit)
+        retry = {"header": {"kind": 9, "requestId": rid}, "l2Msg": base64.b64encode(b"\0" * 288).decode()}
+        self.assertEqual(classify_known_system_message(retry), "SubmitRetryable")
+        retry["l2Msg"] = base64.b64encode(b"\0" * 289).decode()
+        with self.assertRaises(ValueError): classify_known_system_message(retry)
+        posting = {"header": {"kind": 13}, "l2Msg": base64.b64encode(b"\0" * 156).decode(), "batchGasCost": 42000}
+        self.assertEqual(classify_known_system_message(posting), "BatchPostingReport")
+        del posting["batchGasCost"]
+        with self.assertRaises(ValueError): classify_known_system_message(posting)
+        self.assertIsNone(classify_known_system_message({"header": {"kind": 99}}))
+
     def test_200_signed_user_blocks_pass_with_separate_internal_txs(self):
         analyzer = FeedStage0T002Analyzer(self.formal_inputs, self.formal_inputs, self.outdir)
         for n in range(200):
