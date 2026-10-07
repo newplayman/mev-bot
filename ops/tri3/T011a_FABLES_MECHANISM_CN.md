@@ -1,3 +1,5 @@
+> 二级源码抽核更正：三Fables通过beforeSwap返回LP fee override且delta=0；参数是perpool存储，不能由默认值判当前费。主合约SHA/权限0x2080均实际核，继承base _resolveFee已抽读。WETH包装/赎回不证明借贷清算；本层没有caller/calendar条件不证明全路径无阻碍。
+
 # T011a Fables Hook 机制与静态源码分析报告
 
 ## 1. 目标合约与源码全量指纹 (Source Fingerprints & File Anchors)
@@ -97,7 +99,7 @@ Uniswap v4 根据 Hook 合约地址的最低 14 位（`uint160(address) & 0x3fff
 | **动态费池标志** | `FablesBaseHook.sol#L116` | `if (!key.fee.isDynamicFee()) revert NotDynamicFeePool();` | 仅在 `beforeInitialize` 执行，要求池设置 `DYNAMIC_FEE_FLAG = 0x800000`。 |
 | **池配置存在性** | `FablesBaseHook.sol#L117` | `if (maxFee[key.toId()] == 0) revert PoolNotConfigured();` | 必须在初始化前由管理员调用 `setPoolConfig`，否则无法建池。 |
 | **Native ETH 支持** | `FablesBaseHook.sol#L123` | `if (key.currency0.isAddressZero() && !_nativeAllowed()) revert NativeNotSupported();` | `0x08e5` 返回 `false`（禁止原生 ETH 池）；`0x06a8`/`0x594e` 返回 `true`（允许原生 ETH 池）。 |
-| **休市 / 日历 / 关池条件** | - | `beforeSwap` 与 `_resolveFee` **无任何日历、关池（closed-pool）、交易暂停或黑名单检查**。 | 交易者在任何时间均可无阻碍发起兑换。 |
+| **休市 / 日历 / 关池条件** | - | `beforeSwap` 与 `_resolveFee` **无任何日历、关池（closed-pool）、交易暂停或黑名单检查**。 | beforeSwap本层未检出日历门槛；全路径token/PoolManager/池状态/实际费用仍需验证。 |
 
 > [!NOTE]
 > `FablesLedger.sol` 中虽然存在 `ledgerPaused`、`deskWeight` 和断路器状态，但它们仅修饰流动性账本的 `deposit`、`stake`、`unstake`、`syncRanges` 和 `vote`（LP 管理逻辑），**完全不触及** `beforeSwap`，不能拦截 PoolManager 的任何兑换。
