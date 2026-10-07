@@ -750,6 +750,170 @@ fn test_live_startup_refused_when_key_permissions_insecure() {
 }
 
 #[test]
+fn test_live_startup_refused_when_tax_cache_missing() {
+    let _lock = lock_env();
+    let tmp = tempdir().unwrap();
+    let rpc_stop = Arc::new(AtomicBool::new(false));
+    let rpc_url = spawn_fake_rpc_with_nonce(rpc_stop.clone(), Some("0x1"));
+    let key_file = create_valid_key_file(tmp.path());
+    let limits_file = create_valid_limits_file(tmp.path());
+
+    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file), Some(limits_file));
+    args.tax_cache = tmp.path().join("missing_tax_cache.json");
+
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+    std::env::remove_var("RH_LIVE_ARMED");
+    assert!(
+        err.to_string().contains("tax cache") && err.to_string().contains("not exist"),
+        "Must refuse when tax cache is missing: {}",
+        err
+    );
+    rpc_stop.store(true, Ordering::Relaxed);
+}
+
+#[test]
+fn test_live_startup_refused_when_tax_cache_expired() {
+    let _lock = lock_env();
+    let tmp = tempdir().unwrap();
+    let rpc_stop = Arc::new(AtomicBool::new(false));
+    let rpc_url = spawn_fake_rpc_with_nonce(rpc_stop.clone(), Some("0x1"));
+    let key_file = create_valid_key_file(tmp.path());
+    let limits_file = create_valid_limits_file(tmp.path());
+
+    let old_ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        .saturating_sub(25 * 3600); // 25 hours old (> 24h)
+    let expired_tax_json = serde_json::json!({
+        "tax_results": {
+            "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+                "buy_tax_bps": 0,
+                "sell_tax_bps": 0,
+                "status": "KNOWN",
+                "probed_at": old_ts
+            }
+        }
+    });
+    let expired_tax_path = tmp.path().join("expired_tax.json");
+    std::fs::write(&expired_tax_path, expired_tax_json.to_string()).unwrap();
+
+    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file), Some(limits_file));
+    args.tax_cache = expired_tax_path;
+
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+    std::env::remove_var("RH_LIVE_ARMED");
+    assert!(
+        err.to_string().contains("tax cache") && err.to_string().contains("expired"),
+        "Must refuse when tax cache is expired: {}",
+        err
+    );
+    rpc_stop.store(true, Ordering::Relaxed);
+}
+
+#[test]
+fn test_live_running_tax_cache_expiry_triggers_latched_halt() {
+    let tmp = tempdir().unwrap();
+    let fresh_ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let fresh_tax_json = serde_json::json!({
+        "tax_results": {
+            "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+                "buy_tax_bps": 0,
+                "sell_tax_bps": 0,
+                "status": "KNOWN",
+                "probed_at": fresh_ts
+            }
+        }
+    });
+    let tax_path = tmp.path().join("dynamic_tax.json");
+    std::fs::write(&tax_path, fresh_tax_json.to_string()).unwrap();
+
+    let clock = Arc::new(SystemClock::new());
+    let state_dir = tmp.path().join("state");
+    std::fs::create_dir_all(&state_dir).unwrap();
+    std::fs::set_permissions(&state_dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let state_file = state_dir.join("state.json");
+    let state_flock = StateFlock::acquire(&state_file);
+    let kill_checker = KillFileChecker::new(state_dir.join("LIVE_STOP"));
+    let journal = Arc::new(PresendJournal::open(&state_dir.join("journal.bin")).unwrap());
+    let events = Arc::new(EventsLogger::open(&state_dir.join("events.jsonl")).unwrap());
+    let tracker = Arc::new(OutcomeTracker::new());
+    let gate_cfg = GateConfig {
+        mode: "live".to_string(),
+        armed: true,
+        cli_confirmed: true,
+        max_quote_lag_blocks: 10,
+        max_head_age_ms: 300,
+        initial_nonce: 0,
+        executor: EXECUTOR_ADDR.to_string(),
+        require_nonce_snapshot: false,
+        nonce_ahead_grace_ns: 500_000_000,
+        poller_stale_bound_ns: 2_000_000_000,
+        poller_continuous_stale_halt_ns: 10_000_000_000,
+    };
+    let gate = Arc::new(Gate::new(
+        clock,
+        gate_cfg,
+        state_flock,
+        kill_checker,
+        journal,
+        events,
+        tracker,
+    ));
+
+    assert!(!gate.is_halted());
+
+    let stop_tax = Arc::new(AtomicBool::new(false));
+    let gate_tax = gate.clone();
+    let tax_path_clone = tax_path.clone();
+    let stop_tax_clone = stop_tax.clone();
+
+    // Spawn the exact watchdog used in runner
+    let watchdog = std::thread::spawn(move || {
+        while !stop_tax_clone.load(Ordering::Relaxed) && !gate_tax.is_halted() {
+            std::thread::sleep(Duration::from_millis(20));
+            if let Err(_e) = rh_engine::tax_guard::validate_tax_cache_freshness(
+                &tax_path_clone,
+                rh_engine::tax_guard::DEFAULT_MAX_TAX_CACHE_AGE_SECONDS,
+            ) {
+                gate_tax.halt_with_alert("TAX_CACHE_EXPIRED", 86400);
+                break;
+            }
+        }
+    });
+
+    std::thread::sleep(Duration::from_millis(60));
+    assert!(!gate.is_halted(), "Gate must remain running while tax cache is fresh");
+
+    // Overwrite with expired tax cache (25h old)
+    let expired_ts = fresh_ts.saturating_sub(25 * 3600);
+    let expired_tax_json = serde_json::json!({
+        "tax_results": {
+            "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+                "buy_tax_bps": 0,
+                "sell_tax_bps": 0,
+                "status": "KNOWN",
+                "probed_at": expired_ts
+            }
+        }
+    });
+    std::fs::write(&tax_path, expired_tax_json.to_string()).unwrap();
+
+    // Wait for watchdog to trigger halt
+    watchdog.join().unwrap();
+
+    assert!(gate.is_halted(), "Gate must be halted after tax cache expired while running");
+    assert_eq!(gate.halt_reason().as_deref(), Some("TAX_CACHE_EXPIRED"));
+    assert!(gate.is_halt_latched(), "Halt must be latched");
+    stop_tax.store(true, Ordering::Relaxed);
+}
+
+#[test]
 fn test_live_startup_refused_when_address_mismatches() {
     let _lock = lock_env();
     let tmp = tempdir().unwrap();

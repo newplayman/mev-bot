@@ -630,6 +630,12 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 "L2 armed check failed: --mode live forbids --no-nonce-poller (active nonce poller is mandatory)"
             );
         }
+        // F-1: Arming requires tax-cache freshness: oldest entry (or file meta) >= now - 24h
+        crate::tax_guard::validate_tax_cache_freshness(
+            &args.tax_cache,
+            crate::tax_guard::DEFAULT_MAX_TAX_CACHE_AGE_SECONDS,
+        )
+        .map_err(|e| anyhow::anyhow!("L2 armed check failed: {}", e))?;
 
         let read_url = url::Url::parse(&args.rpc_url)
             .map_err(|e| anyhow::anyhow!("L2 local read RPC URL is invalid: {}", e))?;
@@ -1361,6 +1367,31 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let tax_cache = TaxCache::load_from_file(&args.tax_cache).map_err(|e| anyhow::anyhow!(e))?;
     let pair_persistence =
         PairPersistenceTable::load_from_file(&args.pair_persistence).map_err(|e| anyhow::anyhow!(e))?;
+
+    // F-1: Tax cache freshness watchdog: if cache expires while running -> halt (latched)
+    #[cfg(feature = "live")]
+    let _tax_cache_watchdog = if mode == EngineMode::Live {
+        let gate_tax = gate.clone();
+        let tax_path = args.tax_cache.clone();
+        let stop_tax = stop_flag.clone();
+        Some(std::thread::Builder::new()
+            .name("tax-cache-watchdog".to_string())
+            .spawn(move || {
+                while !stop_tax.load(Ordering::Relaxed) && !gate_tax.is_halted() {
+                    std::thread::sleep(Duration::from_millis(100));
+                    if let Err(e) = crate::tax_guard::validate_tax_cache_freshness(
+                        &tax_path,
+                        crate::tax_guard::DEFAULT_MAX_TAX_CACHE_AGE_SECONDS,
+                    ) {
+                        eprintln!("[tax-cache-watchdog] tax cache expired while running: {}", e);
+                        gate_tax.halt_with_alert("TAX_CACHE_EXPIRED", 86400);
+                        break;
+                    }
+                }
+            })?)
+    } else {
+        None
+    };
 
     let mut addresses: HashSet<String> = HashSet::new();
     for pid in watchlist.pool_meta.keys() {
