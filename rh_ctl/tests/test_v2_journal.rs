@@ -621,7 +621,7 @@ fn test_gate_refusal_when_journal_full() {
     let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
         10,
         0,
-        clock.monotonic_now_ns(),
+        clock.monotonic_now_ns().max(1),
     ));
     gate.set_nonce_snapshot(snapshot.clone());
 
