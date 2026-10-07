@@ -18,11 +18,25 @@ const MAX_LOGS_PER_BLOCK: usize = 100_000;
 const MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_WS_OBSERVATION_BYTES: usize = 64 * 1024 * 1024;
 const MAX_CATCHUP_BLOCKS: u64 = 32;
+const MAX_STARTUP_CATCHUP_BLOCKS: u64 = 1024;
+const MAX_STARTUP_CATCHUP_TIME: Duration = Duration::from_secs(120);
 const MAX_SEALED_HISTORY_BLOCKS: usize = 8;
 const MAX_SEALED_HISTORY_LOGS: usize = 800_000;
 // Conservative accounted allocation per map entry (identity key + digest + tree/allocator overhead).
 const SEALED_LOG_ACCOUNTED_BYTES: usize = 128;
 const MAX_SEALED_HISTORY_BYTES: usize = 128 * 1024 * 1024;
+
+fn validate_catchup_span(next_block: u64, through: u64, startup: bool) -> Result<(), String> {
+    let count = through.saturating_sub(next_block).saturating_add(1);
+    if startup {
+        if count > MAX_STARTUP_CATCHUP_BLOCKS {
+            return Err(format!("startup canonical catch-up exceeds {MAX_STARTUP_CATCHUP_BLOCKS} blocks"));
+        }
+    } else if through.saturating_sub(next_block) >= MAX_CATCHUP_BLOCKS {
+        return Err(format!("canonical catch-up gap exceeds {MAX_CATCHUP_BLOCKS} blocks"));
+    }
+    Ok(())
+}
 
 struct SealedBlockHistory {
     hash: [u8; 32],
@@ -129,7 +143,7 @@ pub struct CanonicalBatchWorker {
 }
 
 #[derive(Clone, Debug)]
-struct CanonicalRequest { through: u64, trigger_ns: u64, trigger_source: String }
+struct CanonicalRequest { through: u64, trigger_ns: u64, trigger_source: String, startup_catchup: bool }
 
 pub struct CanonicalBatchResult {
     pub verified: VerifiedBlockBatch,
@@ -138,6 +152,7 @@ pub struct CanonicalBatchResult {
     pub fetch_started_ns: u64,
     pub result_ready_ns: u64,
     pub last_ws_recv_ns: Option<u64>,
+    pub startup_catchup: bool,
 }
 
 impl CanonicalBatchWorker {
@@ -180,17 +195,31 @@ impl CanonicalBatchWorker {
                         return;
                     }
                 };
+                let mut startup_deadline: Option<Instant> = None;
                 while !stop.load(Ordering::Acquire) {
                     let request = match request_rx.recv() { Ok(request) => request, Err(_) => return };
                     if request.through < next_block {
                         continue;
                     }
-                    if request.through.saturating_sub(next_block) >= MAX_CATCHUP_BLOCKS {
-                        let _ = result_tx.send(Err(format!("canonical catch-up gap exceeds {MAX_CATCHUP_BLOCKS} blocks")));
+                    if request.startup_catchup && startup_deadline.is_none() {
+                        startup_deadline = Some(Instant::now() + MAX_STARTUP_CATCHUP_TIME);
+                    }
+                    if let Err(reason) = validate_catchup_span(next_block, request.through, request.startup_catchup) {
+                        let _ = result_tx.send(Err(reason));
                         let _ = wake_tx.try_send(());
                         return;
                     }
                     while next_block <= request.through && !stop.load(Ordering::Acquire) {
+                        let block_timeout = if request.startup_catchup {
+                            let Some(deadline) = startup_deadline else { unreachable!("startup request establishes deadline") };
+                            let remaining = deadline.saturating_duration_since(Instant::now());
+                            if remaining.is_zero() {
+                                let _ = result_tx.send(Err("startup canonical catch-up exceeded 120 seconds".into()));
+                                let _ = wake_tx.try_send(());
+                                return;
+                            }
+                            timeout.min(remaining)
+                        } else { timeout };
                         let batch = fetch_block_with_timing(
                             &mut *rpc,
                             next_block,
@@ -198,7 +227,7 @@ impl CanonicalBatchWorker {
                             epoch,
                             &addresses,
                             &fingerprint_for_thread,
-                        timeout,
+                        block_timeout,
                         thread_observations.clone(),
                             thread_observation_bytes.clone(),
                         );
@@ -209,7 +238,8 @@ impl CanonicalBatchWorker {
                                 next_block = next_block.saturating_add(1);
                                 let result = CanonicalBatchResult { verified: sealed,
                                     trigger_ns: request.trigger_ns, trigger_source: request.trigger_source.clone(),
-                                    fetch_started_ns, result_ready_ns: rh_hotpath::clock::mono_ns(), last_ws_recv_ns };
+                                    fetch_started_ns, result_ready_ns: rh_hotpath::clock::mono_ns(), last_ws_recv_ns,
+                                    startup_catchup: request.startup_catchup };
                                 if result_tx.send(Ok(result)).is_err() {
                                     return;
                                 }
@@ -236,7 +266,15 @@ impl CanonicalBatchWorker {
     }
 
     pub fn request_through(&self, block: u64, trigger_ns: u64, trigger_source: impl Into<String>) -> Result<(), &'static str> {
-        match self.requests.try_send(CanonicalRequest { through: block, trigger_ns, trigger_source: trigger_source.into() }) {
+        self.request(block, trigger_ns, trigger_source.into(), false)
+    }
+
+    pub fn request_startup_catchup_through(&self, block: u64, trigger_ns: u64, trigger_source: impl Into<String>) -> Result<(), &'static str> {
+        self.request(block, trigger_ns, trigger_source.into(), true)
+    }
+
+    fn request(&self, block: u64, trigger_ns: u64, trigger_source: String, startup_catchup: bool) -> Result<(), &'static str> {
+        match self.requests.try_send(CanonicalRequest { through: block, trigger_ns, trigger_source, startup_catchup }) {
             Ok(()) => Ok(()),
             Err(TrySendError::Full(_)) => Err("canonical verification queue overflow"),
             Err(TrySendError::Disconnected(_)) => Err("canonical verification worker disconnected"),
@@ -550,6 +588,14 @@ mod tests {
     use super::*;
     use std::collections::VecDeque;
     use std::sync::atomic::AtomicU64;
+
+    #[test]
+    fn startup_catchup_is_bounded_separately_from_normal_gap_policy() {
+        assert!(validate_catchup_span(100, 1123, true).is_ok()); // exactly 1024 blocks
+        assert!(validate_catchup_span(100, 1124, true).unwrap_err().contains("1024"));
+        assert!(validate_catchup_span(100, 131, false).is_ok()); // normal cap: 32 blocks
+        assert!(validate_catchup_span(100, 132, false).unwrap_err().contains("32"));
+    }
     struct MockRpc {
         replies: VecDeque<String>,
         methods: Vec<String>,

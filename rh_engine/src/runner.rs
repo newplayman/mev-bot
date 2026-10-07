@@ -60,23 +60,77 @@ use rh_replay::rpc::RpcClient;
 use rh_replay::types::{format_address, PairPersistenceTable, PoolId, TaxCache};
 
 use serde_json::json;
-#[cfg(feature = "test-mock")]
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 #[cfg(feature = "test-mock")]
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::Write;
+use std::io::{BufWriter, Write};
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender as StdSender};
+use std::sync::mpsc::{channel, sync_channel, Receiver, Sender as StdSender, SyncSender};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
 #[cfg(feature = "test-mock")]
 const TEST_SEED: &[u8] = b"p2_golden_deterministic_test_seed_15dbb6e_offline_only";
 const EXECUTOR_ADDRESS: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
+
+fn canonical_batch_identity_sha256(batch: &rh_replay::block_batch::VerifiedBlockBatch) -> String {
+    let mut digest = Sha256::new();
+    for entry in batch.logs() {
+        digest.update(batch.block().to_be_bytes());
+        digest.update(entry.block_hash);
+        digest.update(entry.log.tx_hash);
+        digest.update((entry.log.log_index as u64).to_be_bytes());
+    }
+    hex::encode(digest.finalize())
+}
+
+struct BlockFinalTimingWriter {
+    tx: Option<SyncSender<serde_json::Value>>,
+    dropped: Arc<AtomicU64>,
+    worker: Option<std::thread::JoinHandle<std::io::Result<u64>>>,
+}
+
+impl BlockFinalTimingWriter {
+    fn start(path: &std::path::Path) -> std::io::Result<Self> {
+        use std::fs::OpenOptions;
+        let file = OpenOptions::new().write(true).create_new(true).open(path)?;
+        let (tx, rx) = sync_channel::<serde_json::Value>(16_384);
+        let dropped = Arc::new(AtomicU64::new(0));
+        let worker_dropped = dropped.clone();
+        let worker = std::thread::Builder::new().name("block-final-timing-jsonl".into()).spawn(move || {
+            let mut out = BufWriter::new(file);
+            let mut written = 0u64;
+            for row in rx {
+                serde_json::to_writer(&mut out, &row)?;
+                out.write_all(b"\n")?;
+                out.flush()?;
+                written += 1;
+            }
+            let count = worker_dropped.load(Ordering::Acquire);
+            serde_json::to_writer(&mut out, &json!({"record":"writer_footer","records_written":written,"records_dropped":count,"coverage_complete":count==0}))?;
+            out.write_all(b"\n")?;
+            out.flush()?;
+            Ok(written)
+        })?;
+        Ok(Self { tx: Some(tx), dropped, worker: Some(worker) })
+    }
+
+    fn record(&self, row: serde_json::Value) {
+        let Some(tx) = &self.tx else { return; };
+        if tx.try_send(row).is_err() { self.dropped.fetch_add(1, Ordering::Relaxed); }
+    }
+
+    fn finish(mut self) -> std::io::Result<(u64, u64)> {
+        self.tx.take();
+        let written = self.worker.take().expect("timing writer joined once")
+            .join().map_err(|_| std::io::Error::other("timing writer panicked"))??;
+        Ok((written, self.dropped.load(Ordering::Acquire)))
+    }
+}
 
 #[cfg(feature = "live")]
 struct ShutdownCompletion(Arc<AtomicBool>);
@@ -98,6 +152,14 @@ pub struct RunArgs {
     /// Defaults to the existing per-log path for compatibility.
     #[arg(long, value_enum, default_value = "legacy")]
     pub quote_mode: rh_replay::config::QuoteMode,
+
+    /// Optional unsigned shadow candidate JSONL output. Refused outside shadow mode.
+    #[arg(long)]
+    pub shadow_candidates_out: Option<PathBuf>,
+
+    /// Public owner address recorded with shadow candidate evidence.
+    #[arg(long)]
+    pub shadow_owner_address: Option<String>,
 
     /// Control plane UDS socket path (parent directory must be 0700)
     #[arg(long)]
@@ -502,6 +564,10 @@ fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<Execu
 
 pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<serde_json::Value> {
     let mode = EngineMode::parse(&args.mode).map_err(|e| anyhow::anyhow!(e))?;
+    anyhow::ensure!(args.shadow_candidates_out.is_none() || mode == EngineMode::Shadow,
+        "--shadow-candidates-out is allowed only with --mode shadow");
+    anyhow::ensure!(args.shadow_candidates_out.is_none() == args.shadow_owner_address.is_none(),
+        "--shadow-candidates-out and --shadow-owner-address must be supplied together");
     let max_head_age_ms = required_gate_timing("max-head-age-ms", args.max_head_age_ms, mode)?;
     let head_stale_halt_ms = args.head_stale_halt_ms.ok_or_else(|| {
         anyhow::anyhow!("startup error: --head-stale-halt-ms is required")
@@ -1451,6 +1517,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             Duration::from_millis(args.rpc_timeout_ms), stop_flag.clone(),
         ))
     } else { None };
+    let mut blockfinal_timing_writer = if canonical_worker.is_some() {
+        Some(BlockFinalTimingWriter::start(&diag_dir.join("blockfinal_timing.jsonl"))
+            .map_err(|e| anyhow::anyhow!("start block-final timing writer: {e}"))?)
+    } else { None };
 
     let replay_cfg = rh_replay::config::Config {
         corpus: PathBuf::new(),
@@ -1485,6 +1555,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         clock: ClockMode::Live,
         quote_mode: args.quote_mode,
     };
+    let config_sha256 = shadow_run_config_sha256(&args, &plan_cfg_json)?;
 
     let mut pl = Pipeline::new(
         &replay_cfg,
@@ -1525,6 +1596,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         .spawn(move || run_node_ingest(node_config))?;
 
     // Order path (adapter -> Submitter) + T_int metrics
+    let run_id = args.run_id.clone().unwrap_or_else(|| format!("rhengine{}", chrono::Utc::now().timestamp()));
     let adapter_cfg = OrderAdapterConfig {
         max_fee_multiplier: args.max_fee_multiplier,
         gas_limit_multiplier: args.gas_limit_multiplier,
@@ -1533,10 +1605,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         max_order_age_ms: args.max_order_age_ms,
         eth_usd_start: args.eth_usd_start,
         eth_usd_drift_max: 0.2,
-        run_id: args
-            .run_id
-            .clone()
-            .unwrap_or_else(|| format!("rhengine{}", chrono::Utc::now().timestamp())),
+        run_id: run_id.clone(),
     };
     let is_live_mode = {
         #[cfg(feature = "live")]
@@ -1569,6 +1638,21 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         },
         is_live_mode,
     );
+    let mut shadow_candidate_writer = if let Some(path) = &args.shadow_candidates_out {
+        let owner = args.shadow_owner_address.as_deref().expect("validated with output path");
+        let context = serde_json::json!({
+            "quote_mode": match args.quote_mode { rh_replay::config::QuoteMode::Legacy => "legacy", rh_replay::config::QuoteMode::BlockFinal => "block-final" },
+            "config_sha256": config_sha256,
+            "executor_address": EXECUTOR_ADDRESS,
+            "owner_address": owner,
+            "run_id": run_id,
+        });
+        let writer = crate::shadow_candidates::ShadowCandidateWriter::start(path, 8192, context)
+            .map_err(|e| anyhow::anyhow!("start shadow candidate writer: {e}"))?;
+        order_path.submitter.set_shadow_candidate_observer(writer.observer())
+            .map_err(|e| anyhow::anyhow!("attach shadow candidate observer: {e}"))?;
+        Some(writer)
+    } else { None };
     let mut hist_pipeline_all = Histogram::<u64>::new(3).unwrap();
     let mut feed_arrivals = FeedArrivals::new(8192);
     let mut feed_events = 0u64;
@@ -1595,6 +1679,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     let mut current_head = initial_head;
     let mut canonical_requested_through = initial_head;
+    let mut startup_catchup_ready = canonical_worker.is_none();
+    let mut startup_catchup_started: Option<Instant> = None;
+    let mut startup_catchup_inflight = false;
     let ingress_drop_baseline = 0;
     let ingress_parse_baseline = 0;
 
@@ -1620,6 +1707,14 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     rh_ctl::events::set_hot_path_thread(true);
 
     while !stop_flag.load(Ordering::Relaxed) {
+        if !startup_catchup_ready {
+            if startup_catchup_started.is_some_and(|at| at.elapsed() >= Duration::from_secs(120)) {
+                eprintln!("[block-final] startup canonical catch-up exceeded 120 seconds; refusing readiness");
+                gate.halt("BLOCK_FINAL_STARTUP_CATCHUP_TIMEOUT");
+                stop_flag.store(true, Ordering::SeqCst);
+                break;
+            }
+        }
         if let Some(worker) = &canonical_worker {
             if rh_hotpath::node::node_source_invalid() {
                 gate.halt("BLOCK_FINAL_NODE_EPOCH_INVALID");
@@ -1653,22 +1748,74 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         let block = verified.block();
                         let hash = verified.block_hash();
                         let verification_started_ns = verified.verification_started_ns();
+                        let canonical_log_count = verified.logs().len();
+                        let canonical_identity_sha256 = canonical_batch_identity_sha256(&verified);
                         let filter_fp = match verified.scope() {
                             rh_replay::block_batch::CompletionScope::CanonicalFilteredLogs { filter_fingerprint } => filter_fingerprint.clone(),
                             rh_replay::block_batch::CompletionScope::OfflineCorpusSubset { .. } => String::from("invalid-live-scope"),
                         };
                         let eval_start_ns = rh_hotpath::clock::mono_ns();
-                        let applied = pl.evaluate_verified_batch(verified);
+                        let catching_up = !startup_catchup_ready || batch_result.startup_catchup;
+                        let applied = if catching_up {
+                            pl.apply_verified_batch_state_only(verified)
+                        } else {
+                            pl.evaluate_verified_batch(verified)
+                        };
+                        let eval_end_ns = rh_hotpath::clock::mono_ns();
                         match applied {
                             Err(reason) => {
+                                if let Some(writer) = &blockfinal_timing_writer {
+                                    writer.record(json!({"record":"canonical_batch_eval","block":block,
+                                        "block_hash":rh_replay::types::format_b256(&hash),
+                                        "canonical_log_count":canonical_log_count,
+                                        "canonical_identity_sha256":canonical_identity_sha256,
+                                        "eval_start_ns":eval_start_ns,"eval_end_ns":eval_end_ns,
+                                        "startup_catchup":catching_up,"pipeline_error":true}));
+                                }
                                 eprintln!("[block-final] verified block {block} rejected: {reason}");
                                 gate.halt("BLOCK_FINAL_PIPELINE_PROOF_FAILED");
                                 stop_flag.store(true, Ordering::SeqCst);
                                 break;
                             }
                             Ok(evaluation) => {
-                                let completed_ns = rh_hotpath::clock::mono_ns();
-                                eprintln!("[block-final] mode=block-final seal=canonical block={block} hash={} filter={} epoch=1 source=canonical-rpc scope=canonical-filtered-logs trigger=canonical-request anchor=block-hash log_recv_source={receive_source} trigger_source={} trigger_ns={} last_merged_ws_recv_ns={} last_merged_ws_to_eval_start_ns={} request_to_fetch_ns={} result_ready_to_eval_start_ns={} canonical_verify_ns={} apply_eval_ns={} eval_start_ns={} logs={} touched={} pairs={} candidates={}",
+                                if let Some(writer) = &blockfinal_timing_writer {
+                                    writer.record(json!({
+                                        "record":"canonical_batch_eval",
+                                        "block":block,
+                                        "block_hash":rh_replay::types::format_b256(&hash),
+                                        "canonical_log_count":canonical_log_count,
+                                        "canonical_identity_sha256":canonical_identity_sha256,
+                                        "eval_start_ns":eval_start_ns,
+                                        "eval_end_ns":eval_end_ns,
+                                        "startup_catchup":catching_up,
+                                        "pipeline_error":false
+                                    }));
+                                }
+                                if catching_up {
+                                    let latest_head = rh_hotpath::node::latest_node_head().max(current_head);
+                                    if block >= canonical_requested_through {
+                                        startup_catchup_inflight = false;
+                                        if !startup_catchup_ready && latest_head > block {
+                                            if let Some(worker) = &canonical_worker {
+                                                if let Err(reason) = worker.request_startup_catchup_through(latest_head, eval_end_ns, "startup-catchup") {
+                                                    eprintln!("[block-final] startup catch-up continuation rejected: {reason}");
+                                                    gate.halt("BLOCK_FINAL_QUEUE_OVERFLOW");
+                                                    stop_flag.store(true, Ordering::SeqCst);
+                                                } else {
+                                                    canonical_requested_through = latest_head;
+                                                    startup_catchup_inflight = true;
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if block >= latest_head {
+                                        startup_catchup_ready = true;
+                                        startup_catchup_started = None;
+                                        startup_catchup_inflight = false;
+                                        eprintln!("[block-final] startup_ready block={block} latest_head={latest_head} state_only=true candidates=0");
+                                    }
+                                }
+                                eprintln!("[block-final] mode=block-final seal=canonical block={block} hash={} filter={} epoch=1 source=canonical-rpc scope=canonical-filtered-logs trigger=canonical-request anchor=block-hash log_recv_source={receive_source} trigger_source={} trigger_ns={} last_merged_ws_prefix_recv_ns={} last_merged_ws_prefix_to_eval_start_ns={} request_to_fetch_ns={} result_ready_to_eval_start_ns={} canonical_verify_ns={} pipeline_call_ns={} eval_start_ns={} eval_end_ns={} startup_catchup={} logs={} touched={} pairs={} candidates={}",
                                     rh_replay::types::format_b256(&hash),
                                     filter_fp,
                                     batch_result.trigger_source,
@@ -1678,8 +1825,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                     batch_result.fetch_started_ns.saturating_sub(batch_result.trigger_ns),
                                     eval_start_ns.saturating_sub(batch_result.result_ready_ns),
                                     evaluation.completed_ns.saturating_sub(verification_started_ns),
-                                    completed_ns.saturating_sub(evaluation.completed_ns),
+                                    eval_end_ns.saturating_sub(eval_start_ns),
                                     eval_start_ns,
+                                    eval_end_ns,
+                                    catching_up,
                                     evaluation.applied_logs, evaluation.touched_pools.len(), evaluation.evaluated_pairs.len(), evaluation.candidate_count);
                                 let detected_at_utc = receive_wall;
                                 for signal in evaluation.signals {
@@ -1691,8 +1840,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                         }
                                         let stamps = OrderStamps {
                                             t_log_recv: receive_ns,
-                                            t_pipeline_done: completed_ns,
-                                            t_order_built: signal.order_built_ns.unwrap_or(completed_ns),
+                                            t_pipeline_done: eval_end_ns,
+                                            t_order_built: signal.order_built_ns.unwrap_or(eval_end_ns),
                                             t_feed_arrival: None,
                                             detected_at_utc,
                                         };
@@ -1819,6 +1968,17 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             Ok(event) => match event {
                 HotpathEvent::NodeFullLog(log) => {
                     let t_log_recv = log.recv_ns;
+                    if let Some(writer) = &blockfinal_timing_writer {
+                        writer.record(json!({
+                            "record":"node_ws_log_arrival",
+                            "block":log.block,
+                            "block_hash":log.block_hash.map(|h|rh_replay::types::format_b256(&h)),
+                            "tx_hash":rh_replay::types::format_b256(&log.tx_hash),
+                            "log_index":log.log_index,
+                            "recv_ns":log.recv_ns,
+                            "source":"node-ws"
+                        }));
+                    }
                     if log.block > current_head {
                         current_head = log.block;
                         block_clock.set_head(current_head);
@@ -1836,12 +1996,18 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                             stop_flag.store(true, Ordering::SeqCst);
                             continue;
                         }
-                        if current_head > canonical_requested_through {
-                            if let Err(reason) = worker.request_through(current_head, t_log_recv, "ws-log") {
+                        if current_head > canonical_requested_through && (startup_catchup_ready || !startup_catchup_inflight) {
+                            startup_catchup_started.get_or_insert_with(Instant::now);
+                            let request = if startup_catchup_ready { worker.request_through(current_head, t_log_recv, "ws-log") }
+                                else { worker.request_startup_catchup_through(current_head, t_log_recv, "ws-log") };
+                            if let Err(reason) = request {
                                 eprintln!("[block-final] request rejected: {reason}");
                                 gate.halt("BLOCK_FINAL_QUEUE_OVERFLOW");
                                 stop_flag.store(true, Ordering::SeqCst);
-                            } else { canonical_requested_through = current_head; }
+                            } else {
+                                canonical_requested_through = current_head;
+                                if !startup_catchup_ready { startup_catchup_inflight = true; }
+                            }
                         }
                         continue;
                     }
@@ -1897,12 +2063,23 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         block_clock.set_head(current_head);
                     }
                     if let Some(worker) = &canonical_worker {
-                        if current_head > canonical_requested_through {
-                            if let Err(reason) = worker.request_through(current_head, head_recv_ns, head_source) {
+                        if !startup_catchup_ready && head.block <= initial_head {
+                            startup_catchup_ready = true;
+                            startup_catchup_started = None;
+                            eprintln!("[block-final] startup_ready block={initial_head} anchor_verified=true state_only=false candidates=0");
+                        }
+                        if current_head > canonical_requested_through && (startup_catchup_ready || !startup_catchup_inflight) {
+                            startup_catchup_started.get_or_insert_with(Instant::now);
+                            let request = if startup_catchup_ready { worker.request_through(current_head, head_recv_ns, head_source) }
+                                else { worker.request_startup_catchup_through(current_head, head_recv_ns, head_source) };
+                            if let Err(reason) = request {
                                 eprintln!("[block-final] request rejected: {reason}");
                                 gate.halt("BLOCK_FINAL_QUEUE_OVERFLOW");
                                 stop_flag.store(true, Ordering::SeqCst);
-                            } else { canonical_requested_through = current_head; }
+                            } else {
+                                canonical_requested_through = current_head;
+                                if !startup_catchup_ready { startup_catchup_inflight = true; }
+                            }
                         }
                     }
                 }
@@ -1933,6 +2110,16 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     // Stop node ingest thread and worker pool
     stop_flag.store(true, Ordering::SeqCst);
     let _ = node_handle.join();
+    if let Some(writer) = &blockfinal_timing_writer {
+        while let Ok(event) = rx.try_recv() {
+            if let HotpathEvent::NodeFullLog(log) = event {
+                writer.record(json!({"record":"node_ws_log_arrival","block":log.block,
+                    "block_hash":log.block_hash.map(|h|rh_replay::types::format_b256(&h)),
+                    "tx_hash":rh_replay::types::format_b256(&log.tx_hash),"log_index":log.log_index,
+                    "recv_ns":log.recv_ns,"source":"node-ws-drain"}));
+            }
+        }
+    }
     if let Some(h) = feed_handle {
         let _ = h.join();
     }
@@ -1959,6 +2146,16 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let sent_records = std::mem::take(&mut order_path.sent_records);
     let metrics = std::mem::take(&mut order_path.metrics);
     drop(order_path);
+    if let Some(writer) = blockfinal_timing_writer.take() {
+        let (records_written, records_dropped) = writer.finish()?;
+        eprintln!("[block-final-timing] records_written={records_written} records_dropped={records_dropped} ws_coverage={}",
+            if records_dropped == 0 { "joinable" } else { "unknown-due-to-drops" });
+    }
+    if let Some(writer) = shadow_candidate_writer.take() {
+        let stats = writer.finish()?;
+        eprintln!("[shadow-candidates] records_written={} records_dropped={} incomplete={}",
+            stats.records_written, stats.records_dropped, stats.records_dropped > 0);
+    }
     let aux_join_deadline = Instant::now() + Duration::from_secs(6);
     while !aux_worker_handle.is_finished() && Instant::now() < aux_join_deadline {
         std::thread::sleep(Duration::from_millis(5));
@@ -2236,6 +2433,56 @@ fn required_gate_timing(name: &str, value: Option<u64>, mode: EngineMode) -> any
         #[cfg(feature = "live")]
         EngineMode::Live => "live",
     })
+}
+
+fn shadow_run_config_sha256(args: &RunArgs, plan_config: &serde_json::Value) -> anyhow::Result<String> {
+    let file_hash = |path: &Path| -> anyhow::Result<String> {
+        let bytes = std::fs::read(path)?;
+        Ok(hex::encode(Sha256::digest(bytes)))
+    };
+    let identity = serde_json::json!({
+        "plan_config": plan_config,
+        "plan_config_file_sha256": args.plan_config.as_deref().map(file_hash).transpose()?,
+        "watchlist_sha256": file_hash(&args.watchlist)?,
+        "tax_cache_sha256": file_hash(&args.tax_cache)?,
+        "pair_persistence_sha256": file_hash(&args.pair_persistence)?,
+        "pool_whitelist_sha256": args.pool_whitelist.as_deref().map(file_hash).transpose()?,
+        "base_fee_gwei": args.base_fee_gwei,
+        "eth_usd_start": args.eth_usd_start,
+        "eth_price_usd": args.eth_price_usd,
+        "min_pool_usd_volume": args.min_pool_usd_volume,
+        "max_pair_close_le1_frac": args.max_pair_close_le1_frac,
+        "pair_persist_unknown": args.pair_persist_unknown,
+        "min_pair_persist_p50_blocks": args.min_pair_persist_p50_blocks,
+        "min_net_profit_usd": args.min_net_profit_usd,
+        "min_effective_excess_bps": args.min_effective_excess_bps,
+        "effective_fee_hurdle": args.effective_fee_hurdle,
+        "skip_hooked_signals": args.skip_hooked_signals,
+        "market_refs_interval": args.market_refs_interval,
+        "bootstrap_concurrency": args.bootstrap_concurrency,
+        "max_quote_lag_blocks": args.max_quote_lag_blocks,
+        "max_head_age_ms": args.max_head_age_ms,
+        "head_stale_halt_ms": args.head_stale_halt_ms,
+        "nonce_ahead_grace_ns": args.nonce_ahead_grace_ns,
+        "poller_stale_bound_ns": args.poller_stale_bound_ns,
+        "poller_continuous_stale_halt_ns": args.poller_continuous_stale_halt_ns,
+        "duration_s": args.duration_s,
+        "num_workers": args.num_workers,
+        "rpc_timeout_ms": args.rpc_timeout_ms,
+        "nonce_poll_interval_ms": args.nonce_poll_interval_ms,
+        "no_nonce_poller": args.no_nonce_poller,
+        "bridge_startup_timeout_seconds": args.bridge_startup_timeout_seconds,
+        "max_orders_session": args.max_orders_session,
+        "max_worst_gas_wei_session": args.max_worst_gas_wei_session,
+        "max_order_age_ms": args.max_order_age_ms,
+        "max_fee_multiplier": args.max_fee_multiplier,
+        "gas_limit_multiplier": args.gas_limit_multiplier,
+        "min_block_margin": args.min_block_margin,
+        "min_deadline_margin_s": args.min_deadline_margin_s,
+        "orders_per_log": format!("{:?}", args.orders_per_log),
+        "gas_price_refresh_ms": args.gas_price_refresh_ms
+    });
+    Ok(hex::encode(Sha256::digest(serde_json::to_vec(&identity)?)))
 }
 
 #[cfg(test)]

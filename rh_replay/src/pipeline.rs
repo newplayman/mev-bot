@@ -1843,6 +1843,23 @@ impl<'w> Pipeline<'w> {
         &mut self,
         batch: crate::block_batch::VerifiedBlockBatch,
     ) -> Result<BlockEvaluation, &'static str> {
+        self.apply_verified_batch_mode(batch, true)
+    }
+
+    /// Apply a fully verified canonical batch during startup catch-up without exposing any
+    /// candidate evaluation. State, window jobs, market refs and dirty closure still advance.
+    pub fn apply_verified_batch_state_only(
+        &mut self,
+        batch: crate::block_batch::VerifiedBlockBatch,
+    ) -> Result<BlockEvaluation, &'static str> {
+        self.apply_verified_batch_mode(batch, false)
+    }
+
+    fn apply_verified_batch_mode(
+        &mut self,
+        batch: crate::block_batch::VerifiedBlockBatch,
+        evaluate_candidates: bool,
+    ) -> Result<BlockEvaluation, &'static str> {
         if self.batch_touched_pools.is_some() { return Err("nested block evaluation"); }
         // Runtime integration must first own cross-batch worker dirty sets and epoch revocation.
         if self.live_mode && !self.block_final_runtime_enabled { return Err("live block-final adapter not enabled"); }
@@ -1929,6 +1946,18 @@ impl<'w> Pipeline<'w> {
             }
             self.last_completed_canonical_block = Some(batch.block());
         }
+        self.now_ns = batch.completed_ns(); self.now_wall = batch.completed_wall();
+        self.clock.now_ns = self.now_ns; self.clock.now_wall = self.now_wall;
+        self.clock.quote_clock.ns.store(self.now_ns, std::sync::atomic::Ordering::Relaxed);
+        if !evaluate_candidates {
+            // Every applied worker or log change remains dirty until the first post-catch-up
+            // candidate-bearing batch can close over it. Preserve a market-wide refresh too.
+            self.worker_dirty_pools.extend(touched.iter().copied());
+            self.worker_dirty_pools.extend(pairs.iter().flat_map(|(a, b)| [*a, *b]));
+            self.worker_market_dirty |= self.batch_market_changed;
+            self.batch_market_changed = false;
+            return Ok(result);
+        }
         result.evaluated_pairs = pairs.clone();
         let fingerprint_cache = BatchPairFingerprintCache::new(self, &pairs);
         for ((a,b),reason) in &blocked_pairs {
@@ -1938,9 +1967,6 @@ impl<'w> Pipeline<'w> {
         let pairs: Vec<_> = pairs.into_iter().filter(|(a,b)| !blocked_pairs.iter().any(|((x,y),_)| x==a && y==b)).collect();
         // No synthetic block timestamp or new fake log identity: the anchor is a real batch log,
         // while evaluation time is separately the verified completion time.
-        self.now_ns = batch.completed_ns(); self.now_wall = batch.completed_wall();
-        self.clock.now_ns = self.now_ns; self.clock.now_wall = self.now_wall;
-        self.clock.quote_clock.ns.store(self.now_ns, std::sync::atomic::Ordering::Relaxed);
         match self.cfg.orders_per_log {
             OrdersPerLog::All => {
                 for (a, b) in pairs {
@@ -3043,6 +3069,24 @@ mod block_final_tests {
         p.enable_block_final_runtime(100);
         p.evaluate_verified_batch(canonical_empty(100,2000)).unwrap();
         assert_eq!(p.evaluate_verified_batch(canonical_empty(102,3000)).err(),Some("canonical block batch gap requires explicit resync"));
+    }
+
+    #[test]
+    fn startup_state_only_catchup_applies_state_and_retains_dirty_pairs_for_next_quote() {
+        let cfg=Config::default();let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.enable_block_final_runtime(99);
+        let caught=p.apply_verified_batch_state_only(canonical_with_logs(
+            vec![sync(0xaa,1,2000),sync(0xbb,2,2000)],100,2000)).unwrap();
+        assert_eq!(caught.applied_logs,2);
+        assert!(caught.evaluated_pairs.is_empty());
+        assert!(caught.signals.is_empty());
+        assert!(p.worker_dirty_pools.contains(&PoolId::Address([0xaa;20])));
+        assert!(p.worker_dirty_pools.contains(&PoolId::Address([0xbb;20])));
+        let mut next=sync(0xaa,3,2100);next.block=101;
+        let evaluated=p.evaluate_verified_batch(canonical_with_logs(vec![next],101,3000)).unwrap();
+        assert_eq!(evaluated.evaluated_pairs.len(),1,"dirty startup closure reaches the first candidate-bearing block");
+        assert!(evaluated.touched_pools.contains(&PoolId::Address([0xbb;20])));
     }
     #[test]
     fn block_final_installed_snapshot_cannot_overwrite_already_logged_state() {

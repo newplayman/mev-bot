@@ -148,10 +148,14 @@ pub enum NodeParsedFrame {
     Log(NodeLogEvent),
     FullLog(NodeFullLogEvent),
     Head(u64),
-    HeadAt { block: u64, recv_ns: u64, source: &'static str },
-    HeadSubscriptionAck(bool),
+    HeadAt { block: u64, recv_ns: u64, source: &'static str, subscription_id: Option<String> },
+    HeadSubscriptionAck { accepted: bool, subscription_id: Option<String> },
     Ack(u64),
     Ignored,
+}
+
+fn newheads_ack_expired(strict: bool, ready: bool, reported: bool, deadline: Instant, now: Instant) -> bool {
+    strict && !ready && !reported && now >= deadline
 }
 
 fn publish_frame_head(frame: &NodeParsedFrame) -> Option<u64> {
@@ -160,7 +164,7 @@ fn publish_frame_head(frame: &NodeParsedFrame) -> Option<u64> {
         NodeParsedFrame::FullLog(log) => log.block,
         NodeParsedFrame::Head(block) => *block,
         NodeParsedFrame::HeadAt { block, .. } => *block,
-        NodeParsedFrame::Ack(_) | NodeParsedFrame::HeadSubscriptionAck(_) | NodeParsedFrame::Ignored => return None,
+        NodeParsedFrame::Ack(_) | NodeParsedFrame::HeadSubscriptionAck { .. } | NodeParsedFrame::Ignored => return None,
     };
     report_latest_node_head(head);
     Some(head)
@@ -253,7 +257,10 @@ struct NewHeadsFrame<'a> {
 }
 
 #[derive(Deserialize)]
-struct NewHeadsParams<'a> { #[serde(default, borrow)] result: Option<NewHeadResult<'a>> }
+struct NewHeadsParams<'a> {
+    #[serde(default, borrow)] subscription: Option<&'a str>,
+    #[serde(default, borrow)] result: Option<NewHeadResult<'a>>,
+}
 
 #[derive(Deserialize)]
 struct NewHeadResult<'a> { #[serde(default, borrow)] number: Option<&'a str> }
@@ -261,11 +268,15 @@ struct NewHeadResult<'a> { #[serde(default, borrow)] number: Option<&'a str> }
 fn parse_new_heads_or_ack(raw: &str, recv_ns: u64) -> Result<Option<NodeParsedFrame>, String> {
     let frame: NewHeadsFrame = serde_json::from_str(raw).map_err(|e| e.to_string())?;
     if frame.id == Some(3) {
-        return Ok(Some(NodeParsedFrame::HeadSubscriptionAck(frame.result.is_some_and(|r| !r.is_empty()) && frame.error.is_none())));
+        let subscription_id = frame.result.filter(|r| !r.is_empty()).map(str::to_owned);
+        let accepted = subscription_id.is_some() && frame.error.is_none();
+        return Ok(Some(NodeParsedFrame::HeadSubscriptionAck { accepted, subscription_id }));
     }
     if frame.method == Some("eth_subscription") {
-        if let Some(number) = frame.params.and_then(|p| p.result).and_then(|r| r.number) {
-            return Ok(Some(NodeParsedFrame::HeadAt { block: parse_hex_u64(number)?, recv_ns, source: "newheads" }));
+        if let Some(params) = frame.params {
+            if let Some(number) = params.result.and_then(|r| r.number) {
+                return Ok(Some(NodeParsedFrame::HeadAt { block: parse_hex_u64(number)?, recv_ns, source: "newheads", subscription_id: params.subscription.map(str::to_owned) }));
+            }
         }
     }
     Ok(None)
@@ -367,7 +378,7 @@ pub fn parse_node_frame_full(
         if id == 1 {
             if let Some(res) = frame.result {
                 let block = parse_hex_u64(res)?;
-                return Ok(NodeParsedFrame::HeadAt { block, recv_ns, source: "poll-head" });
+                return Ok(NodeParsedFrame::HeadAt { block, recv_ns, source: "poll-head", subscription_id: None });
             }
         }
         return Ok(NodeParsedFrame::Ack(id));
@@ -439,6 +450,7 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                 let mut next_head_poll = Instant::now() + Duration::from_millis(100);
                 let mut head_subscription_ready = false;
                 let mut head_subscription_failure_reported = false;
+                let mut new_heads_subscription_id: Option<String> = None;
 
                 // Send eth_subscribe (id: 2)
                 let sub_req = build_subscribe_request(&config.addresses, config.full_logs);
@@ -469,9 +481,8 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                 || e.kind() == std::io::ErrorKind::TimedOut =>
                         {
                             let now = Instant::now();
-                            if config.canonical_head_subscription && !head_subscription_ready
-                                && !head_subscription_failure_reported && now >= head_subscribe_deadline
-                            {
+                            if newheads_ack_expired(config.canonical_head_subscription, head_subscription_ready,
+                                head_subscription_failure_reported, head_subscribe_deadline, now) {
                                 head_subscription_failure_reported = true;
                                 invalidate_node_source();
                                 let _ = config.tx.try_send(HotpathEvent::parse_error("node-newheads", mono_ns(), "newHeads subscription acknowledgement timed out"));
@@ -504,6 +515,13 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                     };
 
                     let t_recv = mono_ns();
+
+                    if newheads_ack_expired(config.canonical_head_subscription, head_subscription_ready,
+                        head_subscription_failure_reported, head_subscribe_deadline, Instant::now()) {
+                        head_subscription_failure_reported = true;
+                        invalidate_node_source();
+                        let _ = config.tx.try_send(HotpathEvent::parse_error("node-newheads", t_recv, "newHeads subscription acknowledgement timed out"));
+                    }
 
                     match msg {
                         WsMessage::Text(text, _) => {
@@ -555,7 +573,12 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                         invalidate_node_source();
                                     }
                                 }
-                                Ok(NodeParsedFrame::HeadAt { block, recv_ns, source }) => {
+                                Ok(NodeParsedFrame::HeadAt { block, recv_ns, source, subscription_id }) => {
+                                    if source == "newheads" && (!head_subscription_ready || subscription_id.as_deref() != new_heads_subscription_id.as_deref()) {
+                                        invalidate_node_source();
+                                        let _ = config.tx.try_send(HotpathEvent::parse_error("node-newheads", recv_ns, "newHeads notification subscription identity mismatch"));
+                                        continue;
+                                    }
                                     head_poll_in_flight = false;
                                     next_head_poll = Instant::now() + Duration::from_millis(100);
                                     let prev = config.counters.node_start_block.load(Ordering::Relaxed);
@@ -568,11 +591,11 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                         invalidate_node_source();
                                     }
                                 }
-                                Ok(NodeParsedFrame::HeadSubscriptionAck(true)) => {
+                                Ok(NodeParsedFrame::HeadSubscriptionAck { accepted: true, subscription_id: Some(subscription_id) }) if !head_subscription_failure_reported => {
+                                    new_heads_subscription_id = Some(subscription_id);
                                     head_subscription_ready = true;
-                                    head_subscription_failure_reported = false;
                                 }
-                                Ok(NodeParsedFrame::HeadSubscriptionAck(false)) => {
+                                Ok(NodeParsedFrame::HeadSubscriptionAck { .. }) => {
                                     head_subscription_failure_reported = true;
                                     invalidate_node_source();
                                     let _ = config.tx.try_send(HotpathEvent::parse_error("node-newheads", t_recv, "newHeads subscription rejected"));
@@ -643,6 +666,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn newheads_ack_deadline_fails_closed_even_when_reads_keep_succeeding() {
+        let deadline = Instant::now();
+        let after = deadline + Duration::from_millis(1);
+        assert!(newheads_ack_expired(true, false, false, deadline, after));
+        assert!(!newheads_ack_expired(true, true, false, deadline, after));
+        assert!(!newheads_ack_expired(true, false, true, deadline, after));
+        assert!(!newheads_ack_expired(false, false, false, deadline, after));
+    }
+
+    #[test]
     fn test_parse_node_block_number_ack() {
         let raw = r#"{"jsonrpc":"2.0","id":1,"result":"0x18e8000"}"#;
         let res = parse_node_frame(raw, 100, 200).unwrap();
@@ -655,13 +688,13 @@ mod tests {
     #[test]
     fn parses_newheads_with_original_receive_stamp_and_poll_source() {
         let raw = r#"{"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0xhead","result":{"number":"0x18e8001","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","parentHash":"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}}"#;
-        assert!(matches!(parse_node_frame_full(raw, 123_456, 123_999).unwrap(), NodeParsedFrame::HeadAt { block: 0x18e8001, recv_ns: 123_456, source: "newheads" }));
+        assert!(matches!(parse_node_frame_full(raw, 123_456, 123_999).unwrap(), NodeParsedFrame::HeadAt { block: 0x18e8001, recv_ns: 123_456, source: "newheads", subscription_id: Some(id) } if id == "0xhead"));
         let poll = r#"{"jsonrpc":"2.0","id":1,"result":"0x18e8002"}"#;
-        assert!(matches!(parse_node_frame_full(poll, 222, 333).unwrap(), NodeParsedFrame::HeadAt { block: 0x18e8002, recv_ns: 222, source: "poll-head" }));
+        assert!(matches!(parse_node_frame_full(poll, 222, 333).unwrap(), NodeParsedFrame::HeadAt { block: 0x18e8002, recv_ns: 222, source: "poll-head", subscription_id: None }));
         let ack = r#"{"jsonrpc":"2.0","id":3,"result":"0xhead"}"#;
-        assert!(matches!(parse_node_frame_full(ack, 1, 2).unwrap(), NodeParsedFrame::HeadSubscriptionAck(true)));
+        assert!(matches!(parse_node_frame_full(ack, 1, 2).unwrap(), NodeParsedFrame::HeadSubscriptionAck { accepted: true, subscription_id: Some(id) } if id == "0xhead"));
         let rejected = r#"{"jsonrpc":"2.0","id":3,"error":{"code":-32601,"message":"unsupported"}}"#;
-        assert!(matches!(parse_node_frame_full(rejected, 1, 2).unwrap(), NodeParsedFrame::HeadSubscriptionAck(false)));
+        assert!(matches!(parse_node_frame_full(rejected, 1, 2).unwrap(), NodeParsedFrame::HeadSubscriptionAck { accepted: false, subscription_id: None }));
     }
 
     #[test]
