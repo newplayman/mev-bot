@@ -274,6 +274,7 @@ fn test_synthetic_shadow_determinism_offline() {
         .unwrap_or(387140813);
 
     let shadow_cfg = Config {
+        quote_mode: rh_replay::config::QuoteMode::Legacy,
         corpus: f2_corpus.clone(),
         oracle: None,
         decisions: None,
@@ -422,6 +423,7 @@ fn test_synthetic_shadow_determinism_offline() {
     println!("[Determinism Test] Starting determinism check with ClockMode::Recorded...");
 
     let check_cfg = Config {
+        quote_mode: rh_replay::config::QuoteMode::Legacy,
         corpus: corpus_out_path,
         oracle: None,
         decisions: Some(decisions_out_path),
