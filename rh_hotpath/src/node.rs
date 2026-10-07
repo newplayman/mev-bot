@@ -766,8 +766,12 @@ mod tests {
 // These tests reset and publish the process-global LATEST_NODE_HEAD; run this
 // test binary with `--test-threads=1` to avoid cross-test interference.
 mod publish_head_tests {
-    use super::{publish_frame_head, NodeParsedFrame};
+    use super::{publish_frame_head, run_node_ingest, NodeIngestConfig, NodeParsedFrame};
     use crate::event::{NodeFullLogEvent, NodeLogEvent};
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
 
     fn log(block: u64) -> NodeLogEvent {
         NodeLogEvent { recv_ns: 1, parsed_ns: 2, block, tx_hash: [0; 32], tx_index: 0, log_index: 0, address: [0; 20], topic0: [0; 32], removed: false, data_len: 0 }
@@ -791,5 +795,48 @@ mod publish_head_tests {
             assert!(status.age_ms.is_some());
         }
         assert_eq!(publish_frame_head(&NodeParsedFrame::Ack(1)), None);
+    }
+
+    #[test]
+    fn run_node_ingest_publishes_head_from_live_rpc_response() {
+        use tungstenite::Message;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut ws = tungstenite::accept(stream).unwrap();
+            let first = ws.read().unwrap().into_text().unwrap();
+            assert!(first.contains("eth_blockNumber"), "unexpected first request: {first}");
+            ws.send(Message::Text(r#"{"jsonrpc":"2.0","id":1,"result":"0x1234"}"#.into())).unwrap();
+            let second = ws.read().unwrap().into_text().unwrap();
+            assert!(second.contains("eth_subscribe"), "unexpected second request: {second}");
+            ws.send(Message::Text(r#"{"jsonrpc":"2.0","id":2,"result":"0xsub"}"#.into())).unwrap();
+            std::thread::sleep(Duration::from_secs(2));
+        });
+
+        crate::node::reset_latest_node_head(0);
+        let stop_flag = Arc::new(AtomicBool::new(false));
+        let config = NodeIngestConfig {
+            node_ws: format!("ws://{address}"),
+            addresses: Vec::new(),
+            node_core: None,
+            tx: crossbeam_channel::bounded(16).0,
+            stop_flag: stop_flag.clone(),
+            counters: crate::stats::LiveCounters::default(),
+            health: None,
+            full_logs: false,
+        };
+        let ingest = std::thread::spawn(move || run_node_ingest(config));
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while crate::node::latest_node_head_status().age_ms.is_none() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        stop_flag.store(true, Ordering::Relaxed);
+        ingest.join().unwrap();
+        server.join().unwrap();
+        let status = crate::node::latest_node_head_status();
+        assert!(status.ws_up, "the actual ingest call site did not publish the polled head");
+        assert_eq!(crate::node::latest_node_head(), 0x1234);
     }
 }
