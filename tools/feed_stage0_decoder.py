@@ -91,7 +91,7 @@ class DecodedTransaction:
     sequence_number: int
     encounter_ordinal: int  # 批内物理顺序，从 0 计数
     tx_hash: str
-    from_address: str
+    from_address: Optional[str]
     to_address: Optional[str]
     value: int
     nonce: int
@@ -103,6 +103,7 @@ class DecodedTransaction:
     max_fee_per_gas: Optional[int] = None
     max_priority_fee_per_gas: Optional[int] = None
     access_list: Optional[list] = None
+    authorization_list: Optional[list] = None
     note: str = "encounter_ordinal is the physical order within the feed batch, NOT the RPC transactionIndex"
 
     def to_dict(self) -> Dict[str, Any]:
@@ -143,6 +144,7 @@ def decode_raw_signed_transaction(
     raw_tx_bytes: bytes,
     sequence_number: int,
     encounter_ordinal: int,
+    recover_sender: bool = True,
 ) -> DecodedTransaction:
     """解析单笔已签名交易字节流，提取完整字段并恢复发起者地址。
     严格拒绝 malformed / 截断 / noncanonical RLP / 未知类型。
@@ -161,7 +163,7 @@ def decode_raw_signed_transaction(
             f"unsupported internal Arbitrum transaction type 0x{first_byte:02x}; "
             "system/unsigned/deposit hashes are not synthetically generated"
         )
-    elif first_byte not in (0x01, 0x02) and first_byte < 0xC0:
+    elif first_byte not in (0x01, 0x02, 0x04) and first_byte < 0xC0:
         raise ValueError(f"unsupported or unrecognized transaction prefix 0x{first_byte:02x}")
 
     # 2. 区分交易类型并解码 RLP
@@ -189,6 +191,7 @@ def decode_raw_signed_transaction(
         max_fee_per_gas = None
         max_priority_fee_per_gas = None
         access_list = None
+        authorization_list = None
 
     elif first_byte == 0x01:
         # Type 1 (EIP-2930)
@@ -213,8 +216,9 @@ def decode_raw_signed_transaction(
         max_fee_per_gas = None
         max_priority_fee_per_gas = None
         access_list = access_list_raw
+        authorization_list = None
 
-    else:
+    elif first_byte == 0x02:
         # Type 2 (EIP-1559)
         payload = raw_tx_bytes[1:]
         try:
@@ -239,15 +243,46 @@ def decode_raw_signed_transaction(
         max_fee_per_gas = max_fee
         max_priority_fee_per_gas = max_prio
         access_list = access_list_raw
+        authorization_list = None
 
-    # 3. 从签名恢复发起者地址
-    try:
-        from_address = Account.recover_transaction(raw_tx_bytes)
-        if not from_address or not from_address.startswith("0x"):
-            raise ValueError(f"recovered sender address invalid: {from_address}")
-        from_address = from_address.lower()
-    except Exception as ex:
-        raise ValueError(f"failed to recover sender from transaction: {ex}") from ex
+    else:
+        # Type 4 (EIP-7702)
+        payload = raw_tx_bytes[1:]
+        try:
+            items = rlp.decode(payload)
+        except Exception as ex:
+            raise ValueError(f"malformed type-4 transaction RLP: {ex}") from ex
+
+        if not isinstance(items, list) or len(items) != 13:
+            raise ValueError(f"type-4 transaction RLP item count mismatch, expected 13, got {len(items)}")
+
+        chain_id_b, nonce_b, max_prio_b, max_fee_b, gas_limit_b, to_b, value_b, data_b, access_list_raw, auth_list_raw, y_b, r_b, s_b = items
+        chain_id = int.from_bytes(chain_id_b, "big")
+        nonce = int.from_bytes(nonce_b, "big")
+        max_prio = int.from_bytes(max_prio_b, "big")
+        max_fee = int.from_bytes(max_fee_b, "big")
+        gas_limit = int.from_bytes(gas_limit_b, "big")
+        to_address = ("0x" + to_b.hex().lower()) if to_b else None
+        value = int.from_bytes(value_b, "big")
+        input_data = "0x" + data_b.hex()
+        tx_type = 4
+        gas_price = None
+        max_fee_per_gas = max_fee
+        max_priority_fee_per_gas = max_prio
+        access_list = access_list_raw
+        authorization_list = auth_list_raw
+
+    # 3. Sender recovery is optional for high-volume classification; decoder default remains strict.
+    if recover_sender:
+        try:
+            from_address = Account.recover_transaction(raw_tx_bytes)
+            if not from_address or not from_address.startswith("0x"):
+                raise ValueError(f"recovered sender address invalid: {from_address}")
+            from_address = from_address.lower()
+        except Exception as ex:
+            raise ValueError(f"failed to recover sender from transaction: {ex}") from ex
+    else:
+        from_address = None
 
     return DecodedTransaction(
         sequence_number=sequence_number,
@@ -265,6 +300,7 @@ def decode_raw_signed_transaction(
         max_fee_per_gas=max_fee_per_gas,
         max_priority_fee_per_gas=max_priority_fee_per_gas,
         access_list=access_list,
+        authorization_list=authorization_list,
     )
 
 
