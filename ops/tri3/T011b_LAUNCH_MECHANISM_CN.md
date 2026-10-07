@@ -1,7 +1,9 @@
+> 二级源码抽核更正：Doppler _afterSwap src/initializers/DopplerHookInitializer.sol:543 接收int128 delta，:545仅对正值追加结算，:560无条件返回delta；负值未排除，缺外部hook源码/状态不能断言无返利或permissionless。所有“本层没有”不能扩成全路径没有。主源splitlines计数Premium263、Doppler581（原264/582计法差1），SHA与字节数已核。
+
 # T011b Launch 机制与 Hook 源码静态机理深度核验档案
 
 **状态**：完成（STATIC SOURCE DOSSIER）  
-**执行角色**：Primary（独立静态分析，无 RPC/网络，无外部进程交互）  
+**执行角色**：三级 agy（静态分析），二级独立验收；模型身份未独立认证  
 **分析对象**：
 1. `0x1af6269a7e53422406ff2410b8ed5590f610aacc`（`PremiumLaunchHook` 源码包）
 2. `0x4e3468951d49f2eea976ed0d6e75ffcb44a9a544`（`DopplerHookInitializer` 源码包）
@@ -116,7 +118,7 @@
 - **`afterSwap` 的 `hookDelta`**：
   - 当返回正值 $+d$ 时，PoolManager 在结算用户净差额时，将 Swapper 的应收贷方减少 $d$（或应付借方增加 $d$）。
   - **`0x1af6` 语义**：在输入为 meme 币、输出为 desk 币时，返回正数 `fee.toInt128()`，Swapper 少收到 1% 的 desk 代币，属于**净输出扣税（Withholding Tax）**。
-  - **`0x4e34` 语义**：若外部 `dopplerHook.onSwap` 返回 `delta > 0`，则返回正数 `delta`，PoolManager 同样从结算池中扣取该金额给 `dopplerHook`，属于**外部可插拔扣税（External Tax）**；两合约源码中均不存在返回负值（即 Hook 贴补 Swapper）的返利（Rebate）分支。
+  - **`0x4e34` 语义**：若外部 `dopplerHook.onSwap` 返回 `delta > 0`，则返回正数 `delta`，PoolManager 同样从结算池中扣取该金额给 `dopplerHook`，属于**外部可插拔扣税（External Tax）**；Premium在已审分支返回非负费用；Doppler将外部int128 delta原样返回，并未拒绝负值，外部实现/状态缺失时返利或回滚语义未知。
 
 ---
 
@@ -126,8 +128,8 @@
 
 | 机制维度 | `0x1af6` (`PremiumLaunchHook`) | `0x4e34` (`DopplerHookInitializer`) |
 | :--- | :--- | :--- |
-| **交易模式限制** | 严格禁止 `ExactOutput`（`amountSpecified >= 0` 立即 `revert ExactOutputDisabled()`） | 无模式限制，由 Uniswap v4 原生 PoolManager 判定 |
-| **滑点与成交深度** | 强制完全成交：`actualSpecified != params.amountSpecified + int256(fee)` 立即 `revert PartialFillUnsupported()` | 无强制完全成交限制，支持部分成交 |
+| **交易模式限制** | 严格禁止 `ExactOutput`（`amountSpecified >= 0` 立即 `revert ExactOutputDisabled()`） | initializer本层无此模式拒绝；外部onSwap可能另有限制，未知 |
+| **滑点与成交深度** | 强制完全成交：`actualSpecified != params.amountSpecified + int256(fee)` 立即 `revert PartialFillUnsupported()` | initializer本层无该拒绝分支；外部onSwap和实际成交语义未知 |
 | **闭池/暂停开关** | `poolConfig[id].paused == true` 时，`revert PoolPaused()`。仅 `manager` 可通过 `setPoolPaused` 修改 | 状态机由 `PoolStatus` 控制：`Uninitialized` / `Initialized` / `Locked` / `Graduated` / `Exited`。无临时暂停开关 |
 | **流动性增减权限** | 仅允许 `liquidityLocker` 合约操作。外部用户调用 `beforeAddLiquidity` 或 `beforeRemoveLiquidity` 立即 `revert LiquidityLocked()`；且 `liquidityDelta != 0` 永久拒绝 | 初始流动性由 `airlock` 存入；锁定池仅在达到 `farTick` 后通过 `graduate` 或 `exitLiquidity` 迁移；日常 LP 手续费由受益人通过 `FeesManager` 提取 |
 | **价格曲线 (Price-Ramp)**| **无内部价格爬升机制**。池内价格完全由 v4 集中流动性当前 tick 决定 | **内置 Multicurve Bonding Curve**。通过 `Multicurve.adjustCurves` 和 `calculatePositions` 将初始流动性按阶梯切片，模拟价格爬升曲线 |
