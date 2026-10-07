@@ -145,6 +145,7 @@ required-features = ["test-mock"]
 trybuild = "1.0"
 regex = "1"
 rh_signer = { path = "../rh_signer", features = ["test-internals"] }
+rh_plan = { path = "../rh_plan", features = ["test-mock"] }
 flate2 = "1.0"
 
 [profile.perf]
