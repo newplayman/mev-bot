@@ -268,10 +268,15 @@ fn live_gate_timing_values_are_required_and_snapshot_bound_is_capped() {
         assert!(error.to_string().contains(missing), "{missing}: {error:#}");
     }
 
-    let mut too_stale = base;
+    let mut too_stale = base.clone();
     too_stale.poller_stale_bound_ns = Some(2_000_000_001);
     let error = run_engine(too_stale, Arc::new(AtomicBool::new(false))).unwrap_err();
     assert!(error.to_string().contains("<= 2000000000 ns"), "{error:#}");
+
+    let mut no_refuse_window = base;
+    no_refuse_window.head_stale_halt_ms = Some(300);
+    let error = run_engine(no_refuse_window, Arc::new(AtomicBool::new(false))).unwrap_err();
+    assert!(error.to_string().contains("must exceed max_head_age_ms"), "{error:#}");
     rpc_stop.store(true, Ordering::Relaxed);
 }
 
