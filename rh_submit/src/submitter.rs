@@ -408,6 +408,12 @@ impl Submitter {
         } else {
             None
         };
+        self.observe_shadow_candidate(shadow_candidate_id, "candidate_seen", || serde_json::json!({
+            "order_id": input.order_id(),
+            "quote_block": input.quote_block(),
+            "head_block": input.l2_head_block,
+            "candidate_order": &input.order,
+        }));
 
         // production path: explicit identity (no synthetic id / head-block fallback)
         if self.require_explicit_identity {
