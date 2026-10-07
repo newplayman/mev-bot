@@ -772,21 +772,6 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     #[cfg(not(feature = "live"))]
     let default_max_orders = None;
 
-    // mock-live has no external account poller; give its test-only sequencer a local nonce
-    // snapshot and advance it after each submit attempt, matching the committed gate nonce.
-    #[cfg(feature = "test-mock")]
-    let mock_nonce_snapshot = if mode == EngineMode::MockLive {
-        let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
-            gate.local_nonce(),
-            initial_head,
-            rh_hotpath::clock::mono_ns(),
-        ));
-        gate.set_nonce_snapshot(snapshot.clone());
-        Some(snapshot)
-    } else {
-        None
-    };
-
     // 10. Signer setup. refuse/shadow construct NO signer (no key material in the process). Only the test-mock
     //     mock-live mode derives the public golden test signer; there is no other signer constructor in the
     //     engine (the live loader `rh_submit::signer_load::load_signer_from_files` is not wired to any mode yet).
@@ -814,6 +799,21 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     .with_shutdown_flag(stop_flag.clone())
     .with_block_clock(block_clock.clone())
     .with_session_limits(effective_max_orders, effective_max_worst_wei);
+
+    // mock-live has no external account poller; give its test-only sequencer a local nonce
+    // snapshot and advance it after each submit attempt, matching the committed gate nonce.
+    #[cfg(feature = "test-mock")]
+    let mock_nonce_snapshot = if mode == EngineMode::MockLive {
+        let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+            gate.local_nonce(),
+            initial_head,
+            rh_hotpath::clock::mono_ns(),
+        ));
+        gate.set_nonce_snapshot(snapshot.clone());
+        Some(snapshot)
+    } else {
+        None
+    };
 
     if let Some(open_orders) = reconciled_open_orders.as_ref() {
         gate.set_reconciled_open_orders(open_orders.clone());
