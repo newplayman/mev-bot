@@ -17,9 +17,7 @@ fn golden_input() -> SubmitInput {
         }
         let r: Value = serde_json::from_str(&l).unwrap();
         if r["expected"] == "ok" {
-            let mut inputs = r["inputs"].clone();
-            inputs["config"]["require_base_tax_clear"] = serde_json::json!(false);
-            return SubmitInput::from_json(&inputs).unwrap();
+            return SubmitInput::from_json_golden(&r["inputs"]).unwrap();
         }
     }
     panic!("no ok golden");
