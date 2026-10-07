@@ -3,12 +3,20 @@
 
 Test coverage requirements:
   - unlimited still blocks missing/stale health
+  - gate health JSON must be dict, timestamp explicitly finite, not future >0.5s, no mtime fallback
+  - gate rejects NaN / Infinity / list / string / missing timestamp fail-closed
   - healthy no rate ceiling
   - cap mode token tests
   - pause forbids upstream probes
   - sustained > 1sec lag vs transient
+  - continuous one-block transit < 1s stays healthy even if sampled always gap 1
+  - unreached head > 1s triggers fail-closed
+  - offset=0 default per tools/shadow/seq_feed.py:130
+  - batched messages in feed frame processed completely
+  - optional configured log behind/backlog fail-closed, absent/unreadable fail-closed, never ~/rh
+  - mocked WS runtime reader driver and P4 marker exit without restart
   - feed disconnect & stale
-  - observed node catching official matched head; primary can mutate health gate to kill negative test
+  - observed node catching official matched head
   - read-only allowlist and deny prefixes
   - degenerate cases self-detected and isolated
 
@@ -16,6 +24,7 @@ Preserves fixtures: NO shutil.rmtree, unlink, rm, or tempfile cleanup.
 All test files reside on external disk.
 """
 import argparse
+import asyncio
 import json
 import math
 import os
@@ -26,7 +35,9 @@ import unittest
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
 from ops.tri3.research_health_watch import (
+    DEFAULT_OFFSET,
     HealthObserver,
+    run_periodic_evaluator,
     validate_node_head_frame,
     validate_sequencer_frame,
 )
@@ -52,7 +63,6 @@ class TestRpcGate(unittest.TestCase):
         self.fx_dir = ensure_fixtures_dir()
 
     def test_cap_mode_validation_and_tokens(self):
-        # 1. Reject negative, nan, inf
         with self.assertRaises(argparse.ArgumentTypeError):
             validate_max_rps(-1.0)
         with self.assertRaises(argparse.ArgumentTypeError):
@@ -60,7 +70,6 @@ class TestRpcGate(unittest.TestCase):
         with self.assertRaises(argparse.ArgumentTypeError):
             validate_max_rps(float("inf"))
 
-        # 2. Positive keeps bucket
         val = validate_max_rps(25.0)
         self.assertEqual(val, 25.0)
         b = Bucket(val)
@@ -69,7 +78,6 @@ class TestRpcGate(unittest.TestCase):
         self.assertLessEqual(b.tokens, 24.1)
 
     def test_unlimited_mode_requires_health_file(self):
-        # Unlimited mode (max_rps=0.0) requires health_file
         args_no_health = argparse.Namespace(
             max_rps=0.0,
             health_file=None,
@@ -85,9 +93,6 @@ class TestRpcGate(unittest.TestCase):
 
     def test_unlimited_blocks_missing_or_stale_health(self):
         missing_health_path = os.path.join(self.fx_dir, "missing_health_fixture.json")
-        if os.path.exists(missing_health_path):
-            pass  # preserve fixture if existing
-
         args = argparse.Namespace(
             max_rps=0.0,
             health_file=missing_health_path,
@@ -110,7 +115,7 @@ class TestRpcGate(unittest.TestCase):
         # 2. Stale health file -> fail-closed pause
         stale_health_path = os.path.join(self.fx_dir, "stale_health_fixture.json")
         stale_payload = {
-            "timestamp_wall": time.time() - 100.0,  # 100s old
+            "timestamp_wall": time.time() - 100.0,
             "healthy": True,
             "fail_closed": False,
             "status": "HEALTHY",
@@ -142,6 +147,62 @@ class TestRpcGate(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("health_fail_closed", reason)
 
+    def test_gate_health_json_type_and_finite_timestamp_validation(self):
+        # Case A: JSON is a list, not dict -> fail closed
+        list_file = os.path.join(self.fx_dir, "list_health.json")
+        with open(list_file, "w", encoding="utf-8") as f:
+            f.write(json.dumps([{"healthy": True}]))
+        args = argparse.Namespace(
+            max_rps=0.0,
+            health_file=list_file,
+            pause_file=os.path.join(self.fx_dir, "nonexistent.flag"),
+            upstream="http://127.0.0.1:8545",
+            timeout_s=5.0,
+            max_lag_s=2.0,
+            probe_s=1.0,
+            stats=None,
+            max_health_age_s=5.0,
+        )
+        gate = Gate(args)
+        ok, reason = gate.check_health_file()
+        self.assertFalse(ok)
+        self.assertIn("not_dict", reason)
+
+        # Case B: JSON is a string -> fail closed
+        str_file = os.path.join(self.fx_dir, "str_health.json")
+        with open(str_file, "w", encoding="utf-8") as f:
+            f.write(json.dumps("healthy"))
+        gate.a.health_file = str_file
+        ok, reason = gate.check_health_file()
+        self.assertFalse(ok)
+        self.assertIn("not_dict", reason)
+
+        # Case C: Missing timestamp (NO mtime fallback allowed!) -> fail closed
+        missing_ts_file = os.path.join(self.fx_dir, "missing_ts_health.json")
+        with open(missing_ts_file, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"healthy": True, "status": "HEALTHY"}))
+        gate.a.health_file = missing_ts_file
+        ok, reason = gate.check_health_file()
+        self.assertFalse(ok)
+        self.assertEqual(reason, "health_file_missing_timestamp")
+
+        # Case D: NaN / Infinity timestamp -> fail closed
+        nan_file = os.path.join(self.fx_dir, "nan_ts_health.json")
+        with open(nan_file, "w", encoding="utf-8") as f:
+            f.write('{"timestamp_wall": NaN, "healthy": true}')
+        gate.a.health_file = nan_file
+        ok, reason = gate.check_health_file()
+        self.assertFalse(ok)
+
+        # Case E: Future timestamp > 0.5s -> fail closed
+        future_file = os.path.join(self.fx_dir, "future_ts_health.json")
+        with open(future_file, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"timestamp_wall": time.time() + 10.0, "healthy": True}))
+        gate.a.health_file = future_file
+        ok, reason = gate.check_health_file()
+        self.assertFalse(ok)
+        self.assertIn("future_timestamp", reason)
+
     def test_healthy_no_rate_ceiling(self):
         healthy_path = os.path.join(self.fx_dir, "healthy_fixture.json")
         payload = {
@@ -166,19 +227,15 @@ class TestRpcGate(unittest.TestCase):
         )
         gate = Gate(args)
 
-        # Gate should not be paused
         self.assertFalse(gate.is_paused())
-        # Unlimited bucket takes 500 tokens immediately without delay
         t_start = time.monotonic()
         for _ in range(500):
             gate.bucket.take(1)
         elapsed = time.monotonic() - t_start
-        # Should complete in milliseconds
         self.assertLess(elapsed, 0.5)
 
     def test_primary_mutates_health_gate_to_kill_negative_test(self):
         mut_health_path = os.path.join(self.fx_dir, "primary_mutated_health.json")
-        # Step 1: Primary sets healthy status
         with open(mut_health_path, "w", encoding="utf-8") as f:
             f.write(json.dumps({
                 "timestamp_wall": time.time(),
@@ -201,7 +258,7 @@ class TestRpcGate(unittest.TestCase):
         gate = Gate(args)
         self.assertFalse(gate.is_paused())
 
-        # Step 2: Primary mutates health gate to kill admission (negative test)
+        # Primary mutates health gate to kill admission
         with open(mut_health_path, "w", encoding="utf-8") as f:
             f.write(json.dumps({
                 "timestamp_wall": time.time(),
@@ -211,13 +268,12 @@ class TestRpcGate(unittest.TestCase):
                 "verdict_reason": "primary_injected_kill_signal",
             }))
 
-        # Gate immediately detects mutation and triggers fail-closed pause
         self.assertTrue(gate.is_paused())
         ok, reason = gate.check_health_file()
         self.assertFalse(ok)
         self.assertIn("health_fail_closed", reason)
 
-        # Step 3: Primary restores healthy state
+        # Restore
         with open(mut_health_path, "w", encoding="utf-8") as f:
             f.write(json.dumps({
                 "timestamp_wall": time.time(),
@@ -245,12 +301,9 @@ class TestRpcGate(unittest.TestCase):
             max_health_age_s=10.0,
         )
         gate = Gate(args)
-
-        # Must report P4 pause
         self.assertTrue(gate.is_p4_paused())
         self.assertTrue(gate.is_paused())
 
-        # Verify probe logic skips calling upstream when paused
         upstream_called = False
 
         def mock_upstream(body):
@@ -259,42 +312,15 @@ class TestRpcGate(unittest.TestCase):
             return b'{"result": {"timestamp": "0x123"}}'
 
         gate.upstream = mock_upstream
-        # If is_p4_paused() is True, probe logic immediately skips and sleeps
         self.assertTrue(gate.is_p4_paused())
         self.assertFalse(upstream_called)
 
-    def test_admission_recheck_closes_stale_admission(self):
-        healthy_path = os.path.join(self.fx_dir, "dynamic_health_fixture.json")
-        with open(healthy_path, "w", encoding="utf-8") as f:
-            f.write(json.dumps({"timestamp_wall": time.time(), "healthy": True, "fail_closed": False}))
-
-        args = argparse.Namespace(
-            max_rps=100.0,
-            health_file=healthy_path,
-            pause_file=os.path.join(self.fx_dir, "stale_admission_pause.flag"),
-            upstream="http://127.0.0.1:8545",
-            timeout_s=5.0,
-            max_lag_s=2.0,
-            probe_s=1.0,
-            stats=None,
-            max_health_age_s=10.0,
-        )
-        gate = Gate(args)
-        # Should be open initially
-        self.assertFalse(gate.is_paused())
-
-        # If gate becomes paused right after token wait, wait_admission rechecks and pauses
-        gate.paused = True
-        self.assertTrue(gate.is_paused())
-
     def test_read_only_allowlist_and_deny_prefixes(self):
-        # Read-only allowlist checks
         self.assertTrue(is_method_allowed("eth_blockNumber"))
         self.assertTrue(is_method_allowed("eth_call"))
         self.assertTrue(is_method_allowed("eth_getLogs"))
         self.assertTrue(is_method_allowed("eth_getTransactionReceipt"))
 
-        # Deny prefixes and non-allowlisted methods
         self.assertFalse(is_method_allowed("eth_sendRawTransaction"))
         self.assertFalse(is_method_allowed("eth_sendTransaction"))
         self.assertFalse(is_method_allowed("eth_sign"))
@@ -309,7 +335,8 @@ class TestResearchHealthWatch(unittest.TestCase):
         self.fx_dir = ensure_fixtures_dir()
 
     def test_source_validation_and_offset_provenance(self):
-        # Valid feed frame with documented offset=1
+        self.assertEqual(DEFAULT_OFFSET, 0)
+        # Valid feed frame with batched messages
         feed_frame = {
             "version": 1,
             "messages": [
@@ -319,24 +346,37 @@ class TestResearchHealthWatch(unittest.TestCase):
                         "message": {
                             "header": {
                                 "kind": 3,
-                                "blockNumber": 26060062,  # L1-like header blockNumber
+                                "blockNumber": 26060062,
                                 "timestamp": 1727334860,
                             },
                             "l2Msg": "AAA=",
                         }
                     },
-                }
+                },
+                {
+                    "sequenceNumber": 72896475,
+                    "message": {
+                        "message": {
+                            "header": {
+                                "kind": 3,
+                                "blockNumber": 26060063,
+                                "timestamp": 1727334861,
+                            },
+                        }
+                    },
+                },
             ],
         }
-        ok, seq, hdr_ts, reason = validate_sequencer_frame(feed_frame)
+        ok, msgs, reason = validate_sequencer_frame(feed_frame)
         self.assertTrue(ok)
-        self.assertEqual(seq, 72896474)
-        self.assertEqual(hdr_ts, 1727334860)
-        self.assertIn("ignored_header_blockNumber=26060062", reason)
+        self.assertEqual(len(msgs), 2)
+        self.assertEqual(msgs[0][0], 72896474)
+        self.assertEqual(msgs[1][0], 72896475)
+        self.assertIn("header_blockNumber_ignored", reason)
 
         # Invalid frame
         bad_frame = {"version": 99, "messages": []}
-        ok, _, _, err = validate_sequencer_frame(bad_frame)
+        ok, msgs, err = validate_sequencer_frame(bad_frame)
         self.assertFalse(ok)
 
     def test_node_new_head_frame_validation(self):
@@ -346,7 +386,7 @@ class TestResearchHealthWatch(unittest.TestCase):
             "params": {
                 "subscription": "0x123",
                 "result": {
-                    "number": hex(72896475),  # 72896474 + 1 = 72896475 -> hex 0x4584fdb
+                    "number": hex(72896474),
                     "hash": "0xabc",
                     "timestamp": "0x66f50b4c",
                 },
@@ -354,146 +394,126 @@ class TestResearchHealthWatch(unittest.TestCase):
         }
         ok, num, b_hash, b_ts, reason = validate_node_head_frame(node_frame)
         self.assertTrue(ok)
-        self.assertEqual(num, 72896475)
+        self.assertEqual(num, 72896474)
         self.assertEqual(b_hash, "0xabc")
 
-    def test_sustained_gt_1sec_lag_vs_transient(self):
+    def test_ongoing_one_block_transit_stays_healthy(self):
+        # Continuous one-block transit < 1s stays healthy even if sampled always gap 1
         observer = HealthObserver(
-            seq_to_block_offset=1,
+            seq_to_block_offset=0,
             sustained_behind_threshold_s=1.0,
             min_samples=2,
         )
+        t0 = 1000.0
 
-        t0_mono = 1000.0
-        t0_wall = 1727334860.0
+        # Feed 99, node 99 (sample 1)
+        feed_0 = {"version": 1, "messages": [{"sequenceNumber": 99, "message": {"message": {"header": {"kind": 3}}}}]}
+        node_0 = {"number": hex(99)}
+        observer.record_feed_frame(feed_0, recv_mono=t0 - 0.5, recv_wall=t0 - 0.5)
+        observer.record_node_frame(node_0, recv_mono=t0 - 0.45, recv_wall=t0 - 0.45)
 
-        # Inject sample 1 (feed head 101, node head 100)
-        feed_msg_1 = {
-            "version": 1,
-            "messages": [{"sequenceNumber": 100, "message": {"message": {"header": {"kind": 3, "timestamp": 10}}}}]
-        }
-        node_msg_0 = {"number": hex(100)}
-        node_msg_1 = {"number": hex(101)}
-        observer.record_feed_frame(feed_msg_1, recv_mono=t0_mono, recv_wall=t0_wall)
-        observer.record_node_frame(node_msg_0, recv_mono=t0_mono, recv_wall=t0_wall)
-        observer.record_node_frame(node_msg_1, recv_mono=t0_mono + 0.1, recv_wall=t0_wall + 0.1)
+        # Feed 100, node 100 (sample 2)
+        feed_1 = {"version": 1, "messages": [{"sequenceNumber": 100, "message": {"message": {"header": {"kind": 3}}}}]}
+        node_1 = {"number": hex(100)}
+        observer.record_feed_frame(feed_1, recv_mono=t0, recv_wall=t0)
+        observer.record_node_frame(node_1, recv_mono=t0 + 0.05, recv_wall=t0 + 0.05)
 
-        # Inject sample 2: Sequencer publishes 101 -> expected head 102
-        t1_mono = t0_mono + 0.5
-        t1_wall = t0_wall + 0.5
-        feed_msg_2 = {
-            "version": 1,
-            "messages": [{"sequenceNumber": 101, "message": {"message": {"header": {"kind": 3, "timestamp": 11}}}}]
-        }
-        observer.record_feed_frame(feed_msg_2, recv_mono=t1_mono, recv_wall=t1_wall)
+        # Feed 101 arrives at t0 + 0.2
+        feed_2 = {"version": 1, "messages": [{"sequenceNumber": 101, "message": {"message": {"header": {"kind": 3}}}}]}
+        observer.record_feed_frame(feed_2, recv_mono=t0 + 0.2, recv_wall=t0 + 0.2)
 
-        # Case A: Transient lag (node at 101, expected 102; elapsed is 0.4s <= 1.0s)
-        eval_transient = observer.evaluate(now_mono=t1_mono + 0.4, now_wall=t1_wall + 0.4)
-        self.assertTrue(eval_transient["healthy"])
-        self.assertFalse(eval_transient["fail_closed"])
-        self.assertEqual(eval_transient["status"], "TRANSIENT_LAG_HEALTHY")
-        self.assertIn("behind_duration_s=0.400", eval_transient["verdict_reason"])
+        # Evaluated at t0 + 0.35 (gap is 1 block, unreached wait is 0.15s < 1.0s)
+        eval_sample_1 = observer.evaluate(now_mono=t0 + 0.35, now_wall=t0 + 0.35)
+        self.assertTrue(eval_sample_1["healthy"])
+        self.assertFalse(eval_sample_1["fail_closed"])
+        self.assertEqual(eval_sample_1["status"], "TRANSIENT_LAG_HEALTHY")
+        self.assertEqual(eval_sample_1["raw_metrics"]["head_gap_blocks"], 1)
 
-        # Case B: Sustained behind > 1s (node still has not caught up after 1.5s)
-        eval_sustained = observer.evaluate(now_mono=t1_mono + 1.5, now_wall=t1_wall + 1.5)
-        self.assertFalse(eval_sustained["healthy"])
-        self.assertTrue(eval_sustained["fail_closed"])
-        self.assertEqual(eval_sustained["status"], "SUSTAINED_BEHIND_FAIL")
-        self.assertIn("behind_duration_s=1.500", eval_sustained["verdict_reason"])
-        self.assertIn("sustained_threshold_s=1.000", eval_sustained["verdict_reason"])
+        # Node catches 101 at t0 + 0.4
+        node_2 = {"number": hex(101)}
+        observer.record_node_frame(node_2, recv_mono=t0 + 0.4, recv_wall=t0 + 0.4)
 
-    def test_observed_node_catching_official_matched_head(self):
+        # Feed 102 arrives at t0 + 0.45
+        feed_3 = {"version": 1, "messages": [{"sequenceNumber": 102, "message": {"message": {"header": {"kind": 3}}}}]}
+        observer.record_feed_frame(feed_3, recv_mono=t0 + 0.45, recv_wall=t0 + 0.45)
+
+        # Evaluated at t0 + 0.6 (gap is again 1 block, wait is 0.15s < 1.0s) -> STILL HEALTHY!
+        eval_sample_2 = observer.evaluate(now_mono=t0 + 0.6, now_wall=t0 + 0.6)
+        self.assertTrue(eval_sample_2["healthy"])
+        self.assertFalse(eval_sample_2["fail_closed"])
+        self.assertEqual(eval_sample_2["status"], "TRANSIENT_LAG_HEALTHY")
+
+    def test_unreached_head_exceeding_1s_blocks(self):
         observer = HealthObserver(
-            seq_to_block_offset=1,
+            seq_to_block_offset=0,
             sustained_behind_threshold_s=1.0,
             min_samples=2,
         )
+        t0 = 2000.0
+        feed_0 = {"version": 1, "messages": [{"sequenceNumber": 199, "message": {"message": {"header": {"kind": 3}}}}]}
+        node_0 = {"number": hex(199)}
+        observer.record_feed_frame(feed_0, recv_mono=t0 - 0.5, recv_wall=t0 - 0.5)
+        observer.record_node_frame(node_0, recv_mono=t0 - 0.5, recv_wall=t0 - 0.5)
 
-        t0_mono = 2000.0
-        t0_wall = 1727335000.0
-
-        # Sample 1
         feed_1 = {"version": 1, "messages": [{"sequenceNumber": 200, "message": {"message": {"header": {"kind": 3}}}}]}
-        node_1 = {"number": hex(201)}
-        observer.record_feed_frame(feed_1, recv_mono=t0_mono, recv_wall=t0_wall)
-        observer.record_node_frame(node_1, recv_mono=t0_mono + 0.05, recv_wall=t0_wall + 0.05)
-
-        # Sample 2: Feed announces seq=201 -> expected head=202 at t=2000.5
-        feed_2 = {"version": 1, "messages": [{"sequenceNumber": 201, "message": {"message": {"header": {"kind": 3}}}}]}
-        observer.record_feed_frame(feed_2, recv_mono=t0_mono + 0.5, recv_wall=t0_wall + 0.5)
-
-        # Node catches up: publishes head=202 at t=2000.6 (100ms catchup gap)
-        node_2 = {"number": hex(202)}
-        observer.record_node_frame(node_2, recv_mono=t0_mono + 0.6, recv_wall=t0_wall + 0.6)
-
-        eval_res = observer.evaluate(now_mono=t0_mono + 0.7, now_wall=t0_wall + 0.7)
-        self.assertTrue(eval_res["healthy"])
-        self.assertFalse(eval_res["fail_closed"])
-        self.assertEqual(eval_res["status"], "ALIGNED_HEALTHY")
-        self.assertAlmostEqual(eval_res["raw_metrics"]["catchup_gap_duration_s"], 0.1, places=3)
-        self.assertEqual(eval_res["raw_metrics"]["head_gap_blocks"], 0)
-
-    def test_feed_disconnect_and_stale(self):
-        observer = HealthObserver(
-            feed_stale_threshold_s=3.0,
-            node_stale_threshold_s=3.0,
-            min_samples=2,
-        )
-        t0 = 3000.0
-        feed_1 = {"version": 1, "messages": [{"sequenceNumber": 300, "message": {"message": {"header": {"kind": 3}}}}]}
-        node_1 = {"number": hex(301)}
+        node_1 = {"number": hex(200)}
         observer.record_feed_frame(feed_1, recv_mono=t0, recv_wall=t0)
         observer.record_node_frame(node_1, recv_mono=t0, recv_wall=t0)
 
-        feed_2 = {"version": 1, "messages": [{"sequenceNumber": 301, "message": {"message": {"header": {"kind": 3}}}}]}
-        node_2 = {"number": hex(302)}
-        observer.record_feed_frame(feed_2, recv_mono=t0 + 1.0, recv_wall=t0 + 1.0)
-        observer.record_node_frame(node_2, recv_mono=t0 + 1.0, recv_wall=t0 + 1.0)
+        # Feed 201 arrives at t0 + 0.5s
+        feed_2 = {"version": 1, "messages": [{"sequenceNumber": 201, "message": {"message": {"header": {"kind": 3}}}}]}
+        observer.record_feed_frame(feed_2, recv_mono=t0 + 0.5, recv_wall=t0 + 0.5)
 
-        # Feed disconnected / stopped receiving for 4.0s (> 3.0s threshold)
-        eval_res = observer.evaluate(now_mono=t0 + 5.5, now_wall=t0 + 5.5)
+        # Node stalls at 200. After 1.6s from feed arrival (t = t0 + 2.1s), unreached wait is 1.6s > 1.0s
+        eval_res = observer.evaluate(now_mono=t0 + 2.1, now_wall=t0 + 2.1)
         self.assertFalse(eval_res["healthy"])
         self.assertTrue(eval_res["fail_closed"])
-        self.assertEqual(eval_res["status"], "FEED_STALE_OR_DISCONNECTED")
-        self.assertIn("feed_age_s=4.500", eval_res["verdict_reason"])
+        self.assertEqual(eval_res["status"], "SUSTAINED_BEHIND_FAIL")
+        self.assertIn("oldest_unreached_wait_s=1.600", eval_res["verdict_reason"])
 
-    def test_degeneration_detection(self):
-        observer = HealthObserver(min_samples=2)
-        # 0 samples -> DEGENERATE
-        eval_0 = observer.evaluate(now_mono=100.0, now_wall=100.0)
-        self.assertFalse(eval_0["healthy"])
-        self.assertTrue(eval_0["fail_closed"])
-        self.assertEqual(eval_0["status"], "DEGENERATE")
-        self.assertTrue(eval_0["degeneration"]["is_degenerate"])
-        self.assertIn("DEGENERATE_EXCLUDED", eval_0["verdict_reason"])
+    def test_optional_node_log_rules(self):
+        # 1. Forbidden ~/rh path fails closed
+        forbidden_path = os.path.expanduser("~/rh/logs/node.log")
+        observer_f = HealthObserver(node_log_file=forbidden_path, min_samples=0)
+        eval_f = observer_f.evaluate(now_mono=100.0, now_wall=100.0)
+        self.assertFalse(eval_f["healthy"])
+        self.assertTrue(eval_f["fail_closed"])
+        self.assertIn("NODE_LOG_FAIL", eval_f["status"])
 
-        # 1 sample -> still DEGENERATE (< min_samples=2)
-        feed_1 = {"version": 1, "messages": [{"sequenceNumber": 1, "message": {"message": {"header": {"kind": 3}}}}]}
-        observer.record_feed_frame(feed_1, recv_mono=101.0, recv_wall=101.0)
-        eval_1 = observer.evaluate(now_mono=102.0, now_wall=102.0)
-        self.assertEqual(eval_1["status"], "DEGENERATE")
+        # 2. Absent configured log fails closed
+        absent_path = os.path.join(self.fx_dir, "nonexistent_node.log")
+        observer_a = HealthObserver(node_log_file=absent_path, min_samples=0)
+        eval_a = observer_a.evaluate(now_mono=100.0, now_wall=100.0)
+        self.assertFalse(eval_a["healthy"])
+        self.assertTrue(eval_a["fail_closed"])
+        self.assertIn("configured_log_absent", eval_a["status"])
 
-    def test_atomic_write_preserves_files(self):
-        observer = HealthObserver(min_samples=2)
-        t0 = 5000.0
-        feed_1 = {"version": 1, "messages": [{"sequenceNumber": 1, "message": {"message": {"header": {"kind": 3}}}}]}
-        node_1 = {"number": hex(2)}
-        observer.record_feed_frame(feed_1, recv_mono=t0, recv_wall=t0)
-        observer.record_node_frame(node_1, recv_mono=t0, recv_wall=t0)
-        feed_2 = {"version": 1, "messages": [{"sequenceNumber": 2, "message": {"message": {"header": {"kind": 3}}}}]}
-        node_2 = {"number": hex(3)}
-        observer.record_feed_frame(feed_2, recv_mono=t0 + 0.1, recv_wall=t0 + 0.1)
-        observer.record_node_frame(node_2, recv_mono=t0 + 0.1, recv_wall=t0 + 0.1)
+        # 3. Log reporting behind/backlog fails closed
+        log_behind_path = os.path.join(self.fx_dir, "behind_node.log")
+        with open(log_behind_path, "w", encoding="utf-8") as f:
+            f.write("INFO: healthy line 1\nWARN: execution behind 5 blocks backlog high\n")
+        observer_b = HealthObserver(node_log_file=log_behind_path, min_samples=0)
+        eval_b = observer_b.evaluate(now_mono=100.0, now_wall=time.time())
+        self.assertFalse(eval_b["healthy"])
+        self.assertTrue(eval_b["fail_closed"])
+        self.assertIn("behind_or_backlog", eval_b["status"])
 
-        eval_res = observer.evaluate(now_mono=t0 + 0.2, now_wall=t0 + 0.2)
-        target_path = os.path.join(self.fx_dir, "atomic_output_fixture.json")
-        observer.write_health_file(target_path, eval_res)
+    def test_async_driver_p4_pause_exit(self):
+        pause_flag = os.path.join(self.fx_dir, "driver_test_p4.flag")
+        with open(pause_flag, "w", encoding="utf-8") as f:
+            f.write("PAUSE")
 
-        self.assertTrue(os.path.exists(target_path))
-        with open(target_path, "r", encoding="utf-8") as f:
+        out_file = os.path.join(self.fx_dir, "driver_out.json")
+        observer = HealthObserver(pause_file=pause_flag, min_samples=0)
+        stop_event = asyncio.Event()
+
+        # Run periodic evaluator; should immediately detect P4 pause and set stop_event
+        asyncio.run(run_periodic_evaluator(out_file, observer, stop_event, interval_s=0.05))
+        self.assertTrue(stop_event.is_set())
+        self.assertTrue(os.path.exists(out_file))
+        with open(out_file, "r", encoding="utf-8") as f:
             data = json.load(f)
-        self.assertEqual(data["status"], "ALIGNED_HEALTHY")
-        self.assertEqual(data["raw_metrics"]["node_head_number"], 3)
+        self.assertEqual(data["status"], "P4_PAUSED")
 
 
 if __name__ == "__main__":

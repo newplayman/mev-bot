@@ -146,15 +146,31 @@ class Gate:
         except Exception as ex:
             return False, f"health_file_bad_json_{type(ex).__name__}"
 
+        if not isinstance(data, dict):
+            return False, f"health_file_not_dict_type_{type(data).__name__}"
+
         ts = data.get("timestamp_wall")
         if ts is None:
-            try:
-                ts = os.path.getmtime(health_path)
-            except OSError:
-                ts = 0.0
+            ts = data.get("timestamp")
+        if ts is None:
+            return False, "health_file_missing_timestamp"
+        if isinstance(ts, bool):
+            return False, "health_file_timestamp_is_boolean"
+
+        try:
+            ts_float = float(ts)
+        except (ValueError, TypeError):
+            return False, f"health_file_timestamp_not_numeric_{type(ts).__name__}"
+
+        if math.isnan(ts_float) or math.isinf(ts_float):
+            return False, f"health_file_timestamp_non_finite_{ts_float}"
+
         now = time.time()
+        if ts_float - now > 0.5:
+            return False, f"health_file_future_timestamp_ahead={ts_float - now:.3f}s>0.5s"
+
         max_age = getattr(self.a, "max_health_age_s", 5.0)
-        age = now - float(ts)
+        age = now - ts_float
         if age > max_age:
             return False, f"health_file_stale_age={age:.2f}s>limit={max_age:.2f}s"
 
