@@ -1007,6 +1007,8 @@ fn test_live_feed_head_outage_10m_recovery_does_not_resume_sending() {
     std::fs::set_permissions(tmp.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
     let clock = Arc::new(MockClock::new(1_000));
     let block_clock = Arc::new(MockBlockClock::new(100));
+    let events_path = tmp.path().join("events.jsonl");
+    let events = Arc::new(EventsLogger::open(&events_path).unwrap());
     let gate = Gate::new(
         clock.clone(),
         GateConfig {
@@ -1025,7 +1027,7 @@ fn test_live_feed_head_outage_10m_recovery_does_not_resume_sending() {
         StateFlock::acquire(&tmp.path().join("state.lock")),
         KillFileChecker::new(tmp.path().join("LIVE_STOP")),
         Arc::new(PresendJournal::open(&tmp.path().join("journal.bin")).unwrap()),
-        Arc::new(EventsLogger::open(&tmp.path().join("events.jsonl")).unwrap()),
+        events.clone(),
         Arc::new(OutcomeTracker::new()),
     )
     .with_block_clock(block_clock.clone());
@@ -1068,6 +1070,10 @@ fn test_live_feed_head_outage_10m_recovery_does_not_resume_sending() {
         600_000, 300, 600_000,
     ));
     gate.halt_with_alert("NODE_HEAD_STALE_PROLONGED", outage_latch.stale_duration_ms(600_000));
+    assert!(events.flush_queue(), "alert and halt events must flush durably");
+    let event_log = std::fs::read_to_string(&events_path).unwrap();
+    assert!(event_log.contains("\"event_type\":\"alert\""));
+    assert!(event_log.contains("NODE_HEAD_STALE_PROLONGED"));
     gate.process_heartbeat(&Heartbeat {
         seq: 2,
         ts_ms: 601_000,
