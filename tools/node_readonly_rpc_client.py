@@ -43,14 +43,14 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 ALLOWED_READONLY_METHODS: Set[str] = {
     "eth_call", "eth_blockNumber", "eth_chainId", "eth_getCode",
-    "eth_getStorageAt", "eth_getBlockByNumber", "net_version",
+    "eth_getStorageAt", "eth_getBlockByNumber", "net_version", "debug_traceCall",
 }
 DISALLOWED_WRITE_METHODS: Set[str] = {
     "eth_sendTransaction", "eth_sendRawTransaction", "eth_sign",
     "eth_signTransaction", "eth_signTypedData", "eth_signTypedData_v3",
     "eth_signTypedData_v4", "personal_sign", "personal_sendTransaction",
 }
-CU_ESTIMATES = {"eth_call": 26, "eth_getBlockByNumber": 20, "eth_blockNumber": 10, "eth_chainId": 10, "net_version": 10, "eth_getCode": 26, "eth_getStorageAt": 26}
+CU_ESTIMATES = {"eth_call": 26, "eth_getBlockByNumber": 20, "eth_blockNumber": 10, "eth_chainId": 10, "net_version": 10, "eth_getCode": 26, "eth_getStorageAt": 26, "debug_traceCall": 100}
 DEFAULT_RPC_URL = "http://127.0.0.1:8547"
 DEFAULT_PAUSE_MARKER = "/data/census_work/P4_WINDOW"
 DEFAULT_RATE_LIMIT = 10.0
@@ -94,7 +94,7 @@ class NodeReadOnlyRpcClient:
     def __init__(
         self,
         rpc_url: Optional[str] = None,
-        rate_limit: float = DEFAULT_RATE_LIMIT,
+        rate_limit: Optional[float] = DEFAULT_RATE_LIMIT,
         pause_marker_path: Optional[str | Path] = None,
         pause_check_interval: float = 0.5,
         cap: Optional[int] = None,
@@ -103,10 +103,11 @@ class NodeReadOnlyRpcClient:
         timeout: float = 15.0,
         cancel_event: Optional[threading.Event] = None,
         deadline_monotonic: Optional[float] = None,
+        pre_send_check: Optional[Callable[[str], None]] = None,
     ) -> None:
         raw_url = rpc_url or os.environ.get("RH_NODE_RPC_URL") or DEFAULT_RPC_URL
         self.rpc_url = _validate_local_http_url(raw_url.strip())
-        if not isinstance(rate_limit, (int, float)) or not math.isfinite(float(rate_limit)) or float(rate_limit) <= 0:
+        if rate_limit is not None and (not isinstance(rate_limit, (int, float)) or not math.isfinite(float(rate_limit)) or float(rate_limit) <= 0):
             raise ValueError("rate_limit must be a positive finite number")
         if not isinstance(timeout, (int, float)) or not math.isfinite(float(timeout)) or float(timeout) <= 0:
             raise ValueError("timeout must be a positive finite number")
@@ -115,8 +116,8 @@ class NodeReadOnlyRpcClient:
         if cap is not None and (isinstance(cap, bool) or not isinstance(cap, int) or cap <= 0):
             raise ValueError("cap must be a positive integer")
 
-        self.rate_limit = float(rate_limit)
-        self.min_interval = 1.0 / self.rate_limit
+        self.rate_limit = float(rate_limit) if rate_limit is not None else None
+        self.min_interval = 1.0 / self.rate_limit if self.rate_limit is not None else 0.0
         marker = pause_marker_path if pause_marker_path is not None else os.environ.get("RH_PAUSE_MARKER", DEFAULT_PAUSE_MARKER)
         self.pause_marker_path = Path(marker) if marker else None
         self.pause_check_interval = float(pause_check_interval)
@@ -126,6 +127,7 @@ class NodeReadOnlyRpcClient:
         self._sleep = sleep_fn
         self._cancel_event = cancel_event or threading.Event()
         self._deadline_monotonic = deadline_monotonic
+        self._pre_send_check = pre_send_check
         self._send_lock = threading.Lock()
 
         self.last_call_monotonic: Optional[float] = None
@@ -197,6 +199,17 @@ class NodeReadOnlyRpcClient:
     def call_raw(self, method: str, params: list, timeout: Optional[float] = None) -> Dict[str, Any]:
         if method in DISALLOWED_WRITE_METHODS or method not in ALLOWED_READONLY_METHODS:
             raise DisallowedRpcMethodError(f"RPC method '{method}' is not permitted in read-only node client")
+        if method == "debug_traceCall":
+            if (not isinstance(params, list) or len(params) != 3 or not isinstance(params[0], dict)
+                    or set(params[0]) != {"to", "data"}
+                    or not isinstance(params[0].get("to"), str) or not isinstance(params[0].get("data"), str)
+                    or not isinstance(params[1], dict) or not isinstance(params[2], dict)
+                    or set(params[1]) != {"blockHash", "requireCanonical"}
+                    or params[1].get("requireCanonical") is not True
+                    or not isinstance(params[1].get("blockHash"), str)
+                    or not isinstance(params[2], dict)
+                    or params[2] != {"disableMemory": True, "disableStorage": True, "disableStack": False}):
+                raise DisallowedRpcMethodError("debug_traceCall requires a fixed EIP-1898 block and stack-only structLogs options")
         eff_timeout = float(timeout) if timeout is not None else self.timeout
         if not math.isfinite(eff_timeout) or eff_timeout <= 0:
             raise ValueError("timeout must be a positive finite number")
@@ -217,6 +230,15 @@ class NodeReadOnlyRpcClient:
                 if self.cap is not None and self.attempts_count >= self.cap:
                     raise BudgetExceeded(f"HARD_CAP_EXCEEDED: attempts={self.attempts_count}, cap={self.cap}")
             self._check_interrupted()
+            if self._pre_send_check is not None:
+                self._pre_send_check(method)
+                # A local health check can take time; repeat all stop gates adjacent
+                # to the counted HTTP attempt.
+                self._check_interrupted()
+                if self._marker_present():
+                    raise PauseMarkerError("P4_WINDOW appeared during pre-send health check")
+                if self.cap is not None and self.attempts_count >= self.cap:
+                    raise BudgetExceeded(f"HARD_CAP_EXCEEDED: attempts={self.attempts_count}, cap={self.cap}")
             if self._deadline_monotonic is not None:
                 remaining = self._deadline_monotonic - self._clock()
                 if remaining <= 0:
