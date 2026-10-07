@@ -801,8 +801,8 @@ def run_decoder_pipeline(
     count = comparison_summary["sample_blocks_count"]
     comparison_summary["full_block_exact_rate"] = comparison_summary["exact_matches"] / count if count else None
     comparison_summary["signed_user_exact_rate"] = comparison_summary["signed_user_exact_matches"] / count if count else None
-    comparison_summary["stage0_200_block_gate"] = count >= 200 and comparison_summary["exact_matches"] == count and not incomplete_feed_blocks
-    comparison_summary["signed_user_200_block_gate"] = count >= 200 and comparison_summary["signed_user_exact_matches"] == count
+    comparison_summary["stage0_200_block_gate"] = count >= 200 and comparison_summary["exact_matches"] == count and not incomplete_feed_blocks and not error_frames and not missing_payload_frames
+    comparison_summary["signed_user_200_block_gate"] = count >= 200 and comparison_summary["signed_user_exact_matches"] == count and not incomplete_feed_blocks and not error_frames and not missing_payload_frames
 
     summary_result: Dict[str, Any] = {
         "input_file": str(p.resolve()),
