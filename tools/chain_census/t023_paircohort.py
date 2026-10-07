@@ -57,7 +57,7 @@ def load_boundaries(path: Path) -> List[Dict[str, Any]]:
 
 
 def is_in_common_segments(mono_ns: Optional[int], boundaries: List[Dict[str, Any]]) -> bool:
-    if mono_ns is None:
+    if type(mono_ns) is not int:
         return False
     if not boundaries:
         # If boundaries not supplied or empty, cannot prove common segments
@@ -131,13 +131,16 @@ def load_pairs_data(
                 mode_rejected += 1
                 continue
 
-            # Check in common segments
-            # Prefer candidate_feed mono_ns, fallback to trigger_feed mono_ns
+            # Both endpoints must lie in the SAME measured capture segment.
             c_feed = record.get("candidate_feed") or {}
             t_feed = record.get("trigger_feed") or {}
-            mono_ns = c_feed.get("mono_ns") or t_feed.get("mono_ns")
-
-            if boundaries and not is_in_common_segments(mono_ns, boundaries):
+            cm, tm = c_feed.get("mono_ns"), t_feed.get("mono_ns")
+            if not (type(cm) is int and type(tm) is int and any(
+                b["ready_mono_ns"] <= cm <= b["common_observed_end_mono_ns"]
+                and b["ready_mono_ns"] <= tm <= b["common_observed_end_mono_ns"]
+                for b in boundaries
+                if type(b.get("ready_mono_ns")) is int and type(b.get("common_observed_end_mono_ns")) is int
+            )):
                 window_rejected += 1
                 continue
 
@@ -358,7 +361,7 @@ def run_cohort_analysis(
 
         # Check candidate status
         raw_status = c_rec.get("status")
-        status_int = int(raw_status, 16) if isinstance(raw_status, str) else int(raw_status or 0)
+        status_int = int(raw_status, 16) if raw_status in ("0x0", "0x1") else raw_status if type(raw_status) is int and raw_status in (0, 1) else None
 
         # Check standard Swap logs
         topics = [

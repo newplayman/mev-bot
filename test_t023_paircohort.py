@@ -57,6 +57,7 @@ class TestPairCohort(unittest.TestCase):
             "trigger_hash": "0xaaa",
             "candidate_hash": "0xbbb",
             "candidate_feed": {"mono_ns": 1000},
+            "trigger_feed": {"mono_ns": 1000},
         }
         with open(pairs_file, "w") as f:
             f.write(json.dumps(pair_rec) + "\n")
@@ -80,6 +81,7 @@ class TestPairCohort(unittest.TestCase):
             "trigger_hash": "0x111",
             "candidate_hash": "0x222",
             "candidate_feed": {"mono_ns": 1000},
+            "trigger_feed": {"mono_ns": 1000},
         }
         p_out = {
             "scope": "full_whitelist",
@@ -89,6 +91,7 @@ class TestPairCohort(unittest.TestCase):
             "trigger_hash": "0x333",
             "candidate_hash": "0x444",
             "candidate_feed": {"mono_ns": 2500},
+            "trigger_feed": {"mono_ns": 2500},
         }
         with open(pairs_file, "w") as f:
             f.write(json.dumps(p_in) + "\n")
@@ -108,7 +111,7 @@ class TestPairCohort(unittest.TestCase):
             {"scope": "partial_whitelist", "overlap_required": True, "mode": "immediate_next_transaction"},
             {"scope": "full_whitelist", "overlap_required": False, "mode": "immediate_next_transaction"},
             {"scope": "full_whitelist", "overlap_required": True, "mode": "delayed_transaction"},
-            {"scope": "full_whitelist", "overlap_required": True, "mode": "immediate_next_transaction", "candidate_feed": {"mono_ns": 100}},
+            {"scope": "full_whitelist", "overlap_required": True, "mode": "immediate_next_transaction", "candidate_feed": {"mono_ns": 100}, "trigger_feed": {"mono_ns": 100}},
         ]
         with open(pairs_file, "w") as f:
             for r in recs:
@@ -133,6 +136,7 @@ class TestPairCohort(unittest.TestCase):
             "trigger_hash": "0xtrig1",
             "candidate_hash": "0xcand1",
             "candidate_feed": {"mono_ns": 100},
+            "trigger_feed": {"mono_ns": 100},
         }
         with open(pairs_file, "w") as f:
             f.write(json.dumps(pair_rec) + "\n")
@@ -168,6 +172,7 @@ class TestPairCohort(unittest.TestCase):
             "trigger_hash": "0xtrig_diff",
             "candidate_hash": "0xcand_diff",
             "candidate_feed": {"mono_ns": 100},
+            "trigger_feed": {"mono_ns": 100},
         }
         with open(pairs_file, "w") as f:
             f.write(json.dumps(pair_rec) + "\n")
@@ -224,6 +229,7 @@ class TestPairCohort(unittest.TestCase):
             "trigger_hash": "0xtrig_1",
             "candidate_hash": "0xcand_rev",
             "candidate_feed": {"mono_ns": 100},
+            "trigger_feed": {"mono_ns": 100},
         }
         pair2 = {
             "scope": "full_whitelist",
@@ -233,6 +239,7 @@ class TestPairCohort(unittest.TestCase):
             "trigger_hash": "0xtrig_2",
             "candidate_hash": "0xcand_succ",
             "candidate_feed": {"mono_ns": 101},
+            "trigger_feed": {"mono_ns": 101},
         }
         with open(pairs_file, "w") as f:
             f.write(json.dumps(pair1) + "\n")
@@ -302,6 +309,7 @@ class TestPairCohort(unittest.TestCase):
             "trigger_hash": "0xt1",
             "candidate_hash": "0xc1",
             "candidate_feed": {"mono_ns": 100},
+            "trigger_feed": {"mono_ns": 100},
         }
         with open(pairs_file, "w") as f:
             f.write(json.dumps(pair_rec) + "\n")
