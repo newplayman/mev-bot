@@ -2810,12 +2810,22 @@ mod block_final_tests {
         DecodedLog {address:[address;20],topics:vec![topic].into(),data,block:100,log_index:index,tx_index:0,
             removed:false,tx_hash:[1;32],recv_ns:Some(1000+index),recv_wall:Some(100.0)}
     }
+    fn v3_swap(address:u8,block:u64,index:u64,sqrt_price_x96:u128,liquidity:u128,tick:i32)->DecodedLog {
+        let mut data=vec![0u8;160];
+        data[64..96].copy_from_slice(&word_u128(sqrt_price_x96));
+        data[96..128].copy_from_slice(&word_u128(liquidity));
+        data[128..160].copy_from_slice(&word_i32(tick));
+        DecodedLog{address:[address;20],topics:vec![rh_core::V3_SWAP_TOPICS[0]].into(),data,block,log_index:index,tx_index:index,
+            removed:false,tx_hash:[index as u8;32],recv_ns:Some(1000+index),recv_wall:Some(100.0)}
+    }
+    fn word_u128(value:u128)->[u8;32] { let mut out=[0u8;32];out[16..].copy_from_slice(&value.to_be_bytes());out }
+    fn word_i32(value:i32)->[u8;32] { let mut out=[if value<0{0xff}else{0};32];out[28..].copy_from_slice(&value.to_be_bytes());out }
     fn liquidity_event(address:u8,block:u64,index:u64,mint:bool,amount:u128)->DecodedLog {
         let topic_hex=if mint{crate::window::V3_MINT_TOPIC}else{crate::window::V3_BURN_TOPIC};
-        let topic:[u8;32]=hex::decode(topic_hex).unwrap().try_into().unwrap();
+        let topic:[u8;32]=hex::decode(topic_hex.trim_start_matches("0x")).unwrap().try_into().unwrap();
         let mut lower=[0u8;32];if -196120i32<0{lower.fill(0xff);}lower[28..].copy_from_slice(&(-196120i32).to_be_bytes());
         let mut upper=[0u8;32];upper[28..].copy_from_slice(&(-196100i32).to_be_bytes());
-        let mut data=vec![0u8;if mint{96}else{32}];let word=if mint{2}else{0};data[word*32+16..word*32+32].copy_from_slice(&amount.to_be_bytes());
+        let mut data=vec![0u8;if mint{96}else{32}];let word=if mint{1}else{0};data[word*32+16..word*32+32].copy_from_slice(&amount.to_be_bytes());
         DecodedLog{address:[address;20],topics:vec![topic,[8;32],lower,upper].into(),data,block,log_index:index,tx_index:index,
             removed:false,tx_hash:[index as u8;32],recv_ns:Some(1000+index),recv_wall:Some(100.0)}
     }
@@ -2987,22 +2997,22 @@ mod block_final_tests {
         p.enable_block_final_runtime(100);
         let v2=PoolId::Address([0xaa;20]);let v3=PoolId::Address([0xbb;20]);let key=pid_key(&v3);
         p.apply_log_state(&sync_wide(0xaa,1,10_000_000_000_000_000_000,30_000_000_000));
-        p.apply_log_state(&sync_wide(0xbb,2,10_000_000_000_000_000_000,30_450_000_000));
-        let mut mint=liquidity_event(0xbb,101,1,true,100);let mut burn=liquidity_event(0xbb,101,2,false,40);
+        p.apply_log_state(&v3_swap(0xbb,100,2,4_371_930_327_012_593_503_305_728,1_000_000_000_000_000_000,-196107));
+        let mut mint=liquidity_event(0xbb,101,1,true,10_000_000_000_000_000);let mut burn=liquidity_event(0xbb,101,2,false,4_000_000_000_000_000);
         mint.recv_ns=Some(1500);burn.recv_ns=Some(1501);
         p.evaluate_verified_batch(batch_at(vec![mint,burn],2000)).unwrap();
         assert_eq!(p.liquidity_event_ledger.len(),2,"both complete canonical Mint/Burn events enter the refresh ledger");
         let lower=-196120;let upper=-196100;
-        let mut ticks=std::collections::BTreeMap::new();ticks.insert(lower,1000i128);ticks.insert(upper,-1000i128);
+        let mut ticks=std::collections::BTreeMap::new();ticks.insert(lower,1_000_000_000_000_000_000i128);ticks.insert(upper,-1_000_000_000_000_000_000i128);
         let snapshot=||LocalTickWindow{initialized:true,pinned_block:Some(100),sqrt_price_x96:Some(ruint::aliases::U256::from(4_371_930_327_012_593_503_305_728u128)),
-            tick:Some(-196107),tick_spacing:10,fee_pips:500,liquidity:Some(ruint::aliases::U256::from(1_000_000u64)),ticks:ticks.clone(),..Default::default()};
+            tick:Some(-196107),tick_spacing:10,fee_pips:500,liquidity:Some(ruint::aliases::U256::from(1_000_000_000_000_000_000u128)),ticks:ticks.clone(),..Default::default()};
         for _ in 0..2 {p.batch_touched_pools=None;p.install_result(BootstrapResult{key:key.clone(),win:Some(snapshot()),calls:1,pinned:100,err:None});
-            let window=&p.lss.windows[&key];assert_eq!(window.window.ticks.get(&lower),Some(&1060));assert_eq!(window.window.ticks.get(&upper),Some(&-1060));
+            let window=&p.lss.windows[&key];assert_eq!(window.window.ticks.get(&lower),Some(&1_006_000_000_000_000_000));assert_eq!(window.window.ticks.get(&upper),Some(&-1_006_000_000_000_000_000));
             assert_eq!(window.applied_event_ids.len(),2,"fresh snapshot replays each canonical event exactly once");assert!(window.coverage_valid);
-            assert_eq!(window.window.liquidity,Some(ruint::aliases::U256::from(1_000_060u64)),"Mint/Burn active liquidity delta must not be lost or doubled on refresh");
+            assert_eq!(window.window.liquidity,Some(ruint::aliases::U256::from(1_006_000_000_000_000_000u128)),"Mint/Burn active liquidity delta must not be lost or doubled on refresh");
         }
         let mut a=sync_wide(0xaa,3,10_000_000_000_000_000_000,30_000_000_000);a.block=102;a.recv_ns=Some(2500);
-        let mut b=sync_wide(0xbb,4,10_000_000_000_000_000_000,30_450_000_000);b.block=102;b.recv_ns=Some(2501);
+        let b=v3_swap(0xbb,102,4,4_371_930_327_012_593_503_305_728,1_006_000_000_000_000_000,-196107);
         let result=p.evaluate_verified_batch(batch_at(vec![a,b],3000)).unwrap();
         assert_eq!(result.evaluated_pairs,vec![(v2,v3)]);
         assert_eq!(p.lss.windows[&key].covered_through_block,Some(102));
@@ -3015,15 +3025,18 @@ mod block_final_tests {
         let cfg=Config::default();let wl=block_final_v3_watchlist();
         let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),Some(3000.0));
         p.enable_block_final_runtime(100);
-        let pid=PoolId::Address([0xbb;20]);let key=pid_key(&pid);let event=liquidity_event(0xbb,101,7,true,100);
+        let pid=PoolId::Address([0xbb;20]);let key=pid_key(&pid);let event=liquidity_event(0xbb,101,7,true,10_000_000_000_000_000);
         // This malformed ledger fixture duplicates one canonical event identity. The first replay
         // changes the tickmap; the second is rejected by LocalStateStore's event-id guard.
         p.liquidity_event_ledger.push_back(event.clone());p.liquidity_event_ledger.push_back(event);
         p.liquidity_ledger_start_block=Some(100);
-        let mut ticks=std::collections::BTreeMap::new();ticks.insert(-196120,1000i128);ticks.insert(-196100,-1000i128);
-        let win=LocalTickWindow{initialized:true,pinned_block:Some(100),ticks,..Default::default()};
+        let mut ticks=std::collections::BTreeMap::new();ticks.insert(-196120,1_000_000_000_000_000_000i128);ticks.insert(-196100,-1_000_000_000_000_000_000i128);
+        let win=LocalTickWindow{initialized:true,pinned_block:Some(100),sqrt_price_x96:Some(ruint::aliases::U256::from(4_371_930_327_012_593_503_305_728u128)),tick:Some(-196107),tick_spacing:10,
+            liquidity:Some(ruint::aliases::U256::from(1_000_000_000_000_000_000u128)),ticks,..Default::default()};
         p.install_result(BootstrapResult{key:key.clone(),win:Some(win),calls:1,pinned:100,err:None});
-        assert_eq!(p.lss.windows[&key].window.ticks.get(&-196120),Some(&1100));
+        assert_eq!(p.lss.windows[&key].window.ticks.get(&-196120),Some(&1_010_000_000_000_000_000));
+        assert_eq!(p.lss.windows[&key].window.ticks.get(&-196100),Some(&-1_010_000_000_000_000_000));
+        assert_eq!(p.lss.windows[&key].window.liquidity,Some(ruint::aliases::U256::from(1_010_000_000_000_000_000u128)));
         assert!(!p.lss.windows[&key].coverage_valid,"one failed replay must invalidate the whole snapshot proof");
         assert_eq!(p.lss.windows[&key].covered_through_block,None);
         p.advance_window_coverage(105).unwrap();
