@@ -994,35 +994,12 @@ class QBSplitEngine:
         if self.total_valid_tx_count == 0:
             verdict_statements.append("【判据退化】全链有效套利交易样本量 n=0，所有时序判定退化，无法形成有效结论。")
         else:
-            # 严格因果时序判定
-            if strict_verified_total_tx == 0:
-                verdict_statements.append(
-                    f"【严格因果时序判定】在未提供显式证实因果触发凭证（证据缺失或全为未经验证前序/池交互候选）的情形下，"
-                    f"严格证实触发笔数 n=0，严格证实 QB+1 笔数 n=0（此档位显式标为 DEGENERATE 并排除出总判）。"
-                    f"第一性原理与纪律核定：观测证实证明数为 0 (observed proof count = 0) 绝不代表实际因果利润为 0 (proof count 0 is not profit 0)。"
-                    f"严格因果收益率当前无法折算，原因是全样本无显式证实因果触发源（verified_triggers=0），因果可执行收益处于 UNKNOWN 状态，"
-                    f"当前属于不可测算估计值 (unattainable estimate)；严禁主观宣称因果净额为 $0/h 或负收益。"
-                )
-            else:
-                if strict_qb1_tx == 0:
-                    diff_to_total = round(0.0 - total_rate, 4)
-                    verdict_statements.append(
-                        f"【严格因果时序判定】在已验证因果触发源样本中（已证实总笔数 n={strict_verified_total_tx}），"
-                        f"严格证实 QB+1 笔数 n=0，对应实现净额为 $0.000000 ($0.0000/h)，"
-                        f"与全链总收益差值为 {diff_to_total:+.4f}/h。在此特定验证样本下结论为负，不可粉饰。"
-                    )
-                else:
-                    share_pct = round((strict_qb1_tx / self.total_valid_tx_count) * 100.0, 4)
-                    rate_pct = (
-                        round((strict_qb1_rate / total_rate) * 100.0, 4)
-                        if total_rate > MIN_DENOMINATOR_EPSILON
-                        else 0.0
-                    )
-                    verdict_statements.append(
-                        f"【严格因果时序判定】依据显式因果触发证据，严格证实 QB+1 笔数 n={strict_qb1_tx}，"
-                        f"占总样本 {share_pct:.2f}%，对应实现净额为 ${strict_qb1_net:.6f} (${strict_qb1_rate:.4f}/h)，"
-                        f"占全链总观测实现净额的 {rate_pct:.2f}%。"
-                    )
+            verdict_statements.append(
+                f"【声明式证据时序】语法合规且标记为触发证据的记录 n={strict_verified_total_tx}，"
+                f"其中声明 QB+1 笔数 n={strict_qb1_tx}；该分组关联的已知净额={strict_qb1_net:.6f} USD。"
+                f"输入声明未获得独立因果认证，真实因果笔数、我方可执行EV均为UNKNOWN。"
+                f"声明分组为0或净额为0不代表真实QB+1不存在或真实利润为0。"
+            )
 
             # 候选关联与前序池交互说明
             cand_share_pct = (
@@ -1043,7 +1020,7 @@ class QBSplitEngine:
 
             # 理论上限警告
             verdict_statements.append(
-                f"【可执行 EV 边界警告】全链所有对手已实现净额总计 ${self.total_net_usd:.6f} (${total_rate:.4f}/h)。"
+                f"【可执行 EV 边界警告】本basis子集中对手已知净额总计 ${self.total_net_usd:.6f} (${total_rate:.4f}/h)。"
                 f"竞争对手的延迟实现 (competitor delayed realization) 绝非 end-qb 可执行 EV 的证明。"
                 f"由于对手可能依赖私有订单流、先发优势、自身流动性对冲或不同风险偏好，"
                 f"且 end-qb 执行面临竞争抢跑、链上回滚、Gas 磨损与资金成本，"
@@ -1051,6 +1028,7 @@ class QBSplitEngine:
             )
 
         summary: Dict[str, Any] = {
+            "evidence_semantics": {"classification": "DECLARED_EVIDENCE_TIMING_ONLY", "independent_causal_trust": "UNKNOWN", "verified_causal_count": None, "legacy_strict_timing_split_is_not_causal_attestation": True},
             "metadata": {
                 "basis_schema": self.metadata.get("schema", "unknown"),
                 "total_window_seconds": self.total_window_seconds,
@@ -1183,7 +1161,7 @@ def main() -> None:
     print("=== T006 QB Split 分析完成 ===")
     print(f"总交易笔数: {summary['overall_totals']['total_valid_tx_count']}")
     print(f"总窗口小时: {summary['metadata']['total_window_hours']:.4f} h")
-    print(f"全链已知净额: ${summary['overall_totals']['total_known_net_usd']:.4f} (${summary['overall_totals']['total_net_usd_per_h']:.4f}/h)")
+    print(f"本basis子集已知净额: ${summary['overall_totals']['total_known_net_usd']:.4f} (${summary['overall_totals']['total_net_usd_per_h']:.4f}/h)")
     print("\n--- 严格时序拆分 (Strict Timing Split) ---")
     for k, v in summary["strict_timing_split"].items():
         print(f"  {k:18s}: {v['tx_count']:5d} 笔 ({v['tx_share_pct']:6.2f}%), 净额: ${v['net_usd']:10.4f} (${v['net_usd_per_h']:8.4f}/h) [{v['degeneracy_reason']}]")
