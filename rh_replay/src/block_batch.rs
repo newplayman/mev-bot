@@ -191,10 +191,18 @@ impl BlockBatchBuffer {
         if response.len() > self.max_logs { return self.fail(BatchError::Capacity); }
         for entry in &response { if let Err(e) = self.check_log(entry) { return self.fail(e); } }
         response.sort_by_key(|entry| entry.log.log_index);
+        let mut response_index = BTreeMap::new();
+        for (index, entry) in response.iter().enumerate() {
+            if response_index.insert(entry.log.log_index, index).is_some() {
+                return self.fail(BatchError::ConflictingDuplicate);
+            }
+        }
         for old in self.observed.values() {
-            let Some(r) = response.iter_mut().find(|r| r.log.log_index == old.log.log_index && same_payload(old, r)) else {
+            let Some(index) = response_index.get(&old.log.log_index).copied() else {
                 return self.fail(BatchError::IncompleteResponse);
             };
+            let r = &mut response[index];
+            if !same_payload(old, r) { return self.fail(BatchError::IncompleteResponse); }
             if !r.applied_jobs.is_empty() && r.applied_jobs != old.applied_jobs { return self.fail(BatchError::ConflictingDuplicate); }
             *r = old.clone();
         }
@@ -233,6 +241,8 @@ mod tests {
     }
     #[test] fn block_batch_incomplete_conflict_removed_disconnect_are_closed() {
         let mut b=buffer();b.push(log(1)).unwrap();assert!(matches!(b.seal_canonical(canonical(),vec![]),Err(BatchError::IncompleteResponse)));
+        let mut b=buffer();let duplicate=log(1);
+        assert!(matches!(b.seal_canonical(canonical(),vec![log(1),duplicate]),Err(BatchError::ConflictingDuplicate)));
         let mut b=buffer();let mut r=log(1);r.log.removed=true;assert_eq!(b.push(r),Err(BatchError::Removed));
         let mut b=buffer();b.disconnect().unwrap_err();assert!(b.seal_offline(offline()).is_err());
         let mut b=buffer();b.push(log(1)).unwrap();let mut r=log(1);r.log.data=vec![99];assert_eq!(b.push(r),Err(BatchError::ConflictingDuplicate));
