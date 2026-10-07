@@ -309,19 +309,19 @@ def build_dynamic_verdict(
         router_overlap_verdict = f"DEGENERATE: n={total_pairs} < 30, 排除出总判"
     else:
         if same_from == 0:
-            same_party_verdict = f"完全否定同主体假说：same_from=0/{total_pairs} (0.00%)，无任何同发起者配对"
+            same_party_verdict = f"未见同from：same_from=0/{total_pairs} (0.00%)，无任何同发起者配对"
         elif same_from == total_pairs:
-            same_party_verdict = f"完全支持同主体假说：same_from={same_from}/{total_pairs} (100.00%)，全部配对为同发起者"
+            same_party_verdict = f"全部同from：same_from={same_from}/{total_pairs} (100.00%)，全部配对为同发起者"
         else:
             same_party_verdict = (
-                f"绝大多数非同主体：same_from={same_from}/{total_pairs} ({pct_same_from:.2f}%)，"
+                f"from字段比较：same_from={same_from}/{total_pairs} ({pct_same_from:.2f}%)，"
                 f"diff_from={total_pairs - same_from}/{total_pairs} ({100.0 - pct_same_from:.2f}%)"
             )
 
         if diff_from_same_to > 0:
             router_overlap_verdict = (
-                f"顶层目标重合非同主体：diff_from_same_to={diff_from_same_to}/{total_pairs} ({pct_diff_from_same_to:.2f}%)，"
-                f"证实公共路由/合约地址独立于发起方身份"
+                f"顶层目标重合但from不同：diff_from_same_to={diff_from_same_to}/{total_pairs} ({pct_diff_from_same_to:.2f}%)，"
+                f"仅证明调用目标重合；资金关联及共同控制人UNKNOWN"
             )
         else:
             router_overlap_verdict = f"未见不同发起者调用相同顶层目标：diff_from_same_to=0/{total_pairs} (0.00%)"
@@ -347,6 +347,7 @@ def build_dynamic_verdict(
             "same_party_hypothesis": same_party_verdict,
             "router_overlap_finding": router_overlap_verdict,
             "negative_conclusion_accepted": True,
+            "common_controller": "UNKNOWN",
         },
     }
 
