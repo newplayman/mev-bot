@@ -16,7 +16,7 @@
 - **物理源码覆盖**: 10 / 10 (100.00% 存在且完成哈希校验)
 - **源码总行数**: 3709 行
 - **源码总字节数**: 176437 字节
-- **返利机制确证数**: 0 / 10 (全部 10 个 Hook 源码内均无向 swapper 补贴代币的逻辑，返利收益严格定性为 `UNKNOWN`)
+- **返利机制确证数**: 0 / 10（尚无链上返利现金流确证；外部 Doppler 回调可返回负 delta，返利收益 UNKNOWN）
 - **综合裁决 (由判据拼装)**: `VERDICT: analyzed_top=10, normal_samples=8, degenerate_samples=2, total_source_lines=3709, total_source_bytes=176437. STATUS=NEGATIVE_CAPABILITY_GAP_RECORDED.`
 - **纪律声明**: `结论为负是可接受、甚至预期的结果，不要粉饰。`
 
@@ -152,15 +152,15 @@
 
 1. **返利定性原则 (Rebates = UNKNOWN)**：
    - Uniswap v4 中只有当 Hook 返回负 delta（Hook 欠池子代币）且池子将代币净额转移给 Swapper 时，交易者才可能获得正向补贴；
-   - 经审查全部 10 个 Hook 源码：**0 个合约存在向 swapper 转账代币的负税逻辑**；
-   - 所有的 Delta 扣除均为正数（`int128 > 0`，Hook 从交易中抽取代币交由创作者或平台金库）或 `ZERO_DELTA`；
-   - 故任何将 Hook 视作「套利返利来源」的模型均属虚假假设，我方返利收益定性为 `UNKNOWN`（实测为 0）。
+   - 本次只有静态源码与固定块 runtime 对照，没有逐池链上返利现金流测量；返利 UNKNOWN，不能写“实测为0”。
+   - DopplerHookInitializer.sol:543 调用外部 onSwap 得到 int128 delta，545 仅 delta>0 时额外 settlement，560 直接返回原 delta。外部返回负 delta 的分支未禁止；当前外部回调身份与实现未核。
+   - 其余源码中可见扣税/费覆盖逻辑不能推广为全10个永不返利，更不能证明利润来源。
 
 2. **拒绝「所有 afterSwap 均为输出税」的一概假设**：
    - **基准资产抽取型 (`0x1af6` PremiumLaunchHook)**：税收严格针对 Desk Token (如 WETH)。买单在 `beforeSwap` 扣输入端 Desk；卖单在 `afterSwap` 扣输出端 Desk。绝非单一的 afterSwap 输出税；
    - **双向 Quote 税收型 (`0xfbf4` DucatOracleHook)**：税收严格针对 Quote 资产 (non-DUCAT)，绝不抽取 DUCAT。在 `beforeSwap` 对 Exact-In 买单和 Exact-Out 卖单征税；在 `afterSwap` 对 Exact-Out 买单和 Exact-In 卖单征税；
    - **纯 LP 费覆盖型 (`0x08e5`, `0x06a8`, `0x594e` Fables 系列，以及 `0xa4e6` Arrakis)**：Hook 回调返回 `ZERO_DELTA`，根本不抽取代币，其成本完全体现为 Uniswap v4 内置的 LP 费率溢价；
-   - **可插拔委托代扣型 (`0x4e34` Doppler)**：仅在外部 `dopplerHook` 激活且返回 `delta > 0` 时代扣代转，否则为 `ZERO_DELTA`。
+   - **可插拔委托代扣型 (`0x4e34` Doppler)**：仅在外部 `dopplerHook` 激活且返回 `delta > 0` 时代扣代转，没有配置外部回调时为零；配置后保留外部有符号 delta（包括尚未排除的负值），不能把 delta<=0 的额外 settlement 未执行等同返回零。
 
 ## 4. 源码参数默认值 vs 当前池状态差异、缺失验证与能力假设 (Task 3)
 
