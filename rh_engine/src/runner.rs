@@ -60,7 +60,6 @@ use rh_replay::rpc::RpcClient;
 use rh_replay::types::{format_address, PairPersistenceTable, PoolId, TaxCache};
 
 use serde_json::json;
-#[cfg(feature = "test-mock")]
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 #[cfg(feature = "test-mock")]
@@ -68,7 +67,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender as StdSender};
 use std::sync::Arc;
@@ -384,6 +383,14 @@ pub struct RunArgs {
     #[arg(long, alias = "expected-address")]
     pub signer_expected_address: Option<String>,
 
+    /// Optional JSONL output for unsigned Shadow candidate observation only.
+    #[arg(long)]
+    pub shadow_candidates_out: Option<PathBuf>,
+
+    /// Public executor owner used as eth_call `from` in offline/shadow simulation.
+    #[arg(long, requires = "shadow_candidates_out")]
+    pub shadow_owner_address: Option<String>,
+
     /// Explicit confirmation flag required for --mode live
     #[arg(long, default_value_t = false)]
     pub i_understand_this_sends_real_transactions: bool,
@@ -573,6 +580,26 @@ fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<Execu
 
 pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<serde_json::Value> {
     let mode = EngineMode::parse(&args.mode).map_err(|e| anyhow::anyhow!(e))?;
+    anyhow::ensure!(
+        args.shadow_candidates_out.is_none() || mode == EngineMode::Shadow,
+        "--shadow-candidates-out is only allowed with --mode shadow"
+    );
+    if let Some(path) = args.shadow_candidates_out.as_ref() {
+        let owner = args.shadow_owner_address.as_deref().unwrap_or("").trim();
+        anyhow::ensure!(
+            owner.len() == 42 && owner.starts_with("0x") && owner[2..].bytes().all(|b| b.is_ascii_hexdigit()),
+            "--shadow-candidates-out requires a public 20-byte --shadow-owner-address"
+        );
+        anyhow::ensure!(
+            !path.as_os_str().is_empty(),
+            "--shadow-candidates-out path cannot be empty"
+        );
+    } else {
+        anyhow::ensure!(
+            args.shadow_owner_address.is_none(),
+            "--shadow-owner-address requires --shadow-candidates-out"
+        );
+    }
     let max_head_age_ms = required_gate_timing("max-head-age-ms", args.max_head_age_ms, mode)?;
     let head_stale_halt_ms = args.head_stale_halt_ms.ok_or_else(|| {
         anyhow::anyhow!("startup error: --head-stale-halt-ms is required")
@@ -774,6 +801,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     verify_paths_safe(&diag_dir, &args.watchlist, &args.tax_cache, Some(&args.pair_persistence))
         .map_err(|e| anyhow::anyhow!("H1 path safety violation: {}", e))?;
+    if let Some(path) = args.shadow_candidates_out.as_deref() {
+        verify_paths_safe(path, &args.state_dir, &kill_file, None)
+            .map_err(|e| anyhow::anyhow!("H1 path safety violation for shadow candidates: {}", e))?;
+    }
 
     if let Some(ref a) = args.diag_archive_dir {
         verify_paths_safe(a, &diag_dir, &args.state_dir, None)
@@ -1258,6 +1289,30 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     submitter.set_pre_send_margins(args.min_block_margin, args.min_deadline_margin_s);
     submitter.set_require_explicit_identity(true);
 
+    let effective_run_id = args
+        .run_id
+        .clone()
+        .unwrap_or_else(|| format!("rhengine{}", chrono::Utc::now().timestamp()));
+    let mut shadow_candidate_writer = if let Some(path) = args.shadow_candidates_out.as_ref() {
+        let writer = crate::shadow_candidates::ShadowCandidateWriter::start(
+            path,
+            8192,
+            json!({
+                "quote_mode": "legacy",
+                "config_sha256": shadow_run_config_sha256(&args, &plan_cfg_json)?,
+                "executor_address": EXECUTOR_ADDRESS,
+                "owner_address": args.shadow_owner_address.as_deref().unwrap_or("").to_ascii_lowercase(),
+                "run_id": effective_run_id,
+            }),
+        )?;
+        submitter
+            .set_shadow_candidate_observer(writer.observer())
+            .map_err(|e| anyhow::anyhow!("attach shadow candidate observer: {e:?}"))?;
+        Some(writer)
+    } else {
+        None
+    };
+
 
 
 
@@ -1580,10 +1635,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         max_order_age_ms: args.max_order_age_ms,
         eth_usd_start: args.eth_usd_start,
         eth_usd_drift_max: 0.2,
-        run_id: args
-            .run_id
-            .clone()
-            .unwrap_or_else(|| format!("rhengine{}", chrono::Utc::now().timestamp())),
+        run_id: effective_run_id,
     };
     let is_live_mode = {
         #[cfg(feature = "live")]
@@ -1916,6 +1968,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let sent_records = std::mem::take(&mut order_path.sent_records);
     let metrics = std::mem::take(&mut order_path.metrics);
     drop(order_path);
+    let shadow_candidate_stats = shadow_candidate_writer
+        .take()
+        .map(crate::shadow_candidates::ShadowCandidateWriter::finish)
+        .transpose()?;
     let aux_join_deadline = Instant::now() + Duration::from_secs(6);
     while !aux_worker_handle.is_finished() && Instant::now() < aux_join_deadline {
         std::thread::sleep(Duration::from_millis(5));
@@ -1992,6 +2048,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         "t_int": crate::order_flow::summarize_hist(&m.t_int),
         "pipeline_all_logs": crate::order_flow::summarize_hist(&hist_pipeline_all),
         "segments": m.segments_json(),
+        "shadow_candidate_observer": shadow_candidate_stats.map(|stats| json!({
+            "records_written": stats.records_written,
+            "records_dropped": stats.records_dropped,
+        })),
     });
 
     #[cfg(feature = "test-mock")]
@@ -2193,6 +2253,31 @@ fn required_gate_timing(name: &str, value: Option<u64>, mode: EngineMode) -> any
         #[cfg(feature = "live")]
         EngineMode::Live => "live",
     })
+}
+
+fn shadow_run_config_sha256(args: &RunArgs, plan_config: &serde_json::Value) -> anyhow::Result<String> {
+    let file_hash = |path: &Path| -> anyhow::Result<String> {
+        let bytes = std::fs::read(path)?;
+        Ok(hex::encode(Sha256::digest(bytes)))
+    };
+    let identity = serde_json::json!({
+        "plan_config": plan_config,
+        "plan_config_file_sha256": args.plan_config.as_deref().map(file_hash).transpose()?,
+        "watchlist_sha256": file_hash(&args.watchlist)?,
+        "tax_cache_sha256": file_hash(&args.tax_cache)?,
+        "pair_persistence_sha256": file_hash(&args.pair_persistence)?,
+        "pool_whitelist_sha256": args.pool_whitelist.as_deref().map(file_hash).transpose()?,
+        "base_fee_gwei": args.base_fee_gwei,
+        "eth_usd_start": args.eth_usd_start,
+        "max_order_age_ms": args.max_order_age_ms,
+        "max_fee_multiplier": args.max_fee_multiplier,
+        "gas_limit_multiplier": args.gas_limit_multiplier,
+        "min_block_margin": args.min_block_margin,
+        "min_deadline_margin_s": args.min_deadline_margin_s,
+        "orders_per_log": format!("{:?}", args.orders_per_log),
+        "gas_price_refresh_ms": args.gas_price_refresh_ms
+    });
+    Ok(hex::encode(Sha256::digest(serde_json::to_vec(&identity)?)))
 }
 
 #[cfg(test)]
