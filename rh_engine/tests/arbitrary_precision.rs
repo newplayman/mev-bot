@@ -244,6 +244,7 @@ fn applied_jobs_and_decision_line_round_trip_in_engine_build() {
     let dir = tempdir().unwrap();
     let corpus_path = dir.path().join("corpus.jsonl.gz");
     let log = NodeFullLog {
+        recv_wall_bits: None,
         recv_ns: 1_000,
         parsed_ns: 1_100,
         block: 100,

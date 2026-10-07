@@ -664,7 +664,7 @@ fn test_check_determinism_uses_exact_corpus_startup_clock() {
         )
         .unwrap();
         let log = NodeFullLog {
-        recv_wall_bits: None,
+            recv_wall_bits: None,
             recv_ns,
             parsed_ns: recv_ns + 500,
             block: 100,

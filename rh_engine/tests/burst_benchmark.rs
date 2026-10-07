@@ -173,6 +173,7 @@ fn test_measure_burst_hot_thread_breakdown() {
 
     let t_now = rh_hotpath::clock::mono_ns();
     let burst_node_log = NodeFullLog {
+        recv_wall_bits: None,
         recv_ns: t_now,
         parsed_ns: t_now + 1000,
         block: 101,
@@ -607,6 +608,7 @@ fn test_best1_vs_all_latency_and_subset() {
     let burst_data = sync_log_data(r0_burst, r1_burst);
     let t_now = rh_hotpath::clock::mono_ns();
     let burst_node_log = NodeFullLog {
+        recv_wall_bits: None,
         recv_ns: t_now,
         parsed_ns: t_now + 1000,
         block: 101,
@@ -691,6 +693,7 @@ fn test_best1_vs_all_latency_and_subset() {
 
     let t_now_b1 = rh_hotpath::clock::mono_ns();
     let burst_node_log_b1 = NodeFullLog {
+        recv_wall_bits: None,
         recv_ns: t_now_b1,
         parsed_ns: t_now_b1 + 1000,
         block: 101,

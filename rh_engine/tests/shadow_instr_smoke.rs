@@ -43,6 +43,7 @@ fn handle_node_log_smoke_on_fixture() {
         let d = raw.decode().unwrap();
         let t = rh_hotpath::clock::mono_ns();
         let log = NodeFullLog {
+            recv_wall_bits: None,
             recv_ns: t,
             parsed_ns: t + 500,
             block: d.block,

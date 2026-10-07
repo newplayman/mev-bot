@@ -363,6 +363,7 @@ fn test_synthetic_shadow_determinism_offline() {
         let now_ns = rh_hotpath::clock::mono_ns();
 
         let node_log = NodeFullLog {
+            recv_wall_bits: None,
             recv_ns: now_ns,
             parsed_ns: now_ns + 500,
             block: decoded.block,
