@@ -120,11 +120,24 @@ fn ws_log_digest(event: &rh_hotpath::event::NodeFullLogEvent, block_hash: [u8; 3
 }
 
 pub struct CanonicalBatchWorker {
-    requests: Sender<u64>,
-    results: Receiver<Result<VerifiedBlockBatch, String>>,
+    requests: Sender<CanonicalRequest>,
+    results: Receiver<Result<CanonicalBatchResult, String>>,
+    result_wake: Receiver<()>,
     filter_fingerprint: String,
     observations: Arc<Mutex<ObservationState>>,
     observation_bytes: Arc<AtomicUsize>,
+}
+
+#[derive(Clone, Debug)]
+struct CanonicalRequest { through: u64, trigger_ns: u64, trigger_source: String }
+
+pub struct CanonicalBatchResult {
+    pub verified: VerifiedBlockBatch,
+    pub trigger_ns: u64,
+    pub trigger_source: String,
+    pub fetch_started_ns: u64,
+    pub result_ready_ns: u64,
+    pub last_ws_recv_ns: Option<u64>,
 }
 
 impl CanonicalBatchWorker {
@@ -137,8 +150,9 @@ impl CanonicalBatchWorker {
         timeout: Duration,
         stop: Arc<AtomicBool>,
     ) -> Self {
-        let (request_tx, request_rx) = bounded::<u64>(MAX_PENDING_BLOCKS);
+        let (request_tx, request_rx) = bounded::<CanonicalRequest>(MAX_PENDING_BLOCKS);
         let (result_tx, result_rx) = bounded(MAX_PENDING_BLOCKS);
+        let (wake_tx, wake_rx) = bounded::<()>(1);
         let filter = json!({"address": addresses, "topics": [rh_hotpath::event::CORPUS_TOPICS]});
         let filter_fingerprint = hex::encode(Sha256::digest(
             serde_json::to_vec(&filter).unwrap_or_default(),
@@ -157,35 +171,27 @@ impl CanonicalBatchWorker {
                     Ok(_) => {
                         let _ = result_tx
                             .send(Err("startup anchor hash changed after bootstrap".into()));
+                        let _ = wake_tx.try_send(());
                         return;
                     }
                     Err(e) => {
                         let _ = result_tx.send(Err(format!("anchor header: {e}")));
+                        let _ = wake_tx.try_send(());
                         return;
                     }
                 };
                 while !stop.load(Ordering::Acquire) {
-                    let target = match request_rx.recv_timeout(Duration::from_millis(20)) {
-                        Ok(target) => target,
-                        Err(crossbeam_channel::RecvTimeoutError::Timeout) => continue,
-                        Err(_) => return,
-                    };
-                    if target < next_block {
+                    let request = match request_rx.recv() { Ok(request) => request, Err(_) => return };
+                    if request.through < next_block {
                         continue;
                     }
-                    if target.saturating_sub(next_block) >= MAX_CATCHUP_BLOCKS {
-                        if result_tx
-                            .send(Err(format!(
-                                "canonical catch-up gap exceeds {MAX_CATCHUP_BLOCKS} blocks"
-                            )))
-                            .is_err()
-                        {
-                            return;
-                        }
+                    if request.through.saturating_sub(next_block) >= MAX_CATCHUP_BLOCKS {
+                        let _ = result_tx.send(Err(format!("canonical catch-up gap exceeds {MAX_CATCHUP_BLOCKS} blocks")));
+                        let _ = wake_tx.try_send(());
                         return;
                     }
-                    while next_block <= target && !stop.load(Ordering::Acquire) {
-                        let batch = fetch_block(
+                    while next_block <= request.through && !stop.load(Ordering::Acquire) {
+                        let batch = fetch_block_with_timing(
                             &mut *rpc,
                             next_block,
                             parent_hash,
@@ -197,15 +203,21 @@ impl CanonicalBatchWorker {
                             thread_observation_bytes.clone(),
                         );
                         match batch {
-                            Ok((sealed, hash)) => {
+                            Ok((sealed, hash, last_ws_recv_ns)) => {
+                                let fetch_started_ns = sealed.verification_started_ns();
                                 parent_hash = hash;
                                 next_block = next_block.saturating_add(1);
-                                if result_tx.send(Ok(sealed)).is_err() {
+                                let result = CanonicalBatchResult { verified: sealed,
+                                    trigger_ns: request.trigger_ns, trigger_source: request.trigger_source.clone(),
+                                    fetch_started_ns, result_ready_ns: rh_hotpath::clock::mono_ns(), last_ws_recv_ns };
+                                if result_tx.send(Ok(result)).is_err() {
                                     return;
                                 }
+                                let _ = wake_tx.try_send(());
                             }
                             Err(e) => {
                                 let _ = result_tx.send(Err(format!("block {next_block}: {e}")));
+                                let _ = wake_tx.try_send(());
                                 return;
                             }
                         }
@@ -219,11 +231,12 @@ impl CanonicalBatchWorker {
             filter_fingerprint,
             observations,
             observation_bytes,
+            result_wake: wake_rx,
         }
     }
 
-    pub fn request_through(&self, block: u64) -> Result<(), &'static str> {
-        match self.requests.try_send(block) {
+    pub fn request_through(&self, block: u64, trigger_ns: u64, trigger_source: impl Into<String>) -> Result<(), &'static str> {
+        match self.requests.try_send(CanonicalRequest { through: block, trigger_ns, trigger_source: trigger_source.into() }) {
             Ok(()) => Ok(()),
             Err(TrySendError::Full(_)) => Err("canonical verification queue overflow"),
             Err(TrySendError::Disconnected(_)) => Err("canonical verification worker disconnected"),
@@ -232,9 +245,11 @@ impl CanonicalBatchWorker {
 
     pub fn try_result(
         &self,
-    ) -> Result<Result<VerifiedBlockBatch, String>, crossbeam_channel::TryRecvError> {
+    ) -> Result<Result<CanonicalBatchResult, String>, crossbeam_channel::TryRecvError> {
         self.results.try_recv()
     }
+
+    pub fn wake_receiver(&self) -> Receiver<()> { self.result_wake.clone() }
 
     pub fn filter_fingerprint(&self) -> &str {
         &self.filter_fingerprint
@@ -346,7 +361,22 @@ fn fetch_block(
     observations: Arc<Mutex<ObservationState>>,
     observation_bytes: Arc<AtomicUsize>,
 ) -> Result<(VerifiedBlockBatch, [u8; 32]), String> {
-    fetch_block_with_after_rpc_hook(rpc, block, expected_parent, epoch, addresses, fingerprint, timeout,
+    fetch_block_with_timing(rpc, block, expected_parent, epoch, addresses, fingerprint, timeout,
+        observations, observation_bytes).map(|(batch, hash, _)| (batch, hash))
+}
+
+fn fetch_block_with_timing(
+    rpc: &mut dyn RpcClient,
+    block: u64,
+    expected_parent: [u8; 32],
+    epoch: u64,
+    addresses: &[String],
+    fingerprint: &str,
+    timeout: Duration,
+    observations: Arc<Mutex<ObservationState>>,
+    observation_bytes: Arc<AtomicUsize>,
+) -> Result<(VerifiedBlockBatch, [u8; 32], Option<u64>), String> {
+    fetch_block_with_after_rpc_hook_timed(rpc, block, expected_parent, epoch, addresses, fingerprint, timeout,
         observations, observation_bytes, || {})
 }
 
@@ -362,6 +392,22 @@ fn fetch_block_with_after_rpc_hook<F: FnOnce()>(
     observation_bytes: Arc<AtomicUsize>,
     after_rpc_before_merge: F,
 ) -> Result<(VerifiedBlockBatch, [u8; 32]), String> {
+    fetch_block_with_after_rpc_hook_timed(rpc, block, expected_parent, epoch, addresses, fingerprint, timeout,
+        observations, observation_bytes, after_rpc_before_merge).map(|(batch, hash, _)| (batch, hash))
+}
+
+fn fetch_block_with_after_rpc_hook_timed<F: FnOnce()>(
+    rpc: &mut dyn RpcClient,
+    block: u64,
+    expected_parent: [u8; 32],
+    epoch: u64,
+    addresses: &[String],
+    fingerprint: &str,
+    timeout: Duration,
+    observations: Arc<Mutex<ObservationState>>,
+    observation_bytes: Arc<AtomicUsize>,
+    after_rpc_before_merge: F,
+) -> Result<(VerifiedBlockBatch, [u8; 32], Option<u64>), String> {
     let total_deadline=Instant::now()+timeout;
     let began = rh_hotpath::clock::mono_ns().max(1);
     let (before, parent, _) = header(rpc, block,total_deadline)?;
@@ -450,6 +496,7 @@ fn fetch_block_with_after_rpc_hook<F: FnOnce()>(
     let observed: Vec<_> = keys.into_iter().filter_map(|k| state.pending.remove(&k)).collect();
     let drained_bytes:usize=observed.iter().map(|e|observation_size(e.log.data.len(),e.log.topics.len())).sum();
     observation_bytes.fetch_sub(drained_bytes,Ordering::AcqRel);
+    let last_ws_recv_ns = observed.iter().filter_map(|entry| entry.log.recv_ns).max();
     let mut max_recv_ns = buffer_max_recv_ns(&response);
     for entry in observed {
         max_recv_ns = max_recv_ns.max(entry.log.recv_ns.unwrap_or_default());
@@ -491,7 +538,7 @@ fn fetch_block_with_after_rpc_hook<F: FnOnce()>(
     {
         return Err("canonical verification timeout while recording sealed history".into());
     }
-    Ok((batch, before))
+    Ok((batch, before, last_ws_recv_ns))
 }
 
 fn buffer_max_recv_ns(logs:&[BufferedLog])->u64 {
@@ -590,6 +637,23 @@ mod tests {
     }
 
     #[test]
+    fn canonical_worker_result_carries_trigger_and_wakes_runner_on_completion() {
+        let rpc = mock(vec![hdr(9, 9, 8), hdr(10, 12, 9), "[]".into(), hdr(10, 12, 9)]);
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker = CanonicalBatchWorker::spawn(Box::new(rpc), Vec::new(), 1, 9, [9; 32], Duration::from_secs(2), stop);
+        let trigger_ns = rh_hotpath::clock::mono_ns();
+        worker.request_through(10, trigger_ns, "newheads").unwrap();
+        worker.wake_receiver().recv_timeout(Duration::from_secs(1)).expect("canonical completion must wake the runner");
+        let result = worker.try_result().unwrap().unwrap();
+        assert_eq!(result.verified.block(), 10);
+        assert_eq!(result.trigger_ns, trigger_ns);
+        assert_eq!(result.trigger_source, "newheads");
+        assert!(result.fetch_started_ns >= trigger_ns);
+        assert!(result.result_ready_ns >= result.fetch_started_ns);
+        assert_eq!(result.last_ws_recv_ns, None);
+    }
+
+    #[test]
     fn canonical_mock_wrong_parent_changed_hash_bad_shape_timeout_and_overflow_reject() {
         let mut parent = mock(vec![hdr(10, 12, 8)]);
         assert!(fetch_block(
@@ -655,9 +719,9 @@ mod tests {
 
     #[test]
     fn canonical_ws_observation_bytes_are_rejected_before_clone() {
-        let (requests, _)=bounded(1);let (_result_tx,results)=bounded(1);
+        let (requests, _)=bounded::<CanonicalRequest>(1);let (_result_tx,results)=bounded::<Result<CanonicalBatchResult,String>>(1);let result_wake=bounded(1).1;
         let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:Arc::new(Mutex::new(ObservationState::new(0))),
-            observation_bytes:Arc::new(AtomicUsize::new(MAX_WS_OBSERVATION_BYTES))};
+            observation_bytes:Arc::new(AtomicUsize::new(MAX_WS_OBSERVATION_BYTES)),result_wake};
         let event=rh_hotpath::event::NodeFullLogEvent{recv_ns:1,recv_wall_bits:Some(1.0f64.to_bits()),parsed_ns:2,block:1,tx_hash:[1;32],tx_index:0,
             log_index:0,address:[2;20],topic0:[3;32],removed:false,data_len:1,topics:vec![[3;32]],data:vec![4],block_hash:Some([5;32])};
         assert_eq!(worker.observe_ws_log(&event,1),Err("WS observation byte capacity exceeded"));
@@ -667,10 +731,10 @@ mod tests {
     #[test]
     fn canonical_late_ws_arrival_merges_before_completion_clock_is_sampled() {
         let state=no_obs();
-        let (requests,_)=bounded(1);let (_tx,results)=bounded(1);
+        let (requests,_)=bounded::<CanonicalRequest>(1);let (_tx,results)=bounded::<Result<CanonicalBatchResult,String>>(1);let result_wake=bounded(1).1;
         let observation_bytes=Arc::new(AtomicUsize::new(0));
         let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:state.clone(),
-            observation_bytes:observation_bytes.clone()};
+            observation_bytes:observation_bytes.clone(),result_wake};
         let mut rpc=mock(vec![hdr(10,12,9),json!([rpc_log(10,12,0,&[1,2])]).to_string(),hdr(10,12,9)]);
         let late_recv=AtomicU64::new(0);
         let (batch,_)=fetch_block_with_after_rpc_hook(&mut rpc,10,[9;32],1,&[],"fp",Duration::from_secs(2),
@@ -688,9 +752,9 @@ mod tests {
 
     #[test]
     fn canonical_late_ws_log_must_match_recent_sealed_hash_and_payload() {
-        let state=no_obs();let (requests,_)=bounded(1);let (_tx,results)=bounded(1);
+        let state=no_obs();let (requests,_)=bounded::<CanonicalRequest>(1);let (_tx,results)=bounded::<Result<CanonicalBatchResult,String>>(1);let result_wake=bounded(1).1;
         let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:state.clone(),
-            observation_bytes:Arc::new(AtomicUsize::new(0))};
+            observation_bytes:Arc::new(AtomicUsize::new(0)),result_wake};
         let mut rpc=mock(vec![hdr(10,12,9),json!([rpc_log(10,12,0,&[1,2])]).to_string(),hdr(10,12,9)]);
         fetch_block(&mut rpc,10,[9;32],1,&[],"fp",Duration::from_secs(2),state,no_count()).unwrap();
         assert!(worker.observe_ws_log(&ws_event(10,[12;32],0,vec![1,2]),1).is_ok(),"identical late payload is tolerated");
@@ -701,9 +765,9 @@ mod tests {
 
     #[test]
     fn canonical_empty_seal_rejects_late_log_and_unretained_anchor_fails_closed() {
-        let state=no_obs();let (requests,_)=bounded(1);let (_tx,results)=bounded(1);
+        let state=no_obs();let (requests,_)=bounded::<CanonicalRequest>(1);let (_tx,results)=bounded::<Result<CanonicalBatchResult,String>>(1);let result_wake=bounded(1).1;
         let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:state.clone(),
-            observation_bytes:Arc::new(AtomicUsize::new(0))};
+            observation_bytes:Arc::new(AtomicUsize::new(0)),result_wake};
         let mut rpc=mock(vec![hdr(10,12,9),"[]".into(),hdr(10,12,9)]);
         fetch_block(&mut rpc,10,[9;32],1,&[],"fp",Duration::from_secs(2),state,no_count()).unwrap();
         assert_eq!(worker.observe_ws_log(&ws_event(10,[12;32],0,vec![1]),1),Err("unexpected late WS log absent from sealed canonical block"));

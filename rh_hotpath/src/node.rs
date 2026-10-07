@@ -65,6 +65,13 @@ pub struct SubscribeRequest<'a> {
     pub params: (&'static str, LogsFilter<'a>),
 }
 
+#[derive(Serialize)]
+struct NewHeadsSubscribeRequest { jsonrpc: &'static str, id: u64, method: &'static str, params: [&'static str; 1] }
+
+fn build_new_heads_subscribe_request() -> NewHeadsSubscribeRequest {
+    NewHeadsSubscribeRequest { jsonrpc: "2.0", id: 3, method: "eth_subscribe", params: ["newHeads"] }
+}
+
 pub fn build_subscribe_request<'a>(
     addresses: &'a [String],
     full_logs: bool,
@@ -141,6 +148,8 @@ pub enum NodeParsedFrame {
     Log(NodeLogEvent),
     FullLog(NodeFullLogEvent),
     Head(u64),
+    HeadAt { block: u64, recv_ns: u64, source: &'static str },
+    HeadSubscriptionAck(bool),
     Ack(u64),
     Ignored,
 }
@@ -150,7 +159,8 @@ fn publish_frame_head(frame: &NodeParsedFrame) -> Option<u64> {
         NodeParsedFrame::Log(log) => log.block,
         NodeParsedFrame::FullLog(log) => log.block,
         NodeParsedFrame::Head(block) => *block,
-        NodeParsedFrame::Ack(_) | NodeParsedFrame::Ignored => return None,
+        NodeParsedFrame::HeadAt { block, .. } => *block,
+        NodeParsedFrame::Ack(_) | NodeParsedFrame::HeadSubscriptionAck(_) | NodeParsedFrame::Ignored => return None,
     };
     report_latest_node_head(head);
     Some(head)
@@ -234,6 +244,34 @@ struct NodeFrameFullBorrowed<'a> {
 }
 
 #[derive(Deserialize)]
+struct NewHeadsFrame<'a> {
+    #[serde(default, borrow)] method: Option<&'a str>,
+    #[serde(default, borrow)] params: Option<NewHeadsParams<'a>>,
+    #[serde(default)] id: Option<u64>,
+    #[serde(default, borrow)] result: Option<&'a str>,
+    #[serde(default)] error: Option<serde_json::Value>,
+}
+
+#[derive(Deserialize)]
+struct NewHeadsParams<'a> { #[serde(default, borrow)] result: Option<NewHeadResult<'a>> }
+
+#[derive(Deserialize)]
+struct NewHeadResult<'a> { #[serde(default, borrow)] number: Option<&'a str> }
+
+fn parse_new_heads_or_ack(raw: &str, recv_ns: u64) -> Result<Option<NodeParsedFrame>, String> {
+    let frame: NewHeadsFrame = serde_json::from_str(raw).map_err(|e| e.to_string())?;
+    if frame.id == Some(3) {
+        return Ok(Some(NodeParsedFrame::HeadSubscriptionAck(frame.result.is_some_and(|r| !r.is_empty()) && frame.error.is_none())));
+    }
+    if frame.method == Some("eth_subscription") {
+        if let Some(number) = frame.params.and_then(|p| p.result).and_then(|r| r.number) {
+            return Ok(Some(NodeParsedFrame::HeadAt { block: parse_hex_u64(number)?, recv_ns, source: "newheads" }));
+        }
+    }
+    Ok(None)
+}
+
+#[derive(Deserialize)]
 struct NodeParamsFullBorrowed<'a> {
     #[serde(default, borrow)]
     #[allow(dead_code)]
@@ -266,6 +304,7 @@ pub fn parse_node_frame_full(
     recv_ns: u64,
     parsed_ns: u64,
 ) -> Result<NodeParsedFrame, String> {
+    if let Some(frame) = parse_new_heads_or_ack(raw, recv_ns)? { return Ok(frame); }
     let frame: NodeFrameFullBorrowed = serde_json::from_str(raw).map_err(|e| e.to_string())?;
 
     if let Some(method) = frame.method {
@@ -328,7 +367,7 @@ pub fn parse_node_frame_full(
         if id == 1 {
             if let Some(res) = frame.result {
                 let block = parse_hex_u64(res)?;
-                return Ok(NodeParsedFrame::Head(block));
+                return Ok(NodeParsedFrame::HeadAt { block, recv_ns, source: "poll-head" });
             }
         }
         return Ok(NodeParsedFrame::Ack(id));
@@ -346,6 +385,8 @@ pub struct NodeIngestConfig {
     pub counters: crate::stats::LiveCounters,
     pub health: Option<crate::health::HealthTracker>,
     pub full_logs: bool,
+    /// Subscribe to newHeads only for canonical block-final runs; legacy callers keep polling.
+    pub canonical_head_subscription: bool,
 }
 
 pub fn run_node_ingest(config: NodeIngestConfig) {
@@ -396,6 +437,8 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                     head_poll_in_flight = ws.write_text(&json).is_ok();
                 }
                 let mut next_head_poll = Instant::now() + Duration::from_millis(100);
+                let mut head_subscription_ready = false;
+                let mut head_subscription_failure_reported = false;
 
                 // Send eth_subscribe (id: 2)
                 let sub_req = build_subscribe_request(&config.addresses, config.full_logs);
@@ -406,6 +449,17 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                         continue;
                     }
                 }
+                if config.canonical_head_subscription {
+                    let request = build_new_heads_subscribe_request();
+                    let sent = serde_json::to_string(&request).map_err(|e| e.to_string())
+                        .and_then(|json| ws.write_text(&json).map_err(|e| e.to_string()));
+                    if let Err(e) = sent {
+                        invalidate_node_source();
+                        let _ = config.tx.try_send(HotpathEvent::parse_error("node-newheads", mono_ns(), format!("subscribe send failed: {e}")));
+                        continue;
+                    }
+                }
+                let head_subscribe_deadline = Instant::now() + Duration::from_secs(2);
 
                 while !config.stop_flag.load(Ordering::Relaxed) {
                     let msg = match ws.read_message() {
@@ -415,10 +469,17 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                 || e.kind() == std::io::ErrorKind::TimedOut =>
                         {
                             let now = Instant::now();
+                            if config.canonical_head_subscription && !head_subscription_ready
+                                && !head_subscription_failure_reported && now >= head_subscribe_deadline
+                            {
+                                head_subscription_failure_reported = true;
+                                invalidate_node_source();
+                                let _ = config.tx.try_send(HotpathEvent::parse_error("node-newheads", mono_ns(), "newHeads subscription acknowledgement timed out"));
+                            }
                             if head_poll_in_flight && now >= next_head_poll + Duration::from_millis(300) {
                                 head_poll_in_flight = false;
                             }
-                            if !head_poll_in_flight && now >= next_head_poll {
+                            if !head_subscription_ready && !head_poll_in_flight && now >= next_head_poll {
                                 if let Ok(json) = serde_json::to_string(&bn_req) {
                                     if ws.write_text(&json).is_err() {
                                         invalidate_node_source();
@@ -494,6 +555,28 @@ pub fn run_node_ingest(config: NodeIngestConfig) {
                                         invalidate_node_source();
                                     }
                                 }
+                                Ok(NodeParsedFrame::HeadAt { block, recv_ns, source }) => {
+                                    head_poll_in_flight = false;
+                                    next_head_poll = Instant::now() + Duration::from_millis(100);
+                                    let prev = config.counters.node_start_block.load(Ordering::Relaxed);
+                                    if prev == 0 { config.counters.node_start_block.store(block, Ordering::Relaxed); }
+                                    let event = if config.canonical_head_subscription {
+                                        HotpathEvent::node_head0_observed(block, recv_ns, source)
+                                    } else { HotpathEvent::node_head0(block) };
+                                    if config.tx.try_send(event).is_err() {
+                                        config.counters.dropped.fetch_add(1, Ordering::Relaxed);
+                                        invalidate_node_source();
+                                    }
+                                }
+                                Ok(NodeParsedFrame::HeadSubscriptionAck(true)) => {
+                                    head_subscription_ready = true;
+                                    head_subscription_failure_reported = false;
+                                }
+                                Ok(NodeParsedFrame::HeadSubscriptionAck(false)) => {
+                                    head_subscription_failure_reported = true;
+                                    invalidate_node_source();
+                                    let _ = config.tx.try_send(HotpathEvent::parse_error("node-newheads", t_recv, "newHeads subscription rejected"));
+                                }
                                 Ok(NodeParsedFrame::Ack(_id)) => {
                                     // Ack received
                                     config.counters.node_sub_acked.store(true, Ordering::Relaxed);
@@ -567,6 +650,18 @@ mod tests {
             NodeParsedFrame::Head(b) => assert_eq!(b, 0x18e8000),
             _ => panic!("expected Head"),
         }
+    }
+
+    #[test]
+    fn parses_newheads_with_original_receive_stamp_and_poll_source() {
+        let raw = r#"{"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0xhead","result":{"number":"0x18e8001","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","parentHash":"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}}"#;
+        assert!(matches!(parse_node_frame_full(raw, 123_456, 123_999).unwrap(), NodeParsedFrame::HeadAt { block: 0x18e8001, recv_ns: 123_456, source: "newheads" }));
+        let poll = r#"{"jsonrpc":"2.0","id":1,"result":"0x18e8002"}"#;
+        assert!(matches!(parse_node_frame_full(poll, 222, 333).unwrap(), NodeParsedFrame::HeadAt { block: 0x18e8002, recv_ns: 222, source: "poll-head" }));
+        let ack = r#"{"jsonrpc":"2.0","id":3,"result":"0xhead"}"#;
+        assert!(matches!(parse_node_frame_full(ack, 1, 2).unwrap(), NodeParsedFrame::HeadSubscriptionAck(true)));
+        let rejected = r#"{"jsonrpc":"2.0","id":3,"error":{"code":-32601,"message":"unsupported"}}"#;
+        assert!(matches!(parse_node_frame_full(rejected, 1, 2).unwrap(), NodeParsedFrame::HeadSubscriptionAck(false)));
     }
 
     #[test]
@@ -791,7 +886,7 @@ mod tests {
 // test binary with `--test-threads=1` to avoid cross-test interference.
 mod publish_head_tests {
     use super::{publish_frame_head, run_node_ingest, NodeIngestConfig, NodeParsedFrame};
-    use crate::event::{NodeFullLogEvent, NodeLogEvent};
+    use crate::event::{HotpathEvent, NodeFullLogEvent, NodeLogEvent};
     use std::net::TcpListener;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
@@ -870,6 +965,7 @@ mod publish_head_tests {
             counters: crate::stats::LiveCounters::default(),
             health: None,
             full_logs: false,
+            canonical_head_subscription: false,
         };
         let ingest = std::thread::spawn(move || run_node_ingest(config));
         for _ in 0..3 {
@@ -879,6 +975,46 @@ mod publish_head_tests {
         assert!(status.ws_up, "successful same-height polls must confirm the head as fresh");
         assert!(status.age_ms.unwrap() < 300, "confirmed silent head aged out: {status:?}");
         assert_eq!(crate::node::latest_node_head(), 0x1234);
+        stop_flag.store(true, Ordering::Relaxed);
+        ingest.join().unwrap();
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn canonical_head_subscription_delivers_push_head_without_waiting_for_poll() {
+        use tungstenite::Message;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut ws = tungstenite::accept(stream).unwrap();
+            let first = ws.read().unwrap().into_text().unwrap();
+            assert!(first.contains("eth_blockNumber"));
+            ws.send(Message::Text(r#"{"jsonrpc":"2.0","id":1,"result":"0x10"}"#.into())).unwrap();
+            let logs = ws.read().unwrap().into_text().unwrap();
+            assert!(logs.contains("\"id\":2") && logs.contains("\"logs\""));
+            ws.send(Message::Text(r#"{"jsonrpc":"2.0","id":2,"result":"0xlogs"}"#.into())).unwrap();
+            let heads = ws.read().unwrap().into_text().unwrap();
+            assert!(heads.contains("\"id\":3") && heads.contains("\"newHeads\""));
+            ws.send(Message::Text(r#"{"jsonrpc":"2.0","id":3,"result":"0xheads"}"#.into())).unwrap();
+            ws.send(Message::Text(r#"{"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0xheads","result":{"number":"0x11","hash":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","parentHash":"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}}"#.into())).unwrap();
+            std::thread::sleep(Duration::from_millis(150));
+        });
+        let (tx, rx) = crossbeam_channel::bounded(16);
+        let stop_flag = Arc::new(AtomicBool::new(false));
+        let config = NodeIngestConfig { node_ws: format!("ws://{address}"), addresses: Vec::new(), node_core: None, tx,
+            stop_flag: stop_flag.clone(), counters: crate::stats::LiveCounters::default(), health: None,
+            full_logs: true, canonical_head_subscription: true };
+        let ingest = std::thread::spawn(move || run_node_ingest(config));
+        let head = loop {
+            match rx.recv_timeout(Duration::from_secs(2)) {
+                Ok(HotpathEvent::NodeHead0(head)) if head.block == 0x11 => break head,
+                Ok(_) => continue,
+                Err(e) => panic!("push newHeads event not delivered: {e}"),
+            }
+        };
+        assert_eq!(head.source.as_deref(), Some("newheads"));
+        assert!(head.recv_ns.is_some());
         stop_flag.store(true, Ordering::Relaxed);
         ingest.join().unwrap();
         server.join().unwrap();
@@ -914,6 +1050,7 @@ mod publish_head_tests {
             counters: crate::stats::LiveCounters::default(),
             health: None,
             full_logs: false,
+            canonical_head_subscription: false,
         };
         let ingest = std::thread::spawn(move || run_node_ingest(config));
         ingest.join().unwrap();
@@ -958,6 +1095,7 @@ mod publish_head_tests {
             counters: crate::stats::LiveCounters::default(),
             health: None,
             full_logs: false,
+            canonical_head_subscription: false,
         };
         let ingest = std::thread::spawn(move || run_node_ingest(config));
         let retried = retry_rx.recv_timeout(Duration::from_millis(750)).unwrap_or(false);

@@ -117,6 +117,7 @@ fn run_ingest(args: IngestArgs) -> anyhow::Result<()> {
             counters: counters.clone(),
             health: Some(health.clone()),
             full_logs: args.full_logs,
+            canonical_head_subscription: false,
         };
         std::thread::Builder::new()
             .name("node_ingest".to_string())
@@ -303,4 +304,3 @@ fn run_ingest(args: IngestArgs) -> anyhow::Result<()> {
 
     Ok(())
 }
-

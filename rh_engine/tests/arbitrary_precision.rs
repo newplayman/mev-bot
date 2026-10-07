@@ -221,7 +221,7 @@ fn applied_jobs_and_decision_line_round_trip_in_engine_build() {
             idx_in_block: 3,
             nonce: Some(17),
         }),
-        HotpathEvent::NodeHead0(NodeHead0Event { block: 81_616_246 }),
+        HotpathEvent::NodeHead0(NodeHead0Event { block: 81_616_246, recv_ns: None, source: None }),
         HotpathEvent::Reconnect(ReconnectEvent {
             src: "ws".to_string(),
             reason: "closed".to_string(),

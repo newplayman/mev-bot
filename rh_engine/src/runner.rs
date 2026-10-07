@@ -1517,6 +1517,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         counters: counters.clone(),
         health: None,
         full_logs: true,
+        canonical_head_subscription: canonical_worker.is_some(),
     };
 
     let node_handle = std::thread::Builder::new()
@@ -1644,7 +1645,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         stop_flag.store(true, Ordering::SeqCst);
                         break;
                     }
-                    Ok(verified) if !gate.is_halt_latched() => {
+                    Ok(batch_result) if !gate.is_halt_latched() => {
+                        let verified = batch_result.verified;
                         let receive_ns = verified.first_observed_ns().or_else(|| verified.logs().first().and_then(|l| l.log.recv_ns)).unwrap_or(verified.verification_started_ns());
                         let receive_wall = verified.first_observed_wall().or_else(|| verified.logs().first().and_then(|l| l.log.recv_wall)).unwrap_or(verified.completed_wall());
                         let receive_source = if verified.first_observed_ns().is_some() { "ws-first-observed" } else { "rpc-acquisition" };
@@ -1655,6 +1657,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                             rh_replay::block_batch::CompletionScope::CanonicalFilteredLogs { filter_fingerprint } => filter_fingerprint.clone(),
                             rh_replay::block_batch::CompletionScope::OfflineCorpusSubset { .. } => String::from("invalid-live-scope"),
                         };
+                        let eval_start_ns = rh_hotpath::clock::mono_ns();
                         let applied = pl.evaluate_verified_batch(verified);
                         match applied {
                             Err(reason) => {
@@ -1665,11 +1668,18 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                             }
                             Ok(evaluation) => {
                                 let completed_ns = rh_hotpath::clock::mono_ns();
-                                eprintln!("[block-final] mode=block-final seal=canonical block={block} hash={} filter={} epoch=1 source=canonical-rpc scope=canonical-filtered-logs trigger=block-completion anchor=block-hash log_recv_source={receive_source} canonical_verify_ns={} apply_eval_ns={} logs={} touched={} pairs={} candidates={}",
+                                eprintln!("[block-final] mode=block-final seal=canonical block={block} hash={} filter={} epoch=1 source=canonical-rpc scope=canonical-filtered-logs trigger=canonical-request anchor=block-hash log_recv_source={receive_source} trigger_source={} trigger_ns={} last_merged_ws_recv_ns={} last_merged_ws_to_eval_start_ns={} request_to_fetch_ns={} result_ready_to_eval_start_ns={} canonical_verify_ns={} apply_eval_ns={} eval_start_ns={} logs={} touched={} pairs={} candidates={}",
                                     rh_replay::types::format_b256(&hash),
                                     filter_fp,
+                                    batch_result.trigger_source,
+                                    batch_result.trigger_ns,
+                                    batch_result.last_ws_recv_ns.map(|n| n.to_string()).unwrap_or_else(|| "none".into()),
+                                    batch_result.last_ws_recv_ns.map(|n| eval_start_ns.saturating_sub(n).to_string()).unwrap_or_else(|| "none".into()),
+                                    batch_result.fetch_started_ns.saturating_sub(batch_result.trigger_ns),
+                                    eval_start_ns.saturating_sub(batch_result.result_ready_ns),
                                     evaluation.completed_ns.saturating_sub(verification_started_ns),
                                     completed_ns.saturating_sub(evaluation.completed_ns),
+                                    eval_start_ns,
                                     evaluation.applied_logs, evaluation.touched_pools.len(), evaluation.evaluated_pairs.len(), evaluation.candidate_count);
                                 let detected_at_utc = receive_wall;
                                 for signal in evaluation.signals {
@@ -1792,7 +1802,20 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             }
         }
 
-        match rx.recv_timeout(Duration::from_millis(10)) {
+        let event_wait = if let Some(worker) = &canonical_worker {
+            let wake = worker.wake_receiver();
+            crossbeam_channel::select! {
+                recv(rx) -> result => match result {
+                    Ok(event) => Ok(event),
+                    Err(_) => Err(crossbeam_channel::RecvTimeoutError::Disconnected),
+                },
+                recv(wake) -> _ => continue,
+                default(Duration::from_millis(10)) => Err(crossbeam_channel::RecvTimeoutError::Timeout),
+            }
+        } else {
+            rx.recv_timeout(Duration::from_millis(10))
+        };
+        match event_wait {
             Ok(event) => match event {
                 HotpathEvent::NodeFullLog(log) => {
                     let t_log_recv = log.recv_ns;
@@ -1814,7 +1837,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                             continue;
                         }
                         if current_head > canonical_requested_through {
-                            if let Err(reason) = worker.request_through(current_head) {
+                            if let Err(reason) = worker.request_through(current_head, t_log_recv, "ws-log") {
                                 eprintln!("[block-final] request rejected: {reason}");
                                 gate.halt("BLOCK_FINAL_QUEUE_OVERFLOW");
                                 stop_flag.store(true, Ordering::SeqCst);
@@ -1867,13 +1890,15 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                     feed_arrivals.note(ev.tx_hash, ev.recv_ns);
                 }
                 HotpathEvent::NodeHead0(head) => {
+                    let head_recv_ns = head.recv_ns.unwrap_or_else(rh_hotpath::clock::mono_ns);
+                    let head_source = head.source.as_deref().unwrap_or("poll-head");
                     if head.block > current_head {
                         current_head = head.block;
                         block_clock.set_head(current_head);
                     }
                     if let Some(worker) = &canonical_worker {
                         if current_head > canonical_requested_through {
-                            if let Err(reason) = worker.request_through(current_head) {
+                            if let Err(reason) = worker.request_through(current_head, head_recv_ns, head_source) {
                                 eprintln!("[block-final] request rejected: {reason}");
                                 gate.halt("BLOCK_FINAL_QUEUE_OVERFLOW");
                                 stop_flag.store(true, Ordering::SeqCst);

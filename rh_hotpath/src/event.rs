@@ -375,6 +375,10 @@ pub struct FeedTxEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NodeHead0Event {
     pub block: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recv_ns: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -468,7 +472,11 @@ impl HotpathEvent {
     }
 
     pub fn node_head0(block: u64) -> Self {
-        HotpathEvent::NodeHead0(NodeHead0Event { block })
+        HotpathEvent::NodeHead0(NodeHead0Event { block, recv_ns: None, source: None })
+    }
+
+    pub fn node_head0_observed(block: u64, recv_ns: u64, source: impl Into<String>) -> Self {
+        HotpathEvent::NodeHead0(NodeHead0Event { block, recv_ns: Some(recv_ns), source: Some(source.into()) })
     }
 }
 

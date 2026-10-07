@@ -407,6 +407,7 @@ fn run_capture(args: CaptureArgs) -> anyhow::Result<()> {
         counters: counters.clone(),
         health: None,
         full_logs: true,
+        canonical_head_subscription: false,
     };
 
     println!(
@@ -809,6 +810,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         counters: counters.clone(),
         health: None,
         full_logs: true,
+        canonical_head_subscription: false,
     };
 
     println!(
