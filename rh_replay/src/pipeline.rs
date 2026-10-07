@@ -342,6 +342,21 @@ pub enum LogOutcome {
     Applied { pool: PoolId, signals: Vec<ReplaySignal> },
 }
 
+/// A closed-batch evaluation result. Its anchor is the last actual filtered log in the batch;
+/// completion scope explicitly distinguishes offline subset seals from canonical RPC proof.
+pub struct BlockEvaluation {
+    pub block: u64,
+    pub block_hash: [u8; 32],
+    pub scope: crate::block_batch::CompletionScope,
+    pub completed_ns: u64,
+    pub applied_logs: usize,
+    pub touched_pools: Vec<PoolId>,
+    pub evaluated_pairs: Vec<(PoolId, PoolId)>,
+    pub signals: Vec<ReplaySignal>,
+    pub candidate_count: usize,
+    pub suppressed_best1: usize,
+}
+
 /// Diagnostics of the scheduler (not used for decisions).
 #[derive(Default, Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SchedulerStats {
@@ -435,6 +450,9 @@ pub struct Pipeline<'w> {
     pub startup_mono_ns: Option<u64>,
     pub applied_since_last_log: Vec<AppliedJob>,
     pub next_job_id: u64,
+    batch_touched_pools: Option<HashSet<PoolId>>,
+    last_verified_batch: Option<(u64, u64, [u8;32], u64, f64)>,
+    batch_market_changed: bool,
 }
 
 /// Context required to finalize and build a shadow order for a candidate signal.
@@ -617,6 +635,9 @@ impl<'w> Pipeline<'w> {
             startup_mono_ns: None,
             applied_since_last_log: Vec::new(),
             next_job_id: 1,
+            batch_touched_pools: None,
+            last_verified_batch: None,
+            batch_market_changed: false,
         }
     }
 
@@ -1005,6 +1026,7 @@ impl<'w> Pipeline<'w> {
                     }
                 }
                 AppliedJob::MarketRefs { id, base_fee_wei, wall } => {
+                    if self.batch_touched_pools.is_some() && rpc_opt.is_some() { self.batch_market_changed = true; }
                     if let Some(rpc) = rpc_opt.as_mut() {
                         rpc.set_call_id(*id);
                         let call_res = rpc.call_raw("eth_gasPrice", &[]);
@@ -1063,6 +1085,7 @@ impl<'w> Pipeline<'w> {
                             self.results.push_back(r);
                         }
                         WorkerResult::MarketRefs { id, base_fee_wei, wall } => {
+                            if self.batch_touched_pools.is_some() { self.batch_market_changed = true; }
                             self.applied_since_last_log.push(AppliedJob::MarketRefs {
                                 id,
                                 base_fee_wei: base_fee_wei.as_ref().ok().copied(),
@@ -1109,7 +1132,11 @@ impl<'w> Pipeline<'w> {
         let key = r.key.clone();
         self.in_flight.remove(&key);
         let old_initialized = self.lss.windows.get(&key).map(|w| w.window.initialized);
+        let applying_batch = self.batch_touched_pools.is_some();
         let pid = self.key_to_pid.get(&key).copied();
+        if let (Some(touched), Some(pid)) = (self.batch_touched_pools.as_mut(), pid) {
+            touched.insert(pid); // Installed result, never a pending request/queue entry.
+        }
         match r.win {
             Some(mut win) if win.initialized => {
                 if self.eager_pools.contains(&key) {
@@ -1143,7 +1170,9 @@ impl<'w> Pipeline<'w> {
                     // Window snapshot -> pool state override (Python: `st.block_number <= pinned`).
                     if let Some(st) = self.store.states.get_mut(&pid) {
                         if let Some(pinned) = win.pinned_block.filter(|&p| p > 0) {
-                            if st.block_number <= pinned {
+                            // In batch mode an installed snapshot cannot overwrite state
+                            // already derived from an actual log; legacy override is unchanged.
+                            if st.block_number <= pinned && (!applying_batch || st.log_index.is_none()) {
                                 if win.sqrt_price_x96.is_some() && win.tick.is_some() {
                                     st.sqrt_price_x96 = win.sqrt_price_x96;
                                     st.tick = win.tick;
@@ -1412,10 +1441,19 @@ impl<'w> Pipeline<'w> {
     }
 
     /// Python `handle_log` (as driven by `process_single_log`).
-    pub fn handle_log(&mut self, dl: &DecodedLog) -> LogOutcome {
+    pub fn apply_log_state(&mut self, dl: &DecodedLog) -> LogOutcome {
+        self.apply_log_state_at(dl, None)
+    }
+
+    fn apply_log_state_at(&mut self, dl: &DecodedLog, application_clock: Option<(u64, f64)>) -> LogOutcome {
         let blk = dl.block;
         let idx = dl.log_index;
-        self.clock.set_from_log(blk, idx, dl.recv_ns, dl.recv_wall);
+        if let Some((ns, wall)) = application_clock {
+            self.clock.now_ns = ns; self.clock.now_wall = wall;
+            self.clock.quote_clock.ns.store(ns, std::sync::atomic::Ordering::Relaxed);
+        } else {
+            self.clock.set_from_log(blk, idx, dl.recv_ns, dl.recv_wall);
+        }
         self.now_ns = self.clock.now_ns();
         self.now_wall = self.clock.now_wall();
         self.feed_head = Some(blk);
@@ -1426,7 +1464,11 @@ impl<'w> Pipeline<'w> {
         self.pump_bootstrap_results();
         self.last_pump_ns = rh_hotpath::clock::mono_ns().saturating_sub(t_pump0);
 
+        let fee_applied_before = self.scheduler_stats.v3_fee_events_applied;
         if self.try_apply_fee_adjustment_event(dl) {
+            if self.scheduler_stats.v3_fee_events_applied > fee_applied_before {
+                if let Some(touched) = self.batch_touched_pools.as_mut() { touched.insert(Self::log_pool_id(dl)); }
+            }
             return LogOutcome::FeeAdjustment;
         }
 
@@ -1451,7 +1493,7 @@ impl<'w> Pipeline<'w> {
             if decodable {
                 let pool_id = Self::log_pool_id(dl);
                 let pool_state = self.store.states.get_mut(&pool_id);
-                self.lss.try_apply_liquidity_event(
+                let applied = self.lss.try_apply_liquidity_event(
                     &topics_hex,
                     &data_hex,
                     &addr_hex,
@@ -1460,6 +1502,9 @@ impl<'w> Pipeline<'w> {
                     None,
                     pool_state,
                 );
+                if applied {
+                    if let Some(touched) = self.batch_touched_pools.as_mut() { touched.insert(pool_id); }
+                }
                 return LogOutcome::Liquidity;
             }
         }
@@ -1500,6 +1545,21 @@ impl<'w> Pipeline<'w> {
             self.log_clock = Some(blk);
         }
 
+        LogOutcome::Applied { pool, signals: Vec::new() }
+    }
+
+    /// Legacy per-log entry point: state, evaluation, then market refresh in the original order.
+    pub fn handle_log(&mut self, dl: &DecodedLog) -> LogOutcome {
+        let outcome = self.apply_log_state(dl);
+        let LogOutcome::Applied { pool, .. } = outcome else { return outcome; };
+        let signals = self.evaluate_updated_pool(pool, dl);
+        self.maybe_refresh_market_refs();
+        LogOutcome::Applied { pool, signals }
+    }
+
+    fn evaluate_updated_pool(&mut self, pool: PoolId, dl: &DecodedLog) -> Vec<ReplaySignal> {
+        let blk = dl.block;
+        let idx = dl.log_index;
         let updated_pair = self.store.states.get(&pool).map(|s| s.pair);
         let mut signals: Vec<ReplaySignal> = Vec::new();
         if let Some(pair) = updated_pair {
@@ -1600,8 +1660,121 @@ impl<'w> Pipeline<'w> {
             }
         }
 
-        self.maybe_refresh_market_refs();
-        LogOutcome::Applied { pool, signals }
+        signals
+    }
+
+    /// Explicit opt-in batch API. It cannot be reached by the legacy runner or a head event.
+    /// Best1 here chooses one winner across this closed batch, unlike legacy per-log Best1.
+    pub fn evaluate_verified_batch(
+        &mut self,
+        batch: crate::block_batch::VerifiedBlockBatch,
+    ) -> Result<BlockEvaluation, &'static str> {
+        if self.batch_touched_pools.is_some() { return Err("nested block evaluation"); }
+        // Runtime integration must first own cross-batch worker dirty sets and epoch revocation.
+        if self.live_mode { return Err("live block-final adapter not implemented"); }
+        if !self.pending_apply_jobs.is_empty() { return Err("unassigned pending recorded jobs"); }
+        if self.rpc_mode && !self.scheduled_apply_mode && !self.live_mode {
+            return Err("block-final evaluation requires recorded or asynchronous worker scheduling");
+        }
+        if !self.scheduled_apply_mode && batch.logs().iter().any(|entry| !entry.applied_jobs.is_empty()) {
+            return Err("recorded jobs require scheduled apply mode");
+        }
+        if let Some((epoch, block, _hash, ns, wall)) = self.last_verified_batch {
+            if batch.epoch() != epoch { return Err("epoch change requires explicit runtime resync"); }
+            if batch.block() <= block { return Err("duplicate or descending block batch"); }
+            if batch.completed_ns() <= ns || batch.completed_wall() < wall { return Err("batch completion clock regression"); }
+        }
+        let (mut application_ns, mut application_wall) = self.last_verified_batch
+            .map(|(_,_,_,ns,wall)| (ns,wall)).unwrap_or((0,0.0));
+        self.last_verified_batch = Some((batch.epoch(),batch.block(),batch.block_hash(),batch.completed_ns(),batch.completed_wall()));
+        let mut result = BlockEvaluation {
+            block: batch.block(), block_hash: batch.block_hash(), scope: batch.scope().clone(),
+            completed_ns: batch.completed_ns(), applied_logs: 0, touched_pools: Vec::new(),
+            evaluated_pairs: Vec::new(), signals: Vec::new(), candidate_count: 0, suppressed_best1: 0,
+        };
+        // Empty canonical responses are valid, but do not fabricate an anchor log/tx identity.
+        let Some(anchor) = batch.logs().last().map(|entry| entry.log.clone()) else { return Ok(result); };
+        self.batch_touched_pools = Some(HashSet::new());
+        self.batch_market_changed = false;
+        for entry in batch.logs() {
+            if self.scheduled_apply_mode { self.pending_apply_jobs = entry.applied_jobs.clone(); }
+            // Preserve raw acquisition stamps while using a separate monotonic application
+            // clock: the next block may arrive during the previous block's RPC verification.
+            application_ns = application_ns.max(entry.log.recv_ns.unwrap());
+            application_wall = application_wall.max(entry.log.recv_wall.unwrap());
+            if let LogOutcome::Applied { pool, .. } = self.apply_log_state_at(&entry.log, Some((application_ns, application_wall))) {
+                self.batch_touched_pools.as_mut().unwrap().insert(pool);
+                result.applied_logs += 1;
+                // Explicit batch mode advances market scheduling after state application. Legacy
+                // still refreshes only after the original per-log evaluation/early-return rules.
+                self.maybe_refresh_market_refs();
+            }
+        }
+        let mut touched = self.batch_touched_pools.take().unwrap();
+        if self.batch_market_changed { touched.extend(self.store.states.keys().copied()); }
+        self.batch_market_changed = false;
+        result.touched_pools = touched.iter().copied().collect();
+        result.touched_pools.sort();
+        let pairs = self.touched_pair_closure(&touched);
+        result.evaluated_pairs = pairs.clone();
+        // No synthetic block timestamp or new fake log identity: the anchor is a real batch log,
+        // while evaluation time is separately the verified completion time.
+        self.now_ns = batch.completed_ns(); self.now_wall = batch.completed_wall();
+        self.clock.now_ns = self.now_ns; self.clock.now_wall = self.now_wall;
+        self.clock.quote_clock.ns.store(self.now_ns, std::sync::atomic::Ordering::Relaxed);
+        match self.cfg.orders_per_log {
+            OrdersPerLog::All => {
+                for (a, b) in pairs {
+                    if let Some(signal) = self.try_signal(&a, &b, &anchor) {
+                        if signal.order.is_some() { result.candidate_count += 1; }
+                        result.signals.push(signal);
+                    }
+                }
+            }
+            OrdersPerLog::Best1 => {
+                let mut outcomes = Vec::new(); let mut candidates = Vec::new();
+                for (a, b) in pairs {
+                    if let Some(outcome) = self.try_signal_candidate(&a, &b, &anchor) {
+                        if matches!(outcome, SignalOutcome::Candidate(_)) { candidates.push(outcomes.len()); }
+                        outcomes.push(outcome);
+                    }
+                }
+                result.candidate_count = candidates.len();
+                result.suppressed_best1 = candidates.len().saturating_sub(1);
+                let winner = candidates.iter().copied().reduce(|best, next| {
+                    match (&outcomes[next], &outcomes[best]) {
+                        (SignalOutcome::Candidate(a), SignalOutcome::Candidate(b)) if a.is_preferred(b) => next,
+                        _ => best,
+                    }
+                });
+                for (index, outcome) in outcomes.into_iter().enumerate() {
+                    match outcome {
+                        SignalOutcome::Evaluated(signal) => result.signals.push(signal),
+                        SignalOutcome::Candidate(candidate) if Some(index) == winner =>
+                            result.signals.push(self.build_candidate_order(*candidate, anchor.block, anchor.log_index)),
+                        SignalOutcome::Candidate(candidate) => result.signals.push(self.build_suppressed_candidate_signal(*candidate)),
+                    }
+                }
+            }
+        }
+        Ok(result)
+    }
+
+    fn touched_pair_closure(&self, touched: &HashSet<PoolId>) -> Vec<(PoolId, PoolId)> {
+        // Follow the exported pair index by membership: metadata token normalization/sorting
+        // need not equal the exporter's pair-key convention (notably native ETH aliases).
+        let token_pairs: std::collections::BTreeSet<_> = self.wl.pair_to_pools.iter()
+            .filter(|(_, pools)| pools.iter().any(|pid| touched.contains(pid)))
+            .map(|(pair, _)| *pair).collect();
+        let mut result = std::collections::BTreeSet::new();
+        for pair in token_pairs {
+            if let Some(pools) = self.wl.pair_to_pools.get(&pair) {
+                let mut ready: Vec<_> = pools.iter().copied().filter(|pid| self.store.states.contains_key(pid)).collect();
+                ready.sort(); ready.dedup();
+                for i in 0..ready.len() { for j in i+1..ready.len() { result.insert((ready[i], ready[j])); } }
+            }
+        }
+        result.into_iter().collect()
     }
 
     // ---------------------------------------------------------- market refs
@@ -2366,5 +2539,115 @@ impl<'w> Pipeline<'w> {
                 .entry("TAPE_MISS".to_string())
                 .or_insert(0) += misses;
         }
+    }
+}
+
+
+#[cfg(test)]
+mod block_final_tests {
+    use super::*;
+    use crate::block_batch::{BlockBatchBuffer, BufferedLog, OfflineCorpusSeal};
+    fn watchlist() -> RuntimeWatchlist {
+        let mut json: serde_json::Value = serde_json::from_str(include_str!("../tests/fixtures/test_watchlist.json")).unwrap();
+        let b = &mut json["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"];
+        b["is_v3"] = false.into(); b["venue"] = "uniswap_v2".into(); b["fee_bps"] = 30.0.into();
+        RuntimeWatchlist::from_exported(serde_json::from_value(json).unwrap()).unwrap()
+    }
+    fn sync(address: u8, index: u64, reserve1: u64) -> DecodedLog {
+        let topic: [u8;32] = hex::decode("1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1").unwrap().try_into().unwrap();
+        let mut data=vec![0;64]; data[24..32].copy_from_slice(&1000u64.to_be_bytes()); data[56..64].copy_from_slice(&reserve1.to_be_bytes());
+        DecodedLog {address:[address;20],topics:vec![topic].into(),data,block:100,log_index:index,tx_index:0,
+            removed:false,tx_hash:[1;32],recv_ns:Some(1000+index),recv_wall:Some(100.0)}
+    }
+    fn batch(logs: Vec<DecodedLog>) -> crate::block_batch::VerifiedBlockBatch {
+        let mut b=BlockBatchBuffer::new(100,[9;32],1,"fixture-filter".into(),10,10000);
+        for log in logs { b.push(BufferedLog{log,block_hash:[9;32],epoch:1,applied_jobs:vec![]}).unwrap(); }
+        b.seal_offline(OfflineCorpusSeal{epoch:1,input_fingerprint:"synthetic-test-subset".into(),completed_ns:2000,completed_wall:101.0}).unwrap()
+    }
+    #[test]
+    fn block_final_state_apply_has_no_evaluation_and_same_tx_final_state() {
+        let cfg=Config::default(); let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        assert!(matches!(p.apply_log_state(&sync(0xaa,1,2000)),LogOutcome::Applied{signals,..} if signals.is_empty()));
+        assert_eq!(p.audit_bucket_count,0); assert!(p.local2_last_quoted.is_empty()); assert_eq!(p.scheduler_stats.local2_orders_emitted,0);
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        let result=p.evaluate_verified_batch(batch(vec![sync(0xbb,2,2000),sync(0xaa,1,2000)])).unwrap();
+        assert_eq!(result.applied_logs,2); assert_eq!(result.evaluated_pairs.len(),1);
+        assert_eq!(p.store.states[&PoolId::Address([0xaa;20])].price,p.store.states[&PoolId::Address([0xbb;20])].price);
+        assert!(result.signals.is_empty()); assert_eq!(p.now_ns,2000);
+    }
+    #[test]
+    fn block_final_closure_includes_untouched_ready_counterparts() {
+        let cfg=Config::default(); let mut wl=watchlist();
+        let a=PoolId::Address([0xaa;20]); let c=PoolId::Address([0xcc;20]);
+        let meta=wl.pool_meta[&a].clone(); wl.pool_meta.insert(c,meta);
+        wl.pair_to_pools.values_mut().next().unwrap().push(c);
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        for (addr,index) in [(0xaa,1),(0xbb,2),(0xcc,3)] { p.apply_log_state(&sync(addr,index,2000)); }
+        let pairs=p.touched_pair_closure(&HashSet::from([a]));
+        assert_eq!(pairs.len(),3); assert!(pairs.windows(2).all(|w|w[0]<w[1]));
+        // An installed/fee-only pool need not have a ready state: its exported group still
+        // closes over all OTHER ready pools; no synthesized token-pair lookup is needed.
+        p.store.states.remove(&c);
+        assert_eq!(p.touched_pair_closure(&HashSet::from([c])).len(),1);
+        p.batch_touched_pools=Some(HashSet::new());
+        p.install_result(BootstrapResult{key:pid_key(&c),win:None,calls:0,pinned:100,err:Some("test completed failure".into())});
+        assert!(p.batch_touched_pools.as_ref().unwrap().contains(&c));
+    }
+    #[test]
+    fn block_final_checkpoint_rejects_replay_epoch_and_clock_regression() {
+        fn empty(block:u64,epoch:u64,ns:u64) -> crate::block_batch::VerifiedBlockBatch {
+            let mut b=BlockBatchBuffer::new(block,[9;32],epoch,"fixture".into(),10,10000);
+            b.seal_offline(OfflineCorpusSeal{epoch,input_fingerprint:"test".into(),completed_ns:ns,completed_wall:101.0}).unwrap()
+        }
+        let cfg=Config::default();let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.evaluate_verified_batch(empty(100,1,2000)).unwrap();
+        assert_eq!(p.evaluate_verified_batch(empty(100,1,2001)).err(),Some("duplicate or descending block batch"));
+        assert_eq!(p.evaluate_verified_batch(empty(99,1,2001)).err(),Some("duplicate or descending block batch"));
+        assert_eq!(p.evaluate_verified_batch(empty(101,2,2001)).err(),Some("epoch change requires explicit runtime resync"));
+        assert_eq!(p.evaluate_verified_batch(empty(101,1,1999)).err(),Some("batch completion clock regression"));
+        assert!(p.store.states.is_empty());
+    }
+    #[test]
+    fn block_final_installed_snapshot_cannot_overwrite_already_logged_state() {
+        let cfg=Config::default();let wl=watchlist();let pid=PoolId::Address([0xaa;20]);
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.apply_log_state(&sync(0xaa,1,2000));
+        p.batch_touched_pools=Some(HashSet::new());
+        let win=LocalTickWindow{initialized:true,pinned_block:Some(100),sqrt_price_x96:Some(ruint::aliases::U256::from(1u64)),tick:Some(7),..Default::default()};
+        p.install_result(BootstrapResult{key:pid_key(&pid),win:Some(win.clone()),calls:0,pinned:100,err:None});
+        assert_eq!(p.store.states[&pid].log_index,Some(1));
+        assert_eq!(p.store.states[&pid].sqrt_price_x96,None);
+        assert_eq!(p.scheduler_stats.window_state_overrides,0);
+        // The old entry point retains its existing same-pinned-block snapshot override rule.
+        p.batch_touched_pools=None;
+        p.install_result(BootstrapResult{key:pid_key(&pid),win:Some(win),calls:0,pinned:100,err:None});
+        assert_eq!(p.store.states[&pid].log_index,None);
+        assert_eq!(p.scheduler_stats.window_state_overrides,1);
+    }
+    #[test]
+    fn block_final_next_batch_prearrival_keeps_raw_trace_and_monotonic_apply_clock() {
+        let cfg=Config::default();let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.evaluate_verified_batch(batch(vec![sync(0xaa,1,2000)])).unwrap();
+        let mut log=sync(0xaa,2,2500); log.block=101;
+        let original_recv=log.recv_ns;
+        let mut b=BlockBatchBuffer::new(101,[9;32],1,"fixture".into(),10,10000);
+        b.push(BufferedLog{log,block_hash:[9;32],epoch:1,applied_jobs:vec![]}).unwrap();
+        let next=b.seal_offline(OfflineCorpusSeal{epoch:1,input_fingerprint:"fixture".into(),completed_ns:3000,completed_wall:102.0}).unwrap();
+        assert_eq!(next.logs()[0].log.recv_ns,original_recv);
+        let result=p.evaluate_verified_batch(next).unwrap();
+        assert_eq!(result.applied_logs,1);
+        assert_eq!(p.store.states[&PoolId::Address([0xaa;20])].updated_local_monotonic_ns,2000);
+        assert_eq!(p.now_ns,3000);
+    }
+    #[test]
+    fn block_final_empty_has_no_fake_anchor_and_live_adapter_is_closed() {
+        let cfg=Config::default();let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        assert!(p.evaluate_verified_batch(batch(vec![])).unwrap().signals.is_empty());
+        p.live_mode=true;
+        assert_eq!(p.evaluate_verified_batch(batch(vec![])).err(),Some("live block-final adapter not implemented"));
     }
 }
