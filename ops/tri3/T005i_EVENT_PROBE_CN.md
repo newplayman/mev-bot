@@ -1,3 +1,5 @@
+> 主代理验收更正：修正版14tests通过；测试删除动作已移除，fixture保留。离线只有OBSERVED_RECORDS，null响应记UNKNOWN/gap；线上候选身份未认证。实际5000块采样另见artifacts/ops/t2/census/REPORT-T005i.md，不以本文件旧示例当实测。
+
 # T005i 事件探测器与离线解码器交付规范与测试报告 (v2 修订版)
 
 ## 1. 任务背景与安全边界

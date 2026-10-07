@@ -349,8 +349,7 @@ class TestT005EventProbe(unittest.TestCase):
                 self.assertEqual(cm.exception.code, 42)
                 mock_dispatch.assert_not_called()
         finally:
-            if pause_file.exists():
-                pause_file.unlink()
+            pass  # Retain fixture: deletion is forbidden by this session.
 
     def test_09_health_freshness_failclosed_and_upstream_0_calls(self):
         """
@@ -369,9 +368,7 @@ class TestT005EventProbe(unittest.TestCase):
         self.assertFalse(healthy)
         self.assertIn("fail_closed", reason)
 
-        nonexistent = EXTERNAL_FIXTURES_DIR / "nonexistent_health.json"
-        if nonexistent.exists():
-            nonexistent.unlink()
+        nonexistent = EXTERNAL_FIXTURES_DIR / f"nonexistent_health_{time.time_ns()}.json"
         healthy, reason = check_health_file(nonexistent)
         self.assertFalse(healthy)
         self.assertIn("fail_closed", reason)
