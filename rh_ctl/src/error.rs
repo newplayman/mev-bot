@@ -62,6 +62,9 @@ pub enum RefusalReason {
     /// Item 4: Pre-send nonce check: local nonce is ahead of on-chain pending count.
     #[serde(rename = "NONCE_AHEAD_OF_CHAIN")]
     NonceAheadOfChain,
+    /// Local nonce is ahead while the post-send grace window is still open.
+    #[serde(rename = "NONCE_AHEAD_WITHIN_GRACE")]
+    NonceAheadWithinGrace,
     /// Item 2: Pre-send nonce check: nonce poller snapshot is stale (> 2s old) or poller is dead/panicked.
     #[serde(rename = "NONCE_POLLER_STALE")]
     NoncePollerStale,
@@ -97,6 +100,7 @@ impl RefusalReason {
             Self::GasPerOrderExceeded => "GAS_PER_ORDER_EXCEEDED",
             Self::NonceMismatchPreSend => "NONCE_MISMATCH_PRESEND",
             Self::NonceAheadOfChain => "NONCE_AHEAD_OF_CHAIN",
+            Self::NonceAheadWithinGrace => "NONCE_AHEAD_WITHIN_GRACE",
             Self::NoncePollerStale => "NONCE_POLLER_STALE",
             Self::SignerLimitExceeded => "SIGNER_LIMIT_EXCEEDED",
         }

@@ -127,7 +127,7 @@ fn test_presend_local_nonce_ahead_of_chain_halts() {
     let refusal = res.unwrap_err();
     assert_eq!(
         refusal.reason,
-        RefusalReason::NoncePollerStale,
+        RefusalReason::NonceAheadWithinGrace,
         "one post-commit ahead observation only refuses, got {:?}",
         refusal.reason
     );
@@ -137,7 +137,7 @@ fn test_presend_local_nonce_ahead_of_chain_halts() {
     snapshot.update(1, 80507010, test_env.clock.monotonic_now_ns());
     let refusal = test_env.gate.check_and_reserve(&check_order).unwrap_err();
     assert_eq!(
-        refusal.reason, RefusalReason::NoncePollerStale,
+        refusal.reason, RefusalReason::NonceAheadWithinGrace,
         "two snapshots inside grace must still refuse without halting, got {:?}", refusal.reason
     );
     assert!(!test_env.gate.is_halted());

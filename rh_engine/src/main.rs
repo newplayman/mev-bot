@@ -1175,6 +1175,29 @@ mod tests {
     }
 
     #[test]
+    fn check_determinism_main_flow_rejects_missing_explicit_run_config() {
+        let temp = tempfile::tempdir().unwrap();
+        let explicit = temp.path().join("explicit.json");
+        let parsed = Cli::try_parse_from([
+            "rh-engine", "check-determinism",
+            "--corpus", "missing-corpus.jsonl",
+            "--decisions", "missing-decisions.jsonl",
+            "--watchlist", "missing-watchlist.json",
+            "--run-config", explicit.to_str().unwrap(),
+            "--out", temp.path().to_str().unwrap(),
+        ]).unwrap();
+        let args = match parsed.command {
+            Commands::CheckDeterminism(args) => args,
+            _ => unreachable!(),
+        };
+        let error = run_check_determinism(args).expect_err("explicit missing config must fail before replay");
+        assert!(
+            format!("{error:#}").contains("Failed to read or parse explicit run config"),
+            "main flow returned an unrelated error: {error:#}"
+        );
+    }
+
+    #[test]
     fn test_check_determinism_orders_per_log_resolution() {
         use rh_replay::config::OrdersPerLog::{All, Best1};
         // inherits from recording, both values

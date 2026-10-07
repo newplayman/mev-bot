@@ -1069,9 +1069,9 @@ fn main() {
         initial_nonce: derived_nonce,
         executor: EXECUTOR_ADDRESS.to_string(),
         require_nonce_snapshot,
-        nonce_ahead_grace_ns: 0,
-        poller_stale_bound_ns: 0,
-        poller_continuous_stale_halt_ns: 0,
+        nonce_ahead_grace_ns: 500_000_000,
+        poller_stale_bound_ns: 2_000_000_000,
+        poller_continuous_stale_halt_ns: 10_000_000_000,
     };
 
     let gate = Arc::new(
@@ -1187,15 +1187,16 @@ fn main() {
         let reason = if sig == libc::SIGTERM { "SIGTERM" } else { "SIGINT" };
         halt_then_stop(
             || {
-                gate_sig.halt(reason);
-                arm_exit_backstop(gate_sig.clone(), flushed_sig.clone());
-            },
-            || {
-                // Test hook widens the interval after HALT and before stopping the loop.
+                // Test hook widens the interval before halt, so stop-before-halt mutants
+                // let the main loop observe shutdown and take the fallback path first.
                 #[cfg(feature = "test-mock")]
                 if let Ok(ms) = std::env::var("RH_TEST_SIGNAL_GAP_MS") {
                     std::thread::sleep(Duration::from_millis(ms.parse::<u64>().unwrap_or(0)));
                 }
+                gate_sig.halt(reason);
+                arm_exit_backstop(gate_sig.clone(), flushed_sig.clone());
+            },
+            || {
                 r_clone.store(false, Ordering::SeqCst);
             },
         );
@@ -1774,9 +1775,9 @@ mod tests {
                 initial_nonce: 0,
                 executor: "0x2222222222222222222222222222222222222222".to_string(),
                 require_nonce_snapshot: false,
-                nonce_ahead_grace_ns: 0,
-                poller_stale_bound_ns: 0,
-                poller_continuous_stale_halt_ns: 0,
+                nonce_ahead_grace_ns: 500_000_000,
+                poller_stale_bound_ns: 2_000_000_000,
+                poller_continuous_stale_halt_ns: 10_000_000_000,
             },
             rh_ctl::flock::StateFlock::acquire(&state_file),
             rh_ctl::KillFileChecker::new(temp_dir.path().join("LIVE_STOP")),

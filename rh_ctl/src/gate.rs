@@ -232,11 +232,6 @@ pub struct GateConfig {
 }
 
 impl GateConfig {
-    pub const DEFAULT_MAX_HEAD_AGE_MS: u64 = 300;
-    pub const DEFAULT_NONCE_AHEAD_GRACE_NS: u64 = 500_000_000; // 500 ms
-    pub const DEFAULT_POLLER_STALE_BOUND_NS: u64 = 2_000_000_000; // 2 s
-    pub const DEFAULT_POLLER_CONTINUOUS_STALE_HALT_NS: u64 = 10_000_000_000; // 10 s
-
     pub fn can_send(&self) -> bool {
         self.armed && self.mode != "shadow" && self.mode != "refuse"
     }
@@ -311,21 +306,9 @@ impl Gate {
         tracker: Arc<OutcomeTracker>,
     ) -> Self {
         let initial_nonce = config.initial_nonce;
-        let grace = if config.nonce_ahead_grace_ns == 0 {
-            GateConfig::DEFAULT_NONCE_AHEAD_GRACE_NS
-        } else {
-            config.nonce_ahead_grace_ns
-        };
-        let stale_bound = if config.poller_stale_bound_ns == 0 {
-            GateConfig::DEFAULT_POLLER_STALE_BOUND_NS
-        } else {
-            config.poller_stale_bound_ns
-        };
-        let continuous_halt = if config.poller_continuous_stale_halt_ns == 0 {
-            GateConfig::DEFAULT_POLLER_CONTINUOUS_STALE_HALT_NS
-        } else {
-            config.poller_continuous_stale_halt_ns
-        };
+        let grace = config.nonce_ahead_grace_ns;
+        let stale_bound = config.poller_stale_bound_ns;
+        let continuous_halt = config.poller_continuous_stale_halt_ns;
 
         Self {
             clock,
@@ -786,6 +769,19 @@ impl Gate {
         self.flush_halted();
     }
 
+    /// Persist an alert before latching a halt for a prolonged upstream outage.
+    pub fn halt_with_alert(&self, reason: &str, value_u64: u64) {
+        if self
+            .events
+            .emit_alert(self.clock.wall_now_ms(), reason, value_u64)
+            .is_err()
+        {
+            self.halt("FUNDS_RING_FULL");
+            return;
+        }
+        self.halt(reason);
+    }
+
     #[inline]
     fn emit_funds_event(&self, event: FundsEvent) {
         if self.events.emit_funds(event).is_err() {
@@ -1005,8 +1001,9 @@ impl Gate {
                     .last_ahead_snapshot_monotonic_ns
                     .load(Ordering::Acquire);
                 let grace_end = last_send.saturating_add(grace_ns);
-                let current_after_grace = last_send != 0 && snap.monotonic_ns >= grace_end;
-                let prev_after_grace = last_send != 0 && prev_ahead_snap >= grace_end;
+                let never_sent = last_send == 0;
+                let current_after_grace = !never_sent && snap.monotonic_ns >= grace_end;
+                let prev_after_grace = !never_sent && prev_ahead_snap >= grace_end;
                 let two_consecutive = prev_ahead_snap != 0
                     && prev_ahead_snap != snap.monotonic_ns
                     && prev_after_grace
@@ -1022,11 +1019,11 @@ impl Gate {
                 // observations cannot contribute to the consecutive pair.
                 let past_grace = current_after_grace;
 
-                if past_grace || two_consecutive {
+                if never_sent || past_grace || two_consecutive {
                     self.halt("NONCE_AHEAD_OF_CHAIN");
                     return Err(self.record_refusal(order, RefusalReason::NonceAheadOfChain));
                 } else {
-                    return Err(self.record_refusal(order, RefusalReason::NoncePollerStale));
+                    return Err(self.record_refusal(order, RefusalReason::NonceAheadWithinGrace));
                 }
             } else {
                 // Caught up or order.nonce <= pending: reset consecutive ahead tracking
@@ -1118,6 +1115,11 @@ impl Gate {
             Done(u64),
         }
         let worst_case = permit.order.worst_case_wei;
+        // Fast rejection only; the authoritative check remains under the writer lock below.
+        // The second check is required because revocation may race after this snapshot.
+        if !self.lease.read().active {
+            return Err(CtlError::CommitRefused(RefusalReason::NoValidLease));
+        }
         #[cfg(any(test, feature = "test-helpers"))]
         if let Some(barriers) = self.commit_recheck_barrier.lock().unwrap().clone() {
             barriers.0.wait();

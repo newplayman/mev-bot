@@ -28,6 +28,7 @@ send_synthetic_mock_success_receipt
 test_golden
 p2_golden
 MockLive
+LivePlanConfig::from_json::
 offline_stub
 STUB_SIGNER_ADDRESS
 TEST_SIGNER_ADDRESS

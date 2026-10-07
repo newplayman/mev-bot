@@ -190,6 +190,7 @@ impl Default for LivePlanConfig {
 }
 
 impl LivePlanConfig {
+    #[cfg(any(test, feature = "test-mock"))]
     pub fn from_json(v: &serde_json::Value) -> Self {
         let mut cfg = Self::default();
         if let Some(obj) = v.as_object() {

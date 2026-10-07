@@ -201,6 +201,8 @@ pub struct PresendJournal {
     scan_lock: Mutex<()>,
     #[cfg(test)]
     hello_scan_test_hook: Mutex<Option<Arc<(Barrier, Barrier)>>>,
+    #[cfg(test)]
+    hello_scan_lock_probe: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
     /// M4: cached open-orders snapshot tagged with the `change_epoch` it was computed at.
     open_cache: Mutex<Option<(u64, JournalScan)>>,
     /// Order ids whose outcome (with stored message) has no ACK record yet; gates ACK writes so
@@ -425,6 +427,8 @@ impl PresendJournal {
             scan_lock: Mutex::new(()),
             #[cfg(test)]
             hello_scan_test_hook: Mutex::new(None),
+            #[cfg(test)]
+            hello_scan_lock_probe: Mutex::new(None),
             open_cache: Mutex::new(None),
             unacked_ids: Mutex::new(HashSet::new()),
         };
@@ -515,6 +519,12 @@ impl PresendJournal {
                     &mut outcome_msgs,
                     &mut acked,
                     true,
+                    {
+                        #[cfg(test)]
+                        { self.hello_scan_lock_probe.lock().unwrap().clone() }
+                        #[cfg(not(test))]
+                        { None }
+                    },
                 )?;
                 scanned_wp = target_wp;
             }
@@ -559,6 +569,12 @@ impl PresendJournal {
                 &mut outcome_msgs,
                 &mut acked,
                 true,
+                {
+                    #[cfg(test)]
+                    { self.hello_scan_lock_probe.lock().unwrap().clone() }
+                    #[cfg(not(test))]
+                    { None }
+                },
             )?;
             scanned_wp = final_wp;
         }
@@ -1553,7 +1569,7 @@ pub fn scan_records_range(
     outcome_msgs: &mut Vec<(String, String)>,
     acked: &mut HashSet<String>,
 ) -> Result<u64, CtlError> {
-    scan_records_range_impl(file, offset, bound, intents, completed, outcome_msgs, acked, false)
+    scan_records_range_impl(file, offset, bound, intents, completed, outcome_msgs, acked, false, None)
 }
 
 #[allow(clippy::too_many_arguments)] // Retains the public scanner's accumulator shape plus one scan policy.
@@ -1566,7 +1582,11 @@ fn scan_records_range_impl(
     outcome_msgs: &mut Vec<(String, String)>,
     acked: &mut HashSet<String>,
     zero_is_corrupt: bool,
+    lock_probe: Option<Arc<dyn Fn() + Send + Sync>>,
 ) -> Result<u64, CtlError> {
+    if let Some(probe) = lock_probe {
+        probe();
+    }
     while offset < bound {
         let remaining = bound - offset;
         if remaining < 4 {
@@ -2135,5 +2155,74 @@ mod tests {
         assert!(append_lock_free.into_iter().all(|free| free), "hello scan held append lock in a round or final fallback");
         assert!(scan.open_orders.iter().any(|order| order.order_id == "racing-2"));
         assert!(!scan.open_orders.iter().any(|order| order.order_id == "racing-3"));
+    }
+
+    #[test]
+    fn test_hello_scan_probe_observes_append_lock_free_during_record_scan() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp_dir = tempfile::tempdir().unwrap();
+        let dir = temp_dir.path().join("secure");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let journal = Arc::new(PresendJournal::open_with_options(
+            &dir.join("hello_scan_lock_probe.bin"),
+            JournalOptions { capacity: 64 * 1024, use_odsync: false, enable_bg_extender: false, low_water_mark_slots: 0 },
+        ).unwrap());
+        journal.append_intent(&OrderSent {
+            msg_type: "order_sent".to_string(), seq: 1, ts_ms: 1000,
+            order_id: "probe".to_string(), lease_id: "L1".to_string(), nonce: 1,
+            tx_hash: "0x111".to_string(), worst_case_wei: 1000, quote_block: 10,
+            head_block_at_send: 10, journal_seq: 1, t_int_ns: 500, classification: None,
+        }).unwrap();
+
+        let observed_free = Arc::new(AtomicBool::new(false));
+        let weak = Arc::downgrade(&journal);
+        let observed = observed_free.clone();
+        *journal.hello_scan_lock_probe.lock().unwrap() = Some(Arc::new(move || {
+            let journal = weak.upgrade().unwrap();
+            observed.store(journal.inner.try_lock().is_ok(), AtomicOrdering::SeqCst);
+        }));
+        journal.hello_state_cached().unwrap();
+        *journal.hello_scan_lock_probe.lock().unwrap() = None;
+        assert!(observed_free.load(AtomicOrdering::SeqCst), "H1b: record scan ran while append lock was held");
+    }
+
+    #[test]
+    fn test_hello_final_round_rejects_dirty_tail_without_append_race() {
+        use std::io::{Seek, SeekFrom, Write};
+        use std::os::unix::fs::PermissionsExt;
+        let temp_dir = tempfile::tempdir().unwrap();
+        let dir = temp_dir.path().join("secure");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let path = dir.join("hello_dirty_final_tail.bin");
+        let journal = Arc::new(PresendJournal::open_with_options(
+            &path,
+            JournalOptions { capacity: 64 * 1024, use_odsync: false, enable_bg_extender: false, low_water_mark_slots: 0 },
+        ).unwrap());
+        let make_order = |id: &str, seq| OrderSent {
+            msg_type: "order_sent".to_string(), seq, ts_ms: 1000,
+            order_id: id.to_string(), lease_id: "L1".to_string(), nonce: seq,
+            tx_hash: "0x111".to_string(), worst_case_wei: 1000, quote_block: 10,
+            head_block_at_send: 10, journal_seq: seq, t_int_ns: 500, classification: None,
+        };
+        journal.append_intent(&make_order("baseline", 1)).unwrap();
+        let hook = Arc::new((Barrier::new(2), Barrier::new(2)));
+        *journal.hello_scan_test_hook.lock().unwrap() = Some(hook.clone());
+        let scanner_journal = journal.clone();
+        let scanner = std::thread::spawn(move || scanner_journal.hello_state_cached());
+        for round in 0..3 {
+            hook.0.wait();
+            journal.append_intent(&make_order(&format!("racing-{round}"), round + 2)).unwrap();
+            hook.1.wait();
+        }
+        hook.0.wait();
+        let mut file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
+        file.seek(SeekFrom::End(-1)).unwrap();
+        file.write_all(&[0xA5]).unwrap();
+        file.sync_all().unwrap();
+        hook.1.wait();
+        let result = scanner.join().unwrap();
+        assert!(matches!(result, Err(CtlError::JournalCorrupt(_))), "H1c: final fallback accepted a dirty tail: {result:?}");
     }
 }

@@ -313,6 +313,16 @@ impl Env {
             plan.display().to_string(),
             "--run-id".into(),
             "e2e".into(),
+            "--max-head-age-ms".into(),
+            "300".into(),
+            "--head-stale-halt-ms".into(),
+            "600000".into(),
+            "--nonce-ahead-grace-ns".into(),
+            "500000000".into(),
+            "--poller-stale-bound-ns".into(),
+            "2000000000".into(),
+            "--poller-continuous-stale-halt-ns".into(),
+            "10000000000".into(),
             "--num-workers".into(),
             "1".into(),
             "--synthetic-outcome-delay-ms".into(),
@@ -381,6 +391,28 @@ impl Env {
         let v = h.join().expect("engine thread").expect("run_engine ok");
         self.fixture_stop.store(true, Ordering::SeqCst);
         v
+    }
+}
+
+#[test]
+fn missing_required_head_or_nonce_threshold_refuses_cli_startup() {
+    for mode in ["refuse", "mock-live"] {
+        let env = Env::new(mode, &[]);
+        for missing in [
+            "--max-head-age-ms",
+            "--head-stale-halt-ms",
+            "--nonce-ahead-grace-ns",
+            "--poller-stale-bound-ns",
+            "--poller-continuous-stale-halt-ns",
+        ] {
+            let mut args = env.args.clone();
+            let index = args.iter().position(|arg| arg == missing).unwrap();
+            args.drain(index..=index + 1);
+            let parsed = W::try_parse_from(args).expect("missing field reaches runner validation");
+            let error = run_engine(parsed.a, Arc::new(AtomicBool::new(false)))
+                .expect_err("missing threshold must refuse startup");
+            assert!(format!("{error:#}").contains(missing), "{mode} {missing}: {error:#}");
+        }
     }
 }
 

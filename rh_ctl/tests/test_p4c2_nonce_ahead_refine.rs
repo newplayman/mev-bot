@@ -48,7 +48,7 @@ fn snapshot_older_than_last_send_refuses_without_halting() {
         .gate
         .check_and_reserve(&order(&env, "n1", 1))
         .unwrap_err();
-    assert_eq!(r.reason, RefusalReason::NoncePollerStale);
+    assert_eq!(r.reason, RefusalReason::NonceAheadWithinGrace);
     assert!(!env.gate.is_halted(), "transient staleness must not halt");
 }
 
@@ -75,7 +75,7 @@ fn two_ahead_snapshots_inside_grace_refuse_without_halting() {
         .gate
         .check_and_reserve(&order(&env, "n1-first", 1))
         .unwrap_err();
-    assert_eq!(r.reason, RefusalReason::NoncePollerStale);
+    assert_eq!(r.reason, RefusalReason::NonceAheadWithinGrace);
     assert!(!env.gate.is_halted());
 
     // A second distinct snapshot inside the grace still cannot contribute to a halt.
@@ -85,8 +85,21 @@ fn two_ahead_snapshots_inside_grace_refuse_without_halting() {
         .gate
         .check_and_reserve(&order(&env, "n1-second", 1))
         .unwrap_err();
-    assert_eq!(r.reason, RefusalReason::NoncePollerStale);
+    assert_eq!(r.reason, RefusalReason::NonceAheadWithinGrace);
     assert!(!env.gate.is_halted());
+}
+
+#[test]
+fn nonce_ahead_before_any_send_halts_immediately() {
+    let env = TestGateEnv::new(1);
+    env.refresh_nonce_snapshot(0);
+    let refusal = env
+        .gate
+        .check_and_reserve(&order(&env, "ahead-before-send", 1))
+        .unwrap_err();
+    assert_eq!(refusal.reason, RefusalReason::NonceAheadOfChain);
+    assert!(env.gate.is_halted());
+    assert_eq!(env.gate.halt_reason().as_deref(), Some("NONCE_AHEAD_OF_CHAIN"));
 }
 
 #[test]
@@ -120,7 +133,7 @@ fn commit_then_not_yet_visible_snapshot_refuses_without_halting() {
         .gate
         .check_and_reserve(&order(&env, "n1-lag", 1))
         .unwrap_err();
-    assert_eq!(r.reason, RefusalReason::NoncePollerStale);
+    assert_eq!(r.reason, RefusalReason::NonceAheadWithinGrace);
     assert!(
         !env.gate.is_halted(),
         "a just-after-commit lag is transient"

@@ -604,9 +604,9 @@ fn test_gate_refusal_when_journal_full() {
         initial_nonce: 10,
         executor: "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D".to_string(),
         require_nonce_snapshot: true,
-        nonce_ahead_grace_ns: 0,
-        poller_stale_bound_ns: 0,
-        poller_continuous_stale_halt_ns: 0,
+        nonce_ahead_grace_ns: 500_000_000,
+        poller_stale_bound_ns: 2_000_000_000,
+        poller_continuous_stale_halt_ns: 10_000_000_000,
     };
 
     let gate = Gate::new(
@@ -621,7 +621,7 @@ fn test_gate_refusal_when_journal_full() {
     let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
         10,
         0,
-        clock.monotonic_now_ns(),
+        clock.monotonic_now_ns().max(1),
     ));
     gate.set_nonce_snapshot(snapshot.clone());
 

@@ -18,6 +18,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CRATE_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 ENGINE_DIR="$(cd "${CRATE_DIR}/../rh_engine" && pwd)"
+PLAN_DIR="$(cd "${CRATE_DIR}/../rh_plan" && pwd)"
 PATTERN_FILE="${SCRIPT_DIR}/test_symbol_patterns.txt"
 cd "${CRATE_DIR}"
 
@@ -51,10 +52,13 @@ else
         (cd "${CRATE_DIR}" && cargo build --release ${FEATURES_FLAG})
         echo "Building rh_engine in release mode (${FEATURES_FLAG:-no features})..."
         (cd "${ENGINE_DIR}" && cargo build --release ${FEATURES_FLAG})
+        echo "Building rh_plan in release mode (no features)..."
+        (cd "${PLAN_DIR}" && cargo build --release)
     fi
 
     SUBMIT_TARGET="${CARGO_TARGET_DIR:-${CRATE_DIR}/target}"
     ENGINE_TARGET="${CARGO_TARGET_DIR:-${ENGINE_DIR}/target}"
+    PLAN_TARGET="${CARGO_TARGET_DIR:-${PLAN_DIR}/target}"
 
     if [ -f "${SUBMIT_TARGET}/${PROFILE_DIR}/rh-ctl-harness" ]; then
         TARGET_FILES+=("${SUBMIT_TARGET}/${PROFILE_DIR}/rh-ctl-harness")
@@ -75,6 +79,14 @@ else
         TARGET_FILES+=("${ENGINE_TARGET}/${PROFILE_DIR}/librh_engine.rlib")
     fi
     for rlib in "${ENGINE_TARGET}/${PROFILE_DIR}"/deps/librh_engine-*.rlib; do
+        if [ -f "${rlib}" ]; then
+            TARGET_FILES+=("${rlib}")
+        fi
+    done
+    if [ -f "${PLAN_TARGET}/${PROFILE_DIR}/librh_plan.rlib" ]; then
+        TARGET_FILES+=("${PLAN_TARGET}/${PROFILE_DIR}/librh_plan.rlib")
+    fi
+    for rlib in "${PLAN_TARGET}/${PROFILE_DIR}"/deps/librh_plan-*.rlib; do
         if [ -f "${rlib}" ]; then
             TARGET_FILES+=("${rlib}")
         fi

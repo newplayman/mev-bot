@@ -3,6 +3,10 @@ name = "rh_plan"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = []
+test-mock = []
+
 [dependencies]
 alloy-primitives = { version = "1.7.3", features = ["serde"] }
 alloy-sol-types = "1.7.3"
@@ -17,3 +21,15 @@ tiny-keccak = { version = "2.0.2", features = ["keccak"] }
 
 [dev-dependencies]
 serde_json = { version = "1.0", features = ["arbitrary_precision", "float_roundtrip"] }
+
+[[test]]
+name = "config_strict_test"
+required-features = ["test-mock"]
+
+[[test]]
+name = "tax_gate_test"
+required-features = ["test-mock"]
+
+[[test]]
+name = "golden_test"
+required-features = ["test-mock"]
