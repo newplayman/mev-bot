@@ -177,7 +177,7 @@ def load_basis_data(
                 record = json.loads(line)
                 rec_type = record.get("type")
                 if rec_type == "metadata":
-                    metadata["segment_windows"] = record.get("segment_windows", {})
+                    metadata["segment_windows"] = record.get("segment_windows") or {x["segment"]: {"window_seconds": x.get("window_seconds", 0)} for x in record.get("segments", [])}
                     if "source_sha256" in record:
                         metadata["source_sha256"] = record["source_sha256"]
                 elif rec_type == "incumbent" or "tx_hash" in record:
@@ -204,7 +204,8 @@ def load_basis_data(
                         venue_combo=str(record.get("venue_combo", "")),
                         all_legs_in_watchlist=bool(record.get("all_legs_in_watchlist", False)),
                         linked_episodes=record.get("linked_episodes"),
-                        pool_details=record.get("pool_details"),
+                        # Primary: normalize actual basis/v1 keyed metadata, preserving unknowns by omission.
+                        pool_details=[pd for pd in (record.get("pool_details", {}).values() if isinstance(record.get("pool_details"), dict) else (record.get("pool_details") or [])) if isinstance(pd, dict)],
                     )
                     rows.append(row)
         return metadata, rows
