@@ -114,6 +114,10 @@ pub enum QuoteMode {
     BlockFinal,
 }
 
+impl QuoteMode {
+    pub fn is_legacy(&self) -> bool { matches!(self, Self::Legacy) }
+}
+
 /// Order building mode per decoded log:
 /// - `All`: evaluate and emit orders for every valid candidate signal in the log (rh-replay default).
 /// - `Best1`: rank candidates deterministically by expected net profit and emit an order only for top-1 (rh-engine shadow default).
@@ -172,7 +176,7 @@ impl Default for Config {
 /// A missing field must never silently fall back to default (e.g. `orders_per_log` is mandatory).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct RunConfig {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "QuoteMode::is_legacy")]
     pub quote_mode: QuoteMode,
     pub min_pool_usd_volume: f64,
     pub max_pair_close_le1_frac: f64,
