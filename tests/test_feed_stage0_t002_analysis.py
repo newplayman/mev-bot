@@ -381,6 +381,17 @@ class TestFeedStage0T002Analysis(unittest.TestCase):
         self.assertEqual(data["by_unique_tx"]["v2"]["total_denominator"], 1)
         self.assertEqual(data["by_unique_tx"]["v4"]["total_denominator"], 1)
 
+    def test_partial_observations_remain_descriptive_without_synthetic_end(self):
+        analyzer = FeedStage0T002Analyzer(self.formal_inputs, self.formal_inputs, self.outdir)
+        analyzer.channels_ready_record = {"mono_ns": 100}
+        self.assertIsNone(analyzer.end_record)
+        analyzer._handle_logs_record({"raw": {"address": "0x1111111111111111111111111111111111111111",
+            "transactionHash": "0x" + "ef" * 32, "blockHash": "0x1", "logIndex": "0x0",
+            "topics": [TOPIC_V2_SWAP]}}, 200, 200)
+        self.assertEqual(analyzer.compute_lead_time_distributions()["whitelist_event_count"], 1)
+        self.assertEqual(analyzer.classify_trigger_transactions()[1]["total_trigger_txs"], 1)
+        self.assertIsNone(analyzer.end_record)
+
     def test_realistic_pilot_fixture_e2e(self):
         """End-to-end integration test over realistic volume-pilot fixture."""
         if not FIXTURES_PILOT_FEED.is_file() or not FIXTURES_FORMAL_INPUTS.is_file():

@@ -883,7 +883,7 @@ class FeedStage0T002Analyzer:
         # Filter for whitelist pools only
         ready = self.channels_ready_record.get("mono_ns") if self.channels_ready_record else None
         end = self.end_record.get("mono_ns") if self.end_record else None
-        whitelist_events = [e for e in self.log_event_records if e.is_whitelist_pool and ready is not None and end is not None and ready <= e.mono_ns <= end]
+        whitelist_events = [e for e in self.log_event_records if e.is_whitelist_pool and ready is not None and ready <= e.mono_ns and (end is None or e.mono_ns <= end)]
 
         # 1. Event Level Lead Times
         event_leads: Dict[str, List[float]] = {"all": [], "v2": [], "v3": [], "v4": []}
@@ -960,7 +960,7 @@ class FeedStage0T002Analyzer:
         ready = self.channels_ready_record.get("mono_ns") if self.channels_ready_record else None
         end = self.end_record.get("mono_ns") if self.end_record else None
         for e in self.log_event_records:
-            if e.is_whitelist_pool and ready is not None and end is not None and ready <= e.mono_ns <= end:
+            if e.is_whitelist_pool and ready is not None and ready <= e.mono_ns and (end is None or e.mono_ns <= end):
                 touched_tx_events[e.tx_hash].append(e)
 
         classified_records: List[TxClassificationRecord] = []
@@ -1137,6 +1137,7 @@ class FeedStage0T002Analyzer:
             "capture_duration_status": duration_status,
             "end_status": end_status,
             "qualification_gates": gates,
+            "statistics_scope": "completed ready-to-end window" if self.end_record else "PARTIAL observed records after ready; duration gate fails; no synthetic end",
             "classification_sender_recovery": "not performed; strict RLP target/input extraction only; decoder defaults to recovery",
             "configured_router_identity": "repository configuration targets; deployment not independently verified",
             "entrypoint_identity": "repository address hint only; deployment/version unverified",

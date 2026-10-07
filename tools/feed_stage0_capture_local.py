@@ -161,7 +161,7 @@ class LocalCaptureRunner:
             return [sys.executable, "-u", "-"] + node_script_args
 
         ssh_host = self.args.node_host
-        return ["ssh", "-T", "-i", os.path.expanduser("~/.ssh/aws-rh.pem"), "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", ssh_host, remote_cmd]
+        return ["ssh", "-T", "-C", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=4", "-i", os.path.expanduser("~/.ssh/aws-rh.pem"), "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", ssh_host, remote_cmd]
 
     def run(self) -> int:
         capture_script_path = Path(__file__).resolve().parent / "feed_stage0_capture.py"

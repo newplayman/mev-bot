@@ -344,7 +344,14 @@ class FeedStage0Collector:
         self.sample_interval = max(0.2, self.duration_target / 240.0)
 
         self.limiter = SharedRateLimiter(max_rps=float(args.max_rps))
-        self.writer_queue: queue.Queue[Optional[Dict[str, Any]]] = queue.Queue(maxsize=256)
+        self.writer_queue: queue.Queue[Optional[Tuple[bytes, bool]]] = queue.Queue(maxsize=32768)
+        self.writer_byte_limit = 32 * 1024 * 1024
+        self.writer_pending_bytes = 0
+        self._writer_budget_lock = threading.Lock()
+        self.writer_failed = threading.Event()
+        self.writer_finished = threading.Event()
+        self.writer_end_written = threading.Event()
+        self.writer_drain_deadline: Optional[float] = None
         self.sample_queue: queue.Queue[Tuple[int, str]] = queue.Queue(maxsize=1000)
 
         self.shutdown_event = threading.Event()
@@ -392,18 +399,36 @@ class FeedStage0Collector:
             self.active_sockets.clear()
 
     def emit(self, record: Dict[str, Any]) -> None:
-        """Puts record into writer queue. Raises fatal overflow if queue is full."""
+        """Nonblocking bounded byte budget includes the in-flight stdout record."""
         if self.shutdown_event.is_set() and record.get("kind") not in ("end", "guard_trip", "error"):
             return
-        try:
-            self.writer_queue.put_nowait(record)
-        except queue.Full:
-            # Fatal bounded queue overflow
-            sys.stderr.write("[FATAL] Writer queue overflow; aborting to prevent OOM\n")
-            sys.stderr.flush()
+        line = (json.dumps(record, separators=(",", ":")) + "\n").encode("utf-8")
+        with self._writer_budget_lock:
+            overflow = self.writer_pending_bytes + len(line) > self.writer_byte_limit
+            if not overflow:
+                self.writer_pending_bytes += len(line)
+                try:
+                    self.writer_queue.put_nowait((line, record.get("kind") == "end"))
+                except queue.Full:
+                    self.writer_pending_bytes -= len(line)
+                    overflow = True
+        if overflow:
+            self.writer_failed.set()
             self.shutdown_event.set()
             self.close_all_sockets()
+            sys.stderr.write("[FATAL] Writer byte budget overflow; aborting to prevent OOM\n")
+            sys.stderr.flush()
             raise SystemExit(3)
+
+    def finish_writer(self, writer_t: threading.Thread, timeout: float = 60.0) -> bool:
+        self.writer_drain_deadline = time.monotonic() + timeout
+        try:
+            self.writer_queue.put(None, timeout=timeout)
+        except queue.Full:
+            self.writer_failed.set()
+        remaining = max(0.0, self.writer_drain_deadline - time.monotonic())
+        writer_t.join(timeout=remaining + 0.5)
+        return self.writer_finished.is_set() and not self.writer_failed.is_set()
 
     # -----------------------------------------------------------------------
     # Background Workers
@@ -415,6 +440,8 @@ class FeedStage0Collector:
             if check_p4_window(self.guard_path):
                 now_mono = time.monotonic_ns()
                 now_wall = time.time_ns()
+                self.shutdown_event.set()
+                self.close_all_sockets()
                 self.emit({
                     "kind": "guard_trip",
                     "reason": "P4_WINDOW_DETECTED",
@@ -428,26 +455,47 @@ class FeedStage0Collector:
             time.sleep(0.20)
 
     def writer_worker(self) -> None:
-        """Writes JSONL records to sys.stdout; exits immediately if pipe closes."""
-        while True:
-            try:
-                record = self.writer_queue.get(timeout=0.5)
-            except queue.Empty:
-                continue
-
-            if record is None:
-                break
-
-            try:
-                line = json.dumps(record, separators=(",", ":")) + "\n"
-                sys.stdout.write(line)
-                sys.stdout.flush()
-                self.total_bytes_written += len(line.encode("utf-8"))
-            except (BrokenPipeError, IOError):
-                # SSH disconnect or piped receiver closed
-                self.shutdown_event.set()
-                self.close_all_sockets()
-                break
+        """Nonblocking stdout writes allow a bounded drain despite backpressure."""
+        try:
+            fd = sys.stdout.fileno()
+            os.set_blocking(fd, False)
+            while True:
+                if self.writer_drain_deadline is not None and time.monotonic() >= self.writer_drain_deadline:
+                    raise TimeoutError("stdout drain deadline exceeded")
+                try:
+                    item = self.writer_queue.get(timeout=0.2)
+                except queue.Empty:
+                    continue
+                if item is None:
+                    break
+                line, is_end = item
+                offset = 0
+                while offset < len(line):
+                    if self.writer_drain_deadline is not None and time.monotonic() >= self.writer_drain_deadline:
+                        raise TimeoutError("stdout drain deadline exceeded")
+                    _, writable, _ = select.select([], [fd], [], 0.2)
+                    if not writable:
+                        continue
+                    try:
+                        written = os.write(fd, memoryview(line)[offset:])
+                    except (BlockingIOError, InterruptedError):
+                        continue
+                    if written <= 0:
+                        raise BrokenPipeError("stdout write returned zero")
+                    offset += written
+                self.total_bytes_written += len(line)
+                with self._writer_budget_lock:
+                    self.writer_pending_bytes -= len(line)
+                if is_end:
+                    self.writer_end_written.set()
+        except (OSError, ValueError) as exc:
+            self.writer_failed.set()
+            self.shutdown_event.set()
+            self.close_all_sockets()
+            sys.stderr.write(f"[FATAL] stdout writer failed: {type(exc).__name__}\n")
+            sys.stderr.flush()
+        finally:
+            self.writer_finished.set()
 
     def feed_reader_worker(self) -> None:
         """Maintains TLS WebSocket reader for official sequencer feed."""
@@ -775,8 +823,7 @@ class FeedStage0Collector:
                 "mono_ns": init_mono,
                 "wall_ns": init_wall,
             })
-            self.writer_queue.put(None)
-            writer_t.join(timeout=2)
+            self.finish_writer(writer_t)
             return 2
 
         # Step 2: Derive whitelist intersection
@@ -793,8 +840,7 @@ class FeedStage0Collector:
                 "mono_ns": init_mono,
                 "wall_ns": init_wall,
             })
-            self.writer_queue.put(None)
-            writer_t.join(timeout=2)
+            self.finish_writer(writer_t)
             return 1
 
         # Emit initial start metadata
@@ -894,6 +940,8 @@ class FeedStage0Collector:
                         "cpu_user_s": resource.getrusage(resource.RUSAGE_SELF).ru_utime,
                         "cpu_system_s": resource.getrusage(resource.RUSAGE_SELF).ru_stime,
                         "writer_queue_depth": self.writer_queue.qsize(),
+                        "writer_pending_bytes": self.writer_pending_bytes,
+                        "writer_byte_limit": self.writer_byte_limit,
                     })
                     last_progress = now_m
 
@@ -923,14 +971,9 @@ class FeedStage0Collector:
         self.shutdown_event.set()
         self.close_all_sockets()
 
-        # Stop writer thread safely
-        try:
-            self.writer_queue.put(None, timeout=1.0)
-        except Exception:
-            pass
-        writer_t.join(timeout=2.0)
-
-        return 0 if final_status == "COMPLETED" else 2
+        drained = self.finish_writer(writer_t)
+        complete = final_status == "COMPLETED" and drained and self.writer_end_written.is_set()
+        return 0 if complete else 2
 
 
 # ---------------------------------------------------------------------------
