@@ -14,7 +14,7 @@
 //!   order as Python (`uniform(-j, j)` per installed window, `uniform(0, cj)` per failed bootstrap).
 
 use crate::compare::{
-    CompareStats, ReplaySignal, RAMSES_V3_FEE_ADJUSTMENT_TOPIC, V3_BURN_TOPIC, V3_MINT_TOPIC,
+    CompareStats, Local2DedupTicket, ReplaySignal, RAMSES_V3_FEE_ADJUSTMENT_TOPIC, V3_BURN_TOPIC, V3_MINT_TOPIC,
     V4_MODIFY_LIQUIDITY_TOPIC,
 };
 use crate::clock::PipelineClock;
@@ -438,6 +438,9 @@ pub struct Pipeline<'w> {
     pub next_job_id: u64,
     /// Optional read-only Gate probe. Called once at each estimate entry.
     gate_in_flight_reader: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
+    /// Live engine delays a winner's local2 write until OrderPath confirms Sent.
+    /// Replay and shadow retain their deterministic simulated-order behavior.
+    dedup_winner_on_sent: bool,
     dedup_rule: DedupRule,
 }
 
@@ -692,6 +695,7 @@ impl<'w> Pipeline<'w> {
             applied_since_last_log: Vec::new(),
             next_job_id: 1,
             gate_in_flight_reader: None,
+            dedup_winner_on_sent: false,
             dedup_rule: DedupRule::BPrime,
         }
     }
@@ -721,6 +725,23 @@ impl<'w> Pipeline<'w> {
         self.gate_in_flight_reader = Some(reader);
     }
 
+    /// Configure live winner dedup to be committed only after a successful OrderPath send.
+    pub fn set_winner_dedup_on_sent(&mut self, enabled: bool) {
+        self.dedup_winner_on_sent = enabled;
+    }
+
+    /// Record the exact opportunity carried from estimate entry after OrderPath returned Sent.
+    pub fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket) {
+        mark_local2_dedup(
+            &mut self.local2_last_quoted,
+            &ticket.dk,
+            &ticket.fingerprint,
+            ticket.block,
+            false,
+            self.dedup_rule,
+        );
+    }
+
     #[cfg(test)]
     fn set_dedup_rule(&mut self, rule: DedupRule) {
         self.dedup_rule = rule;
@@ -728,6 +749,12 @@ impl<'w> Pipeline<'w> {
 
     fn local2_dedup_blocks(&self, key: &(String, String, u64), fingerprint: &str) -> bool {
         self.local2_last_quoted.get(key).is_some_and(|entry| entry == fingerprint)
+    }
+
+    /// Test-mock observation for proving the exact estimate ticket was committed after OrderPath::Sent.
+    #[cfg(all(feature = "test-mock", debug_assertions))]
+    pub fn local2_ticket_is_committed(&self, ticket: &Local2DedupTicket) -> bool {
+        self.local2_last_quoted.get(&ticket.dk) == Some(&ticket.fingerprint)
     }
 
     /// `time.monotonic()` under the clock.
@@ -1823,11 +1850,20 @@ impl<'w> Pipeline<'w> {
 
         let t_after_post_gates = rh_hotpath::clock::mono_ns();
 
-        mark_local2_dedup(&mut self.local2_last_quoted, &cand.dk, &cand.fp,
-            cand.sig.block_number, cand.gate_in_flight_at_estimate, self.dedup_rule);
-        self.scheduler_stats.local2_orders_emitted += 1;
-
+        let block = cand.sig.block_number;
+        let gate_in_flight_at_estimate = cand.gate_in_flight_at_estimate;
         let mut rs = ReplaySignal::new(cand.sig, "order".to_string(), Some(est_val), Some(order_val));
+        if self.dedup_winner_on_sent && self.dedup_rule == DedupRule::BPrime {
+            rs.local2_dedup_ticket = Some(Local2DedupTicket {
+                dk: cand.dk,
+                fingerprint: cand.fp,
+                block,
+            });
+        } else {
+            mark_local2_dedup(&mut self.local2_last_quoted, &cand.dk, &cand.fp,
+                block, gate_in_flight_at_estimate, self.dedup_rule);
+        }
+        self.scheduler_stats.local2_orders_emitted += 1;
         rs.t_after_judge_gates = Some(cand.t_after_judge_gates);
         rs.t_after_window_lookup = Some(cand.t_after_window_lookup);
         rs.t_after_prescreen = Some(cand.t_after_prescreen);
@@ -1844,9 +1880,9 @@ impl<'w> Pipeline<'w> {
     /// Outside that B′ exception, the signal was fully evaluated against precisely this
     /// state; a later log in the same block that leaves both pools' state unchanged would
     /// re-derive the identical estimate. In `all` mode that repeat is answered with
-    /// `DEDUP_UNCHANGED_STATE`, so best1 answers it the same way. Consequence: for every
-    /// later signal, best1's dedup decision equals what `all` mode would decide, and the
-    /// winner's own entry is written by `build_candidate_order` as before. If suppressed
+    /// `DEDUP_UNCHANGED_STATE`, so best1 answers it the same way. In live mode the winner's
+    /// own ticket is committed by the runner only after OrderPath returns Sent; deterministic
+    /// replay/shadow keeps its simulated-order write in `build_candidate_order`. If suppressed
     /// signals did NOT mark, a repeat log would re-evaluate them, pick a new winner among
     /// them and emit a second order on state the engine already evaluated.
     fn build_suppressed_candidate_signal(
@@ -2593,6 +2629,85 @@ mod bprime_dedup_tests {
         assert!(old.local2_dedup_blocks(&key, &fingerprint));
     }
 
+    #[test]
+    fn live_winner_dedup_is_committed_only_after_sent_ticket() {
+        let watchlist_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/test_watchlist.json");
+        let watchlist = load_watchlist(&watchlist_path).unwrap();
+        let config = Config::default();
+        let mut pipeline = Pipeline::new(&config, &watchlist, None, TaxCache::default(), PairPersistenceTable::default(), None);
+        pipeline.set_winner_dedup_on_sent(true);
+
+        // true→false + Sent: the estimate-entry snapshot is preserved in the ticket, then
+        // the successful submit commits exactly its original key/fingerprint.
+        let old_flight = Arc::new(AtomicBool::new(true));
+        let read_flight = old_flight.clone();
+        pipeline.set_gate_in_flight_reader(Arc::new(move || read_flight.load(Ordering::Acquire)));
+        let first = mock_candidate(true);
+        let key = first.dk.clone();
+        let fp = first.fp.clone();
+        let signal = pipeline.build_candidate_order(first, 500, 1);
+        assert_eq!(signal.local2_dedup_ticket.as_ref().map(|t| t.dk.clone()), Some(key.clone()));
+        assert!(!pipeline.local2_dedup_blocks(&key, &fp));
+        old_flight.store(false, Ordering::Release);
+        pipeline.record_local2_order_sent(signal.local2_dedup_ticket.unwrap());
+        assert!(pipeline.local2_dedup_blocks(&key, &fp));
+        println!("TICKET_CASE true_to_false result=Sent committed=true duplicate_blocked=true");
+
+        // false→true + Gate refusal (or any other non-Sent result): no early write exists
+        // to roll back, so once the external flight clears the opportunity remains eligible.
+        let mut rejected = Pipeline::new(&config, &watchlist, None, TaxCache::default(), PairPersistenceTable::default(), None);
+        rejected.set_winner_dedup_on_sent(true);
+        let reject_key = mock_candidate(false).dk.clone();
+        let reject_fp = mock_candidate(false).fp.clone();
+        let rejected_signal = rejected.build_candidate_order(mock_candidate(false), 500, 2);
+        assert!(rejected_signal.local2_dedup_ticket.is_some());
+        assert!(!rejected.local2_dedup_blocks(&reject_key, &reject_fp));
+        let later_retry = rejected.build_candidate_order(mock_candidate(false), 500, 3);
+        assert!(later_retry.order.is_some(), "Gate rejection leaves same opportunity retryable");
+        assert!(!rejected.local2_dedup_blocks(&reject_key, &reject_fp));
+        println!("TICKET_CASE false_to_true result=GateRefused committed=false retry_candidate_built=true");
+
+        // A non-Gate submit error follows the same no-commit rule. This represents the
+        // caller not invoking record_local2_order_sent for every non-Sent OrderResult.
+        let failed = rejected.build_candidate_order(mock_candidate(false), 500, 4);
+        assert!(failed.local2_dedup_ticket.is_some());
+        assert!(!rejected.local2_dedup_blocks(&reject_key, &reject_fp));
+        println!("TICKET_CASE submit_error result=Error committed=false duplicate_blocked=false");
+
+        // Normal false→Sent marks only this candidate's ticket before the next signal.
+        let sent = rejected.build_candidate_order(mock_candidate(false), 500, 5);
+        let ticket = sent.local2_dedup_ticket.unwrap();
+        assert_eq!(ticket.dk, reject_key);
+        assert_eq!(ticket.fingerprint, reject_fp);
+        rejected.record_local2_order_sent(ticket);
+        assert!(rejected.local2_dedup_blocks(&reject_key, &reject_fp));
+        println!("TICKET_CASE false_to_false result=Sent exact_ticket_committed=true duplicate_blocked=true");
+    }
+
+    #[test]
+    fn shadow_and_best1_nonwinner_dedup_semantics_remain_unchanged() {
+        let watchlist_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/test_watchlist.json");
+        let watchlist = load_watchlist(&watchlist_path).unwrap();
+        let config = Config::default();
+        let mut shadow = Pipeline::new(&config, &watchlist, None, TaxCache::default(), PairPersistenceTable::default(), None);
+        let candidate = mock_candidate(false);
+        let key = candidate.dk.clone();
+        let fp = candidate.fp.clone();
+        let signal = shadow.build_candidate_order(candidate, 500, 1);
+        assert!(signal.local2_dedup_ticket.is_none(), "default replay/shadow simulates successful construction inline");
+        assert!(shadow.local2_dedup_blocks(&key, &fp));
+
+        let mut live = Pipeline::new(&config, &watchlist, None, TaxCache::default(), PairPersistenceTable::default(), None);
+        live.set_winner_dedup_on_sent(true);
+        let nonwinner = mock_candidate(true);
+        let nonwinner_key = nonwinner.dk.clone();
+        let nonwinner_fp = nonwinner.fp.clone();
+        let suppressed = live.build_suppressed_candidate_signal(nonwinner);
+        assert!(suppressed.local2_dedup_ticket.is_none());
+        assert!(!live.local2_dedup_blocks(&nonwinner_key, &nonwinner_fp));
+        println!("TICKET_CASE shadow=unchanged best1_nonwinner_snapshot_in_flight=not_marked");
+    }
+
     #[derive(Clone, Debug, PartialEq, Eq, Hash)]
     struct SignalId(u64, u64, String, String);
 
@@ -2621,6 +2736,9 @@ mod bprime_dedup_tests {
         let pair_persistence = PairPersistenceTable::load_from_file(pair_path).expect("load pair persistence");
         let mut pipeline = Pipeline::new(&config, &watchlist, rpc, tax_cache, pair_persistence, config.eth_price_usd);
         pipeline.set_dedup_rule(rule);
+        if rule == DedupRule::BPrime {
+            pipeline.set_winner_dedup_on_sent(true);
+        }
         pipeline.scheduled_apply_mode = true;
         let active = Arc::new(AtomicBool::new(false));
         let reader_active = active.clone();
@@ -2661,6 +2779,14 @@ mod bprime_dedup_tests {
             active.store(schedule.contains(&(log.block, log.log_index)), Ordering::Release);
             if let LogOutcome::Applied { signals, .. } = pipeline.handle_log(&log) {
                 for signal in signals {
+                    // A deterministic replay treats every constructed order as a successful
+                    // submit. This models OrderPath::Sent explicitly while keeping the exact
+                    // live commit API exercised; replay has no live Gate side effects.
+                    if signal.order.is_some() {
+                        if let Some(ticket) = signal.local2_dedup_ticket.clone() {
+                            pipeline.record_local2_order_sent(ticket);
+                        }
+                    }
                     estimates += usize::from(signal.estimate.is_some());
                     orders += usize::from(signal.order.is_some());
                     observed.push(ObservedSignal { id: SignalId(log.block, log.log_index,

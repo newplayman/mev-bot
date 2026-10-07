@@ -14,7 +14,7 @@ path = "src/main.rs"
 
 [features]
 default = []
-test-mock = ["rh_submit/test-mock", "rh_sender/test-mock", "rh_ctl/test-helpers"]
+test-mock = ["rh_submit/test-mock", "rh_sender/test-mock", "rh_ctl/test-helpers", "rh_replay/test-mock"]
 live = ["rh_submit/live", "rh_sender/live", "rh_ctl/live"]
 perf = []
 

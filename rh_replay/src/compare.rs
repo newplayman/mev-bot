@@ -363,6 +363,10 @@ pub struct ReplaySignal {
     pub gate_outcome: String,
     pub estimate: Option<serde_json::Value>,
     pub order: Option<serde_json::Value>,
+    /// In-memory identity for the B′ winner opportunity. It is deliberately excluded
+    /// from replay/diagnostic JSON and is consumed only after OrderPath returns Sent.
+    #[serde(skip)]
+    pub local2_dedup_ticket: Option<Local2DedupTicket>,
     #[serde(skip)]
     pub gate_decision_ns: Option<u64>,
     #[serde(skip)]
@@ -393,6 +397,7 @@ impl ReplaySignal {
             gate_outcome,
             estimate,
             order,
+            local2_dedup_ticket: None,
             gate_decision_ns: Some(now),
             order_built_ns,
             t_after_judge_gates: None,
@@ -401,6 +406,15 @@ impl ReplaySignal {
             t_after_post_gates: None,
         }
     }
+}
+
+/// Exact local2 dedup identity carried from the estimate that built an order.
+/// This is process-local metadata, never part of any external schema.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Local2DedupTicket {
+    pub dk: (String, String, u64),
+    pub fingerprint: String,
+    pub block: u64,
 }
 
 pub fn compare_estimate(
