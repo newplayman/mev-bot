@@ -69,6 +69,168 @@ fn keccak256_hex(bytes: &[u8]) -> String {
     format!("0x{}", hex::encode(out))
 }
 
+#[derive(Debug, PartialEq, Eq)]
+struct DecodedEip1559Tx {
+    chain_id: u64,
+    nonce: u64,
+    max_priority_fee_per_gas: u128,
+    max_fee_per_gas: u128,
+    gas_limit: u64,
+    to: [u8; 20],
+    value: u128,
+    data: Vec<u8>,
+}
+
+fn decode_rlp_item(input: &[u8]) -> Result<(Vec<u8>, &[u8]), String> {
+    if input.is_empty() {
+        return Err("unexpected end of input".into());
+    }
+    let b0 = input[0];
+    if b0 < 0x80 {
+        Ok((vec![b0], &input[1..]))
+    } else if b0 <= 0xb7 {
+        let len = (b0 - 0x80) as usize;
+        if input.len() < 1 + len {
+            return Err("rlp item truncated".into());
+        }
+        Ok((input[1..1 + len].to_vec(), &input[1 + len..]))
+    } else if b0 < 0xc0 {
+        let len_of_len = (b0 - 0xb7) as usize;
+        if input.len() < 1 + len_of_len {
+            return Err("rlp length header truncated".into());
+        }
+        let mut len = 0usize;
+        for &b in &input[1..1 + len_of_len] {
+            len = (len << 8) | (b as usize);
+        }
+        let start = 1 + len_of_len;
+        if input.len() < start + len {
+            return Err("rlp long item truncated".into());
+        }
+        Ok((input[start..start + len].to_vec(), &input[start + len..]))
+    } else if b0 <= 0xf7 {
+        let len = (b0 - 0xc0) as usize;
+        if input.len() < 1 + len {
+            return Err("rlp list truncated".into());
+        }
+        Ok((input[1..1 + len].to_vec(), &input[1 + len..]))
+    } else {
+        let len_of_len = (b0 - 0xf7) as usize;
+        if input.len() < 1 + len_of_len {
+            return Err("rlp list length header truncated".into());
+        }
+        let mut len = 0usize;
+        for &b in &input[1..1 + len_of_len] {
+            len = (len << 8) | (b as usize);
+        }
+        let start = 1 + len_of_len;
+        if input.len() < start + len {
+            return Err("rlp long list truncated".into());
+        }
+        Ok((input[start..start + len].to_vec(), &input[start + len..]))
+    }
+}
+
+fn decode_rlp_list(input: &[u8]) -> Result<(Vec<Vec<u8>>, &[u8]), String> {
+    if input.is_empty() {
+        return Err("unexpected end of input for list".into());
+    }
+    let b0 = input[0];
+    if b0 < 0xc0 {
+        return Err(format!("expected list prefix >= 0xc0, got 0x{:02x}", b0));
+    }
+    let (list_payload, rest) = decode_rlp_item(input)?;
+    let mut items = Vec::new();
+    let mut cursor = &list_payload[..];
+    while !cursor.is_empty() {
+        let (item, next_cursor) = decode_rlp_item(cursor)?;
+        items.push(item);
+        cursor = next_cursor;
+    }
+    Ok((items, rest))
+}
+
+fn rlp_bytes_to_u128(bytes: &[u8]) -> Result<u128, String> {
+    if bytes.len() > 16 {
+        return Err(format!("integer overflow: {} bytes > 16", bytes.len()));
+    }
+    let mut val = 0u128;
+    for &b in bytes {
+        val = (val << 8) | (b as u128);
+    }
+    Ok(val)
+}
+
+fn rlp_bytes_to_u64(bytes: &[u8]) -> Result<u64, String> {
+    let v = rlp_bytes_to_u128(bytes)?;
+    u64::try_from(v).map_err(|e| e.to_string())
+}
+
+fn decode_raw_eip1559_tx(raw: &[u8]) -> Result<DecodedEip1559Tx, String> {
+    if raw.is_empty() {
+        return Err("empty raw tx".into());
+    }
+    if raw[0] != 0x02 {
+        return Err(format!(
+            "expected EIP-1559 type prefix 0x02, got 0x{:02x}",
+            raw[0]
+        ));
+    }
+    let (items, _) = decode_rlp_list(&raw[1..])?;
+    if items.len() < 8 {
+        return Err(format!(
+            "expected at least 8 items in EIP-1559 payload, got {}",
+            items.len()
+        ));
+    }
+    let chain_id = rlp_bytes_to_u64(&items[0])?;
+    let nonce = rlp_bytes_to_u64(&items[1])?;
+    let max_priority_fee_per_gas = rlp_bytes_to_u128(&items[2])?;
+    let max_fee_per_gas = rlp_bytes_to_u128(&items[3])?;
+    let gas_limit = rlp_bytes_to_u64(&items[4])?;
+    if items[5].len() != 20 {
+        return Err(format!(
+            "expected 20-byte 'to' address, got {}",
+            items[5].len()
+        ));
+    }
+    let mut to = [0u8; 20];
+    to.copy_from_slice(&items[5]);
+    let value = rlp_bytes_to_u128(&items[6])?;
+    let data = items[7].clone();
+
+    Ok(DecodedEip1559Tx {
+        chain_id,
+        nonce,
+        max_priority_fee_per_gas,
+        max_fee_per_gas,
+        gas_limit,
+        to,
+        value,
+        data,
+    })
+}
+
+#[test]
+fn test_decode_raw_eip1559_round_trip() {
+    let to_bytes = [0x11u8; 20];
+    let data_bytes = vec![0x22u8; 100];
+    let r = [0x33u8; 32];
+    let s = [0x44u8; 32];
+    let encoded = rh_signer::rlp::encode_eip1559_signed_payload(
+        4663, 7, 10, 20, 300_000, &to_bytes, 0, &data_bytes, 1, &r, &s,
+    );
+    let decoded = decode_raw_eip1559_tx(&encoded).expect("decode");
+    assert_eq!(decoded.chain_id, 4663);
+    assert_eq!(decoded.nonce, 7);
+    assert_eq!(decoded.max_priority_fee_per_gas, 10);
+    assert_eq!(decoded.max_fee_per_gas, 20);
+    assert_eq!(decoded.gas_limit, 300_000);
+    assert_eq!(decoded.to, to_bytes);
+    assert_eq!(decoded.value, 0);
+    assert_eq!(decoded.data, data_bytes);
+}
+
 fn pad_addr(addr: &str) -> String {
     let clean = addr.trim().strip_prefix("0x").unwrap_or(addr.trim());
     format!("0x{:0>64}", clean.to_ascii_lowercase())
@@ -720,7 +882,7 @@ fn test_l6_e2e_full_chain_order_outcome_and_ack() {
     let mut env = TestEnv::new(ReceiptScenario::Success, seq.port);
 
     let order = sample_order_json("ord-l6-success");
-    let inj = env.write_order(order);
+    let inj = env.write_order(order.clone());
     env.args.push("--test-inject-orders".into());
     env.args.push(inj);
     env.args.push("--test-inject-delay-ms".into());
@@ -762,6 +924,78 @@ fn test_l6_e2e_full_chain_order_outcome_and_ack() {
 
     assert_eq!(summary["orders_sent"], 1);
     assert_eq!(seq.received_txs.lock().unwrap().len(), 1);
+
+    // T1: decode raw signed tx received by mock sequencer and assert fields
+    let raw_hex = &seq.received_txs.lock().unwrap()[0];
+    let raw_bytes = hex::decode(raw_hex.strip_prefix("0x").unwrap_or(raw_hex))
+        .expect("valid raw tx hex");
+    let decoded_tx = decode_raw_eip1559_tx(&raw_bytes).expect("decode eip1559 raw tx");
+
+    let to_addr = format!("0x{}", hex::encode(decoded_tx.to));
+    assert!(
+        to_addr.eq_ignore_ascii_case(EXECUTOR_ADDR),
+        "to address {} must match EXECUTOR_ADDR {}",
+        to_addr,
+        EXECUTOR_ADDR
+    );
+    assert_eq!(decoded_tx.chain_id, 4663, "chainId must be 4663");
+
+    let plan_cfg_json: Value = serde_json::from_str(
+        r#"{"executor_version":"v2","min_effective_excess_bps":3.0,"v2_guard_band":"profit_band","v2_guard_residual_cap":"on","v2_guard_residual_gas":"once","max_amount_in_by_asset":{"0x5fc5360d0400a0fd4f2af552add042d716f1d168":500000000,"0x0bd7d308f8e1639fab988df18a8011f41eacad73":"10000000000000000000"}}"#,
+    )
+    .unwrap();
+    let plan_cfg = rh_plan::types::LivePlanConfig::from_json(&plan_cfg_json);
+    let norm_order = crate::order_adapter::normalize_pipeline_order(&order);
+    let token_quote = norm_order
+        .get("arb_plan")
+        .and_then(|p| p.get("tokenQuote"))
+        .and_then(|t| t.as_str())
+        .unwrap_or("");
+    let quote_token_usd = if token_quote.eq_ignore_ascii_case(WETH_ADDR) {
+        2705.0
+    } else {
+        1.0
+    };
+    let decimals = *plan_cfg
+        .quote_tokens
+        .get(&token_quote.to_ascii_lowercase())
+        .unwrap_or(&6);
+
+    let planned = rh_plan::build_live_plan(
+        &norm_order,
+        80_507_010,
+        1,
+        1,
+        2705.0,
+        quote_token_usd,
+        &plan_cfg,
+        Some(plan_cfg.gas_limit_est),
+    )
+    .expect("build live plan");
+
+    let (floor_raw, _) = rh_plan::math::compute_gross_min_profit(
+        plan_cfg.gas_limit_est,
+        1,
+        2705.0,
+        plan_cfg.gas_buffer,
+        0.0,
+        plan_cfg.target_net_usd,
+        quote_token_usd,
+        decimals,
+    )
+    .expect("compute gross min profit floor");
+
+    let (decoded_plan, _guards) = rh_signer::abi::decode_execute_arb_guarded(&decoded_tx.data)
+        .expect("calldata must decode as executeArbGuarded");
+    assert_eq!(
+        decoded_plan.min_profit, planned.min_profit_raw,
+        "encoded minProfit must equal planned minProfit"
+    );
+    assert!(decoded_plan.min_profit > 0, "minProfit must be > 0");
+    assert!(
+        decoded_plan.min_profit >= floor_raw,
+        "minProfit must be >= gas-inclusive floor"
+    );
 
     // Verify presend journal wrote intent & outcome
     let j = PresendJournal::open(&env.state_dir.join("presend_intent.bin")).unwrap();
@@ -1349,4 +1583,123 @@ fn test_l6_process_drill_child() {
             std::thread::sleep(Duration::from_secs(1));
         }
     }
+}
+
+/// Kills M16b through the engine live lib path:
+/// Reserve a permit, set shutdown/halted, then commit -> must be refused.
+#[test]
+fn test_m16b_commit_recheck_shutdown_or_halt_refused() {
+    let _guard = lock_env();
+    let tmp = tempdir().unwrap();
+    std::fs::set_permissions(tmp.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+
+    let state_file = tmp.path().join("submitter_state.json");
+    let kill_file = tmp.path().join("LIVE_STOP");
+    let journal_path = tmp.path().join("presend_intent.bin");
+    let events_path = tmp.path().join("events.jsonl");
+
+    use rh_ctl::Clock;
+    let clock = Arc::new(rh_ctl::clock::MockClock::new(1000));
+    let state_flock = rh_ctl::flock::StateFlock::acquire(&state_file);
+    let kill_checker = rh_ctl::kill_file::KillFileChecker::new(kill_file);
+    let journal = Arc::new(rh_ctl::journal::PresendJournal::open(&journal_path).expect("open journal"));
+    let events = Arc::new(rh_ctl::events::EventsLogger::open(&events_path).expect("open events"));
+    let tracker = Arc::new(rh_ctl::OutcomeTracker::new());
+
+    let cfg = rh_ctl::gate::GateConfig {
+        mode: "live".to_string(),
+        armed: true,
+        cli_confirmed: true,
+        max_quote_lag_blocks: 100,
+        max_head_age_ms: 300,
+        initial_nonce: 0,
+        executor: EXECUTOR_ADDR.to_string(),
+        require_nonce_snapshot: true,
+        nonce_ahead_grace_ns: 0,
+        poller_stale_bound_ns: 0,
+        poller_continuous_stale_halt_ns: 0,
+    };
+
+    let shutdown_flag = Arc::new(AtomicBool::new(false));
+    let gate = Arc::new(
+        rh_ctl::gate::Gate::new(
+            clock.clone(),
+            cfg,
+            state_flock,
+            kill_checker,
+            journal,
+            events,
+            tracker,
+        )
+        .with_shutdown_flag(shutdown_flag.clone()),
+    );
+
+    let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
+        0,
+        0,
+        clock.monotonic_now_ns(),
+    ));
+    gate.set_nonce_snapshot(snapshot);
+
+    gate.grant_lease(&rh_ctl::types::GrantLease {
+        seq: 1,
+        ts_ms: 1000,
+        lease_id: "lease-m16b-01".to_string(),
+        max_orders: 100_000,
+        max_spend_wei: 10_000_000_000_000_000,
+        max_gas_wei_per_order: 100_000_000_000_000,
+        ttl_s: 3600,
+        nonce_expected: 0,
+    })
+    .expect("grant lease");
+
+    gate.process_heartbeat(&rh_ctl::types::Heartbeat {
+        seq: 2,
+        ts_ms: 1000,
+        governor_ok: true,
+        daily_remaining_wei: 1_000_000_000_000_000_000,
+        lease_id: Some("lease-m16b-01".to_string()),
+        lease_ttl_refreshed: true,
+    });
+
+    let order = rh_ctl::gate::CheckOrder {
+        order_id: "ord-m16b".to_string(),
+        quote_block: 100,
+        head_block: 100,
+        now_unix: clock.wall_now_ms() as f64 / 1000.0,
+        nonce: 0,
+        worst_case_wei: 1000,
+    };
+
+    // 1. Reserve permit
+    let mut permit = gate.check_and_reserve(&order).expect("reserve");
+
+    // 2. Set shutdown
+    shutdown_flag.store(true, Ordering::SeqCst);
+
+    // 3. Commit must be refused with Halted
+    let res = gate.commit_sent(&mut permit, "0xabcdef".to_string(), 1);
+    match res {
+        Err(rh_ctl::error::CtlError::CommitRefused(rh_ctl::error::RefusalReason::Halted)) => {}
+        other => panic!("expected CommitRefused(Halted), got {:?}", other),
+    }
+
+    assert!(!permit.is_committed());
+    assert_eq!(gate.local_nonce(), 0, "nonce must not advance");
+    drop(permit);
+
+    // 4. Also test halt
+    shutdown_flag.store(false, Ordering::SeqCst);
+    let order2 = rh_ctl::gate::CheckOrder {
+        order_id: "ord-m16b-halt".to_string(),
+        ..order
+    };
+    let mut permit2 = gate.check_and_reserve(&order2).expect("reserve permit2");
+    gate.halt("m16b-halt-test");
+    let res2 = gate.commit_sent(&mut permit2, "0xabcdef".to_string(), 1);
+    match res2 {
+        Err(rh_ctl::error::CtlError::CommitRefused(rh_ctl::error::RefusalReason::Halted)) => {}
+        other => panic!("expected CommitRefused(Halted), got {:?}", other),
+    }
+    assert!(!permit2.is_committed());
 }
