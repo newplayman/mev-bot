@@ -6,7 +6,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tempfile::{tempdir, TempDir};
@@ -115,7 +115,7 @@ fn serve_rpc_conn(mut s: TcpStream, stop: Arc<AtomicBool>, balance_mode: Arc<Ato
     }
 }
 
-fn spawn_fake_node_ws(stop: Arc<AtomicBool>, outage: Arc<AtomicBool>) -> String {
+fn spawn_fake_node_ws(stop: Arc<AtomicBool>, outage: Arc<AtomicBool>, head_updates: Arc<AtomicU64>) -> String {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     l.set_nonblocking(true).unwrap();
     let url = format!("ws://127.0.0.1:{}", l.local_addr().unwrap().port());
@@ -127,6 +127,7 @@ fn spawn_fake_node_ws(stop: Arc<AtomicBool>, outage: Arc<AtomicBool>) -> String 
                     let _ = s.set_read_timeout(Some(Duration::from_millis(100)));
                     let stop2 = stop.clone();
                     let outage2 = outage.clone();
+                    let head_updates2 = head_updates.clone();
                     std::thread::spawn(move || {
                         let Ok(mut ws) = tungstenite::accept(s) else { return };
                         while !stop2.load(Ordering::Relaxed) {
@@ -139,6 +140,7 @@ fn spawn_fake_node_ws(stop: Arc<AtomicBool>, outage: Arc<AtomicBool>) -> String 
                                     let v: Value = serde_json::from_str(&t).unwrap_or(Value::Null);
                                     let id = v.get("id").cloned().unwrap_or(json!(0));
                                     let res = if v["method"] == "eth_blockNumber" {
+                                        head_updates2.fetch_add(1, Ordering::SeqCst);
                                         json!(format!("0x{:x}", HEAD))
                                     } else {
                                         json!("0xabc123")
@@ -211,6 +213,8 @@ pub(crate) struct Env {
     pub(crate) fixture_stop: Arc<AtomicBool>,
     pub(crate) node_outage: Arc<AtomicBool>,
     #[allow(dead_code)]
+    pub(crate) node_head_updates: Arc<AtomicU64>,
+    #[allow(dead_code)]
     rpc_balance_mode: Arc<AtomicU8>,
     pub(crate) args: Vec<String>,
 }
@@ -225,9 +229,10 @@ impl Env {
         let sock = d.join("ctl.sock");
         let fixture_stop = Arc::new(AtomicBool::new(false));
         let node_outage = Arc::new(AtomicBool::new(false));
+        let node_head_updates = Arc::new(AtomicU64::new(0));
         let rpc_balance_mode = Arc::new(AtomicU8::new(0));
         let rpc = spawn_fake_rpc(fixture_stop.clone(), rpc_balance_mode.clone());
-        let ws = spawn_fake_node_ws(fixture_stop.clone(), node_outage.clone());
+        let ws = spawn_fake_node_ws(fixture_stop.clone(), node_outage.clone(), node_head_updates.clone());
 
         // empty watchlist (no pools => no bootstrap RPC), empty tax cache / pair persistence
         let wl = d.join("watchlist.json");
@@ -305,6 +310,7 @@ impl Env {
             stop: Arc::new(AtomicBool::new(false)),
             fixture_stop,
             node_outage,
+            node_head_updates,
             rpc_balance_mode,
             args,
         }

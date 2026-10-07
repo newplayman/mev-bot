@@ -88,6 +88,41 @@ fn wait_for(path: &Path, needle: &str, timeout: Duration, child: &mut ChildGuard
     panic!("timed out waiting for {needle} in {}; bridge_events={event_summary:?}; engine_events={engine_summary:?}; ctl_trace={trace_summary:?}; bridge log: {}", path.display(), details.replace('\n', " | ").chars().rev().take(3000).collect::<String>().chars().rev().collect::<String>());
 }
 
+fn wait_for_event(
+    path: &Path,
+    timeout: Duration,
+    child: &mut ChildGuard,
+    predicate: impl Fn(&Value) -> bool,
+) -> Vec<Value> {
+    let until = Instant::now() + timeout;
+    while Instant::now() < until {
+        let text = fs::read_to_string(path).unwrap_or_default();
+        let events: Vec<Value> = text.lines().filter_map(|line| serde_json::from_str(line).ok()).collect();
+        if events.iter().any(&predicate) {
+            return events;
+        }
+        if let Some(status) = child.0.try_wait().expect("poll bridge child") {
+            panic!("bridge exited before structured event in {}: {status}; events={events:?}", path.display());
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    let text = fs::read_to_string(path).unwrap_or_default();
+    panic!("timed out waiting for structured event in {}; complete events={:?}", path.display(), text.lines().filter_map(|line| serde_json::from_str::<Value>(line).ok()).collect::<Vec<_>>());
+}
+
+fn wait_for_json(path: &Path, timeout: Duration) -> Value {
+    let until = Instant::now() + timeout;
+    while Instant::now() < until {
+        if let Ok(text) = fs::read_to_string(path) {
+            if let Ok(value) = serde_json::from_str::<Value>(text.trim()) {
+                return value;
+            }
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    panic!("timed out waiting for structured test observation at {}", path.display());
+}
+
 struct ChildGuard(std::process::Child);
 
 impl Drop for ChildGuard {
@@ -118,8 +153,9 @@ fn spawn_version_proxy(proxy_path: PathBuf, engine_path: PathBuf) -> thread::Joi
         while reader.read_line(&mut line).unwrap_or(0) > 0 {
             if let Ok(mut value) = serde_json::from_str::<Value>(line.trim()) {
                 if value["type"] == "hello" { value["version"] = Value::String("0.4".to_string()); }
-                writeln!(bridge_side, "{value}").unwrap();
-                bridge_side.flush().unwrap();
+                if writeln!(bridge_side, "{value}").and_then(|_| bridge_side.flush()).is_err() {
+                    break;
+                }
             }
             line.clear();
         }
@@ -661,10 +697,7 @@ fn jb2_engine_restart_replays_unacked_outcome_once() { recovery_case(true); }
 #[test]
 fn jf_feed_outage_halts_and_refuses_after_recovery() {
     let bridge = bridge_dir();
-    if !bridge.exists() {
-        eprintln!("Skipping jf: bridge checkout not found at {}", bridge.display());
-        return;
-    }
+    assert!(bridge.exists(), "accepted bridge checkout required at {}", bridge.display());
 
     let mut env = Env::new("mock-live", &[]);
     let root = env.tmp.path().to_path_buf();
@@ -672,6 +705,8 @@ fn jf_feed_outage_halts_and_refuses_after_recovery() {
     let out = root.join("jf-out");
     let limits = root.join("jf-limits.toml");
     let log = root.join("jf-bridge.log");
+    let trigger = root.join("jf-release-injection");
+    let observation_path = root.join("jf-injection-observation.json");
     fs::create_dir_all(state.join("governor")).unwrap();
     fs::create_dir_all(&out).unwrap();
     write_test_limits(&limits);
@@ -683,12 +718,13 @@ fn jf_feed_outage_halts_and_refuses_after_recovery() {
     )]);
     // Set short threshold to simulate prolonged outage in test:
     // max_head_age_ms = 200, head_stale_halt_ms = 500 (> 200 per K3).
-    // Inject order with delay so it arrives during or after recovery.
+    // Injection is held until the test has observed both a structured halt and recovered head updates.
     env.args.extend([
         "--max-head-age-ms".into(), "200".into(),
         "--head-stale-halt-ms".into(), "500".into(),
-        "--test-inject-delay-ms".into(), "1000".into(),
         "--test-inject-orders".into(), order,
+        "--test-inject-trigger-file".into(), trigger.display().to_string(),
+        "--test-inject-observation-file".into(), observation_path.display().to_string(),
     ]);
 
     let engine = env.start();
@@ -719,30 +755,53 @@ fn jf_feed_outage_halts_and_refuses_after_recovery() {
     let events_path = out.join("bridge_events.jsonl");
     // 1. Wait for bridge to connect and establish session
     let _ = wait_for(&events_path, "HELLO_RECEIVED", Duration::from_secs(10), &mut child);
+    let baseline_head_updates = env.node_head_updates.load(Ordering::SeqCst);
+    assert!(baseline_head_updates > 0, "engine must receive real loopback head updates before outage");
 
     // 2. Trigger node outage (simulate prolonged feed/head outage)
     env.set_node_outage(true);
 
     // 3. Engine observes head age > head_stale_halt_ms (500ms) and halts with alert NODE_HEAD_STALE_PROLONGED
     // Bridge receives halted message from engine and transitions to halted state
-    let bridge_events = wait_for(
+    let bridge_events = wait_for_event(
         &events_path,
-        "NODE_HEAD_STALE_PROLONGED",
         Duration::from_secs(10),
         &mut child,
+        |event| event["kind"] == "BRIDGE_HALTED" && event["reason"] == "RUST_HALTED: NODE_HEAD_STALE_PROLONGED",
     );
-    assert!(bridge_events.contains("BRIDGE_HALTED"), "bridge must halt on prolonged head outage alert: {bridge_events}");
-    assert!(bridge_events.contains("RUST_HALTED: NODE_HEAD_STALE_PROLONGED"), "bridge log must record RUST_HALTED reason: {bridge_events}");
+    assert!(bridge_events.iter().any(|event| {
+        event["kind"] == "MSG_RX"
+            && event["msg_type"] == "halted"
+            && event["msg"]["reason"] == "NODE_HEAD_STALE_PROLONGED"
+    }), "bridge must record the complete structured Rust halted message: {bridge_events:?}");
 
     // 4. Heads resume (outage cleared)
+    let outage_head_updates = env.node_head_updates.load(Ordering::SeqCst);
     env.set_node_outage(false);
-    thread::sleep(Duration::from_millis(500));
+    let recovery_deadline = Instant::now() + Duration::from_secs(10);
+    while env.node_head_updates.load(Ordering::SeqCst) <= outage_head_updates {
+        assert!(Instant::now() < recovery_deadline, "loopback node did not resume head updates");
+        thread::sleep(Duration::from_millis(10));
+    }
+    fs::write(&trigger, b"release\n").unwrap();
+    let injection_observation = wait_for_json(&observation_path, Duration::from_secs(10));
+    let halted_event_ts = bridge_events.iter().find(|event| event["kind"] == "BRIDGE_HALTED").unwrap()["ts"].as_f64().unwrap();
+    assert!(injection_observation["wall_ts"].as_f64().unwrap() >= halted_event_ts, "post-recovery injection timestamp must follow bridge halt: {injection_observation}");
+    assert_eq!(injection_observation["head_fresh"], true, "injection must reach OrderPath after head recovery: {injection_observation}");
+    assert_eq!(injection_observation["halt_latched"], true, "halt latch must remain set after recovery: {injection_observation}");
+    assert_eq!(injection_observation["halt_reason"], "NODE_HEAD_STALE_PROLONGED");
+    assert_eq!(injection_observation["order_result"]["kind"], "error", "halted gate must reject the post-recovery submission: {injection_observation}");
+    assert!(injection_observation["order_result"]["error"].as_str().is_some_and(|error| error.contains("Halted")), "injection must be rejected by Submitter's halted gate: {injection_observation}");
 
-    // 5. Engine must remain latched halted; no order sent across recovery without operator resume
+    // 5. Engine must remain latched halted; the post-recovery injection is refused and never sent.
     let summary = env.finish(engine);
     drop(child);
+    eprintln!("JF_EVIDENCE bridge_halted_ts={halted_event_ts} post_recovery_order={injection_observation} summary_orders_processed={} summary_orders_sent={} refusal_counts={}", summary["orders_processed"], summary["orders_sent"], summary["refusal_counts"]);
 
     assert_eq!(summary["orders_sent"], 0, "halted engine must send 0 orders even after head recovery: {summary}");
+    assert_eq!(summary["orders_processed"], 1, "injected post-recovery opportunity must reach OrderPath: {summary}");
+    assert_eq!(summary["orders_refused"], 1, "the post-recovery opportunity must be counted as refused: {summary}");
+    assert_eq!(summary["refusal_counts"]["submit_halted_Submitter is halted due to previous failure or gate latch"], 1, "the latched halted gate must account for the refusal: {summary}");
     let seq_received = summary["mock_sequencer_received_hex"].as_array().unwrap();
     assert_eq!(seq_received.len(), 0, "no order may reach mock sequencer after prolonged outage: {summary}");
 

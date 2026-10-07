@@ -249,6 +249,16 @@ pub struct RunArgs {
     #[arg(long, hide = true, default_value_t = 0)]
     pub test_inject_delay_ms: u64,
 
+    /// Test-only external release file for deterministic injected-order timing.
+    #[cfg(feature = "test-mock")]
+    #[arg(long, hide = true)]
+    pub test_inject_trigger_file: Option<PathBuf>,
+
+    /// Test-only observation file written after the injected order reaches OrderPath.
+    #[cfg(feature = "test-mock")]
+    #[arg(long, hide = true)]
+    pub test_inject_observation_file: Option<PathBuf>,
+
     /// Session id used in order ids (default rhengine<unix time>)
     #[arg(long)]
     pub run_id: Option<String>,
@@ -1595,7 +1605,18 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             && {
                 #[cfg(feature = "test-mock")]
                 {
-                    gate.is_governor_ok() && !gate.current_lease_id().is_empty()
+                    args.test_inject_trigger_file.as_ref().is_none_or(|path| path.exists())
+                }
+                #[cfg(not(feature = "test-mock"))]
+                {
+                    true
+                }
+            }
+            && {
+                #[cfg(feature = "test-mock")]
+                {
+                    let explicitly_released = args.test_inject_trigger_file.as_ref().is_some_and(|path| path.exists());
+                    explicitly_released || (gate.is_governor_ok() && !gate.current_lease_id().is_empty())
                 }
                 #[cfg(all(test, not(feature = "test-mock")))]
                 {
@@ -1631,7 +1652,26 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 t_feed_arrival: feed_ns,
                 detected_at_utc: now_wall,
             };
-            let _ = order_path.handle_order(&o, &st, current_head);
+            let _result = order_path.handle_order(&o, &st, current_head);
+            #[cfg(feature = "test-mock")]
+            if let Some(path) = &args.test_inject_observation_file {
+                let observation = match &_result {
+                    crate::order_flow::OrderResult::Sent { order_id, tx_hash } => json!({"kind":"sent","order_id":order_id,"tx_hash":tx_hash}),
+                    crate::order_flow::OrderResult::RefusedByMode { order_id } => json!({"kind":"refused_by_mode","order_id":order_id}),
+                    crate::order_flow::OrderResult::Refused { code, detail } => json!({"kind":"refused","code":code,"detail":detail}),
+                    crate::order_flow::OrderResult::Error(error) => json!({"kind":"error","error":error}),
+                };
+                let observation = json!({
+                    "order_result": observation,
+                    "head_fresh": gate.head_is_fresh(),
+                    "halt_latched": gate.is_halt_latched(),
+                    "halt_reason": gate.halt_reason(),
+                    "head": current_head,
+                    "mono_ns": t,
+                    "wall_ts": now_wall,
+                });
+                std::fs::write(path, format!("{observation}\n"))?;
+            }
             #[cfg(feature = "test-mock")]
             if let Some(snapshot) = &mock_nonce_snapshot {
                 snapshot.update(gate.local_nonce(), current_head, rh_hotpath::clock::mono_ns());
