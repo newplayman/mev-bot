@@ -344,10 +344,6 @@ fn spawn_mock_ws(stop: Arc<AtomicBool>, connected: Arc<AtomicBool>) -> String {
                         let Ok(mut ws) = tungstenite::accept(s) else {
                             return;
                         };
-                        // This fixture models an already-synced local node. Publish a fresh head
-                        // after the mock WebSocket handshake so L6 tests exercise the live head
-                        // gate without depending on transport-frame timing.
-                        rh_hotpath::node::report_latest_node_head(0x4cc7082);
                         connected2.store(true, Ordering::Release);
                         while !stop2.load(Ordering::Relaxed) {
                             match ws.read() {
@@ -717,6 +713,8 @@ fn test_l6_e2e_full_chain_order_outcome_and_ack() {
     let inj = env.write_order(order);
     env.args.push("--test-inject-orders".into());
     env.args.push(inj);
+    env.args.push("--test-inject-delay-ms".into());
+    env.args.push("500".into());
 
     let h = env.start();
     let mut bridge = BridgeClient::connect(&env.ctl_sock);
@@ -779,6 +777,8 @@ fn test_l6_e2e_receipt_timeout_expired_unknown() {
     let inj = env.write_order(order);
     env.args.push("--test-inject-orders".into());
     env.args.push(inj);
+    env.args.push("--test-inject-delay-ms".into());
+    env.args.push("500".into());
 
     let h = env.start();
     let mut bridge = BridgeClient::connect(&env.ctl_sock);
@@ -1117,6 +1117,8 @@ fn test_l6_process_drill_child() {
     let inj = env.write_order(sample_order_json("ord-l6-process-stop"));
     env.args.push("--test-inject-orders".into());
     env.args.push(inj);
+    env.args.push("--test-inject-delay-ms".into());
+    env.args.push("500".into());
 
     if mode == "sigkill" {
         // Parent kills immediately after the durable order_sent message.

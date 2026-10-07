@@ -1497,6 +1497,13 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             // an order that names a feed tx waits until the feed delivered something
             && (feed_events > 0 || injected.last().is_some_and(|o| o.get("_test_tx_hash").is_none()))
         {
+            // Unit/e2e injected orders have no feed event to carry a node head. Model the mock
+            // node publishing its current head at dispatch so these tests exercise the same
+            // freshness gate with a deterministic fresh sample.
+            #[cfg(all(test, feature = "live"))]
+            if mode == EngineMode::Live {
+                rh_hotpath::node::report_latest_node_head(current_head);
+            }
             let o = injected.pop().unwrap();
             let now_wall = SystemTime::now()
                 .duration_since(SystemTime::UNIX_EPOCH)
