@@ -488,6 +488,12 @@ fn fetch_block_with_after_rpc_hook<F: FnOnce()>(
         .seal_canonical(seal, response)
         .map_err(|e| format!("canonical seal rejected: {e:?}"))?;
     state.record_sealed(block, before, batch.logs())?;
+    if Instant::now() >= total_deadline
+        || rh_hotpath::clock::mono_ns().saturating_sub(began)
+            >= timeout.as_nanos().min(u64::MAX as u128) as u64
+    {
+        return Err("canonical verification timeout while recording sealed history".into());
+    }
     Ok((batch, before))
 }
 
@@ -654,17 +660,19 @@ mod tests {
     fn canonical_late_ws_arrival_merges_before_completion_clock_is_sampled() {
         let state=no_obs();
         let (requests,_)=bounded(1);let (_tx,results)=bounded(1);
+        let observation_bytes=Arc::new(AtomicUsize::new(0));
         let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:state.clone(),
-            observation_bytes:Arc::new(AtomicUsize::new(0))};
+            observation_bytes:observation_bytes.clone()};
         let mut rpc=mock(vec![hdr(10,12,9),json!([rpc_log(10,12,0,&[1,2])]).to_string(),hdr(10,12,9)]);
         let late_recv=AtomicU64::new(0);
         let (batch,_)=fetch_block_with_after_rpc_hook(&mut rpc,10,[9;32],1,&[],"fp",Duration::from_secs(2),
-            state,Arc::new(AtomicUsize::new(0)),|| {
+            state,observation_bytes.clone(),|| {
                 let event=ws_event(10,[12;32],0,vec![1,2]);
                 late_recv.store(event.recv_ns,Ordering::Release);
                 worker.observe_ws_log(&event,1).expect("matching delayed WS observation should be merged");
             }).unwrap();
         assert_eq!(batch.logs().len(),1);
+        assert_eq!(observation_bytes.load(Ordering::Acquire),0,"drained WS bytes return to zero without underflow");
         let recv=late_recv.load(Ordering::Acquire);
         assert!(recv>batch.verification_started_ns(),"test late log should arrive after RPC verification began");
         assert!(batch.completed_ns()>recv,"finished_ns must be sampled after the delayed observation is merged");
