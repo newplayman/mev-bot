@@ -297,7 +297,7 @@ def check_health_file(
     if age > max_age_s:
         return False, f"health_file_stale_age={age:.4f}s>limit={max_age_s:.4f}s"
 
-    if data.get("fail_closed") is True:
+    if data.get("fail_closed") is not False:
         return False, f"health_fail_closed_reason={data.get('verdict_reason', 'unknown')}"
     if data.get("healthy") is not True:
         return False, f"health_status_not_healthy={data.get('status', 'unknown')}"
@@ -396,6 +396,8 @@ class HttpRpcTransport(BaseTransport):
         if not pause_path:
             raise GuardViolationError("Pause file path is mandatory for HttpRpcTransport")
 
+        if type(max_subcalls) is not int or not 0 < max_subcalls <= 20 or type(max_wall_s) is bool or not 0 < max_wall_s <= 20:
+            raise GuardViolationError("Finite live budget must be <=20 seconds / 20 subcalls")
         self.rpc_url = rpc_url
         self.health_path = health_path
         self.pause_path = pause_path
@@ -594,8 +596,8 @@ class AssetIdentityCollector:
             resp_id = resp.get("id")
             if isinstance(resp_id, bool):
                 raise JsonRpcProtocolError("Response ID cannot be a boolean value")
-            if resp_id is None:
-                raise JsonRpcProtocolError("Response is missing 'id' field")
+            if type(resp_id) is not int or resp_id not in expected_ids:
+                raise JsonRpcProtocolError("Unexpected or non-integer response ID")
             if resp_id in seen_ids:
                 raise JsonRpcProtocolError(f"Duplicate response ID received: {resp_id}")
             seen_ids.add(resp_id)
@@ -653,8 +655,16 @@ class AssetIdentityCollector:
         if not block_num_raw or not block_hash:
             raise JsonRpcProtocolError("Latest header missing number or hash")
 
-        block_num_int = int(block_num_raw, 16) if isinstance(block_num_raw, str) and block_num_raw.startswith("0x") else int(block_num_raw)
-        canonical_header_hash = str(block_hash).lower()
+        if not isinstance(block_num_raw, str) or not block_num_raw.startswith("0x"):
+            raise JsonRpcProtocolError("Initial header number must be hex quantity")
+        block_num_int = int(block_num_raw, 16)
+        if type(block_num_raw) is bool or block_num_int < 0 or not isinstance(block_hash, str) or len(block_hash) != 66 or not block_hash.startswith("0x"):
+            raise JsonRpcProtocolError("Invalid initial header number/hash")
+        try:
+            bytes.fromhex(block_hash[2:])
+        except ValueError as e:
+            raise JsonRpcProtocolError("Header hash not hex") from e
+        canonical_header_hash = block_hash.lower()
 
         # Step 2: Query both tokens runtime code and EIP1967 slot under pinned EIP-1898
         eip1898_block = {"blockHash": canonical_header_hash, "requireCanonical": True}
@@ -709,7 +719,13 @@ class AssetIdentityCollector:
                 tokens_data[tok]["error"] = resp["error"]
                 continue
 
-            res_val = resp.get("result", "")
+            res_val = resp.get("result")
+            if not isinstance(res_val, str) or not res_val.startswith("0x") or len(res_val) % 2:
+                raise JsonRpcProtocolError("Code/storage result is not canonical hex")
+            try:
+                bytes.fromhex(res_val[2:])
+            except ValueError as e:
+                raise JsonRpcProtocolError("Code/storage result is not hex") from e
             if kind == "getCode":
                 code_str = str(res_val).lower() if res_val else "0x"
                 tokens_data[tok]["runtime_code_raw"] = code_str
@@ -772,6 +788,9 @@ class AssetIdentityCollector:
         if not isinstance(re_header, dict):
             raise JsonRpcProtocolError("Re-read header returned non-dict response")
 
+        re_number = re_header.get("number")
+        if type(re_number) is bool or not isinstance(re_number, str) or int(re_number, 16) != block_num_int:
+            raise HeaderChangedError("Rechecked header number differs")
         re_hash = str(re_header.get("hash", "")).lower()
         if re_hash != canonical_header_hash:
             raise HeaderChangedError(
@@ -1015,10 +1034,7 @@ class AssetIdentityCollector:
         with open(doc_out_path, "w", encoding="utf-8") as f:
             f.write(markdown_content)
 
-        # Also write/update repository documentation path ops/tri3/T035_ASSETIDENTITY_CN.md
-        REPO_DOC_PATH.parent.mkdir(parents=True, exist_ok=True)
-        with open(REPO_DOC_PATH, "w", encoding="utf-8") as f:
-            f.write(markdown_content)
+        # Runtime artifacts remain bounded to the explicitly selected OUT_DIR.
 
         return raw_path, evidence_path, doc_out_path
 

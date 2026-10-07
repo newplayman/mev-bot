@@ -56,4 +56,4 @@
 - **调用约束**: `ONLY code/storage/header queries; NO eth_call to withdraw/deposit/mint/burn/bridge/wallet`
 
 ---
-*报告由 `tools/chain_census/t035_assetidentity.py` 自动生成，生成时间: 2026-10-07 22:47:05 UTC*
+*报告由 `tools/chain_census/t035_assetidentity.py` 自动生成，生成时间: 2026-10-07 22:47:44 UTC*

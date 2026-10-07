@@ -186,7 +186,7 @@ class TestT035AssetIdentity(unittest.TestCase):
         collector = AssetIdentityCollector(transport=MissingIdTransport())
         with self.assertRaises(JsonRpcProtocolError) as ctx:
             collector.collect()
-        self.assertIn("Missing expected response IDs", str(ctx.exception))
+        self.assertIn("Unexpected or non-integer response ID", str(ctx.exception))
 
     def test_envelope_invalid_reject(self) -> None:
         """Ensures invalid JSON-RPC version envelope is rejected."""
