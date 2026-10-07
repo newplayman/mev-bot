@@ -9,6 +9,8 @@ mod fixtures;
 use fixtures::{pipeline_shaped_order, Env};
 use serde_json::Value;
 use std::fs::{self, File};
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
@@ -63,6 +65,27 @@ fn json_lines(path: &Path) -> Vec<Value> {
         .lines()
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect()
+}
+
+fn spawn_version_proxy(proxy_path: PathBuf, engine_path: PathBuf) -> thread::JoinHandle<()> {
+    let listener = UnixListener::bind(proxy_path).expect("bind version proxy UDS");
+    thread::spawn(move || {
+        let (mut bridge_side, _) = listener.accept().expect("accept bridge proxy connection");
+        let engine_side = UnixStream::connect(engine_path).expect("connect proxy to engine UDS");
+        let mut bridge_reader = bridge_side.try_clone().unwrap();
+        let mut engine_writer = engine_side.try_clone().unwrap();
+        thread::spawn(move || { let _ = std::io::copy(&mut bridge_reader, &mut engine_writer); });
+        let mut reader = BufReader::new(engine_side);
+        let mut line = String::new();
+        while reader.read_line(&mut line).unwrap_or(0) > 0 {
+            if let Ok(mut value) = serde_json::from_str::<Value>(line.trim()) {
+                if value["type"] == "hello" { value["version"] = Value::String("0.4".to_string()); }
+                writeln!(bridge_side, "{value}").unwrap();
+                bridge_side.flush().unwrap();
+            }
+            line.clear();
+        }
+    })
 }
 
 /// JA: the accepted bridge grants a lease, receives one engine-signed mock tx,
@@ -215,4 +238,47 @@ fn jc_lease_less_heartbeat_survives_three_timeouts() {
     let summary = env.finish(engine);
     drop(child);
     assert_eq!(summary["orders_sent"], 0, "heartbeat-only case must remain order-free: {summary}");
+}
+
+/// JD: a local proxy mutates hello.version and the accepted bridge must fail closed before sending.
+#[test]
+#[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge e21edb65; mock only"]
+fn jd_wrong_hello_version_fails_closed() {
+    let bridge = bridge_dir();
+    let mut env = Env::new("mock-live", &[]);
+    let root = env.tmp.path().to_path_buf();
+    let state = root.join("jd-state");
+    let out = root.join("jd-out");
+    let limits = root.join("jd-limits.toml");
+    let log = root.join("jd-bridge.log");
+    let proxy = root.join("proxy.sock");
+    fs::create_dir_all(&state).unwrap();
+    fs::create_dir_all(&out).unwrap();
+    fs::write(&limits, "[meta]\napproved_by_user = true\n\n[governor]\nmax_borrow_wei_per_trade = { WETH = 10000000000000000000, USDG = 10000000000, USDC = 10000000000 }\nmax_gas_wei_per_trade = 50000000000000000\nmax_gas_wei_per_day = 100000000000000000\nmax_loss_usd_per_day = 100.0\nmax_consecutive_failures = 3\ntotal_stop_loss_usd = 100.0\nstop_loss_baseline_usd = 100.0\nmin_eoa_balance_wei = 1\n\n[plan]\ngas_limit_est = 700000\ngas_buffer = 1.5\n").unwrap();
+    let rpc = env.args.windows(2).find(|pair| pair[0] == "--rpc-url").unwrap()[1].clone();
+    assert!(rpc.starts_with("http://127.0.0.1:"));
+    let inject = env.write_orders(&[pipeline_shaped_order("0x2222222222222222222222222222222222222222")]);
+    env.args.extend(["--test-inject-orders".into(), inject]);
+    let engine = env.start();
+    env.wait_sock();
+    let proxy_thread = spawn_version_proxy(proxy.clone(), env.sock.clone());
+    let file = File::create(log).unwrap();
+    let mut child = ChildGuard(Command::new(python())
+        .current_dir(&bridge)
+        .arg(bridge.join("tools/live/hotpath_bridge.py"))
+        .args(["--ctl-sock", proxy.to_str().unwrap(), "--state-dir", state.to_str().unwrap(),
+            "--limits-file", limits.to_str().unwrap(), "--read-rpc-url", &rpc, "--out-dir", out.to_str().unwrap(),
+            "--accept-mock-live"])
+        .env_remove("LIVE_TRADING")
+        .stdout(Stdio::from(file.try_clone().unwrap()))
+        .stderr(Stdio::from(file))
+        .spawn().expect("spawn bridge behind local version proxy"));
+    let events_path = out.join("bridge_events.jsonl");
+    let events_text = wait_for(&events_path, "HELLO_UNSUPPORTED_VERSION", Duration::from_secs(10), &mut child);
+    let summary = env.finish(engine);
+    drop(child);
+    proxy_thread.join().expect("version proxy thread");
+    assert!(events_text.contains("HELLO_REJECTED_VERSION"), "bridge did not reject injected v0.4 hello: {events_text}");
+    assert_eq!(summary["orders_sent"], 0, "wrong-version bridge must never permit send: {summary}");
+    assert_eq!(summary["mock_sequencer_received_hex"].as_array().unwrap().len(), 0, "mock sequencer received tx despite bad hello");
 }
