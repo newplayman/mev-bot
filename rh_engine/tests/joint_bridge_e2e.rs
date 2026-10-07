@@ -39,6 +39,7 @@ fn assert_bridge_isolated(root: &Path, ctl: &Path, state: &Path, limits: &Path, 
     assert!(rpc.starts_with("http://127.0.0.1:") || rpc.starts_with("http://localhost:"), "non-loopback bridge RPC: {rpc}");
 }
 
+#[allow(clippy::too_many_arguments)]
 fn spawn_mock_bridge(root: &Path, bridge: &Path, ctl: &Path, state: &Path, limits: &Path, rpc: &str, out: &Path, log: &Path) -> ChildGuard {
     assert_bridge_isolated(root, ctl, state, limits, rpc, out);
     fs::create_dir_all(state.join("governor")).unwrap();
