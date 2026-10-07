@@ -160,6 +160,9 @@ pub struct CanonicalBatchResult {
     pub get_logs_rpc_ns: u64,
     pub after_header_rpc_ns: u64,
     pub head_proof_wait_ns: u64,
+    pub raw_log_count: usize,
+    pub response_bytes: usize,
+    pub local_filter_ns: u64,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -169,6 +172,9 @@ struct CanonicalRpcTimings {
     before_header_rpc_ns: u64,
     get_logs_rpc_ns: u64,
     after_header_rpc_ns: u64,
+    raw_log_count: usize,
+    response_bytes: usize,
+    local_filter_ns: u64,
 }
 
 impl CanonicalBatchWorker {
@@ -291,6 +297,9 @@ impl CanonicalBatchWorker {
                                     get_logs_rpc_ns: rpc_timings.get_logs_rpc_ns,
                                     after_header_rpc_ns: rpc_timings.after_header_rpc_ns,
                                     head_proof_wait_ns,
+                                    raw_log_count: rpc_timings.raw_log_count,
+                                    response_bytes: rpc_timings.response_bytes,
+                                    local_filter_ns: rpc_timings.local_filter_ns,
                                 };
                                 if result_tx.send(Ok(result)).is_err() {
                                     return;
@@ -413,6 +422,16 @@ fn rpc_hex_u64(value: Option<&Value>, name: &str) -> Result<u64, String> {
     u64::from_str_radix(clean, 16).map_err(|e| format!("{name} invalid: {e}"))
 }
 
+fn validate_response_limits(response_bytes: usize, raw_log_count: usize) -> Result<(), &'static str> {
+    if response_bytes > MAX_RESPONSE_BYTES {
+        return Err("canonical log response exceeds fixed max bytes");
+    }
+    if raw_log_count > MAX_LOGS_PER_BLOCK {
+        return Err("canonical log response exceeds fixed max logs");
+    }
+    Ok(())
+}
+
 fn header(rpc: &mut dyn RpcClient, block: u64, deadline: Instant) -> Result<([u8; 32], [u8; 32], u64), String> {
     let value = rpc_value(
         rpc,
@@ -453,7 +472,7 @@ fn fetch_block(
     observation_bytes: Arc<AtomicUsize>,
 ) -> Result<(VerifiedBlockBatch, [u8; 32]), String> {
     fetch_block_with_timing(rpc, block, expected_parent, epoch, addresses, fingerprint, timeout,
-        observations, observation_bytes).map(|(batch, hash, _)| (batch, hash))
+        observations, observation_bytes).map(|(batch, hash, _, _)| (batch, hash))
 }
 
 #[cfg(test)]
@@ -467,9 +486,9 @@ fn fetch_block_with_timing(
     timeout: Duration,
     observations: Arc<Mutex<ObservationState>>,
     observation_bytes: Arc<AtomicUsize>,
-) -> Result<(VerifiedBlockBatch, [u8; 32], Option<u64>), String> {
-    fetch_block_with_after_rpc_hook_timed(rpc, block, expected_parent, epoch, addresses, fingerprint, timeout,
-        observations, observation_bytes, || {})
+) -> Result<(VerifiedBlockBatch, [u8; 32], Option<u64>, CanonicalRpcTimings), String> {
+    fetch_block_with_head_proof_until(rpc, block, expected_parent, epoch, addresses, fingerprint,
+        timeout, Instant::now() + timeout, None, observations, observation_bytes, || {})
 }
 
 #[cfg(test)]
@@ -557,7 +576,7 @@ fn fetch_block_with_head_proof_until<F: FnOnce()>(
     if parent != expected_parent {
         return Err("parent hash discontinuity".into());
     }
-    let mut filter = json!({"blockHash": rh_replay::types::format_b256(&before), "address": addresses,
+    let mut filter = json!({"blockHash": rh_replay::types::format_b256(&before),
         "topics": [rh_hotpath::event::CORPUS_TOPICS]});
     let get_logs_started = Instant::now();
     let logs_value = rpc_value(rpc, "eth_getLogs", &[filter.take()],total_deadline)?;
@@ -565,15 +584,20 @@ fn fetch_block_with_head_proof_until<F: FnOnce()>(
     let response_bytes = serde_json::to_vec(&logs_value)
         .map_err(|e| e.to_string())?
         .len();
-    if response_bytes > MAX_RESPONSE_BYTES {
-        return Err("canonical log response exceeds fixed max bytes".into());
-    }
     let logs = logs_value
         .as_array()
         .ok_or("eth_getLogs response is not an array")?;
-    if logs.len() > MAX_LOGS_PER_BLOCK {
-        return Err("canonical log response exceeds fixed max logs".into());
-    }
+    validate_response_limits(response_bytes, logs.len()).map_err(str::to_owned)?;
+    let raw_log_count = logs.len();
+    let local_filter_started = Instant::now();
+    let address_set: std::collections::HashSet<[u8; 20]> = addresses.iter()
+        .map(|address| rh_replay::types::parse_address(address).map_err(|e| format!("invalid configured filter address: {e}")))
+        .collect::<Result<_, _>>()?;
+    let mut seen_log_indices = std::collections::HashSet::with_capacity(logs.len());
+    let mut seen_identities = std::collections::HashSet::with_capacity(logs.len());
+    let allowed_topics: std::collections::HashSet<[u8; 32]> = rh_hotpath::event::CORPUS_TOPICS.iter()
+        .map(|topic| rh_replay::types::parse_b256(topic).expect("static corpus topic is valid"))
+        .collect();
     let stamp_ns = rh_hotpath::clock::mono_ns().max(began + 1);
     let stamp_wall = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -581,10 +605,10 @@ fn fetch_block_with_head_proof_until<F: FnOnce()>(
         .as_secs_f64();
     let mut response = Vec::with_capacity(logs.len());
     for value in logs {
-        rh_replay::types::parse_b256(value.get("transactionHash").and_then(Value::as_str).ok_or("log transactionHash missing")?)
+        let tx_hash = rh_replay::types::parse_b256(value.get("transactionHash").and_then(Value::as_str).ok_or("log transactionHash missing")?)
             .map_err(|e| format!("invalid log transactionHash: {e}"))?;
-        rpc_hex_u64(value.get("transactionIndex"), "log transactionIndex")?;
-        rpc_hex_u64(value.get("logIndex"), "log logIndex")?;
+        let tx_index = rpc_hex_u64(value.get("transactionIndex"), "log transactionIndex")?;
+        let log_index = rpc_hex_u64(value.get("logIndex"), "log logIndex")?;
         if rpc_hex_u64(value.get("blockNumber"), "log blockNumber")? != block { return Err("log blockNumber mismatch".into()); }
         let hash_text = value
             .get("blockHash")
@@ -594,11 +618,33 @@ fn fetch_block_with_head_proof_until<F: FnOnce()>(
         if log_hash != before {
             return Err("log blockHash differs from queried header".into());
         }
-        let raw: RawLog =
-            serde_json::from_value(value.clone()).map_err(|e| format!("malformed RPC log: {e}"))?;
+        if value.get("removed") != Some(&Value::Bool(false)) {
+            return Err("RPC log removed missing or not false".into());
+        }
+        let address_text = value.get("address").and_then(Value::as_str).ok_or("log address missing")?;
+        let address = rh_replay::types::parse_address(address_text).map_err(|e| format!("invalid log address: {e}"))?;
+        let topics = value.get("topics").and_then(Value::as_array).ok_or("log topics missing or not array")?;
+        if topics.is_empty() { return Err("log topics empty".into()); }
+        let mut parsed_topics = Vec::with_capacity(topics.len());
+        for topic in topics {
+            let text = topic.as_str().ok_or("log topic is not a string")?;
+            parsed_topics.push(rh_replay::types::parse_b256(text).map_err(|e| format!("invalid log topic: {e}"))?);
+        }
+        if !allowed_topics.contains(&parsed_topics[0]) { return Err("log topic0 outside exact 9-topic domain".into()); }
+        let data_text = value.get("data").and_then(Value::as_str).ok_or("log data missing or not hex string")?;
+        let data_hex = data_text.strip_prefix("0x").ok_or("log data missing 0x prefix")?;
+        if data_hex.len() % 2 != 0 { return Err("log data has odd hex width".into()); }
+        hex::decode(data_hex).map_err(|e| format!("invalid log data hex: {e}"))?;
+        let identity = (log_hash, tx_hash, log_index);
+        if !seen_identities.insert(identity) { return Err("duplicate raw log identity".into()); }
+        if !seen_log_indices.insert(log_index) { return Err("duplicate raw block-global logIndex".into()); }
+        if !address_set.contains(&address) {
+            continue;
+        }
+        let raw: RawLog = serde_json::from_value(value.clone()).map_err(|e| format!("malformed RPC log: {e}"))?;
         let mut log = raw.decode().map_err(|e| format!("RPC log decode: {e}"))?;
-        if log.block != block || log.removed {
-            return Err("RPC log block mismatch or removed=true".into());
+        if log.block != block || log.removed || log.tx_hash != tx_hash || log.tx_index != tx_index || log.log_index != log_index {
+            return Err("RPC log decoded identity mismatch or removed=true".into());
         }
         log.recv_ns = Some(stamp_ns);
         log.recv_wall = Some(stamp_wall);
@@ -609,6 +655,7 @@ fn fetch_block_with_head_proof_until<F: FnOnce()>(
             applied_jobs: Vec::new(),
         });
     }
+    let local_filter_ns = local_filter_started.elapsed().as_nanos().min(u64::MAX as u128) as u64;
     response.sort_by_key(|entry| (entry.log.tx_index, entry.log.log_index));
     let after_header_started = Instant::now();
     let (after, after_parent, after_number) = header(rpc, block,total_deadline)?;
@@ -695,6 +742,9 @@ fn fetch_block_with_head_proof_until<F: FnOnce()>(
             before_header_rpc_ns,
             get_logs_rpc_ns,
             after_header_rpc_ns,
+            raw_log_count,
+            response_bytes,
+            local_filter_ns,
         },
     ))
 }
@@ -715,6 +765,13 @@ mod tests {
         assert!(validate_catchup_span(100, 1124, true).unwrap_err().contains("1024"));
         assert!(validate_catchup_span(100, 131, false).is_ok()); // normal cap: 32 blocks
         assert!(validate_catchup_span(100, 132, false).unwrap_err().contains("32"));
+    }
+
+    #[test]
+    fn broad_response_caps_keep_existing_full_raw_limits() {
+        assert!(validate_response_limits(MAX_RESPONSE_BYTES, MAX_LOGS_PER_BLOCK).is_ok());
+        assert_eq!(validate_response_limits(MAX_RESPONSE_BYTES + 1, 0), Err("canonical log response exceeds fixed max bytes"));
+        assert_eq!(validate_response_limits(0, MAX_LOGS_PER_BLOCK + 1), Err("canonical log response exceeds fixed max logs"));
     }
     struct MockRpc {
         replies: VecDeque<String>,
@@ -750,9 +807,10 @@ mod tests {
     }
     fn no_obs() -> Arc<Mutex<ObservationState>> { Arc::new(Mutex::new(ObservationState::new(9))) }
     fn no_count() -> Arc<AtomicUsize> { Arc::new(AtomicUsize::new(0)) }
+    fn aa_addresses() -> Vec<String> { vec![format!("0x{}", hex::encode([0xaa;20]))] }
 
     fn rpc_log(block:u64,hash:u8,index:u64,data:&[u8])->Value {
-        json!({"address":format!("0x{}",hex::encode([0xaa;20])),"topics":[rh_replay::types::format_b256(&[7;32])],
+        json!({"address":format!("0x{}",hex::encode([0xaa;20])),"topics":[rh_hotpath::event::CORPUS_TOPICS[0]],
             "data":format!("0x{}",hex::encode(data)),"blockNumber":format!("0x{block:x}"),
             "blockHash":rh_replay::types::format_b256(&[hash;32]),"transactionHash":rh_replay::types::format_b256(&[8;32]),
             "transactionIndex":"0x0","logIndex":format!("0x{index:x}"),"removed":false})
@@ -762,14 +820,15 @@ mod tests {
         rh_hotpath::event::NodeFullLogEvent {recv_ns:rh_hotpath::clock::mono_ns(),
             recv_wall_bits:Some(SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs_f64().to_bits()),
             parsed_ns:rh_hotpath::clock::mono_ns(),block,tx_hash:[8;32],tx_index:0,log_index:index,address:[0xaa;20],
-            topic0:[7;32],removed:false,data_len:data.len(),topics:vec![[7;32]],data,block_hash:Some(hash)}
+            topic0:rh_replay::types::parse_b256(rh_hotpath::event::CORPUS_TOPICS[0]).unwrap(),removed:false,data_len:data.len(),
+            topics:vec![rh_replay::types::parse_b256(rh_hotpath::event::CORPUS_TOPICS[0]).unwrap()],data,block_hash:Some(hash)}
     }
 
     #[test]
     fn canonical_rpc_only_log_retains_acquisition_clock_without_ws_provenance() {
         let log=rpc_log(10,12,1,&[1,2]);
         let mut rpc=mock(vec![hdr(10,12,9),json!([log]).to_string(),hdr(10,12,9)]);
-        let (batch,_)=fetch_block(&mut rpc,10,[9;32],1,&[],"fp",Duration::from_secs(2),no_obs(),no_count()).unwrap();
+        let (batch,_)=fetch_block(&mut rpc,10,[9;32],1,&aa_addresses(),"fp",Duration::from_secs(2),no_obs(),no_count()).unwrap();
         assert_eq!(batch.logs().len(),1);
         assert!(batch.logs()[0].log.recv_ns.is_some(),"RPC acquisition clock remains available");
         assert_eq!(batch.first_observed_ns(),None,"RPC data is not a WS observation");
@@ -803,6 +862,81 @@ mod tests {
                 "eth_getBlockByNumber"
             ]
         );
+    }
+
+    #[test]
+    fn broad_topic_query_validates_raw_then_projects_exact_address_set() {
+        let watched = rpc_log(10, 12, 1, &[1, 2]);
+        let mut unrelated = rpc_log(10, 12, 0, &[0xde, 0xad]);
+        unrelated["address"] = json!(format!("0x{}", hex::encode([0xbb; 20])));
+        let mut rpc = mock(vec![hdr(10, 12, 9), json!([unrelated, watched]).to_string(), hdr(10, 12, 9)]);
+        let (batch, _, _, timing) = fetch_block_with_timing(
+            &mut rpc, 10, [9; 32], 1, &aa_addresses(), "fp", Duration::from_secs(2), no_obs(), no_count()
+        ).unwrap();
+        assert_eq!(batch.logs().len(), 1);
+        assert_eq!(batch.logs()[0].log.log_index, 1);
+        assert_eq!(timing.raw_log_count, 2);
+        assert!(timing.response_bytes > 0);
+        assert!(timing.local_filter_ns > 0);
+        let filter = &rpc.params[1][0];
+        assert!(filter.get("address").is_none(), "broad query must omit address filter");
+        assert_eq!(filter["blockHash"], rh_replay::types::format_b256(&[12; 32]));
+        assert_eq!(filter["topics"], json!([rh_hotpath::event::CORPUS_TOPICS]));
+    }
+
+    #[test]
+    fn broad_filter_keeps_all_v4_manager_logs_regardless_of_topic1_watchlist() {
+        let manager = rh_replay::types::format_address(&rh_replay::replay::V4_POOL_MANAGER_ADDRESS);
+        let mut v4 = rpc_log(10, 12, 1, &[0x99]);
+        v4["address"] = json!(manager.clone());
+        v4["topics"] = json!([rh_hotpath::event::CORPUS_TOPICS[4], rh_replay::types::format_b256(&[0xfe; 32])]);
+        let mut rpc = mock(vec![hdr(10, 12, 9), json!([v4]).to_string(), hdr(10, 12, 9)]);
+        let (batch, _, _, timing) = fetch_block_with_timing(
+            &mut rpc, 10, [9; 32], 1, &[manager], "fp", Duration::from_secs(2), no_obs(), no_count()
+        ).unwrap();
+        assert_eq!(batch.logs().len(), 1, "manager event with an unrelated topic1 remains in the legacy address-filter projection");
+        assert_eq!(timing.raw_log_count, 1);
+    }
+
+    #[test]
+    fn broad_raw_validation_rejects_bad_unrelated_logs_before_projection() {
+        let mut wrong_hash = rpc_log(10, 13, 0, &[1]);
+        wrong_hash["address"] = json!(format!("0x{}", hex::encode([0xbb; 20])));
+        let mut removed = rpc_log(10, 12, 0, &[1]);
+        removed["address"] = json!(format!("0x{}", hex::encode([0xbb; 20])));
+        removed["removed"] = json!(true);
+        let mut malformed_hex = rpc_log(10, 12, 0, &[1]);
+        malformed_hex["address"] = json!(format!("0x{}", hex::encode([0xbb; 20])));
+        malformed_hex["data"] = json!("0xgg");
+        let mut bad_topic = rpc_log(10, 12, 0, &[1]);
+        bad_topic["address"] = json!(format!("0x{}", hex::encode([0xbb; 20])));
+        bad_topic["topics"] = json!([rh_replay::types::format_b256(&[0x55; 32])]);
+        let mut bad_topic_width = rpc_log(10, 12, 0, &[1]);
+        bad_topic_width["address"] = json!(format!("0x{}", hex::encode([0xbb; 20])));
+        bad_topic_width["topics"] = json!(["0x1234"]);
+        let mut bad_tx_hash = rpc_log(10, 12, 0, &[1]);
+        bad_tx_hash["address"] = json!(format!("0x{}", hex::encode([0xbb; 20])));
+        bad_tx_hash["transactionHash"] = json!("0x12");
+        let mut duplicate_other = rpc_log(10, 12, 0, &[2]);
+        duplicate_other["address"] = json!(format!("0x{}", hex::encode([0xbb; 20])));
+        duplicate_other["transactionHash"] = json!(rh_replay::types::format_b256(&[0x33; 32]));
+        let cases = [
+            (vec![wrong_hash], "blockHash differs"),
+            (vec![removed], "removed missing or not false"),
+            (vec![malformed_hex], "invalid log data hex"),
+            (vec![bad_topic], "topic0 outside"),
+            (vec![bad_topic_width], "invalid log topic"),
+            (vec![bad_tx_hash], "invalid log transactionHash"),
+            (vec![duplicate_other, rpc_log(10, 12, 0, &[1])], "duplicate raw block-global logIndex"),
+        ];
+        for (logs, expected) in cases {
+            let mut rpc = mock(vec![hdr(10, 12, 9), json!(logs).to_string()]);
+            let error = match fetch_block(&mut rpc, 10, [9; 32], 1, &aa_addresses(), "fp", Duration::from_secs(2), no_obs(), no_count()) {
+                Err(error) => error,
+                Ok(_) => panic!("invalid broad response was accepted"),
+            };
+            assert!(error.contains(expected), "expected {expected}, got {error}");
+        }
     }
 
     #[test]
@@ -994,7 +1128,7 @@ mod tests {
             observation_bytes:observation_bytes.clone(),result_wake};
         let mut rpc=mock(vec![hdr(10,12,9),json!([rpc_log(10,12,0,&[1,2])]).to_string(),hdr(10,12,9)]);
         let late_recv=AtomicU64::new(0);
-        let (batch,_)=fetch_block_with_after_rpc_hook(&mut rpc,10,[9;32],1,&[],"fp",Duration::from_secs(2),
+        let (batch,_)=fetch_block_with_after_rpc_hook(&mut rpc,10,[9;32],1,&aa_addresses(),"fp",Duration::from_secs(2),
             state,observation_bytes.clone(),|| {
                 let event=ws_event(10,[12;32],0,vec![1,2]);
                 late_recv.store(event.recv_ns,Ordering::Release);
@@ -1013,7 +1147,7 @@ mod tests {
         let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:state.clone(),
             observation_bytes:Arc::new(AtomicUsize::new(0)),result_wake};
         let mut rpc=mock(vec![hdr(10,12,9),json!([rpc_log(10,12,0,&[1,2])]).to_string(),hdr(10,12,9)]);
-        fetch_block(&mut rpc,10,[9;32],1,&[],"fp",Duration::from_secs(2),state,no_count()).unwrap();
+        fetch_block(&mut rpc,10,[9;32],1,&aa_addresses(),"fp",Duration::from_secs(2),state,no_count()).unwrap();
         assert!(worker.observe_ws_log(&ws_event(10,[12;32],0,vec![1,2]),1).is_ok(),"identical late payload is tolerated");
         assert_eq!(worker.observe_ws_log(&ws_event(10,[13;32],0,vec![1,2]),1),Err("late WS log blockHash conflicts with sealed canonical header"));
         assert_eq!(worker.observe_ws_log(&ws_event(10,[12;32],0,vec![1,3]),1),Err("late WS log payload conflicts with sealed canonical log"));
