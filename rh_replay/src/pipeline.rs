@@ -2785,6 +2785,19 @@ mod block_final_tests {
         b["is_v3"] = false.into(); b["venue"] = "uniswap_v2".into(); b["fee_bps"] = 30.0.into();
         RuntimeWatchlist::from_exported(serde_json::from_value(json).unwrap()).unwrap()
     }
+    fn block_final_v3_watchlist() -> RuntimeWatchlist {
+        let mut json:serde_json::Value=serde_json::from_str(include_str!("../tests/fixtures/test_watchlist.json")).unwrap();
+        let weth="0x0bd7d308f8e1639fab988df18a8011f41eacad73";let usdg="0x5fc5360d0400a0fd4f2af552add042d716f1d168";
+        let v2_factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f";
+        for address in ["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"] {
+            json["pools"][address]["token0"]=weth.into();json["pools"][address]["token1"]=usdg.into();json["pools"][address]["usd_volume"]=500000.0.into();
+        }
+        json["pools"]["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]["factory"]=v2_factory.into();
+        json["pools"]["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]["venue"]="uniswap_v2".into();
+        json["pools"]["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]["venue"]="uniswap_v3".into();
+        json["pair_index"][0]["pair"]=serde_json::json!([weth,usdg]);
+        RuntimeWatchlist::from_exported(serde_json::from_value(json).unwrap()).unwrap()
+    }
     fn sync(address: u8, index: u64, reserve1: u64) -> DecodedLog {
         let topic: [u8;32] = hex::decode("1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1").unwrap().try_into().unwrap();
         let mut data=vec![0;64]; data[24..32].copy_from_slice(&1000u64.to_be_bytes()); data[56..64].copy_from_slice(&reserve1.to_be_bytes());
@@ -2797,11 +2810,25 @@ mod block_final_tests {
         DecodedLog {address:[address;20],topics:vec![topic].into(),data,block:100,log_index:index,tx_index:0,
             removed:false,tx_hash:[1;32],recv_ns:Some(1000+index),recv_wall:Some(100.0)}
     }
+    fn liquidity_event(address:u8,block:u64,index:u64,mint:bool,amount:u128)->DecodedLog {
+        let topic_hex=if mint{crate::window::V3_MINT_TOPIC}else{crate::window::V3_BURN_TOPIC};
+        let topic:[u8;32]=hex::decode(topic_hex).unwrap().try_into().unwrap();
+        let mut lower=[0u8;32];if -196120i32<0{lower.fill(0xff);}lower[28..].copy_from_slice(&(-196120i32).to_be_bytes());
+        let mut upper=[0u8;32];upper[28..].copy_from_slice(&(-196100i32).to_be_bytes());
+        let mut data=vec![0u8;if mint{96}else{32}];let word=if mint{2}else{0};data[word*32+16..word*32+32].copy_from_slice(&amount.to_be_bytes());
+        DecodedLog{address:[address;20],topics:vec![topic,[8;32],lower,upper].into(),data,block,log_index:index,tx_index:index,
+            removed:false,tx_hash:[index as u8;32],recv_ns:Some(1000+index),recv_wall:Some(100.0)}
+    }
     fn batch(logs: Vec<DecodedLog>) -> crate::block_batch::VerifiedBlockBatch {
         let block = logs.first().map(|l| l.block).unwrap_or(100);
         let mut b=BlockBatchBuffer::new(block,[9;32],1,"fixture-filter".into(),10,10000);
         for log in logs { b.push(BufferedLog{log,block_hash:[9;32],epoch:1,applied_jobs:vec![]}).unwrap(); }
         b.seal_offline(OfflineCorpusSeal{epoch:1,input_fingerprint:"synthetic-test-subset".into(),completed_ns:2000,completed_wall:101.0}).unwrap()
+    }
+    fn batch_at(logs:Vec<DecodedLog>,completed_ns:u64)->crate::block_batch::VerifiedBlockBatch {
+        let block=logs.first().map(|l|l.block).unwrap_or(100);let mut b=BlockBatchBuffer::new(block,[9;32],1,"fixture-filter".into(),10,completed_ns+1);
+        for log in logs{b.push(BufferedLog{log,block_hash:[9;32],epoch:1,applied_jobs:vec![]}).unwrap();}
+        b.seal_offline(OfflineCorpusSeal{epoch:1,input_fingerprint:"synthetic-test-subset".into(),completed_ns,completed_wall:102.0}).unwrap()
     }
     fn canonical_empty(block:u64,completed_ns:u64)->crate::block_batch::VerifiedBlockBatch {
         let mut b=BlockBatchBuffer::new(block,[9;32],1,"fixture-filter".into(),10,completed_ns+1);
@@ -2947,6 +2974,61 @@ mod block_final_tests {
         assert!(p.advance_window_coverage(105).is_ok());
         assert!(!p.lss.windows[&key].coverage_valid);
         assert_eq!(p.lss.windows[&key].covered_through_block,None);
+    }
+
+    #[test]
+    fn block_final_v3_snapshot_refresh_replays_mint_burn_once_and_reaches_quote_path() {
+        let cfg=Config::default();let wl=block_final_v3_watchlist();
+        let mut tax=TaxCache::default();let weth="0x0bd7d308f8e1639fab988df18a8011f41eacad73";
+        for (kind,pool) in [("V2_PAIR","0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),("V3_POOL","0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")] {
+            tax.tax_results.insert(format!("{weth}|{kind}|{pool}"),serde_json::json!({"rule_version":1,"deficit_bps":0.0}));
+        }
+        let mut p=Pipeline::new(&cfg,&wl,None,tax,PairPersistenceTable::default(),Some(3000.0));
+        p.enable_block_final_runtime(100);
+        let v2=PoolId::Address([0xaa;20]);let v3=PoolId::Address([0xbb;20]);let key=pid_key(&v3);
+        p.apply_log_state(&sync_wide(0xaa,1,10_000_000_000_000_000_000,30_000_000_000));
+        p.apply_log_state(&sync_wide(0xbb,2,10_000_000_000_000_000_000,30_450_000_000));
+        let mut mint=liquidity_event(0xbb,101,1,true,100);let mut burn=liquidity_event(0xbb,101,2,false,40);
+        mint.recv_ns=Some(1500);burn.recv_ns=Some(1501);
+        p.evaluate_verified_batch(batch_at(vec![mint,burn],2000)).unwrap();
+        assert_eq!(p.liquidity_event_ledger.len(),2,"both complete canonical Mint/Burn events enter the refresh ledger");
+        let lower=-196120;let upper=-196100;
+        let mut ticks=std::collections::BTreeMap::new();ticks.insert(lower,1000i128);ticks.insert(upper,-1000i128);
+        let snapshot=||LocalTickWindow{initialized:true,pinned_block:Some(100),sqrt_price_x96:Some(ruint::aliases::U256::from(4_371_930_327_012_593_503_305_728u128)),
+            tick:Some(-196107),tick_spacing:10,fee_pips:500,liquidity:Some(ruint::aliases::U256::from(1_000_000u64)),ticks:ticks.clone(),..Default::default()};
+        for _ in 0..2 {p.batch_touched_pools=None;p.install_result(BootstrapResult{key:key.clone(),win:Some(snapshot()),calls:1,pinned:100,err:None});
+            let window=&p.lss.windows[&key];assert_eq!(window.window.ticks.get(&lower),Some(&1060));assert_eq!(window.window.ticks.get(&upper),Some(&-1060));
+            assert_eq!(window.applied_event_ids.len(),2,"fresh snapshot replays each canonical event exactly once");assert!(window.coverage_valid);
+            assert_eq!(window.window.liquidity,Some(ruint::aliases::U256::from(1_000_060u64)),"Mint/Burn active liquidity delta must not be lost or doubled on refresh");
+        }
+        let mut a=sync_wide(0xaa,3,10_000_000_000_000_000_000,30_000_000_000);a.block=102;a.recv_ns=Some(2500);
+        let mut b=sync_wide(0xbb,4,10_000_000_000_000_000_000,30_450_000_000);b.block=102;b.recv_ns=Some(2501);
+        let result=p.evaluate_verified_batch(batch_at(vec![a,b],3000)).unwrap();
+        assert_eq!(result.evaluated_pairs,vec![(v2,v3)]);
+        assert_eq!(p.lss.windows[&key].covered_through_block,Some(102));
+        assert!(p.pair_window_coverage_error(102,&v2,&v3).is_none(),"trusted replayed V3 ticks must satisfy the original pair quote gate");
+        assert!(result.pair_traces.iter().any(|t|t.outcome!=PairEvaluationOutcome::Unknown),"candidate should enter an observable existing signal/estimate gate: {:?}",result.pair_traces);
+    }
+
+    #[test]
+    fn block_final_v3_duplicate_ledger_replay_failure_stays_sticky() {
+        let cfg=Config::default();let wl=block_final_v3_watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),Some(3000.0));
+        p.enable_block_final_runtime(100);
+        let pid=PoolId::Address([0xbb;20]);let key=pid_key(&pid);let event=liquidity_event(0xbb,101,7,true,100);
+        // This malformed ledger fixture duplicates one canonical event identity. The first replay
+        // changes the tickmap; the second is rejected by LocalStateStore's event-id guard.
+        p.liquidity_event_ledger.push_back(event.clone());p.liquidity_event_ledger.push_back(event);
+        p.liquidity_ledger_start_block=Some(100);
+        let mut ticks=std::collections::BTreeMap::new();ticks.insert(-196120,1000i128);ticks.insert(-196100,-1000i128);
+        let win=LocalTickWindow{initialized:true,pinned_block:Some(100),ticks,..Default::default()};
+        p.install_result(BootstrapResult{key:key.clone(),win:Some(win),calls:1,pinned:100,err:None});
+        assert_eq!(p.lss.windows[&key].window.ticks.get(&-196120),Some(&1100));
+        assert!(!p.lss.windows[&key].coverage_valid,"one failed replay must invalidate the whole snapshot proof");
+        assert_eq!(p.lss.windows[&key].covered_through_block,None);
+        p.advance_window_coverage(105).unwrap();
+        assert!(!p.lss.windows[&key].coverage_valid);
+        assert_eq!(p.lss.windows[&key].covered_through_block,None,"later canonical advancement cannot heal a failed replay");
     }
 
     #[test]
