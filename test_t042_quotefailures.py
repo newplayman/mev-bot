@@ -130,7 +130,7 @@ def test_actual_records_count_conservation(input_files):
     assert m.complete_best_in_nonzero == 1144
 
     # 5. Null quote and ambiguous counts
-    assert m.conclusive_null_quote_count == 16
+    assert m.complete_zero_leg_outputs_count == 16
     assert m.ambiguous_candidate_count == 1127
 
 

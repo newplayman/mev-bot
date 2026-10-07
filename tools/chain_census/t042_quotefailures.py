@@ -5,7 +5,7 @@ Evaluates:
 1. Exact trace of best_size_with_deadline, quote_cycle, leg_quote, tick_window, window.rs.
 2. Mechanical implication of tri_runner state_complete vs actual quoting success.
 3. Census of all 56,354 real decisions in T025_run4_tri_decisions.jsonl.
-4. Epistemic classification of null quotes, ambiguous sentinel clamps, and degenerate subsets.
+4. Epistemic classification of null quotes, ambiguous sentinel-shaped records, and degenerate subsets.
 """
 
 from __future__ import annotations
@@ -100,7 +100,7 @@ class RealCensusMetrics:
     gross_positive_records: List[Dict[str, Any]] = field(default_factory=list)
     state_incomplete_reasons: Dict[str, int] = field(default_factory=dict)
     ambiguous_candidate_count: int = 0
-    conclusive_null_quote_count: int = 0
+    complete_zero_leg_outputs_count: int = 0
 
 
 def verify_source_anchors(input_paths: Dict[str, Path]) -> List[SourceAuditAnchor]:
@@ -347,7 +347,7 @@ def run_decisions_census(jsonl_path: Path) -> RealCensusMetrics:
 
             if all_zero:
                 m.complete_legs_out_all_zero += 1
-                m.conclusive_null_quote_count += 1
+                m.complete_zero_leg_outputs_count += 1
             elif all_nonzero:
                 m.complete_legs_out_all_nonzero += 1
             else:
@@ -399,7 +399,7 @@ def evaluate_degeneracy(metrics: RealCensusMetrics) -> Dict[str, Any]:
         "gross_positive_sample_size": metrics.complete_gross_raw_positive,
         "net_positive_degenerate": is_net_positive_degenerate,
         "net_positive_sample_size": metrics.complete_net_usd_positive,
-        "conclusive_null_quote_sample_size": metrics.conclusive_null_quote_count,
+        "complete_zero_leg_output_sample_size": metrics.complete_zero_leg_outputs_count,
         "complete_total_sample_size": metrics.state_complete_true,
         "overall_status": "DEGENERATE_EXTREME_SUBPOPULATION" if (is_gross_positive_degenerate or is_net_positive_degenerate) else "VALID_POPULATION",
     }
@@ -448,8 +448,8 @@ def assemble_verdicts(
     # Mechanical qualification verdict
     qualification_verdict = (
         f"TRI_RUNNER_STATE_COMPLETE_DISPROVED: state_complete=True does NOT imply successful quote. "
-        f"Found {metrics.conclusive_null_quote_count} conclusive null-quote records with legs_out=['0','0','0'] "
-        f"and {metrics.ambiguous_candidate_count} ambiguous sentinel-clamped records (gross_raw='-1') "
+        f"Found {metrics.complete_zero_leg_outputs_count} records with zero leg outputs and unrecorded quote validity with legs_out=['0','0','0'] "
+        f"and {metrics.ambiguous_candidate_count} ambiguous sentinel-shaped records (gross_raw='-1') "
         f"out of {metrics.state_complete_true} total complete records. "
         f"Conservation verified={conservation_verified} (total={metrics.total_records}, complete={metrics.state_complete_true}, incomplete={metrics.state_complete_false})."
     )
@@ -530,7 +530,7 @@ def main() -> int:
             "complete_gross_raw_positive": metrics.complete_gross_raw_positive,
             "complete_net_usd_positive": metrics.complete_net_usd_positive,
             "ambiguous_candidate_count": metrics.ambiguous_candidate_count,
-            "conclusive_null_quote_count": metrics.conclusive_null_quote_count,
+            "complete_zero_leg_outputs_count": metrics.complete_zero_leg_outputs_count,
         },
     }
     summary_file = out_dir / "SUMMARY.json"
@@ -539,8 +539,8 @@ def main() -> int:
     print("T042 Quote-Failures Audit Completed Successfully.")
     print(f"Total records evaluated: {metrics.total_records}")
     print(f"state_complete=True: {metrics.state_complete_true}")
-    print(f"conclusive null quotes (legs_out=[0,0,0]): {metrics.conclusive_null_quote_count}")
-    print(f"ambiguous sentinel clamps (gross_raw=-1, non-zero legs): {metrics.ambiguous_candidate_count}")
+    print(f"zero leg output records (legs_out=[0,0,0]): {metrics.complete_zero_leg_outputs_count}")
+    print(f"ambiguous sentinel-shaped records (gross_raw=-1, non-zero legs): {metrics.ambiguous_candidate_count}")
     print(f"gross positive records: {metrics.complete_gross_raw_positive}")
     print(f"net positive records: {metrics.complete_net_usd_positive}")
     print(f"Artifacts written to {out_dir}")
