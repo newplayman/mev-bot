@@ -1,13 +1,10 @@
 # P4 实盘启动与执行命令手册
 
 > **重要声明与前置约束**：
-> 1. 本文档为待核验的启动模板，面向首次 P4 实盘操作员；节点构建、正式输入路径和启动前硬门尚未完成，不可据本文直接放行。
+> 1. 本文档为待核验的启动模板，面向首次 P4 实盘操作员；正式输入文件与实盘前硬门须由用户/一级完成核对；启动包验证不等于实盘放行。
 > 2. **一级/用户待办声明**：`/data/census_work/P4_WINDOW` 标志文件的创建、研究侧 RPC 停用确认、以及真实钱包私钥/账户余额核实属于**一级主脑/用户待办事项**，本文档绝不声称已完成。
 > 3. **未武装校验局限性**：在 `runner.rs:566-649` 代码执行链中，引擎在最外层首先断言环境变量 `RH_LIVE_ARMED=1`（`runner.rs:572`）。在不注入该变量的前提下，进程在第 572 行即终止退出，根本不会执行后续的 Limits JSON 解析（`runner.rs:595`）与代币税缓存新鲜度校验（`runner.rs:644`）。因此，**不武装空跑实测客观上无法证明 Rust 引擎已接受代币税缓存**，此为代码既有架构局限，禁止绕过或虚构测试结论。
-> 4. **路径安全（H1）与 `~/rh` 占位冲突警告**：
->    - 根据 `rh_submit/src/path_safety.rs:10` 与 `runner.rs:690-713`，Rust 引擎硬编码了禁止路径前缀 `DEFAULT_FORBIDDEN_PREFIX = "/home/ubuntu/rh"`；
->    - 若节点运行环境用户为 `ubuntu`（家目录为 `/home/ubuntu`），任何以 `~/rh/...` 为前缀展开后的路径（即 `/home/ubuntu/rh/...`）都会被 `verify_paths_safe` 直接拦截报错（`H1 path safety violation`）；
->    - 文档中依照 INBOX 保留 `~/rh/...` 作为配置占位，**用户必须在节点实机确认实际合规路径**（如放置于 `/home/ubuntu/hotpath/...` 或 `/data/...` 等不受限安全目录，并确保权限为 `0600`/`0400`），绝不能将未验证的路径当成现成可用。
+> 4. **正式部署布局（一级审阅指定）**：密钥由用户放置在 `/home/ubuntu/rhlive/secrets/`，权限 0600；非机密输入位于 `/home/ubuntu/hotpath/p4_fd293730/inputs/`。`rhlive` 与禁止访问的 `/home/ubuntu/rh` 是两个独立目录，不能用指向后者的符号链接替代。二级不读取或搬运密钥。
 
 ---
 
@@ -33,44 +30,42 @@ EXECUTOR_ADDRESS="0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D"
 : "${ETH_USD_PRICE:?用户须填写当前参考价，与 bridge 和 engine 保持一致}"
 ```
 
-### 1.1 需用户确认的敏感与配置占位路径
+### 1.1 用户须放置并确认的文件清单
 
-以下路径来自任务交接材料占位，具体真实文件路径及有效性必须由**用户/操作员确认**：
+以下为一级审阅指定布局下的真实目标路径。除本轮已校验并上传的税缓存副本外，其余生产输入须由用户提供/核准，不能把测试夹具或 draft 当作正式文件：
 
-| 配置项 | 占位路径（待用户确认） | 说明与格式要求 |
+| 配置项 | 正式目标路径（文件有效性待用户核对） | 说明与格式要求 |
 |---|---|---|
-| 签名私钥文件 | `~/rh/secrets/signer.key` | **权限严格 0600 或 0400**，属主为当前运行用户；严禁泄漏明文 |
+| 签名私钥文件 | `/home/ubuntu/rhlive/secrets/signer.key` | **权限严格 0600 或 0400**，属主为当前运行用户；严禁泄漏明文 |
 | 签名者期望地址 | `$SIGNER_EXPECTED_ADDRESS`（用户填写真实 EOA；旧示例地址不是实际账户） | 必须与私钥派生地址完全匹配（以 EOA 实际地址为准） |
-| Rust 引擎 Limits | `~/rh/secrets/rh_signer_limits.json` | **必须为 SignerLimits JSON 格式**（包含 `executor_address`, `allowed_tokens`, `allowed_pools`, `max_amount_in`, `max_gas_limit`, `max_fee_per_gas`, `max_deadline_horizon_s`, `max_block_horizon`） |
-| Bridge Governor Limits | `~/rh/secrets/live_limits.approved.v3.toml` | **必须为 Governor 策略 TOML 格式**（控制 daily gas、日内最大回撤、借贷额度上限与熔断基线） |
-| 代币税费缓存 | `~/rh/inputs/rh_tax_probe_cache.engine.json` | 必须为合法 JSON；每条条目含 `probed_at_utc` 或 `probed_at`，且在 24 小时内新鲜 |
-| 观察列表 Watchlist | `~/hotpath/p4_fd293730/inputs/watchlist.json` | 观察池及交易对索引配置 JSON |
-| 池白名单 Whitelist | `~/hotpath/p4_fd293730/inputs/pool_whitelist.json` | 允许套利的流动性池白名单 JSON |
-| 交易对持久化数据 | `~/hotpath/p4_fd293730/inputs/pair_persistence.json` | 交易对持久化统计数据表 JSON |
-| 套利计划严格配置 | `~/hotpath/p4_fd293730/inputs/plan_config.json` | 执行器版本、保护频带、金额上限严格 JSON |
+| Rust 引擎 Limits | `/home/ubuntu/hotpath/p4_fd293730/inputs/rh_signer_limits.json` | **必须为 SignerLimits JSON 格式**（包含 `executor_address`, `allowed_tokens`, `allowed_pools`, `max_amount_in`, `max_gas_limit`, `max_fee_per_gas`, `max_deadline_horizon_s`, `max_block_horizon`） |
+| Bridge Governor Limits | `/home/ubuntu/hotpath/p4_fd293730/inputs/live_limits.approved.v3.toml` | **必须为 Governor 策略 TOML 格式**（控制 daily gas、日内最大回撤、借贷额度上限与熔断基线） |
+| 代币税费缓存 | `/home/ubuntu/hotpath/p4_fd293730/inputs/rh_tax_probe_cache.engine.20261007a.json` | 必须为合法 JSON；每条条目含 `probed_at_utc` 或 `probed_at`，且在 24 小时内新鲜 |
+| 观察列表 Watchlist | `/home/ubuntu/hotpath/p4_fd293730/inputs/watchlist.json` | 观察池及交易对索引配置 JSON |
+| 池白名单 Whitelist | `/home/ubuntu/hotpath/p4_fd293730/inputs/pool_whitelist.json` | 允许套利的流动性池白名单 JSON |
+| 交易对持久化数据 | `/home/ubuntu/hotpath/p4_fd293730/inputs/pair_persistence.json` | 交易对持久化统计数据表 JSON |
+| 套利计划严格配置 | `/home/ubuntu/hotpath/p4_fd293730/inputs/plan_config.json` | 执行器版本、保护频带、金额上限严格 JSON |
 
-> **再次提醒**：若当前运行用户为 `ubuntu`，请将上述 `~/rh/...` 占位文件移至不受 `DEFAULT_FORBIDDEN_PREFIX = "/home/ubuntu/rh"` 拦截的安全隔离路径（例如 `$HOME/hotpath/p4_fd293730/inputs/`），否则启动将被安全拒绝。二级不搬运或读取密钥。
+### 1.2 目标路径变量与用户确认项
 
-
-### 1.2 用户填入实际合规路径后才能执行
-
-下面全部变量由用户填写。`~/rh/...` 只保留为交接占位，不能直接传给 engine；SignerLimits JSON 与 Governor TOML 分别核准。未实测存在的输入文件不能当作已部署。私钥明文不进入 shell 或日志。
+以下仅引用文件路径；私钥明文不进入 shell 或日志。用户须填入已核对的实际 EOA 与当前 ETH/USD 参考价，随后按顺序执行。
 
 ```bash
+SIGNER_KEY_FILE="$HOME/rhlive/secrets/signer.key"
+SIGNER_LIMITS_JSON="$HOME/hotpath/p4_fd293730/inputs/rh_signer_limits.json"
+GOVERNOR_LIMITS_TOML="$HOME/hotpath/p4_fd293730/inputs/live_limits.approved.v3.toml"
+TAX_CACHE_JSON="$HOME/hotpath/p4_fd293730/inputs/rh_tax_probe_cache.engine.20261007a.json"
+WATCHLIST_JSON="$HOME/hotpath/p4_fd293730/inputs/watchlist.json"
+POOL_WHITELIST_JSON="$HOME/hotpath/p4_fd293730/inputs/pool_whitelist.json"
+PAIR_PERSISTENCE_JSON="$HOME/hotpath/p4_fd293730/inputs/pair_persistence.json"
+PLAN_CONFIG_JSON="$HOME/hotpath/p4_fd293730/inputs/plan_config.json"
 : "${SIGNER_EXPECTED_ADDRESS:?填写已核对的实际 EOA}"
-: "${SIGNER_KEY_FILE:?填写 H1 允许的受保护密钥文件路径}"
-: "${SIGNER_LIMITS_JSON:?填写已批准的 SignerLimits JSON 路径}"
-: "${GOVERNOR_LIMITS_TOML:?填写已批准的 Governor TOML 路径}"
-: "${TAX_CACHE_JSON:?填写已验证且新鲜的税缓存副本路径}"
-: "${WATCHLIST_JSON:?填写观察列表路径}"
-: "${POOL_WHITELIST_JSON:?填写池白名单路径}"
-: "${PAIR_PERSISTENCE_JSON:?填写持久性数据路径}"
-: "${PLAN_CONFIG_JSON:?填写已批准的严格计划配置路径}"
+: "${ETH_USD_PRICE:?填写启动时当前参考价}"
 ```
 
 K3 示例值来自 `rh_engine/tests/test_live_armed.rs:338-346`：300ms / 600000ms / 500000000ns / 2000000000ns / 10000000000ns，需一级确认后作为生产参数使用。max head age 上限 1000ms；halt 阈值必须大于 head age；poller snapshot bound 上限 2e9ns。
 
-Engine 先启动并建立 ctl socket，在其 bridge 启动超时内启动 bridge。所有片段在同一个人工操作 shell 中按顺序运行，以保留变量与 `$!` 捕获的真实 PID；不要分别贴到没有变量定义的终端。
+Engine 先启动并建立 ctl socket，在其 30s bridge 启动超时内启动 bridge。所有片段在同一个人工操作 shell 中按顺序运行，以保留变量与 `$!` 捕获的真实 PID；不要分别贴到没有变量定义的终端。
 
 Canary 和 window 共用 `$HOME/hotpath/p4_fd293730/bridge-state` 下的 Governor/ledger 状态，保留日 gas、止损和未决订单计数，不能靠新建 Governor 状态清零限额。阶段切换前必须确认 canary 回执、ACK 和 nonce 完整，异常时保持现场并停下。
 
