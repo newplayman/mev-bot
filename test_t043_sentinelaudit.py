@@ -280,7 +280,7 @@ class TestRealDatasetCensusAndConservation:
         assert deg["all_zero_legs"]["is_degenerate"] is True
         assert "DEGENERATE" in deg["all_zero_legs"]["status"]
 
-    def test_verdict_root_cause_proven(self, census_result):
+    def test_historical_branch_remains_unknown(self, census_result):
         v = census_result["verdict"]
-        assert v["root_cause_proven"] is True
-        assert "sentinel_-1_masked_negative_profit" in v["summary"]
+        assert v["root_cause_proven"] is False
+        assert "HISTORICAL_BRANCH_UNKNOWN" in v["summary"]

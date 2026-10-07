@@ -546,21 +546,14 @@ def audit_sentinel_and_census(
         and complete_count == (reported_gross_match_count + reported_gross_mismatch_count)
     )
 
-    root_cause_proven = (
-        gross_raw_values.get(-1, 0) == 1143
-        and reported_gross_mismatch_count == 1143
-        and nonzero_mismatch_count == 1127
-        and zero_mismatch_count == 16
-    )
-
-    # Dynamic verdict string
-    verdict_mismatch_ratio = (reported_gross_mismatch_count / complete_count) if complete_count > 0 else 0.0
+    # Primary correction: arithmetic and a source-reproducible mechanism do not
+    # identify the executed branch of each historical record or attest a binary.
+    root_cause_proven = False
+    verdict_mismatch_ratio = reported_gross_mismatch_count / complete_count if complete_count else 0.0
     verdict_summary = (
-        f"ROOT_CAUSE_PROVEN: sentinel_-1_masked_negative_profit (mismatches={reported_gross_mismatch_count}/{complete_count}, "
+        f"HISTORICAL_BRANCH_UNKNOWN: mismatches={reported_gross_mismatch_count}/{complete_count}, "
         f"mismatch_fraction={verdict_mismatch_ratio:.4f}, gross_raw_minus1={gross_raw_values.get(-1, 0)}, "
-        f"conservation={is_conservation_preserved})"
-        if root_cause_proven
-        else f"ROOT_CAUSE_UNPROVEN_OR_UNKNOWN (mismatches={reported_gross_mismatch_count}/{complete_count})"
+        f"conservation={is_conservation_preserved}"
     )
 
     result = {
