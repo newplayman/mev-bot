@@ -146,7 +146,7 @@
 | #7 | `0xd405e0df...` | 被动/预言机 + 状态门禁 | 无回调 | False | True | 见下文详解 | `UNKNOWN (无 swap 回调，无代币流动)` | 完全不参与 swap 流程，无任何代币税... |
 | #8 | `0xfbf47e5d...` | CostDelta税 + 被动/预言机 + 状态门禁 | 非零Delta | False | True | 见下文详解 | `UNKNOWN (税收归 collector，无 swapper 返利)` | 永远只收 quote 资产 (non-DUCAT)，绝不扣 DUCAT... |
 | #9 | `0xa4e6f550...` | LP费覆盖 + 状态门禁 | ZERO_DELTA | True (动态覆盖) | False | 见下文详解 | `UNKNOWN (ZERO_DELTA)` | 无代币输出税，仅 LP 费率覆盖... |
-| #10 | `0x4e346895...` | LP费覆盖 + 被动/预言机 + 状态门禁 | ZERO_DELTA | True (动态覆盖) | True | 见下文详解 | `UNKNOWN (无向 swapper 返利)` | 非简单 afterSwap output tax，而是由外部 hook... |
+| #10 | `0x4e346895...` | 外部有符号delta + 初始化状态门禁（外部实现未核） | ZERO_DELTA | True (动态覆盖) | True | 见下文详解 | `UNKNOWN (无向 swapper 返利)` | 非简单 afterSwap output tax，而是由外部 hook... |
 
 ### 3.2 严禁返利利润假设与输出端税收形态深度剖析
 
