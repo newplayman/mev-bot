@@ -224,11 +224,6 @@ pub struct GateConfig {
 }
 
 impl GateConfig {
-    pub const DEFAULT_MAX_HEAD_AGE_MS: u64 = 300;
-    pub const DEFAULT_NONCE_AHEAD_GRACE_NS: u64 = 500_000_000; // 500 ms
-    pub const DEFAULT_POLLER_STALE_BOUND_NS: u64 = 2_000_000_000; // 2 s
-    pub const DEFAULT_POLLER_CONTINUOUS_STALE_HALT_NS: u64 = 10_000_000_000; // 10 s
-
     pub fn can_send(&self) -> bool {
         self.armed && self.mode != "shadow" && self.mode != "refuse"
     }
@@ -294,21 +289,9 @@ impl Gate {
         tracker: Arc<OutcomeTracker>,
     ) -> Self {
         let initial_nonce = config.initial_nonce;
-        let grace = if config.nonce_ahead_grace_ns == 0 {
-            GateConfig::DEFAULT_NONCE_AHEAD_GRACE_NS
-        } else {
-            config.nonce_ahead_grace_ns
-        };
-        let stale_bound = if config.poller_stale_bound_ns == 0 {
-            GateConfig::DEFAULT_POLLER_STALE_BOUND_NS
-        } else {
-            config.poller_stale_bound_ns
-        };
-        let continuous_halt = if config.poller_continuous_stale_halt_ns == 0 {
-            GateConfig::DEFAULT_POLLER_CONTINUOUS_STALE_HALT_NS
-        } else {
-            config.poller_continuous_stale_halt_ns
-        };
+        let grace = config.nonce_ahead_grace_ns;
+        let stale_bound = config.poller_stale_bound_ns;
+        let continuous_halt = config.poller_continuous_stale_halt_ns;
 
         Self {
             clock,

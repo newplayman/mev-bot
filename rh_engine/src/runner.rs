@@ -162,8 +162,20 @@ pub struct RunArgs {
     pub max_quote_lag_blocks: u64,
 
     /// Maximum node head age in milliseconds (hard upper bound 1000)
-    #[arg(long, default_value_t = 300)]
-    pub max_head_age_ms: u64,
+    #[arg(long)]
+    pub max_head_age_ms: Option<u64>,
+
+    /// Required post-send nonce-ahead grace window in nanoseconds.
+    #[arg(long)]
+    pub nonce_ahead_grace_ns: Option<u64>,
+
+    /// Required maximum nonce poller snapshot age in nanoseconds.
+    #[arg(long)]
+    pub poller_stale_bound_ns: Option<u64>,
+
+    /// Required continuous poller-stale halt threshold in nanoseconds.
+    #[arg(long)]
+    pub poller_continuous_stale_halt_ns: Option<u64>,
 
     // Pipeline tuning flags
     #[arg(long, default_value_t = 1000.0)]
@@ -408,8 +420,15 @@ fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<Execu
 }
 
 pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<serde_json::Value> {
-    validate_max_head_age_ms(args.max_head_age_ms)?;
     let mode = EngineMode::parse(&args.mode).map_err(|e| anyhow::anyhow!(e))?;
+    let max_head_age_ms = required_gate_timing("max-head-age-ms", args.max_head_age_ms, mode)?;
+    let nonce_ahead_grace_ns = required_gate_timing(
+        "nonce-ahead-grace-ns", args.nonce_ahead_grace_ns, mode)?;
+    let poller_stale_bound_ns = required_gate_timing(
+        "poller-stale-bound-ns", args.poller_stale_bound_ns, mode)?;
+    let poller_continuous_stale_halt_ns = required_gate_timing(
+        "poller-continuous-stale-halt-ns", args.poller_continuous_stale_halt_ns, mode)?;
+    validate_max_head_age_ms(max_head_age_ms)?;
 
     // D7: modes that reach signing (mock-live now, live later) require --eth-usd-start
     let reaches_signing = matches!(mode, EngineMode::MockLive);
@@ -571,13 +590,13 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         armed,
         cli_confirmed,
         max_quote_lag_blocks: args.max_quote_lag_blocks,
-        max_head_age_ms: args.max_head_age_ms,
+        max_head_age_ms,
         initial_nonce: 0,
         executor: EXECUTOR_ADDRESS.to_string(),
         require_nonce_snapshot: armed && mode == EngineMode::MockLive,
-        nonce_ahead_grace_ns: 0,
-        poller_stale_bound_ns: 0,
-        poller_continuous_stale_halt_ns: 0,
+        nonce_ahead_grace_ns,
+        poller_stale_bound_ns,
+        poller_continuous_stale_halt_ns,
     };
 
     let gate = Arc::new(
@@ -1088,6 +1107,26 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 fn validate_max_head_age_ms(value: u64) -> anyhow::Result<()> {
     anyhow::ensure!(value <= 1000, "max_head_age_ms must be <= 1000");
     Ok(())
+}
+
+fn required_gate_timing(name: &str, value: Option<u64>, mode: EngineMode) -> anyhow::Result<u64> {
+    if let Some(value) = value {
+        return Ok(value);
+    }
+    if mode == EngineMode::Shadow {
+        return Ok(match name {
+            "max-head-age-ms" => 300,
+            "nonce-ahead-grace-ns" => 500_000_000,
+            "poller-stale-bound-ns" => 2_000_000_000,
+            "poller-continuous-stale-halt-ns" => 10_000_000_000,
+            _ => anyhow::bail!("unknown timing parameter: {name}"),
+        });
+    }
+    anyhow::bail!("startup error: --{name} is required in {} mode", match mode {
+        EngineMode::Refuse => "refuse",
+        EngineMode::MockLive => "mock-live",
+        EngineMode::Shadow => "shadow",
+    })
 }
 
 #[cfg(test)]
