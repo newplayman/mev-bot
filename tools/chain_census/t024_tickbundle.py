@@ -519,7 +519,9 @@ def check_health_file(
     aligned_flag = data.get("aligned")
     if aligned_flag is False:
         return False, f"health_not_aligned_flag=False"
-    if "ALIGNED" not in status_str and aligned_flag is not True:
+    if data.get("p4_pause_detected") is True or data.get("p4_paused") is True:
+        return False, "p4_paused"
+    if status_str not in {"ALIGNED", "ALIGNED_HEALTHY"}:
         return False, f"health_not_aligned_status={status_str}"
 
     return True, "health_ok"
@@ -682,6 +684,8 @@ class TickBundleCollector:
                 f"Subcalls limit exceeded: current={self.subcall_count} + next={batch_size} > limit={self.max_subcalls}"
             )
 
+        if isinstance(self.transport, HttpRpcTransport) and (not self.pause_path or not self.health_path):
+            raise GuardViolationError("Live collector requires explicit pause and fresh health files")
         if self.pause_path:
             check_pause_file(self.pause_path)
 
@@ -695,7 +699,21 @@ class TickBundleCollector:
         timeout = self._remaining_timeout()
         self.dispatch_count += 1
         self.subcall_count += len(requests)
-        return self.transport.dispatch_batch(requests, timeout)
+        responses = self.transport.dispatch_batch(requests, timeout)
+        expected_ids = {r["id"] for r in requests}
+        seen = set()
+        if not isinstance(responses, list):
+            raise GuardViolationError("Malformed RPC response batch")
+        for response in responses:
+            if not isinstance(response, dict):
+                raise GuardViolationError("Malformed RPC response row")
+            rid = response.get("id")
+            if type(rid) is not int or rid not in expected_ids or rid in seen:
+                raise GuardViolationError("Unexpected or duplicate RPC response ID")
+            if response.get("jsonrpc") != "2.0" or (("result" in response) == ("error" in response)):
+                raise GuardViolationError("Malformed RPC result/error envelope")
+            seen.add(rid)
+        return responses
 
     def run(self) -> Dict[str, Any]:
         self.start_mono = time.monotonic()
@@ -727,6 +745,12 @@ class TickBundleCollector:
         if not block_n_hex or not header_hash:
             raise GuardViolationError(f"Block header missing number or hash: {header_data}")
         block_n = int(block_n_hex, 16) if isinstance(block_n_hex, str) else int(block_n_hex)
+        if type(block_n_hex) is bool or block_n < 0 or not isinstance(header_hash, str) or len(header_hash) != 66 or not header_hash.startswith("0x"):
+            raise GuardViolationError("Invalid pinned header number/hash")
+        try:
+            bytes.fromhex(header_hash[2:])
+        except ValueError as ex:
+            raise GuardViolationError("Invalid pinned header hash hex") from ex
 
         eip1898_blockref = {
             "blockHash": header_hash,
@@ -1028,7 +1052,9 @@ class TickBundleCollector:
         total_valid_decoded = b1_valid_decoded_count + b2_valid_decoded_count + b3_valid_decoded_count
         decoded_delta = total_planned_calls - total_valid_decoded
 
-        if not hash_matched:
+        if pools_evaluated_count == 0:
+            final_verdict = "UNKNOWN_ZERO_POOLS"
+        elif not hash_matched:
             final_verdict = "UNKNOWN_HASH_UNVERIFIED"
         elif total_valid_decoded < total_planned_calls:
             final_verdict = "PARTIAL_UNKNOWN_DECODE_DEFICIT"
