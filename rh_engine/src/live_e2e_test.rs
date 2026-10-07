@@ -944,7 +944,8 @@ fn test_l6_e2e_full_chain_order_outcome_and_ack() {
         r#"{"executor_version":"v2","min_effective_excess_bps":3.0,"v2_guard_band":"profit_band","v2_guard_residual_cap":"on","v2_guard_residual_gas":"once","max_amount_in_by_asset":{"0x5fc5360d0400a0fd4f2af552add042d716f1d168":500000000,"0x0bd7d308f8e1639fab988df18a8011f41eacad73":"10000000000000000000"}}"#,
     )
     .unwrap();
-    let plan_cfg = rh_plan::types::LivePlanConfig::from_json(&plan_cfg_json);
+    let plan_cfg = rh_plan::types::LivePlanConfig::from_json_strict(&plan_cfg_json)
+        .expect("valid plan config");
     let norm_order = crate::order_adapter::normalize_pipeline_order(&order);
     let token_quote = norm_order
         .get("arb_plan")
