@@ -134,7 +134,7 @@ def check_integer_conservation(r3: Dict[str, Any], r4: Dict[str, Any]) -> List[D
 
     checks.append({
         "equation": "recv_to_order_built_us.n == local2_orders_emitted",
-        "description": "构建订单耗时样本量与发送订单总数守恒",
+        "description": "构建shadow订单耗时样本量与local2构建计数守恒",
         "run3": {
             "sample_n": n_order_3,
             "orders_emitted": emitted_3,
@@ -211,7 +211,7 @@ def check_integer_conservation(r3: Dict[str, Any], r4: Dict[str, Any]) -> List[D
 def aggregate_no_estimate_reasons(reasons: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """Categorizes no_estimate_by_reason keys cleanly with totals."""
     if not isinstance(reasons, dict):
-        return {"total": 0, "categories": {}, "status": "MISSING_OR_EMPTY"}
+        return {"total": None, "categories": {}, "status": "MISSING"}
 
     categories: Dict[str, int] = collections.defaultdict(int)
     total = 0
@@ -258,12 +258,12 @@ def compare_metrics(r3: Dict[str, Any], r4: Dict[str, Any]) -> Dict[str, Any]:
         "run3": {
             "duration_s": dur3,
             "target_duration_s": target_dur3,
-            "stop_reason": "DURATION_LIMIT_REACHED" if dur3 is not None and target_dur3 is not None and dur3 >= target_dur3 else "UNKNOWN_STOP",
+            "stop_reason": r3.get("stop_reason", "UNKNOWN_NOT_IN_METRICS"),
         },
         "run4": {
             "duration_s": dur4,
             "target_duration_s": target_dur4,
-            "stop_reason": "DURATION_LIMIT_REACHED" if dur4 is not None and target_dur4 is not None and dur4 >= target_dur4 else "UNKNOWN_STOP",
+            "stop_reason": r4.get("stop_reason", "UNKNOWN_NOT_IN_METRICS"),
         },
         "delta_duration_s": delta_dur,
         "duration_unit": "seconds",
@@ -369,8 +369,8 @@ def compare_metrics(r3: Dict[str, Any], r4: Dict[str, Any]) -> Dict[str, Any]:
             "rate_cycles_per_s": cycles_rate_3,
             "state_incomplete_count": incomplete_3,
             "state_incomplete_ratio": incomp_ratio_3,
-            "state_complete_count": complete_cycles_3,
-            "state_complete_ratio": complete_ratio_3,
+            "cycles_minus_state_incomplete_count": complete_cycles_3,
+            "cycles_minus_state_incomplete_ratio": complete_ratio_3,
             "hooked_skipped_count": hooked_skip_3,
             "hooked_skipped_ratio": hooked_ratio_3,
         },
@@ -379,8 +379,8 @@ def compare_metrics(r3: Dict[str, Any], r4: Dict[str, Any]) -> Dict[str, Any]:
             "rate_cycles_per_s": cycles_rate_4,
             "state_incomplete_count": incomplete_4,
             "state_incomplete_ratio": incomp_ratio_4,
-            "state_complete_count": complete_cycles_4,
-            "state_complete_ratio": complete_ratio_4,
+            "cycles_minus_state_incomplete_count": complete_cycles_4,
+            "cycles_minus_state_incomplete_ratio": complete_ratio_4,
             "hooked_skipped_count": hooked_skip_4,
             "hooked_skipped_ratio": hooked_ratio_4,
         },
@@ -388,8 +388,8 @@ def compare_metrics(r3: Dict[str, Any], r4: Dict[str, Any]) -> Dict[str, Any]:
             "cycles_enumerated": (cycles_4 - cycles_3) if (cycles_3 is not None and cycles_4 is not None) else None,
             "rate_cycles_per_s": (cycles_rate_4 - cycles_rate_3) if (cycles_rate_3 is not None and cycles_rate_4 is not None) else None,
             "state_incomplete_ratio": (incomp_ratio_4 - incomp_ratio_3) if (incomp_ratio_3 is not None and incomp_ratio_4 is not None) else None,
-            "state_complete_count": (complete_cycles_4 - complete_cycles_3) if (complete_cycles_3 is not None and complete_cycles_4 is not None) else None,
-            "state_complete_ratio": (complete_ratio_4 - complete_ratio_3) if (complete_ratio_3 is not None and complete_ratio_4 is not None) else None,
+            "cycles_minus_state_incomplete_count": (complete_cycles_4 - complete_cycles_3) if (complete_cycles_3 is not None and complete_cycles_4 is not None) else None,
+            "cycles_minus_state_incomplete_ratio": (complete_ratio_4 - complete_ratio_3) if (complete_ratio_3 is not None and complete_ratio_4 is not None) else None,
             "hooked_skipped_ratio": (hooked_ratio_4 - hooked_ratio_3) if (hooked_ratio_3 is not None and hooked_ratio_4 is not None) else None,
         },
     }
@@ -408,18 +408,18 @@ def compare_metrics(r3: Dict[str, Any], r4: Dict[str, Any]) -> Dict[str, Any]:
     emitted_4 = bjc4.get("local2_orders_emitted")
     emitted_rate_3, _ = rate_per_second(emitted_3, dur3)
     emitted_rate_4, _ = rate_per_second(emitted_4, dur4)
-    emitted_ratio_3, _ = safe_div(emitted_3, quotes_3)
-    emitted_ratio_4, _ = safe_div(emitted_4, quotes_4)
+    emitted_ratio_3 = None  # local2 and tri quote counters have different populations
+    emitted_ratio_4 = None  # local2 and tri quote counters have different populations
 
     below_hurdle_3 = bjc3.get("local2_below_min_net_profit")
     below_hurdle_4 = bjc4.get("local2_below_min_net_profit")
-    below_hurdle_ratio_3, _ = safe_div(below_hurdle_3, quotes_3)
-    below_hurdle_ratio_4, _ = safe_div(below_hurdle_4, quotes_4)
+    below_hurdle_ratio_3 = None  # local2 and tri quote counters have different populations
+    below_hurdle_ratio_4 = None  # local2 and tri quote counters have different populations
 
     positive_quotes_3 = (emitted_3 + below_hurdle_3) if (emitted_3 is not None and below_hurdle_3 is not None) else None
     positive_quotes_4 = (emitted_4 + below_hurdle_4) if (emitted_4 is not None and below_hurdle_4 is not None) else None
-    pos_quotes_ratio_3, _ = safe_div(positive_quotes_3, quotes_3)
-    pos_quotes_ratio_4, _ = safe_div(positive_quotes_4, quotes_4)
+    pos_quotes_ratio_3 = None  # local2 and tri quote counters have different populations
+    pos_quotes_ratio_4 = None  # local2 and tri quote counters have different populations
 
     # Check DEGENERATE status for quotes positive (sample size n < 30)
     is_emitted_degenerate_3 = (emitted_3 is not None and emitted_3 < 30)
@@ -428,6 +428,8 @@ def compare_metrics(r3: Dict[str, Any], r4: Dict[str, Any]) -> Dict[str, Any]:
     quote_dim = {
         "dimension": "QUOTES",
         "denominator_field": "tri.quotes_evaluated",
+        "local2_count_scope": "SEPARATE_LOCAL2_PIPELINE; NO_RATIO_TO_TRI_QUOTES",
+        "positive_count_semantics": "LOCAL2_EMITTED_PLUS_BELOW_HURDLE; NOT_PROVEN_ALL_POSITIVE_QUOTES",
         "quotes_nature_disclaimer": "QUOTES_NEVER_REPRESENT_FILLS_PNL_OR_EV",
         "run3": {
             "quotes_evaluated": quotes_3,
@@ -438,8 +440,8 @@ def compare_metrics(r3: Dict[str, Any], r4: Dict[str, Any]) -> Dict[str, Any]:
             "orders_emitted_status": "DEGENERATE" if is_emitted_degenerate_3 else "OK",
             "below_min_net_profit": below_hurdle_3,
             "below_min_net_profit_fraction": below_hurdle_ratio_3,
-            "positive_evaluations_total": positive_quotes_3,
-            "positive_evaluations_fraction": pos_quotes_ratio_3,
+            "local2_emitted_plus_below_hurdle_count": positive_quotes_3,
+            "positive_quote_fraction_unknown": pos_quotes_ratio_3,
         },
         "run4": {
             "quotes_evaluated": quotes_4,
@@ -450,8 +452,8 @@ def compare_metrics(r3: Dict[str, Any], r4: Dict[str, Any]) -> Dict[str, Any]:
             "orders_emitted_status": "DEGENERATE" if is_emitted_degenerate_4 else "OK",
             "below_min_net_profit": below_hurdle_4,
             "below_min_net_profit_fraction": below_hurdle_ratio_4,
-            "positive_evaluations_total": positive_quotes_4,
-            "positive_evaluations_fraction": pos_quotes_ratio_4,
+            "local2_emitted_plus_below_hurdle_count": positive_quotes_4,
+            "positive_quote_fraction_unknown": pos_quotes_ratio_4,
         },
         "delta": {
             "quotes_evaluated": (quotes_4 - quotes_3) if (quotes_3 is not None and quotes_4 is not None) else None,
