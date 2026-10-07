@@ -28,6 +28,7 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -216,6 +217,13 @@ class NearstateRpcClient:
     ):
         if rpc_url != ALLOWED_RPC_URL:
             raise GuardViolationError(f"RPC URL rejected: {rpc_url!r}. Only {ALLOWED_RPC_URL} is permitted.")
+        # Primary: reject attempts to weaken the safety bounds.
+        if not health_file or not pause_file:
+            raise GuardViolationError("Mandatory health and pause paths")
+        if not math.isfinite(max_health_age_s) or not 0 < max_health_age_s <= 1.0:
+            raise GuardViolationError("Health age must be finite and <= 1s")
+        if not math.isfinite(wall_budget_s) or not 0 < wall_budget_s <= 90.0:
+            raise GuardViolationError("Wall budget must be finite and <= 90s")
         self.rpc_url = rpc_url
         self.pause_file = pause_file
         self.health_file = health_file
@@ -273,7 +281,7 @@ class NearstateRpcClient:
             if any(k in tx_obj for k in forbidden_keys):
                 raise GuardViolationError("State overrides explicitly prohibited")
             data_val = tx_obj.get("data", "")
-            if not str(data_val).lower().startswith(SLOT0_SELECTOR.lower()):
+            if str(data_val).lower() != SLOT0_SELECTOR.lower():
                 raise GuardViolationError(f"eth_call data selector must match {SLOT0_SELECTOR}, got {data_val}")
             self.state_calls_count += 1
             if self.state_calls_count > MAX_STATE_CALLS:
@@ -295,7 +303,9 @@ class NearstateRpcClient:
             "params": params,
         }
         body = json.dumps(payload).encode("utf-8")
-        timeout_remain = max(1.0, self.wall_budget_s - (time.monotonic() - self.start_mono))
+        timeout_remain = self.wall_budget_s - (time.monotonic() - self.start_mono)
+        if timeout_remain <= 0:
+            raise WallBudgetExceededError("Wall budget exhausted")
 
         meta: Dict[str, Any] = {
             "method": method,
@@ -442,7 +452,14 @@ def run_nearstate_probe(
                     try:
                         slot0_data = decode_v3_slot0(c_res)
                         call_record["decoded_slot0"] = slot0_data
-                        if slot0_data["sqrtPriceX96"] > 0 and -887272 <= slot0_data["tick"] <= 887272:
+                        header_valid = (offset_entry.get("header") is not None
+                            and offset_entry["header"]["number"] == target_block
+                            and isinstance(offset_entry.get("header_hash"), str)
+                            and re.fullmatch(r"0x[0-9a-fA-F]{64}", offset_entry["header_hash"]) is not None)
+                        if not header_valid:
+                            call_record["availability"] = "UNKNOWN_HEADER_PROVENANCE"
+                            unknown_error_calls += 1
+                        elif slot0_data["sqrtPriceX96"] > 0 and -887272 <= slot0_data["tick"] <= 887272:
                             call_record["availability"] = "HISTORICAL_AVAILABLE"
                             available_state_calls += 1
                         else:
@@ -536,7 +553,7 @@ def run_nearstate_probe(
         if available_state_calls == total_state_calls:
             conclusion_parts.append("判定：在本次狭窄池与时间范围内，所测全部偏移量历史状态均可读（不构成全局或持续保留保证）。")
         elif available_state_calls == 0:
-            conclusion_parts.append("判定：所测历史状态全部不可读或缺失，历史状态可用性为 0.00%。")
+            conclusion_parts.append("判定：本次无已证可读状态；不健康或未知调用不能证明状态不可读。")
         else:
             conclusion_parts.append(
                 f"判定：历史状态存在部分可读断层，成功调用 {available_state_calls}/{total_state_calls}，差值={total_state_calls - available_state_calls}。"

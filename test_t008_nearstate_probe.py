@@ -79,6 +79,25 @@ def encode_v3_slot0_hex(
     return "0x" + w0 + w1 + w2 + w3 + w4 + w5 + w6
 
 
+class PrimaryRegressionTests(unittest.TestCase):
+    def test_cannot_weaken_bounds(self):
+        for kwargs in ({"max_health_age_s": 2}, {"wall_budget_s": float("nan")}, {"wall_budget_s": 91}, {"pause_file": None}):
+            args = {"health_file": "fixture.json", "pause_file": "fixture.pause"}
+            args.update(kwargs)
+            with self.assertRaises(GuardViolationError):
+                NearstateRpcClient(**args)
+
+    def test_missing_header_never_available(self):
+        class Client:
+            rpc_url = ALLOWED_RPC_URL
+            max_health_age_s = 1
+            def call(self, method, params):
+                result = None if method == "eth_getBlockByNumber" else ("0x64" if method == "eth_blockNumber" else encode_v3_slot0_hex(1 << 96, 0, 0, 1, 1, 0, True))
+                return result, None, {}
+        result = run_nearstate_probe(Client(), offsets=(0, 1))
+        self.assertEqual(result["metrics"]["available_state_calls"], 0)
+        self.assertEqual(result["metrics"]["unknown_error_calls"], 4)
+
 class FakeRpcBackend:
     """Mock RPC backend for tracking requests and returning simulated responses."""
 
@@ -569,7 +588,7 @@ class TestT008NearstateProbe(unittest.TestCase):
         )
 
         self.assertEqual(report["metrics"]["available_state_calls"], 0)
-        self.assertIn("所测历史状态全部不可读或缺失，历史状态可用性为 0.00%", report["assembled_conclusion"])
+        self.assertIn("本次无已证可读状态", report["assembled_conclusion"])
 
 
 if __name__ == "__main__":
