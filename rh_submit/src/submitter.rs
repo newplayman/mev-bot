@@ -250,18 +250,16 @@ impl Submitter {
         Ok(())
     }
 
-    fn observe_shadow_candidate(&self, candidate_id: Option<u64>, stage: &str, detail: serde_json::Value) {
-        let (Some(observer), Some(candidate_id)) = (&self.shadow_candidate_observer, candidate_id) else {
-            return;
-        };
-        let mut record = serde_json::Map::new();
-        record.insert("schema".into(), serde_json::json!("shadow_candidate_observation_v1"));
-        record.insert("candidate_seq".into(), serde_json::json!(candidate_id));
-        record.insert("record".into(), serde_json::json!(stage));
-        if let Some(fields) = detail.as_object() {
-            record.extend(fields.iter().map(|(key, value)| (key.clone(), value.clone())));
-        }
-        let _ = observer.try_record(serde_json::Value::Object(record));
+    fn observe_shadow_candidate<F>(&self, candidate_id: Option<u64>, stage: &str, detail: F)
+    where
+        F: FnOnce() -> serde_json::Value,
+    {
+        write_shadow_candidate_observation(
+            self.shadow_candidate_observer.as_ref(),
+            candidate_id,
+            stage,
+            detail,
+        );
     }
 
     /// Configured pre-send margins `(min_block_margin, min_deadline_margin_s)`.
@@ -490,7 +488,7 @@ impl Submitter {
         ) {
             Ok(plan) => plan,
             Err(e) => {
-                self.observe_shadow_candidate(shadow_candidate_id, "plan_rejected", serde_json::json!({
+                self.observe_shadow_candidate(shadow_candidate_id, "plan_rejected", || serde_json::json!({
                     "order_id": input.order_id(),
                     "quote_block": input.quote_block(),
                     "head_block": input.l2_head_block,
@@ -505,7 +503,7 @@ impl Submitter {
         };
         let plan_ns = t_plan.elapsed().as_nanos() as u64;
 
-        self.observe_shadow_candidate(shadow_candidate_id, "plan_built", serde_json::json!({
+        self.observe_shadow_candidate(shadow_candidate_id, "plan_built", || serde_json::json!({
             "order_id": input.order_id(),
             "quote_block": input.quote_block(),
             "head_block": input.l2_head_block,
@@ -543,22 +541,23 @@ impl Submitter {
 
         let t_gate = Instant::now();
         let mut permit = match self.gate.check_and_reserve(&check_order) {
-            Ok(permit) => {
-                self.observe_shadow_candidate(shadow_candidate_id, "gate_result", serde_json::json!({
-                    "order_id": input.order_id(), "outcome": "accepted"
-                }));
-                permit
-            }
+            Ok(permit) => permit,
             Err(refusal) => {
-                self.observe_shadow_candidate(shadow_candidate_id, "gate_result", serde_json::json!({
+                let gate_reserve_ns = t_gate.elapsed().as_nanos() as u64;
+                self.observe_shadow_candidate(shadow_candidate_id, "gate_result", || serde_json::json!({
                     "order_id": input.order_id(), "outcome": "refused",
                     "reason": format!("{:?}", refusal.reason),
                     "quote_block": refusal.quote_block, "head_block": refusal.head_block,
+                    "gate_reserve_ns": gate_reserve_ns,
                 }));
                 return Err(SubmitError::GateRefused(refusal));
             }
         };
         let gate_reserve_ns = t_gate.elapsed().as_nanos() as u64;
+        self.observe_shadow_candidate(shadow_candidate_id, "gate_result", || serde_json::json!({
+            "order_id": input.order_id(), "outcome": "accepted",
+            "gate_reserve_ns": gate_reserve_ns,
+        }));
 
         // Pre-signing SignerLimits check in Gate (L3)
         if let Err(reason) = self.gate.check_signer_limits(input.gas_limit, input.max_fee_per_gas) {
@@ -586,7 +585,7 @@ impl Submitter {
                 }
             };
         if !reaches_signing {
-            self.observe_shadow_candidate(shadow_candidate_id, "submit_mode_result", serde_json::json!({
+            self.observe_shadow_candidate(shadow_candidate_id, "submit_mode_result", || serde_json::json!({
                 "order_id": input.order_id(), "result": "refused_by_mode",
                 "submit_mode": "Shadow", "signing_reached": false,
                 "journal_written": false, "send_called": false
@@ -930,5 +929,39 @@ impl Submitter {
     pub fn process_outcome_ack(&self, ack: &OutcomeAck) -> Result<(), SubmitError> {
         self.gate.process_outcome_ack(ack);
         Ok(())
+    }
+}
+
+fn write_shadow_candidate_observation<F>(
+    observer: Option<&ShadowCandidateObserver>,
+    candidate_id: Option<u64>,
+    stage: &str,
+    detail: F,
+) where
+    F: FnOnce() -> serde_json::Value,
+{
+    let (Some(observer), Some(candidate_id)) = (observer, candidate_id) else {
+        return;
+    };
+    let detail = detail();
+    let mut record = serde_json::Map::new();
+    record.insert("schema".into(), serde_json::json!("shadow_candidate_observation_v1"));
+    record.insert("candidate_seq".into(), serde_json::json!(candidate_id));
+    record.insert("record".into(), serde_json::json!(stage));
+    if let Some(fields) = detail.as_object() {
+        record.extend(fields.iter().map(|(key, value)| (key.clone(), value.clone())));
+    }
+    let _ = observer.try_record(serde_json::Value::Object(record));
+}
+
+#[cfg(test)]
+mod shadow_candidate_lazy_tests {
+    use super::write_shadow_candidate_observation;
+
+    #[test]
+    fn disabled_observation_does_not_build_json_detail() {
+        write_shadow_candidate_observation(None, None, "plan_built", || {
+            panic!("disabled observer must not evaluate candidate serialization")
+        });
     }
 }
