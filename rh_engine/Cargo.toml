@@ -12,9 +12,14 @@ path = "src/lib.rs"
 name = "rh-engine"
 path = "src/main.rs"
 
+[features]
+default = []
+tri3 = ["dep:rh_tri"]
+
 [dependencies]
 rh_core = { path = "../rh_core" }
 rh_quote = { path = "../rh_quote" }
+rh_tri = { path = "../rh_tri", optional = true }
 rh_replay = { path = "../rh_replay" }
 rh_hotpath = { package = "rh-hotpath", path = "../rh_hotpath" }
 clap = { version = "4.5", features = ["derive"] }

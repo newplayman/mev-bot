@@ -187,6 +187,22 @@ pub struct ShadowArgs {
     /// Do not write tape.jsonl.gz (metrics.json gets "tape": "disabled")
     #[arg(long, default_value_t = false)]
     pub no_tape: bool,
+
+    /// Enable 3-leg triangular arbitrage evaluation
+    #[arg(long, default_value_t = false)]
+    pub enable_tri: bool,
+
+    /// Maximum cycles per touched pool (default 12)
+    #[arg(long, default_value_t = 12)]
+    pub tri_max_cycles: usize,
+
+    /// Maximum tri decisions per block (default 50)
+    #[arg(long, default_value_t = 50)]
+    pub tri_max_records_per_block: usize,
+
+    /// Time budget per block in microseconds (default 2000 = 2ms)
+    #[arg(long, default_value_t = 2000)]
+    pub tri_budget_us: u64,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -607,6 +623,7 @@ pub fn build_args_json(args: &ShadowArgs, watchlist_sha256: &str) -> serde_json:
         "min_pool_usd_volume": args.min_pool_usd_volume,
         "effective_fee_hurdle": args.effective_fee_hurdle,
         "max_quote_lag_blocks": args.max_quote_lag_blocks,
+        "enable_tri": args.enable_tri,
         "git_sha": option_env!("RH_ENGINE_GIT_SHA").unwrap_or("unknown"),
     })
 }
@@ -622,7 +639,11 @@ struct ProcState {
     progress: BlockProgress,
     /// pools with any log applied in the block currently in progress
     touched_block: u64,
+    #[cfg(feature = "tri3")]
+    touched_block_ts: f64,
     touched_pools: std::collections::BTreeSet<String>,
+    #[cfg(feature = "tri3")]
+    tri_ctx: Option<rh_engine::tri_runner::TriContext>,
 }
 
 fn process_log(
@@ -644,7 +665,17 @@ fn process_log(
         st.progress.last_block = Some(st.progress.last_block.map_or(blk, |b| b.max(blk)));
         st.progress.boundary_seen = false;
         if st.touched_block != blk {
+            if st.touched_block != 0 {
+                #[cfg(feature = "tri3")]
+                if let Some(tri) = &mut st.tri_ctx {
+                    tri.on_block_end(st.touched_block, st.touched_block_ts, &st.touched_pools, pl)?;
+                }
+            }
             st.touched_block = blk;
+            #[cfg(feature = "tri3")]
+            {
+                st.touched_block_ts = now_wall;
+            }
             st.touched_pools.clear();
         }
         let outcome = pl.handle_log(&decoded);
@@ -874,6 +905,11 @@ fn drive_ingest(
 }
 
 pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
+    #[cfg(not(feature = "tri3"))]
+    if args.enable_tri {
+        anyhow::bail!("--enable-tri requires cargo feature 'tri3'");
+    }
+
     fs::create_dir_all(&args.out_dir)?;
 
     println!(
@@ -1017,6 +1053,24 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     let decisions_file = File::create(&decisions_path)?;
     let decisions_writer = std::io::BufWriter::new(decisions_file);
 
+    #[cfg(feature = "tri3")]
+    let tri_ctx = if args.enable_tri {
+        let tri_cfg = rh_engine::tri_runner::TriConfig {
+            enable_tri: true,
+            max_cycles_per_pool: args.tri_max_cycles,
+            max_records_per_block: args.tri_max_records_per_block,
+            time_budget_us: args.tri_budget_us,
+        };
+        Some(rh_engine::tri_runner::TriContext::new(
+            &watchlist,
+            Some(&pl.v2_fee_table),
+            &args.out_dir,
+            tri_cfg,
+        )?)
+    } else {
+        None
+    };
+
     // Latency histograms
     let mut st = ProcState {
         corpus_writer,
@@ -1032,7 +1086,11 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         record_all: args.record_all,
         progress: BlockProgress::default(),
         touched_block: 0,
+        #[cfg(feature = "tri3")]
+        touched_block_ts: 0.0,
         touched_pools: Default::default(),
+        #[cfg(feature = "tri3")]
+        tri_ctx,
     };
 
     // Setup node ingest thread. `stop_flag` stops the ingest thread; Ctrl-C only sets
@@ -1078,6 +1136,13 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
     };
     let (stop_reason, loop_err) = drive_ingest(&mut pl, &mut st, &mut io, target_duration);
 
+    #[cfg(feature = "tri3")]
+    if let Some(tri) = &mut st.tri_ctx {
+        if st.touched_block != 0 && !st.touched_pools.is_empty() {
+            tri.on_block_end(st.touched_block, st.touched_block_ts, &st.touched_pools, &pl)?;
+        }
+    }
+
     // Final state dump: ingest is stopped, nothing else mutates the pipeline.
     let flush_res = st.decisions_writer.flush();
     let touched: Vec<String> = st.touched_pools.iter().cloned().collect();
@@ -1105,6 +1170,8 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
         hist_parsed_to_pipeline,
         hist_recv_to_gate,
         hist_recv_to_order,
+        #[cfg(feature = "tri3")]
+        tri_ctx,
         ..
     } = st;
     let total_logs = corpus_writer.finish()?;
@@ -1176,6 +1243,10 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
             "extra_estimates": pl.record_all_stats.extra_estimates,
             "capped": pl.record_all_stats.capped,
         });
+    }
+    #[cfg(feature = "tri3")]
+    if let Some(tri) = &tri_ctx {
+        summary["tri"] = tri.to_metrics_json();
     }
     serde_json::to_writer_pretty(&mut metrics_file, &summary)?;
     metrics_file.write_all(b"\n")?;
@@ -1327,7 +1398,11 @@ mod tests {
             record_all,
             progress: BlockProgress::default(),
             touched_block: 0,
+            #[cfg(feature = "tri3")]
+            touched_block_ts: 0.0,
             touched_pools: Default::default(),
+            #[cfg(feature = "tri3")]
+            tri_ctx: None,
         }
     }
 
