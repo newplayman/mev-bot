@@ -58,6 +58,18 @@ This is a second-stage research prototype. It is not audited, configured for a t
 - V2 reserves and V3/V4 pool state are observations, not price guarantees. A guard is a bounded preflight read; it cannot prevent state changes after the read.
 - The mock suite is not a substitute for fork tests, invariant review, independent audit, or deployment verification.
 
+## Real Chain Fork Test Suite (Task T3c)
+
+Implemented dedicated Robinhood Chain fork test suite under `contracts/foundry/test/`:
+- `ArbExecutorV3Fork.t.sol`: Fork test suite with 5 comprehensive test cases covering real venues, PoolManager, Morpho Blue, and Class-D Hooks.
+- `ArbExecutorV3Harness.sol`: Test-only execution harness exposing single-leg and multi-leg execution without flash loans or profit enforcement.
+- Safe offline execution: skips automatically when `RH_FORK_URL` is unset (`vm.skip(true)`), with zero external RPC requests or key dependencies.
+- Four representative routes chosen from `tools/tri3/incumbent_cycles.json`:
+  1. Route (a) #9: Pure V3 3-leg (`Ramses V3` -> `Uniswap V3` -> `Ramses V3`).
+  2. Route (b) #6: Pure V4 3-leg (91 confirmed cycles).
+  3. Route (c) #2: Hooked V4 3-leg containing Class-D hook `0xe5e702641ea86f4ae6cc3cdaed2b886f976be044`.
+  4. Route (d) #13: Native ETH quoted V4 3-leg testing native currency settle/take.
+
 ## Remaining Limitations & Prototype Boundaries
 
 - **Mock Environment**: Verified exclusively in local Foundry EVM with mocks. Not audited or tested against live production bytecode or Arbitrum mainnet fork.
