@@ -15,7 +15,9 @@ ZERO='0x'+'0'*40
 TRACE_OPTIONS={'disableMemory':True,'disableStorage':True,'disableStack':False}
 SENTINELS=(1234567890,987654321)
 MAX_CANDIDATES=8
-EXPECTED_SOURCE_CACHE_SHA256='c61f0dde1338f156744304105bf8064b9a99e17ad74196a52d5468c409ce36b9'
+EXPECTED_SOURCE_CACHE_SHA256='ace2664dd07fea074e8bb39157c294de62f79a05f15b059b061a6ad81c482e39'
+EXPECTED_SOURCE_CACHE_KEY_COUNT=1471
+PRODUCTION_OUTPUT_DIR=Path('/data/taxcache_staging/20261008c/trace-slots')
 EXPECTED_BYTECODE_SHA256='e04e2e37c46d91ce73d53e223d26fba9a351e6774c9b8431aa1a2e1b7c8847b0'
 EXPECTED_FAILED_KEYS_SHA256='99534b3c20f70037a9acc383f7ab5f8620e673a0f584f756db5b849fbad70681'
 
@@ -202,7 +204,7 @@ def atomic_json(path:Path,data:Any):
     with tmp.open('x',encoding='utf-8') as f: json.dump(data,f,sort_keys=True,indent=2); f.write('\n'); f.flush(); os.fsync(f.fileno())
     os.replace(tmp,path)
 
-def prepare_cache(source:Path,expected_old:int=1443)->Dict[str,Any]:
+def prepare_cache(source:Path,expected_old:int=EXPECTED_SOURCE_CACHE_KEY_COUNT)->Dict[str,Any]:
     with source.open(encoding='utf-8') as f: raw=json.load(f)
     if not isinstance(raw,dict) or not isinstance(raw.get('slots'),dict) or not isinstance(raw.get('tax_results'),dict): raise ValueError('invalid source cache')
     if len(raw['tax_results'])!=expected_old: raise ValueError(f'expected {expected_old} existing OK keys, got {len(raw["tax_results"])}')
@@ -220,6 +222,10 @@ def validate_failed_input(failed:Dict[str,Any])->None:
         if status=='TAX_PROBE_FAILED': tax_tokens.setdefault(token,0); tax_tokens[token]+=1
         if token==ZERO: zero_rows+=1
     if statuses!={'SLOT_PROBE_FAILED':82,'TAX_PROBE_FAILED':3} or len(tokens)!=48 or len(tax_tokens)!=1 or next(iter(tax_tokens.values()))!=3 or zero_rows!=1: raise ValueError('T004 failure set does not match audited 82 SLOT / 3 TAX / 48 token shape')
+
+def validate_output_path(output_dir:Path,dry_run:bool)->None:
+    if not dry_run and output_dir.resolve()!=PRODUCTION_OUTPUT_DIR.resolve():
+        raise SystemExit('output path must be the fixed 20261008c staging directory')
 
 def run_round(client,cache:Dict[str,Any],failed:Dict[str,Any],bytecode:str,block_ref:Dict[str,Any],health_fn,output_dir:Path,stop_after=500)->Dict[str,Any]:
     original=copy.deepcopy(cache); token_rows={}; skipped_existing=0
@@ -281,10 +287,10 @@ def run_round(client,cache:Dict[str,Any],failed:Dict[str,Any],bytecode:str,block
 
 def main(argv=None)->int:
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--rpc-url',default='http://127.0.0.1:8547'); p.add_argument('--source-cache',required=True); p.add_argument('--failed-keys',required=True); p.add_argument('--bytecode-dir',required=True); p.add_argument('--output-dir',default='/data/taxcache_staging/20261008b/trace-slots'); p.add_argument('--pause-marker',default='/data/census_work/P4_WINDOW'); p.add_argument('--cap',type=int,default=500); p.add_argument('--timeout',type=float,default=15); p.add_argument('--deadline-seconds',type=float,default=1800); p.add_argument('--rate-limit',type=float); p.add_argument('--dry-run',action='store_true')
+    p.add_argument('--rpc-url',default='http://127.0.0.1:8547'); p.add_argument('--source-cache',required=True); p.add_argument('--failed-keys',required=True); p.add_argument('--bytecode-dir',required=True); p.add_argument('--output-dir',default=str(PRODUCTION_OUTPUT_DIR)); p.add_argument('--pause-marker',default='/data/census_work/P4_WINDOW'); p.add_argument('--cap',type=int,default=500); p.add_argument('--timeout',type=float,default=15); p.add_argument('--deadline-seconds',type=float,default=1800); p.add_argument('--rate-limit',type=float); p.add_argument('--dry-run',action='store_true')
     a=p.parse_args(argv)
     out=Path(a.output_dir)
-    if not a.dry_run and out.resolve()!=Path('/data/taxcache_staging/20261008b/trace-slots').resolve(): raise SystemExit('output path must be the fixed 20261008b staging directory')
+    validate_output_path(out,a.dry_run)
     if not a.dry_run and a.pause_marker!='/data/census_work/P4_WINDOW': raise SystemExit('--pause-marker is fixed to /data/census_work/P4_WINDOW')
     if not a.dry_run and a.rpc_url not in ('http://127.0.0.1:8547','http://localhost:8547','http://[::1]:8547'): raise SystemExit('production RPC endpoint must be literal loopback port 8547')
     if a.cap<1 or a.cap>500: raise SystemExit('--cap must be 1..500')
@@ -295,7 +301,7 @@ def main(argv=None)->int:
         print(json.dumps({'status':'DRY_RUN_ONLY','endpoint':a.rpc_url,'rate_limit':a.rate_limit,'cap':a.cap,'attempts':0})); return 0
     source_path=Path(a.source_cache)
     source_hash=hashlib.sha256(source_path.read_bytes()).hexdigest()
-    if source_hash!=EXPECTED_SOURCE_CACHE_SHA256: raise SystemExit('T004 source cache hash mismatch')
+    if source_hash!=EXPECTED_SOURCE_CACHE_SHA256: raise SystemExit('accepted 20261008b source cache hash mismatch')
     cache=prepare_cache(source_path); failure_path=Path(a.failed_keys)
     if hashlib.sha256(failure_path.read_bytes()).hexdigest()!=EXPECTED_FAILED_KEYS_SHA256: raise SystemExit('T004 failed-key input hash mismatch')
     failed=json.loads(failure_path.read_text()); validate_failed_input(failed); bpath=Path(a.bytecode_dir)/'ExecSimArb.bin-runtime.hex'
@@ -311,8 +317,8 @@ def main(argv=None)->int:
         block=head['result']; block_ref={'blockHash':block['hash'],'requireCanonical':True}; guard.seed_head(block)
     except Exception as exc:
         stop={'status':'STOPPED_PRECHECK','stop_reason':type(exc).__name__+':'+str(exc),'attempts':client.attempts_count,'health_observations':guard.measurements,'base_cache_sha256':source_hash}
-        atomic_json(out/'rh_tax_probe_cache.engine.20261008b.json',cache)
-        stop['new_cache_sha256']=hashlib.sha256((out/'rh_tax_probe_cache.engine.20261008b.json').read_bytes()).hexdigest(); stop['new_cache_key_count']=len(cache['tax_results'])
+        atomic_json(out/'rh_tax_probe_cache.engine.20261008c.json',cache)
+        stop['new_cache_sha256']=hashlib.sha256((out/'rh_tax_probe_cache.engine.20261008c.json').read_bytes()).hexdigest(); stop['new_cache_key_count']=len(cache['tax_results'])
         atomic_json(out/'checkpoint.json',stop); atomic_json(out/'probelog.json',stop)
         print(json.dumps(stop,sort_keys=True)); return 2
     summary=run_round(GuardedClient(client,guard),cache,failed,bytecode,block_ref,read_health,out,a.cap)
@@ -320,8 +326,8 @@ def main(argv=None)->int:
     summary['base_cache_sha256']=source_hash
     summary['failed_keys_sha256']=hashlib.sha256(Path(a.failed_keys).read_bytes()).hexdigest()
     summary['exec_sim_bytecode_sha256']=hashlib.sha256(bpath.read_bytes()).hexdigest()
-    atomic_json(out/'rh_tax_probe_cache.engine.20261008b.json',cache)
-    summary['new_cache_sha256']=hashlib.sha256((out/'rh_tax_probe_cache.engine.20261008b.json').read_bytes()).hexdigest()
+    atomic_json(out/'rh_tax_probe_cache.engine.20261008c.json',cache)
+    summary['new_cache_sha256']=hashlib.sha256((out/'rh_tax_probe_cache.engine.20261008c.json').read_bytes()).hexdigest()
     summary['new_cache_key_count']=len(cache['tax_results'])
     now=datetime.now(timezone.utc); ttl=cache_mod.DEFAULT_TAX_RESULT_TTL_SECONDS; ages=[]; expired=0
     for rec in cache['tax_results'].values():

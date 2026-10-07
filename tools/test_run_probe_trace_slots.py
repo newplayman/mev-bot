@@ -1,5 +1,6 @@
 """Offline-only tests for trace context, sentinel validation and new client bounds."""
 import contextlib, io, json, os, re, threading, time, unittest
+import inspect
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
@@ -23,6 +24,16 @@ def call_stack(target): return ['0x0']*5+[target[2:].zfill(64),'0x0']
 def compact_call_stack(target):
     stack=call_stack(target); stack[-2]=target[2:]; return stack
 class TraceTests(unittest.TestCase):
+    def test_next_round_pins_accepted_cache_and_new_stage_only(self):
+        self.assertEqual(trace.EXPECTED_SOURCE_CACHE_SHA256,'ace2664dd07fea074e8bb39157c294de62f79a05f15b059b061a6ad81c482e39')
+        self.assertEqual(trace.EXPECTED_SOURCE_CACHE_KEY_COUNT,1471)
+        self.assertEqual(inspect.signature(trace.prepare_cache).parameters['expected_old'].default,1471)
+        self.assertEqual(trace.EXPECTED_FAILED_KEYS_SHA256,'99534b3c20f70037a9acc383f7ab5f8620e673a0f584f756db5b849fbad70681')
+        self.assertEqual(trace.EXPECTED_BYTECODE_SHA256,'e04e2e37c46d91ce73d53e223d26fba9a351e6774c9b8431aa1a2e1b7c8847b0')
+        trace.validate_output_path(Path('/data/taxcache_staging/20261008c/trace-slots'),False)
+        with self.assertRaisesRegex(SystemExit,'fixed 20261008c'):
+            trace.validate_output_path(Path('/data/taxcache_staging/20261008b/trace-slots'),False)
+
     def test_short_and_padded_stack_words_normalize_to_same_candidate(self):
         compact_logs=[
             {'depth':1,'op':'DELEGATECALL','stack':compact_call_stack(OTHER)},
@@ -156,7 +167,7 @@ class TraceTests(unittest.TestCase):
         class Constant:
             def call_raw(self,m,p): return {'ok':True,'result':trace._word(7)}
         self.assertFalse(trace.validate_candidate(Constant(),TOKEN,KEY,{})['ok'])
-    def test_cache_preserves_old_1443_and_raw_key_never_becomes_slot(self):
+    def test_cache_preserves_prior_success_and_raw_key_never_becomes_slot(self):
         old={'schema_version':'x','slots':{TOKEN:{'slot':8,'probed_at_utc':'old'}},'tax_results':{f'{TOKEN}|V2_PAIR|{OTHER}':{'status':'OK','probed_at_utc':'old','sent':'1'}}}
         clone=__import__('copy').deepcopy(old); cache.put_tax_result(clone,TOKEN,'V3_POOL',OTHER,1,{'status':'TAX_PROBE_FAILED','sent':0}); self.assertEqual(clone,old)
         cache.put_tax_result(clone,TOKEN,'V3_POOL',OTHER,1,{'status':'OK','sent':2,'received':1,'deficit_bps':5000.0}); self.assertEqual(clone['slots'],old['slots']); self.assertEqual(clone['tax_results'][f'{TOKEN}|V2_PAIR|{OTHER}'],old['tax_results'][f'{TOKEN}|V2_PAIR|{OTHER}'])
