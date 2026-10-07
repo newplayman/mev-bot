@@ -81,13 +81,13 @@ def parse_cbor_item(data: bytes, offset: int = 0) -> Tuple[Any, int]:
         raise ValueError(f"保留或非法的 CBOR 附加信息值: {info}")
 
     if major in (0, 1):
-        return val, offset
+        return val if major == 0 else -1 - val, offset
     elif major in (2, 3):
         if offset + val > len(data):
             raise ValueError(f"截断的字符串/字节串 (预期长度 {val})")
         content = data[offset : offset + val]
         offset += val
-        return content, offset
+        return content.decode("utf-8") if major == 3 else content, offset
     elif major == 4:
         items = []
         for _ in range(val):
@@ -99,6 +99,8 @@ def parse_cbor_item(data: bytes, offset: int = 0) -> Tuple[Any, int]:
         for _ in range(val):
             k, offset = parse_cbor_item(data, offset)
             v, offset = parse_cbor_item(data, offset)
+            if k in map_dict:
+                raise ValueError("Duplicate CBOR map key")
             map_dict[k] = v
         return map_dict, offset
     elif major == 6:
