@@ -335,6 +335,9 @@ class HealthObserver:
         try:
             mtime = os.path.getmtime(self.node_log_file)
             age_s = now_wall - mtime
+            # Primary: a stalled mirror cannot silently attest log health forever.
+            if not math.isfinite(age_s) or age_s < -0.5 or age_s > 20.0:
+                return False, {"configured": True, "healthy": False, "reason": f"configured_log_stale_or_future_age={age_s:.3f}"}
             with open(self.node_log_file, "r", encoding="utf-8") as f:
                 lines = f.readlines()
             if not lines:
