@@ -281,9 +281,9 @@ def test_dynamic_verdict_flipping():
         flashloan_tx_count=0,
         is_degenerate=False,
     )
-    assert verdict_neg["verdict_code"] == "NEGATIVE_LST_CONVERSION_UNPROVEN"
-    assert verdict_neg["is_negative_finding"] is True
-    assert "结论为负" in verdict_neg["verdict_summary"]
+    assert verdict_neg["verdict_code"] == "UNKNOWN_LST_CONVERSION_UNPROVEN"
+    assert verdict_neg["is_negative_finding"] is False
+    assert "路线未证伪" in verdict_neg["verdict_summary"]
     assert "2082.5059" in verdict_neg["overlap_summary"]
     assert "1180.6894" in verdict_neg["overlap_summary"]
 
@@ -359,6 +359,6 @@ def test_full_top50_inventory_provenance():
 
     # Verdict must be objective NEGATIVE
     v = res["verdict"]
-    assert v["verdict_code"] == "NEGATIVE_LST_CONVERSION_UNPROVEN"
-    assert v["is_negative_finding"] is True
+    assert v["verdict_code"] == "UNKNOWN_LST_CONVERSION_UNPROVEN"
+    assert v["is_negative_finding"] is False
     assert v["is_degenerate"] is False

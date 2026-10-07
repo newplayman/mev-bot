@@ -560,9 +560,9 @@ def assemble_dynamic_verdict(
             f"其余 {unverified_tokens_count} 个为未证实身份。"
         )
     else:
-        verdict_code = "NEGATIVE_LST_CONVERSION_UNPROVEN"
+        verdict_code = "UNKNOWN_LST_CONVERSION_UNPROVEN"
         verdict_text = (
-            f"结论为负（符合当前数据证据预期）：在 TOP 50 涉及的 {distinct_tokens_count} 个独立代币中，"
+            f"证据不足，路线未证伪：在 TOP 50 涉及的 {distinct_tokens_count} 个独立代币中，"
             f"经链上已验证源码核验证实具备 ERC4626/Vault 接口的合约数量为 0（差值 {0 - distinct_tokens_count} 个）；"
             f"所有 {distinct_tokens_count} 个代币均缺乏可信 LST/Vault 证明，维持 UNVERIFIED 状态。"
         )
@@ -583,7 +583,7 @@ def assemble_dynamic_verdict(
 
     return {
         "verdict_code": verdict_code,
-        "is_negative_finding": (verified_vault_count == 0),
+        "is_negative_finding": False,
         "is_degenerate": is_degenerate,
         "degeneracy_reason": degeneracy_reason,
         "verdict_summary": verdict_text,
@@ -771,7 +771,7 @@ def generate_markdown_report(result: Dict[str, Any]) -> str:
     lines.append("2. **严禁子字符串推断 (No Substring Names as LST)**：")
     lines.append("   - 严禁通过合约符号或名称中的 \"stETH\", \"wstETH\", \"ezETH\", \"vault\", \"yv\" 等子字符串直接判定为 LST 或 Vault。")
     lines.append("   - 仅当且仅当提供了 `verified_source` 且其 ABI 明确具备 ERC-4626 转换接口时，才允许标记为 `LIKELY_VAULT_CANDIDATE`。")
-    lines.append("   - 当前实际数据中：已验证具备 Vault 接口的合约数量确凿为 **0**。结论为负，不予粉饰。")
+    lines.append(f"   - 已证候选数为 {inv['verified_vault_candidates_count']}；未提供资产源码时身份与转换路径保持未知。")
     lines.append("")
     lines.append("---")
     lines.append("")
