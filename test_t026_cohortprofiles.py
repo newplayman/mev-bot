@@ -298,7 +298,7 @@ def test_outside_target_unknown_frequency():
     assert grp["window_attempt_frequency_status"] == "UNKNOWN_OUTSIDE_SELECTED_TARGETS"
     assert grp["denominators"]["denom_total_selected_target_calls"] == "UNKNOWN_OUTSIDE_SELECTED_TARGETS"
     assert grp["denominators"]["denom_total_selected_target_calls"] != 0
-    assert grp["rates"]["adjacent_candidate_capture_rate"] == "UNKNOWN_DENOMINATOR_UNAVAILABLE"
+    assert grp["rates"]["adjacent_candidate_selected_call_intersection_fraction"] == "UNKNOWN_DENOMINATOR_UNAVAILABLE"
 
 
 def test_shared_router_several_eoas():

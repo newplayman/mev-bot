@@ -340,7 +340,7 @@ def run_cohort_profiling(
         status_int = (
             int(raw_status, 16)
             if isinstance(raw_status, str) and raw_status in ("0x0", "0x1")
-            else raw_status if isinstance(raw_status, int) and raw_status in (0, 1)
+            else raw_status if type(raw_status) is int and raw_status in (0, 1)
             else None
         )
 
@@ -489,7 +489,7 @@ def run_cohort_profiling(
                 "gas_eth_total": gas_wei_tot / 1e18,
             },
             "rates": {
-                "adjacent_candidate_capture_rate": cohort_capture_rate,
+                "adjacent_candidate_selected_call_intersection_fraction": cohort_capture_rate,
                 "status1_with_swap_rate_in_candidate_group": status1_swap_rate,
             },
             "window_target_stats": {
