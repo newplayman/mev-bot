@@ -1734,7 +1734,7 @@ mod tests {
 
     #[test]
     fn refusal_counters_capacity_covers_all_variants() {
-        assert!(RefusalReason::VARIANT_COUNT <= 32);
+        const { assert!(RefusalReason::VARIANT_COUNT <= 32) };
         for variant in RefusalReason::ALL {
             assert!((variant as usize) < 32);
         }
