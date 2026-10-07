@@ -75,6 +75,11 @@ fn create_valid_limits_file(dir: &Path) -> PathBuf {
 }
 
 fn spawn_fake_rpc_with_nonce(stop: Arc<AtomicBool>, nonce_hex: Option<&'static str>) -> String {
+    spawn_fake_rpc_with_custom_nonce(stop, nonce_hex, nonce_hex)
+}
+
+fn spawn_fake_rpc_with_failing_poller(stop: Arc<AtomicBool>, ok_calls: usize) -> String {
+    let call_count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     l.set_nonblocking(true).unwrap();
     let url = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
@@ -83,7 +88,8 @@ fn spawn_fake_rpc_with_nonce(stop: Arc<AtomicBool>, nonce_hex: Option<&'static s
             match l.accept() {
                 Ok((s, _)) => {
                     let stop2 = stop.clone();
-                    std::thread::spawn(move || serve_rpc_conn(s, stop2, nonce_hex));
+                    let count_clone = call_count.clone();
+                    std::thread::spawn(move || serve_rpc_conn_counted(s, stop2, count_clone, ok_calls));
                 }
                 Err(_) => std::thread::sleep(Duration::from_millis(5)),
             }
@@ -92,7 +98,12 @@ fn spawn_fake_rpc_with_nonce(stop: Arc<AtomicBool>, nonce_hex: Option<&'static s
     url
 }
 
-fn serve_rpc_conn(mut s: TcpStream, stop: Arc<AtomicBool>, nonce_hex: Option<&'static str>) {
+fn serve_rpc_conn_counted(
+    mut s: TcpStream,
+    stop: Arc<AtomicBool>,
+    count: Arc<std::sync::atomic::AtomicUsize>,
+    ok_calls: usize,
+) {
     let _ = s.set_nonblocking(false);
     let _ = s.set_read_timeout(Some(Duration::from_millis(200)));
     let mut r = BufReader::new(s.try_clone().unwrap());
@@ -130,10 +141,112 @@ fn serve_rpc_conn(mut s: TcpStream, stop: Arc<AtomicBool>, nonce_hex: Option<&'s
             let result = match method {
                 Some("eth_blockNumber") => json!("0x4cbb962"),
                 Some("eth_gasPrice") => json!("0x1331700"),
-                Some("eth_getTransactionCount") => match nonce_hex {
-                    Some(hex) => json!(hex),
-                    None => Value::Null,
-                },
+                Some("eth_getTransactionCount") => {
+                    let c = count.fetch_add(1, Ordering::SeqCst);
+                    if c < ok_calls {
+                        json!("0x1")
+                    } else {
+                        Value::Null
+                    }
+                }
+                _ => Value::Null,
+            };
+            json!({"jsonrpc":"2.0","id":id,"result":result})
+        };
+        let out = if let Some(arr) = req.as_array() {
+            Value::Array(arr.iter().map(reply).collect())
+        } else {
+            reply(&req)
+        };
+        let out = out.to_string();
+        let resp = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{}",
+            out.len(),
+            out
+        );
+        if s.write_all(resp.as_bytes()).is_err() {
+            return;
+        }
+    }
+}
+
+fn spawn_fake_rpc_with_custom_nonce(
+    stop: Arc<AtomicBool>,
+    latest_nonce: Option<&'static str>,
+    pending_nonce: Option<&'static str>,
+) -> String {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    l.set_nonblocking(true).unwrap();
+    let url = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
+    std::thread::spawn(move || {
+        while !stop.load(Ordering::Relaxed) {
+            match l.accept() {
+                Ok((s, _)) => {
+                    let stop2 = stop.clone();
+                    std::thread::spawn(move || serve_rpc_conn(s, stop2, latest_nonce, pending_nonce));
+                }
+                Err(_) => std::thread::sleep(Duration::from_millis(5)),
+            }
+        }
+    });
+    url
+}
+
+fn serve_rpc_conn(
+    mut s: TcpStream,
+    stop: Arc<AtomicBool>,
+    latest_nonce: Option<&'static str>,
+    pending_nonce: Option<&'static str>,
+) {
+    let _ = s.set_nonblocking(false);
+    let _ = s.set_read_timeout(Some(Duration::from_millis(200)));
+    let mut r = BufReader::new(s.try_clone().unwrap());
+    while !stop.load(Ordering::Relaxed) {
+        let mut line = String::new();
+        let mut clen = 0usize;
+        match r.read_line(&mut line) {
+            Ok(0) => return,
+            Ok(_) => {}
+            Err(_) => return,
+        }
+        loop {
+            let mut h = String::new();
+            if r.read_line(&mut h).unwrap_or(0) == 0 {
+                return;
+            }
+            let t = h.trim();
+            if t.is_empty() {
+                break;
+            }
+            if let Some((k, v)) = t.split_once(':') {
+                if k.trim().eq_ignore_ascii_case("content-length") {
+                    clen = v.trim().parse().unwrap_or(0);
+                }
+            }
+        }
+        let mut body = vec![0u8; clen];
+        if r.read_exact(&mut body).is_err() {
+            return;
+        }
+        let req: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+        let reply = |req: &Value| -> Value {
+            let id = req.get("id").cloned().unwrap_or(json!(1));
+            let method = req.get("method").and_then(|m| m.as_str());
+            let result = match method {
+                Some("eth_blockNumber") => json!("0x4cbb962"),
+                Some("eth_gasPrice") => json!("0x1331700"),
+                Some("eth_getTransactionCount") => {
+                    let is_pending = req
+                        .get("params")
+                        .and_then(|p| p.get(1))
+                        .and_then(|tag| tag.as_str())
+                        == Some("pending");
+                    let target = if is_pending { pending_nonce } else { latest_nonce };
+                    match target {
+                        Some(hex) => json!(hex),
+                        None => Value::Null,
+                    }
+                }
                 _ => Value::Null,
             };
             json!({"jsonrpc":"2.0","id":id,"result":result})
@@ -579,6 +692,30 @@ fn test_live_startup_refused_when_rpc_fails_to_supply_initial_nonce() {
         err.to_string().contains("nonce poller uninitialized or stale")
             || err.to_string().contains("reconcile failed"),
         "Must refuse start when initial nonce cannot be obtained: {}",
+        err
+    );
+    rpc_stop.store(true, Ordering::Relaxed);
+}
+
+#[test]
+fn test_live_startup_refused_when_nonce_poller_stale_or_uninitialized() {
+    let _lock = lock_env();
+    let tmp = tempdir().unwrap();
+    let rpc_stop = Arc::new(AtomicBool::new(false));
+    // Reconcile needs 2 successful getTransactionCount calls (latest & pending). Poller's subsequent calls fail.
+    let rpc_url = spawn_fake_rpc_with_failing_poller(rpc_stop.clone(), 2);
+    let key_file = create_valid_key_file(tmp.path());
+    let limits_file = create_valid_limits_file(tmp.path());
+
+    let mut args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file), Some(limits_file));
+    args.nonce_poll_interval_ms = 50;
+
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+    std::env::remove_var("RH_LIVE_ARMED");
+    assert!(
+        err.to_string().contains("nonce poller uninitialized or stale"),
+        "Must refuse start when nonce poller does not produce a fresh tick: {}",
         err
     );
     rpc_stop.store(true, Ordering::Relaxed);

@@ -913,12 +913,13 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     };
 
     // Attach the P4c2 pre-send nonce snapshot poller to the Gate that reserves orders.
+    let p4c_start_mono_ns = clock.monotonic_now_ns();
     #[cfg(feature = "live")]
     let _p4c_nonce_poller = if mode == EngineMode::Live {
         let snapshot = Arc::new(rh_ctl::nonce::AtomicNonceSnapshot::new(
             initial_nonce,
             initial_head,
-            clock.monotonic_now_ns().max(1),
+            p4c_start_mono_ns.max(1),
         ));
         let read_rpc = Arc::new(rh_submit::reconcile::HttpReadRpcClient::new(&args.rpc_url));
         let poller = rh_submit::NoncePoller::start(
@@ -947,6 +948,26 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     };
     let _ctl_server = ControlPlaneServer::start(server_cfg, gate.clone(), clock.clone())
         .map_err(|e| anyhow::anyhow!("Failed to start ControlPlaneServer: {:?}", e))?;
+
+    // Real freshness guard: wait for background nonce poller to produce a fresh tick.
+    #[cfg(feature = "live")]
+    if mode == EngineMode::Live {
+        let mut fresh_tick_received = false;
+        if let Some(ref poller) = _p4c_nonce_poller {
+            let snap = poller.snapshot();
+            let poller_wait_deadline = Instant::now() + Duration::from_millis(1500);
+            while Instant::now() < poller_wait_deadline {
+                if snap.is_alive() && snap.read().monotonic_ns > p4c_start_mono_ns {
+                    fresh_tick_received = true;
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
+        if !fresh_tick_received {
+            anyhow::bail!("L2 armed check failed: live mode nonce poller uninitialized or stale (> 10s)");
+        }
+    }
 
     #[cfg(feature = "live")]
     if mode == EngineMode::Live {
@@ -1161,26 +1182,15 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         Duration::from_millis(args.gas_price_refresh_ms),
     )?;
 
-    // 13c. Nonce cache: populated synchronously at startup, then refreshed by aux thread.
+    // 13c. Nonce cache: in live mode, populated by the real background nonce poller tick.
     let nonce_cache = Arc::new(NonceCache::default());
-    #[cfg(feature = "live")]
-    if mode == EngineMode::Live {
+    #[cfg(not(feature = "live"))]
+    if mode != EngineMode::Refuse {
         nonce_cache.set(initial_nonce);
     }
+    let poller_start_mono_ns = rh_hotpath::clock::mono_ns();
     let mut nonce_poller_attached = false;
     if !args.no_nonce_poller {
-        if let Ok((Some(hex), _)) = bootstrap_rpc.call_raw(
-            "eth_getTransactionCount",
-            &[
-                serde_json::json!(&signer_address),
-                serde_json::json!("pending"),
-            ],
-        ) {
-            let clean = hex.strip_prefix("0x").unwrap_or(&hex);
-            if let Ok(v) = u64::from_str_radix(clean, 16) {
-                nonce_cache.set(v);
-            }
-        }
         match spawn_nonce_poller(
             rpc_cfg.clone(),
             signer_address.clone(),
@@ -1205,7 +1215,14 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         if !nonce_poller_attached {
             anyhow::bail!("L2 armed check failed: live mode requires active nonce poller attached");
         }
-        if nonce_cache.get_fresh(10_000).is_none() {
+        let poller_deadline = std::time::Instant::now() + Duration::from_millis(2000);
+        while std::time::Instant::now() < poller_deadline {
+            if nonce_cache.last_updated_mono_ns() >= poller_start_mono_ns && nonce_cache.get_fresh(10_000).is_some() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        if nonce_cache.last_updated_mono_ns() < poller_start_mono_ns || nonce_cache.get_fresh(10_000).is_none() {
             anyhow::bail!("L2 armed check failed: live mode nonce poller uninitialized or stale (> 10s)");
         }
     }
