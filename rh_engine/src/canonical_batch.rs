@@ -457,11 +457,8 @@ fn fetch_block_with_after_rpc_hook<F: FnOnce()>(
             .push(entry)
             .map_err(|e| format!("WS observation rejected: {e:?}"))?;
     }
-    for entry in response.iter().cloned() {
-        buffer
-            .push(entry)
-            .map_err(|e| format!("buffer rejected RPC response: {e:?}"))?;
-    }
+    // Only real WS observations enter the observer buffer. The authoritative RPC response
+    // is validated by seal_canonical; treating it as observed would fabricate WS provenance.
     let finished_ns = rh_hotpath::clock::mono_ns();
     if Instant::now() >= total_deadline
         || finished_ns.saturating_sub(began) >= timeout.as_nanos().min(u64::MAX as u128) as u64
@@ -550,6 +547,17 @@ mod tests {
             recv_wall_bits:Some(SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs_f64().to_bits()),
             parsed_ns:rh_hotpath::clock::mono_ns(),block,tx_hash:[8;32],tx_index:0,log_index:index,address:[0xaa;20],
             topic0:[7;32],removed:false,data_len:data.len(),topics:vec![[7;32]],data,block_hash:Some(hash)}
+    }
+
+    #[test]
+    fn canonical_rpc_only_log_retains_acquisition_clock_without_ws_provenance() {
+        let log=rpc_log(10,12,1,&[1,2]);
+        let mut rpc=mock(vec![hdr(10,12,9),json!([log]).to_string(),hdr(10,12,9)]);
+        let (batch,_)=fetch_block(&mut rpc,10,[9;32],1,&[],"fp",Duration::from_secs(2),no_obs(),no_count()).unwrap();
+        assert_eq!(batch.logs().len(),1);
+        assert!(batch.logs()[0].log.recv_ns.is_some(),"RPC acquisition clock remains available");
+        assert_eq!(batch.first_observed_ns(),None,"RPC data is not a WS observation");
+        assert_eq!(batch.first_observed_wall(),None);
     }
 
     #[test]
