@@ -32,6 +32,8 @@ pub struct RawLog {
     pub data: Option<String>,
     #[serde(rename = "blockNumber")]
     pub block_number: Option<serde_json::Value>,
+    #[serde(rename = "blockHash", default)]
+    pub block_hash: Option<String>,
     #[serde(rename = "logIndex")]
     pub log_index: Option<serde_json::Value>,
     #[serde(rename = "transactionIndex")]

@@ -1,5 +1,5 @@
 use clap::Parser;
-use rh_replay::config::Config;
+use rh_replay::config::{Config, QuoteMode};
 use rh_replay::replay::run_replay;
 use std::process::exit;
 
@@ -25,6 +25,10 @@ fn main() {
 
     match run_replay(&config) {
         Ok(stats) => {
+            if config.quote_mode == QuoteMode::BlockFinal {
+                println!("Offline block-final replay completed; see summary.json and raw_diff.jsonl in --out.");
+                exit(0);
+            }
             println!("Replay completed successfully.");
             println!("Logs total: {}", stats.logs_total);
             println!("Logs compared: {}", stats.logs_compared);
