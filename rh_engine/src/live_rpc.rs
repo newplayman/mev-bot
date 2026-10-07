@@ -270,7 +270,9 @@ impl LiveRpc {
 
     fn connect_stream(&self, deadline: Instant) -> Result<TrackedTcpStream, RpcError> {
         let addr = format!("{}:{}", self.host, self.port);
-        let remaining = deadline.saturating_duration_since(Instant::now());
+        let remaining = if self.call_deadline.is_some() || self.response_body_limit.is_some() {
+            deadline.saturating_duration_since(Instant::now())
+        } else { self.config.timeout };
         if remaining.is_zero() {
             return Err(RpcError::Io(
                 "HTTP absolute deadline exceeded before connect".into(),
@@ -497,7 +499,7 @@ impl LiveRpc {
 
     fn execute_http_roundtrip(&mut self, request_bytes: &[u8]) -> Result<(u16, Vec<u8>), RpcError> {
         let strict_boundary=self.call_deadline.is_some() || self.response_body_limit.is_some();
-        let deadline = self.call_deadline.map_or_else(|| Instant::now() + self.config.timeout, |d| d.min(Instant::now() + self.config.timeout));
+        let mut deadline = self.call_deadline.map_or_else(|| Instant::now() + self.config.timeout, |d| d.min(Instant::now() + self.config.timeout));
         let response_body_limit = self.response_body_limit;
         self.ensure_connected(deadline)?;
 
@@ -506,9 +508,7 @@ impl LiveRpc {
             let reader = self.stream.as_mut().unwrap();
             let tcp = reader.get_mut();
             tcp.set_write_timeout(Some(
-                deadline
-                    .saturating_duration_since(Instant::now())
-                    .min(self.config.timeout),
+                if strict_boundary { deadline.saturating_duration_since(Instant::now()).min(self.config.timeout) } else { self.config.timeout },
             ))
             .map_err(|e| RpcError::Io(e.to_string()))?;
             tcp.write_all(request_bytes).and_then(|_| tcp.flush())
@@ -536,11 +536,13 @@ impl LiveRpc {
         }
 
         if should_reconnect {
-            if Instant::now() >= deadline {
+            if strict_boundary && Instant::now() >= deadline {
                 return Err(RpcError::Io(
                     "HTTP absolute deadline exceeded before retry".into(),
                 ));
             }
+            // Legacy retries retain their independent timeout budget.
+            if !strict_boundary { deadline = Instant::now() + self.config.timeout; }
             self.metrics.reconnects += 1;
             self.stream = None;
             self.stream = Some(self.connect_stream(deadline)?);
@@ -548,9 +550,7 @@ impl LiveRpc {
             let reader = self.stream.as_mut().unwrap();
             let tcp = reader.get_mut();
             tcp.set_write_timeout(Some(
-                deadline
-                    .saturating_duration_since(Instant::now())
-                    .min(self.config.timeout),
+                if strict_boundary { deadline.saturating_duration_since(Instant::now()).min(self.config.timeout) } else { self.config.timeout },
             ))
             .map_err(|e| RpcError::Io(e.to_string()))?;
             tcp.write_all(request_bytes)

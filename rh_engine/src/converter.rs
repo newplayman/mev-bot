@@ -5,6 +5,7 @@ use serde_json::Value;
 /// Converts a NodeFullLog into rh_replay::types::RawLog with explicit wall time.
 pub fn node_full_log_to_raw_log_with_wall(log: &NodeFullLog, recv_wall: Option<f64>) -> RawLog {
     RawLog {
+        block_hash: log.block_hash.map(|hash| encode_hex_prefixed(&hash)),
         address: Some(encode_hex_prefixed(&log.address)),
         topics: log.topics.iter().map(encode_hex_prefixed).collect(),
         data: Some(encode_hex_bytes(&log.data)),

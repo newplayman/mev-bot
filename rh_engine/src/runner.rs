@@ -1453,7 +1453,6 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     } else { None };
 
     let replay_cfg = rh_replay::config::Config {
-        quote_mode: rh_replay::config::QuoteMode::Legacy,
         corpus: PathBuf::new(),
         oracle: None,
         watchlist: args.watchlist.clone(),

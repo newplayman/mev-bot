@@ -35,6 +35,7 @@ fn word(n: u128) -> String {
 
 fn sync_log(pool: &str, block: u64, log_index: u64, r0: u128, r1: u128, tx_byte: u8) -> RawLog {
     RawLog {
+        block_hash: None,
         address: Some(pool.to_string()),
         topics: vec![SYNC_TOPIC.to_string()],
         data: Some(format!("0x{}{}", word(r0), word(r1))),

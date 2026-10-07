@@ -148,6 +148,7 @@ fn test_measure_burst_hot_thread_breakdown() {
     // Seed candidate states using synthetic Sync logs
     for (i, pool) in candidates.iter().enumerate() {
         let raw = RawLog {
+            block_hash: None,
             address: Some(format_address(pool)),
             topics: vec![format!("0x{}", hex::encode(V2_SYNC_TOPIC))],
             data: Some(format!("0x{}", hex::encode(sync_log_data(r0_seed, r1_seed)))),
@@ -342,6 +343,7 @@ fn test_finer_split_microbenchmark() {
 
     for (i, pool) in candidates.iter().enumerate() {
         let raw = RawLog {
+            block_hash: None,
             address: Some(format_address(pool)),
             topics: vec![format!("0x{}", hex::encode(V2_SYNC_TOPIC))],
             data: Some(format!("0x{}", hex::encode(sync_log_data(r0_seed, r1_seed)))),
@@ -362,6 +364,7 @@ fn test_finer_split_microbenchmark() {
     let r1_burst = U256::from(300_000) * usdc_unit;
     let burst_data = sync_log_data(r0_burst, r1_burst);
     let raw = RawLog {
+        block_hash: None,
         address: Some(format_address(&trigger_pool)),
         topics: vec![format!("0x{}", hex::encode(V2_SYNC_TOPIC))],
         data: Some(format!("0x{}", hex::encode(burst_data))),
@@ -567,6 +570,7 @@ fn test_best1_vs_all_latency_and_subset() {
     // Warmup candidates using RawLog
     for (i, pool) in candidates.iter().enumerate() {
         let raw = RawLog {
+            block_hash: None,
             address: Some(format_address(pool)),
             topics: vec![format!("0x{}", hex::encode(V2_SYNC_TOPIC))],
             data: Some(format!("0x{}", hex::encode(sync_log_data(r0_seed, r1_seed)))),
@@ -654,6 +658,7 @@ fn test_best1_vs_all_latency_and_subset() {
     // Warmup candidates using RawLog
     for (i, pool) in candidates.iter().enumerate() {
         let raw = RawLog {
+            block_hash: None,
             address: Some(format_address(pool)),
             topics: vec![format!("0x{}", hex::encode(V2_SYNC_TOPIC))],
             data: Some(format!("0x{}", hex::encode(sync_log_data(r0_seed, r1_seed)))),
@@ -764,6 +769,7 @@ const BURST_BLOCK: u64 = 101;
 
 fn sync_raw_log(pool: &[u8; 20], r0: U256, r1: U256, block: u64, log_index: u64) -> RawLog {
     RawLog {
+        block_hash: None,
         address: Some(format_address(pool)),
         topics: vec![format!("0x{}", hex::encode(V2_SYNC_TOPIC))],
         data: Some(format!("0x{}", hex::encode(sync_log_data(r0, r1)))),
