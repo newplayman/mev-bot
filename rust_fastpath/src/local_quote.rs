@@ -93,6 +93,8 @@ pub struct StepLoopResult {
     pub sqrt_price_after: U256,
 }
 
+// Keep the explicit inputs stable for Rust callers and the matching Python API.
+#[allow(clippy::too_many_arguments)] // Grouping these arguments would break the established quote API.
 pub fn quote_leg_v3_v4_step_loop(
     sqrt_price_x96: U256,
     tick: i32,
@@ -223,7 +225,7 @@ pub fn quote_leg_v3_v4_step_loop(
             step_initialized = true;
         }
 
-        if next_tick < MIN_TICK || next_tick > MAX_TICK {
+        if !(MIN_TICK..=MAX_TICK).contains(&next_tick) {
             return StepLoopResult {
                 ok: false,
                 reason: "TICK_OUT_OF_BOUNDS".to_string(),
@@ -276,12 +278,10 @@ pub fn quote_leg_v3_v4_step_loop(
                     curr_tick = next_tick;
                 }
                 ticks_crossed += 1;
+            } else if zero_for_one {
+                curr_tick = next_tick - 1;
             } else {
-                if zero_for_one {
-                    curr_tick = next_tick - 1;
-                } else {
-                    curr_tick = next_tick;
-                }
+                curr_tick = next_tick;
             }
             continue;
         }
@@ -330,12 +330,10 @@ pub fn quote_leg_v3_v4_step_loop(
                     curr_tick = next_tick;
                 }
                 ticks_crossed += 1;
+            } else if zero_for_one {
+                curr_tick = next_tick - 1;
             } else {
-                if zero_for_one {
-                    curr_tick = next_tick - 1;
-                } else {
-                    curr_tick = next_tick;
-                }
+                curr_tick = next_tick;
             }
             continue;
         }
@@ -381,12 +379,10 @@ pub fn quote_leg_v3_v4_step_loop(
                     curr_tick = next_tick;
                 }
                 ticks_crossed += 1;
+            } else if zero_for_one {
+                curr_tick = next_tick - 1;
             } else {
-                if zero_for_one {
-                    curr_tick = next_tick - 1;
-                } else {
-                    curr_tick = next_tick;
-                }
+                curr_tick = next_tick;
             }
         } else if amount_in_used == U256::ZERO && amount_out == U256::ZERO {
             return StepLoopResult {
