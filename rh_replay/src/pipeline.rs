@@ -371,8 +371,9 @@ pub struct PairEvaluationTrace {
     pub gate_reason: Option<String>,
 }
 
-/// Immutable, batch-local cache of each pool's final quote inputs. It freezes only inputs for
-/// this batch's pair evaluation; scheduler metadata is intentionally outside its contract.
+/// Immutable, batch-local cache of each pool's mutable final state/window quote inputs. It freezes
+/// only inputs for this batch's pair evaluation; scheduler metadata is outside its contract.
+/// Immutable watchlist/config identity is bound separately by the run-level config SHA.
 /// Pair fingerprints are composed from these snapshots so each shared pool is serialized once.
 /// The cache is constructed after state/window application and dropped with this batch evaluation.
 struct BatchPairFingerprintCache {
@@ -413,7 +414,13 @@ impl BatchPairFingerprintCache {
 /// not snapshot scheduling metadata such as refresh jitter. Amounts wider than serde_json's
 /// integer range are decimal strings by design.
 fn pool_final_quote_input(pipeline: &Pipeline, pool: PoolId) -> serde_json::Value {
-    let state = pipeline.store.states.get(&pool).map(crate::types::serialize_pool_state);
+    let state = pipeline.store.states.get(&pool).map(|state| serde_json::json!({
+        "state_projection":crate::types::serialize_pool_state(state),
+        "pair":[crate::types::format_address(&state.pair.0),crate::types::format_address(&state.pair.1)],
+        "updated_local_monotonic_ns":state.updated_local_monotonic_ns,
+        "v4_swap_fee_zfo":state.v4_swap_fee_zfo,
+        "v4_swap_fee_ofz":state.v4_swap_fee_ofz
+    }));
     let window = pipeline.lss.windows.get(&pid_key(&pool)).map(|local| {
         let win = &local.window;
         serde_json::json!({
@@ -2904,6 +2911,24 @@ mod block_final_tests {
         p.lss.windows.get_mut(&pid_key(&a)).unwrap().refresh_jitter=0.0;
         let after_jitter_change=BatchPairFingerprintCache::new(&p,&pairs).pair_fingerprint(&a,&b);
         assert_eq!(before_jitter_change,after_jitter_change,"scheduler-only refresh jitter is outside the quote-input snapshot");
+    }
+
+    #[test]
+    fn batch_fingerprint_includes_v4_logged_fee_and_age_clock() {
+        let cfg=Config::default(); let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.apply_log_state(&sync(0xaa,1,2000));
+        p.apply_log_state(&sync(0xbb,2,2000));
+        let a=PoolId::Address([0xaa;20]); let b=PoolId::Address([0xbb;20]);
+        let pairs=vec![(a,b)];
+        let initial=BatchPairFingerprintCache::new(&p,&pairs).pair_fingerprint(&a,&b);
+        let state=p.store.states.get_mut(&b).unwrap();
+        state.updated_local_monotonic_ns+=1;
+        let age_changed=BatchPairFingerprintCache::new(&p,&pairs).pair_fingerprint(&a,&b);
+        assert_ne!(initial,age_changed,"detect_pair's age clock is a final evaluation input");
+        p.store.states.get_mut(&b).unwrap().v4_swap_fee_zfo=Some(1234);
+        let fee_changed=BatchPairFingerprintCache::new(&p,&pairs).pair_fingerprint(&a,&b);
+        assert_ne!(age_changed,fee_changed,"logged V4 direction fee is used by leg quoting");
     }
 
     fn canonical_empty(block:u64,completed_ns:u64)->crate::block_batch::VerifiedBlockBatch {
