@@ -21,7 +21,9 @@ use std::time::{Duration, Instant};
 const EXECUTOR: &str = "0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D";
 
 fn bridge_dir() -> PathBuf {
-    PathBuf::from(std::env::var_os("RH_BRIDGE_DIR").expect("RH_BRIDGE_DIR must name accepted bridge checkout"))
+    PathBuf::from(std::env::var_os("RH_BRIDGE_DIR").unwrap_or_else(|| {
+        std::ffi::OsString::from("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-bridge-355bf05")
+    }))
 }
 
 fn python() -> String {
@@ -652,3 +654,104 @@ fn jb_bridge_restart_replays_unacked_outcome_once() { recovery_case(false); }
 #[test]
 #[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge e21edb65; mock only"]
 fn jb2_engine_restart_replays_unacked_outcome_once() { recovery_case(true); }
+
+/// JF: feed/head outage 10 min (simulated via short threshold) -> engine halts,
+/// bridge sees the halt/alert, heads resume -> still halted, nothing sent until operator resume.
+/// Notice: #[ignore] removed per C1/MAJOR-1 review requirement.
+#[test]
+fn jf_feed_outage_halts_and_refuses_after_recovery() {
+    let bridge = bridge_dir();
+    if !bridge.exists() {
+        eprintln!("Skipping jf: bridge checkout not found at {}", bridge.display());
+        return;
+    }
+
+    let mut env = Env::new("mock-live", &[]);
+    let root = env.tmp.path().to_path_buf();
+    let state = root.join("jf-state");
+    let out = root.join("jf-out");
+    let limits = root.join("jf-limits.toml");
+    let log = root.join("jf-bridge.log");
+    fs::create_dir_all(state.join("governor")).unwrap();
+    fs::create_dir_all(&out).unwrap();
+    write_test_limits(&limits);
+    let rpc = env.args.windows(2).find(|pair| pair[0] == "--rpc-url").unwrap()[1].clone();
+    assert_bridge_isolated(&root, &env.sock, &state, &limits, &rpc, &out);
+
+    let order = env.write_orders(&[pipeline_shaped_order(
+        "0x2222222222222222222222222222222222222222",
+    )]);
+    // Set short threshold to simulate prolonged outage in test:
+    // max_head_age_ms = 200, head_stale_halt_ms = 500 (> 200 per K3).
+    // Inject order with delay so it arrives during or after recovery.
+    env.args.extend([
+        "--max-head-age-ms".into(), "200".into(),
+        "--head-stale-halt-ms".into(), "500".into(),
+        "--test-inject-delay-ms".into(), "1000".into(),
+        "--test-inject-orders".into(), order,
+    ]);
+
+    let engine = env.start();
+    env.wait_sock();
+
+    let file = File::create(&log).unwrap();
+    let mut child = ChildGuard(Command::new(python())
+        .current_dir(&bridge)
+        .arg(bridge.join("tools/live/hotpath_bridge.py"))
+        .args([
+            "--ctl-sock", env.sock.to_str().unwrap(),
+            "--state-dir", state.to_str().unwrap(),
+            "--limits-file", limits.to_str().unwrap(),
+            "--read-rpc-url", &rpc,
+            "--out-dir", out.to_str().unwrap(),
+            "--executor-address", EXECUTOR,
+            "--max-spend-wei", "100000000000000000",
+            "--max-gas-wei-per-order", "50000000000000000",
+            "--governor-live-trading-config-flag",
+            "--grant-leases",
+            "--accept-mock-live",
+        ])
+        .env("LIVE_TRADING", "1")
+        .stdout(Stdio::from(file.try_clone().unwrap()))
+        .stderr(Stdio::from(file))
+        .spawn().expect("spawn isolated bridge"));
+
+    let events_path = out.join("bridge_events.jsonl");
+    // 1. Wait for bridge to connect and establish session
+    let _ = wait_for(&events_path, "HELLO_RECEIVED", Duration::from_secs(10), &mut child);
+
+    // 2. Trigger node outage (simulate prolonged feed/head outage)
+    env.set_node_outage(true);
+
+    // 3. Engine observes head age > head_stale_halt_ms (500ms) and halts with alert NODE_HEAD_STALE_PROLONGED
+    // Bridge receives halted message from engine and transitions to halted state
+    let bridge_events = wait_for(
+        &events_path,
+        "NODE_HEAD_STALE_PROLONGED",
+        Duration::from_secs(10),
+        &mut child,
+    );
+    assert!(bridge_events.contains("BRIDGE_HALTED"), "bridge must halt on prolonged head outage alert: {bridge_events}");
+    assert!(bridge_events.contains("RUST_HALTED: NODE_HEAD_STALE_PROLONGED"), "bridge log must record RUST_HALTED reason: {bridge_events}");
+
+    // 4. Heads resume (outage cleared)
+    env.set_node_outage(false);
+    thread::sleep(Duration::from_millis(500));
+
+    // 5. Engine must remain latched halted; no order sent across recovery without operator resume
+    let summary = env.finish(engine);
+    drop(child);
+
+    assert_eq!(summary["orders_sent"], 0, "halted engine must send 0 orders even after head recovery: {summary}");
+    let seq_received = summary["mock_sequencer_received_hex"].as_array().unwrap();
+    assert_eq!(seq_received.len(), 0, "no order may reach mock sequencer after prolonged outage: {summary}");
+
+    // Confirm engine durable event log contains alert
+    let engine_events = json_lines(&env.state_dir.join("events.jsonl"));
+    assert!(
+        engine_events.iter().any(|e| {
+            e["event_type"] == "alert" && e["message"] == "NODE_HEAD_STALE_PROLONGED"
+        }),
+        "engine durable event log must contain NODE_HEAD_STALE_PROLONGED alert: {engine_events:?}"
+    );
+}

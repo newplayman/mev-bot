@@ -115,7 +115,7 @@ fn serve_rpc_conn(mut s: TcpStream, stop: Arc<AtomicBool>, balance_mode: Arc<Ato
     }
 }
 
-fn spawn_fake_node_ws(stop: Arc<AtomicBool>) -> String {
+fn spawn_fake_node_ws(stop: Arc<AtomicBool>, outage: Arc<AtomicBool>) -> String {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     l.set_nonblocking(true).unwrap();
     let url = format!("ws://127.0.0.1:{}", l.local_addr().unwrap().port());
@@ -126,11 +126,16 @@ fn spawn_fake_node_ws(stop: Arc<AtomicBool>) -> String {
                     let _ = s.set_nonblocking(false);
                     let _ = s.set_read_timeout(Some(Duration::from_millis(100)));
                     let stop2 = stop.clone();
+                    let outage2 = outage.clone();
                     std::thread::spawn(move || {
                         let Ok(mut ws) = tungstenite::accept(s) else { return };
                         while !stop2.load(Ordering::Relaxed) {
                             match ws.read() {
                                 Ok(tungstenite::Message::Text(t)) => {
+                                    if outage2.load(Ordering::Relaxed) {
+                                        std::thread::sleep(Duration::from_millis(50));
+                                        continue;
+                                    }
                                     let v: Value = serde_json::from_str(&t).unwrap_or(Value::Null);
                                     let id = v.get("id").cloned().unwrap_or(json!(0));
                                     let res = if v["method"] == "eth_blockNumber" {
@@ -204,6 +209,7 @@ pub(crate) struct Env {
     pub(crate) sock: PathBuf,
     pub(crate) stop: Arc<AtomicBool>,
     pub(crate) fixture_stop: Arc<AtomicBool>,
+    pub(crate) node_outage: Arc<AtomicBool>,
     #[allow(dead_code)]
     rpc_balance_mode: Arc<AtomicU8>,
     pub(crate) args: Vec<String>,
@@ -218,9 +224,10 @@ impl Env {
         let diag_dir = d.join("diag");
         let sock = d.join("ctl.sock");
         let fixture_stop = Arc::new(AtomicBool::new(false));
+        let node_outage = Arc::new(AtomicBool::new(false));
         let rpc_balance_mode = Arc::new(AtomicU8::new(0));
         let rpc = spawn_fake_rpc(fixture_stop.clone(), rpc_balance_mode.clone());
-        let ws = spawn_fake_node_ws(fixture_stop.clone());
+        let ws = spawn_fake_node_ws(fixture_stop.clone(), node_outage.clone());
 
         // empty watchlist (no pools => no bootstrap RPC), empty tax cache / pair persistence
         let wl = d.join("watchlist.json");
@@ -297,14 +304,32 @@ impl Env {
             sock,
             stop: Arc::new(AtomicBool::new(false)),
             fixture_stop,
+            node_outage,
             rpc_balance_mode,
             args,
         }
     }
 
     #[allow(dead_code)]
+    pub(crate) fn set_node_outage(&self, outage: bool) {
+        self.node_outage.store(outage, Ordering::SeqCst);
+    }
+
+    #[allow(dead_code)]
     pub(crate) fn set_rpc_balance_mode(&self, mode: u8) {
         self.rpc_balance_mode.store(mode, Ordering::Relaxed);
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn set_arg(&mut self, flag: &str, val: &str) {
+        if let Some(pos) = self.args.iter().position(|a| a == flag) {
+            if pos + 1 < self.args.len() {
+                self.args[pos + 1] = val.to_string();
+                return;
+            }
+        }
+        self.args.push(flag.to_string());
+        self.args.push(val.to_string());
     }
 
     pub(crate) fn write_orders(&self, orders: &[Value]) -> String {
@@ -315,7 +340,26 @@ impl Env {
     }
 
     pub(crate) fn start(&mut self) -> std::thread::JoinHandle<anyhow::Result<Value>> {
-        let w = W::try_parse_from(self.args.clone()).expect("parse RunArgs");
+        let mut clean_args: Vec<String> = Vec::new();
+        let mut i = 0;
+        while i < self.args.len() {
+            let arg = &self.args[i];
+            if arg.starts_with("--") && i + 1 < self.args.len() && !self.args[i + 1].starts_with("--") {
+                let flag = arg.as_str();
+                let has_later = self.args[i + 2..]
+                    .windows(2)
+                    .any(|w| w[0] == flag);
+                if !has_later {
+                    clean_args.push(self.args[i].clone());
+                    clean_args.push(self.args[i + 1].clone());
+                }
+                i += 2;
+            } else {
+                clean_args.push(self.args[i].clone());
+                i += 1;
+            }
+        }
+        let w = W::try_parse_from(clean_args).expect("parse RunArgs");
         let stop = self.stop.clone();
         std::thread::spawn(move || {
             let result = run_engine(w.a, stop);
