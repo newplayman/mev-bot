@@ -61,14 +61,14 @@ class P4EvidenceSource:
         found_gas_wei = False
 
         for idx, line in enumerate(lines, start=1):
-            if "发单" in line and "26" in line:
+            if "发单" in line:
                 m = re.search(r"\|\s*发单\s*\|\s*(\d+)\s*\|", line)
                 if m:
                     self.actual_orders = int(m.group(1))
                     self.line_citations["actual_orders"] = idx
                     found_orders = True
 
-            if "gas 费用（wei）" in line and "37,087,094,120,000" in line:
+            if "gas 费用（wei）" in line:
                 m = re.search(r"\|\s*gas 费用（wei）\s*\|\s*([\d,]+)\s*\|", line)
                 if m:
                     raw_val = m.group(1).replace(",", "")
@@ -80,16 +80,7 @@ class P4EvidenceSource:
                 self.line_citations["total_fee_eth_text"] = idx
 
         if not (found_orders and found_gas_wei):
-            # Fallback regex search if markdown table format slightly differs
-            content = "\n".join(lines)
-            m_orders = re.search(r"发单\D+(\d+)", content)
-            m_gas = re.search(r"37[,_]?087[,_]?094[,_]?120[,_]?000", content)
-            if m_orders and m_gas:
-                self.actual_orders = int(m_orders.group(1))
-                self.total_fee_wei = 37087094120000
-                self.line_citations["fallback_regex"] = 1
-            else:
-                raise ValueError(f"Could not verify required source digits in {self.filepath}")
+            raise ValueError(f"Missing parseable source counts/wei table in {self.filepath}")
 
         if self.actual_orders <= 0:
             raise ValueError(f"Invalid order count: {self.actual_orders}")
@@ -144,13 +135,11 @@ class BlockRateSource:
                 self.duration_seconds = Decimal(str(override_duration_s))
                 self.source_type = "DYNAMIC_CLI_PARAMETERS"
             else:
-                self.missing_input_note = (
-                    "T006e_inventory/inventory_summary.json not yet available and "
-                    "no dynamic --blocks/--duration provided; using injected Arbitrum fixture (14400 blocks / 3600s)"
-                )
-                self.blocks_count = 14400
-                self.duration_seconds = Decimal("3600")
-                self.source_type = "INJECTED_FIXTURE_ARBITRUM_DEFAULT"
+                self.missing_input_note = "Missing measured block count/duration; block rate UNKNOWN"
+                self.source_type = "UNKNOWN"
+                self.is_degenerate = True
+                self.degenerate_reason = self.missing_input_note
+                return
 
         # Check for degenerate denominators
         if self.duration_seconds <= Decimal("0") or self.blocks_count < 0:
@@ -426,7 +415,7 @@ def generate_cost_analysis(
 
     # Overall dynamically assembled verdict (Rule 1 & 2)
     overall_verdict = (
-        f"在P4实盘证据核验下（发单26笔，总gas {p4_evidence.total_fee_wei} wei，单笔平均 {p4_evidence.mean_fee_eth:.12f} ETH）：\n"
+        f"在P4实盘证据核验下（发单{p4_evidence.actual_orders}笔，总gas {p4_evidence.total_fee_wei} wei，单笔平均 {p4_evidence.mean_fee_eth:.12f} ETH）：\n"
         f"1. 保本毛利门槛随胜率急剧变化：当 winrate=0.001 时需 {Decimal(comparison_summary[0]['p4_required_gross_eth']):.6f} ETH，"
         f"当 winrate=0.01 时需 {Decimal(comparison_summary[1]['p4_required_gross_eth']):.6f} ETH，"
         f"当 winrate=0.1 时需 {Decimal(comparison_summary[2]['p4_required_gross_eth']):.6f} ETH。\n"
@@ -438,13 +427,7 @@ def generate_cost_analysis(
     # Opponent 20h aggregate warning and isolation
     opponent_20h_handling = {
         "status": "WINDOW_MISMATCH_EXPLICIT_WARNING",
-        "opponent_window_hours": 20.0,
-        "p4_window_hours": 1.6,
-        "duration_ratio": 20.0 / 1.6,
-        "warning": (
-            "无法折算，原因是 对手样本跨度为20h，而P4实际观测窗口约为1.6h，"
-            "时间窗口不匹配且活跃度分布异构，严禁将对手样本总数除以P4时长或直接混用除数。"
-        ),
+        "warning": "Historical basis covers separate earlier 20h; full feed covers segmented 7910.448s. No matched-window profit denominator or universal P4 duration assumed.",
     }
 
     result: Dict[str, Any] = {
