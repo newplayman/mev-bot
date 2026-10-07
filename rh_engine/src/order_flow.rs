@@ -5,7 +5,7 @@
 
 use crate::diag_writer::{AuxDiagWriter, EngineDiagRecord};
 use crate::live_rpc::{LiveRpc, LiveRpcConfig};
-use crate::order_adapter::{order_to_submit_input, AdapterInput, AdapterRefusal, OrderAdapterConfig};
+use crate::order_adapter::{order_to_submit_input, AdapterInput, AdapterRefusal, OrderAdapterConfig, PlanRefusalObservation};
 use crate::pool_whitelist::PoolWhitelist;
 use hdrhistogram::Histogram;
 use rh_ctl::gate::Gate;
@@ -511,6 +511,16 @@ impl OrderPath {
         }
     }
 
+    fn refuse_with_plan_obs(&mut self, order_id: &str, code: &str, detail: String, obs: PlanRefusalObservation) -> OrderResult {
+        self.metrics.orders_refused += 1;
+        *self.metrics.refusal_counts.entry(code.to_string()).or_insert(0) += 1;
+        self.diag.emit(EngineDiagRecord::new_plan_refusal(
+            code, order_id, obs.reject_code_id, obs.expected_net_usd, obs.min_profit_raw,
+            obs.gas_cost_usd, obs.excess_bps, obs.missing_reason_id,
+        ));
+        OrderResult::Refused { code: code.to_string(), detail }
+    }
+
     /// Processes one Pipeline order. Never blocks on IO other than the journal `fdatasync` + sequencer write
     /// inside `Submitter::submit_order` (D1 whitelist).
     pub fn handle_order(&mut self, order: &Value, st: &OrderStamps, head: u64) -> OrderResult {
@@ -566,7 +576,8 @@ impl OrderPath {
         let sub_input = match order_to_submit_input(&inp, self.whitelist.as_ref(), &self.adapter_cfg, &self.plan_cfg, &self.plan_cfg_json)
         {
             Ok(s) => s,
-            Err(AdapterRefusal { code, detail }) => return self.refuse(&tmp_id, code, detail),
+            Err(AdapterRefusal { code, detail, plan_obs: Some(obs) }) => return self.refuse_with_plan_obs(&tmp_id, code, detail, obs),
+            Err(AdapterRefusal { code, detail, plan_obs: None }) => return self.refuse(&tmp_id, code, detail),
         };
         let order_id = sub_input.order_id();
         if !self.seen_ids.insert(order_id.clone()) {
@@ -757,7 +768,8 @@ mod head_prebuild_tests {
             Arc::new(OutcomeTracker::new()),
         ).with_block_clock(block_clock.clone()));
         let submitter = Submitter::new_unsigned(gate.clone(), None, block_clock.clone(), SubmitMode::Refuse).unwrap();
-        let diag = Arc::new(crate::diag_writer::AuxDiagWriter::spawn(&tmp.path().join("diag"), &tmp.path().join("journal-dir"), 1, 64).unwrap());
+        let diag_dir = tmp.path().join("diag");
+        let diag = Arc::new(crate::diag_writer::AuxDiagWriter::spawn(&diag_dir, &tmp.path().join("journal-dir"), 1, 64).unwrap());
         let gas = Arc::new(GasPriceCache::default());
         gas.set(1_000_000_000);
         let (aux_tx, _aux_rx) = std::sync::mpsc::channel();
@@ -775,6 +787,19 @@ mod head_prebuild_tests {
         assert_eq!(path.metrics.refusal_counts.get("head_stale"), Some(&4));
         block_clock.set_head_status(Some(0), true);
         assert!(!matches!(path.handle_order(&json!({"order_id": "first-frame"}), &stamps, 1000), OrderResult::Refused { code, .. } if code == "head_stale"));
+
+        // Adapter plan refusals keep aggregate behavior and counter while emitting the structured diag.
+        let before = path.metrics.orders_refused;
+        let rejected_before = path.metrics.refusal_counts.get("rejected_plan").copied().unwrap_or(0);
+        let result = path.handle_order(&json!({"order_id": "adapter-no-arb"}), &stamps, 1000);
+        assert!(matches!(result, OrderResult::Refused { code, ref detail } if code == "rejected_plan" && detail.contains("no arb_plan")));
+        assert_eq!(path.metrics.orders_refused, before + 1);
+        assert_eq!(path.metrics.refusal_counts.get("rejected_plan"), Some(&(rejected_before + 1)));
+        assert_eq!(path.diag.stats().dropped, 0);
+        drop(path); // Drop joins the aux writer and flushes its queue before the file assertion.
+        let lines = std::fs::read_to_string(diag_dir.join("engine_diag.jsonl")).unwrap();
+        assert!(lines.lines().filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok()).any(|v|
+            v["order_id"] == "adapter-no-arb" && v["tag"] == "rejected_plan" && v["plan_reject_code"] == "PLAN_NO_ARB_PLAN"));
     }
 }
 
