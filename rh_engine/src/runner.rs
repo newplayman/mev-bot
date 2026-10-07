@@ -1614,6 +1614,14 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         eprintln!("[shutdown] in-flight outcome/ACK did not drain within 5s; journal replay remains fail-closed");
     }
     #[cfg(feature = "test-mock")]
+    let submitter_has_signer = order_path.submitter.has_signer();
+    #[cfg(feature = "test-mock")]
+    let submitter_has_plan_config = order_path.submitter.has_plan_config();
+    #[cfg(feature = "test-mock")]
+    let submitter_pre_send_margins = order_path.submitter.pre_send_margins();
+    #[cfg(feature = "test-mock")]
+    let submitter_require_explicit_identity = order_path.submitter.require_explicit_identity();
+    #[cfg(feature = "test-mock")]
     let sent_records = std::mem::take(&mut order_path.sent_records);
     let metrics = std::mem::take(&mut order_path.metrics);
     drop(order_path);
@@ -1703,11 +1711,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             .map(|m| m.received_requests().iter().map(hex::encode).collect())
             .unwrap_or_default();
         v["mock_sequencer_received_hex"] = json!(recv);
-        v["sent_records"] = json!(order_path.sent_records);
-        v["submitter_has_signer"] = json!(order_path.submitter.has_signer());
-        v["submitter_has_plan_config"] = json!(order_path.submitter.has_plan_config());
-        v["submitter_pre_send_margins"] = json!(order_path.submitter.pre_send_margins());
-        v["submitter_require_explicit_identity"] = json!(order_path.submitter.require_explicit_identity());
+        v["submitter_has_signer"] = json!(submitter_has_signer);
+        v["submitter_has_plan_config"] = json!(submitter_has_plan_config);
+        v["submitter_pre_send_margins"] = json!(submitter_pre_send_margins);
+        v["submitter_require_explicit_identity"] = json!(submitter_require_explicit_identity);
         v["sent_records"] = json!(sent_records);
         v
     };
