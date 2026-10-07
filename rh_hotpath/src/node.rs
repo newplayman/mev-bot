@@ -893,6 +893,8 @@ mod publish_head_tests {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let (retry_tx, retry_rx) = std::sync::mpsc::channel();
+        let stop_flag = Arc::new(AtomicBool::new(false));
+        let stop_flag_server = stop_flag.clone();
         let server = std::thread::spawn(move || {
             let (stream, _) = listener.accept().unwrap();
             let mut ws = tungstenite::accept(stream).unwrap();
@@ -905,11 +907,13 @@ mod publish_head_tests {
             ws.get_mut().set_read_timeout(Some(Duration::from_millis(800))).unwrap();
             let retried = ws.read().is_ok();
             retry_tx.send(retried).unwrap();
+            while !stop_flag_server.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(10));
+            }
             let _ = ws.close(None);
         });
 
         crate::node::reset_latest_node_head(0);
-        let stop_flag = Arc::new(AtomicBool::new(false));
         let config = NodeIngestConfig {
             node_ws: format!("ws://{address}"),
             addresses: Vec::new(),
@@ -924,6 +928,10 @@ mod publish_head_tests {
         let retried = retry_rx.recv_timeout(Duration::from_millis(750)).unwrap_or(false);
         if !retried {
             stop_flag.store(true, Ordering::Relaxed);
+        }
+        let wait_deadline = std::time::Instant::now() + Duration::from_millis(400);
+        while crate::node::latest_node_head_status().age_ms.unwrap_or(0) <= 300 && std::time::Instant::now() < wait_deadline {
+            std::thread::sleep(Duration::from_millis(10));
         }
         let status = crate::node::latest_node_head_status();
         assert!(retried, "300 ms poll timeout did not schedule a retry");
