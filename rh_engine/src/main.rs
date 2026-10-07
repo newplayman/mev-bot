@@ -303,6 +303,10 @@ pub struct CheckDeterminismArgs {
     /// Orders built per log: best1 or all (default: whatever recording used in run_config.json, else best1)
     #[arg(long, value_enum, help = "Orders built per log: best1 or all (default: whatever recording used in run_config.json, else best1)")]
     pub orders_per_log: Option<rh_replay::config::OrdersPerLog>,
+
+    /// Evaluation timing mode. Legacy is the default; block-final runs the offline subset driver.
+    #[arg(long, value_enum)]
+    pub quote_mode: Option<rh_replay::config::QuoteMode>,
 }
 
 pub fn load_addresses(path: &Path) -> anyhow::Result<Vec<String>> {
@@ -683,6 +687,7 @@ pub fn run_shadow(args: ShadowArgs) -> anyhow::Result<()> {
 
     // Setup pipeline in Live mode
     let replay_cfg = rh_replay::config::Config {
+        quote_mode: rh_replay::config::QuoteMode::Legacy,
         corpus: PathBuf::new(),
         oracle: None,
         watchlist: args.watchlist.clone(),
@@ -1054,8 +1059,12 @@ pub fn build_check_determinism_config(
         run_cfg_opt.as_ref().map(|c| c.orders_per_log),
     );
     eprintln!("[CheckDeterminism] orders_per_log={:?} ({})", effective_orders_per_log, opl_note);
+    let effective_quote_mode = args.quote_mode.or_else(|| run_cfg_opt.as_ref().map(|c| c.quote_mode))
+        .unwrap_or(rh_replay::config::QuoteMode::Legacy);
+    eprintln!("[CheckDeterminism] quote_mode={:?}", effective_quote_mode);
 
     let mut cfg = rh_replay::config::Config {
+        quote_mode: effective_quote_mode,
         corpus: args.corpus,
         oracle: None,
         watchlist: args.watchlist,
@@ -1092,6 +1101,7 @@ pub fn build_check_determinism_config(
     if let Some(ref run_cfg) = run_cfg_opt {
         let mismatches = rh_replay::config::RunConfig::apply_to_config(run_cfg, &mut cfg);
         cfg.orders_per_log = effective_orders_per_log;
+        cfg.quote_mode = effective_quote_mode;
         if mismatches.is_empty() {
             eprintln!("[CheckDeterminism] run_config.json loaded from {}; all gate params applied.", run_cfg_dir.display());
         } else {
@@ -1113,13 +1123,16 @@ pub fn build_check_determinism_config(
 
 fn run_check_determinism(args: CheckDeterminismArgs) -> anyhow::Result<()> {
     let (cfg, _) = build_check_determinism_config(args)?;
-    let stats = rh_replay::replay::run_check_decisions(&cfg)
+    let stats = rh_replay::replay::run_replay(&cfg)
         .map_err(|e| anyhow::anyhow!(e))?;
-
-    println!(
-        "[CheckDeterminism] Successfully verified exact reproduction: {} logs, {} signals, 0 tape miss",
-        stats.logs_matched, stats.signals_matched
-    );
+    if cfg.quote_mode == rh_replay::config::QuoteMode::BlockFinal {
+        println!("[CheckDeterminism] Offline block-final replay completed; inspect summary.json and raw_diff.jsonl.");
+    } else {
+        println!(
+            "[CheckDeterminism] Successfully verified exact reproduction: {} logs, {} signals, 0 tape miss",
+            stats.logs_matched, stats.signals_matched
+        );
+    }
     Ok(())
 }
 
@@ -1221,6 +1234,7 @@ mod tests {
 
     fn sample_run_config() -> rh_replay::config::RunConfig {
         rh_replay::config::RunConfig {
+            quote_mode: rh_replay::config::QuoteMode::Legacy,
             min_pool_usd_volume: 1234.0,
             max_pair_close_le1_frac: 0.1,
             pair_persist_unknown: "allow".into(),

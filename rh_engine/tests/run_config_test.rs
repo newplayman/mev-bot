@@ -9,6 +9,7 @@ fn test_run_config_write_read_and_apply() {
 
     // Build a non-default RunConfig
     let recorded = RunConfig {
+        quote_mode: rh_replay::config::QuoteMode::Legacy,
         min_pool_usd_volume: 2500.0,
         max_pair_close_le1_frac: 0.25,
         pair_persist_unknown: "drop".to_string(),
