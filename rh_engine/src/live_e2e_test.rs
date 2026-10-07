@@ -1059,17 +1059,20 @@ fn test_live_feed_head_outage_10m_recovery_does_not_resume_sending() {
     // Advance the mock clock through a 10-minute feed/head outage and apply the same
     // runner latch transition used by live and mock-live modes.
     let mut outage_latch = crate::runner::HeadOutageLatch::default();
-    assert!(!outage_latch.observe(
+    assert!(!crate::runner::apply_head_outage_gate(
+        &gate,
+        &mut outage_latch,
         rh_ctl::clock::HeadStatus { age_ms: Some(301), ws_up: false },
         0, 300, 600_000,
     ));
     clock.advance_ms(10 * 60 * 1_000);
     block_clock.set_head_status(Some(10 * 60 * 1_000), false);
-    assert!(outage_latch.observe(
+    assert!(crate::runner::apply_head_outage_gate(
+        &gate,
+        &mut outage_latch,
         rh_ctl::clock::HeadStatus { age_ms: Some(600_000), ws_up: false },
         600_000, 300, 600_000,
     ));
-    gate.halt_with_alert("NODE_HEAD_STALE_PROLONGED", outage_latch.stale_duration_ms(600_000));
     assert!(events.flush_queue(), "alert and halt events must flush durably");
     let event_log = std::fs::read_to_string(&events_path).unwrap();
     assert!(event_log.contains("\"event_type\":\"alert\""));
@@ -1103,7 +1106,9 @@ fn test_live_feed_head_outage_10m_recovery_does_not_resume_sending() {
     // Restoring node heads must not clear that latch or permit another order.
     clock.advance_ms(1);
     block_clock.set_head_status(Some(0), true);
-    assert!(!outage_latch.observe(
+    assert!(!crate::runner::apply_head_outage_gate(
+        &gate,
+        &mut outage_latch,
         rh_ctl::clock::HeadStatus { age_ms: Some(0), ws_up: true },
         600_001, 300, 600_000,
     ));

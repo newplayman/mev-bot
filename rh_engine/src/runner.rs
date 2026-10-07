@@ -1511,17 +1511,14 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     while !stop_flag.load(Ordering::Relaxed) {
         let now_mono_ms = rh_hotpath::clock::mono_ns() / 1_000_000;
         let node_status = rh_hotpath::node::latest_node_head_status();
-        if head_outage.observe(
+        apply_head_outage_gate(
+            &gate,
+            &mut head_outage,
             HeadStatus { age_ms: node_status.age_ms, ws_up: node_status.ws_up },
             now_mono_ms,
             max_head_age_ms,
             head_stale_halt_ms,
-        ) {
-            gate.halt_with_alert(
-                "NODE_HEAD_STALE_PROLONGED",
-                head_outage.stale_duration_ms(now_mono_ms),
-            );
-        }
+        );
 
         if let Some(target) = target_duration {
             if start_instant.elapsed() >= target {
@@ -1915,6 +1912,25 @@ impl HeadOutageLatch {
     #[cfg(test)]
     fn is_latched(&self) -> bool {
         self.latched
+    }
+}
+
+pub(super) fn apply_head_outage_gate(
+    gate: &Gate,
+    latch: &mut HeadOutageLatch,
+    status: HeadStatus,
+    now_ms: u64,
+    max_head_age_ms: u64,
+    halt_after_ms: u64,
+) -> bool {
+    if latch.observe(status, now_ms, max_head_age_ms, halt_after_ms) {
+        gate.halt_with_alert(
+            "NODE_HEAD_STALE_PROLONGED",
+            latch.stale_duration_ms(now_ms),
+        );
+        true
+    } else {
+        false
     }
 }
 
