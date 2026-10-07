@@ -3,16 +3,18 @@
 #![cfg(feature = "test-mock")]
 #![allow(dead_code, unused_imports, unused_attributes)]
 
-#[path = "mock_live_e2e.rs"]
-mod fixtures;
+#[path = "common/joint_support.rs"]
+mod joint_support;
 
-use fixtures::{pipeline_shaped_order, Env};
+use joint_support::{pipeline_shaped_order, Env};
 use serde_json::Value;
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::sync::mpsc;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -24,6 +26,44 @@ fn bridge_dir() -> PathBuf {
 
 fn python() -> String {
     std::env::var("RH_BRIDGE_PYTHON").unwrap_or_else(|_| "python3".to_string())
+}
+
+fn write_test_limits(path: &Path) {
+    fs::write(path, "[meta]\napproved_by_user = true\n\n[governor]\nmax_borrow_wei_per_trade = { WETH = 10000000000000000000, USDG = 10000000000, USDC = 10000000000 }\nmax_gas_wei_per_trade = 50000000000000000\nmax_gas_wei_per_day = 100000000000000000\nmax_loss_usd_per_day = 100.0\nmax_consecutive_failures = 3\ntotal_stop_loss_usd = 100.0\nstop_loss_baseline_usd = 100.0\nmin_eoa_balance_wei = 1\nday_boundary_tz = \"UTC\"\nreservation_ttl_seconds = 120.0\ninflight_worst_loss_usd_default = 0.0\n\n[plan]\ngas_limit_est = 700000\ngas_buffer = 1.5\ntarget_net_usd = 0.03\nslack_blocks = 25\nslack_seconds = 3\nallow_hooked_v4 = false\nallow_algebra = false\n").unwrap();
+}
+
+fn assert_bridge_isolated(root: &Path, ctl: &Path, state: &Path, limits: &Path, rpc: &str, out: &Path) {
+    for path in [ctl, state, limits, out] {
+        assert!(path.starts_with(root), "bridge path escaped test tempdir: {}", path.display());
+    }
+    assert!(rpc.starts_with("http://127.0.0.1:") || rpc.starts_with("http://localhost:"), "non-loopback bridge RPC: {rpc}");
+}
+
+fn spawn_mock_bridge(root: &Path, bridge: &Path, ctl: &Path, state: &Path, limits: &Path, rpc: &str, out: &Path, log: &Path) -> ChildGuard {
+    assert_bridge_isolated(root, ctl, state, limits, rpc, out);
+    fs::create_dir_all(state.join("governor")).unwrap();
+    let file = File::create(log).unwrap();
+    ChildGuard(Command::new(python())
+        .current_dir(bridge)
+        .arg(bridge.join("tools/live/hotpath_bridge.py"))
+        .args(["--ctl-sock", ctl.to_str().unwrap(), "--state-dir", state.to_str().unwrap(),
+            "--limits-file", limits.to_str().unwrap(), "--read-rpc-url", rpc, "--out-dir", out.to_str().unwrap(),
+            "--executor-address", EXECUTOR, "--max-spend-wei", "100000000000000000", "--max-gas-wei-per-order", "50000000000000000",
+            "--governor-live-trading-config-flag", "--governor-audit-log", state.join("governor/audit.jsonl").to_str().unwrap(),
+            "--governor-state-file", state.join("governor/state.json").to_str().unwrap(),
+            "--governor-kill-switch-file", state.join("governor/TRADING_KILL_SWITCH").to_str().unwrap(),
+            "--governor-max-borrow-wei-per-trade-weth", "10000000000000000000",
+            "--governor-max-borrow-wei-per-trade-usdg", "10000000000",
+            "--governor-max-borrow-wei-per-trade-usdc", "10000000000",
+            "--governor-max-gas-wei-per-trade", "50000000000000000",
+            "--governor-max-gas-wei-per-day", "100000000000000000",
+            "--governor-max-loss-usd-per-day", "100", "--governor-max-consecutive-failures", "3",
+            "--governor-total-stop-loss-usd", "100", "--governor-stop-loss-baseline-usd", "100",
+            "--grant-leases", "--accept-mock-live"])
+        .env("LIVE_TRADING", "1")
+        .stdout(Stdio::from(file.try_clone().unwrap()))
+        .stderr(Stdio::from(file))
+        .spawn().expect("spawn isolated mock-live bridge"))
 }
 
 fn wait_for(path: &Path, needle: &str, timeout: Duration, child: &mut ChildGuard) -> String {
@@ -47,7 +87,11 @@ fn wait_for(path: &Path, needle: &str, timeout: Duration, child: &mut ChildGuard
         let msg = &event["msg"];
         format!("{}:{}:{}", event["kind"].as_str().unwrap_or("?"), event["reason"].as_str().or_else(|| event["alert"].as_str()).unwrap_or(""), msg["type"].as_str().unwrap_or(""))
     }).collect();
-    panic!("timed out waiting for {needle} in {}; event_summary={event_summary:?}; bridge log: {}", path.display(), details.chars().rev().take(3000).collect::<String>().chars().rev().collect::<String>());
+    let engine_events = path.parent().and_then(Path::parent).map(|p| p.join("state/events.jsonl"));
+    let engine_summary = engine_events.map(|p| json_lines(&p)).unwrap_or_default();
+    let ctl_trace = path.parent().and_then(Path::parent).map(|p| p.join("state/ctl_trace.jsonl"));
+    let trace_summary = ctl_trace.map(|p| json_lines(&p)).unwrap_or_default();
+    panic!("timed out waiting for {needle} in {}; bridge_events={event_summary:?}; engine_events={engine_summary:?}; ctl_trace={trace_summary:?}; bridge log: {}", path.display(), details.chars().rev().take(3000).collect::<String>().chars().rev().collect::<String>());
 }
 
 struct ChildGuard(std::process::Child);
@@ -88,6 +132,135 @@ fn spawn_version_proxy(proxy_path: PathBuf, engine_path: PathBuf) -> thread::Joi
     })
 }
 
+fn spawn_drop_ack_proxy(proxy_path: PathBuf, engine_path: PathBuf) -> (mpsc::Receiver<()>, thread::JoinHandle<()>) {
+    let listener = UnixListener::bind(proxy_path).expect("bind drop-ack proxy UDS");
+    let (tx, rx) = mpsc::channel();
+    let join = thread::spawn(move || {
+        let (bridge_side, _) = listener.accept().expect("accept bridge proxy connection");
+        let mut engine_side = UnixStream::connect(engine_path).expect("connect proxy to engine UDS");
+        let mut engine_reader = BufReader::new(engine_side.try_clone().unwrap());
+        let mut bridge_writer = bridge_side.try_clone().unwrap();
+        let forward = thread::spawn(move || {
+            let mut line = String::new();
+            while engine_reader.read_line(&mut line).unwrap_or(0) > 0 {
+                if bridge_writer.write_all(line.as_bytes()).is_err() { break; }
+                line.clear();
+            }
+        });
+        let mut bridge_reader = BufReader::new(bridge_side.try_clone().unwrap());
+        let mut line = String::new();
+        while bridge_reader.read_line(&mut line).unwrap_or(0) > 0 {
+            if serde_json::from_str::<Value>(line.trim()).map(|v| v["type"] == "outcome_ack").unwrap_or(false) {
+                let _ = tx.send(());
+                break;
+            }
+            if engine_side.write_all(line.as_bytes()).is_err() { break; }
+            line.clear();
+        }
+        drop(bridge_reader);
+        drop(bridge_side);
+        drop(engine_side);
+        let _ = forward.join();
+    });
+    (rx, join)
+}
+
+fn spawn_recovery_proxy(
+    proxy_path: PathBuf,
+    engine_path: PathBuf,
+    drop_ack: bool,
+) -> (mpsc::Receiver<(String, String)>, thread::JoinHandle<()>) {
+    let listener = UnixListener::bind(proxy_path).expect("bind recovery proxy UDS");
+    let (tx, rx) = mpsc::channel();
+    let join = thread::spawn(move || {
+        let (bridge, _) = listener.accept().expect("accept bridge recovery connection");
+        let mut engine = UnixStream::connect(engine_path).expect("connect recovery proxy to engine");
+        let mut engine_reader = BufReader::new(engine.try_clone().unwrap());
+        let mut bridge_writer = bridge.try_clone().unwrap();
+        let tx_engine = tx.clone();
+        let forward = thread::spawn(move || {
+            let mut line = String::new();
+            while engine_reader.read_line(&mut line).unwrap_or(0) > 0 {
+                if let Ok(v) = serde_json::from_str::<Value>(line.trim()) {
+                    if v["type"] == "hello" || v["type"] == "order_outcome" {
+                        let _ = tx_engine.send((v["type"].as_str().unwrap_or("").to_string(), line.clone()));
+                    }
+                }
+                if bridge_writer.write_all(line.as_bytes()).is_err() { break; }
+                line.clear();
+            }
+        });
+        let mut bridge_reader = BufReader::new(bridge.try_clone().unwrap());
+        let mut line = String::new();
+        while bridge_reader.read_line(&mut line).unwrap_or(0) > 0 {
+            let ty = serde_json::from_str::<Value>(line.trim()).ok().and_then(|v| v["type"].as_str().map(str::to_string));
+            if ty.as_deref() == Some("outcome_ack") {
+                let _ = tx.send(("outcome_ack".to_string(), line.clone()));
+                if drop_ack { break; }
+            }
+            if engine.write_all(line.as_bytes()).is_err() { break; }
+            line.clear();
+        }
+        drop(bridge_reader);
+        drop(bridge);
+        drop(engine);
+        let _ = forward.join();
+    });
+    (rx, join)
+}
+
+fn recv_proxy_type(rx: &mpsc::Receiver<(String, String)>, expected: &str) -> String {
+    let until = Instant::now() + Duration::from_secs(20);
+    loop {
+        let left = until.saturating_duration_since(Instant::now());
+        assert!(!left.is_zero(), "timed out waiting for proxy frame {expected}");
+        let (kind, line) = rx.recv_timeout(left).expect("proxy frame channel");
+        if kind == expected { return line; }
+    }
+}
+
+fn first_unacked_raw(hello: &str) -> String {
+    let key = "\"unacked_outcomes\":";
+    let array = hello.find(key).expect("hello has unacked_outcomes") + key.len();
+    let bytes = hello.as_bytes();
+    let mut i = array;
+    while bytes.get(i).is_some_and(u8::is_ascii_whitespace) { i += 1; }
+    assert_eq!(bytes.get(i), Some(&b'['), "unacked_outcomes is not an array: {hello}");
+    i += 1;
+    while bytes.get(i).is_some_and(u8::is_ascii_whitespace) { i += 1; }
+    let start = i;
+    assert_eq!(bytes.get(start), Some(&b'{'), "no unacked outcome in hello: {hello}");
+    let mut depth = 0i32;
+    let mut quoted = false;
+    let mut escaped = false;
+    for (offset, &b) in bytes[start..].iter().enumerate() {
+        if quoted {
+            if escaped { escaped = false; }
+            else if b == b'\\' { escaped = true; }
+            else if b == b'"' { quoted = false; }
+            continue;
+        }
+        match b {
+            b'"' => quoted = true,
+            b'{' => depth += 1,
+            b'}' => { depth -= 1; if depth == 0 { return hello[start..start + offset + 1].to_string(); } }
+            _ => {}
+        }
+    }
+    panic!("unterminated unacked outcome in hello: {hello}");
+}
+
+fn wait_for_ack_count(path: &Path, expected: usize) -> String {
+    let until = Instant::now() + Duration::from_secs(20);
+    loop {
+        let text = fs::read_to_string(path).unwrap_or_default();
+        let count = text.matches("\"kind\":\"OUTCOME_ACK_SENT\"").count();
+        if count >= expected { return text; }
+        assert!(Instant::now() < until, "expected {expected} bridge ack logs, got {count}: {text}");
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
 /// JA: the accepted bridge grants a lease, receives one engine-signed mock tx,
 /// settles the loopback receipt, and acknowledges the durable engine outcome.
 #[test]
@@ -116,10 +289,13 @@ fn ja_real_bridge_full_chain() {
         .find(|pair| pair[0] == "--rpc-url")
         .expect("engine loopback RPC argument")[1]
         .clone();
+    assert_bridge_isolated(&root, &env.sock, &state, &limits, &rpc, &out);
 
     let order = env.write_orders(&[pipeline_shaped_order(
         "0x2222222222222222222222222222222222222222",
     )]);
+    // The separate Python process adds cold-path handshake latency; use the runner's documented hard maximum.
+    env.args.extend(["--max-head-age-ms".into(), "1000".into()]);
     env.args.extend(["--test-inject-orders".into(), order]);
     let engine = env.start();
     env.wait_sock();
@@ -213,6 +389,7 @@ fn jc_lease_less_heartbeat_survives_three_timeouts() {
     fs::write(&limits, "[meta]\napproved_by_user = true\n\n[governor]\nmax_borrow_wei_per_trade = { WETH = 10000000000000000000, USDG = 10000000000, USDC = 10000000000 }\nmax_gas_wei_per_trade = 50000000000000000\nmax_gas_wei_per_day = 100000000000000000\nmax_loss_usd_per_day = 100.0\nmax_consecutive_failures = 3\ntotal_stop_loss_usd = 100.0\nstop_loss_baseline_usd = 100.0\nmin_eoa_balance_wei = 1\n\n[plan]\ngas_limit_est = 700000\ngas_buffer = 1.5\n").unwrap();
     let rpc = env.args.windows(2).find(|pair| pair[0] == "--rpc-url").unwrap()[1].clone();
     assert!(rpc.starts_with("http://127.0.0.1:"));
+    assert_bridge_isolated(&root, &env.sock, &state, &limits, &rpc, &out);
     let engine = env.start();
     env.wait_sock();
     let file = File::create(log).unwrap();
@@ -253,10 +430,12 @@ fn jd_wrong_hello_version_fails_closed() {
     let log = root.join("jd-bridge.log");
     let proxy = root.join("proxy.sock");
     fs::create_dir_all(&state).unwrap();
+    fs::create_dir_all(state.join("governor")).unwrap();
     fs::create_dir_all(&out).unwrap();
     fs::write(&limits, "[meta]\napproved_by_user = true\n\n[governor]\nmax_borrow_wei_per_trade = { WETH = 10000000000000000000, USDG = 10000000000, USDC = 10000000000 }\nmax_gas_wei_per_trade = 50000000000000000\nmax_gas_wei_per_day = 100000000000000000\nmax_loss_usd_per_day = 100.0\nmax_consecutive_failures = 3\ntotal_stop_loss_usd = 100.0\nstop_loss_baseline_usd = 100.0\nmin_eoa_balance_wei = 1\n\n[plan]\ngas_limit_est = 700000\ngas_buffer = 1.5\n").unwrap();
     let rpc = env.args.windows(2).find(|pair| pair[0] == "--rpc-url").unwrap()[1].clone();
     assert!(rpc.starts_with("http://127.0.0.1:"));
+    assert_bridge_isolated(&root, &proxy, &state, &limits, &rpc, &out);
     let inject = env.write_orders(&[pipeline_shaped_order("0x2222222222222222222222222222222222222222")]);
     env.args.extend(["--test-inject-orders".into(), inject]);
     let engine = env.start();
@@ -282,3 +461,162 @@ fn jd_wrong_hello_version_fails_closed() {
     assert_eq!(summary["orders_sent"], 0, "wrong-version bridge must never permit send: {summary}");
     assert_eq!(summary["mock_sequencer_received_hex"].as_array().unwrap().len(), 0, "mock sequencer received tx despite bad hello");
 }
+
+/// JE: disconnect after first outcome_ack is withheld; the queued second order must not reach the sequencer.
+#[test]
+#[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge e21edb65; mock only"]
+fn je_bridge_disconnect_stops_queued_sends() {
+    let bridge = bridge_dir();
+    let mut env = Env::new("mock-live", &[]);
+    let root = env.tmp.path().to_path_buf();
+    let state = root.join("je-state");
+    let out = root.join("je-out");
+    let limits = root.join("je-limits.toml");
+    let log = root.join("je-bridge.log");
+    let proxy = root.join("proxy.sock");
+    fs::create_dir_all(&state).unwrap();
+    fs::create_dir_all(state.join("governor")).unwrap();
+    fs::create_dir_all(&out).unwrap();
+    fs::write(&limits, "[meta]\napproved_by_user = true\n\n[governor]\nmax_borrow_wei_per_trade = { WETH = 10000000000000000000, USDG = 10000000000, USDC = 10000000000 }\nmax_gas_wei_per_trade = 50000000000000000\nmax_gas_wei_per_day = 100000000000000000\nmax_loss_usd_per_day = 100.0\nmax_consecutive_failures = 3\ntotal_stop_loss_usd = 100.0\nstop_loss_baseline_usd = 100.0\nmin_eoa_balance_wei = 1\n\n[plan]\ngas_limit_est = 700000\ngas_buffer = 1.5\n").unwrap();
+    let rpc = env.args.windows(2).find(|pair| pair[0] == "--rpc-url").unwrap()[1].clone();
+    assert!(rpc.starts_with("http://127.0.0.1:"));
+    assert_bridge_isolated(&root, &proxy, &state, &limits, &rpc, &out);
+    let mut second = pipeline_shaped_order("0x2222222222222222222222222222222222222222");
+    second["signal_log_index"] = serde_json::json!(8);
+    let orders = env.write_orders(&[pipeline_shaped_order("0x2222222222222222222222222222222222222222"), second]);
+    env.args.extend(["--max-head-age-ms".into(), "1000".into()]);
+    env.args.extend(["--test-inject-orders".into(), orders]);
+    let engine = env.start();
+    env.wait_sock();
+    let (ack_rx, proxy_thread) = spawn_drop_ack_proxy(proxy.clone(), env.sock.clone());
+    let file = File::create(log).unwrap();
+    let mut child = ChildGuard(Command::new(python())
+        .current_dir(&bridge)
+        .arg(bridge.join("tools/live/hotpath_bridge.py"))
+        .args(["--ctl-sock", proxy.to_str().unwrap(), "--state-dir", state.to_str().unwrap(),
+            "--limits-file", limits.to_str().unwrap(), "--read-rpc-url", &rpc, "--out-dir", out.to_str().unwrap(),
+            "--executor-address", EXECUTOR, "--max-spend-wei", "100000000000000000", "--max-gas-wei-per-order", "50000000000000000",
+            "--governor-live-trading-config-flag",
+            "--governor-audit-log", state.join("governor/audit.jsonl").to_str().unwrap(),
+            "--governor-state-file", state.join("governor/state.json").to_str().unwrap(),
+            "--governor-kill-switch-file", state.join("governor/TRADING_KILL_SWITCH").to_str().unwrap(),
+            "--governor-max-borrow-wei-per-trade-weth", "10000000000000000000",
+            "--governor-max-borrow-wei-per-trade-usdg", "10000000000",
+            "--governor-max-borrow-wei-per-trade-usdc", "10000000000",
+            "--governor-max-gas-wei-per-trade", "50000000000000000",
+            "--governor-max-gas-wei-per-day", "100000000000000000",
+            "--governor-max-loss-usd-per-day", "100", "--governor-max-consecutive-failures", "3",
+            "--governor-total-stop-loss-usd", "100", "--governor-stop-loss-baseline-usd", "100",
+            "--grant-leases", "--accept-mock-live"])
+        .env("LIVE_TRADING", "1")
+        .stdout(Stdio::from(file.try_clone().unwrap()))
+        .stderr(Stdio::from(file))
+        .spawn().expect("spawn bridge behind drop-ack proxy"));
+    if ack_rx.recv_timeout(Duration::from_secs(20)).is_err() {
+        panic!("no outcome_ack observed; bridge status={:?}; bridge events={}; bridge log={}", child.0.try_wait().ok().flatten(),
+            fs::read_to_string(out.join("bridge_events.jsonl")).unwrap_or_default(),
+            fs::read_to_string(root.join("je-bridge.log")).unwrap_or_default());
+    }
+    let events_path = out.join("bridge_events.jsonl");
+    let bridge_events = wait_for(&events_path, "OUTCOME_ACK_SENT", Duration::from_secs(5), &mut child);
+    child.0.kill().unwrap();
+    let _ = child.0.wait();
+    let until = Instant::now() + Duration::from_secs(5);
+    while !fs::read_to_string(env.state_dir.join("events.jsonl")).unwrap_or_default().contains("connection_lost") && Instant::now() < until {
+        thread::sleep(Duration::from_millis(20));
+    }
+    let summary = env.finish(engine);
+    proxy_thread.join().expect("drop-ack proxy thread");
+    assert_eq!(summary["orders_sent"], 1, "after bridge disconnect only first queued order may be sent: {summary}");
+    assert_eq!(summary["mock_sequencer_received_hex"].as_array().unwrap().len(), 1, "second order reached mock sequencer after disconnect: {summary}");
+    assert!(fs::read_to_string(env.state_dir.join("events.jsonl")).unwrap_or_default().contains("connection_lost"), "engine did not record disconnect reason");
+    assert!(bridge_events.contains("OUTCOME_ACK_SENT"), "bridge did not process first outcome: {bridge_events}");
+}
+
+fn recovery_case(restart_engine: bool) {
+    let bridge = bridge_dir();
+    let mut env = Env::new("mock-live", &[]);
+    let root = env.tmp.path().to_path_buf();
+    let state = root.join("recovery-state");
+    let out = root.join("recovery-out");
+    let limits = root.join("recovery-limits.toml");
+    let log1 = root.join("bridge-first.log");
+    let log2 = root.join("bridge-second.log");
+    let proxy = root.join("recovery-proxy.sock");
+    fs::create_dir_all(&state).unwrap();
+    fs::create_dir_all(&out).unwrap();
+    write_test_limits(&limits);
+    let rpc = env.args.windows(2).find(|pair| pair[0] == "--rpc-url").unwrap()[1].clone();
+    assert!(rpc.starts_with("http://127.0.0.1:") || rpc.starts_with("http://localhost:"));
+    assert_bridge_isolated(&root, &proxy, &state, &limits, &rpc, &out);
+    let order = env.write_orders(&[pipeline_shaped_order("0x2222222222222222222222222222222222222222")]);
+    env.args.extend(["--max-head-age-ms".into(), "1000".into(), "--test-inject-orders".into(), order]);
+    let engine1 = env.start();
+    env.wait_sock();
+
+    let (rx1, proxy1) = spawn_recovery_proxy(proxy.clone(), env.sock.clone(), true);
+    let mut child1 = spawn_mock_bridge(&root, &bridge, &proxy, &state, &limits, &rpc, &out, &log1);
+    let outcome1 = recv_proxy_type(&rx1, "order_outcome");
+    let _withheld_ack1 = recv_proxy_type(&rx1, "outcome_ack");
+    assert!(wait_for_ack_count(&out.join("bridge_events.jsonl"), 1).contains("OUTCOME_ACK_SENT"));
+    let _ = child1.0.kill();
+    let _ = child1.0.wait();
+    proxy1.join().expect("first recovery proxy exit");
+
+    let engine = if restart_engine {
+        env.stop.store(true, Ordering::SeqCst);
+        let first_summary = engine1.join().expect("first engine process thread").expect("first engine summary");
+        assert_eq!(first_summary["orders_sent"], 1, "first engine did not send exactly one tx: {first_summary}");
+        // run_engine requests worker shutdown cooperatively; let their Arc-held state-flock owners drain.
+        thread::sleep(Duration::from_millis(500));
+        let ix = env.args.iter().position(|arg| arg == "--test-inject-orders").expect("inject hook arg");
+        env.args.drain(ix..=ix + 1);
+        env.stop.store(false, Ordering::SeqCst);
+        let engine2 = env.start();
+        env.wait_sock();
+        engine2
+    } else {
+        engine1
+    };
+
+    let _ = fs::remove_file(&proxy);
+    let (rx2, proxy2) = spawn_recovery_proxy(proxy.clone(), env.sock.clone(), false);
+    let mut child2 = spawn_mock_bridge(&root, &bridge, &proxy, &state, &limits, &rpc, &out, &log2);
+    let hello2 = recv_proxy_type(&rx2, "hello");
+    let original = outcome1.trim();
+    let resent = first_unacked_raw(&hello2);
+    assert_eq!(resent, original, "recovery hello did not resend the original outcome frame byte-identically");
+    let _ack2 = recv_proxy_type(&rx2, "outcome_ack");
+    let events = wait_for_ack_count(&out.join("bridge_events.jsonl"), 2);
+    let second_summary = env.finish(engine);
+    let _ = child2.0.kill();
+    let _ = child2.0.wait();
+    proxy2.join().expect("second recovery proxy exit");
+
+    assert_eq!(second_summary["mock_sequencer_received_hex"].as_array().unwrap().len(), usize::from(!restart_engine), "unexpected additional tx after recovery: {second_summary}");
+    let governor: Value = serde_json::from_slice(&fs::read(state.join("governor/state.json")).unwrap()).unwrap();
+    assert_eq!(governor["daily_gas_wei_used"], 100000, "duplicate accounting after bridge recovery: {governor}");
+    assert_eq!(events.matches("\"kind\":\"OUTCOME_ACK_SENT\"").count(), 2, "expected one initial and one idempotent recovery ack");
+    let recovery_logs: Vec<_> = json_lines(&out.join("bridge_events.jsonl")).into_iter()
+        .filter(|event| event["kind"] == "UNACKED_OUTCOME_ACKED" || event["kind"] == "OUTCOME_ACK_SENT")
+        .collect();
+    assert_eq!(recovery_logs.iter().filter(|event| event["kind"] == "UNACKED_OUTCOME_ACKED").count(), 1, "recovery ack must be idempotent: {recovery_logs:?}");
+    println!("RECOVERY_BRIDGE_LOGS={recovery_logs:?}");
+    println!("RECOVERY_GOVERNOR_ACCOUNTING={{daily_gas_wei_used:{}, orders_total:{}}}", governor["daily_gas_wei_used"], governor["orders_total"]);
+    let order_id = serde_json::from_str::<Value>(&outcome1).unwrap()["order_id"].as_str().unwrap().to_string();
+    let settled = json_lines(&out.join("runner_orders.jsonl")).into_iter()
+        .filter(|row| row["order_id"] == order_id && row["outcome"] == "settled").count();
+    assert_eq!(settled, 1, "bridge journal recorded duplicate settlement for {order_id}");
+    let engine_events = json_lines(&env.state_dir.join("events.jsonl"));
+    assert!(engine_events.iter().any(|event| event["tag"] == "outcome_ack"), "recovered engine did not journal ack: {engine_events:?}");
+}
+
+/// JB: keep Rust alive, restart the bridge, replay the exact unacked frame and account once.
+#[test]
+#[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge e21edb65; mock only"]
+fn jb_bridge_restart_replays_unacked_outcome_once() { recovery_case(false); }
+
+/// JB2: restart Rust from the journal and restart the bridge; hello must replay and settle idempotently.
+#[test]
+#[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge e21edb65; mock only"]
+fn jb2_engine_restart_replays_unacked_outcome_once() { recovery_case(true); }
