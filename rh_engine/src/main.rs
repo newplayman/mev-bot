@@ -1248,7 +1248,6 @@ mod tests {
             bootstrap_concurrency: 16,
             base_fee_gwei: 0.1,
             orders_per_log: rh_replay::config::OrdersPerLog::Best1,
-            quote_mode: rh_replay::config::QuoteMode::Legacy,
         }
     }
 

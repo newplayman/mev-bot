@@ -2988,6 +2988,9 @@ mod block_final_tests {
 
     #[test]
     fn block_final_v3_snapshot_refresh_replays_mint_burn_once_and_reaches_quote_path() {
+        // Exact TickMath interval for the shared fixture sqrt price.
+        let fixture_sqrt=4_371_930_327_012_593_503_305_728u128;
+        assert!(4371810997721226305160785u128 <= fixture_sqrt && fixture_sqrt < 4372029582806621840435676u128);
         let cfg=Config::default();let wl=block_final_v3_watchlist();
         let mut tax=TaxCache::default();let weth="0x0bd7d308f8e1639fab988df18a8011f41eacad73";
         for (kind,pool) in [("V2_PAIR","0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),("V3_POOL","0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")] {
@@ -2997,7 +3000,7 @@ mod block_final_tests {
         p.enable_block_final_runtime(100);
         let v2=PoolId::Address([0xaa;20]);let v3=PoolId::Address([0xbb;20]);let key=pid_key(&v3);
         p.apply_log_state(&sync_wide(0xaa,1,10_000_000_000_000_000_000,30_000_000_000));
-        p.apply_log_state(&v3_swap(0xbb,100,2,4_371_930_327_012_593_503_305_728,1_000_000_000_000_000_000,-196107));
+        p.apply_log_state(&v3_swap(0xbb,100,2,4_371_930_327_012_593_503_305_728,1_000_000_000_000_000_000,-196108));
         let mut mint=liquidity_event(0xbb,101,1,true,10_000_000_000_000_000);let mut burn=liquidity_event(0xbb,101,2,false,4_000_000_000_000_000);
         mint.recv_ns=Some(1500);burn.recv_ns=Some(1501);
         p.evaluate_verified_batch(batch_at(vec![mint,burn],2000)).unwrap();
@@ -3005,14 +3008,14 @@ mod block_final_tests {
         let lower=-196120;let upper=-196100;
         let mut ticks=std::collections::BTreeMap::new();ticks.insert(lower,1_000_000_000_000_000_000i128);ticks.insert(upper,-1_000_000_000_000_000_000i128);
         let snapshot=||LocalTickWindow{initialized:true,pinned_block:Some(100),sqrt_price_x96:Some(ruint::aliases::U256::from(4_371_930_327_012_593_503_305_728u128)),
-            tick:Some(-196107),tick_spacing:10,fee_pips:500,liquidity:Some(ruint::aliases::U256::from(1_000_000_000_000_000_000u128)),ticks:ticks.clone(),..Default::default()};
+            tick:Some(-196108),tick_spacing:10,fee_pips:500,liquidity:Some(ruint::aliases::U256::from(1_000_000_000_000_000_000u128)),ticks:ticks.clone(),..Default::default()};
         for _ in 0..2 {p.batch_touched_pools=None;p.install_result(BootstrapResult{key:key.clone(),win:Some(snapshot()),calls:1,pinned:100,err:None});
             let window=&p.lss.windows[&key];assert_eq!(window.window.ticks.get(&lower),Some(&1_006_000_000_000_000_000));assert_eq!(window.window.ticks.get(&upper),Some(&-1_006_000_000_000_000_000));
             assert_eq!(window.applied_event_ids.len(),2,"fresh snapshot replays each canonical event exactly once");assert!(window.coverage_valid);
             assert_eq!(window.window.liquidity,Some(ruint::aliases::U256::from(1_006_000_000_000_000_000u128)),"Mint/Burn active liquidity delta must not be lost or doubled on refresh");
         }
         let mut a=sync_wide(0xaa,3,10_000_000_000_000_000_000,30_000_000_000);a.block=102;a.recv_ns=Some(2500);
-        let b=v3_swap(0xbb,102,4,4_371_930_327_012_593_503_305_728,1_006_000_000_000_000_000,-196107);
+        let b=v3_swap(0xbb,102,4,4_371_930_327_012_593_503_305_728,1_006_000_000_000_000_000,-196108);
         let result=p.evaluate_verified_batch(batch_at(vec![a,b],3000)).unwrap();
         assert_eq!(result.evaluated_pairs,vec![(v2,v3)]);
         assert_eq!(p.lss.windows[&key].covered_through_block,Some(102));
@@ -3031,7 +3034,7 @@ mod block_final_tests {
         p.liquidity_event_ledger.push_back(event.clone());p.liquidity_event_ledger.push_back(event);
         p.liquidity_ledger_start_block=Some(100);
         let mut ticks=std::collections::BTreeMap::new();ticks.insert(-196120,1_000_000_000_000_000_000i128);ticks.insert(-196100,-1_000_000_000_000_000_000i128);
-        let win=LocalTickWindow{initialized:true,pinned_block:Some(100),sqrt_price_x96:Some(ruint::aliases::U256::from(4_371_930_327_012_593_503_305_728u128)),tick:Some(-196107),tick_spacing:10,
+        let win=LocalTickWindow{initialized:true,pinned_block:Some(100),sqrt_price_x96:Some(ruint::aliases::U256::from(4_371_930_327_012_593_503_305_728u128)),tick:Some(-196108),tick_spacing:10,
             liquidity:Some(ruint::aliases::U256::from(1_000_000_000_000_000_000u128)),ticks,..Default::default()};
         p.install_result(BootstrapResult{key:key.clone(),win:Some(win),calls:1,pinned:100,err:None});
         assert_eq!(p.lss.windows[&key].window.ticks.get(&-196120),Some(&1_010_000_000_000_000_000));
