@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import math
 import os
-import shutil
 import tempfile
 import unittest
 
@@ -29,7 +28,8 @@ class TestForwardSummary(unittest.TestCase):
         self.temp_dir = tempfile.mkdtemp(prefix="tri3_test_")
 
     def tearDown(self) -> None:
-        shutil.rmtree(self.temp_dir, ignore_errors=True)
+        # Preserve fixtures on external disk: user forbids any file deletion.
+        pass
 
     def test_incomplete_rows_with_high_net_do_not_enter_complete_positive(self) -> None:
         """Incomplete rows with high net_usd must NOT enter complete positive counts or samples."""
@@ -121,9 +121,9 @@ class TestForwardSummary(unittest.TestCase):
         self.assertEqual(d2["complete_net_positive_count"], 0)
         self.assertEqual(d2["complete_net_negative_count"], 1)
         v2 = assemble_verdicts(None, d2, None, {"status": "MISSING"})
-        self.assertEqual(v2["net_verdict_key"], "NEGATIVE_OBSERVATION")
-        self.assertIn("观测结论为负", v2["net_verdict_text"])
-        self.assertIn("结论为负是可接受、甚至预期的结果，不要粉饰", v2["net_verdict_text"])
+        self.assertEqual(v2["net_verdict_key"], "NO_POSITIVE_CANDIDATE_OBSERVED")
+        self.assertIn("未观测到正净额报价", v2["net_verdict_text"])
+        self.assertNotIn("50%", v2["net_verdict_text"])
 
     def test_repeated_hooked_skipped_not_additive(self) -> None:
         """hooked_skipped repeated across rows is NOT additive: must report min/max/range only."""

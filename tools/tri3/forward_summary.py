@@ -503,25 +503,22 @@ def assemble_verdicts(
         net_verdict_key = "DEGENERATE"
         net_verdict_text = (
             f"判据退化 (DEGENERATE)：完备且有限净额样本数={n_known_net}。分母为0，无法计算正负比率。"
-            f"结论为负或无数据是可接受、甚至预期的结果，不要粉饰。"
         )
     else:
         pos_ratio = n_pos / n_known_net
         neg_ratio = n_neg / n_known_net
         zero_ratio = n_zero / n_known_net
-        pos_diff_from_half = pos_ratio - 0.5
 
         if n_pos == 0:
-            net_verdict_key = "NEGATIVE_OBSERVATION"
+            net_verdict_key = "NO_POSITIVE_CANDIDATE_OBSERVED"
             net_verdict_text = (
-                f"观测结论为负：完备有限样本数 n={n_known_net}；正净额样本数={n_pos}（占比 0.00%，距基准 50% 差值 -0.5000）；"
+                f"未观测到正净额报价：完备有限样本数 n={n_known_net}；正净额样本数={n_pos}（占比 0.00%）；"
                 f"负净额样本数={n_neg}（占比 {neg_ratio*100:.2f}%）；零净额样本数={n_zero}（占比 {zero_ratio*100:.2f}%）。"
-                f"明确告知：结论为负是可接受、甚至预期的结果，不要粉饰。"
             )
         else:
             net_verdict_key = "POSITIVE_CANDIDATE_OBSERVED"
             net_verdict_text = (
-                f"观测到正收益候选：完备有限样本数 n={n_known_net}；正净额样本数={n_pos}（占比 {pos_ratio*100:.2f}%，距基准 50% 差值 {pos_diff_from_half:+.4f}）；"
+                f"观测到正收益候选：完备有限样本数 n={n_known_net}；正净额样本数={n_pos}（占比 {pos_ratio*100:.2f}%）；"
                 f"负净额样本数={n_neg}（占比 {neg_ratio*100:.2f}%）；零净额样本数={n_zero}（占比 {zero_ratio*100:.2f}%）。"
             )
 
