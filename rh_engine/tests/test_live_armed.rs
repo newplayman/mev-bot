@@ -392,6 +392,55 @@ fn test_live_startup_refused_without_limits_file() {
 }
 
 #[test]
+fn test_live_startup_refused_when_limits_executor_address_mismatches() {
+    let _lock = lock_env();
+    let tmp = tempdir().unwrap();
+    let rpc_stop = Arc::new(AtomicBool::new(false));
+    let rpc_url = spawn_fake_rpc_with_nonce(rpc_stop.clone(), Some("0x1"));
+    let key_file = create_valid_key_file(tmp.path());
+
+    // 1. Mismatched executor address
+    let bad_limits_path = tmp.path().join("limits_bad_exec.json");
+    let bad_limits_json = VALID_LIMITS_JSON.replace(
+        EXECUTOR_ADDR,
+        "0x1111111111111111111111111111111111111111",
+    );
+    std::fs::write(&bad_limits_path, bad_limits_json).unwrap();
+    let args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file.clone()), Some(bad_limits_path));
+
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    let err = run_engine(args, Arc::new(AtomicBool::new(false))).unwrap_err();
+    std::env::remove_var("RH_LIVE_ARMED");
+    assert!(
+        err.to_string().contains("does not match EXECUTOR_ADDRESS"),
+        "Must refuse on executor address mismatch: {}",
+        err
+    );
+
+    // 2. Case-insensitive match succeeds
+    let lowercase_limits_path = tmp.path().join("limits_lower_exec.json");
+    let lowercase_limits_json = VALID_LIMITS_JSON.replace(
+        EXECUTOR_ADDR,
+        &EXECUTOR_ADDR.to_ascii_lowercase(),
+    );
+    std::fs::write(&lowercase_limits_path, lowercase_limits_json).unwrap();
+    let args = make_base_run_args(tmp.path(), &rpc_url, Some(key_file), Some(lowercase_limits_path));
+
+    std::env::set_var("RH_LIVE_ARMED", "1");
+    // Should NOT fail on executor_address mismatch
+    let res = run_engine(args, Arc::new(AtomicBool::new(false)));
+    std::env::remove_var("RH_LIVE_ARMED");
+    if let Err(e) = res {
+        assert!(
+            !e.to_string().contains("does not match EXECUTOR_ADDRESS"),
+            "Case-insensitive executor address must match: {}",
+            e
+        );
+    }
+    rpc_stop.store(true, Ordering::Relaxed);
+}
+
+#[test]
 fn test_live_startup_refused_when_live_stop_file_present() {
     let _lock = lock_env();
     let tmp = tempdir().unwrap();

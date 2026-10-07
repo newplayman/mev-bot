@@ -581,6 +581,22 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         if args.limits_file.is_none() {
             anyhow::bail!("L2 armed check failed: --mode live requires --limits-file");
         }
+        let limits_file = args.limits_file.as_ref().unwrap();
+        let limits_txt = std::fs::read_to_string(limits_file)
+            .map_err(|e| anyhow::anyhow!("L2 read limits file {:?}: {}", limits_file, e))?;
+        let parsed_limits = rh_submit::signer_load::SignerLimits::from_json_str(&limits_txt)
+            .map_err(|e| anyhow::anyhow!("L2 parse limits file {:?}: {}", limits_file, e))?;
+        if !parsed_limits
+            .executor_address
+            .trim()
+            .eq_ignore_ascii_case(EXECUTOR_ADDRESS)
+        {
+            anyhow::bail!(
+                "L2 armed check failed: limits executor_address {} does not match EXECUTOR_ADDRESS {}",
+                parsed_limits.executor_address,
+                EXECUTOR_ADDRESS
+            );
+        }
         if args.max_orders_session == Some(0) {
             anyhow::bail!("L3 live session limit refuses --max-orders-session 0");
         }
