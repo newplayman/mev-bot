@@ -173,3 +173,46 @@ fn ja_real_bridge_full_chain() {
     let engine_events = json_lines(&env.state_dir.join("events.jsonl"));
     assert!(engine_events.iter().any(|e| e["tag"] == "outcome_ack"), "no engine ack event: {engine_events:?}");
 }
+
+/// JC: lease-less bridge heartbeat must continue without either endpoint timing out.
+#[test]
+#[ignore = "requires RH_BRIDGE_DIR pointing at accepted bridge e21edb65; mock only"]
+fn jc_lease_less_heartbeat_survives_three_timeouts() {
+    let bridge = bridge_dir();
+    let mut env = Env::new("mock-live", &[]);
+    let root = env.tmp.path().to_path_buf();
+    let state = root.join("jc-state");
+    let out = root.join("jc-out");
+    let limits = root.join("jc-limits.toml");
+    let log = root.join("jc-bridge.log");
+    fs::create_dir_all(&state).unwrap();
+    fs::create_dir_all(&out).unwrap();
+    fs::write(&limits, "[meta]\napproved_by_user = true\n\n[governor]\nmax_borrow_wei_per_trade = { WETH = 10000000000000000000, USDG = 10000000000, USDC = 10000000000 }\nmax_gas_wei_per_trade = 50000000000000000\nmax_gas_wei_per_day = 100000000000000000\nmax_loss_usd_per_day = 100.0\nmax_consecutive_failures = 3\ntotal_stop_loss_usd = 100.0\nstop_loss_baseline_usd = 100.0\nmin_eoa_balance_wei = 1\n\n[plan]\ngas_limit_est = 700000\ngas_buffer = 1.5\n").unwrap();
+    let rpc = env.args.windows(2).find(|pair| pair[0] == "--rpc-url").unwrap()[1].clone();
+    assert!(rpc.starts_with("http://127.0.0.1:"));
+    let engine = env.start();
+    env.wait_sock();
+    let file = File::create(log).unwrap();
+    let mut child = ChildGuard(Command::new(python())
+        .current_dir(&bridge)
+        .arg(bridge.join("tools/live/hotpath_bridge.py"))
+        .args(["--ctl-sock", env.sock.to_str().unwrap(), "--state-dir", state.to_str().unwrap(),
+            "--limits-file", limits.to_str().unwrap(), "--read-rpc-url", &rpc, "--out-dir", out.to_str().unwrap(),
+            "--accept-mock-live"])
+        .env_remove("LIVE_TRADING")
+        .stdout(Stdio::from(file.try_clone().unwrap()))
+        .stderr(Stdio::from(file))
+        .spawn().expect("spawn isolated bridge without grant-leases"));
+    let events_path = out.join("bridge_events.jsonl");
+    let _ = wait_for(&events_path, "HELLO_RECEIVED", Duration::from_secs(10), &mut child);
+    thread::sleep(Duration::from_secs(10));
+    let events = json_lines(&events_path);
+    let tx_heartbeats: Vec<_> = events.iter().filter(|e| e["kind"] == "MSG_TX" && e["msg_type"] == "heartbeat").collect();
+    let rx_idle_acks: Vec<_> = events.iter().filter(|e| e["kind"] == "MSG_RX" && e["msg_type"] == "lease_ack" && e["msg"]["lease_id"].is_null()).collect();
+    assert!(tx_heartbeats.len() >= 6, "expected lease-less heartbeat frames over >=3x timeout, got {}: {events:?}", tx_heartbeats.len());
+    assert!(rx_idle_acks.len() >= 6, "expected matching null-lease acknowledgements, got {}: {events:?}", rx_idle_acks.len());
+    assert!(!events.iter().any(|e| e.to_string().contains("HEARTBEAT_TIMEOUT") || e.to_string().contains("RUST_SILENT")), "heartbeat timeout surfaced: {events:?}");
+    let summary = env.finish(engine);
+    drop(child);
+    assert_eq!(summary["orders_sent"], 0, "heartbeat-only case must remain order-free: {summary}");
+}
