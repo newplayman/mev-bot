@@ -6,7 +6,7 @@
 #[path = "common/joint_support.rs"]
 mod joint_support;
 
-use joint_support::{pipeline_shaped_order, Env};
+use joint_support::{keccak_hex, pipeline_shaped_order, Env};
 use serde_json::Value;
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Write};
@@ -354,7 +354,15 @@ fn ja_real_bridge_full_chain() {
     drop(bridge_child);
 
     assert_eq!(sum["orders_sent"], 1, "engine summary: {sum}");
-    assert_eq!(sum["mock_sequencer_received_hex"].as_array().unwrap().len(), 1);
+    let received = sum["mock_sequencer_received_hex"].as_array().unwrap();
+    assert_eq!(received.len(), 1, "exactly one request must reach the mock sequencer: {sum}");
+    let record = &sum["sent_records"][0];
+    assert_eq!(received[0], record["request_hex"], "sequencer bytes differ from engine request: {sum}");
+    let tx_hash = record["tx_hash"].as_str().unwrap();
+    let raw_tx = hex::decode(record["raw_tx_hex"].as_str().unwrap()).unwrap();
+    assert_eq!(keccak_hex(&raw_tx), tx_hash, "signed raw transaction hash mismatch");
+    let request = hex::decode(received[0].as_str().unwrap()).unwrap();
+    assert!(String::from_utf8_lossy(&request).contains(&hex::encode(&raw_tx)), "sequencer request omitted signed raw transaction");
     assert!(bridge_events.contains("LEASE_GRANTED"), "{bridge_events}");
     assert!(bridge_events.contains("OUTCOME_ACK_SENT"), "{bridge_events}");
     let gov: Value = serde_json::from_slice(
