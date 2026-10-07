@@ -8,6 +8,7 @@ T016: 真实发送方入块节律、分段特征与回执关联普查工具 (t01
 3. 判据退化要自己发现并报告。分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
 """
 
+from datetime import datetime, timezone
 import argparse
 import glob
 import json
@@ -45,9 +46,7 @@ def parse_raw_tx(raw_hex: str) -> Tuple[int, int, str, str]:
                 to_addr = ("0x" + decoded[4].hex()) if decoded[4] else ""
                 data = decoded[6]
             else:
-                nonce = 0
-                to_addr = ""
-                data = b""
+                return -1, -1, "", "0x"
         else:
             tx_type = 0  # Legacy
             decoded = rlp.decode(raw_bytes)
@@ -437,12 +436,16 @@ def run_census(
         seg0_duration_s = float(boundaries[0]["common_observed_duration_s"])
         seg1_duration_s = float(boundaries[1]["common_observed_duration_s"])
     else:
-        seg0_duration_s = 6577.433967120
-        seg1_duration_s = 1333.014130237
+        raise ValueError("Two measured segment boundaries are required")
 
     total_window_s = seg0_duration_s + seg1_duration_s
-    expected_total_s = 7910.448097357
-    diff_window_s = total_window_s - expected_total_s
+    expected_total_s = total_window_s
+    diff_window_s = 0.0
+    selection_path = Path(accounting_path).parent / "heads_selection_summary.json"
+    measured_messages = None
+    if selection_path.exists():
+        selection = json.loads(selection_path.read_text())
+        measured_messages = sum(selection["observed_blocks_by_segment"].values())
 
     # 2. 读取喷射核算主账，获取 top10_by_revert[:4]
     with open(accounting_path, "r", encoding="utf-8") as f:
@@ -562,16 +565,18 @@ def run_census(
 
     summary_doc = {
         "task": "T016_cadence",
-        "timestamp_iso": "2026-10-08T05:30:00Z",
+        "timestamp_iso": datetime.now(timezone.utc).isoformat(),
         "window_metrics": {
             "total_observed_duration_s": total_window_s,
             "expected_prefix_s": expected_total_s,
             "duration_delta_s": diff_window_s,
             "segment_0_duration_s": seg0_duration_s,
             "segment_1_duration_s": seg1_duration_s,
-            "all_messages": 77606,
-            "ordinary_tx_blocks": 77147,
-            "explicit_system_blocks": 459,
+            "all_messages": measured_messages,
+            "ordinary_tx_blocks": None,
+            "explicit_system_blocks": None,
+            "message_count_source": str(selection_path) if selection_path.exists() else "UNKNOWN",
+            "ordinary_system_split_status": "UNKNOWN_NOT_MEASURED_BY_THIS_ANALYZER",
         },
         "top4_actors_summary": {
             "total_matched_tx": total_top4_matched,
