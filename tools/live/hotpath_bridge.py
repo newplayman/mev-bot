@@ -208,6 +208,18 @@ class ReadRpcClient:
             raise RuntimeError("RPC returned null for getTransactionCount")
         return int(res, 16) if isinstance(res, str) else int(res)
 
+    def get_balance(self, address: str, block: str = "latest") -> int:
+        res = self._call("eth_getBalance", [address, block])
+        if isinstance(res, bool):
+            raise RuntimeError("RPC returned invalid balance")
+        try:
+            balance = int(res, 16) if isinstance(res, str) else int(res)
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError("RPC returned invalid balance") from exc
+        if balance < 0:
+            raise RuntimeError("RPC returned negative balance")
+        return balance
+
     def get_receipt(self, tx_hash: str) -> Optional[Dict[str, Any]]:
         return self._call("eth_getTransactionReceipt", [tx_hash])
 
@@ -787,22 +799,35 @@ class HotpathBridge:
         lease_id = f"lease-{self._lease_counter}"
         lease_order_id = f"lease:{lease_id}"
 
+        if self.rpc is None or self.rust_hello is None or not self.rust_hello.get("address"):
+            self.log_event("LEASE_NOT_GRANTED", reason="NO_RPC_OR_ADDRESS",
+                           eoa_balance_wei=None,
+                           min_eoa_balance_wei=self.gov.config.min_eoa_balance_wei)
+            return None
+
+        addr = self.rust_hello["address"]
+        try:
+            eoa_balance_wei = self.rpc.get_balance(addr, "latest")
+        except Exception:
+            self.log_event("LEASE_NOT_GRANTED", reason="EOA_BALANCE_RPC_ERROR",
+                           eoa_balance_wei=None,
+                           min_eoa_balance_wei=self.gov.config.min_eoa_balance_wei)
+            return None
+
         dummy_order = DummyShadowOrder(gas_wei=max_gas_per_order)
-        decision: GovernorDecision = self.gov.evaluate(dummy_order, lease_order_id)
+        decision: GovernorDecision = self.gov.evaluate(
+            dummy_order, lease_order_id, eoa_balance_wei=eoa_balance_wei
+        )
         if not decision.allowed:
-            self.log_event("LEASE_EVALUATE_REJECTED", lease_id=lease_id, stop_reason=decision.stop_reason)
+            self.log_event("LEASE_EVALUATE_REJECTED", lease_id=lease_id, stop_reason=decision.stop_reason,
+                           eoa_balance_wei=eoa_balance_wei,
+                           min_eoa_balance_wei=self.gov.config.min_eoa_balance_wei)
             return None
 
         # Reserve for lease
         self.gov.reserve(lease_order_id, gas_wei_estimate=max_spend_wei)
 
         # Get expected nonce from RPC
-        if self.rpc is None or self.rust_hello is None or not self.rust_hello.get("address"):
-            self.log_event("LEASE_NOT_GRANTED", reason="RPC_OR_ADDRESS_MISSING")
-            self.gov.release_reservation(lease_order_id)
-            return None
-
-        addr = self.rust_hello["address"]
         try:
             nonce_expected = self.rpc.get_nonce(addr, "pending")
         except Exception as exc:
@@ -833,7 +858,9 @@ class HotpathBridge:
             ttl_s=ttl_s,
             nonce_expected=nonce_expected,
         )
-        self.log_event("LEASE_GRANTED", lease_id=lease_id, max_orders=max_orders, max_spend_wei=max_spend_wei)
+        self.log_event("LEASE_GRANTED", lease_id=lease_id, max_orders=max_orders,
+                       max_spend_wei=max_spend_wei, eoa_balance_wei=eoa_balance_wei,
+                       min_eoa_balance_wei=self.gov.config.min_eoa_balance_wei)
         return msg
 
     def revoke_lease(self, reason: str) -> None:

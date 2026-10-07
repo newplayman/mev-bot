@@ -30,6 +30,8 @@ from tools.live.hotpath_bridge import (
     HotpathBridge,
     MAX_LEASE_ORDERS,
     MAX_LEASE_SPEND_WEI,
+    ReadRpcClient,
+    main as hotpath_bridge_main,
 )
 from tools.live.receipt_ledger import (
     ARB_EXECUTED_TOPIC0,
@@ -37,6 +39,7 @@ from tools.live.receipt_ledger import (
     ReceiptLedger,
 )
 from tools.live.live_runner import settle_order_receipt
+from tools.live.limits import load_live_limits
 
 
 def _word(n: int) -> str:
@@ -84,6 +87,13 @@ class FakeRpcClient:
         self.nonces: Dict[str, int] = {}
         self.default_nonce = nonce
         self.receipts: Dict[str, Dict[str, Any]] = {}
+        self.balance_wei = 10**18
+        self.balance_error: Optional[Exception] = None
+
+    def get_balance(self, address: str, block: str = "latest") -> int:
+        if self.balance_error is not None:
+            raise self.balance_error
+        return self.balance_wei
 
     def get_nonce(self, address: str, block: str = "pending") -> int:
         return self.nonces.get(address.lower(), self.default_nonce)
@@ -356,6 +366,58 @@ def setup_bridge_and_peer(
 # ==============================================================================
 # TESTS
 # ==============================================================================
+
+def test_lease_balance_floor_from_limits_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    limits_path = tmp_path / "lease_limits.toml"
+    limits_text = Path("config/live_limits.placeholder.toml").read_text()
+    limits_path.write_text(limits_text.replace("min_eoa_balance_wei = 500000000000000", "min_eoa_balance_wei = 1").replace("stop_loss_baseline_usd = 0.0", "stop_loss_baseline_usd = 100.0"))
+    cli_governors: List[Governor] = []
+    monkeypatch.setattr(HotpathBridge, "run", lambda self: (cli_governors.append(self.gov) or 0))
+    assert hotpath_bridge_main(["--state-dir", str(tmp_path / "cli-state"), "--out-dir", str(tmp_path / "cli-out"),
+                               "--limits-file", str(limits_path)]) == 0
+    assert cli_governors[0].config.min_eoa_balance_wei == 1
+    loaded = load_live_limits(limits_path, state_dir=tmp_path / "gov", allow_unapproved=True,
+                              live_trading_env_flag=True, live_trading_config_flag=True)
+    gov = make_test_governor(tmp_path, min_eoa_balance_wei=loaded.governor.min_eoa_balance_wei)
+    rpc = FakeRpcClient(nonce=42)
+    bridge, peer, _, _ = setup_bridge_and_peer(tmp_path, gov=gov, rpc=rpc, limits_file=limits_path)
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=42)
+    bridge.poll_once()
+    assert len([m for m in peer.read_msgs() if m.get("type") == "grant_lease"]) == 1, load_jsonl(bridge.events_path)
+    granted = [e for e in load_jsonl(bridge.events_path) if e.get("kind") == "LEASE_GRANTED"][-1]
+    assert granted["eoa_balance_wei"] == rpc.balance_wei
+    assert granted["min_eoa_balance_wei"] == 1
+
+
+def test_read_rpc_client_get_balance_parses_hex_and_uses_latest():
+    client = ReadRpcClient("http://127.0.0.1:8545")
+    calls: List[Any] = []
+    client._call = lambda method, params: (calls.append((method, params)) or "0x2a")  # type: ignore[method-assign]
+    assert client.get_balance("0x1111111111111111111111111111111111111111") == 42
+    assert calls == [("eth_getBalance", ["0x1111111111111111111111111111111111111111", "latest"])]
+
+
+@pytest.mark.parametrize("balance, error, address, expected", [
+    (0, None, "0x1111111111111111111111111111111111111111", "LEASE_EVALUATE_REJECTED"),
+    (10**18, RuntimeError("RPC down"), "0x1111111111111111111111111111111111111111", "EOA_BALANCE_RPC_ERROR"),
+    (10**18, None, "", "NO_RPC_OR_ADDRESS"),
+])
+def test_lease_balance_fail_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                  balance: int, error: Optional[Exception], address: str, expected: str):
+    monkeypatch.setenv("LIVE_TRADING", "true")
+    rpc = FakeRpcClient(nonce=42)
+    rpc.balance_wei = balance
+    rpc.balance_error = error
+    gov = make_test_governor(tmp_path, min_eoa_balance_wei=1)
+    bridge, peer, _, _ = setup_bridge_and_peer(tmp_path, gov=gov, rpc=rpc)
+    peer.send_hello(mode="live", armed=True, state_flock_held=True, local_nonce=42, address=address)
+    bridge.poll_once()
+    assert bridge.active_lease is None
+    assert not any(m.get("type") == "grant_lease" for m in peer.read_msgs())
+    events = load_jsonl(bridge.events_path)
+    assert any(e.get("reason") == expected or e.get("kind") == expected for e in events)
+
 
 def test_normal_lifecycle_grant_sent_outcome_ack_next(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("LIVE_TRADING", "true")
