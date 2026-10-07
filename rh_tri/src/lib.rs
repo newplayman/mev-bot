@@ -8,10 +8,16 @@
 
 pub mod cycle;
 pub mod graph;
+pub mod hooks;
 pub mod quote;
 pub mod size;
 
 pub use cycle::{enumerate_cycles, Cycle};
 pub use graph::{build_token_graph, NeighborPool, TokenGraph, TokenGraphStats};
+pub use hooks::{
+    ConstBpsModel, HookDeductions, HookError, HookModel, HookParams, HookQuote, HookRegistry,
+    Hook64e9Model, HookE5e7Model, PassThroughModel,
+};
 pub use quote::{quote_cycle, CycleQuoteResult, QuoteError};
 pub use size::{best_size, sub_gas, BestSizeResult};
+

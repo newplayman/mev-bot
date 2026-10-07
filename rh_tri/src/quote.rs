@@ -1,12 +1,13 @@
 //! Triangular cycle local quoting engine chaining three legs.
 
 use crate::cycle::Cycle;
+use crate::hooks::HookRegistry;
 use rh_core::amm_state::PoolState;
-use rh_core::types::PoolId;
+use rh_core::types::{PoolId, ETH_ZERO_ADDR};
 use rh_core::v2_math::V2FeeTable;
 use rh_quote::leg_quote::quote_one_leg;
 use rh_quote::tick_window::LocalTickWindow;
-use rh_quote::types::{PoolQuoteMeta, SignedU256};
+use rh_quote::types::{norm_token, PoolQuoteMeta, SignedU256};
 use ruint::aliases::U256;
 use std::collections::HashMap;
 use std::fmt;
@@ -48,7 +49,7 @@ pub struct CycleQuoteResult {
     pub ticks_crossed: [Option<usize>; 3],
 }
 
-/// Quotes a 3-leg cycle by consecutively calling `quote_one_leg`.
+/// Quotes a 3-leg cycle by consecutively calling `quote_one_leg` or `HookModel::quote_exact_in`.
 ///
 /// Returns `Err(QuoteError)` if any leg is unsupported, fails, or produces zero output.
 pub fn quote_cycle(
@@ -57,6 +58,7 @@ pub fn quote_cycle(
     states: &HashMap<PoolId, PoolState>,
     local_windows: &HashMap<String, LocalTickWindow>,
     v2_fee_table: Option<&V2FeeTable>,
+    hook_registry: Option<&HookRegistry>,
     amount_in: U256,
 ) -> Result<CycleQuoteResult, QuoteError> {
     if amount_in == U256::ZERO {
@@ -86,6 +88,46 @@ pub fn quote_cycle(
         })?;
 
         let token_in = cycle.tokens[i];
+        let token0 = norm_token(meta.token0);
+        let zero_for_one = token_in == token0;
+
+        // Check if pool is a hooked V4 pool
+        if meta.is_v4 && meta.hooks.map_or(false, |h| h != ETH_ZERO_ADDR) {
+            let hook_addr = meta.hooks.unwrap();
+            let model = hook_registry
+                .and_then(|reg| reg.get_model(&hook_addr))
+                .ok_or_else(|| QuoteError {
+                    leg: i,
+                    pool: pool_id,
+                    reason: format!("UNSUPPORTED_OR_UNTRUSTED_HOOK: 0x{}", hex::encode(hook_addr)),
+                })?;
+
+            let pool_key = meta.pool.to_hex().to_lowercase();
+            let window = local_windows.get(&pool_key);
+
+            let hook_res = model
+                .quote_exact_in(meta, state, window, zero_for_one, current_in)
+                .map_err(|err| QuoteError {
+                    leg: i,
+                    pool: pool_id,
+                    reason: err.to_string(),
+                })?;
+
+            if hook_res.actual_out == U256::ZERO {
+                return Err(QuoteError {
+                    leg: i,
+                    pool: pool_id,
+                    reason: "ZERO_AMOUNT_OUT".to_string(),
+                });
+            }
+
+            current_in = hook_res.actual_out;
+            leg_outs[i] = current_in;
+            fees_pips[i] = Some(hook_res.fee_pips);
+            ticks_crossed[i] = Some(hook_res.ticks_crossed);
+            continue;
+        }
+
         let mut out_fee = None;
         let mut out_ticks = None;
 
@@ -129,3 +171,4 @@ pub fn quote_cycle(
         ticks_crossed,
     })
 }
+

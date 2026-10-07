@@ -2,6 +2,7 @@
 //! Combines grid evaluation with golden-section refinement and gas deduction.
 
 use crate::cycle::Cycle;
+use crate::hooks::HookRegistry;
 use crate::quote::{quote_cycle, CycleQuoteResult};
 use rh_core::amm_state::PoolState;
 use rh_core::types::PoolId;
@@ -53,6 +54,7 @@ pub fn sub_gas(gross: SignedU256, gas_cost: U256) -> SignedU256 {
 /// - `states`: Map of pool states.
 /// - `local_windows`: Map of tick windows.
 /// - `v2_fee_table`: Optional V2 fee table.
+/// - `hook_registry`: Optional V4 hook model registry.
 /// - `grid_sizes`: Discrete grid of candidate input sizes (e.g. 5 tiers).
 /// - `gas_cost_in_base`: Estimated gas cost converted into base token units.
 /// - `max_evals`: Maximum number of evaluations during golden section refinement.
@@ -62,6 +64,7 @@ pub fn best_size(
     states: &HashMap<PoolId, PoolState>,
     local_windows: &HashMap<String, LocalTickWindow>,
     v2_fee_table: Option<&V2FeeTable>,
+    hook_registry: Option<&HookRegistry>,
     grid_sizes: &[U256],
     gas_cost_in_base: U256,
     max_evals: usize,
@@ -90,7 +93,15 @@ pub fn best_size(
 
     for (i, &sz) in grid_sizes.iter().enumerate() {
         total_evals += 1;
-        if let Ok(q) = quote_cycle(cycle, pool_metas, states, local_windows, v2_fee_table, sz) {
+        if let Ok(q) = quote_cycle(
+            cycle,
+            pool_metas,
+            states,
+            local_windows,
+            v2_fee_table,
+            hook_registry,
+            sz,
+        ) {
             if q.gross_profit > best_grid_profit || best_grid_quote.is_none() {
                 best_grid_profit = q.gross_profit;
                 best_grid_size = sz;
@@ -121,9 +132,17 @@ pub fn best_size(
     // Step 3: Refine with golden-section search
     let (refined_x, refined_gross, refine_evals) = {
         let probe = |x: U256| -> Option<SignedU256> {
-            quote_cycle(cycle, pool_metas, states, local_windows, v2_fee_table, x)
-                .ok()
-                .map(|q| q.gross_profit)
+            quote_cycle(
+                cycle,
+                pool_metas,
+                states,
+                local_windows,
+                v2_fee_table,
+                hook_registry,
+                x,
+            )
+            .ok()
+            .map(|q| q.gross_profit)
         };
         search_optimal_size(probe, lo, hi, min_step, max_evals)
     };
@@ -141,10 +160,28 @@ pub fn best_size(
         if final_x == best_grid_size {
             Some(bq.clone())
         } else {
-            quote_cycle(cycle, pool_metas, states, local_windows, v2_fee_table, final_x).ok()
+            quote_cycle(
+                cycle,
+                pool_metas,
+                states,
+                local_windows,
+                v2_fee_table,
+                hook_registry,
+                final_x,
+            )
+            .ok()
         }
     } else {
-        quote_cycle(cycle, pool_metas, states, local_windows, v2_fee_table, final_x).ok()
+        quote_cycle(
+            cycle,
+            pool_metas,
+            states,
+            local_windows,
+            v2_fee_table,
+            hook_registry,
+            final_x,
+        )
+        .ok()
     };
 
     let net_profit = sub_gas(final_gross, gas_cost_in_base);

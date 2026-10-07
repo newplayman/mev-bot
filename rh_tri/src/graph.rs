@@ -79,7 +79,7 @@ impl TokenGraph {
 /// Constructs a `TokenGraph` from a list of pool metadata.
 ///
 /// Rules:
-/// - Excludes hooked V4 pools (is_v4 && hooks != Some(0x0)).
+/// - Excludes hooked V4 pools (is_v4 && hooks != Some(0x0)), unless allowed in `allowed_hooks`.
 /// - Excludes V2 pools with unknown fees (resolve_v2_fee_quote is not ok).
 /// - Excludes self-referencing token pools (token0 == token1).
 /// - Retains top-K pools per token pair ordered by usd_volume descending (deterministic tie-break by PoolId).
@@ -88,6 +88,7 @@ pub fn build_token_graph(
     pools: &[PoolQuoteMeta],
     v2_fee_table: Option<&V2FeeTable>,
     top_k: usize,
+    allowed_hooks: Option<&HashSet<[u8; 20]>>,
 ) -> TokenGraph {
     let mut stats = TokenGraphStats {
         total_input_pools: pools.len(),
@@ -103,15 +104,19 @@ pub fn build_token_graph(
             continue;
         }
 
-        // 2. Exclude hooked V4
+        // 2. Exclude hooked V4 (unless in allowed_hooks)
         if meta.is_v4 {
             if let Some(hooks) = meta.hooks {
                 if hooks != [0u8; 20] {
-                    stats.excluded_hooked_v4 += 1;
-                    continue;
+                    let allowed = allowed_hooks.map_or(false, |set| set.contains(&hooks));
+                    if !allowed {
+                        stats.excluded_hooked_v4 += 1;
+                        continue;
+                    }
                 }
             }
         }
+
 
         // 3. Exclude V2 unknown fee
         let is_v2 = !meta.is_v3 && !meta.is_v4;

@@ -176,7 +176,7 @@ fn test_v2_v2_v2_cycle_exact_math() {
     let windows = HashMap::new();
     let amount_in = U256::from(1000);
 
-    let res = quote_cycle(&cycle, &metas, &states, &windows, None, amount_in)
+    let res = quote_cycle(&cycle, &metas, &states, &windows, None, None, amount_in)
         .expect("Quoting must succeed");
 
     // Hand-calculated exact values:
@@ -230,7 +230,7 @@ fn test_v3_single_tick_cycle() {
     windows.insert(format_address(&addr("0x6666666666666666666666666666666666666666")).to_lowercase(), w2);
 
     let amount_in = U256::from(10_000_000);
-    let res = quote_cycle(&cycle, &metas, &states, &windows, None, amount_in).unwrap();
+    let res = quote_cycle(&cycle, &metas, &states, &windows, None, None, amount_in).unwrap();
 
     // Verify all 3 legs executed within single tick window
     assert_eq!(res.ticks_crossed, [Some(0), Some(0), Some(0)]);
@@ -251,7 +251,7 @@ fn test_cycle_direction_symmetry() {
     let p_xy = make_test_v2_pool("0x2222222222222222222222222222222222222222", x, y, 600.0);
     let p_by = make_test_v2_pool("0x3333333333333333333333333333333333333333", b, y, 700.0);
 
-    let graph = build_token_graph(&[p_bx.clone(), p_xy.clone(), p_by.clone()], None, 3);
+    let graph = build_token_graph(&[p_bx.clone(), p_xy.clone(), p_by.clone()], None, 3, None);
 
     // Trigger on p_xy (middle leg)
     let cycles = enumerate_cycles(&graph, &p_xy, &[addr(b)], 5, 12);
@@ -338,7 +338,7 @@ fn test_exclude_hooked_v4() {
         true, // is_v4 plain
     );
 
-    let graph = build_token_graph(&[hooked_v4.clone(), plain_v4.clone()], None, 3);
+    let graph = build_token_graph(&[hooked_v4.clone(), plain_v4.clone()], None, 3, None);
     assert_eq!(graph.stats.excluded_hooked_v4, 1);
     assert_eq!(graph.stats.accepted_pools, 1);
     assert!(!graph.pools_by_id.contains_key(&hooked_v4.pool));
@@ -373,7 +373,7 @@ fn test_exclude_v2_unknown_fee() {
     );
     known_v2.factory = Some(addr("0x0000000000000000000000000000000000000001")); // UniV2 factory
 
-    let graph = build_token_graph(&[unknown_v2.clone(), known_v2.clone()], None, 3);
+    let graph = build_token_graph(&[unknown_v2.clone(), known_v2.clone()], None, 3, None);
     assert_eq!(graph.stats.excluded_v2_fee_unknown, 1);
     assert_eq!(graph.stats.accepted_pools, 1);
     assert!(!graph.pools_by_id.contains_key(&unknown_v2.pool));
@@ -400,7 +400,7 @@ fn test_max_cycles_truncation() {
         pools.push(p_by);
     }
 
-    let graph = build_token_graph(&pools, None, 5);
+    let graph = build_token_graph(&pools, None, 5, None);
     let trigger_pool = &pools[1]; // one of the (x, y) pools
 
     let cycles_12 = enumerate_cycles(&graph, trigger_pool, &[addr(b)], 5, 12);
@@ -427,8 +427,8 @@ fn test_deterministic_ordering() {
     let list1 = vec![p0.clone(), p1.clone(), p2.clone(), p3.clone()];
     let list2 = vec![p3.clone(), p0.clone(), p2.clone(), p1.clone()];
 
-    let g1 = build_token_graph(&list1, None, 3);
-    let g2 = build_token_graph(&list2, None, 3);
+    let g1 = build_token_graph(&list1, None, 3, None);
+    let g2 = build_token_graph(&list2, None, 3, None);
 
     let c1 = enumerate_cycles(&g1, &p1, &[addr(b)], 5, 12);
     let c2 = enumerate_cycles(&g2, &p1, &[addr(b)], 5, 12);
@@ -478,7 +478,7 @@ fn test_best_size_refinement() {
     ];
 
     let gas_cost = U256::from(200);
-    let res = best_size(&cycle, &metas, &states, &windows, None, &grid_sizes, gas_cost, 20);
+    let res = best_size(&cycle, &metas, &states, &windows, None, None, &grid_sizes, gas_cost, 20);
 
     assert!(res.optimal_amount_in > U256::ZERO);
     assert!(res.gross_profit > SignedU256::ZERO);
@@ -521,7 +521,7 @@ fn test_bench_timing_performance() {
         pools.push(p_by);
     }
 
-    let graph = build_token_graph(&pools, None, 3);
+    let graph = build_token_graph(&pools, None, 3, None);
     let trigger_pool = &pools[1]; // middle pool
 
     let grid_sizes = [
@@ -542,7 +542,7 @@ fn test_bench_timing_performance() {
         let cycles = enumerate_cycles(&graph, trigger_pool, &[addr(b)], 5, 12);
         for c in &cycles {
             for &sz in &grid_sizes {
-                let _ = quote_cycle(c, &metas, &states, &windows, None, sz);
+                let _ = quote_cycle(c, &metas, &states, &windows, None, None, sz);
             }
         }
     }
