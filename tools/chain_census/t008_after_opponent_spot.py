@@ -9,12 +9,17 @@ Core axioms & constraints:
 2. Residual USD/h is UNKNOWN absent executor simulation, sizing, full depth, tax, and gas.
 3. Observed historical net USD is already-captured competitor revenue, NEVER leftover opportunity.
 4. No hardcoded conclusion strings: all verdict text is assembled dynamically from criteria variables.
-5. All comparisons include exact numeric differences; degenerate conditions (n < 5) are isolated.
+5. All comparisons include exact numeric differences; single routes with n < 5 are individually flagged DEGENERATE.
+6. Rejects float/bool/non-numeric/overflow uint160/invalid fee inputs strictly.
+7. Inverted token orientation is rejected as UNKNOWN (no direct squared ratio across opposite quote directions).
+8. Deduplication detects conflicting repeated tx_hash without silent lastwin overwrite.
+9. Metadata window absence results in UNKNOWN rate calculation without hardcoded fallback.
 """
 
 from __future__ import annotations
 
 import argparse
+from decimal import Decimal
 import hashlib
 import json
 import os
@@ -22,6 +27,8 @@ from collections import Counter, defaultdict
 from fractions import Fraction
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
+
+UINT160_MAX = (1 << 160) - 1
 
 
 def compute_sha256(file_path: str | Path) -> str:
@@ -31,6 +38,51 @@ def compute_sha256(file_path: str | Path) -> str:
         while chunk := f.read(65536):
             h.update(chunk)
     return h.hexdigest()
+
+
+def parse_strict_uint160(val: Any) -> Optional[int]:
+    """
+    Strictly parses uint160 sqrtPriceX96.
+    Rejects: bool (bool subclasses int), float (prevents truncation),
+    non-digits in string, val <= 0, and val > UINT160_MAX.
+    """
+    if isinstance(val, (bool, float)):
+        return None
+    if isinstance(val, int):
+        parsed = val
+    elif isinstance(val, str):
+        val_str = val.strip()
+        if not val_str.isdigit():
+            return None
+        parsed = int(val_str)
+    else:
+        return None
+
+    if parsed <= 0 or parsed > UINT160_MAX:
+        return None
+    return parsed
+
+
+def parse_strict_fee(val: Any) -> Optional[int]:
+    """
+    Strictly parses fee in ppm [0, 999999].
+    Rejects bool, float, non-digit strings, and values out of range.
+    """
+    if isinstance(val, (bool, float)):
+        return None
+    if isinstance(val, int):
+        parsed = val
+    elif isinstance(val, str):
+        val_str = val.strip()
+        if not val_str.isdigit():
+            return None
+        parsed = int(val_str)
+    else:
+        return None
+
+    if parsed < 0 or parsed >= 1_000_000:
+        return None
+    return parsed
 
 
 def compute_pure_amm_spot_margin(
@@ -51,26 +103,16 @@ def compute_pure_amm_spot_margin(
     Margin = Max roundtrip ratio - 1
     
     Strict validation:
-    - Rejects bool types explicitly (since bool subclasses int).
-    - Requires positive integer sqrtPriceX96 (> 0).
-    - Requires integer fee in [0, 999999]. Fees >= 1e6 or < 0 return None.
+    - Rejects bool/float types explicitly.
+    - Requires positive integer sqrtPriceX96 in [1, 2^160 - 1].
+    - Requires integer fee in [0, 999999].
     """
-    if isinstance(sqrt_price_a, bool) or isinstance(sqrt_price_b, bool):
-        return None
-    if isinstance(fee_a_ppm, bool) or isinstance(fee_b_ppm, bool):
-        return None
-    
-    try:
-        sq_a = int(sqrt_price_a)
-        sq_b = int(sqrt_price_b)
-        f_a = int(fee_a_ppm)
-        f_b = int(fee_b_ppm)
-    except (ValueError, TypeError):
-        return None
+    sq_a = parse_strict_uint160(sqrt_price_a)
+    sq_b = parse_strict_uint160(sqrt_price_b)
+    f_a = parse_strict_fee(fee_a_ppm)
+    f_b = parse_strict_fee(fee_b_ppm)
 
-    if sq_a <= 0 or sq_b <= 0:
-        return None
-    if f_a < 0 or f_a >= 1_000_000 or f_b < 0 or f_b >= 1_000_000:
+    if sq_a is None or sq_b is None or f_a is None or f_b is None:
         return None
 
     fee_numerator = (1_000_000 - f_a) * (1_000_000 - f_b)
@@ -92,8 +134,11 @@ def validate_pool_pair_consistency(
     meta_b: Dict[str, Any],
 ) -> Tuple[bool, str, Optional[Tuple[str, str]]]:
     """
-    Validates that two pools trade the exact same token pair.
+    Validates that two pools trade the exact same token pair and orientation.
     Returns (is_valid, reason, canonical_pair).
+    
+    Axiom: Inverted token orientation cannot be compared by direct squared sqrt price ratio
+    and must be rejected as UNKNOWN.
     """
     t0_a = str(meta_a.get("token0", "")).lower()
     t1_a = str(meta_a.get("token1", "")).lower()
@@ -109,11 +154,11 @@ def validate_pool_pair_consistency(
     if pair_a != pair_b:
         return False, "MISMATCHED_TOKEN_PAIR", None
 
-    # Check orientation
-    if (t0_a == t0_b and t1_a == t1_b):
+    # Strict orientation check
+    if t0_a == t0_b and t1_a == t1_b:
         return True, "IDENTICAL_ORIENTATION", pair_a
-    elif (t0_a == t1_b and t1_a == t0_b):
-        return True, "INVERTED_ORIENTATION", pair_a
+    elif t0_a == t1_b and t1_a == t0_b:
+        return False, "INVERTED_ORIENTATION_REJECTED", None
     else:
         return False, "CORRUPT_PAIR_ORIENTATION", None
 
@@ -122,20 +167,14 @@ def extract_pool_stage_sqrt(
     pool_state_dict: Optional[Dict[str, Any]],
     stage_key: str,
 ) -> Optional[int]:
-    """Extracts sqrtPriceX96 integer from pool state stage."""
+    """Extracts strictly validated uint160 sqrtPriceX96 integer from pool state stage."""
     if not pool_state_dict or not isinstance(pool_state_dict, dict):
         return None
     stage_data = pool_state_dict.get(stage_key)
     if not stage_data or not isinstance(stage_data, dict):
         return None
     sqrt_raw = stage_data.get("sqrtPriceX96")
-    if sqrt_raw is None or isinstance(sqrt_raw, bool):
-        return None
-    try:
-        val = int(sqrt_raw)
-        return val if val > 0 else None
-    except (ValueError, TypeError):
-        return None
+    return parse_strict_uint160(sqrt_raw)
 
 
 def classify_geometry_transition(
@@ -143,11 +182,11 @@ def classify_geometry_transition(
     margin_arb: Optional[Fraction],
 ) -> str:
     """
-    Classifies transition between END_PREV and END_ARB_BLOCK:
+    Classifies transition between END_PREV and END_ARB_BLOCK with neutral terminology:
     - STATE_UNKNOWN: either or both state stages missing/unresolvable
     - BOTH_POSITIVE: margin > 0 at both END_PREV and END_ARB_BLOCK
-    - EXHAUSTED_BY_OPPONENT: margin > 0 at END_PREV, but margin <= 0 at END_ARB_BLOCK
-    - OPPONENT_CREATED_RESIDUE: margin <= 0 at END_PREV, but margin > 0 at END_ARB_BLOCK
+    - PREV_POS_END_NONPOS: margin > 0 at END_PREV, but margin <= 0 at END_ARB_BLOCK
+    - PREV_NONPOS_END_POS: margin <= 0 at END_PREV, but margin > 0 at END_ARB_BLOCK
     - NEITHER_POSITIVE: margin <= 0 at both stages
     """
     if margin_prev is None or margin_arb is None:
@@ -155,9 +194,9 @@ def classify_geometry_transition(
     if margin_prev > 0 and margin_arb > 0:
         return "BOTH_POSITIVE"
     if margin_prev > 0 and margin_arb <= 0:
-        return "EXHAUSTED_BY_OPPONENT"
+        return "PREV_POS_END_NONPOS"
     if margin_prev <= 0 and margin_arb > 0:
-        return "OPPONENT_CREATED_RESIDUE"
+        return "PREV_NONPOS_END_POS"
     return "NEITHER_POSITIVE"
 
 
@@ -188,7 +227,17 @@ def run_residual_spot_pipeline(
             "size_bytes": p.stat().st_size,
         }
 
-    # 2. Load inventory & associations
+    # 2. Check provenance structure
+    with open(provenance_path, "r", encoding="utf-8") as f:
+        prov_data = json.load(f)
+    provenance_verified = (
+        isinstance(prov_data, dict)
+        and "segments" in prov_data
+        and isinstance(prov_data.get("segments"), list)
+        and len(prov_data["segments"]) > 0
+    )
+
+    # 3. Load inventory & associations
     with open(inventory_path, "r", encoding="utf-8") as f:
         inv_data = json.load(f)
     seed_pool_set: Set[str] = {
@@ -198,8 +247,9 @@ def run_residual_spot_pipeline(
     with open(associations_path, "r", encoding="utf-8") as f:
         assoc_data = json.load(f)
 
-    # 3. Load basis transactions
-    basis_txs: Dict[str, Dict[str, Any]] = {}
+    # 4. Load basis transactions with conflict detection (no silent lastwin)
+    basis_txs: Dict[str, Optional[Dict[str, Any]]] = {}
+    basis_conflicts: Set[str] = set()
     basis_metadata_row: Optional[Dict[str, Any]] = None
     historical_route_txs: Dict[Tuple[str, str], List[Dict[str, Any]]] = defaultdict(list)
     historical_route_froms: Dict[Tuple[str, str], Set[str]] = defaultdict(set)
@@ -214,40 +264,48 @@ def run_residual_spot_pipeline(
                 basis_metadata_row = row
                 continue
             tx_h = row.get("tx_hash")
-            if tx_h:
-                basis_txs[tx_h] = row
-                pools = row.get("pools", [])
-                if len(pools) == 2:
-                    p_tuple = tuple(sorted([p.lower() for p in pools]))
-                    historical_route_txs[p_tuple].append(row)
-                    inv_from = row.get("invoker_from")
-                    if inv_from:
-                        historical_route_froms[p_tuple].add(inv_from.lower())
+            if not tx_h:
+                continue
 
-    window_seconds = 71999.413248
+            if tx_h in basis_txs:
+                # Compare to detect conflict vs identical duplicate
+                existing = basis_txs[tx_h]
+                if existing is not None and existing != row:
+                    basis_conflicts.add(tx_h)
+                    basis_txs[tx_h] = None  # Invalidate conflicting entry
+                continue
+
+            basis_txs[tx_h] = row
+            pools = row.get("pools", [])
+            if len(pools) == 2:
+                p_tuple = tuple(sorted([p.lower() for p in pools]))
+                historical_route_txs[p_tuple].append(row)
+                inv_from = row.get("invoker_from")
+                if inv_from:
+                    historical_route_froms[p_tuple].add(inv_from.lower())
+
+    # Metadata window calculation: no hardcoded fallback allowed
+    window_seconds: Optional[float] = None
+    window_hours: Optional[float] = None
     if basis_metadata_row and "segments" in basis_metadata_row:
         seg_windows = [
-            s.get("window_seconds", 0.0)
+            float(s.get("window_seconds", 0.0))
             for s in basis_metadata_row["segments"]
-            if isinstance(s, dict)
+            if isinstance(s, dict) and s.get("window_seconds") is not None
         ]
         if seg_windows:
             window_seconds = sum(seg_windows)
-    window_hours = window_seconds / 3600.0
+            window_hours = window_seconds / 3600.0
 
-    # 4. Load endstates and analyze candidates
+    # 5. Load endstates and analyze candidates with conflict detection
     total_candidates = 0
     transition_class_counts: Counter[str] = Counter()
     dedup_cohort_class_counts: Counter[str] = Counter()
     seen_cohorts: Set[Tuple[int, Tuple[str, str]]] = set()
 
-    # Individual stage counts
     end_prev_status_counts: Counter[str] = Counter()
     end_arb_status_counts: Counter[str] = Counter()
 
-    # Detailed transition matrix (3x3)
-    # prev: POSITIVE, NON_POSITIVE, UNKNOWN
-    # arb: POSITIVE, NON_POSITIVE, UNKNOWN
     grid_3x3: Dict[str, Dict[str, int]] = {
         "PREV_POSITIVE": {"ARB_POSITIVE": 0, "ARB_NON_POSITIVE": 0, "ARB_UNKNOWN": 0},
         "PREV_NON_POSITIVE": {"ARB_POSITIVE": 0, "ARB_NON_POSITIVE": 0, "ARB_UNKNOWN": 0},
@@ -256,6 +314,8 @@ def run_residual_spot_pipeline(
 
     evaluated_candidates: List[Dict[str, Any]] = []
     residual_positive_records: List[Dict[str, Any]] = []
+    endstate_seen_txs: Dict[str, Dict[str, Any]] = {}
+    endstate_conflicts: Set[str] = set()
 
     with open(endstates_path, "r", encoding="utf-8") as f:
         for line in f:
@@ -266,9 +326,38 @@ def run_residual_spot_pipeline(
             total_candidates += 1
             tx_h = row.get("tx_hash")
 
+            if tx_h in endstate_seen_txs:
+                if endstate_seen_txs[tx_h] != row:
+                    endstate_conflicts.add(tx_h)
+            else:
+                endstate_seen_txs[tx_h] = row
+
+            # Conflict rejection
+            if tx_h in endstate_conflicts or tx_h in basis_conflicts:
+                transition_class_counts["STATE_UNKNOWN"] += 1
+                end_prev_status_counts["UNKNOWN"] += 1
+                end_arb_status_counts["UNKNOWN"] += 1
+                grid_3x3["PREV_UNKNOWN"]["ARB_UNKNOWN"] += 1
+                continue
+
+            # Coverage verification: check actual declared fields
+            cov = row.get("coverage")
+            if (
+                not provenance_verified
+                or not isinstance(cov, dict)
+                or cov.get("manifest_complete") is not True
+                or cov.get("boundary_complete") is not True
+                or cov.get("from_block") is None
+                or cov.get("to_block") is None
+            ):
+                transition_class_counts["STATE_UNKNOWN"] += 1
+                end_prev_status_counts["UNKNOWN"] += 1
+                end_arb_status_counts["UNKNOWN"] += 1
+                grid_3x3["PREV_UNKNOWN"]["ARB_UNKNOWN"] += 1
+                continue
+
             basis_row = basis_txs.get(tx_h)
             if not basis_row:
-                # Missing basis join
                 transition_class_counts["STATE_UNKNOWN"] += 1
                 end_prev_status_counts["UNKNOWN"] += 1
                 end_arb_status_counts["UNKNOWN"] += 1
@@ -289,7 +378,7 @@ def run_residual_spot_pipeline(
             meta0 = pool_details.get(p0) or {}
             meta1 = pool_details.get(p1) or {}
 
-            # Strict pair check
+            # Strict pair check & orientation validation
             is_valid_pair, pair_reason, canonical_pair = validate_pool_pair_consistency(meta0, meta1)
             if not is_valid_pair or canonical_pair is None:
                 transition_class_counts["STATE_UNKNOWN"] += 1
@@ -319,7 +408,7 @@ def run_residual_spot_pipeline(
             m_prev = compute_pure_amm_spot_margin(sq0_prev, fee0, sq1_prev, fee1)
             m_arb = compute_pure_amm_spot_margin(sq0_arb, fee0, sq1_arb, fee1)
 
-            # Stage single status
+            # Single stage status classification
             if m_prev is None:
                 prev_status_key = "PREV_UNKNOWN"
                 end_prev_status_counts["UNKNOWN"] += 1
@@ -359,14 +448,24 @@ def run_residual_spot_pipeline(
             hist_tx_count = len(hist_tx_list)
             hist_from_count = len(hist_from_set)
             touches_seed = (p0 in seed_pool_set) or (p1 in seed_pool_set)
+            is_route_deg = (hist_tx_count < 5)
 
-            # Capture slot age information (source_event_block vs arbitrage_block)
+            # Slot age calculation (source_event_block is carryforward, not invalidation)
             stage_arb_p0 = ps0.get("end_arb_block") if isinstance(ps0, dict) else None
             stage_arb_p1 = ps1.get("end_arb_block") if isinstance(ps1, dict) else None
             src_block_p0 = stage_arb_p0.get("source_event_block") if isinstance(stage_arb_p0, dict) else None
             src_block_p1 = stage_arb_p1.get("source_event_block") if isinstance(stage_arb_p1, dict) else None
-            slot_age_p0 = (arb_block - src_block_p0) if src_block_p0 is not None else None
-            slot_age_p1 = (arb_block - src_block_p1) if src_block_p1 is not None else None
+            slot_age_p0 = (arb_block - src_block_p0) if (src_block_p0 is not None and isinstance(src_block_p0, int)) else None
+            slot_age_p1 = (arb_block - src_block_p1) if (src_block_p1 is not None and isinstance(src_block_p1, int)) else None
+
+            # Exact Decimal for historical net USD
+            raw_net_usd = basis_row.get("net_usd")
+            dec_net_usd: Optional[Decimal] = None
+            if raw_net_usd is not None:
+                try:
+                    dec_net_usd = Decimal(str(raw_net_usd))
+                except Exception:
+                    dec_net_usd = None
 
             cand_rec = {
                 "tx_hash": tx_h,
@@ -379,10 +478,14 @@ def run_residual_spot_pipeline(
                 "margin_arb_float": float(m_arb) if m_arb is not None else None,
                 "transition_class": trans_class,
                 "hist_route_tx_count": hist_tx_count,
-                "hist_unique_from_count": hist_from_count,
+                "is_route_degenerate": is_route_deg,
+                "route_degenerate_reason": f"route_hist_tx_count={hist_tx_count} < 5" if is_route_deg else None,
+                "observed_invoker_addresses_count": hist_from_count,
+                "observed_invoker_note": "Observed invoker addresses, NOT independent controllers",
                 "touches_seed_inventory": touches_seed,
                 "slot_age_blocks": {p0: slot_age_p0, p1: slot_age_p1},
-                "known_net_usd": basis_row.get("net_usd"),
+                "slot_age_note": "source_event_block is carryforward, not state invalidation",
+                "known_net_usd": float(dec_net_usd) if dec_net_usd is not None else None,
             }
             evaluated_candidates.append(cand_rec)
 
@@ -397,24 +500,24 @@ def run_residual_spot_pipeline(
                     "margin_prev_float": float(m_prev) if m_prev is not None else None,
                     "transition_class": trans_class,
                     "hist_route_tx_count": hist_tx_count,
-                    "hist_unique_from_count": hist_from_count,
+                    "is_route_degenerate": is_route_deg,
+                    "route_degenerate_reason": f"route_hist_tx_count={hist_tx_count} < 5" if is_route_deg else None,
+                    "observed_invoker_addresses_count": hist_from_count,
                     "touches_seed_inventory": touches_seed,
-                    "known_net_usd": basis_row.get("net_usd"),
+                    "known_net_usd": float(dec_net_usd) if dec_net_usd is not None else None,
                 })
 
-    # 5. Route poolset participation binning & degeneracy analysis
-    # Bins: <=2, 3..5, 6..20, >20
+    # 6. Route participation binning & route-level degeneracy audit
     candidate_route_keys = {tuple(sorted(c["route_pools"])) for c in evaluated_candidates}
     route_participation_bins = {
-        "<=2": {"route_count": 0, "routes": [], "tx_count": 0},
-        "3..5": {"route_count": 0, "routes": [], "tx_count": 0},
-        "6..20": {"route_count": 0, "routes": [], "tx_count": 0},
-        ">20": {"route_count": 0, "routes": [], "tx_count": 0},
+        "<=2": {"route_count": 0, "routes": [], "tx_count": 0, "degenerate_routes_count": 0},
+        "3..5": {"route_count": 0, "routes": [], "tx_count": 0, "degenerate_routes_count": 0},
+        "6..20": {"route_count": 0, "routes": [], "tx_count": 0, "degenerate_routes_count": 0},
+        ">20": {"route_count": 0, "routes": [], "tx_count": 0, "degenerate_routes_count": 0},
     }
 
     for r_k in candidate_route_keys:
         n_hist = len(historical_route_txs[r_k])
-        # Find count of candidate txs using this route
         n_cand_txs = sum(1 for c in evaluated_candidates if tuple(sorted(c["route_pools"])) == r_k)
         if n_hist <= 2:
             bin_name = "<=2"
@@ -424,50 +527,55 @@ def run_residual_spot_pipeline(
             bin_name = "6..20"
         else:
             bin_name = ">20"
+
         route_participation_bins[bin_name]["route_count"] += 1
         route_participation_bins[bin_name]["tx_count"] += n_cand_txs
+        if n_hist < 5:
+            route_participation_bins[bin_name]["degenerate_routes_count"] += 1
 
-    # Add degeneracy check for each bin (n < 5 routes is degenerate)
-    for b_name, b_data in route_participation_bins.items():
-        n_r = b_data["route_count"]
-        b_data["is_degenerate"] = (n_r < 5)
-        b_data["degenerate_reason"] = (
-            f"route_count={n_r} < 5 insufficient sample size" if n_r < 5 else None
-        )
-
-    # 6. Separate clause rankings for residual spot positive candidates
-    # Ranking 1: Highest residual spot margin (end_arb_block margin desc)
+    # 7. Separate clause rankings for residual spot positive candidates
+    # Ranking 1: Highest residual spot margin
     ranking_top_margins = sorted(
         residual_positive_records,
         key=lambda x: Fraction(x["margin_arb_frac"]),
         reverse=True,
     )[:10]
 
-    # Ranking 2: Low observed from (unique_from asc, hist_tx asc, margin desc)
+    # Ranking 2: Low observed invoker addresses
     ranking_low_observed_from = sorted(
         residual_positive_records,
         key=lambda x: (
-            x["hist_unique_from_count"],
+            x["observed_invoker_addresses_count"],
             x["hist_route_tx_count"],
             -Fraction(x["margin_arb_frac"]),
         ),
     )[:10]
 
-    # 7. Check conservation and assemble dynamic verdicts
-    # Denominator check
+    # 8. Check conservation and assemble dynamic verdicts
     sum_transition = sum(transition_class_counts.values())
     conservation_diff = total_candidates - sum_transition
     is_conserved = (conservation_diff == 0 and total_candidates == 3117)
 
-    # Compute rate USD/h for residual positive (incumbent captured only, clearly disclaimer)
-    res_pos_known_net_usd_sum = sum(
-        r["known_net_usd"]
-        for r in residual_positive_records
-        if r.get("known_net_usd") is not None
-    )
-    res_pos_known_net_rate_per_hour = (
-        res_pos_known_net_usd_sum / window_hours if window_hours > 0 else 0.0
-    )
+    # Compute rate USD/h for historical captured revenue (disclaimer: NEVER leftover opportunity)
+    res_pos_known_net_usd_dec = Decimal("0")
+    res_pos_net_missing = 0
+    res_pos_net_count = 0
+    for r in residual_positive_records:
+        k_net = r.get("known_net_usd")
+        if k_net is not None:
+            res_pos_known_net_usd_dec += Decimal(str(k_net))
+            res_pos_net_count += 1
+        else:
+            res_pos_net_missing += 1
+
+    if window_hours is not None and window_hours > 0:
+        res_pos_known_net_rate_per_hour: Optional[float] = (
+            float(res_pos_known_net_usd_dec) / window_hours
+        )
+        rate_display_str = f"{res_pos_known_net_rate_per_hour:.4f} USD/h"
+    else:
+        res_pos_known_net_rate_per_hour = None
+        rate_display_str = "UNKNOWN (metadata window not available)"
 
     # Stage comparison differences
     prev_pos_n = end_prev_status_counts["SPOT_POSITIVE"]
@@ -477,11 +585,11 @@ def run_residual_spot_pipeline(
         float(prev_pos_n - arb_pos_n) / prev_pos_n * 100.0 if prev_pos_n > 0 else 0.0
     )
 
-    # Degeneracy in transition classes
-    class_degeneracy = {}
+    # Transition class breakdown
+    class_breakdown = {}
     for c_name, c_cnt in transition_class_counts.items():
         is_deg = (c_cnt < 5)
-        class_degeneracy[c_name] = {
+        class_breakdown[c_name] = {
             "count": c_cnt,
             "pct": (c_cnt / total_candidates * 100.0) if total_candidates > 0 else 0.0,
             "is_degenerate": is_deg,
@@ -495,39 +603,39 @@ def run_residual_spot_pipeline(
         f"差值={conservation_diff}, 守恒状态={is_conserved}。"
     )
     verdict_lines.append(
-        f"时序切片纯AMM即期正价差对比: END_PREV阶段正价差数={prev_pos_n}笔, "
-        f"END_ARB_BLOCK阶段正价差数={arb_pos_n}笔, 差值={delta_pos}笔 "
-        f"(对手套利后正价差衰减幅度={pct_pos_drop:.4f}%)。"
+        f"时序切片纯AMM即期正边际对比: END_PREV阶段正边际数={prev_pos_n}笔, "
+        f"END_ARB_BLOCK阶段正边际数={arb_pos_n}笔, 差值={delta_pos}笔 "
+        f"(正边际数量变动比例={pct_pos_drop:.4f}%)。"
     )
     verdict_lines.append(
-        f"几何时序联合状态转移分布: EXHAUSTED_BY_OPPONENT={transition_class_counts['EXHAUSTED_BY_OPPONENT']}笔, "
+        f"几何时序联合状态转移分布: PREV_POS_END_NONPOS={transition_class_counts['PREV_POS_END_NONPOS']}笔, "
         f"BOTH_POSITIVE={transition_class_counts['BOTH_POSITIVE']}笔, "
         f"NEITHER_POSITIVE={transition_class_counts['NEITHER_POSITIVE']}笔, "
-        f"OPPONENT_CREATED_RESIDUE={transition_class_counts['OPPONENT_CREATED_RESIDUE']}笔, "
+        f"PREV_NONPOS_END_POS={transition_class_counts['PREV_NONPOS_END_POS']}笔, "
         f"STATE_UNKNOWN={transition_class_counts['STATE_UNKNOWN']}笔。"
     )
     verdict_lines.append(
         f"去重机会数 (Unique Block-Pair Cohorts): 总计={len(seen_cohorts)}个, "
-        f"EXHAUSTED_BY_OPPONENT={dedup_cohort_class_counts['EXHAUSTED_BY_OPPONENT']}个, "
+        f"PREV_POS_END_NONPOS={dedup_cohort_class_counts['PREV_POS_END_NONPOS']}个, "
         f"BOTH_POSITIVE={dedup_cohort_class_counts['BOTH_POSITIVE']}个, "
         f"NEITHER_POSITIVE={dedup_cohort_class_counts['NEITHER_POSITIVE']}个, "
-        f"OPPONENT_CREATED_RESIDUE={dedup_cohort_class_counts['OPPONENT_CREATED_RESIDUE']}个, "
+        f"PREV_NONPOS_END_POS={dedup_cohort_class_counts['PREV_NONPOS_END_POS']}个, "
         f"STATE_UNKNOWN={dedup_cohort_class_counts['STATE_UNKNOWN']}个。"
     )
     verdict_lines.append(
-        f"路由参与度分档退化检测: <=2档(route_n={route_participation_bins['<=2']['route_count']}, degenerate={route_participation_bins['<=2']['is_degenerate']}), "
-        f"3..5档(route_n={route_participation_bins['3..5']['route_count']}, degenerate={route_participation_bins['3..5']['is_degenerate']}), "
-        f"6..20档(route_n={route_participation_bins['6..20']['route_count']}, degenerate={route_participation_bins['6..20']['is_degenerate']}), "
-        f">20档(route_n={route_participation_bins['>20']['route_count']}, degenerate={route_participation_bins['>20']['is_degenerate']})。"
+        f"路由单体小样本退化检测: <=2档(route_n={route_participation_bins['<=2']['route_count']}, degenerate_routes={route_participation_bins['<=2']['degenerate_routes_count']}), "
+        f"3..5档(route_n={route_participation_bins['3..5']['route_count']}, degenerate_routes={route_participation_bins['3..5']['degenerate_routes_count']}), "
+        f"6..20档(route_n={route_participation_bins['6..20']['route_count']}, degenerate_routes={route_participation_bins['6..20']['degenerate_routes_count']}), "
+        f">20档(route_n={route_participation_bins['>20']['route_count']}, degenerate_routes={route_participation_bins['>20']['degenerate_routes_count']})。"
     )
     top_margin_val = ranking_top_margins[0]["margin_arb_float"] if ranking_top_margins else 0.0
     verdict_lines.append(
-        f"残余即期边际最高案例: tx={ranking_top_margins[0]['tx_hash'] if ranking_top_margins else 'NONE'}, "
+        f"端态即期边际最高案例: tx={ranking_top_margins[0]['tx_hash'] if ranking_top_margins else 'NONE'}, "
         f"residual_margin={top_margin_val:.6f}。"
     )
     verdict_lines.append(
-        f"因果公理约束: 对手历史净收益总和={res_pos_known_net_usd_sum:.4f} USD (折算率={res_pos_known_net_rate_per_hour:.4f} USD/h), "
-        f"此数值为对手方已捕获收益，残余可执行收益判定为 UNKNOWN (缺失执行器深度、尺寸、税率与gas建模)。"
+        f"因果公理约束: 对手历史净收益已捕获总和={float(res_pos_known_net_usd_dec):.4f} USD (折算率={rate_display_str}), "
+        f"此数值属于历史被捕获收益，残余可执行收益判定为 UNKNOWN (缺失执行器深度、尺寸、税率与gas建模)。"
     )
     assembled_verdict_text = "\n".join(verdict_lines)
 
@@ -539,12 +647,17 @@ def run_residual_spot_pipeline(
             "window_seconds": window_seconds,
             "window_hours": window_hours,
             "inputs": input_manifest,
+            "conflicts_detected": {
+                "basis_conflicts_count": len(basis_conflicts),
+                "endstate_conflicts_count": len(endstate_conflicts),
+            },
             "limitations_retained": [
                 "Endstates source ignores Mint/Burn/bitmap liquidity adjustments",
                 "Source slot age denotes carryforward from last swap event, not actual state block identity",
                 "Infinitesimal pure AMM spot margin is non-sufficient for EV or execution feasibility",
                 "Observed historical net USD is competitor-captured revenue, NOT leftover opportunity",
                 "Leftover USD/h is UNKNOWN absent executor sim, sizing, full depth, tax, and gas costs",
+                "Distinct invoker addresses are observed transaction originators, NOT verified independent controllers",
             ],
         },
         "audit_conservation": {
@@ -561,7 +674,7 @@ def run_residual_spot_pipeline(
             "pct_drop_in_positive_margin": pct_pos_drop,
         },
         "transition_matrix_3x3": grid_3x3,
-        "transition_class_breakdown": class_degeneracy,
+        "transition_class_breakdown": class_breakdown,
         "dedup_cohort_breakdown": dict(dedup_cohort_class_counts),
         "route_participation_bins": route_participation_bins,
         "rankings": {
