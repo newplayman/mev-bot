@@ -35,42 +35,50 @@ def test_g1_raw_four_case_signed_gross_decode_matches_abi_and_result():
         assert decoded["gross_delta_wei"] < 0
 
 
-def test_remote_stdin_module_bundle_compiles_and_builds_using_embedded_runtime():
-    import importlib.util
-    import os
+def test_remote_stdin_module_bundle_compiles_and_builds_using_embedded_runtime(tmp_path):
+    import subprocess
     import sys
 
     shadow_dir = Path(__file__).resolve().parent
     builder_source = (shadow_dir / "w3leg_g2_candidate_builder.py").read_text()
     diagnostic_source = (shadow_dir / "w3leg_g2_diagnostic.py").read_text()
+    adapter_source = (shadow_dir / "w3leg_node_adapter.py").read_text()
     runtime_hex = (shadow_dir.parents[1] / "config" / "ExactRingSim.runtime.hex").read_text().strip()
     prelude = build_g2_module_prelude(builder_source, diagnostic_source, runtime_hex)
     compile(prelude, "remote_g2_module_prelude.py", "exec")
-
-    names = ("w3leg_g2_candidate_builder", "w3leg_g2_diagnostic")
-    old_modules = {name: sys.modules.get(name) for name in names}
-    try:
-        exec(prelude, {})
-        remote_builder = sys.modules[names[0]]
-        assert hashlib.sha256(bytes.fromhex(remote_builder.G2_RUNTIME_HEX)).hexdigest() == "730dd7f19ab889543c29e6d23f189be85e6bb3f0c7a9ed5f47cbb5a2154fff15"
-        route = remote_builder.ROUTES["forward"]
-        candidate = {
-            "schema": "g2-exact-ring-candidate/1", "candidate_id": "bundle-test",
-            "chain_id": "0x1237", "caller": "0x" + "1" * 40,
-            "head": {"number": "0x7b", "hash": "0x" + "a" * 64},
-            "route_id": "forward", "pool_path": route["pools"],
-            "token_path": route["tokens"], "amount_in_weth": str(10**15),
-            "amount_source": "fixed_test_grid",
-        }
-        plan = remote_builder.build_request(candidate)
-        assert plan["runtime"]["helper_sha256"] == "730dd7f19ab889543c29e6d23f189be85e6bb3f0c7a9ed5f47cbb5a2154fff15"
-        assert len(plan["rpc_methods"]) == 6
-    finally:
-        for name in names:
-            if old_modules[name] is None:
-                sys.modules.pop(name, None)
-            else:
-                sys.modules[name] = old_modules[name]
+    isolated_script = prelude + "\n" + f'''import sys, types, hashlib
+adapter_mod = types.ModuleType("w3leg_node_adapter")
+adapter_mod.__file__ = "w3leg_node_adapter.py"
+sys.modules["w3leg_node_adapter"] = adapter_mod
+exec(compile({adapter_source!r}, "w3leg_node_adapter.py", "exec"), adapter_mod.__dict__)
+remote_builder = sys.modules["w3leg_g2_candidate_builder"]
+remote_diag = sys.modules["w3leg_g2_diagnostic"]
+assert hashlib.sha256(bytes.fromhex(remote_builder.G2_RUNTIME_HEX)).hexdigest() == "730dd7f19ab889543c29e6d23f189be85e6bb3f0c7a9ed5f47cbb5a2154fff15"
+route = remote_builder.ROUTES["forward"]
+candidate = {{
+    "schema": "g2-exact-ring-candidate/1", "candidate_id": "bundle-test",
+    "chain_id": "0x1237", "caller": "0x" + "1" * 40,
+    "head": {{"number": "0x7b", "hash": "0x" + "a" * 64}},
+    "route_id": "forward", "pool_path": route["pools"],
+    "token_path": route["tokens"], "amount_in_weth": str(10**15),
+    "amount_source": "fixed_test_grid",
+}}
+plan = remote_builder.build_request(candidate)
+assert plan["runtime"]["helper_sha256"] == "730dd7f19ab889543c29e6d23f189be85e6bb3f0c7a9ed5f47cbb5a2154fff15"
+assert len(plan["rpc_methods"]) == 6
+collector = adapter_mod.NitroWSShadowCollector(
+    is_mock_fixture=True, stream_to_stdout=False,
+    pool_address_whitelist=sorted(remote_diag.TARGET_POOLS),
+    segment_id="stdin-isolated", g2_diagnostic_compare=True,
+)
+assert collector.g2_diagnostic_compare is True
+print("ISOLATED_STDIN_BOOTSTRAP_OK")
+'''
+    proc = subprocess.run(
+        [sys.executable, "-"], input=isolated_script, text=True, capture_output=True,
+        cwd=tmp_path, check=True, timeout=10,
+    )
+    assert "ISOLATED_STDIN_BOOTSTRAP_OK" in proc.stdout
 
 
 def test_diagnostic_mode_is_explicit_and_requires_1850s_outer_budget(tmp_path):

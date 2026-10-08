@@ -123,12 +123,12 @@ def build_g2_module_prelude(builder_source: str, diagnostic_source: str, runtime
 g2_builder_mod = types.ModuleType("w3leg_g2_candidate_builder")
 g2_builder_mod.__file__ = "w3leg_g2_candidate_builder.py"
 g2_builder_mod.G2_RUNTIME_HEX = {json.dumps(runtime_hex)}
-exec(compile({repr(builder_source)}, "w3leg_g2_candidate_builder.py", "exec"), g2_builder_mod.__dict__)
 sys.modules["w3leg_g2_candidate_builder"] = g2_builder_mod
+exec(compile({repr(builder_source)}, "w3leg_g2_candidate_builder.py", "exec"), g2_builder_mod.__dict__)
 g2_diag_mod = types.ModuleType("w3leg_g2_diagnostic")
 g2_diag_mod.__file__ = "w3leg_g2_diagnostic.py"
-exec(compile({repr(diagnostic_source)}, "w3leg_g2_diagnostic.py", "exec"), g2_diag_mod.__dict__)
 sys.modules["w3leg_g2_diagnostic"] = g2_diag_mod
+exec(compile({repr(diagnostic_source)}, "w3leg_g2_diagnostic.py", "exec"), g2_diag_mod.__dict__)
 '''
 
 
