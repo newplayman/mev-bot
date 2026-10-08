@@ -383,6 +383,9 @@ pub struct LandingObservation {
 }
 
 pub fn verify_probe_for_config(tx: &SignedProbeTx, config: &AbConfig) -> Result<(), AbError> {
+    if tx.max_fee_per_gas > config.max_fee_per_gas_wei {
+        return Err(AbError::Budget);
+    }
     let address = config
         .expected_address
         .strip_prefix("0x")
@@ -755,6 +758,55 @@ mod tests {
             stop_file: dir.join("LIVE_STOP"),
             process_guard_files: vec![],
         }
+    }
+
+    #[test]
+    fn valid_probe_shape_above_configured_fee_cap_is_rejected() {
+        let dir = secure_fixture_dir();
+        let key_path = dir.path().join("fixture.key");
+        std::fs::write(
+            &key_path,
+            "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a07472314",
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&key_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let address = "0xd1ebb375c7a860d866ed9d8061f95ccbd525d510";
+        let key = rh_signer::key::load_key_file_with_expected_address(&key_path, address).unwrap();
+        let mut address_bytes = [0u8; 20];
+        hex::decode_to_slice(&address[2..], &mut address_bytes).unwrap();
+        let tx = crate::tx::build_and_sign_probe_tx(&key, &address_bytes, 9, 27_814, 25_000_001, 0)
+            .unwrap();
+        let mut config = fixture_config(
+            vec![Endpoint {
+                name: "A".into(),
+                url: "http://127.0.0.1:1".into(),
+                bearer_file: None,
+                api_key_header: None,
+                api_key_file: None,
+            }],
+            dir.path(),
+        );
+        config.max_fee_per_gas_wei = 25_000_000;
+        assert!(
+            crate::tx::verify_probe_tx_shape(
+                &tx.raw_bytes,
+                &address_bytes,
+                tx.nonce,
+                config.gas_limit,
+                tx.max_fee_per_gas,
+                tx.max_priority_fee_per_gas,
+            )
+            .is_ok(),
+            "fixture must have the otherwise-valid fixed probe shape"
+        );
+        assert!(matches!(
+            verify_probe_for_config(&tx, &config),
+            Err(AbError::Budget)
+        ));
     }
 
     fn secure_fixture_dir() -> tempfile::TempDir {
