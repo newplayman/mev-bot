@@ -439,7 +439,7 @@ class QualifiedCaptureAnalyzer:
                 "prediction_precision": len(m) / len(p) if p and qualified_blocks and self.whitelist_complete else None,
                 "false_positive_predictions": sum(x["status"] in ("PREDICTED_NOT_IN_8548", "PAYLOAD_MISMATCH") for x in mismatches if x["pool_type"] == pool) if self.whitelist_complete else None,
                 "unpredicted_actuals": sum(x["status"] in ("ACTUAL_NOT_PREDICTED", "CONFLICTING_ACTUAL_LOG_IDENTITY") for x in mismatches if x["pool_type"] == pool),
-                "status": "UNKNOWN_NO_QUALIFIED_BLOCKS" if not qualified_blocks else ("DEGENERATE" if not a else "DESCRIPTIVE"),
+                "status": "UNKNOWN_NO_QUALIFIED_BLOCKS" if not qualified_blocks else ("DEGENERATE" if len(a) < 30 else "DESCRIPTIVE"),
             }
         net_stats = _stats(net_values)
         prediction_latency = [p["prediction_latency_ms"] for n, p in self.predictions.items() if n in qualified_blocks]
@@ -476,7 +476,7 @@ class QualifiedCaptureAnalyzer:
                 "conditional_exact_hitrate": len(matched) / len(actual_in_scope) if actual_in_scope and qualified_blocks else None,
                 "prediction_precision": len(matched) / len(pred_rows) if pred_rows and qualified_blocks and self.whitelist_complete else None,
                 "pool_type_metrics": per_pool,
-                "status": "DEGENERATE" if not qualified_blocks else ("DEGENERATE" if not actual_in_scope else "DESCRIPTIVE"),
+                "status": "DEGENERATE" if not qualified_blocks else ("DEGENERATE" if len(actual_in_scope) < 30 else "DESCRIPTIVE"),
             },
             "capture_coverage": {
                 "actual_log_denominator": len(capture_actual),
