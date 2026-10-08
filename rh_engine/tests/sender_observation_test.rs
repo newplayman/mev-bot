@@ -7,7 +7,7 @@ use rh_engine::sender_observation::{
 use rh_sender::{SendObservation, SendStage};
 use std::fs::{self, File};
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(clap::Parser, Debug)]
 struct TestCli {
@@ -60,12 +60,12 @@ fn test_cli_optin_flag_parsed() {
         "--state-dir",
         "/tmp/state",
         "--sender-observations-out",
-        "/tmp/sender_obs.jsonl",
+        "/data/sender_obs.jsonl",
     ];
     let parsed = TestCli::try_parse_from(dummy_args).expect("parse args should succeed");
     assert_eq!(
         parsed.args.sender_observations_out,
-        Some(PathBuf::from("/tmp/sender_obs.jsonl")),
+        Some(PathBuf::from("/data/sender_obs.jsonl")),
         "optin path must be parsed correctly"
     );
 }
@@ -81,7 +81,10 @@ fn test_create_new_refuses_overwrite() {
         f.write_all(b"EXISTING_DATA\n").expect("write sentinel");
     }
 
-    let config = ObservationConfig::default();
+    let config = ObservationConfig {
+        allowed_directories: Some(vec![temp_dir.path().to_path_buf()]),
+        ..Default::default()
+    };
     let res = start_observation_runner(&target_file, config);
     match res {
         Err(ObservationError::FileAlreadyExists) => {}
@@ -95,21 +98,86 @@ fn test_create_new_refuses_overwrite() {
 }
 
 #[test]
-fn test_sanitization_strict_no_secret_leakage() {
-    let fake_secret = "PRIVATE_KEY_0x123456789abcdef_SECRET_TOKEN";
-    let fake_body = "{\"jsonrpc\":\"2.0\",\"error\":{\"message\":\"secret_auth_token_xyz\"}}";
-    let fake_url = "https://user:password@sequencer.internal:8545/path?token=SECRET_123";
+fn test_validate_output_path_strict_production_and_escapes() {
+    let temp_dir = tempfile::tempdir().expect("create tempdir");
+
+    // 1. Production default (allowed_directories: None) must reject non-/data paths
+    let tmp_path = temp_dir.path().join("prod_attempt.jsonl");
+    let res_prod = validate_output_path(&tmp_path, None);
+    assert!(
+        res_prod.is_err(),
+        "production default must reject temporary directories: {:?}",
+        tmp_path
+    );
+
+    // 2. Reject relative paths
+    let rel_path = Path::new("relative_obs.jsonl");
+    assert!(
+        validate_output_path(rel_path, None).is_err(),
+        "relative path must be rejected"
+    );
+
+    // 3. Reject paths containing ".." components
+    let traversal_path = temp_dir.path().join("../escape.jsonl");
+    assert!(
+        validate_output_path(&traversal_path, Some(&[temp_dir.path().to_path_buf()])).is_err(),
+        "path containing '..' traversal component must be rejected"
+    );
+
+    // 4. Reject sensitive system directories
+    let sys_paths = [
+        PathBuf::from("/etc/forbidden.jsonl"),
+        PathBuf::from("/usr/forbidden.jsonl"),
+        PathBuf::from("/root/forbidden.jsonl"),
+        PathBuf::from("/bin/forbidden.jsonl"),
+    ];
+    for p in &sys_paths {
+        assert!(
+            validate_output_path(p, None).is_err(),
+            "sensitive system path {:?} must be rejected",
+            p
+        );
+    }
+
+    // 5. Explicitly test parent symlink escape rejection
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        let outside_dir = tempfile::tempdir().expect("outside tempdir");
+        let symlink_parent = temp_dir.path().join("symlink_parent");
+        // Create a symlink pointing outside the allowed root
+        if symlink(outside_dir.path(), &symlink_parent).is_ok() {
+            let target_via_symlink = symlink_parent.join("obs.jsonl");
+            let res = validate_output_path(
+                &target_via_symlink,
+                Some(&[temp_dir.path().to_path_buf()]),
+            );
+            assert!(
+                res.is_err(),
+                "symlink pointing outside allowed root must be rejected by canonicalize"
+            );
+        }
+    }
+}
+
+#[test]
+fn test_sanitization_strict_no_secret_leakage_and_anti_reflection() {
+    let fake_secret = "SUPER_SECRET_ALPHANUMERIC_KEY_ABC123";
+    let fake_body = "{\"jsonrpc\":\"2.0\",\"raw_body\":\"secret_auth_token_xyz\"}";
+    let fake_url = "https://user:password@sequencer.internal:8545/path?api_key=SECRET_TOKEN_9999";
+    let illegal_short_hash = "0xdeadbeef";
+    let valid_full_hash = "0x11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff";
 
     let raw_obs = SendObservation {
-        order_id: format!("order-1_{}", fake_secret),
-        tx_hash: "0x11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff".to_string(),
+        order_id: format!("order_{}_{}", fake_secret, "key=xyz"),
+        tx_hash: illegal_short_hash.to_string(),
         request_id: 42,
         connection_slot: Some(1),
         connection_generation: Some(2),
         peer: Some(fake_url.to_string()),
         payload_len: 256,
         rpc_response_id: Some(101),
-        response_tx_hash: Some(format!("0xbad_hash_{}", fake_secret)),
+        response_tx_hash: Some(valid_full_hash.to_string()),
         stage: SendStage::WriteComplete,
         monotonic_ns: Some(1_700_000_000_000),
         clock_error: Some("os_syscall_failed".to_string()),
@@ -118,33 +186,62 @@ fn test_sanitization_strict_no_secret_leakage() {
 
     let safe_rec = sanitize_observation(&raw_obs);
 
-    // 1. Peer: invalid SocketAddr must be None, never leaking fake_url
+    // 1. Peer: invalid SocketAddr must be None, never reflecting fake_url or query keys
     assert_eq!(safe_rec.peer, None, "untrusted url must not be emitted as peer");
 
-    // 2. Response tx hash: invalid hex hash format must be None, never leaking fake_secret
+    // 2. tx_hash: "0xdeadbeef" (only 10 chars, not 66) must be None
     assert_eq!(
-        safe_rec.response_tx_hash, None,
-        "invalid tx_hash must be None"
+        safe_rec.tx_hash, None,
+        "illegal short hash '0xdeadbeef' must be rejected"
     );
 
-    // 3. Result class: containing secret/json punctuation must be sanitized
+    // 3. response_tx_hash: valid 66-character hash is preserved
+    assert_eq!(
+        safe_rec.response_tx_hash.as_deref(),
+        Some(valid_full_hash),
+        "valid 66-character tx_hash should be retained in lowercase"
+    );
+
+    // 4. Result class: arbitrary raw_body/secret mapped strictly to closed category "other"
     assert_eq!(
         safe_rec.result_class.as_deref(),
-        Some("sanitized_sensitive"),
-        "body containing secret keywords/json punctuation must be classified as sanitized_sensitive"
+        Some("other"),
+        "free-form JSON/secret text must be strictly mapped to closed category"
     );
 
-    // 4. Order ID: sanitized to valid chars and truncated
+    // 5. Order ID: strictly output as deterministic SHA-256 digest `ord_sha256:<hex16>`
+    let oid = safe_rec.order_id.as_deref().expect("sanitized order_id must exist");
     assert!(
-        safe_rec.order_id.is_some(),
-        "sanitized order id should exist"
+        oid.starts_with("ord_sha256:"),
+        "order_id must be formatted as ord_sha256 digest, got: {}",
+        oid
+    );
+    assert_eq!(
+        oid.len(),
+        11 + 16,
+        "ord_sha256 must have exactly 16 hex characters suffix"
     );
 
-    // 5. Serialize to JSON string and verify no secret string appears anywhere
+    // 6. Serialize to JSON string and verify NO secret substring or rawbody substring is reflected
     let json_str = serde_json::to_string(&safe_rec).expect("serialize");
     assert!(
-        !json_str.contains("PRIVATE_KEY"),
-        "secret leaked in JSON: {}",
+        !json_str.contains("SUPER_SECRET"),
+        "secret alphanumeric string leaked in JSON: {}",
+        json_str
+    );
+    assert!(
+        !json_str.contains("SECRET_TOKEN_9999"),
+        "URL query key leaked in JSON: {}",
+        json_str
+    );
+    assert!(
+        !json_str.contains("raw_body"),
+        "JSON raw_body leaked in JSON: {}",
+        json_str
+    );
+    assert!(
+        !json_str.contains("0xdeadbeef"),
+        "illegal hash 0xdeadbeef leaked in JSON: {}",
         json_str
     );
     assert!(
@@ -152,35 +249,6 @@ fn test_sanitization_strict_no_secret_leakage() {
         "password leaked in JSON: {}",
         json_str
     );
-    assert!(
-        !json_str.contains("secret_auth_token"),
-        "auth token leaked in JSON: {}",
-        json_str
-    );
-    assert!(
-        !json_str.contains("token=SECRET"),
-        "query token leaked in JSON: {}",
-        json_str
-    );
-}
-
-#[test]
-fn test_disallowed_output_directory() {
-    let bad_paths = vec![
-        PathBuf::from("/etc/bad_obs.jsonl"),
-        PathBuf::from("/usr/bad_obs.jsonl"),
-        PathBuf::from("/root/bad_obs.jsonl"),
-        PathBuf::from("relative_disallowed.jsonl"),
-    ];
-
-    for path in bad_paths {
-        let res = validate_output_path(&path, None);
-        assert!(
-            res.is_err(),
-            "path {:?} should be rejected as disallowed",
-            path
-        );
-    }
 }
 
 #[cfg(feature = "test-mock")]
@@ -188,10 +256,14 @@ mod mock_tests {
     use super::*;
     use rh_ctl::gate::CheckOrder;
     use rh_ctl::test_helpers::TestGateEnv;
+    use rh_engine::sender_observation::ObservationRunner;
     use rh_sender::mock_server::MockTlsServer;
     use rh_sender::{LiveKeys, Mode, SendObservationHandle, Sender, SenderConfig, SignedRawTx};
-    use std::io::{BufRead, BufReader};
+    use std::io::{self, BufRead, BufReader};
     use std::net::SocketAddr;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::thread;
     use std::time::{Duration, Instant};
 
     fn setup_mock_sender(
@@ -248,13 +320,93 @@ mod mock_tests {
         let _ = sender.send_raw(&tx, Some(keys), &permit, true);
     }
 
+    struct ControllableBlockingWriter {
+        block_gate: Arc<AtomicBool>,
+        bytes_written: Arc<AtomicBool>,
+    }
+
+    impl io::Write for ControllableBlockingWriter {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.bytes_written.store(true, Ordering::Release);
+            while self.block_gate.load(Ordering::Acquire) {
+                thread::sleep(Duration::from_millis(5));
+            }
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            while self.block_gate.load(Ordering::Acquire) {
+                thread::sleep(Duration::from_millis(5));
+            }
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn test_blocking_writer_timeout_returns_incomplete_within_ms_threshold() {
+        let block_gate = Arc::new(AtomicBool::new(true)); // Initially blocking
+        let bytes_written = Arc::new(AtomicBool::new(false));
+
+        let writer = ControllableBlockingWriter {
+            block_gate: block_gate.clone(),
+            bytes_written: bytes_written.clone(),
+        };
+
+        let (observer, handle) = SendObservationHandle::new(16);
+        let mut runner = ObservationRunner::start_with_writer(
+            handle,
+            writer,
+            ObservationConfig::default(),
+        );
+
+        let (mock_server, mut sender, keys) = setup_mock_sender(observer);
+        send_test_order(&mut sender, &mock_server, &keys, 999, "block-test-ord");
+
+        // Wait until consumer hits the blocking writer
+        let spin_start = Instant::now();
+        while !bytes_written.load(Ordering::Acquire) && spin_start.elapsed() < Duration::from_millis(1000) {
+            thread::sleep(Duration::from_millis(5));
+        }
+
+        // Call stop_and_drain with 50ms timeout
+        let timeout = Duration::from_millis(50);
+        let start = Instant::now();
+        let summary = runner.stop_and_drain(timeout);
+        let elapsed = start.elapsed();
+
+        // 1. Must return boundedly within ms threshold (never hang)
+        assert!(
+            elapsed < Duration::from_millis(250),
+            "stop_and_drain must return boundedly under blocked writer, took {:?}",
+            elapsed
+        );
+
+        // 2. Summary must report incomplete and timed_out
+        assert!(
+            summary.timed_out,
+            "summary must flag timed_out = true under blocked writer"
+        );
+        assert!(
+            !summary.is_complete,
+            "summary must flag is_complete = false when timeout occurs"
+        );
+
+        // Release blocking gate to allow worker to exit cleanly
+        block_gate.store(false, Ordering::Release);
+    }
+
     #[test]
     fn test_loopback_mock_end_to_end_observations() {
         let temp_dir = tempfile::tempdir().expect("create tempdir");
         let target_file = temp_dir.path().join("e2e_mock_obs.jsonl");
 
+        let config = ObservationConfig {
+            allowed_directories: Some(vec![temp_dir.path().to_path_buf()]),
+            ..Default::default()
+        };
+
         let (observer, mut runner) =
-            start_observation_runner(&target_file, ObservationConfig::default())
+            start_observation_runner(&target_file, config)
                 .expect("start runner");
 
         let (mock_server, mut sender, keys) = setup_mock_sender(observer);
@@ -266,6 +418,14 @@ mod mock_tests {
             summary.total_written >= 3,
             "expected multiple observations emitted across stages, got {}",
             summary.total_written
+        );
+        assert!(
+            summary.is_complete,
+            "summary must be complete for clean run"
+        );
+        assert!(
+            !summary.timed_out,
+            "timed_out must be false"
         );
 
         // Read back JSONL and verify preserved fields
@@ -280,7 +440,10 @@ mod mock_tests {
             stages_seen.push(stage);
 
             if let Some(oid) = v.get("order_id").and_then(|o| o.as_str()) {
-                assert_eq!(oid, "obs-e2e-order-1");
+                assert!(
+                    oid.starts_with("ord_sha256:"),
+                    "order_id must be ord_sha256 format"
+                );
             }
             if let Some(m) = v.get("monotonic_ns") {
                 assert!(m.is_number(), "monotonic_ns must be a number");
@@ -309,7 +472,7 @@ mod mock_tests {
             queue_capacity: 64,
             max_bytes: small_cap_bytes,
             max_records: 100,
-            allowed_directories: None,
+            allowed_directories: Some(vec![temp_dir.path().to_path_buf()]),
         };
 
         let (observer, mut runner) =
@@ -332,6 +495,10 @@ mod mock_tests {
             summary.cap_dropped > 0,
             "cap_dropped must be > 0 (got {})",
             summary.cap_dropped
+        );
+        assert!(
+            !summary.is_complete,
+            "summary.is_complete must be false when cap exceeded"
         );
         assert!(
             summary.bytes_written <= small_cap_bytes,
@@ -373,8 +540,13 @@ mod mock_tests {
         let temp_dir = tempfile::tempdir().expect("create tempdir");
         let target_file = temp_dir.path().join("shutdown_obs.jsonl");
 
+        let config = ObservationConfig {
+            allowed_directories: Some(vec![temp_dir.path().to_path_buf()]),
+            ..Default::default()
+        };
+
         let (observer, mut runner) =
-            start_observation_runner(&target_file, ObservationConfig::default())
+            start_observation_runner(&target_file, config)
                 .expect("start runner");
 
         let (mock_server, mut sender, keys) = setup_mock_sender(observer);
@@ -395,6 +567,14 @@ mod mock_tests {
             summary.total_written > 0,
             "total_written must be > 0 (got {})",
             summary.total_written
+        );
+        assert!(
+            !summary.timed_out,
+            "timed_out must be false for normal clean shutdown"
+        );
+        assert!(
+            summary.is_complete,
+            "is_complete must be true for clean drain"
         );
     }
 

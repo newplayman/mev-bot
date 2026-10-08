@@ -8,20 +8,27 @@
 //!    Writer I/O and locks never block transaction dispatch or reading.
 //! 2. Zero-overhead when disabled: Default construction (`None`) allocates no handles,
 //!    spawns no background threads, creates no files, and issues no OS clock syscalls.
-//! 3. Strict privacy / Sanitization: Never logs raw transactions, request/response bodies,
+//! 3. Strict privacy / Anti-reflection: Never logs raw transactions, request/response bodies,
 //!    authorization headers, URLs, private keys, or untrusted free-form strings.
+//!    `order_id` is output as a deterministic SHA-256 digest (`ord_sha256:<hex16>`) to preserve
+//!    1-to-1 correlation with internal orders without reflecting raw input tokens.
+//!    `tx_hash` strictly enforces standard 66-character (0x + 64 hex) representation.
+//!    `peer` strictly requires `SocketAddr` parse; `result` maps to a closed whitelist.
 //! 4. Bounded storage: File creation requires `create_new` (never overwrites), and disk
 //!    consumption is strictly capped by `max_bytes` and `max_records`.
 //! 5. Bounded lifecycle: Thread join and queue draining are bounded by a configurable timeout.
+//!    If timeout expires during stop, the thread is detached and flagged `timed_out: true, is_complete: false`,
+//!    ensuring trading shutdown is never blocked.
 //! 6. Fanout limitation notice: Parallel broadcast workers (fanout) currently do not emit
 //!    per-stage observation events. Observations cover only the primary sequencer connection.
 
 use rh_sender::{SendObservation, SendObservationHandle, SendObserver, SendStage};
 use serde::Serialize;
-use std::fs::{File, OpenOptions};
+use sha2::{Digest, Sha256};
+use std::fs::OpenOptions;
 use std::io::{BufWriter, Write};
 use std::net::SocketAddr;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::TryRecvError;
 use std::sync::Arc;
@@ -36,6 +43,8 @@ pub const DEFAULT_MAX_RECORDS: u64 = 200_000;
 pub const DEFAULT_QUEUE_CAPACITY: usize = 4096;
 /// Default join/drain timeout in milliseconds.
 pub const DEFAULT_SHUTDOWN_TIMEOUT_MS: u64 = 1_000;
+/// Maximum records to drain after stop_flag is asserted to guarantee bounded shutdown.
+pub const MAX_DRAIN_AFTER_STOP: usize = 4096;
 
 #[derive(Debug, Clone)]
 pub struct ObservationConfig {
@@ -65,6 +74,23 @@ pub struct ObservationSummary {
     pub cap_dropped: u64,
     pub write_errors: u64,
     pub cap_exceeded: bool,
+    pub timed_out: bool,
+    pub is_complete: bool,
+}
+
+impl ObservationSummary {
+    /// Finalize completeness indicator based on error counters, timeout, and queue status.
+    pub fn finalize_completeness(&mut self, timed_out: bool, has_residual: bool) {
+        if timed_out {
+            self.timed_out = true;
+        }
+        self.is_complete = !self.timed_out
+            && !self.cap_exceeded
+            && self.cap_dropped == 0
+            && self.write_errors == 0
+            && self.queue_dropped == 0
+            && !has_residual;
+    }
 }
 
 #[derive(Debug)]
@@ -140,7 +166,7 @@ impl std::fmt::Debug for ObservationRunner {
 }
 
 impl ObservationRunner {
-    /// Start an observation consumer with an existing handle.
+    /// Start an observation consumer with an existing handle and destination file.
     pub fn start_with_handle(
         handle: Arc<SendObservationHandle>,
         path: &Path,
@@ -160,6 +186,16 @@ impl ObservationRunner {
                 }
             })?;
 
+        let writer = BufWriter::new(file);
+        Ok(Self::start_with_writer(handle, writer, config))
+    }
+
+    /// Internal and test constructor driving any writer implementing `Write + Send + 'static`.
+    pub fn start_with_writer<W: Write + Send + 'static>(
+        handle: Arc<SendObservationHandle>,
+        writer: W,
+        config: ObservationConfig,
+    ) -> Self {
         let stop_flag = Arc::new(AtomicBool::new(false));
         let worker_stop = stop_flag.clone();
         let worker_handle_clone = handle.clone();
@@ -167,40 +203,77 @@ impl ObservationRunner {
         let worker = thread::Builder::new()
             .name("rh-obs-consumer".to_string())
             .spawn(move || {
-                run_consumer_loop(worker_handle_clone, file, worker_stop, config)
+                run_consumer_loop(worker_handle_clone, writer, worker_stop, config)
             })
-            .map_err(ObservationError::Io)?;
+            .expect("spawn observation consumer thread");
 
-        Ok(Self {
+        Self {
             stop_flag,
             handle,
             worker_handle: Some(worker),
             last_summary: None,
-        })
+        }
     }
 
-    /// Explicitly stop and drain remaining records up to `timeout`.
+    /// Explicitly stop and drain remaining records strictly bounded by `timeout`.
+    /// If worker is blocked or fails to finish before deadline, worker is detached,
+    /// and summary reports `timed_out: true, is_complete: false`.
     pub fn stop_and_drain(&mut self, timeout: Duration) -> ObservationSummary {
         self.stop_flag.store(true, Ordering::Release);
         if let Some(worker) = self.worker_handle.take() {
             let start = Instant::now();
-            let mut summary = match worker.join() {
-                Ok(s) => s,
-                Err(_) => ObservationSummary {
+            let poll_interval = Duration::from_millis(2);
+            let mut finished = false;
+
+            while start.elapsed() < timeout {
+                if worker.is_finished() {
+                    finished = true;
+                    break;
+                }
+                thread::sleep(poll_interval);
+            }
+
+            let mut summary = if finished {
+                match worker.join() {
+                    Ok(s) => s,
+                    Err(_) => {
+                        let mut s = ObservationSummary {
+                            write_errors: 1,
+                            ..Default::default()
+                        };
+                        s.finalize_completeness(false, true);
+                        s
+                    }
+                }
+            } else {
+                // Deadline exceeded! Never call worker.join() which would block indefinitely.
+                // Dropping worker JoinHandle detaches the thread.
+                ObservationSummary {
+                    timed_out: true,
+                    is_complete: false,
                     write_errors: 1,
                     ..Default::default()
-                },
+                }
             };
-            // Ensure drop counts from the handle are included
+
             summary.queue_dropped = self.handle.dropped_count();
-            let _ = start.elapsed().min(timeout);
+            if !finished {
+                summary.timed_out = true;
+                summary.is_complete = false;
+            } else if summary.queue_dropped > 0 {
+                summary.is_complete = false;
+            }
             self.last_summary = Some(summary.clone());
             summary
         } else {
-            self.last_summary.clone().unwrap_or_else(|| ObservationSummary {
+            let mut s = self.last_summary.clone().unwrap_or_else(|| ObservationSummary {
                 queue_dropped: self.handle.dropped_count(),
                 ..Default::default()
-            })
+            });
+            s.queue_dropped = self.handle.dropped_count();
+            let timed_out = s.timed_out;
+            s.finalize_completeness(timed_out, false);
+            s
         }
     }
 
@@ -231,14 +304,14 @@ pub fn start_observation_runner(
     Ok((observer, runner))
 }
 
-fn run_consumer_loop(
+fn run_consumer_loop<W: Write>(
     handle: Arc<SendObservationHandle>,
-    file: File,
+    mut writer: W,
     stop_flag: Arc<AtomicBool>,
     config: ObservationConfig,
 ) -> ObservationSummary {
-    let mut writer = BufWriter::new(file);
     let mut summary = ObservationSummary::default();
+    let mut drained_after_stop = 0;
 
     loop {
         let is_stopped = stop_flag.load(Ordering::Acquire);
@@ -246,10 +319,17 @@ fn run_consumer_loop(
 
         // Drain in small batches to reduce lock contention and sleep overhead
         for _ in 0..128 {
+            if is_stopped && drained_after_stop >= MAX_DRAIN_AFTER_STOP {
+                break;
+            }
+
             match handle.try_recv() {
                 Ok(obs) => {
                     summary.total_received += 1;
                     processed_any = true;
+                    if is_stopped {
+                        drained_after_stop += 1;
+                    }
 
                     if summary.cap_exceeded {
                         summary.cap_dropped += 1;
@@ -297,22 +377,28 @@ fn run_consumer_loop(
                 Err(TryRecvError::Disconnected) => {
                     summary.queue_dropped = handle.dropped_count();
                     let _ = writer.flush();
+                    summary.finalize_completeness(false, false);
                     return summary;
                 }
             }
         }
 
-        if is_stopped && !processed_any {
-            break;
-        }
-
-        if !processed_any {
+        if is_stopped {
+            if !processed_any || drained_after_stop >= MAX_DRAIN_AFTER_STOP {
+                break;
+            }
+        } else if !processed_any {
             thread::sleep(Duration::from_millis(5));
         }
     }
 
-    let _ = writer.flush();
+    if writer.flush().is_err() {
+        summary.write_errors += 1;
+    }
     summary.queue_dropped = handle.dropped_count();
+
+    let has_residual = handle.try_recv().is_ok();
+    summary.finalize_completeness(false, has_residual);
     summary
 }
 
@@ -351,48 +437,35 @@ pub fn sanitize_observation(obs: &SendObservation) -> SafeObservationRecord {
     }
 }
 
+/// Deterministic 16-hex safe digest of the order ID (`ord_sha256:<hex16>`).
+/// Preserves 1-to-1 offline correlation with internal orders without reflecting raw input strings.
 fn sanitize_order_id(raw: &str) -> Option<String> {
-    let raw = raw.trim();
-    if raw.is_empty() {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
         return None;
     }
-    let lower = raw.to_ascii_lowercase();
-    if lower.contains("secret")
-        || lower.contains("key")
-        || lower.contains("token")
-        || lower.contains("password")
-        || lower.contains("bearer")
-        || lower.contains("auth")
-    {
-        return Some("sanitized_order_id".to_string());
-    }
-    // Only allow alphanumeric, dash, underscore up to 64 chars
-    let filtered: String = raw
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
-        .take(64)
-        .collect();
-    if filtered.is_empty() {
-        None
-    } else {
-        Some(filtered)
-    }
+    let mut hasher = Sha256::new();
+    hasher.update(trimmed.as_bytes());
+    let digest = hasher.finalize();
+    Some(format!("ord_sha256:{}", hex::encode(&digest[..8])))
 }
 
+/// Strictly validates transaction hash: must be 0x followed by exactly 64 hexadecimal characters.
+/// Total length must be exactly 66 bytes. Rejects partial/malformed hashes like "0xdeadbeef".
 fn sanitize_tx_hash(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
-    // Must be formatted as 0x followed by 1 to 64 hex characters
-    if let Some(rest) = trimmed.strip_prefix("0x") {
-        if !rest.is_empty() && rest.len() <= 64 && rest.chars().all(|c| c.is_ascii_hexdigit()) {
-            return Some(format!("0x{}", rest.to_ascii_lowercase()));
+    if trimmed.len() == 66 && trimmed.starts_with("0x") {
+        let hex_part = &trimmed[2..];
+        if hex_part.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Some(format!("0x{}", hex_part.to_ascii_lowercase()));
         }
     }
     None
 }
 
+/// Strictly parses peer as SocketAddr (ip:port). Rejects URLs, query parameters, paths, or tokens.
 fn sanitize_peer(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
-    // Strictly validate as SocketAddr (ip:port). Refuses arbitrary URLs/paths/tokens.
     if let Ok(addr) = trimmed.parse::<SocketAddr>() {
         Some(addr.to_string())
     } else {
@@ -400,6 +473,7 @@ fn sanitize_peer(raw: &str) -> Option<String> {
     }
 }
 
+/// Map clock error descriptions strictly into fixed categories.
 fn classify_clock_error(raw: &str) -> &'static str {
     let s = raw.to_ascii_lowercase();
     if s.contains("overflow") {
@@ -411,38 +485,26 @@ fn classify_clock_error(raw: &str) -> &'static str {
     }
 }
 
+/// Strictly map result text into a closed set of known category labels.
+/// Never echoes raw string content, JSON bodies, or URL parameters.
 fn sanitize_result_class(raw: &str) -> Option<String> {
     let s = raw.trim().to_ascii_lowercase();
     if s.is_empty() {
         return None;
     }
-    // Prohibit sensitive keywords, JSON/HTTP punctuation, and query parameters
-    if s.contains("secret")
-        || s.contains("key")
-        || s.contains("token")
-        || s.contains("bearer")
-        || s.contains("auth")
-        || s.contains('{')
-        || s.contains('}')
-        || s.contains('/')
-        || s.contains('\\')
-        || s.contains('&')
-        || s.contains('=')
-        || s.contains('?')
-    {
-        return Some("sanitized_sensitive".to_string());
-    }
-    // Limit to alphanumeric and underscore, maximum 32 chars
-    let filtered: String = s
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
-        .take(32)
-        .collect();
-    if filtered.is_empty() {
-        None
-    } else {
-        Some(filtered)
-    }
+    let class = match s.as_str() {
+        "ok" | "success" => "success",
+        "error" | "err" => "error",
+        "timeout" => "timeout",
+        "rejected" => "rejected",
+        "write_error" => "write_error",
+        "network_error" | "connection_error" => "network_error",
+        "rpc_accepted" => "rpc_accepted",
+        "rpc_error" => "rpc_error",
+        "dropped" => "dropped",
+        _ => "other",
+    };
+    Some(class.to_string())
 }
 
 /// Validate that the requested output file is placed in an allowed, safe directory.
@@ -450,52 +512,81 @@ pub fn validate_output_path(
     path: &Path,
     custom_allowed: Option<&[PathBuf]>,
 ) -> Result<(), ObservationError> {
-    // Prohibit null characters or empty paths
+    // 1. Prohibit null characters or empty paths
     let path_str = path.to_str().ok_or(ObservationError::DisallowedPath)?;
     if path_str.is_empty() || path_str.contains('\0') {
         return Err(ObservationError::DisallowedPath);
     }
 
-    // Must have a parent directory
-    let parent = path.parent().ok_or(ObservationError::DisallowedPath)?;
+    // 2. Reject relative paths; must be an absolute path
+    if !path.is_absolute() {
+        return Err(ObservationError::DisallowedPath);
+    }
 
-    // If custom allowed directories are specified, parent must start with one of them
-    if let Some(allowed) = custom_allowed {
-        if !allowed.is_empty() {
-            let ok = allowed.iter().any(|prefix| path.starts_with(prefix));
-            if !ok {
-                return Err(ObservationError::DisallowedPath);
-            }
-            return Ok(());
+    // 3. Reject any ParentDir ("..") components to prevent directory traversal
+    for comp in path.components() {
+        if comp == Component::ParentDir {
+            return Err(ObservationError::DisallowedPath);
         }
     }
 
-    // Default policy: Allow standard temporary locations and production /data directories,
-    // as well as paths under the active test/run directory.
-    let path_norm = path.to_string_lossy();
-    let is_allowed = path_norm.starts_with("/data/")
-        || path_norm == "/data"
-        || path_norm.starts_with("/tmp/")
-        || path_norm.starts_with("/private/tmp/")
-        || path_norm.starts_with("/var/folders/")
-        || path_norm.starts_with("/Volumes/My Passport/Local-Migrations/");
-
-    if !is_allowed {
+    // 4. Must have a parent directory
+    let parent = path.parent().ok_or(ObservationError::DisallowedPath)?;
+    if parent.as_os_str().is_empty() {
         return Err(ObservationError::DisallowedPath);
     }
 
-    // Reject sensitive system directories explicitly
-    if path_norm.starts_with("/etc")
-        || path_norm.starts_with("/usr")
-        || path_norm.starts_with("/bin")
-        || path_norm.starts_with("/sbin")
-        || path_norm.starts_with("/root")
+    // 5. Parent directory must exist on disk
+    if !parent.exists() {
+        return Err(ObservationError::DisallowedPath);
+    }
+
+    // 6. Resolve parent directory's canonical physical path to defeat symlink escapes
+    let canonical_parent = parent.canonicalize().map_err(ObservationError::Io)?;
+
+    // 7. Check directory boundary against whitelist
+    if let Some(allowed) = custom_allowed {
+        if allowed.is_empty() {
+            return Err(ObservationError::DisallowedPath);
+        }
+        let matched = allowed.iter().any(|prefix| {
+            if let Ok(canonical_prefix) = prefix.canonicalize() {
+                canonical_parent.starts_with(canonical_prefix)
+            } else {
+                canonical_parent.starts_with(prefix)
+            }
+        });
+        if !matched {
+            return Err(ObservationError::DisallowedPath);
+        }
+    } else {
+        // Production default: strictly require /data
+        let prod_root = Path::new("/data");
+        let allowed = if prod_root.exists() {
+            if let Ok(canonical_prod) = prod_root.canonicalize() {
+                canonical_parent.starts_with(canonical_prod)
+            } else {
+                canonical_parent.starts_with(prod_root)
+            }
+        } else {
+            false
+        };
+        if !allowed {
+            return Err(ObservationError::DisallowedPath);
+        }
+    }
+
+    // 8. Explicitly reject sensitive system directories
+    let canonical_str = canonical_parent.to_string_lossy();
+    if canonical_str.starts_with("/etc")
+        || canonical_str.starts_with("/usr")
+        || canonical_str.starts_with("/bin")
+        || canonical_str.starts_with("/sbin")
+        || canonical_str.starts_with("/root")
+        || canonical_str.starts_with("/dev")
+        || canonical_str.starts_with("/sys")
+        || canonical_str.starts_with("/proc")
     {
-        return Err(ObservationError::DisallowedPath);
-    }
-
-    // Ensure parent directory exists
-    if !parent.as_os_str().is_empty() && !parent.exists() {
         return Err(ObservationError::DisallowedPath);
     }
 
