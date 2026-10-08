@@ -251,6 +251,10 @@ def validate_strict_pool_record(
     if not isinstance(data, dict):
         return False, "DATA_NOT_DICT"
 
+    # Primary: a conflicting union row cannot be certified from a chosen side.
+    if data.get("has_conflict") is True:
+        return False, "UNKNOWN_CONFLICT"
+
     is_v3 = data.get("is_v3")
     is_v4 = data.get("is_v4")
 
@@ -280,7 +284,7 @@ def validate_strict_pool_record(
 
     fee = data.get("fee")
     if fee is not None:
-        if not isinstance(fee, int) or isinstance(fee, bool):
+        if type(fee) is not int or not 0 <= fee < 2**32:
             return False, f"INVALID_FEE_TYPE: {fee}"
 
     return True, None
@@ -372,7 +376,8 @@ def resolve_v2_fee_py(
     fee_table: Optional[Dict[str, Any]],
 ) -> Dict[str, Any]:
     """
-    Python verbatim port of rh_core::v2_math::resolve_v2_fee (lines 135-188).
+    Bounded model of resolve_v2_fee after unsigned metadata validation;
+    table entries are validated within u32 and full TOML loader behavior is not replicated.
     Returns dict:
       ok: bool
       reason: str
@@ -391,9 +396,14 @@ def resolve_v2_fee_py(
     if factory_raw and factories_map:
         for fac_key, entry in factories_map.items():
             if fac_key.lower() == factory_str:
-                num = int(entry.get("fee_numerator", 30))
-                den = int(entry.get("fee_denominator", 10000))
-                verified = bool(entry.get("verified", False))
+                num = entry.get("fee_numerator")
+                den = entry.get("fee_denominator")
+                verified = entry.get("verified", False)
+                # Primary: this function accepts validated bounded table entries,
+                # not a full port of TOML deserialization and i64->u32 casts.
+                if (type(num) is not int or type(den) is not int
+                        or not 0 <= num < den < 2**32 or type(verified) is not bool):
+                    raise ValueError("INVALID_OR_OUT_OF_MODEL_TABLE_ENTRY")
                 return {
                     "ok": True,
                     "reason": "OK",
@@ -406,7 +416,7 @@ def resolve_v2_fee_py(
 
     # 2. Fallback to pool_meta.fee (registry fee)
     reg_fee = pool_meta.get("fee")
-    if reg_fee is not None and isinstance(reg_fee, int) and reg_fee < 10000:
+    if type(reg_fee) is int and 0 <= reg_fee < 10000:
         return {
             "ok": True,
             "reason": "OK",
@@ -492,7 +502,7 @@ def analyze_cohort(
             if hooks_val is None:
                 hook_distribution["UNKNOWN_ABSENT"] += 1
             elif hooks_val.lower() == ZERO_ADDRESS_20:
-                hook_distribution["NATIVE_ZERO"] += 1
+                hook_distribution["ZERO_HOOK"] += 1
             else:
                 hook_distribution["HOOK_PRESENT"] += 1
         else:
@@ -609,6 +619,7 @@ def build_union_catalog_with_conflict_tracking(
         "venue",
         "hooks",
         "tick_spacing",
+        "factory",
     ]
 
     for pid in union_keys:
@@ -620,9 +631,9 @@ def build_union_catalog_with_conflict_tracking(
             p_foc = focus_pools[pid]
             has_conflict = False
             for field in fields_to_compare:
-                v1 = str(p_form.get(field)).strip().lower()
-                v2 = str(p_foc.get(field)).strip().lower()
-                if v1 != v2:
+                v1 = p_form.get(field)
+                v2 = p_foc.get(field)
+                if type(v1) is not type(v2) or v1 != v2:
                     conflicts.append(
                         {
                             "pool_id": pid,
@@ -719,7 +730,7 @@ def generate_dynamically_assembled_verdicts(
         f"V2_FEE_RESOLUTION_VERDICT: total_v2_pools={v2_tot}; "
         f"under_config_table(sha={v2_fee_shas.get('config_v2_fee_table')[:8]}): in_table={v2_cfg_tbl}, registry_fallback={v2_cfg_fb}, unresolved={v2_cfg_fail}; "
         f"under_t051_table(sha={v2_fee_shas.get('t051_v2_fee_table')[:8]}): in_table={v2_t051_tbl}, registry_fallback={v2_t051_fb}, unresolved={v2_t051_fail}. "
-        f"All 50 V2 pools have valid metadata fee field (<10000 bps) guaranteeing 100% resolution even when factory is absent from table."
+        f"Resolution outcomes cover the supplied metadata and table snapshots only; effective on-chain fee and runtime binding remain UNKNOWN."
     )
 
     # 5. Operational Boundary & Negative Findings verdict
@@ -727,7 +738,7 @@ def generate_dynamically_assembled_verdicts(
         "OPERATIONAL_BOUNDARY_VERDICT: "
         "Historical per-row runtime adapter/error rawproofs are missing in offline inputs => UNKNOWN. "
         "Structural coverage counts represent static dispatch compatibility, NOT executable admission or positive EV. "
-        "Hooked pools (n=164) are excluded during TokenGraph building (rh_tri/src/graph.rs:107-114), "
+        f"Nonzero-hook pool count={union_analysis.get('hook_distribution', {}).get('HOOK_PRESENT', 'UNKNOWN')}; source graph hook exclusion is separate from dispatch, "
         "outside the LegQuote dispatcher contract."
     )
 

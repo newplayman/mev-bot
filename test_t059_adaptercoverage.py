@@ -348,3 +348,28 @@ class TestT059AdapterCoverage(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_primary_unsigned_registry_fee_and_no_synthetic_table_defaults():
+    import pytest
+    for fee in (True, False, -1, 2**32, 0.5, "0"):
+        assert not resolve_v2_fee_py({"fee": fee}, None)["ok"]
+    assert resolve_v2_fee_py({"fee": 0}, None)["ok"]
+    fac = "0x" + "1" * 40
+    for entry in ({}, {"fee_numerator": True, "fee_denominator": 10000},
+                  {"fee_numerator": 30, "fee_denominator": 10000, "verified": "false"}):
+        with pytest.raises(ValueError):
+            resolve_v2_fee_py({"factory": fac, "fee": 0}, {"factories": {fac: entry}})
+
+
+def test_primary_typed_conflict_stays_unknown():
+    pid = "0x" + "1" * 40
+    record = {"token0": "0x" + "2" * 40, "token1": "0x" + "3" * 40,
+              "is_v3": False, "is_v4": False, "fee": 0}
+    union, _, conflicts = build_union_catalog_with_conflict_tracking(
+        {pid: record}, {pid: dict(record, fee="0")})
+    assert len(conflicts) == 1
+    ok, why = validate_strict_pool_record(pid, union[pid])
+    assert not ok and why == "UNKNOWN_CONFLICT"
+    for fee in (-1, 2**32):
+        assert not validate_strict_pool_record(pid, dict(record, fee=fee))[0]
