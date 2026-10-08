@@ -22,6 +22,7 @@
 - T-003 三级 11 mock 通过；二级抽跑非 list logs 拒绝、crash 续跑去重、完整费用缺字段保留未知、交易 enrichment 保留 USD 未知，均实际 OK。
 - 样本交易 `0x401754b59462903c1b2927f10612219a8ff0bbc6e60b2c4032687b63aa5aca2a` 含 5 个 pair swap；费用按交易级记录。L2 fee、L1 fee 有 receipt 字段，operator fee 与同块 USD 定价未确认，完整费用及净利为 null。距上次拍卖的时间不是可盈利持续时长。
 - 最终 ledger 汇总由 luna-medium 按官方方法价格重算，独立账本不确定去重和缺少轨迹的复核调用保留区间；不是账户实际计费。详见 RPC_USAGE 与 RPC_SUMMARY。
+- 最终汇总提交 `6dda7e9cd9d46526b4e28239bf17adac7b64f214` 已合并：Alchemy 281–299 请求，估算 6,592–7,258 CU；含公共诊断区间的总 RPC 请求为 292–312。T-003 独立 17 次是否重叠未知、额外 span11 复核可能包含一次高度请求，不输出伪精确总数；账户既有用量和余额未知。WS 握手不是 RPC，不加进请求总量。
 
 ## 一级待裁决（攒批）
 

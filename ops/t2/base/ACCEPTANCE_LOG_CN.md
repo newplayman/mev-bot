@@ -38,3 +38,9 @@
 - 证据：`T-003/rpc_usage_state.json`（225）、`t003_rpc_client_ledger.json`（9）、`t003_range_probe.json` / `t003_span_probe.json` / `t003_inventory_probe.json`（共 8），以及三级最终说明和修订 `5f20170046da1e817fcf9dadc0ecd6283e6309f8`。修订诚实登记 225–242，不再伪称精确累计。
 - 前次零计数交付、此次去重来源不足均为实际用量验收缺陷，共两次，按协议 `[ESCALATE]` 由一级决定后续；二级不再重派或升级模型。
 - 框架/测试/真实样本有价值，作为首轮成果保留合并；连续历史数据、USD 盈利判定仍未完成。合并证据不表示消除验收缺口。
+
+## 最终汇总与收尾
+
+- luna-medium 汇总最终 HEAD `6dda7e9cd9d46526b4e28239bf17adac7b64f214`，核 SHA、JSON 关键字段、diff check 后合并；RPC_USAGE 已写 UTC 2026-10-08 各服务商行。
+- 最终汇总为区间：Alchemy 281–299 请求 / 6,592–7,258 估算 CU，总 RPC 292–312；账户基线未知。来源逐项列在 RPC_SUMMARY，未将不明去重误称 exact。
+- T-003 达到两次失败升级阈值后未再重派；最后只保留说明与台账修订。T-001/T-003 的待决事项攒批放 REPORT-T001-T003。
