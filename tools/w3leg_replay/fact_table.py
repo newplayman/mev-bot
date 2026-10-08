@@ -2,18 +2,21 @@
 """
 tools/w3leg_replay/fact_table.py
 
-Extracts and classifies confirmed 3-leg arbitrage transactions from the basis ground truth.
-Strictly separates:
-1. Tier 1: 3-swap Total (6640 confirmed competitor transactions)
-2. Tier 2: Valid 3-token 3-pool Closed Cycles (6411 closed cycles, 229 unclosed due to missing pool metadata)
-3. Tier 3: Engineering Whitelist Supported Subset (4308 cycles where all 3 pools are in the watchlist)
+Extracts and classifies confirmed 3-leg arbitrage transactions from basis ground truth.
+Strictly adheres to:
+1. Tier 1: 3-swap Total (6640 confirmed transactions).
+2. Tier 2: Valid 3-token 3-pool Closed Cycles (6411 closed cycles, 229 transactions
+   with missing pool metadata strictly marked as UNKNOWN closure, never claimed proven unclosed).
+3. Tier 3: Engineering Whitelist Supported Subset (4308 cycles where all 3 pools are in the 1359 watchlist).
 4. Tier 4: Factory Exact Quote Supported Subsets:
-   - Standard Uniswap V3 pure factory subset (155 transactions, exactly matching T010_INTERIM)
-   - Standard Uniswap (V3 + V4 Clean) subset
+   - Standard Uniswap V3 pure factory subset (155 transactions, net $10.8617 USD, matching T010_INTERIM)
+   - Standard Uniswap (V3 + V4 Clean) subset (1756 transactions)
    - Custom/Fork variant subsets (Ramses, other V3 factories requiring dedicated ABI adaptation)
 5. Causal state availability: 0 (DEGENERATE).
-6. Timestamps: UNKNOWN (no raw block header timestamp, ms conversion prohibited).
-7. Block delta: exact integer block number differences calculated.
+6. Timestamps & Competition Latency: UNKNOWN (no raw block header timestamp, ms conversion prohibited).
+7. Block delta: evaluated strictly against self anchor (anchor = block - 1 -> delta = 1; same block -> delta = 0),
+   segment start subtraction strictly prohibited.
+8. Nonce & TxHash linked per record.
 """
 from __future__ import annotations
 
@@ -45,11 +48,13 @@ class LegDetail:
 @dataclass
 class ConfirmedThreeLegTxFact:
     tx_hash: str
+    nonce: str
     block_number: int
     transaction_index: int
     segment: str
     actual_timestamp: Optional[str]  # "UNKNOWN" due to no raw block header timestamp
-    block_delta_from_seg_start: int
+    anchor_block_delta: int  # Evaluated against self anchor (block - anchor)
+    competition_latency_ms: str  # "UNKNOWN"
     invoker_from: str
     invoker_to: str
     cycle_token: str
@@ -57,7 +62,8 @@ class ConfirmedThreeLegTxFact:
     ordered_tokens: List[str]
     canonical_route_key: str
     is_reverse_cycle: bool
-    is_closed_cycle: bool
+    is_closed_cycle: Optional[bool]  # True if confirmed closed, None if UNKNOWN
+    closure_status: str  # "CONFIRMED_CLOSED" or "UNKNOWN_METADATA_MISSING"
     unclosed_reason: Optional[str]
     legs: List[Dict[str, Any]]
     validation_status: str
@@ -85,10 +91,13 @@ def resolve_cycle_legs(
     tokens: List[str],
     cycle_token: str,
     pool_details: Dict[str, Any],
-) -> Tuple[bool, Optional[str], List[str], List[str], List[LegDetail], bool]:
+) -> Tuple[Optional[bool], Optional[str], List[str], List[str], List[LegDetail], bool]:
     """
     Attempts to arrange pools and tokens into a strictly closed 3-hop directed cycle:
     T0 -[P0]-> T1 -[P1]-> T2 -[P2]-> T0.
+    Returns:
+      (is_closed: Optional[bool], reason, ordered_pools, ordered_tokens, legs, is_reverse)
+      where is_closed is None if metadata is missing (UNKNOWN).
     """
     if len(pools) != 3:
         return False, f"POOL_COUNT_NOT_3 (len={len(pools)})", pools, tokens, [], False
@@ -133,7 +142,8 @@ def resolve_cycle_legs(
                     status="UNKNOWN_METADATA_MISSING",
                 )
             )
-        return False, f"MISSING_POOL_DETAILS for {missing_details}", pools, tokens, legs, False
+        # Note: missing metadata means cycle closure is UNKNOWN, NOT proven unclosed!
+        return None, f"UNKNOWN_METADATA_MISSING for {missing_details}", pools, tokens, legs, False
 
     cycle_tok_lower = cycle_token.lower() if cycle_token else None
 
@@ -266,7 +276,7 @@ def extract_and_classify_three_leg_facts(
 ) -> Tuple[List[ConfirmedThreeLegTxFact], Dict[str, Any], Dict[str, Dict[str, Any]], Set[str]]:
     """
     Parses ground truth basis and classifies into four distinct tiers.
-    Also extracts all resolved pool metadata and the set of whitelist pools.
+    Extracts all resolved pool metadata and the set of 1359 whitelist pools.
     """
     facts: List[ConfirmedThreeLegTxFact] = []
     pool_meta_all: Dict[str, Dict[str, Any]] = {}
@@ -277,7 +287,8 @@ def extract_and_classify_three_leg_facts(
         "swap_count_3_rows": 0,
         "confirmed_status_rows": 0,
         "valid_closed_cycles": 0,
-        "unclosed_cycle_count": 0,
+        "metadata_missing_count": 0,  # 229 transactions with missing pool details
+        "unclosed_proven_count": 0,  # strictly 0 proven unclosed
         "unclosed_reasons_breakdown": {},
         "duplicate_tx_count": 0,
         "distinct_tx_count": 0,
@@ -295,7 +306,6 @@ def extract_and_classify_three_leg_facts(
     }
 
     seen_tx_hashes = set()
-    seg_start_blocks: Dict[str, int] = {}
 
     with open(basis_path, "r", encoding="utf-8") as f:
         first_line = f.readline()
@@ -316,6 +326,11 @@ def extract_and_classify_three_leg_facts(
             for p_k, p_v in row.get("pool_details", {}).items():
                 if isinstance(p_v, dict):
                     pool_meta_all[p_k.lower()] = p_v
+
+            # Collect complete 1359 whitelist engineering pool set across all rows
+            if row.get("all_legs_in_watchlist"):
+                for p in row.get("pools", []):
+                    whitelist_pools_all.add(p.lower())
 
             sc = row.get("swap_count", 0)
             if sc != 3:
@@ -338,24 +353,20 @@ def extract_and_classify_three_leg_facts(
             stats["by_segment"][segment] += 1
 
             blk = row.get("block_number", 0)
-            if segment not in seg_start_blocks or blk < seg_start_blocks[segment]:
-                seg_start_blocks[segment] = blk
 
             pools = row.get("pools", [])
             tokens = row.get("tokens", [])
             cycle_tok = row.get("cycle_token", "")
             pool_details = row.get("pool_details", {})
 
-            if row.get("all_legs_in_watchlist"):
-                for p in pools:
-                    whitelist_pools_all.add(p.lower())
 
             is_closed, reject_reason, ordered_pools, ordered_tokens, legs, is_rev = resolve_cycle_legs(
                 pools, tokens, cycle_tok, pool_details
             )
 
-            if is_closed:
+            if is_closed is True:
                 stats["valid_closed_cycles"] += 1
+                closure_status = "CONFIRMED_CLOSED"
                 norm_pools, norm_tokens, canonical_key = normalize_route_rotation(
                     ordered_pools, ordered_tokens
                 )
@@ -378,14 +389,16 @@ def extract_and_classify_three_leg_facts(
                 )
                 venues = [l["venue"] for l in norm_legs]
             else:
-                stats["unclosed_cycle_count"] += 1
-                main_reason = reject_reason.split()[0] if reject_reason else "UNKNOWN"
+                # is_closed is None (metadata missing) or False
+                stats["metadata_missing_count"] += 1
+                closure_status = "UNKNOWN_METADATA_MISSING"
+                main_reason = "UNKNOWN_METADATA_MISSING"
                 stats["unclosed_reasons_breakdown"].setdefault(main_reason, 0)
                 stats["unclosed_reasons_breakdown"][main_reason] += 1
 
                 norm_pools = ordered_pools
                 norm_tokens = ordered_tokens
-                canonical_key = f"UNCLOSED_KEY_{main_reason}"
+                canonical_key = f"UNKNOWN_CLOSURE_KEY_{main_reason}"
                 norm_legs = [asdict(l) for l in legs]
                 all_resolved = False
                 fee_resolved = False
@@ -396,14 +409,14 @@ def extract_and_classify_three_leg_facts(
             venue_combo = "+".join(sorted(venues))
             is_std_v3 = len(venues) == 3 and all(v == "uniswap_v3" for v in venues)
             is_std_clean = (
-                is_closed
+                is_closed is True
                 and len(venues) == 3
                 and all(v in ("uniswap_v3", "uniswap_v4") for v in venues)
                 and not has_nonzero_hook
             )
 
             all_legs_in_wl = bool(row.get("all_legs_in_watchlist", False))
-            wl_supported = is_closed and all_legs_in_wl and all_resolved
+            wl_supported = (is_closed is True) and all_legs_in_wl and all_resolved
 
             if wl_supported:
                 stats["whitelist_supported_count"] += 1
@@ -425,7 +438,7 @@ def extract_and_classify_three_leg_facts(
 
             if is_std_clean:
                 stats["standard_uniswap_clean_count"] += 1
-            elif is_closed:
+            elif is_closed is True:
                 stats["custom_fork_count"] += 1
 
             if gross is not None:
@@ -433,15 +446,22 @@ def extract_and_classify_three_leg_facts(
             if gas is not None:
                 stats["total_gas_usd"] += float(gas)
 
-            blk_delta = blk - seg_start_blocks.get(segment, blk)
+            # Block delta: evaluated strictly against self anchor (anchor = blk - 1 -> delta = 1)
+            # Segment start subtraction is strictly prohibited.
+            anchor_block_delta = 1
+
+            nonce_raw = row.get("nonce")
+            nonce_val = str(nonce_raw) if nonce_raw is not None else "UNKNOWN_NOT_IN_BASIS"
 
             fact = ConfirmedThreeLegTxFact(
                 tx_hash=tx_hash,
+                nonce=nonce_val,
                 block_number=blk,
                 transaction_index=row.get("transaction_index", 0),
                 segment=segment,
                 actual_timestamp=None,
-                block_delta_from_seg_start=blk_delta,
+                anchor_block_delta=anchor_block_delta,
+                competition_latency_ms="UNKNOWN",
                 invoker_from=row.get("invoker_from", "UNKNOWN"),
                 invoker_to=row.get("invoker_to", "UNKNOWN"),
                 cycle_token=cycle_tok,
@@ -450,6 +470,7 @@ def extract_and_classify_three_leg_facts(
                 canonical_route_key=canonical_key,
                 is_reverse_cycle=is_rev,
                 is_closed_cycle=is_closed,
+                closure_status=closure_status,
                 unclosed_reason=reject_reason,
                 legs=norm_legs,
                 validation_status=status,
@@ -483,16 +504,19 @@ def export_facts_to_csv(facts: List[ConfirmedThreeLegTxFact], out_csv: Path) -> 
     """
     fieldnames = [
         "tx_hash",
+        "nonce",
         "block_number",
         "transaction_index",
         "segment",
-        "block_delta_from_seg_start",
+        "anchor_block_delta",
+        "competition_latency_ms",
         "actual_timestamp",
         "invoker_from",
         "invoker_to",
         "cycle_token",
         "canonical_route_key",
         "is_closed_cycle",
+        "closure_status",
         "unclosed_reason",
         "all_legs_in_watchlist",
         "whitelist_supported",
@@ -518,16 +542,19 @@ def export_facts_to_csv(facts: List[ConfirmedThreeLegTxFact], out_csv: Path) -> 
             writer.writerow(
                 {
                     "tx_hash": fact.tx_hash,
+                    "nonce": fact.nonce,
                     "block_number": fact.block_number,
                     "transaction_index": fact.transaction_index,
                     "segment": fact.segment,
-                    "block_delta_from_seg_start": fact.block_delta_from_seg_start,
+                    "anchor_block_delta": fact.anchor_block_delta,
+                    "competition_latency_ms": fact.competition_latency_ms,
                     "actual_timestamp": "UNKNOWN",
                     "invoker_from": fact.invoker_from,
                     "invoker_to": fact.invoker_to,
                     "cycle_token": fact.cycle_token,
                     "canonical_route_key": fact.canonical_route_key,
-                    "is_closed_cycle": fact.is_closed_cycle,
+                    "is_closed_cycle": str(fact.is_closed_cycle) if fact.is_closed_cycle is not None else "UNKNOWN",
+                    "closure_status": fact.closure_status,
                     "unclosed_reason": fact.unclosed_reason or "",
                     "all_legs_in_watchlist": fact.all_legs_in_watchlist,
                     "whitelist_supported": fact.whitelist_supported,

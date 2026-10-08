@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "phase": "T010W-B3",
+  "status": "RUST_REPLAY_READY",
+  "timestamp_utc": "2026-10-08T16:18:20Z",
+  "c_engine_binary": {
+    "path": "/Volumes/My Passport/Local-Migrations/codex-t2/target-w3leg-c/release/rh-w3leg-shadow",
+    "sha256": "ff39af88f3d7783d0b03863adf55d7ba05df83e6bcfe5b23476dc5c08212e2cb",
+    "verified_executable": true,
+    "source_commit": "7ead458b",
+    "read_only_contract": true
+  },
+  "b_worktree": {
+    "worktree_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-b",
+    "base_commit": "5c854f225cbae3b6cc4865d691f400975ad136a3",
+    "branch": "r20/feed-w3leg-replay"
+  },
+  "execution_specification": {
+    "watchlist_pools": 1359,
+    "watchlist_description": "Full 1359 pool engineering watchlist extracted from basis ground truth, strictly avoiding confusion with live resident 1139 whitelist",
+    "hypotheses_separation": {
+      "hypothesis_1_conditional_experiment": "Conditional topology experiment on receipt 3-pool touch",
+      "hypothesis_2_causal_stream": "Causal canonical touched stream (missing in offline basis, marked UNKNOWN/DEGENERATE)"
+    },
+    "budget_tiers": [64, 128, 256],
+    "missing_metadata_policy": "229 transactions with unindexed pools marked UNKNOWN (never claimed proven unclosed)",
+    "block_delta_policy": "Block delta evaluated strictly against self anchor (delta=0 or 1), segment start subtraction strictly prohibited",
+    "causal_state_rate_policy": "UNKNOWN due to absence of historic dynamic tick/reserve state logs in offline basis"
+  }
+}

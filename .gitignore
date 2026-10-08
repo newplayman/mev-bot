@@ -26,3 +26,5 @@ reports/panel/*.json
 # rewritten every 6 capture rounds by capture_supervisor
 reports/audit8/CAPTURE_INTEGRITY.json
 OUT/
+ops/t2/feed/T010W-logs/b-stage3/rust_run_budget_*
+ops/t2/feed/T010W-logs/b-stage3/rust_run_budget_*/**
