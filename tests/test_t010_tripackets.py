@@ -25,7 +25,7 @@ from tools.chain_census.t010_tripackets import (
     generate_bi_directional_routes,
     generate_readonly_batch_plan,
     audit_engine_source_boundary,
-    WETH_ARBITRUM,
+    WETH_RH,
     NATIVE_ETH
 )
 
@@ -147,7 +147,7 @@ def test_native_vs_wrapped_address_differentiation():
         "0x3333333333333333333333333333333333333333"
     ]
     tokens = [
-        WETH_ARBITRUM,
+        WETH_RH,
         "0xbbbb000000000000000000000000000000000002",
         "0xcccc000000000000000000000000000000000003"
     ]
