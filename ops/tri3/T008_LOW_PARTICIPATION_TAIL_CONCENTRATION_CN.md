@@ -152,3 +152,6 @@
   - 严禁删除任何现有文件；
   - 无后台任务，无网络 RPC 操作；
   - 交付完成后立即执行 Git 状态确认并停止所有写入操作（STOPwrites）。
+
+
+二级限定验收：全部5463组/12403tx及三cohort每route去最大knowncash后金额独算同，13tests.65s。from≤1/2/5三档knownsubtotal留存86.25117796%/85.42577713%/46.53238867%，不能把扩充from≤5档的53.4676%损失推广到低from≤1/2档，不能说所有路线单笔支配。from≤2真正有knowncash的subtotal非正3个，另1个完全unknown；from≤5非正14个，另3个完全unknown，代码的4/17含空knownsubtotal=0，不能叫负路线/总profit为零。unknown全档1/3route均单列，非unknowncash填0。首条去重conflict不撤先条、metadata部分missing被跳过、top10排序等泛用认证仍不足，冻结raw无重复/窗口完整已另独核；futureparser不认证。样本n5不是可信门槛，已获历史cash不是残余可抢钱；低observedfrom不independentcontroller，未来持续性/我方EV/无人竞争 UNKNOWN。
