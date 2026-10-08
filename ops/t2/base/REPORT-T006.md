@@ -1,7 +1,7 @@
-[DONE] T-006 两笔曾从open页消失的订单已获 API `filled` 与 Base 成功receipt/官方 Reactor Fill 事件双证据；唯一采样进程仍按授权运行。
-机会证据：两笔已核实异资产Fill；另有USDC→A4A2订单仅在decay前约5秒出现在feed，之后空页，终态unknown。
-执行者：Fill事件filler与交易提交者tx.from分开记录；两笔fill均早于各自decayStartBlock一块，exclusiveFiller与Fill.filler相同。
-利润：两单异资产结算，未证明实际兑换闭环净收益；仍未知。单池静态mark/深度只作局部筛查。
+[DONE] T-006 三笔曾从open页消失的订单已由公开终态、成功receipt与Base Reactor Fill交叉确认；唯一采样进程仍运行。
+机会证据：A4A2订单先后两次仍报open，但链上于第二次响应前约30秒完成；实际fill早于decay起点4秒。
+执行者：三单均记录Fill.filler与tx.from；A4A2 filler与exclusiveFiller不同，具体授权机制未证明。
+利润：异资产结算；A4A2 decimals/估值未知，可见ERC20流闭合，native净流及完整净收益仍未知。
 下一步：PID 81174继续30秒采样至2026-10-09T01:00Z或预算停止；空页/缺失仍不推断取消或成交，暂无待批。
 
 
@@ -18,9 +18,9 @@
 
 ## 首批候选及可达性
 
-首轮截至 `18:27:51Z` 时，开放订单feed的15次轮询返回4个不同orderHash；当时订单均未含 `txHash`、`fillBlock`、`fillTimestamp`，故只标“从open页缺失/终态unknown”。随后仅对BNKR与WETH→EURC两个代表hash做了官方终态GET与receipt抽核，结果见本报告末节；其余订单仍unknown。订单消失本身仍可能来自取消、过期或最新50单页置换。
+截至19:04Z的离线去重结果为16个unique orderHash、24条订单观察记录；16/16 `exclusiveFiller`非空且非zero（含sentinel）。其中3笔filled由API+receipt确认，另13笔终态仍unknown。open页消失本身仍可能来自取消、过期或最新50单页置换。
 
-之后采样出现USDC→`0xA4A2E2ca…`候选，hash `0x91d8d91284…`，首次response observed_at为19:04:26.295839Z；其decayStartBlock 52348462区块时间19:04:31Z（base_public request `e1d3616801aa4992bda05430ce3adba3`），即采样只在decay前约5秒收到open记录。当前head读取到52348680（request `c4029144305641c6a898196cad8b4a46`），但订单后来从单页消失；没有对该hash查终态或receipt，成交/取消/过期/页置换均unknown。此候选不能证明非独占阶段可达或盈利。
+USDC→`0xA4A2E2ca…`订单hash `0x91d8d91284a2e204e95eeed0f60f508879e694016c5745d7730d94f9b5afdbfb`在19:04:26.295839Z与19:04:57.328195Z两次open响应出现；实际Fill区块时间19:04:27Z，早于decayStart block52348462（19:04:31Z）4秒。首次响应早于fill约0.704秒，第二次响应晚约30.328秒；open API有可见状态滞后。之后19:05:28.219Z open页为空。此订单已按批准范围做单hashterminal+receipt/header抽核，详见双证据节。
 
 | 首次观察UTC | 订单hash（短） | 输入→输出（已知decimals） | decayStartBlock | 观察结果 |
 |---|---|---|---:|---|
@@ -28,9 +28,16 @@
 | 18:23:12 | `0x3428…9677f` | 106,660.642708… TAOLOR（18）→0.07052211655 ETH，min 0.068759063636… ETH | 52347222 | 输入资产定价未知；未见成交字段。 |
 | 18:24:45 | `0x0e98…9d8b8` | 2.31416489327 WETH（18）→5,020.467263 EURC（6），min 4,894.955582 EURC | 52347269 | 实际Fill在52347268，exclusiveFiller与Fill.filler均为`0x225a…2dc17`；首次feed响应约晚2秒。订单在独占期内成交后才出现在本次采样响应，不证明非独占竞争窗口可达。 |
 | 18:27:20 | `0x1dd3…937e4a` | 85.81 USDC（6）→输出token `0x10c56F…31AC9`（decimals未知），start 139,112.846718… | 52347349 | 输出资产结构与价值未核验，保留unknown。 |
+| 19:04:26 | `0x91d8…5afdbfb` | 556.071448 USDC（6）→`0xA4A2…C6e00`（decimals未知），min 2,453.075799… raw | 52348462 | 19:04:26.295Z与19:04:57.328Z均见open；实际Fill在19:04:27Z、decay前4秒。首响应先于fill约0.704秒，第二响应晚约30.328秒。 |
 
-首单的初始推断现已被receipt证据更正：BNKR订单fill发生在52347201，早于 `decayStartBlock=52347202` 一块；区块时间18:22:29Z，首次feed响应18:22:41.175834Z，约晚12.18秒。订单 `createdAt=1791483746`，decay block 52347202时间为1791483751；这不能证明订单在非独占阶段可达。WETH→EURC订单同样在decayStartBlock前一块成交。官方Dutch V3说明在 `decayStartBlock` 前由exclusive filler优先（除soft exclusivity override），在该block及之后所有fillers平等竞争；两笔观察到的Fill.filler均与各自exclusiveFiller相同。来源：[Filling Dutch V3 Auctions](https://developers.uniswap.org/docs/liquidity/uniswapx/filling/dutch-v3-chains/filling-on-dutch-v3-chains)、[Auction Types](https://developers.uniswap.org/docs/liquidity/uniswapx/concepts/auction-types)。
+三笔实际fill分别在decayStart前1、1、2块；BNKR与WETH→EURC的event filler等于exclusiveFiller，A4A2 event filler则不同，且cosignerData无`exclusivityOverrideBps`字段。该地址差异可与soft override或其他实现相容，但不能证明具体机制；三笔都不能作非独占阶段成交证据。来源：[Filling Dutch V3 Auctions](https://developers.uniswap.org/docs/liquidity/uniswapx/filling/dutch-v3-chains/filling-on-dutch-v3-chains)、[Auction Types](https://developers.uniswap.org/docs/liquidity/uniswapx/concepts/auction-types)。
 
 首单output token链上 `symbol=BNKR`、decimals=18。同块/同时间执行quote未取；随后以Uniswap官方Base V3 factory发现BNKR/USDC 3000与10000费率池，`slot0` latest midprice分别约 `0.00053643` / `0.00048704 USDC/BNKR`。按min output的静态spot mark价值约 `166.05` / `150.77 USDC`，高于订单100 USDC输入，表面上需要支出更多资产获得输出，未显示正向gross spread（约-66.05至-50.77 USDC，尚未计gas）。这些是后续latest midprice，不是订单起始块/实际成交流动性报价，不能据此作确定亏损或净利结论。池址、token decimals、头块/起始块读取的公共provider request IDs与数值保存在 `meta/chain_checks.jsonl`，统一events位于本任务snapshot派生 `.jsonl`。来源：[Uniswap Base V3 deployments](https://developers.uniswap.org/docs/protocols/v3/deployments/v3-base-deployments)。
 
 TAOLOR、BNKR、EURC与首单input token decimals/symbol均已由base公共池读取；EURC输出与WETH输入的成交经济比较未按美元/欧元平价折算。未请求交易模拟、无trace、无报价、无填单；除BNKR静态midprice外，其余候选净利仍unknown。
+
+## 有限终态与链上执行证据
+
+三个公开单hash终态GET均返回filled；各1次base_public receipt均status=1且含Base Dutch V3 Reactor Fill事件，匹配orderHash。BNKR与WETH→EURC的Fill.filler分别等于exclusiveFiller，fill均早decayStart一块；A4A2单order的Fill.filler=0x000000004f03fc10674a8d38564ae44f36048669，与exclusiveFiller不同，fillBlock 52348460早decayStartBlock 52348462两块。A4A2首次open响应在真实fill前约0.704秒，第二次响应在fill后约30.328秒仍报open，直接显示feed状态滞后；未证明实际发生于非独占阶段，且override机制未知。
+
+A4A2订单terminal settled为556071448 raw USDC换2474341623271320463231 raw输出token；receipt转入order recipient的数额吻合。池输出token另有1083987281840454499 raw转给第三地址；WETH/USDC/A4A2可见ERC20路径闭合，输出token decimals与价值、native ETH完整流和operator费未知，净收益unknown。三个终态响应、receipt与matching header原始JSON均外置于T-006/terminal-lookups/；具体IDs与字段见docs/base/T006_UNISWAPX_SAMPLING_CN.md。未增加quote/trace/交易调用。
