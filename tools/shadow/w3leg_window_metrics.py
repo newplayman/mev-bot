@@ -186,13 +186,22 @@ def _stream_window(records: list[dict[str, Any]], stream: str) -> dict[str, Any]
             "gap_events": len(gaps), "heartbeat_count": len(beats)}
 
 
-def analyze_records(source_records: Iterable[tuple[str, dict[str, Any]]], *, required_streams: list[str] | None = None) -> Summary:
+def analyze_records(
+    source_records: Iterable[tuple[str, dict[str, Any]]], *,
+    required_streams: list[str] | None = None,
+    trusted_executor_sha256s: set[str] | None = None,
+    trusted_token_metadata_sha256s: set[str] | None = None,
+    trusted_price_source_sha256s: set[str] | None = None,
+) -> Summary:
     now = datetime.now(timezone.utc).isoformat()
+    trusted_executor_sha256s = {x.lower() for x in (trusted_executor_sha256s or set())}
+    trusted_token_metadata_sha256s = {x.lower() for x in (trusted_token_metadata_sha256s or set())}
+    trusted_price_source_sha256s = {x.lower() for x in (trusted_price_source_sha256s or set())}
     rows = list(source_records)
     summary = Summary(generated_utc=now, input_records=len(rows))
     types = Counter(_record_type(rec) for _, rec in rows)
     summary.record_types = dict(sorted(types.items()))
-    summary.unknown_record_count = sum(n for name, n in types.items() if name not in HEAD_TYPES | LOG_TYPES | METADATA_TYPES | READY_TYPES | HEARTBEAT_TYPES | END_TYPES | GAP_TYPES and not (CANDIDATE_KEYS & set(next((r for _, r in rows if _record_type(r) == name), {}))))
+    summary.unknown_record_count = sum(n for name, n in types.items() if name not in HEAD_TYPES | LOG_TYPES | METADATA_TYPES | READY_TYPES | HEARTBEAT_TYPES | END_TYPES | GAP_TYPES | {"PRICE_POINT"} and not (CANDIDATE_KEYS & set(next((r for _, r in rows if _record_type(r) == name), {}))))
 
     by_stream: dict[str, list[dict[str, Any]]] = {}
     candidates: list[tuple[str, dict[str, Any]]] = []
@@ -339,7 +348,8 @@ def analyze_records(source_records: Iterable[tuple[str, dict[str, Any]]], *, req
         evidence = rec.get("execution_evidence")
         if (isinstance(evidence, dict) and evidence.get("trusted") is True
                 and evidence.get("kind") in {"UNSIGNED_3HOP_ETH_CALL", "THREE_HOP_BYTECODE_EXECUTOR"}
-                and evidence.get("executed") is True):
+                and evidence.get("executed") is True
+                and str(evidence.get("executor_sha256", "")).lower() in trusted_executor_sha256s):
             contract_rows.append(evidence)
     summary.contract_execution_count = len(contract_rows)
     summary.contract_fill_denominator = len(contract_rows)
@@ -360,7 +370,8 @@ def analyze_records(source_records: Iterable[tuple[str, dict[str, Any]]], *, req
         decimals = rec.get("quote_token_decimals")
         source_sha = rec.get("quote_token_metadata_source_sha256")
         if (token and isinstance(decimals, int) and not isinstance(decimals, bool)
-                and 0 <= decimals <= 255 and isinstance(source_sha, str) and len(source_sha) == 64):
+                and 0 <= decimals <= 255 and isinstance(source_sha, str) and len(source_sha) == 64
+                and source_sha.lower() in trusted_token_metadata_sha256s):
             decimals_by_token.setdefault(str(token).lower(), set()).add((decimals, source_sha))
     summary.token_decimals_evidence = {
         token: {"decimals": next(iter(values))[0], "source_sha256": next(iter(values))[1]}
@@ -374,7 +385,9 @@ def analyze_records(source_records: Iterable[tuple[str, dict[str, Any]]], *, req
         price = rec.get("usd_per_token")
         ts = _mono_ns(rec)
         source_sha = rec.get("price_source_sha256")
-        if token and isinstance(price, (int, float)) and ts is not None and isinstance(source_sha, str) and len(source_sha) == 64:
+        if (token and isinstance(price, (int, float)) and ts is not None
+                and isinstance(source_sha, str) and len(source_sha) == 64
+                and source_sha.lower() in trusted_price_source_sha256s):
             prices[str(token).lower()] = (float(price), ts)
     if summary.common_window_verified and summary.common_window_duration_seconds and gross and all(
         token in summary.token_decimals_evidence and token in prices for token in gross
@@ -464,11 +477,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", "-i", action="append", default=[])
     parser.add_argument("--required-stream", action="append", default=None, help="Stream ids whose READY..END intersection is required")
+    parser.add_argument("--trusted-executor-sha256", action="append", default=[], help="Externally approved 3-hop executor SHA256; self-asserted record trust is insufficient")
+    parser.add_argument("--trusted-token-metadata-sha256", action="append", default=[], help="Externally approved token metadata raw SHA256")
+    parser.add_argument("--trusted-price-source-sha256", action="append", default=[], help="Externally approved price source raw SHA256")
     parser.add_argument("--output-json", required=True)
     parser.add_argument("--output-markdown", required=True)
     args = parser.parse_args(argv)
     rows, present, missing = read_jsonl(args.input)
-    summary = analyze_records(rows, required_streams=args.required_stream)
+    summary = analyze_records(rows, required_streams=args.required_stream,
+                              trusted_executor_sha256s=set(args.trusted_executor_sha256),
+                              trusted_token_metadata_sha256s=set(args.trusted_token_metadata_sha256),
+                              trusted_price_source_sha256s=set(args.trusted_price_source_sha256))
     summary.input_files = present
     if missing:
         summary.status = "INPUTS_MISSING"

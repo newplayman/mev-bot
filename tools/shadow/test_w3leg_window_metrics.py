@@ -1,6 +1,7 @@
 from tools.shadow.w3leg_window_metrics import analyze_records
 
 SHA = "a" * 64
+EXEC_SHA = "b" * 64
 
 
 def control(stream, typ, t, **extra):
@@ -45,7 +46,8 @@ def test_actual_producer_schema_dedups_route_qb_and_uses_verified_common_window(
         ("capture.jsonl", {"stream_id": "candidate", **producer_candidate(candidate_id="duplicate")}),
         control("candidate", "PRICE_POINT", 2_000_000_000, token="0xtoken", usd_per_token=2.0, price_source_sha256=SHA),
     ]
-    result = analyze_records(rows, required_streams=["heads", "candidate"])
+    result = analyze_records(rows, required_streams=["heads", "candidate"],
+                             trusted_token_metadata_sha256s={SHA}, trusted_price_source_sha256s={SHA})
     assert result.common_window_verified is True
     assert result.common_window_duration_seconds == 2.0
     assert result.unique_route_qb == 1
@@ -57,6 +59,26 @@ def test_actual_producer_schema_dedups_route_qb_and_uses_verified_common_window(
     assert result.token_decimals_evidence["0xtoken"]["decimals"] == 6
     assert result.usd_gross == 2.0
     assert result.contract_fill_rate == "UNKNOWN"
+
+
+def test_contract_fill_requires_external_executor_sha_allowlist():
+    candidate = producer_candidate(execution_evidence={
+        "trusted": True,
+        "kind": "UNSIGNED_3HOP_ETH_CALL",
+        "executed": True,
+        "filled": True,
+        "executor_sha256": EXEC_SHA,
+    })
+    rows = [
+        control("s", "READY", 1_000_000_000),
+        control("s", "END", 2_000_000_000),
+        ("capture.jsonl", {"stream_id": "s", **candidate}),
+    ]
+    without_root = analyze_records(rows, required_streams=["s"])
+    with_root = analyze_records(rows, required_streams=["s"], trusted_executor_sha256s={EXEC_SHA})
+    assert without_root.contract_fill_rate == "UNKNOWN"
+    assert with_root.contract_fill_rate == 1.0
+    assert with_root.contract_fill_denominator == 1
 
 
 def test_duplicate_terminal_conflict_is_counted_and_epoch_clock_does_not_qualify():
