@@ -1,8 +1,9 @@
-[DONE] R-015 进度首版（2026-10-08T23:22Z）；完整首版继续推进，截止06:00Z。
+[DONE] R-015 进度首版更新（2026-10-08T23:38Z）；完整首版继续至OP分页收口，最迟06:00Z。
 PoolTogether 已按一级裁决记“证伪（近期）”并停止投入；月度压缩序列及样本边界已写一页结论。
-Morpho Base 当前实证为1笔合批交易/3仓：两个名义债务不足100 USDC，前一块健康、成交块成功清算，最近一次跨线到成交仅能约束在一块边界内。
-约139 USDC 是 WETH/USDC、86% LLTV 市场的整批代理毛差；扣整笔费用约138.94 USDC仍非已确认实净利，原执行用了ETH资金，独立零本金路线未验证。
-Base 当前9,882块覆盖不足30天；OP历史已续到64新页尚无Liquidate，继续分页；不足以判定Morpho饱和或存在系统性延迟。
+Morpho Base现有4条清算/2独立tx：USDC/WETH两小仓前一块健康；新增WETH/WETH仓N−2健康、N−1不健康、N清算，两组均未见可证多块拖延。
+139 USDC属WETH/USDC 86% LLTV整批代理毛差；新增同币代理费后0.000412 WETH，但异常oracle、库存及受益关系未证，实净利与零本金复现unknown。
+Base10,294块非30天全集；OP继续历史分页尚未命中Liquidate。当前证据不足，既不判Morpho整体饱和，也不启动正式shadow。
+
 
 ## 已验收证据
 
@@ -18,3 +19,15 @@ Base 当前9,882块覆盖不足30天；OP历史已续到64新页尚无Liquidate�
 01:00Z进度已提前落盘，06:00Z前收敛完整首版。OP继续600次PRO begin（含失败）、300MB、共享0.1RPS、连续3失败、06:00Z硬停；免费额度剩余20k即停止。旧PID67581在page64完整落盘后SIGINT正常退出；修正版PID70163/session5384从保存游标续采，attempt_count继承64。23:22:44Z二级读取实际state为67成功页/68含在途attempt，新版守卫已装载；未重复旧页。
 Base只尝试最多12个近端5000块新区间（30begin/10MB/3全池失败），不重试30天失败段，不重启原sampler、不Alchemy10块扫。核心再补最多20begin，只填跨线因果和资金流关键缺项，复用既有raw。
 所有访问经rpc_pool公共优先、Alchemy最后兜底；无签名、部署、交易、新增付费来源或新增待批项。错误入口borrowRate引起首轮失败已记录并改borrowRateView，失败不作市场证伪证据。修正报告官方源码行号引用；`git diff --check`实际通过。
+
+## 23:38Z新增验收
+
+Base forward新增412块/1event，union[52345896,52356189]共10,294块、4event/2tx/4borrower/2market。向更早方向3×5000块均403，停止，不记成功覆盖。集中度仅在此样本：caller或tx.from按事件Top1/3/5=75/100/100%，按独立tx=50/100/100%；batch 1/2tx，含3/4event。已合并96e9f210/2e6252fa/999f7137/a9b16d7b。
+
+新增WETH/WETH市场LLTV38.5%，债务0.001490001307146883WETH，USD未定价。N−2严格同块health债务1490001292780712、limit1540000000000000，健康；N−1oracle0.9相对N−2的1.0，仓位不健康，N成功清算。最后一次观测状态变化与成交只相隔下一块，不能借−8健康点推长延迟；交易内精确跨线与连续时长未知。
+
+已合并78bd67e3/bca7195b并核关键diff：旧oracle/余额脚本人为覆盖端点head已移除；原响应保留并降级路由可信度，N−2补点用实际base_public head52356599（request83e4d4be5a0043098acfa1f24540668b）和同provider4目标读，含health共8begin。helper USDC raw259787627206按6decimals为259,787.627206，二级纠正旧报告错误小数点；它仍是旧路由下暂定余额。独立费用/单位抽核实际输出 `ROOT_FEE_AND_UNITS PASS 1869541790618 wei 259787.627206 USDC; balance route caveat retained`。
+
+新样本gross0.000413889255975858WETH，扣一次L2+L1费后条件proxy0.000412019714185240WETH-equivalent；身份/总资产归属与异常同资产oracle经济来源未证，不记严格实净利。USDC/WETH已有两<$100与一$1k–10k名义桶、同币WETH仓USD桶unknown；所有桶严格净利中位数unknown，空桶NA，不记0。当前未证明“小仓位普遍延迟多块且净正”。
+
+资源冻结23:30:53Z共享窗口：384unique begin，356success/27error/1pending；含并行任务，非单个脚本exclusive。Alchemy8begin，其中4个no_public_endpoint_configured系指定Alchemy alias内部健康检查，不是公共池全失败证明；实际code兜底原因historical_depth_unverified、OP单日志兜底all_public_failed已核。PRO余额76580/100000，23.42%使用量为limit减remaining推导，非直接used字段。OP最新动态state继续，最终另取冻结快照。无新增待批。

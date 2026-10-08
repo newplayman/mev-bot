@@ -42,7 +42,7 @@ oracle 单块历史调用结果：N−7、N−6、N−5、N−3、N−2 的 `pri
 
 该市场借款资产不是USDC，不能套用seed的USDC≈USD假设；不得将WETH raw数量直接当美元分桶，也不以零代替未定价。
 
-receipt 的 `tx.value=0`，且清算路径内没有 Morpho `FlashLoan` event；旧N−1 caller WETH余额raw为0，但该项来自有合成head守卫的余额脚本，保留为暂定观察，不作为已验证资金约束。上述日志支持“本笔可由清算抵押品同币偿还、无需从 transaction value 带入本金”的执行结构，但N−1是区块末快照，不能证明同块更早交易没有注资。helper N−1 USDC 余额raw为 `259.787627206 USDC`（同为路由守卫未验证的暂定观察），本交易中 helper 通过 Uniswap Router 以4.710580 USDC作一进一出、净额为零；该存量表明路径另有资本/库存条件，具体作用及受益关系未知。事件轨迹不是对我们自有 callback 实现可复制性的证明。
+receipt 的 `tx.value=0`，且清算路径内没有 Morpho `FlashLoan` event；旧N−1 caller WETH余额raw为0，但该项来自有合成head守卫的余额脚本，保留为暂定观察，不作为已验证资金约束。上述日志支持“本笔可由清算抵押品同币偿还、无需从 transaction value 带入本金”的执行结构，但N−1是区块末快照，不能证明同块更早交易没有注资。helper N−1 USDC 余额raw为 `259,787.627206 USDC（raw259787627206 / 1e6；先前小数点错置已纠正）`（同为路由守卫未验证的暂定观察），本交易中 helper 通过 Uniswap Router 以4.710580 USDC作一进一出、净额为零；该存量表明路径另有资本/库存条件，具体作用及受益关系未知。事件轨迹不是对我们自有 callback 实现可复制性的证明。
 
 receipt `gasUsed=311,190`、`effectiveGasPrice=6,000,000 wei`，L2费用 `0.000001867140 ETH`；receipt `l1Fee=2,401,790,618 wei`（即 `0.000000002401790618 ETH`），两项只扣一次，总链费 `0.000001869541790618 ETH`。以 WETH≈ETH 1:1且全体角色由同一受益方控制为额外假设，毛差减整笔费用后为 `0.000412019714185240 WETH-equivalent`。由于 sender、caller、helper、输出接收人均不同且受益归属未证，该数只是条件代理值，不是严格PnL或可竞争报价；WETH市场价格与外部USD价格也未验证。不能将全交易链费人为拆给单 borrower。
 
@@ -80,7 +80,7 @@ Morpho 官方源码说明 `liquidate` 先 accrues interest，再取 oracle price
 
 Base 可复用近期 coverage union 为 block `52345896–52355777`（9,882 块），其中仅3条 Liquidate log，实际是唯一 seed tx/3 borrowers/1 market。其后 41 个 1,000-block 近端轮次无新增；head处 500/1,000/2,000/5,000-block四窗各零日志。T005 按30天边界在首三个5,000-block区间遇 PublicNode HTTP 403，另一路 public RPC 429，连续失败后停止；三段未写原始日志，不能据此声称零清算或零收益。
 
-OP 本检查点复用地址日志分页：freeze head `157951060`，30日窗目前累计700条原始日志、689个唯一 event key（11条与旧页重复），筛 canonical Liquidate 为0；游标仍可继续，因此仅是当时覆盖，不是完整30日终值。页面与预算状态见外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/OP-r015/scan_state.json`。不把 Blockscout 页数直接当清算总量。
+OP 旧首轮检查点（非终值）复用地址日志分页：freeze head `157951060`，30日窗目前累计700条原始日志、689个唯一 event key（11条与旧页重复），筛 canonical Liquidate 为0；游标仍可继续，因此仅是当时覆盖，不是完整30日终值。页面与预算状态见外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/OP-r015/scan_state.json`。不把 Blockscout 页数直接当清算总量。
 
 本线只读调用经共享 `RpcPool`，没有直接请求或交易。健康前态原始文件：`/Volumes/My Passport/Local-Migrations/base-research-data/T-004/R015/meta/base_seed_health_preblocks_viewprobe_all.json`（32次成功 view/状态读取）；单点 `borrowRateView` 输出在 sibling `base_seed_health_preblocks_viewprobe.json`（8次成功）；先前误用非 view `borrowRate` 的尝试原样留在 `base_seed_health_preblocks.json`（28条成功结果、4个失败逻辑调用）。离线12个 position-health 结果已用保存 raw inputs 独立重算断言通过。误用的 `borrowRate` 失败不代表市场/节点无机会；四次返回的错误分类为三次 JSON-RPC code 3、一次 HTTP 503。shared ledger 中与这四次调用时间窗对应的失败尝试 IDs 为：`ac25db6c1da84d30a63da9449dcf22c4` / `b900926e06214d00aba723f7fdab4d05`、`63dee8b012834f40b5ff43c74fe74b54` / `09b1fcb4a6044439bfe312dc4cd4e830`、`66452af1b44a4f25b79e04839e416248` / `92ec938998424a39b51998e2fdeba3a1`、`c10efa124c1a40fbb302794b6ca7e498` / `1c52d225269a4990aca2458edd9f2168`、`d4b6307ecc9146569e6b696700fbd009` / `cdb2f31654f54772a6a2f36d09b25a28`、`0c8c32fdbf534a44a0bd1f5905ca93a2` / `71706b1731494991b13744fb2ecc0d40`、`323915f806604042b08adc0a4e1f72f8` / `84e2aecec99f4b178dac75520674c368`、`9b97f5fd547748cdaa2c69c2cb872665` / `05978ca7836048d1a00a890f9d90d4d8`。失败响应只保留错误类别，不打印端点配置。正确入口 `borrowRateView` 单点和四点均成功。
 

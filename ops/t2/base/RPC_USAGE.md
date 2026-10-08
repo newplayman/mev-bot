@@ -22,3 +22,5 @@
 R013（22:05Z）：Base两个研究sampler已停止，Morpho停点82个统一request IDs（41 head+41 logs），UniswapX open GET累计429；非全任务总调用量，两数不得覆盖既有总台账。二级仅本地进程/文件验收，未新增链请求。OP原801继续；R014报价阶段独立预算100 begin，含health/失败，公共优先、Alchemy实际兜底理由留统一台账。
 
 2026-10-08T23:04Z R014报价阶段结束：global begin1660→2371，保守增量711/800含并发，并非本任务独占计数；raw约1.43MB。公共池历史深度未证或实际失败后Alchemy兜底，root抽核两canonical reasons，未新增PRO报价请求。原R010801 detail结束：801 unique begin+801 success、0fail/0missing；末PRO success22:56:49.874551Z。此数字为原任务总量不再叠加早前50/751快照；不任意换算credits，所有文件保留，不继续网络取数。
+
+2026-10-08T23:38Z R015：23:06–23:30:53Z共享冻结384unique begins(356success/27error/1pending)，含并行任务，不作单任务计数；PRO实测remaining76580/100000，used23420为差值推导。Alchemy8含4个endpoint-specific health，实际历史code及OP单log兜底各解释；Base近端扩展共9/30begin、核心N−2补点8begin。OP600attempt/300MB/06Z硬停继续，最终冻结另记，避免叠加检查点。
