@@ -45,6 +45,10 @@ CU_ESTIMATES = {
     "trace_transaction": 40, "trace_block": 20, "trace_filter": 40,
 }
 FREE_MONTHLY_CU = 30_000_000
+HISTORICAL_STATE_METHODS = frozenset({
+    "eth_call", "eth_getCode", "eth_getStorageAt", "eth_getBalance",
+    "eth_getTransactionCount", "eth_getProof",
+})
 
 
 def read_env_file(path: Path) -> dict[str, str]:
@@ -373,7 +377,7 @@ class RpcPool:
         historical = False
         historical_depth = 0
         blocknum = None
-        if method == "eth_call" and params and isinstance(params[-1], str) and params[-1].startswith("0x"):
+        if method in HISTORICAL_STATE_METHODS and params and isinstance(params[-1], str) and params[-1].startswith("0x"):
             try:
                 blocknum = int(params[-1], 16)
                 heads = [getattr(e, "last_head", 0) for e in self.endpoints if e.chain == chain and getattr(e,"last_head",0)>0]
@@ -385,19 +389,37 @@ class RpcPool:
                      (endpoint_alias is None or e.alias == endpoint_alias)]
         public_all=[e for e in all_chain if not e.alias.startswith("alchemy_")]
         alchemy_all=[e for e in all_chain if e.alias.startswith("alchemy_")]
+        capability_gated = method == "eth_getLogs" or method.startswith("debug_") or method.startswith("trace_") or (method in HISTORICAL_STATE_METHODS and historical)
+        def method_allowed(ep: Endpoint) -> bool:
+            # Method/capability manifests are intentionally incomplete for ordinary reads.
+            # Try those against the public pool; keep logs, archive calls, and traces strict.
+            if not capability_gated:
+                return True
+            return ep.capabilities is not None and method in ep.capabilities
         method_public=[e for e in public_all if
-                    (method in e.capabilities if e.capabilities is not None else True) and
+                    method_allowed(e) and
                     (requested_span is None or (e.max_log_span is not None and requested_span<=e.max_log_span) or
                      (requested_span == 1 and e.max_log_span is None)) and
                     (not historical or (e.archive and (blocknum==e.archive_probe_block or historical_depth<=e.archive_max_depth_blocks)))]
         eligible = [e for e in all_chain if
-                    (method in e.capabilities if e.capabilities is not None else True) and
+                    method_allowed(e) and
                     (requested_span is None or (e.max_log_span is not None and requested_span <= e.max_log_span) or
                      (requested_span == 1 and e.max_log_span is None)) and
                     (not historical or (e.archive and (blocknum==e.archive_probe_block or historical_depth<=e.archive_max_depth_blocks)))]
         fallback_reason = "all_public_failed"
-        if method == "eth_getLogs" and requested_span and public_all and not method_public:
-            fallback_reason = "public_method_depth_unsupported"
+        if not public_all:
+            fallback_reason = "no_public_endpoint_configured"
+        elif not method_public:
+            if all(e.disabled_reason for e in public_all):
+                fallback_reason = "public_endpoint_disabled"
+            elif method.startswith("debug_") or method.startswith("trace_") or (method == "eth_getLogs" and not any(e.capabilities and method in e.capabilities for e in public_all)):
+                fallback_reason = "public_method_unverified"
+            elif method == "eth_getLogs":
+                fallback_reason = "public_log_span_unverified"
+            elif method in HISTORICAL_STATE_METHODS and historical:
+                fallback_reason = "public_historical_depth_unverified"
+            else:
+                fallback_reason = "public_route_unavailable"
         tried_public: set[str] = set()
         allow_alchemy=False
         attempt_limit = retries + 1 if retries is not None else max(3, len(public_all) + 1)
