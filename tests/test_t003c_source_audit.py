@@ -1,6 +1,7 @@
 import unittest
 
-from tools.t003c_source_audit import AuditError, SourceSnapshot, compare_snapshots
+from tools.t003c_source_audit import (AuditError, SourceSnapshot,
+                                     compare_event_records, compare_snapshots)
 
 
 def log(index=0, data="0xaabb"):
@@ -37,6 +38,13 @@ class SourceAuditTests(unittest.TestCase):
                                    from_block=51666919, to_block=51666928)
         self.assertEqual(result["status"], "MISMATCH")
         self.assertEqual(len(result["mismatches"]), 1)
+
+    def test_event_crosscheck_is_explicitly_not_window_completeness(self):
+        result = compare_event_records(log(), log())
+        self.assertEqual(result["status"], "EVENT_MATCH")
+        self.assertIn("does_not_establish_window_completeness", result["scope"])
+        changed = log(data="0x00")
+        self.assertEqual(compare_event_records(log(), changed)["status"], "EVENT_MISMATCH")
 
     def test_empty_responses_are_valid_only_with_explicit_completeness_and_ledger(self):
         a, b = snapshot("blockscout", []), snapshot("public_rpc", [])

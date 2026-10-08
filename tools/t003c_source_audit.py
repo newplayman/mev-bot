@@ -93,6 +93,21 @@ def digest(records: list[dict[str, Any]]) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+def compare_event_records(left: dict[str, Any], right: dict[str, Any]) -> dict[str, Any]:
+    """Compare one preserved event from each source without implying window completeness."""
+    a, b = canonical_log(left), canonical_log(right)
+    same = a == b
+    return {
+        "status": "EVENT_MATCH" if same else "EVENT_MISMATCH",
+        "scope": "single_event_only; does_not_establish_window_completeness",
+        "left_sha256": digest([a]),
+        "right_sha256": digest([b]),
+        "canonical_equal": same,
+        "left": a,
+        "right": b,
+    }
+
+
 def compare_snapshots(left: SourceSnapshot, right: SourceSnapshot,
                       *, from_block: int, to_block: int) -> dict[str, Any]:
     left.validate(from_block, to_block)

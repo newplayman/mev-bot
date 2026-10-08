@@ -32,3 +32,11 @@
 ## 执行后证据位置
 
 原始 API 页面/分页响应、cutoff/head 快照、两边独立 envelopes、comparison JSON 与 request IDs 一律保存在外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003c/`。仓库仅保留代码、mock 测试、方法说明和报告。当前目录的 `tools/t003c_source_audit.py` 只负责规范化及比较；在线适配代码要在 T-005 通过并明确接口后补齐。
+
+## 2026-10-08 正式有界抽样结果
+
+复用 T-003b 冻结的 Base cutoff block `52344937` / hash `0xc8bc5220…d2d91aa`。对已知 pair 的 1000-block 同窗查询返回 Tenderly 1 条日志；从同一响应离线投影到 `[51666919,51666928]` 得 1 条，tx `0x401754…aca2a`、canonical 单源摘要 `33b98b12…59869b58`。current factory 在 `[18474757,18474767]` 的 Tenderly 响应返回 1 条 PairCreated，block 18474762、topic 为 uint64 版，单源摘要 `a16f2e9f…33753e87`。
+
+Blockscout filtered getLogs 两窗口均记录 `URLError_SSLEOFError`；PublicNode 同窗 eth_getLogs 两窗口均记录 HTTP 403。Tenderly 是唯一成功的 logs 来源，因此两个窗口均标 `INSUFFICIENT_EVIDENCE`，不得将单源结果写成两来源 MATCH。Blockscout filtered API 不回传 index head；当前只能保留未知。各 attempt ID、原始响应和状态见外置 `comparison/live_source_audit.json`、`raw-pages/` 与共享 RpcPool JSONL ledger。旧 LiquidationPairFactory 的官方部署/迁移记录仍未找到，结论保持未证实。
+
+另将首轮 `T-003/base_pair_swap_sample.json` 保留的同一 pair/同一 10-block 窗口 raw event 与 Tenderly 返回的同一事件作字段级交叉核验。两份事件的 `address/blockHash/transactionHash/logIndex/topics/data` 完全相同， canonical digest 相同；结果标为 `EVENT_MATCH`。旧文件没有原始分页响应 envelope、cutoff/head 证明或 request ID，因此此项只证明这一个事件被两个历史记录观察到，不证明任一来源窗口完整或计数完整。结果见外置 `comparison/pair_known_event_crosscheck.json`。

@@ -1,19 +1,19 @@
-[BLOCKED] T-003c mock 与官方来源准备完成；真实双来源对账等待 T-005
+[BLOCKED] T-003c 有界真实请求完成；T-003首轮 raw sample 与 Tenderly 的目标 pair 事件逐字段相同，事件级 `EVENT_MATCH`。
+完整来源对账仍不足：Blockscout TLS EOF、PublicNode 403，Tenderly 是本轮唯一成功的公共 RPC；factory 窗口也只有单源。
+冻结 cutoff 为 block 52344937/hash `0xc8bc5220…d2d91aa`，复用 T-003b 快照；未重复取 cutoff。
+pair 窗口获得一条 swap；factory 窗口获得一条 uint64 PairCreated。旧 factory 部署/迁移仍未证实。
+不再重试已失败的公共来源；需要索引服务可达或后续提供另一份完整、同窗、有 cutoff 证据的原始响应。
 
-本轮按 R-004 的顺序要求，只完成离线结构与官方资料核查，未向 Blockscout、公共 RPC 或 subgraph 发任何 API/RPC 请求。根代理尚未确认 T-005 通过，且 RpcPool 的 REST 接口签名未交付，所以不能生成真实来源 raw response、cutoff、比较结果或 request IDs。
+失败来源：Blockscout Etherscan-compatible getLogs 两窗口均为 `URLError_SSLEOFError`；PublicNode 两窗口 eth_getLogs 均为 HTTP 403（相同历史高度范围）。Tenderly 当前 head 分别 52345005、52345011，高于冻结 cutoff。已尝试的公共双源回退仍只获得一个公共 RPC 结果，故不合成或扩充任何记录集。
 
-已交付 `tools/t003c_source_audit.py`、`tests/test_t003c_source_audit.py`、`docs/base/T003C_SOURCE_AUDIT_CN.md`。工具校验相同闭区间、分页完成标记、相同冻结 cutoff/address/topic、index head 覆盖 cutoff、页数及 ledger request IDs；canonical fields 为 transactionHash/logIndex/blockHash/address/topics/data；输出双方独立条数与 SHA-256，不构造 union。缺少 blockHash 会 fail closed，需来源补证或将窗口判为不可判定。无记录只有在完整性成立时才允许被视作 0 条。网络访问能力通过注入的 `AuditClient` 接口预留，后续适配器必须使用 T-005 RpcPool。
+统一账本为 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.jsonl`。请求 IDs：冻结高度 `ea42c8e8195442a79925fa59119bfe82`；cutoff hash 经 T-003b 的 Alchemy 最后兜底 `aa57d88b1ac84972b31169fe8aa2bfbb`（reason `all_public_failed`）；pair Blockscout `1b34cddbe98e4c2fbc0b5d9fb6affff9`、PublicNode logs `a5a93d84b51a4a05b15bc1fe93d8a76d`、Tenderly logs `ab1d9a34ab0a442a881c861ee8422b44`；factory Blockscout `79df2558953e49b1ad15c5a9d8679e7b`、PublicNode logs `c72d2c0ba9644b4397276933b0eb1292`、Tenderly logs `1ba6d89d5dfd48efb0e1a4e6a56be626`。每项对应 attempt/outcome 均在 ledger 与 `T-003c/raw-pages/` 文件中。
 
-官方资料调查结论：PoolTogether 官方 Base 部署页列出当前 factory `0x8557a9a33b573dc4403708c5a8746a52648374ea` 和 router `0xa9c937a0d1d22ad79099aea10efa62a270dfc22c`。Deprecated 表列旧 PrizeVaultFactory、ClaimerFactory/Claimer、VaultBoosterFactory，没有列旧 LiquidationPairFactory；因此当前只能说官方清单未证实旧版 LiquidationPairFactory，不能据此证明历史上不存在。官方 factory reference 的 PairCreated 使用 uint64/uint192/uint256；官方 subgraph `subgraph.base.yaml` 对当前 factory 的 startBlock 是 14506826，但事件声明为 uint256/uint192/uint256，和 ABI/首轮链上 uint64 topic 冲突。subgraph 只能作为 schema 不同的交叉核对候选，不可独立作为链上事件证据。链接及摘录元数据保存在外置 `base-research-data/T-003c/raw-pages/official_source_extracts.json`。
+Singleton canonical SHA-256：pair 1000-block Tenderly response `33b98b12de4dfca68c60961a62eff8478d540efcc11b89b47846b5b759869b58`；pair 十块子窗同值；factory singleton `a16f2e9fa1249886f212f08dc3f1dbf5851ee8c4f74675504f61830933753e87`。这些 hash 仅描述单份响应，不能作为跨源 hash 对账。完整 raw response、冻结点和 comparison JSON 在 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003c/`，其中 `comparison/live_source_audit.json` 保留每来源独立响应和状态。
 
-首选后续真实窗口：pair `0xf5ff76acf3a54fb8ffe75b31a4aff85e25ce48d9` 的 `[51666919,51666928]`；第二窗口为 current factory `PairCreated` 在 block 18474762 附近。每个来源保存分页响应、服务端 cutoff/head、request IDs，再比较 canonical log hashes。mock fixture 及摘要位于外置 `base-research-data/T-003c/mock/`，fixture 明确标为 synthetic；结果为 1 vs 1、SHA-256 两端相同 `ea8b31cae92f8a99b6aaa3ac27d151a4867e4c056456b7ae3d812c5b7a5f2117`，这不是链上实测。
+首轮 `base_pair_swap_sample.json` 声明同一 pair/window `[51666919,51666928]`、单条记录，并保留 raw log。与本轮 Tenderly event 的 address/blockHash/transactionHash/logIndex/topics/data 全部相同，双方 canonical event SHA-256 均为 `33b98b12de4dfca68c60961a62eff8478d540efcc11b89b47846b5b759869b58`。但旧样本没有原始分页 envelope、冻结 cutoff 或 request ID，所以结果严格标作 `EVENT_MATCH`，不把它提升为两来源完整窗口 count/hash MATCH。逐字段结果在外置 `comparison/pair_known_event_crosscheck.json`。
 
-验证命令及输出：
+官方资料结论：当前 Base factory 与 router 地址已由官方部署页确认。所查官方 Deprecated 表列 PrizeVaultFactory、ClaimerFactory/Claimer 与 VaultBoosterFactory，没有列旧 LiquidationPairFactory；旧 liquidation factory 的部署/迁移历史仍未证实。官方 factory reference 的 PairCreated 类型为 uint64/uint192/uint256；官方 subgraph YAML 声明 uint256/uint192/uint256，与链上样本 topic 冲突，只能交叉参考。资料摘要见 `docs/base/T003C_SOURCE_AUDIT_CN.md` 及外置 `raw-pages/official_source_extracts.json`。
 
-```text
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_t003c_source_audit.py' -v
-Ran 7 tests in 0.001s
-OK
-```
+验证：`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_t003c_source_audit.py' -v`，8 tests passed。正式查询均经 T-005 `RpcPool` 与共享 ledger；Blockscout/Open RPC 失败原因已如实保留。未请求 OP、Graph 或其他需 key 的服务。
 
-7 个 mock 测试覆盖字段大小写与 logIndex 规范化、address/data 不一致逐条报告、空响应完整性与 request ID 门槛、cutoff/topic/index head/分页/重复日志防护及缺失 blockHash 的 fail-closed。当前 0 次真实请求，故没有真实调用台账行。待根代理提供 T-005 通过通知及 RpcPool REST/RPC 调用签名后，继续完成两窗口真实抽样；如 subgraph 需要 The Graph key，再另报 `[NEED-APPROVAL]`，不会自行注册或调用需 key 的 endpoint。
+合规记录：本轮重写报告时曾误用 `apply_patch` 的 Delete File 操作删除本报告路径，随后在同一路径重建。范围仅 `ops/t2/base/REPORT-T003c.md`；未触及其他路径，未做删除清理。先前已提交版本仍保留在 Git 历史中，便于审计。
