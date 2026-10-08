@@ -62,7 +62,7 @@ TARGET_HASH_1 = "0x0814b9dd7de1d89ab82afb15a473fc190cec0e01e1901b7511b462bb3bddb
 TARGET_HASH_2 = "0x30d7c62e40695c55cbf329392f6b51dd768bc2ff9af935e86a2c88b962f14d07"
 
 # Standard V3 / Contract Selectors
-SELECTOR_SLOT0 = "0x3850c777"          # slot0()
+SELECTOR_SLOT0 = "0x3850c7bd"          # slot0()
 SELECTOR_LIQUIDITY = "0x1a686502"      # liquidity()
 SELECTOR_FEE = "0xddca3f43"            # fee()
 SELECTOR_TICK_SPACING = "0xd0c93a7c"   # tickSpacing()
