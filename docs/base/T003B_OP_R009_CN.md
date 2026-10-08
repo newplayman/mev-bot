@@ -1,0 +1,34 @@
+[DONE] R-009 OP PoolTogether 地址日志小样本：PRO 分页可用；仅完成一个高活跃 WETH/WETH pair，整体机会净收益仍未证实。
+证据：pair `0xe288c8a0cebaca52e68b1414b03fe0625af0698c` 取得 801 条 Swap 日志（block 149140506–157940999），最后游标为空；3 笔 `tx.from` 指向同一 EOA。
+限制：两笔 receipt 核验失败，无法确认 WETH 转账、L2/L1 费用或净 ETH 收益；日志 amountOut−amountIn 不是 PnL。
+下一步：如继续，只补可审计的 receipt/内部 native 流证据，再扩到其他 pair；本报告未做 74 pair 全量普查。
+
+## 来源与方法
+
+OP 主网官方部署页列出 PoolTogether TpdaLiquidationPairFactory 地址 `0x80F86691632d9863E6bCaa472e5c34574F77c7D1`；官方 factory reference 描述 pair 创建与查询接口。读取均为只读，经 `RpcPool` 的 Blockscout PRO 地址日志接口及 OP 公共 RPC 完成，没有调用 Base PRO、Alchemy 或交易接口。
+
+- [PoolTogether Optimism deployments](https://dev.pooltogether.com/protocol/deployments/optimism/)
+- [TpdaLiquidationPairFactory reference](https://dev.pooltogether.com/protocol/reference/liquidator/tpdaliquidationpairfactory/)
+- [TpdaLiquidationPair reference](https://dev.pooltogether.com/protocol/reference/liquidator/tpdaliquidationpair/)
+
+数据时间：外置原始记录 UTC 2026-10-08 19:12–19:18；链 ID 10。所有页面响应和分页游标均保存于 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/OP-r009/`，分页汇总为 `pair_weth_weth_pagination_checkpoint.json`。页面逐个保存请求/尝试 ID、时间、响应哈希和游标；日志正文没有拷入仓库。
+
+## 覆盖结果
+
+- factory 地址首页面返回 50 条 `PairCreated` 记录，游标仍在 block 120450343 / index 50。它只是第一页，不代表 74 个 pair 的完整枚举。
+- 两个近期新建 pair（`0x27e481e9f56a2f30b34eb14f2864ec8f3ad8cb10`、`0x8c078451d631d00d0aebc6b5fa0de7de1d762624`）各取一页，均为 0 条日志。这只说明所查 pair 当前未返回事件，不说明其他 pair 无活动。
+- 优先检查的同币 WETH/WETH pair `0xe288c8a0cebaca52e68b1414b03fe0625af0698c`，topic 为 `0x6abc2d6699315cdd965afdaa01e9bfd32b512397f6ed431a17b64af87b2c3555`。首页面 50 条，后续 16 页全部成功，总计 801 条、801 个不同交易，block 范围 149140506–157940999，最终 `next_page_params=null`。这是该 pair 在返回历史中的完整分页结果，不是全 factory 覆盖。
+- 801 条事件记录的 sender/receiver indexed topic 各有 9 个不同地址。该 topic 身份不等于交易发送者：首三笔交易经 OP 公共 RPC 查询后，`tx.from` 均为 `0x97cefd7176c68d2156e2382bf3cc195e1fed5c1b`，`to` 均为 `0xe3d7b0ce028d502a8af00637244296d29fec7821`。这三笔样本不能外推到全部 801 笔。
+- 外置检查点统计 801 条事件的 `amountOut > amountIn`，事件差额总和 `725333827937268973` raw units；它只是池事件字段之间的差，不是交易账户净收益、净 ETH 或可实现套利收益，不能用作盈利结论。
+
+## 请求与收据证据
+
+首批地址日志页 request IDs：factory `1a30678373254afbabb6af629a85ef70`；近期 pair 页面 `31b7d91c97464a6392053d480c25dfe8`、`33d926f1f6564b76948b6b61a5f61f77`；WETH/WETH 首页 `9bab4d0e7d604bd9b9da06421fb1c78a`。续页的 16 个 request IDs、attempt IDs、响应 hash 和 cursor 均在外置 checkpoint 中。首笔页面 credits_remaining 为 99,840，最后续页为 99,360；接口没有提供可确认的单请求 credits-used 字段。
+
+三笔 `eth_getTransactionByHash` 公共 RPC 请求 IDs：`34506eb79dea4ac39895665825d58691`、`9942ec55a6024be08a3697c6b2c87611`、`3b9595ddedd64326bb8e6fc0972e1e83`；三笔均返回交易元数据。
+
+随后两笔 `eth_getTransactionReceipt` 查询失败（外置结果记录为 `RpcCallError`）；一次 OP 公共节点查询样本对应的 request IDs 为 `ec1852126b5244619ab583f2c8e52b58`、`c4773eeef7d94c8da238b0e3837f51d9`。失败结果没有 receipt body，所以无法核验 WETH `Transfer`、receipt gas/费用或 L1 data fee。该错误样本文件也没有完整保留 request/attempt metadata，且本次只读 canonical ledger 的相关结果中未找到这两个 ID；因此失败原因不可从统一账本独立复核。没有继续重试、切到 Alchemy 或扩展 receipt 请求。
+
+## 结论与缺口
+
+已证明 OP Blockscout PRO 地址日志分页可用于小规模历史读取，且一个 WETH/WETH 活跃 pair 有 801 个已分页事件及 3 笔交易发送者样本。尚无证据证明任何事件造成实际净利润；没有 receipt/费用/最终资产流核验，也没有全量 pair、完整参与者或执行者画像。继续价值最高的是修复/确认 OP 公共 RPC 的只读 receipt 可用性并补同一批最多两笔交易的 receipt 与 WETH/ETH 费用闭环；若仍不可用，就把盈利结论保持为未知，不用事件差额代替。
