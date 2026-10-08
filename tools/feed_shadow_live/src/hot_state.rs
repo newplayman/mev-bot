@@ -455,6 +455,7 @@ fn parse_u256_hex_or_dec(s: &str) -> Result<U256, String> {
 /// 状态演进模拟器中已知的账户快照信息
 #[derive(Clone, Debug)]
 struct EvolvingAccount {
+    account_known: bool,
     is_present: bool,
     was_deleted: bool,
     balance: U256,
@@ -569,6 +570,7 @@ pub fn apply_canonical_diff(
         let entry = accounts_state
             .entry(addr)
             .or_insert_with(|| EvolvingAccount {
+                account_known: false,
                 is_present: false,
                 was_deleted: false,
                 balance: U256::ZERO,
@@ -585,6 +587,7 @@ pub fn apply_canonical_diff(
                 code_hash,
                 code,
             } => {
+                entry.account_known = true;
                 entry.is_present = true;
                 entry.balance = *balance;
                 entry.nonce = *nonce;
@@ -603,6 +606,7 @@ pub fn apply_canonical_diff(
                 entry.code = code.clone();
             }
             PrefetchValue::AccountAbsent => {
+                entry.account_known = true;
                 entry.is_present = false;
             }
             PrefetchValue::Storage { value } => {
@@ -629,6 +633,7 @@ pub fn apply_canonical_diff(
                     let acc = accounts_state
                         .entry(*addr)
                         .or_insert_with(|| EvolvingAccount {
+                            account_known: false,
                             is_present: false,
                             was_deleted: false,
                             balance: U256::ZERO,
@@ -638,6 +643,7 @@ pub fn apply_canonical_diff(
                             storage: BTreeMap::new(),
                         });
                     acc.is_present = false;
+                    acc.account_known = true;
                     acc.was_deleted = true;
                     acc.balance = U256::ZERO;
                     acc.nonce = 0;
@@ -655,6 +661,7 @@ pub fn apply_canonical_diff(
                 let acc = accounts_state
                     .entry(*addr)
                     .or_insert_with(|| EvolvingAccount {
+                        account_known: false,
                         is_present: false,
                         was_deleted: false,
                         balance: U256::ZERO,
@@ -664,6 +671,7 @@ pub fn apply_canonical_diff(
                         storage: BTreeMap::new(),
                     });
                 acc.is_present = false;
+                acc.account_known = true;
                 acc.was_deleted = true;
                 acc.balance = U256::ZERO;
                 acc.nonce = 0;
@@ -676,6 +684,7 @@ pub fn apply_canonical_diff(
             let acc = accounts_state
                 .entry(*addr)
                 .or_insert_with(|| EvolvingAccount {
+                    account_known: false,
                     is_present: false,
                     was_deleted: false,
                     balance: U256::ZERO,
@@ -723,6 +732,7 @@ pub fn apply_canonical_diff(
                 }
                 // 原来不存在（Absent）或者刚刚被删除，现在被新建或重新创建
                 acc.is_present = true;
+                acc.account_known = true;
                 acc.balance = post_diff.balance.unwrap_or(U256::ZERO);
                 acc.nonce = post_diff.nonce.unwrap_or(0);
                 acc.code = post_diff.code.as_ref().map(|c| c.to_vec());
@@ -815,13 +825,13 @@ pub fn apply_canonical_diff(
             }
             MissingField::Storage(slot) => {
                 if let Some(acc) = acc_state {
-                    if !acc.is_present {
+                    if acc.account_known && !acc.is_present {
                         // 账户被销毁且未重建，storage 不存在（置零）
                         updated_done.value = PrefetchValue::Storage { value: U256::ZERO };
                     } else if let Some(v) = acc.storage.get(slot) {
                         // 已被更新（包含置 0）
                         updated_done.value = PrefetchValue::Storage { value: *v };
-                    } else if acc.was_deleted {
+                    } else if acc.account_known && acc.was_deleted {
                         // 关键：账户曾被销毁后重建，但未重新写入此 slot：旧 storage 已被彻底销毁，不可沿用旧值，值为 0！
                         updated_done.value = PrefetchValue::Storage { value: U256::ZERO };
                     }
@@ -1845,6 +1855,57 @@ mod tests {
         assert!(
             fake_read.is_none(),
             "untracked slot must remain missing; no fake zeroes allowed"
+        );
+    }
+
+    #[test]
+    fn test_known_storage_without_account_does_not_become_absent() {
+        let parent_anchor = make_test_anchor(100, 1);
+        let mut parent = make_test_frame(parent_anchor, 1_000_000, 1);
+        let address = parent.dones[0].request.address;
+        let slot = match parent
+            .dones
+            .iter()
+            .find(|d| {
+                d.request.address == address && matches!(d.request.field, MissingField::Storage(_))
+            })
+            .unwrap()
+            .request
+            .field
+        {
+            MissingField::Storage(slot) => slot,
+            _ => unreachable!(),
+        };
+        parent.dones.retain(|d| {
+            !(d.request.address == address && d.request.field == MissingField::Account)
+        });
+        parent.snapshot.entries = parent.dones.clone();
+        let next_anchor = make_test_anchor(101, 2);
+        let diff = BlockDiffEvidence {
+            head: CanonicalBlockHeader {
+                number: 101,
+                hash: next_anchor.hash,
+                parent_hash: parent_anchor.hash,
+                timestamp: 0,
+            },
+            tx_count: 0,
+            canonical_tx_hashes: vec![],
+            traces: vec![],
+            is_pool_logs_only: false,
+        };
+        let next = apply_canonical_diff(&parent, &diff, None, 2_000_000).unwrap();
+        let storage = next
+            .dones
+            .iter()
+            .find(|d| {
+                d.request.address == address && d.request.field == MissingField::Storage(slot)
+            })
+            .unwrap();
+        assert_eq!(
+            storage.value,
+            PrefetchValue::Storage {
+                value: U256::from(8888)
+            }
         );
     }
 
