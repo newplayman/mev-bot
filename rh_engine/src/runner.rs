@@ -2081,11 +2081,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 stop_flag.store(true, Ordering::SeqCst);
                 continue;
             }
-            if args.t019_canonical_prefetch && startup_catchup_ready {
-                if worker.enable_validated_head_prefetch().is_err(){
-                    gate.halt("BLOCK_FINAL_PREFETCH_DISCONNECTED");
-                    stop_flag.store(true,Ordering::SeqCst);continue;
-                }
+            if args.t019_canonical_prefetch && startup_catchup_ready
+                && worker.enable_validated_head_prefetch().is_err(){
+                gate.halt("BLOCK_FINAL_PREFETCH_DISCONNECTED");
+                stop_flag.store(true,Ordering::SeqCst);continue;
             }
             let drops = counters.dropped.load(Ordering::Relaxed);
             let parse_errors = counters.parse_errors_node.load(Ordering::Relaxed);
