@@ -1,0 +1,27 @@
+{
+  "user_agent": "Mozilla/5.0 base-research/0.1",
+  "chains": {
+    "base": {
+      "chain_id": 8453,
+      "endpoints": [
+        {"alias":"base_public","url":"https://mainnet.base.org","transport":"http","enabled":true,"source":"https://docs.base.org/base-chain/quickstart/connecting-to-base","notes":"Base public RPC; free, rate limited, best effort. Public endpoint namespace restrictions apply."},
+        {"alias":"base_publicnode","url":"https://base-rpc.publicnode.com","transport":"http","enabled":true,"source":"https://base.publicnode.com/","notes":"PublicNode's official Base gateway page publishes this free endpoint without a key; archive access is separately gated; use low-rate public path."},
+        {"alias":"base_publicnode_ws","url":"wss://base-rpc.publicnode.com","transport":"ws","enabled":true,"source":"https://base.publicnode.com/","notes":"PublicNode official Base page lists a WS RPC endpoint; read-only method handshake only."},
+        {"alias":"base_developer_access","url":"https://developer-access-mainnet.base.org","transport":"http","enabled":true,"source":"https://blog.base.org/base-mainnet-is-open-for-builders","notes":"Base official blog identifies this as rate-limited public builder RPC. Source is historical; current availability is determined only by low-rate probe."},
+        {"alias":"base_tenderly","url":"https://base.gateway.tenderly.co","transport":"http","enabled":true,"source":"https://tenderly.co/blog/changelog/tenderly-now-supports-base-mainnet-goerli-testnet/","notes":"Tenderly official changelog identifies the Base production node host. No key embedded; actual anonymous access is determined by probe."},
+        {"alias":"base_tenderly","url":"https://base.gateway.tenderly.co","transport":"http","enabled":false,"source":"https://raw.githubusercontent.com/ethereum-lists/chains/master/_data/chains/eip155-8453.json","notes":"Chainlist-listed candidate; disabled pending terms/no-key verification."},
+        {"alias":"base_blockscout","url":"https://base.blockscout.com/api/v2","transport":"rest","enabled":true,"source":"https://docs.blockscout.com/devs/apis","notes":"Read-only REST API; separate provider class, low rate; address-log page interface."}
+      ]
+    },
+    "optimism": {
+      "chain_id": 10,
+      "endpoints": [
+        {"alias":"op_public","url":"https://mainnet.optimism.io","transport":"http","enabled":true,"source":"https://raw.githubusercontent.com/ethereum-lists/chains/master/_data/chains/eip155-10.json","notes":"Chainlist-listed public endpoint; current user's explicit instruction suspends all OP network probes until config correction."},
+        {"alias":"op_publicnode","url":"https://optimism-rpc.publicnode.com","transport":"http","enabled":false,"source":"https://raw.githubusercontent.com/ethereum-lists/chains/master/_data/chains/eip155-10.json","notes":"Chainlist-listed candidate; disabled pending first-party proof of no-key access and acceptable automated-use terms."},
+        {"alias":"op_publicnode_ws","url":"wss://optimism-rpc.publicnode.com","transport":"ws","enabled":false,"source":"https://raw.githubusercontent.com/ethereum-lists/chains/master/_data/chains/eip155-10.json","notes":"OP probe suspended pending user config correction."},
+        {"alias":"op_tenderly","url":"https://optimism.gateway.tenderly.co","transport":"http","enabled":false,"source":"https://raw.githubusercontent.com/ethereum-lists/chains/master/_data/chains/eip155-10.json","notes":"Chainlist-listed candidate; disabled pending terms/no-key verification."},
+        {"alias":"op_blockscout","url":"https://optimism.blockscout.com/api/v2","transport":"rest","enabled":true,"source":"https://docs.blockscout.com/devs/apis","notes":"Read-only REST API; OP probing suspended until user corrects configured chain URL."}
+      ]
+    }
+  }
+}

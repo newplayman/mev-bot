@@ -37,8 +37,19 @@ Alchemy 免费 `eth_getLogs` 文档写明 Base / OP 单次跨度 10 blocks，响
 
 `research/base/rpc_pool.py` 的 `RpcPool.from_env(ledger_path=...)` 只解析 `RPC_BASE_ALCHEMY_HTTP` 与 `RPC_OP_ALCHEMY_HTTP`；空变量跳过，不运行 shell。默认还纳入公共 Base / OP HTTP 端点。每个 endpoint 首次使用时先校验 chain ID：Base 必须为 8453，OP 必须为 10；不匹配会禁用端点并 fail closed。方法白名单拒绝所有未允许的调用（包括广播、签名与写方法）；按 endpoint 轮转、速率限制和失败退避，按方法计数。调用方必须指定独立台账路径；同一路径同时运行的第二个进程会被拒绝。
 
-Mock 测试不依赖网络，覆盖安全 env 解析、读方法白名单、计数和台账、失败调用记账、重启恢复、共享额度与 80% 降速、同路径并发互斥、链 ID 错配 fail closed。
+T-002 原始 mock 覆盖安全 env 解析、读方法白名单、计数和台账、失败调用记账、重启恢复、共享额度与 80% 降速、链 ID 错配 fail closed。T-005 扩展 mock 增加并行账本、公共池路由、熔断恢复、来源一致性和 REST 元数据覆盖。
 
+## T-005 公共池复测（2026-10-09）
+
+清单位于 `research/base/public_rpc_endpoints.json`，并由 `RpcPool.from_env` 读取；能力结果保存在 `research/base/public_rpc_capability_manifest.json`。候选来源包含 ethereum-lists/chains 的 Base (8453)、OP (10) RPC 字段，以及 Base 官方、PublicNode、Tenderly 官方页面。此次探测只访问 Base；OP 端点已配置为暂停，等待用户纠正配置后再探测，未尝试绕开配置问题。
+
+固定 UA 为 `Mozilla/5.0 base-research/0.1`。外置探测产物 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/public_probe.json` 记录逐 provider 结果。四端点均确认 chain ID `0x2105`。在本次低频小样本中，`base-rpc.publicnode.com` 与 `base.gateway.tenderly.co` 对 factory `eth_getLogs` 的 1、10、100、1000 块请求均成功；`mainnet.base.org` 对这些跨度实际发送后均返回 HTTP 429，`developer-access-mainnet.base.org` 均返回 HTTP 503。这里的 HTTP 错误是真实发出的请求结果，不等价于端点永久不支持这些跨度。receipt 在 mainnet.base.org 与 Tenderly 成功，在 PublicNode 返回 403、developer-access 返回 503。历史约 100,000 块的 WETH `decimals()` eth_call 在 mainnet.base.org、developer-access、Tenderly 成功；据此 manifest 仅记录已测 100,000 块深度上限，不外推更远历史。PublicNode 的该 eth_call 返回 403。四家 trace 方法均未成功：响应为 HTTP 401/403/429 或 JSON-RPC `-32601`，故不标记支持。
+
+PublicNode WebSocket 成功返回 `eth_chainId` 与 `eth_blockNumber`；Flashblocks WS 握手/首帧尝试失败，错误类为 `ConnectionClosedError`。Blockscout REST 请求在 TLS 连接阶段得到 `URLError_SSLEOFError`，没有 HTTP 状态或响应体，属于当前客户端传输证据不足，不能据此判定服务不可用。头块交错轮询的小样本观察到多个相同高度首次可见时刻，最大观察间隔约 17 秒；这些时间差受轮询间隔约束，仅作采样观察，不是排序保证或稳定传播优势。
+
+统一请求账本位于 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.jsonl`，快照同目录 `base_rpc_requests.json`。每个 attempt 的 `begin` 事件是唯一计数来源；outcome 使用相同 request/attempt ID，不重复累计。URL、key 和异常 message 不写入。此次有界探测按 endpoint 定向，未验证 Alchemy 兜底比例，不能声称其低于 10%；免费额度与 CU 基线未知。
+
+Blockscout 只读接口为 `RpcPool.get_json` / `get_blockscout_logs` / `get_address_logs`，固定官方 host/path allowlist，不接受调用方任意 URL；Etherscan 兼容 API 只放行 `module=logs&action=getLogs`。v2 的 `next_page_params` 原样保留供下游分页。REST/JSON-RPC/WS 请求共用 ledger 与跨进程 provider 限速。新直连检查 `python3 research/base/rpc_direct_lint.py` 覆盖 `research/base` 与 `tools/t003*.py`；当前会阻止含 4 处旧直连的 `tools/t003_pooltogether_census.py`，该 legacy 文件未运行。
 ## 官方来源
 
 - [Alchemy Free 与其他套餐的官方定价](https://www.alchemy.com/pricing)
@@ -51,3 +62,8 @@ Mock 测试不依赖网络，覆盖安全 env 解析、读方法白名单、计�
 - [Base 官方 `eth_getTransactionCount` 文档及 preconf HTTP 示例](https://docs.base.org/base-chain/api-reference/ethereum-json-rpc-api/eth_getTransactionCount)
 - [Base 官方 mainnet 环境配置中的 Flashblocks WebSocket 地址](https://github.com/base/base/blob/main/.env.mainnet)
 - [Base 官方 Flashblocks WebSocket proxy 说明](https://github.com/base/flashblocks-websocket-proxy)
+- [ethereum-lists/chains Base (8453) RPC 列表](https://raw.githubusercontent.com/ethereum-lists/chains/master/_data/chains/eip155-8453.json)
+- [ethereum-lists/chains OP Mainnet (10) RPC 列表](https://raw.githubusercontent.com/ethereum-lists/chains/master/_data/chains/eip155-10.json)
+- [PublicNode 官方 Base 网关与公开 HTTP/WS 端点](https://base.publicnode.com/)
+- [Base 状态页：公共 RPC 变更](https://status.base.org/)
+- [Blockscout 官方 API 文档](https://docs.blockscout.com/devs/apis)
