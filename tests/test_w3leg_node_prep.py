@@ -248,3 +248,276 @@ def test_anti_whitewashing_fixture_source_attribution():
     res = asyncio.run(collector.run_collector_loop(max_duration_s=0.5))
     summary_dict = res.to_dict()
     assert summary_dict["evidence"]["source_attribute"] == "FIXTURE"
+
+
+def test_nitro_ws_single_connection_out_of_order_sub_ids(capsys):
+    # 1. 测试单连接双订阅响应乱序返回：id 2 (logs) 先于 id 1 (newHeads) 返回
+    messages = [
+        {"jsonrpc": "2.0", "id": 2, "result": "0xsub_logs_reordered"},
+        {"jsonrpc": "2.0", "id": 1, "result": "0xsub_heads_reordered"},
+        {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+                "subscription": "0xsub_heads_reordered",
+                "result": {
+                    "number": "0x400",  # 1024
+                    "hash": "0xhash1024",
+                    "parentHash": "0xhash1023",
+                    "timestamp": hex(1700000100),
+                },
+            },
+        },
+        {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+                "subscription": "0xsub_logs_reordered",
+                "result": {
+                    "address": "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
+                    "topics": ["0x1111"],
+                    "data": "0x00",
+                    "blockNumber": "0x400",
+                    "blockHash": "0xhash1024",
+                    "transactionHash": "0xtx1024",
+                    "logIndex": "0x3",
+                    "removed": False,
+                },
+            },
+        },
+    ]
+    transport = FakeWsTransport(scripted_messages=messages)
+    guard = HostGuardrail(mock_disk_used_pct=30.0, mock_nice_level=19)
+    lag_guard = HeadLagGuardrail(mock_now_s=1700000105.0)
+    collector = NitroWSShadowCollector(
+        guardrail=guard,
+        lag_guard=lag_guard,
+        is_mock_fixture=True,
+        stream_to_stdout=True,
+        transport=transport,
+    )
+    summary = asyncio.run(collector.run_collector_loop(max_duration_s=2.0))
+    assert summary.exit_code == 0
+    assert summary.newheads_received == 1
+    assert summary.logs_received == 1
+
+    captured = capsys.readouterr()
+    lines = [json.loads(line) for line in captured.out.strip().splitlines() if line.strip()]
+    assert len(lines) == 3
+    assert lines[0]["type"] == "CANONICAL_HEAD"
+    assert lines[0]["block_number"] == 1024
+    assert lines[1]["type"] == "FILTERED_LOG"
+    assert lines[1]["log_index"] == 3
+    assert lines[1]["tx_hash"] == "0xtx1024"
+    assert lines[1]["block_hash"] == "0xhash1024"
+    assert lines[1]["removed"] is False
+    assert "wall_ns" in lines[1] and "mono_ns" in lines[1]
+
+
+def test_logs_subscription_address_whitelist_enforced():
+    guard = HostGuardrail(mock_disk_used_pct=30.0, mock_nice_level=19)
+    # 1. 尝试传入空白名单地址列表，必须刚性拦截
+    collector = NitroWSShadowCollector(guardrail=guard, is_mock_fixture=True, transport=FakeWsTransport())
+    with pytest.raises(SecurityDisciplineViolation, match="SUBSCRIBE_LOGS_REQUIRES_WHITELIST_ADDRESSES"):
+        asyncio.run(collector.subscribe_logs(FakeWsTransport(), addresses=[]))
+
+    # 2. 尝试传入畸形地址
+    with pytest.raises(SecurityDisciplineViolation, match="INVALID_WHITELIST_ADDRESS"):
+        NitroWSShadowCollector(
+            guardrail=guard,
+            is_mock_fixture=True,
+            transport=FakeWsTransport(),
+            pool_address_whitelist=["0xinvalid"],
+        )
+
+
+def test_fake_mode_rejects_missing_transport():
+    # 离线 fixture 模式必须显式注入 transport，无注入立即拒绝，严禁隐式真实 socket
+    guard = HostGuardrail(mock_disk_used_pct=30.0, mock_nice_level=19)
+    collector = NitroWSShadowCollector(guardrail=guard, is_mock_fixture=True, transport=None)
+    summary = asyncio.run(collector.run_collector_loop(max_duration_s=1.0))
+    assert summary.exit_code == 86
+    assert "FIXTURE_MODE_REQUIRES_EXPLICIT_TRANSPORT" in summary.reason
+
+
+def test_guardrail_nice_level_check_all_fails():
+    # nice 优先级不足 19 时，check_all 刚性失败并拦截
+    g_low_nice = HostGuardrail(mock_disk_used_pct=40.0, mock_nice_level=0)
+    passed, reason = g_low_nice.check_all()
+    assert passed is False
+    assert "NICE_LEVEL_INSUFFICIENT" in reason
+
+    collector = NitroWSShadowCollector(guardrail=g_low_nice, is_mock_fixture=True, transport=FakeWsTransport())
+    summary = asyncio.run(collector.run_collector_loop(max_duration_s=1.0))
+    assert summary.exit_code == 85
+    assert "NICE_LEVEL_INSUFFICIENT" in summary.reason
+
+
+def test_p4_window_appears_during_active_session():
+    # 模拟在消息流运行中突发 P4 窗口：第 1 个块正常，随后 P4 标记被激活
+    state = {"p4_active": False}
+    messages = [
+        {"jsonrpc": "2.0", "id": 1, "result": "0xsub_heads"},
+        {"jsonrpc": "2.0", "id": 2, "result": "0xsub_logs"},
+        {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+                "subscription": "0xsub_heads",
+                "result": {
+                    "number": "0x1",
+                    "hash": "0x1",
+                    "parentHash": "0x0",
+                    "timestamp": hex(1700000000),
+                },
+            },
+        },
+        # 此时 P4 窗口生效，下一帧将触发中止
+        {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+                "subscription": "0xsub_heads",
+                "result": {
+                    "number": "0x2",
+                    "hash": "0x2",
+                    "parentHash": "0x1",
+                    "timestamp": hex(1700000012),
+                },
+            },
+        },
+    ]
+
+    class P4TriggerFakeTransport(FakeWsTransport):
+        async def recv(self) -> str:
+            if self._msg_index >= 3:
+                state["p4_active"] = True
+            return await super().recv()
+
+    transport = P4TriggerFakeTransport(scripted_messages=messages)
+    guard = HostGuardrail(
+        mock_disk_used_pct=30.0,
+        mock_nice_level=19,
+        mock_p4_checker=lambda: state["p4_active"],
+    )
+    collector = NitroWSShadowCollector(
+        guardrail=guard,
+        lag_guard=HeadLagGuardrail(mock_now_s=1700000005.0),
+        is_mock_fixture=True,
+        transport=transport,
+    )
+    summary = asyncio.run(collector.run_collector_loop(max_duration_s=5.0))
+    assert summary.exit_code == 86
+    assert "P4_WINDOW_ACTIVE" in summary.reason
+
+
+def test_head_lag_drops_single_block_but_continues():
+    # 单块短 lag 超限丢弃：block 1000 延迟 65s (阈值 60s) 丢弃；block 1001 延迟 5s 正常接收
+    messages = [
+        {"jsonrpc": "2.0", "id": 1, "result": "0xsub_heads"},
+        {"jsonrpc": "2.0", "id": 2, "result": "0xsub_logs"},
+        {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+                "subscription": "0xsub_heads",
+                "result": {
+                    "number": "0x3e8",  # 1000
+                    "hash": "0xhash_lagged",
+                    "parentHash": "0x0",
+                    "timestamp": hex(1700000000),  # lag = 1700000065 - 1700000000 = 65s (>60s)
+                },
+            },
+        },
+        {
+            "jsonrpc": "2.0",
+            "method": "eth_subscription",
+            "params": {
+                "subscription": "0xsub_heads",
+                "result": {
+                    "number": "0x3e9",  # 1001
+                    "hash": "0xhash_normal",
+                    "parentHash": "0xhash_lagged",
+                    "timestamp": hex(1700000060),  # lag = 1700000065 - 1700000060 = 5s (<=60s)
+                },
+            },
+        },
+    ]
+    transport = FakeWsTransport(scripted_messages=messages)
+    guard = HostGuardrail(mock_disk_used_pct=30.0, mock_nice_level=19)
+    lag_guard = HeadLagGuardrail(mock_now_s=1700000065.0)
+    collector = NitroWSShadowCollector(
+        guardrail=guard,
+        lag_guard=lag_guard,
+        is_mock_fixture=True,
+        transport=transport,
+    )
+    summary = asyncio.run(collector.run_collector_loop(max_duration_s=2.0))
+    assert summary.exit_code == 0
+    assert summary.newheads_received == 2
+    assert summary.head_lag_violations == 1
+    # 只有正常块 1001 被摄入，超限块 1000 被丢弃
+    assert summary.blocks_processed == 1
+
+
+def test_head_lag_continuous_mismatch_terminates_session():
+    # 连续失配 >= 30s 必须终止整窗并退场，不能仅警告
+    lag_guard = HeadLagGuardrail(max_head_lag_s=60.0, continuous_mismatch_threshold_s=30.0)
+    # 第 1 次失配: t = 1000, block_ts = 900 (lag 100s > 60s)
+    ok1, lag1, term1, _ = lag_guard.check_head_lag(block_timestamp_s=900.0, current_time_s=1000.0)
+    assert ok1 is False
+    assert term1 is False  # 首次超限，持续时长 0s < 30s
+
+    # 持续失配: t = 1031 (持续 31s >= 30s)
+    ok2, lag2, term2, msg2 = lag_guard.check_head_lag(block_timestamp_s=900.0, current_time_s=1031.0)
+    assert ok2 is False
+    assert term2 is True  # 触发终止整窗！
+    assert "continuous mismatch duration 31.00s" in msg2
+
+
+def test_ws_endpoint_rejects_85480_and_bad_port():
+    # 严格端口判定: 必须为 8548，不能为 85480
+    with pytest.raises(SecurityDisciplineViolation, match="PORT_NOT_ALLOWED"):
+        validate_nitro_ws_endpoint("ws://127.0.0.1:85480")
+
+    with pytest.raises(SecurityDisciplineViolation, match="PORT_NOT_ALLOWED"):
+        validate_nitro_ws_endpoint("ws://localhost:85480")
+
+
+def test_stop_script_identity_and_pid_audit_preserved(tmp_path):
+    # 测试 stop_node_shadow.sh 脚本的防 PID 复用保护与审计文件保留
+    session_dir = tmp_path / "test_session"
+    session_dir.mkdir(parents=True)
+    pid_file = session_dir / "node_shadow.pid"
+    identity_file = session_dir / "node_shadow.identity.json"
+
+    # 使用当前测试进程自己的 PID，但将 identity 设为一个不匹配的特征
+    import os, subprocess
+    my_pid = os.getpid()
+    pid_file.write_text(str(my_pid))
+    identity_data = {
+        "session_id": "test_session_123",
+        "pid": my_pid,
+        "user": "non_existent_fake_user_xyz",
+        "command_signature": "totally_different_service",
+    }
+    identity_file.write_text(json.dumps(identity_data))
+
+    stop_script = ROOT / "ops/t2/feed/T010W-logs/d-stage2/scripts/stop_node_shadow.sh"
+    # 执行 stop_node_shadow.sh，预期因为身份不匹配而拒绝终止并报错退出
+    res = subprocess.run([str(stop_script), str(session_dir)], capture_output=True, text=True)
+    assert res.returncode in (3, 4)
+    assert "PID_REUSE_DETECTED" in res.stdout or "PID_REUSE_DETECTED" in res.stderr
+
+    # 严格验证：绝不 rm/unlink PID 文件与 identity 文件
+    assert pid_file.exists()
+    assert identity_file.exists()
+
+
+def test_start_script_no_node_disk_write_contract():
+    # 验证 start_node_shadow.sh 遵循节点 0 文件写：纯通过 SSH stdin/内存传递代码
+    start_script = (ROOT / "ops/t2/feed/T010W-logs/d-stage2/scripts/start_node_shadow.sh").read_text()
+    assert "python3 -u - --mode live_ws" in start_script
+    assert "eval" not in start_script  # 杜绝 eval
+    assert "8548*" not in start_script  # 杜绝通配符 8548*
+

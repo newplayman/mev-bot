@@ -1,0 +1,94 @@
+{
+  "stage": "T010W-D2",
+  "branch": "r20/feed-w3leg-node-prep",
+  "base_commit_sha": "c42b05d211df25f17abb66645d81a13e1eb3e589",
+  "timestamp_utc": "2026-10-08T17:54:00Z",
+  "test_metrics": {
+    "total_tests_run": 24,
+    "tests_passed": 24,
+    "tests_failed": 0,
+    "pass_rate_pct": 100.0,
+    "duration_seconds": 0.13,
+    "exit_code": 0,
+    "log_file": "ops/t2/feed/T010W-logs/d-stage2/test_run.stdout.log",
+    "test_breakdown": {
+      "test_w3leg_node_adapter.py": {
+        "passed": 4,
+        "failed": 0
+      },
+      "test_w3leg_gate_verdict.py": {
+        "passed": 3,
+        "failed": 0
+      },
+      "test_w3leg_node_prep.py": {
+        "passed": 17,
+        "failed": 0
+      }
+    }
+  },
+  "guardrail_evaluations": {
+    "p4_window_guardrail": {
+      "rule": "真实检查 /data/census_work/P4_WINDOW 路径与循环超时定期轮询",
+      "status": "ENFORCED",
+      "test_coverage": "test_p4_window_appears_during_active_session, test_guardrails_active_branches"
+    },
+    "nice_level_guardrail": {
+      "rule": "check_all 强制核验 nice >= 19，不足 19 拦截退出 85",
+      "status": "ENFORCED",
+      "test_coverage": "test_guardrail_nice_level_check_all_fails"
+    },
+    "head_lag_guardrail": {
+      "rule": "单块延迟超限丢弃不入链，连续失配 >= 30.0s 终止整窗并退场",
+      "status": "ENFORCED",
+      "test_coverage": "test_head_lag_drops_single_block_but_continues, test_head_lag_continuous_mismatch_terminates_session"
+    },
+    "fake_transport_guardrail": {
+      "rule": "fixture 模式无显式注入 transport 时刚性拦截退出 86，严禁隐式真实 socket",
+      "status": "ENFORCED",
+      "test_coverage": "test_fake_mode_rejects_missing_transport"
+    },
+    "ws_endpoint_guardrail": {
+      "rule": "严格 URI 解析，host 严格 127.0.0.1/localhost，端口严格 8548 (拒绝 85480)，禁 userinfo/代理",
+      "status": "ENFORCED",
+      "test_coverage": "test_nitro_ws_endpoint_validation, test_ws_endpoint_rejects_85480_and_bad_port"
+    },
+    "logs_subscription_whitelist": {
+      "rule": "subscribe_logs 必须传入非空白名单地址列表，禁止全网 logs 订阅",
+      "status": "ENFORCED",
+      "test_coverage": "test_logs_subscription_address_whitelist_enforced"
+    },
+    "reordered_subscription_id_tracking": {
+      "rule": "单连接双订阅响应根据 req_id 动态映射，支持乱序到达解析",
+      "status": "ENFORCED",
+      "test_coverage": "test_nitro_ws_single_connection_out_of_order_sub_ids"
+    },
+    "stop_script_identity_and_audit": {
+      "rule": "stop 脚本核验运行用户与命令签名，PID 复用拒绝误杀，保留 PID 审计文件严禁 rm",
+      "status": "ENFORCED",
+      "test_coverage": "test_stop_script_identity_and_pid_audit_preserved"
+    },
+    "start_script_zero_node_write": {
+      "rule": "start 脚本无字符串拼接执行，纯通过 SSH stdin/内存传递代码，节点 0 磁盘写",
+      "status": "ENFORCED",
+      "test_coverage": "test_start_script_no_node_disk_write_contract"
+    }
+  },
+  "fixture_session_evidence": {
+    "session_dir": "ops/t2/feed/T010W-logs/d-stage2/fixture_session",
+    "total_stream_lines": 11,
+    "stream_bytes": 3855,
+    "stream_sha256": "eebdce4d55f00c51d975aa9ca15fbb8e19869ce5be978dd38d0fe40cb5ab474a",
+    "data_source": "FIXTURE",
+    "is_real_network_fillrate_claimed": false
+  },
+  "pipeline_readiness_status": {
+    "safe_transport_ingestion_ready": true,
+    "node_ready_for_production": false,
+    "unsupported_reasons": [
+      "真实链上报价 (Real Quote) 与 HashGetter 状态标记为 NOT_IMPLEMENTED",
+      "状态回放与 tick 树机模块状态标记为 NOT_IMPLEMENTED (移交 D3 阶段独立实现)",
+      "依据开发纪律禁止向真实节点发送 SSH 或联网 RPC"
+    ],
+    "verdict_assembled_from_predicates": "STAGE_D2_TRANSPORT_GUARDRAIL_COMPLETED_AND_VERIFIED; NODE_READY=FALSE"
+  }
+}

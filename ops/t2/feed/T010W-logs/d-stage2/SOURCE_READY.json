@@ -1,0 +1,33 @@
+{
+  "status": "SOURCE_READY",
+  "stage": "T010W-D2",
+  "task": "实际节点运行护栏修复（同级第二批，纯Mac/mock）",
+  "timestamp_utc": "2026-10-08T17:54:00Z",
+  "branch": "r20/feed-w3leg-node-prep",
+  "base_commit_sha": "c42b05d211df25f17abb66645d81a13e1eb3e589",
+  "worktree_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-node-prep",
+  "source_checksums": {
+    "tools/shadow/w3leg_node_adapter.py": "a1350d96d900ef9de9dae2a02efd974b69dd1c6930a89002c5a0f09750f40009",
+    "tests/test_w3leg_node_prep.py": "12053a0448e6603b755aa56dcb41e13e4cc21704b461c4d786174884d4acb71e",
+    "ops/t2/feed/T010W-logs/d-stage2/scripts/start_node_shadow.sh": "b42beb4f40e14b210ce51c0455ad01e73f2b0bb34edd81a2d1fb01613d100bc5",
+    "ops/t2/feed/T010W-logs/d-stage2/scripts/stop_node_shadow.sh": "ad81c93aacef738ae830dd68d9ce429300ffd19138daf5f7d227974db35a09b1",
+    "ops/t2/feed/T010W-logs/d-stage2/scripts/closeout_node_shadow.sh": "e0eb1367afa2cb6aed3e58f785500d195690812ef495f133d7e3305369b78153",
+    "ops/t2/feed/T010W-logs/d-stage2/UNSUPPORTED_STATE_PATHS.md": "87b9f08e39040f86ce487ad3a80533eb47d5c8785683fdfc23beb7e2732c827e",
+    "ops/t2/feed/T010W-logs/d-stage2/IMPLEMENTATION_CN.md": "caabd8c98d84fefb3d09e285d532e2db0fe0297e10901b97bf66eb3110b0f00a"
+  },
+  "compliance_verifications": {
+    "mac_dev_offline_only": true,
+    "no_live_ssh_or_remote_rpc_executed": true,
+    "forbidden_signing_tokens_absent": true,
+    "node_zero_disk_write_enforced": true,
+    "nitro_8548_single_connection_multiplex": true,
+    "rpc_method_strict_allowlist_enforced": true,
+    "p4_window_real_path_and_poll_checked": true,
+    "nice_19_checked_in_check_all": true,
+    "head_lag_drops_single_and_terminates_30s": true,
+    "stop_verifies_identity_and_preserves_pid": true,
+    "start_script_no_wildcard_no_eval": true,
+    "fake_mode_rejects_missing_transport": true,
+    "data_source_attribute": "FIXTURE"
+  }
+}

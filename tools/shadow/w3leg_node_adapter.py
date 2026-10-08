@@ -82,9 +82,14 @@ def validate_nitro_ws_endpoint(url_str: str) -> str:
             f"HOST_NOT_ALLOWED: Host {hostname!r} is forbidden. Only 127.0.0.1 and localhost permitted."
         )
 
-    if parsed.port != 8548:
+    try:
+        port = parsed.port
+    except ValueError as ve:
+        raise SecurityDisciplineViolation(f"PORT_NOT_ALLOWED: Invalid port value: {ve}")
+
+    if port != 8548:
         raise SecurityDisciplineViolation(
-            f"PORT_NOT_ALLOWED: Port {parsed.port!r} is forbidden. Only port 8548 permitted."
+            f"PORT_NOT_ALLOWED: Port {port!r} is forbidden. Only port 8548 permitted."
         )
 
     return url_str
@@ -105,6 +110,13 @@ def guard_shadow_rpc_method(method: str, params: Optional[list] = None) -> None:
 
 
 
+DEFAULT_POOL_WHITELIST = [
+    "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",  # Uniswap V3 USDC-WETH 0.05%
+    "0xcbcdf9626bc03e24f779434178a73a0b4bad62ed",  # Uniswap V3 WBTC-WETH 0.3%
+    "0x11b815efb8f800c76607a2a52b18d020ad6a8247",  # Uniswap V3 UNI-WETH 0.3%
+]
+
+
 @dataclass
 class HostGuardrail:
     """系统级与主机安全护栏检测器"""
@@ -112,7 +124,24 @@ class HostGuardrail:
     require_nice_level: int = 19
     mock_disk_used_pct: Optional[float] = None
     mock_nice_level: Optional[int] = None
-    p4_window_active: bool = False
+    p4_window_file: Path = field(default_factory=lambda: Path("/data/census_work/P4_WINDOW"))
+    mock_p4_checker: Optional[Callable[[], bool]] = None
+    p4_window_active: Optional[bool] = None
+
+    def check_p4_window(self) -> Tuple[bool, str]:
+        """检查节点 P4 窗口文件是否存在。若处于 P4 窗口则立即拦截挂起"""
+        if self.mock_p4_checker is not None:
+            active = bool(self.mock_p4_checker())
+        elif self.p4_window_active is not None:
+            active = bool(self.p4_window_active)
+        else:
+            try:
+                active = self.p4_window_file.exists()
+            except Exception as e:
+                return False, f"P4_CHECK_FAILED: {e}"
+        if active:
+            return False, f"P4_WINDOW_ACTIVE: Node-shadow suspended during main P4 high-load window (marker: {self.p4_window_file})"
+        return True, "P4_WINDOW_INACTIVE"
 
     def check_root_disk(self) -> Tuple[bool, float, str]:
         """检查根盘空间使用率。若 >= 85% 立即拦截"""
@@ -137,17 +166,23 @@ class HostGuardrail:
                 cur_nice = os.getpriority(os.PRIO_PROCESS, 0)
             except Exception:
                 cur_nice = 0
-        # 在开发/测试环境下若不是 19，可根据配置报告警告或在调度中执行
         passed = cur_nice >= self.require_nice_level
         msg = f"process nice level is {cur_nice} (required >= {self.require_nice_level})"
         return passed, cur_nice, msg
 
     def check_all(self) -> Tuple[bool, str]:
-        if self.p4_window_active:
-            return False, "P4_WINDOW_ACTIVE: Node-shadow suspended during main P4 high-load window"
+        # 1. P4 高负荷窗口检测
+        p4_ok, p4_msg = self.check_p4_window()
+        if not p4_ok:
+            return False, p4_msg
+        # 2. 根盘空间检测 (< 85%)
         disk_ok, pct, disk_msg = self.check_root_disk()
         if not disk_ok:
             return False, f"DISK_CAPACITY_EXCEEDED: {disk_msg}"
+        # 3. 进程 nice 优先级检测 (>= 19)
+        nice_ok, cur_nice, nice_msg = self.check_nice_level()
+        if not nice_ok:
+            return False, f"NICE_LEVEL_INSUFFICIENT: {nice_msg}"
         return True, "GUARDRAILS_PASSED"
 
 
@@ -566,14 +601,41 @@ class PoolGetterDecoder:
 class HeadLagGuardrail:
     """头部延迟时钟护栏与连续性监控"""
     max_head_lag_s: float = 60.0
+    continuous_mismatch_threshold_s: float = 30.0
     mock_now_s: Optional[float] = None
+    continuous_mismatch_start_s: Optional[float] = None
 
-    def check_head_lag(self, block_timestamp_s: float) -> Tuple[bool, float, str]:
-        now_s = self.mock_now_s if self.mock_now_s is not None else time.time()
+    def check_head_lag(
+        self,
+        block_timestamp_s: float,
+        current_time_s: Optional[float] = None,
+    ) -> Tuple[bool, float, bool, str]:
+        """
+        检查单块头部延迟与连续失配护栏
+        返回: (block_lag_ok, lag_s, terminate_session, msg)
+        - block_lag_ok: 单块 lag 是否在容忍范围内 (<= max_head_lag_s)。若超限则应丢弃该块
+        - lag_s: 当前区块延迟秒数
+        - terminate_session: 连续失配持续时长是否达到或超过阈值 (>= 30.0s)，若达到必须退出整个会话
+        - msg: 护栏判定描述信息
+        """
+        now_s = current_time_s if current_time_s is not None else (self.mock_now_s if self.mock_now_s is not None else time.time())
         lag = now_s - block_timestamp_s
-        passed = lag <= self.max_head_lag_s
-        msg = f"head lag is {lag:.2f}s (threshold {self.max_head_lag_s:.2f}s)"
-        return passed, lag, msg
+        block_lag_ok = lag <= self.max_head_lag_s
+
+        if not block_lag_ok:
+            if self.continuous_mismatch_start_s is None:
+                self.continuous_mismatch_start_s = now_s
+            mismatch_duration = now_s - self.continuous_mismatch_start_s
+            terminate_session = mismatch_duration >= self.continuous_mismatch_threshold_s
+            msg = (
+                f"head lag is {lag:.2f}s (threshold {self.max_head_lag_s:.2f}s); "
+                f"continuous mismatch duration {mismatch_duration:.2f}s (threshold {self.continuous_mismatch_threshold_s:.2f}s)"
+            )
+            return False, lag, terminate_session, msg
+        else:
+            self.continuous_mismatch_start_s = None
+            msg = f"head lag is {lag:.2f}s (threshold {self.max_head_lag_s:.2f}s)"
+            return True, lag, False, msg
 
 
 @dataclass
@@ -667,6 +729,7 @@ class NitroWSShadowCollector:
         is_mock_fixture: bool = False,
         stream_to_stdout: bool = True,
         transport: Optional[Any] = None,
+        pool_address_whitelist: Optional[List[str]] = None,
     ):
         self.ws_url = validate_nitro_ws_endpoint(ws_url) if not is_mock_fixture else ws_url
         self.guardrail = guardrail or HostGuardrail()
@@ -676,6 +739,13 @@ class NitroWSShadowCollector:
         self.is_mock_fixture = is_mock_fixture
         self.stream_to_stdout = stream_to_stdout
         self.transport = transport
+
+        # 订阅地址白名单 (绝不全链订阅)
+        raw_wl = pool_address_whitelist if pool_address_whitelist is not None else list(DEFAULT_POOL_WHITELIST)
+        for addr in raw_wl:
+            if not (isinstance(addr, str) and addr.startswith("0x") and len(addr) == 42):
+                raise SecurityDisciplineViolation(f"INVALID_WHITELIST_ADDRESS: {addr!r}")
+        self.pool_address_whitelist = raw_wl
 
         # 序列与状态计数
         self.request_id_seq: int = 1
@@ -690,9 +760,10 @@ class NitroWSShadowCollector:
         self.head_lag_violations: int = 0
         self.blocks_processed: int = 0
 
-        # 订阅映射
+        # 订阅映射与乱序 ID 追踪
         self.sub_id_to_topic: Dict[str, str] = {}
         self.topic_to_sub_id: Dict[str, str] = {}
+        self.pending_subscriptions: Dict[int, str] = {}
         self.pending_rpc: Dict[int, asyncio.Future] = {}
 
         # 数据流哈希累加器（保证证据链完整）
@@ -730,15 +801,22 @@ class NitroWSShadowCollector:
         return req_id
 
     async def subscribe_new_heads(self, ws: Any) -> int:
-        return await self._send_rpc(ws, "eth_subscribe", ["newHeads"])
+        req_id = await self._send_rpc(ws, "eth_subscribe", ["newHeads"])
+        self.pending_subscriptions[req_id] = "newHeads"
+        return req_id
 
     async def subscribe_logs(self, ws: Any, addresses: Optional[List[str]] = None) -> int:
-        params: List[Any] = ["logs"]
-        if addresses:
-            params.append({"address": addresses})
-        else:
-            params.append({})
-        return await self._send_rpc(ws, "eth_subscribe", params)
+        target_addrs = addresses if addresses is not None else self.pool_address_whitelist
+        if not target_addrs:
+            raise SecurityDisciplineViolation(
+                "SUBSCRIBE_LOGS_REQUIRES_WHITELIST_ADDRESSES: Empty addresses forbidden. Full-chain logs subscription is strictly disallowed."
+            )
+        for addr in target_addrs:
+            if not (isinstance(addr, str) and addr.startswith("0x") and len(addr) == 42):
+                raise SecurityDisciplineViolation(f"INVALID_WHITELIST_ADDRESS: {addr!r}")
+        req_id = await self._send_rpc(ws, "eth_subscribe", ["logs", {"address": target_addrs}])
+        self.pending_subscriptions[req_id] = "logs"
+        return req_id
 
     async def call_readonly_eth_call(self, ws: Any, to_addr: str, calldata: str, block_ref: str = "latest") -> str:
         """在相同 WS 连接上发起只读 eth_call"""
@@ -780,10 +858,16 @@ class NitroWSShadowCollector:
         deadline = time.time() + max_duration_s
 
         try:
-            if self.is_mock_fixture and self.transport is not None:
+            if self.is_mock_fixture:
+                if self.transport is None:
+                    raise SecurityDisciplineViolation(
+                        "FIXTURE_MODE_REQUIRES_EXPLICIT_TRANSPORT: is_mock_fixture=True requires explicit mock transport. "
+                        "Implicit fallback to real socket connection is strictly prohibited."
+                    )
                 ws = self.transport
                 await self._drive_ws_session(ws, deadline, max_blocks)
             else:
+                validate_nitro_ws_endpoint(self.ws_url)
                 import websockets  # 惰性载入
                 async with websockets.connect(self.ws_url, ping_interval=20, ping_timeout=20) as ws:
                     await self._drive_ws_session(ws, deadline, max_blocks)
@@ -804,28 +888,33 @@ class NitroWSShadowCollector:
         return self.closeout_summary  # type: ignore
 
     async def _drive_ws_session(self, ws: Any, deadline: float, max_blocks: int) -> None:
-        # 发起双订阅
+        # 发起双订阅 (严格白名单)
         sub_nh_id = await self.subscribe_new_heads(ws)
-        sub_logs_id = await self.subscribe_logs(ws)
+        sub_logs_id = await self.subscribe_logs(ws, addresses=self.pool_address_whitelist)
         self.log_stderr(f"Multiplex subscriptions dispatched: req_newHeads={sub_nh_id}, req_logs={sub_logs_id}")
 
         while time.time() < deadline and self.blocks_processed < max_blocks:
-            # 持续主机护栏检测
+            # 持续主机护栏检测 (含 P4 标记文件与系统负荷)
             g_ok, g_msg = self.guardrail.check_all()
             if not g_ok:
                 raise SecurityDisciplineViolation(f"GUARDRAIL_TRIPPED: {g_msg}")
 
+            # 轮询切片: 最长 1.0s 超时唤醒以保证即便无数据推送也能周期性检查 P4 窗口
+            wait_slice = max(0.01, min(1.0, deadline - time.time()))
             try:
-                raw_frame = await asyncio.wait_for(ws.recv(), timeout=deadline - time.time())
+                raw_frame = await asyncio.wait_for(ws.recv(), timeout=wait_slice)
+            except asyncio.TimeoutError:
+                # 轮询超时，重新进入下一轮护栏 check_all
+                continue
             except EOFError:
                 raise
-            except asyncio.TimeoutError:
-                break
 
             self.frames_received_total += 1
             frame = json.loads(raw_frame)
+            now_wall_ns = time.time_ns()
+            now_mono_ns = time.monotonic_ns()
 
-            # 1. 处理 RPC 响应
+            # 1. 处理 RPC 响应 (支持任意乱序 ID 匹配)
             if "id" in frame and frame["id"] in self.pending_rpc:
                 req_id = frame["id"]
                 fut = self.pending_rpc.get(req_id)
@@ -835,54 +924,70 @@ class NitroWSShadowCollector:
                     else:
                         res = frame.get("result")
                         fut.set_result(res)
-                        # 若为订阅响应，建立 topic 映射
-                        if req_id == 1:
-                            self.sub_id_to_topic[str(res)] = "newHeads"
-                            self.topic_to_sub_id["newHeads"] = str(res)
-                        elif req_id == 2:
-                            self.sub_id_to_topic[str(res)] = "logs"
-                            self.topic_to_sub_id["logs"] = str(res)
+                        if req_id in self.pending_subscriptions:
+                            topic_name = self.pending_subscriptions.pop(req_id)
+                            self.sub_id_to_topic[str(res)] = topic_name
+                            self.topic_to_sub_id[topic_name] = str(res)
                 continue
 
             # 2. 处理订阅推送
             if frame.get("method") == "eth_subscription":
                 params = frame.get("params", {})
-                sub_id = params.get("subscription", "")
+                sub_id = str(params.get("subscription", ""))
                 result = params.get("result", {})
                 topic = self.sub_id_to_topic.get(sub_id, "unknown")
 
                 if topic == "newHeads" or (not self.sub_id_to_topic and "number" in result):
                     self.newheads_received += 1
-                    self.blocks_processed += 1
                     b_num = int(result.get("number", "0x0"), 16) if isinstance(result.get("number"), str) else int(result.get("number", 0))
-                    b_hash = result.get("hash", "")
-                    p_hash = result.get("parentHash", "")
+                    b_hash = str(result.get("hash", ""))
+                    p_hash = str(result.get("parentHash", ""))
                     ts = int(result.get("timestamp", "0x0"), 16) if isinstance(result.get("timestamp"), str) else int(result.get("timestamp", 0))
 
-                    # 头部延迟护栏检查
+                    # 头部延迟护栏检查 (丢弃单块超限，连续失配 >= 30s 终止退出)
                     if ts > 0:
-                        lag_ok, lag_val, lag_msg = self.lag_guard.check_head_lag(float(ts))
+                        lag_ok, lag_val, should_terminate, lag_msg = self.lag_guard.check_head_lag(float(ts))
+                        if should_terminate:
+                            self.head_lag_violations += 1
+                            self.log_stderr(f"CRITICAL_TERMINATION: [HEAD_LAG_CONTINUOUS_MISMATCH] Block {b_num} {lag_msg}")
+                            raise SecurityDisciplineViolation(f"HEAD_LAG_CONTINUOUS_MISMATCH_TERMINATION: {lag_msg}")
                         if not lag_ok:
                             self.head_lag_violations += 1
-                            self.log_stderr(f"WARNING: [HEAD_LAG_GUARD] Block {b_num} {lag_msg}")
+                            self.log_stderr(f"DROPPED_BLOCK: [HEAD_LAG_VIOLATION] Block {b_num} {lag_msg}. Dropping block from canonical ingestion.")
+                            continue
 
+                    self.blocks_processed += 1
                     self.gate.process_new_head(b_num, b_hash, p_hash, ts * 1_000_000_000)
+                    cur_now_s = self.lag_guard.mock_now_s if self.lag_guard.mock_now_s is not None else time.time()
                     self.emit_jsonl({
                         "type": "CANONICAL_HEAD",
                         "block_number": b_num,
                         "block_hash": b_hash,
                         "parent_hash": p_hash,
                         "timestamp_s": ts,
+                        "head_lag_s": float(f"{(cur_now_s - ts):.3f}"),
+                        "wall_ns": now_wall_ns,
+                        "mono_ns": now_mono_ns,
                         "seq": self.frames_received_total,
                     })
                 elif topic == "logs" or (not self.sub_id_to_topic and "address" in result):
                     self.logs_received += 1
+                    l_idx = int(result.get("logIndex", "0x0"), 16) if isinstance(result.get("logIndex"), str) else int(result.get("logIndex", 0))
+                    b_hash = str(result.get("blockHash", ""))
+                    tx_hash = str(result.get("transactionHash", ""))
+                    removed = bool(result.get("removed", False))
                     self.emit_jsonl({
                         "type": "FILTERED_LOG",
                         "address": result.get("address"),
                         "topics": result.get("topics", []),
                         "data": result.get("data"),
                         "block_number": result.get("blockNumber"),
+                        "block_hash": b_hash,
+                        "tx_hash": tx_hash,
+                        "log_index": l_idx,
+                        "removed": removed,
+                        "wall_ns": now_wall_ns,
+                        "mono_ns": now_mono_ns,
                         "seq": self.frames_received_total,
                     })
 
@@ -974,7 +1079,7 @@ def get_default_fake_fixture_messages() -> List[Dict[str, Any]]:
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="T010W-D1 只读 8548 WS 采集入口与真实 CLI (纯 Mac 开发 / Mock 验收)"
+        description="T010W-D2 只读 8548 WS 采集入口与真实 CLI (纯 Mac 开发 / Mock 验收)"
     )
     parser.add_argument(
         "--mode",
@@ -1023,6 +1128,17 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         help="用于离线验证的模拟 nice 级别 (开发验收专用)",
     )
     parser.add_argument(
+        "--mock-p4-window",
+        action="store_true",
+        help="用于离线验证的模拟 P4 窗口高负荷标志 (开发验收专用)",
+    )
+    parser.add_argument(
+        "--pool-whitelist",
+        type=str,
+        default=None,
+        help="逗号分隔的池地址白名单 (默认使用合规 Uniswap V3 3-pool 白名单)",
+    )
+    parser.add_argument(
         "--stream-stdout",
         action="store_true",
         default=True,
@@ -1042,10 +1158,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             sys.stderr.write(f"SECURITY_VIOLATION: {e}\n")
             return 86
 
-    # 2. 初始化收集器
+    # 2. 解析白名单池
+    whitelist = None
+    if args.pool_whitelist:
+        whitelist = [a.strip() for a in args.pool_whitelist.split(",") if a.strip()]
+
+    # 3. 初始化收集器
     guard = HostGuardrail(
         mock_disk_used_pct=args.mock_disk_pct,
         mock_nice_level=args.mock_nice,
+        p4_window_active=True if args.mock_p4_window else None,
     )
     lag_guard = HeadLagGuardrail()
     if args.fake_transport or args.mode == "fixture":
@@ -1065,9 +1187,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         is_mock_fixture=args.fake_transport or (args.mode == "fixture"),
         stream_to_stdout=args.stream_stdout,
         transport=transport,
+        pool_address_whitelist=whitelist,
     )
 
-    # 3. 运行异步采集主循环
+    # 4. 运行异步采集主循环
     summary = asyncio.run(
         collector.run_collector_loop(
             max_duration_s=args.max_duration_s,
