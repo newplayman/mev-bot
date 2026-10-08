@@ -118,3 +118,4 @@
 - T003b `2e338c76` 离线distinct pair/tx汇总与三receipt复用已核合并，新增receipt单尝试transport失败保存，不重取同tx，不把n=3份额外推373tx。T006 Fill两尝试未获得证据，第一错范围、第二上界未固定到实测head，均不算成功成交核验；终态unknown已在主树报告澄清。
 - T006 `1ff97f21` SHA/diff/报告已核合并，纯文档无新增测试；前轮已抽核两receipt官方Fill及matching blockHash/header，本轮实际抽orders.jsonl首条响应时间18:22:41.175834Z/18:24:45.027451Z，与成交18:22:29Z/18:24:43Z分别差12.18/2.03秒。撤销非独占可达推断，利润unknown。R009转OP免费历史，Base402不申请付费。
 - T006 b504bfa2与T003b-OP e158e7c4已核合并，纯报告无代码测试；A4A2 receipt status1、官方Fill hash、header blockHash及时点已实际抽核，首次response早fill0.704s，后续poll晚fill30.328s仍open。OP checkpoint801tx/cursor null已读，两receipt HTTP403在canonical ledger精确找到begin/error，不是本地guard失败。无已证明真实正净利。
+- T006 5c8a1dc9/3bfcfa03/a95cc6f2/c4772f50已核合并：官方ABI decoded evidence已实际读取，25bps输出ceil与实付完全匹配；AERO与cbBTC receipts/headers实际同hash/number，Fill orderHash匹配，全5样本pre-decay。两个时间误写仅消息串值，已用原始header纠正，不新增请求。未知operator/native受益/netUSD不推断；不再追相同缓存模式。
