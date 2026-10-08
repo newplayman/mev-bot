@@ -2131,6 +2131,17 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         };
                         let eval_start_ns = rh_hotpath::clock::mono_ns();
                         let catching_up = !startup_catchup_ready || batch_result.startup_catchup;
+                        let pool_log_recv_stamps: Option<Vec<(PoolId, u64)>> = if blockfinal_timing_writer.is_some() && !catching_up {
+                            Some(
+                                verified
+                                    .logs()
+                                    .iter()
+                                    .filter_map(|entry| entry.log.recv_ns.map(|ns| (PoolId::Address(entry.log.address), ns)))
+                                    .collect(),
+                            )
+                        } else {
+                            None
+                        };
                         let background_anchor=if args.t023c_split_scan && !catching_up {
                             verified.logs().last().map(|entry|entry.log.clone())
                         }else{None};
@@ -2169,6 +2180,30 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                 break;
                             }
                             Ok(mut evaluation) => {
+                                let last_relevant_log_arrival_ns: Option<u64> = if catching_up || evaluation.touched_pools.is_empty() {
+                                    None
+                                } else if let Some(ref stamps) = pool_log_recv_stamps {
+                                    stamps
+                                        .iter()
+                                        .filter(|(pid, _)| evaluation.touched_pools.contains(pid))
+                                        .map(|(_, ns)| *ns)
+                                        .max()
+                                } else {
+                                    None
+                                };
+                                let log_arrival_validity = match last_relevant_log_arrival_ns {
+                                    Some(arrival) if arrival <= eval_start_ns => "VALID",
+                                    Some(_) => "UNKNOWN_CLOCK_MISMATCH_FUTURE",
+                                    None if catching_up => "UNKNOWN_STARTUP_CATCHUP_RPC",
+                                    None if evaluation.touched_pools.is_empty() => "UNKNOWN_NO_TOUCHED_POOLS",
+                                    None => "UNKNOWN_NO_STREAMED_TOUCHED_LOGS",
+                                };
+                                let last_relevant_to_eval_start_ns = match last_relevant_log_arrival_ns {
+                                    Some(arrival) if arrival <= eval_start_ns => Some(eval_start_ns.saturating_sub(arrival)),
+                                    _ => None,
+                                };
+                                let eval_duration_ns = eval_end_ns.saturating_sub(eval_start_ns);
+
                                 if let Some(writer) = &blockfinal_timing_writer {
                                     writer.record(json!({
                                         "record":"canonical_batch_eval",
@@ -2178,6 +2213,15 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                         "canonical_identity_sha256":canonical_identity_sha256,
                                         "eval_start_ns":eval_start_ns,
                                         "eval_end_ns":eval_end_ns,
+                                        "eval_duration_ns":eval_duration_ns,
+                                        "last_relevant_log_arrival_ns":last_relevant_log_arrival_ns,
+                                        "last_relevant_to_eval_start_ns":last_relevant_to_eval_start_ns,
+                                        "log_arrival_validity":log_arrival_validity,
+                                        "touched_pools_count":evaluation.touched_pools.len(),
+                                        "evaluated_pairs_count":evaluation.evaluated_pairs.len(),
+                                        "candidate_count":evaluation.candidate_count,
+                                        "last_ws_recv_ns":batch_result.last_ws_recv_ns,
+                                        "last_ws_prefix_to_eval_start_ns":batch_result.last_ws_recv_ns.map(|n| eval_start_ns.saturating_sub(n)),
                                         "startup_catchup":catching_up,
                                         "pipeline_error":false,
                                         "header_proof_source":batch_result.header_proof_source,
@@ -2311,6 +2355,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                             "canonical_log_count":canonical_log_count,"touched":touched_observation,
                                             "group_coverage":observation,"selected_group_id":selected_group,"selected_job_id":selected_job,
                                             "eval_start_ns":eval_start_ns,"eval_end_ns":eval_end_ns,
+                                            "last_relevant_log_arrival_ns":last_relevant_log_arrival_ns,
+                                            "last_relevant_to_eval_start_ns":last_relevant_to_eval_start_ns,
+                                            "log_arrival_validity":log_arrival_validity,
                                             "whole_complete_ns":finished,"capture_observe_submit_drop_ns":finished.saturating_sub(capture_start),
                                             "remaining_evaluation_drop_ns":finished.saturating_sub(remaining_drop_started),
                                             "whole_quote_processing_ns":finished.saturating_sub(quote_processing_start_ns),
@@ -3323,5 +3370,126 @@ mod ingested_head_tests {
 
         rh_hotpath::node::report_latest_node_head(124);
         assert_eq!(clock.head_block(), 126, "observed head must be monotonic");
+    }
+}
+
+#[cfg(test)]
+mod phaseobs_tests {
+    use std::collections::HashSet;
+    use rh_replay::types::PoolId;
+
+    #[test]
+    fn test_phaseobs_last_relevant_log_causality_and_pool_filter() {
+        let pool_a = PoolId::Address([0x11u8; 20]);
+        let pool_b = PoolId::Address([0x22u8; 20]);
+        let _pool_unrelated = PoolId::Address([0x99u8; 20]);
+
+        let mut touched = HashSet::new();
+        touched.insert(pool_a);
+        touched.insert(pool_b);
+
+        let make_log = |addr: [u8; 20], r_ns: u64| {
+            rh_replay::block_batch::BufferedLog {
+                log: rh_replay::types::DecodedLog {
+                    address: addr,
+                    topics: Default::default(),
+                    data: Vec::new(),
+                    block: 100,
+                    log_index: 1,
+                    tx_index: 1,
+                    removed: false,
+                    tx_hash: [0; 32],
+                    recv_ns: Some(r_ns),
+                    recv_wall: Some(100.0),
+                },
+                block_hash: [1; 32],
+                epoch: 1,
+                applied_jobs: Vec::new(),
+            }
+        };
+
+        let logs = vec![
+            make_log([0x11u8; 20], 1000),
+            make_log([0x22u8; 20], 2000),          // Relevant touched pool, highest relevant timestamp
+            make_log([0x99u8; 20], 9999),          // Unrelated pool, higher timestamp must be IGNORED
+        ];
+
+        let eval_start_ns = 2500u64;
+        let eval_end_ns = 2800u64;
+
+        let last_relevant = logs
+            .iter()
+            .filter(|entry| touched.contains(&PoolId::Address(entry.log.address)))
+            .filter_map(|entry| entry.log.recv_ns)
+            .max();
+
+        assert_eq!(last_relevant, Some(2000), "must take max of TOUCHED pools only, ignoring unrelated pool 9999");
+
+        let validity = match last_relevant {
+            Some(arrival) if arrival <= eval_start_ns => "VALID",
+            Some(_) => "UNKNOWN_CLOCK_MISMATCH_FUTURE",
+            None => "UNKNOWN_NO_TOUCHED_POOLS",
+        };
+        assert_eq!(validity, "VALID");
+        let dt = eval_start_ns.saturating_sub(last_relevant.unwrap());
+        assert_eq!(dt, 500);
+        let eval_duration = eval_end_ns.saturating_sub(eval_start_ns);
+        assert_eq!(eval_duration, 300);
+    }
+
+    #[test]
+    fn test_phaseobs_clock_mismatch_and_empty_pools_marks_unknown() {
+        let pool_a = PoolId::Address([0x11u8; 20]);
+        let mut touched = HashSet::new();
+        touched.insert(pool_a);
+
+        let make_log = |addr: [u8; 20], r_ns: u64| {
+            rh_replay::block_batch::BufferedLog {
+                log: rh_replay::types::DecodedLog {
+                    address: addr,
+                    topics: Default::default(),
+                    data: Vec::new(),
+                    block: 100,
+                    log_index: 1,
+                    tx_index: 1,
+                    removed: false,
+                    tx_hash: [0; 32],
+                    recv_ns: Some(r_ns),
+                    recv_wall: Some(100.0),
+                },
+                block_hash: [1; 32],
+                epoch: 1,
+                applied_jobs: Vec::new(),
+            }
+        };
+
+        // Case 1: Clock jump into future (arrival > eval_start_ns) -> UNKNOWN
+        let logs_future = vec![make_log([0x11u8; 20], 5000)];
+        let eval_start_ns = 4000u64;
+        let last_relevant = logs_future
+            .iter()
+            .filter(|entry| touched.contains(&PoolId::Address(entry.log.address)))
+            .filter_map(|entry| entry.log.recv_ns)
+            .max();
+        let validity = match last_relevant {
+            Some(arrival) if arrival <= eval_start_ns => "VALID",
+            Some(_) => "UNKNOWN_CLOCK_MISMATCH_FUTURE",
+            None => "UNKNOWN_NO_TOUCHED_POOLS",
+        };
+        assert_eq!(validity, "UNKNOWN_CLOCK_MISMATCH_FUTURE", "Future arrival must not fabricate causality");
+
+        // Case 2: Empty touched pools -> UNKNOWN_NO_TOUCHED_POOLS
+        let touched_empty: HashSet<PoolId> = HashSet::new();
+        let last_empty = logs_future
+            .iter()
+            .filter(|entry| touched_empty.contains(&PoolId::Address(entry.log.address)))
+            .filter_map(|entry| entry.log.recv_ns)
+            .max();
+        let validity_empty = match last_empty {
+            Some(arrival) if arrival <= eval_start_ns => "VALID",
+            Some(_) => "UNKNOWN_CLOCK_MISMATCH_FUTURE",
+            None => "UNKNOWN_NO_TOUCHED_POOLS",
+        };
+        assert_eq!(validity_empty, "UNKNOWN_NO_TOUCHED_POOLS");
     }
 }

@@ -555,6 +555,9 @@ impl Submitter {
                     "reason": format!("{:?}", refusal.reason),
                     "quote_block": refusal.quote_block, "head_block": refusal.head_block,
                     "gate_reserve_ns": gate_reserve_ns,
+                    "signing_status": "not_reached",
+                    "sign_start_ns": serde_json::Value::Null,
+                    "sign_end_ns": serde_json::Value::Null,
                 }));
                 return Err(SubmitError::GateRefused(refusal));
             }
@@ -563,6 +566,7 @@ impl Submitter {
         self.observe_shadow_candidate(shadow_candidate_id, "gate_result", || serde_json::json!({
             "order_id": input.order_id(), "outcome": "accepted",
             "gate_reserve_ns": gate_reserve_ns,
+            "signing_status": "pending",
         }));
 
         // Pre-signing SignerLimits check in Gate (L3)
@@ -594,6 +598,9 @@ impl Submitter {
             self.observe_shadow_candidate(shadow_candidate_id, "submit_mode_result", || serde_json::json!({
                 "order_id": input.order_id(), "result": "refused_by_mode",
                 "submit_mode": "Shadow", "signing_reached": false,
+                "signing_status": "not_reached_shadow",
+                "sign_start_ns": serde_json::Value::Null,
+                "sign_end_ns": serde_json::Value::Null,
                 "journal_written": false, "send_called": false
             }));
             let total_ns = t_total_start.elapsed().as_nanos() as u64;
@@ -938,6 +945,28 @@ impl Submitter {
     }
 }
 
+#[inline(always)]
+fn current_mono_ns() -> u64 {
+    #[cfg(unix)]
+    {
+        let mut ts = libc::timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        unsafe {
+            libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts);
+        }
+        (ts.tv_sec as u64) * 1_000_000_000 + (ts.tv_nsec as u64)
+    }
+    #[cfg(not(unix))]
+    {
+        use std::time::Instant;
+        static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+        let start = START.get_or_init(Instant::now);
+        start.elapsed().as_nanos() as u64
+    }
+}
+
 fn write_shadow_candidate_observation<F>(
     observer: Option<&ShadowCandidateObserver>,
     candidate_id: Option<u64>,
@@ -946,14 +975,20 @@ fn write_shadow_candidate_observation<F>(
 ) where
     F: FnOnce() -> serde_json::Value,
 {
+    // ZERO DEFAULT OVERHEAD: If observer or candidate_id is None, return immediately.
+    // No clock call, no json serialization, no allocations.
     let (Some(observer), Some(candidate_id)) = (observer, candidate_id) else {
         return;
     };
+    let mono_ns = current_mono_ns();
     let detail = detail();
     let mut record = serde_json::Map::new();
     record.insert("schema".into(), serde_json::json!("shadow_candidate_observation_v1"));
     record.insert("candidate_seq".into(), serde_json::json!(candidate_id));
     record.insert("record".into(), serde_json::json!(stage));
+    record.insert("stage".into(), serde_json::json!(stage));
+    record.insert("stage_monotonic_ns".into(), serde_json::json!(mono_ns));
+    record.insert("lane".into(), serde_json::json!("hot_candidate"));
     if let Some(fields) = detail.as_object() {
         record.extend(fields.iter().map(|(key, value)| (key.clone(), value.clone())));
     }
@@ -962,12 +997,45 @@ fn write_shadow_candidate_observation<F>(
 
 #[cfg(test)]
 mod shadow_candidate_lazy_tests {
-    use super::write_shadow_candidate_observation;
+    use super::*;
 
     #[test]
     fn disabled_observation_does_not_build_json_detail() {
         write_shadow_candidate_observation(None, None, "plan_built", || {
             panic!("disabled observer must not evaluate candidate serialization")
         });
+    }
+
+    #[test]
+    fn enabled_observation_records_monotonic_ns_and_not_reached_status() {
+        let (tx, rx) = std::sync::mpsc::sync_channel(10);
+        let obs = ShadowCandidateObserver::new(tx);
+        let cand_id = obs.next_candidate_id();
+        
+        write_shadow_candidate_observation(Some(&obs), Some(cand_id), "candidate_seen", || serde_json::json!({
+            "order_id": "test_order_1",
+            "quote_block": 100u64,
+        }));
+
+        write_shadow_candidate_observation(Some(&obs), Some(cand_id), "gate_result", || serde_json::json!({
+            "order_id": "test_order_1",
+            "outcome": "refused",
+            "reason": "GovernorNotOk",
+            "signing_status": "not_reached",
+            "sign_start_ns": serde_json::Value::Null,
+            "sign_end_ns": serde_json::Value::Null,
+        }));
+
+        let msg1 = rx.recv().expect("should receive candidate_seen");
+        assert_eq!(msg1["stage"], "candidate_seen");
+        assert_eq!(msg1["lane"], "hot_candidate");
+        assert!(msg1["stage_monotonic_ns"].as_u64().unwrap() > 0);
+
+        let msg2 = rx.recv().expect("should receive gate_result");
+        assert_eq!(msg2["stage"], "gate_result");
+        assert_eq!(msg2["outcome"], "refused");
+        assert_eq!(msg2["signing_status"], "not_reached");
+        assert!(msg2["sign_start_ns"].is_null());
+        assert!(msg2["stage_monotonic_ns"].as_u64().unwrap() >= msg1["stage_monotonic_ns"].as_u64().unwrap());
     }
 }
