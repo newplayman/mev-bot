@@ -201,7 +201,9 @@ class RpcCaptureClient:
                  record_sink: Optional[Callable[[Dict[str, Any]], None]] = None):
         parsed = urlparse(endpoint)
         port_ok = parsed.port == 18600 or (allow_ephemeral_loopback_test_port and parsed.port is not None and 1 <= parsed.port <= 65535)
-        if parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or not port_ok or parsed.path not in ("", "/"):
+        if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or not port_ok
+                or parsed.path not in ("", "/") or parsed.username or parsed.password
+                or parsed.query or parsed.fragment):
             raise CaptureGateError("RPC_ENDPOINT_MUST_BE_LOOPBACK_127_0_0_1_18600")
         self.endpoint = endpoint.rstrip("/")
         self.gate_check = gate_check
@@ -338,6 +340,8 @@ def capture_proof(endpoint: str, output_path: Path, rate_state_path: Path,
     rate_state_path = Path(rate_state_path)
     if output_path.exists():
         raise CaptureGateError("OUTPUT_ALREADY_EXISTS_NO_OVERWRITE")
+    if rate_state_path.is_symlink():
+        raise CaptureGateError("RATE_STATE_SYMLINK_FORBIDDEN")
     if block_hash is not None and not re.fullmatch(r"0x[0-9a-fA-F]{64}", block_hash):
         raise CaptureGateError("SPECIFIED_BLOCK_HASH_INVALID")
     if not output_path.parent.is_dir():

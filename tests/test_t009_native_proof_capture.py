@@ -262,6 +262,19 @@ def test_capture_period_limit_is_one_attempt_per_60_seconds(tmp_path):
     _acquire_period_slot(state, now_epoch=1060)
 
 
+def test_rate_state_symlink_is_rejected_without_touching_target(tmp_path):
+    target = tmp_path / "target.txt"
+    target.write_text("preserve\n")
+    rate_state = tmp_path / "rate.jsonl"
+    rate_state.symlink_to(target)
+    with rpc_server() as server:
+        with pytest.raises(CaptureGateError, match="RATE_STATE_SYMLINK_FORBIDDEN"):
+            capture_proof(server.url, tmp_path / "out.jsonl", rate_state, allow_gate,
+                          allow_ephemeral_loopback_test_port=True)
+        assert server.calls == []
+        assert target.read_text() == "preserve\n"
+
+
 def test_output_is_never_overwritten_and_rate_guard_runs_before_http(tmp_path):
     output = tmp_path / "existing.jsonl"
     output.write_text("preserve\n")
