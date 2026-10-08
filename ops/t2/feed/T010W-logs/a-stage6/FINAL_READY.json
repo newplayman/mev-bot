@@ -1,0 +1,19 @@
+{
+  "assembled_verdict": "CODE_INTEGRATED_VERIFIED_EXIT0; REPLAY_STATUS: NOT_VALIDATED; C2: DETERMINISTIC_SET_AND_ORDER; PROD_GATE: RETAIN_OFF_SHADOW_ONLY",
+  "c2_order_determinism_verdict": "DETERMINISTIC_SET_AND_ORDER",
+  "c5_merged_sha": "22da7d832d025df6fa8a5f03a7eea5002268493a",
+  "causal_state_status": "DEGENERATE",
+  "code_integration_gate": "READY_FOR_STAGE_REVIEW",
+  "node_live_status": "NOT_RUN",
+  "production_safety_status": "RETAIN_OFF_SHADOW_ONLY",
+  "release_binary_path": "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+  "release_binary_sha256": "4740646f019722176bb35bc94d5fbbd5875e2c2dea4b0cbd3ac02898af67dea9",
+  "replay_acceptance_gate": "NOT_VALIDATED",
+  "replay_acceptance_reason": "Evaluated representative sample count 50 of 1,752 total unique touched sets (coverage 2.85%); full 1,752 sweep was not run; no self-fabricated READY is permitted.",
+  "source_branch": "r20/feed-w3leg-int",
+  "source_git_commit_sha": "1b418b51f5349d5b414e2c0f261aafd89dcd331c",
+  "source_tree_clean": true,
+  "stage": "T010W-A6",
+  "status": "FINAL_READY",
+  "timestamp_utc": "2026-10-08T17:37:26Z"
+}

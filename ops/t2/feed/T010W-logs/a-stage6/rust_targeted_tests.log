@@ -1,0 +1,30 @@
+   Compiling rh-hotpath v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-int/rh_hotpath)
+   Compiling rh_replay v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-int/rh_replay)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.23s
+     Running tests/three_leg_meaning_tests.rs (/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/debug/deps/three_leg_meaning_tests-48d20ed34cb29eac)
+
+running 13 tests
+test test_cold_missing_state_still_emits_topology_non_fixture ... ok
+test test_fail_closed_hook_and_tax ... ok
+test test_bounded_work_budget_truncation_and_inexact_lower_bound ... ok
+test test_exact_mixed_v2_v3_v4_three_leg_quote ... ok
+test test_rejection_rules ... ok
+test test_rotation_dedup_and_reverse_retention ... ok
+test test_tax_ttl_and_failclosed_boundaries ... ok
+test test_exact_v2_three_leg_quote ... ok
+test pipeline_quote_timing_is_recorded_only_for_actual_quote_calls ... ok
+test test_state_unavailable_handling ... ok
+test test_two_leg_default_behavior_regression ... ok
+test test_oracle_confrontation_small_graph ... ok
+test test_canonical_anchor_and_inherited_states ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/w3leg_shadow_cli_work_budget.rs (/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/debug/deps/w3leg_shadow_cli_work_budget-cb86a26ac6eced26)
+
+running 2 tests
+test cli_budget_is_wired_in_corpus_and_batch_modes ... ok
+test cli_work_budget_is_effective_bounded_and_repeatable ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.81s
+

@@ -1,0 +1,279 @@
+{
+  "assembled_verdict": "CODE_INTEGRATED_VERIFIED_EXIT0; REPLAY_STATUS: NOT_VALIDATED; C2: DETERMINISTIC_SET_AND_ORDER; PROD_GATE: RETAIN_OFF_SHADOW_ONLY",
+  "budget_tiers": {
+    "128": {
+      "budget": 128,
+      "cold_startup_wall_ms": {
+        "max": 40.82,
+        "mean": 20.72,
+        "min": 16.19,
+        "p50": 18.16,
+        "p90": 31.65,
+        "p99": 40.82,
+        "sample_count": 50
+      },
+      "discovered_route_count": 6292,
+      "evaluated_sample_count": 50,
+      "exit_codes_all_zero": true,
+      "is_full_sweep": false,
+      "raw_batch_total_ns": {
+        "max": 26282458.0,
+        "mean": 8464484.1,
+        "min": 6180958.0,
+        "p50": 6798125.0,
+        "p90": 13984750.0,
+        "p99": 26282458.0,
+        "sample_count": 50
+      },
+      "raw_enum_ns": {
+        "max": 14321000.0,
+        "mean": 2033535.82,
+        "min": 195917.0,
+        "p50": 772542.0,
+        "p90": 4510417.0,
+        "p99": 14321000.0,
+        "sample_count": 50
+      },
+      "raw_eval_ns": {
+        "max": null,
+        "mean": null,
+        "min": null,
+        "p50": null,
+        "p90": null,
+        "p99": null,
+        "sample_count": 0
+      },
+      "raw_quote_ns": {
+        "max": null,
+        "mean": null,
+        "min": null,
+        "p50": null,
+        "p90": null,
+        "p99": null,
+        "sample_count": 0
+      },
+      "sample_coverage_pct": 2.8539,
+      "total_possible_unique_sets": 1752,
+      "total_work_steps": 204800,
+      "truncated_blocks_count": 50,
+      "work_budget": 4096
+    },
+    "256": {
+      "budget": 256,
+      "cold_startup_wall_ms": {
+        "max": 34.35,
+        "mean": 20.36,
+        "min": 16.54,
+        "p50": 20.1,
+        "p90": 23.05,
+        "p99": 34.35,
+        "sample_count": 50
+      },
+      "discovered_route_count": 11138,
+      "evaluated_sample_count": 50,
+      "exit_codes_all_zero": true,
+      "is_full_sweep": false,
+      "raw_batch_total_ns": {
+        "max": 15672166.0,
+        "mean": 8055839.2,
+        "min": 6307541.0,
+        "p50": 7224042.0,
+        "p90": 10242458.0,
+        "p99": 15672166.0,
+        "sample_count": 50
+      },
+      "raw_enum_ns": {
+        "max": 3959541.0,
+        "mean": 1529494.18,
+        "min": 189708.0,
+        "p50": 761584.0,
+        "p90": 3668750.0,
+        "p99": 3959541.0,
+        "sample_count": 50
+      },
+      "raw_eval_ns": {
+        "max": null,
+        "mean": null,
+        "min": null,
+        "p50": null,
+        "p90": null,
+        "p99": null,
+        "sample_count": 0
+      },
+      "raw_quote_ns": {
+        "max": null,
+        "mean": null,
+        "min": null,
+        "p50": null,
+        "p90": null,
+        "p99": null,
+        "sample_count": 0
+      },
+      "sample_coverage_pct": 2.8539,
+      "total_possible_unique_sets": 1752,
+      "total_work_steps": 204800,
+      "truncated_blocks_count": 50,
+      "work_budget": 4096
+    },
+    "64": {
+      "budget": 64,
+      "cold_startup_wall_ms": {
+        "max": 73.7,
+        "mean": 20.01,
+        "min": 16.13,
+        "p50": 17.85,
+        "p90": 22.87,
+        "p99": 73.7,
+        "sample_count": 50
+      },
+      "discovered_route_count": 3200,
+      "evaluated_sample_count": 50,
+      "exit_codes_all_zero": true,
+      "is_full_sweep": false,
+      "raw_batch_total_ns": {
+        "max": 50353084.0,
+        "mean": 8429239.16,
+        "min": 6044916.0,
+        "p50": 6875000.0,
+        "p90": 9634375.0,
+        "p99": 50353084.0,
+        "sample_count": 50
+      },
+      "raw_enum_ns": {
+        "max": 29884000.0,
+        "mean": 2049594.18,
+        "min": 181792.0,
+        "p50": 791209.0,
+        "p90": 3448083.0,
+        "p99": 29884000.0,
+        "sample_count": 50
+      },
+      "raw_eval_ns": {
+        "max": null,
+        "mean": null,
+        "min": null,
+        "p50": null,
+        "p90": null,
+        "p99": null,
+        "sample_count": 0
+      },
+      "raw_quote_ns": {
+        "max": null,
+        "mean": null,
+        "min": null,
+        "p50": null,
+        "p90": null,
+        "p99": null,
+        "sample_count": 0
+      },
+      "sample_coverage_pct": 2.8539,
+      "total_possible_unique_sets": 1752,
+      "total_work_steps": 204800,
+      "truncated_blocks_count": 50,
+      "work_budget": 4096
+    }
+  },
+  "c2_uncertainty_benchmark": {
+    "all_exits_zero": true,
+    "cold_startup_wall_ms": {
+      "max": 28.65,
+      "mean": 18.46,
+      "min": 15.44,
+      "p50": 17.71,
+      "p90": 20.52,
+      "p99": 28.65,
+      "sample_count": 100
+    },
+    "order_variable_count": 0,
+    "repeats_per_sample": 5,
+    "sample_count": 20,
+    "set_variable_count": 0,
+    "total_invocations": 100,
+    "verdict": "DETERMINISTIC_SET_AND_ORDER"
+  },
+  "c5_work_budget_enforcement": {
+    "work_budget_100": {
+      "effective_work_budget": 100,
+      "exit_code": 0,
+      "requested_work_budget": 100,
+      "steps_explored": 100,
+      "steps_within_budget": true,
+      "timings_row_present": true,
+      "truncated_blocks": 1
+    },
+    "work_budget_4096": {
+      "effective_work_budget": 4096,
+      "exit_code": 0,
+      "requested_work_budget": 4096,
+      "steps_explored": 4096,
+      "steps_within_budget": true,
+      "timings_row_present": true,
+      "truncated_blocks": 1
+    }
+  },
+  "code_integration": {
+    "a5_base_sha": "0c1fffc3826942eee87303fa1b0a4ddae7fb6270",
+    "a5_report_sha": "5ec67b0dde724e38c231296c1e188de23e0b9f59",
+    "binary_path": "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+    "binary_sha256": "4740646f019722176bb35bc94d5fbbd5875e2c2dea4b0cbd3ac02898af67dea9",
+    "c5_merged_sha": "22da7d832d025df6fa8a5f03a7eea5002268493a",
+    "status": "READY_FOR_STAGE_REVIEW"
+  },
+  "git_clean": true,
+  "git_commit": "1b418b51f5349d5b414e2c0f261aafd89dcd331c",
+  "input_audit_frozen": {
+    "basis_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_seg6_extraction/basis_final_six_segments.jsonl",
+    "basis_sha256": "52964ed7e507003005cb3083af2a944a67519f7f2ec80f864c6011bf20924ed5",
+    "basis_total_tx": 6640,
+    "causal_stream": {
+      "n": 0,
+      "profitable_discovery_rate": "UNKNOWN",
+      "qb_plus_1_discovery_rate": "UNKNOWN",
+      "reason": "n=0 causal logs available; cannot claim receipt touch as forward causal capture.",
+      "status": "DEGENERATE"
+    },
+    "confirmed_closed_count": 6411,
+    "formal_candidate_whitelist_t002": {
+      "clean_and_formal_routes_inside_expansion": 1252,
+      "clean_formal_coverage_pct": 29.0622,
+      "clean_routes_inside_expansion": 1425,
+      "expansion_routes_inside_formal_whitelist": 2973,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T002-logs/assembled/pool_whitelist.json",
+      "pool_count": 3674,
+      "sha256": "73ac9f5ce3550e8bd3a6d0a7b65bd99bdb037211dd53d99298c35c59db9d0308"
+    },
+    "historical_expansion_1359_watchlist": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/feed/T010W-logs/b-stage3/w3leg_1359_watchlist.json",
+      "pool_count": 1359,
+      "sha256": "b0b6eae88526b4c3908c5d6425e722beb43b620135d070b6b8cdab8c49fc6e39",
+      "supported_routes_count": 4308
+    },
+    "invariants": {
+      "reverse_isolation_holds": true,
+      "rotation_dedup_holds": true
+    },
+    "metadata_unknown_count": 229,
+    "runtime_resident_whitelist": {
+      "reason": "No running node daemon memory evidence exists to prove loaded resident pools.",
+      "status": "UNKNOWN"
+    }
+  },
+  "production_safety_gates": {
+    "node_live_shadow_scheduled": false,
+    "node_real_metrics_status": "NOT_RUN",
+    "production_dispatch_permitted": false,
+    "pure_mac_offline_verified": true,
+    "send_contract_unmodified": true,
+    "three_leg_default_off": true
+  },
+  "replay_acceptance": {
+    "evaluated_sample_count": 50,
+    "reason": "Evaluated representative sample count 50 of 1,752 total unique touched sets (coverage 2.85%); full 1,752 sweep was not run; no self-fabricated READY is permitted.",
+    "sample_coverage_pct": 2.8539,
+    "status": "NOT_VALIDATED",
+    "total_unique_touched_sets": 1752
+  },
+  "stage": "T010W-A6",
+  "task": "T010W-A6 CLI Integration and Replay Freezing",
+  "timestamp_utc": "2026-10-08T17:37:26Z"
+}
