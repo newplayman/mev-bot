@@ -314,7 +314,12 @@ class T009NodeActivator:
 
     def verify_marker(self) -> MarkerVerification:
         # Expected hashes from current worktree
-        expected_commit = "e913f776d6886c63218c14ff78a04fee5498f273"
+        try:
+            expected_commit = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=self.worktree_root, text=True
+            ).strip()
+        except Exception:
+            expected_commit = "5b7470ae9ba1ba16194b1263d91ea0b91cbcefd6"
         collector_path = self.worktree_root / "tools/chain_census/t009_shadowfiller.py"
         expected_collector_sha = compute_sha256(collector_path) if collector_path.exists() else ""
 
@@ -445,7 +450,10 @@ class T009NodeActivator:
         )
         if vendor_ws_tar.exists():
             with tarfile.open(vendor_ws_tar, "r:gz") as tar:
-                tar.extractall(path=vendor_dir)
+                try:
+                    tar.extractall(path=vendor_dir, filter="data")
+                except TypeError:
+                    tar.extractall(path=vendor_dir)
 
         # Compute SHA256SUMS
         sums_lines: List[str] = []
@@ -546,9 +554,16 @@ class T009NodeActivator:
             json.dump(state_data, f, indent=2)
 
         # 2. delivery.json
+        try:
+            head_commit = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=self.worktree_root, text=True
+            ).strip()
+        except Exception:
+            head_commit = "5b7470ae9ba1ba16194b1263d91ea0b91cbcefd6"
+
         delivery_data = {
             "task": "T009_SHADOWFILL_NODEACTIVATE",
-            "git_commit": "e913f776d6886c63218c14ff78a04fee5498f273",
+            "git_commit": head_commit,
             "branch": "r20/census-t009-nodeactivate",
             "timestamp_utc": now_utc,
             "status": status,

@@ -89,10 +89,11 @@ def test_marker_verification_mismatches(mock_env):
     # 3. Collector SHA mismatch
     coll_sha = compute_sha256(wt_root / "tools/chain_census/t009_shadowfiller.py")
     sup_sha = compute_sha256(wt_root / "tools/chain_census/nodeonly_supervisor.py")
+    exp_commit = res.expected_commit
     marker_file.write_text(
         json.dumps({
             "accepted": True,
-            "commit": "e913f776d6886c63218c14ff78a04fee5498f273",
+            "commit": exp_commit,
             "collector_sha256": "wrong_sha",
             "supervisor_sha256": sup_sha,
         })
@@ -105,7 +106,7 @@ def test_marker_verification_mismatches(mock_env):
     marker_file.write_text(
         json.dumps({
             "accepted": True,
-            "commit": "e913f776d6886c63218c14ff78a04fee5498f273",
+            "commit": exp_commit,
             "collector_sha256": coll_sha,
             "supervisor_sha256": sup_sha,
         })
