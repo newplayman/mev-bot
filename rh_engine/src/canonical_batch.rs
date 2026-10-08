@@ -211,6 +211,7 @@ fn ws_log_digest(event: &rh_hotpath::event::NodeFullLogEvent, block_hash: [u8; 3
 
 pub struct CanonicalBatchWorker {
     requests: Sender<CanonicalRequest>,
+    prefetch_ready: Arc<AtomicBool>,
     results: Receiver<Result<CanonicalBatchResult, String>>,
     result_wake: Receiver<()>,
     filter_fingerprint: String,
@@ -281,6 +282,8 @@ impl CanonicalBatchWorker {
         let observation_bytes = Arc::new(AtomicUsize::new(0));
         let thread_observation_bytes = observation_bytes.clone();
         let thread_head_proofs = head_proofs.clone();
+        let prefetch_ready=Arc::new(AtomicBool::new(false));
+        let thread_prefetch_ready=Arc::clone(&prefetch_ready);
         thread::Builder::new()
             .name("canonical-log-seal".into())
             .spawn(move || {
@@ -302,10 +305,31 @@ impl CanonicalBatchWorker {
                     };
                 let mut startup_deadline: Option<Instant> = None;
                 while !stop.load(Ordering::Acquire) {
-                    let request = match request_rx.recv() {
-                        Ok(request) => request,
-                        Err(_) => return,
-                    };
+                    let request = if thread_prefetch_ready.load(Ordering::Acquire) {
+                        match request_rx.try_recv() {
+                            Ok(request)=>request,
+                            Err(crossbeam_channel::TryRecvError::Disconnected)=>return,
+                            Err(crossbeam_channel::TryRecvError::Empty)=>{
+                                if rh_hotpath::node::node_source_invalid(){
+                                    let _=result_tx.send(Err("node source invalid before canonical prefetch".into()));
+                                    let _=wake_tx.try_send(());return;
+                                }
+                                match thread_head_proofs.latest_after(next_block.saturating_sub(1)) {
+                                    Ok(Some(proof))=>CanonicalRequest{through:proof.number,trigger_ns:proof.recv_ns,
+                                        trigger_source:"ws-head-prefetch".into(),startup_catchup:false},
+                                    Ok(None)=>match request_rx.recv_timeout(Duration::from_millis(1)) {
+                                        Ok(request)=>request,
+                                        Err(crossbeam_channel::RecvTimeoutError::Timeout)=>continue,
+                                        Err(crossbeam_channel::RecvTimeoutError::Disconnected)=>return,
+                                    },
+                                    Err(reason)=>{
+                                        let _=result_tx.send(Err(format!("prefetch head proof cache invalid: {reason}")));
+                                        let _=wake_tx.try_send(());return;
+                                    }
+                                }
+                            }
+                        }
+                    }else{match request_rx.recv(){Ok(request)=>request,Err(_)=>return}};
                     if request.through < next_block {
                         continue;
                     }
@@ -366,6 +390,9 @@ impl CanonicalBatchWorker {
                             .as_nanos()
                             .min(u64::MAX as u128)
                             as u64;
+                        let effective_trigger_ns=if request.trigger_source=="ws-head-prefetch" {
+                            head_proof.as_ref().map_or(request.trigger_ns,|proof|proof.recv_ns)
+                        }else{request.trigger_ns};
                         let batch = fetch_block_with_head_proof_until(
                             &mut *rpc,
                             FetchBlockContext {
@@ -389,7 +416,7 @@ impl CanonicalBatchWorker {
                                 next_block = next_block.saturating_add(1);
                                 let result = CanonicalBatchResult {
                                     verified: sealed,
-                                    trigger_ns: request.trigger_ns,
+                                    trigger_ns: effective_trigger_ns,
                                     trigger_source: request.trigger_source.clone(),
                                     fetch_started_ns,
                                     result_ready_ns: rh_hotpath::clock::mono_ns(),
@@ -422,12 +449,26 @@ impl CanonicalBatchWorker {
             .expect("canonical batch worker thread");
         Self {
             requests: request_tx,
+            prefetch_ready,
             results: result_rx,
             filter_fingerprint,
             observations,
             observation_bytes,
             result_wake: wake_rx,
         }
+    }
+
+    /// Owner may activate only after verified startup catch-up completes. A sentinel wakes
+    /// the original blocking receive without fetching or fabricating an anchor block.
+    pub(crate) fn enable_validated_head_prefetch(&self)->Result<(), &'static str> {
+        if !self.prefetch_ready.swap(true,Ordering::AcqRel) {
+            match self.requests.try_send(CanonicalRequest{through:0,trigger_ns:0,
+                trigger_source:"prefetch-enable".into(),startup_catchup:false}) {
+                Ok(())|Err(TrySendError::Full(_))=>{}, // Existing queued work also wakes receive.
+                Err(TrySendError::Disconnected(_))=>return Err("canonical prefetch worker disconnected"),
+            }
+        }
+        Ok(())
     }
 
     pub fn request_through(
@@ -1419,6 +1460,52 @@ mod tests {
         }
     }
 
+    fn prefetched_worker(cache:Arc<CanonicalHeadProofCache>,replies:Vec<String>)->CanonicalBatchWorker {
+        CanonicalBatchWorker::spawn(Box::new(mock(replies)),WorkerConfig{addresses:vec![format!("0x{}",hex::encode([0xaa;20]))],epoch:1,
+            anchor_block:9,expected_anchor_hash:[9;32],timeout:Duration::from_secs(2),
+            stop:Arc::new(AtomicBool::new(false)),head_proofs:cache})
+    }
+    #[test]
+    fn canonical_prefetch_waits_for_owner_activation_and_preserves_contiguous_proof_order() {
+        let cache=Arc::new(CanonicalHeadProofCache::default());cache.set_anchor(9,[9;32]).unwrap();
+        cache.insert(CanonicalHeadProof{number:10,hash:[12;32],parent_hash:[9;32],recv_ns:101}).unwrap();
+        cache.insert(CanonicalHeadProof{number:11,hash:[13;32],parent_hash:[12;32],recv_ns:102}).unwrap();
+        let worker=prefetched_worker(cache,vec![hdr(9,9,8),
+            json!([rpc_log(10,12,0,&[1,2]),rpc_log(10,12,3,&[4,5])]).to_string(),hdr(10,12,9),
+            json!([rpc_log(11,13,5,&[6,7])]).to_string(),hdr(11,13,12)]);
+        assert!(worker.wake_receiver().recv_timeout(Duration::from_millis(20)).is_err(),"cached proof cannot bypass owner startup readiness");
+        worker.enable_validated_head_prefetch().unwrap();
+        let first=worker.results.recv_timeout(Duration::from_secs(2)).unwrap().unwrap();
+        let second=worker.results.recv_timeout(Duration::from_secs(2)).unwrap().unwrap();
+        assert_eq!((first.verified.block(),second.verified.block()),(10,11));
+        assert_eq!((first.verified.block_hash(),second.verified.block_hash()),([12;32],[13;32]));
+        assert_eq!(first.verified.logs().iter().map(|entry|entry.log.log_index).collect::<Vec<_>>(),vec![0,3]);
+        assert_eq!(second.verified.logs().iter().map(|entry|entry.log.log_index).collect::<Vec<_>>(),vec![5]);
+        assert_eq!(first.verified.logs()[0].log.data,vec![1,2]);
+        assert_eq!(first.trigger_source,"ws-head-prefetch");assert_eq!(first.header_proof_source,"newheads");
+        // Latest proof merely sets the contiguous through watermark; each block still has
+        // its own proof/hash and complete eth_getLogs + post-fetch header validation.
+        assert_eq!(first.trigger_ns,101);assert_eq!(second.trigger_ns,102);
+        assert!(worker.try_result().is_err(),"no synthetic empty extra block");
+    }
+    #[test]
+    fn canonical_prefetch_parent_conflict_fails_closed_without_verified_result() {
+        let cache=Arc::new(CanonicalHeadProofCache::default());cache.set_anchor(9,[9;32]).unwrap();
+        cache.insert(CanonicalHeadProof{number:10,hash:[12;32],parent_hash:[99;32],recv_ns:101}).unwrap();
+        let worker=prefetched_worker(cache,vec![hdr(9,9,8)]);worker.enable_validated_head_prefetch().unwrap();
+        let error=worker.results.recv_timeout(Duration::from_secs(2)).unwrap().err().unwrap();
+        assert!(error.contains("parent"),"{error}");
+    }
+    #[test]
+    fn canonical_prefetch_invalid_cache_fails_closed_without_poll_head_fallback() {
+        let cache=Arc::new(CanonicalHeadProofCache::default());cache.set_anchor(9,[9;32]).unwrap();
+        cache.insert(CanonicalHeadProof{number:10,hash:[12;32],parent_hash:[9;32],recv_ns:101}).unwrap();
+        assert!(cache.insert(CanonicalHeadProof{number:10,hash:[13;32],parent_hash:[9;32],recv_ns:102}).is_err());
+        let worker=prefetched_worker(cache,vec![hdr(9,9,8)]);worker.enable_validated_head_prefetch().unwrap();
+        let error=worker.results.recv_timeout(Duration::from_secs(2)).unwrap().err().unwrap();
+        assert!(error.contains("prefetch head proof cache invalid"),"{error}");
+    }
+
     #[test]
     fn canonical_worker_result_carries_trigger_and_wakes_runner_on_completion() {
         let rpc = mock(vec![
@@ -1619,6 +1706,7 @@ mod tests {
         let (_result_tx, results) = bounded::<Result<CanonicalBatchResult, String>>(1);
         let result_wake = bounded(1).1;
         let worker = CanonicalBatchWorker {
+            prefetch_ready:Arc::new(AtomicBool::new(false)),
             requests,
             results,
             filter_fingerprint: "fp".into(),
@@ -1657,6 +1745,7 @@ mod tests {
         let result_wake = bounded(1).1;
         let observation_bytes = Arc::new(AtomicUsize::new(0));
         let worker = CanonicalBatchWorker {
+            prefetch_ready:Arc::new(AtomicBool::new(false)),
             requests,
             results,
             filter_fingerprint: "fp".into(),
@@ -1714,6 +1803,7 @@ mod tests {
         let (_tx, results) = bounded::<Result<CanonicalBatchResult, String>>(1);
         let result_wake = bounded(1).1;
         let worker = CanonicalBatchWorker {
+            prefetch_ready:Arc::new(AtomicBool::new(false)),
             requests,
             results,
             filter_fingerprint: "fp".into(),
@@ -1766,6 +1856,7 @@ mod tests {
         let (_tx, results) = bounded::<Result<CanonicalBatchResult, String>>(1);
         let result_wake = bounded(1).1;
         let worker = CanonicalBatchWorker {
+            prefetch_ready:Arc::new(AtomicBool::new(false)),
             requests,
             results,
             filter_fingerprint: "fp".into(),

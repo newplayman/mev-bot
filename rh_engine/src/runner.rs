@@ -298,6 +298,10 @@ pub struct RunArgs {
     #[arg(long)]
     pub t023c_split_scan: bool,
 
+    /// Experimental proof-driven canonical prefetch; shadow block-final only.
+    #[arg(long)]
+    pub t019_canonical_prefetch: bool,
+
     /// Optional unsigned shadow candidate JSONL output. Refused outside shadow mode.
     #[arg(long)]
     pub shadow_candidates_out: Option<PathBuf>,
@@ -785,6 +789,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         args.shadow_candidates_out.is_none() == args.shadow_owner_address.is_none(),
         "--shadow-candidates-out and --shadow-owner-address must be supplied together"
     );
+    anyhow::ensure!(!args.t019_canonical_prefetch || (mode==EngineMode::Shadow
+        && args.quote_mode==rh_replay::config::QuoteMode::BlockFinal),
+        "--t019-canonical-prefetch requires --mode shadow --quote-mode block-final");
     anyhow::ensure!(!args.t023c_split_scan || (mode==EngineMode::Shadow
         && args.quote_mode==rh_replay::config::QuoteMode::BlockFinal),
         "--t023c-split-scan requires --mode shadow --quote-mode block-final");
@@ -2073,6 +2080,12 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 gate.halt("BLOCK_FINAL_NODE_EPOCH_INVALID");
                 stop_flag.store(true, Ordering::SeqCst);
                 continue;
+            }
+            if args.t019_canonical_prefetch && startup_catchup_ready {
+                if worker.enable_validated_head_prefetch().is_err(){
+                    gate.halt("BLOCK_FINAL_PREFETCH_DISCONNECTED");
+                    stop_flag.store(true,Ordering::SeqCst);continue;
+                }
             }
             let drops = counters.dropped.load(Ordering::Relaxed);
             let parse_errors = counters.parse_errors_node.load(Ordering::Relaxed);

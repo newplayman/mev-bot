@@ -113,6 +113,13 @@ impl CanonicalHeadProofCache {
         Ok(())
     }
 
+    /// Latest retained ACK/subscription-validated proof, never a polled head number.
+    pub fn latest_after(&self, number:u64) -> Result<Option<CanonicalHeadProof>,String> {
+        let state=self.state.lock().map_err(|_|"head proof cache poisoned")?;
+        if let Some(reason)=&state.invalid{return Err(reason.clone());}
+        Ok(state.proofs.last_key_value().filter(|(height,_)|**height>number).map(|(_,proof)|proof.clone()))
+    }
+
     pub fn get_or_wait(
         &self,
         number: u64,
@@ -888,6 +895,19 @@ mod tests {
         let malformed_hash = format!("0x{}", "z".repeat(64));
         let malformed = format!(r#"{{"jsonrpc":"2.0","method":"eth_subscription","params":{{"subscription":"0xhead","result":{{"number":"0x18e8001","hash":"{malformed_hash}","parentHash":"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}}}}}"#);
         assert!(parse_node_frame_full(&malformed, 1, 2).unwrap_err().contains("invalid hex character"));
+    }
+
+    #[test]
+    fn head_proof_latest_after_is_bounded_actual_proof_and_sticky_invalid() {
+        let cache=CanonicalHeadProofCache::default();assert!(cache.latest_after(0).unwrap().is_none());
+        cache.set_anchor(100,[1;32]).unwrap();
+        cache.insert(CanonicalHeadProof{number:100,hash:[1;32],parent_hash:[0;32],recv_ns:11}).unwrap();
+        assert!(cache.latest_after(100).unwrap().is_none());
+        cache.insert(CanonicalHeadProof{number:102,hash:[3;32],parent_hash:[2;32],recv_ns:12}).unwrap();
+        let proof=cache.latest_after(100).unwrap().unwrap();assert_eq!((proof.number,proof.hash,proof.recv_ns),(102,[3;32],12));
+        assert!(cache.get_or_wait(101,Duration::ZERO).unwrap().is_none(),"latest watermark does not fabricate missing height proof");
+        assert!(cache.insert(CanonicalHeadProof{number:102,hash:[4;32],parent_hash:[2;32],recv_ns:13}).is_err());
+        assert!(cache.latest_after(100).is_err());
     }
 
     #[test]
