@@ -1583,6 +1583,8 @@ def test_t010_independent_owner_waits_for_exact_live_binding_before_run(
     assert captured["expected_run"] == run_id and captured["max_blocks"] == 6
     assert captured["head_provider"].deadline_epoch <= time.time() + 25.0
     assert captured["rpc_url"] == "http://127.0.0.1:18600"
+    saved = json.loads((run_dir / "out" / "RESULT.json").read_text(encoding="utf-8"))
+    assert saved["owner_standby"]["owner_role"] == "T010_READONLY_OBSERVER"
 
 
 def test_t010_independent_owner_rejects_old_t009_identity_before_run(monkeypatch, tmp_path, capsys):

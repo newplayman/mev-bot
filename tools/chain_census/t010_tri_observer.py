@@ -3015,8 +3015,8 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
         res = run_t010_owner_standby(args, parser, identity_provider=identity_provider,
                                      allow_loopback_test_port=allow_loopback_test_port)
         print(json.dumps(res, indent=2))
-        if args.out_dir and res.get("owner_standby", {}).get("status") == "RUNTIME_FINISHED":
-            out_p = Path(args.out_dir)
+        if res.get("owner_standby", {}).get("status") == "RUNTIME_FINISHED":
+            out_p = Path(args.out_dir) if args.out_dir else Path(args.run_dir) / "out"
             out_p.mkdir(parents=True, exist_ok=True)
             (out_p / "RESULT.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
         return 0 if (res.get("owner_standby", {}).get("status") == "RUNTIME_FINISHED"
