@@ -65,3 +65,11 @@
 - `T-007/OP-r014/receipt_quote_probe_raw.json`：代表样本 receipt 原始记录；SHA-256 `037fca52a585dfffa78d2f4a80a4b91d00d298306ec658a5cd1dee11b867af2a`。
 
 累计 OP-r014 目录数据低于 2 MB；本轮新增文件合计约 0.94 MB。共享 ledger 有并发调用，文件位置和每个 raw 的 request IDs 供抽核；没有复制或改写共享历史 ledger。
+
+## ABI 与离线复核、扩展成本
+
+离线复核脚本见 [`tools/t007_r014_review.py`](../../../tools/t007_r014_review.py)。它不联网，按事件输入重建调用 calldata，并关联 raw 的 label/request ID/block 与返回值。该轮 RPC logger 没保存原始 calldata，故脚本明确标识为“重建”，不声称是逐字节捕获的 sent payload。R1 起点样本重建 QuoterV2 `quoteExactInput(bytes,uint256)`：selector `0xcdca1753`，path=`tokenIn(20 bytes)||fee(3 bytes)||WETH(20 bytes)`，ABI 参数为动态 path 与 `previewRedeem` raw 输入；raw request `04a74dc8d5894fc6810b828bd08ad303` 的 block 为 156653413，返回解码为 `5105889552273437` WETH raw，与保存的 fee500结果一致。脚本也编码/本地 round-trip 检查 QuoterV2 `quoteExactInputSingle((address,address,uint256,uint24,uint160))`、SwapRouter `exactInput((bytes,address,uint256,uint256,uint256))` / `exactInputSingle((address,address,uint24,address,uint256,uint256,uint256,uint160))`，以及 Velodrome `getAmountsOut(uint256,(address,address,bool,address)[])`；后两种 V3 execution ABI 仅作 selector/编码核对，本轮没有执行它们。
+
+费用复算为 `gasUsed × effectiveGasPrice + l1Fee`，任一字段缺失即返回 `null`，L1 只计一次。脚本对 rank1-start receipt 独立复算为 `718422548848 wei`，与 raw 一致；还核验了 Velo Route tuple 编码、分层表中位数与 unknown 路径保留为 null。实际命令：`python3 tools/t007_r014_review.py`；输出保存在外盘 `T-007/OP-r014/offline_review_output.json`。`python3 -m py_compile tools/t007_r014_review.py` 与 `git diff --check` 均通过。
+
+若把 466 笔作为总体中位数判定门槛，最低的已知路线取数底线约为 466 次 `previewRedeem` + 466 次 exact-block quote（至少 932 个历史 `eth_call`；不含 receipt/health，也未证明这是可信的全路线毛差上界）。按公共池 0.5 RPS 上限串行折算，调用间隔下限约 31 分钟；若每笔都复查 4 个 V3 tier 与 2 个 Velodrome 路径，加 preview 则约 3,262 calls、109 分钟下限。即便完成该有限清单，它只覆盖被测路线，不是任意 route 的上界；非标准池/赎回能力仍会破坏“可信毛差上界”前提。因此在没有可审计的路线全集/兑换上界前，不建议把简单扩大 quote 样本当作 466 笔证明，本阶段停在固定路径候选子集结论，总体中位数仍 unknown。
