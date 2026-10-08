@@ -1,0 +1,3 @@
+finalev独立适配三级刚核：现collector footer/head未留parent_hash/run_id/source_id，实际owner STOPPED/collector_exit_code/owner_finished_epoch而非测试新造EXITED。source/run可由准确manifest+run路径+冻结文件SHA旁证derived，不能篡改raw或补造早期epoch；但parentHash真实证据需从已取过的eth_getBlockByHash header保存（不是再请求或按高度猜parent）。如本批source可最小追加记录该真实header parentHash或原完整header供未来独立3h最终连续链审，请做并安全全测；测试mock也应合法真实链hash/parent对应，不以测试缺字段回退production。若本批没能兼容，明确交缺口，不预写未来严格3h已通过。
+
+优先完整测试+包，不扩额外泛研究；正在跑的后台测试需实际stdout/exit而非root idle等待文字。原签名公开订单可引用保留，不生成签名。禁止node/stage/start，最终sourceSHA接受后独立三级启动。parentHash无证时Unknown，不guess、不把consecutive height冒父链证明。

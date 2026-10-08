@@ -1059,10 +1059,17 @@ def test_preload_rpc_failure_triggers_sampling_gap(tmp_path, monkeypatch):
     head = {"number": "0x64", "hash": b_hash, "timestamp": hex(now_wall)}
 
     class MockHeadStream:
-        def __init__(self): self.sent = False
+        def __init__(self):
+            self.delivered = 0
         def next_head(self, timeout=1.0):
-            if self.sent: return None
-            self.sent = True
+            if self.delivered >= 1:
+                # Bounded termination guard: never spin infinitely if runtime didn't halt
+                time.sleep(0.05)
+                if self.delivered > 5:
+                    raise RuntimeError("UNBOUNDED_TEST_LOOP_PREVENTED: runtime failed to stop on preload gap")
+                self.delivered += 1
+                return None
+            self.delivered += 1
             return head
         def close(self): pass
 
@@ -1087,6 +1094,8 @@ def test_preload_rpc_failure_triggers_sampling_gap(tmp_path, monkeypatch):
 
     class MockApi:
         def poll_orders(self, timeout=3.0):
+            # Paced mock return to prevent livelock in consumer drain
+            time.sleep(0.1)
             return []
         def get_open_orders(self, chain_id=None, timeout=2.0):
             return []
@@ -1103,14 +1112,22 @@ def test_preload_rpc_failure_triggers_sampling_gap(tmp_path, monkeypatch):
         head_stream=MockHeadStream(),
     )
     monkeypatch.setattr(runtime.supervisor, "check_health", lambda h: (True, "OK"))
-    # Put an active order so preload is triggered
+    # TEST_ONLY_ASSUMPTION: Valid hex addresses, unexpired deadline to represent authentic active order
     order = OrderMetadata(
-        order_hash="0x" + "11" * 32, swapper="0xswapper", nonce=1, deadline=2000,
-        input_token="0xUSDC", input_amount=1000, output_token=WETH_ADDR,
-        starting_base_fee=100, decay_start_block=50, exclusive_filler="0xfiller",
-        override_bps=0, cosigner_data=(50, "0xfiller", 0, 0, [500]),
-        base_input=("0xUSDC", 1000, (0, []), 0, 0),
-        base_output=(WETH_ADDR, 500, (0, []), "0xswapper", 0, 0),
+        order_hash="0x" + "11" * 32,
+        swapper="0x00000000000000000000000000000000000000aa",
+        nonce=1,
+        deadline=now_wall + 7200,  # Explicitly unexpired future deadline (TEST_ONLY_ASSUMPTION)
+        input_token="0x00000000000000000000000000000000000000bb",
+        input_amount=1000,
+        output_token=WETH_ADDR,
+        starting_base_fee=100,
+        decay_start_block=50,
+        exclusive_filler="0x00000000000000000000000000000000000000cc",
+        override_bps=0,
+        cosigner_data=(50, "0x00000000000000000000000000000000000000cc", 0, 0, [500]),
+        base_input=("0x00000000000000000000000000000000000000bb", 1000, (0, []), 0, 0),
+        base_output=(WETH_ADDR, 500, (0, []), "0x00000000000000000000000000000000000000aa", 0, 0),
     )
     runtime.queue.add_order(order)
     verdict = runtime.start()
@@ -1120,4 +1137,7 @@ def test_preload_rpc_failure_triggers_sampling_gap(tmp_path, monkeypatch):
     gaps = [json.loads(l) for l in gaps_file.read_text().splitlines() if l.strip()]
     assert len(gaps) == 1
     assert "SAMPLING_GAP:PRELOAD_RPC_FAILURE:RuntimeError:RPC_BATCH_GATE_ERROR" in gaps[0]["reason"]
+    assert verdict["supervisor_passed"] is False
+    assert "SAMPLING_GAP:PRELOAD_RPC_FAILURE" in verdict["supervisor_reason"]
+
 

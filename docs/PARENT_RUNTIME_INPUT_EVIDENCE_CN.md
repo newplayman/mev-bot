@@ -1,0 +1,3 @@
+当前T009原始输入证据要求（同批source最终SHA前可纳入最小只读修复）：API已经返回的公开订单encodedOrder/signature/raw字段若只保留presence/count，最终独立EV难复核。请核已有collector是否留完整原始公开response及其SHA/请求起止epoch/订单真正firstseen/poll序号；没有的话，同次已返回API响应可追加只读raw旁证写入本run文件（不增加HTTP请求、不新签名/密钥、不改firstseen、不借后采旁证回填早期见单）。只保留公开签名字符串作为输入原件，不生成签名。标清真正quote完成epoch/blockhash、原始getter状态或对应可追溯来源，Fill receipt/log身份不可凭文字True证明。费用未测仍typedUnknown。本建议不允许混未接受nativeguard代码进最终包，也不妨碍如实交现有passed源；若本批无法安全完成明确缺口，先交source/package用于真实窗口，父可随后精确绑定已审API witness6bda补旁证。
+
+最终包需要准确实际commit/完整文件SHA/全测试stdout，无后台自动唤醒当通过；包生成禁unlink/rmtree/覆盖旧工件。只Mac，本批不SSH/node。所有具体测试数以真实收集stdout为准，不预写PASS。

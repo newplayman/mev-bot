@@ -79,8 +79,11 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
     quoter_selector = request_rows["official_quoter"]["params"][0]["data"][:10]
     quoter_result = request_rows["official_quoter"]["response"]["result"]
 
-    # Block header generation state
-    start_block = 83352186
+    # Block header generation state:
+    # Order 1 decay_start_block is 83352229; Order 2 decay_start_block is 83489399.
+    # To ensure both authentic public orders are evaluated concurrently in their active decayed phase,
+    # select mock block start after both orders decay (83489450 > 83489399 > 83352229) without altering signed payloads.
+    start_block = 83489450
     start_time_wall = time.time()
     block_records: Dict[str, Dict[str, Any]] = {}
     block_records_by_num: Dict[int, Dict[str, Any]] = {}
@@ -93,11 +96,25 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
     order1_hash = str(order_data["orderHash"]).lower()
     order2_hash = str(order_data_2["orderHash"]).lower()
 
-    # Pre-parse authentic Order 2 decoded fields for Quoter simulation without key generation
+    # Pre-parse authentic Order 1 & 2 decoded fields for Quoter simulation without key generation
+    raw_bytes1 = bytes.fromhex(order_data["encodedOrder"][2:])
+    decoded1 = _abi_decode([ORDER_ABI], raw_bytes1, strict=True)[0]
+    info1, signer1, starting_fee1, base_input1, base_outputs1, cosigner_data1, cosig1 = decoded1
+    computed1 = _typed_order_hash(info1, signer1, starting_fee1, base_input1, base_outputs1, cosigner_data1)
+    sig1 = bytes.fromhex(order_data["signature"][2:])
+
+    token_in1 = normalize_address(order_data["input"]["token"])
+    token_out1 = normalize_address(order_data["outputs"][0]["token"])
+    swapper1 = normalize_address(order_data["swapper"])
+    start_amt_in1 = int(order_data["input"]["startAmount"])
+    start_amt_out1 = int(order_data["outputs"][0]["startAmount"])
+    encoded1 = str(order_data["encodedOrder"]).lower()
+
     raw_bytes2 = bytes.fromhex(order_data_2["encodedOrder"][2:])
     decoded2 = _abi_decode([ORDER_ABI], raw_bytes2, strict=True)[0]
     info2, signer2, starting_fee2, base_input2, base_outputs2, cosigner_data2, cosig2 = decoded2
     computed2 = _typed_order_hash(info2, signer2, starting_fee2, base_input2, base_outputs2, cosigner_data2)
+    sig2 = bytes.fromhex(order_data_2["signature"][2:])
 
     token_in2 = normalize_address(order_data_2["input"]["token"])
     token_out2 = normalize_address(order_data_2["outputs"][0]["token"])
@@ -203,12 +220,13 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
                 return {"jsonrpc": "2.0", "id": req_id, "result": "0x" + "00" * 32}
 
             if data.startswith(quoter_selector):
+                block_param = params[1] if len(params) > 1 and isinstance(params[1], dict) else {}
+                b_hash_target = str(block_param.get("blockHash", "")).lower()
+                b_info = block_records.get(b_hash_target) or {}
+                cur_num = int(b_info.get("number", hex(start_block)), 16)
+                cur_base_fee = int(b_info.get("baseFeePerGas", "0x3b9aca00"), 16)
+
                 if encoded2[2:].lower() in data.lower():
-                    block_param = params[1] if len(params) > 1 and isinstance(params[1], dict) else {}
-                    b_hash_target = str(block_param.get("blockHash", "")).lower()
-                    b_info = block_records.get(b_hash_target) or {}
-                    cur_num = int(b_info.get("number", hex(start_block)), 16)
-                    cur_base_fee = int(b_info.get("baseFeePerGas", "0x3b9aca00"), 16)
                     decay_res2 = compute_exact_required_output(
                         cosigner_data2, base_input2, base_outputs2[0], starting_fee2,
                         cur_num, cur_base_fee, "0x0000000000000000000000000000000000000000"
@@ -218,10 +236,26 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
                         info2,
                         (token_in2, start_amt_in2, start_amt_in2),
                         [(token_out2, req_out2, swapper2)],
-                        cosig2,
+                        sig2,
                         computed2,
                     )
                     return {"jsonrpc": "2.0", "id": req_id, "result": "0x" + _abi_encode([RESOLVED_ABI], [resolved_struct2]).hex()}
+
+                if encoded1[2:].lower() in data.lower():
+                    decay_res1 = compute_exact_required_output(
+                        cosigner_data1, base_input1, base_outputs1[0], starting_fee1,
+                        cur_num, cur_base_fee, "0x0000000000000000000000000000000000000000"
+                    )
+                    req_out1 = decay_res1["required_output_raw"]
+                    resolved_struct1 = (
+                        info1,
+                        (token_in1, start_amt_in1, start_amt_in1),
+                        [(token_out1, req_out1, swapper1)],
+                        sig1,
+                        computed1,
+                    )
+                    return {"jsonrpc": "2.0", "id": req_id, "result": "0x" + _abi_encode([RESOLVED_ABI], [resolved_struct1]).hex()}
+
                 return {"jsonrpc": "2.0", "id": req_id, "result": quoter_result}
 
             if data.startswith(FACTORY_SELECTOR):
@@ -244,13 +278,18 @@ def test_10hz_slow_quote_integration_120s(tmp_path, monkeypatch):
             if data.startswith(V3_SELECTORS["slot0"]):
                 sqrt_p = get_sqrt_ratio_at_tick(0)
                 tick = 0
-                word0 = (sqrt_p & ((1 << 160) - 1)) | ((tick & 0xFFFFFF) << 160)
-                word1 = (1 << 0)  # unlocked
-                return {"jsonrpc": "2.0", "id": req_id, "result": f"0x{word0:064x}{word1:064x}"}
+                w0 = f"{sqrt_p:064x}"
+                w1 = f"{tick & ((1 << 256) - 1):064x}"
+                w2 = f"{0:064x}"
+                w3 = f"{1:064x}"
+                w4 = f"{1:064x}"
+                w5 = f"{0:064x}"
+                w6 = f"{1:064x}"
+                return {"jsonrpc": "2.0", "id": req_id, "result": f"0x{w0}{w1}{w2}{w3}{w4}{w5}{w6}"}
 
             if data.startswith(V3_SELECTORS["liquidity"]):
-                # Ample liquidity for accurate, deterministic bounded AMM quotes
-                return {"jsonrpc": "2.0", "id": req_id, "result": f"0x{10**24:064x}"}
+                # Ample liquidity for accurate, deterministic bounded AMM quotes across both large volume orders
+                return {"jsonrpc": "2.0", "id": req_id, "result": f"0x{10**28:064x}"}
 
             # Default generic 32 bytes word
             return {"jsonrpc": "2.0", "id": req_id, "result": "0x" + "00" * 32}

@@ -1,10 +1,15 @@
 ============================= test session starts ==============================
 platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
-rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009lagrepair
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t009validatedpacket
 plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
 asyncio: mode=Mode.STRICT
 collecting ... collected 27 items
 
+tests/test_t009_10hz_integration.py::test_10hz_slow_quote_integration_120s 
+[10Hz Integration Results] Elapsed: 123.63s (delta: +3.63s) | Blocks: 1148 (delta: +48) | Complete: 1148 | Total Evaluations: 2294 | Distinct Orders: 2 (delta: +0) | Order1 Valid Quotes: 1147 (cov=0.9991, routes=['SINGLE_HOP']) | Order2 Valid Quotes: 1147 (cov=0.9991, routes=['SINGLE_HOP']) | Multi-Active Valid Quote Blocks: 1147 (cov=0.9991, delta=+1047) | Single-Active Blocks: 0 | Zero-Valid Blocks: 1 | Consumer Lag: min=0.0010s, mean=0.5004s, max=1.0001s | Margin to 2.0s limit: +0.9999s | Gaps: 0 | Consecutive: True | Degeneracy: NORMAL
+PASSED
+tests/test_t009_10hz_integration.py::test_arrival_fresh_but_eval_backlog_triggers_sampling_gap PASSED
+tests/test_t009_10hz_integration.py::test_arrival_before_fill_but_calc_completion_after_fill_rejects_first_profitable PASSED
 tests/test_t009_shadowfiller.py::test_decay_strict_exclusive_end_boundary PASSED
 tests/test_t009_shadowfiller.py::test_queue_lifecycle_exits PASSED
 tests/test_t009_shadowfiller.py::test_missing_quote_typed_reasons PASSED
@@ -28,152 +33,6 @@ tests/test_t009_shadowfiller.py::test_tick_bitmap_and_signed_liquidity_net_are_p
 tests/test_t009_shadowfiller.py::test_p4_removal_does_not_substitute_for_explicit_start_authorization PASSED
 tests/test_t009_shadowfiller.py::test_strict_batch_rpc_counterexamples PASSED
 tests/test_t009_shadowfiller.py::test_bounded_memory_cache_eviction_and_stats PASSED
-tests/test_t009_shadowfiller.py::test_preload_rpc_failure_triggers_sampling_gap FAILED
-tests/test_t009_10hz_integration.py::test_10hz_slow_quote_integration_120s 
-[10Hz Integration Results] Elapsed: 123.11s (delta: +3.11s) | Blocks: 1181 | Complete: 1181 | Total Evaluations: 2362 | Distinct Active Orders: 2 | Single Active Blocks: 0 | Multi Active Blocks (>=2): 1181 | Consumer Lag: min=0.0021s, mean=0.4974s, max=0.9994s | Margin to 2.0s limit: +1.0006s | Gaps: 0 | Consecutive: True | Degeneracy: NORMAL
-PASSED
-tests/test_t009_10hz_integration.py::test_arrival_fresh_but_eval_backlog_triggers_sampling_gap FAILED
-tests/test_t009_10hz_integration.py::test_arrival_before_fill_but_calc_completion_after_fill_rejects_first_profitable PASSED
+tests/test_t009_shadowfiller.py::test_preload_rpc_failure_triggers_sampling_gap PASSED
 
-=================================== FAILURES ===================================
-________________ test_preload_rpc_failure_triggers_sampling_gap ________________
-
-tmp_path = PosixPath('/Volumes/My Passport/Local-Migrations/codex-t2/tmp/pytest-of-bendu/pytest-467/test_preload_rpc_failure_trigg0')
-monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x106ccc050>
-
-    def test_preload_rpc_failure_triggers_sampling_gap(tmp_path, monkeypatch):
-        """
-        Counterexample: Batch RPC failure in _preload_block_state (e.g. node error or missing state)
-        must fail closed, log SAMPLING_GAP, and stop the runtime without swallowing the exception.
-        """
-        b_hash = "0x" + "bb" * 32
-        now_wall = int(time.time())
-        head = {"number": "0x64", "hash": b_hash, "timestamp": hex(now_wall)}
-    
-        class MockHeadStream:
-            def __init__(self): self.sent = False
-            def next_head(self, timeout=1.0):
-                if self.sent: return None
-                self.sent = True
-                return head
-            def close(self): pass
-    
-        class FailingRpcTransport(NodeRpcTransport):
-            def call(self, method, params, timeout=5.0):
-                if method == "eth_chainId": return {"jsonrpc": "2.0", "id": 1, "result": CHAIN_ID_HEX}
-                if method == "eth_getBlockByHash": return {"jsonrpc": "2.0", "id": 2, "result": {
-                    "number": "0x64", "hash": b_hash, "timestamp": hex(now_wall), "baseFeePerGas": "0x3b9aca00"
-                }}
-                return super().call(method, params, timeout)
-    
-            def call_batch(self, calls, timeout=5.0):
-                raise RuntimeError("RPC_BATCH_GATE_ERROR:node connection refused")
-    
-        health_file = tmp_path / "health.json"
-        health_file.write_text(json.dumps({
-            "mode": "NODE_ONLY_WITH_LOG_GUARD", "healthy": True, "fail_closed": False,
-            "timestamp_wall": time.time(), "feed_relative_lag": None,
-            "raw_metrics": {"node_arrival_age_s": 0.02, "disk_usage_ratio": 0.40},
-            "log_guard": {"healthy": True}, "p4_pause_detected": False,
-        }))
-    
-        out_dir = tmp_path / "preload_gap_out"
-        runtime = ShadowFillerRuntime(
-            api_transport=UniswapXApiTransport("http://127.0.0.1:8545"),
-            rpc_transport=FailingRpcTransport("http://127.0.0.1:8545"),
-            catalog_provider=CatalogProvider(),
-            supervisor=NodeSupervisor(target_duration_seconds=10800, root_path=str(tmp_path)),
-            out_dir=out_dir,
-            health_file=health_file,
-            p4_marker=tmp_path / "P4_WINDOW",
-            head_stream=MockHeadStream(),
-        )
-        # Put an active order so preload is triggered
-        order = OrderMetadata(
-            order_hash="0x" + "11" * 32, swapper="0xswapper", nonce=1, deadline=2000,
-            input_token="0xUSDC", input_amount=1000, output_token=WETH_ADDR,
-            starting_base_fee=100, decay_start_block=50, exclusive_filler="0xfiller",
-            override_bps=0, cosigner_data=(50, "0xfiller", 0, 0, [500]),
-            base_input=("0xUSDC", 1000, (0, []), 0, 0),
-            base_output=(WETH_ADDR, 500, (0, []), "0xswapper", 0, 0),
-        )
-        runtime.queue.add_order(order)
-        verdict = runtime.start()
-    
-        gaps_file = out_dir / "sampling_gaps.jsonl"
-        assert gaps_file.exists()
-        gaps = [json.loads(l) for l in gaps_file.read_text().splitlines() if l.strip()]
-        assert len(gaps) == 1
->       assert "SAMPLING_GAP:PRELOAD_RPC_FAILURE:RuntimeError:RPC_BATCH_GATE_ERROR" in gaps[0]["reason"]
-E       AssertionError: assert 'SAMPLING_GAP:PRELOAD_RPC_FAILURE:RuntimeError:RPC_BATCH_GATE_ERROR' in 'SAMPLING_GAP:RuntimeError:API_POLL_FAILED:RuntimeError:API_POLL_FAILED:URLError:<urlopen error [Errno 61] Connection refused>'
-
-tests/test_t009_shadowfiller.py:1115: AssertionError
-__________ test_arrival_fresh_but_eval_backlog_triggers_sampling_gap ___________
-
-tmp_path = PosixPath('/Volumes/My Passport/Local-Migrations/codex-t2/tmp/pytest-of-bendu/pytest-467/test_arrival_fresh_but_eval_ba0')
-monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x106c03c50>
-
-    def test_arrival_fresh_but_eval_backlog_triggers_sampling_gap(tmp_path, monkeypatch):
-        """
-        Counterexample 1: Arrival is fresh (lag < 0.1s), but actual evaluation start is delayed
-        (e.g. consumer thread blocked, lag > 2.0s). Runtime must trigger SAMPLING_GAP and stop.
-        """
-        b_ts = 1000
-        b_hash = "0x" + "aa" * 32
-        head = {"number": "0x64", "hash": b_hash, "timestamp": hex(b_ts)}
-    
-        class MockDelayedStream:
-            def __init__(self):
-                self.last_received_epoch = float(b_ts) + 0.05  # arrival was 50ms fresh!
-            def next_head(self, timeout=1.0):
-                return head
-            def close(self): pass
-    
-        health_file = tmp_path / "health.json"
-        def write_fresh_health(t_wall):
-            health_file.write_text(json.dumps({
-                "mode": "NODE_ONLY_WITH_LOG_GUARD", "healthy": True, "fail_closed": False,
-                "timestamp_wall": t_wall, "feed_relative_lag": None,
-                "raw_metrics": {"node_arrival_age_s": 0.02, "disk_usage_ratio": 0.40},
-                "log_guard": {"healthy": True}, "p4_pause_detected": False,
-            }))
-        write_fresh_health(float(b_ts) + 0.08)
-    
-        # Mock time.time() to simulate evaluation start delay > 2.0s (e.g. 2.05s)
-        eval_call_count = 0
-    
-        def time_mock():
-            nonlocal eval_call_count
-            eval_call_count += 1
-            # When entering evaluation loop for the block
-            if eval_call_count >= 5:
-                write_fresh_health(float(b_ts) + 2.03)  # Keep health 20ms fresh!
-                return float(b_ts) + 2.050  # consumer_lag = 2.050s > 2.000s!
-            return float(b_ts) + 0.100
-    
-        monkeypatch.setattr(time, "time", time_mock)
-        out_dir = tmp_path / "backlog_out"
-        runtime = ShadowFillerRuntime(
-            api_transport=UniswapXApiTransport("http://127.0.0.1:9/"),
-            rpc_transport=NodeRpcTransport("http://127.0.0.1:9/"),
-            catalog_provider=CatalogProvider(),
-            supervisor=NodeSupervisor(target_duration_seconds=10800, root_path=str(tmp_path)),
-            out_dir=out_dir,
-            health_file=health_file,
-            p4_marker=tmp_path / "P4_WINDOW",
-            head_stream=MockDelayedStream(),
-        )
-        verdict = runtime.start()
-    
-        gaps_file = out_dir / "sampling_gaps.jsonl"
-        assert gaps_file.exists()
-        gaps = [json.loads(line) for line in gaps_file.read_text().splitlines() if line.strip()]
-        assert len(gaps) == 1
->       assert "NEWHEAD_CONSUMER_LAG_OUT_OF_RANGE:2.050s:limit=2.000s" in gaps[0]["reason"]
-E       AssertionError: assert 'NEWHEAD_CONSUMER_LAG_OUT_OF_RANGE:2.050s:limit=2.000s' in 'HEALTH_GUARD_NODE_UNHEALTHY: HEALTH_PARSE_ERROR: JSONDecodeError:Expecting value: line 1 column 1 (char 0)'
-
-tests/test_t009_10hz_integration.py:563: AssertionError
-=========================== short test summary info ============================
-FAILED tests/test_t009_shadowfiller.py::test_preload_rpc_failure_triggers_sampling_gap
-FAILED tests/test_t009_10hz_integration.py::test_arrival_fresh_but_eval_backlog_triggers_sampling_gap
-=================== 2 failed, 25 passed in 130.14s (0:02:10) ===================
+======================== 27 passed in 130.84s (0:02:10) ========================

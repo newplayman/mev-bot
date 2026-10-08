@@ -1,0 +1,3 @@
+父19:32Z反馈（本批SPEC/LOCAL_TEST_ACCEPTANCE优先于继承旧批NO_SIGNING_REVIEW禁止测试文档）：本批已准安全本地测试。当前日志两次称后台task-173全27项已起，但尚无可见stdout工件，不能以后台调度确认作结果，核同一个真实task避免重复启动。若后台任务完成/挂起，须取真实stdout/exit及测试进程状态；仅本次own进程可控制，不泛kill。修复测试必须有界退出；父之前deadline2000导致active0挂起的问题仍保留。预算内明确完整测试与包交付，禁止只“将自动唤醒”。
+
+共享CARGO_TARGET_DIR唯一外置cargo-target-census。继续只Mac，无node/stage/start；最终source commit clean+准确package SHA可核才父准另批启动。生产native proof仍Unknown；mock仅TEST_ONLY。未测或失败如实交，不写通过/3h完成。
