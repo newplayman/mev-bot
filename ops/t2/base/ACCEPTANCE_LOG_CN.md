@@ -22,3 +22,19 @@
 - T-002 修复 HEAD `d00a4d985ac685ae92ae15e479c19081518cf5f0`，核 SHA/status/diff 后二级抽跑 `test_utc_day_restart_resets_daily_and_retains_monthly_usage` 与 `test_long_running_pool_resets_day_and_month_at_utc_month_rollover`，实际输出 `Ran 2 tests in 0.002s / OK`。三级完整 11 mock 通过；修复第一次有效失败后验收通过，未达到二次失败升级阈值。
 - T-002 合并 commit `e1cdebd7`；未知成本改为未知、不称估值下界；trace 方法 CU 按官方方法表；WS 官方 raw stream 实际握手失败，未假称免费订阅支持。
 - 没有推送，没有合并 main；主树未跟踪 MSGLOG.md / SESSION_ID 保留不纳入提交。
+
+## T-003 首轮验收
+
+- 首轮 SHA `c0c758c4f98fe764060cbcc7f87380317ffe3cb1`，status 干净，diff check 通过。核对外置 inventory、raw swap/receipt、coverage manifest：当前 factory 91 个 pair、1 笔定向样本，交易含 5 个 pair swap，USD 定价和 operator fee 未确认，净利为 null。
+- 第一次实质验收不通过：`cat ops/t2/base/T003_RPC_USAGE.json` 实际输出 `calls_total=0/providers={}`，与 REPORT 的 225 次不一致。退回同一 luna-medium 修正，没有升级模型。
+- 修复 SHA `26e3a61547665aceb4ac6bd932de635f59dd31ea`：repo ledger 与外置 `rpc_usage_state.json` 的累计 225 次及方法分项一致；REPORT 标签补 T-003，UTC 日期修正。核 SHA/status/diff 后接受首轮证据，保留历史普查 `[BLOCKED]`。
+- 二级抽跑最终费用与 enrichment 两项：`test_receipt_fee_total_requires_l1_and_operator_components` / `test_enrichment_uses_receipt_and_block_but_keeps_usd_unknown`，实际输出 `Ran 2 tests in 0.000s / OK`。三级完整 11 mock 通过。
+- 合并 commit `c9d54bf1`。首轮 5000 calls 为探测预算，未将其当永久硬限；完整历史与 30 天扫描成本分别列在报告，未启动长跑。
+- 台账汇总再次检查额外 span11 复核的未记录轨迹，确认日志请求计入、可能高度请求保留区间；早期 T003 RpcPool 与自有 RpcClient 是否同计另作来源核对，最终以汇总文件的边界说明为准。
+
+## T-003 第二次用量验收不通过与升级
+
+- 对 `26e3a615` 的 225 次精确累计声明，再追问早期独立 RpcPool/probe 计数来源；三级确认无法证明 9 次 client + 8 次 probe 已纳入 durable seed，缺少逐请求 ID 或 seed 归集记录。
+- 证据：`T-003/rpc_usage_state.json`（225）、`t003_rpc_client_ledger.json`（9）、`t003_range_probe.json` / `t003_span_probe.json` / `t003_inventory_probe.json`（共 8），以及三级最终说明和修订 `5f20170046da1e817fcf9dadc0ecd6283e6309f8`。修订诚实登记 225–242，不再伪称精确累计。
+- 前次零计数交付、此次去重来源不足均为实际用量验收缺陷，共两次，按协议 `[ESCALATE]` 由一级决定后续；二级不再重派或升级模型。
+- 框架/测试/真实样本有价值，作为首轮成果保留合并；连续历史数据、USD 盈利判定仍未完成。合并证据不表示消除验收缺口。
