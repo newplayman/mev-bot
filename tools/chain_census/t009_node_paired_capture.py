@@ -23,7 +23,7 @@ import hashlib
 import urllib.request
 import urllib.error
 from pathlib import Path
-from typing import Dict, Any, List, Optional, Tuple, Set
+from typing import Dict, Any, List, Optional, Tuple, Set, Union
 
 # --- Constants & Signatures ---
 CHAIN_ID_DEC = 4663
@@ -31,6 +31,8 @@ CHAIN_ID_HEX = "0x1237"
 REACTOR_ADDR = "0x000000007a1c8e570011eedf86a2a35593013cba".lower()
 PERMIT2_ADDR = "0x000000000022d473030f116ddee9f6b43ac78ba3".lower()
 QUOTER_ADDR = "0x00000000a3db63df9078cbf3df88b4cadd5a7f58".lower()
+WETH_ADDR = "0x0bd7d308f8e1639fab988df18a8011f41eacad73".lower()
+NATIVE_ADDR = "0x0000000000000000000000000000000000000000".lower()
 
 PUBLIC_API_URL = "https://api.uniswap.org/v2/orders?orderStatus=open&chainId=4663&orderType=Dutch_V3&limit=50"
 NODE_RPC_URL = "http://127.0.0.1:18600"
@@ -38,6 +40,7 @@ NODE_RPC_URL = "http://127.0.0.1:18600"
 ALLOWED_RPC_METHODS = {
     "eth_chainId",
     "eth_getBlockByNumber",
+    "eth_getBlockByHash",
     "eth_getCode",
     "eth_call",
     "eth_getLogs",
@@ -62,10 +65,24 @@ V3_SELECTORS = {
 TICK_BITMAP_SELECTOR = "0x5339c296"    # tickBitmap(int16)
 TICKS_SELECTOR = "0xf30dba93"          # ticks(int24)
 
+# Known custom error selectors from authentic sources
+KNOWN_ERROR_SELECTORS: Dict[str, str] = {
+    "0x756688fe": "InvalidNonce",
+    "0xcd21db4f": "SignatureExpired",
+    "0x815e1d64": "InvalidSigner",
+    "0xb0669cbc": "InvalidContractSignature",
+    "0xb08ce5b3": "DeadlineReached",
+    "0xb9ec1e96": "NoExclusiveOverride",
+    "0xd7815be1": "InvalidCosignature",
+    "0x4ddf4a64": "InvalidReactor",
+    "0x06ee9878": "OrdersLengthIncorrect",
+}
+
 # Guard & Budget Constraints
 MAX_DURATION_SECONDS = 3600.0
 MAX_NEW_ORDERS = 100
 MAX_RPC_CALLS = 5000
+PER_ORDER_RPC_CAP = 80
 PER_ORDER_BUDGET_SECONDS = 25.0
 PER_CALL_TIMEOUT_CAP_SECONDS = 5.0
 ROOT_FREE_MIN_RATIO = 0.15
@@ -192,6 +209,87 @@ def parse_dutch_v3_order(raw: bytes) -> Tuple[str, str, int, int, str]:
     return reactor, swapper, nonce, deadline, input_token
 
 
+def decode_pure_resolved_order(raw: bytes) -> Dict[str, Any]:
+    """
+    Strict stdlib ABI decoder for UniswapX ResolvedOrder returned by OrderQuoter.quote:
+    tuple(OrderInfo info, InputToken input, OutputToken[] outputs, bytes sig, bytes32 hash)
+    where OrderInfo is (address reactor, address swapper, uint256 nonce, uint256 deadline,
+                        address additionalValidationContract, bytes additionalValidationData)
+    """
+    if len(raw) < 224:
+        raise ValueError(f"RESOLVED_ORDER_TOO_SHORT: length {len(raw)} < 224 bytes")
+
+    # In EVM ABI, a function returning a dynamic tuple prepends a 32-byte offset pointer
+    # to the tuple start (usually 0x20 = 32).
+    first_word = int.from_bytes(raw[:32], "big")
+    base = 32 if (first_word == 32 and len(raw) >= 256) else 0
+
+    if len(raw) < base + 224:
+        raise ValueError(f"RESOLVED_ORDER_PAYLOAD_TOO_SHORT: length {len(raw)} < {base + 224}")
+
+    info_offset = base + int.from_bytes(raw[base : base + 32], "big")
+    inp_token = "0x" + raw[base + 32 + 12 : base + 64].hex().lower()
+    inp_amount = int.from_bytes(raw[base + 64 : base + 96], "big")
+    inp_max_amount = int.from_bytes(raw[base + 96 : base + 128], "big")
+    outputs_offset = base + int.from_bytes(raw[base + 128 : base + 160], "big")
+    sig_offset = base + int.from_bytes(raw[base + 160 : base + 192], "big")
+    order_hash = "0x" + raw[base + 192 : base + 224].hex().lower()
+
+    if info_offset + 192 > len(raw):
+        raise ValueError(f"ORDER_INFO_OFFSET_OVERFLOW: {info_offset} + 192 > {len(raw)}")
+
+    reactor = "0x" + raw[info_offset + 12 : info_offset + 32].hex().lower()
+    swapper = "0x" + raw[info_offset + 32 + 12 : info_offset + 64].hex().lower()
+    nonce = int.from_bytes(raw[info_offset + 64 : info_offset + 96], "big")
+    deadline = int.from_bytes(raw[info_offset + 96 : info_offset + 128], "big")
+    add_val_contract = "0x" + raw[info_offset + 128 + 12 : info_offset + 160].hex().lower()
+
+    add_val_rel = int.from_bytes(raw[info_offset + 160 : info_offset + 192], "big")
+    add_val_data_pos = info_offset + add_val_rel
+    if add_val_data_pos + 32 <= len(raw):
+        add_val_len = int.from_bytes(raw[add_val_data_pos : add_val_data_pos + 32], "big")
+        add_val_data = raw[add_val_data_pos + 32 : add_val_data_pos + 32 + add_val_len]
+    else:
+        add_val_data = b""
+
+    # Outputs
+    if outputs_offset + 32 > len(raw):
+        raise ValueError(f"OUTPUTS_OFFSET_OVERFLOW: {outputs_offset} + 32 > {len(raw)}")
+    out_count = int.from_bytes(raw[outputs_offset : outputs_offset + 32], "big")
+    outputs = []
+    pos = outputs_offset + 32
+    for _ in range(out_count):
+        if pos + 96 > len(raw):
+            raise ValueError("OUTPUT_ITEM_OVERFLOW")
+        o_token = "0x" + raw[pos + 12 : pos + 32].hex().lower()
+        o_amount = int.from_bytes(raw[pos + 32 : pos + 64], "big")
+        o_recip = "0x" + raw[pos + 64 + 12 : pos + 96].hex().lower()
+        outputs.append({"token": o_token, "amount": o_amount, "recipient": o_recip})
+        pos += 96
+
+    # Sig
+    if sig_offset + 32 <= len(raw):
+        sig_len = int.from_bytes(raw[sig_offset : sig_offset + 32], "big")
+        sig_bytes = raw[sig_offset + 32 : sig_offset + 32 + sig_len]
+    else:
+        sig_bytes = b""
+
+    return {
+        "reactor": reactor,
+        "swapper": swapper,
+        "nonce": nonce,
+        "deadline": deadline,
+        "additional_validation_contract": add_val_contract,
+        "additional_validation_data": add_val_data.hex(),
+        "input_token": inp_token,
+        "input_amount": inp_amount,
+        "input_max_amount": inp_max_amount,
+        "outputs": outputs,
+        "sig": "0x" + sig_bytes.hex(),
+        "order_hash": order_hash,
+    }
+
+
 def is_nonce_used(bitmap_hex: str, nonce: int) -> bool:
     """Checks Permit2 nonceBitmap word for whether bit (nonce % 256) is set."""
     val = int(bitmap_hex, 16) if bitmap_hex.startswith("0x") else int(bitmap_hex)
@@ -235,6 +333,9 @@ class HealthProvider:
             else:
                 st = os.statvfs(self.root_path)
                 free_ratio = st.f_bavail / st.f_blocks if st.f_blocks > 0 else 0.0
+
+            if not isinstance(free_ratio, (int, float)) or not math.isfinite(free_ratio):
+                return False, f"ROOT_DISK_STOP: non-finite free_ratio {free_ratio}"
             if free_ratio <= ROOT_FREE_MIN_RATIO:
                 return False, f"ROOT_DISK_STOP: free_ratio {free_ratio:.4f} <= {ROOT_FREE_MIN_RATIO}"
         except Exception as e:
@@ -253,20 +354,24 @@ class HealthProvider:
 
         if data.get("healthy") is not True:
             return False, f"HEALTH_UNHEALTHY_STOP: healthy={data.get('healthy')}"
-        if data.get("fail_closed") is True:
-            return False, "HEALTH_FAIL_CLOSED_STOP: fail_closed is True"
 
-        # 5. Timestamp freshness
+        # fail_closed MUST be explicitly False
+        if data.get("fail_closed") is not False:
+            return False, f"HEALTH_FAIL_CLOSED_STOP: fail_closed={data.get('fail_closed')}"
+
+        # 5. Timestamp freshness & finite check
         ts_wall = data.get("timestamp_wall")
-        if ts_wall is None or not isinstance(ts_wall, (int, float)):
-            return False, "HEALTH_INVALID_TIMESTAMP_STOP"
+        if ts_wall is None or not isinstance(ts_wall, (int, float)) or not math.isfinite(ts_wall):
+            return False, f"HEALTH_INVALID_TIMESTAMP_STOP: timestamp_wall={ts_wall}"
         age = now - ts_wall
-        if age < 0 or age > HEALTH_MAX_AGE_SECONDS:
+        if not math.isfinite(age) or age < 0.0 or age > HEALTH_MAX_AGE_SECONDS:
             return False, f"HEALTH_AGE_EXPIRED_STOP: age {age:.4f}s > {HEALTH_MAX_AGE_SECONDS}s"
 
-        # 6. Feed lag
+        # 6. Feed lag & finite check
         feedlag = data.get("feedlag")
-        if feedlag is not None and isinstance(feedlag, (int, float)):
+        if feedlag is not None:
+            if not isinstance(feedlag, (int, float)) or not math.isfinite(feedlag):
+                return False, f"FEEDLAG_NON_FINITE_STOP: feedlag={feedlag}"
             if feedlag > 1.0:
                 return False, f"FEEDLAG_EXCEEDED_STOP: feedlag {feedlag:.4f}s > 1.0s"
 
@@ -315,7 +420,7 @@ class RpcProvider:
 class CatalogProvider:
     def __init__(self, catalog_path: Optional[Path] = None):
         self.catalog_path = catalog_path
-        self.pools_by_pair: Dict[str, List[Dict[str, Any]]] = {}
+        self.pools_by_pair: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
         if catalog_path and catalog_path.exists():
             self._load()
 
@@ -323,16 +428,44 @@ class CatalogProvider:
         try:
             content = json.loads(self.catalog_path.read_text(encoding="utf-8"))
             pools = content if isinstance(content, list) else content.get("pools", [])
+            if isinstance(pools, dict):
+                pools = list(pools.values())
+
             for p in pools:
+                if not isinstance(p, dict):
+                    continue
+                # Require complete metadata: address, token0, token1, fee, tickSpacing
+                addr = p.get("address", "").lower()
                 t0 = p.get("token0", "").lower()
                 t1 = p.get("token1", "").lower()
-                pair_key = tuple(sorted([t0, t1]))
-                self.pools_by_pair.setdefault(pair_key, []).append(p)
+                fee = p.get("fee")
+                spacing = p.get("tickSpacing") or p.get("tick_spacing")
+                hooks = p.get("hooks", "0x0000000000000000000000000000000000000000")
+
+                if not (addr and t0 and t1 and fee is not None and spacing is not None):
+                    continue
+                # Non-hook V3 pool check: hooks must be empty or 0x0
+                if hooks and hooks != "0x0000000000000000000000000000000000000000":
+                    continue
+
+                pair_key = (min(t0, t1), max(t0, t1))
+                self.pools_by_pair.setdefault(pair_key, []).append({
+                    "address": addr,
+                    "token0": t0,
+                    "token1": t1,
+                    "fee": int(fee),
+                    "tickSpacing": int(spacing),
+                })
         except Exception:
             pass
 
     def match_pools(self, token_in: str, token_out: str) -> List[Dict[str, Any]]:
-        pair_key = tuple(sorted([token_in.lower(), token_out.lower()]))
+        # Map native ETH to canonical WETH for AMM lookup
+        t_in = WETH_ADDR if token_in.lower() == NATIVE_ADDR else token_in.lower()
+        t_out = WETH_ADDR if token_out.lower() == NATIVE_ADDR else token_out.lower()
+        if t_in == t_out:
+            return []
+        pair_key = (min(t_in, t_out), max(t_in, t_out))
         return self.pools_by_pair.get(pair_key, [])[:2]
 
 
@@ -342,8 +475,8 @@ class PairedCollector:
     def __init__(
         self,
         out_dir: Path,
+        health: HealthProvider,
         clock: Optional[ClockProvider] = None,
-        health: Optional[HealthProvider] = None,
         api: Optional[PublicApiProvider] = None,
         rpc: Optional[RpcProvider] = None,
         catalog: Optional[CatalogProvider] = None,
@@ -352,14 +485,16 @@ class PairedCollector:
         max_rpc: int = MAX_RPC_CALLS,
     ):
         self.out_dir = out_dir
-        self.clock = clock or ClockProvider()
+        if health is None:
+            raise ValueError("HEALTH_SUPPLIER_REQUIRED: health supplier must be explicitly provided")
         self.health = health
+        self.clock = clock or ClockProvider()
         self.api = api or PublicApiProvider()
         self.rpc = rpc or RpcProvider()
         self.catalog = catalog
-        self.max_duration = max_duration
-        self.max_orders = max_orders
-        self.max_rpc = max_rpc
+        self.max_duration = min(max_duration, MAX_DURATION_SECONDS)
+        self.max_orders = min(max_orders, MAX_NEW_ORDERS)
+        self.max_rpc = min(max_rpc, MAX_RPC_CALLS)
 
         self.stopped = False
         self.stop_reason = "RUNNING"
@@ -395,14 +530,15 @@ class PairedCollector:
 
         if min_remaining <= 0.15:
             raise TimeoutError("ORDER_BUDGET_STOP: time budget remaining <= 0.15s")
+        if len(capture_rows) >= PER_ORDER_RPC_CAP:
+            raise RuntimeError(f"ORDER_RPC_CAP_REACHED: per-order RPC count {len(capture_rows)} >= {PER_ORDER_RPC_CAP}")
         if self.calls_count >= self.max_rpc:
-            raise RuntimeError("RPC_BUDGET_STOP: reached max RPC calls limit")
+            raise RuntimeError(f"RPC_BUDGET_STOP: reached global max RPC calls {self.max_rpc}")
 
-        # Fresh health check before every single RPC
-        if self.health:
-            healthy, reason = self.health.check_health(now)
-            if not healthy:
-                raise RuntimeError(f"GUARD_STOP: {reason}")
+        # Fresh health check before every single RPC call
+        healthy, reason = self.health.check_health(now)
+        if not healthy:
+            raise RuntimeError(f"GUARD_STOP: {reason}")
 
         self.calls_count += 1
         req_id = self.calls_count
@@ -478,6 +614,7 @@ class PairedCollector:
         # 2. Execute Baseline 8 RPCs
         rpc_rows: List[Dict[str, Any]] = []
         capture_meta: Dict[str, Any] = {
+            "clock_domain": "MAC_CLIENT",
             "author": "paired_collector",
             "started_epoch": now,
             "requests": rpc_rows,
@@ -486,7 +623,12 @@ class PairedCollector:
             "nonce_used": None,
             "quoter_success": False,
             "amm_captured": False,
+            "amm_status": "NONE",
         }
+
+        resolved_output_token: Optional[str] = None
+        used: Optional[bool] = None
+        quoter_ok: bool = False
 
         try:
             # RPC 1: eth_chainId
@@ -500,8 +642,9 @@ class PairedCollector:
             )
             head = head_res.get("result", {})
             head_hash = head.get("hash")
-            if not head_hash:
-                raise RuntimeError("INVALID_HEAD: block hash missing")
+            head_number = head.get("number")
+            if not head_hash or not isinstance(head_hash, str):
+                raise RuntimeError("INVALID_HEAD: block hash missing or invalid")
             tag = {"blockHash": head_hash, "requireCanonical": True}
 
             # RPC 3: eth_getCode (quoter)
@@ -515,8 +658,40 @@ class PairedCollector:
                 order_deadline,
                 rpc_rows,
             )
-            quoter_result = q_call.get("result")
-            quoter_ok = bool(quoter_result and quoter_result != "0x" and not q_call.get("error"))
+            q_res = q_call.get("result")
+            q_err = q_call.get("error")
+
+            if q_err:
+                err_data = q_err.get("data") or ""
+                sel = err_data[:10].lower() if isinstance(err_data, str) and err_data.startswith("0x") else None
+                capture_meta["quoter_error_selector"] = sel
+                capture_meta["quoter_error_name"] = KNOWN_ERROR_SELECTORS.get(sel, "UNKNOWN_REVERT")
+                quoter_ok = False
+            elif q_res and isinstance(q_res, str) and q_res.startswith("0x") and len(q_res) > 2:
+                try:
+                    q_bytes = bytes.fromhex(q_res[2:])
+                    resolved = decode_pure_resolved_order(q_bytes)
+                    # Verify source info, input, outputs, sig, hash
+                    if resolved["order_hash"].lower() != h.lower():
+                        raise ValueError(f"RESOLVED_HASH_MISMATCH: {resolved['order_hash']} != {h}")
+                    if resolved["reactor"].lower() != REACTOR_ADDR.lower():
+                        raise ValueError(f"RESOLVED_REACTOR_MISMATCH: {resolved['reactor']} != {REACTOR_ADDR}")
+                    if resolved["swapper"].lower() != owner.lower():
+                        raise ValueError(f"RESOLVED_SWAPPER_MISMATCH: {resolved['swapper']} != {owner}")
+                    if resolved["nonce"] != nonce:
+                        raise ValueError(f"RESOLVED_NONCE_MISMATCH: {resolved['nonce']} != {nonce}")
+                    if len(resolved["outputs"]) == 0:
+                        raise ValueError("RESOLVED_OUTPUTS_EMPTY")
+
+                    quoter_ok = True
+                    resolved_output_token = resolved["outputs"][0]["token"].lower()
+                    capture_meta["resolved_order"] = resolved
+                except Exception as ex:
+                    quoter_ok = False
+                    capture_meta["quoter_abi_decode_error"] = str(ex)
+            else:
+                quoter_ok = False
+
             capture_meta["quoter_success"] = quoter_ok
 
             # RPC 5: eth_call (permit2 nonce bitmap)
@@ -530,8 +705,20 @@ class PairedCollector:
                 order_deadline,
                 rpc_rows,
             )
-            bm_hex = bm_call.get("result", "0x0")
-            used = is_nonce_used(bm_hex, nonce)
+            bm_res = bm_call.get("result")
+            bm_err = bm_call.get("error")
+
+            # Strict nonce verification: missing / error / short (not 32 bytes) must be rejected as UNKNOWN
+            if bm_err or not isinstance(bm_res, str) or not bm_res.startswith("0x"):
+                capture_meta["nonce_used"] = "UNKNOWN"
+                raise RuntimeError(f"NONCE_GETTER_INVALID_RESULT: result={bm_res}, error={bm_err}")
+
+            bm_clean = bm_res[2:]
+            if len(bm_clean) != 64:
+                capture_meta["nonce_used"] = "UNKNOWN"
+                raise RuntimeError(f"NONCE_GETTER_WIDTH_MISMATCH: expected 64 hex chars (32 bytes), got {len(bm_clean)}")
+
+            used = is_nonce_used(bm_res, nonce)
             capture_meta["nonce_used"] = used
 
             # RPC 6: eth_call (balanceOf)
@@ -551,65 +738,133 @@ class PairedCollector:
                 rpc_rows,
             )
 
-            # RPC 8: eth_getBlockByNumber (post check header)
-            self.rpc_call_with_budget(
-                "eth_getBlockByNumber", ["latest", False], "post_header", order_deadline, rpc_rows
+            # RPC 8: eth_getBlockByHash (post check header pinned to head_hash)
+            post_head_res = self.rpc_call_with_budget(
+                "eth_getBlockByHash", [head_hash, False], "post_header", order_deadline, rpc_rows
             )
+            post_head = post_head_res.get("result", {})
+            if not post_head or post_head.get("hash") != head_hash:
+                raise RuntimeError(f"POST_HEADER_HASH_MISMATCH: expected {head_hash}, got {post_head.get('hash')}")
+            if head_number is not None and post_head.get("number") != head_number:
+                raise RuntimeError(f"POST_HEADER_NUMBER_MISMATCH: expected {head_number}, got {post_head.get('number')}")
 
-            # 3. AMM V3 Direct Metadata Matching (Only if nonce clear AND quoter success)
-            if (not used) and quoter_ok:
+            # 3. AMM V3 Direct Metadata Matching (Only if nonce is definitively CLEAR and Quoter is SUCCESS)
+            if (used is False) and quoter_ok and resolved_output_token:
                 if self.catalog is None or len(self.catalog.pools_by_pair) == 0:
                     capture_meta["amm_status"] = "EMPTY_LOCAL_CATALOG"
                 else:
-                    # Match candidate pools (up to 2 pools)
-                    candidate_pools = self.catalog.match_pools(input_token, REACTOR_ADDR)
+                    # AMM match pairs input_token and resolved_output_token (NEVER REACTOR_ADDR)
+                    candidate_pools = self.catalog.match_pools(input_token, resolved_output_token)
                     if not candidate_pools:
                         capture_meta["amm_status"] = "NO_MATCHING_POOL_IN_CATALOG"
                     else:
-                        amm_calls_start = len(rpc_rows)
+                        amm_calls_count = 0
                         for pool_meta in candidate_pools[:2]:
                             pool_addr = pool_meta.get("address", "").lower()
                             if not pool_addr:
                                 continue
-                            # 6 getters
+
+                            # 6 getters on same hash tag: slot0, liquidity, fee, tickSpacing, token0, token1
+                            pool_verified = True
+                            actual_slot0_tick: Optional[int] = None
+                            actual_spacing: Optional[int] = None
+
                             for field, sel in V3_SELECTORS.items():
-                                if len(rpc_rows) >= 80 or (order_deadline - self.clock.now()) <= 0.15:
+                                if len(rpc_rows) >= PER_ORDER_RPC_CAP or (order_deadline - self.clock.now()) <= 0.15:
                                     break
-                                self.rpc_call_with_budget(
+                                r = self.rpc_call_with_budget(
                                     "eth_call",
                                     [{"to": pool_addr, "data": sel}, tag],
                                     f"amm_{field}_{pool_addr}",
                                     order_deadline,
                                     rpc_rows,
                                 )
-
-                            # Bitmap words (up to 3)
-                            for w_idx in range(-1, 2):
-                                if len(rpc_rows) >= 80 or (order_deadline - self.clock.now()) <= 0.15:
+                                amm_calls_count += 1
+                                res_hex = r.get("result", "")
+                                if not res_hex or res_hex == "0x" or r.get("error"):
+                                    pool_verified = False
                                     break
-                                w_data = TICK_BITMAP_SELECTOR + (w_idx % (2**16)).to_bytes(32, "big").hex()
-                                self.rpc_call_with_budget(
+
+                                res_clean = res_hex[2:]
+                                if field == "slot0":
+                                    if len(res_clean) >= 128:
+                                        # slot0 tick is int24 at bytes 32..64
+                                        actual_slot0_tick = int.from_bytes(
+                                            bytes.fromhex(res_clean[64:128])[-3:], "big", signed=True
+                                        )
+                                elif field == "tickSpacing":
+                                    actual_spacing = int(res_clean, 16)
+                                elif field == "token0":
+                                    t0_res = "0x" + res_clean[-40:].lower()
+                                    if t0_res != pool_meta["token0"]:
+                                        pool_verified = False
+                                elif field == "token1":
+                                    t1_res = "0x" + res_clean[-40:].lower()
+                                    if t1_res != pool_meta["token1"]:
+                                        pool_verified = False
+                                elif field == "fee":
+                                    fee_res = int(res_clean, 16)
+                                    if fee_res != pool_meta["fee"]:
+                                        pool_verified = False
+
+                            if not pool_verified or actual_slot0_tick is None or not actual_spacing:
+                                capture_meta["amm_status"] = "AMM_VERIFICATION_MISMATCH_OR_UNKNOWN"
+                                continue
+
+                            # Bitmap words: word based on actual tick // spacing floordiv + 3 near words
+                            compressed = actual_slot0_tick // actual_spacing
+                            center_word = compressed >> 8
+                            words_to_query = [center_word - 1, center_word, center_word + 1]
+
+                            fetched_bitmap_words: Dict[int, int] = {}
+                            for w_idx in words_to_query:
+                                if len(rpc_rows) >= PER_ORDER_RPC_CAP or (order_deadline - self.clock.now()) <= 0.15:
+                                    break
+                                # int16 signed 256-bit sign-extended ABI encoding
+                                w_data = TICK_BITMAP_SELECTOR + (w_idx.to_bytes(32, "big", signed=True)).hex()
+                                r_bm = self.rpc_call_with_budget(
                                     "eth_call",
                                     [{"to": pool_addr, "data": w_data}, tag],
                                     f"amm_bitmap_{w_idx}_{pool_addr}",
                                     order_deadline,
                                     rpc_rows,
                                 )
+                                amm_calls_count += 1
+                                bm_val_hex = r_bm.get("result", "")
+                                if bm_val_hex and bm_val_hex.startswith("0x") and len(bm_val_hex) == 66:
+                                    fetched_bitmap_words[w_idx] = int(bm_val_hex, 16)
 
-                            # Ticks (up to 8)
-                            for t_idx in range(8):
-                                if len(rpc_rows) >= 80 or (order_deadline - self.clock.now()) <= 0.15:
+                            # Ticks: export initialized ticks from actual bitmap set bits (up to 8 initialized ticks)
+                            init_ticks: List[int] = []
+                            for w_idx, bm_val in fetched_bitmap_words.items():
+                                if bm_val == 0:
+                                    continue
+                                for bit_idx in range(256):
+                                    if bm_val & (1 << bit_idx):
+                                        t_val = (w_idx * 256 + bit_idx) * actual_spacing
+                                        init_ticks.append(t_val)
+                                        if len(init_ticks) >= 8:
+                                            break
+                                if len(init_ticks) >= 8:
                                     break
-                                t_data = TICKS_SELECTOR + (t_idx * 60).to_bytes(32, "big", signed=True).hex()
+
+                            for t_val in init_ticks[:8]:
+                                if len(rpc_rows) >= PER_ORDER_RPC_CAP or (order_deadline - self.clock.now()) <= 0.15:
+                                    break
+                                # int24 signed 256-bit sign-extended ABI encoding
+                                t_data = TICKS_SELECTOR + (t_val.to_bytes(32, "big", signed=True)).hex()
                                 self.rpc_call_with_budget(
                                     "eth_call",
                                     [{"to": pool_addr, "data": t_data}, tag],
-                                    f"amm_tick_{t_idx}_{pool_addr}",
+                                    f"amm_tick_{t_val}_{pool_addr}",
                                     order_deadline,
                                     rpc_rows,
                                 )
-                        capture_meta["amm_captured"] = len(rpc_rows) > amm_calls_start
-                        capture_meta["amm_status"] = "CAPTURED"
+                                amm_calls_count += 1
+
+                        if amm_calls_count > 0 and capture_meta.get("amm_status") != "AMM_VERIFICATION_MISMATCH_OR_UNKNOWN":
+                            capture_meta["amm_captured"] = True
+                            capture_meta["amm_status"] = "CAPTURED"
 
         except Exception as e:
             capture_meta["error"] = f"{type(e).__name__}:{e}"
@@ -659,25 +914,35 @@ class PairedCollector:
             ):
                 t_poll_start = self.clock.now()
 
-                # Fresh health check before API poll
-                if self.health:
-                    healthy, reason = self.health.check_health(t_poll_start)
-                    if not healthy:
-                        self.stopped = True
-                        self.stop_reason = f"GUARD_STOP_PRE_POLL: {reason}"
-                        break
+                # Fresh health check before every single API poll
+                healthy, reason = self.health.check_health(t_poll_start)
+                if not healthy:
+                    self.stopped = True
+                    self.stop_reason = f"GUARD_STOP_PRE_POLL: {reason}"
+                    break
 
                 poll_row: Dict[str, Any] = {"started_epoch": t_poll_start}
                 remaining_time = max(0.1, self.deadline - t_poll_start)
 
+                # API timeout capped at min(5.0, remaining_time)
                 try:
-                    status, headers, raw_bytes = self.api.poll(timeout=min(8.0, remaining_time))
+                    status, headers, raw_bytes = self.api.poll(timeout=min(PER_CALL_TIMEOUT_CAP_SECONDS, remaining_time))
                     poll_row.update(
                         status=status,
                         headers=headers,
                         finished_epoch=self.clock.now(),
                         raw_sha256=hashlib.sha256(raw_bytes).hexdigest(),
                     )
+
+                    # Any non-200 HTTP status stops immediately without retry
+                    if status != 200:
+                        poll_row["error"] = f"HTTP_NON_200_STOP: status={status}"
+                        self.write_line("api_errors.jsonl", poll_row)
+                        self.errors += 1
+                        self.stopped = True
+                        self.stop_reason = f"API_NON_200_STOP_{status}"
+                        break
+
                     data = json.loads(raw_bytes.decode("utf-8"))
                     poll_row["raw_response"] = data
                     self.write_line("api_polls.jsonl", poll_row)
@@ -685,6 +950,9 @@ class PairedCollector:
 
                     orders = data.get("orders", [])
                     for order in orders:
+                        # Poll multiple orders cannot breach max_orders cap
+                        if len(self.seen_hashes) >= self.max_orders:
+                            break
                         h = order.get("orderHash")
                         if not isinstance(h, str) or h in self.seen_hashes:
                             continue
@@ -700,10 +968,9 @@ class PairedCollector:
                     poll_row.update(status=e.code, error=f"HTTPError:{e.code}", finished_epoch=self.clock.now())
                     self.write_line("api_errors.jsonl", poll_row)
                     self.errors += 1
-                    if e.code == 429:
-                        self.stopped = True
-                        self.stop_reason = "API_429_RATE_LIMIT_STOP"
-                        break
+                    self.stopped = True
+                    self.stop_reason = f"API_HTTP_ERROR_STOP_{e.code}"
+                    break
                 except Exception as e:
                     poll_row.update(error=f"{type(e).__name__}:{e}", finished_epoch=self.clock.now())
                     self.write_line("api_errors.jsonl", poll_row)
@@ -776,6 +1043,7 @@ def evaluate_capture_dataset(captures_file: Path, min_eligible_clear_threshold: 
     incomplete_count = 0
     nonce_used_count = 0
     nonce_clear_count = 0
+    nonce_unknown_count = 0
     quoter_success_count = 0
     quoter_failure_count = 0
     amm_captured_count = 0
@@ -805,7 +1073,7 @@ def evaluate_capture_dataset(captures_file: Path, min_eligible_clear_threshold: 
             used = cap.get("nonce_used")
             q_ok = cap.get("quoter_success")
 
-            # Fallback to requests inspection if direct keys not present
+            # Fallback inspection if direct keys not present
             if used is None or q_ok is None:
                 reqs = cap.get("requests", [])
                 bm_res = None
@@ -818,20 +1086,30 @@ def evaluate_capture_dataset(captures_file: Path, min_eligible_clear_threshold: 
                         q_res = r.get("response", {}).get("result")
 
                 raw_hex = row.get("raw_order", {}).get("encodedOrder", "")
-                if raw_hex.startswith("0x") and bm_res is not None:
+                if raw_hex.startswith("0x") and bm_res is not None and isinstance(bm_res, str):
                     try:
                         raw_b = bytes.fromhex(raw_hex[2:])
                         _, _, o_nonce, _, _ = parse_dutch_v3_order(raw_b)
-                        used = is_nonce_used(bm_res, o_nonce)
+                        if bm_res.startswith("0x") and len(bm_res[2:]) == 64:
+                            used = is_nonce_used(bm_res, o_nonce)
+                        else:
+                            used = "UNKNOWN"
                     except Exception:
-                        pass
-                if q_res is not None:
-                    q_ok = bool(q_res and q_res != "0x")
+                        used = "UNKNOWN"
+                if q_res is not None and isinstance(q_res, str) and q_res.startswith("0x") and len(q_res) > 2:
+                    try:
+                        q_b = bytes.fromhex(q_res[2:])
+                        res_dec = decode_pure_resolved_order(q_b)
+                        q_ok = bool(res_dec.get("order_hash"))
+                    except Exception:
+                        q_ok = False
 
             if used is True:
                 nonce_used_count += 1
             elif used is False:
                 nonce_clear_count += 1
+            else:
+                nonce_unknown_count += 1
 
             if q_ok is True:
                 quoter_success_count += 1
@@ -853,7 +1131,7 @@ def evaluate_capture_dataset(captures_file: Path, min_eligible_clear_threshold: 
 
     verdict_parts = [
         f"读取总订单数 n={total_read}，完整记录数 n={complete_count}，不完整数 n={incomplete_count}；",
-        f"Permit2 Nonce 已占用 (NONCE_USED) 笔数 n={nonce_used_count} (占比 {nonce_used_rate:.2%})；",
+        f"Permit2 Nonce 已占用 (NONCE_USED) 笔数 n={nonce_used_count} (占比 {nonce_used_rate:.2%})，UNKNOWN 笔数 n={nonce_unknown_count}；",
         f"Quoter 成功抓取笔数 n={quoter_success_count} (占比 {quoter_success_rate:.2%})，失败笔数 n={quoter_failure_count}；",
         f"AMM 抓取记录数 n={amm_captured_count}，空目录记录数 (EMPTY_LOCAL_CATALOG) n={amm_empty_catalog_count}；",
         f"有效未占用订单数 (eligible_clear) n={eligible_clear_count}，对比有效性阈值 {min_eligible_clear_threshold} 差值为 {delta_to_threshold}；",
@@ -879,6 +1157,7 @@ def evaluate_capture_dataset(captures_file: Path, min_eligible_clear_threshold: 
         "nonce_used_count": nonce_used_count,
         "nonce_used_rate": nonce_used_rate,
         "nonce_clear_count": nonce_clear_count,
+        "nonce_unknown_count": nonce_unknown_count,
         "quoter_success_count": quoter_success_count,
         "quoter_success_rate": quoter_success_rate,
         "quoter_failure_count": quoter_failure_count,

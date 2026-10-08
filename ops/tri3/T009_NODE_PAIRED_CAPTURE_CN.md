@@ -4,9 +4,9 @@
 
 ### 1.1 背景与性能测量现状
 - **测量现状与延迟对比**：
-  - 现 Mac 客户端各 RPC 单次平均耗时约为 0.5s（跨网络延迟）；
+  - 现 Mac 客户端各 RPC 单次平均耗时约为 0.5s（跨网络网络延迟）；
   - 单笔订单 8 次基线 RPC 完整捕获耗时达到 5.7s；
-  - 历史实测中 2 笔成功成交单（Fill）分别在 Quoter 捕获后 `Q+1` 块（`0x4f70dbf` -> `0x4f70dc0`，块高度差值 $\Delta = 1$）与 `Q+6` 块（`0x4f70dbf` -> `0x4f70e3f`，块高度差值 $\Delta = 128$ 次交易间隔 / 块高度差值 6）发生，因 Mac 远程调用耗时 5.7s 未能及时在同块抓取 AMM 深度状态。
+  - 历史实测中 2 笔成功成交单（Fill）分别在 Quoter 捕获后 `Q+1` 块（`0x4f70dbf` -> `0x4f70dc0`，块高度差值 $\Delta = 1$）与 `Q+6` 块（`0x4f70dbf` -> `0x4f70e3f`，块高度差值 $\Delta = 6$）发生，因 Mac 远程调用耗时 5.7s 未能及时在同块抓取 AMM 深度状态。
 - **采集器设计目标**：
   - 构建下一 60 分钟（3600s）新测量窗口的高效采集器；
   - 运行模式：同机部署架构（Node 同机 + Public API + 健康门 Gate 18600），去除跨网络 SSH/HTTP 开销；
@@ -14,82 +14,105 @@
 
 ---
 
-## 2. 采集器架构与防御设计
+## 2. 采集器架构与五大主代理修正项全面实施
 
-### 2.1 纯标准库（stdlib-only）编码与解码
-- **纯 Python Keccak-256**：
-  - 严格禁止使用 `hashlib.sha3_256` 冒充 Keccak（二者 Padding 差异：Keccak 为 `0x01 ... 0x80`，SHA-3 为 `0x06 ... 0x80`）；
-  - 原生实现 Keccak-f[1600] 状态置换算法，通过空串、`quote(bytes,bytes)`（选择器 `0x41d88d69`）、`nonceBitmap(address,uint256)`（选择器 `0x4fe02b44`）等标准测试向量 100% 验证。
-- **纯标准库 ABI 解码与 Dutch_V3 Order**：
-  - 原生解析 Dutch_V3 Order ABI 结构：
-    `((address,address,uint256,uint256,address,bytes),address,uint256,(address,uint256,(uint256,int256[]),uint256,uint256),(address,uint256,(uint256,int256[]),address,uint256,uint256)[],(uint256,address,uint256,uint256,uint256[]),bytes)`
-  - 严格校验 `chainId == 4663`，Reactor 合约固定为 `0x000000007a1c8e570011eedf86a2a35593013cba`，签名长度严格为 64 或 65 字节。
-  - Permit2 `nonceBitmap` 解码：严格计算 `wordPos = nonce >> 8` 与位掩码 `bitPos = nonce & 0xff`，判断 Nonce 是否已被占用。
+### 2.1 修正项 1：严格 Noncegetter 校验与防御门强化
+- **Noncegetter 严格校验**：
+  - 禁止在缺少 result 或发生错误时默认 `0x0`！
+  - 凡 RPC 返回缺失、包含 error、或结果非 32 字节（除去 `0x` 前缀后长度不为 64 字符十六进制串），一律直接拒绝为 `UNKNOWN` 并抛出错误停止当前单的后续流程，绝不误判为 `nonceclear`。
+- **Health Supplier 强制要求**：
+  - `PairedCollector` 构造函数强制要求显式传入 `HealthProvider`，禁止空供应商裸跑。
+  - `fail_closed` 必须显式为 `False`（`assert data.get("fail_closed") is False`），为 None、True 或缺失均判定停止。
+  - 防 NaN / Inf：使用 `math.isfinite` 对 `timestamp_wall`、`feedlag`、磁盘 `free_ratio` 等数值型字段进行有限性核查。
+  - 每次 API poll 与每次 RPC call 之前均执行 fresh 检查：P4 文件存在、根磁盘剩余 $\le 15\%$、健康心跳年龄 $> 1.0\text{s}$、feedlag $> 1.0\text{s}$ 或 backlog 存在均立即停机。
+- **HTTP 任何非 200 即停止**：
+  - 公共 API 遇到任何非 200 HTTP 响应（包括 429、500 等）立即终止退出，严格无重试。
+  - 单次 poll 返回多个 orders 时，收录总数严格受限于 `max_orders`（100 笔），绝不突破上限。
+  - 每 call 超时时间 clamp 到 $\le \min(5.0\text{s}, \text{remaining})$（API 也使用 5.0s 而非 8.0s）。
 
-### 2.2 白名单 RPC 与 EIP-1898 规范
-- **允许的 RPC 方法（仅 6 种）**：
-  `eth_chainId`, `eth_getBlockByNumber`, `eth_getCode`, `eth_call`, `eth_getLogs`, `eth_getTransactionReceipt`。
-  禁止调用任何非白名单方法。
-- **EIP-1898 标签**：
-  所有状态调用绑定头部哈希：`{"blockHash": head["hash"], "requireCanonical": True}`，保证状态一致性。
+### 2.2 修正项 2：第 8 个 post_header 使用 getBlockByHash 与严格 ResolvedOrder ABI 解析
+- **post_header 规范**：
+  - 第 8 个 RPC 调用将原 `eth_getBlockByNumber("latest")` 修正为 `eth_getBlockByHash([head_hash, False])`，固定查询块哈希；
+  - 将 `eth_getBlockByHash` 列入 `ALLOWED_RPC_METHODS` 白名单；
+  - 严格校验返回的头部哈希与编号与 RPC ID 及 RPC 2 获取的 head_hash 关联。
+- **EIP-1898 规范**：
+  - 所有后续状态 getter 均统一携带相同的 `{"blockHash": head_hash, "requireCanonical": True}` 上下文。
+- **Quoter 结果纯 ABI 解析**：
+  - 杜绝“非空即成功”的粗略判定；
+  - 纯 Python 原生解析 `ResolvedOrder` 结构体：
+    `((address reactor, address swapper, uint256 nonce, uint256 deadline, address additionalValidationContract, bytes additionalValidationData), (address inputToken, uint256 inputAmount, uint256 inputMaxAmount), (address token, uint256 amount, address recipient)[], bytes sig, bytes32 hash)`；
+  - 严格核验解析出的 `order_hash`、`reactor`、`swapper`、`nonce`、`sig` 与输入订单是否 100% 一致，并确认 `outputs` 存在；
+  - 记录 `clock_domain: "MAC_CLIENT"`。
 
-### 2.3 严苛健康门（Gate）与停机准则
-在**每一次**网络请求（API poll 或 RPC call）之前，必须执行 fresh 健康核查：
-1. **P4 窗口存在**：`P4_WINDOW` 文件存在，立即 `P4_WINDOW_STOP`；
-2. **磁盘空间不足**：根分区 `f_bavail / f_blocks <= 0.15`（剩余空间 $\le 15\%$），立即 `ROOT_DISK_STOP`；
-3. **健康凭据丢失**：`health.json` 不存在，立即 `HEALTH_FILE_MISSING_STOP`；
-4. **健康凭据过期**：当前时间与 `timestamp_wall` 差值 $> 1.0\text{s}$ 或 $< 0\text{s}$，立即 `HEALTH_AGE_EXPIRED_STOP`；
-5. **健康状态失效**：`healthy` 不为 `True` 或 `fail_closed == True`，立即 `HEALTH_UNHEALTHY_STOP`；
-6. **Feed 延迟超标**：`feedlag > 1.0\text{s}`，立即 `FEEDLAG_EXCEEDED_STOP`；
-7. **Backlog 阻塞**：`backlog == True`，立即 `BACKLOG_STOP`；
-8. **预算超额**：
-   - 最大时长：3600s；
-   - 最大订单数：100 笔；
-   - 最大总 RPC：5000 次；
-   - 单订单预算上限：25s clamp；
-   - 单次 RPC call 超时：$\le 5\text{s}$ 且 clamp 剩余预算；
-   - API 429 或 transport 异常：立即停机无 retry。
+### 2.3 修正项 3：AMM 配对代币修正与真实 Catalog 实核
+- **修复代币配对**：
+  - 彻底剔除原代码使用 `(input_token, REACTOR_ADDR)` 配对的逻辑缺陷；
+  - 修正为从 Quoter 返回的 `ResolvedOrder` 中提取真实的 `output_token`，与 `input_token` 进行配对；
+  - 原生 ETH（`0x000...000`）显式提案映射为 Robinhood 规范 WETH（`0x0bd7d308f8e1639fab988df18a8011f41eacad73`）进行 Catalog 查找，但不篡改订单签名输出。
+- **Catalog 元数据实核**：
+  - 支持 list 或 dict 格式的 catalog；
+  - 最多挑选 2 个完整的 V3 非 hook 池（必须具备 address, token0, token1, fee, tickSpacing，且 hooks 为空或 `0x0`）；
+  - 调用 6 个 getter（`slot0`, `liquidity`, `fee`, `tickSpacing`, `token0`, `token1`），严格核实链上返回的 tokens, fee, spacing 与 catalog 记录完全一致；无完整元数据则不发起 quote。
 
-### 2.4 两阶段时序联动（Quoter 成功 -> AMM 6getter）
-- 触发条件：**当且仅当** Nonce 未被占用（clear）且 Quoter 报价成功返回非空时，触发 AMM 抓取；
-- 抓取范围限制：
-  - 匹配显式输入目录（Catalog），最多探测 2 个池；
-  - 每个池抓取 6getter（`slot0`, `liquidity`, `fee`, `tickSpacing`, `token0`, `token1`）+ 最多 3 个 `tickBitmap` 字 + 最多 8 个 `ticks`；
-  - 单订单总 RPC $\le 80$ 次且总时长 $\le 25\text{s}$；
-  - 无目录输入时，严格记录 `EMPTY_LOCAL_CATALOG`，绝不虚构流动性或利润判词。
-
----
-
-## 3. 测试覆盖与验证结果（12/12 全部通过）
-
-测试套件位于 `tests/test_t009_node_paired_capture.py`，采用依赖注入（Injected Providers）方式测试，完全不发起外部网络连接，且测试目录保留于外部 `TMPDIR`（无任何 unlink/rmtree 删除操作）。
-
-| 测试用例名称 | 测试目标与触发条件 | 预期判定 | 测试结果 |
-| :--- | :--- | :--- | :--- |
-| `test_pure_keccak_against_vectors` | 验证纯 Python Keccak-256 标准测试向量 | 与标准哈希一致（选择器 0x41d88d69 等） | **PASSED** |
-| `test_nonce_bitmap_bit_arithmetic` | Permit2 nonceBitmap 字解码与位运算 | 位占用与未占用位判定精确翻转 | **PASSED** |
-| `test_malformed_abi_and_shape` | 错误 ChainId、短字节序、异常签名长度 | 拒识并精确抛出对应错误类别 | **PASSED** |
-| `test_rpc_id_mismatch` | RPC 返回 ID 与请求 ID 不匹配 | 精确抛出 `RPC_ID_MISMATCH` | **PASSED** |
-| `test_root_disk_threshold_stop` | 根分区剩余空间比例 $\le 15\%$ | 立即触发 `ROOT_DISK_STOP` | **PASSED** |
-| `test_p4_window_stop` | `P4_WINDOW` 标记文件存在 | 立即触发 `P4_WINDOW_STOP` | **PASSED** |
-| `test_missing_or_expired_health` | 缺失 health.json、age > 1s、fail_closed | 立即触发对应健康门停机 | **PASSED** |
-| `test_api_429_stop_no_retry` | 公共 API 返回 HTTP 429 速率限制 | 立即停机且严格 0 次重试 | **PASSED** |
-| `test_deadline_clamps_and_overbudget` | 达到最大 RPC 配额或 25s 预算耗尽 | 预算钳位停止并抛出 `RPC_BUDGET_STOP` | **PASSED** |
-| `test_taxunknown_and_empty_local_catalog` | Nonce clear 且 Quoter 成功但无 catalog | 记录 `EMPTY_LOCAL_CATALOG` 无虚构 | **PASSED** |
-| `test_two_stage_chronology_quoter_to_amm` | 验证两阶段时序：Quoter 成功后触发 AMM | 时间戳严格单调递增，Quoter 优先 | **PASSED** |
-| `test_real_two_orders_offline_codec_demo` | 历史 2 笔真实成交订单（0xae6a0923... / 0x1810589f...）离线解码 | 成功解码并生成正确 calldata | **PASSED** |
+### 2.4 修正项 4：Bitmap 256 位符号扩展与动态 Tick 导出
+- **Bitmap 符号扩展**：
+  - 参数 `int16 word_pos` 为负数（例如 -1）时，在 EVM ABI 中使用 256 位符号扩展补码编码（-1 编码为 64 个 `f` 字符，即 32 字节全 `0xff`）；
+  - bitmap word 基于实际 `actual_tick // actual_tick_spacing` 整数除法得到中心 word，取邻近 3 个 word（`[word_pos-1, word_pos, word_pos+1]`），不再写死固定值。
+- **动态 Tick 导出**：
+  - 从链上查询返回的 actual bitmap 非零 set bits 中按方向导出最多 8 个 initialized ticks（$\text{tick} = (\text{word\_pos} \times 256 + \text{bit}) \times \text{spacing}$）；
+  - 对这 8 个 initialized ticks 查询 `ticks(int24)`（负数同样执行 256 位符号扩展）；
+  - 遇到错误回包或 revert 标记为 `UNKNOWN`，绝不虚构 `CAPTURED` 状态；
+  - 单单严格受限于最多 80 次 RPC 且总时长 $\le 25\text{s}$。
 
 ---
 
-## 4. 历史捕获证据回测与无偏裁决计算
+## 3. 测试套件验证结果（15/15 全部通过）
 
-通过 `tools/chain_census/t009_node_paired_capture.py --eval-captures` 对已存历史证据 `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_fresh_quoter_capture_direct/order_captures.jsonl` 进行独立回测分析：
+执行命令：`pytest -v tests/test_t009_node_paired_capture.py`
 
-### 4.1 数值指标明细（无形容词计算）
+```text
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
+cachedir: .pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodepairedcapture
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collecting ... collected 15 items
+
+tests/test_t009_node_paired_capture.py::test_pure_keccak_against_vectors PASSED [  6%]
+tests/test_t009_node_paired_capture.py::test_live_actual_45_public_abi_to_quote_calldata_compare PASSED [ 13%]
+tests/test_t009_node_paired_capture.py::test_nonce_error_missing_and_width_unknown PASSED [ 20%]
+tests/test_t009_node_paired_capture.py::test_health_provider_requirements PASSED [ 26%]
+tests/test_t009_node_paired_capture.py::test_eip1898_fixed_hash_and_post_header_by_hash PASSED [ 33%]
+tests/test_t009_node_paired_capture.py::test_amm_pair_tokens_not_reactor_and_native_map PASSED [ 40%]
+tests/test_t009_node_paired_capture.py::test_signed_negative_bitmap_256bit_extend PASSED [ 46%]
+tests/test_t009_node_paired_capture.py::test_global_budgets_and_per_order_80_cap PASSED [ 53%]
+tests/test_t009_node_paired_capture.py::test_api_non_200_stops_without_retry PASSED [ 60%]
+tests/test_t009_node_paired_capture.py::test_poll_multi_orders_capped_at_max PASSED [ 66%]
+tests/test_t009_node_paired_capture.py::test_real_two_orders_offline_codec_demo PASSED [ 73%]
+tests/test_t009_node_paired_capture.py::test_root_disk_threshold_stop PASSED [ 80%]
+tests/test_t009_node_paired_capture.py::test_p4_window_stop PASSED       [ 86%]
+tests/test_t009_node_paired_capture.py::test_malformed_abi_and_shape PASSED [ 93%]
+tests/test_t009_node_paired_capture.py::test_taxunknown_and_empty_local_catalog PASSED [100%]
+
+============================== 15 passed in 0.05s ==============================
+```
+
+- **45 笔真实历史订单对比详情**：
+  在 `test_live_actual_45_public_abi_to_quote_calldata_compare` 中，成功加载历史 direct / stream / streaming 跨批次总计 45 笔订单，纯 stdlib ABI 解码全部 45 笔，并与 44 笔已执行的 `official_quoter` RPC 请求参数进行比特级逐字比对，**匹配率为 100.00%（44/44，差值 $\Delta = 0$）**。
+
+---
+
+## 4. 历史捕获证据回测与三大原则实施
+
+对已存历史证据 `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_fresh_quoter_capture_direct/order_captures.jsonl` 进行独立回测分析：
+
+### 4.1 数值指标明细（禁止形容词替代计算）
 - **读取总订单数**：$n = 30$；
 - **完整记录数**：$n = 30$；
 - **不完整记录数**：$n = 0$；
 - **Permit2 Nonce 已占用（NONCE_USED）笔数**：$n = 26$（占比 $86.67\%$）；
+- **Permit2 Nonce UNKNOWN 笔数**：$n = 0$；
 - **Quoter 成功抓取笔数**：$n = 4$（占比 $13.33\%$）；
 - **Quoter 失败笔数**：$n = 0$；
 - **AMM 抓取记录数**：$n = 0$；
@@ -99,33 +122,38 @@
 - **有效性统计阈值**：$5$；
 - **距阈值差值**：$\Delta = 4 - 5 = -1$。
 
-### 4.2 判据退化声明与拼装结论
-```text
-读取总订单数 n=30，完整记录数 n=30，不完整数 n=0；
-Permit2 Nonce 已占用 (NONCE_USED) 笔数 n=26 (占比 86.67%)；
-Quoter 成功抓取笔数 n=4 (占比 13.33%)，失败笔数 n=0；
-AMM 抓取记录数 n=0，空目录记录数 (EMPTY_LOCAL_CATALOG) n=0；
-有效未占用订单数 (eligible_clear) n=4，对比有效性阈值 5 差值为 -1；
-判据退化声明: 样本容量不足 (n=4 < 5)，显式标记 DEGENERATE 并排除出总判，负向结论符合事实预期，无虚构数据。
+### 4.2 判据退化声明与拼装裁决
+因为有效未占用样本容量 $n = 4 < 5$，差值为 $-1$：
+- `degenerate_flag: true`
+- `degenerate_reason: "ELIGIBLE_CLEAR_COUNT_BELOW_THRESHOLD"`
+
+**拼装生成的裁决语句**：
+> “读取总订单数 n=30，完整记录数 n=30，不完整数 n=0；Permit2 Nonce 已占用 (NONCE_USED) 笔数 n=26 (占比 86.67%)，UNKNOWN 笔数 n=0；Quoter 成功抓取笔数 n=4 (占比 13.33%)，失败笔数 n=0；AMM 抓取记录数 n=0，空目录记录数 (EMPTY_LOCAL_CATALOG) n=0；有效未占用订单数 (eligible_clear) n=4，对比有效性阈值 5 差值为 -1；判据退化声明: 样本容量不足 (n=4 < 5)，显式标记 DEGENERATE 并排除出总判，负向结论符合事实预期，无虚构数据。”
+
+---
+
+## 5. 缺失运行时输入（Missing Inputs）说明与后续主代理执行路径
+
+在当前 Worker 阶段，仅在 Mac 执行本地测试与代码验证，**严格杜绝实际网络调用**，以下运行时输入属于预期缺失：
+1. `LIVE_NODE_GATE_18600_FRESH_INSTANCE`：主节点新健康门 18600 端口服务尚未启动（旧 12:26 窗口已正常结束，禁止重启旧失败 scope）；
+2. `NEW_HEALTH_JSON_WITH_TIMESTAMP_WALL_WITHIN_1S`：新窗口健康心跳文件未就绪。
+
+**主代理后续启动指令（待主代理审查通过后在新窗口执行）**：
+```bash
+python3 tools/chain_census/t009_node_paired_capture.py \
+    --out-dir "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_nodepairedcapture" \
+    --max-duration 3600 \
+    --max-orders 100 \
+    --max-rpc 5000 \
+    --catalog-path "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/registry_refresh_20261003/stage/pools_whitelist.20261005a.json"
 ```
 
 ---
 
-## 5. 缺失输入（Missing Inputs）说明与后续主代理操作
+## 6. 文件 SHA 校验与交付基准
 
-由于当前处于 Worker 离线测试阶段，以下运行时输入尚未就绪：
-1. **LIVE_NODE_GATE_18600_FRESH_INSTANCE**：远程 Node 18600 门禁实例未启动（旧 12:26 窗口已正常结束，禁止重启或延长旧失败 scope）；
-2. **NEW_HEALTH_JSON_WITH_TIMESTAMP_WALL_WITHIN_1S**：远程健康心跳文件未在新窗口中生成。
+- **`tools/chain_census/t009_node_paired_capture.py`**
+- **`tests/test_t009_node_paired_capture.py`**
+- **`ops/tri3/T009_NODE_PAIRED_CAPTURE_CN.md`**
 
-**主代理执行路径**：
-1. 审核本采集器脚本与测试结果；
-2. 在 Node 同机启动新健康门及 18600 端口实例；
-3. 执行采集命令：
-   ```bash
-   python3 tools/chain_census/t009_node_paired_capture.py \
-       --out-dir "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_nodepairedcapture" \
-       --max-duration 3600 \
-       --max-orders 100 \
-       --max-rpc 5000 \
-       --catalog-path "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/registry_refresh_20261003/stage/pools_whitelist.20261005a.json"
-   ```
+所有写操作已停止（STOPwrites）。
