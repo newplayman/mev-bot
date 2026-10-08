@@ -127,3 +127,4 @@
 
 - R010 4b08c394严格净阈值33笔中位2310/P90 14690已核实际输出并合并；4f31a1fa与844f8b9c历史cap点实际raw请求/结果/匹配header已核合并。OP原lot可达、Base原lot不可达但较小lot有正毛差，后成交费仅代理；未外推窗口/净USD。
 - Base fee阶段57f89e80未遵守先3成功才扩10的门槛，记该阶段luna有效验收失败1次；所有10receipt403原样保留，不算净利数据。a63320d5单笔修复公共base_public成功，raw气费/哈希/状态及受益WETH已核；不升级模型，无Alchemy。
+- R011 d38ec06c SHA/分支/clean/diff及实际span_probe_index与四失败元数据已核并合并；canonical ledger四request的方法/provider/reason匹配，首阶失败后未发高阶/91地址/Alchemy历史。近30天边界为2秒块墙钟估计，不称链上精确30天；保留旧341k覆盖，未启动scan。脚本初始语法错误在解释阶段退出，无网络，不属交付验收失败。

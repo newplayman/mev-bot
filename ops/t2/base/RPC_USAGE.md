@@ -15,3 +15,4 @@
 2026-10-08 R008续采：Blockscout PRO OP本轮11次（T003b7：6成功/1HTTP500；T0044成功），0公共RPC/0Alchemy；实际response共享credits_remaining最新观测98940/100000，余额包含共享账户其它用量，不把11请求当11credits或将余额差归本线。remaining≤20000时降速，Base402不调用付费覆盖。
 
 2026-10-08 R010历史cap两单点：OP public4+Alchemy4 begin（含health/header；公共实际失败后单状态兜底）；Base public4+Alchemy0 begin，base_public成功。同块raw/header已核，无history sweep；不把RPC CU当实际账单或PRO credits。Base单独成功receipt亦经公共池，详情/失败保留外盘。
+2026-10-08T21:08Z R011：15公共pool begin含health/head/失败，实际eth_getLogs3次（500块+单pair+topic）429/403/503；第四端点chainId URLError无logs；Alchemy0。索引T-003b/recent30d-r011/span_probe_index.json，未启动扫描，不把失败当空日志。
