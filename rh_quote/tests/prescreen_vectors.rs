@@ -141,6 +141,7 @@ fn test_prescreen_vectors() {
     let mut passed = 0;
     let clock = MockClock::new(10_000_000_000_000, 10_000_000_000_000);
 
+    let mut arithmetic_cache=rh_quote::v2_quote_cache::V2QuoteCache::default();
     for item in arr {
         let sig_obj = &item["sig"];
         let pair_arr = sig_obj["pair"].as_array().unwrap();
@@ -246,6 +247,21 @@ fn test_prescreen_vectors() {
             word_boundary,
             &clock,
         );
+
+        // Exact existing 1000 vectors, warm reuse and fresh market/tax/clock variants.
+        for variant in 0..4 {
+            let eth=if variant==2 {eth_price.map(|v|v*1.25)} else {eth_price};
+            let fee=if variant==1 {base_fee.map(|v|v.saturating_add(10_000_000_000))} else {base_fee};
+            let mut tax=tax_status.clone();
+            if variant==3 {if let Some(t)=tax.as_mut() {t.deficit_bps_cheap=Some(999.0);}}
+            let shifted=MockClock::new(10_000_000_000_000+variant*1_000_000_000,10_000_000_000_000+variant*1_000_000_000);
+            let reference=local_prescreen_estimate(&sig,&meta_c,&meta_e,&pool_states,&windows,eth,Some(&caps),Some(&fee_table),tax.as_ref(),fee,median_gas,min_net_profit,prune_dir,None,word_boundary,&shifted);
+            for _ in 0..2 {
+                let cached=rh_quote::prescreen::local_prescreen_estimate_with_v2_cache(&sig,&meta_c,&meta_e,&pool_states,&windows,eth,Some(&caps),Some(&fee_table),tax.as_ref(),fee,median_gas,min_net_profit,prune_dir,None,word_boundary,&shifted,Some(&mut arithmetic_cache));
+                assert_eq!(cached,reference,"complete typed prescreen result variant {variant} at vector {passed}");
+                assert_eq!(format!("{cached:?}").as_bytes(),format!("{reference:?}").as_bytes(),"complete ordered Debug bytes including tuple-key grids variant {variant} at vector {passed}");
+            }
+        }
 
         let exp_res = &item["res"];
         assert_eq!(res.ok, exp_res["ok"].as_bool().unwrap(), "ok mismatch");

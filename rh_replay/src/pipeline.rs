@@ -521,6 +521,7 @@ pub struct Pipeline<'w> {
     pool_to_token_pairs: HashMap<PoolId, Vec<ExportedTokenPair>>,
     // Immutable sorted exporter groups, shared by market-wide closure construction.
     all_market_pool_groups: Vec<Vec<PoolId>>,
+    v2_arithmetic_cache: rh_quote::v2_quote_cache::V2QuoteCache,
     eager_pools: HashSet<String>,
     eager_todo: Vec<String>,
     eager_retry: Vec<String>,
@@ -816,6 +817,7 @@ impl<'w> Pipeline<'w> {
             key_to_pid,
             pool_to_token_pairs,
             all_market_pool_groups,
+            v2_arithmetic_cache: Default::default(),
             eager_pools,
             eager_todo,
             eager_retry: Vec::new(),
@@ -2873,7 +2875,10 @@ impl<'w> Pipeline<'w> {
         // best1 winner/suppressed candidate construction below.
         let gate_in_flight_at_estimate = self.gate_in_flight_reader.as_ref()
             .is_some_and(|reader| reader());
-        let res = rh_quote::prescreen::local_prescreen_estimate(
+        let use_v2_cache = self.last_verified_batch.is_some();
+        #[cfg(test)]
+        let use_v2_cache = use_v2_cache && !self.reference_membership_scan;
+        let res = rh_quote::prescreen::local_prescreen_estimate_with_v2_cache(
             &sig,
             &q_meta_c,
             &q_meta_e,
@@ -2890,6 +2895,7 @@ impl<'w> Pipeline<'w> {
             None,
             LOCAL2_WORD_BOUNDARY_STEPS,
             &self.clock,
+            use_v2_cache.then_some(&mut self.v2_arithmetic_cache),
         );
 
         // Timing phase 3: after local_prescreen_estimate (rh_quote grid)
@@ -3711,6 +3717,21 @@ mod block_final_tests {
         assert_eq!(result.signals.iter().filter(|s|s.gate_outcome=="order_suppressed_best1").count(),result.suppressed_best1);
         assert_eq!(result.signals.iter().filter(|s|s.local2_dedup_ticket.is_some()).count(),if mode==OrdersPerLog::Best1 {1} else {result.candidate_count},"only built orders carry deferred exact tickets");
         assert!(result.signals.iter().filter(|s|s.gate_outcome=="order_suppressed_best1").all(|s|s.local2_dedup_ticket.is_none()));
+        // A real later batch changes A while B/C retain identical arithmetic dependencies.
+        // Reuse stays below fresh clock/MarketRefs/Gate/Best1/candidate construction.
+        let mut next=sync_wide(0xaa,4,10_000_000_000_000_000_000,30_000_000_000); next.block=101;
+        p.worker_market_dirty=true;old.worker_market_dirty=true;
+        let current=p.evaluate_verified_batch(canonical_with_logs(vec![next.clone()],101,3000)).unwrap();
+        let reference=old.evaluate_verified_batch(canonical_with_logs(vec![next],101,3000)).unwrap();
+        let current_bytes=serde_json::to_vec(&serde_json::json!({"candidates":p.candidate_probe,"pairs":current.evaluated_pairs,"traces":current.pair_traces,"signals":current.signals})).unwrap();
+        let reference_bytes=serde_json::to_vec(&serde_json::json!({"candidates":old.candidate_probe,"pairs":reference.evaluated_pairs,"traces":reference.pair_traces,"signals":reference.signals})).unwrap();
+        assert_eq!(current.candidate_count,reference.candidate_count,"fresh dedup/gate result still matches uncached oracle");
+        assert_eq!(current.candidate_count,if mode==OrdersPerLog::Best1 {1} else {2},"Best1 previously suppressed nonwinner retains old DEDUP_UNCHANGED_STATE; both warm modes are non-degenerate");
+        assert_eq!(current_bytes,reference_bytes,"warm V2 arithmetic cache preserves complete candidate sequence");
+        if let Ok(dir)=std::env::var("T023_CANDIDATE_PROOF_DIR") {
+            std::fs::write(std::path::Path::new(&dir).join(format!("warm-candidate-{mode:?}-current.json")),&current_bytes).unwrap();
+            std::fs::write(std::path::Path::new(&dir).join(format!("warm-candidate-{mode:?}-reference.json")),&reference_bytes).unwrap();
+        }
         }
     }
 }

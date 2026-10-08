@@ -471,6 +471,28 @@ pub fn local_prescreen_estimate(
     word_boundary_steps: bool,
     clock: &dyn Clock,
 ) -> LocalPrescreenResult {
+    local_prescreen_estimate_with_v2_cache(signal, pool_meta_cheap, pool_meta_expensive, pool_states, local_windows, eth_price_usd, flashloan_caps, v2_fee_table, tax_probe_cache, base_fee_wei, median_gas_used, _min_net_profit_usd, prune_directions, unsupported_v3_variants, word_boundary_steps, clock, None)
+}
+
+pub fn local_prescreen_estimate_with_v2_cache(
+    signal: &MispriceSignal,
+    pool_meta_cheap: &PoolQuoteMeta,
+    pool_meta_expensive: &PoolQuoteMeta,
+    pool_states: &HashMap<PoolId, PoolState>,
+    local_windows: &HashMap<String, LocalTickWindow>,
+    eth_price_usd: Option<f64>,
+    flashloan_caps: Option<&FlashloanCaps>,
+    v2_fee_table: Option<&V2FeeTable>,
+    tax_probe_cache: Option<&CachedTaxStatus>,
+    base_fee_wei: Option<u64>,
+    median_gas_used: Option<u64>,
+    _min_net_profit_usd: f64,
+    prune_directions: bool,
+    unsupported_v3_variants: Option<&UnsupportedV3Variants>,
+    word_boundary_steps: bool,
+    clock: &dyn Clock,
+    mut v2_cache: Option<&mut crate::v2_quote_cache::V2QuoteCache>,
+) -> LocalPrescreenResult {
     let t0 = clock.perf_counter_ns();
     let elapsed = |t0: u64| -> f64 { ((clock.perf_counter_ns() - t0) as f64) / 1e6 };
 
@@ -768,6 +790,7 @@ pub fn local_prescreen_estimate(
     let mut fail_reasons: Vec<(String, usize)> = Vec::new();
 
     let mut two_leg = |amount_in: U256, dir_idx: u8| -> QuoteResult {
+        let calculate = || {
         let mut info = Some(GridLegInfo::default());
         let (q, _) = local_quote_two_leg(
             tok_quote,
@@ -785,11 +808,13 @@ pub fn local_prescreen_estimate(
             word_boundary_steps,
             clock,
         );
-        if q.ok {
-            if let Some(inf) = info {
-                grid_leg_info.insert((dir_idx, amount_in), inf);
-            }
-        }
+        (q, info.unwrap_or_default())
+        };
+        let (q, info) = if let Some(cache) = v2_cache.as_deref_mut() {
+            cache.get_or_compute(pool_meta_cheap, pool_meta_expensive, state_cheap, state_expensive, v2_fee_table,
+                crate::v2_quote_cache::ArithmeticKey {quote:tok_quote,base:tok_base,amount:amount_in,decimals, direction:dir_idx,word_steps:word_boundary_steps}, calculate)
+        } else {calculate()};
+        if q.ok {grid_leg_info.insert((dir_idx, amount_in), info);}
         q
     };
 
