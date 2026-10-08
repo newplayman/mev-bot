@@ -1,6 +1,6 @@
-[BLOCKED] 官方目录确认 OP 有 Morpho Blue 部署，但已批准的最多4页地址日志样本没有命中 canonical `Liquidate`，无独立清算交易可补 receipt/费用分账。
+[DONE] T004 OP免费历史四页采样完成；未命中 canonical `Liquidate`，清算机会证据不足。
 证据：200条日志、97个不同tx、区块157912524–157945929，topic0与官方Liquidate签名匹配数=0；这仅是有限最近页样本，不能推断无机会。
-机会：Base仍有同tx执行均价代理毛差约139.025 USDC的候选，但真实净利unknown；Base免费历史地址页仍被TLS阻塞，当前只继续Base PublicNode近端采样（PID 1193）。
+机会：Base仍有同tx执行均价代理毛差约139.025 USDC的候选，但真实净利unknown；依R009，Base PRO返回402且不付费，当前只继续Base PublicNode近端采样（PID 1193）。
 下一步：本OP地址样本到4页预算后停止；若将来出现独立清算样本，再按单tx收款、兑换和费用证据分析。无待批的交易或付费动作。
 
 ## 来源、范围与地址
