@@ -1034,7 +1034,7 @@ impl<'w> Pipeline<'w> {
 
     /// Stable ordinal identities are bound to this immutable startup universe.
     pub fn background_group_universe(&self) -> serde_json::Value {
-        serde_json::json!({"record":"t023c_group_universe","groups":self.background_groups.iter().enumerate()
+        serde_json::json!({"record":"t023c_group_universe","schema_version":2,"groups":self.background_groups.iter().enumerate()
             .map(|(id,pools)|serde_json::json!({"group_id":id,"pools":pools.iter().map(pid_key).collect::<Vec<_>>()})).collect::<Vec<_>>()})
     }
 

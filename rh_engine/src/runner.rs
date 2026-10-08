@@ -2301,6 +2301,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                         }else{"empty_anchor_or_catchup"};
                                     let remaining_drop_started=rh_hotpath::clock::mono_ns();
                                     drop(evaluation);
+                                    drop(canonical_touched);
+                                    drop(background_anchor);
                                     let finished=rh_hotpath::clock::mono_ns();
                                     if let Some(writer)=&blockfinal_timing_writer {
                                         writer.record(json!({"record":"t023c_hot_complete","schema_version":2,
