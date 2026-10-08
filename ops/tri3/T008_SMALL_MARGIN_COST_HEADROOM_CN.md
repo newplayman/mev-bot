@@ -77,7 +77,7 @@ $$\text{Headroom}_{\text{cap}} = \text{grossUSD} - \text{Cost}_{\text{cap}}$$
 
 ## 5. 吞噬全部毛利所需的假设未计量成本预算 (Unmeasured Cost Budget Needed to Consume Gross)
 
-计算各候选将全部条件毛利消耗殆尽所需引入的假设额外未计量成本（例如 Builder 贿赂、L1 贴水、滑点损耗等）：
+计算各候选将全部条件毛利消耗殆尽所需引入的假设额外未计量成本（即尚未计量的额外成本；并非本例证明存在任何特定成本机制）：
 
 | 候选序号 | 条件毛利 (grossUSD) | 消耗全部毛利所需成本 (USD) | 折合原生代币 (ETH) | 等价 Gas 消耗量 (Units at MaxFee) | 扣除上限成本后剩余余量所需额外消耗 (Gas Units) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -114,8 +114,8 @@ $$\text{Headroom}_{\text{cap}} = \text{grossUSD} - \text{Cost}_{\text{cap}}$$
    - 基础费率来源 `base_fee_wei_source`: `eth_gasPrice`；
    - 池子费率来源 `fee_source`: `pool_registry.json.fee (on-chain fee tier, pips)`；
    - 估算基准 `gas_source`: `reports/audit8/INCUMBENT_REALIZED.json:summary.median_gas_used=474834`。
-2. **零滑点假设局限 (Simulation Zero-Slippage)**：当前仿真为瞬时静态单状态插桩，假设无对手抢跑且状态不变；实际链上交易池处于高速并发变动中，实际执行存在滑点偏差。
-3. **缺乏 Builder 因果证明 (No Builder Causality)**：仿真成功绝不代表当前交易能被验证节点在区块顶端优先执行。
+2. **固定末态模拟边界**：executor对计划中有限amount执行真实AMM调用，包含该金额自身价格冲击及路径影响；没有“零滑点”假设。模拟只不预测提交后状态变化、顺序和对手行为。JSON zero_slippage_assumed=True 与source_restrictions对应预写判词错误，二级拒收，不能认证源机制。
+3. **实际顺序未知**：成功eth_call没有发送或交易入块证据；未证明任何Builder/私有流因果。
 4. **无法折算小时收益率 (Hourly Scale Unconvertible)**：
    - **折算结果**：`UNKNOWN`；
    - **原因**：样本数据为 T018 期间非连续离散测试窗口，缺乏长时间连续采样与正式小时度量基准，做不出换算，严禁虚构每小时美元收益率（USD/h）或工程工时。
@@ -166,3 +166,6 @@ test_t008_small_margin_cost_headroom.py::test_fixture_slot_mutex_and_no_sum_payo
 
 ============================== 6 passed in 0.06s ===============================
 ```
+
+
+二级验收范围：只收7个冻结真实T018候选的原生profit×声明quoteUSD与declaredgaslimit×maxfee×ETHUSD的算术；主独算逐项差<1e-20USD、6项manifest SHA/bytes实核。trace_count28混了两条pipeline相同seq；仅block-final种子两offset是14条，不作为完整7计划raw身份检查。未来输入通用代码存在seq lastwin、不验canonical raw/RPC/emitter/abi/floor、默认0/18/6/1USD/910000/700000/474834等，因此不能泛用认证，原输入已有独立身份核对才接纳。source_restrictions硬编码ZeroSlippage及Builder说法不采。candidate_median_474k是管线声明gas估计来源，不是本7实测median；n≥5并非可信门槛。route_id短token前缀不是精确池路由身份；只此实际4route另主验，不认证generic。实际费用和L1 totalcap语义未知，不报真实net/h。
