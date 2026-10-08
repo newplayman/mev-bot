@@ -215,7 +215,7 @@ def generate_node_experiment_bundle(
         "duration_s": 3900,
         "shadow_owner_address": owner_address,
         "tax_cache": f"{node_inputs_dir}/tax_cache.json",
-        "pair_persistence": f"{node_inputs_dir}/tax_cache.json",
+        "pair_persistence": f"{node_inputs_dir}/pair_persistence.json",
         "pool_whitelist": f"{node_inputs_dir}/pool_whitelist.json",
         "plan_config": f"{node_inputs_dir}/plan_config.json",
     }
@@ -264,9 +264,13 @@ def generate_node_experiment_bundle(
         "phase_configs": phases,
         "input_sha256": {
             "watchlist.json": audit["file_hashes"].get("watchlist.json", audit["file_hashes"].get("baseline_watchlist.json")),
+            "extended78_watchlist.json": audit["file_hashes"].get("extended78_watchlist.json"),
             "pool_whitelist.json": audit["file_hashes"]["pool_whitelist.json"],
             "plan_config.json": audit["file_hashes"]["plan_config.json"],
             "tax_cache.json": audit["file_hashes"]["tax_cache.json"],
+            # Verified from T018 final-own-scope-check.json. The 54 MB original
+            # remains an existing node input and is never substituted locally.
+            "pair_persistence.json": "ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61",
         },
     }
 

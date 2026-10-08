@@ -51,7 +51,106 @@ KNOWN_INPUT_SHAS = {
     "pool_whitelist.json": "73ac9f5ce3550e8bd3a6d0a7b65bd99bdb037211dd53d99298c35c59db9d0308",
     "plan_config.json": "bde4fd80e964a9c048f02768b24af46d63fb7a036fdea0dadeda9df09551f6ba",
     "tax_cache.json": "69007d951fdd32e78a586a71867679391f0b3932232f047d1b33a968a0f9fafc",
+    "pair_persistence.json": "ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61",
 }
+
+# Frozen from T018's node_dual_shadow_supervisor.py common argv. Only file/output
+# paths and the watchlist range may vary between T007 phases.
+T018_ENGINE_SCALARS = {
+    "mode": "shadow", "quote_mode": "block-final",
+    "node_ws": "ws://127.0.0.1:8548", "rpc_url": "http://127.0.0.1:18600",
+    "max_head_age_ms": "300", "head_stale_halt_ms": "600000",
+    "nonce_ahead_grace_ns": "500000000", "poller_stale_bound_ns": "2000000000",
+    "poller_continuous_stale_halt_ns": "10000000000", "min_block_margin": "15",
+    "min_deadline_margin_s": "1.5", "eth_usd_start": "2577.5",
+    "eth_price_usd": "2577.5", "max_quote_lag_blocks": "100", "duration_s": "3900",
+    "shadow_owner_address": "0x25fdb76eb2208a6f03231ef3fc8076cabd316726",
+}
+
+
+def build_engine_argv(phase_cfg: dict[str, Any], input_dir: pathlib.Path,
+                      phase_dir: pathlib.Path, diag_dir: pathlib.Path,
+                      candidates_out: pathlib.Path) -> list[str]:
+    """Build actual child argv and reject any drift from frozen T018 settings."""
+    flags = dict(T018_ENGINE_SCALARS)
+    flags.update({k: str(v) for k, v in phase_cfg.get("engine_flags", {}).items()})
+    for key, expected in T018_ENGINE_SCALARS.items():
+        if flags.get(key) != expected:
+            raise ValueError(f"FAIL_CLOSED: T018 engine flag drift {key}: {flags.get(key)!r} != {expected!r}")
+    if phase_cfg.get("rpc_url", flags["rpc_url"]) != flags["rpc_url"]:
+        raise ValueError("FAIL_CLOSED: phase rpc_url differs from frozen T018 rpc_url")
+    required_pair = input_dir / "pair_persistence.json"
+    if not required_pair.is_file():
+        raise FileNotFoundError(f"FAIL_CLOSED: required pair persistence missing: {required_pair}")
+    expected_pair_sha = phase_cfg.get("input_sha256", {}).get(
+        "pair_persistence.json", KNOWN_INPUT_SHAS["pair_persistence.json"])
+    actual_pair_sha = hashlib.sha256(required_pair.read_bytes()).hexdigest()
+    if actual_pair_sha != expected_pair_sha:
+        raise ValueError(f"FAIL_CLOSED: pair_persistence.json SHA mismatch: expected {expected_pair_sha}, got {actual_pair_sha}")
+
+    watchlist = input_dir / phase_cfg.get("watchlist_file", "watchlist.json")
+    if not watchlist.is_file():
+        raise FileNotFoundError(f"FAIL_CLOSED: watchlist missing: {watchlist}")
+    expected_watchlist_sha = phase_cfg.get("input_sha256", {}).get(watchlist.name)
+    if expected_watchlist_sha:
+        actual_watchlist_sha = hashlib.sha256(watchlist.read_bytes()).hexdigest()
+        if actual_watchlist_sha != expected_watchlist_sha:
+            raise ValueError(f"FAIL_CLOSED: {watchlist.name} SHA mismatch: expected {expected_watchlist_sha}, got {actual_watchlist_sha}")
+    argv = [str(phase_cfg.get("binary_path", "")), "run"]
+    path_args = [
+        ("watchlist", watchlist), ("tax-cache", input_dir / "tax_cache.json"),
+        ("pair-persistence", required_pair), ("pool-whitelist", input_dir / "pool_whitelist.json"),
+        ("plan-config", input_dir / "plan_config.json"),
+    ]
+    argv.extend(["--mode", flags["mode"]])
+    for key, path in path_args:
+        argv.extend([f"--{key}", str(path)])
+    for key in ("node_ws", "rpc_url", "max_head_age_ms", "head_stale_halt_ms",
+                "nonce_ahead_grace_ns", "poller_stale_bound_ns", "poller_continuous_stale_halt_ns",
+                "min_block_margin", "min_deadline_margin_s", "eth_usd_start", "eth_price_usd",
+                "max_quote_lag_blocks", "duration_s", "shadow_owner_address"):
+        argv.extend([f"--{key.replace('_', '-')}", flags[key]])
+    argv.extend(["--ctl-sock", str(phase_dir / "ctl.sock"),
+                 "--state-dir", str(phase_dir / "state"), "--diag-dir", str(diag_dir),
+                 "--shadow-candidates-out", str(candidates_out),
+                 "--quote-mode", flags["quote_mode"]])
+    return argv
+
+
+def audit_engine_argv(argv: list[str]) -> dict[str, Any]:
+    """Machine-check the actual command tokens immediately before spawn."""
+    pairs = dict(zip(argv[2::2], argv[3::2]))
+    observed = {f"--{key.replace('_', '-')}": value for key, value in T018_ENGINE_SCALARS.items()}
+    checks = {flag: {"expected": value, "actual": pairs.get(flag), "pass": pairs.get(flag) == value}
+              for flag, value in observed.items()}
+    rpc_url = pairs.get("--rpc-url", "")
+    urls_safe = rpc_url == "http://127.0.0.1:18600" and "feed.mainnet.chain.robinhood.com" not in " ".join(argv)
+    return {"checks": checks, "all_pass": all(row["pass"] for row in checks.values()) and urls_safe,
+            "rpc_url": rpc_url, "urls_safe": urls_safe, "argv_tokens": argv}
+
+
+def audit_engine_argv(argv: list[str]) -> dict[str, Any]:
+    """Machine-check the actual command tokens immediately before spawn."""
+    pairs = dict(zip(argv[2::2], argv[3::2]))
+    observed = {f"--{key.replace('_', '-')}": value for key, value in T018_ENGINE_SCALARS.items()}
+    checks = {flag: {"expected": value, "actual": pairs.get(flag), "pass": pairs.get(flag) == value}
+              for flag, value in observed.items()}
+    rpc_url = pairs.get("--rpc-url", "")
+    urls_safe = rpc_url == "http://127.0.0.1:18600" and "feed.mainnet.chain.robinhood.com" not in " ".join(argv)
+    return {"checks": checks, "all_pass": all(row["pass"] for row in checks.values()) and urls_safe,
+            "rpc_url": rpc_url, "urls_safe": urls_safe, "argv_tokens": argv}
+
+
+def audit_engine_argv(argv: list[str]) -> dict[str, Any]:
+    """Machine-check the actual command tokens immediately before spawn."""
+    pairs = dict(zip(argv[2::2], argv[3::2]))
+    observed = {f"--{key.replace('_', '-')}": value for key, value in T018_ENGINE_SCALARS.items()}
+    checks = {flag: {"expected": value, "actual": pairs.get(flag), "pass": pairs.get(flag) == value}
+              for flag, value in observed.items()}
+    rpc_url = pairs.get("--rpc-url", "")
+    urls_safe = rpc_url == "http://127.0.0.1:18600" and "feed.mainnet.chain.robinhood.com" not in " ".join(argv)
+    return {"checks": checks, "all_pass": all(row["pass"] for row in checks.values()) and urls_safe,
+            "rpc_url": rpc_url, "urls_safe": urls_safe, "argv_tokens": argv}
 
 
 def check_root_disk_usage(mount_point: str = "/") -> float:
@@ -421,23 +520,14 @@ class T007SequentialSupervisor:
 
         # 构造 engine 命令
         binary_p = phase_cfg.get("binary_path", self.cfg.get("binary_path", ""))
-        engine_cmd = [
-            "nice", "-n", "19", str(binary_p),
-            "run", "--mode", "shadow", "--quote-mode", "block-final",
-            "--watchlist", str(watchlist_p),
-            "--tax-cache", str(input_dir / "tax_cache.json"),
-            "--pair-persistence", str(input_dir / "pair_persistence.json") if (input_dir / "pair_persistence.json").exists() else str(input_dir / "tax_cache.json"),
-            "--pool-whitelist", str(input_dir / "pool_whitelist.json"),
-            "--plan-config", str(input_dir / "plan_config.json"),
-            "--node-ws", phase_cfg.get("node_ws", "ws://127.0.0.1:8548"),
-            "--rpc-url", rpc_url,
-            "--shadow-candidates-out", str(candidates_out),
-            "--duration-s", str(int(required_valid_s) + 300),
-            "--shadow-owner-address", phase_cfg.get("shadow_owner_address", "0x25fdb76eb2208a6f03231ef3fc8076cabd316726"),
-            "--state-dir", str(phase_dir / "state"),
-            "--diag-dir", str(diag_dir),
-            "--ctl-sock", str(phase_dir / "ctl.sock"),
-        ]
+        engine_cmd = ["nice", "-n", "19", *build_engine_argv(
+            phase_cfg, input_dir, phase_dir, diag_dir, candidates_out)]
+        engine_audit = audit_engine_argv(engine_cmd[3:])
+        if not engine_audit["all_pass"]:
+            raise RuntimeError(f"FAIL_CLOSED: actual engine argv audit failed: {engine_audit['checks']}")
+        self.emit_event({"record": "engine_argv_audit", "phase": phase_name,
+                         "source": "T018 node_dual_shadow_supervisor_next.py frozen common args",
+                         **engine_audit})
 
         if is_mock_test and phase_cfg.get("mock_engine_cmd"):
             engine_cmd = phase_cfg["mock_engine_cmd"]

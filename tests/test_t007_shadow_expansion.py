@@ -42,6 +42,10 @@ from tools.chain_census.t007_shadow_expansion_supervisor import (
     check_root_disk_usage,
     _selftest_child,
     T007SequentialSupervisor,
+    build_engine_argv,
+    audit_engine_argv,
+    T018_ENGINE_SCALARS,
+    KNOWN_INPUT_SHAS,
 )
 from tools.chain_census.t007_shadow_expansion_fillsim import (
     classify_trace,
@@ -217,6 +221,97 @@ def test_supervisor_fail_closed_on_input_sha_change(tmp_path: pathlib.Path):
     with pytest.raises(ValueError) as exc_info:
         supervisor.verify_inputs_and_binary(cfg["phase_configs"]["phase_a"], is_mock_test=True)
     assert "FAIL_CLOSED: 输入文件哈希不匹配" in str(exc_info.value)
+
+
+def test_engine_argv_contains_frozen_t018_flags_and_only_range_changes(tmp_path: pathlib.Path):
+    input_dir = tmp_path / "inputs"
+    input_dir.mkdir()
+    files = {
+        "watchlist.json": b"baseline-range",
+        "extended78_watchlist.json": b"extended-range",
+        "tax_cache.json": b"tax",
+        "pair_persistence.json": b"pair-persistence-original-sha-test-double",
+        "pool_whitelist.json": b"pool",
+        "plan_config.json": b"plan",
+    }
+    for name, content in files.items():
+        (input_dir / name).write_bytes(content)
+    pair_sha = hashlib.sha256(files["pair_persistence.json"]).hexdigest()
+    common = {"input_sha256": {"pair_persistence.json": pair_sha}}
+    a = build_engine_argv({**common, "watchlist_file": "watchlist.json"}, input_dir,
+                          tmp_path / "phase_a", tmp_path / "phase_a" / "diag",
+                          tmp_path / "phase_a" / "diag" / "candidate.jsonl")
+    b = build_engine_argv({**common, "watchlist_file": "extended78_watchlist.json"}, input_dir,
+                          tmp_path / "phase_b", tmp_path / "phase_b" / "diag",
+                          tmp_path / "phase_b" / "diag" / "candidate.jsonl")
+    assert a[1] == b[1] == "run"
+    args_a = dict(zip(a[2::2], a[3::2]))
+    args_b = dict(zip(b[2::2], b[3::2]))
+    for key, expected in T018_ENGINE_SCALARS.items():
+        assert args_a[f"--{key.replace('_', '-')}"] == expected
+        assert args_b[f"--{key.replace('_', '-')}"] == expected
+    assert args_a["--rpc-url"] == args_b["--rpc-url"] == "http://127.0.0.1:18600"
+    assert args_a["--pair-persistence"] == args_b["--pair-persistence"] == str(input_dir / "pair_persistence.json")
+    assert args_a["--tax-cache"] != args_a["--pair-persistence"]
+    assert args_a["--watchlist"] != args_b["--watchlist"]
+    for k in ("--tax-cache", "--pair-persistence", "--pool-whitelist", "--plan-config",
+              "--node-ws", "--rpc-url", "--max-head-age-ms", "--head-stale-halt-ms",
+              "--nonce-ahead-grace-ns", "--poller-stale-bound-ns",
+              "--poller-continuous-stale-halt-ns", "--min-block-margin",
+              "--min-deadline-margin-s", "--eth-usd-start", "--eth-price-usd",
+              "--max-quote-lag-blocks", "--duration-s", "--shadow-owner-address"):
+        assert args_a[k] == args_b[k], k
+
+
+def test_engine_argv_requires_pair_persistence_and_sha(tmp_path: pathlib.Path):
+    input_dir = tmp_path / "inputs"
+    input_dir.mkdir()
+    for name in ("watchlist.json", "extended78_watchlist.json", "tax_cache.json", "pool_whitelist.json", "plan_config.json"):
+        (input_dir / name).write_text("{}", encoding="utf-8")
+    with pytest.raises(FileNotFoundError, match="pair persistence missing"):
+        build_engine_argv({"watchlist_file": "watchlist.json"}, input_dir,
+                          tmp_path / "phase", tmp_path / "diag", tmp_path / "candidate.jsonl")
+    (input_dir / "pair_persistence.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="pair_persistence.json SHA mismatch"):
+        build_engine_argv({"watchlist_file": "watchlist.json"}, input_dir,
+                          tmp_path / "phase", tmp_path / "diag", tmp_path / "candidate.jsonl")
+
+
+def test_engine_argv_rejects_config_flag_drift(tmp_path: pathlib.Path):
+    input_dir = tmp_path / "inputs"
+    input_dir.mkdir()
+    pair = b"pair"
+    for name in ("watchlist.json", "extended78_watchlist.json", "tax_cache.json", "pool_whitelist.json", "plan_config.json"):
+        (input_dir / name).write_text("{}", encoding="utf-8")
+    (input_dir / "pair_persistence.json").write_bytes(pair)
+    with pytest.raises(ValueError, match="T018 engine flag drift nonce_ahead_grace_ns"):
+        build_engine_argv({"watchlist_file": "watchlist.json", "input_sha256": {
+            "pair_persistence.json": hashlib.sha256(pair).hexdigest()},
+            "engine_flags": {"nonce_ahead_grace_ns": "1"}}, input_dir,
+            tmp_path / "phase", tmp_path / "diag", tmp_path / "candidate.jsonl")
+
+
+def test_actual_engine_argv_machine_audit_accepts_and_rejects_tokens():
+    base = ["/node/rh-engine-shadow", "run"]
+    for key, value in T018_ENGINE_SCALARS.items():
+        base.extend([f"--{key.replace('_', '-')}", value])
+    assert audit_engine_argv(base)["all_pass"] is True
+    bad = list(base)
+    bad[bad.index("--rpc-url") + 1] = "http://127.0.0.1:8547"
+    audit = audit_engine_argv(bad)
+    assert audit["checks"]["--rpc-url"]["pass"] is False
+    assert audit["all_pass"] is False
+
+
+def test_t007_command_sources_have_no_official_feed_consumer_and_explicit_18600():
+    supervisor_src = (REPO_ROOT / "tools/chain_census/t007_shadow_expansion_supervisor.py").read_text()
+    fillsim_src = (REPO_ROOT / "tools/chain_census/t007_shadow_expansion_fillsim.py").read_text()
+    joined = supervisor_src + fillsim_src
+    assert "https://feed.mainnet.chain.robinhood.com" not in joined
+    assert "wss://feed.mainnet.chain.robinhood.com" not in joined
+    assert 'default="http://127.0.0.1:18600"' in fillsim_src
+    assert '"rpc_url": "http://127.0.0.1:18600"' in supervisor_src
+    assert '"--http-url", rpc_url' in supervisor_src
 
 
 # =========================================================================
@@ -435,9 +530,9 @@ def test_supervisor_command_level_sequential_execution_mock_engine(tmp_path: pat
     input_dir.mkdir(parents=True)
 
     # 写入 dummy 关键输入
-    for name in ("watchlist.json", "pool_whitelist.json", "plan_config.json", "tax_cache.json"):
+    for name in ("watchlist.json", "pool_whitelist.json", "plan_config.json", "tax_cache.json", "pair_persistence.json"):
         (input_dir / name).write_text("{}", encoding="utf-8")
-    input_shas = {name: hashlib.sha256((input_dir / name).read_bytes()).hexdigest() for name in ("watchlist.json", "pool_whitelist.json", "plan_config.json", "tax_cache.json")}
+    input_shas = {name: hashlib.sha256((input_dir / name).read_bytes()).hexdigest() for name in ("watchlist.json", "pool_whitelist.json", "plan_config.json", "tax_cache.json", "pair_persistence.json")}
 
     # 创建 mock 引擎脚本：启动后向 engine.log 写入 startup_ready 并生成 1 个 candidate
     mock_engine_script = tmp_path / "mock_engine.py"
@@ -462,6 +557,7 @@ sys.exit(0)
             "phase_a": {
                 "watchlist_file": "watchlist.json",
                 "input_dir": str(input_dir),
+                "input_sha256": input_shas,
                 "required_valid_seconds": 0.2,
                 "max_wall_seconds": 5.0,
                 "rpc_url": "http://127.0.0.1:18600",
@@ -470,6 +566,7 @@ sys.exit(0)
             "phase_b": {
                 "watchlist_file": "watchlist.json",
                 "input_dir": str(input_dir),
+                "input_sha256": input_shas,
                 "required_valid_seconds": 0.2,
                 "max_wall_seconds": 5.0,
                 "rpc_url": "http://127.0.0.1:18600",
@@ -811,4 +908,3 @@ def test_fillsim_real_mock_http_ws_drain_and_footer(tmp_path: pathlib.Path):
     assert sample_sim["target_block"] in (101, 102)
     assert "trace_root_gas_used" in sample_sim
     assert sample_sim["table_partition"] == "synthetic"
-
