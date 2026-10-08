@@ -8,7 +8,7 @@ fn cli_default_is_offline_keyless_dry_plan() {
     let output_path = dir.path().join("must-not-be-created.jsonl");
     let config = serde_json::json!({
         "endpoints": [
-            {"name":"A","url":"https://a.example/","api_key_header":"Authorization","api_key_file":"/must-not-be-opened/a-token"},
+            {"name":"EIRA","url":"","url_env":"EIRA_URL","api_key_header_env":"EIRA_AUTH_HEADER","api_key_value_env":"EIRA_AUTH_VALUE"},
             {"name":"B","url":"https://b.example/","api_key_header":"X-Api-Key","api_key_file":"/must-not-be-opened/b-token"}
         ],
         "max_transactions":10,
@@ -29,6 +29,9 @@ fn cli_default_is_offline_keyless_dry_plan() {
     let result = Command::new(env!("CARGO_BIN_EXE_rh-lprobe-ab"))
         .arg("--config")
         .arg(&config_path)
+        .env_remove("EIRA_URL")
+        .env_remove("EIRA_AUTH_HEADER")
+        .env_remove("EIRA_AUTH_VALUE")
         .output()
         .unwrap();
     assert!(

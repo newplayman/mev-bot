@@ -135,6 +135,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     verify_no_active_engine_or_bridge()?;
     let authorization =
         config.authorize(args.live, args.i_understand_this_sends_real_transactions)?;
+    // Resolve secret-bearing URLs and auth only after the explicit live authorization gates.
+    // EndpointClient has no Debug/Serialize implementation, so resolved values stay in memory.
+    let endpoint_clients = config
+        .endpoints
+        .iter()
+        .cloned()
+        .map(EndpointClient::new)
+        .collect::<Result<Vec<_>, _>>()?;
     println!("[rh-lprobe-ab] PREFLIGHT chain={chain} nonce={nonce} gas_estimate={estimated_gas} gas_limit={gas_limit} max_fee_per_gas={effective_fee} additional_l1_reserve_cap_per_tx={} worst_gas={worst_gas} worst_fee_wei={worst_fee}", config.max_l1_fee_per_tx_wei);
 
     let key = load_key_file_with_expected_address(&config.key_file, &address)
@@ -170,12 +178,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         config.max_transactions,
         config.schedule_seed,
     )?;
-    let endpoint_clients = config
-        .endpoints
-        .iter()
-        .cloned()
-        .map(EndpointClient::new)
-        .collect::<Result<Vec<_>, _>>()?;
     let mut last_probe_block = 0u64;
     let mut endpoint_first = vec![true; config.endpoints.len()];
     let mut observed_fee_total = 0u128;

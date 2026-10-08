@@ -16,7 +16,12 @@ pub const AB_DEFAULT_TRANSACTIONS: usize = 10;
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Endpoint {
     pub name: String,
+    /// Literal public JSON-RPC URL. Secret-bearing URLs must use `url_env`.
+    #[serde(default)]
     pub url: String,
+    /// Environment variable name containing a secret-bearing URL, read only in live mode.
+    #[serde(default)]
+    pub url_env: Option<String>,
     /// Existing bearer-token form. Kept for compatibility with early drafts.
     #[serde(default)]
     pub bearer_file: Option<PathBuf>,
@@ -26,6 +31,17 @@ pub struct Endpoint {
     /// Secret value is read from this file only when sending in live mode.
     #[serde(default)]
     pub api_key_file: Option<PathBuf>,
+    /// Environment variable names for endpoint authentication; values never enter config/logs.
+    #[serde(default)]
+    pub api_key_header_env: Option<String>,
+    #[serde(default)]
+    pub api_key_value_env: Option<String>,
+    /// Required for env-backed URLs: must list the supported JSON-RPC send method.
+    #[serde(default)]
+    pub methods_env: Option<String>,
+    /// Optional operator note reference; existence is checked, contents are not emitted.
+    #[serde(default)]
+    pub notes_env: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -106,17 +122,37 @@ impl AbConfig {
         if self.endpoints.len() < 2
             || self.endpoints.len() > 8
             || self.endpoints.iter().any(|e| {
-                let Ok(url) = reqwest::Url::parse(&e.url) else {
-                    return true;
+                let literal_url_invalid = if e.url_env.is_some() {
+                    !e.url.is_empty()
+                } else {
+                    !valid_public_send_url(&e.url)
                 };
+                let env_auth_present =
+                    e.api_key_header_env.is_some() || e.api_key_value_env.is_some();
                 e.name.trim().is_empty()
-                    || url.scheme() != "https"
-                    || url.host_str().is_none()
-                    || !url.username().is_empty()
-                    || url.password().is_some()
-                    || url.query().is_some()
-                    || url.fragment().is_some()
-                    || url.path() != "/"
+                    || literal_url_invalid
+                    || e.url_env
+                        .as_deref()
+                        .is_some_and(|name| !valid_env_name(name))
+                    || (e.url_env.is_some() && !matches!(e.name.as_str(), "EIRA" | "BLOCKRAZOR"))
+                    || (e.url_env.is_some()
+                        && e.name == "BLOCKRAZOR"
+                        && (e.methods_env.is_none() || e.notes_env.is_none()))
+                    || e.methods_env
+                        .as_deref()
+                        .is_some_and(|name| !valid_env_name(name))
+                    || e.notes_env
+                        .as_deref()
+                        .is_some_and(|name| !valid_env_name(name))
+                    || (e.notes_env.is_some() && e.url_env.is_none())
+                    || (e.api_key_header_env.is_some() != e.api_key_value_env.is_some())
+                    || e.api_key_header_env
+                        .as_deref()
+                        .is_some_and(|name| !valid_env_name(name))
+                    || e.api_key_value_env
+                        .as_deref()
+                        .is_some_and(|name| !valid_env_name(name))
+                    || (env_auth_present && (e.api_key_file.is_some() || e.bearer_file.is_some()))
                     || (e.bearer_file.is_some() && e.api_key_file.is_some())
                     || (e.api_key_file.is_some() && e.api_key_header.is_none())
                     || (e.api_key_header.is_some() && e.api_key_file.is_none())
@@ -135,7 +171,7 @@ impl AbConfig {
             || self
                 .endpoints
                 .iter()
-                .map(|e| &e.url)
+                .map(endpoint_identity)
                 .collect::<std::collections::BTreeSet<_>>()
                 .len()
                 != self.endpoints.len()
@@ -217,6 +253,104 @@ impl AbConfig {
             fingerprint: config_fingerprint(self)?,
         })
     }
+}
+
+fn endpoint_identity(endpoint: &Endpoint) -> String {
+    endpoint
+        .url_env
+        .as_ref()
+        .map(|name| format!("env:{name}"))
+        .unwrap_or_else(|| format!("literal:{}", endpoint.url))
+}
+
+fn valid_env_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    matches!(chars.next(), Some(c) if c == '_' || c.is_ascii_alphabetic())
+        && chars.all(|c| c == '_' || c.is_ascii_alphanumeric())
+}
+
+fn valid_public_send_url(value: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(value) else {
+        return false;
+    };
+    url.scheme() == "https"
+        && url.host_str().is_some()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.query().is_none()
+        && url.fragment().is_none()
+        && url.path() == "/"
+}
+
+struct ResolvedEndpoint {
+    url: String,
+    auth_header: Option<String>,
+    auth_value: Option<String>,
+}
+
+fn resolve_endpoint_with(
+    endpoint: &Endpoint,
+    mut get_env: impl FnMut(&str) -> Option<String>,
+) -> Result<ResolvedEndpoint, AbError> {
+    let url = if let Some(name) = &endpoint.url_env {
+        let value = get_env(name)
+            .ok_or_else(|| AbError::Io("endpoint environment is unavailable".into()))?;
+        let parsed = reqwest::Url::parse(&value).map_err(|_| AbError::EndpointSet)?;
+        if (parsed.scheme() != "https" && !cfg!(test))
+            || parsed.host_str().is_none()
+            || !parsed.username().is_empty()
+            || parsed.password().is_some()
+            || parsed.fragment().is_some()
+        {
+            return Err(AbError::EndpointSet);
+        }
+        if let Some(methods_name) = endpoint.methods_env.as_deref() {
+            let methods = get_env(methods_name)
+                .ok_or_else(|| AbError::Io("endpoint methods environment is unavailable".into()))?;
+            let supports_send = methods
+                .split(|c: char| {
+                    c.is_ascii_whitespace() || matches!(c, ',' | ';' | '[' | ']' | '"' | '\'')
+                })
+                .any(|method| method == "eth_sendRawTransaction");
+            if !supports_send {
+                return Err(AbError::EndpointSet);
+            }
+        } else if endpoint.name != "EIRA" {
+            return Err(AbError::EndpointSet);
+        }
+        if let Some(notes_name) = endpoint.notes_env.as_deref() {
+            get_env(notes_name)
+                .ok_or_else(|| AbError::Io("endpoint notes environment is unavailable".into()))?;
+        }
+        value
+    } else {
+        endpoint.url.clone()
+    };
+
+    let (auth_header, auth_value) = if let (Some(header_name), Some(value_name)) =
+        (&endpoint.api_key_header_env, &endpoint.api_key_value_env)
+    {
+        let header = get_env(header_name)
+            .ok_or_else(|| AbError::Io("endpoint auth environment is unavailable".into()))?;
+        let value = get_env(value_name)
+            .ok_or_else(|| AbError::Io("endpoint auth environment is unavailable".into()))?;
+        if value.is_empty() {
+            (None, None)
+        } else if header.eq_ignore_ascii_case("authorization") {
+            (Some("authorization".to_string()), Some(value))
+        } else if header.eq_ignore_ascii_case("x-api-key") {
+            (Some("x-api-key".to_string()), Some(value))
+        } else {
+            return Err(AbError::EndpointSet);
+        }
+    } else {
+        (None, None)
+    };
+    Ok(ResolvedEndpoint {
+        url,
+        auth_header,
+        auth_value,
+    })
 }
 
 pub fn verify_no_active_engine_or_bridge() -> Result<(), AbError> {
@@ -348,17 +482,38 @@ pub struct EndpointResponse {
 #[derive(Clone)]
 pub struct EndpointClient {
     endpoint: Endpoint,
+    request_url: String,
+    auth_header: Option<String>,
+    auth_value: Option<String>,
     client: reqwest::blocking::Client,
 }
 
 impl EndpointClient {
     pub fn new(endpoint: Endpoint) -> Result<Self, AbError> {
+        Self::new_with_env(endpoint, |name| std::env::var(name).ok())
+    }
+
+    fn new_with_env(
+        endpoint: Endpoint,
+        get_env: impl FnMut(&str) -> Option<String>,
+    ) -> Result<Self, AbError> {
+        let resolved = resolve_endpoint_with(&endpoint, get_env)?;
+        let parsed = reqwest::Url::parse(&resolved.url).map_err(|_| AbError::EndpointSet)?;
+        if parsed.scheme() != "https" && !cfg!(test) {
+            return Err(AbError::EndpointSet);
+        }
         let client = reqwest::blocking::Client::builder()
             .timeout(std::time::Duration::from_secs(5))
             .pool_max_idle_per_host(1)
             .build()
             .map_err(|e| AbError::Io(e.to_string()))?;
-        Ok(Self { endpoint, client })
+        Ok(Self {
+            endpoint,
+            request_url: resolved.url,
+            auth_header: resolved.auth_header,
+            auth_value: resolved.auth_value,
+            client,
+        })
     }
 }
 
@@ -577,40 +732,50 @@ fn send_one(
 ) -> Result<EndpointResponse, AbError> {
     let start = Instant::now();
     let send_start_mono_ns = crate::clock::mono_ns();
-    let mut request = endpoint.client.post(&endpoint.endpoint.url).json(&serde_json::json!({"jsonrpc":"2.0","id":1,"method":"eth_sendRawTransaction","params":[raw]}));
-    let auth_file = endpoint
-        .endpoint
-        .api_key_file
-        .as_ref()
-        .or(endpoint.endpoint.bearer_file.as_ref());
-    if let Some(path) = auth_file {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mode = fs::metadata(path)
-                .map_err(|_| AbError::Io("auth file is unavailable".into()))?
-                .permissions()
-                .mode();
-            if mode & 0o077 != 0 {
-                return Err(AbError::Io(
-                    "auth file permissions must be 0600 or stricter".into(),
-                ));
-            }
-        }
-        let token =
-            fs::read_to_string(path).map_err(|_| AbError::Io("auth file is unavailable".into()))?;
-        let token = token.trim();
-        let header = endpoint
-            .endpoint
-            .api_key_header
-            .as_deref()
-            .unwrap_or("Authorization");
-        if header.eq_ignore_ascii_case("authorization") {
-            request = request.bearer_auth(token);
-        } else if header.eq_ignore_ascii_case("x-api-key") {
-            request = request.header("X-Api-Key", token);
+    let mut request = endpoint.client.post(&endpoint.request_url).json(&serde_json::json!({"jsonrpc":"2.0","id":1,"method":"eth_sendRawTransaction","params":[raw]}));
+    if let (Some(header), Some(value)) = (&endpoint.auth_header, &endpoint.auth_value) {
+        if header == "authorization" {
+            request = request.bearer_auth(value);
+        } else if header == "x-api-key" {
+            request = request.header("X-Api-Key", value);
         } else {
             return Err(AbError::EndpointSet);
+        }
+    } else {
+        let auth_file = endpoint
+            .endpoint
+            .api_key_file
+            .as_ref()
+            .or(endpoint.endpoint.bearer_file.as_ref());
+        if let Some(path) = auth_file {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let mode = fs::metadata(path)
+                    .map_err(|_| AbError::Io("auth file is unavailable".into()))?
+                    .permissions()
+                    .mode();
+                if mode & 0o077 != 0 {
+                    return Err(AbError::Io(
+                        "auth file permissions must be 0600 or stricter".into(),
+                    ));
+                }
+            }
+            let token = fs::read_to_string(path)
+                .map_err(|_| AbError::Io("auth file is unavailable".into()))?;
+            let token = token.trim();
+            let header = endpoint
+                .endpoint
+                .api_key_header
+                .as_deref()
+                .unwrap_or("Authorization");
+            if header.eq_ignore_ascii_case("authorization") {
+                request = request.bearer_auth(token);
+            } else if header.eq_ignore_ascii_case("x-api-key") {
+                request = request.header("X-Api-Key", token);
+            } else {
+                return Err(AbError::EndpointSet);
+            }
         }
     }
     let result = request
@@ -670,6 +835,11 @@ fn same_endpoint_auth(a: &Endpoint, b: &Endpoint) -> bool {
         && a.api_key_header.as_deref().map(str::to_ascii_lowercase)
             == b.api_key_header.as_deref().map(str::to_ascii_lowercase)
         && a.api_key_file == b.api_key_file
+        && a.url_env == b.url_env
+        && a.api_key_header_env == b.api_key_header_env
+        && a.api_key_value_env == b.api_key_value_env
+        && a.methods_env == b.methods_env
+        && a.notes_env == b.notes_env
 }
 
 #[cfg(test)]
@@ -713,6 +883,11 @@ mod tests {
                     bearer_file: None,
                     api_key_header: None,
                     api_key_file: None,
+                    url_env: None,
+                    api_key_header_env: None,
+                    api_key_value_env: None,
+                    methods_env: None,
+                    notes_env: None,
                 },
                 Endpoint {
                     name: "b".into(),
@@ -720,6 +895,11 @@ mod tests {
                     bearer_file: None,
                     api_key_header: None,
                     api_key_file: None,
+                    url_env: None,
+                    api_key_header_env: None,
+                    api_key_value_env: None,
+                    methods_env: None,
+                    notes_env: None,
                 },
             ],
             max_transactions: 41,
@@ -787,6 +967,11 @@ mod tests {
                 bearer_file: None,
                 api_key_header: None,
                 api_key_file: None,
+                url_env: None,
+                api_key_header_env: None,
+                api_key_value_env: None,
+                methods_env: None,
+                notes_env: None,
             }],
             dir.path(),
         );
@@ -933,6 +1118,11 @@ mod tests {
                 bearer_file: None,
                 api_key_header: None,
                 api_key_file: None,
+                url_env: None,
+                api_key_header_env: None,
+                api_key_value_env: None,
+                methods_env: None,
+                notes_env: None,
             },
             Endpoint {
                 name: "B".into(),
@@ -940,6 +1130,11 @@ mod tests {
                 bearer_file: None,
                 api_key_header: None,
                 api_key_file: None,
+                url_env: None,
+                api_key_header_env: None,
+                api_key_value_env: None,
+                methods_env: None,
+                notes_env: None,
             },
         ];
         let config = fixture_config(endpoints.clone(), dir.path());
@@ -1000,6 +1195,11 @@ mod tests {
                 bearer_file: None,
                 api_key_header: None,
                 api_key_file: None,
+                url_env: None,
+                api_key_header_env: None,
+                api_key_value_env: None,
+                methods_env: None,
+                notes_env: None,
             },
             Endpoint {
                 name: "B".into(),
@@ -1007,6 +1207,11 @@ mod tests {
                 bearer_file: None,
                 api_key_header: None,
                 api_key_file: None,
+                url_env: None,
+                api_key_header_env: None,
+                api_key_value_env: None,
+                methods_env: None,
+                notes_env: None,
             },
         ];
         let config = fixture_config(endpoints, dir.path());
@@ -1019,6 +1224,11 @@ mod tests {
             bearer_file: None,
             api_key_header: None,
             api_key_file: None,
+            url_env: None,
+            api_key_header_env: None,
+            api_key_value_env: None,
+            methods_env: None,
+            notes_env: None,
         })
         .unwrap();
         let response = broadcast_endpoint_client(&tx, &client, &config, &auth).unwrap();
@@ -1085,6 +1295,11 @@ mod tests {
             bearer_file: None,
             api_key_header: Some("X-Api-Key".into()),
             api_key_file: Some(auth_path),
+            url_env: None,
+            api_key_header_env: None,
+            api_key_value_env: None,
+            methods_env: None,
+            notes_env: None,
         };
         let bearer_endpoint = Endpoint {
             name: "B".into(),
@@ -1092,6 +1307,11 @@ mod tests {
             bearer_file: None,
             api_key_header: Some("Authorization".into()),
             api_key_file: Some(bearer_path),
+            url_env: None,
+            api_key_header_env: None,
+            api_key_value_env: None,
+            methods_env: None,
+            notes_env: None,
         };
         let config = fixture_config(vec![endpoint.clone(), bearer_endpoint.clone()], dir.path());
         let auth = SendAuthorization {
@@ -1115,6 +1335,140 @@ mod tests {
     }
 
     #[test]
+    fn env_backed_secret_url_and_auth_are_used_without_entering_config_or_response_debug() {
+        let dir = secure_fixture_dir();
+        let key_path = dir.path().join("fixture.key");
+        std::fs::write(
+            &key_path,
+            "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a07472314",
+        )
+        .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&key_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let address = "0xd1ebb375c7a860d866ed9d8061f95ccbd525d510";
+        let key = rh_signer::key::load_key_file_with_expected_address(&key_path, address).unwrap();
+        let mut address_bytes = [0u8; 20];
+        hex::decode_to_slice(&address[2..], &mut address_bytes).unwrap();
+        let tx =
+            crate::tx::build_and_sign_probe_tx(&key, &address_bytes, 12, 27_814, 25_000_000, 0)
+                .unwrap();
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let (headers_tx, headers_rx) = mpsc::channel();
+        let server = mock_rpc_auth_endpoint(
+            listener.try_clone().unwrap(),
+            tx.tx_hash.clone(),
+            headers_tx,
+        );
+        let url_secret = "path-query-fixture-secret";
+        let auth_secret = "auth-fixture-secret";
+        let mut values = std::collections::HashMap::new();
+        values.insert(
+            "EIRA_URL".to_string(),
+            format!(
+                "http://{}/rpc/{url_secret}?apikey={url_secret}",
+                listener.local_addr().unwrap()
+            ),
+        );
+        values.insert("EIRA_AUTH_HEADER".to_string(), "X-Api-Key".to_string());
+        values.insert("EIRA_AUTH_VALUE".to_string(), auth_secret.to_string());
+        values.insert(
+            "EIRA_METHODS".to_string(),
+            "eth_chainId,eth_sendRawTransaction".to_string(),
+        );
+        values.insert(
+            "EIRA_NOTES".to_string(),
+            "JSON-RPC endpoint confirmed by operator".to_string(),
+        );
+        let endpoint = Endpoint {
+            name: "EIRA".into(),
+            url: String::new(),
+            url_env: Some("EIRA_URL".into()),
+            bearer_file: None,
+            api_key_header: None,
+            api_key_file: None,
+            api_key_header_env: Some("EIRA_AUTH_HEADER".into()),
+            api_key_value_env: Some("EIRA_AUTH_VALUE".into()),
+            methods_env: Some("EIRA_METHODS".into()),
+            notes_env: Some("EIRA_NOTES".into()),
+        };
+        let second = Endpoint {
+            name: "B".into(),
+            url: "https://b.example/".into(),
+            url_env: None,
+            bearer_file: None,
+            api_key_header: None,
+            api_key_file: None,
+            api_key_header_env: None,
+            api_key_value_env: None,
+            methods_env: None,
+            notes_env: None,
+        };
+        let config = fixture_config(vec![endpoint.clone(), second], dir.path());
+        assert!(config.validate().is_ok());
+        let auth = SendAuthorization {
+            fingerprint: config_fingerprint(&config).unwrap(),
+        };
+        let client =
+            EndpointClient::new_with_env(endpoint, |name| values.get(name).cloned()).unwrap();
+        let response = broadcast_endpoint_client(&tx, &client, &config, &auth).unwrap();
+        assert!(response.accepted);
+        let headers = headers_rx.recv().unwrap();
+        assert!(headers.contains(&format!("/rpc/{url_secret}?apikey={url_secret}")));
+        assert!(headers.contains(&format!("x-api-key: {auth_secret}")));
+        assert!(!format!("{config:?}").contains(url_secret));
+        assert!(!format!("{config:?}").contains(auth_secret));
+        assert!(!format!("{response:?}").contains(url_secret));
+        assert!(!format!("{response:?}").contains(auth_secret));
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn env_backed_endpoint_requires_send_method_and_omits_empty_auth_value() {
+        let endpoint = Endpoint {
+            name: "BLOCKRAZOR".into(),
+            url: String::new(),
+            url_env: Some("BLOCKRAZOR_URL".into()),
+            bearer_file: None,
+            api_key_header: None,
+            api_key_file: None,
+            api_key_header_env: Some("BLOCKRAZOR_AUTH_HEADER".into()),
+            api_key_value_env: Some("BLOCKRAZOR_AUTH_VALUE".into()),
+            methods_env: Some("BLOCKRAZOR_METHODS".into()),
+            notes_env: Some("BLOCKRAZOR_NOTES".into()),
+        };
+        let mut values = std::collections::HashMap::new();
+        values.insert(
+            "BLOCKRAZOR_URL".to_string(),
+            "https://rpc.example/rpc?token=hidden".to_string(),
+        );
+        values.insert(
+            "BLOCKRAZOR_AUTH_HEADER".to_string(),
+            "X-Api-Key".to_string(),
+        );
+        values.insert("BLOCKRAZOR_AUTH_VALUE".to_string(), String::new());
+        values.insert(
+            "BLOCKRAZOR_METHODS".to_string(),
+            "eth_sendRawTransaction".to_string(),
+        );
+        values.insert("BLOCKRAZOR_NOTES".to_string(), "operator note".to_string());
+        let resolved = resolve_endpoint_with(&endpoint, |name| values.get(name).cloned()).unwrap();
+        assert_eq!(resolved.auth_header, None);
+        assert_eq!(resolved.auth_value, None);
+        values.insert(
+            "BLOCKRAZOR_METHODS".to_string(),
+            "eth_call,eth_chainId".to_string(),
+        );
+        assert!(matches!(
+            resolve_endpoint_with(&endpoint, |name| values.get(name).cloned()),
+            Err(AbError::EndpointSet)
+        ));
+    }
+
+    #[test]
     fn auth_header_names_are_whitelisted_and_auth_fields_must_match() {
         let dir = secure_fixture_dir();
         let endpoints = vec![
@@ -1124,6 +1478,11 @@ mod tests {
                 bearer_file: None,
                 api_key_header: Some("X-Forwarded-For".into()),
                 api_key_file: Some(dir.path().join("never-read")),
+                url_env: None,
+                api_key_header_env: None,
+                api_key_value_env: None,
+                methods_env: None,
+                notes_env: None,
             },
             Endpoint {
                 name: "B".into(),
@@ -1131,6 +1490,11 @@ mod tests {
                 bearer_file: None,
                 api_key_header: None,
                 api_key_file: None,
+                url_env: None,
+                api_key_header_env: None,
+                api_key_value_env: None,
+                methods_env: None,
+                notes_env: None,
             },
         ];
         let config = fixture_config(endpoints, dir.path());
@@ -1148,6 +1512,11 @@ mod tests {
                     bearer_file: None,
                     api_key_header: None,
                     api_key_file: None,
+                    url_env: None,
+                    api_key_header_env: None,
+                    api_key_value_env: None,
+                    methods_env: None,
+                    notes_env: None,
                 },
                 Endpoint {
                     name: "B".into(),
@@ -1155,6 +1524,11 @@ mod tests {
                     bearer_file: None,
                     api_key_header: None,
                     api_key_file: None,
+                    url_env: None,
+                    api_key_header_env: None,
+                    api_key_value_env: None,
+                    methods_env: None,
+                    notes_env: None,
                 },
             ],
             dir.path(),
@@ -1207,6 +1581,11 @@ mod tests {
                 bearer_file: None,
                 api_key_header: None,
                 api_key_file: None,
+                url_env: None,
+                api_key_header_env: None,
+                api_key_value_env: None,
+                methods_env: None,
+                notes_env: None,
             },
             Endpoint {
                 name: "B".into(),
@@ -1214,6 +1593,11 @@ mod tests {
                 bearer_file: None,
                 api_key_header: None,
                 api_key_file: None,
+                url_env: None,
+                api_key_header_env: None,
+                api_key_value_env: None,
+                methods_env: None,
+                notes_env: None,
             },
         ];
         let mut config = fixture_config(endpoints, dir.path());
