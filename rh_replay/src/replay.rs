@@ -1,3 +1,5 @@
+static TAIL3_CACHE_DIAGNOSTICS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn set_tail3_cache_diagnostics(enabled:bool) { TAIL3_CACHE_DIAGNOSTICS.store(enabled,std::sync::atomic::Ordering::Relaxed); }
 use crate::compare::{compare_pool_state, compare_signals, CompareStats};
 use crate::config::{Config, QuoteMode};
 use crate::loader::{
@@ -1315,6 +1317,7 @@ pub fn run_block_final_offline_split(config: &Config, hot_only: bool) -> Result<
     let eth_price_seed = config.eth_price_usd.or(corpus_meta.as_ref().and_then(|m| m.eth_price_usd));
     let mut pl = Pipeline::new(config, &watchlist, tape_rpc, tax_cache, pair_persistence, eth_price_seed);
     pl.set_split_scan_enabled(hot_only);
+    if TAIL3_CACHE_DIAGNOSTICS.load(std::sync::atomic::Ordering::Relaxed) { pl.enable_tick_decimal_cache_diagnostics(); }
     let first_recv = peek_corpus_first_recv(&config.corpus)?;
     let (startup_mono_ns, approximate) = resolve_startup_mono_ns(
         corpus_meta.as_ref().and_then(|m| m.startup_mono_ns),
@@ -1401,9 +1404,15 @@ pub fn run_block_final_offline_split(config: &Config, hot_only: bool) -> Result<
         for entry in pending.drain(..) { buffer.push(entry).map_err(|e| format!("block {block} buffer: {e:?}"))?; }
         let batch = buffer.seal_offline(OfflineCorpusSeal { epoch: 1, input_fingerprint: input_sha.into(), completed_ns, completed_wall })
             .map_err(|e| format!("block {block} offline seal: {e:?}"))?;
+        let cache_before=pl.tick_decimal_cache_diagnostics();
         let eval_started = std::time::Instant::now();
         let ev = pl.evaluate_verified_batch(batch).map_err(|e| format!("block {block} evaluate: {e}"))?;
-        eval_durations_ns.push(eval_started.elapsed().as_nanos());
+        let whole_ns=eval_started.elapsed().as_nanos();
+        eval_durations_ns.push(whole_ns);
+        if let (Some(before),Some(after))=(cache_before,pl.tick_decimal_cache_diagnostics()) {
+            let mut file=std::fs::OpenOptions::new().create(true).append(true).open(config.out.join("tail3_cache_diagnostics.jsonl")).map_err(|e|e.to_string())?;
+            writeln!(file,"{}",serde_json::json!({"block":block,"whole_ns":whole_ns,"evaluated_pairs":ev.evaluated_pairs.len(),"cumulative":{"hits":after.hits,"misses":after.misses,"fallbacks":after.fallbacks,"evictions":after.evictions},"delta":{"hits":after.hits-before.hits,"misses":after.misses-before.misses,"fallbacks":after.fallbacks-before.fallbacks,"evictions":after.evictions-before.evictions}})).map_err(|e|e.to_string())?;
+        }
         let mut pair_fp = std::collections::BTreeMap::<(String,String),String>::new();
         let traces:std::collections::BTreeMap<(String,String),&crate::pipeline::PairEvaluationTrace>=ev.pair_traces.iter().map(|trace| {
             let key=if trace.pair.0<=trace.pair.1 {(trace.pair.0.clone(),trace.pair.1.clone())} else {(trace.pair.1.clone(),trace.pair.0.clone())};
