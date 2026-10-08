@@ -1,37 +1,42 @@
 ============================= test session starts ==============================
 platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
-rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t007stageprepare
+cachedir: .pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t007stageprepare_retry
 plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
 asyncio: mode=Mode.STRICT
-collecting ... collected 28 items
+collecting ... collected 32 items
 
 tests/test_t007_shadow_expansion.py::test_inputs_audit_and_difference_exact PASSED [  3%]
-tests/test_t007_shadow_expansion.py::test_generate_node_experiment_bundle_no_mac_paths PASSED [  7%]
-tests/test_t007_shadow_expansion.py::test_supervisor_last_child_nonzero_rejected PASSED [ 10%]
-tests/test_t007_shadow_expansion.py::test_supervisor_valid_duration_boundary_3599_and_3600 PASSED [ 14%]
-tests/test_t007_shadow_expansion.py::test_supervisor_guardrail_p4_window PASSED [ 17%]
-tests/test_t007_shadow_expansion.py::test_supervisor_guardrail_root_disk PASSED [ 21%]
-tests/test_t007_shadow_expansion.py::test_supervisor_guardrail_bare_8547_rejected PASSED [ 25%]
-tests/test_t007_shadow_expansion.py::test_supervisor_fail_closed_on_input_sha_change PASSED [ 28%]
-tests/test_t007_shadow_expansion.py::test_engine_argv_contains_frozen_t018_flags_and_only_range_changes PASSED [ 32%]
-tests/test_t007_shadow_expansion.py::test_engine_argv_requires_pair_persistence_and_sha PASSED [ 35%]
-tests/test_t007_shadow_expansion.py::test_engine_argv_rejects_config_flag_drift PASSED [ 39%]
-tests/test_t007_shadow_expansion.py::test_actual_engine_argv_machine_audit_accepts_and_rejects_tokens PASSED [ 42%]
-tests/test_t007_shadow_expansion.py::test_t007_command_sources_have_no_official_feed_consumer_and_explicit_18600 PASSED [ 46%]
-tests/test_t007_shadow_expansion.py::test_fillsim_cli_bare_8547_rejected PASSED [ 50%]
-tests/test_t007_shadow_expansion.py::test_fillsim_cli_command_rejection_of_8547 PASSED [ 53%]
-tests/test_t007_shadow_expansion.py::test_fillsim_cli_command_rejection_of_3599s PASSED [ 57%]
-tests/test_t007_shadow_expansion.py::test_fillsim_schema_replay_events_with_root_gas PASSED [ 60%]
-tests/test_t007_shadow_expansion.py::test_fillsim_classifications_on_anomalies PASSED [ 64%]
-tests/test_t007_shadow_expansion.py::test_supervisor_command_level_sequential_execution_mock_engine PASSED [ 67%]
-tests/test_t007_shadow_expansion.py::test_analyzer_dynamic_assembled_verdicts_and_negative_acceptance PASSED [ 71%]
-tests/test_t007_shadow_expansion.py::test_preflight_probe_mock PASSED    [ 75%]
-tests/test_t007_shadow_expansion.py::test_fillsim_real_mock_http_ws_drain_and_footer PASSED [ 78%]
-tests/test_t007_shadow_expansion.py::test_nodeonly_health_schema_good_and_bad_failclosed PASSED [ 82%]
-tests/test_t007_shadow_expansion.py::test_stage_inputs_sha_mismatch_and_pair_missing PASSED [ 85%]
-tests/test_t007_shadow_expansion.py::test_single_engine_mutex_on_node PASSED [ 89%]
-tests/test_t007_shadow_expansion.py::test_insufficient_valid_window_rejected PASSED [ 92%]
-tests/test_t007_shadow_expansion.py::test_own_stop_does_not_touch_global_p4 PASSED [ 96%]
-tests/test_t007_shadow_expansion.py::test_stage_package_generation_and_preflight_toolchain PASSED [100%]
+tests/test_t007_shadow_expansion.py::test_generate_node_experiment_bundle_no_mac_paths PASSED [  6%]
+tests/test_t007_shadow_expansion.py::test_supervisor_last_child_nonzero_rejected PASSED [  9%]
+tests/test_t007_shadow_expansion.py::test_supervisor_valid_duration_boundary_3599_and_3600 PASSED [ 12%]
+tests/test_t007_shadow_expansion.py::test_supervisor_guardrail_p4_window PASSED [ 15%]
+tests/test_t007_shadow_expansion.py::test_supervisor_guardrail_root_disk PASSED [ 18%]
+tests/test_t007_shadow_expansion.py::test_supervisor_guardrail_bare_8547_rejected PASSED [ 21%]
+tests/test_t007_shadow_expansion.py::test_supervisor_fail_closed_on_input_sha_change PASSED [ 25%]
+tests/test_t007_shadow_expansion.py::test_engine_argv_contains_frozen_t018_flags_and_only_range_changes PASSED [ 28%]
+tests/test_t007_shadow_expansion.py::test_engine_argv_requires_pair_persistence_and_sha PASSED [ 31%]
+tests/test_t007_shadow_expansion.py::test_engine_argv_rejects_config_flag_drift PASSED [ 34%]
+tests/test_t007_shadow_expansion.py::test_actual_engine_argv_machine_audit_accepts_and_rejects_tokens PASSED [ 37%]
+tests/test_t007_shadow_expansion.py::test_t007_command_sources_have_no_official_feed_consumer_and_explicit_18600 PASSED [ 40%]
+tests/test_t007_shadow_expansion.py::test_fillsim_cli_bare_8547_rejected PASSED [ 43%]
+tests/test_t007_shadow_expansion.py::test_fillsim_cli_command_rejection_of_8547 PASSED [ 46%]
+tests/test_t007_shadow_expansion.py::test_fillsim_cli_command_rejection_of_3599s PASSED [ 50%]
+tests/test_t007_shadow_expansion.py::test_fillsim_schema_replay_events_with_root_gas PASSED [ 53%]
+tests/test_t007_shadow_expansion.py::test_fillsim_classifications_on_anomalies PASSED [ 56%]
+tests/test_t007_shadow_expansion.py::test_supervisor_command_level_sequential_execution_mock_engine PASSED [ 59%]
+tests/test_t007_shadow_expansion.py::test_analyzer_dynamic_assembled_verdicts_and_negative_acceptance PASSED [ 62%]
+tests/test_t007_shadow_expansion.py::test_preflight_probe_mock PASSED    [ 65%]
+tests/test_t007_shadow_expansion.py::test_fillsim_real_mock_http_ws_drain_and_footer PASSED [ 68%]
+tests/test_t007_shadow_expansion.py::test_nodeonly_health_schema_good_and_bad_failclosed PASSED [ 71%]
+tests/test_t007_shadow_expansion.py::test_stage_inputs_sha_mismatch_and_pair_missing PASSED [ 75%]
+tests/test_t007_shadow_expansion.py::test_single_engine_mutex_on_node PASSED [ 78%]
+tests/test_t007_shadow_expansion.py::test_insufficient_valid_window_rejected PASSED [ 81%]
+tests/test_t007_shadow_expansion.py::test_own_stop_does_not_touch_global_p4 PASSED [ 84%]
+tests/test_t007_shadow_expansion.py::test_stage_package_generation_and_preflight_toolchain PASSED [ 87%]
+tests/test_t007_shadow_expansion.py::test_disk_usage_unknown_stops_and_fails_closed PASSED [ 90%]
+tests/test_t007_shadow_expansion.py::test_effective_sampling_two_endpoint_verification_and_gap_stop PASSED [ 93%]
+tests/test_t007_shadow_expansion.py::test_gate_999f729d_interface_binding_and_reuse_no_competing_gate PASSED [ 96%]
+tests/test_t007_shadow_expansion.py::test_exact_own_stop_on_root_disk_gt_85_without_touching_global_p4 PASSED [100%]
 
-============================= 28 passed in 15.82s ==============================
+============================= 32 passed in 19.18s ==============================

@@ -1,9 +1,9 @@
-# T-007 影子实验启动闭包安全审查报告 (SAFETY_REVIEW)
+# T-007 影子实验启动闭包安全审查报告 (SAFETY_REVIEW) - ATTEMPT 2
 
-**审查阶段**：T-007 节点三级执行 Stage 准备与启动闭包  
-**审查基线 Commit**：21afb419beeaf5f6982fcad163107fe66340ac60  
+**审查阶段**：T-007 节点三级执行 Stage 准备第二次同级修正 (ATTEMPT 2，基 305a71db)  
 **审查模式**：Mac 本地离线验证 (FOREGROUND_UNATTENDED_MAC_LOCAL)，零网络、零外部 RPC、零生产修改  
-**状态标定**：`PREPARED_NOT_RUN` (严禁假称实测 60min 或实测收益)
+**状态标定**：`PREPARED_NOT_RUN` (严禁假称实测 60min 或实测收益)  
+**自动化回归测试**：32 passed in 18.95s (落盘见 `docs/pytest.stdout.txt`)
 
 ---
 
@@ -11,76 +11,61 @@
 
 | 红线编号 | 纪律要求 | 实现机制与核验结果 | 判定状态 |
 | :--- | :--- | :--- | :--- |
-| **规则 1** | **禁止预先写死结论句** | 所有分析器与判定模块 (`t007_shadow_expansion_analyzer.py`, `t007_shadow_expansion_probe.py`, `t007_own_stop.py`) 的结论句均由数值变量、差值百分比与退化标志动态格式化拼装。明确支持负结论（如未满 3600s 标定 `DURATION_BELOW_WINDOW`，差值直接展示）。 | **PASS (100% 动态拼装)** |
-| **规则 2** | **禁止形容词替代计算** | 杜绝「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」等主观模糊修辞。所有比较必须输出实际测量值与阈值差（如 `disk_used_pct=42.15% <= 85.0%, diff=42.85%`；`age=0.25s <= 1.0s, diff=0.75s`；`valid=3590s < 3600s, diff=10.00s`）。无法折算处显式标明原因。 | **PASS (数值与差值完全量化)** |
-| **规则 3** | **判据退化自主报告** | 当分母为 0、候选集为空或无观测样本时，显式标定 `DEGENERATE` 状态，并将其排除出总裁决，绝不混入有效结论。 | **PASS (自主捕获与剔除)** |
+| **规则 1** | **禁止预先写死结论句** | 所有分析器与判定模块 (`t007_shadow_expansion_analyzer.py`, `t007_shadow_expansion_probe.py`, `t007_own_stop.py`) 的结论句均由数值变量、差值百分比与退化标志动态格式化拼装。明确支持负结论（如未满 3600s 标定 `DURATION_BELOW_WINDOW`，差值直接展示）。明确告知「结论为负是可接受、甚至预期的结果，不要粉饰」。 | **PASS (100% 动态拼装)** |
+| **规则 2** | **禁止形容词替代计算** | 杜绝「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」等主观模糊修辞。所有比较必须输出实际测量值与阈值差（如 `disk_used_pct=42.15% <= 85.0%, diff=42.85%`；`age=0.25s <= 1.0s, diff=0.75s`；`valid=3590s < 3600s, diff=10.00s`）。做不出换算就写「无法折算，原因是 X」。 | **PASS (数值与差值完全量化)** |
+| **规则 3** | **判据退化自主报告** | 当分母接近 0、某档 $n$ 过小、候选集为空或无观测样本时，显式标定 `DEGENERATE` 状态，并将其排除出总裁决，绝不混入有效结论。 | **PASS (自主捕获与剔除)** |
 
 ---
 
-## 2. 节点环境与系统资源安全审计
+## 2. 第二次同级修正四大范围落实审计
 
-### 2.1 目录读写隔离
-- **未来运行目录**：严格限定于 `/data/census_work/t007_shadow_expansion/stageprepare/`。
-- **禁止写入 `~/hotpath`**：本准备包不向 `/home/ubuntu/hotpath` 写入任何新文件；
-- **禁止碰触 `~/rh`**：零引用、零依赖 `/home/ubuntu/rh`；
-- **大文件只读接入**：54MB 的 `pair_persistence.json` (SHA256: `ccd34de3613dfda7ac3473803998f1bd84830eb0b2ce648ed4b1fbfcb05b7e61`) 原生保留在节点机器 `/home/ubuntu/hotpath/t018_inputs_601901e86935/pair_persistence.json`，在 stage 阶段通过软链接接入，不整份拉取至 Mac，也不在节点重复拷贝。
+### 2.1 范围 1：修 Health 校验 (Fail-Closed 强化)
+1. **最大记录年龄 <= 1.0s**：`max_staleness_s = 1.0`（原首交 5.0s 彻底废除），超时 0.001s 即 fail-closed 拒不放行，并精确报告差值。
+2. **严格拒绝任何未来时戳**：`timestamp_wall > wall_now` 立即以 `FAIL_CLOSED_FUTURE_TIMESTAMP` 拒绝，容忍度严格为 0.0s（废除原首交 1.0s 宽松容忍）。
+3. **全局深度扫描 NaN / Inf**：递归检查 payload 内全部数值字段（顶层、`raw_metrics`、`log_guard` 等），发现任一 NaN 或 Inf 立即拒绝。
+4. **字段缺失检查**：`mode`, `timestamp_wall`, `healthy`, `fail_closed`, `raw_metrics`, `log_guard`, `p4_pause_detected`, `feed_relative_lag` 缺一不可。
+5. **不健康状态拦截**：`healthy is not True`、`fail_closed is not False`、`p4_pause_detected is not False` 均严格 fail-closed。
+6. **log_guard 失效拦截**：`log_guard` 必须为 dict 且 `healthy is True`。
+7. **Node Arrival Age 护栏**：`node_arrival_age_s > 1.0s` 拒绝并输出差值，`node_arrival_age_s < 0.0s` 负数异常拒绝。
+8. **保留 nodeonly 完整 schema**：`mode == "NODE_ONLY_WITH_LOG_GUARD"`, `feed_relative_lag is None`，严格禁止官方 feed 探针，绝不将裸 RPC / getBlock 冒充健康。
 
-### 2.2 全局 P4 信号只读与精确 Own Stop 纪律
-- **全局 P4 严格只读**：`/data/census_work/P4_WINDOW` 与 `/home/ubuntu/hotpath/P4_WINDOW` 仅作为最高优先级只读熔断信号。一旦检测到存在，立即全停且不恢复。
-- **拒用 NODEONLY_GATE/prepare 的 touch P4 停机设计**：NODEONLY_GATE/prepare/delivery.json 包含未经验收的 `stop: touch P4`，明确拒用！
-- **自主精确 Own Stop (`t007_own_stop.py`)**：仅读取当前会话 `run/supervisor.pid` 与记录的 child PID，定向发送 `SIGTERM`（超时后 `SIGKILL`）。全生命周期绝不创建或 touch 全局 P4 文件。
+### 2.2 范围 2：修有效采样计时 (两端验证与安全停机)
+1. **采样检查周期 <= 0.5s**：主循环采样轮询间隔严格限制在 `<= 0.5s`（默认 0.2s，测试 0.05s），绝不再 15s 才查一次护栏。
+2. **两端验证有效区间 (Two-Endpoint Verification)**：
+   仅当小区间 $[t_{prev}, t_{curr}]$ 的两端（上一次护栏检查与本次护栏检查）均完全通过、且 Engine 真实到达 Ingest Readiness 时，实际物理耗时 $t_{curr} - t_{prev}$ 才计入有效时间。
+3. **异常 Stop 并记录 Gap，不拼接伪连续**：
+   若中间出现护栏异常，区间秒数绝不计入有效时间；立即调用 `stop_current_children` 精确终止本会话，记录 gap 并抛出异常退出，绝不将破碎离散区间拼凑伪装成连续 `>= 3600s`！
+4. **根盘读取失败 Unknown 必须停止而非 0.0**：
+   废除 `check_root_disk_usage` 异常时返回 `0.0` 的隐患实现；读取失败或 Unknown 时抛出 `ROOT_DISK_USAGE_UNKNOWN` 立即停止。
+5. **根盘 > 85% 精确停 Own**：
+   实际根盘使用率 `> 85.0%` 时触发 `ROOT_DISK_USAGE_GT_85` 并精确停止本会话子进程。
+6. **所有 Node 新增目录必须在 `/data`**：
+   工作基准重定位至 `/data/census_work/t007_shadow_expansion/stageprepare`，所有临时/运行/产物目录全部在 `/data` 下。
 
-### 2.3 单 Engine 进程互斥与 CPU 调度
-- **单 engine 互斥**：Phase A 与 Phase B 严格按序串行执行，严禁双引擎并发。在启动前与阶段转换间隙，通过扫描 `/proc` 校验无任何存活 `rh-engine` 实例。
-- **调度优先级**：所有子进程一律绑定 `nice -n 19` 最低调度优先级。
-- **根磁盘阈值**：根磁盘使用率超过 85% 立即终止 (`ROOT_DISK_USAGE_GT_85`)。
+### 2.3 范围 3：接目前最终 Gate 999f729d 接口与多任务避让/复用
+1. **Gate Commit 绑定**：
+   默认绑定目前最终 Gate Commit SHA `999f729d14159937cb965a15f49011e9134763b7`，支持配置绑定父级最终接受 SHA 而非硬编码旧 SHA。
+   已知 Gate `999f729d` 的 ps 扫描对 nitro 配置字符串存在误判，另三级正在窄修；配置已做好解耦绑定准备。
+2. **18600 单 Gate 规则与多任务防冲突**：
+   未来 T009 或其他任务占据 18600 时，本包严禁启动第二 Gate，严禁干扰其 Owner 进程！
+   提供 `check_or_reuse_gate` 接口：若 18600 端口已被占用且验证为 fresh & healthy，本包显式复用该 18600 网关；若未就绪则排队等待，严禁制造端口冲突。
+3. **T007 单 Engine 串行纪律**：
+   同一时间节点最多仅 1 个 engine 运行，绑定 `nice -n 19`。Phase A 与 Phase B 顺序执行。
+   A/B 两组仅输入范围差异（`watchlist.json` 3023池 vs `extended78_watchlist.json` 3101池），原 T018 命令行 flags、binary SHA (`8c5c52dc...`) 以及 pair_persistence SHA (`ccd34de3...`) 严格冻结不变。
 
----
-
-## 3. 网络与数据流零污染审计
-
-### 3.1 零官方 Feed 连接
-- **URL 审计**：全量源码与生成脚本中，`feed.mainnet.chain.robinhood.com` 出现频次严格为 0。
-- **禁用 Fallback / Probe**：官方 feed 不探测、不降级、不重试。
-- **Nitro 零干扰**：不绕过 Nitro，不重启 Nitro 容器或服务。
-
-### 3.2 零资产操作
-- **零签名 / 零私钥**：无任何钱包私钥、助记词注入，无任何 `eth_sendRawTransaction` 调用。
-- **只读研究网关**：强制绑定 `http://127.0.0.1:18600`，对裸连 `http://127.0.0.1:8547` 实施代码级 fail-closed 强拦截。
-
----
-
-## 4. 健康网关依赖与真实 Nodeonly Schema 准入
-
-### 4.1 拒用裸 getBlock 检查
-- 废弃原先仅依靠 `eth_getBlockByNumber` 响应判断健康的方式，满足 `docs/health_gate_dependency.md` 约束。
-
-### 4.2 真实 Nodeonly JSON Schema 校验要求
-接入 NODEONLY_GATE 真实输出 schema，校验以下全部项，任一异常立即 Fail-Closed：
-1. `mode == "NODE_ONLY_WITH_LOG_GUARD"`
-2. `feed_relative_lag is None` (严格无官方 feed 比对)
-3. `p4_pause_detected is False`
-4. `fail_closed is False` 且 `healthy is True`
-5. `timestamp_wall` 有限浮点数，时钟偏差 `skew <= 1.0s`，时戳陈旧度 `stale <= 5.0s`
-6. `raw_metrics.node_arrival_age_s <= 1.0s` 且 `>= -1.0s`，非 NaN / Inf
-7. `log_guard.healthy is True` (Nitro 日志无严重积压与错误)
-
-### 4.3 节点启动前门禁判定
-- 如果下游执行节点在执行预飞或启动时，NODEONLY_GATE 仍未过审且无合法 `health.json` 输出，`launch.sh` 脚本强制退出码 2，绝对禁止启动引擎！
+### 2.4 范围 4：全套真实 Mock 测试与 Clean 交付
+1. 包含针对四大范围的真实自动化测试：
+   - `test_nodeonly_health_schema_good_and_bad_failclosed`
+   - `test_disk_usage_unknown_stops_and_fails_closed`
+   - `test_effective_sampling_two_endpoint_verification_and_gap_stop`
+   - `test_gate_999f729d_interface_binding_and_reuse_no_competing_gate`
+   - `test_exact_own_stop_on_root_disk_gt_85_without_touching_global_p4`
+2. 全部 32 项自动化测试 100% 通过，落盘保存至 `docs/pytest.stdout.txt`。
+3. 工作区保持干净，所有交付产物同步归档至外置盘 `B/T007_shadow_expansion/stageprepare_attempt2`。
 
 ---
 
-## 5. 采集计时真实性与有效性保护
+## 3. 审查裁决
 
-1. **计时起算点**：仅在健康网关双重通过（Nodeonly Gate Healthy）且 Engine 真实进入 Ingest 状态（日志出现 `[block-final] startup_ready` / `node_ingest` 或候选文件产生）时，才正式开启有效秒累计；准备时间严格剔除。
-2. **健康损失退避 (Health Loss Backoff)**：若采集中发生健康丢失，暂停有效秒累加，记录退避缺口 (`health_loss_gaps`)，健康恢复后继续累加。
-3. **有效时长门槛**：每组有效时间必须严格 `>= 3600.0s`。任何不足 3600s（如 3599.9s）的实验结果严格标定为不合格，拒绝输出完成结论。
-4. **硬截止保护**：单组最大运行时间限制为 4800s，全实验总截止限制为 10800s。超时未达成有效时长直接判负退出。
-5. **异币费用缺失**：保留 `"Unknown"`，禁止猜想或硬编码为 0。
-
----
-
-## 6. 审查结论
-
-**结论**：`SAFETY_VERIFIED_STAGE_READY_NOT_RUN`  
-全部安全护栏、互斥机制、输入 SHA 校验、nodeonly 健康 schema 适配以及精确 own stop 均已就绪并通过 28 项自动化回归测试。节点启动依赖外部独立 NODEONLY_GATE 验收交付，当前交付包保持未运行状态。
+**裁决状态**：`SAFETY_VERIFIED_STAGE_READY_NOT_RUN`  
+全部四大范围修正已完全实现并经过 32 项测试实测通过。交付状态严格标定为 `STAGE_PREPARED_NOT_RUN`，不假报 60min，等待下一节点执行授权。

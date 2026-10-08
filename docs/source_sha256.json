@@ -1,20 +1,16 @@
 {
-  "schema": "t007_source_sha256_v1",
+  "schema": "t007_stageprepare_source_sha256_v2",
   "files": {
-    "tools/chain_census/t007_shadow_expansion_supervisor.py": "3458db8d4163f93672d8a1e01bf0ebd8195340778babc494ae2775bc9add9aa1",
-    "tools/chain_census/t007_shadow_expansion_fillsim.py": "df18acc1e57be4daa9a7234ec5beafbcede8e6a34ad22c6c7800f3a36294499e",
-    "tools/chain_census/t007_shadow_expansion_analyzer.py": "2150a75f40c1780f168f55f5f48961540667f7dbfb3150f2e00048c8091bf99f",
-    "tools/chain_census/t007_shadow_expansion_inputs.py": "403cfe1e98ec7f133205393d70245a00d78f2516959ddb2f2d2468cecf94ac86",
-    "tools/chain_census/t007_shadow_expansion_probe.py": "aec75b1dc0d40991953a9aa5f048080fcf8f23ff6392fd836397499d897c35c6",
+    "tools/chain_census/t007_shadow_expansion_supervisor.py": "2bbdb496555484b3c37bddf1714457eaa591ca49e15b81bf2d9ea73031fe1a8c",
+    "tools/chain_census/t007_shadow_expansion_probe.py": "2211ca74b3860b0aa105f6ab5fbbde18799b638eefd72b8d194fd3f1905cdc41",
     "tools/chain_census/t007_own_stop.py": "0cad2c63a38d36b98c27e7a444aa61fa57cd83634787b09e35458979648e9f84",
-    "tools/chain_census/t007_stage_bundle.py": "8949c0725b7b9d9800390fc85f0d1f8d8b18c4e858b089a74d055b09db3a70c7",
-    "tools/chain_census/t007_netmetrics_cli.py": "da030dab2378183f1c77c462f48cff3d7c7ecd13d073c133b2622970a3e681e3",
-    "tools/chain_census/t007_netmetrics_collector_adapter.py": "2598ec012d726aad5df4e3b009fbd706bc751f59da8a6023229cd2f014c6b935",
-    "tools/chain_census/t007_netmetrics_observability.py": "ebb9800dda0f4cbc5a7f33097fbd9deb1f98e8577928bccd80c8277d79df2fd4",
-    "tools/chain_census/t007_netmetrics_reducer.py": "329c061e5babefaf3266d55818e5807a38c51761dc2c67afa2921a675a458fce",
-    "tests/test_t007_shadow_expansion.py": "a571c66cd19b596a38491529aeca2b08b1de1b821f9cf146f94bfddcf8b9a43d",
-    "docs/SAFETY_REVIEW.md": "f3608f5115d655fa53a61b71502dfcadd145b40dac77424753b8ee675d1288a1",
-    "docs/SPEC_NODE_EXECUTION.md": "7a060a8a4140b29da88a7e81b2944367baf11767f82eadf08a9506d84c52c3e4",
-    "docs/pytest.stdout.txt": "4efba345a209ff6a6ff8b1b367096cf81d11d245e454b2bbd013cb023a9bebd4"
+    "tools/chain_census/t007_stage_bundle.py": "b45a4730d8a3fc2232a70e447f052a620887b2031f6057bfda79044a9e68f2b7",
+    "tools/chain_census/t007_shadow_expansion_fillsim.py": "df18acc1e57be4daa9a7234ec5beafbcede8e6a34ad22c6c7800f3a36294499e",
+    "tools/chain_census/t007_shadow_expansion_inputs.py": "403cfe1e98ec7f133205393d70245a00d78f2516959ddb2f2d2468cecf94ac86",
+    "tools/chain_census/t007_shadow_expansion_analyzer.py": "2150a75f40c1780f168f55f5f48961540667f7dbfb3150f2e00048c8091bf99f",
+    "tests/test_t007_shadow_expansion.py": "04ed5a25508fceaedfe3f83d6b2ff7a00f0f07b443555ee9f787a313ac88a659",
+    "docs/SAFETY_REVIEW.md": "68608ca166fe1ab3d96a5ff56099c3e858aa8bcfc8c1c5835019ec35410b2c74",
+    "docs/SPEC_NODE_EXECUTION.md": "9565c3afe4a768076fe486f8c3531920f834f30111c23f01f01947a8abdf8021",
+    "docs/pytest.stdout.txt": "a65acf5f952a46d82bed02df9216afc3584e5035b43e3b74ff8472e1a0b90f47"
   }
 }

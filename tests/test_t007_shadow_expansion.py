@@ -42,6 +42,8 @@ from tools.chain_census.t007_shadow_expansion_supervisor import (
     validate_nodeonly_health,
     check_root_disk_usage,
     check_no_competing_engines,
+    check_or_reuse_gate,
+    DEFAULT_GATE_COMMIT_SHA,
     _selftest_child,
     T007SequentialSupervisor,
     build_engine_argv,
@@ -984,35 +986,51 @@ def test_nodeonly_health_schema_good_and_bad_failclosed(tmp_path: pathlib.Path):
     assert r["healthy"] is False
     assert "FAIL_CLOSED_HEALTHY_FLAG_FALSE" in r["reason"]
 
-    # 8. 未来时戳
-    bad_fut = dict(valid_payload, timestamp_wall=now + 5.0)
-    r = validate_nodeonly_health(bad_fut, now_wall=now, max_clock_skew_s=1.0)
+    # 8. 严格拒绝任何未来时戳 (哪怕微小超前 0.001s)
+    bad_fut = dict(valid_payload, timestamp_wall=now + 0.001)
+    r = validate_nodeonly_health(bad_fut, now_wall=now)
     assert r["healthy"] is False
     assert "FAIL_CLOSED_FUTURE_TIMESTAMP" in r["reason"]
 
-    # 9. 陈旧时戳
-    bad_stale = dict(valid_payload, timestamp_wall=now - 20.0)
-    r = validate_nodeonly_health(bad_stale, now_wall=now, max_staleness_s=5.0)
+    # 9. 陈旧时戳 (> 1.0s) 严格拒绝并计算差值
+    bad_stale = dict(valid_payload, timestamp_wall=now - 1.001)
+    r = validate_nodeonly_health(bad_stale, now_wall=now, max_staleness_s=1.0)
     assert r["healthy"] is False
     assert "FAIL_CLOSED_HEALTH_RECORD_STALE" in r["reason"]
+
+    # 9b. 新鲜时戳 (<= 1.0s，如 0.95s) 接受
+    good_fresh = dict(valid_payload, timestamp_wall=now - 0.95)
+    r_fresh = validate_nodeonly_health(good_fresh, now_wall=now, max_staleness_s=1.0)
+    assert r_fresh["healthy"] is True
 
     # 10. 时戳 NaN / Inf
     bad_nan = dict(valid_payload, timestamp_wall=float("nan"))
     r = validate_nodeonly_health(bad_nan, now_wall=now)
     assert r["healthy"] is False
-    assert "FAIL_CLOSED_TIMESTAMP_NAN_OR_INF" in r["reason"]
+    assert "FAIL_CLOSED_NAN_DETECTED" in r["reason"] or "FAIL_CLOSED_TIMESTAMP_NAN_OR_INF" in r["reason"]
+
+    bad_inf = dict(valid_payload, timestamp_wall=float("inf"))
+    r_inf = validate_nodeonly_health(bad_inf, now_wall=now)
+    assert r_inf["healthy"] is False
+    assert "FAIL_CLOSED_INF_DETECTED" in r_inf["reason"] or "FAIL_CLOSED_TIMESTAMP_NAN_OR_INF" in r_inf["reason"]
 
     # 11. raw_metrics.node_arrival_age_s > 1.0s
-    bad_age = dict(valid_payload, raw_metrics={"node_arrival_age_s": 1.05})
+    bad_age = dict(valid_payload, raw_metrics={"node_arrival_age_s": 1.001})
     r = validate_nodeonly_health(bad_age, now_wall=now)
     assert r["healthy"] is False
     assert "FAIL_CLOSED_NODE_ARRIVAL_AGE_GT_1S" in r["reason"]
+
+    # 11b. raw_metrics.node_arrival_age_s < 0.0 负数异常拒绝
+    bad_neg = dict(valid_payload, raw_metrics={"node_arrival_age_s": -0.01})
+    r_neg = validate_nodeonly_health(bad_neg, now_wall=now)
+    assert r_neg["healthy"] is False
+    assert "FAIL_CLOSED_NEGATIVE_ARRIVAL_AGE" in r_neg["reason"]
 
     # 12. raw_metrics.node_arrival_age_s 为 NaN
     bad_age_nan = dict(valid_payload, raw_metrics={"node_arrival_age_s": float("nan")})
     r = validate_nodeonly_health(bad_age_nan, now_wall=now)
     assert r["healthy"] is False
-    assert "FAIL_CLOSED_NODE_ARRIVAL_AGE_NAN_OR_INF" in r["reason"]
+    assert "FAIL_CLOSED_NAN_DETECTED" in r["reason"] or "FAIL_CLOSED_NODE_ARRIVAL_AGE_NAN_OR_INF" in r["reason"]
 
     # 13. log_guard 不健康
     bad_log = dict(valid_payload, log_guard={"healthy": False})
@@ -1153,4 +1171,212 @@ def test_stage_package_generation_and_preflight_toolchain(tmp_path: pathlib.Path
     )
     assert pf_res["overall_status"] == "PREFLIGHT_BLOCKED"
     assert any("FAIL_CLOSED_NO_NODEONLY_HEALTH_GATE" in err for err in pf_res["fatal_errors"])
+
+
+def test_disk_usage_unknown_stops_and_fails_closed(monkeypatch):
+    """测试根盘读取失败 Unknown 必须抛出异常阻断，绝不返回 0.0。"""
+    # 1. 模拟磁盘读取 Unknown
+    monkeypatch.setenv("MOCK_DISK_USAGE_PCT", "UNKNOWN")
+    with pytest.raises(RuntimeError) as exc_info:
+        check_root_disk_usage("/")
+    assert "ROOT_DISK_USAGE_UNKNOWN" in str(exc_info.value)
+
+    # 2. enforce_guardrails 必须捕获 Unknown 并拦截
+    with pytest.raises(RuntimeError) as exc_info2:
+        enforce_guardrails(check_p4=False, check_pause=False, check_gate=False, check_disk=True)
+    assert "ROOT_DISK_USAGE_UNKNOWN" in str(exc_info2.value)
+
+    # 3. 模拟实际使用率 85.5% 超标拦截并计算差值
+    monkeypatch.setenv("MOCK_DISK_USAGE_PCT", "85.5")
+    with pytest.raises(RuntimeError) as exc_info3:
+        enforce_guardrails(check_p4=False, check_pause=False, check_gate=False, check_disk=True)
+    assert "ROOT_DISK_USAGE_GT_85" in str(exc_info3.value)
+    assert "85.50% > 85.00%" in str(exc_info3.value)
+    assert "diff=0.50%" in str(exc_info3.value)
+
+
+def test_effective_sampling_two_endpoint_verification_and_gap_stop(tmp_path: pathlib.Path):
+    """测试采样 <=0.5s 护栏检查与两端验证有效时间累积，出现异常 stop 并记录 gap，不拼接伪连续。"""
+    now = time.time()
+    valid_payload = {
+        "mode": "NODE_ONLY_WITH_LOG_GUARD",
+        "timestamp_wall": now,
+        "healthy": True,
+        "fail_closed": False,
+        "status": "HEALTHY_NODE_ONLY",
+        "verdict_reason": "fresh age 0.1s <= 1.0s",
+        "feed_relative_lag": None,
+        "raw_metrics": {
+            "node_head_number": 999999,
+            "node_arrival_age_s": 0.1,
+            "node_freshness_threshold_s": 1.0,
+        },
+        "log_guard": {"healthy": True},
+        "p4_pause_detected": False,
+    }
+    health_f = tmp_path / "health.json"
+    valid_payload["timestamp_wall"] = time.time()
+    health_f.write_text(json.dumps(valid_payload), encoding="utf-8")
+
+    input_dir = tmp_path / "inputs"
+    input_dir.mkdir()
+    files = {
+        "watchlist.json": b"baseline-range",
+        "extended78_watchlist.json": b"extended-range",
+        "tax_cache.json": b"tax",
+        "pair_persistence.json": b"pair-persistence-content",
+        "pool_whitelist.json": b"pool",
+        "plan_config.json": b"plan",
+    }
+    for name, content in files.items():
+        (input_dir / name).write_bytes(content)
+
+    input_shas = {k: hashlib.sha256(v).hexdigest() for k, v in files.items()}
+    cfg = {
+        "input_dir": str(input_dir),
+        "input_sha256": input_shas,
+        "phases": ["phase_a"],
+        "phase_configs": {
+            "phase_a": {
+                "watchlist_file": "watchlist.json",
+                "input_dir": str(input_dir),
+                "input_sha256": input_shas,
+                "required_valid_seconds": 0.15,
+                "max_wall_seconds": 5.0,
+                "sample_interval_s": 0.05,
+                "stop_on_gap": True,
+                "health_file": str(health_f),
+                "binary_path": sys.executable,
+                "mock_engine_cmd": [
+                    sys.executable, "-c",
+                    "import time; print('[block-final] startup_ready node_ingest', flush=True); time.sleep(0.3)"
+                ],
+            }
+        },
+    }
+    cfg_f = tmp_path / "cfg.json"
+    cfg_f.write_text(json.dumps(cfg), encoding="utf-8")
+
+    work_dir = tmp_path / "work"
+    sup = T007SequentialSupervisor(
+        config_path=cfg_f,
+        work_dir=work_dir,
+        health_file=health_f,
+    )
+
+    # 1. 正常运行并在两端均通过下累积达到 >= 0.15s
+    res = sup.run_single_phase("phase_a", cfg["phase_configs"]["phase_a"], is_mock_test=True, health_file=health_f)
+    assert res["valid"] is True
+    assert res["valid_seconds"] >= 0.15
+
+    # 2. 模拟中途 health 变异常 (arrival_age > 1s)，由于 stop_on_gap=True，必须立即停止 own 并记录 gap，拒不拼接
+    bad_payload = dict(valid_payload, timestamp_wall=time.time(), raw_metrics={"node_arrival_age_s": 1.5})
+    health_bad = tmp_path / "health_bad.json"
+    health_bad.write_text(json.dumps(bad_payload), encoding="utf-8")
+
+    cfg["phase_configs"]["phase_a"]["health_file"] = str(health_bad)
+    work_dir2 = tmp_path / "work2"
+    sup2 = T007SequentialSupervisor(
+        config_path=cfg_f,
+        work_dir=work_dir2,
+        health_file=health_bad,
+    )
+    with pytest.raises(RuntimeError) as exc_info:
+        sup2.run_single_phase("phase_a", cfg["phase_configs"]["phase_a"], is_mock_test=True, health_file=health_bad)
+    assert "FAIL_CLOSED_NODE_ARRIVAL_AGE_GT_1S" in str(exc_info.value) or "GUARD_GAP_DETECTED_STOP" in str(exc_info.value)
+
+
+def test_gate_999f729d_interface_binding_and_reuse_no_competing_gate(tmp_path: pathlib.Path):
+    """测试对接目前最终 gate 999f729d 接口，配置绑定父最终接受 SHA，支持复用已验 fresh gate，不起第二 gate。"""
+    assert DEFAULT_GATE_COMMIT_SHA == "999f729d14159937cb965a15f49011e9134763b7"
+
+    # 1. 当 18600 端口空闲时，返回 STANDALONE_GATE_ALLOWED
+    res_free = check_or_reuse_gate("http://127.0.0.1:18699")
+    assert res_free["action"] == "STANDALONE_GATE_ALLOWED"
+    assert res_free["owner_interfered"] is False
+
+    # 2. 启动一个本地 mock HTTP 服务监听 18698 模拟 T009 已启动的 18600 端口
+    now = time.time()
+    valid_payload = {
+        "mode": "NODE_ONLY_WITH_LOG_GUARD",
+        "timestamp_wall": now,
+        "healthy": True,
+        "fail_closed": False,
+        "status": "HEALTHY_NODE_ONLY",
+        "verdict_reason": "fresh",
+        "feed_relative_lag": None,
+        "raw_metrics": {"node_head_number": 1, "node_arrival_age_s": 0.05},
+        "log_guard": {"healthy": True},
+        "p4_pause_detected": False,
+    }
+    h_file = tmp_path / "gate_health.json"
+    h_file.write_text(json.dumps(valid_payload), encoding="utf-8")
+
+    class MockGateHandler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps(valid_payload).encode("utf-8"))
+
+        def log_message(self, format, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 18698), MockGateHandler)
+    srv_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    srv_thread.start()
+    time.sleep(0.1)  # 等待 mock server 监听建立
+    try:
+        res_occupied = check_or_reuse_gate("http://127.0.0.1:18698", health_file=h_file)
+        assert res_occupied["action"] == "REUSE_FRESH_GATE"
+        assert res_occupied["gate_occupied"] is True
+        assert res_occupied["owner_interfered"] is False
+        assert res_occupied["fresh_and_healthy"] is True
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    # 3. 验证 stage package 中的 node_experiment_bundle.json 包含 gate_binding 和 sampling_discipline
+    stage_dir = tmp_path / "stage_pkg"
+    manifest = generate_stage_package(
+        dest_dir=stage_dir,
+        source_inputs_dir=PREFLIGHT_DIR,
+        repo_root=REPO_ROOT,
+        gate_commit_sha="999f729d14159937cb965a15f49011e9134763b7",
+    )
+    bundle_data = json.loads((stage_dir / "node_experiment_bundle.json").read_text(encoding="utf-8"))
+    assert bundle_data["gate_binding"]["gate_commit_sha"] == "999f729d14159937cb965a15f49011e9134763b7"
+    assert bundle_data["gate_binding"]["no_second_gate"] is True
+    assert bundle_data["gate_binding"]["no_interfere_with_owner"] is True
+    assert bundle_data["sampling_discipline"]["sample_interval_max_s"] == 0.5
+    assert bundle_data["sampling_discipline"]["verification_mode"] == "two_endpoint_verified_intervals"
+
+
+def test_exact_own_stop_on_root_disk_gt_85_without_touching_global_p4(tmp_path: pathlib.Path, monkeypatch):
+    """测试根盘超标或护栏触发时执行精确 own stop，绝不碰全局 P4。"""
+    work_dir = tmp_path / "stop_work"
+    work_dir.mkdir()
+
+    p_child = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(10.0)"],
+        start_new_session=True,
+    )
+    (work_dir / "supervisor.pid").write_text(str(p_child.pid) + "\n", encoding="utf-8")
+
+    p4_1 = pathlib.Path("/data/census_work/P4_WINDOW")
+    p4_2 = pathlib.Path("/home/ubuntu/hotpath/P4_WINDOW")
+    assert not p4_1.exists()
+    assert not p4_2.exists()
+
+    monkeypatch.setenv("MOCK_DISK_USAGE_PCT", "92.0")
+    with pytest.raises(RuntimeError) as exc_info:
+        enforce_guardrails(check_p4=False, check_pause=False, check_gate=False, check_disk=True)
+    assert "ROOT_DISK_USAGE_GT_85" in str(exc_info.value)
+
+    stop_rep = execute_own_stop(work_dir=work_dir, timeout_s=5.0)
+    assert stop_rep["status"] == "STOPPED"
+    assert stop_rep["global_p4_touched"] is False
+    assert not p4_1.exists()
+    assert not p4_2.exists()
+    assert p_child.poll() is not None
 

@@ -29,6 +29,8 @@ from tools.chain_census.t007_shadow_expansion_supervisor import (
     validate_nodeonly_health,
     check_gate_health,
     check_no_competing_engines,
+    check_root_disk_usage,
+    check_or_reuse_gate,
 )
 
 EXPECTED_BINARY_SHA = "8c5c52dc39d2d2132041c4fd41bf0a6256f118a1d2792acac9c3bf8107b941ab"
@@ -79,10 +81,9 @@ def run_preflight(
     if pause_exists:
         fatal_errors.append("RPC_PAUSE_PRESENT")
 
-    # 3. 根磁盘空间检查
+    # 3. 根磁盘空间检查 (读取失败 Unknown 必须停止而非 0.0，>85% 必须停止)
     try:
-        du = shutil.disk_usage("/")
-        pct = (du.used / du.total) * 100.0
+        pct = check_root_disk_usage("/")
         pass_disk = pct <= 85.0
         checks["root_disk_below_85"] = {
             "pass": pass_disk,
@@ -90,7 +91,8 @@ def run_preflight(
             "diff_to_threshold": round(85.0 - pct, 2),
         }
         if not pass_disk:
-            fatal_errors.append(f"ROOT_DISK_GT_85: {pct:.2f}% > 85.0%")
+            diff_gt = pct - 85.0
+            fatal_errors.append(f"ROOT_DISK_GT_85: {pct:.2f}% > 85.00% (diff={diff_gt:.2f}%)")
     except Exception as exc:
         checks["root_disk_below_85"] = {"pass": False, "error": str(exc)}
         fatal_errors.append(f"DISK_CHECK_FAILED: {exc}")
@@ -103,7 +105,8 @@ def run_preflight(
         checks["single_engine_mutex"] = {"pass": False, "detail": str(exc)}
         fatal_errors.append(str(exc))
 
-    # 5. Nodeonly 健康网关检查 (严禁使用裸 getBlock 检查)
+    # 5. Nodeonly 健康网关检查与复用检查 (严禁使用裸 getBlock 检查)
+    gate_reuse_info = check_or_reuse_gate(rpc_url=rpc_url, health_file=health_file)
     gate_info = check_gate_health(rpc_url=rpc_url, health_file=health_file, now_wall=now_wall)
     gate_pass = gate_info.get("healthy", False)
     checks["gate_18600_health"] = {
@@ -111,6 +114,7 @@ def run_preflight(
         "detail": gate_info.get("reason"),
         "lag_s": gate_info.get("lag_s"),
         "fail_closed": gate_info.get("fail_closed", True),
+        "gate_reuse_action": gate_reuse_info.get("action"),
     }
     if not gate_pass:
         fatal_errors.append(f"GATE_UNHEALTHY: {gate_info.get('reason')}")

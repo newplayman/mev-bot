@@ -46,10 +46,14 @@ def sha256_file(path: pathlib.Path) -> str:
     return h.hexdigest()
 
 
+DEFAULT_GATE_COMMIT_SHA = "999f729d14159937cb965a15f49011e9134763b7"
+
+
 def generate_stage_package(
     dest_dir: pathlib.Path,
     source_inputs_dir: pathlib.Path,
     repo_root: pathlib.Path,
+    gate_commit_sha: str = DEFAULT_GATE_COMMIT_SHA,
 ) -> dict[str, Any]:
     dest_dir.mkdir(parents=True, exist_ok=True)
     inputs_out = dest_dir / "inputs"
@@ -99,9 +103,31 @@ def generate_stage_package(
 
     # 3. 构造节点实验配置 node_experiment_bundle.json
     node_bundle = {
-        "experiment_id": "T007_SHADOW_EXPANSION_STAGEPREPARE_V1",
+        "experiment_id": "T007_SHADOW_EXPANSION_STAGEPREPARE_V2",
         "status": "PREPARED_NOT_RUN",
         "discipline": "串行单engine执行，从健康readiness+真实ingest起算，每组>=3600有效秒，全局P4只读，禁止stop触碰P4",
+        "gate_binding": {
+            "gate_commit_sha": gate_commit_sha,
+            "current_accepted_default_sha": DEFAULT_GATE_COMMIT_SHA,
+            "known_issue_note": "gate 999f729d 已知 ps 误拦 nitro 配置字符串，另三级正在窄修；配置绑定父最终接受 SHA",
+            "gate_reuse_policy": "reuse_or_queue",
+            "rpc_url": "http://127.0.0.1:18600",
+            "no_second_gate": True,
+            "no_interfere_with_owner": True,
+        },
+        "sampling_discipline": {
+            "sample_interval_max_s": 0.5,
+            "verification_mode": "two_endpoint_verified_intervals",
+            "health_max_staleness_s": 1.0,
+            "reject_future_timestamp": True,
+            "reject_nan_inf": True,
+            "reject_missing_fields": True,
+            "reject_arrival_age_gt_1s": True,
+            "root_disk_max_pct": 85.0,
+            "root_disk_unknown_stops": True,
+            "stop_on_gap": True,
+            "no_pseudo_continuous_stitching": True,
+        },
         "node_environment": {
             "stage_dir": STAGE_BASE_DIR,
             "inputs_dir": f"{STAGE_BASE_DIR}/inputs",
@@ -138,6 +164,8 @@ def generate_stage_package(
                 "watchlist_file": "watchlist.json",
                 "required_valid_seconds": 3600.0,
                 "max_wall_seconds": 4800.0,
+                "sample_interval_s": 0.2,
+                "stop_on_gap": True,
                 "rpc_url": "http://127.0.0.1:18600",
                 "binary_path": NODE_BINARY_PATH,
                 "binary_sha256": EXPECTED_BINARY_SHA,
@@ -150,6 +178,8 @@ def generate_stage_package(
                 "watchlist_file": "extended78_watchlist.json",
                 "required_valid_seconds": 3600.0,
                 "max_wall_seconds": 4800.0,
+                "sample_interval_s": 0.2,
+                "stop_on_gap": True,
                 "rpc_url": "http://127.0.0.1:18600",
                 "binary_path": NODE_BINARY_PATH,
                 "binary_sha256": EXPECTED_BINARY_SHA,

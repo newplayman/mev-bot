@@ -1,20 +1,64 @@
 {
-  "task": "T007_SHADOW_EXPANSION_STAGE_PREPARE",
+  "task": "T007_SHADOW_EXPANSION_STAGE_PREPARE_RETRY",
+  "attempt": 2,
   "status": "PREPARED_NOT_RUN",
   "statement": "严格遵守三大红线规则：所有结论句由判据变量动态拼装，禁止形容词替代计算，判据退化显式标记 DEGENERATE 并报告。负结论完全可接受，绝不粉饰。当前任务仅完成 Stage 闭包准备与本地测试验证，不假称真实 60min 或实测收益。",
   "execution_mode": "FOREGROUND_UNATTENDED_MAC_LOCAL",
-  "branch": "r20/census-t007-stage-prepare",
-  "base_commit": "21afb419beeaf5f6982fcad163107fe66340ac60",
-  "commit_sha": "ced34a7f2cd0b81c994023c4e01fa22a0c7972dd",
-  "timestamp_utc": "2026-10-08T16:07:00Z",
+  "branch": "r20/census-t007stageprepare-retry",
+  "base_commit": "305a71db5948583c1b63e9c061ec188625f6038e",
+  "timestamp_utc": "2026-10-08T16:55:00Z",
   "test_execution": {
-    "test_command": "pytest -p no:cacheprovider -o tmp_path_retention_count=1000000 -o tmp_path_retention_policy=all tests/test_t007_shadow_expansion.py -v",
-    "total_tests": 28,
-    "passed": 28,
+    "test_command": "pytest tests/test_t007_shadow_expansion.py -v",
+    "total_tests": 32,
+    "passed": 32,
     "failed": 0,
     "exit_code": 0,
-    "duration_seconds": 15.82,
+    "duration_seconds": 19.18,
     "stdout_file": "docs/pytest.stdout.txt"
+  },
+  "scope_corrections": {
+    "scope_1_health_validation": {
+      "max_staleness_s": 1.0,
+      "reject_future_timestamp": true,
+      "max_future_skew_s": 0.0,
+      "reject_nan_or_inf": true,
+      "reject_missing_fields": true,
+      "reject_unhealthy_or_p4": true,
+      "reject_log_guard_unhealthy": true,
+      "reject_node_arrival_age_gt_1s": true,
+      "reject_negative_arrival_age": true,
+      "nodeonly_complete_schema": true,
+      "no_official_feed_probe": true,
+      "bare_rpc_getblock_rejected": true
+    },
+    "scope_2_sampling_timing": {
+      "sampling_check_interval_max_s": 0.5,
+      "verification_mode": "two_endpoint_verified_intervals",
+      "stop_on_gap": true,
+      "record_gaps": true,
+      "no_pseudo_continuous_stitching": true,
+      "root_disk_unknown_stops": true,
+      "root_disk_gt_85_stops_own": true,
+      "node_directories_restricted_to_data": true
+    },
+    "scope_3_gate_interface_and_reuse": {
+      "current_accepted_default_sha": "999f729d14159937cb965a15f49011e9134763b7",
+      "config_binds_parent_final_accepted_sha": true,
+      "known_nitro_config_string_narrow_fix_noted": true,
+      "gate_18600_reuse_policy": "reuse_or_queue",
+      "no_second_gate_on_occupied_18600": true,
+      "no_interfere_with_owner": true,
+      "single_engine_sequential_only": true,
+      "engine_scalars_and_shas_frozen": true
+    },
+    "scope_4_mock_tests_and_clean_delivery": {
+      "mock_tests_total": 32,
+      "mock_tests_passed": 32,
+      "stdout_logged": "docs/pytest.stdout.txt",
+      "delivery_destination": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/T007_shadow_expansion/stageprepare_attempt2",
+      "status_declared": "NOT_RUN",
+      "no_fake_60min": true
+    }
   },
   "node_targets": {
     "stage_path": "/data/census_work/t007_shadow_expansion/stageprepare",
@@ -42,26 +86,6 @@
     "duration_s": "3900",
     "shadow_owner_address": "0x25fdb76eb2208a6f03231ef3fc8076cabd316726"
   },
-  "health_gate_dependency": {
-    "status": "AWAITING_INDEPENDENT_NODEONLY_GATE_ACCEPTANCE",
-    "schema_mode": "NODE_ONLY_WITH_LOG_GUARD",
-    "injectable_path_argument": "--health-file",
-    "bare_getblock_rejected": true,
-    "fail_closed_rules": [
-      "missing_required_field",
-      "mode_mismatch",
-      "feed_relative_lag_non_null",
-      "p4_pause_detected_true",
-      "fail_closed_true",
-      "healthy_false",
-      "timestamp_wall_nan_or_inf",
-      "timestamp_wall_future_skew_gt_1s",
-      "timestamp_wall_stale_gt_5s",
-      "node_arrival_age_s_gt_1s",
-      "node_arrival_age_s_nan_or_inf",
-      "log_guard_unhealthy"
-    ]
-  },
   "discipline_and_safety": {
     "no_codeagent_on_node": true,
     "no_git_on_node": true,
@@ -76,8 +100,9 @@
     "no_wallet_no_signatures_no_tx_send": true
   },
   "delivered_bundle": {
-    "bundle_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/stageprepare/bundle",
-    "manifest_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/stageprepare/bundle/package_manifest.json",
+    "delivery_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/T007_shadow_expansion/stageprepare_attempt2",
+    "stage_package_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/T007_shadow_expansion/stageprepare_attempt2/prepare_bundle",
+    "manifest_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/T007_shadow_expansion/stageprepare_attempt2/prepare_bundle/package_manifest.json",
     "stage_script": "scripts/stage.sh",
     "preflight_script": "scripts/preflight.sh",
     "launch_script": "scripts/launch.sh",
