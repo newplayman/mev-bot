@@ -116,3 +116,4 @@
 - R008 `bb4f4995`/`4bca846b` 实际diff/SHA/clean已核合并，二级两项凭据/分页与credit80%mock抽跑通过；首余额未知速率初值小修`132383c1`后二项仍通过。全局仅三次PRO首探均TLS SSLEOF，无页面/余额头，不把credit写0，不继续重复。
 - Morpho `b75282c9` guarded sampler已核合并；二级实际mock canonical begin预算与序列化数据界限均PASS。实际ps核1193/81174两个进程，外置checkpoint/progress有成功轮询。Morpho固定单端点、每5min、累计60轮/20tx/500请求(含保守旧基线)/100MB/3连续失败/01Z停止；UniswapX每30sec/800GET/100MB/3连续失败/01Z停止，无cron或无限重启。
 - T003b `2e338c76` 离线distinct pair/tx汇总与三receipt复用已核合并，新增receipt单尝试transport失败保存，不重取同tx，不把n=3份额外推373tx。T006 Fill两尝试未获得证据，第一错范围、第二上界未固定到实测head，均不算成功成交核验；终态unknown已在主树报告澄清。
+- T006 `1ff97f21` SHA/diff/报告已核合并，纯文档无新增测试；前轮已抽核两receipt官方Fill及matching blockHash/header，本轮实际抽orders.jsonl首条响应时间18:22:41.175834Z/18:24:45.027451Z，与成交18:22:29Z/18:24:43Z分别差12.18/2.03秒。撤销非独占可达推断，利润unknown。R009转OP免费历史，Base402不申请付费。
