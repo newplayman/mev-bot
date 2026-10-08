@@ -1892,6 +1892,8 @@ def run_observer_loop(
         "samples": [
             {
                 "block_number": b.block_number,
+                "test_only": bool(allow_loopback_test_port),
+                "data_origin": "TEST_ONLY_LOOPBACK" if allow_loopback_test_port else "BOUND_LOOPBACK_GATE",
                 "block_hash": b.block_hash,
                 "parent_hash": b.parent_hash,
                 "head_evidence": "HTTP_LATEST_RESPONSE_COMPLETED",

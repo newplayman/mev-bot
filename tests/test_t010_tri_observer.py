@@ -483,6 +483,7 @@ def test_actual_cli_entrypoint_three_loopback_blocks(loopback_rpc_server, valid_
     assert output["test_only"] is True
     assert output["real_chain_blocks_n"] == 0
     assert len(output["samples"]) == 3
+    assert all(s["test_only"] is True and s["data_origin"] == "TEST_ONLY_LOOPBACK" for s in output["samples"])
 
 
 def test_run_loop_records_gap_without_sampling_or_interpolation(loopback_rpc_server, valid_gate_and_health, tmp_path):
