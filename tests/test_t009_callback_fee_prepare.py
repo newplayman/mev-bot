@@ -86,6 +86,7 @@ def _fee_record(*, profit_token=NATIVE_SENTINEL):
     order_hash = "0x" + "44" * 32
     source_sha = EXPECTED_COLLECTOR_SHA256
     manifest_sha = "55" * 32
+    callback_sha = hashlib.sha256(bytes.fromhex("5678")).hexdigest()
     record = {
         "fixture_class": "TEST_ONLY_SYNTHETIC_RPC_RESPONSES",
         "mode": "READONLY_CALLBACK_SIMULATION", "deployment_status": "CODE_HASH_BOUND_AT_RECORDED_BLOCK",
@@ -93,12 +94,15 @@ def _fee_record(*, profit_token=NATIVE_SENTINEL):
         "chain_id": CHAIN_ID, "order_hash": order_hash,
         "source_sha256": source_sha, "source_manifest_sha256": manifest_sha,
         "block_hash": block_hash, "call_sha256": _canonical_call_hash(call),
+        "route_used": "route-test", "callback_data_sha256": callback_sha,
         "simulation_started_epoch": 100.0, "simulation_completed_epoch": 102.0,
         "gross_evidence": {"order_hash": order_hash, "source_sha256": source_sha,
             "source_manifest_sha256": manifest_sha, "block_hash": block_hash,
             "quote_output_raw": "200000", "required_output_raw": "100000",
             "profit_token": profit_token, "quote_completed_epoch": 99.0,
-            "quote_request_sha256": "77" * 32, "quote_response_sha256": "88" * 32},
+            "quote_request_sha256": "77" * 32, "quote_response_sha256": "88" * 32,
+            "route_used": "route-test", "callback_data_sha256": callback_sha,
+            "execution_call_sha256": _canonical_call_hash(call)},
         "observations": [
             {"method": "eth_call", "request": req, "result": "0x" + "0" * 63 + "1",
              "block_hash": block_hash, "completed_epoch": 100.5},
@@ -112,6 +116,7 @@ def _fee_record(*, profit_token=NATIVE_SENTINEL):
             "max_fee_per_gas_wei": 20, "effective_gas_price_wei": 12,
             "l1_data_fee_wei": 0, "total_fee_wei": 1200},
     }
+    call["callback_data_sha256"] = callback_sha
     return record, call, order_hash, source_sha, manifest_sha
 
 
@@ -180,6 +185,11 @@ def test_missing_deployment_call_hash_or_fee_stays_unknown_not_zero():
     bad_call = copy.deepcopy(record); bad_call.pop("call_sha256")
     assert parse_readonly_fee_evidence(bad_call, expected_call=call, expected_order_hash=order_hash,
         expected_source_sha256=source_sha, expected_source_manifest_sha256=manifest_sha).status == "SIMULATED_NET_UNKNOWN"
+
+    route_mismatch = copy.deepcopy(record)
+    route_mismatch["gross_evidence"]["callback_data_sha256"] = "99" * 32
+    assert parse_readonly_fee_evidence(route_mismatch, expected_call=call, expected_order_hash=order_hash,
+        expected_source_sha256=source_sha, expected_source_manifest_sha256=manifest_sha).gross_output_raw is None
 
     no_fee = copy.deepcopy(record); no_fee["fee_components"].pop("l1_data_fee_wei")
     result = parse_readonly_fee_evidence(no_fee, expected_call=call, expected_order_hash=order_hash,

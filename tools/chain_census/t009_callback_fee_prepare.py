@@ -451,7 +451,11 @@ def parse_readonly_fee_evidence(
             if (gross_evidence.get("order_hash", "").lower() == expected_order_hash.lower()
                     and gross_evidence.get("source_sha256") == expected_source_sha256
                     and gross_evidence.get("source_manifest_sha256") == expected_source_manifest_sha256
-                    and gross_evidence.get("block_hash") == block_hash):
+                    and gross_evidence.get("block_hash") == block_hash
+                    and gross_evidence.get("route_used") == record.get("route_used")
+                    and gross_evidence.get("execution_call_sha256") == call_hash
+                    and gross_evidence.get("callback_data_sha256") == record.get("callback_data_sha256")
+                    and expected_call.get("callback_data_sha256") == record.get("callback_data_sha256")):
                 try:
                     quote_out = _integer(gross_evidence.get("quote_output_raw"), "gross.quote_output_raw")
                     required_out = _integer(gross_evidence.get("required_output_raw"), "gross.required_output_raw")
