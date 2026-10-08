@@ -1,0 +1,42 @@
+# T-001 入口与可达性矩阵（2026-10-09）
+
+范围为章程第 2 节四类机会 × Base、OP 主网。近 30 天窗口：2026-09-08 16:09:46 UTC（含）至 2026-10-08 16:09:46 UTC（含）。本次没有完成逐笔全量扫描，故事件量和执行者数均记为“证据不足”，不以 0 代替。官方部署文档和接口只证明协议提供入口，不证明该链上机会有成交、足够流动性或正净利。
+
+## 总览
+
+| 对象类别 | Base | OP 主网 | 是否进入 B 阶段普查 |
+|---|---|---|---|
+| PoolTogether V5 收益清算 | **入口确认；清算历史待扫。** 官方部署表列 factory/router；factory 在 chainId 8453 的只读 RPC 有代码。事件和起始索引块已交 T-003。近 30 天清算量、执行者数：证据不足。 | **官方地址可定位，链上验证不足。** 官方表列 factory/router，但当前 `RPC_OP_ALCHEMY_HTTP` 实际返回 chainId 8453，不能核验 OP；公共端点在本运行环境访问失败。近 30 天量及执行者数：证据不足。 | Base：**值得**，协议有明确衰减拍卖、直接 pair swap 和回调路径，且已有官方部署和可用代码证据。OP：**证据不足，暂缓**，先取得 chainId=10 的只读端点并确认地址/代码。 |
+| Morpho Blue 小额清算 | **官方部署可定位。** Morpho 官方地址表给出 Blue 地址 `0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb` 及 BaseScan 链接。该地址在 chainId 8453 RPC 检查有 15623 bytes code（head `0x31eb1b7`）；具体市场、活跃借款与清算量须按 market 参数枚举。近 30 天清算量/执行者数：证据不足。 | **官方地址表未列 OP 主网部署。** 当前官方 Blue 地址清单列出多链但未提供 OP 条目；这只证明当前官方清单未支持该格，不能推断链上绝无兼容分叉。近 30 天量：证据不足。 | Base：**值得**，零费率 Morpho flashLoan 和 position liquidation 为可原子测试的机制；先把活跃市场筛到可立即变现抵押品。OP：**不值得按官方 Morpho Blue 路线进入**，未发现官方 chain-10 部署入口。 |
+| UniswapX 非独占订单 | **官方支持。** UniswapX 官方部署清单列 Base DutchV3 reactor `0x000000008a8330B5d1F43A62Bf4C673A49f27ba0`；官方 API 支持 Base V2/V3；订单由链下订单入口可见，随后由 filler 在链上 reactor 结算。官方 API 有限流/最小报价门槛，采样频率和缓存需单独记录。近 30 天成交量及 filler 地址数：证据不足。 | **有 OP V3 链上部署，但当前官方 API 不支持 OP。** 官方 UniswapX 仓库列 OP V3 reactor `0x000000000923439A92daE8930613568824108631`；当前 API 支持页未列 OP V2 或 V3。公开订单/API 数据可能有缓存和速率限制，不能视作完整 mempool。近 30 天成交及 filler 地址数：证据不足。 | Base：**值得**进入只读订单/成交普查，优先区分非独占订单与协议版本；OP：**不按当前官方 API 入口纳入**；若要研究旧 OP reactor 的直接链上成交，应另做历史验证。需确认 API 对 Base/OP 返回量、延迟、每订单可执行状态和链上成交映射。 |
+| 其他同类（Euler v2、Moonwell/Aave 小额清算） | **至少有正式入口。** Euler 官方动态链表维护 Base 生产地址，Moonwell 官方文档列 Base Comptroller。此类市场/vault 配置分散，需按具体 vault、抵押、债务资产和价格路由逐市场发现；不得把协议地址数量当机会数。30 天清算量/执行者数：证据不足。 | **至少有正式入口。** Moonwell 官方合约文档列 OP 主网地址；Euler 当前地址文档为动态链注册表，应在逐市场任务开始时锁定版本和链ID。Aave 需经官方 Address Provider 按链读取当前 Pool。30 天量：证据不足。 | Base：**有条件值得**，限定可原子收尾且抵押品可立即变现的市场；先筛数据规模。OP：**证据不足**，逐协议确认链上部署与近期流动性后再纳入普查。 |
+
+## 对象与闭合机制
+
+| 类别/网络 | 核心入口与官方依据 | 观察入口、可见性与缺口 | 一笔交易内闭合、资金与成本 | 近 30 天成交/执行者 | 初判 |
+|---|---|---|---|---|---|
+| PoolTogether / Base | `TpdaLiquidationPairFactory` `0x8557a9a33b573dc4403708c5a8746a52648374ea`；router `0xa9c937a0d1d22ad79099aea10efa62a270dfc22c`。官方部署表和官方 subgraph 配置；factory runtime code 4369 bytes、SHA256 `393cc4d9…129a0e452`，Alchemy 报 chainId 8453、head `0x31eb15e`。部署区块尚未独立确认；subgraph `startBlock=14506826` 是索引边界，不是部署证明。 | 直接读 pair 的 `maxAmountOut()`、价格/拍卖状态与源 vault `liquidatableBalanceOf()`；`PairCreated` 找 pair；pair `SwappedExactAmountOut` 作为主要成交日志，router 同名事件补 sender/receiver/deadline。链上调用可在区块执行时观察，轮询会有采样延迟；subgraph 有索引延迟。 | pair 可将 tokenOut 先交给 receiver 并触发 flashSwap callback，回调内换成 tokenIn 偿还；官方 `UniswapFlashLiquidation` 示例用 Uniswap V3 闪兑/交换、贡献 prize token，盈余留给 receiver。理论最低自有本金可为 0，但仍需 gas 余额；如果回调无法换得偿还 tokenIn 则整笔回滚并损失 gas。 | 证据不足（本任务未完成近 30 天逐笔计数，地址与 ABI 已交接 T-003）。不得用未跑查询当作 0。 | 值得进 B 阶段。 |
+| PoolTogether / OP | 官方 Optimism 部署页列 factory `0x80F86691632d9863E6bCaa472e5c34574F77c7D1`、router `0x7766b5E6839a1a218Fc861b0810C504490876136`。 | 与 Base 同机制。必须先从真正 chainId=10 的 endpoint 检查两地址 `eth_getCode`、factory `totalPairs()`、pair/router 近期 logs。现有 `RPC_OP_ALCHEMY_HTTP` 实测 chainId=8453，不能用；公共 `mainnet.optimism.io` 本次环境未能完成读证据。 | 可使用同一 pair flashSwap/callback 设计；需按 OP 链上实际 pool 深度、报价和 gas 复算，未核实机会金额前不填写本金数。 | 证据不足：chain-10 只读验证与日志扫描均未完成。 | 证据不足，暂不进 B。 |
+| Morpho Blue / Base | Morpho 官方地址表：Blue `0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb`（BaseScan 官方浏览器链接）；市场通过 `MarketCreated` 及官方 GraphQL/API 列举，清算触发以市场/账户健康状态决定。 | 公开 API/链上市场事件发现市场；需轮询借款账户健康、oracle 状态和每个 market 配置。API 索引延迟与链上快照不同步；逐市场重建可见性延迟尚未测。 | 官方 `flashLoan(token,assets,data)` 零 fee、同交易 callback；可在 callback 中取得债务 token、执行 `liquidate`、卖出抵押品并归还 flash loan。自有本金理论可为 0；gas 必需，库存、滑点、报价和失败 gas 均非零风险。 | 证据不足：未按所有 Base markets 做 30 天 `Liquidate` logs / unique `tx.from` 汇总。 | 值得进 B 阶段，限定立即可变现抵押品。 |
+| Morpho Blue / OP | Morpho 官方 Blue 地址清单未列 Optimism 条目。 | 无可确认的官方 chain-10 Blue 地址/市场发现入口。 | 仅在发现并验证受支持合约后，Blue 的 flashLoan callback 机制才能适用；当前无已核验 OP 合约。 | 证据不足（没有官方部署时不把它计为 0 活跃市场）。 | 官方路线不值得纳入；若后续出现官方部署再复核。 |
+| UniswapX / Base | Uniswap 官方仓库列 Base V3 DutchOrderReactor `0x000000008a8330B5d1F43A62Bf4C673A49f27ba0`；官方 API 支持页列 Base 的 UniswapX V2/V3。该地址在 chainId 8453 RPC 返回 17206 bytes code，head `0x31eb1bc`。 | 订单在链下接口/索引服务观察，API 有缓存、限流和每链最低报价条件；观察时点不等同全量订单广播时点。必须按 API RPS 建采样日志，并用链上 reactor settle 事件校验。 | reactor 可在订单执行时调用 fillContract 的 `reactorCallback`；filler 可直接用自有 token，也可经 callback 在同一交易中获取/交换资产。是否能零本金及最低资金取决于 fillContract、订单和兑换路径，需逐单核算；失败仍损失 gas。失败成本包含 gas。 | 证据不足：本次未获取 API/链上近 30 天订单成交样本及独立 filler 地址数。 | 值得进入只读普查，明确 API 观察盲区。 |
+| UniswapX / OP | Uniswap 官方仓库列 OP V3 DutchOrderReactor `0x000000000923439A92daE8930613568824108631`；官方 API supported-chains 当前未列 OP 的 V2 或 V3。 | 当前无官方 OP API 订单入口。若研究旧 reactor，需扫描其链上 settle 事件并单独标为直连/历史来源。 | 与 Base 相同，为 filler 原子履约；具体融资/回调支持依 reactor 和订单类型，不应假设全部非独占订单都零本金。 | 证据不足：未抓取 30 天 API/链上数据。 | 不进入当前官方订单入口的普查。 |
+| 其他 / Base | Euler v2 官方 Contract Addresses 页面（动态 EulerChains registry）为地址入口；Moonwell 官方合约页列 Base Comptroller `0xfBb21d0380beE3312B33c4353c8936a0F13EF26C`，Base RPC 检查有 1412 bytes code（head `0x31eb1ba`）。Aave 地址应由官方 Address Provider 解析当前 Pool。 | Euler Data API / subgraph 与 EVC/vault链上事件；Moonwell 先由 Comptroller 发现市场，再按市场合约 ABI 确定清算事件；Aave Pool liquidationCall 事件。公开 API 或 subgraph 有索引延迟；需扫描配置过的 vault/market 集合而非单一协议总表。 | Euler reverse Dutch discount 的资金闭合路径与预付需求需按 EVK/EVC 具体路径核实；Aave/Moonwell 标准清算需偿还 debt asset，可组合 flash loan/callback，不过需承担手续费（按来源不同）和成交成本。不可给统一最低本金。 | 证据不足：尚无按 vault/market/清算事件的 30 天统计。 | 有条件进入 B，须先筛可成交且净额可闭合的 market。 |
+| 其他 / OP | Moonwell 官方合约文档列 OP 主网合约；Euler 动态地址 registry 可作为检索入口；Aave 官方部署列表包含 OP，Pool 需由地址提供者查询。 | 同 Base，需按链、版本、vault 分别抓取。 | 同 Base，各协议资金机制不同；需逐单核算 flash fee、gas、滑点和清算折扣后确认原子闭合。 | 证据不足：尚无 30 天汇总。 | 证据不足，待锁定实际部署和市场清单。 |
+
+## PoolTogether 事件 ABI 与来源
+
+官方 factory 文档/区块浏览器 ABI 将 `targetAuctionPeriod` 标为 uint64；官方 Base subgraph YAML 却写成 uint256。已在 block 18474762 的 raw factory log 核验 topic0 为 uint64 版本 `0x57c71c…ed966`，故 subgraph YAML signature 与该部署原始事件不符。详见 JSON manifest 中的 raw log 证据。PairCreated 的 indexed 字段均一致（pair、tokenIn、tokenOut）。Pair 本身的 `SwappedExactAmountOut(sender indexed, receiver indexed, amountOut, amountInMax, amountIn, flashSwapData)` 应作为成交计数主源，以免漏掉不经 router 的直接调用；Router 的 `SwappedExactAmountOut(liquidationPair indexed, sender indexed, receiver indexed, amountOut, amountInMax, amountIn, deadline)` 可补执行上下文。完整地址、ABI 签名及 topic0 见 [T001_POOLTOGETHER_ADDRESSES.json](T001_POOLTOGETHER_ADDRESSES.json)。
+
+主要官方来源：
+
+- [PoolTogether Base 部署](https://dev.pooltogether.com/protocol/deployments/base/) 与 [Optimism 部署](https://dev.pooltogether.com/protocol/deployments/optimism/)。
+- [PoolTogether factory ABI](https://dev.pooltogether.com/protocol/reference/liquidator/tpdaliquidationpairfactory/)、[pair ABI](https://dev.pooltogether.com/protocol/reference/liquidator/tpdaliquidationpair/)、[router ABI](https://dev.pooltogether.com/protocol/reference/liquidator/tpdaliquidationrouter/)、[UniswapFlashLiquidation](https://dev.pooltogether.com/protocol/reference/liquidator/uniswapflashliquidation/)。
+- [Base 官方 subgraph 配置](https://github.com/GenerationSoftware/pt-v5-subgraph/blob/main/subgraph.base.yaml)：factory/router 数据源与 startBlock=14506826。
+- [Morpho 官方地址表](https://docs.morpho.org/developers/contracts/addresses/)、[Blue](https://docs.morpho.org/developers/contracts/blue/)、[零费率闪电贷说明](https://docs.morpho.org/learn/concepts/flashloans/)。
+- [UniswapX 官方部署清单](https://github.com/Uniswap/UniswapX/blob/main/deployments.md)、[UniswapX API 链支持表](https://developers.uniswap.org/docs/trading/swapping-api/supported-chains)。
+- [Euler 官方地址目录](https://docs.euler.finance/developers/contract-addresses/)、[清算机制](https://docs.euler.finance/learn/liquidations/)、[Moonwell 官方合约地址](https://docs.moonwell.fi/moonwell/protocol-information/contracts)、[Aave Pool 文档](https://aave.com/docs/aave-v3/smart-contracts/pool)。
+
+## 结论边界
+
+近 30 天窗口的逐笔事件量/执行者数未能统计：T-002 能力探测实测 Alchemy Base 对地址过滤的 `eth_getLogs` 10-block 范围成功、11-block 失败，详见 `wt-base-T002/docs/base/T002_RPC_CAPABILITY_CN.md` 与 `base-research-data/T-002/T002_CAPABILITY_PROBE.json`；公共 Base/OP 端点本环境不可用，配置 OP 变量连到了 Base。按 10-block 分片回溯数百万区块会超出本任务 3000 次调用预算，因此没有启动虚假的全量计数。不能得出 30 天内有多少实际机会、盈利执行者有几家、净利润/日收益、观察延迟可控或足以闭合的本金金额。Base PoolTogether 的 B 阶段地址与事件入口已交 T-003；OP 清算量在替换错误 chain ID 的端点前保持证据不足。其余对象的 B 阶段应先记录被扫描 markets/vaults/orders 的全集口径、区块窗口、失败区间与 unique caller 定义，再报告计数。
