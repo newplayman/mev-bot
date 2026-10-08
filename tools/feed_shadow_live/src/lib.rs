@@ -13,6 +13,7 @@ pub mod auto_driver;
 pub mod automatic_input;
 pub mod automatic_prefetch;
 pub mod chain_config_plan;
+pub mod hot_state;
 pub mod rpc_adapter;
 pub mod system_parent_plan;
 
