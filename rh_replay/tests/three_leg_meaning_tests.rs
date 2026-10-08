@@ -945,3 +945,67 @@ fn test_cold_missing_state_still_emits_topology_non_fixture() {
 
 
 
+
+#[test]
+fn pipeline_quote_timing_is_recorded_only_for_actual_quote_calls() {
+    let tok_a = mock_token(1);
+    let tok_b = mock_token(2);
+    let tok_c = mock_token(3);
+    let p1 = mock_pool_id(11);
+    let p2 = mock_pool_id(22);
+    let p3 = mock_pool_id(33);
+    let mut pool_metas = HashMap::new();
+    pool_metas.insert(p1, mock_v2_meta(tok_a, tok_b));
+    pool_metas.insert(p2, mock_v2_meta(tok_b, tok_c));
+    pool_metas.insert(p3, mock_v2_meta(tok_c, tok_a));
+    let wl = rh_replay::types::RuntimeWatchlist {
+        pool_meta: pool_metas,
+        pool_props: HashMap::new(),
+        pair_index: Vec::new(),
+        pair_to_pools: HashMap::new(),
+        v3_onchain_venues: HashSet::new(),
+    };
+    let cfg = rh_replay::config::Config::default();
+    let mut pl = rh_replay::pipeline::Pipeline::new(&cfg, &wl, None, Default::default(), Default::default(), None);
+    for (pid, r0, r1) in [
+        (p1, 10_000_000u64, 10_000_000u64),
+        (p2, 10_000_000u64, 10_000_000u64),
+        (p3, 10_000_000u64, 10_000_000u64),
+    ] {
+        let mut state = mock_pool_state(pid, Some(U256::from(r0)), Some(U256::from(r1)));
+        state.block_number = 100;
+        pl.store.states.insert(pid, state);
+    }
+    for (pid, meta) in &wl.pool_meta {
+        for token in [meta.token0, meta.token1] {
+            let key = format!(
+                "{}|V2_PAIR|{}",
+                rh_replay::types::format_address(&token).to_lowercase(),
+                pid.to_hex().to_lowercase()
+            );
+            pl.tax_cache.tax_results.insert(
+                key,
+                serde_json::json!({"status":"OK", "rule_version":1, "deficit_bps":0.0, "ttl_seconds":120}),
+            );
+        }
+    }
+
+    let result = pl.evaluate_touched_three_leg_with_provenance_and_work_budget(
+        &HashSet::from([p1]),
+        64,
+        1000,
+        U256::from(1000),
+        None,
+        Some((100, [0xaa; 32], 1)),
+        "CANONICAL_BLOCK_FINAL",
+    );
+    assert_eq!(result.evaluated_candidates.len(), 2);
+    assert_eq!(result.quote_call_count, 2);
+    assert!(result.total_quote_call_nanos > 0);
+    assert!(result.total_eval_nanos > 0);
+    assert!(result.enumeration.enum_nanos > 0);
+    assert!(result.batch_total_nanos > 0);
+    for candidate in &result.evaluated_candidates {
+        assert!(candidate.quote_call_nanos.unwrap() > 0);
+    }
+}

@@ -2793,14 +2793,33 @@ impl<'w> Pipeline<'w> {
         block_ctx: Option<(u64, [u8; 32], u64)>,
         anchor_label: &str,
     ) -> crate::three_leg::ThreeLegBatchEvaluation {
+        self.evaluate_touched_three_leg_with_provenance_and_work_budget(
+            touched, budget, 4096, amount_in, preferred_base_token, block_ctx, anchor_label,
+        )
+    }
+
+    /// Evaluates three-leg candidates with an explicit, effective graph-work limit.
+    /// Existing callers retain the historical 4096-step default through the wrapper above.
+    pub fn evaluate_touched_three_leg_with_provenance_and_work_budget(
+        &self,
+        touched: &HashSet<PoolId>,
+        budget: usize,
+        work_budget: usize,
+        amount_in: ruint::aliases::U256,
+        preferred_base_token: Option<[u8; 20]>,
+        block_ctx: Option<(u64, [u8; 32], u64)>,
+        anchor_label: &str,
+    ) -> crate::three_leg::ThreeLegBatchEvaluation {
         let start = std::time::Instant::now();
         let token_graph = crate::three_leg::ThreeLegTokenGraph::build(&self.wl.pool_meta);
-        let enum_res = token_graph.enumerate_touched_cycles(touched, budget);
+        let enum_res = token_graph.enumerate_touched_cycles_with_work_budget(touched, budget, work_budget);
 
         let mut evaluated = Vec::with_capacity(enum_res.candidates.len());
         let mut qualified = 0;
         let mut state_unavailable = 0;
         let mut total_eval_nanos = 0u64;
+        let mut total_quote_call_nanos = 0u64;
+        let mut quote_call_count = 0usize;
 
         for cand in &enum_res.candidates {
             let eval_start = std::time::Instant::now();
@@ -2833,6 +2852,7 @@ impl<'w> Pipeline<'w> {
                     },
                     eval_micros,
                     eval_nanos,
+                    quote_call_nanos: None,
                     anchor_provenance: anchor_label.to_string(),
                     qualification_status: "STATE_UNAVAILABLE".to_string(),
                     is_sendable_net_qualified: false,
@@ -2863,6 +2883,7 @@ impl<'w> Pipeline<'w> {
                         },
                         eval_micros,
                         eval_nanos,
+                        quote_call_nanos: None,
                         anchor_provenance: anchor_label.to_string(),
                         qualification_status: "REJECTED".to_string(),
                         is_sendable_net_qualified: false,
@@ -2886,6 +2907,7 @@ impl<'w> Pipeline<'w> {
                         },
                         eval_micros,
                         eval_nanos,
+                        quote_call_nanos: None,
                         anchor_provenance: anchor_label.to_string(),
                         qualification_status: "REJECTED".to_string(),
                         is_sendable_net_qualified: false,
@@ -2952,6 +2974,7 @@ impl<'w> Pipeline<'w> {
                     },
                     eval_micros,
                     eval_nanos,
+                    quote_call_nanos: None,
                     anchor_provenance: candidate_provenance,
                     qualification_status: "REJECTED".to_string(),
                     is_sendable_net_qualified: false,
@@ -2996,6 +3019,7 @@ impl<'w> Pipeline<'w> {
                     },
                     eval_micros,
                     eval_nanos,
+                    quote_call_nanos: None,
                     anchor_provenance: candidate_provenance,
                     qualification_status: "REJECTED".to_string(),
                     is_sendable_net_qualified: false,
@@ -3027,6 +3051,7 @@ impl<'w> Pipeline<'w> {
                 false
             };
 
+            let quote_start = std::time::Instant::now();
             let quote_res = rh_quote::quote_three_leg_exact(
                 [&qm0, &qm1, &qm2],
                 route.tokens,
@@ -3037,6 +3062,9 @@ impl<'w> Pipeline<'w> {
                 false,
                 tax_check,
             );
+            let quote_call_nanos = quote_start.elapsed().as_nanos().max(1) as u64;
+            total_quote_call_nanos = total_quote_call_nanos.saturating_add(quote_call_nanos);
+            quote_call_count += 1;
 
             let qual_status = if quote_res.ok {
                 if !quote_res.gross_profit.is_neg && quote_res.gross_profit.mag > ruint::aliases::U256::ZERO {
@@ -3064,6 +3092,7 @@ impl<'w> Pipeline<'w> {
                 quote: quote_res,
                 eval_micros,
                 eval_nanos,
+                quote_call_nanos: Some(quote_call_nanos),
                 anchor_provenance: candidate_provenance,
                 qualification_status: qual_status,
                 is_sendable_net_qualified: false,
@@ -3080,6 +3109,8 @@ impl<'w> Pipeline<'w> {
             state_unavailable_count: state_unavailable,
             total_eval_micros,
             total_eval_nanos,
+            total_quote_call_nanos,
+            quote_call_count,
             batch_total_micros,
             batch_total_nanos,
             anchor_provenance: anchor_label.to_string(),

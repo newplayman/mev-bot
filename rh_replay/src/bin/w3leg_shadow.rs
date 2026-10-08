@@ -5,7 +5,8 @@
 //!
 //! Outputs:
 //! - `<out>/three_leg_records.jsonl`: Detailed per-route record with identity, anchor, qualification, exact hop outputs, and latency.
-//! - `<out>/summary.json`: Aggregated discovery count, budget overflow tally, qualification metrics, and latency distribution.
+//! - `<out>/summary.json`: Aggregated discovery count, effective budgets, and raw-sample latency distribution.
+//! - `<out>/batch_timings.jsonl`: One enumeration/evaluation/quote/batch timing row per processed block/request.
 
 use clap::Parser;
 use rh_core::types::PoolId;
@@ -58,7 +59,7 @@ struct Cli {
     #[arg(long, default_value_t = 64, help = "Max 3-leg candidates output budget per block")]
     budget: usize,
 
-    #[arg(long, default_value_t = 4096, help = "Max 3-leg graph traversal work budget steps per block")]
+    #[arg(long, default_value_t = 4096, help = "Effective max 3-leg graph traversal work steps per block/request; default preserves the historical 4096-step limit")]
     work_budget: usize,
 
     #[arg(
@@ -82,6 +83,62 @@ struct BatchRequestItem {
     block_hash: Option<String>,
     touched: Vec<String>,
     amount_in: Option<String>,
+}
+
+fn write_batch_timing_record<W: Write>(
+    writer: &mut W,
+    mode: &str,
+    index: usize,
+    block: u64,
+    block_hash: &str,
+    touched_pool_count: usize,
+    requested_work_budget: usize,
+    tri_eval: &rh_replay::three_leg::ThreeLegBatchEvaluation,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let enumeration = &tri_eval.enumeration;
+    let record = serde_json::json!({
+        "index": index,
+        "mode": mode,
+        "block": block,
+        "block_hash": block_hash,
+        "touched_pool_count": touched_pool_count,
+        "candidate_budget": enumeration.candidate_budget,
+        "requested_work_budget": requested_work_budget,
+        "effective_work_budget": enumeration.work_budget,
+        "work_steps_explored": enumeration.work_steps_explored,
+        "work_budget_truncated": enumeration.work_budget_exceeded,
+        "is_exact_total_count": enumeration.is_exact_total_count,
+        "total_enumerated": enumeration.total_enumerated,
+        "total_enumerated_interpretation": if enumeration.is_exact_total_count { "exact_count" } else { "certified_lower_bound" },
+        "candidate_count_emitted": tri_eval.evaluated_candidates.len(),
+        "enum_nanos": enumeration.enum_nanos,
+        "quote_call_count": tri_eval.quote_call_count,
+        "total_quote_call_nanos": tri_eval.total_quote_call_nanos,
+        "total_eval_nanos": tri_eval.total_eval_nanos,
+        "batch_total_nanos": tri_eval.batch_total_nanos,
+        "timing_scope": "enum and batch are one sample per request; quote_call_nanos sums actual quote_three_leg_exact invocations; eval includes availability/provenance checks"
+    });
+    serde_json::to_writer(&mut *writer, &record)?;
+    writer.write_all(b"\n")?;
+    Ok(())
+}
+
+fn nearest_rank_percentile(sorted: &[u64], percentile: usize) -> Option<u64> {
+    if sorted.is_empty() {
+        return None;
+    }
+    let rank = (percentile * sorted.len() + 99) / 100;
+    Some(sorted[rank.max(1).min(sorted.len()) - 1])
+}
+
+fn eval_timing_scope(qualification_status: &str, quote_call_nanos: Option<u64>) -> &'static str {
+    if quote_call_nanos.is_some() {
+        "candidate_evaluation_including_quote_call_attempt"
+    } else if qualification_status == "STATE_UNAVAILABLE" {
+        "state_availability_check_not_exact_quote"
+    } else {
+        "pre_quote_checks_no_quote_call"
+    }
 }
 
 fn parse_pool_id_str(s: &str) -> Result<PoolId, String> {
@@ -163,6 +220,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut records_file = std::io::BufWriter::new(std::fs::File::create(
         cli.out.join("three_leg_records.jsonl"),
     )?);
+    let mut batch_timings_file = std::io::BufWriter::new(std::fs::File::create(
+        cli.out.join("batch_timings.jsonl"),
+    )?);
 
     let mut total_blocks = 0usize;
     let mut total_touched_pools = 0usize;
@@ -176,6 +236,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut total_work_steps = 0usize;
     let mut work_truncated_blocks = 0usize;
     let mut all_eval_micros = Vec::new();
+    let mut all_eval_nanos = Vec::new();
+    let mut all_quote_call_nanos = Vec::new();
+    let mut enum_nanos_samples = Vec::new();
+    let mut batch_total_nanos_samples = Vec::new();
+    let mut effective_work_budgets = Vec::new();
+    let mut batch_timing_index = 0usize;
 
     let input_sha: String;
 
@@ -253,14 +319,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             total_touched_pools += ev.touched_pools.len();
 
             let touched_set: HashSet<PoolId> = ev.touched_pools.iter().copied().collect();
-            let tri_eval = pl.evaluate_touched_three_leg_with_provenance(
+            let tri_eval = pl.evaluate_touched_three_leg_with_provenance_and_work_budget(
                 &touched_set,
                 cli.budget,
+                cli.work_budget,
                 default_amount_in,
                 preferred_base,
                 Some((block, block_hash, 1)),
                 "CANONICAL_BLOCK_FINAL",
             );
+
+            batch_timing_index += 1;
+            enum_nanos_samples.push(tri_eval.enumeration.enum_nanos);
+            batch_total_nanos_samples.push(tri_eval.batch_total_nanos);
+            effective_work_budgets.push(tri_eval.enumeration.work_budget);
+            write_batch_timing_record(
+                &mut batch_timings_file,
+                "corpus",
+                batch_timing_index,
+                block,
+                &format!("0x{}", hex::encode(block_hash)),
+                touched_set.len(),
+                cli.work_budget,
+                &tri_eval,
+            )?;
 
             total_enumerated_cycles += tri_eval.enumeration.total_enumerated;
             total_work_steps += tri_eval.enumeration.work_steps_explored;
@@ -274,6 +356,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             for cand in tri_eval.evaluated_candidates {
                 all_eval_micros.push(cand.eval_micros);
+                all_eval_nanos.push(cand.eval_nanos);
+                if let Some(quote_nanos) = cand.quote_call_nanos {
+                    all_quote_call_nanos.push(quote_nanos);
+                }
 
                 if cand.qualification_status == "CONDITIONAL_GROSS_POSITIVE"
                     || cand.qualification_status == "CONDITIONAL_DIRECT_INPUT_CANDIDATE"
@@ -320,8 +406,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     })).collect::<Vec<_>>(),
                     "eval_duration_us": cand.eval_micros,
                     "eval_duration_ns": cand.eval_nanos,
-                    "enumeration_duration_us": tri_eval.enumeration.cpu_micros,
-                    "enumeration_duration_ns": tri_eval.enumeration.enum_nanos,
+                    "eval_timing_scope": eval_timing_scope(&cand.qualification_status, cand.quote_call_nanos),
+                    "quote_call_duration_ns": cand.quote_call_nanos,
+                    "quote_call_result_ok": cand.quote_call_nanos.is_some() && cand.quote.ok,
+                    "effective_work_budget": tri_eval.enumeration.work_budget,
                     "work_steps_explored": tri_eval.enumeration.work_steps_explored,
                     "is_exact_total_count": tri_eval.enumeration.is_exact_total_count,
                     "candidate_budget": cli.budget,
@@ -429,14 +517,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .and_then(|h| parse_b256(h).ok())
                 .unwrap_or([0u8; 32]);
 
-            let tri_eval = pl.evaluate_touched_three_leg_with_provenance(
+            let tri_eval = pl.evaluate_touched_three_leg_with_provenance_and_work_budget(
                 &touched_set,
                 cli.budget,
+                cli.work_budget,
                 item_amt_in,
                 preferred_base,
                 None,
                 "DIRECT_INPUT_UNVERIFIED_ANCHOR",
             );
+
+            batch_timing_index += 1;
+            enum_nanos_samples.push(tri_eval.enumeration.enum_nanos);
+            batch_total_nanos_samples.push(tri_eval.batch_total_nanos);
+            effective_work_budgets.push(tri_eval.enumeration.work_budget);
+            write_batch_timing_record(
+                &mut batch_timings_file,
+                "batch_touched_jsonl",
+                batch_timing_index,
+                blk_num,
+                &format!("0x{}", hex::encode(blk_hash_bytes)),
+                touched_set.len(),
+                cli.work_budget,
+                &tri_eval,
+            )?;
 
             total_enumerated_cycles += tri_eval.enumeration.total_enumerated;
             total_work_steps += tri_eval.enumeration.work_steps_explored;
@@ -450,6 +554,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             for cand in tri_eval.evaluated_candidates {
                 all_eval_micros.push(cand.eval_micros);
+                all_eval_nanos.push(cand.eval_nanos);
+                if let Some(quote_nanos) = cand.quote_call_nanos {
+                    all_quote_call_nanos.push(quote_nanos);
+                }
 
                 if cand.qualification_status == "CONDITIONAL_GROSS_POSITIVE"
                     || cand.qualification_status == "CONDITIONAL_DIRECT_INPUT_CANDIDATE"
@@ -496,6 +604,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         "ticks_crossed": h.ticks_crossed,
                     })).collect::<Vec<_>>(),
                     "eval_duration_us": cand.eval_micros,
+                    "eval_duration_ns": cand.eval_nanos,
+                    "eval_timing_scope": eval_timing_scope(&cand.qualification_status, cand.quote_call_nanos),
+                    "quote_call_duration_ns": cand.quote_call_nanos,
+                    "quote_call_result_ok": cand.quote_call_nanos.is_some() && cand.quote.ok,
+                    "effective_work_budget": tri_eval.enumeration.work_budget,
                     "work_steps_explored": tri_eval.enumeration.work_steps_explored,
                     "is_exact_total_count": tri_eval.enumeration.is_exact_total_count,
                     "candidate_budget": cli.budget,
@@ -537,14 +650,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         total_blocks = 1;
         total_touched_pools = touched_set.len();
 
-        let tri_eval = pl.evaluate_touched_three_leg_with_provenance(
+        let tri_eval = pl.evaluate_touched_three_leg_with_provenance_and_work_budget(
             &touched_set,
             cli.budget,
+            cli.work_budget,
             default_amount_in,
             preferred_base,
             None,
             "DIRECT_INPUT_UNVERIFIED_ANCHOR",
         );
+
+        batch_timing_index += 1;
+        enum_nanos_samples.push(tri_eval.enumeration.enum_nanos);
+        batch_total_nanos_samples.push(tri_eval.batch_total_nanos);
+        effective_work_budgets.push(tri_eval.enumeration.work_budget);
+        write_batch_timing_record(
+            &mut batch_timings_file,
+            "direct_touched",
+            batch_timing_index,
+            0,
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            touched_set.len(),
+            cli.work_budget,
+            &tri_eval,
+        )?;
 
         total_enumerated_cycles += tri_eval.enumeration.total_enumerated;
         total_work_steps += tri_eval.enumeration.work_steps_explored;
@@ -558,6 +687,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         for cand in tri_eval.evaluated_candidates {
             all_eval_micros.push(cand.eval_micros);
+            all_eval_nanos.push(cand.eval_nanos);
+            if let Some(quote_nanos) = cand.quote_call_nanos {
+                all_quote_call_nanos.push(quote_nanos);
+            }
 
             if cand.qualification_status == "CONDITIONAL_GROSS_POSITIVE"
                 || cand.qualification_status == "CONDITIONAL_DIRECT_INPUT_CANDIDATE"
@@ -604,8 +737,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 })).collect::<Vec<_>>(),
                 "eval_duration_us": cand.eval_micros,
                 "eval_duration_ns": cand.eval_nanos,
-                "enumeration_duration_us": tri_eval.enumeration.cpu_micros,
-                "enumeration_duration_ns": tri_eval.enumeration.enum_nanos,
+                "eval_timing_scope": eval_timing_scope(&cand.qualification_status, cand.quote_call_nanos),
+                "quote_call_duration_ns": cand.quote_call_nanos,
+                "quote_call_result_ok": cand.quote_call_nanos.is_some() && cand.quote.ok,
+                "effective_work_budget": tri_eval.enumeration.work_budget,
                 "work_steps_explored": tri_eval.enumeration.work_steps_explored,
                 "is_exact_total_count": tri_eval.enumeration.is_exact_total_count,
                 "candidate_budget": cli.budget,
@@ -617,8 +752,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     records_file.flush()?;
+    batch_timings_file.flush()?;
 
     all_eval_micros.sort_unstable();
+    all_eval_nanos.sort_unstable();
+    all_quote_call_nanos.sort_unstable();
+    enum_nanos_samples.sort_unstable();
+    batch_total_nanos_samples.sort_unstable();
     let p50_us = if !all_eval_micros.is_empty() {
         all_eval_micros[all_eval_micros.len() / 2]
     } else {
@@ -639,9 +779,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "total_blocks": total_blocks,
         "total_touched_pools": total_touched_pools,
         "total_enumerated_cycles": total_enumerated_cycles,
+        "total_enumerated_is_exact": work_truncated_blocks == 0,
+        "total_enumerated_interpretation": if work_truncated_blocks == 0 { "exact_sum" } else { "sum_of_exact_counts_and_certified_lower_bounds" },
         "total_work_steps_explored": total_work_steps,
         "candidate_budget": cli.budget,
         "work_budget": cli.work_budget,
+        "requested_work_budget": cli.work_budget,
+        "effective_work_budget": effective_work_budgets.first().copied(),
+        "effective_work_budget_varies": effective_work_budgets.iter().any(|budget| Some(*budget) != effective_work_budgets.first().copied()),
+        "work_budget_default_steps": 4096,
+        "work_budget_applied_to_all_modes": true,
         "candidate_budget_exceeded_blocks": budget_exceeded_blocks,
         "total_candidate_exceeded_cycles": total_exceeded_count,
         "work_budget_truncated_blocks": work_truncated_blocks,
@@ -658,6 +805,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "min": min_us,
             "max": max_us,
             "sample_count": all_eval_micros.len()
+        },
+        "raw_timing_ns": {
+            "percentile_method": "nearest_rank_on_raw_samples",
+            "candidate_eval": {
+                "sample_count": all_eval_nanos.len(),
+                "min": all_eval_nanos.first().copied(),
+                "p50": nearest_rank_percentile(&all_eval_nanos, 50),
+                "p99": nearest_rank_percentile(&all_eval_nanos, 99),
+                "max": all_eval_nanos.last().copied()
+            },
+            "quote_call": {
+                "sample_count": all_quote_call_nanos.len(),
+                "min": all_quote_call_nanos.first().copied(),
+                "p50": nearest_rank_percentile(&all_quote_call_nanos, 50),
+                "p99": nearest_rank_percentile(&all_quote_call_nanos, 99),
+                "max": all_quote_call_nanos.last().copied(),
+                "scope": "only actual quote_three_leg_exact invocations; STATE_UNAVAILABLE candidates are excluded"
+            },
+            "enumeration_per_block": {
+                "sample_count": enum_nanos_samples.len(),
+                "min": enum_nanos_samples.first().copied(),
+                "p50": nearest_rank_percentile(&enum_nanos_samples, 50),
+                "p99": nearest_rank_percentile(&enum_nanos_samples, 99),
+                "max": enum_nanos_samples.last().copied(),
+                "raw_samples_path": "batch_timings.jsonl"
+            },
+            "batch_total_per_block": {
+                "sample_count": batch_total_nanos_samples.len(),
+                "min": batch_total_nanos_samples.first().copied(),
+                "p50": nearest_rank_percentile(&batch_total_nanos_samples, 50),
+                "p99": nearest_rank_percentile(&batch_total_nanos_samples, 99),
+                "max": batch_total_nanos_samples.last().copied(),
+                "raw_samples_path": "batch_timings.jsonl"
+            }
         },
         "quote_contract": "ArbExecutorV2_UNSUPPORTED_3LEG_PRESERVED_SHADOW_ONLY",
         "status": "COMPLETED"
