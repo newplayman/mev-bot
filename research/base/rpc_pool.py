@@ -29,11 +29,17 @@ READ_METHODS = frozenset({
     "trace_transaction", "trace_block", "trace_filter",
 })
 ENV_ALLOWLIST = frozenset({"RPC_BASE_ALCHEMY_HTTP", "RPC_OP_ALCHEMY_HTTP"})
-CU_ESTIMATES = {"eth_blockNumber": 10, "eth_chainId": 0, "eth_getBlockByNumber": 20,
-                "eth_getCode": 20, "eth_call": 26, "eth_getLogs": 60,
-                "eth_getTransactionReceipt": 20, "debug_traceTransaction": 1000,
-                "trace_transaction": 1000, "trace_block": 1000, "trace_filter": 1000}
-UNKNOWN_METHOD_CU_UPPER_GUARD = 1000
+CU_ESTIMATES = {
+    "web3_clientVersion": 20, "web3_sha3": 20, "net_version": 0,
+    "eth_chainId": 0, "eth_blockNumber": 10, "eth_getBlockByHash": 20,
+    "eth_getBlockByNumber": 20, "eth_getTransactionByHash": 20,
+    "eth_getTransactionReceipt": 20, "eth_getLogs": 60, "eth_getCode": 20,
+    "eth_getStorageAt": 20, "eth_getBalance": 20, "eth_getTransactionCount": 20,
+    "eth_call": 26, "eth_estimateGas": 20, "eth_gasPrice": 20,
+    "eth_maxPriorityFeePerGas": 10, "eth_feeHistory": 10, "eth_syncing": 0,
+    "eth_getProof": 20, "debug_traceTransaction": 40,
+    "trace_transaction": 40, "trace_block": 20, "trace_filter": 40,
+}
 FREE_MONTHLY_CU = 30_000_000
 
 
@@ -81,6 +87,7 @@ class Endpoint:
     last_call: float = 0.0
     cooldown_until: float = 0.0
     failures: int = 0
+    normal_rps: float | None = None
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     @property
@@ -91,12 +98,16 @@ class Endpoint:
 class RpcPool:
     def __init__(self, endpoints: list[Endpoint], *, ledger_path: Path | None = None,
                  transport: Callable[[str, dict[str, Any], float], dict[str, Any]] | None = None,
-                 start_rps: float = 0.5, sleep: Callable[[float], None] = time.sleep):
+                 start_rps: float = 0.5, sleep: Callable[[float], None] = time.sleep,
+                 clock: Callable[[], datetime] | None = None):
         self.endpoints = endpoints
         for ep in endpoints:
             ep.rps = min(ep.rps, start_rps)
+            ep.normal_rps = ep.rps
         self.ledger_path = ledger_path
         self.state_path = ledger_path.with_suffix(".state.json") if ledger_path else None
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self._state_lock = threading.RLock()
         self._lock_handle = None
         if self.state_path:
             self.state_path.parent.mkdir(parents=True, exist_ok=True)
@@ -121,19 +132,53 @@ class RpcPool:
             self._lock_handle = None
 
     def _load_state(self) -> dict[str, Any]:
-        now = datetime.now(timezone.utc)
+        now = self._now_utc()
         fresh = {"utc_day": now.strftime("%Y-%m-%d"), "utc_month": now.strftime("%Y-%m"),
                  "groups": {}, "endpoints": {}}
         if self.state_path and self.state_path.exists():
             try:
                 saved = json.loads(self.state_path.read_text(encoding="utf-8"))
-                if saved.get("utc_day") == fresh["utc_day"] and saved.get("utc_month") == fresh["utc_month"]:
+                if saved.get("utc_month") == fresh["utc_month"]:
                     saved.setdefault("groups", {})
                     saved.setdefault("endpoints", {})
-                    return saved
+                    self._state = saved
+                    self._rollover_buckets()
+                    return self._state
             except (OSError, ValueError, TypeError):
                 pass
         return fresh
+
+    def _now_utc(self) -> datetime:
+        value = self.clock()
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
+
+    def _rollover_buckets_locked(self) -> None:
+        now = self._now_utc()
+        day, month = now.strftime("%Y-%m-%d"), now.strftime("%Y-%m")
+        if self._state.get("utc_month") != month:
+            for group in self._state.setdefault("groups", {}).values():
+                group["day_cu"] = group["month_cu"] = 0
+                group["day_unpriced_methods"] = group["month_unpriced_methods"] = []
+            for usage in self._state.setdefault("endpoints", {}).values():
+                usage.update({"day_calls": 0, "month_calls": 0, "day_cu": 0, "month_cu": 0,
+                              "day_by_method": {}, "month_by_method": {}})
+        elif self._state.get("utc_day") != day:
+            for group in self._state.setdefault("groups", {}).values():
+                group["day_cu"] = 0
+                group["day_unpriced_methods"] = []
+            for usage in self._state.setdefault("endpoints", {}).values():
+                usage.update({"day_calls": 0, "day_cu": 0, "day_by_method": {}})
+        if self._state.get("utc_day") != day or self._state.get("utc_month") != month:
+            for ep in self.endpoints:
+                if ep.normal_rps is not None:
+                    ep.rps = ep.normal_rps
+        self._state["utc_day"], self._state["utc_month"] = day, month
+
+    def _rollover_buckets(self) -> None:
+        with self._state_lock:
+            self._rollover_buckets_locked()
 
     def _group_usage(self, ep: Endpoint) -> dict[str, Any]:
         key = ep.budget_group or ep.alias
@@ -150,26 +195,40 @@ class RpcPool:
         return usage
 
     def _record_call(self, ep: Endpoint, method: str) -> None:
-        estimate = CU_ESTIMATES.get(method, UNKNOWN_METHOD_CU_UPPER_GUARD)
-        ep.calls[method] += 1
-        ep.estimated_cu += estimate
-        group = self._group_usage(ep)
-        group["day_cu"] += estimate
-        group["month_cu"] += estimate
-        usage = self._endpoint_usage(ep)
-        usage["day_calls"] += 1
-        usage["month_calls"] += 1
-        usage["day_cu"] += estimate
-        usage["month_cu"] += estimate
-        usage["day_by_method"][method] = usage["day_by_method"].get(method, 0) + 1
-        usage["month_by_method"][method] = usage["month_by_method"].get(method, 0) + 1
+        with self._state_lock:
+            self._rollover_buckets_locked()
+            estimate = CU_ESTIMATES.get(method)
+            ep.calls[method] += 1
+            group = self._group_usage(ep)
+            usage = self._endpoint_usage(ep)
+            if estimate is None:
+                group.setdefault("day_unpriced_methods", [])
+                group.setdefault("month_unpriced_methods", [])
+                for key in ("day_unpriced_methods", "month_unpriced_methods"):
+                    if method not in group[key]:
+                        group[key].append(method)
+                usage.setdefault("unpriced_methods", [])
+                if method not in usage["unpriced_methods"]:
+                    usage["unpriced_methods"].append(method)
+            else:
+                ep.estimated_cu += estimate
+                group["day_cu"] += estimate
+                group["month_cu"] += estimate
+                usage["day_cu"] += estimate
+                usage["month_cu"] += estimate
+            usage["day_calls"] += 1
+            usage["month_calls"] += 1
+            usage["day_by_method"][method] = usage["day_by_method"].get(method, 0) + 1
+            usage["month_by_method"][method] = usage["month_by_method"].get(method, 0) + 1
 
     def _persist_state(self) -> None:
         if self.state_path:
-            self.state_path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.state_path.with_name(self.state_path.name + ".tmp")
-            tmp.write_text(json.dumps(self._state, indent=2) + "\n", encoding="utf-8")
-            tmp.replace(self.state_path)
+            with self._state_lock:
+                self._rollover_buckets_locked()
+                self.state_path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = self.state_path.with_name(self.state_path.name + ".tmp")
+                tmp.write_text(json.dumps(self._state, indent=2) + "\n", encoding="utf-8")
+                tmp.replace(self.state_path)
 
     @classmethod
     def from_env(cls, *, env_path: Path | None = None, ledger_path: Path | None = None,
@@ -253,12 +312,13 @@ class RpcPool:
                         last_error = f"chain_check_{type(exc).__name__}"
                         self._write_ledger()
                         continue
+                self._rollover_buckets()
                 usage = self._group_usage(ep)
                 monthly_cap = ep.monthly_cu_limit
                 daily_cap = ep.daily_cu_limit
                 monthly_hit = monthly_cap is not None and usage["month_cu"] >= .8 * monthly_cap
                 daily_hit = daily_cap is not None and usage["day_cu"] >= .8 * daily_cap
-                if monthly_hit or daily_hit:
+                if monthly_hit or daily_hit or method not in CU_ESTIMATES:
                     ep.rps = min(ep.rps, 0.1)
                 delay = max(0, 1.0 / max(ep.rps, 0.001) - (time.monotonic() - ep.last_call))
                 if delay:
@@ -291,37 +351,48 @@ class RpcPool:
     def _write_ledger(self) -> None:
         if not self.ledger_path:
             return
-        self.ledger_path.parent.mkdir(parents=True, exist_ok=True)
-        now = datetime.now(timezone.utc)
-        day = now.strftime("%Y-%m-%d")
-        rows = []
-        for ep in self.endpoints:
-            usage = self._group_usage(ep)
-            endpoint_usage = self._endpoint_usage(ep)
-            monthly_pct = (100 * usage["month_cu"] / ep.monthly_cu_limit if ep.monthly_cu_limit else None)
-            daily_pct = (100 * usage["day_cu"] / ep.daily_cu_limit if ep.daily_cu_limit else None)
-            rows.append({"date": day, "provider": ep.alias, "chain": ep.chain,
+        with self._state_lock:
+            self._rollover_buckets_locked()
+            self.ledger_path.parent.mkdir(parents=True, exist_ok=True)
+            now = self._now_utc()
+            day = now.strftime("%Y-%m-%d")
+            rows = []
+            for ep in self.endpoints:
+                usage = self._group_usage(ep)
+                endpoint_usage = self._endpoint_usage(ep)
+                monthly_complete = not usage.get("month_unpriced_methods")
+                daily_complete = not usage.get("day_unpriced_methods")
+                monthly_pct = (100 * usage["month_cu"] / ep.monthly_cu_limit
+                               if ep.monthly_cu_limit and monthly_complete else None)
+                daily_pct = (100 * usage["day_cu"] / ep.daily_cu_limit
+                             if ep.daily_cu_limit and daily_complete else None)
+                rows.append({"date": day, "provider": ep.alias, "chain": ep.chain,
                          "calls": endpoint_usage["day_calls"],
                          "month_calls": endpoint_usage["month_calls"],
                          "calls_by_method": endpoint_usage["day_by_method"],
                          "month_calls_by_method": endpoint_usage["month_by_method"],
                          "estimated_cu": endpoint_usage["day_cu"],
                          "month_estimated_cu": endpoint_usage["month_cu"],
-                         "cu_estimate_basis": "published method costs; 1000 CU guard for trace/unpriced methods",
+                         "cu_estimate_basis": "published method CU prices; estimate, not provider-metered",
+                         "cu_estimate_state": "complete_for_counted_methods"
+                         if monthly_complete and daily_complete else "unknown_for_unpriced_methods",
+                         "unpriced_methods": sorted(set(usage.get("month_unpriced_methods", [])) |
+                                                     set(usage.get("day_unpriced_methods", []))),
                          "budget_group": ep.budget_group or ep.alias,
                          "group_daily_estimated_cu": usage["day_cu"],
                          "group_monthly_estimated_cu": usage["month_cu"],
                          "external_account_usage_baseline": "unknown" if ep.budget_group else "unknown",
-                         "ledger_monthly_quota_pct_lower_bound": monthly_pct,
-                         "ledger_daily_quota_pct_lower_bound": daily_pct,
+                         "ledger_monthly_quota_pct_estimate": monthly_pct,
+                         "ledger_daily_quota_pct_estimate": daily_pct,
                          "quota_state": ep.quota_state,
                          "chain_id_expected": ep.expected_chain_id,
                          "chain_id_verified": ep.verified_chain_id,
                          "disabled_reason": ep.disabled_reason,
-                         "warning": bool((monthly_pct is not None and monthly_pct >= 80) or
+                         "warning": bool(not monthly_complete or not daily_complete or
+                                         (monthly_pct is not None and monthly_pct >= 80) or
                                          (daily_pct is not None and daily_pct >= 80)),
                          "rate_throttled": bool(ep.rps <= 0.1)})
-        self.ledger_path.write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n")
+            self.ledger_path.write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n")
 
 
 class RpcCallError(RuntimeError):

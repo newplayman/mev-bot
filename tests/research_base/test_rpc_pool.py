@@ -3,6 +3,8 @@ import tempfile
 import unittest
 from urllib.error import HTTPError
 from pathlib import Path
+from datetime import datetime, timezone
+from unittest.mock import patch
 
 from research.base.rpc_pool import Endpoint, RpcCallError, RpcPool, read_env_file
 
@@ -99,6 +101,67 @@ class RpcPoolTests(unittest.TestCase):
         self.assertIn("HTTPError_400", str(ctx.exception))
         self.assertNotIn("secret", str(ctx.exception))
         pool.close()
+
+    def test_utc_day_restart_resets_daily_and_retains_monthly_usage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            now = [datetime(2026, 10, 8, 23, 59, 0, tzinfo=timezone.utc)]
+            path = Path(tmp) / "usage.json"
+            endpoint = Endpoint("mock", "base", "url")
+            pool = RpcPool([endpoint], ledger_path=path,
+                           transport=lambda *_: {"result": "ok"}, sleep=lambda _: None,
+                           clock=lambda: now[0])
+            pool.call("base", "eth_blockNumber")
+            pool.close()
+
+            now[0] = datetime(2026, 10, 9, 0, 1, 0, tzinfo=timezone.utc)
+            restarted = RpcPool([Endpoint("mock", "base", "url")], ledger_path=path,
+                                transport=lambda *_: {"result": "ok"}, sleep=lambda _: None,
+                                clock=lambda: now[0])
+            group = restarted._group_usage(restarted.endpoints[0])
+            endpoint_usage = restarted._endpoint_usage(restarted.endpoints[0])
+            self.assertEqual(group["day_cu"], 0)
+            self.assertEqual(group["month_cu"], 10)
+            self.assertEqual(endpoint_usage["day_calls"], 0)
+            self.assertEqual(endpoint_usage["month_calls"], 1)
+            restarted.call("base", "eth_blockNumber")
+            group = restarted._group_usage(restarted.endpoints[0])
+            self.assertEqual(group["day_cu"], 10)
+            self.assertEqual(group["month_cu"], 20)
+            restarted.close()
+
+    def test_long_running_pool_resets_day_and_month_at_utc_month_rollover(self):
+        now = [datetime(2026, 10, 31, 23, 59, 0, tzinfo=timezone.utc)]
+        ep = Endpoint("mock", "base", "url", monthly_cu_limit=10)
+        pool = RpcPool([ep], transport=lambda *_: {"result": "ok"},
+                       sleep=lambda _: None, clock=lambda: now[0])
+        pool.call("base", "eth_blockNumber")
+        now[0] = datetime(2026, 11, 1, 0, 1, 0, tzinfo=timezone.utc)
+        pool.call("base", "eth_blockNumber")
+        group = pool._group_usage(ep)
+        endpoint_usage = pool._endpoint_usage(ep)
+        self.assertEqual(group["day_cu"], 10)
+        self.assertEqual(group["month_cu"], 10)
+        self.assertEqual(endpoint_usage["day_calls"], 1)
+        self.assertEqual(endpoint_usage["month_calls"], 1)
+        self.assertEqual(ep.rps, 0.5)
+        pool.close()
+
+    def test_unpriced_allowlisted_method_is_unknown_and_rate_limited(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "usage.json"
+            pool = RpcPool([Endpoint("mock", "base", "url", monthly_cu_limit=1000)],
+                           ledger_path=path, transport=lambda *_: {"result": "ok"},
+                           sleep=lambda _: None)
+            with patch("research.base.rpc_pool.READ_METHODS",
+                       frozenset({"future_read"})):
+                self.assertEqual(pool.call("base", "future_read"), "ok")
+            row = json.loads(path.read_text())[0]
+            self.assertEqual(row["cu_estimate_state"], "unknown_for_unpriced_methods")
+            self.assertEqual(row["unpriced_methods"], ["future_read"])
+            self.assertIsNone(row["ledger_monthly_quota_pct_estimate"])
+            self.assertTrue(row["warning"])
+            self.assertTrue(row["rate_throttled"])
+            pool.close()
 
     def test_unknown_quota_is_marked_unknown(self):
         pool = RpcPool([Endpoint("public", "base", "https://public", monthly_cu_limit=None)],

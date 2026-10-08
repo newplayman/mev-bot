@@ -15,7 +15,7 @@
 
 距 head 100,000 块的历史 `eth_call` 成功证明该点可回溯，不代表完整历史范围已被逐段验证。Alchemy 文档列出 Free 套餐支持 Full Archive Data，但本轮没有做全历史扫描。Debug/Trace 失败与免费档文档列出的 Free 不含 Debug API、Trace API 一致；实测只尝试了一笔交易，未运行区块级或筛选式 trace。
 
-RPS 数字只是 3 次调用的低频样本，不表示稳定吞吐上限或服务 SLA。Alchemy Base 在该样本中约 0.359 RPS；每端点客户端默认速率 0.5 RPS。未做压力或持续负载测试。修正后的独立台账按官方已知方法成本与 1000 CU trace 保守记账值重算为 2,406 CU；账户此前使用量仍未知，台账只给本任务累计的下界估值。
+RPS 数字只是 3 次调用的低频样本，不表示稳定吞吐上限或服务 SLA。Alchemy Base 在该样本中约 0.359 RPS；每端点客户端默认速率 0.5 RPS。未做压力或持续负载测试。按官方方法价格重算后，本任务独立台账记录 486 CU 的方法成本估算；这是按已尝试调用估算的工作量，不是供应商计量值。账户既有用量仍未知，故无法给账户余额或使用比例的准确数值。
 
 ## 公共 Flashblocks WebSocket
 
@@ -27,9 +27,9 @@ Base 官方 `base/base` 仓库 `.env.mainnet` 将 `RETH_FB_WEBSOCKET_URL=wss://m
 
 Alchemy 官方定价页当前列出 Free 每月 30M CU，并显示 25 RPS；官方 pricing-plans 文档列出 30M CU，并将 Base Throughput 写为 300 CU/s；Alchemy 2026-08-20 更新的 CU 说明则列 500 CUP/s。官方页面吞吐口径存在差异。本任务从 0.5 RPS 起步且只报告本次样本，不据此推导服务商硬上限。
 
-官方 CU 表确认 `eth_blockNumber` 10 CU、`eth_chainId` 0 CU、`eth_getBlockByNumber` / `eth_getCode` 20 CU、`eth_call` 26 CU、`eth_getLogs` 60 CU。Trace API 在 Free 档不开放，故客户端对 trace 与 CU 表未知方法使用 1000 CU 的保守本地记账值；这是预算保护估值，不宣称为 Alchemy 对该方法的官方价格。失败请求也先按本地估值计数。
+官方 CU 表确认 `eth_blockNumber` 10 CU、`eth_chainId` 0 CU、`eth_getBlockByNumber` / `eth_getCode` 20 CU、`eth_call` 26 CU、`eth_getLogs` 60 CU、`debug_traceTransaction` 40 CU、`trace_transaction` / `trace_filter` 40 CU、`trace_block` 20 CU。虽然免费档不开放 Debug/Trace API，官方方法价格表仍给出了这些方法的 CU。客户端按官方每方法价格记账，尝试请求（包括失败请求）也会计入估算。将来若 allowlist 增加未出现在价格表中的方法，客户端不杜撰该方法 CU，标记估算不完整、隐藏对应 quota 百分比并将速率降至 0.1 RPS。
 
-30M CU 是账号级公布额度，Base / OP 两个端点在同一台账中共用 `alchemy_account` 预算组。账户在本任务开始前已用 CU，以及其他独立任务同时产生的用量，都无法由本任务的 RPC 台账确认，所以账户基线记为 `unknown`；比例只表示本任务可见累计估值占公布月额度的下界，不代表账户真实使用比例或剩余额度。台账按 UTC 日/月累计，重启恢复；同一台账路径由进程排他锁保护。达到已知配置额度的本地估值 80% 后自动降至 0.1 RPS 并记录告警。日额度未由官方来源确认为独立固定值，默认留空；调用者可通过 `Endpoint.daily_cu_limit` 配置。
+30M CU 是账号级公布额度，Base / OP 两个端点在同一台账中共用 `alchemy_account` 预算组。账户在本任务开始前已用 CU，以及其他独立任务同时产生的用量，都无法由本任务的 RPC 台账确认，所以账户基线记为 `unknown`；账本百分比字段只描述本任务估算相对公布额度的比例，不代表账户真实使用比例或剩余额度。台账按 UTC 日/月累计，跨日重启保留月累计、重置日累计；长运行会在每次请求前做桶切换，跨月归零。相同台账路径由进程排他锁保护。达到已知配置额度的本地估值 80% 后自动降至 0.1 RPS 并记录告警。日额度未由官方来源确认为独立固定值，默认留空；调用者可通过 `Endpoint.daily_cu_limit` 配置。
 
 Alchemy 免费 `eth_getLogs` 文档写明 Base / OP 单次跨度 10 blocks，响应上限 150 MB；本轮跨度实测与该跨度限制相符。官方免费档全历史能力不代表无限跨度查询，也不代表一次响应条数固定上限。
 
