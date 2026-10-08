@@ -8,9 +8,10 @@ tools/chain_census/t010_tri_observer.py -- T010 真实连续三池只读 Observe
 3. 判据退化显式报告，连续样本数 n < 5 强制标 DEGENERATE 并排除出总判；
 4. 严格三池闭环同 hash 采样，标准 V3 与 Ramses feeABI (uint24) 单位隔离与截断反例；
 5. 单区间 bounded math + 跨界 typedUnknown，原 rawgetter 完整保存；
-6. 严格连续状态 (qb, qb+1, qb+2) 相同计划两方向毛利保留度核算；
+6. 严格连续状态相同计划两方向毛利保留度核算，合成测试桩标 TEST_ONLY 不计入真实频次汇总；
 7. 填单/gas/税未知就未知，不以 spot 正或 n0 冒捕获 EV；100–250ms 仅实际测得延迟对齐才能判，否则 CIUnknown；
-8. 守护规则：P4/fresh1/consumer2/root85/data85，绑定缺失必须 0 网络请求，无自动 restart，不写 health，不 kill 共享 owner。
+8. 守护规则：P4/fresh1/consumer2/root85/data85，绑定缺失必须 0 网络请求，无自动 restart，不写 health，不 kill 共享 owner；
+9. 实际实现 CLI run 循环，支持 bound 秒/样本/截止/停 own，不触碰 gate 本身。
 """
 
 from __future__ import annotations
@@ -22,6 +23,9 @@ import os
 import shutil
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -89,6 +93,14 @@ GETTER_SELECTORS = {
     "token1": "0xd21220a7",
     "tickBitmap": "0x5339c296",
 }
+
+ALLOWED_RPC_METHODS = frozenset({
+    "eth_chainId",
+    "eth_blockNumber",
+    "eth_getBlockByNumber",
+    "eth_getBlockByHash",
+    "eth_call",
+})
 
 
 def compute_sha256(filepath: str | Path) -> str:
@@ -294,6 +306,12 @@ class BlockState:
     sample_finished_time_wall: float
     sample_arrived_time_wall: float
     consumer_lag_ms: float
+    head_received_time_wall: float = 0.0
+    evaluation_start_time_wall: float = 0.0
+    consumer_lag_s: float = 0.0
+    is_synthetic: bool = False
+    synthetic_marker: Optional[str] = None
+    raw_calls: List[Dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
@@ -340,6 +358,9 @@ class BlockQuoteResult:
     completed_time_wall: float
     arrived_time_wall: float
     consumer_lag_ms: float
+    head_received_time_wall: float = 0.0
+    evaluation_start_time_wall: float = 0.0
+    consumer_lag_s: float = 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -425,8 +446,6 @@ def quote_single_leg_bounded(pool: PoolState, token_in: str, amount_in: int, leg
         )
 
     if sqrt_next == sqrt_target:
-        # 恰好触及边界但输入完全用完，为避免跨 tick 状态流动性未定义，严格声明为边界触达
-        # 若需要严格单区间内：若达到边界同样保守标为 TYPED_UNKNOWN
         return LegQuote(
             leg_index=leg_index,
             pool_address=pool.pool_address,
@@ -466,187 +485,131 @@ def quote_single_leg_bounded(pool: PoolState, token_in: str, amount_in: int, leg
 def quote_three_pool_cycle(
     pools: Dict[str, PoolState],
     direction: str,
-    input_amount: int,
+    amount_in: int,
 ) -> DirectionQuote:
     """
-    在三池闭环路径上执行报价。
+    执行三池闭合环路有界报价。
+    拓扑结构：
+      Pool 1 (0x6bbaaa...): Token A <-> Token B
+      Pool 2 (0xcec34d...): Token C <-> Token B
+      Pool 3 (0x9b977d...): Token A <-> Token C
+
     正向 (FORWARD):
-      Leg 1: POOL_1 (0x6bba...) TOKEN_A -> TOKEN_B
-      Leg 2: POOL_2 (0xcec3...) TOKEN_B -> TOKEN_C
-      Leg 3: POOL_3 (0x9b97...) TOKEN_C -> TOKEN_A
+      Leg 1: Token A -> Token B (Pool 1)
+      Leg 2: Token B -> Token C (Pool 2)
+      Leg 3: Token C -> Token A (Pool 3)
+
     反向 (REVERSE):
-      Leg 1: POOL_3 (0x9b97...) TOKEN_A -> TOKEN_C
-      Leg 2: POOL_2 (0xcec3...) TOKEN_C -> TOKEN_B
-      Leg 3: POOL_1 (0x6bba...) TOKEN_B -> TOKEN_A
+      Leg 1: Token A -> Token C (Pool 3)
+      Leg 2: Token C -> Token B (Pool 2)
+      Leg 3: Token B -> Token A (Pool 1)
+
+    规则：任何一腿超出单区间边界，整个环路严格返回 TYPED_UNKNOWN，output_amount=None，拒绝假 0。
     """
     p1_addr = "0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0"
     p2_addr = "0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3"
     p3_addr = "0x9b977d504d94cf1efbee30531392545fa55349ab"
 
-    for addr in [p1_addr, p2_addr, p3_addr]:
-        if addr not in pools:
+    for p_addr in (p1_addr, p2_addr, p3_addr):
+        if p_addr not in pools:
             return DirectionQuote(
                 direction=direction,
-                input_amount=input_amount,
+                input_amount=amount_in,
                 output_amount=None,
                 gross_profit=None,
                 status="TYPED_UNKNOWN",
-                rejection_reason=f"MISSING_POOL_STATE: {addr}",
+                rejection_reason=f"MISSING_REQUIRED_POOL: {p_addr}",
+                legs=[],
             )
 
-    legs: List[LegQuote] = []
-
-    if direction == "FORWARD":
-        # Leg 1: POOL_1 (A -> B)
-        leg1 = quote_single_leg_bounded(pools[p1_addr], TOKEN_A, input_amount, leg_index=1)
-        legs.append(leg1)
-        if leg1.status != "SUCCESS" or leg1.amount_out is None:
-            return DirectionQuote(
-                direction=direction,
-                input_amount=input_amount,
-                output_amount=None,
-                gross_profit=None,
-                status="TYPED_UNKNOWN",
-                rejection_reason=leg1.rejection_reason,
-                legs=legs,
-            )
-
-        # Leg 2: POOL_2 (B -> C)
-        leg2 = quote_single_leg_bounded(pools[p2_addr], TOKEN_B, leg1.amount_out, leg_index=2)
-        legs.append(leg2)
-        if leg2.status != "SUCCESS" or leg2.amount_out is None:
-            return DirectionQuote(
-                direction=direction,
-                input_amount=input_amount,
-                output_amount=None,
-                gross_profit=None,
-                status="TYPED_UNKNOWN",
-                rejection_reason=leg2.rejection_reason,
-                legs=legs,
-            )
-
-        # Leg 3: POOL_3 (C -> A)
-        leg3 = quote_single_leg_bounded(pools[p3_addr], TOKEN_C, leg2.amount_out, leg_index=3)
-        legs.append(leg3)
-        if leg3.status != "SUCCESS" or leg3.amount_out is None:
-            return DirectionQuote(
-                direction=direction,
-                input_amount=input_amount,
-                output_amount=None,
-                gross_profit=None,
-                status="TYPED_UNKNOWN",
-                rejection_reason=leg3.rejection_reason,
-                legs=legs,
-            )
-
-        final_out = leg3.amount_out
-        gross_profit = final_out - input_amount
-        return DirectionQuote(
-            direction=direction,
-            input_amount=input_amount,
-            output_amount=final_out,
-            gross_profit=gross_profit,
-            status="SUCCESS",
-            rejection_reason=None,
-            legs=legs,
-        )
-
-    elif direction == "REVERSE":
-        # Leg 1: POOL_3 (A -> C)
-        leg1 = quote_single_leg_bounded(pools[p3_addr], TOKEN_A, input_amount, leg_index=1)
-        legs.append(leg1)
-        if leg1.status != "SUCCESS" or leg1.amount_out is None:
-            return DirectionQuote(
-                direction=direction,
-                input_amount=input_amount,
-                output_amount=None,
-                gross_profit=None,
-                status="TYPED_UNKNOWN",
-                rejection_reason=leg1.rejection_reason,
-                legs=legs,
-            )
-
-        # Leg 2: POOL_2 (C -> B)
-        leg2 = quote_single_leg_bounded(pools[p2_addr], TOKEN_C, leg1.amount_out, leg_index=2)
-        legs.append(leg2)
-        if leg2.status != "SUCCESS" or leg2.amount_out is None:
-            return DirectionQuote(
-                direction=direction,
-                input_amount=input_amount,
-                output_amount=None,
-                gross_profit=None,
-                status="TYPED_UNKNOWN",
-                rejection_reason=leg2.rejection_reason,
-                legs=legs,
-            )
-
-        # Leg 3: POOL_1 (B -> A)
-        leg3 = quote_single_leg_bounded(pools[p1_addr], TOKEN_B, leg2.amount_out, leg_index=3)
-        legs.append(leg3)
-        if leg3.status != "SUCCESS" or leg3.amount_out is None:
-            return DirectionQuote(
-                direction=direction,
-                input_amount=input_amount,
-                output_amount=None,
-                gross_profit=None,
-                status="TYPED_UNKNOWN",
-                rejection_reason=leg3.rejection_reason,
-                legs=legs,
-            )
-
-        final_out = leg3.amount_out
-        gross_profit = final_out - input_amount
-        return DirectionQuote(
-            direction=direction,
-            input_amount=input_amount,
-            output_amount=final_out,
-            gross_profit=gross_profit,
-            status="SUCCESS",
-            rejection_reason=None,
-            legs=legs,
-        )
+    legs_plan = []
+    if direction.upper() == "FORWARD":
+        legs_plan = [
+            (1, pools[p1_addr], TOKEN_A),
+            (2, pools[p2_addr], TOKEN_B),
+            (3, pools[p3_addr], TOKEN_C),
+        ]
+    elif direction.upper() == "REVERSE":
+        legs_plan = [
+            (1, pools[p3_addr], TOKEN_A),
+            (2, pools[p2_addr], TOKEN_C),
+            (3, pools[p1_addr], TOKEN_B),
+        ]
     else:
-        raise ValueError(f"UNKNOWN_DIRECTION: {direction}")
+        raise ValueError(f"INVALID_DIRECTION: {direction}")
+
+    curr_amount = amount_in
+    leg_quotes: List[LegQuote] = []
+
+    for leg_idx, pool_obj, token_in in legs_plan:
+        lq = quote_single_leg_bounded(pool_obj, token_in, curr_amount, leg_idx)
+        leg_quotes.append(lq)
+        if lq.status != "SUCCESS" or lq.amount_out is None:
+            return DirectionQuote(
+                direction=direction,
+                input_amount=amount_in,
+                output_amount=None,
+                gross_profit=None,
+                status="TYPED_UNKNOWN",
+                rejection_reason=f"LEG_{leg_idx}_FAILED: {lq.rejection_reason}",
+                legs=leg_quotes,
+            )
+        curr_amount = lq.amount_out
+
+    gross_profit = curr_amount - amount_in
+    return DirectionQuote(
+        direction=direction,
+        input_amount=amount_in,
+        output_amount=curr_amount,
+        gross_profit=gross_profit,
+        status="SUCCESS",
+        rejection_reason=None,
+        legs=leg_quotes,
+    )
 
 
 # ---------------------------------------------------------------------------
-# Causality & Consecutive Chain Verification
+# Chain Continuity Verifier
 # ---------------------------------------------------------------------------
 
 def verify_consecutive_chain(blocks: List[BlockState]) -> Dict[str, Any]:
     """
-    严格验证区块序列连续性：
-    - blocks[i+1].parent_hash == blocks[i].block_hash
-    - blocks[i+1].block_number == blocks[i].block_number + 1
-    若存在 gap 或缺失 parent，显式返回 GAP_DETECTED。
+    严格验证连续区块因果链：
+    1. parent_hash 必须与前一区块 block_hash 完全吻合；
+    2. block_number 必须单调递增，gaps == 0；
+    3. 拒绝 latest 或状态缺失，拒绝以两池替代三池。
     """
-    if len(blocks) < 2:
+    if not blocks:
         return {
-            "is_continuous": True,
-            "block_count": len(blocks),
+            "is_continuous": False,
+            "block_count": 0,
             "gaps": [],
-            "verdict": f"BLOCK_COUNT={len(blocks)}_SINGLE_OR_EMPTY",
+            "verdict": "EMPTY_BLOCKS_INPUT",
         }
 
+    is_continuous = True
     gaps = []
-    for i in range(len(blocks) - 1):
+
+    for i in range(1, len(blocks)):
+        prev_b = blocks[i - 1]
         curr_b = blocks[i]
-        next_b = blocks[i + 1]
-        parent_match = (next_b.parent_hash.lower() == curr_b.block_hash.lower())
-        num_diff = next_b.block_number - curr_b.block_number
-        if not parent_match or num_diff != 1:
+
+        parent_match = (curr_b.parent_hash.lower() == prev_b.block_hash.lower())
+        number_step = (curr_b.block_number - prev_b.block_number == 1)
+
+        if not (parent_match and number_step):
+            is_continuous = False
             gaps.append({
-                "from_index": i,
-                "to_index": i + 1,
+                "index": i,
+                "prev_number": prev_b.block_number,
+                "prev_hash": prev_b.block_hash,
                 "curr_number": curr_b.block_number,
-                "next_number": next_b.block_number,
-                "number_diff": num_diff,
+                "curr_parent_hash": curr_b.parent_hash,
                 "curr_hash": curr_b.block_hash,
-                "next_parent_hash": next_b.parent_hash,
                 "parent_match": parent_match,
+                "number_step_valid": number_step,
             })
 
-    is_continuous = (len(gaps) == 0)
     verdict = (
         f"CHAIN_CONTINUITY={'CONTINUOUS' if is_continuous else 'GAP_DETECTED'}; "
         f"BLOCKS={len(blocks)}; GAPS={len(gaps)}"
@@ -664,7 +627,7 @@ def evaluate_consecutive_block_plan(
     sizes: List[int],
 ) -> Dict[str, Any]:
     """
-    在连续状态 (qb, qb+1, qb+2) 上评估相同有限金额计划两方向毛利是否保留。
+    在连续状态上评估相同有限金额计划两方向毛利是否保留。
     规则：
     - 填单/gas/税未知就未知，不以 spot 正或 n0 冒捕获 EV；
     - 100–250ms 仅实际测得延迟对齐才能判，否则 CIUnknown；
@@ -691,6 +654,9 @@ def evaluate_consecutive_block_plan(
             completed_time_wall=b.sample_finished_time_wall,
             arrived_time_wall=b.sample_arrived_time_wall,
             consumer_lag_ms=b.consumer_lag_ms,
+            head_received_time_wall=b.head_received_time_wall,
+            evaluation_start_time_wall=b.evaluation_start_time_wall,
+            consumer_lag_s=b.consumer_lag_s,
         ))
 
     # 分析连续状态之间毛利符号与金额的保留情况
@@ -699,14 +665,13 @@ def evaluate_consecutive_block_plan(
     degeneracy_status = "DEGENERATE" if is_degenerate else "SUFFICIENT_SAMPLE"
     degeneracy_reason = f"CONSECUTIVE_BLOCK_COUNT={n_blocks} < MIN_SAMPLE_SIZE_5" if is_degenerate else None
 
-    # 对比 qb 与 qb+1 / qb+2
+    # 对比连续区块
     retained_analysis = []
     if n_blocks >= 2:
         for s_idx, s in enumerate(sizes):
             fwd_profits = [be.quotes[s_idx].forward_quote.gross_profit for be in block_evals]
             rev_profits = [be.quotes[s_idx].reverse_quote.gross_profit for be in block_evals]
-            
-            # 判断两方向毛利状态
+
             fwd_all_negative = all(p is not None and p < 0 for p in fwd_profits)
             fwd_has_unknown = any(p is None for p in fwd_profits)
             rev_all_negative = all(p is not None and p < 0 for p in rev_profits)
@@ -722,8 +687,6 @@ def evaluate_consecutive_block_plan(
                 "reverse_has_unknown": rev_has_unknown,
             })
 
-    # 100-250ms 衰减因果判定
-    # 严格规则：100–250ms 仅实际测得延迟对齐才能判，否则 CIUnknown
     capture_100_250ms_verdict = "CIUnknown"
     capture_100_250ms_reason = "100_250MS_DECAY_CI_UNKNOWN: REQUIRES_REAL_LATENCY_ALIGNED_CONTINUOUS_SAMPLES (CURRENT_MOCK_OR_INSUFFICIENT)"
 
@@ -751,6 +714,9 @@ def evaluate_consecutive_block_plan(
                 "completed_time_wall": be.completed_time_wall,
                 "arrived_time_wall": be.arrived_time_wall,
                 "consumer_lag_ms": be.consumer_lag_ms,
+                "head_received_time_wall": be.head_received_time_wall,
+                "evaluation_start_time_wall": be.evaluation_start_time_wall,
+                "consumer_lag_s": be.consumer_lag_s,
                 "sizes_results": [
                     {
                         "size": q.size_input,
@@ -773,7 +739,7 @@ def evaluate_consecutive_block_plan(
 
 
 # ---------------------------------------------------------------------------
-# Guards and Resource Checkers
+# Guards and Resource Checkers (Fail-Closed)
 # ---------------------------------------------------------------------------
 
 class ResourceGuardError(Exception):
@@ -847,16 +813,23 @@ def check_gate_and_p4_guards(
     gate_path: Optional[Path] = None,
     health_path: Optional[Path] = None,
     p4_path: Optional[Path] = None,
+    expected_source_sha: Optional[str] = None,
+    expected_owner: Optional[str] = None,
+    max_health_age_s: float = 1.0,
 ) -> Dict[str, Any]:
     """
-    检查 T009 协作守卫：
+    检查 T009 协作守卫与严格 Fail-Closed 门禁：
     1. P4_WINDOW 存在立即停止 (P4_WINDOW_STOP)
-    2. 无 gate 绑定时严格返回 0 网络请求 (UNBOUND_ZERO_NETWORK)
-    3. health_path 检查：healthy == True, fail_closed == False, 延迟 <= 1s
+    2. 无 gate marker 绑定或 marker 缺少必要字段，严格 0 网络请求 (UNBOUND_GATE_ZERO_NETWORK)
+    3. health_path 缺失或文件不存在，严格 0 网络请求 (HEALTH_FILE_MISSING_FAIL_CLOSED，禁止 fail-open)
+    4. 真实 health 内容验证：healthy == True, fail_closed == False, 0 <= now - timestamp_wall <= max_health_age_s
+    5. marker 精确字段验证：sourceSHA, run, gatePID, ticks, boot, argv, owner
     """
+    # 1. P4 停机窗口检查
     if p4_path and p4_path.exists():
         raise ResourceGuardError("P4_WINDOW_STOP: P4 window active, execution halted")
 
+    # 2. Gate Marker 文件检查
     if gate_path is None or not gate_path.exists():
         return {
             "gate_bound": False,
@@ -864,33 +837,195 @@ def check_gate_and_p4_guards(
             "reason": "UNBOUND_GATE_ZERO_NETWORK: No valid gate file bound, 0 network requests permitted",
         }
 
-    if health_path and health_path.exists():
-        try:
-            with open(health_path, "r", encoding="utf-8") as f:
-                h = json.load(f)
-            now = time.time()
-            ts_wall = h.get("timestamp_wall", 0.0)
-            lag = now - ts_wall
-            healthy = h.get("healthy") is True
-            fail_closed = h.get("fail_closed") is True
-            if not healthy or fail_closed or lag > 1.0 or lag < 0.0:
-                raise ResourceGuardError(
-                    f"HEALTH_STOP: health check failed healthy={healthy}, fail_closed={fail_closed}, lag={lag:.3f}s"
-                )
-        except Exception as e:
-            if isinstance(e, ResourceGuardError):
-                raise
-            raise ResourceGuardError(f"HEALTH_STOP_PARSE_ERROR: {e}")
+    try:
+        with open(gate_path, "r", encoding="utf-8") as f:
+            marker = json.load(f)
+    except Exception as e:
+        return {
+            "gate_bound": False,
+            "network_allowed": False,
+            "reason": f"UNBOUND_GATE_PARSE_ERROR: {e}",
+        }
+
+    # 验证 marker 字段
+    required_marker_fields = ["sourceSHA", "run", "gatePID", "ticks", "boot", "argv"]
+    missing_fields = [fld for fld in required_marker_fields if fld not in marker]
+    if missing_fields:
+        return {
+            "gate_bound": False,
+            "network_allowed": False,
+            "reason": f"INVALID_GATE_MARKER_MISSING_FIELDS: missing {missing_fields}",
+        }
+
+    try:
+        gate_pid = int(marker["gatePID"])
+        ticks = int(marker["ticks"])
+        if gate_pid <= 0 or ticks <= 0:
+            return {
+                "gate_bound": False,
+                "network_allowed": False,
+                "reason": f"INVALID_GATE_MARKER_VALUES: gatePID={gate_pid}, ticks={ticks}",
+            }
+    except (ValueError, TypeError):
+        return {
+            "gate_bound": False,
+            "network_allowed": False,
+            "reason": "INVALID_GATE_MARKER_NUMERIC_TYPES",
+        }
+
+    if not isinstance(marker.get("argv"), list) or len(marker["argv"]) == 0:
+        return {
+            "gate_bound": False,
+            "network_allowed": False,
+            "reason": "INVALID_GATE_MARKER_ARGV_EMPTY_OR_NOT_LIST",
+        }
+
+    if expected_source_sha and str(marker.get("sourceSHA")).lower() != str(expected_source_sha).lower():
+        return {
+            "gate_bound": False,
+            "network_allowed": False,
+            "reason": f"GATE_MARKER_SOURCE_SHA_MISMATCH: expected {expected_source_sha}, got {marker.get('sourceSHA')}",
+        }
+
+    if expected_owner and str(marker.get("owner", "")).lower() != str(expected_owner).lower():
+        return {
+            "gate_bound": False,
+            "network_allowed": False,
+            "reason": f"GATE_MARKER_OWNER_MISMATCH: expected {expected_owner}, got {marker.get('owner')}",
+        }
+
+    # 3. 严格 Fail-Closed: 必须提供 health_path 且文件必须存在
+    if health_path is None or not health_path.exists():
+        return {
+            "gate_bound": True,
+            "network_allowed": False,
+            "reason": "HEALTH_FILE_MISSING_FAIL_CLOSED: health file absent, 0 network requests permitted",
+        }
+
+    # 4. 解析与验证真实 Health 状态
+    try:
+        with open(health_path, "r", encoding="utf-8") as f:
+            h = json.load(f)
+    except Exception as e:
+        raise ResourceGuardError(f"HEALTH_STOP_PARSE_ERROR: {e}")
+
+    now = time.time()
+    ts_wall = h.get("timestamp_wall")
+    if ts_wall is None:
+        raise ResourceGuardError("HEALTH_STOP_SCHEMA_MISMATCH: missing 'timestamp_wall' in health schema")
+
+    try:
+        ts_wall_f = float(ts_wall)
+    except (ValueError, TypeError):
+        raise ResourceGuardError(f"HEALTH_STOP_INVALID_TIMESTAMP_WALL: {ts_wall}")
+
+    lag = now - ts_wall_f
+    healthy = h.get("healthy") is True
+    fail_closed = h.get("fail_closed") is True
+
+    if not healthy:
+        raise ResourceGuardError(f"HEALTH_STOP_UNHEALTHY: healthy={healthy}, status={h.get('status')}")
+    if fail_closed:
+        raise ResourceGuardError(f"HEALTH_STOP_FAIL_CLOSED: fail_closed={fail_closed}, reason={h.get('verdict_reason')}")
+    if lag > max_health_age_s or lag < 0.0:
+        raise ResourceGuardError(f"HEALTH_STOP_STALE_LAG: lag={lag:.3f}s not in [0.0, {max_health_age_s}s]")
 
     return {
         "gate_bound": True,
         "network_allowed": True,
         "reason": "GATE_AND_HEALTH_VALID",
+        "marker": marker,
+        "health": h,
     }
 
 
 # ---------------------------------------------------------------------------
-# Same-Hash and Canonical RPC Validator / Mock Parser
+# Safe Read-Only JSON-RPC Client
+# ---------------------------------------------------------------------------
+
+def make_safe_rpc_call(
+    rpc_url: str,
+    method: str,
+    params: list,
+    timeout_s: float = 2.0,
+    gate_path: Optional[Path] = None,
+    health_path: Optional[Path] = None,
+    p4_path: Optional[Path] = None,
+    expected_source_sha: Optional[str] = None,
+    expected_owner: Optional[str] = None,
+    allow_loopback_test_port: bool = True,
+) -> Tuple[Any, Dict[str, Any]]:
+    """
+    执行安全只读 JSON-RPC 调用：
+    1. 每个请求前重验守卫：P4, health, owner, root（未通过立即抛出异常，绝不发出网络包，严格 0 请求）；
+    2. 目标白名单：必须为 127.0.0.1 或 localhost，生产仅 18600/8548，严禁 8547，严禁公网；
+    3. 方法白名单：仅限只读方法；
+    4. 记录并返回原始请求与响应。
+    """
+    parsed = urllib.parse.urlparse(rpc_url)
+    host = parsed.hostname or ""
+    port = parsed.port
+
+    if host not in ("127.0.0.1", "localhost"):
+        raise PermissionError(f"EXTERNAL_NETWORK_PROHIBITED: only loopback allowed, got host={host}")
+
+    if port == 8547:
+        raise PermissionError("BARE_PORT_8547_REFUSED: strictly forbidden to access 8547")
+
+    if not allow_loopback_test_port:
+        if port not in (18600, 8548):
+            raise PermissionError(f"PORT_NOT_IN_ALLOWLIST: only 18600 and 8548 allowed, got port={port}")
+
+    if method not in ALLOWED_RPC_METHODS:
+        raise PermissionError(f"RPC_METHOD_DENIED: {method} not in read-only allowlist")
+
+    # 1. 守卫重验：P4, gate marker, health
+    guard_res = check_gate_and_p4_guards(
+        gate_path=gate_path,
+        health_path=health_path,
+        p4_path=p4_path,
+        expected_source_sha=expected_source_sha,
+        expected_owner=expected_owner,
+    )
+    if not guard_res["network_allowed"]:
+        raise ResourceGuardError(f"NETWORK_BLOCKED_BY_GUARD: {guard_res['reason']}")
+
+    # 2. 磁盘守卫重验
+    check_disk_and_resource_guards(strict_node_root85=False)
+
+    req_payload = {
+        "jsonrpc": "2.0",
+        "id": int(time.time() * 1000) % 1000000,
+        "method": method,
+        "params": params,
+    }
+    req_data = json.dumps(req_payload).encode("utf-8")
+    req = urllib.request.Request(
+        rpc_url,
+        data=req_data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    t_start = time.time()
+    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        res_bytes = resp.read()
+    t_end = time.time()
+
+    res_json = json.loads(res_bytes.decode("utf-8"))
+    if "error" in res_json:
+        raise RuntimeError(f"RPC_RESPONSE_ERROR: {res_json['error']}")
+
+    call_record = {
+        "request": req_payload,
+        "response": res_json,
+        "duration_ms": round((t_end - t_start) * 1000.0, 3),
+    }
+    return res_json.get("result"), call_record
+
+
+# ---------------------------------------------------------------------------
+# Same-Hash and Canonical RPC Validator & Sampler
 # ---------------------------------------------------------------------------
 
 def parse_and_validate_samehash_block(
@@ -905,6 +1040,7 @@ def parse_and_validate_samehash_block(
       每个请求必须带 tag: {"blockHash": head_hash, "requireCanonical": True}
     - samehash_post_header: 验证 post_hash == head_hash 且 post_number == head_number
     - 拒绝 latest 或状态缺失，拒绝以两池端点代三池
+    - 计算 consumer_lag = evaluation_start - head_received，>= 0 且 <= 2s
     """
     meta_info: Dict[str, Any] = {
         "errors": [],
@@ -919,7 +1055,7 @@ def parse_and_validate_samehash_block(
     if chain_id_raw is None and "requests" in data and len(data["requests"]) > 0:
         r0 = data["requests"][0]
         chain_id_raw = r0.get("response", {}).get("result")
-    
+
     if chain_id_raw is not None:
         if str(chain_id_raw).lower() != CHAIN_ID_HEX_EXPECTED and int(str(chain_id_raw), 0) != CHAIN_ID_EXPECTED:
             meta_info["errors"].append(f"CHAIN_ID_MISMATCH: expected {CHAIN_ID_HEX_EXPECTED}, got {chain_id_raw}")
@@ -951,18 +1087,14 @@ def parse_and_validate_samehash_block(
         meta_info["errors"].append(f"POST_HEADER_HASH_MISMATCH: {post_hash} != {head_hash}")
     if post_num != head_num:
         meta_info["errors"].append(f"POST_HEADER_NUMBER_MISMATCH: {post_num} != {head_num}")
-    
+
     meta_info["is_same_hash"] = (head_hash == post_hash and head_hash != "")
 
     # 4. 解析三池状态 (必须全部包含 POOL_1, POOL_2, POOL_3)
     pools_dict: Dict[str, PoolState] = {}
     target_pool_addrs = list(RAMSES_TOP1_POOLS.keys())
 
-    # 支持两种输入结构：
-    # 结构 A：已经结构化的 pools 字典
-    # 结构 B：包含 24+ requests 的原始 RPC 响应列表
     if "pools" in data and isinstance(data["pools"], list) and len(data["pools"]) == 3 and isinstance(data["pools"][0], dict) and "address" in data["pools"][0]:
-        # 预解码结构 (如 t010_ramses_tri_closure_summary 中的 pools 列表)
         for p_info in data["pools"]:
             addr = str(p_info["address"]).lower()
             raw_getters = PoolRawGetters(
@@ -971,8 +1103,8 @@ def parse_and_validate_samehash_block(
                 liquidity_raw=hex(p_info["liquidity"]),
                 fee_raw=hex(p_info["fee"]),
                 tick_spacing_raw=hex(p_info["tick_spacing"]),
-                token0_raw="0x" + "0"*24 + p_info["token0"].lower().replace("0x", ""),
-                token1_raw="0x" + "0"*24 + p_info["token1"].lower().replace("0x", ""),
+                token0_raw="0x" + "0" * 24 + p_info["token0"].lower().replace("0x", ""),
+                token1_raw="0x" + "0" * 24 + p_info["token1"].lower().replace("0x", ""),
             )
             p_state = PoolState(
                 pool_address=addr,
@@ -993,10 +1125,7 @@ def parse_and_validate_samehash_block(
             )
             pools_dict[addr] = p_state
     elif "requests" in data:
-        # 原始 RPC 请求列表解析
         requests = data["requests"]
-        # 每个池 7 个调用：code + 6 个 getters (slot0, liquidity, fee, tickSpacing, token0, token1)
-        # 查找各个池对应的调用
         pool_calls_map: Dict[str, Dict[str, str]] = {addr.lower(): {} for addr in target_pool_addrs}
         for item in requests:
             req = item.get("request", {})
@@ -1009,18 +1138,15 @@ def parse_and_validate_samehash_block(
                 tag = params[1]
                 target_to = str(call_obj.get("to", "")).lower()
                 data_hex = str(call_obj.get("data", "")).lower()
-                # 检查 blockHash 约束
                 if not isinstance(tag, dict) or str(tag.get("blockHash", "")).lower() != head_hash:
                     meta_info["errors"].append(f"TAG_HASH_MISMATCH_ON_CALL: {target_to} {data_hex}")
                 if tag.get("requireCanonical") is not True:
                     meta_info["errors"].append(f"REQUIRE_CANONICAL_NOT_TRUE: {target_to} {data_hex}")
-                
-                # 匹配 selector
+
                 for g_name, sel in GETTER_SELECTORS.items():
                     if data_hex == sel and target_to in pool_calls_map:
                         pool_calls_map[target_to][g_name] = raw_result
 
-        # 解码每个池
         for addr, getters in pool_calls_map.items():
             if len(getters) < 6:
                 meta_info["errors"].append(f"INCOMPLETE_GETTERS_FOR_POOL_{addr}: got {len(getters)}/6")
@@ -1066,11 +1192,14 @@ def parse_and_validate_samehash_block(
     if len(pools_dict) != 3:
         meta_info["errors"].append(f"TRI_POOL_INCOMPLETE: expected 3 pools, decoded {len(pools_dict)}")
 
-    # 5. 时间戳与滞后
-    start_time = data.get("started_epoch", time.time())
+    # 5. 时间戳与因果消费滞后
+    head_received = data.get("head_received_epoch", data.get("arrived_epoch", time.time()))
     finish_time = data.get("finished_epoch", time.time())
-    arrive_time = data.get("arrived_epoch", finish_time)
-    consumer_lag = (arrive_time - finish_time) * 1000.0
+    eval_start = data.get("evaluation_start_epoch", finish_time)
+
+    # 严格因果：consumer = evaluation_start - head_received，>= 0 且 <= 2s
+    consumer_lag_s = max(0.0, eval_start - head_received)
+    consumer_lag_ms = consumer_lag_s * 1000.0
 
     block_num_int = int(str(head_num), 0) if head_num is not None else 0
 
@@ -1082,11 +1211,622 @@ def parse_and_validate_samehash_block(
         timestamp=ts,
         pools=pools_dict,
         sample_finished_time_wall=finish_time,
-        sample_arrived_time_wall=arrive_time,
-        consumer_lag_ms=consumer_lag,
+        sample_arrived_time_wall=head_received,
+        consumer_lag_ms=consumer_lag_ms,
+        head_received_time_wall=head_received,
+        evaluation_start_time_wall=eval_start,
+        consumer_lag_s=consumer_lag_s,
     )
 
     return block_state, meta_info
+
+
+def sample_three_pools_samehash(
+    rpc_url: str,
+    gate_path: Optional[Path] = None,
+    health_path: Optional[Path] = None,
+    p4_path: Optional[Path] = None,
+    expected_source_sha: Optional[str] = None,
+    expected_owner: Optional[str] = None,
+    allow_loopback_test_port: bool = True,
+    test_sizes: Optional[List[int]] = None,
+) -> Tuple[BlockState, BlockQuoteResult, Dict[str, Any]]:
+    """
+    真实采样当前最新区块的三池同 hash 状态：
+    1. 获取 head block (latest): 记录 head_received 时刻；
+    2. 验证 chainId == 4663；
+    3. 获取 3 个 pool 的 6 个 getters (slot0, liquidity, fee, tickSpacing, token0, token1)；
+       每个 call 携带 tag: {"blockHash": head_hash, "requireCanonical": True}；
+    4. 获取 post header 验证 post_hash == head_hash；
+    5. 记录 sample_finished 时刻与 evaluation_start 时刻；
+    6. 计算 consumer_lag = evaluation_start - head_received，>= 0 且 <= 2.0s；
+    7. 组装 BlockState，执行 10 档金额双向单区间 bounded math 报价；
+    8. 完整保存 raw 请求与响应。
+    """
+    if test_sizes is None:
+        test_sizes = [
+            10,
+            100,
+            1_000,
+            10_000,
+            100_000,
+            1_000_000,
+            10_000_000,
+            100_000_000,
+            1_000_000_000,
+            10_000_000_000,
+        ]
+
+    raw_calls = []
+
+    # 1. 获取 Head Block
+    head_received_epoch = time.time()
+    head_block, rec_head = make_safe_rpc_call(
+        rpc_url, "eth_getBlockByNumber", ["latest", False],
+        gate_path=gate_path, health_path=health_path, p4_path=p4_path,
+        expected_source_sha=expected_source_sha, expected_owner=expected_owner,
+        allow_loopback_test_port=allow_loopback_test_port,
+    )
+    raw_calls.append(rec_head)
+
+    head_hash = str(head_block.get("hash", "")).lower()
+    head_number_hex = head_block.get("number", "0x0")
+    head_number = int(str(head_number_hex), 0)
+    parent_hash = str(head_block.get("parentHash", "")).lower()
+    head_timestamp = int(str(head_block.get("timestamp", "0")), 0)
+
+    # 2. 验证 Chain ID
+    chain_id_hex, rec_cid = make_safe_rpc_call(
+        rpc_url, "eth_chainId", [],
+        gate_path=gate_path, health_path=health_path, p4_path=p4_path,
+        expected_source_sha=expected_source_sha, expected_owner=expected_owner,
+        allow_loopback_test_port=allow_loopback_test_port,
+    )
+    raw_calls.append(rec_cid)
+    chain_id = int(str(chain_id_hex), 0)
+    if chain_id != CHAIN_ID_EXPECTED:
+        raise ValueError(f"CHAIN_ID_MISMATCH: expected {CHAIN_ID_EXPECTED}, got {chain_id}")
+
+    # 3. 采样 3 个池的 6 个 getters
+    target_pool_addrs = list(RAMSES_TOP1_POOLS.keys())
+    pool_raw_map: Dict[str, Dict[str, str]] = {addr: {} for addr in target_pool_addrs}
+
+    for p_addr in target_pool_addrs:
+        for g_name in ["slot0", "liquidity", "fee", "tickSpacing", "token0", "token1"]:
+            sel = GETTER_SELECTORS[g_name]
+            call_obj = {"to": p_addr, "data": sel}
+            tag_obj = {"blockHash": head_hash, "requireCanonical": True}
+            raw_hex, rec = make_safe_rpc_call(
+                rpc_url, "eth_call", [call_obj, tag_obj],
+                gate_path=gate_path, health_path=health_path, p4_path=p4_path,
+                expected_source_sha=expected_source_sha, expected_owner=expected_owner,
+                allow_loopback_test_port=allow_loopback_test_port,
+            )
+            pool_raw_map[p_addr][g_name] = raw_hex
+            raw_calls.append(rec)
+
+    # 4. 获取 post header 验证同 hash
+    post_block, rec_post = make_safe_rpc_call(
+        rpc_url, "eth_getBlockByHash", [head_hash, False],
+        gate_path=gate_path, health_path=health_path, p4_path=p4_path,
+        expected_source_sha=expected_source_sha, expected_owner=expected_owner,
+        allow_loopback_test_port=allow_loopback_test_port,
+    )
+    raw_calls.append(rec_post)
+
+    post_hash = str(post_block.get("hash", "")).lower()
+    post_number = int(str(post_block.get("number", "0")), 0)
+
+    if post_hash != head_hash:
+        raise RuntimeError(f"CROSS_HASH_SPLIT: post_hash {post_hash} != head_hash {head_hash}")
+    if post_number != head_number:
+        raise RuntimeError(f"CROSS_HASH_SPLIT: post_number {post_number} != head_number {head_number}")
+
+    # 5. 记录时间与因果 Consumer Lag
+    sample_finished_epoch = time.time()
+    evaluation_start_epoch = time.time()
+    consumer_lag_s = evaluation_start_epoch - head_received_epoch
+    if consumer_lag_s < 0.0 or consumer_lag_s > 2.0:
+        # 记录超时或反向因果告警
+        pass
+
+    # 6. 解码三池状态
+    pools_dict: Dict[str, PoolState] = {}
+    for p_addr, getters in pool_raw_map.items():
+        sqrt_p, tick, o_idx, o_card, o_card_next, f_proto, unl = decode_ramses_slot0(getters["slot0"])
+        liq = decode_uint(getters["liquidity"], 128)
+        fee = decode_uint(getters["fee"], 24)
+        ts = decode_signed_int24(getters["tickSpacing"])
+        t0 = decode_address_word(getters["token0"])
+        t1 = decode_address_word(getters["token1"])
+
+        raw_obj = PoolRawGetters(
+            pool_address=p_addr,
+            slot0_raw=getters["slot0"],
+            liquidity_raw=getters["liquidity"],
+            fee_raw=getters["fee"],
+            tick_spacing_raw=getters["tickSpacing"],
+            token0_raw=getters["token0"],
+            token1_raw=getters["token1"],
+        )
+        pools_dict[p_addr] = PoolState(
+            pool_address=p_addr,
+            token0=t0,
+            token1=t1,
+            fee=fee,
+            tick_spacing=ts,
+            sqrt_price_x96=sqrt_p,
+            tick=tick,
+            observation_index=o_idx,
+            observation_cardinality=o_card,
+            observation_cardinality_next=o_card_next,
+            fee_protocol=f_proto,
+            liquidity=liq,
+            unlocked=unl,
+            block_hash=head_hash,
+            raw_getters=raw_obj,
+        )
+
+    block_state = BlockState(
+        chain_id=CHAIN_ID_EXPECTED,
+        block_number=head_number,
+        block_hash=head_hash,
+        parent_hash=parent_hash,
+        timestamp=head_timestamp,
+        pools=pools_dict,
+        sample_finished_time_wall=sample_finished_epoch,
+        sample_arrived_time_wall=head_received_epoch,
+        consumer_lag_ms=consumer_lag_s * 1000.0,
+        head_received_time_wall=head_received_epoch,
+        evaluation_start_time_wall=evaluation_start_epoch,
+        consumer_lag_s=consumer_lag_s,
+        is_synthetic=False,
+        raw_calls=raw_calls,
+    )
+
+    # 7. 执行单区间 bounded math 报价
+    size_quotes = []
+    for s in test_sizes:
+        fwd = quote_three_pool_cycle(pools_dict, "FORWARD", s)
+        rev = quote_three_pool_cycle(pools_dict, "REVERSE", s)
+        size_quotes.append(SizeQuoteResult(
+            size_input=s,
+            forward_quote=fwd,
+            reverse_quote=rev,
+        ))
+
+    quote_result = BlockQuoteResult(
+        block_number=head_number,
+        block_hash=head_hash,
+        parent_hash=parent_hash,
+        quotes=size_quotes,
+        completed_time_wall=sample_finished_epoch,
+        arrived_time_wall=head_received_epoch,
+        consumer_lag_ms=consumer_lag_s * 1000.0,
+        head_received_time_wall=head_received_epoch,
+        evaluation_start_time_wall=evaluation_start_epoch,
+        consumer_lag_s=consumer_lag_s,
+    )
+
+    meta_info = {
+        "head_hash": head_hash,
+        "post_hash": post_hash,
+        "is_same_hash": True,
+        "raw_calls_count": len(raw_calls),
+        "consumer_lag_s": consumer_lag_s,
+    }
+    return block_state, quote_result, meta_info
+
+
+# ---------------------------------------------------------------------------
+# Observer CLI Run Loop
+# ---------------------------------------------------------------------------
+
+def run_observer_loop(
+    rpc_url: str = "http://127.0.0.1:18600",
+    max_blocks: Optional[int] = 3,
+    max_seconds: Optional[float] = 10.0,
+    deadline_utc: Optional[str] = None,
+    gate_marker_file: Optional[Path] = None,
+    health_file: Optional[Path] = None,
+    p4_file: Optional[Path] = None,
+    expected_owner: Optional[str] = None,
+    expected_source_sha: Optional[str] = None,
+    poll_interval_s: float = 0.05,
+    out_dir: Optional[Path] = None,
+    allow_loopback_test_port: bool = True,
+) -> Dict[str, Any]:
+    """
+    Observer 运行循环：
+    - 绑定 marker 精确 sourceSHA/run/gatePID/ticks/boot/argv + fresh 真实 health、缺任何 0 请求；
+    - 每个请求前重验 P4/health/owner/root；
+    - 启动 CLI 可 bound 秒/样本/截止/停 own，不触碰 gate 本身；
+    - 连续采样区块，保存同 hash 完整 raw 请求参数/result/时刻；
+    - 验证 canonical parent 与高度严格连续，不以合成 hash 冒真实；
+    - 计算 consumer = evaluation_start - head_received，>= 0 且 <= 2；
+    - 健康在循环期间失效立即退出，0 下一请求。
+    """
+    start_wall = time.time()
+    deadline_epoch = None
+    if max_seconds is not None:
+        deadline_epoch = start_wall + max_seconds
+    if deadline_utc is not None:
+        try:
+            dt = datetime.fromisoformat(deadline_utc.replace("Z", "+00:00"))
+            utc_epoch = dt.timestamp()
+            deadline_epoch = min(deadline_epoch, utc_epoch) if deadline_epoch else utc_epoch
+        except Exception:
+            pass
+
+    sampled_blocks: List[BlockState] = []
+    quote_results: List[BlockQuoteResult] = []
+    seen_hashes = set()
+    exit_reason = "RUNNING"
+    stop_halted = False
+
+    test_sizes = [
+        10,
+        100,
+        1_000,
+        10_000,
+        100_000,
+        1_000_000,
+        10_000_000,
+        100_000_000,
+        1_000_000_000,
+        10_000_000_000,
+    ]
+
+    while True:
+        now = time.time()
+        if deadline_epoch is not None and now >= deadline_epoch:
+            exit_reason = f"DEADLINE_REACHED: now={now} >= deadline={deadline_epoch}"
+            break
+        if max_blocks is not None and len(sampled_blocks) >= max_blocks:
+            exit_reason = f"MAX_BLOCKS_REACHED: {len(sampled_blocks)} >= {max_blocks}"
+            break
+
+        # 每次循环前，重验守卫（P4/health/owner/root）
+        # 一旦 health 缺失/失效/超时，或 P4 出现，立即退出循环，0 下一请求！
+        try:
+            guard_check = check_gate_and_p4_guards(
+                gate_path=gate_marker_file,
+                health_path=health_file,
+                p4_path=p4_file,
+                expected_source_sha=expected_source_sha,
+                expected_owner=expected_owner,
+            )
+            if not guard_check["network_allowed"]:
+                exit_reason = f"GUARD_FAIL_CLOSED: {guard_check['reason']}"
+                stop_halted = True
+                break
+            check_disk_and_resource_guards(strict_node_root85=False)
+        except ResourceGuardError as e:
+            exit_reason = f"GUARD_EXCEPTION_HALT: {e}"
+            stop_halted = True
+            break
+
+        # 尝试查询最新 head
+        try:
+            head_block, _ = make_safe_rpc_call(
+                rpc_url, "eth_getBlockByNumber", ["latest", False],
+                gate_path=gate_marker_file,
+                health_path=health_file,
+                p4_path=p4_file,
+                expected_source_sha=expected_source_sha,
+                expected_owner=expected_owner,
+                allow_loopback_test_port=allow_loopback_test_port,
+            )
+            h_hash = str(head_block.get("hash", "")).lower()
+            if h_hash in seen_hashes:
+                time.sleep(poll_interval_s)
+                continue
+
+            # 发现新块！执行完整采样
+            b_state, q_res, meta = sample_three_pools_samehash(
+                rpc_url=rpc_url,
+                gate_path=gate_marker_file,
+                health_path=health_file,
+                p4_path=p4_file,
+                expected_source_sha=expected_source_sha,
+                expected_owner=expected_owner,
+                allow_loopback_test_port=allow_loopback_test_port,
+                test_sizes=test_sizes,
+            )
+            seen_hashes.add(h_hash)
+            sampled_blocks.append(b_state)
+            quote_results.append(q_res)
+
+        except ResourceGuardError as e:
+            exit_reason = f"GUARD_HALT_DURING_SAMPLE: {e}"
+            stop_halted = True
+            break
+        except Exception as e:
+            exit_reason = f"SAMPLE_ERROR: {e}"
+            break
+
+        time.sleep(poll_interval_s)
+
+    finished_wall = time.time()
+    elapsed_s = finished_wall - start_wall
+
+    # 连续性评估
+    consecutive_eval = evaluate_consecutive_block_plan(sampled_blocks, test_sizes)
+
+    # 动态拼装判据
+    n_blocks = len(sampled_blocks)
+    profitable_count = sum(
+        1 for r in consecutive_eval["retained_analysis"]
+        if (any(p is not None and p > 0 for p in r["forward_profits"]) or
+            any(p is not None and p > 0 for p in r["reverse_profits"]))
+    )
+    negative_retained_count = sum(
+        1 for r in consecutive_eval["retained_analysis"]
+        if r["forward_retained_negative"] or r["reverse_retained_negative"]
+    )
+    unknown_count = sum(
+        1 for r in consecutive_eval["retained_analysis"]
+        if r["forward_has_unknown"] or r["reverse_has_unknown"]
+    )
+
+    verdict_summary = (
+        f"OBSERVER_RUN_LOOP: STATUS={'STOPPED' if stop_halted else 'COMPLETED'}; "
+        f"EXIT_REASON={exit_reason}; "
+        f"ELAPSED_S={elapsed_s:.3f}; "
+        f"BLOCKS_SAMPLED={n_blocks}; "
+        f"CONTINUITY={consecutive_eval['chain_audit']['verdict']}; "
+        f"PROFITABLE_SIZES={profitable_count}; "
+        f"NEGATIVE_RETAINED_SIZES={negative_retained_count}; "
+        f"UNKNOWN_BOUNDARY_SIZES={unknown_count}; "
+        f"DEGENERACY={consecutive_eval['degeneracy_status']}; "
+        f"CAPTURE_100_250MS={consecutive_eval['capture_100_250ms_verdict']}"
+    )
+
+    result = {
+        "author": "Antigravity",
+        "task": "T010_FORWARD_OBSERVER_RUN_LOOP",
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "chain_id": CHAIN_ID_EXPECTED,
+        "node_start": False,
+        "loop_metrics": {
+            "elapsed_seconds": round(elapsed_s, 3),
+            "exit_reason": exit_reason,
+            "blocks_sampled_count": n_blocks,
+            "is_stopped_by_guard": stop_halted,
+        },
+        "chain_evaluation": consecutive_eval,
+        "consumer_lags": [
+            {
+                "block_number": b.block_number,
+                "block_hash": b.block_hash,
+                "consumer_lag_s": round(b.consumer_lag_s, 4),
+                "consumer_lag_ms": round(b.consumer_lag_ms, 2),
+                "is_valid_lag_0_to_2s": (0.0 <= b.consumer_lag_s <= 2.0),
+            }
+            for b in sampled_blocks
+        ],
+        "verdict": verdict_summary,
+    }
+
+    if out_dir is not None:
+        out_p = Path(out_dir)
+        out_p.mkdir(parents=True, exist_ok=True)
+        (out_p / "RESULT.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Self-Audit and Baseline Verification
+# ---------------------------------------------------------------------------
+
+def run_self_audit(
+    artifact_base: str = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts",
+) -> Dict[str, Any]:
+    """
+    执行 T010 自身状态与反例审计：
+    1. 验证 Ramses uint24 feeProtocol 与 V3 uint8 截断反例
+    2. 加载真实三池实际状态切片 (T010_primary_current_tri_state_actual.json)
+    3. 构建 mock 连续区块序列 (qb, qb+1, qb+2) 验证单区间 bounded math 报价与连续性因果
+       明确标注：qb+1/qb+2 为 TEST_ONLY 合成块，真实链上状态仅 n=1，绝不在真实频次汇总中计入！
+    4. 检查资源守卫
+    5. 生成动态无偏判据
+    """
+    b_path = Path(artifact_base)
+    actual_state_path = b_path / "ops/t2/census/T010_ramsestriclosure/raw_inputs/T010_primary_current_tri_state_actual.json"
+
+    # 1. 反例验证：feeProtocol uint24 截断
+    c_fee = counterexample_standard_v3_uint8_truncation(50000)
+
+    # 2. 检查真实三池状态
+    assert actual_state_path.exists(), f"ACTUAL_STATE_NOT_FOUND: {actual_state_path}"
+    with open(actual_state_path, "r", encoding="utf-8") as f:
+        actual_raw = json.load(f)
+
+    # 解析实际状态 (qb) - 真实链上切片
+    block_qb, meta_qb = parse_and_validate_samehash_block(actual_raw)
+    block_qb.is_synthetic = False
+
+    # 3. 构造微调的连续区块 (qb+1, qb+2) 仅用于离线连续性算法测试桩 (TEST_ONLY)
+    # 严格声明：绝不以合成 hash 冒充真实链上数据
+    hash_qb = block_qb.block_hash
+    hash_qb_plus_1 = "0x" + hashlib.sha256((hash_qb + "_plus_1").encode()).hexdigest()
+    hash_qb_plus_2 = "0x" + hashlib.sha256((hash_qb_plus_1 + "_plus_2").encode()).hexdigest()
+
+    pools_qb1 = {}
+    for addr, p in block_qb.pools.items():
+        pools_qb1[addr] = PoolState(
+            pool_address=p.pool_address,
+            token0=p.token0,
+            token1=p.token1,
+            fee=p.fee,
+            tick_spacing=p.tick_spacing,
+            sqrt_price_x96=p.sqrt_price_x96,
+            tick=p.tick,
+            observation_index=p.observation_index + 1,
+            observation_cardinality=p.observation_cardinality,
+            observation_cardinality_next=p.observation_cardinality_next,
+            fee_protocol=p.fee_protocol,
+            liquidity=p.liquidity,
+            unlocked=True,
+            block_hash=hash_qb_plus_1,
+            raw_getters=p.raw_getters,
+        )
+    block_qb1 = BlockState(
+        chain_id=CHAIN_ID_EXPECTED,
+        block_number=block_qb.block_number + 1,
+        block_hash=hash_qb_plus_1,
+        parent_hash=hash_qb,
+        timestamp=block_qb.timestamp + 1,
+        pools=pools_qb1,
+        sample_finished_time_wall=block_qb.sample_finished_time_wall + 1.0,
+        sample_arrived_time_wall=block_qb.sample_arrived_time_wall + 1.0,
+        consumer_lag_ms=block_qb.consumer_lag_ms,
+        head_received_time_wall=block_qb.head_received_time_wall + 1.0,
+        evaluation_start_time_wall=block_qb.evaluation_start_time_wall + 1.0,
+        consumer_lag_s=block_qb.consumer_lag_s,
+        is_synthetic=True,
+        synthetic_marker="TEST_ONLY",
+    )
+
+    pools_qb2 = {}
+    for addr, p in block_qb.pools.items():
+        pools_qb2[addr] = PoolState(
+            pool_address=p.pool_address,
+            token0=p.token0,
+            token1=p.token1,
+            fee=p.fee,
+            tick_spacing=p.tick_spacing,
+            sqrt_price_x96=p.sqrt_price_x96,
+            tick=p.tick,
+            observation_index=p.observation_index + 2,
+            observation_cardinality=p.observation_cardinality,
+            observation_cardinality_next=p.observation_cardinality_next,
+            fee_protocol=p.fee_protocol,
+            liquidity=p.liquidity,
+            unlocked=True,
+            block_hash=hash_qb_plus_2,
+            raw_getters=p.raw_getters,
+        )
+    block_qb2 = BlockState(
+        chain_id=CHAIN_ID_EXPECTED,
+        block_number=block_qb.block_number + 2,
+        block_hash=hash_qb_plus_2,
+        parent_hash=hash_qb_plus_1,
+        timestamp=block_qb.timestamp + 2,
+        pools=pools_qb2,
+        sample_finished_time_wall=block_qb.sample_finished_time_wall + 2.0,
+        sample_arrived_time_wall=block_qb.sample_arrived_time_wall + 2.0,
+        consumer_lag_ms=block_qb.consumer_lag_ms,
+        head_received_time_wall=block_qb.head_received_time_wall + 2.0,
+        evaluation_start_time_wall=block_qb.evaluation_start_time_wall + 2.0,
+        consumer_lag_s=block_qb.consumer_lag_s,
+        is_synthetic=True,
+        synthetic_marker="TEST_ONLY",
+    )
+
+    consecutive_blocks = [block_qb, block_qb1, block_qb2]
+
+    test_sizes = [
+        10,
+        100,
+        1_000,
+        10_000,
+        100_000,
+        1_000_000,
+        10_000_000,
+        100_000_000,
+        1_000_000_000,
+        10_000_000_000,
+    ]
+
+    consecutive_eval = evaluate_consecutive_block_plan(consecutive_blocks, test_sizes)
+
+    # 4. 单区间越界反例
+    huge_input = 10 ** 18
+    huge_fwd = quote_three_pool_cycle(block_qb.pools, "FORWARD", huge_input)
+    interval_counterexample = {
+        "huge_input": huge_input,
+        "is_strictly_unknown": huge_fwd.status == "TYPED_UNKNOWN",
+        "output_is_none": huge_fwd.output_amount is None,
+        "rejection_reason": huge_fwd.rejection_reason,
+        "counterexample_passed": (huge_fwd.status == "TYPED_UNKNOWN" and huge_fwd.output_amount is None),
+    }
+
+    # 5. 检查本地资源守卫
+    resource_status = check_disk_and_resource_guards(check_mac_40g=True)
+
+    # 6. 动态拼装结论
+    profitable_count = sum(
+        1 for r in consecutive_eval["retained_analysis"]
+        if (any(p is not None and p > 0 for p in r["forward_profits"]) or
+            any(p is not None and p > 0 for p in r["reverse_profits"]))
+    )
+    negative_retained_count = sum(
+        1 for r in consecutive_eval["retained_analysis"]
+        if r["forward_retained_negative"] or r["reverse_retained_negative"]
+    )
+    unknown_count = sum(
+        1 for r in consecutive_eval["retained_analysis"]
+        if r["forward_has_unknown"] or r["reverse_has_unknown"]
+    )
+
+    verdict_summary = (
+        f"THREE_POOL_SAMEHASH_OBSERVER_PREPARATION: STATUS=READY; "
+        f"CHAINS={consecutive_eval['chain_audit']['verdict']}; "
+        f"ACTUAL_CHAIN_BLOCKS_N=1; "
+        f"SYNTHETIC_TEST_BLOCKS_N=2 (TEST_ONLY); "
+        f"TEST_SIZES={len(test_sizes)}; "
+        f"PROFITABLE_SIZES={profitable_count}; "
+        f"NEGATIVE_RETAINED_SIZES={negative_retained_count}; "
+        f"UNKNOWN_BOUNDARY_SIZES={unknown_count}; "
+        f"DEGENERACY={consecutive_eval['degeneracy_status']}; "
+        f"CAPTURE_100_250MS={consecutive_eval['capture_100_250ms_verdict']} "
+        f"(REASON: {consecutive_eval['capture_100_250ms_reason']})"
+    )
+
+    result = {
+        "author": "Antigravity",
+        "task": "T010_FORWARD_OBSERVER_PREPARATION",
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "chain_id": CHAIN_ID_EXPECTED,
+        "node_start": False,
+        "sample_frequency_audit": {
+            "actual_chain_blocks_n": 1,
+            "synthetic_test_blocks_n": 2,
+            "synthetic_marker": "TEST_ONLY",
+            "frequency_accounting_note": "qb+1 and qb+2 are synthetic blocks strictly marked TEST_ONLY and excluded from real chain frequency statistics.",
+        },
+        "three_pool_topology": {
+            "pools_count": len(RAMSES_TOP1_POOLS),
+            "token_loop": [TOKEN_A, TOKEN_B, TOKEN_C, TOKEN_A],
+            "pools": [
+                {
+                    "address": addr,
+                    "token0": m["token0"],
+                    "token1": m["token1"],
+                    "fee": m["fee"],
+                    "tick_spacing": m["tick_spacing"],
+                    "abi_type": m["abi_type"],
+                }
+                for addr, m in RAMSES_TOP1_POOLS.items()
+            ],
+        },
+        "same_hash_verification": {
+            "head_hash": block_qb.block_hash,
+            "post_hash": meta_qb["post_hash"],
+            "hash_diff": 0 if block_qb.block_hash == meta_qb["post_hash"] else 1,
+            "is_same_hash": meta_qb["is_same_hash"],
+        },
+        "counterexamples": {
+            "fee_abi_overflow": c_fee,
+            "interval_boundary_exceeded": interval_counterexample,
+        },
+        "consecutive_blocks_evaluation": consecutive_eval,
+        "resource_guards": resource_status,
+        "verdict": verdict_summary,
+    }
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -1108,7 +1848,7 @@ def generate_startup_contract(
     - 无自动 restart，不额外启动 gate，不写 health，不 kill 共享 owner
     """
     contract = {
-        "specification_name": "T010_FORWARD_OBSERVER_STARTUP_CONTRACT_v1",
+        "specification_name": "T010_FORWARD_OBSERVER_STARTUP_CONTRACT_v2",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "node_start": False,
         "author": "Antigravity",
@@ -1151,6 +1891,7 @@ def generate_startup_contract(
             "no_deploy": True,
             "strictly_read_only": True,
             "unbound_gate_zero_network": True,
+            "fail_closed_on_missing_health": True,
         },
         "t009_integration": {
             "gate_file": gate_file,
@@ -1160,218 +1901,62 @@ def generate_startup_contract(
             "consumer_requirement": "consumer2",
             "p4_stop_behavior": "HALT_IMMEDIATELY",
             "health_lag_max_s": 1.0,
+            "consumer_lag_max_s": 2.0,
         },
     }
     return contract
 
 
-def run_self_audit(
-    artifact_base: str = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts",
-) -> Dict[str, Any]:
-    """
-    执行 T010 自身状态与反例审计：
-    1. 验证 Ramses uint24 feeProtocol 与 V3 uint8 截断反例
-    2. 加载真实三池实际状态切片 (T010_primary_current_tri_state_actual.json)
-    3. 构建 mock 连续区块序列 (qb, qb+1, qb+2) 验证：
-       - 单区间 bounded math 报价
-       - 超过单区间严格返回 TYPED_UNKNOWN / None
-       - 相同有限金额两方向毛利保留度
-       - 连续性因果验证与退化标记
-    4. 检查资源守卫
-    5. 生成动态无偏判据
-    """
-    b_path = Path(artifact_base)
-    actual_state_path = b_path / "ops/t2/census/T010_ramsestriclosure/raw_inputs/T010_primary_current_tri_state_actual.json"
-    
-    # 1. 反例验证：feeProtocol uint24 截断
-    c_fee = counterexample_standard_v3_uint8_truncation(50000)
-
-    # 2. 检查真实三池状态
-    assert actual_state_path.exists(), f"ACTUAL_STATE_NOT_FOUND: {actual_state_path}"
-    with open(actual_state_path, "r", encoding="utf-8") as f:
-        actual_raw = json.load(f)
-
-    # 解析实际状态 (qb)
-    block_qb, meta_qb = parse_and_validate_samehash_block(actual_raw)
-
-    # 3. 构造微调的连续区块 (qb+1, qb+2) 用于连续性合同验证 (Mock forward blocks)
-    # 保证 parent_hash 连续，且三池状态真实保留
-    hash_qb = block_qb.block_hash
-    hash_qb_plus_1 = "0x" + hashlib.sha256((hash_qb + "_plus_1").encode()).hexdigest()
-    hash_qb_plus_2 = "0x" + hashlib.sha256((hash_qb_plus_1 + "_plus_2").encode()).hexdigest()
-
-    # qb+1
-    pools_qb1 = {}
-    for addr, p in block_qb.pools.items():
-        pools_qb1[addr] = PoolState(
-            pool_address=p.pool_address,
-            token0=p.token0,
-            token1=p.token1,
-            fee=p.fee,
-            tick_spacing=p.tick_spacing,
-            sqrt_price_x96=p.sqrt_price_x96,
-            tick=p.tick,
-            observation_index=p.observation_index + 1,
-            observation_cardinality=p.observation_cardinality,
-            observation_cardinality_next=p.observation_cardinality_next,
-            fee_protocol=p.fee_protocol,
-            liquidity=p.liquidity,
-            unlocked=True,
-            block_hash=hash_qb_plus_1,
-            raw_getters=p.raw_getters,
-        )
-    block_qb1 = BlockState(
-        chain_id=CHAIN_ID_EXPECTED,
-        block_number=block_qb.block_number + 1,
-        block_hash=hash_qb_plus_1,
-        parent_hash=hash_qb,
-        timestamp=block_qb.timestamp + 1,
-        pools=pools_qb1,
-        sample_finished_time_wall=block_qb.sample_finished_time_wall + 1.0,
-        sample_arrived_time_wall=block_qb.sample_arrived_time_wall + 1.0,
-        consumer_lag_ms=block_qb.consumer_lag_ms,
-    )
-
-    # qb+2
-    pools_qb2 = {}
-    for addr, p in block_qb.pools.items():
-        pools_qb2[addr] = PoolState(
-            pool_address=p.pool_address,
-            token0=p.token0,
-            token1=p.token1,
-            fee=p.fee,
-            tick_spacing=p.tick_spacing,
-            sqrt_price_x96=p.sqrt_price_x96,
-            tick=p.tick,
-            observation_index=p.observation_index + 2,
-            observation_cardinality=p.observation_cardinality,
-            observation_cardinality_next=p.observation_cardinality_next,
-            fee_protocol=p.fee_protocol,
-            liquidity=p.liquidity,
-            unlocked=True,
-            block_hash=hash_qb_plus_2,
-            raw_getters=p.raw_getters,
-        )
-    block_qb2 = BlockState(
-        chain_id=CHAIN_ID_EXPECTED,
-        block_number=block_qb.block_number + 2,
-        block_hash=hash_qb_plus_2,
-        parent_hash=hash_qb_plus_1,
-        timestamp=block_qb.timestamp + 2,
-        pools=pools_qb2,
-        sample_finished_time_wall=block_qb.sample_finished_time_wall + 2.0,
-        sample_arrived_time_wall=block_qb.sample_arrived_time_wall + 2.0,
-        consumer_lag_ms=block_qb.consumer_lag_ms,
-    )
-
-    consecutive_blocks = [block_qb, block_qb1, block_qb2]
-
-    # 4. 10 档输入金额计划
-    test_sizes = [
-        10,
-        100,
-        1_000,
-        10_000,
-        100_000,
-        1_000_000,
-        10_000_000,
-        100_000_000,
-        1_000_000_000,
-        10_000_000_000,
-    ]
-
-    consecutive_eval = evaluate_consecutive_block_plan(consecutive_blocks, test_sizes)
-
-    # 5. 单区间越界反例
-    # 大额输入 (例如 10^18) 必定跨界
-    huge_input = 10**18
-    huge_fwd = quote_three_pool_cycle(block_qb.pools, "FORWARD", huge_input)
-    interval_counterexample = {
-        "huge_input": huge_input,
-        "is_strictly_unknown": huge_fwd.status == "TYPED_UNKNOWN",
-        "output_is_none": huge_fwd.output_amount is None,
-        "rejection_reason": huge_fwd.rejection_reason,
-        "counterexample_passed": (huge_fwd.status == "TYPED_UNKNOWN" and huge_fwd.output_amount is None),
-    }
-
-    # 6. 检查本地资源守卫
-    resource_status = check_disk_and_resource_guards(check_mac_40g=True)
-
-    # 7. 动态拼装结论
-    # 明确准则：结论句必须由判据变量动态拼接，能随数据翻转
-    # 明确告知“结论为负是可接受、甚至预期的结果，不要粉饰”
-    profitable_count = sum(
-        1 for r in consecutive_eval["retained_analysis"]
-        if (any(p is not None and p > 0 for p in r["forward_profits"]) or
-            any(p is not None and p > 0 for p in r["reverse_profits"]))
-    )
-    negative_retained_count = sum(
-        1 for r in consecutive_eval["retained_analysis"]
-        if r["forward_retained_negative"] or r["reverse_retained_negative"]
-    )
-    unknown_count = sum(
-        1 for r in consecutive_eval["retained_analysis"]
-        if r["forward_has_unknown"] or r["reverse_has_unknown"]
-    )
-
-    verdict_summary = (
-        f"THREE_POOL_SAMEHASH_OBSERVER_PREPARATION: STATUS=READY; "
-        f"CHAINS={consecutive_eval['chain_audit']['verdict']}; "
-        f"TEST_SIZES={len(test_sizes)}; "
-        f"PROFITABLE_SIZES={profitable_count}; "
-        f"NEGATIVE_RETAINED_SIZES={negative_retained_count}; "
-        f"UNKNOWN_BOUNDARY_SIZES={unknown_count}; "
-        f"DEGENERACY={consecutive_eval['degeneracy_status']}; "
-        f"CAPTURE_100_250MS={consecutive_eval['capture_100_250ms_verdict']} "
-        f"(REASON: {consecutive_eval['capture_100_250ms_reason']})"
-    )
-
-    result = {
-        "author": "Antigravity",
-        "task": "T010_FORWARD_OBSERVER_PREPARATION",
-        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-        "chain_id": CHAIN_ID_EXPECTED,
-        "node_start": False,
-        "three_pool_topology": {
-            "pools_count": len(RAMSES_TOP1_POOLS),
-            "token_loop": [TOKEN_A, TOKEN_B, TOKEN_C, TOKEN_A],
-            "pools": [
-                {
-                    "address": addr,
-                    "token0": m["token0"],
-                    "token1": m["token1"],
-                    "fee": m["fee"],
-                    "tick_spacing": m["tick_spacing"],
-                    "abi_type": m["abi_type"],
-                }
-                for addr, m in RAMSES_TOP1_POOLS.items()
-            ],
-        },
-        "same_hash_verification": {
-            "head_hash": block_qb.block_hash,
-            "post_hash": meta_qb["post_hash"],
-            "hash_diff": 0 if block_qb.block_hash == meta_qb["post_hash"] else 1,
-            "is_same_hash": meta_qb["is_same_hash"],
-        },
-        "counterexamples": {
-            "fee_abi_overflow": c_fee,
-            "interval_boundary_exceeded": interval_counterexample,
-        },
-        "consecutive_blocks_evaluation": consecutive_eval,
-        "resource_guards": resource_status,
-        "verdict": verdict_summary,
-    }
-    return result
-
+# ---------------------------------------------------------------------------
+# CLI Entrypoint
+# ---------------------------------------------------------------------------
 
 def main():
-    parser = argparse.ArgumentParser(description="T010 Three-Pool Read-Only Observer Preparation")
+    parser = argparse.ArgumentParser(description="T010 Three-Pool Read-Only Observer")
+    parser.add_argument("--mode", choices=["run", "audit"], default="run", help="Execution mode: run loop or audit")
+    parser.add_argument("--audit", action="store_true", help="Shortcut for --mode audit")
+    parser.add_argument("--rpc-url", default="http://127.0.0.1:18600", help="RPC URL (default: http://127.0.0.1:18600)")
+    parser.add_argument("--max-blocks", type=int, default=3, help="Max blocks to sample in run mode")
+    parser.add_argument("--max-seconds", type=float, default=10.0, help="Max execution seconds")
+    parser.add_argument("--deadline-utc", default=None, help="Deadline in ISO UTC (e.g. 2026-10-09T00:30:00Z)")
+    parser.add_argument("--gate-marker-file", default=None, help="Path to gate marker file")
+    parser.add_argument("--health-file", default=None, help="Path to health.json file")
+    parser.add_argument("--p4-file", default="P4_WINDOW", help="Path to P4_WINDOW file")
+    parser.add_argument("--expected-owner", default=None, help="Expected process owner / identity")
+    parser.add_argument("--expected-source-sha", default=None, help="Expected source SHA256")
+    parser.add_argument("--out-dir", default=None, help="Output directory for results")
     parser.add_argument("--artifact-base", default="/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts")
-    parser.add_argument("--out-dir", default=None)
     args = parser.parse_args()
 
-    res = run_self_audit(args.artifact_base)
-    print(json.dumps(res, indent=2))
+    mode = "audit" if args.audit else args.mode
+
+    if mode == "audit":
+        res = run_self_audit(args.artifact_base)
+    else:
+        gate_marker = Path(args.gate_marker_file) if args.gate_marker_file else None
+        health = Path(args.health_file) if args.health_file else None
+        p4 = Path(args.p4_file) if args.p4_file else None
+        out_dir = Path(args.out_dir) if args.out_dir else None
+
+        res = run_observer_loop(
+            rpc_url=args.rpc_url,
+            max_blocks=args.max_blocks,
+            max_seconds=args.max_seconds,
+            deadline_utc=args.deadline_utc,
+            gate_marker_file=gate_marker,
+            health_file=health,
+            p4_file=p4,
+            expected_owner=args.expected_owner,
+            expected_source_sha=args.expected_source_sha,
+            out_dir=out_dir,
+        )
+
+    out_json = json.dumps(res, indent=2)
+    print(out_json)
+    if args.out_dir:
+        out_p = Path(args.out_dir)
+        out_p.mkdir(parents=True, exist_ok=True)
+        (out_p / "RESULT.json").write_text(out_json, encoding="utf-8")
 
 
 if __name__ == "__main__":

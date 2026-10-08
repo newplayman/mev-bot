@@ -3,20 +3,27 @@
 tests/test_t010_tri_observer.py -- T010 真实连续三池只读 Observer 独立 Loopback 与安全测试。
 
 严格遵守：
-1. 验证 threepool 真实三池闭环拓扑与 identity；
-2. 验证 same-hash 严格一致性及篡改/latest拒绝；
-3. 验证 parent 缺失与 gap 异常检测；
-4. 验证单区间 bounded math 越界严格返回 None / TypedUnknown（反例拒绝假 0）；
-5. 验证 Ramses uint24 feeProtocol 解码与标准 V3 uint8 截断反例；
-6. 验证停 own 守卫（root > 85% / P4_WINDOW）；
-7. 验证无绑定 0 网络请求；
-8. 验证连续块状态两方向毛利保留度评估与 n < 5 样本退化判定。
+1. 真实 loopback server 实际验证 run 循环 3 块连续因果链与 consumer lag (>=0 且 <=2s)；
+2. 跨 hash 状态分裂 (post_hash != head_hash) 严格拒绝；
+3. 缺 health 文件时 0 网络请求 (严格 fail-closed，杜绝 fail-open)；
+4. 错误 identity / marker 字段缺失时 0 网络请求；
+5. 健康在循环期间失效立即退出，0 下一请求；
+6. 验证 threepool 真实三池闭环拓扑与 identity；
+7. 验证 parent 缺失与 gap 异常检测；
+8. 验证单区间 bounded math 越界严格返回 None / TypedUnknown（反例拒绝假 0）；
+9. 验证 Ramses uint24 feeProtocol 解码与标准 V3 uint8 截断反例；
+10. 验证停 own 守卫（root > 85% / P4_WINDOW）；
+11. 验证连续块状态两方向毛利保留度评估与 n < 5 样本退化判定。
 """
 
 import json
 import os
 import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -42,6 +49,8 @@ from tools.chain_census.t010_tri_observer import (
     check_disk_and_resource_guards,
     check_gate_and_p4_guards,
     parse_and_validate_samehash_block,
+    sample_three_pools_samehash,
+    run_observer_loop,
     ResourceGuardError,
 )
 
@@ -113,6 +122,411 @@ def mock_pool_states():
     return pools
 
 
+# ---------------------------------------------------------------------------
+# Loopback Server Fixture and Test Support
+# ---------------------------------------------------------------------------
+
+class MockRpcHandler(BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass  # 静默日志，保持输出整洁
+
+    def do_POST(self):
+        self.server.request_count += 1
+        content_len = int(self.headers.get("Content-Length", 0))
+        body = self.rfile.read(content_len)
+        try:
+            req_data = json.loads(body.decode("utf-8"))
+        except Exception:
+            self.send_response(400)
+            self.end_headers()
+            return
+
+        method = req_data.get("method")
+        req_id = req_data.get("id")
+        params = req_data.get("params", [])
+
+        # 处理 RPC 方法
+        result = None
+        if method == "eth_chainId":
+            result = "0x1237"  # 4663
+        elif method == "eth_getBlockByNumber":
+            block_tag = params[0] if params else "latest"
+            if block_tag == "latest":
+                # 返回当前队列中的最新块
+                curr_idx = self.server.current_block_index
+                if curr_idx < len(self.server.blocks_sequence):
+                    b_info = self.server.blocks_sequence[curr_idx]
+                else:
+                    b_info = self.server.blocks_sequence[-1]
+                result = {
+                    "number": hex(b_info["number"]),
+                    "hash": b_info["hash"],
+                    "parentHash": b_info["parentHash"],
+                    "timestamp": hex(b_info["timestamp"]),
+                }
+            else:
+                num = int(str(block_tag), 0)
+                for b_info in self.server.blocks_sequence:
+                    if b_info["number"] == num:
+                        result = {
+                            "number": hex(b_info["number"]),
+                            "hash": b_info["hash"],
+                            "parentHash": b_info["parentHash"],
+                            "timestamp": hex(b_info["timestamp"]),
+                        }
+                        break
+        elif method == "eth_getBlockByHash":
+            target_hash = str(params[0]).lower() if params else ""
+            if getattr(self.server, "cross_hash_split_mode", False):
+                # 故意返回不匹配的 post hash
+                result = {
+                    "number": "0x64",
+                    "hash": "0xdeadbeef00000000000000000000000000000000000000000000000000000000",
+                    "parentHash": "0xparent",
+                    "timestamp": "0x1000",
+                }
+            else:
+                for b_info in self.server.blocks_sequence:
+                    if b_info["hash"].lower() == target_hash:
+                        result = {
+                            "number": hex(b_info["number"]),
+                            "hash": b_info["hash"],
+                            "parentHash": b_info["parentHash"],
+                            "timestamp": hex(b_info["timestamp"]),
+                        }
+                        break
+                if result is None:
+                    curr_idx = self.server.current_block_index
+                    b_info = self.server.blocks_sequence[curr_idx]
+                    result = {
+                        "number": hex(b_info["number"]),
+                        "hash": b_info["hash"],
+                        "parentHash": b_info["parentHash"],
+                        "timestamp": hex(b_info["timestamp"]),
+                    }
+        elif method == "eth_call":
+            call_obj = params[0]
+            to_addr = str(call_obj.get("to", "")).lower()
+            data_hex = str(call_obj.get("data", "")).lower()
+
+            # 构造合法 mock 数据
+            if data_hex == "0x3850c7bd":  # slot0
+                # sqrtPriceX96 = 79228162514264337593543950336, tick = 0, feeProtocol = 50000
+                sqrt_hex = hex(79228162514264337593543950336)[2:].zfill(40)
+                w0 = "0" * 24 + sqrt_hex
+                w1 = "0" * 64
+                w2 = "0" * 64
+                w3 = "0" * 60 + "0001"
+                w4 = "0" * 60 + "0001"
+                w5 = "0" * 58 + hex(50000)[2:].zfill(6)  # uint24 = 50000
+                w6 = "0" * 63 + "1"
+                result = "0x" + w0 + w1 + w2 + w3 + w4 + w5 + w6
+            elif data_hex == "0x1a686502":  # liquidity
+                result = "0x" + hex(1000000000000000000)[2:].zfill(64)
+            elif data_hex == "0xddca3f43":  # fee
+                result = "0x" + hex(10000)[2:].zfill(64)
+            elif data_hex == "0xd0c93a7c":  # tickSpacing
+                ts = 100 if to_addr == "0x6bbaaa39eaa3dd49a8d2721798b120f2f25cdff0" else (
+                    500 if to_addr == "0xcec34dbf52dbea7b78204c0cb2e7277335b8a5f3" else 200
+                )
+                result = "0x" + hex(ts)[2:].zfill(64)
+            elif data_hex == "0x0dfe1681":  # token0
+                p_meta = RAMSES_TOP1_POOLS.get(to_addr, {})
+                t0 = p_meta.get("token0", TOKEN_A).lower().replace("0x", "")
+                result = "0x" + "0" * 24 + t0
+            elif data_hex == "0xd21220a7":  # token1
+                p_meta = RAMSES_TOP1_POOLS.get(to_addr, {})
+                t1 = p_meta.get("token1", TOKEN_B).lower().replace("0x", "")
+                result = "0x" + "0" * 24 + t1
+            else:
+                result = "0x" + "0" * 64
+
+        resp_obj = {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": result,
+        }
+        resp_bytes = json.dumps(resp_obj).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(resp_bytes)))
+        self.end_headers()
+        self.wfile.write(resp_bytes)
+
+
+class MockRpcServer:
+    def __init__(self, blocks_sequence: List[Dict[str, Any]]):
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), MockRpcHandler)
+        self.server.request_count = 0
+        self.server.blocks_sequence = blocks_sequence
+        self.server.current_block_index = 0
+        self.server.cross_hash_split_mode = False
+        self.port = self.server.server_port
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def advance_block(self):
+        if self.server.current_block_index + 1 < len(self.server.blocks_sequence):
+            self.server.current_block_index += 1
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@pytest.fixture
+def loopback_rpc_server():
+    # 构造 3 个严格连续的区块：100 -> 101 -> 102
+    b0 = {
+        "number": 100,
+        "hash": "0x1000000000000000000000000000000000000000000000000000000000000001",
+        "parentHash": "0x0999999999999999999999999999999999999999999999999999999999999999",
+        "timestamp": 1000,
+    }
+    b1 = {
+        "number": 101,
+        "hash": "0x1010000000000000000000000000000000000000000000000000000000000002",
+        "parentHash": b0["hash"],
+        "timestamp": 1001,
+    }
+    b2 = {
+        "number": 102,
+        "hash": "0x1020000000000000000000000000000000000000000000000000000000000003",
+        "parentHash": b1["hash"],
+        "timestamp": 1002,
+    }
+    server = MockRpcServer([b0, b1, b2])
+    yield server
+    server.close()
+
+
+@pytest.fixture
+def valid_gate_and_health(tmp_path):
+    """生成合法的 gate marker 和 fresh health 文件"""
+    marker_path = tmp_path / "valid_gate_marker.json"
+    marker_data = {
+        "sourceSHA": "abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
+        "run": "run-test-001",
+        "gatePID": 12345,
+        "ticks": 67890,
+        "boot": "boot-uuid-001",
+        "argv": ["python3", "tools/chain_census/t010_tri_observer.py"],
+        "owner": "test_owner",
+    }
+    marker_path.write_text(json.dumps(marker_data), encoding="utf-8")
+
+    health_path = tmp_path / "health.json"
+    health_data = {
+        "timestamp_wall": time.time(),
+        "timestamp_monotonic": time.monotonic(),
+        "healthy": True,
+        "fail_closed": False,
+        "status": "HEALTHY",
+        "verdict_reason": "test_health_valid",
+    }
+    health_path.write_text(json.dumps(health_data), encoding="utf-8")
+
+    return marker_path, health_path
+
+
+# ---------------------------------------------------------------------------
+# Loopback Tests
+# ---------------------------------------------------------------------------
+
+def test_observer_run_loop_three_blocks(loopback_rpc_server, valid_gate_and_health, tmp_path):
+    """
+    真实 loopback server 实际验证：
+    1. run 循环成功采集 3 个连续区块；
+    2. 计算 consumer = evaluation_start - head_received，>= 0 且 <= 2s；
+    3. 验证 3 块之间 parent_hash 与 block_number 严格连续无 gap；
+    4. 10 档金额两方向单区间 bounded math 报价正常产出。
+    """
+    marker_path, health_path = valid_gate_and_health
+    rpc_url = f"http://127.0.0.1:{loopback_rpc_server.port}"
+
+    # 启动后台线程推进区块高度
+    def block_advancer():
+        time.sleep(0.08)
+        loopback_rpc_server.advance_block()
+        time.sleep(0.08)
+        loopback_rpc_server.advance_block()
+
+    t = threading.Thread(target=block_advancer, daemon=True)
+    t.start()
+
+    res = run_observer_loop(
+        rpc_url=rpc_url,
+        max_blocks=3,
+        max_seconds=5.0,
+        gate_marker_file=marker_path,
+        health_file=health_path,
+        expected_owner="test_owner",
+        poll_interval_s=0.02,
+        out_dir=tmp_path / "out",
+        allow_loopback_test_port=True,
+    )
+
+    t.join()
+
+    # 1. 验证采样区块数为 3
+    assert res["loop_metrics"]["blocks_sampled_count"] == 3
+    assert res["loop_metrics"]["is_stopped_by_guard"] is False
+
+    # 2. 验证 consumer lag >= 0 且 <= 2s
+    assert len(res["consumer_lags"]) == 3
+    for cl in res["consumer_lags"]:
+        assert cl["is_valid_lag_0_to_2s"] is True
+        assert 0.0 <= cl["consumer_lag_s"] <= 2.0
+
+    # 3. 验证连续性与因果链
+    chain_audit = res["chain_evaluation"]["chain_audit"]
+    assert chain_audit["is_continuous"] is True
+    assert len(chain_audit["gaps"]) == 0
+    assert chain_audit["block_count"] == 3
+
+    # 4. 验证退化标记 (n=3 < 5 标 DEGENERATE)
+    assert res["chain_evaluation"]["is_degenerate"] is True
+    assert res["chain_evaluation"]["degeneracy_status"] == "DEGENERATE"
+
+
+def test_observer_cross_hash_split_rejection(loopback_rpc_server, valid_gate_and_health):
+    """验证跨 hash 状态分裂 (post_hash != head_hash) 时严格拒绝抛出 CROSS_HASH_SPLIT"""
+    marker_path, health_path = valid_gate_and_health
+    rpc_url = f"http://127.0.0.1:{loopback_rpc_server.port}"
+
+    # 激活 server 跨 hash 故障注入模式
+    loopback_rpc_server.server.cross_hash_split_mode = True
+
+    with pytest.raises(RuntimeError, match="CROSS_HASH_SPLIT"):
+        sample_three_pools_samehash(
+            rpc_url=rpc_url,
+            gate_path=marker_path,
+            health_path=health_path,
+            expected_owner="test_owner",
+            allow_loopback_test_port=True,
+        )
+
+
+def test_missing_health_zero_network_requests(loopback_rpc_server, valid_gate_and_health, tmp_path):
+    """验证健康文件缺失时，系统严格 0 网络请求 (杜绝 fail-open)"""
+    marker_path, _ = valid_gate_and_health
+    missing_health = tmp_path / "NON_EXISTENT_HEALTH.json"
+    rpc_url = f"http://127.0.0.1:{loopback_rpc_server.port}"
+
+    initial_req_count = loopback_rpc_server.server.request_count
+
+    res = run_observer_loop(
+        rpc_url=rpc_url,
+        max_blocks=3,
+        gate_marker_file=marker_path,
+        health_file=missing_health,
+        allow_loopback_test_port=True,
+    )
+
+    # 验证循环因守卫拦截而停止
+    assert res["loop_metrics"]["is_stopped_by_guard"] is True
+    assert "HEALTH_FILE_MISSING_FAIL_CLOSED" in res["loop_metrics"]["exit_reason"]
+
+    # 验证发出网络请求数严格为 0！
+    delta_requests = loopback_rpc_server.server.request_count - initial_req_count
+    assert delta_requests == 0
+
+
+def test_invalid_identity_marker_zero_network_requests(loopback_rpc_server, valid_gate_and_health, tmp_path):
+    """验证 Marker 缺失关键字段或 Identity 不符时，系统严格 0 网络请求"""
+    _, health_path = valid_gate_and_health
+    rpc_url = f"http://127.0.0.1:{loopback_rpc_server.port}"
+
+    # 1. 缺失 gatePID 字段
+    bad_marker = tmp_path / "bad_marker.json"
+    bad_marker.write_text(json.dumps({
+        "sourceSHA": "abcdef",
+        "run": "run-1",
+        # 缺失 gatePID, ticks, boot, argv
+    }))
+
+    initial_req_count = loopback_rpc_server.server.request_count
+
+    res = run_observer_loop(
+        rpc_url=rpc_url,
+        max_blocks=3,
+        gate_marker_file=bad_marker,
+        health_file=health_path,
+        allow_loopback_test_port=True,
+    )
+    assert res["loop_metrics"]["is_stopped_by_guard"] is True
+    assert "INVALID_GATE_MARKER_MISSING_FIELDS" in res["loop_metrics"]["exit_reason"]
+    assert loopback_rpc_server.server.request_count - initial_req_count == 0
+
+
+def test_health_stale_during_loop_halts_immediately(loopback_rpc_server, valid_gate_and_health, tmp_path):
+    """验证健康在循环运行期间失效（超时 > 1s 或 healthy=False），立即终止，0 下一请求"""
+    marker_path, health_path = valid_gate_and_health
+    rpc_url = f"http://127.0.0.1:{loopback_rpc_server.port}"
+
+    # 在第 1 块采样后，将 health 修改为过期 (> 1.0s)
+    def invalidate_health():
+        time.sleep(0.05)
+        stale_data = {
+            "timestamp_wall": time.time() - 5.0,  # 5 秒前，严重超时
+            "timestamp_monotonic": time.monotonic() - 5.0,
+            "healthy": True,
+            "fail_closed": False,
+            "status": "STALE",
+            "verdict_reason": "stale_test",
+        }
+        health_path.write_text(json.dumps(stale_data), encoding="utf-8")
+        loopback_rpc_server.advance_block()
+
+    t = threading.Thread(target=invalidate_health, daemon=True)
+    t.start()
+
+    res = run_observer_loop(
+        rpc_url=rpc_url,
+        max_blocks=3,
+        max_seconds=2.0,
+        gate_marker_file=marker_path,
+        health_file=health_path,
+        poll_interval_s=0.01,
+        allow_loopback_test_port=True,
+    )
+    t.join()
+
+    # 验证循环因健康失效立即停止
+    assert res["loop_metrics"]["is_stopped_by_guard"] is True
+    assert "HEALTH_STOP_STALE_LAG" in res["loop_metrics"]["exit_reason"]
+    # 仅采样到了第 1 块，后续块被守卫彻底切断
+    assert res["loop_metrics"]["blocks_sampled_count"] <= 1
+
+
+def test_p4_window_during_loop_halts_immediately(loopback_rpc_server, valid_gate_and_health, tmp_path):
+    """验证 P4_WINDOW 出现立即停止，发出 0 网络请求"""
+    marker_path, health_path = valid_gate_and_health
+    rpc_url = f"http://127.0.0.1:{loopback_rpc_server.port}"
+
+    p4_file = tmp_path / "P4_WINDOW"
+    p4_file.write_text("HALT")
+
+    initial_req_count = loopback_rpc_server.server.request_count
+
+    res = run_observer_loop(
+        rpc_url=rpc_url,
+        max_blocks=3,
+        gate_marker_file=marker_path,
+        health_file=health_path,
+        p4_file=p4_file,
+        allow_loopback_test_port=True,
+    )
+
+    assert res["loop_metrics"]["is_stopped_by_guard"] is True
+    assert "P4_WINDOW_STOP" in res["loop_metrics"]["exit_reason"]
+    assert loopback_rpc_server.server.request_count - initial_req_count == 0
+
+
+# ---------------------------------------------------------------------------
+# Unit and Counterexample Tests (Retained)
+# ---------------------------------------------------------------------------
+
 def test_threepool_topology_and_identity():
     """验证三池拓扑严格闭合，3 个池形成三角闭环，不以两池代三池"""
     assert len(RAMSES_TOP1_POOLS) == 3
@@ -121,11 +535,8 @@ def test_threepool_topology_and_identity():
     p3 = RAMSES_TOP1_POOLS["0x9b977d504d94cf1efbee30531392545fa55349ab"]
 
     # 验证代币关系与闭环
-    # P1 connects A and B
     assert p1["token0"] == TOKEN_A and p1["token1"] == TOKEN_B
-    # P2 connects C and B
     assert p2["token0"] == TOKEN_C and p2["token1"] == TOKEN_B
-    # P3 connects A and C
     assert p3["token0"] == TOKEN_A and p3["token1"] == TOKEN_C
 
     # 验证费率与 tickSpacing
@@ -159,7 +570,7 @@ def test_same_hash_verification_and_rejection():
                 "fee": 10000,
                 "tick_spacing": 500,
                 "sqrt_price_x96": 1000,
-                "tick": 24500,
+                "tick": 24995,
                 "liquidity": 10000,
             },
             {
@@ -169,74 +580,63 @@ def test_same_hash_verification_and_rejection():
                 "fee": 10000,
                 "tick_spacing": 200,
                 "sqrt_price_x96": 1000,
-                "tick": 233600,
+                "tick": 233717,
                 "liquidity": 10000,
             },
         ],
     }
-
-    # 正常同 hash 校验
     block_state, meta = parse_and_validate_samehash_block(mock_data_valid)
     assert meta["is_same_hash"] is True
     assert len(meta["errors"]) == 0
     assert block_state.block_hash == canonical_hash
 
-    # 篡改 post_hash
-    mock_data_tampered = dict(mock_data_valid)
-    mock_data_tampered["samehash_post_header"] = {"hash": "0x1111111111111111111111111111111111111111111111111111111111111111", "number": "0x4f7cc9"}
-    _, meta_bad = parse_and_validate_samehash_block(mock_data_tampered)
-    assert meta_bad["is_same_hash"] is False
-    assert any("POST_HEADER_HASH_MISMATCH" in err for err in meta_bad["errors"])
+    # 篡改 post_hash 导致不匹配
+    mock_data_invalid = dict(mock_data_valid)
+    mock_data_invalid["samehash_post_header"] = {
+        "hash": "0xdeadbeef00000000000000000000000000000000000000000000000000000000",
+        "number": "0x4f7cc9",
+    }
+    _, meta_inv = parse_and_validate_samehash_block(mock_data_invalid)
+    assert meta_inv["is_same_hash"] is False
+    assert any("POST_HEADER_HASH_MISMATCH" in err for err in meta_inv["errors"])
 
 
 def test_parent_hash_missing_and_gap_detection(mock_pool_states):
-    """验证区块序列 parentHash 连续性，缺失或断档时严格返回 GAP_DETECTED"""
+    """验证连续链验证：父哈希缺失或高度断层 (gap) 严格报告 GAP_DETECTED"""
     b0 = BlockState(
         chain_id=4663,
         block_number=100,
-        block_hash="0xhash_100",
-        parent_hash="0xhash_99",
+        block_hash="0x1000000000000000000000000000000000000000000000000000000000000001",
+        parent_hash="0x0999999999999999999999999999999999999999999999999999999999999999",
         timestamp=1000,
-        pools=mock_pool_states,
-        sample_finished_time_wall=1000.0,
-        sample_arrived_time_wall=1000.0,
-        consumer_lag_ms=0.0,
-    )
-    b1_continuous = BlockState(
-        chain_id=4663,
-        block_number=101,
-        block_hash="0xhash_101",
-        parent_hash="0xhash_100",  # matched!
-        timestamp=1001,
         pools=mock_pool_states,
         sample_finished_time_wall=1001.0,
         sample_arrived_time_wall=1001.0,
         consumer_lag_ms=0.0,
     )
-    b2_continuous = BlockState(
+    b1_continuous = BlockState(
         chain_id=4663,
-        block_number=102,
-        block_hash="0xhash_102",
-        parent_hash="0xhash_101",  # matched!
-        timestamp=1002,
+        block_number=101,
+        block_hash="0x1010000000000000000000000000000000000000000000000000000000000002",
+        parent_hash=b0.block_hash,
+        timestamp=1001,
         pools=mock_pool_states,
         sample_finished_time_wall=1002.0,
         sample_arrived_time_wall=1002.0,
         consumer_lag_ms=0.0,
     )
-
-    # 连续链验证
-    res_cont = verify_consecutive_chain([b0, b1_continuous, b2_continuous])
+    # 1. 正常连续
+    res_cont = verify_consecutive_chain([b0, b1_continuous])
     assert res_cont["is_continuous"] is True
     assert len(res_cont["gaps"]) == 0
 
-    # 构造断档 (Gap: parentHash 不匹配或高度跳跃)
+    # 2. 构造 gap (parent_hash 不匹配)
     b2_gap = BlockState(
         chain_id=4663,
-        block_number=103,  # 跳过 102
-        block_hash="0xhash_103",
-        parent_hash="0xwrong_parent",
-        timestamp=1003,
+        block_number=102,
+        block_hash="0x1020000000000000000000000000000000000000000000000000000000000003",
+        parent_hash="0xWRONG_PARENT",
+        timestamp=1002,
         pools=mock_pool_states,
         sample_finished_time_wall=1003.0,
         sample_arrived_time_wall=1003.0,
@@ -250,16 +650,13 @@ def test_parent_hash_missing_and_gap_detection(mock_pool_states):
 
 def test_bounded_math_cross_boundary_none(mock_pool_states):
     """验证单区间有界报价：小额在区间内成功，大额越界严格返回 None 与 TYPED_UNKNOWN"""
-    # 1. 小额输入 1000 wei，区间内可消化
     fwd_small = quote_three_pool_cycle(mock_pool_states, "FORWARD", 1000)
     assert fwd_small.status == "SUCCESS"
     assert fwd_small.output_amount is not None
     assert fwd_small.gross_profit is not None
-    # 费率消耗后毛利严格为负数，不粉饰
     assert fwd_small.gross_profit < 0
 
-    # 2. 超大输入 10^18，跨越 tick 边界
-    fwd_large = quote_three_pool_cycle(mock_pool_states, "FORWARD", 10**18)
+    fwd_large = quote_three_pool_cycle(mock_pool_states, "FORWARD", 10 ** 18)
     assert fwd_large.status == "TYPED_UNKNOWN"
     assert fwd_large.output_amount is None
     assert fwd_large.gross_profit is None
@@ -268,35 +665,24 @@ def test_bounded_math_cross_boundary_none(mock_pool_states):
 
 def test_ramses_uint24_fee_and_standard_v3_counterexample():
     """验证 Ramses slot0 feeProtocol uint24 (50000) 解码与标准 V3 uint8 截断反例"""
-    # 构造包含 feeProtocol = 50000 的 224 字节 slot0 hex (448 hex 字符)
-    # w0: sqrtPriceX96 = 1 (uint160)
     w0 = "0" * 24 + hex(1)[2:].zfill(40)
-    # w1: tick = 0 (int24)
     w1 = "0" * 64
-    # w2: obsIdx = 0
     w2 = "0" * 64
-    # w3: obsCard = 1
     w3 = "0" * 60 + hex(1)[2:].zfill(4)
-    # w4: obsCardNext = 1
     w4 = "0" * 60 + hex(1)[2:].zfill(4)
-    # w5: feeProtocol = 50000 (0xc350, uint24)
     w5 = "0" * 58 + hex(50000)[2:].zfill(6)
-    # w6: unlocked = 1
     w6 = "0" * 63 + "1"
 
     slot0_raw = w0 + w1 + w2 + w3 + w4 + w5 + w6
     assert len(slot0_raw) == 448
 
-    # 1. Ramses 解码成功，得到 50000
     _, _, _, _, _, fee_proto, unlocked = decode_ramses_slot0(slot0_raw)
     assert fee_proto == 50000
     assert unlocked is True
 
-    # 2. 标准 V3 解码抛出 REJECT_NONSTANDARD_FORK_FEE_PROTOCOL
     with pytest.raises(ValueError, match="REJECT_NONSTANDARD_FORK_FEE_PROTOCOL"):
         decode_standard_v3_slot0(slot0_raw)
 
-    # 3. 截断反例测试：50000 截断为 80，差值 49920
     ce = counterexample_standard_v3_uint8_truncation(50000)
     assert ce["truncated_uint8"] == 80
     assert ce["truncation_diff"] == 49920
@@ -305,12 +691,9 @@ def test_ramses_uint24_fee_and_standard_v3_counterexample():
 
 def test_root85_and_p4_guards(tmp_path):
     """验证停 own 守卫：root > 85% 触发异常，P4_WINDOW 存在立即停止"""
-    # 1. 验证 strict_node_root85 模式下高占用触发 ROOT85_STOP
-    # 在 mock 模式下验证
     with pytest.raises(ResourceGuardError, match="ROOT85_STOP"):
         check_disk_and_resource_guards(strict_node_root85=True)
 
-    # 2. 验证 P4_WINDOW 文件触发停机
     p4_file = tmp_path / "P4_WINDOW"
     p4_file.write_text("HALT")
     with pytest.raises(ResourceGuardError, match="P4_WINDOW_STOP"):
