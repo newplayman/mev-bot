@@ -48,3 +48,5 @@
 3. **Level 3 (Verified Indexed ABI)**: 状态 `UNKNOWN`，发现候选文件数 2（缺失判定为 UNKNOWN，非零活跃）
 4. **Level 4 (Raw Log Decoding)**: 状态 `REPORTDECLAREDOBSERVATION`，5000 块短窗 Liquidate 观测数 0（证据类型 `REPORTDECLARED`，非重新扫描解码；短窗为 0 不代表全链为 0，判定为 UNKNOWN）
 5. **Level 5 (Liquidation Settlement)**: 状态 `NO_SETTLEMENT_RECORDED`，结算利润 `None`（无法折算，原因是当前本地证据窗口内无清算执行结算日志，绝对零盈利声明）
+
+二级最终更正：调用方提供的 ABI 来源字符串只是声明，不能独立认证源码或发射者。public decoder 即使结构解码成功，也只标记 DECODED_UNDER_DECLARED_MODEL_ABI、is_verified_raw_log=false，真实身份与布局信任保持UNKNOWN；model_only及source参数严格拒绝字符串布尔/布尔伪源。表中签名是配置来源的声明，不是9事件均取得官方源体的证明。

@@ -467,6 +467,11 @@ def decode_morpho_raw_log(
        - Strict rejection of odd hex lengths (EXTRA_ODD_DATA_LENGTH).
        - Strict rejection of boolean values in numeric amount fields.
     """
+    # Primary: caller labels are declarations, not independent source authentication.
+    if type(model_only) is not bool:
+        return {"success": False, "error_code": "INVALID_MODEL_FLAG"}
+    if verified_abi_source is not None and (not isinstance(verified_abi_source, str) or not verified_abi_source.strip()):
+        return {"success": False, "error_code": "INVALID_ABI_SOURCE_DECLARATION"}
     # Fail-closed guard: default public decode requires both allowlist and verified ABI source
     if not model_only:
         if not allowlist_address:
@@ -655,8 +660,9 @@ def decode_morpho_raw_log(
 
     return {
         "success": True,
-        "mode": "MODEL_ONLY" if model_only else "VERIFIED_DECODE",
-        "is_verified_raw_log": False if model_only else True,
+        "mode": "MODEL_ONLY" if model_only else "DECODED_UNDER_DECLARED_MODEL_ABI",
+        "is_verified_raw_log": False,
+        "independent_abi_and_emitter_trust": "UNKNOWN",
         "error_code": None,
         "decoded": decoded_fields,
     }

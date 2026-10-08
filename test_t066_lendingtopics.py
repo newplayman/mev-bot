@@ -453,3 +453,16 @@ def test_full_pipeline_audit_execution_and_external_tmpdir():
     assert inventory["evidence_ladder"]["level4_raw_log_decoding"]["is_actual_raw_decoded"] is False
     assert inventory["evidence_ladder"]["level5_liquidation_settlement"]["settled_profit_usd"] is None
     assert inventory["verdict_and_conclusions"]["overall_verdict"] == "AUDIT_COMPLETED_NEGATIVE_AND_UNKNOWN_FINDINGS_ACCEPTED"
+
+
+def test_primary_source_label_cannot_authenticate_raw_log():
+    from tools.chain_census.t066_lendingtopics import decode_morpho_raw_log
+    topic = "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
+    addr = "0x" + "1" * 40
+    log = {"address": addr, "topics": [topic] + ["0x" + "0" * 64] * 3, "data": "0x" + "0" * 320}
+    result = decode_morpho_raw_log(log, addr, verified_abi_source="claimed EventsLib.sol")
+    assert result["success"] is True
+    assert result["is_verified_raw_log"] is False
+    assert result["independent_abi_and_emitter_trust"] == "UNKNOWN"
+    assert decode_morpho_raw_log(log, addr, verified_abi_source=True)["success"] is False
+    assert decode_morpho_raw_log(log, addr, model_only="false")["success"] is False
