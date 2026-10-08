@@ -330,9 +330,79 @@ impl FeedHeadHealth {
         }
     }
 
+    /// Suppress only the generic head-silence timer when the stream is provably
+    /// idle at the same mapped tip. Feed-to-head pending age remains enforced
+    /// independently by `pending_overdue`.
+    fn matched_tip_covers_head_silence(&self, now_mono_ns: u64) -> bool {
+        if self.mapping_offset.is_none()
+            || self.mapping_samples < 3
+            || self.overdue_matched.is_some()
+        {
+            return false;
+        }
+        let Some(offset) = self.mapping_offset else {
+            return false;
+        };
+        let Some((latest_height, head)) = self.heads.iter().next_back() else {
+            return false;
+        };
+        let latest_height = *latest_height;
+        let matched_tip_seq = self.feeds.iter().rev().find_map(|(seq, feed)| {
+            let mapped_height = i64::try_from(*seq)
+                .ok()?
+                .checked_add(offset)
+                .and_then(|height| u64::try_from(height).ok())?;
+            let source_mono_ns = feed.source_mono_ns?;
+            (mapped_height == latest_height
+                && feed.hash.as_ref() == Some(&head.hash)
+                && source_mono_ns > 0
+                && head.source_mono_ns > 0)
+                .then_some(*seq)
+        });
+        let Some(matched_tip_seq) = matched_tip_seq else {
+            return false;
+        };
+        self.pending.iter().all(|seq| {
+            if *seq <= matched_tip_seq {
+                return false;
+            }
+            let Some(feed) = self.feeds.get(seq) else {
+                return false;
+            };
+            let Some(hash) = feed.hash.as_ref() else {
+                return false;
+            };
+            let Some(source_mono_ns) = feed.source_mono_ns else {
+                return false;
+            };
+            let Some(mapped_height) = i64::try_from(*seq)
+                .ok()
+                .and_then(|seq| seq.checked_add(offset))
+                .and_then(|height| u64::try_from(height).ok())
+            else {
+                return false;
+            };
+            mapped_height > latest_height
+                && !hash.is_empty()
+                && now_mono_ns
+                    .checked_sub(source_mono_ns)
+                    .is_some_and(|age| age <= 1_000_000_000)
+        })
+    }
+
     fn missing_hash_count(&self) -> usize {
         self.feeds.values().filter(|f| f.hash.is_none()).count()
     }
+}
+
+fn suppress_head_silence_for_matched_idle(
+    state: &ObservationState,
+    health: &FeedHeadHealth,
+    now_mono_ns: u64,
+) -> bool {
+    state.channels_ready
+        && state.same_host_clock
+        && health.matched_tip_covers_head_silence(now_mono_ns)
 }
 
 fn parse_embedded_json(event: &Value, key: &str) -> Result<Value, String> {
@@ -804,14 +874,18 @@ fn process_events(
             break;
         }
         if let Some((heads, age)) = state.check_head_lag(mono_ns(started)) {
-            emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"HEAD_LAG_OVER_1S","head_count":heads,"age_ns":age,"mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
-            if let Some(c) = child.as_mut() {
-                let _ = c.kill();
+            if suppress_head_silence_for_matched_idle(&state, &feed_head_health, mono_ns(started)) {
+                // A matched, unmoving feed/head tip is idle, not lagging.
+            } else {
+                emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"HEAD_LAG_OVER_1S","head_count":heads,"age_ns":age,"mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
+                if let Some(c) = child.as_mut() {
+                    let _ = c.kill();
+                }
+                if let Some(p) = probe.as_mut() {
+                    let _ = p.kill();
+                }
+                break;
             }
-            if let Some(p) = probe.as_mut() {
-                let _ = p.kill();
-            }
-            break;
         }
         if backlog.load(Ordering::SeqCst) {
             emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"INPUT_PIPE_BACKLOG_OVER_1S","mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
@@ -1145,14 +1219,18 @@ fn process_events(
                     }
                 }
                 if let Some((seq, age)) = state.check_head_lag(receive) {
-                    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"HEAD_LAG_OVER_1S","feed_seq":seq,"age_ns":age,"mono_ns":receive})).map_err(|e| e.to_string())?;
-                    if let Some(c) = child.as_mut() {
-                        let _ = c.kill();
+                    if suppress_head_silence_for_matched_idle(&state, &feed_head_health, receive) {
+                        // A matched, unmoving feed/head tip is idle, not lagging.
+                    } else {
+                        emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"HEAD_LAG_OVER_1S","feed_seq":seq,"age_ns":age,"mono_ns":receive})).map_err(|e| e.to_string())?;
+                        if let Some(c) = child.as_mut() {
+                            let _ = c.kill();
+                        }
+                        if let Some(p) = probe.as_mut() {
+                            let _ = p.kill();
+                        }
+                        break;
                     }
-                    if let Some(p) = probe.as_mut() {
-                        let _ = p.kill();
-                    }
-                    break;
                 }
             }
             Ok(StreamMessage::Error {
@@ -1463,6 +1541,183 @@ mod tests {
             health.pending_overdue(1_000_001_001),
             Some((503, 1_000_000_001))
         );
+    }
+
+    fn locked_health_for_idle_tests() -> FeedHeadHealth {
+        let hashes = [
+            "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "0x0000000000000000000000000000000000000000000000000000000000000003",
+        ];
+        let mut health = FeedHeadHealth::default();
+        for i in 0..3 {
+            health
+                .observe_feed(
+                    &health_feed(500 + i as u64, Some(hashes[i]), 100 + i as u64),
+                    101 + i as u64,
+                )
+                .unwrap();
+            health
+                .observe_head(
+                    &health_head(900 + i as u64, (i + 1) as u8, i as u8, 200 + i as u64),
+                    201 + i as u64,
+                )
+                .unwrap();
+        }
+        health
+    }
+
+    #[test]
+    fn matched_idle_tip_suppresses_generic_head_age_after_1140ms() {
+        let health = locked_health_for_idle_tests();
+        let mut state = ObservationState::new(true);
+        state
+            .on_event(&json!({"kind":"channels_ready","mono_ns":1}), 1)
+            .unwrap();
+        state.on_event(&health_head(902, 3, 2, 200), 200).unwrap();
+
+        let (_, age) = state.check_head_lag(1_140_900_911).unwrap();
+        assert_eq!(age, 1_140_900_711);
+        assert!(health.matched_tip_covers_head_silence(1_140_900_911));
+        assert!(suppress_head_silence_for_matched_idle(
+            &state,
+            &health,
+            1_140_900_911
+        ));
+        assert_eq!(health.pending_overdue(1_140_900_911), None);
+    }
+
+    #[test]
+    fn unmatched_feed_over_one_second_keeps_strict_feed_to_head_guard() {
+        let mut health = locked_health_for_idle_tests();
+        health
+            .observe_feed(
+                &health_feed(
+                    503,
+                    Some("0x0000000000000000000000000000000000000000000000000000000000000004"),
+                    1_000,
+                ),
+                1_001,
+            )
+            .unwrap();
+        assert!(!health.matched_tip_covers_head_silence(1_000_001_001));
+        assert_eq!(
+            health.pending_overdue(1_000_001_001),
+            Some((503, 1_000_000_001))
+        );
+    }
+
+    #[test]
+    fn fresh_head_stream_cannot_hide_feed_alive_pending_mapping_lag() {
+        let mut health = locked_health_for_idle_tests();
+        health
+            .observe_feed(
+                &health_feed(
+                    503,
+                    Some("0x0000000000000000000000000000000000000000000000000000000000000004"),
+                    10_000,
+                ),
+                10_001,
+            )
+            .unwrap();
+        health
+            .observe_head(&health_head(903, 5, 4, 10_000_000_000), 10_000_000_001)
+            .unwrap();
+        assert!(!health.matched_tip_covers_head_silence(1_000_010_001));
+        assert_eq!(
+            health.pending_overdue(1_000_010_001),
+            Some((503, 1_000_000_001))
+        );
+    }
+
+    #[test]
+    fn head_stream_before_mapping_does_not_suppress_existing_head_age_guard() {
+        let health = FeedHeadHealth::default();
+        let mut state = ObservationState::new(true);
+        state
+            .on_event(&json!({"kind":"channels_ready","mono_ns":1}), 1)
+            .unwrap();
+        state.on_event(&health_head(900, 1, 0, 200), 200).unwrap();
+        assert_eq!(health.mapping_offset, None);
+        assert!(state.check_head_lag(1_000_000_201).is_some());
+        assert!(!suppress_head_silence_for_matched_idle(
+            &state,
+            &health,
+            1_000_000_201
+        ));
+    }
+
+    #[test]
+    fn quiet_to_new_feed_twenty_ms_pending_is_not_old_idle_head_lag() {
+        let mut health = locked_health_for_idle_tests();
+        let mut state = ObservationState::new(true);
+        state
+            .on_event(&json!({"kind":"channels_ready","mono_ns":1}), 1)
+            .unwrap();
+        state.on_event(&health_head(902, 3, 2, 200), 200).unwrap();
+        health
+            .observe_feed(
+                &health_feed(
+                    503,
+                    Some("0x0000000000000000000000000000000000000000000000000000000000000004"),
+                    1_140_000_000,
+                ),
+                1_140_000_001,
+            )
+            .unwrap();
+        let now = 1_160_000_000;
+        assert!(state.check_head_lag(now).is_some());
+        assert_eq!(health.pending_overdue(now), None);
+        assert!(suppress_head_silence_for_matched_idle(&state, &health, now));
+
+        let overdue = 2_140_000_001;
+        assert_eq!(health.pending_overdue(overdue), Some((503, 1_000_000_001)));
+        assert!(!suppress_head_silence_for_matched_idle(
+            &state, &health, overdue
+        ));
+    }
+
+    #[test]
+    fn late_head_match_over_one_second_is_not_idle_suppressed() {
+        let mut health = locked_health_for_idle_tests();
+        health
+            .observe_feed(
+                &health_feed(
+                    503,
+                    Some("0x0000000000000000000000000000000000000000000000000000000000000004"),
+                    1_000,
+                ),
+                1_001,
+            )
+            .unwrap();
+        health
+            .observe_head(&health_head(903, 4, 3, 1_000_001_001), 1_000_001_002)
+            .unwrap();
+        assert_eq!(
+            health.pending_overdue(1_000_001_003),
+            Some((503, 1_000_000_001))
+        );
+        assert!(!health.matched_tip_covers_head_silence(1_000_001_003));
+    }
+
+    #[test]
+    fn head_first_hash_match_can_still_be_a_matched_idle_tip() {
+        let mut health = locked_health_for_idle_tests();
+        health
+            .observe_head(&health_head(903, 4, 3, 1_000), 1_001)
+            .unwrap();
+        health
+            .observe_feed(
+                &health_feed(
+                    503,
+                    Some("0x0000000000000000000000000000000000000000000000000000000000000004"),
+                    1_100,
+                ),
+                1_101,
+            )
+            .unwrap();
+        assert_eq!(health.pending_overdue(2_000_000_000), None);
+        assert!(health.matched_tip_covers_head_silence(2_000_000_000));
     }
 
     #[test]

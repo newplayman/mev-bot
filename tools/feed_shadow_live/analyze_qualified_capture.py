@@ -235,6 +235,9 @@ class QualifiedCaptureAnalyzer:
         self.summary_clean = False
         self.successful_exit = False
         self.clock_verified = False
+        self.whitelist_v2v3: set[str] | None = None
+        self.whitelist_v4: set[str] | None = None
+        self.whitelist_complete = False
         self.predictions: dict[int, dict[str, Any]] = {}
         self.conflicting_predictions: set[int] = set()
         self.unqualified_blocks: dict[int, dict[str, Any]] = {}
@@ -269,6 +272,13 @@ class QualifiedCaptureAnalyzer:
                             "qualification_reasons": [x for x in reasons if isinstance(x, str)],
                         }
             else:
+                if self.whitelist_complete:
+                    candidate["logs"] = [
+                        row for row in candidate["logs"]
+                        if row["pool_key"] in (
+                            self.whitelist_v4 if row["pool_type"] == "V4" else self.whitelist_v2v3
+                        )
+                    ]
                 number = candidate["block_number"]
                 if number in self.conflicting_predictions:
                     return
@@ -284,6 +294,36 @@ class QualifiedCaptureAnalyzer:
         kind = record.get("kind")
         if kind == "start":
             self.clock_verified = record.get("clock_implementation") == "clock_gettime(CLOCK_MONOTONIC)"
+            inputs = record.get("inputs")
+            if isinstance(inputs, dict):
+                try:
+                    v2v3_raw = inputs.get("v2v3_addresses")
+                    v4_raw = inputs.get("v4_pool_ids")
+                    if not isinstance(v2v3_raw, list) or not isinstance(v4_raw, list):
+                        raise ValueError("collector whitelist arrays missing")
+                    v2v3_values = [_hex_identity(x, "whitelist V2/V3 address", 20) for x in v2v3_raw]
+                    v4_values = [_hex_identity(x, "whitelist V4 pool id", 32) for x in v4_raw]
+                    v2v3, v4 = set(v2v3_values), set(v4_values)
+                    counts_match = (
+                        len(v2v3) == len(v2v3_values) == _optional_int(inputs.get("v2v3_count"))
+                        and len(v4) == len(v4_values) == _optional_int(inputs.get("v4_count"))
+                        and len(v2v3) + len(v4) == _optional_int(inputs.get("whitelist_total"))
+                    )
+                    hashes_valid = all(
+                        isinstance(inputs.get(name), str)
+                        and len(inputs[name]) == 64
+                        and all(c in "0123456789abcdefABCDEF" for c in inputs[name])
+                        for name in ("pool_whitelist_sha256", "watchlist_sha256")
+                    )
+                    self.whitelist_complete = (
+                        inputs.get("capture_scope") == "full_whitelist"
+                        and counts_match
+                        and hashes_valid
+                    )
+                    if self.whitelist_complete:
+                        self.whitelist_v2v3, self.whitelist_v4 = v2v3, v4
+                except (TypeError, ValueError):
+                    self.whitelist_complete = False
         elif kind == "channels_ready":
             self.ready_ns = _mono(record.get("mono_ns"))
         elif kind == "end":
@@ -393,11 +433,11 @@ class QualifiedCaptureAnalyzer:
             net_values.extend(nets)
             per_pool[pool] = {
                 "actual_denominator": len(a),
-                "prediction_denominator": len(p),
+                "prediction_denominator": len(p) if self.whitelist_complete else None,
                 "exact_payload_matches": len(m),
                 "conditional_exact_hitrate": len(m) / len(a) if a and qualified_blocks else None,
-                "prediction_precision": len(m) / len(p) if p and qualified_blocks else None,
-                "false_positive_predictions": sum(x["status"] in ("PREDICTED_NOT_IN_8548", "PAYLOAD_MISMATCH") for x in mismatches if x["pool_type"] == pool),
+                "prediction_precision": len(m) / len(p) if p and qualified_blocks and self.whitelist_complete else None,
+                "false_positive_predictions": sum(x["status"] in ("PREDICTED_NOT_IN_8548", "PAYLOAD_MISMATCH") for x in mismatches if x["pool_type"] == pool) if self.whitelist_complete else None,
                 "unpredicted_actuals": sum(x["status"] in ("ACTUAL_NOT_PREDICTED", "CONFLICTING_ACTUAL_LOG_IDENTITY") for x in mismatches if x["pool_type"] == pool),
                 "status": "UNKNOWN_NO_QUALIFIED_BLOCKS" if not qualified_blocks else ("DEGENERATE" if not a else "DESCRIPTIVE"),
             }
@@ -419,15 +459,22 @@ class QualifiedCaptureAnalyzer:
                 "same_host_monotonic_clock_verified": self.clock_verified,
             },
             "source": {"sha256": source_sha256, "size_bytes": source_size_bytes},
+            "prediction_pool_scope": {
+                "complete": self.whitelist_complete,
+                "v2v3_address_count": len(self.whitelist_v2v3) if self.whitelist_complete else None,
+                "v4_pool_id_count": len(self.whitelist_v4) if self.whitelist_complete else None,
+                "reason": None if self.whitelist_complete else "collector start.inputs lacks a complete, internally consistent pool whitelist; prediction precision and false-positive counts are UNKNOWN",
+            },
             "qualified_prediction_blocks": len(qualified_blocks),
-            "qualified_prediction_log_count": len(pred_rows),
+            "qualified_prediction_log_count": len(pred_rows) if self.whitelist_complete else None,
+            "observed_prediction_topic_event_count": len(pred_rows),
             "qualified_block_conditional": {
                 "qualified_block_count": len(qualified_blocks),
                 "actual_log_denominator": len(actual_in_scope),
-                "prediction_log_denominator": len(pred_rows),
+                "prediction_log_denominator": len(pred_rows) if self.whitelist_complete else None,
                 "exact_payload_matches": len(matched),
                 "conditional_exact_hitrate": len(matched) / len(actual_in_scope) if actual_in_scope and qualified_blocks else None,
-                "prediction_precision": len(matched) / len(pred_rows) if pred_rows and qualified_blocks else None,
+                "prediction_precision": len(matched) / len(pred_rows) if pred_rows and qualified_blocks and self.whitelist_complete else None,
                 "pool_type_metrics": per_pool,
                 "status": "DEGENERATE" if not qualified_blocks else ("DEGENERATE" if not actual_in_scope else "DESCRIPTIVE"),
             },
@@ -453,6 +500,7 @@ class QualifiedCaptureAnalyzer:
                 "only exact event identity plus complete topics/data counts as a hit; missing actual or predicted events remain in their respective full denominators",
                 "candidate child block hash is ignored because a feed-time header hash is not independently canonical-bound; joins use block number and signed transaction hash",
                 "NET uses same-capture monotonic times: actual 8548 log arrival minus library prediction_done_ns; negative values are retained",
+                "prediction precision and false-positive counts require complete collector start.inputs V2/V3 address and V4 pool-id whitelist; actual event denominator is retained when that metadata is incomplete",
                 "pool state payload equivalence is only the exact full log payload; no independent post-state RPC reconstruction is implied",
             ],
         }
