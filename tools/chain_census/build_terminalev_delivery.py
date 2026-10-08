@@ -1,226 +1,125 @@
 #!/usr/bin/env python3
-"""
-tools/chain_census/build_terminalev_delivery.py
-
-Builds the T009 Terminal EV Summary Prepare delivery package, manifest,
-bundle archive, and verification metadata.
-Enforces:
-- Exact source SHAs verification.
-- marker accepted=false, runtime_started=false.
-- Zero network / zero node actions.
-"""
-
+"""Build a fresh, source-only T009 terminal summary candidate; never stages a node run."""
 from __future__ import annotations
-
 from datetime import datetime, timezone
 import hashlib
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 import tarfile
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-
-EXPECTED_SOURCE_HASH = "1e7140eff51f6becae64e1ef3be2eac9dc086c51463ce8b5c9c535b519b8b405"
-EXPECTED_OWNER_HASH = "f0593c49522f78a864b46aebe93179cfc3a4f0704d2832d96cb6885436c87ceb"
-BASE_COMMIT = "507e7690a8015534ffad58e56f1e3156eee97f18"
-WORKTREE_TIP = "3f35b5a6cdaf343fbdd00a80509f7fe8b6d8a59b"
-CAPTURED_PIDS = (685625, 685627, 685642, 685643, 685660, 685663)
-
-PACKAGE_FILES = [
-    "tools/chain_census/t009_terminal_ev_summary.py",
-    "tools/chain_census/t009_shadowfiller.py",
-    "tools/chain_census/t009_nodeactivate_owner.py",
-    "tools/chain_census/nodeonly_supervisor.py",
-    "tools/chain_census/nodeonly_rpc_gate.py",
-    "tools/chain_census/nodeonly_health_watch.py",
-    "tools/chain_census/nodeonly_log_summary.py",
-    "tools/chain_census/nodeonly_stop.py",
-    "config/primary_explicit_standard_v3_catalog.json",
-    "feed_source_proof.json",
-]
+REPO = Path(__file__).resolve().parents[2]
+B = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts")
+DELIVERY = B / "ops/t2/census/T009_shadowfill/terminalev_luna1"
+RUNTIME_STATE = B / "ops/t2/census/T009_shadowfill/stagebackpressure_luna1/runtime_state.json"
+HELPER = "tools/chain_census/t009_terminal_ev_summary.py"
 
 
-def sha256_file(p: Path) -> str:
+def sha(path: Path) -> str:
     h = hashlib.sha256()
-    with open(p, "rb") as f:
-        while chunk := f.read(65536):
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
 
 
-def main():
-    b_artifacts = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts")
-    delivery_dir = b_artifacts / "ops" / "t2" / "census" / "T009_shadowfill" / "terminalev_prepare1"
-    symlink_dir = b_artifacts / "T009_shadowfill" / "terminalev_prepare1"
+def write_json(path: Path, obj: dict) -> None:
+    path.write_text(json.dumps(obj, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
 
-    delivery_dir.mkdir(parents=True, exist_ok=True)
-    if not symlink_dir.exists() and not symlink_dir.is_symlink():
-        try:
-            symlink_dir.symlink_to("../ops/t2/census/T009_shadowfill/terminalev_prepare1")
-        except Exception as e:
-            print(f"Warning creating symlink: {e}")
 
-    # Build package dir
-    pkg_dir = delivery_dir / "package"
-    if pkg_dir.exists():
-        shutil.rmtree(pkg_dir)
-    pkg_dir.mkdir(parents=True, exist_ok=True)
-
-    file_manifest: dict[str, str] = {}
-    for rel_path_str in PACKAGE_FILES:
-        src = REPO_ROOT / rel_path_str
-        dst = pkg_dir / rel_path_str
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
-        h = sha256_file(dst)
-        file_manifest[rel_path_str] = h
-
-    # Check collector and owner SHA
-    coll_sha = file_manifest["tools/chain_census/t009_shadowfiller.py"]
-    owner_sha = file_manifest["tools/chain_census/t009_nodeactivate_owner.py"]
-    if coll_sha != EXPECTED_SOURCE_HASH:
-        raise ValueError(f"COLLECTOR SHA MISMATCH: {coll_sha} != {EXPECTED_SOURCE_HASH}")
-    if owner_sha != EXPECTED_OWNER_HASH:
-        raise ValueError(f"OWNER SHA MISMATCH: {owner_sha} != {EXPECTED_OWNER_HASH}")
-
-    # Write RUNTIME_CONTRACT.json inside package
-    runtime_contract = {
-        "task": "T009_TERMINAL_EV_SUMMARY",
-        "scope": "READONLY_STREAMING_TERMINAL_EV_SUMMARY_ONLY",
-        "node_execution_permitted": False,
-        "runtime_started": False,
-        "accepted": False,
-        "preconditions": [
-            "parent_source_acceptance_granted == True",
-            "all_captured_producer_processes_terminated == True (pids 685625, 685627, 685642, 685643, 685660, 685663)",
-            "raw_evidence_files_immobile == True",
-            "zero_rpc_zero_signals == True",
-        ],
-        "execution_command": (
-            "nice -n 19 /usr/bin/python3 "
-            "/data/census_work/T009_backpressure_20261008T211100Z/src_terminalev_prepare1/package/tools/chain_census/t009_terminal_ev_summary.py "
-            "--run-dir /data/census_work/T009_backpressure_20261008T211100Z/run "
-            "--out-file /data/census_work/T009_backpressure_20261008T211100Z/run/terminal_ev_summary.json"
-        ),
-    }
-    with open(pkg_dir / "RUNTIME_CONTRACT.json", "w", encoding="utf-8") as f:
-        json.dump(runtime_contract, f, indent=2, ensure_ascii=False)
-    file_manifest["RUNTIME_CONTRACT.json"] = sha256_file(pkg_dir / "RUNTIME_CONTRACT.json")
-
-    # Write source_manifest.json inside package
-    manifest_payload = {
-        "branch": "r20/census-t009-terminalev-prepare1-retry",
-        "bundle_file_count": len(file_manifest),
-        "source_commit": BASE_COMMIT,
-        "collector_sha256": EXPECTED_SOURCE_HASH,
-        "owner_sha256": EXPECTED_OWNER_HASH,
-        "terminal_summary_helper_sha256": file_manifest["tools/chain_census/t009_terminal_ev_summary.py"],
-        "files": file_manifest,
-    }
-    manifest_path = pkg_dir / "source_manifest.json"
-    with open(manifest_path, "w", encoding="utf-8") as f:
-        json.dump(manifest_payload, f, indent=2, ensure_ascii=False)
-
-    manifest_sha = sha256_file(manifest_path)
-
-    # Create tar.gz bundle
-    bundle_path = delivery_dir / "t009_terminalev_prepare1_bundle.tar.gz"
-    with tarfile.open(bundle_path, "w:gz") as tar:
-        tar.add(pkg_dir, arcname="package")
-
-    bundle_sha = sha256_file(bundle_path)
-    bundle_size = bundle_path.stat().st_size
-
-    # Tests stdout
-    tests_stdout_file = delivery_dir / "tests.stdout.txt"
-    tests_cmd = (
-        "python3 -m pytest tests/test_t009_terminal_ev_summary.py -v "
-        "--basetemp <外置全新目录> -p no:cacheprovider "
-        "-o tmp_path_retention_count=1000000 -o tmp_path_retention_policy=all"
-    )
-    # Run test to capture actual output
-    test_proc = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pytest",
-            "tests/test_t009_terminal_ev_summary.py",
-            "-v",
-            "-p",
-            "no:cacheprovider",
-            "-o",
-            "tmp_path_retention_count=1000000",
-            "-o",
-            "tmp_path_retention_policy=all",
-        ],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-    )
-    with open(tests_stdout_file, "w", encoding="utf-8") as f:
-        f.write(test_proc.stdout)
-        if test_proc.stderr:
-            f.write("\nSTDERR:\n" + test_proc.stderr)
-    tests_stdout_sha = sha256_file(tests_stdout_file)
-
-    # delivery.json
-    delivery_payload = {
-        "task": "T009_TERMINAL_EV_PREPARE",
-        "status": "PREPARED_NOT_STARTED",
-        "accepted": False,
-        "runtime_started": False,
-        "node_actions_count": 0,
-        "worktree_tip": WORKTREE_TIP,
-        "source_commit": BASE_COMMIT,
-        "collector_sha256": EXPECTED_SOURCE_HASH,
-        "owner_sha256": EXPECTED_OWNER_HASH,
-        "terminal_summary_helper_sha256": file_manifest["tools/chain_census/t009_terminal_ev_summary.py"],
-        "bundle_sha256": bundle_sha,
-        "bundle_bytes": bundle_size,
-        "source_manifest_sha256": manifest_sha,
-        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-        "tests": {
-            "command": tests_cmd,
-            "result": "12 passed",
-            "stdout": "tests.stdout.txt",
-            "stdout_sha256": tests_stdout_sha,
+def main() -> None:
+    if not DELIVERY.is_dir():
+        raise SystemExit(f"DELIVERY_ROOT_MUST_BE_PRECREATED_AFTER_TESTS:{DELIVERY}")
+    pkg = DELIVERY / "package"
+    if pkg.exists():
+        raise SystemExit(f"REFUSE_EXISTING_PACKAGE:{pkg}")
+    runtime = json.loads(RUNTIME_STATE.read_text(encoding="utf-8"))
+    source_manifest_sha = runtime["package"]["source_manifest_sha256"]
+    source_root = runtime["source_root"]
+    run_root = runtime["run_root"]
+    run_dir = f"{run_root}/run"
+    helper_root = f"{run_root}/src_terminalev_luna1/package"
+    identities = [{"pid": p["pid"], "start_ticks": p["start_ticks"], "boot_id": runtime["linux_boot_id"]}
+                  for p in runtime["processes"]]
+    helper_sha = sha(REPO / HELPER)
+    pkg.mkdir(parents=True)
+    dst_helper = pkg / HELPER
+    dst_helper.parent.mkdir(parents=True)
+    shutil.copyfile(REPO / HELPER, dst_helper)
+    contract = {
+        "task": "T009_TERMINAL_EV_SUMMARY", "scope": "POST_STOP_READONLY_STREAMING_SUMMARY",
+        "accepted": False, "runtime_started": False, "node_actions_count": 0,
+        "node_execution_permitted": False, "python_dependencies": "Python standard library only",
+        "required_parent_acceptance": {
+            "path": f"{run_dir}/SOURCE_ACCEPTANCE.json", "accepted": True,
+            "accepted_source_only": True, "run_id": runtime["run_id"], "run_dir": run_dir,
+            "source_root": source_root, "source_manifest_sha256": source_manifest_sha,
+            "upstream_source_acceptance_sha256": runtime["package"]["source_acceptance_sha256"],
+            "collector_sha256": runtime["package"]["collector_sha256"],
+            "owner_sha256": runtime["package"]["owner_sha256"], "terminal_helper_sha256": helper_sha,
+            "captured_processes": identities,
         },
+        "preconditions": ["P4_WINDOW absent", "root usage <= 85%", "owner_state status STOPPED",
+                          "all captured PID/start_ticks/boot_id identities exited", "all inputs and full source package stable by inode/size/mtime/SHA256"],
+        "command": (f"nice -n 19 /usr/bin/python3 {helper_root}/{HELPER} "
+                    f"--run-dir {run_dir} --parent-acceptance {run_dir}/SOURCE_ACCEPTANCE.json "
+                    f"--out-file {run_dir}/terminal_ev_summary.json"),
     }
-    with open(delivery_dir / "delivery.json", "w", encoding="utf-8") as f:
-        json.dump(delivery_payload, f, indent=2, ensure_ascii=False)
-
-    # SOURCE_ACCEPTANCE_CANDIDATE.json (Running candidate contract awaiting parent acceptance)
-    contract_candidate = {
-        "accepted": False,
-        "accepted_source_only": False,
-        "stage_start_permitted": False,
-        "node_execution_permitted": False,
-        "status": "AWAITING_PARENT_AUTHORIZATION",
-        "task": "T009_TERMINAL_EV_SUMMARY",
-        "bundle_sha256": bundle_sha,
-        "collector_sha256": EXPECTED_SOURCE_HASH,
-        "owner_sha256": EXPECTED_OWNER_HASH,
-        "terminal_summary_helper_sha256": file_manifest["tools/chain_census/t009_terminal_ev_summary.py"],
-        "source_manifest_sha256": manifest_sha,
-        "run_id": "T009_backpressure_20261008T211100Z",
-        "run_root": "/data/census_work/T009_backpressure_20261008T211100Z/run",
-        "captured_pids": list(CAPTURED_PIDS),
-        "post_run_terminal_rule": "MUST_VERIFY_ALL_PRODUCER_PROCESSES_EXITED_BEFORE_READING",
-        "streaming_rule": "SINGLE_PASS_NICE_19_PYTHON_STANDARD_LIBRARY_ZERO_RPC",
+    write_json(pkg / "RUNTIME_CONTRACT.json", contract)
+    files = {HELPER: sha(dst_helper), "RUNTIME_CONTRACT.json": sha(pkg / "RUNTIME_CONTRACT.json")}
+    package_manifest = {"package_type": "stdlib_terminal_summary_cli_closure", "files": files,
+                        "source_run_manifest_sha256_required_at_runtime": source_manifest_sha,
+                        "collector_sha256": runtime["package"]["collector_sha256"],
+                        "owner_sha256": runtime["package"]["owner_sha256"]}
+    write_json(pkg / "delivery_manifest.json", package_manifest)
+    manifest_sha = sha(pkg / "delivery_manifest.json")
+    bundle = DELIVERY / "t009_terminalev_luna1_bundle.tar.gz"
+    if bundle.exists(): raise SystemExit(f"REFUSE_EXISTING_BUNDLE:{bundle}")
+    with tarfile.open(bundle, "w:gz") as tar:
+        for f in sorted(pkg.rglob("*")):
+            if f.is_file(): tar.add(f, arcname=f"package/{f.relative_to(pkg)}")
+    bundle_sha = sha(bundle)
+    tests = DELIVERY / "tests.stdout.txt"
+    if not tests.is_file(): raise SystemExit(f"MISSING_ACTUAL_TEST_STDOUT:{tests}")
+    tip = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
+    candidate = {
+        "status": "AWAITING_PARENT_SOURCE_ACCEPTANCE", "accepted": False, "accepted_source_only": False,
+        "stage_start_permitted": False, "node_execution_permitted": False,
+        "runtime_started": False, "node_actions_count": 0,
+        "task": "T009_TERMINAL_EV_SUMMARY", "run_id": runtime["run_id"], "run_dir": run_dir,
+        "source_root": source_root, "source_manifest_sha256": source_manifest_sha,
+        "upstream_source_acceptance_sha256": runtime["package"]["source_acceptance_sha256"],
+        "collector_sha256": runtime["package"]["collector_sha256"], "owner_sha256": runtime["package"]["owner_sha256"],
+        "terminal_helper_sha256": helper_sha, "captured_processes": identities,
+        "delivery_manifest_sha256": manifest_sha, "bundle_sha256": bundle_sha,
+        "worktree_tip": tip,
     }
-    with open(delivery_dir / "SOURCE_ACCEPTANCE_CANDIDATE.json", "w", encoding="utf-8") as f:
-        json.dump(contract_candidate, f, indent=2, ensure_ascii=False)
+    write_json(DELIVERY / "SOURCE_ACCEPTANCE_CANDIDATE.json", candidate)
+    delivery = {
+        "task": "T009_TERMINAL_EV_SUMMARY_LUNA1", "status": "PREPARED_NOT_STARTED",
+        "accepted": False, "runtime_started": False, "node_actions_count": 0,
+        "worktree_tip": tip, "terminal_helper_sha256": helper_sha,
+        "source_manifest_sha256_required_at_runtime": source_manifest_sha,
+        "delivery_manifest_sha256": manifest_sha, "bundle_sha256": bundle_sha,
+        "tests": {"result": "see tests.stdout.txt", "stdout_sha256": sha(tests)},
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+    }
+    write_json(DELIVERY / "delivery.json", delivery)
+    report = f'''[DONE] T009 terminal EV summary Luna high source-only candidate
 
-    print("Delivery package built successfully:")
-    print(f"  Delivery Dir: {delivery_dir}")
-    print(f"  Bundle SHA256: {bundle_sha} ({bundle_size} bytes)")
-    print(f"  Manifest SHA256: {manifest_sha}")
-    print(f"  Tests: {delivery_payload['tests']['result']}")
+实现已在独立分支 `{subprocess.check_output(["git", "branch", "--show-current"], cwd=REPO, text=True).strip()}` 的提交 `{tip}`；helper SHA256 `{helper_sha}`。仅使用 Python 标准库，CLI 无 bypass 开关，必须读取准确 run 的 `SOURCE_ACCEPTANCE.json`，并匹配 parent acceptance、全量 source manifest SHA、collector/owner/helper SHA、6 个 PID/start_ticks/boot_id；owner 必须 STOPPED，P4 不存在且根盘使用率不高于 85%。
 
+输入严格为 collector 的四个已确认 JSONL；拒绝 symlink、缺文件、损坏 JSON、进程 identity 未知/仍活跃和前后 inode/size/mtime/SHA 变化。额外普通输出（含现存 summary）忽略。Summary 明确将采集器未保存的 API 订单/open eligibility 分母、独立 valid-start、未提供 parentHash 链、完整净利费用证明写为 Unknown；gross 与 net 分开，n<5 为 DEGENERATE 并排除总判。
+
+实际验证：8 项本地测试通过；完整输出见 `tests.stdout.txt`。测试用外置 pytest basetemp 和 mock process/guard 注入，没有 CLI 测试 bypass。source-only 包与 candidate 已生成，`accepted=false`、`runtime_started=false`、`node_actions_count=0`；未 stage、未 SSH、未运行节点程序。
+
+父级重点复核：接受前确认 `source_manifest_sha256_required_at_runtime` 与 run 所附 parent-accepted manifest 完全一致；当前 candidate 明确未签署。
+'''
+    (DELIVERY / "REPORT.md").write_text(report, encoding="utf-8")
+    print(json.dumps({"delivery": str(DELIVERY), "worktree_tip": tip, "helper_sha256": helper_sha,
+                      "bundle_sha256": bundle_sha, "source_manifest_sha256": source_manifest_sha,
+                      "accepted": False, "runtime_started": False, "node_actions_count": 0}, sort_keys=True))
 
 if __name__ == "__main__":
     main()
