@@ -1,0 +1,10 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-int
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collected 9 items
+
+tests/test_w3leg_replay.py .........                                     [100%]
+
+============================== 9 passed in 0.02s ===============================

@@ -1,0 +1,124 @@
+{
+  "task": "T010W-A3",
+  "timestamp_utc": "2026-10-08T16:25:00Z",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-int",
+  "branch": "r20/feed-w3leg-int",
+  "clean_status": true,
+  "sources": {
+    "a_design_sha": "c6220ddcd43749eacec318e6e1fe8991a9fa84f9",
+    "a_head_sha": "2c4e8ee95551c911874400cf9d2466981cf05db6",
+    "b_replay_sha": "5c854f225cbae3b6cc4865d691f400975ad136a3",
+    "c_engine_sha": "7ead458bcfd1d7ca345fdeba8f40d45bda9d91af",
+    "c3_safe_sha": "7ead458bcfd1d7ca345fdeba8f40d45bda9d91af",
+    "c3_safe_ready_file_present": false,
+    "c3_safe_status": "NOT_READY_FROZEN_AT_7EAD458B",
+    "integration_merge_sha": "924989ed53d491a061a545a667e0cd02642798ac"
+  },
+  "binary": {
+    "name": "rh-w3leg-shadow",
+    "path": "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+    "size_bytes": 2853712,
+    "sha256": "2f970619edf3754dfe8db220406f49c13ce1d3e5cfd0a765a1a7d7d334b9de4c"
+  },
+  "tests_reproduced": {
+    "three_leg_meaning_tests": {
+      "command": "cargo test --manifest-path rh_replay/Cargo.toml --test three_leg_meaning_tests",
+      "exit_code": 0,
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0,
+      "log_file": "ops/t2/feed/T010W-logs/a-stage3/three_leg_meaning_tests.log"
+    },
+    "rh_replay_lib_tests": {
+      "command": "cargo test --manifest-path rh_replay/Cargo.toml --lib",
+      "exit_code": 0,
+      "passed": 68,
+      "failed": 0,
+      "ignored": 2,
+      "total_run": 70,
+      "duration_seconds": 123.59,
+      "log_file": "ops/t2/feed/T010W-logs/a-stage3/rh_replay_lib_tests.log"
+    },
+    "rh_quote_all_tests": {
+      "command": "cargo test --manifest-path rh_quote/Cargo.toml",
+      "exit_code": 0,
+      "passed": 12,
+      "failed": 0,
+      "ignored": 0,
+      "breakdown": {
+        "leg_vectors": 1,
+        "prescreen_vectors": 1,
+        "two_leg_vectors": 1,
+        "unit_tests": 9
+      },
+      "log_file": "ops/t2/feed/T010W-logs/a-stage3/rh_quote_tests.log"
+    },
+    "python_replay_tests": {
+      "command": "PYTHONPATH=. pytest tests/test_w3leg_replay.py",
+      "exit_code": 0,
+      "passed": 9,
+      "failed": 0,
+      "log_file": "ops/t2/feed/T010W-logs/a-stage3/python_replay_tests.log"
+    },
+    "cli_sample_corpus": {
+      "command": "rh-w3leg-shadow --watchlist ... --corpus ... --tax-cache ...",
+      "exit_code": 0,
+      "blocks_processed": 2,
+      "touched_pools": 4,
+      "enumerated_cycles": 4,
+      "qualified": 0,
+      "unprofitable": 0,
+      "rejected": 4,
+      "state_unavailable": 0,
+      "latency_micros": { "p50": 9, "p99": 73, "min": 6, "max": 73 },
+      "log_file": "ops/t2/feed/T010W-logs/a-stage3/sample_corpus.stdout.log"
+    },
+    "cli_sample_touched": {
+      "command": "rh-w3leg-shadow --watchlist ... --touched 0xaaaa... --out ...",
+      "exit_code": 0,
+      "blocks_processed": 1,
+      "touched_pools": 1,
+      "enumerated_cycles": 2,
+      "qualified": 0,
+      "unprofitable": 0,
+      "rejected": 0,
+      "state_unavailable": 2,
+      "latency_micros": { "p50": 1, "p99": 1, "min": 0, "max": 1 },
+      "log_file": "ops/t2/feed/T010W-logs/a-stage3/sample_touched.stdout.log"
+    }
+  },
+  "audit_findings": {
+    "enumeration_cpu_boundary": {
+      "status": "OUTPUT_BOUNDED_ONLY",
+      "quote_stage_bounded": true,
+      "graph_traversal_bounded": false,
+      "risk_detail": "collected candidate count is capped at budget (64), but graph 3-hop traversal and BTreeSet deduplication search entire touched component without early-break"
+    },
+    "determinism_assessment": {
+      "status": "POTENTIAL_NON_DETERMINISTIC_CANDIDATE_ORDER",
+      "cause": "ThreeLegTokenGraph::build iterates over HashMap<PoolId, PoolMeta> without sorting pool adjacency edge vectors, leading to run-to-run variation in edge iteration order when total_candidates > budget"
+    },
+    "tax_cache_assessment": {
+      "status": "INPUT_TOKEN_ONLY_NO_TTL",
+      "cause": "Only input token per hop is verified via is_tax_known_and_zero; output transfer tax is not checked per pool recipient; TaxCache lacks timestamp/TTL expiration"
+    },
+    "state_epoch_causality": {
+      "status": "BLOCK_FINAL_WITHOUT_PER_POOL_BLOCK_CHECK",
+      "cause": "Candidate evaluation uses block-final states from verified batch without verifying state.block_number == current_block, risking stale pool state usage on inactive pools"
+    },
+    "latency_caliber_reconciliation": {
+      "status": "ALGORITHMIC_EVALUATION_TIME_ONLY",
+      "cause": "CLI records per-candidate evaluation microseconds (P50 9 us), which is algorithmic quotation execution time, not end-to-end feed-to-wire latency (milliseconds)"
+    },
+    "fork_and_whitelist_policy": {
+      "status": "FAIL_CLOSED_NO_EXPANSION",
+      "cause": "Non-standard Ramses uint24 ABI and unverified V4 hooks return fail-closed errors; no unvetted pool/factory added to production whitelist"
+    }
+  },
+  "node_shadow_prep": {
+    "status": "SPECIFIED_NOT_RUN",
+    "feed_connection_rule": "NO_EXTERNAL_FEED_STRICT_DISCIPLINE",
+    "node_entry": "LOCAL_NITRO_8548_ONLY",
+    "scheduler_prerequisite": "AFTER_T2_P4_GATE_AND_NO_P4_WINDOW"
+  }
+}

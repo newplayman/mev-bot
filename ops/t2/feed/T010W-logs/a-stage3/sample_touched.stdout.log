@@ -1,0 +1,6 @@
+3-leg shadow replay finished successfully.
+Processed blocks: 1
+Touched pools: 1
+Enumerated cycles: 2
+Qualified: 0 | Unprofitable: 0 | Rejected: 0 | State Unavailable: 2
+Latency: P50 = 1 us, P99 = 1 us, min = 0 us, max = 1 us (samples: 2)

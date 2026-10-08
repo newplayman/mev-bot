@@ -1,0 +1,23 @@
+{
+  "budget_exceeded_blocks": 0,
+  "budget_per_block": 64,
+  "corpus_sha256": "1c8bbd9e7b6f7b6203000636f370edbd812e5335ccdc093af7f07f1220acfa41",
+  "latency_micros": {
+    "max": 73,
+    "min": 6,
+    "p50": 9,
+    "p99": 73,
+    "sample_count": 4
+  },
+  "quote_contract": "ArbExecutorV2_UNSUPPORTED_3LEG_PRESERVED_SHADOW_ONLY",
+  "schema_version": "1.0",
+  "status": "COMPLETED",
+  "total_blocks": 2,
+  "total_enumerated_cycles": 4,
+  "total_exceeded_cycles": 0,
+  "total_qualified_candidates": 0,
+  "total_rejected_candidates": 4,
+  "total_state_unavailable_candidates": 0,
+  "total_touched_pools": 4,
+  "total_unprofitable_candidates": 0
+}
