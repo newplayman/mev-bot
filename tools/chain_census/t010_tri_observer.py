@@ -1838,6 +1838,7 @@ def run_observer_loop(
     continuity_verdict = "GAP_STOPPED" if sampling_gaps else consecutive_eval["chain_audit"]["verdict"]
     verdict_summary = (
         f"OBSERVER_RUN_LOOP: STATUS={'STOPPED' if stop_halted else 'COMPLETED'}; "
+        f"DATA_ORIGIN={'TEST_ONLY_LOOPBACK' if allow_loopback_test_port else 'BOUND_LOOPBACK_GATE'}; "
         f"EXIT_REASON={exit_reason}; "
         f"ELAPSED_S={elapsed_s:.3f}; "
         f"BLOCKS_SAMPLED={n_blocks}; "
@@ -1856,6 +1857,10 @@ def run_observer_loop(
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "chain_id": CHAIN_ID_EXPECTED,
         "node_start": False,
+        "test_only": bool(allow_loopback_test_port),
+        "data_origin": "TEST_ONLY_LOOPBACK" if allow_loopback_test_port else "BOUND_LOOPBACK_GATE",
+        "real_chain_blocks_n": 0 if allow_loopback_test_port else n_blocks,
+        "test_loopback_blocks_n": n_blocks if allow_loopback_test_port else 0,
         "loop_metrics": {
             "elapsed_seconds": round(elapsed_s, 3),
             "exit_reason": exit_reason,
@@ -1875,6 +1880,8 @@ def run_observer_loop(
         "consumer_lags": [
             {
                 "block_number": b.block_number,
+                "test_only": bool(allow_loopback_test_port),
+                "data_origin": "TEST_ONLY_LOOPBACK" if allow_loopback_test_port else "BOUND_LOOPBACK_GATE",
                 "block_hash": b.block_hash,
                 "consumer_lag_s": round(b.consumer_lag_s, 4),
                 "consumer_lag_ms": round(b.consumer_lag_ms, 2),

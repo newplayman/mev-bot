@@ -480,6 +480,8 @@ def test_actual_cli_entrypoint_three_loopback_blocks(loopback_rpc_server, valid_
     output = json.loads(capsys.readouterr().out)
     assert output["loop_metrics"]["blocks_sampled_count"] == 3
     assert output["node_start"] is False
+    assert output["test_only"] is True
+    assert output["real_chain_blocks_n"] == 0
     assert len(output["samples"]) == 3
 
 
