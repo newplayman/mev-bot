@@ -69,7 +69,7 @@ fn bearer_token(value: &str) -> &str {
 }
 
 fn is_blockrazor_name(name: &str) -> bool {
-    name == "BLOCKRAZOR"
+    matches!(name, "BLOCKRAZOR" | "BLOCKRAZOR_OHIO")
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -183,6 +183,12 @@ impl AbConfig {
     pub fn validate(&self) -> Result<(), AbError> {
         if self.endpoints.len() < 2
             || self.endpoints.len() > 8
+            || self
+                .endpoints
+                .iter()
+                .filter(|endpoint| is_blockrazor_name(&endpoint.name))
+                .count()
+                > 1
             || self.endpoints.iter().any(|e| {
                 let is_blockrazor = is_blockrazor_name(&e.name);
                 let literal_url_invalid = if e.url_env.is_some() {
@@ -201,7 +207,8 @@ impl AbConfig {
                     || e.url_env
                         .as_deref()
                         .is_some_and(|name| !valid_env_name(name))
-                    || (e.url_env.is_some() && !matches!(e.name.as_str(), "EIRA" | "BLOCKRAZOR"))
+                    || (e.url_env.is_some()
+                        && !matches!(e.name.as_str(), "EIRA" | "BLOCKRAZOR" | "BLOCKRAZOR_OHIO"))
                     || (e.url_env.is_some()
                         && is_blockrazor
                         && (e.methods_env.is_none() || e.notes_env.is_none()))
@@ -1636,6 +1643,46 @@ mod tests {
         assert!(!format!("{response:?}").contains(url_secret));
         assert!(!format!("{response:?}").contains(auth_secret));
         server.join().unwrap();
+    }
+
+    #[test]
+    fn config_rejects_more_than_one_blockrazor_provider_alias() {
+        let dir = secure_fixture_dir();
+        let blockrazor = |name: &str, region: Option<&str>, url_env: &str| Endpoint {
+            region: region.map(str::to_string),
+            name: name.to_string(),
+            url: String::new(),
+            url_env: Some(url_env.to_string()),
+            bearer_file: None,
+            api_key_header: None,
+            api_key_file: None,
+            api_key_header_env: Some("BLOCKRAZOR_AUTH_HEADER".into()),
+            api_key_value_env: Some("BLOCKRAZOR_AUTH_VALUE".into()),
+            methods_env: Some("BLOCKRAZOR_METHODS".into()),
+            notes_env: Some("BLOCKRAZOR_NOTES".into()),
+        };
+        let sequencer = Endpoint {
+            region: None,
+            name: "SEQUENCER".into(),
+            url: "https://sequencer.example/".into(),
+            url_env: None,
+            bearer_file: None,
+            api_key_header: None,
+            api_key_file: None,
+            api_key_header_env: None,
+            api_key_value_env: None,
+            methods_env: None,
+            notes_env: None,
+        };
+        let config = fixture_config(
+            vec![
+                sequencer,
+                blockrazor("BLOCKRAZOR", None, "BLOCKRAZOR_URL"),
+                blockrazor("BLOCKRAZOR_OHIO", Some("ohio"), "BLOCKRAZOR_OHIO_URL"),
+            ],
+            dir.path(),
+        );
+        assert!(matches!(config.validate(), Err(AbError::EndpointSet)));
     }
 
     #[test]
