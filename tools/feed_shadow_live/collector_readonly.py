@@ -208,11 +208,42 @@ def read_proc_statm(pid: int) -> Optional[Dict[str, Any]]:
         return None
 
 
+def read_nitro_process(pid: Optional[int]) -> Dict[str, Any]:
+    """Read only stat/statm for an explicitly selected PID, verifying comm is nitro."""
+    unknown = {"status": "UNKNOWN", "pid": pid, "comm": None, "cpu_user_s": None,
+               "cpu_system_s": None, "cpu_total_s": None, "resident_bytes": None,
+               "maxrss_bytes": None, "cpu_status": "UNKNOWN", "rss_status": "UNKNOWN"}
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        unknown["reason"] = "nitro_pid_not_unique_or_not_supplied"
+        return unknown
+    stat = read_proc_stat(pid)
+    if stat is None:
+        unknown["reason"] = "proc_stat_unavailable"
+        return unknown
+    if stat.get("comm") != "nitro":
+        unknown["comm"] = stat.get("comm")
+        unknown["reason"] = "pid_comm_changed"
+        return unknown
+    statm = read_proc_statm(pid)
+    return {
+        "status": "OBSERVED" if statm is not None else "PARTIAL",
+        "pid": pid, "comm": "nitro", "cpu_status": "OBSERVED",
+        "rss_status": "OBSERVED" if statm is not None else "UNKNOWN",
+        "reason": None if statm is not None else "proc_statm_unavailable",
+        "cpu_user_s": stat["cpu_user_s"], "cpu_system_s": stat["cpu_system_s"],
+        "cpu_total_s": stat["cpu_total_s"],
+        "resident_bytes": statm["resident_bytes"] if statm is not None else None,
+        "maxrss_bytes": None,
+    }
+
+
 def sample_process_resources(
     *,
     last_sample_mono: Optional[float] = None,
     last_self_cpu_total_s: Optional[float] = None,
     last_parent_cpu_total_s: Optional[float] = None,
+    nitro_pid: Optional[int] = None,
+    last_nitro_cpu_total_s: Optional[float] = None,
     now_mono: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Sample collector self and parent mirror (Rust) resources safely.
@@ -265,6 +296,24 @@ def sample_process_resources(
         delta = max(0.0, parent_cpu_total_s - last_parent_cpu_total_s)
         parent_window_cpu_percent = (delta / dt_s) * 100.0
 
+    nitro = read_nitro_process(nitro_pid)
+    nitro_window_cpu_percent = None
+    nitro_window_status = "UNKNOWN"
+    nitro_window_reason = "missing_prior_sample_or_monotonic_window"
+    if (dt_s is not None and dt_s > 0 and nitro["cpu_total_s"] is not None
+            and last_nitro_cpu_total_s is not None):
+        delta = nitro["cpu_total_s"] - last_nitro_cpu_total_s
+        if delta < 0:
+            nitro_window_reason = "cpu_counter_decreased"
+        else:
+            nitro_window_cpu_percent = (delta / dt_s) * 100.0
+            nitro_window_status = "OBSERVED"
+            nitro_window_reason = None
+    nitro["window_cpu_percent"] = nitro_window_cpu_percent
+    nitro["window_cpu_status"] = nitro_window_status
+    nitro["window_cpu_reason"] = nitro_window_reason
+    nitro["sampling_window_s"] = dt_s
+
     return {
         "collector_self": {
             "pid": self_pid,
@@ -286,6 +335,7 @@ def sample_process_resources(
             "resident_bytes": parent_resident_bytes,
             "maxrss_bytes": None,
         },
+        "nitro_process": nitro,
         "sampling_window_s": dt_s,
     }
 
@@ -560,6 +610,8 @@ class FeedStage0Collector:
         self.sample_target = int(args.sample_target)
         self.sample_skip_heads = int(args.sample_skip_heads)
         self.sample_interval = max(0.2, self.duration_target / 240.0)
+        nitro_pid_text = os.environ.get("FEED_SHADOW_OBSERVE_NITRO_PID", "")
+        self.nitro_pid = int(nitro_pid_text) if nitro_pid_text.isascii() and nitro_pid_text.isdigit() and int(nitro_pid_text) > 0 else None
 
         self.limiter = SharedRateLimiter(max_rps=float(args.max_rps))
         self.writer_queue: queue.Queue[Optional[Tuple[bytes, bool]]] = queue.Queue(maxsize=32768)
@@ -599,6 +651,7 @@ class FeedStage0Collector:
         self.last_res_sample_mono: Optional[float] = None
         self.last_self_cpu_total: Optional[float] = None
         self.last_parent_cpu_total: Optional[float] = None
+        self.last_nitro_cpu_total: Optional[float] = None
         self.active_sockets: List[socket.socket] = []
         self._sockets_lock = threading.Lock()
 
@@ -1058,11 +1111,14 @@ class FeedStage0Collector:
                         last_sample_mono=self.last_res_sample_mono,
                         last_self_cpu_total_s=self.last_self_cpu_total,
                         last_parent_cpu_total_s=self.last_parent_cpu_total,
+                        nitro_pid=self.nitro_pid,
+                        last_nitro_cpu_total_s=self.last_nitro_cpu_total,
                         now_mono=now_m,
                     )
                     self.last_res_sample_mono = now_m
                     self.last_self_cpu_total = res["collector_self"]["cpu_total_s"]
                     self.last_parent_cpu_total = res["parent_mirror"]["cpu_total_s"]
+                    self.last_nitro_cpu_total = res["nitro_process"]["cpu_total_s"]
 
                     self.emit({
                         "kind": "progress",
@@ -1106,6 +1162,8 @@ class FeedStage0Collector:
             last_sample_mono=self.last_res_sample_mono,
             last_self_cpu_total_s=self.last_self_cpu_total,
             last_parent_cpu_total_s=self.last_parent_cpu_total,
+            nitro_pid=self.nitro_pid,
+            last_nitro_cpu_total_s=self.last_nitro_cpu_total,
             now_mono=time.monotonic(),
         )
 
