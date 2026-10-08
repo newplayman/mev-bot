@@ -28,3 +28,7 @@
 | T-007 / R014 估值 | 已派发前10异币pair历史报价可达性 | luna-medium / t004_morpho | wt-base-T004 | 2026-10-08T22:05Z | 首轮45分钟/100begin/20MB/3全池失败；01Z前结论 | 公共archive优先Alchemy兜底；每pair先1代表样本，不另扫PRO |
 | T-007 / R014 首版 | [DONE] 对账/前10报价/费用/静态门槛收口 | luna-medium / t003b_blockscout + t004_morpho + t005_pool | REPORT-R014.md / ba63d8d8 / be22772c / 35aa04e0 | 2026-10-08T22:05Z | 当前被测三档X路线停止扩展，不启动shadow；Base继续停采 | 全OP/Top10总体unknown；7可估pair21全低X，3无报价资产价值不记0 |
 | R-010原801采集 | [DONE] 自然完成，无重启 | luna-medium / t005_pool | analysis_full801_r014.json / 35aa04e0 | 2026-10-08T20:25Z | 801 unique requests/801success/0fail已收尾；不继续轮询 | 全史550与近期67严格subset分开，旧50抽样保留 |
+| PoolTogether / R015 | [DONE] 一级裁决证伪（近期），停止投入 | t2-base / 现有三级停止该对象 | docs/base/POOLT_TOGETHER_RECENT_CONCLUSION_CN.md | 2026-10-08T23:06Z | 不再采集/补价/影子推进，保留旧raw | 同币月序列、异币样本与总体边界均保留 |
+| T-004 / R015 OP历史 | 最高优先运行 | luna-medium / t003b_blockscout | wt-base-T003b / T-004/OP-r015 | 2026-10-08T23:06Z | 首10页/30min；01Z进度、06Z首版；600PRO/60其他begin/300MB/3全池失败 | 新head尾页补旧prefix，旧page4续cursor，topic离线筛；.1RPS共享PRO |
+| T-004 / R015 Base历史 | 最高优先运行 | luna-medium / t005_pool | wt-base-T005 / T-004/BASE-r015 | 2026-10-08T23:06Z | 首30min100begin；总2000begin/300MB/3全池失败/06Z | 实测Morpho topic过滤500/1000/2000/5000均成功；公共优先，BasePRO不碰 |
+| T-004 / R015 跨线与净利 | 最高优先运行 | luna-medium / t004_morpho | wt-base-T004 / 既有seed+R015 | 2026-10-08T23:06Z | 首30min种子复核/跨线probe；200begin/30MB/3全池失败；01Z进度、06Z首版 | 同块position/market/利息/oracle/LLTV，时点区间不冒认首次跨线；139USDC代理归属需核 |
