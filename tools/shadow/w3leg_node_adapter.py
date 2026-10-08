@@ -1077,6 +1077,7 @@ class NitroWSShadowCollector:
                         "head_lag_s": float(f"{(cur_now_s - ts):.3f}"),
                         "wall_ns": now_wall_ns,
                         "mono_ns": now_mono_ns,
+                        "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now_wall_ns / 1e9)),
                         "seq": self.frames_received_total,
                     })
                 elif topic == "logs" or (not self.sub_id_to_topic and "address" in result):
@@ -1097,6 +1098,7 @@ class NitroWSShadowCollector:
                         "removed": removed,
                         "wall_ns": now_wall_ns,
                         "mono_ns": now_mono_ns,
+                        "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now_wall_ns / 1e9)),
                         "seq": self.frames_received_total,
                     })
 
@@ -1127,6 +1129,8 @@ class NitroWSShadowCollector:
             "type": "CLOSEOUT_EOF",
             "summary": self.closeout_summary.to_dict(),
             "clock_ns": self.end_time_ns,
+            "mono_ns": time.monotonic_ns(),
+            "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.end_time_ns / 1e9 if self.end_time_ns > 0 else time.time())),
         })
         self.log_stderr(f"Closeout finalized: reason={reason}, frames={self.frames_received_total}, sha={final_sha[:16]}...")
 
