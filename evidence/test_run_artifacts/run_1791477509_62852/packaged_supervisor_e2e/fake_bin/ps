@@ -1,0 +1,4 @@
+#!/Library/Frameworks/Python.framework/Versions/3.13/bin/python3
+import subprocess, sys
+if '-eo' in sys.argv: print('1234 python /usr/bin/python')
+else: sys.exit(subprocess.call(['/bin/ps', *sys.argv[1:]]))

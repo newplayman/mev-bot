@@ -1,0 +1,7 @@
+{
+  "source": "ops/t2/census/FEEDZERO_20261008/commands.log and verification.json",
+  "timestamp_utc": "2026-10-08T15:08:06.019667Z",
+  "scope": "existing observed public peer IPs from the read-only node ss output; this is IP-list provenance, not a current zero-socket attestation",
+  "command": "sudo ss -tanp | grep -E '104\\.20\\.|172\\.66\\.|feed' || true",
+  "known_feed_ips": ["104.20.46.209", "104.20.24.117", "172.66.147.70"]
+}

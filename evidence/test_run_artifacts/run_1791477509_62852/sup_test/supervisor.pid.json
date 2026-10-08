@@ -1,0 +1,19 @@
+{
+  "supervisor_pid": 62852,
+  "cmd": [
+    "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/site-packages/pytest/__main__.py",
+    "-v",
+    "tests/test_nodeonly_gate.py",
+    "-p",
+    "no:cacheprovider",
+    "-o",
+    "tmp_path_retention_count=1000000",
+    "-o",
+    "tmp_path_retention_policy=all"
+  ],
+  "work_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791477509_62852/sup_test",
+  "started_epoch": 1791477510.857665,
+  "hard_ceiling_epoch": 1791505800.0,
+  "target_duration_s": 7200.0,
+  "prep_margin_s": 600.0
+}

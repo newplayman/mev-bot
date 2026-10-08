@@ -1,0 +1,22 @@
+{
+  "supervisor_pid": 62852,
+  "started_epoch": 1791477510.862195,
+  "deadline_epoch": 1791477520.862195,
+  "allowed_duration_s": 10.0,
+  "prep_margin_s": 600.0,
+  "prep_duration_s": null,
+  "active_collection_duration_s": null,
+  "children": {
+    "failing_child": {
+      "pid": 62854,
+      "cmd": [
+        "nice",
+        "-n",
+        "19",
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "-c",
+        "import sys; sys.exit(42)"
+      ]
+    }
+  }
+}

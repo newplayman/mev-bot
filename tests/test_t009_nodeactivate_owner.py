@@ -13,6 +13,9 @@ def test_readiness_is_fresh_and_requires_both_health_and_bound_port(tmp_path):
     path.write_text(json.dumps({"verified_epoch": 99.5, "gate_bound": True,
                                 "healthy_observed": True, "gate_port": 18600}))
     assert fresh_readiness(path, now) is not None
+    path.write_text(json.dumps({"verified_epoch": 98.9, "gate_bound": True,
+                                "healthy_observed": True, "gate_port": 18600}))
+    assert fresh_readiness(path, now) is None
     path.write_text(json.dumps({"verified_epoch": 99.5, "gate_bound": False,
                                 "healthy_observed": True, "gate_port": 18600}))
     assert fresh_readiness(path, now) is None
@@ -54,4 +57,3 @@ def test_packaged_owner_waits_for_gate_then_starts_and_stops_only_its_children(t
     assert "http://127.0.0.1:18600" in argv
     assert "https://api.uniswap.org/v2/orders?orderStatus=open&chainId=4663&orderType=Dutch_V3&limit=50" in argv
     assert "feed.mainnet.chain.robinhood.com" not in " ".join(argv)
-

@@ -1,0 +1,85 @@
+{
+  "supervisor_pid": 62606,
+  "started_epoch": 1791477449.3426309,
+  "finished_epoch": 1791477450.063318,
+  "elapsed_total_s": 0.72,
+  "prep_duration_s": 0.465,
+  "active_collection_duration_s": 0.26,
+  "duration_measurement_discipline": "PREP_TIME_NEVER_MASQUERADES_AS_COLLECTION_TIME",
+  "deadline_epoch": 1791477479.3426309,
+  "hard_ceiling_epoch": 1791505800.0,
+  "reason": "P4_WINDOW_DETECTED",
+  "p4_detected": true,
+  "children": {
+    "log_guard": {
+      "pid": 62609,
+      "cmd": [
+        "nice",
+        "-n",
+        "19",
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791477434_62462/packaged_supervisor_e2e/tools/chain_census/nodeonly_log_summary.py",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791477434_62462/packaged_supervisor_e2e/p4_window_case/node_log_flags.log",
+        "30",
+        "--p4-path",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791477434_62462/packaged_supervisor_e2e/p4_window_case/P4_WINDOW",
+        "--disk-check-path",
+        "/Volumes/My Passport",
+        "--test-mode",
+        "--mock-log-input",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791477434_62462/packaged_supervisor_e2e/mock_nitro.log"
+      ],
+      "exit": 0
+    },
+    "observer": {
+      "pid": 62610,
+      "cmd": [
+        "nice",
+        "-n",
+        "19",
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791477434_62462/packaged_supervisor_e2e/tools/chain_census/nodeonly_health_watch.py",
+        "--node-ws",
+        "ws://127.0.0.1:62530",
+        "--out-file",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791477434_62462/packaged_supervisor_e2e/p4_window_case/health.json",
+        "--pause-file",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791477434_62462/packaged_supervisor_e2e/p4_window_case/P4_WINDOW",
+        "--node-log-file",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791477434_62462/packaged_supervisor_e2e/p4_window_case/node_log_flags.log",
+        "--freshness-threshold-s",
+        "1.0",
+        "--disk-check-path",
+        "/Volumes/My Passport"
+      ],
+      "exit": -15
+    },
+    "gate": {
+      "pid": 62611,
+      "cmd": [
+        "nice",
+        "-n",
+        "19",
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791477434_62462/packaged_supervisor_e2e/tools/chain_census/nodeonly_rpc_gate.py",
+        "--listen",
+        "127.0.0.1:62532",
+        "--upstream",
+        "http://127.0.0.1:62531",
+        "--max-rps",
+        "0",
+        "--health-file",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791477434_62462/packaged_supervisor_e2e/p4_window_case/health.json",
+        "--max-health-age-s",
+        "1.0",
+        "--pause-file",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791477434_62462/packaged_supervisor_e2e/p4_window_case/P4_WINDOW",
+        "--stats",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791477434_62462/packaged_supervisor_e2e/p4_window_case/gate_stats.jsonl",
+        "--disk-check-path",
+        "/Volumes/My Passport"
+      ],
+      "exit": -15
+    }
+  }
+}

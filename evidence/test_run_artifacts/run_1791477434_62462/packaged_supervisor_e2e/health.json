@@ -1,0 +1,55 @@
+{
+  "mode": "NODE_ONLY_WITH_LOG_GUARD",
+  "timestamp_wall": 1791477439.11067,
+  "timestamp_monotonic": 199554.709209041,
+  "healthy": true,
+  "fail_closed": false,
+  "status": "HEALTHY_NODE_ONLY",
+  "verdict_reason": "arrival_age_mono=0.203s<=limit=1.000s_diff=-0.797s; log_status=LOG_OK_AGE_0.46S; disk_usage=0.673<=0.850",
+  "feed_relative_lag": null,
+  "raw_metrics": {
+    "node_head_number": 2,
+    "node_head_hash": "0x0202020202020202020202020202020202020202020202020202020202020202",
+    "node_parent_hash": "0x0101010101010101010101010101010101010101010101010101010101010101",
+    "node_block_timestamp": 1791477438,
+    "node_receive_wall_ts": 1791477438.907858,
+    "node_receive_mono_ts": 199554.506400625,
+    "node_arrival_age_s": 0.203,
+    "node_freshness_threshold_s": 1.0,
+    "total_headers_received": 2,
+    "invalid_frames_count": 0,
+    "reorg_count": 0,
+    "last_reorg_details": null,
+    "disk_usage_ratio": 0.673,
+    "disk_avail_ratio": 0.327
+  },
+  "log_guard": {
+    "configured_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791477434_62462/packaged_supervisor_e2e/node_log_flags.log",
+    "healthy": true,
+    "reason": "LOG_OK_AGE_0.46S",
+    "data": {
+      "age_s": 0.46,
+      "meta": {
+        "status": "OK",
+        "matched_lines": 0,
+        "source_error": false,
+        "source_detail": "OK",
+        "sampled_lines": 1,
+        "observed_epoch": 1791477438.654115,
+        "verdict_reason": "matches=0, sampled_lines=1"
+      }
+    }
+  },
+  "p4_pause_detected": false,
+  "degeneration": {
+    "is_degenerate": false,
+    "reasons": []
+  },
+  "limitations": [
+    "mode=NODE_ONLY_WITH_LOG_GUARD",
+    "official_feed_direct_connection=STRICTLY_BANNED_BY_PROTOCOL_ORDER_20261008",
+    "feed_relative_lag_measured=FALSE_NONE_UNAVAILABLE_WITHOUT_FEED",
+    "node_freshness_enforced_strictly_under=1.00s",
+    "nitro_log_guard_enforced_with_max_age=30.0s"
+  ]
+}

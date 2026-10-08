@@ -50,7 +50,7 @@ def terminate_owned(proc: subprocess.Popen[bytes] | None, grace: float = 5.0) ->
             return None
 
 
-def fresh_readiness(path: Path, now: float, max_age: float = 2.0) -> dict[str, Any] | None:
+def fresh_readiness(path: Path, now: float, max_age: float = 1.0) -> dict[str, Any] | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         age = now - float(data["verified_epoch"])
