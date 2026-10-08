@@ -2,6 +2,7 @@
 from __future__ import annotations
 import hashlib, json
 from collections import Counter, defaultdict
+from statistics import median
 from pathlib import Path
 
 EXT = Path('/Volumes/My Passport/Local-Migrations/base-research-data/T-007')
@@ -100,6 +101,22 @@ def main():
           'receipt_request_id':receipt.get('meta',{}).get('request_id') if receipt else None,
           'receipt_provider':receipt.get('meta',{}).get('provider') if receipt else None,
           'strict_two_block_same_lot_cap_status':'unknown; quote/receipt do not prove historical source cap at two pre-fill blocks'})
+    rank3_pair = norm('0x006e714accbfeecd561a9b590e919402e871a91d')
+    rank3_rows = [r for r in top_rows if r['pair'] == rank3_pair]
+    rank3_gross = [r['amountOut_raw'] - r['amountIn_raw'] for r in rank3_rows]
+    hurdles = [100_000_000_000_000, 300_000_000_000_000, 1_000_000_000_000_000]
+    rank3_sensitivity = {
+      'pair':rank3_pair,'event_count':len(rank3_rows),'distinct_tx_count':len({r['tx_hash'] for r in rank3_rows}),
+      'assumption':'Sensitivity only: assume all share amountOut redeems 1:1 to WETH throughout this window. Existing asset/previewRedeem observations show equality only at three sampled blocks, not across the entire window.',
+      'preview_evidence':[
+        {'sample':'start','block':156657537,'asset':'WETH','amountOut_raw':1385220150362808,'previewRedeem_raw':1385220150362808,'request_ids':['c9d8225f281d4af79e1779363ff31bc3','b82b67a8bed1481da556df9ee977c54d']},
+        {'sample':'midpoint-size','block':157295036,'asset':'WETH','amountOut_raw':1346060730196688,'previewRedeem_raw':1346060730196688,'request_ids':['87101845f51345ceabca42ffc757ff11','6b5850991a6341e7b19aa12b98412cab']},
+        {'sample':'end representative','block':157942585,'asset':'WETH','amountOut_raw':1404888113715568,'previewRedeem_raw':1404888113715568,'request_ids':['a3e6ee9aca12499285902c57eb9bab2c','0c475b0dea7e479ebdb4c25e930297f5']}
+      ],
+      'conditional_gross_raw_WETH':{'median':median(rank3_gross),'max':max(rank3_gross),'min':min(rank3_gross)},
+      'hurdles':[{'X_raw_WETH':x,'X_WETH':x/10**18,'count_gross_ge_X':sum(v>=x for v in rank3_gross),'max_gross_minus_X_raw':max(rank3_gross)-x,'median_gross_minus_X_raw':median(rank3_gross)-x} for x in hurdles],
+      'whole_window_redeem_rate':'unknown; do not extrapolate the sampled 1:1 preview values',
+      'local_official_source_or_verified_abi':'not found in the T-007 worktree or existing T-007 data; ERC-4626 ABI calls do not establish an invariant 1:1 redeem rate'}
     tx_events=defaultdict(list)
     for r in top_rows: tx_events[r['tx_hash']].append(r)
     result={'source_files':{'top10_candidates':str(R014/'top10_candidates.json'),'raw_pages':str(R012/'raw-pages'),'period_inventory':str(EXT/'token_pair_inventory.json'),'factory_paircreated_period_evidence':str(Path('/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/OP-r008-history/factory_paircreated_coverage.json')),'stratified_samples':str(R014/'stratified_two_per_pair.json'),'full_quotes':str(R014/'full_quote_probe_raw.json'),'receipts':str(R014/'receipt_quote_probe_raw.json')},
@@ -109,6 +126,8 @@ def main():
       'multi_event_tx_event_count':sum(len(es) for es in tx_events.values() if len(es)>1),
       'top10_predecessor_recovered_event_count':sum(x['predecessor'] is not None for x in top_rows),
       'top10_predecessor_missing_event_count':sum(x['predecessor'] is None for x in top_rows),
+      'rank3_conditional_gross_sensitivity':rank3_sensitivity,
+      'median_below_1e-4WETH_evidence_cost':{'population_n':931,'minimum_strict_observations_below_threshold':466,'fraction':466/931,'meaning':'For a complete 931-row population, at least 466 gross values must be strictly below 1e-4 WETH to establish median < 1e-4 WETH. This is a measurement requirement, not a result for the top10 population.'},
       'strict_two_block_same_lot_cap_proven_count':0,'strict_status':'unknown for all sampled candidate rows: available data do not jointly establish same-lot cap at two pre-fill blocks.',
       'tpda_counterfactual_formula':'V_WETH(lot at valuation block) - fee_WETH - X; required input budget B=V-fee-X. For known pair period T and previous successful event (A,L), first integer second P(t)<=B is A+floor(T*L/(B+1))+1 for B>=100. This is conditional fixed-lot math, not proof source balance/cap or execution availability.',
       'per_pair':per_pair,'stratified_sample_joins':joins,'representative_quote_receipt_joins':representative_joins}
@@ -117,4 +136,5 @@ def main():
     print('per_pair',json.dumps(per_pair,indent=2))
     print('additional_stratified_join_count',len(joins),'matched_event_rows',sum(x['matched_frozen_event'] for x in joins),'quote_rows_in_these_20',sum(x['quote_candidate_present'] for x in joins),'receipt_rows_in_these_20',sum(x['receipt_present'] for x in joins))
     print('representative_quote_join_count',len(representative_joins),'matched_event_rows',sum(x['prior_event'] is not None for x in representative_joins),'receipt_rows',sum(x['receipt_present'] for x in representative_joins))
+    print('rank3_conditional_gross',json.dumps(rank3_sensitivity,sort_keys=True))
 if __name__=='__main__': main()
