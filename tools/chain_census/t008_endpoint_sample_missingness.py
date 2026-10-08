@@ -6,12 +6,14 @@ T008q: 独立的双腿 Uniswap V3 端点状态缺失性 (Sampling Missingness) �
 严格遵循第一性原理、KISS 原则与客观数据守恒约束：
 1. 区分不可用端点 (UNAVAILABLE / MISSING) 与现货非正 (SPOT_NONPOSITIVE)。
 2. 杜绝将 bool 视为 int，杜绝 float 截断，强制 uint160 与 ppm 费率范围约束。
-3. 区分两池路由与更大 poolset，严禁多池投影混淆。
-4. 按 observed basis route distinct-from (<=1, <=2, <=5, >5)、historical basis sample count (<5 vs >=5)、
-   age bins、以及 (route, block) 折叠视图多维度分层统计。
-5. 独立进行竞争者已捕获资金核算 (Decimal)，unknown 保持为 unknown，绝不推断残余机会 USD。
-6. 提供纯数学上下界，无概率假设或插补推断。
-7. 脚本中禁止硬编码任何预设结论句子，所有结论由判据变量动态组装。
+3. 区分两池路由与更大 poolset，严禁多池投影混淆；方向反转或冲突路由绝不合并。
+4. 严格校验端点范围 [from_block, to_block] 与 provenance 分段，杜绝自声明字符串。
+5. 区块折叠排重检测精确状态指纹 (exact fingerprint: sqrtPriceX96, fee, status, margin)，指纹冲突时标记两端点为 UNAVAILABLE。
+6. 按 observed basis route distinct-from (<=1, <=2, <=5, >5)、historical basis sample count (<5 vs >=5)、
+   age bins (单池缺失显式标记 ONE_POOL_MISSING，双池缺失标记 BOTH_MISSING)、以及 (route, block) 折叠视图多维度分层统计。
+7. 独立进行竞争者已捕获资金核算 (Decimal)，unknown 保持为 unknown，空队列金额与占比为 None，绝不推断残余机会 USD。
+8. 提供纯数学上下界，无概率假设或插补推断。
+9. 脚本中禁止硬编码任何预设结论句子，所有结论由判据变量动态组装。
 """
 
 import sys
@@ -35,6 +37,20 @@ DEFAULT_OUT_DIR = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/m
 def is_strict_int(val: Any) -> bool:
     """严格判断是否为非 bool 的整数类型。"""
     return type(val) is not bool and isinstance(val, int)
+
+
+def parse_strict_int(val: Any, name: str = "integer") -> int:
+    """严格解析整数，杜绝 bool 类型。"""
+    if type(val) is bool:
+        raise TypeError(f"bool disallowed for {name}")
+    if isinstance(val, int):
+        return val
+    if isinstance(val, str):
+        v = val.strip()
+        if v.startswith("0x") or v.startswith("0X"):
+            return int(v, 16)
+        return int(v, 10)
+    raise TypeError(f"Invalid {name} type: {type(val)}")
 
 
 def parse_strict_uint160(val: Any) -> int:
@@ -103,6 +119,8 @@ def build_two_pool_route_key(token0: str, token1: str, poolA: str, poolB: str) -
     """
     t0 = validate_token_address(token0)
     t1 = validate_token_address(token1)
+    if t0 == t1:
+        raise ValueError(f"token0 and token1 must be distinct: {t0}")
     ordered_tokens = tuple(sorted([t0, t1]))
     pA = validate_token_address(poolA)
     pB = validate_token_address(poolB)
@@ -148,17 +166,20 @@ class MissingnessAnalyzer:
         endstates_path: str = DEFAULT_ENDSTATES_PATH,
         provenance_path: str = DEFAULT_PROVENANCE_PATH,
         primary_geometry_path: Optional[str] = DEFAULT_PRIMARY_GEOMETRY_PATH,
+        expected_rows: Optional[int] = None,
     ):
         self.basis_path = basis_path
         self.endstates_path = endstates_path
         self.provenance_path = provenance_path
         self.primary_geometry_path = primary_geometry_path
+        self.expected_rows = expected_rows
         
         # 基础数据容器
         self.basis_metadata: Dict[str, Any] = {}
         self.basis_tx_map: Dict[str, Dict[str, Any]] = {}
         self.basis_route_counts: Dict[Tuple[Tuple[str, str], frozenset], int] = defaultdict(int)
         self.basis_route_invokers: Dict[Tuple[Tuple[str, str], frozenset], Set[str]] = defaultdict(set)
+        self.provenance_valid_segments: Set[int] = set()
         
         # 端点记录
         self.endstates_raw: List[Dict[str, Any]] = []
@@ -185,10 +206,15 @@ class MissingnessAnalyzer:
         with open(self.provenance_path, "r", encoding="utf-8") as f:
             prov = json.load(f)
             assert "segments" in prov, "Invalid provenance schema"
-            assert prov.get("rows") == 3117, f"Provenance rows mismatch: {prov.get('rows')} != 3117"
+            self.provenance_valid_segments = {
+                s["segment"] for s in prov.get("segments", []) if "segment" in s and is_strict_int(s["segment"])
+            }
+            if self.expected_rows is not None:
+                assert prov.get("rows") == self.expected_rows, f"Provenance rows mismatch: {prov.get('rows')} != {self.expected_rows}"
 
-        # 加载 basis
-        basis_tx_conflicts = 0
+        # 加载 basis (检测重复与冲突: 冲突重复作废整笔 tx，绝非 last wins)
+        basis_tx_seen: Dict[str, Dict[str, Any]] = {}
+        conflicting_basis_txs: Set[str] = set()
         with open(self.basis_path, "r", encoding="utf-8") as f:
             line0 = f.readline()
             self.basis_metadata = json.loads(line0)
@@ -200,36 +226,52 @@ class MissingnessAnalyzer:
                 if not tx:
                     continue
                 tx_lower = tx.lower()
-                if tx_lower in self.basis_tx_map:
-                    basis_tx_conflicts += 1
-                self.basis_tx_map[tx_lower] = row
-                
-                # 统计仅严格两池的 route
-                # 规则: Route key ordered token identity plus unordered poolset exactly two selected pools; larger storedpoolset not same route.
-                pools = row.get("pools") or []
-                if len(pools) == 2:
-                    p_details = row.get("pool_details") or {}
-                    ds = [v for v in p_details.values() if isinstance(v, dict)]
-                    if len(ds) == 2:
-                        pA_addr = pools[0].lower()
-                        pB_addr = pools[1].lower()
-                        detA = p_details.get(pA_addr) or p_details.get(pools[0])
-                        detB = p_details.get(pB_addr) or p_details.get(pools[1])
-                        if detA and detB:
-                            t0_a, t1_a = detA.get("token0", "").lower(), detA.get("token1", "").lower()
-                            t0_b, t1_b = detB.get("token0", "").lower(), detB.get("token1", "").lower()
-                            pair_a = tuple(sorted([t0_a, t1_a]))
-                            pair_b = tuple(sorted([t0_b, t1_b]))
-                            if pair_a[0] and pair_a == pair_b:
-                                r_key = (pair_a, frozenset([pA_addr, pB_addr]))
+                if tx_lower in basis_tx_seen:
+                    if basis_tx_seen[tx_lower] != row:
+                        conflicting_basis_txs.add(tx_lower)
+                else:
+                    basis_tx_seen[tx_lower] = row
+
+        basis_tx_conflicts = len(conflicting_basis_txs)
+        self.basis_tx_map = {}
+        self.basis_route_counts = defaultdict(int)
+        self.basis_route_invokers = defaultdict(set)
+
+        for tx_lower, row in basis_tx_seen.items():
+            if tx_lower in conflicting_basis_txs:
+                # 冲突重复交易全量作废，不加入 map
+                continue
+            self.basis_tx_map[tx_lower] = row
+            
+            # 统计仅严格两池且代币方向一致的 route
+            # 规则: Route key ordered token identity plus unordered poolset exactly two selected pools; larger storedpoolset not same route.
+            pools = row.get("pools") or []
+            if len(pools) == 2:
+                p_details = row.get("pool_details") or {}
+                ds = [v for v in p_details.values() if isinstance(v, dict)]
+                if len(ds) == 2:
+                    pA_addr = pools[0].lower()
+                    pB_addr = pools[1].lower()
+                    detA = p_details.get(pA_addr) or p_details.get(pools[0])
+                    detB = p_details.get(pB_addr) or p_details.get(pools[1])
+                    if detA and detB:
+                        t0_a, t1_a = detA.get("token0", "").lower(), detA.get("token1", "").lower()
+                        t0_b, t1_b = detB.get("token0", "").lower(), detB.get("token1", "").lower()
+                        # 严格方向校验：若方向反转或冲突 (swapped/conflicting orientation)，绝不合并至两池路由
+                        if t0_a and t1_a and t0_b and t1_b and (t0_a == t0_b and t1_a == t1_b):
+                            try:
+                                r_key = build_two_pool_route_key(t0_a, t1_a, pA_addr, pB_addr)
                                 self.basis_route_counts[r_key] += 1
                                 inv = row.get("invoker_from")
                                 if inv and isinstance(inv, str):
                                     self.basis_route_invokers[r_key].add(inv.lower())
+                            except (ValueError, TypeError):
+                                pass
 
-        # 加载 endstates
-        endstate_tx_seen = set()
-        endstate_tx_conflicts = 0
+        # 加载 endstates (检测重复与冲突: 冲突重复作废整笔 tx)
+        endstate_tx_seen: Dict[str, Dict[str, Any]] = {}
+        conflicting_endstate_txs: Set[str] = set()
+        raw_rows: List[Dict[str, Any]] = []
         with open(self.endstates_path, "r", encoding="utf-8") as f:
             for line in f:
                 if not line.strip():
@@ -237,12 +279,23 @@ class MissingnessAnalyzer:
                 row = json.loads(line)
                 tx = row.get("tx_hash", "").lower()
                 if tx in endstate_tx_seen:
-                    endstate_tx_conflicts += 1
-                endstate_tx_seen.add(tx)
-                self.endstates_raw.append(row)
+                    if endstate_tx_seen[tx] != row:
+                        conflicting_endstate_txs.add(tx)
+                else:
+                    endstate_tx_seen[tx] = row
+                raw_rows.append(row)
 
-        if len(self.endstates_raw) != 3117:
-            raise ValueError(f"Endstates row count mismatch: {len(self.endstates_raw)} != 3117")
+        endstate_tx_conflicts = len(conflicting_endstate_txs)
+        self.endstates_raw = []
+        for row in raw_rows:
+            tx = row.get("tx_hash", "").lower()
+            if tx in conflicting_endstate_txs:
+                # 标记该记录整笔作废
+                row["_is_conflicting_tx"] = True
+            self.endstates_raw.append(row)
+
+        if self.expected_rows is not None and len(self.endstates_raw) != self.expected_rows:
+            raise ValueError(f"Endstates row count mismatch: {len(self.endstates_raw)} != {self.expected_rows}")
 
         return {
             "input_manifests": input_manifests,
@@ -254,14 +307,15 @@ class MissingnessAnalyzer:
 
     def evaluate_records(self) -> None:
         """
-        对所有 3117 条端点记录进行独立几何、状态缺失性判定与分类。
+        对所有端点记录进行独立几何、状态缺失性判定与分类。
         """
         self.evaluated_records = []
         for row in self.endstates_raw:
             tx = row.get("tx_hash", "").lower()
             b = self.basis_tx_map.get(tx)
-            if not b:
-                raise KeyError(f"Basis record missing for tx {tx}")
+            
+            # 若 basis 中缺失或 tx 本身冲突作废
+            is_conflicting = (row.get("_is_conflicting_tx") is True) or (b is None)
 
             pools = list(row.get("pool_states", {}).keys())
             if len(pools) != 2:
@@ -270,43 +324,68 @@ class MissingnessAnalyzer:
             pA_raw, pB_raw = pools[0], pools[1]
             pA = pA_raw.lower()
             pB = pB_raw.lower()
-            
-            p_details = b.get("pool_details") or {}
-            detA = p_details.get(pA) or p_details.get(pA_raw)
-            detB = p_details.get(pB) or p_details.get(pB_raw)
+
+            p_details = b.get("pool_details") if b else {}
+            detA = p_details.get(pA) or p_details.get(pA_raw) if p_details else None
+            detB = p_details.get(pB) or p_details.get(pB_raw) if p_details else None
+
             if not (detA and detB):
-                raise KeyError(f"Pool details missing for tx {tx}")
+                t0_a, t1_a, t0_b, t1_b = "", "", "", ""
+                feeA, feeB = 0, 0
+                is_same_orientation = False
+                route_key = None
+                ordered_tokens = ("", "")
+            else:
+                try:
+                    t0_a = validate_token_address(detA.get("token0"))
+                    t1_a = validate_token_address(detA.get("token1"))
+                    t0_b = validate_token_address(detB.get("token0"))
+                    t1_b = validate_token_address(detB.get("token1"))
+                    is_same_orientation = (t0_a == t0_b and t1_a == t1_b)
+                    if is_same_orientation:
+                        route_key = build_two_pool_route_key(t0_a, t1_a, pA, pB)
+                        ordered_tokens = route_key[0]
+                    else:
+                        route_key = None
+                        ordered_tokens = tuple(sorted([t0_a, t1_a]))
+                    feeA = parse_strict_fee(detA.get("fee"))
+                    feeB = parse_strict_fee(detB.get("fee"))
+                except (ValueError, TypeError):
+                    is_same_orientation = False
+                    route_key = None
+                    ordered_tokens = ("", "")
+                    feeA, feeB = 0, 0
 
-            t0_a = validate_token_address(detA.get("token0"))
-            t1_a = validate_token_address(detA.get("token1"))
-            t0_b = validate_token_address(detB.get("token0"))
-            t1_b = validate_token_address(detB.get("token1"))
+            # 严格解析 typed ints, 杜绝 bool
+            arb_block = parse_strict_int(row["arbitrage_block"], "arbitrage_block")
+            arb_tx_idx = parse_strict_int(row["arbitrage_tx_index"], "arbitrage_tx_index")
 
-            # 代币方向严格一致性
-            is_same_orientation = (t0_a == t0_b and t1_a == t1_b)
-            ordered_tokens = tuple(sorted([t0_a, t1_a]))
-            route_key = (ordered_tokens, frozenset([pA, pB]))
-
-            feeA = parse_strict_fee(detA.get("fee"))
-            feeB = parse_strict_fee(detB.get("fee"))
-
-            # Coverage 凭证核验
-            cov = row.get("coverage") or {}
-            manifest_ok = (cov.get("manifest_complete") is True)
-            boundary_ok = (cov.get("boundary_complete") is True)
-            coverage_valid = manifest_ok and boundary_ok
-
-            arb_block = int(row["arbitrage_block"])
-            arb_tx_idx = int(row["arbitrage_tx_index"])
+            # Coverage 凭证与端点边界严格核验
+            cov = row.get("coverage")
+            coverage_valid = False
+            if isinstance(cov, dict) and not is_conflicting:
+                manifest_ok = (type(cov.get("manifest_complete")) is bool and cov.get("manifest_complete") is True)
+                boundary_ok = (type(cov.get("boundary_complete")) is bool and cov.get("boundary_complete") is True)
+                from_b = cov.get("from_block")
+                to_b = cov.get("to_block")
+                seg = row.get("segment")
+                seg_ok = (is_strict_int(seg) and seg in self.provenance_valid_segments)
+                bounds_ok = False
+                if is_strict_int(from_b) and is_strict_int(to_b) and from_b < to_b:
+                    # 有效块边界：from_block < arb_block <= to_block 确保 arb 与 prev 块均在采样范围内
+                    if from_b < arb_block <= to_b:
+                        bounds_ok = True
+                coverage_valid = (manifest_ok and boundary_ok and seg_ok and bounds_ok)
 
             # 辅助函数：评估单一切片 (stage)
-            def evaluate_stage(stage_name: str) -> Tuple[str, Optional[Fraction], Optional[int], Optional[int]]:
+            def evaluate_stage(stage_name: str) -> Tuple[str, Optional[Fraction], Optional[int], Optional[int], Optional[Tuple[Any, ...]]]:
                 """
-                返回: (status, margin, ageA, ageB)
+                返回: (status, margin, ageA, ageB, fp_details)
                 status: 'SPOT_POSITIVE' | 'SPOT_NONPOSITIVE' | 'UNAVAILABLE'
+                fp_details: ((pA, sqrtA, feeA), (pB, sqrtB, feeB))
                 """
-                if not (is_same_orientation and coverage_valid):
-                    return ("UNAVAILABLE", None, None, None)
+                if is_conflicting or not (is_same_orientation and coverage_valid):
+                    return ("UNAVAILABLE", None, None, None, None)
                 
                 stA = row["pool_states"][pA_raw].get(stage_name)
                 stB = row["pool_states"][pB_raw].get(stage_name)
@@ -315,40 +394,40 @@ class MissingnessAnalyzer:
                 ageB = (arb_block - int(stB["source_event_block"])) if (stB and "source_event_block" in stB) else None
 
                 if stA is None or stB is None:
-                    return ("UNAVAILABLE", None, ageA, ageB)
+                    return ("UNAVAILABLE", None, ageA, ageB, None)
                 
                 try:
                     sqrtA = parse_strict_uint160(stA["sqrtPriceX96"])
                     sqrtB = parse_strict_uint160(stB["sqrtPriceX96"])
                 except (ValueError, TypeError):
-                    return ("UNAVAILABLE", None, ageA, ageB)
+                    return ("UNAVAILABLE", None, ageA, ageB, None)
 
                 status, margin = evaluate_two_pool_spot_margin(sqrtA, sqrtB, feeA, feeB)
-                return (status, margin, ageA, ageB)
+                fp_details = tuple(sorted([(pA, sqrtA, feeA), (pB, sqrtB, feeB)], key=lambda x: x[0]))
+                return (status, margin, ageA, ageB, fp_details)
 
-            prev_status, prev_margin, prev_ageA, prev_ageB = evaluate_stage("end_prev_block")
-            arb_status, arb_margin, arb_ageA, arb_ageB = evaluate_stage("end_arb_block")
+            prev_status, prev_margin, prev_ageA, prev_ageB, fp_prev = evaluate_stage("end_prev_block")
+            arb_status, arb_margin, arb_ageA, arb_ageB, fp_arb = evaluate_stage("end_arb_block")
 
-            # 联合转移分类
-            transition_pair = (prev_status, arb_status)
-            
             # 路由在 basis 中的历史特征
-            basis_n = self.basis_route_counts.get(route_key, 0)
-            distinct_invokers = len(self.basis_route_invokers.get(route_key, set()))
+            basis_n = self.basis_route_counts.get(route_key, 0) if route_key else 0
+            distinct_invokers = len(self.basis_route_invokers.get(route_key, set())) if route_key else 0
 
             # 竞争者捕获净收益 (Decimal)
-            net_usd_raw = b.get("net_usd")
+            net_usd_raw = b.get("net_usd") if b else None
             if net_usd_raw is None:
                 known_net_usd = None
             else:
-                known_net_usd = Decimal(str(net_usd_raw))
+                try:
+                    known_net_usd = Decimal(str(net_usd_raw))
+                except Exception:
+                    known_net_usd = None
 
-            # 记录构建
             eval_item = {
                 "tx_hash": tx,
                 "arbitrage_block": arb_block,
                 "arbitrage_tx_index": arb_tx_idx,
-                "route_key": (f"{ordered_tokens[0]}_{ordered_tokens[1]}", sorted(list(route_key[1]))),
+                "route_key": (f"{ordered_tokens[0]}_{ordered_tokens[1]}", sorted([pA, pB])) if route_key else None,
                 "route_key_obj": route_key,
                 "is_same_orientation": is_same_orientation,
                 "coverage_valid": coverage_valid,
@@ -365,6 +444,8 @@ class MissingnessAnalyzer:
                 "basis_distinct_from": distinct_invokers,
                 "is_basis_n_degenerate": (basis_n < 5),
                 "known_net_usd": known_net_usd,
+                "fp_prev_details": fp_prev,
+                "fp_arb_details": fp_arb,
             }
             self.evaluated_records.append(eval_item)
 
@@ -373,7 +454,6 @@ class MissingnessAnalyzer:
         进行全量统计、多维度分层与选型核算。
         """
         total_records = len(self.evaluated_records)
-        assert total_records == 3117
 
         # 1. 基础端点单时态分布
         prev_counter = Counter(r["end_prev_status"] for r in self.evaluated_records)
@@ -386,17 +466,25 @@ class MissingnessAnalyzer:
 
         # 2. 选型资金独立核算 (Selection accounting)
         def aggregate_accounting(records: List[Dict[str, Any]]) -> Dict[str, Any]:
+            if len(records) == 0:
+                return {
+                    "records_count": 0,
+                    "known_captured_net_usd_sum": None,
+                    "unknown_net_count": 0,
+                }
             known_sum = Decimal("0")
             unknown_count = 0
+            has_known = False
             for r in records:
                 val = r["known_net_usd"]
                 if val is None:
                     unknown_count += 1
                 else:
                     known_sum += val
+                    has_known = True
             return {
                 "records_count": len(records),
-                "known_captured_net_usd_sum": str(known_sum),
+                "known_captured_net_usd_sum": str(known_sum) if has_known else None,
                 "unknown_net_count": unknown_count,
             }
 
@@ -417,17 +505,25 @@ class MissingnessAnalyzer:
 
         # 3. 极端可能 POSITIVE 记录比例的纯数学上下界 (Mathematical bounds only)
         # 上界: 若所有 UNAVAILABLE 均为 POSITIVE; 下界: 若所有 UNAVAILABLE 均非 POSITIVE
-        # END_ARB
         arb_pos_n = len(arb_pos_records)
         arb_unavail_n = len(arb_unavail_records)
-        arb_lower_frac = Fraction(arb_pos_n, total_records)
-        arb_upper_frac = Fraction(arb_pos_n + arb_unavail_n, total_records)
-        
-        # END_PREV
         prev_pos_n = prev_counter["SPOT_POSITIVE"]
         prev_unavail_n = prev_counter["UNAVAILABLE"]
-        prev_lower_frac = Fraction(prev_pos_n, total_records)
-        prev_upper_frac = Fraction(prev_pos_n + prev_unavail_n, total_records)
+
+        if total_records == 0:
+            arb_lower_frac = Fraction(0, 1)
+            arb_upper_frac = Fraction(0, 1)
+            prev_lower_frac = Fraction(0, 1)
+            prev_upper_frac = Fraction(0, 1)
+            arb_span_pct = 0.0
+            prev_span_pct = 0.0
+        else:
+            arb_lower_frac = Fraction(arb_pos_n, total_records)
+            arb_upper_frac = Fraction(arb_pos_n + arb_unavail_n, total_records)
+            prev_lower_frac = Fraction(prev_pos_n, total_records)
+            prev_upper_frac = Fraction(prev_pos_n + prev_unavail_n, total_records)
+            arb_span_pct = float(Fraction(arb_unavail_n, total_records)) * 100
+            prev_span_pct = float(Fraction(prev_unavail_n, total_records)) * 100
 
         mathematical_bounds = {
             "end_arb_positive_bounds": {
@@ -439,7 +535,7 @@ class MissingnessAnalyzer:
                 "upper_bound_fraction": str(arb_upper_frac),
                 "upper_bound_float": float(arb_upper_frac),
                 "upper_bound_pct": float(arb_upper_frac) * 100,
-                "span_width_pct": float(Fraction(arb_unavail_n, total_records)) * 100,
+                "span_width_pct": arb_span_pct,
                 "method_statement": "Mathematical bounds only; assumes extreme boundary sets (all missing positive vs none positive); no probability or imputation",
             },
             "end_prev_positive_bounds": {
@@ -451,7 +547,7 @@ class MissingnessAnalyzer:
                 "upper_bound_fraction": str(prev_upper_frac),
                 "upper_bound_float": float(prev_upper_frac),
                 "upper_bound_pct": float(prev_upper_frac) * 100,
-                "span_width_pct": float(Fraction(prev_unavail_n, total_records)) * 100,
+                "span_width_pct": prev_span_pct,
                 "method_statement": "Mathematical bounds only; assumes extreme boundary sets; no probability or imputation",
             }
         }
@@ -465,15 +561,20 @@ class MissingnessAnalyzer:
                     "records_count": 0,
                     "is_degenerate": True,
                     "degenerate_reason": "Zero subset count",
-                    "readable_count": 0,
-                    "readable_pct": 0.0,
-                    "missing_count": 0,
-                    "missing_pct": 0.0,
+                    "end_arb_readable_count": 0,
+                    "end_arb_readable_pct": None,
+                    "end_arb_missing_count": 0,
+                    "end_arb_missing_pct": None,
+                    "both_endpoints_readable_count": 0,
+                    "both_endpoints_readable_pct": None,
                     "matrix_3x3": {},
-                    "accounting": {"records_count": 0, "known_captured_net_usd_sum": "0", "unknown_net_count": 0},
+                    "accounting": {
+                        "records_count": 0,
+                        "known_captured_net_usd_sum": None,
+                        "unknown_net_count": 0,
+                    },
                 }
             is_degen = (n < 5)
-            # readable in both endpoints vs missing
             both_readable = [r for r in subset if r["end_prev_status"] != "UNAVAILABLE" and r["end_arb_status"] != "UNAVAILABLE"]
             arb_readable = [r for r in subset if r["end_arb_status"] != "UNAVAILABLE"]
             arb_missing = [r for r in subset if r["end_arb_status"] == "UNAVAILABLE"]
@@ -507,7 +608,6 @@ class MissingnessAnalyzer:
         }
 
         # 维度 B: observed basis route distinct-from
-        # 提供互斥分桶与累积分桶两者
         d_eq1 = [r for r in self.evaluated_records if r["basis_distinct_from"] == 1]
         d_eq2 = [r for r in self.evaluated_records if r["basis_distinct_from"] == 2]
         d_3to5 = [r for r in self.evaluated_records if 3 <= r["basis_distinct_from"] <= 5]
@@ -533,11 +633,12 @@ class MissingnessAnalyzer:
         }
 
         # 维度 C: Source event carryforward age bins
-        # 统计池级别可用性与状态延续年龄
         pool_availability_prev = Counter()
         pool_availability_arb = Counter()
-        prev_max_ages = []
-        arb_max_ages = []
+        prev_pair_ages: List[Any] = []
+        arb_pair_ages: List[Any] = []
+        prev_avail_side_ages: List[int] = []
+        arb_avail_side_ages: List[int] = []
 
         for r in self.endstates_raw:
             pools = list(r["pool_states"].keys())
@@ -552,38 +653,45 @@ class MissingnessAnalyzer:
             arb_avail_count = (1 if st0_arb else 0) + (1 if st1_arb else 0)
             pool_availability_arb[arb_avail_count] += 1
 
-            arb_b = int(r["arbitrage_block"])
-            if st0_prev and st1_prev:
-                a0 = arb_b - int(st0_prev["source_event_block"])
-                a1 = arb_b - int(st1_prev["source_event_block"])
-                prev_max_ages.append(max(a0, a1))
-            elif st0_prev or st1_prev:
-                st = st0_prev or st1_prev
-                prev_max_ages.append(arb_b - int(st["source_event_block"]))
-            else:
-                prev_max_ages.append(-1) # missing
+            arb_b = parse_strict_int(r["arbitrage_block"], "arbitrage_block")
 
-            if st0_arb and st1_arb:
-                a0 = arb_b - int(st0_arb["source_event_block"])
-                a1 = arb_b - int(st1_arb["source_event_block"])
-                arb_max_ages.append(max(a0, a1))
-            elif st0_arb or st1_arb:
-                st = st0_arb or st1_arb
-                arb_max_ages.append(arb_b - int(st["source_event_block"]))
+            # end_prev 龄期统计
+            if st0_prev and st1_prev:
+                a0 = arb_b - parse_strict_int(st0_prev["source_event_block"], "source_event_block")
+                a1 = arb_b - parse_strict_int(st1_prev["source_event_block"], "source_event_block")
+                prev_pair_ages.append(max(a0, a1))
+            elif st0_prev or st1_prev:
+                prev_pair_ages.append("ONE_POOL_MISSING")
+                st = st0_prev or st1_prev
+                prev_avail_side_ages.append(arb_b - parse_strict_int(st["source_event_block"], "source_event_block"))
             else:
-                arb_max_ages.append(-1) # missing
+                prev_pair_ages.append("BOTH_MISSING")
+
+            # end_arb 龄期统计
+            if st0_arb and st1_arb:
+                a0 = arb_b - parse_strict_int(st0_arb["source_event_block"], "source_event_block")
+                a1 = arb_b - parse_strict_int(st1_arb["source_event_block"], "source_event_block")
+                arb_pair_ages.append(max(a0, a1))
+            elif st0_arb or st1_arb:
+                arb_pair_ages.append("ONE_POOL_MISSING")
+                st = st0_arb or st1_arb
+                arb_avail_side_ages.append(arb_b - parse_strict_int(st["source_event_block"], "source_event_block"))
+            else:
+                arb_pair_ages.append("BOTH_MISSING")
 
         age_bins_prev = Counter()
-        for a in prev_max_ages:
-            if a == -1: age_bins_prev["MISSING"] += 1
+        for a in prev_pair_ages:
+            if a == "BOTH_MISSING": age_bins_prev["BOTH_MISSING"] += 1
+            elif a == "ONE_POOL_MISSING": age_bins_prev["ONE_POOL_MISSING"] += 1
             elif a == 1: age_bins_prev["age_1"] += 1
             elif 2 <= a <= 5: age_bins_prev["age_2_to_5"] += 1
             elif 6 <= a <= 20: age_bins_prev["age_6_to_20"] += 1
             else: age_bins_prev["age_gt_20"] += 1
 
         age_bins_arb = Counter()
-        for a in arb_max_ages:
-            if a == -1: age_bins_arb["MISSING"] += 1
+        for a in arb_pair_ages:
+            if a == "BOTH_MISSING": age_bins_arb["BOTH_MISSING"] += 1
+            elif a == "ONE_POOL_MISSING": age_bins_arb["ONE_POOL_MISSING"] += 1
             elif a == 0: age_bins_arb["age_0_same_block"] += 1
             elif a == 1: age_bins_arb["age_1"] += 1
             elif 2 <= a <= 5: age_bins_arb["age_2_to_5"] += 1
@@ -603,16 +711,22 @@ class MissingnessAnalyzer:
                 }
             },
             "carryforward_source_age_bins": {
-                "end_prev_stage_bins": dict(age_bins_prev),
-                "end_arb_stage_bins": dict(age_bins_arb),
+                "end_prev_stage_pair_max_bins": dict(age_bins_prev),
+                "end_arb_stage_pair_max_bins": dict(age_bins_arb),
+                "available_side_single_pool_count": {
+                    "end_prev": len(prev_avail_side_ages),
+                    "end_arb": len(arb_avail_side_ages),
+                }
             },
-            "age_axiom_statement": "State event block is carryforward source age not sampled endpoint",
+            "age_axiom_statement": "State event block is carryforward source age not sampled endpoint; single-pool missing marked ONE_POOL_MISSING",
         }
 
         # 维度 D: (route, block) 折叠去重机会视图 (Collapsed counts)
+        # 精确指纹一致性校验 (exactfp): 若同 (route, block) 内存在不同 sqrtPrice/fee/status/margin，判定两端点均为 UNAVAILABLE
         collapsed_map = defaultdict(list)
         for r in self.evaluated_records:
-            collapsed_map[(r["route_key_obj"], r["arbitrage_block"])].append(r)
+            k = (r["route_key_obj"], r["arbitrage_block"])
+            collapsed_map[k].append(r)
 
         collapsed_total_count = len(collapsed_map)
         collapsed_conflicts_count = 0
@@ -622,10 +736,26 @@ class MissingnessAnalyzer:
         collapsed_arb_unavail = 0
 
         for (rt, blk), rows in collapsed_map.items():
-            # 校验同一 (route, block) 内的状态一致性
-            prev_statuses = {row["end_prev_status"] for row in rows}
-            arb_statuses = {row["end_arb_status"] for row in rows}
-            if len(prev_statuses) > 1 or len(arb_statuses) > 1:
+            conflict = False
+            if rt is None:
+                conflict = True
+            elif len(rows) > 1:
+                def get_row_fp(row_item: Dict[str, Any]) -> Tuple[Any, ...]:
+                    return (
+                        row_item["end_prev_status"],
+                        row_item["end_prev_margin_frac"],
+                        row_item["end_arb_status"],
+                        row_item["end_arb_margin_frac"],
+                        row_item.get("fp_prev_details"),
+                        row_item.get("fp_arb_details"),
+                    )
+                base_fp = get_row_fp(rows[0])
+                for other in rows[1:]:
+                    if get_row_fp(other) != base_fp:
+                        conflict = True
+                        break
+
+            if conflict:
                 collapsed_conflicts_count += 1
                 c_prev = "UNAVAILABLE"
                 c_arb = "UNAVAILABLE"
@@ -670,21 +800,22 @@ class MissingnessAnalyzer:
         }
 
         # 6. 动态拼装结论字典 (禁止死文本，所有句子根据数据动态组合)
+        denom = total_records if total_records > 0 else 1
         dynamic_verdicts = {
             "missing_vs_nonpositive_isolation": (
                 f"端态采样缺失性已与现货非正完全隔离：套利前块末 UNAVAILABLE 样本为 {prev_counter['UNAVAILABLE']} 笔 "
-                f"({(prev_counter['UNAVAILABLE']/total_records)*100:.4f}%)，NONPOSITIVE 为 {prev_counter['SPOT_NONPOSITIVE']} 笔 "
-                f"({(prev_counter['SPOT_NONPOSITIVE']/total_records)*100:.4f}%)；套利后块末 UNAVAILABLE 为 {arb_counter['UNAVAILABLE']} 笔 "
-                f"({(arb_counter['UNAVAILABLE']/total_records)*100:.4f}%)，NONPOSITIVE 为 {arb_counter['SPOT_NONPOSITIVE']} 笔 "
-                f"({(arb_counter['SPOT_NONPOSITIVE']/total_records)*100:.4f}%)"
+                f"({(prev_counter['UNAVAILABLE']/denom)*100:.4f}%)，NONPOSITIVE 为 {prev_counter['SPOT_NONPOSITIVE']} 笔 "
+                f"({(prev_counter['SPOT_NONPOSITIVE']/denom)*100:.4f}%)；套利后块末 UNAVAILABLE 为 {arb_counter['UNAVAILABLE']} 笔 "
+                f"({(arb_counter['UNAVAILABLE']/denom)*100:.4f}%)，NONPOSITIVE 为 {arb_counter['SPOT_NONPOSITIVE']} 笔 "
+                f"({(arb_counter['SPOT_NONPOSITIVE']/denom)*100:.4f}%)"
             ),
             "end_arb_positive_bound_verdict": (
                 f"套利后块末正边际笔数已知为 {arb_pos_n} 笔，在缺失状态全部为正与全部非正的数学边界下，"
                 f"正边际占比区间为 [{float(arb_lower_frac)*100:.4f}%, {float(arb_upper_frac)*100:.4f}%]，区间宽度为 "
-                f"{(arb_unavail_n/total_records)*100:.4f}%"
+                f"{(arb_unavail_n/denom)*100:.4f}%"
             ),
             "selection_cash_verdict": (
-                f"3117 笔关联竞争者历史已捕获总净收益已知额为 {accounting_total['known_captured_net_usd_sum']} USD，"
+                f"{total_records} 笔关联竞争者历史已捕获总净收益已知额为 {accounting_total['known_captured_net_usd_sum']} USD，"
                 f"未知金额样本共 {accounting_total['unknown_net_count']} 笔；其中套利后块末正边际子集捕获 "
                 f"{accounting_by_arb_stage['SPOT_POSITIVE']['known_captured_net_usd_sum']} USD (未知数 {accounting_by_arb_stage['SPOT_POSITIVE']['unknown_net_count']} 笔)，"
                 f"缺失端态子集对应已捕获净收益为 {accounting_by_arb_stage['UNAVAILABLE']['known_captured_net_usd_sum']} USD (未知数 {accounting_by_arb_stage['UNAVAILABLE']['unknown_net_count']} 笔)"
@@ -692,10 +823,10 @@ class MissingnessAnalyzer:
             "negative_verdict_acceptable": (
                 "结论为负是可接受、甚至预期的结果，不要粉饰：套利前为正而套利后为非正的样本量为 "
                 f"{matrix_3x3[('SPOT_POSITIVE', 'SPOT_NONPOSITIVE')]} 笔 "
-                f"({(matrix_3x3[('SPOT_POSITIVE', 'SPOT_NONPOSITIVE')]/total_records)*100:.4f}%)，反映竞争者交易已消耗即期价差"
+                f"({(matrix_3x3[('SPOT_POSITIVE', 'SPOT_NONPOSITIVE')]/denom)*100:.4f}%)，反映竞争者交易已消耗即期价差"
             ),
             "no_extrapolation_statement": (
-                "本分析仅严格基于所选 3117 笔双腿 Uniswap V3 端态记录，严禁向全网 5463 条路由或整条链进行推断或插补"
+                f"本分析仅严格基于所选 {total_records} 笔双腿 Uniswap V3 端态记录，严禁向全网 5463 条路由或整条链进行推断或插补"
             ),
             "residual_opportunity_usd_statement": "UNKNOWN",
         }
@@ -704,7 +835,7 @@ class MissingnessAnalyzer:
         return {
             "meta": {
                 "author": "worker",
-                "scope": "T008q independent sampling missingness analysis: 3117 selected two-pool plainV3 endpoint records",
+                "scope": f"T008q independent sampling missingness analysis: {total_records} selected two-pool plainV3 endpoint records",
                 "model": "gemini-3.8-flash-medium",
             },
             "conservation": conservation,
@@ -745,6 +876,7 @@ def run_analysis(
     provenance_path: str = DEFAULT_PROVENANCE_PATH,
     primary_geom_path: Optional[str] = DEFAULT_PRIMARY_GEOMETRY_PATH,
     out_dir: str = DEFAULT_OUT_DIR,
+    expected_rows: Optional[int] = None,
 ) -> Dict[str, Any]:
     """主执行逻辑并输出文件。"""
     analyzer = MissingnessAnalyzer(
@@ -752,6 +884,7 @@ def run_analysis(
         endstates_path=endstates_path,
         provenance_path=provenance_path,
         primary_geometry_path=primary_geom_path,
+        expected_rows=expected_rows,
     )
     input_audit = analyzer.load_and_audit_inputs()
     analyzer.evaluate_records()
@@ -767,7 +900,7 @@ def run_analysis(
 
 
 if __name__ == "__main__":
-    out = run_analysis()
+    out = run_analysis(expected_rows=3117)
     print("ANALYSIS_COMPLETE")
     print(f"Total: {out['conservation']['total_raw_records']}")
     print(f"ARB POS: {out['stage_summary']['end_arb_stage']['SPOT_POSITIVE']}")

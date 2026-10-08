@@ -40,19 +40,24 @@
 ## 3. 数学公式、路由定义与类型约束规则
 
 ### 3.1 严格类型与格式约束
-- 杜绝 bool 代替 int：强制检查 `type(x) is not bool and isinstance(x, int)`；
+- 杜绝 bool 代替 int：强制检查 `type(x) is not bool and isinstance(x, int)`，禁止将 `arbitrage_block` 或 `arbitrage_tx_index` 中的布尔值隐式转换为整数；
 - $\text{sqrtPriceX96}$ 严格限制于 uint160 整数范围 ($1 \le val < 2^{160}$)；
 - 费率严格限制于 $[0, 999999]$ ppm 整数；
 - 代币与池子地址规范化为 42 字符小写十六进制字符串；
-- 代币方向一致性（Token Orientation）：两池必须完全保持同向 ($token0_A == token0_B$ 且 $token1_A == token1_B$)。
+- 代币方向一致性（Token Orientation）：两池必须完全保持同向 ($token0_A == token0_B$ 且 $token1_A == token1_B$)，代币方向反转或冲突的路由绝不合并入基础两池路由。
 
 ### 3.2 严格两池路由定义 (Two-Pool Route Key)
 - 路由键定义：$\text{RouteKey} = (\text{ordered\_tokens}, \text{poolset})$，其中：
-  - $\text{ordered\_tokens} = \text{tuple}(\text{sorted}([token0, token1]))$；
+  - $\text{ordered\_tokens} = \text{tuple}(\text{sorted}([token0, token1]))$（字典序强制排序）；
   - $\text{poolset} = \text{frozenset}([poolA, poolB])$，且集合元素数量**严格等于 2**；
 - 规则边界：若底层交易涉及 3 个或更多池（多跳/多池拓扑），即使其包含了该两池，亦绝不可等同于该两池路由（"larger storedpoolset not same route"）。
 
-### 3.3 即期价差边际公式 (Infinitesimal Pure AMM Spot Fee Margin)
+### 3.3 采样覆盖边界与精确状态指纹 (Exact Fingerprint)
+- **有效边界与分段覆盖**: 必须核验 `segment` 属于 provenance 认证的有效分段集合；`from_block < arbitrage_block <= to_block` 确保套利前块末与套利后块末均在采样覆盖区间内；凭证标志必须为严格 typed bool（拒绝 "true" 等自声明字符串）；
+- **精确指纹冲突排重 (exactfp)**: 在 (route, block) 折叠聚合中，不仅检验 POS/NONPOS/UNAVAILABLE 状态枚举，更对比两池 `(pool, sqrtPriceX96, fee)` 与精确 `margin` 指纹。若同队列内存在任何指纹分歧，显式判定为冲突，两端点均回退为 `UNAVAILABLE`，杜绝伪装；
+- **冲突交易全量作废**: 输入数据若存在相同 `tx_hash` 但内容冲突的重复记录，整笔交易全量作废，绝不采取 "last wins" 静默掩盖。
+
+### 3.4 即期价差边际公式 (Infinitesimal Pure AMM Spot Fee Margin)
 采用精确有理数 `fractions.Fraction`：
 $$\text{FeeFactor} = \frac{(10^6 - fee_A) \times (10^6 - fee_B)}{10^{12}}$$
 $$\text{Ratio}_{A \to B} = \frac{(\text{sqrtPriceX96}_B)^2}{(\text{sqrtPriceX96}_A)^2} \times \text{FeeFactor}$$
@@ -158,16 +163,21 @@ $$\text{Margin} = \max(\text{Ratio}_{A \to B}, \text{Ratio}_{B \to A}) - 1$$
 > **机制事实**: 端点状态无法计算（`UNAVAILABLE`）的主要诱因是**单池缺失**（套利前 954 笔，套利后 920 笔），占所有缺失记录的 92.1739%（套利前: 954 / 1035）和 92.0000%（套利后: 920 / 1000）。即交易涉及的两个池中，往往有一个池为高频交易活跃池，而另一个池在观测窗口内极其沉寂，从未发生 Swap 事件，导致端点无法形成闭环价差。
 
 #### 源事件延续年龄分布 (Source Event Carryforward Age)
-| 延续年龄分档 (Max Pool Age) | 套利前 (`END_PREV`) 笔数 | 套利前占比 (%) | 套利后 (`END_ARB`) 笔数 | 套利后占比 (%) |
-| :--- | :--- | :--- | :--- | :--- |
-| **缺失 (MISSING)** | 81 | 2.5987% | 80 | 2.5666% |
-| **$Age = 0$ (同块最新事件)** | 0 | 0.0000% | 3,037 | 97.4334% |
-| **$Age = 1$ (前一区块)** | 740 | 23.7408% | 0 | 0.0000% |
-| **$2 \le Age \le 5$** | 391 | 12.5441% | 0 | 0.0000% |
-| **$6 \le Age \le 20$** | 261 | 8.3734% | 0 | 0.0000% |
-| **$Age > 20$** | 1,644 | 52.7430% | 0 | 0.0000% |
+严格遵循物理隔离公理：当两池中仅有一池可用时，严禁将该可用单池的龄期冒充为交易对的最大龄期，必须显式标记为 `ONE_POOL_MISSING`；双池均缺失时标记为 `BOTH_MISSING`。仅对双池均有真实事件的样本统计交易对最大龄期：
 
-> **公理核验**: 套利后块末由于套利交易自身执行了 Swap，除 80 笔从未有事件的池子外，所有有效池的延续龄期均为 0（即发生于 `arbitrage_block`）；而套利前块末有 52.7430%（1,644 笔）的池子延续龄期大于 20 个区块，表明非套利流动性池的状态更新高度稀疏。
+| 延续年龄分档 (Pair Max Age Bins) | 套利前 (`END_PREV`) 笔数 | 套利前占比 (%) | 套利后 (`END_ARB`) 笔数 | 套利后占比 (%) |
+| :--- | :--- | :--- | :--- | :--- |
+| **单池缺失 (`ONE_POOL_MISSING`, 对池最大龄期未知)** | 954 | 30.6064% | 920 | 29.5156% |
+| **双池均缺失 (`BOTH_MISSING` / `UNKNOWN`)** | 81 | 2.5987% | 80 | 2.5666% |
+| **$Age = 0$ (同块最新事件)** | 0 | 0.0000% | 2,117 | 67.9179% |
+| **$Age = 1$ (前一区块)** | 206 | 6.6089% | 0 | 0.0000% |
+| **$2 \le Age \le 5$** | 282 | 9.0472% | 0 | 0.0000% |
+| **$6 \le Age \le 20$** | 217 | 6.9618% | 0 | 0.0000% |
+| **$Age > 20$** | 1,377 | 44.1771% | 0 | 0.0000% |
+| **双池均可用样本小计 (Both Pools Available)** | 2,082 | 66.7950% | 2,117 | 67.9179% |
+| **总计 (Total Records)** | **3,117** | **100.0000%** | **3,117** | **100.0000%** |
+
+> **公理核验**: 套利后块末在双池均可用的 2,117 笔样本中，由于套利交易自身执行了 Swap，交易对最大延续龄期均为 0（即发生于 `arbitrage_block`）；而套利前块末双池均可用的 2,082 笔中，有 1,377 笔（占全量 44.1771%）的池子延续龄期大于 20 个区块，表明非套利流动性池的状态更新高度稀疏。单池缺失（套利前 954 笔，套利后 920 笔）被严格隔离，不再混入龄期分档计算。
 
 ---
 
