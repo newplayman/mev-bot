@@ -447,8 +447,8 @@ impl serde::Serialize for PoolQuoteInputView<'_> {
         let Some(object) = self.value.as_object() else { return serde::Serialize::serialize(self.value, serializer); };
         let mut map = serializer.serialize_map(Some(object.len()))?;
         for (key, value) in object {
-            if self.depth == 2 && key == "ticks" && self.ticks.is_some() {
-                map.serialize_entry(key, &QuoteTicksView(self.ticks.unwrap()))?;
+            if let (2, "ticks", Some(ticks)) = (self.depth, key.as_str(), self.ticks) {
+                map.serialize_entry(key, &QuoteTicksView(ticks))?
             } else if (self.depth == 0 && key == "window") || (self.depth == 1 && key == "quote_window") {
                 map.serialize_entry(key, &PoolQuoteInputView { value, ticks: self.ticks, depth: self.depth + 1 })?;
             } else {
@@ -3743,7 +3743,7 @@ mod block_final_tests {
     #[test]
     fn block_final_blocked_membership_preserves_order_and_orientation() {
         let a=PoolId::Address([1;20]); let b=PoolId::Address([2;20]); let c=PoolId::Address([3;20]);
-        let input=vec![(b,a),(a,b),(b,c),(c,b),(a,b),(a,c)];
+        let input=[(b,a),(a,b),(b,c),(c,b),(a,b),(a,c)];
         for mask in 0..64 {
             let mut blocked: Vec<_>=input.iter().enumerate().filter(|(i,_)| mask & (1<<i) !=0)
                 .map(|(_,pair)| (*pair,"coverage unavailable")).collect();
@@ -4264,7 +4264,7 @@ mod block_final_tests {
         assert!(!p.background_dependencies_match(&deps,&pairs));p.pair_persistence.entries.remove(&key);
         let window=p.lss.windows.get_mut(&pid_key(&pool)).unwrap();window.coverage_valid=false;
         assert!(!p.background_dependencies_match(&deps,&pairs));p.lss.windows.insert(pid_key(&pool),deps.windows[0].1.clone());
-        p.lss.windows.get_mut(&pid_key(&pool)).unwrap().refresh_jitter=-0.0;
+        p.lss.windows.get_mut(&pid_key(&pool)).unwrap().refresh_jitter= -0.0;
         assert!(!p.background_dependencies_match(&deps,&pairs));p.lss.windows.insert(pid_key(&pool),deps.windows[0].1.clone());
         p.lss.windows.get_mut(&pid_key(&pool)).unwrap().window.onchain_fee_pips=Some(777);
         assert!(!p.background_dependencies_match(&deps,&pairs));p.lss.windows.insert(pid_key(&pool),deps.windows[0].1.clone());
@@ -4372,7 +4372,7 @@ mod block_final_tests {
         let mut rich_pools=0;
         let tick_count:usize=std::env::var("T023C_REVIEW_TICKS").unwrap_or_else(|_|"0".into()).parse().unwrap();
         for pid in &group {
-            let mut st=state.clone();st.pool=*pid;st.block_number=99;
+            let mut st=state.clone();st.pool= *pid;st.block_number=99;
             let meta=&wl.pool_meta[pid];st.pair=(rh_core::normalize_token_addr(meta.token0),rh_core::normalize_token_addr(meta.token1));
             p.store.states.insert(*pid,st);
             if meta.is_v3 || meta.is_v4 {
