@@ -4583,6 +4583,7 @@ mod block_final_tests {
         raw["pair_index"][0]["pools"].as_array_mut().unwrap().push(serde_json::json!(c));
         let wl=RuntimeWatchlist::from_exported(serde_json::from_value(raw).unwrap()).unwrap();
         let now_s = crate::types::current_utc_timestamp_seconds();
+        let mut tax = TaxCache::default();
         for pool in [a,b,c] { tax.tax_results.insert(format!("{weth}|V2_PAIR|{pool}"),serde_json::json!({"status":"OK","probed_at":now_s,"rule_version":1,"deficit_bps":0.0})); }
         for mode in [OrdersPerLog::All, OrdersPerLog::Best1] {
         let cfg=Config{orders_per_log:mode,..Config::default()};
