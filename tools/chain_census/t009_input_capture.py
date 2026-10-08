@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -41,6 +42,20 @@ DEFAULT_HARD_DEADLINE_EPOCH = 1791490200.0  # 2026-10-08T20:10:00Z
 ROOT_DISK_MIN_FREE_RATIO = 0.15  # <= 85% used
 HEALTH_MAX_STALENESS_SECONDS = 1.0
 DEGENERATE_SAMPLE_THRESHOLD = 5
+MAX_STATE_FILE_BYTES = 64 * 1024  # 64KB max for state/health files
+
+
+class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Strictly disallows following HTTP redirects to any host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(
+            req.full_url,
+            code,
+            f"REDIRECT_FORBIDDEN: HTTP {code} redirect to {newurl} is strictly prohibited",
+            headers,
+            fp,
+        )
 
 
 def assert_no_forbidden_feed(url_or_endpoint: str) -> None:
@@ -53,6 +68,49 @@ def assert_no_forbidden_feed(url_or_endpoint: str) -> None:
             f"OFFICIAL_FEED_DIRECT_CONNECT_FORBIDDEN: Connecting directly to {FORBIDDEN_FEED_HOST} "
             f"violates emergency feed ban. All feed data must come from local nitro (8548 WS / node logs)."
         )
+
+
+def read_small_json_file(file_path: Path) -> Tuple[bool, Optional[Dict[str, Any]], str]:
+    """Reads a bounded small JSON file safely (up to 64KB)."""
+    try:
+        st = file_path.stat()
+        if st.st_size > MAX_STATE_FILE_BYTES:
+            return False, None, f"FILE_TOO_LARGE:{file_path.name}:size={st.st_size}"
+        raw = file_path.read_bytes()
+        data = json.loads(raw.decode("utf-8"))
+        if not isinstance(data, dict):
+            return False, None, f"JSON_ROOT_NOT_DICT:{file_path.name}"
+        return True, data, "OK"
+    except (OSError, ValueError, TypeError) as exc:
+        return False, None, f"FILE_READ_ERROR:{file_path.name}:{exc}"
+
+
+def check_pid_alive_and_identity(pid: Optional[int], expected_role: str = "") -> Tuple[bool, str]:
+    """Verifies that the target PID is actually alive and matches expected process identity."""
+    if pid is None or pid <= 0:
+        return False, f"INVALID_PID:{pid}"
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False, f"PID_NOT_RUNNING:{pid}"
+    except PermissionError:
+        # Process exists but owned by another user or confined; it IS alive
+        pass
+    except OSError as exc:
+        return False, f"PID_CHECK_OS_ERROR:{pid}:{exc}"
+
+    # On Linux, inspect /proc/<pid>/cmdline if available
+    proc_cmdline = Path(f"/proc/{pid}/cmdline")
+    if proc_cmdline.exists():
+        try:
+            raw_cmd = proc_cmdline.read_bytes()
+            cmd_str = raw_cmd.decode("utf-8", errors="replace").replace("\x00", " ")
+            if expected_role and expected_role.lower() not in cmd_str.lower():
+                return False, f"PID_CMDLINE_MISMATCH:{pid}:expected={expected_role}:actual={cmd_str[:80]}"
+        except OSError:
+            return False, f"PROC_CMDLINE_UNREADABLE:{pid}"
+
+    return True, "ALIVE"
 
 
 def check_pre_request_guards(
@@ -89,8 +147,12 @@ def check_pre_request_guards(
 
     # 2. P4 marker check
     metrics["p4_checked"] = True
-    if p4_marker.exists():
-        return False, f"P4_WINDOW_DETECTED:{p4_marker}", metrics
+    try:
+        if p4_marker.exists():
+            _ = p4_marker.stat()
+            return False, f"P4_WINDOW_DETECTED:{p4_marker}", metrics
+    except OSError as exc:
+        return False, f"P4_STAT_FAILED:{exc}", metrics
 
     # 3. Disk space check (root <= 85% used -> free >= 15%)
     if check_root_disk:
@@ -99,62 +161,135 @@ def check_pre_request_guards(
             stat = os.statvfs(root_path)
             total = stat.f_blocks
             free = stat.f_bavail
-            if total > 0:
-                free_ratio = free / total
-                metrics["disk_free_ratio"] = free_ratio
-                if free_ratio < ROOT_DISK_MIN_FREE_RATIO:
-                    return False, f"ROOT_FREE_RATIO_EXCEEDS_85_PERCENT_USED:free_ratio={free_ratio:.4f}", metrics
-            else:
-                metrics["disk_free_ratio"] = 1.0
+            if total <= 0:
+                return False, f"DISK_TOTAL_BLOCKS_INVALID:total={total}", metrics
+            free_ratio = free / total
+            metrics["disk_free_ratio"] = free_ratio
+            if free_ratio < ROOT_DISK_MIN_FREE_RATIO:
+                return False, f"ROOT_FREE_RATIO_EXCEEDS_85_PERCENT_USED:free_ratio={free_ratio:.4f}", metrics
         except OSError as exc:
             return False, f"ROOT_DISK_CHECK_FAILED:{exc}", metrics
 
-    # 4. Owner state check (must be active and COLLECTOR_RUNNING)
+    # 4. Owner state check (must be active, COLLECTOR_RUNNING, and PID verified alive)
     if owner_state_file is not None:
         metrics["owner_checked"] = True
         if not owner_state_file.exists():
             return False, f"OWNER_STATE_FILE_MISSING:{owner_state_file}", metrics
-        try:
-            owner_data = json.loads(owner_state_file.read_text(encoding="utf-8"))
-            status = owner_data.get("status")
-            metrics["owner_status"] = status
-            metrics["owner_pid"] = owner_data.get("owner_pid")
-            metrics["collector_pid"] = owner_data.get("collector_pid")
+        ok, owner_data, err = read_small_json_file(owner_state_file)
+        if not ok or owner_data is None:
+            return False, f"OWNER_STATE_READ_ERROR:{err}", metrics
 
-            if status != "COLLECTOR_RUNNING":
-                return False, f"OWNER_NOT_RUNNING:status={status}:exit_reason={owner_data.get('exit_reason')}", metrics
+        status = owner_data.get("status")
+        metrics["owner_status"] = status
+        owner_pid = owner_data.get("owner_pid")
+        collector_pid = owner_data.get("collector_pid")
+        metrics["owner_pid"] = owner_pid
+        metrics["collector_pid"] = collector_pid
 
-            if expected_owner_pid is not None and owner_data.get("owner_pid") != expected_owner_pid:
-                return False, f"OWNER_PID_MISMATCH:expected={expected_owner_pid}:actual={owner_data.get('owner_pid')}", metrics
+        if status != "COLLECTOR_RUNNING":
+            return False, f"OWNER_NOT_RUNNING:status={status}:exit_reason={owner_data.get('exit_reason')}", metrics
 
-            if expected_collector_pid is not None and owner_data.get("collector_pid") != expected_collector_pid:
-                return False, f"COLLECTOR_PID_MISMATCH:expected={expected_collector_pid}:actual={owner_data.get('collector_pid')}", metrics
+        if expected_owner_pid is not None and owner_pid != expected_owner_pid:
+            return False, f"OWNER_PID_MISMATCH:expected={expected_owner_pid}:actual={owner_pid}", metrics
 
-        except (OSError, ValueError, TypeError) as exc:
-            return False, f"OWNER_STATE_PARSE_ERROR:{exc}", metrics
+        if expected_collector_pid is not None and collector_pid != expected_collector_pid:
+            return False, f"COLLECTOR_PID_MISMATCH:expected={expected_collector_pid}:actual={collector_pid}", metrics
+
+        # Verify actual PID liveness and identity match!
+        target_owner_pid = expected_owner_pid or owner_pid
+        if target_owner_pid is not None:
+            alive, reason = check_pid_alive_and_identity(target_owner_pid, expected_role="nodeactivate")
+            if not alive:
+                return False, f"OWNER_PROCESS_NOT_ALIVE:{target_owner_pid}:{reason}", metrics
+
+        target_collector_pid = expected_collector_pid or collector_pid
+        if target_collector_pid is not None:
+            alive, reason = check_pid_alive_and_identity(target_collector_pid, expected_role="collector")
+            if not alive:
+                return False, f"COLLECTOR_PROCESS_NOT_ALIVE:{target_collector_pid}:{reason}", metrics
 
     # 5. Fresh1 health file check
     if health_file is not None:
         metrics["health_checked"] = True
         if not health_file.exists():
             return False, f"HEALTH_FILE_MISSING:{health_file}", metrics
-        try:
-            health_data = json.loads(health_file.read_text(encoding="utf-8"))
-            ts_wall = float(health_data.get("timestamp_wall", 0.0))
-            age = now - ts_wall
-            metrics["health_age_seconds"] = age
-            metrics["health_is_healthy"] = health_data.get("healthy")
+        ok, health_data, err = read_small_json_file(health_file)
+        if not ok or health_data is None:
+            return False, f"HEALTH_FILE_READ_ERROR:{err}", metrics
 
-            if health_data.get("healthy") is not True:
-                return False, f"HEALTH_UNHEALTHY:{health_data.get('unhealthy_reason')}", metrics
+        ts_wall = health_data.get("timestamp_wall")
+        if ts_wall is None or not isinstance(ts_wall, (int, float)) or not math.isfinite(ts_wall):
+            return False, f"HEALTH_TIMESTAMP_NON_FINITE:{ts_wall}", metrics
 
-            if not (0 <= age <= HEALTH_MAX_STALENESS_SECONDS):
-                return False, f"HEALTH_FILE_STALE:age={age:.4f}s:limit={HEALTH_MAX_STALENESS_SECONDS}s", metrics
+        ts_wall = float(ts_wall)
+        if ts_wall > now + 0.5:
+            return False, f"HEALTH_TIMESTAMP_IN_FUTURE:ts_wall={ts_wall:.4f}:now={now:.4f}", metrics
 
-        except (OSError, ValueError, TypeError) as exc:
-            return False, f"HEALTH_FILE_PARSE_ERROR:{exc}", metrics
+        age = now - ts_wall
+        metrics["health_age_seconds"] = age
+        metrics["health_is_healthy"] = health_data.get("healthy")
+
+        if health_data.get("healthy") is not True:
+            return False, f"HEALTH_UNHEALTHY:{health_data.get('unhealthy_reason')}", metrics
+
+        if not (0 <= age <= HEALTH_MAX_STALENESS_SECONDS):
+            return False, f"HEALTH_FILE_STALE:age={age:.4f}s:limit={HEALTH_MAX_STALENESS_SECONDS}s", metrics
 
     return True, "ALL_GUARDS_PASSED", metrics
+
+
+def validate_production_configuration(
+    api_url: str,
+    out_dir: Path,
+    owner_state_file: Optional[Path],
+    health_file: Optional[Path],
+    expected_owner_pid: Optional[int],
+    expected_collector_pid: Optional[int],
+    check_root_disk: bool,
+    root_path: str,
+    test_mode: bool = False,
+) -> None:
+    """Enforces strict production run safety constraints."""
+    if test_mode:
+        parsed = urllib.parse.urlparse(api_url)
+        hostname = (parsed.hostname or "").lower()
+        if hostname not in ("127.0.0.1", "localhost", "::1"):
+            raise ValueError(
+                f"TEST_MODE_REQUIRES_LOOPBACK_HOST: Injected URL {api_url} host is '{hostname}', "
+                f"only 127.0.0.1 or localhost permitted in test mode."
+            )
+        return
+
+    # Production Mode Constraints:
+    if api_url != DEFAULT_PUBLIC_API_URL:
+        raise ValueError(
+            f"PRODUCTION_API_URL_FORBIDDEN: Must strictly use fixed public endpoint {DEFAULT_PUBLIC_API_URL}, "
+            f"got {api_url}"
+        )
+
+    out_dir_str = str(out_dir)
+    if not (out_dir_str.startswith("/data/") or out_dir_str == "/data"):
+        raise ValueError(
+            f"PRODUCTION_OUT_DIR_FORBIDDEN: Output directory must be exclusively under /data/, got {out_dir}"
+        )
+
+    if not check_root_disk:
+        raise ValueError("PRODUCTION_NO_DISK_CHECK_FORBIDDEN: Disk check cannot be disabled in production.")
+
+    if root_path != "/":
+        raise ValueError(f"PRODUCTION_ROOT_PATH_FORBIDDEN: root_path must be '/', got {root_path}")
+
+    if owner_state_file is None:
+        raise ValueError("PRODUCTION_OWNER_STATE_REQUIRED: owner_state_file must be specified in production.")
+
+    if health_file is None:
+        raise ValueError("PRODUCTION_HEALTH_FILE_REQUIRED: health_file must be specified in production.")
+
+    if expected_owner_pid is None or expected_owner_pid <= 0:
+        raise ValueError("PRODUCTION_OWNER_PID_REQUIRED: expected_owner_pid must be specified in production.")
+
+    if expected_collector_pid is None or expected_collector_pid <= 0:
+        raise ValueError("PRODUCTION_COLLECTOR_PID_REQUIRED: expected_collector_pid must be specified in production.")
 
 
 class BoundedOrderCapture:
@@ -175,8 +310,20 @@ class BoundedOrderCapture:
         user_agent: str = "t2-census-inputcapture-witness/1.0",
         check_root_disk: bool = True,
         root_path: str = "/",
+        test_mode: bool = False,
     ):
         assert_no_forbidden_feed(api_url)
+        validate_production_configuration(
+            api_url=api_url,
+            out_dir=out_dir,
+            owner_state_file=owner_state_file,
+            health_file=health_file,
+            expected_owner_pid=expected_owner_pid,
+            expected_collector_pid=expected_collector_pid,
+            check_root_disk=check_root_disk,
+            root_path=root_path,
+            test_mode=test_mode,
+        )
         self.api_url = api_url
         self.out_dir = out_dir
         self.owner_state_file = owner_state_file
@@ -190,6 +337,7 @@ class BoundedOrderCapture:
         self.user_agent = user_agent
         self.check_root_disk = check_root_disk
         self.root_path = root_path
+        self.test_mode = test_mode
 
         self.last_actual_request_epoch = 0.0
         self.bodies_dir = self.out_dir / "bodies"
@@ -233,7 +381,15 @@ class BoundedOrderCapture:
         """Performs one pre-checked, rate-limited, bounded HTTP capture."""
         assert_no_forbidden_feed(self.api_url)
 
-        # 1. Check pre-request guards
+        # 1. Strict rate-limiting before initiating HTTP request
+        now = time.time()
+        elapsed_since_last = now - self.last_actual_request_epoch
+        if self.last_actual_request_epoch > 0 and elapsed_since_last < self.min_request_interval:
+            sleep_duration = self.min_request_interval - elapsed_since_last
+            time.sleep(sleep_duration)
+
+        # 2. Check pre-request guards IMMEDIATELY before initiating the HTTP connection.
+        # Must be evaluated AFTER any throttle sleep, guaranteeing zero reliance on stale health!
         passed, reason, guard_metrics = check_pre_request_guards(
             owner_state_file=self.owner_state_file,
             health_file=self.health_file,
@@ -248,14 +404,9 @@ class BoundedOrderCapture:
             self.write_state("STOPPED", reason, {"guard_metrics": guard_metrics})
             return False, reason, None
 
-        # 2. Strict rate-limiting before initiating HTTP request
-        now = time.time()
-        elapsed_since_last = now - self.last_actual_request_epoch
-        if self.last_actual_request_epoch > 0 and elapsed_since_last < self.min_request_interval:
-            sleep_duration = self.min_request_interval - elapsed_since_last
-            time.sleep(sleep_duration)
+        # 3. Setup Opener with NoRedirectHandler to forbid HTTP redirects to any host
+        opener = urllib.request.build_opener(NoRedirectHandler())
 
-        # 3. Capture true request start epoch (EXCLUDING any pre-request throttle sleep)
         request_start_epoch = time.time()
         self.last_actual_request_epoch = request_start_epoch
 
@@ -273,7 +424,7 @@ class BoundedOrderCapture:
         http_status = 0
 
         try:
-            with urllib.request.urlopen(req, timeout=5.0) as resp:
+            with opener.open(req, timeout=5.0) as resp:
                 response_start_epoch = time.time()
                 http_status = getattr(resp, "status", 200)
 
@@ -301,16 +452,17 @@ class BoundedOrderCapture:
 
         except urllib.error.HTTPError as exc:
             response_end_epoch = time.time()
+            err_name = "REDIRECT_FORBIDDEN" if "REDIRECT_FORBIDDEN" in str(exc.reason) else f"HTTP_ERROR_{exc.code}"
             self.log_error(
-                "HTTP_ERROR",
+                err_name,
                 {
                     "code": exc.code,
-                    "reason": exc.reason,
+                    "reason": str(exc.reason),
                     "request_start_epoch": request_start_epoch,
                     "duration_s": response_end_epoch - request_start_epoch,
                 },
             )
-            return False, f"HTTP_ERROR_{exc.code}", None
+            return False, err_name, None
         except urllib.error.URLError as exc:
             response_end_epoch = time.time()
             self.log_error(
@@ -678,8 +830,9 @@ def main() -> int:
     p_run.add_argument("--expected-collector-pid", type=int, default=None)
     p_run.add_argument("--hard-deadline-epoch", type=float, default=DEFAULT_HARD_DEADLINE_EPOCH)
     p_run.add_argument("--max-captures", type=int, default=None)
-    p_run.add_argument("--no-disk-check", action="store_true", help="Skip root disk check (e.g. for loopback tests)")
+    p_run.add_argument("--no-disk-check", action="store_true", help="Skip root disk check (only permitted in --test-mode)")
     p_run.add_argument("--root-path", type=str, default="/")
+    p_run.add_argument("--test-mode", action="store_true", help="Explicit loopback test mode. Strictly forbidden on node production.")
 
     # Subcommand: once
     p_once = subparsers.add_parser("once", help="Perform single capture probe")
@@ -691,8 +844,9 @@ def main() -> int:
     p_once.add_argument("--expected-owner-pid", type=int, default=None)
     p_once.add_argument("--expected-collector-pid", type=int, default=None)
     p_once.add_argument("--hard-deadline-epoch", type=float, default=DEFAULT_HARD_DEADLINE_EPOCH)
-    p_once.add_argument("--no-disk-check", action="store_true")
+    p_once.add_argument("--no-disk-check", action="store_true", help="Skip root disk check (only permitted in --test-mode)")
     p_once.add_argument("--root-path", type=str, default="/")
+    p_once.add_argument("--test-mode", action="store_true", help="Explicit loopback test mode. Strictly forbidden on node production.")
 
     # Subcommand: correlate
     p_corr = subparsers.add_parser("correlate", help="Correlate raw witness capture with collector evidence")
@@ -709,18 +863,23 @@ def main() -> int:
         except (AttributeError, OSError):
             pass
 
-        witness = BoundedOrderCapture(
-            api_url=args.api_url,
-            out_dir=args.out_dir,
-            owner_state_file=args.owner_state_file,
-            health_file=args.health_file,
-            p4_marker=args.p4_marker,
-            expected_owner_pid=args.expected_owner_pid,
-            expected_collector_pid=args.expected_collector_pid,
-            hard_deadline_epoch=args.hard_deadline_epoch,
-            check_root_disk=not args.no_disk_check,
-            root_path=args.root_path,
-        )
+        try:
+            witness = BoundedOrderCapture(
+                api_url=args.api_url,
+                out_dir=args.out_dir,
+                owner_state_file=args.owner_state_file,
+                health_file=args.health_file,
+                p4_marker=args.p4_marker,
+                expected_owner_pid=args.expected_owner_pid,
+                expected_collector_pid=args.expected_collector_pid,
+                hard_deadline_epoch=args.hard_deadline_epoch,
+                check_root_disk=not args.no_disk_check,
+                root_path=args.root_path,
+                test_mode=args.test_mode,
+            )
+        except ValueError as exc:
+            sys.stderr.write(f"CONFIGURATION_ERROR: {exc}\n")
+            return 2
 
         if args.subcommand == "once":
             witness.init_directories()

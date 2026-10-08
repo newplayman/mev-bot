@@ -85,40 +85,47 @@ python3 tools/chain_census/t009_input_capture.py correlate \
 
 ## 5. 运维操作命令与 STOP 指南
 
-### 1) 本地/单次探测命令（Once Probe）
+### 1) 本地/Loopback 测试命令（Explicit Test Mode）
 ```bash
-python3 tools/chain_census/t009_input_capture.py once \
+# 仅供 Mac/本地 loopback 测试使用，明确 --test-mode 且仅允许 127.0.0.1/localhost 注入；节点生产严禁 --test-mode
+python3 tools/chain_census/t009_input_capture.py run \
+  --test-mode \
+  --api-url "http://127.0.0.1:8080/v2/orders" \
   --out-dir evidence/sample_witness_capture \
   --no-disk-check
 ```
 
-### 2) 节点 stage 与启动命令（须待父准确 SOURCE_ACCEPTANCE）
+### 2) 节点生产 stage 与参数化启动命令（须待新 run identity 且父签 SOURCE_ACCEPTANCE）
 在父级发出准确 `SOURCE_ACCEPTANCE.json` 且 source SHA 精准匹配后：
+> **重要警示**：当前旧 v6 已停机（运行 294.703 秒后处于 STOPPED，`status="STOPPED"`），严禁启动旧 v6 旁证或伪称当前 healthy。
+> 必须等待新 T009 lagrepair 修复完成生成全新父 run identity 后，再将真实活跃的 PID 与路径参数注入以下启动模板：
+
 ```bash
-# 1. stage 包解压到 /data 唯一独立目录
+# 1. stage 包解压到 /data 唯一独立目录（禁止任意目录，禁止覆盖原件）
 mkdir -p /data/census_work/T009_inputcapture_witness
 tar -xzf /data/census_work/t009_inputcapture_bundle.tar.gz -C /data/census_work/T009_inputcapture_witness/
 
-# 2. nice 19 有界后台启动（写入独立 pid 和 log）
+# 2. nice 19 有界后台启动（写入独立 pid 和 log；强制固定公开 API，强制 /data 目录，强制磁盘守门）
+# 占位符说明：${NEW_OWNER_RUN_DIR}、${ACTUAL_OWNER_PID}、${ACTUAL_COLLECTOR_PID}、${DEADLINE_EPOCH}
 nice -n 19 /usr/bin/python3 -u /data/census_work/T009_inputcapture_witness/tools/chain_census/t009_input_capture.py run \
-  --api-url "https://api.uniswap.org/v2/orders?orderStatus=open&chainId=4663&orderType=Dutch_V3&limit=50" \
   --out-dir "/data/census_work/T009_inputcapture_witness/run" \
-  --owner-state-file "/data/census_work/T009_nodeactivate_luna_v6_20261008T1702Z/run/owner_state.json" \
-  --health-file "/data/census_work/T009_nodeactivate_luna_v6_20261008T1702Z/run/health.json" \
+  --owner-state-file "${NEW_OWNER_RUN_DIR}/owner_state.json" \
+  --health-file "${NEW_OWNER_RUN_DIR}/health.json" \
   --p4-marker "/data/census_work/P4_WINDOW" \
-  --expected-owner-pid 554354 \
-  --expected-collector-pid 554389 \
-  --hard-deadline-epoch 1791490200.0 > /data/census_work/T009_inputcapture_witness/witness.stdout.log 2>&1 &
+  --expected-owner-pid ${ACTUAL_OWNER_PID} \
+  --expected-collector-pid ${ACTUAL_COLLECTOR_PID} \
+  --hard-deadline-epoch ${DEADLINE_EPOCH} > /data/census_work/T009_inputcapture_witness/witness.stdout.log 2>&1 &
 ```
 
 ### 3) 停止与状态检查（STOP 指南）
 - **查看状态**：
   读取 `/data/census_work/T009_inputcapture_witness/run/witness_state.json`。
-- **正常守门停止**：
-  当 owner 停止、health 失效、或硬截止到达时，程序自动退出并写 `witness_state.json`（`status="STOPPED"`），无需手动干预。
+- **正常守门自律停止**：
+  在限速 sleep 之后、每次实际发起网络请求前，强制再次校验全部守门：
+  若 owner 停止/死亡、health 变旧（$>1.0\text{s}$）/未来时间/损坏、P4 创建/stat 失败、根盘 $>85\%$ 或 total $\le 0$、硬截止到达，程序自动安全退出并写 `witness_state.json`（`status="STOPPED"`），且 HTTP 请求计数严格为 0，绝不干扰其他服务。
 - **应急手动停止（保持仅停止自身有界进程，绝不影响 collector）**：
   ```bash
   kill $(pgrep -f "t009_input_capture.py")
   ```
-- **40min Worker 退出保障**：
-  前台 worker 结束时不向后台进程发送 SIGKILL，保持 bounded 旁证进程根据守门规则自律运行。
+- **40min 前台守护纪律**：
+  本批优先源码闭合与交付物齐备，node 不写不 start；前台 worker 退出时不向后台进程发送 SIGKILL。

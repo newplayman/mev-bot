@@ -3,6 +3,7 @@
 
 import http.server
 import json
+import math
 import os
 from pathlib import Path
 import threading
@@ -15,7 +16,9 @@ from tools.chain_census.t009_input_capture import (
     check_pre_request_guards,
     correlate_records,
     assert_no_forbidden_feed,
+    validate_production_configuration,
     FORBIDDEN_FEED_HOST,
+    DEFAULT_PUBLIC_API_URL,
     DEFAULT_HARD_DEADLINE_EPOCH,
     DEGENERATE_SAMPLE_THRESHOLD,
     MAX_BODY_BYTES,
@@ -74,6 +77,11 @@ class MockHandler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
 
+        elif mode == "redirect_302":
+            self.send_response(302)
+            self.send_header("Location", "http://127.0.0.1:18600/hijacked")
+            self.end_headers()
+
         elif mode == "oversize_header":
             # Header claims > 2MB
             oversize_len = MAX_BODY_BYTES + 1000
@@ -131,6 +139,7 @@ def test_strict_rate_limiting_loopback(tmp_path, mock_server):
         out_dir=out_dir,
         min_request_interval=1.0,
         check_root_disk=False,
+        test_mode=True,
     )
     witness.init_directories()
 
@@ -164,6 +173,7 @@ def test_timestamp_recording_accuracy(tmp_path, mock_server):
         out_dir=out_dir,
         min_request_interval=0.1,
         check_root_disk=False,
+        test_mode=True,
     )
     witness.init_directories()
 
@@ -188,6 +198,7 @@ def test_oversize_response_handling(tmp_path, mock_server):
         api_url=api_url,
         out_dir=out_dir,
         check_root_disk=False,
+        test_mode=True,
     )
     witness.init_directories()
 
@@ -214,6 +225,7 @@ def test_schema_and_http_error_logging(tmp_path, mock_server):
         out_dir=out_dir,
         min_request_interval=0.01,
         check_root_disk=False,
+        test_mode=True,
     )
     witness.init_directories()
 
@@ -250,6 +262,7 @@ def test_raw_order_fields_extraction_and_deduplication(tmp_path, mock_server):
         out_dir=out_dir,
         min_request_interval=0.01,
         check_root_disk=False,
+        test_mode=True,
     )
     witness.init_directories()
 
@@ -281,17 +294,20 @@ def test_raw_order_fields_extraction_and_deduplication(tmp_path, mock_server):
 
 
 def test_pre_request_guards_owner_p4_health_disk(tmp_path):
-    """Test 6: Guards fail closed on owner STOP / P4 marker / Stale Health / Low Disk."""
+    """Test 6: Guards fail closed on owner STOP / dead PID / P4 / Stale or Future Health / Low Disk."""
     owner_file = tmp_path / "owner_state.json"
     health_file = tmp_path / "health.json"
     p4_marker = tmp_path / "P4_WINDOW"
+
+    # Use current test process pid as an alive PID
+    my_pid = os.getpid()
 
     # Base valid files
     now = time.time()
     owner_file.write_text(json.dumps({
         "status": "COLLECTOR_RUNNING",
-        "owner_pid": 554354,
-        "collector_pid": 554389,
+        "owner_pid": my_pid,
+        "collector_pid": my_pid,
     }))
     health_file.write_text(json.dumps({
         "healthy": True,
@@ -303,8 +319,8 @@ def test_pre_request_guards_owner_p4_health_disk(tmp_path):
         owner_state_file=owner_file,
         health_file=health_file,
         p4_marker=p4_marker,
-        expected_owner_pid=554354,
-        expected_collector_pid=554389,
+        expected_owner_pid=my_pid,
+        expected_collector_pid=my_pid,
         check_root_disk=False,
     )
     assert passed is True
@@ -314,40 +330,60 @@ def test_pre_request_guards_owner_p4_health_disk(tmp_path):
     owner_file.write_text(json.dumps({
         "status": "STOPPED",
         "exit_reason": "COLLECTOR_EXIT_0",
-        "owner_pid": 554354,
-        "collector_pid": 554389,
+        "owner_pid": my_pid,
+        "collector_pid": my_pid,
     }))
     passed, reason, _ = check_pre_request_guards(
         owner_state_file=owner_file,
         health_file=health_file,
         p4_marker=p4_marker,
-        expected_owner_pid=554354,
-        expected_collector_pid=554389,
+        expected_owner_pid=my_pid,
+        expected_collector_pid=my_pid,
         check_root_disk=False,
     )
     assert passed is False
     assert "OWNER_NOT_RUNNING:status=STOPPED" in reason
 
-    # Restore owner
+    # 3. Owner dead PID (e.g. 99999999) -> must fail with OWNER_PROCESS_NOT_ALIVE
+    dead_pid = 99999999
     owner_file.write_text(json.dumps({
         "status": "COLLECTOR_RUNNING",
-        "owner_pid": 554354,
-        "collector_pid": 554389,
+        "owner_pid": dead_pid,
+        "collector_pid": my_pid,
+    }))
+    passed, reason, _ = check_pre_request_guards(
+        owner_state_file=owner_file,
+        health_file=health_file,
+        p4_marker=p4_marker,
+        expected_owner_pid=dead_pid,
+        expected_collector_pid=my_pid,
+        check_root_disk=False,
+    )
+    assert passed is False
+    assert "OWNER_PROCESS_NOT_ALIVE" in reason
+
+    # Restore valid owner
+    owner_file.write_text(json.dumps({
+        "status": "COLLECTOR_RUNNING",
+        "owner_pid": my_pid,
+        "collector_pid": my_pid,
     }))
 
-    # 3. P4 Window detected -> must fail
+    # 4. P4 Window detected -> must fail
     p4_marker.write_text("P4 ACTIVE\n")
     passed, reason, _ = check_pre_request_guards(
         owner_state_file=owner_file,
         health_file=health_file,
         p4_marker=p4_marker,
+        expected_owner_pid=my_pid,
+        expected_collector_pid=my_pid,
         check_root_disk=False,
     )
     assert passed is False
     assert "P4_WINDOW_DETECTED" in reason
     p4_marker.unlink()
 
-    # 4. Stale health (age > 1.0s) -> must fail
+    # 5. Stale health (age > 1.0s) -> must fail
     health_file.write_text(json.dumps({
         "healthy": True,
         "timestamp_wall": now - 1.5,
@@ -356,12 +392,49 @@ def test_pre_request_guards_owner_p4_health_disk(tmp_path):
         owner_state_file=owner_file,
         health_file=health_file,
         p4_marker=p4_marker,
+        expected_owner_pid=my_pid,
+        expected_collector_pid=my_pid,
         check_root_disk=False,
     )
     assert passed is False
     assert "HEALTH_FILE_STALE" in reason
 
-    # 5. Unhealthy health file -> must fail
+    # 6. Future health timestamp (now + 10s) -> must fail
+    health_file.write_text(json.dumps({
+        "healthy": True,
+        "timestamp_wall": now + 10.0,
+    }))
+    passed, reason, _ = check_pre_request_guards(
+        owner_state_file=owner_file,
+        health_file=health_file,
+        p4_marker=p4_marker,
+        expected_owner_pid=my_pid,
+        expected_collector_pid=my_pid,
+        check_root_disk=False,
+    )
+    assert passed is False
+    assert "HEALTH_TIMESTAMP_IN_FUTURE" in reason
+
+    # 7. Non-finite health timestamp (e.g. NaN / inf) -> must fail
+    health_file.write_text('{"healthy": true, "timestamp_wall": "invalid_number"}')
+    passed, reason, _ = check_pre_request_guards(
+        owner_state_file=owner_file,
+        health_file=health_file,
+        p4_marker=p4_marker,
+        expected_owner_pid=my_pid,
+        expected_collector_pid=my_pid,
+        check_root_disk=False,
+    )
+    assert passed is False
+    assert "HEALTH_TIMESTAMP_NON_FINITE" in reason
+
+    # Restore valid health
+    health_file.write_text(json.dumps({
+        "healthy": True,
+        "timestamp_wall": now - 0.2,
+    }))
+
+    # 8. Unhealthy reason -> must fail
     health_file.write_text(json.dumps({
         "healthy": False,
         "timestamp_wall": now - 0.1,
@@ -371,16 +444,24 @@ def test_pre_request_guards_owner_p4_health_disk(tmp_path):
         owner_state_file=owner_file,
         health_file=health_file,
         p4_marker=p4_marker,
+        expected_owner_pid=my_pid,
+        expected_collector_pid=my_pid,
         check_root_disk=False,
     )
     assert passed is False
     assert "HEALTH_UNHEALTHY:NODE_LAGGING" in reason
 
-    # 6. Hard deadline expired -> must fail
+    # 9. Hard deadline expired -> must fail
+    health_file.write_text(json.dumps({
+        "healthy": True,
+        "timestamp_wall": now - 0.1,
+    }))
     passed, reason, _ = check_pre_request_guards(
         owner_state_file=owner_file,
         health_file=health_file,
         p4_marker=p4_marker,
+        expected_owner_pid=my_pid,
+        expected_collector_pid=my_pid,
         hard_deadline_epoch=now - 10.0,
         check_root_disk=False,
     )
@@ -425,7 +506,7 @@ def test_correlation_and_dynamic_verdicts(tmp_path):
             "quote_id_present": True,
         })
 
-    # Add 1 collector-only order (witness missed or post-sampling gap)
+    # Add 1 collector-only order
     c_orders.append({
         "order_hash": "0xcollectoronly",
         "encoded_order_present": True,
@@ -454,7 +535,7 @@ def test_correlation_and_dynamic_verdicts(tmp_path):
     # Write collector record
     c_row = {
         "type": "api_response",
-        "received_epoch": 1791479090.0,  # 10s earlier
+        "received_epoch": 1791479090.0,
         "metadata": {"order_summaries": c_orders},
     }
     collector_api.write_text(json.dumps(c_row) + "\n", encoding="utf-8")
@@ -513,12 +594,13 @@ def test_security_invariants_no_delete_no_rpc_no_ws():
 def test_owner_stopped_immediate_exit(tmp_path, mock_server):
     """Test 10: When owner state is STOPPED, capture halts immediately with exit 1 and sends zero requests."""
     server, api_url = mock_server
+    my_pid = os.getpid()
     owner_file = tmp_path / "owner_state.json"
     owner_file.write_text(json.dumps({
         "status": "STOPPED",
         "exit_reason": "COLLECTOR_EXIT_0",
-        "owner_pid": 554354,
-        "collector_pid": 554389,
+        "owner_pid": my_pid,
+        "collector_pid": my_pid,
     }))
 
     out_dir = tmp_path / "capture"
@@ -526,7 +608,10 @@ def test_owner_stopped_immediate_exit(tmp_path, mock_server):
         api_url=api_url,
         out_dir=out_dir,
         owner_state_file=owner_file,
+        expected_owner_pid=my_pid,
+        expected_collector_pid=my_pid,
         check_root_disk=False,
+        test_mode=True,
     )
     rc = witness.run_bounded_loop(max_captures=5)
     assert rc != 0, f"Expected non-zero return code on stopped owner, got {rc}"
@@ -536,3 +621,286 @@ def test_owner_stopped_immediate_exit(tmp_path, mock_server):
     assert "OWNER_NOT_RUNNING" in state_data["last_reason"]
     assert len(server.request_times) == 0, "No network request should have been dispatched"
 
+
+def test_production_configuration_enforcement(tmp_path):
+    """Test 11: Production configuration forbids arbitrary URLs, missing guards, and non-/data out-dir."""
+    my_pid = os.getpid()
+    owner_file = tmp_path / "owner_state.json"
+    health_file = tmp_path / "health.json"
+    owner_file.write_text(json.dumps({"status": "COLLECTOR_RUNNING", "owner_pid": my_pid, "collector_pid": my_pid}))
+    health_file.write_text(json.dumps({"healthy": True, "timestamp_wall": time.time()}))
+
+    # 1. Custom URL in production is forbidden
+    with pytest.raises(ValueError, match="PRODUCTION_API_URL_FORBIDDEN"):
+        validate_production_configuration(
+            api_url="http://example.com/custom_orders",
+            out_dir=Path("/data/census_work/witness"),
+            owner_state_file=owner_file,
+            health_file=health_file,
+            expected_owner_pid=my_pid,
+            expected_collector_pid=my_pid,
+            check_root_disk=True,
+            root_path="/",
+            test_mode=False,
+        )
+
+    # 2. Non-/data out_dir in production is forbidden
+    with pytest.raises(ValueError, match="PRODUCTION_OUT_DIR_FORBIDDEN"):
+        validate_production_configuration(
+            api_url=DEFAULT_PUBLIC_API_URL,
+            out_dir=Path("/tmp/not_data"),
+            owner_state_file=owner_file,
+            health_file=health_file,
+            expected_owner_pid=my_pid,
+            expected_collector_pid=my_pid,
+            check_root_disk=True,
+            root_path="/",
+            test_mode=False,
+        )
+
+    # 3. Disabling disk check in production is forbidden
+    with pytest.raises(ValueError, match="PRODUCTION_NO_DISK_CHECK_FORBIDDEN"):
+        validate_production_configuration(
+            api_url=DEFAULT_PUBLIC_API_URL,
+            out_dir=Path("/data/census_work/witness"),
+            owner_state_file=owner_file,
+            health_file=health_file,
+            expected_owner_pid=my_pid,
+            expected_collector_pid=my_pid,
+            check_root_disk=False,
+            root_path="/",
+            test_mode=False,
+        )
+
+    # 4. In test mode, non-loopback host is forbidden
+    with pytest.raises(ValueError, match="TEST_MODE_REQUIRES_LOOPBACK_HOST"):
+        validate_production_configuration(
+            api_url="http://192.168.1.100:8000/orders",
+            out_dir=Path("/tmp/test"),
+            owner_state_file=None,
+            health_file=None,
+            expected_owner_pid=None,
+            expected_collector_pid=None,
+            check_root_disk=False,
+            root_path="/",
+            test_mode=True,
+        )
+
+
+def test_redirect_strictly_forbidden(tmp_path, mock_server):
+    """Test 12: HTTP 301/302 redirects are strictly forbidden and aborted."""
+    server, api_url = mock_server
+    server.response_mode = "redirect_302"
+
+    out_dir = tmp_path / "capture"
+    witness = BoundedOrderCapture(
+        api_url=api_url,
+        out_dir=out_dir,
+        check_root_disk=False,
+        test_mode=True,
+    )
+    witness.init_directories()
+
+    passed, reason, entry = witness.perform_single_capture()
+    assert passed is False
+    assert "REDIRECT_FORBIDDEN" in reason
+    assert witness.errors_file.exists()
+    err_text = witness.errors_file.read_text(encoding="utf-8")
+    assert "REDIRECT_FORBIDDEN" in err_text
+
+
+def test_loopback_integration_p4_created_during_sleep_http_count_zero(tmp_path, mock_server):
+    """Test 13: Loopback integration: P4 marker created during throttle sleep -> HTTP count is 0."""
+    server, api_url = mock_server
+    server.response_mode = "normal"
+    my_pid = os.getpid()
+
+    owner_file = tmp_path / "owner_state.json"
+    health_file = tmp_path / "health.json"
+    p4_marker = tmp_path / "P4_WINDOW"
+
+    owner_file.write_text(json.dumps({
+        "status": "COLLECTOR_RUNNING",
+        "owner_pid": my_pid,
+        "collector_pid": my_pid,
+    }))
+    health_file.write_text(json.dumps({
+        "healthy": True,
+        "timestamp_wall": time.time(),
+    }))
+
+    out_dir = tmp_path / "capture"
+    witness = BoundedOrderCapture(
+        api_url=api_url,
+        out_dir=out_dir,
+        owner_state_file=owner_file,
+        health_file=health_file,
+        p4_marker=p4_marker,
+        expected_owner_pid=my_pid,
+        expected_collector_pid=my_pid,
+        min_request_interval=1.0,
+        check_root_disk=False,
+        test_mode=True,
+    )
+    witness.init_directories()
+
+    # Pre-set last request epoch to 0.5s ago so a 0.5s throttle sleep will trigger
+    witness.last_actual_request_epoch = time.time() - 0.5
+
+    # Launch a timer thread to create P4 marker during the sleep interval
+    def create_p4_soon():
+        time.sleep(0.1)
+        p4_marker.write_text("P4 ACTIVE\n")
+
+    t = threading.Thread(target=create_p4_soon)
+    t.start()
+
+    passed, reason, _ = witness.perform_single_capture()
+    t.join()
+
+    # Must fail closed before dispatching HTTP
+    assert passed is False
+    assert "P4_WINDOW_DETECTED" in reason
+    assert len(server.request_times) == 0, f"Expected 0 HTTP requests dispatched, got {len(server.request_times)}"
+
+
+def test_loopback_integration_owner_dead_during_sleep_http_count_zero(tmp_path, mock_server):
+    """Test 14: Loopback integration: Owner dead / dead PID -> HTTP count is 0."""
+    server, api_url = mock_server
+    server.response_mode = "normal"
+    my_pid = os.getpid()
+
+    owner_file = tmp_path / "owner_state.json"
+    health_file = tmp_path / "health.json"
+    p4_marker = tmp_path / "P4_WINDOW"
+
+    # Dead PID
+    dead_pid = 99999999
+    owner_file.write_text(json.dumps({
+        "status": "COLLECTOR_RUNNING",
+        "owner_pid": dead_pid,
+        "collector_pid": my_pid,
+    }))
+    health_file.write_text(json.dumps({
+        "healthy": True,
+        "timestamp_wall": time.time(),
+    }))
+
+    out_dir = tmp_path / "capture"
+    witness = BoundedOrderCapture(
+        api_url=api_url,
+        out_dir=out_dir,
+        owner_state_file=owner_file,
+        health_file=health_file,
+        p4_marker=p4_marker,
+        expected_owner_pid=dead_pid,
+        expected_collector_pid=my_pid,
+        min_request_interval=0.5,
+        check_root_disk=False,
+        test_mode=True,
+    )
+    witness.init_directories()
+    witness.last_actual_request_epoch = time.time() - 0.2
+
+    passed, reason, _ = witness.perform_single_capture()
+
+    assert passed is False
+    assert "OWNER_PROCESS_NOT_ALIVE" in reason
+    assert len(server.request_times) == 0, f"Expected 0 HTTP requests dispatched, got {len(server.request_times)}"
+
+
+def test_loopback_integration_health_stale_during_sleep_http_count_zero(tmp_path, mock_server):
+    """Test 15: Loopback integration: Health becoming stale (> 1.0s) during sleep -> HTTP count is 0."""
+    server, api_url = mock_server
+    server.response_mode = "normal"
+    my_pid = os.getpid()
+
+    owner_file = tmp_path / "owner_state.json"
+    health_file = tmp_path / "health.json"
+    p4_marker = tmp_path / "P4_WINDOW"
+
+    owner_file.write_text(json.dumps({
+        "status": "COLLECTOR_RUNNING",
+        "owner_pid": my_pid,
+        "collector_pid": my_pid,
+    }))
+    # Health timestamp set to 0.7s ago
+    health_file.write_text(json.dumps({
+        "healthy": True,
+        "timestamp_wall": time.time() - 0.7,
+    }))
+
+    out_dir = tmp_path / "capture"
+    witness = BoundedOrderCapture(
+        api_url=api_url,
+        out_dir=out_dir,
+        owner_state_file=owner_file,
+        health_file=health_file,
+        p4_marker=p4_marker,
+        expected_owner_pid=my_pid,
+        expected_collector_pid=my_pid,
+        min_request_interval=0.8,
+        check_root_disk=False,
+        test_mode=True,
+    )
+    witness.init_directories()
+    # Trigger 0.5s throttle sleep; 0.7s + 0.5s = 1.2s > 1.0s stale limit
+    witness.last_actual_request_epoch = time.time() - 0.3
+
+    passed, reason, _ = witness.perform_single_capture()
+
+    assert passed is False
+    assert "HEALTH_FILE_STALE" in reason
+    assert len(server.request_times) == 0, f"Expected 0 HTTP requests dispatched, got {len(server.request_times)}"
+
+
+def test_loopback_integration_disk_total_zero_http_count_zero(tmp_path, mock_server):
+    """Test 16: Loopback integration: Disk total <= 0 fails closed before HTTP request -> HTTP count is 0."""
+    server, api_url = mock_server
+    server.response_mode = "normal"
+    my_pid = os.getpid()
+
+    owner_file = tmp_path / "owner_state.json"
+    health_file = tmp_path / "health.json"
+    p4_marker = tmp_path / "P4_WINDOW"
+
+    owner_file.write_text(json.dumps({
+        "status": "COLLECTOR_RUNNING",
+        "owner_pid": my_pid,
+        "collector_pid": my_pid,
+    }))
+    health_file.write_text(json.dumps({
+        "healthy": True,
+        "timestamp_wall": time.time(),
+    }))
+
+    out_dir = tmp_path / "capture"
+    witness = BoundedOrderCapture(
+        api_url=api_url,
+        out_dir=out_dir,
+        owner_state_file=owner_file,
+        health_file=health_file,
+        p4_marker=p4_marker,
+        expected_owner_pid=my_pid,
+        expected_collector_pid=my_pid,
+        min_request_interval=0.2,
+        check_root_disk=True,
+        root_path=str(tmp_path),  # will check this path
+        test_mode=True,
+    )
+    witness.init_directories()
+
+    # Monkeypatch os.statvfs to return total = 0
+    class MockStatVFS:
+        f_blocks = 0
+        f_bavail = 0
+
+    original_statvfs = os.statvfs
+    try:
+        os.statvfs = lambda p: MockStatVFS()
+        passed, reason, _ = witness.perform_single_capture()
+        assert passed is False
+        assert "DISK_TOTAL_BLOCKS_INVALID" in reason
+        assert len(server.request_times) == 0, f"Expected 0 HTTP requests dispatched, got {len(server.request_times)}"
+    finally:
+        os.statvfs = original_statvfs
