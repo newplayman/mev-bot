@@ -29,7 +29,15 @@
         "evidence_state": "measured_low_rate_sample",
         "archive_max_depth_blocks": 678013,
         "archive_reference_head": 52344937,
-        "archive_evidence": "WETH decimals eth_call returned 0x12 at target block; single low-rate sample, reference head supplied for probe; no extrapolation beyond measured depth."
+        "archive_evidence": "WETH decimals eth_call returned 0x12 at target block; single low-rate sample, reference head supplied for probe; no extrapolation beyond measured depth.",
+        "morpho_old_5000_probe": {
+          "utc": "2026-10-08T23:13:00Z",
+          "range_start_block": 51059867,
+          "span": 5000,
+          "result": "HTTPError_429",
+          "request_id": "1fee201f82db4680b03558bacd2da176",
+          "interpretation": "Single bounded historical test only; do not infer a stable span or retry after rate limit."
+        }
       },
       "base_publicnode": {
         "chain_id": "0x2105",
@@ -42,15 +50,21 @@
           1,
           10,
           100,
-          1000
+          500,
+          1000,
+          2000,
+          5000
         ],
         "successful_log_spans": [
           1,
           10,
           100,
-          1000
+          500,
+          1000,
+          2000,
+          5000
         ],
-        "max_supported_tested_log_span": 1000,
+        "max_supported_tested_log_span": 5000,
         "archive": false,
         "archive_probe_block_tag": "0x31d30ba",
         "trace_methods": {
@@ -59,7 +73,39 @@
         },
         "rps_limit": 0.5,
         "evidence_state": "measured_low_rate_sample",
-        "archive_max_depth_blocks": 0
+        "archive_max_depth_blocks": 0,
+        "liquidate_span_probe": {
+          "utc": "2026-10-08T23:08:22Z/2026-10-08T23:08:30Z",
+          "filter": "Morpho Blue address + canonical Liquidate topic0",
+          "head_block": 52355777,
+          "spans": [
+            500,
+            1000,
+            2000,
+            5000
+          ],
+          "all_requests_succeeded": true,
+          "result_counts": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "evidence_file": "/Volumes/My Passport/Local-Migrations/base-research-data/T-004/BASE-r015/meta/span_probe.json",
+          "note": "Single low-rate capability sample; 2000/5000 used explicit probe-only in-memory span gate override. No archive depth claim."
+        },
+        "liquidate_historical_range_probe": {
+          "utc": "2026-10-08T23:12:18Z/2026-10-08T23:12:25Z",
+          "range_start_block": 51059867,
+          "spans": 5000,
+          "provider_result": "HTTPError_403 on 3 consecutive windows",
+          "request_ids": [
+            "795bf350ebd246d188eadf7a0d533e4a",
+            "a88d0e7475e94b118b830c19b97755cb",
+            "3ab263b2a6624e0abcf0098618c6b13c"
+          ],
+          "interpretation": "Near-head 5000-block success does not establish historical 30-day access; do not route archive/history from this evidence."
+        }
       },
       "base_developer_access": {
         "chain_id": "0x2105",
