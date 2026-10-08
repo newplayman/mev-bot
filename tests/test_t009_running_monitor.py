@@ -180,6 +180,19 @@ def test_unsafe_run_and_pid_set_do_not_match_acceptance(tmp_path):
     assert json.loads(accepted.read_text())["run_dir"] != EXPECTED_RUN
 
 
+def test_new_exact_t009_run_and_pids_are_bound_to_acceptance(tmp_path):
+    pids = (71001, 71002, 71003)
+    monitor, accepted = make_monitor(tmp_path, remote_run_dir="/data/census_work/T009_lagrepair_20261009/run",
+                                     target_pids=pids, owner_pid=pids[0], max_runtime_seconds=60)
+    monitor.run_monitor_cycle = lambda: {"stop_reason": "OWNER_STOPPED"}
+    result = monitor.run_monitor_loop()
+    marker = json.loads(accepted.read_text())
+    assert marker["run_dir"] == "/data/census_work/T009_lagrepair_20261009/run"
+    assert marker["owner_pid"] == 71001
+    assert marker["target_pids"] == [71001, 71002, 71003]
+    assert result["stop_reason"] == "OWNER_STOPPED"
+
+
 def test_analyze_api_marks_request_start_unknown_and_degenerate(tmp_path):
     monitor, _ = make_monitor(tmp_path)
     result = monitor.analyze_api_and_orders(

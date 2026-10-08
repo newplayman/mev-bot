@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -206,6 +207,13 @@ def helper_sha() -> str:
     return hashlib.sha256(NODE_STREAMING_SUMMARIZER_CODE.encode()).hexdigest()
 
 
+def valid_run_path(value: str) -> bool:
+    parts=Path(value).parts
+    return (Path(value).is_absolute() and str(Path(value))==value and ".." not in parts
+            and len(parts)==5 and parts[:3]==("/", "data", "census_work")
+            and re.fullmatch(r"T009_[A-Za-z0-9._-]+",parts[3]) is not None and parts[4]=="run")
+
+
 class T009RunningMonitor:
     def __init__(self, worktree_root: Path, artifacts_dir: Path,
                  ssh_host: str = "18.191.158.48", ssh_user: str = "ubuntu",
@@ -316,7 +324,7 @@ class T009RunningMonitor:
     def run_node_streaming_summary(self) -> dict[str,Any]:
         # Acceptance is rechecked immediately before every helper execution.
         self.source_acceptance()
-        if self.remote_run_dir!=EXPECTED_RUN: raise RuntimeError("RUN_PATH_NOT_ACCEPTED")
+        if not valid_run_path(self.remote_run_dir): raise RuntimeError("RUN_PATH_NOT_ACCEPTED")
         remote_cmd=f"nice -n 19 python3 - {shlex.quote(self.remote_run_dir)}"
         rc,out,err=self.run_ssh(remote_cmd,NODE_STREAMING_SUMMARIZER_CODE.encode(),timeout_s=90)
         if rc!=0: return {"status":"REMOTE_ERROR","exit_code":rc,"stderr_bytes":len(err)}
@@ -355,6 +363,7 @@ class T009RunningMonitor:
     def run_monitor_cycle(self) -> dict[str,Any]:
         pf=self.run_preflight()
         states={name:self.fetch_small_state_file(name) for name in STATE_FILES}
+        states["node_log_flags.log"]=self.fetch_log_tail()
         owner=(states["owner_state.json"].get("value") if states["owner_state.json"]["status"]=="OK" else None)
         if not isinstance(owner,dict): return {"preflight":pf,"states":states,"stop_reason":"OWNER_STATE_UNKNOWN"}
         owner_stopped=owner.get("status") in ("STOPPED","DONE","COLLECTOR_EXIT_0") or owner.get("owner_state") in ("STOPPED","DONE","COLLECTOR_EXIT_0")
@@ -384,7 +393,7 @@ class T009RunningMonitor:
 
     def run_monitor_loop(self, stop_event: Callable[[],bool]=lambda:False) -> dict[str,Any]:
         self.source_acceptance()  # strict no-SSH gate
-        if self.remote_run_dir!=EXPECTED_RUN: raise RuntimeError("RUN_PATH_NOT_ACCEPTED")
+        if not valid_run_path(self.remote_run_dir): raise RuntimeError("RUN_PATH_NOT_ACCEPTED")
         if self.max_runtime_seconds<=0 or self.max_runtime_seconds>MAX_PERIOD_SECONDS or self.cycle_seconds!=60: raise ValueError("cycle/deadline outside accepted limits")
         started=time.monotonic(); started_epoch=time.time(); cycles=[]; stop="TIME_BUDGET"
         for _ in range(MAX_CYCLES):
@@ -406,7 +415,12 @@ class T009RunningMonitor:
 
     def render_report(self, result:dict[str,Any])->str:
         last=result.get("last_cycle") or {}; ba=last.get("block_analysis",{}); aa=last.get("api_analysis",{})
-        return "\n".join(["# T009 running monitor", "",f"- run: `{self.remote_run_dir}`",f"- cycles: {result.get('cycles')}",f"- stop: {result.get('stop_reason')}",f"- window: {ba.get('window_verdict_sentence','无法折算，原因是没有完整扫描结果。')}",f"- orders: {aa.get('unique_orders_count')} unique; evaluations: {aa.get('total_evaluations')}",f"- net fee: {aa.get('net_profit_status','Unknown')}",f"- degeneracy: {aa.get('degeneracy_status','DEGENERATE')}","- 结论为负是可接受、甚至预期的结果，不要粉饰。",""])
+        ns=last.get("node_summary",{}); ev=ns.get("evaluations",{}); api=ns.get("api",{}); rt=ns.get("runtime",{})
+        timing=(f"response_received_epoch={api.get('poll_recv_epoch_first')}..{api.get('poll_recv_epoch_last')}; "
+                f"evaluation_node_epoch={ev.get('evaluation_epoch_first')}..{ev.get('evaluation_epoch_last')}; "
+                f"quote_completed_timestamp={ev.get('quote_completed_epoch_first')}..{ev.get('quote_completed_epoch_last')}; "
+                f"consumer_lag_s={rt.get('consumer_lag_stats')}")
+        return "\n".join(["# T009 running monitor", "",f"- run: `{self.remote_run_dir}`",f"- cycles: {result.get('cycles')}",f"- stop: {result.get('stop_reason')}",f"- window: {ba.get('window_verdict_sentence','有效时长无法认证，原因是当前没有可用摘要。')}",f"- epochs: {timing}",f"- unique orders: {aa.get('unique_orders_count')}; evaluations: {aa.get('total_evaluations')}",f"- net fee / net EV: {aa.get('net_profit_status','Unknown')} / Unknown",f"- degeneracy: {aa.get('degeneracy_status','DEGENERATE')}","- 结论为负是可接受、甚至预期的结果，不要粉饰。",""])
 
 
 def main(argv: list[str]|None=None)->int:
