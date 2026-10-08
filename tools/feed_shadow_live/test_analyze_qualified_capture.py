@@ -238,6 +238,31 @@ class QualifiedCaptureAnalyzerTests(unittest.TestCase):
         self.assertEqual(net_stats["positive_ratio"], 1.0)
         self.assertEqual(joins[0]["net_ms"], 30.0)
 
+    def test_done_net_stays_primary_and_later_transport_or_consume_can_be_negative(self):
+        analyzer = QualifiedCaptureAnalyzer()
+        lifecycle(analyzer)
+        pred = qualified_prediction(done=100_000_000)
+        pred["result"]["prediction_transport_ready_mono_ns"] = 260_000_000
+        pred["result"]["prediction_result_received_mono_ns"] = 280_000_000
+        analyzer.consume(7, pred)
+        analyzer.consume(8, actual_log(1, mono=250_000_000))
+        result, joins = analyzer.result(gzip_eof_validated=True, source_sha256="a" * 64, source_size_bytes=10)
+
+        # done is still the primary NET: 250ms - 100ms = +150ms.
+        self.assertEqual(joins[0]["net_ms"], 150.0)
+        self.assertEqual(result["net_ms_actual_arrival_minus_prediction_done"]["positive_ratio"], 1.0)
+        # Later transport/consumer timestamps produce conservative negative NETs.
+        self.assertEqual(joins[0]["prediction_transport_ready_mono_ns"], 260_000_000)
+        self.assertEqual(joins[0]["prediction_result_received_mono_ns"], 280_000_000)
+        self.assertEqual(joins[0]["actual_log_arrival_mono_ns"], 250_000_000)
+        self.assertEqual(joins[0]["net_transport_ready_ms"], -10.0)
+        self.assertEqual(joins[0]["net_result_consumed_ms"], -30.0)
+        self.assertEqual(result["net_ms_actual_arrival_minus_prediction_transport_ready"]["positive_ratio"], 0.0)
+        self.assertEqual(result["net_ms_actual_arrival_minus_prediction_result_consumed"]["negative_n"], 1)
+        slow = result["slow_cluster_analysis"]["qualified_slow_cluster_alternative_net"]
+        self.assertEqual(slow["all_events_in_slow_clusters"]["net_transport_ready"]["negative_n"], 1)
+        self.assertEqual(slow["ge_100ms_events_only"]["net_result_consumed"]["p50_ms"], -30.0)
+
     def test_slow_cluster_dual_scoping(self):
         analyzer = QualifiedCaptureAnalyzer()
         lifecycle(analyzer)
