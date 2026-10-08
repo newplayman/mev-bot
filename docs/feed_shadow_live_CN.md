@@ -50,7 +50,9 @@ feed_shadow_live --launch-collector
 CARGO_NET_OFFLINE=true cargo test --offline --manifest-path tools/feed_shadow_live/Cargo.toml --jobs 2
 ```
 
-测试覆盖RPC method拒绝、请求前后健康guard/失败停止、request和全批deadline、HTTP status/Content-Length/chunked/JSON-RPC反例、fake父锚计划执行、canonical read-set merge→producer refresh ingest→install、feed到达即输出missing-map blocker/未来head不回填/mapping样本hash链校验，以及原有时钟/资格/P4/pipe/feed-log/probe路径。测试没有连接真实feed/RPC。
+worker结果每轮最多取一个，避免连续大结果排空队列时饿死feed/head事件。外层结果保留BlockOutput的交易logs、状态delta、资格gate、版本及计时；重复的大状态快照与`final_overlay`完整放在`state_evidence`传输包，`snapshot`与`result.final_overlay`设为null。传输包schema为`feed_shadow_live.state_evidence_transport.v1`，字段`encoding=gzip+base64`、`payload_schema=feed_shadow_live.state_evidence.v1`、`source_sha256`（未压缩payload字节SHA-256）、`uncompressed_bytes`、`compressed_bytes`、`payload_base64`；解压JSON含原始`snapshot`与`final_overlay`。gzip级别1，无损；不能只凭外层null推断原状态不存在。
+
+测试覆盖RPC method拒绝、请求前后健康guard/失败停止、request和全批deadline、HTTP status/Content-Length/chunked/JSON-RPC反例、fake父锚计划执行、canonical read-set merge→producer refresh ingest→install、feed到达即输出missing-map blocker/未来head不回填/mapping样本hash链校验、压缩证据SHA/长度/JSON往返，以及原有时钟/资格/P4/pipe/feed-log/probe路径。测试没有连接真实feed/RPC。
 
 ## 离线 capture timing analyzer
 

@@ -1347,10 +1347,12 @@ name = "feed_shadow_live"
 version = "0.1.0"
 dependencies = [
  "alloy-primitives",
+ "base64 0.22.1",
  "feed_parent_prefetch",
  "feed_rust_decode_bench",
  "feed_sequential_shadow",
  "feed_state_mirror",
+ "flate2",
  "revm",
  "serde",
  "serde_json",

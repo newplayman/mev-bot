@@ -1,6 +1,7 @@
 use feed_shadow_live::auto_driver::{AutoFeedDriver, SequenceHeightMap};
 use feed_shadow_live::automatic_prefetch::{AutomaticPrefetchJob, AutomaticPrefetchWorker};
 use feed_shadow_live::{ObservationState, PrefetchBridge, MAX_LINE_BYTES};
+use serde::Serialize;
 #[path = "causal_input.rs"]
 mod causal_input;
 use serde_json::{json, Value};
@@ -471,7 +472,7 @@ fn wall_ns() -> u128 {
         .unwrap_or_default()
         .as_nanos()
 }
-fn emit(value: &Value) -> io::Result<()> {
+fn emit<T: Serialize>(value: &T) -> io::Result<()> {
     let mut o = io::stdout().lock();
     serde_json::to_writer(&mut o, value)?;
     o.write_all(b"\n")?;
@@ -822,16 +823,12 @@ fn process_events(
     loop {
         let now = mono_ns(started);
         if let Some(worker) = automatic_prefetch.as_ref() {
-            loop {
-                match worker.try_result() {
-                    Ok(result) => {
-                        state.record_automatic_worker_result(&result);
-                        let value = serde_json::to_value(result).map_err(|e| e.to_string())?;
-                        emit(&value).map_err(|e| e.to_string())?;
-                    }
-                    Err(mpsc::TryRecvError::Empty) => break,
-                    Err(mpsc::TryRecvError::Disconnected) => break,
+            match worker.try_result() {
+                Ok(result) => {
+                    state.record_automatic_worker_result(&result);
+                    emit(&result).map_err(|e| e.to_string())?;
                 }
+                Err(mpsc::TryRecvError::Empty | mpsc::TryRecvError::Disconnected) => {}
             }
         }
         if launch_probe {

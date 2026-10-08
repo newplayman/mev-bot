@@ -583,6 +583,7 @@ mod tests {
             identity_proof_mono_ns: Some(90),
             phases: vec![],
             snapshot: None,
+            state_evidence: None,
             runtime_chain_config: None,
             causal_header_evidence: None,
             result: Some(json!({"qualification":{"qualified":true,"gates":{

@@ -62,7 +62,7 @@ def main():
    except BrokenPipeError:pass
   sender=threading.Thread(target=send);sender.start()
   try:
-   with gzip.GzipFile(fileobj=file,mode='wb') as z:
+   with gzip.GzipFile(fileobj=file,mode='wb',compresslevel=1) as z:
     for chunk in iter(lambda:proc.stdout.read(65536),b''):z.write(chunk)
    code=proc.wait(timeout=15)
   except BaseException:

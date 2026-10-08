@@ -9,8 +9,12 @@ use crate::{
     rpc_adapter::{execute_plan_until, Loopback8547Rpc, ReadOnlyRpcTransport},
     system_parent_plan::{self, SystemParentPlan},
 };
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine as _;
 use feed_parent_prefetch::{ingest, plan_for_requests};
 use feed_state_mirror::{BlockAnchor, MirrorSnapshot, PrefetchDone, PrefetchRequest};
+use flate2::write::GzEncoder;
+use flate2::Compression;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use serde_json::Value;
@@ -96,6 +100,18 @@ pub struct PhaseRecord {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct StateEvidenceBlob {
+    pub schema: &'static str,
+    pub encoding: &'static str,
+    pub payload_schema: &'static str,
+    /// SHA-256 of the exact uncompressed JSON payload bytes.
+    pub source_sha256: String,
+    pub uncompressed_bytes: usize,
+    pub compressed_bytes: usize,
+    pub payload_base64: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct AutomaticPrefetchResult {
     pub schema: &'static str,
     pub kind: &'static str,
@@ -108,6 +124,7 @@ pub struct AutomaticPrefetchResult {
     pub identity_proof_mono_ns: Option<u64>,
     pub phases: Vec<PhaseRecord>,
     pub snapshot: Option<MirrorSnapshot>,
+    pub state_evidence: Option<StateEvidenceBlob>,
     pub runtime_chain_config: Option<RuntimeChainConfigBytes>,
     pub causal_header_evidence: Option<CausalHeaderEvidence>,
     /// A local sequential-EVM diagnostic result, if the restricted input was
@@ -123,6 +140,37 @@ pub struct AutomaticPrefetchResult {
     pub complete_mirror: bool,
     pub execution_ready: bool,
     pub detail: Option<String>,
+}
+
+fn compress_state_evidence(
+    snapshot: Option<&MirrorSnapshot>,
+    final_overlay: Option<&Value>,
+) -> Result<Option<StateEvidenceBlob>, String> {
+    if snapshot.is_none() && final_overlay.is_none() {
+        return Ok(None);
+    }
+    let payload = serde_json::to_vec(&json!({
+        "schema":"feed_shadow_live.state_evidence.v1",
+        "snapshot":snapshot,
+        "final_overlay":final_overlay,
+    }))
+    .map_err(|error| format!("state evidence JSON serialization failed: {error}"))?;
+    let source_sha256 = format!("{:x}", Sha256::digest(&payload));
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::new(1));
+    std::io::Write::write_all(&mut encoder, &payload)
+        .map_err(|error| format!("state evidence gzip write failed: {error}"))?;
+    let compressed = encoder
+        .finish()
+        .map_err(|error| format!("state evidence gzip finish failed: {error}"))?;
+    Ok(Some(StateEvidenceBlob {
+        schema: "feed_shadow_live.state_evidence_transport.v1",
+        encoding: "gzip+base64; decompress JSON schema feed_shadow_live.state_evidence.v1",
+        payload_schema: "feed_shadow_live.state_evidence.v1",
+        source_sha256,
+        uncompressed_bytes: payload.len(),
+        compressed_bytes: compressed.len(),
+        payload_base64: BASE64.encode(&compressed),
+    }))
 }
 
 #[derive(Clone, Debug)]
@@ -863,6 +911,28 @@ fn execute_job<T: ReadOnlyRpcTransport>(
                 .into(),
         );
     }
+    let final_overlay = block_output
+        .as_ref()
+        .and_then(|output| output.get("final_overlay"))
+        .filter(|overlay| !overlay.is_null())
+        .cloned();
+    let state_evidence = match compress_state_evidence(Some(&snapshot), final_overlay.as_ref()) {
+        Ok(evidence) => evidence,
+        Err(error) => {
+            missing.push(format!("state_evidence_compression_failed:{error}"));
+            None
+        }
+    };
+    let emitted_snapshot = if state_evidence.is_some() {
+        if let (Some(output), Some(_)) = (block_output.as_mut(), final_overlay.as_ref()) {
+            if let Some(object) = output.as_object_mut() {
+                object.insert("final_overlay".into(), Value::Null);
+            }
+        }
+        None
+    } else {
+        Some(snapshot)
+    };
     AutomaticPrefetchResult {
         schema: "feed_shadow_live.automatic_prefetch.v1",
         kind: if block_output.is_some() { "simulation_result" } else { "automatic_prefetch_result" },
@@ -874,7 +944,8 @@ fn execute_job<T: ReadOnlyRpcTransport>(
         observed_chain_id: Some(identity.chain_id),
         identity_proof_mono_ns: Some(identity.proof_mono_ns),
         phases,
-        snapshot: Some(snapshot),
+        snapshot: emitted_snapshot,
+        state_evidence,
         runtime_chain_config: config_bytes,
         causal_header_evidence,
         result: block_output,
@@ -1148,6 +1219,7 @@ fn blocked(
         identity_proof_mono_ns: None,
         phases,
         snapshot: None,
+        state_evidence: None,
         runtime_chain_config: None,
         causal_header_evidence: None,
         result: None,
@@ -1169,6 +1241,7 @@ mod tests {
     use super::*;
     use alloy_primitives::{B256, KECCAK256_EMPTY};
     use serde_json::{json, Value};
+    use std::io::Read;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Instant;
 
@@ -1246,6 +1319,42 @@ mod tests {
             hash: B256::repeat_byte(0x44),
             epoch: 7,
         }
+    }
+
+    #[test]
+    fn state_evidence_transport_gzip_roundtrips_snapshot_and_overlay_with_digest() {
+        let snapshot = MirrorSnapshot {
+            schema_version: 1,
+            anchor: anchor(),
+            complete: false,
+            entries: vec![],
+        };
+        let overlay = json!({
+            "changed_accounts":2,
+            "storage":vec!["0xdeadbeef"; 256],
+            "code_hash":"0x1234"
+        });
+        let blob = compress_state_evidence(Some(&snapshot), Some(&overlay))
+            .unwrap()
+            .unwrap();
+        assert_eq!(blob.schema, "feed_shadow_live.state_evidence_transport.v1");
+        assert_eq!(blob.payload_schema, "feed_shadow_live.state_evidence.v1");
+        let compressed = BASE64.decode(&blob.payload_base64).unwrap();
+        assert_eq!(compressed.len(), blob.compressed_bytes);
+        let mut decoded = Vec::new();
+        flate2::read::GzDecoder::new(compressed.as_slice())
+            .read_to_end(&mut decoded)
+            .unwrap();
+        assert_eq!(decoded.len(), blob.uncompressed_bytes);
+        assert_eq!(
+            format!("{:x}", Sha256::digest(&decoded)),
+            blob.source_sha256
+        );
+        let payload: Value = serde_json::from_slice(&decoded).unwrap();
+        assert_eq!(payload["schema"], "feed_shadow_live.state_evidence.v1");
+        assert_eq!(payload["snapshot"]["anchor"]["number"], 100);
+        assert_eq!(payload["final_overlay"]["changed_accounts"], 2);
+        assert!(blob.compressed_bytes < blob.uncompressed_bytes);
     }
 
     #[test]
@@ -1396,9 +1505,24 @@ mod tests {
             .recv_timeout(std::time::Duration::from_secs(2))
             .unwrap();
         assert_eq!(result.status, "SYSTEM_PREFETCHED_BLOCK_EXECUTION_NOT_READY");
-        assert_eq!(result.snapshot.as_ref().unwrap().anchor, a);
-        assert!(!result.snapshot.as_ref().unwrap().complete);
-        assert_eq!(result.snapshot.as_ref().unwrap().entries.len(), 32); // 31 phase-1 results + history code
+        assert!(result.snapshot.is_none());
+        let evidence = result.state_evidence.as_ref().unwrap();
+        let compressed = BASE64.decode(&evidence.payload_base64).unwrap();
+        let mut decoded = Vec::new();
+        flate2::read::GzDecoder::new(compressed.as_slice())
+            .read_to_end(&mut decoded)
+            .unwrap();
+        assert_eq!(decoded.len(), evidence.uncompressed_bytes);
+        assert_eq!(
+            format!("{:x}", Sha256::digest(&decoded)),
+            evidence.source_sha256
+        );
+        let state_payload: Value = serde_json::from_slice(&decoded).unwrap();
+        let snapshot: MirrorSnapshot =
+            serde_json::from_value(state_payload["snapshot"].clone()).unwrap();
+        assert_eq!(snapshot.anchor, a);
+        assert!(!snapshot.complete);
+        assert_eq!(snapshot.entries.len(), 32); // 31 phase-1 results + history code
         assert_eq!(result.execution_ready, false);
         assert_eq!(result.prediction_counted, false);
         let planned_calls = result
