@@ -4,25 +4,31 @@ tools/chain_census/t009_uniswapx_forward_eval.py -- T009: UniswapX End-to-End
 Actual Forward Order Evaluation Engine.
 
 Glues UniswapV3 AMM geometry with same-head runtime prerequisites:
-1. Complete JSONL newline prefix & file SHA-256 freezing.
+1. Complete JSONL newline prefix & file SHA-256 freezing to OUT_DIR.
 2. Independent canonical ABI decode, EIP-712 orderHash verification, and cosignature recovery.
 3. Strict Robinhood L2 chain 4663 / EIP-1898 header & pool observations decoder:
    - RPC IDs integer non-bool, duplicate rejection, eth_call only, requireCanonical True.
    - 6 pool getters (slot0, liquidity, fee, tickSpacing, token0, token1) with dirty padding & sign extension checks.
-   - 6-word slot0 unlocked == UNKNOWN (not True, partial ABI label); 7-word locked skipquote.
+   - 6-word slot0 unlocked == UNKNOWN; 7-word slot0 locked skipquote.
+   - Best pool with 6-word slot0 unknown unlock state cannot certify as LIVE candidate.
 4. Same-head raw runtime_calls verification:
+   - Permit2 eth_getCode verification (missing/empty code rejects certification).
    - Permit2 nonceBitmap(swapper, wordPos) bit extraction:
      bit == 1 -> ALREADY_FILLED_OR_CANCELLED (not open, API status refuted).
      bit == 0 -> CLEAR_BIT_NONCE_AVAILABLE.
      Missing runtime calls -> UNKNOWN_NOT_ZERO (never silently assume zero).
-   - ERC20 balanceOf(owner) & allowance(owner, Permit2) exact selectors & calldata validation.
-   - Near 64-block Fill log corroboration (topic 0x78ad7ec..., swapper, nonce, block <= head).
-   - Unsupported non-zero curved input / gas adjustment flagged as UNKNOWN.
+   - ERC20 balanceOf(swapper) & allowance(swapper, Permit2) exact selectors & calldata validation.
+   - Near 64-block Fill log corroboration via dynamically computed keccak Fill topic:
+     Fill(bytes32,address,address,uint256) = 0x78ad7ec0e9f89e74012afa58738b6b661c024cb0fd185ee2f616c0a28924bd66.
+     Exact log address, 4 topics, clean padding, swapper, nonce, block <= head, removed is False.
+   - Unsupported non-zero curved input / gas adjustment flagged as UNKNOWN_CURVED_INPUT_UNSUPPORTED.
+   - Multiple outputs flagged as UNKNOWN_MULTIPLE_OUTPUTS_UNSUPPORTED.
 5. All supported selected V3 candidate pools quoting:
    - Quotes ALL valid candidates in safe tickSpacing interior (not highest L only).
    - Selects pool with maximum actual output amount, proving best output != highest liquidity.
+   - Multi-pool statistics computed strictly over successfully quoted n (>= 2 success pools).
    - Calculates exact required output at same head (cosigner override, nonlinear decay, exclusivity override).
-   - Strict exclusivity: if exclusive blocked and override_bps == 0 -> strict 0 override / revert.
+   - Strict exclusivity: if exclusive blocked and override_bps == 0 -> strict 0 override.
    - Calculates raw AMM remaining = actual_amm_output - exact_required_output (pure numeric, no USD/h).
 6. Native output conditionality:
    - Output == address(0) NEVER silently normalized to WETH.
@@ -62,7 +68,8 @@ WETH_IMPL_ADDRESS = "0xc6b81b429797e0f555440b70cd99e032d7ae947e"
 EIP1967_IMPLEMENTATION_SLOT = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc"
 NATIVE_TOKEN_ZERO = "0x0000000000000000000000000000000000000000"
 
-FILL_EVENT_TOPIC = "0x78ad7ec3fb12aa84333b2ac9449f87c1cb08e3ebf6111f44a107ef46639d6cf1"
+FILL_EVENT_SIGNATURE = b"Fill(bytes32,address,address,uint256)"
+FILL_EVENT_TOPIC = "0x" + keccak(FILL_EVENT_SIGNATURE).hex()
 
 NONCE_BITMAP_SELECTOR = "0x4fe02b44"
 BALANCE_OF_SELECTOR = "0x70a08231"
@@ -188,13 +195,11 @@ def get_next_sqrt_price_from_input(
     if liquidity <= 0:
         raise ValueError("LIQUIDITY_MUST_BE_POSITIVE")
     if zero_for_one:
-        # Token0 in: price falls
         numerator1 = liquidity << 96
         product = amount_in * sqrt_price
         denominator = numerator1 + product
         return (numerator1 * sqrt_price + denominator - 1) // denominator
     else:
-        # Token1 in: price rises
         quotient = (amount_in << 96) // liquidity
         return sqrt_price + quotient
 
@@ -286,7 +291,6 @@ def quote_in_spacing_exact_input(
         sqrt_price_target = get_sqrt_ratio_at_tick(tick_lower)
         max_amount_in_to_target = get_amount0_delta(sqrt_price_target, sqrt_price_current, liquidity, round_up=True)
 
-        # STRICT: boundary equality cannot claim safe interior! >= rejects touching boundary
         if amount_in_less_fee >= max_amount_in_to_target:
             return SingleLegQuoteResult(
                 status="REJECT_EXCEEDS_SPACING_BOUNDARY",
@@ -319,7 +323,6 @@ def quote_in_spacing_exact_input(
         sqrt_price_target = get_sqrt_ratio_at_tick(tick_upper)
         max_amount_in_to_target = get_amount1_delta(sqrt_price_current, sqrt_price_target, liquidity, round_up=True)
 
-        # STRICT: boundary equality cannot claim safe interior! >= rejects touching boundary
         if amount_in_less_fee >= max_amount_in_to_target:
             return SingleLegQuoteResult(
                 status="REJECT_EXCEEDS_SPACING_BOUNDARY",
@@ -481,15 +484,6 @@ class RawStateCaptureDecoder:
         cls,
         capture_data: Dict[str, Any],
     ) -> Tuple[Dict[str, DecodedV3PoolState], Dict[str, str], int, int, str]:
-        """
-        Decodes observations rows structure.
-        Returns:
-            decoded_pools: dict of pool_address -> DecodedV3PoolState
-            failed_pools: dict of pool_address -> failure reason
-            head_number: int
-            head_timestamp: int
-            head_hash: str
-        """
         chain_capture = capture_data.get("chain_capture", {})
         chain_res = chain_capture.get("response", {}).get("result")
         if chain_res != HEX_CHAIN_ID and chain_res != hex(ROBINHOOD_CHAIN_ID):
@@ -553,14 +547,14 @@ class RawStateCaptureDecoder:
                 fee_hex = fields["fee"]
                 fee, fee_clean = cls.decode_uint_word(fee_hex, max_bytes=3)
                 if not fee_clean:
-                    raise ValueError(f"NONCANONICAL_PADDING: fee dirty high bits")
+                    raise ValueError("NONCANONICAL_PADDING: fee dirty high bits")
                 if not (0 <= fee <= 1_000_000):
                     raise ValueError(f"FEE_OUT_OF_RANGE: {fee}")
 
                 ts_hex = fields["tickSpacing"]
                 tick_spacing, ts_clean = cls.decode_int24_word(ts_hex)
                 if not ts_clean:
-                    raise ValueError(f"INT24_DIRTY_SIGN: tickSpacing dirty sign")
+                    raise ValueError("INT24_DIRTY_SIGN: tickSpacing dirty sign")
                 if tick_spacing <= 0:
                     raise ValueError(f"TICK_SPACING_MUST_BE_POSITIVE: {tick_spacing}")
 
@@ -792,7 +786,6 @@ def compute_order_requirement_at_head(
         excl_status = "HAS_FILLING_RIGHTS_NO_OVERRIDE"
     else:
         if override_bps == 0:
-            # STRICT_EXCLUSIVITY: revert NoExclusiveOverride()
             is_exclusive_blocked = True
             required_output = 0
             excl_status = "EXCLUSIVE_BLOCKED_STRICT_0_OVERRIDE"
@@ -814,7 +807,175 @@ def compute_order_requirement_at_head(
 
 
 # ==============================================================================
-# 5. Same-Head Runtime Prerequisites & Multi-Pool Forward Evaluation
+# 5. Near Fill & Runtime Calls Strict Validators
+# ==============================================================================
+
+def verify_fill_log(
+    log: Dict[str, Any],
+    order_hash: str,
+    reactor_address: str,
+    swapper_address: str,
+    order_nonce: int,
+    head_number: int,
+) -> bool:
+    """
+    Strictly verifies Fill log against exact reactor address, 4 topics, clean padding,
+    swapper, nonce, block <= head, and removed is False.
+    """
+    if log.get("removed", False):
+        return False
+
+    bnum_raw = log.get("blockNumber", "0x0")
+    bnum = int(bnum_raw, 16) if isinstance(bnum_raw, str) else int(bnum_raw)
+    if bnum > head_number:
+        return False
+
+    log_addr = normalize_address(log.get("address"))
+    if log_addr != reactor_address:
+        return False
+
+    topics = log.get("topics", [])
+    if len(topics) != 4:
+        return False
+
+    if topics[0].lower() != FILL_EVENT_TOPIC.lower():
+        return False
+
+    if topics[1].lower() != order_hash.lower():
+        return False
+
+    # Topic 2: filler address with clean 24 hex zeros padding
+    f_hex = topics[2].lower().removeprefix("0x")
+    if len(f_hex) != 64 or f_hex[:24] != "0" * 24:
+        return False
+
+    # Topic 3: swapper address with clean 24 hex zeros padding matching order swapper
+    s_hex = topics[3].lower().removeprefix("0x")
+    if len(s_hex) != 64 or s_hex[:24] != "0" * 24:
+        return False
+    if f"0x{s_hex[24:]}" != swapper_address.lower():
+        return False
+
+    # Data: uint256 nonce (exactly 64 hex characters = 32 bytes)
+    data_hex = log.get("data", "").lower().removeprefix("0x")
+    if len(data_hex) != 64:
+        return False
+    log_nonce = int(data_hex, 16)
+    if log_nonce != order_nonce:
+        return False
+
+    return True
+
+
+def verify_permit2_code_capture(capture: Dict[str, Any], head_hash: str) -> Tuple[bool, str]:
+    """
+    Verifies that Permit2 bytecode was verified at head via eth_getCode.
+    Permit2 code missing or empty rejects certification.
+    """
+    cap = capture.get("permit2_code_capture")
+    if not cap or not isinstance(cap, dict):
+        return False, "PERMIT2_CODE_CAPTURE_MISSING"
+
+    req = cap.get("request", {})
+    resp = cap.get("response", {})
+    if req.get("method") != "eth_getCode":
+        return False, "PERMIT2_CODE_METHOD_NOT_ETH_GETCODE"
+
+    req_id = req.get("id")
+    resp_id = resp.get("id")
+    if req_id is None or isinstance(req_id, bool) or not isinstance(req_id, int) or req_id != resp_id:
+        return False, "PERMIT2_CODE_INVALID_RPC_ID"
+
+    params = req.get("params", [])
+    if len(params) != 2:
+        return False, "PERMIT2_CODE_INVALID_PARAMS_COUNT"
+
+    if normalize_address(params[0]) != PERMIT2_ADDRESS:
+        return False, "PERMIT2_CODE_TARGET_MISMATCH"
+
+    b_obj = params[1]
+    if not isinstance(b_obj, dict):
+        return False, "PERMIT2_CODE_PARAM1_NOT_DICT"
+
+    if b_obj.get("blockHash", "").lower() != head_hash.lower():
+        return False, "PERMIT2_CODE_HEAD_HASH_MISMATCH"
+
+    if b_obj.get("requireCanonical") is not True:
+        return False, "PERMIT2_CODE_REQUIRE_CANONICAL_NOT_TRUE"
+
+    if "error" in resp:
+        return False, f"PERMIT2_CODE_RPC_ERROR: {resp['error']}"
+
+    code = resp.get("result", "").lower().removeprefix("0x")
+    if not code:
+        return False, "PERMIT2_CODE_EMPTY"
+
+    return True, "PERMIT2_BYTECODE_VERIFIED"
+
+
+def verify_single_runtime_call(
+    call_entry: Dict[str, Any],
+    expected_head_hash: str,
+) -> Tuple[str, str, str, str]:
+    """
+    Validates a single runtime_calls item against RPC structure, head hash,
+    and returns (target_to, selector, calldata_body, result_hex).
+    Raises ValueError on any violation.
+    """
+    req = call_entry.get("request", {})
+    resp = call_entry.get("response", {})
+
+    req_id = req.get("id")
+    resp_id = resp.get("id")
+    if req_id is None or resp_id is None:
+        raise ValueError("RUNTIME_CALL_ID_MISSING")
+    if isinstance(req_id, bool) or not isinstance(req_id, int):
+        raise ValueError(f"RUNTIME_CALL_ID_BOOL_OR_NON_INT: req={req_id}")
+    if isinstance(resp_id, bool) or not isinstance(resp_id, int):
+        raise ValueError(f"RUNTIME_CALL_ID_BOOL_OR_NON_INT: resp={resp_id}")
+    if req_id != resp_id:
+        raise ValueError(f"RUNTIME_CALL_ID_MISMATCH: req={req_id} vs resp={resp_id}")
+
+    if req.get("method") != "eth_call":
+        raise ValueError(f"RUNTIME_CALL_METHOD_NOT_ETH_CALL: {req.get('method')}")
+
+    params = req.get("params", [])
+    if len(params) != 2:
+        raise ValueError(f"RUNTIME_CALL_PARAMS_LEN_NOT_2: {len(params)}")
+
+    call_obj, block_obj = params[0], params[1]
+    if not isinstance(call_obj, dict) or not isinstance(block_obj, dict):
+        raise ValueError("RUNTIME_CALL_PARAMS_NOT_DICTS")
+
+    b_hash = block_obj.get("blockHash", "").lower()
+    if b_hash != expected_head_hash.lower():
+        raise ValueError(f"RUNTIME_CALL_HEAD_HASH_MISMATCH: got {b_hash} expected {expected_head_hash}")
+
+    if block_obj.get("requireCanonical") is not True:
+        raise ValueError("RUNTIME_CALL_REQUIRE_CANONICAL_NOT_TRUE")
+
+    if "error" in resp:
+        raise ValueError(f"RUNTIME_CALL_RPC_ERROR: {resp['error']}")
+
+    if "result" not in resp or resp["result"] is None:
+        raise ValueError("RUNTIME_CALL_RESULT_MISSING_NOT_ZERO")
+
+    to_addr = normalize_address(call_obj.get("to"))
+    calldata = call_obj.get("data", "").lower()
+    if len(calldata) < 10:
+        raise ValueError("RUNTIME_CALL_CALLDATA_TOO_SHORT")
+
+    selector = calldata[:10]
+    calldata_body = calldata[10:]
+    res_hex = resp["result"].lower().removeprefix("0x")
+    if len(res_hex) != 64:
+        raise ValueError(f"RUNTIME_CALL_RESULT_WIDTH_NOT_32_BYTES: got {len(res_hex)} hex chars")
+
+    return to_addr, selector, calldata_body, res_hex
+
+
+# ==============================================================================
+# 6. Same-Head Runtime Prerequisites & Multi-Pool Forward Evaluation
 # ==============================================================================
 
 @dataclass
@@ -846,11 +1007,13 @@ class ForwardOrderEvaluation:
     head_timestamp: Optional[int]
     head_hash: Optional[str]
     deadline: int
-    is_expired: bool
+    is_expired: Optional[bool]
     has_additional_validation_barrier: bool
     has_unsupported_curved_input: bool
+    has_multiple_outputs: bool
     # Runtime calls
     has_runtime_calls: bool
+    permit2_bytecode_verified: bool
     runtime_nonce_bit: Optional[int]
     nonce_status: str
     balance_raw: Optional[int]
@@ -868,6 +1031,8 @@ class ForwardOrderEvaluation:
     candidate_pools_count: int
     evaluated_pools: List[CandidatePoolQuote]
     best_pool_address: Optional[str]
+    best_pool_words_count: Optional[int]
+    best_pool_uniswap_certified: Optional[bool]
     best_raw_amm_output: int
     raw_amm_remaining: Optional[int]
     # Bridge & Live verdicts
@@ -920,10 +1085,12 @@ def evaluate_single_forward_record(
             head_timestamp=None,
             head_hash=None,
             deadline=0,
-            is_expired=True,
+            is_expired=None,
             has_additional_validation_barrier=False,
             has_unsupported_curved_input=False,
+            has_multiple_outputs=False,
             has_runtime_calls=False,
+            permit2_bytecode_verified=False,
             runtime_nonce_bit=None,
             nonce_status="CANONICAL_DECODE_FAILED",
             balance_raw=None,
@@ -939,6 +1106,8 @@ def evaluate_single_forward_record(
             candidate_pools_count=0,
             evaluated_pools=[],
             best_pool_address=None,
+            best_pool_words_count=None,
+            best_pool_uniswap_certified=None,
             best_raw_amm_output=0,
             raw_amm_remaining=None,
             native_bridge_status="CONDITIONAL_GEOMETRY_ONLY",
@@ -947,6 +1116,7 @@ def evaluate_single_forward_record(
         )
 
     info, cosigner_addr, starting_bfee, base_input, base_outputs, cosigner_data, cosignature = dec_tuple
+    reactor = normalize_address(info[0])
     swapper = normalize_address(info[1])
     nonce = int(info[2])
     deadline = int(info[3])
@@ -954,11 +1124,12 @@ def evaluate_single_forward_record(
     add_val_data = info[5]
 
     has_add_val = (add_val_contract != NATIVE_TOKEN_ZERO or len(add_val_data) > 0)
+    has_multiple_outputs = (len(base_outputs) > 1)
     input_token = normalize_address(base_input[0])
-    output_token = normalize_address(base_outputs[0][0])
+    output_token = normalize_address(base_outputs[0][0]) if base_outputs else NATIVE_TOKEN_ZERO
     is_native = (output_token == NATIVE_TOKEN_ZERO)
 
-    # Input curved / adjustment check
+    # Input curved / gas adjustment check
     inp_curve = base_input[2]
     inp_curve_rel_amts = [int(a) for a in inp_curve[1]]
     inp_adj = int(base_input[4])
@@ -973,6 +1144,8 @@ def evaluate_single_forward_record(
         disqualification_reasons.append("UNKNOWN_ADDITIONAL_VALIDATION_BARRIER")
     if has_unsupported_curved_input:
         disqualification_reasons.append("UNKNOWN_CURVED_INPUT_UNSUPPORTED")
+    if has_multiple_outputs:
+        disqualification_reasons.append("UNKNOWN_MULTIPLE_OUTPUTS_UNSUPPORTED")
 
     if not has_capture:
         disqualification_reasons.append("NO_CAPTURE_RECORDED")
@@ -991,10 +1164,12 @@ def evaluate_single_forward_record(
             head_timestamp=None,
             head_hash=None,
             deadline=deadline,
-            is_expired=False,
+            is_expired=None,
             has_additional_validation_barrier=has_add_val,
             has_unsupported_curved_input=has_unsupported_curved_input,
+            has_multiple_outputs=has_multiple_outputs,
             has_runtime_calls=False,
+            permit2_bytecode_verified=False,
             runtime_nonce_bit=None,
             nonce_status="UNKNOWN_NO_CAPTURE",
             balance_raw=None,
@@ -1010,6 +1185,8 @@ def evaluate_single_forward_record(
             candidate_pools_count=0,
             evaluated_pools=[],
             best_pool_address=None,
+            best_pool_words_count=None,
+            best_pool_uniswap_certified=None,
             best_raw_amm_output=0,
             raw_amm_remaining=None,
             native_bridge_status="CONDITIONAL_GEOMETRY_ONLY" if is_native else "NOT_NATIVE",
@@ -1027,30 +1204,30 @@ def evaluate_single_forward_record(
     if is_expired:
         disqualification_reasons.append("EXPIRED_AT_HEAD_TIMESTAMP")
 
-    # Fill context log check (near 64 blocks)
+    # Near Fill log exact check (near 64 blocks)
     fill_corroborated = False
     fill_ctx = capture.get("fill_context_capture", {})
     logs = fill_ctx.get("response", {}).get("result", [])
     if isinstance(logs, list):
         for log in logs:
-            topics = log.get("topics", [])
-            log_bnum = int(log.get("blockNumber", "0x0"), 16)
-            if topics and topics[0].lower() == FILL_EVENT_TOPIC.lower():
-                if len(topics) > 1 and topics[1].lower() == api_order_hash:
-                    if log_bnum <= head_number and not log.get("removed", False):
-                        fill_corroborated = True
-                        break
+            if verify_fill_log(
+                log=log,
+                order_hash=api_order_hash,
+                reactor_address=reactor,
+                swapper_address=swapper,
+                order_nonce=nonce,
+                head_number=head_number,
+            ):
+                fill_corroborated = True
+                break
 
-    # 3. Same-Head Raw Runtime Calls check
-    runtime_calls = capture.get("runtime_calls")
-    has_rt = (runtime_calls is not None and isinstance(runtime_calls, list) and len(runtime_calls) > 0)
+    if fill_corroborated:
+        disqualification_reasons.append("FILL_CORROBORATED_BY_LOGS")
 
-    rt_nonce_bit: Optional[int] = None
-    nonce_status = "UNKNOWN_NOT_ZERO"
-    bal_raw: Optional[int] = None
-    bal_sufficient: Optional[bool] = None
-    allow_raw: Optional[int] = None
-    allow_sufficient: Optional[bool] = None
+    # Permit2 bytecode check
+    p2_code_ok, p2_code_status = verify_permit2_code_capture(capture, head_hash)
+    if not p2_code_ok:
+        disqualification_reasons.append(f"PERMIT2_CODE_{p2_code_status}")
 
     # Compute requirements first to know input amount
     head_base_fee = int(capture.get("header_capture", {}).get("response", {}).get("result", {}).get("baseFeePerGas", "0x0"), 16)
@@ -1071,75 +1248,97 @@ def evaluate_single_forward_record(
     if is_excl_blocked:
         disqualification_reasons.append("EXCLUSIVE_BLOCKED_STRICT_0_OVERRIDE")
 
+    # 3. Same-Head Raw Runtime Calls check
+    runtime_calls = capture.get("runtime_calls")
+    has_rt = (runtime_calls is not None and isinstance(runtime_calls, list) and len(runtime_calls) > 0)
+
+    rt_nonce_bit: Optional[int] = None
+    nonce_status = "UNKNOWN_NOT_ZERO"
+    bal_raw: Optional[int] = None
+    bal_sufficient: Optional[bool] = None
+    allow_raw: Optional[int] = None
+    allow_sufficient: Optional[bool] = None
+
     if has_rt:
+        has_valid_nonce_call = False
+        has_valid_bal_call = False
+        has_valid_allow_call = False
+
         for c in runtime_calls:
-            req = c.get("request", {})
-            resp = c.get("response", {})
-            params = req.get("params", [])
-            if not params or not isinstance(params, list):
+            try:
+                to_addr, selector, calldata_body, res_hex = verify_single_runtime_call(c, head_hash)
+            except Exception:
                 continue
-            to_addr = normalize_address(params[0].get("to"))
-            data_hex = params[0].get("data", "").lower()
-            selector = data_hex[:10]
-            calldata_body = data_hex[10:]
-            res_hex = resp.get("result", "").lower().removeprefix("0x")
 
             # NonceBitmap call on Permit2
             if to_addr == PERMIT2_ADDRESS and selector == NONCE_BITMAP_SELECTOR:
-                # calldata: address (32 bytes = 64 hex), uint256 wordPos (32 bytes = 64 hex)
-                if len(calldata_body) >= 128:
-                    call_owner = f"0x{calldata_body[24:64]}"
-                    call_word_pos = int(calldata_body[64:128], 16)
-                    expected_word_pos = nonce >> 8
-                    bit_pos = nonce & 0xFF
-                    if call_owner.lower() == swapper and call_word_pos == expected_word_pos:
-                        word_val = int(res_hex, 16) if res_hex else 0
-                        rt_nonce_bit = (word_val >> bit_pos) & 1
-                        if rt_nonce_bit == 1:
-                            nonce_status = "ALREADY_FILLED_OR_CANCELLED"
-                            disqualification_reasons.append("NONCE_USED_ALREADY_FILLED_OR_CANCELLED")
-                        else:
-                            nonce_status = "CLEAR_BIT_NONCE_AVAILABLE"
+                if len(calldata_body) == 128:
+                    call_owner_clean = calldata_body[:64]
+                    if call_owner_clean[:24] == "0" * 24:
+                        call_owner = f"0x{call_owner_clean[24:]}"
+                        call_word_pos = int(calldata_body[64:128], 16)
+                        expected_word_pos = nonce >> 8
+                        bit_pos = nonce & 0xFF
+                        if call_owner.lower() == swapper and call_word_pos == expected_word_pos:
+                            word_val = int(res_hex, 16)
+                            rt_nonce_bit = (word_val >> bit_pos) & 1
+                            has_valid_nonce_call = True
+                            if rt_nonce_bit == 1:
+                                nonce_status = "ALREADY_FILLED_OR_CANCELLED"
+                                disqualification_reasons.append("NONCE_USED_ALREADY_FILLED_OR_CANCELLED")
+                            else:
+                                nonce_status = "CLEAR_BIT_NONCE_AVAILABLE"
 
             # BalanceOf call on inputToken
             elif to_addr == input_token and selector == BALANCE_OF_SELECTOR:
-                if len(calldata_body) >= 64:
-                    call_owner = f"0x{calldata_body[24:64]}"
-                    if call_owner.lower() == swapper:
-                        bal_raw = int(res_hex, 16) if res_hex else 0
-                        bal_sufficient = (bal_raw >= eff_inp_amt)
-                        if not bal_sufficient:
-                            disqualification_reasons.append(f"INSUFFICIENT_BALANCE_RAW_{bal_raw}_VS_{eff_inp_amt}")
+                if len(calldata_body) == 64:
+                    call_owner_clean = calldata_body[:64]
+                    if call_owner_clean[:24] == "0" * 24:
+                        call_owner = f"0x{call_owner_clean[24:]}"
+                        if call_owner.lower() == swapper:
+                            bal_raw = int(res_hex, 16)
+                            bal_sufficient = (bal_raw >= eff_inp_amt)
+                            has_valid_bal_call = True
+                            if not bal_sufficient:
+                                disqualification_reasons.append(f"INSUFFICIENT_BALANCE_RAW_{bal_raw}_VS_{eff_inp_amt}")
 
             # Allowance call on inputToken
             elif to_addr == input_token and selector == ALLOWANCE_SELECTOR:
-                if len(calldata_body) >= 128:
-                    call_owner = f"0x{calldata_body[24:64]}"
-                    call_spender = f"0x{calldata_body[88:128]}"
-                    if call_owner.lower() == swapper and call_spender.lower() == PERMIT2_ADDRESS:
-                        allow_raw = int(res_hex, 16) if res_hex else 0
-                        allow_sufficient = (allow_raw >= eff_inp_amt)
-                        if not allow_sufficient:
-                            disqualification_reasons.append(f"INSUFFICIENT_ALLOWANCE_RAW_{allow_raw}_VS_{eff_inp_amt}")
+                if len(calldata_body) == 128:
+                    call_owner_clean = calldata_body[:64]
+                    call_spender_clean = calldata_body[64:128]
+                    if call_owner_clean[:24] == "0" * 24 and call_spender_clean[:24] == "0" * 24:
+                        call_owner = f"0x{call_owner_clean[24:]}"
+                        call_spender = f"0x{call_spender_clean[24:]}"
+                        if call_owner.lower() == swapper and call_spender.lower() == PERMIT2_ADDRESS:
+                            allow_raw = int(res_hex, 16)
+                            allow_sufficient = (allow_raw >= eff_inp_amt)
+                            has_valid_allow_call = True
+                            if not allow_sufficient:
+                                disqualification_reasons.append(f"INSUFFICIENT_ALLOWANCE_RAW_{allow_raw}_VS_{eff_inp_amt}")
+
+        if not has_valid_nonce_call or not has_valid_bal_call or not has_valid_allow_call:
+            disqualification_reasons.append("RUNTIME_CALLS_INCOMPLETE_OR_CORRUPT")
+            if not has_valid_nonce_call:
+                nonce_status = "UNKNOWN_NOT_ZERO"
     else:
         disqualification_reasons.append("RUNTIME_CALLS_UNKNOWN_NOT_ZERO")
-
-    if fill_corroborated:
-        disqualification_reasons.append("FILL_CORROBORATED_BY_LOGS")
 
     # 4. Multi-Pool Quoting (ALL supported candidates)
     evaluated_pools: List[CandidatePoolQuote] = []
     best_pool_addr: Optional[str] = None
+    best_pool_words_count: Optional[int] = None
+    best_pool_uniswap_certified: Optional[bool] = None
     best_raw_amm_out = 0
 
+    quote_output_token = WETH_PROXY_ADDRESS if is_native else output_token
+
     for p_addr, p_state in decoded_pools.items():
-        # Direction check
-        if input_token == p_state.token0 and output_token == p_state.token1:
+        if input_token == p_state.token0 and quote_output_token == p_state.token1:
             z41 = True
-        elif input_token == p_state.token1 and output_token == p_state.token0:
+        elif input_token == p_state.token1 and quote_output_token == p_state.token0:
             z41 = False
         else:
-            # Token mismatch with pool
             evaluated_pools.append(CandidatePoolQuote(
                 pool_address=p_addr,
                 fee=p_state.fee,
@@ -1193,13 +1392,18 @@ def evaluate_single_forward_record(
         if q_res.status == "SUCCESS" and q_res.amount_out > best_raw_amm_out:
             best_raw_amm_out = q_res.amount_out
             best_pool_addr = p_addr
+            best_pool_words_count = p_state.words_count
+            best_pool_uniswap_certified = p_state.is_uniswap_certified
 
     raw_amm_rem = (best_raw_amm_out - exact_req_out) if exact_req_out is not None else None
+
+    # Check 6-word slot0 on best pool: unknown unlock cannot certify LIVE
+    if best_pool_words_count == 6 or best_pool_uniswap_certified is False:
+        disqualification_reasons.append("BEST_POOL_VENUE_SLOT0_6WORD_UNKNOWN_UNLOCKED")
 
     # Native Bridge constraint check
     native_bridge_status = "NOT_NATIVE"
     if is_native:
-        # Forward source requires wrapped proof, proxy impl source & same-head native funding
         native_bridge_status = "CONDITIONAL_GEOMETRY_ONLY"
         disqualification_reasons.append("CONDITIONAL_GEOMETRY_ONLY_NATIVE_BRIDGE_UNPROVEN")
 
@@ -1231,7 +1435,9 @@ def evaluate_single_forward_record(
         is_expired=is_expired,
         has_additional_validation_barrier=has_add_val,
         has_unsupported_curved_input=has_unsupported_curved_input,
+        has_multiple_outputs=has_multiple_outputs,
         has_runtime_calls=has_rt,
+        permit2_bytecode_verified=p2_code_ok,
         runtime_nonce_bit=rt_nonce_bit,
         nonce_status=nonce_status,
         balance_raw=bal_raw,
@@ -1247,6 +1453,8 @@ def evaluate_single_forward_record(
         candidate_pools_count=len(evaluated_pools),
         evaluated_pools=evaluated_pools,
         best_pool_address=best_pool_addr,
+        best_pool_words_count=best_pool_words_count,
+        best_pool_uniswap_certified=best_pool_uniswap_certified,
         best_raw_amm_output=best_raw_amm_out,
         raw_amm_remaining=raw_amm_rem,
         native_bridge_status=native_bridge_status,
@@ -1256,13 +1464,14 @@ def evaluate_single_forward_record(
 
 
 # ==============================================================================
-# 6. Dynamic Verdicts Synthesis (Zero Hardcoded Strings, Pure Logic & Degeneracy)
+# 7. Dynamic Verdicts Synthesis (Zero Hardcoded Strings, Pure Logic & Degeneracy)
 # ==============================================================================
 
 @dataclass
 class DynamicForwardVerdicts:
     total_records: int
     records_with_capture: int
+    records_without_capture: int
     canonical_abi_verified_count: int
     eip712_hash_verified_count: int
     cosigner_verified_count: int
@@ -1270,8 +1479,12 @@ class DynamicForwardVerdicts:
     nonce_used_records_count: int
     fill_corroborated_records_count: int
     runtime_calls_present_count: int
+    permit2_bytecode_verified_count: int
     curved_input_unsupported_count: int
+    multiple_outputs_unsupported_count: int
     native_output_conditional_count: int
+    multi_quoted_pools_records_count: int
+    best_output_diff_from_max_liq_count: int
     live_candidate_count: int
     degenerate_metrics: List[str]
     is_overall_live_trading_viable: bool
@@ -1283,73 +1496,86 @@ def synthesize_dynamic_verdicts(
 ) -> DynamicForwardVerdicts:
     n = len(evaluations)
     n_cap = sum(1 for e in evaluations if e.has_capture)
+    n_nocap = n - n_cap
     n_abi = sum(1 for e in evaluations if e.canonical_abi_match)
     n_eip712 = sum(1 for e in evaluations if e.eip712_hash_match)
     n_cosigner = sum(1 for e in evaluations if e.cosigner_recovered_match)
-    n_exp = sum(1 for e in evaluations if e.is_expired)
+    n_exp = sum(1 for e in evaluations if e.is_expired is True)
     n_nonce_used = sum(1 for e in evaluations if e.nonce_status == "ALREADY_FILLED_OR_CANCELLED")
     n_fill_log = sum(1 for e in evaluations if e.fill_corroborated_by_logs)
     n_rt = sum(1 for e in evaluations if e.has_runtime_calls)
+    n_p2_code = sum(1 for e in evaluations if e.permit2_bytecode_verified)
     n_curved = sum(1 for e in evaluations if e.has_unsupported_curved_input)
+    n_multi_out = sum(1 for e in evaluations if e.has_multiple_outputs)
     n_native = sum(1 for e in evaluations if e.is_native_output)
     n_live = sum(1 for e in evaluations if e.is_live_candidate)
+
+    # Multi-pool comparison computed strictly over records with >= 2 successfully quoted pools
+    multi_quoted_records = []
+    diff_best_vs_liq = 0
+    for e in evaluations:
+        succ_pools = [p for p in e.evaluated_pools if p.quote_status == "SUCCESS"]
+        if len(succ_pools) >= 2:
+            multi_quoted_records.append(e)
+            max_liq_pool = max(succ_pools, key=lambda x: x.liquidity)
+            max_out_pool = max(succ_pools, key=lambda x: x.raw_amm_output)
+            if max_liq_pool.pool_address != max_out_pool.pool_address:
+                diff_best_vs_liq += 1
+
+    n_multi_quoted = len(multi_quoted_records)
 
     degenerate: List[str] = []
     if n == 0:
         degenerate.append("DEGENERATE_TOTAL_RECORDS_EMPTY_SAMPLE")
     if n_cap == 0:
         degenerate.append("DEGENERATE_CAPTURES_ZERO_OBSERVATIONS")
+    if n_multi_quoted == 0:
+        degenerate.append("DEGENERATE_MULTI_POOL_SAMPLE_EMPTY")
 
     sentences: List[str] = []
 
-    # Dynamic assembly
     sentences.append(
-        f"样本总体 n={n}，前向捕获覆盖 n_cap={n_cap}，"
+        f"样本总体 n={n}，前向捕获覆盖 n_cap={n_cap} (缺失 n_nocap={n_nocap})，"
         f"独立规范ABI匹配 n={n_abi} (差值={n - n_abi})，"
         f"EIP-712订单哈希吻合 n={n_eip712} (差值={n - n_eip712})，"
         f"协签者签名恢复吻合 n={n_cosigner} (差值={n - n_cosigner})。"
     )
 
     if n_exp > 0:
-        sentences.append(f"发现已有 n={n_exp} 笔订单在捕获的区块时间戳下判定为已逾期 (deadline expired)。")
+        sentences.append(f"在具备有效区块时间戳的 n_cap={n_cap} 笔记录中，发现已有 n={n_exp} 笔订单判定为已逾期 (deadline expired)。")
 
     if n_rt > 0:
         sentences.append(
             f"在提供 raw runtime_calls 的 n={n_rt} 笔订单中，"
-            f"Permit2 nonceBitmap 已置位 (已成交或已撤单) n={n_nonce_used}，"
-            f"历史区块 Fill 事件印证 n={n_fill_log}。"
+            f"Permit2 字节码在同 Head 经验证 n={n_p2_code}；"
+            f"Permit2 nonceBitmap 已置位 (已成交或已撤单) n={n_nonce_used}；"
+            f"历史区块 Fill 事件经 exact 身份严格印证 n={n_fill_log}。"
+            f"缺失 runtime_calls 的记录均强制标为 UNKNOWN_NOT_ZERO，不可假设为 0。"
         )
     else:
-        sentences.append("所有记录均缺失 raw runtime_calls，标记为 UNKNOWN_NOT_ZERO，不可假设为 0。")
+        sentences.append("所有记录均缺失 raw runtime_calls，强制标记为 UNKNOWN_NOT_ZERO，不可假设为 0。")
 
     if n_native > 0:
         sentences.append(
-            f"发现 n={n_native} 笔订单产出为 Native 原生资产；"
-            f"因缺失 fixed-head 代理实现溯源及资金池保证，严格标记为 CONDITIONAL_GEOMETRY_ONLY，排除出实盘候选。"
+            f"发现 n={n_native} 笔订单产出为 Native 原生代币 (0x000...000)；"
+            f"因缺失 fixed-head 代理实现溯源及资金池保证，严格标记为 CONDITIONAL_GEOMETRY_ONLY，绝不静默按 WETH 处理，排除出实盘候选。"
         )
 
-    if n_curved > 0:
+    if n_curved > 0 or n_multi_out > 0:
         sentences.append(
-            f"发现 n={n_curved} 笔订单包含非零曲线输入衰减或 BaseFee 调整，"
-            f"标记为 UNKNOWN_CURVED_INPUT_UNSUPPORTED，绝不静默按 baseInput 处理。"
+            f"发现 n={n_curved} 笔订单包含非零曲线输入衰减或 BaseFee 调整 (标记为 UNKNOWN_CURVED_INPUT_UNSUPPORTED)；"
+            f"发现 n={n_multi_out} 笔订单包含多输出 (标记为 UNKNOWN_MULTIPLE_OUTPUTS_UNSUPPORTED)。"
         )
 
-    # Multi-pool comparison sentence
-    multi_pool_records = [e for e in evaluations if e.candidate_pools_count > 1]
-    diff_best_vs_liq = 0
-    for e in multi_pool_records:
-        succ_pools = [p for p in e.evaluated_pools if p.quote_status == "SUCCESS"]
-        if len(succ_pools) >= 2:
-            max_liq_pool = max(succ_pools, key=lambda x: x.liquidity)
-            max_out_pool = max(succ_pools, key=lambda x: x.raw_amm_output)
-            if max_liq_pool.pool_address != max_out_pool.pool_address:
-                diff_best_vs_liq += 1
-    if multi_pool_records:
+    if n_multi_quoted > 0:
+        diff_pct = round((diff_best_vs_liq / n_multi_quoted) * 100, 2)
         sentences.append(
-            f"多候选池评估覆盖记录数 n={len(multi_pool_records)}，"
-            f"其中实际最佳产出池不同于最高流动性池的样本数 n={diff_best_vs_liq}，"
+            f"有效报价池数 >= 2 的多池评估记录数 n_multi={n_multi_quoted}，"
+            f"其中实际最佳产出池不同于最高流动性池的样本数 n_diff={diff_best_vs_liq} (占比 {diff_pct}%)，"
             f"确证了全量报价（而非仅最高L）的必要性。"
         )
+    else:
+        sentences.append("有效报价池数 >= 2 的记录数为 0，标记为 DEGENERATE 并排除出选优分析。")
 
     is_viable = (n_live > 0 and len(degenerate) == 0)
     if is_viable:
@@ -1357,13 +1583,14 @@ def synthesize_dynamic_verdicts(
     else:
         sentences.append(
             f"裁决结论：当前数据集下有效实盘候选数 n_live={n_live} (差值={n - n_live})。"
-            f"全部历史前向样本均由于已成交、已过期、独占阻止、资金不足或Native桥接缺失而被排除。"
+            f"全部历史前向样本均由于已成交/已撤单、逾期失效、独占阻止、资金不足、Native桥接缺失或6-word slot0 未认证而被排除。"
             f"此负面结论完全符合客观物理事实与评估预期，不予粉饰。"
         )
 
     return DynamicForwardVerdicts(
         total_records=n,
         records_with_capture=n_cap,
+        records_without_capture=n_nocap,
         canonical_abi_verified_count=n_abi,
         eip712_hash_verified_count=n_eip712,
         cosigner_verified_count=n_cosigner,
@@ -1371,8 +1598,12 @@ def synthesize_dynamic_verdicts(
         nonce_used_records_count=n_nonce_used,
         fill_corroborated_records_count=n_fill_log,
         runtime_calls_present_count=n_rt,
+        permit2_bytecode_verified_count=n_p2_code,
         curved_input_unsupported_count=n_curved,
+        multiple_outputs_unsupported_count=n_multi_out,
         native_output_conditional_count=n_native,
+        multi_quoted_pools_records_count=n_multi_quoted,
+        best_output_diff_from_max_liq_count=diff_best_vs_liq,
         live_candidate_count=n_live,
         degenerate_metrics=degenerate,
         is_overall_live_trading_viable=is_viable,
@@ -1381,34 +1612,48 @@ def synthesize_dynamic_verdicts(
 
 
 # ==============================================================================
-# 7. Main Runner & Artifact Exporter
+# 8. Main Runner & Artifact Exporter (Atomic Prefix Freeze)
 # ==============================================================================
+
+def freeze_captures_prefix(captures_jsonl_path: Path, out_dir: Path) -> Tuple[bytes, str, Path]:
+    """Extracts complete newline prefix, computes SHA-256, and writes captures_frozen.jsonl."""
+    raw_bytes = captures_jsonl_path.read_bytes()
+    last_nl = raw_bytes.rfind(b"\n")
+    if last_nl == -1:
+        raise ValueError(f"NO_NEWLINE_IN_CAPTURES_FILE: {captures_jsonl_path}")
+    frozen_prefix = raw_bytes[:last_nl + 1]
+    frozen_sha = hashlib.sha256(frozen_prefix).hexdigest()
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    frozen_path = out_dir / "captures_frozen.jsonl"
+    frozen_path.write_bytes(frozen_prefix)
+
+    sha_path = out_dir / "captures_frozen.jsonl.sha256"
+    sha_path.write_text(f"{frozen_sha}  captures_frozen.jsonl\n", encoding="utf-8")
+    return frozen_prefix, frozen_sha, frozen_path
+
 
 def run_forward_evaluation(
     captures_jsonl_path: Path,
     out_dir: Path,
 ) -> Dict[str, Any]:
-    """Runs complete evaluation over captures.jsonl and exports artifacts."""
+    """Runs complete evaluation over frozen captures prefix and exports artifacts."""
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if not captures_jsonl_path.is_file():
         raise FileNotFoundError(f"CAPTURES_FILE_NOT_FOUND: {captures_jsonl_path}")
 
-    raw_bytes = captures_jsonl_path.read_bytes()
-    file_sha256 = hashlib.sha256(raw_bytes).hexdigest()
-    lines = raw_bytes.decode("utf-8").splitlines()
+    frozen_bytes, file_sha256, frozen_path = freeze_captures_prefix(captures_jsonl_path, out_dir)
+    lines = [l for l in frozen_bytes.decode("utf-8").splitlines() if l.strip()]
 
     evaluations: List[ForwardOrderEvaluation] = []
     for line_idx, line in enumerate(lines):
-        if not line.strip():
-            continue
         row = json.loads(line)
         ev = evaluate_single_forward_record(row, record_idx=line_idx)
         evaluations.append(ev)
 
     verdicts = synthesize_dynamic_verdicts(evaluations)
 
-    # Build schema
     schema = {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "title": "T009_UniswapX_Forward_Evaluation_Report",
