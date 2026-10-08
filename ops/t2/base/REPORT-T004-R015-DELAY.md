@@ -1,8 +1,8 @@
-[DONE] R015 检查点（2026-10-08T23:31Z）：新增独立 Base WETH/WETH 清算样本；N−8 健康、N−1 不健康；跨线只被约束在两次观测之间，精确时点未知。
+[DONE] R015 检查点（2026-10-08T23:36Z）：新增 Base WETH/WETH 清算样本；N−2区块末健康、N−1区块末不健康，变化被夹在相邻区块快照间，精确交易内时点未知。
 机会证据：该笔 seized−repaid=0.000413889255975858 WETH；receipt 总链费 0.000001869541790618 ETH，条件代理毛净额约 0.000412019714185240 WETH-equivalent，受益归属/严格总净利仍 unknown。
 可信度：同币 oracle 在抽样块从 1.0 降为0.9；市场为 WETH/WETH、LLTV 38.5%，borrower、tx.from、caller、收款地址均不同。疑似人工/测试或自清算线索待核，不视为经济价格套利证据。
-覆盖：新增事件阶段恰用30个RpcPool begin（含1个RPC失败），未用Alchemy；N−8/N−32位置快照相同且健康，N−1健康公式复算不健康，N−2至N−7价格采样除N−4失败外均为1.0。
-下一步：保留候选供后续身份/市场来源核查；不外推持续时长或利润。旧seed及覆盖边界见下文；报告与实际查询脚本/metadata/raw均保留。
+覆盖：原事件阶段30个RpcPool begin（29成功、1次HTTP503），另用8个begin在实测head/provider上完成N−2四项健康复核。旧oracle/余额脚本曾注入合成head，已修正；相关旧raw保留但路由能力降级。
+下一步：市场oracle真实性与地址受益关系未证，不足进入正式shadow；保留异常样本，不再扩展链上读取。旧seed及覆盖边界见下文。
 
 ## 新增 WETH/WETH 清算：健康变化、资金流与可达性
 
@@ -16,10 +16,11 @@ Morpho 官方 `liquidate` 顺序为先 accrual、读 oracle、要求不健康后
 |---|---|---:|---:|---|
 | N−32 = 52356094 | shares 1,490e18；0.004 WETH | 1.0e36 | 0.001490000861815421 vs 0.00154 WETH | 健康 |
 | N−8 = 52356118 | shares、抵押相同 | 1.0e36 | 0.001490001206584583 vs 0.00154 WETH | 健康 |
+| N−2 = 52356124 | shares、抵押相同 | 1.0e36（复用已存raw） | 0.001490001292780712 vs 0.00154 WETH | 健康 |
 | N−1 = 52356125 | shares、抵押相同 | 0.9e36 | 0.001490001307146883 vs 0.001386 WETH | 不健康 |
 | N = 52356126 清算调用 | 同一事件还清 0.001490001321513096 WETH | receipt 内无 oracle 读值 | 成功 `Liquidate` 证明调用条件成立 | 不健康 |
 
-oracle 单块历史调用结果：N−7、N−6、N−5、N−3、N−2 的 `price()` 都为1.0e36；N−4 调用失败（RpcCallError，底层HTTP 503）；N−1 为0.9e36。观测把可见变化定位在离散快照 N−2 与 N−1 之间，但 N−4 缺点、没有交易内 oracle 状态/所有同块写入顺序，不能确定实际改价所在交易，也不能断言连续多久。N−8与N−32健康、N−1不健康只给出样本点间区间；不将其描述为首次跨线或全程不健康。
+oracle 单块历史调用结果：N−7、N−6、N−5、N−3、N−2 的 `price()` 都为1.0e36；N−4 调用失败（RpcCallError，底层HTTP 503）；N−1 为0.9e36。观测把可见变化定位在离散快照 N−2 与 N−1 之间，但 N−4 缺点、没有交易内 oracle 状态/所有同块写入顺序，不能确定实际改价所在交易，也不能断言连续多久。新增N−2独立同provider读取也健康，N−1区块末不健康，因此观测到的健康状态变化被夹在N−2与N−1两个相邻区块末之间；这不是交易内精确跨线时刻，更不能排除块内短暂变化或oracle状态被再次改写。N−8与N−32只作较早健康观测，不推断期间连续健康。
 
 ### 角色、资金流和费用
 
@@ -33,7 +34,15 @@ oracle 单块历史调用结果：N−7、N−6、N−5、N−3、N−2 的 `pri
 
 清算事件 repaid `0.001490001321513096 WETH`、seized `0.001903890577488954 WETH`，差额 `0.000413889255975858 WETH`。事件后的 WETH 转账显示 caller 将 seized 全额转给 helper；helper 返回 `0.001903509375710000 WETH`，caller 用其中 `0.001490001321513096 WETH` 偿还 Morpho，并向 `0x79cc…dc72` 转 `0.000413508054196904 WETH`。helper 留下 `0.000000381201778954 WETH`。两部分合计等于清算毛奖励差额。
 
-receipt 的 `tx.value=0`，且清算路径内没有 Morpho `FlashLoan` event；N−1 caller WETH余额为0。上述日志支持“本笔可由清算抵押品同币偿还、无需从 transaction value 带入本金”的执行结构，但N−1是区块末快照，不能证明同块更早交易没有注资。helper N−1 USDC 余额为 `259.787627206 USDC`，本交易中 helper 通过 Uniswap Router 以4.710580 USDC作一进一出、净额为零；该存量表明路径另有资本/库存条件，具体作用及受益关系未知。事件轨迹不是对我们自有 callback 实现可复制性的证明。
+| 名义规模项 | WETH数量 | USD分桶 |
+|---|---:|---|
+| 清算前全仓债务（N−1 shares按market accrual折算） | 0.001490001307146883 | unknown（没有同块WETH/USD定价） |
+| 本次 repaid | 0.001490001321513096 | unknown |
+| 本次 seized | 0.001903890577488954 | unknown |
+
+该市场借款资产不是USDC，不能套用seed的USDC≈USD假设；不得将WETH raw数量直接当美元分桶，也不以零代替未定价。
+
+receipt 的 `tx.value=0`，且清算路径内没有 Morpho `FlashLoan` event；旧N−1 caller WETH余额raw为0，但该项来自有合成head守卫的余额脚本，保留为暂定观察，不作为已验证资金约束。上述日志支持“本笔可由清算抵押品同币偿还、无需从 transaction value 带入本金”的执行结构，但N−1是区块末快照，不能证明同块更早交易没有注资。helper N−1 USDC 余额raw为 `259.787627206 USDC`（同为路由守卫未验证的暂定观察），本交易中 helper 通过 Uniswap Router 以4.710580 USDC作一进一出、净额为零；该存量表明路径另有资本/库存条件，具体作用及受益关系未知。事件轨迹不是对我们自有 callback 实现可复制性的证明。
 
 receipt `gasUsed=311,190`、`effectiveGasPrice=6,000,000 wei`，L2费用 `0.000001867140 ETH`；receipt `l1Fee=2,401,790,618 wei`（即 `0.000000002401790618 ETH`），两项只扣一次，总链费 `0.000001869541790618 ETH`。以 WETH≈ETH 1:1且全体角色由同一受益方控制为额外假设，毛差减整笔费用后为 `0.000412019714185240 WETH-equivalent`。由于 sender、caller、helper、输出接收人均不同且受益归属未证，该数只是条件代理值，不是严格PnL或可竞争报价；WETH市场价格与外部USD价格也未验证。不能将全交易链费人为拆给单 borrower。
 
@@ -41,9 +50,9 @@ receipt `gasUsed=311,190`、`effectiveGasPrice=6,000,000 wei`，L2费用 `0.0000
 
 ### 新事件查询及复现边界
 
-实际新增事件阶段共30个 RpcPool begin：事件 receipt/transaction/header/market/position/oracle/rate 8次；−8/−32各5次共10次；同块 helper WETH/USDC logs 2次；oracle head、−7至−2六个价格点（其中−4失败）、runtime code共8次；前块 caller WETH/helper USDC balances 2次。合计30 begin、29次成功、1次失败；未使用 Alchemy。初次缺少本地head的前块余额读取在本地被拒、未产生begin；之后两项正式读取成功。错误只记录类型，避免暴露端点细节。主要request IDs：事件8次 `ac6829a8e6524306b062baf454402bef`, `9602bcc77c3942838ab40ba8b2d82a15`, `bd29ad90284e4c58b03ea4e1f2e1639f`, `1b67e7f0e7ab481a898182488f88c05a`, `48491902a7434a278629540738a17822`, `76f5510bc43744d49b6193b323531122`, `f7abef84c5264852a2d4b1acc2e98d15`, `271f5802e23046fd84c8506e2e8f3435`; −8/−32、log、prebalance、timeline其余精确 IDs 保存在对应 `*_metadata.json`。N−4失败 request `79124b1b6ee341dfabec9127a452794e`，错误类别 RpcCallError/HTTP503。
+原事件阶段共30个 RpcPool begin：receipt/transaction/header/market/position/oracle/rate 8次；N−8/N−32各5次共10次；同块helper WETH/USDC logs 2次；oracle head、N−7至N−2价格点及runtime code 8次；N−1两项余额2次。29成功、1次HTTP503失败；失败request `79124b1b6ee341dfabec9127a452794e`（N−4 price）。事件阶段主要request IDs：`ac6829a8e6524306b062baf454402bef`, `9602bcc77c3942838ab40ba8b2d82a15`, `bd29ad90284e4c58b03ea4e1f2e1639f`, `1b67e7f0e7ab481a898182488f88c05a`, `48491902a7434a278629540738a17822`, `76f5510bc43744d49b6193b323531122`, `f7abef84c5264852a2d4b1acc2e98d15`, `271f5802e23046fd84c8506e2e8f3435`;其余准确 IDs见相应metadata。之后N−2补点共8个begin（真实head、chain verification、health及4项目标读取）：`78ce24fc49934bd1a21a9e8e63bdfe19`, `83e4d4be5a0043098acfa1f24540668b`, `7f77c0d9e85342fa9a6265474cac95e8`, `94b8f7235a4a4c0ca15998d47991d359`, `577f082a4e374aefb2fc95aa70459988`, `3f7151b4938747c0af79e6e037790c12`, `4950ae0710b44178ab5686c87165f81a`, `ce13bb26b0ef40ff8b6a8e9223244b26`；4项target reads全由 `base_public` 返回。真实 `eth_blockNumber` request `83e4d4be5a0043098acfa1f24540668b` 得52356599，目标块深度475；N−2债务raw `1490001292780712`、上限`1540000000000000`，健康。
 
-可复查外置目录：`/Volumes/My Passport/Local-Migrations/base-research-data/T-004/R015/new_liquidation/`，包含 receipt/transaction、position/market/oracle/rate raw、lookback、逐块价格、token logs、prebalance 与请求 metadata；源 Liquidate log 在 `BASE-r015/raw/extension/liquidate_52355778_52356189.json`。本地执行脚本为 `tools/t004_r015_new_liquidation_probe.py`、`tools/t004_r015_new_liquidation_lookback.py`、`tools/t004_r015_new_liquidation_funding.py`、`tools/t004_r015_new_liquidation_balance_finish.py`、`tools/t004_r015_new_oracle_timeline.py`；均走统一 `RpcPool`。计算使用 Morpho 官方舍入公式；无额外网络请求。
+可复查外置目录：`/Volumes/My Passport/Local-Migrations/base-research-data/T-004/R015/new_liquidation/`，包含 receipt/transaction、position/market/oracle/rate raw、lookback、逐块价格、token logs、prebalance 与请求 metadata；源 Liquidate log 在 `BASE-r015/raw/extension/liquidate_52355778_52356189.json`。本地执行脚本为 `tools/t004_r015_new_liquidation_probe.py`、`tools/t004_r015_new_liquidation_lookback.py`、`tools/t004_r015_new_liquidation_funding.py`、`tools/t004_r015_new_liquidation_balance_finish.py`、`tools/t004_r015_new_oracle_timeline.py`、`tools/t004_r015_nminus2_health_probe.py`；均走统一 `RpcPool`。计算使用 Morpho 官方舍入公式。
 
 ## Seed 市场、仓位和执行归属
 
@@ -75,6 +84,8 @@ OP 本检查点复用地址日志分页：freeze head `157951060`，30日窗目�
 
 本线只读调用经共享 `RpcPool`，没有直接请求或交易。健康前态原始文件：`/Volumes/My Passport/Local-Migrations/base-research-data/T-004/R015/meta/base_seed_health_preblocks_viewprobe_all.json`（32次成功 view/状态读取）；单点 `borrowRateView` 输出在 sibling `base_seed_health_preblocks_viewprobe.json`（8次成功）；先前误用非 view `borrowRate` 的尝试原样留在 `base_seed_health_preblocks.json`（28条成功结果、4个失败逻辑调用）。离线12个 position-health 结果已用保存 raw inputs 独立重算断言通过。误用的 `borrowRate` 失败不代表市场/节点无机会；四次返回的错误分类为三次 JSON-RPC code 3、一次 HTTP 503。shared ledger 中与这四次调用时间窗对应的失败尝试 IDs 为：`ac25db6c1da84d30a63da9449dcf22c4` / `b900926e06214d00aba723f7fdab4d05`、`63dee8b012834f40b5ff43c74fe74b54` / `09b1fcb4a6044439bfe312dc4cd4e830`、`66452af1b44a4f25b79e04839e416248` / `92ec938998424a39b51998e2fdeba3a1`、`c10efa124c1a40fbb302794b6ca7e498` / `1c52d225269a4990aca2458edd9f2168`、`d4b6307ecc9146569e6b696700fbd009` / `cdb2f31654f54772a6a2f36d09b25a28`、`0c8c32fdbf534a44a0bd1f5905ca93a2` / `71706b1731494991b13744fb2ecc0d40`、`323915f806604042b08adc0a4e1f72f8` / `84e2aecec99f4b178dac75520674c368`、`9b97f5fd547748cdaa2c69c2cb872665` / `05978ca7836048d1a00a890f9d90d4d8`。失败响应只保留错误类别，不打印端点配置。正确入口 `borrowRateView` 单点和四点均成功。
 
-共享事件账本为 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.jsonl`。当前外置 T-004 数据不超过30 MiB预算；没有 Alchemy 使用，没有付费/新增 source，没有签名或交易。
+共享事件账本为 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.jsonl`。当前外置 T-004 数据不超过30 MiB预算；该阶段确有一项 Alchemy 读取：`eth_getCode` request `3750db0696e04cbc959558c907bf9e36`，ledger reason=`public_historical_depth_unverified`。同阶段出现 Alchemy `eth_chainId`/`eth_blockNumber`健康/chain验证调用（IDs `ee34e6931bb944bd820c6d2c04f7bd4a`, `91ea4268a4f442478116669ca0e7c68a`, `ba07982895ef44c6b87699c6b3f9aaf0`）；其中 `no_public_endpoint_configured` 的两个调用是 RpcPool 在 `health_check` 中对指定 Alchemy alias 执行的 endpoint-specific 检查，不代表公共池全部失败。账本 23:16—23:30 总计8个 Alchemy begin，其中4个为此类 `no_public_endpoint_configured` 指定alias health/check（另两ID `358eb0f0973044009cd28ef4a982f3cc`, `800ac560d6714c558fdd70e79384504c`）；它们不能作为公共端点已全部失败的证据。其余该区间请求有 `all_public_failed` 的 logs fallback与 `public_historical_depth_unverified` 的code fallback，需按各条单独解释。
+
+**历史路由守卫偏差**：旧版 `tools/t004_r015_new_oracle_timeline.py` 与 `tools/t004_r015_new_liquidation_balance_finish.py` 曾把事件块 `52356126` 写入本地 RpcPool 对象中所有 Base endpoint 的 `last_head`，人为缩小 `historical_depth`。所以这些脚本保存的 `eth_call` 成功响应和 provider metadata仍保留，但不得宣称是在未篡改的归档深度守卫下取得或视为对所有公共端点archive能力的验证。oracle timeline head原始返回 `52356395`，provider `base_public`，request `c80f2c269a3b49a585004b8be89e77ba`；N−2复测head为52356599。真实归档距离均为数百块，远小于清单所记测量深度，但旧调用未用真实观测值执行守卫，不能事后反推为守卫通过。已修正两脚本：timeline必须先经RpcPool获取真实head，余额脚本在历史读前获取head，pool只更新返回该head的endpoint。旧raw不重取、不删除。当前仍将价格/余额视为已观察raw，但路由可靠性降级，结论保持unknown。没有额外网络请求。
 
 脚本 `tools/t004_r015_health_probe.py` 负责实际查询和精确公式复算；`python3 -m py_compile tools/t004_r015_health_probe.py` 成功。离线核验输出：`offline_checks 12 states 4 assertions_passed True`。运行 `PYTHONPATH=. python3 tools/t004_r015_health_probe.py` 实际输出四个历史块和 borrower health 数据，见上述 JSON。关键代码只发出 `RpcPool.call`，不直接建网。

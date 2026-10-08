@@ -11,9 +11,13 @@ TOKENS={'WETH':'0x4200000000000000000000000000000000000006','USDC':'0x833589fcd6
 ACCOUNTS={'liquidator_WETH':('0xaf1674ef4bb68bc3b6c3f765d9b42bc9a04af182','WETH'),'helper_USDC':('0xb4cb800910b228ed3d0834cf79d697127bbb00e5','USDC')}
 def main():
  p=RpcPool.from_env(start_rps=.5)
- for ep in p.endpoints:
-  if ep.chain=='base':ep.last_head=EVENT_BLOCK
  meta={'started_utc':datetime.now(timezone.utc).isoformat(),'preblock':PRE,'queries':[]}
+ # Observe a live head through RpcPool; its result updates only the returning
+ # endpoint's head state for this process. Never synthesize heads from the event.
+ head=p.call('base','eth_blockNumber',[],return_meta=True,retries=0)
+ meta['observed_head']={'provider':head.get('provider'),'block':int(head['result'],16),
+                       'request_id':head.get('request_id'),'attempt_id':head.get('attempt_id')}
+ print('observed_head',head.get('provider'),meta['observed_head']['block'])
  for name,(account,symbol) in ACCOUNTS.items():
   data='0x70a08231'+account.lower().removeprefix('0x').rjust(64,'0')
   try:
