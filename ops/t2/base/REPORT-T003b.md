@@ -1,7 +1,7 @@
 [BLOCKED] R-010 Base公共RPC跨度probe未取得10k日志响应；未证明跨度上限，Base全历史与TPDA净利余量仍证据不足。
 覆盖：91个当前pair近cutoff连续341,000块，共411 logs/373 tx；旧factory及全历史未覆盖，断点52003937。
 竞争证据：24/373 tx（6.43%）多pair、62/411事件；仅近端receipt n=3，不外推总体。
-TPDA：20个高频pair的period覆盖393/411条事件；373条有前驱事件的曲线复算全部匹配。净利/保本余量仍未知，5-pair block-end mark不是已实现利润。
+TPDA：373/373前驱事件曲线复算匹配；1个WETH/WETH pair的30笔毛差全正，固定lot条件BE余量中位41秒/P90 51秒。扣费净利未知，非执行性证明。
 下一步：保留失败probe与checkpoint；不重试403/429、不用Alchemy扫历史，等待新的公共端点能力证据。
 
 ## R-008之后的低成本执行者画像（离线+有限receipt）
@@ -99,4 +99,8 @@ The Graph仅可作辅助计数；如确需API key，用户自行申请免费key�
 
 用上述20个T、完整样本事件中的block timestamp和每pair前一条成功事件的 (A,L=previous amountIn)，按官方整数公式逐条预测当前事件 amountIn：373/373匹配，0 mismatch、0 decode error；每pair首条共38条因样本前驱未知不参与复算。零重复键和逐笔结果索引见外置 /Volumes/My Passport/Local-Migrations/base-research-data/T-003b/tpda_curve_reconstruction_r010.json，结果摘要SHA256 33e4e467190689eebb05c19736a2df317a58f32515dea0ba6e2adc0135b25cba。此结果验证价格曲线状态复原，不是利润或成交前可执行性。仍有18个单事件pair未读period，但这些pair没有样本内第二笔状态转移可复算。Factory唯一已有的Base PairCreated原文属于pair 0xf5ff76acf3a54fb8ffe75b31a4aff85e25ce48d9，其period=21600、initial price=3761789010211696、创建block=18474762，且不在341k范围；对上述multi-event pair的完整历史初态并未取得。
 
-所以Base曲线状态在样本内已可复原到上述373笔，但TPDA曲线的输入价不等于跨token净利润。缺乏事件对应的token同块价格/完整成本与奖励币种换算，仍不能给净利median/P90或保本秒差。固定lot反推阈值还假设更早时刻amountOut lot仍可用、价值不变，不能单凭公式证明当时可成交。
+离线搜查命名的Base T-003/T-003b metadata未找到这38个pair任何一组tokenIn/tokenOut映射（0/38）；因此不能断言所有pair均为异币，也没有被证据确认的同币pair可算条件BE。本轮不取token/pool报价。\n\n所以Base曲线状态在样本内已可复原到上述373笔，但TPDA曲线的输入价不等于跨token净利润。
+
+在已读tokenIn/tokenOut的20个高频multi-event pair中，唯一直接同币pair为 `0xf472bbd523fd0ee07f1350748be2a2cdec3e4f0f`，tokenIn=tokenOut=Base WETH，样本31事件/31 tx，范围block `52011773–52335760`；period=21600秒，30笔有样本前驱状态。逐笔 `amountOut−amountIn` 毛差30/30为正，WETH毛差中位数 `4,765,489,330,505 wei`、P90 `5,874,865,127,835 wei`（nearest-rank），min `1,493,436,725,555`、max `6,230,920,794,578`。按固定lot `B=amountOut` 精确整数公式反推，实际成交相对gross break-even秒差中位数41秒、P90 51秒，范围13–54秒；该差只有block timestamp秒精度，不换算区块数。30/30输入额与TPDA公式相符。逐笔计算/raw与IDs见外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/same_asset_weth_curve_r010.json`。
+
+上述是协议同币毛差和固定lot数学阈值，不是费用后净利润，也不证明阈值时source仍有同一可用余额、amountOut可获得、交易可以执行或利润可被及时观察。此子样本没有对应receipt费用，L2 gas/L1 fee/operator fee与net保持unknown；不将秒差换算为blocks。缺乏事件对应的token同块价格/完整成本与奖励币种换算，仍不能给净利median/P90或保本秒差。固定lot反推阈值还假设更早时刻amountOut lot仍可用、价值不变，不能单凭公式证明当时可成交。
