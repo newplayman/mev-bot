@@ -33,3 +33,13 @@ PoolTogether [UniswapFlashLiquidation reference](https://dev.pooltogether.com/pr
 复用已有 `OP-r008-history/factory_paircreated_coverage.json` 对 74 个唯一 pair 做逐条映射：3 个 `tokenIn=WETH, tokenOut=WETH`；71 个 `tokenIn=WETH, tokenOut=非 WETH`；没有 `tokenIn` 非 WETH 的条目。这里只按 PairCreated ABI 原始字段分类，不把字段箭头误写成 Uniswap 兑换方向；闪兑回调的 V3 path 方向是 tokenOut→tokenIn。71 个 tokenOut 地址当前没有对应的既有样本 receipt token metadata，故 symbol、decimals、经济资产身份与估值均 unknown；不得直接对不同币种 raw 数相减。
 
 已有 OP-r010 `tx_details_sample50.jsonl` + `tx_details_rest751.jsonl` 里 317 条交易详情只有一个 pair 能与 PairCreated 对应；该 pair 是 WETH/WETH。现有活跃详情不能证明其余 73 个 pair 的路由、池深、费用或流动性，因此应优先为异币对补齐 token 元数据及 tokenOut→WETH 路径成本证据，不从 WETH/WETH 样本外推。完整映射和复核 stdout / SHA256 在外盘 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/token_pair_inventory.json` 与 `token_pair_inventory_build_evidence.txt`；PairCreated 输入 SHA256 `073abbe17dcec0b369193d17775f4f07579416c51156542d8937f25c98b61a16`，映射文件 SHA256 `a3eca9445306f6c1194cbcd88d2e15745a7e433b7fa11f14211486c3cb89d6c6`。该步骤纯离线，没有查询 74 个 getter。
+
+## OP shadow 的最小准入证据（离线准备，不代表已具备执行条件）
+
+后续若要把任一 PairCreated 市场列为 shadow 候选，至少应逐笔满足下列三组证据；任何一项缺失都保留 unknown，不把样本算作可执行机会：
+
+1. **同一时点的 pair 可用量与拍卖价。** 对明确 lot `B=amountOut`，用同一历史 block 的 source `maxAmountOut(t)≥B` 证明可取到该 lot；用该 block 的 TPDA `P(t)=computeExactAmountIn(B)`（按官方实现实际函数语义核对）与策略可承受 `amountInMax` 比较。WETH/WETH 的毛价候选还需 `P(t)≤B`；不得把 41 秒 fixed-lot 条件阈值当余额可用、quote 或实际 BE。
+2. **经批准且链上身份明确的零本金路径。** 要有 OP helper 部署地址与代码/ABI 的核验，再核交易 calldata 的七个 `flashLiquidate` 参数和成功 callback→偿付 target→receiver 路径；若没有 helper，则替代路径须由一级明确批准并用既有已验证代码/receipt证实。当前官方 OP 部署表没有列 helper，不能把接口存在当部署或运行证据。
+3. **实际资产路径和整笔交易成本。** 先验证两端代币地址、decimals 与经济身份；V3 path 每一跳必须有真实 pool/fee tier及足够历史流动性，输出 tokenIn 不低于偿付 amountIn。成本核算应来自同执行路径 receipt 的 `gasUsed × effectiveGasPrice`、L1 data fee 和完整 receiver/executor token、native/wrapped-native delta；分开扣除池费、价格冲击/失败gas并证明收款归属。没有同路径 receipt 时不填 gas estimate 或净利润数。
+
+4. **采样覆盖。** 只对已有事件中有完整前态/前序成功 swap、source cap、block timestamp及可追溯 receipt 的 pair 做同口径统计；缺页、token identity 或历史余额状态缺口需单列。当前74条中有3个 WETH/WETH pair，71个异币输出pair，但现有317条 R010交易详情仅对应一个 WETH/WETH pair；不得由这一个市场推广到其它73个。
