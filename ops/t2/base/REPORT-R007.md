@@ -1,7 +1,7 @@
 [DONE] R-007 OP已解除阻塞并纳入T-003b；RPC公共池优先，Alchemy仅最后兜底。
 证据：公共与Alchemy复测均chainId=0xa；OP factory已枚举74pairs，免费PRO单活跃pair取801tx历史。
-机会：当前WETH同币报价负毛差；历史两receipt公共403，真实净利未知，不能以事件差额代替。
-下一步：luna-medium / t005_pool补OP历史交易费用与资金流，和Base两条有界采样并行，不等待OP变量。
+机会：补回一笔历史sender奖励851780831273 wei WETH，减API报告费111320052072 wei后正差740460779201 wei（按WETH/ETH 1:1）；当前可达性未证。
+下一步：OP单pair801tx与单笔费用/转账样本已合并；和Base两条有界采样并行，不等待OP变量，不外推历史收益。
 待批：暂无；R009 Base PRO402不付费，OP免费历史源按统一台账使用。
 
 ## 端点与验证
@@ -55,3 +55,5 @@ Pair为 `0xe288c8a0cebaca52e68b1414b03fe0625af0698c`，前序读取的 `tokenIn`
 maxOut = `2467008078428315` raw units；公式读数 `computeExactAmountIn(maxOut)` = `27401961613131667` raw units；同币差额 `out − in = -24934953534703352` raw units，要求输入约为输出的11.11倍。重读maxOut为 `2467403305611597` raw units。当前结果不支持同币折价毛利。它不回答callback融资与偿还是否可行、gas成本、池是否长期有效，也不是净利润估计。
 
 第一次尝试将eth_call固定到刚读到的区块高度时，被RpcPool本地archive深度守卫拒绝（`No eligible endpoint`）；该调用未发至网络。后续改用官方ABI认可的latest状态读取，不重复74地址OR/403请求。完整原始返回及所有 request/attempt IDs见 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/OP/op_weth_pair_pricing_sample_latest.json`。
+
+R007本轮补核dfafddbe已验收合并：Blockscout PRO四次只读请求，交易状态ok、tx.value=0、三笔WETH流精确闭合并将奖励转入tx.from；internal-transactions空页。二级实际读取原始detail/transfers/internal响应并抽跑两项固定资源/安全输入mock：2 passed。fee为API actual字段，未单列operator fee；正差仅按报告费用与WETH1:1计值，非原生ETH直接收入，不承诺完整净利或当前可达收益。

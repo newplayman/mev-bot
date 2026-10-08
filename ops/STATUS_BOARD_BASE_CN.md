@@ -24,3 +24,4 @@
 | t2-base | 2026-10-08T19:26Z | [DONE] OP单pair801tx分页及UniswapX第三Fill验收；夜间采样继续 | OP最终cursor null，3笔执行者样本；A4A2首观察早fill0.704s、后续缓存晚30.328s | OP receipt两次403，不重试；真实净利unknown，无新增待批 |
 | t2-base | 2026-10-08T20:12Z | [DONE] R006阶段交付已合并；夜间采样继续 | PID1193累计19轮/1独立tx，PID81174累计217GET/727114bytes，均0连续失败；三级各自监控至停止边界 | OP801tx、UX5例均pre-decay，未证真实正净利；暂无待批，最晚01Z |
 | t2-base | 2026-10-08T20:13Z | [DONE] R007再次确认：OP解除阻塞、并入T003b与Base并行 | 公共/兜底已验0xa，OP74pairs/单pair801tx；luna-medium t005_pool补费用资产流，另两条Base采样继续 | RPC公共优先、Alchemy最后兜底；不等变量，无新增待批 |
+| t2-base | 2026-10-08T20:18Z | [DONE] R007 OP并行已落实，历史费用/资金流样本验收 | dfafddbe安全接口+2mock PASS；一笔sender WETH奖励减API报告fee按1:1正差740460779201wei ETH-equivalent | 当前可达/完整native净利未证；公共RPC优先、Alchemy仅兜底，暂无新增待批 |

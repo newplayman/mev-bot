@@ -1,5 +1,5 @@
 [DONE] T-003b-OP R-007 收据闭环小样本：Blockscout PRO 补回一笔此前公共 RPC 403 的交易详情、7条日志、3笔WETH转账及费用字段。
-机会证据：tx.from `0x97ce…5c1b` 收到 `851780831273` wei WETH；执行费 `21032254945` wei + L1 data fee `90287797127` wei = 总费 `111320052072` wei。
+机会证据：tx.from `0x97ce…5c1b` 收到 `851780831273` wei WETH；执行费 `21032254945` wei + L1 data fee `90287797127` wei = API报告费用 `111320052072` wei。
 若将可赎回WETH按1:1 ETH计值，本交易 sender 的WETH奖励减掉交易总费为 `740460779201` wei（约 `0.000000740460779201` ETH-equivalent）；非native ETH直接收入。
 限制：Blockscout internal-transactions 返回空页；没有内部 native 转账证据。结论只限此一笔，不能外推或归因全体事件。
 下一步：若T003b继续分布分析，将该样本列为已核验的单笔sender净额样本，其他交易仍须逐笔补费用和转账；本轮0 RPC、0 Alchemy。
@@ -35,3 +35,5 @@ API定义：[Blockscout官方v2 Swagger](https://github.com/blockscout/blockscou
 三级交付e158e7c4（含da80c521）已核clean/diff并合并。二级抽核外置OP-r009/pair_weth_weth_pagination_checkpoint.json：801条、16续页成功、最终cursor null；统一新台账精确命中两receipt request IDs ec1852126b5244619ab583f2c8e52b58/c4773eeef7d94c8da238b0e3837f51d9及HTTPError_403。没有代码改动，无新增测试。
 
 完整方法、覆盖范围、原始数据路径与请求证据见 [研究报告](../../../docs/base/T003B_OP_R009_CN.md)。三笔发送者0x97cefd7176c68d2156e2382bf3cc195e1fed5c1b，调用合约0xe3d7b0ce028d502a8af00637244296d29fec7821；topic身份不是tx.from。20次PRO地址日志请求、最终credits_remaining99360，不用请求次数代替credit数。没有Base PRO、Alchemy或交易请求。
+
+二级补核：API未单列operator fee，internal空页不构成完整native trace独立对账；因此收益口径限于可见WETH奖励减API报告费用，保留完整费用/native资产流缺口。两个安全路由mock抽跑2 passed；dfafddbe已合并。
