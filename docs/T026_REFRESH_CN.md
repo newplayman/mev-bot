@@ -1,22 +1,22 @@
-# T026 `20261008d` staging refresh
+# T026 `20261008d` 暂存缓存刷新
 
-## Purpose and limits
+## 用途与边界
 
-`tools/run_tax_refresh_d.py` composes the pinned S5 refresh with the pinned trace-slot round. It writes only `/data/taxcache_staging/20261008d`; it does not deploy or activate the cache. The intended caller is rootNode after the separate T028 gate has passed. This document and the local test suite do not authorize a node run.
+`tools/run_tax_refresh_d.py` 串接固定版本的 S5 刷新和 trace-slot 轮次，只写入 `/data/taxcache_staging/20261008d`，不会部署或启用缓存。预期调用方是通过独立 T028 gate 后的 rootNode。本说明和本地测试不构成节点运行授权。
 
-The runner accepts only the pinned source-C cache (SHA-256 `69007d951fdd32e78a586a71867679391f0b3932232f047d1b33a968a0f9fafc`, 1,524 OK keys), the pinned 85-row audited failure input, and the pinned bytecode pair. Its trace candidates are the intersection of actual S5 failures, keys in source C, and keys in that audited failure input. The trace phase gets a work-copy with just those eligible old records removed so the pinned `run_round` does not skip them. Only fresh successful trace records are merged; a failed trace keeps the S5 record and therefore can leave the final cache invalid.
+运行器只接受固定的 source-C 缓存（SHA-256 `69007d951fdd32e78a586a71867679391f0b3932232f047d1b33a968a0f9fafc`，1,524 个 OK 键）、固定的 85 行审计失败输入和固定 bytecode。trace 候选必须同时属于 S5 实际失败键、source C 和审计失败输入。为避免固定版 `run_round` 跳过已有记录，运行器只在内存工作副本中移除这些合格键；仅合并实际新探测且成功的 trace 记录。trace 失败时保留 S5 记录，因此最终缓存可能不合格。
 
-## Runtime contract
+## 运行约束
 
-- Actual start must be at or after 2026-10-08 12:00 UTC and before 13:00 UTC. The in-memory S5 deadline is narrowly overridden to the earlier of 13:00 UTC and start plus 3,600 seconds. The pinned S5 source file is not changed.
-- The TTL is 86,400 seconds. `FULL_VALID` requires every source key to remain, no unapproved key, all 1,524 records `OK` and freshly probed since actual start, minimum expiry at or after 2026-10-09 12:00 UTC, completed phases, and zero transport failures. Slot taxonomy changes must have per-token probe evidence and a classifiable reason. A partial or failed result is valid evidence and is not promoted to `FULL_VALID`.
-- RPC is restricted by the pinned client to `http://127.0.0.1:8547`, chain ID 4663, its existing read-only method allowlist, and a hard cap of 10,000 attempts. The existing P4 pause marker, S5 health checks, nice 19 priority, and head-age limit of 2 seconds are enforced. Root and `/data` usage must each remain at or below 85%.
-- The wrapper never deletes an output. It refuses an existing staging directory and uses exclusive file creation. A partial directory from an interrupted attempt remains evidence and must be handled by the operator under their applicable procedure; do not rerun into it.
-- `--dry-run` validates the inputs and candidate construction without RPC and without writing output. Its clock gate still applies.
+- 实际开始时间不得早于 2026-10-08 12:00 UTC。硬截止时间为实际开始时间加 3,600 秒；运行器只在内存中把 S5 截止时间覆盖为该值，不修改固定版 S5 源文件。
+- TTL 为 86,400 秒。只有当源缓存全部 1,524 个键均保留、没有未批准的新键、所有记录状态为 `OK` 且在实际开始后探测、最早到期时间不早于 2026-10-09 12:00 UTC、各阶段完成、传输失败为零，才报告 `FULL_VALID`。slot taxonomy 变化必须有逐 token 探测证据和可归类原因。部分或失败结果也是有效证据，不会被提升为 `FULL_VALID`。
+- RPC 固定使用 `http://127.0.0.1:8547`、chain ID 4663、固定客户端已有的只读方法白名单及 10,000 次硬上限。保留现有 P4 暂停标记、S5 健康检查、nice 19 优先级和 2 秒 head 年龄上限；根分区与 `/data` 使用率均须不高于 85%。
+- 运行器不会删除输出。它拒绝已有的暂存目录，并以排他方式创建文件。中断后留下的部分目录是运行证据，必须由操作人员按适用流程处理；不得对该目录直接重跑。
+- `--dry-run` 会校验输入和候选构造，不发 RPC、不写输出；它仍受启动时间门槛约束。
 
-## Invocation for the separately authorized node run
+## 单独授权后的节点调用方式
 
-Run from this checkout only after the T028 gate and the task window are confirmed. Use the already-local artifact paths supplied for the task; do not put credentials in arguments.
+仅在 T028 gate 通过且确认任务运行窗口后，从此 checkout 调用。使用任务提供的本地 artifact 路径；不要把凭据放入参数。
 
 ```sh
 nice -n 19 python3 tools/run_tax_refresh_d.py \
@@ -26,10 +26,10 @@ nice -n 19 python3 tools/run_tax_refresh_d.py \
   --output-dir /data/taxcache_staging/20261008d
 ```
 
-Exit code 0 means the dynamically calculated `FULL_VALID` criteria passed. Exit code 2 means the outcome is partial, failed, or blocked; inspect the emitted JSON and staging `probelog.json` and preserve that result. There is no deployment step in this runner. It does not set `RH_LIVE_ARMED`, send transactions, sign, or change pinned S5/trace code.
+退出码 0 表示动态计算的 `FULL_VALID` 条件全部通过。退出码 2 表示结果部分完成、失败或受阻；应检查 JSON 输出和暂存目录内的 `probelog.json` 并保留结果。运行器没有部署步骤，不会设置 `RH_LIVE_ARMED`、发送交易、签名或修改固定版 S5/trace 代码。
 
-## Audit output
+## 审计输出
 
-The staging directory contains the refreshed cache, checkpoint, and `probelog.json`; S5's own intermediate artifacts are in `s5/`. The report includes exact pinned input hashes, phase statuses, actual RPC attempts and transport failures, pause/health observations, per-key before/after records and time-versus-substantive field changes, trace outcomes, slot changes and probe evidence, and a computed verdict. A trace sample with fewer than two eligible keys is marked degenerate and excluded as a sample-level conclusion; it does not alter the all-key verdict.
+暂存目录包含最终缓存、checkpoint 和 `probelog.json`；S5 中间产物位于 `s5/`。报告记录固定输入哈希、各阶段状态、实际 RPC 次数及传输失败、暂停和健康观察、逐键前后记录及时间字段与实质字段变化、trace 结果、slot 变化及探测证据，以及动态判定。少于两个键的 trace 样本会标记为退化样本，不用于样本层面的结论；这不改变全键判定。
 
-The local offline tests exercise the clock and disk gates, pinned-input rejection, zero-write dry-run, trace key selection and merge, stale/non-OK/missing/extra-key rejection, degenerate denominators, and the trace work-copy contract. They make no network calls and do not prove node health or a successful refresh.
+离线测试覆盖时钟与磁盘门槛、固定输入拒绝、零写入 dry-run、trace 键筛选与合并、陈旧/非 OK/缺失/额外键拒绝、退化分母和 trace 工作副本约束。测试不会联网，也不能证明节点健康或刷新成功。

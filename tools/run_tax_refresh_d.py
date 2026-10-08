@@ -38,7 +38,6 @@ BYTECODE_SHA256 = {
     "UniversalOpportunityQuoter.bin-runtime.hex": "0ebbfc11907923db972c2f3b9cf7e90f9a867abfca0bc34ff56d16993de551f9",
 }
 EARLIEST_START_UTC = dt.datetime(2026, 10, 8, 12, 0, tzinfo=dt.timezone.utc)
-TASK_DEADLINE_UTC = dt.datetime(2026, 10, 8, 13, 0, tzinfo=dt.timezone.utc)
 MIN_EXPIRY_UTC = dt.datetime(2026, 10, 9, 12, 0, tzinfo=dt.timezone.utc)
 FORCE_EXPIRY_BEFORE_UTC = dt.datetime(2026, 10, 10, 0, 0, tzinfo=dt.timezone.utc)
 TTL_SECONDS = 86400.0
@@ -70,10 +69,7 @@ def effective_deadline(start_utc: dt.datetime) -> dt.datetime:
     start = start_utc.astimezone(dt.timezone.utc)
     if start < EARLIEST_START_UTC:
         raise ValueError("START_BEFORE_12Z")
-    if start >= TASK_DEADLINE_UTC:
-        raise ValueError("TASK_DEADLINE_REACHED")
-    duration_limit = start + dt.timedelta(seconds=MAX_DURATION_SECONDS)
-    return min(TASK_DEADLINE_UTC, duration_limit)
+    return start + dt.timedelta(seconds=MAX_DURATION_SECONDS)
 
 
 def validate_run_window(now_utc: dt.datetime) -> dt.datetime:

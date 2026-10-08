@@ -12,13 +12,13 @@ UTC = dt.timezone.utc
 
 
 class RefreshDTests(unittest.TestCase):
-    def test_window_starts_after_12z_and_caps_at_13z(self):
+    def test_window_starts_after_12z_and_allows_one_hour_after_actual_start(self):
         with self.assertRaisesRegex(ValueError, "START_BEFORE_12Z"):
             refresh.validate_run_window(dt.datetime(2026, 10, 8, 11, 59, tzinfo=UTC))
         start = dt.datetime(2026, 10, 8, 12, 30, tzinfo=UTC)
-        self.assertEqual(refresh.validate_run_window(start), dt.datetime(2026, 10, 8, 13, 0, tzinfo=UTC))
-        with self.assertRaisesRegex(ValueError, "TASK_DEADLINE_REACHED"):
-            refresh.validate_run_window(dt.datetime(2026, 10, 8, 13, 0, tzinfo=UTC))
+        self.assertEqual(refresh.validate_run_window(start), dt.datetime(2026, 10, 8, 13, 30, tzinfo=UTC))
+        after_13z = dt.datetime(2026, 10, 8, 13, 5, tzinfo=UTC)
+        self.assertEqual(refresh.validate_run_window(after_13z), dt.datetime(2026, 10, 8, 14, 5, tzinfo=UTC))
 
     def test_dry_run_validates_inputs_and_writes_nothing(self):
         with tempfile.TemporaryDirectory() as temp:
