@@ -30,6 +30,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import pytest
+import tools.chain_census.t010_tri_observer as observer_module
 from tools.chain_census.t010_tri_observer import (
     CHAIN_ID_EXPECTED,
     RAMSES_TOP1_POOLS,
@@ -52,6 +53,8 @@ from tools.chain_census.t010_tri_observer import (
     sample_three_pools_samehash,
     run_observer_loop,
     ResourceGuardError,
+    compute_sha256,
+    compute_helper_bundle_sha,
 )
 
 
@@ -132,6 +135,11 @@ class MockRpcHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         self.server.request_count += 1
+        if getattr(self.server, "redirect_url", None):
+            self.send_response(307)
+            self.send_header("Location", self.server.redirect_url)
+            self.end_headers()
+            return
         content_len = int(self.headers.get("Content-Length", 0))
         body = self.rfile.read(content_len)
         try:
@@ -243,7 +251,7 @@ class MockRpcHandler(BaseHTTPRequestHandler):
 
         resp_obj = {
             "jsonrpc": "2.0",
-            "id": req_id,
+            "id": req_id + 1 if getattr(self.server, "response_id_mismatch", False) else req_id,
             "result": result,
         }
         resp_bytes = json.dumps(resp_obj).encode("utf-8")
@@ -261,6 +269,8 @@ class MockRpcServer:
         self.server.blocks_sequence = blocks_sequence
         self.server.current_block_index = 0
         self.server.cross_hash_split_mode = False
+        self.server.redirect_url = None
+        self.server.response_id_mismatch = False
         self.port = self.server.server_port
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -272,6 +282,15 @@ class MockRpcServer:
     def close(self):
         self.server.shutdown()
         self.server.server_close()
+
+
+@pytest.fixture(autouse=True)
+def mock_loopback_disk_guard(monkeypatch):
+    # The run-loop tests inject a deterministic Mac disk result; production uses the real fail-closed guard.
+    monkeypatch.setattr(observer_module, "check_disk_and_resource_guards", lambda **kwargs: {
+        "root_usage_pct": 0.0, "data_usage_pct": 0.0, "mac_avail_gb": 100.0,
+        "alerts": [], "stopped": False, "stop_reason": None,
+    })
 
 
 @pytest.fixture
@@ -304,29 +323,50 @@ def loopback_rpc_server():
 def valid_gate_and_health(tmp_path):
     """生成合法的 gate marker 和 fresh health 文件"""
     marker_path = tmp_path / "valid_gate_marker.json"
+    health_path = tmp_path / "health.json"
+    gate_identity = {"pid": 12345, "start_ticks": 67890, "boot_id": "boot-uuid-001",
+                     "argv": ["python3", "nodeonly_rpc_gate.py", "--listen", "127.0.0.1:18600",
+                              "--pause-file", str(tmp_path / "P4_WINDOW"),
+                              "--health-file", str(health_path), str(tmp_path / "run-test-001")],
+                     "exe": "/usr/bin/python3", "cwd": "/tmp", "alive": True}
+    owner_identity = {"pid": 12346, "start_ticks": 67891, "boot_id": "boot-uuid-001",
+                      "argv": ["python3", "test_owner", "--work-dir", str(tmp_path / "run-test-001")],
+                      "exe": "/usr/bin/python3", "cwd": "/tmp", "alive": True,
+                      "run_dir": str(tmp_path / "run-test-001"),
+                      "name": "test_owner"}
+    source_sha = compute_sha256(Path(__file__).resolve().parents[1] / "tools/chain_census/t010_tri_observer.py")
+    helper_sha = compute_helper_bundle_sha()
     marker_data = {
-        "sourceSHA": "abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
+        "accepted": True,
+        "sourceSHA": source_sha,
+        "helperSHA": helper_sha,
         "run": "run-test-001",
-        "gatePID": 12345,
-        "ticks": 67890,
-        "boot": "boot-uuid-001",
-        "argv": ["python3", "tools/chain_census/t010_tri_observer.py"],
-        "owner": "test_owner",
+        "gate": gate_identity,
+        "owner": owner_identity,
     }
     marker_path.write_text(json.dumps(marker_data), encoding="utf-8")
 
-    health_path = tmp_path / "health.json"
     health_data = {
         "timestamp_wall": time.time(),
         "timestamp_monotonic": time.monotonic(),
         "healthy": True,
         "fail_closed": False,
-        "status": "HEALTHY",
+        "status": "HEALTHY_NODE_ONLY",
+        "p4_pause_detected": False,
+        "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
         "verdict_reason": "test_health_valid",
     }
     health_path.write_text(json.dumps(health_data), encoding="utf-8")
 
-    return marker_path, health_path
+    identities = {12345: gate_identity, 12346: owner_identity}
+    return marker_path, health_path, lambda pid: identities[pid]
+
+
+def binding_kwargs(marker_path, identity_provider):
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    return {"expected_owner": "test_owner", "expected_source_sha": marker["sourceSHA"],
+            "expected_helper_sha": marker["helperSHA"], "expected_run": marker["run"],
+            "identity_provider": identity_provider}
 
 
 # ---------------------------------------------------------------------------
@@ -341,14 +381,28 @@ def test_observer_run_loop_three_blocks(loopback_rpc_server, valid_gate_and_heal
     3. 验证 3 块之间 parent_hash 与 block_number 严格连续无 gap；
     4. 10 档金额两方向单区间 bounded math 报价正常产出。
     """
-    marker_path, health_path = valid_gate_and_health
+    marker_path, health_path, identity_provider = valid_gate_and_health
     rpc_url = f"http://127.0.0.1:{loopback_rpc_server.port}"
 
     # 启动后台线程推进区块高度
+    stop_heartbeat = threading.Event()
+
+    def health_heartbeat():
+        while not stop_heartbeat.wait(0.15):
+            health_path.write_text(json.dumps({
+                "timestamp_wall": time.time(), "timestamp_monotonic": time.monotonic(),
+                    "healthy": True, "fail_closed": False, "status": "HEALTHY_NODE_ONLY",
+                    "p4_pause_detected": False,
+                    "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
+            }), encoding="utf-8")
+
+    heartbeat = threading.Thread(target=health_heartbeat, daemon=True)
+    heartbeat.start()
+
     def block_advancer():
-        time.sleep(0.08)
+        time.sleep(0.45)
         loopback_rpc_server.advance_block()
-        time.sleep(0.08)
+        time.sleep(0.45)
         loopback_rpc_server.advance_block()
 
     t = threading.Thread(target=block_advancer, daemon=True)
@@ -360,16 +414,18 @@ def test_observer_run_loop_three_blocks(loopback_rpc_server, valid_gate_and_heal
         max_seconds=5.0,
         gate_marker_file=marker_path,
         health_file=health_path,
-        expected_owner="test_owner",
+        **binding_kwargs(marker_path, identity_provider),
         poll_interval_s=0.02,
         out_dir=tmp_path / "out",
         allow_loopback_test_port=True,
     )
 
     t.join()
+    stop_heartbeat.set()
+    heartbeat.join()
 
     # 1. 验证采样区块数为 3
-    assert res["loop_metrics"]["blocks_sampled_count"] == 3
+    assert res["loop_metrics"]["blocks_sampled_count"] == 3, res["loop_metrics"]
     assert res["loop_metrics"]["is_stopped_by_guard"] is False
 
     # 2. 验证 consumer lag >= 0 且 <= 2s
@@ -389,9 +445,80 @@ def test_observer_run_loop_three_blocks(loopback_rpc_server, valid_gate_and_heal
     assert res["chain_evaluation"]["degeneracy_status"] == "DEGENERATE"
 
 
+def test_actual_cli_entrypoint_three_loopback_blocks(loopback_rpc_server, valid_gate_and_health, tmp_path, capsys):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    p4_path = marker_path.parent / "P4_WINDOW"
+    kwargs = binding_kwargs(marker_path, identity_provider)
+    stop_heartbeat = threading.Event()
+
+    def health_heartbeat():
+        while not stop_heartbeat.wait(0.15):
+            health_path.write_text(json.dumps({
+                "timestamp_wall": time.time(), "timestamp_monotonic": time.monotonic(),
+                "healthy": True, "fail_closed": False, "status": "HEALTHY_NODE_ONLY",
+                "p4_pause_detected": False,
+                "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
+            }), encoding="utf-8")
+
+    heartbeat = threading.Thread(target=health_heartbeat, daemon=True)
+    heartbeat.start()
+    advance = threading.Thread(target=lambda: (time.sleep(0.45), loopback_rpc_server.advance_block(),
+                                               time.sleep(0.45), loopback_rpc_server.advance_block()), daemon=True)
+    advance.start()
+    main_args = [
+        "--mode", "run", "--rpc-url", f"http://127.0.0.1:{loopback_rpc_server.port}",
+        "--max-blocks", "3", "--max-seconds", "5", "--gate-marker-file", str(marker_path),
+        "--health-file", str(health_path), "--p4-file", str(p4_path),
+        "--expected-owner", kwargs["expected_owner"], "--expected-run", kwargs["expected_run"],
+        "--expected-source-sha", kwargs["expected_source_sha"], "--expected-helper-sha", kwargs["expected_helper_sha"],
+        "--out-dir", str(tmp_path / "cli-out"),
+    ]
+    observer_module.main(main_args, identity_provider=identity_provider, allow_loopback_test_port=True)
+    advance.join()
+    stop_heartbeat.set()
+    heartbeat.join()
+    output = json.loads(capsys.readouterr().out)
+    assert output["loop_metrics"]["blocks_sampled_count"] == 3
+    assert output["node_start"] is False
+    assert len(output["samples"]) == 3
+
+
+def test_run_loop_records_gap_without_sampling_or_interpolation(loopback_rpc_server, valid_gate_and_health, tmp_path):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    block_zero, _, block_two = loopback_rpc_server.server.blocks_sequence
+    loopback_rpc_server.server.blocks_sequence = [block_zero, block_two]
+    stop_heartbeat = threading.Event()
+
+    def health_heartbeat():
+        while not stop_heartbeat.wait(0.15):
+            health_path.write_text(json.dumps({
+                "timestamp_wall": time.time(), "timestamp_monotonic": time.monotonic(),
+                "healthy": True, "fail_closed": False, "status": "HEALTHY_NODE_ONLY",
+                "p4_pause_detected": False,
+                "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
+            }), encoding="utf-8")
+
+    heartbeat = threading.Thread(target=health_heartbeat, daemon=True)
+    heartbeat.start()
+    advance = threading.Thread(target=lambda: (time.sleep(0.45), loopback_rpc_server.advance_block()), daemon=True)
+    advance.start()
+    result = run_observer_loop(
+        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=3, max_seconds=3.0,
+        gate_marker_file=marker_path, health_file=health_path,
+        **binding_kwargs(marker_path, identity_provider), allow_loopback_test_port=True,
+    )
+    advance.join()
+    stop_heartbeat.set()
+    heartbeat.join()
+    assert result["loop_metrics"]["blocks_sampled_count"] == 1
+    assert result["loop_metrics"]["sampling_gaps_count"] == 1
+    assert result["sampling_gaps"][0]["status"] == "GAP_RECORDED_NO_INTERPOLATION"
+    assert "CHAIN_GAP_STOP" in result["loop_metrics"]["exit_reason"]
+
+
 def test_observer_cross_hash_split_rejection(loopback_rpc_server, valid_gate_and_health):
     """验证跨 hash 状态分裂 (post_hash != head_hash) 时严格拒绝抛出 CROSS_HASH_SPLIT"""
-    marker_path, health_path = valid_gate_and_health
+    marker_path, health_path, identity_provider = valid_gate_and_health
     rpc_url = f"http://127.0.0.1:{loopback_rpc_server.port}"
 
     # 激活 server 跨 hash 故障注入模式
@@ -402,14 +529,14 @@ def test_observer_cross_hash_split_rejection(loopback_rpc_server, valid_gate_and
             rpc_url=rpc_url,
             gate_path=marker_path,
             health_path=health_path,
-            expected_owner="test_owner",
+            **binding_kwargs(marker_path, identity_provider),
             allow_loopback_test_port=True,
         )
 
 
 def test_missing_health_zero_network_requests(loopback_rpc_server, valid_gate_and_health, tmp_path):
     """验证健康文件缺失时，系统严格 0 网络请求 (杜绝 fail-open)"""
-    marker_path, _ = valid_gate_and_health
+    marker_path, _, identity_provider = valid_gate_and_health
     missing_health = tmp_path / "NON_EXISTENT_HEALTH.json"
     rpc_url = f"http://127.0.0.1:{loopback_rpc_server.port}"
 
@@ -420,6 +547,7 @@ def test_missing_health_zero_network_requests(loopback_rpc_server, valid_gate_an
         max_blocks=3,
         gate_marker_file=marker_path,
         health_file=missing_health,
+        **binding_kwargs(marker_path, identity_provider),
         allow_loopback_test_port=True,
     )
 
@@ -434,16 +562,12 @@ def test_missing_health_zero_network_requests(loopback_rpc_server, valid_gate_an
 
 def test_invalid_identity_marker_zero_network_requests(loopback_rpc_server, valid_gate_and_health, tmp_path):
     """验证 Marker 缺失关键字段或 Identity 不符时，系统严格 0 网络请求"""
-    _, health_path = valid_gate_and_health
+    marker_path, health_path, identity_provider = valid_gate_and_health
     rpc_url = f"http://127.0.0.1:{loopback_rpc_server.port}"
 
     # 1. 缺失 gatePID 字段
     bad_marker = tmp_path / "bad_marker.json"
-    bad_marker.write_text(json.dumps({
-        "sourceSHA": "abcdef",
-        "run": "run-1",
-        # 缺失 gatePID, ticks, boot, argv
-    }))
+    bad_marker.write_text(json.dumps({"accepted": True, "sourceSHA": "abcdef", "run": "run-1"}))
 
     initial_req_count = loopback_rpc_server.server.request_count
 
@@ -452,6 +576,7 @@ def test_invalid_identity_marker_zero_network_requests(loopback_rpc_server, vali
         max_blocks=3,
         gate_marker_file=bad_marker,
         health_file=health_path,
+        **binding_kwargs(marker_path, identity_provider),
         allow_loopback_test_port=True,
     )
     assert res["loop_metrics"]["is_stopped_by_guard"] is True
@@ -459,9 +584,147 @@ def test_invalid_identity_marker_zero_network_requests(loopback_rpc_server, vali
     assert loopback_rpc_server.server.request_count - initial_req_count == 0
 
 
+def test_pid_reuse_ticks_mismatch_zero_network_requests(loopback_rpc_server, valid_gate_and_health):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    marker["gate"]["start_ticks"] += 1
+    marker_path.write_text(json.dumps(marker), encoding="utf-8")
+    before = loopback_rpc_server.server.request_count
+    result = run_observer_loop(
+        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=1,
+        gate_marker_file=marker_path, health_file=health_path,
+        **binding_kwargs(marker_path, identity_provider), allow_loopback_test_port=True,
+    )
+    assert result["loop_metrics"]["is_stopped_by_guard"] is True
+    assert "PROCESS_IDENTITY_MISMATCH" in result["loop_metrics"]["exit_reason"]
+    assert loopback_rpc_server.server.request_count - before == 0
+
+
+def test_gate_argv_pid_reuse_mismatch_zero_network_requests(loopback_rpc_server, valid_gate_and_health):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    marker["gate"]["argv"][1] = "different_gate.py"
+    marker_path.write_text(json.dumps(marker), encoding="utf-8")
+    before = loopback_rpc_server.server.request_count
+    result = run_observer_loop(
+        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=1,
+        gate_marker_file=marker_path, health_file=health_path,
+        **binding_kwargs(marker_path, identity_provider), allow_loopback_test_port=True,
+    )
+    assert result["loop_metrics"]["is_stopped_by_guard"] is True
+    assert "PROCESS_IDENTITY_MISMATCH" in result["loop_metrics"]["exit_reason"]
+    assert loopback_rpc_server.server.request_count - before == 0
+
+
+def test_own_stop_file_halts_before_request(loopback_rpc_server, valid_gate_and_health, tmp_path):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    stop_file = tmp_path / "STOP_OWN"
+    stop_file.write_text("stop", encoding="utf-8")
+    before = loopback_rpc_server.server.request_count
+    result = run_observer_loop(
+        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=1,
+        gate_marker_file=marker_path, health_file=health_path, own_stop_path=stop_file,
+        **binding_kwargs(marker_path, identity_provider), allow_loopback_test_port=True,
+    )
+    assert result["loop_metrics"]["is_stopped_by_guard"] is True
+    assert result["loop_metrics"]["exit_reason"] == "OWN_STOP_FILE_PRESENT"
+    assert loopback_rpc_server.server.request_count - before == 0
+
+
+@pytest.mark.parametrize("field,value", [("accepted", False), ("sourceSHA", ""), ("helperSHA", "")])
+def test_unaccepted_or_missing_sha_zero_network_requests(loopback_rpc_server, valid_gate_and_health, field, value):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    marker[field] = value
+    marker_path.write_text(json.dumps(marker), encoding="utf-8")
+    before = loopback_rpc_server.server.request_count
+    result = run_observer_loop(
+        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=1,
+        gate_marker_file=marker_path, health_file=health_path,
+        **binding_kwargs(marker_path, identity_provider), allow_loopback_test_port=True,
+    )
+    assert result["loop_metrics"]["is_stopped_by_guard"] is True
+    assert loopback_rpc_server.server.request_count - before == 0
+
+
+@pytest.mark.parametrize("timestamp", [float("nan"), float("inf"), 4102444800.0, 1.0])
+def test_nonfinite_stale_or_future_health_zero_requests(loopback_rpc_server, valid_gate_and_health, timestamp):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    health_path.write_text(json.dumps({"timestamp_wall": timestamp, "healthy": True,
+                                       "timestamp_monotonic": time.monotonic(), "fail_closed": False,
+                                       "status": "HEALTHY_NODE_ONLY", "p4_pause_detected": False,
+                                       "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0}}), encoding="utf-8")
+    before = loopback_rpc_server.server.request_count
+    result = run_observer_loop(
+        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=1,
+        gate_marker_file=marker_path, health_file=health_path,
+        **binding_kwargs(marker_path, identity_provider), allow_loopback_test_port=True,
+    )
+    assert result["loop_metrics"]["is_stopped_by_guard"] is True
+    assert loopback_rpc_server.server.request_count - before == 0
+
+
+def test_rpc_id_mismatch_rejected(loopback_rpc_server, valid_gate_and_health):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    loopback_rpc_server.server.response_id_mismatch = True
+    with pytest.raises(RuntimeError, match="RPC_RESPONSE_ENVELOPE_MISMATCH"):
+        sample_three_pools_samehash(
+            rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", gate_path=marker_path,
+            health_path=health_path, allow_loopback_test_port=True,
+            **binding_kwargs(marker_path, identity_provider),
+        )
+
+
+def test_consumer_lag_over_two_seconds_stops(monkeypatch, loopback_rpc_server, valid_gate_and_health):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    original_call = observer_module.make_safe_rpc_call
+
+    def delayed_head(*args, **kwargs):
+        result, record = original_call(*args, **kwargs)
+        if args[1] == "eth_getBlockByNumber":
+            record = dict(record)
+            record["response_completed_wall"] = time.time() - 2.01
+        return result, record
+
+    monkeypatch.setattr(observer_module, "make_safe_rpc_call", delayed_head)
+    with pytest.raises(ResourceGuardError, match="CONSUMER_LAG_STOP"):
+        sample_three_pools_samehash(
+            rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", gate_path=marker_path,
+            health_path=health_path, allow_loopback_test_port=True,
+            **binding_kwargs(marker_path, identity_provider),
+        )
+
+
+def test_nonproduction_loopback_port_denied_by_default(loopback_rpc_server, valid_gate_and_health):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    with pytest.raises(PermissionError, match="PORT_NOT_IN_ALLOWLIST"):
+        observer_module.make_safe_rpc_call(
+            f"http://127.0.0.1:{loopback_rpc_server.port}", "eth_chainId", [],
+            gate_path=marker_path, health_path=health_path,
+            **binding_kwargs(marker_path, identity_provider),
+        )
+    assert loopback_rpc_server.server.request_count == 0
+
+
+def test_redirect_is_refused_without_follow(loopback_rpc_server, valid_gate_and_health):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    external = MockRpcServer([{"number": 1, "hash": "0x01", "parentHash": "0x00", "timestamp": 1}])
+    loopback_rpc_server.server.redirect_url = f"http://127.0.0.1:{external.port}/redirect-target"
+    try:
+        with pytest.raises(Exception):
+            sample_three_pools_samehash(
+                rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", gate_path=marker_path,
+                health_path=health_path, allow_loopback_test_port=True,
+                **binding_kwargs(marker_path, identity_provider),
+            )
+        assert external.server.request_count == 0
+    finally:
+        external.close()
+
+
 def test_health_stale_during_loop_halts_immediately(loopback_rpc_server, valid_gate_and_health, tmp_path):
     """验证健康在循环运行期间失效（超时 > 1s 或 healthy=False），立即终止，0 下一请求"""
-    marker_path, health_path = valid_gate_and_health
+    marker_path, health_path, identity_provider = valid_gate_and_health
     rpc_url = f"http://127.0.0.1:{loopback_rpc_server.port}"
 
     # 在第 1 块采样后，将 health 修改为过期 (> 1.0s)
@@ -472,7 +735,9 @@ def test_health_stale_during_loop_halts_immediately(loopback_rpc_server, valid_g
             "timestamp_monotonic": time.monotonic() - 5.0,
             "healthy": True,
             "fail_closed": False,
-            "status": "STALE",
+            "status": "HEALTHY_NODE_ONLY",
+            "p4_pause_detected": False,
+            "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
             "verdict_reason": "stale_test",
         }
         health_path.write_text(json.dumps(stale_data), encoding="utf-8")
@@ -487,6 +752,7 @@ def test_health_stale_during_loop_halts_immediately(loopback_rpc_server, valid_g
         max_seconds=2.0,
         gate_marker_file=marker_path,
         health_file=health_path,
+        **binding_kwargs(marker_path, identity_provider),
         poll_interval_s=0.01,
         allow_loopback_test_port=True,
     )
@@ -494,14 +760,14 @@ def test_health_stale_during_loop_halts_immediately(loopback_rpc_server, valid_g
 
     # 验证循环因健康失效立即停止
     assert res["loop_metrics"]["is_stopped_by_guard"] is True
-    assert "HEALTH_STOP_STALE_LAG" in res["loop_metrics"]["exit_reason"]
+    assert "HEALTH_STOP_MONOTONIC_STALE_OR_FUTURE" in res["loop_metrics"]["exit_reason"]
     # 仅采样到了第 1 块，后续块被守卫彻底切断
     assert res["loop_metrics"]["blocks_sampled_count"] <= 1
 
 
 def test_p4_window_during_loop_halts_immediately(loopback_rpc_server, valid_gate_and_health, tmp_path):
     """验证 P4_WINDOW 出现立即停止，发出 0 网络请求"""
-    marker_path, health_path = valid_gate_and_health
+    marker_path, health_path, identity_provider = valid_gate_and_health
     rpc_url = f"http://127.0.0.1:{loopback_rpc_server.port}"
 
     p4_file = tmp_path / "P4_WINDOW"
@@ -515,6 +781,7 @@ def test_p4_window_during_loop_halts_immediately(loopback_rpc_server, valid_gate
         gate_marker_file=marker_path,
         health_file=health_path,
         p4_file=p4_file,
+        **binding_kwargs(marker_path, identity_provider),
         allow_loopback_test_port=True,
     )
 

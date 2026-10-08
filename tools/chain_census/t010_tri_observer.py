@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import shutil
 import sys
@@ -113,6 +114,54 @@ def compute_sha256(filepath: str | Path) -> str:
         while chunk := f.read(65536):
             h.update(chunk)
     return h.hexdigest()
+
+
+def compute_helper_bundle_sha() -> str:
+    """Bind the two canonical math helpers imported by this observer."""
+    digest = hashlib.sha256()
+    for relative in (
+        "tools/shadow/amm_math/swapmath.py",
+        "tools/shadow/amm_math/tickmath.py",
+        "tools/shadow/fastpath.py",
+    ):
+        path = ROOT / relative
+        if not path.is_file():
+            return "HELPER_FILE_MISSING"
+        digest.update(relative.encode("utf-8") + b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def linux_proc_identity(pid: int) -> Dict[str, Any]:
+    """Return a PID's live Linux identity. Unsupported hosts fail closed."""
+    if not sys.platform.startswith("linux"):
+        raise ResourceGuardError("PROCESS_IDENTITY_UNAVAILABLE: production identity checks require Linux /proc")
+    proc = Path("/proc") / str(pid)
+    try:
+        stat_text = (proc / "stat").read_text(encoding="utf-8")
+        # comm is parenthesized and may contain spaces/parentheses; fields after its final ')' begin at state.
+        tail = stat_text[stat_text.rfind(")") + 2 :].split()
+        if not tail or tail[0] in {"Z", "X"}:
+            raise ResourceGuardError(f"PROCESS_IDENTITY_NOT_ALIVE: pid={pid} state={tail[0] if tail else 'MISSING'}")
+        start_ticks = int(tail[19])  # proc stat field 22, with pid/comm removed
+        argv = (proc / "cmdline").read_bytes().split(b"\0")
+        argv_list = [part.decode("utf-8", errors="strict") for part in argv if part]
+        exe = os.readlink(proc / "exe")
+        cwd = os.readlink(proc / "cwd")
+        boot_id = Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
+        return {"pid": pid, "start_ticks": start_ticks, "boot_id": boot_id, "argv": argv_list,
+                "exe": exe, "cwd": cwd, "alive": True}
+    except (OSError, ValueError, UnicodeError, IndexError) as exc:
+        raise ResourceGuardError(f"PROCESS_IDENTITY_READ_FAILED: pid={pid}: {exc}") from exc
+
+
+def _identity_matches(expected: Dict[str, Any], actual: Dict[str, Any], label: str) -> None:
+    if actual.get("alive") is not True:
+        raise ResourceGuardError(f"PROCESS_IDENTITY_NOT_ALIVE: {label}")
+    for key in ("pid", "start_ticks", "boot_id", "argv", "exe", "cwd"):
+        if key not in expected or expected[key] != actual.get(key):
+            raise ResourceGuardError(f"PROCESS_IDENTITY_MISMATCH: {label}.{key}")
 
 
 # ---------------------------------------------------------------------------
@@ -309,6 +358,7 @@ class BlockState:
     head_received_time_wall: float = 0.0
     evaluation_start_time_wall: float = 0.0
     consumer_lag_s: float = 0.0
+    capture_latency_ms: Optional[float] = None
     is_synthetic: bool = False
     synthetic_marker: Optional[str] = None
     raw_calls: List[Dict[str, Any]] = field(default_factory=list)
@@ -685,10 +735,29 @@ def evaluate_consecutive_block_plan(
                 "forward_has_unknown": fwd_has_unknown,
                 "reverse_retained_negative": rev_all_negative,
                 "reverse_has_unknown": rev_has_unknown,
+                "included_in_total_judgment": n_blocks >= 5,
             })
 
-    capture_100_250ms_verdict = "CIUnknown"
-    capture_100_250ms_reason = "100_250MS_DECAY_CI_UNKNOWN: REQUIRES_REAL_LATENCY_ALIGNED_CONTINUOUS_SAMPLES (CURRENT_MOCK_OR_INSUFFICIENT)"
+    measured_latency_ms = [
+        float(b.capture_latency_ms) for b in blocks
+        if b.capture_latency_ms is not None and math.isfinite(float(b.capture_latency_ms))
+    ]
+    latency_aligned_n = len(measured_latency_ms)
+    capture_latency_sufficient = latency_aligned_n >= 5
+    capture_latency_in_band = capture_latency_sufficient and all(100.0 <= x <= 250.0 for x in measured_latency_ms)
+    capture_100_250ms_verdict = (
+        "MEASURED_IN_RANGE" if capture_latency_in_band else
+        "MEASURED_OUTSIDE_RANGE" if capture_latency_sufficient else "CIUnknown"
+    )
+    if measured_latency_ms:
+        out_of_band_delta_ms = max(max(100.0 - x, 0.0, x - 250.0) for x in measured_latency_ms)
+        capture_100_250ms_reason = (
+            f"aligned_latency_n={latency_aligned_n}; min_ms={min(measured_latency_ms):.3f}; "
+            f"max_ms={max(measured_latency_ms):.3f}; max_out_of_band_delta_ms={out_of_band_delta_ms:.3f}; "
+            f"required_n>=5 and each_ms in [100,250]"
+        )
+    else:
+        capture_100_250ms_reason = "无法折算，原因是没有实测并与报价头对齐的延迟观测，aligned_latency_n=0"
 
     verdict = (
         f"CONSECUTIVE_EVAL_STATUS={'VALID' if chain_audit['is_continuous'] else 'CHAIN_GAP'}; "
@@ -706,6 +775,11 @@ def evaluate_consecutive_block_plan(
         "capture_100_250ms_verdict": capture_100_250ms_verdict,
         "capture_100_250ms_reason": capture_100_250ms_reason,
         "retained_analysis": retained_analysis,
+        "latency_alignment_evidence": {
+            "aligned_latency_n": latency_aligned_n,
+            "measured_latency_ms": measured_latency_ms,
+            "included_in_total_judgment": capture_latency_sufficient and not is_degenerate,
+        },
         "block_evals": [
             {
                 "block_number": be.block_number,
@@ -815,6 +889,9 @@ def check_gate_and_p4_guards(
     p4_path: Optional[Path] = None,
     expected_source_sha: Optional[str] = None,
     expected_owner: Optional[str] = None,
+    expected_helper_sha: Optional[str] = None,
+    expected_run: Optional[str] = None,
+    identity_provider=None,
     max_health_age_s: float = 1.0,
 ) -> Dict[str, Any]:
     """
@@ -825,6 +902,8 @@ def check_gate_and_p4_guards(
     4. 真实 health 内容验证：healthy == True, fail_closed == False, 0 <= now - timestamp_wall <= max_health_age_s
     5. marker 精确字段验证：sourceSHA, run, gatePID, ticks, boot, argv, owner
     """
+    if not math.isfinite(float(max_health_age_s)) or float(max_health_age_s) <= 0:
+        raise ResourceGuardError("HEALTH_MAX_AGE_MUST_BE_FINITE_POSITIVE")
     # 1. P4 停机窗口检查
     if p4_path and p4_path.exists():
         raise ResourceGuardError("P4_WINDOW_STOP: P4 window active, execution halted")
@@ -846,9 +925,11 @@ def check_gate_and_p4_guards(
             "network_allowed": False,
             "reason": f"UNBOUND_GATE_PARSE_ERROR: {e}",
         }
+    if not isinstance(marker, dict):
+        return {"gate_bound": False, "network_allowed": False, "reason": "GATE_MARKER_ROOT_NOT_OBJECT"}
 
     # 验证 marker 字段
-    required_marker_fields = ["sourceSHA", "run", "gatePID", "ticks", "boot", "argv"]
+    required_marker_fields = ["accepted", "sourceSHA", "helperSHA", "run", "gate", "owner"]
     missing_fields = [fld for fld in required_marker_fields if fld not in marker]
     if missing_fields:
         return {
@@ -857,42 +938,62 @@ def check_gate_and_p4_guards(
             "reason": f"INVALID_GATE_MARKER_MISSING_FIELDS: missing {missing_fields}",
         }
 
+    if marker.get("accepted") is not True:
+        return {"gate_bound": False, "network_allowed": False, "reason": "BINDING_NOT_ACCEPTED"}
+    if not expected_source_sha or not expected_helper_sha or not expected_owner or not expected_run:
+        return {"gate_bound": False, "network_allowed": False, "reason": "EXPECTED_BINDING_FIELDS_REQUIRED"}
+    source_sha = str(marker.get("sourceSHA", "")).lower()
+    helper_sha = str(marker.get("helperSHA", "")).lower()
+    if len(source_sha) != 64 or any(ch not in "0123456789abcdef" for ch in source_sha):
+        return {"gate_bound": False, "network_allowed": False, "reason": "INVALID_MARKER_SOURCE_SHA"}
+    if len(helper_sha) != 64 or any(ch not in "0123456789abcdef" for ch in helper_sha):
+        return {"gate_bound": False, "network_allowed": False, "reason": "INVALID_MARKER_HELPER_SHA"}
+    actual_source_sha = compute_sha256(Path(__file__).resolve())
+    actual_helper_sha = compute_helper_bundle_sha()
+    if source_sha != expected_source_sha.lower() or actual_source_sha != expected_source_sha.lower():
+        return {
+            "gate_bound": False,
+            "network_allowed": False,
+            "reason": "GATE_MARKER_OR_SELF_SOURCE_SHA_MISMATCH",
+        }
+    if helper_sha != expected_helper_sha.lower() or actual_helper_sha != expected_helper_sha.lower():
+        return {
+            "gate_bound": False,
+            "network_allowed": False,
+            "reason": "GATE_MARKER_HELPER_SHA_MISMATCH",
+        }
+    if marker.get("run") != expected_run:
+        return {"gate_bound": False, "network_allowed": False, "reason": "GATE_MARKER_RUN_MISMATCH"}
+    gate = marker.get("gate")
+    owner = marker.get("owner")
+    required_identity = {"pid", "start_ticks", "boot_id", "argv", "exe", "cwd"}
+    if not isinstance(gate, dict) or not isinstance(owner, dict):
+        return {"gate_bound": False, "network_allowed": False, "reason": "GATE_OR_OWNER_IDENTITY_NOT_OBJECT"}
+    for label, identity in (("gate", gate), ("owner", owner)):
+        if (not required_identity.issubset(identity) or not isinstance(identity.get("argv"), list)
+                or not identity["argv"] or not all(isinstance(arg, str) for arg in identity["argv"])):
+            return {"gate_bound": False, "network_allowed": False, "reason": f"{label.upper()}_IDENTITY_FIELDS_MISSING"}
+        if type(identity.get("pid")) is not int or identity["pid"] <= 0 or type(identity.get("start_ticks")) is not int or identity["start_ticks"] <= 0:
+            return {"gate_bound": False, "network_allowed": False, "reason": f"{label.upper()}_IDENTITY_NUMERIC_INVALID"}
+    if str(owner.get("run_dir", "")) == "" or str(owner["run_dir"]) not in " ".join(owner["argv"]):
+        return {"gate_bound": False, "network_allowed": False, "reason": "OWNER_RUN_DIR_NOT_BOUND_TO_ARGV"}
+    if expected_run not in str(owner["run_dir"]) or expected_run not in " ".join(gate["argv"]):
+        return {"gate_bound": False, "network_allowed": False, "reason": "RUN_ID_NOT_BOUND_TO_BOTH_PROCESSES"}
+    if expected_owner not in owner["argv"] and expected_owner != owner.get("name"):
+        return {"gate_bound": False, "network_allowed": False, "reason": "EXPECTED_OWNER_NOT_BOUND"}
+    if not _argv_pair_matches(gate["argv"], "--listen", "127.0.0.1:18600"):
+        return {"gate_bound": False, "network_allowed": False, "reason": "GATE_LISTENER_NOT_LOOPBACK_18600"}
+    if p4_path is not None and not any(
+        _argv_pair_matches(gate["argv"], key, str(p4_path)) for key in ("--pause-file", "--p4-path")
+    ):
+        return {"gate_bound": False, "network_allowed": False, "reason": "GATE_P4_PATH_NOT_BOUND"}
+    provider = identity_provider or linux_proc_identity
     try:
-        gate_pid = int(marker["gatePID"])
-        ticks = int(marker["ticks"])
-        if gate_pid <= 0 or ticks <= 0:
-            return {
-                "gate_bound": False,
-                "network_allowed": False,
-                "reason": f"INVALID_GATE_MARKER_VALUES: gatePID={gate_pid}, ticks={ticks}",
-            }
-    except (ValueError, TypeError):
-        return {
-            "gate_bound": False,
-            "network_allowed": False,
-            "reason": "INVALID_GATE_MARKER_NUMERIC_TYPES",
-        }
-
-    if not isinstance(marker.get("argv"), list) or len(marker["argv"]) == 0:
-        return {
-            "gate_bound": False,
-            "network_allowed": False,
-            "reason": "INVALID_GATE_MARKER_ARGV_EMPTY_OR_NOT_LIST",
-        }
-
-    if expected_source_sha and str(marker.get("sourceSHA")).lower() != str(expected_source_sha).lower():
-        return {
-            "gate_bound": False,
-            "network_allowed": False,
-            "reason": f"GATE_MARKER_SOURCE_SHA_MISMATCH: expected {expected_source_sha}, got {marker.get('sourceSHA')}",
-        }
-
-    if expected_owner and str(marker.get("owner", "")).lower() != str(expected_owner).lower():
-        return {
-            "gate_bound": False,
-            "network_allowed": False,
-            "reason": f"GATE_MARKER_OWNER_MISMATCH: expected {expected_owner}, got {marker.get('owner')}",
-        }
+        _identity_matches(gate, provider(gate["pid"]), "gate")
+        _identity_matches(owner, provider(owner["pid"]), "owner")
+    except Exception as exc:
+        return {"gate_bound": False, "network_allowed": False,
+                "reason": f"IDENTITY_PROVIDER_FAILED_CLOSED: {type(exc).__name__}: {exc}"}
 
     # 3. 严格 Fail-Closed: 必须提供 health_path 且文件必须存在
     if health_path is None or not health_path.exists():
@@ -901,6 +1002,8 @@ def check_gate_and_p4_guards(
             "network_allowed": False,
             "reason": "HEALTH_FILE_MISSING_FAIL_CLOSED: health file absent, 0 network requests permitted",
         }
+    if not _argv_pair_matches(gate["argv"], "--health-file", str(health_path)):
+        return {"gate_bound": False, "network_allowed": False, "reason": "GATE_HEALTH_PATH_NOT_BOUND"}
 
     # 4. 解析与验证真实 Health 状态
     try:
@@ -909,19 +1012,38 @@ def check_gate_and_p4_guards(
     except Exception as e:
         raise ResourceGuardError(f"HEALTH_STOP_PARSE_ERROR: {e}")
 
+    if not isinstance(h, dict):
+        raise ResourceGuardError("HEALTH_STOP_SCHEMA_MISMATCH: root must be object")
+    required_health_fields = {"timestamp_wall", "timestamp_monotonic", "healthy", "fail_closed",
+                              "status", "p4_pause_detected", "raw_metrics"}
+    if not required_health_fields.issubset(h):
+        raise ResourceGuardError(f"HEALTH_STOP_SCHEMA_MISMATCH: missing {sorted(required_health_fields - set(h))}")
     now = time.time()
     ts_wall = h.get("timestamp_wall")
-    if ts_wall is None:
-        raise ResourceGuardError("HEALTH_STOP_SCHEMA_MISMATCH: missing 'timestamp_wall' in health schema")
 
     try:
         ts_wall_f = float(ts_wall)
     except (ValueError, TypeError):
         raise ResourceGuardError(f"HEALTH_STOP_INVALID_TIMESTAMP_WALL: {ts_wall}")
 
+    if not math.isfinite(ts_wall_f):
+        raise ResourceGuardError("HEALTH_STOP_INVALID_TIMESTAMP_WALL_NONFINITE")
     lag = now - ts_wall_f
-    healthy = h.get("healthy") is True
-    fail_closed = h.get("fail_closed") is True
+    try:
+        ts_mono = float(h["timestamp_monotonic"])
+        now_mono = time.monotonic()
+        disk_ratio = float(h["raw_metrics"]["disk_usage_ratio"])
+        node_age = float(h["raw_metrics"]["node_arrival_age_s"])
+    except (TypeError, ValueError, KeyError) as exc:
+        raise ResourceGuardError(f"HEALTH_STOP_METRICS_SCHEMA_INVALID: {exc}") from exc
+    if not all(math.isfinite(v) for v in (ts_mono, disk_ratio, node_age)):
+        raise ResourceGuardError("HEALTH_STOP_METRICS_NONFINITE")
+    if ts_mono < 0.0 or disk_ratio < 0.0:
+        raise ResourceGuardError("HEALTH_STOP_METRICS_NEGATIVE")
+    if ts_mono > now_mono or now_mono - ts_mono > max_health_age_s:
+        raise ResourceGuardError("HEALTH_STOP_MONOTONIC_STALE_OR_FUTURE")
+    healthy = h.get("healthy") is True and h.get("status") == "HEALTHY_NODE_ONLY"
+    fail_closed = h.get("fail_closed") is not False or h.get("p4_pause_detected") is not False
 
     if not healthy:
         raise ResourceGuardError(f"HEALTH_STOP_UNHEALTHY: healthy={healthy}, status={h.get('status')}")
@@ -929,6 +1051,10 @@ def check_gate_and_p4_guards(
         raise ResourceGuardError(f"HEALTH_STOP_FAIL_CLOSED: fail_closed={fail_closed}, reason={h.get('verdict_reason')}")
     if lag > max_health_age_s or lag < 0.0:
         raise ResourceGuardError(f"HEALTH_STOP_STALE_LAG: lag={lag:.3f}s not in [0.0, {max_health_age_s}s]")
+    if disk_ratio > 0.85:
+        raise ResourceGuardError(f"HEALTH_STOP_ROOT85: disk_usage_ratio={disk_ratio:.4f}>0.8500")
+    if node_age < 0.0 or node_age > max_health_age_s:
+        raise ResourceGuardError(f"HEALTH_STOP_NODE_ARRIVAL_AGE: {node_age:.4f}s outside [0,{max_health_age_s}]")
 
     return {
         "gate_bound": True,
@@ -937,6 +1063,10 @@ def check_gate_and_p4_guards(
         "marker": marker,
         "health": h,
     }
+
+
+def _argv_pair_matches(argv: List[str], key: str, value: str) -> bool:
+    return any(argv[i] == key and i + 1 < len(argv) and argv[i + 1] == value for i in range(len(argv)))
 
 
 # ---------------------------------------------------------------------------
@@ -953,7 +1083,12 @@ def make_safe_rpc_call(
     p4_path: Optional[Path] = None,
     expected_source_sha: Optional[str] = None,
     expected_owner: Optional[str] = None,
-    allow_loopback_test_port: bool = True,
+    allow_loopback_test_port: bool = False,
+    expected_helper_sha: Optional[str] = None,
+    expected_run: Optional[str] = None,
+    identity_provider=None,
+    own_stop_path: Optional[Path] = None,
+    request_deadline_epoch: Optional[float] = None,
 ) -> Tuple[Any, Dict[str, Any]]:
     """
     执行安全只读 JSON-RPC 调用：
@@ -963,21 +1098,32 @@ def make_safe_rpc_call(
     4. 记录并返回原始请求与响应。
     """
     parsed = urllib.parse.urlparse(rpc_url)
+    if parsed.scheme != "http" or parsed.username is not None or parsed.password is not None or parsed.fragment:
+        raise PermissionError("RPC_URL_SCHEME_OR_AUTH_REFUSED")
     host = parsed.hostname or ""
     port = parsed.port
 
-    if host not in ("127.0.0.1", "localhost"):
-        raise PermissionError(f"EXTERNAL_NETWORK_PROHIBITED: only loopback allowed, got host={host}")
+    if host != "127.0.0.1":
+        raise PermissionError(f"EXTERNAL_NETWORK_PROHIBITED: only 127.0.0.1 allowed, got host={host}")
 
     if port == 8547:
         raise PermissionError("BARE_PORT_8547_REFUSED: strictly forbidden to access 8547")
 
     if not allow_loopback_test_port:
-        if port not in (18600, 8548):
-            raise PermissionError(f"PORT_NOT_IN_ALLOWLIST: only 18600 and 8548 allowed, got port={port}")
+        if port != 18600:
+            raise PermissionError(f"PORT_NOT_IN_ALLOWLIST: HTTP JSON-RPC only on 127.0.0.1:18600, got port={port}")
 
     if method not in ALLOWED_RPC_METHODS:
         raise PermissionError(f"RPC_METHOD_DENIED: {method} not in read-only allowlist")
+    if not math.isfinite(float(timeout_s)) or not 0.0 < float(timeout_s) <= 2.0:
+        raise ValueError("RPC_TIMEOUT_MUST_BE_FINITE_IN_(0,2]")
+    if own_stop_path is not None and Path(own_stop_path).exists():
+        raise ResourceGuardError("OWN_STOP_FILE_PRESENT")
+    if request_deadline_epoch is not None:
+        remaining_s = float(request_deadline_epoch) - time.time()
+        if not math.isfinite(remaining_s) or remaining_s <= 0:
+            raise ResourceGuardError("HARD_DEADLINE_REACHED_BEFORE_REQUEST")
+        timeout_s = min(float(timeout_s), remaining_s)
 
     # 1. 守卫重验：P4, gate marker, health
     guard_res = check_gate_and_p4_guards(
@@ -986,16 +1132,19 @@ def make_safe_rpc_call(
         p4_path=p4_path,
         expected_source_sha=expected_source_sha,
         expected_owner=expected_owner,
+        expected_helper_sha=expected_helper_sha,
+        expected_run=expected_run,
+        identity_provider=identity_provider,
     )
     if not guard_res["network_allowed"]:
         raise ResourceGuardError(f"NETWORK_BLOCKED_BY_GUARD: {guard_res['reason']}")
 
     # 2. 磁盘守卫重验
-    check_disk_and_resource_guards(strict_node_root85=False)
+    resource_status = check_disk_and_resource_guards(strict_node_root85=True)
 
     req_payload = {
         "jsonrpc": "2.0",
-        "id": int(time.time() * 1000) % 1000000,
+        "id": int(time.time_ns() % 2_000_000_000),
         "method": method,
         "params": params,
     }
@@ -1007,12 +1156,25 @@ def make_safe_rpc_call(
         method="POST",
     )
 
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            raise urllib.error.HTTPError(req.full_url, code, "redirect refused", headers, fp)
+
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
     t_start = time.time()
-    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-        res_bytes = resp.read()
+    with opener.open(req, timeout=timeout_s) as resp:
+        if resp.geturl() != rpc_url:
+            raise RuntimeError("RPC_REDIRECT_REFUSED")
+        res_bytes = resp.read(2_000_001)
+        if len(res_bytes) > 2_000_000:
+            raise RuntimeError("RPC_RESPONSE_TOO_LARGE")
     t_end = time.time()
 
     res_json = json.loads(res_bytes.decode("utf-8"))
+    if not isinstance(res_json, dict) or res_json.get("jsonrpc") != "2.0" or res_json.get("id") != req_payload["id"]:
+        raise RuntimeError("RPC_RESPONSE_ENVELOPE_MISMATCH")
+    if "result" not in res_json or "error" in res_json:
+        raise RuntimeError(f"RPC_RESPONSE_MISSING_RESULT_OR_ERROR: {res_json.get('error')}")
     if "error" in res_json:
         raise RuntimeError(f"RPC_RESPONSE_ERROR: {res_json['error']}")
 
@@ -1020,6 +1182,14 @@ def make_safe_rpc_call(
         "request": req_payload,
         "response": res_json,
         "duration_ms": round((t_end - t_start) * 1000.0, 3),
+        "request_started_wall": t_start,
+        "response_completed_wall": t_end,
+        "guard_evidence": {
+            "gate_reason": guard_res["reason"],
+            "health_timestamp_wall": guard_res["health"]["timestamp_wall"],
+            "health_age_s_at_request": time.time() - float(guard_res["health"]["timestamp_wall"]),
+            "resource": resource_status,
+        },
     }
     return res_json.get("result"), call_record
 
@@ -1228,8 +1398,14 @@ def sample_three_pools_samehash(
     p4_path: Optional[Path] = None,
     expected_source_sha: Optional[str] = None,
     expected_owner: Optional[str] = None,
-    allow_loopback_test_port: bool = True,
+    allow_loopback_test_port: bool = False,
+    expected_helper_sha: Optional[str] = None,
+    expected_run: Optional[str] = None,
+    identity_provider=None,
+    own_stop_path: Optional[Path] = None,
     test_sizes: Optional[List[int]] = None,
+    observed_head: Optional[Tuple[Dict[str, Any], Dict[str, Any]]] = None,
+    request_deadline_epoch: Optional[float] = None,
 ) -> Tuple[BlockState, BlockQuoteResult, Dict[str, Any]]:
     """
     真实采样当前最新区块的三池同 hash 状态：
@@ -1260,20 +1436,36 @@ def sample_three_pools_samehash(
     raw_calls = []
 
     # 1. 获取 Head Block
-    head_received_epoch = time.time()
-    head_block, rec_head = make_safe_rpc_call(
+    if observed_head is None:
+        head_block, rec_head = make_safe_rpc_call(
         rpc_url, "eth_getBlockByNumber", ["latest", False],
         gate_path=gate_path, health_path=health_path, p4_path=p4_path,
         expected_source_sha=expected_source_sha, expected_owner=expected_owner,
         allow_loopback_test_port=allow_loopback_test_port,
-    )
+        expected_helper_sha=expected_helper_sha, expected_run=expected_run,
+        identity_provider=identity_provider,
+        own_stop_path=own_stop_path,
+        request_deadline_epoch=request_deadline_epoch,
+        )
+    else:
+        head_block, rec_head = observed_head
     raw_calls.append(rec_head)
+    # HTTP evidence records when a complete latest-header response arrived; it does not claim WS newHeads delivery.
+    head_received_epoch = float(rec_head["response_completed_wall"])
 
+    if not isinstance(head_block, dict):
+        raise RuntimeError("HEAD_BLOCK_RESULT_NOT_OBJECT")
     head_hash = str(head_block.get("hash", "")).lower()
     head_number_hex = head_block.get("number", "0x0")
     head_number = int(str(head_number_hex), 0)
     parent_hash = str(head_block.get("parentHash", "")).lower()
     head_timestamp = int(str(head_block.get("timestamp", "0")), 0)
+    if len(head_hash) != 66 or not head_hash.startswith("0x") or any(c not in "0123456789abcdef" for c in head_hash[2:]):
+        raise RuntimeError("HEAD_HASH_INVALID")
+    if len(parent_hash) != 66 or not parent_hash.startswith("0x") or any(c not in "0123456789abcdef" for c in parent_hash[2:]):
+        raise RuntimeError("HEAD_PARENT_HASH_INVALID")
+    if head_number <= 0 or head_timestamp <= 0:
+        raise RuntimeError("HEAD_NUMBER_OR_TIMESTAMP_INVALID")
 
     # 2. 验证 Chain ID
     chain_id_hex, rec_cid = make_safe_rpc_call(
@@ -1281,6 +1473,10 @@ def sample_three_pools_samehash(
         gate_path=gate_path, health_path=health_path, p4_path=p4_path,
         expected_source_sha=expected_source_sha, expected_owner=expected_owner,
         allow_loopback_test_port=allow_loopback_test_port,
+        expected_helper_sha=expected_helper_sha, expected_run=expected_run,
+        identity_provider=identity_provider,
+        own_stop_path=own_stop_path,
+        request_deadline_epoch=request_deadline_epoch,
     )
     raw_calls.append(rec_cid)
     chain_id = int(str(chain_id_hex), 0)
@@ -1301,6 +1497,10 @@ def sample_three_pools_samehash(
                 gate_path=gate_path, health_path=health_path, p4_path=p4_path,
                 expected_source_sha=expected_source_sha, expected_owner=expected_owner,
                 allow_loopback_test_port=allow_loopback_test_port,
+                expected_helper_sha=expected_helper_sha, expected_run=expected_run,
+                identity_provider=identity_provider,
+                own_stop_path=own_stop_path,
+                request_deadline_epoch=request_deadline_epoch,
             )
             pool_raw_map[p_addr][g_name] = raw_hex
             raw_calls.append(rec)
@@ -1311,6 +1511,10 @@ def sample_three_pools_samehash(
         gate_path=gate_path, health_path=health_path, p4_path=p4_path,
         expected_source_sha=expected_source_sha, expected_owner=expected_owner,
         allow_loopback_test_port=allow_loopback_test_port,
+        expected_helper_sha=expected_helper_sha, expected_run=expected_run,
+        identity_provider=identity_provider,
+        own_stop_path=own_stop_path,
+        request_deadline_epoch=request_deadline_epoch,
     )
     raw_calls.append(rec_post)
 
@@ -1326,9 +1530,8 @@ def sample_three_pools_samehash(
     sample_finished_epoch = time.time()
     evaluation_start_epoch = time.time()
     consumer_lag_s = evaluation_start_epoch - head_received_epoch
-    if consumer_lag_s < 0.0 or consumer_lag_s > 2.0:
-        # 记录超时或反向因果告警
-        pass
+    if not math.isfinite(consumer_lag_s) or consumer_lag_s < 0.0 or consumer_lag_s > 2.0:
+        raise ResourceGuardError(f"CONSUMER_LAG_STOP: {consumer_lag_s}; required finite [0,2] seconds")
 
     # 6. 解码三池状态
     pools_dict: Dict[str, PoolState] = {}
@@ -1339,6 +1542,12 @@ def sample_three_pools_samehash(
         ts = decode_signed_int24(getters["tickSpacing"])
         t0 = decode_address_word(getters["token0"])
         t1 = decode_address_word(getters["token1"])
+        expected_pool = RAMSES_TOP1_POOLS[p_addr]
+        if (t0 != expected_pool["token0"] or t1 != expected_pool["token1"]
+                or fee != expected_pool["fee"] or ts != expected_pool["tick_spacing"] or not unl):
+            raise RuntimeError(
+                f"POOL_IDENTITY_MISMATCH: pool={p_addr} token0={t0} token1={t1} fee={fee} spacing={ts} unlocked={unl}"
+            )
 
         raw_obj = PoolRawGetters(
             pool_address=p_addr,
@@ -1395,12 +1604,15 @@ def sample_three_pools_samehash(
             reverse_quote=rev,
         ))
 
+    quote_finished_epoch = time.time()
+    block_state.sample_finished_time_wall = quote_finished_epoch
+
     quote_result = BlockQuoteResult(
         block_number=head_number,
         block_hash=head_hash,
         parent_hash=parent_hash,
         quotes=size_quotes,
-        completed_time_wall=sample_finished_epoch,
+        completed_time_wall=quote_finished_epoch,
         arrived_time_wall=head_received_epoch,
         consumer_lag_ms=consumer_lag_s * 1000.0,
         head_received_time_wall=head_received_epoch,
@@ -1414,6 +1626,7 @@ def sample_three_pools_samehash(
         "is_same_hash": True,
         "raw_calls_count": len(raw_calls),
         "consumer_lag_s": consumer_lag_s,
+        "quote_completed_time_wall": quote_finished_epoch,
     }
     return block_state, quote_result, meta_info
 
@@ -1432,9 +1645,13 @@ def run_observer_loop(
     p4_file: Optional[Path] = None,
     expected_owner: Optional[str] = None,
     expected_source_sha: Optional[str] = None,
+    expected_helper_sha: Optional[str] = None,
+    expected_run: Optional[str] = None,
+    identity_provider=None,
+    own_stop_path: Optional[Path] = None,
     poll_interval_s: float = 0.05,
     out_dir: Optional[Path] = None,
-    allow_loopback_test_port: bool = True,
+    allow_loopback_test_port: bool = False,
 ) -> Dict[str, Any]:
     """
     Observer 运行循环：
@@ -1447,20 +1664,27 @@ def run_observer_loop(
     - 健康在循环期间失效立即退出，0 下一请求。
     """
     start_wall = time.time()
-    deadline_epoch = None
+    if max_seconds is None or not math.isfinite(float(max_seconds)) or float(max_seconds) <= 0:
+        raise ValueError("MAX_SECONDS_MUST_BE_FINITE_POSITIVE")
+    if max_blocks is None or int(max_blocks) <= 0:
+        raise ValueError("MAX_BLOCKS_MUST_BE_POSITIVE")
+    hard_deadline = datetime(2026, 10, 9, 0, 30, 0, tzinfo=timezone.utc).timestamp()
+    deadline_epoch = min(start_wall + float(max_seconds), hard_deadline)
     if max_seconds is not None:
-        deadline_epoch = start_wall + max_seconds
+        deadline_epoch = min(deadline_epoch, start_wall + float(max_seconds))
     if deadline_utc is not None:
-        try:
-            dt = datetime.fromisoformat(deadline_utc.replace("Z", "+00:00"))
-            utc_epoch = dt.timestamp()
-            deadline_epoch = min(deadline_epoch, utc_epoch) if deadline_epoch else utc_epoch
-        except Exception:
-            pass
+        dt = datetime.fromisoformat(deadline_utc.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            raise ValueError("DEADLINE_MUST_INCLUDE_UTC_OFFSET")
+        utc_epoch = dt.timestamp()
+        if not math.isfinite(utc_epoch) or utc_epoch <= start_wall:
+            raise ValueError("DEADLINE_MUST_BE_FUTURE_FINITE")
+        deadline_epoch = min(deadline_epoch, utc_epoch)
 
     sampled_blocks: List[BlockState] = []
     quote_results: List[BlockQuoteResult] = []
     seen_hashes = set()
+    sampling_gaps: List[Dict[str, Any]] = []
     exit_reason = "RUNNING"
     stop_halted = False
 
@@ -1485,6 +1709,10 @@ def run_observer_loop(
         if max_blocks is not None and len(sampled_blocks) >= max_blocks:
             exit_reason = f"MAX_BLOCKS_REACHED: {len(sampled_blocks)} >= {max_blocks}"
             break
+        if own_stop_path is not None and Path(own_stop_path).exists():
+            exit_reason = "OWN_STOP_FILE_PRESENT"
+            stop_halted = True
+            break
 
         # 每次循环前，重验守卫（P4/health/owner/root）
         # 一旦 health 缺失/失效/超时，或 P4 出现，立即退出循环，0 下一请求！
@@ -1495,12 +1723,15 @@ def run_observer_loop(
                 p4_path=p4_file,
                 expected_source_sha=expected_source_sha,
                 expected_owner=expected_owner,
+                expected_helper_sha=expected_helper_sha,
+                expected_run=expected_run,
+                identity_provider=identity_provider,
             )
             if not guard_check["network_allowed"]:
                 exit_reason = f"GUARD_FAIL_CLOSED: {guard_check['reason']}"
                 stop_halted = True
                 break
-            check_disk_and_resource_guards(strict_node_root85=False)
+            loop_resource_status = check_disk_and_resource_guards(strict_node_root85=True)
         except ResourceGuardError as e:
             exit_reason = f"GUARD_EXCEPTION_HALT: {e}"
             stop_halted = True
@@ -1508,19 +1739,47 @@ def run_observer_loop(
 
         # 尝试查询最新 head
         try:
-            head_block, _ = make_safe_rpc_call(
+            head_block, head_record = make_safe_rpc_call(
                 rpc_url, "eth_getBlockByNumber", ["latest", False],
                 gate_path=gate_marker_file,
                 health_path=health_file,
                 p4_path=p4_file,
                 expected_source_sha=expected_source_sha,
                 expected_owner=expected_owner,
+                expected_helper_sha=expected_helper_sha,
+                expected_run=expected_run,
+                identity_provider=identity_provider,
+                own_stop_path=own_stop_path,
+                request_deadline_epoch=deadline_epoch,
                 allow_loopback_test_port=allow_loopback_test_port,
             )
             h_hash = str(head_block.get("hash", "")).lower()
             if h_hash in seen_hashes:
                 time.sleep(poll_interval_s)
                 continue
+            if sampled_blocks:
+                previous = sampled_blocks[-1]
+                try:
+                    observed_number = int(str(head_block.get("number", "")), 0)
+                except (TypeError, ValueError):
+                    observed_number = -1
+                observed_parent = str(head_block.get("parentHash", "")).lower()
+                if observed_number != previous.block_number + 1 or observed_parent != previous.block_hash:
+                    sampling_gaps.append({
+                        "previous_block_number": previous.block_number,
+                        "previous_block_hash": previous.block_hash,
+                        "observed_block_number": observed_number,
+                        "observed_block_hash": h_hash,
+                        "observed_parent_hash": observed_parent,
+                        "raw_head_request": head_record,
+                        "status": "GAP_RECORDED_NO_INTERPOLATION",
+                    })
+                    exit_reason = (
+                        f"CHAIN_GAP_STOP: expected={previous.block_number + 1}/{previous.block_hash}; "
+                        f"observed={observed_number}/{observed_parent}"
+                    )
+                    stop_halted = True
+                    break
 
             # 发现新块！执行完整采样
             b_state, q_res, meta = sample_three_pools_samehash(
@@ -1530,8 +1789,14 @@ def run_observer_loop(
                 p4_path=p4_file,
                 expected_source_sha=expected_source_sha,
                 expected_owner=expected_owner,
+                expected_helper_sha=expected_helper_sha,
+                expected_run=expected_run,
+                identity_provider=identity_provider,
+                own_stop_path=own_stop_path,
+                request_deadline_epoch=deadline_epoch,
                 allow_loopback_test_port=allow_loopback_test_port,
                 test_sizes=test_sizes,
+                observed_head=(head_block, head_record),
             )
             seen_hashes.add(h_hash)
             sampled_blocks.append(b_state)
@@ -1568,22 +1833,25 @@ def run_observer_loop(
         1 for r in consecutive_eval["retained_analysis"]
         if r["forward_has_unknown"] or r["reverse_has_unknown"]
     )
+    aggregate_included = not consecutive_eval["is_degenerate"] and not sampling_gaps
 
+    continuity_verdict = "GAP_STOPPED" if sampling_gaps else consecutive_eval["chain_audit"]["verdict"]
     verdict_summary = (
         f"OBSERVER_RUN_LOOP: STATUS={'STOPPED' if stop_halted else 'COMPLETED'}; "
         f"EXIT_REASON={exit_reason}; "
         f"ELAPSED_S={elapsed_s:.3f}; "
         f"BLOCKS_SAMPLED={n_blocks}; "
-        f"CONTINUITY={consecutive_eval['chain_audit']['verdict']}; "
-        f"PROFITABLE_SIZES={profitable_count}; "
-        f"NEGATIVE_RETAINED_SIZES={negative_retained_count}; "
-        f"UNKNOWN_BOUNDARY_SIZES={unknown_count}; "
+        f"CONTINUITY={continuity_verdict}; "
+        f"DIAGNOSTIC_PROFITABLE_SIZES={profitable_count}; "
+        f"DIAGNOSTIC_NEGATIVE_RETAINED_SIZES={negative_retained_count}; "
+        f"DIAGNOSTIC_UNKNOWN_BOUNDARY_SIZES={unknown_count}; "
+        f"TOTAL_JUDGMENT={'INCLUDED' if aggregate_included else 'EXCLUDED_DEGENERATE_OR_GAP'}; "
         f"DEGENERACY={consecutive_eval['degeneracy_status']}; "
         f"CAPTURE_100_250MS={consecutive_eval['capture_100_250ms_verdict']}"
     )
 
     result = {
-        "author": "Antigravity",
+        "author": "Codex gpt-6-luna",
         "task": "T010_FORWARD_OBSERVER_RUN_LOOP",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "chain_id": CHAIN_ID_EXPECTED,
@@ -1593,8 +1861,17 @@ def run_observer_loop(
             "exit_reason": exit_reason,
             "blocks_sampled_count": n_blocks,
             "is_stopped_by_guard": stop_halted,
+            "sampling_gaps_count": len(sampling_gaps),
         },
+        "sampling_gaps": sampling_gaps,
         "chain_evaluation": consecutive_eval,
+        "diagnostic_counts": {"profitable_sizes": profitable_count,
+                              "negative_retained_sizes": negative_retained_count,
+                              "unknown_boundary_sizes": unknown_count},
+        "total_judgment_counts": {"included": aggregate_included,
+                                   "values": {"profitable_sizes": profitable_count,
+                                              "negative_retained_sizes": negative_retained_count,
+                                              "unknown_boundary_sizes": unknown_count} if aggregate_included else None},
         "consumer_lags": [
             {
                 "block_number": b.block_number,
@@ -1605,6 +1882,22 @@ def run_observer_loop(
             }
             for b in sampled_blocks
         ],
+        "samples": [
+            {
+                "block_number": b.block_number,
+                "block_hash": b.block_hash,
+                "parent_hash": b.parent_hash,
+                "head_evidence": "HTTP_LATEST_RESPONSE_COMPLETED",
+                "head_received_time_wall": b.head_received_time_wall,
+                "evaluation_start_time_wall": b.evaluation_start_time_wall,
+                "sample_finished_time_wall": b.sample_finished_time_wall,
+                "consumer_lag_s": b.consumer_lag_s,
+                "raw_calls": b.raw_calls,
+                "pool_raw_getters": {addr: asdict(pool.raw_getters) for addr, pool in b.pools.items()},
+            }
+            for b in sampled_blocks
+        ],
+        "resource_guard_last": locals().get("loop_resource_status"),
         "verdict": verdict_summary,
     }
 
@@ -1770,23 +2063,35 @@ def run_self_audit(
         1 for r in consecutive_eval["retained_analysis"]
         if r["forward_has_unknown"] or r["reverse_has_unknown"]
     )
+    actual_chain_blocks_n = sum(1 for block in consecutive_blocks if not block.is_synthetic)
+    synthetic_test_blocks_n = sum(1 for block in consecutive_blocks if block.is_synthetic)
+    preparation_checks = {
+        "three_pool_count_is_3": len(block_qb.pools) == 3,
+        "same_hash_valid": meta_qb["is_same_hash"],
+        "fee_uint8_counterexample_passed": c_fee["counterexample_passed"],
+        "boundary_unknown_counterexample_passed": interval_counterexample["counterexample_passed"],
+        "resource_guard_not_stopped": not resource_status["stopped"],
+    }
+    preparation_ready = all(preparation_checks.values())
+    aggregate_included = not consecutive_eval["is_degenerate"]
 
     verdict_summary = (
-        f"THREE_POOL_SAMEHASH_OBSERVER_PREPARATION: STATUS=READY; "
+        f"THREE_POOL_SAMEHASH_OBSERVER_PREPARATION: STATUS={'READY' if preparation_ready else 'BLOCKED'}; "
         f"CHAINS={consecutive_eval['chain_audit']['verdict']}; "
-        f"ACTUAL_CHAIN_BLOCKS_N=1; "
-        f"SYNTHETIC_TEST_BLOCKS_N=2 (TEST_ONLY); "
+        f"ACTUAL_CHAIN_BLOCKS_N={actual_chain_blocks_n}; "
+        f"SYNTHETIC_TEST_BLOCKS_N={synthetic_test_blocks_n} (TEST_ONLY); "
         f"TEST_SIZES={len(test_sizes)}; "
-        f"PROFITABLE_SIZES={profitable_count}; "
-        f"NEGATIVE_RETAINED_SIZES={negative_retained_count}; "
-        f"UNKNOWN_BOUNDARY_SIZES={unknown_count}; "
+        f"DIAGNOSTIC_PROFITABLE_SIZES={profitable_count}; "
+        f"DIAGNOSTIC_NEGATIVE_RETAINED_SIZES={negative_retained_count}; "
+        f"DIAGNOSTIC_UNKNOWN_BOUNDARY_SIZES={unknown_count}; "
+        f"TOTAL_JUDGMENT={'INCLUDED' if aggregate_included else 'EXCLUDED_DEGENERATE'}; "
         f"DEGENERACY={consecutive_eval['degeneracy_status']}; "
         f"CAPTURE_100_250MS={consecutive_eval['capture_100_250ms_verdict']} "
         f"(REASON: {consecutive_eval['capture_100_250ms_reason']})"
     )
 
     result = {
-        "author": "Antigravity",
+        "author": "Codex gpt-6-luna",
         "task": "T010_FORWARD_OBSERVER_PREPARATION",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "chain_id": CHAIN_ID_EXPECTED,
@@ -1823,6 +2128,11 @@ def run_self_audit(
             "interval_boundary_exceeded": interval_counterexample,
         },
         "consecutive_blocks_evaluation": consecutive_eval,
+        "preparation_checks": preparation_checks,
+        "total_judgment_counts": {"included": aggregate_included,
+                                   "values": {"profitable_sizes": profitable_count,
+                                              "negative_retained_sizes": negative_retained_count,
+                                              "unknown_boundary_sizes": unknown_count} if aggregate_included else None},
         "resource_guards": resource_status,
         "verdict": verdict_summary,
     }
@@ -1851,7 +2161,7 @@ def generate_startup_contract(
         "specification_name": "T010_FORWARD_OBSERVER_STARTUP_CONTRACT_v2",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "node_start": False,
-        "author": "Antigravity",
+        "author": "Codex gpt-6-luna",
         "target_chain_id": CHAIN_ID_EXPECTED,
         "target_chain_hex": CHAIN_ID_HEX_EXPECTED,
         "process_policy": {
@@ -1911,28 +2221,44 @@ def generate_startup_contract(
 # CLI Entrypoint
 # ---------------------------------------------------------------------------
 
-def main():
+def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loopback_test_port: bool = False):
     parser = argparse.ArgumentParser(description="T010 Three-Pool Read-Only Observer")
     parser.add_argument("--mode", choices=["run", "audit"], default="run", help="Execution mode: run loop or audit")
     parser.add_argument("--audit", action="store_true", help="Shortcut for --mode audit")
     parser.add_argument("--rpc-url", default="http://127.0.0.1:18600", help="RPC URL (default: http://127.0.0.1:18600)")
     parser.add_argument("--max-blocks", type=int, default=3, help="Max blocks to sample in run mode")
-    parser.add_argument("--max-seconds", type=float, default=10.0, help="Max execution seconds")
+    parser.add_argument("--max-seconds", type=float, default=10.0, help="Max execution seconds (1..25)")
     parser.add_argument("--deadline-utc", default=None, help="Deadline in ISO UTC (e.g. 2026-10-09T00:30:00Z)")
-    parser.add_argument("--gate-marker-file", default=None, help="Path to gate marker file")
-    parser.add_argument("--health-file", default=None, help="Path to health.json file")
-    parser.add_argument("--p4-file", default="P4_WINDOW", help="Path to P4_WINDOW file")
-    parser.add_argument("--expected-owner", default=None, help="Expected process owner / identity")
-    parser.add_argument("--expected-source-sha", default=None, help="Expected source SHA256")
+    parser.add_argument("--gate-marker-file", required=True, help="Path to reviewed gate identity marker")
+    parser.add_argument("--health-file", required=True, help="Path to fresh T009 health.json file")
+    parser.add_argument("--p4-file", required=True, help="Absolute path to P4_WINDOW marker")
+    parser.add_argument("--expected-owner", required=True, help="Expected owner argv token or identity name")
+    parser.add_argument("--expected-run", required=True, help="Expected exact T009 run ID")
+    parser.add_argument("--expected-source-sha", required=True, help="Expected SHA256 of this exact source file")
+    parser.add_argument("--expected-helper-sha", required=True, help="Expected SHA256 of reviewed helper")
+    parser.add_argument("--own-stop-file", default=None, help="Optional file whose presence stops this process before any next RPC")
     parser.add_argument("--out-dir", default=None, help="Output directory for results")
     parser.add_argument("--artifact-base", default="/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     mode = "audit" if args.audit else args.mode
 
     if mode == "audit":
         res = run_self_audit(args.artifact_base)
     else:
+        if not math.isfinite(args.max_seconds) or not 0 < args.max_seconds <= 25:
+            parser.error("--max-seconds must be finite and within (0, 25]")
+        if args.max_blocks <= 0:
+            parser.error("--max-blocks must be positive")
+        if not Path(args.p4_file).is_absolute():
+            parser.error("--p4-file must be absolute")
+        if args.deadline_utc:
+            try:
+                parsed_deadline = datetime.fromisoformat(args.deadline_utc.replace("Z", "+00:00"))
+                if parsed_deadline.tzinfo is None or parsed_deadline.timestamp() <= time.time():
+                    raise ValueError("deadline must be future and timezone-aware")
+            except (ValueError, OverflowError) as exc:
+                parser.error(f"invalid --deadline-utc: {exc}")
         gate_marker = Path(args.gate_marker_file) if args.gate_marker_file else None
         health = Path(args.health_file) if args.health_file else None
         p4 = Path(args.p4_file) if args.p4_file else None
@@ -1948,6 +2274,11 @@ def main():
             p4_file=p4,
             expected_owner=args.expected_owner,
             expected_source_sha=args.expected_source_sha,
+            expected_helper_sha=args.expected_helper_sha,
+            expected_run=args.expected_run,
+            own_stop_path=Path(args.own_stop_file) if args.own_stop_file else None,
+            identity_provider=identity_provider,
+            allow_loopback_test_port=allow_loopback_test_port,
             out_dir=out_dir,
         )
 
@@ -1957,7 +2288,12 @@ def main():
         out_p = Path(args.out_dir)
         out_p.mkdir(parents=True, exist_ok=True)
         (out_p / "RESULT.json").write_text(out_json, encoding="utf-8")
+    if mode == "run":
+        exit_reason = res["loop_metrics"]["exit_reason"]
+        if res["loop_metrics"]["is_stopped_by_guard"] or exit_reason.startswith("SAMPLE_ERROR"):
+            return 2
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
