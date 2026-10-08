@@ -1,7 +1,7 @@
-[DONE] T-006 首轮采样与候选初筛完成；唯一有界后台进程仍在运行，净利尚无正证据。
-结论：Base匿名feed可达；截至18:27:51Z共15 GET、4个不同orderHash，当前均无fill交易字段。
+[DONE] T-006 首轮匿名采样和有限Fill事件核验完成；唯一有界后台进程仍在运行，净利与订单终态没有正证据。
+结论：截至18:32:00Z共23 GET、6个不同orderHash；官方DutchV3 Fill ABI已核，正确1000块链上筛选因公共RPC transport错误未返回日志。
 机会证据：1单在decayStartBlock后约10秒仍见于feed；BNKR当前slot0 mark高于100 USDC输入成本，非执行报价且不支持正净利。
-下一步：PID 81174每30秒采样至01:00Z或预算停止；追踪订单终态和漏采，不把open页消失当成交。
+下一步：PID 81174每30秒采样至01:00Z或预算停止；open页消失仍标终态unknown，不据缺日志判断未成交。
 待批：暂无；非分页单页feed意味着历史与缺口未知。
 
 官方依据：Uniswap Filler FAQ说明 `GET https://api.uniswap.org/v2/orders` 开放订单poll无需key、4 RPS以上429并要求遇429停止/退避；Fillers Overview 将 Base 标为 chainId 8453、Dutch_V3，订单服务缓存且最多返回最近50单；OpenAPI明示 `/orders` 无分页，仅限最新一页。见 `docs/base/T006_UNISWAPX_SAMPLING_CN.md`。
@@ -10,7 +10,7 @@
 
 首个匿名真实GET于 `2026-10-08T18:20:06Z` 成功，request `806e2abd73564203bec8a1643f0182da` / attempt `46615623ef024d5fb4b1a77579a8962f`，返回合法JSON `{"orders":[]}`（13 bytes）。本scope首样本为0个开放Dutch_V3订单；这只是单时点缓存响应，不能解释为无市场机会。原始响应按SHA去重保存在 `raw/e031acd7d2a0a13081112896146071e885399a95d98315a55efcd0d0e1817b10.json`，请求/响应meta保存在 `meta/polls.jsonl`；共享events ledger已有同request ID的begin/success。
 
-有界采样后台已启动：PID `81174`（exec session `94881`），30秒间隔，截止 `2026-10-09T01:00:00Z`，最多800个GET（首个单次GET计入预算）、总数据100MB。运行配置记录 `meta/runs.jsonl`，进度记录 `meta/progress.jsonl`，订单响应变化与采样缺口写入 `meta/` 和 `gaps/`。截至 `2026-10-08T18:27:51Z` 累计15个GET、15个有效poll、4个不同orderHash、8个连续相同缓存payload标记、0次失败、0个Alchemy兜底；当前页有1单。每次响应页内orders总数求和为10，仅作为观察，不按poll数重复计算订单。raw payload按SHA仅保留5份。
+有界采样后台已启动：PID `81174`（exec session `94881`），30秒间隔，截止 `2026-10-09T01:00:00Z`，最多800个GET（首个单次GET计入预算）、总数据100MB。运行配置记录 `meta/runs.jsonl`，进度记录 `meta/progress.jsonl`，订单响应变化与采样缺口写入 `meta/` 和 `gaps/`。截至 `2026-10-08T18:32:00Z` 累计23个GET、23个有效poll、6个不同orderHash、连续相同缓存payload均按response hash去重、0次GET失败、0个Alchemy兜底；当前页内容以最新raw poll为准。每次响应页内orders总数求和为10，仅作为观察，不按poll数重复计算订单。raw payload按SHA仅保留5份。
 
 数据目录：`/Volumes/My Passport/Local-Migrations/base-research-data/T-006/{raw,meta,gaps}`；首轮已有5份去重raw响应、15条poll记录、订单变化日志与进度checkpoint。停止条件：截止2026-10-09T01:00Z、800 GET、100 MB、公共链核验100次、Alchemy兜底5次、HTTP403/429退避、连续3次失败停止。无cron和无限自愈。
 

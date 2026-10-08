@@ -32,3 +32,7 @@ Base 的官方订单类型为 chainId `8453`、`Dutch_V3`。请求过滤条件�
 - [Fillers Overview：Base chainId/orderType、最新50单、开放阶段](https://developers.uniswap.org/docs/liquidity/uniswapx/filling/overview)
 - [UniswapX OpenAPI：GET /orders schema](https://github.com/Uniswap/uniswapx-service/blob/main/swagger.json)
 - [Base Dutch V3 reactor deployments](https://github.com/Uniswap/UniswapX/blob/main/deployments.md)
+
+## 链上 Fill 事件有限核验（2026-10-08）
+
+UniswapX 官方 `ReactorEvents.sol` 定义 `Fill(bytes32 indexed orderHash, address indexed filler, address indexed swapper, uint256 nonce)`；Base Dutch V3 reactor 为 `0x000000008a8330B5d1F43A62Bf4C673A49f27ba0`。针对当时观察到的6个 `orderHash`，用 RpcPool 做了窄窗单合约 `eth_getLogs` 尝试。首个实际请求因本地hex范围构造错误落在52301320–52301383且返回403，明确标为无效scope；之后正确的52347000–52347999范围在 `base_tenderly` 返回 `transport_URLError`（request `de59dd97afca4a8d93d041f165af09e8` / attempt `c2d6aaa50953459585b53079ccb4c029`），未取得日志。该结果不构成“没有成交”的证据。订单从最新open页消失仍只标为终态unknown；本轮停止额外重试。原始尝试、topic、窗口和观察hash列表见外置 `T-006/raw/fill_event_crosscheck_20261008.json`，公共请求均记录在共享RpcPool ledger。
