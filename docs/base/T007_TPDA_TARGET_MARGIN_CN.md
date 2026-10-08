@@ -32,6 +32,19 @@
 
 PoolTogether 官方 [UniswapFlashLiquidation 文档](https://dev.pooltogether.com/protocol/reference/liquidator/uniswapflashliquidation/) 和 [官方实现源码](https://github.com/GenerationSoftware/pt-v5-flash-liquidator/blob/a4c783f/src/UniswapFlashLiquidation.sol)表明：helper 先接收 pair 的 `amountOut`，经 Uniswap V3 `exactInput` 取得至少 `amountIn` 后偿还 pair，余额达到 `profitMin` 才转给 receiver；不足时整笔回滚，但调用者仍支付原生币 gas。WETH/WETH 不能用单跳 V3 pool 自我兑换，至少需 WETH→中间资产→WETH 路径，每跳手续费与深度/冲击未知。官方 [OP 部署表](https://dev.pooltogether.com/protocol/deployments/optimism/)没有确认该 helper 在 OP 的部署地址，也没有这批样本的同 helper 成功 receipt。故本报告没有把回调融资等同零成本，也不把事件差额视为真实可执行净收益。
 
+## 异币候选的两笔已知费后 sender 观察
+
+在T-003b首批地址页中，WETH→非WETH pair `0x4ea260744d793c8963a3c63819359f00ee046771` 显示29条窗口内swap，`0x30f15f01855aec17c3d2ece226cc15ddda45c80c`显示8条。各选一笔不同hash，按RpcPool取 transaction detail；高活跃候选inline转账溢出后，只补了一次 token-transfers 资源页（11条、没有next cursor）。
+
+| 样本事件/输入输出资产 | 交易详情 | tx.from直接WETH净流 | API reported fee（gas×price+L1匹配） | direct WETH−fee proxy | 完整性 |
+|---|---|---:|---:|---:|---|
+| pair `0x4ea260…0046771`，tokenOut `0x449b…f5eb33d7`（API识别为przOP），输入WETH | `0x6211…ccbdd7238`，block 157918358 | 493,950,733,973 wei | 143,264,746,012 wei | 350,685,987,961 wei（0.000000350686 WETH） | tx status ok；11条独立 transfer 页，cursor耗尽；无其他tx.from直接ERC-20净变化 |
+| pair `0x30f15f…da45c80c`，tokenOut `0xa885…872296ae`（API识别为WELL），输入WETH | `0x322a…338cf5b54`，block 157301907 | 6,607,684,566 wei | 2,025,183,077 wei | 4,582,501,489 wei（0.000000004583 WETH） | tx status ok；7条inline、overflow=false；无其他tx.from直接ERC-20净变化 |
+
+两笔tx均 `is_pending_update=false`、`tx.value=0`、实际fee算式匹配。直接WETH−API fee proxy分别低于最小目标0.0001 WETH；它们说明这两笔历史观察不是目标规模候选，不代表全pair分布，也不构成策略净利：内部原生币流、operator与receiver的最终受益控制、helper成本、失败路径均未验证。跨币pair output raw未换算WETH/USD，不从token symbol或当前价格推历史价值。
+
+四次PRO GET均走RpcPool统一ledger并成功，其中2个唯一 transaction detail、1个必要 token-transfers补页和第二个hash的一次意外重复 detail。重复项 request/attempt=`0021646e3fe14123bbbdac0458eccac3` / `8477c85c2249477fb69ce363897759f5`；因首次exec仍运行而无stdout时又发起了一次，已如实计入资源，不作第二个样本。完整raw/meta见外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/selected-tx-detail/` 与 `candidate_summary.json`。
+
 ## 覆盖缺口与重算条件
 
 T-003b 当前在独立工作树补充OP 74-pair同一冻结窗口日志。T004离线factory manifest包含74个pair，其中3个WETH/WETH，71个WETH tokenIn到非WETH tokenOut；这是部署资产映射，不代表清算事件的实际兑换方向。异币tokenOut的symbol/decimals/历史兑换价值目前未知，不能对raw数量直接做WETH减法。正式重算需报告74地址分页覆盖、失败/游标缺口、冻结终点、唯一事件和hash数；当前已请求用一页补本地WETH/WETH pair的冻结尾部，而非重复拉801条全史。R-010 801笔交易详情完成后，用全量详情覆盖重算；仍需历史source cap与至少两块区块证据才能将静态事件升级为严格样本。T004外置资产映射 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/token_pair_inventory.json`（SHA-256 `a3eca9445306f6c1194cbcd88d2e15745a7e433b7fa11f14211486c3cb89d6c6`）。
