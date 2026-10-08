@@ -118,7 +118,9 @@ class RefreshDTests(unittest.TestCase):
         import io
         with tempfile.TemporaryDirectory() as temp:
             out_dir = Path(temp)
-            current_wall = [1000.0]
+            # Start 1.97s behind the latest block so the guard's first check passes.
+            # The next call's real 10rps wait crosses the 2s boundary.
+            current_wall = [1000.97]
             current_mono = [100.0]
 
             def advance_time(d):
@@ -137,14 +139,12 @@ class RefreshDTests(unittest.TestCase):
             client.guard.health_fn = lambda: {"load_per_cpu": 0.1, "mem_available_bytes": 10 * 1024**3}
             client.guard.disk_usage_fn = lambda _p: mock.Mock(total=1000, free=500)
 
-            # Seed head with block at t=1000 (age = 0.0s)
+            # Seed head at t=999 (age = 1.97s before the rate-limit wait).
             client.guard.seed_head({
                 "hash": "0x" + "a" * 64,
-                "timestamp": hex(1000),
+                "timestamp": hex(999),
             })
-
-            # Time advances so head age reaches 2.05s (> 2.0s)
-            advance_time(2.05)
+            client.last_call_monotonic = current_mono[0] - 0.05
 
             def mock_open(req, timeout=None):
                 body = json.loads(req.data.decode("utf-8"))
@@ -169,7 +169,8 @@ class RefreshDTests(unittest.TestCase):
 
             client._opener.open = mock_open
 
-            # Make an eth_call: age > 2.0 triggers refresh to current tip, then succeeds
+            # The 50ms rate wait pushes cached age over 2s. The locked guard must
+            # fetch the actual latest tip before permitting the business call.
             res = client.call_raw("eth_call", [{"to": "0x" + "1" * 40, "data": "0x"}, "latest"])
             self.assertTrue(res.get("ok"))
             self.assertEqual(res.get("result"), "0x01")
@@ -318,4 +319,3 @@ class RefreshDTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
