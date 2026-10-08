@@ -1784,6 +1784,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 timeout: Duration::from_millis(args.rpc_timeout_ms),
                 stop: stop_flag.clone(),
                 head_proofs: head_proofs.clone(),
+                enable_request_coalescing: false,
             },
         ))
     } else {

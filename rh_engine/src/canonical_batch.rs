@@ -35,6 +35,7 @@ pub(crate) struct WorkerConfig {
     pub(crate) timeout: Duration,
     pub(crate) stop: Arc<AtomicBool>,
     pub(crate) head_proofs: Arc<CanonicalHeadProofCache>,
+    pub(crate) enable_request_coalescing: bool,
 }
 
 struct FetchBlockContext<'a> {
@@ -216,6 +217,17 @@ pub struct CanonicalBatchWorker {
     filter_fingerprint: String,
     observations: Arc<Mutex<ObservationState>>,
     observation_bytes: Arc<AtomicUsize>,
+    coalesced_pending: Option<Arc<Mutex<Option<CanonicalRequest>>>>,
+}
+
+impl CanonicalBatchWorker {
+    pub fn requests_len(&self) -> usize {
+        self.requests.len()
+    }
+
+    pub fn results_len(&self) -> usize {
+        self.results.len()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -267,7 +279,15 @@ impl CanonicalBatchWorker {
             timeout,
             stop,
             head_proofs,
+            enable_request_coalescing,
         } = config;
+        let coalesced_pending: Option<Arc<Mutex<Option<CanonicalRequest>>>> =
+            if enable_request_coalescing {
+                Some(Arc::new(Mutex::new(None)))
+            } else {
+                None
+            };
+        let thread_coalesced_pending = coalesced_pending.clone();
         let (request_tx, request_rx) = bounded::<CanonicalRequest>(MAX_PENDING_BLOCKS);
         let (result_tx, result_rx) = bounded(MAX_PENDING_BLOCKS);
         let (wake_tx, wake_rx) = bounded::<()>(1);
@@ -302,10 +322,28 @@ impl CanonicalBatchWorker {
                     };
                 let mut startup_deadline: Option<Instant> = None;
                 while !stop.load(Ordering::Acquire) {
-                    let request = match request_rx.recv() {
+                    let mut request = match request_rx.recv() {
                         Ok(request) => request,
                         Err(_) => return,
                     };
+                    if let Some(pending_lock) = &thread_coalesced_pending {
+                        while let Ok(queued) = request_rx.try_recv() {
+                            if queued.through > request.through {
+                                request.through = queued.through;
+                                request.trigger_ns = queued.trigger_ns;
+                                request.trigger_source = queued.trigger_source;
+                            }
+                        }
+                        if let Ok(mut slot) = pending_lock.lock() {
+                            if let Some(pending) = slot.take() {
+                                if pending.through > request.through {
+                                    request.through = pending.through;
+                                    request.trigger_ns = pending.trigger_ns;
+                                    request.trigger_source = pending.trigger_source;
+                                }
+                            }
+                        }
+                    }
                     if request.through < next_block {
                         continue;
                     }
@@ -409,6 +447,20 @@ impl CanonicalBatchWorker {
                                     return;
                                 }
                                 let _ = wake_tx.try_send(());
+                                if let Some(pending_lock) = &thread_coalesced_pending {
+                                    while let Ok(queued) = request_rx.try_recv() {
+                                        if queued.through > request.through {
+                                            request.through = queued.through;
+                                        }
+                                    }
+                                    if let Ok(mut slot) = pending_lock.lock() {
+                                        if let Some(pending) = slot.take() {
+                                            if pending.through > request.through {
+                                                request.through = pending.through;
+                                            }
+                                        }
+                                    }
+                                }
                             }
                             Err(e) => {
                                 let _ = result_tx.send(Err(format!("block {next_block}: {e}")));
@@ -427,6 +479,7 @@ impl CanonicalBatchWorker {
             observations,
             observation_bytes,
             result_wake: wake_rx,
+            coalesced_pending,
         }
     }
 
@@ -455,14 +508,33 @@ impl CanonicalBatchWorker {
         trigger_source: String,
         startup_catchup: bool,
     ) -> Result<(), &'static str> {
-        match self.requests.try_send(CanonicalRequest {
+        let req = CanonicalRequest {
             through: block,
             trigger_ns,
             trigger_source,
             startup_catchup,
-        }) {
+        };
+        match self.requests.try_send(req) {
             Ok(()) => Ok(()),
-            Err(TrySendError::Full(_)) => Err("canonical verification queue overflow"),
+            Err(TrySendError::Full(overflow_req)) => {
+                if let Some(pending_lock) = &self.coalesced_pending {
+                    let mut slot = pending_lock
+                        .lock()
+                        .map_err(|_| "canonical verification coalesce lock poisoned")?;
+                    if let Some(existing) = slot.as_mut() {
+                        if overflow_req.through > existing.through {
+                            existing.through = overflow_req.through;
+                            existing.trigger_ns = overflow_req.trigger_ns;
+                            existing.trigger_source = overflow_req.trigger_source;
+                        }
+                    } else {
+                        *slot = Some(overflow_req);
+                    }
+                    Ok(())
+                } else {
+                    Err("canonical verification queue overflow")
+                }
+            }
             Err(TrySendError::Disconnected(_)) => Err("canonical verification worker disconnected"),
         }
     }
@@ -1438,6 +1510,7 @@ mod tests {
                 timeout: Duration::from_secs(2),
                 stop,
                 head_proofs: Arc::new(CanonicalHeadProofCache::default()),
+                enable_request_coalescing: false,
             },
         );
         let trigger_ns = rh_hotpath::clock::mono_ns();
@@ -1479,6 +1552,7 @@ mod tests {
                 timeout: Duration::from_secs(2),
                 stop,
                 head_proofs: proofs,
+                enable_request_coalescing: false,
             },
         );
         worker
@@ -1521,6 +1595,7 @@ mod tests {
                 timeout: Duration::from_secs(2),
                 stop,
                 head_proofs: proofs,
+                enable_request_coalescing: false,
             },
         );
         worker
@@ -1625,6 +1700,7 @@ mod tests {
             observations: Arc::new(Mutex::new(ObservationState::new(0))),
             observation_bytes: Arc::new(AtomicUsize::new(MAX_WS_OBSERVATION_BYTES)),
             result_wake,
+            coalesced_pending: None,
         };
         let event = rh_hotpath::event::NodeFullLogEvent {
             recv_ns: 1,
@@ -1663,6 +1739,7 @@ mod tests {
             observations: state.clone(),
             observation_bytes: observation_bytes.clone(),
             result_wake,
+            coalesced_pending: None,
         };
         let mut rpc = mock(vec![
             hdr(10, 12, 9),
@@ -1720,6 +1797,7 @@ mod tests {
             observations: state.clone(),
             observation_bytes: Arc::new(AtomicUsize::new(0)),
             result_wake,
+            coalesced_pending: None,
         };
         let mut rpc = mock(vec![
             hdr(10, 12, 9),
@@ -1734,7 +1812,7 @@ mod tests {
                 1,
                 &aa_addresses(),
                 Duration::from_secs(2),
-                state,
+                state.clone(),
                 no_count(),
             ),
         )
@@ -1772,6 +1850,7 @@ mod tests {
             observations: state.clone(),
             observation_bytes: Arc::new(AtomicUsize::new(0)),
             result_wake,
+            coalesced_pending: None,
         };
         let mut rpc = mock(vec![hdr(10, 12, 9), "[]".into(), hdr(10, 12, 9)]);
         fetch_block(
@@ -1837,5 +1916,344 @@ mod tests {
             Ok(_) => panic!("malformed identity unexpectedly sealed"),
         };
         assert!(error.contains("transactionHash missing"));
+    }
+
+    struct BlockingMockRpc {
+        unblock_rx: Receiver<()>,
+        fallback_replies: VecDeque<String>,
+    }
+    impl RpcClient for BlockingMockRpc {
+        fn call_raw(
+            &mut self,
+            method: &str,
+            _params: &[Value],
+        ) -> Result<(Option<String>, Option<String>), rh_replay::rpc::RpcError> {
+            if method == "eth_getLogs" {
+                let _ = self.unblock_rx.recv();
+            }
+            let reply = self.fallback_replies.pop_front().unwrap_or_else(|| "[]".into());
+            Ok((Some(reply), None))
+        }
+        fn set_call_deadline(&mut self, _deadline: Option<Instant>) {}
+    }
+
+    #[test]
+    fn reproduce_canonical_verification_queue_overflow_slow_rpc() {
+        // Reproduce queue overflow caused by slow RPC and uncoalesced single-block requests.
+        let (unblock_tx, unblock_rx) = bounded::<()>(0);
+        let rpc = BlockingMockRpc {
+            unblock_rx,
+            fallback_replies: VecDeque::from(vec![
+                hdr(9, 9, 8),
+                hdr(10, 10, 9),
+                "[]".into(),
+                hdr(10, 10, 9),
+            ]),
+        };
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker = CanonicalBatchWorker::spawn(
+            Box::new(rpc),
+            WorkerConfig {
+                addresses: Vec::new(),
+                epoch: 1,
+                anchor_block: 9,
+                expected_anchor_hash: [9; 32],
+                timeout: Duration::from_secs(5),
+                stop: stop.clone(),
+                head_proofs: Arc::new(CanonicalHeadProofCache::default()),
+                enable_request_coalescing: false,
+            },
+        );
+
+        let t0 = rh_hotpath::clock::mono_ns();
+        // Send requests until bounded channel capacity of 8 is saturated.
+        let mut admitted_count = 0usize;
+        let mut overflow_detected = false;
+        let mut overflow_block = 0u64;
+        let mut overflow_error = "";
+
+        std::thread::sleep(Duration::from_millis(50));
+        for blk in 10..=20 {
+            match worker.request_through(blk, t0, "test-slow-rpc") {
+                Ok(()) => {
+                    admitted_count += 1;
+                }
+                Err(err) => {
+                    overflow_detected = true;
+                    overflow_block = blk;
+                    overflow_error = err;
+                    break;
+                }
+            }
+        }
+
+        assert!(overflow_detected, "Queue overflow must be triggered when capacity is exhausted");
+        assert_eq!(overflow_error, "canonical verification queue overflow");
+        assert_eq!(worker.requests_len(), MAX_PENDING_BLOCKS);
+        assert_eq!(admitted_count, 8); // exactly 8 requests fill the channel while worker is blocked
+        assert_eq!(overflow_block, 18);
+
+        // Unblock worker to allow clean shutdown
+        drop(unblock_tx);
+        stop.store(true, Ordering::Release);
+    }
+
+    #[test]
+    fn reproduce_canonical_verification_queue_overflow_result_backpressure() {
+        // Reproduce queue overflow caused by unconsumed result backpressure blocking the worker.
+        let mut replies = vec![hdr(9, 9, 8)];
+        for b in 10..=25 {
+            replies.push(hdr(b, b as u8, (b - 1) as u8));
+            replies.push("[]".into());
+            replies.push(hdr(b, b as u8, (b - 1) as u8));
+        }
+        let rpc = mock(replies);
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker = CanonicalBatchWorker::spawn(
+            Box::new(rpc),
+            WorkerConfig {
+                addresses: Vec::new(),
+                epoch: 1,
+                anchor_block: 9,
+                expected_anchor_hash: [9; 32],
+                timeout: Duration::from_secs(5),
+                stop: stop.clone(),
+                head_proofs: Arc::new(CanonicalHeadProofCache::default()),
+                enable_request_coalescing: false,
+            },
+        );
+
+        let t0 = rh_hotpath::clock::mono_ns();
+        // Send a single batch request for blocks 10..=18 (9 blocks).
+        // Since results channel capacity is 8 and runner does NOT call try_result(),
+        // the worker will fill results with 8 items and block on the 9th result_tx.send().
+        worker.request_through(18, t0, "backpressure-trigger").unwrap();
+
+        // Wait until results queue is completely saturated (8 results).
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while worker.results_len() < MAX_PENDING_BLOCKS && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(worker.results_len(), MAX_PENDING_BLOCKS, "Results channel must be full (8)");
+
+        // Now worker is blocked on sending the 9th result and cannot drain request_rx.
+        // Send requests into requests channel until it overflows.
+        let mut overflow_detected = false;
+        let mut overflow_err = "";
+        for b in 19..=30 {
+            match worker.request_through(b, t0, "backpressure-saturate") {
+                Ok(()) => {}
+                Err(err) => {
+                    overflow_detected = true;
+                    overflow_err = err;
+                    break;
+                }
+            }
+        }
+
+        assert!(overflow_detected, "Queue overflow must be triggered via result backpressure");
+        assert_eq!(overflow_err, "canonical verification queue overflow");
+        assert_eq!(worker.requests_len(), MAX_PENDING_BLOCKS);
+
+        // Drain results to unblock worker and cleanly shutdown
+        while worker.try_result().is_ok() {}
+        stop.store(true, Ordering::Release);
+    }
+
+    #[test]
+    fn verify_normal_baseline_without_overflow() {
+        // Baseline normal run: fast RPC, prompt result consumption, 0 overflow.
+        let mut replies = vec![hdr(9, 9, 8)];
+        for b in 10..=15 {
+            replies.push(hdr(b, b as u8, (b - 1) as u8));
+            replies.push("[]".into());
+            replies.push(hdr(b, b as u8, (b - 1) as u8));
+        }
+        let rpc = mock(replies);
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker = CanonicalBatchWorker::spawn(
+            Box::new(rpc),
+            WorkerConfig {
+                addresses: Vec::new(),
+                epoch: 1,
+                anchor_block: 9,
+                expected_anchor_hash: [9; 32],
+                timeout: Duration::from_secs(2),
+                stop: stop.clone(),
+                head_proofs: Arc::new(CanonicalHeadProofCache::default()),
+                enable_request_coalescing: false,
+            },
+        );
+
+        let mut completed_blocks = Vec::new();
+        for b in 10..=15 {
+            assert!(worker.request_through(b, rh_hotpath::clock::mono_ns(), "baseline").is_ok());
+            worker.wake_receiver().recv_timeout(Duration::from_secs(1)).unwrap();
+            let res = worker.try_result().unwrap().unwrap();
+            completed_blocks.push(res.verified.block());
+        }
+
+        assert_eq!(completed_blocks, vec![10, 11, 12, 13, 14, 15]);
+        assert_eq!(worker.requests_len(), 0);
+        stop.store(true, Ordering::Release);
+    }
+
+    #[test]
+    fn verify_coalescing_prototype_resilience_under_slow_rpc() {
+        // Coalescing prototype enabled: handles burst requests without expanding channel
+        // while preserving 100% of canonical blocks and proofs.
+        let mut replies = vec![hdr(9, 9, 8)];
+        for b in 10..=25 {
+            replies.push(hdr(b, b as u8, (b - 1) as u8));
+            replies.push("[]".into());
+            replies.push(hdr(b, b as u8, (b - 1) as u8));
+        }
+        let rpc = mock(replies);
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker = CanonicalBatchWorker::spawn(
+            Box::new(rpc),
+            WorkerConfig {
+                addresses: Vec::new(),
+                epoch: 1,
+                anchor_block: 9,
+                expected_anchor_hash: [9; 32],
+                timeout: Duration::from_secs(5),
+                stop: stop.clone(),
+                head_proofs: Arc::new(CanonicalHeadProofCache::default()),
+                enable_request_coalescing: true,
+            },
+        );
+
+        let t0 = rh_hotpath::clock::mono_ns();
+        // Send 16 consecutive block requests (exceeding queue capacity 8)
+        for b in 10..=25 {
+            let res = worker.request_through(b, t0, "burst-coalesced");
+            assert!(res.is_ok(), "Request for block {b} must not overflow under coalescing");
+        }
+
+        // Collect all verified batches: all 16 blocks must be verified in strict sequence
+        let mut verified_blocks = Vec::new();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while verified_blocks.len() < 16 && Instant::now() < deadline {
+            while let Ok(result) = worker.try_result() {
+                let batch = result.unwrap();
+                verified_blocks.push(batch.verified.block());
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+
+        let expected_blocks: Vec<u64> = (10..=25).collect();
+        assert_eq!(verified_blocks, expected_blocks, "Zero dropped canonical blocks!");
+        stop.store(true, Ordering::Release);
+    }
+
+    #[test]
+    fn verify_integrity_anticase_parent_discontinuity() {
+        // Integrity anti-case: parent hash mismatch must fail-closed even under coalescing.
+        let rpc = mock(vec![
+            hdr(9, 9, 8),
+            hdr(10, 10, 9),
+            "[]".into(),
+            hdr(10, 10, 9),
+            hdr(11, 11, 0xee), // Corrupted parent: expects 10, got 0xee
+        ]);
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker = CanonicalBatchWorker::spawn(
+            Box::new(rpc),
+            WorkerConfig {
+                addresses: Vec::new(),
+                epoch: 1,
+                anchor_block: 9,
+                expected_anchor_hash: [9; 32],
+                timeout: Duration::from_secs(2),
+                stop: stop.clone(),
+                head_proofs: Arc::new(CanonicalHeadProofCache::default()),
+                enable_request_coalescing: true,
+            },
+        );
+
+        worker.request_through(11, rh_hotpath::clock::mono_ns(), "integrity-test").unwrap();
+        // Poll for results
+        let mut res10_opt = None;
+        let mut res11_err_opt = None;
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while (res10_opt.is_none() || res11_err_opt.is_none()) && Instant::now() < deadline {
+            while let Ok(result) = worker.try_result() {
+                match result {
+                    Ok(batch) => res10_opt = Some(batch.verified.block()),
+                    Err(err) => res11_err_opt = Some(err),
+                }
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+
+        assert_eq!(res10_opt, Some(10), "Block 10 should succeed");
+        let res11_err = res11_err_opt.expect("Block 11 must fail with error");
+        assert!(res11_err.contains("parent hash discontinuity"));
+        stop.store(true, Ordering::Release);
+    }
+
+    #[test]
+    fn verify_integrity_anticase_reorg_hash_mismatch() {
+        // Integrity anti-case: reorg during getLogs must fail-closed even under coalescing.
+        let rpc = mock(vec![
+            hdr(9, 9, 8),
+            hdr(10, 10, 9),
+            "[]".into(),
+            hdr(10, 0x99, 9), // Hash altered from 10 to 0x99 after getLogs
+        ]);
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker = CanonicalBatchWorker::spawn(
+            Box::new(rpc),
+            WorkerConfig {
+                addresses: Vec::new(),
+                epoch: 1,
+                anchor_block: 9,
+                expected_anchor_hash: [9; 32],
+                timeout: Duration::from_secs(2),
+                stop: stop.clone(),
+                head_proofs: Arc::new(CanonicalHeadProofCache::default()),
+                enable_request_coalescing: true,
+            },
+        );
+
+        worker.request_through(10, rh_hotpath::clock::mono_ns(), "reorg-test").unwrap();
+        worker.wake_receiver().recv_timeout(Duration::from_secs(1)).unwrap();
+        let err = match worker.try_result().unwrap() {
+            Err(e) => e,
+            Ok(_) => panic!("expected reorg error"),
+        };
+        assert!(err.contains("canonical hash changed during getLogs"));
+        stop.store(true, Ordering::Release);
+    }
+
+    #[test]
+    fn verify_integrity_anticase_fence_span_exceeded() {
+        // Integrity anti-case: catchup span exceeding MAX_CATCHUP_BLOCKS (32) must be rejected.
+        let rpc = mock(vec![hdr(9, 9, 8)]);
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker = CanonicalBatchWorker::spawn(
+            Box::new(rpc),
+            WorkerConfig {
+                addresses: Vec::new(),
+                epoch: 1,
+                anchor_block: 9,
+                expected_anchor_hash: [9; 32],
+                timeout: Duration::from_secs(2),
+                stop: stop.clone(),
+                head_proofs: Arc::new(CanonicalHeadProofCache::default()),
+                enable_request_coalescing: true,
+            },
+        );
+
+        // From 10 to 45 is 36 blocks > 32
+        worker.request_through(45, rh_hotpath::clock::mono_ns(), "span-test").unwrap();
+        worker.wake_receiver().recv_timeout(Duration::from_secs(1)).unwrap();
+        let err = match worker.try_result().unwrap() {
+            Err(e) => e,
+            Ok(_) => panic!("expected span fence error"),
+        };
+        assert!(err.contains("canonical catch-up gap exceeds 32 blocks"));
+        stop.store(true, Ordering::Release);
     }
 }
