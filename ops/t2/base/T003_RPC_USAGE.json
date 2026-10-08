@@ -1,0 +1,30 @@
+{
+  "task": "T-003",
+  "status": "first_round_evidence_limited",
+  "provider_alias": "env-file:RPC_BASE_ALCHEMY_HTTP",
+  "chain_id": 8453,
+  "calls_total": 225,
+  "calls_by_method": {
+    "eth_chainId": 9,
+    "eth_blockNumber": 5,
+    "eth_getLogs": 13,
+    "web3_sha3": 8,
+    "eth_call": 101,
+    "eth_getBlockByNumber": 53,
+    "eth_getTransactionByHash": 2,
+    "eth_getTransactionReceipt": 5,
+    "eth_getCode": 29
+  },
+  "call_budget_first_round": 5000,
+  "calls_remaining_first_round": 4775,
+  "budget_bytes": 5368709120,
+  "data_bytes": 35041,
+  "data_file_count": 16,
+  "date_utc": "2026-10-08",
+  "formal_full_history_scan_started": false,
+  "historical_logs_scanned_as_complete_range": false,
+  "data_directory": "/Volumes/My Passport/Local-Migrations/base-research-data/T-003",
+  "usage_state_source": "rpc_usage_state.json (cumulative durable counter; do not add it again to probe ledgers)",
+  "scope_note": "Includes T-003 direct RPC probes, pair inventory, selected pair window, block/code checks, transaction enrichment, and receipt fee check. Selected-window evidence only; not full-history census. OP was not queried because configured OP alias returned Base chainId 8453 in prior verification and public endpoint was unavailable.",
+  "rpc_calls_are_requests_not_cu": "Alchemy CU billing is not measured in this ledger."
+}
