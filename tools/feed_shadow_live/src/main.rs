@@ -1,8 +1,11 @@
 use feed_shadow_live::auto_driver::{AutoFeedDriver, SequenceHeightMap};
-use feed_shadow_live::{ObservationState, PrefetchBridge, MAX_LINE_BYTES, MAX_RUNTIME_SECS};
+use feed_shadow_live::{ObservationState, PrefetchBridge, MAX_LINE_BYTES};
+#[path = "causal_input.rs"]
+mod causal_input;
 use serde_json::{json, Value};
+use std::collections::{BTreeMap, VecDeque};
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{
     atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -14,30 +17,340 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 const P4_DEFAULT: &str = "/data/census_work/P4_WINDOW";
 const PIPE_BACKLOG_LIMIT: Duration = Duration::from_secs(1);
 const CHANNELS_READY_TIMEOUT: Duration = Duration::from_secs(15);
+const MAPPING_READY_TIMEOUT: Duration = Duration::from_secs(15);
+const RUNNER_MAX_RUNTIME_SECS: u64 = 1830; // 15s readiness + 1800s collector + 15s drain
 const MAX_QUEUED_BYTES: usize = 32 * 1024 * 1024;
 const BASE_COLLECTOR: &str = include_str!("../collector_readonly.py");
-const ARBOS_PROBE: &str = include_str!("../../feed_arbos_probe/probe.py");
+const SUCCESSOR_PROBE: &str = include_str!("../../feed_arbos_probe/successor_probe.py");
+const SUCCESSOR_PROBE_COMMON: &str = include_str!("../../feed_arbos_probe/probe.py");
 fn channels_ready_timed_out(has_collector: bool, channels_ready: bool, elapsed: Duration) -> bool {
     has_collector && !channels_ready && elapsed > CHANNELS_READY_TIMEOUT
 }
 
-const PROBE_BOOTSTRAP: &str = r#"import os,sys
+const SUCCESSOR_PROBE_BOOTSTRAP: &str = r#"import os,sys,types
 fd=sys.stdin.fileno()
-line=bytearray()
-while not line.endswith(b"\n"):
-    part=os.read(fd,1)
-    if not part: raise SystemExit(70)
-    line.extend(part)
-n=int(line)
-source=bytearray()
-while len(source)<n:
-    part=os.read(fd,n-len(source))
-    if not part: raise SystemExit(71)
-    source.extend(part)
-sys.argv=["probe.py","--observer-ready-stdin"]
-namespace={"__name__":"__main__","__file__":"probe.py"}
-exec(compile(bytes(source),"probe.py","exec"),namespace,namespace)
+def read_source():
+    line=bytearray()
+    while not line.endswith(b"\n"):
+        part=os.read(fd,1)
+        if not part: raise SystemExit(70)
+        line.extend(part)
+    n=int(line)
+    source=bytearray()
+    while len(source)<n:
+        part=os.read(fd,n-len(source))
+        if not part: raise SystemExit(71)
+        source.extend(part)
+    return bytes(source)
+common=read_source()
+module=types.ModuleType("probe")
+module.__file__="probe.py"
+sys.modules["probe"]=module
+exec(compile(common,"probe.py","exec"),module.__dict__)
+source=read_source()
+sys.argv=["successor_probe.py","--observer-control-fd","0"]
+namespace={"__name__":"__main__","__file__":"successor_probe.py"}
+exec(compile(bytes(source),"successor_probe.py","exec"),namespace,namespace)
 "#;
+
+fn runner_deadline_secs(capture_secs: u64) -> u64 {
+    capture_secs
+        .saturating_add(CHANNELS_READY_TIMEOUT.as_secs())
+        .saturating_add(15)
+}
+fn runner_deadline_expired(elapsed: Duration, capture_secs: u64) -> bool {
+    elapsed >= Duration::from_secs(runner_deadline_secs(capture_secs))
+}
+
+#[derive(Clone, Debug)]
+struct PendingFeedHealth {
+    sequence: u64,
+    hash: Option<String>,
+    source_mono_ns: Option<u64>,
+}
+
+#[derive(Clone, Debug)]
+struct ObservedHeadHealth {
+    number: u64,
+    hash: String,
+    parent_hash: String,
+    raw: Value,
+    source_mono_ns: u64,
+    received_mono_ns: u64,
+}
+
+/// Runtime health-only sequence/height mapping. It is learned exclusively from
+/// equal feed outer block hashes and canonical-linked newHeads; it never amends
+/// the feed-arrival simulation input.
+#[derive(Default)]
+struct FeedHeadHealth {
+    feeds: BTreeMap<u64, PendingFeedHealth>,
+    heads: BTreeMap<u64, ObservedHeadHealth>,
+    pending: VecDeque<u64>,
+    mapping_offset: Option<i64>,
+    mapping_samples: usize,
+    overdue_matched: Option<(u64, u64)>,
+    mapping_locked_received_mono_ns: Option<u64>,
+}
+
+impl FeedHeadHealth {
+    fn observe_feed(&mut self, event: &Value, received_mono_ns: u64) -> Result<(), String> {
+        let raw = parse_embedded_json(event, "raw")?;
+        let seq = raw
+            .pointer("/messages/0/sequenceNumber")
+            .and_then(Value::as_u64)
+            .or_else(|| event.get("seq").and_then(Value::as_u64))
+            .ok_or("feed sequence missing for runtime health mapping")?;
+        let hash = [
+            "/blockHash",
+            "/block_hash",
+            "/header/blockHash",
+            "/header/block_hash",
+            "/messages/0/blockHash",
+            "/messages/0/block_hash",
+        ]
+        .iter()
+        .find_map(|path| raw.pointer(path).and_then(Value::as_str))
+        .filter(|s| valid_hash_string(s))
+        .map(str::to_ascii_lowercase);
+        let feed = PendingFeedHealth {
+            sequence: seq,
+            hash,
+            source_mono_ns: event.get("mono_ns").and_then(Value::as_u64),
+        };
+        if let Some(previous) = self.feeds.insert(seq, feed) {
+            if previous.hash != self.feeds.get(&seq).and_then(|f| f.hash.clone()) {
+                self.mapping_offset = None;
+                self.mapping_samples = 0;
+                self.mapping_locked_received_mono_ns = None;
+                self.overdue_matched = None;
+            }
+        }
+        if !self.pending.contains(&seq) {
+            self.pending.push_back(seq);
+        }
+        while self.feeds.len() > 4096 {
+            if let Some(first) = self.feeds.keys().next().copied() {
+                self.feeds.remove(&first);
+                self.pending.retain(|s| *s != first);
+            }
+        }
+        self.reconcile(received_mono_ns)
+    }
+
+    fn observe_head(&mut self, event: &Value, received_mono_ns: u64) -> Result<(), String> {
+        let raw = parse_embedded_json(event, "raw")?;
+        let header = raw
+            .pointer("/params/result")
+            .or_else(|| raw.pointer("/result"))
+            .ok_or("newHeads result missing for runtime health mapping")?;
+        let number = event
+            .get("block_number")
+            .and_then(Value::as_u64)
+            .or_else(|| parse_quantity(header.get("number")))
+            .ok_or("newHeads number missing for runtime health mapping")?;
+        let hash = header
+            .get("hash")
+            .and_then(Value::as_str)
+            .filter(|s| valid_hash_string(s))
+            .ok_or("newHeads hash missing/invalid")?
+            .to_ascii_lowercase();
+        let parent_hash = header
+            .get("parentHash")
+            .and_then(Value::as_str)
+            .filter(|s| valid_hash_string(s))
+            .ok_or("newHeads parentHash missing/invalid")?
+            .to_ascii_lowercase();
+        let source_mono_ns = event
+            .get("mono_ns")
+            .and_then(Value::as_u64)
+            .ok_or("newHeads original mono_ns missing")?;
+        if let Some(old) = self.heads.get(&number) {
+            if old.hash != hash {
+                self.heads.clear();
+                self.mapping_offset = None;
+                self.mapping_samples = 0;
+                self.mapping_locked_received_mono_ns = None;
+                self.overdue_matched = None;
+            }
+        }
+        self.heads.insert(
+            number,
+            ObservedHeadHealth {
+                number,
+                hash,
+                parent_hash,
+                raw,
+                source_mono_ns,
+                received_mono_ns,
+            },
+        );
+        while self.heads.len() > 256 {
+            if let Some(first) = self.heads.keys().next().copied() {
+                self.heads.remove(&first);
+            }
+        }
+        self.reconcile(received_mono_ns)
+    }
+
+    fn reconcile(&mut self, received_mono_ns: u64) -> Result<(), String> {
+        let mut pairs = Vec::new();
+        for feed in self.feeds.values() {
+            let Some(hash) = feed.hash.as_ref() else {
+                continue;
+            };
+            if let Some(head) = self.heads.values().find(|head| &head.hash == hash) {
+                if let Some(feed_mono) = feed.source_mono_ns {
+                    let delay = head.source_mono_ns.saturating_sub(feed_mono);
+                    if delay > 1_000_000_000
+                        && self.overdue_matched.is_none_or(|(_, old)| delay > old)
+                    {
+                        self.overdue_matched = Some((feed.sequence, delay));
+                    }
+                }
+                pairs.push((
+                    feed.sequence,
+                    head.number,
+                    head.hash.clone(),
+                    head.parent_hash.clone(),
+                ));
+                self.pending.retain(|seq| *seq != feed.sequence);
+            }
+        }
+        pairs.sort_by_key(|p| p.0);
+        let mut candidate = None;
+        for window in pairs.windows(3) {
+            let linked = window[1].0 == window[0].0 + 1
+                && window[2].0 == window[1].0 + 1
+                && window[1].1 == window[0].1 + 1
+                && window[2].1 == window[1].1 + 1
+                && window[1].3 == window[0].2
+                && window[2].3 == window[1].2;
+            if linked {
+                let offset = i64::try_from(window[0].1)
+                    .ok()
+                    .and_then(|h| {
+                        i64::try_from(window[0].0)
+                            .ok()
+                            .and_then(|s| h.checked_sub(s))
+                    })
+                    .ok_or("runtime mapping offset overflow")?;
+                if candidate.is_some_and(|old| old != offset) {
+                    return Err("runtime sequence-height mapping is non-unique/reorged".into());
+                }
+                candidate = Some(offset);
+            }
+        }
+        if let Some(offset) = candidate {
+            if self.mapping_offset.is_some_and(|old| old != offset) {
+                return Err("runtime sequence-height mapping changed after lock".into());
+            }
+            if self.mapping_offset.is_none() {
+                self.mapping_locked_received_mono_ns = Some(received_mono_ns);
+            }
+            self.mapping_offset = Some(offset);
+            self.mapping_samples = pairs.len();
+        } else {
+            self.overdue_matched = None;
+        }
+        Ok(())
+    }
+
+    fn causal_parent_context(
+        &self,
+        event: &Value,
+        received_mono_ns: u64,
+    ) -> (
+        Option<u64>,
+        bool,
+        Option<causal_input::CachedHeader>,
+        Option<causal_input::CachedHeader>,
+    ) {
+        let seq = event.get("seq").and_then(Value::as_u64);
+        let mapped_height = seq.and_then(|s| {
+            let offset = self.mapping_offset?;
+            let value = i64::try_from(s).ok()?.checked_add(offset)?;
+            u64::try_from(value).ok()
+        });
+        let locked_before_feed = self.mapping_offset.is_some()
+            && self
+                .mapping_locked_received_mono_ns
+                .is_some_and(|locked| locked < received_mono_ns);
+        let Some(parent_number) = mapped_height.and_then(|height| height.checked_sub(1)) else {
+            return (mapped_height, locked_before_feed, None, None);
+        };
+        let parent = self.heads.get(&parent_number);
+        let previous = parent_number
+            .checked_sub(1)
+            .and_then(|number| self.heads.get(&number));
+        let (Some(parent), Some(previous)) = (parent, previous) else {
+            return (mapped_height, locked_before_feed, None, None);
+        };
+        if parent.received_mono_ns >= received_mono_ns
+            || previous.received_mono_ns >= received_mono_ns
+        {
+            return (mapped_height, locked_before_feed, None, None);
+        }
+        let to_cached = |head: &ObservedHeadHealth| causal_input::CachedHeader {
+            raw: head.raw.clone(),
+            received_mono_ns: head.received_mono_ns,
+            source_mono_ns: head.source_mono_ns,
+        };
+        (
+            mapped_height,
+            locked_before_feed,
+            Some(to_cached(parent)),
+            Some(to_cached(previous)),
+        )
+    }
+
+    fn pending_overdue(&self, now_mono_ns: u64) -> Option<(u64, u64)> {
+        self.mapping_offset?;
+        let pending = self
+            .pending
+            .iter()
+            .filter_map(|seq| {
+                let feed = self.feeds.get(seq)?;
+                let age = feed
+                    .source_mono_ns
+                    .and_then(|since| now_mono_ns.checked_sub(since))
+                    .unwrap_or(u64::MAX);
+                (age > 1_000_000_000).then_some((*seq, age))
+            })
+            .max_by_key(|(_, age)| *age);
+        match (pending, self.overdue_matched) {
+            (Some(a), Some(b)) => Some(if a.1 >= b.1 { a } else { b }),
+            (Some(a), None) => Some(a),
+            (None, Some(b)) => Some(b),
+            (None, None) => None,
+        }
+    }
+
+    fn missing_hash_count(&self) -> usize {
+        self.feeds.values().filter(|f| f.hash.is_none()).count()
+    }
+}
+
+fn parse_embedded_json(event: &Value, key: &str) -> Result<Value, String> {
+    let value = event
+        .get(key)
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("{key} missing/not string"))?;
+    serde_json::from_str(value).map_err(|e| format!("{key} JSON invalid: {e}"))
+}
+
+fn valid_hash_string(value: &str) -> bool {
+    value.len() == 66
+        && value.starts_with("0x")
+        && value[2..].bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn parse_quantity(value: Option<&Value>) -> Option<u64> {
+    let value = value?;
+    value
+        .as_u64()
+        .or_else(|| u64::from_str_radix(value.as_str()?.strip_prefix("0x")?, 16).ok())
+}
 
 #[derive(Debug)]
 enum StreamMessage {
@@ -149,7 +462,10 @@ fn start_collector(inputs_dir: &str, p4_path: &str) -> Result<Child, String> {
     Ok(child)
 }
 
-fn start_probe(p4_path: &str, ready_event: &Value) -> Result<Child, String> {
+fn start_successor_probe(
+    p4_path: &str,
+    ready_event: &Value,
+) -> Result<(Child, ChildStdin), String> {
     if p4_present(p4_path) {
         return Err("P4_WINDOW_PRESENT_BEFORE_PROBE".into());
     }
@@ -160,35 +476,45 @@ fn start_probe(p4_path: &str, ready_event: &Value) -> Result<Child, String> {
         None => return Err("ROOT_USAGE_UNAVAILABLE_BEFORE_PROBE".into()),
         _ => {}
     }
-    spawn_inmemory_probe(ARBOS_PROBE, ready_event)
+    spawn_inmemory_successor_probe(SUCCESSOR_PROBE, ready_event)
 }
 
-fn spawn_inmemory_probe(source: &str, ready_event: &Value) -> Result<Child, String> {
-    spawn_inmemory_probe_with_bootstrap(source, ready_event, PROBE_BOOTSTRAP)
-}
-
-fn spawn_inmemory_probe_with_bootstrap(
+fn spawn_inmemory_successor_probe(
     source: &str,
     ready_event: &Value,
-    bootstrap: &str,
-) -> Result<Child, String> {
+) -> Result<(Child, ChildStdin), String> {
+    spawn_inmemory_successor_probe_with_tail(source, ready_event, &[])
+}
+
+fn spawn_inmemory_successor_probe_with_tail(
+    source: &str,
+    ready_event: &Value,
+    tail: &[u8],
+) -> Result<(Child, ChildStdin), String> {
     let mut child = Command::new("python3")
-        .args(["-u", "-c", bootstrap])
+        .args(["-B", "-u", "-c", SUCCESSOR_PROBE_BOOTSTRAP])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .env("PYTHONDONTWRITEBYTECODE", "1")
         .spawn()
         .map_err(|e| format!("start in-memory ArbOS tx0 probe: {e}"))?;
+    let mut stdin = child
+        .stdin
+        .take()
+        .ok_or("successor probe stdin unavailable")?;
     let setup = (|| -> Result<(), String> {
-        let mut stdin = child.stdin.take().ok_or("probe stdin unavailable")?;
-        write!(stdin, "{}\n", source.len()).map_err(|e| e.to_string())?;
-        stdin
-            .write_all(source.as_bytes())
-            .map_err(|e| e.to_string())?;
-        serde_json::to_writer(&mut stdin, ready_event).map_err(|e| e.to_string())?;
-        stdin.write_all(b"\n").map_err(|e| e.to_string())?;
-        drop(stdin);
+        let mut payload =
+            Vec::with_capacity(SUCCESSOR_PROBE_COMMON.len() + source.len() + tail.len() + 128);
+        writeln!(payload, "{}", SUCCESSOR_PROBE_COMMON.len()).map_err(|e| e.to_string())?;
+        payload.extend_from_slice(SUCCESSOR_PROBE_COMMON.as_bytes());
+        writeln!(payload, "{}", source.len()).map_err(|e| e.to_string())?;
+        payload.extend_from_slice(source.as_bytes());
+        serde_json::to_writer(&mut payload, ready_event).map_err(|e| e.to_string())?;
+        payload.push(b'\n');
+        payload.extend_from_slice(tail);
+        stdin.write_all(&payload).map_err(|e| e.to_string())?;
+        stdin.flush().map_err(|e| e.to_string())?;
         Ok(())
     })();
     if let Err(error) = setup {
@@ -196,7 +522,7 @@ fn spawn_inmemory_probe_with_bootstrap(
         let _ = child.wait();
         return Err(error);
     }
-    Ok(child)
+    Ok((child, stdin))
 }
 
 fn read_child_lines(
@@ -306,7 +632,11 @@ fn stop_collector(pid: Option<u32>) {
 #[cfg(not(unix))]
 fn stop_collector(_pid: Option<u32>) {}
 
-fn make_probe_ready_event(start: &Value, channels_ready: &Value, received_mono_ns: u64) -> Value {
+fn make_successor_ready_event(
+    start: &Value,
+    channels_ready: &Value,
+    received_mono_ns: u64,
+) -> Value {
     json!({
         "schema":"feed_shadow_live.event.v1",
         "kind":"observed",
@@ -314,6 +644,41 @@ fn make_probe_ready_event(start: &Value, channels_ready: &Value, received_mono_n
         "clock_domain":"host_monotonic",
         "collector":channels_ready,
         "collector_start":start,
+        "observer_health":{"status":"active","channels":["feed","8548logs"],"sequence":1},
+    })
+}
+
+fn write_successor_heartbeat(
+    input: &mut ChildStdin,
+    sequence: u64,
+    head: &Value,
+) -> Result<(), String> {
+    let mono_ns = head
+        .get("mono_ns")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| "collector head is missing source mono_ns".to_string())?;
+    let heartbeat = json!({
+        "kind":"observer_health",
+        "status":"active",
+        "sequence":sequence,
+        "head_mono_ns":mono_ns,
+        "head_number":head.get("block_number"),
+        "head_hash":head.get("block_hash"),
+        "clock_domain":"collector_host_monotonic",
+    });
+    serde_json::to_writer(&mut *input, &heartbeat).map_err(|e| e.to_string())?;
+    input.write_all(b"\n").map_err(|e| e.to_string())?;
+    input.flush().map_err(|e| e.to_string())
+}
+
+fn successor_probe_event_envelope(record: Value, received_mono_ns: u64) -> Value {
+    json!({
+        "schema":"feed_shadow_live.event.v1",
+        "kind":"observed",
+        "source":"successor_probe",
+        "received_mono_ns":received_mono_ns,
+        "clock_domain":"host_monotonic",
+        "probe":record,
     })
 }
 
@@ -333,11 +698,17 @@ fn process_events(
     let mut prefetch = PrefetchBridge::default();
     let mut collector_start: Option<Value> = None;
     let mut auto_feed = AutoFeedDriver::new(sequence_mapping);
+    let mut feed_head_health = FeedHeadHealth::default();
+    let mut channels_ready_mono_ns: Option<u64> = None;
+    let mut mapping_health_error: Option<String> = None;
+    let mut mapping_announced = false;
     let mut probe: Option<Child> = None;
+    let mut probe_control: Option<ChildStdin> = None;
+    let mut probe_health_sequence = 1_u64;
     let mut end_seen = false;
     let mut input_closed = false;
     let mut next_disk_check = Instant::now();
-    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"runner_start","mono_ns":mono_ns(started),"wall_ns":wall_ns(),"same_host_clock":false,"same_host_clock_candidate":same_host_candidate,"duration_limit_s":MAX_RUNTIME_SECS,"max_line_bytes":MAX_LINE_BYTES,"rpc_methods_allowlist":feed_shadow_live::PREFETCH_RPC_ALLOWLIST,"simulation_status":"AUTO_FEED_INPUT_DIAGNOSTIC_ONLY","sequence_mapping_configured":auto_feed.mapping_configured()})).map_err(|e| e.to_string())?;
+    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"runner_start","mono_ns":mono_ns(started),"wall_ns":wall_ns(),"same_host_clock":false,"same_host_clock_candidate":same_host_candidate,"duration_limit_s":RUNNER_MAX_RUNTIME_SECS,"collector_capture_limit_s":1800,"max_line_bytes":MAX_LINE_BYTES,"rpc_methods_allowlist":feed_shadow_live::PREFETCH_RPC_ALLOWLIST,"simulation_status":"AUTO_FEED_INPUT_DIAGNOSTIC_ONLY","sequence_mapping_configured":auto_feed.mapping_configured(),"runtime_hash_mapping_required":same_host_candidate})).map_err(|e| e.to_string())?;
     if p4_present(p4_path) {
         emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"P4_WINDOW_PRESENT_AT_START","path":p4_path,"mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
         if let Some(mut c) = child {
@@ -347,6 +718,36 @@ fn process_events(
         return Ok(());
     }
     loop {
+        let now = mono_ns(started);
+        if launch_probe {
+            if let Some(ready_ns) = channels_ready_mono_ns {
+                if feed_head_health.mapping_offset.is_none()
+                    && now.saturating_sub(ready_ns) > MAPPING_READY_TIMEOUT.as_nanos() as u64
+                {
+                    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"health_unknown","reason":"RUNTIME_SEQUENCE_HEIGHT_MAPPING_NOT_PROVEN","mapping_wait_ns":now.saturating_sub(ready_ns),"matching_pairs":feed_head_health.mapping_samples,"feeds_missing_outer_hash":feed_head_health.missing_hash_count(),"detail":mapping_health_error})).map_err(|e| e.to_string())?;
+                    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"RUNTIME_SEQUENCE_HEIGHT_MAPPING_TIMEOUT","mono_ns":now})).map_err(|e| e.to_string())?;
+                    if let Some(c) = child.as_mut() {
+                        let _ = c.kill();
+                    }
+                    if let Some(p) = probe.as_mut() {
+                        let _ = p.kill();
+                    }
+                    break;
+                }
+                if state.same_host_clock {
+                    if let Some((seq, age)) = feed_head_health.pending_overdue(now) {
+                        emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"FEED_TO_HEAD_PENDING_OVER_1S","feed_seq":seq,"age_ns":age,"mapping_offset":feed_head_health.mapping_offset,"mapping_samples":feed_head_health.mapping_samples,"mono_ns":now})).map_err(|e| e.to_string())?;
+                        if let Some(c) = child.as_mut() {
+                            let _ = c.kill();
+                        }
+                        if let Some(p) = probe.as_mut() {
+                            let _ = p.kill();
+                        }
+                        break;
+                    }
+                }
+            }
+        }
         if channels_ready_timed_out(child.is_some(), state.channels_ready, started.elapsed()) {
             emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"CHANNELS_READY_TIMEOUT","timeout_s":CHANNELS_READY_TIMEOUT.as_secs(),"mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
             if let Some(c) = child.as_mut() {
@@ -377,8 +778,8 @@ fn process_events(
             }
             break;
         }
-        if started.elapsed() >= Duration::from_secs(MAX_RUNTIME_SECS) {
-            emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"MAX_RUNTIME_30M","mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
+        if runner_deadline_expired(started.elapsed(), 1800) {
+            emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"MAX_RUNTIME_WITH_READINESS_AND_DRAIN_MARGIN","capture_limit_s":1800,"runner_limit_s":RUNNER_MAX_RUNTIME_SECS,"mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
             if let Some(c) = child.as_mut() {
                 let _ = c.kill();
             }
@@ -430,8 +831,8 @@ fn process_events(
                 let event: Value = match serde_json::from_slice(&bytes) {
                     Ok(v) => v,
                     Err(e) => {
-                        if source == "arbos_probe" {
-                            emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_protocol_error","source":"arbos_probe","error":e.to_string(),"mono_ns":receive})).map_err(|x| x.to_string())?;
+                        if source == "successor_probe" {
+                            emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_protocol_error","source":"successor_probe","error":e.to_string(),"mono_ns":receive})).map_err(|x| x.to_string())?;
                             if let Some(p) = probe.as_mut() {
                                 let _ = p.kill();
                             }
@@ -447,8 +848,8 @@ fn process_events(
                         break;
                     }
                 };
-                if source == "arbos_probe" {
-                    emit(&feed_shadow_live::probe_event_envelope(event, receive))
+                if source == "successor_probe" {
+                    emit(&successor_probe_event_envelope(event, receive))
                         .map_err(|e| e.to_string())?;
                     continue;
                 }
@@ -461,27 +862,89 @@ fn process_events(
                 if kind == "start" {
                     collector_start = Some(event.clone());
                 }
+                if kind == "channels_ready" {
+                    channels_ready_mono_ns = Some(receive);
+                }
                 state.on_event(&event, receive).map_err(|e| e.to_string())?;
                 if kind == "end" {
                     end_seen = true;
                 }
                 emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"observed","received_mono_ns":receive,"clock_domain":"host_monotonic","collector":event})).map_err(|e| e.to_string())?;
                 if kind == "head" {
+                    if launch_probe {
+                        let mapping_was_locked = feed_head_health.mapping_offset.is_some();
+                        match feed_head_health.observe_head(&event, receive) {
+                            Ok(())
+                                if feed_head_health.mapping_offset.is_some()
+                                    && !mapping_announced =>
+                            {
+                                emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"runtime_health_mapping","status":"PROVEN_FROM_FEED_OUTER_HASH_AND_CANONICAL_HEADS","mapping_offset":feed_head_health.mapping_offset,"matching_pairs":feed_head_health.mapping_samples,"mono_ns":event.get("mono_ns")})).map_err(|e| e.to_string())?;
+                                mapping_announced = true;
+                            }
+                            Ok(()) => {
+                                if mapping_was_locked && feed_head_health.mapping_offset.is_none() {
+                                    mapping_announced = false;
+                                }
+                            }
+                            Err(reason) => mapping_health_error = Some(reason),
+                        }
+                    }
                     match auto_feed.observe_head(&event) {
                         Ok(Some(join)) => emit(&join).map_err(|e| e.to_string())?,
                         Ok(None) => {}
                         Err(reason) => emit(&json!({"schema":"feed_shadow_live.auto_input.v1","kind":"head_context_error","reason":reason,"received_mono_ns":receive})).map_err(|e| e.to_string())?,
                     }
+                    if let Some(control) = probe_control.as_mut() {
+                        let next_sequence = probe_health_sequence.saturating_add(1);
+                        match write_successor_heartbeat(control, next_sequence, &event) {
+                            Ok(()) => {
+                                probe_health_sequence = next_sequence;
+                                emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"sampler_health_forwarded","source":"successor_probe","sequence":next_sequence,"head_source_mono_ns":event.get("mono_ns"),"head_number":event.get("block_number")})).map_err(|e| e.to_string())?;
+                            }
+                            Err(reason) => {
+                                emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_control_error","source":"successor_probe","reason":reason,"head_source_mono_ns":event.get("mono_ns")})).map_err(|e| e.to_string())?;
+                                if let Some(p) = probe.as_mut() {
+                                    let _ = p.kill();
+                                }
+                                probe_control = None;
+                            }
+                        }
+                    }
                 }
                 if kind == "feed" {
+                    if launch_probe {
+                        if !state.same_host_clock {
+                            mapping_health_error =
+                                Some("collector CLOCK_MONOTONIC identity not verified".into());
+                        }
+                        if let Err(reason) = feed_head_health.observe_feed(&event, receive) {
+                            mapping_health_error = Some(reason);
+                        }
+                    }
                     if state.channels_ready {
-                        emit(&auto_feed.on_feed(&event, receive)).map_err(|e| e.to_string())?;
+                        if launch_probe {
+                            let (mapped_height, locked_before_feed, parent, previous) =
+                                feed_head_health.causal_parent_context(&event, receive);
+                            emit(&causal_input::assemble_candidate(
+                                &event,
+                                receive,
+                                mapped_height,
+                                feed_head_health.mapping_offset,
+                                feed_head_health.mapping_samples,
+                                locked_before_feed,
+                                parent.as_ref(),
+                                previous.as_ref(),
+                            ))
+                            .map_err(|e| e.to_string())?;
+                        } else {
+                            emit(&auto_feed.on_feed(&event, receive)).map_err(|e| e.to_string())?;
+                        }
                     } else {
                         emit(&json!({"schema":"feed_shadow_live.auto_input.v1","kind":"automatic_input_status","status":"BLOCKED_CHANNELS_NOT_READY","qualified":false,"prediction_counted":false,"net_counted":false,"input_emitted_at_feed_arrival":true,"feed_received_mono_ns":receive,"feed_source_mono_ns":event.get("mono_ns"),"simulation_input":null})).map_err(|e| e.to_string())?;
                     }
                 }
                 if kind == "channels_ready" && launch_probe && probe.is_none() {
-                    let ready = make_probe_ready_event(
+                    let ready = make_successor_ready_event(
                         collector_start.as_ref().unwrap_or(&Value::Null),
                         &event,
                         receive,
@@ -490,7 +953,7 @@ fn process_events(
                         .pointer("/collector_start/feed_host")
                         .and_then(Value::as_str);
                     if feed_host != Some("feed.mainnet.chain.robinhood.com") {
-                        emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_start_skipped","source":"arbos_probe","reason":"OBSERVER_FEED_HOST_UNKNOWN_OR_MISMATCH","observed_feed_host":feed_host})).map_err(|e| e.to_string())?;
+                        emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_start_skipped","source":"successor_probe","reason":"OBSERVER_FEED_HOST_UNKNOWN_OR_MISMATCH","observed_feed_host":feed_host})).map_err(|e| e.to_string())?;
                     } else if p4_present(p4_path) {
                         emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"P4_WINDOW_PRESENT_BEFORE_PROBE"})).map_err(|e| e.to_string())?;
                         if let Some(c) = child.as_mut() {
@@ -498,23 +961,25 @@ fn process_events(
                         }
                         break;
                     } else {
-                        match start_probe(p4_path, &ready) {
-                            Ok(mut p) => {
+                        match start_successor_probe(p4_path, &ready) {
+                            Ok((mut p, control)) => {
                                 let pid = p.id();
                                 let stdout = p.stdout.take().ok_or("probe stdout unavailable")?;
                                 read_child_lines(
                                     stdout,
-                                    "arbos_probe",
+                                    "successor_probe",
                                     tx.clone(),
                                     backlog.clone(),
                                     queued_bytes.clone(),
                                     Some(pid),
                                 );
-                                emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_started","source":"arbos_probe","runtime_limit_s":30,"max_blocks":3,"observer_ready":ready})).map_err(|e| e.to_string())?;
+                                emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_started","source":"successor_probe","runtime_limit_s":30,"max_blocks":3,"observer_ready":ready,"control_fd":0,"head_health_source":"collector_original_mono_ns"})).map_err(|e| e.to_string())?;
                                 probe = Some(p);
+                                probe_control = Some(control);
+                                probe_health_sequence = 1;
                             }
                             Err(reason) => {
-                                emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_start_skipped","source":"arbos_probe","reason":reason})).map_err(|e| e.to_string())?;
+                                emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_start_skipped","source":"successor_probe","reason":reason})).map_err(|e| e.to_string())?;
                                 if reason.starts_with("P4_WINDOW")
                                     || reason.starts_with("ROOT_DISK")
                                     || reason.starts_with("ROOT_USAGE")
@@ -582,10 +1047,10 @@ fn process_events(
                 }
             }
             Ok(StreamMessage::Error {
-                source: "arbos_probe",
+                source: "successor_probe",
                 message,
             }) => {
-                emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_protocol_error","source":"arbos_probe","error":message,"mono_ns":mono_ns(started)})).map_err(|e|e.to_string())?;
+                emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_protocol_error","source":"successor_probe","error":message,"mono_ns":mono_ns(started)})).map_err(|e|e.to_string())?;
                 if let Some(p) = probe.as_mut() {
                     let _ = p.kill();
                 }
@@ -601,14 +1066,15 @@ fn process_events(
                 break;
             }
             Ok(StreamMessage::Eof {
-                source: "arbos_probe",
+                source: "successor_probe",
             }) => {
+                drop(probe_control.take());
                 if let Some(mut p) = probe.take() {
                     if p.try_wait().ok().flatten().is_none() {
                         let _ = p.kill();
                     }
                     let status = p.wait().map_err(|e| e.to_string())?;
-                    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_exit","source":"arbos_probe","status":status.code(),"successful":status.success()})).map_err(|e|e.to_string())?;
+                    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_exit","source":"successor_probe","status":status.code(),"successful":status.success()})).map_err(|e|e.to_string())?;
                 }
             }
             Ok(StreamMessage::Eof {
@@ -646,9 +1112,10 @@ fn process_events(
         emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"collector_exit","status":status.code(),"successful":status.success()})).map_err(|e| e.to_string())?;
     }
     if let Some(mut p) = probe {
+        drop(probe_control.take());
         let _ = p.kill();
         let status = p.wait().map_err(|e| e.to_string())?;
-        emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_exit","source":"arbos_probe","status":status.code(),"successful":status.success()})).map_err(|e| e.to_string())?;
+        emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"probe_exit","source":"successor_probe","status":status.code(),"successful":status.success()})).map_err(|e| e.to_string())?;
     }
     emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"summary","input_closed":input_closed,"result":state.summary()})).map_err(|e| e.to_string())?;
     Ok(())
@@ -817,6 +1284,162 @@ mod tests {
     }
 
     #[test]
+    fn outer_runtime_leaves_bounded_readiness_and_drain_margin() {
+        assert_eq!(runner_deadline_secs(1800), 1830);
+        assert_eq!(runner_deadline_secs(1800), RUNNER_MAX_RUNTIME_SECS);
+        assert!(!runner_deadline_expired(Duration::from_secs(2), 2));
+        assert!(!runner_deadline_expired(Duration::from_secs(31), 2));
+        assert!(runner_deadline_expired(Duration::from_secs(32), 2));
+    }
+
+    fn health_feed(seq: u64, hash: Option<&str>, mono_ns: u64) -> Value {
+        let mut raw = json!({"messages":[{"sequenceNumber":seq}]});
+        if let Some(hash) = hash {
+            raw["blockHash"] = json!(hash);
+        }
+        json!({"kind":"feed","seq":seq,"mono_ns":mono_ns,"raw":raw.to_string()})
+    }
+
+    fn health_head(number: u64, hash: u8, parent: u8, mono_ns: u64) -> Value {
+        let hash = format!("0x{:0>64x}", hash);
+        let parent = format!("0x{:0>64x}", parent);
+        json!({"kind":"head","block_number":number,"mono_ns":mono_ns,"raw":json!({"params":{"result":{"number":format!("0x{:x}",number),"hash":hash,"parentHash":parent}}}).to_string()})
+    }
+
+    #[test]
+    fn runtime_mapping_requires_three_feed_hash_matched_linked_heads_and_guards_pending_age() {
+        let hashes = [
+            "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "0x0000000000000000000000000000000000000000000000000000000000000003",
+        ];
+        let mut health = FeedHeadHealth::default();
+        for i in 0..3 {
+            health
+                .observe_feed(
+                    &health_feed(500 + i as u64, Some(hashes[i]), 100 + i as u64),
+                    101 + i as u64,
+                )
+                .unwrap();
+            health
+                .observe_head(
+                    &health_head(900 + i as u64, (i + 1) as u8, i as u8, 200 + i as u64),
+                    201 + i as u64,
+                )
+                .unwrap();
+        }
+        assert_eq!(health.mapping_offset, Some(400));
+        assert_eq!(health.mapping_samples, 3);
+        assert_eq!(health.pending_overdue(2_000_000_000), None);
+
+        health
+            .observe_feed(
+                &health_feed(
+                    503,
+                    Some("0x0000000000000000000000000000000000000000000000000000000000000004"),
+                    1_000,
+                ),
+                1_001,
+            )
+            .unwrap();
+        assert_eq!(
+            health.pending_overdue(1_000_001_001),
+            Some((503, 1_000_000_001))
+        );
+    }
+
+    #[test]
+    fn runtime_mapping_does_not_lock_on_unlinked_or_hashless_pairs() {
+        let mut health = FeedHeadHealth::default();
+        for i in 0..3 {
+            health
+                .observe_feed(
+                    &health_feed(10 + i as u64, None, 10 + i as u64),
+                    11 + i as u64,
+                )
+                .unwrap();
+            health
+                .observe_head(
+                    &health_head(20 + i as u64, (i + 1) as u8, 0, 20 + i as u64),
+                    21 + i as u64,
+                )
+                .unwrap();
+        }
+        assert_eq!(health.mapping_offset, None);
+        assert_eq!(health.missing_hash_count(), 3);
+    }
+
+    #[test]
+    fn runtime_mapping_detects_overdue_hash_match_even_if_newheads_stays_fresh() {
+        let hashes = [
+            "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "0x0000000000000000000000000000000000000000000000000000000000000003",
+        ];
+        let mut health = FeedHeadHealth::default();
+        for i in 0..3 {
+            health
+                .observe_feed(
+                    &health_feed(700 + i as u64, Some(hashes[i]), 100 + i as u64),
+                    101 + i as u64,
+                )
+                .unwrap();
+            health
+                .observe_head(
+                    &health_head(
+                        1100 + i as u64,
+                        (i + 1) as u8,
+                        i as u8,
+                        1_100_000_200 + 10 * i as u64,
+                    ),
+                    1_100_000_201 + 10 * i as u64,
+                )
+                .unwrap();
+        }
+        assert_eq!(health.mapping_offset, Some(400));
+        assert_eq!(
+            health.pending_overdue(1_100_000_203),
+            Some((702, 1_100_000_118))
+        );
+    }
+
+    #[test]
+    fn runtime_mapping_is_available_only_to_feed_arrivals_after_lock() {
+        let hashes = [
+            "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "0x0000000000000000000000000000000000000000000000000000000000000002",
+            "0x0000000000000000000000000000000000000000000000000000000000000003",
+        ];
+        let mut health = FeedHeadHealth::default();
+        for i in 0..3 {
+            health
+                .observe_feed(
+                    &health_feed(10 + i as u64, Some(hashes[i]), 100 + i as u64),
+                    101 + i as u64,
+                )
+                .unwrap();
+            health
+                .observe_head(
+                    &health_head(100 + i as u64, (i + 1) as u8, i as u8, 200 + i as u64),
+                    201 + i as u64,
+                )
+                .unwrap();
+        }
+        let (old_height, old_lock, old_parent, _) =
+            health.causal_parent_context(&health_feed(12, Some(hashes[2]), 102), 103);
+        assert_eq!(old_height, Some(102));
+        assert!(!old_lock);
+        assert!(old_parent.is_none());
+
+        let (future_height, future_lock, parent, previous) =
+            health.causal_parent_context(&health_feed(13, None, 10_000), 10_001);
+        assert_eq!(future_height, Some(103));
+        assert!(future_lock);
+        assert_eq!(parent.unwrap().received_mono_ns, 203);
+        assert_eq!(previous.unwrap().received_mono_ns, 202);
+    }
+
+    #[test]
     fn vendored_collector_has_normal_p4_guard_and_no_8547_sampler() {
         let script = safe_collector_body().unwrap();
         assert!(script.contains("check_p4_window(self.guard_path)"));
@@ -850,24 +1473,37 @@ mod tests {
     }
 
     #[test]
-    fn fake_probe_receives_channels_ready_handshake_and_isolated_exit() {
+    fn fake_successor_probe_receives_ready_and_original_head_heartbeat() {
         let start = json!({"kind":"start","feed_host":"feed.mainnet.chain.robinhood.com"});
         let ready = json!({"kind":"channels_ready","mono_ns":123});
-        let handshake = make_probe_ready_event(&start, &ready, 456);
+        let handshake = make_successor_ready_event(&start, &ready, 456);
         assert_eq!(handshake["collector"]["kind"], "channels_ready");
         assert_eq!(
             handshake["collector_start"]["feed_host"],
             "feed.mainnet.chain.robinhood.com"
         );
         assert_eq!(handshake["received_mono_ns"], 456);
+        assert_eq!(handshake["observer_health"]["status"], "active");
+        assert_eq!(handshake["observer_health"]["sequence"], 1);
         let fake_source = r#"
 import json,sys
-event=json.loads(sys.stdin.readline())
-assert event["collector"]["kind"] == "channels_ready"
-assert event["collector_start"]["feed_host"] == "feed.mainnet.chain.robinhood.com"
-print(json.dumps({"kind":"probe_stop","reason":"FAKE_COMPLETED","retry_count":0}),flush=True)
+ready=json.loads(sys.stdin.readline())
+heartbeat=json.loads(sys.stdin.readline())
+assert ready["observer_health"]["channels"] == ["feed", "8548logs"]
+assert ready["collector"]["kind"] == "channels_ready"
+assert heartbeat["kind"] == "observer_health" and heartbeat["status"] == "active"
+assert heartbeat["sequence"] == 2 and heartbeat["head_mono_ns"] == 1_234_567
+print(json.dumps({"kind":"head_health","head_progress_observed":True,"head_health_asserted":False}),flush=True)
 "#;
-        let mut child = spawn_inmemory_probe(fake_source, &handshake).unwrap();
+        let (mut child, mut control) =
+            spawn_inmemory_successor_probe(fake_source, &handshake).unwrap();
+        write_successor_heartbeat(
+            &mut control,
+            2,
+            &json!({"mono_ns":1_234_567,"block_number":99,"block_hash":"0xbeef"}),
+        )
+        .unwrap();
+        drop(control);
         let mut output = String::new();
         child
             .stdout
@@ -878,9 +1514,9 @@ print(json.dumps({"kind":"probe_stop","reason":"FAKE_COMPLETED","retry_count":0}
         let status = child.wait().unwrap();
         assert!(status.success());
         let probe_record: Value = serde_json::from_str(output.trim()).unwrap();
-        let envelope = feed_shadow_live::probe_event_envelope(probe_record, 789);
-        assert_eq!(envelope["source"], "arbos_probe");
-        assert_eq!(envelope["probe"]["kind"], "probe_stop");
+        let envelope = successor_probe_event_envelope(probe_record, 789);
+        assert_eq!(envelope["source"], "successor_probe");
+        assert_eq!(envelope["probe"]["head_health_asserted"], false);
         let state = ObservationState::new(true);
         assert_eq!(state.summary()["feed_count"], 0);
         assert_eq!(state.summary()["actual_trigger_log_count"], 0);
@@ -889,14 +1525,15 @@ print(json.dumps({"kind":"probe_stop","reason":"FAKE_COMPLETED","retry_count":0}
     }
 
     #[test]
-    fn failed_fake_probe_exit_is_waited_and_not_a_health_event() {
-        let handshake = make_probe_ready_event(
+    fn failed_fake_successor_exit_is_waited_and_not_observation_health() {
+        let handshake = make_successor_ready_event(
             &json!({"feed_host":"feed.mainnet.chain.robinhood.com"}),
             &json!({"kind":"channels_ready","mono_ns":1}),
             2,
         );
         let fake_source = "import json,sys; json.loads(sys.stdin.readline()); print(json.dumps({'kind':'probe_stop','reason':'FAKE_ERROR'}),flush=True); sys.exit(2)";
-        let mut child = spawn_inmemory_probe(fake_source, &handshake).unwrap();
+        let (mut child, control) = spawn_inmemory_successor_probe(fake_source, &handshake).unwrap();
+        drop(control);
         let mut output = String::new();
         child
             .stdout
@@ -913,21 +1550,20 @@ print(json.dumps({"kind":"probe_stop","reason":"FAKE_COMPLETED","retry_count":0}
     }
 
     #[test]
-    fn vendored_real_probe_rejects_wrong_feed_handshake_before_rpc() {
-        let handshake = make_probe_ready_event(
+    fn vendored_successor_probe_rejects_wrong_feed_handshake_before_rpc() {
+        let handshake = make_successor_ready_event(
             &json!({"kind":"start","feed_host":"wrong.example"}),
             &json!({"kind":"channels_ready","mono_ns":1}),
             2,
         );
-        // Keep the vendored probe source intact; only make its disk gate deterministic in this
-        // local fixture. The HTTP transport remains real code but receives no valid handshake,
-        // so its call method cannot be reached.
-        let bootstrap = PROBE_BOOTSTRAP.replace(
-            "fd=sys.stdin.fileno()",
-            "os.statvfs=lambda _: type('Stat',(),{'f_blocks':1000,'f_bfree':500,'f_bavail':500})()\nfd=sys.stdin.fileno()",
-        );
-        let mut child =
-            spawn_inmemory_probe_with_bootstrap(ARBOS_PROBE, &handshake, &bootstrap).unwrap();
+        // The actual vendored script validates the feed-host handshake before creating an RPC
+        // transport. This deliberately invalid event makes the network path unreachable.
+        let queued_heartbeat =
+            b"{\"kind\":\"observer_health\",\"status\":\"active\",\"sequence\":2}\n";
+        let (mut child, control) =
+            spawn_inmemory_successor_probe_with_tail(SUCCESSOR_PROBE, &handshake, queued_heartbeat)
+                .unwrap();
+        drop(control);
         let mut output = String::new();
         child
             .stdout
@@ -939,9 +1575,11 @@ print(json.dumps({"kind":"probe_stop","reason":"FAKE_COMPLETED","retry_count":0}
         assert_eq!(status.code(), Some(1));
         let record: Value = serde_json::from_str(output.trim()).unwrap();
         assert_eq!(record["kind"], "probe_stop");
-        assert_eq!(record["reason"], "OBSERVER_FEED_HOST_UNKNOWN_OR_MISMATCH");
+        assert_eq!(
+            record["reason"],
+            "OBSERVER_CHANNELS_NOT_READY_OR_HOST_UNKNOWN"
+        );
         assert_eq!(record["retry_count"], 0);
-        // The probe's only RPC calls occur after read_ready_event validates this handshake.
-        assert!(!output.contains("rpc_call"));
+        assert!(!output.contains("\"kind\":\"rpc\""));
     }
 }

@@ -30,6 +30,10 @@ ArbOS 61 满足 `>=40`，故 `startBlock` 包含 geth `ProcessParentBlockHash`�
 
 transition plan 本身不应用任何 storage 写。固定 L2 pricing 字段已有源码定位，动态 constraint/vector、retryable queue/ticket/refund、升级 schedule 仍标 `locator_known=false`；不会猜槽位。仅独立 history helper 可改写临时 overlay。无论该部分是否执行，完整 `startBlock` 资格仍 `false`，且 `node_version_bound=false`。ArbOS<40也不代表安全：retryable、pricing、升级逻辑同样未完整实现。只有将来对目标节点版本与全部父态依赖进行锚定并完成实现/差分后，才可另行评估资格闸门。
 
+`system_noop_gates::retryable_head_read_plan` 现提供非空 timeout queue 的分阶段读集：先取 `retryablesSubspace(2)/timeoutQueueKey(0)` 的 `nextPutOffset`/`nextGetOffset`，再按 `get` 取 queue head ticket ID，最后按该 ticket 的 timeout offset 5 与 timeoutWindowsLeft offset 6 读取两项。各阶段必须同一 parent hash；Rust API 会核对输入 word 的 owner、物理 slot、锚点和 uint64 高位。父级实际只读 proof `artifacts/ops/t2/feed/T007-live-logs/system-noop-sources/actual-system-parent-proof.json` 在块 `0x4f5a0c8`（hash `0x596d72fb…7578a298`）得到 version 61、put `0x66b1`、get `0x64f9`；差值 `0x1b8`（440）说明该锚点队列非空。此 proof 标记 `mpt_verified=false`、`qualified=false`。头 ticket、timeout 与窗口数尚未取得，故当前不能判定 reaper no-op。新增门只在精确绑定的非空队列头满足 `timeout >= executing L2 header timestamp` 且读取了 windowsLeft 后，报告“条件满足、RPC值未做MPT验证”；timeout 为 0、已过期或任一字段未知都阻断。它不应用状态，也不提升完整 ArbOS 资格。
+
+`start_block_overlay` 当前组合入口只接受 `FeedInternal0x6a` 且需要真实 feed ordinal/raw bytes。虽然底层 `validate_step` 有 `CanonicalHeaderGenerated` 的诊断校验分支，组合器不会把 header 生成的系统 tx0 冒充 feed item；该来源现在明确返回 `BLOCKED_CANONICAL_HEADER_ORIGIN_UNSUPPORTED`，完整组合只覆盖带 feed typed item 的输入形式。
+
 
 Canonical `startBlock` 通常由 Nitro 从 canonical header 和 L1 context 生成/前置，不能假定 feed 一定携带它。后验 debug trace 或状态 patch 不能证明该状态在 feed 时可用。完整 transition 本批仍 **BLOCKED / UNSUPPORTED**：history helper 只覆盖其中一个已定位写，目标 Nitro v3.12.1 还会条件性记录 L1 block、两次 retryable reap（可能影响退款/余额）、更新 pricing model 并检查 ArbOS 升级。当前未实现完整状态依赖；不得以普通EVM诊断结果作资格预测。
 

@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub mod auto_driver;
 pub mod rpc_adapter;
+pub mod system_parent_plan;
 
 pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_RUNTIME_SECS: u64 = 30 * 60;

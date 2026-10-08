@@ -20,6 +20,8 @@ pub mod arbos;
 pub mod l1_block_history;
 pub mod pricing;
 pub mod pricing_layout;
+pub mod start_block_overlay;
+pub mod system_noop_gates;
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct BlockInput {
