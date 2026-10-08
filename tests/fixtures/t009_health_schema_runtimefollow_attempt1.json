@@ -1,0 +1,55 @@
+{
+  "degeneration": {
+    "is_degenerate": false,
+    "reasons": []
+  },
+  "fail_closed": false,
+  "feed_relative_lag": null,
+  "healthy": true,
+  "limitations": [
+    "mode=NODE_ONLY_WITH_LOG_GUARD",
+    "official_feed_direct_connection=STRICTLY_BANNED_BY_PROTOCOL_ORDER_20261008",
+    "feed_relative_lag_measured=FALSE_NONE_UNAVAILABLE_WITHOUT_FEED",
+    "node_freshness_enforced_strictly_under=1.00s",
+    "nitro_log_guard_enforced_with_max_age=30.0s"
+  ],
+  "log_guard": {
+    "configured_path": "/data/census_work/T009_restartwindow_20261008T201530Z/run/node_log_flags.log",
+    "data": {
+      "age_s": 2.03,
+      "meta": {
+        "matched_lines": 0,
+        "observed_epoch": 1791491142.0051587,
+        "sampled_lines": 22,
+        "source_detail": "OK",
+        "source_error": false,
+        "status": "OK",
+        "verdict_reason": "matches=0, sampled_lines=22"
+      }
+    },
+    "healthy": true,
+    "reason": "LOG_OK_AGE_2.03S"
+  },
+  "mode": "NODE_ONLY_WITH_LOG_GUARD",
+  "p4_pause_detected": false,
+  "raw_metrics": {
+    "disk_avail_ratio": 0.3602,
+    "disk_usage_ratio": 0.6398,
+    "invalid_frames_count": 0,
+    "last_reorg_details": null,
+    "node_arrival_age_s": 0.02,
+    "node_block_timestamp": 1791491143,
+    "node_freshness_threshold_s": 1.0,
+    "node_head_hash": "0x3f89022468bde43b055e6049c97e371481e1520aa636e6b841703e7f8f20bfdd",
+    "node_head_number": 83593681,
+    "node_parent_hash": "0xf6caef54b855c81b1d0363f80a2d50900df4e7364e0e9849b5e01ee2a4a24359",
+    "node_receive_mono_ts": 296169.093309581,
+    "node_receive_wall_ts": 1791491144.011077,
+    "reorg_count": 0,
+    "total_headers_received": 5337
+  },
+  "status": "HEALTHY_NODE_ONLY",
+  "timestamp_monotonic": 296169.113644219,
+  "timestamp_wall": 1791491144.0314114,
+  "verdict_reason": "arrival_age_mono=0.020s<=limit=1.000s_diff=-0.980s; log_status=LOG_OK_AGE_2.03S; disk_usage=0.640<=0.850"
+}

@@ -13,6 +13,7 @@ import argparse
 import fcntl
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -47,11 +48,8 @@ except ImportError:  # direct script invocation
     )
 
 RPC_URL = "http://127.0.0.1:18600"
-RUN_DIR = Path("/data/census_work/T009_restartwindow_20261008T201530Z/run")
-HEALTH_PATH = RUN_DIR / "health.json"
 P4_PATH = Path("/data/census_work/P4_WINDOW")
-EXPECTED_RUN_ID = "T009_restartwindow_20261008T201530Z"
-EXPECTED_PIDS = {"owner": 633219, "gate": 633253, "collector": 633257}
+BOOT_ID_PATH = Path("/proc/sys/kernel/random/boot_id")
 MAX_HEALTH_AGE_S = 1.0
 MAX_CAPTURE_DURATION_S = 30.0
 MIN_CAPTURE_INTERVAL_S = 60.0
@@ -79,8 +77,8 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _pid_identity(pid: int) -> Tuple[int, str, int]:
-    """Return Linux start ticks, NUL-delimited argv SHA256, and nice value."""
+def _pid_identity(pid: int) -> Tuple[int, str, str, str, int]:
+    """Return Linux start ticks, argv SHA256, exe, cwd, and nice value."""
     proc = Path("/proc") / str(pid)
     stat = (proc / "stat").read_text()
     close = stat.rfind(")")
@@ -90,26 +88,29 @@ def _pid_identity(pid: int) -> Tuple[int, str, int]:
     start_ticks = int(fields_after_comm[19])  # field 22
     argv_bytes = (proc / "cmdline").read_bytes()
     argv_hash = hashlib.sha256(argv_bytes).hexdigest()
+    exe = os.readlink(proc / "exe")
+    cwd = os.readlink(proc / "cwd")
     nice_value = os.getpriority(os.PRIO_PROCESS, pid)
-    return start_ticks, argv_hash, nice_value
+    return start_ticks, argv_hash, exe, cwd, nice_value
 
 
-def _validate_health_snapshot(health: Any, health_age: float, boot_id_expected: str) -> None:
-    if health_age < 0 or health_age > MAX_HEALTH_AGE_S:
-        raise CaptureGateError(f"HEALTH_STALE:age_seconds={health_age:.6f}")
+def _validate_health_snapshot(health: Any, now_epoch: float, *, max_age_s: float = MAX_HEALTH_AGE_S) -> None:
     if not isinstance(health, dict):
         raise CaptureGateError("HEALTH_UNAVAILABLE:NOT_OBJECT")
-    expected_health = {
-        "run_id": EXPECTED_RUN_ID,
-        "owner_pid": EXPECTED_PIDS["owner"],
-        "gate_pid": EXPECTED_PIDS["gate"],
-        "collector_pid": EXPECTED_PIDS["collector"],
-        "boot_id": boot_id_expected,
-        "healthy": True,
-    }
-    for key, value in expected_health.items():
-        if health.get(key) != value:
-            raise CaptureGateError(f"HEALTH_FIELD_MISMATCH:{key}")
+    timestamp = health.get("timestamp_wall")
+    if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)) or not math.isfinite(float(timestamp)):
+        raise CaptureGateError("HEALTH_TIMESTAMP_WALL_INVALID")
+    age = float(now_epoch) - float(timestamp)
+    if not math.isfinite(age) or age < 0 or age > max_age_s:
+        raise CaptureGateError(f"HEALTH_TIMESTAMP_WALL_STALE_OR_FUTURE:age_seconds={age}")
+    if health.get("healthy") is not True:
+        raise CaptureGateError("HEALTH_NOT_HEALTHY")
+    if health.get("fail_closed") is not False:
+        raise CaptureGateError("HEALTH_FAIL_CLOSED_NOT_FALSE")
+    if health.get("status") != "HEALTHY_NODE_ONLY":
+        raise CaptureGateError("HEALTH_STATUS_NOT_HEALTHY_NODE_ONLY")
+    if health.get("p4_pause_detected") is not False:
+        raise CaptureGateError("HEALTH_P4_PAUSE_DETECTED")
 
 
 class NodeReadOnlyGate:
@@ -131,49 +132,70 @@ class NodeReadOnlyGate:
             raise CaptureGateError(f"PARENT_ACCEPTANCE_INVALID:{type(exc).__name__}") from exc
 
         helper_sha = sha256_file(Path(__file__).resolve())
-        required = {
-            "parent_accepted": True,
-            "accepted_source_sha256": helper_sha,
-            "exact_run_id": EXPECTED_RUN_ID,
-            "exact_run_dir": str(RUN_DIR),
-            "health_path": str(HEALTH_PATH),
-            "p4_path": str(P4_PATH),
-            "owner_pid": EXPECTED_PIDS["owner"],
-            "gate_pid": EXPECTED_PIDS["gate"],
-            "collector_pid": EXPECTED_PIDS["collector"],
-            "helper_nice": 19,
-            "max_health_age_seconds": MAX_HEALTH_AGE_S,
-            "max_capture_duration_seconds": MAX_CAPTURE_DURATION_S,
-            "min_capture_interval_seconds": MIN_CAPTURE_INTERVAL_S,
-        }
-        for key, value in required.items():
-            if approval.get(key) != value:
-                raise CaptureGateError(f"PARENT_ACCEPTANCE_FIELD_MISMATCH:{key}")
-
+        if approval.get("parent_accepted") is not True:
+            raise CaptureGateError("PARENT_ACCEPTANCE_NOT_TRUE")
+        if approval.get("accepted_source_sha256") != helper_sha:
+            raise CaptureGateError("PARENT_ACCEPTANCE_SOURCE_SHA256_MISMATCH")
+        run_id = approval.get("exact_run_id")
+        run_dir_value = approval.get("exact_run_dir")
+        pids = approval.get("pids")
         boot_id_expected = approval.get("boot_id")
         proc_expected = approval.get("processes")
+        if not isinstance(run_id, str) or not run_id or not isinstance(run_dir_value, str):
+            raise CaptureGateError("PARENT_ACCEPTANCE_EXACT_RUN_MISSING")
+        run_dir = Path(run_dir_value)
+        if not run_dir.is_absolute() or run_dir.name != run_id:
+            raise CaptureGateError("PARENT_ACCEPTANCE_RUN_ID_DIR_MISMATCH")
+        if approval.get("health_path") != str(run_dir / "health.json"):
+            raise CaptureGateError("PARENT_ACCEPTANCE_HEALTH_PATH_MISMATCH")
+        if approval.get("p4_path") != str(P4_PATH):
+            raise CaptureGateError("PARENT_ACCEPTANCE_P4_PATH_MISMATCH")
+        if approval.get("helper_nice") != 19:
+            raise CaptureGateError("PARENT_ACCEPTANCE_HELPER_NICE_MISMATCH")
+        if approval.get("max_health_age_seconds") != MAX_HEALTH_AGE_S:
+            raise CaptureGateError("PARENT_ACCEPTANCE_HEALTH_AGE_MISMATCH")
+        if approval.get("max_capture_duration_seconds") != MAX_CAPTURE_DURATION_S:
+            raise CaptureGateError("PARENT_ACCEPTANCE_DURATION_MISMATCH")
+        if approval.get("min_capture_interval_seconds") != MIN_CAPTURE_INTERVAL_S:
+            raise CaptureGateError("PARENT_ACCEPTANCE_INTERVAL_MISMATCH")
+        if not isinstance(pids, dict) or set(pids) != {"owner", "gate", "collector"}:
+            raise CaptureGateError("PARENT_ACCEPTANCE_PIDS_MISSING")
+        if any(isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0 for pid in pids.values()):
+            raise CaptureGateError("PARENT_ACCEPTANCE_PIDS_INVALID")
         if not isinstance(boot_id_expected, str) or not boot_id_expected:
             raise CaptureGateError("EXPECTED_BOOT_ID_MISSING")
-        if not isinstance(proc_expected, dict):
-            raise CaptureGateError("EXPECTED_PID_TICKS_OR_ARGV_MISSING")
-        actual_boot_id = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+        if not isinstance(proc_expected, dict) or set(proc_expected) != set(pids):
+            raise CaptureGateError("EXPECTED_PID_IDENTITY_MISSING")
+        actual_boot_id = BOOT_ID_PATH.read_text().strip()
         if actual_boot_id != boot_id_expected:
             raise CaptureGateError("BOOT_ID_CHANGED")
-        for name, pid in EXPECTED_PIDS.items():
+        for name, pid in pids.items():
             expected = proc_expected.get(name)
-            if not isinstance(expected, dict) or not isinstance(expected.get("start_ticks"), int):
-                raise CaptureGateError(f"EXPECTED_PID_TICKS_MISSING:{name}")
+            if (not isinstance(expected, dict) or expected.get("pid") != pid
+                    or isinstance(expected.get("start_ticks"), bool)
+                    or not isinstance(expected.get("start_ticks"), int)):
+                raise CaptureGateError(f"EXPECTED_PID_IDENTITY_INVALID:{name}")
             argv_hash_expected = expected.get("argv_sha256")
             if not isinstance(argv_hash_expected, str) or not re.fullmatch(r"[0-9a-f]{64}", argv_hash_expected):
                 raise CaptureGateError(f"EXPECTED_ARGV_SHA256_MISSING:{name}")
+            exe_expected = expected.get("exe")
+            cwd_expected = expected.get("cwd")
+            if not isinstance(exe_expected, str) or not exe_expected.startswith("/"):
+                raise CaptureGateError(f"EXPECTED_EXE_MISSING:{name}")
+            if not isinstance(cwd_expected, str) or not cwd_expected.startswith("/"):
+                raise CaptureGateError(f"EXPECTED_CWD_MISSING:{name}")
             try:
-                actual_ticks, actual_argv_sha, actual_nice = _pid_identity(pid)
+                actual_ticks, actual_argv_sha, actual_exe, actual_cwd, _actual_nice = _pid_identity(pid)
             except (OSError, ValueError, ProcessLookupError) as exc:
                 raise CaptureGateError(f"PID_IDENTITY_UNAVAILABLE:{name}:{type(exc).__name__}") from exc
             if actual_ticks != expected["start_ticks"]:
                 raise CaptureGateError(f"PID_START_TICKS_CHANGED:{name}")
             if actual_argv_sha != argv_hash_expected:
                 raise CaptureGateError(f"PID_ARGV_CHANGED:{name}")
+            if actual_exe != exe_expected:
+                raise CaptureGateError(f"PID_EXE_CHANGED:{name}")
+            if actual_cwd != cwd_expected:
+                raise CaptureGateError(f"PID_CWD_CHANGED:{name}")
 
         if os.getpriority(os.PRIO_PROCESS, 0) != 19:
             raise CaptureGateError("CAPTURE_HELPER_NICE_NOT_19")
@@ -184,13 +206,16 @@ class NodeReadOnlyGate:
         if root_used_percent >= 85.0:
             raise CaptureGateError(f"ROOT_USAGE_AT_OR_ABOVE_85_PERCENT:{root_used_percent:.3f}")
 
+        health_path = run_dir / "health.json"
         try:
-            health_stat = HEALTH_PATH.stat()
-            health_age = time.time() - health_stat.st_mtime
-            health = json.loads(HEALTH_PATH.read_text())
+            health_stat = health_path.stat()
+            health_mtime_age = time.time() - health_stat.st_mtime
+            health = json.loads(health_path.read_text())
         except (OSError, json.JSONDecodeError) as exc:
             raise CaptureGateError(f"HEALTH_UNAVAILABLE:{type(exc).__name__}") from exc
-        _validate_health_snapshot(health, health_age, boot_id_expected)
+        if not math.isfinite(health_mtime_age) or health_mtime_age < 0 or health_mtime_age > MAX_HEALTH_AGE_S:
+            raise CaptureGateError(f"HEALTH_FILE_MTIME_STALE_OR_FUTURE:age_seconds={health_mtime_age}")
+        _validate_health_snapshot(health, time.time())
 
 
 class RpcCaptureClient:
@@ -420,8 +445,10 @@ def _cli(argv: Optional[List[str]] = None) -> int:
     try:
         gate = NodeReadOnlyGate(args.approval_manifest, args.approval_sha256)
         gate.check()
+        approval = json.loads(args.approval_manifest.read_text())
+        run_dir = Path(approval["exact_run_dir"])
         for candidate in (args.output, args.rate_state):
-            if candidate.resolve().parent != RUN_DIR.resolve():
+            if candidate.resolve().parent != run_dir.resolve():
                 raise CaptureGateError("OUTPUT_AND_RATE_STATE_MUST_STAY_IN_EXACT_RUN_DIR")
         result = capture_proof(args.rpc_url, args.output, args.rate_state, gate.check,
                                block_hash=args.block_hash)

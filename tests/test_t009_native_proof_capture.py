@@ -208,26 +208,145 @@ def test_missing_parent_acceptance_or_gate_means_zero_http_requests(tmp_path):
         assert not output.exists()
 
 
-@pytest.mark.parametrize("health,age,reason", [
-    (None, 0.0, "HEALTH_UNAVAILABLE"),
-    ({}, 2.0, "HEALTH_STALE"),
+def test_archived_actual_health_schema_passes_without_identity_fields():
+    health = json.loads((Path(__file__).parent / "fixtures/t009_health_schema_runtimefollow_attempt1.json").read_text())
+    assert "run_id" not in health and "owner_pid" not in health and "boot_id" not in health
+    _validate_health_snapshot(health, health["timestamp_wall"] + 0.5)
+
+
+@pytest.mark.parametrize("age", [0.0, 1.0])
+def test_health_timestamp_age_boundary_is_inclusive(age):
+    health = json.loads((Path(__file__).parent / "fixtures/t009_health_schema_runtimefollow_attempt1.json").read_text())
+    health["timestamp_wall"] = 100.0
+    _validate_health_snapshot(health, 100.0 + age)
+
+
+@pytest.mark.parametrize("mutation,reason", [
+    (lambda h: h.update(timestamp_wall=float("nan")), "HEALTH_TIMESTAMP_WALL_INVALID"),
+    (lambda h: h.update(timestamp_wall=float("inf")), "HEALTH_TIMESTAMP_WALL_INVALID"),
+    (lambda h: h.update(timestamp_wall=101.0), "HEALTH_TIMESTAMP_WALL_STALE_OR_FUTURE"),
+    (lambda h: h.update(timestamp_wall=99.0), "HEALTH_TIMESTAMP_WALL_STALE_OR_FUTURE"),
+    (lambda h: h.update(fail_closed=True), "HEALTH_FAIL_CLOSED_NOT_FALSE"),
+    (lambda h: h.update(healthy=False), "HEALTH_NOT_HEALTHY"),
+    (lambda h: h.update(status="STOPPED"), "HEALTH_STATUS_NOT_HEALTHY_NODE_ONLY"),
+    (lambda h: h.update(p4_pause_detected=True), "HEALTH_P4_PAUSE_DETECTED"),
 ])
-def test_missing_stale_or_owner_stopped_health_snapshot_fails_closed(health, age, reason):
+def test_health_timestamp_and_closed_flag_fail_closed(mutation, reason):
+    health = json.loads((Path(__file__).parent / "fixtures/t009_health_schema_runtimefollow_attempt1.json").read_text())
+    health["timestamp_wall"] = 100.0
+    mutation(health)
     with pytest.raises(CaptureGateError, match=reason):
-        _validate_health_snapshot(health, age, "test-boot")
+        _validate_health_snapshot(health, 100.5)
 
 
-def test_owner_stop_health_snapshot_fails_closed():
-    stopped = {
-        "run_id": capture_module.EXPECTED_RUN_ID,
-        "owner_pid": capture_module.EXPECTED_PIDS["owner"],
-        "gate_pid": capture_module.EXPECTED_PIDS["gate"],
-        "collector_pid": capture_module.EXPECTED_PIDS["collector"],
-        "boot_id": "test-boot",
-        "healthy": False,
+def _write_dynamic_acceptance(tmp_path, *, monkeypatch, bad_identity=None, include_health=True):
+    run_id = "test-run-approved-dynamically"
+    run_dir = tmp_path / run_id
+    run_dir.mkdir()
+    health = json.loads((Path(__file__).parent / "fixtures/t009_health_schema_runtimefollow_attempt1.json").read_text())
+    now = health["timestamp_wall"] + 0.5
+    if include_health:
+        (run_dir / "health.json").write_text(json.dumps(health))
+        import os
+        os.utime(run_dir / "health.json", (now, now))
+    boot = tmp_path / "boot_id"
+    boot.write_text("test-boot\n")
+    monkeypatch.setattr(capture_module, "BOOT_ID_PATH", boot)
+    monkeypatch.setattr(capture_module, "P4_PATH", tmp_path / "P4_WINDOW")
+    monkeypatch.setattr(capture_module.time, "time", lambda: now)
+    monkeypatch.setattr(capture_module.os, "getpriority", lambda *_: 19)
+    monkeypatch.setattr(capture_module.shutil, "disk_usage", lambda *_: type("Usage", (), {"total": 100, "used": 60})())
+    pids = {"owner": 91001, "gate": 91002, "collector": 91003}
+    identities = {
+        name: {"pid": pid, "start_ticks": 700 + i, "argv_sha256": f"{i+1:064x}", "exe": "/usr/bin/python3", "cwd": str(run_dir)}
+        for i, (name, pid) in enumerate(pids.items())
     }
-    with pytest.raises(CaptureGateError, match="HEALTH_FIELD_MISMATCH:healthy"):
-        _validate_health_snapshot(stopped, 0.0, "test-boot")
+    actual = {
+        name: (identity["start_ticks"], identity["argv_sha256"], identity["exe"], identity["cwd"], 19)
+        for name, identity in identities.items()
+    }
+    if bad_identity:
+        actual[bad_identity[0]] = bad_identity[1](actual[bad_identity[0]])
+    monkeypatch.setattr(capture_module, "_pid_identity", lambda pid: actual[next(k for k, v in pids.items() if v == pid)])
+    approval = {
+        "parent_accepted": True,
+        "accepted_source_sha256": capture_module.sha256_file(Path(capture_module.__file__).resolve()),
+        "exact_run_id": run_id,
+        "exact_run_dir": str(run_dir),
+        "health_path": str(run_dir / "health.json"),
+        "p4_path": str(capture_module.P4_PATH),
+        "pids": pids,
+        "boot_id": "test-boot",
+        "processes": identities,
+        "helper_nice": 19,
+        "max_health_age_seconds": 1.0,
+        "max_capture_duration_seconds": 30.0,
+        "min_capture_interval_seconds": 60.0,
+    }
+    manifest = tmp_path / "parent-acceptance.json"
+    manifest.write_text(json.dumps(approval))
+    return manifest, capture_module.sha256_file(manifest)
+
+
+def test_parent_sidecar_binds_dynamic_run_and_full_proc_identity(tmp_path, monkeypatch):
+    manifest, sha = _write_dynamic_acceptance(tmp_path, monkeypatch=monkeypatch)
+    NodeReadOnlyGate(manifest, sha).check()
+
+
+@pytest.mark.parametrize("identity_change,reason", [
+    (lambda row: (row[0] + 1, *row[1:]), "PID_START_TICKS_CHANGED:owner"),
+    (lambda row: (row[0], "0" * 64, *row[2:]), "PID_ARGV_CHANGED:owner"),
+    (lambda row: (row[0], row[1], "/usr/bin/other", *row[3:]), "PID_EXE_CHANGED:owner"),
+    (lambda row: (row[0], row[1], row[2], "/tmp/other", row[4]), "PID_CWD_CHANGED:owner"),
+])
+def test_pid_reuse_argv_exe_and_cwd_changes_fail_closed(tmp_path, monkeypatch, identity_change, reason):
+    manifest, sha = _write_dynamic_acceptance(tmp_path, monkeypatch=monkeypatch, bad_identity=("owner", identity_change))
+    with pytest.raises(CaptureGateError, match=reason):
+        NodeReadOnlyGate(manifest, sha).check()
+
+
+def test_stopped_owner_pid_fails_closed(tmp_path, monkeypatch):
+    manifest, sha = _write_dynamic_acceptance(tmp_path, monkeypatch=monkeypatch)
+    approval = json.loads(manifest.read_text())
+    owner_pid = approval["pids"]["owner"]
+
+    def missing_pid(pid):
+        if pid == owner_pid:
+            raise ProcessLookupError("owner no longer exists")
+        return (700, "1" * 64, "/usr/bin/python3", approval["exact_run_dir"], 19)
+
+    monkeypatch.setattr(capture_module, "_pid_identity", missing_pid)
+    with pytest.raises(CaptureGateError, match="PID_IDENTITY_UNAVAILABLE:owner:ProcessLookupError"):
+        NodeReadOnlyGate(manifest, sha).check()
+
+
+def test_wrong_parent_sidecar_hash_fails_before_any_rpc(tmp_path, monkeypatch):
+    manifest, _sha = _write_dynamic_acceptance(tmp_path, monkeypatch=monkeypatch)
+    gate = NodeReadOnlyGate(manifest, "0" * 64)
+    with pytest.raises(CaptureGateError, match="PARENT_ACCEPTANCE_SHA256_MISMATCH"):
+        gate.check()
+
+
+def test_missing_health_file_blocks_before_loopback_rpc(tmp_path, monkeypatch):
+    manifest, sha = _write_dynamic_acceptance(tmp_path, monkeypatch=monkeypatch, include_health=False)
+    gate = NodeReadOnlyGate(manifest, sha)
+    run_dir = Path(json.loads(manifest.read_text())["exact_run_dir"])
+    with rpc_server() as server:
+        with pytest.raises(CaptureGateError, match="HEALTH_UNAVAILABLE"):
+            capture_proof(server.url, run_dir / "capture.jsonl", run_dir / "rate.jsonl", gate.check,
+                          allow_ephemeral_loopback_test_port=True)
+        assert server.calls == []
+        assert not (run_dir / "capture.jsonl").exists()
+
+
+def test_approval_sidecar_wrong_source_sha_is_rejected(tmp_path, monkeypatch):
+    manifest, _sha = _write_dynamic_acceptance(tmp_path, monkeypatch=monkeypatch)
+    approval = json.loads(manifest.read_text())
+    approval["accepted_source_sha256"] = "0" * 64
+    manifest.write_text(json.dumps(approval))
+    sha = capture_module.sha256_file(manifest)
+    with pytest.raises(CaptureGateError, match="PARENT_ACCEPTANCE_SOURCE_SHA256_MISMATCH"):
+        NodeReadOnlyGate(manifest, sha).check()
 
 
 def test_cli_without_acceptance_fields_reports_zero_requests(capsys):
