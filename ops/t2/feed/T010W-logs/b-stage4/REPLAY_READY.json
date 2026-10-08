@@ -2,7 +2,7 @@
   "status": "REPLAY_READY",
   "role": "B-Replay",
   "timestamp_utc": "2026-10-08T16:55:13Z",
-  "git_commit_sha": "4c1a04ca_b4_replay",
+  "git_commit_sha": "506bfee37412d0baf24ed8092331768bf94219cc",
   "engine_binary_path": "/Volumes/My Passport/Local-Migrations/codex-t2/target-w3leg-c/release/rh-w3leg-shadow",
   "engine_binary_sha256": "ff39af88f3d7783d0b03863adf55d7ba05df83e6bcfe5b23476dc5c08212e2cb",
   "watchlist_1359_expansion_graph_sha256": "70dbce1e735341d51775c1f006286ebafa81e56c5d7862a180255c8d09184da0",
