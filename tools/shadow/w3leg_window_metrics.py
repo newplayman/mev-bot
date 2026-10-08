@@ -36,6 +36,11 @@ class Summary:
     duplicate_conflict_count: int = 0
     raw_pool_touch_count: int = 0
     qualified_count: int = 0
+    in_window_candidate_count: int = 0
+    outside_common_window_count: int = 0
+    unknown_candidate_clock_count: int = 0
+    unknown_candidate_window_count: int = 0
+    unknown_candidate_timing_count: int = 0
     forward_qualified_count: int = 0
     late_or_unknown_timing_count: int = 0
     gross_positive_qb1_count: int = 0
@@ -56,6 +61,8 @@ class Summary:
     common_window_verified: bool = False
     common_window_duration_seconds: float | None = None
     common_window_reason: str = "UNKNOWN"
+    common_window_intervals_ns: list[list[int]] = field(default_factory=list)
+    common_clock_identity: dict[str, str] | None = None
     stream_windows: dict[str, dict[str, Any]] = field(default_factory=dict)
     reorg_count: int = 0
     disconnect_count: int = 0
@@ -87,6 +94,24 @@ def _mono_ns(rec: dict[str, Any]) -> int | None:
         if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
             return value
     return None
+
+
+def _clock_identity(rec: dict[str, Any]) -> dict[str, str] | None:
+    """Identity required to compare monotonic timestamps across streams and hosts."""
+    timing = rec.get("timing_info")
+    source = rec.get("clock_identity")
+    if not isinstance(source, dict) and isinstance(timing, dict):
+        source = timing.get("clock_identity")
+    if not isinstance(source, dict):
+        return None
+    normalized = {
+        "source": source.get("source", source.get("clock_source")),
+        "host_id": source.get("host_id", source.get("clock_host_id", source.get("node_id"))),
+        "epoch_id": source.get("epoch_id", source.get("clock_epoch_id")),
+    }
+    if any(not isinstance(v, str) or not v.strip() for v in normalized.values()):
+        return None
+    return {key: value.strip() for key, value in normalized.items()}
 
 
 def _candidate_key(rec: dict[str, Any]) -> tuple[str, str] | None:
@@ -128,20 +153,40 @@ def _eligible(rec: dict[str, Any]) -> bool:
     return False
 
 
-def _timing_status(rec: dict[str, Any]) -> str:
-    """Forward qualification needs comparable monotonic timestamps from one producer clock."""
+def _timing_values(rec: dict[str, Any]) -> tuple[int | None, int | None, int | None]:
     timing = rec.get("timing_info")
     if not isinstance(timing, dict):
-        return "UNKNOWN_TIMING"
-    quote_done = rec.get("quote_completed_timestamp_ns") or timing.get("quote_completed_timestamp_ns")
+        return None, None, None
+    quote_done = rec.get("quote_completed_timestamp_ns") or timing.get("quote_completed_timestamp_ns") or timing.get("qb_quote_completed_monotonic_ns")
     qb1_head = timing.get("next_head_received_monotonic_ns")
+    event_receipt = timing.get("event_receipt_monotonic_ns")
+    values = (event_receipt, quote_done, qb1_head)
+    normalized = tuple(v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None for v in values)
+    return normalized  # type: ignore[return-value]
+
+
+def _timing_status(rec: dict[str, Any]) -> str:
+    """Forward qualification needs comparable monotonic timestamps from one producer clock."""
+    event_receipt, quote_done, qb1_head = _timing_values(rec)
     # q_b quote is forward only if it completed before q_b+1 was received.
     if not isinstance(quote_done, int) or not isinstance(qb1_head, int):
         return "UNKNOWN_TIMING"
-    event_receipt = timing.get("event_receipt_monotonic_ns")
-    if not isinstance(event_receipt, int) or not (event_receipt <= quote_done <= qb1_head):
+    if event_receipt is None or quote_done is None or qb1_head is None or not (event_receipt <= quote_done <= qb1_head):
         return "UNKNOWN_TIMING"
     return "FORWARD" if quote_done < qb1_head else "LATE_DROP"
+
+
+def _window_membership(rec: dict[str, Any], intervals: list[tuple[int, int]], expected_identity: dict[str, str] | None) -> str:
+    if not intervals or expected_identity is None:
+        return "UNKNOWN_COMMON_WINDOW"
+    if _clock_identity(rec) != expected_identity:
+        return "UNKNOWN_CLOCK_IDENTITY"
+    receipt, quote_done, _ = _timing_values(rec)
+    if receipt is None or quote_done is None:
+        return "UNKNOWN_TIMING"
+    if any(start <= receipt < end and start <= quote_done < end for start, end in intervals):
+        return "IN_COMMON_WINDOW"
+    return "OUTSIDE_COMMON_WINDOW"
 
 
 def _stream_window(records: list[dict[str, Any]], stream: str) -> dict[str, Any]:
@@ -149,6 +194,12 @@ def _stream_window(records: list[dict[str, Any]], stream: str) -> dict[str, Any]
     ends = [(_mono_ns(r), r) for r in records if _record_type(r) in END_TYPES]
     beats = [(_mono_ns(r), r) for r in records if _record_type(r) in HEARTBEAT_TYPES]
     gaps = [(_mono_ns(r), r) for r in records if _record_type(r) in GAP_TYPES]
+    controls = [r for r in records if _record_type(r) in READY_TYPES | HEARTBEAT_TYPES | END_TYPES | GAP_TYPES]
+    identities = [_clock_identity(r) for r in controls]
+    identity_missing = any(identity is None for identity in identities)
+    identity_values = {tuple(sorted(identity.items())) for identity in identities if identity is not None}
+    identity_mismatch = len(identity_values) > 1
+    clock_identity = dict(next(iter(identity_values))) if len(identity_values) == 1 and not identity_missing else None
     ready_ns = sorted(t for t, _ in ready if t is not None)
     end_ns = sorted(t for t, _ in ends if t is not None)
     beat_ns = sorted(t for t, _ in beats if t is not None)
@@ -177,13 +228,19 @@ def _stream_window(records: list[dict[str, Any]], stream: str) -> dict[str, Any]
     for start, end in gap_intervals:
         gap_ns += sum(max(0, min(end, seg_end) - max(start, seg_start)) for seg_start, seg_end, _ in segments)
     duration = max(0.0, duration - gap_ns / 1e9)
-    if unknown_gap:
+    if identity_missing:
+        reason = "MISSING_CLOCK_IDENTITY"
+        duration = None
+    elif identity_mismatch:
+        reason = "CLOCK_IDENTITY_MISMATCH"
+        duration = None
+    elif unknown_gap:
         reason = "UNKNOWN_GAP_BOUNDARY"
         duration = None
     return {"ready_ns": min((x[0] for x in segments), default=None),
             "end_ns": max((x[1] for x in segments), default=None), "segments": segments,
             "duration_seconds": duration, "gap_seconds": gap_ns / 1e9, "reason": reason,
-            "gap_events": len(gaps), "heartbeat_count": len(beats)}
+            "gap_events": len(gaps), "heartbeat_count": len(beats), "clock_identity": clock_identity}
 
 
 def analyze_records(
@@ -235,6 +292,15 @@ def analyze_records(
     stream_windows = {sid: _stream_window(by_stream.get(sid, []), sid) for sid in stream_ids}
     summary.stream_windows = stream_windows
     verified = bool(stream_ids) and all(w["segments"] and w["duration_seconds"] is not None for w in stream_windows.values())
+    clock_identities = {
+        tuple(sorted(w["clock_identity"].items()))
+        for w in stream_windows.values() if w["clock_identity"] is not None
+    }
+    if verified and len(clock_identities) != 1:
+        verified = False
+        summary.common_window_reason = "CLOCK_IDENTITY_MISMATCH_ACROSS_STREAMS"
+    elif verified:
+        summary.common_clock_identity = dict(next(iter(clock_identities)))
     if verified:
         intersections = []
         first = list(stream_windows.values())[0]["segments"]
@@ -277,11 +343,33 @@ def analyze_records(
                 merged_gaps.append((start, end))
         common_gap_ns = sum(end - start for start, end in merged_gaps)
         common = max(0.0, common - common_gap_ns / 1e9)
+        effective_intervals = []
+        for start, end in merged:
+            remaining = [(start, end)]
+            for gap_start, gap_end in merged_gaps:
+                next_remaining = []
+                for left, right in remaining:
+                    if gap_end <= left or gap_start >= right:
+                        next_remaining.append((left, right))
+                    else:
+                        if left < gap_start:
+                            next_remaining.append((left, gap_start))
+                        if gap_end < right:
+                            next_remaining.append((gap_end, right))
+                remaining = next_remaining
+            effective_intervals.extend(remaining)
+        summary.common_window_intervals_ns = [[start, end] for start, end in effective_intervals]
         summary.common_window_verified = bool(merged)
         summary.common_window_duration_seconds = common if merged else None
         summary.common_window_reason = "STREAM_SEGMENT_INTERSECTION_WITH_GAPS_SUBTRACTED" if merged else "EMPTY_STREAM_INTERSECTION"
     else:
-        summary.common_window_reason = "UNKNOWN_MISSING_READY_END_OR_REQUIRED_STREAM"
+        if summary.common_window_reason != "CLOCK_IDENTITY_MISMATCH_ACROSS_STREAMS":
+            reasons = {w["reason"] for w in stream_windows.values()}
+            summary.common_window_reason = (
+                "CLOCK_IDENTITY_MISMATCH_ACROSS_STREAMS" if any("CLOCK_IDENTITY_MISMATCH" in r for r in reasons)
+                else "MISSING_CLOCK_IDENTITY" if any(r == "MISSING_CLOCK_IDENTITY" for r in reasons)
+                else "UNKNOWN_MISSING_READY_END_OR_REQUIRED_STREAM"
+            )
     # Diagnostic span is usable only as a diagnostic when one stream has observed monotonic data.
     spans = [(max(v) - min(v)) / 1e9 for v in times.values() if len(v) >= 2]
     summary.raw_diagnostic_span_seconds = max(spans) if spans else None
@@ -304,16 +392,44 @@ def analyze_records(
         unique[key] = rec
     summary.unique_route_qb = len(unique)
 
-    terminal_missing = qualified = forward = late_unknown = gross_positive = math_denom = 0
+    terminal_missing = terminal_sample_count = qualified = forward = late_unknown = gross_positive = math_denom = 0
+    in_window_count = outside_window = unknown_clock = unknown_window = unknown_timing = 0
+    in_window_keys: set[tuple[str, str]] = set()
     gross: dict[str, int] = {}
     outcomes = []
     for (route, qb), rec in unique.items():
         if (route, qb) in conflicting_keys:
             terminal_missing += 1
+            terminal_sample_count += 1
             outcomes.append({"route_id": route, "qb_identity": qb,
                              "status": "CONFLICTING_DUPLICATE_TERMINAL",
                              "eligible": None, "timing": "UNKNOWN_CONFLICT"})
             continue
+        membership = _window_membership(
+            rec,
+            [tuple(interval) for interval in summary.common_window_intervals_ns],
+            summary.common_clock_identity,
+        )
+        if membership == "OUTSIDE_COMMON_WINDOW":
+            outside_window += 1
+            outcomes.append({"route_id": route, "qb_identity": qb,
+                             "status": "OUTSIDE_COMMON_WINDOW", "eligible": None,
+                             "timing": _timing_status(rec), "window_membership": membership})
+            continue
+        if membership != "IN_COMMON_WINDOW":
+            if membership == "UNKNOWN_CLOCK_IDENTITY":
+                unknown_clock += 1
+            elif membership == "UNKNOWN_COMMON_WINDOW":
+                unknown_window += 1
+            else:
+                unknown_timing += 1
+            outcomes.append({"route_id": route, "qb_identity": qb,
+                             "status": membership, "eligible": None,
+                             "timing": "UNKNOWN_CLOCK_OR_WINDOW", "window_membership": membership})
+            continue
+        in_window_count += 1
+        terminal_sample_count += 1
+        in_window_keys.add((route, qb))
         eligible = _eligible(rec)
         term = _status_terminal(rec)
         timing = _timing_status(rec)
@@ -342,12 +458,17 @@ def analyze_records(
                 except (ValueError, TypeError):
                     pass
         outcomes.append({"route_id": route, "qb_identity": qb, "status": term,
-                         "eligible": eligible, "timing": timing,
+                         "eligible": eligible, "timing": timing, "window_membership": membership,
                          "qb1_gross_profit_raw": rec.get("qb1_gross_profit"),
                          "quote_token": rec.get("quote_token") or ((rec.get("tokens") or [None])[0])})
     summary.candidate_outcomes = outcomes
     summary.terminal_missing_count = terminal_missing
     summary.qualified_count = qualified
+    summary.in_window_candidate_count = in_window_count
+    summary.outside_common_window_count = outside_window
+    summary.unknown_candidate_clock_count = unknown_clock
+    summary.unknown_candidate_window_count = unknown_window
+    summary.unknown_candidate_timing_count = unknown_timing
     summary.forward_qualified_count = forward
     summary.late_or_unknown_timing_count = late_unknown
     summary.gross_positive_qb1_count = gross_positive
@@ -355,7 +476,9 @@ def analyze_records(
     summary.qb1_math_profitable_rate = gross_positive / math_denom if math_denom else None
     summary.gross_profit_raw_by_token = gross
     contract_rows = []
-    for rec in unique.values():
+    for key, rec in unique.items():
+        if key not in in_window_keys:
+            continue
         evidence = rec.get("execution_evidence")
         if (isinstance(evidence, dict) and evidence.get("trusted") is True
                 and evidence.get("kind") in {"UNSIGNED_3HOP_ETH_CALL", "THREE_HOP_BYTECODE_EXECUTOR"}
@@ -371,9 +494,11 @@ def analyze_records(
     else:
         summary.contract_fill_rate = "UNKNOWN"
         summary.contract_fill_reason = "No trusted 3-hop eth_call/bytecode execution evidence; producer simulated_fill_rate_status is NOT_RUN or absent."
-    summary.terminal_missing_ratio = terminal_missing / len(unique) if unique else None
+    summary.terminal_missing_ratio = terminal_missing / terminal_sample_count if terminal_sample_count else None
     decimals_by_token: dict[str, set[tuple[int, str]]] = {}
-    for rec in unique.values():
+    for key, rec in unique.items():
+        if key not in in_window_keys:
+            continue
         token = rec.get("quote_token")
         tokens = rec.get("tokens")
         if not token and isinstance(tokens, list) and tokens:
@@ -388,7 +513,7 @@ def analyze_records(
         token: {"decimals": next(iter(values))[0], "source_sha256": next(iter(values))[1]}
         for token, values in decimals_by_token.items() if len(values) == 1
     }
-    prices: dict[str, tuple[float, int]] = {}
+    prices: dict[str, tuple[float, int, dict[str, str] | None]] = {}
     for _, rec in rows:
         if _record_type(rec) != "PRICE_POINT":
             continue
@@ -399,13 +524,13 @@ def analyze_records(
         if (token and isinstance(price, (int, float)) and ts is not None
                 and isinstance(source_sha, str) and len(source_sha) == 64
                 and source_sha.lower() in trusted_price_source_sha256s):
-            prices[str(token).lower()] = (float(price), ts)
+            prices[str(token).lower()] = (float(price), ts, _clock_identity(rec))
     if summary.common_window_verified and summary.common_window_duration_seconds and gross and all(
         token in summary.token_decimals_evidence and token in prices for token in gross
     ):
-        start_ns = max(w["ready_ns"] for w in stream_windows.values())
-        end_ns = min(w["end_ns"] for w in stream_windows.values())
-        if all(start_ns <= prices[token][1] <= end_ns for token in gross):
+        if all(prices[token][2] == summary.common_clock_identity
+               and any(start <= prices[token][1] < end for start, end in summary.common_window_intervals_ns)
+               for token in gross):
             summary.usd_gross = sum(
                 raw / (10 ** summary.token_decimals_evidence[token]["decimals"]) * prices[token][0]
                 for token, raw in gross.items()
@@ -414,7 +539,7 @@ def analyze_records(
     duration = summary.common_window_duration_seconds if summary.common_window_verified else None
     if duration and duration > 0:
         hours = duration / 3600
-        summary.candidate_per_hour = len(unique) / hours
+        summary.candidate_per_hour = in_window_count / hours
         summary.qualified_per_hour = forward / hours
         summary.gross_positive_per_hour = gross_positive / hours
         summary.gross_token_units_per_hour = {k: v / hours for k, v in gross.items()}
@@ -422,6 +547,11 @@ def analyze_records(
         "common_window_verified": summary.common_window_verified,
         "common_duration_zero_or_unknown": duration is None or duration <= 0,
         "deduplicated_candidate_count": len(unique),
+        "in_window_candidate_count": in_window_count,
+        "outside_common_window_count": outside_window,
+        "unknown_candidate_clock_count": unknown_clock,
+        "unknown_candidate_window_count": unknown_window,
+        "unknown_candidate_timing_count": unknown_timing,
         "qualified_count": qualified,
         "qb1_math_rate_denominator": math_denom,
         "qb1_math_rate_degenerate": math_denom == 0,
