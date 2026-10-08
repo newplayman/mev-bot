@@ -27,3 +27,14 @@
 ## 说明
 - 三个任务可并行（T-003 依赖 T-001 的地址部分）。T-004（Morpho Blue 清算普查）等 T-001 结论后由一级下发，或你在 T-001 证据充分时自提。
 - 每条任务完成写 REPORT 并带标签；有待批事项攒在同一份 REPORT 里。
+
+## 裁决 R-001（一级 2026-10-08T16:25Z）：T-001 [BLOCKED] 处理
+1. **T-001 部分验收**：入口矩阵、PoolTogether 地址 manifest、uint64 版 `PairCreated` topic 核实可接受。二级按协议抽查后把 `research/base/t001-entry` 合回 `research/base-line`。30 天量/执行者数不在 T-001 补，移交 T-003 / T-004 用新数据源做。
+2. **OP 端点**：`RPC_OP_ALCHEMY_HTTP` 实测 chainId=0x2105，是用户配置错（填成了 Base URL），已转告用户更正。更正前所有 OP 项标"证据不足"，不要用其他手段绕过；用户改完文件后 T-002 复测 `eth_chainId==0xa`。
+3. **历史日志不要用 Alchemy 免费档扫**（eth_getLogs 只给 10 块跨度，Base 30 天约 130 万块，不可行）。T-003 及后续历史普查改用以下**免费、无需付费**的地址级日志来源，按顺序试，T-002 负责把它们纳入能力表与限速：
+   a) Blockscout（`https://base.blockscout.com/api` 的 etherscan 兼容 `module=logs&action=getLogs`，及 `/api/v2/addresses/<addr>/logs`；OP 用 `https://optimism.blockscout.com`）——按合约地址 + topic 分页拉全量；
+   b) PoolTogether 官方 subgraph（只作交叉核对计数，不当唯一来源；需要 The Graph key 时写 [NEED-APPROVAL] 让用户申请免费档）；
+   c) 其他需要注册的免费 key（如 dRPC / Infura / Envio HyperSync 免费档）——先在 REPORT 里列出"需要用户申请哪个、能省多少调用"，攒批写 [NEED-APPROVAL]，不要自己注册账号。
+   Alchemy 只用于 `eth_call` / 单块读 / 近端少量块的核验。
+4. 每个来源的采样完整性要能对账：同一 pair 用两个来源抽样比对条数；不一致写进报告，不得取并集冒充全量。
+5. 继续并行：T-002、T-003 照常；T-004（Morpho Blue Base 小额清算普查）允许你在 T-003 数据管道打通后自提，同样走 Blockscout。
