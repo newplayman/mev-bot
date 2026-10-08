@@ -571,6 +571,19 @@ class RpcPool:
         url = roots[chain] + path + ("?" + qs if qs else "")
         return self._rest(url, "blockscout_" + chain, chain, "blockscout_get", timeout,return_meta=return_meta)
 
+    def get_uniswapx_orders(self, *, timeout: float = 20.0,
+                            return_meta: bool = False) -> Any:
+        """Fetch the single public Base UniswapX open-order query via the shared ledger."""
+        params = {
+            "orderStatus": "open",
+            "chainId": "8453",
+            "orderType": "Dutch_V3",
+            "limit": "50",
+        }
+        url = "https://api.uniswap.org/v2/orders?" + urllib.parse.urlencode(params)
+        return self._rest(url, "uniswapx_base_orders", "base", "uniswapx_orders",
+                          timeout, return_meta=return_meta)
+
     def get_blockscout_logs(self, chain: str, address: str, params: dict[str, Any],
                             *, api: str = "v2", timeout: float = 20.0,
                             return_meta: bool = False) -> Any:
