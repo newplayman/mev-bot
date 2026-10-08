@@ -32,3 +32,10 @@ OP 主网官方部署页列出 PoolTogether TpdaLiquidationPairFactory 地址 `0
 ## 结论与缺口
 
 已证明 OP Blockscout PRO 地址日志分页可用于小规模历史读取，且一个 WETH/WETH 活跃 pair 有 801 个已分页事件及 3 笔交易发送者样本。尚无证据证明任何事件造成实际净利润；没有 receipt/费用/最终资产流核验，也没有全量 pair、完整参与者或执行者画像。继续价值最高的是修复/确认 OP 公共 RPC 的只读 receipt 可用性并补同一批最多两笔交易的 receipt 与 WETH/ETH 费用闭环；若仍不可用，就把盈利结论保持为未知，不用事件差额代替。
+
+
+## R-007 receipt addendum
+
+在后续R-007获准的只读检查中，OP公共RPC对两次receipt请求的HTTP 403由Blockscout PRO补证了其中第一笔：`0xde00ae7d54892e97e29f03216257b41977a43cfee19377e815aacde7007993fa`。外置响应目录 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/OP-r007-receipt/` 包含transaction、logs、token-transfers和internal-transactions四份完整响应与各自请求元数据。四次PRO请求ID为 `72bb578b82f54a279c5209c47dff91c5`、`37470eaa6a6a4333bfa9b0c9e723f222`、`379d09e25b184ea3bb7843e468046bd6`、`2b06be1a11b74a6d9dc13842eec23e9f`。
+
+该笔成功交易的sender收到851780831273 wei WETH，Blockscout记录执行gas费21032254945 wei及L1 data fee 90287797127 wei，总费111320052072 wei。若按WETH可1:1赎回ETH计值，fee-adjusted结果为740460779201 wei ETH-equivalent；它不是native ETH收款，且仅代表这一笔。详情、转账闭环、空internal-transactions页、credit剩余以及client ledger ID见 `ops/t2/base/REPORT-T003b-OP.md` 本线R-007小节。

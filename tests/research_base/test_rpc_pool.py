@@ -243,6 +243,57 @@ class RpcPoolTests(unittest.TestCase):
             self.assertEqual(state["credits:blockscout_pro"]["state"],"measured")
             pool.close()
 
+    def test_blockscout_pro_transaction_resources_are_fixed_and_ledgered(self):
+        from email.message import Message
+        from urllib.request import Request
+        calls=[]
+        class Response:
+            def __init__(self, body): self.body=body
+            def __enter__(self): return self
+            def __exit__(self,*_): return False
+            def read(self): return json.dumps(self.body).encode()
+            @property
+            def headers(self):
+                h=Message(); h["x-credits-remaining"]="99000"; return h
+        def fake_open(req, timeout):
+            calls.append(req)
+            return Response({"hash":"0x"+"ab"*32,"items":[],"next_page_params":None})
+        with RetainedTempDir() as tmp:
+            ledger=Path(tmp)/"usage.json"
+            pool=RpcPool([],ledger_path=ledger,sleep=lambda _:None)
+            secret="proapi_mockcredentialvalue"
+            pool._blockscout_pro_api_key=secret
+            tx_hash="0x"+"ab"*32
+            with patch("urllib.request.urlopen",side_effect=fake_open):
+                detail=pool.get_blockscout_pro_transaction("optimism",tx_hash,resource="transaction")
+                logs=pool.get_blockscout_pro_transaction("optimism",tx_hash,resource="logs")
+            self.assertEqual(detail["body"]["hash"],tx_hash)
+            self.assertEqual(logs["body"]["next_page_params"],None)
+            self.assertEqual([r.full_url for r in calls],[
+                f"https://api.blockscout.com/10/api/v2/transactions/{tx_hash}",
+                f"https://api.blockscout.com/10/api/v2/transactions/{tx_hash}/logs"])
+            self.assertTrue(all(r.get_header("Authorization")=="Bearer "+secret for r in calls))
+            self.assertTrue(all(secret not in r.full_url for r in calls))
+            self.assertTrue(all(r.get_header("User-agent")=="Mozilla/5.0 base-research/0.1" for r in calls))
+            self.assertTrue(all(x["provider"]=="blockscout_pro" and x["request_id"] and x["attempt_id"] for x in (detail,logs)))
+            events=[json.loads(s) for s in ledger.with_suffix(".jsonl").read_text().splitlines()]
+            self.assertEqual([(e["method"],e["outcome"]) for e in events], [
+                ("blockscout_pro_tx_transaction","begin"),("blockscout_pro_tx_transaction","success"),
+                ("blockscout_pro_tx_logs","begin"),("blockscout_pro_tx_logs","success")])
+            self.assertNotIn(secret,ledger.with_suffix(".jsonl").read_text())
+            pool.close()
+
+    def test_blockscout_pro_transaction_rejects_unlisted_inputs(self):
+        with RetainedTempDir() as tmp:
+            pool=RpcPool([],ledger_path=Path(tmp)/"usage.json",sleep=lambda _:None)
+            pool._blockscout_pro_api_key="proapi_mockcredentialvalue"
+            with self.assertRaises(ValueError):
+                pool.get_blockscout_pro_transaction("optimism","0x123",resource="transaction")
+            with self.assertRaises(ValueError):
+                pool.get_blockscout_pro_transaction("optimism","0x"+"ab"*32,resource="raw-trace")
+            self.assertEqual(pool.endpoints,[])
+            pool.close()
+
     def test_public_endpoint_is_preferred_and_capability_routes_by_log_span(self):
         seen=[]
         public=Endpoint("base_public","base","public",monthly_cu_limit=None,max_log_span=10,capabilities={"eth_getLogs"})
