@@ -2,21 +2,25 @@
 """
 T066: Lending Event Source and Topic Identity Audit.
 Conforms strictly to Anti-Fabrication Specification & R20 Census Requirements:
-1. Parse actual Morpho config addresses and nine event signature/topic rows from
-   config/contracts.toml and config/topics.toml.
+1. Parse actual Morpho config addresses and event signature/topic rows from
+   config/contracts.toml and config/topics.toml using scoped TOML parsing.
 2. Independently Keccak256 canonical signatures using Crypto.Hash.keccak (never sha3_256).
-3. Build 5-level Evidence Ladder:
-   - Level 1: Topic Match (keccak256 exact comparison)
-   - Level 2: Emitter Allowlist (RH config verification vs BSC Venus isolation)
-   - Level 3: Verified Indexed ABI (Local artifact discovery; missing -> UNKNOWN)
-   - Level 4: Raw Log Decoding (Offline supplied evidence / fixtures; missing -> UNKNOWN)
-   - Level 5: Liquidation Settlement (Zero profit claims, settlement check)
-4. Cross-chain contrast: config/bsc_http_whitelist.toml read ONLY as contrast.
+3. Distinguish model layouts vs verified source body proof:
+   - Canonical signatures in config vs indexed layout sourced proof are strictly separated.
+   - Constants do not claim verifiedEventsLib unless actual source body SHA is supplied.
+   - T005i_event_topics.json only declared Liquidate ABI capture provenance; source current ABI is UNKNOWN.
+   - Default public decode fails closed when emitter allowlist is absent or verified ABI layout source is missing.
+   - Injected explicit model_only=True can decode test fixtures, with success_model != verifiedRawLog.
+4. Typed allowaddress exact 20-byte hex, exact topic count / data words for bounded static events,
+   strict padding zeros for address words, reject odd nibble lengths and bool amounts.
+5. Primary evidence 5000-block is REPORTDECLARED, not new rawlogs decoding (no rescan).
+   Reporter level 4 is REPORTDECLAREDOBSERVATION.
+6. Cross-chain contrast: config/bsc_http_whitelist.toml read ONLY as contrast.
    Enforce BSC Venus (crUSDT / Venus) MUST NOT become RH address.
-5. Zero hardcoded conclusion sentences: all assembled dynamically from criteria variables.
-6. Zero adjectives without calculations; explicit diff values.
-7. Explicit DEGENERATE flagging on zero-denominator or insufficient sample size.
-8. Strictly FOREGROUND ONLY, no network/RPC, no file deletion (no unlink/rmtree).
+7. Zero hardcoded conclusion sentences: all assembled dynamically from criteria variables.
+8. Zero adjectives without calculations; explicit diff values.
+9. Explicit DEGENERATE flagging on zero-denominator or insufficient sample size.
+10. Strictly FOREGROUND ONLY, no network/RPC, no file deletion (no unlink/rmtree/remove).
 """
 
 from __future__ import annotations
@@ -28,92 +32,125 @@ import os
 import re
 import sys
 import tomllib
-from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 # Available installed Crypto only
 from Crypto.Hash import keccak
 
-# Canonical Morpho Blue event definitions from official EventsLib.sol
-CANONICAL_MORPHO_SIGNATURES: Dict[str, Dict[str, Any]] = {
+# Model specification layouts for Morpho Blue bounded static events.
+# NOTE: In accordance with anti-fabrication rules, these are defined as model specifications.
+# They are NOT claimed to be verified from an on-chain/local EventsLib.sol source body SHA.
+MODEL_MORPHO_LAYOUTS: Dict[str, Dict[str, Any]] = {
     "morpho_create_market": {
         "event_name": "CreateMarket",
         "canonical_signature": "CreateMarket(bytes32,(address,address,address,address,uint256))",
-        "indexed_params": ["bytes32 id"],
-        "unindexed_params": ["MarketParams marketParams"],
+        "indexed_fields": [("id", "bytes32")],
+        "unindexed_fields": [
+            ("loanToken", "address"),
+            ("collateralToken", "address"),
+            ("oracle", "address"),
+            ("irm", "address"),
+            ("lltv", "uint256"),
+        ],
         "indexed_topics_count": 2,  # topic0 + id
-        "min_data_nibbles": 320,     # 5 * 64
+        "expected_data_words": 5,   # 5 static fields
+        "expected_data_nibbles": 320,  # 5 * 64
+        "provenance": "MODEL_SPEC_UNVERIFIED_WITHOUT_SOURCE_SHA",
     },
     "morpho_borrow": {
         "event_name": "Borrow",
         "canonical_signature": "Borrow(bytes32,address,address,address,uint256,uint256)",
-        "indexed_params": ["bytes32 id", "address caller", "address onBehalf"],
-        "unindexed_params": ["address receiver", "uint256 assets", "uint256 shares"],
+        "indexed_fields": [("id", "bytes32"), ("caller", "address"), ("onBehalf", "address")],
+        "unindexed_fields": [
+            ("receiver", "address"),
+            ("assets", "uint256"),
+            ("shares", "uint256"),
+        ],
         "indexed_topics_count": 4,  # topic0 + id + caller + onBehalf
-        "min_data_nibbles": 192,     # receiver + assets + shares
+        "expected_data_words": 3,
+        "expected_data_nibbles": 192,
+        "provenance": "MODEL_SPEC_UNVERIFIED_WITHOUT_SOURCE_SHA",
     },
     "morpho_repay": {
         "event_name": "Repay",
         "canonical_signature": "Repay(bytes32,address,address,uint256,uint256)",
-        "indexed_params": ["bytes32 id", "address caller", "address onBehalf"],
-        "unindexed_params": ["uint256 assets", "uint256 shares"],
+        "indexed_fields": [("id", "bytes32"), ("caller", "address"), ("onBehalf", "address")],
+        "unindexed_fields": [("assets", "uint256"), ("shares", "uint256")],
         "indexed_topics_count": 4,  # topic0 + id + caller + onBehalf
-        "min_data_nibbles": 128,     # assets + shares
+        "expected_data_words": 2,
+        "expected_data_nibbles": 128,
+        "provenance": "MODEL_SPEC_UNVERIFIED_WITHOUT_SOURCE_SHA",
     },
     "morpho_supply": {
         "event_name": "Supply",
         "canonical_signature": "Supply(bytes32,address,address,uint256,uint256)",
-        "indexed_params": ["bytes32 id", "address caller", "address onBehalf"],
-        "unindexed_params": ["uint256 assets", "uint256 shares"],
+        "indexed_fields": [("id", "bytes32"), ("caller", "address"), ("onBehalf", "address")],
+        "unindexed_fields": [("assets", "uint256"), ("shares", "uint256")],
         "indexed_topics_count": 4,  # topic0 + id + caller + onBehalf
-        "min_data_nibbles": 128,     # assets + shares
+        "expected_data_words": 2,
+        "expected_data_nibbles": 128,
+        "provenance": "MODEL_SPEC_UNVERIFIED_WITHOUT_SOURCE_SHA",
     },
     "morpho_withdraw": {
         "event_name": "Withdraw",
         "canonical_signature": "Withdraw(bytes32,address,address,address,uint256,uint256)",
-        "indexed_params": ["bytes32 id", "address caller", "address onBehalf"],
-        "unindexed_params": ["address receiver", "uint256 assets", "uint256 shares"],
+        "indexed_fields": [("id", "bytes32"), ("caller", "address"), ("onBehalf", "address")],
+        "unindexed_fields": [
+            ("receiver", "address"),
+            ("assets", "uint256"),
+            ("shares", "uint256"),
+        ],
         "indexed_topics_count": 4,  # topic0 + id + caller + onBehalf
-        "min_data_nibbles": 192,     # receiver + assets + shares
+        "expected_data_words": 3,
+        "expected_data_nibbles": 192,
+        "provenance": "MODEL_SPEC_UNVERIFIED_WITHOUT_SOURCE_SHA",
     },
     "morpho_supply_collateral": {
         "event_name": "SupplyCollateral",
         "canonical_signature": "SupplyCollateral(bytes32,address,address,uint256)",
-        "indexed_params": ["bytes32 id", "address caller", "address onBehalf"],
-        "unindexed_params": ["uint256 assets"],
+        "indexed_fields": [("id", "bytes32"), ("caller", "address"), ("onBehalf", "address")],
+        "unindexed_fields": [("assets", "uint256")],
         "indexed_topics_count": 4,  # topic0 + id + caller + onBehalf
-        "min_data_nibbles": 64,      # assets
+        "expected_data_words": 1,
+        "expected_data_nibbles": 64,
+        "provenance": "MODEL_SPEC_UNVERIFIED_WITHOUT_SOURCE_SHA",
     },
     "morpho_withdraw_collateral": {
         "event_name": "WithdrawCollateral",
         "canonical_signature": "WithdrawCollateral(bytes32,address,address,address,uint256)",
-        "indexed_params": ["bytes32 id", "address caller", "address onBehalf"],
-        "unindexed_params": ["address receiver", "uint256 assets"],
+        "indexed_fields": [("id", "bytes32"), ("caller", "address"), ("onBehalf", "address")],
+        "unindexed_fields": [("receiver", "address"), ("assets", "uint256")],
         "indexed_topics_count": 4,  # topic0 + id + caller + onBehalf
-        "min_data_nibbles": 128,     # receiver + assets
+        "expected_data_words": 2,
+        "expected_data_nibbles": 128,
+        "provenance": "MODEL_SPEC_UNVERIFIED_WITHOUT_SOURCE_SHA",
     },
     "morpho_liquidate": {
         "event_name": "Liquidate",
         "canonical_signature": "Liquidate(bytes32,address,address,uint256,uint256,uint256,uint256,uint256)",
-        "indexed_params": ["bytes32 id", "address caller", "address borrower"],
-        "unindexed_params": [
-            "uint256 repaidAssets",
-            "uint256 repaidShares",
-            "uint256 seizedAssets",
-            "uint256 badDebtAssets",
-            "uint256 badDebtShares",
+        "indexed_fields": [("id", "bytes32"), ("caller", "address"), ("borrower", "address")],
+        "unindexed_fields": [
+            ("repaidAssets", "uint256"),
+            ("repaidShares", "uint256"),
+            ("seizedAssets", "uint256"),
+            ("badDebtAssets", "uint256"),
+            ("badDebtShares", "uint256"),
         ],
         "indexed_topics_count": 4,  # topic0 + id + caller + borrower
-        "min_data_nibbles": 320,     # 5 * uint256 = 320 hex chars
+        "expected_data_words": 5,
+        "expected_data_nibbles": 320,  # 5 * 64
+        "provenance": "DECLARED_CAPTURE_PROVENANCE_ONLY_IN_T005I",
     },
     "morpho_flash_loan": {
         "event_name": "FlashLoan",
         "canonical_signature": "FlashLoan(address,address,uint256)",
-        "indexed_params": ["address caller", "address token"],
-        "unindexed_params": ["uint256 assets"],
+        "indexed_fields": [("caller", "address"), ("token", "address")],
+        "unindexed_fields": [("assets", "uint256")],
         "indexed_topics_count": 3,  # topic0 + caller + token
-        "min_data_nibbles": 64,      # assets
+        "expected_data_words": 1,
+        "expected_data_nibbles": 64,
+        "provenance": "MODEL_SPEC_UNVERIFIED_WITHOUT_SOURCE_SHA",
     },
 }
 
@@ -137,7 +174,11 @@ def compute_ethereum_keccak256(signature: str) -> str:
 
 
 def parse_contracts_morpho(contracts_path: Path) -> Dict[str, Any]:
-    """Parses morpho configuration from contracts.toml and extracts lines and metadata."""
+    """
+    Parses morpho configuration from contracts.toml using scoped TOML parsing.
+    Strictly queries [protocols.morpho_blue] to prevent wrong-section confusion.
+    Enforces strict 20-byte (40 hex) address format.
+    """
     if not contracts_path.exists():
         return {
             "status": "MISSING_CONTRACTS_FILE",
@@ -150,23 +191,57 @@ def parse_contracts_morpho(contracts_path: Path) -> Dict[str, Any]:
 
     sha = compute_sha256(contracts_path)
     content = contracts_path.read_text(encoding="utf-8")
-    lines = content.splitlines()
+    
+    try:
+        toml_data = tomllib.loads(content)
+    except Exception as ex:
+        return {
+            "status": "TOML_PARSE_ERROR",
+            "error": str(ex),
+            "address": None,
+            "line_number": None,
+            "source_sha256": sha,
+            "auditor_verified_comment": False,
+            "independent_current_chain_verified": False,
+        }
+
+    # Scoped TOML lookup: protocols.morpho_blue or protocol.morpho_blue
+    morpho_sec = (
+        toml_data.get("protocols", {}).get("morpho_blue")
+        or toml_data.get("protocol", {}).get("morpho_blue")
+    )
 
     address = None
     line_number = None
     has_auditor_comment = False
 
-    for idx, line in enumerate(lines, start=1):
-        if "morpho_blue" in line and "=" in line and not line.strip().startswith("#"):
-            parts = line.split("=", 1)
-            raw_val = parts[1].strip().strip("\"'")
-            if raw_val.startswith("0x") and len(raw_val) == 42:
-                address = raw_val.lower()
-                line_number = idx
-        if "主审已核实" in line or "auditor_verified" in line:
+    if isinstance(morpho_sec, dict):
+        raw_val = morpho_sec.get("morpho_blue")
+        if isinstance(raw_val, str):
+            clean_val = raw_val.strip()
+            # Strict 20-byte hex check
+            if re.fullmatch(r"0x[0-9a-fA-F]{40}", clean_val):
+                address = clean_val.lower()
+        if morpho_sec.get("auditor_verified") is True:
             has_auditor_comment = True
 
-    # Rule: Comments saying main reviewed are not independent current chain proof
+    # Accurately find line number of morpho_blue within the scoped [protocols.morpho_blue] section
+    lines = content.splitlines()
+    in_morpho_section = False
+    for idx, line in enumerate(lines, start=1):
+        stripped = line.strip()
+        if stripped in ("[protocols.morpho_blue]", "[protocol.morpho_blue]"):
+            in_morpho_section = True
+            continue
+        elif in_morpho_section and stripped.startswith("["):
+            in_morpho_section = False
+        
+        if in_morpho_section:
+            if stripped.startswith("morpho_blue") and "=" in stripped:
+                line_number = idx
+            if "主审已核实" in line or "auditor_verified" in line:
+                has_auditor_comment = True
+
     return {
         "status": "PARSED" if address else "NOT_FOUND",
         "address": address,
@@ -178,7 +253,10 @@ def parse_contracts_morpho(contracts_path: Path) -> Dict[str, Any]:
 
 
 def parse_topics_morpho(topics_path: Path) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
-    """Parses nine Morpho event rows and their signatures from config/topics.toml."""
+    """
+    Parses Morpho event rows and their signatures from config/topics.toml.
+    Strictly exact provenance from config comments, no missing defaults, only known rows.
+    """
     if not topics_path.exists():
         return {"status": "MISSING_TOPICS_FILE", "source_sha256": None}, []
 
@@ -197,27 +275,27 @@ def parse_topics_morpho(topics_path: Path) -> Tuple[Dict[str, Any], List[Dict[st
             parts = stripped.split("=", 1)
             key = parts[0].strip()
             val = parts[1].strip().strip("\"'")
-            if key in CANONICAL_MORPHO_SIGNATURES:
-                # Find canonical signature in comments or canonical spec
-                extracted_sig = None
-                for c in reversed(comment_buf):
-                    m = re.search(r'Canonical keccak-256:\s*"([^"]+)"', c)
-                    if m:
-                        extracted_sig = m.group(1).strip()
-                        break
-                    m = re.search(r"Signature:\s*(.+)", c)
-                    if m and not extracted_sig:
-                        extracted_sig = m.group(1).strip()
-
-                spec = CANONICAL_MORPHO_SIGNATURES[key]
+            if key in MODEL_MORPHO_LAYOUTS:
+                spec = MODEL_MORPHO_LAYOUTS[key]
                 canonical_sig = spec["canonical_signature"]
+                
+                # Extract exact provenance comments without missing defaults
+                extracted_sig = None
+                extracted_origin = None
+                for c in reversed(comment_buf):
+                    m_sig = re.search(r'Canonical keccak-256:\s*"([^"]+)"', c)
+                    if m_sig and not extracted_sig:
+                        extracted_sig = m_sig.group(1).strip()
+                    m_orig = re.search(r'Origin:\s*(.+)', c)
+                    if m_orig and not extracted_origin:
+                        extracted_origin = m_orig.group(1).strip()
+
                 computed_hash = compute_ethereum_keccak256(canonical_sig)
                 configured_hash = val.lower()
 
                 match_exact = (computed_hash == configured_hash)
                 char_diff_count = 0
                 if not match_exact:
-                    # Calculate character diff count
                     max_len = max(len(computed_hash), len(configured_hash))
                     char_diff_count = sum(
                         1 for i in range(max_len)
@@ -231,11 +309,14 @@ def parse_topics_morpho(topics_path: Path) -> Tuple[Dict[str, Any], List[Dict[st
                     "configured_hash": configured_hash,
                     "canonical_signature": canonical_sig,
                     "comment_signature": extracted_sig,
+                    "origin_comment": extracted_origin,
                     "computed_keccak256": computed_hash,
                     "match_exact": match_exact,
                     "char_diff_count": char_diff_count,
                     "indexed_topics_count": spec["indexed_topics_count"],
-                    "min_data_nibbles": spec["min_data_nibbles"],
+                    "expected_data_words": spec["expected_data_words"],
+                    "expected_data_nibbles": spec["expected_data_nibbles"],
+                    "layout_provenance": spec["provenance"],
                 })
             comment_buf.clear()
 
@@ -264,17 +345,14 @@ def parse_bsc_crosschain_contrast(bsc_path: Path, rh_morpho_address: Optional[st
     singletons = toml_data.get("singleton_addresses", {})
     venus_list = singletons.get("Venus_LiquidateBorrow", [])
 
-    # Candidate mentioned in comments: 0xef6d459fe81c3ed53d292c936b2df5a8084975de (crUSDT)
     candidate_crusdt = "0xef6d459fe81c3ed53d292c936b2df5a8084975de".lower()
 
-    # Contrast check: Venus or crUSDT must not equal RH Morpho
     overlap_with_rh = False
     if rh_morpho_address:
         rh_norm = rh_morpho_address.lower()
         if rh_norm == candidate_crusdt or rh_norm in [v.lower() for v in venus_list]:
             overlap_with_rh = True
 
-    # Check BSC addresses vs RH Morpho address
     isolation_verified = (not overlap_with_rh) and (len(venus_list) == 0)
 
     return {
@@ -303,7 +381,6 @@ def parse_report_t005i(report_path: Path) -> Dict[str, Any]:
     sha = compute_sha256(report_path)
     content = report_path.read_text(encoding="utf-8")
 
-    # Look for Liquidate count and block range
     liquidate_count = None
     window_blocks = None
     window_seconds = None
@@ -326,13 +403,28 @@ def parse_report_t005i(report_path: Path) -> Dict[str, Any]:
     }
 
 
-def search_local_indexed_abi(repo_root: Path, artifacts_root: Path) -> Dict[str, Any]:
+def search_local_indexed_abi_and_provenance(repo_root: Path, artifacts_root: Path) -> Dict[str, Any]:
     """
-    Discovers local ABI files only within supplied repo/artifacts source files.
+    Discovers local ABI files and captures provenance from local artifacts.
+    T005i_event_topics.json only declared Liquidate ABI capture provenance; source current ABI is UNKNOWN.
     No network / no secrets / no environment reads.
     """
+    t005i_topics_json = artifacts_root / "T005i_event_topics.json"
+    t005i_declared_provenance = False
+    liquidate_capture_source = None
+
+    if t005i_topics_json.exists():
+        try:
+            with t005i_topics_json.open("r", encoding="utf-8") as f:
+                data = json.load(f)
+            for ev in data.get("events", []):
+                if ev.get("name") == "morpho_liquidate_signature_candidate":
+                    t005i_declared_provenance = True
+                    liquidate_capture_source = ev.get("source")
+        except Exception:
+            pass
+
     found_files: List[str] = []
-    # Search in repo_root and artifacts_root for compiled Morpho ABI json
     search_dirs = [repo_root / "contracts", repo_root / "reports", artifacts_root]
     for d in search_dirs:
         if d.exists() and d.is_dir():
@@ -341,30 +433,56 @@ def search_local_indexed_abi(repo_root: Path, artifacts_root: Path) -> Dict[str,
                 if "morpho" in stem_lower and ("abi" in stem_lower or "market" in stem_lower):
                     found_files.append(str(p.resolve()))
 
+    # Rule: Constants cannot say verifiedEventsLib unless actual source body SHA is supplied.
     has_verified_compiled_abi = False
+
     return {
         "status": "DISCOVERED",
         "found_abi_candidate_files": found_files,
         "has_verified_compiled_abi": has_verified_compiled_abi,
-        "verdict": "UNKNOWN" if not has_verified_compiled_abi else "VERIFIED",
-        "missing_reason": "No compiled JSON ABI for Morpho Blue found in supplied repo or artifacts",
+        "source_current_abi": "UNKNOWN",
+        "liquidate_declared_capture_provenance": t005i_declared_provenance,
+        "liquidate_capture_source_url": liquidate_capture_source,
+        "verdict": "UNKNOWN",
+        "rule_enforced": "T005i_event_topics.json only declared Liquidate capture provenance; source current ABI is UNKNOWN.",
     }
 
 
 def decode_morpho_raw_log(
     log: Dict[str, Any],
-    allowlist_address: Optional[str],
+    allowlist_address: Optional[str] = None,
+    *,
+    verified_abi_source: Optional[str] = None,
+    model_only: bool = False,
 ) -> Dict[str, Any]:
     """
-    Deterministic EVM log decoder for Morpho events.
-    Applies strict validation:
-    - Address matching
-    - Non-hex / valid hex checks
-    - Wrong topic length
-    - Missing indexed params
-    - Malformed data lengths and amounts
+    Deterministic EVM log decoder for Morpho events with strict fail-closed security:
+    1. Default public decode fails closed when emitter allowlist is absent or verified ABI layout source is missing.
+    2. Injected explicit model_only=True can decode test fixtures, with success_model != verifiedRawLog.
+    3. Strict validation:
+       - Exact 20-byte (40 hex) address format for emitter and allowlist.
+       - Exact topic count for bounded static events (no extra/missing topics).
+       - Strict 32-byte zero padding for address words (high 12 bytes must be 0).
+       - Exact data words matching static event definition (no trailing nibbles, no odd lengths).
+       - Strict rejection of odd hex lengths (EXTRA_ODD_DATA_LENGTH).
+       - Strict rejection of boolean values in numeric amount fields.
     """
-    # 1. Address check
+    # Fail-closed guard: default public decode requires both allowlist and verified ABI source
+    if not model_only:
+        if not allowlist_address:
+            return {
+                "success": False,
+                "error_code": "NO_ALLOWLIST",
+                "detail": "Public decoder requires explicit emitter allowlist address (fail-closed)",
+            }
+        if not verified_abi_source:
+            return {
+                "success": False,
+                "error_code": "NO_VERIFIED_ABI",
+                "detail": "Public decoder requires verified ABI layout source; unverified model layout cannot decode raw chain logs (fail-closed)",
+            }
+
+    # 1. Emitter address validation
     log_addr = log.get("address")
     if not log_addr or not isinstance(log_addr, str):
         return {"success": False, "error_code": "MISSING_ADDRESS", "detail": "address field missing or non-string"}
@@ -372,12 +490,20 @@ def decode_morpho_raw_log(
     if not re.fullmatch(r"0x[0-9a-fA-F]{40}", log_addr):
         return {"success": False, "error_code": "NONHEX_ADDRESS", "detail": f"address format invalid: {log_addr}"}
 
-    if allowlist_address and log_addr.lower() != allowlist_address.lower():
-        return {
-            "success": False,
-            "error_code": "ADDRESS_MISMATCH",
-            "detail": f"emitter {log_addr} does not match allowed Morpho address {allowlist_address}",
-        }
+    # If allowlist_address is provided, enforce strict 20-byte format and equality
+    if allowlist_address is not None:
+        if not isinstance(allowlist_address, str) or not re.fullmatch(r"0x[0-9a-fA-F]{40}", allowlist_address):
+            return {
+                "success": False,
+                "error_code": "INVALID_ALLOWLIST_ADDRESS",
+                "detail": f"allowlist address format invalid: {allowlist_address}",
+            }
+        if log_addr.lower() != allowlist_address.lower():
+            return {
+                "success": False,
+                "error_code": "ADDRESS_MISMATCH",
+                "detail": f"emitter {log_addr} does not match allowed Morpho address {allowlist_address}",
+            }
 
     # 2. Topics validation
     topics = log.get("topics")
@@ -398,7 +524,7 @@ def decode_morpho_raw_log(
 
     top0 = topics[0].lower()
     matched_key: Optional[str] = None
-    for k, spec in CANONICAL_MORPHO_SIGNATURES.items():
+    for k, spec in MODEL_MORPHO_LAYOUTS.items():
         if compute_ethereum_keccak256(spec["canonical_signature"]) == top0:
             matched_key = k
             break
@@ -406,14 +532,28 @@ def decode_morpho_raw_log(
     if not matched_key:
         return {"success": False, "error_code": "TOPIC_MUTATION_OR_UNKNOWN", "detail": f"topic0 {top0} unknown"}
 
-    spec = CANONICAL_MORPHO_SIGNATURES[matched_key]
+    spec = MODEL_MORPHO_LAYOUTS[matched_key]
     required_topics_count = spec["indexed_topics_count"]
-    if len(topics) < required_topics_count:
+
+    # Exact topic count check for bounded static events
+    if len(topics) != required_topics_count:
         return {
             "success": False,
-            "error_code": "MISSING_INDEXED_ABI",
-            "detail": f"{matched_key} expects {required_topics_count} topics, received {len(topics)}",
+            "error_code": "WRONG_TOPIC_COUNT",
+            "detail": f"{matched_key} expects exactly {required_topics_count} topics, received {len(topics)}",
         }
+
+    # Check strict padding zeros on indexed address topics
+    for idx_field_pos, (field_name, field_type) in enumerate(spec["indexed_fields"], start=1):
+        if field_type == "address":
+            topic_val = topics[idx_field_pos]
+            padding_part = topic_val[2:26]
+            if padding_part != "0" * 24:
+                return {
+                    "success": False,
+                    "error_code": "INVALID_ADDRESS_PADDING",
+                    "detail": f"Indexed address {field_name} topic {topic_val} high 12 bytes not zero padding",
+                }
 
     # 3. Data validation
     raw_data = log.get("data", "")
@@ -421,66 +561,105 @@ def decode_morpho_raw_log(
         return {"success": False, "error_code": "MALFORMED_DATA", "detail": "data field must be 0x-prefixed hex"}
 
     clean_data = raw_data[2:]
+
+    # Strict check: extra odd hex length refusal
+    if len(clean_data) % 2 != 0:
+        return {
+            "success": False,
+            "error_code": "EXTRA_ODD_DATA_LENGTH",
+            "detail": f"data has odd nibble length ({len(clean_data)}), EVM ABI requires byte alignment",
+        }
+
     if clean_data and not re.fullmatch(r"[0-9a-fA-F]*", clean_data):
         return {"success": False, "error_code": "NONHEX_DATA", "detail": "data contains non-hex characters"}
 
-    if len(clean_data) < spec["min_data_nibbles"]:
+    # Word alignment check (each EVM static word is 64 hex chars)
+    if len(clean_data) % 64 != 0:
+        return {
+            "success": False,
+            "error_code": "EXTRA_ODD_DATA_LENGTH",
+            "detail": f"data nibble length ({len(clean_data)}) is not 32-byte word aligned",
+        }
+
+    # Exact data words check for bounded static events (no trailing nibbles/words allowed)
+    expected_nibbles = spec["expected_data_nibbles"]
+    if len(clean_data) != expected_nibbles:
         return {
             "success": False,
             "error_code": "MALFORMED_DATA_LENGTH",
-            "detail": f"data nibble length {len(clean_data)} < required {spec['min_data_nibbles']}",
+            "detail": f"data nibble length {len(clean_data)} != exact static expected {expected_nibbles}",
         }
 
-    # 4. Field extraction & amount validation
+    # 4. Strict extraction & zero-padding validation for unindexed fields
     decoded_fields: Dict[str, Any] = {"event_name": spec["event_name"], "event_key": matched_key}
 
     try:
+        # Check unindexed address words for strict zero padding
+        words = [clean_data[i : i + 64] for i in range(0, len(clean_data), 64)]
+        for w_idx, (field_name, field_type) in enumerate(spec["unindexed_fields"]):
+            w = words[w_idx]
+            if field_type == "address":
+                padding_part = w[:24]
+                if padding_part != "0" * 24:
+                    return {
+                        "success": False,
+                        "error_code": "INVALID_ADDRESS_PADDING",
+                        "detail": f"Unindexed address {field_name} word {w} high 12 bytes not zero padding",
+                    }
+
+        # Field-by-field decoding
         if matched_key == "morpho_create_market":
             decoded_fields["id"] = topics[1].lower()
-            decoded_fields["loanToken"] = "0x" + clean_data[24:64].lower()
-            decoded_fields["collateralToken"] = "0x" + clean_data[88:128].lower()
-            decoded_fields["oracle"] = "0x" + clean_data[152:192].lower()
-            decoded_fields["irm"] = "0x" + clean_data[216:256].lower()
-            decoded_fields["lltv"] = int(clean_data[256:320], 16)
+            decoded_fields["loanToken"] = "0x" + words[0][24:].lower()
+            decoded_fields["collateralToken"] = "0x" + words[1][24:].lower()
+            decoded_fields["oracle"] = "0x" + words[2][24:].lower()
+            decoded_fields["irm"] = "0x" + words[3][24:].lower()
+            decoded_fields["lltv"] = int(words[4], 16)
         elif matched_key in ("morpho_borrow", "morpho_repay", "morpho_supply", "morpho_withdraw"):
             decoded_fields["id"] = topics[1].lower()
             decoded_fields["caller"] = "0x" + topics[2][26:66].lower()
             decoded_fields["onBehalf"] = "0x" + topics[3][26:66].lower()
             if matched_key in ("morpho_borrow", "morpho_withdraw"):
-                decoded_fields["receiver"] = "0x" + clean_data[24:64].lower()
-                decoded_fields["assets"] = int(clean_data[64:128], 16)
-                decoded_fields["shares"] = int(clean_data[128:192], 16)
+                decoded_fields["receiver"] = "0x" + words[0][24:].lower()
+                decoded_fields["assets"] = int(words[1], 16)
+                decoded_fields["shares"] = int(words[2], 16)
             else:
-                decoded_fields["assets"] = int(clean_data[0:64], 16)
-                decoded_fields["shares"] = int(clean_data[64:128], 16)
+                decoded_fields["assets"] = int(words[0], 16)
+                decoded_fields["shares"] = int(words[1], 16)
         elif matched_key == "morpho_supply_collateral":
             decoded_fields["id"] = topics[1].lower()
             decoded_fields["caller"] = "0x" + topics[2][26:66].lower()
             decoded_fields["onBehalf"] = "0x" + topics[3][26:66].lower()
-            decoded_fields["assets"] = int(clean_data[0:64], 16)
+            decoded_fields["assets"] = int(words[0], 16)
         elif matched_key == "morpho_withdraw_collateral":
             decoded_fields["id"] = topics[1].lower()
             decoded_fields["caller"] = "0x" + topics[2][26:66].lower()
             decoded_fields["onBehalf"] = "0x" + topics[3][26:66].lower()
-            decoded_fields["receiver"] = "0x" + clean_data[24:64].lower()
-            decoded_fields["assets"] = int(clean_data[64:128], 16)
+            decoded_fields["receiver"] = "0x" + words[0][24:].lower()
+            decoded_fields["assets"] = int(words[1], 16)
         elif matched_key == "morpho_liquidate":
             decoded_fields["id"] = topics[1].lower()
             decoded_fields["caller"] = "0x" + topics[2][26:66].lower()
             decoded_fields["borrower"] = "0x" + topics[3][26:66].lower()
-            decoded_fields["repaidAssets"] = int(clean_data[0:64], 16)
-            decoded_fields["repaidShares"] = int(clean_data[64:128], 16)
-            decoded_fields["seizedAssets"] = int(clean_data[128:192], 16)
-            decoded_fields["badDebtAssets"] = int(clean_data[192:256], 16)
-            decoded_fields["badDebtShares"] = int(clean_data[256:320], 16)
+            decoded_fields["repaidAssets"] = int(words[0], 16)
+            decoded_fields["repaidShares"] = int(words[1], 16)
+            decoded_fields["seizedAssets"] = int(words[2], 16)
+            decoded_fields["badDebtAssets"] = int(words[3], 16)
+            decoded_fields["badDebtShares"] = int(words[4], 16)
         elif matched_key == "morpho_flash_loan":
             decoded_fields["caller"] = "0x" + topics[1][26:66].lower()
             decoded_fields["token"] = "0x" + topics[2][26:66].lower()
-            decoded_fields["assets"] = int(clean_data[0:64], 16)
+            decoded_fields["assets"] = int(words[0], 16)
     except (ValueError, IndexError) as ex:
         return {"success": False, "error_code": "MALFORMED_AMOUNT", "detail": f"amount parsing failed: {ex}"}
 
-    return {"success": True, "error_code": None, "decoded": decoded_fields}
+    return {
+        "success": True,
+        "mode": "MODEL_ONLY" if model_only else "VERIFIED_DECODE",
+        "is_verified_raw_log": False if model_only else True,
+        "error_code": None,
+        "decoded": decoded_fields,
+    }
 
 
 def build_evidence_ladder(
@@ -492,12 +671,7 @@ def build_evidence_ladder(
 ) -> Dict[str, Any]:
     """
     Constructs the 5-level Evidence Ladder for lending topics.
-    Levels:
-    1. TOPIC_MATCH: keccak256 canonical check
-    2. EMITTER_ALLOWLIST: contract address in config vs chain verification
-    3. VERIFIED_INDEXED_ABI: local ABI file discovery
-    4. RAW_LOG_DECODING: actual log decoding from evidence
-    5. LIQUIDATION_SETTLEMENT: settlement replay & profit evidence
+    Level 4 is strictly REPORTDECLAREDOBSERVATION from REPORT-T005i.md (not actual raw decoded).
     """
     ladder: Dict[str, Any] = {}
 
@@ -522,19 +696,23 @@ def build_evidence_ladder(
 
     has_abi = abi_meta.get("has_verified_compiled_abi", False)
     ladder["level3_verified_indexed_abi"] = {
-        "status": "VERIFIED" if has_abi else "UNKNOWN",
+        "status": "UNKNOWN",
+        "source_current_abi": abi_meta.get("source_current_abi", "UNKNOWN"),
+        "liquidate_declared_provenance": abi_meta.get("liquidate_declared_provenance", False),
         "candidate_files_count": len(abi_meta.get("found_abi_candidate_files", [])),
         "rule_enforced": "Missing deployment/rawABI/rawlogs is UNKNOWN not zero activity",
     }
 
     liquidate_count = report_meta.get("liquidate_count")
     ladder["level4_raw_log_decoding"] = {
-        "status": "OBSERVED_SHORT_WINDOW" if liquidate_count is not None else "UNKNOWN",
+        "status": "REPORTDECLAREDOBSERVATION",
         "liquidate_events_in_sample": liquidate_count,
         "window_blocks_sample": report_meta.get("window_blocks"),
         "window_seconds_sample": report_meta.get("window_seconds"),
+        "evidence_type": "REPORTDECLARED",
+        "is_actual_raw_decoded": False,
         "full_chain_activity": "UNKNOWN",
-        "rule_enforced": "Short window 0 count does not imply zero activity on full chain",
+        "rule_enforced": "Primary evidence 5000-block window is REPORTDECLARED from REPORT-T005i.md, NOT actual fresh raw logs decoding (no rescan performed); full chain activity remains UNKNOWN.",
     }
 
     ladder["level5_liquidation_settlement"] = {
@@ -565,7 +743,6 @@ def assemble_conclusions_and_verdicts(
     matched_topics = sum(1 for r in topic_rows if r["match_exact"])
     mismatch_topics = total_topics - matched_topics
 
-    # Degenerate detection: sample count n too small or zero denominator
     degenerate_metrics: List[Dict[str, str]] = []
     if total_topics == 0:
         degenerate_metrics.append({
@@ -580,9 +757,8 @@ def assemble_conclusions_and_verdicts(
             "reason": f"采样块数 n={window_blocks} 过小 (<100)，判定退化并排除出总判",
         })
 
-    # Assemble sentences dynamically
     s1 = f"借贷事件 Topic 审计：共解析 {total_topics} 个配置项，Keccak256 独立重算一致项为 {matched_topics} 个，差异项为 {mismatch_topics} 个（差异字符数 {ladder['level1_topic_match']['diff_metric']}）。"
-    
+
     if contracts_meta.get("address"):
         s2 = f"Robinhood 链 Morpho Blue 配置地址为 {contracts_meta['address']}（行号 {contracts_meta['line_number']}），主审注释存在但独立当前链上证明为 False，状态记为 UNVERIFIED_BY_CURRENT_CHAIN。"
     else:
@@ -590,7 +766,7 @@ def assemble_conclusions_and_verdicts(
 
     s3 = f"跨链隔离审计：BSC Venus 白名单项长度为 {len(bsc_contrast['venus_liquidate_borrow_list'])}，候选 crUSDT 地址与 RH Morpho 重叠数为 {1 if bsc_contrast['overlap_with_rh'] else 0}，跨链隔离验证结果为 {bsc_contrast['isolation_verified']}。"
 
-    s4 = f"证据阶梯与清算结算：5000 块探针中 Liquidate 观测值为 {report_meta.get('liquidate_count')}，全链活跃度按规范判定为 UNKNOWN（缺失不等于零）；已确认结算利润为 null（无法折算，原因是当前本地证据窗口内无清算执行结算日志）。"
+    s4 = f"证据阶梯与清算结算：5000 块探针中 Liquidate 报告声明观测值为 {report_meta.get('liquidate_count')}（证据类型为 REPORTDECLARED，非重新扫描解码），全链活跃度按规范判定为 UNKNOWN（缺失不等于零）；已确认结算利润为 null（无法折算，原因是当前本地证据窗口内无清算执行结算日志）。"
 
     overall_verdict = "AUDIT_COMPLETED_NEGATIVE_AND_UNKNOWN_FINDINGS_ACCEPTED"
     if mismatch_topics > 0 or bsc_contrast["overlap_with_rh"]:
@@ -617,7 +793,7 @@ def run_audit(
     topic_summary, topic_rows = parse_topics_morpho(topics_file)
     bsc_contrast = parse_bsc_crosschain_contrast(bsc_whitelist_file, contracts_meta.get("address"))
     report_meta = parse_report_t005i(report_t005i_file)
-    abi_meta = search_local_indexed_abi(repo_root, artifacts_root)
+    abi_meta = search_local_indexed_abi_and_provenance(repo_root, artifacts_root)
 
     ladder = build_evidence_ladder(topic_rows, contracts_meta, abi_meta, report_meta, bsc_contrast)
     conclusion_data = assemble_conclusions_and_verdicts(
@@ -625,9 +801,9 @@ def run_audit(
     )
 
     inventory: Dict[str, Any] = {
-        "schema_version": "t066-lendingtopics/1.0",
+        "schema_version": "t066-lendingtopics/2.0",
         "task_id": "T066_lendingtopics",
-        "timestamp_iso": "2026-10-08T09:00:00+08:00",
+        "timestamp_iso": "2026-10-08T09:12:00+08:00",
         "source_files": {
             "contracts_toml": {
                 "path": str(contracts_file),
@@ -647,10 +823,10 @@ def run_audit(
             },
         },
         "morpho_blue_contract": contracts_meta,
-        "nine_event_topics": topic_rows,
+        "event_topics": topic_rows,
         "bsc_crosschain_contrast": bsc_contrast,
         "evidence_ladder": ladder,
-        "local_abi_discovery": abi_meta,
+        "local_abi_discovery_and_provenance": abi_meta,
         "verdict_and_conclusions": conclusion_data,
     }
 
@@ -658,12 +834,13 @@ def run_audit(
 
 
 def generate_markdown_report(inventory: Dict[str, Any]) -> str:
-    """Generates T066 Chinese Audit Report conforming to strict guidelines."""
+    """Generates T066 Chinese Audit Report conforming to strict guidelines without fixed-count fallbacks."""
     v = inventory["verdict_and_conclusions"]
     c = inventory["morpho_blue_contract"]
     ladder = inventory["evidence_ladder"]
     bsc = inventory["bsc_crosschain_contrast"]
-    rows = inventory["nine_event_topics"]
+    rows = inventory["event_topics"]
+    total_rows = len(rows)
 
     lines = []
     lines.append("# T066: 借贷事件源与 Topic 身份审计报告 (Lending Topics & Identity Audit)")
@@ -692,17 +869,17 @@ def generate_markdown_report(inventory: Dict[str, Any]) -> str:
     lines.append(f"- **独立链上证明**: `{c.get('independent_current_chain_verified')}`（根据反造假规范：注释提及主审核实不构成独立当前链上证据，判定为 UNVERIFIED）")
     lines.append("")
 
-    lines.append("## 三、 9 组事件签名与独立 Keccak256 校验清单")
+    lines.append(f"## 三、 {total_rows} 组事件签名与独立 Keccak256 校验清单")
     lines.append("")
-    lines.append("| 事件名称 | 配置行号 | 规范事件签名 (EventsLib.sol) | 配置 Topic0 | 独立 Keccak256 计算值 | 匹配状态 | 字符差 |")
-    lines.append("|---|---|---|---|---|---|---|")
+    lines.append("| 事件名称 | 配置行号 | 规范事件签名 | 配置 Topic0 | 独立 Keccak256 计算值 | 匹配状态 | 字符差 | 布局出处 |")
+    lines.append("|---|---|---|---|---|---|---|---|")
     for r in rows:
         match_str = "EXACT_MATCH" if r["match_exact"] else "MISMATCH"
         lines.append(
             f"| `{r['event_name']}` | {r['line_number']} | `{r['canonical_signature']}` | "
             f"`{r['configured_hash'][:10]}...{r['configured_hash'][-6:]}` | "
             f"`{r['computed_keccak256'][:10]}...{r['computed_keccak256'][-6:]}` | "
-            f"**{match_str}** | {r['char_diff_count']} |"
+            f"**{match_str}** | {r['char_diff_count']} | `{r['layout_provenance']}` |"
         )
     lines.append("")
 
@@ -720,7 +897,7 @@ def generate_markdown_report(inventory: Dict[str, Any]) -> str:
     lines.append(f"1. **Level 1 (Topic Match)**: 状态 `{ladder['level1_topic_match']['status']}`，匹配 {ladder['level1_topic_match']['matched_rows']}/{ladder['level1_topic_match']['total_rows']}，差异 {ladder['level1_topic_match']['diff_metric']}")
     lines.append(f"2. **Level 2 (Emitter Allowlist)**: 状态 `{ladder['level2_emitter_allowlist']['status']}`，链上独立证明 `{ladder['level2_emitter_allowlist']['chain_proof_verdict']}`")
     lines.append(f"3. **Level 3 (Verified Indexed ABI)**: 状态 `{ladder['level3_verified_indexed_abi']['status']}`，发现候选文件数 {ladder['level3_verified_indexed_abi']['candidate_files_count']}（缺失判定为 UNKNOWN，非零活跃）")
-    lines.append(f"4. **Level 4 (Raw Log Decoding)**: 状态 `{ladder['level4_raw_log_decoding']['status']}`，5000 块短窗 Liquidate 观测数 {ladder['level4_raw_log_decoding']['liquidate_events_in_sample']}（短窗为 0 不代表全链为 0，判定为 UNKNOWN）")
+    lines.append(f"4. **Level 4 (Raw Log Decoding)**: 状态 `{ladder['level4_raw_log_decoding']['status']}`，5000 块短窗 Liquidate 观测数 {ladder['level4_raw_log_decoding']['liquidate_events_in_sample']}（证据类型 `{ladder['level4_raw_log_decoding']['evidence_type']}`，非重新扫描解码；短窗为 0 不代表全链为 0，判定为 UNKNOWN）")
     lines.append(f"5. **Level 5 (Liquidation Settlement)**: 状态 `{ladder['level5_liquidation_settlement']['status']}`，结算利润 `{ladder['level5_liquidation_settlement']['settled_profit_usd']}`（{ladder['level5_liquidation_settlement']['reason']}，绝对零盈利声明）")
     lines.append("")
 
@@ -768,14 +945,12 @@ def main():
         artifacts_root=args.artifacts_root,
     )
 
-    # Write output JSON to OUT_DIR
     args.out_dir.mkdir(parents=True, exist_ok=True)
     json_path = args.out_dir / "lending_topics_inventory.json"
     with json_path.open("w", encoding="utf-8") as f:
         json.dump(inventory, f, indent=2, ensure_ascii=False)
     print(f"WROTE_INVENTORY: {json_path}")
 
-    # Write markdown report
     if args.doc_out:
         args.doc_out.parent.mkdir(parents=True, exist_ok=True)
         report_md = generate_markdown_report(inventory)

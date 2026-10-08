@@ -9,7 +9,7 @@
 - 借贷事件 Topic 审计：共解析 9 个配置项，Keccak256 独立重算一致项为 9 个，差异项为 0 个（差异字符数 0）。
 - Robinhood 链 Morpho Blue 配置地址为 0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010（行号 92），主审注释存在但独立当前链上证明为 False，状态记为 UNVERIFIED_BY_CURRENT_CHAIN。
 - 跨链隔离审计：BSC Venus 白名单项长度为 0，候选 crUSDT 地址与 RH Morpho 重叠数为 0，跨链隔离验证结果为 True。
-- 证据阶梯与清算结算：5000 块探针中 Liquidate 观测值为 0，全链活跃度按规范判定为 UNKNOWN（缺失不等于零）；已确认结算利润为 null（无法折算，原因是当前本地证据窗口内无清算执行结算日志）。
+- 证据阶梯与清算结算：5000 块探针中 Liquidate 报告声明观测值为 0（证据类型为 REPORTDECLARED，非重新扫描解码），全链活跃度按规范判定为 UNKNOWN（缺失不等于零）；已确认结算利润为 null（无法折算，原因是当前本地证据窗口内无清算执行结算日志）。
 
 ## 二、 借贷合约配置审计 (Morpho Blue Config)
 
@@ -21,17 +21,17 @@
 
 ## 三、 9 组事件签名与独立 Keccak256 校验清单
 
-| 事件名称 | 配置行号 | 规范事件签名 (EventsLib.sol) | 配置 Topic0 | 独立 Keccak256 计算值 | 匹配状态 | 字符差 |
-|---|---|---|---|---|---|---|
-| `CreateMarket` | 74 | `CreateMarket(bytes32,(address,address,address,address,uint256))` | `0xac4b2400...8683ac` | `0xac4b2400...8683ac` | **EXACT_MATCH** | 0 |
-| `Borrow` | 81 | `Borrow(bytes32,address,address,address,uint256,uint256)` | `0x57095454...d42a43` | `0x57095454...d42a43` | **EXACT_MATCH** | 0 |
-| `Repay` | 88 | `Repay(bytes32,address,address,uint256,uint256)` | `0x52acb05c...ccaa09` | `0x52acb05c...ccaa09` | **EXACT_MATCH** | 0 |
-| `Supply` | 95 | `Supply(bytes32,address,address,uint256,uint256)` | `0xedf88704...a30fe0` | `0xedf88704...a30fe0` | **EXACT_MATCH** | 0 |
-| `Withdraw` | 102 | `Withdraw(bytes32,address,address,address,uint256,uint256)` | `0xa56fc0ad...f58fbf` | `0xa56fc0ad...f58fbf` | **EXACT_MATCH** | 0 |
-| `SupplyCollateral` | 109 | `SupplyCollateral(bytes32,address,address,uint256)` | `0xa3b9472a...0c6184` | `0xa3b9472a...0c6184` | **EXACT_MATCH** | 0 |
-| `WithdrawCollateral` | 116 | `WithdrawCollateral(bytes32,address,address,address,uint256)` | `0xe80ebd7c...321142` | `0xe80ebd7c...321142` | **EXACT_MATCH** | 0 |
-| `Liquidate` | 123 | `Liquidate(bytes32,address,address,uint256,uint256,uint256,uint256,uint256)` | `0xa4946ede...a67e41` | `0xa4946ede...a67e41` | **EXACT_MATCH** | 0 |
-| `FlashLoan` | 130 | `FlashLoan(address,address,uint256)` | `0xc76f1b4f...fc4f12` | `0xc76f1b4f...fc4f12` | **EXACT_MATCH** | 0 |
+| 事件名称 | 配置行号 | 规范事件签名 | 配置 Topic0 | 独立 Keccak256 计算值 | 匹配状态 | 字符差 | 布局出处 |
+|---|---|---|---|---|---|---|---|
+| `CreateMarket` | 74 | `CreateMarket(bytes32,(address,address,address,address,uint256))` | `0xac4b2400...8683ac` | `0xac4b2400...8683ac` | **EXACT_MATCH** | 0 | `MODEL_SPEC_UNVERIFIED_WITHOUT_SOURCE_SHA` |
+| `Borrow` | 81 | `Borrow(bytes32,address,address,address,uint256,uint256)` | `0x57095454...d42a43` | `0x57095454...d42a43` | **EXACT_MATCH** | 0 | `MODEL_SPEC_UNVERIFIED_WITHOUT_SOURCE_SHA` |
+| `Repay` | 88 | `Repay(bytes32,address,address,uint256,uint256)` | `0x52acb05c...ccaa09` | `0x52acb05c...ccaa09` | **EXACT_MATCH** | 0 | `MODEL_SPEC_UNVERIFIED_WITHOUT_SOURCE_SHA` |
+| `Supply` | 95 | `Supply(bytes32,address,address,uint256,uint256)` | `0xedf88704...a30fe0` | `0xedf88704...a30fe0` | **EXACT_MATCH** | 0 | `MODEL_SPEC_UNVERIFIED_WITHOUT_SOURCE_SHA` |
+| `Withdraw` | 102 | `Withdraw(bytes32,address,address,address,uint256,uint256)` | `0xa56fc0ad...f58fbf` | `0xa56fc0ad...f58fbf` | **EXACT_MATCH** | 0 | `MODEL_SPEC_UNVERIFIED_WITHOUT_SOURCE_SHA` |
+| `SupplyCollateral` | 109 | `SupplyCollateral(bytes32,address,address,uint256)` | `0xa3b9472a...0c6184` | `0xa3b9472a...0c6184` | **EXACT_MATCH** | 0 | `MODEL_SPEC_UNVERIFIED_WITHOUT_SOURCE_SHA` |
+| `WithdrawCollateral` | 116 | `WithdrawCollateral(bytes32,address,address,address,uint256)` | `0xe80ebd7c...321142` | `0xe80ebd7c...321142` | **EXACT_MATCH** | 0 | `MODEL_SPEC_UNVERIFIED_WITHOUT_SOURCE_SHA` |
+| `Liquidate` | 123 | `Liquidate(bytes32,address,address,uint256,uint256,uint256,uint256,uint256)` | `0xa4946ede...a67e41` | `0xa4946ede...a67e41` | **EXACT_MATCH** | 0 | `DECLARED_CAPTURE_PROVENANCE_ONLY_IN_T005I` |
+| `FlashLoan` | 130 | `FlashLoan(address,address,uint256)` | `0xc76f1b4f...fc4f12` | `0xc76f1b4f...fc4f12` | **EXACT_MATCH** | 0 | `MODEL_SPEC_UNVERIFIED_WITHOUT_SOURCE_SHA` |
 
 ## 四、 跨链隔离对照审计 (Cross-chain Contrast)
 
@@ -46,5 +46,5 @@
 1. **Level 1 (Topic Match)**: 状态 `PASS`，匹配 9/9，差异 0
 2. **Level 2 (Emitter Allowlist)**: 状态 `PASS`，链上独立证明 `UNKNOWN_WITHOUT_ONCHAIN_BYTECODE`
 3. **Level 3 (Verified Indexed ABI)**: 状态 `UNKNOWN`，发现候选文件数 2（缺失判定为 UNKNOWN，非零活跃）
-4. **Level 4 (Raw Log Decoding)**: 状态 `OBSERVED_SHORT_WINDOW`，5000 块短窗 Liquidate 观测数 0（短窗为 0 不代表全链为 0，判定为 UNKNOWN）
+4. **Level 4 (Raw Log Decoding)**: 状态 `REPORTDECLAREDOBSERVATION`，5000 块短窗 Liquidate 观测数 0（证据类型 `REPORTDECLARED`，非重新扫描解码；短窗为 0 不代表全链为 0，判定为 UNKNOWN）
 5. **Level 5 (Liquidation Settlement)**: 状态 `NO_SETTLEMENT_RECORDED`，结算利润 `None`（无法折算，原因是当前本地证据窗口内无清算执行结算日志，绝对零盈利声明）
