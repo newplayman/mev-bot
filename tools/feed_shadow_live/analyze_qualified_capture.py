@@ -238,6 +238,8 @@ def _prediction_qualification(doc: dict[str, Any], *, allow_legacy_t008: bool = 
         "block_number": number,
         "feed_received_mono_ns": received,
         "prediction_done_ns": done,
+        "prediction_transport_ready_ns": _mono(result.get("prediction_transport_ready_mono_ns")),
+        "prediction_result_received_ns": _mono(result.get("prediction_result_received_mono_ns")),
         "prediction_latency_ms": (done - received) / 1_000_000,
         "logs": rows,
     }, None
@@ -501,6 +503,10 @@ class QualifiedCaptureAnalyzer:
                 actual_mono = actual_row["mono_ns"]
                 feed_source_mono = self.candidate_feed_source.get(block_num)
                 net_ms = (actual_mono - pred_done) / 1_000_000 if actual_mono is not None else None
+                transport_ready = self.predictions[block_num]["prediction_transport_ready_ns"]
+                result_received = self.predictions[block_num]["prediction_result_received_ns"]
+                net_transport_ready_ms = (actual_mono - transport_ready) / 1_000_000 if actual_mono is not None and transport_ready is not None else None
+                net_result_consumed_ms = (actual_mono - result_received) / 1_000_000 if actual_mono is not None and result_received is not None else None
                 feedlead_ms = (actual_mono - feed_received) / 1_000_000 if (actual_mono is not None and feed_received is not None) else None
                 source_feedlead_ms = (actual_mono - feed_source_mono) / 1_000_000 if (actual_mono is not None and feed_source_mono is not None) else None
                 matched.append({
@@ -509,6 +515,12 @@ class QualifiedCaptureAnalyzer:
                     "pool_type": pred["pool_type"],
                     "payload_exact": True,
                     "net_ms": net_ms,
+                    "prediction_done_mono_ns": pred_done,
+                    "prediction_transport_ready_mono_ns": transport_ready,
+                    "prediction_result_received_mono_ns": result_received,
+                    "actual_log_arrival_mono_ns": actual_mono,
+                    "net_transport_ready_ms": net_transport_ready_ms,
+                    "net_result_consumed_ms": net_result_consumed_ms,
                     "feedlead_ms": feedlead_ms,
                     "source_feedlead_ms": source_feedlead_ms,
                 })
@@ -564,6 +576,10 @@ class QualifiedCaptureAnalyzer:
         sc_ge100_matched = [m for m in sc_all_matched if m.get("source_feedlead_ms") is not None and m["source_feedlead_ms"] >= 100.0]
         sc_ge100_nets = [m["net_ms"] for m in sc_ge100_matched]
         sc_ge100_stats = _stats(sc_ge100_nets)
+        sc_all_transport_stats = _stats([m["net_transport_ready_ms"] for m in sc_all_matched if m.get("net_transport_ready_ms") is not None])
+        sc_all_consumed_stats = _stats([m["net_result_consumed_ms"] for m in sc_all_matched if m.get("net_result_consumed_ms") is not None])
+        sc_ge100_transport_stats = _stats([m["net_transport_ready_ms"] for m in sc_ge100_matched if m.get("net_transport_ready_ms") is not None])
+        sc_ge100_consumed_stats = _stats([m["net_result_consumed_ms"] for m in sc_ge100_matched if m.get("net_result_consumed_ms") is not None])
 
         slow_cluster_analysis = {
             "status": "UNKNOWN" if total_slow_cluster_blocks == 0 else ("DEGENERATE" if total_slow_cluster_blocks < 30 else "DESCRIPTIVE"),
@@ -588,6 +604,16 @@ class QualifiedCaptureAnalyzer:
             "qualified_slow_cluster_net": {
                 "all_events_in_slow_clusters": sc_all_stats,
                 "ge_100ms_events_only": sc_ge100_stats,
+            },
+            "qualified_slow_cluster_alternative_net": {
+                "all_events_in_slow_clusters": {
+                    "net_transport_ready": sc_all_transport_stats,
+                    "net_result_consumed": sc_all_consumed_stats,
+                },
+                "ge_100ms_events_only": {
+                    "net_transport_ready": sc_ge100_transport_stats,
+                    "net_result_consumed": sc_ge100_consumed_stats,
+                },
             },
             "slow_cluster_block_count": total_slow_cluster_blocks,
             "covered_slow_cluster_block_count": len(covered_slow_blocks),
@@ -616,6 +642,8 @@ class QualifiedCaptureAnalyzer:
                 "status": "UNKNOWN_NO_QUALIFIED_BLOCKS" if not qualified_blocks else ("DEGENERATE" if len(a) < 30 else "DESCRIPTIVE"),
             }
         net_stats = _stats(net_values)
+        transport_net_stats = _stats([m["net_transport_ready_ms"] for m in matched if m.get("net_transport_ready_ms") is not None])
+        consumed_net_stats = _stats([m["net_result_consumed_ms"] for m in matched if m.get("net_result_consumed_ms") is not None])
         prediction_latency = [p["prediction_latency_ms"] for n, p in self.predictions.items() if n in qualified_blocks]
         latency_stats = _stats(prediction_latency)
         out = {
@@ -668,6 +696,8 @@ class QualifiedCaptureAnalyzer:
                 "interpretation": "dual-denominator coverage: full-capture and ready-window shares",
             },
             "net_ms_actual_arrival_minus_prediction_done": net_stats if qualified_blocks else {"n": 0, "status": "UNKNOWN", "p50_ms": None, "p95_ms": None, "negative_n": None, "positive_ratio": None, "reason": "no complete eligible capture with library-qualified blocks"},
+            "net_ms_actual_arrival_minus_prediction_transport_ready": transport_net_stats if qualified_blocks else {"n": 0, "status": "UNKNOWN", "p50_ms": None, "p95_ms": None, "negative_n": None, "positive_ratio": None, "reason": "no complete eligible capture with library-qualified blocks"},
+            "net_ms_actual_arrival_minus_prediction_result_consumed": consumed_net_stats if qualified_blocks else {"n": 0, "status": "UNKNOWN", "p50_ms": None, "p95_ms": None, "negative_n": None, "positive_ratio": None, "reason": "no complete eligible capture with library-qualified blocks"},
             "slow_cluster_analysis": slow_cluster_analysis,
             "feed_received_to_prediction_done_ms": latency_stats if qualified_blocks else {"n": 0, "status": "UNKNOWN", "p50_ms": None, "reason": "no complete eligible capture with library-qualified blocks"},
             "rejected_prediction_records": dict(self.rejected_predictions),
