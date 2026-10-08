@@ -22,6 +22,8 @@ pub enum RpcError {
     MissingResult,
     #[error("nonce mismatch: pending ({0}) != latest ({1})")]
     NonceMismatch(u64, u64),
+    #[error("malformed transaction receipt: {0}")]
+    MalformedReceipt(&'static str),
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -30,9 +32,34 @@ pub struct ReceiptInfo {
     pub block_hash: Option<String>,
     pub transaction_index: u64,
     pub gas_used: u64,
+    pub gas_used_for_l1: Option<u64>,
     pub effective_gas_price: u128,
-    pub l1_fee_wei: Option<u128>,
     pub status: u64,
+}
+
+impl ReceiptInfo {
+    /// Arbitrum receipt gasUsed is the complete metered amount. The optional
+    /// gasUsedForL1 component is diagnostic and must never be added again.
+    pub fn fee_breakdown_wei(&self) -> Result<(u128, Option<u128>), RpcError> {
+        if self
+            .gas_used_for_l1
+            .is_some_and(|l1_gas| l1_gas > self.gas_used)
+        {
+            return Err(RpcError::MalformedReceipt("gasUsedForL1 exceeds gasUsed"));
+        }
+        let metered = (self.gas_used as u128)
+            .checked_mul(self.effective_gas_price)
+            .ok_or(RpcError::MalformedReceipt("fee overflow"))?;
+        let l1_component = match self.gas_used_for_l1 {
+            Some(gas) => Some(
+                (gas as u128)
+                    .checked_mul(self.effective_gas_price)
+                    .ok_or(RpcError::MalformedReceipt("L1 component fee overflow"))?,
+            ),
+            None => None,
+        };
+        Ok((metered, l1_component))
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -160,63 +187,7 @@ impl LocalRpcClient {
         if res.is_null() {
             return Ok(None);
         }
-
-        let block_number = res
-            .get("blockNumber")
-            .and_then(|v| v.as_str())
-            .map(parse_hex_u64)
-            .transpose()?
-            .unwrap_or(0);
-
-        let block_hash = res
-            .get("blockHash")
-            .and_then(|v| v.as_str())
-            .map(str::to_lowercase);
-
-        let transaction_index = res
-            .get("transactionIndex")
-            .and_then(|v| v.as_str())
-            .map(parse_hex_u64)
-            .transpose()?
-            .unwrap_or(0);
-
-        let gas_used = res
-            .get("gasUsed")
-            .and_then(|v| v.as_str())
-            .map(parse_hex_u64)
-            .transpose()?
-            .unwrap_or(0);
-
-        let effective_gas_price = res
-            .get("effectiveGasPrice")
-            .and_then(|v| v.as_str())
-            .map(parse_hex_u128)
-            .transpose()?
-            .unwrap_or(0);
-
-        let l1_fee_wei = res
-            .get("l1Fee")
-            .or_else(|| res.get("l1FeeAmount"))
-            .and_then(|v| v.as_str())
-            .map(parse_hex_u128)
-            .transpose()?;
-
-        let status = res
-            .get("status")
-            .and_then(|v| v.as_str())
-            .map(parse_hex_u64)
-            .transpose()?
-            .unwrap_or(0);
-
-        Ok(Some(ReceiptInfo {
-            block_number,
-            block_hash,
-            transaction_index,
-            gas_used,
-            effective_gas_price,
-            l1_fee_wei,
-            status,
-        }))
+        Ok(Some(parse_receipt(&res)?))
     }
 
     /// Fetches block header / tx list by block number.
@@ -267,6 +238,39 @@ impl LocalRpcClient {
     }
 }
 
+fn parse_receipt(res: &serde_json::Value) -> Result<ReceiptInfo, RpcError> {
+    let parse_u64 = |key: &str| -> Result<u64, RpcError> {
+        res.get(key)
+            .and_then(|v| v.as_str())
+            .map(parse_hex_u64)
+            .transpose()
+            .map(|value| value.unwrap_or(0))
+    };
+    let receipt = ReceiptInfo {
+        block_number: parse_u64("blockNumber")?,
+        block_hash: res
+            .get("blockHash")
+            .and_then(|v| v.as_str())
+            .map(str::to_lowercase),
+        transaction_index: parse_u64("transactionIndex")?,
+        gas_used: parse_u64("gasUsed")?,
+        gas_used_for_l1: res
+            .get("gasUsedForL1")
+            .and_then(|v| v.as_str())
+            .map(parse_hex_u64)
+            .transpose()?,
+        effective_gas_price: res
+            .get("effectiveGasPrice")
+            .and_then(|v| v.as_str())
+            .map(parse_hex_u128)
+            .transpose()?
+            .unwrap_or(0),
+        status: parse_u64("status")?,
+    };
+    receipt.fee_breakdown_wei()?;
+    Ok(receipt)
+}
+
 fn parse_hex_u64(s: &str) -> Result<u64, RpcError> {
     let clean = s
         .strip_prefix("0x")
@@ -283,4 +287,50 @@ fn parse_hex_u128(s: &str) -> Result<u128, RpcError> {
         .unwrap_or(s);
     u128::from_str_radix(clean, 16)
         .map_err(|e| RpcError::Rpc(format!("invalid hex integer {}: {}", s, e)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn arbitrum_receipt_metered_fee_includes_l1_without_double_counting() {
+        let receipt = parse_receipt(&json!({
+            "blockNumber": "0x10",
+            "blockHash": format!("0x{}", "a".repeat(64)),
+            "transactionIndex": "0x0",
+            "gasUsed": "0x64",
+            "gasUsedForL1": "0x14",
+            "effectiveGasPrice": "0xa",
+            "status": "0x1",
+            "l1Fee": "0xdeadbeef"
+        }))
+        .unwrap();
+        let (metered, l1_component) = receipt.fee_breakdown_wei().unwrap();
+        assert_eq!(metered, 1000);
+        assert_eq!(l1_component, Some(200));
+        assert_eq!(metered, 100 * 10);
+    }
+
+    #[test]
+    fn missing_arbitrum_l1_component_keeps_metered_total_and_marks_component_unknown() {
+        let receipt = parse_receipt(&json!({
+            "gasUsed": "0x64",
+            "effectiveGasPrice": "0xa",
+            "status": "0x1"
+        }))
+        .unwrap();
+        assert_eq!(receipt.fee_breakdown_wei().unwrap(), (1000, None));
+    }
+
+    #[test]
+    fn arbitrum_l1_gas_component_cannot_exceed_total_receipt_gas() {
+        let result = parse_receipt(&json!({
+            "gasUsed": "0x10",
+            "gasUsedForL1": "0x11",
+            "effectiveGasPrice": "0xa",
+            "status": "0x1"
+        }));
+        assert!(matches!(result, Err(RpcError::MalformedReceipt(_))));
+    }
 }

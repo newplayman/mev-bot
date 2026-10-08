@@ -17,8 +17,15 @@ pub const AB_DEFAULT_TRANSACTIONS: usize = 10;
 pub struct Endpoint {
     pub name: String,
     pub url: String,
+    /// Existing bearer-token form. Kept for compatibility with early drafts.
     #[serde(default)]
     pub bearer_file: Option<PathBuf>,
+    /// Whitelisted custom auth header: `Authorization` or `X-Api-Key`.
+    #[serde(default)]
+    pub api_key_header: Option<String>,
+    /// Secret value is read from this file only when sending in live mode.
+    #[serde(default)]
+    pub api_key_file: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -109,6 +116,13 @@ impl AbConfig {
                     || url.query().is_some()
                     || url.fragment().is_some()
                     || url.path() != "/"
+                    || (e.bearer_file.is_some() && e.api_key_file.is_some())
+                    || (e.api_key_file.is_some() && e.api_key_header.is_none())
+                    || (e.api_key_header.is_some() && e.api_key_file.is_none())
+                    || e.api_key_header.as_deref().is_some_and(|h| {
+                        !h.eq_ignore_ascii_case("authorization")
+                            && !h.eq_ignore_ascii_case("x-api-key")
+                    })
             })
             || self
                 .endpoints
@@ -415,7 +429,7 @@ pub fn broadcast_same_tx(
         || endpoints
             .iter()
             .zip(&config.endpoints)
-            .any(|(a, b)| a.name != b.name || a.url != b.url || a.bearer_file != b.bearer_file)
+            .any(|(a, b)| !same_endpoint_auth(a, b))
     {
         return Err(AbError::EndpointSet);
     }
@@ -462,7 +476,7 @@ pub fn broadcast_same_tx_clients(
         || endpoints.iter().zip(&config.endpoints).any(|(a, b)| {
             a.endpoint.name != b.name
                 || a.endpoint.url != b.url
-                || a.endpoint.bearer_file != b.bearer_file
+                || !same_endpoint_auth(&a.endpoint, b)
         })
     {
         return Err(AbError::EndpointSet);
@@ -502,7 +516,7 @@ pub fn broadcast_endpoint(
 ) -> Result<EndpointResponse, AbError> {
     verify_authorization(config, _authorization)?;
     if !config.endpoints.iter().any(|e| {
-        e.name == endpoint.name && e.url == endpoint.url && e.bearer_file == endpoint.bearer_file
+        e.name == endpoint.name && e.url == endpoint.url && same_endpoint_auth(e, endpoint)
     }) {
         return Err(AbError::EndpointSet);
     }
@@ -530,7 +544,7 @@ pub fn broadcast_endpoint_client(
     if !config.endpoints.iter().any(|e| {
         e.name == endpoint.endpoint.name
             && e.url == endpoint.endpoint.url
-            && e.bearer_file == endpoint.endpoint.bearer_file
+            && same_endpoint_auth(e, &endpoint.endpoint)
     }) {
         return Err(AbError::EndpointSet);
     }
@@ -560,7 +574,12 @@ fn send_one(
     let start = Instant::now();
     let send_start_mono_ns = crate::clock::mono_ns();
     let mut request = endpoint.client.post(&endpoint.endpoint.url).json(&serde_json::json!({"jsonrpc":"2.0","id":1,"method":"eth_sendRawTransaction","params":[raw]}));
-    if let Some(path) = &endpoint.endpoint.bearer_file {
+    let auth_file = endpoint
+        .endpoint
+        .api_key_file
+        .as_ref()
+        .or(endpoint.endpoint.bearer_file.as_ref());
+    if let Some(path) = auth_file {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -574,9 +593,21 @@ fn send_one(
                 ));
             }
         }
-        let token = fs::read_to_string(path)
-            .map_err(|e| AbError::Io(format!("cannot read auth file: {e}")))?;
-        request = request.bearer_auth(token.trim());
+        let token =
+            fs::read_to_string(path).map_err(|_| AbError::Io("auth file is unavailable".into()))?;
+        let token = token.trim();
+        let header = endpoint
+            .endpoint
+            .api_key_header
+            .as_deref()
+            .unwrap_or("Authorization");
+        if header.eq_ignore_ascii_case("authorization") {
+            request = request.bearer_auth(token);
+        } else if header.eq_ignore_ascii_case("x-api-key") {
+            request = request.header("X-Api-Key", token);
+        } else {
+            return Err(AbError::EndpointSet);
+        }
     }
     let result = request
         .send()
@@ -628,6 +659,15 @@ fn send_one(
     }
 }
 
+fn same_endpoint_auth(a: &Endpoint, b: &Endpoint) -> bool {
+    a.name == b.name
+        && a.url == b.url
+        && a.bearer_file == b.bearer_file
+        && a.api_key_header.as_deref().map(str::to_ascii_lowercase)
+            == b.api_key_header.as_deref().map(str::to_ascii_lowercase)
+        && a.api_key_file == b.api_key_file
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -655,11 +695,15 @@ mod tests {
                     name: "a".into(),
                     url: "https://a.invalid".into(),
                     bearer_file: None,
+                    api_key_header: None,
+                    api_key_file: None,
                 },
                 Endpoint {
                     name: "b".into(),
                     url: "https://b.invalid".into(),
                     bearer_file: None,
+                    api_key_header: None,
+                    api_key_file: None,
                 },
             ],
             max_transactions: 41,
@@ -752,6 +796,44 @@ mod tests {
         })
     }
 
+    fn mock_rpc_auth_endpoint(
+        listener: TcpListener,
+        expected_hash: String,
+        headers_tx: mpsc::Sender<String>,
+    ) -> std::thread::JoinHandle<()> {
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            let mut buf = [0u8; 4096];
+            loop {
+                let n = stream.read(&mut buf).unwrap();
+                if n == 0 {
+                    return;
+                }
+                request.extend_from_slice(&buf[..n]);
+                let text = String::from_utf8_lossy(&request);
+                if let Some(split) = text.find("\r\n\r\n") {
+                    let header = &text[..split];
+                    let length = header
+                        .lines()
+                        .find_map(|line| {
+                            line.to_ascii_lowercase()
+                                .strip_prefix("content-length:")
+                                .and_then(|s| s.trim().parse::<usize>().ok())
+                        })
+                        .unwrap_or(0);
+                    if request.len() >= split + 4 + length {
+                        headers_tx.send(header.to_ascii_lowercase()).unwrap();
+                        break;
+                    }
+                }
+            }
+            let response_body =
+                serde_json::json!({"jsonrpc":"2.0","id":1,"result":expected_hash}).to_string();
+            write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", response_body.len(), response_body).unwrap();
+        })
+    }
+
     #[test]
     fn same_signed_bytes_are_parallel_fanned_out_and_rpc_id_is_checked() {
         let dir = secure_fixture_dir();
@@ -784,11 +866,15 @@ mod tests {
                 name: "A".into(),
                 url: format!("http://{}", listener_a.local_addr().unwrap()),
                 bearer_file: None,
+                api_key_header: None,
+                api_key_file: None,
             },
             Endpoint {
                 name: "B".into(),
                 url: format!("http://{}", listener_b.local_addr().unwrap()),
                 bearer_file: None,
+                api_key_header: None,
+                api_key_file: None,
             },
         ];
         let config = fixture_config(endpoints.clone(), dir.path());
@@ -847,11 +933,15 @@ mod tests {
                 name: "A".into(),
                 url: format!("http://{}", listener.local_addr().unwrap()),
                 bearer_file: None,
+                api_key_header: None,
+                api_key_file: None,
             },
             Endpoint {
                 name: "B".into(),
                 url: "https://b.example".into(),
                 bearer_file: None,
+                api_key_header: None,
+                api_key_file: None,
             },
         ];
         let config = fixture_config(endpoints, dir.path());
@@ -862,6 +952,8 @@ mod tests {
             name: "A".into(),
             url: format!("http://{}", listener.local_addr().unwrap()),
             bearer_file: None,
+            api_key_header: None,
+            api_key_file: None,
         })
         .unwrap();
         let response = broadcast_endpoint_client(&tx, &client, &config, &auth).unwrap();
@@ -877,6 +969,107 @@ mod tests {
             broadcast_endpoint_client(&tx, &client, &config, &auth),
             Err(AbError::Stopped(_))
         ));
+    }
+
+    #[test]
+    fn x_api_key_file_is_sent_as_header_and_never_in_response_debug() {
+        let dir = secure_fixture_dir();
+        let key_path = dir.path().join("fixture.key");
+        std::fs::write(
+            &key_path,
+            "4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a07472314",
+        )
+        .unwrap();
+        let auth_path = dir.path().join("api-key.txt");
+        let secret = "fixture-only-secret-value";
+        std::fs::write(&auth_path, secret).unwrap();
+        let bearer_path = dir.path().join("bearer-token.txt");
+        let bearer_secret = "fixture-only-bearer-token";
+        std::fs::write(&bearer_path, bearer_secret).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&key_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+            std::fs::set_permissions(&auth_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+            std::fs::set_permissions(&bearer_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let address = "0xd1ebb375c7a860d866ed9d8061f95ccbd525d510";
+        let key = rh_signer::key::load_key_file_with_expected_address(&key_path, address).unwrap();
+        let mut address_bytes = [0u8; 20];
+        hex::decode_to_slice(&address[2..], &mut address_bytes).unwrap();
+        let tx =
+            crate::tx::build_and_sign_probe_tx(&key, &address_bytes, 11, 27_814, 25_000_000, 0)
+                .unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let (headers_tx, headers_rx) = mpsc::channel();
+        let listener_b = TcpListener::bind("127.0.0.1:0").unwrap();
+        let (bearer_headers_tx, bearer_headers_rx) = mpsc::channel();
+        let server = mock_rpc_auth_endpoint(
+            listener.try_clone().unwrap(),
+            tx.tx_hash.clone(),
+            headers_tx,
+        );
+        let bearer_server = mock_rpc_auth_endpoint(
+            listener_b.try_clone().unwrap(),
+            tx.tx_hash.clone(),
+            bearer_headers_tx,
+        );
+        let endpoint = Endpoint {
+            name: "A".into(),
+            url: format!("http://{}", listener.local_addr().unwrap()),
+            bearer_file: None,
+            api_key_header: Some("X-Api-Key".into()),
+            api_key_file: Some(auth_path),
+        };
+        let bearer_endpoint = Endpoint {
+            name: "B".into(),
+            url: format!("http://{}", listener_b.local_addr().unwrap()),
+            bearer_file: None,
+            api_key_header: Some("Authorization".into()),
+            api_key_file: Some(bearer_path),
+        };
+        let config = fixture_config(vec![endpoint.clone(), bearer_endpoint.clone()], dir.path());
+        let auth = SendAuthorization {
+            fingerprint: config_fingerprint(&config).unwrap(),
+        };
+        let client = EndpointClient::new(endpoint).unwrap();
+        let response = broadcast_endpoint_client(&tx, &client, &config, &auth).unwrap();
+        assert!(response.accepted);
+        let request_headers = headers_rx.recv().unwrap();
+        assert!(request_headers.contains(&format!("x-api-key: {secret}")));
+        assert!(!format!("{response:?}").contains(secret));
+        let bearer_client = EndpointClient::new(bearer_endpoint).unwrap();
+        let bearer_response =
+            broadcast_endpoint_client(&tx, &bearer_client, &config, &auth).unwrap();
+        assert!(bearer_response.accepted);
+        let bearer_headers = bearer_headers_rx.recv().unwrap();
+        assert!(bearer_headers.contains(&format!("authorization: bearer {bearer_secret}")));
+        assert!(!format!("{bearer_response:?}").contains(bearer_secret));
+        server.join().unwrap();
+        bearer_server.join().unwrap();
+    }
+
+    #[test]
+    fn auth_header_names_are_whitelisted_and_auth_fields_must_match() {
+        let dir = secure_fixture_dir();
+        let endpoints = vec![
+            Endpoint {
+                name: "A".into(),
+                url: "https://a.example/".into(),
+                bearer_file: None,
+                api_key_header: Some("X-Forwarded-For".into()),
+                api_key_file: Some(dir.path().join("never-read")),
+            },
+            Endpoint {
+                name: "B".into(),
+                url: "https://b.example/".into(),
+                bearer_file: None,
+                api_key_header: None,
+                api_key_file: None,
+            },
+        ];
+        let config = fixture_config(endpoints, dir.path());
+        assert!(matches!(config.validate(), Err(AbError::EndpointSet)));
     }
 
     #[test]
@@ -914,11 +1107,15 @@ mod tests {
                 name: "A".into(),
                 url: "https://a.example/".into(),
                 bearer_file: None,
+                api_key_header: None,
+                api_key_file: None,
             },
             Endpoint {
                 name: "B".into(),
                 url: "https://b.example/".into(),
                 bearer_file: None,
+                api_key_header: None,
+                api_key_file: None,
             },
         ];
         let mut config = fixture_config(endpoints, dir.path());

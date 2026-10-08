@@ -871,8 +871,8 @@ mod tests {
             block_hash: None,
             transaction_index: 0,
             gas_used: 21_000,
+            gas_used_for_l1: None,
             effective_gas_price: 20_000_000,
-            l1_fee_wei: None,
             status: 1,
         }
     }

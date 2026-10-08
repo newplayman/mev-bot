@@ -63,7 +63,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             config.max_transactions,
             config.schedule_seed,
         )?;
-        println!("{{\"mode\":\"DRY_PLAN\",\"transactions\":{},\"worst_case_gas\":{},\"worst_case_fee_wei\":{},\"l1_fee_cap_per_tx_wei\":{},\"endpoint_names\":[{}],\"schedule\":{},\"key_read\":false,\"network\":false}}",
+        println!("{{\"mode\":\"DRY_PLAN\",\"transactions\":{},\"worst_case_gas\":{},\"worst_case_fee_wei\":{},\"additional_l1_reserve_cap_per_tx_wei\":{},\"endpoint_names\":[{}],\"schedule\":{},\"key_read\":false,\"network\":false}}",
             config.max_transactions, gas, fee, config.max_l1_fee_per_tx_wei,
             config.endpoints.iter().map(|e| serde_json::to_string(&e.name).unwrap()).collect::<Vec<_>>().join(","),
             serde_json::to_string(&schedule)?);
@@ -135,7 +135,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     verify_no_active_engine_or_bridge()?;
     let authorization =
         config.authorize(args.live, args.i_understand_this_sends_real_transactions)?;
-    println!("[rh-lprobe-ab] PREFLIGHT chain={chain} nonce={nonce} gas_estimate={estimated_gas} gas_limit={gas_limit} max_fee_per_gas={effective_fee} l1_fee_cap_per_tx={} worst_gas={worst_gas} worst_fee_wei={worst_fee}", config.max_l1_fee_per_tx_wei);
+    println!("[rh-lprobe-ab] PREFLIGHT chain={chain} nonce={nonce} gas_estimate={estimated_gas} gas_limit={gas_limit} max_fee_per_gas={effective_fee} additional_l1_reserve_cap_per_tx={} worst_gas={worst_gas} worst_fee_wei={worst_fee}", config.max_l1_fee_per_tx_wei);
 
     let key = load_key_file_with_expected_address(&config.key_file, &address)
         .map_err(|e| format!("key file rejected: {e}"))?;
@@ -178,7 +178,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .collect::<Result<Vec<_>, _>>()?;
     let mut last_probe_block = 0u64;
     let mut endpoint_first = vec![true; config.endpoints.len()];
-    let mut observed_fee_total: Option<u128> = Some(0);
+    let mut observed_fee_total = 0u128;
     let timeout = Duration::from_secs(30);
     for item in &schedule {
         if stop.load(Ordering::Relaxed) {
@@ -318,24 +318,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             )
             .into());
         }
-        if receipt.gas_used > gas_limit
-            || receipt
-                .l1_fee_wei
-                .is_some_and(|fee| fee > config.max_l1_fee_per_tx_wei)
-        {
-            return Err("actual gas/L1 fee exceeded configured per-transaction cap".into());
+        if receipt.gas_used > gas_limit {
+            return Err("actual gas exceeded configured per-transaction cap".into());
         }
-        let execution_fee = (receipt.gas_used as u128)
-            .checked_mul(receipt.effective_gas_price)
+        let (receipt_metered_fee, l1_component_metered) = receipt.fee_breakdown_wei()?;
+        let total_fee = receipt_metered_fee;
+        observed_fee_total = observed_fee_total
+            .checked_add(total_fee)
             .ok_or(AbError::Budget)?;
-        let total_fee = receipt
-            .l1_fee_wei
-            .and_then(|l1| execution_fee.checked_add(l1));
-        observed_fee_total = match (observed_fee_total, total_fee) {
-            (Some(total), Some(next)) => Some(total.checked_add(next).ok_or(AbError::Budget)?),
-            _ => None,
-        };
-        if observed_fee_total.is_some_and(|total| total > config.max_total_fee_wei) {
+        if observed_fee_total > config.max_total_fee_wei {
             return Err(AbError::Budget.into());
         }
         let (feed_detect_mono_ns, feed_sequence) = feed_detect.expect("feed loop complete");
@@ -366,12 +357,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             "gas_limit": gas_limit,
             "gas_used": receipt.gas_used,
             "effective_gas_price": receipt.effective_gas_price,
-            "execution_fee_wei": execution_fee,
+            "receipt_metered_fee_wei": receipt_metered_fee,
             "total_fee_wei": total_fee,
             "cumulative_observed_total_fee_wei": observed_fee_total,
-            "actual_fee_total_complete": observed_fee_total.is_some(),
-            "l1_fee_wei": receipt.l1_fee_wei,
-            "l1_fee_included": receipt.l1_fee_wei.is_some(),
+            "actual_fee_total_complete": true,
+            "gas_used_for_l1": receipt.gas_used_for_l1,
+            "l1_component_metered_wei": l1_component_metered,
+            "l1_component_is_included_in_receipt_metered_fee": true,
+            "additional_l1_reserve_cap_per_tx_wei": config.max_l1_fee_per_tx_wei,
             "keep_alive_client_pool_reused": true,
             "connection_cold_or_unknown": endpoint_first[item.endpoint_index],
             "endpoint_connection_states": config.endpoints.iter().enumerate().map(|(i,e)| serde_json::json!({"endpoint":e.name,"first_request_cold_or_unknown":endpoint_first[i]})).collect::<Vec<_>>(),

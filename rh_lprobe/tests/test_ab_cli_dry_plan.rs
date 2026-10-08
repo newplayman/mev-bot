@@ -8,8 +8,8 @@ fn cli_default_is_offline_keyless_dry_plan() {
     let output_path = dir.path().join("must-not-be-created.jsonl");
     let config = serde_json::json!({
         "endpoints": [
-            {"name":"A","url":"https://a.example/"},
-            {"name":"B","url":"https://b.example/"}
+            {"name":"A","url":"https://a.example/","api_key_header":"Authorization","api_key_file":"/must-not-be-opened/a-token"},
+            {"name":"B","url":"https://b.example/","api_key_header":"X-Api-Key","api_key_file":"/must-not-be-opened/b-token"}
         ],
         "max_transactions":10,
         "schedule_seed":42,
