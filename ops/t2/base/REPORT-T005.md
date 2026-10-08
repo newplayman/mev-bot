@@ -1,6 +1,6 @@
 [DONE] T-005 公共 RPC 池、统一台账与有界实测已交付；commit SHA 见验收后补充
 结论：公共 Base RPC 池、历史/跨度能力路由、REST/WS 只读接口与跨进程唯一账本已实现；OP 全程零网络请求。
-机会证据：PublicNode/Tenderly 的 1/10/100/1000-block logs 成功；mainnet、developer-access、Tenderly 在 knownswap 目标高度 51666924（参考 head 52344937，深度 678013）均返回 WETH decimals `0x12`。
+机会证据：knownswap 高度 51666924 的 WETH decimals=18、output token `przUSDC` decimals=6；其 asset 指向 Base USDC，fee-500 同块池给出约 2759.34 USDC/WETH 的终态中间价。
 限制：Blockscout TLS EOF、Flashblocks WS 首帧失败；本快照 Alchemy 占比 2.29%，账户基线仍 unknown；不把小样本外推为持续可用性。
 下一步：root 已验收并合并客户端；legacy `tools/t003_pooltogether_census.py` 仍被 lint 阻断，需迁移 RpcPool 后执行。
 
@@ -28,3 +28,13 @@
 
 ## 同块 archive 能力窄核验（2026-10-08T17:11:59Z）
 `knownswap` 目标块 51666924，参考 head 52344937，差值 678,013 blocks。RpcPool 经三家公共 HTTP provider 各发一个 WETH `decimals()` `eth_call`，全部返回 `0x12`。request/attempt IDs：mainnet `f4990cfe24ae4fd4ab48fa598a0229ab` / `b037c84e55884b8cb18cb9313bcf18c3`；developer-access `8ecf0132eba9411eadf2a0e4bcd6534f` / `dacadde0cec342038bf2ce3942eebf38`；Tenderly `e78bef782a33477d914f96d0f7bd256d` / `6d13c1bdd0af425184f96d0f7bd256d`。外置原始记录 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/archive_target_probe_20261008T1712Z.json`，统一账本仍为 `shared/base_rpc_requests.jsonl`。临时 probe 深度边界为 678,013，仅测试进程内设置；本次成功后 manifest 持久记该实测深度和 reference head，不宣称更深历史能力。此前一次本地 route eligibility 拒绝因缺少 `last_head`，ledger 无新增 begin、未触网；记录在 `archive_target_probe.json`。无 Alchemy/OP 请求。
+
+
+## knownswap token 结构与同块定价辅助核验（2026-10-08T17:18:59Z）
+本轮经 `RpcPool` 在 block 51666924 做 11 个 eth_call，加上首次 chainId 校验共 12 begin attempts，全部记录于 canonical `shared/base_rpc_requests.jsonl`；没有 Alchemy/OP 请求。外置完整结果 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/knownswap_token_structure_quote.json` 包含各 request/attempt ID、ABI 原始返回值与解码。
+
+output `0x5e568e9601b049eda5f3e538ff685e5f30284e38` 在该块返回 decimals=6、symbol=`przUSDC`；标准 `asset()` 返回 `0x833589fcd6edb6e08f4c7c32d4f71b54bda02913`，即本次作为 underlying 地址读取的 Base USDC 合约；EIP-4626 `convertToAssets(6713)` 返回 6713 raw。以上表明该 token 的接口行为与 ERC-4626 vault 一致，但不是完整标准符合性审计。selector 与 ABI 来自 [EIP-4626](https://eips.ethereum.org/EIPS/eip-4626)，没有从币名推定价格。
+
+按 [Uniswap 官方 v3 deployment 表](https://docs.uniswap.org/contracts/v3/reference/deployments) 的 Base factory `0x33128a8fc17869897dce68ed026d694621f6fdfd`，用官方 [factory 接口](https://github.com/Uniswap/v3-core/blob/main/contracts/interfaces/IUniswapV3Factory.sol) `getPool` 查询 fee 500、3000、10000，均返回非零池：500=`0xd0b53d9277642d899df5c87a3966a349a798f224`，3000=`0x6c561b446416e1a00e8e93e221854d6ea4171372`，10000=`0x0b1c2dcbbfa744ebd3fc17ff1a96a1e1eb4b2d69`。本次只对 fee-500 池进一步读取 `slot0` 与 `liquidity`：tick=-197093，sqrtPriceX96=4161811962261732103497469，liquidity=1544792102350520871。按 WETH token0、USDC token1 和各自 decimals 归一化，得到约 2759.34333 USDC/WETH 的同块终态中间价。
+
+原样本 WETH input=8,794,849,885 wei，output shares=6713 raw，经 `convertToAssets` 对应 0.006713 underlying USDC；该 input 按 fee-500 终态 midprice 约值 0.0000242680 USDC，事件 output/input 的比值约 276.62 倍。这个差异是排查线索，不能直接视为套利收益：slot0 是区块终态而非该笔交易执行前报价，未测真实执行路径/滑点，且没有同块美元锚；完整交易费用也未按本机会独立归因。因此 `net_profit_usd=null`，未假定 USDC 恒为 1 USD。
