@@ -933,6 +933,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--factory-registry", type=str, default=None, help="Formal factory registry json path")
     p.add_argument("--policy-wrapper", type=str, default=None, help="F3 policy wrapper json path")
     p.add_argument("--tax-cache", type=str, default=None, help="Tax probe cache json path")
+    p.add_argument("--candidate-manifest", type=str, default=F3_CANDIDATE_MANIFEST_PATH,
+                   help="Frozen F3 candidate manifest path (its reviewed digest remains pinned in code)")
+    p.add_argument("--formal-inputs-dir", type=str, default=F3_INPUTS_DIR,
+                   help="Directory containing hash-verified formal source inputs")
+    p.add_argument("--binary-manifest", type=str, default=None,
+                   help="E6 Rust binary manifest path; requires an independently reviewed digest")
+    p.add_argument("--trusted-binary-manifest-sha256", type=str, default=None,
+                   help="Externally reviewed E6 manifest raw-byte SHA256 trust root")
     p.add_argument("--max-calls-per-block", type=int, default=3, help="Actual eth_call requests allowed per block (three pools require 3)")
     p.add_argument("--scratch-dir", type=str, default=DEFAULT_SCRATCH_DIR, help="Scratch directory on external disk")
     p.add_argument("--out-candidates", type=str, default=None, help="Path to write stream candidates.jsonl")
@@ -955,6 +963,10 @@ def main() -> int:
         factory_registry_path=args.factory_registry,
         policy_wrapper_path=args.policy_wrapper,
         tax_cache_path=args.tax_cache,
+        candidate_manifest_path=args.candidate_manifest,
+        formal_inputs_dir=args.formal_inputs_dir,
+        binary_manifest_path=args.binary_manifest,
+        trusted_manifest_sha256=args.trusted_binary_manifest_sha256,
         max_calls_per_block=args.max_calls_per_block,
         scratch_dir=args.scratch_dir,
         out_candidates_path=args.out_candidates,

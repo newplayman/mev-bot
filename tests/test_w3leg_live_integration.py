@@ -12,6 +12,7 @@ import pytest
 from tools.shadow.w3leg_forward_runner import (
     RunnerConfig,
     W3LegForwardProductionRunner,
+    build_arg_parser,
 )
 from tools.shadow.w3leg_sampling_prep import load_verified_policy
 from tools.shadow.w3leg_forward_shadow import FakeWsTransport
@@ -46,6 +47,19 @@ def test_live_empty_f3_manifest_refuses_before_connect_and_bypass():
     assert records == []
     assert summary["refusal_reason"] == "LIVE_PIPELINE_BYPASS_REJECTED"
     assert transport.connected is False
+
+
+def test_cli_exposes_staging_paths_and_external_e6_trust_digest():
+    args = build_arg_parser().parse_args([
+        "--candidate-manifest", "/staging/f3.json",
+        "--formal-inputs-dir", "/staging/formal",
+        "--binary-manifest", "/staging/e6.json",
+        "--trusted-binary-manifest-sha256", "a" * 64,
+    ])
+    assert args.candidate_manifest == "/staging/f3.json"
+    assert args.formal_inputs_dir == "/staging/formal"
+    assert args.binary_manifest == "/staging/e6.json"
+    assert args.trusted_binary_manifest_sha256 == "a" * 64
 
 
 def test_live_manual_registry_and_unregistered_f3_policy_never_qualify(tmp_path):
