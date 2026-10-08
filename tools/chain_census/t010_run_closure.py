@@ -73,6 +73,10 @@ def validate_source_acceptance(path: Path) -> Dict[str, Any]:
         raise ClosureError("SOURCE_ACCEPTANCE_NOT_ACCEPTED")
     if marker.get("sourceSHA") != SOURCE_SHA or marker.get("helperSHA") != HELPER_SHA:
         raise ClosureError("SOURCE_ACCEPTANCE_SHA_MISMATCH")
+    if marker.get("launcherSHA") != sha256_file(Path(__file__)):
+        raise ClosureError("SOURCE_ACCEPTANCE_LAUNCHER_SHA_MISMATCH")
+    if marker.get("componentSHAs") != component_hashes():
+        raise ClosureError("SOURCE_ACCEPTANCE_COMPONENT_SHA_MISMATCH")
     accepted_at = marker.get("accepted_at_utc")
     deadline = marker.get("hard_deadline_utc")
     if not isinstance(accepted_at, str) or not isinstance(deadline, str):

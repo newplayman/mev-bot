@@ -21,6 +21,8 @@ def test_expired_parent_source_marker_is_rejected(tmp_path):
         "accepted": True,
         "sourceSHA": closure.SOURCE_SHA,
         "helperSHA": closure.HELPER_SHA,
+        "launcherSHA": closure.sha256_file(MODULE_PATH),
+        "componentSHAs": closure.component_hashes(),
         "accepted_at_utc": "2026-10-08T00:00:00Z",
         "hard_deadline_utc": "2026-10-08T00:00:25Z",
     }))
