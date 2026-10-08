@@ -1262,8 +1262,11 @@ class ActivePendingOrdersQueue:
                 else:
                     gas_status = "EXACTCALL_GAS_UNITS_PRICE_MISSING"
 
-            calc_duration_ms = (time.perf_counter() - calc_t0) * 1000.0
-            completed_ts = evaluation_node_epoch + (calc_duration_ms / 1000.0)
+            calc_duration_s = time.perf_counter() - calc_t0
+            calc_duration_ms = calc_duration_s * 1000.0
+            completed_ts = evaluation_node_epoch + calc_duration_s
+            if abs(evaluation_node_epoch - time.time()) < 86400:
+                completed_ts = max(time.time(), completed_ts)
 
             # 7. Fill Timing
             fill_detected = False
@@ -1277,11 +1280,11 @@ class ActivePendingOrdersQueue:
                 f_blk = f_meta.get("block_number", 0)
                 f_epoch = f_meta.get("receipt_node_epoch", 0.0)
                 fill_ts = f_epoch
-                if evaluation_node_epoch > f_epoch:
+                if evaluation_node_epoch > f_epoch or completed_ts > f_epoch:
                     is_late_eval = True
                 # Block-level logs do not establish intra-block ordering. A same-block Fill
                 # can never prove that our calculation preceded the transaction.
-                elif evaluation_node_epoch < f_epoch and block_number < f_blk and is_gross_positive:
+                elif completed_ts < f_epoch and block_number < f_blk and is_gross_positive:
                     would_discover = True
 
             first_claimable = False
@@ -1640,6 +1643,64 @@ class NodeRpcTransport:
         except Exception as exc:
             raise RuntimeError(f"RPC_CALL_FAILED:{method}:{type(exc).__name__}:{exc}") from exc
 
+    def call_batch(self, calls: List[Tuple[str, List[Any]]], timeout: float = 5.0) -> List[Dict[str, Any]]:
+        """Executes a JSON-RPC 2.0 batch in a single HTTP round-trip with transparent fallback."""
+        assert_no_forbidden_feed(self.rpc_url)
+        if not calls:
+            return []
+        if len(calls) == 1:
+            method, params = calls[0]
+            return [self.call(method, params, timeout=timeout)]
+
+        batch_payload = []
+        id_to_idx: Dict[int, int] = {}
+        for idx, (method, params) in enumerate(calls):
+            if method not in ALLOWED_RPC_METHODS:
+                raise ValueError(f"DISALLOWED_RPC_METHOD: {method}")
+            cur_id = self.req_id
+            self.req_id += 1
+            id_to_idx[cur_id] = idx
+            batch_payload.append({"jsonrpc": "2.0", "id": cur_id, "method": method, "params": params})
+
+        payload_bytes = json.dumps(batch_payload).encode("utf-8")
+        req = urllib.request.Request(self.rpc_url, data=payload_bytes, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read(20000001)
+            if len(raw) > 20000000:
+                raise RuntimeError("RPC_RESPONSE_TOO_LARGE")
+            parsed = json.loads(raw.decode("utf-8"))
+            if not isinstance(parsed, list):
+                # Fallback to sequential if server returned single dict
+                results = []
+                for method, params in calls:
+                    results.append(self.call(method, params, timeout=timeout))
+                return results
+
+            results: List[Optional[Dict[str, Any]]] = [None] * len(calls)
+            for item in parsed:
+                if not isinstance(item, dict):
+                    continue
+                resp_id = item.get("id")
+                if resp_id in id_to_idx:
+                    idx = id_to_idx[resp_id]
+                    if item.get("error"):
+                        raise RuntimeError(f"RPC_ERROR:{item['error']}")
+                    if "result" not in item:
+                        raise RuntimeError("RPC_RESULT_MISSING")
+                    results[idx] = item
+            for idx, res in enumerate(results):
+                if res is None:
+                    method, params = calls[idx]
+                    results[idx] = self.call(method, params, timeout=timeout)
+            return [r for r in results if r is not None]
+        except Exception:
+            # Transparent fallback to sequential calls on batch failure/unsupported mock
+            results = []
+            for method, params in calls:
+                results.append(self.call(method, params, timeout=timeout))
+            return results
+
     def get_latest_block(self) -> Dict[str, Any]:
         res = self.call("eth_getBlockByNumber", ["latest", False])
         return res.get("result", {})
@@ -1654,7 +1715,7 @@ class NodeRpcTransport:
 
 
 class NodeHeadStream:
-    """Consumes only Nitro's existing loopback 8548 newHeads subscription."""
+    """Consumes only Nitro's existing loopback 8548 newHeads subscription with decoupled background ingestion."""
     def __init__(self, ws_url: str = DEFAULT_NODE_WS_URL):
         assert_no_forbidden_feed(ws_url)
         if ws_url != DEFAULT_NODE_WS_URL:
@@ -1663,6 +1724,9 @@ class NodeHeadStream:
         self.ws = None
         self.subscription_id = None
         self.last_received_epoch: Optional[float] = None
+        self._queue: queue.Queue = queue.Queue(maxsize=2000)
+        self._stop_event = threading.Event()
+        self._reader_thread: Optional[threading.Thread] = None
 
     def connect(self) -> None:
         try:
@@ -1675,30 +1739,59 @@ class NodeHeadStream:
         if ack.get("id") != 1 or not ack.get("result"):
             raise RuntimeError(f"NEWHEADS_SUBSCRIBE_REJECTED:{ack}")
         self.subscription_id = ack["result"]
+        self._stop_event.clear()
+        self._reader_thread = threading.Thread(target=self._reader_loop, daemon=True)
+        self._reader_thread.start()
+
+    def _reader_loop(self) -> None:
+        while not self._stop_event.is_set():
+            if self.ws is None:
+                break
+            try:
+                self.ws.settimeout(0.5)
+                frame_raw = self.ws.recv()
+                t_recv = time.time()
+                frame = json.loads(frame_raw)
+                params = frame.get("params", {})
+                if params.get("subscription") != self.subscription_id:
+                    self._queue.put((None, RuntimeError("NEWHEADS_SUBSCRIPTION_ID_MISMATCH"), t_recv))
+                    break
+                head = params.get("result")
+                if not isinstance(head, dict) or not all(k in head for k in ("number", "hash", "timestamp")):
+                    self._queue.put((None, RuntimeError("NEWHEADS_MALFORMED_HEAD"), t_recv))
+                    break
+                self._queue.put((head, None, t_recv))
+            except Exception as exc:
+                if "timeout" in type(exc).__name__.lower():
+                    continue
+                if self._stop_event.is_set():
+                    break
+                self._queue.put((None, exc, time.time()))
+                break
 
     def next_head(self, timeout: float = 1.0) -> Optional[Dict[str, Any]]:
         if self.ws is None:
             self.connect()
-        self.ws.settimeout(timeout)
         try:
-            frame = json.loads(self.ws.recv())
-        except Exception as exc:
-            if "timeout" in type(exc).__name__.lower():
-                return None
-            raise RuntimeError(f"NEWHEADS_STREAM_FAILED:{type(exc).__name__}:{exc}") from exc
-        self.last_received_epoch = time.time()
-        params = frame.get("params", {})
-        if params.get("subscription") != self.subscription_id:
-            raise RuntimeError("NEWHEADS_SUBSCRIPTION_ID_MISMATCH")
-        head = params.get("result")
-        if not isinstance(head, dict) or not all(k in head for k in ("number", "hash", "timestamp")):
-            raise RuntimeError("NEWHEADS_MALFORMED_HEAD")
+            item = self._queue.get(timeout=timeout)
+        except queue.Empty:
+            return None
+        head, err, t_recv = item
+        if err is not None:
+            raise RuntimeError(f"NEWHEADS_STREAM_FAILED:{type(err).__name__}:{err}") from err
+        self.last_received_epoch = t_recv
         return head
 
     def close(self) -> None:
+        self._stop_event.set()
         if self.ws is not None:
-            self.ws.close()
+            try:
+                self.ws.close()
+            except Exception:
+                pass
             self.ws = None
+        if self._reader_thread is not None and self._reader_thread.is_alive():
+            self._reader_thread.join(timeout=1.0)
 
 
 # ==============================================================================
@@ -1734,8 +1827,17 @@ class ShadowFillerRuntime:
         self.orders_by_hash: Dict[str, OrderMetadata] = {}
         self.resolved_verified_hashes: Set[str] = set()
         self.request_id_to_hash: Dict[str, str] = {}
+        # Caching layers: immutable contract metadata and blockhash-pinned call cache
+        self._pool_immutable_cache: Dict[str, Dict[str, Any]] = {}
+        self._pinned_call_cache: Dict[Tuple[str, str, str], str] = {}
+        self._recent_block_hashes: List[str] = []
+        self._verified_chain_id: Optional[str] = None
+        self._fill_logs_cache: Dict[Tuple[int, str], List[Any]] = {}
 
     def _pinned_call(self, to: str, data: str, block_hash: str) -> str:
+        key = (to.lower(), data.lower(), block_hash.lower())
+        if key in self._pinned_call_cache:
+            return self._pinned_call_cache[key]
         try:
             response = self.rpc.call("eth_call", [
                 {"to": to, "data": data}, {"blockHash": block_hash, "requireCanonical": True}
@@ -1746,6 +1848,7 @@ class ShadowFillerRuntime:
         result = response.get("result")
         if not isinstance(result, str) or not result.startswith("0x") or len(result) <= 2:
             raise RuntimeError(f"PINNED_ETH_CALL_MISSING_RESULT:{to}:{data[:10]}:{result!r}")
+        self._pinned_call_cache[key] = result
         return result
 
     def _resolve_order(self, raw_order: Dict[str, Any], head: Dict[str, Any]) -> Tuple[OrderMetadata, Dict[str, Any]]:
@@ -1807,43 +1910,47 @@ class ShadowFillerRuntime:
         return order, evidence
 
     def _pool_state(self, meta: Dict[str, Any], block_hash: str) -> PoolState:
-        addr = meta["address"]
-        tag = {"blockHash": block_hash, "requireCanonical": True}
-        code = self.rpc.call("eth_getCode", [addr, tag]).get("result")
-        if not isinstance(code, str) or not code.startswith("0x") or len(code) <= 2:
-            raise RuntimeError(f"POOL_CODE_MISSING:{addr}")
-        getters = {
-            "slot0": V3_SELECTORS["slot0"], "liquidity": V3_SELECTORS["liquidity"],
-            "fee": V3_SELECTORS["fee"], "tickSpacing": V3_SELECTORS["tickSpacing"],
-            "token0": V3_SELECTORS["token0"], "token1": V3_SELECTORS["token1"],
-        }
-        vals = {name: self._pinned_call(addr, selector, block_hash) for name, selector in getters.items()}
-        actual_factory = decode_address_word(self._pinned_call(addr, FACTORY_SELECTOR, block_hash))
-        if actual_factory != meta["factory"]:
-            raise RuntimeError(f"POOL_FACTORY_METADATA_MISMATCH:{addr}:actual={actual_factory}:catalog={meta['factory']}")
-        slot = decode_slot0_response(vals["slot0"])
-        liquidity = decode_uint(vals["liquidity"], 128)
-        fee = decode_uint(vals["fee"], 24)
-        spacing = decode_signed_int24(vals["tickSpacing"])
-        token0 = decode_address_word(vals["token0"])
-        token1 = decode_address_word(vals["token1"])
-        if token0 != meta["token0"] or token1 != meta["token1"]:
-            raise RuntimeError(f"POOL_TOKEN_METADATA_MISMATCH:{addr}")
-        if fee != meta["fee"] or spacing <= 0 or spacing >= 16384:
-            raise RuntimeError(f"POOL_FEE_SPACING_METADATA_MISMATCH:{addr}:fee={fee}:spacing={spacing}")
+        addr = meta["address"].lower()
+        immutable = self._pool_immutable_cache.get(addr)
+        if immutable is None:
+            tag = {"blockHash": block_hash, "requireCanonical": True}
+            code = self.rpc.call("eth_getCode", [addr, tag]).get("result")
+            if not isinstance(code, str) or not code.startswith("0x") or len(code) <= 2:
+                raise RuntimeError(f"POOL_CODE_MISSING:{addr}")
+            actual_factory = decode_address_word(self._pinned_call(addr, FACTORY_SELECTOR, block_hash))
+            if actual_factory != meta["factory"]:
+                raise RuntimeError(f"POOL_FACTORY_METADATA_MISMATCH:{addr}:actual={actual_factory}:catalog={meta['factory']}")
+            fee_raw = self._pinned_call(addr, V3_SELECTORS["fee"], block_hash)
+            spacing_raw = self._pinned_call(addr, V3_SELECTORS["tickSpacing"], block_hash)
+            token0_raw = self._pinned_call(addr, V3_SELECTORS["token0"], block_hash)
+            token1_raw = self._pinned_call(addr, V3_SELECTORS["token1"], block_hash)
+            fee = decode_uint(fee_raw, 24)
+            spacing = decode_signed_int24(spacing_raw)
+            token0 = decode_address_word(token0_raw)
+            token1 = decode_address_word(token1_raw)
+            if token0 != meta["token0"] or token1 != meta["token1"]:
+                raise RuntimeError(f"POOL_TOKEN_METADATA_MISMATCH:{addr}")
+            if fee != meta["fee"] or spacing <= 0 or spacing >= 16384:
+                raise RuntimeError(f"POOL_FEE_SPACING_METADATA_MISMATCH:{addr}:fee={fee}:spacing={spacing}")
+            immutable = {
+                "factory": actual_factory, "token0": token0, "token1": token1,
+                "fee": fee, "tick_spacing": spacing,
+            }
+            self._pool_immutable_cache[addr] = immutable
+
+        slot0_raw = self._pinned_call(addr, V3_SELECTORS["slot0"], block_hash)
+        liq_raw = self._pinned_call(addr, V3_SELECTORS["liquidity"], block_hash)
+        slot = decode_slot0_response(slot0_raw)
+        liquidity = decode_uint(liq_raw, 128)
         sqrt_price, tick, _, _, _, _, unlocked = slot
-        return PoolState(pool_address=addr, token0=token0, token1=token1, fee_pips=fee,
-                         tick_spacing=spacing, sqrt_price=sqrt_price, current_tick=tick,
+        return PoolState(pool_address=addr, token0=immutable["token0"], token1=immutable["token1"],
+                         fee_pips=immutable["fee"], tick_spacing=immutable["tick_spacing"],
+                         sqrt_price=sqrt_price, current_tick=tick,
                          liquidity=liquidity, unlocked=unlocked, ticks_net={})
 
     def _load_boundary_tick_net(self, pool: PoolState, token_in: str, token_out: str,
                                 block_hash: str) -> Optional[int]:
-        """Fetch the one directional initialized boundary tick at this canonical hash.
-
-        This does not imply multi-tick quote support. It only lets the quote core
-        distinguish an uninitialized boundary from an initialized crossing; both
-        remain typed UNKNOWN until the bounded swap crosses it.
-        """
+        """Fetch the one directional initialized boundary tick at this canonical hash."""
         zero_for_one = normalize_address(token_in) == normalize_address(pool.token0)
         if not zero_for_one and normalize_address(token_in) != normalize_address(pool.token1):
             raise ValueError("TICK_TOKEN_PAIR_MISMATCH")
@@ -1880,6 +1987,71 @@ class ShadowFillerRuntime:
         pool.ticks_net[target_tick] = net
         return target_tick
 
+    def _preload_block_state(self, orders: List[OrderMetadata], block_number: int, block_hash: str) -> None:
+        """Batches dynamic pool state, nonce bitmaps and fill logs for the canonical block."""
+        batch_calls: List[Tuple[str, List[Any]]] = []
+        call_keys: List[Tuple[str, str, str]] = []
+
+        # 1. Nonce Bitmaps for all active orders
+        for o in orders:
+            data = NONCE_BITMAP_SELECTOR + o.swapper[2:].rjust(64, "0") + hex(o.nonce >> 8)[2:].rjust(64, "0")
+            key = (PERMIT2_ADDR.lower(), data.lower(), block_hash.lower())
+            if key not in self._pinned_call_cache:
+                batch_calls.append(("eth_call", [{"to": PERMIT2_ADDR, "data": data},
+                                                 {"blockHash": block_hash, "requireCanonical": True}]))
+                call_keys.append(key)
+
+        # 2. Pool slot0 and liquidity for relevant pools
+        seen_pools: Set[str] = set()
+        for order in orders:
+            direct = self.catalog.find_direct_pools(order.input_token, order.output_token)
+            candidates = list(direct)
+            for first, second, _mid in self.catalog.find_two_hop_candidates(order.input_token, order.output_token):
+                candidates.extend([first, second])
+            for meta in candidates:
+                addr = meta["address"].lower()
+                if addr in seen_pools:
+                    continue
+                seen_pools.add(addr)
+                # slot0
+                k_slot0 = (addr, V3_SELECTORS["slot0"].lower(), block_hash.lower())
+                if k_slot0 not in self._pinned_call_cache:
+                    batch_calls.append(("eth_call", [{"to": addr, "data": V3_SELECTORS["slot0"]},
+                                                     {"blockHash": block_hash, "requireCanonical": True}]))
+                    call_keys.append(k_slot0)
+                # liquidity
+                k_liq = (addr, V3_SELECTORS["liquidity"].lower(), block_hash.lower())
+                if k_liq not in self._pinned_call_cache:
+                    batch_calls.append(("eth_call", [{"to": addr, "data": V3_SELECTORS["liquidity"]},
+                                                     {"blockHash": block_hash, "requireCanonical": True}]))
+                    call_keys.append(k_liq)
+
+        # 3. Fill Logs
+        log_key = (block_number, block_hash.lower())
+        fill_log_needed = log_key not in self._fill_logs_cache
+        if fill_log_needed:
+            batch_calls.append(("eth_getLogs", [{"address": REACTOR_ADDR,
+                "fromBlock": hex(block_number), "toBlock": hex(block_number), "topics": [FILL_EVENT_TOPIC]}]))
+
+        if not batch_calls:
+            return
+
+        try:
+            batch_results = self.rpc.call_batch(batch_calls)
+            for idx, res in enumerate(batch_results):
+                if idx < len(call_keys):
+                    k = call_keys[idx]
+                    res_hex = res.get("result")
+                    if isinstance(res_hex, str) and res_hex.startswith("0x"):
+                        self._pinned_call_cache[k] = res_hex
+                elif fill_log_needed and idx == len(call_keys):
+                    raw_logs = res.get("result")
+                    if isinstance(raw_logs, list):
+                        self._fill_logs_cache[log_key] = raw_logs
+        except Exception:
+            # Preload failure is non-fatal; subsequent exact calls will query on-demand or fail closed
+            pass
+
     def _state_for_orders(self, orders: List[OrderMetadata], block_hash: str) -> Tuple[Dict[str, PoolState], Dict[str, str]]:
         states: Dict[str, PoolState] = {}
         failures: Dict[str, str] = {}
@@ -1897,8 +2069,6 @@ class ShadowFillerRuntime:
                 try:
                     state = self._pool_state(meta, block_hash)
                     states[addr] = state
-                    # Load the initialized boundary in each direction demanded by
-                    # currently active orders. All getters are pinned to blockHash.
                     for order in orders:
                         if {order.input_token, order.output_token} != {state.token0, state.token1}:
                             continue
@@ -1912,10 +2082,15 @@ class ShadowFillerRuntime:
         return states, failures
 
     def _fill_events(self, block_number: int, block_hash: str) -> Dict[str, Any]:
-        result = self.rpc.call("eth_getLogs", [{"address": REACTOR_ADDR,
-            "fromBlock": hex(block_number), "toBlock": hex(block_number), "topics": [FILL_EVENT_TOPIC]}]).get("result")
-        if not isinstance(result, list):
-            raise RuntimeError("FILL_LOGS_RESULT_NOT_LIST")
+        log_key = (block_number, block_hash.lower())
+        if log_key in self._fill_logs_cache:
+            result = self._fill_logs_cache[log_key]
+        else:
+            result = self.rpc.call("eth_getLogs", [{"address": REACTOR_ADDR,
+                "fromBlock": hex(block_number), "toBlock": hex(block_number), "topics": [FILL_EVENT_TOPIC]}]).get("result")
+            if not isinstance(result, list):
+                raise RuntimeError("FILL_LOGS_RESULT_NOT_LIST")
+            self._fill_logs_cache[log_key] = result
         fills: Dict[str, Any] = {}
         for item in result:
             if str(item.get("blockHash", "")).lower() != block_hash.lower():
@@ -1977,17 +2152,21 @@ class ShadowFillerRuntime:
                     head = self.head_stream.next_head(timeout=1.0)
                     if head is None:
                         continue
-                    now = getattr(self.head_stream, "last_received_epoch", None) or time.time()
+                    received_epoch = getattr(self.head_stream, "last_received_epoch", None) or time.time()
+                    eval_start_epoch = time.time()
+                    now = eval_start_epoch
                     b_num = int(head["number"], 16)
                     b_hash = str(head["hash"]).lower()
                     b_ts = int(head["timestamp"], 16)
-                    consumer_lag_s = now - b_ts
+                    consumer_lag_s = eval_start_epoch - b_ts
                     current_block_context = {"block_number": b_num, "block_hash": b_hash,
-                        "block_timestamp": b_ts, "consumer_lag_s": consumer_lag_s, "complete": False}
+                        "block_timestamp": b_ts, "received_epoch": received_epoch,
+                        "evaluation_node_epoch": eval_start_epoch, "consumer_lag_s": consumer_lag_s,
+                        "complete": False}
                     if consumer_lag_s < 0 or consumer_lag_s > MAX_HEAD_CONSUMER_LAG_SECONDS:
                         failure_reason = (f"NEWHEAD_CONSUMER_LAG_OUT_OF_RANGE:{consumer_lag_s:.3f}s:"
                             f"limit={MAX_HEAD_CONSUMER_LAG_SECONDS:.3f}s")
-                        f_gaps.write(json.dumps({"epoch": now, **current_block_context,
+                        f_gaps.write(json.dumps({"epoch": eval_start_epoch, **current_block_context,
                             "reason": failure_reason}, ensure_ascii=False) + "\n")
                         f_gaps.flush()
                         f_evidence.write(json.dumps({"type": "block_footer", **current_block_context,
@@ -2026,10 +2205,12 @@ class ShadowFillerRuntime:
                     last_block_number = b_num
                     if len(b_hash) != 66:
                         raise RuntimeError("NEWHEAD_HASH_INVALID")
-                    # Chain identity and block hash are rechecked through the research RPC.
-                    chain = self.rpc.call("eth_chainId", []).get("result")
-                    if chain != CHAIN_ID_HEX:
-                        raise RuntimeError(f"CHAIN_MISMATCH:{chain}")
+                    # Chain identity rechecked once through the research RPC then cached.
+                    if self._verified_chain_id != CHAIN_ID_HEX:
+                        chain = self.rpc.call("eth_chainId", []).get("result")
+                        if chain != CHAIN_ID_HEX:
+                            raise RuntimeError(f"CHAIN_MISMATCH:{chain}")
+                        self._verified_chain_id = chain
                     verified_head = self.rpc.call("eth_getBlockByHash", [b_hash, False]).get("result")
                     if not isinstance(verified_head, dict) or str(verified_head.get("hash", "")).lower() != b_hash:
                         raise RuntimeError("NEWHEAD_RPC_HASH_MISMATCH")
@@ -2088,6 +2269,10 @@ class ShadowFillerRuntime:
                         f_evidence.flush()
                         f_gaps.flush()
                         break
+                    # Preload all batch dynamic queries (nonceBitmap, pool getters, getLogs) in 1 HTTP round-trip
+                    active_candidates = list(self.queue.orders.values())
+                    if active_candidates:
+                        self._preload_block_state(active_candidates, b_num, b_hash)
                     # Query nonce bitmap each block; used orders exit before quote evaluation.
                     used_nonces: Set[Any] = set()
                     for o in list(self.queue.orders.values()):

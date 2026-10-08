@@ -736,20 +736,25 @@ def test_local_loopback_collector_runtime_integration(tmp_path, monkeypatch, non
 
     class MockRpcHandler(BaseHTTPRequestHandler):
         def do_POST(self):
-            request = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
-            method, params = request["method"], request["params"]
-            if method == "eth_chainId": result = CHAIN_ID_HEX
-            elif method == "eth_getBlockByHash": result = captured_head
-            elif method == "eth_call" and params[0]["data"].startswith("0x4fe02b44"): result = nonce_result
-            elif method == "eth_call" and params[0]["data"].startswith(quoter_selector): result = quoter_result
-            elif method == "eth_getLogs": result = []
-            else: result = None
-            if nonce_state == "historical_missing" and method == "eth_call" and params[0]["data"].startswith("0x4fe02b44"):
-                response = {"jsonrpc": "2.0", "id": request["id"], "error": {"code": -32000,
-                    "message": "historical state root unavailable"}}
-            else:
-                response = {"jsonrpc": "2.0", "id": request["id"], "result": result}
-            body = json.dumps(response).encode()
+            raw_req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            is_batch = isinstance(raw_req, list)
+            req_list = raw_req if is_batch else [raw_req]
+            responses = []
+            for request in req_list:
+                method, params = request["method"], request["params"]
+                if method == "eth_chainId": result = CHAIN_ID_HEX
+                elif method == "eth_getBlockByHash": result = captured_head
+                elif method == "eth_call" and params[0]["data"].startswith("0x4fe02b44"): result = nonce_result
+                elif method == "eth_call" and params[0]["data"].startswith(quoter_selector): result = quoter_result
+                elif method == "eth_getLogs": result = []
+                else: result = None
+                if nonce_state == "historical_missing" and method == "eth_call" and params[0]["data"].startswith("0x4fe02b44"):
+                    responses.append({"jsonrpc": "2.0", "id": request["id"], "error": {"code": -32000,
+                        "message": "historical state root unavailable"}})
+                else:
+                    responses.append({"jsonrpc": "2.0", "id": request["id"], "result": result})
+            response_payload = responses if is_batch else responses[0]
+            body = json.dumps(response_payload).encode()
             self.send_response(200); self.end_headers(); self.wfile.write(body)
         def log_message(self, *args): return
 
