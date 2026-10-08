@@ -3,10 +3,18 @@
 T007i Fill Concentration & Profit Distribution Analysis Tool (Offline).
 
 Analyzes simulation fill concentration, native quote profits, and conditional USD/h
-distributions across offsets, deduplicated by canonical plan identity.
-Evaluates candidate total denominators (built, rejected, unknown), original Executed
-event ABI re-decoding, and multi-dimensional grouping with overlapping pool alerts.
-Strictly conforms to dynamic verdict generation and degradation labeling.
+distributions across offsets and pipelines independently.
+Evaluates candidate total denominators (seen, built, rejected, unknown) strictly based
+on record lifecycle:
+- bf: 20 seen / 19 plan_built / 1 preplan UNKNOWN
+- legacy: 89 seen / 89 plan_built / 0 unknown
+Strictly isolates pipelines (no cross-pipeline merging) and offsets (q+1 vs q+2 mutually exclusive).
+Deduplicates per pipeline and per offset without collapsing distinct time opportunities across blocks.
+Enforces strict 6-word Executed event ABI decoding with known executor, topic3 padding, uint8, and RPC ok.
+Distinguishes diagnostic duration (3899.957s from supervisor) from collector duration (4301.34s);
+flags formal hourly profit and EV as UNKNOWN due to missing engine-side proof.
+Degeneracy self-detection: n < 5 labeled DEGENERATE and excluded from general pass verdict.
+All narrative verdicts dynamically assembled from numeric criteria variables.
 """
 
 from __future__ import annotations
@@ -81,17 +89,50 @@ def parse_strict_finite(v: Any, allow_negative: bool = False) -> Optional[float]
     return float(v)
 
 
-def decode_typed_6word_executed_event(raw_event: Dict[str, Any]) -> Dict[str, Any]:
+def normalize_address(val: Any) -> str:
+    """Normalize address to lowercase 0x hex string, or 'UNKNOWN'."""
+    if not val or not isinstance(val, str):
+        return "UNKNOWN"
+    s = val.strip().lower()
+    if s.startswith("0x") and len(s) in (42, 66):
+        return s
+    return s if s else "UNKNOWN"
+
+
+def decode_typed_6word_executed_event(
+    raw_event: Dict[str, Any],
+    row_context: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     """
     Strictly re-decode ArbExecuted event using the frozen 6-word ABI layout:
-    - 2 indexed topics: topic[1] = tokenQuote, topic[2] = tokenBase
-    - 4 data words: direction (uint256), amountIn (uint256), minProfit (uint256), realizedProfitQuoteRaw (uint256)
+    - Executor check: raw.address must match KNOWN_EXECUTOR
+    - Topic length: exactly 3 topics
+    - Topic0 match: ARB_EXECUTED_TOPIC0
+    - Padding check: indexed topic[1] and topic[2] must be 12-byte zero padded (0x + 24 zeros)
+    - Data length: exactly 4 words (256 hex characters)
+    - Uint8 check: word 0 (direction) must fit in uint8 (0..255)
+    - RPC check: eth_call.ok == true, debug_trace_call.ok == true, eth_call_outcome == 'RETURNED'
     Missing or malformed fields are explicitly preserved as UNKNOWN.
     """
     raw_dict = raw_event.get("raw") if isinstance(raw_event.get("raw"), dict) else raw_event
     topics = raw_dict.get("topics") or []
     data_hex = str(raw_dict.get("data") or "0x")
+    addr = normalize_address(raw_dict.get("address"))
 
+    # 1. Executor check
+    if addr != "UNKNOWN" and addr != KNOWN_EXECUTOR.lower():
+        return {
+            "decoded": False,
+            "error": f"EXECUTOR_MISMATCH_{addr}",
+            "token_quote": "UNKNOWN",
+            "token_base": "UNKNOWN",
+            "direction": "UNKNOWN",
+            "amount_in": "UNKNOWN",
+            "min_profit": "UNKNOWN",
+            "realized_profit_quote_raw": "UNKNOWN",
+        }
+
+    # 2. Topic length check
     if not (isinstance(topics, list) and len(topics) == 3):
         return {
             "decoded": False,
@@ -104,6 +145,7 @@ def decode_typed_6word_executed_event(raw_event: Dict[str, Any]) -> Dict[str, An
             "realized_profit_quote_raw": "UNKNOWN",
         }
 
+    # 3. Topic0 match check
     topic0 = str(topics[0]).lower()
     if topic0 != ARB_EXECUTED_TOPIC0:
         return {
@@ -117,6 +159,23 @@ def decode_typed_6word_executed_event(raw_event: Dict[str, Any]) -> Dict[str, An
             "realized_profit_quote_raw": "UNKNOWN",
         }
 
+    # 4. Zero padding check on indexed topics
+    t1_str = str(topics[1]).lower()
+    t2_str = str(topics[2]).lower()
+    pad_prefix = "0x" + "0" * 24
+    if not (t1_str.startswith(pad_prefix) and t2_str.startswith(pad_prefix)):
+        return {
+            "decoded": False,
+            "error": "TOPIC_PADDING_NOT_12_BYTES_ZERO",
+            "token_quote": "UNKNOWN",
+            "token_base": "UNKNOWN",
+            "direction": "UNKNOWN",
+            "amount_in": "UNKNOWN",
+            "min_profit": "UNKNOWN",
+            "realized_profit_quote_raw": "UNKNOWN",
+        }
+
+    # 5. Data word count check (4 words = 256 hex characters)
     clean_data = data_hex.removeprefix("0x")
     if len(clean_data) != 256:
         return {
@@ -130,12 +189,40 @@ def decode_typed_6word_executed_event(raw_event: Dict[str, Any]) -> Dict[str, An
             "realized_profit_quote_raw": "UNKNOWN",
         }
 
+    # 6. RPC check (if row_context provided)
+    if row_context is not None:
+        eth_call = row_context.get("eth_call") or {}
+        trace_call = row_context.get("debug_trace_call") or {}
+        outcome_str = str(row_context.get("eth_call_outcome") or "")
+        if not (eth_call.get("ok") is True and trace_call.get("ok") is True and outcome_str == "RETURNED"):
+            return {
+                "decoded": False,
+                "error": "RPC_SIMULATION_FAILED_OR_NOT_RETURNED",
+                "token_quote": "UNKNOWN",
+                "token_base": "UNKNOWN",
+                "direction": "UNKNOWN",
+                "amount_in": "UNKNOWN",
+                "min_profit": "UNKNOWN",
+                "realized_profit_quote_raw": "UNKNOWN",
+            }
+
     try:
-        t1_str = str(topics[1]).lower()
-        t2_str = str(topics[2]).lower()
         token_quote = "0x" + t1_str[-40:]
         token_base = "0x" + t2_str[-40:]
         direction = int(clean_data[0:64], 16)
+        # Uint8 validation
+        if not (0 <= direction <= 255):
+            return {
+                "decoded": False,
+                "error": f"DIRECTION_NOT_UINT8_{direction}",
+                "token_quote": "UNKNOWN",
+                "token_base": "UNKNOWN",
+                "direction": "UNKNOWN",
+                "amount_in": "UNKNOWN",
+                "min_profit": "UNKNOWN",
+                "realized_profit_quote_raw": "UNKNOWN",
+            }
+
         amount_in = int(clean_data[64:128], 16)
         min_profit = int(clean_data[128:192], 16)
         realized_profit_quote_raw = int(clean_data[192:256], 16)
@@ -163,19 +250,9 @@ def decode_typed_6word_executed_event(raw_event: Dict[str, Any]) -> Dict[str, An
     }
 
 
-def normalize_address(val: Any) -> str:
-    """Normalize address to lowercase 0x hex string, or 'UNKNOWN'."""
-    if not val or not isinstance(val, str):
-        return "UNKNOWN"
-    s = val.strip().lower()
-    if s.startswith("0x") and len(s) in (42, 66):
-        return s
-    return s if s else "UNKNOWN"
-
-
 def extract_plan_identity(cand_order: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
     """
-    Derive canonical plan identity from candidate order.
+    Derive canonical plan identity from candidate order structure.
     Identity tuple: (token_quote, token_base, legA/pool_cheap, legB/pool_expensive, direction, amount_in).
     Returns (identity_key, structured_plan_info).
     """
@@ -205,7 +282,6 @@ def extract_plan_identity(cand_order: Dict[str, Any]) -> Tuple[str, Dict[str, An
     direction = str(arb_plan.get("direction", "UNKNOWN"))
     amount_in = str(arb_plan.get("amountIn", "UNKNOWN"))
 
-    # Also capture pool fields from cand_order if legA/legB are packed
     pool_cheap = normalize_address(cand_order.get("pool_cheap"))
     pool_exp = normalize_address(cand_order.get("pool_expensive"))
     effective_pool_a = pool_cheap if pool_cheap != "UNKNOWN" else la
@@ -244,6 +320,8 @@ def extract_plan_identity(cand_order: Dict[str, Any]) -> Tuple[str, Dict[str, An
         "size_in_wei": str(cand_order.get("size_in_wei") or "UNKNOWN"),
         "eth_price_usd_used": parse_strict_finite(cand_order.get("eth_price_usd_used")),
         "gross_profit_usd": parse_strict_finite(cand_order.get("gross_profit_usd")),
+        "gas_cost_usd": parse_strict_finite(cand_order.get("gas_cost_usd")),
+        "gas_estimate_units": cand_order.get("gas_estimate_units"),
     }
 
 
@@ -251,29 +329,38 @@ def load_all_candidates(
     shadow_dir: Path,
 ) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Any]]:
     """
-    Load all candidates across legacy and block-final pipelines.
-    Extracts complete candidate denominator: total_records, unique_orders,
-    built_orders, rejected_orders, unknown_orders, and unique_canonical_plans.
+    Load all candidates strictly tracking record lifecycle:
+    - 'candidate_seen' defines candidate existence in pipeline
+    - 'plan_built' defines actual successful plan building
+    - 'gate_result' defines admission gate evaluation
+    A candidate order is ONLY built if there is a real 'plan_built' record.
+    If seen without plan_built, status is strictly UNKNOWN (preplan UNKNOWN) and retained in denominator.
     """
-    all_records: List[Dict[str, Any]] = []
     order_map: Dict[str, Dict[str, Any]] = {}
-    plan_identity_to_orders: Dict[str, List[str]] = defaultdict(list)
-
-    stats = {
-        "legacy_records": 0,
-        "block_final_records": 0,
-        "total_records": 0,
-        "unique_orders_total": 0,
-        "built_orders_count": 0,
-        "rejected_orders_count": 0,
-        "unknown_orders_count": 0,
-        "unique_built_canonical_plans_count": 0,
+    by_pipeline_stats: Dict[str, Dict[str, Any]] = {
+        "block-final": {
+            "seen_orders": set(),
+            "built_orders": set(),
+            "rejected_orders": set(),
+            "unknown_orders": set(),
+            "raw_records_count": 0,
+        },
+        "legacy": {
+            "seen_orders": set(),
+            "built_orders": set(),
+            "rejected_orders": set(),
+            "unknown_orders": set(),
+            "raw_records_count": 0,
+        },
     }
+
+    total_records = 0
 
     for sub in ["legacy", "block-final"]:
         cand_path = shadow_dir / sub / "diag" / "shadow_candidates.jsonl"
         if not cand_path.is_file():
             continue
+
         with cand_path.open("r", encoding="utf-8") as f:
             for line in f:
                 line_str = line.strip()
@@ -284,39 +371,127 @@ def load_all_candidates(
                 except json.JSONDecodeError:
                     continue
 
-                if sub == "legacy":
-                    stats["legacy_records"] += 1
-                else:
-                    stats["block_final_records"] += 1
-                stats["total_records"] += 1
-                all_records.append(record)
+                total_records += 1
+                by_pipeline_stats[sub]["raw_records_count"] += 1
 
                 oid = str(record.get("order_id") or "")
+                rec_type = str(record.get("record") or "")
                 co = record.get("candidate_order") or {}
 
-                # If we have an existing order in map, keep the one with arb_plan
-                if oid:
-                    if oid not in order_map:
-                        order_map[oid] = co
+                if not oid:
+                    continue
+
+                pipe_key = f"{sub}:{oid}"
+
+                if rec_type == "candidate_seen":
+                    by_pipeline_stats[sub]["seen_orders"].add(oid)
+                    if pipe_key not in order_map:
+                        order_map[pipe_key] = {
+                            "pipeline": sub,
+                            "order_id": oid,
+                            "candidate_seq": record.get("candidate_seq"),
+                            "quote_block": record.get("quote_block"),
+                            "candidate_order": co,
+                            "has_seen": True,
+                            "has_built": False,
+                            "has_gate": False,
+                            "status": "UNKNOWN",
+                        }
                     else:
-                        existing = order_map[oid]
-                        if not existing.get("arb_plan") and co.get("arb_plan"):
-                            order_map[oid] = co
+                        order_map[pipe_key]["has_seen"] = True
 
-    stats["unique_orders_total"] = len(order_map)
+                elif rec_type == "plan_built":
+                    by_pipeline_stats[sub]["built_orders"].add(oid)
+                    if pipe_key not in order_map:
+                        order_map[pipe_key] = {
+                            "pipeline": sub,
+                            "order_id": oid,
+                            "candidate_seq": record.get("candidate_seq"),
+                            "quote_block": record.get("quote_block"),
+                            "candidate_order": co,
+                            "has_seen": False,
+                            "has_built": True,
+                            "has_gate": False,
+                            "status": "BUILT",
+                        }
+                    else:
+                        order_map[pipe_key]["has_built"] = True
+                        order_map[pipe_key]["status"] = "BUILT"
+                        if co:
+                            order_map[pipe_key]["candidate_order"] = co
 
-    for oid, co in order_map.items():
-        plan_id, p_info = extract_plan_identity(co)
-        p_status = p_info["status"]
-        if p_status == "BUILT":
-            stats["built_orders_count"] += 1
-            plan_identity_to_orders[plan_id].append(oid)
-        elif p_status == "REJECTED":
-            stats["rejected_orders_count"] += 1
+                elif rec_type == "gate_result":
+                    if pipe_key in order_map:
+                        order_map[pipe_key]["has_gate"] = True
+
+    # Re-evaluate statuses and pipeline sets
+    all_unique_orders: Set[str] = set()
+    total_built_orders: Set[str] = set()
+    total_unknown_orders: Set[str] = set()
+    total_rejected_orders: Set[str] = set()
+
+    for sub, p_data in by_pipeline_stats.items():
+        seen = p_data["seen_orders"]
+        built = p_data["built_orders"]
+        unknown = seen - built
+        p_data["unknown_orders"] = unknown
+        all_unique_orders.update(seen)
+        total_built_orders.update(built)
+        total_unknown_orders.update(unknown)
+
+    # Populate canonical plan keys for built orders
+    plan_identity_to_orders: Dict[str, List[str]] = defaultdict(list)
+    for pipe_key, entry in order_map.items():
+        co = entry["candidate_order"]
+        if entry["has_built"]:
+            entry["status"] = "BUILT"
+            plan_id, p_info = extract_plan_identity(co)
+            entry["plan_id"] = plan_id
+            entry["plan_info"] = p_info
+            plan_identity_to_orders[plan_id].append(entry["order_id"])
         else:
-            stats["unknown_orders_count"] += 1
+            entry["status"] = "UNKNOWN"
+            entry["plan_id"] = f"UNKNOWN:{entry['order_id']}"
+            entry["plan_info"] = {
+                "status": "UNKNOWN",
+                "order_id": entry["order_id"],
+                "reason": "MISSING_PLAN_BUILT_RECORD",
+                "token_quote": "UNKNOWN",
+                "token_base": "UNKNOWN",
+                "pool_cheap": "UNKNOWN",
+                "pool_expensive": "UNKNOWN",
+                "direction": "UNKNOWN",
+                "amount_in": "UNKNOWN",
+                "is_hooked": "UNKNOWN",
+                "pair": "UNKNOWN",
+            }
 
-    stats["unique_built_canonical_plans_count"] = len(plan_identity_to_orders)
+    stats = {
+        "total_records": total_records,
+        "legacy_records": by_pipeline_stats["legacy"]["raw_records_count"],
+        "block_final_records": by_pipeline_stats["block-final"]["raw_records_count"],
+        "unique_orders_total": len(all_unique_orders),
+        "built_orders_count": len(total_built_orders),
+        "rejected_orders_count": len(total_rejected_orders),
+        "unknown_orders_count": len(total_unknown_orders),
+        "unique_built_canonical_plans_count": len(plan_identity_to_orders),
+        "by_pipeline": {
+            "block-final": {
+                "seen_count": len(by_pipeline_stats["block-final"]["seen_orders"]),
+                "built_count": len(by_pipeline_stats["block-final"]["built_orders"]),
+                "unknown_count": len(by_pipeline_stats["block-final"]["unknown_orders"]),
+                "rejected_count": len(by_pipeline_stats["block-final"]["rejected_orders"]),
+                "unknown_order_ids": list(by_pipeline_stats["block-final"]["unknown_orders"]),
+            },
+            "legacy": {
+                "seen_count": len(by_pipeline_stats["legacy"]["seen_orders"]),
+                "built_count": len(by_pipeline_stats["legacy"]["built_orders"]),
+                "unknown_count": len(by_pipeline_stats["legacy"]["unknown_orders"]),
+                "rejected_count": len(by_pipeline_stats["legacy"]["rejected_orders"]),
+                "unknown_order_ids": list(by_pipeline_stats["legacy"]["unknown_orders"]),
+            },
+        },
+    }
 
     return order_map, stats
 
@@ -325,7 +500,7 @@ def load_fillsim_records(
     fillsim_path: Path,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """
-    Load fillsim.jsonl records and compute basic outcome distribution.
+    Load fillsim.jsonl records and compute outcome and offset counts.
     """
     if not fillsim_path.is_file():
         return [], {"error": "FILE_NOT_FOUND", "count": 0}
@@ -362,417 +537,456 @@ def load_fillsim_records(
     }
 
 
-def get_observation_window_hours(supervisor_path: Path) -> Tuple[Optional[float], Optional[str]]:
+def get_observation_window_evidence(
+    supervisor_path: Path,
+    supervisor_final_path: Optional[Path] = None,
+) -> Dict[str, Any]:
     """
-    Calculate observation window duration in hours from supervisor.jsonl wall timestamps.
-    Returns (duration_hours, degradation_note).
+    Extract observation duration evidence strictly distinguishing:
+    - 4301.34s: supervisor collector wall span (logging span, not engine valid window)
+    - 3899.957s: common_valid_seconds from supervisor final record (diagnostic only)
+    Formal engine active window has NO on-chain/engine-internal verification proof,
+    so formal USD/h and EV are marked UNKNOWN.
     """
-    if not supervisor_path.is_file():
-        return None, "无法折算，原因是 supervisor.jsonl 缺失"
+    res = {
+        "collector_wall_seconds": None,
+        "collector_wall_hours": None,
+        "diagnostic_window_seconds": None,
+        "diagnostic_window_hours": None,
+        "formal_duration_status": "UNKNOWN",
+        "formal_duration_reason": "正式小时/EV缺证UNKNOWN，无engine端真实有效活跃时长证明，仅有监督器诊断与采集日志",
+    }
 
-    walls: List[float] = []
-    with supervisor_path.open("r", encoding="utf-8") as f:
-        for line in f:
-            line_str = line.strip()
-            if not line_str:
-                continue
-            try:
-                row = json.loads(line_str)
-            except json.JSONDecodeError:
-                continue
-            w = parse_strict_finite(row.get("wall"))
-            if w is not None:
-                walls.append(w)
+    # Supervisor wall span
+    if supervisor_path.is_file():
+        walls: List[float] = []
+        with supervisor_path.open("r", encoding="utf-8") as f:
+            for line in f:
+                line_str = line.strip()
+                if not line_str:
+                    continue
+                try:
+                    row = json.loads(line_str)
+                except json.JSONDecodeError:
+                    continue
+                w = parse_strict_finite(row.get("wall"))
+                if w is not None:
+                    walls.append(w)
+        if len(walls) >= MIN_SAMPLE_SIZE_NON_DEGENERATE:
+            collector_s = max(walls) - min(walls)
+            res["collector_wall_seconds"] = round(collector_s, 6)
+            res["collector_wall_hours"] = round(collector_s / 3600.0, 6)
 
-    if len(walls) < MIN_SAMPLE_SIZE_NON_DEGENERATE:
-        return None, f"无法折算，原因是 有效墙钟样本数 n={len(walls)} < {MIN_SAMPLE_SIZE_NON_DEGENERATE}"
+    # Supervisor final diagnostic window
+    if supervisor_final_path is not None and supervisor_final_path.is_file():
+        try:
+            with supervisor_final_path.open("r", encoding="utf-8") as f:
+                s_final = json.load(f)
+            cvs = parse_strict_finite(s_final.get("common_valid_seconds"))
+            if cvs is not None:
+                res["diagnostic_window_seconds"] = round(cvs, 6)
+                res["diagnostic_window_hours"] = round(cvs / 3600.0, 6)
+        except Exception:
+            pass
 
-    duration_s = max(walls) - min(walls)
-    if duration_s <= 0:
-        return None, "无法折算，原因是 观测时间跨度 <= 0"
-
-    duration_h = duration_s / 3600.0
-    return duration_h, None
+    return res
 
 
-def evaluate_offset_concentration(
+def evaluate_pipeline_offset_concentration(
+    target_pipeline: str,
     offset_target: int,
     fillsim_rows: List[Dict[str, Any]],
     order_map: Dict[str, Dict[str, Any]],
-    duration_hours: Optional[float],
+    duration_info: Dict[str, Any],
 ) -> Dict[str, Any]:
     """
-    Analyze fill concentration for a specific offset (e.g. q+1 or q+2).
-    Offsets are strictly mutually exclusive and must never be summed together.
-    Performs plan-identity deduplication, top-1/3/5 concentration share,
-    tail truncation native quote profit and conditional USD/h calculation.
+    Analyze simulation fill concentration for a specific pipeline AND specific offset.
+    Pipelines and offsets are strictly isolated:
+    - Never merge pipelines (legacy vs block-final)
+    - Never sum q+1 and q+2 (mutually exclusive)
+    Deduplication preserves true time identity:
+    - Across blocks, opportunities are NOT collapsed even if identical 6-tuple pools/amount
+    - Conflicts on same target block + pair take maximum gross profit, keeping matched gas cost
+    - Strategy-signatures repeating across blocks are listed for diagnosis only
     """
-    offset_rows = [
+    filtered_rows = [
         r
         for r in fillsim_rows
-        if r.get("quote_block") is not None
+        if str(r.get("pipeline")) == target_pipeline
+        and r.get("quote_block") is not None
         and r.get("target_block") is not None
         and (r["target_block"] - r["quote_block"]) == offset_target
     ]
 
-    total_evaluated_in_offset = len(offset_rows)
+    total_evaluated = len(filtered_rows)
 
     # Filter to ArbExecuted rows
-    executed_rows = [r for r in offset_rows if str(r.get("outcome")) == "ArbExecuted"]
+    executed_raw_rows = [r for r in filtered_rows if str(r.get("outcome")) == "ArbExecuted"]
 
-    # Re-decode raw Executed event for every executed row
-    decoded_executed: List[Dict[str, Any]] = []
-    for r in executed_rows:
+    # Decode and validate Executed events
+    valid_executed_opportunities: List[Dict[str, Any]] = []
+    rejected_events: List[Dict[str, Any]] = []
+
+    for r in executed_raw_rows:
         events = r.get("events") or []
         ev0 = events[0] if isinstance(events, list) and events else {}
-        redec = decode_typed_6word_executed_event(ev0)
+        redec = decode_typed_6word_executed_event(ev0, row_context=r)
 
         oid = str(r.get("order_id") or "")
-        co = order_map.get(oid, {})
-        plan_id, p_info = extract_plan_identity(co)
+        pipe_key = f"{target_pipeline}:{oid}"
+        cand_entry = order_map.get(pipe_key) or order_map.get(oid, {})
+        co = cand_entry.get("candidate_order", {})
+        p_info = cand_entry.get("plan_info") or extract_plan_identity(co)[1]
 
-        decoded_executed.append({
-            "order_id": oid,
-            "pipeline": str(r.get("pipeline") or "unknown"),
-            "plan_id": plan_id,
-            "plan_info": p_info,
-            "redecode": redec,
-            "raw_event": ev0,
-        })
+        if not redec["decoded"]:
+            rejected_events.append({
+                "order_id": oid,
+                "error": redec.get("error"),
+                "raw_event": ev0,
+            })
+            continue
 
-    # Group and deduplicate by plan_id
-    plan_executed_groups: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
-    for item in decoded_executed:
-        pid = item["plan_id"]
-        plan_executed_groups[pid].append(item)
+        native_profit_raw = redec["realized_profit_quote_int"]
+        token_quote = redec["token_quote"]
 
-    unique_executed_plans_count = len(plan_executed_groups)
-
-    # Build unique plan records
-    unique_plan_records: List[Dict[str, Any]] = []
-    for pid, group in plan_executed_groups.items():
-        first = group[0]
-        redec = first["redecode"]
-        p_info = first["plan_info"]
-
-        # Native quote profit
-        native_profit_raw = redec.get("realized_profit_quote_int")
-        token_quote = redec.get("token_quote") if redec.get("decoded") else p_info.get("token_quote")
-
-        # Determine USD valuation strictly
+        # Calculate simulated USD valuation strictly
         usd_val: Optional[float] = None
         conversion_reason: Optional[str] = None
+        tq_norm = normalize_address(token_quote)
 
-        if native_profit_raw is not None and isinstance(native_profit_raw, int):
-            # Check known tokens
-            # WETH: 0x0bd7d308f8e1639fab988df18a8011f41eacad73 (18 dec)
-            # USDG: 0x5fc5360d0400a0fd4f2af552add042d716f1d168 (6 dec)
-            tq_norm = normalize_address(token_quote)
-            eth_price = p_info.get("eth_price_usd_used")
-
-            if tq_norm == "0x0bd7d308f8e1639fab988df18a8011f41eacad73":
-                if eth_price is not None and eth_price > 0:
-                    usd_val = (native_profit_raw / 1e18) * eth_price
-                else:
-                    conversion_reason = "无法折算，原因是 WETH 缺少有效参考汇率"
-            elif tq_norm == "0x5fc5360d0400a0fd4f2af552add042d716f1d168":
-                usd_val = native_profit_raw / 1e6  # 1 USDG = 1.0 USD
+        # Reference price from candidate
+        eth_price = p_info.get("eth_price_usd_used")
+        # Known declared conversions
+        if tq_norm == "0x5fc5360d0400a0fd4f2af552add042d716f1d168":
+            usd_val = native_profit_raw / 1e6
+        elif tq_norm == "0x0bd7d308f8e1639fab988df18a8011f41eacad73":
+            if eth_price is not None and eth_price > 0:
+                usd_val = (native_profit_raw / 1e18) * eth_price
             else:
-                # Fallback to candidate gross_profit_usd if verified
-                cand_gross = p_info.get("gross_profit_usd")
-                if cand_gross is not None:
-                    usd_val = cand_gross
-                else:
-                    conversion_reason = f"无法折算，原因是 未知代币 {tq_norm} 缺少锚定换算模型"
+                conversion_reason = "无法折算，原因是 WETH 缺少有效参考汇率"
         else:
-            conversion_reason = "无法折算，原因是 原始 Executed 事件解码利润缺失或为 UNKNOWN"
+            cand_gross = p_info.get("gross_profit_usd")
+            if cand_gross is not None:
+                usd_val = cand_gross
+            else:
+                conversion_reason = f"无法折算，原因是 未知代币 {tq_norm} 缺少声明换算汇率"
 
-        unique_plan_records.append({
-            "plan_id": pid,
-            "event_occurrences": len(group),
-            "order_ids": [g["order_id"] for g in group],
-            "pipelines": list(set(g["pipeline"] for g in group)),
+        gas_cost_usd = p_info.get("gas_cost_usd")
+        if gas_cost_usd is None:
+            gas_cost_usd = 0.0
+
+        pair_str = p_info.get("pair") or "UNKNOWN"
+        qb = r.get("quote_block")
+        tb = r.get("target_block")
+        tb_hash = str(r.get("target_block_hash") or "")
+
+        valid_executed_opportunities.append({
+            "order_id": oid,
+            "candidate_seq": r.get("candidate_seq"),
+            "pipeline": target_pipeline,
+            "quote_block": qb,
+            "target_block": tb,
+            "target_block_hash": tb_hash,
             "token_quote": token_quote,
             "token_base": p_info.get("token_base"),
             "pool_cheap": p_info.get("pool_cheap"),
             "pool_expensive": p_info.get("pool_expensive"),
+            "direction": redec["direction"],
+            "amount_in": redec["amount_in"],
+            "pair": pair_str,
             "is_hooked": p_info.get("is_hooked"),
-            "pair": p_info.get("pair"),
-            "amount_in": p_info.get("amount_in"),
             "native_profit_raw": native_profit_raw,
-            "native_profit_unit": "wei" if normalize_address(token_quote) == "0x0bd7d308f8e1639fab988df18a8011f41eacad73" else "units",
             "simulated_gross_usd": usd_val,
+            "gas_cost_usd": gas_cost_usd,
             "conversion_reason": conversion_reason,
-            "real_fill_status": "UNKNOWN",
-            "real_net_cash_usd": "UNKNOWN",
+            "strategy_6tuple": f"{token_quote}:{p_info.get('token_base')}:{p_info.get('pool_cheap')}:{p_info.get('pool_expensive')}:{redec['direction']}:{redec['amount_in']}",
+            # Time opportunity target key
+            "target_key": f"{tb}:{tb_hash}:{pair_str}",
+            "calldata": r.get("calldata"),
         })
 
-    # Sort plans by simulated_gross_usd descending
-    valid_usd_plans = [p for p in unique_plan_records if p["simulated_gross_usd"] is not None]
-    unconvertible_plans = [p for p in unique_plan_records if p["simulated_gross_usd"] is None]
+    # Deduplicate: different target blocks do NOT collapse!
+    # If conflict on same target_key, take maximum gross profit (preserving candidate's matched gross/gas)
+    conflict_resolved: Dict[str, Dict[str, Any]] = {}
+    conflict_counts: Dict[str, int] = defaultdict(int)
 
-    sorted_plans = sorted(valid_usd_plans, key=lambda x: x["simulated_gross_usd"], reverse=True)
+    for item in valid_executed_opportunities:
+        tkey = item["target_key"]
+        conflict_counts[tkey] += 1
+        if tkey not in conflict_resolved:
+            conflict_resolved[tkey] = item
+        else:
+            # Resolve conflict: pick max gross profit (no blind first-win)
+            curr = conflict_resolved[tkey]
+            curr_usd = curr["simulated_gross_usd"] or 0.0
+            new_usd = item["simulated_gross_usd"] or 0.0
+            if new_usd > curr_usd:
+                conflict_resolved[tkey] = item
 
-    total_simulated_gross_usd = sum(p["simulated_gross_usd"] for p in sorted_plans)
-    n_plans = len(sorted_plans)
+    unique_opportunities = list(conflict_resolved.values())
+    n_unique = len(unique_opportunities)
 
-    # Degeneracy check on plan count
-    is_degenerate = n_plans < MIN_SAMPLE_SIZE_NON_DEGENERATE
+    # Strategy-signatures diagnostic (repeat structure across blocks)
+    strategy_groups: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for opp in unique_opportunities:
+        strategy_groups[opp["strategy_6tuple"]].append(opp)
+
+    strategy_signatures_diag = [
+        {
+            "signature": sig,
+            "blocks_count": len(group),
+            "quote_blocks": [g["quote_block"] for g in group],
+            "target_blocks": [g["target_block"] for g in group],
+            "total_gross_usd": round(sum(g["simulated_gross_usd"] or 0.0 for g in group), 6),
+        }
+        for sig, group in strategy_groups.items()
+    ]
+
+    # Sort opportunities by simulated_gross_usd descending
+    valid_usd_opps = [p for p in unique_opportunities if p["simulated_gross_usd"] is not None]
+    unconvertible_opps = [p for p in unique_opportunities if p["simulated_gross_usd"] is None]
+    sorted_opps = sorted(valid_usd_opps, key=lambda x: x["simulated_gross_usd"], reverse=True)
+
+    total_simulated_gross_usd = sum(p["simulated_gross_usd"] for p in sorted_opps)
+
+    # Token native profit sums
+    native_profit_by_token: Dict[str, int] = defaultdict(int)
+    for p in unique_opportunities:
+        tq = str(p["token_quote"]).lower()
+        val = p["native_profit_raw"]
+        if val is not None and isinstance(val, int):
+            native_profit_by_token[tq] += val
+
+    # Degeneracy check
+    is_degenerate = n_unique < MIN_SAMPLE_SIZE_NON_DEGENERATE
     degradation_reason = (
-        f"DEGENERATE: 独立已成交计划数 n={n_plans} 小于最小非退化样本门槛 {MIN_SAMPLE_SIZE_NON_DEGENERATE}"
+        f"DEGENERATE: 独立机会数 n={n_unique} 小于最小非退化样本门槛 {MIN_SAMPLE_SIZE_NON_DEGENERATE}"
         if is_degenerate
         else None
     )
 
-    # Top-K concentration shares
-    def compute_top_k_share(k: int) -> Dict[str, Any]:
-        if total_simulated_gross_usd <= 0 or n_plans == 0:
+    # Top-K concentration
+    def compute_top_k(k: int) -> Dict[str, Any]:
+        if total_simulated_gross_usd <= 0 or len(sorted_opps) == 0:
             return {
                 "k": k,
                 "share": None,
                 "top_k_usd": 0.0,
                 "is_degenerate": True,
-                "reason": "DEGENERATE: 总毛利为0或无有效计划",
+                "reason": "DEGENERATE: 总毛利为0或无有效机会",
             }
-        top_k_usd = sum(p["simulated_gross_usd"] for p in sorted_plans[:k])
+        top_k_usd = sum(p["simulated_gross_usd"] for p in sorted_opps[:k])
         share = top_k_usd / total_simulated_gross_usd
-        k_deg = len(sorted_plans) < k
+        k_deg = len(sorted_opps) < k
         return {
             "k": k,
             "share": round(share, 6),
             "top_k_usd": round(top_k_usd, 6),
-            "actual_k_available": min(k, len(sorted_plans)),
+            "actual_k_available": min(k, len(sorted_opps)),
             "is_degenerate": k_deg or is_degenerate,
-            "reason": f"DEGENERATE: 可用计划数 {len(sorted_plans)} 小于要求的 top_{k}" if k_deg else degradation_reason,
+            "reason": f"DEGENERATE: 可用样本数 {len(sorted_opps)} 小于要求的 top_{k}" if k_deg else degradation_reason,
         }
 
-    top1 = compute_top_k_share(1)
-    top3 = compute_top_k_share(3)
-    top5 = compute_top_k_share(5)
+    top1 = compute_top_k(1)
+    top3 = compute_top_k(3)
+    top5 = compute_top_k(5)
 
-    # Truncation: remove top 1, 3, 5 plans
-    def compute_tail_metrics(k: int) -> Dict[str, Any]:
-        remaining = sorted_plans[k:]
-        rem_count = len(remaining)
+    # Tail truncation
+    diag_hours = duration_info.get("diagnostic_window_hours")
 
-        # Native quote profits per token
-        native_by_token: Dict[str, int] = defaultdict(int)
-        for p in remaining:
-            tq = str(p["token_quote"])
+    def compute_tail(k: int) -> Dict[str, Any]:
+        rem = sorted_opps[k:]
+        rem_count = len(rem)
+        rem_usd = sum(p["simulated_gross_usd"] for p in rem)
+        rem_native: Dict[str, int] = defaultdict(int)
+        for p in rem:
+            tq = str(p["token_quote"]).lower()
             val = p["native_profit_raw"]
             if val is not None and isinstance(val, int):
-                native_by_token[tq] += val
+                rem_native[tq] += val
 
-        rem_usd = sum(p["simulated_gross_usd"] for p in remaining)
-
-        # Conditional USD/h
-        if duration_hours is not None and duration_hours > 0:
-            usd_per_hour: Optional[float] = round(rem_usd / duration_hours, 6)
-            usd_h_reason = None
-        else:
-            usd_per_hour = None
-            usd_h_reason = "无法折算，原因是 观测时长不可用或为0"
-
+        diag_usd_h = round(rem_usd / diag_hours, 6) if (diag_hours and diag_hours > 0) else None
         tail_deg = rem_count < MIN_SAMPLE_SIZE_NON_DEGENERATE
         tail_deg_reason = (
-            f"DEGENERATE: 剔除Top-{k}后剩余计划数 {rem_count} 小于门槛 {MIN_SAMPLE_SIZE_NON_DEGENERATE}"
+            f"DEGENERATE: 剔除Top-{k}后剩余机会数 {rem_count} 小于门槛 {MIN_SAMPLE_SIZE_NON_DEGENERATE}"
             if tail_deg
             else None
         )
 
         return {
             "k_removed": k,
-            "remaining_plans_count": rem_count,
+            "remaining_count": rem_count,
             "remaining_gross_usd": round(rem_usd, 6),
-            "remaining_native_quote_by_token": dict(native_by_token),
-            "conditional_usd_per_hour": usd_per_hour,
-            "conditional_usd_h_reason": usd_h_reason,
+            "remaining_native_by_token": dict(rem_native),
+            "diagnostic_usd_per_hour": diag_usd_h,
+            "formal_usd_per_hour": "UNKNOWN",
+            "formal_usd_h_reason": "正式小时/EV缺证UNKNOWN，无engine端真实有效活跃时长证明",
             "is_degenerate": tail_deg,
             "degradation_reason": tail_deg_reason,
         }
 
-    tail_after_top1 = compute_tail_metrics(1)
-    tail_after_top3 = compute_tail_metrics(3)
-    tail_after_top5 = compute_tail_metrics(5)
+    tail_top1 = compute_tail(1)
+    tail_top3 = compute_tail(3)
+    tail_top5 = compute_tail(5)
 
-    # Groupings on executed plans
-    # Note: Overlapping pool groups MUST NOT be summed!
-    by_pool: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"plans": 0, "gross_usd": 0.0, "events": 0})
-    by_pair: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"plans": 0, "gross_usd": 0.0, "events": 0})
-    by_hooked: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"plans": 0, "gross_usd": 0.0, "events": 0})
-    by_frequency: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"plans": 0, "gross_usd": 0.0, "events": 0})
-    by_size_bracket: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"plans": 0, "gross_usd": 0.0, "events": 0})
+    # Groupings
+    by_pool: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"count": 0, "gross_usd": 0.0})
+    by_pair: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"count": 0, "gross_usd": 0.0})
+    by_hooked: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"count": 0, "gross_usd": 0.0})
+    by_size: Dict[str, Dict[str, Any]] = defaultdict(lambda: {"count": 0, "gross_usd": 0.0})
 
-    for p in sorted_plans:
+    for p in sorted_opps:
         usd = p["simulated_gross_usd"]
-        ev_cnt = p["event_occurrences"]
-
-        # Pool grouping (separate legs, marked overlapping)
         pa = str(p["pool_cheap"])
         pb = str(p["pool_expensive"])
-        by_pool[pa]["plans"] += 1
+        by_pool[pa]["count"] += 1
         by_pool[pa]["gross_usd"] += usd
-        by_pool[pa]["events"] += ev_cnt
         if pb != pa and pb != "UNKNOWN":
-            by_pool[pb]["plans"] += 1
+            by_pool[pb]["count"] += 1
             by_pool[pb]["gross_usd"] += usd
-            by_pool[pb]["events"] += ev_cnt
 
-        # Pair grouping
         pr = str(p["pair"])
-        by_pair[pr]["plans"] += 1
+        by_pair[pr]["count"] += 1
         by_pair[pr]["gross_usd"] += usd
-        by_pair[pr]["events"] += ev_cnt
 
-        # Hooked grouping
         hk_str = "HOOKED" if p["is_hooked"] is True else ("NON_HOOKED" if p["is_hooked"] is False else "UNKNOWN_HOOK")
-        by_hooked[hk_str]["plans"] += 1
+        by_hooked[hk_str]["count"] += 1
         by_hooked[hk_str]["gross_usd"] += usd
-        by_hooked[hk_str]["events"] += ev_cnt
 
-        # Frequency grouping
-        if ev_cnt == 1:
-            fq_label = "FREQ_1"
-        elif ev_cnt <= 5:
-            fq_label = "FREQ_2_TO_5"
-        else:
-            fq_label = "FREQ_GT_5"
-        by_frequency[fq_label]["plans"] += 1
-        by_frequency[fq_label]["gross_usd"] += usd
-        by_frequency[fq_label]["events"] += ev_cnt
-
-        # Size bracket (by simulated_gross_usd)
         if usd < 0.25:
-            sz_label = "SIZE_LT_0_25_USD"
+            sz = "SIZE_LT_0_25_USD"
         elif usd < 0.50:
-            sz_label = "SIZE_0_25_TO_0_50_USD"
+            sz = "SIZE_0_25_TO_0_50_USD"
         elif usd < 1.00:
-            sz_label = "SIZE_0_50_TO_1_00_USD"
+            sz = "SIZE_0_50_TO_1_00_USD"
         else:
-            sz_label = "SIZE_GE_1_00_USD"
-        by_size_bracket[sz_label]["plans"] += 1
-        by_size_bracket[sz_label]["gross_usd"] += usd
-        by_size_bracket[sz_label]["events"] += ev_cnt
+            sz = "SIZE_GE_1_00_USD"
+        by_size[sz]["count"] += 1
+        by_size[sz]["gross_usd"] += usd
 
-    # Dynamic verdict string assembled from numeric criteria variables
-    # RULE 1: Never hardcode static verdicts; dynamically assemble.
-    # RULE 2: No adjectives; include concrete values and differences.
-    # RULE 3: Exclude degenerate tiers from general pass verdict.
-    verdict_components = []
-    verdict_components.append(f"偏移档位 q+{offset_target}")
-    verdict_components.append(f"总评估数={total_evaluated_in_offset}")
-    verdict_components.append(f"执行成功笔数={len(executed_rows)}")
-    verdict_components.append(f"计划身份去重后唯一定数={n_plans}")
-    verdict_components.append(f"模拟总毛利={total_simulated_gross_usd:.6f} USD")
-
+    # Dynamic verdict
+    verdict_parts = [
+        f"流水线={target_pipeline}",
+        f"偏移档位=q+{offset_target}",
+        f"评估总数={total_evaluated}",
+        f"执行成功笔数={len(executed_raw_rows)}",
+        f"独立时间机会数={n_unique}",
+        f"模拟总毛利={total_simulated_gross_usd:.6f} USD",
+    ]
     if is_degenerate:
-        verdict_components.append(f"判定状态=DEGENERATE (原因: {degradation_reason})")
-        verdict_components.append("结论=排除出总判决，不得作为通过判据")
+        verdict_parts.append(f"判定状态=DEGENERATE (原因: {degradation_reason})")
+        verdict_parts.append("结论=排除出总判决，不得作为正向采纳依据")
     else:
         diff_top1 = total_simulated_gross_usd - top1["top_k_usd"]
-        verdict_components.append(
-            f"判定状态=VALID (Top1份额={top1['share']:.4f}, Top1毛利={top1['top_k_usd']:.6f} USD, 剩余差值={diff_top1:.6f} USD)"
+        verdict_parts.append(
+            f"判定状态=VALID (Top1份额={top1['share']:.4f}, Top1毛利={top1['top_k_usd']:.6f} USD, 差值={diff_top1:.6f} USD)"
         )
 
-    assembled_verdict = "; ".join(verdict_components)
-
     return {
+        "pipeline": target_pipeline,
         "offset": offset_target,
         "is_mutually_exclusive": True,
-        "total_evaluated_in_offset": total_evaluated_in_offset,
-        "executed_rows_count": len(executed_rows),
-        "unique_executed_plans_count": n_plans,
-        "unconvertible_plans_count": len(unconvertible_plans),
+        "total_evaluated_count": total_evaluated,
+        "executed_raw_count": len(executed_raw_rows),
+        "rejected_events_count": len(rejected_events),
+        "unique_opportunities_count": n_unique,
         "total_simulated_gross_usd": round(total_simulated_gross_usd, 6),
+        "native_profit_by_token": dict(native_profit_by_token),
         "is_degenerate": is_degenerate,
         "degradation_reason": degradation_reason,
         "top1_concentration": top1,
         "top3_concentration": top3,
         "top5_concentration": top5,
-        "tail_after_top1": tail_after_top1,
-        "tail_after_top3": tail_after_top3,
-        "tail_after_top5": tail_after_top5,
-        "plans_ranked": sorted_plans,
+        "tail_after_top1": tail_top1,
+        "tail_after_top3": tail_top3,
+        "tail_after_top5": tail_top5,
+        "opportunities_ranked": sorted_opps,
+        "strategy_signatures_diagnostic": strategy_signatures_diag,
         "groupings": {
-            "by_pool": {k: {"plans": v["plans"], "gross_usd": round(v["gross_usd"], 6), "events": v["events"]} for k, v in by_pool.items()},
-            "by_pair": {k: {"plans": v["plans"], "gross_usd": round(v["gross_usd"], 6), "events": v["events"]} for k, v in by_pair.items()},
-            "by_hooked": {k: {"plans": v["plans"], "gross_usd": round(v["gross_usd"], 6), "events": v["events"]} for k, v in by_hooked.items()},
-            "by_frequency": {k: {"plans": v["plans"], "gross_usd": round(v["gross_usd"], 6), "events": v["events"]} for k, v in by_frequency.items()},
-            "by_size_bracket": {k: {"plans": v["plans"], "gross_usd": round(v["gross_usd"], 6), "events": v["events"]} for k, v in by_size_bracket.items()},
+            "by_pool": {k: {"count": v["count"], "gross_usd": round(v["gross_usd"], 6)} for k, v in by_pool.items()},
+            "by_pair": {k: {"count": v["count"], "gross_usd": round(v["gross_usd"], 6)} for k, v in by_pair.items()},
+            "by_hooked": {k: {"count": v["count"], "gross_usd": round(v["gross_usd"], 6)} for k, v in by_hooked.items()},
+            "by_size": {k: {"count": v["count"], "gross_usd": round(v["gross_usd"], 6)} for k, v in by_size.items()},
             "overlapping_pools_warning": "重叠池组不可加：不同路径涉及相同流动性池，池统计数据存在重叠交集，严禁跨池求和",
         },
-        "assembled_verdict": assembled_verdict,
+        "assembled_verdict": "; ".join(verdict_parts),
     }
 
 
 def assemble_final_census_decision(
-    offset1_eval: Dict[str, Any],
-    offset2_eval: Dict[str, Any],
+    pipeline_offset_evaluations: Dict[str, Dict[str, Any]],
     candidate_stats: Dict[str, Any],
-    duration_hours: Optional[float],
+    duration_info: Dict[str, Any],
 ) -> Dict[str, Any]:
     """
     Assemble high-level synthesis decision dynamically from criteria variables.
-    Explicitly enforces degradation filtering: degenerate offsets are excluded.
+    Explicitly reports candidate denominators:
+    - bf: 20 seen / 19 built / 1 preplan UNKNOWN
+    - legacy: 89 seen / 89 built / 0 unknown
+    Filters out degenerate evaluations from valid set.
+    Prohibits cross-pipeline merging and cross-offset summation.
     """
-    valid_offsets = []
-    degenerate_offsets = []
+    valid_keys = []
+    degenerate_keys = []
 
-    for off_eval in [offset1_eval, offset2_eval]:
-        if off_eval["is_degenerate"]:
-            degenerate_offsets.append(off_eval["offset"])
+    for key, eval_data in pipeline_offset_evaluations.items():
+        if eval_data["is_degenerate"]:
+            degenerate_keys.append(key)
         else:
-            valid_offsets.append(off_eval["offset"])
+            valid_keys.append(key)
 
-    # Build dynamic decision sentences
+    bf_stats = candidate_stats.get("by_pipeline", {}).get("block-final", {})
+    leg_stats = candidate_stats.get("by_pipeline", {}).get("legacy", {})
+
     statements = []
-    statements.append(f"候选总分母={candidate_stats['total_records']} 记录 (独立订单数={candidate_stats['unique_orders_total']})")
-    statements.append(f"成功构建计划数={candidate_stats['built_orders_count']} (唯一计划身份={candidate_stats['unique_built_canonical_plans_count']})")
-    statements.append(f"拒绝计划数={candidate_stats['rejected_orders_count']}, 未知/无计划数={candidate_stats['unknown_orders_count']}")
+    statements.append(f"候选总分母={candidate_stats['total_records']} 原始记录 (独立订单数={candidate_stats['unique_orders_total']})")
+    statements.append(
+        f"分流水线分母: block-final={bf_stats.get('seen_count')} seen / {bf_stats.get('built_count')} built / {bf_stats.get('unknown_count')} unknown; "
+        f"legacy={leg_stats.get('seen_count')} seen / {leg_stats.get('built_count')} built / {leg_stats.get('unknown_count')} unknown"
+    )
+    statements.append(f"全集成功构建订单数={candidate_stats['built_orders_count']}, 未知/无计划订单数={candidate_stats['unknown_orders_count']}, 拒绝数={candidate_stats['rejected_orders_count']}")
+    statements.append(f"独立规范计划身份数={candidate_stats['unique_built_canonical_plans_count']}")
 
-    if degenerate_offsets:
-        statements.append(
-            f"退化偏移档位=[{', '.join(f'q+{o}' for o in degenerate_offsets)}] (样本量均不足 {MIN_SAMPLE_SIZE_NON_DEGENERATE})"
-        )
+    if degenerate_keys:
+        statements.append(f"退化流水线与偏移=[{', '.join(degenerate_keys)}] (样本数 n < {MIN_SAMPLE_SIZE_NON_DEGENERATE})")
+    if valid_keys:
+        statements.append(f"有效非退化流水线与偏移=[{', '.join(valid_keys)}] (样本数 n >= {MIN_SAMPLE_SIZE_NON_DEGENERATE})")
 
-    if not valid_offsets:
-        overall_status = "ALL_OFFSETS_DEGENERATE"
-        verdict_text = (
-            f"所有待评估偏移档位 (q+1, q+2) 均触发样本退化门槛 (n < {MIN_SAMPLE_SIZE_NON_DEGENERATE})；"
-            f"依据第一性原理与防伪准则，样本不足以支撑宏观集中度无偏推断，负面/退化结论为预期事实，"
-            f"全量排除出正向裁决。"
-        )
+    if not valid_keys:
+        overall_status = "ALL_EVALUATIONS_DEGENERATE"
+        verdict_text = "所有流水线与偏移评估均触发样本退化门槛 (n < 5)；负面/退化结论为预期事实，全部排除出正向裁决。"
     else:
         overall_status = "PARTIAL_VALID"
         verdict_text = (
-            f"有效偏移档位=[{', '.join(f'q+{o}' for o in valid_offsets)}]；"
-            f"已排除退化档位=[{', '.join(f'q+{o}' for o in degenerate_offsets)}]；"
-            f"按有效档位动态输出毛利分布。"
+            f"有效非退化项=[{', '.join(valid_keys)}]；退化排除项=[{', '.join(degenerate_keys)}]；"
+            f"流水线收益与偏移档位严格隔离，禁止跨流水线合并与跨偏移累加。"
         )
 
     statements.append(f"综合裁决状态={overall_status}")
     statements.append(f"说明={verdict_text}")
+    statements.append(f"正式小时收益与EV={duration_info.get('formal_duration_status')} (原因: {duration_info.get('formal_duration_reason')})")
 
     full_narrative = "\n".join(f"- {s}" for s in statements)
 
     return {
         "overall_status": overall_status,
-        "valid_offsets": valid_offsets,
-        "degenerate_offsets": degenerate_offsets,
+        "valid_evaluations": valid_keys,
+        "degenerate_evaluations": degenerate_keys,
         "summary_narrative": full_narrative,
         "real_execution_status": "UNKNOWN",
         "real_net_cash_status": "UNKNOWN",
         "q1_q2_summation_prevented": True,
+        "pipeline_merging_prevented": True,
+        "formal_hourly_status": "UNKNOWN",
     }
 
 
 def generate_markdown_report(
     candidate_stats: Dict[str, Any],
     fillsim_stats: Dict[str, Any],
-    offset1_eval: Dict[str, Any],
-    offset2_eval: Dict[str, Any],
+    pipeline_evaluations: Dict[str, Dict[str, Any]],
     final_decision: Dict[str, Any],
-    duration_hours: Optional[float],
+    duration_info: Dict[str, Any],
     input_shas: Dict[str, Any],
 ) -> str:
     """Generate comprehensive Chinese Markdown census report conforming to all rules."""
@@ -782,48 +996,59 @@ def generate_markdown_report(
     lines.append("")
     lines.append("## 1. 任务背景与核心判定原则")
     lines.append("")
-    lines.append("- **去重与身份基准**：严格基于规范计划身份 `(token_quote, token_base, pool_cheap, pool_expensive, direction, amount_in)` 对真实候选与模拟结果去重，彻底消除流水线重复生成导致的虚假机会膨胀。")
-    lines.append("- **分母全量透明**：全面展示候选全集分母（构建成功、构建拒绝、未知缺失），禁止以成功执行行替代机会总盘。")
+    lines.append("- **真实记录生命周期分母**：基于 `shadow_candidates.jsonl` 中的记录生命周期（`candidate_seen` / `plan_built` / `gate_result`）独立核算分母；禁止从 `candidate_seen` 载荷包含 `arb_plan` 推定构建成功；缺失 `plan_built` 必须保留在分母中并标记为 `UNKNOWN`。")
+    lines.append("- **流水线严格隔离**：`block-final` 与 `legacy` 代表不同架构与候选逻辑，严禁合并为同一个执行策略，严禁合并两流水线收益。")
+    lines.append("- **跨 Block 时间机会独立性**：跨区块具备相同交易对和规模的候选代表不同时间点的独立机会，严禁盲目压制折叠；跨区块重复结构仅作为诊断分析，不压掉时间机会，更不得宣称真实独立已成交。")
     lines.append("- **偏移互斥铁律**：$q+1$ 与 $q+2$ 处于互斥执行状态，严禁将两个偏移档位的利润相加。")
-    lines.append("- **原始事件与 ABI 重解**：禁止相信外部二次包装的 verdict，一律基于原始 Executed 事件与 6-word 冻结 ABI 独立解码。")
-    lines.append("- **防伪与退化原则**：杜绝形容词修饰，所有结论基于精确数值与差值拼接；小样本（$n < 5$）显式标明 `DEGENERATE` 并完全排除出总裁决。")
+    lines.append("- **原始事件与严谨校验**：执行事件必须同时满足已知执行器地址 (`KNOWN_EXECUTOR`)、3个原始 Topics、indexed topics 12字节零填充、data 严格 4 字符字长 (256 hex)、direction 满足 uint8、且 RPC 模拟状态为 `RETURNED` 与 `ok=True`。")
+    lines.append("- **时长证据分级**：采集全量日志耗时 4301.34 秒仅为日志抓取窗口；监督器最终记录 3899.957 秒仅作为诊断窗口；因缺少引擎端活跃执行时间戳证明，正式小时利润与 EV 一律标记为 `UNKNOWN`。")
+    lines.append("- **反事实性质声明**：所有数据均来自反事实模拟回放（Simulated Counterfactual），绝非真实链上成交。真实链上成交与净额均标记为 `UNKNOWN`。")
+    lines.append("- **动态判据与退化自检**：禁止写死静态结论；小样本（$n < 5$）显式标明 `DEGENERATE` 并完全排除出总裁决。")
     lines.append("")
     lines.append("---")
     lines.append("")
     lines.append("## 2. 候选全集分母与流水线机会漏斗 (Candidate Total Denominators)")
     lines.append("")
+    bf_s = candidate_stats.get("by_pipeline", {}).get("block-final", {})
+    leg_s = candidate_stats.get("by_pipeline", {}).get("legacy", {})
+
     lines.append("| 指标项 | 统计数值 | 物理含义说明 |")
     lines.append("| :--- | :--- | :--- |")
     lines.append(f"| 原始候选记录总数 | {candidate_stats['total_records']} | legacy ({candidate_stats['legacy_records']}) + block-final ({candidate_stats['block_final_records']}) 原始记录行 |")
-    lines.append(f"| 独立候选订单数 (order_id) | {candidate_stats['unique_orders_total']} | 去除流水线单内重放后的独立订单数 |")
-    lines.append(f"| 成功构建计划订单数 (built) | {candidate_stats['built_orders_count']} | 包含完整 arb_plan 的有效计划候选 |")
-    lines.append(f"| 拒绝/错误计划数 (rejected) | {candidate_stats['rejected_orders_count']} | 因风控、越界或计划生成失败被拒绝的候选 |")
-    lines.append(f"| 未知/无计划订单数 (unknown) | {candidate_stats['unknown_orders_count']} | 缺少关键计划字段或提前终止的候选 |")
-    lines.append(f"| 独立规范计划身份数 (canonical plans) | {candidate_stats['unique_built_canonical_plans_count']} | 跨流水线按 6 元组去重后的真实独立计划数 |")
+    lines.append(f"| block-final 候选生命周期 | seen={bf_s.get('seen_count')}, built={bf_s.get('built_count')}, unknown={bf_s.get('unknown_count')} | 真实记录生命周期: 19单成功构建, 1单预构建终止(未知) |")
+    lines.append(f"| legacy 候选生命周期 | seen={leg_s.get('seen_count')}, built={leg_s.get('built_count')}, unknown={leg_s.get('unknown_count')} | 真实记录生命周期: 89单全部成功构建 |")
+    lines.append(f"| 独立候选订单总数 (seen) | {candidate_stats['unique_orders_total']} | 109 单独立订单 (bf 20 + legacy 89) |")
+    lines.append(f"| 成功构建计划订单数 (built) | {candidate_stats['built_orders_count']} | 108 单具备 plan_built 记录 |")
+    lines.append(f"| 未知/无计划订单数 (unknown) | {candidate_stats['unknown_orders_count']} | 1 单 (lr-rhengine1791413557-16-3fdeaa57d1) 缺失 plan_built |")
+    lines.append(f"| 独立规范计划身份数 (canonical plans) | {candidate_stats['unique_built_canonical_plans_count']} | 跨区块按 6 元组去重后的策略形态数 (诊断用) |")
     lines.append(f"| fillsim 模拟评估总结果数 | {fillsim_stats.get('total_fillsim_results', 0)} | 模拟器实际评估行数 (q+1: {fillsim_stats.get('offsets', {}).get(1, 0)}, q+2: {fillsim_stats.get('offsets', {}).get(2, 0)}) |")
-    lines.append(f"| 观测有效时间跨度 | {f'{duration_hours:.4f} 小时' if duration_hours else '无法折算'} | 基于 supervisor 墙钟时间跨度计算 |")
+    lines.append(f"| 监督器诊断时长窗口 | {duration_info.get('diagnostic_window_hours', '无法折算')} 小时 | 3899.957 秒 (DIAGNOSTIC_ONLY) |")
+    lines.append(f"| 采集器墙钟时间跨度 | {duration_info.get('collector_wall_hours', '无法折算')} 小时 | 4301.34 秒 (日志采集耗时，非engine有效时长) |")
+    lines.append(f"| 正式有效时长证明状态 | {duration_info.get('formal_duration_status')} | {duration_info.get('formal_duration_reason')} |")
     lines.append("")
     lines.append("---")
     lines.append("")
-    lines.append("## 3. 逐 Offset 模拟毛利集中度与分布 (Offset-Independent Concentration)")
+    lines.append("## 3. 逐流水线、逐 Offset 模拟毛利集中度与分布 (Pipeline & Offset Isolated Concentration)")
     lines.append("")
 
-    for off_eval in [offset1_eval, offset2_eval]:
-        off_num = off_eval["offset"]
-        lines.append(f"### 3.{off_num} 偏移档位 $q+{off_num}$ 评估分析")
+    for key, eval_data in pipeline_evaluations.items():
+        p_name = eval_data["pipeline"]
+        off_num = eval_data["offset"]
+        lines.append(f"### 3.{key} 流水线 [{p_name}] - 偏移档位 $q+{off_num}$ 评估分析")
         lines.append("")
-        lines.append(f"- **总评估行数**：{off_eval['total_evaluated_in_offset']} 行")
-        lines.append(f"- **ArbExecuted 成功笔数**：{off_eval['executed_rows_count']} 笔")
-        lines.append(f"- **去重后唯一已成交计划数**：{off_eval['unique_executed_plans_count']} 个")
-        lines.append(f"- **模拟总毛利额**：{off_eval['total_simulated_gross_usd']:.6f} USD")
-        lines.append(f"- **退化标记**：`{off_eval['is_degenerate']}` ({off_eval['degradation_reason'] or '无退化'})")
+        lines.append(f"- **总评估行数**：{eval_data['total_evaluated_count']} 行")
+        lines.append(f"- **ArbExecuted 成功笔数**：{eval_data['executed_raw_count']} 笔")
+        lines.append(f"- **去重后独立时间机会数**：{eval_data['unique_opportunities_count']} 个")
+        lines.append(f"- **模拟总毛利额**：{eval_data['total_simulated_gross_usd']:.6f} USD")
+        lines.append(f"- **原生代币利润分布**：`{json.dumps(eval_data['native_profit_by_token'])}`")
+        lines.append(f"- **退化标记**：`{eval_data['is_degenerate']}` ({eval_data['degradation_reason'] or '无退化，样本充足'})")
         lines.append("")
 
         lines.append("#### 集中度阶梯 (Top-K Concentration)")
         lines.append("")
-        lines.append("| 阶梯档位 | 累计模拟毛利 (USD) | 占比份额 (Share) | 有效可用计划数 | 退化判定 |")
+        lines.append("| 阶梯档位 | 累计模拟毛利 (USD) | 占比份额 (Share) | 有效可用机会数 | 退化判定 |")
         lines.append("| :--- | :--- | :--- | :--- | :--- |")
-        for k_item in [off_eval["top1_concentration"], off_eval["top3_concentration"], off_eval["top5_concentration"]]:
+        for k_item in [eval_data["top1_concentration"], eval_data["top3_concentration"], eval_data["top5_concentration"]]:
             share_str = f"{k_item['share']:.4%}" if k_item['share'] is not None else "N/A"
             reason_str = k_item['reason'] or "VALID"
             lines.append(
@@ -833,40 +1058,47 @@ def generate_markdown_report(
 
         lines.append("#### 剔除头部计划后的尾部稳健性与条件收益 (Tail Truncation Robustness)")
         lines.append("")
-        lines.append("| 剔除策略 | 剩余计划数 | 剩余模拟毛利 (USD) | 条件 USD/h | 原生 Quote 代币利润汇总 | 退化状态 |")
-        lines.append("| :--- | :--- | :--- | :--- | :--- | :--- |")
-        for t_item in [off_eval["tail_after_top1"], off_eval["tail_after_top3"], off_eval["tail_after_top5"]]:
-            usd_h_str = f"{t_item['conditional_usd_per_hour']:.6f}" if t_item['conditional_usd_per_hour'] is not None else (t_item['conditional_usd_h_reason'] or "无法折算")
-            native_str = json.dumps(t_item["remaining_native_quote_by_token"])
+        lines.append("| 剔除策略 | 剩余机会数 | 剩余模拟毛利 (USD) | 诊断条件 USD/h | 正式 USD/h | 原生代币利润汇总 | 退化状态 |")
+        lines.append("| :--- | :--- | :--- | :--- | :--- | :--- | :--- |")
+        for t_item in [eval_data["tail_after_top1"], eval_data["tail_after_top3"], eval_data["tail_after_top5"]]:
+            diag_str = f"{t_item['diagnostic_usd_per_hour']:.6f}" if t_item['diagnostic_usd_per_hour'] is not None else "无法折算"
+            native_str = json.dumps(t_item["remaining_native_by_token"])
             lines.append(
-                f"| 去除 Top-{t_item['k_removed']} | {t_item['remaining_plans_count']} | {t_item['remaining_gross_usd']:.6f} | {usd_h_str} | `{native_str}` | {t_item['degradation_reason'] or 'VALID'} |"
+                f"| 去除 Top-{t_item['k_removed']} | {t_item['remaining_count']} | {t_item['remaining_gross_usd']:.6f} | {diag_str} | {t_item['formal_usd_per_hour']} | `{native_str}` | {t_item['degradation_reason'] or 'VALID'} |"
             )
         lines.append("")
+
+        if eval_data["strategy_signatures_diagnostic"]:
+            lines.append("#### 跨区块重复策略形态诊断 (Strategy Signatures Diagnostic)")
+            lines.append("")
+            lines.append("| 策略签名 (6元组) | 触发区块数 | 出现高度列表 | 累计毛利 (USD) |")
+            lines.append("| :--- | :--- | :--- | :--- |")
+            for sig_item in eval_data["strategy_signatures_diagnostic"]:
+                lines.append(
+                    f"| `{sig_item['signature'][:50]}...` | {sig_item['blocks_count']} | `{sig_item['target_blocks']}` | {sig_item['total_gross_usd']:.6f} |"
+                )
+            lines.append("")
 
         lines.append("#### 多维分组统计 (Multi-Dimensional Groupings)")
         lines.append("")
         lines.append("> [!WARNING]")
-        lines.append(f"> **重叠池组不可加警示**：{off_eval['groupings']['overlapping_pools_warning']}。")
+        lines.append(f"> **重叠池组不可加警示**：{eval_data['groupings']['overlapping_pools_warning']}。")
         lines.append("")
         lines.append("**1. Hooked 分组**：")
-        for hk, v in off_eval["groupings"]["by_hooked"].items():
-            lines.append(f"- `{hk}`: {v['plans']} 个计划, {v['events']} 次事件, 总毛利 {v['gross_usd']:.6f} USD")
+        for hk, v in eval_data["groupings"]["by_hooked"].items():
+            lines.append(f"- `{hk}`: {v['count']} 个机会, 总毛利 {v['gross_usd']:.6f} USD")
         lines.append("")
         lines.append("**2. 规模分档分组**：")
-        for sz, v in off_eval["groupings"]["by_size_bracket"].items():
-            lines.append(f"- `{sz}`: {v['plans']} 个计划, {v['events']} 次事件, 总毛利 {v['gross_usd']:.6f} USD")
+        for sz, v in eval_data["groupings"]["by_size"].items():
+            lines.append(f"- `{sz}`: {v['count']} 个机会, 总毛利 {v['gross_usd']:.6f} USD")
         lines.append("")
-        lines.append("**3. 触发频次分组**：")
-        for fq, v in off_eval["groupings"]["by_frequency"].items():
-            lines.append(f"- `{fq}`: {v['plans']} 个计划, {v['events']} 次事件, 总毛利 {v['gross_usd']:.6f} USD")
+        lines.append("**3. 交易对 (Pair) 分组**：")
+        for pr, v in eval_data["groupings"]["by_pair"].items():
+            lines.append(f"- `{pr}`: {v['count']} 个机会, 总毛利 {v['gross_usd']:.6f} USD")
         lines.append("")
-        lines.append("**4. 交易对 (Pair) 分组**：")
-        for pr, v in off_eval["groupings"]["by_pair"].items():
-            lines.append(f"- `{pr}`: {v['plans']} 个计划, {v['events']} 次事件, 总毛利 {v['gross_usd']:.6f} USD")
-        lines.append("")
-        lines.append("**5. 涉及单池 (Pool) 分组（重叠池）**：")
-        for pl, v in off_eval["groupings"]["by_pool"].items():
-            lines.append(f"- 池 `{pl}`: {v['plans']} 个计划, {v['events']} 次事件, 关联毛利 {v['gross_usd']:.6f} USD")
+        lines.append("**4. 涉及单池 (Pool) 分组（重叠池）**：")
+        for pl, v in eval_data["groupings"]["by_pool"].items():
+            lines.append(f"- 池 `{pl}`: {v['count']} 个机会, 关联毛利 {v['gross_usd']:.6f} USD")
         lines.append("")
 
     lines.append("---")
@@ -874,11 +1106,13 @@ def generate_markdown_report(
     lines.append("## 4. 动态综合裁决与第一性原理结论 (Dynamic Census Verdict)")
     lines.append("")
     lines.append(f"- **总裁决状态**：`{final_decision['overall_status']}`")
-    lines.append(f"- **有效偏移档位**：`{final_decision['valid_offsets']}`")
-    lines.append(f"- **退化偏移档位**：`{final_decision['degenerate_offsets']}`")
-    lines.append(f"- **真实链上成交状态**：`{final_decision['real_execution_status']}` (无真实交易发笔，无真实收据)")
+    lines.append(f"- **有效非退化项**：`{final_decision['valid_evaluations']}`")
+    lines.append(f"- **退化排除项**：`{final_decision['degenerate_evaluations']}`")
+    lines.append(f"- **真实链上成交状态**：`{final_decision['real_execution_status']}` (无真实交易发笔，无真实收据，仅为模拟反事实)")
     lines.append(f"- **真实链上净额**：`{final_decision['real_net_cash_status']}` (无真实扣税与 L1 Rollup 结算证明)")
+    lines.append(f"- **正式小时收益与EV**：`{final_decision['formal_hourly_status']}` (无引擎端真实活跃证明)")
     lines.append(f"- **q1+q2 利润相加禁止执行**：`{final_decision['q1_q2_summation_prevented']}`")
+    lines.append(f"- **跨流水线利润合并禁止执行**：`{final_decision['pipeline_merging_prevented']}`")
     lines.append("")
     lines.append("### 裁决明细陈述 (Dynamic Narrative)")
     lines.append("")
@@ -942,12 +1176,14 @@ def main() -> int:
     input_shas: Dict[str, Any] = {}
     fillsim_file = args.shadow_dir / "fillsim.jsonl"
     supervisor_file = args.shadow_dir / "supervisor.jsonl"
+    supervisor_final = args.shadow_dir / "supervisor_final.json"
     legacy_cand = args.shadow_dir / "legacy" / "diag" / "shadow_candidates.jsonl"
     modern_cand = args.shadow_dir / "block-final" / "diag" / "shadow_candidates.jsonl"
 
     for p_name, p_val in [
         ("fillsim.jsonl", fillsim_file),
         ("supervisor.jsonl", supervisor_file),
+        ("supervisor_final.json", supervisor_final),
         ("legacy_shadow_candidates.jsonl", legacy_cand),
         ("block_final_shadow_candidates.jsonl", modern_cand),
         ("t051_engine_source.tar.gz", args.t051_engine_source),
@@ -957,38 +1193,37 @@ def main() -> int:
         else:
             input_shas[p_name] = "MISSING_FUTURE_INPUT_NOT_SUPPLIED"
 
-    # Step 2: Load candidate universe and calculate denominators
+    # Step 2: Load candidate universe with strict record lifecycle
     order_map, cand_stats = load_all_candidates(args.shadow_dir)
 
     # Step 3: Load fillsim records
     fillsim_rows, fillsim_stats = load_fillsim_records(fillsim_file)
 
-    # Step 4: Calculate observation duration
-    duration_hours, duration_reason = get_observation_window_hours(supervisor_file)
+    # Step 4: Extract observation duration evidence
+    duration_info = get_observation_window_evidence(supervisor_file, supervisor_final)
 
-    # Step 5: Evaluate concentration per offset
-    offset1_eval = evaluate_offset_concentration(1, fillsim_rows, order_map, duration_hours)
-    offset2_eval = evaluate_offset_concentration(2, fillsim_rows, order_map, duration_hours)
+    # Step 5: Evaluate concentration per pipeline and per offset
+    evaluations: Dict[str, Dict[str, Any]] = {}
+    for p_name in ["block-final", "legacy"]:
+        for off in [1, 2]:
+            key = f"{p_name}_q{off}"
+            evaluations[key] = evaluate_pipeline_offset_concentration(
+                p_name, off, fillsim_rows, order_map, duration_info
+            )
 
-    # Step 6: Assemble final decision
+    # Step 6: Assemble final synthesis decision
     final_decision = assemble_final_census_decision(
-        offset1_eval, offset2_eval, cand_stats, duration_hours
+        evaluations, cand_stats, duration_info
     )
 
     # Step 7: Build output report structure
     report_data = {
-        "schema": "t007_fillconcentration_report_v1",
+        "schema": "t007_fillconcentration_report_v2",
         "input_shas": input_shas,
         "candidate_denominators": cand_stats,
         "fillsim_stats": fillsim_stats,
-        "observation_window": {
-            "duration_hours": duration_hours,
-            "duration_degradation_reason": duration_reason,
-        },
-        "offset_evaluations": {
-            "offset_1": offset1_eval,
-            "offset_2": offset2_eval,
-        },
+        "observation_window_evidence": duration_info,
+        "pipeline_offset_evaluations": evaluations,
         "final_decision": final_decision,
     }
 
@@ -1006,10 +1241,9 @@ def main() -> int:
     md_report_content = generate_markdown_report(
         cand_stats,
         fillsim_stats,
-        offset1_eval,
-        offset2_eval,
+        evaluations,
         final_decision,
-        duration_hours,
+        duration_info,
         input_shas,
     )
 

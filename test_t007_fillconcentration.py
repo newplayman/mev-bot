@@ -3,14 +3,19 @@
 Unit and regression test suite for T007i fill concentration census tool.
 
 Validates:
-1. Meaningful malformed input handling (corrupt ABI, illegal hex, truncated topics).
-2. Canonical plan identity deduplication across duplicates and multiple pipelines.
-3. Missing fields retention as UNKNOWN without throwing unhandled exceptions.
-4. Offset exclusivity (q+1 vs q+2 strictly independent, prohibition of q1+q2 summation).
-5. Native quote profit precision, unit conversion, and unconvertible reason labeling.
-6. Total candidate denominator accounting (built, rejected, unknown).
-7. Degeneracy self-detection (sample size n < 5 labeled DEGENERATE and excluded from final verdict).
-8. Independent raw count re-evaluation against actual T018 evidence files.
+1. Strict 6-word Executed ABI decoding: known executor, topic3 padding, data length, uint8, RPC true.
+2. Candidate record lifecycle denominators: candidate_seen without plan_built is retained as UNKNOWN.
+3. Pipeline isolation: block-final and legacy are evaluated independently, never merged.
+4. Offset exclusivity: q+1 vs q+2 strictly independent, prohibition of q1+q2 summation.
+5. Deduplication across time: distinct target blocks do not collapse; conflicts resolve by max gross.
+6. Duration evidence and formal EV: 4301.34s is collector time, 3899.957s is diagnostic; formal EV is UNKNOWN.
+7. Degeneracy self-detection: n < 5 labeled DEGENERATE and excluded from valid pass list; n >= 5 is VALID.
+8. Independent raw count re-evaluation on real T018 evidence files:
+   - bf: 20 seen / 19 built / 1 preplan UNKNOWN
+   - legacy: 89 seen / 89 built / 0 unknown
+   - bf q1 and q2: n=7 (VALID, n>=5)
+   - legacy q1 and q2: n=1 (DEGENERATE, n<5)
+   - all results simulated counterfactual, no real executions.
 """
 
 from __future__ import annotations
@@ -19,19 +24,20 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 import pytest
 
 from tools.chain_census.t007_fillconcentration import (
     ARB_EXECUTED_TOPIC0,
+    KNOWN_EXECUTOR,
     MIN_SAMPLE_SIZE_NON_DEGENERATE,
     decode_typed_6word_executed_event,
     extract_plan_identity,
     load_all_candidates,
     load_fillsim_records,
-    get_observation_window_hours,
-    evaluate_offset_concentration,
+    get_observation_window_evidence,
+    evaluate_pipeline_offset_concentration,
     assemble_final_census_decision,
     normalize_address,
     DEFAULT_FINAL_SHADOW_DIR,
@@ -42,7 +48,7 @@ class TestT007FillConcentration:
     """Test suite for T007 fill concentration analyzer."""
 
     def test_malformed_executed_abi_decode(self) -> None:
-        """Verify that malformed Executed event topics or data are safely flagged as UNKNOWN."""
+        """Verify that malformed Executed event topics or data are safely flagged with specific error."""
         # Case 1: Wrong topic count
         res1 = decode_typed_6word_executed_event({"raw": {"topics": ["0x123"], "data": "0x00"}})
         assert res1["decoded"] is False
@@ -62,16 +68,66 @@ class TestT007FillConcentration:
         # Case 3: Data word count not 4 (not 256 hex chars)
         res3 = decode_typed_6word_executed_event({
             "raw": {
-                "topics": [ARB_EXECUTED_TOPIC0, "0x" + "11" * 32, "0x" + "22" * 32],
+                "topics": [
+                    ARB_EXECUTED_TOPIC0,
+                    "0x0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168",
+                    "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
+                ],
                 "data": "0x1234",
             }
         })
         assert res3["decoded"] is False
         assert res3["error"] == "DATA_LENGTH_NOT_4_WORDS"
 
+        # Case 4: Non-zero padding in indexed topics
+        res4 = decode_typed_6word_executed_event({
+            "raw": {
+                "topics": [
+                    ARB_EXECUTED_TOPIC0,
+                    "0x1111111111111111111111115fc5360d0400a0fd4f2af552add042d716f1d168",
+                    "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
+                ],
+                "data": "0x" + "00" * 128,
+            }
+        })
+        assert res4["decoded"] is False
+        assert res4["error"] == "TOPIC_PADDING_NOT_12_BYTES_ZERO"
+
+        # Case 5: Executor address mismatch
+        res5 = decode_typed_6word_executed_event({
+            "raw": {
+                "address": "0x0000000000000000000000000000000000000001",
+                "topics": [
+                    ARB_EXECUTED_TOPIC0,
+                    "0x0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168",
+                    "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
+                ],
+                "data": "0x" + "00" * 128,
+            }
+        })
+        assert res5["decoded"] is False
+        assert "EXECUTOR_MISMATCH" in res5["error"]
+
+        # Case 6: RPC not ok
+        res6 = decode_typed_6word_executed_event(
+            {
+                "raw": {
+                    "address": KNOWN_EXECUTOR,
+                    "topics": [
+                        ARB_EXECUTED_TOPIC0,
+                        "0x0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168",
+                        "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
+                    ],
+                    "data": "0x" + "00" * 128,
+                }
+            },
+            row_context={"eth_call": {"ok": False}, "debug_trace_call": {"ok": True}, "eth_call_outcome": "REVERT"},
+        )
+        assert res6["decoded"] is False
+        assert res6["error"] == "RPC_SIMULATION_FAILED_OR_NOT_RETURNED"
+
     def test_valid_executed_abi_decode(self) -> None:
-        """Verify successful decode of genuine 6-word ABI layout."""
-        # 4 words: direction=1, amountIn=300000000, minProfit=84041, realizedProfit=256534
+        """Verify successful decode of genuine 6-word ABI layout with known executor and RPC true."""
         w1 = "0000000000000000000000000000000000000000000000000000000000000001"
         w2 = "0000000000000000000000000000000000000000000000000000000011e1a300"
         w3 = "0000000000000000000000000000000000000000000000000000000000014849"
@@ -82,7 +138,15 @@ class TestT007FillConcentration:
             "0x0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168",
             "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
         ]
-        res = decode_typed_6word_executed_event({"raw": {"topics": topics, "data": data_hex}})
+        row_ctx = {
+            "eth_call": {"ok": True},
+            "debug_trace_call": {"ok": True},
+            "eth_call_outcome": "RETURNED",
+        }
+        res = decode_typed_6word_executed_event(
+            {"raw": {"address": KNOWN_EXECUTOR, "topics": topics, "data": data_hex}},
+            row_context=row_ctx,
+        )
         assert res["decoded"] is True
         assert res["token_quote"] == "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
         assert res["token_base"] == "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
@@ -92,183 +156,157 @@ class TestT007FillConcentration:
         assert res["realized_profit_quote_raw"] == "256534"
         assert res["realized_profit_quote_int"] == 256534
 
-    def test_plan_identity_extraction_and_deduplication(self) -> None:
-        """Verify plan identity key derives identically across separate candidate instances."""
-        co1 = {
-            "order_id": "order-1",
-            "arb_plan": {
-                "tokenQuote": "0x5FC5360D0400A0FD4F2AF552ADD042D716F1D168",
-                "tokenBase": "0x0BD7D308F8E1639FAB988DF18A8011F41EACAD73",
-                "legA": "0x1111111111111111111111111111111111111111",
-                "legB": "0x2222222222222222222222222222222222222222",
-                "direction": 1,
-                "amountIn": 1000,
-            },
-        }
-        co2 = {
-            "order_id": "order-2-diff-id",
-            "arb_plan": {
-                "tokenQuote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
-                "tokenBase": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-                "legA": "0x1111111111111111111111111111111111111111",
-                "legB": "0x2222222222222222222222222222222222222222",
-                "direction": 1,
-                "amountIn": "1000",
-            },
-        }
-        k1, info1 = extract_plan_identity(co1)
-        k2, info2 = extract_plan_identity(co2)
-        assert k1 == k2
-        assert info1["status"] == "BUILT"
-        assert info2["status"] == "BUILT"
+    def test_candidate_lifecycle_denominator_accounting(self, tmp_path: Path) -> None:
+        """Verify that candidates seen without plan_built remain UNKNOWN in denominator."""
+        # Create synthetic pipeline directory
+        bf_dir = tmp_path / "block-final" / "diag"
+        bf_dir.mkdir(parents=True)
+        cand_file = bf_dir / "shadow_candidates.jsonl"
 
-    def test_missing_plan_preserves_unknown(self) -> None:
-        """Verify missing or rejected arb_plan gracefully preserves UNKNOWN status."""
-        co_rejected = {
-            "order_id": "order-rej",
-            "arb_plan": None,
-            "arbplan_error": "TAX_ESTIMATE_UNSUPPORTED",
-        }
-        k_rej, info_rej = extract_plan_identity(co_rejected)
-        assert info_rej["status"] == "REJECTED"
-        assert info_rej["token_quote"] == "UNKNOWN"
-        assert info_rej["direction"] == "UNKNOWN"
+        # Order 1: seen and built
+        # Order 2: seen only (preplan unknown)
+        records = [
+            {"record": "candidate_seen", "order_id": "ord-1", "candidate_seq": 1, "quote_block": 100, "candidate_order": {"arb_plan": {"tokenQuote": "0x1111111111111111111111111111111111111111", "tokenBase": "0x2222222222222222222222222222222222222222", "legA": "0x3333333333333333333333333333333333333333", "legB": "0x4444444444444444444444444444444444444444", "direction": 1, "amountIn": 1000}}},
+            {"record": "plan_built", "order_id": "ord-1", "candidate_seq": 1, "quote_block": 100, "candidate_order": {"arb_plan": {"tokenQuote": "0x1111111111111111111111111111111111111111", "tokenBase": "0x2222222222222222222222222222222222222222", "legA": "0x3333333333333333333333333333333333333333", "legB": "0x4444444444444444444444444444444444444444", "direction": 1, "amountIn": 1000}}},
+            {"record": "candidate_seen", "order_id": "ord-2", "candidate_seq": 2, "quote_block": 105, "candidate_order": {"arb_plan": {"tokenQuote": "0x1111111111111111111111111111111111111111", "tokenBase": "0x2222222222222222222222222222222222222222", "legA": "0x3333333333333333333333333333333333333333", "legB": "0x4444444444444444444444444444444444444444", "direction": 1, "amountIn": 2000}}},
+        ]
+        with cand_file.open("w") as f:
+            for r in records:
+                f.write(json.dumps(r) + "\n")
 
-    def test_offset_exclusivity_and_concentration_calculation(self) -> None:
+        order_map, stats = load_all_candidates(tmp_path)
+        assert stats["total_records"] == 3
+        assert stats["unique_orders_total"] == 2
+        assert stats["built_orders_count"] == 1
+        assert stats["unknown_orders_count"] == 1
+        assert "ord-2" in stats["by_pipeline"]["block-final"]["unknown_order_ids"]
+        assert order_map["block-final:ord-2"]["status"] == "UNKNOWN"
+
+    def test_pipeline_isolation_and_deduplication(self) -> None:
         """
-        Create a controlled synthetic fixture to verify:
-        - Offsets q+1 and q+2 do not mix.
-        - Concentration shares top1, top3, top5.
-        - Tail truncation conditional USD/h.
-        - Non-degenerate sample behavior (n >= 5).
+        Verify:
+        - Cross-block opportunities do NOT collapse even with identical 6-tuple pools/amount.
+        - Conflicts on same target block + pair select max gross without blind first-win.
+        - Pipelines (legacy vs block-final) are evaluated independently and not merged.
         """
-        # Create 6 distinct plans
-        order_map: Dict[str, Dict[str, Any]] = {}
-        fillsim_rows: List[Dict[str, Any]] = []
+        order_map = {
+            "block-final:oid-1": {"candidate_order": {"eth_price_usd_used": 2500.0, "gas_cost_usd": 0.02}, "plan_info": {"pair": "T0/T1", "pool_cheap": "0x11", "pool_expensive": "0x22"}},
+            "block-final:oid-2": {"candidate_order": {"eth_price_usd_used": 2500.0, "gas_cost_usd": 0.02}, "plan_info": {"pair": "T0/T1", "pool_cheap": "0x11", "pool_expensive": "0x22"}},
+            "block-final:oid-3": {"candidate_order": {"eth_price_usd_used": 2500.0, "gas_cost_usd": 0.02}, "plan_info": {"pair": "T0/T1", "pool_cheap": "0x11", "pool_expensive": "0x22"}},
+            "block-final:oid-4": {"candidate_order": {"eth_price_usd_used": 2500.0, "gas_cost_usd": 0.02}, "plan_info": {"pair": "T0/T1", "pool_cheap": "0x11", "pool_expensive": "0x22"}},
+            "block-final:oid-5": {"candidate_order": {"eth_price_usd_used": 2500.0, "gas_cost_usd": 0.02}, "plan_info": {"pair": "T0/T1", "pool_cheap": "0x11", "pool_expensive": "0x22"}},
+            "block-final:oid-conflict-low": {"candidate_order": {"eth_price_usd_used": 2500.0, "gas_cost_usd": 0.02}, "plan_info": {"pair": "T0/T1", "pool_cheap": "0x11", "pool_expensive": "0x22"}},
+            "block-final:oid-conflict-high": {"candidate_order": {"eth_price_usd_used": 2500.0, "gas_cost_usd": 0.02}, "plan_info": {"pair": "T0/T1", "pool_cheap": "0x11", "pool_expensive": "0x22"}},
+        }
 
-        w1 = "0000000000000000000000000000000000000000000000000000000000000001"
-        w2 = "00000000000000000000000000000000000000000000000000000000000003e8"
-        w3 = "0000000000000000000000000000000000000000000000000000000000000001"
-
-        # Profits: 100, 50, 25, 15, 10, 5 (total = 205 USDG = 205 USD)
-        profits = [100_000_000, 50_000_000, 25_000_000, 15_000_000, 10_000_000, 5_000_000]
-
-        for i, prof in enumerate(profits):
-            oid = f"test-order-{i}"
-            order_map[oid] = {
-                "order_id": oid,
-                "arb_plan": {
-                    "tokenQuote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
-                    "tokenBase": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-                    "legA": f"0x{i:040x}",
-                    "legB": f"0x{(i+10):040x}",
-                    "direction": 1,
-                    "amountIn": 1000,
-                },
-                "is_hooked_cheap": False,
-                "is_hooked_expensive": False,
+        # 5 distinct target blocks
+        fillsim_rows = []
+        for i in range(1, 6):
+            oid = f"oid-{i}"
+            w4 = f"{10_000_000 * i:064x}"
+            raw_event = {
+                "address": KNOWN_EXECUTOR,
+                "topics": [
+                    ARB_EXECUTED_TOPIC0,
+                    "0x0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168",
+                    "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
+                ],
+                "data": "0x" + "00" * 31 + "01" + "00" * 31 + "01" + "00" * 31 + "01" + w4,
             }
+            fillsim_rows.append({
+                "pipeline": "block-final",
+                "quote_block": 100 + i * 10,
+                "target_block": 101 + i * 10,
+                "target_block_hash": f"0xhash{i}",
+                "order_id": oid,
+                "outcome": "ArbExecuted",
+                "events": [{"raw": raw_event}],
+                "eth_call": {"ok": True},
+                "debug_trace_call": {"ok": True},
+                "eth_call_outcome": "RETURNED",
+            })
+
+        # Add conflict on block 200: low profit appears first, high profit appears second
+        for oid, prof in [("oid-conflict-low", 5_000_000), ("oid-conflict-high", 50_000_000)]:
             w4 = f"{prof:064x}"
             raw_event = {
+                "address": KNOWN_EXECUTOR,
                 "topics": [
                     ARB_EXECUTED_TOPIC0,
                     "0x0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168",
                     "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
                 ],
-                "data": "0x" + w1 + w2 + w3 + w4,
+                "data": "0x" + "00" * 31 + "01" + "00" * 31 + "01" + "00" * 31 + "01" + w4,
             }
-            # Put in offset 1
             fillsim_rows.append({
-                "quote_block": 100,
-                "target_block": 101,
+                "pipeline": "block-final",
+                "quote_block": 199,
+                "target_block": 200,
+                "target_block_hash": "0xhash_conflict",
                 "order_id": oid,
                 "outcome": "ArbExecuted",
                 "events": [{"raw": raw_event}],
-            })
-            # Also put a distinct event in offset 2 to test exclusivity
-            fillsim_rows.append({
-                "quote_block": 100,
-                "target_block": 102,
-                "order_id": oid,
-                "outcome": "ArbExecuted",
-                "events": [{"raw": raw_event}],
+                "eth_call": {"ok": True},
+                "debug_trace_call": {"ok": True},
+                "eth_call_outcome": "RETURNED",
             })
 
-        duration_hours = 2.0  # 2 hours
+        duration_info = {"diagnostic_window_hours": 1.0, "formal_duration_status": "UNKNOWN"}
+        eval_res = evaluate_pipeline_offset_concentration("block-final", 1, fillsim_rows, order_map, duration_info)
 
-        eval_off1 = evaluate_offset_concentration(1, fillsim_rows, order_map, duration_hours)
+        # 5 distinct blocks + 1 resolved conflict block = 6 distinct time opportunities
+        assert eval_res["executed_raw_count"] == 7
+        assert eval_res["unique_opportunities_count"] == 6
+        assert eval_res["is_degenerate"] is False
 
-        # Total is 205.0 USD
-        assert eval_off1["unique_executed_plans_count"] == 6
-        assert eval_off1["is_degenerate"] is False
-        assert pytest.approx(eval_off1["total_simulated_gross_usd"], 0.0001) == 205.0
+        # In conflict on target_block 200, the higher profit (50 USD) won, NOT the first low one (5 USD)
+        opp_200 = next(o for o in eval_res["opportunities_ranked"] if o["target_block"] == 200)
+        assert opp_200["order_id"] == "oid-conflict-high"
+        assert pytest.approx(opp_200["simulated_gross_usd"], 0.001) == 50.0
 
-        # Top 1: 100 / 205 = 0.487805
-        top1 = eval_off1["top1_concentration"]
-        assert pytest.approx(top1["top_k_usd"], 0.0001) == 100.0
-        assert pytest.approx(top1["share"], 0.0001) == (100.0 / 205.0)
+    def test_degeneracy_self_detection(self) -> None:
+        """Verify that when sample size n < 5, evaluation is labeled DEGENERATE and excluded."""
+        order_map = {
+            "legacy:oid-1": {"candidate_order": {"eth_price_usd_used": 2500.0, "gas_cost_usd": 0.02}, "plan_info": {"pair": "T0/T1"}},
+        }
+        w4 = f"{10_000_000:064x}"
+        raw_event = {
+            "address": KNOWN_EXECUTOR,
+            "topics": [
+                ARB_EXECUTED_TOPIC0,
+                "0x0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168",
+                "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
+            ],
+            "data": "0x" + "00" * 31 + "01" + "00" * 31 + "01" + "00" * 31 + "01" + w4,
+        }
+        fillsim_rows = [{
+            "pipeline": "legacy",
+            "quote_block": 100,
+            "target_block": 101,
+            "target_block_hash": "0xhash1",
+            "order_id": "oid-1",
+            "outcome": "ArbExecuted",
+            "events": [{"raw": raw_event}],
+            "eth_call": {"ok": True},
+            "debug_trace_call": {"ok": True},
+            "eth_call_outcome": "RETURNED",
+        }]
 
-        # Top 3: (100 + 50 + 25) / 205 = 175 / 205 = 0.853659
-        top3 = eval_off1["top3_concentration"]
-        assert pytest.approx(top3["top_k_usd"], 0.0001) == 175.0
-        assert pytest.approx(top3["share"], 0.0001) == (175.0 / 205.0)
+        duration_info = {"diagnostic_window_hours": 1.0, "formal_duration_status": "UNKNOWN"}
+        eval_deg = evaluate_pipeline_offset_concentration("legacy", 1, fillsim_rows, order_map, duration_info)
 
-        # Tail after Top 1: remaining 105.0 USD over 2h => 52.5 USD/h
-        tail1 = eval_off1["tail_after_top1"]
-        assert pytest.approx(tail1["remaining_gross_usd"], 0.0001) == 105.0
-        assert pytest.approx(tail1["conditional_usd_per_hour"], 0.0001) == 52.5
-
-    def test_degeneracy_self_detection_when_n_below_5(self) -> None:
-        """Verify that when unique executed plans n < 5, is_degenerate is True and excluded from verdict."""
-        order_map: Dict[str, Dict[str, Any]] = {}
-        fillsim_rows: List[Dict[str, Any]] = []
-
-        w1 = "0000000000000000000000000000000000000000000000000000000000000001"
-        w2 = "00000000000000000000000000000000000000000000000000000000000003e8"
-        w3 = "0000000000000000000000000000000000000000000000000000000000000001"
-
-        # Only 2 plans
-        for i in range(2):
-            oid = f"small-order-{i}"
-            order_map[oid] = {
-                "order_id": oid,
-                "arb_plan": {
-                    "tokenQuote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
-                    "tokenBase": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
-                    "legA": f"0x{i:040x}",
-                    "legB": f"0x{(i+10):040x}",
-                    "direction": 1,
-                    "amountIn": 1000,
-                },
-            }
-            w4 = f"{10_000_000:064x}"
-            raw_event = {
-                "topics": [
-                    ARB_EXECUTED_TOPIC0,
-                    "0x0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168",
-                    "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
-                ],
-                "data": "0x" + w1 + w2 + w3 + w4,
-            }
-            fillsim_rows.append({
-                "quote_block": 100,
-                "target_block": 101,
-                "order_id": oid,
-                "outcome": "ArbExecuted",
-                "events": [{"raw": raw_event}],
-            })
-
-        eval_small = evaluate_offset_concentration(1, fillsim_rows, order_map, 1.0)
-        assert eval_small["unique_executed_plans_count"] == 2
-        assert eval_small["is_degenerate"] is True
-        assert "DEGENERATE" in eval_small["degradation_reason"]
+        assert eval_deg["unique_opportunities_count"] == 1
+        assert eval_deg["is_degenerate"] is True
+        assert "DEGENERATE" in eval_deg["degradation_reason"]
 
         final_dec = assemble_final_census_decision(
-            eval_small, eval_small, {"total_records": 2, "unique_orders_total": 2, "built_orders_count": 2, "rejected_orders_count": 0, "unknown_orders_count": 0, "unique_built_canonical_plans_count": 2}, 1.0
+            {"legacy_q1": eval_deg},
+            {"total_records": 1, "unique_orders_total": 1, "built_orders_count": 1, "rejected_orders_count": 0, "unknown_orders_count": 0, "unique_built_canonical_plans_count": 1, "by_pipeline": {}},
+            duration_info,
         )
-        assert final_dec["overall_status"] == "ALL_OFFSETS_DEGENERATE"
-        assert 1 in final_dec["degenerate_offsets"]
-        assert len(final_dec["valid_offsets"]) == 0
+        assert final_dec["overall_status"] == "ALL_EVALUATIONS_DEGENERATE"
+        assert "legacy_q1" in final_dec["degenerate_evaluations"]
+        assert len(final_dec["valid_evaluations"]) == 0
 
     def test_primary_independent_raw_counts_re_evaluation(self) -> None:
         """
@@ -281,42 +319,83 @@ class TestT007FillConcentration:
         order_map, cand_stats = load_all_candidates(DEFAULT_FINAL_SHADOW_DIR)
         fillsim_file = DEFAULT_FINAL_SHADOW_DIR / "fillsim.jsonl"
         fillsim_rows, fillsim_stats = load_fillsim_records(fillsim_file)
+        duration_info = get_observation_window_evidence(
+            DEFAULT_FINAL_SHADOW_DIR / "supervisor.jsonl",
+            DEFAULT_FINAL_SHADOW_DIR / "supervisor_final.json",
+        )
 
-        # Total candidate records
+        # 1. Total candidate records and exact lifecycles
         assert cand_stats["total_records"] == 325
         assert cand_stats["legacy_records"] == 267
         assert cand_stats["block_final_records"] == 58
+
+        bf_s = cand_stats["by_pipeline"]["block-final"]
+        assert bf_s["seen_count"] == 20
+        assert bf_s["built_count"] == 19
+        assert bf_s["unknown_count"] == 1
+        assert bf_s["unknown_order_ids"] == ["lr-rhengine1791413557-16-3fdeaa57d1"]
+
+        leg_s = cand_stats["by_pipeline"]["legacy"]
+        assert leg_s["seen_count"] == 89
+        assert leg_s["built_count"] == 89
+        assert leg_s["unknown_count"] == 0
+
         assert cand_stats["unique_orders_total"] == 109
+        assert cand_stats["built_orders_count"] == 108
+        assert cand_stats["unknown_orders_count"] == 1
         assert cand_stats["unique_built_canonical_plans_count"] == 70
 
-        # Fillsim outcome counts
+        # 2. Fillsim outcome counts
         assert fillsim_stats["total_fillsim_results"] == 218
         assert fillsim_stats["outcomes"]["ArbExecuted"] == 16
         assert fillsim_stats["outcomes"]["ArbSkipped"] == 200
         assert fillsim_stats["outcomes"]["UNKNOWN_PREPLAN_TERMINAL"] == 2
-
-        # Offsets are exactly equal: 109 in q+1 and 109 in q+2
         assert fillsim_stats["offsets"][1] == 109
         assert fillsim_stats["offsets"][2] == 109
 
-        # Both offsets independently have 8 executed rows that deduplicate to 4 unique plans
-        dur_h, _ = get_observation_window_hours(DEFAULT_FINAL_SHADOW_DIR / "supervisor.jsonl")
-        assert dur_h is not None
-        assert pytest.approx(dur_h, 0.01) == 1.1948
+        # 3. Observation window separation
+        assert pytest.approx(duration_info["collector_wall_seconds"], 0.1) == 4301.34
+        assert pytest.approx(duration_info["diagnostic_window_seconds"], 0.01) == 3899.96
+        assert duration_info["formal_duration_status"] == "UNKNOWN"
 
-        off1 = evaluate_offset_concentration(1, fillsim_rows, order_map, dur_h)
-        off2 = evaluate_offset_concentration(2, fillsim_rows, order_map, dur_h)
+        # 4. Pipeline evaluations
+        bf_q1 = evaluate_pipeline_offset_concentration("block-final", 1, fillsim_rows, order_map, duration_info)
+        bf_q2 = evaluate_pipeline_offset_concentration("block-final", 2, fillsim_rows, order_map, duration_info)
+        leg_q1 = evaluate_pipeline_offset_concentration("legacy", 1, fillsim_rows, order_map, duration_info)
+        leg_q2 = evaluate_pipeline_offset_concentration("legacy", 2, fillsim_rows, order_map, duration_info)
 
-        assert off1["executed_rows_count"] == 8
-        assert off1["unique_executed_plans_count"] == 4
-        assert off1["is_degenerate"] is True
+        # Block-final has 7 distinct opportunities in both offsets (n=7 >= 5, non-degenerate)
+        assert bf_q1["executed_raw_count"] == 7
+        assert bf_q1["unique_opportunities_count"] == 7
+        assert bf_q1["is_degenerate"] is False
+        assert pytest.approx(bf_q1["total_simulated_gross_usd"], 0.001) == 3.218675
 
-        assert off2["executed_rows_count"] == 8
-        assert off2["unique_executed_plans_count"] == 4
-        assert off2["is_degenerate"] is True
+        assert bf_q2["executed_raw_count"] == 7
+        assert bf_q2["unique_opportunities_count"] == 7
+        assert bf_q2["is_degenerate"] is False
+        assert pytest.approx(bf_q2["total_simulated_gross_usd"], 0.001) == 3.160996
 
-        # Degenerate offset excluded from pass verdict
-        final_dec = assemble_final_census_decision(off1, off2, cand_stats, dur_h)
-        assert final_dec["overall_status"] == "ALL_OFFSETS_DEGENERATE"
-        assert final_dec["degenerate_offsets"] == [1, 2]
+        # Legacy has 1 opportunity (n=1 < 5, degenerate)
+        assert leg_q1["executed_raw_count"] == 1
+        assert leg_q1["unique_opportunities_count"] == 1
+        assert leg_q1["is_degenerate"] is True
+
+        assert leg_q2["executed_raw_count"] == 1
+        assert leg_q2["unique_opportunities_count"] == 1
+        assert leg_q2["is_degenerate"] is True
+
+        # 5. Synthesis decision
+        evaluations = {
+            "block-final_q1": bf_q1,
+            "block-final_q2": bf_q2,
+            "legacy_q1": leg_q1,
+            "legacy_q2": leg_q2,
+        }
+        final_dec = assemble_final_census_decision(evaluations, cand_stats, duration_info)
+        assert final_dec["overall_status"] == "PARTIAL_VALID"
+        assert set(final_dec["valid_evaluations"]) == {"block-final_q1", "block-final_q2"}
+        assert set(final_dec["degenerate_evaluations"]) == {"legacy_q1", "legacy_q2"}
         assert final_dec["q1_q2_summation_prevented"] is True
+        assert final_dec["pipeline_merging_prevented"] is True
+        assert final_dec["real_execution_status"] == "UNKNOWN"
+        assert final_dec["formal_hourly_status"] == "UNKNOWN"
