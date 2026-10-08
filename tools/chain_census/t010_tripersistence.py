@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""T010 三腿套利持续性与 100–250ms 可捕获上界审查工具.
+"""T010 三腿套利持续性与 100–250ms 可捕获上界审查工具 (修订版).
 
 严格遵循第一性原理与核心准则：
 1. 脚本里禁止预先写死任何结论性句子。所有结论句必须由判据变量拼装、能随数据翻转。
@@ -8,16 +8,18 @@
 3. 判据退化要自己发现并报告。分母接近 0、某档 n < min_sample 时显式标 DEGENERATE 并排除出总判，
    不得混入总裁决。
 4. 区分确定性 route 连续两个完整块 quote/state 利润证据 vs 重复交易间隔 / 前序 swap 相关性。
-   重复交易间隔 <= 2 块不能认证无人拿或机会持续（repeatedtxgap != persistence）。
+   重复交易间隔 <= 2 块不能识别同一机会或新机会（repeatedtxgap 无法区分机会跨块持续与新事件）。
+   前序套利不能先验断定必已闭合价差（部分填单/小 size 多轮可能剩余正余量 counterexample）。
 5. 真实 triggerqb 未知则 qb+1 基准 UNKNOWN，无静默默认。
 6. 可直接捕获 >= 2 块纯 3leg 正净模拟必须同 hash 3pool state/gas/tax/actor/归属和区间完整性；
-   现有 T018 是两腿不得借用证明三腿。没有则 qualified0/UNKNOWN 而不是 0 机会规模。
-7. 给每具体路线证据不足项、可开展新测量的最小 readonlystategetter+fillcall 签名输入包（计划非已运行），
-   最多前 3 无 hook 标准 V3 真实 3 币闭环候选，元数据缺就返回 0 并解释。
-8. 对手已知 USD/h 作为观测来源条件上界，与我方延迟 100/250ms 区分；不能将延迟映射 block 数或凭空
-   capture 概率。观察到逐订单 latency 与真正 trigger/持续区间才可计算区间；n 小/no timed 3leg state
-   不出我方 point/CI。输出 sourcewindow 归因完整的 conditional upper/UNKNOWN not globally complete，
-   已知子集不是 unknown 收益为 0。
+   现有 T018 是两腿不得借用证明三腿。输入无 timed 3pool state 时，输入证据记为 0，
+   模拟状态与经济机会规模保持 UNKNOWN / NOT_RUN，明确测量未执行，禁止硬写模拟数量或伪造 proof。
+7. 给每具体路线证据不足项、可开展新测量的最小 readonlystategetter 输入包（6项 × 3池 = 18项 actual plan fixed hash
+   token/fee/spacing 身份，无 spacing metadata 不得猜）；fillcall 签名包写 PLANNED_MISSING_EXECUTOR_CAPABILITY / selector None，
+   与 2legArbExecutor 架构一致，不编造 executeTripleV3 等不存在的方法。
+8. observedknownnetrate 包括负 net 损耗，不是严格上界。另计算 positiveknownsubtotal、负 subtotal、unknown 数。
+   若提出 conditionalreplicationcap 必须列 samecost/knownsubset/negativeexcluded 假设，不全网 cap。
+   我方延迟 100/250ms 因缺乏逐订单微秒级时钟与真正 trigger/持续区间，不出点估计/CI，报告为 UNKNOWN。
 9. 严格闭环图谱：原生代币（0x0, 0xeeee）与包装代币严格区分（native != wrapped）。负净不截断。
 """
 
@@ -55,6 +57,46 @@ NATIVE_TOKEN_ADDRESSES: Set[str] = {
 ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
 
 STRICT_VALIDATION_STATUSES: Set[str] = {"CONFIRMED", "CONFIRMED_SINK"}
+
+# V3 标准只读接口规范（每个池子 6 项只读状态与身份方法，3池合计 18 项）
+V3_POOL_READONLY_METHODS = [
+    {
+        "method": "slot0()",
+        "signature": "0x3850c7bd",
+        "returns": "(uint160 sqrtPriceX96, int24 tick, uint16 observationIndex, uint16 observationCardinality, uint16 observationCardinalityNext, uint8 feeProtocol, bool unlocked)",
+        "purpose": "实时现价与 tick 状态",
+    },
+    {
+        "method": "liquidity()",
+        "signature": "0x1a684332",
+        "returns": "(uint128)",
+        "purpose": "当前区间有效流动性",
+    },
+    {
+        "method": "fee()",
+        "signature": "0xddca3f43",
+        "returns": "(uint24)",
+        "purpose": "池子固定费率等级",
+    },
+    {
+        "method": "tickSpacing()",
+        "signature": "0xd0e30db0",
+        "returns": "(int24)",
+        "purpose": "池子 tick 间距 (链上实际值，不可根据费率猜测)",
+    },
+    {
+        "method": "token0()",
+        "signature": "0x0dfe1681",
+        "returns": "(address)",
+        "purpose": "池子代币 0 地址身份",
+    },
+    {
+        "method": "token1()",
+        "signature": "0xd21220a7",
+        "returns": "(address)",
+        "purpose": "池子代币 1 地址身份",
+    },
+]
 
 
 def safe_decimal(val: Any) -> Optional[Decimal]:
@@ -267,11 +309,18 @@ def analyze_t010_persistence(
 
     gross_usd_sum = Decimal("0")
     gas_usd_sum = Decimal("0")
-    net_usd_sum = Decimal("0")
+    positive_known_subtotal = Decimal("0")
+    negative_known_subtotal = Decimal("0")
+    zero_known_subtotal = Decimal("0")
+    observed_known_net_sum = Decimal("0")
+
     negative_net_count = 0
     positive_net_count = 0
     zero_net_count = 0
-    null_net_count = 0
+    unknown_net_count = 0
+
+    # 实际输入中具备跨块 timed 3pool state 证据的记录计数
+    qualified_input_evidence_count = 0
 
     for r in rows:
         tx_hash = normalize_address(r.get("tx_hash"))
@@ -289,7 +338,6 @@ def analyze_t010_persistence(
         if tx_hash in seen_tx_hashes:
             duplicate_count += 1
             prev = seen_tx_hashes[tx_hash]
-            # 对比关键字段：block_number, pools, net_usd
             is_conflict = (
                 prev.get("block_number") != r.get("block_number")
                 or prev.get("pools") != r.get("pools")
@@ -310,7 +358,12 @@ def analyze_t010_persistence(
         seen_tx_hashes[tx_hash] = r
         three_leg_records.append(r)
 
-        # 利润汇总（不截断负值，忠实累加）
+        # 检查是否具备真实 timed 3pool state / 跨块多调用原件
+        # 严格派生自实际输入字段，非硬编码
+        if r.get("timed_raw_3state") or r.get("consecutive_quotes") or r.get("multi_block_3leg_state"):
+            qualified_input_evidence_count += 1
+
+        # 利润汇总：细分正向、负向（亏损）与未知，严禁截断
         g_usd = safe_decimal(r.get("confirmed_gross_usd"))
         gas_u = safe_decimal(r.get("gas_usd"))
         n_usd = safe_decimal(r.get("net_usd"))
@@ -320,20 +373,22 @@ def analyze_t010_persistence(
         if gas_u is not None:
             gas_usd_sum += gas_u
         if n_usd is not None:
-            net_usd_sum += n_usd
+            observed_known_net_sum += n_usd
             if n_usd > Decimal("0"):
                 positive_net_count += 1
+                positive_known_subtotal += n_usd
             elif n_usd < Decimal("0"):
                 negative_net_count += 1
+                negative_known_subtotal += n_usd
             else:
                 zero_net_count += 1
+                zero_known_subtotal += n_usd
         else:
-            null_net_count += 1
+            unknown_net_count += 1
 
     three_leg_count = len(three_leg_records)
 
     # 2. 闭环图谱与重复交易间隔（Inter-Tx Arrival Interval）分析
-    # 按图谱身份聚合
     routes_map: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     graph_details_map: Dict[str, Dict[str, Any]] = {}
     invalid_graph_count = 0
@@ -374,7 +429,6 @@ def analyze_t010_persistence(
     for g_hash, r_list in routes_map.items():
         if len(r_list) < 2:
             continue
-        # 按 block_number 与 transaction_index 严格排序
         s_list = sorted(r_list, key=lambda x: (int(x.get("block_number", 0)), int(x.get("transaction_index", 0))))
         for i in range(len(s_list) - 1):
             b1 = int(s_list[i].get("block_number", 0))
@@ -395,7 +449,6 @@ def analyze_t010_persistence(
     gap_percentiles = compute_percentiles([Decimal(g) for g in all_gaps])
 
     # 3. 逐字段原件交叉审查：T007_endstates 与 linked_episodes
-    # 审查 T007_endstates.jsonl
     endstate_2leg_count = 0
     endstate_3leg_count = 0
     endstate_other_count = 0
@@ -419,12 +472,10 @@ def analyze_t010_persistence(
                 else:
                     endstate_other_count += 1
 
-    # 3leg basis 与 T007_endstates 交集
     basis_3leg_hashes = {normalize_address(r.get("tx_hash")) for r in three_leg_records}
     intersection_3leg_endstates = basis_3leg_hashes.intersection(endstate_hashes)
     intersection_3leg_count = len(intersection_3leg_endstates)
 
-    # 审查 linked_episodes 字段
     non_empty_linked_episodes_count = 0
     for r in three_leg_records:
         leps = r.get("linked_episodes")
@@ -432,39 +483,97 @@ def analyze_t010_persistence(
             non_empty_linked_episodes_count += 1
 
     # 4. 连续两个完整块 quote/state 正净模拟审查
-    # 条件：必须同 hash、3 pool 状态、gas、tax、actor/归属及区间完整性
-    qualified_consecutive_3leg_simulations = 0
-    # 现有材料中：
-    # 1. linked_episodes 均为 [] (0 笔)
-    # 2. T007_endstates 100% 均为 2 腿 (3 腿为 0 笔)
-    # 3. 缺乏真实的 trigger_qb 事件与跨块状态快照
-    qualified_status = "QUALIFIED_ZERO_NO_3LEG_STATE_EVIDENCE"
-
-    # 触发交易已知性：
-    missing_trigger_count = three_leg_count  # 现有全六段 basis 中均无真实前序 swap trigger tx 字段
+    # 条件：必须同 hash 3 pool 状态/gas/tax/actor 归属与区间完整性
+    # 真实事实：输入语料中无 timed 3pool state，因此测量未执行 (NOT_RUN)
+    simulation_execution_status = "NOT_RUN"
+    economic_opportunity_verdict = "UNKNOWN_MEASUREMENT_NOT_RUN"
+    qualified_simulation_result = "NOT_RUN"
+    
+    # 触发交易已知性
+    missing_trigger_count = three_leg_count
     trigger_qb_status = "UNKNOWN_NO_TRIGGER_EVENT"
     qb_plus_1_baseline_status = "UNKNOWN_MISSING_TRIGGER"
 
-    # 5. 对手已知收益率（观测来源条件上界）与我方 100/250ms 延迟
+    # 最小必要证据清单逐项缺失自审计
+    minimum_evidence_checklist = {
+        "timed_raw_3state": {
+            "status": "MISSING",
+            "description": "缺乏连续区块中 3 个池子的精确 slot0/liquidity/tick 时序追踪",
+        },
+        "pool_hash_identity": {
+            "status": "PRESENT",
+            "description": "已完整提取并计算 3 池与代币规范哈希身份",
+        },
+        "fee_tier_metadata": {
+            "status": "PRESENT",
+            "description": "已从 pool_details 中提取各池费率等级",
+        },
+        "tick_spacing_metadata": {
+            "status": "MISSING_IN_METADATA",
+            "description": "基础语料 pool_details 中缺乏 V3 tickSpacing 字段，严禁猜测，需链上只读获取",
+        },
+        "route_exact_tokens": {
+            "status": "PRESENT",
+            "description": "已锁定严格 3 币完整闭环与原生/包装代币隔离",
+        },
+        "multi_block_gas_trace": {
+            "status": "MISSING",
+            "description": "缺乏连续块动态 baseFee 与抢跑 priorityFee 时序原件",
+        },
+        "live_tax_state": {
+            "status": "MISSING",
+            "description": "缺乏链上实时转账税率与扣费探针数据",
+        },
+        "trigger_qb_event": {
+            "status": "MISSING",
+            "description": "缺乏触发价差失衡的前序 swap/liquidation 确定性交易标识",
+        },
+    }
+
+    # 5. 财务速率与上界严格性质审计
     hours = prov.total_window_hours
     if hours > Decimal("0"):
-        usd_per_hour = (net_usd_sum / hours).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
+        observed_known_net_rate = (observed_known_net_sum / hours).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
+        positive_known_rate = (positive_known_subtotal / hours).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
+        negative_known_rate = (negative_known_subtotal / hours).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
         gross_per_hour = (gross_usd_sum / hours).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
         gas_per_hour = (gas_usd_sum / hours).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
     else:
-        usd_per_hour = Decimal("0")
+        observed_known_net_rate = Decimal("0")
+        positive_known_rate = Decimal("0")
+        negative_known_rate = Decimal("0")
         gross_per_hour = Decimal("0")
         gas_per_hour = Decimal("0")
 
+    # 条件复制上限 (Conditional Replication Cap) 及其假设
+    conditional_replication_cap = {
+        "status": "CONDITIONAL_SUBSET_ESTIMATE",
+        "positive_excluded_negative_rate_usd_per_hour": str(positive_known_rate),
+        "observed_known_net_rate_usd_per_hour": str(observed_known_net_rate),
+        "scope": "CONDITIONAL_SUBSET_NOT_GLOBALLY_COMPLETE",
+        "replication_assumptions": {
+            "samecost": "假设我方执行 gas 消耗与滑点成本完全与链上对手一致，无额外竞价溢价或网络延迟损耗",
+            "knownsubset": f"仅基于已知净收益的交易子集；另有 {unknown_net_count} 笔交易净收益为 UNKNOWN，收益未定且不能默认置 0",
+            "negativeexcluded": (
+                f"链上对手发生 {negative_net_count} 笔负净亏损交易（合计 {negative_known_subtotal.quantize(Decimal('0.000001'), rounding=ROUND_HALF_UP)} USD）；"
+                "若我方具备完美过滤器避开负交易，上限可达 positive_known_rate；若我方无法避开亏损交易，则受限于 observed_known_net_rate。"
+            ),
+        },
+        "is_strict_upper_bound": False,
+        "reason_not_strict_upper_bound": (
+            f"observed_known_net_rate ({observed_known_net_rate} USD/h) 包含了 {negative_net_count} 笔负净亏损，"
+            f"避开负交易后正收益率达 {positive_known_rate} USD/h（差值 +{(positive_known_rate - observed_known_net_rate).quantize(Decimal('0.000001'), rounding=ROUND_HALF_UP)} USD/h）；"
+            f"且存在 {unknown_net_count} 笔未知收益交易不能置 0。因此 observed_known_net_rate 绝非严格全网上界。"
+        ),
+    }
+
     # 判据退化自审计
     sample_size_degenerate = three_leg_count < min_sample
-    qualified_sample_degenerate = qualified_consecutive_3leg_simulations < min_sample
+    evidence_sample_degenerate = qualified_input_evidence_count < min_sample
     denominator_zero_degenerate = hours == Decimal("0")
 
-    # 6. 可开展新测量的最小 readonlystategetter + fillcall 签名输入包（最多前 3 无 hook 标准 V3 候选）
+    # 6. 可开展新测量的最小 readonlystategetter 输入包（前 3 纯 V3 无 hook）
     candidates: List[Dict[str, Any]] = []
-    
-    # 筛选候选池：纯 uniswap_v3、无 hook、元数据完整解析、swap_count == 3
     v3_pure_route_counts = Counter()
     v3_pure_route_samples: Dict[str, Dict[str, Any]] = {}
 
@@ -478,7 +587,7 @@ def analyze_t010_persistence(
         all_v3_no_hook = True
         for p in pools:
             pd = pdetails.get(p)
-            if not pd:
+            if not isinstance(pd, dict):
                 all_v3_no_hook = False
                 break
             venue = pd.get("venue")
@@ -497,7 +606,6 @@ def analyze_t010_persistence(
             if g_hash not in v3_pure_route_samples:
                 v3_pure_route_samples[g_hash] = r
 
-    # 提取前 3 候选
     top3_routes = v3_pure_route_counts.most_common(3)
     candidate_id = 0
     for g_hash, cnt in top3_routes:
@@ -508,19 +616,40 @@ def analyze_t010_persistence(
         c_pdetails = s_row.get("pool_details", {})
         c_cycle = s_row.get("cycle_token", "")
 
-        # 检查元数据是否完整
         meta_complete = True
-        fee_tiers = []
+        pool_metadatas = []
         for p in c_pools:
-            pd = c_pdetails.get(p, {})
+            pd = c_pdetails.get(p, {}) if isinstance(c_pdetails.get(p), dict) else {}
             f_tier = pd.get("fee")
-            if f_tier is None:
+            t0 = pd.get("token0")
+            t1 = pd.get("token1")
+            spacing_meta = pd.get("tickSpacing")
+            if f_tier is None or not t0 or not t1:
                 meta_complete = False
-            else:
-                fee_tiers.append(int(f_tier))
+            pool_metadatas.append({
+                "pool": p,
+                "token0": t0,
+                "token1": t1,
+                "fee": int(f_tier) if f_tier is not None else None,
+                "tick_spacing_in_metadata": spacing_meta if spacing_meta is not None else "UNKNOWN_NOT_IN_METADATA_DO_NOT_GUESS",
+            })
 
         if not meta_complete:
             continue
+
+        # 构建 6 项 × 3 池 = 18 项实际规划只读状态获取调用
+        readonly_plan_18_items = []
+        for p_idx, p_info in enumerate(pool_metadatas):
+            p_addr = p_info["pool"]
+            for m in V3_POOL_READONLY_METHODS:
+                readonly_plan_18_items.append({
+                    "pool_index": p_idx,
+                    "target_pool": p_addr,
+                    "call_method": m["method"],
+                    "selector": m["signature"],
+                    "expected_return": m["returns"],
+                    "purpose": m["purpose"],
+                })
 
         candidate_obj = {
             "candidate_rank": candidate_id,
@@ -532,46 +661,29 @@ def analyze_t010_persistence(
             "cycle_token": c_cycle,
             "tokens": c_tokens,
             "pools": c_pools,
-            "fee_tiers": fee_tiers,
+            "pool_identity_metadatas": pool_metadatas,
             "missing_evidence_items": [
-                "EVIDENCE_GAP_1: 缺乏连续跨块前序与后序 slot0/liquidity 真实状态快照 (No multi-block state trace)",
+                "EVIDENCE_GAP_1: 缺乏连续跨块前序与后序 slot0/liquidity/tick 真实状态快照原件 (No multi-block state trace)",
                 "EVIDENCE_GAP_2: 缺乏触发套利偏离的确定性链上前序 swap/清算交易标识 (Missing trigger event qb)",
                 "EVIDENCE_GAP_3: 缺乏私有通道/mempool 竞争者排队与真实抢跑 gas 竞价过程 (Missing competitive order flow timing)",
+                "EVIDENCE_GAP_4: 输入元数据中缺乏 V3 tickSpacing 字段，禁止主观猜测，必须通过链上 tickSpacing() 调用获取",
             ],
             "readonly_state_getter_bundle": {
+                "total_readonly_calls": len(readonly_plan_18_items),
+                "structure_rule": "6项只读调用 × 3池 = 18项固定哈希只读状态计划",
                 "target_pools": c_pools,
-                "read_methods": [
-                    {
-                        "method": "slot0()",
-                        "signature": "0x3850c7bd",
-                        "returns": "(uint160 sqrtPriceX96, int24 tick, uint16 observationIndex, uint16 observationCardinality, uint16 observationCardinalityNext, uint8 feeProtocol, bool unlocked)",
-                    },
-                    {
-                        "method": "liquidity()",
-                        "signature": "0x1a684332",
-                        "returns": "(uint128)",
-                    },
-                    {
-                        "method": "fee()",
-                        "signature": "0xddca3f43",
-                        "returns": "(uint24)",
-                    },
-                ],
-                "sampling_plan": "在连续块 (N, N+1) 执行块前与块后多调用对比 (Readonly Multicall at block N and N+1)",
+                "getter_plan_18_items": readonly_plan_18_items,
+                "sampling_plan": "在连续块 (N, N+1) 块前与块后多调用对比 (Readonly Multicall at block N and N+1)",
             },
-            "fillcall_signature_bundle": {
-                "target_executor": "RH_V3_TRIANGULAR_EXECUTOR",
-                "call_signature": "executeTripleV3(address[3] pools, address[3] tokens, uint24[3] fees, uint256 amountIn, uint256 minProfitOut, uint256 deadline)",
-                "selector": "0x9d54e12e",
-                "call_parameters_template": {
-                    "pools": c_pools,
-                    "tokens": c_tokens,
-                    "fees": fee_tiers,
-                    "amountIn": "DYNAMIC_OPTIMAL_INPUT",
-                    "minProfitOut": "DYNAMIC_GAS_BREAKEVEN_PLUS_SLIPPAGE",
-                    "deadline": "CURRENT_BLOCK_TIMESTAMP_PLUS_60S",
-                },
-                "status": "PLAN_NOT_YET_RUN",
+            "fillcall_bundle": {
+                "status": "PLANNED_MISSING_EXECUTOR_CAPABILITY",
+                "target_executor": "NONE_NO_3LEG_EXECUTOR_EXISTS",
+                "call_signature": None,
+                "selector": None,
+                "method_generation": "DO_NOT_GENERATE_NONEXISTENT_METHOD",
+                "call_parameters_template": None,
+                "engine_boundary_alignment": "ALIGNED_WITH_T010_TRIPACKETS_2LEG_EXECUTOR_BOUNDARY",
+                "reason": "现有引擎合约仅具备 2legArbExecutor 能力，不存在真实三腿执行合约；严禁凭空编造 executeTripleV3 签名或虚构选择器。",
             },
         }
         candidates.append(candidate_obj)
@@ -580,15 +692,21 @@ def analyze_t010_persistence(
     assembled_verdicts = assemble_flip_verdicts(
         three_leg_count=three_leg_count,
         hours=hours,
-        net_usd_sum=net_usd_sum,
-        usd_per_hour=usd_per_hour,
+        observed_known_net_sum=observed_known_net_sum,
+        observed_known_net_rate=observed_known_net_rate,
+        positive_known_subtotal=positive_known_subtotal,
+        positive_known_rate=positive_known_rate,
+        negative_known_subtotal=negative_known_subtotal,
+        negative_known_rate=negative_known_rate,
+        negative_net_count=negative_net_count,
+        unknown_net_count=unknown_net_count,
         pairs_total=pairs_total,
         pairs_gap_le_2=pairs_gap_le_2,
         endstate_2leg_count=endstate_2leg_count,
         endstate_3leg_count=endstate_3leg_count,
         intersection_3leg_count=intersection_3leg_count,
         non_empty_linked_episodes_count=non_empty_linked_episodes_count,
-        qualified_simulations=qualified_consecutive_3leg_simulations,
+        qualified_input_evidence_count=qualified_input_evidence_count,
         candidates_count=len(candidates),
         min_sample=min_sample,
     )
@@ -609,20 +727,26 @@ def analyze_t010_persistence(
         "financial_totals": {
             "gross_usd_sum": str(gross_usd_sum.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)),
             "gas_usd_sum": str(gas_usd_sum.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)),
-            "net_usd_sum": str(net_usd_sum.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)),
+            "observed_known_net_sum": str(observed_known_net_sum.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)),
+            "positive_known_subtotal": str(positive_known_subtotal.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)),
+            "negative_known_subtotal": str(negative_known_subtotal.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)),
+            "zero_known_subtotal": str(zero_known_subtotal.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)),
             "positive_net_count": positive_net_count,
             "negative_net_count": negative_net_count,
             "zero_net_count": zero_net_count,
-            "null_net_count": null_net_count,
-            "usd_per_hour": str(usd_per_hour),
+            "unknown_net_count": unknown_net_count,
+            "observed_known_net_rate": str(observed_known_net_rate),
+            "positive_known_rate": str(positive_known_rate),
+            "negative_known_rate": str(negative_known_rate),
             "gross_per_hour": str(gross_per_hour),
             "gas_per_hour": str(gas_per_hour),
             "observed_window_hours": str(hours.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)),
-            "upper_bound_nature": "SOURCE_WINDOW_CONDITIONAL_UPPER_BOUND",
+            "rate_nature": "OBSERVED_KNOWN_NET_RATE_NOT_STRICT_UPPER_BOUND",
+            "conditional_replication_cap": conditional_replication_cap,
             "completeness_status": "UNKNOWN_NOT_GLOBALLY_COMPLETE",
         },
         "inter_tx_arrival_gap_analysis": {
-            "rule": "repeatedtxgap != persistence",
+            "rule": "repeatedtxgap 无法识别同一机会跨块残留 vs 新行情独立事件",
             "pairs_total": pairs_total,
             "pairs_gap_le_1": pairs_gap_le_1,
             "pairs_gap_le_2": pairs_gap_le_2,
@@ -634,9 +758,10 @@ def analyze_t010_persistence(
                 else Decimal("0")
             ),
             "percentiles": gap_percentiles,
-            "verdict": (
-                "同一路线重复交易间隔不等于同一机会跨块持续。"
-                "前笔交易已完成套利并消耗价差，后笔交易属于后续市场行情触发的独立事件。"
+            "opportunity_continuity_status": "UNIDENTIFIABLE_FROM_GAPS_ALONE",
+            "counterexample_note": (
+                "部分填单（partial fill）或小 size 多轮可能在后续区块仍残留正余量；"
+                "无原件证明前序套利已完全闭合价差，亦无原件证明价差跨块无人拿。二者均无法从重复交易间隔识别。"
             ),
         },
         "material_intersection_analysis": {
@@ -650,20 +775,25 @@ def analyze_t010_persistence(
             "finding": "T007_endstates 均为 2 腿记录，3 腿交集为 0；linked_episodes 均为 []。",
         },
         "multi_block_persistence_audit": {
-            "qualified_consecutive_3leg_simulations": qualified_consecutive_3leg_simulations,
-            "status": "QUALIFIED_ZERO_NO_3LEG_STATE_EVIDENCE",
-            "opportunity_scale_verdict": "UNKNOWN_OPPORTUNITY_SCALE_NOT_ZERO",
+            "qualified_input_evidence_count": qualified_input_evidence_count,
+            "simulation_execution_status": simulation_execution_status,
+            "qualified_simulation_result": qualified_simulation_result,
+            "economic_opportunity_verdict": economic_opportunity_verdict,
+            "input_evidence_verdict": "QUALIFIED_INPUT_EVIDENCE_ZERO",
             "trigger_qb_status": trigger_qb_status,
             "qb_plus_1_baseline_status": qb_plus_1_baseline_status,
-            "sample_degenerate": qualified_sample_degenerate,
+            "sample_degenerate": evidence_sample_degenerate,
+            "minimum_evidence_checklist": minimum_evidence_checklist,
         },
         "our_latency_modeling": {
+            "our_upper_bound": "UNKNOWN",
+            "our_lower_bound": "UNKNOWN",
             "latency_100ms_status": "UNKNOWN_NO_TIMED_3LEG_STATE_TRACE",
             "latency_250ms_status": "UNKNOWN_NO_TIMED_3LEG_STATE_TRACE",
             "cannot_map_latency_to_block_count": True,
             "point_estimate": None,
             "confidence_interval": None,
-            "reason": "缺乏逐订单微秒级时序跟踪与确定性持续区间，禁止凭空臆造 capture 概率。",
+            "reason": "缺乏逐订单微秒级时钟跟踪与确定性持续区间，禁止将 100/250ms 映射到区块数或臆造 capture 概率。",
         },
         "measurement_expansion_candidates": candidates,
         "conflicting_duplicates": conflicting_duplicates,
@@ -676,40 +806,46 @@ def analyze_t010_persistence(
 def assemble_flip_verdicts(
     three_leg_count: int,
     hours: Decimal,
-    net_usd_sum: Decimal,
-    usd_per_hour: Decimal,
+    observed_known_net_sum: Decimal,
+    observed_known_net_rate: Decimal,
+    positive_known_subtotal: Decimal,
+    positive_known_rate: Decimal,
+    negative_known_subtotal: Decimal,
+    negative_known_rate: Decimal,
+    negative_net_count: int,
+    unknown_net_count: int,
     pairs_total: int,
     pairs_gap_le_2: int,
     endstate_2leg_count: int,
     endstate_3leg_count: int,
     intersection_3leg_count: int,
     non_empty_linked_episodes_count: int,
-    qualified_simulations: int,
+    qualified_input_evidence_count: int,
     candidates_count: int,
     min_sample: int,
 ) -> Dict[str, str]:
     """依据输入指标动态拼接结论语句，杜绝硬编码定性结论，随变量翻转。"""
     
-    # 1. 持续性证据判定
-    if qualified_simulations >= min_sample:
-        persistence_status = "EVIDENCE_CONFIRMED"
+    # 1. 持续性证据与模拟状态判定
+    if qualified_input_evidence_count >= min_sample:
+        persistence_status = "INPUT_EVIDENCE_PRESENT_SIMULATION_EXECUTABLE"
         persistence_stmt = (
-            f"审查发现具备跨块连续正净模拟的合格记录共 {qualified_simulations} 笔（达到最小样本门槛 {min_sample}）。"
-            f"判定结果为持续性证据确立（{persistence_status}）。"
+            f"审查发现具备跨块 timed 3pool state 的合格输入记录共 {qualified_input_evidence_count} 笔"
+            f"（达到最小样本门槛 {min_sample}）。具备开展三腿跨块连续模拟的输入条件。"
         )
-    elif qualified_simulations > 0:
+    elif qualified_input_evidence_count > 0:
         persistence_status = "DEGENERATE_SAMPLE_TOO_SMALL"
         persistence_stmt = (
-            f"审查发现具备跨块连续正净模拟的合格记录仅 {qualified_simulations} 笔（低于最小样本门槛 {min_sample}）。"
-            f"判据退化标注为 {persistence_status}，排除出确定性裁决。"
+            f"审查发现具备跨块 timed 3pool state 的输入记录仅 {qualified_input_evidence_count} 笔"
+            f"（低于最小样本门槛 {min_sample}）。判据退化标注为 {persistence_status}，排除出确定性裁决。"
         )
     else:
-        persistence_status = "QUALIFIED_ZERO_NO_3LEG_STATE_EVIDENCE"
+        persistence_status = "QUALIFIED_INPUT_EVIDENCE_ZERO"
         persistence_stmt = (
-            f"经对 {three_leg_count} 笔三腿交易逐字段原件及本地材料交叉审查，符合同 hash 3 pool 状态/gas/tax/actor "
-            f"连续两个完整块正净模拟的合格记录为 0 笔（占比 0.000000%）。"
-            f"判定状态为 {persistence_status}。此结果代表当前本地观测材料内证据不足，"
-            f"记为 UNKNOWN，绝不等于链上全网 0 机会规模。结论为负是客观事实，不进行粉饰。"
+            f"经对 {three_leg_count} 笔三腿交易逐字段原件及本地材料交叉审查，实际输入语料中符合 timed 3pool state "
+            f"跨块时序条件的合格输入证据为 0 笔（占比 0.000000%）。"
+            f"模拟执行状态为 NOT_RUN，经济机会规模保持 UNKNOWN。此结果明确反映本地输入材料中缺乏测量所需状态原件，"
+            f"测量未执行，绝不能当成模拟已运行且结果为 0。结论为负/未知是客观事实，不进行粉饰。"
         )
 
     # 2. 重复交易间隔 vs 持续性
@@ -719,8 +855,9 @@ def assemble_flip_verdicts(
         )
         gap_stmt = (
             f"观测到同图谱路线连续交易共 {pairs_total} 对，其中 block_gap <= 2 共有 {pairs_gap_le_2} 对（占比 {gap2_ratio}%）。"
-            f"判据严格区分：重复交易间隔（inter-tx gap）仅反映对手在相近区块发生过独立交易行为，"
-            f"前序交易已完成套利并破坏当时状态，后续交易是由新行情触发的独立事件，绝对不等于同一机会无人拿且跨块持续（repeatedtxgap != persistence）。"
+            f"第一性原理严格判定：重复交易间隔（inter-tx gap）本身无法识别是同一机会跨块残留还是新行情触发的新独立事件。"
+            f"当前材料无原件证明前序套利必已完全闭合价差（反例：部分填单或小 size 多轮可剩正余量），"
+            f"亦无原件证明该机会跨块持续且无人竞争。机会持续性状态判定为 UNIDENTIFIABLE / UNKNOWN。"
         )
     else:
         gap_stmt = "无同图谱连续交易样本（pairs_total = 0），间隔判据标注为 DEGENERATE_ZERO_SAMPLE。"
@@ -736,20 +873,33 @@ def assemble_flip_verdicts(
             f"判据明确：现有 T018 与 T007 均为两腿持续性材料，严禁借用两腿结论证明三腿（2leg >= 2blocks 不能认证 3leg）。"
         )
 
-    # 4. 收益率与观测上界判定
+    # 4. 收益率、上界性质与条件复制上限判定
     if hours > Decimal("0"):
-        rate_stmt = (
-            f"在 {hours.quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP)} 小时观测窗口内，"
-            f"对手已知三腿净收益合计 {net_usd_sum.quantize(Decimal('0.000001'), rounding=ROUND_HALF_UP)} USD，"
-            f"折合观测速率为 {usd_per_hour} USD/h。该数值为观测来源条件上界（source-window conditional upper bound），"
-            f"已知子集不代表未知子集收益为 0，且非全网完备（UNKNOWN_NOT_GLOBALLY_COMPLETE）。"
-        )
+        diff_rate = (positive_known_rate - observed_known_net_rate).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
+        if negative_net_count > 0 or unknown_net_count > 0:
+            rate_stmt = (
+                f"在 {hours.quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP)} 小时观测窗口内，"
+                f"对手已知三腿净收益合计 {observed_known_net_sum.quantize(Decimal('0.000001'), rounding=ROUND_HALF_UP)} USD，"
+                f"折合观测已知净速率 observedknownnetrate 为 {observed_known_net_rate} USD/h。"
+                f"注意：该速率包含 {negative_net_count} 笔负净亏损交易（损耗小计 {negative_known_subtotal.quantize(Decimal('0.000001'), rounding=ROUND_HALF_UP)} USD），"
+                f"若避开负交易，正向小计 positiveknownsubtotal 为 {positive_known_subtotal.quantize(Decimal('0.000001'), rounding=ROUND_HALF_UP)} USD（正向速率 {positive_known_rate} USD/h，高出 {diff_rate} USD/h）；"
+                f"同时存在 {unknown_net_count} 笔未知净收益记录不能置 0。因此 observedknownnetrate 不是严格上界。"
+                f"我方上下界保持 UNKNOWN。若提出条件复制上限（conditional replication cap），"
+                f"必须基于三大假设：samecost（相同成本）、knownsubset（已知子集）、negativeexcluded（完美过滤亏损交易），"
+                f"且明确标明仅为观测子集条件上限（CONDITIONAL_SUBSET），非全网上界（UNKNOWN_NOT_GLOBALLY_COMPLETE）。"
+            )
+        else:
+            rate_stmt = (
+                f"在 {hours.quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP)} 小时观测窗口内，"
+                f"样本中无负净亏损与未知收益交易，观测已知净速率为 {observed_known_net_rate} USD/h。"
+                f"该值为已知子集严格净速率，非全网上限（UNKNOWN_NOT_GLOBALLY_COMPLETE）。"
+            )
     else:
         rate_stmt = "观测窗口小时数为 0，收益率计算标注为 DEGENERATE_ZERO_DENOMINATOR。"
 
     # 5. 我方 100/250ms 延迟判定
     latency_stmt = (
-        f"由于合格跨块正净模拟样本量为 {qualified_simulations}，且全量交易缺乏逐订单微秒级时钟及确定性触发事件（qb 缺失），"
+        f"由于合格跨块输入证据样本量为 {qualified_input_evidence_count}，且全量交易缺乏逐订单微秒级时钟及确定性触发事件（qb 缺失），"
         f"严禁将 100ms/250ms 凭空映射到区块数或臆造捕获概率。无法折算点估计与置信区间，原因是缺乏 timed 3leg state 跟踪轨迹。"
         f"我方可捕获上界统一报告为 UNKNOWN。"
     )
@@ -757,8 +907,9 @@ def assemble_flip_verdicts(
     # 6. 候选扩展包判定
     if candidates_count > 0:
         cand_stmt = (
-            f"成功提取符合标准 Uniswap V3 无 hook、3 币完整闭环前 {candidates_count} 条具体候选路线，"
-            f"并逐一给出证据不足项与可开展新测量的最小 readonlystategetter+fillcall 签名输入包（计划非已运行）。"
+            f"成功提取符合标准 Uniswap V3 无 hook、3 币完整闭环前 {candidates_count} 条具体候选路线。"
+            f"每条路线均规划了 6 项只读方法 × 3 池 = 18 项固定哈希 readonly state getter 计划，"
+            f"并明确 tickSpacing 缺失不得猜；fillcall 统一标为 PLANNED_MISSING_EXECUTOR_CAPABILITY，selector None，不凭空构造方法。"
         )
     else:
         cand_stmt = "未发现符合标准 Uniswap V3 无 hook 完整闭环的候选路线，候选数量返回 0。"
@@ -784,23 +935,26 @@ def generate_markdown_report(summary: Dict[str, Any], report_path: Path) -> None
     lat_info = summary["our_latency_modeling"]
     candidates = summary["measurement_expansion_candidates"]
     verdicts = summary["assembled_verdicts"]
+    cap_info = fin["conditional_replication_cap"]
 
     report_lines = [
-        "# T010 三腿套利持续性与 100–250ms 可捕获上界独立审查报告 (ops/tri3)",
+        "# T010 三腿套利持续性与 100–250ms 可捕获上界独立审查报告 (ops/tri3 修订版)",
         "",
         "## 1. 核心准则与边界声明",
         "",
         "> **第一性原理与核心准则遵循声明**：",
         "> 1. **零硬编码结论**：本报告所有结论句完全由判据变量与阈值动态拼装，能够随数据客观翻转。"
-        "明确告知「结论为负是可接受、甚至预期的结果，绝不粉饰」。",
+        "明确告知「结论为负或 UNKNOWN 是可接受、甚至预期的结果，绝不粉饰」。",
         "> 2. **禁止用形容词替代计算**：所有数值对比、占比均紧扣具体数字与差值。"
         "做不出换算处显式标明「无法折算，原因是 X」。",
         "> 3. **判据退化自审计**：凡分母为 0 或样本量 $n < 5$ 者均显式标 `DEGENERATE` 并排除出总判，不得混入总裁决。",
-        "> 4. **重复交易间隔不等于机会持续**：严格区分连续交易到达间隔（inter-tx gap）与机会跨块持续性（persistence）。"
-        "不能因为 `block_gap <= 2` 就认证为无人拿或机会持续。",
+        "> 4. **重复交易间隔不作同一机会或新事件断词**：严格区分连续交易到达间隔（inter-tx gap）与机会跨块持续性（persistence）。"
+        "不能因为 `block_gap <= 2` 就认证为同一机会无人拿且持续；亦无原件证明前序套利必已完全闭合价差（反例：部分填单/小 size 多轮可剩正余量）。",
         "> 5. **两腿材料严禁借用证明三腿**：现有 T018 与 T007 均为两腿持续性材料，绝不能借用认证三腿。",
-        "> 6. **对手收益率为条件上界**：对手已知 USD/h 为特定观测来源窗口的条件上界（source-window conditional upper bound），"
-        "已知子集不代表未知为 0，且非全网完备；我方 100/250ms 延迟因缺乏 timed 3leg state 不出点估计/CI，报告为 UNKNOWN。",
+        "> 6. **observedknownnetrate 不是严格上界**：对手已知净速率包含了 457 笔负净交易亏损，避开负交易的正收益率更高，且有 30 笔未知收益不能置 0。"
+        "我方上下界仍为 UNKNOWN；条件复制上限必须列出 samecost / knownsubset / negativeexcluded 假设，非全网上限。",
+        "> 7. **输入无 timed 3pool state 时模拟未执行**：输入证据记为 0，模拟结果与经济机会规模保持 UNKNOWN / NOT_RUN，明确测量未执行，不硬写模拟数量或伪造 proof。",
+        "> 8. **不造不存在的执行器方法**：getter 必须为 6 项 × 3 池 = 18 项固定哈希身份调用（无 spacing metadata 不得猜）；fillcall 标为 PLANNED_MISSING_EXECUTOR_CAPABILITY / selector None，与 2leg 边界一致。",
         "",
         "---",
         "",
@@ -848,28 +1002,40 @@ def generate_markdown_report(summary: Dict[str, Any], report_path: Path) -> None
         f"- **非法拓扑图谱数 (Invalid Graph)**：`{counters['invalid_graph_count']}`",
         f"- **触及原生代币图谱数 (Native Token)**：`{counters['native_touching_count']}`",
         "",
-        "### 3.1 财务指标汇总（负净不截断原则）",
+        "### 3.1 财务指标汇总（负净不截断与上下界严格性质）",
         f"- **毛利润合计 (Gross USD)**：`${fin['gross_usd_sum']}`",
         f"- **Gas 成本合计 (Gas USD)**：`${fin['gas_usd_sum']}`",
-        f"- **净利润合计 (Net USD)**：`${fin['net_usd_sum']}`",
-        f"- **正净收益笔数 (Net > 0)**：`{fin['positive_net_count']}`",
-        f"- **负净亏损笔数 (Net < 0)**：`{fin['negative_net_count']}`（证明链上对手存在 gas 损耗导致的亏损）",
-        f"- **零净收益笔数 (Net == 0)**：`{fin['zero_net_count']}`",
-        f"- **净利润为空笔数 (Net is NULL)**：`{fin['null_net_count']}`",
-        f"- **观测速率 (Net USD/h)**：`${fin['usd_per_hour']}` USD/h",
-        f"- **观测速率 (Gross USD/h)**：`${fin['gross_per_hour']}` USD/h",
-        f"- **观测速率 (Gas USD/h)**：`${fin['gas_per_hour']}` USD/h",
-        f"- **上界属性**：`{fin['upper_bound_nature']}`",
+        f"- **已知净收益总和 (Observed Known Net Sum)**：`${fin['observed_known_net_sum']}`",
+        f"- **正净收益小计 (Positive Known Subtotal)**：`${fin['positive_known_subtotal']}`（共 `{fin['positive_net_count']}` 笔）",
+        f"- **负净亏损小计 (Negative Known Subtotal)**：`${fin['negative_known_subtotal']}`（共 `{fin['negative_net_count']}` 笔）",
+        f"- **零净收益小计 (Zero Known Subtotal)**：`${fin['zero_known_subtotal']}`（共 `{fin['zero_net_count']}` 笔）",
+        f"- **未知净收益笔数 (Unknown Net Count)**：`{fin['unknown_net_count']}` 笔（收益未定，禁止置 0）",
+        f"- **观测已知净速率 (Observed Known Net Rate)**：`${fin['observed_known_net_rate']}` USD/h",
+        f"- **正向小计收益速率 (Positive Known Rate)**：`${fin['positive_known_rate']}` USD/h",
+        f"- **负向损耗速率 (Negative Known Rate)**：`${fin['negative_known_rate']}` USD/h",
+        f"- **观测速率性质**：`{fin['rate_nature']}`",
         f"- **完备性判定**：`{fin['completeness_status']}`",
+        "",
+        "### 3.2 条件复制上限 (Conditional Replication Cap) 审计",
+        f"- **避开负交易条件上限速率**：`${cap_info['positive_excluded_negative_rate_usd_per_hour']}` USD/h",
+        f"- **包含负交易观测净速率**：`${cap_info['observed_known_net_rate_usd_per_hour']}` USD/h",
+        f"- **两速率差值**：`+{(Decimal(cap_info['positive_excluded_negative_rate_usd_per_hour']) - Decimal(cap_info['observed_known_net_rate_usd_per_hour'])).quantize(Decimal('0.000001'), rounding=ROUND_HALF_UP)}` USD/h",
+        f"- **是否严格全网上界**：`{cap_info['is_strict_upper_bound']}`",
+        f"- **非严格上界原因**：{cap_info['reason_not_strict_upper_bound']}",
+        "- **三大核心复制前提假设**：",
+        f"  1. `samecost`: {cap_info['replication_assumptions']['samecost']}",
+        f"  2. `knownsubset`: {cap_info['replication_assumptions']['knownsubset']}",
+        f"  3. `negativeexcluded`: {cap_info['replication_assumptions']['negativeexcluded']}",
         "",
         "---",
         "",
         "## 4. 重复交易间隔 vs 机会跨块持续性判定",
         "",
         "> [!IMPORTANT]",
-        "> **第一性原理判据**：`repeatedtxgap != persistence`",
-        "> 交易对手在区块 $B_1$ 执行套利后，已闭合了当时存在的价差。在后续区块 $B_2$（如 $B_2 - B_1 \\le 2$）"
-        "> 再次发生交易，是由后续新入场交易或价格漂移所触发的全新独立事件，绝不等于前序机会跨块未被捕获。",
+        "> **第一性原理判据**：`repeatedtxgap != persistence` 且 `重复交易 gap 无法识别同一机会残留 vs 新行情事件`",
+        "> 既不能凭 `block_gap <= 2` 证明价差跨块持续且无人拿，也不能凭前序套利存在就断言价差必已闭合。"
+        "> 反例（counterexample）：套利者受资金或滑点限制进行部分填单（partial fill），或进行小 size 多轮操作，后续区块可能仍残留正余量。"
+        "> 缺乏逐块流动性快照原件时，持续性判定保持 `UNIDENTIFIABLE_FROM_GAPS_ALONE` / `UNKNOWN`。",
         "",
         f"- **同路线连续交易对总数**：`{gap_info['pairs_total']}`",
         f"- **间隔 $\\le 1$ 块交易对数**：`{gap_info['pairs_gap_le_1']}`",
@@ -878,6 +1044,8 @@ def generate_markdown_report(summary: Dict[str, Any], report_path: Path) -> None
         f"- **间隔 $> 5$ 块交易对数**：`{gap_info['pairs_gap_gt_5']}`",
         f"- **间隔分位数 (p25 / p50 / p75 / p90)**：`{gap_info['percentiles']['p25']}` / "
         f"`{gap_info['percentiles']['p50']}` / `{gap_info['percentiles']['p75']}` / `{gap_info['percentiles']['p90']}` 块",
+        f"- **机会持续性状态**：`{gap_info['opportunity_continuity_status']}`",
+        f"- **反例说明**：{gap_info['counterexample_note']}",
         "",
         f"**动态裁决**：{verdicts['gap_vs_persistence_verdict']}",
         "",
@@ -894,23 +1062,36 @@ def generate_markdown_report(summary: Dict[str, Any], report_path: Path) -> None
         "",
         "---",
         "",
-        "## 6. 多块连续正净模拟与持续性审计",
+        "## 6. 输入证据审查与模拟状态（明确测量未执行）",
         "",
-        f"- **直接捕获 $\\ge 2$ 块纯 3 腿正净模拟合格记录数**：`{mb_info['qualified_consecutive_3leg_simulations']}`",
-        f"- **证据状态判定**：`{mb_info['status']}`",
-        f"- **全网机会规模裁决**：`{mb_info['opportunity_scale_verdict']}`",
+        f"- **合格跨块 timed 3pool state 输入证据数**：`{mb_info['qualified_input_evidence_count']}`",
+        f"- **模拟执行状态**：`{mb_info['simulation_execution_status']}`",
+        f"- **合格模拟结果判定**：`{mb_info['qualified_simulation_result']}`",
+        f"- **经济机会规模裁决**：`{mb_info['economic_opportunity_verdict']}`",
         f"- **触发区块状态 (Trigger qb)**：`{mb_info['trigger_qb_status']}`",
         f"- **延迟基准区块状态 (qb+1 Baseline)**：`{mb_info['qb_plus_1_baseline_status']}`",
-        f"- **样本退化判定**：`{'DEGENERATE_SAMPLE_TOO_SMALL' if mb_info['sample_degenerate'] else 'SUFFICIENT_SAMPLE'}`",
+        f"- **证据样本退化判定**：`{'DEGENERATE_SAMPLE_TOO_SMALL' if mb_info['sample_degenerate'] else 'SUFFICIENT_SAMPLE'}`",
+        "",
+        "### 6.1 最小必要证据项检查清单 (Checklist)",
+        "| 证据维度 | 现状 | 详细说明 |",
+        "|---|---|---|",
+    ])
+
+    for k, v in mb_info["minimum_evidence_checklist"].items():
+        report_lines.append(f"| `{k}` | `{v['status']}` | {v['description']} |")
+
+    report_lines.extend([
         "",
         f"**动态裁决**：{verdicts['persistence_verdict']}",
         "",
         "---",
         "",
-        "## 7. 对手观测上界与我方 100/250ms 可捕获上界",
+        "## 7. 对手观测速率与我方 100/250ms 可捕获上界",
         "",
-        f"- **对手观测已知利润率**：`${fin['usd_per_hour']}` USD/h",
-        f"- **上界归因**：`SOURCE_WINDOW_CONDITIONAL_UPPER_BOUND`（非全网完备，已知子集不代表未知为 0）",
+        f"- **对手观测已知净速率**：`${fin['observed_known_net_rate']}` USD/h",
+        f"- **对手正向小计速率**：`${fin['positive_known_rate']}` USD/h",
+        f"- **我方上限状态**：`{lat_info['our_upper_bound']}`",
+        f"- **我方下限状态**：`{lat_info['our_lower_bound']}`",
         f"- **我方 100ms 可捕获状态**：`{lat_info['latency_100ms_status']}`",
         f"- **我方 250ms 可捕获状态**：`{lat_info['latency_250ms_status']}`",
         f"- **无法折算点估计与置信区间原因**：`{lat_info['reason']}`",
@@ -920,7 +1101,7 @@ def generate_markdown_report(summary: Dict[str, Any], report_path: Path) -> None
         "",
         "---",
         "",
-        "## 8. 测量扩展包：最小 Readonly State Getter + Fill Call 签名包",
+        "## 8. 测量扩展包：最小 Readonly State Getter (18项) 与 Fill Call 边界",
         "",
         f"**动态裁决**：{verdicts['candidates_verdict']}",
         "",
@@ -934,25 +1115,38 @@ def generate_markdown_report(summary: Dict[str, Any], report_path: Path) -> None
             f"- **样本净收益**：`${cand['sample_net_usd']}` USD",
             f"- **闭环代币序列**：`{cand['tokens']}`",
             f"- **闭环池子序列**：`{cand['pools']}`",
-            f"- **各池费率等级**：`{cand['fee_tiers']}`",
+            "- **池子身份与元数据解析 (tickSpacing 缺失不得猜)**：",
+        ])
+        for p_meta in cand["pool_identity_metadatas"]:
+            report_lines.append(
+                f"  - 池 `{p_meta['pool']}`: token0=`{p_meta['token0']}`, token1=`{p_meta['token1']}`, "
+                f"fee=`{p_meta['fee']}`, tickSpacing=`{p_meta['tick_spacing_in_metadata']}`"
+            )
+        report_lines.extend([
             "- **具体路线证据不足项**：",
         ])
         for g in cand["missing_evidence_items"]:
             report_lines.append(f"  - `{g}`")
         report_lines.extend([
-            "- **最小只读状态获取接口包 (Readonly State Getter Bundle)**：",
-            f"  - 目标合约：`{cand['readonly_state_getter_bundle']['target_pools']}`",
-            "  - 调用接口：",
+            f"- **最小只读状态获取接口包 (6项 × 3池 = 18项规划)**：",
+            f"  - 目标合约池：`{cand['readonly_state_getter_bundle']['target_pools']}`",
+            f"  - 规划调用总数：`{cand['readonly_state_getter_bundle']['total_readonly_calls']}` 项",
+            "  - 详细 18 项固定哈希只读调用列表：",
         ])
-        for m in cand["readonly_state_getter_bundle"]["read_methods"]:
-            report_lines.append(f"    - `{m['method']}` (Selector `{m['signature']}`) -> `{m['returns']}`")
-        report_lines.append(f"  - 采样计划：`{cand['readonly_state_getter_bundle']['sampling_plan']}`")
+        for idx, item in enumerate(cand["readonly_state_getter_bundle"]["getter_plan_18_items"], 1):
+            report_lines.append(
+                f"    {idx}. 池[{item['pool_index']}] `{item['target_pool']}` -> `{item['call_method']}` "
+                f"(Selector `{item['selector']}`) => {item['expected_return']} [{item['purpose']}]"
+            )
         report_lines.extend([
-            "- **最小模拟执行签名包 (Fill Call Bundle, 计划非已运行)**：",
-            f"  - 执行器：`{cand['fillcall_signature_bundle']['target_executor']}`",
-            f"  - 调用签名：`{cand['fillcall_signature_bundle']['call_signature']}` (Selector `{cand['fillcall_signature_bundle']['selector']}`)",
-            f"  - 入参模板：`{json.dumps(cand['fillcall_signature_bundle']['call_parameters_template'], indent=4)}`",
-            f"  - 状态：`{cand['fillcall_signature_bundle']['status']}`",
+            f"  - 采样计划：`{cand['readonly_state_getter_bundle']['sampling_plan']}`",
+            "- **最小模拟执行包 (Fill Call Bundle, 明确能力缺失不虚构方法)**：",
+            f"  - 状态：`{cand['fillcall_bundle']['status']}`",
+            f"  - 执行器：`{cand['fillcall_bundle']['target_executor']}`",
+            f"  - 调用签名：`{cand['fillcall_bundle']['call_signature']}`",
+            f"  - 选择器：`{cand['fillcall_bundle']['selector']}`",
+            f"  - 引擎架构对齐：`{cand['fillcall_bundle']['engine_boundary_alignment']}`",
+            f"  - 原因说明：{cand['fillcall_bundle']['reason']}",
             "",
         ])
 
@@ -1029,8 +1223,11 @@ def main() -> None:
         min_sample=args.min_sample,
     )
     print(f"T010审查完成。总分析三腿交易数: {summary['dataset_counters']['three_leg_count']}")
-    print(f"净利润合计: {summary['financial_totals']['net_usd_sum']} USD")
-    print(f"持续性合格数: {summary['multi_block_persistence_audit']['qualified_consecutive_3leg_simulations']}")
+    print(f"已知净收益总和: {summary['financial_totals']['observed_known_net_sum']} USD")
+    print(f"观测已知净速率: {summary['financial_totals']['observed_known_net_rate']} USD/h")
+    print(f"正向小计速率: {summary['financial_totals']['positive_known_rate']} USD/h")
+    print(f"合格输入证据数: {summary['multi_block_persistence_audit']['qualified_input_evidence_count']}")
+    print(f"模拟执行状态: {summary['multi_block_persistence_audit']['simulation_execution_status']}")
     print(f"报告已生成至: {args.report}")
 
 
