@@ -11,7 +11,7 @@ import tarfile
 
 REPO = Path(__file__).resolve().parents[2]
 B = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts")
-DELIVERY = B / "ops/t2/census/T009_shadowfill/terminalev_luna6"
+DELIVERY = B / "ops/t2/census/T009_shadowfill/terminalev_luna7"
 RUNTIME_STATE = B / "ops/t2/census/T009_shadowfill/stagebackpressure_luna1/runtime_state.json"
 UPSTREAM_ACCEPTANCE = B / "ops/t2/census/T009_shadowfill/ownerbudget_luna1/SOURCE_ACCEPTANCE.json"
 HELPER = "tools/chain_census/t009_terminal_ev_summary.py"
@@ -51,7 +51,7 @@ def main() -> None:
     source_root = runtime["source_root"]
     run_root = runtime["run_root"]
     run_dir = f"{run_root}/run"
-    helper_root = f"{run_root}/src_terminalev_luna6/package"
+    helper_root = f"{run_root}/src_terminalev_luna7/package"
     identities = [{"pid": p["pid"], "start_ticks": p["start_ticks"], "boot_id": runtime["linux_boot_id"]}
                   for p in runtime["processes"]]
     helper_sha = sha(REPO / HELPER)
@@ -103,7 +103,7 @@ def main() -> None:
                         "terminal_helper_sha256": helper_sha}
     write_json(pkg / "delivery_manifest.json", package_manifest)
     manifest_sha = sha(pkg / "delivery_manifest.json")
-    bundle = DELIVERY / "t009_terminalev_luna6_bundle.tar.gz"
+    bundle = DELIVERY / "t009_terminalev_luna7_bundle.tar.gz"
     if bundle.exists(): raise SystemExit(f"REFUSE_EXISTING_BUNDLE:{bundle}")
     with tarfile.open(bundle, "w:gz") as tar:
         for f in sorted(pkg.rglob("*")):
@@ -136,7 +136,7 @@ def main() -> None:
     }
     write_json(DELIVERY / "SOURCE_ACCEPTANCE_CANDIDATE.json", candidate)
     delivery = {
-        "task": "T009_TERMINAL_EV_SUMMARY_LUNA6", "status": "PREPARED_NOT_STARTED",
+        "task": "T009_TERMINAL_EV_SUMMARY_LUNA7", "status": "PREPARED_NOT_STARTED",
         "accepted": False, "runtime_started": False, "node_actions_count": 0,
         "worktree_tip": tip, "terminal_helper_sha256": helper_sha,
         "source_manifest_sha256_required_at_runtime": source_manifest_sha,

@@ -12,7 +12,7 @@ def put_json(path: Path, obj):
     path.write_text(json.dumps(obj, separators=(",", ":")) + "\n", encoding="utf-8")
 
 
-def fixture_run(monkeypatch, tmp_path):
+def fixture_run(monkeypatch, tmp_path, publish_upstream_reference=True):
     run = tmp_path / "run"
     source = tmp_path / "src"
     collector = run / "collector"
@@ -43,7 +43,8 @@ def fixture_run(monkeypatch, tmp_path):
                     "collector_sha256": ev.COLLECTOR_SHA, "owner_sha256": ev.OWNER_SHA}
     upstream_bytes = (json.dumps(upstream_obj, separators=(",", ":")) + "\n").encode()
     upstream = ev.upstream_reference_path(run)
-    upstream.write_bytes(upstream_bytes)
+    if publish_upstream_reference:
+        upstream.write_bytes(upstream_bytes)
     monkeypatch.setattr(ev, "UPSTREAM_ACCEPTANCE_SHA", hashlib.sha256(upstream_bytes).hexdigest())
     acceptance = ev.terminal_acceptance_path(run)
     put_json(acceptance, {"accepted": True, "accepted_source_only": True, "run_id": ev.RUN_ID,
@@ -133,6 +134,12 @@ def test_upstream_reference_bytes_must_match_bound_sha(monkeypatch, tmp_path):
     run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
     ref = ev.upstream_reference_path(run)
     ref.write_bytes(ref.read_bytes() + b" ")
+    with pytest.raises(ev.Reject, match="UPSTREAM_SOURCE_ACCEPTANCE_FILE_SHA256_MISMATCH"):
+        generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
+
+
+def test_missing_unique_upstream_reference_fails_closed(monkeypatch, tmp_path):
+    run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path, publish_upstream_reference=False)
     with pytest.raises(ev.Reject, match="UPSTREAM_SOURCE_ACCEPTANCE_FILE_SHA256_MISMATCH"):
         generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
 
