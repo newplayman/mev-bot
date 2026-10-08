@@ -82,6 +82,9 @@ def main() -> None:
     bundle_sha = sha(bundle)
     tests = DELIVERY / "tests.stdout.txt"
     if not tests.is_file(): raise SystemExit(f"MISSING_ACTUAL_TEST_STDOUT:{tests}")
+    test_output = tests.read_text(encoding="utf-8")
+    test_result = next((line.strip() for line in reversed(test_output.splitlines())
+                        if line.strip().startswith("=" ) and " passed" in line), "TEST_RESULT_NOT_FOUND")
     tip = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip()
     candidate = {
         "status": "AWAITING_PARENT_SOURCE_ACCEPTANCE", "accepted": False, "accepted_source_only": False,
@@ -102,7 +105,7 @@ def main() -> None:
         "worktree_tip": tip, "terminal_helper_sha256": helper_sha,
         "source_manifest_sha256_required_at_runtime": source_manifest_sha,
         "delivery_manifest_sha256": manifest_sha, "bundle_sha256": bundle_sha,
-        "tests": {"result": "see tests.stdout.txt", "stdout_sha256": sha(tests)},
+        "tests": {"result": test_result, "stdout_sha256": sha(tests)},
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
     }
     write_json(DELIVERY / "delivery.json", delivery)
@@ -112,7 +115,7 @@ def main() -> None:
 
 输入严格为 collector 的四个已确认 JSONL；拒绝 symlink、缺文件、损坏 JSON、进程 identity 未知/仍活跃和前后 inode/size/mtime/SHA 变化。额外普通输出（含现存 summary）忽略。Summary 明确将采集器未保存的 API 订单/open eligibility 分母、独立 valid-start、未提供 parentHash 链、完整净利费用证明写为 Unknown；gross 与 net 分开，n<5 为 DEGENERATE 并排除总判。
 
-实际验证：8 项本地测试通过；完整输出见 `tests.stdout.txt`。测试用外置 pytest basetemp 和 mock process/guard 注入，没有 CLI 测试 bypass。source-only 包与 candidate 已生成，`accepted=false`、`runtime_started=false`、`node_actions_count=0`；未 stage、未 SSH、未运行节点程序。
+实际验证：{test_result}；完整输出见 `tests.stdout.txt`。测试用外置 pytest basetemp 和 mock process/guard 注入，没有 CLI 测试 bypass。source-only 包与 candidate 已生成，`accepted=false`、`runtime_started=false`、`node_actions_count=0`；未 stage、未 SSH、未运行节点程序。
 
 父级重点复核：接受前确认 `source_manifest_sha256_required_at_runtime` 与 run 所附 parent-accepted manifest 完全一致；当前 candidate 明确未签署。
 '''
