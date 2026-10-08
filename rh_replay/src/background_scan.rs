@@ -26,6 +26,9 @@ impl WorkerFence {
 pub struct WorkerResult<R> {
     pub fence: WorkerFence,
     pub value: R,
+    pub submitted_ns: u64,
+    pub started_ns: u64,
+    pub finished_ns: u64,
 }
 #[derive(Debug)]
 pub enum SubmitError<S> {
@@ -49,6 +52,7 @@ pub enum PriorityStatus {
 struct Task<S> {
     fence: WorkerFence,
     snapshot: S,
+    submitted_ns: u64,
 }
 struct State {
     failure: AtomicU8,
@@ -87,6 +91,7 @@ impl<S: Send + 'static, R: Send + 'static> BackgroundScan<S, R> {
                     if worker_state.stop.load(Ordering::Acquire) {
                         break;
                     }
+                    let started_ns = rh_hotpath::clock::mono_ns();
                     let calculated = catch_unwind(AssertUnwindSafe(|| compute(task.snapshot)));
                     match calculated {
                         Ok(value) => {
@@ -98,6 +103,9 @@ impl<S: Send + 'static, R: Send + 'static> BackgroundScan<S, R> {
                             match result_tx.try_send(WorkerResult {
                                 fence: task.fence,
                                 value,
+                                submitted_ns: task.submitted_ns,
+                                started_ns,
+                                finished_ns: rh_hotpath::clock::mono_ns(),
                             }) {
                                 Ok(()) => {}
                                 Err(mpsc::TrySendError::Full(_)) => {
@@ -126,7 +134,7 @@ impl<S: Send + 'static, R: Send + 'static> BackgroundScan<S, R> {
         let Some(tx) = &self.tasks else {
             return Err(SubmitError::Closed(snapshot));
         };
-        match tx.try_send(Task { fence, snapshot }) {
+        match tx.try_send(Task { fence, snapshot, submitted_ns: rh_hotpath::clock::mono_ns() }) {
             Ok(()) => Ok(()),
             Err(mpsc::TrySendError::Full(task)) => Err(SubmitError::Full(task.snapshot)),
             Err(mpsc::TrySendError::Disconnected(task)) => Err(SubmitError::Closed(task.snapshot)),
@@ -270,6 +278,9 @@ mod tests {
         let result = await_result(&w);
         assert_eq!(result.value, 8);
         assert_eq!(result.fence, fence());
+        assert!(result.submitted_ns <= result.started_ns);
+        assert!(result.started_ns <= result.finished_ns);
+        assert!(result.finished_ns <= rh_hotpath::clock::mono_ns());
         release_tx.send(()).unwrap();
     }
     #[test]

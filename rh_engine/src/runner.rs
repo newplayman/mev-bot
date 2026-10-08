@@ -103,6 +103,7 @@ fn startup_anchor_is_still_current(
 }
 
 struct BlockFinalTimingWriter {
+    attempted: AtomicU64,
     tx: Option<SyncSender<serde_json::Value>>,
     dropped: Arc<AtomicU64>,
     worker: Option<std::thread::JoinHandle<std::io::Result<u64>>>,
@@ -131,13 +132,19 @@ impl BlockFinalTimingWriter {
             Ok(written)
         })?;
         Ok(Self {
+            attempted: AtomicU64::new(0),
             tx: Some(tx),
             dropped,
             worker: Some(worker),
         })
     }
 
-    fn record(&self, row: serde_json::Value) {
+    fn record(&self, mut row: serde_json::Value) {
+        let sequence=self.attempted.fetch_add(1,Ordering::Relaxed);
+        if let Some(object)=row.as_object_mut(){
+            object.insert("timing_record_sequence".into(),json!(sequence));
+            object.insert("diagnostic_records_dropped".into(),json!(self.dropped.load(Ordering::Acquire)));
+        }
         let Some(tx) = &self.tx else {
             return;
         };
@@ -155,6 +162,30 @@ impl BlockFinalTimingWriter {
             .join()
             .map_err(|_| std::io::Error::other("timing writer panicked"))??;
         Ok((written, self.dropped.load(Ordering::Acquire)))
+    }
+}
+
+#[cfg(test)]
+mod timing_observation_tests {
+    use super::*;
+    #[test]
+    fn bounded_writer_exposes_missing_record_without_requiring_footer() {
+        let (tx,rx)=sync_channel(1);
+        let writer=BlockFinalTimingWriter{attempted:AtomicU64::new(0),tx:Some(tx),
+            dropped:Arc::new(AtomicU64::new(0)),worker:None};
+        writer.record(json!({"record":"t023c_hot_complete","canonical_log_count":0}));
+        writer.record(json!({"record":"t023c_background_result","job_id":7}));
+        let first=rx.try_recv().unwrap();
+        assert_eq!(first["canonical_log_count"],0);
+        assert_eq!(first["timing_record_sequence"],0);
+        assert_eq!(first["diagnostic_records_dropped"],0);
+        writer.record(json!({"record":"t023c_hot_complete","canonical_log_count":0}));
+        let third=rx.try_recv().unwrap();
+        assert_eq!(third["timing_record_sequence"],2);
+        assert_eq!(third["diagnostic_records_dropped"],1);
+        assert_eq!(writer.dropped.load(Ordering::Acquire),1);
+        // No file or footer is needed to see this gap; the trailing in-flight job is
+        // still censored, so this is not a claim of complete experiment coverage.
     }
 }
 
@@ -1870,6 +1901,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     }
 
     pl.set_split_scan_enabled(args.t023c_split_scan);
+    if args.t023c_split_scan {
+        if let Some(writer)=&blockfinal_timing_writer {writer.record(pl.background_group_universe());}
+    }
     let background_scan=if args.t023c_split_scan {
         let gate_probe=gate.clone();
         pl.set_gate_in_flight_reader(Arc::new(move ||gate_probe.has_in_flight()));
@@ -2075,6 +2109,14 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                             "rpc-acquisition"
                         };
                         let block = verified.block();
+                        let quote_processing_start_ns = rh_hotpath::clock::mono_ns();
+                        let source_epoch = verified.epoch();
+                        let canonical_touched: Vec<_> = if args.t023c_split_scan {
+                            let pools: std::collections::BTreeSet<_>=verified.logs().iter()
+                                .map(|entry|rh_replay::pipeline::Pipeline::log_pool_id(&entry.log))
+                                .filter(|pool|pl.wl.pool_meta.contains_key(pool)).collect();
+                            pools.into_iter().collect()
+                        }else{Vec::new()};
                         let hash = verified.block_hash();
                         let verification_started_ns = verified.verification_started_ns();
                         let canonical_log_count = verified.logs().len();
@@ -2234,28 +2276,46 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                 }
                                 // Dispatch hot decisions first. Capture, serialization, failed
                                 // submission destruction and queueing are all charged below.
-                                if let (Some(worker),Some(anchor))=(&background_scan,background_anchor.as_ref()) {
+                                if let Some(worker)=&background_scan {
                                     let capture_start=rh_hotpath::clock::mono_ns();
-                                    let snapshot=if evaluation.candidate_count==0 && !stop_flag.load(Ordering::Acquire)
-                                        && !gate.has_in_flight() && !gate.is_outcome_ack_pending() && !gate.is_halted() {
-                                        pl.prepare_background_pair(anchor,&evaluation)
-                                    }else{None};
-                                    let status=if let Some(snapshot)=snapshot {
-                                        let fence=snapshot.fence();
-                                        match worker.try_submit(fence,snapshot) {
-                                            Ok(())=>"submitted",
-                                            Err(rh_replay::background_scan::SubmitError::Full(_))=>"queue_full_dropped",
-                                            Err(_)=>{pl.revoke_background_frame();"worker_failed"},
-                                        }
-                                    }else{"no_cold_group_or_hot_priority"};
+                                    let observation=pl.background_group_observation(&evaluation);
+                                    let touched_observation=pl.canonical_touched_observation(&canonical_touched);
+                                    let cold_count=observation["cold_eligible_group_count"].as_u64().unwrap_or(0);
+                                    let mut selected_group=None;
+                                    let mut selected_job=None;
+                                    let status=if evaluation.candidate_count>0 {"hot_priority"}
+                                        else if stop_flag.load(Ordering::Acquire) {"stop_requested"}
+                                        else if gate.has_in_flight() || gate.is_outcome_ack_pending() || gate.is_halted(){"gate_blocked"}
+                                        else if let Some(anchor)=background_anchor.as_ref() {
+                                            if let Some(snapshot)=pl.prepare_background_pair(anchor,&evaluation) {
+                                                selected_group=Some(snapshot.group_id);
+                                                selected_job=Some(snapshot.job_id);
+                                                let fence=snapshot.fence();
+                                                match worker.try_submit(fence,snapshot) {
+                                                    Ok(())=>"submitted",
+                                                    Err(rh_replay::background_scan::SubmitError::Full(_))=>"queue_full_dropped",
+                                                    Err(_)=>{pl.revoke_background_frame();"worker_failed"},
+                                                }
+                                            }else if cold_count==0 {"no_coverage_ready_cold_group"}
+                                            else {"capture_authority_rejected"}
+                                        }else{"empty_anchor_or_catchup"};
+                                    let remaining_drop_started=rh_hotpath::clock::mono_ns();
+                                    drop(evaluation);
                                     let finished=rh_hotpath::clock::mono_ns();
                                     if let Some(writer)=&blockfinal_timing_writer {
-                                        writer.record(json!({"record":"t023c_hot_complete","block":block,
+                                        writer.record(json!({"record":"t023c_hot_complete","schema_version":2,
+                                            "block":block,"epoch":source_epoch,
                                             "block_hash":rh_replay::types::format_b256(&hash),
+                                            "canonical_log_count":canonical_log_count,"touched":touched_observation,
+                                            "group_coverage":observation,"selected_group_id":selected_group,"selected_job_id":selected_job,
                                             "eval_start_ns":eval_start_ns,"eval_end_ns":eval_end_ns,
-                                            "whole_complete_ns":finished,"capture_submit_drop_ns":finished.saturating_sub(capture_start),
-                                            "whole_quote_processing_ns":finished.saturating_sub(eval_start_ns),
-                                            "background_status":status,"worker_priority":format!("{:?}",worker.priority_status())}));
+                                            "whole_complete_ns":finished,"capture_observe_submit_drop_ns":finished.saturating_sub(capture_start),
+                                            "remaining_evaluation_drop_ns":finished.saturating_sub(remaining_drop_started),
+                                            "whole_quote_processing_ns":finished.saturating_sub(quote_processing_start_ns),
+                                            "quote_processing_start_ns":quote_processing_start_ns,
+                                            "timing_end":"after-final-evaluation-drop-before-this-row-construction-and-enqueue",
+                                            "background_status":status,"worker_dropped_results":worker.dropped_results(),
+                                            "worker_priority":format!("{:?}",worker.priority_status())}));
                                     }
                                 }
                             }
@@ -2539,10 +2599,18 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         let source_block=result.value.fence.block;
                         let source_hash=result.value.fence.block_hash;
                         let source_ready=result.value.source_ready_ns;
+                        let group_id=result.value.group_id;
+                        let job_id=result.value.job_id;
+                        let source_epoch=result.fence.epoch;
+                        let submitted_ns=result.submitted_ns;
+                        let started_ns=result.started_ns;
+                        let worker_finished_ns=result.finished_ns;
                         let mut dispatched=0usize;
                         let status=if rh_hotpath::node::node_source_invalid()
                             || rh_hotpath::node::latest_node_head()>source_block {
-                            pl.revoke_background_frame();"source_advanced".to_string()
+                            pl.revoke_background_frame();
+                            drop(result);
+                            "source_advanced".to_string()
                         }else {
                             match pl.admit_background_pair(result.value) {
                                 Err(reason)=>reason.to_string(),
@@ -2558,7 +2626,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                                 t_order_built:signal.order_built_ns.unwrap_or(admission_started),
                                                 t_feed_arrival:None,detected_at_utc:pl.now_wall};
                                             if let Some(writer)=&blockfinal_timing_writer {
-                                                writer.record(json!({"record":"t023c_background_plan","lane":"background",
+                                                writer.record(json!({"record":"t023c_background_plan","schema_version":2,"lane":"background",
+                                                    "group_id":group_id,"job_id":job_id,"epoch":source_epoch,
                                                     "block":source_block,"block_hash":rh_replay::types::format_b256(&source_hash),
                                                     "source_ready_ns":source_ready,"emitted_ns":rh_hotpath::clock::mono_ns(),
                                                     "plan_bytes_hex":hex::encode(serde_json::to_vec(&order).expect("order JSON"))}));
@@ -2575,7 +2644,12 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         };
                         if let Some(writer)=&blockfinal_timing_writer {
                             let finished=rh_hotpath::clock::mono_ns();
-                            writer.record(json!({"record":"t023c_background_result","block":source_block,
+                            writer.record(json!({"record":"t023c_background_result","schema_version":2,"block":source_block,
+                                "group_id":group_id,"job_id":job_id,"epoch":source_epoch,"submitted_ns":submitted_ns,
+                                "worker_started_ns":started_ns,"worker_finished_ns":worker_finished_ns,
+                                "worker_compute_ns":worker_finished_ns.saturating_sub(started_ns),
+                                "queue_wait_ns":started_ns.saturating_sub(submitted_ns),
+                                "result_wait_ns":admission_started.saturating_sub(worker_finished_ns),
                                 "block_hash":rh_replay::types::format_b256(&source_hash),
                                 "source_ready_ns":source_ready,"admit_start_ns":admission_started,"admit_done_ns":finished,
                                 "admit_dispatch_drop_ns":finished.saturating_sub(admission_started),"status":status,

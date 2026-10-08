@@ -484,6 +484,8 @@ struct BackgroundDependencies {
     clock_mode: crate::clock::ClockMode,
 }
 pub struct BackgroundPairSnapshot {
+    pub group_id: usize,
+    pub job_id: u64,
     fence: crate::background_scan::WorkerFence,
     pairs: Vec<(PoolId, PoolId)>,
     anchor: DecodedLog,
@@ -492,6 +494,8 @@ pub struct BackgroundPairSnapshot {
     audit_bucket: (i64,u64),
 }
 pub struct BackgroundPairResult {
+    pub group_id: usize,
+    pub job_id: u64,
     pub fence: crate::background_scan::WorkerFence,
     pub pairs: Vec<(PoolId, PoolId)>,
     pub source_ready_ns: u64,
@@ -570,7 +574,7 @@ impl BackgroundPairSnapshot {
                 SignalOutcome::Candidate(cand)=>signals.push(p.build_candidate_order(*cand,self.anchor.block,self.anchor.log_index)),
             }
         }
-        BackgroundPairResult {fence:self.fence,pairs:self.pairs,source_ready_ns:deps.now_ns,
+        BackgroundPairResult {group_id:self.group_id,job_id:self.job_id,fence:self.fence,pairs:self.pairs,source_ready_ns:deps.now_ns,
             dependencies:self.dependencies,signals,suppressed,captured_real_ns:self.captured_real_ns,audit_charge:p.audit_bucket_count.saturating_sub(initial_count)}
     }
 }
@@ -687,6 +691,8 @@ pub struct Pipeline<'w> {
     split_scan_enabled: bool,
     background_cursor: usize,
     background_groups: Vec<Vec<PoolId>>,
+    observation_group_memberships: HashMap<PoolId,Vec<usize>>,
+    observation_job_id: u64,
     background_revoked: bool,
     last_hot_candidate_frame: Option<(u64,u64,[u8;32])>,
     liquidity_event_ledger: VecDeque<DecodedLog>,
@@ -975,6 +981,8 @@ impl<'w> Pipeline<'w> {
             split_scan_enabled: false,
             background_cursor: 0,
             background_groups: Vec::new(),
+            observation_group_memberships: HashMap::new(),
+            observation_job_id: 0,
             background_revoked: true,
             last_hot_candidate_frame: None,
             liquidity_event_ledger: VecDeque::new(),
@@ -1018,7 +1026,49 @@ impl<'w> Pipeline<'w> {
                 let mut pools=pools.clone();pools.sort();pools.dedup();pools
             }).filter(|pools|pools.len()>1).collect();
             self.background_groups=groups.into_iter().collect();
+            for (index,group) in self.background_groups.iter().enumerate(){
+                for pool in group { self.observation_group_memberships.entry(*pool).or_default().push(index); }
+            }
         }
+    }
+
+    /// Stable ordinal identities are bound to this immutable startup universe.
+    pub fn background_group_universe(&self) -> serde_json::Value {
+        serde_json::json!({"record":"t023c_group_universe","groups":self.background_groups.iter().enumerate()
+            .map(|(id,pools)|serde_json::json!({"group_id":id,"pools":pools.iter().map(pid_key).collect::<Vec<_>>()})).collect::<Vec<_>>()})
+    }
+
+    /// Read-only denominator: state-ready with original coverage proof; excludes neither
+    /// fees nor profitability. No tick contents are traversed and no solver is invoked.
+    pub fn background_group_observation(&self, hot:&BlockEvaluation) -> serde_json::Value {
+        let mut hot_groups=HashSet::new();
+        for (a,b) in &hot.evaluated_pairs {
+            if let (Some(left),Some(right))=(self.observation_group_memberships.get(a),self.observation_group_memberships.get(b)) {
+                for id in left { if right.binary_search(id).is_ok(){hot_groups.insert(*id);} }
+            }
+        }
+        let mut ready=Vec::new(); let mut cold=Vec::new();
+        for (id,group) in self.background_groups.iter().enumerate() {
+            let mut state_count=0usize;let mut coverage_valid=true;
+            for pool in group {
+                if self.store.states.contains_key(pool) {
+                    state_count+=1;
+                    coverage_valid &= self.pair_window_coverage_error(hot.block,pool,pool).is_none();
+                }
+            }
+            if state_count>=2 && coverage_valid {
+                ready.push(id);if !hot_groups.contains(&id){cold.push(id);}
+            }
+        }
+        serde_json::json!({"coverage_ready_group_count":ready.len(),"coverage_ready_group_ids":ready,
+            "cold_eligible_group_count":cold.len(),"cold_eligible_group_ids":cold,
+            "denominator":"store-ready-and-original-coverage-only"})
+    }
+
+    pub fn canonical_touched_observation(&self, pools:&[PoolId]) -> serde_json::Value {
+        let windows:Vec<_>=pools.iter().filter_map(|pool|self.lss.windows.get(&pid_key(pool))
+            .map(|window|serde_json::json!({"pool":pid_key(pool),"tick_len":window.window.ticks.len()}))).collect();
+        serde_json::json!({"touched_pool_count":pools.len(),"touched_window_count":windows.len(),"touched_windows":windows})
     }
 
     /// Independent reference classification from decoded canonical logs and current Store.
@@ -1132,7 +1182,8 @@ impl<'w> Pipeline<'w> {
         if hot.candidate_count>0 { self.last_hot_candidate_frame=Some((epoch,block,hash)); }
         if self.background_groups.is_empty(){return None;}
         for _ in 0..self.background_groups.len() {
-            let group=&self.background_groups[self.background_cursor%self.background_groups.len()];
+            let group_id=self.background_cursor%self.background_groups.len();
+            let group=&self.background_groups[group_id];
             self.background_cursor=self.background_cursor.wrapping_add(1);
             let pools:Vec<_>=group.iter().copied().filter(|pid|self.store.states.contains_key(pid)).collect();
             let mut pairs=Vec::new();
@@ -1146,7 +1197,8 @@ impl<'w> Pipeline<'w> {
             let (tax,persistence,fees,tax_keys,persistence_keys,factories)=self.background_group_resources(&pairs);
             let dedup_keys=self.background_group_dedup_keys(&pairs);
             let dedup_entries=dedup_keys.iter().filter_map(|key|self.local2_last_quoted.get(key).map(|value|(key.clone(),value.clone()))).collect();
-            return Some(BackgroundPairSnapshot {
+            self.observation_job_id=self.observation_job_id.wrapping_add(1);
+            return Some(BackgroundPairSnapshot {group_id,job_id:self.observation_job_id,
                 fence:crate::background_scan::WorkerFence{epoch,block,block_hash:hash},pairs,anchor:anchor.clone(),
                 dependencies:Arc::new(BackgroundDependencies {
                     states,windows,market:self.market.clone(),tax,persistence,fees,flash:self.flashloan_caps.clone(),
@@ -4153,6 +4205,32 @@ mod block_final_tests {
     }
 
     #[test]
+    fn background_observation_denominator_is_read_only_and_empty_batch_visible() {
+        let cfg=Config::default();let mut wl=watchlist();
+        for meta in wl.pool_meta.values_mut(){meta.is_v3=false;meta.is_v4=false;}
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.set_split_scan_enabled(true);
+        p.apply_log_state(&sync(0xaa,1,2000));p.apply_log_state(&sync(0xbb,2,2000));
+        let mut hot=p.apply_verified_batch_state_only(batch(vec![])).unwrap();
+        let before=(p.background_cursor,p.audit_bucket_sec,p.audit_bucket_count,p.local2_last_quoted.clone());
+        let obs=p.background_group_observation(&hot);
+        assert_eq!(obs["coverage_ready_group_count"],1);assert_eq!(obs["cold_eligible_group_count"],1);
+        let a=PoolId::Address([0xaa;20]);let b=PoolId::Address([0xbb;20]);
+        hot.evaluated_pairs=vec![(a,b)];
+        let touched=p.background_group_observation(&hot);
+        assert_eq!(touched["coverage_ready_group_count"],1);assert_eq!(touched["cold_eligible_group_count"],0);
+        assert_eq!(before,(p.background_cursor,p.audit_bucket_sec,p.audit_bucket_count,p.local2_last_quoted.clone()));
+        assert_eq!(p.background_group_universe()["groups"][0]["group_id"],0);
+        p.store.states.get_mut(&b).unwrap().block_number=101;
+        assert_eq!(p.background_group_observation(&hot)["coverage_ready_group_count"],0);
+        let mut window=LocalTickWindow::default();window.ticks.insert(60,1);window.ticks.insert(-60,-1);
+        p.lss.windows.insert(pid_key(&a),LocalWindow::new(window));
+        let shape=p.canonical_touched_observation(&[a,b]);
+        assert_eq!(shape["touched_pool_count"],2);assert_eq!(shape["touched_window_count"],1);
+        assert_eq!(shape["touched_windows"][0]["tick_len"],2);
+    }
+
+    #[test]
     fn background_cow_liquidity_preserves_snapshot_and_old_serialization() {
         let cfg=Config::default();let wl=watchlist();
         let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
@@ -4218,7 +4296,7 @@ mod block_final_tests {
             let dependency_bytes=0; // Typed frame; no owner serialization.
             // Empty result isolates owner fence cost from the arbitrage solver. It is not
             // an execution/coverage test and never becomes an order.
-            let result=BackgroundPairResult{fence:snapshot.fence,pairs:snapshot.pairs.clone(),source_ready_ns:2000,dependencies:Arc::clone(&snapshot.dependencies),signals:vec![],suppressed:vec![],captured_real_ns:rh_hotpath::clock::mono_ns(),audit_charge:0};
+            let result=BackgroundPairResult{group_id:snapshot.group_id,job_id:snapshot.job_id,fence:snapshot.fence,pairs:snapshot.pairs.clone(),source_ready_ns:2000,dependencies:Arc::clone(&snapshot.dependencies),signals:vec![],suppressed:vec![],captured_real_ns:rh_hotpath::clock::mono_ns(),audit_charge:0};
             let drop_start=std::time::Instant::now();drop(snapshot);let drop_us=drop_start.elapsed().as_micros();
             let admit_start=std::time::Instant::now();let status=p.admit_background_pair(result);let admit_us=admit_start.elapsed().as_micros();
             rows.push(serde_json::json!({"trial":trial,"capture_us":capture_us,"drop_us":drop_us,"admit_us":admit_us,"whole_capture_admit_drop_us":whole_started.elapsed().as_micros(),"status":format!("{:?}",status.as_ref().map(|v|v.len())),"dependency_bytes":dependency_bytes}));
