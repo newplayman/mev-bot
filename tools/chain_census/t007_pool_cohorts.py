@@ -114,6 +114,40 @@ def parse_shadow_candidates(candidates_path: str) -> Tuple[Dict[int, Dict[str, A
     return plans_by_seq, sha256, anomalies
 
 
+def normalize_addr(addr: Any) -> str:
+    """规范化以太坊地址为小写且带 0x 前缀。"""
+    s = str(addr or "").strip().lower()
+    if s.startswith("0x"):
+        return s
+    return "0x" + s
+
+
+def parse_hex_int(val: Any) -> int:
+    """安全解析十六进制或整数值。"""
+    if isinstance(val, int):
+        return val
+    s = str(val or "0x0").strip()
+    return int(s, 16)
+
+
+def check_address_padding(topic_hex: str) -> bool:
+    """验证 32 字节 topic 中的地址 padding 前 12 字节（24 个 hex 字符）全为 0。"""
+    clean = str(topic_hex or "").lower().strip()
+    if clean.startswith("0x"):
+        clean = clean[2:]
+    if len(clean) != 64:
+        return False
+    return clean[:24] == "0" * 24
+
+
+def extract_address_from_topic(topic_hex: str) -> str:
+    """从 32 字节 topic 中提取规范化的 20 字节地址。"""
+    clean = str(topic_hex or "").lower().strip()
+    if clean.startswith("0x"):
+        clean = clean[2:]
+    return "0x" + clean[-40:]
+
+
 def parse_simulation_results(
     fillsim_path: str,
     tracegas_path: str,
@@ -122,11 +156,16 @@ def parse_simulation_results(
 ) -> Tuple[Dict[Tuple[int, int], Dict[str, Any]], str, str, List[str]]:
     """
     解析 fillsim.jsonl 与 tracegas.jsonl。
-    严格对齐 104 行模拟记录：
-    - utf-8 calldata sha256、block_hash、from、to、gas_limit 校验；
-    - rpc_ok exactTrue 校验；
-    - topic0 事件解码；
-    - 原生毛利与条件 USD 计算。
+    严格对齐模拟记录（拒绝 zip/min_len indexed 对齐，使用精确 SHA/identity 映射）：
+    - 键包含：(exact utf-8 calldata sha256, target_block_hash, from, to, gas_limit, value)；
+    - tracegas sidecar 冲突检测：出现重复 key 立即标为 conflict 并判定为 UNKNOWN 排除；
+    - 严格 gas 检验：raw_root_gas_hex == typed_int <= request_gas <= 2_000_000，不轻信 gas_status VALID；
+    - 严格 RPC 检验：tracegas rpc_ok exactTrue, require_canonical exactTrue, fillsim eth_call.ok & debug_trace_call.ok exactTrue；
+    - ArbExecuted (E)：已知 executor, exact 3 topics, 干净地址 padding, exact 4 hex words, direction uint8 (0/1),
+      深度绑定 plan (tokenQuote, tokenBase, direction, amountIn, minProfit 全字段严格校验)；
+    - ArbSkipped (S)：已知 executor, exact 1 topic, exact 2 hex words, uint8 guardIndex 与 guards 长度一致；
+    - 混合或重复事件 (E+S / repeated)：直接判定为 UNKNOWN 并排除；
+    - 缺失/异常严格记为 UNKNOWN，严禁 sneak 0。
     """
     fillsim_sha = compute_sha256(fillsim_path)
     tracegas_sha = compute_sha256(tracegas_path)
@@ -138,107 +177,286 @@ def parse_simulation_results(
     with open(tracegas_path, "r", encoding="utf-8") as f:
         tracegas_lines = [json.loads(line) for line in f if line.strip()]
 
-    if len(fillsim_lines) != len(tracegas_lines):
-        anomalies.append(f"fillsim 行数 ({len(fillsim_lines)}) 与 tracegas 行数 ({len(tracegas_lines)}) 不匹配")
+    # 阶段一：建立 tracegas sidecar 映射表
+    # key: (calldata_sha, block_hash, from_addr, to_addr, gas_limit_int, value_int)
+    tracegas_by_key: Dict[Tuple[str, str, str, str, int, int], Dict[str, Any]] = {}
+    tracegas_conflicts: Set[Tuple[str, str, str, str, int, int]] = set()
 
-    min_len = min(len(fillsim_lines), len(tracegas_lines))
-    sim_results: Dict[Tuple[int, int], Dict[str, Any]] = {}
-
-    for i in range(min_len):
-        f_rec = fillsim_lines[i]
-        t_rec = tracegas_lines[i]
-
-        seq = f_rec.get("candidate_seq")
-        if seq is None:
-            anomalies.append(f"fillsim 第 {i+1} 行缺少 candidate_seq")
+    for line_no, t_rec in enumerate(tracegas_lines, 1):
+        tg_sha = str(t_rec.get("call_data_sha256") or "").lower().strip()
+        tg_block_hash = str(t_rec.get("block_hash") or "").lower().strip()
+        tg_from = normalize_addr(t_rec.get("from"))
+        tg_to = normalize_addr(t_rec.get("to"))
+        try:
+            tg_gas_limit = parse_hex_int(t_rec.get("gas_limit_raw") if t_rec.get("gas_limit_raw") is not None else t_rec.get("gas_limit_int"))
+            tg_value = parse_hex_int(t_rec.get("value"))
+        except (ValueError, TypeError) as e:
+            anomalies.append(f"tracegas 第 {line_no} 行 gas_limit 或 value 解析失败: {e}")
             continue
 
-        if seq not in plans_by_seq:
-            anomalies.append(f"fillsim 第 {i+1} 行 candidate_seq {seq} 不在 plan_built 中 (missing candidate)")
+        tg_key = (tg_sha, tg_block_hash, tg_from, tg_to, tg_gas_limit, tg_value)
+        if tg_key in tracegas_by_key:
+            tracegas_conflicts.add(tg_key)
+            anomalies.append(f"tracegas 第 {line_no} 行出现重复 sidecar key 冲突: {tg_key}")
+        else:
+            tracegas_by_key[tg_key] = t_rec
 
-        calldata = f_rec.get("calldata", "")
-        calldata_utf8_sha = hashlib.sha256(calldata.encode("utf-8")).hexdigest()
-        tg_sha = t_rec.get("call_data_sha256")
-        if calldata_utf8_sha != tg_sha:
-            anomalies.append(f"第 {i+1} 行 calldata sha256 不匹配: {calldata_utf8_sha} != {tg_sha}")
+    # 阶段二：解析 fillsim 并通过 exact key 匹配 sidecar
+    sim_results: Dict[Tuple[int, int], Dict[str, Any]] = {}
+    fillsim_keys_seen: Set[Tuple[int, int]] = set()
 
-        target_hash = f_rec.get("target_block_hash")
-        tg_block_hash = t_rec.get("block_hash")
-        if target_hash != tg_block_hash:
-            anomalies.append(f"第 {i+1} 行 target_block_hash 不匹配: {target_hash} != {tg_block_hash}")
-
-        if t_rec.get("rpc_ok") is not True:
-            anomalies.append(f"第 {i+1} 行 tracegas rpc_ok 非 True: {t_rec.get('rpc_ok')}")
-
-        if t_rec.get("gas_status") != "VALID":
-            anomalies.append(f"第 {i+1} 行 tracegas gas_status 非 VALID: {t_rec.get('gas_status')}")
-
+    for line_no, f_rec in enumerate(fillsim_lines, 1):
+        seq = f_rec.get("candidate_seq")
+        order_id = f_rec.get("order_id")
+        pipeline = f_rec.get("pipeline")
         q_block = f_rec.get("quote_block")
         t_block = f_rec.get("target_block")
-        if q_block is None or t_block is None:
-            anomalies.append(f"第 {i+1} 行缺少 quote_block 或 target_block")
+
+        if seq is None or q_block is None or t_block is None:
+            anomalies.append(f"fillsim 第 {line_no} 行缺少关键元数据 (seq/quote_block/target_block)")
             continue
+
         offset = t_block - q_block
+        sim_key = (seq, offset)
 
-        key = (seq, offset)
-        if key in sim_results:
-            anomalies.append(f"候选 {seq} offset {offset} 存在重复冲突 (第 {i+1} 行)")
+        calldata = f_rec.get("calldata", "")
+        calldata_utf8_sha = hashlib.sha256(calldata.encode("utf-8")).hexdigest().lower()
+        target_hash = str(f_rec.get("target_block_hash") or "").lower().strip()
+        f_from = normalize_addr(f_rec.get("from"))
+        f_to = normalize_addr(f_rec.get("to"))
+        try:
+            f_gas = parse_hex_int(f_rec.get("gas"))
+            f_val = parse_hex_int(f_rec.get("value"))
+        except (ValueError, TypeError) as e:
+            anomalies.append(f"fillsim 第 {line_no} 行 gas 或 value 解析失败: {e}")
+            f_gas = -1
+            f_val = -1
+
+        sidecar_lookup_key = (calldata_utf8_sha, target_hash, f_from, f_to, f_gas, f_val)
+
+        is_conflict = False
+        if sim_key in fillsim_keys_seen:
+            anomalies.append(f"fillsim 候选 {seq} offset {offset} 出现重复冲突 (第 {line_no} 行)")
+            is_conflict = True
+        fillsim_keys_seen.add(sim_key)
+
+        if seq not in plans_by_seq:
+            anomalies.append(f"fillsim 第 {line_no} 行 candidate_seq {seq} 不在 plan_built 中 (missing candidate)")
+            is_conflict = True
+
+        t_rec = None
+        if sidecar_lookup_key in tracegas_conflicts:
+            anomalies.append(f"fillsim 第 {line_no} 行匹配到存在重复冲突的 tracegas sidecar: {sidecar_lookup_key}")
+            is_conflict = True
+        elif sidecar_lookup_key not in tracegas_by_key:
+            anomalies.append(f"fillsim 第 {line_no} 行在 tracegas 中未找到精确匹配的 sidecar key: {sidecar_lookup_key}")
+            is_conflict = True
+        else:
+            t_rec = tracegas_by_key[sidecar_lookup_key]
+
+        # 严格 gas 检验：raw_root_gas_hex == typed_int <= request_gas <= 2m
+        gas_valid = False
+        root_gas_used = None
+        if t_rec and not is_conflict:
+            raw_gas_hex = t_rec.get("root_gas_used_raw")
+            gas_int = t_rec.get("root_gas_used_int")
+            limit_int = t_rec.get("gas_limit_int")
+            tg_rpc_ok = t_rec.get("rpc_ok")
+            tg_require_canonical = t_rec.get("require_canonical")
+
+            try:
+                raw_int = int(str(raw_gas_hex or "0x0"), 16)
+            except ValueError:
+                raw_int = -1
+
+            if raw_int != gas_int:
+                anomalies.append(f"fillsim 第 {line_no} 行 tracegas raw_gas_hex != typed_int ({raw_int} != {gas_int})")
+            elif not (isinstance(gas_int, int) and isinstance(limit_int, int) and 0 <= gas_int <= limit_int <= 2_000_000):
+                anomalies.append(f"fillsim 第 {line_no} 行 tracegas gas 不满足 0 <= {gas_int} <= {limit_int} <= 2000000")
+            elif tg_rpc_ok is not True:
+                anomalies.append(f"fillsim 第 {line_no} 行 tracegas rpc_ok 非 True: {tg_rpc_ok}")
+            elif tg_require_canonical is not True:
+                anomalies.append(f"fillsim 第 {line_no} 行 tracegas require_canonical 非 True: {tg_require_canonical}")
+            else:
+                gas_valid = True
+                root_gas_used = gas_int
+
+        # 严格 RPC 检验：both RPC ok exactTrue
+        fs_rpc_ok = False
+        if not is_conflict:
+            eth_call_ok = f_rec.get("eth_call", {}).get("ok")
+            debug_trace_ok = f_rec.get("debug_trace_call", {}).get("ok")
+            if eth_call_ok is not True or debug_trace_ok is not True:
+                anomalies.append(f"fillsim 第 {line_no} 行 eth_call.ok ({eth_call_ok}) 或 debug_trace_call.ok ({debug_trace_ok}) 非 True")
+            else:
+                fs_rpc_ok = True
+
+        # 若存在冲突、gas 校验失败或 RPC 失败，直接判定为 UNKNOWN 并排除 (excluded)
+        if is_conflict or not gas_valid or not fs_rpc_ok:
+            sim_results[sim_key] = {
+                "seq": seq,
+                "order_id": order_id,
+                "pipeline": pipeline,
+                "quote_block": q_block,
+                "target_block": t_block,
+                "offset": offset,
+                "status": "UNKNOWN",
+                "excluded": True,
+                "raw_profit_native": None,
+                "quote_token": None,
+                "conditional_usd": None,
+                "usd_unconvertible_reason": "记录校验失败或存在冲突，判定为 UNKNOWN 并排除",
+                "root_gas_used": root_gas_used,
+            }
             continue
 
+        # 解码与验证 events
         events = f_rec.get("events", [])
+        plan_data = plans_by_seq.get(seq, {})
+        plan_inner = plan_data.get("plan", {})
+        cand_guards = plan_data.get("guards", [])
+
         status = "UNKNOWN"
         raw_profit_native: Optional[int] = None
         decoded_quote_token: Optional[str] = None
         executed_events_count = 0
         skipped_events_count = 0
+        event_decode_error = False
 
         for ev in events:
             raw_ev = ev.get("raw", {})
-            topics = [t.lower() for t in raw_ev.get("topics", [])]
+            emitter = normalize_addr(raw_ev.get("address"))
+            topics = [str(t).lower().strip() for t in raw_ev.get("topics", [])]
+            data_hex = str(raw_ev.get("data", "")).strip()
+            if data_hex.startswith("0x") or data_hex.startswith("0X"):
+                data_hex = data_hex[2:]
+
             if not topics:
                 continue
-            if topics[0] == TOPIC0_ARB_EXECUTED.lower():
+
+            top0 = topics[0]
+            if top0 == TOPIC0_ARB_EXECUTED.lower():
                 executed_events_count += 1
-                if executed_events_count == 1:
-                    status = "E"
-                    if len(topics) >= 2:
-                        topic1_clean = topics[1].strip()
-                        if len(topic1_clean) >= 40:
-                            decoded_quote_token = "0x" + topic1_clean[-40:].lower()
-                        else:
-                            decoded_quote_token = f"0x{topic1_clean.replace('0x', ''):0>40}".lower()
-                    data_hex = raw_ev.get("data", "").strip()
-                    if data_hex.startswith("0x") or data_hex.startswith("0X"):
-                        data_hex = data_hex[2:]
-                    if len(data_hex) >= 256:
-                        # 4th word: offset 192..256
-                        profit_hex = data_hex[192:256]
-                        try:
-                            raw_profit_native = int(profit_hex, 16)
-                        except ValueError:
-                            raw_profit_native = None
-            elif topics[0] == TOPIC0_ARB_SKIPPED.lower():
+                if emitter != KNOWN_EXECUTOR.lower():
+                    anomalies.append(f"第 {line_no} 行 ArbExecuted emitter 地址不匹配: {emitter} != {KNOWN_EXECUTOR}")
+                    event_decode_error = True
+                    continue
+                if len(topics) != 3:
+                    anomalies.append(f"第 {line_no} 行 ArbExecuted topics 数量不为 3: {len(topics)}")
+                    event_decode_error = True
+                    continue
+                if not check_address_padding(topics[1]):
+                    anomalies.append(f"第 {line_no} 行 ArbExecuted topic1 tokenQuote address padding 异常: {topics[1]}")
+                    event_decode_error = True
+                    continue
+                if not check_address_padding(topics[2]):
+                    anomalies.append(f"第 {line_no} 行 ArbExecuted topic2 tokenBase address padding 异常: {topics[2]}")
+                    event_decode_error = True
+                    continue
+                if len(data_hex) != 256:
+                    anomalies.append(f"第 {line_no} 行 ArbExecuted data 长度不为 256 hex chars: {len(data_hex)}")
+                    event_decode_error = True
+                    continue
+
+                dir_word = data_hex[0:64]
+                if dir_word[:62] != "0" * 62:
+                    anomalies.append(f"第 {line_no} 行 ArbExecuted direction padding 异常: {dir_word}")
+                    event_decode_error = True
+                    continue
+                dec_direction = int(dir_word, 16)
+                if not (0 <= dec_direction <= 255):
+                    anomalies.append(f"第 {line_no} 行 ArbExecuted direction 超出 uint8 范围: {dec_direction}")
+                    event_decode_error = True
+                    continue
+
+                dec_amount_in = int(data_hex[64:128], 16)
+                dec_min_profit = int(data_hex[128:192], 16)
+                dec_realized_profit = int(data_hex[192:256], 16)
+
+                dec_quote = extract_address_from_topic(topics[1])
+                dec_base = extract_address_from_topic(topics[2])
+
+                # 与实际 plan 进行全字段严格绑定
+                p_quote = normalize_addr(plan_inner.get("tokenQuote"))
+                p_base = normalize_addr(plan_inner.get("tokenBase"))
+                p_dir = plan_inner.get("direction")
+                p_amount_in = parse_hex_int(plan_inner.get("amountIn"))
+                p_min_profit = parse_hex_int(plan_inner.get("minProfit"))
+
+                if dec_quote != p_quote:
+                    anomalies.append(f"第 {line_no} 行 tokenQuote 与 plan 不匹配: {dec_quote} != {p_quote}")
+                    event_decode_error = True
+                if dec_base != p_base:
+                    anomalies.append(f"第 {line_no} 行 tokenBase 与 plan 不匹配: {dec_base} != {p_base}")
+                    event_decode_error = True
+                if dec_direction != p_dir:
+                    anomalies.append(f"第 {line_no} 行 direction 与 plan 不匹配: {dec_direction} != {p_dir}")
+                    event_decode_error = True
+                if dec_amount_in != p_amount_in:
+                    anomalies.append(f"第 {line_no} 行 amountIn 与 plan 不匹配: {dec_amount_in} != {p_amount_in}")
+                    event_decode_error = True
+                if dec_min_profit != p_min_profit:
+                    anomalies.append(f"第 {line_no} 行 minProfit 与 plan 不匹配: {dec_min_profit} != {p_min_profit}")
+                    event_decode_error = True
+
+                if not event_decode_error:
+                    decoded_quote_token = dec_quote
+                    raw_profit_native = dec_realized_profit
+
+            elif top0 == TOPIC0_ARB_SKIPPED.lower():
                 skipped_events_count += 1
-                if status == "UNKNOWN":
-                    status = "S"
+                if emitter != KNOWN_EXECUTOR.lower():
+                    anomalies.append(f"第 {line_no} 行 ArbSkipped emitter 地址不匹配: {emitter} != {KNOWN_EXECUTOR}")
+                    event_decode_error = True
+                    continue
+                if len(topics) != 1:
+                    anomalies.append(f"第 {line_no} 行 ArbSkipped topics 数量不为 1: {len(topics)}")
+                    event_decode_error = True
+                    continue
+                if len(data_hex) != 128:
+                    anomalies.append(f"第 {line_no} 行 ArbSkipped data 长度不为 128 hex chars: {len(data_hex)}")
+                    event_decode_error = True
+                    continue
 
-        if executed_events_count > 1:
-            anomalies.append(f"第 {i+1} 行发现重复 ArbExecuted 日志: count={executed_events_count}")
+                g_word = data_hex[0:64]
+                if g_word[:62] != "0" * 62:
+                    anomalies.append(f"第 {line_no} 行 ArbSkipped guardIndex padding 异常: {g_word}")
+                    event_decode_error = True
+                    continue
+                g_idx = int(g_word, 16)
+                if not cand_guards or not (0 <= g_idx < len(cand_guards)):
+                    anomalies.append(f"第 {line_no} 行 ArbSkipped guardIndex {g_idx} 与 guards (len={len(cand_guards)}) 不一致")
+                    event_decode_error = True
+                    continue
 
-        plan_data = plans_by_seq.get(seq, {})
-        plan_inner = plan_data.get("plan", {})
-        plan_quote_token = plan_inner.get("tokenQuote", "").lower()
-        if decoded_quote_token and plan_quote_token and decoded_quote_token != plan_quote_token:
-            anomalies.append(f"第 {i+1} 行 decoded quote token 与 plan 不匹配: {decoded_quote_token} != {plan_quote_token}")
-
-        actual_quote = decoded_quote_token or plan_quote_token
+        # 检查多重/混合事件
+        excluded = False
+        if executed_events_count + skipped_events_count > 1:
+            anomalies.append(f"第 {line_no} 行包含多个事件 (E={executed_events_count}, S={skipped_events_count})，混合事件判定为 UNKNOWN 并排除")
+            status = "UNKNOWN"
+            excluded = True
+        elif event_decode_error:
+            status = "UNKNOWN"
+            excluded = True
+        elif executed_events_count == 1:
+            status = "E"
+            excluded = False
+        elif skipped_events_count == 1:
+            status = "S"
+            excluded = False
+        else:
+            status = "UNKNOWN"
+            excluded = False
 
         # 计算 conditional USD
         conditional_usd: Optional[Decimal] = None
         usd_unconvertible_reason: Optional[str] = None
+        actual_quote = decoded_quote_token or normalize_addr(plan_inner.get("tokenQuote"))
 
-        if status == "E" and raw_profit_native is not None:
-            if actual_quote not in quote_token_decimals:
+        if status == "E" and not excluded:
+            if raw_profit_native is None:
+                usd_unconvertible_reason = f"候选 {seq} 缺少 realizedProfit"
+            elif actual_quote not in quote_token_decimals:
                 usd_unconvertible_reason = f"quote token {actual_quote} 缺少精度定义"
             else:
                 decimals = quote_token_decimals[actual_quote]
@@ -254,16 +472,18 @@ def parse_simulation_results(
                     except (InvalidOperation, TypeError) as e:
                         usd_unconvertible_reason = f"USD 换算异常: {e}"
 
-        sim_results[key] = {
+        sim_results[sim_key] = {
             "seq": seq,
             "offset": offset,
             "status": status,
-            "raw_profit_native": raw_profit_native,
+            "excluded": excluded,
+            "raw_profit_native": raw_profit_native if not excluded else None,
             "quote_token": actual_quote,
-            "conditional_usd": conditional_usd,
+            "conditional_usd": conditional_usd if not excluded else None,
             "usd_unconvertible_reason": usd_unconvertible_reason,
-            "root_gas_used": t_rec.get("root_gas_used_int"),
-            "order_id": f_rec.get("order_id"),
+            "root_gas_used": root_gas_used,
+            "order_id": order_id,
+            "pipeline": pipeline,
         }
 
     return sim_results, fillsim_sha, tracegas_sha, anomalies
@@ -276,7 +496,7 @@ def build_cohort_analysis(
 ) -> Dict[str, Any]:
     """
     按完整双池 route / normalized venue / 原生 quote asset 进行队列分组计算。
-    包含退化判定 (DEGENERATE，n < 3)、route x size 条件结构分析、单池重复暴露分析、9 个 E->S 专项检测。
+    包含退化判定 (DEGENERATE，n < 5)、route x size 条件结构分析、单池重复暴露分析、9 个 E->S 专项检测。
     """
     routes: Dict[Tuple[str, str, str, str, str], List[int]] = defaultdict(list)
 
@@ -315,8 +535,8 @@ def build_cohort_analysis(
     for route_idx, (r_key, seqs) in enumerate(sorted(routes.items(), key=lambda x: min(x[1])), 1):
         p_cheap, p_exp, v_cheap, v_exp, t_quote = r_key
         n_candidates = len(seqs)
-        is_degenerate = n_candidates < 3
-        degenerate_reason = f"DEGENERATE: 样本量 n={n_candidates} < 3，属于小样本队列，排除出稳定性总判" if is_degenerate else ""
+        is_degenerate = n_candidates < 5
+        degenerate_reason = f"DEGENERATE: 样本量 n={n_candidates} < 5，属于小样本队列，排除出稳定性总判" if is_degenerate else ""
 
         # 统计单池暴露（不可相加）
         for seq in seqs:
@@ -418,7 +638,7 @@ def build_cohort_analysis(
                 "amount_in_hex": hex(amt_val),
                 "candidate_count": size_n,
                 "candidate_seqs": sc_data["seqs"],
-                "is_degenerate": size_n < 3,
+                "is_degenerate": size_n < 5,
                 "transitions": dict(sc_data["transitions"]),
                 "q1_status_counts": dict(sc_data["q1_status_counts"]),
                 "q2_status_counts": dict(sc_data["q2_status_counts"]),
@@ -657,9 +877,11 @@ def generate_markdown_report(summary_output: Dict[str, Any]) -> str:
     lines.append("2. **单池暴露不可相加性**：")
     lines.append("   - 每一个双池套利涉及两个池子，单池统计会将同一候选分别计入 cheap 池与 expensive 池。")
     lines.append("   - 单池暴露总数（104 笔参与度切片）大于候选数 52，**单池暴露绝对不可相加**，仅作为单池依赖度切片。")
-    lines.append("3. **判据退化自动识别 (DEGENERATE)**：")
-    lines.append("   - 队列样本量 $n < 3$ 时，自动标记为 `DEGENERATE`，排除出稳定性总判，避免小样本混入决策。")
-    lines.append("   - 本次划分中，14 个 Route 中共有 **" + str(c["degenerate_routes_count"]) + "** 个 Route 因样本量过小标记为 DEGENERATE。")
+    lines.append("3. **判据退化自动识别 (DEGENERATE，按规范 n < 5)**：")
+    lines.append("   - 队列样本量 $n < 5$ 时，自动显式标记为 `DEGENERATE`，排除出稳定性总判，避免小样本混入决策。")
+    lines.append("   - 本次划分中，14 个 Route 中共有 **" + str(c["degenerate_routes_count"]) + "** 个 Route 因样本量过小 ($n < 5$) 标记为 DEGENERATE。")
+    lines.append("   - 最大的 3 样本队列（Route 2，n=3，包含 2 笔 E->S、1 笔 S->S）具备重要独立数值描述意义，但按判据规范严格标记为 DEGENERATE。")
+    lines.append("   - 14 个独立 Route 的分组指标与条件原生毛利独立呈现，但小样本不具备统计稳定性，不作为因果推断或模型认证依据。")
     lines.append("")
     lines.append("---")
     lines.append("")
@@ -818,7 +1040,7 @@ def run_cohort_pipeline(
     else:
         verdict_parts.append(f"与只读基线数据存在显著差异 (差异项数={len([d for d in baseline_comp['differences'] if '显著不一致' in d])})。")
 
-    verdict_parts.append(f"52 个候选互斥划分为 14 个独立双池 route 队列，其中 {cohort_analysis['degenerate_routes_count']} 个 route 因 n < 3 被标记为 DEGENERATE 并排除出总判。")
+    verdict_parts.append(f"52 个候选互斥划分为 14 个独立双池 route 队列，其中 {cohort_analysis['degenerate_routes_count']} 个 route 因 n < 5 被标记为 DEGENERATE 并排除出总判。")
     verdict_parts.append(cohort_analysis["e_to_s_analysis"]["verdict"])
     assembled_verdict = " ".join(verdict_parts)
 
