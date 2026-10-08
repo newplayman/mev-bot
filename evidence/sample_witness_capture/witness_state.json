@@ -1,0 +1,10 @@
+{
+  "api_url": "https://api.uniswap.org/v2/orders?orderStatus=open&chainId=4663&orderType=Dutch_V3&limit=50",
+  "capture_count": 1,
+  "hard_deadline_epoch": 1791490200.0,
+  "last_capture_epoch": 1791479922.76126,
+  "last_reason": "CAPTURE_SUCCESS",
+  "status": "RUNNING",
+  "unique_orders_observed": 2,
+  "updated_epoch": 1791479922.7633321
+}
