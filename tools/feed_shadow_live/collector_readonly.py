@@ -117,6 +117,180 @@ def check_p4_window(guard_path: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Proc Stat & Resource Metrics Sampling
+# ---------------------------------------------------------------------------
+
+def parse_proc_stat(text: str) -> Optional[Dict[str, Any]]:
+    """Safely parse /proc/{pid}/stat text, handling comm with spaces/parentheses.
+
+    Format per proc(5):
+    pid (comm) state ppid pgrp session tty_nr tpgid flags minflt cminflt majflt cmajflt
+    utime stime cutime cstime priority nice num_threads itrealvalue starttime vsize rss ...
+    """
+    if not isinstance(text, str):
+        return None
+    open_paren = text.find("(")
+    close_paren = text.rfind(")")
+    if open_paren < 0 or close_paren < open_paren:
+        return None
+    try:
+        pid = int(text[:open_paren].strip())
+    except ValueError:
+        return None
+    comm = text[open_paren + 1:close_paren]
+    rest = text[close_paren + 1:].strip().split()
+    if len(rest) < 13:
+        return None
+    try:
+        state = rest[0]
+        ppid = int(rest[1])
+        utime_ticks = int(rest[11])
+        stime_ticks = int(rest[12])
+        clk_tck = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
+        utime_s = utime_ticks / clk_tck
+        stime_s = stime_ticks / clk_tck
+        cpu_total_s = utime_s + stime_s
+        return {
+            "pid": pid,
+            "comm": comm,
+            "state": state,
+            "ppid": ppid,
+            "cpu_user_s": utime_s,
+            "cpu_system_s": stime_s,
+            "cpu_total_s": cpu_total_s,
+        }
+    except (ValueError, IndexError):
+        return None
+
+
+def read_proc_stat(pid: int) -> Optional[Dict[str, Any]]:
+    """Safely reads /proc/{pid}/stat without reading cmdline or environ."""
+    path = f"/proc/{pid}/stat"
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            content = f.read()
+        return parse_proc_stat(content)
+    except Exception:
+        return None
+
+
+def parse_proc_statm(text: str, pagesize: int = 4096) -> Optional[Dict[str, Any]]:
+    """Safely parse /proc/{pid}/statm text into byte counts."""
+    if not isinstance(text, str):
+        return None
+    parts = text.strip().split()
+    if len(parts) < 2:
+        return None
+    try:
+        virt_pages = int(parts[0])
+        resident_pages = int(parts[1])
+        return {
+            "virt_bytes": virt_pages * pagesize,
+            "resident_bytes": resident_pages * pagesize,
+        }
+    except ValueError:
+        return None
+
+
+def read_proc_statm(pid: int) -> Optional[Dict[str, Any]]:
+    """Safely reads /proc/{pid}/statm."""
+    path = f"/proc/{pid}/statm"
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            content = f.read()
+        pagesize = os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096
+        return parse_proc_statm(content, pagesize=pagesize)
+    except Exception:
+        return None
+
+
+def sample_process_resources(
+    *,
+    last_sample_mono: Optional[float] = None,
+    last_self_cpu_total_s: Optional[float] = None,
+    last_parent_cpu_total_s: Optional[float] = None,
+    now_mono: Optional[float] = None,
+) -> Dict[str, Any]:
+    """Sample collector self and parent mirror (Rust) resources safely.
+
+    RUSAGE_CHILDREN only reflects terminated child processes. The Rust mirror
+    is the parent process (os.getppid()). We read /proc/{os.getppid()}/stat+statm
+    to monitor the live Rust mirror without reading environment or command line.
+    """
+    if now_mono is None:
+        now_mono = time.monotonic()
+    dt_s = (now_mono - last_sample_mono) if last_sample_mono is not None else None
+
+    # Self resource via getrusage + proc
+    self_pid = os.getpid()
+    try:
+        r_self = resource.getrusage(resource.RUSAGE_SELF)
+        self_maxrss_bytes = r_self.ru_maxrss if sys.platform == "darwin" else r_self.ru_maxrss * 1024
+        self_user_s = r_self.ru_utime
+        self_system_s = r_self.ru_stime
+        self_cpu_total_s = self_user_s + self_system_s
+    except Exception:
+        self_maxrss_bytes = None
+        self_user_s = None
+        self_system_s = None
+        self_cpu_total_s = None
+
+    self_stat = read_proc_stat(self_pid)
+    self_statm = read_proc_statm(self_pid)
+    self_comm = self_stat["comm"] if self_stat else None
+    self_resident_bytes = self_statm["resident_bytes"] if self_statm else None
+
+    self_window_cpu_percent = None
+    if dt_s is not None and dt_s > 0 and self_cpu_total_s is not None and last_self_cpu_total_s is not None:
+        delta = max(0.0, self_cpu_total_s - last_self_cpu_total_s)
+        self_window_cpu_percent = (delta / dt_s) * 100.0
+
+    # Parent mirror resource via /proc/{os.getppid()}
+    parent_pid = os.getppid()
+    parent_stat = read_proc_stat(parent_pid)
+    parent_statm = read_proc_statm(parent_pid)
+
+    parent_comm = parent_stat["comm"] if parent_stat else None
+    parent_user_s = parent_stat["cpu_user_s"] if parent_stat else None
+    parent_system_s = parent_stat["cpu_system_s"] if parent_stat else None
+    parent_cpu_total_s = parent_stat["cpu_total_s"] if parent_stat else None
+    parent_resident_bytes = parent_statm["resident_bytes"] if parent_statm else None
+
+    parent_window_cpu_percent = None
+    if dt_s is not None and dt_s > 0 and parent_cpu_total_s is not None and last_parent_cpu_total_s is not None:
+        delta = max(0.0, parent_cpu_total_s - last_parent_cpu_total_s)
+        parent_window_cpu_percent = (delta / dt_s) * 100.0
+
+    return {
+        "collector_self": {
+            "pid": self_pid,
+            "comm": self_comm,
+            "cpu_user_s": self_user_s,
+            "cpu_system_s": self_system_s,
+            "cpu_total_s": self_cpu_total_s,
+            "window_cpu_percent": self_window_cpu_percent,
+            "resident_bytes": self_resident_bytes,
+            "maxrss_bytes": self_maxrss_bytes,
+        },
+        "parent_mirror": {
+            "pid": parent_pid,
+            "comm": parent_comm,
+            "cpu_user_s": parent_user_s,
+            "cpu_system_s": parent_system_s,
+            "cpu_total_s": parent_cpu_total_s,
+            "window_cpu_percent": parent_window_cpu_percent,
+            "resident_bytes": parent_resident_bytes,
+            "maxrss_bytes": None,
+        },
+        "sampling_window_s": dt_s,
+    }
+
+
+# ---------------------------------------------------------------------------
 # Input Parsing & Whitelist Intersection
 # ---------------------------------------------------------------------------
 
@@ -422,6 +596,9 @@ class FeedStage0Collector:
         self.latest_head_number: Optional[int] = None
         self.latest_head_timestamp: Optional[int] = None
         self.last_sample_mono = 0.0
+        self.last_res_sample_mono: Optional[float] = None
+        self.last_self_cpu_total: Optional[float] = None
+        self.last_parent_cpu_total: Optional[float] = None
         self.active_sockets: List[socket.socket] = []
         self._sockets_lock = threading.Lock()
 
@@ -877,36 +1054,15 @@ class FeedStage0Collector:
                     break
 
                 if now_m - last_progress >= 15.0:
-                    rss_bytes = 0
-                    c_rss_bytes = 0
-                    cpu_u = 0.0
-                    cpu_s = 0.0
-                    c_cpu_u = 0.0
-                    c_cpu_s = 0.0
-                    try:
-                        r_self = resource.getrusage(resource.RUSAGE_SELF)
-                        rss_kb = r_self.ru_maxrss
-                        rss_bytes = rss_kb * 1024 if sys.platform != "darwin" else rss_kb
-                        cpu_u = r_self.ru_utime
-                        cpu_s = r_self.ru_stime
-                        r_child = resource.getrusage(resource.RUSAGE_CHILDREN)
-                        c_rss_kb = r_child.ru_maxrss
-                        c_rss_bytes = c_rss_kb * 1024 if sys.platform != "darwin" else c_rss_kb
-                        c_cpu_u = r_child.ru_utime
-                        c_cpu_s = r_child.ru_stime
-                    except Exception:
-                        pass
-
-                    proc_resident_bytes = None
-                    try:
-                        if os.path.exists("/proc/self/statm"):
-                            with open("/proc/self/statm", "r") as f:
-                                parts = f.read().split()
-                                if len(parts) >= 2:
-                                    pagesize = os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096
-                                    proc_resident_bytes = int(parts[1]) * pagesize
-                    except Exception:
-                        pass
+                    res = sample_process_resources(
+                        last_sample_mono=self.last_res_sample_mono,
+                        last_self_cpu_total_s=self.last_self_cpu_total,
+                        last_parent_cpu_total_s=self.last_parent_cpu_total,
+                        now_mono=now_m,
+                    )
+                    self.last_res_sample_mono = now_m
+                    self.last_self_cpu_total = res["collector_self"]["cpu_total_s"]
+                    self.last_parent_cpu_total = res["parent_mirror"]["cpu_total_s"]
 
                     self.emit({
                         "kind": "progress",
@@ -915,13 +1071,16 @@ class FeedStage0Collector:
                         "wall_ns": time.time_ns(),
                         "counts": dict(self.counts),
                         "bytes_written": self.total_bytes_written,
-                        "mem_rss_bytes": rss_bytes,
-                        "children_mem_rss_bytes": c_rss_bytes,
-                        "proc_resident_bytes": proc_resident_bytes,
-                        "cpu_user_s": cpu_u,
-                        "cpu_system_s": cpu_s,
-                        "children_cpu_user_s": c_cpu_u,
-                        "children_cpu_system_s": c_cpu_s,
+                        "resource_metrics": res,
+                        # Flattened backwards-compatible keys
+                        "mem_rss_bytes": res["collector_self"]["maxrss_bytes"],
+                        "proc_resident_bytes": res["collector_self"]["resident_bytes"],
+                        "cpu_user_s": res["collector_self"]["cpu_user_s"],
+                        "cpu_system_s": res["collector_self"]["cpu_system_s"],
+                        "parent_comm": res["parent_mirror"]["comm"],
+                        "parent_resident_bytes": res["parent_mirror"]["resident_bytes"],
+                        "parent_cpu_total_s": res["parent_mirror"]["cpu_total_s"],
+                        "parent_window_cpu_percent": res["parent_mirror"]["window_cpu_percent"],
                         "head_lag_s": self.latest_head_lag_s,
                         "latest_head_number": self.latest_head_number,
                         "writer_queue_depth": self.writer_queue.qsize(),
@@ -943,20 +1102,12 @@ class FeedStage0Collector:
         for reader in (feed_t, node_t, rpc_t, guard_t):
             reader.join(timeout=6.0)
 
-        final_resource = {}
-        try:
-            r_self = resource.getrusage(resource.RUSAGE_SELF)
-            r_child = resource.getrusage(resource.RUSAGE_CHILDREN)
-            final_resource = {
-                "mem_rss_bytes": r_self.ru_maxrss if sys.platform == "darwin" else r_self.ru_maxrss * 1024,
-                "children_mem_rss_bytes": r_child.ru_maxrss if sys.platform == "darwin" else r_child.ru_maxrss * 1024,
-                "cpu_user_s": r_self.ru_utime,
-                "cpu_system_s": r_self.ru_stime,
-                "children_cpu_user_s": r_child.ru_utime,
-                "children_cpu_system_s": r_child.ru_stime,
-            }
-        except Exception:
-            pass
+        final_resource = sample_process_resources(
+            last_sample_mono=self.last_res_sample_mono,
+            last_self_cpu_total_s=self.last_self_cpu_total,
+            last_parent_cpu_total_s=self.last_parent_cpu_total,
+            now_mono=time.monotonic(),
+        )
 
         self.emit({
             "kind": "end",
