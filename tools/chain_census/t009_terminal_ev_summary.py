@@ -7,6 +7,7 @@ from collections import Counter
 from datetime import datetime, timezone
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -38,6 +39,10 @@ def sha256(path: Path) -> str:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def terminal_acceptance_path(run_dir: Path) -> Path:
+    return run_dir / f"TERMINAL_EV_SOURCE_ACCEPTANCE_{sha256(Path(__file__))[:12]}.json"
 
 
 def no_symlink_path(path: Path) -> None:
@@ -117,8 +122,15 @@ def verify_processes(probe: Callable[[int], tuple[str, int | None, str | None]] 
     return {"status": "CAPTURED_IDENTITIES_EXITED", "active": [], "unknown": [], "reused_pid_numbers": reused}
 
 
-def verify_parent_acceptance(path: Path, source_root: Path, run_dir: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+def verify_parent_acceptance(path: Path, source_root: Path, run_dir: Path,
+                             expected_file_sha256: str) -> tuple[dict[str, Any], dict[str, Any]]:
     no_symlink_path(path); no_symlink_path(source_root); no_symlink_path(run_dir)
+    if not re_full_sha256(expected_file_sha256):
+        raise Reject("PARENT_ACCEPTANCE_SHA256_INVALID")
+    if not path.is_file():
+        raise Reject("PARENT_ACCEPTANCE_FILE_MISSING")
+    if sha256(path) != expected_file_sha256:
+        raise Reject("PARENT_ACCEPTANCE_WHOLEFILE_SHA256_MISMATCH")
     acceptance = read_json(path)
     if acceptance.get("accepted") is not True or acceptance.get("accepted_source_only") is not True:
         raise Reject("PARENT_SOURCE_ACCEPTANCE_REQUIRED")
@@ -128,6 +140,18 @@ def verify_parent_acceptance(path: Path, source_root: Path, run_dir: Path) -> tu
         raise Reject("ACCEPTANCE_SOURCE_ROOT_MISMATCH")
     if str(run_dir) != str(RUN_DIR):
         raise Reject("RUN_PATH_MISMATCH")
+    upstream_path = run_dir / "SOURCE_ACCEPTANCE.json"
+    no_symlink_path(upstream_path)
+    if not upstream_path.is_file() or sha256(upstream_path) != UPSTREAM_ACCEPTANCE_SHA:
+        raise Reject("UPSTREAM_SOURCE_ACCEPTANCE_FILE_SHA256_MISMATCH")
+    upstream = read_json(upstream_path)
+    if (upstream.get("accepted") is not True or upstream.get("accepted_source_only") is not True
+            or upstream.get("run_id") != RUN_ID or upstream.get("run_dir") != str(RUN_DIR)
+            or upstream.get("source_root") != str(SOURCE_DIR)
+            or upstream.get("source_manifest_sha256") != acceptance.get("source_manifest_sha256")
+            or upstream.get("collector_sha256") != COLLECTOR_SHA
+            or upstream.get("owner_sha256") != OWNER_SHA):
+        raise Reject("UPSTREAM_SOURCE_ACCEPTANCE_CONTENT_MISMATCH")
     manifest_path = source_root / "source_manifest.json"
     no_symlink_path(manifest_path)
     manifest = read_json(manifest_path)
@@ -161,6 +185,10 @@ def verify_parent_acceptance(path: Path, source_root: Path, run_dir: Path) -> tu
     if acceptance.get("captured_processes") != [{"pid": p, "start_ticks": t, "boot_id": BOOT_ID} for p, t in CAPTURED.items()]:
         raise Reject("ACCEPTANCE_PROCESS_IDENTITY_SET_MISMATCH")
     return acceptance, manifest
+
+
+def re_full_sha256(value: str) -> bool:
+    return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
 
 
 def inventory_inputs(collector: Path) -> list[Path]:
@@ -217,21 +245,57 @@ def as_int(v: Any) -> int | None:
     return None
 
 
+def finite_number(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    result = float(value)
+    return result if math.isfinite(result) else None
+
+
+def valid_hash(value: Any) -> bool:
+    if not isinstance(value, str) or len(value) != 66 or not value.startswith("0x"):
+        return False
+    try:
+        int(value[2:], 16)
+        return True
+    except ValueError:
+        return False
+
+
 def summarize_inputs(collector: Path) -> dict[str, Any]:
     footer: list[dict[str, Any]] = []
     head_count = 0; head_first = None; head_last = None; head_hash_first = None; head_hash_last = None
+    head_epochs: list[float] = []; head_heights: list[int] = []
+    heads_by_height: dict[int, set[str]] = {}
+    footer_without_head = 0
     evidence = collector / "runtime_evidence.jsonl"
     gaps: list[dict[str, Any]] = []
     verified_order_hashes: set[str] = set(); firstseen_by_order: dict[str, float] = {}
     for rec in records(evidence):
-        if rec.get("type") == "block_footer": footer.append(rec)
-        elif rec.get("type") == "head":
+        if rec.get("type") == "head":
+            number = as_int(rec.get("number")); block_hash = rec.get("hash")
+            received = finite_number(rec.get("received_epoch"))
+            if number is None or not valid_hash(block_hash) or received is None:
+                raise Reject("HEAD_HEIGHT_HASH_OR_EPOCH_INVALID")
             head_count += 1
-            number = as_int(rec.get("number"))
-            block_hash = rec.get("hash")
             if head_first is None:
-                head_first = number; head_hash_first = block_hash
-            head_last = number; head_hash_last = block_hash
+                head_first = number; head_hash_first = block_hash.lower()
+            head_last = number; head_hash_last = block_hash.lower()
+            head_heights.append(number); head_epochs.append(received)
+            heads_by_height.setdefault(number, set()).add(block_hash.lower())
+        elif rec.get("type") == "block_footer":
+            number = as_int(rec.get("block_number")); block_hash = rec.get("block_hash")
+            epoch = finite_number(rec.get("epoch"))
+            if number is None or not valid_hash(block_hash) or epoch is None:
+                raise Reject("FOOTER_HEIGHT_HASH_OR_EPOCH_INVALID")
+            hashes = heads_by_height.get(number, set())
+            if not hashes:
+                if rec.get("complete") is True and rec.get("status") == "COMPLETE":
+                    raise Reject(f"COMPLETE_FOOTER_WITHOUT_HEAD:{number}")
+                footer_without_head += 1
+            elif block_hash.lower() not in hashes:
+                raise Reject(f"FOOTER_HEADER_HASH_MISMATCH:{number}")
+            footer.append(rec)
         elif rec.get("type") == "order_verified" and isinstance(rec.get("order_hash"), str):
             order_hash = rec["order_hash"].lower()
             verified_order_hashes.add(order_hash)
@@ -246,10 +310,9 @@ def summarize_inputs(collector: Path) -> dict[str, Any]:
     previous = None
     previous_epoch = None
     for item in footer:
-        h = as_int(item.get("block_number")); ep = item.get("epoch")
+        h = as_int(item.get("block_number")); ep = finite_number(item.get("epoch"))
         if item.get("complete") is not True or item.get("status") != "COMPLETE": incomplete += 1
-        if h is None or not isinstance(ep, (int, float)) or isinstance(ep, bool):
-            raise Reject("FOOTER_REQUIRED_FIELD_MISSING_OR_INVALID")
+        if h is None or ep is None: raise Reject("FOOTER_REQUIRED_FIELD_MISSING_OR_INVALID")
         heights.append(h); epochs.append(float(ep))
         if previous_epoch is not None and float(ep) < previous_epoch:
             epoch_regression += 1
@@ -261,7 +324,10 @@ def summarize_inputs(collector: Path) -> dict[str, Any]:
         previous = h
         previous_epoch = float(ep)
     span = epochs[-1] - epochs[0] if len(epochs) >= 2 else None
-    continuous = bool(footer) and not (duplicate or gap_count or nonmonotonic or incomplete or epoch_regression or gaps)
+    head_epoch_regression = sum(1 for a, b in zip(head_epochs, head_epochs[1:]) if b < a)
+    head_height_nonmonotonic = sum(1 for a, b in zip(head_heights, head_heights[1:]) if b <= a)
+    continuous = bool(footer) and not (duplicate or gap_count or nonmonotonic or incomplete or epoch_regression
+                                       or head_epoch_regression or head_height_nonmonotonic or footer_without_head or gaps)
     parent_hash = "UNKNOWN_NO_PARENT_HASH_FIELD"  # collector does not emit parentHash in footer schema
     footer_summary = {
         "count": len(footer), "complete_count": len(footer) - incomplete,
@@ -271,6 +337,8 @@ def summarize_inputs(collector: Path) -> dict[str, Any]:
         "duplicate_count": duplicate, "height_gap_count": gap_count,
         "nonmonotonic_height_count": nonmonotonic, "reorg_status": "UNKNOWN_NO_PARENT_HASH_CHAIN",
         "footer_epoch_regression_count": epoch_regression,
+        "head_footer_hash_pairs_verified": len(footer) - footer_without_head,
+        "incomplete_footers_without_head_record": footer_without_head,
         "parent_hash_status": parent_hash, "continuous": continuous,
         "three_hour_achieved": bool(continuous and span is not None and span >= TARGET_SPAN),
         "sampling_gap_records": len(gaps),
@@ -310,42 +378,26 @@ def summarize_inputs(collector: Path) -> dict[str, Any]:
         done = float(done) if isinstance(done, (int, float)) and not isinstance(done, bool) and done > 0 else None
         gas_statuses[str(rec.get("gas_status") or "GAS_STATUS_MISSING")] += 1
         if order:
-            state = grouped.setdefault(order, {"block_completion_min": {}, "fill_block": None,
-                                                "fill_receipt": None, "has_completion": False,
+            state = grouped.setdefault(order, {"has_completion": False, "fill_detected": False,
+                                                "fill_receipt_clock_present": False,
                                                 "net_raw_positive_unverified": False})
             if b is not None and done is not None:
                 state["has_completion"] = True
-                state["block_completion_min"][b] = min(state["block_completion_min"].get(b, done), done)
             net_raw = as_int(rec.get("net_profit_raw"))
             if net_raw is not None and net_raw > 0:
                 state["net_raw_positive_unverified"] = True
-            if rec.get("on_chain_fill_detected") is True and b is not None:
-                state["fill_block"] = min(state["fill_block"], b) if state["fill_block"] is not None else b
+            if rec.get("on_chain_fill_detected") is True:
+                state["fill_detected"] = True
                 ft = rec.get("fill_timestamp")
                 if isinstance(ft, (int, float)) and not isinstance(ft, bool) and ft > 0:
-                    state["fill_receipt"] = min(state["fill_receipt"], float(ft)) if state["fill_receipt"] is not None else float(ft)
-    # Per order: use only actual evaluation block and completion clock, never would_discover_first.
-    category = Counter(); net_gross_seen: set[str] = set()
+                    state["fill_receipt_clock_present"] = True
+    # Evaluation.block_number is never promoted to an actual Fill block: raw Fill logs are not persisted.
+    firstseen_missing = sum(1 for order in grouped if order not in firstseen_by_order)
+    fill_detected_orders = sum(1 for state in grouped.values() if state["fill_detected"])
+    no_fill_detected_orders = len(grouped) - fill_detected_orders
+    fill_receipt_clock_orders = sum(1 for state in grouped.values() if state["fill_receipt_clock_present"])
+    net_gross_seen: set[str] = set()
     for order, state in grouped.items():
-        fb = state["fill_block"]
-        firstseen = firstseen_by_order.get(order)
-        if firstseen is None:
-            category["no_firstseen_clock"] += 1
-        elif fb is None:
-            category["no_fill_detected"] += 1
-        elif not state["has_completion"]:
-            category["quote_completion_clock_missing"] += 1
-        else:
-            block_times = state["block_completion_min"]
-            earlier = state["fill_receipt"] is not None and any(
-                b < fb and firstseen <= done < state["fill_receipt"] for b, done in block_times.items())
-            same = fb in block_times
-            later = any(b > fb for b in block_times)
-            if earlier: category["earlier_than_fill"] += 1
-            elif same: category["same_block_unknown_timing"] += 1
-            elif later: category["later_than_fill"] += 1
-            elif state["fill_receipt"] is None: category["fill_receipt_clock_missing"] += 1
-            else: category["firstseen_or_fill_clock_unprovable"] += 1
         if state["net_raw_positive_unverified"]: net_gross_seen.add(order)
     valid_start = None  # valid_window_start_epoch is internal memory only; absent from owner/raw files
     api_span = max(api_times) - min(api_times) if len(api_times) > 1 else None
@@ -353,6 +405,8 @@ def summarize_inputs(collector: Path) -> dict[str, Any]:
         "footer": footer_summary,
         "header": {"head_records": head_count, "first_height": head_first, "last_height": head_last,
                    "first_hash": head_hash_first, "last_hash": head_hash_last, "valid_start_epoch": valid_start,
+                   "epoch_regression_count": head_epoch_regression,
+                   "height_nonmonotonic_count": head_height_nonmonotonic,
                    "valid_start_status": "UNKNOWN_NOT_EMITTED_IN_RAW_OR_OWNER_STATE"},
         "api": {"poll_responses": api_count, "poll_errors": api_errors,
                 "unique_api_orders": None, "open_eligibility_denominator": None,
@@ -362,10 +416,18 @@ def summarize_inputs(collector: Path) -> dict[str, Any]:
                         "quote_success_count": quote_ok, "quote_success_rate": quote_ok / eval_count if eval_count else None,
                         "quote_zero_sentinel_count": quote_zero, "missing_quote_reasons": dict(missing),
                         "route_counts": dict(route), "route_quote_success_counts": dict(route_quote_ok)},
-        "fills_by_unique_order": {k: category.get(k, 0) for k in
-            ("earlier_than_fill", "same_block_unknown_timing", "later_than_fill", "no_fill_detected",
-             "no_firstseen_clock", "quote_completion_clock_missing", "fill_receipt_clock_missing",
-             "firstseen_or_fill_clock_unprovable")},
+        "fills_by_unique_order": {
+            "actual_fill_block": None,
+            "actual_fill_block_known_orders": 0,
+            "actual_fill_block_status": "UNKNOWN_NO_INDEPENDENT_RAW_FILL_BLOCK",
+            "fill_detected_without_independent_block_orders": fill_detected_orders,
+            "no_fill_detected_orders": no_fill_detected_orders,
+            "firstseen_clock_missing_orders": firstseen_missing,
+            "fill_receipt_clock_present_orders": fill_receipt_clock_orders,
+            "earlier_than_fill": None, "same_block_unknown_timing": None,
+            "later_than_fill": None,
+            "timing_classification_status": "UNKNOWN_REQUIRES_INDEPENDENT_FILL_BLOCK_RAW",
+        },
         "gross": {"positive_records": gross_pos, "positive_unique_orders": len(gross_positive_orders)},
         "net": {"positive_records": None, "positive_unique_orders": None,
                 "status": "UNKNOWN_MISSING_SAME_CALL_TAX_FEE_CURRENCY_AND_SOURCE_PROOF",
@@ -377,11 +439,12 @@ def summarize_inputs(collector: Path) -> dict[str, Any]:
     }
 
 
-def generate(run_dir: Path, acceptance_path: Path, process_probe: Callable | None = None,
+def generate(run_dir: Path, acceptance_path: Path, parent_acceptance_sha256: str,
+             process_probe: Callable | None = None,
              guard_probe: Callable[[], dict[str, Any]] = runtime_guard) -> dict[str, Any]:
     if str(run_dir) != str(RUN_DIR): raise Reject("RUN_PATH_MISMATCH")
-    if str(acceptance_path) != str(run_dir / "SOURCE_ACCEPTANCE.json"):
-        raise Reject("PARENT_ACCEPTANCE_PATH_MISMATCH")
+    if acceptance_path != terminal_acceptance_path(run_dir):
+        raise Reject("TERMINAL_PARENT_ACCEPTANCE_PATH_MISMATCH")
     collector = run_dir / "collector"
     source_root = SOURCE_DIR
     paths = inventory_inputs(collector)
@@ -399,9 +462,11 @@ def generate(run_dir: Path, acceptance_path: Path, process_probe: Callable | Non
         if not isinstance(rel, str) or Path(rel).is_absolute() or ".." in Path(rel).parts:
             raise Reject("SOURCE_MANIFEST_PATH_INVALID")
         source_paths.append(source_root / rel)
-    stable_paths = paths + [owner_path, manifest_path, acceptance_path] + source_paths
+    upstream_acceptance_path = run_dir / "SOURCE_ACCEPTANCE.json"
+    stable_paths = paths + [owner_path, manifest_path, acceptance_path, upstream_acceptance_path] + source_paths
     before = snapshot(stable_paths)
-    acceptance, manifest = verify_parent_acceptance(acceptance_path, source_root, run_dir)
+    acceptance, manifest = verify_parent_acceptance(acceptance_path, source_root, run_dir,
+                                                      parent_acceptance_sha256)
     if set(manifest["files"]) != set(initial_files):
         raise Reject("SOURCE_MANIFEST_CHANGED_DURING_PREFLIGHT")
     owner = read_json(owner_path)
@@ -417,7 +482,10 @@ def generate(run_dir: Path, acceptance_path: Path, process_probe: Callable | Non
     payload = {
         "report_type": "T009_TERMINAL_EV_SUMMARY", "run_id": RUN_ID, "run_root": str(run_dir),
         "source_root": str(source_root), "collector_sha256": COLLECTOR_SHA, "owner_sha256": OWNER_SHA,
-        "parent_acceptance": {"accepted": True, "source_manifest_sha256": acceptance["source_manifest_sha256"]},
+        "parent_acceptance": {"accepted": True, "terminal_marker_path": str(acceptance_path),
+                              "terminal_marker_sha256": parent_acceptance_sha256,
+                              "source_manifest_sha256": acceptance["source_manifest_sha256"],
+                              "upstream_source_acceptance_sha256": UPSTREAM_ACCEPTANCE_SHA},
         "owner_terminal": {"status": owner["status"], "exit_reason": owner.get("exit_reason"),
                            "owner_finished_epoch": owner.get("owner_finished_epoch")},
         "read_only_runtime_guard": guard,
@@ -434,10 +502,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="T009 terminal EV summary; requires parent acceptance")
     parser.add_argument("--run-dir", default=str(RUN_DIR))
     parser.add_argument("--parent-acceptance", required=True)
+    parser.add_argument("--parent-acceptance-sha256", required=True)
     parser.add_argument("--out-file", required=True)
     args = parser.parse_args(argv)
     try:
-        result = generate(Path(args.run_dir), Path(args.parent_acceptance))
+        result = generate(Path(args.run_dir), Path(args.parent_acceptance), args.parent_acceptance_sha256)
         out = Path(args.out_file)
         if str(out) != str(RUN_DIR / "terminal_ev_summary.json"):
             raise Reject("OUTPUT_PATH_MISMATCH")

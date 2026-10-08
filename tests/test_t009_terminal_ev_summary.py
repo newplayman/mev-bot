@@ -37,10 +37,17 @@ def fixture_run(monkeypatch, tmp_path):
     manifest = {"bundle_file_count": len(filemap), "collector_sha256": ev.COLLECTOR_SHA,
                 "owner_sha256": ev.OWNER_SHA, "files": filemap}
     put_json(source / "source_manifest.json", manifest)
-    acceptance = run / "SOURCE_ACCEPTANCE.json"
+    source_manifest_sha = hashlib.sha256((source / "source_manifest.json").read_bytes()).hexdigest()
+    upstream = run / "SOURCE_ACCEPTANCE.json"
+    put_json(upstream, {"accepted": True, "accepted_source_only": True, "run_id": ev.RUN_ID,
+                        "run_dir": str(run), "source_root": str(source),
+                        "source_manifest_sha256": source_manifest_sha,
+                        "collector_sha256": ev.COLLECTOR_SHA, "owner_sha256": ev.OWNER_SHA})
+    monkeypatch.setattr(ev, "UPSTREAM_ACCEPTANCE_SHA", hashlib.sha256(upstream.read_bytes()).hexdigest())
+    acceptance = ev.terminal_acceptance_path(run)
     put_json(acceptance, {"accepted": True, "accepted_source_only": True, "run_id": ev.RUN_ID,
                           "run_dir": str(run), "source_root": str(source),
-                          "source_manifest_sha256": hashlib.sha256((source / "source_manifest.json").read_bytes()).hexdigest(),
+                          "source_manifest_sha256": source_manifest_sha,
                           "upstream_source_acceptance_sha256": ev.UPSTREAM_ACCEPTANCE_SHA,
                           "collector_sha256": ev.COLLECTOR_SHA, "owner_sha256": ev.OWNER_SHA,
                           "terminal_helper_sha256": hashlib.sha256(Path(ev.__file__).read_bytes()).hexdigest(),
@@ -51,7 +58,7 @@ def fixture_run(monkeypatch, tmp_path):
                                        "owner_finished_epoch": 10000})
     runtime = []
     for i in range(5):
-        runtime.append({"type": "head", "number": 100 + i, "hash": f"0x{i:064x}"})
+        runtime.append({"type": "head", "number": 100 + i, "hash": f"0x{i:064x}", "received_epoch": 900 + i})
         runtime.append({"type": "block_footer", "block_number": 100 + i, "block_hash": f"0x{i:064x}",
                         "complete": True, "status": "COMPLETE", "epoch": 1000 + i})
     (collector / "runtime_evidence.jsonl").write_text("".join(json.dumps(x) + "\n" for x in runtime))
@@ -81,32 +88,94 @@ def safe_guard():
     return {"p4_window": "ABSENT", "root_used_percent": 50.0}
 
 
+def generate(run, acceptance, **kwargs):
+    acceptance_sha = hashlib.sha256(acceptance.read_bytes()).hexdigest()
+    return ev.generate(run, acceptance, acceptance_sha, **kwargs)
+
+
 def test_terminal_summary_reports_unknown_net_and_absent_valid_start(monkeypatch, tmp_path):
     run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
-    result = ev.generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
+    upstream_before = (run / "SOURCE_ACCEPTANCE.json").read_bytes()
+    result = generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
     assert result["accepted"] is False and result["runtime_started"] is False
     assert result["summary"]["net"]["positive_unique_orders"] is None
     assert result["summary"]["header"]["valid_start_epoch"] is None
     assert result["summary"]["api"]["unique_orders_per_hour"] is None
+    assert result["parent_acceptance"]["terminal_marker_sha256"] == hashlib.sha256(acceptance.read_bytes()).hexdigest()
     assert len(json.dumps(result).encode()) <= 32768
+    assert (run / "SOURCE_ACCEPTANCE.json").read_bytes() == upstream_before
+    assert acceptance.name.startswith("TERMINAL_EV_SOURCE_ACCEPTANCE_")
 
 
 def test_bad_manifest_is_rejected(monkeypatch, tmp_path):
     run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
     (source / "tools/chain_census/t009_nodeactivate_owner.py").write_text("mutated\n")
     with pytest.raises(ev.Reject, match="SOURCE_FILE_HASH_MISMATCH"):
-        ev.generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
+        generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
 
 
 def test_wrong_run_and_unaccepted_manifest_are_rejected(monkeypatch, tmp_path):
     run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
     with pytest.raises(ev.Reject, match="RUN_PATH_MISMATCH"):
-        ev.generate(run.parent / "other", acceptance, process_probe=exited)
+        ev.generate(run.parent / "other", acceptance, hashlib.sha256(acceptance.read_bytes()).hexdigest(), process_probe=exited)
     obj = json.loads(acceptance.read_text())
     obj["accepted"] = False
     put_json(acceptance, obj)
     with pytest.raises(ev.Reject, match="PARENT_SOURCE_ACCEPTANCE_REQUIRED"):
-        ev.generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
+        generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
+
+
+def test_parent_acceptance_wholefile_sha_is_mandatory(monkeypatch, tmp_path):
+    run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
+    with pytest.raises(ev.Reject, match="PARENT_ACCEPTANCE_WHOLEFILE_SHA256_MISMATCH"):
+        ev.generate(run, acceptance, "0" * 64, process_probe=exited, guard_probe=safe_guard)
+
+
+def test_footer_hash_must_match_same_height_head(monkeypatch, tmp_path):
+    run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
+    rows = [json.loads(x) for x in (collector / "runtime_evidence.jsonl").read_text().splitlines()]
+    footer = next(x for x in rows if x.get("type") == "block_footer")
+    footer["block_hash"] = "0x" + "f" * 64
+    (collector / "runtime_evidence.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows))
+    with pytest.raises(ev.Reject, match="FOOTER_HEADER_HASH_MISMATCH"):
+        generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
+
+
+def test_nonfinite_footer_epoch_fails_closed(monkeypatch, tmp_path):
+    run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
+    rows = [json.loads(x) for x in (collector / "runtime_evidence.jsonl").read_text().splitlines()]
+    footer = next(x for x in rows if x.get("type") == "block_footer")
+    footer["epoch"] = float("nan")
+    (collector / "runtime_evidence.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows))
+    with pytest.raises(ev.Reject, match="FOOTER_HEIGHT_HASH_OR_EPOCH_INVALID"):
+        generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
+
+
+def test_header_and_footer_epoch_regressions_disable_continuity(monkeypatch, tmp_path):
+    run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
+    rows = [json.loads(x) for x in (collector / "runtime_evidence.jsonl").read_text().splitlines()]
+    heads = [x for x in rows if x.get("type") == "head"]
+    footers = [x for x in rows if x.get("type") == "block_footer"]
+    heads[1]["received_epoch"] = 800
+    footers[1]["epoch"] = 999
+    (collector / "runtime_evidence.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows))
+    summary = generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)["summary"]
+    assert summary["header"]["epoch_regression_count"] == 1
+    assert summary["footer"]["footer_epoch_regression_count"] == 1
+    assert summary["footer"]["continuous"] is False
+
+
+def test_incomplete_sampling_gap_footer_without_head_is_counted_not_certified(monkeypatch, tmp_path):
+    run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
+    rows = [json.loads(x) for x in (collector / "runtime_evidence.jsonl").read_text().splitlines()]
+    target_height = 102
+    rows = [x for x in rows if not (x.get("type") == "head" and x.get("number") == target_height)]
+    footer = next(x for x in rows if x.get("type") == "block_footer" and x.get("block_number") == target_height)
+    footer.update(complete=False, status="SAMPLING_GAP")
+    (collector / "runtime_evidence.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows))
+    summary = generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)["summary"]["footer"]
+    assert summary["incomplete_footers_without_head_record"] == 1
+    assert summary["continuous"] is False
 
 
 def test_live_captured_pid_fails_closed(monkeypatch, tmp_path):
@@ -115,14 +184,14 @@ def test_live_captured_pid_fails_closed(monkeypatch, tmp_path):
         if pid == 101: return ("present", 1001, "boot-test")
         return ("absent", None, None)
     with pytest.raises(ev.Reject, match="PROCESS_IDENTITY_NOT_TERMINAL"):
-        ev.generate(run, acceptance, process_probe=alive, guard_probe=safe_guard)
+        generate(run, acceptance, process_probe=alive, guard_probe=safe_guard)
 
 
 def test_corrupt_jsonl_fails_closed(monkeypatch, tmp_path):
     run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
     with (collector / "evaluations.jsonl").open("a") as f: f.write('{"truncated":\n')
     with pytest.raises(ev.Reject, match="CORRUPT_JSONL"):
-        ev.generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
+        generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
 
 
 def test_fake_net_claim_and_zero_quote_do_not_become_positive_or_negative(monkeypatch, tmp_path):
@@ -133,13 +202,13 @@ def test_fake_net_claim_and_zero_quote_do_not_become_positive_or_negative(monkey
     rows[0]["gas_status"] = "EXACTCALL_MEASURED_SAME_WEI_UNIT"
     rows[0]["net_profit_raw"] = 999
     (collector / "evaluations.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows))
-    summary = ev.generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)["summary"]
+    summary = generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)["summary"]
     assert summary["net"]["positive_unique_orders"] is None
     assert summary["evaluations"]["quote_zero_sentinel_count"] == 1
     assert summary["evaluations"]["quote_success_count"] == 4
 
 
-def test_same_block_fill_is_unknown_and_missing_completion_is_separate(monkeypatch, tmp_path):
+def test_fill_flag_does_not_promote_evaluation_block_to_actual_fill_block(monkeypatch, tmp_path):
     run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
     rows = [json.loads(x) for x in (collector / "evaluations.jsonl").read_text().splitlines()]
     rows[0].update(on_chain_fill_detected=True, fill_timestamp=1101.0, quote_completed_timestamp=1100.0)
@@ -149,20 +218,23 @@ def test_same_block_fill_is_unknown_and_missing_completion_is_separate(monkeypat
     runtime_rows = [json.loads(x) for x in runtime_path.read_text().splitlines()]
     runtime_rows = [x for x in runtime_rows if x.get("order_hash") != rows[1]["order_hash"]]
     runtime_path.write_text("".join(json.dumps(x) + "\n" for x in runtime_rows))
-    summary = ev.generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)["summary"]["fills_by_unique_order"]
-    assert summary["same_block_unknown_timing"] == 1
-    assert summary["no_firstseen_clock"] == 1
-    assert summary["earlier_than_fill"] == 0
+    summary = generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)["summary"]["fills_by_unique_order"]
+    assert summary["actual_fill_block"] is None
+    assert summary["actual_fill_block_known_orders"] == 0
+    assert summary["fill_detected_without_independent_block_orders"] == 2
+    assert summary["same_block_unknown_timing"] is None
+    assert summary["earlier_than_fill"] is None
+    assert summary["firstseen_clock_missing_orders"] == 1
 
 
 def test_unrelated_summary_file_is_ignored_but_symlinks_are_rejected(monkeypatch, tmp_path):
     run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
     (collector / "terminal_ev_summary.json").write_text("existing\n")
-    assert ev.generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)["accepted"] is False
+    assert generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)["accepted"] is False
     link = collector / "bad-link.jsonl"
     link.symlink_to(collector / "evaluations.jsonl")
     with pytest.raises(ev.Reject, match="COLLECTOR_SYMLINK"):
-        ev.generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
+        generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
 
 
 def test_source_mutation_during_streaming_fails_closed(monkeypatch, tmp_path):
@@ -174,11 +246,11 @@ def test_source_mutation_during_streaming_fails_closed(monkeypatch, tmp_path):
         return value
     monkeypatch.setattr(ev, "summarize_inputs", mutate_after_read)
     with pytest.raises(ev.Reject, match="INPUT_INODE_SIZE_MTIME_OR_SHA_CHANGED"):
-        ev.generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
+        generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
 
 
 def test_failed_runtime_guard_never_summarizes(monkeypatch, tmp_path):
     run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
     def blocked(): raise ev.Reject("P4_WINDOW_PRESENT")
     with pytest.raises(ev.Reject, match="P4_WINDOW_PRESENT"):
-        ev.generate(run, acceptance, process_probe=exited, guard_probe=blocked)
+        generate(run, acceptance, process_probe=exited, guard_probe=blocked)
