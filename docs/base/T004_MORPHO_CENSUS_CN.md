@@ -61,10 +61,11 @@ Morpho `FlashLoan` 为 4,111,266,280 raw USDC，回执 logIndex `0x566` 的 call
 - `raw/receipt_214dee8ea2a7a8da16a8a3ad841f60619e1710a1c515fbbde2ad8d35baddccd1.json`：成功交易 receipt，含完整 Transfer 日志。
 - `meta/recent_1000_meta.json`、`meta/recent_10000_meta.json`、`meta/receipt_meta.json`、`meta/receipt_transfer_analysis.json`、`meta/receipt_address_deltas.json`、`meta/head_meta.json`：查询参数、路由、返回 ID、原始回执派生的 signed deltas 和路径偏差记录。
 - `meta/same_block_balance_and_decimals.json`、`meta/same_block_pool_quote.json`、`meta/same_block_pool_quote_retry.json`、`meta/market_and_preblock_quote.json`：decimals/balance、首次错误 block tag 与四次拒绝的 request IDs、正确块池读和 market params/preblock slot0。
+- `meta/blockscout_probe_01.json`：R-008 adapter 单次 Morpho PRO 地址页失败，含 request/attempt ID 和 credits unknown；无 raw response body。
 - `checkpoint/`：为后续续查保留位置；本轮没有完整历史游标可恢复。
 
 本轮顶层 RpcPool 操作 6 次：1 次 head、2 次 logs（第二次在首个 1,000 块失败停止）、3 次 receipt 请求（样本 3 条事件共用同一 tx，重复收据调用已经如实保留）。可回溯的请求 ID 为 head `17bdad9bf0ea4380b992601a94153f22`、成功日志 `1513126faa674d578564f8dabe4334eb`、receipt `f76f407a37c2458dbfaa7330adbd976a` / `a8e2c20aa5b24a27849c28e8eda1c446` / `cb3ebeb842df4504bcddd531818c9734`。失败日志操作的错误没有返回 request ID。首个可确认运行时间下界为 `2026-10-08T18:11:46Z`，最后一次 receipt metadata 时间为 `2026-10-08T18:13:21Z`；精确首请求时刻因 ledger 参数偏差不能复原。
 
 ## 下一步
 
-R-008 到达后，近期公共 RPC 轮询已在一级指示下停止并保留首轮 raw/meta/checkpoint；PID `86637` 运行至 `2026-10-08T18:36:36Z` 后以 SIGTERM 退出（状态记录的退出码 143）。首轮 head=52347525，窗口 52346526–52347525，0 条新日志，累计独立 tx 仍为 1，失败 0。后续历史样本转到用户已配置的免费 Blockscout PRO 地址日志接口，待 T-005 将环境变量 `BLOCKSCOUT_PRO_API_KEY` 接入统一 RpcPool adapter 后执行；首 checkpoint 最多 10 页，调用≤500、数据≤100MB，以实际 adapter/台账计量为准，不把请求数等同 credit 数。目标 20–50 独立清算交易；达到目标、预算门槛、deadline 或来源连续失败条件即停止，再择少数样本核价；短样本不外推日收益。
+R-008 到达后，近期公共 RPC 轮询已在一级指示下停止并保留首轮 raw/meta/checkpoint；PID `86637` 运行至 `2026-10-08T18:36:36Z` 后以 SIGTERM 退出（状态记录的退出码 143）。首轮 head=52347525，窗口 52346526–52347525，0 条新日志，累计独立 tx 仍为 1，失败 0。随后按一级许可，通过已验收的 RpcPool Blockscout PRO adapter 发出 1 次 Morpho 地址页请求，request=`febe4e4144fd4d0e86c7d6fecb3168af`、attempt=`7b7c907e3a0441a68722840ba2650b9e`，结果 `URLError_SSLEOFError`，无响应 body、credits header unknown；外置 `meta/blockscout_probe_01.json` 记录失败。按一级指示本阶段在该次错误后停止，不重试、不分页、不更换 UA 或认证路径。历史样本目标 20–50 笔独立清算交易未达，原因是当前历史地址页来源传输失败；净利代理与零本金回调候选仍保留前文结果，不对单笔样本外推日收益。
