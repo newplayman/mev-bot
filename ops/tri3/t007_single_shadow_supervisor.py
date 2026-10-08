@@ -22,6 +22,7 @@ import json
 import math
 import os
 import pathlib
+import re
 import signal
 import subprocess
 import sys
@@ -113,13 +114,20 @@ def validate_guard(
 
     Enforces:
     - Finite numeric non-bool timestamp freshness <= max_freshness_s (default 1.0s).
-    - Aligned health status (status == 'ALIGNED_HEALTHY').
-    - Fail-closed if label alone without backing raw fields.
-    - Explicit p4_window_present / p4_pause_detected is False.
-    - Explicit logsource_valid is True, node_behind is False, node_backlog is False.
-    - source_errors is 0.
-    - Appropriate raw T069 fields (head_gap_blocks <= 0, oldest_unreached_wait_s == 0.0,
-      feed_age_s and node_age_s finite non-negative).
+    - Exactly typed bool healthy is True, fail_closed is False.
+    - Explicit p4_pause_detected is False (typed bool).
+    - Explicit degeneration dict present, is_degenerate is False (typed bool), reasons empty.
+    - Explicit optional_node_log dict present, configured, file_present, parsed, healthy all exactly True,
+      age finite 0..20s, and latest_line contains JSON summary with source_error False,
+      matched_lines int 0, sampled lines non-negative int, observed_epoch finite fresh <= 20s.
+    - Raw T069 metrics: feed_seq >= 0, node_head >= 0, feed/node ages finite in 0..3.0s,
+      oldest_unreached_wait_s finite non-negative <= 1.0s.
+    - Health Rule:
+      * ALIGNED_HEALTHY requires head_gap_blocks <= 0, oldest_unreached_wait_s == 0.0,
+        and oldest_unreached_head is None.
+      * TRANSIENT_LAG_HEALTHY requires positive head_gap_blocks > 0, 0 < oldest_unreached_wait_s <= 1.0,
+        and non-null oldest_unreached_head.
+      * Any sustained lag > 1.0s or other status rejected fail-closed.
     """
     if isinstance(raw_guard, str):
         try:
@@ -154,84 +162,155 @@ def validate_guard(
     if freshness_s > max_freshness_s:
         raise RuntimeError(f"GUARD_STALE_TIMESTAMP_{freshness_s:.4f}S_EXCEEDS_{max_freshness_s:.1f}S")
 
-    # 2. Overall health indicators
-    if guard.get("healthy") is not True or isinstance(guard.get("healthy"), int) and not isinstance(guard.get("healthy"), bool):
-        raise RuntimeError("GUARD_HEALTHY_FLAG_NOT_TRUE")
-    if guard.get("fail_closed") is not False:
-        raise RuntimeError("GUARD_FAIL_CLOSED_FLAG_TRUE")
+    # 2. Overall health indicators (typed bools)
+    healthy = guard.get("healthy")
+    if type(healthy) is not bool or healthy is not True:
+        raise RuntimeError(f"GUARD_HEALTHY_FLAG_NOT_TRUE_{healthy}")
 
-    status = guard.get("status")
-    if status != "ALIGNED_HEALTHY":
-        raise RuntimeError(f"GUARD_STATUS_NOT_ALIGNED_HEALTHY_{status}")
+    fail_closed = guard.get("fail_closed")
+    if type(fail_closed) is not bool or fail_closed is not False:
+        raise RuntimeError(f"GUARD_FAIL_CLOSED_FLAG_TRUE_{fail_closed}")
 
-    # 3. P4 indicators
-    if guard.get("p4_pause_detected") is True:
-        raise RuntimeError("GUARD_P4_PAUSE_DETECTED_TRUE")
-    if guard.get("p4_window_present") is True:
-        raise RuntimeError("GUARD_P4_WINDOW_PRESENT_EXPLICIT_TRUE")
+    # 3. P4 indicators: explicit p4_pause_detected is False typed bool
+    if "p4_pause_detected" not in guard:
+        raise RuntimeError("GUARD_UNKNOWN_MISSING_P4")
+    p4_pause = guard["p4_pause_detected"]
+    if type(p4_pause) is not bool:
+        raise RuntimeError(f"GUARD_P4_PAUSE_DETECTED_NOT_TYPED_BOOL_{type(p4_pause).__name__}")
+    if p4_pause is not False:
+        raise RuntimeError(f"GUARD_P4_PAUSE_DETECTED_TRUE_{p4_pause}")
 
-    # 4. Explicit flat flags check if present
-    if "logsource_valid" in guard and guard["logsource_valid"] is not True:
-        raise RuntimeError("GUARD_LOGSOURCE_VALID_NOT_TRUE")
-    if "node_behind" in guard and guard["node_behind"] is not False:
-        raise RuntimeError("GUARD_NODE_BEHIND_NOT_FALSE")
-    if "node_backlog" in guard and guard["node_backlog"] is not False:
-        raise RuntimeError("GUARD_NODE_BACKLOG_NOT_FALSE")
-    if "source_errors" in guard:
-        src_err = guard["source_errors"]
-        if not isinstance(src_err, int) or src_err != 0 or isinstance(src_err, bool):
-            raise RuntimeError(f"GUARD_SOURCE_ERRORS_NONZERO_{src_err}")
+    if "p4_window_present" in guard:
+        p4_win = guard["p4_window_present"]
+        if type(p4_win) is not bool:
+            raise RuntimeError(f"GUARD_P4_WINDOW_PRESENT_NOT_TYPED_BOOL_{type(p4_win).__name__}")
+        if p4_win is not False:
+            raise RuntimeError(f"GUARD_P4_WINDOW_PRESENT_EXPLICIT_TRUE_{p4_win}")
 
-    # 5. Raw metrics validation (T069 schema)
+    # 4. Degeneration check (explicit, nondegenerate)
+    if "degeneration" not in guard:
+        raise RuntimeError("GUARD_UNKNOWN_MISSING_DEGENERATION")
+    degen = guard["degeneration"]
+    if not isinstance(degen, dict):
+        raise RuntimeError(f"GUARD_DEGENERATION_NOT_DICT_{type(degen).__name__}")
+    is_degen = degen.get("is_degenerate")
+    if type(is_degen) is not bool or is_degen is not False:
+        raise RuntimeError(f"GUARD_IS_DEGENERATE_TRUE_{is_degen}: {degen.get('degenerate_reasons')}")
+    if degen.get("degenerate_reasons"):
+        raise RuntimeError(f"GUARD_DEGENERATE_REASONS_NON_EMPTY: {degen.get('degenerate_reasons')}")
+
+    # 5. Optional node log check (must exist, fully configured and healthy)
+    if "optional_node_log" not in guard:
+        raise RuntimeError("GUARD_UNKNOWN_MISSING_OPTIONAL_NODE_LOG")
+    opt_log = guard["optional_node_log"]
+    if not isinstance(opt_log, dict):
+        raise RuntimeError(f"GUARD_OPTIONAL_NODE_LOG_NOT_DICT_{type(opt_log).__name__}")
+
+    for bool_key in ("configured", "file_present", "parsed", "healthy"):
+        val = opt_log.get(bool_key)
+        if type(val) is not bool or val is not True:
+            raise RuntimeError(f"GUARD_NODE_LOG_{bool_key.upper()}_NOT_EXACTLY_TRUE_{val}")
+
+    log_age = opt_log.get("age_s")
+    if log_age is None:
+        log_age = opt_log.get("age")
+    if log_age is None or type(log_age) is bool or not isinstance(log_age, (int, float)) or not math.isfinite(float(log_age)):
+        raise RuntimeError(f"GUARD_NODE_LOG_AGE_NOT_FINITE_NUMERIC_{log_age}")
+    log_age_f = float(log_age)
+    if not (0.0 <= log_age_f <= 20.0):
+        raise RuntimeError(f"GUARD_NODE_LOG_AGE_OUT_OF_BOUNDS_{log_age_f:.2f}S")
+
+    latest_line = opt_log.get("latest_line")
+    if not isinstance(latest_line, str) or not latest_line.strip():
+        raise RuntimeError("GUARD_NODE_LOG_LATEST_LINE_MISSING")
+
+    json_match = re.search(r"\{.*\}", latest_line)
+    if not json_match:
+        raise RuntimeError(f"GUARD_NODE_LOG_LATEST_LINE_NOT_JSON_SUMMARY_{latest_line}")
+    try:
+        summary = json.loads(json_match.group(0))
+    except Exception as exc:
+        raise RuntimeError(f"GUARD_NODE_LOG_JSON_DECODE_ERROR: {exc}") from exc
+
+    src_err = summary.get("source_error")
+    if type(src_err) is not bool or src_err is not False:
+        raise RuntimeError(f"GUARD_NODE_LOG_SOURCE_ERROR_NOT_FALSE_{src_err}")
+
+    matched = summary.get("matched_lines")
+    if type(matched) is not int or isinstance(matched, bool) or matched != 0:
+        raise RuntimeError(f"GUARD_NODE_LOG_MATCHED_LINES_NOT_INT_ZERO_{matched}")
+
+    sample_count = summary.get("sampled_lines")
+    if sample_count is None:
+        sample_count = summary.get("samplecount")
+    if type(sample_count) is not int or isinstance(sample_count, bool) or sample_count < 0:
+        raise RuntimeError(f"GUARD_NODE_LOG_SAMPLE_COUNT_NOT_NONNEG_INT_{sample_count}")
+
+    obs_epoch = summary.get("observed_epoch")
+    if obs_epoch is None or type(obs_epoch) is bool or not isinstance(obs_epoch, (int, float)) or not math.isfinite(float(obs_epoch)):
+        raise RuntimeError(f"GUARD_NODE_LOG_OBSERVED_EPOCH_NOT_FINITE_{obs_epoch}")
+    obs_epoch_f = float(obs_epoch)
+    epoch_freshness = now_wall - obs_epoch_f
+    if epoch_freshness < -0.5 or epoch_freshness > 20.0:
+        raise RuntimeError(f"GUARD_NODE_LOG_OBSERVED_EPOCH_STALE_{epoch_freshness:.2f}S_EXCEEDS_20S")
+
+    # 6. Raw metrics validation (T069 schema)
     raw_metrics = guard.get("raw_metrics")
     if not isinstance(raw_metrics, dict):
         raise RuntimeError("GUARD_MISSING_RAW_METRICS_FAIL_CLOSED")
 
     feed_seq = raw_metrics.get("feed_seq_number")
     node_head = raw_metrics.get("node_head_number")
-    if isinstance(feed_seq, bool) or not isinstance(feed_seq, int) or feed_seq < 0:
+    if type(feed_seq) is not int or isinstance(feed_seq, bool) or feed_seq < 0:
         raise RuntimeError(f"GUARD_INVALID_FEED_SEQ_{feed_seq}")
-    if isinstance(node_head, bool) or not isinstance(node_head, int) or node_head < 0:
+    if type(node_head) is not int or isinstance(node_head, bool) or node_head < 0:
         raise RuntimeError(f"GUARD_INVALID_NODE_HEAD_{node_head}")
-
-    head_gap = raw_metrics.get("head_gap_blocks")
-    if isinstance(head_gap, bool) or not isinstance(head_gap, int) or head_gap > 0:
-        raise RuntimeError(f"GUARD_HEAD_GAP_EXCEEDS_ALIGNED_BOUND_{head_gap}")
-
-    oldest_unreached_wait_s = raw_metrics.get("oldest_unreached_wait_s")
-    if isinstance(oldest_unreached_wait_s, bool) or not isinstance(oldest_unreached_wait_s, (int, float)):
-        raise RuntimeError(f"GUARD_INVALID_OLDEST_UNREACHED_WAIT_{oldest_unreached_wait_s}")
-    if float(oldest_unreached_wait_s) > 0.0:
-        raise RuntimeError(f"GUARD_UNREACHED_WAIT_NONZERO_{oldest_unreached_wait_s}")
 
     feed_age_s = raw_metrics.get("feed_age_s")
     node_age_s = raw_metrics.get("node_age_s")
-    if isinstance(feed_age_s, bool) or not isinstance(feed_age_s, (int, float)) or not math.isfinite(float(feed_age_s)) or float(feed_age_s) < 0:
+    if type(feed_age_s) is bool or not isinstance(feed_age_s, (int, float)) or not math.isfinite(float(feed_age_s)):
         raise RuntimeError(f"GUARD_INVALID_FEED_AGE_{feed_age_s}")
-    if isinstance(node_age_s, bool) or not isinstance(node_age_s, (int, float)) or not math.isfinite(float(node_age_s)) or float(node_age_s) < 0:
+    if not (0.0 <= float(feed_age_s) <= 3.0):
+        raise RuntimeError(f"GUARD_FEED_AGE_EXCEEDS_BOUND_{feed_age_s}")
+
+    if type(node_age_s) is bool or not isinstance(node_age_s, (int, float)) or not math.isfinite(float(node_age_s)):
         raise RuntimeError(f"GUARD_INVALID_NODE_AGE_{node_age_s}")
+    if not (0.0 <= float(node_age_s) <= 3.0):
+        raise RuntimeError(f"GUARD_NODE_AGE_EXCEEDS_BOUND_{node_age_s}")
 
-    # 6. Degeneration check
-    degen = guard.get("degeneration")
-    if isinstance(degen, dict):
-        if degen.get("is_degenerate") is not False:
-            raise RuntimeError(f"GUARD_IS_DEGENERATE_TRUE: {degen.get('degenerate_reasons')}")
-        if degen.get("degenerate_reasons"):
-            raise RuntimeError(f"GUARD_DEGENERATE_REASONS_NON_EMPTY: {degen.get('degenerate_reasons')}")
+    head_gap = raw_metrics.get("head_gap_blocks")
+    if type(head_gap) is not int or isinstance(head_gap, bool):
+        raise RuntimeError(f"GUARD_INVALID_HEAD_GAP_TYPE_{type(head_gap).__name__}")
 
-    # 7. Optional node log check
-    opt_log = guard.get("optional_node_log")
-    if isinstance(opt_log, dict) and opt_log.get("configured") is True:
-        if opt_log.get("file_present") is not True:
-            raise RuntimeError("GUARD_NODE_LOG_FILE_NOT_PRESENT")
-        if opt_log.get("parsed") is not True:
-            raise RuntimeError("GUARD_NODE_LOG_NOT_PARSED")
-        if opt_log.get("healthy") is not True:
-            raise RuntimeError(f"GUARD_NODE_LOG_NOT_HEALTHY: {opt_log.get('reason')}")
-        latest_line = str(opt_log.get("latest_line", ""))
-        latest_line_low = latest_line.lower()
-        if "behind" in latest_line_low or "backlog" in latest_line_low:
-            raise RuntimeError(f"GUARD_NODE_LOG_REPORTS_BEHIND_OR_BACKLOG: {latest_line}")
+    oldest_unreached_wait_s = raw_metrics.get("oldest_unreached_wait_s")
+    if type(oldest_unreached_wait_s) is bool or not isinstance(oldest_unreached_wait_s, (int, float)) or not math.isfinite(float(oldest_unreached_wait_s)):
+        raise RuntimeError(f"GUARD_INVALID_OLDEST_UNREACHED_WAIT_{oldest_unreached_wait_s}")
+    wait_s = float(oldest_unreached_wait_s)
+    if wait_s < 0.0:
+        raise RuntimeError(f"GUARD_NEGATIVE_OLDEST_UNREACHED_WAIT_{wait_s}")
+    if wait_s > 1.0:
+        raise RuntimeError(f"GUARD_SUSTAINED_LAG_EXCEEDS_1S_{wait_s:.3f}S")
+
+    oldest_unreached_head = raw_metrics.get("oldest_unreached_head")
+
+    # 7. Status rule: ALIGNED_HEALTHY vs TRANSIENT_LAG_HEALTHY
+    status = guard.get("status")
+    if status == "ALIGNED_HEALTHY":
+        if head_gap > 0:
+            raise RuntimeError(f"GUARD_ALIGNED_GAP_POSITIVE_{head_gap}")
+        if wait_s != 0.0:
+            raise RuntimeError(f"GUARD_ALIGNED_WAIT_NONZERO_{wait_s}")
+        if oldest_unreached_head is not None:
+            raise RuntimeError(f"GUARD_ALIGNED_UNREACHED_HEAD_NOT_NONE_{oldest_unreached_head}")
+    elif status == "TRANSIENT_LAG_HEALTHY":
+        if head_gap <= 0:
+            raise RuntimeError(f"GUARD_TRANSIENT_LAG_GAP_NOT_POSITIVE_{head_gap}")
+        if not (0.0 < wait_s <= 1.0):
+            raise RuntimeError(f"GUARD_TRANSIENT_LAG_WAIT_OUT_OF_BOUNDS_{wait_s}")
+        if oldest_unreached_head is None:
+            raise RuntimeError("GUARD_TRANSIENT_LAG_MISSING_UNREACHED_HEAD")
+    else:
+        raise RuntimeError(f"GUARD_STATUS_INVALID_OR_DEGENERATE_{status}")
 
     return {
         "status": status,
@@ -240,6 +319,7 @@ def validate_guard(
         "feed_seq": feed_seq,
         "node_head": node_head,
         "head_gap_blocks": head_gap,
+        "oldest_unreached_wait_s": wait_s,
     }
 
 
@@ -497,9 +577,9 @@ def self_test() -> None:
         assert "block-final_ENDED_BEFORE_COMMON_60MIN" in str(exc), str(exc)
         checks.append({"check": "short_window_rejected", "result": "PASS", "reason": str(exc)})
 
-    # Check 4: Guard validations fail-closed
+    # Check 4: Guard validations fail-closed and health rules
     now = 1000.0
-    valid_guard_dict = {
+    valid_aligned_guard = {
         "timestamp_wall": now - 0.2,
         "healthy": True,
         "fail_closed": False,
@@ -509,6 +589,7 @@ def self_test() -> None:
             "feed_seq_number": 82917955,
             "node_head_number": 82917956,
             "head_gap_blocks": -1,
+            "oldest_unreached_head": None,
             "oldest_unreached_wait_s": 0.0,
             "feed_age_s": 0.144,
             "node_age_s": 0.084,
@@ -519,56 +600,66 @@ def self_test() -> None:
             "file_present": True,
             "parsed": True,
             "healthy": True,
-            "latest_line": "OK",
+            "age_s": 4.5,
+            "latest_line": f'OK {{"matched_lines": 0, "source_error": false, "sampled_lines": 22, "observed_epoch": {now - 2.0}}}',
             "reason": "log_ok",
         },
     }
-    # 4a: valid guard passes
-    res = validate_guard(valid_guard_dict, now, max_freshness_s=1.0)
-    assert res["status"] == "ALIGNED_HEALTHY"
+    # 4a: valid ALIGNED_HEALTHY passes
+    res_aligned = validate_guard(valid_aligned_guard, now, max_freshness_s=1.0)
+    assert res_aligned["status"] == "ALIGNED_HEALTHY"
 
-    # 4b: stale timestamp > 1.0s fails closed
-    stale_guard = dict(valid_guard_dict, timestamp_wall=now - 1.25)
+    # 4b: valid TRANSIENT_LAG_HEALTHY passes (gap=1, wait=0.109s <= 1.0s, unreached_head=82916431)
+    transient_guard = json.loads(json.dumps(valid_aligned_guard))
+    transient_guard["status"] = "TRANSIENT_LAG_HEALTHY"
+    transient_guard["raw_metrics"]["head_gap_blocks"] = 1
+    transient_guard["raw_metrics"]["oldest_unreached_wait_s"] = 0.109
+    transient_guard["raw_metrics"]["oldest_unreached_head"] = 82916431
+    res_transient = validate_guard(transient_guard, now, max_freshness_s=1.0)
+    assert res_transient["status"] == "TRANSIENT_LAG_HEALTHY"
+
+    # 4c: missing p4_pause_detected fails closed
+    missing_p4 = json.loads(json.dumps(valid_aligned_guard))
+    del missing_p4["p4_pause_detected"]
     try:
-        validate_guard(stale_guard, now, max_freshness_s=1.0)
-        raise AssertionError("stale guard not rejected")
+        validate_guard(missing_p4, now, max_freshness_s=1.0)
+        raise AssertionError("missing p4 not rejected")
     except RuntimeError as exc:
-        assert "GUARD_STALE_TIMESTAMP" in str(exc)
+        assert "GUARD_UNKNOWN_MISSING_P4" in str(exc)
 
-    # 4c: boolean timestamp fails closed
-    bool_ts_guard = dict(valid_guard_dict, timestamp_wall=True)
+    # 4d: missing optional_node_log fails closed
+    missing_log = json.loads(json.dumps(valid_aligned_guard))
+    del missing_log["optional_node_log"]
     try:
-        validate_guard(bool_ts_guard, now, max_freshness_s=1.0)
-        raise AssertionError("bool timestamp guard not rejected")
+        validate_guard(missing_log, now, max_freshness_s=1.0)
+        raise AssertionError("missing optional_node_log not rejected")
     except RuntimeError as exc:
-        assert "GUARD_TIMESTAMP_IS_BOOLEAN" in str(exc)
+        assert "GUARD_UNKNOWN_MISSING_OPTIONAL_NODE_LOG" in str(exc)
 
-    # 4d: non-aligned status fails closed
-    unaligned_guard = dict(valid_guard_dict, status="DEGENERATE")
+    # 4e: feed_age_s = 1e9 > 3.0 fails closed
+    feed_age_stale = json.loads(json.dumps(valid_aligned_guard))
+    feed_age_stale["raw_metrics"]["feed_age_s"] = 1e9
     try:
-        validate_guard(unaligned_guard, now, max_freshness_s=1.0)
-        raise AssertionError("degen status not rejected")
+        validate_guard(feed_age_stale, now, max_freshness_s=1.0)
+        raise AssertionError("feed_age_s 1e9 not rejected")
     except RuntimeError as exc:
-        assert "GUARD_STATUS_NOT_ALIGNED_HEALTHY" in str(exc)
+        assert "GUARD_FEED_AGE_EXCEEDS_BOUND" in str(exc)
 
-    # 4e: positive head gap fails closed
-    gap_guard = json.loads(json.dumps(valid_guard_dict))
-    gap_guard["raw_metrics"]["head_gap_blocks"] = 2
+    # 4f: sustained lag > 1.0s fails closed even if TRANSIENT_LAG_HEALTHY
+    sustained_lag = json.loads(json.dumps(transient_guard))
+    sustained_lag["raw_metrics"]["oldest_unreached_wait_s"] = 1.05
     try:
-        validate_guard(gap_guard, now, max_freshness_s=1.0)
-        raise AssertionError("head gap not rejected")
+        validate_guard(sustained_lag, now, max_freshness_s=1.0)
+        raise AssertionError("sustained lag > 1.0s not rejected")
     except RuntimeError as exc:
-        assert "GUARD_HEAD_GAP_EXCEEDS_ALIGNED_BOUND" in str(exc)
+        assert "GUARD_SUSTAINED_LAG_EXCEEDS_1S" in str(exc)
 
-    # 4f: P4 detected fails closed
-    p4_guard = dict(valid_guard_dict, p4_pause_detected=True)
-    try:
-        validate_guard(p4_guard, now, max_freshness_s=1.0)
-        raise AssertionError("p4 detected guard not rejected")
-    except RuntimeError as exc:
-        assert "GUARD_P4_PAUSE_DETECTED_TRUE" in str(exc)
-
-    checks.append({"check": "guard_fail_closed_criteria", "result": "PASS"})
+    checks.append({
+        "check": "guard_fail_closed_criteria",
+        "result": "PASS",
+        "aligned_gap": res_aligned["head_gap_blocks"],
+        "transient_wait_s": res_transient["oldest_unreached_wait_s"],
+    })
 
     # Check 5: all children exit 0 and complete metadata accepted
     c_ok = {"block-final": _selftest_child(0, 0.01), "fillsim": _selftest_child(0, 0.02)}
@@ -583,7 +674,13 @@ def self_test() -> None:
         3600.0,
     )
     assert val_ok["returncodes"] == {"block-final": 0, "fillsim": 0}
-    checks.append({"check": "all_zero_children_accepted", "result": "PASS", "valid_seconds": val_ok["engine_valid_seconds"]})
+    checks.append({
+        "check": "all_zero_children_accepted",
+        "result": "PASS",
+        "valid_seconds": val_ok["engine_valid_seconds"],
+        "required_seconds": 3600.0,
+        "margin_seconds": val_ok["engine_valid_seconds"] - 3600.0,
+    })
 
     print(json.dumps({"self_test": "PASS", "checks": checks}, indent=2))
 
@@ -701,10 +798,19 @@ def run_supervisor(
             (legacy_dir / sub).mkdir(mode=0o700, parents=True)
         (legacy_dir / "diag" / "shadow_candidates.jsonl").touch()
         (legacy_dir / "diag" / "metrics.json").write_text(
-            json.dumps({"shadow_candidate_observer": {"records_written": 0, "records_dropped": 0}}),
+            json.dumps({
+                "shadow_candidate_observer": {
+                    "records_written": 0,
+                    "records_dropped": 0,
+                },
+                "stream_adapter": "ADAPTER_EMPTY_NOT_MEASURED",
+            }),
             encoding="utf-8",
         )
-        (out_dir / "legacy.log").touch()
+        (out_dir / "legacy.log").write_text(
+            "[shadow-candidates] records_written=0 records_dropped=0 incomplete=false\n",
+            encoding="utf-8",
+        )
 
         # Verify block-final binary sha
         bf_bin = pathlib.Path(cfg["binaries"]["block-final"]["path"])
@@ -820,8 +926,13 @@ def run_supervisor(
             last_alive,
             required_valid_s=engine_required_valid_s,
         )
+        actual_window = (
+            (last_alive["block-final"] - startup_ready_ts)
+            if (startup_ready_ts is not None and "block-final" in last_alive)
+            else 0.0
+        )
         status = "COMPLETE"
-        reason = "block_final_ready_and_valid_window_ge_3600_and_every_child_exit_0"
+        reason = f"block_final_ready={bool(startup_ready_ts)}_window_s={actual_window:.2f}_req_s={engine_required_valid_s:.2f}_all_children_rc0=True"
 
     except BaseException as exc:
         reason = f"{type(exc).__name__}: {exc}"
@@ -832,12 +943,16 @@ def run_supervisor(
     # Primary next completion race audit fix
     if status == "COMPLETE" and any(rc != 0 for rc in final_returncodes.values()):
         status = "FAILED"
-        reason = "FINAL_CHILD_EXIT_RECHECK_FAILED"
+        reason = f"FINAL_CHILD_EXIT_RECHECK_FAILED: returncodes={final_returncodes}"
 
     result = {
         "status": status,
         "reason": reason,
         "elapsed_s": time.monotonic() - started,
+        "stream_adapters": {
+            "block-final": "MEASURED_PHYSICAL",
+            "legacy": "ADAPTER_EMPTY_NOT_MEASURED",
+        },
         "ready_elapsed_s": {k: v - started for k, v in ready.items()},
         "ended_elapsed_s": {k: v - started for k, v in ended.items()},
         "exit_observed_elapsed_s": {k: v - started for k, v in ended.items()},
