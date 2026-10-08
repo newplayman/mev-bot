@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "t006.snapshot.manifest.v1",
+  "type": "object",
+  "required": ["schema", "files", "missing_paths", "snapshot_truncated", "total_stored_bytes"],
+  "properties": {
+    "schema": {"const": "t006.snapshot.v1"},
+    "captured_wall_ns": {"type": ["integer", "null"]},
+    "materialized_utc": {"type": "string"},
+    "total_stored_bytes": {"type": "integer", "minimum": 0, "maximum": 268435456},
+    "materialized_total_bytes": {"type": "integer", "minimum": 0, "maximum": 268435456},
+    "snapshot_truncated": {"type": "boolean"},
+    "missing_paths": {"type": "array", "items": {"type": "string"}},
+    "not_captured_paths": {"type": "array", "items": {"type": "string"}},
+    "files": {"type": "array", "items": {"$ref": "#/$defs/file"}},
+    "rpc_enrichment": {"type": "object"}
+  },
+  "$defs": {
+    "file": {
+      "type": "object",
+      "required": ["path", "source_bytes", "stored_bytes", "truncated", "selection", "sha256", "missing"],
+      "properties": {
+        "path": {"type": "string"},
+        "source_bytes": {"type": "integer", "minimum": 0},
+        "stored_bytes": {"type": "integer", "minimum": 0, "maximum": 33554432},
+        "truncated": {"type": "boolean"},
+        "selection": {"enum": ["full", "tail", "critical+tail", "offline-tail"]},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "missing": {"type": "boolean"}
+      }
+    }
+  }
+}
