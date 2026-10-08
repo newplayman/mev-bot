@@ -591,6 +591,31 @@ class RpcPool:
                           return_meta=return_meta,auth_token=self._blockscout_pro_api_key,
                           track_blockscout_credits=True)
 
+    def get_blockscout_pro_transaction(self, chain: str, tx_hash: str, *,
+                                       resource: str = "transaction",
+                                       timeout: float = 20.0,
+                                       return_meta: bool = True) -> dict[str, Any]:
+        """Read a fixed Blockscout PRO transaction resource for a known hash."""
+        chain_ids = {"base": 8453, "optimism": 10}
+        paths = {
+            "transaction": "",
+            "logs": "/logs",
+            "token-transfers": "/token-transfers",
+            "internal-transactions": "/internal-transactions",
+        }
+        if not self._blockscout_pro_api_key:
+            raise RpcCallError("Blockscout PRO API key is not configured")
+        if chain not in chain_ids or not re.fullmatch(r"0x[a-fA-F0-9]{64}", tx_hash):
+            raise ValueError("unsupported Blockscout PRO chain or transaction hash")
+        if resource not in paths:
+            raise ValueError("unsupported Blockscout PRO transaction resource")
+        url = (f"https://api.blockscout.com/{chain_ids[chain]}/api/v2/transactions/"
+               f"{tx_hash}{paths[resource]}")
+        method = "blockscout_pro_tx_" + resource.replace("-", "_")
+        return self._rest(url, "blockscout_pro", chain, method, timeout,
+                          return_meta=return_meta, auth_token=self._blockscout_pro_api_key,
+                          track_blockscout_credits=True, rate_limit=0.1)
+
     http_get = get_address_logs
 
     def get_json(self, chain: str, path: str, params: dict[str, Any] | None = None,
