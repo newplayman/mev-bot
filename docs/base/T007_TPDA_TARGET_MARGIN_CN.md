@@ -45,6 +45,10 @@ PoolTogether 官方 [UniswapFlashLiquidation 文档](https://dev.pooltogether.co
 
 四次PRO GET均走RpcPool统一ledger并成功，其中2个唯一 transaction detail、1个必要 token-transfers补页和第二个hash的一次意外重复 detail。重复项 request/attempt=`0021646e3fe14123bbbdac0458eccac3` / `8477c85c2249477fb69ce363897759f5`；因首次exec仍运行而无stdout时又发起了一次，已如实计入资源，不作第二个样本。完整raw/meta见外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/selected-tx-detail/` 与 `candidate_summary.json`。
 
+## 实际调用路径与 helper 匹配
+
+本地保存的交易详情还含 `tx.to` / `decoded_input`：高活跃 `0x6211…` 交易的 `tx.to=0xe3d7…ec7821`，Blockscout标为合约但未verified，且没有decoded input；因此helper与ABI未知。WELL交易 `0x322a…` 的 `tx.to=0x3742…Fe6eAb470`，Blockscout标名 `ShareFlashLiquidatorV2`、`is_verified=true`；方法为 `flashLiquidate(address,address,uint256,uint256,uint256,(uint8,address,uint8,address,uint256,uint256,uint256,bytes))`，selector `0xc913e5ea`。这是6个顶层参数含custom tuple，与官方 [UniswapFlashLiquidation 七参数接口](https://dev.pooltogether.com/protocol/reference/liquidator/uniswapflashliquidation/) `flashLiquidate(ILiquidationPair,address,uint256,uint256,uint256,uint256,bytes)`不同。该交易实际fee只代表此已验证的自定义ShareFlashLiquidatorV2交易；不能拿来套用官方helper的通用gas。我们没有做bytecode/version或部署地址的链上核对。
+
 ## 覆盖缺口与重算条件
 
 T-003b 当前在独立工作树补充OP 74-pair同一冻结窗口日志。T004离线factory manifest包含74个pair，其中3个WETH/WETH，71个WETH tokenIn到非WETH tokenOut；这是部署资产映射，不代表清算事件的实际兑换方向。异币tokenOut的symbol/decimals/历史兑换价值目前未知，不能对raw数量直接做WETH减法。正式重算需报告74地址分页覆盖、失败/游标缺口、冻结终点、唯一事件和hash数；当前已请求用一页补本地WETH/WETH pair的冻结尾部，而非重复拉801条全史。R-010 801笔交易详情完成后，用全量详情覆盖重算；仍需历史source cap与至少两块区块证据才能将静态事件升级为严格样本。T004外置资产映射 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/token_pair_inventory.json`（SHA-256 `a3eca9445306f6c1194cbcd88d2e15745a7e433b7fa11f14211486c3cb89d6c6`）。

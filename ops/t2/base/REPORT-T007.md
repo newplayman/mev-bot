@@ -33,3 +33,5 @@ PRO GETs (canonical ledger, provider=blockscout_pro; all success):
 ```
 
 第二笔有7条 inline transfers、`token_transfers_overflow=false`；两笔均 `status=ok`、`is_pending_update=false`、`tx.value=0`、费用等式匹配且 `tx.from` 无其它直接 ERC-20净变化。高活跃候选完整transfer数据来自独立资源页，API展示的przOP/WELL token symbol与decimals仅用于识别，不做跨资产定价。意外重复发生在前一个exec仍运行但没有stdout后再次调用；已计入总资源，后续严格先poll/wait、不再对该hash查询。
+
+调用路径核验：高活跃tx `0x6211…` to合约未verified且decoded input为空，helper ABI未知。WELL tx `0x322a…` to `ShareFlashLiquidatorV2`（Blockscout verified）并解码为6顶层参数custom-tuple `flashLiquidate(...)` selector `0xc913e5ea`；不匹配官方PoolTogether UniswapFlashLiquidation 7参ABI。故其实际gas仅作为这个自定义合约样本，不推广到官方helper；无version/hash核对。
