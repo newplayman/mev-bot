@@ -60,7 +60,7 @@ flowchart TD
 | `graph.rs` | `source_snapshot.tar:rh_tri/src/graph.rs` | `5cc82097f6f0c20487ffd3ef39c0010692950caa99fef250576fdf890fa18259` | 代币图源码：定义 top_k 邻居与池交易量过滤 |
 | `T025_run4_tri_decisions.jsonl` | `.../T025_run4_tri_decisions.jsonl` | `2a71313fd9894bf90b7db54d16baa5bc5b2eb926d3721d41d2aff232a4d0f1df` | Run4 实际产出的 56,354 条三角决策记录 |
 | `T018_run4_final_metrics.json` | `.../T018_run4_final_metrics.json` | `2db25b01162b4f7f69631c2db4c9199f8212e2c1f86cadea28d25dbaa6b6e344` | Run4 运行期指标：提供 70,348 枚举及 2,596 超时截断基准 |
-| `T058_primary_block_counts.json` | `.../T058_primary_block_counts.json` | `75a7c2e3914a1e9447b9ffdfa824da6e37fe51eafe737c7ee6e7920dc7381cf1` | Primary 独立区块与有向环去重计数基准文件 |
+| `T058_primary_block_counts.json` | `.../T058_primary_block_counts.json` | `8fdb02069a3eeab72e633dbae0cbde59b7a1db1b9009ca6a2c13df7cbbb3a8a1` | Primary 独立区块与有向环去重计数基准文件 |
 
 ---
 
@@ -187,6 +187,6 @@ test_t058_recordselection.py::test_dynamic_verdicts_and_degenerate_handling PASS
 - 完全有向环去重判定：块内独立有向环数=56131，同块重复环行数=223；引入触发池后独立记录数=56354，同块重复行数=0。证实 223 笔差额源于不同 touched_pools 触发了相同的完全有向环，引擎采取保留全部（Distinct Records）策略。
 - 类型化有限 USD 排序不等式检验：检验 Complete 记录=1144，满足 gross_usd >= net_usd 记录=1144，矛盾记录=0（矛盾差值=0）。
 - 底层原始现金恒等式检验（terminal legs_out[2] - best_in == gross_raw）：检验 Complete 记录=1144，匹配记录=1，不匹配记录=1143（不匹配占比 0.999126）。证实底层存在 1143/1144 现金恒等式脱节（历史 gross_raw 填入 -1），两者不可混淆。
-- 跨计数器审查对账：枚举环数=70348 vs 产出决策数=56354，差值=13994。指标区块数=7199 vs 账本区块数=4543，差值=2656。运行期超时截断块数=2596（在指标块中占比 36.0606%）。移除所有直接因果归因声明：该差额系超时 break 控制流、可能存在的串行IO异常及未闭合调用的综合算术差，不可等同于单纯损失比。
+- 跨计数器审查对账：枚举环数=70348 vs 产出决策数=56354，差值=13994。指标区块数=7199 vs 账本区块数=4543，差值=2656。运行期超时截断块数=2596（在指标块中占比 36.0606%）。移除所有直接因果归因声明：该差额仅为两个计数器的算术差，超时机制是候选解释，未证实具体归因，不可等同于单纯损失比。
 - 未记录与被审查群体收益判定：未入账候选环从未执行完整报价与规模求解，其收益分布在数学上为 UNKNOWN（严格禁止假定为 0）。
 ```
