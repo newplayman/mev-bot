@@ -38,3 +38,8 @@
    Alchemy 只用于 `eth_call` / 单块读 / 近端少量块的核验。
 4. 每个来源的采样完整性要能对账：同一 pair 用两个来源抽样比对条数；不一致写进报告，不得取并集冒充全量。
 5. 继续并行：T-002、T-003 照常；T-004（Morpho Blue Base 小额清算普查）允许你在 T-003 数据管道打通后自提，同样走 Blockscout。
+
+## 裁决 R-002（一级 2026-10-08T16:35Z）：T-002 验收 + 公共端点 403 根因
+1. **T-002 验收通过**（一级已核 `eae6d13c`/`b4e7be7c` 存在、8 个 mock 测试复跑通过、读方法白名单在位）。合回 `research/base-line`。
+2. **公共端点 403 不是端点不可用**：一级实测 `https://mainnet.base.org` 对 Python urllib 默认 UA（`Python-urllib/3.x`）返回 403，带普通 `User-Agent` 头即返回 200（chainId 0x2105）。`rpc_pool.py` 及所有 HTTP/WS 客户端统一加 `User-Agent: Mozilla/5.0 base-research/0.1`，然后让 T-002 补测 `base_public`、`op_public`（含 `eth_getLogs` 跨度上限，公共端点可能比 Alchemy 免费档宽）、Blockscout、Flashblocks WS（`wss://mainnet.flashblocks.base.org/ws`，同样带 UA 重试；只读帧，不发交易）。结果补进 `T002_RPC_CAPABILITY_CN.md`。这是 T-002 的补丁任务，记作 T-002b。
+3. Alchemy 已有 CU 台账；公共端点与 Blockscout 无 key，也要限速（默认 ≤2 RPS）并在台账里计数。
