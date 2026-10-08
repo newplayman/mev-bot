@@ -99,4 +99,4 @@ The Graph仅可作辅助计数；如确需API key，用户自行申请免费key�
 
 用上述20个T、完整样本事件中的block timestamp和每pair前一条成功事件的 (A,L=previous amountIn)，按官方整数公式逐条预测当前事件 amountIn：373/373匹配，0 mismatch、0 decode error；每pair首条共38条因样本前驱未知不参与复算。零重复键和逐笔结果索引见外置 /Volumes/My Passport/Local-Migrations/base-research-data/T-003b/tpda_curve_reconstruction_r010.json，结果摘要SHA256 33e4e467190689eebb05c19736a2df317a58f32515dea0ba6e2adc0135b25cba。此结果验证价格曲线状态复原，不是利润或成交前可执行性。仍有18个单事件pair未读period，但这些pair没有样本内第二笔状态转移可复算。Factory唯一已有的Base PairCreated原文属于pair 0xf5ff76acf3a54fb8ffe75b31a4aff85e25ce48d9，其period=21600、initial price=3761789010211696、创建block=18474762，且不在341k范围；对上述multi-event pair的完整历史初态并未取得。
 
-所以Base曲线状态在样本内已可复原到上述373笔，但TPDA曲线的输入价不等于跨token净利润。缺乏事件对应的token同块价格/完整成本与奖励币种换算，仍不能给净利median/P90或保本秒差。固定lot反推阈值还假设更早时刻amountOut lot仍可用、价值不变，不能单凭公式证明当时可成交。
+离线搜查命名的Base T-003/T-003b metadata未找到这38个pair任何一组tokenIn/tokenOut映射（0/38）；因此不能断言所有pair均为异币，也没有被证据确认的同币pair可算条件BE。本轮不取token/pool报价。\n\n所以Base曲线状态在样本内已可复原到上述373笔，但TPDA曲线的输入价不等于跨token净利润。缺乏事件对应的token同块价格/完整成本与奖励币种换算，仍不能给净利median/P90或保本秒差。固定lot反推阈值还假设更早时刻amountOut lot仍可用、价值不变，不能单凭公式证明当时可成交。
