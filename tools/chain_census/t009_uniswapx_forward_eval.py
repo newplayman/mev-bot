@@ -1389,13 +1389,16 @@ def evaluate_single_forward_record(
         )
         evaluated_pools.append(cand)
 
-        if q_res.status == "SUCCESS" and q_res.amount_out > best_raw_amm_out:
+        if q_res.status == "SUCCESS" and (best_pool_addr is None or q_res.amount_out > best_raw_amm_out):
             best_raw_amm_out = q_res.amount_out
             best_pool_addr = p_addr
             best_pool_words_count = p_state.words_count
             best_pool_uniswap_certified = p_state.is_uniswap_certified
 
-    raw_amm_rem = (best_raw_amm_out - exact_req_out) if exact_req_out is not None else None
+    # Primary: the initial zero sentinel is not a measured quote.
+    raw_amm_rem = (best_raw_amm_out - exact_req_out) if best_pool_addr is not None and exact_req_out is not None else None
+    if best_pool_addr is None:
+        disqualification_reasons.append("UNKNOWN_NO_COMPLETE_AMM_QUOTE")
 
     # Check 6-word slot0 on best pool: unknown unlock cannot certify LIVE
     if best_pool_words_count == 6 or best_pool_uniswap_certified is False:
@@ -1412,7 +1415,7 @@ def evaluate_single_forward_record(
         is_live = True
     else:
         is_live = False
-        if best_raw_amm_out < exact_req_out and not is_excl_blocked:
+        if best_pool_addr is not None and best_raw_amm_out < exact_req_out and not is_excl_blocked:
             disqualification_reasons.append(
                 f"INSUFFICIENT_AMM_OUTPUT_{best_raw_amm_out}_VS_REQUIRED_{exact_req_out}_DIFF_{raw_amm_rem}"
             )
