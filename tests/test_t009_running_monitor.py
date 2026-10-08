@@ -1,13 +1,15 @@
 import hashlib
 import json
+import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 
 from tools.chain_census.t009_running_monitor import (
-    DEFAULT_PIDS, EXPECTED_RUN, NODE_STREAMING_SUMMARIZER_CODE,
+    DEFAULT_PIDS, EXPECTED_RUN, NODE_ATOMIC_PREFLIGHT_CODE, NODE_STREAMING_SUMMARIZER_CODE,
     T009RunningMonitor, helper_sha,
 )
 
@@ -45,6 +47,9 @@ def test_acceptance_gate_refuses_before_any_ssh(tmp_path):
     accepted.write_text(json.dumps({"accepted": True}), encoding="utf-8")
     with pytest.raises(RuntimeError, match="SOURCE_ACCEPTANCE_MISMATCH"):
         monitor.run_monitor_loop()
+    assert calls == []
+    with pytest.raises(RuntimeError, match="SOURCE_ACCEPTANCE_MISMATCH"):
+        monitor.fetch_small_state_file("owner_state.json")
     assert calls == []
 
 
@@ -88,6 +93,32 @@ def test_helper_real_loopback_streams_and_reports_partial_missing_and_gaps(tmp_p
     analyzed = monitor.analyze_block_continuity(result["runtime"], result["scan_complete"])
     assert analyzed["actual_valid_seconds"] is None
     assert analyzed["window_verdict_code"] == "UNKNOWN_INCOMPLETE_SCAN"
+
+
+def test_atomic_helper_binds_health_and_nodeclock_in_one_loopback_read(tmp_path):
+    run = tmp_path / "run"
+    run.mkdir()
+    proc_root = tmp_path / "proc"
+    proc_pid = proc_root / str(os.getpid())
+    proc_pid.mkdir(parents=True)
+    (proc_pid / "stat").write_text("%d (fixture) S %s\n" % (os.getpid(), " ".join(["0"] * 19 + ["987"])), encoding="utf-8")
+    (proc_pid / "cmdline").write_bytes(b"python3\0fixture\0")
+    (proc_pid / "exe").symlink_to("/usr/bin/python3")
+    (proc_pid / "cwd").symlink_to(run)
+    (proc_root / "sys/kernel/random").mkdir(parents=True)
+    (proc_root / "sys/kernel/random/boot_id").write_text("fixture-boot-id\n", encoding="utf-8")
+    (proc_root / "stat").write_text("btime 1791194974\n", encoding="utf-8")
+    observed = time.time()
+    (run / "health.json").write_text(json.dumps({"timestamp_wall": observed, "healthy": True}), encoding="utf-8")
+    proc = subprocess.run([sys.executable, "-", str(run), json.dumps([os.getpid()]), str(proc_root)],
+        input=NODE_ATOMIC_PREFLIGHT_CODE, text=True, capture_output=True, check=False)
+    assert proc.returncode == 0, proc.stderr
+    assert len(proc.stdout.encode()) <= 32768
+    result = json.loads(proc.stdout)
+    assert result["nodeclock"]["read_start_epoch"] <= result["nodeclock"]["read_end_epoch"]
+    assert observed <= result["nodeclock"]["read_end_epoch"]
+    assert result["processes"][str(os.getpid())]["running"] is True
+    assert result["states"]["health.json"]["value"]["timestamp_wall"] == observed
 
 
 def test_missing_or_malformed_input_never_authenticates_zero(tmp_path):
@@ -177,25 +208,121 @@ def test_loop_runs_60_second_cycles_until_own_deadline(tmp_path):
     assert result["stop_reason"] == "TIME_BUDGET"
 
 
+def test_expired_wall_deadline_prevents_remote_call(tmp_path):
+    calls = []
+    monitor, _ = make_monitor(tmp_path, runner=lambda *a, **k: calls.append((a, k)))
+    import tools.chain_census.t009_running_monitor as module
+    monitor.deadline_monotonic = module.time.monotonic() - 0.001
+    rc, out, err = monitor.run_ssh("fixed helper command")
+    assert (rc, out) == (-1, b"")
+    assert b"budget exhausted" in err
+    assert calls == []
+
+
 def test_preflight_keeps_each_probe_exit_and_unknown_fails_closed(tmp_path):
-    commands = []
+    calls = []
     def fake(argv, **kwargs):
-        cmd = argv[-1]
-        commands.append(cmd)
-        if cmd == "date +%s.%N": return subprocess.CompletedProcess(argv, 0, b"1791479000.000000000\n", b"")
-        if cmd == "df -P /": return subprocess.CompletedProcess(argv, 0, b"Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/root 100 60 40 60% /\n", b"")
-        if cmd.startswith("test -f"): return subprocess.CompletedProcess(argv, 255, b"", b"ssh unavailable")
-        pid = int(cmd.split("-p ")[1].split()[0])
-        return subprocess.CompletedProcess(argv, 0, f"{pid} S python3\n".encode(), b"")
+        calls.append((argv, kwargs))
+        return subprocess.CompletedProcess(argv, 255, b"", b"loopback helper unavailable")
     monitor, _ = make_monitor(tmp_path, runner=fake)
     pf = monitor.run_preflight()
     assert pf["p4_status"] == "Unknown"
     assert pf["unknown"] is True
     assert pf["healthy_node_gate_pass"] is False
-    assert pf["steps"]["p4"]["exit_code"] == 255
-    assert len(pf["pids"]) == len(DEFAULT_PIDS)
-    assert commands[-1] == "date +%s.%N"
-    assert sum(cmd.startswith("ps -p ") for cmd in commands) == len(DEFAULT_PIDS)
+    assert pf["steps"]["atomic_snapshot"]["exit_code"] == 255
+    assert len(calls) == 1
+    assert calls[0][1]["input"] == NODE_ATOMIC_PREFLIGHT_CODE.encode()
+
+
+def _atomic_snapshot(monitor, end_epoch, health_timestamp=None, *, p4=False,
+                     root_pct=64.0, identity_mutation=None, health_present=True):
+    baseline_path = Path(__file__).resolve().parents[1] / "tools/chain_census/t009_running_monitor_approved_identity.json"
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    processes = {}
+    for item in baseline["processes"].values():
+        process = {key: item[key] for key in ("pid", "exe", "cwd", "full_argv", "start_ticks")}
+        process["running"] = True
+        processes[str(item["pid"])] = process
+    if identity_mutation:
+        processes[str(baseline["processes"]["owner"]["pid"])][identity_mutation] = "mismatch"
+    health = {"timestamp_wall": end_epoch if health_timestamp is None else health_timestamp,
+              "healthy": True, "status": "HEALTHY_NODE_ONLY", "p4_pause_detected": False}
+    states = {name: {"status": "MISSING"} for name in ("owner_state.json", "gate_readiness.json", "gate_pids.json", "gate_final.json", "health.json")}
+    if health_present:
+        states["health.json"] = {"status": "OK", "value": health}
+    states["owner_state.json"] = {"status": "OK", "value": {"status": "COLLECTOR_RUNNING"}}
+    return {"nodeclock": {"read_start_epoch": end_epoch - 0.2, "read_end_epoch": end_epoch,
+                          "read_start_monotonic": 10.0, "read_end_monotonic": 10.2},
+            "boot_time_epoch": baseline["node_environment"]["linux_boot_time_epoch"],
+            "p4": p4, "root_usage_percent": root_pct, "processes": processes,
+            "states": states, "log_tail": "OK"}
+
+
+def test_atomic_clock_observation_accepts_later_health_timestamp(tmp_path):
+    end = 1791491144.200
+    snapshot = _atomic_snapshot(None, end, health_timestamp=1791491144.031)
+    def fake(argv, **kwargs):
+        return subprocess.CompletedProcess(argv, 0, json.dumps(snapshot).encode(), b"")
+    monitor, _ = make_monitor(tmp_path, runner=fake)
+    pf = monitor.run_preflight()
+    assert pf["healthy_node_gate_pass"] is True
+    assert pf["health"]["age_seconds"] == pytest.approx(0.169)
+    assert pf["health"]["fresh_within_1s"] is True
+    assert pf["nodeclock"]["read_start_epoch"] < snapshot["states"]["health.json"]["value"]["timestamp_wall"]
+    assert pf["nodeclock"]["read_end_epoch"] >= snapshot["states"]["health.json"]["value"]["timestamp_wall"]
+
+
+@pytest.mark.parametrize("changes,reason", [
+    ({"health_timestamp_delta": 0.01}, "future"),
+    ({"health_timestamp_delta": -1.01}, "stale"),
+    ({"health_present": False}, "missing"),
+    ({"p4": True}, "p4"),
+    ({"root_pct": 86.0}, "root"),
+    ({"identity_mutation": "start_ticks"}, "identity"),
+    ({"identity_mutation": "full_argv"}, "identity"),
+    ({"identity_mutation": "running"}, "identity"),
+])
+def test_atomic_preflight_rejects_guard_failures(tmp_path, changes, reason):
+    end = 1791491144.2
+    health_time = end
+    if changes.get("health_timestamp_delta") is not None:
+        health_time += changes["health_timestamp_delta"]
+    snapshot = _atomic_snapshot(None, end, health_timestamp=health_time,
+        p4=changes.get("p4", False), root_pct=changes.get("root_pct", 64.0),
+        identity_mutation=changes.get("identity_mutation"), health_present=changes.get("health_present", True))
+    def fake(argv, **kwargs):
+        return subprocess.CompletedProcess(argv, 0, json.dumps(snapshot).encode(), b"")
+    monitor, _ = make_monitor(tmp_path, runner=fake)
+    pf = monitor.run_preflight()
+    assert pf["healthy_node_gate_pass"] is False, reason
+
+
+def test_summary_guard_is_rechecked_before_summary(tmp_path):
+    snapshots = [_atomic_snapshot(None, 1791491144.2), _atomic_snapshot(None, 1791491144.2, p4=True)]
+    calls = []
+    def fake(argv, **kwargs):
+        calls.append(argv)
+        if len(calls) <= 2:
+            return subprocess.CompletedProcess(argv, 0, json.dumps(snapshots[len(calls)-1]).encode(), b"")
+        raise AssertionError("summary must not execute after a failed guard")
+    monitor, _ = make_monitor(tmp_path, runner=fake)
+    result = monitor.run_monitor_cycle()
+    assert result["stop_reason"] == "SUMMARY_PRECHECK_GUARD"
+    assert len(calls) == 2
+
+
+def test_owner_stop_stops_monitor_without_signalling_or_summary(tmp_path):
+    snapshot = _atomic_snapshot(None, 1791491144.2)
+    snapshot["states"]["owner_state.json"]["value"]["status"] = "STOPPED"
+    calls = []
+    def fake(argv, **kwargs):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0, json.dumps(snapshot).encode(), b"")
+    monitor, _ = make_monitor(tmp_path, runner=fake)
+    result = monitor.run_monitor_cycle()
+    assert result["stop_reason"] == "OWNER_STOPPED"
+    assert len(calls) == 1
+    assert all("kill" not in str(call) for call in calls)
 
 
 def test_loop_owner_stop_and_clock_limit_without_signals(tmp_path):

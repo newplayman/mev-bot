@@ -1,0 +1,149 @@
+{
+  "run_id": "T009_restartwindow_20261008T201530Z",
+  "node_environment": {
+    "linux_boot_time_epoch": 1791194974
+  },
+  "processes": {
+    "owner": {
+      "pid": 633219,
+      "exe": "/usr/bin/python3.12",
+      "cwd": "/home/ubuntu",
+      "full_argv": [
+        "python3",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/package/tools/chain_census/t009_nodeactivate_owner.py",
+        "run",
+        "--work-dir",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/run",
+        "--package-root",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/package",
+        "--deps",
+        "/data/census_work/T009_nodeactivate_luna_v6_20261008T1702Z/deps",
+        "--p4-marker",
+        "/data/census_work/P4_WINDOW",
+        "--docker-container",
+        "nitro",
+        "--ss-use-sudo"
+      ],
+      "start_ticks": 29562451
+    },
+    "supervisor": {
+      "pid": 633222,
+      "exe": "/usr/bin/python3.12",
+      "cwd": "/data/census_work/T009_restartwindow_20261008T201530Z/run",
+      "full_argv": [
+        "/usr/bin/python3",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/package/tools/chain_census/nodeonly_supervisor.py",
+        "--work-dir",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/run",
+        "--feed-source-proof",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/package/feed_source_proof.json",
+        "--purepy-deps",
+        "/data/census_work/T009_nodeactivate_luna_v6_20261008T1702Z/deps",
+        "--docker-container",
+        "nitro",
+        "--duration-s",
+        "12060",
+        "--prep-margin-s",
+        "600",
+        "--p4-path",
+        "/data/census_work/P4_WINDOW",
+        "--ss-use-sudo"
+      ],
+      "start_ticks": 29562454
+    },
+    "log_guard": {
+      "pid": 633238,
+      "exe": "/usr/bin/python3.12",
+      "cwd": "/data/census_work/T009_restartwindow_20261008T201530Z/run",
+      "full_argv": [
+        "/usr/bin/python3",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/package/tools/chain_census/nodeonly_log_summary.py",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/run/node_log_flags.log",
+        "12060",
+        "--p4-path",
+        "/data/census_work/P4_WINDOW",
+        "--disk-check-path",
+        "/",
+        "--docker-container",
+        "nitro"
+      ],
+      "start_ticks": 29562465
+    },
+    "observer": {
+      "pid": 633239,
+      "exe": "/usr/bin/python3.12",
+      "cwd": "/data/census_work/T009_restartwindow_20261008T201530Z/run",
+      "full_argv": [
+        "/usr/bin/python3",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/package/tools/chain_census/nodeonly_health_watch.py",
+        "--node-ws",
+        "ws://127.0.0.1:8548",
+        "--out-file",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/run/health.json",
+        "--pause-file",
+        "/data/census_work/P4_WINDOW",
+        "--node-log-file",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/run/node_log_flags.log",
+        "--freshness-threshold-s",
+        "1.0",
+        "--disk-check-path",
+        "/"
+      ],
+      "start_ticks": 29562465
+    },
+    "gate": {
+      "pid": 633253,
+      "exe": "/usr/bin/python3.12",
+      "cwd": "/data/census_work/T009_restartwindow_20261008T201530Z/run",
+      "full_argv": [
+        "/usr/bin/python3",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/package/tools/chain_census/nodeonly_rpc_gate.py",
+        "--listen",
+        "127.0.0.1:18600",
+        "--upstream",
+        "http://127.0.0.1:8547",
+        "--max-rps",
+        "0",
+        "--health-file",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/run/health.json",
+        "--max-health-age-s",
+        "1.0",
+        "--pause-file",
+        "/data/census_work/P4_WINDOW",
+        "--stats",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/run/gate_stats.jsonl",
+        "--disk-check-path",
+        "/"
+      ],
+      "start_ticks": 29562485
+    },
+    "collector": {
+      "pid": 633257,
+      "exe": "/usr/bin/python3.12",
+      "cwd": "/data/census_work/T009_restartwindow_20261008T201530Z/package",
+      "full_argv": [
+        "/usr/bin/python3",
+        "-u",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/package/tools/chain_census/t009_shadowfiller.py",
+        "run",
+        "--api-url",
+        "https://api.uniswap.org/v2/orders?orderStatus=open&chainId=4663&orderType=Dutch_V3&limit=50",
+        "--rpc-url",
+        "http://127.0.0.1:18600",
+        "--catalog-file",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/package/config/primary_explicit_standard_v3_catalog.json",
+        "--out-dir",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/run/collector",
+        "--health-file",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/run/health.json",
+        "--p4-marker",
+        "/data/census_work/P4_WINDOW",
+        "--duration",
+        "11100",
+        "--start-authorization-file",
+        "/data/census_work/T009_restartwindow_20261008T201530Z/run/T009_SHADOWFILL_START_AUTHORIZED"
+      ],
+      "start_ticks": 29562514
+    }
+  }
+}

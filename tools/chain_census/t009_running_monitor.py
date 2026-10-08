@@ -19,13 +19,70 @@ MAX_RETURN = 32 * 1024
 MAX_LINE = 1024 * 1024
 MAX_PERIOD_SECONDS = 40 * 60
 MAX_CYCLES = MAX_PERIOD_SECONDS // 60 + 1
-EXPECTED_RUN = "/data/census_work/T009_nodeactivate_luna_v6_20261008T1702Z/run"
-DEFAULT_PIDS = (554354, 554355, 554372, 554373, 554386, 554389)
-OWNER_PID = 554354
+EXPECTED_RUN = "/data/census_work/T009_restartwindow_20261008T201530Z/run"
+DEFAULT_PIDS = (633219, 633222, 633238, 633239, 633253, 633257)
+OWNER_PID = 633219
+APPROVED_IDENTITY_SHA256 = "4aee4cbe3c2b8783dc9a187bb2f0b9efd498eac0c8f01aed0d3255332eb65111"
 STATE_FILES = (
     "owner_state.json", "gate_readiness.json", "gate_pids.json",
     "gate_final.json", "health.json",
 )
+
+# One bounded remote invocation returns the clock interval, guard probes,
+# approved process identities, and state-file bytes from the same observation.
+NODE_ATOMIC_PREFLIGHT_CODE = r'''import json, os, sys, time, subprocess
+MAX=32768
+STATE_MAX=4096
+run=sys.argv[1]
+pids=json.loads(sys.argv[2])
+proc_root=sys.argv[3]
+out={"nodeclock":{},"p4":None,"root_usage_percent":None,"processes":{},"states":{},"log_tail":None}
+out["nodeclock"]["read_start_epoch"]=time.time()
+out["nodeclock"]["read_start_monotonic"]=time.monotonic()
+try:
+ p=subprocess.run(["df","-P","/"],capture_output=True,text=True,timeout=3,check=False)
+ out["df"]={"rc":p.returncode,"stdout":p.stdout[:1024]}
+ if p.returncode==0:
+  cols=p.stdout.splitlines()[-1].split()
+  out["root_usage_percent"]=float(cols[4].rstrip("%"))
+except Exception as e: out["df"]={"error":type(e).__name__}
+try: os.stat("/data/census_work/P4_WINDOW"); out["p4"]=True
+except FileNotFoundError: out["p4"]=False
+except Exception: out["p4"]=None
+try: out["boot_id"]=open(os.path.join(proc_root,"sys/kernel/random/boot_id")).read().strip()
+except Exception: out["boot_id"]=None
+try: out["boot_time_epoch"]=int([x.split()[1] for x in open(os.path.join(proc_root,"stat")) if x.startswith("btime ")][0])
+except Exception: out["boot_time_epoch"]=None
+for pid in pids:
+ d={"pid":pid,"running":False}
+ try:
+  proc_pid=os.path.join(proc_root,str(pid))
+  raw=open(os.path.join(proc_pid,"stat")).read(); tail=raw[raw.rfind(")")+2:].split()
+  d.update({"running":True,"start_ticks":int(tail[19]),"exe":os.readlink(os.path.join(proc_pid,"exe")),"cwd":os.readlink(os.path.join(proc_pid,"cwd")),"full_argv":[x.decode(errors="replace") for x in open(os.path.join(proc_pid,"cmdline"),"rb").read().split(b"\0") if x]})
+ except FileNotFoundError: pass
+ except Exception as e: d["error"]=type(e).__name__
+ out["processes"][str(pid)]=d
+for name in ("owner_state.json","gate_readiness.json","gate_pids.json","gate_final.json","health.json"):
+ path=os.path.join(run,name)
+ try:
+  b=open(path,"rb").read(STATE_MAX+1)
+  if len(b)>STATE_MAX: out["states"][name]={"status":"OVER_LIMIT"}
+  else:
+   try: out["states"][name]={"status":"OK","value":json.loads(b)}
+   except Exception: out["states"][name]={"status":"PARSE_ERROR"}
+ except FileNotFoundError: out["states"][name]={"status":"MISSING"}
+ except Exception as e: out["states"][name]={"status":"READ_ERROR","error":type(e).__name__}
+try:
+ f=open(os.path.join(run,"node_log_flags.log"),"rb"); f.seek(0,2); f.seek(max(0,f.tell()-8192)); b=f.read(8192); f.close()
+ out["log_tail"]=b[-8192:].decode(errors="replace")
+except FileNotFoundError: out["log_tail"]=None
+except Exception: out["log_tail"]="READ_ERROR"
+out["nodeclock"]["read_end_monotonic"]=time.monotonic()
+out["nodeclock"]["read_end_epoch"]=time.time()
+raw=json.dumps(out,separators=(",",":"),ensure_ascii=False).encode()
+if len(raw)>MAX: print(json.dumps({"status":"OVER_RETURN_LIMIT","response_bytes":len(raw)})); sys.exit(23)
+sys.stdout.buffer.write(raw)
+'''
 
 
 # Sent to the remote host on SSH stdin. The remote command is fixed POSIX shell
@@ -205,7 +262,8 @@ def _source_sha() -> str:
 
 
 def helper_sha() -> str:
-    return hashlib.sha256(NODE_STREAMING_SUMMARIZER_CODE.encode()).hexdigest()
+    payload=NODE_STREAMING_SUMMARIZER_CODE.encode()+b"\0"+NODE_ATOMIC_PREFLIGHT_CODE.encode()
+    return hashlib.sha256(payload).hexdigest()
 
 
 def valid_run_path(value: str) -> bool:
@@ -233,6 +291,7 @@ class T009RunningMonitor:
         self.cycle_seconds=int(cycle_seconds); self.max_runtime_seconds=int(max_runtime_seconds)
         self.acceptance_file=Path(acceptance_file) if acceptance_file else None
         self.runner=runner; self.sleeper=sleeper
+        self.deadline_monotonic: float | None=None
         self.commands_stdout_log=self.artifacts_dir/"commands.stdout.log"
         self.periodic_states_jsonl=self.artifacts_dir/"periodic_states.jsonl"
         self.summary_json_path=self.artifacts_dir/"summary.json"; self.preflight_json_path=self.artifacts_dir/"preflight.json"
@@ -262,6 +321,14 @@ class T009RunningMonitor:
               "stdout_bytes":len(stdout),"stderr_bytes":len(stderr),"stdout":clip(stdout),"stderr":clip(stderr)},ensure_ascii=False)+"\n")
 
     def run_ssh(self, remote_cmd: str, input_bytes: bytes=b"", timeout_s: int=40) -> tuple[int,bytes,bytes]:
+        self.source_acceptance()
+        if self.deadline_monotonic is not None:
+            remaining=self.deadline_monotonic-time.monotonic()
+            if remaining<=0:
+                err=b"monitor wall-clock budget exhausted before remote call"
+                self.log_cmd("ssh [deadline prevented remote call]",-1,b"",err)
+                return -1,b"",err
+            timeout_s=min(timeout_s,remaining)
         argv=["ssh","-o","BatchMode=yes","-o","ConnectTimeout=8","-i",str(self.ssh_key),f"{self.ssh_user}@{self.ssh_host}",remote_cmd]
         try:
             res=self.runner(argv,input=input_bytes,capture_output=True,timeout=timeout_s,check=False)
@@ -280,32 +347,58 @@ class T009RunningMonitor:
         return {"exit_code":rc,"stdout_bytes":len(out),"stderr_bytes":len(err),"stdout":out[:4096].decode("utf-8",errors="replace").strip(),"status":status}
 
     def run_preflight(self) -> dict[str,Any]:
-        steps={}
-        for name,cmd in (("df","df -P /"),("p4","test -f /data/census_work/P4_WINDOW")):
-            rc,out,err=self.run_ssh(cmd,timeout_s=15)
-            status="OK" if rc==0 else ("ABSENT" if name=="p4" and rc==1 else "ERROR")
-            steps[name]=self._step(rc,out,err,status)
-        p4_status="PRESENT" if steps["p4"]["exit_code"]==0 else ("ABSENT" if steps["p4"]["exit_code"]==1 else "Unknown")
-        root_pct=None
+        self.source_acceptance()
+        if not valid_run_path(self.remote_run_dir): raise RuntimeError("RUN_PATH_NOT_ACCEPTED")
+        cmd=f"nice -n 19 python3 - {shlex.quote(self.remote_run_dir)} {shlex.quote(json.dumps(list(self.target_pids),separators=(',',':')))} /proc"
+        rc,out,err=self.run_ssh(cmd,NODE_ATOMIC_PREFLIGHT_CODE.encode(),timeout_s=20)
+        snapshot=None
         try:
-            cols=steps["df"]["stdout"].splitlines()[-1].split(); root_pct=float(cols[4].rstrip("%"))
-        except Exception: pass
-        pids={}
-        for pid in self.target_pids:
-            rc,out,err=self.run_ssh(f"ps -p {pid} -o pid=,stat=,comm=",timeout_s=15)
-            fields=out.decode("utf-8",errors="replace").split()
-            ok=rc==0 and len(fields)>=3 and fields[0]==str(pid)
-            pids[str(pid)]={"exit_code":rc,"stdout_bytes":len(out),"stderr_bytes":len(err),"running":ok,"status":"RUNNING" if ok else ("STOPPED" if rc==1 and not out else "Unknown"),"stdout":out[:512].decode("utf-8",errors="replace").strip()}
-        rc,out,err=self.run_ssh("date +%s.%N",timeout_s=15)
-        steps["date"]=self._step(rc,out,err,"OK" if rc==0 else "ERROR")
-        unknown=(steps["date"]["exit_code"]!=0 or steps["df"]["exit_code"]!=0 or p4_status=="Unknown" or any(x["status"]=="Unknown" for x in pids.values()))
-        owner=pids.get(str(self.owner_pid),{}); root_safe=root_pct is not None and root_pct<=85.0
-        healthy=(not unknown and p4_status=="ABSENT" and root_safe and owner.get("running") is True)
-        try: result_epoch=float(steps["date"]["stdout"])
-        except (TypeError,ValueError): result_epoch=None; unknown=True; healthy=False
-        result={"preflight_utc":datetime.now(timezone.utc).isoformat(),"run_dir":self.remote_run_dir,"steps":steps,"node_epoch":result_epoch,"p4_status":p4_status,"root_usage_percent":root_pct,"pids":pids,"owner_running":owner.get("running"),"unknown":unknown,"healthy_node_gate_pass":healthy}
+            if rc==0 and len(out)<=MAX_RETURN: snapshot=json.loads(out)
+        except Exception: snapshot=None
+        steps={"atomic_snapshot":{"exit_code":rc,"stdout_bytes":len(out),"stderr_bytes":len(err),"status":"OK" if isinstance(snapshot,dict) else "UNKNOWN"}}
+        nodeclock=snapshot.get("nodeclock",{}) if isinstance(snapshot,dict) else {}
+        states=snapshot.get("states",{}) if isinstance(snapshot,dict) else {}
+        raw_processes=snapshot.get("processes",{}) if isinstance(snapshot,dict) else {}
+        pids={str(pid):raw_processes.get(str(pid),{"running":False,"status":"Unknown"}) for pid in self.target_pids}
+        p4_status=("ABSENT" if snapshot.get("p4") is False else "PRESENT" if snapshot.get("p4") is True else "Unknown") if isinstance(snapshot,dict) else "Unknown"
+        root_pct=snapshot.get("root_usage_percent") if isinstance(snapshot,dict) else None
+        owner=pids.get(str(self.owner_pid),{})
+        health_entry=states.get("health.json",{}) if isinstance(states,dict) else {}
+        health=health_entry.get("value") if health_entry.get("status")=="OK" else None
+        try:
+            age=float(nodeclock["read_end_epoch"])-float(health["timestamp_wall"])
+            fresh=0.0<=age<=1.0
+        except (KeyError,TypeError,ValueError): age=None; fresh=False
+        identity_ok,identity_reason=self._approved_identities_match(snapshot)
+        root_safe=isinstance(root_pct,(int,float)) and root_pct<=85.0
+        pids_running=all(pids.get(str(pid),{}).get("running") is True for pid in self.target_pids)
+        probes_known=(isinstance(snapshot,dict) and nodeclock.get("read_start_epoch") is not None and nodeclock.get("read_end_epoch") is not None and root_pct is not None and p4_status!="Unknown" and all(pids.get(str(pid),{}).get("running") is True or pids.get(str(pid),{}).get("running") is False for pid in self.target_pids))
+        health_ok=(isinstance(health,dict) and health.get("healthy") is True and health.get("status")=="HEALTHY_NODE_ONLY" and health.get("p4_pause_detected") is False)
+        unknown=not probes_known or not identity_ok or not health_ok or not fresh
+        healthy=(not unknown and p4_status=="ABSENT" and root_safe and owner.get("running") is True and pids_running)
+        result={"preflight_utc":datetime.now(timezone.utc).isoformat(),"run_dir":self.remote_run_dir,"steps":steps,"snapshot":snapshot,"nodeclock":nodeclock,"node_epoch":nodeclock.get("read_end_epoch"),"p4_status":p4_status,"root_usage_percent":root_pct,"pids":pids,"owner_running":owner.get("running"),"identity_match":identity_ok,"identity_reason":identity_reason,"health":{"status":health.get("status") if isinstance(health,dict) else "Unknown","healthy":health.get("healthy") if isinstance(health,dict) else None,"age_seconds":age,"fresh_within_1s":fresh},"unknown":unknown,"healthy_node_gate_pass":healthy}
         self.artifacts_dir.mkdir(parents=True,exist_ok=True); self.preflight_json_path.write_text(json.dumps(result,indent=2),encoding="utf-8")
         return result
+
+    def _approved_identities_match(self, snapshot: dict[str,Any] | None) -> tuple[bool,str]:
+        if not isinstance(snapshot,dict): return False,"ATOMIC_PREFLIGHT_UNKNOWN"
+        baseline_path=Path(__file__).with_name("t009_running_monitor_approved_identity.json")
+        try: baseline_bytes=baseline_path.read_bytes()
+        except Exception: return False,"IDENTITY_BASELINE_UNREADABLE"
+        if hashlib.sha256(baseline_bytes).hexdigest()!=APPROVED_IDENTITY_SHA256: return False,"IDENTITY_BASELINE_SHA_MISMATCH"
+        try: baseline=json.loads(baseline_bytes)
+        except Exception: return False,"IDENTITY_BASELINE_PARSE_ERROR"
+        if baseline.get("run_id")!=Path(self.remote_run_dir).parent.name: return False,"IDENTITY_RUN_MISMATCH"
+        expected=baseline.get("processes",{})
+        if sorted(int(item["pid"]) for item in expected.values() if isinstance(item,dict) and item.get("pid") is not None)!=sorted(self.target_pids): return False,"IDENTITY_PID_SET_MISMATCH"
+        expected_boot=baseline.get("node_environment",{}).get("linux_boot_time_epoch")
+        if expected_boot is None or snapshot.get("boot_time_epoch")!=expected_boot: return False,"IDENTITY_BOOT_MISMATCH"
+        for name,item in expected.items():
+            pid=str(item.get("pid")); actual=snapshot.get("processes",{}).get(pid,{})
+            if actual.get("running") is not True: return False,"IDENTITY_STOPPED:"+pid
+            for field in ("exe","cwd","full_argv","start_ticks"):
+                if actual.get(field)!=item.get(field): return False,"IDENTITY_MISMATCH:%s:%s"%(pid,field)
+        return True,"IDENTITY_MATCH"
 
     def fetch_small_state_file(self, relative_path: str, max_bytes: int=MAX_RETURN) -> dict[str,Any]:
         if relative_path not in STATE_FILES or not 1<=max_bytes<=MAX_RETURN: raise ValueError("state path/size not permitted")
@@ -366,31 +459,27 @@ class T009RunningMonitor:
 
     def run_monitor_cycle(self) -> dict[str,Any]:
         pf=self.run_preflight()
-        state_read_order=("health.json",)+(tuple(name for name in STATE_FILES if name!="health.json"))
-        states={name:self.fetch_small_state_file(name) for name in state_read_order}
-        states["node_log_flags.log"]=self.fetch_log_tail()
+        snapshot=pf.get("snapshot") or {}
+        states=dict(snapshot.get("states",{}))
+        states["node_log_flags.log"]={"status":"OK" if isinstance(snapshot.get("log_tail"),str) else "MISSING","value":snapshot.get("log_tail")}
         owner=(states["owner_state.json"].get("value") if states["owner_state.json"]["status"]=="OK" else None)
         if not isinstance(owner,dict): return {"preflight":pf,"states":states,"stop_reason":"OWNER_STATE_UNKNOWN"}
         owner_stopped=owner.get("status") in ("STOPPED","DONE","COLLECTOR_EXIT_0") or owner.get("owner_state") in ("STOPPED","DONE","COLLECTOR_EXIT_0")
-        hstate=states["health.json"]
-        health=hstate.get("value") if hstate.get("status")=="OK" else None
-        try:
-            health_age=float(pf.get("node_epoch"))-float(health.get("timestamp_wall"))
-            health_fresh=-0.5<=health_age<=1.0
-        except (AttributeError,TypeError,ValueError): health_age=None; health_fresh=False
-        health_ok=(isinstance(health,dict) and health.get("healthy") is True and health.get("status")=="HEALTHY_NODE_ONLY" and health.get("p4_pause_detected") is False)
-        pf["health"]={"status":health.get("status") if isinstance(health,dict) else "Unknown","healthy":health.get("healthy") if isinstance(health,dict) else None,"age_seconds":health_age,"fresh_within_1s":health_fresh}
-        if not health_ok or (not health_fresh and not owner_stopped): pf["healthy_node_gate_pass"]=False
+        if owner_stopped: return {"preflight":pf,"states":states,"stop_reason":"OWNER_STOPPED"}
         p4_clear=pf.get("p4_status")=="ABSENT"
         root_safe=pf.get("root_usage_percent") is not None and pf["root_usage_percent"]<=85
         probes_known=not pf.get("unknown")
         if not pf["healthy_node_gate_pass"] and not (owner_stopped and p4_clear and root_safe and probes_known):
             return {"preflight":pf,"states":states,"stop_reason":"PREFLIGHT_UNKNOWN_OR_GUARD"}
+        # Re-read the complete guard snapshot immediately before every summary.
+        summary_guard=self.run_preflight()
+        if not summary_guard.get("healthy_node_gate_pass"):
+            return {"preflight":pf,"states":states,"summary_guard":summary_guard,"stop_reason":"SUMMARY_PRECHECK_GUARD"}
         node=self.run_node_streaming_summary()
         valid=node.get("scan_complete") is True and node.get("status")=="OK" and all(v.get("status")=="OK" for v in node.get("files",{}).values())
         block=self.analyze_block_continuity(node.get("runtime",{}),valid)
         api=self.analyze_api_and_orders(node.get("api",{}),node.get("evaluations",{}))
-        result={"cycle_utc":datetime.now(timezone.utc).isoformat(),"run_dir":self.remote_run_dir,"preflight":pf,"states":states,"node_summary":node,"block_analysis":block,"api_analysis":api,"stop_reason":"OWNER_STOPPED" if owner_stopped else None}
+        result={"cycle_utc":datetime.now(timezone.utc).isoformat(),"run_dir":self.remote_run_dir,"preflight":pf,"summary_guard":summary_guard,"states":states,"node_summary":node,"block_analysis":block,"api_analysis":api,"stop_reason":None}
         self.artifacts_dir.mkdir(parents=True,exist_ok=True)
         with self.periodic_states_jsonl.open("a",encoding="utf-8") as f: f.write(json.dumps(result,ensure_ascii=False)+"\n")
         self.summary_json_path.write_text(json.dumps(result,indent=2,ensure_ascii=False),encoding="utf-8")
@@ -400,7 +489,8 @@ class T009RunningMonitor:
         self.source_acceptance()  # strict no-SSH gate
         if not valid_run_path(self.remote_run_dir): raise RuntimeError("RUN_PATH_NOT_ACCEPTED")
         if self.max_runtime_seconds<=0 or self.max_runtime_seconds>MAX_PERIOD_SECONDS or self.cycle_seconds!=60: raise ValueError("cycle/deadline outside accepted limits")
-        started=time.monotonic(); started_epoch=time.time(); cycles=[]; stop="TIME_BUDGET"
+        started=time.monotonic(); self.deadline_monotonic=started+self.max_runtime_seconds
+        started_epoch=time.time(); cycles=[]; stop="TIME_BUDGET"
         for _ in range(MAX_CYCLES):
             if time.monotonic()-started>=self.max_runtime_seconds: break
             cycle=self.run_monitor_cycle(); cycles.append(cycle)
@@ -425,7 +515,9 @@ class T009RunningMonitor:
                 f"evaluation_node_epoch={ev.get('evaluation_epoch_first')}..{ev.get('evaluation_epoch_last')}; "
                 f"quote_completed_timestamp={ev.get('quote_completed_epoch_first')}..{ev.get('quote_completed_epoch_last')}; "
                 f"consumer_lag_s={rt.get('consumer_lag_stats')}")
-        return "\n".join(["# T009 running monitor", "",f"- run: `{self.remote_run_dir}`",f"- cycles: {result.get('cycles')}",f"- stop: {result.get('stop_reason')}",f"- window: {ba.get('window_verdict_sentence','有效时长无法认证，原因是当前没有可用摘要。')}",f"- epochs: {timing}",f"- unique orders: {aa.get('unique_orders_count')}; evaluations: {aa.get('total_evaluations')}",f"- net fee / net EV: {aa.get('net_profit_status','Unknown')} / Unknown",f"- degeneracy: {aa.get('degeneracy_status','DEGENERATE')}","- 结论为负是可接受、甚至预期的结果，不要粉饰。",""])
+        if ba.get("window_verdict_sentence") is None:
+            ba=self.analyze_block_continuity(rt,ns.get("scan_complete") is True)
+        return "\n".join(["# T009 running monitor", "",f"- run: `{self.remote_run_dir}`",f"- cycles: {result.get('cycles')}",f"- stop: {result.get('stop_reason')}",f"- window: {ba['window_verdict_sentence']}",f"- epochs: {timing}",f"- unique orders: {aa.get('unique_orders_count')}; evaluations: {aa.get('total_evaluations')}",f"- net fee / net EV: {aa.get('net_profit_status','Unknown')} / Unknown",f"- degeneracy: {aa.get('degeneracy_status','DEGENERATE')}","- 结论为负是可接受、甚至预期的结果，不要粉饰。",""])
 
 
 def main(argv: list[str]|None=None)->int:
