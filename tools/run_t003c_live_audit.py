@@ -69,7 +69,7 @@ def blockscout_window(pool: RpcPool, *, name: str, address: str, topic: str,
             complete = False
             error = "unexpected_blockscout_response_shape"
     except RpcCallError as exc:
-        logs, complete, error = [], False, str(exc)
+        logs, complete, error = [], False, type(exc).__name__
         body = None
     rows = _new_ledger_rows(LEDGER.with_suffix(".jsonl"), started,
                             provider="blockscout_base", method="blockscout_get")
@@ -122,7 +122,7 @@ def rpc_window(pool: RpcPool, *, alias: str, name: str, address: str, topic: str
                   "head_request_id": head_meta.get("request_id") if head_meta else None,
                   "request_ids": [row["request_id"] for row in begin],
                   "attempt_ids": [row["attempt_id"] for row in begin],
-                  "attempts": outcomes, "logs": [], "error": str(exc)}
+                  "attempts": outcomes, "logs": [], "error": type(exc).__name__}
     _write(DATA / "raw-pages" / name / f"{alias}.json", record)
     return record
 
