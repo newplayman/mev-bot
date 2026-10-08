@@ -1,7 +1,7 @@
 [BLOCKED] T-003b 全历史覆盖不足，继续有界采集
 结论：当前新采样仅覆盖首个pair的1,000块空窗口；对91-pair总体仍证据不足。
 证据：Tenderly成功返回0条；PublicNode 91-address查询403；Blockscout v2/getLogs两次TLS EOF，IDs见统一ledger。
-下一步：复核T003c同窗双源known-swap证据，再扩大能成功的公共logs窗口并更新覆盖/竞争画像。
+下一步：按已取得的known-swap事件级证据补充交易画像；继续有界采集扩大覆盖，保留来源分别计数。
 待批：只有需The Graph API key交叉核对时才由用户申请免费key；主来源扫描不依赖它。
 
 ## 冻结窗口与实际请求
@@ -19,17 +19,21 @@ Base cutoff 为 block `52344937`，hash `0xc8bc5220ca9fa49be2e367dbdee3cb621aefe
 
 单 pair × 1,000 blocks 的成功空结果已落盘：`/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/cutoff-52344937/coverage.json`、`raw_pages.jsonl`。另有新增失败请求记录 `additional_attempts.jsonl`。该局部窗口已完整回答“此pair在这1,000块内没有匹配事件”，不能推广到其他pair或历史总体。目录当前仅约 7 KB，远低于 5 GB任务上限。
 
-## 已知历史成交与竞争者画像（来自首轮原始样本，待第二来源复核）
+## 已知历史成交与竞争者画像（有限窗口事件级佐证）
 
-T-003已保存的局部样本是 pair `0xf5ff76acf3a54fb8ffe75b31a4aff85e25ce48d9`，window `51666919–51666928`，swap位于 block `51666924`，tx `0x401754b59462903c1b2927f10612219a8ff0bbc6e60b2c4032687b63aa5aca2a`。首轮原始样本记录该笔 `tx.from=0xe9ae255753d563ff9090fa3ad4a71be09f807b57`、被调用合约 `0x7452b6d152d768e9850fb2799fcf388d23b6ee42`，交易中包含5个当前factory pair swap事件。L2费用 0.017510844 native、L1 fee 0.00000000450841093 native，operator fee未知，因此总gas成本/net PnL仍null；同块DEX/USD价格缺失，记录为unpriced。原始文件：`/Volumes/My Passport/Local-Migrations/base-research-data/T-003/base_pair_swap_sample.json` 与 `base_pair_swap_fee_breakdown.json`。
+T-003c 对 pair `0xf5ff76acf3a54fb8ffe75b31a4aff85e25ce48d9` 的 1,000-block 窗口 `[51666424,51667423]` 保存了1条日志；其中十块子窗 `[51666919,51666928]` 包含 block `51666924` 的已知swap。T-003c 的 Tenderly 原始页位于 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003c/raw-pages/pair_swap_1000/base_tenderly.json`，窗口审计位于 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003c/comparison/live_source_audit.json`。Blockscout TLS EOF、PublicNode 403；该窗口没有第二个成功来源。
+
+旧 T-003 Alchemy 样本 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003/base_pair_swap_sample.json` 中只有 `raw_log`，缺原始响应 envelope、分页/cutoff 元数据和 request ID。T003c 按规范化 `(blockHash, transactionHash, logIndex, address, topics, data)` 字段核对后，两份已取得的 scope 样本各有1条且事件字段相等（canonical event hash `33b98b12…59869b58`）。这只是事件级相等佐证，不是两个完整来源窗口对账完成；其余窗口仍分别列示，不合并计数。
+
+已知交易 `0x401754b59462903c1b2927f10612219a8ff0bbc6e60b2c4032687b63aa5aca2a` 的首轮样本记录 `tx.from=0xe9ae255753d563ff9090fa3ad4a71be09f807b57`、被调用合约 `0x7452b6d152d768e9850fb2799fcf388d23b6ee42`，同一交易包含5个当前factory pair swap事件。L2费用 0.017510844 native、L1 fee 0.00000000450841093 native，operator fee未知，因此总gas成本/net PnL仍null；同块DEX/USD价格缺失，记录为unpriced。原始文件：`/Volumes/My Passport/Local-Migrations/base-research-data/T-003/base_pair_swap_sample.json` 与 `base_pair_swap_fee_breakdown.json`。
 
 这是一笔交易、5个pair事件，不能据此估算全体tx.from/调用合约Top1/3/5份额或批量交易总体占比。当前T-003b新增样本为1个pair的空窗，故总体成交分母与priced分母都未建立；median/P90为证据不足。盈利到成交间隔也未知；首轮距上次auction的3,156,190秒不等于可盈利持续时间。
 
 ## Factory历史与覆盖边界
 
-当前官方Base部署页列factory `0x8557a9a33b573dc4403708c5a8746a52648374ea`；当前factory已有91-pair清单，code首次区块首轮记录为 `14506825`。官方部署材料没有排除旧版 Tpda factory；Blockscout创建记录请求尚未成功，故旧factory仍unknown。全factory PairCreated 与91个pair的部署到cutoff连续扫描未完成。
+当前官方Base部署页列factory `0x8557a9a33b573dc4403708c5a8746a52648374ea`；当前factory已有91-pair清单，code首次区块首轮记录为 `14506825`。官方部署材料没有排除旧版 Tpda factory；Blockscout创建记录请求尚未成功，故旧factory仍unknown。全factory PairCreated 与91个pair的部署到cutoff连续扫描未完成。T003c known-swap 对账尝试的 Blockscout request `1b34…` TLS EOF、PublicNode requests `d806…`/`a5a…` 403；成功的 Tenderly 请求 `ab1d…` 保存上述原始页，不能代表全窗口的多源完成对账。
 
-PublicNode/Tenderly的 `eth_getLogs` 已实测1000-block区间可用，当前试样落在截止附近。仅从factory首码区块到cutoff约37.8m blocks；按1000块步长，仅factory日志过滤就约37,837个窗口请求，尚未计入pair swap filters、分页、重试和来源对账；这是规模估算，不能当作永久任务上限。下一步先用R005所要求的known-swap窗口和T003c双源证据验证低成本竞争画像，然后依据实测事件密度和ledger request速度续采；3,000次为初始pilot checkpoint，不作为不可继续的硬上限。
+公共 `eth_getLogs` 在有界窗口有成功样本：T-003b Tenderly 的单pair近cutoff 1,000块请求返回0条；T003c Tenderly 在另一个pair的1,000块 known-swap 窗口返回1条。T003b Blockscout 两次 TLS EOF、PublicNode 91-address 请求403；T003c 对目标窗口 Blockscout TLS EOF、PublicNode 403。仅从factory首码区块到cutoff约37.8m blocks；按1000块步长，仅factory日志过滤就约37,837个窗口请求，尚未计入pair swap filters、分页、重试和来源对账；这是规模估算，不是永久任务上限。后续依据实测事件密度和统一ledger调用速度续采；3,000次为初始pilot checkpoint，不作为不可继续的硬上限。
 
 ## 六问当前回答
 
