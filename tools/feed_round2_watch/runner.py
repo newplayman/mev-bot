@@ -200,6 +200,31 @@ def as_num(value):
 def _show(value):
             return "UNKNOWN" if value is None else str(value)
 
+FIXED_FIRST10_MARKER = "<!-- T006_FIXED_FIRST10 -->"
+
+def report_output_paths(artifacts_root):
+    """Choose cumulative destinations once a human-marked fixed first report exists."""
+    artifacts=Path(artifacts_root)
+    primary_compete=artifacts/"ops/rusthot/P4_ROUND2_COMPETITION_CN.md"
+    primary_report=artifacts/"ops/t2/feed/REPORT-T006.md"
+    protected=False
+    for path in (primary_compete,primary_report):
+        try:
+            if FIXED_FIRST10_MARKER in path.read_text(encoding="utf-8"):
+                protected=True;break
+        except OSError:pass
+    if protected:
+        return (artifacts/"ops/rusthot/P4_ROUND2_COMPETITION_CUMULATIVE_CN.md",
+                artifacts/"ops/t2/feed/T006-logs/REPORT-T006-CUMULATIVE.md")
+    return primary_compete,primary_report
+
+def mark_final_reports(artifacts_root, body):
+    """Write final report content without replacing a marked fixed first-ten report."""
+    compete,report=report_output_paths(artifacts_root)
+    compete.parent.mkdir(parents=True,exist_ok=True);report.parent.mkdir(parents=True,exist_ok=True)
+    compete.write_text(body,encoding="utf-8");report.write_text(body,encoding="utf-8")
+    return {"competition_report":str(compete),"task_report":str(report)}
+
 def write_competition_report(snapshot, artifacts_root, actual_count, stop_reason="running", sent_hashes=None):
     """Run the canonical analyzer and render only fields actually present in its JSON."""
     snapshot=Path(snapshot); artifacts=Path(artifacts_root)
@@ -249,11 +274,8 @@ def write_competition_report(snapshot, artifacts_root, actual_count, stop_reason
     next_step={"feed_to_log_ms":"优先测触发日志入口及feed直读的条件收益（Rust执行闸门仍未闭合）","log_to_eval_ms":"优先测块末评估排队","eval_to_send_ms":"优先拆分报价、签名和发送路径","send_to_own_feed_ms":"优先拆分发送通道与排序器入块等待；feed回传延迟尚混在本段"}.get(best,"UNKNOWN：没有实测分段")
     lines += ["",f"有值样本分段中位数(ms)：{json.dumps(medians,ensure_ascii=False)}。","下一步按本轮最大实测中位阶段优先："+next_step+"。这只是延迟改进方向，不构成 GO 或利润结论。"]
     text="\n".join(lines)+"\n"
-    compete=artifacts/"ops/rusthot/P4_ROUND2_COMPETITION_CN.md"
-    report=artifacts/"ops/t2/feed/REPORT-T006.md"
-    compete.parent.mkdir(parents=True,exist_ok=True); report.parent.mkdir(parents=True,exist_ok=True)
-    compete.write_text(text,encoding="utf-8"); report.write_text(text,encoding="utf-8")
-    return {"analysis":str(analysis),"competition_report":str(compete),"task_report":str(report),"order_rows":len(rows),"label":label}
+    destinations=mark_final_reports(artifacts,text)
+    return {"analysis":str(analysis),**destinations,"order_rows":len(rows),"label":label}
 
 def attach_cumulative_rpc(snapshot, out_root):
     dest=Path(snapshot)/"rpc"
@@ -279,9 +301,7 @@ def write_empty_blocked_report(artifacts_root, actual_count, stop_reason):
     artifacts=Path(artifacts_root); label=("[BLOCKED] T-006 DEGENERATE actual order_sent count below 10" if actual_count<10 else "[BLOCKED] T-006 analyzer evidence unavailable")
     body=(label+"\n\n"+f"实际去重 order_sent={actual_count}；停止原因={stop_reason}。\n"+
             "本轮没有可供逐单分析的完整快照；时间点、竞争位置、结果和 skip 原因均为 UNKNOWN。\n")
-    a=artifacts/"ops/rusthot/P4_ROUND2_COMPETITION_CN.md";b=artifacts/"ops/t2/feed/REPORT-T006.md"
-    a.parent.mkdir(parents=True,exist_ok=True);b.parent.mkdir(parents=True,exist_ok=True)
-    a.write_text(body,encoding="utf-8");b.write_text(body,encoding="utf-8")
+    mark_final_reports(artifacts,body)
 
 def run(args):
     deadline=dt.datetime.fromisoformat(args.deadline).timestamp()

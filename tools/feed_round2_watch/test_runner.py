@@ -2,7 +2,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
+import runner
 from runner import current_sent_hashes, exact_feed_join, report_due, should_stop
 
 class WatchTests(unittest.TestCase):
@@ -31,6 +34,35 @@ class WatchTests(unittest.TestCase):
     def test_report_thresholds(self):
         self.assertFalse(report_due(9,0)); self.assertTrue(report_due(10,0))
         self.assertFalse(report_due(39,10)); self.assertTrue(report_due(40,10))
+
+    def test_marked_fixed_first10_report_is_never_overwritten(self):
+        with tempfile.TemporaryDirectory() as td:
+            artifacts=Path(td)
+            primary=artifacts/"ops/rusthot/P4_ROUND2_COMPETITION_CN.md"
+            primary.parent.mkdir(parents=True)
+            fixed="<!-- T006_FIXED_FIRST10 -->\nfixed first-ten snapshot\n"
+            primary.write_text(fixed)
+            report=artifacts/"ops/t2/feed/REPORT-T006.md"
+            report.parent.mkdir(parents=True)
+            report.write_text(fixed)
+            snapshot=Path(td)/"snapshot"
+            snapshot.mkdir()
+
+            def fake_analyzer(argv,**kwargs):
+                Path(argv[4]).write_text(json.dumps({"orders":[]}))
+                return SimpleNamespace(returncode=0,stderr="")
+
+            with patch.object(runner.subprocess,"run",side_effect=fake_analyzer):
+                result=runner.write_competition_report(snapshot,artifacts,10,"window_end",sent_hashes=[])
+
+            cumulative_compete=artifacts/"ops/rusthot/P4_ROUND2_COMPETITION_CUMULATIVE_CN.md"
+            cumulative_report=artifacts/"ops/t2/feed/T006-logs/REPORT-T006-CUMULATIVE.md"
+            self.assertEqual(primary.read_text(),fixed)
+            self.assertEqual(report.read_text(),fixed)
+            self.assertTrue(cumulative_compete.is_file())
+            self.assertTrue(cumulative_report.is_file())
+            self.assertEqual(Path(result["competition_report"]),cumulative_compete)
+            self.assertEqual(Path(result["task_report"]),cumulative_report)
 
     def test_timeout_and_health_stops(self):
         self.assertEqual(should_stop(101,100,True,True),"deadline")
