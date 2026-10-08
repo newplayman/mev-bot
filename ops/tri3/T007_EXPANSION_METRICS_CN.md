@@ -22,7 +22,8 @@
 | 冻结分析器 | `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T018-logs/analyze_shadow_fillsim.py` | `f09fb4918d3b739091efa2e548512922a9bb1f81c057543e007e16994981ab0b` | T018 原始双模式分析逻辑，作为复用与比对基准 |
 | 冻结成交模拟器 | `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T018-logs/shadow_candidate_fillsim.py` | `0fe077198e1fa9125dc88dd080395c0bcef6ba1453deba7652df10a54cd962f8` | T018 原始模拟器原件 |
 | 冻结报告基准 | `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T018-logs/final-fillsim-analysis-v2/analysis.json` | `6f12da7a5f4ec6ad12e03414876a50adc83921fcb6777b7bf0d015906a6dd260` | T018 block-final 真实基准输出 |
-| 根 Gas 拦截器 | `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007c-tracegas/ops/tri3/t007_fillsim_tracegas.py` | `c99c96dbc348c14d63b60b07104c7d12bc5cf2f7ffaf0386b8055fcd16cc5177` | T007c 提供的 root tracegas 拦截与离线 join 逻辑 |
+| 根 Gas 拦截器 | `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007c-tracegas/ops/tri3/t007_fillsim_tracegas.py` | `b80fdb8ff8c62e7105331f263add8fc90b637d0241c09796fb1070cc91dd81c9` | 当前接受版本 commit `7c3d2875bc4ad7ec1df2ef311ed3ae3e74254369` |
+| 单影子 Supervisor | `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t007a-shadowgroup/ops/tri3/t007_single_shadow_supervisor.py` | 见源码实现 | 单 block-final 影子组 supervisor，包含 returncode 与 last_alive 窗口 |
 
 ---
 
@@ -31,11 +32,14 @@
 分析器执行严格的 fail-closed 完整性门禁：
 
 1. **连续运行窗口要求**：
-   - 必须满足 `realbfalivepoststartupready >= 3600.0s`（自 `ready` 状态起实测有效秒数达到连续一小时）。
+   - 必须满足 `realbfalivepoststartupready >= 3600.0s`。
+   - **严格使用 `last_alive_elapsed_s[bf] - ready_elapsed_s[bf]` 或 `engine_valid_lower_bound_s`**，严禁使用轮询虚增的 `ended - ready`。
    - 若实测秒数不足 3600s，显式报告测量值与阈值差值：`差值 = 实测秒数 - 3600.0s`。
-2. **子进程退出码**：
-   - 要求 supervisor 记录的所有子进程退出码均为 0 (`all children exit == 0`)。
-   - 若任何子进程退出码非 0（例如 `fillsim exit=2`），完整性判定为失败。
+2. **子进程退出码与必需集合**：
+   - 提取 inner children 退出码，兼容 single supervisor 的 `returncode` 与 legacy T018 的 `exit`。
+   - 必须包含 `{"block-final", "fillsim"}` 核心子进程集合；主进程 group/gate/observer/log_guard 为独立外层，非 fillsim 结果。
+   - 退出码必须为 strict non-bool int 且等于 0；任何 `False`、`0.0`、非 0 整数或缺少 fillsim 均直接判定失败。
+   - 必须实际核验 backing process exits 与实际时间下界，不轻信 supervisor 的 `status` 标签。
 3. **缺失与未完成项处理**：
    - 当上述完整性任一条件未满足、或存在 `preplan_unknown > 0`、或存在 `missing_offsets > 0` 时：
      - 正规期望收益（Formal Expected Value）严格判定为 `FORMAL_EV_UNKNOWN`；
@@ -66,15 +70,23 @@
 
 ## 5. Gas、成本与全发送策略 (All-built Send Policy)
 
-1. **实际 Gas 与收据真实性**：
-   - 本分析器不编造实际 receipt，亦不虚构链上实际 gasPrice。
-   - `rootGasUsed` 必须通过 tracegas sidecar 的 key 匹配 (`calldata_sha256 + target_block_hash + from + to`)，并核验 `gas_limit` identity 一致性。缺 gas 时统一标为 `UNKNOWN`，绝不用 0 替代。
-2. **条件 L2 成本折算**：
-   - 接受外部显式注入或配置的 `gas_price_wei` 基准常数（默认 $10^7$ wei），折算条件局部 L2 成本：
+1. **Gasjoin 独立验证与真实性**：
+   - 独立解码 `root_gas_used_raw`（十六进制，非 bool），且必须严格等于 declared `root_gas_used_int`；
+   - candidate 与 fillsim 的 request gas limit 均必须为正整数且 $\le 2,000,000$，且双方严格一致；
+   - `require_canonical`（或 `canonical`）必须严格为布尔 `True`；
+   - `rpc_ok` 必须严格为布尔 `True`；
+   - 地址必须为 20 字节规范 EVM 地址（42 字符十六进制）；
+   - 区块哈希必须为 32 字节（64/66 字符十六进制）；
+   - calldata 必须为偶数长度十六进制，且计算出的 SHA-256 必须与 sidecar 中的 `call_data_sha256` 匹配；
+   - 任何键冲突或校验失败统一标记为 `ambiguous UNKNOWN`，绝不采用 last-wins。
+2. **条件 L2 成本与基准常数假设**：
+   - 接受 `gas_price_wei` 默认 $10\text{Mwei} = 10,000,000\text{ wei}$ 作为基准常数假设，不做当前费率断言；
+   - 缺失 gas 或价格时，成本统一为 `UNKNOWN`；
+   - 条件局部 L2 成本：
      $$\text{Conditional L2 Cost} = \frac{\text{rootGasUsed} \times \text{gas\_price\_wei} \times \text{eth\_usd}}{10^{18}}$$
 3. **全发送策略 (All-built Send Policy)**：
-   - 假定所有已 built 的候选全部发往链上，统计全部发出的 valid gas 与条件费用。
-   - 对 `ArbExecuted`、`ArbSkipped`、`KNOWN_CHAIN_REVERT` 具有有效 gas 者一视同仁统计；对缺少 gas 者标为 UNKNOWN，不假定为 0。
+   - 在全发送策略下，对所有已构建候选的模拟结果平等对待：对 `ArbExecuted`、`ArbSkipped`、`CHAIN_REVERT` 具有有效且通过校验的 gas 者均平等计入有效 gas；
+   - 对 `plan_rejected` 或 `preplan_unknown` 绝不虚构为 0。
 4. **净利润判定**：
    - 由于未测量 L1 费用（L1 fee absent）且缺乏真实收据 gasPrice，**正式净利润判定为 `FORMAL_NET_PNL_UNKNOWN`**。
    - 说明文案固定拼装为：「无法折算，原因是 缺少真实收据gasPrice与未测L1费用」。
@@ -134,7 +146,7 @@
 
 ## 8. 测试套件覆盖清单
 
-`test_t007_expansion_metrics.py` 包含 10 项测试用例，覆盖所有关键边界与异常防守：
+`test_t007_expansion_metrics.py` 包含 12 项测试用例，覆盖所有关键边界与异常防守：
 
 1. `test_bool_nan_prices_times`: 防守 bool 混充数值、NaN/Inf 污染及 gas 类型非法。
 2. `test_missing_gas_never_zero`: 验证缺失 gas 时严格判定为 MISSING_GAS / UNKNOWN，绝不替代为 0。
@@ -146,3 +158,6 @@
 8. `test_degeneracy_detection`: 验证样本量过小 ($n < 5$) 或分母为 0 触发 DEGENERATE 并剔除总判。
 9. `test_sequential_comparison_semantics`: 验证基线与扩展组对比的非同期观测性质说明与算术差计算。
 10. `test_actual_old_t018_input_case`: 验证真实旧 T018 输入精确复现冻结报告数值。
+11. `test_supervisor_returncode_exit_compatibility_and_rejections`: 验证 returncode/exit 兼容解析，严格拒绝 bool/float/非0 退出码，拒绝缺失 fillsim，并拦截短 lastalive 与轮询虚增 ended。
+12. `test_gasjoin_strict_validations_and_fakegas_rejection`: 验证伪造 VALID（root raw 与 declared int 不符）拒绝、非规范 canonical/rpc_ok 拒绝、非法地址与哈希格式拒绝。
+

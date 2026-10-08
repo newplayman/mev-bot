@@ -21,6 +21,8 @@ from typing import Any
 SCHEMA_EXPANSION_ANALYSIS = "t007_expansion_analysis_v1"
 FROZEN_ANALYZER_SHA256 = "f09fb4918d3b739091efa2e548512922a9bb1f81c057543e007e16994981ab0b"
 FROZEN_FILLSIM_SHA256 = "0fe077198e1fa9125dc88dd080395c0bcef6ba1453deba7652df10a54cd962f8"
+TRACEGAS_WRAPPER_COMMIT = "7c3d2875bc4ad7ec1df2ef311ed3ae3e74254369"
+TRACEGAS_WRAPPER_SHA256 = "b80fdb8ff8c62e7105331f263add8fc90b637d0241c09796fb1070cc91dd81c9"
 
 
 def sha256_file(path: Path | str) -> str:
@@ -135,6 +137,94 @@ def pair_from_candidate(row: dict[str, Any]) -> tuple[str, str] | None:
     return tuple(sorted((quote.lower(), base.lower())))
 
 
+def is_valid_hex_address(addr: Any) -> bool:
+    """验证 20 字节 EVM 地址 (以 0x 开头的 42 个字符十六进制串，严格排除 bool)。"""
+    if type(addr) is bool or not isinstance(addr, str):
+        return False
+    s = addr.strip().lower()
+    if not (s.startswith("0x") and len(s) == 42):
+        return False
+    return all(c in "0123456789abcdef" for c in s[2:])
+
+
+def is_valid_32byte_hash(hash_val: Any) -> bool:
+    """验证 32 字节哈希 (以 0x 开头的 66 字符或 64 字符十六进制串，严格排除 bool)。"""
+    if type(hash_val) is bool or not isinstance(hash_val, str):
+        return False
+    s = hash_val.strip().lower()
+    if s.startswith("0x"):
+        s = s[2:]
+    if len(s) != 64:
+        return False
+    return all(c in "0123456789abcdef" for c in s)
+
+
+def is_valid_even_hex(data: Any) -> bool:
+    """验证 calldata 为非空偶数长度十六进制串 (严格排除 bool)。"""
+    if type(data) is bool or not isinstance(data, str):
+        return False
+    s = data.strip().lower()
+    if s.startswith("0x"):
+        s = s[2:]
+    if len(s) == 0 or len(s) % 2 != 0:
+        return False
+    return all(c in "0123456789abcdef" for c in s)
+
+
+def parse_request_gas_limit(gas_val: Any) -> tuple[int | None, str]:
+    """解析并校验请求 gas limit (必须为非 bool 正整数，且 0 < gas <= 2,000,000)。"""
+    if type(gas_val) is bool:
+        return None, "INVALID_TYPE_BOOL"
+    if gas_val is None:
+        return None, "MISSING_GAS_LIMIT"
+    val: int | None = None
+    if isinstance(gas_val, str):
+        clean = gas_val.strip()
+        if clean.startswith("0x") or clean.startswith("0X"):
+            try:
+                val = int(clean, 16)
+            except ValueError:
+                return None, "INVALID_HEX_STRING"
+        else:
+            try:
+                val = int(clean, 10)
+            except ValueError:
+                return None, "INVALID_INT_STRING"
+    elif type(gas_val) is int:
+        val = gas_val
+    else:
+        return None, "INVALID_TYPE"
+
+    if val is None or val <= 0:
+        return None, "NON_POSITIVE_GAS_LIMIT"
+    if val > 2_000_000:
+        return None, "GAS_LIMIT_EXCEEDS_MAX"
+    return val, "VALID"
+
+
+def decode_raw_hex_gas(raw_gas: Any) -> tuple[int | None, str]:
+    """严格解码 raw gasUsed 十六进制串为非负 int (排除 bool 与非字符串)。"""
+    if type(raw_gas) is bool:
+        return None, "INVALID_TYPE_BOOL"
+    if raw_gas is None:
+        return None, "MISSING_GAS"
+    if not isinstance(raw_gas, str):
+        return None, "INVALID_TYPE"
+    clean = raw_gas.strip()
+    if not (clean.startswith("0x") or clean.startswith("0X")):
+        return None, "INVALID_HEX_PREFIX"
+    hex_body = clean[2:]
+    if not hex_body:
+        return None, "EMPTY_HEX_BODY"
+    try:
+        val = int(clean, 16)
+    except ValueError:
+        return None, "INVALID_HEX_STRING"
+    if val < 0:
+        return None, "NEGATIVE_GAS"
+    return val, "VALID"
+
+
 def validate_hex_gas(gas_val: Any) -> tuple[int | None, str | None, str]:
     """严格类型与格式化 gas 校验，防守 bool 与非十六进制。"""
     if isinstance(gas_val, bool):
@@ -163,18 +253,99 @@ def validate_hex_gas(gas_val: Any) -> tuple[int | None, str | None, str]:
     return None, repr(gas_val), "INVALID_TYPE"
 
 
+def validate_tracegas_event_row(row: dict[str, Any]) -> tuple[bool, str, tuple[str, str, str, str] | None, int | None, int | None]:
+    """独立校验单个 tracegas 事件行。
+    
+    返回: (is_valid, reason, key, verified_gas_used_int, gas_limit_int)
+    """
+    # 1. require_canonical / canonical 必须严格为 True
+    canonical = row.get("require_canonical")
+    if canonical is None:
+        canonical = row.get("canonical")
+    if canonical is not True or type(canonical) is not bool:
+        return False, "UNKNOWN_NON_CANONICAL", None, None, None
+
+    # 2. rpc_ok 必须严格为 True
+    rpc_ok = row.get("rpc_ok")
+    if rpc_ok is not True or type(rpc_ok) is not bool:
+        return False, "UNKNOWN_RPC_ERROR", None, None, None
+
+    # 3. 地址与哈希格式
+    from_addr = str(row.get("from", "")).strip().lower()
+    to_addr = str(row.get("to", "")).strip().lower()
+    b_hash = str(row.get("block_hash", "")).strip().lower()
+    cd_sha = str(row.get("call_data_sha256", "")).strip().lower()
+
+    if not is_valid_hex_address(from_addr) or not is_valid_hex_address(to_addr):
+        return False, "UNKNOWN_INVALID_ADDRESS", None, None, None
+    if not is_valid_32byte_hash(b_hash):
+        return False, "UNKNOWN_INVALID_BLOCK_HASH", None, None, None
+    if not is_valid_32byte_hash(cd_sha):
+        return False, "UNKNOWN_INVALID_CALLDATA_SHA", None, None, None
+
+    # 4. gas limit 检查 (positive <= 2e6)
+    s_gas_limit, s_limit_status = parse_request_gas_limit(row.get("gas_limit_int"))
+    if s_gas_limit is None:
+        return False, f"UNKNOWN_INVALID_GAS_LIMIT_{s_limit_status}", None, None, None
+
+    # 5. root_gas_used_raw 与 declared root_gas_used_int 必须相等
+    raw_gas = row.get("root_gas_used_raw")
+    derived_int, raw_status = decode_raw_hex_gas(raw_gas)
+    if derived_int is None:
+        return False, f"UNKNOWN_RAW_GAS_INVALID_{raw_status}", None, None, None
+
+    declared_int = row.get("root_gas_used_int")
+    if type(declared_int) is bool or not isinstance(declared_int, int):
+        return False, "UNKNOWN_DECLARED_GAS_NOT_STRICT_INT", None, None, None
+    if declared_int != derived_int:
+        return False, "UNKNOWN_DERIVED_GAS_MISMATCH", None, None, None
+
+    key = (cd_sha, b_hash, from_addr, to_addr)
+    return True, "VALID", key, derived_int, s_gas_limit
+
+
+def extract_child_exit_code(child_val: Any) -> tuple[int | None, str]:
+    """严格提取子进程退出码 (必须为 strict non-bool int)。"""
+    rc_raw: Any = None
+    if isinstance(child_val, dict):
+        if "returncode" in child_val:
+            rc_raw = child_val["returncode"]
+        elif "exit" in child_val:
+            rc_raw = child_val["exit"]
+        elif "exit_code" in child_val:
+            rc_raw = child_val["exit_code"]
+    else:
+        rc_raw = child_val
+
+    if rc_raw is None:
+        return None, "MISSING_EXIT_CODE"
+    if type(rc_raw) is bool:
+        return None, "INVALID_TYPE_BOOL"
+    if type(rc_raw) is not int:
+        return None, "INVALID_TYPE_NOT_INT"
+    return rc_raw, "OK"
+
+
 def parse_supervisor_data(supervisor_path: Path | str | None, label: str) -> dict[str, Any]:
     """解析 supervisor 运行状态与子进程退出码。
 
-    要求: realbfalivepoststartupready >= 3600s 且 all children exit == 0。
+    严格遵循 Primary Corrections:
+    1. Inner children 兼容 returncode 与 legacy exit;
+    2. Single inner bf+fillsim required child set (必须包含 runner 与 fillsim);
+    3. Strict int nonbool rc == 0;
+    4. VALID WINDOW 必须使用 last_alive_elapsed_s[bf] - ready_elapsed_s[bf] (或 lower_bound)，
+       严禁使用 observed ended - ready (poll inflates);
+    5. 要求 backing process exits 和 actual lower bound >= 3600s，不轻信 status 标签。
     """
     if supervisor_path is None or not Path(supervisor_path).exists():
         return {
             "supervisor_present": False,
             "ready_elapsed_s": None,
             "ended_elapsed_s": None,
+            "last_alive_elapsed_s": None,
             "common_valid_seconds": None,
             "all_children_exit_0": False,
+            "required_children_present": False,
             "children_exit_codes": {},
             "alive_ge_3600s": False,
             "time_diff_to_3600s": "无法折算，原因是 缺少supervisor数据",
@@ -183,10 +354,11 @@ def parse_supervisor_data(supervisor_path: Path | str | None, label: str) -> dic
 
     p = Path(supervisor_path)
     sup_final: dict[str, Any] = {}
-    children_exit: dict[str, int | None] = {}
+    raw_children: dict[str, Any] = {}
     valid_seconds: Decimal | None = None
     ready_s: Decimal | None = None
     ended_s: Decimal | None = None
+    last_alive_s: Decimal | None = None
 
     if p.suffix == ".json":
         try:
@@ -196,34 +368,64 @@ def parse_supervisor_data(supervisor_path: Path | str | None, label: str) -> dic
                 "supervisor_present": False,
                 "error": f"解析supervisor_final失败: {e}",
                 "all_children_exit_0": False,
+                "required_children_present": False,
                 "alive_ge_3600s": False,
+                "time_diff_to_3600s": "无法折算，原因是 supervisor解析失败",
             }
+        if "children" in sup_final and isinstance(sup_final["children"], dict):
+            raw_children = sup_final["children"]
     else:
         # JSONL 文件
         rows, _ = read_jsonl(p)
         for r in rows:
-            if r.get("record") == "ready" and r.get("label") == label:
+            if r.get("record") == "ready" and r.get("label") in (label, "block-final"):
                 ready_s = decimal_value(r.get("elapsed_s"))
             if r.get("record") == "exit":
                 child_label = r.get("label", "unknown")
-                children_exit[child_label] = as_int(r.get("exit_code"))
+                raw_children[child_label] = r.get("exit_code")
 
-    if "children" in sup_final and isinstance(sup_final["children"], dict):
-        for ch_k, ch_v in sup_final["children"].items():
-            if isinstance(ch_v, dict):
-                children_exit[ch_k] = as_int(ch_v.get("exit"))
+    # 提取并严格验证 children 退出码
+    children_exit_codes: dict[str, Any] = {}
+    all_children_rc0 = True
+    for ch_name, ch_obj in raw_children.items():
+        rc, rc_status = extract_child_exit_code(ch_obj)
+        children_exit_codes[ch_name] = rc if rc_status == "OK" else f"INVALID_{rc_status}({ch_obj!r})"
+        if rc_status != "OK" or rc != 0:
+            all_children_rc0 = False
 
-    if "common_valid_seconds" in sup_final:
+    # 必需子进程集合检查: 必须包含 fillsim 以及 runner (label 或 block-final)
+    # Main runtime group/gate/observer/log_guard 是 distinct from inner children
+    has_fillsim = "fillsim" in raw_children
+    has_runner = (label in raw_children) or ("block-final" in raw_children)
+    required_children_present = has_fillsim and has_runner
+    if not required_children_present:
+        all_children_rc0 = False
+
+    # 计算时间窗口:
+    # 优先使用 engine_valid_lower_bound_s
+    if "engine_valid_lower_bound_s" in sup_final and sup_final.get("engine_valid_lower_bound_s") is not None:
+        valid_seconds = decimal_value(sup_final["engine_valid_lower_bound_s"])
+
+    last_alive_dict = sup_final.get("last_alive_elapsed_s") if isinstance(sup_final.get("last_alive_elapsed_s"), dict) else {}
+    ready_dict = sup_final.get("ready_elapsed_s") if isinstance(sup_final.get("ready_elapsed_s"), dict) else {}
+    ended_dict = sup_final.get("ended_elapsed_s") if isinstance(sup_final.get("ended_elapsed_s"), dict) else {}
+
+    runner_key = label if label in ready_dict else ("block-final" if "block-final" in ready_dict else None)
+    if runner_key:
+        ready_s = decimal_value(ready_dict.get(runner_key))
+        ended_s = decimal_value(ended_dict.get(runner_key))
+        if runner_key in last_alive_dict:
+            last_alive_s = decimal_value(last_alive_dict.get(runner_key))
+
+    if valid_seconds is None and last_alive_s is not None and ready_s is not None:
+        valid_seconds = last_alive_s - ready_s
+
+    # 兼容 legacy T018 显式给出的 common_valid_seconds
+    if valid_seconds is None and "common_valid_seconds" in sup_final:
         valid_seconds = decimal_value(sup_final.get("common_valid_seconds"))
-    if "ready_elapsed_s" in sup_final and isinstance(sup_final["ready_elapsed_s"], dict):
-        ready_s = decimal_value(sup_final["ready_elapsed_s"].get(label))
-    if "ended_elapsed_s" in sup_final and isinstance(sup_final["ended_elapsed_s"], dict):
-        ended_s = decimal_value(sup_final["ended_elapsed_s"].get(label))
 
-    if valid_seconds is None and ready_s is not None and ended_s is not None:
-        valid_seconds = ended_s - ready_s
-
-    all_exit_0 = bool(children_exit) and all(code == 0 for code in children_exit.values())
+    # 绝不能使用 ended - ready 替代 valid_seconds (poll 会虚增时间)!
+    # 如果仅有 ended 和 ready，或者 last_alive - ready < 3600，即使 ended - ready >= 3600 也判定为不足
     alive_ge_3600 = valid_seconds is not None and valid_seconds >= Decimal(3600)
 
     time_diff_str: str
@@ -231,15 +433,17 @@ def parse_supervisor_data(supervisor_path: Path | str | None, label: str) -> dic
         diff = valid_seconds - Decimal(3600)
         time_diff_str = f"{money_string(diff)}s (实测={money_string(valid_seconds)}s, 阈值=3600s)"
     else:
-        time_diff_str = "无法折算，原因是 缺少有效秒数测量值"
+        time_diff_str = "无法折算，原因是 缺少有效秒数测量值 (禁止使用可能虚增的ended-ready)"
 
     return {
         "supervisor_present": True,
         "ready_elapsed_s": money_string(ready_s),
         "ended_elapsed_s": money_string(ended_s),
+        "last_alive_elapsed_s": money_string(last_alive_s),
         "common_valid_seconds": money_string(valid_seconds),
-        "all_children_exit_0": all_exit_0,
-        "children_exit_codes": children_exit,
+        "all_children_exit_0": all_children_rc0 and bool(raw_children),
+        "required_children_present": required_children_present,
+        "children_exit_codes": children_exit_codes,
         "alive_ge_3600s": alive_ge_3600,
         "time_diff_to_3600s": time_diff_str,
         "raw_status": sup_final.get("status"),
@@ -247,14 +451,22 @@ def parse_supervisor_data(supervisor_path: Path | str | None, label: str) -> dic
     }
 
 
-def join_tracegas_index(tracegas_rows: list[dict[str, Any]]) -> tuple[dict[tuple[str, str, str, str], dict[str, Any]], set[tuple[str, str, str, str]]]:
-    """建立 tracegas 索引，严格检测重复键冲突并标为歧义 (ambiguous UNKNOWN，绝非 last wins)。"""
+def join_tracegas_index(
+    tracegas_rows: list[dict[str, Any]]
+) -> tuple[dict[tuple[str, str, str, str], dict[str, Any]], set[tuple[str, str, str, str]]]:
+    """建立 tracegas 索引，校验每个事件合法性，严格检测重复键冲突并标为歧义 (ambiguous UNKNOWN，绝非 last wins)。"""
     raw_groups: dict[tuple[str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
+
     for row in tracegas_rows:
-        cd_sha = str(row.get("call_data_sha256", "")).lower()
-        b_hash = str(row.get("block_hash", "")).lower()
-        f_addr = str(row.get("from", "")).lower()
-        t_addr = str(row.get("to", "")).lower()
+        if row.get("schema") not in ("t007_tracegas_event_v1", None):
+            # 忽略 run_end 等非 event 记录
+            if str(row.get("schema", "")).endswith("run_end_v1"):
+                continue
+
+        cd_sha = str(row.get("call_data_sha256", "")).strip().lower()
+        b_hash = str(row.get("block_hash", "")).strip().lower()
+        f_addr = str(row.get("from", "")).strip().lower()
+        t_addr = str(row.get("to", "")).strip().lower()
         if not (cd_sha and b_hash and f_addr and t_addr):
             continue
         key = (cd_sha, b_hash, f_addr, t_addr)
@@ -262,12 +474,24 @@ def join_tracegas_index(tracegas_rows: list[dict[str, Any]]) -> tuple[dict[tuple
 
     index: dict[tuple[str, str, str, str], dict[str, Any]] = {}
     ambiguous_keys: set[tuple[str, str, str, str]] = set()
+
     for key, items in raw_groups.items():
         if len(items) > 1:
             ambiguous_keys.add(key)
         else:
-            index[key] = items[0]
+            row = items[0]
+            is_valid, reason, _, verified_gas, s_gas_limit = validate_tracegas_event_row(row)
+            if is_valid and verified_gas is not None and s_gas_limit is not None:
+                index[key] = {
+                    "row": row,
+                    "verified_gas": verified_gas,
+                    "gas_limit": s_gas_limit,
+                }
+            else:
+                ambiguous_keys.add(key)
+
     return index, ambiguous_keys
+
 
 
 def check_degeneracy(total_n: int, built_n: int, valid_gas_n: int | None = None) -> tuple[bool, list[str]]:
@@ -472,33 +696,44 @@ def analyze_single_mode(
 
         # TraceGas join 匹配
         calldata = sim.get("calldata")
-        cd_sha = hashlib.sha256(calldata.encode("utf-8")).hexdigest() if isinstance(calldata, str) else ""
-        b_hash = str(sim.get("target_block_hash", "")).lower()
-        f_addr = str(sim.get("from", "")).lower()
-        t_addr = str(sim.get("to", "")).lower()
+        is_cd_valid = is_valid_even_hex(calldata)
+        cd_sha = hashlib.sha256(calldata.encode("utf-8")).hexdigest() if is_cd_valid else ""
+        b_hash = str(sim.get("target_block_hash", "")).strip().lower()
+        is_bhash_valid = is_valid_32byte_hash(b_hash)
+        f_addr = str(sim.get("from", "")).strip().lower()
+        is_from_valid = is_valid_hex_address(f_addr)
+        t_addr = str(sim.get("to", "")).strip().lower()
+        is_to_valid = is_valid_hex_address(t_addr)
         t_key = (cd_sha, b_hash, f_addr, t_addr)
+
+        f_gas_limit, f_gas_status = parse_request_gas_limit(sim.get("gas"))
+        cand_gas_limit, cand_gas_status = parse_request_gas_limit(plan_built[key[0]].get("gas_limit"))
 
         sim_gas_used: int | None = None
         gas_join_status = "UNKNOWN_NO_TRACEGAS"
         if trace_index or trace_ambiguous:
-            if t_key in trace_ambiguous:
+            if not is_cd_valid:
+                gas_join_status = "UNKNOWN_INVALID_CALLDATA_HEX"
+            elif not is_bhash_valid:
+                gas_join_status = "UNKNOWN_INVALID_BLOCK_HASH"
+            elif not (is_from_valid and is_to_valid):
+                gas_join_status = "UNKNOWN_INVALID_ADDRESS"
+            elif f_gas_limit is None:
+                gas_join_status = f"UNKNOWN_INVALID_REQUEST_GAS_{f_gas_status}"
+            elif t_key in trace_ambiguous:
                 gas_join_status = "UNKNOWN_AMBIGUOUS_COLLISION"
             elif t_key not in trace_index:
                 gas_join_status = "UNKNOWN_MISSING_TRACEGAS"
             else:
-                matched_sidecar = trace_index[t_key]
-                s_limit = matched_sidecar.get("gas_limit_int")
-                f_gas_limit, _, f_status = validate_hex_gas(sim.get("gas"))
-                if f_gas_limit is not None and s_limit is not None and f_gas_limit != s_limit:
+                matched_item = trace_index[t_key]
+                s_limit = matched_item["gas_limit"]
+                if s_limit != f_gas_limit:
                     gas_join_status = "UNKNOWN_GAS_IDENTITY_MISMATCH"
+                elif cand_gas_limit is not None and s_limit != cand_gas_limit:
+                    gas_join_status = "UNKNOWN_CANDIDATE_GAS_IDENTITY_MISMATCH"
                 else:
-                    s_used = matched_sidecar.get("root_gas_used_int")
-                    s_st = matched_sidecar.get("gas_status")
-                    if s_st != "VALID" or s_used is None:
-                        gas_join_status = f"UNKNOWN_GAS_INVALID_{s_st}"
-                    else:
-                        gas_join_status = "MATCHED"
-                        sim_gas_used = s_used
+                    sim_gas_used = matched_item["verified_gas"]
+                    gas_join_status = "MATCHED"
 
         sim_record_item = {
             "seq": key[0],
@@ -769,6 +1004,7 @@ def analyze_single_mode(
         and collector_complete
         and sup_info.get("alive_ge_3600s", False)
         and sup_info.get("all_children_exit_0", False)
+        and sup_info.get("required_children_present", False)
         and not is_degenerate
     )
 
@@ -794,8 +1030,10 @@ def analyze_single_mode(
         unmet_reasons: list[str] = []
         if not sup_info.get("alive_ge_3600s"):
             unmet_reasons.append(f"运行时间不足 ({sup_info.get('time_diff_to_3600s')})")
+        if not sup_info.get("required_children_present"):
+            unmet_reasons.append(f"缺少必需子进程集合 ({sup_info.get('children_exit_codes')})")
         if not sup_info.get("all_children_exit_0"):
-            unmet_reasons.append(f"子进程非0退出 ({sup_info.get('children_exit_codes')})")
+            unmet_reasons.append(f"子进程非0退出或异常 ({sup_info.get('children_exit_codes')})")
         if not collector_complete:
             unmet_reasons.append(f"模拟采集未标记complete (incomplete_rows={fillsim_run_end.get('incomplete_rows')})")
         if preplan_unknown > 0:
@@ -1130,6 +1368,8 @@ def main(argv: list[str] | None = None) -> int:
             "schema": SCHEMA_EXPANSION_ANALYSIS,
             "reused_frozen_analyzer_sha256": FROZEN_ANALYZER_SHA256,
             "reused_frozen_fillsim_sha256": FROZEN_FILLSIM_SHA256,
+            "accepted_tracegas_wrapper_commit": TRACEGAS_WRAPPER_COMMIT,
+            "accepted_tracegas_wrapper_sha256": TRACEGAS_WRAPPER_SHA256,
             "modes": modes,
             "comparison": comparison,
         }
