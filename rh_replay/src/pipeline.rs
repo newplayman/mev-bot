@@ -380,35 +380,44 @@ pub struct PairEvaluationTrace {
 /// The cache is constructed after state/window application and dropped with this batch evaluation.
 struct BatchPairFingerprintCache {
     pool_fingerprints: HashMap<PoolId, [u8; 32]>,
+    pool_text: HashMap<PoolId, (String, String)>,
 }
 
 impl BatchPairFingerprintCache {
     fn new(pipeline: &Pipeline, pairs: &[(PoolId, PoolId)]) -> Self {
         let mut pool_fingerprints = HashMap::new();
+        let mut pool_text = HashMap::new();
+        let mut bytes = Vec::new();
         for (a, b) in pairs {
             for pool in [*a, *b] {
                 if pool_fingerprints.contains_key(&pool) { continue; }
                 let input = pool_final_quote_input(pipeline, pool);
-                let mut bytes = b"rh-pool-quote-input-v3\0".to_vec();
-                bytes.extend(serde_json::to_vec(&input).expect("quote-input snapshot uses JSON-safe explicit fields"));
+                bytes.clear();
+                bytes.extend_from_slice(b"rh-pool-quote-input-v3\0");
+                serde_json::to_writer(&mut bytes, &input).expect("quote-input snapshot uses JSON-safe explicit fields");
+                pool_text.insert(pool, (pool.to_hex(), format!("{pool:?}")));
                 pool_fingerprints.insert(pool, crate::window::keccak256(&bytes));
             }
         }
-        Self { pool_fingerprints }
+        Self { pool_fingerprints, pool_text }
     }
 
     fn pair_fingerprint(&self, a: &PoolId, b: &PoolId) -> String {
-        let (first, second) = if a.to_hex() <= b.to_hex() { (*a, *b) } else { (*b, *a) };
-        let first_id = first.to_hex();
-        let second_id = second.to_hex();
-        let mut bytes = b"rh-block-final-pair-v4\0".to_vec();
-        bytes.extend((first_id.len() as u32).to_be_bytes());
-        bytes.extend(first_id.as_bytes());
-        bytes.extend(self.pool_fingerprints[&first]);
-        bytes.extend((second_id.len() as u32).to_be_bytes());
-        bytes.extend(second_id.as_bytes());
-        bytes.extend(self.pool_fingerprints[&second]);
-        format!("bfp4:{}", hex::encode(crate::window::keccak256(&bytes)))
+        let (first, second) = if self.pool_text[a].0 <= self.pool_text[b].0 { (a,b) } else { (b,a) };
+        let first_id = self.pool_text[first].0.as_bytes();
+        let second_id = self.pool_text[second].0.as_bytes();
+        // Preserve the complete v4 domain and lexical hex ordering, including mixed IDs.
+        let mut bytes = [0u8; 227];
+        let mut used = 0;
+        for part in [b"rh-block-final-pair-v4\0".as_slice(), &(first_id.len() as u32).to_be_bytes(),
+            first_id, &self.pool_fingerprints[first], &(second_id.len() as u32).to_be_bytes(),
+            second_id, &self.pool_fingerprints[second]] {
+            bytes[used..used+part.len()].copy_from_slice(part); used += part.len();
+        }
+        format!("bfp4:{}", hex::encode(crate::window::keccak256(&bytes[..used])))
+    }
+    fn trace_pair(&self, a: &PoolId, b: &PoolId) -> (String, String) {
+        (self.pool_text[a].1.clone(), self.pool_text[b].1.clone())
     }
 }
 
@@ -2465,7 +2474,7 @@ impl<'w> Pipeline<'w> {
         result.evaluated_pairs = pairs.clone();
         let fingerprint_cache = BatchPairFingerprintCache::new(self, &pairs);
         for ((a,b),reason) in &blocked_pairs {
-            result.pair_traces.push(PairEvaluationTrace { pair:Self::trace_pair(a,b), outcome:PairEvaluationOutcome::Unknown,
+            result.pair_traces.push(PairEvaluationTrace { pair:fingerprint_cache.trace_pair(a,b), outcome:PairEvaluationOutcome::Unknown,
                 final_state_fingerprint:fingerprint_cache.pair_fingerprint(a,b), gate_summary:Some("block-final pair proof unavailable".into()), gate_reason:Some((*reason).into()) });
         }
         // Only membership accelerates; preserve ordered blocked traces and pair traversal.
@@ -2483,10 +2492,10 @@ impl<'w> Pipeline<'w> {
                 for (a, b) in pairs {
                     let fp = fingerprint_cache.pair_fingerprint(&a, &b);
                     match self.try_signal_candidate(&a, &b, &anchor) {
-                        None => result.pair_traces.push(PairEvaluationTrace { pair: Self::trace_pair(&a, &b), outcome: PairEvaluationOutcome::Unknown,
+                        None => result.pair_traces.push(PairEvaluationTrace { pair: fingerprint_cache.trace_pair(&a, &b), outcome: PairEvaluationOutcome::Unknown,
                             final_state_fingerprint: fp, gate_summary: None, gate_reason: Some("not exposed by try_signal_candidate".into()) }),
                         Some(SignalOutcome::Evaluated(signal)) => {
-                            result.pair_traces.push(PairEvaluationTrace { pair: Self::trace_pair(&a, &b), outcome: PairEvaluationOutcome::EvaluatedSignal,
+                            result.pair_traces.push(PairEvaluationTrace { pair: fingerprint_cache.trace_pair(&a, &b), outcome: PairEvaluationOutcome::EvaluatedSignal,
                                 final_state_fingerprint: fp, gate_summary: Some(signal.gate_outcome.clone()), gate_reason: Some(signal.gate_outcome.clone()) });
                             if signal.order.is_some() { result.candidate_count += 1; }
                             result.signals.push(signal);
@@ -2495,7 +2504,7 @@ impl<'w> Pipeline<'w> {
                             #[cfg(test)]
                             self.record_candidate_probe(&candidate);
                             let signal = self.build_candidate_order(*candidate, anchor.block, anchor.log_index);
-                            result.pair_traces.push(PairEvaluationTrace { pair: Self::trace_pair(&a, &b), outcome: PairEvaluationOutcome::Candidate,
+                            result.pair_traces.push(PairEvaluationTrace { pair: fingerprint_cache.trace_pair(&a, &b), outcome: PairEvaluationOutcome::Candidate,
                                 final_state_fingerprint: fp, gate_summary: Some(signal.gate_outcome.clone()), gate_reason: None });
                             if signal.order.is_some() { result.candidate_count += 1; }
                             result.signals.push(signal);
@@ -2507,7 +2516,7 @@ impl<'w> Pipeline<'w> {
                 let mut outcomes = Vec::new(); let mut candidates = Vec::new(); let mut trace_for_outcome = Vec::new();
                 for (a, b) in pairs {
                     let fp = fingerprint_cache.pair_fingerprint(&a, &b);
-                    let pair = Self::trace_pair(&a, &b);
+                    let pair = fingerprint_cache.trace_pair(&a, &b);
                     if let Some(outcome) = self.try_signal_candidate(&a, &b, &anchor) {
                         #[cfg(test)]
                         if let SignalOutcome::Candidate(c)=&outcome {self.record_candidate_probe(c);}
@@ -2558,7 +2567,6 @@ impl<'w> Pipeline<'w> {
         Ok(result)
     }
 
-    fn trace_pair(a: &PoolId, b: &PoolId) -> (String, String) { (format!("{a:?}"), format!("{b:?}")) }
 
     fn advance_window_coverage(&mut self, block: u64) -> Result<(), &'static str> {
         if self.liquidity_ledger_overflowed { return Err("liquidity event ledger capacity exceeded; canonical resync required"); }
@@ -3483,6 +3491,34 @@ mod block_final_tests {
         let block=logs.first().map(|l|l.block).unwrap_or(100);let mut b=BlockBatchBuffer::new(block,[9;32],1,"fixture-filter".into(),10,completed_ns+1);
         for log in logs{b.push(BufferedLog{log,block_hash:[9;32],epoch:1,applied_jobs:vec![]}).unwrap();}
         b.seal_offline(OfflineCorpusSeal{epoch:1,input_fingerprint:"synthetic-test-subset".into(),completed_ns,completed_wall:102.0}).unwrap()
+    }
+
+    #[test]
+    fn fingerprint_text_stack_and_writer_preserve_1024_pairs() {
+        let cfg=Config::default(); let wl=watchlist();
+        let mut p=Pipeline::new(&cfg,&wl,None,TaxCache::default(),PairPersistenceTable::default(),None);
+        p.apply_log_state(&sync(0xaa,1,2000));
+        let pool=PoolId::Address([0xaa;20]);
+        let mut win=LocalTickWindow{initialized:true,pinned_block:Some(99),..Default::default()};
+        win.ticks.insert(-60,i128::MIN);win.ticks.insert(60,i128::MAX);
+        p.lss.windows.insert(pid_key(&pool),LocalWindow::new(win));
+        let ids:Vec<_>=(0..16).flat_map(|i|[PoolId::Address([i;20]),PoolId::V4([i;32])]).collect();
+        let pairs:Vec<_>=ids.iter().flat_map(|a|ids.iter().map(move|b|(*a,*b))).collect();
+        let mut cache_pairs=pairs.clone();cache_pairs.push((pool,pool));
+        let cache=BatchPairFingerprintCache::new(&p,&cache_pairs);
+        for id in ids.iter().chain(std::iter::once(&pool)) {
+            let input=pool_final_quote_input(&p,*id);
+            let mut old=b"rh-pool-quote-input-v3\0".to_vec();old.extend(serde_json::to_vec(&input).unwrap());
+            let mut new=b"rh-pool-quote-input-v3\0".to_vec();serde_json::to_writer(&mut new,&input).unwrap();
+            assert_eq!(old,new);if let Some(digest)=cache.pool_fingerprints.get(id){assert_eq!(*digest,crate::window::keccak256(&old));}
+        }
+        for (a,b) in pairs {
+            let (x,y)=if a.to_hex()<=b.to_hex(){(a,b)}else{(b,a)};
+            let mut old=b"rh-block-final-pair-v4\0".to_vec();
+            for id in [x,y] {let text=id.to_hex();old.extend((text.len() as u32).to_be_bytes());old.extend(text.as_bytes());old.extend(cache.pool_fingerprints[&id]);}
+            assert_eq!(cache.pair_fingerprint(&a,&b),format!("bfp4:{}",hex::encode(crate::window::keccak256(&old))));
+            assert_eq!(cache.trace_pair(&a,&b),(format!("{a:?}"),format!("{b:?}")));
+        }
     }
 
     #[test]
