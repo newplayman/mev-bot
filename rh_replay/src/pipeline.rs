@@ -653,6 +653,7 @@ pub struct Pipeline<'w> {
 
     /// Optional read-only Gate probe. Called once at each estimate entry.
     gate_in_flight_reader: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
+    background_admission_reader: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
     /// Live engine delays a winner's local2 write until OrderPath confirms Sent.
     /// Replay and shadow retain their deterministic simulated-order behavior.
     dedup_winner_on_sent: bool,
@@ -929,6 +930,7 @@ impl<'w> Pipeline<'w> {
             last_completed_canonical_block: None,
 
             gate_in_flight_reader: None,
+            background_admission_reader: None,
             dedup_winner_on_sent: false,
             dedup_rule: DedupRule::BPrime,
 
@@ -1047,7 +1049,9 @@ impl<'w> Pipeline<'w> {
     /// cost must be measured as part of hot latency; no all-store deep clone is taken.
     pub fn prepare_background_pair(&mut self, anchor:&DecodedLog, hot:&BlockEvaluation)
         -> Option<BackgroundPairSnapshot> {
-        if !self.split_scan_enabled || self.background_revoked { return None; }
+        if !self.split_scan_enabled || self.background_revoked
+            || self.gate_in_flight_reader.as_ref().is_some_and(|gate|gate())
+            || self.background_admission_reader.as_ref().is_some_and(|ready|!ready()) { return None; }
         let (epoch,block,hash,_,_)=self.last_verified_batch?;
         if block!=hot.block || hash!=hot.block_hash || anchor.block!=block{return None;}
         if hot.candidate_count>0 { self.last_hot_candidate_frame=Some((epoch,block,hash)); }
@@ -1078,6 +1082,22 @@ impl<'w> Pipeline<'w> {
         None
     }
 
+    pub fn set_background_admission_reader(&mut self,ready:Arc<dyn Fn()->bool+Send+Sync>) {
+        self.background_admission_reader=Some(ready);
+    }
+
+    fn background_tail_guard(&self,fence:&crate::background_scan::WorkerFence,captured_real_ns:u64)
+        -> Result<(), &'static str> {
+        let current=self.last_verified_batch.map(|(epoch,block,block_hash,_,_)|
+            crate::background_scan::WorkerFence{epoch,block,block_hash});
+        if self.background_revoked || current.as_ref().is_none_or(|current|!fence.matches(current)){return Err("background frame revoked after verification");}
+        if self.live_mode && (rh_hotpath::node::node_source_invalid()||rh_hotpath::node::latest_node_head()>fence.block){return Err("background source advanced after verification");}
+        if rh_hotpath::clock::mono_ns().saturating_sub(captured_real_ns)>50_000_000{return Err("background result TTL exceeded");}
+        if self.gate_in_flight_reader.as_ref().is_some_and(|gate|gate()){return Err("background Gate in flight");}
+        if self.background_admission_reader.as_ref().is_some_and(|ready|!ready()){return Err("background owner source/Gate unavailable");}
+        Ok(())
+    }
+
     /// Sole owner admission; the worker never signs, sends or mutates shared dedup.
     /// Current-frame-only is intentionally conservative: old-block results are dropped.
     pub fn admit_background_pair(&mut self, result:BackgroundPairResult) -> Result<Vec<ReplaySignal>, &'static str> {
@@ -1106,6 +1126,18 @@ impl<'w> Pipeline<'w> {
         if !self.charge_local_audit_budget(result.audit_charge){return Err("background owner audit budget exhausted");}
         for ticket in signals.iter().filter_map(|signal|signal.local2_dedup_ticket.as_ref()).chain(result.suppressed.iter()) {
             if self.local2_dedup_blocks(&ticket.dk,&ticket.fingerprint){return Err("background dedup unchanged");}
+        }
+        // Dependency/coverage/dedup work can be expensive; never commit on only the earlier
+        // entry probe. Recheck the authoritative owner and live clock immediately before writes.
+        self.background_tail_guard(&result.fence,result.captured_real_ns)?;
+        let final_receipt_ns=if self.live_mode{rh_hotpath::clock::mono_ns()}else{
+            self.now_ns.saturating_add(rh_hotpath::clock::mono_ns().saturating_sub(result.captured_real_ns))};
+        for pid in result.pairs.iter().flat_map(|(a,b)|[*a,*b]).collect::<std::collections::BTreeSet<_>>() {
+            if self.is_v3_onchain_fee_pool(&pid) && self.lss.windows.get(&pid_key(&pid))
+                .is_none_or(|w|w.window.fee_last_confirmed_monotonic_ns.is_none_or(|stamp|
+                    (final_receipt_ns as i128-stamp as i128)>(V3_ONCHAIN_FEE_MAX_AGE_S*1e9) as i128)) {
+                return Err("background fee freshness expired");
+            }
         }
         for signal in &mut signals {
             if !self.dedup_winner_on_sent {
@@ -3802,6 +3834,12 @@ mod block_final_tests {
         assert!(snapshot.tax.tax_results.len()<=4);assert!(snapshot.persistence.entries.len()<=1);assert!(snapshot.fees.factories.len()<=2);
         let computed=snapshot.evaluate(&cfg,&wl);let started=std::time::Instant::now();assert!(p.admit_background_pair(computed).unwrap().into_iter().find(|s|s.order.is_some()).unwrap().order.is_some());
         eprintln!("LARGE_UNRELATED_TABLES tax_entries=100000 payload_bytes=51200000 persistence_entries=100000 capture_us={capture_us} admit_us={}",started.elapsed().as_micros());
+        let mut p=make();let snapshot=capture(&mut p);let computed=snapshot.evaluate(&cfg,&wl);
+        p.set_background_admission_reader(Arc::new(||false));
+        assert_eq!(p.admit_background_pair(computed).err(),Some("background owner source/Gate unavailable"));
+        let mut p=make();let snapshot=capture(&mut p);let mut computed=snapshot.evaluate(&cfg,&wl);
+        computed.captured_real_ns=rh_hotpath::clock::mono_ns().saturating_sub(60_000_000);
+        assert_eq!(p.admit_background_pair(computed).err(),Some("background result TTL exceeded"));
         let mut p=make();let snapshot=capture(&mut p);let computed=snapshot.evaluate(&cfg,&wl);p.revoke_background_frame();
         assert_eq!(p.admit_background_pair(computed).err(),Some("background source revoked"));
     }
@@ -3923,6 +3961,9 @@ mod block_final_tests {
         }
         p.set_gate_in_flight_reader(Arc::new(||true));
         let started=std::time::Instant::now();let under_gate=p.prepare_background_pair(&anchor,&hot);let in_flight_capture_us=started.elapsed().as_micros();
+        assert!(under_gate.is_none(),"inflight capture must skip before copying group");
+        p.set_gate_in_flight_reader(Arc::new(||false));
+        assert!(p.prepare_background_pair(&anchor,&hot).is_some(),"false->true eligibility must not poison future snapshot");
         eprintln!("REAL_GROUP_SYNTHETIC_LOAD {}",serde_json::json!({"pool_count":group.len(),"pairs":2080,"rich_pools":rich_pools,"ticks_per_rich_pool":tick_count,"rows":rows,"hot_inflight_capture_some":under_gate.is_some(),"hot_inflight_capture_us":in_flight_capture_us,"scope":"real run5 group metadata/tax/persistence; synthetic state/window load; no historical opportunity inference"}));
     }
 
