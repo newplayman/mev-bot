@@ -1,15 +1,15 @@
-[DONE] R-007 OP RPC 首轮验证 checkpoint：公共池暂停解除，`RpcPool.from_env` 不再硬禁用 optimism，链 ID=10 守卫保留。
-证据：PublicNode HTTP 返回 chainId `0xa`、head `0x96a01ec`，官方 PoolTogether OP factory code 为 4,369 bytes；OP Alchemy 兜底 chainId也为 `0xa`。
-下一步：从该官方 factory 做低成本 pair/日志/receipt 抽样，给出执行者与扣费后机会证据；当前还没有 OP opportunity 或净利润结论。
-限制：mainnet.optimism.io 的 chainId 调用失败，旧 event ledger 受损，缺少该次底层错误与request ID；归档/eth_getLogs/trace 与 PublicNode WS 能力未验证。
-用量：旧 cutoff 的 669 begin 保留为历史基线；发现原 `.jsonl` 被误写成 snapshot 后已原样备份，不恢复或伪造缺口。R-007 新 segment 独立记账；未发 OP 交易、无 Alchemy历史扫块。
+[DONE] R-007 OP 公共池已解除暂停；PublicNode 低频实测 chainId=10、eth_getLogs跨度1000成功、factory只读枚举成功。
+证据：factory `totalPairs()`=74，抽样 indices 71–73；factory近端PairCreated与3个pair的Swap日志窗口均为0条。
+机会结论：当前没有近期swap/receipt或扣费后收益证据；不扫描Alchemy历史，也不将WETH自输入输出pair误判为机会。
+下一步：T-003b可据具体请求ID决定后续只读复核；archive、trace、OP WS均未验证。
+用量：18:20:28–18:21:48Z ledger窗口共25次公共begin（15目标调用+10次自动健康/链ID探测）；Alchemy/OP交易均为0。
 
 ## 端点与验证
 
 - Optimism 官方公开 RPC `https://mainnet.optimism.io` 由官方工程博客介绍，OP Stack 官方规格示例也使用该 endpoint。此次通过 `RpcPool` 做一次 `eth_chainId` 检查但失败；原始 event 文件已损坏，无法安全恢复底层 HTTP/TLS 分类或 request ID，因此仅记 `RpcCallError`，不判断服务长期不可用。
 - PublicNode 官方 OP gateway 页面列出 HTTP `https://optimism-rpc.publicnode.com` 与 WS `wss://optimism-rpc.publicnode.com`；页面把 RPC/WS endpoint 公开展示，Archive access 另行申请。HTTP 经固定 UA `Mozilla/5.0 base-research/0.1` 和 RpcPool 低频验证：`eth_chainId=0xa`，`eth_blockNumber=0x96a01ec`，对 PoolTogether 官方 OP factory `0x80F86691632d9863E6bCaa472e5c34574F77c7D1` 调 `eth_getCode` 得 4,369 bytes。
 - OP Alchemy fallback 使用用户配置的 OP 变量，通过 RpcPool 一次性验证 `eth_chainId=0xa`；return_meta request_id `7bc140f8f46c49ca9ff1b72717dd82a1`，attempt_id `55241e03d66a4d5ab18520570fc3eeb0`。这次发生在损坏前的 snapshot path，未能在新段事件账本中重建。
-- PublicNode HTTP 已验证的方法只有 `eth_chainId`、`eth_blockNumber`、`eth_getCode`。`eth_getLogs`跨度、archive、debug/trace 均为未知，WS 尚未探测；不会从 endpoint 页面信息推定这些能力。
+- PublicNode HTTP 后续已实测 `eth_getLogs` 单次1000块跨度和 `eth_call` 工厂/Pair只读方法；仅标记本次跨度成功，不外推全链或更大跨度。archive、debug/trace 均未知，WS 尚未探测。
 
 来源：[Optimism 官方 Reliability and Hardening](https://optimism.io/blog/reliability-and-hardening)、[OP Stack 官方规格](https://specs.optimism.io/protocol/isthmus/derivation.html)、[PublicNode OP Gateway](https://optimism.publicnode.com/)、[PoolTogether 官方 Optimism deployments](https://dev.pooltogether.com/protocol/deployments/optimism/)、[PoolTogether factory ABI](https://dev.pooltogether.com/protocol/reference/liquidator/tpdaliquidationpairfactory/)。
 
@@ -17,4 +17,25 @@
 
 - canonical event 文件 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.jsonl` 当前内容是 8 行 provider snapshot JSON，不是 NDJSON。未修改原件；副本保存在 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/base_rpc_requests_jsonl_corrupt_backup_20261008T181403Z.copy`（6817 bytes，SHA256 `45991b2efec8fd35d7e7ac6ed147619cef16184188cfcdcc84a55aca809678d4`）。原因已由 T-004 确认为脚本把 `.jsonl` event path误当 snapshot path。
 - 新增工作段使用 snapshot `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.json` 与派生 event `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.jsonl`。截至 2026-10-08T18:15:10Z 已有 6 个 PublicNode `begin`：`eth_chainId`×3、`eth_blockNumber`×2、`eth_getCode`×1；3 个额外的 begin 是 RpcPool 自动 chainId/head 健康复测。已返回给调用方的目标请求ID：`acd9d7fadf634d6d87e461028964335b`、`a6fca26859aa4df58612edfc6ff1af61`、`311ed90df90041179b5b2e997e8a6f52`。Alchemy与 mainnet.optimism.io 的本次 request IDs 不属于该段账本，依 return_meta/错误表现单独披露，不合并计数。
-- 旧 cutoff 的 669 begin 是已知历史基线，不代表当前总量；新的 6 begin 单独作为 increment。事件文件覆盖区间中发生过的请求总量无法复原，累计量与按原因 CU均保持 unknown，不以 677 作为精确累计数。
+- 旧 cutoff 的669 begin是已知历史基线，不代表当前总量；首轮新段6 begin与近端增量25 begin分段记录，不将受损区间加总。事件文件覆盖区间中发生过的请求总量无法复原，累计量与按原因 CU均保持 unknown，不以 677 作为精确累计数。
+
+## 端点与验证
+
+- Optimism 官方公开 RPC `https://mainnet.optimism.io` 由官方工程博客介绍，OP Stack 官方规格示例也使用该 endpoint。此次通过 `RpcPool` 做一次 `eth_chainId` 检查但失败；原始 event 文件已损坏，无法安全恢复底层 HTTP/TLS 分类或 request ID，因此仅记 `RpcCallError`，不判断服务长期不可用。
+- PublicNode 官方 OP gateway 页面列出 HTTP `https://optimism-rpc.publicnode.com` 与 WS `wss://optimism-rpc.publicnode.com`；页面把 RPC/WS endpoint 公开展示，Archive access 另行申请。HTTP 经固定 UA `Mozilla/5.0 base-research/0.1` 和 RpcPool 低频验证：`eth_chainId=0xa`，`eth_blockNumber=0x96a01ec`，对 PoolTogether 官方 OP factory `0x80F86691632d9863E6bCaa472e5c34574F77c7D1` 调 `eth_getCode` 得 4,369 bytes。
+- OP Alchemy fallback 使用用户配置的 OP 变量，通过 RpcPool 一次性验证 `eth_chainId=0xa`；return_meta request_id `7bc140f8f46c49ca9ff1b72717dd82a1`，attempt_id `55241e03d66a4d5ab18520570fc3eeb0`。这次发生在损坏前的 snapshot path，未能在新段事件账本中重建。
+- PublicNode HTTP 后续已实测 `eth_getLogs` 单次1000块跨度和 `eth_call` 工厂/Pair只读方法；仅标记本次跨度成功，不外推全链或更大跨度。archive、debug/trace 均未知，WS 尚未探测。
+
+来源：[Optimism 官方 Reliability and Hardening](https://optimism.io/blog/reliability-and-hardening)、[OP Stack 官方规格](https://specs.optimism.io/protocol/isthmus/derivation.html)、[PublicNode OP Gateway](https://optimism.publicnode.com/)、[PoolTogether 官方 Optimism deployments](https://dev.pooltogether.com/protocol/deployments/optimism/)、[PoolTogether factory ABI](https://dev.pooltogether.com/protocol/reference/liquidator/tpdaliquidationpairfactory/)。
+
+## Ledger 轮换与证据边界
+
+- canonical event 文件 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.jsonl` 当前内容是 8 行 provider snapshot JSON，不是 NDJSON。未修改原件；副本保存在 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/base_rpc_requests_jsonl_corrupt_backup_20261008T181403Z.copy`（6817 bytes，SHA256 `45991b2efec8fd35d7e7ac6ed147619cef16184188cfcdcc84a55aca809678d4`）。原因已由 T-004 确认为脚本把 `.jsonl` event path误当 snapshot path。
+- 新增工作段使用 snapshot `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.json` 与派生 event `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.jsonl`。截至 2026-10-08T18:15:10Z 已有 6 个 PublicNode `begin`：`eth_chainId`×3、`eth_blockNumber`×2、`eth_getCode`×1；3 个额外的 begin 是 RpcPool 自动 chainId/head 健康复测。已返回给调用方的目标请求ID：`acd9d7fadf634d6d87e461028964335b`、`a6fca26859aa4df58612edfc6ff1af61`、`311ed90df90041179b5b2e997e8a6f52`。Alchemy与 mainnet.optimism.io 的本次 request IDs 不属于该段账本，依 return_meta/错误表现单独披露，不合并计数。
+- 旧 cutoff 的669 begin是已知历史基线，不代表当前总量；首轮新段6 begin与近端增量25 begin分段记录，不将受损区间加总。事件文件覆盖区间中发生过的请求总量无法复原，累计量与按原因 CU均保持 unknown，不以 677 作为精确累计数。
+
+## OP PoolTogether 近端样本（2026-10-08 UTC）
+
+- 全部请求经 `RpcPool` 和新 event ledger `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.jsonl`，固定 UA，PublicNode 0.5 RPS；未使用 Alchemy。自动健康探测包含在25个begin中（16次目标调用、9次自动检查）。
+- `eth_getLogs` 1000-block测试 `[157941428,157942427]`：PoolTogether官方 OP factory PairCreated topic返回0条，request_id `c57c6119b78e4b7badcc3e280ee43fd9`；对抽样pair Swap topic返回0条，request_id `9853691b1b7b49c8b0e0a1f33686080c`。因此成功跨度只表示该单次请求未触发错误，不表示跨全链通用支持或日志覆盖完整。
+- 官方factory `totalPairs()`=74（request `6414f21345c34c3f82854029a0097d11`）；读取最新三个已创建pair索引71–73及其 `tokenIn()`、`tokenOut()`、`maxAmountOut()`。raw响应和每次 request/attempt IDs分别在外置 `op_factory_nearhead_logs.json`、`op_factory_pairs_sample.json`、`op_pair_market_sample.json`。pair `0xe288…698c` 的tokenIn/tokenOut都返回OP WETH，虽 `maxAmountOut` raw非零，仍属待核疑点，不视为可交易机会。其余两pair maxAmountOut为0。无近期Swap logs，receipt数量0；净收益未知。
