@@ -263,6 +263,11 @@ pub struct RunArgs {
     #[arg(long)]
     pub broadcast_config: Option<PathBuf>,
 
+    /// Optional JSONL output file path for bounded, nonblocking sender observations.
+    /// Absent by default (None): no handle, thread, or file is created; zero hotpath overhead.
+    #[arg(long)]
+    pub sender_observations_out: Option<PathBuf>,
+
     /// Quote only after a complete canonical block batch has been verified.
     /// Defaults to the existing per-log path for compatibility.
     #[arg(long, value_enum, default_value = "legacy")]
@@ -1524,6 +1529,19 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     #[cfg(all(not(feature = "test-mock"), not(feature = "live")))]
     let sender: Option<Sender> = None;
+
+    // 12b. Sender observation runner setup (opt-in)
+    let (sender, mut observation_runner) = if let Some(ref obs_path) = args.sender_observations_out {
+        let (observer, obs_runner) = crate::sender_observation::start_observation_runner(
+            obs_path,
+            crate::sender_observation::ObservationConfig::default(),
+        )
+        .map_err(|e| anyhow::anyhow!("Failed to initialize sender observation runner: {}", e))?;
+        let s = sender.map(|s| s.with_observer(observer));
+        (s, Some(obs_runner))
+    } else {
+        (sender, None)
+    };
 
     // 13. Submitter setup
     let mut submitter = match signer {
@@ -2896,6 +2914,20 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let mut metrics_file = File::create(&metrics_path)?;
     serde_json::to_writer_pretty(&mut metrics_file, &summary)?;
     metrics_file.write_all(b"\n")?;
+
+    if let Some(mut runner) = observation_runner.take() {
+        let obs_summary = runner.stop_and_drain(Duration::from_millis(1000));
+        eprintln!(
+            "SENDER_OBSERVATION_RUNNER_SUMMARY received={} written={} bytes={} queue_dropped={} cap_dropped={} write_errors={} cap_exceeded={}",
+            obs_summary.total_received,
+            obs_summary.total_written,
+            obs_summary.bytes_written,
+            obs_summary.queue_dropped,
+            obs_summary.cap_dropped,
+            obs_summary.write_errors,
+            obs_summary.cap_exceeded
+        );
+    }
 
     #[cfg(feature = "live")]
     if mode == EngineMode::Live && (external_stop_requested || gate.is_halt_latched()) {

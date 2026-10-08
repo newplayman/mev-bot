@@ -19,6 +19,7 @@ pub mod tax_guard;
 pub mod timing;
 pub mod worker_pool;
 
+pub mod sender_observation;
 pub mod runner;
 
 pub use converter::{node_full_log_to_raw_log, node_full_log_to_raw_log_with_wall};
@@ -30,6 +31,10 @@ pub use pool_whitelist::PoolWhitelist;
 pub use recording_rpc::{RecordingClient, RecordingRpc, SharedTapeRecorder};
 pub use runner::{run_engine, EngineMode, RunArgs};
 pub use safety::{assert_backdoor_build_is_offline, is_loopback_endpoint, verify_endpoint_loopback_if_test_bypasses};
+pub use sender_observation::{
+    start_observation_runner, ObservationConfig, ObservationError, ObservationRunner,
+    ObservationSummary, SafeObservationRecord,
+};
 pub use worker_pool::RpcWorkerPool;
 
 // These hermetic tests bind ephemeral RPC ports; release live builds hard-lock
