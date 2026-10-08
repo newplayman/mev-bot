@@ -3535,6 +3535,57 @@ mod block_final_tests {
         assert_eq!(result.signals.iter().filter(|s|s.local2_dedup_ticket.is_some()).count(),1,"only the real winner carries a deferred exact ticket");
         assert!(result.signals.iter().filter(|s|s.gate_outcome=="order_suppressed_best1").all(|s|s.local2_dedup_ticket.is_none()));
     }
+    #[test]
+    fn review_split_hot_best1_same_plan_and_indirect_pair_closure() {
+        let mut raw: serde_json::Value=serde_json::from_str(include_str!("../tests/fixtures/test_watchlist.json")).unwrap();
+        let weth="0x0bd7d308f8e1639fab988df18a8011f41eacad73";
+        let usdg="0x5fc5360d0400a0fd4f2af552add042d716f1d168";
+        let factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f";
+        let a="0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        let b="0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        let c="0xcccccccccccccccccccccccccccccccccccccccc";
+        for address in [a,b,c] {
+            raw["pools"][address]["token0"]=weth.into(); raw["pools"][address]["token1"]=usdg.into();
+            raw["pools"][address]["factory"]=factory.into(); raw["pools"][address]["usd_volume"]=500000.0.into();
+            raw["pools"][address]["fee_bps"]=30.0.into(); raw["pools"][address]["fee_ok"]=true.into();
+            raw["pools"][address]["is_v3"]=false.into(); raw["pools"][address]["venue"]="uniswap_v2".into();
+        }
+        raw["pools"][c]=raw["pools"][a].clone();
+        raw["pools"][c]["pool"]=c.into();
+        raw["pair_index"][0]["pair"]=serde_json::json!([weth,usdg]);
+        raw["pair_index"][0]["pools"].as_array_mut().unwrap().push(serde_json::json!(c));
+        let wl=RuntimeWatchlist::from_exported(serde_json::from_value(raw).unwrap()).unwrap();
+        let mut tax=TaxCache::default();
+        for pool in [a,b,c] { tax.tax_results.insert(format!("{weth}|V2_PAIR|{pool}"),serde_json::json!({"rule_version":1,"deficit_bps":0.0})); }
+        let cfg=Config{orders_per_log:crate::config::OrdersPerLog::Best1,..Config::default()};
+        let mut p=Pipeline::new(&cfg,&wl,None,tax.clone(),PairPersistenceTable::default(),Some(3000.0));
+        p.enable_block_final_runtime(99); p.set_winner_dedup_on_sent(true);
+        p.set_gate_in_flight_reader(Arc::new(|| false));
+        let mut hot=Pipeline::new(&cfg,&wl,None,tax,PairPersistenceTable::default(),Some(3000.0));
+        hot.enable_block_final_runtime(99); hot.set_winner_dedup_on_sent(true);
+        hot.set_gate_in_flight_reader(Arc::new(|| false)); hot.set_split_scan_enabled(true);
+        for mut prior in [sync_wide(0xbb,2,10_000_000_000_000_000_000,30_500_000_000),
+                          sync_wide(0xcc,3,10_000_000_000_000_000_000,30_000_000_000)] {
+            prior.block=99; p.apply_log_state(&prior); hot.apply_log_state(&prior);
+        }
+        p.worker_market_dirty=true; hot.worker_market_dirty=true;
+        let logs=vec![sync_wide(0xaa,1,10_000_000_000_000_000_000,30_000_000_000)];
+        let result=p.evaluate_verified_batch(canonical_with_logs(logs.clone(),100,2000)).unwrap();
+        let hot_result=hot.evaluate_verified_batch(canonical_with_logs(logs,100,2000)).unwrap();
+        assert_eq!(hot_result.touched_pools,vec![PoolId::Address([0xaa;20])]);
+        assert!(hot_result.evaluated_pairs.contains(&(PoolId::Address([0xbb;20]),PoolId::Address([0xcc;20]))),"indirect B/C pair belongs to touched A exporter group");
+        let bytes=|r:&BlockEvaluation|r.signals.iter().filter_map(|s|s.order.as_ref()).map(|o|serde_json::to_vec(o).unwrap()).collect::<Vec<_>>();
+        assert_eq!(bytes(&result),bytes(&hot_result)); assert!(!bytes(&hot_result).is_empty());
+        let catchup=hot.apply_verified_batch_state_only(canonical_with_logs(vec![],101,3000)).unwrap();
+        assert!(catchup.signals.is_empty()); assert!(catchup.evaluated_pairs.is_empty());
+        assert_eq!(result.evaluated_pairs.len(),3,"all unique pairs in the shared token bucket are evaluated");
+        assert!(result.candidate_count>=2,"fixture must create competing real candidates: {:#?}",result.pair_traces);
+        assert_eq!(result.suppressed_best1,result.candidate_count-1);
+        assert_eq!(result.signals.iter().filter(|s|s.order.is_some()).count(),1);
+        assert_eq!(result.signals.iter().filter(|s|s.gate_outcome=="order_suppressed_best1").count(),result.suppressed_best1);
+        assert_eq!(result.signals.iter().filter(|s|s.local2_dedup_ticket.is_some()).count(),1,"only the real winner carries a deferred exact ticket");
+        assert!(result.signals.iter().filter(|s|s.gate_outcome=="order_suppressed_best1").all(|s|s.local2_dedup_ticket.is_none()));
+    }
 }
 #[cfg(test)]
 mod bprime_dedup_tests {
