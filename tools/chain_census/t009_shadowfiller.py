@@ -80,6 +80,7 @@ MIN_SQRT_RATIO = 4295128739
 MAX_SQRT_RATIO = 1461446703485210103287273052203988822378723970342
 
 WINDOW_MIN_DURATION_SECONDS = 10800  # >= 3 hours
+WINDOW_TARGET_DURATION_SECONDS = 11100  # 3h plus 5m preparation/measurement margin
 HARD_DEADLINE_ISO = "2026-10-09T00:30:00Z"
 HARD_DEADLINE_EPOCH = 1791505800.0  # Equivalent UTC epoch
 ROOT_FREE_MIN_RATIO = 0.15
@@ -1869,6 +1870,7 @@ class ShadowFillerRuntime:
         self.running = True
         start_time = time.time()
         self.supervisor.start_epoch = start_time
+        valid_window_start_epoch: Optional[float] = None
 
         # Precondition check
         ok, reason = self.supervisor.validate_deadline_precondition(start_time)
@@ -1885,7 +1887,8 @@ class ShadowFillerRuntime:
              open(gaps_path, "a", encoding="utf-8") as f_gaps:
             while self.running:
                 now = time.time()
-                if now - start_time >= self.supervisor.target_duration_seconds:
+                if (valid_window_start_epoch is not None and
+                        now - valid_window_start_epoch >= self.supervisor.target_duration_seconds):
                     break
                 if now >= self.supervisor.hard_deadline_epoch:
                     failure_reason = "HARD_DEADLINE_REACHED"
@@ -1911,6 +1914,7 @@ class ShadowFillerRuntime:
                     head = self.head_stream.next_head(timeout=1.0)
                     if head is None:
                         continue
+                    now = time.time()
                     b_num = int(head["number"], 16)
                     b_hash = str(head["hash"]).lower()
                     b_ts = int(head["timestamp"], 16)
@@ -1950,7 +1954,11 @@ class ShadowFillerRuntime:
                             failure_reason = f"ORDER_VALIDATION_GAP:{type(exc).__name__}:{exc}"
                             f_gaps.write(json.dumps({"epoch": now, "order_hash": order_hash,
                                 "reason": failure_reason, "raw_order": raw_order}, ensure_ascii=False) + "\n")
+                            break
                         pending_api_orders.pop(order_hash, None)
+                    if failure_reason is not None:
+                        f_gaps.flush()
+                        break
                     # Query nonce bitmap each block; used orders exit before quote evaluation.
                     used_nonces: Set[Any] = set()
                     for o in list(self.queue.orders.values()):
@@ -1968,6 +1976,17 @@ class ShadowFillerRuntime:
                                 "block_number": b_num, "block_hash": b_hash, **ev}, ensure_ascii=False) + "\n")
                     active = [o for o in self.queue.orders.values() if (normalize_address(o.swapper), o.nonce) not in used_nonces]
                     pool_states, pool_failures = self._state_for_orders(active, b_hash)
+                    hard_rpc_failures = {key: value for key, value in pool_failures.items()
+                        if any(marker in value for marker in (
+                            "RPC_CALL_FAILED", "RPC_ERROR", "RPC_RESULT_MISSING", "RPC_ID_MISMATCH",
+                            "PINNED_ETH_CALL_MISSING_RESULT", "TICK_GETTER_WORD_COUNT"))}
+                    if hard_rpc_failures:
+                        failure_reason = "SAMPLING_GAP:POOL_STATE_RPC_FAILURE"
+                        f_gaps.write(json.dumps({"epoch": now, "block_number": b_num,
+                            "block_hash": b_hash, "reason": failure_reason,
+                            "raw_pool_errors": hard_rpc_failures}, ensure_ascii=False) + "\n")
+                        f_gaps.flush()
+                        break
                     f_events = self._fill_events(b_num, b_hash)
                     records = self.queue.evaluate_block(block_number=b_num, block_hash=b_hash,
                         block_timestamp=b_ts, base_fee=base_fee, evaluation_node_epoch=now,
@@ -1988,6 +2007,10 @@ class ShadowFillerRuntime:
                         f_out.write(json.dumps(obj, ensure_ascii=False) + "\n")
                     f_out.flush(); f_evidence.flush()
                     self.eval_records.extend(records)
+                    # Start the validity clock only after a full canonical head,
+                    # order/nonce/quote/Fill pass and durable JSONL flush.
+                    if valid_window_start_epoch is None:
+                        valid_window_start_epoch = time.time()
                 except Exception as exc:
                     failure_reason = f"SAMPLING_GAP:{type(exc).__name__}:{exc}"
                     f_gaps.write(json.dumps({"epoch": time.time(), "reason": failure_reason}, ensure_ascii=False) + "\n")
@@ -1997,10 +2020,17 @@ class ShadowFillerRuntime:
             self.head_stream.close()
         except Exception:
             pass
-        sup_passed = (failure_reason is None and time.time() - start_time >= self.supervisor.target_duration_seconds)
+        valid_window_seconds = (max(0.0, time.time() - valid_window_start_epoch)
+            if valid_window_start_epoch is not None else 0.0)
+        sup_passed = (failure_reason is None and valid_window_seconds >= self.supervisor.target_duration_seconds)
         sup_reason = "COMPLETED_VALID_CONTINUOUS_WINDOW" if sup_passed else (failure_reason or "WINDOW_INSUFFICIENT_OR_TERMINATED")
-        return assemble_shadowfill_verdicts(self.total_orders_seen, self.eval_records,
+        verdict = assemble_shadowfill_verdicts(self.total_orders_seen, self.eval_records,
             self.queue.exit_reasons, sup_passed, sup_reason)
+        verdict["process_started_epoch"] = start_time
+        verdict["valid_window_started_epoch"] = valid_window_start_epoch
+        verdict["valid_window_seconds"] = valid_window_seconds
+        verdict["valid_window_target_seconds"] = self.supervisor.target_duration_seconds
+        return verdict
 
 
 def replay_dataset_snapshot(
@@ -2103,7 +2133,7 @@ def main():
     p_run.add_argument("--out-dir", type=str, default="/data/census_work/T009_shadowfill")
     p_run.add_argument("--health-file", type=str, default="/data/census_work/health.json")
     p_run.add_argument("--p4-marker", type=str, default="/data/census_work/P4_WINDOW")
-    p_run.add_argument("--duration", type=int, default=WINDOW_MIN_DURATION_SECONDS)
+    p_run.add_argument("--duration", type=int, default=WINDOW_TARGET_DURATION_SECONDS)
     p_run.add_argument("--start-authorization-file", type=str, required=True,
         help="Must contain the explicit authorization sentinel provisioned after separate user approval")
 

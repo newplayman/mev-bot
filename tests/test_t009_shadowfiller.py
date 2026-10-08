@@ -771,6 +771,8 @@ def test_local_loopback_collector_runtime_integration(tmp_path):
         assert rows[0]["missing_quote_reason"] == "NATIVE_WRAPPER_MISSING_PROOF"
         assert rows[0]["gross_spread_raw"] is None  # missing quote is UNKNOWN, not a fake loss
         assert result["supervisor_passed"] is False
+        assert result["valid_window_started_epoch"] is not None
+        assert result["valid_window_seconds"] < result["valid_window_target_seconds"]
         assert (out_dir / "runtime_evidence.jsonl").exists()
         assert not (out_dir / "sampling_gaps.jsonl").read_text().strip()
         assert "resolved_status\": \"VERIFIED" in (out_dir / "runtime_evidence.jsonl").read_text()
