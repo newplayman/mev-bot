@@ -347,8 +347,34 @@ def test_quote_later_than_fill_rejected(tmp_path: Path):
 
     v_row = aggregator.validated_rows[0]
     # Firstseen was 999.0, but quote_completion was 1001.0 >= fill 1000.0
-    assert v_row.timing_causality_status == "QUOTE_LATER_THAN_OR_EQUAL_TO_FILL_REJECTED"
+    assert v_row.timing_causality_status == "QUOTE_NOT_BEFORE_FILL_RECEIPT_OBSERVATION"
+    assert v_row.fill_event_time_precision == "RECEIPT_COMPLETION_OBSERVATION"
+    assert v_row.actual_fill_epoch == 1000.0
     assert v_row.can_claim_net_positive is False
+
+
+def test_quote_before_receipt_observation_same_block_has_unknown_intrablock_order(tmp_path: Path):
+    eval_file = tmp_path / "evaluations.jsonl"
+    fill_file = tmp_path / "fill_events.jsonl"
+    oh = "0xsameblockfill0000000000000000000000000000000000000000000000000002"
+    fill_file.write_text(json.dumps(_fill_proof(oh, epoch=1005.0, block=83477600)) + "\n")
+    row = {
+        "order_hash": oh, "block_number": 83477600, "quote_completion_epoch": 1002.0,
+        "input_token": "0x1111111111111111111111111111111111111111",
+        "output_token": "0x" + "0" * 40, "required_output_raw": 100,
+        "best_quote_out_raw": 500, "gas_status": "PROVEN_GAS_MEASURED",
+        "proven_gas_cost_wei": 10,
+    }
+    _attach_quote_proof(row)
+    row["callback_gas_evidence"] = _gas_proof(row, 10)
+    eval_file.write_text(json.dumps(row) + "\n")
+    agg = FinalEVAggregator(eval_path=eval_file, fill_events_path=fill_file)
+    agg.load_inputs(); agg.audit_all_evaluations_strictly()
+    result = agg.validated_rows[0]
+    assert result.fill_observation_epoch == 1005.0
+    assert result.fill_block_timestamp is None
+    assert result.timing_causality_status == "SAME_OR_LATER_BLOCK_INTRA_BLOCK_ORDER_UNKNOWN"
+    assert result.can_claim_net_positive is False
 
 
 def test_quote_preceded_fill_rejected_when_currency_mismatch_without_fx_proof(tmp_path: Path):
@@ -714,6 +740,73 @@ def test_canonical_footer_run_requires_bound_owner_terminal_and_all_streams(tmp_
     rebound_verdict = rebound.verify_window_and_provenance()
     assert rebound_verdict.is_window_qualified is False
     assert rebound_verdict.is_3h_duration_satisfied is True
+
+
+def test_real_t009_v6_runtime_schema_binds_heads_manifest_and_owner_without_fake_fields():
+    """Read the captured v6 schema; absent parentHash and a running owner stay explicit."""
+    b_root = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_shadowfill/nodeactivate_luna")
+    run_root = b_root / "runtime_start_20261008T1702Z/snapshot_20261008T1705Z/collector"
+    agg = FinalEVAggregator(
+        eval_path=run_root / "evaluations.jsonl",
+        api_poll_path=run_root / "api_poll_evidence.jsonl",
+        block_footers_path=run_root / "runtime_evidence.jsonl",
+        owner_status_path=b_root / "runtime_start_20261008T1702Z/snapshot_20261008T1705Z/owner_state.json",
+        source_manifest_path=b_root / "final/node_package_v6/source_manifest.json",
+        execution_record_path=b_root / "runtime_execution_v6_snapshot_20261008T1705Z.json",
+        collector_source_path=b_root / "final/node_package_v6/tools/chain_census/t009_shadowfiller.py",
+        run_root=run_root,
+        sampling_gaps_path=run_root / "sampling_gaps.jsonl",
+    )
+    agg.load_inputs()
+    result = agg.verify_window_and_provenance()
+    assert len(agg.footers) == len(agg.head_records) == 1552
+    assert agg.derived_source_id == "e2a69b48f260769741b45e7851add7a8717a40d48ab964f35d325988d8d70e74"
+    assert result.head_footer_binding_proven is True
+    assert result.parent_hash_chain_status == "UNAVAILABLE_PARENT_HASH_ABSENT"
+    assert result.source_run_bound is True
+    assert result.owner_terminal_status == "COLLECTOR_RUNNING"
+    assert result.owner_terminal_bound is False
+    assert result.is_window_qualified is False
+    assert result.window_duration_seconds < 10800
+
+
+def test_readonly_callback_simulation_requires_full_bound_call_and_fee_math(tmp_path: Path):
+    manifest_path = tmp_path / "source_manifest.json"
+    manifest_path.write_text(json.dumps({"collector_sha256": "a" * 64}))
+    agg = FinalEVAggregator(source_manifest_path=manifest_path)
+    agg.derived_run_id = "derived:test-run"
+    agg.derived_source_id = "a" * 64
+    block_hash = _h("a")
+    order_hash = "0xsimulated00000000000000000000000000000000000000000000000000000001"
+    call = {"to": "0x" + "1" * 40, "data": "0x12345678", "value": 0}
+    call_hash = __import__("hashlib").sha256(
+        json.dumps(call, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    request = {**call, "blockHash": block_hash, "requireCanonical": True}
+    proof = {
+        "mode": "READONLY_CALLBACK_SIMULATION", "chain_id": 4663,
+        "run_id": agg.derived_run_id, "source_id": agg.derived_source_id,
+        "source_sha256": agg.derived_source_id,
+        "source_manifest_sha256": __import__("hashlib").sha256(manifest_path.read_bytes()).hexdigest(),
+        "order_hash": order_hash, "block_number": 10, "block_hash": block_hash,
+        "route_used": "route-1", "call_input": call, "call_sha256": call_hash,
+        "quote_output_raw": 200000,
+        "observations": [
+            {"method": "eth_call", "block_hash": block_hash, "request": request,
+             "result": {"return_data": "0x1234"}},
+            {"method": "debug_traceCall", "block_hash": block_hash, "request": request,
+             "result": {"failed": False, "gas_used": 100}},
+        ],
+        "fee_components": {"base_fee_per_gas_wei": 10, "priority_fee_per_gas_wei": 2,
+            "max_fee_per_gas_wei": 20, "effective_gas_price_wei": 12,
+            "l1_data_fee_wei": 0, "total_fee_wei": 1200},
+    }
+    args = (proof, {}, order_hash, 10, block_hash, "route-1", 200000, 100000, True)
+    net, status, proven = agg._validate_readonly_simulation(*args)
+    assert (net, status, proven) == (98800, "SIMULATED_NET_POSITIVE", True)
+
+    proof["block_hash"] = _h("b")
+    net, status, proven = agg._validate_readonly_simulation(*args)
+    assert (net, status, proven) == (None, "SIMULATED_NET_UNKNOWN", False)
 
 
 def test_eval_spans_3h_without_footers_rejected(tmp_path: Path):

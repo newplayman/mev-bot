@@ -144,10 +144,11 @@ class CanonicalBlockFooter:
     """Canonical block evaluation record from collector."""
     block_number: int
     block_hash: str
-    parent_hash: str
+    parent_hash: Optional[str]
     block_timestamp: int
     processing_epoch: float
-    run_id: str
+    received_epoch: Optional[float] = None
+    run_id: Optional[str] = None
     collector_exit_code: Optional[int] = None
     consumer_lag_seconds: Optional[float] = None
     source: Optional[str] = None
@@ -191,6 +192,12 @@ class ValidatedEvaluationRow:
     actual_fill_block: Optional[int] = None
     actual_fill_proven: bool = False
     timing_causality_status: str = "NO_FILL_RECORDED_UNKNOWN"
+    fill_observation_epoch: Optional[float] = None
+    fill_block_timestamp: Optional[int] = None
+    fill_event_time_precision: str = "UNKNOWN"
+    simulated_net_residual_wei: Optional[int] = None
+    simulated_net_status: str = "SIMULATED_NET_UNKNOWN"
+    simulation_evidence_proven: bool = False
     amm_quote_replication_status: str = "SCALAR_RESIDUAL_AUDITED_AMM_MATH_UNPROVEN"
     validation_error: Optional[str] = None
 
@@ -210,6 +217,8 @@ class OrderNetEVSummary:
     timing_causality_verified: bool
     gas_measured: bool
     unviability_verdict: str  # POSITIVE, NEGATIVE, UNKNOWN_NOT_UNVIABLE
+    best_simulated_net_residual_wei: Optional[int] = None
+    simulated_net_status: str = "SIMULATED_NET_UNKNOWN"
 
 
 @dataclass
@@ -250,6 +259,9 @@ class WindowAuditResult:
     files_stable: bool = False
     required_streams_present: bool = False
     invalid_input_count: int = 0
+    head_footer_binding_proven: bool = False
+    parent_hash_chain_status: str = "UNAVAILABLE"
+    owner_terminal_status: str = "UNKNOWN"
 
 
 @dataclass
@@ -265,6 +277,9 @@ class FinalEVSummary:
     net_claimable_orders_count: int
     net_unviable_orders_count: int
     net_unknown_orders_count: int
+    simulated_net_positive_orders_count: int
+    simulated_net_negative_orders_count: int
+    simulated_net_unknown_orders_count: int
     opportunities_per_hour_str: str
     net_dollars_per_hour_str: str
     prohibitions_check: Dict[str, bool]
@@ -290,6 +305,12 @@ class FinalEVAggregator:
         summary_path: Optional[Path] = None,
         eth_usd_rate: Optional[float] = None,
         owner_status_path: Optional[Path] = None,
+        source_manifest_path: Optional[Path] = None,
+        execution_record_path: Optional[Path] = None,
+        collector_source_path: Optional[Path] = None,
+        run_root: Optional[Path] = None,
+        sampling_gaps_path: Optional[Path] = None,
+        simulation_path: Optional[Path] = None,
     ):
         self.eval_path = eval_path
         self.api_poll_path = api_poll_path
@@ -299,6 +320,12 @@ class FinalEVAggregator:
         self.stdout_log_path = stdout_log_path
         self.summary_path = summary_path
         self.owner_status_path = owner_status_path
+        self.source_manifest_path = source_manifest_path
+        self.execution_record_path = execution_record_path
+        self.collector_source_path = collector_source_path
+        self.run_root = run_root
+        self.sampling_gaps_path = sampling_gaps_path
+        self.simulation_path = simulation_path
         self.eth_usd_rate = eth_usd_rate
 
         self.footers: List[CanonicalBlockFooter] = []
@@ -318,12 +345,21 @@ class FinalEVAggregator:
         self.fx_records: List[Dict[str, Any]] = []
         self.summary_diagnostic_epochs: List[float] = []
         self._load_mutated = False
+        self.head_records: Dict[int, Dict[str, Any]] = {}
+        self.simulation_records: Dict[Tuple[str, int], Dict[str, Any]] = {}
+        self.source_manifest: Optional[Dict[str, Any]] = None
+        self.execution_record: Optional[Dict[str, Any]] = None
+        self.derived_run_id: Optional[str] = None
+        self.derived_source_id: Optional[str] = None
+        self.owner_terminal_status = "UNKNOWN"
 
     def load_inputs(self) -> None:
         """Load and parse input files with strict checks."""
         input_paths = (self.block_footers_path, self.eval_path, self.api_poll_path,
                        self.fill_events_path, self.fx_rates_path, self.stdout_log_path,
-                       self.summary_path, self.owner_status_path)
+                       self.summary_path, self.owner_status_path, self.source_manifest_path,
+                       self.execution_record_path, self.collector_source_path, self.sampling_gaps_path,
+                       self.simulation_path)
         start_stats = {}
         for path in input_paths:
             if path and path.exists():
@@ -337,6 +373,17 @@ class FinalEVAggregator:
                         continue
                     try:
                         item = json.loads(line)
+                        if not isinstance(item, dict):
+                            raise ValueError("RUNTIME_RECORD_NOT_OBJECT")
+                        if item.get("type") == "head":
+                            head_number = validate_strict_integer(item.get("number"), "head_number")
+                            head_hash = item.get("hash")
+                            if not is_hash32(head_hash) or head_number in self.head_records:
+                                raise ValueError("HEAD_IDENTITY_INVALID_OR_DUPLICATE")
+                            self.head_records[head_number] = item
+                            continue
+                        if item.get("type") in ("order_rejected", "order_verified", "order_resolved"):
+                            continue
                         if item.get("type") != "block_footer":
                             raise ValueError("FOOTER_TYPE_MISSING")
                         blk = validate_strict_integer(item.get("block_number"), "block_number")
@@ -345,8 +392,8 @@ class FinalEVAggregator:
                         bh = str(item.get("block_hash", ""))
                         ph = str(item.get("parent_hash", ""))
                         rid = item.get("run_id")
-                        if not isinstance(rid, str) or not rid:
-                            rid = ""
+                        if rid is not None and (not isinstance(rid, str) or not rid):
+                            raise ValueError("FOOTER_RUN_ID_INVALID")
                         code = item.get("collector_exit_code")
                         if code is not None:
                             code = validate_strict_integer(code, "collector_exit_code")
@@ -356,9 +403,10 @@ class FinalEVAggregator:
                         self.footers.append(CanonicalBlockFooter(
                             block_number=blk,
                             block_hash=bh,
-                            parent_hash=ph,
+                            parent_hash=ph if ph else None,
                             block_timestamp=ts,
                             processing_epoch=epoch,
+                            received_epoch=validate_strict_float_epoch(item.get("received_epoch"), "received_epoch", allow_none=True),
                             run_id=rid,
                             collector_exit_code=code,
                             consumer_lag_seconds=lag,
@@ -392,6 +440,17 @@ class FinalEVAggregator:
                 self.owner_terminal_evidence = status_data if isinstance(status_data, dict) else None
             except Exception as err:
                 self.invalid_input_rows.append({"source": "owner_status", "error": str(err)})
+
+        if self.source_manifest_path and self.source_manifest_path.exists():
+            try:
+                self.source_manifest = json.loads(self.source_manifest_path.read_text(encoding="utf-8"))
+            except Exception as err:
+                self.invalid_input_rows.append({"source": "source_manifest", "error": str(err)})
+        if self.execution_record_path and self.execution_record_path.exists():
+            try:
+                self.execution_record = json.loads(self.execution_record_path.read_text(encoding="utf-8"))
+            except Exception as err:
+                self.invalid_input_rows.append({"source": "execution_record", "error": str(err)})
 
         # 2. Evaluations
         if self.eval_path and self.eval_path.exists():
@@ -475,10 +534,28 @@ class FinalEVAggregator:
                                 self.invalid_input_rows.append({"source": "fx_rates", "line": line_no, "error": "ROW_NOT_OBJECT"})
                         except Exception as err:
                             self.invalid_input_rows.append({"source": "fx_rates", "line": line_no, "error": str(err)})
+        if self.simulation_path and self.simulation_path.exists():
+            with self.simulation_path.open("r", encoding="utf-8") as f:
+                for line_no, line in enumerate(f, 1):
+                    if not line.strip():
+                        continue
+                    try:
+                        record = json.loads(line)
+                        if not isinstance(record, dict):
+                            raise ValueError("ROW_NOT_OBJECT")
+                        key = (str(record.get("order_hash", "")).lower(),
+                               validate_strict_integer(record.get("block_number"), "simulation_block"))
+                        if not key[0] or key in self.simulation_records:
+                            raise ValueError("SIMULATION_IDENTITY_MISSING_OR_DUPLICATE")
+                        self.simulation_records[key] = record
+                    except Exception as err:
+                        self.invalid_input_rows.append({"source": "callback_simulation", "line": line_no, "error": str(err)})
 
         for path in (self.block_footers_path, self.eval_path, self.api_poll_path,
                      self.fill_events_path, self.fx_rates_path, self.stdout_log_path,
-                     self.summary_path, self.owner_status_path):
+                     self.summary_path, self.owner_status_path, self.source_manifest_path,
+                     self.execution_record_path, self.collector_source_path, self.sampling_gaps_path,
+                     self.simulation_path):
             if path and path.exists():
                 st = path.stat()
                 self._input_stat[str(path)] = (st.st_size, st.st_mtime_ns)
@@ -486,6 +563,88 @@ class FinalEVAggregator:
                 after = path.stat()
                 if (after.st_size, after.st_mtime_ns) != start_stats.get(str(path)):
                     self._load_mutated = True
+        self._establish_derived_run_binding()
+
+    def _establish_derived_run_binding(self) -> None:
+        """Bind the deployed collector's real schema without changing its JSONL records."""
+        owner = self.owner_terminal_evidence or {}
+        manifest = self.source_manifest or {}
+        execution = self.execution_record or {}
+        if not (self.source_manifest_path and self.execution_record_path and
+                self.collector_source_path and self.run_root and
+                self.run_root.is_dir()):
+            return
+        try:
+            collector_sha = manifest.get("collector_sha256")
+            if not is_hash32("0x" + str(collector_sha)) or not isinstance(collector_sha, str):
+                return
+            if sha256_path(self.collector_source_path) != collector_sha:
+                return
+            if execution.get("collector_sha256") != collector_sha:
+                return
+            if execution.get("source_manifest_sha256") != sha256_path(self.source_manifest_path):
+                return
+            owner_argv = owner.get("collector_argv")
+            if not isinstance(owner_argv, list) or "--out-dir" not in owner_argv:
+                return
+            argv_out = owner_argv[owner_argv.index("--out-dir") + 1]
+            remote_root = execution.get("run_root")
+            if not isinstance(remote_root, str) or argv_out != str(Path(remote_root) / "collector"):
+                return
+            if execution.get("collector_commit") not in (None, manifest.get("collector_commit")):
+                return
+            source_commit = manifest.get("collector_commit", manifest.get("source_commit"))
+            if not isinstance(source_commit, str) or not source_commit:
+                return
+            if execution.get("accepted_commit", source_commit) != source_commit:
+                return
+            if manifest.get("bundle_version") not in (None, 6):
+                return
+            stage_root = execution.get("stage_root")
+            try:
+                script_position = next(i for i, value in enumerate(owner_argv)
+                                       if isinstance(value, str) and value.endswith("/t009_shadowfiller.py"))
+                if not isinstance(stage_root, str) or owner_argv[script_position] != str(
+                        Path(stage_root) / "package/tools/chain_census/t009_shadowfiller.py"):
+                    return
+            except StopIteration:
+                return
+            execution_status = execution.get("status", "")
+            if not isinstance(execution_status, str) or execution_status.startswith("NOT_RUN"):
+                return
+            expected_files = {
+                "runtime_evidence.jsonl": self.block_footers_path,
+                "evaluations.jsonl": self.eval_path,
+                "api_poll_evidence.jsonl": self.api_poll_path,
+            }
+            if self.sampling_gaps_path:
+                expected_files["sampling_gaps.jsonl"] = self.sampling_gaps_path
+            for basename, path in expected_files.items():
+                if path is None or not path.exists() or path.name != basename:
+                    return
+                if path.resolve().parent != self.run_root.resolve():
+                    return
+            evidence_hashes = execution.get("evidence")
+            if not isinstance(evidence_hashes, dict):
+                return
+            bound_paths = dict(expected_files)
+            bound_paths["owner_state.json"] = self.owner_status_path
+            for basename, path in bound_paths.items():
+                expected = evidence_hashes.get(basename)
+                if (path is None or not isinstance(expected, dict)
+                        or expected.get("sha256") != sha256_path(path)
+                        or expected.get("bytes") != path.stat().st_size):
+                    return
+            owner_started = validate_strict_float_epoch(owner.get("collector_started_epoch"), "collector_started_epoch", allow_none=True)
+            owner_pid = validate_strict_integer(owner.get("collector_pid"), "collector_pid", allow_none=True)
+            if owner_started is None or owner_pid is None or owner_pid <= 0:
+                return
+            run_material = f"{remote_root}\n{owner_pid}\n{owner_started:.9f}\n{collector_sha}"
+            self.derived_run_id = "derived:" + hashlib.sha256(run_material.encode()).hexdigest()
+            self.derived_source_id = collector_sha
+            self.owner_terminal_status = str(owner.get("status", "UNKNOWN"))
+        except (OSError, ValueError, TypeError, IndexError):
+            return
 
     def _check_mutating_file(self) -> bool:
         """Check if inputs are currently active/mutating and not stationary."""
@@ -607,9 +766,14 @@ class FinalEVAggregator:
         duration = end_ep - start_ep
         is_3h_duration = (duration >= MIN_WINDOW_DURATION_SECONDS)
 
-        # 1. Provenance and run_id checks
-        run_ids = {f.run_id for f in sorted_footers}
-        source_ids = {f.source_id for f in sorted_footers}
+        # Deployed T009 v6 has no run/source IDs in JSONL. Bind them from its
+        # real owner state + execution record + hashed source manifest instead.
+        actual_v6_binding = self.derived_run_id is not None and self.derived_source_id is not None
+        run_ids = {f.run_id for f in sorted_footers if f.run_id}
+        source_ids = {f.source_id for f in sorted_footers if f.source_id}
+        if actual_v6_binding:
+            run_ids.add(self.derived_run_id)
+            source_ids.add(self.derived_source_id)
         mixed_run = len(run_ids) != 1 or len(source_ids) != 1
         unqualified_run = any(
             not isinstance(r, str) or not r or r.lower() in ("default_run", "legacy_run", "unknown")
@@ -634,19 +798,31 @@ class FinalEVAggregator:
                 duplicate_conflict = True
             seen_blocks[f.block_number] = f.block_hash
 
+        parent_hashes_available = all(is_hash32(f.parent_hash) for f in sorted_footers)
         for i in range(1, len(sorted_footers)):
             prev_f = sorted_footers[i - 1]
             curr_f = sorted_footers[i]
-            if curr_f.block_number != prev_f.block_number + 1 or \
-                    curr_f.parent_hash.lower() != prev_f.block_hash.lower() or \
-                    curr_f.processing_epoch <= prev_f.processing_epoch:
+            if curr_f.processing_epoch <= prev_f.processing_epoch:
                 parent_hash_chain_valid = False
                 break
-        hash_shape_valid = all(
-            is_hash32(f.block_hash) and is_hash32(f.parent_hash)
-            for f in sorted_footers
+            if parent_hashes_available and curr_f.parent_hash.lower() != prev_f.block_hash.lower():
+                parent_hash_chain_valid = False
+                break
+        hash_shape_valid = all(is_hash32(f.block_hash) for f in sorted_footers)
+        if parent_hashes_available:
+            hash_shape_valid = hash_shape_valid and all(is_hash32(f.parent_hash) for f in sorted_footers)
+        parent_hash_chain_valid = parent_hash_chain_valid and hash_shape_valid and parent_hashes_available
+        parent_hash_chain_status = "VERIFIED" if parent_hash_chain_valid else (
+            "UNAVAILABLE_PARENT_HASH_ABSENT" if not parent_hashes_available else "BROKEN"
         )
-        parent_hash_chain_valid = parent_hash_chain_valid and hash_shape_valid
+        header_footer_binding = (bool(actual_v6_binding)
+            and set(self.head_records) == {f.block_number for f in sorted_footers}
+            and all(
+            (h := self.head_records.get(f.block_number)) is not None
+            and h.get("hash") == f.block_hash
+            and h.get("timestamp") == f.block_timestamp
+            for f in sorted_footers
+        ))
         footer_complete = all(f.complete and f.status == "COMPLETE" for f in sorted_footers)
 
         # 4. Consumer lag gap check
@@ -654,11 +830,12 @@ class FinalEVAggregator:
             f.consumer_lag_seconds is None or f.consumer_lag_seconds < 0 or f.consumer_lag_seconds > 2.0
             for f in sorted_footers
         )
-        eval_run_ids = {r.get("run_id") for r in self.raw_eval_records}
-        eval_source_ids = {r.get("source_id") for r in self.raw_eval_records}
+        eval_run_ids = {r.get("run_id") for r in self.raw_eval_records if r.get("run_id")}
+        eval_source_ids = {r.get("source_id") for r in self.raw_eval_records if r.get("source_id")}
         footer_by_block = {f.block_number: f for f in sorted_footers}
-        eval_binding_matches = bool(self.raw_eval_records) and all(
-            r.get("run_id") == f.run_id and r.get("source_id") == f.source_id
+        eval_binding_matches = all(
+            (not r.get("run_id") or r.get("run_id") in run_ids)
+            and (not r.get("source_id") or r.get("source_id") in source_ids)
             and r.get("block_hash") == f.block_hash
             for r in self.raw_eval_records
             for f in [footer_by_block.get(r.get("block_number"))]
@@ -669,14 +846,15 @@ class FinalEVAggregator:
             sum(1 for r in self.raw_eval_records if r.get("block_number") == f.block_number) == f.evaluation_count
             for f in sorted_footers
         )
-        eval_matches = (bool(self.raw_eval_records) and not self.invalid_input_rows and eval_run_ids == run_ids and
-                        eval_source_ids == source_ids and eval_binding_matches and eval_count_matches)
+        raw_provenance_ok = (eval_run_ids.issubset(run_ids) and eval_source_ids.issubset(source_ids))
+        eval_matches = (not self.invalid_input_rows and raw_provenance_ok and eval_binding_matches and
+                        eval_count_matches and (bool(self.raw_eval_records) or actual_v6_binding))
         terminal = self.owner_terminal_evidence or {}
         terminal_path = terminal.get("evidence_path")
         terminal_hash = self._input_sha256.get(str(terminal_path)) if terminal_path else None
         terminal_pid = terminal.get("pid")
         terminal_code = terminal.get("exit_code")
-        owner_terminal_ok = (
+        synthetic_terminal_ok = (
             terminal.get("status") == "EXITED"
             and isinstance(terminal_pid, int) and not isinstance(terminal_pid, bool) and terminal_pid > 0
             and isinstance(terminal_code, int) and not isinstance(terminal_code, bool) and terminal_code == 0
@@ -686,8 +864,33 @@ class FinalEVAggregator:
             and str(terminal_path) == str(self.summary_path)
             and terminal_hash is not None and terminal.get("evidence_sha256") == terminal_hash
         )
-        all_inputs_present = bool(self.block_footers_path and self.eval_path and self.api_poll_path and
-                                  self.fill_events_path and self.summary_path and self.owner_status_path)
+        try:
+            owner_finished = validate_strict_float_epoch(terminal.get("owner_finished_epoch"), "owner_finished_epoch", allow_none=True)
+            collector_started = validate_strict_float_epoch(terminal.get("collector_started_epoch"), "collector_started_epoch", allow_none=True)
+            collector_exit = validate_strict_integer(terminal.get("collector_exit_code"), "collector_exit_code", allow_none=True)
+        except (TypeError, ValueError):
+            owner_finished = collector_started = collector_exit = None
+        actual_terminal_ok = (
+            actual_v6_binding and terminal.get("status") == "STOPPED"
+            and isinstance(terminal.get("exit_reason"), str) and bool(terminal.get("exit_reason"))
+            and collector_exit == 0
+            and owner_finished is not None and collector_started is not None and owner_finished >= collector_started
+            and self.owner_status_path is not None and self.owner_status_path.exists()
+            and not active_mutating
+        )
+        owner_terminal_ok = synthetic_terminal_ok or actual_terminal_ok
+        self.owner_terminal_status = str(terminal.get("status", "UNKNOWN"))
+        if actual_v6_binding:
+            all_inputs_present = bool(
+                self.run_root and self.run_root.is_dir() and self.block_footers_path and self.eval_path
+                and self.api_poll_path and self.sampling_gaps_path and self.source_manifest_path
+                and self.execution_record_path and self.collector_source_path and self.owner_status_path
+            )
+            if self.sampling_gaps_path and self.sampling_gaps_path.exists():
+                all_inputs_present = all_inputs_present and self.sampling_gaps_path.stat().st_size == 0
+        else:
+            all_inputs_present = bool(self.block_footers_path and self.eval_path and self.api_poll_path and
+                                      self.fill_events_path and self.summary_path and self.owner_status_path)
 
         # 5. Comprehensive window qualification
         is_qualified = (
@@ -696,7 +899,7 @@ class FinalEVAggregator:
             and not unqualified_run
             and missing_count == 0
             and continuity == 1.0
-            and parent_hash_chain_valid
+            and (parent_hash_chain_valid or header_footer_binding)
             and not duplicate_conflict
             and not consumer_lag_gap
             and not active_mutating
@@ -722,7 +925,8 @@ class FinalEVAggregator:
         elif missing_count > 0 or continuity < 1.0:
             verdict = f"WINDOW_INCOMPLETE_GAPS_DETECTED_{missing_count}_BLOCKS_MISSING"
         elif not parent_hash_chain_valid:
-            verdict = "PARENT_HASH_CHAIN_BROKEN_UNQUALIFIED"
+            verdict = ("PARENT_HASH_UNAVAILABLE_HEADER_FOOTER_SEQUENCE_VERIFIED" if header_footer_binding
+                       else "PARENT_HASH_CHAIN_BROKEN_UNQUALIFIED")
         elif active_mutating:
             verdict = "MUTATING_STREAM_NOT_STATIONARY"
         elif not footer_complete:
@@ -738,7 +942,7 @@ class FinalEVAggregator:
 
         res = WindowAuditResult(
             run_id=list(run_ids)[0] if len(run_ids) == 1 else "mixed_runs",
-            source="canonical_footers",
+            source=("t009_v6_manifest_owner_bound_runtime_evidence" if actual_v6_binding else "canonical_footers"),
             start_footer_epoch=start_ep,
             end_footer_epoch=end_ep,
             window_duration_seconds=duration,
@@ -763,9 +967,131 @@ class FinalEVAggregator:
             files_stable=not active_mutating,
             required_streams_present=all_inputs_present,
             invalid_input_count=len(self.invalid_input_rows),
+            head_footer_binding_proven=header_footer_binding,
+            parent_hash_chain_status=parent_hash_chain_status,
+            owner_terminal_status=self.owner_terminal_status,
         )
         self.window_result = res
         return res
+
+    def _validate_readonly_simulation(self, record: Optional[Dict[str, Any]], ev: Dict[str, Any],
+                                      order_hash: str, block_number: int, block_hash: str,
+                                      route_used: Any, quote_out: int, required_out: int,
+                                      is_native: bool) -> Tuple[Optional[int], str, bool]:
+        """Validate offline callback simulation; its result is never a cash/Fill claim."""
+        unknown = (None, "SIMULATED_NET_UNKNOWN", False)
+        if not isinstance(record, dict) or not self.derived_run_id or not self.derived_source_id:
+            return unknown
+        if not is_native or quote_out <= 0 or not isinstance(route_used, str) or not route_used:
+            return unknown
+        if record.get("mode") != "READONLY_CALLBACK_SIMULATION" or record.get("chain_id") != 4663:
+            return unknown
+        try:
+            record_block = validate_strict_integer(record.get("block_number"), "simulation_block")
+            record_quote = validate_strict_integer(record.get("quote_output_raw"), "simulation_quote_output")
+        except (TypeError, ValueError):
+            return unknown
+        record_order = record.get("order_hash")
+        if not isinstance(record_order, str):
+            return unknown
+        if (record.get("run_id") != self.derived_run_id
+                or record.get("source_id") != self.derived_source_id
+                or record_order.lower() != order_hash.lower()
+                or record_block != block_number
+                or record.get("block_hash") != block_hash
+                or record.get("route_used") != route_used
+                or record.get("source_sha256") != self.derived_source_id
+                or record.get("source_manifest_sha256") != sha256_path(self.source_manifest_path)):
+            return unknown
+        call = record.get("call_input")
+        observations = record.get("observations")
+        if not isinstance(call, dict) or not isinstance(observations, list):
+            return unknown
+        target = call.get("to")
+        data = call.get("data")
+        try:
+            value = validate_strict_integer(call.get("value"), "simulation_call_value")
+        except (TypeError, ValueError):
+            return unknown
+        if (not is_address20(target) or not isinstance(data, str) or not data.startswith("0x")
+                or len(data) < 10 or len(data) % 2 != 0
+                or any(c not in "0123456789abcdefABCDEF" for c in data[2:]) or value < 0):
+            return unknown
+        call_for_hash = {"to": target.lower(), "data": data.lower(), "value": value}
+        if isinstance(call.get("from"), str):
+            if not is_address20(call["from"]):
+                return unknown
+            call_for_hash["from"] = call["from"].lower()
+        expected_call_hash = hashlib.sha256(
+            json.dumps(call_for_hash, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        if record.get("call_sha256") != expected_call_hash:
+            return unknown
+        seen_methods: Set[str] = set()
+        gas_units: Optional[int] = None
+        for observation in observations:
+            if not isinstance(observation, dict):
+                return unknown
+            method = observation.get("method")
+            req = observation.get("request")
+            obs = observation.get("result")
+            if method not in ("eth_call", "debug_traceCall", "eth_estimateGas") or not isinstance(req, dict) or not isinstance(obs, dict):
+                return unknown
+            try:
+                request_value = validate_strict_integer(req.get("value"), "simulation_request_value")
+            except (TypeError, ValueError):
+                return unknown
+            if (not isinstance(req.get("to"), str) or not isinstance(req.get("data"), str)
+                    or observation.get("block_hash") != block_hash or req.get("blockHash") != block_hash
+                    or req.get("requireCanonical") is not True or req.get("to", "").lower() != target.lower()
+                    or req.get("data", "").lower() != data.lower()
+                    or request_value != value):
+                return unknown
+            seen_methods.add(method)
+            if method == "eth_call":
+                ret = obs.get("return_data")
+                if not isinstance(ret, str) or not ret.startswith("0x") or len(ret) < 4 or len(ret) % 2:
+                    return unknown
+            elif method == "debug_traceCall":
+                if obs.get("failed") is not False:
+                    return unknown
+                try:
+                    gas_units = validate_strict_integer(obs.get("gas_used"), "simulation_trace_gas")
+                except (TypeError, ValueError):
+                    return unknown
+            elif method == "eth_estimateGas":
+                try:
+                    estimate = validate_strict_integer(obs.get("gas_estimate"), "simulation_estimated_gas")
+                except (TypeError, ValueError):
+                    return unknown
+                if gas_units is not None and gas_units != estimate:
+                    return unknown
+                gas_units = estimate
+        if "eth_call" not in seen_methods or not ({"debug_traceCall", "eth_estimateGas"} & seen_methods):
+            return unknown
+        if gas_units is None or gas_units <= 0 or record_quote != quote_out:
+            return unknown
+        fees = record.get("fee_components")
+        if not isinstance(fees, dict):
+            return unknown
+        try:
+            base = validate_strict_integer(fees.get("base_fee_per_gas_wei"), "simulation_base_fee")
+            tip = validate_strict_integer(fees.get("priority_fee_per_gas_wei"), "simulation_priority_fee")
+            max_fee = validate_strict_integer(fees.get("max_fee_per_gas_wei"), "simulation_max_fee")
+            effective = validate_strict_integer(fees.get("effective_gas_price_wei"), "simulation_effective_gas_price")
+            l1_fee = validate_strict_integer(fees.get("l1_data_fee_wei", 0), "simulation_l1_data_fee")
+            total = validate_strict_integer(fees.get("total_fee_wei"), "simulation_total_fee")
+        except (TypeError, ValueError):
+            return unknown
+        expected_effective = min(max_fee, base + tip)
+        expected_total = gas_units * expected_effective + l1_fee
+        if (base <= 0 or tip < 0 or max_fee <= 0 or effective != expected_effective
+                or l1_fee < 0 or total != expected_total or total <= 0):
+            return unknown
+        gross = quote_out - required_out
+        net = gross - total
+        status = "SIMULATED_NET_POSITIVE" if net > 0 else (
+            "SIMULATED_NET_NEGATIVE" if net < 0 else "SIMULATED_NET_ZERO")
+        return net, status, True
 
     def audit_all_evaluations_strictly(self) -> None:
         """Strictly validate and audit each evaluation row.
@@ -992,12 +1318,25 @@ class FinalEVAggregator:
                                 net_status = "NET_NEGATIVE_GAS_EXCEEDS_GROSS"
 
                 # Fill timing causality check
+                simulation_record = self.simulation_records.get((oh.lower(), blk))
+                sim_net_residual, sim_net_status, sim_proof_ok = self._validate_readonly_simulation(
+                    simulation_record, ev, oh, blk, bh, ev.get("route_used"), quote_out, req_out, is_native
+                )
                 fill_info = self.fill_records.get(oh)
                 fill_epoch = None
                 fill_blk = None
+                fill_block_timestamp = None
                 fill_proven = False
                 timing_status = "NO_FILL_RECORDED_UNKNOWN"
                 can_claim = False
+                fill_observation_epoch = None
+                fill_time_precision = "UNKNOWN"
+
+                if ev.get("on_chain_fill_detected") is True:
+                    fill_observation_epoch = validate_strict_float_epoch(
+                        ev.get("fill_timestamp"), "fill_observation_epoch", allow_none=True)
+                    fill_time_precision = "RECEIPT_OBSERVATION_ONLY_NO_MINED_EVENT_TIME"
+                    timing_status = "FILL_OBSERVED_RECEIPT_TIME_IS_NOT_MINED_TIME"
 
                 if fill_info:
                     fill_tx = fill_info.get("fill_tx_hash") or fill_info.get("transaction_hash")
@@ -1007,6 +1346,12 @@ class FinalEVAggregator:
                     fill_epoch = validate_strict_float_epoch(fill_info.get("receipt_completion_epoch"), "receipt_completion_epoch", allow_none=True)
                     fill_blk = validate_strict_integer(receipt.get("blockNumber"), "fill_block", allow_none=True)
                     fill_bh = receipt.get("blockHash")
+                    fill_observation_epoch = fill_epoch
+                    fill_time_precision = "RECEIPT_COMPLETION_OBSERVATION"
+                    linked_footer = next((f for f in self.footers if f.block_number == fill_blk
+                                          and f.block_hash == fill_bh), None)
+                    if linked_footer is not None:
+                        fill_block_timestamp = linked_footer.block_timestamp
                     logs = receipt.get("logs")
                     log_index = None
                     fill_log_ok = False
@@ -1038,17 +1383,18 @@ class FinalEVAggregator:
                             and isinstance(ev.get("source_id"), str) and bool(ev.get("source_id"))):
                         fill_proven = True
                         # CAUSALITY: quote completion must precede fill
-                        if quote_comp_epoch is not None and fill_epoch is not None:
-                            if quote_comp_epoch >= fill_epoch:
-                                timing_status = "QUOTE_LATER_THAN_OR_EQUAL_TO_FILL_REJECTED"
-                            elif fill_blk is not None and blk > fill_blk:
-                                timing_status = "QUOTE_BLOCK_LATER_THAN_FILL_BLOCK_REJECTED"
-                            else:
+                        if quote_comp_epoch is not None and fill_epoch is not None and quote_comp_epoch >= fill_epoch:
+                            timing_status = "QUOTE_NOT_BEFORE_FILL_RECEIPT_OBSERVATION"
+                        elif fill_blk is None:
+                            timing_status = "FILL_BLOCK_UNKNOWN"
+                        elif blk >= fill_blk:
+                            timing_status = "SAME_OR_LATER_BLOCK_INTRA_BLOCK_ORDER_UNKNOWN"
+                        elif quote_comp_epoch is not None and fill_epoch is not None:
                                 timing_status = "QUOTE_PRECEDED_FILL_CAUSALLY_VALID"
                                 if net_status == "NET_POSITIVE_PROVEN" and net_residual is not None and net_residual > 0:
                                     can_claim = True
                         else:
-                            timing_status = "TIMING_TIMESTAMP_MISSING_UNKNOWN"
+                            timing_status = "QUOTE_OR_FILL_OBSERVATION_TIME_MISSING_UNKNOWN"
                     else:
                         timing_status = "FILL_PROOF_INCOMPLETE_UNPROVEN"
 
@@ -1083,6 +1429,12 @@ class FinalEVAggregator:
                     actual_fill_block=fill_blk,
                     actual_fill_proven=fill_proven,
                     timing_causality_status=timing_status,
+                    fill_observation_epoch=fill_observation_epoch,
+                    fill_block_timestamp=fill_block_timestamp,
+                    fill_event_time_precision=fill_time_precision,
+                    simulated_net_residual_wei=sim_net_residual,
+                    simulated_net_status=sim_net_status,
+                    simulation_evidence_proven=sim_proof_ok,
                 )
                 self.validated_rows.append(row)
 
@@ -1115,6 +1467,13 @@ class FinalEVAggregator:
             is_gross_pos = any(r.is_gross_positive for r in rows)
             timing_ok = any(r.timing_causality_status == "QUOTE_PRECEDED_FILL_CAUSALLY_VALID" for r in rows)
             gas_measured = any(r.gas_status == "PROVEN_GAS_MEASURED" for r in rows)
+            simulated_rows = [r for r in rows if r.simulation_evidence_proven and r.simulated_net_residual_wei is not None]
+            best_simulated_net = max((r.simulated_net_residual_wei for r in simulated_rows), default=None)
+            simulated_status = (
+                "SIMULATED_NET_POSITIVE" if best_simulated_net is not None and best_simulated_net > 0 else
+                "SIMULATED_NET_NEGATIVE" if best_simulated_net is not None and best_simulated_net < 0 else
+                "SIMULATED_NET_ZERO" if best_simulated_net == 0 else "SIMULATED_NET_UNKNOWN"
+            )
             eligibility_records = [e for e in self.raw_eval_records if e.get("order_hash") == oh]
             is_eligible = any(
                 isinstance(e.get("eligibility_evidence"), dict)
@@ -1152,6 +1511,8 @@ class FinalEVAggregator:
                 timing_causality_verified=timing_ok,
                 gas_measured=gas_measured,
                 unviability_verdict=unviability,
+                best_simulated_net_residual_wei=best_simulated_net,
+                simulated_net_status=simulated_status,
             )
 
     def calculate_denominators(self) -> Dict[str, DenominatorTier]:
@@ -1253,6 +1614,9 @@ class FinalEVAggregator:
                         if o.best_gross_residual_raw is not None and o.best_gross_residual_raw < 0)
         net_neg = sum(1 for o in self.order_summaries.values() if o.unviability_verdict == "NEGATIVE")
         gross_unk = sum(1 for o in self.order_summaries.values() if o.unviability_verdict == "UNKNOWN_NOT_UNVIABLE")
+        simulated_positive = sum(1 for o in self.order_summaries.values() if o.simulated_net_status == "SIMULATED_NET_POSITIVE")
+        simulated_negative = sum(1 for o in self.order_summaries.values() if o.simulated_net_status == "SIMULATED_NET_NEGATIVE")
+        simulated_unknown = sum(1 for o in self.order_summaries.values() if o.simulated_net_status == "SIMULATED_NET_UNKNOWN")
 
         if not is_window_qualified_3h:
             opps_per_h_str = f"无法折算，原因是窗口未获完整合格认证 ({window_res.window_verdict})"
@@ -1312,7 +1676,6 @@ class FinalEVAggregator:
             ),
             "prohibit_mixed_run_adhered": not window_res.mixed_run_detected,
             "prohibit_exit_zero_only_certification_adhered": window_res.exit_code_zero_only_insufficient,
-            "prohibit_deploy_and_signing_adhered": True,
         }
 
         # Dynamic verdict
@@ -1328,6 +1691,9 @@ class FinalEVAggregator:
             f"gross_scalar_negative_orders={gross_neg}",
             f"net_negative_orders={net_neg}",
             f"net_unknown_orders={gross_unk}",
+            f"simulated_net_positive_orders={simulated_positive}",
+            f"simulated_net_negative_orders={simulated_negative}",
+            f"simulated_net_unknown_orders={simulated_unknown}",
             f"footer_complete={window_res.footer_completeness_proven}",
             f"source_run_bound={window_res.source_run_bound}",
             f"evaluation_bound={window_res.evaluation_binding_proven}",
@@ -1377,6 +1743,9 @@ class FinalEVAggregator:
             net_claimable_orders_count=n_net_claim,
             net_unviable_orders_count=net_neg,
             net_unknown_orders_count=gross_unk,
+            simulated_net_positive_orders_count=simulated_positive,
+            simulated_net_negative_orders_count=simulated_negative,
+            simulated_net_unknown_orders_count=simulated_unknown,
             opportunities_per_hour_str=opps_per_h_str,
             net_dollars_per_hour_str=net_dollars_per_h_str,
             prohibitions_check=prohibitions,
@@ -1405,6 +1774,8 @@ def generate_markdown_report(summary: FinalEVSummary) -> str:
     lines.append(f"- **以 exit0 代替 3h 判定**: `{'严禁并已拦截 (exit 0 仅代表程序无崩溃退出，不能认证 3h)' if w.exit_code_zero_only_insufficient else '正常'}`")
     lines.append(f"- **区块连续性**: 共处理 `{w.total_canonical_blocks}` 个区块（范围 `{w.min_block}..{w.max_block}`，缺口 `{w.missing_gap_blocks_count}` 块，连续率 `{w.block_continuity_rate * 100:.2f}%`）")
     lines.append(f"- **父哈希链连续性**: `{'完整连续 (PASS)' if w.parent_hash_chain_valid else '断裂或缺失 (BROKEN)'}`")
+    lines.append(f"- **父哈希证据状态**: `{w.parent_hash_chain_status}`；head/footer 同高同 hash 绑定=`{w.head_footer_binding_proven}`")
+    lines.append(f"- **Owner 终态**: `{w.owner_terminal_status}`")
     lines.append(f"- **混 Run 跨版本拼装拦截**: `{'检测到混 Run 拼装 (违规)' if w.mixed_run_detected else '严格单一 Run 归属 (遵守)'}`")
     lines.append(f"- **来源 Run ID 资格**: `{'默认/Legacy/未指定 (不合格)' if w.unqualified_run_source_detected else ('已绑定单一来源/Run' if w.source_run_bound else '来源/Run未完整绑定')}`")
     lines.append(f"- **资格绑定向量**: footer_complete=`{w.footer_completeness_proven}`; source_run=`{w.source_run_bound}`; eval_to_footer=`{w.evaluation_binding_proven}`; owner_terminal=`{w.owner_terminal_bound}`; files_stable=`{w.files_stable}`; required_streams=`{w.required_streams_present}`; invalid_rows=`{w.invalid_input_count}`")
@@ -1436,6 +1807,7 @@ def generate_markdown_report(summary: FinalEVSummary) -> str:
     lines.append(f"- **记录毛利差为负的订单数**: `{summary.gross_negative_orders_count}` 个")
     lines.append(f"- **净利确定为负的订单数**: `{summary.net_unviable_orders_count}` 个")
     lines.append(f"- **净利 Unknown 的订单数**: `{summary.net_unknown_orders_count}` 个")
+    lines.append(f"- **只读 callback 模拟净利**: SIMULATED_NET 正 `{summary.simulated_net_positive_orders_count}`、负 `{summary.simulated_net_negative_orders_count}`、Unknown `{summary.simulated_net_unknown_orders_count}`；该栏不是实际现金成交")
     lines.append("")
     lines.append("### 强制红线与纪律遵守情况：")
     for k, v in summary.prohibitions_check.items():
@@ -1481,6 +1853,12 @@ def main() -> int:
     parser.add_argument("--stdout-file", type=Path, help="Path to stdout commands log")
     parser.add_argument("--summary-file", type=Path, help="Path to run summary carrying owner terminal evidence")
     parser.add_argument("--owner-status-file", type=Path, help="JSON owner process terminal evidence")
+    parser.add_argument("--source-manifest-file", type=Path, help="Deployed collector source_manifest.json")
+    parser.add_argument("--execution-record-file", type=Path, help="Owner capture/runtime execution record")
+    parser.add_argument("--collector-source-file", type=Path, help="Exact deployed t009_shadowfiller.py source")
+    parser.add_argument("--run-root", type=Path, help="Frozen local copy of the collector run directory")
+    parser.add_argument("--sampling-gaps-file", type=Path, help="Collector sampling_gaps.jsonl")
+    parser.add_argument("--simulation-file", type=Path, help="READONLY_CALLBACK_SIMULATION evidence JSONL")
     parser.add_argument("--output-dir", type=Path, default=Path("."), help="Output directory")
     parser.add_argument("--stream-summary-only", action="store_true", help="Emit only bounded summary <= 32KB")
 
@@ -1495,6 +1873,12 @@ def main() -> int:
         stdout_log_path=args.stdout_file,
         summary_path=args.summary_file,
         owner_status_path=args.owner_status_file,
+        source_manifest_path=args.source_manifest_file,
+        execution_record_path=args.execution_record_file,
+        collector_source_path=args.collector_source_file,
+        run_root=args.run_root,
+        sampling_gaps_path=args.sampling_gaps_file,
+        simulation_path=args.simulation_file,
     )
 
     aggregator.load_inputs()
