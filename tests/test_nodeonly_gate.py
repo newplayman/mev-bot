@@ -914,6 +914,19 @@ async def test_packaged_supervisor_subprocess_loopback_readiness_rpc_and_stop(pe
     with tarfile.open(archive, "r:gz") as bundle:
         bundle.extractall(package_root, filter="data")
 
+    # Exercise the same public pure-Python vendor dependency that the node runner must stage separately.
+    vendor_archive = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_runtime/websockets-15.0.1-purepy.tar.gz")
+    vendor_root = package_root / "vendor"
+    vendor_root.mkdir()
+    with tarfile.open(vendor_archive, "r:gz") as bundle:
+        bundle.extractall(vendor_root, filter="data")
+    vendor_probe = subprocess.run([
+        sys.executable, "-c", "import websockets; print(websockets.__version__); print(websockets.__file__)",
+    ], capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(vendor_root)}, timeout=5)
+    assert vendor_probe.returncode == 0, vendor_probe.stderr
+    assert vendor_probe.stdout.splitlines()[0] == "15.0.1"
+    assert str(vendor_root) in vendor_probe.stdout.splitlines()[1]
+
     ws_port, upstream_port, gate_port = get_ephemeral_port(), get_ephemeral_port(), get_ephemeral_port()
     upstream_srv = HTTPServer(("127.0.0.1", upstream_port), MockUpstreamHandler)
     threading.Thread(target=upstream_srv.serve_forever, daemon=True).start()
@@ -960,6 +973,7 @@ async def test_packaged_supervisor_subprocess_loopback_readiness_rpc_and_stop(pe
             "--port", str(gate_port), "--duration-s", "30", "--prep-margin-s", "0", "--test-mode",
             "--mock-log-file", str(mock_log), "--feed-source-proof", str(proof_path),
             "--disk-check-path", "/Volumes/My Passport",
+            "--purepy-deps", str(vendor_root),
         ], cwd=package_root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         try:
             ready_path = package_root / "gate_readiness.json"
@@ -992,6 +1006,7 @@ async def test_packaged_supervisor_subprocess_loopback_readiness_rpc_and_stop(pe
                 "--port", str(gate_port), "--duration-s", "30", "--prep-margin-s", "0", "--test-mode",
                 "--mock-log-file", str(mock_log), "--feed-source-proof", str(proof_path),
                 "--disk-check-path", "/Volumes/My Passport",
+                "--purepy-deps", str(vendor_root),
             ], cwd=package_root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             p4_ready = p4_run / "gate_readiness.json"
             p4_deadline = time.monotonic() + 15
