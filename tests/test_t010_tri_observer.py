@@ -17,6 +17,7 @@ tests/test_t010_tri_observer.py -- T010 真实连续三池只读 Observer 独立
 """
 
 import asyncio
+import base64
 import json
 import os
 import sys
@@ -258,18 +259,30 @@ class MockRpcHandler(BaseHTTPRequestHandler):
             else:
                 result = "0x" + "0" * 64
 
-        resp_obj = {
-            "jsonrpc": "2.0",
-            "id": req_id + 1 if getattr(self.server, "response_id_mismatch", False) else req_id,
-            "result": result,
-        }
-        resp_bytes = json.dumps(resp_obj).encode("utf-8")
+        mismatch_method = getattr(self.server, "response_id_mismatch_method", None)
+        mismatch_id = (getattr(self.server, "response_id_mismatch", False) or mismatch_method is not None) and (
+            mismatch_method is None or mismatch_method == method)
+        error_method = getattr(self.server, "response_error_method", None)
+        if error_method == method:
+            resp_obj = {"jsonrpc": "2.0", "id": req_id,
+                        "error": {"code": -32099, "message": "TEST_ONLY injected RPC error"}}
+        else:
+            resp_obj = {
+                "jsonrpc": "2.0",
+                "id": req_id + 1 if mismatch_id else req_id,
+                "result": result,
+            }
+        if getattr(self.server, "response_bad_json_method", None) == method:
+            resp_bytes = b'{"jsonrpc":"2.0",'
+        else:
+            resp_bytes = json.dumps(resp_obj).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(resp_bytes)))
         self.end_headers()
         self.wfile.write(resp_bytes)
-        self.server.response_records.append({"response": resp_obj, "recorded_wall": time.time()})
+        self.server.response_records.append({"method": method, "response": resp_obj,
+                                             "raw_body": resp_bytes, "recorded_wall": time.time()})
 
 
 class MockRpcServer:
@@ -283,6 +296,9 @@ class MockRpcServer:
         self.server.cross_hash_split_mode = False
         self.server.redirect_url = None
         self.server.response_id_mismatch = False
+        self.server.response_id_mismatch_method = None
+        self.server.response_error_method = None
+        self.server.response_bad_json_method = None
         self.server.request_delay_s = 0.0
         self.port = self.server.server_port
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -943,6 +959,160 @@ def test_parallel_midflight_stale_health_stops_and_preserves_responses(
     assert {row["id"] for row in eth_responses} == {call["request"]["id"] for call in retained_calls}
     assert any("HEALTH_STOP_MONOTONIC_STALE_OR_FUTURE" in error["error"]
                for error in rejected["parallel_getter_errors"])
+
+
+@pytest.mark.parametrize(("response_fault", "expected_error"), [
+    ("bad_id", "RPC_RESPONSE_ENVELOPE_MISMATCH"),
+    ("error_response", "RPC_RESPONSE_MISSING_RESULT_OR_ERROR"),
+    ("bad_json", "Expecting property name"),
+])
+def test_parallel_rpc_validation_failure_preserves_attempt_and_stops_new_calls(
+    monkeypatch, loopback_rpc_server, valid_gate_and_health, response_fault, expected_error
+):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    first_pool, *other_pools = list(RAMSES_TOP1_POOLS)
+    loopback_rpc_server.server.request_delay_by_to = {
+        first_pool: 0.01, **{address: 0.12 for address in other_pools}
+    }
+    if response_fault == "bad_id":
+        loopback_rpc_server.server.response_id_mismatch_method = "eth_call"
+    elif response_fault == "error_response":
+        loopback_rpc_server.server.response_error_method = "eth_call"
+    else:
+        loopback_rpc_server.server.response_bad_json_method = "eth_call"
+    header = loopback_rpc_server.server.blocks_sequence[0]
+    provider = InjectedHeadProvider([make_newhead_envelope({
+        "number": hex(header["number"]), "hash": header["hash"],
+        "parentHash": header["parentHash"], "timestamp": hex(header["timestamp"]),
+    })])
+    result = run_observer_loop(
+        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=1, max_seconds=3,
+        gate_marker_file=marker_path, health_file=health_path,
+        **binding_kwargs(marker_path, identity_provider), allow_loopback_test_port=True,
+        head_provider=provider,
+    )
+
+    rejected = result["rejected_head_evidence"][-1]
+    attempts = [call for call in rejected["samehash_rpc_calls"]
+                if call["request"].get("method") == "eth_call"]
+    actual_requests = [row["request"] for row in loopback_rpc_server.server.request_records
+                       if row["request"].get("method") == "eth_call"]
+    actual_responses = [row["response"] for row in loopback_rpc_server.server.response_records
+                        if row.get("method") == "eth_call"]
+    failed_attempt = next(call for call in attempts if call.get("error", {}).get("message", "").find(expected_error) >= 0)
+    assert result["loop_metrics"]["blocks_sampled_count"] == 0
+    assert rejected["status"] == "SAMPLE_STOPPED_BEFORE_COMPLETE"
+    assert expected_error in result["loop_metrics"]["exit_reason"]
+    assert len(actual_requests) <= len(RAMSES_TOP1_POOLS)
+    assert len(actual_responses) == len(actual_requests) == len(attempts)
+    for call in attempts:
+        raw_response = base64.b64decode(call["response_raw_b64"])
+        matching_server_rows = [row for row in loopback_rpc_server.server.response_records
+                                if row.get("method") == "eth_call" and row["raw_body"] == raw_response]
+        assert matching_server_rows
+    assert len({req["id"] for req in actual_requests}) == len(actual_requests)
+    assert failed_attempt["transport_outcome"] == "RESPONSE_CAPTURED_VALIDATION_FAILED"
+    assert failed_attempt["response_received"] is True
+    assert failed_attempt["request_started_wall"] is not None
+    assert failed_attempt["request_completed_wall"] is not None
+    assert failed_attempt["response_raw_b64"]
+    if response_fault == "bad_json":
+        assert base64.b64decode(failed_attempt["response_raw_b64"]) == b'{"jsonrpc":"2.0",'
+        assert failed_attempt["response"] is None
+    else:
+        assert json.loads(base64.b64decode(failed_attempt["response_raw_b64"])) == failed_attempt["response"]
+    assert {call["attempt_id"] for call in attempts} == {req["id"] for req in actual_requests}
+
+
+def test_rpc_deadline_after_response_keeps_attempt_record(monkeypatch, loopback_rpc_server, valid_gate_and_health):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    real_time = time
+
+    class AdvancingClock:
+        advanced = False
+
+        def time(self):
+            return real_time.time() + (10.0 if self.advanced else 0.0)
+
+        def __getattr__(self, name):
+            return getattr(real_time, name)
+
+    clock = AdvancingClock()
+    monkeypatch.setattr(observer_module, "time", clock)
+    build_opener = observer_module.urllib.request.build_opener
+
+    class AdvancingResponse:
+        def __init__(self, response):
+            self.response = response
+
+        def __enter__(self):
+            self.response.__enter__()
+            return self
+
+        def __exit__(self, *args):
+            return self.response.__exit__(*args)
+
+        def __getattr__(self, name):
+            return getattr(self.response, name)
+
+        def read(self, size=-1):
+            body = self.response.read(size)
+            clock.advanced = True
+            return body
+
+    class AdvancingOpener:
+        def __init__(self, opener):
+            self.opener = opener
+
+        def open(self, request, timeout):
+            return AdvancingResponse(self.opener.open(request, timeout=timeout))
+
+    monkeypatch.setattr(observer_module.urllib.request, "build_opener",
+                        lambda *args: AdvancingOpener(build_opener(*args)))
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    with pytest.raises(ResourceGuardError, match="HARD_DEADLINE_REACHED_AFTER_RPC_RESPONSE") as caught:
+        observer_module.make_safe_rpc_call(
+            f"http://127.0.0.1:{loopback_rpc_server.port}", "eth_chainId", [],
+            gate_path=marker_path, health_path=health_path, p4_path=marker_path.parent / "P4_WINDOW",
+            expected_source_sha=marker["sourceSHA"], expected_owner="test_owner",
+            expected_helper_sha=marker["helperSHA"], expected_run=marker["run"],
+            identity_provider=identity_provider, allow_loopback_test_port=True,
+            request_deadline_epoch=real_time.time() + 5.0,
+        )
+
+    attempt = caught.value.rpc_attempt
+    requests = loopback_rpc_server.server.request_records
+    responses = loopback_rpc_server.server.response_records
+    assert attempt["transport_outcome"] == "RESPONSE_CAPTURED_VALIDATION_FAILED"
+    assert attempt["response_received"] is True and attempt["response_completed_wall"] is not None
+    assert len(requests) == len(responses) == 1
+    assert requests[0]["request"]["id"] == attempt["attempt_id"]
+    assert responses[0]["response"]["id"] == attempt["attempt_id"]
+    assert json.loads(base64.b64decode(attempt["response_raw_b64"])) == attempt["response"]
+
+
+def test_rpc_timeout_keeps_typed_noresponse_attempt(loopback_rpc_server, valid_gate_and_health):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    loopback_rpc_server.server.request_delay_s = 0.7
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    with pytest.raises(Exception, match="timed out") as caught:
+        observer_module.make_safe_rpc_call(
+            f"http://127.0.0.1:{loopback_rpc_server.port}", "eth_call",
+            [{"to": next(iter(RAMSES_TOP1_POOLS)), "data": "0x3850c7bd"},
+             {"blockHash": "0x" + "1" * 64, "requireCanonical": True}],
+            timeout_s=0.2, gate_path=marker_path, health_path=health_path,
+            p4_path=marker_path.parent / "P4_WINDOW", expected_source_sha=marker["sourceSHA"],
+            expected_owner="test_owner", expected_helper_sha=marker["helperSHA"],
+            expected_run=marker["run"], identity_provider=identity_provider,
+            allow_loopback_test_port=True, request_deadline_epoch=time.time() + 2.0,
+        )
+
+    attempt = caught.value.rpc_attempt
+    assert attempt["transport_outcome"] == "NO_RESPONSE_OR_TRANSPORT_FAILURE"
+    assert attempt["response_received"] is False and attempt["response_raw_b64"] is None
+    assert attempt["request_started_wall"] is not None and attempt["request_completed_wall"] is not None
+    assert len(loopback_rpc_server.server.request_records) == 1
+    assert loopback_rpc_server.server.request_records[0]["request"]["id"] == attempt["attempt_id"]
 
 
 def _health_heartbeat_until(stop_event, health_path):

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import concurrent.futures
 import hashlib
 import itertools
@@ -1390,7 +1391,6 @@ def make_safe_rpc_call(
         remaining_s = float(request_deadline_epoch) - time.time()
         if not math.isfinite(remaining_s) or remaining_s <= 0:
             raise ResourceGuardError("HARD_DEADLINE_REACHED_BEFORE_REQUEST")
-        timeout_s = min(float(timeout_s), remaining_s)
 
     # 1. 守卫重验：P4, gate marker, health；并单独记录守卫成本。
     guard_started_monotonic = time.monotonic()
@@ -1416,6 +1416,12 @@ def make_safe_rpc_call(
         raise ResourceGuardError("OWN_STOP_FILE_PRESENT_AFTER_GUARD")
     if request_deadline_epoch is not None and float(request_deadline_epoch) <= time.time():
         raise ResourceGuardError("HARD_DEADLINE_REACHED_AFTER_GUARD")
+    request_timeout_s = float(timeout_s)
+    if request_deadline_epoch is not None:
+        remaining_s = float(request_deadline_epoch) - time.time()
+        if not math.isfinite(remaining_s) or remaining_s <= 0:
+            raise ResourceGuardError("HARD_DEADLINE_REACHED_BEFORE_REQUEST")
+        request_timeout_s = min(request_timeout_s, remaining_s)
 
     with _RPC_REQUEST_ID_LOCK:
         request_id = next(_RPC_REQUEST_ID_COUNTER)
@@ -1439,33 +1445,23 @@ def make_safe_rpc_call(
             raise urllib.error.HTTPError(req.full_url, code, "redirect refused", headers, fp)
 
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
-    t_start = time.time()
-    with opener.open(req, timeout=timeout_s) as resp:
-        if resp.geturl() != rpc_url:
-            raise RuntimeError("RPC_REDIRECT_REFUSED")
-        res_bytes = resp.read(2_000_001)
-        if len(res_bytes) > 2_000_000:
-            raise RuntimeError("RPC_RESPONSE_TOO_LARGE")
-    t_end = time.time()
-
-    res_json = json.loads(res_bytes.decode("utf-8"))
-    if not isinstance(res_json, dict) or res_json.get("jsonrpc") != "2.0" or res_json.get("id") != req_payload["id"]:
-        raise RuntimeError("RPC_RESPONSE_ENVELOPE_MISMATCH")
-    if request_deadline_epoch is not None and time.time() > float(request_deadline_epoch):
-        raise ResourceGuardError("HARD_DEADLINE_REACHED_AFTER_RPC_RESPONSE")
-    if "result" not in res_json or "error" in res_json:
-        raise RuntimeError(f"RPC_RESPONSE_MISSING_RESULT_OR_ERROR: {res_json.get('error')}")
-    if "error" in res_json:
-        raise RuntimeError(f"RPC_RESPONSE_ERROR: {res_json['error']}")
-
-    call_record = {
+    attempt = {
         "request": req_payload,
-        "response": res_json,
-        "duration_ms": round((t_end - t_start) * 1000.0, 3),
+        "attempt_id": request_id,
+        "transport_outcome": "REQUEST_PENDING",
+        "response_received": False,
+        "response_http_status": None,
+        "response_raw_b64": None,
+        "response_raw_bytes": 0,
+        "response_truncated": False,
+        "response": None,
+        "response_text": None,
+        "duration_ms": None,
         "guard_duration_ms": round((guard_completed_monotonic - guard_started_monotonic) * 1000.0, 3),
         "preflight_duration_ms": round((guard_started_monotonic - t_preflight_start) * 1000.0, 3),
-        "request_started_wall": t_start,
-        "response_completed_wall": t_end,
+        "request_started_wall": None,
+        "request_completed_wall": None,
+        "response_completed_wall": None,
         "guard_evidence": {
             "gate_reason": guard_res["reason"],
             "health_timestamp_wall": guard_res["health"]["timestamp_wall"],
@@ -1473,7 +1469,99 @@ def make_safe_rpc_call(
             "resource": resource_status,
         },
     }
-    return res_json.get("result"), call_record
+
+    def retain_error(exc: Exception, outcome: str) -> None:
+        attempt["transport_outcome"] = outcome
+        attempt["error"] = {"type": type(exc).__name__, "message": str(exc)}
+        try:
+            setattr(exc, "rpc_attempt", attempt)
+        except Exception:
+            # Built-in networking/JSON errors used here accept attributes. Keep a
+            # typed fallback only if an alternate runtime error does not.
+            wrapped = RuntimeError(f"{type(exc).__name__}: {exc}")
+            setattr(wrapped, "rpc_attempt", attempt)
+            raise wrapped from exc
+
+    def read_response_body(resp) -> bytes:
+        chunks = []
+        captured = 0
+        while captured <= 2_000_000:
+            chunk = resp.read(min(65_536, 2_000_001 - captured))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            captured += len(chunk)
+            attempt["response_received"] = True
+            attempt["response_raw_bytes"] = captured
+            attempt["response_raw_b64"] = base64.b64encode(b"".join(chunks)).decode("ascii")
+            attempt["response_truncated"] = captured > 2_000_000
+        raw = b"".join(chunks)
+        try:
+            attempt["response_text"] = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            attempt["response_text"] = None
+        return raw
+
+    t_start = time.time()
+    t_start_monotonic = time.monotonic()
+    attempt["request_started_wall"] = t_start
+    attempt["transport_outcome"] = "REQUEST_SENT_AWAITING_RESPONSE"
+    try:
+        with opener.open(req, timeout=request_timeout_s) as resp:
+            attempt["response_http_status"] = getattr(resp, "status", None)
+            attempt["response_received"] = True  # headers arrived, even if URL/body validation later fails
+            if resp.geturl() != rpc_url:
+                raise RuntimeError("RPC_REDIRECT_REFUSED")
+            res_bytes = read_response_body(resp)
+            attempt["response_completed_wall"] = time.time()
+    except urllib.error.HTTPError as exc:
+        attempt["response_received"] = True
+        attempt["response_http_status"] = exc.code
+        try:
+            response_bytes = read_response_body(exc)
+            if attempt["response_text"] is not None:
+                try:
+                    attempt["response"] = json.loads(attempt["response_text"])
+                except json.JSONDecodeError:
+                    pass
+        except Exception as read_exc:
+            attempt["response_read_error"] = {"type": type(read_exc).__name__, "message": str(read_exc)}
+        attempt["response_completed_wall"] = time.time()
+        attempt["request_completed_wall"] = attempt["response_completed_wall"]
+        attempt["duration_ms"] = round((time.monotonic() - t_start_monotonic) * 1000.0, 3)
+        retain_error(exc, "HTTP_ERROR_RESPONSE_CAPTURED")
+        raise
+    except Exception as exc:
+        attempt["request_completed_wall"] = time.time()
+        attempt["duration_ms"] = round((time.monotonic() - t_start_monotonic) * 1000.0, 3)
+        outcome = "RESPONSE_PARTIAL_OR_READ_FAILURE" if attempt["response_received"] else "NO_RESPONSE_OR_TRANSPORT_FAILURE"
+        retain_error(exc, outcome)
+        raise
+
+    t_end = time.time()
+    attempt["request_completed_wall"] = t_end
+    attempt["duration_ms"] = round((time.monotonic() - t_start_monotonic) * 1000.0, 3)
+    if attempt["response_truncated"]:
+        exc = RuntimeError("RPC_RESPONSE_TOO_LARGE")
+        retain_error(exc, "RESPONSE_CAPTURED_TRUNCATED")
+        raise exc
+    try:
+        res_json = json.loads(attempt["response_text"] or "")
+        attempt["response"] = res_json
+        if not isinstance(res_json, dict) or res_json.get("jsonrpc") != "2.0" or res_json.get("id") != req_payload["id"]:
+            raise RuntimeError("RPC_RESPONSE_ENVELOPE_MISMATCH")
+        if request_deadline_epoch is not None and time.time() > float(request_deadline_epoch):
+            raise ResourceGuardError("HARD_DEADLINE_REACHED_AFTER_RPC_RESPONSE")
+        if "result" not in res_json or "error" in res_json:
+            raise RuntimeError(f"RPC_RESPONSE_MISSING_RESULT_OR_ERROR: {res_json.get('error')}")
+        if "error" in res_json:
+            raise RuntimeError(f"RPC_RESPONSE_ERROR: {res_json['error']}")
+    except Exception as exc:
+        retain_error(exc, "RESPONSE_CAPTURED_VALIDATION_FAILED")
+        raise
+
+    attempt["transport_outcome"] = "RESPONSE_VALIDATED_SUCCESS"
+    return res_json.get("result"), attempt
 
 
 # ---------------------------------------------------------------------------
@@ -1717,10 +1805,27 @@ def sample_three_pools_samehash(
         ]
 
     raw_calls = []
+    raw_calls_lock = threading.Lock()
+
+    def safe_rpc_with_attempt_capture(*args, **kwargs):
+        try:
+            return make_safe_rpc_call(*args, **kwargs)
+        except Exception as exc:
+            attempt = getattr(exc, "rpc_attempt", None)
+            if isinstance(attempt, dict):
+                attempt_id = attempt.get("attempt_id")
+                with raw_calls_lock:
+                    if not any(call.get("attempt_id") == attempt_id for call in raw_calls):
+                        raw_calls.append(attempt)
+            try:
+                setattr(exc, "sample_rpc_calls", raw_calls)
+            except Exception:
+                pass
+            raise
 
     # 1. 获取 Head Block
     if observed_head is None:
-        head_block, rec_head = make_safe_rpc_call(
+        head_block, rec_head = safe_rpc_with_attempt_capture(
         rpc_url, "eth_getBlockByNumber", ["latest", False],
         gate_path=gate_path, health_path=health_path, p4_path=p4_path,
         expected_source_sha=expected_source_sha, expected_owner=expected_owner,
@@ -1761,7 +1866,7 @@ def sample_three_pools_samehash(
         raise RuntimeError("HEAD_NUMBER_OR_TIMESTAMP_INVALID")
 
     # 2. 验证 Chain ID
-    chain_id_hex, rec_cid = make_safe_rpc_call(
+    chain_id_hex, rec_cid = safe_rpc_with_attempt_capture(
         rpc_url, "eth_chainId", [],
         gate_path=gate_path, health_path=health_path, p4_path=p4_path,
         expected_source_sha=expected_source_sha, expected_owner=expected_owner,
@@ -1782,7 +1887,6 @@ def sample_three_pools_samehash(
     pool_raw_map: Dict[str, Dict[str, str]] = {addr: {} for addr in target_pool_addrs}
 
     getter_abort = threading.Event()
-    raw_calls_lock = threading.Lock()
     getter_errors_lock = threading.Lock()
     if is_ws_head:
         rec_head["parallel_getter_errors"] = []
@@ -1801,7 +1905,7 @@ def sample_three_pools_samehash(
                 sel = GETTER_SELECTORS[g_name]
                 call_obj = {"to": p_addr, "data": sel}
                 tag_obj = {"blockHash": head_hash, "requireCanonical": True}
-                raw_hex, rec = make_safe_rpc_call(
+                raw_hex, rec = safe_rpc_with_attempt_capture(
                     rpc_url, "eth_call", [call_obj, tag_obj],
                     gate_path=gate_path, health_path=health_path, p4_path=p4_path,
                     expected_source_sha=expected_source_sha, expected_owner=expected_owner,
@@ -1830,6 +1934,13 @@ def sample_three_pools_samehash(
                             1 for call in completed_records
                             if str(next(iter(call.get("request", {}).get("params", [])), {}).get("to", "")).lower()
                             == p_addr.lower()
+                            and call.get("transport_outcome") == "RESPONSE_VALIDATED_SUCCESS"
+                        ),
+                        "response_received_count": sum(
+                            1 for call in completed_records
+                            if str(next(iter(call.get("request", {}).get("params", [])), {}).get("to", "")).lower()
+                            == p_addr.lower()
+                            and call.get("response_received") is True
                         ),
                     })
             raise
@@ -1850,7 +1961,7 @@ def sample_three_pools_samehash(
             raise
 
     # 4. 获取 post header 验证同 hash
-    post_block, rec_post = make_safe_rpc_call(
+    post_block, rec_post = safe_rpc_with_attempt_capture(
         rpc_url, "eth_getBlockByHash", [head_hash, False],
         gate_path=gate_path, health_path=health_path, p4_path=p4_path,
         expected_source_sha=expected_source_sha, expected_owner=expected_owner,
@@ -2142,20 +2253,32 @@ def run_observer_loop(
                     stop_halted = True
                     break
             else:
-                head_block, head_record = make_safe_rpc_call(
-                    rpc_url, "eth_getBlockByNumber", ["latest", False],
-                    gate_path=gate_marker_file,
-                    health_path=health_file,
-                    p4_path=p4_file,
-                    expected_source_sha=expected_source_sha,
-                    expected_owner=expected_owner,
-                    expected_helper_sha=expected_helper_sha,
-                    expected_run=expected_run,
-                    identity_provider=identity_provider,
-                    own_stop_path=own_stop_path,
-                    request_deadline_epoch=deadline_epoch,
-                    allow_loopback_test_port=allow_loopback_test_port,
-                )
+                try:
+                    head_block, head_record = make_safe_rpc_call(
+                        rpc_url, "eth_getBlockByNumber", ["latest", False],
+                        gate_path=gate_marker_file,
+                        health_path=health_file,
+                        p4_path=p4_file,
+                        expected_source_sha=expected_source_sha,
+                        expected_owner=expected_owner,
+                        expected_helper_sha=expected_helper_sha,
+                        expected_run=expected_run,
+                        identity_provider=identity_provider,
+                        own_stop_path=own_stop_path,
+                        request_deadline_epoch=deadline_epoch,
+                        allow_loopback_test_port=allow_loopback_test_port,
+                    )
+                except Exception as exc:
+                    request_failure = {
+                        "head_source": "HTTP_LATEST_REQUEST",
+                        "status": "HEAD_REQUEST_FAILED",
+                        "error": {"type": type(exc).__name__, "message": str(exc)},
+                    }
+                    attempt = getattr(exc, "rpc_attempt", None)
+                    if isinstance(attempt, dict):
+                        request_failure["rpc_attempt"] = attempt
+                    rejected_head_evidence.append(request_failure)
+                    raise
             h_hash = str(head_block.get("hash", "")).lower()
             if h_hash in seen_hashes:
                 if head_provider is not None:
