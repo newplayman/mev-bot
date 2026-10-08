@@ -189,3 +189,8 @@
 - **匹配结果**: 29/29 笔 sqrt 价格分数位移完全相等（`assert Fraction(p_frac) == Fraction(w_frac)` 全部为真，无一偏差）。
 - **非 sqrt 项**: 4 笔 Kind 1 储备量记录在 Primary 与 Worker 双方均严格标注为空或 `UNKNOWN`，无非法外推。
 - **一致性验证结论**: Primary 与 Worker 独立执行结果达成 **100% 逐位精确一致（Bit-for-Bit Identity Match）**。
+
+
+## 二级独立验收限定 2026-10-08T07:08:01.334359+00:00
+
+33actualSkipped同calldata6字PoolGuard与2字raw事件的idx/observed/lo/hi全部主核；kind2共22、kind3共7为sqrtPriceX96，29条相对最近边界的比值平方价格坐标bps精确Fraction逐项对齐，4kind1按executor源码是单边储备量，不平方成价格。无UINT256MAX静态调用失败哨兵（当前0），未来不能把哨兵当真实getter。价格类越界距离绝对最小约1.9444bps/最大367.8491bps，仅坐标差而非真实slippage/去guard后利润/触发原因。q1 above8/below2、q2 above14/below5，q1below2退化。9E1S2成员可由当前raw paired结果核对，代码硬编码成员表不认证未来dataset；sourceblob字面量不替代主gitshow sourcebytesSHA（已另存）。S1S1标签是两槽均Skipped，实际应读S1S2，勿混成同一slot。guard参数改动本身只改变判据，并不必然改池状态；若随后执行的市场与联立路径未测，反事实全部UNKNOWN。manifest末尾固定PASS不采，只有本冻结33数值有限验收，未更改guard/生产。
