@@ -9,7 +9,7 @@ use serde::Serialize;
 #[path = "causal_input.rs"]
 mod causal_input;
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -115,6 +115,11 @@ const PIPE_BACKLOG_LIMIT: Duration = Duration::from_secs(1);
 const CHANNELS_READY_TIMEOUT: Duration = Duration::from_secs(15);
 const MAPPING_READY_TIMEOUT: Duration = Duration::from_secs(15);
 const RUNNER_MAX_RUNTIME_SECS: u64 = 1830; // 15s readiness + 1800s collector + 15s drain
+const MISMATCH_STOP_NS: u64 = 30_000_000_000;
+
+fn continuous_mismatch_expired(started_ns: u64, now_ns: u64) -> bool {
+    now_ns.saturating_sub(started_ns) >= MISMATCH_STOP_NS
+}
 const MAX_QUEUED_BYTES: usize = 32 * 1024 * 1024;
 const BASE_COLLECTOR: &str = include_str!("../collector_readonly.py");
 const SUCCESSOR_PROBE: &str = include_str!("../../feed_arbos_probe/successor_probe.py");
@@ -301,7 +306,7 @@ impl FeedHeadHealth {
             if let Some(head) = self.heads.values().find(|head| &head.hash == hash) {
                 if let Some(feed_mono) = feed.source_mono_ns {
                     let delay = head.source_mono_ns.saturating_sub(feed_mono);
-                    if delay > 1_000_000_000
+                    if delay > 2_000_000_000
                         && self.overdue_matched.is_none_or(|(_, old)| delay > old)
                     {
                         self.overdue_matched = Some((feed.sequence, delay));
@@ -404,9 +409,16 @@ impl FeedHeadHealth {
     }
 
     fn pending_overdue(&self, now_mono_ns: u64) -> Option<(u64, u64)> {
-        self.mapping_offset?;
-        let pending = self
-            .pending
+        self.pending_overdue_all(now_mono_ns)
+            .into_iter()
+            .max_by_key(|(_, age)| *age)
+    }
+
+    fn pending_overdue_all(&self, now_mono_ns: u64) -> Vec<(u64, u64)> {
+        if self.mapping_offset.is_none() {
+            return Vec::new();
+        }
+        self.pending
             .iter()
             .filter_map(|seq| {
                 let feed = self.feeds.get(seq)?;
@@ -414,15 +426,9 @@ impl FeedHeadHealth {
                     .source_mono_ns
                     .and_then(|since| now_mono_ns.checked_sub(since))
                     .unwrap_or(u64::MAX);
-                (age > 1_000_000_000).then_some((*seq, age))
+                (age > 2_000_000_000).then_some((*seq, age))
             })
-            .max_by_key(|(_, age)| *age);
-        match (pending, self.overdue_matched) {
-            (Some(a), Some(b)) => Some(if a.1 >= b.1 { a } else { b }),
-            (Some(a), None) => Some(a),
-            (None, Some(b)) => Some(b),
-            (None, None) => None,
-        }
+            .collect()
     }
 
     /// Suppress generic head silence only when recent feeds are covered by
@@ -430,10 +436,7 @@ impl FeedHeadHealth {
     /// and any newer unmatched feed is still within the strict pending window.
     /// Feed-to-head pending age remains enforced independently by `pending_overdue`.
     fn matched_tip_covers_head_silence(&self, now_mono_ns: u64) -> bool {
-        if self.mapping_offset.is_none()
-            || self.mapping_samples < 3
-            || self.overdue_matched.is_some()
-        {
+        if self.mapping_offset.is_none() || self.mapping_samples < 3 {
             return false;
         }
         let Some(offset) = self.mapping_offset else {
@@ -531,7 +534,7 @@ impl FeedHeadHealth {
                 && !hash.is_empty()
                 && now_mono_ns
                     .checked_sub(source_mono_ns)
-                    .is_some_and(|age| age <= 1_000_000_000)
+                    .is_some_and(|age| age <= 2_000_000_000)
         })
     }
 
@@ -671,6 +674,14 @@ fn start_collector(inputs_dir: &str, p4_path: &str) -> Result<Child, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .env("PYTHONDONTWRITEBYTECODE", "1")
+        .env(
+            "FEED_SHADOW_STOP_BEFORE_UTC",
+            std::env::var("FEED_SHADOW_STOP_BEFORE_UTC").unwrap_or_default(),
+        )
+        .env(
+            "FEED_SHADOW_RETRY_AUTHORIZATION_TAG",
+            std::env::var("FEED_SHADOW_RETRY_AUTHORIZATION_TAG").unwrap_or_default(),
+        )
         .spawn()
         .map_err(|e| format!("start python3 collector: {e}"))?;
     let mut stdin = child.stdin.take().ok_or("collector stdin unavailable")?;
@@ -922,6 +933,8 @@ fn process_events(
     let mut channels_ready_mono_ns: Option<u64> = None;
     let mut mapping_health_error: Option<String> = None;
     let mut mapping_announced = false;
+    let mut mismatch_started: Option<(u64, String)> = None;
+    let mut discarded_sequences: HashSet<u64> = HashSet::new();
     let mut probe: Option<Child> = None;
     let mut probe_control: Option<ChildStdin> = None;
     let mut probe_health_sequence = 1_u64;
@@ -1006,7 +1019,7 @@ fn process_events(
     } else {
         Some(0)
     };
-    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"runner_start","mono_ns":mono_ns(started),"wall_ns":wall_ns(),"same_host_clock":false,"same_host_clock_candidate":same_host_candidate,"duration_limit_s":RUNNER_MAX_RUNTIME_SECS,"collector_capture_limit_s":1800,"max_line_bytes":MAX_LINE_BYTES,"rpc_methods_allowlist":feed_shadow_live::PREFETCH_RPC_ALLOWLIST,"simulation_status":if cold_diagnostic { "AUTO_FEED_INPUT_DIAGNOSTIC_ONLY" } else { "HOT_STATE_RESIDENT_T009" },"automatic_sampler":"successor_probe_only","legacy_arbos_probe_spawned":false,"collector_rpc_sample_target":0,"sequence_mapping_configured":auto_feed.mapping_configured(),"runtime_hash_mapping_required":same_host_candidate})).map_err(|e| e.to_string())?;
+    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"runner_start","mono_ns":mono_ns(started),"wall_ns":wall_ns(),"same_host_clock":false,"same_host_clock_candidate":same_host_candidate,"duration_limit_s":RUNNER_MAX_RUNTIME_SECS,"collector_capture_limit_s":1800,"max_line_bytes":MAX_LINE_BYTES,"rpc_methods_allowlist":feed_shadow_live::PREFETCH_RPC_ALLOWLIST,"simulation_status":if cold_diagnostic { "AUTO_FEED_INPUT_DIAGNOSTIC_ONLY" } else { "HOT_STATE_RESIDENT_T009" },"automatic_sampler":"successor_probe_only","legacy_arbos_probe_spawned":false,"collector_rpc_sample_target":0,"sequence_mapping_configured":auto_feed.mapping_configured(),"runtime_hash_mapping_required":same_host_candidate,"retry_authorization_tag":std::env::var("FEED_SHADOW_RETRY_AUTHORIZATION_TAG").ok(),"stop_before_utc":std::env::var("FEED_SHADOW_STOP_BEFORE_UTC").ok()})).map_err(|e| e.to_string())?;
     if p4_present(p4_path) {
         emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"P4_WINDOW_PRESENT_AT_START","path":p4_path,"mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
         if let Some(mut c) = child {
@@ -1043,9 +1056,41 @@ fn process_events(
                     }
                     break;
                 }
-                if state.same_host_clock {
-                    if let Some((seq, age)) = feed_head_health.pending_overdue(now) {
-                        emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"FEED_TO_HEAD_PENDING_OVER_1S","feed_seq":seq,"age_ns":age,"mapping_offset":feed_head_health.mapping_offset,"mapping_samples":feed_head_health.mapping_samples,"mono_ns":now})).map_err(|e| e.to_string())?;
+                let pending = state
+                    .same_host_clock
+                    .then(|| feed_head_health.pending_overdue(now))
+                    .flatten();
+                let generic_lag = state.check_head_lag(now).filter(|_| {
+                    !suppress_head_silence_for_matched_idle(&state, &feed_head_health, now)
+                });
+                let mismatch = if pending.is_some() {
+                    Some("FEED_HEAD_PENDING_OVER_2S")
+                } else if generic_lag.is_some() {
+                    Some("HEAD_SILENCE_OVER_2S")
+                } else {
+                    None
+                };
+                if let Some(reason) = mismatch {
+                    let started_ns = mismatch_started
+                        .as_ref()
+                        .map(|(start, _)| *start)
+                        .unwrap_or(now);
+                    if mismatch_started.is_none() {
+                        emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"mismatch_started","started_mono_ns":started_ns,"reason":reason})).map_err(|e| e.to_string())?;
+                        mismatch_started = Some((started_ns, reason.to_string()));
+                    }
+                    for (seq, age) in feed_head_health.pending_overdue_all(now) {
+                        if discarded_sequences.insert(seq) {
+                            let feed = feed_head_health.feeds.get(&seq);
+                            let number = i64::try_from(seq)
+                                .ok()
+                                .and_then(|s| feed_head_health.mapping_offset?.checked_add(s))
+                                .and_then(|h| u64::try_from(h).ok());
+                            emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"block_discarded","feed_seq":seq,"number":number,"hash":feed.and_then(|f| f.hash.as_deref()),"mono_ns":now,"reason":"FEED_HEAD_PENDING_OVER_2S","age_ns":age})).map_err(|e| e.to_string())?;
+                        }
+                    }
+                    if continuous_mismatch_expired(started_ns, now) {
+                        emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"CONTINUOUS_MISMATCH_OVER_30S","mismatch_reason":reason,"started_mono_ns":started_ns,"mono_ns":now})).map_err(|e| e.to_string())?;
                         if let Some(c) = child.as_mut() {
                             let _ = c.kill();
                         }
@@ -1054,6 +1099,8 @@ fn process_events(
                         }
                         break;
                     }
+                } else if let Some((start, reason)) = mismatch_started.take() {
+                    emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"mismatch_recovered","started_mono_ns":start,"recovered_mono_ns":now,"duration_ns":now.saturating_sub(start),"reason":reason})).map_err(|e| e.to_string())?;
                 }
             }
         }
@@ -1067,20 +1114,7 @@ fn process_events(
             }
             break;
         }
-        if let Some((heads, age)) = state.check_head_lag(mono_ns(started)) {
-            if suppress_head_silence_for_matched_idle(&state, &feed_head_health, mono_ns(started)) {
-                // A matched, unmoving feed/head tip is idle, not lagging.
-            } else {
-                emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"HEAD_LAG_OVER_1S","head_count":heads,"age_ns":age,"mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
-                if let Some(c) = child.as_mut() {
-                    let _ = c.kill();
-                }
-                if let Some(p) = probe.as_mut() {
-                    let _ = p.kill();
-                }
-                break;
-            }
-        }
+        // Head silence is evaluated by the shared 2s/30s mismatch state above.
         if backlog.load(Ordering::SeqCst) {
             emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"INPUT_PIPE_BACKLOG_OVER_1S","mono_ns":mono_ns(started)})).map_err(|e| e.to_string())?;
             if let Some(c) = child.as_mut() {
@@ -1439,20 +1473,8 @@ fn process_events(
                             .map_err(|e| e.to_string())?,
                     }
                 }
-                if let Some((seq, age)) = state.check_head_lag(receive) {
-                    if suppress_head_silence_for_matched_idle(&state, &feed_head_health, receive) {
-                        // A matched, unmoving feed/head tip is idle, not lagging.
-                    } else {
-                        emit(&json!({"schema":"feed_shadow_live.event.v1","kind":"guard_trip","reason":"HEAD_LAG_OVER_1S","feed_seq":seq,"age_ns":age,"mono_ns":receive})).map_err(|e| e.to_string())?;
-                        if let Some(c) = child.as_mut() {
-                            let _ = c.kill();
-                        }
-                        if let Some(p) = probe.as_mut() {
-                            let _ = p.kill();
-                        }
-                        break;
-                    }
-                }
+                // Guard evaluation occurs on the supervisor timer so a brief
+                // >2s mismatch is logged and discarded before the 30s stop rule.
             }
             Ok(StreamMessage::Error {
                 source: "successor_probe",
@@ -1678,6 +1700,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn continuous_mismatch_stop_is_strictly_at_thirty_seconds() {
+        assert!(!continuous_mismatch_expired(10, 30_000_000_009));
+        assert!(continuous_mismatch_expired(10, 30_000_000_010));
+        assert!(!continuous_mismatch_expired(30_000_000_010, 1));
+    }
+
+    #[test]
     fn channels_ready_has_bounded_startup_grace_only() {
         assert!(!channels_ready_timed_out(
             true,
@@ -1761,8 +1790,8 @@ mod tests {
             )
             .unwrap();
         assert_eq!(
-            health.pending_overdue(1_000_001_001),
-            Some((503, 1_000_000_001))
+            health.pending_overdue(2_000_001_001),
+            Some((503, 2_000_000_001))
         );
     }
 
@@ -1799,15 +1828,15 @@ mod tests {
             .unwrap();
         state.on_event(&health_head(902, 3, 2, 200), 200).unwrap();
 
-        let (_, age) = state.check_head_lag(1_140_900_911).unwrap();
-        assert_eq!(age, 1_140_900_711);
-        assert!(health.matched_tip_covers_head_silence(1_140_900_911));
+        let (_, age) = state.check_head_lag(2_140_900_911).unwrap();
+        assert_eq!(age, 2_140_900_711);
+        assert!(health.matched_tip_covers_head_silence(2_140_900_911));
         assert!(suppress_head_silence_for_matched_idle(
             &state,
             &health,
-            1_140_900_911
+            2_140_900_911
         ));
-        assert_eq!(health.pending_overdue(1_140_900_911), None);
+        assert_eq!(health.pending_overdue(2_140_900_911), None);
     }
 
     #[test]
@@ -1821,7 +1850,7 @@ mod tests {
         state.on_event(&last_child, 301).unwrap();
         health.observe_head(&last_child, 301).unwrap();
 
-        let now = 1_140_900_911;
+        let now = 2_140_900_911;
         assert!(state.check_head_lag(now).is_some());
         assert_eq!(health.pending_overdue(now), None);
         assert!(suppress_head_silence_for_matched_idle(&state, &health, now));
@@ -1838,7 +1867,7 @@ mod tests {
         state.on_event(&disconnected, 301).unwrap();
         health.observe_head(&disconnected, 301).unwrap();
 
-        let now = 1_140_900_911;
+        let now = 2_140_900_911;
         assert!(state.check_head_lag(now).is_some());
         assert!(!suppress_head_silence_for_matched_idle(
             &state, &health, now
@@ -1858,10 +1887,10 @@ mod tests {
                 1_001,
             )
             .unwrap();
-        assert!(!health.matched_tip_covers_head_silence(1_000_001_001));
+        assert!(!health.matched_tip_covers_head_silence(2_000_001_001));
         assert_eq!(
-            health.pending_overdue(1_000_001_001),
-            Some((503, 1_000_000_001))
+            health.pending_overdue(2_000_001_001),
+            Some((503, 2_000_000_001))
         );
     }
 
@@ -1881,10 +1910,10 @@ mod tests {
         health
             .observe_head(&health_head(903, 5, 4, 10_000_000_000), 10_000_000_001)
             .unwrap();
-        assert!(!health.matched_tip_covers_head_silence(1_000_010_001));
+        assert!(!health.matched_tip_covers_head_silence(2_000_010_001));
         assert_eq!(
-            health.pending_overdue(1_000_010_001),
-            Some((503, 1_000_000_001))
+            health.pending_overdue(2_000_010_001),
+            Some((503, 2_000_000_001))
         );
     }
 
@@ -1897,11 +1926,11 @@ mod tests {
             .unwrap();
         state.on_event(&health_head(900, 1, 0, 200), 200).unwrap();
         assert_eq!(health.mapping_offset, None);
-        assert!(state.check_head_lag(1_000_000_201).is_some());
+        assert!(state.check_head_lag(2_000_000_201).is_some());
         assert!(!suppress_head_silence_for_matched_idle(
             &state,
             &health,
-            1_000_000_201
+            2_000_000_201
         ));
     }
 
@@ -1923,13 +1952,13 @@ mod tests {
                 1_140_000_001,
             )
             .unwrap();
-        let now = 1_160_000_000;
+        let now = 2_160_000_000;
         assert!(state.check_head_lag(now).is_some());
         assert_eq!(health.pending_overdue(now), None);
         assert!(suppress_head_silence_for_matched_idle(&state, &health, now));
 
-        let overdue = 2_140_000_001;
-        assert_eq!(health.pending_overdue(overdue), Some((503, 1_000_000_001)));
+        let overdue = 3_140_000_001;
+        assert_eq!(health.pending_overdue(overdue), Some((503, 2_000_000_001)));
         assert!(!suppress_head_silence_for_matched_idle(
             &state, &health, overdue
         ));
@@ -1949,13 +1978,10 @@ mod tests {
             )
             .unwrap();
         health
-            .observe_head(&health_head(903, 4, 3, 1_000_001_001), 1_000_001_002)
+            .observe_head(&health_head(903, 4, 3, 2_000_001_001), 1_000_001_002)
             .unwrap();
-        assert_eq!(
-            health.pending_overdue(1_000_001_003),
-            Some((503, 1_000_000_001))
-        );
-        assert!(!health.matched_tip_covers_head_silence(1_000_001_003));
+        assert_eq!(health.pending_overdue(2_000_001_003), None);
+        assert!(health.matched_tip_covers_head_silence(2_000_001_003));
     }
 
     #[test]
@@ -2027,9 +2053,10 @@ mod tests {
                 .unwrap();
         }
         assert_eq!(health.mapping_offset, Some(400));
+        assert_eq!(health.pending_overdue(2_100_000_203), None);
         assert_eq!(
-            health.pending_overdue(1_100_000_203),
-            Some((702, 1_100_000_118))
+            health.pending_overdue_all(2_100_000_203),
+            Vec::<(u64, u64)>::new()
         );
     }
 

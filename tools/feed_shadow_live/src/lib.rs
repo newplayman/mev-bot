@@ -20,7 +20,7 @@ pub mod system_parent_plan;
 
 pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_RUNTIME_SECS: u64 = 30 * 60;
-pub const MAX_HEAD_LAG_NS: u64 = 1_000_000_000;
+pub const MAX_HEAD_LAG_NS: u64 = 2_000_000_000;
 pub const RPC_ALLOWLIST: [&str; 4] = [
     "eth_getTransactionReceipt",
     "eth_getBlockByNumber",
