@@ -18,6 +18,7 @@ import hashlib
 import json
 import math
 import os
+import signal
 import shutil
 import sys
 import time
@@ -969,7 +970,7 @@ class NitroWSShadowCollector:
             self._finalize_closeout(closeout_reason, exit_code)
             return self.closeout_summary  # type: ignore
 
-        deadline = time.time() + max_duration_s
+        deadline = time.monotonic() + max_duration_s
 
         try:
             if self.is_mock_fixture:
@@ -1053,14 +1054,14 @@ class NitroWSShadowCollector:
         self.log_stderr(f"Multiplex subscriptions dispatched: req_newHeads={sub_nh_id}, req_logs={sub_logs_id}")
 
         last_head_wall_s = time.time()
-        while time.time() < deadline and (max_blocks is None or self.blocks_processed < max_blocks):
+        while time.monotonic() < deadline and (max_blocks is None or self.blocks_processed < max_blocks):
             # 持续主机护栏检测 (含 P4 标记文件与系统负荷)
             g_ok, g_msg = self.guardrail.check_all()
             if not g_ok:
                 raise SecurityDisciplineViolation(f"GUARDRAIL_TRIPPED: {g_msg}")
 
             # 轮询切片: 最长 1.0s 超时唤醒以保证即便无数据推送也能周期性检查 P4 窗口与发射 HEARTBEAT
-            wait_slice = max(0.01, min(1.0, deadline - time.time()))
+            wait_slice = max(0.01, min(1.0, deadline - time.monotonic()))
             try:
                 raw_frame = await asyncio.wait_for(ws.recv(), timeout=wait_slice)
             except asyncio.TimeoutError:
@@ -1522,12 +1523,25 @@ def main(argv: Optional[List[str]] = None) -> int:
     })
 
     # 4. 运行异步采集主循环
-    summary = asyncio.run(
-        collector.run_collector_loop(
-            max_duration_s=args.max_duration_s,
-            max_blocks=args.max_blocks,
-        )
-    )
+    async def run_with_sigterm_closeout():
+        loop = asyncio.get_running_loop()
+        current = asyncio.current_task()
+        if current is not None:
+            try:
+                loop.add_signal_handler(signal.SIGTERM, current.cancel)
+            except (NotImplementedError, RuntimeError):
+                pass
+        try:
+            return await collector.run_collector_loop(
+                max_duration_s=args.max_duration_s,
+                max_blocks=args.max_blocks,
+            )
+        except asyncio.CancelledError:
+            # SIGTERM is translated to task cancellation so the collector can
+            # emit GAP + STREAM_END before the process exits with 130.
+            return collector.closeout_summary
+
+    summary = asyncio.run(run_with_sigterm_closeout())
 
     if args.out_dir is not None:
         args.out_dir.mkdir(parents=True, exist_ok=True)

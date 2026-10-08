@@ -7,6 +7,8 @@ import asyncio
 import hashlib
 import json
 import os
+import fcntl
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -22,8 +24,19 @@ from tools.shadow.w3leg_node_adapter import (
 )
 from tools.shadow.w3leg_segment_collector import (
     ExclusiveFileOpener,
+    SegmentSafetyError,
+    remote_identity_check_code,
+    remote_launch_command,
+    remote_process_absence_verified,
+    read_directives,
     run_segment_collection,
 )
+
+
+def _test_controls(tmp_path: Path, name: str = "control.md"):
+    control = tmp_path / name
+    control.write_text("STOP_NOW: 0\nSTOP_FOR_P4: 0\nUSER_YIELD: 0\n")
+    return control, tmp_path / "collector.lock"
 
 
 def test_exclusive_file_opener_refuses_overwrite(tmp_path):
@@ -45,11 +58,14 @@ def test_segment_collector_mock_mode_lifecycle_and_monotonicity(tmp_path):
     base_dir.mkdir(parents=True)
 
     adapter_script = Path(__file__).resolve().parent.parent / "tools" / "shadow" / "w3leg_node_adapter.py"
+    control, lock = _test_controls(tmp_path)
     res = run_segment_collection(
         base_artifact_dir=base_dir,
         max_duration_s=5.0,
         adapter_script_path=adapter_script,
         mock_mode=True,
+        control_file=control,
+        lock_file=lock,
     )
 
     seg_dir = Path(res["segment_dir"])
@@ -74,12 +90,15 @@ def test_segment_collector_yield_directive_stops_before_start(tmp_path):
     base_dir = tmp_path / "artifact_yield"
     base_dir.mkdir(parents=True)
     directives_file = base_dir / "PARENT_DIRECTIVES_CN.md"
-    directives_file.write_text("STOP_NOW: 1\n")
+    directives_file.write_text("STOP_NOW: 1\nSTOP_FOR_P4: 0\nUSER_YIELD: 0\n")
+    lock = tmp_path / "collector.lock"
 
     res = run_segment_collection(
         base_artifact_dir=base_dir,
         max_duration_s=5.0,
         mock_mode=True,
+        control_file=directives_file,
+        lock_file=lock,
     )
 
     assert "STOPPED_BEFORE_START" in res["action"]
@@ -92,11 +111,14 @@ def test_segment_events_and_clock_epoch_alignment(tmp_path):
     base_dir.mkdir(parents=True)
 
     adapter_script = Path(__file__).resolve().parent.parent / "tools" / "shadow" / "w3leg_node_adapter.py"
+    control, lock = _test_controls(tmp_path)
     res = run_segment_collection(
         base_artifact_dir=base_dir,
         max_duration_s=5.0,
         adapter_script_path=adapter_script,
         mock_mode=True,
+        control_file=control,
+        lock_file=lock,
     )
 
     seg_dir = Path(res["segment_dir"])
@@ -197,3 +219,102 @@ async def test_no_ready_before_ack_is_received():
     summary = await collector.run_collector_loop(max_duration_s=0.1)
     # 验证未收到 ACK 前未假冒 READY
     assert not collector.ready_emitted
+
+
+def test_control_missing_duplicate_or_ambiguous_fails_closed(tmp_path):
+    with pytest.raises(SegmentSafetyError, match="CONTROL_FILE_UNREADABLE"):
+        read_directives(tmp_path / "missing-control.md")
+    duplicate = tmp_path / "duplicate.md"
+    duplicate.write_text("STOP_NOW: 0\nSTOP_NOW: 1\nSTOP_FOR_P4: 0\nUSER_YIELD: 0\n")
+    with pytest.raises(SegmentSafetyError, match="CONTROL_DIRECTIVE_DUPLICATE"):
+        read_directives(duplicate)
+    ambiguous = tmp_path / "ambiguous.md"
+    ambiguous.write_text("STOP_NOW: maybe\nSTOP_FOR_P4: 0\nUSER_YIELD: 0\n")
+    with pytest.raises(SegmentSafetyError, match="CONTROL_DIRECTIVE_AMBIGUOUS"):
+        read_directives(ambiguous)
+
+
+def test_control_is_pinned_even_when_artifact_root_changes(tmp_path):
+    artifact_dir = tmp_path / "new-artifact-root"
+    artifact_dir.mkdir()
+    control = tmp_path / "old-control.md"
+    control.write_text("STOP_NOW: 1\nSTOP_FOR_P4: 0\nUSER_YIELD: 0\n")
+    result = run_segment_collection(
+        base_artifact_dir=artifact_dir,
+        max_duration_s=0.1,
+        mock_mode=True,
+        control_file=control,
+        lock_file=tmp_path / "lock",
+    )
+    assert result["pid"] is None
+    assert result["frames_received"] == 0
+    assert "STOPPED_BEFORE_START" in result["action"]
+
+
+def test_collector_flock_refuses_second_segment(tmp_path):
+    control, lock = _test_controls(tmp_path)
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(lock, os.O_CREAT | os.O_RDWR, 0o600)
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        with pytest.raises(SegmentSafetyError, match="COLLECTOR_ALREADY_RUNNING"):
+            run_segment_collection(
+                base_artifact_dir=tmp_path / "artifacts",
+                control_file=control,
+                lock_file=lock,
+                mock_mode=True,
+            )
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+
+
+def test_remote_identity_rejects_pid_reuse_uid_and_segment_token(tmp_path):
+    proc_root = tmp_path / "proc"
+    pid = "4242"
+    proc_dir = proc_root / pid
+    proc_dir.mkdir(parents=True)
+    start = "987654"
+    stat_tail = ["S"] + ["0"] * 18 + [start]
+    (proc_dir / "stat").write_text(f"{pid} (collector) " + " ".join(stat_tail))
+    (proc_dir / "status").write_text("Name:\tcollector\nUid:\t1000\t1000\t1000\t1000\n")
+    (proc_dir / "environ").write_bytes(b"W3LEG_SEGMENT_TOKEN=seg_test_1\0")
+    check = remote_identity_check_code()
+
+    def run(expected_start="987654", expected_uid="1000", expected_token="seg_test_1"):
+        code = check + "; print('ALIVE' if ok else 'NO_SIGNAL')"
+        return subprocess.run(
+            [sys.executable, "-c", code, pid, expected_start, expected_uid, expected_token, str(proc_root)],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip().splitlines()
+
+    assert run() == ["IDENTITY_MATCH", "ALIVE"]
+    assert run(expected_start="987655") == ["IDENTITY_MISMATCH", "NO_SIGNAL"]
+    assert run(expected_uid="1001") == ["IDENTITY_MISMATCH", "NO_SIGNAL"]
+    assert run(expected_token="seg_test_2") == ["IDENTITY_MISMATCH", "NO_SIGNAL"]
+
+
+def test_segment_token_is_present_before_remote_python_exec():
+    token = "seg_20261008T210000Z_a1b2c3"
+    command = remote_launch_command("/usr/bin/python3", token)
+    assert command == f"env W3LEG_SEGMENT_TOKEN={token} nice -n 19 /usr/bin/python3 -u -"
+    assert "os.environ[\"W3LEG_SEGMENT_TOKEN\"] =" not in Path(
+        __file__
+    ).resolve().parent.parent.joinpath(
+        "tools/shadow/w3leg_segment_collector.py"
+    ).read_text()
+    run = subprocess.run(
+        ["env", f"W3LEG_SEGMENT_TOKEN={token}", sys.executable, "-c", "import os; print(os.environ['W3LEG_SEGMENT_TOKEN'])"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert run.stdout.strip() == token
+    with pytest.raises(SegmentSafetyError, match="SEGMENT_TOKEN_INVALID"):
+        remote_launch_command("/usr/bin/python3", "bad;token")
+
+
+def test_alive_process_or_ssh_failure_never_claims_verified_dead():
+    assert not remote_process_absence_verified(0, "ALIVE", "")
+    assert not remote_process_absence_verified(255, "", "ssh: connect failed")
+    assert remote_process_absence_verified(1, "", "FileNotFoundError: /proc/4242/stat")

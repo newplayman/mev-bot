@@ -5,10 +5,13 @@ tools/shadow/w3leg_segment_collector.py -- T010W-G2 单 8548WS 诊断采集分�
 from __future__ import annotations
 
 import argparse
+import fcntl
 import datetime
 import hashlib
 import json
 import os
+import re
+import shlex
 import signal
 import subprocess
 import sys
@@ -17,6 +20,11 @@ import uuid
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, Optional, Set, Tuple
+
+DEFAULT_CONTROL_FILE = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/feed/T010W-logs/g2-window-runtime/PARENT_DIRECTIVES_CN.md")
+DEFAULT_LOCK_FILE = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/feed/T010W-logs/g2-window-runtime/collector.lock")
+DIRECTIVE_KEYS = ("STOP_NOW", "STOP_FOR_P4", "USER_YIELD")
+SEGMENT_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
 
 @dataclass
@@ -50,14 +58,28 @@ class SegmentSafetyError(RuntimeError):
 
 
 def read_directives(directives_file: Path) -> Dict[str, str]:
-    if not directives_file.exists():
-        return {}
-    res = {}
-    for line in directives_file.read_text(encoding="utf-8").splitlines():
+    try:
+        lines = directives_file.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        raise SegmentSafetyError(f"CONTROL_FILE_UNREADABLE: {directives_file}: {exc}") from exc
+    res: Dict[str, str] = {}
+    for line in lines:
         line = line.strip()
-        if ":" in line and not line.startswith("#"):
-            k, v = line.split(":", 1)
-            res[k.strip()] = v.strip().strip('"').strip("'")
+        if not line or line.startswith("#") or ":" not in line:
+            continue
+        k, v = line.split(":", 1)
+        k = k.strip()
+        if k not in DIRECTIVE_KEYS:
+            continue
+        if k in res:
+            raise SegmentSafetyError(f"CONTROL_DIRECTIVE_DUPLICATE: {k}")
+        v = v.strip().strip('"').strip("'")
+        if v not in ("0", "1", "true", "True", "false", "False"):
+            raise SegmentSafetyError(f"CONTROL_DIRECTIVE_AMBIGUOUS: {k}={v!r}")
+        res[k] = v
+    missing = [k for k in DIRECTIVE_KEYS if k not in res]
+    if missing:
+        raise SegmentSafetyError(f"CONTROL_DIRECTIVE_MISSING: {','.join(missing)}")
     return res
 
 
@@ -71,6 +93,30 @@ def check_directives_stop(directives: Dict[str, str]) -> Tuple[bool, str]:
     return False, ""
 
 
+def remote_identity_check_code() -> str:
+    """Remote Python prelude: match PID, proc starttime, UID, and inherited token."""
+    return (
+        "import os,sys; p=int(sys.argv[1]); s=sys.argv[2]; u=int(sys.argv[3]); t=sys.argv[4]; "
+        "root=sys.argv[5]; st=open(f'{root}/{p}/stat').read(); actual=st[st.rfind(')')+2:].split()[19]; "
+        "uid=int(next(x.split()[1] for x in open(f'{root}/{p}/status') if x.startswith('Uid:'))); "
+        "env=open(f'{root}/{p}/environ','rb').read().split(b'\\0'); "
+        "ok=(actual==s and uid==u and b'W3LEG_SEGMENT_TOKEN='+t.encode() in env); "
+        "print('IDENTITY_MATCH' if ok else 'IDENTITY_MISMATCH')"
+    )
+
+
+def remote_process_absence_verified(returncode: int, stdout: str, stderr: str) -> bool:
+    """Only a remote /proc FileNotFoundError proves exit; ALIVE/SSH errors do not."""
+    return returncode != 0 and "FileNotFoundError" in stderr and "/proc/" in stderr and "ALIVE" not in stdout
+
+
+def remote_launch_command(remote_python: str, segment_token: str) -> str:
+    """Place the token in execve's initial environment for reliable /proc lookup."""
+    if not SEGMENT_TOKEN_RE.fullmatch(segment_token):
+        raise SegmentSafetyError("SEGMENT_TOKEN_INVALID")
+    return f"env W3LEG_SEGMENT_TOKEN={segment_token} nice -n 19 {shlex.quote(remote_python)} -u -"
+
+
 def run_segment_collection(
     base_artifact_dir: Path,
     max_duration_s: float = 600.0,
@@ -80,6 +126,38 @@ def run_segment_collection(
     remote_whitelist_path: str = "/data/t025_shadow_v1_inputs/pool_whitelist.json",
     adapter_script_path: Optional[Path] = None,
     mock_mode: bool = False,
+    control_file: Path = DEFAULT_CONTROL_FILE,
+    lock_file: Path = DEFAULT_LOCK_FILE,
+) -> Dict[str, Any]:
+    # Control is pinned independently of the output root; flock spans a full run.
+    read_directives(control_file)
+    lock_file.parent.mkdir(parents=True, exist_ok=True)
+    lock_fd = os.open(str(lock_file), os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError as exc:
+        os.close(lock_fd)
+        raise SegmentSafetyError(f"COLLECTOR_ALREADY_RUNNING: {lock_file}") from exc
+    try:
+        return _run_segment_collection_locked(
+            base_artifact_dir, max_duration_s, ssh_host, ssh_key, remote_python,
+            remote_whitelist_path, adapter_script_path, mock_mode, control_file,
+        )
+    finally:
+        fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        os.close(lock_fd)
+
+
+def _run_segment_collection_locked(
+    base_artifact_dir: Path,
+    max_duration_s: float,
+    ssh_host: str,
+    ssh_key: str,
+    remote_python: str,
+    remote_whitelist_path: str,
+    adapter_script_path: Optional[Path],
+    mock_mode: bool,
+    control_file: Path,
 ) -> Dict[str, Any]:
     if adapter_script_path is None:
         adapter_script_path = Path(__file__).resolve().parent / "w3leg_node_adapter.py"
@@ -112,7 +190,7 @@ def run_segment_collection(
     stopped_file = seg_dir / "node_shadow.stopped.json"
     remote_pid_file = seg_dir / "remote_node.pid"
     kill_proof_file = seg_dir / "remote_kill.proof.json"
-    directives_file = base_artifact_dir / "PARENT_DIRECTIVES_CN.md"
+    directives_file = control_file
 
     clock_epoch_id = f"epoch_{wall_start_ns}_{unique_suffix}"
 
@@ -174,7 +252,11 @@ def run_segment_collection(
 
 # 立即宣告远端真实 PID 并由控制器捕获
 remote_pid = os.getpid()
-sys.stderr.write(f"REMOTE_PID:{{remote_pid}}\\n")
+segment_token = {json.dumps(segment_id)}
+stat = open(f"/proc/{{remote_pid}}/stat", "r").read()
+proc_starttime = stat[stat.rfind(")") + 2:].split()[19]
+remote_uid = os.stat(f"/proc/{{remote_pid}}").st_uid
+sys.stderr.write("REMOTE_IDENTITY:" + json.dumps({{"pid": remote_pid, "proc_starttime": proc_starttime, "uid": remote_uid, "segment_token": segment_token}}) + "\\n")
 sys.stderr.flush()
 
 whitelist_path = {json.dumps(remote_whitelist_path)}
@@ -221,7 +303,7 @@ exec(code_obj, mod_ns)
         "-o", "ConnectTimeout=10",
         "-o", "StrictHostKeyChecking=accept-new",
         ssh_host,
-        f"nice -n 19 {remote_python} -u -"
+        remote_launch_command(remote_python, segment_id)
     ]
 
     if mock_mode:
@@ -235,6 +317,39 @@ exec(code_obj, mod_ns)
             "--clock-epoch-id", clock_epoch_id,
             "--max-blocks", "5"
         ]
+
+    # Re-read the pinned parent control at the final launch boundary.
+    launch_directives = read_directives(directives_file)
+    launch_stop, launch_reason = check_directives_stop(launch_directives)
+    if launch_stop:
+        stdout_fp.close()
+        stderr_fp.close()
+        stopped_record = {
+            "segment_id": segment_id,
+            "clock_epoch_id": clock_epoch_id,
+            "stopped_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "wall_start_ns": wall_start_ns,
+            "mono_start_ns": mono_start_ns,
+            "mono_end_ns": time.monotonic_ns(),
+            "pid": None,
+            "remote_pid": None,
+            "duration_s": (time.monotonic_ns() - mono_start_ns) / 1e9,
+            "action": f"STOPPED_BEFORE_START: {launch_reason}",
+            "exit_code": 0,
+            "frames_received": 0,
+            "canonical_heads": 0,
+            "filtered_logs": 0,
+            "ready_events": 0,
+            "heartbeat_events": 0,
+            "end_events": 0,
+            "gap_events": 0,
+            "touched_pools_count": 0,
+            "raw_stream_sha256": hashlib.sha256(b"").hexdigest(),
+            "audit": "O_EXCL_SAFE_INITIALIZED_NO_OVERWRITE",
+        }
+        with ExclusiveFileOpener.open_exclusive_writer(stopped_file) as f_stop:
+            json.dump(stopped_record, f_stop, indent=2)
+        return stopped_record
 
     proc = subprocess.Popen(
         ssh_argv,
@@ -276,7 +391,7 @@ exec(code_obj, mod_ns)
     deadline_mono = mono_start_ns + int(max_duration_s * 1e9)
     termination_reason = "MAX_DURATION_REACHED"
     exit_code = 0
-    remote_pid: Optional[int] = None
+    remote_identity: Optional[Dict[str, Any]] = None
 
     try:
         while time.monotonic_ns() < deadline_mono:
@@ -287,16 +402,16 @@ exec(code_obj, mod_ns)
                 break
 
             # 尝试从 stderr 读取远端 PID (前几秒)
-            if remote_pid is None and not mock_mode and stderr_file.exists():
+            if remote_identity is None and not mock_mode and stderr_file.exists():
                 try:
                     with open(stderr_file, "r", encoding="utf-8", errors="replace") as ef:
                         for line in ef:
-                            if "REMOTE_PID:" in line:
-                                r_str = line.split("REMOTE_PID:", 1)[1].strip()
-                                if r_str.isdigit():
-                                    remote_pid = int(r_str)
+                            if "REMOTE_IDENTITY:" in line:
+                                candidate = json.loads(line.split("REMOTE_IDENTITY:", 1)[1].strip())
+                                if set(candidate) == {"pid", "proc_starttime", "uid", "segment_token"} and candidate["segment_token"] == segment_id:
+                                    remote_identity = candidate
                                     with ExclusiveFileOpener.open_exclusive_writer(remote_pid_file) as f_rpid:
-                                        f_rpid.write(f"{remote_pid}\n")
+                                        json.dump(candidate, f_rpid)
                                     break
                 except Exception:
                     pass
@@ -308,7 +423,7 @@ exec(code_obj, mod_ns)
                 termination_reason = req_reason
                 break
 
-            time.sleep(1.0)
+            time.sleep(0.25)
         else:
             termination_reason = "MAX_DURATION_REACHED"
 
@@ -321,70 +436,70 @@ exec(code_obj, mod_ns)
         remote_kill_ok = False
         kill_0_response = "UNCHECKED"
         final_ps_output = ""
+        signal_actions = []
 
-        # 先发 SIGTERM 给本地 SSH
+        if remote_identity is not None and not mock_mode:
+            try:
+                q = shlex.quote
+                ident = [str(remote_identity[k]) for k in ("pid", "proc_starttime", "uid", "segment_token")]
+                check = remote_identity_check_code()
+
+                def remote_action(action: str) -> subprocess.CompletedProcess:
+                    code = check + "; " + action
+                    remote_cmd = f"python3 -c {q(code)} " + " ".join(q(v) for v in ident + ["/proc"])
+                    return subprocess.run(
+                        ["ssh", "-i", ssh_key, "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", ssh_host, remote_cmd],
+                        timeout=8.0, capture_output=True, text=True, check=False,
+                    )
+
+                term = remote_action("os.kill(p,15) if ok else None")
+                signal_actions.append({"signal": "SIGTERM", "returncode": term.returncode, "stdout": term.stdout.strip(), "stderr": term.stderr.strip()})
+                for _ in range(8):
+                    chk = remote_action("print('ALIVE' if ok else 'IDENTITY_MISMATCH')")
+                    output = chk.stdout.strip()
+                    if remote_process_absence_verified(chk.returncode, chk.stdout, chk.stderr):
+                        kill_0_response, remote_kill_ok = "DEAD", True
+                        break
+                    if "IDENTITY_MISMATCH" in output:
+                        kill_0_response = "IDENTITY_MISMATCH_NO_SIGNAL"
+                        break
+                    time.sleep(0.5)
+                if not remote_kill_ok and kill_0_response != "IDENTITY_MISMATCH_NO_SIGNAL":
+                    k9 = remote_action("os.kill(p,9) if ok else None")
+                    signal_actions.append({"signal": "SIGKILL", "returncode": k9.returncode, "stdout": k9.stdout.strip(), "stderr": k9.stderr.strip()})
+                    for _ in range(10):
+                        chk = remote_action("print('ALIVE' if ok else 'IDENTITY_MISMATCH')")
+                        if remote_process_absence_verified(chk.returncode, chk.stdout, chk.stderr):
+                            kill_0_response, remote_kill_ok = "DEAD_AFTER_SIGKILL", True
+                            break
+                        time.sleep(0.5)
+                final_ps_output = remote_action("print('ALIVE' if ok else 'IDENTITY_MISMATCH')").stdout.strip()
+            except Exception as e:
+                kill_0_response = f"SSH_CHECK_EXCEPTION: {e}"
+
+        # Give the remote adapter time to emit its real STREAM_END before closing SSH.
         if proc.poll() is None:
             proc.send_signal(signal.SIGTERM)
             try:
-                proc.wait(timeout=3.0)
+                proc.wait(timeout=5.0)
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait()
         exit_code = proc.returncode if proc.returncode is not None else 0
 
-        # 若有远端 PID，通过 SSH 发送 kill 并验证进程退出
-        if remote_pid is not None and not mock_mode:
-            try:
-                # 1. 尝试 SIGTERM
-                subprocess.run(
-                    ["ssh", "-i", ssh_key, "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
-                     ssh_host, f"kill -15 {remote_pid} 2>/dev/null || true"],
-                    timeout=8.0, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                )
-                # 2. 轮询检查 kill -0
-                for _ in range(5):
-                    chk = subprocess.run(
-                        ["ssh", "-i", ssh_key, "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
-                         ssh_host, f"kill -0 {remote_pid} 2>/dev/null && echo ALIVE || echo DEAD"],
-                        timeout=8.0, capture_output=True, text=True, check=False
-                    )
-                    out_text = chk.stdout.strip()
-                    if out_text == "DEAD":
-                        kill_0_response = "DEAD"
-                        remote_kill_ok = True
-                        break
-                    time.sleep(1.0)
-                else:
-                    # 强杀
-                    subprocess.run(
-                        ["ssh", "-i", ssh_key, "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
-                         ssh_host, f"kill -9 {remote_pid} 2>/dev/null || true"],
-                        timeout=8.0, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-                    )
-                    kill_0_response = "KILLED_SIGKILL"
-                    remote_kill_ok = True
-
-                # 3. 最终 ps 留证
-                ps_chk = subprocess.run(
-                    ["ssh", "-i", ssh_key, "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
-                     ssh_host, f"ps -p {remote_pid} 2>&1 || echo NO_SUCH_PROCESS"],
-                    timeout=8.0, capture_output=True, text=True, check=False
-                )
-                final_ps_output = ps_chk.stdout.strip()
-            except Exception as e:
-                kill_0_response = f"SSH_CHECK_EXCEPTION: {e}"
-
         # 写入独占的远端停止证明
         kill_proof_record = {
             "segment_id": segment_id,
-            "remote_pid": remote_pid,
+            "remote_pid": remote_identity.get("pid") if remote_identity else None,
+            "remote_identity": remote_identity,
             "local_ssh_pid": launcher_pid,
             "stop_requested_at_utc": stop_req_time_utc,
             "stop_reason": termination_reason,
-            "verified_dead": remote_kill_ok or mock_mode,
+            "verified_dead": remote_kill_ok if not mock_mode else True,
             "kill_0_response": kill_0_response if not mock_mode else "DEAD_MOCK",
             "final_ps_output": final_ps_output if not mock_mode else "MOCK_CLEAN",
-            "audit": "REMOTE_TASK_PID_TERMINATION_VERIFIED"
+            "signal_actions": signal_actions,
+            "audit": "REMOTE_IDENTITY_CHECKED_AND_EXIT_RECHECKED" if remote_kill_ok else "REMOTE_EXIT_UNVERIFIED"
         }
         with ExclusiveFileOpener.open_exclusive_writer(kill_proof_file) as f_kp:
             json.dump(kill_proof_record, f_kp, indent=2)
@@ -447,7 +562,7 @@ exec(code_obj, mod_ns)
         "mono_end_ns": mono_end_ns,
         "duration_s": duration_s,
         "pid": launcher_pid,
-        "remote_pid": remote_pid,
+        "remote_pid": remote_identity.get("pid") if remote_identity else None,
         "action": termination_reason,
         "exit_code": exit_code,
         "frames_received": frames_count,
@@ -476,6 +591,8 @@ def main(argv: Optional[list] = None) -> int:
     parser.add_argument("--max-duration-s", type=float, default=300.0, help="Max run duration")
     parser.add_argument("--ssh-host", default="ubuntu@18.191.158.48")
     parser.add_argument("--ssh-key", default="/Users/bendu/.ssh/aws-rh.pem")
+    parser.add_argument("--control-file", type=Path, default=DEFAULT_CONTROL_FILE, help="Pinned parent control file (absolute path)")
+    parser.add_argument("--lock-file", type=Path, default=DEFAULT_LOCK_FILE, help="Persistent cross-segment flock file")
     args = parser.parse_args(argv)
 
     rec = run_segment_collection(
@@ -483,6 +600,8 @@ def main(argv: Optional[list] = None) -> int:
         max_duration_s=args.max_duration_s,
         ssh_host=args.ssh_host,
         ssh_key=args.ssh_key,
+        control_file=args.control_file,
+        lock_file=args.lock_file,
     )
     print(f"[Segment] Finished {rec['segment_id']}: frames={rec['frames_received']}, reason={rec['action']}")
     return 0
