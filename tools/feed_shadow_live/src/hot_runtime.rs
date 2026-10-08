@@ -167,12 +167,14 @@ impl HotPredictionWorker {
 
     pub fn shutdown_and_drain(mut self) -> Vec<AutomaticPrefetchResult> {
         drop(self.tx);
+        let mut results = Vec::new();
+        // Drain while the producer is still alive: it may be blocked sending
+        // into a full result queue, so joining before receiving can deadlock.
+        while let Ok(res) = self.rx_result.recv() {
+            results.push(res);
+        }
         if let Some(handle) = self.handle.take() {
             let _ = handle.join();
-        }
-        let mut results = Vec::new();
-        while let Ok(res) = self.rx_result.try_recv() {
-            results.push(res);
         }
         results
     }
@@ -794,6 +796,19 @@ fn process_background_head_diff<T: ReadOnlyRpcTransport>(
                 identity_attempts,
                 generation,
             );
+            let expected_next_anchor = BlockAnchor {
+                number: next_number,
+                hash: next_hash,
+                epoch: parent.anchor.epoch,
+            };
+            let advanced = cache
+                .try_read()
+                .ok()
+                .and_then(|g| g.latest_frame().map(|f| f.anchor == expected_next_anchor))
+                .unwrap_or(false);
+            if !advanced {
+                return;
+            }
             process_background_head_diff(
                 number,
                 hash,
@@ -1154,6 +1169,129 @@ mod tests {
         }
     }
 
+    #[derive(Clone, Copy)]
+    enum CatchupFailure {
+        Transport,
+        ApplyRejected,
+    }
+
+    struct CatchupFailureTransport {
+        failure: CatchupFailure,
+        calls: Vec<String>,
+        parent: BlockAnchor,
+        child_hash: B256,
+        tx_hash: B256,
+        touched_slot: U256,
+    }
+
+    impl ReadOnlyRpcTransport for CatchupFailureTransport {
+        fn call(
+            &mut self,
+            method: &str,
+            _params: &[Value],
+            _deadline: Instant,
+        ) -> Result<Value, String> {
+            self.calls.push(method.to_string());
+            match method {
+                "eth_getBlockByNumber" => Ok(json!({
+                    "number":"0x65", "hash":format!("{:#x}", self.child_hash),
+                    "parentHash":format!("{:#x}", self.parent.hash), "timestamp":"0x7b"
+                })),
+                "eth_getBlockByHash" => Ok(json!({
+                    "number":"0x65", "hash":format!("{:#x}", self.child_hash),
+                    "parentHash":format!("{:#x}", self.parent.hash), "timestamp":"0x7b",
+                    "transactions":if matches!(self.failure, CatchupFailure::Transport) { json!([]) } else { json!([format!("{:#x}", self.tx_hash)]) }
+                })),
+                "debug_traceBlockByHash" => match self.failure {
+                    CatchupFailure::Transport => Err("synthetic trace transport failure".into()),
+                    CatchupFailure::ApplyRejected => {
+                        let slot = format!("{:#x}", self.touched_slot);
+                        let arbos = "0xa4b05fffffffffffffffffffffffffffffffffff";
+                        let mut pre_slots = serde_json::Map::new();
+                        pre_slots.insert(slot.clone(), json!("0x270"));
+                        let mut post_slots = serde_json::Map::new();
+                        post_slots.insert(slot, json!("0x271"));
+                        let mut pre = serde_json::Map::new();
+                        pre.insert(arbos.to_string(), json!({"storage":pre_slots}));
+                        let mut post = serde_json::Map::new();
+                        post.insert(arbos.to_string(), json!({"storage":post_slots}));
+                        Ok(json!([{
+                            "txHash":format!("{:#x}", self.tx_hash),
+                            "result":{"pre":pre,"post":post}
+                        }]))
+                    }
+                },
+                _ => Err(format!("unexpected method {method}")),
+            }
+        }
+    }
+
+    #[test]
+    fn catchup_stops_when_intermediate_diff_does_not_advance_cache() {
+        for failure in [CatchupFailure::Transport, CatchupFailure::ApplyRejected] {
+            let cache = Arc::new(RwLock::new(HotStateCache::default_capacity()));
+            let parent = make_test_anchor(100, 1);
+            cache
+                .write()
+                .unwrap()
+                .publish(make_test_frame(parent, 1_000_000, 1))
+                .unwrap();
+            let child_hash = B256::from([2; 32]);
+            let tx_hash = B256::from([3; 32]);
+            let length_request = crate::chain_config_plan::length_request(parent);
+            let touched_slot = match length_request.field {
+                MissingField::Storage(slot) => slot,
+                _ => unreachable!(),
+            };
+            let mut transport = CatchupFailureTransport {
+                failure,
+                calls: Vec::new(),
+                parent,
+                child_hash,
+                tx_hash,
+                touched_slot,
+            };
+            let guard: Arc<dyn Fn() -> Result<(), String> + Send + Sync> = Arc::new(|| Ok(()));
+            let mut identity = None;
+            let mut attempts = 0;
+            let mut generation = 1;
+            process_background_head_diff(
+                102,
+                B256::from([9; 32]),
+                child_hash,
+                124,
+                2_000_000,
+                &cache,
+                &mut transport,
+                "/missing-p4-marker",
+                &guard,
+                &mut identity,
+                &mut attempts,
+                &mut generation,
+            );
+            assert_eq!(cache.read().unwrap().latest_frame().unwrap().anchor, parent);
+            match failure {
+                CatchupFailure::Transport => assert_eq!(
+                    transport.calls,
+                    [
+                        "eth_getBlockByNumber",
+                        "eth_getBlockByHash",
+                        "debug_traceBlockByHash"
+                    ]
+                ),
+                CatchupFailure::ApplyRejected => assert_eq!(
+                    transport.calls,
+                    [
+                        "eth_getBlockByNumber",
+                        "eth_getBlockByHash",
+                        "debug_traceBlockByHash",
+                        "eth_getBlockByHash"
+                    ]
+                ),
+            }
+        }
+    }
+
     #[test]
     fn test_background_shutdown_exits_when_command_queue_is_full() {
         let cache = Arc::new(RwLock::new(HotStateCache::default_capacity()));
@@ -1247,6 +1385,45 @@ mod tests {
             execute_hot_prediction(&job, &cache, "Nitro/v3.2.1-feed-hot-t009", 42161, None);
         assert_eq!(res_busy.status, "HOT_MISS_HOT_CACHE_LOCK_BUSY");
         assert_eq!(res_busy.hot_path_rpc_calls, Some(0));
+    }
+
+    #[test]
+    fn shutdown_and_drain_handles_saturated_input_and_result_queues() {
+        let cache = Arc::new(RwLock::new(HotStateCache::default_capacity()));
+        let worker = HotPredictionWorker::spawn(cache, "test-client".to_string(), 4663, None);
+        let mut accepted = 0usize;
+        loop {
+            let job = AutomaticPrefetchJob {
+                sequence_number: accepted as u64 + 1,
+                feed_received_mono_ns: 2_000_000 + accepted as u64,
+                anchor: make_test_anchor(100, 1),
+                l1_incoming_block_number: 100,
+                raw_event: json!({}),
+                causal_candidate: json!({}),
+            };
+            match worker.try_submit(job) {
+                Ok(()) => accepted += 1,
+                Err("HOT_PREFETCH_QUEUE_FULL") => {
+                    if accepted >= HOT_PREFETCH_QUEUE_CAPACITY * 3 {
+                        break;
+                    }
+                    thread::sleep(Duration::from_millis(1));
+                }
+                Err(other) => panic!("unexpected submit failure: {other}"),
+            }
+            if accepted > HOT_PREFETCH_QUEUE_CAPACITY * 4 {
+                panic!("worker did not saturate its bounded queues");
+            }
+            if accepted >= HOT_PREFETCH_QUEUE_CAPACITY * 3 {
+                // Let the worker fill the result queue and block while the
+                // input queue remains full, without consuming any results.
+                thread::sleep(Duration::from_millis(1));
+            }
+        }
+
+        let results = worker.shutdown_and_drain();
+        assert_eq!(results.len(), accepted, "shutdown must return every result");
+        assert!(results.iter().all(|result| !result.qualified));
     }
 
     #[test]
