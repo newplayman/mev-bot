@@ -78,6 +78,9 @@ def verify_active_health(
     identity = identity_record
     if not isinstance(identity, dict):
         return False, "REJECT_GATE_PROCESS_IDENTITY_BINDING_MISSING", data
+    run_id = identity.get("run_id")
+    if not isinstance(run_id, str) or not run_id.strip():
+        return False, "REJECT_GATE_RUN_ID_BINDING_MISSING", data
     if identity.get("gate_commit_sha") != GATE_COMMIT_SHA or identity.get("gate_supervisor_source_sha") != GATE_SUPERVISOR_SOURCE_SHA:
         return False, "REJECT_GATE_SOURCE_SHA_MISMATCH", data
     if identity.get("health_file") != str(health_path.resolve()) or identity.get("port") != 18600:

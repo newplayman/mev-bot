@@ -2190,7 +2190,7 @@ def test_gate_owner_uses_separate_read_only_identity_binding(tmp_path, monkeypat
                       "mode": "NODE_ONLY_WITH_LOG_GUARD"}
     original = json.dumps(health_payload)
     health.write_text(original, encoding="utf-8")
-    binding = {"pid": 81, "port": 18600, "health_file": str(health.resolve()),
+    binding = {"pid": 81, "run_id": "t009-run-accepted-by-parent", "port": 18600, "health_file": str(health.resolve()),
                "gate_commit_sha": t007_gate_owner.GATE_COMMIT_SHA,
                "gate_supervisor_source_sha": t007_gate_owner.GATE_SUPERVISOR_SOURCE_SHA}
     monkeypatch.setattr(t007_gate_owner, "verify_gate_process_identity", lambda *_args, **_kwargs: (True, "test reader verified"))
