@@ -1,10 +1,23 @@
-[BLOCKED] T-004 Morpho Blue Base 清算普查；现有可核证据为 3 条 Liquidate，集中在 1 笔交易，不能代表总体。
-机会证据：一笔交易内有 3 个同市场清算；caller 净消耗 0.315864516508456037 ETH 等值，并向 0x52aa 转出 899.182993 USDC。收款关系、同块估值未证，净利未知。
-下一步：取得可用的免费历史索引源并完成 20–50 笔独立清算样本，再做市场长尾与执行者画像；不从当前短样本外推。
-[NEED-APPROVAL] 若要继续全历史扫描，请用户提供/批准可用的免费 Blockscout 索引 API key 或其他免付费历史日志来源。
+[BLOCKED] T-004 普查覆盖仍不足：3 条 Liquidate 全在 1 笔 tx，不能回答全市场集中度/长尾分布。
+机会证据：同 tx WETH/USDC 净兑换均价约 2,406.594 USDC/WETH，抵押相对偿还代理毛差 139.025 USDC，扣整笔链费后约 138.944 USDC；净利归属仍 unknown。
+机制：官方 liquidate 顺序允许先收到抵押、再 callback 换 loanToken 偿还，存在零本金闭合候选；两笔小额仓位代理毛差仅 2.224 / 0.431 USDC，非独立交易证据。
+下一步：仅建议沿小额 callback 路径验证净兑现和 gas/slippage，再由一级决定是否用现有免费 Blockscout 额度扩到 20–50 笔独立 tx；不外推日收入。
+待批：无付费/注册请求；当前净利因 0x52aa 收款归属、执行前报价和现金流归属未知而不能确认。
 
 本轮窗口仅覆盖区块 52345896–52346895，`base_publicnode` 成功返回 3 条、同一笔交易的 `Liquidate`；扩窗的下一段 1,000 块请求遇 HTTP 403 后停止。成功 receipt 的 3 次重复查询均按发生次数保留，gas+L1 fee 合计 0.000033741336432156 ETH。离线重读全部 15 条 ERC20 Transfer 后，确认 4,111.266280 USDC Morpho FlashLoan 在 logIndex `0x566` 由 caller 等额归还；此前报告称缺少返还 Transfer 是错误，现已更正。USDC caller 流入/流出各 8,383,976,486 raw，净值0；两笔 Swap、WETH Deposit/Withdrawal 与逐地址 signed delta 已在外置 `meta/receipt_address_deltas.json` 核算。另有899,182,993 raw USDC转至0x52aa，执行合约 native ETH 通过wrap/unwrap净流出315,864,516,508,456,037 wei；这是可见现金流，不足以确定最终利润。
 
 数据质量偏差：本轮误将 `.jsonl` 事件账本路径传给 RpcPool 的 `ledger_path`（参数应是 snapshot `.json`，客户端另派生 `.jsonl`）；共享 ledger 可能已被覆盖。已第一时间通知 root，未修复、恢复或删除共享文件。离线更正依据是本轮外置原始 receipt 的 Transfer logIndex `0x566`，FlashLoan event logIndex `0x54a`；没有重抓链上数据。外置 raw/meta 均保留；顶层操作 6 次（head 1、logs 2、receipt 3），可复核 request IDs 5 个，失败 logs 没有返回 request ID。时间窗：约 `2026-10-08T18:11:46Z–18:13:21Z`，首时刻为保守下界。详情见 `docs/base/T004_MORPHO_CENSUS_CN.md`。
 
 离线复核命令输出：`offline_assertions=PASS`；Transfer logs=15；FlashLoan=`4,111,266,280` raw，matching caller→Morpho transfer at log `0x566`=`4,111,266,280`；caller USDC in/out=`8,383,976,486 / 8,383,976,486`；WETH Transfer delta=`-315,864,516,508,456,037` wei，Deposit `+384,656,296,995,444,160`、Withdrawal `-68,791,780,486,988,123` 后 WETH token delta=`0`、wrap/unwrap native ETH delta=`-315,864,516,508,456,037` wei；两笔 Swap 与 Transfer 完全匹配。收款地址0x52aa获899,182,993 raw USDC，关联/估值未知。
+
+## 本轮新增的有限核验
+
+在修正 receipt 后，使用 RpcPool 公共端点 `base_public` 和规定的 snapshot `.json` ledger 做 20 次顶层只读方法调用：历史 decimals/balance 6 次、错误区块尝试 4 次、纠正后池 token0/token1/fee/slot0 4 次、head 4 次、前块 slot0 与 Morpho market params 2 次；未用 Alchemy。错误尝试把区块 52350754（`0x31ecf22`）误当样本块，高于当时 head，4 次均以 JSON-RPC `-32001` 失败，没有把错误返回当价格。对应 IDs=`502eebbc871148839d97374962b901c4`, `3543b2a9643b4f37b4a21b29d2d2866f`, `4e38096e5ac34edeb267d228bbe7fdba`, `0d5e92b3eb3c4e81a81356567cab88ef`；请求与修正说明见外置 `meta/same_block_pool_quote.json`。正确区块重试和市场参数均成功，IDs 见下列外置 meta 文件。
+
+`eth_call` 核实 MarketParams 的 loanToken=USDC、collateralToken=WETH、LLTV=0.86；pool token0=WETH、token1=USDC、fee=100 (0.01%)。按两笔实际 Swap Transfer 的合计净额，WETH→USDC 执行均价为 2,406.593631 USDC/WETH。清算抵押品按此价约值 3,347.002 USDC，偿还 3,207.976138 USDC，候选毛差约 139.025 USDC；合计链费约 0.0812 USDC，代理剩余约 138.944 USDC。两个小额 borrower 对应约 2.224 / 0.431 USDC 毛差代理，但三笔都在同一 tx 共用路由与 gas，不能将这两笔写成独立已盈利交易。
+
+作为兑现端假设，若 0x52aa 收到的 899.182993 USDC 可归属策略，则可见净 ETH 使用量 0.315864516508456037 ETH 加整笔 gas 共 0.315898257844888193 ETH；盈亏平衡阈值为 2,846.432 USDC/WETH，在实际净兑换均价下表面差额约 138.944 USDC。收款归属未知且同池执行均价不是前置可执行报价，故最终净利仍 unknown。Morpho 官方 [`Morpho.sol`](https://github.com/morpho-org/morpho-blue/blob/main/src/Morpho.sol) 清算执行顺序为转出抵押品、调用可选 liquidate callback、最后收回 loanToken；这是不预置本金而先拿抵押品兑换偿还币的机制依据。该交易自身仍使用 USDC flash loan 并从原生 ETH 补入 WETH。
+
+同块池 `slot0` 边界交叉核验值：前块约 2,408.990、样本块约 2,407.180 USDC/WETH。二者受区块内其他交易/样本 tx 影响，均非样本 tx 前的独立报价。decimals、池及市场参数原始结果和 IDs 保存在外置 `meta/same_block_balance_and_decimals.json`、`meta/same_block_pool_quote_retry.json`、`meta/market_and_preblock_quote.json`；首次区块错误也已补 request/attempt ID 于 `meta/same_block_pool_quote.json`。
+
+停止宽泛历史探测。若一级同意继续，先选两笔小额 borrow 的同类 market 清算候选，核验回调中 swap 可覆盖偿还币、按独立 tx 的完整 gas 与滑点扣费仍为正；未证明前仍标证据不足。若需要普查集中度/长尾，再用现有免费 Blockscout 额度取 20–50 笔独立 tx；不需要新 key，不外推日收益。
