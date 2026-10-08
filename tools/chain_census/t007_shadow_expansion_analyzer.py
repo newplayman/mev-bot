@@ -201,7 +201,24 @@ def analyze_phase_data(
         else:
             stats["unknown_count"] += 1
 
-    # 退化判据检测：分母接近0或有效时间过短
+        # 累计 root gas used 与执行费用
+        root_gas = row.get("trace_root_gas_used")
+        fee_ctx = row.get("fee_context", {})
+        eff_price = fee_ctx.get("effective_gas_price") if isinstance(fee_ctx, dict) else None
+        if root_gas is not None and eff_price is not None:
+            gas_wei = Decimal(str(root_gas)) * Decimal(str(eff_price))
+            gas_eth = gas_wei / (Decimal("10") ** 18)
+            stats.setdefault("execution_gas_eth_sum", Decimal("0"))
+            stats["execution_gas_eth_sum"] += gas_eth
+
+    # 门禁状态与退化判据检测
+    run_status = "COMPLETED" if effective_seconds >= 3600.0 else "NOT_RUN"
+    status_reason = (
+        "有效影子时间达标 (>= 3600s)"
+        if run_status == "COMPLETED"
+        else f"未满 3600s 有效采集时间 ({effective_seconds:.1f}s < 3600s)，按规范保持 NOT_RUN"
+    )
+
     hours = Decimal(str(effective_seconds)) / Decimal("3600") if effective_seconds > 0 else Decimal("0")
     is_degenerate = (built_count < 5) or (hours <= Decimal("0.05"))
 
@@ -218,11 +235,18 @@ def analyze_phase_data(
         cands_per_hour = (Decimal(built_count) / hours) if hours > 0 else Decimal("0")
         gross_per_hour = (dedup_sum / hours) if hours > 0 else Decimal("0")
 
-        # 空转成本与未知 execution gas 规范
+        # 空转成本与执行 gas 净额计算
         skip_gas_eth = Decimal(skip_count) * SKIP_GAS_ETH_ESTIMATE
-        gas_execution_known = False  # 链上模拟无真实 gasUsed receipt，显式标未知
-        gas_usd_per_hour = "UNKNOWN"
-        net_usd_per_hour = "UNKNOWN"
+        exec_gas_eth = stats.get("execution_gas_eth_sum")
+        if exec_gas_eth is not None and hours > 0:
+            exec_gas_usd = exec_gas_eth * Decimal("2577.5")  # 使用锁定的基准价格
+            exec_gas_usd_per_hour = float(exec_gas_usd / hours)
+            conditional_net_hr = float((dedup_sum - exec_gas_usd) / hours)
+            gas_reason = "通过 netmetrics adapter 真实提取 trace_root_gas_used 与 effective_gas_price 计算"
+        else:
+            exec_gas_usd_per_hour = "UNKNOWN"
+            conditional_net_hr = "UNKNOWN"
+            gas_reason = "缺少 trace_root_gas_used 或缺少 effective_gas_price，保持 UNKNOWN，不假定为0"
 
         offset_summaries[f"q_plus_{offset}"] = {
             "target_offset": offset,
@@ -239,10 +263,10 @@ def analyze_phase_data(
             "gross_usd_dedup_per_hour": float(gross_per_hour),
             "gas_cost_analysis": {
                 "skip_gas_eth_estimate": float(skip_gas_eth),
-                "execution_gas_usd": gas_usd_per_hour,
-                "reason": "模拟无真实 receipt/gasUsed，执行 gas 保持 UNKNOWN，不假定为0",
+                "execution_gas_usd_per_hour": exec_gas_usd_per_hour,
+                "reason": gas_reason,
             },
-            "conditional_net_usd_per_hour": net_usd_per_hour,
+            "conditional_net_usd_per_hour": conditional_net_hr,
             # 补集贡献明细
             "complement_contribution": {
                 "complement_candidates_count": stats["complement_candidate_count"],
@@ -255,6 +279,8 @@ def analyze_phase_data(
 
     return {
         "label": label,
+        "status": run_status,
+        "status_reason": status_reason,
         "effective_seconds": effective_seconds,
         "effective_hours": float(hours),
         "counts": {

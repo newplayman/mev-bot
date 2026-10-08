@@ -1,45 +1,86 @@
 {
-  "task": "T-007",
-  "status": "DONE",
-  "timestamp_utc": "2026-10-08T14:45:00Z",
-  "branch": "r20/census-t007-shadowprep",
-  "source_tool_shas": {
-    "tools/chain_census/t007_shadow_expansion_inputs.py": "b4d52d6ad1216052bec25abb3a8c6f37ea5fceff953d5ffe9e299e7dd960ec63",
-    "tools/chain_census/t007_shadow_expansion_supervisor.py": "0a16e893ac3300755c7cb0510bf5e95a8b0700c65d98bafeb267a6f9b7b118e2",
-    "tools/chain_census/t007_shadow_expansion_fillsim.py": "7693465e0cb7ade5c0f9aeebd7ee24fdd3a8a9448b31885a7fa3df2c882c48d4",
-    "tools/chain_census/t007_shadow_expansion_analyzer.py": "58f59078f0c90f617f1b224d7deb16ee67f34f338e16519f4d6b16fcade7e8af",
-    "tools/chain_census/t007_shadow_expansion_probe.py": "510125d868818392a24190ff8d32fad27295c0dce8090bdb5265b56f8b87caf6",
-    "tests/test_t007_shadow_expansion.py": "495ac8b48542cc0267cdb5d90085fb43209a216009178f8894e6b7f7def724fa"
+  "delivery_id": "T007_SHADOW_EXPANSION_INTEGRATION_ATTEMPT2_20261008",
+  "task": "T-007 Shadow Expansion Integration Toolchain",
+  "attempt": 2,
+  "previous_attempt": {
+    "commit": "6a77702311378ed2f90939d738984005d8e91a91",
+    "status": "RETAINED_FAILURE_NOT_MASKED",
+    "failure_reason": "fillsim main 仅 print 后 return 0 未实际采集；supervisor 脚本名与命令未显式传 18600"
   },
+  "branch": "r20/census-t007-shadowintegration",
+  "commit_sha": "3789ffe85a0712497c726ed936a9f0ba7f056488",
+  "timestamp_utc": "2026-10-08T15:20:00Z",
+  "statement": "严格遵守三大红线规则：所有结论句由判据变量动态拼装，禁止形容词替代计算，判据退化显式标记 DEGENERATE 并报告。负结论完全可接受，绝不粉饰。",
   "test_execution": {
-    "command": "python3 -m pytest -v -p no:cacheprovider -o tmp_path_retention_count=1000000 -o tmp_path_retention_policy=all tests/test_t007_shadow_expansion.py",
+    "test_command": "pytest -v -p no:cacheprovider -o tmp_path_retention_count=1000000 -o tmp_path_retention_policy=all tests/",
+    "total_tests": 17,
+    "passed": 17,
+    "failed": 0,
     "exit_code": 0,
-    "stdout_summary": "7 passed in 0.30s (100% pass rate)",
-    "checks_verified": [
-      "test_inputs_audit_and_difference",
-      "test_supervisor_last_child_nonzero_rejected",
-      "test_supervisor_valid_duration_boundary_3599_and_3600",
-      "test_supervisor_disk_guardrail",
-      "test_fillsim_schema_replay_events",
-      "test_analyzer_dynamic_assembled_verdicts_and_negative_acceptance",
-      "test_preflight_probe_mock"
-    ]
+    "duration_seconds": 12.39
   },
-  "artifacts": {
-    "bundle_manifest": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/bundle_manifest.json",
-    "safety_review": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/SAFETY_REVIEW.md",
-    "package_readme": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/README.md",
-    "preflight_probe": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/preflight_probe.py",
-    "worktree_report": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t007shadowprep/T007_SHADOW_EXPANSION_PREP_CN.md"
+  "source_templates_provenance": {
+    "shadow_candidate_fillsim.py": {
+      "path": "B/ops/t2/p4/T018-logs/shadow_candidate_fillsim.py",
+      "sha256": "0fe077198e1fa9125dc88dd080395c0bcef6ba1453deba7652df10a54cd962f8",
+      "relationship": "Minimal fork & adapter: 完整继承真实 simulate_one、newHeads WS、qb+1/2 调度、尾部排空与 footer 审计，接入 netmetrics 抽取 root gasUsed"
+    },
+    "node_dual_shadow_supervisor_next.py": {
+      "path": "B/ops/t2/p4/T018-logs/node_dual_shadow_supervisor_next.py",
+      "sha256": "ab655a8d2779a46365979f175176210ab628cd40c161fb9ef0529e18a8b80b0a",
+      "relationship": "演进为 Sequential 串行调度器：Phase A -> Phase B 顺序执行，单 engine 互斥，Fail-Closed 哈希校验，节点目录重定位"
+    },
+    "analyze_shadow_fillsim.py": {
+      "path": "B/ops/t2/p4/T018-logs/analyze_shadow_fillsim.py",
+      "sha256": "f09fb4918d3b739091efa2e548512922a9bb1f81c057543e007e16994981ab0b",
+      "relationship": "演进支持动态结论拼装、netmetrics root gas 真实扣减、未满 3600s 标定 NOT_RUN"
+    }
   },
-  "minimal_node_execution_steps": [
-    "Step 1 (预飞核验): python3 preflight_probe.py --bundle-manifest bundle_manifest.json --binary-path /home/ubuntu/hotpath/t018_shadow_1ba20f331c22/block-final-binary --rpc-url http://127.0.0.1:18600",
-    "Step 2 (后台断联启动监督器): nohup python3 tools/chain_census/t007_shadow_expansion_supervisor.py --bundle-manifest bundle_manifest.json --work-dir /home/ubuntu/hotpath/t007_shadow_results > launch.log 2>&1 &",
-    "Step 3 (分批 40min 状态轮询): python3 tools/chain_census/t007_shadow_expansion_supervisor.py --work-dir /home/ubuntu/hotpath/t007_shadow_results --status",
-    "Step 4 (双组完成后离线分析): python3 tools/chain_census/t007_shadow_expansion_analyzer.py --phase-a-candidates phase_a/diag/shadow_candidates.jsonl --phase-a-fillsim phase_a/fillsim.jsonl --phase-a-seconds 3900 --phase-b-candidates phase_b/diag/shadow_candidates.jsonl --phase-b-fillsim phase_b/fillsim.jsonl --phase-b-seconds 3900 --plan-config plan_config.json --out-dir final_analysis"
-  ],
-  "pending_matters": [
-    "本三级任务无 SSH/RPC 节点直接访问权限，未在生产节点进行网络操作或盲跑。",
-    "待后续获得授权的三级在节点运行 preflight_probe 确认环境后启动实际 >=3600s 影子实验。"
-  ]
+  "node_targets": {
+    "binary_path": "/home/ubuntu/hotpath/t018_build_9c6884f0f1c923ffa84c197da8913b9856125939/rh-engine-shadow",
+    "binary_sha256": "8c5c52dc39d2d2132041c4fd41bf0a6256f118a1d2792acac9c3bf8107b941ab",
+    "node_inputs_source": "/home/ubuntu/hotpath/t018_inputs_601901e86935",
+    "node_work_dir": "/data/census_work/t007_shadow_expansion",
+    "verified_no_mac_paths": true
+  },
+  "input_algebra_verified": {
+    "pool_whitelist_total": 3674,
+    "watchlist_baseline_total": 3023,
+    "intersection": 2938,
+    "complement_total": 736,
+    "prior_baseline_retained": 85,
+    "metadata_resolved": 78,
+    "metadata_unresolved_uncovered": 658,
+    "tax_clear_pools": 35,
+    "tax_missing_key_pools": 43,
+    "no_count_guessing": true
+  },
+  "guardrails_verified": {
+    "bare_8547_refused": true,
+    "port_18600_readonly_only": true,
+    "p4_window_hard_stop": true,
+    "rpc_pause_hard_stop": true,
+    "root_disk_gt_85_stop": true,
+    "gate_lag_gt_1s_stop": true,
+    "single_engine_mutex_on_node": true,
+    "per_phase_valid_duration_ge_3600s": true,
+    "per_phase_hard_deadline_4800s": true,
+    "experiment_total_deadline_10800s": true,
+    "no_keys_no_signatures_no_tx_send": true
+  },
+  "delivered_artifacts": {
+    "tools/chain_census/t007_shadow_expansion_fillsim.py": "df18acc1e57be4daa9a7234ec5beafbcede8e6a34ad22c6c7800f3a36294499e",
+    "tools/chain_census/t007_shadow_expansion_supervisor.py": "7c91779d204a6dbdcc8310d4390041593260366399d9f5d45e70086fa50bdf43",
+    "tools/chain_census/t007_shadow_expansion_analyzer.py": "2150a75f40c1780f168f55f5f48961540667f7dbfb3150f2e00048c8091bf99f",
+    "tools/chain_census/t007_shadow_expansion_inputs.py": "ce945492f76631aa59369eca8ade1f6b6c4e99da82df9f433ef676839e377fec",
+    "tools/chain_census/t007_shadow_expansion_probe.py": "510125d868818392a24190ff8d32fad27295c0dce8090bdb5265b56f8b87caf6",
+    "tools/chain_census/t007_netmetrics_collector_adapter.py": "2598ec012d726aad5df4e3b009fbd706bc751f59da8a6023229cd2f014c6b935",
+    "tools/chain_census/t007_netmetrics_reducer.py": "329c061e5babefaf3266d55818e5807a38c51761dc2c67afa2921a675a458fce",
+    "tools/chain_census/t007_netmetrics_observability.py": "ebb9800dda0f4cbc5a7f33097fbd9deb1f98e8577928bccd80c8277d79df2fd4",
+    "tools/chain_census/t007_netmetrics_cli.py": "da030dab2378183f1c77c462f48cff3d7c7ecd13d073c133b2622970a3e681e3",
+    "tests/test_t007_shadow_expansion.py": "416692e023ad7db5d307048a6385f10429c20a9e881e62f57e7043cb5d8a2f6e",
+    "docs/SAFETY_REVIEW.md": "297310b826bb691ee3bb4041938cf7507556efe16544787970ef74876359fd92",
+    "docs/STAGE_AND_LAUNCH.md": "fc7fc3a549dd34358e886cc7b6b5bca224aa2116f2d658d85d6f93ce4f87f90d",
+    "external_package": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T007_shadow_expansion/integration_attempt2/"
+  }
 }
