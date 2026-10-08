@@ -115,3 +115,5 @@
 - **9c 原源码适配可执行判定**：`POSITIVE_FINDING_FULLY_EXECUTABLE_UNDER_9C_ADAPTER(ratio=1.0000, executable=7/7, delta=0)`
 - **退化排除项**：无退化项（所有分母 n 均有效）
 
+
+二级更正：归一化venue只匹配adapter格式域，不是全路径可执行认证；FULLY_EXECUTABLE判词撤回。元数据标准子集仅预注册，陌生factory UNKNOWN。主补knownemitter/typed RPC true/topic3/padding/uint8 rawdecode反例，不把模拟event解码当逐行独立canonical或实盘Gate放行。

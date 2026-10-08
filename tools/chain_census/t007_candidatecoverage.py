@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import math
 import os
 import sys
@@ -101,52 +102,34 @@ def audit_order_adapter_support(venue_leg: Optional[str]) -> Tuple[bool, str]:
 
 
 def verify_raw_executed(record: Dict[str, Any]) -> Tuple[bool, str]:
-    """
-    严格核验 rawExecuted 状态（不只看 self outcome）：
-    1. typed known executor: executor 字段与事件 raw.address 匹配
-    2. log padding & data 4 word uint8/uint256: 检查 raw.data 长度为 4 words (258 chars) 及格式
-    3. RPC true under declared ABI: eth_call.ok is True, debug_trace_call.ok is True, 无 trace 错误
-    缺/冲突保留 UNKNOWN。
-    """
+    """Primary: decode known-emitter raw event under declared ABI only, not canonical/route attestation."""
+    known = "0x742a5a4734c8fd002c7d0a4a6c868873cb34718d"
+    topic0 = "0xaad62317a1adea53a1a5b6e3daf935218b8d5af1f8e60be144be4b7c89801be1"
     if record.get("outcome") != "ArbExecuted":
         return False, "OUTCOME_NOT_EXECUTED"
-
-    # RPC 状态检查
-    eth_call = record.get("eth_call")
-    if not isinstance(eth_call, dict) or not eth_call.get("ok"):
-        return False, "ETH_CALL_NOT_OK"
-
-    debug_trace = record.get("debug_trace_call")
-    if not isinstance(debug_trace, dict) or not debug_trace.get("ok"):
-        return False, "DEBUG_TRACE_NOT_OK"
-
+    if any(not isinstance(record.get(stage), dict) or record[stage].get("ok") is not True for stage in ("eth_call", "debug_trace_call")):
+        return False, "RPC_TYPED_SUCCESS_MISSING"
+    if record.get("executor", "").lower() != known:
+        return False, "UNKNOWN_EXECUTOR"
     if record.get("trace_error") is not None or record.get("trace_revert_reason") is not None:
-        return False, "TRACE_HAS_ERROR"
-
-    # Executor 与事件验证
-    executor = (record.get("executor") or "").lower().strip()
-    if not executor or len(executor) != 42:
-        return False, "EXECUTOR_INVALID_OR_MISSING"
-
-    events = record.get("events") or []
-    exec_events = [e for e in events if e.get("kind") == "ArbExecuted"]
-    if not exec_events:
-        return False, "MISSING_ARB_EXECUTED_EVENT"
-
-    for ev in exec_events:
-        raw = ev.get("raw") or {}
-        ev_addr = (raw.get("address") or "").lower().strip()
-        if ev_addr != executor:
-            return False, f"EXECUTOR_MISMATCH:{ev_addr}!={executor}"
-        data = raw.get("data") or ""
-        # 4 words = 4 * 32 bytes = 128 bytes = 256 hex chars + '0x' = 258 chars
-        if not data.startswith("0x") or len(data) != 258:
-            return False, f"DATA_NOT_4WORDS_LEN_{len(data)}"
-        topics = raw.get("topics") or []
-        if len(topics) < 3:
-            return False, f"TOPICS_INSUFFICIENT_{len(topics)}"
-
-    return True, "STRICT_RAW_EXECUTED_VERIFIED"
+        return False, "TRACE_ERROR"
+    decoded = 0
+    for event in record.get("events", []):
+        if not isinstance(event, dict) or not isinstance(event.get("raw"), dict):
+            continue
+        raw = event["raw"]
+        topics = raw.get("topics", [])
+        data = raw.get("data", "")
+        if raw.get("address", "").lower() != known or not isinstance(topics, list) or len(topics) != 3:
+            continue
+        if topics[0].lower() != topic0 or any(not isinstance(t, str) or re.fullmatch(r"0x0{24}[0-9a-f]{40}", t.lower()) is None for t in topics[1:]):
+            continue
+        if not isinstance(data, str) or re.fullmatch(r"0x[0-9a-fA-F]{256}", data) is None:
+            continue
+        if int(data[2:66], 16) > 255:
+            continue
+        decoded += 1
+    return (True, "KNOWN_EMITTER_DECLARED_ABI_DECODE") if decoded == 1 else (False, "RAW_EVENT_MISSING_OR_CONFLICT")
 
 
 def read_jsonl(path: Path | str) -> List[Dict[str, Any]]:
@@ -529,11 +512,11 @@ def analyze_candidate_coverage(
     if is_exec_denom_degenerate:
         verdict_adapter_executable = "DEGENERATE"
     elif exec_both_supp_ratio == 1.0:
-        verdict_adapter_executable = f"POSITIVE_FINDING_FULLY_EXECUTABLE_UNDER_9C_ADAPTER(ratio={exec_both_supp_ratio:.4f}, executable={exec_both_supported_count}/{exec_orders_count}, delta=0)"
+        verdict_adapter_executable = f"NORMALIZED_LEG_FORMAT_MATCH_UNDER_9C_DECLARATION(ratio={exec_both_supp_ratio:.4f}, format_match={exec_both_supported_count}/{exec_orders_count}, delta=0)"
     elif exec_both_supp_ratio == 0.0:
-        verdict_adapter_executable = f"NEGATIVE_FINDING_ZERO_EXECUTABLE_UNDER_9C_ADAPTER(ratio={exec_both_supp_ratio:.4f}, executable={exec_both_supported_count}/{exec_orders_count}, delta={exec_both_supported_count - exec_orders_count})"
+        verdict_adapter_executable = f"ZERO_NORMALIZED_LEG_FORMAT_MATCH_UNDER_9C_DECLARATION(ratio={exec_both_supp_ratio:.4f}, format_match={exec_both_supported_count}/{exec_orders_count}, delta={exec_both_supported_count - exec_orders_count})"
     else:
-        verdict_adapter_executable = f"PARTIAL_EXECUTABLE_UNDER_9C_ADAPTER(ratio={exec_both_supp_ratio:.4f}, executable={exec_both_supported_count}/{exec_orders_count}, delta={exec_both_supported_count - exec_orders_count})"
+        verdict_adapter_executable = f"PARTIAL_NORMALIZED_LEG_FORMAT_MATCH_UNDER_9C_DECLARATION(ratio={exec_both_supp_ratio:.4f}, format_match={exec_both_supported_count}/{exec_orders_count}, delta={exec_both_supported_count - exec_orders_count})"
 
     # 拓扑不可等同利润声明
     topology_economic_statement = (
@@ -740,7 +723,7 @@ def generate_markdown_report(payload: Dict[str, Any]) -> str:
     md.append("\n## 6. 判据变量总判与退化报告 (Dynamic Verdicts & Degeneracy Guard)\n")
     md.append(f"- **白名单匹配判定**：`{verdicts['verdict_whitelist_match']}`")
     md.append(f"- **焦点元数据覆盖判定**：`{verdicts['verdict_focus_metadata']}`")
-    md.append(f"- **9c 原源码适配可执行判定**：`{verdicts['verdict_adapter_executable']}`")
+    md.append(f"- **9c 原源码归一化腿格式判定**：`{verdicts['verdict_adapter_executable']}`")
     md.append(f"- **退化排除项**：{degen['degenerate_fields_excluded'] if degen['degenerate_fields_excluded'] else '无退化项（所有分母 n 均有效）'}\n")
 
     return "\n".join(md) + "\n"

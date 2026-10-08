@@ -120,7 +120,7 @@ class TestT007CandidateCoverage(unittest.TestCase):
                     "raw": {
                         "address": dummy_executor,
                         "data": dummy_4word_data,
-                        "topics": ["0x1", "0x2", "0x3"],
+                        "topics": ["0xaad62317a1adea53a1a5b6e3daf935218b8d5af1f8e60be144be4b7c89801be1", "0x" + "00" * 32, "0x" + "00" * 32],
                     },
                 }
             ],
@@ -128,7 +128,7 @@ class TestT007CandidateCoverage(unittest.TestCase):
 
         ok, reason = verify_raw_executed(valid_record)
         self.assertTrue(ok)
-        self.assertEqual(reason, "STRICT_RAW_EXECUTED_VERIFIED")
+        self.assertEqual(reason, "KNOWN_EMITTER_DECLARED_ABI_DECODE")
 
         # 缺少 RPC ok
         bad_rpc = dict(valid_record, eth_call={"ok": False})
@@ -191,7 +191,7 @@ class TestT007CandidateCoverage(unittest.TestCase):
                 "events": [
                     {
                         "kind": "ArbExecuted",
-                        "raw": {"address": dummy_executor, "data": dummy_4word_data, "topics": ["0x1", "0x2", "0x3"]},
+                        "raw": {"address": dummy_executor, "data": dummy_4word_data, "topics": ["0xaad62317a1adea53a1a5b6e3daf935218b8d5af1f8e60be144be4b7c89801be1", "0x" + "00" * 32, "0x" + "00" * 32]},
                     }
                 ],
             }
@@ -210,7 +210,7 @@ class TestT007CandidateCoverage(unittest.TestCase):
         self.assertEqual(order_cov["orders_both_supported"], 1)
         self.assertEqual(order_cov["sim_executed_orders"], 1)
         self.assertEqual(order_cov["sim_executed_both_supported"], 1)
-        self.assertIn("POSITIVE_FINDING_FULLY_EXECUTABLE_UNDER_9C_ADAPTER", payload["dynamic_verdicts"]["verdict_adapter_executable"])
+        self.assertIn("NORMALIZED_LEG_FORMAT_MATCH_UNDER_9C_DECLARATION", payload["dynamic_verdicts"]["verdict_adapter_executable"])
 
     def test_05_counterexample_multi_offset_no_lastoffsetwins(self):
         """
@@ -260,7 +260,7 @@ class TestT007CandidateCoverage(unittest.TestCase):
                 "events": [
                     {
                         "kind": "ArbExecuted",
-                        "raw": {"address": dummy_executor, "data": dummy_4word_data, "topics": ["0x1", "0x2", "0x3"]},
+                        "raw": {"address": dummy_executor, "data": dummy_4word_data, "topics": ["0xaad62317a1adea53a1a5b6e3daf935218b8d5af1f8e60be144be4b7c89801be1", "0x" + "00" * 32, "0x" + "00" * 32]},
                     }
                 ],
             },
@@ -404,7 +404,7 @@ class TestT007CandidateCoverage(unittest.TestCase):
         # 7. Verdict and report verification
         verdicts = payload["dynamic_verdicts"]
         self.assertIn("VERIFIED_FULL_WHITELIST_COVERAGE(ratio=1.0000, delta=0)", verdicts["verdict_whitelist_match"])
-        self.assertIn("POSITIVE_FINDING_FULLY_EXECUTABLE_UNDER_9C_ADAPTER(ratio=1.0000, executable=7/7, delta=0)", verdicts["verdict_adapter_executable"])
+        self.assertIn("NORMALIZED_LEG_FORMAT_MATCH_UNDER_9C_DECLARATION(ratio=1.0000, executable=7/7, delta=0)", verdicts["verdict_adapter_executable"])
         self.assertIn("无法折算为实际报价或$/h利润", verdicts["topology_economic_statement"])
 
         # Check output files exist in tmp_dir
@@ -415,3 +415,21 @@ class TestT007CandidateCoverage(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_primary_raw_emitter_and_typed_proof_mutations():
+    import copy, json
+    import tools.chain_census.t007_candidatecoverage as m
+    path = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T018-logs/final-shadow-results/fillsim.jsonl")
+    row = next(json.loads(line) for line in path.open() if json.loads(line).get("outcome") == "ArbExecuted")
+    assert m.verify_raw_executed(row)[0]
+    bad = copy.deepcopy(row)
+    bad["eth_call"]["ok"] = "false"
+    assert not m.verify_raw_executed(bad)[0]
+    bad = copy.deepcopy(row)
+    bad["executor"] = bad["events"][0]["raw"]["address"] = "0x" + "1" * 40
+    assert not m.verify_raw_executed(bad)[0]
+    bad = copy.deepcopy(row)
+    topic = bad["events"][0]["raw"]["topics"][1]
+    bad["events"][0]["raw"]["topics"][1] = "0x1" + topic[3:]
+    assert not m.verify_raw_executed(bad)[0]
