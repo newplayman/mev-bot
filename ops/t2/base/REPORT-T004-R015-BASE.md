@@ -1,8 +1,8 @@
-[BLOCKED] T-004-R015-BASE：30 日历史段仍被 403/429 阻断；近端扩展新增 1 条 Liquidate 事件。
+[BLOCKED] T-004-R015-BASE：30 日历史仍未覆盖；近端前向窗口新增 1 条事件，向更早扩展的 3 个窗口均遇 403。
 精确 30 日窗口为 51059867–52355867；此前历史段触发三次连续 PublicNode 403 后停止，未重试该旧区间。
-已有覆盖并集扩至 52345896–52356189（连续 10,294 块），现累计 4 条唯一日志、2 笔交易、4 个 borrower、2 个 market。
-近端扩展在冻结头 52356189 到达后结束：1 次 412 块 logs 查询成功，0 失败；没有动用 Alchemy 或 Blockscout PRO。
-部分样本不能代表完整 30 日分布或净利润；T-004 主分析线可先核对新交易，完整扫描仍需可用历史来源。
+成功覆盖并集仍为 52345896–52356189（连续 10,294 块），累计 4 条唯一日志、2 笔交易、4 个 borrower、2 个 market。
+前向冻结头扩展在 1 次 412 块查询中成功新增 1 条；后向探测首三个不重叠 5,000 块段均 403 后停止。
+部分样本不能代表完整 30 日分布或净利润；T-004 主分析线已收到新增交易，未动用 Alchemy 或 Blockscout PRO。
 
 ## 地址与过滤条件
 
@@ -44,6 +44,18 @@
 新增事件索引（按 `(blockHash, transactionHash, logIndex)` 去重）为：交易 `0xcc5953dfdd0ba1e8f6bfa7fa5fd62cce7ff5f8ac5fb8309ac3a6eba2046b9bbe`，块 52356126，UTC `2026-10-08T23:19:59Z`，txIndex 19、logIndex 129；market ID `0x9197544ad59609e7b6c00b441b2f1fd7e0bf11fc6ea234642b6434949cf14df6`；caller/liquidator `0xaf1674ef4bb68bc3b6c3f765d9b42bc9a04af182`；borrower `0x17f5c446dc942bfa92209147bec80b644bf1f132`。事件 ABI 五个 uint256 依序解为 repaidAssets=1490001321513096、repaidShares=1490000000000000000000、seizedAssets=1903890577488954、badDebtAssets=0、badDebtShares=0；以上均为 raw units，未据此推定币值或净利。该交易已另行通知 T-004 主分析线。
 
 新增外置数据：`.../T-004/BASE-r015/meta/forward_extension_run.json`（完整窗口、请求元信息与停止原因）、`.../T-004/BASE-r015/meta/coverage_union_forward_extension.json`（更新后连续范围和去重数）、`.../T-004/BASE-r015/meta/event_index_seed_plus_forward.json`（seed 与新增事件的四条去重索引）。本轮停止原因为 `frozen_head_reached_after_one_partial_5000-block segment`；最大 12 段、30 begin、10 MiB 预算均未耗尽。
+
+## 更早历史的有界扩展（2026-10-08 23:23Z）
+
+按补充指令从既有最早成功区间的前一块开始，顺序查询三个不重叠的 5,000 块范围；未触碰此前返回 403/429 的 30 日窗口段，也未重复查询旧成功块。虽然没有显式重新调用 `health_check`，但新建的 `RpcPool` 在首个 `eth_getLogs` 内部自动执行首次 chainId 校验与 TTL 健康检查：canonical ledger 实际新增 6 个 begin（chainId 两次、head 一次、eth_getLogs 三次），chainId `0x2105` 校验通过。连同前向扩展的 3 个 begin，本扩展阶段累计 9/30。对 5,000 块过滤请求，当前实测池里仅 PublicNode 有满足跨度门槛的已验证路由；Tenderly 最大实测跨度为 1,000，其他公共端点没有该方法已验证的跨度，因此每个失败段只尝试一次 PublicNode，不调用 Alchemy。
+
+| 区间 | Provider | 结果 | Request ID / Attempt ID |
+|---|---|---|---|
+| 52340896–52345895 | base_publicnode | HTTP 403 | `46337a8fd2db468d8161630462c3da66` / `4a4a49333afe47cb90c40790def468ca` |
+| 52335896–52340895 | base_publicnode | HTTP 403 | `c93561ac92ef453fa1bc1f45cefb61c0` / `507f509691a4492b997d4b4717b73712` |
+| 52330896–52335895 | base_publicnode | HTTP 403 | `8b2a361363774d919a222d23cb9555de` / `bb6cabffc44a46efb83f57dbadbfe4ae` |
+
+达到连续三次请求失败停止条件，没有继续向更小区块查询。失败段没有 raw 响应，成功覆盖并集不变为 52345896–52356189；这次后向尝试不增加任何日志。checkpoint `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/BASE-r015/meta/backward_extension_run.json` 记录具体范围、错误类别和 ledger IDs；未使用 10 MiB raw 预算。该结果说明近头成功段之外的更早 5,000 块查询仍受端点限制，不能将近头跨度能力当作历史能力。
 
 ## 代码与验证
 
