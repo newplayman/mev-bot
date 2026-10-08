@@ -67,4 +67,4 @@ Morpho `FlashLoan` 为 4,111,266,280 raw USDC，回执 logIndex `0x566` 的 call
 
 ## 下一步
 
-停宽泛历史探测，先验证小额清算的 callback 兑换偿还和单笔完整 gas/slippage 是否仍为正；未有独立 tx 证据前保留“候选/证据不足”。要回答全市场集中度和长尾时，再用已提供的免费 Blockscout 来源取 20–50 笔独立 tx；不需新注册或新付费。不从单笔样本外推日收入。
+R-008 到达后，近期公共 RPC 轮询已在一级指示下停止并保留首轮 raw/meta/checkpoint；PID `86637` 运行至 `2026-10-08T18:36:36Z` 后以 SIGTERM 退出（状态记录的退出码 143）。首轮 head=52347525，窗口 52346526–52347525，0 条新日志，累计独立 tx 仍为 1，失败 0。后续历史样本转到用户已配置的免费 Blockscout PRO 地址日志接口，待 T-005 将环境变量 `BLOCKSCOUT_PRO_API_KEY` 接入统一 RpcPool adapter 后执行；首 checkpoint 最多 10 页，调用≤500、数据≤100MB，以实际 adapter/台账计量为准，不把请求数等同 credit 数。目标 20–50 独立清算交易；达到目标、预算门槛、deadline 或来源连续失败条件即停止，再择少数样本核价；短样本不外推日收益。
