@@ -30,9 +30,13 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 # 默认常数
 DEFAULT_MIN_SAMPLE = 5
-DEFAULT_BASIS_GZ = Path(
+DEFAULT_SIX_SEG_BASIS = Path(
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_seg6_extraction/basis_final_six_segments.jsonl"
+)
+DEFAULT_FIVE_SEG_BASIS = Path(
     "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T005_basis.jsonl.gz"
 )
+DEFAULT_BASIS_PATH = DEFAULT_SIX_SEG_BASIS if DEFAULT_SIX_SEG_BASIS.exists() else DEFAULT_FIVE_SEG_BASIS
 DEFAULT_OUT_DIR = Path(
     "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_tricentre"
 )
@@ -81,10 +85,14 @@ class BasisProvenance:
     segments: List[SegmentInfo] = field(default_factory=list)
     total_window_seconds: Decimal = Decimal("0")
     total_window_hours: Decimal = Decimal("0")
+    is_full_six_segments: bool = False
     finalbasis_searched: bool = True
     finalbasis_path: Optional[str] = None
     finalbasis_sha256: Optional[str] = None
     finalbasis_status: str = "NOT_FOUND"
+    discovered_other_basis_path: Optional[str] = None
+    discovered_other_basis_sha256: Optional[str] = None
+    discovered_other_basis_status: str = "NOT_FOUND"
 
 
 @dataclass
@@ -193,26 +201,50 @@ class FullCensusReport:
     degeneracy_status: str
 
 
-def search_for_finalbasis(search_roots: List[Path], max_depth: int = 4) -> Tuple[Optional[Path], Optional[str], str]:
-    """搜索是否存在真实的 finalbasis 文件并计算 SHA256。快速跳过无关大目录。"""
+def search_for_finalbasis(
+    search_roots: List[Path],
+    current_basis_path: Optional[Path] = None,
+    max_depth: int = 4,
+) -> Tuple[Optional[Path], Optional[str], str]:
+    """搜索是否存在真实的外部 finalbasis 数据文件并计算 SHA256。
+
+    严格限制：
+    1. 必须是数据文件 (.jsonl 或 .jsonl.gz)，排除 .json, .log, .py 等报告/校验产物。
+    2. 排除当前输入文件本身 (current_basis_path)。
+    3. 文件名需包含 basis 且包含 final/six，如 basis_final_six_segments.jsonl 或 finalbasis.jsonl。
+    """
+    current_res = current_basis_path.resolve() if current_basis_path and current_basis_path.exists() else None
     for root in search_roots:
         if not root.exists():
             continue
         root_depth = len(root.parts)
         for dirpath, dirnames, filenames in os.walk(str(root)):
-            # 跳过超深目录以及版本控制/构建缓存
             cur_depth = len(Path(dirpath).parts) - root_depth
             if cur_depth >= max_depth:
                 dirnames.clear()
                 continue
-            dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in ("target", "node_modules", "rust", "rust_fastpath", "contracts")]
+            dirnames[:] = [
+                d
+                for d in dirnames
+                if not d.startswith(".")
+                and d not in ("target", "node_modules", "rust", "rust_fastpath", "contracts")
+            ]
             for f in filenames:
                 f_lower = f.lower()
-                if "finalbasis" in f_lower or "final_basis" in f_lower:
-                    p = Path(dirpath) / f
-                    if p.is_file():
-                        sha = compute_sha256(p)
-                        return p, sha, "FOUND"
+                # 严格限制扩展名为 .jsonl 或 .jsonl.gz
+                if not (f_lower.endswith(".jsonl") or f_lower.endswith(".jsonl.gz")):
+                    continue
+                p = Path(dirpath) / f
+                if current_res and p.resolve() == current_res:
+                    continue
+                is_candidate = (
+                    "finalbasis" in f_lower
+                    or "final_basis" in f_lower
+                    or ("basis" in f_lower and ("final" in f_lower or "six" in f_lower))
+                )
+                if is_candidate and p.is_file():
+                    sha = compute_sha256(p)
+                    return p, sha, "FOUND"
     return None, None, "NOT_FOUND"
 
 
@@ -465,15 +497,18 @@ def process_census(
     if finalbasis_search_roots is None:
         finalbasis_search_roots = [
             basis_path.parent,
-            Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004"),
+            Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census"),
         ]
 
     # 1. 输入源基本信息与 Hash
     basis_sha256 = compute_sha256(basis_path)
     file_size_bytes = basis_path.stat().st_size
 
-    # 搜索 finalbasis
-    fb_path, fb_sha, fb_status = search_for_finalbasis(finalbasis_search_roots)
+    # 搜索外部 finalbasis（排除当前 basis_path 本身）
+    fb_path, fb_sha, fb_status = search_for_finalbasis(
+        finalbasis_search_roots,
+        current_basis_path=basis_path,
+    )
 
     # 2. 读取文件
     is_gz = basis_path.name.endswith(".gz")
@@ -552,6 +587,23 @@ def process_census(
     deduped_records = list(tx_map.values())
     total_window_hours = (total_window_seconds / Decimal("3600")) if total_window_seconds > Decimal("0") else Decimal("0")
 
+    is_full_six = len(segments_info) >= 6
+    if is_full_six:
+        # 当前输入自身即为全六段完整基准文件
+        finalbasis_path = str(basis_path)
+        finalbasis_sha256 = basis_sha256
+        finalbasis_status = "FOUND"
+    else:
+        # 当前输入为部分分段（如 seg1–5）
+        if fb_status == "FOUND":
+            finalbasis_path = str(fb_path)
+            finalbasis_sha256 = fb_sha
+            finalbasis_status = "FOUND"
+        else:
+            finalbasis_path = None
+            finalbasis_sha256 = None
+            finalbasis_status = "NOT_FOUND"
+
     provenance = BasisProvenance(
         basis_path=str(basis_path),
         basis_sha256=basis_sha256,
@@ -561,10 +613,14 @@ def process_census(
         segments=segments_info,
         total_window_seconds=total_window_seconds,
         total_window_hours=total_window_hours,
+        is_full_six_segments=is_full_six,
         finalbasis_searched=True,
-        finalbasis_path=str(fb_path) if fb_path else None,
-        finalbasis_sha256=fb_sha,
-        finalbasis_status=fb_status,
+        finalbasis_path=finalbasis_path,
+        finalbasis_sha256=finalbasis_sha256,
+        finalbasis_status=finalbasis_status,
+        discovered_other_basis_path=str(fb_path) if fb_path else None,
+        discovered_other_basis_sha256=fb_sha,
+        discovered_other_basis_status=fb_status,
     )
 
     # 统计全局指标
@@ -644,9 +700,19 @@ def process_census(
     if degeneracy_status != "HEALTHY":
         overall_verdict = f"【审查结论退化】退化状态={degeneracy_status}，无法形成有效商业集中度裁决。"
     else:
-        # 综合三大维度集中度
+        # 综合三大维度集中度（分段描述由 metadata 动态生成，绝不硬编码 seg1–5）
+        if provenance.segments:
+            seg_names = [s.segment for s in provenance.segments]
+            if len(seg_names) > 1 and seg_names[0].startswith("seg") and seg_names[-1].startswith("seg"):
+                seg_label = f"{seg_names[0]}–{seg_names[-1]}"
+            else:
+                seg_label = ", ".join(seg_names)
+            seg_desc_str = f"分段 {seg_label}，共 {len(provenance.segments)} 段"
+        else:
+            seg_desc_str = "无分段元数据"
+
         overall_verdict = (
-            f"【客观全盘裁决】在实际观测的 {provenance.total_window_hours:.2f} 小时（分段 seg1–5，共 {len(provenance.segments)} 段）内，"
+            f"【客观全盘裁决】在实际观测的 {provenance.total_window_hours:.2f} 小时（{seg_desc_str}）内，"
             f"共检出 {len(deduped_records)} 笔三腿确认套利交易。全网对手历史总已知净利润为 {total_known_net:.4f} USD，"
             f"全盘对手时薪达 {total_rate_usd_per_hour:.4f} USD/h（注意：对手历史已实现利润不等于我方可获得 EV）。"
             f"三个维度显示出差异化聚集特性：Token 三元组 CR5={((token_dim.cr5_ratio or Decimal(0)) * 100):.2f}%，"
@@ -709,6 +775,17 @@ def generate_markdown_report(report: FullCensusReport) -> str:
     pool_dim = report.pool_combo_dimension
     inv_dim = report.invoker_pair_dimension
 
+    # 段名由 metadata 动态生成，绝不写死 seg1–5
+    if p.segments:
+        seg_names = [s.segment for s in p.segments]
+        if len(seg_names) > 1 and seg_names[0].startswith("seg") and seg_names[-1].startswith("seg"):
+            seg_label = f"{seg_names[0]}–{seg_names[-1]}"
+        else:
+            seg_label = ", ".join(seg_names)
+        seg_desc_str = f"分段 {seg_label}，共 {len(p.segments)} 段"
+    else:
+        seg_desc_str = "无分段元数据"
+
     md = []
     md.append("# T010 三腿利润集中度独立审查报告 (ops/tri3)")
     md.append("")
@@ -728,16 +805,31 @@ def generate_markdown_report(report: FullCensusReport) -> str:
     md.append(f"- **主输入文件路径**：`{p.basis_path}`")
     md.append(f"- **主输入文件 SHA256**：`{p.basis_sha256}`")
     md.append(f"- **输入文件原始行数**：`{p.total_raw_lines}` 行（含 `{p.metadata_records}` 行元数据）")
-    md.append(f"- **finalbasis 搜索状态**：`{p.finalbasis_status}`")
-    if p.finalbasis_status == "NOT_FOUND":
-        md.append("  > [!IMPORTANT]")
-        md.append("  > 全盘搜索未发现任何 `finalbasis` 物理文件。本审查确认仅覆盖实际存在的 seg1–5 共 5 个连续分段，**绝不冒充最终 22.643h 全六段**。分母总秒数严格以元数据为准。")
-    else:
-        md.append(f"  - **finalbasis 实际文件**：`{p.finalbasis_path}`")
-        md.append(f"  - **finalbasis SHA256**：`{p.finalbasis_sha256}`")
+    md.append(f"- **覆盖时间窗口元数据**：`{seg_desc_str}`")
     md.append(f"- **分母窗口元数据实际总秒数**：`{p.total_window_seconds}` 秒（合 `{p.total_window_hours:.4f}` 小时）")
     md.append("")
-    md.append("### 2.1 分段窗口明细 (Segments Breakdown)")
+    md.append("### 2.1 当前输入与外部 finalbasis 状态区分")
+    if p.is_full_six_segments:
+        md.append("- **输入基准级别**：`全六段完整基准 (Full Six Segments)`")
+        md.append(f"- **基准说明**：当前输入源包含全部 {len(p.segments)} 个分段（时间跨度 {p.total_window_hours:.4f} 小时），自身即为最终 22.643h 全六段真实物理基准。")
+        if p.discovered_other_basis_status == "FOUND":
+            md.append(f"- **发现的其他外部 basis 文件**：`{p.discovered_other_basis_path}` (SHA256: `{p.discovered_other_basis_sha256}`)")
+        else:
+            md.append("- **其他外部 basis 文件**：未检索到其他外部基准文件。")
+    else:
+        md.append(f"- **输入基准级别**：`部分分段基准 ({seg_desc_str})`")
+        md.append(f"- **基准说明**：当前主输入仅覆盖 {seg_desc_str}，**绝不冒充最终 22.643h 全六段**。分母总秒数严格以元数据为准。")
+        if p.discovered_other_basis_status == "FOUND":
+            md.append(f"- **外部已发现的 finalbasis 物理文件**：`{p.discovered_other_basis_path}`")
+            md.append(f"- **外部 finalbasis SHA256**：`{p.discovered_other_basis_sha256}`")
+            md.append("  > [!NOTE]")
+            md.append("  > 盘中已发现外部全六段 finalbasis 文件，但当前输入保持原 5 段 prefix 独立审查，当前输入与外部发现严格区分。")
+        else:
+            md.append("- **外部 finalbasis 搜索状态**：`NOT_FOUND`")
+            md.append("  > [!IMPORTANT]")
+            md.append("  > 全盘搜索未发现任何外部 `finalbasis` 物理文件。本审查确认仅覆盖实际存在的输入分段，绝不冒充最终 22.643h 全六段。")
+    md.append("")
+    md.append("### 2.2 分段窗口明细 (Segments Breakdown)")
     md.append("| 分段 (Segment) | 起始区块 | 结束区块 | 区块跨度 | 窗口秒数 (s) | ETH/USD 汇率 | 报告标志 |")
     md.append("|---|---:|---:|---:|---:|---:|---|")
     for s in p.segments:
@@ -811,10 +903,19 @@ def generate_markdown_report(report: FullCensusReport) -> str:
     md.append("")
     md.append(f"```text\n{report.overall_dynamic_verdict}\n```")
     md.append("")
-    md.append("### 5.1 关键反直觉事实与风险控制警示")
-    md.append("1. **长尾分布显著**：在池组合与代币三元组维度，CR5 均在 20%~35% 区间，前 5 簇之外仍占据 65%~80% 的利润池，说明链上三腿机会高度分散，单押头部数个池子无法覆盖绝大部分利润空间。")
-    md.append("2. **单笔爆款孤值不可盲目拟合**：头部前 1~2 簇多由单笔极值驱动（样本量 $n=1$，被显式标记 `DEGENERATE_SAMPLE_TOO_SMALL`），不可据此假定其存在持续的高收益率。")
-    md.append("3. **负净交易真实存在**：全盘录得 405 笔负净利润交易（总亏损逾数十美元），证明链上三腿并非无风险套利，竞争对手在拥挤交易中存在由于滑点及 Gas 预估不足导致的亏损，必须引入严格的链下前置保本仿真门槛。")
+    md.append("### 5.1 关键事实与风险控制警示 (由数据动态驱动)")
+    cr5_pool_str = f"{(pool_dim.cr5_ratio * 100):.2f}%" if pool_dim.cr5_ratio is not None else "N/A"
+    cr5_tok_str = f"{(tok_dim.cr5_ratio * 100):.2f}%" if tok_dim.cr5_ratio is not None else "N/A"
+    rem_pool_pct = f"{(100 - (pool_dim.cr5_ratio * 100)):.2f}%" if pool_dim.cr5_ratio is not None else "N/A"
+    rem_tok_pct = f"{(100 - (tok_dim.cr5_ratio * 100)):.2f}%" if tok_dim.cr5_ratio is not None else "N/A"
+    md.append(f"1. **长尾分布特性**：在池组合与代币三元组维度，CR5 分别为 {cr5_pool_str} 与 {cr5_tok_str}，前 5 簇之外分别占据全盘已知净额的 {rem_pool_pct} 与 {rem_tok_pct}，具体分布由各簇数值直接体现。")
+    if tok_dim.top1_stat and tok_dim.top1_stat.is_degenerate:
+        md.append(f"2. **样本量退化孤值警示**：头部 Top1 簇样本量过小 (n={tok_dim.top1_stat.tx_count} < 5)，显式标注 `DEGENERATE_SAMPLE_TOO_SMALL`，不得盲目将其视作可持续常态收益。")
+    elif tok_dim.top1_stat:
+        md.append(f"2. **样本分布状态**：头部 Top1 簇样本量 n={tok_dim.top1_stat.tx_count}，未触发样本过小退化标记。")
+    else:
+        md.append("2. **样本分布状态**：无有效簇统计数据。")
+    md.append(f"3. **负净交易客观记录**：全盘录得 {report.negative_net_count} 笔负净利润交易（累计负利润 {report.negative_net_total_usd:.4f} USD，未截断保留），证明链上套利存在滑点或 Gas 成本超出毛利之实际亏损，必须引入链下保本仿真。")
     md.append("")
 
     return "\n".join(md)
@@ -822,7 +923,7 @@ def generate_markdown_report(report: FullCensusReport) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="T010 三腿利润集中度独立审查工具")
-    parser.add_argument("--basis-file", type=Path, default=DEFAULT_BASIS_GZ, help="T005_basis 输入文件路径 (.jsonl 或 .jsonl.gz)")
+    parser.add_argument("--basis-file", type=Path, default=DEFAULT_BASIS_PATH, help="Basis 输入文件路径 (.jsonl 或 .jsonl.gz)")
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="审查结果 JSON 输出目录")
     parser.add_argument("--report-md", type=Path, default=DEFAULT_REPORT_PATH, help="Markdown 报告输出路径")
     parser.add_argument("--min-sample", type=int, default=DEFAULT_MIN_SAMPLE, help="小样本退化阈值 n (默认 5)")
@@ -831,11 +932,19 @@ def main() -> None:
     # 兼容性检查输入文件
     basis_path = args.basis_file
     if not basis_path.exists():
-        fallback = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t005-newclasses/scratch/T005_basis.jsonl")
-        if fallback.exists():
-            print(f"[INFO] 默认输入 {basis_path} 不存在，回退使用 {fallback}")
-            basis_path = fallback
-        else:
+        fallback_candidates = [
+            DEFAULT_SIX_SEG_BASIS,
+            DEFAULT_FIVE_SEG_BASIS,
+            Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t005-newclasses/scratch/T005_basis.jsonl"),
+        ]
+        found = False
+        for cand in fallback_candidates:
+            if cand.exists():
+                print(f"[INFO] 默认输入 {basis_path} 不存在，回退使用 {cand}")
+                basis_path = cand
+                found = True
+                break
+        if not found:
             print(f"[ERROR] 未找到有效的 basis 输入文件: {basis_path}", file=sys.stderr)
             sys.exit(1)
 

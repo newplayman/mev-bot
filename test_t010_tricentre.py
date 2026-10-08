@@ -249,7 +249,7 @@ def test_zero_denominator_degeneracy(tmp_path: Path) -> None:
 
 
 def test_dynamic_verdict_flipping(tmp_path: Path) -> None:
-    """验证动态裁决能够随 CR5 真实数值翻转，无预先写死结论。"""
+    """验证动态裁决能够随 CR5 真实数值与正负净利客观翻转，无预先写死结论。"""
     # 1. 构造高集中度数据 (CR5 >= 60%)
     recs_high = [
         TxRecord(
@@ -312,9 +312,41 @@ def test_dynamic_verdict_flipping(tmp_path: Path) -> None:
     )
     assert "扁平长尾分散" in dim_flat.dynamic_verdict
 
+    # 3. 构造负净额翻转数据 (total_known_net <= 0)
+    recs_neg = [
+        TxRecord(
+            tx_hash=f"0xneg_{i}",
+            block_number=100,
+            transaction_index=1,
+            segment="seg1",
+            invoker_from="0xa",
+            invoker_to="0xb",
+            swap_count=3,
+            pools=["0xp1", "0xp2", "0xp3"],
+            tokens=["0xt1", "0xt2", "0xt3"],
+            cycle_token="0xt1",
+            validation_status="CONFIRMED",
+            confirmed_gross_usd=Decimal("1"),
+            gas_usd=Decimal("5"),
+            net_usd=Decimal("-4"),
+            touches_hooked=False,
+            venue_combo="v4",
+            canonical_token_triplet="token_cluster_neg",
+            pool_combination="pool_combo_1",
+            invoker_pair="0xa->0xb",
+        )
+        for i in range(5)
+    ]
+    tot_net_neg = sum((r.net_usd for r in recs_neg), Decimal("0"))
+    dim_neg = analyze_dimension(
+        "token", "test", lambda r: r.canonical_token_triplet, recs_neg, tot_net_neg, Decimal("1.0"), min_sample=1
+    )
+    assert "【退化/净利非正】" in dim_neg.dynamic_verdict
+    assert "DEGENERATE_NON_POSITIVE_DENOMINATOR" in dim_neg.dynamic_verdict
 
-def test_three_dimensions_strict_independence() -> None:
-    """测试三大维度完全独立聚合，簇数与 Top 集中度不发生非法交叉相加。"""
+
+def test_three_dimensions_conservation_and_independence() -> None:
+    """测试三大维度完全独立聚合且保持总净额守恒，簇数与 Top 集中度不发生非法交叉相加。"""
     recs = [
         TxRecord(
             tx_hash=f"0x{i}",
@@ -328,8 +360,8 @@ def test_three_dimensions_strict_independence() -> None:
             tokens=[f"0xtoken_{i % 4}"],
             cycle_token="0xcycle",
             validation_status="CONFIRMED",
-            confirmed_gross_usd=Decimal("10"),
-            gas_usd=Decimal("1"),
+            confirmed_gross_usd=Decimal("12"),
+            gas_usd=Decimal("2"),
             net_usd=Decimal("10"),
             touches_hooked=False,
             venue_combo="v4",
@@ -350,18 +382,48 @@ def test_three_dimensions_strict_independence() -> None:
     assert d_pool.total_clusters == 3
     assert d_inv.total_clusters == 2
 
-    # 验证三个维度的净额总和独立等于 120，绝不可加在一起变成 360
-    assert sum(s.known_net_usd for s in d_tok.top5_stats) == Decimal("120")
-    assert sum(s.known_net_usd for s in d_pool.top5_stats) == Decimal("120")
-    assert sum(s.known_net_usd for s in d_inv.top5_stats) == Decimal("120")
+    # 三大维度各自簇净额总和严格等于全盘 total_known_net (120 USD)，分母与总额完全守恒
+    assert sum(s.known_net_usd for s in d_tok.top20_stats) == Decimal("120")
+    assert sum(s.known_net_usd for s in d_pool.top20_stats) == Decimal("120")
+    assert sum(s.known_net_usd for s in d_inv.top20_stats) == Decimal("120")
+
+    # 严禁三大维度交叉相加 (3 * 120 = 360 != 120)
+    assert sum(s.known_net_usd for s in d_tok.top20_stats) + sum(s.known_net_usd for s in d_pool.top20_stats) != Decimal("120")
+
+
+def test_source_sha256_and_provenance(tmp_path: Path) -> None:
+    """验证输入文件 SHA256 哈希计算与数据溯源完整性。"""
+    basis_file = tmp_path / "test_sha.jsonl"
+    meta = {
+        "type": "metadata",
+        "segments": [{"segment": "seg1", "from_block": 100, "to_block": 200, "window_seconds": 3600.0}],
+    }
+    tx1 = make_sample_row(tx_hash="0xsha1", net_usd=10.0)
+    content = json.dumps(meta) + "\n" + json.dumps(tx1) + "\n"
+    basis_file.write_text(content, encoding="utf-8")
+
+    import hashlib
+    expected_sha = hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+    report, recs = process_census(basis_file, finalbasis_search_roots=[tmp_path])
+    assert report.provenance.basis_sha256 == expected_sha
+    assert report.provenance.file_size_bytes == len(content.encode("utf-8"))
+    assert report.provenance.total_raw_lines == 2
+    assert report.provenance.metadata_records == 1
 
 
 def test_real_basis_file_acceptance() -> None:
-    """端到端验收测试：若真实 T005_basis.jsonl.gz 存在，验证其全量审查指标与规范完全吻合。"""
+    """端到端验收测试：真实 T005_basis.jsonl.gz (seg1–5)，验证其审查指标与规范完全吻合。"""
     basis_path = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T005_basis.jsonl.gz")
     if not basis_path.exists():
         pytest.skip("真实环境 T005_basis.jsonl.gz 不存在，跳过实盘全量测试")
 
+    # 1. 验证可注入 search_roots 进行 discovery 隔离：若注入空 roots 则 status 为 NOT_FOUND
+    report_isolated, _ = process_census(basis_path, finalbasis_search_roots=[])
+    assert report_isolated.provenance.finalbasis_status == "NOT_FOUND"
+    assert report_isolated.provenance.discovered_other_basis_status == "NOT_FOUND"
+
+    # 2. 真实 workspace 全量发现审查：检测到盘中实际存在的 6 段 finalbasis
     report, recs = process_census(basis_path)
     assert report.total_eligible_rows == 5892
     assert report.deduplicated_tx_count == 5892
@@ -369,9 +431,13 @@ def test_real_basis_file_acceptance() -> None:
     assert report.total_unknown_count == 15
     assert report.negative_net_count == 405
     assert report.insufficient_tokens_tx_count == 0
-    assert report.provenance.finalbasis_status == "NOT_FOUND"
     assert len(report.provenance.segments) == 5
     assert report.provenance.total_window_hours > Decimal("19.99")
+    # 查 actual discovery 描述，不硬写 workspace NOT_FOUND
+    assert report.provenance.finalbasis_status == "FOUND"
+    assert report.provenance.discovered_other_basis_status == "FOUND"
+    assert "basis_final_six_segments.jsonl" in str(report.provenance.finalbasis_path)
+    assert report.provenance.finalbasis_sha256 == "52964ed7e507003005cb3083af2a944a67519f7f2ec80f864c6011bf20924ed5"
 
     # 三大维度簇数验证
     assert report.token_triplet_dimension.total_clusters == 687
@@ -382,4 +448,26 @@ def test_real_basis_file_acceptance() -> None:
     assert report.total_known_net_usd > Decimal("1340.0")
     assert report.total_rate_usd_per_hour is not None
     assert report.total_rate_usd_per_hour > Decimal("65.0")
+
+
+def test_real_final_six_basis_acceptance() -> None:
+    """端到端验收测试：真实全六段 basis_final_six_segments.jsonl 指标核对。"""
+    six_path = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_seg6_extraction/basis_final_six_segments.jsonl")
+    if not six_path.exists():
+        pytest.skip("真实环境 basis_final_six_segments.jsonl 不存在，跳过实盘全量测试")
+
+    report, recs = process_census(six_path)
+    assert report.total_eligible_rows == 6640
+    assert report.deduplicated_tx_count == 6640
+    assert report.conflicts_count == 0
+    assert report.total_unknown_count == 30
+    assert report.negative_net_count == 457
+    assert report.insufficient_tokens_tx_count == 0
+    assert len(report.provenance.segments) == 6
+    assert report.provenance.total_window_seconds == Decimal("81514.862476403")
+    assert report.provenance.basis_sha256 == "52964ed7e507003005cb3083af2a944a67519f7f2ec80f864c6011bf20924ed5"
+    assert report.total_known_net_usd == Decimal("1584.868311403626605903448")
+    assert report.provenance.finalbasis_status == "FOUND"
+    assert report.provenance.is_full_six_segments is True
+    assert "seg1–seg6" in report.overall_dynamic_verdict
 
