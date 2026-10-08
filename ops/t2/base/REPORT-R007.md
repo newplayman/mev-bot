@@ -1,8 +1,8 @@
-[DONE] R-007 OP 公共池已解除暂停；PublicNode 低频实测 chainId=10、eth_getLogs跨度1000成功、factory只读枚举成功。
-证据：factory `totalPairs()`=74，抽样 indices 71–73；factory近端PairCreated与3个pair的Swap日志窗口均为0条。
-机会结论：当前没有近期swap/receipt或扣费后收益证据；不扫描Alchemy历史，也不将WETH自输入输出pair误判为机会。
-下一步：T-003b可据具体请求ID决定后续只读复核；archive、trace、OP WS均未验证。
-用量：18:20:28–18:21:48Z ledger窗口共25次公共begin（含自动健康/链ID探测）；该窗口Alchemy调用与OP交易均为0。
+[DONE] R-007 OP 公共池已验证 chainId=10、单次1000块日志查询和factory只读枚举；74地址OR过滤单窗返回HTTP403。
+证据：factory `totalPairs()`=74，全部pair索引经RpcPool获取；未发后9窗，未使用Alchemy。
+机会结论：首个三pair小样本及factory近端日志为0成交；现没有OP swap/receipt或净利润证据。
+下一步：停止大OR历史探测，少量view核同币pair当前折价；74地址OR限制未知，不以本次403推断通用跨度能力。
+用量：18:20:28–18:21:48Z 25 begin；18:23:26–18:26:08Z 新增80 begin；第二窗中75次为74 pair factory只读枚举及totalPairs。
 
 ## 端点与验证
 
@@ -39,3 +39,9 @@
 - 全部请求经 `RpcPool` 和新 event ledger `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests_20261008T1820.jsonl`，固定 UA，PublicNode 0.5 RPS；未使用 Alchemy。自动健康探测包含在25个begin中（16次目标调用、9次自动检查）。
 - `eth_getLogs` 1000-block测试 `[157941428,157942427]`：PoolTogether官方 OP factory PairCreated topic返回0条，request_id `c57c6119b78e4b7badcc3e280ee43fd9`；对抽样pair Swap topic返回0条，request_id `9853691b1b7b49c8b0e0a1f33686080c`。因此成功跨度只表示该单次请求未触发错误，不表示跨全链通用支持或日志覆盖完整。
 - 官方factory `totalPairs()`=74（request `6414f21345c34c3f82854029a0097d11`）；读取最新三个已创建pair索引71–73及其 `tokenIn()`、`tokenOut()`、`maxAmountOut()`。raw响应和每次 request/attempt IDs分别在外置 `op_factory_nearhead_logs.json`、`op_factory_pairs_sample.json`、`op_pair_market_sample.json`。pair `0xe288…698c` 的tokenIn/tokenOut都返回OP WETH，虽 `maxAmountOut` raw非零，仍属待核疑点，不视为可交易机会。其余两pair maxAmountOut为0。无近期Swap logs，receipt数量0；净收益未知。
+
+## OP 74-pair OR 查询checkpoint（2026-10-08 UTC）
+
+- 使用PublicNode/RpcPool取得factory `totalPairs()`=74及全部74个 `allPairs(index)` 地址；head为 `0x96a0341`。
+- 对74地址数组及官方 `SwappedExactAmountOut` topic作1000-block近端窗口 `[157941594,157942593]` 查询，HTTP 403；ledger request_id `349d8a74be924ee2bb6cf3e449d8a96c`、attempt_id `b45a1558e1ed4576a3901d4f3b8f962b`。只发出首个窗口，余9窗未发。此前3地址OR的1000窗口成功，因此此错误仅说明本次大地址过滤被拒，最大可接受地址数/原因仍未知，不能说公共源普遍不支持logs。
+- 全部74个地址及各 `allPairs` attempt IDs已保留在外置 `op_all74_swap_10windows.json`；该请求错误元信息已按canonical ledger补入checkpoint artifact。没有Alchemy调用或OP交易。
