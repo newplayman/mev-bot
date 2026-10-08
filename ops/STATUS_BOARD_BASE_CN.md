@@ -22,3 +22,4 @@
 | t2-base | 2026-10-08T18:53Z | R006接续：三条luna-medium继续，不等待一级 | t004_morpho清算、t003b_blockscout订单、t005_pool小量DEX流动性核验；PID1193/81174沿用 | 目前无待批；PRO已授权但TLS失败，不重复；未证明可达正净利，01Z窗口与既定限额不变 |
 | t2-base | 2026-10-08T19:12Z | R006夜间继续，R009 OP免费PRO恢复已派发 | 三条luna-medium：Morpho近端、UniswapX非独占筛查、OP地址历史；两单Fill已验收但首次观察晚12.18/2.03秒 | Base402不付费；暂无新增待批；未证明可达正净利 |
 | t2-base | 2026-10-08T19:26Z | [DONE] OP单pair801tx分页及UniswapX第三Fill验收；夜间采样继续 | OP最终cursor null，3笔执行者样本；A4A2首观察早fill0.704s、后续缓存晚30.328s | OP receipt两次403，不重试；真实净利unknown，无新增待批 |
+| t2-base | 2026-10-08T20:12Z | [DONE] R006阶段交付已合并；夜间采样继续 | PID1193累计19轮/1独立tx，PID81174累计217GET/727114bytes，均0连续失败；三级各自监控至停止边界 | OP801tx、UX5例均pre-decay，未证真实正净利；暂无待批，最晚01Z |

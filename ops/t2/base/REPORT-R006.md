@@ -15,3 +15,5 @@
 R009已读派发：一级修复网络后，OP PRO可用、Base需要付费。t005_pool接OP地址级历史小批量普查，限100 PRO/20公共RPC/1Alchemy兜底、30分钟、100MB、三连失败停止；先factory再既有pair，记录覆盖缺口。Base继续公共池，三级不碰代理配置。既有TLS失败留作过去事实，不再作为OP当前阻塞。
 
 后续验收：OP e158e7c4取得一个WETH/WETH pair 801条/801tx，最终cursor null；仅3笔tx.from样本，不称74pair全覆盖，两receipt HTTP403在统一台账已核。UniswapX c4772f50累计5笔terminal/receipt/Fill/header匹配：全部pre-decay，cbBTC/WETH在fill后282秒仍曾报open。A4A2官方ABI离线解出25bps软独占覆盖且实付金额精确匹配；额外第三方代币约0.243503 USDC的同笔兑换代理值并非真实净USD利润。停止逐单追逐相同缓存模式，继续低成本被动样本和Morpho新独立清算。
+
+20:12Z实际检查点：ps仍见PID1193/81174；Morpho累计19轮、独立tx1（seed）、0连续失败；UniswapX217 GET、727114bytes、0连续失败。两条luna-medium已明确持续监控至既定deadline/目标/预算/失败边界，届时在独立工作树提交实际停止证据；未来结果尚未验收。本阶段不宣布夜间采样完成。
