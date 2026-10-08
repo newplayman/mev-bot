@@ -45,6 +45,43 @@ def test_owner_rejects_zero_start_budget_and_p4_without_authorization(tmp_path, 
     assert not (run / owner_module.AUTH_SENTINEL).exists()
 
 
+def test_owner_hard_deadline_terminates_only_started_children(tmp_path, monkeypatch):
+    package = tmp_path / "package"
+    scripts = package / "tools" / "chain_census"
+    scripts.mkdir(parents=True)
+    (package / "feed_source_proof.json").write_text("{}\n")
+    gate = scripts / "nodeonly_supervisor.py"
+    gate.write_text(
+        "import argparse,json,time\n"
+        "from pathlib import Path\n"
+        "p=argparse.ArgumentParser();p.add_argument('--work-dir');a,_=p.parse_known_args()\n"
+        "d=Path(a.work_dir);(d/'gate_readiness.json').write_text(json.dumps({'verified_epoch':time.time(),'gate_bound':True,'healthy_observed':True,'gate_port':18600}))\n"
+        "while True: time.sleep(.1)\n"
+    )
+    collector = scripts / "t009_shadowfiller.py"
+    collector.write_text(
+        "import json,time,sys\n"
+        "from pathlib import Path\n"
+        "args=sys.argv; health=Path(args[args.index('--health-file')+1])\n"
+        "while True:\n"
+        " health.write_text(json.dumps({'healthy':True,'timestamp_wall':time.time(),'raw_metrics':{'disk_avail_ratio':0.5},'mode':'NODE_ONLY_WITH_LOG_GUARD','feed_relative_lag':None}))\n"
+        " time.sleep(.1)\n"
+    )
+    run = tmp_path / "run"
+    run.mkdir()
+    monkeypatch.setattr(owner_module, "COLLECTOR_SECONDS", 1)
+    monkeypatch.setattr(owner_module, "GATE_SECONDS", 1)
+    monkeypatch.setattr(owner_module, "PREP_MARGIN_SECONDS", 0)
+    monkeypatch.setattr(owner_module, "HARD_DEADLINE", __import__("time").time() + 2.5)
+    args = Namespace(work_dir=str(run), package_root=str(package), deps=str(tmp_path),
+                     p4_marker=str(tmp_path / "P4_WINDOW"), docker_container="nitro", ss_use_sudo=False)
+
+    assert owner_module.owner(args) == 0
+    state = json.loads((run / "owner_state.json").read_text())
+    assert state["exit_reason"] == "HARD_DEADLINE_REACHED"
+    assert state["collector_exit_code"] is not None
+    assert state["gate_supervisor_exit_code"] is not None
+
 def test_readiness_is_fresh_and_requires_both_health_and_bound_port(tmp_path):
     path = tmp_path / "gate_readiness.json"
     now = 100.0
