@@ -2953,6 +2953,7 @@ name = "rh_sender"
 version = "0.1.0"
 dependencies = [
  "hex",
+ "libc",
  "rcgen",
  "reqwest",
  "rh_ctl",
@@ -2963,6 +2964,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tiny-keccak",
  "tracing",
+ "url",
  "webpki-roots 1.0.9",
 ]
 

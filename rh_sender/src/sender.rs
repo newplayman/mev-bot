@@ -1,13 +1,15 @@
 //! Transaction Sender - the single broadcast choke point and pre-warmed connection manager.
 
-use crate::connection::{PreWarmedConnection, PREALLOC_BUFFER_SIZE};
-use crate::types::{
-    HaltedLatch, LiveKeys, Mode, Permit, SendError, SendOutcome, SignedRawTx,
-};
+#[cfg(feature = "test-mock")]
+use crate::broadcast::BroadcastConfig;
+#[cfg(any(feature = "live", feature = "test-mock"))]
+use crate::broadcast::{BroadcastConfigError, ParallelBroadcaster};
+use crate::connection::{PREALLOC_BUFFER_SIZE, PreWarmedConnection};
+use crate::types::{HaltedLatch, LiveKeys, Mode, Permit, SendError, SendOutcome, SignedRawTx};
 use rustls::ClientConfig;
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender as MpscSender};
+use std::sync::mpsc::{Receiver, Sender as MpscSender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -16,7 +18,6 @@ use std::time::{Duration, Instant};
 pub const ALLOWED_HOST: &str = "sequencer.mainnet.chain.robinhood.com";
 /// The only allowed sequencer port in production.
 pub const ALLOWED_PORT: u16 = 443;
-
 
 /// Error creating Sender instance.
 #[derive(Debug, thiserror::Error, PartialEq, Eq, Clone)]
@@ -29,7 +30,9 @@ pub enum SenderConfigError {
     ResolutionFailed(String),
     #[error("connection failed: {0}")]
     ConnectionFailed(String),
-    #[error("critical safety check: Live sender refused because TEST_BYPASSES_COMPILED is true in this build")]
+    #[error(
+        "critical safety check: Live sender refused because TEST_BYPASSES_COMPILED is true in this build"
+    )]
     TestBypassesCompiled,
     #[error("TLS configuration error: {0}")]
     TlsConfigError(String),
@@ -81,6 +84,8 @@ pub struct Sender {
     shutdown: Arc<AtomicBool>,
     reconnect_counter: Arc<AtomicU64>,
     keep_alive_stats: Arc<crate::types::KeepAliveStatsTracker>,
+    #[cfg(any(feature = "live", feature = "test-mock"))]
+    parallel_broadcast: Option<ParallelBroadcaster>,
     _worker_threads: Vec<JoinHandle<()>>,
 }
 
@@ -140,10 +145,11 @@ pub fn refuse_mode_host_accepted_in_test_build(host: &str) -> bool {
 pub fn build_production_tls_config() -> Result<Arc<ClientConfig>, rustls::Error> {
     let mut root_store = rustls::RootCertStore::empty();
     root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let client_config = ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-        .with_safe_default_protocol_versions()?
-        .with_root_certificates(root_store)
-        .with_no_client_auth();
+    let client_config =
+        ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+            .with_safe_default_protocol_versions()?
+            .with_root_certificates(root_store)
+            .with_no_client_auth();
     Ok(Arc::new(client_config))
 }
 
@@ -158,7 +164,10 @@ impl Sender {
     /// or loopback target in Refuse mode for drill and test verification.
     /// TEST-NET ranges and unspecified addresses are only accepted under
     /// cfg(any(test, feature = "test-mock")).
-    pub fn new(config: SenderConfig, live_keys: Option<LiveKeys>) -> Result<Self, SenderConfigError> {
+    pub fn new(
+        config: SenderConfig,
+        live_keys: Option<LiveKeys>,
+    ) -> Result<Self, SenderConfigError> {
         // Defense in depth: a binary that carries test bypasses must never build a LIVE sender.
         #[cfg(any(feature = "live", feature = "test-mock", test))]
         if config.mode == Mode::Live && crate::types::TEST_BYPASSES_COMPILED {
@@ -171,7 +180,8 @@ impl Sender {
         // Test/test-mock: also accept TEST-NET (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24)
         // and unspecified (0.0.0.0, ::).
         #[cfg(any(test, feature = "test-mock"))]
-        let is_refuse_safe_target = config.mode == Mode::Refuse && is_loopback_or_testnet(&config.host);
+        let is_refuse_safe_target =
+            config.mode == Mode::Refuse && is_loopback_or_testnet(&config.host);
         #[cfg(not(any(test, feature = "test-mock")))]
         let is_refuse_safe_target = config.mode == Mode::Refuse && is_loopback_only(&config.host);
 
@@ -186,7 +196,9 @@ impl Sender {
             .to_socket_addrs()
             .map_err(|e| SenderConfigError::ResolutionFailed(e.to_string()))?
             .next()
-            .ok_or_else(|| SenderConfigError::ResolutionFailed("no socket addresses found".to_string()))?;
+            .ok_or_else(|| {
+                SenderConfigError::ResolutionFailed("no socket addresses found".to_string())
+            })?;
 
         let tls_config = build_production_tls_config()
             .map_err(|e| SenderConfigError::TlsConfigError(e.to_string()))?;
@@ -301,6 +313,8 @@ impl Sender {
             shutdown,
             reconnect_counter,
             keep_alive_stats,
+            #[cfg(any(feature = "live", feature = "test-mock"))]
+            parallel_broadcast: None,
             _worker_threads: worker_threads,
         })
     }
@@ -355,6 +369,44 @@ impl Sender {
         self.last_built_bytes.lock().unwrap().clone()
     }
 
+    /// Enables the explicitly configured multi-endpoint route. The default
+    /// sender leaves this unset and follows the original ALLOWED_HOST socket
+    /// path. Constructing workers performs no endpoint network requests.
+    #[cfg(feature = "live")]
+    pub fn enable_parallel_broadcast(
+        &mut self,
+        config: crate::broadcast::BroadcastPreparedConfig,
+    ) -> Result<(), BroadcastConfigError> {
+        if self.parallel_broadcast.is_some() {
+            return Err(BroadcastConfigError::InvalidConfig);
+        }
+        self.parallel_broadcast = Some(ParallelBroadcaster::new(config));
+        Ok(())
+    }
+
+    /// Loopback TLS-root injection for offline sender tests only.
+    #[cfg(feature = "test-mock")]
+    pub fn enable_parallel_broadcast_test(
+        &mut self,
+        config: BroadcastConfig,
+        roots: Vec<Vec<u8>>,
+    ) -> Result<(), BroadcastConfigError> {
+        if self.parallel_broadcast.is_some() {
+            return Err(BroadcastConfigError::InvalidConfig);
+        }
+        self.parallel_broadcast = Some(ParallelBroadcaster::new_test_mock(config, roots)?);
+        Ok(())
+    }
+
+    /// Sanitized observations from the configured endpoint workers.
+    #[cfg(any(feature = "live", feature = "test-mock"))]
+    pub fn broadcast_observations(&self) -> Vec<crate::broadcast::EndpointObservation> {
+        self.parallel_broadcast
+            .as_ref()
+            .map(ParallelBroadcaster::observations)
+            .unwrap_or_default()
+    }
+
     /// Returns the number of background reconnection events performed by the maintenance thread.
     pub fn reconnect_count(&self) -> u64 {
         self.reconnect_counter.load(Ordering::SeqCst)
@@ -402,7 +454,10 @@ impl Sender {
     ) -> Result<SendOutcome, SendError> {
         // 1. Check halted latch
         if self.halted.is_halted() {
-            let reason = self.halted.reason().unwrap_or_else(|| "previous failure".to_string());
+            let reason = self
+                .halted
+                .reason()
+                .unwrap_or_else(|| "previous failure".to_string());
             return Err(SendError::Halted(format!("sender is halted: {}", reason)));
         }
 
@@ -488,11 +543,46 @@ impl Sender {
         // 5. Live mode keys & permit checks
         let effective_keys = live_keys.or(self.live_keys.as_ref());
         if effective_keys.is_none() {
-            return Err(SendError::Refused("missing LiveKeys token in live mode".to_string()));
+            return Err(SendError::Refused(
+                "missing LiveKeys token in live mode".to_string(),
+            ));
         }
 
         if !cli_confirmed {
-            return Err(SendError::Refused("missing CLI confirmation flag in live mode".to_string()));
+            return Err(SendError::Refused(
+                "missing CLI confirmation flag in live mode".to_string(),
+            ));
+        }
+
+        // The opt-in route keeps the exact permit, arm, confirmation, halt,
+        // and shutdown choke-point checks above. It sends the same signed
+        // JSON-RPC body and returns only after a matching acceptance response.
+        #[cfg(any(feature = "live", feature = "test-mock"))]
+        if let Some(broadcaster) = &self.parallel_broadcast {
+            if permit.shutdown_requested() {
+                return Err(SendError::Refused(
+                    "shutdown requested before transaction broadcast".to_string(),
+                ));
+            }
+            *self.last_built_bytes.lock().unwrap() = json_body.as_bytes().to_vec();
+            return match broadcaster.broadcast(json_body, &tx.tx_hash, req_id) {
+                Ok((endpoint_idx, payload_bytes, latency_ns)) => Ok(SendOutcome {
+                    order_id: tx.order_id.clone(),
+                    tx_hash: tx.tx_hash.clone(),
+                    bytes_written: 0,
+                    latency_ns,
+                    // No pre-warmed socket slot was used; report endpoint
+                    // identity separately and retain the legacy field shape.
+                    connection_idx: 0,
+                    broadcast_endpoint_idx: Some(endpoint_idx),
+                    payload_bytes: Some(payload_bytes),
+                }),
+                Err(reason) => {
+                    self.halted
+                        .trip("parallel broadcast failed; transaction outcome is ambiguous");
+                    Err(SendError::BroadcastAmbiguous(reason))
+                }
+            };
         }
 
         // 6. Select a healthy pre-warmed connection without inline reconnect
@@ -537,9 +627,9 @@ impl Sender {
 
         self.active_conn_idx = (conn_idx + 1) % 2;
 
-        let mut conn_guard = conn_arc.lock().map_err(|_| {
-            SendError::Transport("failed to acquire connection lock".to_string())
-        })?;
+        let mut conn_guard = conn_arc
+            .lock()
+            .map_err(|_| SendError::Transport("failed to acquire connection lock".to_string()))?;
 
         let conn = match conn_guard.as_mut() {
             Some(c) if c.is_healthy() => c,
@@ -582,6 +672,8 @@ impl Sender {
             bytes_written,
             latency_ns,
             connection_idx: conn_idx,
+            broadcast_endpoint_idx: None,
+            payload_bytes: None,
         })
     }
 }
@@ -613,14 +705,18 @@ fn run_reader_loop(
                 let conn = match conn_guard.as_mut() {
                     Some(c) => c,
                     None => {
-                        halted.trip(&format!("missing connection: slot {} empty", item.connection_idx));
+                        halted.trip(&format!(
+                            "missing connection: slot {} empty",
+                            item.connection_idx
+                        ));
                         continue;
                     }
                 };
 
                 match conn.read_http_response() {
                     Ok((status, body)) => {
-                        let classification = crate::classify::classify_response(status, &body, &item.tx_hash);
+                        let classification =
+                            crate::classify::classify_response(status, &body, &item.tx_hash);
                         if classification.should_halt() {
                             let snippet: String = body.chars().take(200).collect();
                             halted.trip(&format!(
@@ -696,7 +792,8 @@ fn run_maintenance_loop(params: MaintenanceParams) {
 
             if needs_reconnect {
                 // Re-establish OFF the hot path with a fresh TLS handshake
-                if let Ok(new_conn) = PreWarmedConnection::connect(addr, &host, tls_config.clone(), idx)
+                if let Ok(new_conn) =
+                    PreWarmedConnection::connect(addr, &host, tls_config.clone(), idx)
                     && let Ok(mut guard) = conn_arc.lock()
                 {
                     *guard = Some(new_conn);
@@ -706,7 +803,8 @@ fn run_maintenance_loop(params: MaintenanceParams) {
                 && let Ok(mut guard) = conn_arc.try_lock()
                 && let Some(ref mut conn) = *guard
                 && conn.is_healthy()
-                && now.duration_since(conn.last_activity()) >= crate::connection::KEEP_ALIVE_IDLE_INTERVAL
+                && now.duration_since(conn.last_activity())
+                    >= crate::connection::KEEP_ALIVE_IDLE_INTERVAL
             {
                 keep_alive_stats.record_sent();
                 match conn.send_keep_alive_ping() {

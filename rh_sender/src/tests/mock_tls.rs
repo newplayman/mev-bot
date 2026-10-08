@@ -154,7 +154,7 @@ fn test_conditional_request_bytes() {
         order_id: tx.order_id.clone(),
         quote_block: 100,
         head_block: 100,
-            now_unix: 1.0,
+        now_unix: 1.0,
         nonce: tx.nonce,
         worst_case_wei: 1000,
     };
@@ -170,7 +170,10 @@ fn test_conditional_request_bytes() {
     let built_bytes = sender.last_built_request_bytes();
     let built_str = String::from_utf8_lossy(&built_bytes);
 
-    let expected_cond_method = format!("\"method\":\"{}_{}Conditional\"", "eth", "sendRawTransaction");
+    let expected_cond_method = format!(
+        "\"method\":\"{}_{}Conditional\"",
+        "eth", "sendRawTransaction"
+    );
     assert!(built_str.contains(&expected_cond_method));
     assert!(built_str.contains(r#"{"timestampMax":1730000000}"#));
     assert!(built_str.contains("0x02aabb"));
@@ -202,7 +205,9 @@ fn test_negative_tls_wrong_certificate_rejected() {
     );
     let err_str = sender_res.err().unwrap().to_string();
     assert!(
-        err_str.contains("certificate not valid for name") || err_str.contains("invalid peer certificate") || err_str.contains("connection failed"),
+        err_str.contains("certificate not valid for name")
+            || err_str.contains("invalid peer certificate")
+            || err_str.contains("connection failed"),
         "Unexpected error: {err_str}"
     );
 }

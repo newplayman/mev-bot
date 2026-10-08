@@ -3,6 +3,8 @@
 #[cfg(all(feature = "live", any(feature = "test-mock", feature = "perf")))]
 compile_error!("feature 'live' is mutually exclusive with test-mock / perf");
 
+#[cfg(any(feature = "live", feature = "test-mock"))]
+pub(crate) mod broadcast;
 pub mod classify;
 pub(crate) mod connection;
 pub mod sender;
@@ -12,18 +14,23 @@ pub mod types;
 #[cfg(feature = "test-mock")]
 pub mod mock_server;
 
-pub use classify::{
-    classify_chain_id_response, classify_keep_alive_response, classify_receipt, classify_response,
-    ARB_SKIPPED_TOPIC0, EXPECTED_CHAIN_ID_HEX, EXPECTED_CHAIN_ID_NUM,
+#[cfg(any(feature = "live", feature = "test-mock"))]
+pub use broadcast::{
+    ApiKeyHeader, BroadcastConfig, BroadcastConfigError, BroadcastEndpointConfig,
+    BroadcastPreparedConfig, EndpointObservation, EndpointResultKind,
 };
-pub use sender::{
-    build_production_tls_config, Sender, SenderConfig, SenderConfigError, ALLOWED_HOST, ALLOWED_PORT,
+pub use classify::{
+    ARB_SKIPPED_TOPIC0, EXPECTED_CHAIN_ID_HEX, EXPECTED_CHAIN_ID_NUM, classify_chain_id_response,
+    classify_keep_alive_response, classify_receipt, classify_response,
 };
 #[cfg(any(test, feature = "test-mock"))]
 pub use sender::refuse_mode_host_accepted_in_test_build;
+pub use sender::{
+    ALLOWED_HOST, ALLOWED_PORT, Sender, SenderConfig, SenderConfigError,
+    build_production_tls_config,
+};
 pub use tracker::{
-    ReceiptCallback, ReceiptTracker, DEFAULT_LOCAL_NODE_URL, RECEIPT_POLL_INTERVAL,
-    RECEIPT_TIMEOUT,
+    DEFAULT_LOCAL_NODE_URL, RECEIPT_POLL_INTERVAL, RECEIPT_TIMEOUT, ReceiptCallback, ReceiptTracker,
 };
 pub use types::{
     ConnectionSnapshot, HaltedLatch, KeepAliveClassification, KeepAliveStatsReport, LiveKeyError,
@@ -33,4 +40,3 @@ pub use types::{
 
 #[cfg(test)]
 mod tests;
-

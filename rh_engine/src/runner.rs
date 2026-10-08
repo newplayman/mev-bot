@@ -12,12 +12,12 @@
 
 use crate::canonical_batch::{CanonicalBatchWorker, WorkerConfig};
 use crate::converter::node_full_log_to_raw_log_with_wall;
-use crate::diag_writer::{assert_funds_paths_outside_diag, AuxDiagWriter, DiagWriterConfig};
+use crate::diag_writer::{AuxDiagWriter, DiagWriterConfig, assert_funds_paths_outside_diag};
 use crate::live_rpc::{LiveRpc, LiveRpcConfig};
 use crate::order_adapter::OrderAdapterConfig;
 use crate::order_flow::{
-    spawn_gas_price_refresher, spawn_nonce_poller, AuxOutcomeJob, FeedArrivals, GasPriceCache,
-    NonceCache, OrderPath, OrderStamps, GAS_PRICE_TTL_MS,
+    AuxOutcomeJob, FeedArrivals, GAS_PRICE_TTL_MS, GasPriceCache, NonceCache, OrderPath,
+    OrderStamps, spawn_gas_price_refresher, spawn_nonce_poller,
 };
 use crate::pool_whitelist::PoolWhitelist;
 use crate::safety::assert_backdoor_build_is_offline;
@@ -33,12 +33,12 @@ use rh_ctl::flock::StateFlock;
 use rh_ctl::gate::{Gate, GateConfig};
 use rh_ctl::journal::PresendJournal;
 use rh_ctl::kill_file::KillFileChecker;
-use rh_ctl::server::{verify_parent_dir, ControlPlaneServer, ServerConfig};
+use rh_ctl::server::{ControlPlaneServer, ServerConfig, verify_parent_dir};
 use rh_ctl::tracker::OutcomeTracker;
 
+use rh_sender::Sender;
 #[cfg(feature = "test-mock")]
 use rh_sender::mock_server::MockTlsServer;
-use rh_sender::Sender;
 #[cfg(feature = "test-mock")]
 use rh_sender::{LiveKeys, SenderConfig};
 #[cfg(feature = "test-mock")]
@@ -48,7 +48,7 @@ use rh_submit::path_safety::verify_paths_safe;
 use rh_submit::{SubmitMode, Submitter};
 
 use rh_hotpath::event::HotpathEvent;
-use rh_hotpath::node::{run_node_ingest, NodeIngestConfig};
+use rh_hotpath::node::{NodeIngestConfig, run_node_ingest};
 use rh_hotpath::stats::LiveCounters;
 #[cfg(all(feature = "test-mock", debug_assertions))]
 use rh_replay::block_batch::VerifiedBlockBatch;
@@ -58,7 +58,7 @@ use rh_replay::loader::load_watchlist;
 use rh_replay::pipeline::{LogOutcome, Pipeline};
 use rh_replay::replay::V4_POOL_MANAGER_ADDRESS;
 use rh_replay::rpc::RpcClient;
-use rh_replay::types::{format_address, PairPersistenceTable, PoolId, TaxCache};
+use rh_replay::types::{PairPersistenceTable, PoolId, TaxCache, format_address};
 
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -69,9 +69,9 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{channel, sync_channel, Receiver, Sender as StdSender, SyncSender};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, Sender as StdSender, SyncSender, channel, sync_channel};
 use std::time::{Duration, Instant, SystemTime};
 
 #[cfg(feature = "test-mock")]
@@ -257,6 +257,11 @@ pub struct RunArgs {
     /// Operational mode: refuse | shadow | mock-live; live is available only with feature `live`.
     #[arg(long)]
     pub mode: String,
+
+    /// Optional JSON file with public HTTPS broadcast endpoint URLs and API-key file references.
+    /// Absent by default; enabled only in a production live build.
+    #[arg(long)]
+    pub broadcast_config: Option<PathBuf>,
 
     /// Quote only after a complete canonical block batch has been verified.
     /// Defaults to the existing per-log path for compatibility.
@@ -742,6 +747,28 @@ fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<Execu
 
 pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<serde_json::Value> {
     let mode = EngineMode::parse(&args.mode).map_err(|e| anyhow::anyhow!(e))?;
+    if args.broadcast_config.is_some() {
+        #[cfg(feature = "live")]
+        {
+            anyhow::ensure!(
+                mode == EngineMode::Live,
+                "--broadcast-config requires --mode live"
+            );
+            #[cfg(any(feature = "test-mock", test))]
+            anyhow::bail!("--broadcast-config is disabled in test/refuse builds");
+        }
+        #[cfg(not(feature = "live"))]
+        anyhow::bail!("--broadcast-config requires a production live build");
+    }
+    // Validate only public config shape before safety gates. URL/auth values
+    // referenced by the environment are intentionally resolved after L2 gates.
+    #[cfg(all(feature = "live", not(test)))]
+    let mut parallel_broadcast_config = args
+        .broadcast_config
+        .as_deref()
+        .map(rh_sender::BroadcastConfig::read)
+        .transpose()
+        .map_err(|error| anyhow::anyhow!("invalid broadcast configuration: {}", error))?;
     anyhow::ensure!(
         args.shadow_candidates_out.is_none() || mode == EngineMode::Shadow,
         "--shadow-candidates-out is allowed only with --mode shadow"
@@ -814,7 +841,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     };
     // D9: a missing --pool-whitelist refuses to start (Python: an empty whitelist is fail-closed).
     if args.pool_whitelist.is_none() {
-        anyhow::bail!("D9 startup error: --pool-whitelist is required in every mode (missing => refuse to start)");
+        anyhow::bail!(
+            "D9 startup error: --pool-whitelist is required in every mode (missing => refuse to start)"
+        );
     }
 
     let kill_file = args
@@ -1455,25 +1484,6 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         None
     };
 
-    #[cfg(all(feature = "live", not(test)))]
-    let sender: Option<Sender> = if mode == EngineMode::Live {
-        let sender_cfg = rh_sender::SenderConfig {
-            mode: rh_sender::Mode::Live,
-            host: rh_sender::ALLOWED_HOST.to_string(),
-            port: rh_sender::ALLOWED_PORT,
-            enable_keep_alive_pinger: true,
-        };
-        Some(
-            Sender::new(sender_cfg, None)
-                .map_err(|e| anyhow::anyhow!("Failed to create live Sender: {:?}", e))?,
-        )
-    } else {
-        None
-    };
-
-    #[cfg(all(not(feature = "test-mock"), not(feature = "live")))]
-    let sender: Option<Sender> = None;
-
     #[cfg(feature = "live")]
     let live_keys = if mode == EngineMode::Live {
         Some(rh_sender::LiveKeys::load().map_err(|e| anyhow::anyhow!("L2 armed check: {}", e))?)
@@ -1482,6 +1492,38 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     };
     #[cfg(not(feature = "live"))]
     let live_keys = None;
+
+    // Resolve URL/auth environment references after the complete live gate and
+    // key load, but before Sender::new opens its first sequencer connection.
+    #[cfg(all(feature = "live", not(test)))]
+    let prepared_broadcast_config = parallel_broadcast_config
+        .take()
+        .map(rh_sender::BroadcastConfig::prepare)
+        .transpose()
+        .map_err(|error| anyhow::anyhow!("invalid broadcast configuration: {}", error))?;
+
+    #[cfg(all(feature = "live", not(test)))]
+    let sender: Option<Sender> = if mode == EngineMode::Live {
+        let sender_cfg = rh_sender::SenderConfig {
+            mode: rh_sender::Mode::Live,
+            host: rh_sender::ALLOWED_HOST.to_string(),
+            port: rh_sender::ALLOWED_PORT,
+            enable_keep_alive_pinger: true,
+        };
+        let mut sender = Sender::new(sender_cfg, None)
+            .map_err(|e| anyhow::anyhow!("Failed to create live Sender: {:?}", e))?;
+        if let Some(config) = prepared_broadcast_config {
+            sender
+                .enable_parallel_broadcast(config)
+                .map_err(|error| anyhow::anyhow!("invalid broadcast configuration: {}", error))?;
+        }
+        Some(sender)
+    } else {
+        None
+    };
+
+    #[cfg(all(not(feature = "test-mock"), not(feature = "live")))]
+    let sender: Option<Sender> = None;
 
     // 13. Submitter setup
     let mut submitter = match signer {
@@ -2136,7 +2178,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                                         "startup-catchup",
                                                     )
                                                 {
-                                                    eprintln!("[block-final] startup catch-up continuation rejected: {reason}");
+                                                    eprintln!(
+                                                        "[block-final] startup catch-up continuation rejected: {reason}"
+                                                    );
                                                     gate.halt("BLOCK_FINAL_QUEUE_OVERFLOW");
                                                     stop_flag.store(true, Ordering::SeqCst);
                                                 } else {
@@ -2150,14 +2194,20 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                         startup_catchup_ready = true;
                                         startup_catchup_started = None;
                                         startup_catchup_inflight = false;
-                                        eprintln!("[block-final] startup_ready block={block} latest_head={latest_head} state_only=true candidates=0");
+                                        eprintln!(
+                                            "[block-final] startup_ready block={block} latest_head={latest_head} state_only=true candidates=0"
+                                        );
                                     }
                                 }
-                                eprintln!("[block-final] mode=block-final seal=canonical block={block} hash={} filter={} epoch=1 source=canonical-rpc scope=canonical-filtered-logs trigger=canonical-request anchor=block-hash header_proof_source={} head_proof_recv_ns={} head_proof_wait_ns={} before_header_rpc_ns={} eth_getlogs_rpc_ns={} after_header_rpc_ns={} raw_log_count={} response_bytes={} local_filter_ns={} log_recv_source={receive_source} trigger_source={} trigger_ns={} last_merged_ws_prefix_recv_ns={} last_merged_ws_prefix_to_eval_start_ns={} request_to_fetch_ns={} result_ready_to_eval_start_ns={} canonical_verify_ns={} pipeline_call_ns={} eval_start_ns={} eval_end_ns={} startup_catchup={} logs={} touched={} pairs={} candidates={}",
+                                eprintln!(
+                                    "[block-final] mode=block-final seal=canonical block={block} hash={} filter={} epoch=1 source=canonical-rpc scope=canonical-filtered-logs trigger=canonical-request anchor=block-hash header_proof_source={} head_proof_recv_ns={} head_proof_wait_ns={} before_header_rpc_ns={} eth_getlogs_rpc_ns={} after_header_rpc_ns={} raw_log_count={} response_bytes={} local_filter_ns={} log_recv_source={receive_source} trigger_source={} trigger_ns={} last_merged_ws_prefix_recv_ns={} last_merged_ws_prefix_to_eval_start_ns={} request_to_fetch_ns={} result_ready_to_eval_start_ns={} canonical_verify_ns={} pipeline_call_ns={} eval_start_ns={} eval_end_ns={} startup_catchup={} logs={} touched={} pairs={} candidates={}",
                                     rh_replay::types::format_b256(&hash),
                                     filter_fp,
                                     batch_result.header_proof_source,
-                                    batch_result.header_proof_recv_ns.map(|n| n.to_string()).unwrap_or_else(|| "none".into()),
+                                    batch_result
+                                        .header_proof_recv_ns
+                                        .map(|n| n.to_string())
+                                        .unwrap_or_else(|| "none".into()),
                                     batch_result.head_proof_wait_ns,
                                     batch_result.before_header_rpc_ns,
                                     batch_result.get_logs_rpc_ns,
@@ -2167,16 +2217,30 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                     batch_result.local_filter_ns,
                                     batch_result.trigger_source,
                                     batch_result.trigger_ns,
-                                    batch_result.last_ws_recv_ns.map(|n| n.to_string()).unwrap_or_else(|| "none".into()),
-                                    batch_result.last_ws_recv_ns.map(|n| eval_start_ns.saturating_sub(n).to_string()).unwrap_or_else(|| "none".into()),
-                                    batch_result.fetch_started_ns.saturating_sub(batch_result.trigger_ns),
+                                    batch_result
+                                        .last_ws_recv_ns
+                                        .map(|n| n.to_string())
+                                        .unwrap_or_else(|| "none".into()),
+                                    batch_result
+                                        .last_ws_recv_ns
+                                        .map(|n| eval_start_ns.saturating_sub(n).to_string())
+                                        .unwrap_or_else(|| "none".into()),
+                                    batch_result
+                                        .fetch_started_ns
+                                        .saturating_sub(batch_result.trigger_ns),
                                     eval_start_ns.saturating_sub(batch_result.result_ready_ns),
-                                    evaluation.completed_ns.saturating_sub(verification_started_ns),
+                                    evaluation
+                                        .completed_ns
+                                        .saturating_sub(verification_started_ns),
                                     eval_end_ns.saturating_sub(eval_start_ns),
                                     eval_start_ns,
                                     eval_end_ns,
                                     catching_up,
-                                    evaluation.applied_logs, evaluation.touched_pools.len(), evaluation.evaluated_pairs.len(), evaluation.candidate_count);
+                                    evaluation.applied_logs,
+                                    evaluation.touched_pools.len(),
+                                    evaluation.evaluated_pairs.len(),
+                                    evaluation.candidate_count
+                                );
                                 let detected_at_utc = receive_wall;
                                 for signal in evaluation.signals {
                                     let ticket = signal.local2_dedup_ticket;
@@ -2617,7 +2681,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         ) {
                             startup_catchup_ready = true;
                             startup_catchup_started = None;
-                            eprintln!("[block-final] startup_ready block={initial_head} anchor_verified=true state_only=false candidates=0");
+                            eprintln!(
+                                "[block-final] startup_ready block={initial_head} anchor_verified=true state_only=false candidates=0"
+                            );
                         }
                         if current_head > canonical_requested_through
                             && (startup_catchup_ready || !startup_catchup_inflight)
@@ -2697,7 +2763,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         std::thread::sleep(Duration::from_millis(5));
     }
     if gate.has_in_flight() || gate.is_outcome_ack_pending() {
-        eprintln!("[shutdown] in-flight outcome/ACK did not drain within 5s; journal replay remains fail-closed");
+        eprintln!(
+            "[shutdown] in-flight outcome/ACK did not drain within 5s; journal replay remains fail-closed"
+        );
     }
     #[cfg(feature = "test-mock")]
     let submitter_has_signer = order_path.submitter.has_signer();
@@ -2713,8 +2781,14 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     drop(order_path);
     if let Some(writer) = blockfinal_timing_writer.take() {
         let (records_written, records_dropped) = writer.finish()?;
-        eprintln!("[block-final-timing] records_written={records_written} records_dropped={records_dropped} ws_coverage={}",
-            if records_dropped == 0 { "joinable" } else { "unknown-due-to-drops" });
+        eprintln!(
+            "[block-final-timing] records_written={records_written} records_dropped={records_dropped} ws_coverage={}",
+            if records_dropped == 0 {
+                "joinable"
+            } else {
+                "unknown-due-to-drops"
+            }
+        );
     }
     if let Some(writer) = shadow_candidate_writer.take() {
         let stats = writer.finish()?;

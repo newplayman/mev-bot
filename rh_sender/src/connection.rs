@@ -137,7 +137,10 @@ impl PreWarmedConnection {
     }
 
     /// Zero-allocation write of pre-formatted HTTP/1.1 request bytes.
-    pub(crate) fn write_http_request(&mut self, request_bytes: &[u8]) -> Result<usize, std::io::Error> {
+    pub(crate) fn write_http_request(
+        &mut self,
+        request_bytes: &[u8],
+    ) -> Result<usize, std::io::Error> {
         if !self.healthy {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::NotConnected,
@@ -207,7 +210,8 @@ impl PreWarmedConnection {
                 let total_needed = pos + content_len;
 
                 if self.read_buf.len() >= total_needed {
-                    let body_str = String::from_utf8_lossy(&self.read_buf[pos..total_needed]).to_string();
+                    let body_str =
+                        String::from_utf8_lossy(&self.read_buf[pos..total_needed]).to_string();
                     self.read_buf.drain(..total_needed);
                     self.last_activity = Instant::now();
                     return Ok((status, body_str));
@@ -229,7 +233,10 @@ impl PreWarmedConnection {
                         return Err(std::io::Error::other(e.to_string()));
                     }
                 }
-                Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {
+                Err(ref e)
+                    if e.kind() == std::io::ErrorKind::WouldBlock
+                        || e.kind() == std::io::ErrorKind::TimedOut =>
+                {
                     if read_start.elapsed() >= timeout {
                         self.healthy = false;
                         return Err(std::io::Error::new(
@@ -301,9 +308,9 @@ fn find_header_end(buf: &[u8]) -> Option<usize> {
 
 fn parse_http_headers(headers: &str) -> Result<(u16, usize), std::io::Error> {
     let mut lines = headers.split("\r\n");
-    let status_line = lines
-        .next()
-        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidData, "missing status line"))?;
+    let status_line = lines.next().ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::InvalidData, "missing status line")
+    })?;
 
     let mut parts = status_line.split_whitespace();
     let _version = parts.next();
@@ -322,10 +329,9 @@ fn parse_http_headers(headers: &str) -> Result<(u16, usize), std::io::Error> {
         let mut kv = line.splitn(2, ':');
         match (kv.next(), kv.next()) {
             (Some(k), Some(v)) if k.trim().eq_ignore_ascii_case("content-length") => {
-                content_length = v
-                    .trim()
-                    .parse::<usize>()
-                    .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
+                content_length = v.trim().parse::<usize>().map_err(|e| {
+                    std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string())
+                })?;
             }
             _ => {}
         }

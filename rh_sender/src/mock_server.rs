@@ -19,6 +19,7 @@ pub enum MockServerResponse {
     EchoHash,
     FixedJson(String),
     HttpStatus(u16, String),
+    HttpRedirect(String),
 }
 
 #[derive(Clone)]
@@ -30,6 +31,7 @@ struct MockServerShared {
     tx_hash_map: Arc<Mutex<HashMap<String, String>>>,
     shutdown: Arc<AtomicBool>,
     response_mode: Arc<Mutex<MockServerResponse>>,
+    response_delay_ms: Arc<AtomicU64>,
     disconnect_clients: Arc<AtomicBool>,
     close_idle_ms: Arc<AtomicU64>,
 }
@@ -44,6 +46,8 @@ pub struct MockTlsServer {
     tx_hash_map: Arc<Mutex<HashMap<String, String>>>,
     shutdown: Arc<AtomicBool>,
     response_mode: Arc<Mutex<MockServerResponse>>,
+    response_delay_ms: Arc<AtomicU64>,
+    certificate_der: Vec<u8>,
     disconnect_clients: Arc<AtomicBool>,
     close_idle_ms: Arc<AtomicU64>,
     _server_thread: Option<JoinHandle<()>>,
@@ -61,6 +65,7 @@ impl MockTlsServer {
         let key_pair = rcgen::KeyPair::generate().unwrap();
         let cert = params.self_signed(&key_pair).unwrap();
         let cert_der = CertificateDer::from(cert.der().to_vec());
+        let certificate_der = cert_der.as_ref().to_vec();
         let key_der = PrivateKeyDer::Pkcs8(key_pair.serialize_der().into());
 
         // 2. Server config
@@ -90,6 +95,7 @@ impl MockTlsServer {
         let tx_hash_map = Arc::new(Mutex::new(HashMap::new()));
         let shutdown = Arc::new(AtomicBool::new(false));
         let response_mode = Arc::new(Mutex::new(MockServerResponse::EchoHash));
+        let response_delay_ms = Arc::new(AtomicU64::new(0));
         let disconnect_clients = Arc::new(AtomicBool::new(false));
         let close_idle_ms = Arc::new(AtomicU64::new(0));
 
@@ -101,6 +107,7 @@ impl MockTlsServer {
             tx_hash_map: tx_hash_map.clone(),
             shutdown: shutdown.clone(),
             response_mode: response_mode.clone(),
+            response_delay_ms: response_delay_ms.clone(),
             disconnect_clients: disconnect_clients.clone(),
             close_idle_ms: close_idle_ms.clone(),
         };
@@ -143,6 +150,8 @@ impl MockTlsServer {
             tx_hash_map,
             shutdown,
             response_mode,
+            response_delay_ms,
+            certificate_der,
             disconnect_clients,
             close_idle_ms,
             _server_thread: Some(server_thread),
@@ -171,6 +180,10 @@ impl MockTlsServer {
         self.client_config.clone()
     }
 
+    pub fn certificate_der_for_test(&self) -> Vec<u8> {
+        self.certificate_der.clone()
+    }
+
     pub fn handshake_count(&self) -> usize {
         self.handshake_count.load(Ordering::SeqCst)
     }
@@ -187,21 +200,33 @@ impl MockTlsServer {
         *self.response_mode.lock().unwrap() = mode;
     }
 
+    pub fn set_response_delay_for_test(&self, delay: Duration) {
+        self.response_delay_ms
+            .store(delay.as_millis() as u64, Ordering::SeqCst);
+    }
+
     pub fn set_disconnect_clients(&self, disconnect: bool) {
         self.disconnect_clients.store(disconnect, Ordering::SeqCst);
     }
 
     pub fn set_close_on_idle(&self, timeout: Duration) {
-        self.close_idle_ms.store(timeout.as_millis() as u64, Ordering::SeqCst);
+        self.close_idle_ms
+            .store(timeout.as_millis() as u64, Ordering::SeqCst);
     }
 
     pub fn register_tx(&self, raw_bytes: &[u8], tx_hash: &str) {
         let key = hex::encode(raw_bytes);
-        self.tx_hash_map.lock().unwrap().insert(key, tx_hash.to_string());
+        self.tx_hash_map
+            .lock()
+            .unwrap()
+            .insert(key, tx_hash.to_string());
     }
 
     pub fn register_wildcard_tx_hash(&self, tx_hash: &str) {
-        self.tx_hash_map.lock().unwrap().insert("*".to_string(), tx_hash.to_string());
+        self.tx_hash_map
+            .lock()
+            .unwrap()
+            .insert("*".to_string(), tx_hash.to_string());
     }
 }
 
@@ -211,10 +236,7 @@ impl Drop for MockTlsServer {
     }
 }
 
-fn handle_client(
-    mut stream: TcpStream,
-    shared: MockServerShared,
-) {
+fn handle_client(mut stream: TcpStream, shared: MockServerShared) {
     let _ = stream.set_nodelay(true);
     let _ = stream.set_read_timeout(Some(Duration::from_millis(20)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
@@ -245,7 +267,10 @@ fn handle_client(
                         return;
                     }
                 }
-                Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {
+                Err(ref e)
+                    if e.kind() == std::io::ErrorKind::WouldBlock
+                        || e.kind() == std::io::ErrorKind::TimedOut =>
+                {
                     thread::sleep(Duration::from_millis(1));
                 }
                 Err(_) => return,
@@ -294,22 +319,37 @@ fn handle_client(
                 let req_bytes = buf[..total_len].to_vec();
                 buf.drain(..total_len);
 
-                shared.received_requests.lock().unwrap().push(req_bytes.clone());
+                shared
+                    .received_requests
+                    .lock()
+                    .unwrap()
+                    .push(req_bytes.clone());
                 shared.request_count.fetch_add(1, Ordering::SeqCst);
 
                 // Prepare HTTP response
-                let (status, resp_body) = {
+                let (status, resp_body, location) = {
                     let mode = shared.response_mode.lock().unwrap().clone();
                     match mode {
-                        MockServerResponse::HttpStatus(status, body) => (status, body),
-                        MockServerResponse::FixedJson(body) => (200, body),
+                        MockServerResponse::HttpStatus(status, body) => (status, body, None),
+                        MockServerResponse::FixedJson(body) => (200, body, None),
+                        MockServerResponse::HttpRedirect(location) => {
+                            (302, "redirect".to_string(), Some(location))
+                        }
                         MockServerResponse::EchoHash => {
                             let body_bytes = &req_bytes[pos..total_len];
-                            let body_json: Value = serde_json::from_slice(body_bytes).unwrap_or(Value::Null);
-                            let req_id_str = body_json.get("id").map(|v| v.to_string()).unwrap_or_else(|| "1".to_string());
-                            let method = body_json.get("method").and_then(|m| m.as_str()).unwrap_or("");
+                            let body_json: Value =
+                                serde_json::from_slice(body_bytes).unwrap_or(Value::Null);
+                            let req_id_str = body_json
+                                .get("id")
+                                .map(|v| v.to_string())
+                                .unwrap_or_else(|| "1".to_string());
+                            let method = body_json
+                                .get("method")
+                                .and_then(|m| m.as_str())
+                                .unwrap_or("");
 
-                            let is_broadcast_method = method == concat!("eth_send", "RawTransaction")
+                            let is_broadcast_method = method
+                                == concat!("eth_send", "RawTransaction")
                                 || method == concat!("eth_send", "RawTransactionConditional");
 
                             if is_broadcast_method {
@@ -336,27 +376,47 @@ fn handle_client(
                                     })
                                     .unwrap_or_else(|| "0x0000000000000000000000000000000000000000000000000000000000000000".to_string());
 
-                                (200, format!(r#"{{"jsonrpc":"2.0","id":{},"result":"{}"}}"#, req_id_str, tx_hash))
+                                (
+                                    200,
+                                    format!(
+                                        r#"{{"jsonrpc":"2.0","id":{},"result":"{}"}}"#,
+                                        req_id_str, tx_hash
+                                    ),
+                                    None,
+                                )
                             } else {
-                                let err_msg = format!("the method {} does not exist/is not available", method);
+                                let err_msg = format!(
+                                    "the method {} does not exist/is not available",
+                                    method
+                                );
                                 (
                                     200,
                                     format!(
                                         r#"{{"jsonrpc":"2.0","id":{},"error":{{"code":-32601,"message":"{}"}}}}"#,
                                         req_id_str, err_msg
                                     ),
+                                    None,
                                 )
                             }
                         }
                     }
                 };
 
+                let location_header = location
+                    .map(|location| format!("Location: {}\r\n", location))
+                    .unwrap_or_default();
                 let resp_str = format!(
-                    "HTTP/1.1 {} OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{}",
+                    "HTTP/1.1 {} OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n{}Connection: keep-alive\r\n\r\n{}",
                     status,
                     resp_body.len(),
+                    location_header,
                     resp_body
                 );
+
+                let delay_ms = shared.response_delay_ms.load(Ordering::Relaxed);
+                if delay_ms > 0 {
+                    thread::sleep(Duration::from_millis(delay_ms));
+                }
 
                 {
                     let mut writer = tls.writer();
@@ -384,7 +444,10 @@ fn handle_client(
                     break;
                 }
             }
-            Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {
+            Err(ref e)
+                if e.kind() == std::io::ErrorKind::WouldBlock
+                    || e.kind() == std::io::ErrorKind::TimedOut =>
+            {
                 thread::sleep(Duration::from_millis(1));
             }
             Err(_) => break,
@@ -415,4 +478,3 @@ fn parse_content_length(headers: &str) -> usize {
     }
     0
 }
-
