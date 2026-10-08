@@ -550,10 +550,13 @@ fn test_best1_vs_all_latency_and_subset() {
     let all_decisions_path = out_dir_all.join("decisions.jsonl");
     let best1_decisions_path = out_dir_best1.join("decisions.jsonl");
 
+    // Use one synthetic quote-wall snapshot for both runs so equality measures the
+    // algorithm/output subset, not a live-clock second boundary changing deadline.
+    // Instant below still measures actual elapsed runtime for the latency comparison.
     // 1. Run ALL mode
     let cfg_all = Config {
         out: out_dir_all.clone(),
-        clock: ClockMode::Live,
+        clock: ClockMode::Synthetic,
         min_net_profit_usd: 0.03,
         min_effective_excess_bps: 3.0,
         orders_per_log: rh_replay::config::OrdersPerLog::All,
@@ -642,7 +645,7 @@ fn test_best1_vs_all_latency_and_subset() {
     // 2. Run BEST1 mode
     let cfg_best1 = Config {
         out: out_dir_best1.clone(),
-        clock: ClockMode::Live,
+        clock: ClockMode::Synthetic,
         min_net_profit_usd: 0.03,
         min_effective_excess_bps: 3.0,
         orders_per_log: rh_replay::config::OrdersPerLog::Best1,

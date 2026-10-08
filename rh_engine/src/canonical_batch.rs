@@ -1,11 +1,11 @@
 //! Off-hot-thread canonical log verification for block-final quotes.
 use crossbeam_channel::{bounded, Receiver, Sender, TrySendError};
+use rh_hotpath::node::{CanonicalHeadProof, CanonicalHeadProofCache};
 use rh_replay::block_batch::{
     BlockBatchBuffer, BufferedLog, CanonicalLogsSeal, VerifiedBlockBatch,
 };
 use rh_replay::rpc::RpcClient;
 use rh_replay::types::RawLog;
-use rh_hotpath::node::{CanonicalHeadProof, CanonicalHeadProofCache};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -27,14 +27,41 @@ const MAX_SEALED_HISTORY_LOGS: usize = 800_000;
 const SEALED_LOG_ACCOUNTED_BYTES: usize = 128;
 const MAX_SEALED_HISTORY_BYTES: usize = 128 * 1024 * 1024;
 
+pub(crate) struct WorkerConfig {
+    pub(crate) addresses: Vec<String>,
+    pub(crate) epoch: u64,
+    pub(crate) anchor_block: u64,
+    pub(crate) expected_anchor_hash: [u8; 32],
+    pub(crate) timeout: Duration,
+    pub(crate) stop: Arc<AtomicBool>,
+    pub(crate) head_proofs: Arc<CanonicalHeadProofCache>,
+}
+
+struct FetchBlockContext<'a> {
+    block: u64,
+    expected_parent: [u8; 32],
+    epoch: u64,
+    addresses: &'a [String],
+    fingerprint: &'a str,
+    timeout: Duration,
+    total_deadline: Instant,
+    head_proof: Option<CanonicalHeadProof>,
+    observations: Arc<Mutex<ObservationState>>,
+    observation_bytes: Arc<AtomicUsize>,
+}
+
 fn validate_catchup_span(next_block: u64, through: u64, startup: bool) -> Result<(), String> {
     let count = through.saturating_sub(next_block).saturating_add(1);
     if startup {
         if count > MAX_STARTUP_CATCHUP_BLOCKS {
-            return Err(format!("startup canonical catch-up exceeds {MAX_STARTUP_CATCHUP_BLOCKS} blocks"));
+            return Err(format!(
+                "startup canonical catch-up exceeds {MAX_STARTUP_CATCHUP_BLOCKS} blocks"
+            ));
         }
     } else if through.saturating_sub(next_block) >= MAX_CATCHUP_BLOCKS {
-        return Err(format!("canonical catch-up gap exceeds {MAX_CATCHUP_BLOCKS} blocks"));
+        return Err(format!(
+            "canonical catch-up gap exceeds {MAX_CATCHUP_BLOCKS} blocks"
+        ));
     }
     Ok(())
 }
@@ -54,28 +81,51 @@ struct ObservationState {
 
 impl ObservationState {
     fn new(anchor_block: u64) -> Self {
-        Self { pending: BTreeMap::new(), sealed_through: anchor_block, history: BTreeMap::new(),
-            history_log_count: 0, history_bytes: 0 }
+        Self {
+            pending: BTreeMap::new(),
+            sealed_through: anchor_block,
+            history: BTreeMap::new(),
+            history_log_count: 0,
+            history_bytes: 0,
+        }
     }
 
-    fn validate_late(&self, event: &rh_hotpath::event::NodeFullLogEvent, hash: [u8; 32]) -> Result<(), &'static str> {
+    fn validate_late(
+        &self,
+        event: &rh_hotpath::event::NodeFullLogEvent,
+        hash: [u8; 32],
+    ) -> Result<(), &'static str> {
         let Some(block) = self.history.get(&event.block) else {
             // Startup anchor and blocks older than the retained eight-block proof window fail closed.
             return Err("late WS log is outside retained canonical history");
         };
-        if block.hash != hash { return Err("late WS log blockHash conflicts with sealed canonical header"); }
+        if block.hash != hash {
+            return Err("late WS log blockHash conflicts with sealed canonical header");
+        }
         let Some(digest) = block.logs.get(&event.log_index) else {
             return Err("unexpected late WS log absent from sealed canonical block");
         };
-        if *digest != ws_log_digest(event, hash) { return Err("late WS log payload conflicts with sealed canonical log"); }
+        if *digest != ws_log_digest(event, hash) {
+            return Err("late WS log payload conflicts with sealed canonical log");
+        }
         Ok(())
     }
 
-    fn record_sealed(&mut self, block: u64, hash: [u8; 32], logs: &[BufferedLog]) -> Result<(), String> {
+    fn record_sealed(
+        &mut self,
+        block: u64,
+        hash: [u8; 32],
+        logs: &[BufferedLog],
+    ) -> Result<(), String> {
         if block != self.sealed_through.saturating_add(1) {
-            return Err(format!("sealed history discontinuity: expected {}, got {block}", self.sealed_through.saturating_add(1)));
+            return Err(format!(
+                "sealed history discontinuity: expected {}, got {block}",
+                self.sealed_through.saturating_add(1)
+            ));
         }
-        if logs.len() > MAX_LOGS_PER_BLOCK { return Err("sealed block exceeds history log cap".into()); }
+        if logs.len() > MAX_LOGS_PER_BLOCK {
+            return Err("sealed block exceeds history log cap".into());
+        }
         let mut digests = BTreeMap::new();
         for entry in logs {
             if entry.block_hash != hash || entry.log.block != block || entry.log.removed {
@@ -83,19 +133,40 @@ impl ObservationState {
             }
             digests.insert(entry.log.log_index, decoded_log_digest(&entry.log, hash));
         }
-        if digests.len() != logs.len() { return Err("sealed canonical block contains duplicate log identity".into()); }
+        if digests.len() != logs.len() {
+            return Err("sealed canonical block contains duplicate log identity".into());
+        }
         self.history_log_count = self.history_log_count.saturating_add(digests.len());
-        self.history_bytes = self.history_bytes.saturating_add(digests.len().saturating_mul(SEALED_LOG_ACCOUNTED_BYTES).saturating_add(64));
-        self.history.insert(block, SealedBlockHistory { hash, logs: digests });
+        self.history_bytes = self.history_bytes.saturating_add(
+            digests
+                .len()
+                .saturating_mul(SEALED_LOG_ACCOUNTED_BYTES)
+                .saturating_add(64),
+        );
+        self.history.insert(
+            block,
+            SealedBlockHistory {
+                hash,
+                logs: digests,
+            },
+        );
         self.sealed_through = block;
         while self.history.len() > MAX_SEALED_HISTORY_BLOCKS
             || self.history_log_count > MAX_SEALED_HISTORY_LOGS
             || self.history_bytes > MAX_SEALED_HISTORY_BYTES
         {
-            let Some(oldest) = self.history.keys().next().copied() else { break };
+            let Some(oldest) = self.history.keys().next().copied() else {
+                break;
+            };
             if let Some(removed) = self.history.remove(&oldest) {
                 self.history_log_count = self.history_log_count.saturating_sub(removed.logs.len());
-                self.history_bytes = self.history_bytes.saturating_sub(removed.logs.len().saturating_mul(SEALED_LOG_ACCOUNTED_BYTES).saturating_add(64));
+                self.history_bytes = self.history_bytes.saturating_sub(
+                    removed
+                        .logs
+                        .len()
+                        .saturating_mul(SEALED_LOG_ACCOUNTED_BYTES)
+                        .saturating_add(64),
+                );
             }
         }
         Ok(())
@@ -111,7 +182,9 @@ fn decoded_log_digest(log: &rh_replay::types::DecodedLog, block_hash: [u8; 32]) 
     digest.update(log.tx_hash);
     digest.update(log.address);
     digest.update((log.topics.len() as u64).to_be_bytes());
-    for topic in log.topics.iter() { digest.update(topic); }
+    for topic in log.topics.iter() {
+        digest.update(topic);
+    }
     digest.update((log.data.len() as u64).to_be_bytes());
     digest.update(&log.data);
     digest.update([u8::from(log.removed)]);
@@ -127,7 +200,9 @@ fn ws_log_digest(event: &rh_hotpath::event::NodeFullLogEvent, block_hash: [u8; 3
     digest.update(event.tx_hash);
     digest.update(event.address);
     digest.update((event.topics.len() as u64).to_be_bytes());
-    for topic in &event.topics { digest.update(topic); }
+    for topic in &event.topics {
+        digest.update(topic);
+    }
     digest.update((event.data.len() as u64).to_be_bytes());
     digest.update(&event.data);
     digest.update([u8::from(event.removed)]);
@@ -144,7 +219,12 @@ pub struct CanonicalBatchWorker {
 }
 
 #[derive(Clone, Debug)]
-struct CanonicalRequest { through: u64, trigger_ns: u64, trigger_source: String, startup_catchup: bool }
+struct CanonicalRequest {
+    through: u64,
+    trigger_ns: u64,
+    trigger_source: String,
+    startup_catchup: bool,
+}
 
 pub struct CanonicalBatchResult {
     pub verified: VerifiedBlockBatch,
@@ -178,16 +258,16 @@ struct CanonicalRpcTimings {
 }
 
 impl CanonicalBatchWorker {
-    pub fn spawn(
-        mut rpc: Box<dyn RpcClient + Send>,
-        addresses: Vec<String>,
-        epoch: u64,
-        anchor_block: u64,
-        expected_anchor_hash: [u8; 32],
-        timeout: Duration,
-        stop: Arc<AtomicBool>,
-        head_proofs: Arc<CanonicalHeadProofCache>,
-    ) -> Self {
+    pub(crate) fn spawn(mut rpc: Box<dyn RpcClient + Send>, config: WorkerConfig) -> Self {
+        let WorkerConfig {
+            addresses,
+            epoch,
+            anchor_block,
+            expected_anchor_hash,
+            timeout,
+            stop,
+            head_proofs,
+        } = config;
         let (request_tx, request_rx) = bounded::<CanonicalRequest>(MAX_PENDING_BLOCKS);
         let (result_tx, result_rx) = bounded(MAX_PENDING_BLOCKS);
         let (wake_tx, wake_rx) = bounded::<()>(1);
@@ -198,52 +278,64 @@ impl CanonicalBatchWorker {
         let fingerprint_for_thread = filter_fingerprint.clone();
         let observations = Arc::new(Mutex::new(ObservationState::new(anchor_block)));
         let thread_observations = observations.clone();
-        let observation_bytes=Arc::new(AtomicUsize::new(0));
-        let thread_observation_bytes=observation_bytes.clone();
+        let observation_bytes = Arc::new(AtomicUsize::new(0));
+        let thread_observation_bytes = observation_bytes.clone();
         let thread_head_proofs = head_proofs.clone();
         thread::Builder::new()
             .name("canonical-log-seal".into())
             .spawn(move || {
                 let mut next_block = anchor_block.saturating_add(1);
-                let mut parent_hash = match header(&mut *rpc, anchor_block, Instant::now()+timeout) {
-                    Ok((hash, _, _)) if hash == expected_anchor_hash => hash,
-                    Ok(_) => {
-                        let _ = result_tx
-                            .send(Err("startup anchor hash changed after bootstrap".into()));
-                        let _ = wake_tx.try_send(());
-                        return;
-                    }
-                    Err(e) => {
-                        let _ = result_tx.send(Err(format!("anchor header: {e}")));
-                        let _ = wake_tx.try_send(());
-                        return;
-                    }
-                };
+                let mut parent_hash =
+                    match header(&mut *rpc, anchor_block, Instant::now() + timeout) {
+                        Ok((hash, _, _)) if hash == expected_anchor_hash => hash,
+                        Ok(_) => {
+                            let _ = result_tx
+                                .send(Err("startup anchor hash changed after bootstrap".into()));
+                            let _ = wake_tx.try_send(());
+                            return;
+                        }
+                        Err(e) => {
+                            let _ = result_tx.send(Err(format!("anchor header: {e}")));
+                            let _ = wake_tx.try_send(());
+                            return;
+                        }
+                    };
                 let mut startup_deadline: Option<Instant> = None;
                 while !stop.load(Ordering::Acquire) {
-                    let request = match request_rx.recv() { Ok(request) => request, Err(_) => return };
+                    let request = match request_rx.recv() {
+                        Ok(request) => request,
+                        Err(_) => return,
+                    };
                     if request.through < next_block {
                         continue;
                     }
                     if request.startup_catchup && startup_deadline.is_none() {
                         startup_deadline = Some(Instant::now() + MAX_STARTUP_CATCHUP_TIME);
                     }
-                    if let Err(reason) = validate_catchup_span(next_block, request.through, request.startup_catchup) {
+                    if let Err(reason) =
+                        validate_catchup_span(next_block, request.through, request.startup_catchup)
+                    {
                         let _ = result_tx.send(Err(reason));
                         let _ = wake_tx.try_send(());
                         return;
                     }
                     while next_block <= request.through && !stop.load(Ordering::Acquire) {
                         let block_timeout = if request.startup_catchup {
-                            let Some(deadline) = startup_deadline else { unreachable!("startup request establishes deadline") };
+                            let Some(deadline) = startup_deadline else {
+                                unreachable!("startup request establishes deadline")
+                            };
                             let remaining = deadline.saturating_duration_since(Instant::now());
                             if remaining.is_zero() {
-                                let _ = result_tx.send(Err("startup canonical catch-up exceeded 120 seconds".into()));
+                                let _ = result_tx.send(Err(
+                                    "startup canonical catch-up exceeded 120 seconds".into(),
+                                ));
                                 let _ = wake_tx.try_send(());
                                 return;
                             }
                             timeout.min(remaining)
-                        } else { timeout };
+                        } else {
+                            timeout
+                        };
                         let block_deadline = Instant::now() + block_timeout;
                         let may_wait_for_head = !request.startup_catchup
                             && request.trigger_source == "ws-log"
@@ -261,25 +353,33 @@ impl CanonicalBatchWorker {
                             match thread_head_proofs.get_or_wait(next_block, proof_wait) {
                                 Ok(proof) => proof,
                                 Err(reason) => {
-                                    let _ = result_tx.send(Err(format!("newHeads proof cache invalid: {reason}")));
+                                    let _ = result_tx.send(Err(format!(
+                                        "newHeads proof cache invalid: {reason}"
+                                    )));
                                     let _ = wake_tx.try_send(());
                                     return;
                                 }
                             }
                         };
-                        let head_proof_wait_ns = proof_wait_started.elapsed().as_nanos().min(u64::MAX as u128) as u64;
+                        let head_proof_wait_ns = proof_wait_started
+                            .elapsed()
+                            .as_nanos()
+                            .min(u64::MAX as u128)
+                            as u64;
                         let batch = fetch_block_with_head_proof_until(
                             &mut *rpc,
-                            next_block,
-                            parent_hash,
-                            epoch,
-                            &addresses,
-                            &fingerprint_for_thread,
-                            block_timeout,
-                            block_deadline,
-                            head_proof,
-                            thread_observations.clone(),
-                            thread_observation_bytes.clone(),
+                            FetchBlockContext {
+                                block: next_block,
+                                expected_parent: parent_hash,
+                                epoch,
+                                addresses: &addresses,
+                                fingerprint: &fingerprint_for_thread,
+                                timeout: block_timeout,
+                                total_deadline: block_deadline,
+                                head_proof,
+                                observations: thread_observations.clone(),
+                                observation_bytes: thread_observation_bytes.clone(),
+                            },
                             || {},
                         );
                         match batch {
@@ -287,9 +387,13 @@ impl CanonicalBatchWorker {
                                 let fetch_started_ns = sealed.verification_started_ns();
                                 parent_hash = hash;
                                 next_block = next_block.saturating_add(1);
-                                let result = CanonicalBatchResult { verified: sealed,
-                                    trigger_ns: request.trigger_ns, trigger_source: request.trigger_source.clone(),
-                                    fetch_started_ns, result_ready_ns: rh_hotpath::clock::mono_ns(), last_ws_recv_ns,
+                                let result = CanonicalBatchResult {
+                                    verified: sealed,
+                                    trigger_ns: request.trigger_ns,
+                                    trigger_source: request.trigger_source.clone(),
+                                    fetch_started_ns,
+                                    result_ready_ns: rh_hotpath::clock::mono_ns(),
+                                    last_ws_recv_ns,
                                     startup_catchup: request.startup_catchup,
                                     header_proof_source: rpc_timings.header_proof_source,
                                     header_proof_recv_ns: rpc_timings.header_proof_recv_ns,
@@ -326,16 +430,37 @@ impl CanonicalBatchWorker {
         }
     }
 
-    pub fn request_through(&self, block: u64, trigger_ns: u64, trigger_source: impl Into<String>) -> Result<(), &'static str> {
+    pub fn request_through(
+        &self,
+        block: u64,
+        trigger_ns: u64,
+        trigger_source: impl Into<String>,
+    ) -> Result<(), &'static str> {
         self.request(block, trigger_ns, trigger_source.into(), false)
     }
 
-    pub fn request_startup_catchup_through(&self, block: u64, trigger_ns: u64, trigger_source: impl Into<String>) -> Result<(), &'static str> {
+    pub fn request_startup_catchup_through(
+        &self,
+        block: u64,
+        trigger_ns: u64,
+        trigger_source: impl Into<String>,
+    ) -> Result<(), &'static str> {
         self.request(block, trigger_ns, trigger_source.into(), true)
     }
 
-    fn request(&self, block: u64, trigger_ns: u64, trigger_source: String, startup_catchup: bool) -> Result<(), &'static str> {
-        match self.requests.try_send(CanonicalRequest { through: block, trigger_ns, trigger_source, startup_catchup }) {
+    fn request(
+        &self,
+        block: u64,
+        trigger_ns: u64,
+        trigger_source: String,
+        startup_catchup: bool,
+    ) -> Result<(), &'static str> {
+        match self.requests.try_send(CanonicalRequest {
+            through: block,
+            trigger_ns,
+            trigger_source,
+            startup_catchup,
+        }) {
             Ok(()) => Ok(()),
             Err(TrySendError::Full(_)) => Err("canonical verification queue overflow"),
             Err(TrySendError::Disconnected(_)) => Err("canonical verification worker disconnected"),
@@ -348,7 +473,9 @@ impl CanonicalBatchWorker {
         self.results.try_recv()
     }
 
-    pub fn wake_receiver(&self) -> Receiver<()> { self.result_wake.clone() }
+    pub fn wake_receiver(&self) -> Receiver<()> {
+        self.result_wake.clone()
+    }
 
     pub fn filter_fingerprint(&self) -> &str {
         &self.filter_fingerprint
@@ -378,20 +505,36 @@ impl CanonicalBatchWorker {
             return Err("WS observation buffer capacity exceeded");
         }
         let key = (event.block, event.log_index);
-        if let Some(old)=observations.pending.get(&key) {
-            let a=&old.log;
-            if old.block_hash==hash && a.tx_hash==event.tx_hash && a.tx_index==event.tx_index
-                && a.address==event.address && a.topics.as_slice()==event.topics.as_slice() && a.data==event.data { return Ok(()); }
+        if let Some(old) = observations.pending.get(&key) {
+            let a = &old.log;
+            if old.block_hash == hash
+                && a.tx_hash == event.tx_hash
+                && a.tx_index == event.tx_index
+                && a.address == event.address
+                && a.topics.as_slice() == event.topics.as_slice()
+                && a.data == event.data
+            {
+                return Ok(());
+            }
             return Err("conflicting duplicate WS log observation");
         }
-        let bytes=observation_size(event.data.len(),event.topics.len());
-        let current=self.observation_bytes.load(Ordering::Relaxed);
-        if bytes > MAX_WS_OBSERVATION_BYTES.saturating_sub(current) { return Err("WS observation byte capacity exceeded"); }
-        self.observation_bytes.fetch_add(bytes,Ordering::AcqRel);
+        let bytes = observation_size(event.data.len(), event.topics.len());
+        let current = self.observation_bytes.load(Ordering::Relaxed);
+        if bytes > MAX_WS_OBSERVATION_BYTES.saturating_sub(current) {
+            return Err("WS observation byte capacity exceeded");
+        }
+        self.observation_bytes.fetch_add(bytes, Ordering::AcqRel);
         let log = rh_replay::types::DecodedLog {
-            address: event.address, topics: event.topics.clone().into(), data: event.data.clone(), block: event.block,
-            log_index: event.log_index, tx_index: event.tx_index, removed: false, tx_hash: event.tx_hash,
-            recv_ns: Some(event.recv_ns), recv_wall: Some(wall),
+            address: event.address,
+            topics: event.topics.clone().into(),
+            data: event.data.clone(),
+            block: event.block,
+            log_index: event.log_index,
+            tx_index: event.tx_index,
+            removed: false,
+            tx_hash: event.tx_hash,
+            recv_ns: Some(event.recv_ns),
+            recv_wall: Some(wall),
         };
         let entry = BufferedLog {
             log,
@@ -404,11 +547,18 @@ impl CanonicalBatchWorker {
     }
 }
 
-fn observation_size(data_bytes:usize,topic_count:usize)->usize {
-    data_bytes.saturating_add(topic_count.saturating_mul(32)).saturating_add(256)
+fn observation_size(data_bytes: usize, topic_count: usize) -> usize {
+    data_bytes
+        .saturating_add(topic_count.saturating_mul(32))
+        .saturating_add(256)
 }
 
-fn rpc_value(rpc: &mut dyn RpcClient, method: &str, params: &[Value], deadline: Instant) -> Result<Value, String> {
+fn rpc_value(
+    rpc: &mut dyn RpcClient,
+    method: &str,
+    params: &[Value],
+    deadline: Instant,
+) -> Result<Value, String> {
     rpc.set_call_deadline(Some(deadline));
     let (result, error) = rpc.call_raw(method, params).map_err(|e| e.to_string())?;
     let raw =
@@ -417,12 +567,19 @@ fn rpc_value(rpc: &mut dyn RpcClient, method: &str, params: &[Value], deadline: 
 }
 
 fn rpc_hex_u64(value: Option<&Value>, name: &str) -> Result<u64, String> {
-    let text = value.and_then(Value::as_str).ok_or_else(|| format!("{name} missing or not hex string"))?;
-    let clean = text.strip_prefix("0x").ok_or_else(|| format!("{name} missing 0x prefix"))?;
+    let text = value
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("{name} missing or not hex string"))?;
+    let clean = text
+        .strip_prefix("0x")
+        .ok_or_else(|| format!("{name} missing 0x prefix"))?;
     u64::from_str_radix(clean, 16).map_err(|e| format!("{name} invalid: {e}"))
 }
 
-fn validate_response_limits(response_bytes: usize, raw_log_count: usize) -> Result<(), &'static str> {
+fn validate_response_limits(
+    response_bytes: usize,
+    raw_log_count: usize,
+) -> Result<(), &'static str> {
     if response_bytes > MAX_RESPONSE_BYTES {
         return Err("canonical log response exceeds fixed max bytes");
     }
@@ -432,7 +589,11 @@ fn validate_response_limits(response_bytes: usize, raw_log_count: usize) -> Resu
     Ok(())
 }
 
-fn header(rpc: &mut dyn RpcClient, block: u64, deadline: Instant) -> Result<([u8; 32], [u8; 32], u64), String> {
+fn header(
+    rpc: &mut dyn RpcClient,
+    block: u64,
+    deadline: Instant,
+) -> Result<([u8; 32], [u8; 32], u64), String> {
     let value = rpc_value(
         rpc,
         "eth_getBlockByNumber",
@@ -451,7 +612,11 @@ fn header(rpc: &mut dyn RpcClient, block: u64, deadline: Instant) -> Result<([u8
         .and_then(Value::as_str)
         .ok_or("header parentHash missing")?;
     let number = rpc_hex_u64(value.get("number"), "header number")?;
-    if number != block { return Err(format!("header number mismatch: requested {block}, received {number}")); }
+    if number != block {
+        return Err(format!(
+            "header number mismatch: requested {block}, received {number}"
+        ));
+    }
     Ok((
         rh_replay::types::parse_b256(hash).map_err(|e| e.to_string())?,
         rh_replay::types::parse_b256(parent).map_err(|e| e.to_string())?,
@@ -462,103 +627,85 @@ fn header(rpc: &mut dyn RpcClient, block: u64, deadline: Instant) -> Result<([u8
 #[cfg(test)]
 fn fetch_block(
     rpc: &mut dyn RpcClient,
-    block: u64,
-    expected_parent: [u8; 32],
-    epoch: u64,
-    addresses: &[String],
-    fingerprint: &str,
-    timeout: Duration,
-    observations: Arc<Mutex<ObservationState>>,
-    observation_bytes: Arc<AtomicUsize>,
+    context: FetchBlockContext<'_>,
 ) -> Result<(VerifiedBlockBatch, [u8; 32]), String> {
-    fetch_block_with_timing(rpc, block, expected_parent, epoch, addresses, fingerprint, timeout,
-        observations, observation_bytes).map(|(batch, hash, _, _)| (batch, hash))
+    fetch_block_with_timing(rpc, context).map(|(batch, hash, _, _)| (batch, hash))
 }
 
 #[cfg(test)]
 fn fetch_block_with_timing(
     rpc: &mut dyn RpcClient,
-    block: u64,
-    expected_parent: [u8; 32],
-    epoch: u64,
-    addresses: &[String],
-    fingerprint: &str,
-    timeout: Duration,
-    observations: Arc<Mutex<ObservationState>>,
-    observation_bytes: Arc<AtomicUsize>,
-) -> Result<(VerifiedBlockBatch, [u8; 32], Option<u64>, CanonicalRpcTimings), String> {
-    fetch_block_with_head_proof_until(rpc, block, expected_parent, epoch, addresses, fingerprint,
-        timeout, Instant::now() + timeout, None, observations, observation_bytes, || {})
+    context: FetchBlockContext<'_>,
+) -> Result<
+    (
+        VerifiedBlockBatch,
+        [u8; 32],
+        Option<u64>,
+        CanonicalRpcTimings,
+    ),
+    String,
+> {
+    fetch_block_with_head_proof_until(rpc, context, || {})
 }
 
 #[cfg(test)]
 fn fetch_block_with_after_rpc_hook<F: FnOnce()>(
     rpc: &mut dyn RpcClient,
-    block: u64,
-    expected_parent: [u8; 32],
-    epoch: u64,
-    addresses: &[String],
-    fingerprint: &str,
-    timeout: Duration,
-    observations: Arc<Mutex<ObservationState>>,
-    observation_bytes: Arc<AtomicUsize>,
+    context: FetchBlockContext<'_>,
     after_rpc_before_merge: F,
 ) -> Result<(VerifiedBlockBatch, [u8; 32]), String> {
-    fetch_block_with_after_rpc_hook_timed(rpc, block, expected_parent, epoch, addresses, fingerprint, timeout,
-        observations, observation_bytes, after_rpc_before_merge).map(|(batch, hash, _)| (batch, hash))
+    fetch_block_with_after_rpc_hook_timed(rpc, context, after_rpc_before_merge)
+        .map(|(batch, hash, _)| (batch, hash))
 }
 
 #[cfg(test)]
 fn fetch_block_with_after_rpc_hook_timed<F: FnOnce()>(
     rpc: &mut dyn RpcClient,
-    block: u64,
-    expected_parent: [u8; 32],
-    epoch: u64,
-    addresses: &[String],
-    fingerprint: &str,
-    timeout: Duration,
-    observations: Arc<Mutex<ObservationState>>,
-    observation_bytes: Arc<AtomicUsize>,
+    context: FetchBlockContext<'_>,
     after_rpc_before_merge: F,
 ) -> Result<(VerifiedBlockBatch, [u8; 32], Option<u64>), String> {
-    fetch_block_with_head_proof_until(
-        rpc,
+    fetch_block_with_head_proof_until(rpc, context, after_rpc_before_merge)
+        .map(|(batch, hash, last_ws_recv_ns, _)| (batch, hash, last_ws_recv_ns))
+}
+
+fn fetch_block_with_head_proof_until<F: FnOnce()>(
+    rpc: &mut dyn RpcClient,
+    context: FetchBlockContext<'_>,
+    after_rpc_before_merge: F,
+) -> Result<
+    (
+        VerifiedBlockBatch,
+        [u8; 32],
+        Option<u64>,
+        CanonicalRpcTimings,
+    ),
+    String,
+> {
+    let FetchBlockContext {
         block,
         expected_parent,
         epoch,
         addresses,
         fingerprint,
         timeout,
-        Instant::now() + timeout,
-        None,
+        total_deadline,
+        head_proof,
         observations,
         observation_bytes,
-        after_rpc_before_merge,
-    )
-    .map(|(batch, hash, last_ws_recv_ns, _)| (batch, hash, last_ws_recv_ns))
-}
-
-fn fetch_block_with_head_proof_until<F: FnOnce()>(
-    rpc: &mut dyn RpcClient,
-    block: u64,
-    expected_parent: [u8; 32],
-    epoch: u64,
-    addresses: &[String],
-    fingerprint: &str,
-    timeout: Duration,
-    total_deadline: Instant,
-    head_proof: Option<CanonicalHeadProof>,
-    observations: Arc<Mutex<ObservationState>>,
-    observation_bytes: Arc<AtomicUsize>,
-    after_rpc_before_merge: F,
-) -> Result<(VerifiedBlockBatch, [u8; 32], Option<u64>, CanonicalRpcTimings), String> {
+    } = context;
     let began = rh_hotpath::clock::mono_ns().max(1);
     let (before, parent, header_proof_source, header_proof_recv_ns, before_header_rpc_ns) =
         if let Some(proof) = head_proof {
             if proof.number != block {
                 return Err("newHeads proof height mismatch".into());
             }
-            (proof.hash, proof.parent_hash, "newheads", Some(proof.recv_ns), 0)
+            (
+                proof.hash,
+                proof.parent_hash,
+                "newheads",
+                Some(proof.recv_ns),
+                0,
+            )
         } else {
             let rpc_started = Instant::now();
             let (hash, parent, number) = header(rpc, block, total_deadline)?;
@@ -579,7 +726,7 @@ fn fetch_block_with_head_proof_until<F: FnOnce()>(
     let mut filter = json!({"blockHash": rh_replay::types::format_b256(&before),
         "topics": [rh_hotpath::event::CORPUS_TOPICS]});
     let get_logs_started = Instant::now();
-    let logs_value = rpc_value(rpc, "eth_getLogs", &[filter.take()],total_deadline)?;
+    let logs_value = rpc_value(rpc, "eth_getLogs", &[filter.take()], total_deadline)?;
     let get_logs_rpc_ns = get_logs_started.elapsed().as_nanos().min(u64::MAX as u128) as u64;
     let response_bytes = serde_json::to_vec(&logs_value)
         .map_err(|e| e.to_string())?
@@ -590,12 +737,17 @@ fn fetch_block_with_head_proof_until<F: FnOnce()>(
     validate_response_limits(response_bytes, logs.len()).map_err(str::to_owned)?;
     let raw_log_count = logs.len();
     let local_filter_started = Instant::now();
-    let address_set: std::collections::HashSet<[u8; 20]> = addresses.iter()
-        .map(|address| rh_replay::types::parse_address(address).map_err(|e| format!("invalid configured filter address: {e}")))
+    let address_set: std::collections::HashSet<[u8; 20]> = addresses
+        .iter()
+        .map(|address| {
+            rh_replay::types::parse_address(address)
+                .map_err(|e| format!("invalid configured filter address: {e}"))
+        })
         .collect::<Result<_, _>>()?;
     let mut seen_log_indices = std::collections::HashSet::with_capacity(logs.len());
     let mut seen_identities = std::collections::HashSet::with_capacity(logs.len());
-    let allowed_topics: std::collections::HashSet<[u8; 32]> = rh_hotpath::event::CORPUS_TOPICS.iter()
+    let allowed_topics: std::collections::HashSet<[u8; 32]> = rh_hotpath::event::CORPUS_TOPICS
+        .iter()
         .map(|topic| rh_replay::types::parse_b256(topic).expect("static corpus topic is valid"))
         .collect();
     let stamp_ns = rh_hotpath::clock::mono_ns().max(began + 1);
@@ -605,11 +757,18 @@ fn fetch_block_with_head_proof_until<F: FnOnce()>(
         .as_secs_f64();
     let mut response = Vec::with_capacity(logs.len());
     for value in logs {
-        let tx_hash = rh_replay::types::parse_b256(value.get("transactionHash").and_then(Value::as_str).ok_or("log transactionHash missing")?)
-            .map_err(|e| format!("invalid log transactionHash: {e}"))?;
+        let tx_hash = rh_replay::types::parse_b256(
+            value
+                .get("transactionHash")
+                .and_then(Value::as_str)
+                .ok_or("log transactionHash missing")?,
+        )
+        .map_err(|e| format!("invalid log transactionHash: {e}"))?;
         let tx_index = rpc_hex_u64(value.get("transactionIndex"), "log transactionIndex")?;
         let log_index = rpc_hex_u64(value.get("logIndex"), "log logIndex")?;
-        if rpc_hex_u64(value.get("blockNumber"), "log blockNumber")? != block { return Err("log blockNumber mismatch".into()); }
+        if rpc_hex_u64(value.get("blockNumber"), "log blockNumber")? != block {
+            return Err("log blockNumber mismatch".into());
+        }
         let hash_text = value
             .get("blockHash")
             .and_then(Value::as_str)
@@ -621,29 +780,60 @@ fn fetch_block_with_head_proof_until<F: FnOnce()>(
         if value.get("removed") != Some(&Value::Bool(false)) {
             return Err("RPC log removed missing or not false".into());
         }
-        let address_text = value.get("address").and_then(Value::as_str).ok_or("log address missing")?;
-        let address = rh_replay::types::parse_address(address_text).map_err(|e| format!("invalid log address: {e}"))?;
-        let topics = value.get("topics").and_then(Value::as_array).ok_or("log topics missing or not array")?;
-        if topics.is_empty() { return Err("log topics empty".into()); }
+        let address_text = value
+            .get("address")
+            .and_then(Value::as_str)
+            .ok_or("log address missing")?;
+        let address = rh_replay::types::parse_address(address_text)
+            .map_err(|e| format!("invalid log address: {e}"))?;
+        let topics = value
+            .get("topics")
+            .and_then(Value::as_array)
+            .ok_or("log topics missing or not array")?;
+        if topics.is_empty() {
+            return Err("log topics empty".into());
+        }
         let mut parsed_topics = Vec::with_capacity(topics.len());
         for topic in topics {
             let text = topic.as_str().ok_or("log topic is not a string")?;
-            parsed_topics.push(rh_replay::types::parse_b256(text).map_err(|e| format!("invalid log topic: {e}"))?);
+            parsed_topics.push(
+                rh_replay::types::parse_b256(text)
+                    .map_err(|e| format!("invalid log topic: {e}"))?,
+            );
         }
-        if !allowed_topics.contains(&parsed_topics[0]) { return Err("log topic0 outside exact 9-topic domain".into()); }
-        let data_text = value.get("data").and_then(Value::as_str).ok_or("log data missing or not hex string")?;
-        let data_hex = data_text.strip_prefix("0x").ok_or("log data missing 0x prefix")?;
-        if data_hex.len() % 2 != 0 { return Err("log data has odd hex width".into()); }
+        if !allowed_topics.contains(&parsed_topics[0]) {
+            return Err("log topic0 outside exact 9-topic domain".into());
+        }
+        let data_text = value
+            .get("data")
+            .and_then(Value::as_str)
+            .ok_or("log data missing or not hex string")?;
+        let data_hex = data_text
+            .strip_prefix("0x")
+            .ok_or("log data missing 0x prefix")?;
+        if data_hex.len() % 2 != 0 {
+            return Err("log data has odd hex width".into());
+        }
         hex::decode(data_hex).map_err(|e| format!("invalid log data hex: {e}"))?;
         let identity = (log_hash, tx_hash, log_index);
-        if !seen_identities.insert(identity) { return Err("duplicate raw log identity".into()); }
-        if !seen_log_indices.insert(log_index) { return Err("duplicate raw block-global logIndex".into()); }
+        if !seen_identities.insert(identity) {
+            return Err("duplicate raw log identity".into());
+        }
+        if !seen_log_indices.insert(log_index) {
+            return Err("duplicate raw block-global logIndex".into());
+        }
         if !address_set.contains(&address) {
             continue;
         }
-        let raw: RawLog = serde_json::from_value(value.clone()).map_err(|e| format!("malformed RPC log: {e}"))?;
+        let raw: RawLog =
+            serde_json::from_value(value.clone()).map_err(|e| format!("malformed RPC log: {e}"))?;
         let mut log = raw.decode().map_err(|e| format!("RPC log decode: {e}"))?;
-        if log.block != block || log.removed || log.tx_hash != tx_hash || log.tx_index != tx_index || log.log_index != log_index {
+        if log.block != block
+            || log.removed
+            || log.tx_hash != tx_hash
+            || log.tx_index != tx_index
+            || log.log_index != log_index
+        {
             return Err("RPC log decoded identity mismatch or removed=true".into());
         }
         log.recv_ns = Some(stamp_ns);
@@ -655,11 +845,17 @@ fn fetch_block_with_head_proof_until<F: FnOnce()>(
             applied_jobs: Vec::new(),
         });
     }
-    let local_filter_ns = local_filter_started.elapsed().as_nanos().min(u64::MAX as u128) as u64;
+    let local_filter_ns = local_filter_started
+        .elapsed()
+        .as_nanos()
+        .min(u64::MAX as u128) as u64;
     response.sort_by_key(|entry| (entry.log.tx_index, entry.log.log_index));
     let after_header_started = Instant::now();
-    let (after, after_parent, after_number) = header(rpc, block,total_deadline)?;
-    let after_header_rpc_ns = after_header_started.elapsed().as_nanos().min(u64::MAX as u128) as u64;
+    let (after, after_parent, after_number) = header(rpc, block, total_deadline)?;
+    let after_header_rpc_ns = after_header_started
+        .elapsed()
+        .as_nanos()
+        .min(u64::MAX as u128) as u64;
     if after_number != block || after != before || after_parent != parent {
         return Err("canonical hash changed during getLogs".into());
     }
@@ -682,16 +878,32 @@ fn fetch_block_with_head_proof_until<F: FnOnce()>(
     );
     // Serialize the final merge and history publication with WS observation. Any notification
     // racing after this seal will see the newly-published digest record and be checked as late.
-    let mut state = observations.lock().map_err(|_| "WS observation lock poisoned")?;
+    let mut state = observations
+        .lock()
+        .map_err(|_| "WS observation lock poisoned")?;
     if block != state.sealed_through.saturating_add(1) {
-        return Err(format!("sealed history discontinuity: expected {}, got {block}", state.sealed_through.saturating_add(1)));
+        return Err(format!(
+            "sealed history discontinuity: expected {}, got {block}",
+            state.sealed_through.saturating_add(1)
+        ));
     }
-    let keys: Vec<_> = state.pending.range((block, 0)..=(block, u64::MAX)).map(|(k, _)| *k).collect();
-    let observed: Vec<_> = keys.into_iter().filter_map(|k| state.pending.remove(&k)).collect();
-    let drained_bytes:usize=observed.iter().map(|e|observation_size(e.log.data.len(),e.log.topics.len())).sum();
-    observation_bytes.fetch_sub(drained_bytes,Ordering::AcqRel);
+    let keys: Vec<_> = state
+        .pending
+        .range((block, 0)..=(block, u64::MAX))
+        .map(|(k, _)| *k)
+        .collect();
+    let observed: Vec<_> = keys
+        .into_iter()
+        .filter_map(|k| state.pending.remove(&k))
+        .collect();
+    let drained_bytes: usize = observed
+        .iter()
+        .map(|e| observation_size(e.log.data.len(), e.log.topics.len()))
+        .sum();
+    observation_bytes.fetch_sub(drained_bytes, Ordering::AcqRel);
     let last_ws_recv_ns = observed.iter().filter_map(|entry| entry.log.recv_ns).max();
-    let mut max_recv_ns = buffer_max_recv_ns(&response).max(header_proof_recv_ns.unwrap_or_default());
+    let mut max_recv_ns =
+        buffer_max_recv_ns(&response).max(header_proof_recv_ns.unwrap_or_default());
     for entry in observed {
         max_recv_ns = max_recv_ns.max(entry.log.recv_ns.unwrap_or_default());
         buffer
@@ -706,7 +918,9 @@ fn fetch_block_with_head_proof_until<F: FnOnce()>(
     {
         return Err("canonical verification timeout including observation merge".into());
     }
-    if finished_ns <= max_recv_ns { return Err("canonical completion precedes merged WS receive timestamp".into()); }
+    if finished_ns <= max_recv_ns {
+        return Err("canonical completion precedes merged WS receive timestamp".into());
+    }
     let completed_wall = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|e| e.to_string())?
@@ -749,8 +963,11 @@ fn fetch_block_with_head_proof_until<F: FnOnce()>(
     ))
 }
 
-fn buffer_max_recv_ns(logs:&[BufferedLog])->u64 {
-    logs.iter().filter_map(|entry| entry.log.recv_ns).max().unwrap_or(0)
+fn buffer_max_recv_ns(logs: &[BufferedLog]) -> u64 {
+    logs.iter()
+        .filter_map(|entry| entry.log.recv_ns)
+        .max()
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -762,16 +979,26 @@ mod tests {
     #[test]
     fn startup_catchup_is_bounded_separately_from_normal_gap_policy() {
         assert!(validate_catchup_span(100, 1123, true).is_ok()); // exactly 1024 blocks
-        assert!(validate_catchup_span(100, 1124, true).unwrap_err().contains("1024"));
+        assert!(validate_catchup_span(100, 1124, true)
+            .unwrap_err()
+            .contains("1024"));
         assert!(validate_catchup_span(100, 131, false).is_ok()); // normal cap: 32 blocks
-        assert!(validate_catchup_span(100, 132, false).unwrap_err().contains("32"));
+        assert!(validate_catchup_span(100, 132, false)
+            .unwrap_err()
+            .contains("32"));
     }
 
     #[test]
     fn broad_response_caps_keep_existing_full_raw_limits() {
         assert!(validate_response_limits(MAX_RESPONSE_BYTES, MAX_LOGS_PER_BLOCK).is_ok());
-        assert_eq!(validate_response_limits(MAX_RESPONSE_BYTES + 1, 0), Err("canonical log response exceeds fixed max bytes"));
-        assert_eq!(validate_response_limits(0, MAX_LOGS_PER_BLOCK + 1), Err("canonical log response exceeds fixed max logs"));
+        assert_eq!(
+            validate_response_limits(MAX_RESPONSE_BYTES + 1, 0),
+            Err("canonical log response exceeds fixed max bytes")
+        );
+        assert_eq!(
+            validate_response_limits(0, MAX_LOGS_PER_BLOCK + 1),
+            Err("canonical log response exceeds fixed max logs")
+        );
     }
     struct MockRpc {
         replies: VecDeque<String>,
@@ -792,7 +1019,9 @@ mod tests {
                 .map(|r| (Some(r), None))
                 .ok_or_else(|| rh_replay::rpc::RpcError::RpcFailed("unexpected mock call".into()))
         }
-        fn set_call_deadline(&mut self,deadline:Option<Instant>){self.deadlines.push(deadline);}
+        fn set_call_deadline(&mut self, deadline: Option<Instant>) {
+            self.deadlines.push(deadline);
+        }
     }
     fn hdr(block: u64, hash: u8, parent: u8) -> String {
         json!({"hash":rh_replay::types::format_b256(&[hash;32]),"parentHash":rh_replay::types::format_b256(&[parent;32]),"number":format!("0x{block:x}")}).to_string()
@@ -805,34 +1034,109 @@ mod tests {
             deadlines: Vec::new(),
         }
     }
-    fn no_obs() -> Arc<Mutex<ObservationState>> { Arc::new(Mutex::new(ObservationState::new(9))) }
-    fn no_count() -> Arc<AtomicUsize> { Arc::new(AtomicUsize::new(0)) }
-    fn aa_addresses() -> Vec<String> { vec![format!("0x{}", hex::encode([0xaa;20]))] }
+    fn no_obs() -> Arc<Mutex<ObservationState>> {
+        Arc::new(Mutex::new(ObservationState::new(9)))
+    }
+    fn no_count() -> Arc<AtomicUsize> {
+        Arc::new(AtomicUsize::new(0))
+    }
+    fn fetch_context<'a>(
+        block: u64,
+        expected_parent: [u8; 32],
+        epoch: u64,
+        addresses: &'a [String],
+        timeout: Duration,
+        observations: Arc<Mutex<ObservationState>>,
+        observation_bytes: Arc<AtomicUsize>,
+    ) -> FetchBlockContext<'a> {
+        FetchBlockContext {
+            block,
+            expected_parent,
+            epoch,
+            addresses,
+            fingerprint: "fp",
+            timeout,
+            total_deadline: Instant::now() + timeout,
+            head_proof: None,
+            observations,
+            observation_bytes,
+        }
+    }
+    fn aa_addresses() -> Vec<String> {
+        vec![format!("0x{}", hex::encode([0xaa; 20]))]
+    }
 
-    fn rpc_log(block:u64,hash:u8,index:u64,data:&[u8])->Value {
+    fn rpc_log(block: u64, hash: u8, index: u64, data: &[u8]) -> Value {
         json!({"address":format!("0x{}",hex::encode([0xaa;20])),"topics":[rh_hotpath::event::CORPUS_TOPICS[0]],
             "data":format!("0x{}",hex::encode(data)),"blockNumber":format!("0x{block:x}"),
             "blockHash":rh_replay::types::format_b256(&[hash;32]),"transactionHash":rh_replay::types::format_b256(&[8;32]),
             "transactionIndex":"0x0","logIndex":format!("0x{index:x}"),"removed":false})
     }
 
-    fn ws_event(block:u64,hash:[u8;32],index:u64,data:Vec<u8>)->rh_hotpath::event::NodeFullLogEvent {
-        rh_hotpath::event::NodeFullLogEvent {recv_ns:rh_hotpath::clock::mono_ns(),
-            recv_wall_bits:Some(SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs_f64().to_bits()),
-            parsed_ns:rh_hotpath::clock::mono_ns(),block,tx_hash:[8;32],tx_index:0,log_index:index,address:[0xaa;20],
-            topic0:rh_replay::types::parse_b256(rh_hotpath::event::CORPUS_TOPICS[0]).unwrap(),removed:false,data_len:data.len(),
-            topics:vec![rh_replay::types::parse_b256(rh_hotpath::event::CORPUS_TOPICS[0]).unwrap()],data,block_hash:Some(hash)}
+    fn ws_event(
+        block: u64,
+        hash: [u8; 32],
+        index: u64,
+        data: Vec<u8>,
+    ) -> rh_hotpath::event::NodeFullLogEvent {
+        rh_hotpath::event::NodeFullLogEvent {
+            recv_ns: rh_hotpath::clock::mono_ns(),
+            recv_wall_bits: Some(
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap()
+                    .as_secs_f64()
+                    .to_bits(),
+            ),
+            parsed_ns: rh_hotpath::clock::mono_ns(),
+            block,
+            tx_hash: [8; 32],
+            tx_index: 0,
+            log_index: index,
+            address: [0xaa; 20],
+            topic0: rh_replay::types::parse_b256(rh_hotpath::event::CORPUS_TOPICS[0]).unwrap(),
+            removed: false,
+            data_len: data.len(),
+            topics: vec![
+                rh_replay::types::parse_b256(rh_hotpath::event::CORPUS_TOPICS[0]).unwrap(),
+            ],
+            data,
+            block_hash: Some(hash),
+        }
     }
 
     #[test]
     fn canonical_rpc_only_log_retains_acquisition_clock_without_ws_provenance() {
-        let log=rpc_log(10,12,1,&[1,2]);
-        let mut rpc=mock(vec![hdr(10,12,9),json!([log]).to_string(),hdr(10,12,9)]);
-        let (batch,_)=fetch_block(&mut rpc,10,[9;32],1,&aa_addresses(),"fp",Duration::from_secs(2),no_obs(),no_count()).unwrap();
-        assert_eq!(batch.logs().len(),1);
-        assert!(batch.logs()[0].log.recv_ns.is_some(),"RPC acquisition clock remains available");
-        assert_eq!(batch.first_observed_ns(),None,"RPC data is not a WS observation");
-        assert_eq!(batch.first_observed_wall(),None);
+        let log = rpc_log(10, 12, 1, &[1, 2]);
+        let mut rpc = mock(vec![
+            hdr(10, 12, 9),
+            json!([log]).to_string(),
+            hdr(10, 12, 9),
+        ]);
+        let (batch, _) = fetch_block(
+            &mut rpc,
+            fetch_context(
+                10,
+                [9; 32],
+                1,
+                &aa_addresses(),
+                Duration::from_secs(2),
+                no_obs(),
+                no_count(),
+            ),
+        )
+        .unwrap();
+        assert_eq!(batch.logs().len(), 1);
+        assert!(
+            batch.logs()[0].log.recv_ns.is_some(),
+            "RPC acquisition clock remains available"
+        );
+        assert_eq!(
+            batch.first_observed_ns(),
+            None,
+            "RPC data is not a WS observation"
+        );
+        assert_eq!(batch.first_observed_wall(), None);
     }
 
     #[test]
@@ -840,20 +1144,24 @@ mod tests {
         let mut rpc = mock(vec![hdr(10, 12, 9), "[]".into(), hdr(10, 12, 9)]);
         let (batch, hash) = fetch_block(
             &mut rpc,
-            10,
-            [9; 32],
-            1,
-            &["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into()],
-            "fp",
-            Duration::from_secs(2),
-            no_obs(),
-            no_count(),
+            fetch_context(
+                10,
+                [9; 32],
+                1,
+                &["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into()],
+                Duration::from_secs(2),
+                no_obs(),
+                no_count(),
+            ),
         )
         .unwrap();
         assert_eq!(hash, [12; 32]);
         assert!(batch.logs().is_empty());
-        assert_eq!(rpc.deadlines.len(),3);
-        assert!(rpc.deadlines.iter().all(|d|*d==rpc.deadlines[0]),"all three proof RPC calls share one absolute deadline");
+        assert_eq!(rpc.deadlines.len(), 3);
+        assert!(
+            rpc.deadlines.iter().all(|d| *d == rpc.deadlines[0]),
+            "all three proof RPC calls share one absolute deadline"
+        );
         assert_eq!(
             rpc.methods,
             [
@@ -869,18 +1177,38 @@ mod tests {
         let watched = rpc_log(10, 12, 1, &[1, 2]);
         let mut unrelated = rpc_log(10, 12, 0, &[0xde, 0xad]);
         unrelated["address"] = json!(format!("0x{}", hex::encode([0xbb; 20])));
-        let mut rpc = mock(vec![hdr(10, 12, 9), json!([unrelated, watched]).to_string(), hdr(10, 12, 9)]);
+        let mut rpc = mock(vec![
+            hdr(10, 12, 9),
+            json!([unrelated, watched]).to_string(),
+            hdr(10, 12, 9),
+        ]);
         let (batch, _, _, timing) = fetch_block_with_timing(
-            &mut rpc, 10, [9; 32], 1, &aa_addresses(), "fp", Duration::from_secs(2), no_obs(), no_count()
-        ).unwrap();
+            &mut rpc,
+            fetch_context(
+                10,
+                [9; 32],
+                1,
+                &aa_addresses(),
+                Duration::from_secs(2),
+                no_obs(),
+                no_count(),
+            ),
+        )
+        .unwrap();
         assert_eq!(batch.logs().len(), 1);
         assert_eq!(batch.logs()[0].log.log_index, 1);
         assert_eq!(timing.raw_log_count, 2);
         assert!(timing.response_bytes > 0);
         assert!(timing.local_filter_ns > 0);
         let filter = &rpc.params[1][0];
-        assert!(filter.get("address").is_none(), "broad query must omit address filter");
-        assert_eq!(filter["blockHash"], rh_replay::types::format_b256(&[12; 32]));
+        assert!(
+            filter.get("address").is_none(),
+            "broad query must omit address filter"
+        );
+        assert_eq!(
+            filter["blockHash"],
+            rh_replay::types::format_b256(&[12; 32])
+        );
         assert_eq!(filter["topics"], json!([rh_hotpath::event::CORPUS_TOPICS]));
     }
 
@@ -889,11 +1217,28 @@ mod tests {
         let manager = rh_replay::types::format_address(&rh_replay::replay::V4_POOL_MANAGER_ADDRESS);
         let mut v4 = rpc_log(10, 12, 1, &[0x99]);
         v4["address"] = json!(manager.clone());
-        v4["topics"] = json!([rh_hotpath::event::CORPUS_TOPICS[4], rh_replay::types::format_b256(&[0xfe; 32])]);
-        let mut rpc = mock(vec![hdr(10, 12, 9), json!([v4]).to_string(), hdr(10, 12, 9)]);
+        v4["topics"] = json!([
+            rh_hotpath::event::CORPUS_TOPICS[4],
+            rh_replay::types::format_b256(&[0xfe; 32])
+        ]);
+        let mut rpc = mock(vec![
+            hdr(10, 12, 9),
+            json!([v4]).to_string(),
+            hdr(10, 12, 9),
+        ]);
         let (batch, _, _, timing) = fetch_block_with_timing(
-            &mut rpc, 10, [9; 32], 1, &[manager], "fp", Duration::from_secs(2), no_obs(), no_count()
-        ).unwrap();
+            &mut rpc,
+            fetch_context(
+                10,
+                [9; 32],
+                1,
+                &[manager],
+                Duration::from_secs(2),
+                no_obs(),
+                no_count(),
+            ),
+        )
+        .unwrap();
         assert_eq!(batch.logs().len(), 1, "manager event with an unrelated topic1 remains in the legacy address-filter projection");
         assert_eq!(timing.raw_log_count, 1);
     }
@@ -927,11 +1272,25 @@ mod tests {
             (vec![bad_topic], "topic0 outside"),
             (vec![bad_topic_width], "invalid log topic"),
             (vec![bad_tx_hash], "invalid log transactionHash"),
-            (vec![duplicate_other, rpc_log(10, 12, 0, &[1])], "duplicate raw block-global logIndex"),
+            (
+                vec![duplicate_other, rpc_log(10, 12, 0, &[1])],
+                "duplicate raw block-global logIndex",
+            ),
         ];
         for (logs, expected) in cases {
             let mut rpc = mock(vec![hdr(10, 12, 9), json!(logs).to_string()]);
-            let error = match fetch_block(&mut rpc, 10, [9; 32], 1, &aa_addresses(), "fp", Duration::from_secs(2), no_obs(), no_count()) {
+            let error = match fetch_block(
+                &mut rpc,
+                fetch_context(
+                    10,
+                    [9; 32],
+                    1,
+                    &aa_addresses(),
+                    Duration::from_secs(2),
+                    no_obs(),
+                    no_count(),
+                ),
+            ) {
                 Err(error) => error,
                 Ok(_) => panic!("invalid broad response was accepted"),
             };
@@ -941,27 +1300,38 @@ mod tests {
 
     #[test]
     fn complete_newheads_proof_removes_only_before_header_rpc() {
-        let proof = CanonicalHeadProof { number: 10, hash: [12; 32], parent_hash: [9; 32], recv_ns: 1234 };
+        let proof = CanonicalHeadProof {
+            number: 10,
+            hash: [12; 32],
+            parent_hash: [9; 32],
+            recv_ns: 1234,
+        };
         let mut rpc = mock(vec!["[]".into(), hdr(10, 12, 9)]);
         let (batch, hash, last_ws, timing) = fetch_block_with_head_proof_until(
             &mut rpc,
-            10,
-            [9; 32],
-            1,
-            &[],
-            "fp",
-            Duration::from_secs(2),
-            Instant::now() + Duration::from_secs(2),
-            Some(proof),
-            no_obs(),
-            no_count(),
+            FetchBlockContext {
+                block: 10,
+                expected_parent: [9; 32],
+                epoch: 1,
+                addresses: &[],
+                fingerprint: "fp",
+                timeout: Duration::from_secs(2),
+                total_deadline: Instant::now() + Duration::from_secs(2),
+                head_proof: Some(proof),
+                observations: no_obs(),
+                observation_bytes: no_count(),
+            },
             || {},
-        ).unwrap();
+        )
+        .unwrap();
         assert!(batch.logs().is_empty());
         assert_eq!(hash, [12; 32]);
         assert_eq!(last_ws, None);
         assert_eq!(rpc.methods, ["eth_getLogs", "eth_getBlockByNumber"]);
-        assert_eq!(rpc.params[0][0]["blockHash"], rh_replay::types::format_b256(&[12; 32]));
+        assert_eq!(
+            rpc.params[0][0]["blockHash"],
+            rh_replay::types::format_b256(&[12; 32])
+        );
         assert_eq!(timing.header_proof_source, "newheads");
         assert_eq!(timing.header_proof_recv_ns, Some(1234));
         assert_eq!(timing.before_header_rpc_ns, 0);
@@ -970,41 +1340,112 @@ mod tests {
 
     #[test]
     fn newheads_proof_requires_exact_height_parent_and_after_header_identity() {
-        let proof = CanonicalHeadProof { number: 11, hash: [12; 32], parent_hash: [9; 32], recv_ns: 1234 };
+        let proof = CanonicalHeadProof {
+            number: 11,
+            hash: [12; 32],
+            parent_hash: [9; 32],
+            recv_ns: 1234,
+        };
         let mut wrong_height = mock(Vec::new());
         let err = fetch_block_with_head_proof_until(
-            &mut wrong_height, 10, [9; 32], 1, &[], "fp", Duration::from_secs(1),
-            Instant::now() + Duration::from_secs(1), Some(proof.clone()), no_obs(), no_count(), || {},
-        ).err().unwrap();
+            &mut wrong_height,
+            FetchBlockContext {
+                block: 10,
+                expected_parent: [9; 32],
+                epoch: 1,
+                addresses: &[],
+                fingerprint: "fp",
+                timeout: Duration::from_secs(2),
+                total_deadline: Instant::now() + Duration::from_secs(1),
+                head_proof: Some(proof.clone()),
+                observations: no_obs(),
+                observation_bytes: no_count(),
+            },
+            || {},
+        )
+        .err()
+        .unwrap();
         assert!(err.contains("height mismatch"));
         assert!(wrong_height.methods.is_empty());
 
-        let wrong_parent = CanonicalHeadProof { parent_hash: [8; 32], ..proof.clone() };
+        let wrong_parent = CanonicalHeadProof {
+            parent_hash: [8; 32],
+            ..proof.clone()
+        };
         let mut parent = mock(Vec::new());
         assert!(fetch_block_with_head_proof_until(
-            &mut parent, 11, [9; 32], 1, &[], "fp", Duration::from_secs(1),
-            Instant::now() + Duration::from_secs(1), Some(wrong_parent), no_obs(), no_count(), || {},
-        ).err().unwrap().contains("parent hash discontinuity"));
+            &mut parent,
+            FetchBlockContext {
+                block: 11,
+                expected_parent: [9; 32],
+                epoch: 1,
+                addresses: &[],
+                fingerprint: "fp",
+                timeout: Duration::from_secs(2),
+                total_deadline: Instant::now() + Duration::from_secs(1),
+                head_proof: Some(wrong_parent),
+                observations: no_obs(),
+                observation_bytes: no_count()
+            },
+            || {},
+        )
+        .err()
+        .unwrap()
+        .contains("parent hash discontinuity"));
         assert!(parent.methods.is_empty());
 
         for changed in [hdr(11, 13, 9), hdr(11, 12, 8)] {
             let mut after = mock(vec!["[]".into(), changed]);
             assert!(fetch_block_with_head_proof_until(
-                &mut after, 11, [9; 32], 1, &[], "fp", Duration::from_secs(1),
-                Instant::now() + Duration::from_secs(1), Some(proof.clone()), no_obs(), no_count(), || {},
-            ).err().unwrap().contains("canonical hash changed"));
+                &mut after,
+                FetchBlockContext {
+                    block: 11,
+                    expected_parent: [9; 32],
+                    epoch: 1,
+                    addresses: &[],
+                    fingerprint: "fp",
+                    timeout: Duration::from_secs(1),
+                    total_deadline: Instant::now() + Duration::from_secs(1),
+                    head_proof: Some(proof.clone()),
+                    observations: no_obs(),
+                    observation_bytes: no_count()
+                },
+                || {},
+            )
+            .err()
+            .unwrap()
+            .contains("canonical hash changed"));
             assert_eq!(after.methods, ["eth_getLogs", "eth_getBlockByNumber"]);
         }
     }
 
     #[test]
     fn canonical_worker_result_carries_trigger_and_wakes_runner_on_completion() {
-        let rpc = mock(vec![hdr(9, 9, 8), hdr(10, 12, 9), "[]".into(), hdr(10, 12, 9)]);
+        let rpc = mock(vec![
+            hdr(9, 9, 8),
+            hdr(10, 12, 9),
+            "[]".into(),
+            hdr(10, 12, 9),
+        ]);
         let stop = Arc::new(AtomicBool::new(false));
-        let worker = CanonicalBatchWorker::spawn(Box::new(rpc), Vec::new(), 1, 9, [9; 32], Duration::from_secs(2), stop, Arc::new(CanonicalHeadProofCache::default()));
+        let worker = CanonicalBatchWorker::spawn(
+            Box::new(rpc),
+            WorkerConfig {
+                addresses: Vec::new(),
+                epoch: 1,
+                anchor_block: 9,
+                expected_anchor_hash: [9; 32],
+                timeout: Duration::from_secs(2),
+                stop,
+                head_proofs: Arc::new(CanonicalHeadProofCache::default()),
+            },
+        );
         let trigger_ns = rh_hotpath::clock::mono_ns();
         worker.request_through(10, trigger_ns, "newheads").unwrap();
-        worker.wake_receiver().recv_timeout(Duration::from_secs(1)).expect("canonical completion must wake the runner");
+        worker
+            .wake_receiver()
+            .recv_timeout(Duration::from_secs(1))
+            .expect("canonical completion must wake the runner");
         let result = worker.try_result().unwrap().unwrap();
         assert_eq!(result.verified.block(), 10);
         assert_eq!(result.trigger_ns, trigger_ns);
@@ -1020,10 +1461,33 @@ mod tests {
         let rpc = mock(vec![hdr(9, 9, 8), "[]".into(), hdr(10, 12, 9)]);
         let stop = Arc::new(AtomicBool::new(false));
         let proofs = Arc::new(CanonicalHeadProofCache::default());
-        proofs.insert(CanonicalHeadProof { number: 10, hash: [12; 32], parent_hash: [9; 32], recv_ns: 99 }).unwrap();
-        let worker = CanonicalBatchWorker::spawn(Box::new(rpc), Vec::new(), 1, 9, [9; 32], Duration::from_secs(2), stop, proofs);
-        worker.request_through(10, rh_hotpath::clock::mono_ns(), "newheads").unwrap();
-        worker.wake_receiver().recv_timeout(Duration::from_secs(1)).unwrap();
+        proofs
+            .insert(CanonicalHeadProof {
+                number: 10,
+                hash: [12; 32],
+                parent_hash: [9; 32],
+                recv_ns: 99,
+            })
+            .unwrap();
+        let worker = CanonicalBatchWorker::spawn(
+            Box::new(rpc),
+            WorkerConfig {
+                addresses: Vec::new(),
+                epoch: 1,
+                anchor_block: 9,
+                expected_anchor_hash: [9; 32],
+                timeout: Duration::from_secs(2),
+                stop,
+                head_proofs: proofs,
+            },
+        );
+        worker
+            .request_through(10, rh_hotpath::clock::mono_ns(), "newheads")
+            .unwrap();
+        worker
+            .wake_receiver()
+            .recv_timeout(Duration::from_secs(1))
+            .unwrap();
         let result = worker.try_result().unwrap().unwrap();
         assert_eq!(result.header_proof_source, "newheads");
         assert_eq!(result.header_proof_recv_ns, Some(99));
@@ -1031,13 +1495,41 @@ mod tests {
 
     #[test]
     fn startup_catchup_ignores_cached_live_heads_and_uses_full_rpc_proof() {
-        let rpc = mock(vec![hdr(9, 9, 8), hdr(10, 12, 9), "[]".into(), hdr(10, 12, 9)]);
+        let rpc = mock(vec![
+            hdr(9, 9, 8),
+            hdr(10, 12, 9),
+            "[]".into(),
+            hdr(10, 12, 9),
+        ]);
         let stop = Arc::new(AtomicBool::new(false));
         let proofs = Arc::new(CanonicalHeadProofCache::default());
-        proofs.insert(CanonicalHeadProof { number: 10, hash: [12; 32], parent_hash: [9; 32], recv_ns: 99 }).unwrap();
-        let worker = CanonicalBatchWorker::spawn(Box::new(rpc), Vec::new(), 1, 9, [9; 32], Duration::from_secs(2), stop, proofs);
-        worker.request_startup_catchup_through(10, rh_hotpath::clock::mono_ns(), "startup-catchup").unwrap();
-        worker.wake_receiver().recv_timeout(Duration::from_secs(1)).unwrap();
+        proofs
+            .insert(CanonicalHeadProof {
+                number: 10,
+                hash: [12; 32],
+                parent_hash: [9; 32],
+                recv_ns: 99,
+            })
+            .unwrap();
+        let worker = CanonicalBatchWorker::spawn(
+            Box::new(rpc),
+            WorkerConfig {
+                addresses: Vec::new(),
+                epoch: 1,
+                anchor_block: 9,
+                expected_anchor_hash: [9; 32],
+                timeout: Duration::from_secs(2),
+                stop,
+                head_proofs: proofs,
+            },
+        );
+        worker
+            .request_startup_catchup_through(10, rh_hotpath::clock::mono_ns(), "startup-catchup")
+            .unwrap();
+        worker
+            .wake_receiver()
+            .recv_timeout(Duration::from_secs(1))
+            .unwrap();
         let result = worker.try_result().unwrap().unwrap();
         assert!(result.startup_catchup);
         assert_eq!(result.header_proof_source, "rpc");
@@ -1049,12 +1541,15 @@ mod tests {
         let mut parent = mock(vec![hdr(10, 12, 8)]);
         assert!(fetch_block(
             &mut parent,
-            10,
-            [9; 32],
-            1,
-            &[],
-            "fp",
-            Duration::from_secs(2), no_obs(), no_count()
+            fetch_context(
+                10,
+                [9; 32],
+                1,
+                &[],
+                Duration::from_secs(2),
+                no_obs(),
+                no_count()
+            )
         )
         .err()
         .unwrap()
@@ -1062,12 +1557,15 @@ mod tests {
         let mut reorg = mock(vec![hdr(10, 12, 9), "[]".into(), hdr(10, 13, 9)]);
         assert!(fetch_block(
             &mut reorg,
-            10,
-            [9; 32],
-            1,
-            &[],
-            "fp",
-            Duration::from_secs(2), no_obs(), no_count()
+            fetch_context(
+                10,
+                [9; 32],
+                1,
+                &[],
+                Duration::from_secs(2),
+                no_obs(),
+                no_count()
+            )
         )
         .err()
         .unwrap()
@@ -1075,33 +1573,40 @@ mod tests {
         let mut malformed = mock(vec![hdr(10, 12, 9), "{}".into()]);
         assert!(fetch_block(
             &mut malformed,
-            10,
-            [9; 32],
-            1,
-            &[],
-            "fp",
-            Duration::from_secs(2), no_obs(), no_count()
+            fetch_context(
+                10,
+                [9; 32],
+                1,
+                &[],
+                Duration::from_secs(2),
+                no_obs(),
+                no_count()
+            )
         )
         .err()
         .unwrap()
         .contains("array"));
         let mut timeout = mock(vec![hdr(10, 12, 9), "[]".into(), hdr(10, 12, 9)]);
-        assert!(
-            fetch_block(&mut timeout, 10, [9; 32], 1, &[], "fp", Duration::ZERO, no_obs(), no_count())
-                .err()
-                .unwrap()
-                .contains("timeout")
-        );
+        assert!(fetch_block(
+            &mut timeout,
+            fetch_context(10, [9; 32], 1, &[], Duration::ZERO, no_obs(), no_count())
+        )
+        .err()
+        .unwrap()
+        .contains("timeout"));
         let huge = json!(vec![Value::Null; MAX_LOGS_PER_BLOCK + 1]).to_string();
         let mut overflow = mock(vec![hdr(10, 12, 9), huge]);
         assert!(fetch_block(
             &mut overflow,
-            10,
-            [9; 32],
-            1,
-            &[],
-            "fp",
-            Duration::from_secs(2), no_obs(), no_count()
+            fetch_context(
+                10,
+                [9; 32],
+                1,
+                &[],
+                Duration::from_secs(2),
+                no_obs(),
+                no_count()
+            )
         )
         .err()
         .unwrap()
@@ -1110,75 +1615,227 @@ mod tests {
 
     #[test]
     fn canonical_ws_observation_bytes_are_rejected_before_clone() {
-        let (requests, _)=bounded::<CanonicalRequest>(1);let (_result_tx,results)=bounded::<Result<CanonicalBatchResult,String>>(1);let result_wake=bounded(1).1;
-        let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:Arc::new(Mutex::new(ObservationState::new(0))),
-            observation_bytes:Arc::new(AtomicUsize::new(MAX_WS_OBSERVATION_BYTES)),result_wake};
-        let event=rh_hotpath::event::NodeFullLogEvent{recv_ns:1,recv_wall_bits:Some(1.0f64.to_bits()),parsed_ns:2,block:1,tx_hash:[1;32],tx_index:0,
-            log_index:0,address:[2;20],topic0:[3;32],removed:false,data_len:1,topics:vec![[3;32]],data:vec![4],block_hash:Some([5;32])};
-        assert_eq!(worker.observe_ws_log(&event,1),Err("WS observation byte capacity exceeded"));
+        let (requests, _) = bounded::<CanonicalRequest>(1);
+        let (_result_tx, results) = bounded::<Result<CanonicalBatchResult, String>>(1);
+        let result_wake = bounded(1).1;
+        let worker = CanonicalBatchWorker {
+            requests,
+            results,
+            filter_fingerprint: "fp".into(),
+            observations: Arc::new(Mutex::new(ObservationState::new(0))),
+            observation_bytes: Arc::new(AtomicUsize::new(MAX_WS_OBSERVATION_BYTES)),
+            result_wake,
+        };
+        let event = rh_hotpath::event::NodeFullLogEvent {
+            recv_ns: 1,
+            recv_wall_bits: Some(1.0f64.to_bits()),
+            parsed_ns: 2,
+            block: 1,
+            tx_hash: [1; 32],
+            tx_index: 0,
+            log_index: 0,
+            address: [2; 20],
+            topic0: [3; 32],
+            removed: false,
+            data_len: 1,
+            topics: vec![[3; 32]],
+            data: vec![4],
+            block_hash: Some([5; 32]),
+        };
+        assert_eq!(
+            worker.observe_ws_log(&event, 1),
+            Err("WS observation byte capacity exceeded")
+        );
         assert!(worker.observations.lock().unwrap().pending.is_empty());
     }
 
     #[test]
     fn canonical_late_ws_arrival_merges_before_completion_clock_is_sampled() {
-        let state=no_obs();
-        let (requests,_)=bounded::<CanonicalRequest>(1);let (_tx,results)=bounded::<Result<CanonicalBatchResult,String>>(1);let result_wake=bounded(1).1;
-        let observation_bytes=Arc::new(AtomicUsize::new(0));
-        let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:state.clone(),
-            observation_bytes:observation_bytes.clone(),result_wake};
-        let mut rpc=mock(vec![hdr(10,12,9),json!([rpc_log(10,12,0,&[1,2])]).to_string(),hdr(10,12,9)]);
-        let late_recv=AtomicU64::new(0);
-        let (batch,_)=fetch_block_with_after_rpc_hook(&mut rpc,10,[9;32],1,&aa_addresses(),"fp",Duration::from_secs(2),
-            state,observation_bytes.clone(),|| {
-                let event=ws_event(10,[12;32],0,vec![1,2]);
-                late_recv.store(event.recv_ns,Ordering::Release);
-                worker.observe_ws_log(&event,1).expect("matching delayed WS observation should be merged");
-            }).unwrap();
-        assert_eq!(batch.logs().len(),1);
-        assert_eq!(observation_bytes.load(Ordering::Acquire),0,"drained WS bytes return to zero without underflow");
-        let recv=late_recv.load(Ordering::Acquire);
-        assert!(recv>batch.verification_started_ns(),"test late log should arrive after RPC verification began");
-        assert!(batch.completed_ns()>recv,"finished_ns must be sampled after the delayed observation is merged");
+        let state = no_obs();
+        let (requests, _) = bounded::<CanonicalRequest>(1);
+        let (_tx, results) = bounded::<Result<CanonicalBatchResult, String>>(1);
+        let result_wake = bounded(1).1;
+        let observation_bytes = Arc::new(AtomicUsize::new(0));
+        let worker = CanonicalBatchWorker {
+            requests,
+            results,
+            filter_fingerprint: "fp".into(),
+            observations: state.clone(),
+            observation_bytes: observation_bytes.clone(),
+            result_wake,
+        };
+        let mut rpc = mock(vec![
+            hdr(10, 12, 9),
+            json!([rpc_log(10, 12, 0, &[1, 2])]).to_string(),
+            hdr(10, 12, 9),
+        ]);
+        let late_recv = AtomicU64::new(0);
+        let (batch, _) = fetch_block_with_after_rpc_hook(
+            &mut rpc,
+            fetch_context(
+                10,
+                [9; 32],
+                1,
+                &aa_addresses(),
+                Duration::from_secs(2),
+                state,
+                observation_bytes.clone(),
+            ),
+            || {
+                let event = ws_event(10, [12; 32], 0, vec![1, 2]);
+                late_recv.store(event.recv_ns, Ordering::Release);
+                worker
+                    .observe_ws_log(&event, 1)
+                    .expect("matching delayed WS observation should be merged");
+            },
+        )
+        .unwrap();
+        assert_eq!(batch.logs().len(), 1);
+        assert_eq!(
+            observation_bytes.load(Ordering::Acquire),
+            0,
+            "drained WS bytes return to zero without underflow"
+        );
+        let recv = late_recv.load(Ordering::Acquire);
+        assert!(
+            recv > batch.verification_started_ns(),
+            "test late log should arrive after RPC verification began"
+        );
+        assert!(
+            batch.completed_ns() > recv,
+            "finished_ns must be sampled after the delayed observation is merged"
+        );
     }
 
     #[test]
     fn canonical_late_ws_log_must_match_recent_sealed_hash_and_payload() {
-        let state=no_obs();let (requests,_)=bounded::<CanonicalRequest>(1);let (_tx,results)=bounded::<Result<CanonicalBatchResult,String>>(1);let result_wake=bounded(1).1;
-        let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:state.clone(),
-            observation_bytes:Arc::new(AtomicUsize::new(0)),result_wake};
-        let mut rpc=mock(vec![hdr(10,12,9),json!([rpc_log(10,12,0,&[1,2])]).to_string(),hdr(10,12,9)]);
-        fetch_block(&mut rpc,10,[9;32],1,&aa_addresses(),"fp",Duration::from_secs(2),state,no_count()).unwrap();
-        assert!(worker.observe_ws_log(&ws_event(10,[12;32],0,vec![1,2]),1).is_ok(),"identical late payload is tolerated");
-        assert_eq!(worker.observe_ws_log(&ws_event(10,[13;32],0,vec![1,2]),1),Err("late WS log blockHash conflicts with sealed canonical header"));
-        assert_eq!(worker.observe_ws_log(&ws_event(10,[12;32],0,vec![1,3]),1),Err("late WS log payload conflicts with sealed canonical log"));
-        assert_eq!(worker.observe_ws_log(&ws_event(10,[12;32],1,vec![9]),1),Err("unexpected late WS log absent from sealed canonical block"));
+        let state = no_obs();
+        let (requests, _) = bounded::<CanonicalRequest>(1);
+        let (_tx, results) = bounded::<Result<CanonicalBatchResult, String>>(1);
+        let result_wake = bounded(1).1;
+        let worker = CanonicalBatchWorker {
+            requests,
+            results,
+            filter_fingerprint: "fp".into(),
+            observations: state.clone(),
+            observation_bytes: Arc::new(AtomicUsize::new(0)),
+            result_wake,
+        };
+        let mut rpc = mock(vec![
+            hdr(10, 12, 9),
+            json!([rpc_log(10, 12, 0, &[1, 2])]).to_string(),
+            hdr(10, 12, 9),
+        ]);
+        fetch_block(
+            &mut rpc,
+            fetch_context(
+                10,
+                [9; 32],
+                1,
+                &aa_addresses(),
+                Duration::from_secs(2),
+                state,
+                no_count(),
+            ),
+        )
+        .unwrap();
+        assert!(
+            worker
+                .observe_ws_log(&ws_event(10, [12; 32], 0, vec![1, 2]), 1)
+                .is_ok(),
+            "identical late payload is tolerated"
+        );
+        assert_eq!(
+            worker.observe_ws_log(&ws_event(10, [13; 32], 0, vec![1, 2]), 1),
+            Err("late WS log blockHash conflicts with sealed canonical header")
+        );
+        assert_eq!(
+            worker.observe_ws_log(&ws_event(10, [12; 32], 0, vec![1, 3]), 1),
+            Err("late WS log payload conflicts with sealed canonical log")
+        );
+        assert_eq!(
+            worker.observe_ws_log(&ws_event(10, [12; 32], 1, vec![9]), 1),
+            Err("unexpected late WS log absent from sealed canonical block")
+        );
     }
 
     #[test]
     fn canonical_empty_seal_rejects_late_log_and_unretained_anchor_fails_closed() {
-        let state=no_obs();let (requests,_)=bounded::<CanonicalRequest>(1);let (_tx,results)=bounded::<Result<CanonicalBatchResult,String>>(1);let result_wake=bounded(1).1;
-        let worker=CanonicalBatchWorker{requests,results,filter_fingerprint:"fp".into(),observations:state.clone(),
-            observation_bytes:Arc::new(AtomicUsize::new(0)),result_wake};
-        let mut rpc=mock(vec![hdr(10,12,9),"[]".into(),hdr(10,12,9)]);
-        fetch_block(&mut rpc,10,[9;32],1,&[],"fp",Duration::from_secs(2),state,no_count()).unwrap();
-        assert_eq!(worker.observe_ws_log(&ws_event(10,[12;32],0,vec![1]),1),Err("unexpected late WS log absent from sealed canonical block"));
-        assert_eq!(worker.observe_ws_log(&ws_event(9,[9;32],0,vec![1]),1),Err("late WS log is outside retained canonical history"));
+        let state = no_obs();
+        let (requests, _) = bounded::<CanonicalRequest>(1);
+        let (_tx, results) = bounded::<Result<CanonicalBatchResult, String>>(1);
+        let result_wake = bounded(1).1;
+        let worker = CanonicalBatchWorker {
+            requests,
+            results,
+            filter_fingerprint: "fp".into(),
+            observations: state.clone(),
+            observation_bytes: Arc::new(AtomicUsize::new(0)),
+            result_wake,
+        };
+        let mut rpc = mock(vec![hdr(10, 12, 9), "[]".into(), hdr(10, 12, 9)]);
+        fetch_block(
+            &mut rpc,
+            fetch_context(
+                10,
+                [9; 32],
+                1,
+                &[],
+                Duration::from_secs(2),
+                state,
+                no_count(),
+            ),
+        )
+        .unwrap();
+        assert_eq!(
+            worker.observe_ws_log(&ws_event(10, [12; 32], 0, vec![1]), 1),
+            Err("unexpected late WS log absent from sealed canonical block")
+        );
+        assert_eq!(
+            worker.observe_ws_log(&ws_event(9, [9; 32], 0, vec![1]), 1),
+            Err("late WS log is outside retained canonical history")
+        );
 
-        let mut history=ObservationState::new(9);
-        for block in 10..=18 { history.record_sealed(block,[block as u8;32],&[]).unwrap(); }
-        assert_eq!(history.history.len(),MAX_SEALED_HISTORY_BLOCKS);
-        assert!(!history.history.contains_key(&10),"proofs older than the 8-block window are evicted");
+        let mut history = ObservationState::new(9);
+        for block in 10..=18 {
+            history
+                .record_sealed(block, [block as u8; 32], &[])
+                .unwrap();
+        }
+        assert_eq!(history.history.len(), MAX_SEALED_HISTORY_BLOCKS);
+        assert!(
+            !history.history.contains_key(&10),
+            "proofs older than the 8-block window are evicted"
+        );
         assert!(history.history.contains_key(&11) && history.history.contains_key(&18));
     }
 
     #[test]
     fn canonical_rejects_bad_header_number_and_missing_log_identity() {
-        let mut bad_header=mock(vec![hdr(11,12,9)]);
-        assert!(header(&mut bad_header,10,Instant::now()+Duration::from_secs(1)).unwrap_err().contains("number mismatch"));
-        let log=json!({"address":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","topics":[rh_replay::types::format_b256(&[7;32])],"data":"0x",
+        let mut bad_header = mock(vec![hdr(11, 12, 9)]);
+        assert!(
+            header(&mut bad_header, 10, Instant::now() + Duration::from_secs(1))
+                .unwrap_err()
+                .contains("number mismatch")
+        );
+        let log = json!({"address":"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","topics":[rh_replay::types::format_b256(&[7;32])],"data":"0x",
             "blockNumber":"0xa","blockHash":rh_replay::types::format_b256(&[12;32]),"transactionIndex":"0x0","logIndex":"0x0","removed":false});
-        let mut bad_log=mock(vec![hdr(10,12,9),json!([log]).to_string()]);
-        let error=match fetch_block(&mut bad_log,10,[9;32],1,&[],"fp",Duration::from_secs(1),no_obs(),no_count()){Err(e)=>e,Ok(_)=>panic!("malformed identity unexpectedly sealed")};
+        let mut bad_log = mock(vec![hdr(10, 12, 9), json!([log]).to_string()]);
+        let error = match fetch_block(
+            &mut bad_log,
+            fetch_context(
+                10,
+                [9; 32],
+                1,
+                &[],
+                Duration::from_secs(1),
+                no_obs(),
+                no_count(),
+            ),
+        ) {
+            Err(e) => e,
+            Ok(_) => panic!("malformed identity unexpectedly sealed"),
+        };
         assert!(error.contains("transactionHash missing"));
     }
 }

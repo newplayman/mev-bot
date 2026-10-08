@@ -40,10 +40,10 @@ impl ShadowCandidateObserver {
     /// Best-effort, non-blocking enqueue. On saturation or shutdown the record is dropped
     /// and the run must report the counter as incomplete rather than silently claiming coverage.
     pub fn try_record(&self, mut record: Value) -> bool {
-        if let Some(object) = record.as_object_mut() {
-            if !self.run_context.is_null() {
-                object.insert("run_context".to_string(), self.run_context.clone());
-            }
+        if let Some(object) = record.as_object_mut()
+            && !self.run_context.is_null()
+        {
+            object.insert("run_context".to_string(), self.run_context.clone());
         }
         match self.sender.try_send(record) {
             Ok(()) => true,

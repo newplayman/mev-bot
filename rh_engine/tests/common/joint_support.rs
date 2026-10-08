@@ -345,7 +345,29 @@ impl Env {
         p.display().to_string()
     }
 
+    #[cfg(debug_assertions)]
+    pub(crate) fn start_with_test_batch_channels(
+        &mut self,
+        batch_rx: crossbeam_channel::Receiver<rh_replay::block_batch::VerifiedBlockBatch>,
+        event_tx: crossbeam_channel::Sender<rh_engine::runner::TestBatchDispatchEvent>,
+        control_rx: crossbeam_channel::Receiver<rh_engine::runner::TestBatchDispatchControl>,
+    ) -> std::thread::JoinHandle<anyhow::Result<Value>> {
+        self.start_with_args(Some((batch_rx, event_tx, control_rx)))
+    }
+
     pub(crate) fn start(&mut self) -> std::thread::JoinHandle<anyhow::Result<Value>> {
+        self.start_with_args(None)
+    }
+
+    fn start_with_args(
+        &mut self,
+        #[cfg(debug_assertions)] channels: Option<(
+            crossbeam_channel::Receiver<rh_replay::block_batch::VerifiedBlockBatch>,
+            crossbeam_channel::Sender<rh_engine::runner::TestBatchDispatchEvent>,
+            crossbeam_channel::Receiver<rh_engine::runner::TestBatchDispatchControl>,
+        )>,
+        #[cfg(not(debug_assertions))] _channels: Option<()>,
+    ) -> std::thread::JoinHandle<anyhow::Result<Value>> {
         let mut clean_args: Vec<String> = Vec::new();
         let mut i = 0;
         while i < self.args.len() {
@@ -365,7 +387,13 @@ impl Env {
                 i += 1;
             }
         }
-        let w = W::try_parse_from(clean_args).expect("parse RunArgs");
+        let mut w = W::try_parse_from(clean_args).expect("parse RunArgs");
+        #[cfg(debug_assertions)]
+        if let Some((batch_rx, event_tx, control_rx)) = channels {
+            w.a.test_verified_batch_rx = Some(batch_rx);
+            w.a.test_batch_event_tx = Some(event_tx);
+            w.a.test_batch_control_rx = Some(control_rx);
+        }
         let stop = self.stop.clone();
         std::thread::spawn(move || {
             let result = run_engine(w.a, stop);

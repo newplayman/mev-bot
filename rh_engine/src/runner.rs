@@ -10,10 +10,9 @@
 //! 5. Rate limits AuxDiagWriter to `--diag-max-mbps` when diag-dir and state-dir reside on the same device.
 //! 6. Full control plane v0.3 protocol support over UDS (`ctl.sock`).
 
+use crate::canonical_batch::{CanonicalBatchWorker, WorkerConfig};
 use crate::converter::node_full_log_to_raw_log_with_wall;
-use crate::diag_writer::{
-    assert_funds_paths_outside_diag, AuxDiagWriter, DiagWriterConfig,
-};
+use crate::diag_writer::{assert_funds_paths_outside_diag, AuxDiagWriter, DiagWriterConfig};
 use crate::live_rpc::{LiveRpc, LiveRpcConfig};
 use crate::order_adapter::OrderAdapterConfig;
 use crate::order_flow::{
@@ -23,13 +22,12 @@ use crate::order_flow::{
 use crate::pool_whitelist::PoolWhitelist;
 use crate::safety::assert_backdoor_build_is_offline;
 use crate::worker_pool::RpcWorkerPool;
-use crate::canonical_batch::CanonicalBatchWorker;
 
 use clap::Args;
 use hdrhistogram::Histogram;
-use rh_ctl::clock::{BlockClock, HeadStatus, SystemClock};
 #[cfg(feature = "live")]
 use rh_ctl::clock::Clock;
+use rh_ctl::clock::{BlockClock, HeadStatus, SystemClock};
 use rh_ctl::events::EventsLogger;
 use rh_ctl::flock::StateFlock;
 use rh_ctl::gate::{Gate, GateConfig};
@@ -40,9 +38,9 @@ use rh_ctl::tracker::OutcomeTracker;
 
 #[cfg(feature = "test-mock")]
 use rh_sender::mock_server::MockTlsServer;
+use rh_sender::Sender;
 #[cfg(feature = "test-mock")]
 use rh_sender::{LiveKeys, SenderConfig};
-use rh_sender::Sender;
 #[cfg(feature = "test-mock")]
 use rh_signer::key::load_key_file_with_expected_address;
 use rh_signer::signer::ExecutorSigner;
@@ -52,7 +50,10 @@ use rh_submit::{SubmitMode, Submitter};
 use rh_hotpath::event::HotpathEvent;
 use rh_hotpath::node::{run_node_ingest, NodeIngestConfig};
 use rh_hotpath::stats::LiveCounters;
+#[cfg(all(feature = "test-mock", debug_assertions))]
+use rh_replay::block_batch::VerifiedBlockBatch;
 use rh_replay::clock::ClockMode;
+use rh_replay::compare::Local2DedupTicket;
 use rh_replay::loader::load_watchlist;
 use rh_replay::pipeline::{LogOutcome, Pipeline};
 use rh_replay::replay::V4_POOL_MANAGER_ADDRESS;
@@ -61,9 +62,9 @@ use rh_replay::types::{format_address, PairPersistenceTable, PoolId, TaxCache};
 
 use serde_json::json;
 use sha2::{Digest, Sha256};
-use std::collections::HashSet;
 #[cfg(feature = "test-mock")]
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -83,7 +84,7 @@ fn canonical_batch_identity_sha256(batch: &rh_replay::block_batch::VerifiedBlock
         digest.update(batch.block().to_be_bytes());
         digest.update(entry.block_hash);
         digest.update(entry.log.tx_hash);
-        digest.update((entry.log.log_index as u64).to_be_bytes());
+        digest.update(entry.log.log_index.to_be_bytes());
     }
     hex::encode(digest.finalize())
 }
@@ -95,7 +96,10 @@ fn startup_anchor_is_still_current(
     producer_head: u64,
     initial_head: u64,
 ) -> bool {
-    !startup_ready && !catchup_inflight && current_head <= initial_head && producer_head <= initial_head
+    !startup_ready
+        && !catchup_inflight
+        && current_head <= initial_head
+        && producer_head <= initial_head
 }
 
 struct BlockFinalTimingWriter {
@@ -126,19 +130,115 @@ impl BlockFinalTimingWriter {
             out.flush()?;
             Ok(written)
         })?;
-        Ok(Self { tx: Some(tx), dropped, worker: Some(worker) })
+        Ok(Self {
+            tx: Some(tx),
+            dropped,
+            worker: Some(worker),
+        })
     }
 
     fn record(&self, row: serde_json::Value) {
-        let Some(tx) = &self.tx else { return; };
-        if tx.try_send(row).is_err() { self.dropped.fetch_add(1, Ordering::Relaxed); }
+        let Some(tx) = &self.tx else {
+            return;
+        };
+        if tx.try_send(row).is_err() {
+            self.dropped.fetch_add(1, Ordering::Relaxed);
+        }
     }
 
     fn finish(mut self) -> std::io::Result<(u64, u64)> {
         self.tx.take();
-        let written = self.worker.take().expect("timing writer joined once")
-            .join().map_err(|_| std::io::Error::other("timing writer panicked"))??;
+        let written = self
+            .worker
+            .take()
+            .expect("timing writer joined once")
+            .join()
+            .map_err(|_| std::io::Error::other("timing writer panicked"))??;
         Ok((written, self.dropped.load(Ordering::Acquire)))
+    }
+}
+
+trait Local2DedupCommit {
+    fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket);
+}
+
+impl Local2DedupCommit for Pipeline<'_> {
+    fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket) {
+        Pipeline::record_local2_order_sent(self, ticket);
+    }
+}
+
+fn commit_local2_ticket_if_sent<P: Local2DedupCommit>(
+    pipeline: &mut P,
+    ticket: Option<Local2DedupTicket>,
+    result: &crate::order_flow::OrderResult,
+) {
+    if matches!(result, crate::order_flow::OrderResult::Sent { .. }) {
+        if let Some(ticket) = ticket {
+            pipeline.record_local2_order_sent(ticket);
+        }
+    }
+}
+
+fn handle_order_and_commit_sent(
+    order_path: &mut OrderPath,
+    pipeline: &mut Pipeline<'_>,
+    order: &serde_json::Value,
+    stamps: &OrderStamps,
+    head: u64,
+    ticket: Option<Local2DedupTicket>,
+) -> crate::order_flow::OrderResult {
+    let result = order_path.handle_order(order, stamps, head);
+    commit_local2_ticket_if_sent(pipeline, ticket, &result);
+    result
+}
+
+#[cfg(test)]
+mod local2_sent_ticket_tests {
+    use super::commit_local2_ticket_if_sent;
+    use crate::order_flow::OrderResult;
+    use rh_replay::compare::Local2DedupTicket;
+    use std::cell::RefCell;
+
+    #[test]
+    fn only_exact_sent_result_commits_candidate_ticket() {
+        #[derive(Default)]
+        struct CommitLog(RefCell<Vec<Local2DedupTicket>>);
+        impl super::Local2DedupCommit for CommitLog {
+            fn record_local2_order_sent(&mut self, ticket: Local2DedupTicket) {
+                self.0.borrow_mut().push(ticket);
+            }
+        }
+        let mut pipeline = CommitLog::default();
+        let ticket = Local2DedupTicket {
+            dk: ("a".into(), "b".into(), 900),
+            fingerprint: "fp-ticket".into(),
+            block: 900,
+        };
+
+        for result in [
+            OrderResult::RefusedByMode {
+                order_id: "x".into(),
+            },
+            OrderResult::Refused {
+                code: "gate_in_flight".into(),
+                detail: "held".into(),
+            },
+            OrderResult::Error("submit failure".into()),
+        ] {
+            commit_local2_ticket_if_sent(&mut pipeline, Some(ticket.clone()), &result);
+            assert!(pipeline.0.borrow().is_empty());
+        }
+        commit_local2_ticket_if_sent(
+            &mut pipeline,
+            Some(ticket.clone()),
+            &OrderResult::Sent {
+                order_id: "x".into(),
+                tx_hash: "0xabc".into(),
+            },
+        );
+        assert_eq!(&*pipeline.0.borrow(), &[ticket]);
+        println!("ORDER_RESULT_TICKET_BRANCH refused_by_mode/refused/error=unmarked sent=marked");
     }
 }
 
@@ -337,6 +437,17 @@ pub struct RunArgs {
     #[arg(long, hide = true)]
     pub test_inject_observation_file: Option<PathBuf>,
 
+    /// Test-only verified canonical fixture source for same-runner Pipeline/Gate regression.
+    #[cfg(all(feature = "test-mock", debug_assertions))]
+    #[arg(skip)]
+    pub test_verified_batch_rx: Option<crossbeam_channel::Receiver<VerifiedBlockBatch>>,
+    #[cfg(all(feature = "test-mock", debug_assertions))]
+    #[arg(skip)]
+    pub test_batch_event_tx: Option<crossbeam_channel::Sender<TestBatchDispatchEvent>>,
+    #[cfg(all(feature = "test-mock", debug_assertions))]
+    #[arg(skip)]
+    pub test_batch_control_rx: Option<crossbeam_channel::Receiver<TestBatchDispatchControl>>,
+
     /// Session id used in order ids (default rhengine<unix time>)
     #[arg(long)]
     pub run_id: Option<String>,
@@ -422,6 +533,51 @@ pub struct RunArgs {
     pub bridge_startup_timeout_seconds: u64,
 }
 
+/// Controls and observations for a fixture batch evaluated by the actual runner Pipeline.
+/// This interface exists only in debug test-mock builds; it is not CLI or serialized state.
+#[cfg(all(feature = "test-mock", debug_assertions))]
+#[derive(Clone, Debug)]
+pub enum TestBatchDispatchControl {
+    Continue,
+    ContinueAfterGateReleased,
+    SendOrderBeforeCandidate(serde_json::Value),
+}
+
+#[cfg(all(feature = "test-mock", debug_assertions))]
+#[derive(Clone, Debug)]
+pub enum TestBatchDispatchEvent {
+    CandidateEvaluated {
+        block: u64,
+        ticket: Local2DedupTicket,
+        gate_snapshot: Option<bool>,
+        gate_in_flight_now: bool,
+        committed_before_send: bool,
+    },
+    GateReleased {
+        gate_in_flight: bool,
+        outcome_ack_pending: bool,
+    },
+    InterposedOrder {
+        result_kind: String,
+        gate_in_flight_after: bool,
+    },
+    CandidateDispatched {
+        result_kind: String,
+        gate_in_flight_after: bool,
+        committed_after_send: bool,
+    },
+}
+
+#[cfg(all(feature = "test-mock", debug_assertions))]
+fn test_order_result_kind(result: &crate::order_flow::OrderResult) -> String {
+    match result {
+        crate::order_flow::OrderResult::Sent { .. } => "sent".to_string(),
+        crate::order_flow::OrderResult::Refused { code, .. } => format!("refused:{code}"),
+        crate::order_flow::OrderResult::RefusedByMode { .. } => "refused_by_mode".to_string(),
+        crate::order_flow::OrderResult::Error(_) => "error".to_string(),
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EngineMode {
     Refuse,
@@ -449,11 +605,18 @@ impl EngineMode {
             #[cfg(feature = "live")]
             "live" => Ok(Self::Live),
             #[cfg(not(feature = "live"))]
-            "live" => Err("Live mode is compile-time absent in this binary (requires feature 'live')".to_string()),
+            "live" => Err(
+                "Live mode is compile-time absent in this binary (requires feature 'live')"
+                    .to_string(),
+            ),
             other => Err(format!(
                 "invalid mode '{}': must be refuse | shadow | mock-live{}",
                 other,
-                if cfg!(feature = "live") { " | live" } else { "" }
+                if cfg!(feature = "live") {
+                    " | live"
+                } else {
+                    ""
+                }
             )),
         }
     }
@@ -494,7 +657,10 @@ impl BlockClock for EngineBlockClock {
 
     fn head_status(&self) -> rh_ctl::clock::HeadStatus {
         let status = rh_hotpath::node::latest_node_head_status();
-        rh_ctl::clock::HeadStatus { age_ms: status.age_ms, ws_up: status.ws_up }
+        rh_ctl::clock::HeadStatus {
+            age_ms: status.age_ms,
+            ws_up: status.ws_up,
+        }
     }
 }
 
@@ -514,9 +680,8 @@ fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<Execu
     }
     let _ = std::fs::set_permissions(&key_file, std::fs::Permissions::from_mode(0o600));
 
-    let redacted_key =
-        load_key_file_with_expected_address(&key_file, TEST_SIGNER_ADDRESS)
-            .map_err(|e| format!("load test key file: {}", e))?;
+    let redacted_key = load_key_file_with_expected_address(&key_file, TEST_SIGNER_ADDRESS)
+        .map_err(|e| format!("load test key file: {}", e))?;
 
     let allowed_tokens = vec![
         "0x0bd7d308f8e1639fab988df18a8011f41eacad73".to_string(), // WETH
@@ -551,7 +716,10 @@ fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<Execu
     if let Some(wp) = whitelist_pools {
         for p in wp {
             let p_norm = p.to_lowercase();
-            if !allowed_pools.iter().any(|x| x.eq_ignore_ascii_case(&p_norm)) {
+            if !allowed_pools
+                .iter()
+                .any(|x| x.eq_ignore_ascii_case(&p_norm))
+            {
                 allowed_pools.push(p_norm);
             }
         }
@@ -574,27 +742,38 @@ fn create_test_golden_signer(whitelist_pools: Option<&[String]>) -> Result<Execu
 
 pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<serde_json::Value> {
     let mode = EngineMode::parse(&args.mode).map_err(|e| anyhow::anyhow!(e))?;
-    anyhow::ensure!(args.shadow_candidates_out.is_none() || mode == EngineMode::Shadow,
-        "--shadow-candidates-out is allowed only with --mode shadow");
-    anyhow::ensure!(args.shadow_candidates_out.is_none() == args.shadow_owner_address.is_none(),
-        "--shadow-candidates-out and --shadow-owner-address must be supplied together");
+    anyhow::ensure!(
+        args.shadow_candidates_out.is_none() || mode == EngineMode::Shadow,
+        "--shadow-candidates-out is allowed only with --mode shadow"
+    );
+    anyhow::ensure!(
+        args.shadow_candidates_out.is_none() == args.shadow_owner_address.is_none(),
+        "--shadow-candidates-out and --shadow-owner-address must be supplied together"
+    );
     let max_head_age_ms = required_gate_timing("max-head-age-ms", args.max_head_age_ms, mode)?;
-    let head_stale_halt_ms = args.head_stale_halt_ms.ok_or_else(|| {
-        anyhow::anyhow!("startup error: --head-stale-halt-ms is required")
-    })?;
-    anyhow::ensure!(head_stale_halt_ms > max_head_age_ms,
-        "head_stale_halt_ms must exceed max_head_age_ms to preserve the refuse-only interval");
-    let nonce_ahead_grace_ns = required_gate_timing(
-        "nonce-ahead-grace-ns", args.nonce_ahead_grace_ns, mode)?;
-    let poller_stale_bound_ns = required_gate_timing(
-        "poller-stale-bound-ns", args.poller_stale_bound_ns, mode)?;
+    let head_stale_halt_ms = args
+        .head_stale_halt_ms
+        .ok_or_else(|| anyhow::anyhow!("startup error: --head-stale-halt-ms is required"))?;
+    anyhow::ensure!(
+        head_stale_halt_ms > max_head_age_ms,
+        "head_stale_halt_ms must exceed max_head_age_ms to preserve the refuse-only interval"
+    );
+    let nonce_ahead_grace_ns =
+        required_gate_timing("nonce-ahead-grace-ns", args.nonce_ahead_grace_ns, mode)?;
+    let poller_stale_bound_ns =
+        required_gate_timing("poller-stale-bound-ns", args.poller_stale_bound_ns, mode)?;
     let poller_continuous_stale_halt_ns = required_gate_timing(
-        "poller-continuous-stale-halt-ns", args.poller_continuous_stale_halt_ns, mode)?;
+        "poller-continuous-stale-halt-ns",
+        args.poller_continuous_stale_halt_ns,
+        mode,
+    )?;
     validate_max_head_age_ms(max_head_age_ms)?;
     #[cfg(feature = "live")]
     if mode == EngineMode::Live {
-        anyhow::ensure!(poller_stale_bound_ns <= 2_000_000_000,
-            "live poller snapshot bound must be <= 2000000000 ns");
+        anyhow::ensure!(
+            poller_stale_bound_ns <= 2_000_000_000,
+            "live poller snapshot bound must be <= 2000000000 ns"
+        );
     }
 
     #[cfg(feature = "live")]
@@ -689,9 +868,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 EXECUTOR_ADDRESS
             );
         }
-        let session_max_orders = args
-            .max_orders_session
-            .ok_or_else(|| anyhow::anyhow!("L3 live mode requires --max-orders-session (no implicit default)"))?;
+        let session_max_orders = args.max_orders_session.ok_or_else(|| {
+            anyhow::anyhow!("L3 live mode requires --max-orders-session (no implicit default)")
+        })?;
         if session_max_orders == 0 {
             anyhow::bail!("L3 live session limit refuses --max-orders-session 0");
         }
@@ -701,12 +880,16 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             .ok_or_else(|| anyhow::anyhow!("L3 live mode requires --max-worst-gas-wei-session"))?
             .trim()
             .parse::<u128>()
-            .map_err(|e| anyhow::anyhow!("invalid --max-worst-gas-wei-session decimal u128: {}", e))?;
+            .map_err(|e| {
+                anyhow::anyhow!("invalid --max-worst-gas-wei-session decimal u128: {}", e)
+            })?;
         if session_gas_cap == 0 {
             anyhow::bail!("L3 live session limit refuses --max-worst-gas-wei-session 0");
         }
         if args.receipt_timeout_seconds == 0 || args.receipt_max_block_margin == 0 {
-            anyhow::bail!("L4 live receipt timeout and block horizon must both be greater than zero");
+            anyhow::bail!(
+                "L4 live receipt timeout and block horizon must both be greater than zero"
+            );
         }
         if args.bridge_startup_timeout_seconds == 0 {
             anyhow::bail!("L2 bridge startup timeout must be greater than zero");
@@ -733,7 +916,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             .map_err(|e| anyhow::anyhow!("L2 local read RPC URL is invalid: {}", e))?;
         let local_loopback_dev_rpc = cfg!(debug_assertions)
             && read_url.scheme() == "http"
-            && read_url.host_str().is_some_and(crate::live_rpc::is_loopback_host)
+            && read_url
+                .host_str()
+                .is_some_and(crate::live_rpc::is_loopback_host)
             && read_url.port().is_some();
         let local_node_rpc = read_url.scheme() == "http"
             && read_url.host_str() == Some("127.0.0.1")
@@ -767,7 +952,6 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     )
     .map_err(|e| anyhow::anyhow!("D8 placement violation: {}", e))?;
 
-
     // 1. H1 Path Safety: strictly reject ANY path under /home/ubuntu/rh
     verify_paths_safe(
         &args.ctl_sock,
@@ -777,8 +961,13 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     )
     .map_err(|e| anyhow::anyhow!("H1 path safety violation: {}", e))?;
 
-    verify_paths_safe(&diag_dir, &args.watchlist, &args.tax_cache, Some(&args.pair_persistence))
-        .map_err(|e| anyhow::anyhow!("H1 path safety violation: {}", e))?;
+    verify_paths_safe(
+        &diag_dir,
+        &args.watchlist,
+        &args.tax_cache,
+        Some(&args.pair_persistence),
+    )
+    .map_err(|e| anyhow::anyhow!("H1 path safety violation: {}", e))?;
 
     if let Some(ref a) = args.diag_archive_dir {
         verify_paths_safe(a, &diag_dir, &args.state_dir, None)
@@ -813,7 +1002,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     // 3. Pool whitelist loading
     let whitelist = match args.pool_whitelist {
-        Some(ref wl_path) => Some(PoolWhitelist::load_from_file(wl_path).map_err(|e| anyhow::anyhow!(e))?),
+        Some(ref wl_path) => {
+            Some(PoolWhitelist::load_from_file(wl_path).map_err(|e| anyhow::anyhow!(e))?)
+        }
         None => anyhow::bail!("D9 startup error: --pool-whitelist is required in every mode"),
     };
 
@@ -846,7 +1037,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let diag_writer = Arc::new(AuxDiagWriter::spawn_with(
         DiagWriterConfig::new(&diag_dir, &args.state_dir, args.diag_max_mbps, 8192)
             .archive_dir(args.diag_archive_dir.clone())
-            .rotation(args.diag_rotate_mb.saturating_mul(1024 * 1024), args.diag_rotate_secs),
+            .rotation(
+                args.diag_rotate_mb.saturating_mul(1024 * 1024),
+                args.diag_rotate_secs,
+            ),
     )?);
     eprintln!("{}", diag_writer.placement().log_line());
 
@@ -864,18 +1058,36 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let head_str = head_res.ok_or_else(|| anyhow::anyhow!("eth_blockNumber returned empty"))?;
     let clean_head = head_str.strip_prefix("0x").unwrap_or(&head_str);
     let initial_head = u64::from_str_radix(clean_head, 16)?;
-    let initial_head_hash = if args.quote_mode == rh_replay::config::QuoteMode::BlockFinal {
-        let (anchor_res, anchor_err) = bootstrap_rpc.call_raw(
-            "eth_getBlockByNumber",
-            &[json!(format!("0x{initial_head:x}")), json!(false)],
-        ).map_err(|e| anyhow::anyhow!("Initial canonical anchor read failed: {e}"))?;
-        let anchor_value: serde_json::Value = serde_json::from_str(
-            &anchor_res.ok_or_else(|| anyhow::anyhow!("Initial canonical anchor empty: {}", anchor_err.unwrap_or_default()))?,
-        ).map_err(|e| anyhow::anyhow!("Initial canonical anchor JSON failed: {e}"))?;
-        rh_replay::types::parse_b256(
-            anchor_value.get("hash").and_then(serde_json::Value::as_str).ok_or_else(|| anyhow::anyhow!("Initial canonical anchor hash missing"))?,
-        ).map_err(|e| anyhow::anyhow!("Initial canonical anchor hash malformed: {e}"))?
-    } else { [0; 32] };
+    #[cfg(all(feature = "test-mock", debug_assertions))]
+    let test_batch_injection = args.test_verified_batch_rx.is_some();
+    #[cfg(not(all(feature = "test-mock", debug_assertions)))]
+    let test_batch_injection = false;
+    let initial_head_hash =
+        if args.quote_mode == rh_replay::config::QuoteMode::BlockFinal && !test_batch_injection {
+            let (anchor_res, anchor_err) = bootstrap_rpc
+                .call_raw(
+                    "eth_getBlockByNumber",
+                    &[json!(format!("0x{initial_head:x}")), json!(false)],
+                )
+                .map_err(|e| anyhow::anyhow!("Initial canonical anchor read failed: {e}"))?;
+            let anchor_value: serde_json::Value =
+                serde_json::from_str(&anchor_res.ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "Initial canonical anchor empty: {}",
+                        anchor_err.unwrap_or_default()
+                    )
+                })?)
+                .map_err(|e| anyhow::anyhow!("Initial canonical anchor JSON failed: {e}"))?;
+            rh_replay::types::parse_b256(
+                anchor_value
+                    .get("hash")
+                    .and_then(serde_json::Value::as_str)
+                    .ok_or_else(|| anyhow::anyhow!("Initial canonical anchor hash missing"))?,
+            )
+            .map_err(|e| anyhow::anyhow!("Initial canonical anchor hash malformed: {e}"))?
+        } else {
+            [0; 32]
+        };
     // The node ingest thread refreshes this atomic over its websocket; every BlockClock read sees that latest sample.
     rh_hotpath::node::reset_latest_node_head(initial_head);
     let block_clock = Arc::new(EngineBlockClock::new(initial_head));
@@ -888,22 +1100,21 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             .open_orders_cached()
             .map_err(|e| anyhow::anyhow!("L2 journal recovery failed: {}", e))?;
         let read_rpc = rh_submit::reconcile::HttpReadRpcClient::new(&args.rpc_url);
-        let reconciliation = rh_submit::reconcile::reconcile_startup(
-            journal_orders,
-            signer_address,
-            &read_rpc,
-        )
-        .map_err(|e| anyhow::anyhow!("L2 startup nonce reconcile failed: {}", e))?;
+        let reconciliation =
+            rh_submit::reconcile::reconcile_startup(journal_orders, signer_address, &read_rpc)
+                .map_err(|e| anyhow::anyhow!("L2 startup nonce reconcile failed: {}", e))?;
         if let Some(reason) = reconciliation.inconsistency.as_deref() {
-            anyhow::bail!("L2 startup nonce reconciliation refused live mode: {}", reason);
+            anyhow::bail!(
+                "L2 startup nonce reconciliation refused live mode: {}",
+                reason
+            );
         }
         (reconciliation.local_nonce, Some(reconciliation.open_orders))
     } else {
         (0, None)
     };
     #[cfg(not(feature = "live"))]
-    let (initial_nonce, reconciled_open_orders) =
-        (0, None::<Vec<rh_ctl::types::OrderSent>>);
+    let (initial_nonce, reconciled_open_orders) = (0, None::<Vec<rh_ctl::types::OrderSent>>);
 
     // 9. Gate setup
     let (gate_mode_str, submit_mode, armed, cli_confirmed) = match mode {
@@ -936,9 +1147,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         .max_worst_gas_wei_session
         .as_deref()
         .map(|s| {
-            s.trim()
-                .parse::<u128>()
-                .map_err(|e| anyhow::anyhow!("invalid --max-worst-gas-wei-session decimal u128: {}", e))
+            s.trim().parse::<u128>().map_err(|e| {
+                anyhow::anyhow!("invalid --max-worst-gas-wei-session decimal u128: {}", e)
+            })
         })
         .transpose()?;
 
@@ -997,19 +1208,21 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     let wl_pools_ref = whitelist.as_ref().map(|w| w.allowed_pools());
     #[cfg(feature = "test-mock")]
     let signer: Option<Arc<ExecutorSigner>> = if mode == EngineMode::MockLive {
-        Some(Arc::new(create_test_golden_signer(wl_pools_ref).map_err(|e| anyhow::anyhow!(e))?))
+        Some(Arc::new(
+            create_test_golden_signer(wl_pools_ref).map_err(|e| anyhow::anyhow!(e))?,
+        ))
     } else {
         None
     };
-
 
     #[cfg(all(feature = "live", not(feature = "test-mock")))]
     let signer: Option<Arc<ExecutorSigner>> = if mode == EngineMode::Live {
         let key_file = args.key_file.as_ref().unwrap();
         let expected_address = args.signer_expected_address.as_ref().unwrap();
         let limits_file = args.limits_file.as_ref().unwrap();
-        let s = rh_submit::signer_load::load_signer_from_files(key_file, expected_address, limits_file)
-            .map_err(|e| anyhow::anyhow!("L2 signer load failed: {}", e))?;
+        let s =
+            rh_submit::signer_load::load_signer_from_files(key_file, expected_address, limits_file)
+                .map_err(|e| anyhow::anyhow!("L2 signer load failed: {}", e))?;
         Some(Arc::new(s))
     } else {
         None
@@ -1076,14 +1289,16 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             }
         }
         if !fresh_tick_received {
-            anyhow::bail!("L2 armed check failed: live mode nonce poller uninitialized or stale (> 10s)");
+            anyhow::bail!(
+                "L2 armed check failed: live mode nonce poller uninitialized or stale (> 10s)"
+            );
         }
     }
 
     #[cfg(feature = "live")]
     if mode == EngineMode::Live {
-        let lease_deadline = Instant::now()
-            + Duration::from_secs(args.bridge_startup_timeout_seconds);
+        let lease_deadline =
+            Instant::now() + Duration::from_secs(args.bridge_startup_timeout_seconds);
         loop {
             if stop_flag.load(Ordering::Acquire) {
                 gate.halt_deferred("SIGTERM");
@@ -1185,10 +1400,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         // Always start an internal MockTlsServer so the client TLS trusts the self-signed cert.
         // The mock_sequencer_port arg is reserved for future external-server integration; for now
         // we always start fresh.
-        let mock_server = MockTlsServer::start_with_san(vec![
-            "127.0.0.1".to_string(),
-            "localhost".to_string(),
-        ]);
+        let mock_server =
+            MockTlsServer::start_with_san(vec!["127.0.0.1".to_string(), "localhost".to_string()]);
         let port = mock_server.addr().port();
         let client_tls = mock_server.client_config();
         let addr: std::net::SocketAddr = format!("127.0.0.1:{}", port)
@@ -1222,8 +1435,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             let addr: std::net::SocketAddr = format!("127.0.0.1:{}", port).parse()?;
             let client_tls = build_loopback_mock_tls_config()
                 .map_err(|e| anyhow::anyhow!("Mock loopback TLS config error: {}", e))?;
-            Some(Sender::init_with_addr_loopback(sender_cfg, addr, client_tls, None)
-                .map_err(|e| anyhow::anyhow!("Failed to create loopback Sender: {:?}", e))?)
+            Some(
+                Sender::init_with_addr_loopback(sender_cfg, addr, client_tls, None)
+                    .map_err(|e| anyhow::anyhow!("Failed to create loopback Sender: {:?}", e))?,
+            )
         } else {
             let sender_cfg = rh_sender::SenderConfig {
                 mode: rh_sender::Mode::Live,
@@ -1231,8 +1446,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 port: rh_sender::ALLOWED_PORT,
                 enable_keep_alive_pinger: true,
             };
-            Some(Sender::new(sender_cfg, None)
-                .map_err(|e| anyhow::anyhow!("Failed to create live Sender: {:?}", e))?)
+            Some(
+                Sender::new(sender_cfg, None)
+                    .map_err(|e| anyhow::anyhow!("Failed to create live Sender: {:?}", e))?,
+            )
         }
     } else {
         None
@@ -1246,8 +1463,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             port: rh_sender::ALLOWED_PORT,
             enable_keep_alive_pinger: true,
         };
-        Some(Sender::new(sender_cfg, None)
-            .map_err(|e| anyhow::anyhow!("Failed to create live Sender: {:?}", e))?)
+        Some(
+            Sender::new(sender_cfg, None)
+                .map_err(|e| anyhow::anyhow!("Failed to create live Sender: {:?}", e))?,
+        )
     } else {
         None
     };
@@ -1266,7 +1485,15 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     // 13. Submitter setup
     let mut submitter = match signer {
-        Some(sg) => Submitter::new(gate.clone(), sg, sender, block_clock.clone(), live_keys, cli_confirmed, submit_mode),
+        Some(sg) => Submitter::new(
+            gate.clone(),
+            sg,
+            sender,
+            block_clock.clone(),
+            live_keys,
+            cli_confirmed,
+            submit_mode,
+        ),
         None => Submitter::new_unsigned(gate.clone(), sender, block_clock.clone(), submit_mode),
     }
     .map_err(|e| anyhow::anyhow!("Failed to create Submitter: {:?}", e))?;
@@ -1274,10 +1501,6 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     submitter.set_plan_config(plan_cfg.clone());
     submitter.set_pre_send_margins(args.min_block_margin, args.min_deadline_margin_s);
     submitter.set_require_explicit_identity(true);
-
-
-
-
 
     // 13b. Gas price cache: filled synchronously here (cold path), then refreshed on an aux thread.
     let gas_cache = Arc::new(GasPriceCache::default());
@@ -1313,7 +1536,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             Ok(_h) => {
                 nonce_poller_attached = true;
             }
-            Err(_e) => {
+            Err(_e) =>
+            {
                 #[cfg(feature = "live")]
                 if mode == EngineMode::Live {
                     anyhow::bail!("Failed to spawn nonce poller in live mode: {:?}", _e);
@@ -1329,13 +1553,19 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         }
         let poller_deadline = std::time::Instant::now() + Duration::from_millis(2000);
         while std::time::Instant::now() < poller_deadline {
-            if nonce_cache.last_updated_mono_ns() >= poller_start_mono_ns && nonce_cache.get_fresh(10_000).is_some() {
+            if nonce_cache.last_updated_mono_ns() >= poller_start_mono_ns
+                && nonce_cache.get_fresh(10_000).is_some()
+            {
                 break;
             }
             std::thread::sleep(Duration::from_millis(20));
         }
-        if nonce_cache.last_updated_mono_ns() < poller_start_mono_ns || nonce_cache.get_fresh(10_000).is_none() {
-            anyhow::bail!("L2 armed check failed: live mode nonce poller uninitialized or stale (> 10s)");
+        if nonce_cache.last_updated_mono_ns() < poller_start_mono_ns
+            || nonce_cache.get_fresh(10_000).is_none()
+        {
+            anyhow::bail!(
+                "L2 armed check failed: live mode nonce poller uninitialized or stale (> 10s)"
+            );
         }
     }
 
@@ -1471,8 +1701,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     // 15. Pipeline & Ingest setup
     let watchlist = load_watchlist(&args.watchlist).map_err(|e| anyhow::anyhow!(e))?;
     let tax_cache = TaxCache::load_from_file(&args.tax_cache).map_err(|e| anyhow::anyhow!(e))?;
-    let pair_persistence =
-        PairPersistenceTable::load_from_file(&args.pair_persistence).map_err(|e| anyhow::anyhow!(e))?;
+    let pair_persistence = PairPersistenceTable::load_from_file(&args.pair_persistence)
+        .map_err(|e| anyhow::anyhow!(e))?;
 
     // F-1: Tax cache freshness watchdog: if cache expires while running -> halt (latched)
     #[cfg(feature = "live")]
@@ -1480,21 +1710,26 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         let gate_tax = gate.clone();
         let tax_path = args.tax_cache.clone();
         let stop_tax = stop_flag.clone();
-        Some(std::thread::Builder::new()
-            .name("tax-cache-watchdog".to_string())
-            .spawn(move || {
-                while !stop_tax.load(Ordering::Relaxed) && !gate_tax.is_halted() {
-                    std::thread::sleep(Duration::from_millis(100));
-                    if let Err(e) = crate::tax_guard::validate_tax_cache_freshness(
-                        &tax_path,
-                        crate::tax_guard::DEFAULT_MAX_TAX_CACHE_AGE_SECONDS,
-                    ) {
-                        eprintln!("[tax-cache-watchdog] tax cache expired while running: {}", e);
-                        gate_tax.halt_with_alert("TAX_CACHE_EXPIRED", 86400);
-                        break;
+        Some(
+            std::thread::Builder::new()
+                .name("tax-cache-watchdog".to_string())
+                .spawn(move || {
+                    while !stop_tax.load(Ordering::Relaxed) && !gate_tax.is_halted() {
+                        std::thread::sleep(Duration::from_millis(100));
+                        if let Err(e) = crate::tax_guard::validate_tax_cache_freshness(
+                            &tax_path,
+                            crate::tax_guard::DEFAULT_MAX_TAX_CACHE_AGE_SECONDS,
+                        ) {
+                            eprintln!(
+                                "[tax-cache-watchdog] tax cache expired while running: {}",
+                                e
+                            );
+                            gate_tax.halt_with_alert("TAX_CACHE_EXPIRED", 86400);
+                            break;
+                        }
                     }
-                }
-            })?)
+                })?,
+        )
     } else {
         None
     };
@@ -1514,32 +1749,50 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
 
     let worker_pool = RpcWorkerPool::spawn_live(args.num_workers, rpc_cfg, None)?;
 
-    let canonical_head_proofs = if args.quote_mode == rh_replay::config::QuoteMode::BlockFinal {
-        let cache = Arc::new(rh_hotpath::node::CanonicalHeadProofCache::default());
-        cache.set_anchor(initial_head, initial_head_hash)
-            .map_err(|e| anyhow::anyhow!("initialize canonical head proof anchor: {e}"))?;
-        Some(cache)
-    } else {
-        None
-    };
-    let canonical_worker = if let Some(head_proofs) = canonical_head_proofs.as_ref() {
+    let canonical_head_proofs =
+        if args.quote_mode == rh_replay::config::QuoteMode::BlockFinal && !test_batch_injection {
+            let cache = Arc::new(rh_hotpath::node::CanonicalHeadProofCache::default());
+            cache
+                .set_anchor(initial_head, initial_head_hash)
+                .map_err(|e| anyhow::anyhow!("initialize canonical head proof anchor: {e}"))?;
+            Some(cache)
+        } else {
+            None
+        };
+    let canonical_worker = if let Some(head_proofs) = canonical_head_proofs
+        .as_ref()
+        .filter(|_| !test_batch_injection)
+    {
         let mut rpc = LiveRpc::new(LiveRpcConfig {
             url: args.rpc_url.clone(),
             timeout: Duration::from_millis(args.rpc_timeout_ms),
             allow_remote_rpc: args.allow_remote_rpc,
-        }).map_err(|e| anyhow::anyhow!("Failed to start canonical verification RPC worker: {e}"))?;
+        })
+        .map_err(|e| anyhow::anyhow!("Failed to start canonical verification RPC worker: {e}"))?;
         rpc.set_response_body_limit(64 * 1024 * 1024);
         Some(CanonicalBatchWorker::spawn(
-            Box::new(rpc), addresses_vec.clone(), 1, initial_head,
-            initial_head_hash,
-            Duration::from_millis(args.rpc_timeout_ms), stop_flag.clone(),
-            head_proofs.clone(),
+            Box::new(rpc),
+            WorkerConfig {
+                addresses: addresses_vec.clone(),
+                epoch: 1,
+                anchor_block: initial_head,
+                expected_anchor_hash: initial_head_hash,
+                timeout: Duration::from_millis(args.rpc_timeout_ms),
+                stop: stop_flag.clone(),
+                head_proofs: head_proofs.clone(),
+            },
         ))
-    } else { None };
+    } else {
+        None
+    };
     let mut blockfinal_timing_writer = if canonical_worker.is_some() {
-        Some(BlockFinalTimingWriter::start(&diag_dir.join("blockfinal_timing.jsonl"))
-            .map_err(|e| anyhow::anyhow!("start block-final timing writer: {e}"))?)
-    } else { None };
+        Some(
+            BlockFinalTimingWriter::start(&diag_dir.join("blockfinal_timing.jsonl"))
+                .map_err(|e| anyhow::anyhow!("start block-final timing writer: {e}"))?,
+        )
+    } else {
+        None
+    };
 
     let replay_cfg = rh_replay::config::Config {
         corpus: PathBuf::new(),
@@ -1584,7 +1837,17 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         pair_persistence,
         args.eth_price_usd,
     );
-    if canonical_worker.is_some() { pl.enable_block_final_runtime(initial_head); }
+
+    if canonical_worker.is_some() || test_batch_injection {
+        pl.enable_block_final_runtime(initial_head);
+    }
+
+    if mode != EngineMode::Shadow {
+        let gate_probe = gate.clone();
+        pl.set_gate_in_flight_reader(Arc::new(move || gate_probe.has_in_flight()));
+        pl.set_winner_dedup_on_sent(true);
+    }
+
     pl.set_worker_channels(worker_pool.job_sender(), worker_pool.result_receiver());
     pl.startup_eager_bootstrap_live(initial_head);
 
@@ -1616,7 +1879,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         .spawn(move || run_node_ingest(node_config))?;
 
     // Order path (adapter -> Submitter) + T_int metrics
-    let run_id = args.run_id.clone().unwrap_or_else(|| format!("rhengine{}", chrono::Utc::now().timestamp()));
+    let run_id = args
+        .run_id
+        .clone()
+        .unwrap_or_else(|| format!("rhengine{}", chrono::Utc::now().timestamp()));
     let adapter_cfg = OrderAdapterConfig {
         max_fee_multiplier: args.max_fee_multiplier,
         gas_limit_multiplier: args.gas_limit_multiplier,
@@ -1659,7 +1925,10 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         is_live_mode,
     );
     let mut shadow_candidate_writer = if let Some(path) = &args.shadow_candidates_out {
-        let owner = args.shadow_owner_address.as_deref().expect("validated with output path");
+        let owner = args
+            .shadow_owner_address
+            .as_deref()
+            .expect("validated with output path");
         let context = serde_json::json!({
             "quote_mode": match args.quote_mode { rh_replay::config::QuoteMode::Legacy => "legacy", rh_replay::config::QuoteMode::BlockFinal => "block-final" },
             "config_sha256": config_sha256,
@@ -1669,10 +1938,14 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         });
         let writer = crate::shadow_candidates::ShadowCandidateWriter::start(path, 8192, context)
             .map_err(|e| anyhow::anyhow!("start shadow candidate writer: {e}"))?;
-        order_path.submitter.set_shadow_candidate_observer(writer.observer())
+        order_path
+            .submitter
+            .set_shadow_candidate_observer(writer.observer())
             .map_err(|e| anyhow::anyhow!("attach shadow candidate observer: {e}"))?;
         Some(writer)
-    } else { None };
+    } else {
+        None
+    };
     let mut hist_pipeline_all = Histogram::<u64>::new(3).unwrap();
     let mut feed_arrivals = FeedArrivals::new(8192);
     let mut feed_events = 0u64;
@@ -1727,13 +2000,15 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     rh_ctl::events::set_hot_path_thread(true);
 
     while !stop_flag.load(Ordering::Relaxed) {
-        if !startup_catchup_ready {
-            if startup_catchup_started.is_some_and(|at| at.elapsed() >= Duration::from_secs(120)) {
-                eprintln!("[block-final] startup canonical catch-up exceeded 120 seconds; refusing readiness");
-                gate.halt("BLOCK_FINAL_STARTUP_CATCHUP_TIMEOUT");
-                stop_flag.store(true, Ordering::SeqCst);
-                break;
-            }
+        if !startup_catchup_ready
+            && startup_catchup_started.is_some_and(|at| at.elapsed() >= Duration::from_secs(120))
+        {
+            eprintln!(
+                "[block-final] startup canonical catch-up exceeded 120 seconds; refusing readiness"
+            );
+            gate.halt("BLOCK_FINAL_STARTUP_CATCHUP_TIMEOUT");
+            stop_flag.store(true, Ordering::SeqCst);
+            break;
         }
         if let Some(worker) = &canonical_worker {
             if rh_hotpath::node::node_source_invalid() {
@@ -1762,17 +2037,31 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                     }
                     Ok(batch_result) if !gate.is_halt_latched() => {
                         let verified = batch_result.verified;
-                        let receive_ns = verified.first_observed_ns().or_else(|| verified.logs().first().and_then(|l| l.log.recv_ns)).unwrap_or(verified.verification_started_ns());
-                        let receive_wall = verified.first_observed_wall().or_else(|| verified.logs().first().and_then(|l| l.log.recv_wall)).unwrap_or(verified.completed_wall());
-                        let receive_source = if verified.first_observed_ns().is_some() { "ws-first-observed" } else { "rpc-acquisition" };
+                        let receive_ns = verified
+                            .first_observed_ns()
+                            .or_else(|| verified.logs().first().and_then(|l| l.log.recv_ns))
+                            .unwrap_or(verified.verification_started_ns());
+                        let receive_wall = verified
+                            .first_observed_wall()
+                            .or_else(|| verified.logs().first().and_then(|l| l.log.recv_wall))
+                            .unwrap_or(verified.completed_wall());
+                        let receive_source = if verified.first_observed_ns().is_some() {
+                            "ws-first-observed"
+                        } else {
+                            "rpc-acquisition"
+                        };
                         let block = verified.block();
                         let hash = verified.block_hash();
                         let verification_started_ns = verified.verification_started_ns();
                         let canonical_log_count = verified.logs().len();
                         let canonical_identity_sha256 = canonical_batch_identity_sha256(&verified);
                         let filter_fp = match verified.scope() {
-                            rh_replay::block_batch::CompletionScope::CanonicalFilteredLogs { filter_fingerprint } => filter_fingerprint.clone(),
-                            rh_replay::block_batch::CompletionScope::OfflineCorpusSubset { .. } => String::from("invalid-live-scope"),
+                            rh_replay::block_batch::CompletionScope::CanonicalFilteredLogs {
+                                filter_fingerprint,
+                            } => filter_fingerprint.clone(),
+                            rh_replay::block_batch::CompletionScope::OfflineCorpusSubset {
+                                ..
+                            } => String::from("invalid-live-scope"),
                         };
                         let eval_start_ns = rh_hotpath::clock::mono_ns();
                         let catching_up = !startup_catchup_ready || batch_result.startup_catchup;
@@ -1785,7 +2074,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         match applied {
                             Err(reason) => {
                                 if let Some(writer) = &blockfinal_timing_writer {
-                                    writer.record(json!({"record":"canonical_batch_eval","block":block,
+                                    writer.record(
+                                        json!({"record":"canonical_batch_eval","block":block,
                                         "block_hash":rh_replay::types::format_b256(&hash),
                                         "canonical_log_count":canonical_log_count,
                                         "canonical_identity_sha256":canonical_identity_sha256,
@@ -1799,9 +2089,12 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                         "head_proof_wait_ns":batch_result.head_proof_wait_ns,
                                         "raw_log_count":batch_result.raw_log_count,
                                         "response_bytes":batch_result.response_bytes,
-                                        "local_filter_ns":batch_result.local_filter_ns}));
+                                        "local_filter_ns":batch_result.local_filter_ns}),
+                                    );
                                 }
-                                eprintln!("[block-final] verified block {block} rejected: {reason}");
+                                eprintln!(
+                                    "[block-final] verified block {block} rejected: {reason}"
+                                );
                                 gate.halt("BLOCK_FINAL_PIPELINE_PROOF_FAILED");
                                 stop_flag.store(true, Ordering::SeqCst);
                                 break;
@@ -1830,12 +2123,19 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                     }));
                                 }
                                 if catching_up {
-                                    let latest_head = rh_hotpath::node::latest_node_head().max(current_head);
+                                    let latest_head =
+                                        rh_hotpath::node::latest_node_head().max(current_head);
                                     if block >= canonical_requested_through {
                                         startup_catchup_inflight = false;
                                         if !startup_catchup_ready && latest_head > block {
                                             if let Some(worker) = &canonical_worker {
-                                                if let Err(reason) = worker.request_startup_catchup_through(latest_head, eval_end_ns, "startup-catchup") {
+                                                if let Err(reason) = worker
+                                                    .request_startup_catchup_through(
+                                                        latest_head,
+                                                        eval_end_ns,
+                                                        "startup-catchup",
+                                                    )
+                                                {
                                                     eprintln!("[block-final] startup catch-up continuation rejected: {reason}");
                                                     gate.halt("BLOCK_FINAL_QUEUE_OVERFLOW");
                                                     stop_flag.store(true, Ordering::SeqCst);
@@ -1879,6 +2179,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                     evaluation.applied_logs, evaluation.touched_pools.len(), evaluation.evaluated_pairs.len(), evaluation.candidate_count);
                                 let detected_at_utc = receive_wall;
                                 for signal in evaluation.signals {
+                                    let ticket = signal.local2_dedup_ticket;
                                     if let Some(order_val) = signal.order {
                                         if rh_hotpath::node::node_source_invalid() {
                                             gate.halt("BLOCK_FINAL_NODE_EPOCH_INVALID");
@@ -1888,11 +2189,20 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                         let stamps = OrderStamps {
                                             t_log_recv: receive_ns,
                                             t_pipeline_done: eval_end_ns,
-                                            t_order_built: signal.order_built_ns.unwrap_or(eval_end_ns),
+                                            t_order_built: signal
+                                                .order_built_ns
+                                                .unwrap_or(eval_end_ns),
                                             t_feed_arrival: None,
                                             detected_at_utc,
                                         };
-                                        let _ = order_path.handle_order(&order_val, &stamps, current_head);
+                                        let _result = handle_order_and_commit_sent(
+                                            &mut order_path,
+                                            &mut pl,
+                                            &order_val,
+                                            &stamps,
+                                            current_head,
+                                            ticket,
+                                        );
                                     }
                                 }
                             }
@@ -1902,12 +2212,121 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 }
             }
         }
+        // Offline regression seam: this batch is still sealed and evaluated by the same
+        // Pipeline instance used by the live runner; only acquisition is fixture-injected.
+        #[cfg(all(feature = "test-mock", debug_assertions))]
+        if let Some(batch_rx) = &args.test_verified_batch_rx {
+            if let Ok(verified) = batch_rx.try_recv() {
+                let receive_ns = verified
+                    .first_observed_ns()
+                    .unwrap_or(verified.verification_started_ns());
+                let receive_wall = verified
+                    .first_observed_wall()
+                    .unwrap_or(verified.completed_wall());
+                let applied = pl.evaluate_verified_batch(verified).map_err(|reason| {
+                    anyhow::anyhow!("test canonical fixture rejected: {reason}")
+                })?;
+                let completed_ns = rh_hotpath::clock::mono_ns();
+                for signal in applied.signals {
+                    let Some(order) = signal.order else { continue };
+                    let Some(ticket) = signal.local2_dedup_ticket.clone() else {
+                        anyhow::bail!("test canonical candidate did not carry a local2 ticket");
+                    };
+                    if let Some(tx) = &args.test_batch_event_tx {
+                        tx.send(TestBatchDispatchEvent::CandidateEvaluated {
+                            block: ticket.block,
+                            gate_snapshot: signal.local2_gate_in_flight_at_estimate,
+                            gate_in_flight_now: gate.has_in_flight(),
+                            committed_before_send: pl.local2_ticket_is_committed(&ticket),
+                            ticket: ticket.clone(),
+                        })
+                        .map_err(|_| anyhow::anyhow!("test event receiver dropped"))?;
+                    }
+                    if let Some(control) = &args.test_batch_control_rx {
+                        match control.recv_timeout(Duration::from_secs(20)) {
+                            Ok(TestBatchDispatchControl::Continue) => {}
+                            Ok(TestBatchDispatchControl::ContinueAfterGateReleased) => {
+                                let deadline = Instant::now() + Duration::from_secs(3);
+                                while (gate.has_in_flight() || gate.is_outcome_ack_pending())
+                                    && Instant::now() < deadline
+                                {
+                                    std::thread::yield_now();
+                                }
+                                if gate.has_in_flight() || gate.is_outcome_ack_pending() {
+                                    anyhow::bail!("test Gate did not clear after real outcome ACK");
+                                }
+                                if let Some(tx) = &args.test_batch_event_tx {
+                                    tx.send(TestBatchDispatchEvent::GateReleased {
+                                        gate_in_flight: gate.has_in_flight(),
+                                        outcome_ack_pending: gate.is_outcome_ack_pending(),
+                                    })
+                                    .map_err(|_| anyhow::anyhow!("test event receiver dropped"))?;
+                                }
+                            }
+                            Ok(TestBatchDispatchControl::SendOrderBeforeCandidate(blocker)) => {
+                                let blocker_stamps = OrderStamps {
+                                    t_log_recv: receive_ns,
+                                    t_pipeline_done: completed_ns,
+                                    t_order_built: completed_ns,
+                                    t_feed_arrival: None,
+                                    detected_at_utc: receive_wall,
+                                };
+                                let blocker_result = handle_order_and_commit_sent(
+                                    &mut order_path,
+                                    &mut pl,
+                                    &blocker,
+                                    &blocker_stamps,
+                                    current_head,
+                                    None,
+                                );
+                                if let Some(tx) = &args.test_batch_event_tx {
+                                    tx.send(TestBatchDispatchEvent::InterposedOrder {
+                                        result_kind: test_order_result_kind(&blocker_result),
+                                        gate_in_flight_after: gate.has_in_flight(),
+                                    })
+                                    .map_err(|_| anyhow::anyhow!("test event receiver dropped"))?;
+                                }
+                            }
+                            Err(error) => anyhow::bail!(
+                                "test batch control timed out or disconnected: {error}"
+                            ),
+                        }
+                    }
+                    let stamps = OrderStamps {
+                        t_log_recv: receive_ns,
+                        t_pipeline_done: completed_ns,
+                        t_order_built: signal.order_built_ns.unwrap_or(completed_ns),
+                        t_feed_arrival: None,
+                        detected_at_utc: receive_wall,
+                    };
+                    let result = handle_order_and_commit_sent(
+                        &mut order_path,
+                        &mut pl,
+                        &order,
+                        &stamps,
+                        current_head,
+                        Some(ticket.clone()),
+                    );
+                    if let Some(tx) = &args.test_batch_event_tx {
+                        tx.send(TestBatchDispatchEvent::CandidateDispatched {
+                            result_kind: test_order_result_kind(&result),
+                            gate_in_flight_after: gate.has_in_flight(),
+                            committed_after_send: pl.local2_ticket_is_committed(&ticket),
+                        })
+                        .map_err(|_| anyhow::anyhow!("test event receiver dropped"))?;
+                    }
+                }
+            }
+        }
         let now_mono_ms = rh_hotpath::clock::mono_ns() / 1_000_000;
         let node_status = rh_hotpath::node::latest_node_head_status();
         apply_head_outage_gate(
             &gate,
             &mut head_outage,
-            HeadStatus { age_ms: node_status.age_ms, ws_up: node_status.ws_up },
+            HeadStatus {
+                age_ms: node_status.age_ms,
+                ws_up: node_status.ws_up,
+            },
             now_mono_ms,
             max_head_age_ms,
             head_stale_halt_ms,
@@ -1972,17 +2391,72 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                 t_feed_arrival: feed_ns,
                 detected_at_utc: now_wall,
             };
-            let _result = order_path.handle_order(&o, &st, current_head);
+            // The hidden ticket field is accepted only by the test-mock injection hook. It lets the
+            // offline E2E feed a real Pipeline-produced winner through the same result/commit wrapper
+            // used by live signals, without adding ticket data to the serialized order schema.
+            #[cfg(feature = "test-mock")]
+            let injected_ticket = o.get("_test_local2_dedup_ticket").and_then(|v| {
+                let dk = v.get("dk")?.as_array()?;
+                Some(Local2DedupTicket {
+                    dk: (
+                        dk.first()?.as_str()?.to_string(),
+                        dk.get(1)?.as_str()?.to_string(),
+                        dk.get(2)?.as_u64()?,
+                    ),
+                    fingerprint: v.get("fingerprint")?.as_str()?.to_string(),
+                    block: v.get("block")?.as_u64()?,
+                })
+            });
+            #[cfg(feature = "test-mock")]
+            let ticket_for_observation = injected_ticket.clone();
+            #[cfg(feature = "test-mock")]
+            let mut order_for_path = o.clone();
+            #[cfg(feature = "test-mock")]
+            if let Some(obj) = order_for_path.as_object_mut() {
+                obj.remove("_test_local2_dedup_ticket");
+            }
+            #[cfg(feature = "test-mock")]
+            let _result = handle_order_and_commit_sent(
+                &mut order_path,
+                &mut pl,
+                &order_for_path,
+                &st,
+                current_head,
+                injected_ticket,
+            );
+            #[cfg(not(feature = "test-mock"))]
+            let _result =
+                handle_order_and_commit_sent(&mut order_path, &mut pl, &o, &st, current_head, None);
             #[cfg(feature = "test-mock")]
             if let Some(path) = &args.test_inject_observation_file {
+                #[cfg(all(feature = "test-mock", debug_assertions))]
+                let ticket_commit_observation = ticket_for_observation
+                    .as_ref()
+                    .map(|ticket| pl.local2_ticket_is_committed(ticket));
+                #[cfg(all(feature = "test-mock", not(debug_assertions)))]
+                let ticket_commit_observation: Option<bool> = None;
                 let observation = match &_result {
-                    crate::order_flow::OrderResult::Sent { order_id, tx_hash } => json!({"kind":"sent","order_id":order_id,"tx_hash":tx_hash}),
-                    crate::order_flow::OrderResult::RefusedByMode { order_id } => json!({"kind":"refused_by_mode","order_id":order_id}),
-                    crate::order_flow::OrderResult::Refused { code, detail } => json!({"kind":"refused","code":code,"detail":detail}),
-                    crate::order_flow::OrderResult::Error(error) => json!({"kind":"error","error":error}),
+                    crate::order_flow::OrderResult::Sent { order_id, tx_hash } => {
+                        json!({"kind":"sent","order_id":order_id,"tx_hash":tx_hash})
+                    }
+                    crate::order_flow::OrderResult::RefusedByMode { order_id } => {
+                        json!({"kind":"refused_by_mode","order_id":order_id})
+                    }
+                    crate::order_flow::OrderResult::Refused { code, detail } => {
+                        json!({"kind":"refused","code":code,"detail":detail})
+                    }
+                    crate::order_flow::OrderResult::Error(error) => {
+                        json!({"kind":"error","error":error})
+                    }
                 };
                 let observation = json!({
                     "order_result": observation,
+                    "local2_ticket": ticket_for_observation.as_ref().map(|ticket| json!({
+                        "dk": [&ticket.dk.0, &ticket.dk.1, ticket.dk.2],
+                        "fingerprint": &ticket.fingerprint,
+                        "block": ticket.block,
+                    })),
+                    "local2_ticket_committed": ticket_commit_observation,
                     "head_fresh": gate.head_is_fresh(),
                     "halt_latched": gate.is_halt_latched(),
                     "halt_reason": gate.halt_reason(),
@@ -1994,7 +2468,11 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             }
             #[cfg(feature = "test-mock")]
             if let Some(snapshot) = &mock_nonce_snapshot {
-                snapshot.update(gate.local_nonce(), current_head, rh_hotpath::clock::mono_ns());
+                snapshot.update(
+                    gate.local_nonce(),
+                    current_head,
+                    rh_hotpath::clock::mono_ns(),
+                );
             }
         }
 
@@ -2043,17 +2521,28 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                             stop_flag.store(true, Ordering::SeqCst);
                             continue;
                         }
-                        if current_head > canonical_requested_through && (startup_catchup_ready || !startup_catchup_inflight) {
+                        if current_head > canonical_requested_through
+                            && (startup_catchup_ready || !startup_catchup_inflight)
+                        {
                             startup_catchup_started.get_or_insert_with(Instant::now);
-                            let request = if startup_catchup_ready { worker.request_through(current_head, t_log_recv, "ws-log") }
-                                else { worker.request_startup_catchup_through(current_head, t_log_recv, "ws-log") };
+                            let request = if startup_catchup_ready {
+                                worker.request_through(current_head, t_log_recv, "ws-log")
+                            } else {
+                                worker.request_startup_catchup_through(
+                                    current_head,
+                                    t_log_recv,
+                                    "ws-log",
+                                )
+                            };
                             if let Err(reason) = request {
                                 eprintln!("[block-final] request rejected: {reason}");
                                 gate.halt("BLOCK_FINAL_QUEUE_OVERFLOW");
                                 stop_flag.store(true, Ordering::SeqCst);
                             } else {
                                 canonical_requested_through = current_head;
-                                if !startup_catchup_ready { startup_catchup_inflight = true; }
+                                if !startup_catchup_ready {
+                                    startup_catchup_inflight = true;
+                                }
                             }
                         }
                         continue;
@@ -2072,10 +2561,12 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                     if let Ok(decoded) = raw.decode() {
                         let outcome = pl.handle_log(&decoded);
                         let t_pipeline_done = rh_hotpath::clock::mono_ns();
-                        let _ = hist_pipeline_all.record(t_pipeline_done.saturating_sub(t_log_recv).max(1));
+                        let _ = hist_pipeline_all
+                            .record(t_pipeline_done.saturating_sub(t_log_recv).max(1));
 
                         if let LogOutcome::Applied { signals, .. } = outcome {
                             for s in signals {
+                                let ticket = s.local2_dedup_ticket;
                                 if let Some(order_val) = s.order {
                                     let st = OrderStamps {
                                         t_log_recv,
@@ -2084,7 +2575,14 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                         t_feed_arrival: feed_arrivals.get(&log.tx_hash),
                                         detected_at_utc,
                                     };
-                                    let _ = order_path.handle_order(&order_val, &st, current_head);
+                                    let _ = handle_order_and_commit_sent(
+                                        &mut order_path,
+                                        &mut pl,
+                                        &order_val,
+                                        &st,
+                                        current_head,
+                                        ticket,
+                                    );
                                     #[cfg(feature = "test-mock")]
                                     if let Some(snapshot) = &mock_nonce_snapshot {
                                         snapshot.update(
@@ -2121,22 +2619,35 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                             startup_catchup_started = None;
                             eprintln!("[block-final] startup_ready block={initial_head} anchor_verified=true state_only=false candidates=0");
                         }
-                        if current_head > canonical_requested_through && (startup_catchup_ready || !startup_catchup_inflight) {
+                        if current_head > canonical_requested_through
+                            && (startup_catchup_ready || !startup_catchup_inflight)
+                        {
                             startup_catchup_started.get_or_insert_with(Instant::now);
-                            let request = if startup_catchup_ready { worker.request_through(current_head, head_recv_ns, head_source) }
-                                else { worker.request_startup_catchup_through(current_head, head_recv_ns, head_source) };
+                            let request = if startup_catchup_ready {
+                                worker.request_through(current_head, head_recv_ns, head_source)
+                            } else {
+                                worker.request_startup_catchup_through(
+                                    current_head,
+                                    head_recv_ns,
+                                    head_source,
+                                )
+                            };
                             if let Err(reason) = request {
                                 eprintln!("[block-final] request rejected: {reason}");
                                 gate.halt("BLOCK_FINAL_QUEUE_OVERFLOW");
                                 stop_flag.store(true, Ordering::SeqCst);
                             } else {
                                 canonical_requested_through = current_head;
-                                if !startup_catchup_ready { startup_catchup_inflight = true; }
+                                if !startup_catchup_ready {
+                                    startup_catchup_inflight = true;
+                                }
                             }
                         }
                     }
                 }
-                HotpathEvent::Reconnect(_) | HotpathEvent::ParseError(_) if canonical_worker.is_some() => {
+                HotpathEvent::Reconnect(_) | HotpathEvent::ParseError(_)
+                    if canonical_worker.is_some() =>
+                {
                     gate.halt("BLOCK_FINAL_NODE_EPOCH_INVALID");
                     stop_flag.store(true, Ordering::SeqCst);
                 }
@@ -2181,7 +2692,8 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     // The receipt poll loop observes stop_flag and returns expired_unknown; wait briefly for its durable
     // journal record before dropping the only aux-channel sender.
     let drain_deadline = Instant::now() + Duration::from_secs(5);
-    while (gate.has_in_flight() || gate.is_outcome_ack_pending()) && Instant::now() < drain_deadline {
+    while (gate.has_in_flight() || gate.is_outcome_ack_pending()) && Instant::now() < drain_deadline
+    {
         std::thread::sleep(Duration::from_millis(5));
     }
     if gate.has_in_flight() || gate.is_outcome_ack_pending() {
@@ -2206,8 +2718,12 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
     }
     if let Some(writer) = shadow_candidate_writer.take() {
         let stats = writer.finish()?;
-        eprintln!("[shadow-candidates] records_written={} records_dropped={} incomplete={}",
-            stats.records_written, stats.records_dropped, stats.records_dropped > 0);
+        eprintln!(
+            "[shadow-candidates] records_written={} records_dropped={} incomplete={}",
+            stats.records_written,
+            stats.records_dropped,
+            stats.records_dropped > 0
+        );
     }
     let aux_join_deadline = Instant::now() + Duration::from_secs(6);
     while !aux_worker_handle.is_finished() && Instant::now() < aux_join_deadline {
@@ -2303,7 +2819,6 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         v
     };
 
-
     let mut metrics_file = File::create(&metrics_path)?;
     serde_json::to_writer_pretty(&mut metrics_file, &summary)?;
     metrics_file.write_all(b"\n")?;
@@ -2392,13 +2907,25 @@ mod startup_catchup_readiness_tests {
         let catchup_inflight = true;
         // A delayed poll event at the original anchor is insufficient to claim readiness.
         assert!(!startup_anchor_is_still_current(
-            false, catchup_inflight, current_head, producer_head, initial_head,
+            false,
+            catchup_inflight,
+            current_head,
+            producer_head,
+            initial_head,
         ));
         assert!(!startup_anchor_is_still_current(
-            false, false, current_head, producer_head, initial_head,
+            false,
+            false,
+            current_head,
+            producer_head,
+            initial_head,
         ));
         assert!(startup_anchor_is_still_current(
-            false, false, initial_head, initial_head, initial_head,
+            false,
+            false,
+            initial_head,
+            initial_head,
+            initial_head,
         ));
     }
 }
@@ -2411,22 +2938,37 @@ mod head_outage_latch_tests {
     #[test]
     fn ten_minute_outage_latches_across_head_recovery() {
         let mut latch = HeadOutageLatch::default();
-        let down = HeadStatus { age_ms: None, ws_up: false };
-        let fresh = HeadStatus { age_ms: Some(0), ws_up: true };
+        let down = HeadStatus {
+            age_ms: None,
+            ws_up: false,
+        };
+        let fresh = HeadStatus {
+            age_ms: Some(0),
+            ws_up: true,
+        };
 
         assert!(!latch.observe(down, 0, 300, 600_000));
         assert!(!latch.observe(down, 599_999, 300, 600_000));
         assert!(latch.observe(down, 600_000, 300, 600_000));
         assert!(latch.is_latched());
         assert!(!latch.observe(fresh, 600_001, 300, 600_000));
-        assert!(latch.is_latched(), "fresh head must not clear prolonged-outage halt");
+        assert!(
+            latch.is_latched(),
+            "fresh head must not clear prolonged-outage halt"
+        );
     }
 
     #[test]
     fn short_staleness_recovers_without_latching() {
         let mut latch = HeadOutageLatch::default();
-        let stale = HeadStatus { age_ms: Some(301), ws_up: true };
-        let fresh = HeadStatus { age_ms: Some(0), ws_up: true };
+        let stale = HeadStatus {
+            age_ms: Some(301),
+            ws_up: true,
+        };
+        let fresh = HeadStatus {
+            age_ms: Some(0),
+            ws_up: true,
+        };
         assert!(!latch.observe(stale, 10, 300, 600_000));
         assert!(!latch.observe(fresh, 1_000, 300, 600_000));
         assert!(!latch.is_latched());
@@ -2479,10 +3021,7 @@ pub(super) fn apply_head_outage_gate(
     halt_after_ms: u64,
 ) -> bool {
     if latch.observe(status, now_ms, max_head_age_ms, halt_after_ms) {
-        gate.halt_with_alert(
-            "NODE_HEAD_STALE_PROLONGED",
-            latch.stale_duration_ms(now_ms),
-        );
+        gate.halt_with_alert("NODE_HEAD_STALE_PROLONGED", latch.stale_duration_ms(now_ms));
         true
     } else {
         false
@@ -2502,16 +3041,22 @@ fn required_gate_timing(name: &str, value: Option<u64>, mode: EngineMode) -> any
             _ => anyhow::bail!("unknown timing parameter: {name}"),
         });
     }
-    anyhow::bail!("startup error: --{name} is required in {} mode", match mode {
-        EngineMode::Refuse => "refuse",
-        EngineMode::MockLive => "mock-live",
-        EngineMode::Shadow => "shadow",
-        #[cfg(feature = "live")]
-        EngineMode::Live => "live",
-    })
+    anyhow::bail!(
+        "startup error: --{name} is required in {} mode",
+        match mode {
+            EngineMode::Refuse => "refuse",
+            EngineMode::MockLive => "mock-live",
+            EngineMode::Shadow => "shadow",
+            #[cfg(feature = "live")]
+            EngineMode::Live => "live",
+        }
+    )
 }
 
-fn shadow_run_config_sha256(args: &RunArgs, plan_config: &serde_json::Value) -> anyhow::Result<String> {
+fn shadow_run_config_sha256(
+    args: &RunArgs,
+    plan_config: &serde_json::Value,
+) -> anyhow::Result<String> {
     let file_hash = |path: &Path| -> anyhow::Result<String> {
         let bytes = std::fs::read(path)?;
         Ok(hex::encode(Sha256::digest(bytes)))
@@ -2580,7 +3125,11 @@ mod ingested_head_tests {
         assert_eq!(clock.head_block(), 100, "head when the order is built");
 
         rh_hotpath::node::report_latest_node_head(126);
-        assert_eq!(clock.head_block(), 126, "N5 must read the later ingested head");
+        assert_eq!(
+            clock.head_block(),
+            126,
+            "N5 must read the later ingested head"
+        );
 
         rh_hotpath::node::report_latest_node_head(124);
         assert_eq!(clock.head_block(), 126, "observed head must be monotonic");

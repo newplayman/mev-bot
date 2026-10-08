@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 use rh_replay::config::{Config, OrdersPerLog};
+use rh_replay::compare::Local2DedupTicket;
 use rh_replay::loader::load_watchlist;
 use rh_replay::pipeline::{LogOutcome, Pipeline};
 use rh_replay::types::{PairPersistenceTable, RawLog, TaxCache};
@@ -15,7 +16,7 @@ pub const POOL_A: &str = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 pub const POOL_B: &str = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const SYNC_TOPIC: &str = "0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1";
 
-fn watchlist_json() -> Value {
+pub(crate) fn watchlist_json() -> Value {
     let pool = |addr: &str, vol: f64| {
         json!({"pool": addr, "token0": WETH, "token1": USDG, "fee": null, "is_v3": false, "is_v4": false,
                "tick_spacing": null, "hooks": null, "usd_volume": vol, "factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
@@ -33,7 +34,7 @@ fn word(n: u128) -> String {
     format!("{:064x}", n)
 }
 
-fn sync_log(pool: &str, block: u64, log_index: u64, r0: u128, r1: u128, tx_byte: u8) -> RawLog {
+pub(crate) fn sync_log(pool: &str, block: u64, log_index: u64, r0: u128, r1: u128, tx_byte: u8) -> RawLog {
     RawLog {
         block_hash: None,
         address: Some(pool.to_string()),
@@ -94,6 +95,44 @@ pub fn real_pipeline_orders(tmp: &Path, tax_json: &str, block: u64) -> Vec<Value
         }
     }
     orders
+}
+
+/// Produces the same real Best1 winner while retaining its process-local B′ ticket for the
+/// test-mock runner result-hook E2E. The ticket is never serialized by ReplaySignal itself.
+pub fn real_pipeline_winner_with_ticket(
+    tmp: &Path,
+    tax_json: &str,
+    block: u64,
+    gate_in_flight_at_estimate: bool,
+) -> (Value, Local2DedupTicket) {
+    let wl_path = tmp.join("ticket_real_wl.json");
+    std::fs::write(&wl_path, watchlist_json().to_string()).unwrap();
+    let tax_path = tmp.join("ticket_real_tax.json");
+    std::fs::write(&tax_path, tax_json).unwrap();
+    let wl = load_watchlist(&wl_path).expect("watchlist");
+    let tax = TaxCache::load_from_file(&tax_path).expect("tax");
+    let cfg = Config {
+        watchlist: wl_path,
+        tax_cache: Some(tax_path),
+        orders_per_log: OrdersPerLog::Best1,
+        ..Default::default()
+    };
+    let mut pl = Pipeline::new(&cfg, &wl, None, tax, PairPersistenceTable::default(), Some(3000.0));
+    pl.set_winner_dedup_on_sent(true);
+    pl.set_gate_in_flight_reader(std::sync::Arc::new(move || gate_in_flight_at_estimate));
+    for raw in [
+        sync_log(POOL_A, block, 1, 10_000_000_000_000_000_000, 30_000_000_000, 0x11),
+        sync_log(POOL_B, block, 2, 10_000_000_000_000_000_000, 30_450_000_000, 0x22),
+    ] {
+        if let LogOutcome::Applied { signals, .. } = pl.handle_log(&raw.decode().expect("decode")) {
+            for signal in signals {
+                if let (Some(order), Some(ticket)) = (signal.order, signal.local2_dedup_ticket) {
+                    return (order, ticket);
+                }
+            }
+        }
+    }
+    panic!("fixture Pipeline did not emit a winner with a deferred ticket");
 }
 
 /// Tax cache with tokenBase=WETH KNOWN and zero on both V2 pairs (cache key format of `TaxCache::lookup`).

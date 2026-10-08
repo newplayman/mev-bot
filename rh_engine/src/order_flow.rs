@@ -576,7 +576,9 @@ impl OrderPath {
         let sub_input = match order_to_submit_input(&inp, self.whitelist.as_ref(), &self.adapter_cfg, &self.plan_cfg, &self.plan_cfg_json)
         {
             Ok(s) => s,
-            Err(AdapterRefusal { code, detail, plan_obs: Some(obs) }) => return self.refuse_with_plan_obs(&tmp_id, code, detail, obs),
+
+            Err(AdapterRefusal { code, detail, plan_obs: Some(obs) }) => return self.refuse_with_plan_obs(&tmp_id, code, detail, *obs),
+
             Err(AdapterRefusal { code, detail, plan_obs: None }) => return self.refuse(&tmp_id, code, detail),
         };
         let order_id = sub_input.order_id();

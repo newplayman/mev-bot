@@ -1315,4 +1315,52 @@ mod tests {
         std::fs::write(&malformed, b"{").unwrap();
         assert!(read_explicit_run_config(&malformed).is_err());
     }
+
+    #[test]
+    fn t018_9c_shadow_launch_argv_still_parses_without_starting_engine() {
+        let argv = [
+            "rh-engine", "run", "--mode", "shadow",
+            "--watchlist", "/fixture/watchlist.json",
+            "--tax-cache", "/fixture/tax_cache.json",
+            "--pair-persistence", "/fixture/pair_persistence.json",
+            "--pool-whitelist", "/fixture/pool_whitelist.json",
+            "--plan-config", "/fixture/plan_config.json",
+            "--node-ws", "ws://127.0.0.1:8548", "--rpc-url", "http://127.0.0.1:8547",
+            "--max-head-age-ms", "300", "--head-stale-halt-ms", "600000",
+            "--nonce-ahead-grace-ns", "500000000", "--poller-stale-bound-ns", "2000000000",
+            "--poller-continuous-stale-halt-ns", "10000000000",
+            "--min-block-margin", "15", "--min-deadline-margin-s", "1.5",
+            "--eth-usd-start", "2577.5", "--eth-price-usd", "2577.5",
+            "--max-quote-lag-blocks", "100", "--duration-s", "3900",
+            "--shadow-owner-address", "0x25fdb76eb2208a6f03231ef3fc8076cabd316726",
+            "--ctl-sock", "/fixture/ctl.sock", "--state-dir", "/fixture/state",
+            "--diag-dir", "/fixture/diag", "--shadow-candidates-out", "/fixture/shadow_candidates.jsonl",
+            "--quote-mode", "block-final",
+        ];
+        let cli = Cli::try_parse_from(argv).expect("T018 9c shadow argv must remain accepted");
+        let args = match cli.command {
+            Commands::Run(args) => args,
+            _ => panic!("expected run command"),
+        };
+        assert_eq!(args.mode, "shadow");
+        assert_eq!(args.quote_mode, rh_replay::config::QuoteMode::BlockFinal);
+        assert_eq!(args.max_head_age_ms, Some(300));
+        assert_eq!(args.head_stale_halt_ms, Some(600_000));
+        assert_eq!(args.nonce_ahead_grace_ns, Some(500_000_000));
+        assert_eq!(args.poller_stale_bound_ns, Some(2_000_000_000));
+        assert_eq!(args.poller_continuous_stale_halt_ns, Some(10_000_000_000));
+        assert_eq!(args.eth_usd_start, Some(2577.5));
+        assert_eq!(args.eth_price_usd, Some(2577.5));
+        assert_eq!(args.max_quote_lag_blocks, 100);
+        assert_eq!(args.duration_s, Some(3900));
+        assert_eq!(args.shadow_owner_address.as_deref(), Some("0x25fdb76eb2208a6f03231ef3fc8076cabd316726"));
+        assert_eq!(args.shadow_candidates_out.as_deref(), Some(std::path::Path::new("/fixture/shadow_candidates.jsonl")));
+        assert_eq!(args.ctl_sock, std::path::Path::new("/fixture/ctl.sock"));
+        assert_eq!(args.state_dir, std::path::Path::new("/fixture/state"));
+        assert_eq!(args.diag_dir.as_deref(), Some(std::path::Path::new("/fixture/diag")));
+        let mut unknown = argv.to_vec();
+        unknown.push("--unsupported-9c-option");
+        assert!(Cli::try_parse_from(unknown).is_err(), "unknown flags must be rejected");
+    }
+
 }

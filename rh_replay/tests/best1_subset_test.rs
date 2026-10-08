@@ -128,6 +128,7 @@ fn mock_candidate(
         t_after_window_lookup: 2,
         t_after_prescreen: 3,
         t_after_post_gates: 4,
+        gate_in_flight_at_estimate: false,
     }
 }
 
