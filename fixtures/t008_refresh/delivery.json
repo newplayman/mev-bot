@@ -7,10 +7,11 @@
   "distinct_routes": 4,
   "target_count": 5,
   "artifacts": {
-    "targets_json": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert/targets.json",
-    "report_md": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert/REPORT_CN.md",
-    "input_manifest": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert/input_manifest.json",
-    "source_sha": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert/sourceSHA.json",
-    "delivery_json": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert/delivery.json"
+    "targets_json": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert_attempt2/targets.json",
+    "report_md": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert_attempt2/REPORT_CN.md",
+    "input_manifest": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert_attempt2/input_manifest.json",
+    "source_sha": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert_attempt2/sourceSHA.json",
+    "delivery_json": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert_attempt2/delivery.json",
+    "tests_stdout": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert_attempt2/tests_stdout.txt"
   }
 }

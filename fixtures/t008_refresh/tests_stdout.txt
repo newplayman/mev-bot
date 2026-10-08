@@ -1,0 +1,18 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
+cachedir: .pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-t008currentdesert_retry
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collecting ... collected 8 items
+
+tests/test_t008_refresh.py::test_data_conservation_and_physical_routes PASSED
+tests/test_t008_refresh.py::test_q1_q2_mutual_exclusion_counterexample PASSED
+tests/test_t008_refresh.py::test_cross_window_frequency_calculation_counterexample PASSED
+tests/test_t008_refresh.py::test_block_gap_no_1s_per_block_assumption PASSED
+tests/test_t008_refresh.py::test_degeneration_split_and_n3_is_degenerate PASSED
+tests/test_t008_refresh.py::test_formal_frozen_parameters_and_typed_unknown PASSED
+tests/test_t008_refresh.py::test_dynamic_verdict_assembly_no_hardcoded_praise PASSED
+tests/test_t008_refresh.py::test_deliverables_and_sha_integrity PASSED
+
+============================== 8 passed in 1.61s ===============================

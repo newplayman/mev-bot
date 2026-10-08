@@ -54,35 +54,64 @@
         "base_decimals": 18
       },
       "direction": 1,
-      "locked_parameters": {
-        "nominal_amount_in_raw": "300000000",
-        "nominal_amount_in_usd": 300.0,
+      "formal_ab_frozen_parameters": {
+        "amount_in_raw": "300000000",
+        "amount_in_usd": 300.0,
         "min_profit_raw": "84041",
         "min_profit_usd": 0.084041,
+        "direction": 1,
         "max_blocks_ahead": 2,
         "gas_limit": 910000
       },
-      "input_tiers": [
-        {
-          "tier_name": "conservative_25pct",
-          "amount_in_raw": "75000000",
-          "amount_in_usd": 75.0
-        },
-        {
-          "tier_name": "nominal_100pct",
-          "amount_in_raw": "300000000",
-          "amount_in_usd": 300.0
-        },
-        {
-          "tier_name": "stress_150pct",
-          "amount_in_raw": "450000000",
-          "amount_in_usd": 450.0
-        }
-      ],
-      "historical_metrics": {
-        "observation_frequency_n": 3,
-        "window_denominator_hours": 19.999837,
-        "frequency_per_hour": 0.150001,
+      "extra_diagnostic_recommendations": {
+        "tiers": [
+          {
+            "tier_name": "conservative_25pct",
+            "amount_in_raw": "75000000",
+            "amount_in_usd": 75.0
+          },
+          {
+            "tier_name": "nominal_100pct",
+            "amount_in_raw": "300000000",
+            "amount_in_usd": 300.0
+          },
+          {
+            "tier_name": "stress_150pct",
+            "amount_in_raw": "450000000",
+            "amount_in_usd": 450.0
+          }
+        ],
+        "status": "DIAGNOSTIC_ADVICE_ONLY_NOT_IN_FROZEN_AB"
+      },
+      "basis_window_metrics": {
+        "window_name": "historical_basis_20h",
+        "window_duration_hours": 19.999837,
+        "exact_poolset_observations_n": 0,
+        "frequency_per_hour": 0.0,
+        "shared_pool_historical_tx_count_pool_a": 817,
+        "shared_pool_historical_tx_count_pool_b": 319,
+        "shared_pool_historical_unique_from_count_pool_a": 222,
+        "shared_pool_historical_unique_from_count_pool_b": 105,
+        "degeneration_status": "DEGENERATE",
+        "degeneration_reason": "DEGENERATE: 历史20h basis中该精确双池组合出现0次(n=0<5)，无历史非退化证据"
+      },
+      "t018_simulation_window_metrics": {
+        "window_name": "t018_shadow_sampling",
+        "simulation_events_n": 3,
+        "source_record_ids": [
+          "fillsim_line_33",
+          "fillsim_line_35",
+          "fillsim_line_37"
+        ],
+        "candidate_seqs": [
+          4,
+          5,
+          6
+        ],
+        "window_duration_hours": "UNKNOWN",
+        "window_duration_reason": "无法折算，原因是fillsim进程以exit=2终止且无独立有效运行起止footer证明，分母缺失",
+        "frequency_per_hour": "UNKNOWN",
+        "cross_window_frequency_forbidden": true,
         "q1_simulated_gross_usd_samples": [
           0.256534,
           0.233618,
@@ -90,22 +119,18 @@
         ],
         "q1_simulated_gross_mean_usd": 0.253343,
         "currency_price_source": "order_declared_quote_usd_1.0",
-        "l1_gas_cost_usd": "UNKNOWN",
-        "l2_gas_cost_usd": "UNKNOWN",
-        "tax_budget_cost_usd": "UNKNOWN",
-        "shared_pool_historical_tx_count_pool_a": 817,
-        "shared_pool_historical_tx_count_pool_b": 319,
-        "shared_pool_historical_from_count_pool_a": 222,
-        "shared_pool_historical_from_count_pool_b": 105
+        "degeneration_status": "DEGENERATE",
+        "degeneration_reason": "DEGENERATE: 模拟样本量n=3<5，属于短时爆发小样本，绝不能作为非退化机会证据"
+      },
+      "execution_metadata": {
+        "l1_gas_cost": "typedUnknown: MISSING_L1_DA_METADATA",
+        "l2_gas_cost": "typedUnknown: MISSING_EXECUTION_TRACE_METADATA",
+        "tax_budget": "typedUnknown: TAX_CACHE_UNPROVEN",
+        "capability_status": "KNOWN_POOL_PARAMETERS_PARTIAL_COST_UNKNOWN"
       },
       "competitor_cost_provability": {
         "provable_state": "PROOF_UNAVAILABLE",
-        "reason": "历史20h basis中两池高频独立活跃(817/319笔)，但在T018采样点未出现同交易双池套利；无对手交易成本与真实L1数据，无法证明对手是因为成本过高放弃"
-      },
-      "degeneration_status": {
-        "is_degenerate": false,
-        "sample_n": 3,
-        "degeneration_reason": "单点重复3次但处于同一45块时间段内，跨段n过小，仅作基线校准，不计入全网扩张收益"
+        "reason": "历史20h basis中两池独立高频活跃(817/319笔交易，来自222/105个唯一from地址)，未出现同笔双池套利；无对手成本数据，无法证明对手因成本放弃"
       }
     },
     {
@@ -149,57 +174,80 @@
         "base_decimals": 18
       },
       "direction": 2,
-      "locked_parameters": {
-        "nominal_amount_in_raw": "25000000",
-        "nominal_amount_in_usd": 25.0,
+      "formal_ab_frozen_parameters": {
+        "amount_in_raw": "25000000",
+        "amount_in_usd": 25.0,
         "min_profit_raw": "84068",
         "min_profit_usd": 0.084068,
+        "direction": 2,
         "max_blocks_ahead": 2,
         "gas_limit": 910000
       },
-      "input_tiers": [
-        {
-          "tier_name": "conservative_25pct",
-          "amount_in_raw": "6250000",
-          "amount_in_usd": 6.25
-        },
-        {
-          "tier_name": "nominal_100pct",
-          "amount_in_raw": "25000000",
-          "amount_in_usd": 25.0
-        },
-        {
-          "tier_name": "stress_150pct",
-          "amount_in_raw": "37500000",
-          "amount_in_usd": 37.5
-        }
-      ],
-      "historical_metrics": {
-        "observation_frequency_n": 2,
-        "window_denominator_hours": 19.999837,
-        "frequency_per_hour": 0.100001,
+      "extra_diagnostic_recommendations": {
+        "tiers": [
+          {
+            "tier_name": "conservative_25pct",
+            "amount_in_raw": "6250000",
+            "amount_in_usd": 6.25
+          },
+          {
+            "tier_name": "nominal_100pct",
+            "amount_in_raw": "25000000",
+            "amount_in_usd": 25.0
+          },
+          {
+            "tier_name": "stress_150pct",
+            "amount_in_raw": "37500000",
+            "amount_in_usd": 37.5
+          }
+        ],
+        "status": "DIAGNOSTIC_ADVICE_ONLY_NOT_IN_FROZEN_AB"
+      },
+      "basis_window_metrics": {
+        "window_name": "historical_basis_20h",
+        "window_duration_hours": 19.999837,
+        "exact_poolset_observations_n": 41,
+        "frequency_per_hour": 2.050017,
+        "shared_pool_historical_tx_count_pool_a": 41,
+        "shared_pool_historical_tx_count_pool_b": 41,
+        "shared_pool_historical_unique_from_count_pool_a": 30,
+        "shared_pool_historical_unique_from_count_pool_b": 30,
+        "degeneration_status": "NORMAL",
+        "degeneration_reason": "NORMAL: 历史20h basis中观测到41笔记录(n=41>=5)，非退化"
+      },
+      "t018_simulation_window_metrics": {
+        "window_name": "t018_shadow_sampling",
+        "simulation_events_n": 2,
+        "source_record_ids": [
+          "fillsim_line_121",
+          "fillsim_line_123"
+        ],
+        "candidate_seqs": [
+          13,
+          14
+        ],
+        "window_duration_hours": "UNKNOWN",
+        "window_duration_reason": "无法折算，原因是fillsim进程以exit=2终止且无独立有效运行起止footer证明，分母缺失",
+        "frequency_per_hour": "UNKNOWN",
+        "cross_window_frequency_forbidden": true,
         "q1_simulated_gross_usd_samples": [
           0.973414,
           0.915481
         ],
         "q1_simulated_gross_mean_usd": 0.944447,
         "currency_price_source": "order_declared_quote_usd_1.0",
-        "l1_gas_cost_usd": "UNKNOWN",
-        "l2_gas_cost_usd": "UNKNOWN",
-        "tax_budget_cost_usd": "UNKNOWN",
-        "shared_pool_historical_tx_count_pool_a": 41,
-        "shared_pool_historical_tx_count_pool_b": 41,
-        "shared_pool_historical_from_count_pool_a": 30,
-        "shared_pool_historical_from_count_pool_b": 30
+        "degeneration_status": "DEGENERATE",
+        "degeneration_reason": "DEGENERATE: 模拟样本量n=2<5，属于小样本退化，不能作为非退化机会证据"
+      },
+      "execution_metadata": {
+        "l1_gas_cost": "typedUnknown: MISSING_L1_DA_METADATA",
+        "l2_gas_cost": "typedUnknown: MISSING_EXECUTION_TRACE_METADATA",
+        "tax_budget": "typedUnknown: TAX_CACHE_UNPROVEN",
+        "capability_status": "KNOWN_POOL_PARAMETERS_PARTIAL_COST_UNKNOWN"
       },
       "competitor_cost_provability": {
         "provable_state": "PROOF_UNAVAILABLE",
-        "reason": "历史有41笔交易来自30个from，非无人区；毛利虽高但样本仅2笔相隔2块，对手是否因gas门槛未出手缺乏链上反例证明"
-      },
-      "degeneration_status": {
-        "is_degenerate": true,
-        "sample_n": 2,
-        "degeneration_reason": "DEGENERATE: 样本量 n=2 过小(<5)，排除出稳定总判，保留为校准高毛利样本"
+        "reason": "历史有41笔交易来自30个唯一from地址，非无人区；毛利虽高但模拟仅2笔相隔2块，对手是否因gas门槛未出手缺乏链上反例证明"
       }
     },
     {
@@ -213,21 +261,21 @@
           "keys[7]"
         ],
         "candidate_seqs": [],
-        "calldata_sha256": "UNKNOWN_PENDING_SHADOW"
+        "calldata_sha256": "typedUnknown: PENDING_SHADOW_SIMULATION"
       },
       "pools": {
         "pool_a": {
           "address_or_id": "0x1cd650500fa6f07646361f5f508aa6fbf7ddad36",
           "protocol": "uniswap_v3",
-          "fee_tier_bps": "FROM_POOL_METADATA",
-          "tick_spacing": "FROM_POOL_METADATA",
+          "fee_tier_bps": "typedUnknown: FROM_POOL_METADATA_PENDING",
+          "tick_spacing": "typedUnknown: FROM_POOL_METADATA_PENDING",
           "hooks": null
         },
         "pool_b": {
           "address_or_id": "0x9b977d504d94cf1efbee30531392545fa55349ab",
           "protocol": "uniswap_v3",
-          "fee_tier_bps": "FROM_POOL_METADATA",
-          "tick_spacing": "FROM_POOL_METADATA",
+          "fee_tier_bps": "typedUnknown: FROM_POOL_METADATA_PENDING",
+          "tick_spacing": "typedUnknown: FROM_POOL_METADATA_PENDING",
           "hooks": null
         }
       },
@@ -240,54 +288,70 @@
         "base_decimals": 18
       },
       "direction": 1,
-      "locked_parameters": {
-        "nominal_amount_in_raw": "25000000",
-        "nominal_amount_in_usd": 25.0,
+      "formal_ab_frozen_parameters": {
+        "amount_in_raw": "25000000",
+        "amount_in_usd": 25.0,
         "min_profit_raw": "50000",
         "min_profit_usd": 0.05,
+        "direction": 1,
         "max_blocks_ahead": 2,
         "gas_limit": 650000
       },
-      "input_tiers": [
-        {
-          "tier_name": "conservative_25pct",
-          "amount_in_raw": "6250000",
-          "amount_in_usd": 6.25
-        },
-        {
-          "tier_name": "nominal_100pct",
-          "amount_in_raw": "25000000",
-          "amount_in_usd": 25.0
-        },
-        {
-          "tier_name": "stress_150pct",
-          "amount_in_raw": "37500000",
-          "amount_in_usd": 37.5
-        }
-      ],
-      "historical_metrics": {
-        "observation_frequency_n": "UNKNOWN_STATIC",
-        "window_denominator_hours": 19.999837,
+      "extra_diagnostic_recommendations": {
+        "tiers": [
+          {
+            "tier_name": "conservative_25pct",
+            "amount_in_raw": "6250000",
+            "amount_in_usd": 6.25
+          },
+          {
+            "tier_name": "nominal_100pct",
+            "amount_in_raw": "25000000",
+            "amount_in_usd": 25.0
+          },
+          {
+            "tier_name": "stress_150pct",
+            "amount_in_raw": "37500000",
+            "amount_in_usd": 37.5
+          }
+        ],
+        "status": "DIAGNOSTIC_ADVICE_ONLY_NOT_IN_FROZEN_AB"
+      },
+      "basis_window_metrics": {
+        "window_name": "historical_basis_20h",
+        "window_duration_hours": 19.999837,
+        "exact_poolset_observations_n": "typedUnknown: NOT_SAMPLED_IN_BASIS",
         "frequency_per_hour": "UNKNOWN",
+        "shared_pool_historical_tx_count_pool_a": "UNKNOWN",
+        "shared_pool_historical_tx_count_pool_b": "UNKNOWN",
+        "shared_pool_historical_unique_from_count_pool_a": "UNKNOWN",
+        "shared_pool_historical_unique_from_count_pool_b": "UNKNOWN",
+        "degeneration_status": "DEGENERATE",
+        "degeneration_reason": "DEGENERATE: 历史20h basis中无抽样观测，样本量视为0(<5)"
+      },
+      "t018_simulation_window_metrics": {
+        "window_name": "t018_shadow_sampling",
+        "simulation_events_n": 0,
+        "source_record_ids": [],
+        "candidate_seqs": [],
+        "window_duration_hours": "UNKNOWN",
+        "frequency_per_hour": "UNKNOWN",
+        "cross_window_frequency_forbidden": true,
         "q1_simulated_gross_usd_samples": [],
         "q1_simulated_gross_mean_usd": "UNKNOWN",
         "currency_price_source": "order_declared_quote_usd_1.0",
-        "l1_gas_cost_usd": "UNKNOWN",
-        "l2_gas_cost_usd": "UNKNOWN",
-        "tax_budget_cost_usd": "TAX_KEY_SNAPSHOT_PRESENT",
-        "shared_pool_historical_tx_count_pool_a": "UNKNOWN",
-        "shared_pool_historical_tx_count_pool_b": "UNKNOWN",
-        "shared_pool_historical_from_count_pool_a": "UNKNOWN",
-        "shared_pool_historical_from_count_pool_b": "UNKNOWN"
+        "degeneration_status": "DEGENERATE",
+        "degeneration_reason": "DEGENERATE: T018模拟无命中事件(n=0<5)"
+      },
+      "execution_metadata": {
+        "l1_gas_cost": "typedUnknown: MISSING_L1_DA_METADATA",
+        "l2_gas_cost": "typedUnknown: MISSING_EXECUTION_TRACE_METADATA",
+        "tax_budget": "typedUnknown: TAX_SNAPSHOT_PRESENT_BUT_REAL_TAX_UNTESTED",
+        "capability_status": "typedUnknown: MISSING_FEE_TIER_AND_STATE_METADATA"
       },
       "competitor_cost_provability": {
         "provable_state": "PROOF_UNAVAILABLE",
-        "reason": "纯V3双池，税缓存已有冻结快照，无hook障碍；但历史无前向模拟成交记录，净收益与竞争度未知"
-      },
-      "degeneration_status": {
-        "is_degenerate": true,
-        "sample_n": 0,
-        "degeneration_reason": "DEGENERATE: 历史无影子实测样本 (n=0)，属于冷启动探索项"
+        "reason": "纯V3双池，税缓存已有冻结快照，无hook障碍；但历史无前向模拟成交记录，净收益与真实竞争度未知"
       }
     },
     {
@@ -301,21 +365,21 @@
           "keys[5]"
         ],
         "candidate_seqs": [],
-        "calldata_sha256": "UNKNOWN_PENDING_SHADOW"
+        "calldata_sha256": "typedUnknown: PENDING_SHADOW_SIMULATION"
       },
       "pools": {
         "pool_a": {
           "address_or_id": "0x0a81a80dc7b3926f62163209e29e45b174fbac816206e51562db44eda94b8ba1",
           "protocol": "uniswap_v4",
-          "fee_tier_bps": "FROM_POOL_METADATA",
-          "tick_spacing": "FROM_POOL_METADATA",
+          "fee_tier_bps": "typedUnknown: FROM_POOL_METADATA_PENDING",
+          "tick_spacing": "typedUnknown: FROM_POOL_METADATA_PENDING",
           "hooks": "0x0000000000000000000000000000000000000000"
         },
         "pool_b": {
           "address_or_id": "0xcf49aac0941bbbdb761aa856c35786d98b25006924ae898474d7f0a7e44ac6d8",
           "protocol": "uniswap_v4",
-          "fee_tier_bps": "FROM_POOL_METADATA",
-          "tick_spacing": "FROM_POOL_METADATA",
+          "fee_tier_bps": "typedUnknown: FROM_POOL_METADATA_PENDING",
+          "tick_spacing": "typedUnknown: FROM_POOL_METADATA_PENDING",
           "hooks": "0x0000000000000000000000000000000000000000"
         }
       },
@@ -328,54 +392,70 @@
         "base_decimals": 18
       },
       "direction": 1,
-      "locked_parameters": {
-        "nominal_amount_in_raw": "25000000",
-        "nominal_amount_in_usd": 25.0,
+      "formal_ab_frozen_parameters": {
+        "amount_in_raw": "25000000",
+        "amount_in_usd": 25.0,
         "min_profit_raw": "50000",
         "min_profit_usd": 0.05,
+        "direction": 1,
         "max_blocks_ahead": 2,
         "gas_limit": 750000
       },
-      "input_tiers": [
-        {
-          "tier_name": "conservative_25pct",
-          "amount_in_raw": "6250000",
-          "amount_in_usd": 6.25
-        },
-        {
-          "tier_name": "nominal_100pct",
-          "amount_in_raw": "25000000",
-          "amount_in_usd": 25.0
-        },
-        {
-          "tier_name": "stress_150pct",
-          "amount_in_raw": "37500000",
-          "amount_in_usd": 37.5
-        }
-      ],
-      "historical_metrics": {
-        "observation_frequency_n": "UNKNOWN_STATIC",
-        "window_denominator_hours": 19.999837,
+      "extra_diagnostic_recommendations": {
+        "tiers": [
+          {
+            "tier_name": "conservative_25pct",
+            "amount_in_raw": "6250000",
+            "amount_in_usd": 6.25
+          },
+          {
+            "tier_name": "nominal_100pct",
+            "amount_in_raw": "25000000",
+            "amount_in_usd": 25.0
+          },
+          {
+            "tier_name": "stress_150pct",
+            "amount_in_raw": "37500000",
+            "amount_in_usd": 37.5
+          }
+        ],
+        "status": "DIAGNOSTIC_ADVICE_ONLY_NOT_IN_FROZEN_AB"
+      },
+      "basis_window_metrics": {
+        "window_name": "historical_basis_20h",
+        "window_duration_hours": 19.999837,
+        "exact_poolset_observations_n": "typedUnknown: NOT_SAMPLED_IN_BASIS",
         "frequency_per_hour": "UNKNOWN",
+        "shared_pool_historical_tx_count_pool_a": "UNKNOWN",
+        "shared_pool_historical_tx_count_pool_b": "UNKNOWN",
+        "shared_pool_historical_unique_from_count_pool_a": "UNKNOWN",
+        "shared_pool_historical_unique_from_count_pool_b": "UNKNOWN",
+        "degeneration_status": "DEGENERATE",
+        "degeneration_reason": "DEGENERATE: 历史20h basis中无抽样观测，样本量视为0(<5)"
+      },
+      "t018_simulation_window_metrics": {
+        "window_name": "t018_shadow_sampling",
+        "simulation_events_n": 0,
+        "source_record_ids": [],
+        "candidate_seqs": [],
+        "window_duration_hours": "UNKNOWN",
+        "frequency_per_hour": "UNKNOWN",
+        "cross_window_frequency_forbidden": true,
         "q1_simulated_gross_usd_samples": [],
         "q1_simulated_gross_mean_usd": "UNKNOWN",
         "currency_price_source": "order_declared_quote_usd_1.0",
-        "l1_gas_cost_usd": "UNKNOWN",
-        "l2_gas_cost_usd": "UNKNOWN",
-        "tax_budget_cost_usd": "TAX_KEY_SNAPSHOT_PRESENT",
-        "shared_pool_historical_tx_count_pool_a": "UNKNOWN",
-        "shared_pool_historical_tx_count_pool_b": "UNKNOWN",
-        "shared_pool_historical_from_count_pool_a": "UNKNOWN",
-        "shared_pool_historical_from_count_pool_b": "UNKNOWN"
+        "degeneration_status": "DEGENERATE",
+        "degeneration_reason": "DEGENERATE: T018模拟无命中事件(n=0<5)"
+      },
+      "execution_metadata": {
+        "l1_gas_cost": "typedUnknown: MISSING_L1_DA_METADATA",
+        "l2_gas_cost": "typedUnknown: MISSING_EXECUTION_TRACE_METADATA",
+        "tax_budget": "typedUnknown: TAX_SNAPSHOT_PRESENT_BUT_REAL_TAX_UNTESTED",
+        "capability_status": "typedUnknown: MISSING_V4_FEE_AND_STATE_METADATA"
       },
       "competitor_cost_provability": {
         "provable_state": "PROOF_UNAVAILABLE",
         "reason": "纯V4跨费档双池，税缓存已有快照，非hook池；无前向模拟成交记录，净收益与真实竞争未知"
-      },
-      "degeneration_status": {
-        "is_degenerate": true,
-        "sample_n": 0,
-        "degeneration_reason": "DEGENERATE: 历史无影子实测样本 (n=0)，属于冷启动探索项"
       }
     },
     {
@@ -388,21 +468,21 @@
           "rows[4]"
         ],
         "candidate_seqs": [],
-        "calldata_sha256": "UNKNOWN_PENDING_SHADOW"
+        "calldata_sha256": "typedUnknown: PENDING_SHADOW_SIMULATION"
       },
       "pools": {
         "pool_a": {
           "address_or_id": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
-          "protocol": "FROM_POOL_METADATA",
-          "fee_tier_bps": "FROM_POOL_METADATA",
-          "tick_spacing": "FROM_POOL_METADATA",
+          "protocol": "typedUnknown: FROM_POOL_METADATA_PENDING",
+          "fee_tier_bps": "typedUnknown: FROM_POOL_METADATA_PENDING",
+          "tick_spacing": "typedUnknown: FROM_POOL_METADATA_PENDING",
           "hooks": null
         },
         "pool_b": {
           "address_or_id": "0xe163485cabfb8b1c2d9922cc410bfc77a50714fc",
-          "protocol": "FROM_POOL_METADATA",
-          "fee_tier_bps": "FROM_POOL_METADATA",
-          "tick_spacing": "FROM_POOL_METADATA",
+          "protocol": "typedUnknown: FROM_POOL_METADATA_PENDING",
+          "fee_tier_bps": "typedUnknown: FROM_POOL_METADATA_PENDING",
+          "tick_spacing": "typedUnknown: FROM_POOL_METADATA_PENDING",
           "hooks": null
         }
       },
@@ -415,54 +495,70 @@
         "base_decimals": 18
       },
       "direction": 1,
-      "locked_parameters": {
-        "nominal_amount_in_raw": "25000000",
-        "nominal_amount_in_usd": 25.0,
+      "formal_ab_frozen_parameters": {
+        "amount_in_raw": "25000000",
+        "amount_in_usd": 25.0,
         "min_profit_raw": "50000",
         "min_profit_usd": 0.05,
+        "direction": 1,
         "max_blocks_ahead": 2,
         "gas_limit": 800000
       },
-      "input_tiers": [
-        {
-          "tier_name": "conservative_25pct",
-          "amount_in_raw": "6250000",
-          "amount_in_usd": 6.25
-        },
-        {
-          "tier_name": "nominal_100pct",
-          "amount_in_raw": "25000000",
-          "amount_in_usd": 25.0
-        },
-        {
-          "tier_name": "stress_150pct",
-          "amount_in_raw": "37500000",
-          "amount_in_usd": 37.5
-        }
-      ],
-      "historical_metrics": {
-        "observation_frequency_n": 14,
-        "window_denominator_hours": 19.999837,
+      "extra_diagnostic_recommendations": {
+        "tiers": [
+          {
+            "tier_name": "conservative_25pct",
+            "amount_in_raw": "6250000",
+            "amount_in_usd": 6.25
+          },
+          {
+            "tier_name": "nominal_100pct",
+            "amount_in_raw": "25000000",
+            "amount_in_usd": 25.0
+          },
+          {
+            "tier_name": "stress_150pct",
+            "amount_in_raw": "37500000",
+            "amount_in_usd": 37.5
+          }
+        ],
+        "status": "DIAGNOSTIC_ADVICE_ONLY_NOT_IN_FROZEN_AB"
+      },
+      "basis_window_metrics": {
+        "window_name": "historical_basis_20h",
+        "window_duration_hours": 19.999837,
+        "exact_poolset_observations_n": 14,
         "frequency_per_hour": 0.700006,
+        "shared_pool_historical_tx_count_pool_a": 2171,
+        "shared_pool_historical_tx_count_pool_b": 2171,
+        "shared_pool_historical_unique_from_count_pool_a": 556,
+        "shared_pool_historical_unique_from_count_pool_b": 556,
+        "degeneration_status": "NORMAL",
+        "degeneration_reason": "NORMAL: 历史20h basis中观测到14次(n=14>=5)，非退化"
+      },
+      "t018_simulation_window_metrics": {
+        "window_name": "t018_shadow_sampling",
+        "simulation_events_n": 0,
+        "source_record_ids": [],
+        "candidate_seqs": [],
+        "window_duration_hours": "UNKNOWN",
+        "frequency_per_hour": "UNKNOWN",
+        "cross_window_frequency_forbidden": true,
         "q1_simulated_gross_usd_samples": [],
         "q1_simulated_gross_mean_usd": "UNKNOWN",
         "currency_price_source": "order_declared_quote_usd_1.0",
-        "l1_gas_cost_usd": "UNKNOWN",
-        "l2_gas_cost_usd": "UNKNOWN",
-        "tax_budget_cost_usd": "UNKNOWN",
-        "shared_pool_historical_tx_count_pool_a": 2171,
-        "shared_pool_historical_tx_count_pool_b": 2171,
-        "shared_pool_historical_from_count_pool_a": 556,
-        "shared_pool_historical_from_count_pool_b": 556
+        "degeneration_status": "DEGENERATE",
+        "degeneration_reason": "DEGENERATE: T018模拟无命中事件(n=0<5)"
+      },
+      "execution_metadata": {
+        "l1_gas_cost": "typedUnknown: MISSING_L1_DA_METADATA",
+        "l2_gas_cost": "typedUnknown: MISSING_EXECUTION_TRACE_METADATA",
+        "tax_budget": "typedUnknown: TAX_CACHE_UNPROVEN",
+        "capability_status": "typedUnknown: MISSING_PROTOCOL_AND_FEE_METADATA"
       },
       "competitor_cost_provability": {
         "provable_state": "PROOF_UNAVAILABLE",
-        "reason": "历史有14次路线命中但共享池极活跃(2171笔/556 from)，虽然路线呈现低from(exact_from=4)，但共享池绝非无人区；不可证明对手因成本放弃"
-      },
-      "degeneration_status": {
-        "is_degenerate": false,
-        "sample_n": 14,
-        "degeneration_reason": "历史n=14非退化端点诊断样本，但共享池高度竞争，需在影子中检验实际命中率"
+        "reason": "历史有14次路线命中但共享池极活跃(2171笔/556个唯一from)，虽然路线呈现低唯一from(exact_from=4)，但共享池绝非无人区；不可证明对手因成本放弃"
       }
     }
   ]

@@ -2,9 +2,10 @@
   "schema": "t008_refresh_source_sha_v1",
   "generated_utc": "2026-10-08T16:15:00Z",
   "artifacts_shas": {
-    "targets.json": "8245e08b1e69f6a4090b216f27fff635af56a968493e244ed0cc248c7de2c19f",
-    "REPORT_CN.md": "d3b7f6f938d72186c78b4f1bf6c200c86024a055526838ced04225c981107c46",
-    "input_manifest.json": "d957ca2d6899afaa7adc4b6e4fd7941fea7eb2b0762743c4d48aab3d37900a76"
+    "targets.json": "ae8b22db4a0f1ed35f0658b73fc43e1e69830f5188fd6f2e8ac242622ea1016b",
+    "REPORT_CN.md": "c47d732cd9adfd1b6ea12a07adfaa39710f35f0a710b79581a4bee601206e910",
+    "input_manifest.json": "d957ca2d6899afaa7adc4b6e4fd7941fea7eb2b0762743c4d48aab3d37900a76",
+    "tests_stdout.txt": "489e71d0a14bd60e664393c6082437ece5aa3e03548183cfe1577a43bbbba2fe"
   },
   "source_inputs_shas": {
     "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T018-logs/final-fillsim-independent-event-check.json": "decb812f83342cd30116a3c12a2c006003686cf96b23737adb8eb383421a10ee",

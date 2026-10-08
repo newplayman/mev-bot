@@ -32,7 +32,7 @@ class T008RefreshVerifier:
     def __init__(
         self,
         b_artifacts_dir: str = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts",
-        output_dir: str = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert",
+        output_dir: str = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T008_refresh_20261008/desert_attempt2",
     ):
         self.b_dir = b_artifacts_dir
         self.output_dir = output_dir
@@ -137,6 +137,7 @@ class T008RefreshVerifier:
         candidate_details.sort(key=lambda x: x["candidate_seq"])
 
         # 计算采样间隙 (block gaps)
+        # 严禁做 1s/block 假设，由于缺少区块头真实时间戳，物理持续时间标记为 UNKNOWN
         gaps = []
         for i in range(1, len(candidate_details)):
             prev_qb = candidate_details[i - 1]["quote_block"]
@@ -148,6 +149,8 @@ class T008RefreshVerifier:
                 "from_block": prev_qb,
                 "to_block": curr_qb,
                 "block_gap": gap,
+                "physical_duration_evidence": "UNKNOWN",
+                "physical_duration_reason": "无法折算，原因是缺少区块头真实时间戳(block header timestamp)证据，严禁按1s/block私自折算",
             })
 
         # 聚类为精确路线 (4 条路线)
@@ -189,28 +192,21 @@ class T008RefreshVerifier:
         }
 
     def assemble_verdicts_and_top_targets(self, fillsim_verification: Dict[str, Any]) -> Dict[str, Any]:
-        """SCOPE 2 & 3: 提取 top 3-5 路线，构造验证注册表与动态判据"""
-        proposals_data = self.load_json(self.proposals_path)
-        decision_table_data = self.load_json(self.decision_table_path)
-
-        # 4条已知种子的物理路线细节
+        """SCOPE 2 & 3: 提取 top 3-5 路线，构造验证注册表与动态判据
+        严格遵循：
+        1. 历史 20h basis 窗口与 T018 模拟采样窗口彻底解耦，禁止交叉计算频次；
+        2. T018 频次分母缺失时保留 UNKNOWN，保留全部 source 记录行 ID；
+        3. sim 与 basis 分别独立评判 n 与 DEGENERATE；
+        4. 正式 A/B 冻结只锁 T018 既有参数，三档仅作为额外诊断建议；
+        5. 来源不足与元数据缺失项统一使用 typedUnknown。
+        """
         c_details = fillsim_verification["candidate_details"]
 
-        # Route A: seq 4, 5, 6 (USDG / WETH)
+        # 4条已知种子的物理路线细节
         r_a_cands = [c for c in c_details if c["candidate_seq"] in [4, 5, 6]]
-        # Route B: seq 7 (WETH / 0x232c...)
         r_b_cands = [c for c in c_details if c["candidate_seq"] == 7]
-        # Route C: seq 13, 14 (USDG / 0x83a4...)
         r_c_cands = [c for c in c_details if c["candidate_seq"] in [13, 14]]
-        # Route D: seq 16 (USDG / 0x91a2...)
         r_d_cands = [c for c in c_details if c["candidate_seq"] == 16]
-
-        # 提取 5 条 Top 目标（包含校准基线与探索候选）：
-        # Target 1 (Calibration Top 1): Route A (USDG / WETH, V4+V3)
-        # Target 2 (Calibration Top 2): Route C (USDG / 83a49b, V4+V3)
-        # Target 3 (Exploration Top 3): Proposal C4 (Pair 4 in proposals, V3 0x1cd650... + V3 0x9b977d..., base 0x9b2357...)
-        # Target 4 (Exploration Top 4): Proposal C3 (Pair 3 in proposals, V4 0x0a81a8... + V4 0xcf49aa..., base 0x238e40...)
-        # Target 5 (Exploration Top 5): Candidate idx 21 (trial 05 in decision table, 0x52e65b... + 0xe16348..., base 0x52e65b...)
 
         targets = [
             {
@@ -248,42 +244,63 @@ class T008RefreshVerifier:
                     "base_decimals": 18,
                 },
                 "direction": 1,
-                "locked_parameters": {
-                    "nominal_amount_in_raw": "300000000",
-                    "nominal_amount_in_usd": 300.0,
+                # 正式 A/B 影子验证冻结：只锁定既有参数
+                "formal_ab_frozen_parameters": {
+                    "amount_in_raw": "300000000",
+                    "amount_in_usd": 300.0,
                     "min_profit_raw": "84041",
                     "min_profit_usd": 0.084041,
+                    "direction": 1,
                     "max_blocks_ahead": 2,
                     "gas_limit": 910000,
                 },
-                "input_tiers": [
-                    {"tier_name": "conservative_25pct", "amount_in_raw": "75000000", "amount_in_usd": 75.0},
-                    {"tier_name": "nominal_100pct", "amount_in_raw": "300000000", "amount_in_usd": 300.0},
-                    {"tier_name": "stress_150pct", "amount_in_raw": "450000000", "amount_in_usd": 450.0},
-                ],
-                "historical_metrics": {
-                    "observation_frequency_n": 3,
-                    "window_denominator_hours": 19.999837,
-                    "frequency_per_hour": 0.150001,
+                # 额外诊断建议（非正式冻结范围）
+                "extra_diagnostic_recommendations": {
+                    "tiers": [
+                        {"tier_name": "conservative_25pct", "amount_in_raw": "75000000", "amount_in_usd": 75.0},
+                        {"tier_name": "nominal_100pct", "amount_in_raw": "300000000", "amount_in_usd": 300.0},
+                        {"tier_name": "stress_150pct", "amount_in_raw": "450000000", "amount_in_usd": 450.0},
+                    ],
+                    "status": "DIAGNOSTIC_ADVICE_ONLY_NOT_IN_FROZEN_AB",
+                },
+                # 历史 20h basis 观察窗口指标
+                "basis_window_metrics": {
+                    "window_name": "historical_basis_20h",
+                    "window_duration_hours": 19.999837,
+                    "exact_poolset_observations_n": 0,
+                    "frequency_per_hour": 0.0,
+                    "shared_pool_historical_tx_count_pool_a": 817,
+                    "shared_pool_historical_tx_count_pool_b": 319,
+                    "shared_pool_historical_unique_from_count_pool_a": 222,
+                    "shared_pool_historical_unique_from_count_pool_b": 105,
+                    "degeneration_status": "DEGENERATE",
+                    "degeneration_reason": "DEGENERATE: 历史20h basis中该精确双池组合出现0次(n=0<5)，无历史非退化证据",
+                },
+                # T018 采样模拟窗口指标（与 basis 彻底分开）
+                "t018_simulation_window_metrics": {
+                    "window_name": "t018_shadow_sampling",
+                    "simulation_events_n": 3,
+                    "source_record_ids": ["fillsim_line_33", "fillsim_line_35", "fillsim_line_37"],
+                    "candidate_seqs": [4, 5, 6],
+                    "window_duration_hours": "UNKNOWN",
+                    "window_duration_reason": "无法折算，原因是fillsim进程以exit=2终止且无独立有效运行起止footer证明，分母缺失",
+                    "frequency_per_hour": "UNKNOWN",
+                    "cross_window_frequency_forbidden": True,
                     "q1_simulated_gross_usd_samples": [0.256534, 0.233618, 0.269876],
                     "q1_simulated_gross_mean_usd": 0.253343,
                     "currency_price_source": "order_declared_quote_usd_1.0",
-                    "l1_gas_cost_usd": "UNKNOWN",
-                    "l2_gas_cost_usd": "UNKNOWN",
-                    "tax_budget_cost_usd": "UNKNOWN",
-                    "shared_pool_historical_tx_count_pool_a": 817,
-                    "shared_pool_historical_tx_count_pool_b": 319,
-                    "shared_pool_historical_from_count_pool_a": 222,
-                    "shared_pool_historical_from_count_pool_b": 105,
+                    "degeneration_status": "DEGENERATE",
+                    "degeneration_reason": "DEGENERATE: 模拟样本量n=3<5，属于短时爆发小样本，绝不能作为非退化机会证据",
+                },
+                "execution_metadata": {
+                    "l1_gas_cost": "typedUnknown: MISSING_L1_DA_METADATA",
+                    "l2_gas_cost": "typedUnknown: MISSING_EXECUTION_TRACE_METADATA",
+                    "tax_budget": "typedUnknown: TAX_CACHE_UNPROVEN",
+                    "capability_status": "KNOWN_POOL_PARAMETERS_PARTIAL_COST_UNKNOWN",
                 },
                 "competitor_cost_provability": {
                     "provable_state": "PROOF_UNAVAILABLE",
-                    "reason": "历史20h basis中两池高频独立活跃(817/319笔)，但在T018采样点未出现同交易双池套利；无对手交易成本与真实L1数据，无法证明对手是因为成本过高放弃",
-                },
-                "degeneration_status": {
-                    "is_degenerate": False,
-                    "sample_n": 3,
-                    "degeneration_reason": "单点重复3次但处于同一45块时间段内，跨段n过小，仅作基线校准，不计入全网扩张收益",
+                    "reason": "历史20h basis中两池独立高频活跃(817/319笔交易，来自222/105个唯一from地址)，未出现同笔双池套利；无对手成本数据，无法证明对手因成本放弃",
                 },
             },
             {
@@ -321,42 +338,59 @@ class T008RefreshVerifier:
                     "base_decimals": 18,
                 },
                 "direction": 2,
-                "locked_parameters": {
-                    "nominal_amount_in_raw": "25000000",
-                    "nominal_amount_in_usd": 25.0,
+                "formal_ab_frozen_parameters": {
+                    "amount_in_raw": "25000000",
+                    "amount_in_usd": 25.0,
                     "min_profit_raw": "84068",
                     "min_profit_usd": 0.084068,
+                    "direction": 2,
                     "max_blocks_ahead": 2,
                     "gas_limit": 910000,
                 },
-                "input_tiers": [
-                    {"tier_name": "conservative_25pct", "amount_in_raw": "6250000", "amount_in_usd": 6.25},
-                    {"tier_name": "nominal_100pct", "amount_in_raw": "25000000", "amount_in_usd": 25.0},
-                    {"tier_name": "stress_150pct", "amount_in_raw": "37500000", "amount_in_usd": 37.5},
-                ],
-                "historical_metrics": {
-                    "observation_frequency_n": 2,
-                    "window_denominator_hours": 19.999837,
-                    "frequency_per_hour": 0.100001,
+                "extra_diagnostic_recommendations": {
+                    "tiers": [
+                        {"tier_name": "conservative_25pct", "amount_in_raw": "6250000", "amount_in_usd": 6.25},
+                        {"tier_name": "nominal_100pct", "amount_in_raw": "25000000", "amount_in_usd": 25.0},
+                        {"tier_name": "stress_150pct", "amount_in_raw": "37500000", "amount_in_usd": 37.5},
+                    ],
+                    "status": "DIAGNOSTIC_ADVICE_ONLY_NOT_IN_FROZEN_AB",
+                },
+                "basis_window_metrics": {
+                    "window_name": "historical_basis_20h",
+                    "window_duration_hours": 19.999837,
+                    "exact_poolset_observations_n": 41,
+                    "frequency_per_hour": 2.050017,
+                    "shared_pool_historical_tx_count_pool_a": 41,
+                    "shared_pool_historical_tx_count_pool_b": 41,
+                    "shared_pool_historical_unique_from_count_pool_a": 30,
+                    "shared_pool_historical_unique_from_count_pool_b": 30,
+                    "degeneration_status": "NORMAL",
+                    "degeneration_reason": "NORMAL: 历史20h basis中观测到41笔记录(n=41>=5)，非退化",
+                },
+                "t018_simulation_window_metrics": {
+                    "window_name": "t018_shadow_sampling",
+                    "simulation_events_n": 2,
+                    "source_record_ids": ["fillsim_line_121", "fillsim_line_123"],
+                    "candidate_seqs": [13, 14],
+                    "window_duration_hours": "UNKNOWN",
+                    "window_duration_reason": "无法折算，原因是fillsim进程以exit=2终止且无独立有效运行起止footer证明，分母缺失",
+                    "frequency_per_hour": "UNKNOWN",
+                    "cross_window_frequency_forbidden": True,
                     "q1_simulated_gross_usd_samples": [0.973414, 0.915481],
                     "q1_simulated_gross_mean_usd": 0.944447,
                     "currency_price_source": "order_declared_quote_usd_1.0",
-                    "l1_gas_cost_usd": "UNKNOWN",
-                    "l2_gas_cost_usd": "UNKNOWN",
-                    "tax_budget_cost_usd": "UNKNOWN",
-                    "shared_pool_historical_tx_count_pool_a": 41,
-                    "shared_pool_historical_tx_count_pool_b": 41,
-                    "shared_pool_historical_from_count_pool_a": 30,
-                    "shared_pool_historical_from_count_pool_b": 30,
+                    "degeneration_status": "DEGENERATE",
+                    "degeneration_reason": "DEGENERATE: 模拟样本量n=2<5，属于小样本退化，不能作为非退化机会证据",
+                },
+                "execution_metadata": {
+                    "l1_gas_cost": "typedUnknown: MISSING_L1_DA_METADATA",
+                    "l2_gas_cost": "typedUnknown: MISSING_EXECUTION_TRACE_METADATA",
+                    "tax_budget": "typedUnknown: TAX_CACHE_UNPROVEN",
+                    "capability_status": "KNOWN_POOL_PARAMETERS_PARTIAL_COST_UNKNOWN",
                 },
                 "competitor_cost_provability": {
                     "provable_state": "PROOF_UNAVAILABLE",
-                    "reason": "历史有41笔交易来自30个from，非无人区；毛利虽高但样本仅2笔相隔2块，对手是否因gas门槛未出手缺乏链上反例证明",
-                },
-                "degeneration_status": {
-                    "is_degenerate": True,
-                    "sample_n": 2,
-                    "degeneration_reason": "DEGENERATE: 样本量 n=2 过小(<5)，排除出稳定总判，保留为校准高毛利样本",
+                    "reason": "历史有41笔交易来自30个唯一from地址，非无人区；毛利虽高但模拟仅2笔相隔2块，对手是否因gas门槛未出手缺乏链上反例证明",
                 },
             },
             {
@@ -367,21 +401,21 @@ class T008RefreshVerifier:
                     "source_file": "B/ops/t2/census/T008_TARGET_CONFIGURATION_PROPOSALS.json",
                     "record_ids": ["keys[6]", "keys[7]"],
                     "candidate_seqs": [],
-                    "calldata_sha256": "UNKNOWN_PENDING_SHADOW",
+                    "calldata_sha256": "typedUnknown: PENDING_SHADOW_SIMULATION",
                 },
                 "pools": {
                     "pool_a": {
                         "address_or_id": "0x1cd650500fa6f07646361f5f508aa6fbf7ddad36",
                         "protocol": "uniswap_v3",
-                        "fee_tier_bps": "FROM_POOL_METADATA",
-                        "tick_spacing": "FROM_POOL_METADATA",
+                        "fee_tier_bps": "typedUnknown: FROM_POOL_METADATA_PENDING",
+                        "tick_spacing": "typedUnknown: FROM_POOL_METADATA_PENDING",
                         "hooks": None,
                     },
                     "pool_b": {
                         "address_or_id": "0x9b977d504d94cf1efbee30531392545fa55349ab",
                         "protocol": "uniswap_v3",
-                        "fee_tier_bps": "FROM_POOL_METADATA",
-                        "tick_spacing": "FROM_POOL_METADATA",
+                        "fee_tier_bps": "typedUnknown: FROM_POOL_METADATA_PENDING",
+                        "tick_spacing": "typedUnknown: FROM_POOL_METADATA_PENDING",
                         "hooks": None,
                     },
                 },
@@ -394,42 +428,58 @@ class T008RefreshVerifier:
                     "base_decimals": 18,
                 },
                 "direction": 1,
-                "locked_parameters": {
-                    "nominal_amount_in_raw": "25000000",
-                    "nominal_amount_in_usd": 25.0,
+                "formal_ab_frozen_parameters": {
+                    "amount_in_raw": "25000000",
+                    "amount_in_usd": 25.0,
                     "min_profit_raw": "50000",
                     "min_profit_usd": 0.05,
+                    "direction": 1,
                     "max_blocks_ahead": 2,
                     "gas_limit": 650000,
                 },
-                "input_tiers": [
-                    {"tier_name": "conservative_25pct", "amount_in_raw": "6250000", "amount_in_usd": 6.25},
-                    {"tier_name": "nominal_100pct", "amount_in_raw": "25000000", "amount_in_usd": 25.0},
-                    {"tier_name": "stress_150pct", "amount_in_raw": "37500000", "amount_in_usd": 37.5},
-                ],
-                "historical_metrics": {
-                    "observation_frequency_n": "UNKNOWN_STATIC",
-                    "window_denominator_hours": 19.999837,
+                "extra_diagnostic_recommendations": {
+                    "tiers": [
+                        {"tier_name": "conservative_25pct", "amount_in_raw": "6250000", "amount_in_usd": 6.25},
+                        {"tier_name": "nominal_100pct", "amount_in_raw": "25000000", "amount_in_usd": 25.0},
+                        {"tier_name": "stress_150pct", "amount_in_raw": "37500000", "amount_in_usd": 37.5},
+                    ],
+                    "status": "DIAGNOSTIC_ADVICE_ONLY_NOT_IN_FROZEN_AB",
+                },
+                "basis_window_metrics": {
+                    "window_name": "historical_basis_20h",
+                    "window_duration_hours": 19.999837,
+                    "exact_poolset_observations_n": "typedUnknown: NOT_SAMPLED_IN_BASIS",
                     "frequency_per_hour": "UNKNOWN",
+                    "shared_pool_historical_tx_count_pool_a": "UNKNOWN",
+                    "shared_pool_historical_tx_count_pool_b": "UNKNOWN",
+                    "shared_pool_historical_unique_from_count_pool_a": "UNKNOWN",
+                    "shared_pool_historical_unique_from_count_pool_b": "UNKNOWN",
+                    "degeneration_status": "DEGENERATE",
+                    "degeneration_reason": "DEGENERATE: 历史20h basis中无抽样观测，样本量视为0(<5)",
+                },
+                "t018_simulation_window_metrics": {
+                    "window_name": "t018_shadow_sampling",
+                    "simulation_events_n": 0,
+                    "source_record_ids": [],
+                    "candidate_seqs": [],
+                    "window_duration_hours": "UNKNOWN",
+                    "frequency_per_hour": "UNKNOWN",
+                    "cross_window_frequency_forbidden": True,
                     "q1_simulated_gross_usd_samples": [],
                     "q1_simulated_gross_mean_usd": "UNKNOWN",
                     "currency_price_source": "order_declared_quote_usd_1.0",
-                    "l1_gas_cost_usd": "UNKNOWN",
-                    "l2_gas_cost_usd": "UNKNOWN",
-                    "tax_budget_cost_usd": "TAX_KEY_SNAPSHOT_PRESENT",
-                    "shared_pool_historical_tx_count_pool_a": "UNKNOWN",
-                    "shared_pool_historical_tx_count_pool_b": "UNKNOWN",
-                    "shared_pool_historical_from_count_pool_a": "UNKNOWN",
-                    "shared_pool_historical_from_count_pool_b": "UNKNOWN",
+                    "degeneration_status": "DEGENERATE",
+                    "degeneration_reason": "DEGENERATE: T018模拟无命中事件(n=0<5)",
+                },
+                "execution_metadata": {
+                    "l1_gas_cost": "typedUnknown: MISSING_L1_DA_METADATA",
+                    "l2_gas_cost": "typedUnknown: MISSING_EXECUTION_TRACE_METADATA",
+                    "tax_budget": "typedUnknown: TAX_SNAPSHOT_PRESENT_BUT_REAL_TAX_UNTESTED",
+                    "capability_status": "typedUnknown: MISSING_FEE_TIER_AND_STATE_METADATA",
                 },
                 "competitor_cost_provability": {
                     "provable_state": "PROOF_UNAVAILABLE",
-                    "reason": "纯V3双池，税缓存已有冻结快照，无hook障碍；但历史无前向模拟成交记录，净收益与竞争度未知",
-                },
-                "degeneration_status": {
-                    "is_degenerate": True,
-                    "sample_n": 0,
-                    "degeneration_reason": "DEGENERATE: 历史无影子实测样本 (n=0)，属于冷启动探索项",
+                    "reason": "纯V3双池，税缓存已有冻结快照，无hook障碍；但历史无前向模拟成交记录，净收益与真实竞争度未知",
                 },
             },
             {
@@ -440,21 +490,21 @@ class T008RefreshVerifier:
                     "source_file": "B/ops/t2/census/T008_TARGET_CONFIGURATION_PROPOSALS.json",
                     "record_ids": ["keys[4]", "keys[5]"],
                     "candidate_seqs": [],
-                    "calldata_sha256": "UNKNOWN_PENDING_SHADOW",
+                    "calldata_sha256": "typedUnknown: PENDING_SHADOW_SIMULATION",
                 },
                 "pools": {
                     "pool_a": {
                         "address_or_id": "0x0a81a80dc7b3926f62163209e29e45b174fbac816206e51562db44eda94b8ba1",
                         "protocol": "uniswap_v4",
-                        "fee_tier_bps": "FROM_POOL_METADATA",
-                        "tick_spacing": "FROM_POOL_METADATA",
+                        "fee_tier_bps": "typedUnknown: FROM_POOL_METADATA_PENDING",
+                        "tick_spacing": "typedUnknown: FROM_POOL_METADATA_PENDING",
                         "hooks": "0x0000000000000000000000000000000000000000",
                     },
                     "pool_b": {
                         "address_or_id": "0xcf49aac0941bbbdb761aa856c35786d98b25006924ae898474d7f0a7e44ac6d8",
                         "protocol": "uniswap_v4",
-                        "fee_tier_bps": "FROM_POOL_METADATA",
-                        "tick_spacing": "FROM_POOL_METADATA",
+                        "fee_tier_bps": "typedUnknown: FROM_POOL_METADATA_PENDING",
+                        "tick_spacing": "typedUnknown: FROM_POOL_METADATA_PENDING",
                         "hooks": "0x0000000000000000000000000000000000000000",
                     },
                 },
@@ -467,42 +517,58 @@ class T008RefreshVerifier:
                     "base_decimals": 18,
                 },
                 "direction": 1,
-                "locked_parameters": {
-                    "nominal_amount_in_raw": "25000000",
-                    "nominal_amount_in_usd": 25.0,
+                "formal_ab_frozen_parameters": {
+                    "amount_in_raw": "25000000",
+                    "amount_in_usd": 25.0,
                     "min_profit_raw": "50000",
                     "min_profit_usd": 0.05,
+                    "direction": 1,
                     "max_blocks_ahead": 2,
                     "gas_limit": 750000,
                 },
-                "input_tiers": [
-                    {"tier_name": "conservative_25pct", "amount_in_raw": "6250000", "amount_in_usd": 6.25},
-                    {"tier_name": "nominal_100pct", "amount_in_raw": "25000000", "amount_in_usd": 25.0},
-                    {"tier_name": "stress_150pct", "amount_in_raw": "37500000", "amount_in_usd": 37.5},
-                ],
-                "historical_metrics": {
-                    "observation_frequency_n": "UNKNOWN_STATIC",
-                    "window_denominator_hours": 19.999837,
+                "extra_diagnostic_recommendations": {
+                    "tiers": [
+                        {"tier_name": "conservative_25pct", "amount_in_raw": "6250000", "amount_in_usd": 6.25},
+                        {"tier_name": "nominal_100pct", "amount_in_raw": "25000000", "amount_in_usd": 25.0},
+                        {"tier_name": "stress_150pct", "amount_in_raw": "37500000", "amount_in_usd": 37.5},
+                    ],
+                    "status": "DIAGNOSTIC_ADVICE_ONLY_NOT_IN_FROZEN_AB",
+                },
+                "basis_window_metrics": {
+                    "window_name": "historical_basis_20h",
+                    "window_duration_hours": 19.999837,
+                    "exact_poolset_observations_n": "typedUnknown: NOT_SAMPLED_IN_BASIS",
                     "frequency_per_hour": "UNKNOWN",
+                    "shared_pool_historical_tx_count_pool_a": "UNKNOWN",
+                    "shared_pool_historical_tx_count_pool_b": "UNKNOWN",
+                    "shared_pool_historical_unique_from_count_pool_a": "UNKNOWN",
+                    "shared_pool_historical_unique_from_count_pool_b": "UNKNOWN",
+                    "degeneration_status": "DEGENERATE",
+                    "degeneration_reason": "DEGENERATE: 历史20h basis中无抽样观测，样本量视为0(<5)",
+                },
+                "t018_simulation_window_metrics": {
+                    "window_name": "t018_shadow_sampling",
+                    "simulation_events_n": 0,
+                    "source_record_ids": [],
+                    "candidate_seqs": [],
+                    "window_duration_hours": "UNKNOWN",
+                    "frequency_per_hour": "UNKNOWN",
+                    "cross_window_frequency_forbidden": True,
                     "q1_simulated_gross_usd_samples": [],
                     "q1_simulated_gross_mean_usd": "UNKNOWN",
                     "currency_price_source": "order_declared_quote_usd_1.0",
-                    "l1_gas_cost_usd": "UNKNOWN",
-                    "l2_gas_cost_usd": "UNKNOWN",
-                    "tax_budget_cost_usd": "TAX_KEY_SNAPSHOT_PRESENT",
-                    "shared_pool_historical_tx_count_pool_a": "UNKNOWN",
-                    "shared_pool_historical_tx_count_pool_b": "UNKNOWN",
-                    "shared_pool_historical_from_count_pool_a": "UNKNOWN",
-                    "shared_pool_historical_from_count_pool_b": "UNKNOWN",
+                    "degeneration_status": "DEGENERATE",
+                    "degeneration_reason": "DEGENERATE: T018模拟无命中事件(n=0<5)",
+                },
+                "execution_metadata": {
+                    "l1_gas_cost": "typedUnknown: MISSING_L1_DA_METADATA",
+                    "l2_gas_cost": "typedUnknown: MISSING_EXECUTION_TRACE_METADATA",
+                    "tax_budget": "typedUnknown: TAX_SNAPSHOT_PRESENT_BUT_REAL_TAX_UNTESTED",
+                    "capability_status": "typedUnknown: MISSING_V4_FEE_AND_STATE_METADATA",
                 },
                 "competitor_cost_provability": {
                     "provable_state": "PROOF_UNAVAILABLE",
                     "reason": "纯V4跨费档双池，税缓存已有快照，非hook池；无前向模拟成交记录，净收益与真实竞争未知",
-                },
-                "degeneration_status": {
-                    "is_degenerate": True,
-                    "sample_n": 0,
-                    "degeneration_reason": "DEGENERATE: 历史无影子实测样本 (n=0)，属于冷启动探索项",
                 },
             },
             {
@@ -513,21 +579,21 @@ class T008RefreshVerifier:
                     "source_file": "B/ops/t2/census/T008_offline_trialvariants/primary_trial_decision_table.json",
                     "record_ids": ["rows[4]"],
                     "candidate_seqs": [],
-                    "calldata_sha256": "UNKNOWN_PENDING_SHADOW",
+                    "calldata_sha256": "typedUnknown: PENDING_SHADOW_SIMULATION",
                 },
                 "pools": {
                     "pool_a": {
                         "address_or_id": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
-                        "protocol": "FROM_POOL_METADATA",
-                        "fee_tier_bps": "FROM_POOL_METADATA",
-                        "tick_spacing": "FROM_POOL_METADATA",
+                        "protocol": "typedUnknown: FROM_POOL_METADATA_PENDING",
+                        "fee_tier_bps": "typedUnknown: FROM_POOL_METADATA_PENDING",
+                        "tick_spacing": "typedUnknown: FROM_POOL_METADATA_PENDING",
                         "hooks": None,
                     },
                     "pool_b": {
                         "address_or_id": "0xe163485cabfb8b1c2d9922cc410bfc77a50714fc",
-                        "protocol": "FROM_POOL_METADATA",
-                        "fee_tier_bps": "FROM_POOL_METADATA",
-                        "tick_spacing": "FROM_POOL_METADATA",
+                        "protocol": "typedUnknown: FROM_POOL_METADATA_PENDING",
+                        "fee_tier_bps": "typedUnknown: FROM_POOL_METADATA_PENDING",
+                        "tick_spacing": "typedUnknown: FROM_POOL_METADATA_PENDING",
                         "hooks": None,
                     },
                 },
@@ -540,55 +606,72 @@ class T008RefreshVerifier:
                     "base_decimals": 18,
                 },
                 "direction": 1,
-                "locked_parameters": {
-                    "nominal_amount_in_raw": "25000000",
-                    "nominal_amount_in_usd": 25.0,
+                "formal_ab_frozen_parameters": {
+                    "amount_in_raw": "25000000",
+                    "amount_in_usd": 25.0,
                     "min_profit_raw": "50000",
                     "min_profit_usd": 0.05,
+                    "direction": 1,
                     "max_blocks_ahead": 2,
                     "gas_limit": 800000,
                 },
-                "input_tiers": [
-                    {"tier_name": "conservative_25pct", "amount_in_raw": "6250000", "amount_in_usd": 6.25},
-                    {"tier_name": "nominal_100pct", "amount_in_raw": "25000000", "amount_in_usd": 25.0},
-                    {"tier_name": "stress_150pct", "amount_in_raw": "37500000", "amount_in_usd": 37.5},
-                ],
-                "historical_metrics": {
-                    "observation_frequency_n": 14,
-                    "window_denominator_hours": 19.999837,
+                "extra_diagnostic_recommendations": {
+                    "tiers": [
+                        {"tier_name": "conservative_25pct", "amount_in_raw": "6250000", "amount_in_usd": 6.25},
+                        {"tier_name": "nominal_100pct", "amount_in_raw": "25000000", "amount_in_usd": 25.0},
+                        {"tier_name": "stress_150pct", "amount_in_raw": "37500000", "amount_in_usd": 37.5},
+                    ],
+                    "status": "DIAGNOSTIC_ADVICE_ONLY_NOT_IN_FROZEN_AB",
+                },
+                "basis_window_metrics": {
+                    "window_name": "historical_basis_20h",
+                    "window_duration_hours": 19.999837,
+                    "exact_poolset_observations_n": 14,
                     "frequency_per_hour": 0.700006,
+                    "shared_pool_historical_tx_count_pool_a": 2171,
+                    "shared_pool_historical_tx_count_pool_b": 2171,
+                    "shared_pool_historical_unique_from_count_pool_a": 556,
+                    "shared_pool_historical_unique_from_count_pool_b": 556,
+                    "degeneration_status": "NORMAL",
+                    "degeneration_reason": "NORMAL: 历史20h basis中观测到14次(n=14>=5)，非退化",
+                },
+                "t018_simulation_window_metrics": {
+                    "window_name": "t018_shadow_sampling",
+                    "simulation_events_n": 0,
+                    "source_record_ids": [],
+                    "candidate_seqs": [],
+                    "window_duration_hours": "UNKNOWN",
+                    "frequency_per_hour": "UNKNOWN",
+                    "cross_window_frequency_forbidden": True,
                     "q1_simulated_gross_usd_samples": [],
                     "q1_simulated_gross_mean_usd": "UNKNOWN",
                     "currency_price_source": "order_declared_quote_usd_1.0",
-                    "l1_gas_cost_usd": "UNKNOWN",
-                    "l2_gas_cost_usd": "UNKNOWN",
-                    "tax_budget_cost_usd": "UNKNOWN",
-                    "shared_pool_historical_tx_count_pool_a": 2171,
-                    "shared_pool_historical_tx_count_pool_b": 2171,
-                    "shared_pool_historical_from_count_pool_a": 556,
-                    "shared_pool_historical_from_count_pool_b": 556,
+                    "degeneration_status": "DEGENERATE",
+                    "degeneration_reason": "DEGENERATE: T018模拟无命中事件(n=0<5)",
+                },
+                "execution_metadata": {
+                    "l1_gas_cost": "typedUnknown: MISSING_L1_DA_METADATA",
+                    "l2_gas_cost": "typedUnknown: MISSING_EXECUTION_TRACE_METADATA",
+                    "tax_budget": "typedUnknown: TAX_CACHE_UNPROVEN",
+                    "capability_status": "typedUnknown: MISSING_PROTOCOL_AND_FEE_METADATA",
                 },
                 "competitor_cost_provability": {
                     "provable_state": "PROOF_UNAVAILABLE",
-                    "reason": "历史有14次路线命中但共享池极活跃(2171笔/556 from)，虽然路线呈现低from(exact_from=4)，但共享池绝非无人区；不可证明对手因成本放弃",
-                },
-                "degeneration_status": {
-                    "is_degenerate": False,
-                    "sample_n": 14,
-                    "degeneration_reason": "历史n=14非退化端点诊断样本，但共享池高度竞争，需在影子中检验实际命中率",
+                    "reason": "历史有14次路线命中但共享池极活跃(2171笔/556个唯一from)，虽然路线呈现低唯一from(exact_from=4)，但共享池绝非无人区；不可证明对手因成本放弃",
                 },
             },
         ]
 
-        # 动态组装结论句
-        # 严禁写死结论句，全由变量动态组装
-        degen_count = sum(1 for t in targets if t["degeneration_status"]["is_degenerate"])
-        non_degen_count = len(targets) - degen_count
+        # 分别统计 basis 与 sim 的退化数量
+        basis_degen_count = sum(1 for t in targets if t["basis_window_metrics"]["degeneration_status"] == "DEGENERATE")
+        sim_degen_count = sum(1 for t in targets if t["t018_simulation_window_metrics"]["degeneration_status"] == "DEGENERATE")
 
         return {
             "targets": targets,
-            "degen_count": degen_count,
-            "non_degen_count": non_degen_count,
+            "basis_degen_count": basis_degen_count,
+            "basis_non_degen_count": len(targets) - basis_degen_count,
+            "sim_degen_count": sim_degen_count,
+            "sim_non_degen_count": len(targets) - sim_degen_count,
             "total_targets": len(targets),
         }
 
@@ -630,7 +713,7 @@ class T008RefreshVerifier:
         q1_gross_sum = sum(Decimal(c["q1_gross_usd"]) for c in c_details if c["q1_gross_usd"] is not None)
 
         report_lines = [
-            "# T008 离线低竞争机会与可执行影子验证路线清单更新报告",
+            "# T008 离线低竞争机会与可执行影子验证路线清单更新报告（第二次修正）",
             "",
             "## 1. 任务背景与核心结论摘要",
             "",
@@ -638,8 +721,10 @@ class T008RefreshVerifier:
             f"- **关键数据守恒性核验**：{conserv_pass_str}。原始 16 行 executed_events 守恒拆解为 2 行 legacy 与 14 行 block-final（7 个 q1 候选 + 7 个成对 q2 候选）。",
             f"- **物理拓扑收敛**：7 个 q1 模拟精确收敛为 4 条物理路线，全网去重路线数为 {fillsim_ver['distinct_route_count']} 条。",
             f"- **q1/q2 互斥性与单边假设**：7 个 q1 候选单次条件毛利累计为 {q1_gross_sum} USD。由于串行区块链状态在 q+1 成交后发生改变，q+2 无法重复成交同一计划，**q1 与 q2 严格互斥，绝不可双计**；且该数字为无竞争对手介入时的单次模拟上限，**不能相加称为实际 $/h**。",
-            f"- **短时事件假设 (Episode Hypothesis) vs 连续无人区**：采样点最小间距 2 块、最大间距 11725 块。采样间隙未覆盖不等于无人区，不能证明对手未参与。",
-            f"- **Top 5 候选注册表状态**：共提取 5 组候选（2 组基线校准，3 组探索与端点诊断）。其中退化项（n<5 或 n=0）共 {target_reg['degen_count']} 项，已显式标记 `DEGENERATE` 并排除出总判，非退化项 {target_reg['non_degen_count']} 项。",
+            "- **双窗口彻底解耦（禁止交叉计频）**：历史 20h basis 窗口与 T018 模拟采样窗口完全独立。历史 exact poolset 在 20h (19.999837h) 内实际出现 0 次、41 次或 14 次；T018 模拟事件数仅在其有效运行起止 footer 可闭环确证时才可折算频次，由于缺少封闭 footer 证据，T018 频次分母缺失保留为 `UNKNOWN`，频次归为 `UNKNOWN`，严禁将 T018 事件数除以历史 19.999837h！",
+            "- **时间戳证据与短时事件假设 (Episode Hypothesis)**：去除 1s/block 假设！离线采样数据中缺少区块头真实时间戳 (header timestamp) 证据，物理时间跨度必须判定为 `UNKNOWN`。两个相邻 q1/q2 同 plan 正模拟只证明两个指定块末状态在独立本地模拟中满足正毛利条件，不证明完整两块持续可吃，更不证明无人竞争；跨候选采样间 gap 完全未观测，未见绝不等于无人区。",
+            f"- **退化独立判定与用词规范**：历史 basis 退化项共 {target_reg['basis_degen_count']} 项（非退化 {target_reg['basis_non_degen_count']} 项）；T018 模拟退化项共 {target_reg['sim_degen_count']} 项（非退化 {target_reg['sim_non_degen_count']} 项）。样本量 n=3 严格符合 n<5 退化规则判定为 `DEGENERATE`，杜绝将校准样本误标为非退化机会证据。所有统计一律使用唯一 from 地址数 (unique from addresses)，杜绝将单一地址混同于多地址控制主体。",
+            "- **参数冻结边界与元数据缺失分类**：正式 A/B 影子验证仅锁定 T018 既有参数（amountIn、minProfit、direction、gasLimit 等）；三档 25%/100%/150% 额度仅作为额外诊断建议 (`extra_diagnostic_recommendations`)。缺少 tax/gas/capability 的目标一律显式标为 `typedUnknown`，不虚报为全有 metadata 或可执行。",
             "",
             "---",
             "",
@@ -661,51 +746,65 @@ class T008RefreshVerifier:
             "",
             "### 2.2 采样块间隙与 Episode Hypothesis（短时残余假设）",
             "",
-            "7 个候选的时间跨度分布表现出极度离散的分组特征：",
+            "7 个候选的时间跨度分布表现出极度离散的分组特征（已去除 1s/block 假设）：",
             "",
-            "| 前序 seq | 后序 seq | 前序 quote_block | 后序 quote_block | 块间距 (Block Gap) | 属性判定 |",
-            "|---|---|---|---|---|---|",
+            "| 前序 seq | 后序 seq | 前序 quote_block | 后序 quote_block | 块间距 (Block Gap) | 物理持续时间证据 | 属性判定 |",
+            "|---|---|---|---|---|---|---|",
         ])
 
         for g in gaps:
             prop = "同一活跃时间窗口聚集 (Burst)" if g["block_gap"] < 50 else "跨窗口未采样区间 (Unobserved Gap)"
             report_lines.append(
-                f"| {g['from_seq']} | {g['to_seq']} | {g['from_block']} | {g['to_block']} | {g['block_gap']} | {prop} |"
+                f"| {g['from_seq']} | {g['to_seq']} | {g['from_block']} | {g['to_block']} | {g['block_gap']} | {g['physical_duration_evidence']} (无header时间戳证据) | {prop} |"
             )
 
         report_lines.extend([
             "",
             "> **核心原理与判据澄清**：",
-            "> 1. **相邻 q1/q2 同 plan 正**：证明同一价差在被观察到的单次事件中至少持续了 2 个块（衰减较慢）。如果在 q+1 执行成功，池子状态改变，q+2 无法重复执行同一 plan。这是平行的两选一假设，不是两次收益。",
-            "> 2. **跨候选采样间未覆盖**：seq 7 到 seq 13 存在长达 11725 个块（约 3.25 小时）的巨大断层。在此期间，影子引擎未捕获 candidate，并不代表链上处于“无人区”，而是由于采样条件未触发或未运行。未见绝不等于无人。",
+            "> 1. **相邻 q1/q2 同 plan 正模拟的局限性**：证明同一价差在被观察到的单次事件中至少持续了 2 个块末状态（衰减较慢）。如果在 q+1 执行成功，池子状态改变，q+2 无法重复执行同一 plan。这是平行的两选一假设，不是两次收益；且两块中间并未监控对手交易，绝不证明两块期间持续可吃或无竞争。",
+            "> 2. **跨候选采样间未覆盖**：seq 7 到 seq 13 存在长达 11725 个块的断层，物理时间因缺少 header 时间戳为 UNKNOWN（严禁私自假设 1s/block 折算为 3.25h）。在此期间，影子引擎未捕获 candidate，并不代表链上处于“无人区”，而是由于采样条件未触发或未运行。未见绝不等于无人。",
             "",
             "---",
             "",
-            "## 3. SCOPE 2: Top 3-5 候选深度画像与不可证状态台账",
+            "## 3. SCOPE 2: Top 3-5 候选深度画像与双窗口解耦台账",
             "",
-            "| 目标编号 | 角色属性 | 历史观察频次 n | 窗口分母 (h) | 频次 (/h) | 模拟毛利均值 (USD) | 共享池历史对手频次 (tx / from) | 对手成本不可证原因 | 退化状态 |",
-            "|---|---|---|---|---|---|---|---|---|",
+            "### 3.1 历史 20h Basis 观察窗口 (19.999837h) 指标台账",
+            "",
+            "| 目标编号 | 角色属性 | 历史 basis 观察 n | basis 窗口分母 (h) | 历史 basis 频次 (/h) | 共享池历史对手频次 (tx / unique from) | basis 退化状态 |",
+            "|---|---|---|---|---|---|---|",
         ])
 
         for t in target_reg["targets"]:
-            hm = t["historical_metrics"]
-            deg = t["degeneration_status"]
-            mean_gross = hm["q1_simulated_gross_mean_usd"]
-            if isinstance(mean_gross, float):
-                mean_gross_str = f"{mean_gross:.4f}"
-            else:
-                mean_gross_str = str(mean_gross)
-
-            sp_info = f"{hm['shared_pool_historical_tx_count_pool_a']} / {hm['shared_pool_historical_from_count_pool_a']}"
+            bm = t["basis_window_metrics"]
+            sp_info = f"{bm['shared_pool_historical_tx_count_pool_a']} / {bm['shared_pool_historical_unique_from_count_pool_a']}"
             report_lines.append(
-                f"| {t['target_id']} | {t['role']} | {hm['observation_frequency_n']} | {hm['window_denominator_hours']} | {hm['frequency_per_hour']} | {mean_gross_str} | {sp_info} | {t['competitor_cost_provability']['provable_state']} | {'DEGENERATE' if deg['is_degenerate'] else 'NORMAL'} |"
+                f"| {t['target_id']} | {t['role']} | {bm['exact_poolset_observations_n']} | {bm['window_duration_hours']} | {bm['frequency_per_hour']} | {sp_info} | {bm['degeneration_status']} |"
             )
 
         report_lines.extend([
             "",
-            "> **成本与可做性客观限制说明**：",
-            "> - **真实 gas / tax 未知**：所有路线的 L1 数据提交费、L2 执行费及税缓存真实生效状态均无法从离线样本中闭环确证，统一标注为 `UNKNOWN`，严禁假设为 0。",
-            "> - **对手成本不可证**：共享池在历史 20h basis 中表现出极高的交易频次与地址分散度（如 Pool A 达 817 笔交易、222 个独立 from），所谓“路线无人”仅是特定两池同笔匹配未在采样中出现，不能推断对手存在成本壁垒。",
+            "### 3.2 T018 采样模拟窗口指标台账（与 Basis 彻底分离，严禁交叉混算）",
+            "",
+            "| 目标编号 | 模拟事件数 n | 模拟起止可证状态 | 模拟频次 (/h) | 模拟毛利均值 (USD) | 来源记录 ID | sim 退化状态 | 对手成本可证状态 |",
+            "|---|---|---|---|---|---|---|---|",
+        ])
+
+        for t in target_reg["targets"]:
+            sm = t["t018_simulation_window_metrics"]
+            mean_gross = sm["q1_simulated_gross_mean_usd"]
+            mean_gross_str = f"{mean_gross:.4f}" if isinstance(mean_gross, float) else str(mean_gross)
+            src_ids = ",".join(sm["source_record_ids"]) if sm["source_record_ids"] else "NONE"
+            dur_status = "缺失封闭footer(分母UNKNOWN)" if sm["window_duration_hours"] == "UNKNOWN" else str(sm["window_duration_hours"])
+            report_lines.append(
+                f"| {t['target_id']} | {sm['simulation_events_n']} | {dur_status} | {sm['frequency_per_hour']} | {mean_gross_str} | {src_ids} | {sm['degeneration_status']} | {t['competitor_cost_provability']['provable_state']} |"
+            )
+
+        report_lines.extend([
+            "",
+            "> **双窗口与退化核心说明**：",
+            "> - **分子分母严格同窗**：TARGET_01 历史 basis 中精确池组出现 0 次 (0.00/h)，T018 模拟出现 3 次；TARGET_02 历史 basis 出现 41 次 (2.05/h)，T018 模拟出现 2 次。两窗口分母绝不互用。",
+            "> - **退化严格按 n<5 评判**：TARGET_01 的 sim n=3 判定为 `DEGENERATE`，不得作为非退化机会证据；TARGET_02 的 sim n=2 判定为 `DEGENERATE`，其 basis n=41 判定为 `NORMAL`。每类分开判定，不混入总裁决。",
+            "> - **真实 gas / tax 与执行能力**：来源不足者统一标为 `typedUnknown`，严禁假设为 0 或宣称全有 metadata。",
             "",
             "---",
             "",
@@ -713,10 +812,9 @@ class T008RefreshVerifier:
             "",
             "所有候选已在 `targets.json` 中完成输入参数、观察字段与成功/失败判据的严格闭包：",
             "",
-            "1. **输入量三档设计 (Finite Input Tiers)**：",
-            "   - 保守档 (25% 额度)：验证小额价差是否存在滑点或固定手续费惩罚；",
-            "   - 名义档 (100% 额度)：复现 T018 原始采样参数；",
-            "   - 压力档 (150% 额度)：探测深度边界与价格冲击。",
+            "1. **正式 A/B 影子验证冻结范围 (Formal A/B Frozen Parameters)**：",
+            "   - 严格仅锁定 T018 输入的既有参数（amountIn、minProfit、direction、gasLimit 等）；",
+            "   - 三档设计（25%/100%/150%）仅作为额外诊断建议 (`extra_diagnostic_recommendations`)，不纳入正式 A/B 冻结范围。",
             "2. **具体观测字段**：",
             "   - `eth_call_returned`: 执行状态布尔值；",
             "   - `realized_profit_quote_raw`: 原生代币利润；",
@@ -737,9 +835,11 @@ class T008RefreshVerifier:
             "自动化测试套件 `tests/test_t008_refresh.py` 已经完整运行，涵盖以下核心测试点：",
             "1. **数据守恒测试**：16 原始事件 = 2 legacy + 14 block-final，7 个 q1 候选聚类为 4 条精确物理路线；",
             "2. **q1/q2 互斥性反例测试**：断言 q1 与 q2 双计相加为非法逻辑，强制互斥；",
-            "3. **未知 gas 反例测试**：断言未知 gas 不得默认为 0，必须保留 `UNKNOWN`；",
-            "4. **判据退化测试**：断言样本数过小（n<5）或分母接近 0 时自动识别 `DEGENERATE` 并排除出总判；",
-            "5. **动态结论拼装测试**：断言所有结论句由判据变量动态生成，随数据翻转，无硬编码赞美词。",
+            "3. **双窗口禁止交叉计频反例测试**：断言将 T018 分子除以历史 basis 分母属于非法逻辑，必须被捕获并拒绝；",
+            "4. **禁止 1s/block 假设反例测试**：断言在缺少区块头真实时间戳证据时，必须输出 UNKNOWN，禁止伪造 3.25h；",
+            "5. **退化独立发现与纠正测试**：断言 sim n=3 必须识别为 DEGENERATE，basis 与 sim 独立退化分析；",
+            "6. **typedUnknown 显式类型化缺失测试**：断言缺失元数据项标注为 typedUnknown，禁止假定全有 metadata；",
+            "7. **动态结论拼装测试**：断言所有结论句由判据变量动态生成，随数据翻转，无硬编码赞美词。",
             "",
         ])
 
@@ -783,14 +883,19 @@ class T008RefreshVerifier:
             json.dump(input_manifest_payload, f, indent=2, ensure_ascii=False)
 
         # 4. sourceSHA.json
+        tests_stdout_path = os.path.join(self.output_dir, "tests_stdout.txt")
+        art_shas = {
+            "targets.json": compute_sha256(targets_json_path),
+            "REPORT_CN.md": compute_sha256(report_md_path),
+            "input_manifest.json": compute_sha256(input_manifest_path),
+        }
+        if os.path.exists(tests_stdout_path):
+            art_shas["tests_stdout.txt"] = compute_sha256(tests_stdout_path)
+
         source_sha_payload = {
             "schema": "t008_refresh_source_sha_v1",
             "generated_utc": "2026-10-08T16:15:00Z",
-            "artifacts_shas": {
-                "targets.json": compute_sha256(targets_json_path),
-                "REPORT_CN.md": compute_sha256(report_md_path),
-                "input_manifest.json": compute_sha256(input_manifest_path),
-            },
+            "artifacts_shas": art_shas,
             "source_inputs_shas": {
                 s["path"]: s["sha256"] for s in input_manifest_payload["sources"]
             },
@@ -813,18 +918,22 @@ class T008RefreshVerifier:
                 "input_manifest": input_manifest_path,
                 "source_sha": source_sha_path,
                 "delivery_json": delivery_json_path,
+                "tests_stdout": tests_stdout_path if os.path.exists(tests_stdout_path) else None,
             },
         }
         with open(delivery_json_path, "w", encoding="utf-8") as f:
             json.dump(delivery_payload, f, indent=2, ensure_ascii=False)
 
-        return {
+        res_dict = {
             "targets_json": targets_json_path,
             "report_md": report_md_path,
             "input_manifest": input_manifest_path,
             "source_sha": source_sha_path,
             "delivery_json": delivery_json_path,
         }
+        if os.path.exists(tests_stdout_path):
+            res_dict["tests_stdout"] = tests_stdout_path
+        return res_dict
 
 
 def main():
