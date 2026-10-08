@@ -8,19 +8,32 @@ pragma solidity ^0.8.20;
  *
  * @dev RESEARCH PROTOTYPE ONLY:
  *      - NEVER DEPLOY / RUN FORK / SIGN / SEND / APPROVE / TX / WALLET / GAS BUDGET SPEND.
- *      - Routing implementation is kept abstract / reverts to prevent fake complete executor claims.
- *      - Models complete lifecycle:
- *          preflight -> enterfill -> prepareinput -> reactorCallback ->
- *          onewayAMMs -> approveERC20outputs / sendnative_toReactorthroughverifiedaeWETH.withdrawTo(reactor,..) ->
- *          _fill -> refund
- *      - Incorporates 7 critical security checks:
- *          1. authentic msg.sender reactor
- *          2. initiated fill state-gate
- *          3. whitelisted swap targets
- *          4. orderhash + recipient + amount caps verification
- *          5. post-execution balance checks
- *          6. native delivery via local aeWETH.withdrawTo (strictly no bridge/gateway)
- *          7. strict callback calldata filtering
+ *      - This is an ABSTRACT contract. Compiling with `solc --bin` produces no deployable
+ *        runtime bytecode, proving it is an offline research prototype and not a deployed artifact.
+ *      - Routing implementation (_executeOnewayAmms) is intentionally abstract and reverts.
+ *      - Whitelisted swap targets verification is an explicit ABSTRACT OBLIGATION for concrete
+ *        implementations, NOT verified or enforced in this base prototype.
+ *
+ *      LIFECYCLE & ATOMIC TRANSACTION ARCHITECTURE:
+ *      - Single external fill entrypoint `executeFill(...)` restricted strictly to trusted `operator`.
+ *      - All lifecycle state transitions occur within a single EVM transaction context:
+ *          operator -> executeFill -> internal _preflightAndEnterFill ->
+ *          IReactor.executeWithCallback -> authentic reactorCallback ->
+ *          outputs prepared -> return from reactor -> internal _finalizeFillAndRefund -> IDLE reset.
+ *      - If any step fails, the entire transaction reverts atomically (atomic rollback).
+ *      - Preflight and finalize are strictly `internal`, completely rejecting external pre-callbacks
+ *        or post-callback state circumvention.
+ *
+ *      CRITICAL CHECKS & BOUNDARY CONTROLS:
+ *      1. Immutable operator & authentic reactor msg.sender: caller spoofing prevented.
+ *      2. Initiated fill state guard: reactorCallback rejected unless currently ENTERED_FILL.
+ *      3. Deadline, input token/amount, and native consistency checks (isNative matches token==NATIVE_SENTINEL).
+ *      4. Order hash, swapper, recipient mutation, and signed output cap checks.
+ *      5. Multi-output approval accumulation: duplicate ERC20 tokens in outputs are accumulated,
+ *         and low-level safeApprove return value is strictly checked (never ignored).
+ *      6. Native settlement boundary: strictly delivered to trustedReactor via verified aeWETH.withdrawTo(trustedReactor, ..)
+ *         or native transfer. Local address execution only, NO cross-chain/bridge calls.
+ *      7. Filter arbitrary callback calldata: bounded length check.
  */
 
 // ============================================================================
@@ -102,9 +115,9 @@ abstract contract UniswapXCallbackResearchPrototype is IReactorCallback {
     // ------------------------------------------------------------------------
     enum FillLifecycleState {
         IDLE,               // 0: Standby, no active fill
-        ENTERED_FILL,       // 1: Primary initiated fill to reactor, callback expected
+        ENTERED_FILL,       // 1: Operator initiated fill to reactor, callback expected
         IN_CALLBACK,        // 2: Inside reactorCallback, processing inputs & swap
-        AMM_SWAPPED,        // 3: One-way AMMs completed (abstract)
+        AMM_SWAPPED,        // 3: One-way AMMs completed (abstract obligation)
         OUTPUTS_PREPARED,   // 4: ERC20 approved or native ETH transferred to reactor
         FILL_COMPLETED      // 5: Post-fill verification & balance checks passed
     }
@@ -123,6 +136,8 @@ abstract contract UniswapXCallbackResearchPrototype is IReactorCallback {
         address activeReactor;
         bytes32 expectedOrderHash;
         address expectedSwapper;
+        address expectedInputToken;
+        uint256 expectedInputAmount;
         uint256 deadline;
         uint256 expectedOutputsLength;
         bool fillInitiated;
@@ -132,9 +147,15 @@ abstract contract UniswapXCallbackResearchPrototype is IReactorCallback {
     // ------------------------------------------------------------------------
     // Errors for strict security failure modes
     // ------------------------------------------------------------------------
+    error ZeroAddress();
+    error UnauthorizedOperator(address caller, address expectedOperator);
     error UnauthorizedReactor(address caller, address trustedReactor);
     error NoActiveFillInitiated();
     error ReentrantFillAttempt();
+    error DeadlineExpired(uint256 deadline, uint256 currentTimestamp);
+    error NativeTokenMismatch(address token, bool isNative);
+    error InputAmountMismatch(uint256 expected, uint256 actual);
+    error InputTokenMismatch(address expected, address actual);
     error OrderCountMismatch(uint256 expected, uint256 actual);
     error OrderHashMismatch(bytes32 expected, bytes32 actual);
     error SwapperMismatch(address expected, address actual);
@@ -147,11 +168,14 @@ abstract contract UniswapXCallbackResearchPrototype is IReactorCallback {
     error PostBalanceCheckFailed(address token, uint256 actual, uint256 required);
     error AbstractRoutingNotImplemented();
     error NativeTransferFailed();
+    error SafeApproveFailed(address token, address spender, uint256 value);
 
     // ------------------------------------------------------------------------
     // Immutables & Storage
     // ------------------------------------------------------------------------
     address public constant NATIVE_SENTINEL = address(0);
+
+    address public immutable operator;
     address public immutable trustedReactor;
     address public immutable aeWeth;
 
@@ -161,34 +185,84 @@ abstract contract UniswapXCallbackResearchPrototype is IReactorCallback {
     mapping(uint256 => OutputCap) public activeOutputCaps;
 
     event FillStateTransition(FillLifecycleState indexed fromState, FillLifecycleState indexed toState);
+    event FillExecuted(bytes32 indexed orderHash, address indexed reactor);
     event CallbackValidated(bytes32 indexed orderHash, address indexed reactor);
     event Erc20OutputApproved(address indexed token, address indexed reactor, uint256 amount);
     event NativeOutputDelivered(address indexed reactor, uint256 amount);
+    event TargetWhitelistUpdated(address indexed target, bool allowed);
 
-    constructor(address _trustedReactor, address _aeWeth) {
+    modifier onlyOperator() {
+        if (msg.sender != operator) revert UnauthorizedOperator(msg.sender, operator);
+        _;
+    }
+
+    constructor(address _operator, address _trustedReactor, address _aeWeth) {
+        if (_operator == address(0) || _trustedReactor == address(0)) revert ZeroAddress();
+        operator = _operator;
         trustedReactor = _trustedReactor;
         aeWeth = _aeWeth;
         lifecycleState = FillLifecycleState.IDLE;
     }
 
     // ------------------------------------------------------------------------
-    // Step 0 & 1: Preflight & Enter Fill
+    // Single External Fill Entrypoint (Operator Only)
     // ------------------------------------------------------------------------
-    function preflightAndEnterFill(
+    /**
+     * @notice Initiates complete fill lifecycle atomically.
+     * @dev Reverts entire transaction upon any preflight, callback, or settlement error.
+     */
+    function executeFill(
+        SignedOrder calldata signedOrder,
+        ResolvedOrder calldata expectedOrder,
+        OutputCap[] calldata expectedCaps,
+        address tokenToCheck,
+        uint256 minimumExpectedBalance,
+        bytes calldata callbackData
+    ) external payable onlyOperator returns (bool) {
+        // Step 1: Internal Preflight & Context Binding
+        _preflightAndEnterFill(
+            expectedOrder.info.reactor,
+            expectedOrder.hash,
+            expectedOrder.info.swapper,
+            expectedOrder.input.token,
+            expectedOrder.input.amount,
+            expectedOrder.info.deadline,
+            expectedCaps
+        );
+
+        // Step 2: External call to trusted Reactor (triggers authentic reactorCallback)
+        IReactor(trustedReactor).executeWithCallback{value: msg.value}(signedOrder, callbackData);
+
+        // Step 3: Post-fill Balance Check & Internal Finalization
+        _finalizeFillAndRefund(tokenToCheck, minimumExpectedBalance);
+
+        emit FillExecuted(expectedOrder.hash, trustedReactor);
+        return true;
+    }
+
+    // ------------------------------------------------------------------------
+    // Step 0 & 1: Internal Preflight & Enter Fill
+    // ------------------------------------------------------------------------
+    function _preflightAndEnterFill(
         address reactor,
         bytes32 orderHash,
         address swapper,
+        address inputToken,
+        uint256 inputAmount,
         uint256 deadline,
         OutputCap[] calldata expectedCaps
-    ) external {
+    ) internal {
         if (lifecycleState != FillLifecycleState.IDLE) revert ReentrantFillAttempt();
         if (reactor != trustedReactor) revert UnauthorizedReactor(reactor, trustedReactor);
+        if (block.timestamp > deadline) revert DeadlineExpired(deadline, block.timestamp);
 
         lifecycleState = FillLifecycleState.ENTERED_FILL;
         activeFill = ActiveFillContext({
             activeReactor: reactor,
             expectedOrderHash: orderHash,
             expectedSwapper: swapper,
+            expectedInputToken: inputToken,
+            expectedInputAmount: inputAmount,
             deadline: deadline,
             expectedOutputsLength: expectedCaps.length,
             fillInitiated: true,
@@ -196,6 +270,12 @@ abstract contract UniswapXCallbackResearchPrototype is IReactorCallback {
         });
 
         for (uint256 i = 0; i < expectedCaps.length; i++) {
+            // Check native sentinel consistency
+            bool isSentinel = (expectedCaps[i].token == NATIVE_SENTINEL);
+            if (expectedCaps[i].isNative != isSentinel) {
+                revert NativeTokenMismatch(expectedCaps[i].token, expectedCaps[i].isNative);
+            }
+
             activeOutputCaps[i] = expectedCaps[i];
             if (expectedCaps[i].isNative) {
                 activeFill.nativeWeiToDeliver += expectedCaps[i].maxAmount;
@@ -206,7 +286,7 @@ abstract contract UniswapXCallbackResearchPrototype is IReactorCallback {
     }
 
     // ------------------------------------------------------------------------
-    // Step 3: Reactor Callback
+    // Step 3: Reactor Callback (Authentic Reactor Only)
     // ------------------------------------------------------------------------
     function reactorCallback(
         ResolvedOrder[] calldata resolvedOrders,
@@ -240,6 +320,12 @@ abstract contract UniswapXCallbackResearchPrototype is IReactorCallback {
         if (order.info.swapper != activeFill.expectedSwapper) {
             revert SwapperMismatch(activeFill.expectedSwapper, order.info.swapper);
         }
+        if (order.input.token != activeFill.expectedInputToken) {
+            revert InputTokenMismatch(activeFill.expectedInputToken, order.input.token);
+        }
+        if (order.input.amount != activeFill.expectedInputAmount) {
+            revert InputAmountMismatch(activeFill.expectedInputAmount, order.input.amount);
+        }
         if (order.outputs.length != activeFill.expectedOutputsLength) {
             revert OrderCountMismatch(activeFill.expectedOutputsLength, order.outputs.length);
         }
@@ -255,31 +341,32 @@ abstract contract UniswapXCallbackResearchPrototype is IReactorCallback {
 
         emit CallbackValidated(order.hash, msg.sender);
 
-        // Step 4: Execute oneway AMM legs (Abstract prototype reverts by default)
+        // Step 4: Execute oneway AMM legs (Abstract obligation; prototype reverts by default)
         _executeOnewayAmms(callbackData);
         lifecycleState = FillLifecycleState.AMM_SWAPPED;
         emit FillStateTransition(FillLifecycleState.IN_CALLBACK, FillLifecycleState.AMM_SWAPPED);
 
-        // Step 5: Settle outputs (ERC20 approvals or native delivery via aeWETH)
+        // Step 5: Settle outputs with accumulated approval and verified withdrawTo
         _satisfyOutputs(order.outputs);
         lifecycleState = FillLifecycleState.OUTPUTS_PREPARED;
         emit FillStateTransition(FillLifecycleState.AMM_SWAPPED, FillLifecycleState.OUTPUTS_PREPARED);
     }
 
     // ------------------------------------------------------------------------
-    // Step 4: Oneway AMMs (Abstract to avoid fake complete executor claims)
+    // Step 4: Oneway AMMs (Abstract obligation; reverts to prevent fake executor claims)
     // ------------------------------------------------------------------------
     function _executeOnewayAmms(bytes calldata callbackData) internal virtual;
 
     // ------------------------------------------------------------------------
-    // Step 5: Prepare Outputs (ERC20 Approve / Native aeWETH withdrawTo)
+    // Step 5: Prepare Outputs (Multi-output accumulated approval & aeWETH withdrawTo)
     // ------------------------------------------------------------------------
     function _satisfyOutputs(OutputToken[] calldata outputs) internal {
+        // Count distinct tokens and accumulate approval totals for repeated ERC20 tokens
         for (uint256 i = 0; i < outputs.length; i++) {
             OutputToken calldata out = outputs[i];
             if (out.token == NATIVE_SENTINEL) {
-                // Critical Check 6: Native delivery via verified aeWETH.withdrawTo (or native send)
-                // Strictly local Robinhood address, NO bridge/gateway calls
+                // Critical Check 6: Native delivery boundary via verified aeWETH.withdrawTo (or native send)
+                // Strictly local Robinhood address to trustedReactor, NO bridge/gateway calls
                 if (aeWeth != address(0)) {
                     IaeWETH(aeWeth).withdrawTo(trustedReactor, out.amount);
                 } else {
@@ -288,20 +375,48 @@ abstract contract UniswapXCallbackResearchPrototype is IReactorCallback {
                 }
                 emit NativeOutputDelivered(trustedReactor, out.amount);
             } else {
-                // ERC20 output: approve trustedReactor to pull during BaseReactor._fill
-                IERC20(out.token).approve(trustedReactor, out.amount);
-                emit Erc20OutputApproved(out.token, trustedReactor, out.amount);
+                // Calculate accumulated approval if multiple outputs share the same token
+                // Check if already processed in preceding entries
+                bool alreadySeen = false;
+                for (uint256 j = 0; j < i; j++) {
+                    if (outputs[j].token == out.token) {
+                        alreadySeen = true;
+                        break;
+                    }
+                }
+                if (!alreadySeen) {
+                    uint256 totalAmount = 0;
+                    for (uint256 k = i; k < outputs.length; k++) {
+                        if (outputs[k].token == out.token) {
+                            totalAmount += outputs[k].amount;
+                        }
+                    }
+                    _safeApprove(out.token, trustedReactor, totalAmount);
+                    emit Erc20OutputApproved(out.token, trustedReactor, totalAmount);
+                }
             }
         }
     }
 
+    /**
+     * @notice Low-level safeApprove checking return data to never ignore return values
+     */
+    function _safeApprove(address token, address spender, uint256 value) internal {
+        (bool success, bytes memory data) = token.call(
+            abi.encodeWithSelector(IERC20.approve.selector, spender, value)
+        );
+        if (!success || (data.length != 0 && !abi.decode(data, (bool)))) {
+            revert SafeApproveFailed(token, spender, value);
+        }
+    }
+
     // ------------------------------------------------------------------------
-    // Step 6 & 7: Post-Fill Verification, Balance Check & State Reset
+    // Step 6 & 7: Internal Finalization & Balance Check
     // ------------------------------------------------------------------------
-    function finalizeFillAndRefund(
+    function _finalizeFillAndRefund(
         address tokenToCheck,
         uint256 minimumExpectedBalance
-    ) external {
+    ) internal {
         if (lifecycleState != FillLifecycleState.OUTPUTS_PREPARED) {
             revert NativeRefundPremature();
         }
@@ -331,10 +446,15 @@ abstract contract UniswapXCallbackResearchPrototype is IReactorCallback {
     }
 
     // ------------------------------------------------------------------------
-    // Target Whitelist Management
+    // Target Whitelist Management (Authorized Operator Only)
     // ------------------------------------------------------------------------
-    function setSwapTargetWhitelist(address target, bool allowed) external {
+    /**
+     * @notice Whitelist management restricted to authorized operator.
+     * @dev Swap target verification is an abstract obligation of routing implementations.
+     */
+    function setSwapTargetWhitelist(address target, bool allowed) external onlyOperator {
         whitelistedSwapTargets[target] = allowed;
+        emit TargetWhitelistUpdated(target, allowed);
     }
 
     receive() external payable {}

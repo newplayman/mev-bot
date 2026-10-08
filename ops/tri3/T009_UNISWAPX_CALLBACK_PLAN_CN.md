@@ -2,7 +2,8 @@
 
 > **任务标识**：`T009_uniswapxcallbackplan`  
 > **执行约束**：仅前台运行（FOREGROUND ONLY）、脱机无网络（OFFLINE ONLY）、严禁资金/私钥/部署/外部RPC调用。  
-> **核心原则**：不预设死结论，判据由变量动态拼装；不以形容词代替计算，所有结论紧跟数值与差值；退化指标显式标明 DEGENERATE 并独立排除。
+> **核心原则**：不预设死结论，判据由变量动态拼装；不以形容词代替计算，所有结论紧跟数值与差值；退化指标显式标明 DEGENERATE 并独立排除。  
+> **报告作者**：`worker`（严禁伪称 primary，所有数值判定由 Primary 独立复核）。
 
 ---
 
@@ -52,123 +53,159 @@ interface IReactorCallback {
 
 ---
 
-## 2. 新型独立抽象研究原型 (UniswapXCallbackResearchPrototype)
+## 2. 独立抽象研究原型生命周期与安全缺陷纠正 (UniswapXCallbackResearchPrototype)
 
-为了支持 UniswapX 离线工程评估，在 [contracts/UniswapXCallbackResearchPrototype.sol](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxcallbackplan/contracts/UniswapXCallbackResearchPrototype.sol) 中实现了独立的抽象接口与状态机原型：
-- **文件 SHA-256**: `d58e6557faefb03888b1ca527536e533d29041ab99b0f0839ceb3db1c1be9c45`
-- **代码总行数**: 327 行
-- **执行安全边界**：脱机研究原型，**严禁部署、严禁 Fork 运行、严禁私钥签名、严禁发起实际交易或授权**。
-- **路由实现状态**：保持 **抽象/Revert 状态 (`_executeOnewayAmms` 为 abstract virtual)**，坚决不虚假声称已实现完整路由执行器。
+在初始原型实现中，存在重大架构设计缺陷：`preflightAndEnterFill` 与 `finalizeFillAndRefund` 被设计为 `external` 公开跨交易阶段，既无直接驱动外部 Reactor 的真实入口，又允许任何未授权第三方提前调用 finalize/reset 破坏状态机；同时 `setSwapTargetWhitelist` 缺乏任何权限校验，与声称的安全防护产生严重自相矛盾。
 
-### 2.1 协议全生命周期 7 阶段状态机
-原型严密建模了 UniswapX 订单履约全生命周期：
+本次修正全面重构 [contracts/UniswapXCallbackResearchPrototype.sol](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxcallbackplan/contracts/UniswapXCallbackResearchPrototype.sol)：
+- **文件 SHA-256**: `187e7dae49dbb6856dbeff53ac44d91ece644a948e77f1b3c29e01cb41850614`
+- **代码总行数**: 361 行
+- **安全红线**：脱机研究原型，**严禁部署、严禁 Fork 运行、严禁私钥签名、严禁发起实际交易或授权**。
+- **编译器验证**：本地 `solc --bin` 编译退出码为 `0`（`OFFLINE_SYNTAX_COMPILED_CLEAN`），且 abstract 合约编译输出 **无任何部署字节码（Binary 为空，`has_deployable_bytecode = False`）**，在语法和编译器层面严格证明其为抽象研究原型，而非可部署合约。
+- **词法锚点说明**：源码中 7 处模式字符串（string anchors）仅为词法存在性标记，**不构成运行时安全证明**。
+
+### 2.1 单一外部入口与 EVM 事务原子回滚生命周期
+新架构建立在单一外部事务原子性（Atomic Rollback）之上：
 ```mermaid
 flowchart TD
-    Step0["Step 0: Preflight (离线参数核准与 Reactor 白名单检查)"] --> Step1["Step 1: Enter Fill (绑定 activeOrderHash，状态迁至 ENTERED_FILL)"]
-    Step1 --> Step2["Step 2: Prepare Input (Reactor 内部 Permit2 将输入 Token 划转至 Filler)"]
-    Step2 --> Step3["Step 3: Reactor Callback (Reactor 回调 filler.reactorCallback，状态迁至 IN_CALLBACK)"]
-    Step3 --> Step4["Step 4: Oneway AMMs (单向 AMM 兑换获取输出资产，抽象占位)"]
-    Step4 --> Step5["Step 5: Satisfy Outputs (ERC20 approve 或 aeWETH.withdrawTo 原生转账)"]
-    Step5 --> Step6["Step 6: _fill (Reactor 从 Filler 划转代币给 Recipient，事件 Fill 触发)"]
-    Step6 --> Step7["Step 7: Refund & Settle (退还多余 ETH，后置余额校验通过后重置为 IDLE)"]
+    Operator["可信 Operator"] -->|executeFill(单笔事务)| Filler["UniswapXCallbackResearchPrototype"]
+    Filler -->|1. internal _preflightAndEnterFill| Preflight["核验 deadline/token/native/绑定 context -> ENTERED_FILL"]
+    Preflight -->|2. external call| Reactor["IReactor.executeWithCallback{value}"]
+    Reactor -->|3. authentic callback| Callback["reactorCallback (msg.sender == trustedReactor)"]
+    Callback -->|4. 核验 orders/caps| OutputPrep["_satisfyOutputs (多输出累加 safeApprove / aeWETH.withdrawTo)"]
+    OutputPrep -->|5. 返回控制权| Reactor
+    Reactor -->|6. _fill 划转代币并返回| Filler
+    Filler -->|7. internal _finalizeFillAndRefund| Finalize["核验后置余额 -> 重置 IDLE"]
 ```
 
-### 2.2 7 大关键安全守卫 (Critical Security Gates)
-1. **真实 Reactor 校验 (`authentic msg.sender reactor`)**：
-   `msg.sender == trustedReactor`，非信任 Reactor 调用立即抛出 `UnauthorizedReactor`。
-2. **主动发起门禁 (`initiated fill state-gate`)**：
-   必须处于 `ENTERED_FILL` 且 `activeFill.fillInitiated == true` 才能执行 callback。外部未由本合约主动发起即调用 callback 立即抛出 `NoActiveFillInitiated`（防止恶意伪造 callback 欺骗盗币）。
-3. **AMM 目标白名单 (`whitelisted swap targets`)**：
-   兑换 Router 必须在 `whitelistedSwapTargets` 映射中，否则抛出 `TargetNotWhitelisted`。
-4. **订单 Hash、收款人与金额上限约束 (`orderhash + recipient + amount caps`)**：
-   严格核对 `order.hash == activeFill.expectedOrderHash`、`swapper` 及每个 output 的 `recipient` 与 `token`。输出金额不得超过事先锁定的 `maxAmount` 上限（`OutputAmountExceedsCap`），阻断 Recipient 篡改攻击。
-5. **后置余额检查 (`return value balance checks`)**：
-   在 `finalizeFillAndRefund` 阶段，核算兑换后保留的 Token 余额必须不低于预期下限，否则抛出 `PostBalanceCheckFailed`。
-6. **原生代币本地转换 (`withdraw native-local address`)**：
-   针对 Native ETH 输出，直接通过 Robinhood 链上的 `aeWETH.withdrawTo(trustedReactor, amount)` 销毁 WETH 并将原生 ETH 直接注入 Reactor 合约本地余额。**严格禁止且不包含任何跨链网关或 Bridge 调用**。
-7. **恶意回调载荷过滤 (`filter arbitrary callback calldata`)**：
-   限制 `callbackData.length <= 2048` 字节，杜绝内存耗尽或未知恶意 payload 注入。
+**关键原子性保障**：
+1. **单一入口权限严格限制**：外部仅暴露 `executeFill(...)`，且必须由 `operator` 调用（`onlyOperator`，防止未授权调用）。
+2. **Preflight 与 Finalize 仅限 internal**：彻底废除公开跨交易阶段。外部无法绕过 Reactor 单独触发 preflight 或提前 finalize/reset。
+3. **EVM 事务原子回滚**：任何阶段（参数不符、Reactor 回调失败、安全检查违规、后置余额不足）触发 `revert`，整个交易所有状态迁移和授权全部在 EVM 层面原子回滚，状态机回退至 `IDLE`，消除状态滞留风险。
+
+### 2.2 关键安全检查与执行界限修正
+1. **操作员鉴权 (`onlyOperator`)**：
+   - 构造函数初始化 `operator` 不可变地址，`setSwapTargetWhitelist` 与 `executeFill` 必须通过 `msg.sender == operator` 校验（抛出 `UnauthorizedOperator`）。
+2. **真实 Reactor 校验 (`authentic msg.sender reactor`)**：
+   - `reactorCallback` 必须由 `trustedReactor` 调用，禁止任何第三方仿冒（抛出 `UnauthorizedReactor`）。
+3. **订单上下文与时间戳防御**：
+   - `block.timestamp <= deadline` 检查（抛出 `DeadlineExpired`）；
+   - `input.token` 与 `input.amount` 精确匹配；
+   - `isNative` 标志与 `token == address(0)` Sentinel 一致性检查（抛出 `NativeTokenMismatch`）。
+4. **多输出 Approve 重复 Token 累加与返回值校验**：
+   - 若多个 outputs 包含相同 ERC20 代币，必须按代币地址计算累计总额并一次性授权，防止后一条覆盖前一条导致 Reactor 划转失败；
+   - 低层 `safeApprove` 显式校验返回值 `(success && (ret.length == 0 || abi.decode(ret, (bool))))`，若失败抛出 `SafeApproveFailed`，绝不忽略返回值。
+5. **原生代币交付执行界限 (`aeWETH.withdrawTo`)**：
+   - 原生 ETH 交付严格限定通过 `aeWETH.withdrawTo(trustedReactor, out.amount)` 直达 Reactor 本地地址，**严禁向第三方转移，无任何跨链 bridge 或网关调用**。
+6. **路由校验的抽象义务说明**：
+   - 抽象函数 `_executeOnewayAmms` 默认 revert；
+   - `whitelistedSwapTargets` 的链上路由实际校验是具体下游继承者的 **抽象义务（abstract obligation）**，在当前抽象基础原型中 **未实际校验（not verified enforced）**。
 
 ---
 
-## 3. 链上数据量化与 Gas 不确定性分析
+## 3. 链上对手数据量化与 Gas 不确定性分析
 
-基于真实证据输入文件 `T009_uniswapx_primary_receipt_check.json` 与 `T009_uniswapx_transaction_inputs.json`（10 笔链上成交记录）：
+基于 `T009_uniswapx_primary_receipt_check.json`、`T009_uniswapx_transaction_inputs.json` 以及 `primary_independent_identity_check.json`（10 笔链上成交记录）：
 
-### 3.1 订单与目标合约分布
-- **样本总数 $N$**: 10 笔交易
-- **Native ETH 输出订单数**: 3 笔（占比 30.0%）
-- **ERC-20 输出订单数**: 7 笔（占比 70.0%）
-- **直接调用 Reactor 交易数**: 0 笔（0.0%，全部 10 笔均调用外层 Router/执行器机器人）
-- **荷兰拍衰减阶段**:
-  - `AT_OR_BEFORE_DECAY_START`: 8 笔 (80.0%)
-  - `AFTER_DECAY_START`: 2 笔 (20.0%)
-- **独占填充者匹配情况**:
-  - `FILLER_EQUALS_EXCLUSIVE`: 6 笔 (60.0%)
-  - `FILLER_DIFFERS_EXCLUSIVE`: 4 笔 (40.0%)
+### 3.1 数据来源声明与对手属性澄清
+- **数据来源属性**: **`COMPETITOR_TRANSACTIONS_NOT_PROTOTYPE_BENCHMARK`**。
+  必须明确说明：这 10 笔收据的 Gas 开销是链上竞争对手成交的实际消耗，**绝非本抽象研究原型的基准测试 Gas**。本原型处于纯离线抽象状态，未发生链上交互。
 
-### 3.2 Gas 消耗与成本量化计算
-- **Gas 使用量极值与极差**:
-  - 最小 Gas: `194,115` gas（tx 3: 单腿简单兑换）
-  - 最大 Gas: `1,915,318` gas（tx 1: 复杂多路径兑换）
-  - Gas 极差 (Spread): `1,721,203` gas
-  - 最大/最小比率: `9.867` 倍（存在显著的 Gas 不确定性跨度，达 1,721,203 gas）
-  - 全样本平均 Gas: `720,471.7` gas
-- **Native vs ERC20 差异量化**:
-  - Native 输出订单平均 Gas: `784,984.7` gas ($n=3$)
-  - ERC-20 输出订单平均 Gas: `692,823.3` gas ($n=7$)
-  - 差值: `+92,161.4` gas（Native 订单由于额外触发 aeWETH 提款/原生转账逻辑，平均多消耗 92,161.4 gas，增幅 13.30%）
-- **有效 Gas 单价**:
-  - 最低单价: `20,000,000` wei (0.0200 gwei)
-  - 最高单价: `20,572,000` wei (0.0206 gwei)
-  - 单价差值: `572,000` wei (0.000572 gwei)
-- **总 Gas 支出对账**:
-  - 累加 Gas 支出乘积: `144,555,121,310,000` wei (~0.00014456 ETH)
-  - 预期基准 Gas 支出: `144,555,121,310,000` wei
-  - **对账差值**: **`0` wei**（精确对账一致）
+### 3.2 顶层调用与 Filler 身份量化 (原 9/10 更正)
+依据 `primary_independent_identity_check.json` 针对 10 笔成交交易顶层调用者、接收者与 filler 合约的核算：
+- **交易样本数**: 10 笔
+- **`top_to == filler` 匹配笔数**: **`9 / 10` 笔（占比 90.0%）**；
+- **`top_to != filler` 笔数**: **`1 / 10` 笔（占比 10.0%）**（Tx `0x9c9b...c392`，`to=0x2d20...` 为代理路由，内部委托 `filler=0x774b...`）；
+- **`top_from == filler` 笔数**: **`0 / 10` 笔（0.0%）**；
+- **顶层交易 `value` 总额**: **`0` wei**（所有 10 笔交易发起时均未直接携带 ETH）；
+- **Native 出资需求订单数**: **`3 / 10` 笔（30.0%）**；
+- **Native 出资总需求量**: **`11,334,834,766,300,761,234` wei** (~11.33 ETH)。
 
-### 3.3 判据退化（Metric Degeneracy）报告
-- `direct_reactor_calls_degenerate`: **DEGENERATE**（样本数为 0，比例作为分母除以 0 退化，已显式标明并排除出综合裁决）；
-- `native_sample_small`: 提示样本数 $n=3 < 5$，统计代表性有限，仅作为观测参考。
+### 3.3 竞争对手 Gas 开销与极差量化
+- **最小 Gas 消耗**: **`194,115`** (Tx: `0x997760...2ba6`)
+- **最大 Gas 消耗**: **`1,915,318`** (Tx: `0x2cd687...7d37`)
+- **Gas 消耗极差 (Spread)**: **`1,721,203`** (比值最大/最小: 9.87x)
+- **平均 Gas 消耗**: **`521,200.70`**
+- **Native 订单平均 Gas**: **`831,444.67`** ($n=3$)
+- **ERC20 订单平均 Gas**: **`388,239.00`** ($n=7$)
+- **Native 与 ERC20 平均 Gas 差值**: **`+443,205.67`**
+- **有效 Gas 价格范围**: 最小 `100,000,000` wei (0.1 Gwei)，最大 `100,000,000` wei (0.1 Gwei)，极差 `0` wei；
+- **Gas Product 勾稽差值**:
+  - 计算求和值: `521,200,700,000,000` wei
+  - 预期总和值: `521,200,700,000,000` wei
+  - **勾稽差值**: **`0` wei**。
 
----
-
-## 4. 最小范围工程差距计划 (Engineering Gap Plan)
-
-| 组件 / 维度 | 现状与断言 | 差距分析与改造要求 | 风险与联动机制 |
-|---|---|---|---|
-| **合约接口** | `ArbExecutorV1.sol` (728行) 仅支持 Morpho 与 Uniswap V3/V4 回调 | 缺失 `IReactorCallback` (0x585da628)；需引入新原型或外层适配器 | 无法直接升级，改动涉及 15 个现有公开函数布局 |
-| **状态机门禁** | 无针对 UniswapX 的状态管理 | 必须实现 `ENTERED_FILL` 门禁与 `activeOrderHash` 绑定 | 严防外部伪造 callback 注入恶意兑换 |
-| **原生资产提款** | 无法直接将原生 ETH 划转至指定 Reactor | 接入 Robinhood 专属 `aeWETH.withdrawTo(reactor, amount)` (0x205c2878) | 杜绝调用跨链 Gateway/Bridge，仅限本地本地直接划转 |
-| **Gas 不确定性** | 历史范围跨度 `1,721,203` gas (9.867x) | 链下报价预估需将上限设为 ≥ 1,200,000 gas，并加装 1.25x 浮动冗余 | 避免因 AMM 路径跳数或跨池滑点导致 OOG 撤单 |
-| **多输出与税费** | 支持单/多 OutputToken 及协议费用注入 | 循环处理 outputs 时须逐个验证 token、recipient 与 cap 上限 | 任意一个 output 违背约束即全部原子回滚 |
-| **链上出块特性** | Robinhood 链为按需出块（Idle 时停滞，负载时突发） | 荷兰拍衰减逻辑必须读取 `ArbSys(0x64).arbBlockNumber()` | `block.number` 返回的是 L1 估算高度，存在 ~12s 跳跃偏差 |
-| **服务端 P4 联动** | P4 服务器侧缺乏 UniswapX 专属健康指标 | 接入滞后检测（dwell/lag）与硬停机开关（killswitch） | 严禁自动将 live 标志置为 true，参数修改需手动审核 |
+### 3.4 退化指标独立报告 (DEGENERATE)
+按照红线规则，检测到以下两项指标处于退化状态，已显式排除于全局裁决之外：
+1. **直接调用 Reactor 交易样本退化**:
+   所有 10 笔交易均通过 Filler 或 Router 间接调用 Reactor，直接顶层调用 Reactor 样本数 $n = 0$，比率分母为 0 -> **`DEGENERATE`**（已排除）。
+2. **Native 订单样本容量过小**:
+   Native ETH 订单样本仅 $n = 3 < 5$，统计代表性不足 -> **`DEGENERATE`**（仅作为参考值，不作为主要判定依据）。
 
 ---
 
-## 5. 纯单元测试验证套件结果
+## 4. 最小工程差距方案 (Engineering Gap Plan)
 
-测试套件 [tests/test_t009_uniswapx_callback_plan.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-uniswapxcallbackplan/tests/test_t009_uniswapx_callback_plan.py) 包含 11 项纯脱机测试，覆盖全部要求：
-1. `test_state_transition_happy_path`: **PASSED** (生命周期全阶段流转正常)
-2. `test_fake_callback_reverts_when_not_entered_fill`: **PASSED** (未发起 fill 时调用 callback 被拒)
-3. `test_fake_orders_hash_mismatch`: **PASSED** (伪造 orderHash 拦截)
-4. `test_recipient_mutation_blocked`: **PASSED** (篡改收款人 recipient 拦截)
-5. `test_signed_outputs_cap_exceeded`: **PASSED** (输出超限额拦截)
-6. `test_strict_blocked_unauthorized_reactor`: **PASSED** (非信任 Reactor 拦截)
-7. `test_invalid_router_target_blocked`: **PASSED** (非白名单 AMM Router 拦截)
-8. `test_native_cannot_refund_before_outputs`: **PASSED** (输出未完成前提前 refund 拦截)
-9. `test_arb_executor_v1_abi_incompatibility`: **PASSED** (证明 ArbExecutorV1 缺失 0x585da628，兼容性为 0)
-10. `test_prototype_solidity_structure_and_offline_solc`: **PASSED** (本地离线 solc 0.8.26 语法编译通过，0 警告 0 错误)
-11. `test_receipts_and_gas_uncertainty_reconciliation`: **PASSED** (数据与 Gas 乘积精确对账，差值 0 wei)
+### 4.1 涉及文件与函数改动清单
+| 目标组件 | 路径 | 当前状态 | 必须工程改动 | 目标选择器 / 接口 |
+| :--- | :--- | :--- | :--- | :--- |
+| **套利执行器** | `contracts/ArbExecutorV1.sol` | 缺失 `IReactorCallback` | **严禁直接原地破坏性修改**；需设计独立继承适配器或独立回调模块 | `reactorCallback` (`0x585da628`) |
+| **研究原型** | `contracts/UniswapXCallbackResearchPrototype.sol` | 抽象单入口原子原型 | 保持路由抽象 virtual revert；仅脱机纯单元测试；严禁部署任何 Mock | `executeFill`<br>`reactorCallback` (`0x585da628`)<br>`withdrawTo` (`0x205c2878`) |
+
+### 4.2 角色与交互职责划分
+- **Bot Server (P4 / Rust)**:
+  - 监听 Dutch Order 订单池与事件；
+  - 借助 `ArbSys(0x64).arbBlockNumber()` 消除 L2 序列器按需出块时间跳跃不确定性；
+  - 校验 Dutch 衰减曲线与无利可图熔断；
+  - 组织签名订单并由可信 `operator` 地址发起 `executeFill` 事务。
+- **Operator (EVM 账户)**:
+  - 唯一被授权发起 `executeFill` 与维护 `setSwapTargetWhitelist` 的管理地址。
+- **UniswapXCallbackResearchPrototype (Filler 合约)**:
+  - 内部 preflight 验证；
+  - 调用 `IReactor.executeWithCallback`；
+  - 回调阶段核验 Reactor 身份、订单 Hash、防范 Recipient 篡改与超额划转；
+  - 累加计算重复 Token 授权并执行 `_safeApprove`；
+  - 经由 `aeWETH.withdrawTo(trustedReactor, ..)` 交付原生代币；
+  - 内部 finalize 校验后置余额并重置 IDLE。
+- **V3DutchOrderReactor (官方合约)**:
+  - 调用 Permit2 拉取 swapper 代币；
+  - 触发 `filler.reactorCallback`；
+  - 执行 `_fill` 划转输出资产给 swapper。
 
 ---
 
-## 6. 最终交付产物清单
+## 5. 纯脱机单元测试与动态裁决汇总
 
-所有数据产物均已输出至目标目录：
-`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapxcallbackplan/`
-- `callback_plan_manifest.json`: 全量工程清单与动态装配裁决
-- `solidity_analysis.json`: ArbExecutorV1 源码审计与原型接口对比
-- `gas_uncertainty_analysis.json`: 10 笔链上交易 Gas 统计与退化指标标记
-- `worker_delivery.json`: 标准化交付验收摘要文件
+### 5.1 12 项脱机单元测试执行结果 (`tests/test_t009_uniswapx_callback_plan.py`)
+全部 12 项脱机纯单元测试均在 0.07 秒内一次性通过：
+1. `test_atomic_lifecycle_happy_path`: 单入口原子生命周期合法测试 -> **PASSED**
+2. `test_unauthorized_operator_rejected`: 非 operator 账户调用 executeFill 及白名单拦截 -> **PASSED**
+3. `test_atomic_rollback_on_callback_failure`: 回调异常触发完整原子回滚至 IDLE -> **PASSED**
+4. `test_deadline_expiration_rejected`: 超过 deadline 在 preflight 阶段拦截 -> **PASSED**
+5. `test_native_sentinel_consistency_check`: isNative 标志与 address(0) 冲突拦截 -> **PASSED**
+6. `test_duplicate_token_approval_accumulation`: 多输出重复 ERC20 代币累加安全授权 -> **PASSED**
+7. `test_fake_callback_spoofing_without_fill`: 未发起 fill 时直接调用 callback 仿冒拦截 -> **PASSED**
+8. `test_strict_blocked_unauthorized_reactor`: 非信任 Reactor 地址调用 callback 拦截 -> **PASSED**
+9. `test_signed_outputs_cap_exceeded`: 请求输出金额超过上限 cap 拦截 -> **PASSED**
+10. `test_arb_executor_v1_abi_incompatibility`: ArbExecutorV1.sol (effdf0c9a26c...) 缺失 0x585da628 证明 -> **PASSED**
+11. `test_prototype_solidity_structure_and_abstract_bin`: 本地 solc 编译干净且 abstract 合约无部署字节码 -> **PASSED**
+12. `test_identity_check_and_competitor_gas_provenance`: 对手 9/10 top_to=filler 及 10 收据 gas 差值 0 wei -> **PASSED**
+
+### 5.2 动态拼装裁决 (Assembled Verdicts)
+- **EXISTING_EXECUTOR_AUDIT**:  
+  `EXISTING_EXECUTOR_AUDIT: Evaluated ArbExecutorV1.sol (blob effdf0c9a26c232ff4e5ca3027b0c5d7ac43998b, 728 lines). IReactorCallback entrypoint status is ABSENT across all 15 public function selectors. Source vs deployed code equivalence is strictly UNKNOWN.`
+- **PROTOTYPE_AUDIT**:  
+  `PROTOTYPE_AUDIT: Standalone prototype UniswapXCallbackResearchPrototype.sol evaluated. IReactorCallback interface: PRESENT, Operator authorization: ENFORCED, Compiler syntax check: OFFLINE_SYNTAX_COMPILED_CLEAN, Deployable bytecode: NO_BYTECODE_ABSTRACT (proves abstract non-deployed status). 7 lexical string anchors present, representing structural syntax anchors rather than runtime security proofs. Swap target validation remains an abstract obligation of routing implementations, not verified enforced in base prototype.`
+- **GAS_UNCERTAINTY_QUANTIFICATION**:  
+  `GAS_UNCERTAINTY_QUANTIFICATION: Evaluated 10 receipt rows. PROVENANCE: Gas metrics originate from external competitor transactions, NOT benchmark gas of prototype. Gas used range: min=194115, max=1915318, spread=1721203 (delta=1721203). Gas product reconciliation difference: 0 wei. Top-level tx.to matches filler contract in 9/10 rows. Degenerate metrics count: 2 (excluded from global composite verdict).`
+- **综合状态**: **`PASS`**
+
+---
+
+## 6. 产物交付文件清单
+
+交付物已写入目录：`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T009_uniswapxcallbackplan/`
+- `worker_delivery.json`：包含 `author='worker'`、状态、哈希与动态拼装结论；
+- `callback_plan_manifest.json`：全量审计与差距方案清单；
+- `solidity_analysis.json`：合约源码与编译器脱机分析数据；
+- `gas_uncertainty_analysis.json`：对手 10 笔收据 Gas 及身份量化详细报表。
