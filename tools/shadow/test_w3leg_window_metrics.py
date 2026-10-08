@@ -298,6 +298,7 @@ def _diagnostic_pump_rows(*, bad_parent=False, one_qb1_error=False):
                 "gross_delta_wei": gross, "started_mono_ns": start, "completed_mono_ns": done,
                 "phase_block_number": block_number, "phase_block_hash": block_hash,
                 "health_valid": True, "health_epoch_start": 0, "health_epoch_end": 0,
+                "log_receive_mono_ns": 2_000_000_000,
                 "rpc_count": 6, "error": error, "formal_candidate_qualified": False,
                 "qualification": "UNKNOWN",
             }
@@ -469,6 +470,16 @@ def test_diagnostic_pump_requires_health_contract_stable_phase_refs_and_raw_code
     assert pump["rpc_case_latency"]["case_sample_count"] == 8
     assert pump["rpc_case_latency"]["p50_ms"] == 300
     assert pump["rpc_case_latency"]["p99_ms"] == 300
+    assert pump["phase_case_wall_duration"]["qb"]["case_sample_count"] == 4
+    assert pump["phase_case_wall_duration"]["qb"]["p50_ms"] == 1000
+    assert pump["phase_case_wall_duration"]["qb"]["p99_ms"] == 1000
+    assert pump["phase_case_wall_duration"]["qb_plus_1"]["p50_ms"] == 900
+    assert pump["qB_trigger_to_case_completion"]["case_sample_count"] == 4
+    assert pump["qB_trigger_to_case_completion"]["p50_ms"] == 2000
+    assert pump["qB_trigger_to_case_completion"]["p99_ms"] == 2000
+    assert pump["qB_trigger_to_four_case_batch_completion"]["touch_group_sample_count"] == 1
+    assert pump["qB_trigger_to_four_case_batch_completion"]["p50_ms"] == 2000
+    assert pump["qB_trigger_to_four_case_batch_completion"]["terminal_remaining_p50_ms"] == 1000
     assert pump["qb_done_to_exact_terminal"]["remaining_ms_samples"] == [1000] * 4
     assert pump["qb_done_to_exact_terminal"]["positive_remaining_fraction"] == 1.0
     assert pump["qb_done_to_exact_terminal"]["p50_remaining_ms"] == 1000

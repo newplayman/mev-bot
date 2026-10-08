@@ -483,6 +483,12 @@ def _diagnostic_pump_summary(
     best_positive_gross_by_touch: dict[tuple[str, int, str], int] = {}
     case_rpc_rtt_ms: list[float] = []
     qb_done_to_terminal_ms: list[float] = []
+    phase_case_wall_ms: dict[str, list[float]] = {"qb": [], "qb_plus_1": []}
+    trigger_to_qb_case_completion_ms: list[float] = []
+    trigger_to_qb_batch_completion_ms: list[float] = []
+    terminal_remaining_after_qb_batch_ms: list[float] = []
+    trigger_source_counts: Counter[str] = Counter()
+    trigger_timestamp_mismatch_count = 0
     gross_sample_keys: set[tuple[str, int, str, str, str]] = set()
     qb_timing_keys: set[tuple[str, int, str, str, str]] = set()
     event_by_key: dict[tuple[str, int, str, str, str, str], list[dict[str, Any]]] = {}
@@ -700,6 +706,18 @@ def _diagnostic_pump_summary(
             audit["decode_error"] = "raw eth_call record missing"
         rpc_numeric_audit[key] = audit
 
+    for key, records in event_by_key.items():
+        if len(records) != 1 or key[-1] not in phase_case_wall_ms:
+            continue
+        rec = records[0]
+        started, completed = rec.get("started_mono_ns"), rec.get("completed_mono_ns")
+        if (_clock_identity(rec) == common_clock_identity and common_clock_identity is not None
+                and isinstance(started, int) and not isinstance(started, bool)
+                and isinstance(completed, int) and not isinstance(completed, bool)
+                and completed >= started and _g2_phase_block(rec) == key[1]
+                and _g2_phase_hash(rec) == key[2]):
+            phase_case_wall_ms[key[-1]].append((completed - started) / 1_000_000)
+
     for closeout in closeouts:
         segment_id = str(closeout.get("segment_id") or "")
         try:
@@ -885,6 +903,56 @@ def _diagnostic_pump_summary(
                 matches = event_by_key.get(event_key, [])
                 if len(matches) == 1 and not _diagnostic_case_inside_window(matches[0], common_window_intervals_ns, common_clock_identity):
                     phase_timing_valid = False
+        qb_triggered_cases: list[tuple[str, int, int]] = []
+        for (route, amount, phase), nested in case_phase_map.items():
+            if phase != "qb":
+                continue
+            if not (touch_observed and close_touch_in_window and terminal_linked):
+                continue
+            event_key = (segment_id, block, block_hash, route, amount, phase)
+            matches = event_by_key.get(event_key, [])
+            if len(matches) != 1:
+                continue
+            case_event = matches[0]
+            case_id = str(case_event.get("case_id") or "")
+            if case_id != str(nested.get("case_id") or ""):
+                continue
+            completed = case_event.get("completed_mono_ns")
+            started = case_event.get("started_mono_ns")
+            log_receive = case_event.get("log_receive_mono_ns")
+            touch_value = closeout.get("touch_mono_ns")
+            if isinstance(log_receive, int) and not isinstance(log_receive, bool):
+                if isinstance(touch_value, int) and not isinstance(touch_value, bool) and log_receive != touch_value:
+                    trigger_timestamp_mismatch_count += 1
+                    continue
+                trigger_ns = log_receive
+                trigger_source = "case_log_receive_mono_ns"
+            elif isinstance(touch_value, int) and not isinstance(touch_value, bool):
+                trigger_ns = touch_value
+                trigger_source = "closeout_touch_mono_ns"
+            else:
+                continue
+            if (_clock_identity(case_event) != common_clock_identity or common_clock_identity is None
+                    or _clock_identity(closeout) != common_clock_identity
+                    or not isinstance(case_id, str) or not case_id
+                    or not isinstance(started, int) or isinstance(started, bool)
+                    or not isinstance(completed, int) or isinstance(completed, bool)
+                    or trigger_ns > started or completed < started):
+                continue
+            trigger_to_qb_case_completion_ms.append((completed - trigger_ns) / 1_000_000)
+            trigger_source_counts[trigger_source] += 1
+            qb_triggered_cases.append((case_id, trigger_ns, completed))
+        unique_qb_triggered = {case_id: (trigger_ns, completed) for case_id, trigger_ns, completed in qb_triggered_cases}
+        if (touch_observed and close_touch_in_window and terminal_linked
+                and isinstance(terminal_mono, int) and len(qb_triggered_cases) == 4
+                and len(unique_qb_triggered) == 4):
+            trigger_values = {trigger_ns for trigger_ns, _ in unique_qb_triggered.values()}
+            if len(trigger_values) == 1:
+                group_trigger = next(iter(trigger_values))
+                last_qb_completion = max(completed for _, completed in unique_qb_triggered.values())
+                if group_trigger <= last_qb_completion:
+                    trigger_to_qb_batch_completion_ms.append((last_qb_completion - group_trigger) / 1_000_000)
+                    terminal_remaining_after_qb_batch_ms.append((terminal_mono - last_qb_completion) / 1_000_000)
         late_count = int(closeout.get("late_count", 0) or 0)
         if late_count > 0:
             phase_timing_valid = False
@@ -1003,6 +1071,38 @@ def _diagnostic_pump_summary(
         "p99_remaining_ms": _percentile(qb_done_to_terminal_ms, 0.99),
         "interpretation": "retrospective end-state log route diagnostic; not a feed-lead or production timing claim",
     }
+    phase_wall_duration_summary = {
+        phase: {
+            "case_sample_count": len(samples),
+            "p50_ms": _percentile(samples, 0.50),
+            "p99_ms": _percentile(samples, 0.99),
+            "duration_ms_samples": samples,
+            "method": "same-clock G2_DIAGNOSTIC_CASE completed_mono_ns minus started_mono_ns; separate from RPC RTT",
+        }
+        for phase, samples in phase_case_wall_ms.items()
+    }
+    trigger_to_qb_case_summary = {
+        "case_sample_count": len(trigger_to_qb_case_completion_ms),
+        "p50_ms": _percentile(trigger_to_qb_case_completion_ms, 0.50),
+        "p99_ms": _percentile(trigger_to_qb_case_completion_ms, 0.99),
+        "elapsed_ms_samples": trigger_to_qb_case_completion_ms,
+        "trigger_source_counts": dict(sorted(trigger_source_counts.items())),
+        "touch_log_timestamp_mismatch_count": trigger_timestamp_mismatch_count,
+        "method": "case log_receive_mono_ns (or exact closeout touch_mono_ns fallback) to each actual qB CASE completion; includes queue/order/wait cost and is not RPC RTT",
+    }
+    trigger_to_qb_batch_summary = {
+        "touch_group_sample_count": len(trigger_to_qb_batch_completion_ms),
+        "p50_ms": _percentile(trigger_to_qb_batch_completion_ms, 0.50),
+        "p99_ms": _percentile(trigger_to_qb_batch_completion_ms, 0.99),
+        "elapsed_ms_samples": trigger_to_qb_batch_completion_ms,
+        "same_terminal_remaining_sample_count": len(terminal_remaining_after_qb_batch_ms),
+        "terminal_remaining_ms_samples": terminal_remaining_after_qb_batch_ms,
+        "terminal_remaining_p50_ms": _percentile(terminal_remaining_after_qb_batch_ms, 0.50),
+        "terminal_remaining_p99_ms": _percentile(terminal_remaining_after_qb_batch_ms, 0.99),
+        "terminal_after_last_qb_positive_count": sum(1 for value in terminal_remaining_after_qb_batch_ms if value > 0),
+        "terminal_after_last_qb_nonpositive_count": sum(1 for value in terminal_remaining_after_qb_batch_ms if value <= 0),
+        "method": "complete four stable qB cases on one exact touch: last qB completion minus shared touch/log-receive trigger; signed same-parent terminal mono minus last qB completion preserves deadline overrun",
+    }
     return {
         "schema": "g2-diagnostic-pump-metrics/1",
         "closeout_count": len(closeouts),
@@ -1049,6 +1149,9 @@ def _diagnostic_pump_summary(
             "COUNTERFACTUAL_MAX_ZERO_OR_CASE_GROSS_NOT_EXECUTABLE" if best_touch_upper_bound is not None else "UNKNOWN"
         ),
         "rpc_case_latency": rpc_latency_summary,
+        "phase_case_wall_duration": phase_wall_duration_summary,
+        "qB_trigger_to_case_completion": trigger_to_qb_case_summary,
+        "qB_trigger_to_four_case_batch_completion": trigger_to_qb_batch_summary,
         "qb_done_to_exact_terminal": qb_timing_summary,
         "common_window_verified": common_window_verified,
         "common_window_duration_seconds": common_window_duration_seconds,
