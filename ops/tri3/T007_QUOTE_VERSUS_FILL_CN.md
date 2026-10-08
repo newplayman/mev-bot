@@ -50,8 +50,8 @@
 - **重放方法论**: 采用 `requireCanonical: True` 块头对齐重放，直接透传 candidate 行记录的 `calldata`。
 - **Calldata 篡改核验与 ABI 差异说明**:
   - 全量 104 次重放仿真中，`calldata_mutations_by_collector = 0`（篡改量精确为 0）。
-  - 候选构建 Calldata 选择器为 `0x38c73b70`（`executeArbGuarded`，长度 2058 字符，包含 PoolGuard 校验）。
-  - 模拟辅助 Calldata 选择器为 `0x5e24f239`（`executeArb`，长度 1162 字符，无 Guard 裸调用）。
+  - 候选构建 Calldata 选择器为 `0x38c73b70`（`executeArbGuarded`，实际长度 1802/2058/2314 字符，包含 PoolGuard 校验）。
+  - 模拟辅助 Calldata 选择器为 `0x5e24f239`（`executeArb`，实际长度 906/1034/1162/1418 字符，无 Guard 裸调用）。
   - 二者为完全不同的 ABI 定义与参数布局，无法且不应按字（word-by-word）进行差分比较；104 次重放仿真全部实际采用了保护态的 `0x38c73b70`。
 
 ---
@@ -183,3 +183,5 @@
 2. **重放高保真验证**：104 次重放仿真未发生任何 Calldata 篡改、未发生任何资产/方向/金额/最小利润错配、未发生任何 ABI 编解码脏位异常。
 3. **差异本质确认**：Quoted 与 Realized 之间的数值差异（如 Seq 2 差异 +$208.05、Seq 3 差异 -$156.08）为跨区块状态转移导致的数值变化，具体微观交易因果未获直接证实（缺少 mempool trace 证据）。
 4. **反事实不可折现**：所有模拟收益均为无签名离线模拟，未扣除实际广播手续费与 L1 Rollup 费用，严禁将其视为实际入账现金。
+
+二级主验更正：2058/1162只适用于头部两笔；实际104 guarded长度1802:50、2058:26、2314:28；52 unused V1字段长度906:25、1034:11、1162:13、1418:3。原通用gas旁路仍未严格纳入requestgas到key、floatgas转int可通过且缺gas填0；本交付仅采本实际104逐raw证据主核的报价差异，不认证任意未来输入/费用解析器或全路径可发送性。

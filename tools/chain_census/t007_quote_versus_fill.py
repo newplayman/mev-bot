@@ -991,9 +991,11 @@ def perform_census_and_discrepancy(
         "by_offset": by_offset,
         "calldata_schema_notes": {
             "candidate_built_selector": EXECUTE_ARB_GUARDED_SELECTOR,
-            "candidate_built_len": 2058,
+            "candidate_built_len": sorted({len(c.calldata) for c in candidates.values()}),
+            "candidate_built_length_counts": dict(Counter(len(c.calldata) for c in candidates.values())),
             "sim_collector_calldata_selector": EXECUTE_ARB_SELECTOR,
-            "sim_collector_calldata_len": 1162,
+            "sim_collector_calldata_len": sorted({len(c.sim_calldata) for c in candidates.values()}),
+            "unused_sim_field_length_counts": dict(Counter(len(c.sim_calldata) for c in candidates.values())),
             "relationship": "Different ABI signatures and layouts; 100% of 104 fillsims strictly used guarded 0x38c73b70; unused V1 0x5e24f239 cannot be word-diffed",
         },
         "expected_hashes": {
