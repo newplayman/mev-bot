@@ -30,7 +30,7 @@
    - 有界 Owner 监督进程，统一在 `/data/census_work/<new_dir>` 下以 `nice -n 19` 调度三个子进程。
    - 独立硬截止：满足 T009 $\ge 3\text{h}$ 与 T007 $2\times \ge 60\text{min}$，硬截止上限 `2026-10-09T00:30Z` (Unix Epoch 1791505800)。
    - 启动前预检：P4 不存在、根分区空闲率 $>15\%$、18600 端口未被占用。feed 检查要求 `--feed-source-proof` 提供来源、UTC 时间、范围、既有只读命令与对应 `known_feed_ips`；空列表或不匹配时 fail-closed。
-   - 只读执行 `ps -eo pid=,args=` 与 `ss -tanp`；已知 feed IP 的活动 socket 必须有 PID，且该 PID 在 ps 中的可执行文件 basename 精确为 `nitro`。无法读取 PID/归属或发现其他进程时 fail-closed，不做 DNS/feed 探测。
+   - 只读执行 `ps -eo pid=,args=` 与 `ss -tanp`；已知 feed IP 的活动 socket 必须有 PID，且该 PID 在 ps 中的可执行文件 basename 精确为 `nitro`。必要时操作员可选 `--ss-use-sudo`，它只执行固定 argv `sudo -n ss -tanp`；默认仍是不带 sudo 的 `ss -tanp`。sudo 拒绝、命令失败、无法读取 PID/归属或发现其他进程时 fail-closed，不存在通用 sudo 命令入口，也不做 DNS/feed 探测。
    - 子脚本路径固定从包内 `tools/chain_census` 定位，和 `--work-dir` 分离；PYTHONPATH 包含解包根及显式依赖路径。
    - 真实就绪（Readiness）校验：观察器产出有效健康记录且 Gate 端口实际 TCP 连通（不单纯依赖 PID）。
    - P4 出现立即终止所有子进程，写 `P4_SEEN`，绝无自动 resume。
@@ -58,4 +58,4 @@ python3 /data/census_work/<session_dir>/tools/chain_census/nodeonly_stop.py \\
 默认磁盘检查路径仍为 `/`；只允许隔离测试通过 `--disk-check-path` 显式更改。P4 标记保持只读，safe stop 只校验并终止该 work-dir 登记的 supervisor PID。
 
 ## 4. 测试与验证
-`tests/test_nodeonly_gate.py` 当前包含 23 项单元与集成测试，包括实际 tar 解包后的 supervisor 子进程启动、从 `websockets-15.0.1-purepy.tar.gz` 解出的显式 `--purepy-deps` 路径、fake WS/log/HTTP 环回服务、readiness、`eth_call` 转发、精确 PID safe stop 与本地 P4 停机。测试只连接 127.0.0.1，所有 fixture 保留。
+如果操作员的只读 `ss -tanp` 无法显示系统 Nitro PID/归属，先在节点侧只读核验 `sudo -n ss -tanp` 输出；仅在该固定命令可执行且 socket 所有者可核验时，才在上方 start 命令增加 `--ss-use-sudo`。`tests/test_nodeonly_gate.py` 当前包含 24 项单元与集成测试，包括实际 tar 解包后的 supervisor 子进程启动、显式 `--purepy-deps`、固定 sudo argv/拒绝路径、fake WS/log/HTTP 环回服务、readiness、`eth_call` 转发、精确 PID safe stop 与本地 P4 停机。测试只连接 127.0.0.1，所有 fixture 保留。

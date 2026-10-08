@@ -72,6 +72,7 @@ def check_current_feed_zero(
     allow_external_attestation: bool = False,
     external_attestation_file: Optional[Path] = None,
     source_proof: Optional[Dict[str, Any]] = None,
+    ss_use_sudo: bool = False,
 ) -> Tuple[bool, str, Dict[str, Any]]:
     """Checks that no processes on local node are directly connecting to official feed domain or IPs.
 
@@ -158,7 +159,9 @@ def check_current_feed_zero(
     socket_error = False
     socket_matches: List[str] = []
 
-    ss_cmd = ["ss", "-tanp"]
+    # This flag selects one fixed read-only command; callers cannot supply sudo arguments.
+    ss_cmd = ["sudo", "-n", "ss", "-tanp"] if ss_use_sudo else ["ss", "-tanp"]
+    details["ss_command"] = ss_cmd
 
     try:
         sp = subprocess.run(ss_cmd, capture_output=True, text=True, timeout=5)
@@ -242,6 +245,7 @@ class Supervisor:
         test_mode: bool = False,
         feed_source_proof: Optional[Dict[str, Any]] = None,
         known_feed_ips: Optional[List[str]] = None,
+        ss_use_sudo: bool = False,
     ):
         self.work_dir = work_dir.resolve()
         self.p4_path = p4_path.resolve()
@@ -256,6 +260,7 @@ class Supervisor:
         self.test_mode = test_mode
         self.feed_source_proof = feed_source_proof
         self.known_feed_ips = known_feed_ips
+        self.ss_use_sudo = ss_use_sudo
         self.script_dir = Path(__file__).resolve().parent
 
         self.start_epoch = time.time()
@@ -381,6 +386,7 @@ class Supervisor:
         feed_zero_ok, feed_reason, feed_details = check_current_feed_zero(
             known_feed_ips=self.known_feed_ips,
             source_proof=self.feed_source_proof,
+            ss_use_sudo=self.ss_use_sudo,
         )
         if not feed_zero_ok:
             raise RuntimeError(f"PREFLIGHT_FAIL_FEED_NOT_ZERO_OR_UNKNOWN: reason={feed_reason}, details={feed_details}")
@@ -642,6 +648,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--docker-container", default=None, help="Explicit docker container name to inspect")
     p.add_argument("--authorized-reader-file", default=None, help="Authorized log reader file channel")
     p.add_argument("--feed-source-proof", required=False, help="JSON containing source, timestamp_utc, scope, command, and known_feed_ips")
+    p.add_argument("--ss-use-sudo", action="store_true", help="Use only the fixed read-only argv: sudo -n ss -tanp")
     p.add_argument("--test-mode", action="store_true", help="Explicit flag required when running test mode")
     p.add_argument("--stop", action="store_true", help="Trigger safe target stop for supervisor in --work-dir")
     return p.parse_args()
@@ -668,6 +675,7 @@ def main() -> int:
         test_mode=args.test_mode,
         feed_source_proof=feed_source_proof,
         known_feed_ips=(feed_source_proof.get("known_feed_ips") if feed_source_proof else None),
+        ss_use_sudo=args.ss_use_sudo,
     )
     return sup.run(
         node_ws=args.node_ws,

@@ -887,6 +887,50 @@ def test_feed_socket_ownership_requires_proof_and_exact_nitro(monkeypatch: pytes
     assert ok is False and "UNKNOWN_SOCKET_STATE" in reason
 
 
+def test_feed_ss_sudo_mode_is_fixed_readonly_argv_and_failclosed(monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess as sp_mod
+
+    ips = ["104.20.46.209"]
+    proof = {"source": "retained read-only command record", "timestamp_utc": "2026-10-08T15:08:06Z", "scope": "observed feed IP", "command": "sudo ss -tanp", "known_feed_ips": ips}
+    socket = "ESTAB 0 0 172.31.19.150:46382 104.20.46.209:443 users:((\"nitro\",pid=409016,fd=3588))"
+    calls: List[List[str]] = []
+
+    def fake_allowed(cmd: List[str], **kwargs: Any) -> Any:
+        calls.append(cmd)
+        if cmd[0] == "ps":
+            return sp_mod.CompletedProcess(args=cmd, returncode=0, stdout="409016 /usr/bin/nitro\n", stderr="")
+        return sp_mod.CompletedProcess(args=cmd, returncode=0, stdout=socket, stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_allowed)
+    ok, reason, details = check_current_feed_zero(ips, source_proof=proof, ss_use_sudo=True)
+    assert ok is True
+    assert calls == [["ps", "-eo", "pid=,args="], ["sudo", "-n", "ss", "-tanp"]]
+    assert details["ss_command"] == ["sudo", "-n", "ss", "-tanp"]
+
+    def fake_sudo_refused(cmd: List[str], **kwargs: Any) -> Any:
+        if cmd[0] == "ps":
+            return sp_mod.CompletedProcess(args=cmd, returncode=0, stdout="409016 /usr/bin/nitro\n", stderr="")
+        assert cmd == ["sudo", "-n", "ss", "-tanp"]
+        return sp_mod.CompletedProcess(args=cmd, returncode=1, stdout="", stderr="sudo: a password is required")
+
+    monkeypatch.setattr(subprocess, "run", fake_sudo_refused)
+    denied, denied_reason, denied_details = check_current_feed_zero(ips, source_proof=proof, ss_use_sudo=True)
+    assert denied is False
+    assert "UNKNOWN_SOCKET_STATE_CANNOT_VERIFY_ZERO_FAILCLOSED" in denied_reason
+    assert denied_details["ss_status"] == "SOCKET_CMD_NONZERO_EXIT_1"
+
+    def fake_direct_default(cmd: List[str], **kwargs: Any) -> Any:
+        if cmd[0] == "ps":
+            return sp_mod.CompletedProcess(args=cmd, returncode=0, stdout="409016 /usr/bin/nitro\n", stderr="")
+        assert cmd == ["ss", "-tanp"]
+        return sp_mod.CompletedProcess(args=cmd, returncode=127, stdout="", stderr="not found")
+
+    monkeypatch.setattr(subprocess, "run", fake_direct_default)
+    default_denied, _, default_details = check_current_feed_zero(ips, source_proof=proof)
+    assert default_denied is False
+    assert default_details["ss_command"] == ["ss", "-tanp"]
+
+
 @pytest.mark.asyncio
 async def test_packaged_supervisor_subprocess_loopback_readiness_rpc_and_stop(persistent_test_dir: Path) -> None:
     """Unpacks the delivery layout and exercises real supervisor/child processes over loopback only."""
