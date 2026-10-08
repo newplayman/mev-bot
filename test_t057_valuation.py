@@ -290,3 +290,11 @@ class TestT057Valuation(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_primary_rust_round_preserves_large_integral_f64():
+    from tools.chain_census.t057_valuation import rust_f64_round_half_away
+    # Real std-only Rust .round() output is saved in primary_round_counterexample.
+    for f in (float(2**52 + 1), float(2**52 + 3), float(2**53)):
+        assert rust_f64_round_half_away(f) == int(f)
+    assert rust_f64_round_half_away(0.5) == 1

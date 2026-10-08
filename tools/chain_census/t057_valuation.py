@@ -346,7 +346,8 @@ def rust_f64_round_half_away(f: float) -> int:
     对于有界非负浮点数：
     - NaN 或负数 saturate 为 0
     - >= 2^64 - 1 saturate 为 2^64 - 1
-    - 正常有限正数: math.floor(f + 0.5)
+    - f >= 2^52 的有限 f64 已无小数，直接保留整数
+    - 更小的有限正数: math.floor(f + 0.5)
     """
     if isinstance(f, bool):
         raise TypeError("f 不能为 bool")
@@ -354,6 +355,9 @@ def rust_f64_round_half_away(f: float) -> int:
         return 0
     if math.isinf(f) or f >= float(2**64 - 1):
         return 2**64 - 1
+    # Primary: adding 0.5 can round an odd integral f64 upward at 2**52.
+    if f >= 2**52:
+        return int(f)
     return int(math.floor(f + 0.5))
 
 
