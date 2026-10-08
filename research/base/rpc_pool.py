@@ -372,6 +372,7 @@ class RpcPool:
                 pass
         historical = False
         historical_depth = 0
+        blocknum = None
         if method == "eth_call" and params and isinstance(params[-1], str) and params[-1].startswith("0x"):
             try:
                 blocknum = int(params[-1], 16)
