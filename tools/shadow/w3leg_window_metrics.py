@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from collections import Counter
@@ -19,6 +20,9 @@ READY_TYPES = {"READY", "STREAM_READY", "WINDOW_READY"}
 HEARTBEAT_TYPES = {"HEARTBEAT", "STREAM_HEARTBEAT"}
 END_TYPES = {"END", "CLOSEOUT", "CLOSEOUT_EOF", "STREAM_END"}
 GAP_TYPES = {"DISCONNECT", "DISCONNECTED", "GAP", "REORG", "P4_GAP"}
+G2_HELPER_ADDRESS = "0x0000000000000000000000000000000000004663"
+G2_WETH_ADDRESS = "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+G2_WETH_SLOT51_KEY = "0x49b8509a260f0928e384fcf182b881525dafbf8a09d547eaea145b050f5d29e7"
 
 
 @dataclass
@@ -73,6 +77,7 @@ class Summary:
     gross_positive_per_hour: float | None = None
     degeneracy: dict[str, Any] = field(default_factory=dict)
     candidate_outcomes: list[dict[str, Any]] = field(default_factory=list)
+    diagnostic_pump: dict[str, Any] = field(default_factory=dict)
     verdict_sentences: list[str] = field(default_factory=list)
 
 
@@ -243,22 +248,481 @@ def _stream_window(records: list[dict[str, Any]], stream: str) -> dict[str, Any]
             "gap_events": len(gaps), "heartbeat_count": len(beats), "clock_identity": clock_identity}
 
 
+def _diagnostic_case_inside_window(
+    rec: dict[str, Any], intervals: list[list[int]], expected_identity: dict[str, str] | None,
+) -> bool:
+    if expected_identity is None or _clock_identity(rec) != expected_identity:
+        return False
+    start, end = rec.get("started_mono_ns"), rec.get("completed_mono_ns")
+    if (not isinstance(start, int) or isinstance(start, bool)
+            or not isinstance(end, int) or isinstance(end, bool) or end < start):
+        return False
+    return any(lo <= start <= end < hi for lo, hi in intervals)
+
+
+def _diagnostic_pump_summary(
+    rows: list[tuple[str, dict[str, Any]]], *,
+    common_window_verified: bool,
+    common_window_duration_seconds: float | None,
+    common_window_intervals_ns: list[list[int]],
+    common_clock_identity: dict[str, str] | None,
+    trusted_helper_runtime_sha256s: set[str],
+) -> dict[str, Any]:
+    """Summarize same-WS G2 helper cases without treating them as contract fills."""
+    case_events = [rec for _, rec in rows if _record_type(rec) == "G2_DIAGNOSTIC_CASE"]
+    rpc_events = [rec for _, rec in rows if _record_type(rec) == "G2_DIAGNOSTIC_RPC"]
+    closeouts = [rec for _, rec in rows if _record_type(rec) == "G2_DIAGNOSTIC_CLOSEOUT"]
+    aborts = [rec for _, rec in rows if _record_type(rec) == "G2_DIAGNOSTIC_ABORT"]
+    drops = [rec for _, rec in rows if _record_type(rec) == "G2_DIAGNOSTIC_DROP"]
+    phase_status: dict[str, Counter[str]] = {"qb": Counter(), "qb_plus_1": Counter()}
+    for rec in case_events:
+        phase = rec.get("phase")
+        if phase in phase_status:
+            phase_status[phase][str(rec.get("status") or "UNKNOWN_STATUS")] += 1
+    aborted_rows = []
+    aborted_expected_phase_count = 0
+    for abort in aborts:
+        active = abort.get("active_window") or {}
+        expected_ids = active.get("expected_case_ids")
+        if isinstance(expected_ids, list):
+            aborted_expected_phase_count += 2 * len(expected_ids)
+        for missing in abort.get("missing_cases", []):
+            phase = missing.get("phase")
+            status = str(missing.get("status") or "NULL_ABORTED")
+            if phase in phase_status:
+                phase_status[phase][status] += 1
+            aborted_rows.append({**missing, "segment_id": abort.get("segment_id"),
+                                 "block_number": (abort.get("active_window") or {}).get("block_number"),
+                                 "block_hash": (abort.get("active_window") or {}).get("block_hash"),
+                                 "clock_identity": abort.get("clock_identity")})
+
+    log_rows = [rec for _, rec in rows if _record_type(rec) in LOG_TYPES]
+    head_rows = [rec for _, rec in rows if _record_type(rec) in HEAD_TYPES]
+    canonical_heads: set[tuple[int, str]] = set()
+    canonical_heads_clocked: set[tuple[int, str, tuple[tuple[str, str], ...]]] = set()
+    for head in head_rows:
+        number = head.get("number", head.get("block_number"))
+        block_hash = head.get("hash", head.get("block_hash"))
+        try:
+            n = int(number, 16) if isinstance(number, str) else int(number)
+        except (TypeError, ValueError):
+            continue
+        if isinstance(block_hash, str):
+            canonical_heads.add((n, block_hash.lower()))
+            identity = _clock_identity(head)
+            if identity is not None:
+                canonical_heads_clocked.add((n, block_hash.lower(), tuple(sorted(identity.items()))))
+    touch_receipts: set[tuple[int, str, int]] = set()
+    touch_receipts_clocked: set[tuple[int, str, int, tuple[tuple[str, str], ...]]] = set()
+    for log in log_rows:
+        number = log.get("block_number")
+        try:
+            n = int(number, 16) if isinstance(number, str) else int(number)
+        except (TypeError, ValueError):
+            continue
+        block_hash, mono = log.get("block_hash", log.get("blockHash")), _mono_ns(log)
+        if isinstance(block_hash, str) and mono is not None and log.get("removed") is not True:
+            touch_receipts.add((n, block_hash.lower(), mono))
+            identity = _clock_identity(log)
+            if identity is not None:
+                touch_receipts_clocked.add((n, block_hash.lower(), mono, tuple(sorted(identity.items()))))
+
+    expected_case_count = 0
+    closeout_status = Counter()
+    closeout_drop_counts: Counter[str] = Counter()
+    late_case_count = 0
+    touch_keys: set[tuple[str, int, str]] = set()
+    route_case_keys: set[tuple[str, int, str, str, str]] = set()
+    linked_closeouts = 0
+    valid_closeouts = 0
+    closeout_details = []
+    qb1_grosses: list[int] = []
+    qb1_gross_positive = 0
+    qb1_success = 0
+    qb_forward_success = 0
+    event_by_key: dict[tuple[str, int, str, str, str, str], list[dict[str, Any]]] = {}
+    rpc_by_case: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for rec in rpc_events:
+        if rec.get("method") == "eth_call" and isinstance(rec.get("case_id"), str):
+            key = (str(rec.get("segment_id") or ""), rec["case_id"], str(rec.get("phase") or ""))
+            rpc_by_case.setdefault(key, []).append(rec)
+    rpc_numeric_audit: dict[tuple[str, int, str, str, str, str], dict[str, Any]] = {}
+    for rec in case_events:
+        try:
+            block = int(rec["block_number"])
+            amount = str(rec["amount_in_weth"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        block_hash = str(rec.get("block_hash") or "").lower()
+        key = (str(rec.get("segment_id") or ""), block, block_hash,
+               str(rec.get("route_id") or ""), amount, str(rec.get("phase") or ""))
+        event_by_key.setdefault(key, []).append(rec)
+        phase = str(rec.get("phase") or "")
+        case_block = block if phase == "qb" else block - 1 if phase == "qb_plus_1" else block
+        case_id = f"{rec.get('segment_id', '')}:{case_block}:{rec.get('route_id', '')}:{amount}"
+        rpc_matches = rpc_by_case.get((str(rec.get("segment_id") or ""), case_id, phase), [])
+        audit = {"case_id": case_id, "phase": phase, "raw_eth_call_records": len(rpc_matches),
+                 "raw_gross_delta_wei": None, "producer_gross_delta_wei": rec.get("gross_delta_wei"),
+                 "numeric_match": False, "calldata_amount_match": False, "calldata_route_match": False,
+                 "selector_match": False, "gross_matches_balance_delta": False, "rpc_clock_matches": False,
+                 "rpc_timing_inside_case": False, "helper_runtime_sha256": None,
+                 "helper_runtime_trusted": False, "synthetic_input_amount_match": False,
+                 "initial_weth_matches_synthetic_amount": False,
+                 "response_valid": False}
+        if len(rpc_matches) == 1:
+            rpc = rpc_matches[0]
+            params = rpc.get("params")
+            response = rpc.get("response_raw")
+            try:
+                call_obj = params[0]
+                calldata = call_obj["data"]
+                if not isinstance(calldata, str) or not calldata.startswith("0x") or len(calldata) != 10 + 64 * 2:
+                    raise ValueError("invalid eth_call calldata")
+                amount_arg = int(calldata[10:74], 16)
+                reverse_arg = int(calldata[74:138], 16)
+                audit["calldata_amount_match"] = amount_arg == int(rec["amount_in_weth"])
+                expected_reverse = {"forward": 0, "reverse": 1}.get(str(rec.get("route_id")))
+                audit["calldata_route_match"] = expected_reverse is not None and reverse_arg == expected_reverse
+                audit["selector_match"] = calldata[:10].lower() == "0x0a3395f5"
+                overrides = params[2]
+                if not isinstance(overrides, dict):
+                    raise ValueError("state override missing")
+                helper_override = overrides.get(G2_HELPER_ADDRESS) or overrides.get(G2_HELPER_ADDRESS.lower())
+                weth_override = overrides.get(G2_WETH_ADDRESS) or overrides.get(G2_WETH_ADDRESS.lower())
+                if set(str(k).lower() for k in overrides) != {G2_HELPER_ADDRESS.lower(), G2_WETH_ADDRESS.lower()}:
+                    raise ValueError("state override addresses differ from diagnostic helper and WETH")
+                helper_code = helper_override.get("code") if isinstance(helper_override, dict) else None
+                if not isinstance(helper_code, str) or not helper_code.startswith("0x"):
+                    raise ValueError("helper runtime code override missing")
+                helper_runtime_hash = hashlib.sha256(bytes.fromhex(helper_code[2:])).hexdigest()
+                audit["helper_runtime_sha256"] = helper_runtime_hash
+                audit["helper_runtime_trusted"] = helper_runtime_hash in trusted_helper_runtime_sha256s
+                weth_state = (weth_override or {}).get("stateDiff")
+                amount_override = weth_state.get(G2_WETH_SLOT51_KEY) if isinstance(weth_state, dict) else None
+                audit["synthetic_input_amount_match"] = (
+                    amount_override == "0x" + format(int(rec["amount_in_weth"]), "064x")
+                    and call_obj.get("to", "").lower() == G2_HELPER_ADDRESS.lower()
+                )
+                if not isinstance(response, str) or not response.startswith("0x"):
+                    raise ValueError("missing raw eth_call result")
+                payload = bytes.fromhex(response[2:])
+                if len(payload) != 15 * 32:
+                    raise ValueError(f"expected 15 ABI words, got {len(payload) // 32} words")
+                words = [int.from_bytes(payload[i:i + 32], "big") for i in range(0, len(payload), 32)]
+                gross = words[-1] - (1 << 256) if words[-1] >= (1 << 255) else words[-1]
+                audit["gross_matches_balance_delta"] = gross == words[13] - words[12]
+                audit["initial_weth_matches_synthetic_amount"] = words[12] == int(rec["amount_in_weth"])
+                audit["rpc_clock_matches"] = _clock_identity(rpc) == _clock_identity(rec) and _clock_identity(rec) is not None
+                request_ns, response_ns = rpc.get("request_mono_ns"), rpc.get("response_mono_ns")
+                audit["rpc_timing_inside_case"] = (
+                    isinstance(request_ns, int) and not isinstance(request_ns, bool)
+                    and isinstance(response_ns, int) and not isinstance(response_ns, bool)
+                    and rec.get("started_mono_ns") <= request_ns <= response_ns <= rec.get("completed_mono_ns")
+                )
+                audit["response_valid"] = (
+                    audit["selector_match"] and audit["calldata_amount_match"]
+                    and audit["calldata_route_match"] and audit["gross_matches_balance_delta"]
+                    and audit["rpc_clock_matches"] and audit["rpc_timing_inside_case"]
+                    and audit["helper_runtime_trusted"] and audit["synthetic_input_amount_match"]
+                    and audit["initial_weth_matches_synthetic_amount"]
+                )
+                audit["raw_gross_delta_wei"] = gross
+                try:
+                    audit["numeric_match"] = (
+                        audit["response_valid"] and int(rec["gross_delta_wei"]) == gross
+                    )
+                except (TypeError, ValueError):
+                    audit["numeric_match"] = False
+                audit["response_word_count"] = len(words)
+                audit["output_final_weth_wei"] = words[13]
+                audit["output_initial_weth_wei"] = words[12]
+            except (IndexError, KeyError, TypeError, ValueError) as exc:
+                audit["decode_error"] = str(exc)
+        elif rpc_matches:
+            audit["decode_error"] = "duplicate raw eth_call records for one case phase"
+        else:
+            audit["decode_error"] = "raw eth_call record missing"
+        rpc_numeric_audit[key] = audit
+
+    for closeout in closeouts:
+        segment_id = str(closeout.get("segment_id") or "")
+        try:
+            block = int(closeout["block_number"])
+            block_hash = str(closeout["block_hash"]).lower()
+        except (KeyError, TypeError, ValueError):
+            block, block_hash = -1, ""
+        touch_key = (segment_id, block, block_hash)
+        touch_keys.add(touch_key)
+        late_value = closeout.get("late_count", 0)
+        if isinstance(late_value, int) and not isinstance(late_value, bool) and late_value >= 0:
+            late_case_count += late_value
+        if isinstance(closeout.get("drop_counts"), dict):
+            for reason, count in closeout["drop_counts"].items():
+                if isinstance(count, int) and not isinstance(count, bool) and count >= 0:
+                    closeout_drop_counts[str(reason)] += count
+        expected = closeout.get("cases_expected")
+        expected = expected if isinstance(expected, int) and not isinstance(expected, bool) else None
+        if expected is not None and expected >= 0:
+            expected_case_count += expected
+        closeout_status[str(closeout.get("status") or closeout.get("reason") or "CLOSEOUT")] += 1
+        terminal = closeout.get("next_head_terminal")
+        terminal_observed = closeout.get("terminal_observed") is True and isinstance(terminal, dict)
+        terminal_linked = False
+        if terminal_observed:
+            try:
+                terminal_linked = (
+                    int(terminal["number"]) == block + 1
+                    and str(terminal["parent_hash"]).lower() == block_hash
+                    and isinstance(terminal.get("hash"), str)
+                    and terminal.get("mono_ns") is not None
+                )
+            except (KeyError, TypeError, ValueError):
+                terminal_linked = False
+        if terminal_linked:
+            linked_closeouts += 1
+        touch_mono = closeout.get("touch_mono_ns")
+        common_clock_tuple = tuple(sorted(common_clock_identity.items())) if common_clock_identity is not None else None
+        touch_observed = (
+            isinstance(touch_mono, int) and not isinstance(touch_mono, bool)
+            and (block, block_hash, touch_mono) in touch_receipts
+            and (block, block_hash) in canonical_heads
+            and common_clock_tuple is not None
+            and (block, block_hash, touch_mono, common_clock_tuple) in touch_receipts_clocked
+            and (block, block_hash, common_clock_tuple) in canonical_heads_clocked
+        )
+        close_clock_ok = _clock_identity(closeout) == common_clock_identity and common_clock_identity is not None
+        close_touch_in_window = (
+            touch_observed and close_clock_ok
+            and any(lo <= touch_mono < hi for lo, hi in common_window_intervals_ns)
+        )
+        canonical_cases = closeout.get("cases") if isinstance(closeout.get("cases"), list) else []
+        case_phase_map: dict[tuple[str, str], dict[str, Any]] = {}
+        event_reconciled = True
+        for nested in canonical_cases:
+            if not isinstance(nested, dict):
+                event_reconciled = False
+                continue
+            case_id = str(nested.get("case_id") or "")
+            phase = str(nested.get("phase") or "")
+            # Candidate IDs are emitted as segment:block:route:amount; parse from the right.
+            parts = case_id.rsplit(":", 3)
+            route = parts[-2] if len(parts) >= 4 else ""
+            try:
+                amount = str(int(parts[-1])) if len(parts) >= 4 else ""
+            except ValueError:
+                amount = parts[-1] if len(parts) >= 4 else ""
+            event_block, event_hash = block, block_hash
+            if phase == "qb_plus_1" and isinstance(terminal, dict):
+                try:
+                    event_block = int(terminal["number"])
+                    event_hash = str(terminal["hash"]).lower()
+                except (KeyError, TypeError, ValueError):
+                    event_block, event_hash = -1, ""
+            event_key = (segment_id, event_block, event_hash, route, amount, phase)
+            matches = event_by_key.get(event_key, [])
+            if len(matches) != 1:
+                event_reconciled = False
+            elif (matches[0].get("status") != nested.get("status")
+                  or str(matches[0].get("gross_delta_wei")) != str(nested.get("gross_delta_wei"))
+                  or matches[0].get("completed_mono_ns") != nested.get("completed_mono_ns")):
+                event_reconciled = False
+            elif (nested.get("status") == "UNSIGNED_ETH_CALL_OK"
+                  and not rpc_numeric_audit.get(event_key, {}).get("numeric_match")):
+                event_reconciled = False
+            case_phase_map[(route, amount, phase)] = nested
+            if route and amount and phase in {"qb", "qb_plus_1"}:
+                route_case_keys.add((segment_id, block, block_hash, route, amount))
+
+        expected_canonical = expected if expected is not None else 8
+        case_set_complete = (
+            closeout.get("cases_observed") == expected_canonical
+            and len(canonical_cases) == expected_canonical
+            and expected_canonical == 8
+            and event_reconciled
+        )
+        linked_phase_cases = 0
+        closeout_qb_success = 0
+        closeout_qb1_success = 0
+        closeout_gross_values: list[int] = []
+        phase_timing_valid = True
+        terminal_mono = terminal.get("mono_ns") if isinstance(terminal, dict) else None
+        for (route, amount, phase), nested in case_phase_map.items():
+            if phase == "qb":
+                qb_time = nested.get("completed_mono_ns")
+                event_key = (segment_id, block, block_hash, route, amount, phase)
+                numeric_ok = rpc_numeric_audit.get(event_key, {}).get("numeric_match") is True
+                qb_events = event_by_key.get(event_key, [])
+                qb_in_window = (
+                    len(qb_events) == 1
+                    and _diagnostic_case_inside_window(qb_events[0], common_window_intervals_ns, common_clock_identity)
+                )
+                if (nested.get("status") == "UNSIGNED_ETH_CALL_OK"
+                        and nested.get("late") is not True
+                        and terminal_linked and isinstance(qb_time, int)
+                        and isinstance(terminal_mono, int) and qb_time < terminal_mono
+                        and numeric_ok and qb_in_window):
+                    closeout_qb_success += 1
+                    qb_forward_success += 1
+            elif phase == "qb_plus_1":
+                try:
+                    terminal_block = int(terminal["number"])
+                    terminal_hash = str(terminal["hash"]).lower()
+                except (KeyError, TypeError, ValueError):
+                    terminal_block, terminal_hash = -1, ""
+                event_key = (segment_id, terminal_block, terminal_hash, route, amount, phase)
+                matches = event_by_key.get(event_key, [])
+                if (terminal_linked and len(matches) == 1
+                        and matches[0].get("block_number") == terminal.get("number")
+                        and str(matches[0].get("block_hash") or "").lower() == str(terminal.get("hash") or "").lower()
+                        and isinstance(terminal_mono, int)
+                        and isinstance(matches[0].get("started_mono_ns"), int)
+                        and matches[0]["started_mono_ns"] >= terminal_mono):
+                    linked_phase_cases += 1
+                    case_event = matches[0]
+                    case_in_window = _diagnostic_case_inside_window(
+                        case_event, common_window_intervals_ns, common_clock_identity
+                    )
+                    numeric_ok = rpc_numeric_audit.get(event_key, {}).get("numeric_match") is True
+                    if not case_in_window:
+                        phase_timing_valid = False
+                    if case_event.get("status") == "UNSIGNED_ETH_CALL_OK" and case_in_window and numeric_ok:
+                        closeout_qb1_success += 1
+                        measured_delta = rpc_numeric_audit[event_key].get("raw_gross_delta_wei")
+                        qb1_success += 1
+                        if measured_delta > 0:
+                            qb1_gross_positive += 1
+                        closeout_gross_values.append(measured_delta)
+            if phase == "qb":
+                event_key = (segment_id, block, block_hash, route, amount, phase)
+                matches = event_by_key.get(event_key, [])
+                if len(matches) == 1 and not _diagnostic_case_inside_window(matches[0], common_window_intervals_ns, common_clock_identity):
+                    phase_timing_valid = False
+        late_count = int(closeout.get("late_count", 0) or 0)
+        if late_count > 0:
+            phase_timing_valid = False
+        if (case_set_complete and terminal_linked and close_touch_in_window
+                and linked_phase_cases == 4 and closeout_qb_success == 4
+                and closeout_qb1_success == 4 and phase_timing_valid
+                and len(closeout_gross_values) == 4
+                and closeout.get("formal_candidate_qualified") is False):
+            valid_closeouts += 1
+        else:
+            closeout_gross_values = []
+        if len(closeout_gross_values) == 4:
+            qb1_grosses.extend(closeout_gross_values)
+        closeout_details.append({
+            "segment_id": segment_id, "block_number": block, "block_hash": block_hash,
+            "cases_expected": expected, "cases_observed": closeout.get("cases_observed"),
+            "terminal_observed": terminal_observed, "terminal_parent_link_valid": terminal_linked,
+            "touch_receipt_and_canonical_head_valid": touch_observed,
+            "closeout_cases_reconciled_to_event_rows": event_reconciled,
+            "complete_four_by_two_case_set": case_set_complete,
+            "late_count": late_count, "qb_forward_success_count": closeout_qb_success,
+            "qb_plus_1_linked_phase_count": linked_phase_cases,
+            "qb_plus_1_helper_success_count": closeout_qb1_success,
+            "valid_closed_diagnostic_case_set": len(closeout_gross_values) == 4,
+            "phase_cases": [
+                {key: nested.get(key) for key in (
+                    "case_id", "phase", "status", "gross_delta_wei", "completed_mono_ns",
+                    "rpc_count", "late", "terminal_observed", "error", "formal_candidate_qualified",
+                )}
+                for nested in canonical_cases if isinstance(nested, dict)
+            ],
+        })
+
+    for abort in aborts:
+        active = abort.get("active_window") or {}
+        try:
+            abort_segment = str(abort.get("segment_id") or "")
+            abort_block = int(active["block_number"])
+            abort_hash = str(active["block_hash"]).lower()
+            touch_keys.add((abort_segment, abort_block, abort_hash))
+            for case_id in active.get("expected_case_ids", []):
+                if not isinstance(case_id, str):
+                    continue
+                parts = case_id.rsplit(":", 3)
+                if len(parts) == 4:
+                    route = parts[-2]
+                    amount = parts[-1]
+                    if route and amount.isdigit():
+                        route_case_keys.add((abort_segment, abort_block, abort_hash, route, str(int(amount))))
+        except (KeyError, TypeError, ValueError):
+            pass
+
+    qb1_gross_sum = sum(qb1_grosses) if qb1_grosses else None
+    rate_valid = (
+        common_window_verified and common_window_duration_seconds is not None
+        and common_window_duration_seconds > 0 and len(qb1_grosses) == 4 * len(closeouts)
+        and len(closeouts) > 0
+    )
+    return {
+        "schema": "g2-diagnostic-pump-metrics/1",
+        "closeout_count": len(closeouts),
+        "unique_touch_count": len(touch_keys),
+        "unique_route_case_count": len(route_case_keys),
+        "expected_phase_case_count": expected_case_count + aborted_expected_phase_count,
+        "observed_phase_event_count": len(case_events) + len(aborted_rows),
+        "raw_eth_call_numeric_audit": list(rpc_numeric_audit.values()),
+        "successful_case_numeric_mismatch_count": sum(
+            1 for key, recs in event_by_key.items() for rec in recs
+            if rec.get("status") == "UNSIGNED_ETH_CALL_OK"
+            and rpc_numeric_audit.get(key, {}).get("numeric_match") is not True
+        ),
+        "phase_status_counts": {phase: dict(sorted(counts.items())) for phase, counts in phase_status.items()},
+        "drop_reason_counts": dict(sorted(Counter(str(r.get("reason") or "UNKNOWN") for r in drops).items())),
+        "closeout_drop_reason_counts": dict(sorted(closeout_drop_counts.items())),
+        "late_case_count": late_case_count,
+        "closeout_status_counts": dict(sorted(closeout_status.items())),
+        "abort_missing_case_count": len(aborted_rows),
+        "abort_missing_cases": aborted_rows,
+        "linked_parent_closeout_count": linked_closeouts,
+        "valid_closed_diagnostic_case_set_count": valid_closeouts,
+        "qb_forward_helper_success_count": qb_forward_success,
+        "qb_plus_1_helper_success_count": qb1_success,
+        "qb_plus_1_helper_gross_positive_count": qb1_gross_positive,
+        "qb_plus_1_gross_delta_wei_sum": qb1_gross_sum,
+        "common_window_verified": common_window_verified,
+        "common_window_duration_seconds": common_window_duration_seconds,
+        "qb_plus_1_gross_delta_wei_per_hour": (
+            qb1_gross_sum * 3600 / common_window_duration_seconds
+            if rate_valid and qb1_gross_sum is not None else None
+        ),
+        "gross_per_hour_status": "COMPUTED_DIAGNOSTIC_HELPER_GROSS" if rate_valid and qb1_gross_sum is not None else "UNKNOWN",
+        "gross_per_hour_reason": None if rate_valid and qb1_gross_sum is not None else "Requires a closed gap-free common interval and complete, reconciled, parent-linked four-by-two diagnostic cases.",
+        "formal_candidate_qualified_count": None,
+        "production_contract_fill_rate": "UNKNOWN",
+        "usd_gross": None,
+        "usd_status": "UNKNOWN_NO_FRESH_IN_WINDOW_PRICE_SOURCE",
+        "closeout_details": closeout_details,
+    }
+
+
 def analyze_records(
     source_records: Iterable[tuple[str, dict[str, Any]]], *,
     required_streams: list[str] | None = None,
     trusted_executor_sha256s: set[str] | None = None,
     trusted_token_metadata_sha256s: set[str] | None = None,
     trusted_price_source_sha256s: set[str] | None = None,
+    trusted_g2_helper_runtime_sha256s: set[str] | None = None,
 ) -> Summary:
     now = datetime.now(timezone.utc).isoformat()
     trusted_executor_sha256s = {x.lower() for x in (trusted_executor_sha256s or set())}
     trusted_token_metadata_sha256s = {x.lower() for x in (trusted_token_metadata_sha256s or set())}
     trusted_price_source_sha256s = {x.lower() for x in (trusted_price_source_sha256s or set())}
+    trusted_g2_helper_runtime_sha256s = {x.lower() for x in (trusted_g2_helper_runtime_sha256s or set())}
     rows = list(source_records)
     summary = Summary(generated_utc=now, input_records=len(rows))
     types = Counter(_record_type(rec) for _, rec in rows)
     summary.record_types = dict(sorted(types.items()))
-    summary.unknown_record_count = sum(n for name, n in types.items() if name not in HEAD_TYPES | LOG_TYPES | METADATA_TYPES | READY_TYPES | HEARTBEAT_TYPES | END_TYPES | GAP_TYPES | {"PRICE_POINT"} and not (CANDIDATE_KEYS & set(next((r for _, r in rows if _record_type(r) == name), {}))))
+    known_types = (HEAD_TYPES | LOG_TYPES | METADATA_TYPES | READY_TYPES | HEARTBEAT_TYPES
+                   | END_TYPES | GAP_TYPES | {"PRICE_POINT", "G2_DIAGNOSTIC_CASE", "G2_DIAGNOSTIC_RPC",
+                                             "G2_DIAGNOSTIC_CLOSEOUT", "G2_DIAGNOSTIC_ABORT",
+                                             "G2_DIAGNOSTIC_DROP"})
+    summary.unknown_record_count = sum(
+        n for name, n in types.items()
+        if name not in known_types
+        and not (CANDIDATE_KEYS & set(next((r for _, r in rows if _record_type(r) == name), {})))
+    )
 
     by_stream: dict[str, list[dict[str, Any]]] = {}
     candidates: list[tuple[str, dict[str, Any]]] = []
@@ -272,7 +736,8 @@ def analyze_records(
         ts = _mono_ns(rec)
         if ts is not None:
             times.setdefault(sid, []).append(ts)
-        if typ in CANDIDATE_KEYS or CANDIDATE_KEYS <= set(rec) or bool(CANDIDATE_KEYS & set(rec)):
+        if (typ != "G2_DIAGNOSTIC_CASE"
+                and (typ in CANDIDATE_KEYS or CANDIDATE_KEYS <= set(rec) or bool(CANDIDATE_KEYS & set(rec)))):
             # schema sniffing must be substantive, not a default for unknown/control records
             if (rec.get("route_id") or rec.get("route")) and (rec.get("canonical_block_hash") or rec.get("qb_block_hash") or rec.get("block_number") is not None):
                 candidates.append((sid, rec))
@@ -368,8 +833,17 @@ def analyze_records(
             summary.common_window_reason = (
                 "CLOCK_IDENTITY_MISMATCH_ACROSS_STREAMS" if any("CLOCK_IDENTITY_MISMATCH" in r for r in reasons)
                 else "MISSING_CLOCK_IDENTITY" if any(r == "MISSING_CLOCK_IDENTITY" for r in reasons)
+                else "UNKNOWN_GAP_BOUNDARY" if any(r == "UNKNOWN_GAP_BOUNDARY" for r in reasons)
                 else "UNKNOWN_MISSING_READY_END_OR_REQUIRED_STREAM"
             )
+    summary.diagnostic_pump = _diagnostic_pump_summary(
+        rows,
+        common_window_verified=summary.common_window_verified,
+        common_window_duration_seconds=summary.common_window_duration_seconds,
+        common_window_intervals_ns=summary.common_window_intervals_ns,
+        common_clock_identity=summary.common_clock_identity,
+        trusted_helper_runtime_sha256s=trusted_g2_helper_runtime_sha256s,
+    )
     # Diagnostic span is usable only as a diagnostic when one stream has observed monotonic data.
     spans = [(max(v) - min(v)) / 1e9 for v in times.values() if len(v) >= 2]
     summary.raw_diagnostic_span_seconds = max(spans) if spans else None
@@ -571,6 +1045,7 @@ def analyze_records(
         f"原始池触碰诊断 n={summary.raw_pool_touch_count}，单调时钟观测跨度={summary.raw_diagnostic_span_seconds if summary.raw_diagnostic_span_seconds is not None else 'UNKNOWN'} 秒，诊断频次/h={summary.raw_pool_touches_per_diagnostic_hour if summary.raw_pool_touches_per_diagnostic_hour is not None else 'UNKNOWN'}；该值不代表正式候选机会率。",
         f"qb+1 数学毛利正数 n={gross_positive}/{math_denom if math_denom else 'DEGENERATE'}；合约成交率={summary.contract_fill_rate}。",
         f"毛利只按 qb+1 单一终态汇总为原生 raw units {json.dumps(gross, sort_keys=True)}；未提供本窗口 token decimals 证明和定价来源，USD={summary.usd_status}。",
+        f"G2 diagnostic pump helper qb+1 gross-positive={summary.diagnostic_pump.get('qb_plus_1_helper_gross_positive_count', 0)}；helper gross/h={summary.diagnostic_pump.get('qb_plus_1_gross_delta_wei_per_hour', 'UNKNOWN')} wei/h；生产成交率={summary.diagnostic_pump.get('production_contract_fill_rate', 'UNKNOWN')}。",
     ]
     return summary
 
@@ -608,6 +1083,7 @@ def report_markdown(s: Summary) -> str:
              f"- Raw pool touches per observed diagnostic hour: `{s.raw_pool_touches_per_diagnostic_hour}` (diagnostic only; not a candidate opportunity rate)",
              f"- Gross positive qb+1: {s.gross_positive_qb1_count}/{s.qb1_math_rate_denominator}; rate: `{s.qb1_math_profitable_rate}`",
              f"- Contract fill: `{s.contract_fill_rate}` — {s.contract_fill_reason}",
+             f"- G2 diagnostic pump: `{s.diagnostic_pump.get('closeout_count', 0)}` closeouts; parent-linked valid diagnostic case sets: `{s.diagnostic_pump.get('valid_closed_diagnostic_case_set_count', 0)}`; qb+1 helper gross/h: `{s.diagnostic_pump.get('qb_plus_1_gross_delta_wei_per_hour')}` wei/h (helper diagnostic only; production fill remains UNKNOWN)",
              f"- Gross raw units: `{json.dumps(s.gross_profit_raw_by_token, sort_keys=True)}`; USD: `{s.usd_status}`", "",
              "## Verdict", *[f"- {x}" for x in s.verdict_sentences], "", "## Candidate outcomes"]
     lines.extend([f"- `{json.dumps(row, sort_keys=True)}`" for row in s.candidate_outcomes])
@@ -621,6 +1097,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--trusted-executor-sha256", action="append", default=[], help="Externally approved 3-hop executor SHA256; self-asserted record trust is insufficient")
     parser.add_argument("--trusted-token-metadata-sha256", action="append", default=[], help="Externally approved token metadata raw SHA256")
     parser.add_argument("--trusted-price-source-sha256", action="append", default=[], help="Externally approved price source raw SHA256")
+    parser.add_argument("--trusted-g2-helper-runtime-sha256", action="append", default=[], help="Externally approved ExactRingSim runtime SHA256 for G2 helper metrics")
     parser.add_argument("--output-json", required=True)
     parser.add_argument("--output-markdown", required=True)
     args = parser.parse_args(argv)
@@ -628,7 +1105,8 @@ def main(argv: list[str] | None = None) -> int:
     summary = analyze_records(rows, required_streams=args.required_stream,
                               trusted_executor_sha256s=set(args.trusted_executor_sha256),
                               trusted_token_metadata_sha256s=set(args.trusted_token_metadata_sha256),
-                              trusted_price_source_sha256s=set(args.trusted_price_source_sha256))
+                              trusted_price_source_sha256s=set(args.trusted_price_source_sha256),
+                              trusted_g2_helper_runtime_sha256s=set(args.trusted_g2_helper_runtime_sha256))
     summary.input_files = present
     if missing:
         summary.status = "INPUTS_MISSING"

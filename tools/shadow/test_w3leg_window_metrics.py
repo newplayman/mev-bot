@@ -1,9 +1,16 @@
+import hashlib
+
 from tools.shadow.w3leg_window_metrics import analyze_records
 
 SHA = "a" * 64
 EXEC_SHA = "b" * 64
 CLOCK_NODE = {"source": "linux-monotonic", "host_id": "nitro-node-1", "epoch_id": "boot-abc"}
 CLOCK_MAC = {"source": "mac-monotonic", "host_id": "mac-mini-1", "epoch_id": "boot-xyz"}
+TEST_HELPER_RUNTIME = "0x60006000"
+TEST_HELPER_RUNTIME_SHA = hashlib.sha256(bytes.fromhex(TEST_HELPER_RUNTIME[2:])).hexdigest()
+G2_HELPER = "0x0000000000000000000000000000000000004663"
+G2_WETH = "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+G2_WETH_SLOT51 = "0x49b8509a260f0928e384fcf182b881525dafbf8a09d547eaea145b050f5d29e7"
 
 
 def control(stream, typ, t, **extra):
@@ -171,10 +178,10 @@ def test_controls_are_not_candidates_and_unverified_raw_span_stays_diagnostic_on
     ]
     result = analyze_records(rows)
     assert result.unique_route_qb == 0
+    assert result.unknown_record_count == 0
     assert result.raw_pool_touch_count == 1
     assert result.raw_diagnostic_span_seconds == 4.1
     assert result.raw_pool_touches_per_diagnostic_hour == 1 * 3600 / 4.1
-    assert result.unknown_record_count == 0
     assert result.common_window_verified is False
     assert result.candidate_per_hour is None
     assert result.status == "DEGENERATE"
@@ -205,3 +212,178 @@ def test_candidate_missing_matching_clock_identity_is_not_forward_qualified():
     assert result.common_window_verified is True
     assert result.unknown_candidate_clock_count == 1
     assert result.forward_qualified_count == 0
+
+
+def _diagnostic_pump_rows(*, bad_parent=False, one_qb1_error=False):
+    segment = "seg-pump-1"
+    qb_hash = "0x" + "a" * 64
+    qb1_hash = "0x" + "b" * 64
+    terminal = {"number": 23, "hash": qb1_hash, "parent_hash": "0x" + ("c" if bad_parent else "a") * 64,
+                "mono_ns": 5_000_000_000}
+    rows = [
+        control(segment, "READY", 1_000_000_000),
+        ("pump.jsonl", {"stream_id": segment, "type": "CANONICAL_HEAD", "number": 22,
+                        "hash": qb_hash, "parent_hash": "0x" + "9" * 64,
+                        "mono_ns": 1_500_000_000, "clock_identity": CLOCK_NODE}),
+        ("pump.jsonl", {"stream_id": segment, "type": "FILTERED_LOG", "block_number": "0x16",
+                        "block_hash": qb_hash, "address": "0xpool", "mono_ns": 2_000_000_000,
+                        "clock_identity": CLOCK_NODE}),
+        ("pump.jsonl", {"stream_id": segment, "type": "CANONICAL_HEAD", "number": 23,
+                        "hash": qb1_hash, "parent_hash": qb_hash, "mono_ns": terminal["mono_ns"],
+                        "clock_identity": CLOCK_NODE}),
+    ]
+    closeout_cases = []
+    qb1_gross = ["100", "-200", "300", "-400"]
+    routes_amounts = [("forward", "1000000000000000"), ("reverse", "1000000000000000"),
+                      ("forward", "10000000000000000"), ("reverse", "10000000000000000")]
+    for index, (route, amount) in enumerate(routes_amounts):
+        case_id = f"{segment}:22:{route}:{amount}"
+        for phase in ("qb", "qb_plus_1"):
+            block_number = 22 if phase == "qb" else 23
+            block_hash = qb_hash if phase == "qb" else qb1_hash
+            start = 3_000_000_000 if phase == "qb" else 5_100_000_000
+            done = 4_000_000_000 if phase == "qb" else 6_000_000_000
+            status = "UNSIGNED_ETH_CALL_OK"
+            gross = str(-index - 1) if phase == "qb" else qb1_gross[index]
+            error = None
+            if one_qb1_error and phase == "qb_plus_1" and index == 0:
+                status, gross, error = "RPC_TIMEOUT", None, "fixture timeout"
+            case_event_id = case_id
+            if status == "UNSIGNED_ETH_CALL_OK":
+                numeric_gross = int(gross)
+                words = [0] * 15
+                words[12] = int(amount)
+                words[13] = int(amount) + numeric_gross
+                words[14] = numeric_gross % (1 << 256)
+                reverse = 1 if route == "reverse" else 0
+                calldata = "0x0a3395f5" + format(int(amount), "064x") + format(reverse, "064x")
+                response_raw = "0x" + "".join(format(word, "064x") for word in words)
+            else:
+                calldata, response_raw = "0x0a3395f5" + format(int(amount), "064x") + format(0, "064x"), {"code": -32000}
+            rows.append(("pump.jsonl", {
+                "stream_id": segment, "segment_id": segment, "clock_identity": CLOCK_NODE,
+                "type": "G2_DIAGNOSTIC_RPC", "case_id": case_event_id, "phase": phase,
+                "method": "eth_call", "params": [{"to": G2_HELPER, "data": calldata}, "0x16" if phase == "qb" else "0x17",
+                    {G2_HELPER: {"code": TEST_HELPER_RUNTIME}, G2_WETH: {"stateDiff": {G2_WETH_SLOT51: "0x" + format(int(amount), "064x")}}}],
+                "response_raw": response_raw,
+                "request_mono_ns": start + 100_000_000, "response_mono_ns": done - 100_000_000,
+            }))
+            row = {
+                "stream_id": segment, "segment_id": segment, "clock_identity": CLOCK_NODE,
+                "type": "G2_DIAGNOSTIC_CASE", "mode": "DIAGNOSTIC_COMPARE_ONLY",
+                "block_number": block_number, "block_hash": block_hash, "route_id": route,
+                "amount_in_weth": amount, "phase": phase, "status": status,
+                "gross_delta_wei": gross, "started_mono_ns": start, "completed_mono_ns": done,
+                "rpc_count": 8, "error": error, "formal_candidate_qualified": False,
+                "qualification": "UNKNOWN",
+            }
+            rows.append(("pump.jsonl", row))
+            closeout_cases.append({
+                "case_id": case_id, "phase": phase, "status": status,
+                "gross_delta_wei": gross, "completed_mono_ns": done, "rpc_count": 8,
+                "late": False, "terminal_observed": True, "error": error,
+                "formal_candidate_qualified": False,
+            })
+    rows.extend([
+        ("pump.jsonl", {"stream_id": segment, "segment_id": segment, "clock_identity": CLOCK_NODE,
+                         "type": "G2_DIAGNOSTIC_CLOSEOUT", "mono_ns": 7_000_000_000,
+                         "block_number": 22, "block_hash": qb_hash, "touch_mono_ns": 2_000_000_000,
+                         "next_head_terminal": terminal, "terminal_observed": not bad_parent,
+                         "cases": closeout_cases, "cases_expected": 8, "cases_observed": 8,
+                         "late_count": 0, "drop_counts": {"busy": 1, "duplicate_touch": 2},
+                         "drop_events": [], "formal_candidate_qualified": False,
+                         "qualification": "UNKNOWN"}),
+        control(segment, "END", 11_000_000_000),
+    ])
+    return rows
+
+
+def test_diagnostic_pump_counts_helper_outcomes_only_after_exact_link_and_closed_window():
+    result = analyze_records(_diagnostic_pump_rows(), required_streams=["seg-pump-1"],
+                             trusted_g2_helper_runtime_sha256s={TEST_HELPER_RUNTIME_SHA})
+    pump = result.diagnostic_pump
+    assert result.common_window_verified is True
+    assert result.common_window_duration_seconds == 10.0
+    assert result.unique_route_qb == 0
+    assert result.unknown_record_count == 0
+    assert pump["unique_touch_count"] == 1
+    assert pump["unique_route_case_count"] == 4
+    assert pump["expected_phase_case_count"] == 8
+    assert pump["phase_status_counts"]["qb"] == {"UNSIGNED_ETH_CALL_OK": 4}
+    assert pump["phase_status_counts"]["qb_plus_1"] == {"UNSIGNED_ETH_CALL_OK": 4}
+    assert len(pump["raw_eth_call_numeric_audit"]) == 8
+    assert all(x["numeric_match"] and x["calldata_amount_match"]
+               and x["calldata_route_match"] and x["gross_matches_balance_delta"]
+               and x["helper_runtime_trusted"] and x["synthetic_input_amount_match"]
+               and x["initial_weth_matches_synthetic_amount"]
+               for x in pump["raw_eth_call_numeric_audit"])
+    assert pump["valid_closed_diagnostic_case_set_count"] == 1
+    assert pump["qb_forward_helper_success_count"] == 4
+    assert pump["qb_plus_1_helper_success_count"] == 4
+    assert pump["qb_plus_1_helper_gross_positive_count"] == 2
+    assert pump["qb_plus_1_gross_delta_wei_sum"] == -200
+    assert pump["qb_plus_1_gross_delta_wei_per_hour"] == -72_000
+    assert pump["production_contract_fill_rate"] == "UNKNOWN"
+    assert pump["formal_candidate_qualified_count"] is None
+
+
+def test_diagnostic_pump_retains_qb1_failure_drop_and_abort_without_success_rate():
+    rows = _diagnostic_pump_rows(bad_parent=True, one_qb1_error=True)
+    segment = "seg-pump-1"
+    rows.append(("pump.jsonl", {"stream_id": segment, "segment_id": segment,
+        "clock_identity": CLOCK_NODE, "type": "G2_DIAGNOSTIC_DROP", "reason": "busy"}))
+    rows.append(("pump.jsonl", {"stream_id": segment, "segment_id": segment,
+        "clock_identity": CLOCK_NODE, "type": "G2_DIAGNOSTIC_DROP", "reason": "duplicate_touch"}))
+    rows.append(("pump.jsonl", {"stream_id": segment, "segment_id": segment,
+        "clock_identity": CLOCK_NODE, "type": "G2_DIAGNOSTIC_ABORT",
+        "active_window": {"block_number": 22, "block_hash": "0x" + "a" * 64,
+                          "expected_case_ids": ["seg-pump-1:22:forward:1000000000000000"]},
+        "missing_cases": [{"case_id": "seg-pump-1:22:forward:1000000000000000",
+                           "phase": "qb_plus_1", "status": "NULL_ABORTED", "gross_delta_wei": None}]}))
+    result = analyze_records(rows, required_streams=[segment],
+                             trusted_g2_helper_runtime_sha256s={TEST_HELPER_RUNTIME_SHA})
+    pump = result.diagnostic_pump
+    assert pump["phase_status_counts"]["qb_plus_1"]["RPC_TIMEOUT"] == 1
+    assert pump["phase_status_counts"]["qb_plus_1"]["NULL_ABORTED"] == 1
+    assert pump["drop_reason_counts"] == {"busy": 1, "duplicate_touch": 1}
+    assert pump["closeout_drop_reason_counts"] == {"busy": 1, "duplicate_touch": 2}
+    assert pump["abort_missing_case_count"] == 1
+    assert pump["expected_phase_case_count"] == 10
+    assert pump["linked_parent_closeout_count"] == 0
+    assert pump["qb_plus_1_gross_delta_wei_per_hour"] is None
+    assert pump["gross_per_hour_status"] == "UNKNOWN"
+    assert pump["production_contract_fill_rate"] == "UNKNOWN"
+
+
+def test_diagnostic_pump_redecodes_raw_eth_call_and_rejects_reported_gross_mismatch():
+    rows = _diagnostic_pump_rows()
+    for _, rec in rows:
+        if rec.get("type") == "G2_DIAGNOSTIC_CASE" and rec.get("phase") == "qb_plus_1" and rec.get("route_id") == "forward" and rec.get("amount_in_weth") == "1000000000000000":
+            rec["gross_delta_wei"] = "101"
+        if rec.get("type") == "G2_DIAGNOSTIC_CLOSEOUT":
+            for case in rec["cases"]:
+                if case.get("phase") == "qb_plus_1" and case.get("case_id", "").endswith(":forward:1000000000000000"):
+                    case["gross_delta_wei"] = "101"
+    result = analyze_records(rows, required_streams=["seg-pump-1"],
+                             trusted_g2_helper_runtime_sha256s={TEST_HELPER_RUNTIME_SHA})
+    pump = result.diagnostic_pump
+    bad = [x for x in pump["raw_eth_call_numeric_audit"] if x["phase"] == "qb_plus_1" and x["raw_gross_delta_wei"] == 100]
+    assert len(bad) == 1
+    assert bad[0]["producer_gross_delta_wei"] == "101"
+    assert bad[0]["numeric_match"] is False
+    assert bad[0]["gross_matches_balance_delta"] is True
+    assert pump["successful_case_numeric_mismatch_count"] == 1
+    assert pump["qb_plus_1_gross_delta_wei_per_hour"] is None
+    assert pump["gross_per_hour_status"] == "UNKNOWN"
+
+
+def test_terminal_gap_reason_remains_unknown_in_common_window():
+    rows = [
+        control("s", "READY", 1_000_000_000),
+        control("s", "GAP", 2_000_000_000, gap_reason="TASK_CANCELLED"),
+        control("s", "STREAM_END", 2_000_000_100),
+    ]
+    result = analyze_records(rows, required_streams=["s"])
+    assert result.common_window_verified is False
+    assert result.common_window_duration_seconds is None
+    assert result.common_window_reason == "UNKNOWN_GAP_BOUNDARY"
