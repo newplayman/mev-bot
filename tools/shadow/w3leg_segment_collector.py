@@ -117,6 +117,21 @@ def remote_launch_command(remote_python: str, segment_token: str) -> str:
     return f"env W3LEG_SEGMENT_TOKEN={segment_token} nice -n 19 {shlex.quote(remote_python)} -u -"
 
 
+def build_g2_module_prelude(builder_source: str, diagnostic_source: str, runtime_hex: str) -> str:
+    """Create the self-contained remote module bootstrap used by stdin Python."""
+    return f'''import types, sys
+g2_builder_mod = types.ModuleType("w3leg_g2_candidate_builder")
+g2_builder_mod.__file__ = "w3leg_g2_candidate_builder.py"
+g2_builder_mod.G2_RUNTIME_HEX = {json.dumps(runtime_hex)}
+exec(compile({repr(builder_source)}, "w3leg_g2_candidate_builder.py", "exec"), g2_builder_mod.__dict__)
+sys.modules["w3leg_g2_candidate_builder"] = g2_builder_mod
+g2_diag_mod = types.ModuleType("w3leg_g2_diagnostic")
+g2_diag_mod.__file__ = "w3leg_g2_diagnostic.py"
+exec(compile({repr(diagnostic_source)}, "w3leg_g2_diagnostic.py", "exec"), g2_diag_mod.__dict__)
+sys.modules["w3leg_g2_diagnostic"] = g2_diag_mod
+'''
+
+
 def run_segment_collection(
     base_artifact_dir: Path,
     max_duration_s: float = 600.0,
@@ -128,7 +143,10 @@ def run_segment_collection(
     mock_mode: bool = False,
     control_file: Path = DEFAULT_CONTROL_FILE,
     lock_file: Path = DEFAULT_LOCK_FILE,
+    g2_diagnostic_compare: bool = False,
 ) -> Dict[str, Any]:
+    if g2_diagnostic_compare and max_duration_s < 1850:
+        raise SegmentSafetyError("G2_DIAGNOSTIC_REQUIRES_1850S_OUTER_BUDGET")
     # Control is pinned independently of the output root; flock spans a full run.
     read_directives(control_file)
     lock_file.parent.mkdir(parents=True, exist_ok=True)
@@ -142,6 +160,7 @@ def run_segment_collection(
         return _run_segment_collection_locked(
             base_artifact_dir, max_duration_s, ssh_host, ssh_key, remote_python,
             remote_whitelist_path, adapter_script_path, mock_mode, control_file,
+            g2_diagnostic_compare,
         )
     finally:
         fcntl.flock(lock_fd, fcntl.LOCK_UN)
@@ -158,6 +177,7 @@ def _run_segment_collection_locked(
     adapter_script_path: Optional[Path],
     mock_mode: bool,
     control_file: Path,
+    g2_diagnostic_compare: bool = False,
 ) -> Dict[str, Any]:
     if adapter_script_path is None:
         adapter_script_path = Path(__file__).resolve().parent / "w3leg_node_adapter.py"
@@ -195,12 +215,13 @@ def _run_segment_collection_locked(
     clock_epoch_id = f"epoch_{wall_start_ns}_{unique_suffix}"
 
     # 4. 写入命令日志（O_EXCL）
+    g2_flag = " --g2-diagnostic-compare" if g2_diagnostic_compare else ""
     cmd_str = (
         f"ssh -i {ssh_key} {ssh_host} nice -n 19 {remote_python} -u - "
         f"--mode live_ws --ws-url ws://127.0.0.1:8548 "
         f"--pool-whitelist-file {remote_whitelist_path} "
         f"--segment-id {segment_id} --clock-epoch-id {clock_epoch_id} "
-        f"--max-duration-s 1800 --stream-stdout"
+        f"--max-duration-s {max_duration_s if g2_diagnostic_compare else 1800} --stream-stdout{g2_flag}"
     )
     with ExclusiveFileOpener.open_exclusive_writer(command_log_file) as f_cmd:
         f_cmd.write(f"{cmd_str}\nstart_utc={wall_start_utc}\nmono_start_ns={mono_start_ns}\n")
@@ -241,6 +262,20 @@ def _run_segment_collection_locked(
     stderr_fp = ExclusiveFileOpener.open_exclusive_binary_writer(stderr_file)
 
     adapter_code_bytes = adapter_script_path.read_bytes()
+    adapter_dir = adapter_script_path.resolve().parent
+    g2_builder_path = adapter_dir / "w3leg_g2_candidate_builder.py"
+    g2_diagnostic_path = adapter_dir / "w3leg_g2_diagnostic.py"
+    g2_runtime_path = adapter_dir.parent.parent / "config" / "ExactRingSim.runtime.hex"
+    try:
+        g2_builder_src = g2_builder_path.read_text()
+        g2_diagnostic_src = g2_diagnostic_path.read_text()
+        g2_runtime_hex = g2_runtime_path.read_text().strip()
+    except OSError as exc:
+        raise SegmentSafetyError(f"G2_DIAGNOSTIC_SOURCE_MISSING: {exc}") from exc
+    g2_runtime_sha = hashlib.sha256(bytes.fromhex(g2_runtime_hex)).hexdigest()
+    if g2_runtime_sha != "730dd7f19ab889543c29e6d23f189be85e6bb3f0c7a9ed5f47cbb5a2154fff15":
+        raise SegmentSafetyError(f"G2_RUNTIME_SHA256_MISMATCH: {g2_runtime_sha}")
+    g2_module_prelude = build_g2_module_prelude(g2_builder_src, g2_diagnostic_src, g2_runtime_hex)
     v2_projection_file = Path(__file__).resolve().parent.parent.parent / "config" / "v2_38_pools_projection.json"
     if not v2_projection_file.exists():
         raise SegmentSafetyError(f"V2_PROJECTION_FILE_MISSING: {v2_projection_file}")
@@ -287,9 +322,12 @@ sys.argv = [
     "--pool-whitelist-file", whitelist_path,
     "--segment-id", {json.dumps(segment_id)},
     "--clock-epoch-id", {json.dumps(clock_epoch_id)},
-    "--max-duration-s", "1800",
+    "--max-duration-s", {json.dumps(str(max_duration_s if g2_diagnostic_compare else 1800))},
     "--stream-stdout"
+    {', "--g2-diagnostic-compare"' if g2_diagnostic_compare else ''}
 ]
+
+{g2_module_prelude}
 
 adapter_src = {repr(adapter_code_bytes.decode('utf-8'))}
 code_obj = compile(adapter_src, "w3leg_node_adapter.py", "exec")
@@ -593,6 +631,7 @@ def main(argv: Optional[list] = None) -> int:
     parser.add_argument("--ssh-key", default="/Users/bendu/.ssh/aws-rh.pem")
     parser.add_argument("--control-file", type=Path, default=DEFAULT_CONTROL_FILE, help="Pinned parent control file (absolute path)")
     parser.add_argument("--lock-file", type=Path, default=DEFAULT_LOCK_FILE, help="Persistent cross-segment flock file")
+    parser.add_argument("--g2-diagnostic-compare", action="store_true", help="opt-in unsigned G2 diagnostic compare using the existing WS")
     args = parser.parse_args(argv)
 
     rec = run_segment_collection(
@@ -602,6 +641,7 @@ def main(argv: Optional[list] = None) -> int:
         ssh_key=args.ssh_key,
         control_file=args.control_file,
         lock_file=args.lock_file,
+        g2_diagnostic_compare=args.g2_diagnostic_compare,
     )
     print(f"[Segment] Finished {rec['segment_id']}: frames={rec['frames_received']}, reason={rec['action']}")
     return 0

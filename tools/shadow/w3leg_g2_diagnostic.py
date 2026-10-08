@@ -77,18 +77,29 @@ class TouchWindowTracker:
     max_inflight: int = 1
     seen_keys: Set[str] = field(default_factory=set)
     active: Optional[Dict[str, Any]] = None
+    drop_events: List[Dict[str, Any]] = field(default_factory=list)
     drop_counts: Dict[str, int] = field(default_factory=lambda: {
         "unmatched_pool": 0, "removed_log": 0, "duplicate_touch": 0,
         "busy": 0, "invalid_identity": 0, "late_case": 0,
     })
 
+    def _drop(self, reason: str, log: Dict[str, Any]) -> None:
+        self.drop_counts[reason] += 1
+        self.drop_events.append({
+            "reason": reason,
+            "address": log.get("address"),
+            "block_number": log.get("block_number"),
+            "block_hash": log.get("block_hash"),
+            "mono_ns": log.get("mono_ns"),
+        })
+
     def on_touch(self, log: Dict[str, Any], canonical_heads: Dict[int, str], segment_id: str) -> Optional[Dict[str, Any]]:
         address = str(log.get("address", "")).lower()
         if address not in TARGET_POOLS:
-            self.drop_counts["unmatched_pool"] += 1
+            self._drop("unmatched_pool", log)
             return None
         if log.get("removed") is True:
-            self.drop_counts["removed_log"] += 1
+            self._drop("removed_log", log)
             return None
         try:
             block = int(str(log["block_number"]), 16)
@@ -97,15 +108,15 @@ class TouchWindowTracker:
             if len(block_hash) != 66 or canonical_heads.get(block) != block_hash:
                 raise ValueError("log block does not match the observed canonical head")
         except (KeyError, TypeError, ValueError):
-            self.drop_counts["invalid_identity"] += 1
+            self._drop("invalid_identity", log)
             return None
         key = f"{block}:{block_hash}"
         if key in self.seen_keys:
-            self.drop_counts["duplicate_touch"] += 1
+            self._drop("duplicate_touch", log)
             return None
         self.seen_keys.add(key)
         if self.active is not None:
-            self.drop_counts["busy"] += 1
+            self._drop("busy", log)
             return None
         self.active = {
             "block_number": block,
@@ -131,15 +142,15 @@ class TouchWindowTracker:
         return False
 
     def record_case(self, *, case_id: str, status: str, gross_delta_wei: Optional[str],
-                    completed_mono_ns: int, rpc_count: int, error: Optional[str] = None) -> Dict[str, Any]:
+                    completed_mono_ns: int, rpc_count: int, error: Optional[str] = None,
+                    phase: str = "qb") -> Dict[str, Any]:
         if self.active is None:
             raise RuntimeError("no active diagnostic touch window")
         terminal = self.active["next_head_terminal"]
-        late = terminal is not None and completed_mono_ns > terminal["mono_ns"]
-        if late:
-            self.drop_counts["late_case"] += 1
+        late = phase == "qb" and terminal is not None and completed_mono_ns > terminal["mono_ns"]
         row = {
             "case_id": case_id, "status": status, "gross_delta_wei": gross_delta_wei,
+            "phase": phase,
             "completed_mono_ns": completed_mono_ns, "rpc_count": rpc_count,
             "late": late, "terminal_observed": terminal is not None,
             "error": error, "formal_candidate_qualified": False,
@@ -151,13 +162,27 @@ class TouchWindowTracker:
         if self.active is None:
             raise RuntimeError("no active diagnostic touch window")
         result = dict(self.active)
+        terminal = result["next_head_terminal"]
+        for case in result["cases"]:
+            case["terminal_observed"] = terminal is not None
+            case["late"] = case.get("phase") == "qb" and terminal is not None and case["completed_mono_ns"] > terminal["mono_ns"]
+        late_cases = [case for case in result["cases"] if case["late"]]
+        self.drop_counts["late_case"] = len(late_cases)
+        for case in late_cases:
+            self.drop_events.append({
+                "reason": "late_case", "case_id": case["case_id"], "phase": case["phase"],
+                "completed_mono_ns": case["completed_mono_ns"], "terminal_mono_ns": terminal["mono_ns"],
+            })
+        result["drop_counts"] = dict(self.drop_counts)
+        result["drop_events"] = list(self.drop_events)
         result.update({
             "mode": "DIAGNOSTIC_COMPARE_ONLY",
             "close_mono_ns": close_mono_ns,
-            "cases_expected": 4,
+            "cases_expected": 8,
             "cases_observed": len(result["cases"]),
             "late_count": sum(1 for case in result["cases"] if case["late"]),
             "drop_counts": dict(self.drop_counts),
+            "drop_events": list(self.drop_events),
             "qualification": "UNKNOWN",
             "formal_candidate_qualified": False,
         })

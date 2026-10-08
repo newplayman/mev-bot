@@ -27,6 +27,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
+from w3leg_g2_candidate_builder import POOL_RUNTIME_SHA256, build_request
+from w3leg_g2_diagnostic import TouchWindowTracker, build_window_cases
+
 
 class SecurityDisciplineViolation(RuntimeError):
     """安全纪律违反异常（如非法端点、代理、非只读RPC等）"""
@@ -39,6 +42,8 @@ ALLOWLIST_READONLY_RPC_METHODS = frozenset({
     "eth_unsubscribe",
     "eth_getLogs",
     "eth_getBlockByHash",
+    "eth_getBlockByNumber",
+    "eth_getCode",
     "eth_blockNumber",
     "eth_call",
 })
@@ -819,6 +824,7 @@ class NitroWSShadowCollector:
         segment_id: Optional[str] = None,
         clock_epoch_id: Optional[str] = None,
         clock_host_id: Optional[str] = None,
+        g2_diagnostic_compare: bool = False,
     ):
         self.ws_url = validate_nitro_ws_endpoint(ws_url) if not is_mock_fixture else ws_url
         self.guardrail = guardrail or HostGuardrail()
@@ -833,6 +839,13 @@ class NitroWSShadowCollector:
         self.segment_id = segment_id or f"seg_{int(time.time())}_{time.time_ns() % 1000000}"
         self.clock_epoch_id = clock_epoch_id or f"epoch_{time.time_ns()}_{os.getpid()}"
         self.clock_host_id = clock_host_id or ("ubuntu@18.191.158.48" if not is_mock_fixture else "fixture_node")
+        self.g2_diagnostic_compare = bool(g2_diagnostic_compare)
+        self.g2_tracker = TouchWindowTracker()
+        self.g2_canonical_heads: Dict[int, str] = {}
+        self.g2_terminal_event: Optional[asyncio.Event] = None
+        self.g2_job_task: Optional[asyncio.Task] = None
+        self.g2_last_rpc_mono = 0.0
+        self.g2_rpc_count = 0
         self.clock_identity = {
             "source": "node_monotonic",
             "host_id": self.clock_host_id,
@@ -945,6 +958,131 @@ class NitroWSShadowCollector:
         finally:
             self.pending_rpc.pop(req_id, None)
 
+    async def _g2_rpc(self, ws: Any, method: str, params: list) -> Any:
+        """One read-only diagnostic request over this collector's existing WS."""
+        guard_shadow_rpc_method(method, params)
+        delay = 0.2 - (time.monotonic() - self.g2_last_rpc_mono)
+        if delay > 0:
+            await asyncio.sleep(delay)
+        req_id = await self._send_rpc(ws, method, params)
+        self.g2_last_rpc_mono = time.monotonic()
+        self.g2_rpc_count += 1
+        try:
+            return await asyncio.wait_for(self.pending_rpc[req_id], timeout=2.0)
+        finally:
+            self.pending_rpc.pop(req_id, None)
+
+    async def _execute_g2_case(self, ws: Any, candidate: Dict[str, Any], phase: str,
+                              head_number: int, head_hash: str) -> Dict[str, Any]:
+        candidate = dict(candidate)
+        candidate.setdefault("schema", "g2-exact-ring-candidate/1")
+        candidate.setdefault("chain_id", "0x1237")
+        candidate.setdefault(
+            "candidate_id",
+            f"{self.segment_id}:{head_number}:{candidate.get('route_id')}:{candidate.get('amount_in_weth')}",
+        )
+        candidate["head"] = {"number": hex(head_number), "hash": head_hash.lower()}
+        plan = build_request(candidate)
+        rpc_start = self.g2_rpc_count
+        started_mono_ns = time.monotonic_ns()
+        call_result: Optional[str] = None
+        status = "RPC_ERROR"
+        error = None
+        gross_delta: Optional[str] = None
+        try:
+            for request in plan["rpc_methods"]:
+                result = await self._g2_rpc(ws, request["method"], request["params"])
+                if "must_match_hash" in request:
+                    if not isinstance(result, dict) or str(result.get("hash", "")).lower() != request["must_match_hash"].lower():
+                        raise ValueError("PINNED_BLOCK_HASH_MISMATCH")
+                if "must_match_sha256" in request:
+                    if not isinstance(result, str) or not result.startswith("0x"):
+                        raise ValueError("POOL_CODE_RESPONSE_INVALID")
+                    try:
+                        code_hash = hashlib.sha256(bytes.fromhex(result[2:])).hexdigest()
+                    except ValueError as exc:
+                        raise ValueError("POOL_CODE_RESPONSE_INVALID_HEX") from exc
+                    if code_hash != request["must_match_sha256"] or code_hash != POOL_RUNTIME_SHA256:
+                        raise ValueError("POOL_RUNTIME_SHA256_MISMATCH")
+                if request["method"] == "eth_call":
+                    if not isinstance(result, str) or not result.startswith("0x"):
+                        raise ValueError("UNSIGNED_ETH_CALL_RESPONSE_INVALID")
+                    call_result = result
+            if call_result is None:
+                raise ValueError("UNSIGNED_ETH_CALL_RESULT_MISSING")
+            payload = bytes.fromhex(call_result[2:])
+            if len(payload) != 15 * 32:
+                raise ValueError(f"UNEXPECTED_HELPER_RETURN_BYTES:{len(payload)}")
+            words = [int.from_bytes(payload[i:i + 32], "big") for i in range(0, len(payload), 32)]
+            gross_delta = str(words[-1] - int(candidate["amount_in_weth"]))
+            status = "UNSIGNED_ETH_CALL_OK"
+        except Exception as exc:
+            error = f"{type(exc).__name__}:{exc}"
+        completed_mono_ns = time.monotonic_ns()
+        row = {
+            "type": "G2_DIAGNOSTIC_CASE", "mode": "DIAGNOSTIC_COMPARE_ONLY",
+            "segment_id": self.segment_id, "block_number": head_number,
+            "block_hash": head_hash.lower(), "route_id": candidate["route_id"],
+            "amount_in_weth": candidate["amount_in_weth"], "phase": phase,
+            "status": status, "gross_delta_wei": gross_delta,
+            "started_mono_ns": started_mono_ns, "completed_mono_ns": completed_mono_ns,
+            "rpc_count": self.g2_rpc_count - rpc_start, "error": error,
+            "formal_candidate_qualified": False, "qualification": "UNKNOWN",
+        }
+        self.g2_tracker.record_case(
+            case_id=candidate["candidate_id"], phase=phase, status=status,
+            gross_delta_wei=gross_delta, completed_mono_ns=completed_mono_ns,
+            rpc_count=self.g2_rpc_count - rpc_start, error=error,
+        )
+        self.emit_jsonl(row)
+        return row
+
+    async def _run_g2_window(self, ws: Any, plan: Dict[str, Any]) -> None:
+        """Run four pinned qb calls, wait for same-WS qb+1, then four terminal calls."""
+        assert self.g2_tracker.active is not None
+        active = self.g2_tracker.active
+        block_number, block_hash = active["block_number"], active["block_hash"]
+        for case in plan["cases"]:
+            await self._execute_g2_case(ws, case["candidate"], "qb", block_number, block_hash)
+
+        terminal = None
+        if self.g2_terminal_event is not None:
+            try:
+                await asyncio.wait_for(self.g2_terminal_event.wait(), timeout=5.0)
+                if self.g2_tracker.active is not None:
+                    terminal = self.g2_tracker.active["next_head_terminal"]
+            except asyncio.TimeoutError:
+                terminal = None
+        if terminal is None:
+            for case in plan["cases"]:
+                candidate = case["candidate"]
+                now_ns = time.monotonic_ns()
+                row = {
+                    "type": "G2_DIAGNOSTIC_CASE", "mode": "DIAGNOSTIC_COMPARE_ONLY",
+                    "segment_id": self.segment_id, "block_number": block_number + 1,
+                    "block_hash": None, "route_id": candidate["route_id"],
+                    "amount_in_weth": candidate["amount_in_weth"], "phase": "qb_plus_1",
+                    "status": "DROPPED_TERMINAL_NOT_OBSERVED", "gross_delta_wei": None,
+                    "started_mono_ns": now_ns, "completed_mono_ns": now_ns, "rpc_count": 0,
+                    "error": "SAME_WS_NEXT_HEAD_TERMINAL_TIMEOUT", "formal_candidate_qualified": False,
+                    "qualification": "UNKNOWN",
+                }
+                self.g2_tracker.record_case(
+                    case_id=candidate["candidate_id"], phase="qb_plus_1", status=row["status"],
+                    gross_delta_wei=None, completed_mono_ns=now_ns, rpc_count=0, error=row["error"],
+                )
+                self.emit_jsonl(row)
+        else:
+            for case in plan["cases"]:
+                await self._execute_g2_case(
+                    ws, case["candidate"], "qb_plus_1", terminal["number"], terminal["hash"]
+                )
+        closed = self.g2_tracker.close_window(time.monotonic_ns())
+        closed["terminal_observed"] = terminal is not None
+        self.emit_jsonl({"type": "G2_DIAGNOSTIC_CLOSEOUT", **closed})
+        self.g2_terminal_event = None
+        self.g2_job_task = None
+
     async def run_collector_loop(
         self,
         max_duration_s: float = 1800.0,
@@ -1042,6 +1180,34 @@ class NitroWSShadowCollector:
                 "gap_reason": f"ABNORMAL_EXIT: {ex}",
             })
         finally:
+            if self.g2_job_task is not None and not self.g2_job_task.done():
+                self.g2_job_task.cancel()
+                await asyncio.gather(self.g2_job_task, return_exceptions=True)
+                if self.g2_tracker.active is not None:
+                    completed = {
+                        (case.get("case_id"), case.get("phase"))
+                        for case in self.g2_tracker.active.get("cases", [])
+                    }
+                    missing = [
+                        {"case_id": candidate_id, "phase": phase, "gross_delta_wei": None,
+                         "status": "NULL_ABORTED", "reason": "COLLECTOR_CLOSED_DURING_DIAGNOSTIC"}
+                        for candidate_id in self.g2_tracker.active.get("expected_case_ids", [])
+                        for phase in ("qb", "qb_plus_1")
+                        if (candidate_id, phase) not in completed
+                    ]
+                    self.emit_jsonl({
+                        "type": "G2_DIAGNOSTIC_ABORT",
+                        "mode": "DIAGNOSTIC_COMPARE_ONLY",
+                        "segment_id": self.segment_id,
+                        "reason": "COLLECTOR_CLOSED_DURING_DIAGNOSTIC",
+                        "mono_ns": time.monotonic_ns(),
+                        "active_window": self.g2_tracker.active,
+                        "missing_cases": missing,
+                        "formal_candidate_qualified": False,
+                        "qualification": "UNKNOWN",
+                    })
+                    self.g2_tracker.active = None
+                self.g2_job_task = None
             self.end_time_ns = time.time_ns()
             self._finalize_closeout(closeout_reason, exit_code)
 
@@ -1172,6 +1338,13 @@ class NitroWSShadowCollector:
 
                     self.blocks_processed += 1
                     self.gate.process_new_head(b_num, b_hash, p_hash, ts * 1_000_000_000)
+                    self.g2_canonical_heads[b_num] = b_hash.lower()
+                    if len(self.g2_canonical_heads) > 16:
+                        self.g2_canonical_heads.pop(min(self.g2_canonical_heads))
+                    if self.g2_diagnostic_compare and self.g2_tracker.on_head(
+                        b_num, b_hash, p_hash, now_mono_ns
+                    ) and self.g2_terminal_event is not None:
+                        self.g2_terminal_event.set()
                     cur_now_s = self.lag_guard.mock_now_s if self.lag_guard.mock_now_s is not None else time.time()
                     self.emit_jsonl({
                         "type": "CANONICAL_HEAD",
@@ -1206,6 +1379,32 @@ class NitroWSShadowCollector:
                         "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now_wall_ns / 1e9)),
                         "seq": self.frames_received_total,
                     })
+                    if self.g2_diagnostic_compare:
+                        previous_drop_count = len(self.g2_tracker.drop_events)
+                        g2_plan = self.g2_tracker.on_touch({
+                            "address": result.get("address"),
+                            "block_number": result.get("blockNumber"),
+                            "block_hash": b_hash,
+                            "removed": removed,
+                            "mono_ns": now_mono_ns,
+                        }, self.g2_canonical_heads, self.segment_id)
+                        if len(self.g2_tracker.drop_events) > previous_drop_count:
+                            for drop in self.g2_tracker.drop_events[previous_drop_count:]:
+                                self.emit_jsonl({
+                                    "type": "G2_DIAGNOSTIC_DROP",
+                                    "mode": "DIAGNOSTIC_COMPARE_ONLY",
+                                    "segment_id": self.segment_id,
+                                    **drop,
+                                    "formal_candidate_qualified": False,
+                                    "qualification": "UNKNOWN",
+                                })
+                        if g2_plan is not None:
+                            if self.g2_tracker.active is not None:
+                                self.g2_tracker.active["expected_case_ids"] = [
+                                    case["candidate_id"] for case in g2_plan["cases"]
+                                ]
+                            self.g2_terminal_event = asyncio.Event()
+                            self.g2_job_task = asyncio.create_task(self._run_g2_window(ws, g2_plan))
 
             # 处理数据 frame 之后检查并输出心跳 (每秒)
             now_m = time.monotonic()
@@ -1395,6 +1594,10 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                         help="可选：在验证完完整白名单SHA后，将订阅地址严格投影为该子集JSON文件")
     parser.add_argument("--pool-whitelist-stdin", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--session-id", default=None, help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--g2-diagnostic-compare", action="store_true",
+        help="opt-in bounded unsigned G2 diagnostic cases on the existing WS; never formal qualification",
+    )
     parser.add_argument("--segment-id", type=str, default=None, help="分段运行唯一标识 (与 G3 绑定的 stream_id)")
     parser.add_argument("--clock-epoch-id", type=str, default=None, help="节点单调时钟纪元唯一标识")
     parser.add_argument(
@@ -1424,6 +1627,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 86
     if not is_fixture and args.max_blocks is not None:
         sys.stderr.write("SECURITY_VIOLATION: LIVE_BLOCK_CAP_FORBIDDEN_USE_DURATION_LIMIT\n")
+        return 86
+    if args.g2_diagnostic_compare and args.mode != "live_ws":
+        sys.stderr.write("SECURITY_VIOLATION: G2_DIAGNOSTIC_REQUIRES_LIVE_WS_MODE\n")
         return 86
 
     # 1. 严格安全检查
@@ -1504,6 +1710,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         whitelist_sha256=whitelist_sha256,
         segment_id=args.segment_id,
         clock_epoch_id=args.clock_epoch_id,
+        g2_diagnostic_compare=args.g2_diagnostic_compare,
     )
 
     collector.emit_jsonl({

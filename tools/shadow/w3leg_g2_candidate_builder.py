@@ -62,7 +62,9 @@ def build_request(candidate: dict) -> dict:
     amount = int(amount_text)
     if amount <= 0 or amount >= 1 << 256:
         raise ValueError("amount_in_weth outside uint256 positive domain")
-    runtime_hex = (D.parent.parent / "config" / "ExactRingSim.runtime.hex").read_text().strip()
+    runtime_hex = globals().get("G2_RUNTIME_HEX")
+    if not runtime_hex:
+        runtime_hex = (D.parent.parent / "config" / "ExactRingSim.runtime.hex").read_text().strip()
     runtime = bytes.fromhex(runtime_hex)
     runtime_hash = hashlib.sha256(runtime).hexdigest()
     candidate_digest = hashlib.sha256(json.dumps(candidate, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
