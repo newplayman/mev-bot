@@ -3,7 +3,7 @@
   "timestamp_utc": "2026-10-08T16:05:00Z",
   "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-a",
   "branch": "r20/feed-w3leg-design",
-  "git_head_sha": "39f4ec21bab404af5c1d7ce4f164229f2a235252",
+  "git_head_sha": "c6220ddcd43749eacec318e6e1fe8991a9fa84f9",
   "contract_audit": {
     "file": "contracts/ArbExecutorV2.sol",
     "base_commit": "3b680a29b76da75ee220a7ee78ab8a81decad0a0",
