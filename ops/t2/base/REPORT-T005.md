@@ -1,8 +1,8 @@
 [DONE] T-005 公共 RPC 池、统一台账与有界实测已交付；commit SHA 见验收后补充
 结论：公共 Base RPC 池、历史/跨度能力路由、REST/WS 只读接口与跨进程唯一账本已实现；OP 全程零网络请求。
 机会证据：PublicNode/Tenderly 本轮 1/10/100/1000-block logs 成功；Base mainnet 429、developer-access 503；三个端点约 100k 历史 eth_call 成功。
-限制：Blockscout TLS EOF、Flashblocks WS 首帧失败；Alchemy 兜底占比及免费额度未知；不把小样本外推为持续可用性。
-下一步：root 抽查后可放行 T-003b/c；legacy `tools/t003_pooltogether_census.py` 仍被 lint 阻断，需迁移 RpcPool 后执行。
+限制：Blockscout TLS EOF、Flashblocks WS 首帧失败；本快照 Alchemy 占比 2.29%，账户基线仍 unknown；不把小样本外推为持续可用性。
+下一步：root 已验收并合并客户端；legacy `tools/t003_pooltogether_census.py` 仍被 lint 阻断，需迁移 RpcPool 后执行。
 
 ## 实现
 - `research/base/rpc_pool.py` 提供公共优先 JSON-RPC、chain ID 与头滞后守卫、能力/深度路由、加权轮询、熔断恢复、周期复测、Alchemy 兜底原因、logs 自动跨源抽样对账与争议异常；日志争议不会被普通重试吞掉。
@@ -20,3 +20,7 @@
 详细能力表及官方来源见 `docs/base/T002_RPC_CAPABILITY_CN.md`；原始逐请求响应见上述外置 JSON。四个 HTTP endpoint chain ID 均为 0x2105。PublicNode/Tenderly 的 1/10/100/1000-block logs 成功；mainnet.base.org 四跨度实际返回 HTTP 429，developer-access-mainnet.base.org 四跨度实际返回 HTTP 503。known receipt 在 mainnet/Tenderly 成功，PublicNode 403、developer-access 503。历史 WETH decimals eth_call 在 mainnet/developer-access/Tenderly 成功，PublicNode 403；只声明约 100k-block 已测深度。trace 均未能验证成功。PublicNode WSS chainId/head 成功；Flashblocks WS 得到 `ConnectionClosedError`。Blockscout REST 为 `URLError_SSLEOFError`，当前结果不足以区分本地传输与服务端问题。交错头轮询小样本不是传播排序保证。没有对账完整交易日志数据，也没有声称并集完整。
 
 早期测试曾使用 `TemporaryDirectory()`，自动清理了其自身外置临时夹具；未作用于仓库或研究数据。得知本线禁止删除后，测试已改为保留式外置 tempfile helper，不再自动清理。没有删除旧探测账本 `T-005/rpc_usage.json/jsonl`；当前 canonical ledger 仅以上述 shared append JSONL 计数，不合并旧文件。
+
+
+## 日用量快照（2026-10-08T17:08:26Z 截止）
+本段仅读 canonical shared JSONL 一次，按 `outcome=begin` 每 attempt 计数；账本读取时为 88,298 bytes、350 行，其中 175 begin attempts。快照文件 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/rpc_usage_summary.json`；T-003b/c 仍可能追加，所以此快照只对应冻结截止时间。公共 RPC 160 (91.43%)、Alchemy 4 (2.29%)、REST 5 (2.86%)、WS 6 (3.43%)，OP 0。Alchemy 兜底原因字段记录 `all_public_failed` 3 次；其余一次 chainId 校验 attempt 没有兜底原因字段。Alchemy methods 为 eth_blockNumber 1、eth_chainId 2、eth_getBlockByNumber 1；公开方法 CU 表估算 30 CU (占公开 30M CU 额度 0.0001%)，真实账户起始用量与账户占比仍 unknown。所有 provider method-weighted CU 是 4,752，包含公共端点，不能当作 Alchemy 账单。REST 的 `address_logs` / `blockscout_get` 与 WS 的 `websocket_first_frame` 无可直接套用的 JSON-RPC CU，标 unknown。未合并旧 `T-005/rpc_usage.json/jsonl`，也未改写此前日行。
