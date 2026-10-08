@@ -384,6 +384,7 @@ struct BatchPairFingerprintCache {
 
 impl BatchPairFingerprintCache {
     fn new(pipeline: &Pipeline, pairs: &[(PoolId, PoolId)]) -> Self {
+        let _stage=crate::fp_profile::Scope::new(0);
         let mut pool_fingerprints = HashMap::new();
         for (a, b) in pairs {
             for pool in [*a, *b] {
@@ -398,6 +399,7 @@ impl BatchPairFingerprintCache {
     }
 
     fn pair_fingerprint(&self, a: &PoolId, b: &PoolId) -> String {
+        let _stage=crate::fp_profile::Scope::new(1);
         let (first, second) = if a.to_hex() <= b.to_hex() { (*a, *b) } else { (*b, *a) };
         let first_id = first.to_hex();
         let second_id = second.to_hex();
@@ -2558,7 +2560,7 @@ impl<'w> Pipeline<'w> {
         Ok(result)
     }
 
-    fn trace_pair(a: &PoolId, b: &PoolId) -> (String, String) { (format!("{a:?}"), format!("{b:?}")) }
+    fn trace_pair(a: &PoolId, b: &PoolId) -> (String, String) { let _stage=crate::fp_profile::Scope::new(2); (format!("{a:?}"), format!("{b:?}")) }
 
     fn advance_window_coverage(&mut self, block: u64) -> Result<(), &'static str> {
         if self.liquidity_ledger_overflowed { return Err("liquidity event ledger capacity exceeded; canonical resync required"); }
