@@ -39,8 +39,7 @@ def fixture_run(monkeypatch, tmp_path):
     put_json(source / "source_manifest.json", manifest)
     source_manifest_sha = hashlib.sha256((source / "source_manifest.json").read_bytes()).hexdigest()
     upstream = run / "SOURCE_ACCEPTANCE.json"
-    put_json(upstream, {"accepted": True, "accepted_source_only": True, "run_id": ev.RUN_ID,
-                        "run_dir": str(run), "source_root": str(source),
+    put_json(upstream, {"accepted": True, "accepted_source_only": True,
                         "source_manifest_sha256": source_manifest_sha,
                         "collector_sha256": ev.COLLECTOR_SHA, "owner_sha256": ev.OWNER_SHA})
     monkeypatch.setattr(ev, "UPSTREAM_ACCEPTANCE_SHA", hashlib.sha256(upstream.read_bytes()).hexdigest())
@@ -69,7 +68,7 @@ def fixture_run(monkeypatch, tmp_path):
     for i in range(5):
         evals.append({"order_hash": f"0x{i+1:064x}", "block_number": 100 + i,
                       "evaluation_node_epoch": 1000 + i, "quote_completed_timestamp": 1100 + i,
-                      "best_quote_out_raw": 100 + i, "route_used": "UNISWAP_V3",
+                      "required_output_raw": 90 + i, "best_quote_out_raw": 100 + i, "route_used": "UNISWAP_V3",
                       "is_gross_positive": True, "gross_spread_raw": 10,
                       "gas_status": "GAS_UNMEASURED", "net_profit_raw": 9,
                       "can_claim_net_positive": True})
@@ -131,6 +130,18 @@ def test_parent_acceptance_wholefile_sha_is_mandatory(monkeypatch, tmp_path):
         ev.generate(run, acceptance, "0" * 64, process_probe=exited, guard_probe=safe_guard)
 
 
+def test_bad_parent_sha_is_rejected_before_raw_inventory(monkeypatch, tmp_path):
+    run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
+    original = ev.inventory_inputs
+    def forbidden(_collector):
+        raise AssertionError("raw collector inventory must wait for parent whole-file SHA")
+    monkeypatch.setattr(ev, "inventory_inputs", forbidden)
+    with pytest.raises(ev.Reject, match="PARENT_ACCEPTANCE_WHOLEFILE_SHA256_MISMATCH"):
+        ev.generate(run, acceptance, "0" * 64, process_probe=exited, guard_probe=safe_guard)
+    monkeypatch.setattr(ev, "inventory_inputs", original)
+    assert (run / "SOURCE_ACCEPTANCE.json").is_file()
+
+
 def test_footer_hash_must_match_same_height_head(monkeypatch, tmp_path):
     run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
     rows = [json.loads(x) for x in (collector / "runtime_evidence.jsonl").read_text().splitlines()]
@@ -146,6 +157,16 @@ def test_nonfinite_footer_epoch_fails_closed(monkeypatch, tmp_path):
     rows = [json.loads(x) for x in (collector / "runtime_evidence.jsonl").read_text().splitlines()]
     footer = next(x for x in rows if x.get("type") == "block_footer")
     footer["epoch"] = float("nan")
+    (collector / "runtime_evidence.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows))
+    with pytest.raises(ev.Reject, match="FOOTER_HEIGHT_HASH_OR_EPOCH_INVALID"):
+        generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
+
+
+def test_corrupt_footer_hash_fails_closed(monkeypatch, tmp_path):
+    run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
+    rows = [json.loads(x) for x in (collector / "runtime_evidence.jsonl").read_text().splitlines()]
+    footer = next(x for x in rows if x.get("type") == "block_footer")
+    footer["block_hash"] = "0x1234"
     (collector / "runtime_evidence.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows))
     with pytest.raises(ev.Reject, match="FOOTER_HEIGHT_HASH_OR_EPOCH_INVALID"):
         generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)
@@ -225,6 +246,22 @@ def test_fill_flag_does_not_promote_evaluation_block_to_actual_fill_block(monkey
     assert summary["same_block_unknown_timing"] is None
     assert summary["earlier_than_fill"] is None
     assert summary["firstseen_clock_missing_orders"] == 1
+    assert summary["quote_block_relation_to_fill_block"]["same_current_evaluation_block_orders"] == 2
+    assert summary["completed_before_observed_fill_receipt_orders"] == 1
+
+
+def test_gross_flag_is_checked_against_quote_minus_required_scalar(monkeypatch, tmp_path):
+    run, collector, source, acceptance = fixture_run(monkeypatch, tmp_path)
+    rows = [json.loads(x) for x in (collector / "evaluations.jsonl").read_text().splitlines()]
+    rows[0]["required_output_raw"] = rows[0]["best_quote_out_raw"] + 1
+    (collector / "evaluations.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows))
+    summary = generate(run, acceptance, process_probe=exited, guard_probe=safe_guard)["summary"]
+    assert summary["gross_scalar_diagnostic"]["matches_reported_flag_records"] == 4
+    assert summary["gross_scalar_diagnostic"]["mismatches_reported_flag_records"] == 1
+    assert summary["gross"]["positive_records"] == 4
+    assert summary["gross"]["reported_positive_flag_records"] == 5
+    assert summary["net"]["first_certifiable_netpositive_orders"] is None
+    assert summary["net"]["early_before_fill_count"] is None
 
 
 def test_unrelated_summary_file_is_ignored_but_symlinks_are_rejected(monkeypatch, tmp_path):

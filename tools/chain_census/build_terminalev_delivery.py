@@ -11,7 +11,7 @@ import tarfile
 
 REPO = Path(__file__).resolve().parents[2]
 B = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts")
-DELIVERY = B / "ops/t2/census/T009_shadowfill/terminalev_luna2"
+DELIVERY = B / "ops/t2/census/T009_shadowfill/terminalev_luna4"
 RUNTIME_STATE = B / "ops/t2/census/T009_shadowfill/stagebackpressure_luna1/runtime_state.json"
 UPSTREAM_ACCEPTANCE = B / "ops/t2/census/T009_shadowfill/ownerbudget_luna1/SOURCE_ACCEPTANCE.json"
 HELPER = "tools/chain_census/t009_terminal_ev_summary.py"
@@ -39,11 +39,19 @@ def main() -> None:
     upstream_acceptance_sha = sha(UPSTREAM_ACCEPTANCE)
     if upstream_acceptance_sha != runtime["package"]["source_acceptance_sha256"]:
         raise SystemExit("UPSTREAM_ACCEPTANCE_DOES_NOT_MATCH_STAGE_WITNESS")
+    upstream_acceptance = json.loads(UPSTREAM_ACCEPTANCE.read_text(encoding="utf-8"))
+    if (upstream_acceptance.get("accepted") is not True
+            or upstream_acceptance.get("accepted_source_only") is not True
+            or upstream_acceptance.get("source_manifest_sha256") != runtime["package"]["source_manifest_sha256"]
+            or upstream_acceptance.get("collector_sha256") != runtime["package"]["collector_sha256"]
+            or upstream_acceptance.get("owner_sha256") != runtime["package"]["owner_sha256"]
+            or upstream_acceptance.get("source_commit") != runtime["package"]["source_commit"]):
+        raise SystemExit("UPSTREAM_ACCEPTANCE_CONTENT_DOES_NOT_MATCH_STAGE_WITNESS")
     source_manifest_sha = runtime["package"]["source_manifest_sha256"]
     source_root = runtime["source_root"]
     run_root = runtime["run_root"]
     run_dir = f"{run_root}/run"
-    helper_root = f"{run_root}/src_terminalev_luna2/package"
+    helper_root = f"{run_root}/src_terminalev_luna4/package"
     identities = [{"pid": p["pid"], "start_ticks": p["start_ticks"], "boot_id": runtime["linux_boot_id"]}
                   for p in runtime["processes"]]
     helper_sha = sha(REPO / HELPER)
@@ -84,7 +92,7 @@ def main() -> None:
                         "terminal_helper_sha256": helper_sha}
     write_json(pkg / "delivery_manifest.json", package_manifest)
     manifest_sha = sha(pkg / "delivery_manifest.json")
-    bundle = DELIVERY / "t009_terminalev_luna2_bundle.tar.gz"
+    bundle = DELIVERY / "t009_terminalev_luna4_bundle.tar.gz"
     if bundle.exists(): raise SystemExit(f"REFUSE_EXISTING_BUNDLE:{bundle}")
     with tarfile.open(bundle, "w:gz") as tar:
         for f in sorted(pkg.rglob("*")):
@@ -114,7 +122,7 @@ def main() -> None:
     }
     write_json(DELIVERY / "SOURCE_ACCEPTANCE_CANDIDATE.json", candidate)
     delivery = {
-        "task": "T009_TERMINAL_EV_SUMMARY_LUNA2", "status": "PREPARED_NOT_STARTED",
+        "task": "T009_TERMINAL_EV_SUMMARY_LUNA4", "status": "PREPARED_NOT_STARTED",
         "accepted": False, "runtime_started": False, "node_actions_count": 0,
         "worktree_tip": tip, "terminal_helper_sha256": helper_sha,
         "source_manifest_sha256_required_at_runtime": source_manifest_sha,
@@ -125,9 +133,9 @@ def main() -> None:
     write_json(DELIVERY / "delivery.json", delivery)
     report = f'''[DONE] T009 terminal EV summary Luna high source-only candidate
 
-实现已在独立分支 `{subprocess.check_output(["git", "branch", "--show-current"], cwd=REPO, text=True).strip()}` 的提交 `{tip}`；helper SHA256 `{helper_sha}`。仅使用 Python 标准库，CLI 无 bypass 开关，必须只读核 run 内原 `SOURCE_ACCEPTANCE.json` 整文件 SHA，并读取独立的新 terminal marker；同时匹配 parent marker 整文件 SHA、全量 source manifest SHA、collector/owner/helper SHA、6 个 PID/start_ticks/boot_id；owner 必须 STOPPED，P4 不存在且根盘使用率不高于 85%。
+实现已在独立分支 `{subprocess.check_output(["git", "branch", "--show-current"], cwd=REPO, text=True).strip()}` 的提交 `{tip}`；helper SHA256 `{helper_sha}`。仅使用 Python 标准库，CLI 无 bypass 开关，必须只读核 run 内原 `SOURCE_ACCEPTANCE.json` 整文件 SHA，并读取新唯一 terminal marker；builder 同时将外置原件整 SHA、可用内容字段与 stage runtime_state 的 source manifest/collector/owner/source commit 绑定。CLI 再核新 marker 整文件 SHA、全量 source manifest、collector/owner/helper SHA、6 个 PID/start_ticks/boot_id；owner 必须 STOPPED，P4 不存在且根盘使用率不高于 85%。
 
-输入严格为 collector 的四个已确认 JSONL；拒绝 symlink、缺文件、损坏 JSON、进程 identity 未知/仍活跃和前后 inode/size/mtime/SHA 变化。额外普通输出（含现存 summary）忽略。Summary 明确将采集器未保存的 API 订单/open eligibility 分母、独立 valid-start、未提供 parentHash 链、完整净利费用证明写为 Unknown；gross 与 net 分开，n<5 为 DEGENERATE 并排除总判。
+父验收 SHA 与完整 source closure 通过之前不会 inventory/read collector raw。输入严格为 collector 的四个已确认 JSONL；拒绝 symlink、缺文件、损坏 JSON、进程 identity 未知/仍活跃和前后 inode/size/mtime/SHA 变化。额外普通输出（含现存 summary）忽略。Summary 明确将采集器未保存的 API 订单/open eligibility 分母、独立 valid-start、未提供 parentHash 链、净正及早填证明写为 Unknown；gross 按 quote-required 标量重算并把上游 flag 单列诊断。源码证据显示 Fill 只在当前评价块/hash同步查询，raw Fill block/tx未单独落盘，因此仅报告同当前块关系与“早于本机观察回执”诊断，不能认证交易先后。n<5 为 DEGENERATE 并排除总判。
 
 实际验证：{test_result}；完整输出见 `tests.stdout.txt`。测试用外置 pytest basetemp 和 mock process/guard 注入，没有 CLI 测试 bypass。source-only 包与 candidate 已生成，`accepted=false`、`runtime_started=false`、`node_actions_count=0`；未 stage、未 SSH、未运行节点程序。
 

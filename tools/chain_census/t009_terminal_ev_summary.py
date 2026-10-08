@@ -146,8 +146,6 @@ def verify_parent_acceptance(path: Path, source_root: Path, run_dir: Path,
         raise Reject("UPSTREAM_SOURCE_ACCEPTANCE_FILE_SHA256_MISMATCH")
     upstream = read_json(upstream_path)
     if (upstream.get("accepted") is not True or upstream.get("accepted_source_only") is not True
-            or upstream.get("run_id") != RUN_ID or upstream.get("run_dir") != str(RUN_DIR)
-            or upstream.get("source_root") != str(SOURCE_DIR)
             or upstream.get("source_manifest_sha256") != acceptance.get("source_manifest_sha256")
             or upstream.get("collector_sha256") != COLLECTOR_SHA
             or upstream.get("owner_sha256") != OWNER_SHA):
@@ -353,9 +351,14 @@ def summarize_inputs(collector: Path) -> dict[str, Any]:
         elif rec.get("type") == "api_poll_error": api_errors += 1
     # Stream evaluations into modest distinct-order aggregates; no raw payload retained.
     eval_count = 0; unique: set[str] = set(); quote_ok = 0; quote_zero = 0
-    route = Counter(); route_quote_ok = Counter(); missing = Counter(); gross_pos = 0; gross_positive_orders: set[str] = set()
+    route = Counter(); route_quote_ok = Counter(); missing = Counter(); gross_pos = 0
+    gross_positive_orders: set[str] = set(); reported_gross_flag_positive_records = 0
+    reported_gross_flag_positive_orders: set[str] = set()
     gas_statuses = Counter()
     grouped: dict[str, dict[str, Any]] = {}
+    gross_scalar_matches_flag = 0; gross_scalar_mismatches_flag = 0
+    receipt_clock_earlier_completion_orders: set[str] = set()
+    detected_fill_orders: set[str] = set()
     for rec in records(collector / "evaluations.jsonl"):
         eval_count += 1
         oh = rec.get("order_hash")
@@ -370,9 +373,17 @@ def summarize_inputs(collector: Path) -> dict[str, Any]:
             missing[str(rec.get("missing_quote_reason") or rec.get("typed_failure_reason") or ("QUOTE_SENTINEL_ZERO" if q == 0 else "QUOTE_MISSING"))] += 1
         rt = rec.get("route_used")
         route[str(rt) if rt else "UNKNOWN_ROUTE"] += 1
-        if rec.get("is_gross_positive") is True and as_int(rec.get("gross_spread_raw")) is not None and as_int(rec.get("gross_spread_raw")) > 0:
+        required = as_int(rec.get("required_output_raw"))
+        scalar_gross = (q - required) if q is not None and required is not None else None
+        if scalar_gross is not None and isinstance(rec.get("is_gross_positive"), bool):
+            if rec["is_gross_positive"] is (scalar_gross > 0): gross_scalar_matches_flag += 1
+            else: gross_scalar_mismatches_flag += 1
+        if scalar_gross is not None and scalar_gross > 0:
             gross_pos += 1
             if order: gross_positive_orders.add(order)
+        if rec.get("is_gross_positive") is True:
+            reported_gross_flag_positive_records += 1
+            if order: reported_gross_flag_positive_orders.add(order)
         b = as_int(rec.get("block_number"))
         done = rec.get("quote_completed_timestamp")
         done = float(done) if isinstance(done, (int, float)) and not isinstance(done, bool) and done > 0 else None
@@ -388,9 +399,12 @@ def summarize_inputs(collector: Path) -> dict[str, Any]:
                 state["net_raw_positive_unverified"] = True
             if rec.get("on_chain_fill_detected") is True:
                 state["fill_detected"] = True
+                detected_fill_orders.add(order)
                 ft = rec.get("fill_timestamp")
                 if isinstance(ft, (int, float)) and not isinstance(ft, bool) and ft > 0:
                     state["fill_receipt_clock_present"] = True
+                    if done is not None and done < float(ft):
+                        receipt_clock_earlier_completion_orders.add(order)
     # Evaluation.block_number is never promoted to an actual Fill block: raw Fill logs are not persisted.
     firstseen_missing = sum(1 for order in grouped if order not in firstseen_by_order)
     fill_detected_orders = sum(1 for state in grouped.values() if state["fill_detected"])
@@ -421,6 +435,11 @@ def summarize_inputs(collector: Path) -> dict[str, Any]:
             "actual_fill_block_known_orders": 0,
             "actual_fill_block_status": "UNKNOWN_NO_INDEPENDENT_RAW_FILL_BLOCK",
             "fill_detected_without_independent_block_orders": fill_detected_orders,
+            "quote_block_relation_to_fill_block": {
+                "same_current_evaluation_block_orders": len(detected_fill_orders),
+                "status": "SAME_CURRENT_HASH_BLOCK_BY_COLLECTOR_CALL_PATH; NOT_INDEPENDENT_RAW_FILL_BLOCK"},
+            "completed_before_observed_fill_receipt_orders": len(receipt_clock_earlier_completion_orders),
+            "completed_before_observed_fill_receipt_status": "OBSERVATION_CLOCK_ONLY_NOT_TRANSACTION_ORDER",
             "no_fill_detected_orders": no_fill_detected_orders,
             "firstseen_clock_missing_orders": firstseen_missing,
             "fill_receipt_clock_present_orders": fill_receipt_clock_orders,
@@ -428,9 +447,19 @@ def summarize_inputs(collector: Path) -> dict[str, Any]:
             "later_than_fill": None,
             "timing_classification_status": "UNKNOWN_REQUIRES_INDEPENDENT_FILL_BLOCK_RAW",
         },
-        "gross": {"positive_records": gross_pos, "positive_unique_orders": len(gross_positive_orders)},
+        "gross": {"positive_records": gross_pos, "positive_unique_orders": len(gross_positive_orders),
+                  "status": "RECOMPUTED_QUOTE_MINUS_REQUIRED_OUTPUT_RAW",
+                  "reported_positive_flag_records": reported_gross_flag_positive_records,
+                  "reported_positive_flag_unique_orders": len(reported_gross_flag_positive_orders)},
+        "gross_scalar_diagnostic": {"formula": "best_quote_out_raw - required_output_raw",
+            "matches_reported_flag_records": gross_scalar_matches_flag,
+            "mismatches_reported_flag_records": gross_scalar_mismatches_flag,
+            "status": "SCALAR_RELATION_ONLY_NOT_NET_PROOF"},
         "net": {"positive_records": None, "positive_unique_orders": None,
                 "status": "UNKNOWN_MISSING_SAME_CALL_TAX_FEE_CURRENCY_AND_SOURCE_PROOF",
+                "first_certifiable_netpositive_orders": None,
+                "early_before_fill_count": None,
+                "early_status": "UNKNOWN_MISSING_FEE_PROOF_AND_INDEPENDENT_FILL_ORDERING",
                 "gas_status_counts": dict(gas_statuses),
                 "net_profit_raw_positive_records_unverified": len(net_gross_seen)},
         "sample": {"status": "DEGENERATE" if eval_count < 5 or len(unique) < 5 or len(footer) < 5 else "VALID_SAMPLE",
@@ -445,12 +474,8 @@ def generate(run_dir: Path, acceptance_path: Path, parent_acceptance_sha256: str
     if str(run_dir) != str(RUN_DIR): raise Reject("RUN_PATH_MISMATCH")
     if acceptance_path != terminal_acceptance_path(run_dir):
         raise Reject("TERMINAL_PARENT_ACCEPTANCE_PATH_MISMATCH")
-    collector = run_dir / "collector"
     source_root = SOURCE_DIR
-    paths = inventory_inputs(collector)
     owner_path = run_dir / "owner_state.json"
-    no_symlink_path(owner_path)
-    if not owner_path.is_file(): raise Reject("OWNER_STATE_MISSING")
     manifest_path = source_root / "source_manifest.json"
     no_symlink_path(manifest_path)
     initial_manifest = read_json(manifest_path)
@@ -463,12 +488,22 @@ def generate(run_dir: Path, acceptance_path: Path, parent_acceptance_sha256: str
             raise Reject("SOURCE_MANIFEST_PATH_INVALID")
         source_paths.append(source_root / rel)
     upstream_acceptance_path = run_dir / "SOURCE_ACCEPTANCE.json"
-    stable_paths = paths + [owner_path, manifest_path, acceptance_path, upstream_acceptance_path] + source_paths
-    before = snapshot(stable_paths)
+    # Verify parent acceptance and source package before even inventorying collector raw inputs.
     acceptance, manifest = verify_parent_acceptance(acceptance_path, source_root, run_dir,
                                                       parent_acceptance_sha256)
     if set(manifest["files"]) != set(initial_files):
         raise Reject("SOURCE_MANIFEST_CHANGED_DURING_PREFLIGHT")
+    source_paths_with_markers = [manifest_path, acceptance_path, upstream_acceptance_path] + source_paths
+    source_before = snapshot(source_paths_with_markers)
+    assert_stable(source_paths_with_markers, source_before)
+
+    # Only after the whole-file marker SHA and complete source closure pass, inspect raw inputs.
+    collector = run_dir / "collector"
+    paths = inventory_inputs(collector)
+    no_symlink_path(owner_path)
+    if not owner_path.is_file(): raise Reject("OWNER_STATE_MISSING")
+    stable_paths = paths + [owner_path] + source_paths_with_markers
+    before = snapshot(stable_paths)
     owner = read_json(owner_path)
     captured_pids = list(CAPTURED)
     if owner.get("status") != "STOPPED" or owner.get("owner_pid") != captured_pids[0]:
