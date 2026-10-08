@@ -1,12 +1,12 @@
-[BLOCKED] T-003b 全历史覆盖不足，继续有界采集
-结论：当前新采样仅覆盖首个pair的1,000块空窗口；对91-pair总体仍证据不足。
-证据：Tenderly成功返回0条；PublicNode 91-address查询403；Blockscout v2/getLogs两次TLS EOF，IDs见统一ledger。
-下一步：按已取得的known-swap事件级证据补充交易画像；继续有界采集扩大覆盖，保留来源分别计数。
+[BLOCKED] T-003b 全历史覆盖不足，已进入30天有界采集
+结论：91个当前pair的近cutoff 210,000连续块样本检出260条Swap日志；旧factory与更早历史仍未覆盖。
+证据：Tenderly 210窗成功，累计228 tx；known 5-pair tx有部分同块USDC估值、完整费用，整tx净利仍未知。
+下一步：从外置checkpoint继续向30天估计边界反向采集；逐窗raw/ledger IDs已留存，可断点续跑。
 待批：只有需The Graph API key交叉核对时才由用户申请免费key；主来源扫描不依赖它。
 
 ## 冻结窗口与实际请求
 
-Base cutoff 为 block `52344937`，hash `0xc8bc5220ca9fa49be2e367dbdee3cb621aefe9d8e631873bb4da53c5ee2d91aa`。高度由 `base_public` 的 `eth_blockNumber` request `ea42c8e8195442a79925fa59119bfe82` 取得；hash 由 `alchemy_base` 兜底 `eth_getBlockByNumber` request `aa57d88b1ac84972b31169fe8aa2bfbb` 取得，ledger 明记 `reason=all_public_failed`。Tenderly head `52345018` request `8a58a944938e4d278e7200283f84ba71`，高于 cutoff。
+Base cutoff 为 block `52344937`，hash `0xc8bc5220ca9fa49be2e367dbdee3cb621aefe9d8e631873bb4da53c5ee2d91aa`。高度由 `base_public` 的 `eth_blockNumber` request `ea42c8e8195442a79925fa59119bfe82` 取得；hash 由 `alchemy_base` 兜底 `eth_getBlockByNumber` request `aa57d88b1ac84972b31169fe8aa2bfbb` 取得，ledger 明记 `reason=all_public_failed`。Tenderly head `52345018` request `8a58a944938e4d278e7200283f84ba71`，高于 cutoff。截止块时间戳经 pool request `841ef6c987c64880b0d97ae903350ee3` 复核为 `1791479221`（2026-10-08 17:07:01 UTC）。30天秒数折算 `1,296,000` blocks（按2秒/block近似），估计首块边界 `51048938`；实际按时间戳二分得到的精确起始块尚未核验。
 
 正式请求均由合并后的 T005 `RpcPool.from_env` 发出，实际 request/attempt 事件唯一台账为 `/Volumes/My Passport/Local-Migrations/base-research-data/shared/base_rpc_requests.jsonl`。本轮证据如下：
 
@@ -19,21 +19,43 @@ Base cutoff 为 block `52344937`，hash `0xc8bc5220ca9fa49be2e367dbdee3cb621aefe
 
 单 pair × 1,000 blocks 的成功空结果已落盘：`/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/cutoff-52344937/coverage.json`、`raw_pages.jsonl`。另有新增失败请求记录 `additional_attempts.jsonl`。该局部窗口已完整回答“此pair在这1,000块内没有匹配事件”，不能推广到其他pair或历史总体。目录当前仅约 7 KB，远低于 5 GB任务上限。
 
+## 当前factory近cutoff十窗口样本
+
+在同一冻结cutoff下，使用91个当前pair地址 OR-filter 与 SwappedExactAmountOut topic，Tenderly顺序请求10个不重叠、每个1,000块的窗口 `[52334938,52344937]`。10/10请求成功，共返回11条日志、11个不同txHash、11个不同pair；空窗口和各页request/attempt ID、摘要与raw页保存在 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/recent30d-checkpoint-10w/`。断点 `next_block_exclusive=52334937`，无需重取已完成范围。此为91个已知当前pair在近端10,000块的样本，不能外推全历史或旧factory。
+
+对11笔交易中3笔抽样请求receipt，均 `status=1`。3笔中2笔 `tx.from=0xe9ae255753d563ff9090fa3ad4a71be09f807b57`、called contract `0xffbb7b7a097e4e22fd065bb368d495394d9b9634`；第3笔为另一from和called contract。故receipt子样本 `n=3` 的tx.from与called contract样本top-1份额各为2/3；未查询其余8笔meta，不能外推总体。3笔可见的 L2 execution + L1 fee 小计分别为 `6,669,716,406,419`、`5,257,270,730,075`、`10,053,191,055,035` wei；receipt未提供operatorFee，故完整gas费用及net仍null。receipt raw与ID见外置 `receipt-sample.json`。
+
+随后由 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/recent30d-progress/state.json` 续扫200个连续1,000块窗口 `[52134938,52344937]`，全部成功；与前述独立十窗相邻且不重叠。此200窗返回249 logs、217 distinct tx、36个pair；18笔tx含多条目标pair日志，共50条日志属于这些多事件tx。合并这200窗和相邻十窗后覆盖 `[52134938,52344937]` 共210,000 blocks；10窗摘要为11 logs/11 tx，范围与checkpoint见两个外置state文件。第二个100窗批次(窗口101–200)新增131 logs；主checkpoint的 `next_upper_inclusive=52134937`。
+
+跨度能力probe：91地址OR的1,000块known-swap窗口 `[51666408,51667407]` 成功返回6条日志/2笔tx（request `fbeccc376c4c4416b24651da584afe14`）；其中known tx有5个pair事件，另有 block `51667404` 一笔1-pair交易。10,000块probe 返回 JSON-RPC `-32602`（request `e4e68c035273418d8da44d62324d0ddd`），2,000块probe同样 `-32602`；二者均无成功raw。故当前仅将1,000块记为91-address filter的实测有效跨度，不把较大跨度失败解释为整体不可采。
+
 ## 已知历史成交与竞争者画像（有限窗口事件级佐证）
 
 T-003c 对 pair `0xf5ff76acf3a54fb8ffe75b31a4aff85e25ce48d9` 的 1,000-block 窗口 `[51666424,51667423]` 保存了1条日志；其中十块子窗 `[51666919,51666928]` 包含 block `51666924` 的已知swap。T-003c 的 Tenderly 原始页位于 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003c/raw-pages/pair_swap_1000/base_tenderly.json`，窗口审计位于 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003c/comparison/live_source_audit.json`。Blockscout TLS EOF、PublicNode 403；该窗口没有第二个成功来源。
 
 旧 T-003 Alchemy 样本 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003/base_pair_swap_sample.json` 中只有 `raw_log`，缺原始响应 envelope、分页/cutoff 元数据和 request ID。T003c 按规范化 `(blockHash, transactionHash, logIndex, address, topics, data)` 字段核对后，两份已取得的 scope 样本各有1条且事件字段相等（canonical event hash `33b98b12…59869b58`）。这只是事件级相等佐证，不是两个完整来源窗口对账完成；其余窗口仍分别列示，不合并计数。
 
-已知交易 `0x401754b59462903c1b2927f10612219a8ff0bbc6e60b2c4032687b63aa5aca2a` 的首轮样本记录 `tx.from=0xe9ae255753d563ff9090fa3ad4a71be09f807b57`、被调用合约 `0x7452b6d152d768e9850fb2799fcf388d23b6ee42`，同一交易包含5个当前factory pair swap事件。L2费用 0.017510844 native、L1 fee 0.00000000450841093 native，operator fee未知，因此总gas成本/net PnL仍null；同块DEX/USD价格缺失，记录为unpriced。原始文件：`/Volumes/My Passport/Local-Migrations/base-research-data/T-003/base_pair_swap_sample.json` 与 `base_pair_swap_fee_breakdown.json`。
+已知交易 `0x401754b59462903c1b2927f10612219a8ff0bbc6e60b2c4032687b63aa5aca2a` 的首轮样本记录 `tx.from=0xe9ae255753d563ff9090fa3ad4a71be09f807b57`、被调用合约 `0x7452b6d152d768e9850fb2799fcf388d23b6ee42`，同一交易包含5个当前factory pair swap事件。原始日志及费用分项在 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003/base_pair_swap_sample.json` 与 `base_pair_swap_fee_breakdown.json`；五个pair原始amount如下，所有值均按事件原始单位：
 
-竞争者画像的可核 scope 目前仅为这1笔交易：成功清算交易分母 `n=1`；其中多pair批量交易 `1/1`（5个pair事件），按观察到的交易计数，executor `tx.from` 与 called contract 的样本 top-1/top-3/top-5 份额均为 `100%`（各自只有1个观察实体），不能外推总体。交易级费用字段仅见 L2 execution 17,510,844,000,000 wei 与 L1 fee 4,508,410,930 wei；operator fee 缺失，未知费用保持 null，不把整笔gas重复摊给5个pair。当前 priced 分母 `n=0`，净利 median/P90 无法计算，unpriced 事件计数为1笔；盈利到成交间隔也未知，距上次auction的3,156,190秒不等于可盈利持续时间。T-003b 新增近 cutoff pair 窗口为0条，不改变上述已知成交样本分母。
+| pair | tokenIn → tokenOut（已证部分） | amountOut | amountInMax | amountIn |
+|---|---|---:|---:|---:|
+| `0xf5ff76acf3a54fb8ffe75b31a4aff85e25ce48d9` | WETH → `przUSDC`（6 decimals，asset=USDC） | 6,713 | 8,794,866,605 | 8,794,849,885 |
+| `0xbbc7d59a92f5641a0b758ef5e98edddf9b41dde3` | WETH → `0xaf2b22b7155da01230d72289dcecb7c41a5a4bd8`（decimals/定价未知） | 9,085 | 100 | 100 |
+| `0xfd119d968acbb7e3aba06a9d91d8fbfab4d04287` | tokenIn/out未知 | 56,897 | 14,196,237,394,480 | 14,192,434,491,347 |
+| `0xc6d58dbff6b5d2fac5af9d7991db5a689c488719` | tokenIn/out未知 | 8,155 | 1,302 | 1,302 |
+| `0x1f1ce1cf09862aa4d43650fc4638c54ba810794c` | tokenIn/out未知 | 6,887 | 20,468,348,125 | 20,466,032,177 |
+
+同块查询确认 `przUSDC` 的 `asset()` 是 Base USDC，`convertToAssets(6713)=6713` raw；fee-500 Uniswap v3 WETH/USDC pool `0xd0b53d9277642d899df5c87a3966a349a798f224` 在 block-end 的 `slot0` midprice约 `2759.34333 USDC/WETH`。据此仅能标记pair1输入约 `0.000024268 USDC`、输出 `0.006713 USDC`，单腿mark差额约 `0.006688732 USDC`；这不是可执行报价或整笔gross profit。pair2虽已取到token address，decimals/价格未知；pair3–5的tokenIn/out地址尚未取得，不能汇总五腿全部价值。报价证据与request IDs见 `/Volumes/My Passport/Local-Migrations/base-research-data/T-005/knownswap_token_structure_quote.json`；该midprice是block-end状态，不代表tx执行时可成交深度，也未把USDC称为USD。
+
+T003c在同block读取OP L1Block `operatorFeeScalar=0`、`operatorFeeConstant=0`；因此此笔交易的 operator fee 可证为0。完整交易gas= L2 execution `17,510,844,000,000` wei + L1 fee `4,508,410,930` wei = `17,515,352,410,930` wei。按同一block-end WETH/USDC midprice折算约 `0.048330871 USDC`，但整笔tx的五腿总收入未完整定价，故整笔gross/net PnL继续null；该block费用结论不外推其他高度。参数读取、request IDs/raw见 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003c/operator_fee_params_block_51666924.json`。协议费机制来源：[OP Isthmus L1Block](https://github.com/ethereum-optimism/specs/blob/main/specs/protocol/isthmus/predeploys.md)、[Base derivation spec](https://docs.base.org/base-chain/specs/protocol/consensus/derivation)。
+
+竞争者画像按scope分开：known-swap单笔tx样本 `n=1`，批量多pair `1/1`（5个pair事件），样本内tx.from/called contract top-1/3/5为100%，不外推总体；近cutoff 210,000块样本为260条logs、228 distinct tx，receipt meta仅抽查首10窗的3笔，2/3来自同一tx.from和called contract。主样本priced tx分母仍为0，整笔净利median/P90不能计算，完整tx-level unpriced计数为1笔；近端样本尚未抽价。盈利到成交间隔没有状态性证据，距上次auction的3,156,190秒不等于可盈利持续时间。
 
 ## Factory历史与覆盖边界
 
 当前官方Base部署页列factory `0x8557a9a33b573dc4403708c5a8746a52648374ea`；当前factory已有91-pair清单，code首次区块首轮记录为 `14506825`。官方部署材料没有排除旧版 Tpda factory；Blockscout创建记录请求尚未成功，故旧factory仍unknown。全factory PairCreated 与91个pair的部署到cutoff连续扫描未完成。T003c known-swap 对账尝试的 Blockscout request `1b34…` TLS EOF、PublicNode requests `d806…`/`a5a…` 403；成功的 Tenderly 请求 `ab1d…` 保存上述原始页，不能代表全窗口的多源完成对账。
 
-公共 `eth_getLogs` 在有界窗口有成功样本：T-003b Tenderly 的单pair近cutoff 1,000块请求返回0条；T003c Tenderly 在另一个pair的1,000块 known-swap 窗口返回1条。T003b Blockscout 两次 TLS EOF、PublicNode 91-address 请求403；T003c 对目标窗口 Blockscout TLS EOF、PublicNode 403。仅从factory首码区块到cutoff约37.8m blocks；按1000块步长，仅factory日志过滤就约37,837个窗口请求，尚未计入pair swap filters、分页、重试和来源对账；这是规模估算，不是永久任务上限。后续依据实测事件密度和统一ledger调用速度续采；3,000次为初始pilot checkpoint，不作为不可继续的硬上限。
+公共 `eth_getLogs` 在有界窗口有成功样本：Tenderly 的91地址OR+topic 1,000块窗口连续210次成功，共260 logs/228 tx；T003c另一个pair的known-swap单pair窗口1,000块返回1条。T003b Blockscout两次TLS EOF、PublicNode 91-address请求403；T003c目标窗口Blockscout TLS EOF、PublicNode 403。Tenderly 2,000与10,000块probe均返回JSON-RPC `-32602`，另有T005的10,000块probe同为`-32602`（request `f432d059693848859a5417f6bc488d3d`）；错误原因未明，不能据此认定跨度上限或历史整体不可采。仅从factory首码区块到cutoff约37.8m blocks；按1000块步长，仅factory日志过滤就约37,837个窗口请求，尚未计入pair swap filters、分页、重试和来源对账；这是规模估算，不是永久任务上限。当前按实测有效的1,000块/次从cutoff向30天估计边界推进；3,000次为初始pilot checkpoint，不是不可继续的硬上限。
 
 ## 六问当前回答
 
@@ -44,4 +66,4 @@ T-003c 对 pair `0xf5ff76acf3a54fb8ffe75b31a4aff85e25ce48d9` 的 1,000-block 窗
 5. 失败损失：失败交易与完整交易成本样本不足，unknown。
 6. 为什么比现有执行者更适合：暂无因果/延迟位置优势证据；当前仅观察到至少一笔多pair调用。
 
-The Graph仅可作辅助计数；如确需API key，用户自行申请免费key。本轮没有注册账号或付费服务。下一交付需补：T003c同窗跨源结果、更多可核真实清算、交易meta、明确的sample分母与逐source覆盖；任何不同源日志均保持分列争议，禁止取并集冒充全量。
+The Graph仅可作辅助计数；如确需API key，用户自行申请免费key。本轮没有注册账号或付费服务。当前续扫state为 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/recent30d-progress/state.json`，`next_upper_inclusive=52134937`，从该高度继续向估计首块 `51048938` 反向；每页raw、query边界、request/attempt ID与sha256均落盘，按100-window批次推进并保存断点。30天首块仍按2秒/block估算，精确边界未通过时间戳二分验证；完成后再评估更早历史。不同来源日志分别计数，禁止取并集冒充全量。
