@@ -404,7 +404,7 @@ class TestT007CandidateCoverage(unittest.TestCase):
         # 7. Verdict and report verification
         verdicts = payload["dynamic_verdicts"]
         self.assertIn("VERIFIED_FULL_WHITELIST_COVERAGE(ratio=1.0000, delta=0)", verdicts["verdict_whitelist_match"])
-        self.assertIn("NORMALIZED_LEG_FORMAT_MATCH_UNDER_9C_DECLARATION(ratio=1.0000, executable=7/7, delta=0)", verdicts["verdict_adapter_executable"])
+        self.assertIn("NORMALIZED_LEG_FORMAT_MATCH_UNDER_9C_DECLARATION(ratio=1.0000, format_match=7/7, delta=0)", verdicts["verdict_adapter_executable"])
         self.assertIn("无法折算为实际报价或$/h利润", verdicts["topology_economic_statement"])
 
         # Check output files exist in tmp_dir
