@@ -1,0 +1,67 @@
+# T-004 Morpho Blue Base 清算普查（首轮证据）
+
+## 结论
+
+当前只能给出**证据不足**：可复核到一笔成功交易中的 3 个 `Liquidate` 事件，属于同一 market、同一 caller。离线复核显示 caller USDC 净变化为 0、WETH token 净变化为 0；Deposit/Withdrawal 的包装/解包净额对应 `−0.315864516508456037 ETH`，另有外层交易 gas，并向 `0x52aa…e4e497` 转出 899.182993 USDC。收款方用途、同块可达估值及完整 native value 流未证实，因此净利未知；不外推到全市场、日收入或竞争者集中度。
+
+## 合约与事件定义
+
+本轮目标合约为 Base Morpho Blue `0xbbbbbbbbbb9cc5e90e3b3af64bdaf62c37eeffcb`（地址由任务给定）。Morpho 官方仓库的 [`EventsLib.sol`](https://github.com/morpho-org/morpho-blue/blob/main/src/libraries/EventsLib.sol) 声明：
+
+```solidity
+event Liquidate(
+    Id indexed id,
+    address indexed caller,
+    address indexed borrower,
+    uint256 repaidAssets,
+    uint256 repaidShares,
+    uint256 seizedAssets,
+    uint256 badDebtAssets,
+    uint256 badDebtShares
+);
+```
+
+官方 [`Morpho.sol`](https://github.com/morpho-org/morpho-blue/blob/main/src/Morpho.sol) 在清算执行路径发出该事件，并把抵押品转给 caller，再调用可选清算回调。按事件签名本地计算并与真实日志 topic0 一致的值是 `0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41`。事件中的 market ID 和 caller、borrower 是 indexed 字段；偿还与抵押品金额在 data 中。
+
+## 近期样本与回执
+
+经统一 `RpcPool` 成功读取的完整过滤窗口为区块 `52345896–52346895`（1,000 块），来源 `base_publicnode`，请求 ID `1513126faa674d578564f8dabe4334eb`。结果 3 条 `Liquidate` 都发生在区块 `52346290`、同一交易 `0x214dee8ea2a7a8da16a8a3ad841f60619e1710a1c515fbbde2ad8d35baddccd1`、同一个 market `0x8793cf302b8ffd655ab97bd1c695dbd967807e8367a65cb2f4edaf1380ba1bda`，caller 为执行合约 `0xd12810b19b596347a3afac206d3ca65d08594b3f`。交易发起地址是 `0xacb1aa42c2b87398005f130f110fb4a7d47294e0`，外层目标是 `0x583dcfef0d240dc80753f0f0b26513fee27d9b77`。
+
+| logIndex | borrower | repaid USDC | seized WETH | bad debt |
+|---|---|---:|---:|---:|
+| `0x54e` | `0xaf59c87dda1566cbfe4b8acc1822ff2f550f4eed` | 3,146.713284 | 1.364203631854285442 | 0 |
+| `0x55a` | `0xb788923aed19a3f3e988c530f5001cebab97b31f` | 51.310397 | 0.022244742968327392 | 0 |
+| `0x55e` | `0xdf977f65caaabe7da1fb760ef5c5f19c121c81bd` | 9.952457 | 0.004314716384027518 | 0 |
+| **合计** | 3 个 | **3,207.976138** | **1.390763091206640352** | **0** |
+
+表内 USDC/WETH 数量按常见 6/18 decimals 约定显示；本轮没有单独调用两 token 的 `decimals()`，原始值及完整 Transfer 日志保存在外置数据目录。代币只按 Transfer 的合约地址辨认：WETH `0x4200000000000000000000000000000000000006`、USDC `0x833589fcd6edb6e08f4c7c32d4f71b54bda02913`。逐笔 `Liquidate` 的 USDC 偿还额都与 `caller → Morpho` 的 USDC Transfer 相等；WETH seized 额都与 `Morpho → caller` 的 WETH Transfer 相等。
+
+同一成功回执有 40 条日志，`gasUsed=1,489,489`、`effectiveGasPrice=22,436,555 wei`，gas 成本 `33,419,001,870,395 wei`，L1 data fee `322,334,561,761 wei`，合计链费 `33,741,336,432,156 wei = 0.000033741336432156 ETH`。换成美元仍需同块 ETH/USD 价格。
+
+回执中的 route 有两个同一池地址 `0x72ab388e2e2f6facef59e3c3fa2c4e29011c2d38` 的 V3 `Swap` 事件，topic0 与本仓库配置签名 `Swap(address,address,int256,int256,uint160,uint128,int24,uint128,uint128)` 一致：第一笔池收 1.775419388202084512 WETH、付 4,272.710206 USDC；第二笔池收 165.551075 USDC、付 0.068791780486988123 WETH。相邻真实 Transfer 与两笔事件 amounts 完全匹配。这是该交易实际兑换量，不是本研究者可达的实时报价。执行合约另向 `0x52aa899454998be5b000ad077a46bbe360f4e497` 转出 899.182993 USDC；收款方的角色与交易外关系未确认，不能把它命名为费用、利润或套利收益。
+
+逐地址、逐币核算显示 caller 的 USDC 流入与流出都为 raw `8,383,976,486`，净值为 0：流入由 Morpho FlashLoan `4,111,266,280` 与第一笔 swap `4,272,710,206` 构成；流出由 Morpho liquidation repayment `3,207,976,138`、等额 flash loan 归还 `4,111,266,280`、转给 `0x52aa…e4e497` 的 `899,182,993`、交给 route 的 `165,551,075` 构成。WETH Transfer 收入 `1,459,554,871,693,628,475 wei`（清算所得 `1,390,763,091,206,640,352` 加 route 返回 `68,791,780,486,988,123`），支出 `1,775,419,388,202,084,512 wei`。WETH `Deposit` 为 caller 包装 `384,656,296,995,444,160 wei` 原生 ETH，精确补齐第一笔 swap 输入超过清算所得的部分；`Withdrawal` 解包 route 返回的 `68,791,780,486,988,123 wei`。因此 caller WETH token 净变化为 0，Deposit/Withdrawal 所表示的 native ETH 净变化为 `−315,864,516,508,456,037 wei`。这是可复核的执行现金流，但不是完整交易 PnL：没有证明 `0x52aa…` 与 caller 或最终收款人的关系，也没有取得同块外部可达估值/完整 native value 变化；gas `0.000033741336432156 ETH` 由外层交易 EOA 支付。额外 ETH 资本需求已由 Deposit 事件证实。
+
+Morpho `FlashLoan` 为 4,111,266,280 raw USDC，回执 logIndex `0x566` 的 caller→Morpho USDC Transfer 完全等额归还。Morpho `AccrueInterest` 与同块 IRM `BorrowRateUpdate` 指向同一个 market：旧 borrow rate `1,548,610,355`，应计利息 `1,717,736` raw、fee shares 为 0，更新后的 rate `1,512,068,680`。核心合约在回执中只有这一个 market ID 的 FlashLoan、AccrueInterest 与三条 Liquidate 事件，未见第二个 market 的核心事件。Transfer/Swap/Deposit/Withdrawal 的逐地址有符号 delta 见外置 `meta/receipt_address_deltas.json`。样本中 3 个 `Liquidate` 不是 3 笔独立交易，不能用来推断可靠的执行者份额、规模分布或长尾市场延迟。
+
+## 覆盖范围与数据质量
+
+- 成功的近期日志过滤区间只有 1,000 块。另一次尝试从 `52336896–52337895` 拉取 10,000 块扩展窗口的首个 1,000 块时，`base_publicnode` 返回 HTTP 403，停止继续探测；没有用 Alchemy 历史扫。
+- Base head 在本轮取到 `52346895`。它只用于选取近期窗口；没有取交易时间戳，日志的区块号是可核对的时间定位证据。
+- 本轮报告的是一个单次窗口、单一来源；没有第二来源完成逐条对账。没有全历史地址/市场清单、资产价格、执行者整体去重，因此低频市场及无人清算市场仍未知。
+- 共享账本路径发生调用参数偏差：RpcPool 的参数要求 snapshot `.json` 路径，客户端另派生 `.jsonl` event ledger；本轮误将 `.jsonl` 作为 snapshot 参数，可能覆盖原 event ledger。根指挥与 T005 已获知并在处理；本报告保留外置 raw/meta 与已返回的请求 ID，不把缺失 ledger 行补造为零，也不伪造失败请求 ID。后续请求改用 T005 指定的 snapshot 路径。
+
+## 外置数据与复现记录
+
+数据放在 `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/`：
+
+- `raw/recent_1000_logs.json`：三条原始 `Liquidate` RPC 日志。
+- `raw/receipt_214dee8ea2a7a8da16a8a3ad841f60619e1710a1c515fbbde2ad8d35baddccd1.json`：成功交易 receipt，含完整 Transfer 日志。
+- `meta/recent_1000_meta.json`、`meta/recent_10000_meta.json`、`meta/receipt_meta.json`、`meta/receipt_transfer_analysis.json`、`meta/receipt_address_deltas.json`、`meta/head_meta.json`：查询参数、路由、返回 ID、原始回执派生的 signed deltas 和路径偏差记录。
+- `checkpoint/`：为后续续查保留位置；本轮没有完整历史游标可恢复。
+
+本轮顶层 RpcPool 操作 6 次：1 次 head、2 次 logs（第二次在首个 1,000 块失败停止）、3 次 receipt 请求（样本 3 条事件共用同一 tx，重复收据调用已经如实保留）。可回溯的请求 ID 为 head `17bdad9bf0ea4380b992601a94153f22`、成功日志 `1513126faa674d578564f8dabe4334eb`、receipt `f76f407a37c2458dbfaa7330adbd976a` / `a8e2c20aa5b24a27849c28e8eda1c446` / `cb3ebeb842df4504bcddd531818c9734`。失败日志操作的错误没有返回 request ID。首个可确认运行时间下界为 `2026-10-08T18:11:46Z`，最后一次 receipt metadata 时间为 `2026-10-08T18:13:21Z`；精确首请求时刻因 ledger 参数偏差不能复原。
+
+## 下一步
+
+若要回答长尾、集中度和扣费后正利润，至少需获得可用的免费地址级历史索引源或补齐可用的公共历史日志端点，再扩展至 20–50 笔独立清算交易；之后对关键交易核对同块 collateral/loan 价格、真实 swap 收支与链费。短样本不外推。
