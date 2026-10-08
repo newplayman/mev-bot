@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "generated_for": "T-001 PoolTogether V5 address handoff",
+  "sources": {
+    "official_deployments_base": "https://dev.pooltogether.com/protocol/deployments/base/",
+    "official_deployments_optimism": "https://dev.pooltogether.com/protocol/deployments/optimism/",
+    "official_pair_factory_abi": "https://dev.pooltogether.com/protocol/reference/liquidator/tpdaliquidationpairfactory/",
+    "official_pair_abi": "https://dev.pooltogether.com/protocol/reference/liquidator/tpdaliquidationpair/",
+    "official_router_abi": "https://dev.pooltogether.com/protocol/reference/liquidator/tpdaliquidationrouter/",
+    "base_official_subgraph_config": "https://github.com/GenerationSoftware/pt-v5-subgraph/blob/main/subgraph.base.yaml"
+  },
+  "chains": {
+    "base": {
+      "chain_id": 8453,
+      "rpc_check": {
+        "provider_alias": "Alchemy Base (env variable RPC_BASE_ALCHEMY_HTTP)",
+        "head_block_hex": "0x31eb15e",
+        "factory_code_bytes": 4369,
+        "factory_runtime_code_sha256": "393cc4d9eb8c9af1be8531e4b9a27367e25ed7e194b892e141e96ef129a0e452",
+        "result": "code_present"
+      },
+      "factory": {
+        "name": "TpdaLiquidationPairFactory",
+        "address": "0x8557a9a33b573dc4403708c5a8746a52648374ea",
+        "deployment_block": null,
+        "deployment_block_status": "not independently verified; official subgraph startBlock is an indexing boundary, not a deployment block",
+        "subgraph_start_block": 14506826,
+        "pair_created_event": "PairCreated(address,address,address,address,uint64,uint192,uint256)",
+        "pair_created_indexed": ["pair", "tokenIn", "tokenOut"],
+        "pair_created_topic0_documented_uint64": "0x57c71cbcfa37f75c7ca5e8ceac93556a3d5f068376e5257a50127214ea2ed966",
+        "pair_created_topic0_subgraph_uint256": "0x22c794050e13625d95d1c92f7bf5f5ae90d861f536ed7ffcf5a6c375698ef189",
+        "pair_created_signature_conflict": "official factory docs/BaseScan ABI say uint64; official subgraph.base.yaml declares uint256. Confirm raw onchain topic0 before historical bulk scan."
+      },
+      "router": {
+        "address": "0xa9c937a0d1d22ad79099aea10efa62a270dfc22c",
+        "subgraph_start_block": 14506826,
+        "swapped_event": "SwappedExactAmountOut(address,address,address,uint256,uint256,uint256,uint256)",
+        "swapped_indexed": ["liquidationPair", "sender", "receiver"],
+        "swapped_topic0": "0xc3e764298a9fad13823b73a0d08df8366d14e2b62920b94b42c635f0ddd0d7b4"
+      },
+      "pair_event": {
+        "name": "SwappedExactAmountOut",
+        "signature": "SwappedExactAmountOut(address,address,uint256,uint256,uint256,bytes)",
+        "indexed": ["sender", "receiver"],
+        "topic0": "0x6abc2d6699315cdd965afdaa01e9bfd32b512397f6ed431a17b64af87b2c3555",
+        "coverage_note": "Use pair logs as the primary liquidation source; router logs omit direct pair calls."
+      },
+      "history_note": "Official current deployments page identifies this as the Base factory. Earlier factory history / migration has not been fully established; inspect PairCreated logs across the full verified history before declaring completeness."
+    },
+    "optimism": {
+      "chain_id": 10,
+      "factory": {
+        "name": "TpdaLiquidationPairFactory",
+        "official_page_address": "0x80F86691632d9863E6bCaa472e5c34574F77c7D1",
+        "deployment_block": null,
+        "deployment_block_status": "not verified"
+      },
+      "rpc_check": {
+        "configured_provider_alias": "RPC_OP_ALCHEMY_HTTP",
+        "reported_chain_id": "0x2105 (8453)",
+        "result": "provider chain mismatch; this RPC check does not verify Optimism address code",
+        "factory_code_bytes_at_reported_provider": 0
+      },
+      "status": "unverified; do not begin census against this address until a chain-10 RPC confirms code and address/version"
+    }
+  },
+  "abi_evidence": {
+    "PairCreated": "Official factory docs/BaseScan ABI: event PairCreated(TpdaLiquidationPair indexed pair, ILiquidationSource source, address indexed tokenIn, address indexed tokenOut, uint64 targetAuctionPeriod, uint192 targetAuctionPrice, uint256 smoothingFactor). Official subgraph.base.yaml uses uint256 instead of uint64 for targetAuctionPeriod; resolve against raw log topic0.",
+    "pair_SwappedExactAmountOut": "event SwappedExactAmountOut(address indexed sender, address indexed receiver, uint256 amountOut, uint256 amountInMax, uint256 amountIn, bytes flashSwapData)",
+    "router_SwappedExactAmountOut": "event SwappedExactAmountOut(TpdaLiquidationPair indexed liquidationPair, address indexed sender, address indexed receiver, uint256 amountOut, uint256 amountInMax, uint256 amountIn, uint256 deadline)"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "task": "T-001",
+  "date": "2026-10-09",
+  "budget_initial_calls": 3000,
+  "rate_limit_per_endpoint_rps": 0.5,
+  "providers": {
+    "alchemy_base_alias_RPC_BASE_ALCHEMY_HTTP": {
+      "calls_confirmed_from_visible_output": 11,
+      "method_breakdown": {"eth_getCode": 5, "eth_blockNumber": 5, "eth_chainId": 1},
+      "verified_chain_id": "0x2105",
+      "notes": "No RPC URL or key recorded."
+    },
+    "alchemy_op_alias_RPC_OP_ALCHEMY_HTTP": {
+      "calls_confirmed_from_visible_output": 5,
+      "method_breakdown": {"eth_getCode": 2, "eth_blockNumber": 2, "eth_chainId": 1},
+      "reported_chain_id": "0x2105",
+      "notes": "Despite variable name, endpoint responds as Base chain 8453; no Optimism data conclusion drawn."
+    },
+    "public_base_mainnet.base.org": {
+      "calls_confirmed_from_visible_output": 1,
+      "method_breakdown": {"eth_getCode": 1},
+      "result": "HTTP 403"
+    },
+    "public_mainnet.optimism.io": {
+      "calls_with_observed_result": 0,
+      "result": "diagnostic request produced no output before tool yield; exact request completion unknown"
+    },
+    "public_diagnostic_batch": {
+      "attempted_calls_min": 8,
+      "attempted_calls_max": 10,
+      "methods": ["eth_blockNumber", "eth_getCode", "eth_call", "eth_getLogs", "eth_chainId"],
+      "result": "tool returned no output; count range includes conditional eth_getLogs and follow-up chainId checks"
+    }
+  },
+  "accounting": "Counted successful visible Alchemy method calls and explicit public Base 403; two diagnostic attempts with silent tool output are conservatively disclosed as an attempted-call range instead of being omitted. Total submitted requests therefore 25-27, far below 3000."
+}
