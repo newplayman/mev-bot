@@ -1,8 +1,12 @@
-[BLOCKED] T-003b 30天有界采集因公共RPC传输故障暂停；不据此否定路线。
-结论：91个当前pair已覆盖近cutoff连续341,000块、411条Swap日志；全历史与旧factory仍未覆盖。
-证据：已知5-pair交易receipt证明0.087737 USDC实际换得31,793,185,999,432 wei WETH；最终ETH收款归属/净利未知。
-下一步：公共Tenderly恢复后从断点block 52003937重试，继续至约30天边界；逐窗raw与ledger IDs已留存。
-待批：如需The Graph API key交叉核对，由用户自行申请免费key；本轮未注册或付费。
+[BLOCKED] T-003b Blockscout PRO Base与OP地址日志首探均在TLS阶段失败，未获得响应页；停止本阶段采集。
+结论：既有91-pair样本仅覆盖近cutoff 341,000块/411条Swap日志；全历史、旧factory及20–50笔近期交易画像仍未完成。
+证据：Blockscout PRO Base首探SSLEOF；授权OP factory页请求亦SSLEOF，request `0fe1005aae414559a880d6f545729610`，未获得cursor、logs或credit header。
+下一步：保留历史断点和失败raw/meta；待服务端TLS可达后由一级决定恢复，现有数据不支持整体盈利分布。
+待批：无key或付费待批；PRO credits余额与单页扣费未知。
+
+## R-008 Blockscout PRO smoke-check
+
+首次Base PRO page失败证据已由T-005记录：地址 `0xf5ff76acf3a54fb8ffe75b31a4aff85e25ce48d9`，request `7bea25f4c0dc490eaecdebf01b90348d` / attempt `1b944fa8086a4cba873dae3b2c7c3438`，错误 `URLError_SSLEOFError`。按一级授权仅补一次OP factory地址页（官方manifest地址 `0x80F86691632d9863E6bCaa472e5c34574F77c7D1`），经 RpcPool PRO方法请求 `0fe1005aae414559a880d6f545729610` / attempt `fb8364babd90440ab38106d57a45fd69`，同样 `URLError_SSLEOFError`。两个scope分别为Base旧pair地址页和OP factory地址页；两次都无HTTP body、分页cursor及credits header。OP失败记录在外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/blockscout_pro/op-smoke/attempt-001.json`。按R-008授权条件停止，不将旧公共RPC样本合并成PRO完整结果，也不作Base/OP coverage混称。
 
 收口补充：T-003c 仅用既有receipt离线确认闪贷本金等额归还，WETH解包额减完整链费为52,332,977,890 wei；native ETH最终归属仍未知。事件 amountIn 解码合计与实际PrizePool WETH转账有3,805,235,801 wei差异，原因未确证，因此下文block-end mark保留为估值对照，实际成本以receipt Transfer为准，不视为已实现净利。另两公共端点有限续跑复测仍为日志429/健康503，当前无法继续覆盖。
 
