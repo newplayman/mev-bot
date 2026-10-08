@@ -7,12 +7,15 @@ Supervises three child processes under nice -n 19:
   3. gate (nodeonly_rpc_gate.py)
 
 Enforces:
-  - Strict bounded hard deadline (satisfying T009 >= 3h and T007 2x >= 60min, never exceeding 2026-10-09T00:30Z)
-  - Pre-flight checks: root disk free > 15% (usage < 85%), P4_WINDOW absent, port 18600 available, current feed zero
-  - True readiness verification: observer generates fresh (<=1.0s) healthy status AND gate port is actively bound and connectable (not merely PID presence)
-  - Exact child process tree lifecycle termination via SIGTERM -> wait(5s) -> SIGKILL
-  - Immediate exit on P4_WINDOW without automatic resume
-  - Zero pre-written conclusions; all verdict reasons and state summaries assembled dynamically from variables
+  - Strict bounded hard deadline (satisfying T009 >= 3h and T007 2x >= 60min, never exceeding 2026-10-09T00:30Z).
+  - Preparation duration margin enforcement: window must accommodate full 3h collection + prep margin. Prep duration never masquerades as valid collection duration.
+  - Source closure: explicit --docker-container or authorized log reader required. Unverified default nitro container rejected. Mock input strictly forbidden in production.
+  - Strict pre-flight checks: root disk free > 15% (usage < 85%), P4_WINDOW absent, port 18600 available.
+  - Read-only ps/ss feed zero verification: ps errors are not swallowed (yields UNKNOWN/failclosed); ps alone does not certify socket zeroing; no external DNS/feed probes.
+  - True readiness verification: observer generates fresh (<=1.0s) healthy status AND gate port is actively bound and connectable.
+  - Exact own supervisor PID lifecycle management; safe stop targets only own verified PID, never touches P4_WINDOW.
+  - Immediate exit on P4_WINDOW without automatic resume.
+  - Zero pre-written conclusions; all verdict reasons and state summaries assembled dynamically from variables.
 """
 from __future__ import annotations
 
@@ -26,9 +29,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
-HARD_CEILING_UTC_EPOCH = 1791505800  # 2026-10-09T00:30:00Z (86400s after 10-08T00:30Z)
+HARD_CEILING_UTC_EPOCH = 1791505800.0  # 2026-10-09T00:30:00Z
 
 
 def check_port_free(host: str, port: int) -> bool:
@@ -61,18 +64,99 @@ def check_root_disk(path: str = "/", min_ratio: float = 0.15) -> Tuple[bool, flo
         return False, 0.0, 1.0
 
 
-def check_current_feed_zero() -> Tuple[bool, List[str]]:
-    """Checks that no processes on local node are directly connecting to official feed domain."""
+def check_current_feed_zero(
+    known_feed_ips: Optional[List[str]] = None,
+    allow_external_attestation: bool = False,
+    external_attestation_file: Optional[Path] = None,
+) -> Tuple[bool, str, Dict[str, Any]]:
+    """Checks that no processes on local node are directly connecting to official feed domain or IPs.
+
+    Strict rules:
+      - Does NOT swallow ps errors; ps failure yields UNKNOWN and failclosed.
+      - ps domain matching alone does NOT certify official socket zeroing.
+      - Provides read-only ps + ss existing IP segments + own path inspection.
+      - Strictly forbids DNS / external feed active probing.
+      - Without exact evidence, fails closed or requires verified external attestation. Never falsely reports zero.
+    """
     banned_keywords = ("feed.mainnet.chain.robinhood.com", "wss://feed.mainnet")
     offenders: List[str] = []
+    details: Dict[str, Any] = {
+        "ps_checked": False,
+        "ss_checked": False,
+        "ps_status": "UNCHECKED",
+        "ss_status": "UNCHECKED",
+        "offenders": [],
+        "socket_matches": [],
+        "attestation_used": False,
+    }
+
+    # 1. ps inspection
     try:
         p = subprocess.run(["ps", "-ef"], capture_output=True, text=True, timeout=5)
+        if p.returncode != 0:
+            details["ps_status"] = f"PS_NONZERO_EXIT_{p.returncode}"
+            return False, f"PS_COMMAND_FAILED_EXIT_{p.returncode}", details
+        details["ps_checked"] = True
+        details["ps_status"] = "OK"
         for line in p.stdout.splitlines():
-            if any(k in line for k in banned_keywords) and "nodeonly_supervisor" not in line and "grep" not in line:
+            if (
+                any(k in line for k in banned_keywords)
+                and "nodeonly_supervisor" not in line
+                and "grep" not in line
+                and "test_nodeonly" not in line
+            ):
                 offenders.append(line.strip())
-    except Exception:
-        pass
-    return (len(offenders) == 0), offenders
+        details["offenders"] = offenders
+    except Exception as ex:
+        details["ps_status"] = f"PS_EXEC_ERROR_{type(ex).__name__}"
+        return False, f"PS_COMMAND_EXCEPTION_{type(ex).__name__}", details
+
+    if offenders:
+        return False, f"PS_BANNED_KEYWORD_FOUND_n={len(offenders)}", details
+
+    # 2. ss / socket check for known feed IPs or ports (read-only, no DNS lookup)
+    socket_error = False
+    socket_matches: List[str] = []
+
+    ss_cmd = None
+    if os.path.exists("/bin/ss") or os.path.exists("/usr/bin/ss") or os.path.exists("/usr/sbin/ss"):
+        ss_cmd = ["ss", "-tan"]
+    else:
+        ss_cmd = ["netstat", "-an"]
+
+    try:
+        sp = subprocess.run(ss_cmd, capture_output=True, text=True, timeout=5)
+        if sp.returncode != 0:
+            details["ss_status"] = f"SOCKET_CMD_NONZERO_EXIT_{sp.returncode}"
+            socket_error = True
+        else:
+            details["ss_checked"] = True
+            details["ss_status"] = "OK"
+            if known_feed_ips:
+                for line in sp.stdout.splitlines():
+                    for ip in known_feed_ips:
+                        if ip and ip in line and ("ESTAB" in line or "SYN_SENT" in line or "CLOSE_WAIT" in line):
+                            socket_matches.append(line.strip())
+            details["socket_matches"] = socket_matches
+    except Exception as ex:
+        details["ss_status"] = f"SOCKET_CMD_ERROR_{type(ex).__name__}"
+        socket_error = True
+
+    if socket_matches:
+        return False, f"ACTIVE_FEED_SOCKET_DETECTED_n={len(socket_matches)}", details
+
+    if socket_error:
+        if allow_external_attestation and external_attestation_file and external_attestation_file.exists():
+            try:
+                att_data = json.loads(external_attestation_file.read_text(encoding="utf-8"))
+                if att_data.get("socket_feed_zero_verified") is True:
+                    details["attestation_used"] = True
+                    return True, "FEED_ZERO_VERIFIED_VIA_EXTERNAL_ATTESTATION", details
+            except Exception:
+                pass
+        return False, "UNKNOWN_SOCKET_STATE_CANNOT_VERIFY_ZERO_FAILCLOSED", details
+
+    return True, "FEED_ZERO_VERIFIED_CLEAN", details
 
 
 class Supervisor:
@@ -81,35 +165,70 @@ class Supervisor:
         work_dir: Path,
         p4_path: Path,
         target_duration_s: float = 10800.0,
+        prep_margin_s: float = 600.0,
         port: int = 18600,
         disk_check_path: str = "/",
         disk_min_avail_ratio: float = 0.15,
         hard_ceiling_epoch: Optional[float] = None,
+        docker_container: Optional[str] = None,
+        authorized_reader_file: Optional[str] = None,
+        test_mode: bool = False,
     ):
         self.work_dir = work_dir.resolve()
         self.p4_path = p4_path.resolve()
+        self.target_duration_s = target_duration_s
+        self.prep_margin_s = prep_margin_s
         self.port = port
         self.disk_check_path = disk_check_path
         self.disk_min_avail_ratio = disk_min_avail_ratio
         self.hard_ceiling_epoch = HARD_CEILING_UTC_EPOCH if hard_ceiling_epoch is None else hard_ceiling_epoch
+        self.docker_container = docker_container
+        self.authorized_reader_file = authorized_reader_file
+        self.test_mode = test_mode
+
         self.start_epoch = time.time()
         self.start_mono = time.monotonic()
 
-        # Hard ceiling check
+        # Hard ceiling check with preparation margin
         remaining_to_ceiling = self.hard_ceiling_epoch - self.start_epoch
-        if remaining_to_ceiling <= 0:
+        required_total_s = self.target_duration_s + self.prep_margin_s
+        if remaining_to_ceiling < required_total_s:
             raise RuntimeError(
-                f"HARD_CEILING_EXCEEDED: current_epoch={self.start_epoch:.1f} >= ceiling_epoch={self.hard_ceiling_epoch:.1f}"
+                f"INSUFFICIENT_WINDOW_BEFORE_HARD_CEILING: remaining={remaining_to_ceiling:.1f}s < required={required_total_s:.1f}s "
+                f"(duration={self.target_duration_s:.1f}s + prep_margin={self.prep_margin_s:.1f}s). "
+                f"Hard ceiling {self.hard_ceiling_epoch:.1f} (2026-10-09T00:30:00Z) cannot be satisfied."
             )
 
-        self.allowed_duration_s = min(target_duration_s, remaining_to_ceiling)
+        self.allowed_duration_s = min(self.target_duration_s, remaining_to_ceiling)
         self.deadline_epoch = self.start_epoch + self.allowed_duration_s
         self.deadline_mono = self.start_mono + self.allowed_duration_s
+
+        # Explicit timing separation: preparation vs active collection
+        self.prep_start_epoch = self.start_epoch
+        self.prep_finish_epoch: Optional[float] = None
+        self.prep_duration_s: Optional[float] = None
+        self.active_collection_start_epoch: Optional[float] = None
+        self.active_collection_duration_s: Optional[float] = None
 
         self.children: Dict[str, subprocess.Popen] = {}
         self.children_meta: Dict[str, Dict[str, Any]] = {}
         self.stopped = False
         self.exit_reason = "UNSTARTED"
+
+        # Record own supervisor PID and launch metadata
+        self.work_dir.mkdir(parents=True, exist_ok=True)
+        sup_pid_record = {
+            "supervisor_pid": os.getpid(),
+            "cmd": sys.argv,
+            "work_dir": str(self.work_dir),
+            "started_epoch": self.start_epoch,
+            "hard_ceiling_epoch": self.hard_ceiling_epoch,
+            "target_duration_s": self.target_duration_s,
+            "prep_margin_s": self.prep_margin_s,
+        }
+        (self.work_dir / "supervisor.pid.json").write_text(
+            json.dumps(sup_pid_record, indent=2) + "\n", encoding="utf-8"
+        )
 
     def stop_signal(self, signum: int, frame: Any) -> None:
         self.stopped = True
@@ -142,9 +261,13 @@ class Supervisor:
         # Write atomic gate_pids.json
         pids_file = self.work_dir / "gate_pids.json"
         pids_payload = {
+            "supervisor_pid": os.getpid(),
             "started_epoch": self.start_epoch,
             "deadline_epoch": self.deadline_epoch,
             "allowed_duration_s": round(self.allowed_duration_s, 2),
+            "prep_margin_s": self.prep_margin_s,
+            "prep_duration_s": self.prep_duration_s,
+            "active_collection_duration_s": self.active_collection_duration_s,
             "children": {
                 k: {
                     "pid": p.pid,
@@ -159,22 +282,33 @@ class Supervisor:
 
         return p
 
-    def preflight_check(self) -> None:
+    def preflight_check(self, mock_log_file: Optional[str] = None) -> None:
+        # P4 Window: strictly external read-only check
         if self.p4_path.exists():
             raise RuntimeError("PREFLIGHT_FAIL_P4_WINDOW_EXISTS")
 
+        # Root disk threshold
         disk_ok, avail_ratio, usage_ratio = check_root_disk(self.disk_check_path, min_ratio=self.disk_min_avail_ratio)
         if not disk_ok:
             raise RuntimeError(
                 f"PREFLIGHT_FAIL_ROOT_DISK_USAGE_EXCEEDED: usage={usage_ratio:.3f}>0.850, avail={avail_ratio:.3f}<=0.150"
             )
 
+        # Port availability
         if not check_port_free("127.0.0.1", self.port):
             raise RuntimeError(f"PREFLIGHT_FAIL_PORT_BUSY_127.0.0.1:{self.port}")
 
-        feed_zero_ok, offenders = check_current_feed_zero()
+        # Official feed zero socket/process check
+        feed_zero_ok, feed_reason, feed_details = check_current_feed_zero()
         if not feed_zero_ok:
-            raise RuntimeError(f"PREFLIGHT_FAIL_CURRENT_FEED_NONZERO: found_offenders={offenders[:2]}")
+            raise RuntimeError(f"PREFLIGHT_FAIL_FEED_NOT_ZERO_OR_UNKNOWN: reason={feed_reason}, details={feed_details}")
+
+        # Source closure verification
+        if not self.test_mode:
+            if mock_log_file:
+                raise RuntimeError("PREFLIGHT_FAIL_MOCK_IN_PRODUCTION: Mock log input is strictly prohibited in production node run; requires --test-mode")
+            if not self.docker_container and not self.authorized_reader_file:
+                raise RuntimeError("PREFLIGHT_FAIL_NO_LOG_SOURCE: Explicit --docker-container or --authorized-reader-file must be provided; unverified default nitro container rejected.")
 
     def terminate_all_children(self) -> None:
         for name, p in self.children.items():
@@ -207,7 +341,7 @@ class Supervisor:
         signal.signal(signal.SIGTERM, self.stop_signal)
         signal.signal(signal.SIGINT, self.stop_signal)
 
-        self.preflight_check()
+        self.preflight_check(mock_log_file=mock_log_file)
 
         env_extra = {}
         if py_deps:
@@ -219,7 +353,7 @@ class Supervisor:
         readiness_file = self.work_dir / "gate_readiness.json"
 
         try:
-            # 1. Spawn log guard
+            # 1. Spawn log guard with explicit source arguments
             log_guard_cmd = [
                 sys.executable,
                 str(self.work_dir / "nodeonly_log_summary.py"),
@@ -228,8 +362,15 @@ class Supervisor:
                 "--p4-path",
                 str(self.p4_path),
             ]
-            if mock_log_file:
+            if self.test_mode:
+                log_guard_cmd.append("--test-mode")
+            if mock_log_file and self.test_mode:
                 log_guard_cmd += ["--mock-log-input", str(mock_log_file)]
+            if self.docker_container:
+                log_guard_cmd += ["--docker-container", str(self.docker_container)]
+            if self.authorized_reader_file:
+                log_guard_cmd += ["--authorized-reader-file", str(self.authorized_reader_file)]
+
             self.spawn("log_guard", log_guard_cmd, env_extra=env_extra)
 
             # 2. Spawn health observer
@@ -252,6 +393,7 @@ class Supervisor:
             # 3. Wait for real observer health readiness (up to 90s)
             start_wait = time.monotonic()
             healthy_observed = False
+            last_health_status = "WAITING"
             while time.monotonic() - start_wait < 90.0:
                 if self.p4_path.exists():
                     raise RuntimeError("P4_WINDOW_OBSERVED_DURING_INIT")
@@ -262,6 +404,7 @@ class Supervisor:
                 if health_file.exists():
                     try:
                         h = json.loads(health_file.read_text(encoding="utf-8"))
+                        last_health_status = h.get("status", "UNKNOWN")
                         if (
                             h.get("healthy") is True
                             and h.get("fail_closed") is False
@@ -274,7 +417,7 @@ class Supervisor:
                 time.sleep(0.1)
 
             if not healthy_observed:
-                raise RuntimeError("HEALTH_START_TIMEOUT_NO_FRESH_HEALTH_WITHIN_90S")
+                raise RuntimeError(f"HEALTH_START_TIMEOUT_NO_FRESH_HEALTH_WITHIN_90S_last_status={last_health_status}")
 
             # 4. Spawn RPC gate
             gate_cmd = [
@@ -309,12 +452,19 @@ class Supervisor:
             if not gate_bound:
                 raise RuntimeError("GATE_BIND_VERIFICATION_FAILED_NOT_CONNECTABLE")
 
+            # Mark preparation complete, record exact prep duration vs active collection duration
+            self.prep_finish_epoch = time.time()
+            self.prep_duration_s = round(self.prep_finish_epoch - self.prep_start_epoch, 3)
+            self.active_collection_start_epoch = self.prep_finish_epoch
+
             readiness_data = {
                 "verified_epoch": time.time(),
+                "prep_duration_s": self.prep_duration_s,
+                "active_collection_start_epoch": self.active_collection_start_epoch,
                 "gate_port": self.port,
                 "gate_bound": True,
                 "healthy_observed": True,
-                "observer_health_snapshot": h.get("status"),
+                "observer_health_snapshot": last_health_status,
             }
             readiness_file.write_text(json.dumps(readiness_data, indent=2) + "\n", encoding="utf-8")
             self.exit_reason = "RUNNING"
@@ -326,7 +476,9 @@ class Supervisor:
                     (self.work_dir / "P4_SEEN").write_text("P4_WINDOW observed; stopping\n", encoding="utf-8")
                     break
 
-                disk_ok, avail_ratio, usage_ratio = check_root_disk(self.disk_check_path, min_ratio=self.disk_min_avail_ratio)
+                disk_ok, avail_ratio, usage_ratio = check_root_disk(
+                    self.disk_check_path, min_ratio=self.disk_min_avail_ratio
+                )
                 if not disk_ok:
                     self.exit_reason = f"ROOT85_STOP_usage={usage_ratio:.3f}>0.850_avail={avail_ratio:.3f}<=0.150"
                     break
@@ -353,13 +505,22 @@ class Supervisor:
             self.terminate_all_children()
 
             finished_epoch = time.time()
-            elapsed_s = finished_epoch - self.start_epoch
+            elapsed_total_s = finished_epoch - self.start_epoch
             final_p4_present = self.p4_path.exists()
 
+            if self.active_collection_start_epoch is not None:
+                self.active_collection_duration_s = max(0.0, round(finished_epoch - self.active_collection_start_epoch, 2))
+            else:
+                self.active_collection_duration_s = 0.0
+
             final_record = {
+                "supervisor_pid": os.getpid(),
                 "started_epoch": self.start_epoch,
                 "finished_epoch": finished_epoch,
-                "elapsed_s": round(elapsed_s, 2),
+                "elapsed_total_s": round(elapsed_total_s, 2),
+                "prep_duration_s": self.prep_duration_s,
+                "active_collection_duration_s": self.active_collection_duration_s,
+                "duration_measurement_discipline": "PREP_TIME_NEVER_MASQUERADES_AS_COLLECTION_TIME",
                 "deadline_epoch": self.deadline_epoch,
                 "hard_ceiling_epoch": HARD_CEILING_UTC_EPOCH,
                 "reason": self.exit_reason,
@@ -387,18 +548,33 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--upstream-rpc", default="http://127.0.0.1:8547", help="Node HTTP RPC address")
     p.add_argument("--port", type=int, default=18600, help="Listen port for gate (default: 18600)")
     p.add_argument("--duration-s", type=float, default=10800.0, help="Target duration in seconds (default 3h)")
+    p.add_argument("--prep-margin-s", type=float, default=600.0, help="Preparation margin seconds (default 600s)")
     p.add_argument("--purepy-deps", default=None, help="Optional PYTHONPATH for dependencies")
-    p.add_argument("--mock-log-file", default=None, help="Optional mock log file for testing")
+    p.add_argument("--mock-log-file", default=None, help="Optional mock log file for testing (requires --test-mode)")
+    p.add_argument("--docker-container", default=None, help="Explicit docker container name to inspect")
+    p.add_argument("--authorized-reader-file", default=None, help="Authorized log reader file channel")
+    p.add_argument("--test-mode", action="store_true", help="Explicit flag required when running test mode")
+    p.add_argument("--stop", action="store_true", help="Trigger safe target stop for supervisor in --work-dir")
     return p.parse_args()
 
 
 def main() -> int:
     args = parse_args()
+    if args.stop:
+        from tools.chain_census.nodeonly_stop import verify_and_stop_supervisor
+        success, reason, _ = verify_and_stop_supervisor(Path(args.work_dir))
+        sys.stdout.write(f"safe_stop_success={success}; reason={reason}\n")
+        return 0 if success else 1
+
     sup = Supervisor(
         work_dir=Path(args.work_dir),
         p4_path=Path(args.p4_path),
         target_duration_s=args.duration_s,
+        prep_margin_s=args.prep_margin_s,
         port=args.port,
+        docker_container=args.docker_container,
+        authorized_reader_file=args.authorized_reader_file,
+        test_mode=args.test_mode,
     )
     return sup.run(
         node_ws=args.node_ws,

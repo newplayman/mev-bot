@@ -18,6 +18,7 @@ import json
 import os
 import re
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -46,9 +47,11 @@ from tools.chain_census.nodeonly_rpc_gate import (
 from tools.chain_census.nodeonly_supervisor import (
     HARD_CEILING_UTC_EPOCH,
     Supervisor,
+    check_current_feed_zero,
     check_port_connectable,
     check_port_free,
 )
+from tools.chain_census.nodeonly_stop import verify_and_stop_supervisor
 
 
 def get_ephemeral_port() -> int:
@@ -61,7 +64,7 @@ def get_ephemeral_port() -> int:
 
 @pytest.fixture(scope="session")
 def persistent_test_dir() -> Path:
-    base = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t010-nodeonlygate/evidence/test_run_artifacts")
+    base = Path.cwd() / "evidence" / "test_run_artifacts"
     base.mkdir(parents=True, exist_ok=True)
     run_dir = base / f"run_{int(time.time())}_{os.getpid()}"
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -686,6 +689,7 @@ def test_log_summary_mock_cli(persistent_test_dir: Path) -> None:
             "tools/chain_census/nodeonly_log_summary.py",
             str(out_flags),
             "1.0",
+            "--test-mode",
             "--mock-log-input",
             str(mock_log),
             "--sample-interval-s",
@@ -704,4 +708,278 @@ def test_log_summary_mock_cli(persistent_test_dir: Path) -> None:
     meta = json.loads(content[3:])
     assert meta["matched_lines"] == 0
     assert meta["source_error"] is False
+
+
+# =========================================================================
+# SCOPE 4: Newly Added Strict Integration Counterexample Tests
+# =========================================================================
+
+def test_negative_explicit_docker_container_argv(persistent_test_dir: Path) -> None:
+    """1. Explicit --docker-container must be passed and recognized; default nitro rejected."""
+    work_dir = persistent_test_dir / "case1_container_argv"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    p4 = work_dir / "P4_WINDOW"
+
+    sup = Supervisor(
+        work_dir=work_dir,
+        p4_path=p4,
+        target_duration_s=10.0,
+        prep_margin_s=10.0,
+        disk_check_path="/Volumes/My Passport",
+        docker_container="custom_nitro_prod_instance_01",
+        test_mode=False,
+    )
+    assert sup.docker_container == "custom_nitro_prod_instance_01"
+
+    sup_no_src = Supervisor(
+        work_dir=work_dir,
+        p4_path=p4,
+        target_duration_s=10.0,
+        prep_margin_s=10.0,
+        disk_check_path="/Volumes/My Passport",
+        docker_container=None,
+        authorized_reader_file=None,
+        test_mode=False,
+    )
+    with pytest.raises(RuntimeError, match="PREFLIGHT_FAIL_NO_LOG_SOURCE"):
+        sup_no_src.preflight_check()
+
+
+def test_negative_missing_log_source_refusal(persistent_test_dir: Path) -> None:
+    """2. Refuses to start if no source is provided (CLI level)."""
+    out_flags = persistent_test_dir / "flags_no_src.log"
+    import subprocess
+    p = subprocess.run(
+        [
+            sys.executable,
+            "tools/chain_census/nodeonly_log_summary.py",
+            str(out_flags),
+            "1.0",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    assert p.returncode == 72
+    assert "REFUSE_TO_START_NO_LOG_SOURCE" in p.stderr
+
+
+def test_negative_mock_in_production_refusal(persistent_test_dir: Path) -> None:
+    """3. Refuses mock input when running in production mode (absence of --test-mode)."""
+    fake_log = persistent_test_dir / "fake.log"
+    fake_log.write_text("OK line\n")
+    out_flags = persistent_test_dir / "flags_mock_prod.log"
+    import subprocess
+
+    # log_summary rejects mock without --test-mode
+    p = subprocess.run(
+        [
+            sys.executable,
+            "tools/chain_census/nodeonly_log_summary.py",
+            str(out_flags),
+            "1.0",
+            "--mock-log-input",
+            str(fake_log),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    assert p.returncode == 71
+    assert "REFUSE_TO_START_MOCK_IN_PRODUCTION" in p.stderr
+
+    # Supervisor preflight also rejects mock_log_file when test_mode is False
+    work_dir = persistent_test_dir / "case3_mock_prod"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    sup = Supervisor(
+        work_dir=work_dir,
+        p4_path=work_dir / "P4",
+        target_duration_s=10.0,
+        prep_margin_s=10.0,
+        disk_check_path="/Volumes/My Passport",
+        docker_container="nitro_actual",
+        test_mode=False,
+    )
+    with pytest.raises(RuntimeError, match="PREFLIGHT_FAIL_MOCK_IN_PRODUCTION"):
+        sup.preflight_check(mock_log_file=str(fake_log))
+
+
+def test_negative_feed_zero_unknown_ps_ss_refusal(monkeypatch: pytest.MonkeyPatch, persistent_test_dir: Path) -> None:
+    """4. Feed zero check fails closed if ps or ss fails / returns unknown; never swallows errors."""
+    import subprocess as sp_mod
+
+    # Case 4a: ps fails (nonzero exit)
+    def fake_run_ps_fail(*args: Any, **kwargs: Any) -> Any:
+        cmd = args[0] if args else kwargs.get("args")
+        if cmd and cmd[0] == "ps":
+            return sp_mod.CompletedProcess(args=cmd, returncode=1, stdout="", stderr="ps failed")
+        return sp_mod.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run_ps_fail)
+    ok, reason, details = check_current_feed_zero()
+    assert ok is False
+    assert "PS_COMMAND_FAILED" in reason
+    assert details["ps_status"] == "PS_NONZERO_EXIT_1"
+
+    # Case 4b: ps succeeds but socket check fails with no attestation -> UNKNOWN socket failclosed
+    def fake_run_ss_fail(*args: Any, **kwargs: Any) -> Any:
+        cmd = args[0] if args else kwargs.get("args")
+        if cmd and cmd[0] == "ps":
+            return sp_mod.CompletedProcess(args=cmd, returncode=0, stdout="clean_ps_output", stderr="")
+        return sp_mod.CompletedProcess(args=cmd, returncode=127, stdout="", stderr="ss command not found")
+
+    monkeypatch.setattr(subprocess, "run", fake_run_ss_fail)
+    ok2, reason2, details2 = check_current_feed_zero(allow_external_attestation=False)
+    assert ok2 is False
+    assert "UNKNOWN_SOCKET_STATE_CANNOT_VERIFY_ZERO_FAILCLOSED" in reason2
+
+
+def test_negative_safe_stop_no_p4_touch(persistent_test_dir: Path) -> None:
+    """5. Targeted safe stop only touches own supervisor PID and NEVER creates or touches P4_WINDOW."""
+    work_dir = persistent_test_dir / "case5_safe_stop"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    p4_path = work_dir / "P4_WINDOW"
+    assert not p4_path.exists()
+
+    # Create dummy supervisor pid file pointing to non-existent PID
+    pid_file = work_dir / "supervisor.pid.json"
+    fake_pid_record = {
+        "supervisor_pid": 99999999,  # Non-existent PID
+        "cmd": ["python3", "tools/chain_census/nodeonly_supervisor.py", "--work-dir", str(work_dir)],
+        "work_dir": str(work_dir),
+    }
+    pid_file.write_text(json.dumps(fake_pid_record), encoding="utf-8")
+
+    success, reason, meta = verify_and_stop_supervisor(work_dir, timeout_s=1.0)
+    assert success is True
+    assert "ALREADY_DEAD" in reason
+    assert not p4_path.exists(), "STOP MUST NEVER TOUCH OR CREATE P4_WINDOW"
+
+    # Mismatched identity test: PID is alive, but command line does not match
+    fake_pid_record["supervisor_pid"] = os.getpid()
+    fake_pid_record["cmd"] = ["other_binary_not_supervisor"]
+    pid_file.write_text(json.dumps(fake_pid_record), encoding="utf-8")
+
+    success_mismatch, reason_mismatch, _ = verify_and_stop_supervisor(work_dir, timeout_s=1.0)
+    assert success_mismatch is False
+    assert "PID_IDENTITY_MISMATCH" in reason_mismatch
+    assert not p4_path.exists(), "STOP MUST NEVER TOUCH OR CREATE P4_WINDOW"
+
+
+def test_negative_health_schema_nan_inf_future_failclosed(persistent_test_dir: Path) -> None:
+    """6. Numerical fields with NaN, Inf, future timestamps, or invalid types trigger typed fail-closed."""
+    work_dir = persistent_test_dir / "case6_schema_nan"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    h_file = work_dir / "health_nan.json"
+
+    import argparse
+    from tools.chain_census.nodeonly_rpc_gate import NodeOnlyGate
+    args = argparse.Namespace(
+        max_rps=0.0,
+        health_file=str(h_file),
+        max_health_age_s=1.0,
+        pause_file=None,
+        disk_check_path="/Volumes/My Passport",
+        disk_min_avail_ratio=0.15,
+        timeout_s=1.0,
+        stats=None,
+    )
+    gate = NodeOnlyGate(args)
+
+    # 6a. NaN timestamp_wall
+    h_file.write_text(json.dumps({
+        "healthy": True,
+        "fail_closed": False,
+        "timestamp_wall": float("nan"),
+    }), encoding="utf-8")
+    ok, reason = gate.check_health_file()
+    assert ok is False
+    assert "NON_FINITE" in reason
+
+    # 6b. Future timestamp_wall (> now + 0.5s)
+    h_file.write_text(json.dumps({
+        "healthy": True,
+        "fail_closed": False,
+        "timestamp_wall": time.time() + 100.0,
+    }), encoding="utf-8")
+    ok, reason = gate.check_health_file()
+    assert ok is False
+    assert "FUTURE_TIMESTAMP" in reason
+
+    # 6c. NaN in raw_metrics (node_arrival_age_s is NaN)
+    h_file.write_text(json.dumps({
+        "healthy": True,
+        "fail_closed": False,
+        "timestamp_wall": time.time(),
+        "raw_metrics": {
+            "node_arrival_age_s": float("nan"),
+        }
+    }), encoding="utf-8")
+    ok, reason = gate.check_health_file()
+    assert ok is False
+    assert "RAW_METRIC_node_arrival_age_s_NON_FINITE" in reason
+
+    # 6d. Check health observer check_log_file typed failures on NaN/future
+    log_flag_file = work_dir / "log_flags_nan.log"
+    obs = NodeOnlyHealthObserver(
+        node_ws_url="ws://127.0.0.1:8548",
+        node_log_file=str(log_flag_file),
+    )
+
+    # NaN observed_epoch
+    log_flag_file.write_text('OK {"observed_epoch": "nan", "matched_lines": 0}\n', encoding="utf-8")
+    l_ok, l_reason, _ = obs.check_log_file()
+    assert l_ok is False
+    assert "NON_FINITE" in l_reason
+
+    # Future observed_epoch
+    future_epoch = time.time() + 30.0
+    log_flag_file.write_text(f'OK {{"observed_epoch": {future_epoch}, "matched_lines": 0}}\n', encoding="utf-8")
+    l_ok2, l_reason2, _ = obs.check_log_file()
+    assert l_ok2 is False
+    assert "FUTURE_TIMESTAMP" in l_reason2
+
+
+def test_negative_recheck_health_immediately_before_forward(persistent_test_dir: Path) -> None:
+    """7. Gate re-verifies health immediately before actual network upstream forwarding; refuses if degraded."""
+    work_dir = persistent_test_dir / "case7_recheck_upstream"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    h_file = work_dir / "health_recheck.json"
+
+    # Start with valid health
+    h_file.write_text(json.dumps({
+        "healthy": True,
+        "fail_closed": False,
+        "timestamp_wall": time.time(),
+    }), encoding="utf-8")
+
+    import argparse
+    from tools.chain_census.nodeonly_rpc_gate import NodeOnlyGate
+    args = argparse.Namespace(
+        max_rps=0.0,
+        health_file=str(h_file),
+        max_health_age_s=1.0,
+        pause_file=None,
+        disk_check_path="/Volumes/My Passport",
+        disk_min_avail_ratio=0.15,
+        timeout_s=1.0,
+        stats=None,
+        upstream="http://127.0.0.1:8547",
+    )
+    gate = NodeOnlyGate(args)
+
+    # Initial admission check passes
+    gate.wait_admission(1)
+
+    # Now health degrades right before upstream() executes
+    h_file.write_text(json.dumps({
+        "healthy": False,
+        "fail_closed": True,
+        "timestamp_wall": time.time(),
+        "status": "NODE_STALE",
+    }), encoding="utf-8")
+
+    # Calling upstream must re-check health and abort
+    with pytest.raises(RuntimeError, match="GATE_CLOSED_BEFORE_UPSTREAM_FORWARD"):
+        gate.upstream(b'{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}')
 

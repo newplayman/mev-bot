@@ -273,12 +273,21 @@ class NodeOnlyHealthObserver:
         if observed_epoch is None:
             return False, "NODE_LOG_MISSING_OBSERVED_EPOCH", meta
 
+        if isinstance(observed_epoch, bool):
+            return False, "NODE_LOG_OBSERVED_EPOCH_BOOL_INVALID", meta
+
         try:
             obs_epoch_f = float(observed_epoch)
         except (ValueError, TypeError):
             return False, "NODE_LOG_OBSERVED_EPOCH_NON_NUMERIC", meta
 
+        if math.isnan(obs_epoch_f) or math.isinf(obs_epoch_f):
+            return False, "NODE_LOG_OBSERVED_EPOCH_NON_FINITE", meta
+
         now_wall = time.time()
+        if obs_epoch_f - now_wall > 0.5:
+            return False, f"NODE_LOG_FUTURE_TIMESTAMP_diff={obs_epoch_f - now_wall:.3f}s", meta
+
         age_s = now_wall - obs_epoch_f
         if age_s > self.max_log_age_s:
             return False, f"NODE_LOG_STALE_AGE_{age_s:.2f}S_EXCEEDS_{self.max_log_age_s:.2f}S", {
@@ -287,13 +296,35 @@ class NodeOnlyHealthObserver:
                 "meta": meta,
             }
 
+        # Check matched_lines typed valid
+        matched_raw = meta.get("matched_lines", 0)
+        if isinstance(matched_raw, bool):
+            return False, "NODE_LOG_MATCHED_LINES_BOOL_INVALID", meta
+        try:
+            matched_f = float(matched_raw)
+        except (ValueError, TypeError):
+            return False, "NODE_LOG_MATCHED_LINES_NON_NUMERIC", meta
+        if math.isnan(matched_f) or math.isinf(matched_f):
+            return False, "NODE_LOG_MATCHED_LINES_NON_FINITE", meta
+        matched_lines = int(matched_f)
+
+        # Check sampled_lines typed valid
+        sampled_raw = meta.get("sampled_lines", 0)
+        if isinstance(sampled_raw, bool):
+            return False, "NODE_LOG_SAMPLED_LINES_BOOL_INVALID", meta
+        try:
+            sampled_f = float(sampled_raw)
+        except (ValueError, TypeError):
+            return False, "NODE_LOG_SAMPLED_LINES_NON_NUMERIC", meta
+        if math.isnan(sampled_f) or math.isinf(sampled_f):
+            return False, "NODE_LOG_SAMPLED_LINES_NON_FINITE", meta
+
         if meta.get("disk_error") is True or meta.get("disk_usage_exceeded") is True:
             return False, "NODE_LOG_REPORTED_DISK_USAGE_EXCEEDED_85_PERCENT", meta
 
         if meta.get("source_error") is True:
             return False, f"NODE_LOG_SOURCE_ERROR_{meta.get('source_detail', 'unknown')}", meta
 
-        matched_lines = meta.get("matched_lines", 0)
         if matched_lines > 0:
             return False, f"NODE_LOG_BEHIND_BACKLOG_MATCHES_{matched_lines}", meta
 

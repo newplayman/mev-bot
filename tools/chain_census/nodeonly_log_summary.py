@@ -30,12 +30,14 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Node-only Nitro log health summary guard")
     parser.add_argument("out_file", type=str, help="Output summary flag file path")
     parser.add_argument("duration_s", type=float, help="Maximum execution duration in seconds")
-    parser.add_argument("--docker-container", type=str, default="nitro", help="Docker container name to inspect")
+    parser.add_argument("--docker-container", type=str, default=None, help="Explicit docker container name to inspect (cannot be empty default)")
+    parser.add_argument("--authorized-reader-file", type=str, default=None, help="Authorized log reader file channel")
+    parser.add_argument("--test-mode", action="store_true", help="Explicit flag required when running in test mode with mock inputs")
     parser.add_argument("--p4-path", type=str, default="/data/census_work/P4_WINDOW", help="P4 window flag path")
     parser.add_argument("--sample-interval-s", type=float, default=5.0, help="Log sampling interval seconds")
     parser.add_argument("--sample-tail-lines", type=int, default=1000, help="Log tail lines")
     parser.add_argument("--sample-since-s", type=str, default="20s", help="Docker log since duration")
-    parser.add_argument("--mock-log-input", type=str, default=None, help="Optional mock log file for testing")
+    parser.add_argument("--mock-log-input", type=str, default=None, help="Optional mock log file for testing (requires --test-mode)")
     parser.add_argument("--disk-check-path", type=str, default="/", help="Path to check filesystem statistics")
     parser.add_argument("--disk-min-avail-ratio", type=float, default=0.15, help="Minimum available ratio (default 0.15)")
     return parser.parse_args()
@@ -55,6 +57,20 @@ def main() -> int:
     signal.signal(signal.SIGINT, sig_handler)
 
     args = parse_args()
+
+    # Source closure validation
+    if args.mock_log_input is not None and not args.test_mode:
+        sys.stderr.write(
+            "REFUSE_TO_START_MOCK_IN_PRODUCTION: --mock-log-input is strictly forbidden in production mode; explicit --test-mode required\n"
+        )
+        return 71
+
+    if args.mock_log_input is None and not args.docker_container and not args.authorized_reader_file:
+        sys.stderr.write(
+            "REFUSE_TO_START_NO_LOG_SOURCE: Must provide explicit --docker-container or --authorized-reader-file. Unverified default nitro container rejected.\n"
+        )
+        return 72
+
     out = Path(args.out_file)
     p4_path = Path(args.p4_path)
 
@@ -104,6 +120,18 @@ def main() -> int:
             else:
                 source_error = True
                 source_detail = "mock_file_not_found"
+        elif args.authorized_reader_file:
+            reader_p = Path(args.authorized_reader_file)
+            if reader_p.exists():
+                try:
+                    content = reader_p.read_text(encoding="utf-8", errors="replace").strip()
+                    lines = content.splitlines()
+                except Exception as ex:
+                    source_error = True
+                    source_detail = f"authorized_reader_read_failed_{type(ex).__name__}"
+            else:
+                source_error = True
+                source_detail = "authorized_reader_file_not_found"
         else:
             try:
                 p = subprocess.run(
@@ -114,7 +142,7 @@ def main() -> int:
                         args.sample_since_s,
                         "--tail",
                         str(args.sample_tail_lines),
-                        args.docker_container,
+                        str(args.docker_container),
                     ],
                     capture_output=True,
                     text=True,

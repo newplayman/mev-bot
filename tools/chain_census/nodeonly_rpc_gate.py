@@ -270,6 +270,22 @@ class NodeOnlyGate:
         if age > max_age:
             return False, f"HEALTH_FILE_STALE_age={age:.2f}s>limit={max_age:.2f}s_diff={age - max_age:+.2f}s"
 
+        # Comprehensive typed checks on raw_metrics numerical fields
+        raw_metrics = data.get("raw_metrics")
+        if isinstance(raw_metrics, dict):
+            for num_field in ("node_arrival_age_s", "disk_usage_ratio", "disk_avail_ratio", "node_head_number"):
+                if num_field in raw_metrics:
+                    val = raw_metrics[num_field]
+                    if val is not None:
+                        if isinstance(val, bool):
+                            return False, f"HEALTH_FILE_RAW_METRIC_{num_field}_BOOL_INVALID"
+                        try:
+                            vf = float(val)
+                        except (ValueError, TypeError):
+                            return False, f"HEALTH_FILE_RAW_METRIC_{num_field}_NON_NUMERIC"
+                        if math.isnan(vf) or math.isinf(vf):
+                            return False, f"HEALTH_FILE_RAW_METRIC_{num_field}_NON_FINITE"
+
         if data.get("fail_closed") is True:
             return False, f"HEALTH_FAIL_CLOSED_reason={data.get('verdict_reason', 'unknown')}"
 
@@ -316,6 +332,11 @@ class NodeOnlyGate:
                 return
 
     def upstream(self, body: bytes) -> bytes:
+        # Strict health re-check immediately prior to actual upstream forwarding
+        paused, reason = self.is_paused()
+        if paused:
+            raise RuntimeError(f"GATE_CLOSED_BEFORE_UPSTREAM_FORWARD: {reason}")
+
         req = urllib.request.Request(self.a.upstream, data=body, headers={"content-type": "application/json"})
         with urllib.request.urlopen(req, timeout=self.a.timeout_s) as r:
             return r.read()
