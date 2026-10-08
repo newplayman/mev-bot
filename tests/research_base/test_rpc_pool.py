@@ -103,6 +103,46 @@ class RpcPoolTests(unittest.TestCase):
             first.close()
             second.close()
 
+    def test_jsonl_event_path_is_rejected_without_overwriting_existing_file(self):
+        with RetainedTempDir() as tmp:
+            event_path=Path(tmp)/"events.jsonl"
+            sentinel=b"retained-event-evidence\n"
+            event_path.write_bytes(sentinel)
+            with self.assertRaisesRegex(ValueError,"must name the JSON snapshot"):
+                RpcPool([Endpoint("mock","base","url")],ledger_path=event_path)
+            self.assertEqual(event_path.read_bytes(),sentinel)
+
+    def test_uniswapx_orders_uses_fixed_official_get_and_shared_meta_ledger(self):
+        from urllib.request import Request
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *_): return False
+            def read(self): return b'{"orders":[]}'
+        captured=[]
+        def fake_open(request, timeout):
+            captured.append((request, timeout))
+            return Response()
+        with RetainedTempDir() as tmp:
+            ledger=Path(tmp)/"usage.json"
+            pool=RpcPool([],ledger_path=ledger,sleep=lambda _:None)
+            with patch("urllib.request.urlopen",side_effect=fake_open):
+                result=pool.get_uniswapx_orders(return_meta=True)
+            request=result
+            self.assertEqual(request["body"],{"orders":[]})
+            self.assertEqual(request["provider"],"uniswapx_base_orders")
+            self.assertTrue(request["request_id"] and request["attempt_id"])
+            self.assertEqual(len(captured),1)
+            req=captured[0][0]
+            self.assertIsInstance(req,Request)
+            self.assertEqual(req.full_url,"https://api.uniswap.org/v2/orders?orderStatus=open&chainId=8453&orderType=Dutch_V3&limit=50")
+            self.assertEqual(req.get_header("User-agent"),"Mozilla/5.0 base-research/0.1")
+            events=[json.loads(line) for line in ledger.with_suffix(".jsonl").read_text().splitlines()]
+            self.assertEqual([event["outcome"] for event in events],["begin","success"])
+            self.assertEqual(events[0]["request_id"],request["request_id"])
+            self.assertEqual(events[0]["attempt_id"],request["attempt_id"])
+            with self.assertRaises(TypeError):
+                pool.get_uniswapx_orders(url="https://example.invalid")
+
     def test_public_endpoint_is_preferred_and_capability_routes_by_log_span(self):
         seen=[]
         public=Endpoint("base_public","base","public",monthly_cu_limit=None,max_log_span=10,capabilities={"eth_getLogs"})
