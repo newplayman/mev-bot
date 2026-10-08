@@ -1,0 +1,213 @@
+{
+  "schema": "t007k_partialfees_summary_v2",
+  "input_counts": {
+    "candidate_rows": 156,
+    "fillsim_rows": 104,
+    "tracegas_rows": 104,
+    "plan_built_candidates": 52
+  },
+  "offsets": {
+    "offset_1": {
+      "label": "Offset+1",
+      "offset": 1,
+      "total_candidates": 52,
+      "matched_count": 52,
+      "executed_count": 40,
+      "skipped_count": 12,
+      "other_count": 0,
+      "executed_unknown_profit_count": 0,
+      "executed_profit_usd_sum": 598.3199,
+      "executed_profit_usd_avg": 14.958,
+      "executed_profit_usd_min": 0.1436,
+      "executed_profit_usd_max": 335.8397,
+      "avg_executed_gas": 417219.8,
+      "avg_skipped_gas": 47679.58,
+      "gas_diff_executed_minus_skipped": 369540.22,
+      "gas_difference_meaning": "模拟测量值分支消耗差，非实际链上支付成本(actual paid gas)，禁止反事实推论为‘节省’或‘防止亏损’",
+      "conditional_gas_cost_usd_sum": 0.4303,
+      "conditional_gas_cost_usd_avg": 0.010757,
+      "official_net_profit": "UNKNOWN",
+      "top1_profit_usd": 335.839729,
+      "top1_share_pct": 56.13,
+      "top3_profit_usd": 525.821901,
+      "top3_share_pct": 87.88,
+      "top5_profit_usd": 541.896409,
+      "top5_share_pct": 90.57,
+      "cohort_breakdown": {
+        "25_usd": {
+          "cohort_label": "25_usd",
+          "total_candidates": 23,
+          "executed_count": 14,
+          "skipped_count": 9,
+          "executed_profit_usd_sum": 4.4394,
+          "executed_profit_usd_avg": 0.3171,
+          "is_degenerate": false,
+          "degeneracy_reason": null
+        },
+        "100_usd": {
+          "cohort_label": "100_usd",
+          "total_candidates": 15,
+          "executed_count": 14,
+          "skipped_count": 1,
+          "executed_profit_usd_sum": 21.025,
+          "executed_profit_usd_avg": 1.5018,
+          "is_degenerate": false,
+          "degeneracy_reason": null
+        },
+        "300_usd": {
+          "cohort_label": "300_usd",
+          "total_candidates": 11,
+          "executed_count": 10,
+          "skipped_count": 1,
+          "executed_profit_usd_sum": 57.2526,
+          "executed_profit_usd_avg": 5.7253,
+          "is_degenerate": false,
+          "degeneracy_reason": null
+        },
+        "10000_usd": {
+          "cohort_label": "10000_usd",
+          "total_candidates": 3,
+          "executed_count": 2,
+          "skipped_count": 1,
+          "executed_profit_usd_sum": 515.6028,
+          "executed_profit_usd_avg": 257.8014,
+          "is_degenerate": true,
+          "degeneracy_reason": "样本量过小 (n=3 < 5)"
+        }
+      },
+      "intra_offset_conflicts": {
+        "unique_target_pair_combinations": 52,
+        "single_opportunity_groups": 52,
+        "conflict_groups_count": 0,
+        "first_order_executed_count": 0,
+        "first_order_skipped_count": 0,
+        "first_order_executed_rate_pct": 0.0,
+        "later_order_executed_count": 0,
+        "later_order_skipped_count": 0,
+        "later_order_executed_rate_pct": 0.0,
+        "conflict_diagnosis_text": "单Offset独立(targetblock, tokenpair)去重: 独立组合n=52，组内无重复冲突竞争(冲突组=0)。"
+      },
+      "is_degenerate": false,
+      "degeneracy_reason": null,
+      "verdict": "Offset+1档位: 总模拟订单数n=52，严格连接成功测量数=52 (占比=100.0%)；执行构成: 成功执行n=40(毛利和=598.3199 USD，均值=14.958 USD，区间=[0.1436, 335.8397])，跳过n=12，其他异常n=0；Gas构成: 成功执行均值=417219.8，跳过均值=47679.6，两者差值=369540.22 (注意: 模拟Gas差值仅为代码分支路径开销差异，非实际支付成本actual paid，不作为反事实节省推论)；条件Gas成本(10^7 wei): 和=0.4303 USD，均值=0.010757 USD；Top收益集中度: Top1=335.839729 USD (占比=56.13%)，Top3=525.821901 USD (占比=87.88%)，Top5=541.896409 USD (占比=90.57%)；组内目标块代币对冲突: 单Offset独立(targetblock, tokenpair)去重: 独立组合n=52，组内无重复冲突竞争(冲突组=0)。；正式净额状态=UNKNOWN (原因: L1 calldata fee 未知)。"
+    },
+    "offset_2": {
+      "label": "Offset+2",
+      "offset": 2,
+      "total_candidates": 52,
+      "matched_count": 52,
+      "executed_count": 31,
+      "skipped_count": 21,
+      "other_count": 0,
+      "executed_unknown_profit_count": 0,
+      "executed_profit_usd_sum": 73.154,
+      "executed_profit_usd_avg": 2.3598,
+      "executed_profit_usd_min": 0.1436,
+      "executed_profit_usd_max": 10.2381,
+      "avg_executed_gas": 419745.74,
+      "avg_skipped_gas": 48028.38,
+      "gas_diff_executed_minus_skipped": 371717.36,
+      "gas_difference_meaning": "模拟测量值分支消耗差，非实际链上支付成本(actual paid gas)，禁止反事实推论为‘节省’或‘防止亏损’",
+      "conditional_gas_cost_usd_sum": 0.3355,
+      "conditional_gas_cost_usd_avg": 0.010823,
+      "official_net_profit": "UNKNOWN",
+      "top1_profit_usd": 10.238113,
+      "top1_share_pct": 14.0,
+      "top3_profit_usd": 26.312621,
+      "top3_share_pct": 35.97,
+      "top5_profit_usd": 39.139967,
+      "top5_share_pct": 53.5,
+      "cohort_breakdown": {
+        "25_usd": {
+          "cohort_label": "25_usd",
+          "total_candidates": 23,
+          "executed_count": 11,
+          "skipped_count": 12,
+          "executed_profit_usd_sum": 3.322,
+          "executed_profit_usd_avg": 0.302,
+          "is_degenerate": false,
+          "degeneracy_reason": null
+        },
+        "100_usd": {
+          "cohort_label": "100_usd",
+          "total_candidates": 15,
+          "executed_count": 12,
+          "skipped_count": 3,
+          "executed_profit_usd_sum": 19.4001,
+          "executed_profit_usd_avg": 1.6167,
+          "is_degenerate": false,
+          "degeneracy_reason": null
+        },
+        "300_usd": {
+          "cohort_label": "300_usd",
+          "total_candidates": 11,
+          "executed_count": 8,
+          "skipped_count": 3,
+          "executed_profit_usd_sum": 50.4319,
+          "executed_profit_usd_avg": 6.304,
+          "is_degenerate": false,
+          "degeneracy_reason": null
+        },
+        "10000_usd": {
+          "cohort_label": "10000_usd",
+          "total_candidates": 3,
+          "executed_count": 0,
+          "skipped_count": 3,
+          "executed_profit_usd_sum": 0.0,
+          "executed_profit_usd_avg": 0.0,
+          "is_degenerate": true,
+          "degeneracy_reason": "样本量过小 (n=3 < 5)"
+        }
+      },
+      "intra_offset_conflicts": {
+        "unique_target_pair_combinations": 52,
+        "single_opportunity_groups": 52,
+        "conflict_groups_count": 0,
+        "first_order_executed_count": 0,
+        "first_order_skipped_count": 0,
+        "first_order_executed_rate_pct": 0.0,
+        "later_order_executed_count": 0,
+        "later_order_skipped_count": 0,
+        "later_order_executed_rate_pct": 0.0,
+        "conflict_diagnosis_text": "单Offset独立(targetblock, tokenpair)去重: 独立组合n=52，组内无重复冲突竞争(冲突组=0)。"
+      },
+      "is_degenerate": false,
+      "degeneracy_reason": null,
+      "verdict": "Offset+2档位: 总模拟订单数n=52，严格连接成功测量数=52 (占比=100.0%)；执行构成: 成功执行n=31(毛利和=73.154 USD，均值=2.3598 USD，区间=[0.1436, 10.2381])，跳过n=21，其他异常n=0；Gas构成: 成功执行均值=419745.7，跳过均值=48028.4，两者差值=371717.36 (注意: 模拟Gas差值仅为代码分支路径开销差异，非实际支付成本actual paid，不作为反事实节省推论)；条件Gas成本(10^7 wei): 和=0.3355 USD，均值=0.010823 USD；Top收益集中度: Top1=10.238113 USD (占比=14.0%)，Top3=26.312621 USD (占比=35.97%)，Top5=39.139967 USD (占比=53.5%)；组内目标块代币对冲突: 单Offset独立(targetblock, tokenpair)去重: 独立组合n=52，组内无重复冲突竞争(冲突组=0)。；正式净额状态=UNKNOWN (原因: L1 calldata fee 未知)。"
+    },
+    "other_offsets_count": 0
+  },
+  "cross_offset_diagnostic": {
+    "statement": "跨Offset互斥说明: Offset+1 与 Offset+2 是同一批候选在不同目标块深度上的互斥延迟模拟，在单次真实链上机会中两者不可兼得。之前按跨offset混合得到的28组重叠仅为同代币跨块投影，q1与q2互斥不能当竞争，不具备首发/后发链上因果关系；同组同token共享状态仅供观察诊断，严禁跨offset累计PNL。",
+    "offset_1_intra_conflicts": 0,
+    "offset_2_intra_conflicts": 0
+  },
+  "partial_window_diagnostic": {
+    "p4_process_state": "STOPPED",
+    "formal_complete": false,
+    "inner_final_footer_present": false,
+    "fillsim_footer_present": false,
+    "p4_stop_epoch": 1791427354.8268785,
+    "outer_finish_epoch": 1791427355.1343322,
+    "ready_epoch": 1791425892.868735,
+    "engine_valid_progress_seconds": 1434.6721148439974,
+    "duration_lower_bound_seconds": 1434.6721148439974,
+    "duration_upper_bound_seconds": 1462.2655972,
+    "duration_bound_difference_seconds": 27.5935,
+    "snapshot_ready_duration_rejected_seconds": 1492.2822855,
+    "is_partial_window": true,
+    "crossfile_atomic": false,
+    "official_hourly_profit": "UNKNOWN",
+    "official_hourly_profit_reason": "存活时间为实测下界与上界区间(差值27.59s)非确定单点，采样未满60min总体且L1费用未知",
+    "conditional_hourly_rate_offset_1_range": {
+      "lower_bound_extrapolation_usd_h": 1473.0235,
+      "upper_bound_extrapolation_usd_h": 1501.3546
+    },
+    "conditional_hourly_rate_offset_2_range": {
+      "lower_bound_extrapolation_usd_h": 180.1003,
+      "upper_bound_extrapolation_usd_h": 183.5642
+    },
+    "diagnostic_text": "真实停止事实与PARTIAL条件诊断: P4进程已于 1791427354.8268785 停止 (p4_process_state=STOPPED)，外部outerfinish时间为 1791427355.1343322；因缺少 inner final / fillsim footer，formal_complete=False。实测progress engine_valid下界为 1434.6721148439974 秒，outer stop上界为 1462.2655972 秒 (两者差值=27.5935 秒)。【严禁事项】快照捕获时刻与ready之差为 1492.2822855 秒，不可用快照落盘时刻当存活窗口！P4已停止绝非未结束。由于存活时间为区间且L1费用未知，正式小时收益保持 UNKNOWN；条件性外推毛利参考区间: Offset+1 为 [1473.0235, 1501.3546] USD/h，Offset+2 为 [180.1003, 183.5642] USD/h。"
+  },
+  "overall_adjudication": "两档位均有效且独立核算(禁止加总): Offset+1 毛利和=598.3199 USD (n=40)，Offset+2 毛利和=73.154 USD (n=31)，延迟递增1块导致毛利差值=525.1659 USD (衰减率=87.77%)；跳过率: Offset+1 为 23.08% (12/52)，Offset+2 升至 40.38% (21/52)，差值=17.3%；Gas测量: 成功执行均值与跳过均值差值 Offset+1=369540.22 Gas, Offset+2=371717.36 Gas (该数值仅为模拟分支测量值，非实际链上支付成本，禁止反事实推论为节省)；目标块与代币对竞争: 逐Offset独立去重，Offset+1冲突组=0，Offset+2冲突组=0，跨Offset互斥不作竞争因果；存活时间与完结状态: P4已停止 (STOPPED)，缺少footer导致formal_complete=False，有效时长界定为[1434.6721148439974s, 1462.2655972s]；正式净额与小时收益裁决: 均保持 UNKNOWN (原因: L1 calldata fee 未知且存活时长非确定单点)；结论声明: 结论包含负向与条件性诊断是预期且可接受结果，实事求是绝不粉饰。"
+}

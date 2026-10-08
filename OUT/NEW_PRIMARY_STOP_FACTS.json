@@ -1,0 +1,16 @@
+{
+  "schema": "t007k_primary_stop_facts_v1",
+  "p4_stop_epoch": 1791427354.8268785,
+  "outer_finish_epoch": 1791427355.1343322,
+  "ready_epoch": 1791425892.868735,
+  "engine_valid_progress_seconds": 1434.6721148439974,
+  "snapshot_capture_epoch": 1791427385.1510205,
+  "snapshot_ready_duration_seconds": 1492.2822855,
+  "inner_final_footer_present": false,
+  "fillsim_footer_present": false,
+  "formal_complete": false,
+  "p4_process_state": "STOPPED",
+  "duration_lower_bound_seconds": 1434.6721148439974,
+  "duration_upper_bound_seconds": 1462.2655972,
+  "notes": "P4于1791427354.8268785停止，outerfinish于1791427355.1343322，innerfinal/fillsimfooter缺失；最后实测progress engine_valid 1434.6721148439974，不是snapshot-ready 1492.282，不可用捕获时刻当存活窗口。"
+}
