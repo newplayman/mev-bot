@@ -1,7 +1,7 @@
 [BLOCKED] R-010 Base公共RPC跨度probe未取得10k日志响应；未证明跨度上限，Base全历史与TPDA净利余量仍证据不足。
 覆盖：91个当前pair近cutoff连续341,000块，共411 logs/373 tx；旧factory及全历史未覆盖，断点52003937。
 竞争证据：24/373 tx（6.43%）多pair、62/411事件；仅近端receipt n=3，不外推总体。
-TPDA：373/373前驱事件曲线复算匹配；1个WETH/WETH pair的30笔毛差全正，固定lot条件BE余量中位41秒/P90 51秒。扣费净利未知，非执行性证明。
+TPDA：WETH/WETH同币样本30笔毛差全正，条件BE余量median 41s/P90 51s；时间分层交易样本n=10，tx.from top1 6/10。10份receipt均403，完整扣费净利未知。
 下一步：保留失败probe与checkpoint；不重试403/429、不用Alchemy扫历史，等待新的公共端点能力证据。
 
 ## R-008之后的低成本执行者画像（离线+有限receipt）
@@ -103,4 +103,6 @@ The Graph仅可作辅助计数；如确需API key，用户自行申请免费key�
 
 在已读tokenIn/tokenOut的20个高频multi-event pair中，唯一直接同币pair为 `0xf472bbd523fd0ee07f1350748be2a2cdec3e4f0f`，tokenIn=tokenOut=Base WETH，样本31事件/31 tx，范围block `52011773–52335760`；period=21600秒，30笔有样本前驱状态。逐笔 `amountOut−amountIn` 毛差30/30为正，WETH毛差中位数 `4,765,489,330,505 wei`、P90 `5,874,865,127,835 wei`（nearest-rank），min `1,493,436,725,555`、max `6,230,920,794,578`。按固定lot `B=amountOut` 精确整数公式反推，实际成交相对gross break-even秒差中位数41秒、P90 51秒，范围13–54秒；该差只有block timestamp秒精度，不换算区块数。30/30输入额与TPDA公式相符。逐笔计算/raw与IDs见外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/same_asset_weth_curve_r010.json`。
 
-上述是协议同币毛差和固定lot数学阈值，不是费用后净利润，也不证明阈值时source仍有同一可用余额、amountOut可获得、交易可以执行或利润可被及时观察。此子样本没有对应receipt费用，L2 gas/L1 fee/operator fee与net保持unknown；不将秒差换算为blocks。缺乏事件对应的token同块价格/完整成本与奖励币种换算，仍不能给净利median/P90或保本秒差。固定lot反推阈值还假设更早时刻amountOut lot仍可用、价值不变，不能单凭公式证明当时可成交。
+费用抽样在该pair 30笔eligible event中按时间分层取10笔，每笔调用receipt与transaction两种只读方法。固定base_publicnode下transaction metadata 10/10成功且block/timestamp与原Swap事件相符；receipt 0/10成功、10次HTTP403，因此没有receipt logs、gasUsed、effectiveGasPrice或l1Fee。成功的eth_getTransactionByHash显示该十笔tx.from样本中 `0xe9ae…0f807b57` 为6/10、`0x97ce…5c1b` 为4/10；tx.to各为执行合约 `0xffbb…d9b9634` 6/10与 `0x5a4e…a7c8c9a9` 4/10，tx.value均为0。仅是时间分层n=10样本，不外推31笔总体或竞争者份额。逐笔tx/失败request IDs/attempt IDs/ledger关联与错误阶段记录在外置 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/same_asset_fee_sample_summary_r010.json`，原始RPC响应记录 `/Volumes/My Passport/Local-Migrations/base-research-data/T-003b/same_asset_fee_sample_r010.jsonl`。
+
+上述是协议同币毛差和固定lot数学阈值，不是费用后净利润，也不证明阈值时source仍有同一可用余额、amountOut可获得、交易可以执行或利润可被及时观察。此子样本L2 gas/L1 fee/operator fee与net保持unknown；不将秒差换算为blocks。首次三笔receipt请求均返回403后，采集循环因紧接的交易对象读取成功而重置连续失败计数，误继续发送了剩余receipt请求；这超出原定“先核3笔再决定是否扩样”的阶段门。总共10 receipt与10 transaction调用、3次health begin，无Alchemy；现不再发费用请求。缺乏事件对应的token同块价格/完整成本与奖励币种换算，仍不能给净利median/P90或保本秒差。固定lot反推阈值还假设更早时刻amountOut lot仍可用、价值不变，不能单凭公式证明当时可成交。
