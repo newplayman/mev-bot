@@ -1,0 +1,439 @@
+{
+  "binary_path": "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+  "binary_sha256": "4740646f019722176bb35bc94d5fbbd5875e2c2dea4b0cbd3ac02898af67dea9",
+  "scenarios": {
+    "positive_arb": {
+      "argv": [
+        "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+        "--watchlist",
+        "ops/t2/feed/T010W-logs/e-state/sample_positive_quote/watchlist.json",
+        "--tax-cache",
+        "ops/t2/feed/T010W-logs/e-state/sample_positive_quote/tax_cache.json",
+        "--corpus",
+        "ops/t2/feed/T010W-logs/e-state/sample_positive_quote/corpus.jsonl",
+        "--amount-in",
+        "1000000000000000000",
+        "--out",
+        "ops/t2/feed/T010W-logs/e-state/sample_positive_quote/out"
+      ],
+      "exit_code": 0,
+      "stdout": "3-leg shadow replay finished successfully.\nProcessed blocks: 1\nTouched pools: 3\nEnumerated cycles: 2\nConditional Gross Positive: 1 | Sendable Net: 0 | Unprofitable: 1 | Rejected: 0 | State Unavailable: 0\nLatency: P50 = 33 us, P99 = 33 us, min = 10 us, max = 33 us (samples: 2)\n",
+      "verdict": "RUST_QUOTE_COMPLETED_n=2_gross_pos=1_unprofit=1_rej=0_state_unavail=0",
+      "records_count": 2,
+      "records": [
+        {
+          "amount_in": "1000000000000000000",
+          "block": 100,
+          "block_hash": "0x9999999999999999999999999999999999999999999999999999999999999999",
+          "candidate_budget": 64,
+          "canonical_key": "0x1111111111111111111111111111111111111111->0x2222222222222222222222222222222222222222->0x3333333333333333333333333333333333333333",
+          "effective_work_budget": 4096,
+          "eval_duration_ns": 32542,
+          "eval_duration_us": 33,
+          "eval_timing_scope": "candidate_evaluation_including_quote_call_attempt",
+          "gas_cost_status": "UNKNOWN_THREE_LEG_GAS",
+          "gross_profit": "6873501828582289463",
+          "hops": [
+            {
+              "amount_in": "1000000000000000000",
+              "amount_out": "3984027924159612865",
+              "fee_pips": 3000,
+              "leg": 0,
+              "pool": "0x1111111111111111111111111111111111111111",
+              "ticks_crossed": null,
+              "token_in": "0x0101010101010101010101010101010101010101",
+              "token_out": "0x0202020202020202020202020202020202020202"
+            },
+            {
+              "amount_in": "3984027924159612865",
+              "amount_out": "3964202783336091665",
+              "fee_pips": 3000,
+              "leg": 1,
+              "pool": "0x2222222222222222222222222222222222222222",
+              "ticks_crossed": null,
+              "token_in": "0x0202020202020202020202020202020202020202",
+              "token_out": "0x0303030303030303030303030303030303030303"
+            },
+            {
+              "amount_in": "3964202783336091665",
+              "amount_out": "7873501828582289463",
+              "fee_pips": 3000,
+              "leg": 2,
+              "pool": "0x3333333333333333333333333333333333333333",
+              "ticks_crossed": null,
+              "token_in": "0x0303030303030303030303030303030303030303",
+              "token_out": "0x0101010101010101010101010101010101010101"
+            }
+          ],
+          "is_exact_total_count": true,
+          "is_reverse": false,
+          "is_sendable_net_qualified": false,
+          "pools": [
+            "0x1111111111111111111111111111111111111111",
+            "0x2222222222222222222222222222222222222222",
+            "0x3333333333333333333333333333333333333333"
+          ],
+          "qualification_status": "CONDITIONAL_GROSS_POSITIVE",
+          "quote_call_duration_ns": 27584,
+          "quote_call_result_ok": true,
+          "reject_reason": null,
+          "route_id": "0x1111111111111111111111111111111111111111_0x2222222222222222222222222222222222222222_0x3333333333333333333333333333333333333333",
+          "state_anchor": "CANONICAL_BLOCK_FINAL",
+          "tokens": [
+            "0x0101010101010101010101010101010101010101",
+            "0x0202020202020202020202020202020202020202",
+            "0x0303030303030303030303030303030303030303"
+          ],
+          "total_out": "7873501828582289463",
+          "work_budget": 4096,
+          "work_steps_explored": 12,
+          "zero_for_one": [
+            true,
+            true,
+            false
+          ]
+        },
+        {
+          "amount_in": "1000000000000000000",
+          "block": 100,
+          "block_hash": "0x9999999999999999999999999999999999999999999999999999999999999999",
+          "candidate_budget": 64,
+          "canonical_key": "0x1111111111111111111111111111111111111111->0x3333333333333333333333333333333333333333->0x2222222222222222222222222222222222222222",
+          "effective_work_budget": 4096,
+          "eval_duration_ns": 9208,
+          "eval_duration_us": 10,
+          "eval_timing_scope": "candidate_evaluation_including_quote_call_attempt",
+          "gas_cost_status": "UNKNOWN_THREE_LEG_GAS",
+          "gross_profit": "-876175546533503640",
+          "hops": [
+            {
+              "amount_in": "1000000000000000000",
+              "amount_out": "249187889918437829",
+              "fee_pips": 3000,
+              "leg": 0,
+              "pool": "0x1111111111111111111111111111111111111111",
+              "ticks_crossed": null,
+              "token_in": "0x0202020202020202020202020202020202020202",
+              "token_out": "0x0101010101010101010101010101010101010101"
+            },
+            {
+              "amount_in": "249187889918437829",
+              "amount_out": "124204734391974271",
+              "fee_pips": 3000,
+              "leg": 1,
+              "pool": "0x3333333333333333333333333333333333333333",
+              "ticks_crossed": null,
+              "token_in": "0x0101010101010101010101010101010101010101",
+              "token_out": "0x0303030303030303030303030303030303030303"
+            },
+            {
+              "amount_in": "124204734391974271",
+              "amount_out": "123824453466496360",
+              "fee_pips": 3000,
+              "leg": 2,
+              "pool": "0x2222222222222222222222222222222222222222",
+              "ticks_crossed": null,
+              "token_in": "0x0303030303030303030303030303030303030303",
+              "token_out": "0x0202020202020202020202020202020202020202"
+            }
+          ],
+          "is_exact_total_count": true,
+          "is_reverse": true,
+          "is_sendable_net_qualified": false,
+          "pools": [
+            "0x1111111111111111111111111111111111111111",
+            "0x3333333333333333333333333333333333333333",
+            "0x2222222222222222222222222222222222222222"
+          ],
+          "qualification_status": "UNPROFITABLE",
+          "quote_call_duration_ns": 5333,
+          "quote_call_result_ok": true,
+          "reject_reason": null,
+          "route_id": "0x1111111111111111111111111111111111111111_0x3333333333333333333333333333333333333333_0x2222222222222222222222222222222222222222",
+          "state_anchor": "CANONICAL_BLOCK_FINAL",
+          "tokens": [
+            "0x0202020202020202020202020202020202020202",
+            "0x0101010101010101010101010101010101010101",
+            "0x0303030303030303030303030303030303030303"
+          ],
+          "total_out": "123824453466496360",
+          "work_budget": 4096,
+          "work_steps_explored": 12,
+          "zero_for_one": [
+            false,
+            true,
+            false
+          ]
+        }
+      ]
+    },
+    "negative_unprofitable": {
+      "argv": [
+        "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+        "--watchlist",
+        "ops/t2/feed/T010W-logs/e-state/sample_negative_quote/watchlist.json",
+        "--tax-cache",
+        "ops/t2/feed/T010W-logs/e-state/sample_negative_quote/tax_cache.json",
+        "--corpus",
+        "ops/t2/feed/T010W-logs/e-state/sample_negative_quote/corpus.jsonl",
+        "--amount-in",
+        "1000000000000000000",
+        "--out",
+        "ops/t2/feed/T010W-logs/e-state/sample_negative_quote/out"
+      ],
+      "exit_code": 0,
+      "stdout": "3-leg shadow replay finished successfully.\nProcessed blocks: 1\nTouched pools: 3\nEnumerated cycles: 2\nConditional Gross Positive: 0 | Sendable Net: 0 | Unprofitable: 2 | Rejected: 0 | State Unavailable: 0\nLatency: P50 = 19 us, P99 = 19 us, min = 10 us, max = 19 us (samples: 2)\n",
+      "verdict": "RUST_QUOTE_COMPLETED_n=2_gross_pos=0_unprofit=2_rej=0_state_unavail=0",
+      "records_count": 2,
+      "records": [
+        {
+          "amount_in": "1000000000000000000",
+          "block": 100,
+          "block_hash": "0x9999999999999999999999999999999999999999999999999999999999999999",
+          "candidate_budget": 64,
+          "canonical_key": "0x1111111111111111111111111111111111111111->0x2222222222222222222222222222222222222222->0x3333333333333333333333333333333333333333",
+          "effective_work_budget": 4096,
+          "eval_duration_ns": 18959,
+          "eval_duration_us": 19,
+          "eval_timing_scope": "candidate_evaluation_including_quote_call_attempt",
+          "gas_cost_status": "UNKNOWN_THREE_LEG_GAS",
+          "gross_profit": "-11919518539933081",
+          "hops": [
+            {
+              "amount_in": "1000000000000000000",
+              "amount_out": "996006981039903216",
+              "fee_pips": 3000,
+              "leg": 0,
+              "pool": "0x1111111111111111111111111111111111111111",
+              "ticks_crossed": null,
+              "token_in": "0x0101010101010101010101010101010101010101",
+              "token_out": "0x0202020202020202020202020202020202020202"
+            },
+            {
+              "amount_in": "996006981039903216",
+              "amount_out": "992033851673014362",
+              "fee_pips": 3000,
+              "leg": 1,
+              "pool": "0x2222222222222222222222222222222222222222",
+              "ticks_crossed": null,
+              "token_in": "0x0202020202020202020202020202020202020202",
+              "token_out": "0x0303030303030303030303030303030303030303"
+            },
+            {
+              "amount_in": "992033851673014362",
+              "amount_out": "988080481460066919",
+              "fee_pips": 3000,
+              "leg": 2,
+              "pool": "0x3333333333333333333333333333333333333333",
+              "ticks_crossed": null,
+              "token_in": "0x0303030303030303030303030303030303030303",
+              "token_out": "0x0101010101010101010101010101010101010101"
+            }
+          ],
+          "is_exact_total_count": true,
+          "is_reverse": false,
+          "is_sendable_net_qualified": false,
+          "pools": [
+            "0x1111111111111111111111111111111111111111",
+            "0x2222222222222222222222222222222222222222",
+            "0x3333333333333333333333333333333333333333"
+          ],
+          "qualification_status": "UNPROFITABLE",
+          "quote_call_duration_ns": 10292,
+          "quote_call_result_ok": true,
+          "reject_reason": null,
+          "route_id": "0x1111111111111111111111111111111111111111_0x2222222222222222222222222222222222222222_0x3333333333333333333333333333333333333333",
+          "state_anchor": "CANONICAL_BLOCK_FINAL",
+          "tokens": [
+            "0x0101010101010101010101010101010101010101",
+            "0x0202020202020202020202020202020202020202",
+            "0x0303030303030303030303030303030303030303"
+          ],
+          "total_out": "988080481460066919",
+          "work_budget": 4096,
+          "work_steps_explored": 12,
+          "zero_for_one": [
+            true,
+            true,
+            false
+          ]
+        },
+        {
+          "amount_in": "1000000000000000000",
+          "block": 100,
+          "block_hash": "0x9999999999999999999999999999999999999999999999999999999999999999",
+          "candidate_budget": 64,
+          "canonical_key": "0x1111111111111111111111111111111111111111->0x3333333333333333333333333333333333333333->0x2222222222222222222222222222222222222222",
+          "effective_work_budget": 4096,
+          "eval_duration_ns": 9167,
+          "eval_duration_us": 10,
+          "eval_timing_scope": "candidate_evaluation_including_quote_call_attempt",
+          "gas_cost_status": "UNKNOWN_THREE_LEG_GAS",
+          "gross_profit": "-11919518539933081",
+          "hops": [
+            {
+              "amount_in": "1000000000000000000",
+              "amount_out": "996006981039903216",
+              "fee_pips": 3000,
+              "leg": 0,
+              "pool": "0x1111111111111111111111111111111111111111",
+              "ticks_crossed": null,
+              "token_in": "0x0202020202020202020202020202020202020202",
+              "token_out": "0x0101010101010101010101010101010101010101"
+            },
+            {
+              "amount_in": "996006981039903216",
+              "amount_out": "992033851673014362",
+              "fee_pips": 3000,
+              "leg": 1,
+              "pool": "0x3333333333333333333333333333333333333333",
+              "ticks_crossed": null,
+              "token_in": "0x0101010101010101010101010101010101010101",
+              "token_out": "0x0303030303030303030303030303030303030303"
+            },
+            {
+              "amount_in": "992033851673014362",
+              "amount_out": "988080481460066919",
+              "fee_pips": 3000,
+              "leg": 2,
+              "pool": "0x2222222222222222222222222222222222222222",
+              "ticks_crossed": null,
+              "token_in": "0x0303030303030303030303030303030303030303",
+              "token_out": "0x0202020202020202020202020202020202020202"
+            }
+          ],
+          "is_exact_total_count": true,
+          "is_reverse": true,
+          "is_sendable_net_qualified": false,
+          "pools": [
+            "0x1111111111111111111111111111111111111111",
+            "0x3333333333333333333333333333333333333333",
+            "0x2222222222222222222222222222222222222222"
+          ],
+          "qualification_status": "UNPROFITABLE",
+          "quote_call_duration_ns": 5250,
+          "quote_call_result_ok": true,
+          "reject_reason": null,
+          "route_id": "0x1111111111111111111111111111111111111111_0x3333333333333333333333333333333333333333_0x2222222222222222222222222222222222222222",
+          "state_anchor": "CANONICAL_BLOCK_FINAL",
+          "tokens": [
+            "0x0202020202020202020202020202020202020202",
+            "0x0101010101010101010101010101010101010101",
+            "0x0303030303030303030303030303030303030303"
+          ],
+          "total_out": "988080481460066919",
+          "work_budget": 4096,
+          "work_steps_explored": 12,
+          "zero_for_one": [
+            false,
+            true,
+            false
+          ]
+        }
+      ]
+    },
+    "rejected_missing_tax": {
+      "argv": [
+        "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+        "--watchlist",
+        "ops/t2/feed/T010W-logs/e-state/sample_rejected_missing_tax/watchlist.json",
+        "--tax-cache",
+        "ops/t2/feed/T010W-logs/e-state/sample_rejected_missing_tax/tax_cache.json",
+        "--corpus",
+        "ops/t2/feed/T010W-logs/e-state/sample_rejected_missing_tax/corpus.jsonl",
+        "--amount-in",
+        "1000000000000000000",
+        "--out",
+        "ops/t2/feed/T010W-logs/e-state/sample_rejected_missing_tax/out"
+      ],
+      "exit_code": 0,
+      "stdout": "3-leg shadow replay finished successfully.\nProcessed blocks: 1\nTouched pools: 3\nEnumerated cycles: 2\nConditional Gross Positive: 0 | Sendable Net: 0 | Unprofitable: 0 | Rejected: 2 | State Unavailable: 0\nLatency: P50 = 5 us, P99 = 5 us, min = 4 us, max = 5 us (samples: 2)\n",
+      "verdict": "RUST_QUOTE_COMPLETED_n=2_gross_pos=0_unprofit=0_rej=2_state_unavail=0",
+      "records_count": 2,
+      "records": [
+        {
+          "amount_in": "1000000000000000000",
+          "block": 100,
+          "block_hash": "0x9999999999999999999999999999999999999999999999999999999999999999",
+          "candidate_budget": 64,
+          "canonical_key": "0x1111111111111111111111111111111111111111->0x2222222222222222222222222222222222222222->0x3333333333333333333333333333333333333333",
+          "effective_work_budget": 4096,
+          "eval_duration_ns": 4542,
+          "eval_duration_us": 5,
+          "eval_timing_scope": "pre_quote_checks_no_quote_call",
+          "gas_cost_status": "UNKNOWN_THREE_LEG_GAS",
+          "gross_profit": "0",
+          "hops": [],
+          "is_exact_total_count": true,
+          "is_reverse": false,
+          "is_sendable_net_qualified": false,
+          "pools": [
+            "0x1111111111111111111111111111111111111111",
+            "0x2222222222222222222222222222222222222222",
+            "0x3333333333333333333333333333333333333333"
+          ],
+          "qualification_status": "REJECTED",
+          "quote_call_duration_ns": null,
+          "quote_call_result_ok": false,
+          "reject_reason": "LEG0_OUT_TAX_TAX_ENTRY_MISSING",
+          "route_id": "0x1111111111111111111111111111111111111111_0x2222222222222222222222222222222222222222_0x3333333333333333333333333333333333333333",
+          "state_anchor": "CANONICAL_BLOCK_FINAL",
+          "tokens": [
+            "0x0101010101010101010101010101010101010101",
+            "0x0202020202020202020202020202020202020202",
+            "0x0303030303030303030303030303030303030303"
+          ],
+          "total_out": "0",
+          "work_budget": 4096,
+          "work_steps_explored": 12,
+          "zero_for_one": [
+            true,
+            true,
+            false
+          ]
+        },
+        {
+          "amount_in": "1000000000000000000",
+          "block": 100,
+          "block_hash": "0x9999999999999999999999999999999999999999999999999999999999999999",
+          "candidate_budget": 64,
+          "canonical_key": "0x1111111111111111111111111111111111111111->0x3333333333333333333333333333333333333333->0x2222222222222222222222222222222222222222",
+          "effective_work_budget": 4096,
+          "eval_duration_ns": 3458,
+          "eval_duration_us": 4,
+          "eval_timing_scope": "pre_quote_checks_no_quote_call",
+          "gas_cost_status": "UNKNOWN_THREE_LEG_GAS",
+          "gross_profit": "0",
+          "hops": [],
+          "is_exact_total_count": true,
+          "is_reverse": true,
+          "is_sendable_net_qualified": false,
+          "pools": [
+            "0x1111111111111111111111111111111111111111",
+            "0x3333333333333333333333333333333333333333",
+            "0x2222222222222222222222222222222222222222"
+          ],
+          "qualification_status": "REJECTED",
+          "quote_call_duration_ns": null,
+          "quote_call_result_ok": false,
+          "reject_reason": "LEG0_IN_TAX_TAX_ENTRY_MISSING",
+          "route_id": "0x1111111111111111111111111111111111111111_0x3333333333333333333333333333333333333333_0x2222222222222222222222222222222222222222",
+          "state_anchor": "CANONICAL_BLOCK_FINAL",
+          "tokens": [
+            "0x0202020202020202020202020202020202020202",
+            "0x0101010101010101010101010101010101010101",
+            "0x0303030303030303030303030303030303030303"
+          ],
+          "total_out": "0",
+          "work_budget": 4096,
+          "work_steps_explored": 12,
+          "zero_for_one": [
+            false,
+            true,
+            false
+          ]
+        }
+      ]
+    }
+  }
+}

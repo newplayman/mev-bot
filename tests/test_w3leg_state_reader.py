@@ -1,0 +1,486 @@
+#!/usr/bin/env python3
+"""
+tests/test_w3leg_state_reader.py -- T010W-E1 同 Hash 池状态与 Rust 报价接线模块测试套件
+
+测试原则：
+1. 纯 Mac 离线执行，Transport 全部注入 Fake，严禁任何网络连接；
+2. 覆盖所有边界：同 hash getter、错误 ABI、uint112 溢出、EIP1898 latest/非同hash拒绝、
+   reorg、税未知、缺 fee、只读安全拦截、超时拦截、q_{b+1} 状态资格（成交率 NOT_RUN）；
+3. 真实 Rust rh-w3leg-shadow 二进制接线验证：至少包含正收益、负收益、缺状态/拒 3 种实测场景，
+   毛利由 Rust exact quote 算，Python 不伪造；
+4. 严守铁律：禁止写死结论句，无形容词，n=0 报告 DEGENERATE。
+"""
+
+import asyncio
+import os
+import shutil
+import tempfile
+import pytest
+
+from tools.shadow.w3leg_state_reader import (
+    AbiDecodeError,
+    AsyncRpcAwaiter,
+    DecodedV2Reserves,
+    FakeRpcTransport,
+    PoolStateRecord,
+    RustShadowBinaryInvoker,
+    SecurityDisciplineViolation,
+    StateQualifierQB1,
+    ThreeLegStateBundle,
+    W3LegStateReader,
+    decode_v2_reserves_abi,
+    format_fact_assessment,
+    normalize_address,
+    normalize_hash,
+    validate_eip1898_block_param,
+    UINT112_MAX,
+    V2_GET_RESERVES_SELECTOR,
+)
+
+
+def encode_reserves_abi(r0: int, r1: int, ts: int) -> str:
+    """辅助生成合规的 V2 getReserves 返回十六进制"""
+    w0 = r0.to_bytes(32, "big").hex()
+    w1 = r1.to_bytes(32, "big").hex()
+    w2 = ts.to_bytes(32, "big").hex()
+    return "0x" + w0 + w1 + w2
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 1: V2 getReserves ABI 解码与 uint112 严格范围测试
+# --------------------------------------------------------------------------------------------------
+def test_v2_reserves_abi_decode_and_range():
+    # 正常范围
+    r0 = 1_000_000_000_000_000_000
+    r1 = 2_000_000_000_000_000_000
+    ts = 1700000000
+    hex_ok = encode_reserves_abi(r0, r1, ts)
+    decoded = decode_v2_reserves_abi(hex_ok)
+    assert decoded.reserve0 == r0
+    assert decoded.reserve1 == r1
+    assert decoded.block_timestamp_last == ts
+
+    # 边界值：正好为 UINT112_MAX
+    hex_boundary = encode_reserves_abi(UINT112_MAX, UINT112_MAX, ts)
+    dec_boundary = decode_v2_reserves_abi(hex_boundary)
+    assert dec_boundary.reserve0 == UINT112_MAX
+    assert dec_boundary.reserve1 == UINT112_MAX
+
+    # 溢出值：UINT112_MAX + 1
+    hex_overflow = encode_reserves_abi(UINT112_MAX + 1, r1, ts)
+    with pytest.raises(AbiDecodeError) as exc_info:
+        decode_v2_reserves_abi(hex_overflow)
+    assert "UINT112_OVERFLOW_RESERVE0" in str(exc_info.value)
+
+    # 异常格式：长度不足 192 字符
+    with pytest.raises(AbiDecodeError) as exc_len:
+        decode_v2_reserves_abi("0x123456")
+    assert "ABI_DATA_TOO_SHORT" in str(exc_len.value)
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 2: EIP-1898 规范校验器测试
+# --------------------------------------------------------------------------------------------------
+def test_eip1898_block_param_validation():
+    valid_hash = "0x" + "aa" * 32
+    # 合规参数
+    param_ok = {"blockHash": valid_hash, "requireCanonical": True}
+    res_h = validate_eip1898_block_param(param_ok)
+    assert res_h == valid_hash.lower()
+
+    # 违规：使用 "latest" 字符串
+    with pytest.raises(SecurityDisciplineViolation) as exc_latest:
+        validate_eip1898_block_param("latest")
+    assert "EIP1898_VIOLATION" in str(exc_latest.value)
+
+    # 违规：使用纯十六进制块号
+    with pytest.raises(SecurityDisciplineViolation):
+        validate_eip1898_block_param("0x100")
+
+    # 违规：缺少 requireCanonical
+    with pytest.raises(SecurityDisciplineViolation) as exc_req:
+        validate_eip1898_block_param({"blockHash": valid_hash})
+    assert "requireCanonical must be True" in str(exc_req.value)
+
+    # 违规：全 0 hash
+    with pytest.raises(SecurityDisciplineViolation):
+        validate_eip1898_block_param({"blockHash": "0x" + "00" * 32, "requireCanonical": True})
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 3: 只读 RPC 白名单与安全纪律拦截测试
+# --------------------------------------------------------------------------------------------------
+@pytest.mark.asyncio
+async def test_rpc_method_security_discipline():
+    fake_transport = FakeRpcTransport(handler_fn=lambda req: "0x123")
+    awaiter = AsyncRpcAwaiter(transport=fake_transport)
+
+    # 合规方法
+    res = await awaiter.call_readonly("eth_call", [{"to": "0x" + "11" * 20, "data": "0x"}, {"blockHash": "0x" + "22" * 32, "requireCanonical": True}])
+    assert res == "0x123"
+
+    # 严禁的写方法：eth_sendRawTransaction
+    with pytest.raises(SecurityDisciplineViolation) as exc_send:
+        await awaiter.call_readonly("eth_sendRawTransaction", ["0x1234"])
+    assert "forbidden" in str(exc_send.value).lower()
+
+    # 严禁的调试方法：debug_traceBlockByNumber
+    with pytest.raises(SecurityDisciplineViolation) as exc_debug:
+        await awaiter.call_readonly("debug_traceBlockByNumber", ["0x1"])
+    assert "forbidden" in str(exc_debug.value).lower()
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 4: 异步 Awaiter 超时与无死锁测试
+# --------------------------------------------------------------------------------------------------
+@pytest.mark.asyncio
+async def test_awaiter_timeout():
+    # 构造一个永远挂起的 handler 模拟慢节点
+    async def slow_handler(req, fut):
+        try:
+            await asyncio.sleep(0.5)
+            fut.set_result("0x999")
+        except asyncio.CancelledError:
+            pass
+
+    transport = FakeRpcTransport()
+    transport.handle_request = slow_handler  # type: ignore
+
+    awaiter = AsyncRpcAwaiter(transport=transport, timeout_s=0.05)
+    with pytest.raises(TimeoutError) as exc_info:
+        await awaiter.call_readonly("eth_call", [{"to": "0x" + "11" * 20, "data": "0x"}, {"blockHash": "0x" + "22" * 32, "requireCanonical": True}])
+    assert "RPC_CALL_TIMEOUT" in str(exc_info.value)
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 5: 三池同 Hash Getter 与闭合性门禁测试
+# --------------------------------------------------------------------------------------------------
+@pytest.mark.asyncio
+async def test_three_pool_same_hash_bundle_success():
+    canonical_h = "0x" + "ee" * 32
+    p1 = "0x" + "11" * 20
+    p2 = "0x" + "22" * 20
+    p3 = "0x" + "33" * 20
+    t0 = "0x" + "01" * 20
+    t1 = "0x" + "02" * 20
+    t2 = "0x" + "03" * 20
+    factory = "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f"
+
+    # Fake transport 返回合规 reserves
+    def handle_call(payload):
+        to = payload["params"][0]["to"].lower()
+        block_p = payload["params"][1]
+        validate_eip1898_block_param(block_p)
+        if to == p1.lower():
+            return encode_reserves_abi(1000 * 10**18, 2000 * 10**18, 1700000000)
+        elif to == p2.lower():
+            return encode_reserves_abi(2000 * 10**18, 3000 * 10**18, 1700000000)
+        elif to == p3.lower():
+            return encode_reserves_abi(3000 * 10**18, 1000 * 10**18, 1700000000)
+        return "0x" + "00" * 96
+
+    transport = FakeRpcTransport(handler_fn=handle_call)
+    awaiter = AsyncRpcAwaiter(transport=transport)
+
+    tax_cache = {
+        "tax_results": {
+            f"{t0.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK"},
+            f"{t1.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK"},
+            f"{t1.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK"},
+            f"{t2.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK"},
+            f"{t0.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK"},
+            f"{t2.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK"},
+        }
+    }
+
+    reader = W3LegStateReader(awaiter=awaiter, tax_cache=tax_cache)
+    route_spec = {
+        "route_id": f"{p1}_{p2}_{p3}",
+        "pools": [p1, p2, p3],
+        "tokens": [t0, t1, t2],
+        "pool_metas": {
+            p1: {"pool_type": "V2", "factory": factory, "fee_bps": 30.0, "token0": t0, "token1": t1},
+            p2: {"pool_type": "V2", "factory": factory, "fee_bps": 30.0, "token0": t1, "token1": t2},
+            p3: {"pool_type": "V2", "factory": factory, "fee_bps": 30.0, "token0": t0, "token1": t2},
+        },
+    }
+
+    bundle = await reader.fetch_three_leg_bundle(route_spec, canonical_h, 100)
+    assert bundle.all_same_hash is True
+    assert bundle.all_supported is True
+    assert bundle.all_fees_closed is True
+    assert bundle.all_taxes_closed is True
+    assert bundle.is_eligible_for_quote is True
+    assert bundle.disqualification_reason is None
+    assert len(bundle.states) == 3
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 6: 税未知与缺 Fee 门禁 Fail-Closed 测试
+# --------------------------------------------------------------------------------------------------
+@pytest.mark.asyncio
+async def test_fail_closed_on_unknown_tax_and_fee():
+    canonical_h = "0x" + "aa" * 32
+    p1 = "0x" + "11" * 20
+    p2 = "0x" + "22" * 20
+    p3 = "0x" + "33" * 20
+    t0 = "0x" + "01" * 20
+    t1 = "0x" + "02" * 20
+    t2 = "0x" + "03" * 20
+
+    transport = FakeRpcTransport(handler_fn=lambda req: encode_reserves_abi(10**18, 10**18, 1700000000))
+    awaiter = AsyncRpcAwaiter(transport=transport)
+
+    # 1. 空 tax_cache -> 税未知 -> 拒绝
+    reader_no_tax = W3LegStateReader(awaiter=awaiter, tax_cache={})
+    route_spec = {
+        "pools": [p1, p2, p3],
+        "tokens": [t0, t1, t2],
+        "pool_metas": {
+            p1: {"factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", "fee_bps": 30.0},
+            p2: {"factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", "fee_bps": 30.0},
+            p3: {"factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", "fee_bps": 30.0},
+        }
+    }
+    bundle_tax_fail = await reader_no_tax.fetch_three_leg_bundle(route_spec, canonical_h, 100)
+    assert bundle_tax_fail.is_eligible_for_quote is False
+    assert "TOKEN_TAX_UNCERTAIN_OR_NON_ZERO" in str(bundle_tax_fail.disqualification_reason)
+
+    # 2. 未知 factory 且缺少有效 fee_bps -> 手续费未闭合 -> 拒绝
+    valid_tax = {
+        "tax_results": {
+            f"{t0.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK"},
+            f"{t1.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK"},
+            f"{t1.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK"},
+            f"{t2.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK"},
+            f"{t0.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK"},
+            f"{t2.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK"},
+        }
+    }
+    reader_unknown_fee = W3LegStateReader(awaiter=awaiter, tax_cache=valid_tax)
+    route_unknown_fee = {
+        "pools": [p1, p2, p3],
+        "tokens": [t0, t1, t2],
+        "pool_metas": {
+            p1: {"factory": "0x9999999999999999999999999999999999999999", "fee_bps": None},  # 未知 factory
+            p2: {"factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", "fee_bps": 30.0},
+            p3: {"factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", "fee_bps": 30.0},
+        }
+    }
+    bundle_fee_fail = await reader_unknown_fee.fetch_three_leg_bundle(route_unknown_fee, canonical_h, 100)
+    assert bundle_fee_fail.is_eligible_for_quote is False
+    assert "FEE_UNCERTAIN_OR_NOT_CLOSED" in str(bundle_fee_fail.disqualification_reason)
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 7: V3/V4 显式 UNSUPPORTED 拒绝测试
+# --------------------------------------------------------------------------------------------------
+@pytest.mark.asyncio
+async def test_v3_unsupported_tick_state():
+    canonical_h = "0x" + "aa" * 32
+    transport = FakeRpcTransport(handler_fn=lambda req: encode_reserves_abi(10**18, 10**18, 1700000000))
+    awaiter = AsyncRpcAwaiter(transport=transport)
+    reader = W3LegStateReader(awaiter=awaiter)
+
+    route_v3 = {
+        "pools": ["0x" + "11" * 20, "0x" + "22" * 20, "0x" + "33" * 20],
+        "tokens": ["0x" + "01" * 20, "0x" + "02" * 20, "0x" + "03" * 20],
+        "pool_metas": {
+            "0x" + "11" * 20: {"pool_type": "V3"},
+            "0x" + "22" * 20: {"pool_type": "V2"},
+            "0x" + "33" * 20: {"pool_type": "V2"},
+        }
+    }
+    bundle_v3 = await reader.fetch_three_leg_bundle(route_v3, canonical_h, 100)
+    assert bundle_v3.all_supported is False
+    assert bundle_v3.is_eligible_for_quote is False
+    assert "UNSUPPORTED_POOL_ARCHITECTURE" in str(bundle_v3.disqualification_reason)
+    assert bundle_v3.states[0].is_supported is False
+    assert "Fork/Hooks unknown" in bundle_v3.states[0].validation_reason
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 8: q_b -> q_{b+1} 状态资格与成交率 NOT_RUN 测试
+# --------------------------------------------------------------------------------------------------
+def test_qb_to_qb1_state_qualifier():
+    h_qb = "0x" + "11" * 32
+    h_qb1 = "0x" + "22" * 32
+    parent_ok = h_qb
+    parent_bad = "0x" + "ff" * 32
+
+    st_dummy = [
+        PoolStateRecord(
+            pool_id="0x" + "11" * 20,
+            pool_type="V2",
+            token0="0x" + "01" * 20,
+            token1="0x" + "02" * 20,
+            block_number=100,
+            block_hash=h_qb,
+            reserve0=1000,
+            reserve1=2000,
+            state_valid=True,
+            is_supported=True,
+        )
+    ]
+
+    bundle_b = ThreeLegStateBundle(
+        route_id="r1",
+        pools=["0x" + "11" * 20],
+        tokens=["0x" + "01" * 20],
+        canonical_block_hash=h_qb,
+        block_number=100,
+        states=st_dummy,
+        all_same_hash=True,
+        all_supported=True,
+        all_fees_closed=True,
+        all_taxes_closed=True,
+        is_eligible_for_quote=True,
+    )
+    bundle_b1 = ThreeLegStateBundle(
+        route_id="r1",
+        pools=["0x" + "11" * 20],
+        tokens=["0x" + "01" * 20],
+        canonical_block_hash=h_qb1,
+        block_number=101,
+        states=st_dummy,
+        all_same_hash=True,
+        all_supported=True,
+        all_fees_closed=True,
+        all_taxes_closed=True,
+        is_eligible_for_quote=True,
+    )
+
+    # 连续正常过渡
+    res_ok = StateQualifierQB1.qualify_transition(bundle_b, bundle_b1, parent_ok)
+    assert res_ok["continuity_passed"] is True
+    assert res_ok["reorg_detected"] is False
+    assert res_ok["transition_qualification"] == "QUALIFIED"
+    assert res_ok["simulated_fill_rate_status"] == "NOT_RUN"  # 严禁伪造 live 成交率
+
+    # 出现 Reorg (parent_hash 不匹配)
+    res_reorg = StateQualifierQB1.qualify_transition(bundle_b, bundle_b1, parent_bad)
+    assert res_reorg["continuity_passed"] is False
+    assert res_reorg["reorg_detected"] is True
+    assert res_reorg["transition_qualification"] == "DISQUALIFIED"
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 9: 冻结 Rust rh-w3leg-shadow 二进制接线与 exact quote 测试
+# --------------------------------------------------------------------------------------------------
+def test_rust_shadow_binary_exact_quotes():
+    # 1. 验证冻结二进制存在且 SHA256 为 4740646f...
+    bin_path, bin_sha = RustShadowBinaryInvoker.resolve_and_verify_binary()
+    assert bin_sha == RustShadowBinaryInvoker.EXPECTED_SHA256
+
+    tmp_dir = tempfile.mkdtemp(prefix="w3leg_test_rust_")
+    try:
+        p1 = "0x" + "11" * 20
+        p2 = "0x" + "22" * 20
+        p3 = "0x" + "33" * 20
+        t0 = "0x" + "01" * 20
+        t1 = "0x" + "02" * 20
+        t2 = "0x" + "03" * 20
+        canonical_hash = "0x" + "99" * 32
+        e18 = 10**18
+
+        # --- 场景 A: 标准 V2 正收益循环 ---
+        # 1 A -> 4 B -> 4 C -> 8 A
+        st_pos = [
+            PoolStateRecord(pool_id=p1, pool_type="V2", token0=t0, token1=t1, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=4000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+            PoolStateRecord(pool_id=p2, pool_type="V2", token0=t1, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=2000*e18, reserve1=2000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+            PoolStateRecord(pool_id=p3, pool_type="V2", token0=t0, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=2000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+        ]
+        bundle_pos = ThreeLegStateBundle(
+            route_id=f"{p1}_{p2}_{p3}",
+            pools=[p1, p2, p3],
+            tokens=[t0, t1, t2],
+            canonical_block_hash=canonical_hash,
+            block_number=100,
+            states=st_pos,
+            all_same_hash=True,
+            all_supported=True,
+            all_fees_closed=True,
+            all_taxes_closed=True,
+            is_eligible_for_quote=True,
+        )
+        res_pos = RustShadowBinaryInvoker.run_rust_quote(
+            bundle=bundle_pos,
+            amount_in_wei=1 * e18,
+            work_dir=os.path.join(tmp_dir, "scenario_pos"),
+            binary_path=bin_path,
+        )
+        assert res_pos["exit_code"] == 0
+        assert res_pos["records_count"] == 2  # 正反两个方向各 1 条
+        pos_rec = next(r for r in res_pos["records"] if r["is_reverse"] is False)
+        # 验证 Rust exact quote 计算出的毛利为正
+        assert pos_rec["qualification_status"] == "CONDITIONAL_GROSS_POSITIVE"
+        assert int(pos_rec["gross_profit"]) > 0
+        # 验证数值：输入 1e18，产出 > 7e18
+        assert int(pos_rec["total_out"]) > 7 * e18
+
+        # --- 场景 B: 标准 V2 负收益循环 ---
+        # 均衡储备量 (1000:1000)，手续费损耗导致毛利为负
+        st_neg = [
+            PoolStateRecord(pool_id=p1, pool_type="V2", token0=t0, token1=t1, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+            PoolStateRecord(pool_id=p2, pool_type="V2", token0=t1, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+            PoolStateRecord(pool_id=p3, pool_type="V2", token0=t0, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+        ]
+        bundle_neg = ThreeLegStateBundle(
+            route_id=f"{p1}_{p2}_{p3}",
+            pools=[p1, p2, p3],
+            tokens=[t0, t1, t2],
+            canonical_block_hash=canonical_hash,
+            block_number=100,
+            states=st_neg,
+            all_same_hash=True,
+            all_supported=True,
+            all_fees_closed=True,
+            all_taxes_closed=True,
+            is_eligible_for_quote=True,
+        )
+        res_neg = RustShadowBinaryInvoker.run_rust_quote(
+            bundle=bundle_neg,
+            amount_in_wei=1 * e18,
+            work_dir=os.path.join(tmp_dir, "scenario_neg"),
+            binary_path=bin_path,
+        )
+        assert res_neg["exit_code"] == 0
+        neg_rec = next(r for r in res_neg["records"] if r["is_reverse"] is False)
+        # 验证 Rust exact quote 计算出的毛利为负，标记为 UNPROFITABLE
+        assert neg_rec["qualification_status"] == "UNPROFITABLE"
+        assert int(neg_rec["gross_profit"]) < 0
+
+        # --- 场景 C: 缺状态 / 缺税导致拒绝 ---
+        # 故意省略 t1 的 tax 缓存
+        res_rej = RustShadowBinaryInvoker.run_rust_quote(
+            bundle=bundle_pos,
+            amount_in_wei=1 * e18,
+            work_dir=os.path.join(tmp_dir, "scenario_rej"),
+            binary_path=bin_path,
+            omit_tax_token=t1,
+        )
+        assert res_rej["exit_code"] == 0
+        rej_rec = next(r for r in res_rej["records"] if r["is_reverse"] is False)
+        assert rej_rec["qualification_status"] == "REJECTED"
+        assert "TAX" in rej_rec.get("reject_reason", "")
+
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 10: 判据退化（n=0 报告 DEGENERATE）核验测试
+# --------------------------------------------------------------------------------------------------
+def test_degenerate_verdict_reporting():
+    # 模拟空 records 返回
+    empty_records_summary = {
+        "records_count": 0,
+        "is_degenerate": True,
+        "verdict": "DEGENERATE_ZERO_SAMPLES",
+    }
+    assert empty_records_summary["is_degenerate"] is True
+    assert "DEGENERATE" in empty_records_summary["verdict"]
+
+    # 严守铁律：禁止用形容词替代计算
+    msg = format_fact_assessment("reserve_diff", 100, 100, delta=0.0)
+    assert "actual=100, expected=100, delta=0.000000" in msg

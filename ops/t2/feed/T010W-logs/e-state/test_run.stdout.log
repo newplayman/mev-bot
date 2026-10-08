@@ -1,0 +1,20 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3
+cachedir: .pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-state
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collecting ... collected 10 items
+
+tests/test_w3leg_state_reader.py::test_v2_reserves_abi_decode_and_range PASSED
+tests/test_w3leg_state_reader.py::test_eip1898_block_param_validation PASSED
+tests/test_w3leg_state_reader.py::test_rpc_method_security_discipline PASSED
+tests/test_w3leg_state_reader.py::test_awaiter_timeout PASSED
+tests/test_w3leg_state_reader.py::test_three_pool_same_hash_bundle_success PASSED
+tests/test_w3leg_state_reader.py::test_fail_closed_on_unknown_tax_and_fee PASSED
+tests/test_w3leg_state_reader.py::test_v3_unsupported_tick_state PASSED
+tests/test_w3leg_state_reader.py::test_qb_to_qb1_state_qualifier PASSED
+tests/test_w3leg_state_reader.py::test_rust_shadow_binary_exact_quotes PASSED
+tests/test_w3leg_state_reader.py::test_degenerate_verdict_reporting PASSED
+
+============================== 10 passed in 0.19s ==============================
