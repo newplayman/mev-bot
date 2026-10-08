@@ -646,7 +646,7 @@ class RpcPool:
         ep = next((e for e in self.endpoints if e.alias == alias), None)
         if ep is None:
             ep = Endpoint(alias, chain, url, transport_kind="rest",monthly_cu_limit=None,
-                          rps=0.5,normal_rps=0.5,
+                          rps=0.1 if track_blockscout_credits else 0.5,normal_rps=0.5,
                           budget_group="blockscout_pro_account" if track_blockscout_credits else None)
             self.endpoints.append(ep)
         with ep.lock:
