@@ -13,7 +13,7 @@ guard_attribution = importlib.util.module_from_spec(_GA_SPEC)
 _GA_SPEC.loader.exec_module(guard_attribution)
 
 MAX_INPUT_BYTES = 256 * 1024 * 1024
-MAX_HISTORY_SCAN_BYTES = 2 * 1024 * 1024 * 1024
+MAX_HISTORY_SCAN_BYTES = 20 * 1024 * 1024 * 1024
 MAX_HISTORY_RETAINED_BYTES = 32 * 1024 * 1024
 SWAP_TOPICS = {
     "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822",

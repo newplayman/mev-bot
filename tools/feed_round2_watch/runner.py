@@ -409,12 +409,13 @@ def run(args):
             state["samples"].append(sample)
             n=len(set(state["orders_seen"]))
             if report_due(n,previous_report_n):
-                previous_report_n=n
                 attach_cumulative_feed(snapshot,out)
                 report_state={"order_count":n,"snapshot":str(snapshot),"status":"ready_for_parent_analysis"}
                 if args.artifacts_root: report_state["reports"]=write_competition_report(snapshot,args.artifacts_root,n,sent_hashes=state["orders_seen"])
                 (out/"report-threshold.json").write_text(json.dumps(report_state,indent=2)+"\n")
-                state["last_report_order_count"]=previous_report_n
+                if report_state.get("reports",{}).get("label","").startswith("[DONE]"):
+                    previous_report_n=n
+                    state["last_report_order_count"]=n
         except Exception as exc:
             failures+=1
             state.setdefault("errors",[]).append({"utc":stamp,"type":type(exc).__name__,"message":str(exc)[:2000],"retry":failures==1})
