@@ -1,0 +1,130 @@
+{
+  "stage": "T010W-A5",
+  "branch": "r20/feed-w3leg-int",
+  "commit_sha": "0c1fffc3826942eee87303fa1b0a4ddae7fb6270",
+  "timestamp_utc": "2026-10-08T17:19:30Z",
+  "release_build": {
+    "target": "rh-w3leg-shadow",
+    "exit_code": 0,
+    "binary_path": "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+    "binary_size_bytes": 2911280,
+    "binary_sha256": "6f7c38c89eb22718ab54361dbb397ab3003230040e31e7aae17d367afc299437",
+    "frozen_c2_binary_sha256": "ff39af88f3d7783d0b03863adf55d7ba05df83e6bcfe5b23476dc5c08212e2cb",
+    "c2_binary_preserved_unmodified": true
+  },
+  "test_metrics": {
+    "three_leg_meaning_tests": {
+      "passed": 12,
+      "failed": 0,
+      "ignored": 0,
+      "exit_code": 0,
+      "log_file": "ops/t2/feed/T010W-logs/a-stage5/three_leg_meaning_tests.log"
+    },
+    "rh_quote_tests": {
+      "passed": 12,
+      "failed": 0,
+      "ignored": 0,
+      "exit_code": 0,
+      "log_file": "ops/t2/feed/T010W-logs/a-stage5/rh_quote_tests.log"
+    },
+    "rh_replay_lib_tests": {
+      "passed": 68,
+      "failed": 0,
+      "ignored": 2,
+      "duration_seconds": 136.67,
+      "exit_code": 0,
+      "log_file": "ops/t2/feed/T010W-logs/a-stage5/rh_replay_lib_tests.log"
+    },
+    "python_tests": {
+      "passed": 29,
+      "failed": 0,
+      "duration_seconds": 0.10,
+      "exit_code": 0,
+      "log_file": "ops/t2/feed/T010W-logs/a-stage5/python_tests.log"
+    },
+    "fixture_simulation": {
+      "total_records": 35,
+      "eligible_records": 20,
+      "exit_code": 0,
+      "is_degenerate": true,
+      "log_file": "ops/t2/feed/T010W-logs/a-stage5/fixture_run.stdout.log"
+    },
+    "total_rust_tests_passed": 92,
+    "total_python_tests_passed": 29,
+    "total_tests_failed": 0
+  },
+  "module_audit_findings": {
+    "module_c4_safety_audit": {
+      "canonical_anchor_enforced": true,
+      "future_block_rejected": true,
+      "hash_mismatch_rejected": true,
+      "unmutated_pool_inheritance_allowed": true,
+      "tax_ttl_and_deficit_failclosed": true,
+      "tax_six_sided_check_enforced": true,
+      "work_budget_isolated_with_lower_bound": true,
+      "cli_direct_input_downgraded_conditional": true,
+      "real_nanosecond_timing_recorded": true,
+      "overall_c4_verdict": "PASS"
+    },
+    "module_b4_replay_audit": {
+      "b4_reported_classification": "SET_STABLE_ORDER_VARIABLE",
+      "b4_actual_empirical_classification": "SET_AND_ORDER_VARIABLE",
+      "classification_discrepancy_confirmed": true,
+      "c2_repeat_sample_count": 20,
+      "c2_repeat_set_variable_count": 20,
+      "c2_repeat_order_variable_count": 20,
+      "clean_routes_in_historical_expansion": 1425,
+      "clean_routes_in_formal_whitelist": 1252,
+      "reported_resident_overcount": 173,
+      "causal_discovery_rate_status": "UNKNOWN_DEGENERATE",
+      "causal_state_denominator": 0,
+      "empirical_anchor_status": "UNKNOWN",
+      "luna_repair_sha": "0cfff32e27c7c1388450588c0772bbbb0f055f4f",
+      "luna_repair_code_integrated": true,
+      "b4_replay_ready_acceptance": "FAIL",
+      "b4_replay_reason": "Code fix integrated for review; full 6640-row replay on repaired commit not run to bind new READY."
+    },
+    "module_a4_node_shadow_audit": {
+      "node_script_mac_fixture_only": true,
+      "zero_ssh_zero_rpc_verified": true,
+      "single_ws_8548_contracted": true,
+      "feed_and_proxy_and_ipv6_directives_removed": true,
+      "poolgetter_readonly_budgets_enforced": true,
+      "three_pool_canonical_hash_gate_enforced": true,
+      "dynamic_tick_range_model_enforced": true,
+      "candidate_phase_timing_schema_conforming": true,
+      "node_live_shadow_scheduled": false,
+      "real_candidate_per_hour": "NOT_RUN",
+      "real_simulated_fill_rate": "NOT_RUN",
+      "real_gross_profit_per_hour": "NOT_RUN"
+    }
+  },
+  "degeneracy_status": {
+    "ab_live_comparison": {
+      "sample_count": 0,
+      "status": "DEGENERATE",
+      "reason": "Live A/B comparison sample count n = 0 prior to scheduled node deployment; excluded from overall decision verdict."
+    },
+    "causal_state_discovery": {
+      "sample_count": 0,
+      "status": "DEGENERATE",
+      "reason": "Causal reserve/tick state denominator n = 0 in offline corpus without pre-state tracing; excluded from overall decision verdict."
+    },
+    "fixture_simulation_sample": {
+      "sample_count": 20,
+      "threshold": 30,
+      "status": "DEGENERATE",
+      "reason": "Fixture test eligible sample count n = 20 < threshold 30; excluded from production rate verdict."
+    }
+  },
+  "overall_verdict": {
+    "integration_compiles_release": true,
+    "tests_pass_rate_percent": 100.0,
+    "c4_security_gate_passed": true,
+    "node_offline_spec_passed": true,
+    "b_code_repair_integrated": true,
+    "b_replay_acceptance": "FAIL",
+    "production_dispatch_permitted": false,
+    "next_checkpoint": "STAGE5_STAGE_REVIEW_BEFORE_0030Z"
+  }
+}

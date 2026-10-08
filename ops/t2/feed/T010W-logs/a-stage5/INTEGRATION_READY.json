@@ -1,0 +1,94 @@
+{
+  "status": "INTEGRATION_READY",
+  "stage": "T010W-A5",
+  "role": "Integration and Offline Node Acceptance Coordinator",
+  "timestamp_utc": "2026-10-08T17:19:30Z",
+  "source_git_commit_sha": "0c1fffc3826942eee87303fa1b0a4ddae7fb6270",
+  "source_branch": "r20/feed-w3leg-int",
+  "worktree_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-int",
+  "integrated_shas": {
+    "module_c4_safety_patch": {
+      "original_sha": "8a32fbb318b220b7ea599438ff41ffc5e809b9a1",
+      "cherry_pick_sha": "79cf46ff7aa9c5123d2dfbb3457a44f4943969be",
+      "branch": "r20/feed-w3leg-safe",
+      "status": "INTEGRATED_VERIFIED"
+    },
+    "module_b_luna_repair": {
+      "source_commit": "0cfff32e27c7c1388450588c0772bbbb0f055f4f",
+      "merge_commit_sha": "453ce733a11b6d0e820cfbb81545041a7bc81006",
+      "branch": "r20/feed-w3leg-bverify",
+      "status": "CODE_INTEGRATED_REPLAY_VALIDATION_PENDING"
+    },
+    "module_a4_node_shadow_prep": {
+      "commit_sha": "0c1fffc3826942eee87303fa1b0a4ddae7fb6270",
+      "status": "SPEC_AND_FIXTURES_COMMITTED"
+    }
+  },
+  "build_and_binaries": {
+    "engine_release_binary": {
+      "target": "rh-w3leg-shadow",
+      "path": "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+      "size_bytes": 2911280,
+      "sha256": "6f7c38c89eb22718ab54361dbb397ab3003230040e31e7aae17d367afc299437",
+      "exit_code": 0
+    },
+    "frozen_c2_binary_check": {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/target-w3leg-c/release/rh-w3leg-shadow",
+      "expected_sha256": "ff39af88f3d7783d0b03863adf55d7ba05df83e6bcfe5b23476dc5c08212e2cb",
+      "actual_sha256": "ff39af88f3d7783d0b03863adf55d7ba05df83e6bcfe5b23476dc5c08212e2cb",
+      "is_unmodified": true
+    }
+  },
+  "test_execution_results": {
+    "rust_tests": {
+      "three_leg_meaning_tests": {
+        "passed": 12,
+        "failed": 0,
+        "ignored": 0,
+        "exit_code": 0,
+        "log_path": "ops/t2/feed/T010W-logs/a-stage5/three_leg_meaning_tests.log"
+      },
+      "rh_quote_tests": {
+        "passed": 12,
+        "failed": 0,
+        "ignored": 0,
+        "exit_code": 0,
+        "log_path": "ops/t2/feed/T010W-logs/a-stage5/rh_quote_tests.log"
+      },
+      "rh_replay_lib_tests": {
+        "passed": 68,
+        "failed": 0,
+        "ignored": 2,
+        "exit_code": 0,
+        "log_path": "ops/t2/feed/T010W-logs/a-stage5/rh_replay_lib_tests.log"
+      }
+    },
+    "python_tests": {
+      "total_passed": 29,
+      "total_failed": 0,
+      "exit_code": 0,
+      "log_path": "ops/t2/feed/T010W-logs/a-stage5/python_tests.log"
+    },
+    "fixture_simulation": {
+      "total_simulated_records": 35,
+      "eligible_records": 20,
+      "is_degenerate": true,
+      "exit_code": 0,
+      "log_path": "ops/t2/feed/T010W-logs/a-stage5/fixture_run.stdout.log"
+    }
+  },
+  "production_readiness_gates": {
+    "three_leg_default_off": true,
+    "send_contract_unmodified": true,
+    "pure_mac_offline_verified": true,
+    "no_node_or_feed_connections": true,
+    "node_live_shadow_scheduled": false,
+    "node_real_metrics_status": "NOT_RUN",
+    "production_dispatch_permitted": false
+  },
+  "decision_summary": {
+    "integration_gate": "READY_FOR_STAGE_REVIEW",
+    "node_live_gate": "NOT_RUN_PENDING_P4_SCHEDULE",
+    "overall_production_status": "RETAIN_OFF_SHADOW_ONLY"
+  }
+}

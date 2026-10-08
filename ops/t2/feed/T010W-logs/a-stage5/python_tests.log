@@ -1,0 +1,39 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3
+cachedir: .pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-int
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collecting ... collected 29 items
+
+tests/test_w3leg_replay.py::test_frozen_c_engine_binary_sha256 PASSED    [  3%]
+tests/test_w3leg_replay.py::test_1359_watchlist_hash_and_completeness PASSED [  6%]
+tests/test_w3leg_replay.py::test_missing_metadata_unknown_closure PASSED [ 10%]
+tests/test_w3leg_replay.py::test_hypotheses_separation PASSED            [ 13%]
+tests/test_w3leg_replay.py::test_rust_cli_real_execution_three_budgets PASSED [ 17%]
+tests/test_w3leg_replay.py::test_rotation_normalization_same_direction PASSED [ 20%]
+tests/test_w3leg_replay.py::test_reverse_cycle_independent_isolation PASSED [ 24%]
+tests/test_w3leg_replay.py::test_three_swap_non_closed_cycle_rejection PASSED [ 27%]
+tests/test_w3leg_replay.py::test_duplicate_pools_rejection PASSED        [ 31%]
+tests/test_w3leg_replay.py::test_duplicate_tokens_rejection PASSED       [ 34%]
+tests/test_w3leg_replay.py::test_anchor_block_delta_provenance_and_assumption_isolation PASSED [ 37%]
+tests/test_w3leg_replay.py::test_causal_state_unknown_degenerate PASSED  [ 41%]
+tests/test_w3leg_replay.py::test_nonce_txhash_single_order_reconciliation PASSED [ 44%]
+tests/test_w3leg_replay.py::test_unbiased_cold_startup_timing_and_unknown_cpu_enum PASSED [ 48%]
+tests/test_w3leg_replay.py::test_production_resident_coverage_isolation PASSED [ 51%]
+tests/test_w3leg_replay.py::test_cli_evidence_retention_completeness PASSED [ 55%]
+tests/test_w3leg_replay.py::test_c2_sample_uncertainty_benchmark_empirics PASSED [ 58%]
+tests/test_w3leg_replay.py::test_c2_verdict_tracks_set_and_order_flags[True-True-DETERMINISTIC_SET_AND_ORDER] PASSED [ 62%]
+tests/test_w3leg_replay.py::test_c2_verdict_tracks_set_and_order_flags[True-False-SET_STABLE_ORDER_VARIABLE] PASSED [ 65%]
+tests/test_w3leg_replay.py::test_c2_verdict_tracks_set_and_order_flags[False-True-SET_VARIABLE_ORDER_STABLE] PASSED [ 68%]
+tests/test_w3leg_replay.py::test_c2_verdict_tracks_set_and_order_flags[False-False-SET_AND_ORDER_VARIABLE] PASSED [ 72%]
+tests/test_w3leg_replay.py::test_formal_pool_membership_requires_every_real_pool_id PASSED [ 75%]
+tests/test_w3leg_node_adapter.py::test_host_guardrail_disk_and_p4 PASSED [ 79%]
+tests/test_w3leg_node_adapter.py::test_poolgetter_budget_limits PASSED   [ 82%]
+tests/test_w3leg_node_adapter.py::test_dynamic_tick_range_model PASSED   [ 86%]
+tests/test_w3leg_node_adapter.py::test_three_pool_consistency_gate_and_reorg PASSED [ 89%]
+tests/test_w3leg_gate_verdict.py::test_gate_verdict_filters_ineligible_records PASSED [ 93%]
+tests/test_w3leg_gate_verdict.py::test_zero_denominator_degeneracy PASSED [ 96%]
+tests/test_w3leg_gate_verdict.py::test_sufficient_sample_verdict PASSED  [100%]
+
+============================== 29 passed in 0.11s ==============================

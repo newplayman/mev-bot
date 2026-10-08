@@ -1,0 +1,80 @@
+   Compiling rh-hotpath v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-int/rh_hotpath)
+   Compiling rh_replay v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-int/rh_replay)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.91s
+     Running unittests src/lib.rs (/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/debug/deps/rh_replay-47c007ae76a83b5c)
+
+running 70 tests
+test background_scan::tests::fence_rejects_same_epoch_old_block_and_hash_conflict ... ok
+test block_batch::tests::block_batch_incomplete_conflict_removed_disconnect_are_closed ... ok
+test block_batch::tests::block_batch_heads_and_quiet_do_not_seal ... ok
+test block_batch::tests::block_batch_jobs_conflict_and_observed_provenance_survive ... ok
+test block_batch::tests::block_batch_proof_epoch_hash_filter_clock_and_order_fail ... ok
+test background_scan::tests::real_slow_worker_queue_full_does_not_wait ... ok
+test block_batch::tests::block_batch_offline_sort_duplicate_and_one_use ... ok
+test block_batch::tests::block_batch_canonical_complete_and_zero_logs ... ok
+test background_scan::tests::worker_panic_invalidates_results_and_submission ... ok
+test background_scan::tests::drop_detaches_in_progress_worker_without_join ... ok
+test background_scan::tests::full_result_channel_drops_new_result_and_reports_count ... ok
+test config::tests::test_replay_cli_default_orders_per_log_is_all ... ok
+test config::tests::test_run_config_missing_orders_per_log_fails_deserialization ... ok
+test pipeline::block_final_tests::background_typed_frame_tracks_absence_provenance_clock_and_float_bits ... ok
+test pipeline::block_final_tests::batch_fingerprint_cache_changes_after_mint_tickmap_update ... ok
+test pipeline::block_final_tests::batch_fingerprint_cache_reuses_shared_pool_but_keeps_pair_identity ... ok
+test pipeline::block_final_tests::block_final_blocked_membership_preserves_order_and_orientation ... ok
+test pipeline::block_final_tests::block_final_canonical_api_rejects_height_gap_before_advancing_coverage ... ok
+test pipeline::block_final_tests::background_observation_denominator_is_read_only_and_empty_batch_visible ... ok
+test pipeline::block_final_tests::background_cow_liquidity_preserves_snapshot_and_old_serialization ... ok
+test pipeline::block_final_tests::block_final_closure_includes_untouched_ready_counterparts ... ok
+test pipeline::block_final_tests::block_final_checkpoint_rejects_replay_epoch_and_clock_regression ... ok
+test pipeline::block_final_tests::batch_fingerprint_includes_v4_logged_fee_and_age_clock ... ok
+test pipeline::block_final_tests::background_complete_cold_group_best1_matches_old_plan_and_commits_suppressed_owner_tickets ... ok
+test pipeline::block_final_tests::block_final_future_store_pin_fails_closed_for_touched_pair ... ok
+test pipeline::block_final_tests::block_final_empty_has_no_fake_anchor_and_live_adapter_is_closed ... ok
+test pipeline::block_final_tests::block_final_failed_window_replay_stays_invalid_when_coverage_advances ... ok
+test pipeline::block_final_tests::block_final_empty_batch_preserves_worker_dirty_until_real_anchor ... ok
+test pipeline::block_final_tests::block_final_installed_snapshot_cannot_overwrite_already_logged_state ... ok
+test pipeline::block_final_tests::block_final_future_window_pin_fails_closed_for_touched_pair ... ok
+test pipeline::block_final_tests::block_final_next_batch_prearrival_keeps_raw_trace_and_monotonic_apply_clock ... ok
+test pipeline::block_final_tests::block_final_reverse_membership_falls_back_when_public_watchlist_is_replaced ... ok
+test pipeline::block_final_tests::block_final_v3_duplicate_ledger_replay_failure_stays_sticky ... ok
+test pipeline::block_final_tests::review_real_max_group_capture_admit_drop_load ... ignored, explicit independent real-watchlist/synthetic-window load benchmark
+test pipeline::block_final_tests::block_final_runtime_v2_positive_fixture_reaches_existing_candidate_path ... ok
+test pipeline::block_final_tests::block_final_state_apply_has_no_evaluation_and_same_tx_final_state ... ok
+test pipeline::block_final_tests::block_final_reverse_membership_matches_scan_for_all_touched_and_ready_subsets ... ok
+test pipeline::block_final_tests::block_final_v3_snapshot_refresh_replays_mint_burn_once_and_reaches_quote_path ... ok
+test pipeline::block_final_tests::review_background_rejects_plan_after_owner_mono_audit_budget_exhausted ... ok
+test pipeline::block_final_tests::shared_audit_budget_uses_mono_seconds_across_wall_clock_jumps ... ok
+test pipeline::block_final_tests::review_split_hot_best1_same_plan_and_indirect_pair_closure ... ok
+test pipeline::block_final_tests::block_final_best1_batch_has_one_real_winner_and_suppresses_other_candidates ... ok
+test pipeline::block_final_tests::streamed_quote_input_release_microbenchmark ... ignored, release-only pure FP serialization microbenchmark; synthetic ticks, not live CPU
+test pipeline::block_final_tests::split_scan_hot_uses_canonical_liquidity_identity_not_worker_dirty ... ok
+test pipeline::bprime_dedup_tests::deterministic_ab_lists_same_block_recoveries ... ok
+test pipeline::bprime_dedup_tests::shadow_and_best1_nonwinner_dedup_semantics_remain_unchanged ... ok
+test pipeline::block_final_tests::startup_state_only_catchup_applies_state_and_retains_dirty_pairs_for_next_quote ... ok
+test pipeline::bprime_dedup_tests::candidate_order_and_best1_suppressed_builders_apply_bprime ... ok
+test pipeline::bprime_dedup_tests::gate_in_flight_suppresses_winner_and_nonwinner_dedup_writes ... ok
+test pyrandom::tests::matches_cpython_after_state_regeneration ... ok
+test pipeline::bprime_dedup_tests::live_winner_dedup_is_committed_only_after_sent_ticket ... ok
+test pyrandom::tests::matches_cpython_random ... ok
+test pyrandom::tests::matches_cpython_uniform ... ok
+test replay::startup_clock_resolution_tests::estimated_startup_clock_is_marked_approximate ... ok
+test replay::startup_clock_resolution_tests::missing_unestimable_startup_clock_is_an_error ... ok
+test replay::startup_clock_resolution_tests::recorded_startup_clock_is_exact ... ok
+test rpc::tests::py_repr_matches_python_str_of_error_dict ... ok
+test rpc::tests::tape_id_matching_falls_back_to_fifo_when_id_absent ... ok
+test rpc::tests::tape_id_matching_counts_fallbacks_when_id_mismatched ... ok
+test rpc::tests::tape_id_matching_matches_id_regardless_of_order ... ok
+test rpc::tests::tape_miss_is_counted_and_returned_as_rpc_error ... ok
+test rpc::tests::test_canonical_json_sorting ... ok
+test rpc::tests::test_fixture_rpc_ok ... ok
+test rpc::tests::tape_is_fifo_per_key_and_order_insensitive_across_keys ... ok
+test replay::tape_input_manifest_tests::rotated_tape_manifest_rejects_missing_shard_before_later_part ... ok
+test replay::tape_input_manifest_tests::rotated_tape_manifest_hashes_every_contiguous_shard ... ok
+test pipeline::block_final_tests::fingerprint_text_stack_and_writer_preserve_1024_pairs ... ok
+test pipeline::block_final_tests::background_pair_owned_plan_admission_rechecks_fence_gate_dependencies_and_bprime ... ok
+test pipeline::block_final_tests::streamed_quote_input_matches_old_bytes_all_tick_shapes ... ok
+test pipeline::bprime_dedup_tests::run3_pipeline_ab_uses_same_explicit_in_flight_schedule has been running for over 60 seconds
+test pipeline::bprime_dedup_tests::run3_pipeline_ab_uses_same_explicit_in_flight_schedule ... ok
+
+test result: ok. 68 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 136.67s
+
