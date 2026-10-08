@@ -1,8 +1,49 @@
-[DONE] R015 首轮检查点（2026-10-08T23:16Z）：Base seed 已定位为单笔交易、同一市场3个借款人；前块状态与官方健康公式可复算。
-机会证据：同交易地址流显示约 0.315865 WETH/ETH-equivalent 支出换取第三方 899.182993 USDC，按同块池成交比例得到约 139.025 USDC 代理毛差；资金/收款归属和自有 callback 路线成本仍未知，不是实净利。
-跨线证据：在清算块前 32/8/2/1 块逐仓同块 position、market、oracle、IRM 读取，三仓均健康；成功的清算事件证明它们在各自清算调用点不健康，现有状态只把变化限于前一块状态与清算调用之间，不能定准确时间或声称首次跨线。
-覆盖：Base 最近 30 天边界扫描在首三个 5,000-block 区间遇 PublicNode 403 / public RPC 429 后按规则停止；旧近端窗口、四个head跨度结果不是30天普查。OP 已保存页在当前检查点未命中 Liquidate，历史覆盖仍在采集中。
-下一步：沿同一市场/交易继续核交易内 oracle、interest 与仓位次序；只在 Base/OP 新独立样本出现后补少量前态，不扩大失败来源重试。
+[DONE] R015 检查点（2026-10-08T23:31Z）：新增独立 Base WETH/WETH 清算样本；N−8 健康、N−1 不健康；跨线只被约束在两次观测之间，精确时点未知。
+机会证据：该笔 seized−repaid=0.000413889255975858 WETH；receipt 总链费 0.000001869541790618 ETH，条件代理毛净额约 0.000412019714185240 WETH-equivalent，受益归属/严格总净利仍 unknown。
+可信度：同币 oracle 在抽样块从 1.0 降为0.9；市场为 WETH/WETH、LLTV 38.5%，borrower、tx.from、caller、收款地址均不同。疑似人工/测试或自清算线索待核，不视为经济价格套利证据。
+覆盖：新增事件阶段恰用30个RpcPool begin（含1个RPC失败），未用Alchemy；N−8/N−32位置快照相同且健康，N−1健康公式复算不健康，N−2至N−7价格采样除N−4失败外均为1.0。
+下一步：保留候选供后续身份/市场来源核查；不外推持续时长或利润。旧seed及覆盖边界见下文；报告与实际查询脚本/metadata/raw均保留。
+
+## 新增 WETH/WETH 清算：健康变化、资金流与可达性
+
+独立事件为 Base block `52356126`、tx `0xcc5953dfdd0ba1e8f6bfa7fa5fd62cce7ff5f8ac5fb8309ac3a6eba2046b9bbe`（2026-10-08 23:19:59 UTC），market `0x9197544ad59609e7b6c00b441b2f1fd7e0bf11fc6ea234642b6434949cf14df6`。借贷资产与抵押品均为 WETH（18 decimals）；oracle `0x4a73ed4d1d03a549b42c3962eb9a4b406ea7b5f5`，IRM `0x46415998764c29ab2a25cbea6254146d50d22687`，LLTV `0.385e18`。没有找到该 market 的已存 `CreateMarket` 日志/创建交易证据，也没有 oracle 的验证来源、部署者或经济标的说明。oracle runtime code 在 N−1 的实取长度747 bytes，Keccak `0x129417ca721df2eec1042d97a43ceea09a15c6ee0189838175d5e1c2e4506909`；代码本身不能说明价格是否是真实可成交价格。
+
+### 健康点与oracle观察
+
+Morpho 官方 `liquidate` 顺序为先 accrual、读 oracle、要求不健康后将抵押资产交给 caller，随后执行 callback 并收还款；健康计算按 position shares、market totals、IRM 利率、oracle price 与 LLTV进行协议舍入。公式依据见 [Morpho.sol](https://github.com/morpho-org/morpho-blue/blob/main/src/Morpho.sol)、[IIrm.sol](https://github.com/morpho-org/morpho-blue/blob/main/src/interfaces/IIrm.sol) 与 [MathLib.sol](https://github.com/morpho-org/morpho-blue/blob/main/src/libraries/MathLib.sol)。
+
+| 观测点 | 位置/债务shares/抵押 | oracle price raw（WAD×1e18格式） | 协议债务 vs 抵押上限 | 结论 |
+|---|---|---:|---:|---|
+| N−32 = 52356094 | shares 1,490e18；0.004 WETH | 1.0e36 | 0.001490000861815421 vs 0.00154 WETH | 健康 |
+| N−8 = 52356118 | shares、抵押相同 | 1.0e36 | 0.001490001206584583 vs 0.00154 WETH | 健康 |
+| N−1 = 52356125 | shares、抵押相同 | 0.9e36 | 0.001490001307146883 vs 0.001386 WETH | 不健康 |
+| N = 52356126 清算调用 | 同一事件还清 0.001490001321513096 WETH | receipt 内无 oracle 读值 | 成功 `Liquidate` 证明调用条件成立 | 不健康 |
+
+oracle 单块历史调用结果：N−7、N−6、N−5、N−3、N−2 的 `price()` 都为1.0e36；N−4 调用失败（RpcCallError，底层HTTP 503）；N−1 为0.9e36。观测把可见变化定位在离散快照 N−2 与 N−1 之间，但 N−4 缺点、没有交易内 oracle 状态/所有同块写入顺序，不能确定实际改价所在交易，也不能断言连续多久。N−8与N−32健康、N−1不健康只给出样本点间区间；不将其描述为首次跨线或全程不健康。
+
+### 角色、资金流和费用
+
+| 角色 | 地址 | 与其他角色的已知关系 |
+|---|---|---|
+| borrower | `0x17f5c446dc942bfa92209147bec80b644bf1f132` | 与下列地址均不同 |
+| 交易 `from` | `0xac72c49f1e847decfe3715e5e11d062abb75bb7e` | 与 borrower、caller、输出接收人、helper 均不同 |
+| Morpho Liquidate caller / tx `to` | `0xaf1674ef4bb68bc3b6c3f765d9b42bc9a04af182` | 执行合约；不等于交易 sender 或 borrower |
+| WETH 输出收款人 | `0x79ccf5ff30c0e7c8bacf020e270ec246ba50dc72` | 与上述身份均不同；最终受益所有权未知 |
+| callback helper | `0xb4cb800910b228ed3d0834cf79d697127bbb00e5` | 与上述身份均不同；同交易操作 Router |
+
+清算事件 repaid `0.001490001321513096 WETH`、seized `0.001903890577488954 WETH`，差额 `0.000413889255975858 WETH`。事件后的 WETH 转账显示 caller 将 seized 全额转给 helper；helper 返回 `0.001903509375710000 WETH`，caller 用其中 `0.001490001321513096 WETH` 偿还 Morpho，并向 `0x79cc…dc72` 转 `0.000413508054196904 WETH`。helper 留下 `0.000000381201778954 WETH`。两部分合计等于清算毛奖励差额。
+
+receipt 的 `tx.value=0`，且清算路径内没有 Morpho `FlashLoan` event；N−1 caller WETH余额为0。上述日志支持“本笔可由清算抵押品同币偿还、无需从 transaction value 带入本金”的执行结构，但N−1是区块末快照，不能证明同块更早交易没有注资。helper N−1 USDC 余额为 `259.787627206 USDC`，本交易中 helper 通过 Uniswap Router 以4.710580 USDC作一进一出、净额为零；该存量表明路径另有资本/库存条件，具体作用及受益关系未知。事件轨迹不是对我们自有 callback 实现可复制性的证明。
+
+receipt `gasUsed=311,190`、`effectiveGasPrice=6,000,000 wei`，L2费用 `0.000001867140 ETH`；receipt `l1Fee=2,401,790,618 wei`（即 `0.000000002401790618 ETH`），两项只扣一次，总链费 `0.000001869541790618 ETH`。以 WETH≈ETH 1:1且全体角色由同一受益方控制为额外假设，毛差减整笔费用后为 `0.000412019714185240 WETH-equivalent`。由于 sender、caller、helper、输出接收人均不同且受益归属未证，该数只是条件代理值，不是严格PnL或可竞争报价；WETH市场价格与外部USD价格也未验证。不能将全交易链费人为拆给单 borrower。
+
+现有外置 T-004 artifacts 中未发现对应 CreateMarket/部署交易，亦未证明 borrower 与 operator/receiver/helper 关联。WETH/WETH市场给出的0.9 oracle ratio缺少独立经济含义；人工配置、测试/合成市场或相关方自清算都仍是待核假设。该样本支持“存在同资产、低规模的真实清算执行路径”这一观察，不足以认定市场健康恶化来自外部可交易价格，也不足以认定可套利机会。
+
+### 新事件查询及复现边界
+
+实际新增事件阶段共30个 RpcPool begin：事件 receipt/transaction/header/market/position/oracle/rate 8次；−8/−32各5次共10次；同块 helper WETH/USDC logs 2次；oracle head、−7至−2六个价格点（其中−4失败）、runtime code共8次；前块 caller WETH/helper USDC balances 2次。合计30 begin、29次成功、1次失败；未使用 Alchemy。初次缺少本地head的前块余额读取在本地被拒、未产生begin；之后两项正式读取成功。错误只记录类型，避免暴露端点细节。主要request IDs：事件8次 `ac6829a8e6524306b062baf454402bef`, `9602bcc77c3942838ab40ba8b2d82a15`, `bd29ad90284e4c58b03ea4e1f2e1639f`, `1b67e7f0e7ab481a898182488f88c05a`, `48491902a7434a278629540738a17822`, `76f5510bc43744d49b6193b323531122`, `f7abef84c5264852a2d4b1acc2e98d15`, `271f5802e23046fd84c8506e2e8f3435`; −8/−32、log、prebalance、timeline其余精确 IDs 保存在对应 `*_metadata.json`。N−4失败 request `79124b1b6ee341dfabec9127a452794e`，错误类别 RpcCallError/HTTP503。
+
+可复查外置目录：`/Volumes/My Passport/Local-Migrations/base-research-data/T-004/R015/new_liquidation/`，包含 receipt/transaction、position/market/oracle/rate raw、lookback、逐块价格、token logs、prebalance 与请求 metadata；源 Liquidate log 在 `BASE-r015/raw/extension/liquidate_52355778_52356189.json`。本地执行脚本为 `tools/t004_r015_new_liquidation_probe.py`、`tools/t004_r015_new_liquidation_lookback.py`、`tools/t004_r015_new_liquidation_funding.py`、`tools/t004_r015_new_liquidation_balance_finish.py`、`tools/t004_r015_new_oracle_timeline.py`；均走统一 `RpcPool`。计算使用 Morpho 官方舍入公式；无额外网络请求。
 
 ## Seed 市场、仓位和执行归属
 
