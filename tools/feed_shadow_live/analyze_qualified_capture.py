@@ -138,6 +138,16 @@ def _prediction_qualification(doc: dict[str, Any]) -> tuple[dict[str, Any] | Non
     result = doc.get("result")
     if not isinstance(result, dict) or result.get("schema") != BLOCK_OUTPUT_SCHEMA:
         return None, "missing_rust_block_output_schema"
+    mode = str(doc.get("mode") or result.get("mode") or "").upper()
+    if mode in ("COLD", "BACKGROUND") or doc.get("worker") == "background":
+        return None, "cold_or_background_worker_record"
+    hot_rpc = doc.get("hot_path_rpc_calls")
+    if hot_rpc is None and isinstance(result, dict):
+        hot_rpc = result.get("hot_path_rpc_calls")
+    if hot_rpc is None and isinstance(result.get("qualification"), dict):
+        hot_rpc = result["qualification"].get("hot_path_rpc_calls")
+    if hot_rpc is not None and hot_rpc != 0:
+        return None, "hot_path_rpc_calls_nonzero"
     if (
         doc.get("status") != "QUALIFIED_BLOCK_PREDICTION"
         or doc.get("qualified") is not True
@@ -242,6 +252,7 @@ class QualifiedCaptureAnalyzer:
         self.conflicting_predictions: set[int] = set()
         self.unqualified_blocks: dict[int, dict[str, Any]] = {}
         self.rejected_predictions: Counter[str] = Counter()
+        self.raw_actual_logs: list[dict[str, Any]] = []
         self.actual_logs: list[dict[str, Any]] = []
         self.duplicate_actuals = 0
         self.errors: list[dict[str, Any]] = []
@@ -334,6 +345,7 @@ class QualifiedCaptureAnalyzer:
             try:
                 parsed = _parse_actual_log(record, mono)
                 if parsed is not None:
+                    self.raw_actual_logs.append(parsed)
                     if self.ready_ns is not None and mono is not None and mono < self.ready_ns:
                         return
                     if self.end_ns is not None and mono is not None and mono > self.end_ns:
@@ -351,26 +363,39 @@ class QualifiedCaptureAnalyzer:
         )
         # Deduplicate real node log callbacks by canonical log identity. Conflicting
         # copies are retained as an error, never selected for favorable matching.
-        actual_by_id: dict[tuple[Any, ...], dict[str, Any]] = {}
-        conflicts: set[tuple[Any, ...]] = set()
-        for row in self.actual_logs:
+        full_actual_by_id: dict[tuple[Any, ...], dict[str, Any]] = {}
+        full_conflicts: set[tuple[Any, ...]] = set()
+        source_logs = self.raw_actual_logs if self.raw_actual_logs else self.actual_logs
+        for row in source_logs:
             identity = (row["block_hash"], row["tx_hash"], row["log_index"])
-            prior = actual_by_id.get(identity)
+            prior = full_actual_by_id.get(identity)
             if prior is None:
-                actual_by_id[identity] = row
+                full_actual_by_id[identity] = row
             else:
                 prior_payload = {k: v for k, v in prior.items() if k != "mono_ns"}
                 row_payload = {k: v for k, v in row.items() if k != "mono_ns"}
                 if prior_payload != row_payload:
-                    conflicts.add(identity)
+                    full_conflicts.add(identity)
                 elif row["mono_ns"] is not None and (prior["mono_ns"] is None or row["mono_ns"] < prior["mono_ns"]):
                     # Repeated identical callback: retain first same-host arrival.
-                    actual_by_id[identity] = row
-        actual = [r for k, r in actual_by_id.items() if k not in conflicts]
-        conflict_rows = [dict(actual_by_id[k], conflicted=True) for k in conflicts if k in actual_by_id]
+                    full_actual_by_id[identity] = row
+        full_actual = [r for k, r in full_actual_by_id.items() if k not in full_conflicts]
+        full_conflict_rows = [dict(full_actual_by_id[k], conflicted=True) for k in full_conflicts if k in full_actual_by_id]
+        all_capture_actual = (full_actual + full_conflict_rows) if completed and self.clock_verified else []
+
+        def in_ready_window(row: dict[str, Any]) -> bool:
+            m = row.get("mono_ns")
+            if m is None:
+                return True
+            if self.ready_ns is not None and m < self.ready_ns:
+                return False
+            if self.end_ns is not None and m > self.end_ns:
+                return False
+            return True
+
+        capture_actual = [r for r in all_capture_actual if in_ready_window(r)]
 
         qualified_blocks = set(self.predictions) if completed and self.clock_verified else set()
-        capture_actual = (actual + conflict_rows) if completed and self.clock_verified else []
         # Conditional exact hit rate uses every actual pool log in blocks whose
         # entire prefix qualified. Unqualified blocks remain coverage-only.
         actual_in_scope = [r for r in capture_actual if r["block_number"] in qualified_blocks]
@@ -385,7 +410,9 @@ class QualifiedCaptureAnalyzer:
             else:
                 detail = self.unqualified_blocks[number]
                 reason_blob = " ".join([str(detail.get("status") or ""), str(detail.get("reason") or ""), *detail.get("qualification_reasons", [])]).lower()
-                if "queue" in reason_blob or "retryable" in reason_blob:
+                if any(x in reason_blob for x in ("missing_state", "hot_miss", "missing_account", "missing_slot", "state_not_ready", "parent_state_miss", "state_absent")):
+                    kind = "missing_state"
+                elif "queue" in reason_blob or "retryable" in reason_blob:
                     kind = "queue_or_retryable_skip"
                 elif "unsupported" in reason_blob:
                     kind = "unsupported_or_unmodeled"
@@ -409,10 +436,20 @@ class QualifiedCaptureAnalyzer:
             actual_used.add(key)
             payload_equal = pred["topics"] == actual_row["topics"] and pred["data"] == actual_row["data"]
             if payload_equal:
-                pred_done = self.predictions[pred["block_number"]]["prediction_done_ns"]
+                block_num = pred["block_number"]
+                pred_done = self.predictions[block_num]["prediction_done_ns"]
+                feed_received = self.predictions[block_num]["feed_received_mono_ns"]
                 actual_mono = actual_row["mono_ns"]
                 net_ms = (actual_mono - pred_done) / 1_000_000 if actual_mono is not None else None
-                matched.append({"key": key, "pool_type": pred["pool_type"], "payload_exact": True, "net_ms": net_ms})
+                feedlead_ms = (actual_mono - feed_received) / 1_000_000 if (actual_mono is not None and feed_received is not None) else None
+                matched.append({
+                    "key": key,
+                    "block_number": block_num,
+                    "pool_type": pred["pool_type"],
+                    "payload_exact": True,
+                    "net_ms": net_ms,
+                    "feedlead_ms": feedlead_ms,
+                })
             else:
                 mismatches.append({"key": key, "status": "PAYLOAD_MISMATCH", "pool_type": pred["pool_type"], "predicted_topics": pred["topics"], "actual_topics": actual_row["topics"], "predicted_data": pred["data"], "actual_data": actual_row["data"]})
         for key, row in actual_index.items():
@@ -421,6 +458,32 @@ class QualifiedCaptureAnalyzer:
         for row in actual_in_scope:
             if row.get("conflicted"):
                 mismatches.append({"key": (row["block_number"], row["tx_hash"], row["pool_key"], row["topics"][0], row["log_index"]), "status": "CONFLICTING_ACTUAL_LOG_IDENTITY", "pool_type": row["pool_type"]})
+
+        # Slow cluster analysis: blocks with at least one whitelisted actual log arrival >= 100ms after feed arrival
+        slow_cluster_blocks: set[int] = set()
+        for number in qualified_blocks:
+            feed_received = self.predictions[number]["feed_received_mono_ns"]
+            block_actuals = [r for r in actual_in_scope if r["block_number"] == number and not r.get("conflicted")]
+            for a_row in block_actuals:
+                if a_row.get("mono_ns") is not None and feed_received is not None:
+                    if (a_row["mono_ns"] - feed_received) >= 100_000_000:
+                        slow_cluster_blocks.add(number)
+                        break
+
+        sc_all_matched = [m for m in matched if m.get("block_number") in slow_cluster_blocks and m.get("net_ms") is not None]
+        sc_all_nets = [m["net_ms"] for m in sc_all_matched]
+        sc_all_stats = _stats(sc_all_nets)
+
+        sc_ge100_matched = [m for m in sc_all_matched if m.get("feedlead_ms") is not None and m["feedlead_ms"] >= 100.0]
+        sc_ge100_nets = [m["net_ms"] for m in sc_ge100_matched]
+        sc_ge100_stats = _stats(sc_ge100_nets)
+
+        slow_cluster_analysis = {
+            "definition": "block containing at least one whitelisted actual log with logs_arrival_mono - feed_arrival_mono >= 100ms",
+            "slow_cluster_block_count": len(slow_cluster_blocks),
+            "all_events_in_slow_clusters": sc_all_stats,
+            "ge_100ms_events_only": sc_ge100_stats,
+        }
 
         pool_types = sorted(set([r["pool_type"] for r in actual_in_scope] + [r["pool_type"] for r in pred_rows]))
         per_pool: dict[str, Any] = {}
@@ -479,6 +542,8 @@ class QualifiedCaptureAnalyzer:
                 "status": "DEGENERATE" if not qualified_blocks else ("DEGENERATE" if len(actual_in_scope) < 30 else "DESCRIPTIVE"),
             },
             "capture_coverage": {
+                "full_capture_actual_log_denominator": len(all_capture_actual),
+                "ready_window_actual_log_denominator": len(capture_actual),
                 "actual_log_denominator": len(capture_actual),
                 "qualified_block_actual_logs": len(actual_in_scope),
                 "unqualified_or_uncovered_actual_logs": len(capture_actual) - len(actual_in_scope),
@@ -486,14 +551,16 @@ class QualifiedCaptureAnalyzer:
                 "by_pool_type": {pool: dict(counts) for pool, counts in coverage_by_pool.items()},
                 "conflicting_log_identity_denominator": sum(1 for r in capture_actual if r.get("conflicted")),
                 "exact_payload_matches_in_qualified_blocks": len(matched),
-                "matched_share_of_all_capture_actual_logs": len(matched) / len(capture_actual) if capture_actual else None,
+                "matched_share_of_ready_window_actual_logs": len(matched) / len(capture_actual) if capture_actual else None,
+                "matched_share_of_all_capture_actual_logs": len(matched) / len(all_capture_actual) if all_capture_actual else None,
                 "status": "DEGENERATE" if not qualified_blocks else ("DEGENERATE" if not capture_actual else "DESCRIPTIVE"),
-                "interpretation": "capture-wide coverage share, not qualified-block conditional hit rate",
+                "interpretation": "dual-denominator coverage: full-capture and ready-window shares",
             },
-            "net_ms_actual_arrival_minus_prediction_done": net_stats if qualified_blocks else {"n": 0, "status": "UNKNOWN", "p50_ms": None, "negative_n": None, "reason": "no complete eligible capture with library-qualified blocks"},
+            "net_ms_actual_arrival_minus_prediction_done": net_stats if qualified_blocks else {"n": 0, "status": "UNKNOWN", "p50_ms": None, "p95_ms": None, "negative_n": None, "positive_ratio": None, "reason": "no complete eligible capture with library-qualified blocks"},
+            "slow_cluster_analysis": slow_cluster_analysis if qualified_blocks else {"status": "UNKNOWN", "reason": "no complete eligible capture with library-qualified blocks"},
             "feed_received_to_prediction_done_ms": latency_stats if qualified_blocks else {"n": 0, "status": "UNKNOWN", "p50_ms": None, "reason": "no complete eligible capture with library-qualified blocks"},
             "rejected_prediction_records": dict(self.rejected_predictions),
-            "conflicting_actual_log_identities": len(conflicts),
+            "conflicting_actual_log_identities": len(full_conflicts),
             "decode_errors": self.errors,
             "limitations": [
                 "qualification provenance is a structured library-output contract, not a cryptographic signature",
@@ -521,13 +588,42 @@ def _event_index(rows: list[dict[str, Any]]) -> dict[tuple[Any, ...], dict[str, 
 
 def _stats(values: list[float]) -> dict[str, Any]:
     if not values:
-        return {"n": 0, "status": "DEGENERATE", "min_ms": None, "p50_ms": None, "p95_ms": None, "max_ms": None, "negative_n": 0, "reason": "n=0"}
+        return {
+            "n": 0,
+            "status": "UNKNOWN",
+            "min_ms": None,
+            "p50_ms": None,
+            "p95_ms": None,
+            "max_ms": None,
+            "negative_n": 0,
+            "zero_n": 0,
+            "positive_n": 0,
+            "positive_ratio": None,
+            "reason": "n=0",
+        }
     values = sorted(values)
+
     def pct(p: float) -> float:
         pos = (len(values) - 1) * p
         lo, hi = math.floor(pos), math.ceil(pos)
         return values[lo] + (values[hi] - values[lo]) * (pos - lo)
-    return {"n": len(values), "status": "DEGENERATE" if len(values) < 30 else "DESCRIPTIVE", "min_ms": values[0], "p50_ms": pct(.5), "p95_ms": pct(.95), "max_ms": values[-1], "negative_n": sum(v < 0 for v in values), "zero_n": sum(v == 0 for v in values), "positive_n": sum(v > 0 for v in values)}
+
+    n = len(values)
+    pos_n = sum(v > 0 for v in values)
+    neg_n = sum(v < 0 for v in values)
+    zero_n = sum(v == 0 for v in values)
+    return {
+        "n": n,
+        "status": "DEGENERATE" if n < 30 else "DESCRIPTIVE",
+        "min_ms": values[0],
+        "p50_ms": pct(0.5),
+        "p95_ms": pct(0.95),
+        "max_ms": values[-1],
+        "negative_n": neg_n,
+        "zero_n": zero_n,
+        "positive_n": pos_n,
+        "positive_ratio": pos_n / n if n > 0 else None,
+    }
 
 
 def _read_gzip(path: Path) -> Iterator[tuple[int, dict[str, Any]]]:
