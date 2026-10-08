@@ -696,6 +696,11 @@ pub(crate) fn execute_job<T: ReadOnlyRpcTransport>(
                                     &values,
                                 ) {
                                     Ok(bytes) => {
+                                        // Keep the exact, ingested parent-state proofs in the
+                                        // mirror. The canonical diff verifier needs these 21
+                                        // requests to prove this config was unchanged.
+                                        dones.push(length_done.clone());
+                                        dones.extend(values.iter().cloned());
                                         let sha = Sha256::digest(&bytes);
                                         let sha256 = format!("{:x}", sha);
                                         let config_fields = decode_chain_config_fields(&bytes);
@@ -1284,6 +1289,7 @@ mod tests {
     struct FakeRpc {
         anchor: BlockAnchor,
         calls: usize,
+        chain_config_bytes: Option<Vec<u8>>,
     }
     struct FakeIdentityRpc {
         chain_id: Value,
@@ -1335,9 +1341,52 @@ mod tests {
                         .and_then(Value::as_array)
                         .cloned()
                         .unwrap_or_default();
+                    let config_values = self.chain_config_bytes.as_ref().map(|bytes| {
+                        let length_done = PrefetchDone {
+                            request: chain_config_plan::length_request(self.anchor),
+                            value: feed_state_mirror::PrefetchValue::Storage {
+                                value: alloy_primitives::U256::from(624),
+                            },
+                            provenance: feed_state_mirror::ParentState::at(self.anchor),
+                        };
+                        let requests =
+                            chain_config_plan::data_requests(self.anchor, &length_done).unwrap();
+                        let mut values = std::collections::HashMap::new();
+                        values.insert(
+                            format!(
+                                "{:#x}",
+                                match length_done.request.field {
+                                    feed_state_mirror::MissingField::Storage(slot) => slot,
+                                    _ => unreachable!(),
+                                }
+                            ),
+                            alloy_primitives::U256::from(624),
+                        );
+                        for (index, request) in requests.iter().enumerate() {
+                            let begin = index * 32;
+                            let end = (begin + 32).min(bytes.len());
+                            let chunk = &bytes[begin..end];
+                            let mut word = [0u8; 32];
+                            word[32 - chunk.len()..].copy_from_slice(chunk);
+                            if let feed_state_mirror::MissingField::Storage(slot) = request.field {
+                                values.insert(
+                                    format!("{slot:#x}"),
+                                    alloy_primitives::U256::from_be_bytes(word),
+                                );
+                            }
+                        }
+                        values
+                    });
                     let storage_proof = slots
                         .into_iter()
-                        .map(|key| json!({"key":key,"value":"0x0","proof":["0xc0"]}))
+                        .map(|key| {
+                            let value = config_values
+                                .as_ref()
+                                .and_then(|values| key.as_str().and_then(|key| values.get(key)))
+                                .copied()
+                                .unwrap_or(alloy_primitives::U256::ZERO);
+                            json!({"key":key,"value":format!("{value:#x}"),"proof":["0xc0"]})
+                        })
                         .collect::<Vec<_>>();
                     Ok(
                         json!({"address":address,"balance":"0x1","nonce":"0x1","codeHash":format!("{:#x}",KECCAK256_EMPTY),"accountProof":["0xc0"],"storageProof":storage_proof}),
@@ -1524,6 +1573,7 @@ mod tests {
             FakeRpc {
                 anchor: a,
                 calls: 0,
+                chain_config_bytes: None,
             },
         );
         worker
@@ -1574,6 +1624,109 @@ mod tests {
     }
 
     #[test]
+    fn execute_job_retains_real_chain_config_dones_for_canonical_inheritance() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../fixtures/t009-hot-happy.json")).unwrap();
+        let hex = fixture["frame"]["runtime_chain_config"]["hex_bytes"]
+            .as_str()
+            .unwrap()
+            .trim_start_matches("0x");
+        let config_bytes = (0..hex.len())
+            .step_by(2)
+            .map(|index| u8::from_str_radix(&hex[index..index + 2], 16).unwrap())
+            .collect::<Vec<_>>();
+        let a = anchor();
+        let feed_mono = raw_monotonic_ns().unwrap();
+        let job = AutomaticPrefetchJob {
+            sequence_number: 102,
+            feed_received_mono_ns: feed_mono,
+            anchor: a,
+            l1_incoming_block_number: 42,
+            raw_event: json!({"kind":"feed"}),
+            causal_candidate: json!({"kind":"causal_input_candidate"}),
+        };
+        let guard: Arc<dyn Fn() -> Result<(), String> + Send + Sync> = Arc::new(|| Ok(()));
+        let mut rpc = FakeRpc {
+            anchor: a,
+            calls: 0,
+            chain_config_bytes: Some(config_bytes),
+        };
+        let mut identity = Some(Ok(ObservedNodeIdentity {
+            client_version: feed_sequential_shadow::arbos::TARGET_NITRO_CLIENT_VERSION.into(),
+            chain_id: 4663,
+            proof_mono_ns: feed_mono,
+        }));
+        let mut attempts = 1;
+        let result = execute_job(
+            job,
+            &mut rpc,
+            "/definitely-absent",
+            &guard,
+            &mut identity,
+            &mut attempts,
+        );
+        let blob = result
+            .state_evidence
+            .as_ref()
+            .expect("production job should emit snapshot evidence");
+        let compressed = BASE64.decode(&blob.payload_base64).unwrap();
+        let mut payload_bytes = Vec::new();
+        flate2::read::GzDecoder::new(compressed.as_slice())
+            .read_to_end(&mut payload_bytes)
+            .unwrap();
+        let payload: Value = serde_json::from_slice(&payload_bytes).unwrap();
+        let snapshot: MirrorSnapshot = serde_json::from_value(payload["snapshot"].clone()).unwrap();
+        let length_request = chain_config_plan::length_request(a);
+        let length_done = snapshot
+            .entries
+            .iter()
+            .find(|done| done.request == length_request)
+            .unwrap();
+        let data_requests = chain_config_plan::data_requests(a, length_done).unwrap();
+        assert_eq!(data_requests.len(), 20);
+        for request in &data_requests {
+            assert!(
+                snapshot.entries.iter().any(|done| done.request == *request),
+                "missing production ChainConfig proof for {request:?}"
+            );
+        }
+        assert_eq!(
+            result.runtime_chain_config.as_ref().unwrap().sha256,
+            fixture["frame"]["runtime_chain_config"]["sha256"]
+        );
+
+        let frame = crate::hot_state::HotParentFrame {
+            anchor: a,
+            snapshot: snapshot.clone(),
+            runtime_chain_config: result.runtime_chain_config.unwrap(),
+            dones: snapshot.entries,
+            ready_mono_ns: feed_mono,
+            generation: 1,
+        };
+        let next_hash = B256::repeat_byte(0x77);
+        let diff = crate::hot_state::BlockDiffEvidence {
+            head: crate::hot_state::CanonicalBlockHeader {
+                number: a.number + 1,
+                hash: next_hash,
+                parent_hash: a.hash,
+                timestamp: 101,
+            },
+            tx_count: 0,
+            canonical_tx_hashes: Vec::new(),
+            traces: Vec::new(),
+            is_pool_logs_only: false,
+        };
+        let next = crate::hot_state::apply_canonical_diff(
+            &frame,
+            &diff,
+            None,
+            raw_monotonic_ns().unwrap() + 1,
+        )
+        .expect("real production-read set must support canonical inheritance");
+        assert_eq!(next.runtime_chain_config.anchor.number, a.number + 1);
+    }
+
+    #[test]
     fn guard_refusal_stops_before_or_after_call_and_never_emits_snapshot() {
         let a = anchor();
         let calls = Arc::new(AtomicUsize::new(0));
@@ -1592,6 +1745,7 @@ mod tests {
             FakeRpc {
                 anchor: a,
                 calls: 0,
+                chain_config_bytes: None,
             },
         );
         worker
@@ -1629,6 +1783,7 @@ mod tests {
             FakeRpc {
                 anchor: a,
                 calls: 0,
+                chain_config_bytes: None,
             },
         );
         worker
