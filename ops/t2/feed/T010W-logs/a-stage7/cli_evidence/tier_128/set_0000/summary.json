@@ -1,0 +1,70 @@
+{
+  "candidate_budget": 128,
+  "candidate_budget_exceeded_blocks": 1,
+  "conditional_gross_positive_candidates": 0,
+  "corpus_sha256": "DIRECT_TOUCHED_3",
+  "effective_work_budget": 4096,
+  "effective_work_budget_varies": false,
+  "gas_cost_model": "UNKNOWN_THREE_LEG_GAS",
+  "latency_micros": {
+    "max": 1,
+    "min": 1,
+    "p50": 1,
+    "p99": 1,
+    "sample_count": 128
+  },
+  "notes": "Gross positive represents conditional pool math only; sendable net profit is not verified and cannot be emitted as executable orders",
+  "quote_contract": "ArbExecutorV2_UNSUPPORTED_3LEG_PRESERVED_SHADOW_ONLY",
+  "raw_timing_ns": {
+    "batch_total_per_block": {
+      "max": 6791875,
+      "min": 6791875,
+      "p50": 6791875,
+      "p99": 6791875,
+      "raw_samples_path": "batch_timings.jsonl",
+      "sample_count": 1
+    },
+    "candidate_eval": {
+      "max": 500,
+      "min": 41,
+      "p50": 84,
+      "p99": 250,
+      "sample_count": 128
+    },
+    "enumeration_per_block": {
+      "max": 818208,
+      "min": 818208,
+      "p50": 818208,
+      "p99": 818208,
+      "raw_samples_path": "batch_timings.jsonl",
+      "sample_count": 1
+    },
+    "percentile_method": "nearest_rank_on_raw_samples",
+    "quote_call": {
+      "max": null,
+      "min": null,
+      "p50": null,
+      "p99": null,
+      "sample_count": 0,
+      "scope": "only actual quote_three_leg_exact invocations; STATE_UNAVAILABLE candidates are excluded"
+    }
+  },
+  "requested_work_budget": 4096,
+  "schema_version": "1.1",
+  "sendable_net_qualified_candidates": 0,
+  "status": "COMPLETED",
+  "total_blocks": 1,
+  "total_candidate_exceeded_cycles": 206,
+  "total_enumerated_cycles": 334,
+  "total_enumerated_interpretation": "sum_of_exact_counts_and_certified_lower_bounds",
+  "total_enumerated_is_exact": false,
+  "total_rejected_candidates": 0,
+  "total_state_unavailable_candidates": 128,
+  "total_touched_pools": 3,
+  "total_unprofitable_candidates": 0,
+  "total_work_steps_explored": 4096,
+  "work_budget": 4096,
+  "work_budget_applied_to_all_modes": true,
+  "work_budget_default_steps": 4096,
+  "work_budget_truncated_blocks": 1
+}

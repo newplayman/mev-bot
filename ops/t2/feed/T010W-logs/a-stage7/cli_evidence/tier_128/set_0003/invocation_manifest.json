@@ -1,0 +1,27 @@
+{
+  "binary_path": "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+  "binary_sha256": "4740646f019722176bb35bc94d5fbbd5875e2c2dea4b0cbd3ac02898af67dea9",
+  "budget": 128,
+  "command": [
+    "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+    "--watchlist",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/feed/T010W-logs/b-stage3/w3leg_1359_watchlist.json",
+    "--touched-file",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/feed/T010W-logs/b-independent-luna/snapshot-20261008T165755Z/touched_inputs/touched_3.json",
+    "--budget",
+    "128",
+    "--work-budget",
+    "4096",
+    "--out",
+    "/Volumes/My Passport/Local-Migrations/jobs2/a7-cli-evidence/tier_128/set_0003"
+  ],
+  "end_utc": "2026-10-08T17:51:06.498238+00:00",
+  "exit_code": 0,
+  "input_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/feed/T010W-logs/b-independent-luna/snapshot-20261008T165755Z/touched_inputs/touched_3.json",
+  "input_sha256": "94ca2a7ff04edbfb84b3dcb713e5ee3de8609440b16c265d95f50a81466825ab",
+  "set_index": 3,
+  "source_commit": "e57e2f1b8549f3e160f1ca25cbfe9ced9efbe50a",
+  "start_utc": "2026-10-08T17:51:06.477775+00:00",
+  "wall_clock_ms": 20.455,
+  "work_budget": 4096
+}

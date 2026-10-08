@@ -1,0 +1,18 @@
+{
+  "assembled_verdict": "CODE_INTEGRATION: READY_FOR_STAGE_REVIEW; REPLAY_STATUS: VALIDATED_FULL_1752_COVERAGE; C2_DETERMINISM: DETERMINISTIC_SET_AND_ORDER; CAUSAL_STATE: DEGENERATE; PROD_GATE: RETAIN_OFF_SHADOW_ONLY",
+  "c2_order_determinism_verdict": "DETERMINISTIC_SET_AND_ORDER",
+  "causal_state_status": "DEGENERATE",
+  "code_integration_gate": "READY_FOR_STAGE_REVIEW",
+  "node_live_status": "NOT_RUN",
+  "production_safety_status": "RETAIN_OFF_SHADOW_ONLY",
+  "release_binary_path": "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+  "release_binary_sha256": "4740646f019722176bb35bc94d5fbbd5875e2c2dea4b0cbd3ac02898af67dea9",
+  "replay_acceptance_gate": "VALIDATED_FULL_1752_COVERAGE",
+  "replay_acceptance_reason": "Evaluated all 1,752 unique touched pool sets across tiers 64, 128, 256; exit 0 on all 5,256 invocations; manifests and raw artifacts fully bound.",
+  "source_branch": "r20/feed-w3leg-int",
+  "source_git_commit_sha": "1608ed4bbcc260bfabc365ed8e868df35772945a",
+  "source_tree_clean": true,
+  "stage": "T010W-A7",
+  "status": "FINAL_READY",
+  "timestamp_utc": "2026-10-08T17:57:01.484822+00:00"
+}

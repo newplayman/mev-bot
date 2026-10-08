@@ -1,0 +1,312 @@
+{
+  "assembled_verdict": "CODE_INTEGRATION: READY_FOR_STAGE_REVIEW; REPLAY_STATUS: VALIDATED_FULL_1752_COVERAGE; C2_DETERMINISM: DETERMINISTIC_SET_AND_ORDER; CAUSAL_STATE: DEGENERATE; PROD_GATE: RETAIN_OFF_SHADOW_ONLY",
+  "budget_tiers": {
+    "128": {
+      "budget": 128,
+      "cold_startup_wall_ms": {
+        "max": 72.995,
+        "mean": 18.980201484018266,
+        "min": 15.175,
+        "p50": 18.363,
+        "p90": 21.079,
+        "p99": 28.009,
+        "sample_count": 1752
+      },
+      "discovery": {
+        "clean_in_formal_denominator": 1252,
+        "clean_in_formal_discovered": 30,
+        "clean_in_formal_discovery_rate_pct": 2.3962,
+        "denominator_total_routes": 4308,
+        "discovered_route_count": 351,
+        "discovery_rate_pct": 8.1476,
+        "formal_whitelist_denominator": 2973,
+        "formal_whitelist_discovered": 182,
+        "formal_whitelist_discovery_rate_pct": 6.1218,
+        "receipt_conditional_topology_only": true
+      },
+      "elapsed_wall_sec": 2.21,
+      "evaluated_sample_count": 1752,
+      "exit_codes_all_zero": true,
+      "is_full_sweep": true,
+      "raw_batch_total_ns": {
+        "max": 39024292,
+        "mean": 7842649.119863014,
+        "min": 5726500,
+        "p50": 6942666,
+        "p90": 9644916,
+        "p99": 11121167,
+        "sample_count": 1752
+      },
+      "raw_enum_ns": {
+        "max": 9997125,
+        "mean": 1718335.8755707762,
+        "min": 25791,
+        "p50": 822417,
+        "p90": 3534959,
+        "p99": 3969083,
+        "sample_count": 1752
+      },
+      "raw_eval_ns": {
+        "max": 41500,
+        "mean": 129.25601400144737,
+        "min": 1,
+        "p50": 84,
+        "p90": 208,
+        "p99": 708,
+        "sample_count": 194837
+      },
+      "raw_quote_ns": {
+        "quantiles": {
+          "max": null,
+          "mean": null,
+          "min": null,
+          "p50": null,
+          "p90": null,
+          "p99": null,
+          "sample_count": 0
+        },
+        "reason": "Offline replay has zero resident chain state; actual quote_three_leg_exact call count is 0",
+        "status": "DEGENERATE"
+      },
+      "sample_coverage_pct": 100.0,
+      "total_candidates_generated": 194837,
+      "total_possible_unique_sets": 1752,
+      "total_work_steps": 7176192,
+      "truncated_blocks_count": 1752,
+      "truncated_interpretation": "lowerbound_due_to_work_budget_truncation",
+      "unique_routes_across_all_sets": 39623,
+      "work_budget": 4096
+    },
+    "256": {
+      "budget": 256,
+      "cold_startup_wall_ms": {
+        "max": 93.379,
+        "mean": 18.9633852739726,
+        "min": 15.156,
+        "p50": 18.341,
+        "p90": 21.349,
+        "p99": 23.694,
+        "sample_count": 1752
+      },
+      "discovery": {
+        "clean_in_formal_denominator": 1252,
+        "clean_in_formal_discovered": 47,
+        "clean_in_formal_discovery_rate_pct": 3.754,
+        "denominator_total_routes": 4308,
+        "discovered_route_count": 552,
+        "discovery_rate_pct": 12.8134,
+        "formal_whitelist_denominator": 2973,
+        "formal_whitelist_discovered": 295,
+        "formal_whitelist_discovery_rate_pct": 9.9226,
+        "receipt_conditional_topology_only": true
+      },
+      "elapsed_wall_sec": 3.03,
+      "evaluated_sample_count": 1752,
+      "exit_codes_all_zero": true,
+      "is_full_sweep": true,
+      "raw_batch_total_ns": {
+        "max": 31648583,
+        "mean": 7727296.485159817,
+        "min": 5746250,
+        "p50": 6853542,
+        "p90": 9649833,
+        "p99": 10182500,
+        "sample_count": 1752
+      },
+      "raw_enum_ns": {
+        "max": 9981792,
+        "mean": 1699585.3150684931,
+        "min": 25375,
+        "p50": 815959,
+        "p90": 3535333,
+        "p99": 3745875,
+        "sample_count": 1752
+      },
+      "raw_eval_ns": {
+        "max": 37250,
+        "mean": 105.474689305731,
+        "min": 1,
+        "p50": 83,
+        "p90": 166,
+        "p99": 500,
+        "sample_count": 357023
+      },
+      "raw_quote_ns": {
+        "quantiles": {
+          "max": null,
+          "mean": null,
+          "min": null,
+          "p50": null,
+          "p90": null,
+          "p99": null,
+          "sample_count": 0
+        },
+        "reason": "Offline replay has zero resident chain state; actual quote_three_leg_exact call count is 0",
+        "status": "DEGENERATE"
+      },
+      "sample_coverage_pct": 100.0,
+      "total_candidates_generated": 357023,
+      "total_possible_unique_sets": 1752,
+      "total_work_steps": 7176192,
+      "truncated_blocks_count": 1752,
+      "truncated_interpretation": "lowerbound_due_to_work_budget_truncation",
+      "unique_routes_across_all_sets": 64042,
+      "work_budget": 4096
+    },
+    "64": {
+      "budget": 64,
+      "cold_startup_wall_ms": {
+        "max": 49.805,
+        "mean": 18.21326598173516,
+        "min": 14.86,
+        "p50": 17.996,
+        "p90": 20.437,
+        "p99": 24.928,
+        "sample_count": 1752
+      },
+      "discovery": {
+        "clean_in_formal_denominator": 1252,
+        "clean_in_formal_discovered": 11,
+        "clean_in_formal_discovery_rate_pct": 0.8786,
+        "denominator_total_routes": 4308,
+        "discovered_route_count": 195,
+        "discovery_rate_pct": 4.5265,
+        "formal_whitelist_denominator": 2973,
+        "formal_whitelist_discovered": 81,
+        "formal_whitelist_discovery_rate_pct": 2.7245,
+        "receipt_conditional_topology_only": true
+      },
+      "elapsed_wall_sec": 1.73,
+      "evaluated_sample_count": 1752,
+      "exit_codes_all_zero": true,
+      "is_full_sweep": true,
+      "raw_batch_total_ns": {
+        "max": 20259750,
+        "mean": 7758528.964041096,
+        "min": 5684916,
+        "p50": 6920709,
+        "p90": 9590000,
+        "p99": 10742292,
+        "sample_count": 1752
+      },
+      "raw_enum_ns": {
+        "max": 8573041,
+        "mean": 1707866.0091324202,
+        "min": 25917,
+        "p50": 815625,
+        "p90": 3520208,
+        "p99": 3823708,
+        "sample_count": 1752
+      },
+      "raw_eval_ns": {
+        "max": 162792,
+        "mean": 143.97209635106128,
+        "min": 41,
+        "p50": 84,
+        "p90": 208,
+        "p99": 875,
+        "sample_count": 104825
+      },
+      "raw_quote_ns": {
+        "quantiles": {
+          "max": null,
+          "mean": null,
+          "min": null,
+          "p50": null,
+          "p90": null,
+          "p99": null,
+          "sample_count": 0
+        },
+        "reason": "Offline replay has zero resident chain state; actual quote_three_leg_exact call count is 0",
+        "status": "DEGENERATE"
+      },
+      "sample_coverage_pct": 100.0,
+      "total_candidates_generated": 104825,
+      "total_possible_unique_sets": 1752,
+      "total_work_steps": 7176192,
+      "truncated_blocks_count": 1752,
+      "truncated_interpretation": "lowerbound_due_to_work_budget_truncation",
+      "unique_routes_across_all_sets": 23040,
+      "work_budget": 4096
+    }
+  },
+  "c2_benchmark": {
+    "all_exit_zero": true,
+    "cold_wall_ms": {
+      "max": 27.446,
+      "mean": 16.83477,
+      "min": 15.247,
+      "p50": 16.041,
+      "p90": 18.996,
+      "p99": 20.044,
+      "sample_count": 100
+    },
+    "determinism_verdict": "DETERMINISTIC_SET_AND_ORDER",
+    "invocation_count": 100,
+    "order_variable_sample_count": 0,
+    "repeats_per_sample": 5,
+    "sample_count": 20,
+    "set_variable_sample_count": 0
+  },
+  "causal_state_audit": {
+    "empirical_anchor_delta": "UNKNOWN",
+    "forward_gross_profit_rate": "UNKNOWN",
+    "reason": "Offline replay lacks prior block causality logs; causal state denominator is zero",
+    "same_block_qb_plus_1_discovery_rate": "UNKNOWN",
+    "status": "DEGENERATE",
+    "valid_causal_samples_n": 0
+  },
+  "frozen_inputs": {
+    "basis_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T010_seg6_extraction/basis_final_six_segments.jsonl",
+    "basis_sha256": "52964ed7e507003005cb3083af2a944a67519f7f2ec80f864c6011bf20924ed5",
+    "fact_table_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/feed/T010W-logs/b-independent-luna/snapshot-20261008T165755Z/three_leg_fact_table.csv",
+    "fact_table_supported_rows": 4308,
+    "fact_table_total_rows": 6640,
+    "formal_whitelist_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/p4/T002-logs/assembled/pool_whitelist.json",
+    "formal_whitelist_sha256": "73ac9f5ce3550e8bd3a6d0a7b65bd99bdb037211dd53d99298c35c59db9d0308",
+    "touched_input_file_count": 1752,
+    "touched_inputs_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/feed/T010W-logs/b-independent-luna/snapshot-20261008T165755Z/touched_inputs",
+    "watchlist_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/feed/T010W-logs/b-stage3/w3leg_1359_watchlist.json",
+    "watchlist_sha256": "b0b6eae88526b4c3908c5d6425e722beb43b620135d070b6b8cdab8c49fc6e39"
+  },
+  "gates": {
+    "c2_determinism_gate": "DETERMINISTIC_SET_AND_ORDER",
+    "code_integration_gate": "READY_FOR_STAGE_REVIEW",
+    "production_gate": "RETAIN_OFF_SHADOW_ONLY",
+    "replay_acceptance_gate": "VALIDATED_FULL_1752_COVERAGE",
+    "replay_acceptance_reason": "Evaluated all 1,752 unique touched pool sets across tiers 64, 128, 256; exit 0 on all 5,256 invocations; manifests and raw artifacts fully bound."
+  },
+  "node_live_indicators": {
+    "candidate_per_hour": "NOT_RUN",
+    "fillrate": "NOT_RUN",
+    "gross_per_hour": "NOT_RUN",
+    "reason": "No live node traffic executed; reserved for orchestrator scheduling",
+    "status": "NOT_RUN"
+  },
+  "pool_universe_audit": {
+    "formal_whitelist_pool_count": 3674,
+    "overlap_pool_count": 856,
+    "runtime_resident_whitelist_reason": "Node daemon offline and no resident pool snapshot loaded in memory",
+    "runtime_resident_whitelist_status": "UNKNOWN",
+    "watchlist_exclusive_count": 503,
+    "watchlist_pool_count": 1359
+  },
+  "production_guardrails": {
+    "send_contract_unmodified": true,
+    "sendable": false,
+    "shadow_mode_only": true,
+    "status": "RETAIN_OFF_SHADOW_ONLY",
+    "three_leg_default_off": true
+  },
+  "release_binary_path": "/Volumes/My Passport/Local-Migrations/jobs2/target-w3leg-int/release/rh-w3leg-shadow",
+  "release_binary_sha256": "4740646f019722176bb35bc94d5fbbd5875e2c2dea4b0cbd3ac02898af67dea9",
+  "rotation_and_reverse_audit": {
+    "reverse_cycle_isolation_preserved": true,
+    "rotation_normalization_preserved": true
+  },
+  "source_branch": "r20/feed-w3leg-int",
+  "source_git_commit_sha": "1608ed4bbcc260bfabc365ed8e868df35772945a",
+  "source_tree_clean": true,
+  "stage": "T010W-A7",
+  "timestamp_utc": "2026-10-08T17:57:01.484793+00:00"
+}
