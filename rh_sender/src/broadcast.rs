@@ -201,6 +201,7 @@ impl BroadcastConfig {
                 .map_err(|_| BroadcastConfigError::InvalidEndpoint)?;
             if parsed.scheme() != "https"
                 || parsed.host_str().is_none()
+                || has_url_userinfo(&parsed)
                 || parsed.fragment().is_some()
             {
                 return Err(BroadcastConfigError::InvalidEndpoint);
@@ -477,6 +478,9 @@ fn apply_provider_region(
     region: Option<BroadcastRegion>,
     allow_test_host: bool,
 ) -> Result<(), BroadcastConfigError> {
+    if has_url_userinfo(url) {
+        return Err(BroadcastConfigError::InvalidEndpoint);
+    }
     if allow_test_host {
         return Ok(());
     }
@@ -505,6 +509,10 @@ fn apply_provider_region(
         }
         _ => Err(BroadcastConfigError::InvalidEndpoint),
     }
+}
+
+fn has_url_userinfo(url: &Url) -> bool {
+    !url.username().is_empty() || url.password().is_some()
 }
 
 fn effective_start_interval(endpoint: &BroadcastEndpointConfig) -> Option<Duration> {
@@ -1039,6 +1047,7 @@ mod tests {
         for bad in [
             "http://rpc-one.invalid/",
             "https://user:secret@rpc-one.invalid/",
+            "https://:secret@rpc-one.invalid/",
             "https://rpc-one.invalid/?apikey=secret",
             "https://rpc-one.invalid/#secret",
             "https://rpc-one.invalid/v1/api-key/opaque",
@@ -1050,6 +1059,14 @@ mod tests {
             assert_eq!(
                 config.validate(),
                 Err(BroadcastConfigError::InvalidEndpoint)
+            );
+            assert_eq!(
+                config
+                    .clone()
+                    .prepare_with_lookup(None, &|_| None)
+                    .err()
+                    .expect("userinfo URL should be rejected"),
+                BroadcastConfigError::InvalidEndpoint
             );
         }
         assert!(!format!("{:?}", good).contains("rpc-one"));
@@ -1077,7 +1094,7 @@ mod tests {
         let env = std::collections::HashMap::from([
             (
                 "T016_EIRA_URL",
-                "https://user:opaque@eira.invalid/send?apikey=opaque-token".to_string(),
+                "https://eira.invalid/send?apikey=opaque-token".to_string(),
             ),
             ("T016_EIRA_AUTH_HEADER", "X-Api-Key".to_string()),
             ("T016_EIRA_AUTH_VALUE", "opaque-auth-value".to_string()),
@@ -1130,6 +1147,30 @@ mod tests {
                 .1
                 .is_none()
         );
+
+        for bad_url in [
+            "https://opaque-user:opaque-pass@eira.invalid/send?apikey=toy-token",
+            "https://:opaque-pass@eira.invalid/send?apikey=toy-token",
+        ] {
+            let unsafe_url = |name: &str| match name {
+                "T016_EIRA_URL" => Some(bad_url.to_string()),
+                _ => env.get(name).cloned(),
+            };
+            assert_eq!(
+                config.validate_runtime_with(&unsafe_url),
+                Err(BroadcastConfigError::InvalidEndpoint)
+            );
+            assert_eq!(
+                config
+                    .clone()
+                    .prepare_with_lookup(None, &unsafe_url)
+                    .err()
+                    .expect("userinfo URL should be rejected"),
+                BroadcastConfigError::InvalidEndpoint
+            );
+            assert!(!format!("{config:?}").contains("opaque-user"));
+            assert!(!format!("{config:?}").contains("opaque-pass"));
+        }
     }
 
     #[test]
