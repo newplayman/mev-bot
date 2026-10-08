@@ -31,3 +31,4 @@
 | t2-base | 2026-10-08T20:33Z | [BLOCKED] R009 Base大跨度本轮无成功响应，已停重复probe | 四端点10k日志或health失败，100k未测；原341k/411logs/373tx保留；OP801费用采样、Base字段恢复并行 | 不使用BasePRO/付费/Alchemy十块扫；source阻塞不判路线证伪，01Z首版 |
 | t2-base | 2026-10-08T20:38Z | R010已有数据恢复继续：Base373曲线匹配，OP首50详情成功 | Base20immutable getter/23begin；OP50仅分层样本、49curve匹配/34sender与eventdiff一致，全801采集继续 | R009大跨度source缺口不变；净利/可达与固定lot阈值分开，无付费/新增待批 |
 | t2-base | 2026-10-08T20:42Z | [DONE] R010首版OP50/Base373曲线已核合并，全801继续 | OP34严格subset同币费后中位0.000459982 WETH；49条件BE中位2183s；920bb45f两边界mock PASS | 仅条件lot阈值，历史余额/净USD/native仍未知；R009 Base大跨度源缺口未解 |
+| t2-base | 2026-10-08T21:10Z | [DONE] R010首版收紧统计并核历史cap单点；R011已派发 | OP34费后代理中位0.000460 WETH/33条件余量中位2310s；Base30条件毛余量41s，一receipt代理正差 | OP801继续；Base最近30天公共池阶梯，原lot早两块不可达但较小lot毛正；净USD/总体可达仍未知 |

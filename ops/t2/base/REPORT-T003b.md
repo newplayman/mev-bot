@@ -2,8 +2,9 @@
 覆盖：91个当前pair近cutoff连续341,000块，共411 logs/373 tx；旧factory及全历史未覆盖，断点52003937。
 竞争证据：24/373 tx（6.43%）多pair、62/411事件；仅近端receipt n=3，不外推总体。
 TPDA：WETH/WETH同币样本30笔毛差全正；另1笔成功receipt证实5.662e12 wei WETH surplus转给tx.from，扣已知L2/L1费后代理余量4.414e12 wei，operator fee未知。
-覆盖/利润：时间分层n=10的receipt均403；该独立单笔receipt不代表总体，最终net、USD价值及source可用余额仍未知。
-下一步：保留失败probe与checkpoint；不重试403/429、不用Alchemy扫历史，等待新的公共端点能力证据。
+局限/下一步：分层10笔receipt均403；独立单笔不外推，净USD未知；R-011改公共池跨度阶梯与最近30天补采，Alchemy不扫历史。
+
+历史cap补核：f472同币pair成交前两块公共RPC已读cap，原lot不可达但更小lot有正毛差；完整窗口仍未知，见REPORT-R010.md。
 
 ## R-008之后的低成本执行者画像（离线+有限receipt）
 

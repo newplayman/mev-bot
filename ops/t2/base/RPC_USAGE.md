@@ -13,3 +13,5 @@
 | 2026-10-08 cutoff 18:40:15 UTC | R-008 Blockscout PRO smoke test | 1 unique `begin` attempt：REST `blockscout_pro_address_logs` 1；provider `blockscout_pro`；无RPC/Alchemy | Unknown；TLS在HTTP响应前失败，没有credits余额头/单次价格；不能把RPC CU换算成credits | 地址页请求 ledger ID `7bea25f4c0dc490eaecdebf01b90348d`，error `URLError_SSLEOFError`；Bearer key不进入URL/ledger。用户提供免费额度100,000 credits/day，账户基线及本次实际扣费未知；余额未知时adapter保守降至0.1 RPS。 |
 
 2026-10-08 R008续采：Blockscout PRO OP本轮11次（T003b7：6成功/1HTTP500；T0044成功），0公共RPC/0Alchemy；实际response共享credits_remaining最新观测98940/100000，余额包含共享账户其它用量，不把11请求当11credits或将余额差归本线。remaining≤20000时降速，Base402不调用付费覆盖。
+
+2026-10-08 R010历史cap两单点：OP public4+Alchemy4 begin（含health/header；公共实际失败后单状态兜底）；Base public4+Alchemy0 begin，base_public成功。同块raw/header已核，无history sweep；不把RPC CU当实际账单或PRO credits。Base单独成功receipt亦经公共池，详情/失败保留外盘。

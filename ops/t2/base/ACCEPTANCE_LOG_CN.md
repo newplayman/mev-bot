@@ -124,3 +124,6 @@
 - R009/R010 Base f8842236实际probe index/报告已读并合并：四provider均未取10k logs（含2个health阶段失败），100k未测，不写成功cap。TPDA官方源码文档4c384589已核合，条件fixed-lot threshold不证明历史source余额可达，不能把单笔3秒换成整体竞争饱和。
 - Base 0c838453实际curve artifact summary与报告已读/合并：373预测匹配、0 mismatch、20pair最新period读取，T按pair13/2/5（早消息12/2/6手数误报已纠）；373匹配中22floor/351非floor。OP分层50 summary已读，49curve/50fee match与34sender-eventdiff一致，反事实fixed-lot延迟不当成真实可达。
 - R010 cd2279b8初验数值分析发现P90索引取成P91及floor/同秒边界缺失（源research/base/analyze_op_r010.py、旧输出P90 delay14362），记本任务luna有效验收失败1次；920bb45f修复后root实际两项独立已知结果/边界测试2 passed。原命令输出已读，正确P90 delay13048、严格subset34净WETH P90 3032966088166140raw，完整净USD未知；修复SHA已合并，采集不停止。
+
+- R010 4b08c394严格净阈值33笔中位2310/P90 14690已核实际输出并合并；4f31a1fa与844f8b9c历史cap点实际raw请求/结果/匹配header已核合并。OP原lot可达、Base原lot不可达但较小lot有正毛差，后成交费仅代理；未外推窗口/净USD。
+- Base fee阶段57f89e80未遵守先3成功才扩10的门槛，记该阶段luna有效验收失败1次；所有10receipt403原样保留，不算净利数据。a63320d5单笔修复公共base_public成功，raw气费/哈希/状态及受益WETH已核；不升级模型，无Alchemy。

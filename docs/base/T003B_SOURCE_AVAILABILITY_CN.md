@@ -39,7 +39,7 @@
 - 对 multiplier rate 非零的时段，得到与合约相同的 `periodEndOnOrAfter`、`PERIOD_LENGTH` 及 `getTotalSupplyTwabBetween(vault,A,q)` 输入。可用完整 Vault/TWAB 可重放事件链重建并复现合约舍入；若用 archive call，可在候选历史 block 调 pair `maxAmountOut()` 直接得到包含 TWAB 和 smoothing 的执行时上限，或调 VaultBooster `getBoost`、WETH `balanceOf` 和 TWAB controller 区间查询自行复算。缺任一关键状态，保留 `maxAmountOut(t)=unknown`。
 - 检查固定 B 是否满足 `B<=maxAmountOut(t)`；随后另用 TPDA 价格公式检查 gross/net break-even。手续费、链上 gas/L1 fee、回调资金流仍需独立计入，cap 可达并不等于净利润。
 
-如果 multiplier 为零且有完整 boost 配置/事件和准确余额锚点，source replay 可简化为 `min(W(t), V + r·(t-A))`（保持定点/整数精度）；之后仍需应用 pair 的 `floor((1e18-S)·sourceBalance/1e18)` smoothing。缺余额流或 configuration history 时仍不能由 Swap logs 单独恢复。对当前样本，以上缺项未被已有 raw 覆盖，因此历史可达性应标记 unknown，而不是将 2183 秒中位数宣称为实际可执行窗口。
+如果 multiplier 为零且有完整 boost 配置/事件和准确余额锚点，source replay 可简化为 `min(W(t), V + r·(t-A))`（保持定点/整数精度）；之后仍需应用 pair 的 `floor((1e18-S)·sourceBalance/1e18)` smoothing。缺余额流或 configuration history 时仍不能由 Swap logs 单独恢复。对当前样本，以上缺项未被已有 raw 覆盖，因此历史可达性应标记 unknown，而不是将 2310 秒条件中位数宣称为实际可执行窗口。
 
 ## OP-R010 单点历史 cap 探测
 
