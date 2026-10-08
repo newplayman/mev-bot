@@ -7,15 +7,19 @@ test_t057_valuation.py
 - unit dimensional correctness (量纲一致性检验)
 - native ETH vs wrapped WETH (二者价格独立性及折算解耦)
 - zero or negative price invalid (价格<=0 异常校验)
-- bool nonfinite (非有限数 NaN/Inf 校验)
-- floating loss round floor positive (大整数浮点舍入损失与地板取整)
+- bool nonfinite (严格禁止 bool 伪装数值，非有限数 NaN/Inf 校验)
+- floating loss round floor positive (精确整倍数无损 vs 有效位超过53位舍入损失，纯整数 numerator // denominator 地板取整)
 - quote currency closed (闭环套利同代币出入闭合检验)
 - same asset raw gross unchanged price scenarios (不同价格场景下 raw gross 恒定性)
 - Fractions no float where exact logic (精确分数计算，杜绝浮点截断)
 - degeneracy detection (退化判据隔离检验)
+- named ties tests (Rust ties-away vs Python ties-even, 0.5 -> Rust 1 / Python 0)
+- mechanical source anchor verification and mutation failure (机械校验与突变必败)
+- symbolic critical threshold false positive condition (仅当 source_net > 0 时才为 false positive，相等为 actual net zero)
 """
 
 import math
+import copy
 from fractions import Fraction
 import unittest
 
@@ -30,7 +34,10 @@ from tools.chain_census.t057_valuation import (
     source_gas_cost_in_base,
     source_quote_units_to_usd_signed,
     source_net_profit_usd,
+    rust_f64_round_half_away,
+    verify_source_anchors,
     assemble_verdicts,
+    SOURCE_ANCHORS,
     GRID_TIERS_USD,
     FACTOR_USDG,
     FACTOR_WETH,
@@ -101,7 +108,23 @@ class TestT057Valuation(unittest.TestCase):
         self.assertIn("INVALID_PRICE", err_all)
 
     def test_bool_nonfinite(self):
-        """4. bool nonfinite: 验证浮点非有限数 (NaN, +Inf, -Inf) 被严格拒绝"""
+        """4. bool nonfinite: 严格禁止 bool 混入价格与参数，拒绝 NaN/Inf"""
+        # 测试 bool 伪装数值被严格拒绝
+        pt_bool, err_bool = PriceTuple.from_inputs(True, 2500.0, 2500.0)
+        self.assertIsNone(pt_bool)
+        self.assertIn("不能为 bool 类型", err_bool)
+
+        pt_bool2, err_bool2 = PriceTuple.from_inputs(1.0, False, 2500.0)
+        self.assertIsNone(pt_bool2)
+        self.assertIn("不能为 bool 类型", err_bool2)
+
+        # 验证 source 函数对 bool 的拦截
+        with self.assertRaises(TypeError):
+            source_gas_cost_in_base(True, True, 100_000_000, 2500.0)
+        with self.assertRaises(TypeError):
+            source_quote_units_to_usd_signed(True, 6, True, 2500.0)
+
+        # 验证浮点非有限数 (NaN, +Inf, -Inf) 被严格拒绝
         pt_nan, err_nan = PriceTuple.from_inputs(float('nan'), 2500.0, 2500.0)
         self.assertIsNone(pt_nan)
         self.assertIn("非有限浮点数", err_nan)
@@ -115,25 +138,27 @@ class TestT057Valuation(unittest.TestCase):
         self.assertIn("非有限浮点数", err_ninf)
 
     def test_floating_loss_round_floor_positive(self):
-        """5. floating loss round floor positive: 验证浮点精度溢出与地板舍入正数保持"""
-        # IEEE 754 f64 尾数 53 位，最大连续精确整数为 2^53 = 9007199254740992
-        exact_large_int = 9007199254740993  # 2^53 + 1
-        float_conv = float(exact_large_int)
-        # 在浮点中 9007199254740993 会被舍入为 9007199254740992.0
-        self.assertEqual(int(float_conv), 9007199254740992, "验证 IEEE 754 在 >2^53 时的最低有效位舍入丢失")
-        self.assertNotEqual(exact_large_int, int(float_conv))
+        """5. floating loss round floor positive: 验证浮点尾数精度边界与纯整数地板取整"""
+        # 澄清事实: 并非所有 >2^53 的数都会丢位，精确整倍数 (如 2^54) 仍能无损表示
+        exact_power_of_two = 1 << 54  # 18014398509481984
+        self.assertEqual(int(float(exact_power_of_two)), exact_power_of_two, "2^54 作为精确2的幂无损表示")
 
-        # 使用 Fraction 严格保持无损失
-        frac_exact = Fraction(exact_large_int, 1)
-        self.assertEqual(int(frac_exact), exact_large_int)
+        # 仅当有效数字跨度超过 53 bits (如 2^53 + 1) 时才会发生舍入截断丢失
+        unrepresentable_int = (1 << 53) + 1  # 9007199254740993
+        float_conv = float(unrepresentable_int)
+        self.assertEqual(int(float_conv), 9007199254740992, "验证 IEEE 754 在尾数超过53位时的舍入截断")
+        self.assertNotEqual(unrepresentable_int, int(float_conv))
+
+        # 验证 Fraction 纯整数向下取整 numerator // denominator 杜绝浮点中转丢失
+        large_frac = Fraction(unrepresentable_int, 1)
+        self.assertEqual(large_frac.numerator // large_frac.denominator, unrepresentable_int)
 
         # 地板取整对极小正数的处理: < 1.0 floor 为 0
-        grid_tiny = source_grid_tiers(False, 1e25)  # 极大 ETH 价格导致 (30 / eth_price) * 1e18 < 1.0
+        grid_tiny = source_grid_tiers(False, 1e25)
         self.assertEqual(grid_tiny[0], 0, "浮点数 < 1.0 地板舍入应安全为 0")
 
     def test_quote_currency_closed(self):
         """6. quote currency closed: 闭环套利循环进出代币自闭合"""
-        # 套利循环输入代币与输出代币必须同质且闭合
         token_in = "USDG"
         token_out = "USDG"
         self.assertEqual(token_in, token_out, "套利循环首尾资产必须严格一致")
@@ -147,7 +172,6 @@ class TestT057Valuation(unittest.TestCase):
         """7. same asset raw gross unchanged: 外部价格变动时 raw gross 恒定不变"""
         raw_gross = 250_000_000_000_000_000  # 0.25 WETH
 
-        # 构造多种不同的外部价格场景
         price_scenarios = [
             PriceTuple(Fraction(1, 1), Fraction(1500, 1), Fraction(1500, 1)),
             PriceTuple(Fraction(8, 10), Fraction(2000, 1), Fraction(2200, 1)),
@@ -155,9 +179,7 @@ class TestT057Valuation(unittest.TestCase):
         ]
 
         for pt in price_scenarios:
-            # 外部价格无论如何变化，同资产的 raw gross 物理量都不变
             self.assertEqual(raw_gross, 250_000_000_000_000_000, "raw gross 不受外部价格变化影响")
-            # 而 USD 计价的 gross_usd 会随价格变化
             g_usd = fraction_gross_usd(raw_gross, False, pt)
             self.assertEqual(g_usd, (Fraction(raw_gross, 1) / FACTOR_WETH) * pt.p_weth)
 
@@ -181,16 +203,13 @@ class TestT057Valuation(unittest.TestCase):
     def test_degeneracy_detection(self):
         """9. degeneracy detection: 验证分母 <= 0 时的退化标记与隔离"""
         p_eth = Fraction(2500, 1)
-        # 传入 gross_raw = 0 (无收益)
         res_zero = derive_symbolic_thresholds(True, 0, 180000, 100_000_000, p_eth)
         self.assertEqual(res_zero["status"], "DEGENERATE", "gross_raw=0 应标记为 DEGENERATE")
         self.assertIsNone(res_zero["critical_price"])
 
-        # 传入 gross_raw = -100 (亏损)
         res_neg = derive_symbolic_thresholds(True, -100, 180000, 100_000_000, p_eth)
         self.assertEqual(res_neg["status"], "DEGENERATE", "gross_raw < 0 应标记为 DEGENERATE")
 
-        # 验证在组装结论时若发生退化会显式隔离
         empty_fixtures = {
             "grid_sizing_distortion": {"usdg": []},
             "usdg_fixtures": [],
@@ -204,6 +223,69 @@ class TestT057Valuation(unittest.TestCase):
         verdicts = assemble_verdicts(empty_fixtures, mock_audit)
         self.assertTrue(verdicts["is_degenerate"], "样本数为0时应标记整个判据为退化")
         self.assertEqual(verdicts["usdg_valuation"]["status"], "DEGENERATE")
+
+    def test_source_gas_cost_in_base_named_ties(self):
+        """10. 具名 ties 测试: gas 3leg=1 basefee=200000000 ethprice=2500 => gas raw 0.5, Rust 1 / Python 0"""
+        # 计算过程:
+        # gas_usd = (1 * 200_000_000 / 1e18) * 2500 = 2e8 / 1e18 * 2500 = 5e-7 USD
+        # gas_base = gas_usd * 1e6 = 0.5
+        median_gas = 1
+        base_fee = 200_000_000
+        eth_price = 2500.0
+
+        raw_val = (median_gas * base_fee / 1e18) * eth_price * 1e6
+        self.assertAlmostEqual(raw_val, 0.5, places=9)
+
+        # Python 原生 round ties-even: round(0.5) == 0
+        python_round_result = round(raw_val)
+        self.assertEqual(python_round_result, 0, "Python 原生 round(0.5) 必须遵循 ties-to-even 得到 0")
+
+        # Rust f64::round ties-away: 0.5 舍入到 1
+        rust_helper_val = rust_f64_round_half_away(raw_val)
+        self.assertEqual(rust_helper_val, 1, "Rust f64::round(0.5) 必须遵循 ties-away 得到 1")
+
+        # source_gas_cost_in_base 输出应严格等于 Rust 行为 1
+        gas_base_src, gas_usd_src = source_gas_cost_in_base(True, median_gas, base_fee, eth_price)
+        self.assertEqual(gas_base_src, 1, "source_gas_cost_in_base 必须复刻 Rust ties-away 产生 1 而非 Python 0")
+
+    def test_source_anchors_mechanical_verification_and_mutation_failure(self):
+        """11. 源码锚点机械验证与突变必败测试"""
+        # 1. 真实锚点必须机械校验通过
+        self.assertTrue(verify_source_anchors(SOURCE_ANCHORS), "真实锚点必须机械校验通过")
+
+        # 2. 突变 tri_runner.rs 行号导致代码不匹配，必须 FAIL
+        mutated_anchors_line = copy.deepcopy(SOURCE_ANCHORS)
+        mutated_anchors_line["tri_runner.rs"]["anchors"]["grid_tiers_usd"]["lines"] = "30"
+        with self.assertRaises(ValueError):
+            verify_source_anchors(mutated_anchors_line)
+
+        # 3. 突变代码文本，必须 FAIL
+        mutated_anchors_code = copy.deepcopy(SOURCE_ANCHORS)
+        mutated_anchors_code["tri_runner.rs"]["anchors"]["grid_tiers_usd"]["code"] = "pub const MUTATED: u64 = 1;"
+        with self.assertRaises(ValueError):
+            verify_source_anchors(mutated_anchors_code)
+
+        # 4. 突变 SHA256，必须 FAIL
+        mutated_anchors_sha = copy.deepcopy(SOURCE_ANCHORS)
+        mutated_anchors_sha["tri_runner.rs"]["sha256"] = "0000000000000000000000000000000000000000000000000000000000000000"
+        with self.assertRaises(ValueError):
+            verify_source_anchors(mutated_anchors_sha)
+
+    def test_symbolic_critical_false_positive_and_actual_net_zero(self):
+        """12. 符号临界点判定：仅当 source_net > 0 时实际为负才是 false positive，相等为 actual net zero"""
+        p_eth = Fraction(2500, 1)
+        gas_3leg = 180000
+        base_fee = 100_000_000  # gas_cost_usd = 0.045
+        # 临界 gross_raw = 45000 (0.045 USDG)，此时在 peg=1 时 gross_usd = 0.045
+        # 源码 net_usd = 0.045 - 0.045 = 0.0
+        # 源码并未判定盈利 (src_n <= 0)，因此即便实际脱锚也不算 false positive
+        src_n = source_net_profit_usd(45000, 6, True, 2500.0, gas_3leg, base_fee)
+        self.assertAlmostEqual(src_n, 0.0, places=9)
+
+        # 当实际价格使 net_usd 恰为 0 时，为 actual_net_zero，非 loss
+        pt_exact = PriceTuple(Fraction(1, 1), p_eth, p_eth)
+        frac_n = fraction_net_usd(45000, True, gas_3leg, base_fee, pt_exact)
+        self.assertEqual(frac_n, Fraction(0, 1), "相等时实际净利润为零，非 loss")
 
 
 if __name__ == "__main__":

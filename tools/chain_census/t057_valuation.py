@@ -11,17 +11,22 @@ tools/chain_census/t057_valuation.py
 3. 判据退化（分母接近0、样本量n过小）显式标记 DEGENERATE 并排除出总判。
 4. 独立三价格模型：P_USDG, P_WETH, P_ETH 完全采用 fractions.Fraction 精确表示。
 5. 历史 56354 记录数据集因缺乏价格快照，影响数量报告为 UNKNOWN，严禁捏造数据。
+6. 严格非 bool 校验与安全 U256 边界校验。
+7. Rust f64 舍入遵循 ties-away-from-zero，与 Python ties-to-even 解耦对比。
+8. 机械验证源码 SHA256/行号/函数体，发生突变必须报错。
 """
 
 import sys
 import os
 import json
 import math
+import hashlib
+import tarfile
 from fractions import Fraction
 from typing import Dict, Any, List, Tuple, Optional
 
 # ---------------------------------------------------------------------------
-# 1. 源码锚点定义与常量
+# 1. 源码锚点定义与机械校验
 # ---------------------------------------------------------------------------
 SOURCE_ANCHORS = {
     "tri_runner.rs": {
@@ -29,7 +34,8 @@ SOURCE_ANCHORS = {
         "sha256": "14fa56bd5532769dd13dc22c7b505d56e053b53368a4e9b7df7a0e86666787b6",
         "anchors": {
             "grid_tiers_usd": {
-                "line": 48,
+                "line": 29,
+                "lines": "29",
                 "code": "pub const GRID_TIERS_USD: [u64; 5] = [30, 100, 300, 1000, 3000];"
             },
             "grid_conversion": {
@@ -105,7 +111,7 @@ SOURCE_ANCHORS = {
                 )
             },
             "compute_net_profit_usd": {
-                "lines": "161-164",
+                "lines": "162-164",
                 "code": (
                     "let gas_product = median_gas_used as u128 * base_fee_wei as u128;\n"
                     "let gas_cost_usd = (gas_product as f64 / 1e18) * eth_price;\n"
@@ -119,12 +125,81 @@ SOURCE_ANCHORS = {
         "sha256": "751736bb56a32f8d5597c852816f7236469b6e2874ef5b8715c47374f39403cb",
         "anchors": {
             "f64_to_u256_floor": {
-                "lines": "402-414",
-                "code": "pub fn f64_to_u256_floor(f: f64) -> U256"
+                "line": 160,
+                "lines": "160-173",
+                "code": (
+                    "pub fn f64_to_u256_floor(f: f64) -> U256 {\n"
+                    "    if f < 1.0 || f.is_nan() || f.is_infinite() {\n"
+                    "        return U256::ZERO;\n"
+                    "    }\n"
+                    "    let bits = f.to_bits();\n"
+                    "    let biased_exp = ((bits >> 52) & 0x7FF) as i32;\n"
+                    "    let exp = biased_exp - 1023;\n"
+                    "    let mantissa = (1u64 << 52) | (bits & ((1u64 << 52) - 1));\n"
+                    "    if exp >= 52 {\n"
+                    "        U256::from(mantissa) << (exp - 52) as usize\n"
+                    "    } else {\n"
+                    "        U256::from(mantissa >> (52 - exp) as usize)\n"
+                    "    }\n"
+                    "}"
+                )
             },
             "cpython_int_div_signed": {
-                "lines": "383-398",
-                "code": "pub fn cpython_int_div_signed(units: SignedU256, denom: u64) -> f64"
+                "line": 275,
+                "lines": "275-330",
+                "code": (
+                    "pub fn cpython_int_div_signed(units: SignedU256, denom: u64) -> f64 {\n"
+                    "    if units.mag == U256::ZERO {\n"
+                    "        return 0.0;\n"
+                    "    }\n"
+                    "    let a = units.mag;\n"
+                    "    let b = U512::from(denom);\n"
+                    "    let a_bits = a.bit_len() as i32;\n"
+                    "    let b_bits = b.bit_len() as i32;\n"
+                    "    let diff = a_bits - b_bits;\n"
+                    "    let shift = 55 - diff;\n\n"
+                    "    let (q, rem) = if shift >= 0 {\n"
+                    "        let num = U512::from(a) << (shift as usize);\n"
+                    "        num.div_rem(b)\n"
+                    "    } else {\n"
+                    "        let den = b << ((-shift) as usize);\n"
+                    "        U512::from(a).div_rem(den)\n"
+                    "    };\n\n"
+                    "    let mut q_len = q.bit_len() as i32;\n"
+                    "    if q_len < 53 {\n"
+                    "        // Very small quotient\n"
+                    "        let val = (q.as_limbs()[0] as f64) * (2.0f64).powi(-shift);\n"
+                    "        return if units.is_neg { -val } else { val };\n"
+                    "    }\n\n"
+                    "    let drop = (q_len - 53) as usize;\n"
+                    "    let mut mantissa = (q >> drop).as_limbs()[0];\n"
+                    "    let round_bit = if drop > 0 {\n"
+                    "        ((q >> (drop - 1)).as_limbs()[0] & 1) != 0\n"
+                    "    } else {\n"
+                    "        false\n"
+                    "    };\n"
+                    "    let sticky_mask = if drop > 1 {\n"
+                    "        (U512::from(1) << (drop - 1)) - U512::from(1)\n"
+                    "    } else {\n"
+                    "        U512::ZERO\n"
+                    "    };\n"
+                    "    let sticky = (q & sticky_mask) != U512::ZERO || rem != U512::ZERO;\n\n"
+                    "    if round_bit && (sticky || (mantissa & 1) != 0) {\n"
+                    "        mantissa += 1;\n"
+                    "        if mantissa >= (1u64 << 53) {\n"
+                    "            mantissa >>= 1;\n"
+                    "            q_len += 1;\n"
+                    "        }\n"
+                    "    }\n\n"
+                    "    let exp = q_len - shift - 53;\n"
+                    "    let val = (mantissa as f64) * (2.0f64).powi(exp);\n"
+                    "    if units.is_neg {\n"
+                    "        -val\n"
+                    "    } else {\n"
+                    "        val\n"
+                    "    }\n"
+                    "}"
+                )
             }
         }
     }
@@ -140,9 +215,91 @@ FACTOR_WETH = Fraction(10**DECIMALS_WETH, 1)
 FACTOR_ETH = Fraction(10**DECIMALS_ETH, 1)
 
 
+def verify_source_anchors(anchors: Optional[Dict[str, Any]] = None) -> bool:
+    """
+    机械运行时校验源码锚点：
+    读取真实源文件与 tar 快照，校验 SHA256 哈希、行号以及代码切片。
+    任何锚点突变或不匹配将抛出 ValueError。
+    """
+    target_anchors = anchors if anchors is not None else SOURCE_ANCHORS
+    tar_path = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T051_build_inputs/source_snapshot.tar"
+    tri_path = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T028_engine_source/tri_runner.rs"
+
+    # 1. 检验 tri_runner.rs
+    if not os.path.exists(tri_path):
+        raise FileNotFoundError(f"tri_runner.rs 文件不存在: {tri_path}")
+    with open(tri_path, "rb") as f:
+        tri_bytes = f.read()
+    tri_sha = hashlib.sha256(tri_bytes).hexdigest()
+    if tri_sha != target_anchors["tri_runner.rs"]["sha256"]:
+        raise ValueError(f"tri_runner.rs SHA256 不匹配: 实际 {tri_sha} != 预期 {target_anchors['tri_runner.rs']['sha256']}")
+
+    tri_lines = tri_bytes.decode("utf-8").splitlines()
+    for name, a in target_anchors["tri_runner.rs"]["anchors"].items():
+        if "-" in a["lines"]:
+            start_l, end_l = map(int, a["lines"].split("-"))
+            actual_snippet = "\n".join(tri_lines[start_l - 1:end_l])
+        else:
+            line_idx = int(a["lines"])
+            actual_snippet = tri_lines[line_idx - 1]
+        
+        # 规格化去除每行行首尾空白后校验关键内容
+        actual_norm = "\n".join(line.strip() for line in actual_snippet.splitlines() if line.strip())
+        expected_norm = "\n".join(line.strip() for line in a["code"].splitlines() if line.strip())
+        if actual_norm != expected_norm:
+            raise ValueError(f"tri_runner.rs 锚点 {name} 代码不匹配:\n实际:\n{actual_norm}\n预期:\n{expected_norm}")
+
+    # 2. 检验 tar 中的 rh_quote/src/prescreen.rs 与 types.rs
+    if not os.path.exists(tar_path):
+        raise FileNotFoundError(f"source_snapshot.tar 不存在: {tar_path}")
+
+    with tarfile.open(tar_path, "r") as tar:
+        for member_name in ["rh_quote/src/prescreen.rs", "rh_quote/src/types.rs"]:
+            member_bytes = tar.extractfile(member_name).read()
+            m_sha = hashlib.sha256(member_bytes).hexdigest()
+            if m_sha != target_anchors[member_name]["sha256"]:
+                raise ValueError(f"{member_name} SHA256 不匹配: 实际 {m_sha} != 预期 {target_anchors[member_name]['sha256']}")
+            m_lines = member_bytes.decode("utf-8").splitlines()
+            for name, a in target_anchors[member_name]["anchors"].items():
+                start_l, end_l = map(int, a["lines"].split("-"))
+                actual_snippet = "\n".join(m_lines[start_l - 1:end_l])
+                actual_norm = "\n".join(line.strip() for line in actual_snippet.splitlines() if line.strip())
+                expected_norm = "\n".join(line.strip() for line in a["code"].splitlines() if line.strip())
+                if actual_norm != expected_norm:
+                    raise ValueError(f"{member_name} 锚点 {name} 代码不匹配:\n实际:\n{actual_norm}\n预期:\n{expected_norm}")
+
+    return True
+
+
 # ---------------------------------------------------------------------------
-# 2. 价格三元组与校验
+# 2. 严格类型与边界校验
 # ---------------------------------------------------------------------------
+def validate_safe_u256(val: Any, name: str) -> int:
+    """验证安全 U256: 严格禁止 bool，必须为非负 int 且 < 2^256"""
+    if isinstance(val, bool):
+        raise TypeError(f"VALIDATION_ERROR: {name} 不能为 bool 类型")
+    if not isinstance(val, int):
+        raise TypeError(f"VALIDATION_ERROR: {name} 必须为 int 类型，实际为 {type(val)}")
+    if val < 0 or val >= (1 << 256):
+        raise ValueError(f"VALIDATION_ERROR: {name} 超出 U256 有效范围 [0, 2^256 - 1]: {val}")
+    return val
+
+def validate_strict_price(val: Any, name: str) -> float:
+    """验证严格价格浮点数: 严格禁止 bool，拒绝 NaN/Inf 及 <=0"""
+    if isinstance(val, bool):
+        raise TypeError(f"VALIDATION_ERROR: {name} 不能为 bool 类型")
+    if isinstance(val, float):
+        if math.isnan(val) or math.isinf(val):
+            raise ValueError(f"VALIDATION_ERROR: {name} 包含非有限浮点数 {val}")
+    try:
+        f_val = float(val)
+    except Exception as e:
+        raise TypeError(f"VALIDATION_ERROR: {name} 无法转换为 float: {e}")
+    if f_val <= 0.0:
+        raise ValueError(f"VALIDATION_ERROR: {name} 必须为严格正数，当前为 {val}")
+    return f_val
+
+
 class PriceTuple:
     """独立三价格元组模型，所有价格以 fractions.Fraction 表示"""
     def __init__(self, p_usdg: Fraction, p_weth: Fraction, p_eth: Fraction):
@@ -152,15 +309,17 @@ class PriceTuple:
 
     @classmethod
     def from_inputs(cls, usdg: Any, weth: Any, eth: Any) -> Tuple[Optional["PriceTuple"], str]:
-        """安全构造三价格元组，拒绝 <=0 或非有限数值"""
+        """安全构造三价格元组，拒绝 <=0、非有限数值或 bool 类型"""
         try:
             for val, name in [(usdg, "USDG_USD"), (weth, "WETH_USD"), (eth, "ETH_USD")]:
+                if isinstance(val, bool):
+                    return None, f"INVALID_PRICE: {name} 不能为 bool 类型"
                 if isinstance(val, float):
                     if math.isnan(val) or math.isinf(val):
                         return None, f"INVALID_PRICE: {name} 包含非有限浮点数 {val}"
                 f_val = Fraction(val)
                 if f_val <= 0:
-                    return None, f"INVALID_PRICE: {name} 必须为正数，当前输入为 {val}"
+                    return None, f"INVALID_PRICE: {name} 必须为严格正数，当前输入为 {val}"
             return cls(Fraction(usdg), Fraction(weth), Fraction(eth)), "VALID"
         except Exception as e:
             return None, f"INVALID_PRICE: 解析失败: {str(e)}"
@@ -177,53 +336,101 @@ class PriceTuple:
 
 
 # ---------------------------------------------------------------------------
-# 3. 源码方程模拟 (复刻 Rust 浮点与硬编码假设)
+# 3. 源码方程复刻 (Rust 行为模拟与 ties-away 舍入)
 # ---------------------------------------------------------------------------
+def rust_f64_round_half_away(f: float) -> int:
+    """
+    复刻 Rust f64::round() 在 cast 到 u64 时的行为。
+    Rust f64::round() 采用 'round half away from zero' (即 0.5 舍入到 1.0, 1.5 到 2.0)。
+    对比 Python 内置 round() 采用 'round half to even' (0.5 舍入到 0)。
+    对于有界非负浮点数：
+    - NaN 或负数 saturate 为 0
+    - >= 2^64 - 1 saturate 为 2^64 - 1
+    - 正常有限正数: math.floor(f + 0.5)
+    """
+    if isinstance(f, bool):
+        raise TypeError("f 不能为 bool")
+    if math.isnan(f) or f <= 0.0:
+        return 0
+    if math.isinf(f) or f >= float(2**64 - 1):
+        return 2**64 - 1
+    return int(math.floor(f + 0.5))
+
+
 def source_grid_tiers(is_usdg: bool, eth_price: float) -> List[int]:
     """复刻 tri_runner.rs 285-298 网格生成"""
+    if isinstance(is_usdg, bool) is False:
+        raise TypeError("is_usdg 必须为 bool")
     if is_usdg:
         return [t * 1_000_000 for t in GRID_TIERS_USD]
     else:
-        if eth_price <= 0.0 or not math.isfinite(eth_price):
-            raise ValueError(f"eth_price 无效: {eth_price}")
+        validate_strict_price(eth_price, "eth_price")
         tiers = []
         for t in GRID_TIERS_USD:
-            f = (float(t) / eth_price) * 1e18
+            f = (float(t) / float(eth_price)) * 1e18
             tiers.append(int(math.floor(f)) if f >= 1.0 else 0)
         return tiers
 
+
 def source_gas_cost_in_base(is_usdg: bool, median_gas_3leg: int, base_fee_wei: int, eth_price: float) -> Tuple[int, float]:
-    """复刻 tri_runner.rs 300-308 gas_cost_in_base"""
-    gas_usd = (float(median_gas_3leg) * float(base_fee_wei) / 1e18) * eth_price
+    """复刻 tri_runner.rs 300-308 gas_cost_in_base (采用 Rust f64::round() ties-away)"""
+    if isinstance(is_usdg, bool) is False:
+        raise TypeError("is_usdg 必须为 bool")
+    validate_safe_u256(median_gas_3leg, "median_gas_3leg")
+    validate_safe_u256(base_fee_wei, "base_fee_wei")
+    validate_strict_price(eth_price, "eth_price")
+
+    gas_usd = (float(median_gas_3leg) * float(base_fee_wei) / 1e18) * float(eth_price)
     if is_usdg:
-        gas_base = round(gas_usd * 1e6)
+        # 关键修正: 使用 Rust 的 ties-away 舍入并 cast 到 u64
+        gas_base = rust_f64_round_half_away(gas_usd * 1e6)
         return gas_base, gas_usd
     else:
         gas_wei = median_gas_3leg * base_fee_wei
+        if gas_wei >= (1 << 256):
+            raise ValueError("gas_wei 超出 U256 范围")
         return gas_wei, gas_usd
 
+
 def source_quote_units_to_usd_signed(units: int, decimals: int, is_usdg: bool, eth_price: Optional[float]) -> Optional[float]:
-    """复刻 rh_quote/src/prescreen.rs 31-50 quote_units_to_usd_signed"""
-    denom = 1_000_000.0 if decimals == 6 else 1e18
-    value = float(units) / denom
+    """
+    复刻 rh_quote/src/prescreen.rs 31-50 quote_units_to_usd_signed
+    注意:
+    1. 内部调用 cpython_int_div_signed(units, denom)。
+    2. 对于 U256 内的非负或带符号整数，Python int 的整数除法 units / denom 等价于
+       CPython long_truediv，即 cpython_int_div_signed 复刻的目标。
+    3. 不能盲目使用 float(units) / denom，因为若 units > 2**53，float(units) 会在除法前丢失低位；
+       使用 units / denom (Python int 原生长除法) 保持完整的精度舍入。
+    4. 对超出安全 U256 范围 (abs(units) >= 2**256) 显式校验。
+    """
+    if isinstance(units, bool):
+        raise TypeError("units 不能为 bool 类型")
+    if not isinstance(units, int):
+        raise TypeError(f"units 必须为 int，实际为 {type(units)}")
+    if abs(units) >= (1 << 256):
+        raise ValueError(f"units 超出 SignedU256 范围: {units}")
+    denom = 1_000_000 if decimals == 6 else 1_000_000_000_000_000_000
+    value = units / denom
     if is_usdg:
         return value
-    elif eth_price is not None and eth_price > 0.0:
-        return value * eth_price
+    elif eth_price is not None:
+        validate_strict_price(eth_price, "eth_price")
+        return value * float(eth_price)
     else:
         return None
+
 
 def source_net_profit_usd(gross_raw: int, decimals: int, is_usdg: bool, eth_price: float, median_gas_3leg: int, base_fee_wei: int) -> Optional[float]:
     """复刻 tri_runner.rs / prescreen.rs 计算出的 net_usd"""
     g_usd = source_quote_units_to_usd_signed(gross_raw, decimals, is_usdg, eth_price)
     if g_usd is None:
         return None
-    gas_usd = (float(median_gas_3leg) * float(base_fee_wei) / 1e18) * eth_price
+    gas_usd = (float(median_gas_3leg) * float(base_fee_wei) / 1e18) * float(eth_price)
     return g_usd - gas_usd
 
 
 # ---------------------------------------------------------------------------
-# 4. 独立三价格分数模型 (精确 Fraction，无浮点与无脱锚假设)
+# 4. 独立三价格分数模型 (精确 Fraction，无浮点截断与无脱锚假定)
 # ---------------------------------------------------------------------------
 def fraction_grid_tiers(is_usdg: bool, prices: PriceTuple) -> List[Fraction]:
     """独立分数模型网格换算: tier_usd / P_base * 10^decimals"""
@@ -237,14 +444,17 @@ def fraction_grid_tiers(is_usdg: bool, prices: PriceTuple) -> List[Fraction]:
         tiers.append(raw)
     return tiers
 
+
 def fraction_gas_cost_in_base(is_usdg: bool, median_gas_3leg: int, base_fee_wei: int, prices: PriceTuple) -> Tuple[Fraction, Fraction]:
     """
     独立分数模型 Gas 折算:
     原生 Gas 价值 USD: (gas_units * base_fee_wei / 10^18) * P_ETH
     折算入 Base 资产数量:
-      USDG (decimals=6): (gas_usd / P_USDG) * 10^6 = (gas_units * base_fee_wei * P_ETH * 10^6) / (10^18 * P_USDG)
-      WETH (decimals=18): (gas_usd / P_WETH) * 10^18 = (gas_units * base_fee_wei * P_ETH) / P_WETH
+      USDG (decimals=6): (gas_usd / P_USDG) * 10^6
+      WETH (decimals=18): (gas_usd / P_WETH) * 10^18
     """
+    validate_safe_u256(median_gas_3leg, "median_gas_3leg")
+    validate_safe_u256(base_fee_wei, "base_fee_wei")
     gas_wei = Fraction(median_gas_3leg * base_fee_wei, 1)
     gas_usd = (gas_wei / FACTOR_ETH) * prices.p_eth
     if is_usdg:
@@ -253,13 +463,17 @@ def fraction_gas_cost_in_base(is_usdg: bool, median_gas_3leg: int, base_fee_wei:
         gas_base = (gas_usd / prices.p_weth) * FACTOR_WETH
     return gas_base, gas_usd
 
+
 def fraction_gross_usd(gross_raw: int, is_usdg: bool, prices: PriceTuple) -> Fraction:
     """独立分数模型 gross_usd: (gross_raw / 10^dec) * P_base"""
+    if isinstance(gross_raw, bool):
+        raise TypeError("gross_raw 不能为 bool")
     raw_frac = Fraction(gross_raw, 1)
     if is_usdg:
         return (raw_frac / FACTOR_USDG) * prices.p_usdg
     else:
         return (raw_frac / FACTOR_WETH) * prices.p_weth
+
 
 def fraction_net_usd(gross_raw: int, is_usdg: bool, median_gas_3leg: int, base_fee_wei: int, prices: PriceTuple) -> Fraction:
     """独立分数模型 net_usd: gross_usd - gas_usd"""
@@ -280,15 +494,16 @@ def derive_symbolic_thresholds(
 ) -> Dict[str, Any]:
     """
     推导使得净收益正负反转或决策反转的代数临界阈值。
-    对于 USDG:
-      源码净利润判定为正条件: gross_raw / 10^6 > gas_cost_usd
-      实际净利润判定为正条件: (gross_raw / 10^6) * P_USDG > gas_cost_usd
-      临界脱锚比率: P_USDG_critical = gas_cost_usd / (gross_raw / 10^6)
-    对于 WETH:
-      源码净利润判定为正条件: (gross_raw / 10^18) * P_ETH > gas_cost_usd
-      实际净利润判定为正条件: (gross_raw / 10^18) * P_WETH > gas_cost_usd
-      临界折扣比率: P_WETH_critical = gas_cost_usd / (gross_raw / 10^18)
+    注意：
+    - 当 gross_raw <= 0 时，分母无法使收益为正，标为 DEGENERATE。
+    - 临界值 P_crit 处实际净利润恰为 0 (actual net zero，非 loss)。
+    - 低于临界值仅在源码原始净收益为正 (source net > 0) 时才构成假正 (False Positive)。
     """
+    if isinstance(gross_raw, bool):
+        raise TypeError("gross_raw 不能为 bool")
+    validate_safe_u256(median_gas_3leg, "median_gas_3leg")
+    validate_safe_u256(base_fee_wei, "base_fee_wei")
+
     gas_wei = Fraction(median_gas_3leg * base_fee_wei, 1)
     gas_usd = (gas_wei / FACTOR_ETH) * p_eth
     factor = FACTOR_USDG if is_usdg else FACTOR_WETH
@@ -320,23 +535,18 @@ def derive_symbolic_thresholds(
 
 
 # ---------------------------------------------------------------------------
-# 6. 边界注入矩阵与量化实验 (Bounded Injected Fixtures)
+# 6. 有界注入矩阵与量化实验 (Bounded Injected Fixtures)
 # ---------------------------------------------------------------------------
 def run_injected_fixtures() -> Dict[str, Any]:
     """
     在限定的有界注入夹具上量化源码假定与参数修正转换之间的数值差异。
-    涵盖:
-    - USDG 脱锚场景 (P_USDG ∈ [0.80, 0.90, 0.95, 0.98, 0.99, 1.00, 1.01, 1.05])
-    - WETH 折价场景 (P_WETH/P_ETH ∈ [0.90, 0.95, 0.98, 0.99, 1.00, 1.01])
-    - 包含典型收益 (高盈利) 与边缘收益 (临界微利，测试符号反转) 两种档位
-    - 典型 Gas 条件: median_gas_3leg = 180000, base_fee = 0.1 gwei (1e8 wei)
-    - 典型 ETH 价格: 2500 USD (gas 成本约为 0.045 USD)
+    注意: 所有夹具均为合成注入数据 (injected bounded fixtures)，非历史实际执行数据 (not executions)。
+    向下取整采用 Fraction 的 numerator // denominator，杜绝浮点精度丢失。
     """
     p_eth = Fraction(2500, 1)
     eth_price_float = 2500.0
     gas_3leg = 180000
     base_fee = 100_000_000  # 0.1 gwei = 1e8 wei
-    # gas_cost_usd = 180000 * 1e8 / 1e18 * 2500 = 0.045 USD
 
     usdg_pegs = [
         Fraction(80, 100),   # 0.80 depeg
@@ -359,6 +569,7 @@ def run_injected_fixtures() -> Dict[str, Any]:
     ]
 
     fixture_results = {
+        "fixture_type": "injected_bounded_fixtures",
         "usdg_fixtures": [],
         "weth_fixtures": [],
         "grid_sizing_distortion": {},
@@ -375,10 +586,12 @@ def run_injected_fixtures() -> Dict[str, Any]:
         for s, f in zip(source_grid_usdg, frac_grid):
             abs_diff = Fraction(s, 1) - f
             rel_diff = abs_diff / f if f != 0 else Fraction(0, 1)
+            # 关键修正: 使用 numerator // denominator 严格整数取整
+            correct_floor = f.numerator // f.denominator
             diffs.append({
                 "source_raw": s,
                 "correct_raw_frac": str(f),
-                "correct_raw_floor": int(math.floor(float(f))),
+                "correct_raw_floor": correct_floor,
                 "abs_diff": str(abs_diff),
                 "rel_diff_float": float(rel_diff)
             })
@@ -388,15 +601,12 @@ def run_injected_fixtures() -> Dict[str, Any]:
         })
     fixture_results["grid_sizing_distortion"]["usdg"] = grid_distortions_usdg
 
-    # 2. USDG 收益测试 (包含两档 gross_raw: 典型盈利 50 USDG, 边缘微利 0.046 USDG)
-    # gas 成本为 0.045 USD，边缘微利 0.046 USDG (46_000 raw) 在假设下净赚 +0.001 USD
-    # 当 P_USDG <= 0.045 / 0.046 ≈ 0.9782 时，真实净收益转为负！
+    # 2. USDG 收益测试
     usdg_gross_cases = [
         ("typical_profit", 50_000_000),  # 50 USDG
         ("marginal_profit", 46_000),      # 0.046 USDG
     ]
 
-    # 记录符号阈值示例
     thresh_usdg_marginal = derive_symbolic_thresholds(True, 46_000, gas_3leg, base_fee, p_eth)
     fixture_results["symbolic_threshold_examples"]["usdg_marginal"] = thresh_usdg_marginal
 
@@ -415,7 +625,10 @@ def run_injected_fixtures() -> Dict[str, Any]:
             g_usd_diff = Fraction(src_g_usd) - frac_g_usd
             n_usd_diff = Fraction(src_n_usd) - frac_n_usd
 
-            false_positive = (src_n_usd > 0) and (frac_n_usd <= 0)
+            # 关键修正: 仅当源码判定为正 (src_n_usd > 0) 且实际为负 (frac_n_usd < 0) 时方为 false positive
+            # 若 frac_n_usd == 0 则为 actual_net_zero，非 loss
+            false_positive = (src_n_usd > 0) and (frac_n_usd < 0)
+            actual_net_zero = (frac_n_usd == 0)
             false_negative = (src_n_usd <= 0) and (frac_n_usd > 0)
 
             fixture_results["usdg_fixtures"].append({
@@ -442,12 +655,13 @@ def run_injected_fixtures() -> Dict[str, Any]:
                 },
                 "verdict": {
                     "false_positive": false_positive,
+                    "actual_net_zero": actual_net_zero,
                     "false_negative": false_negative,
                     "sign_reversal": false_positive or false_negative
                 }
             })
 
-    # 3. WETH 折价测试 (两档: 典型 0.02 WETH, 边缘微利 0.0000184 WETH 对应 ~0.046 USD)
+    # 3. WETH 折价测试
     weth_gross_cases = [
         ("typical_profit", 20_000_000_000_000_000),   # 0.02 WETH
         ("marginal_profit", 18_400_000_000_000),      # 0.0000184 WETH ≈ 0.046 USD
@@ -473,7 +687,8 @@ def run_injected_fixtures() -> Dict[str, Any]:
             g_usd_diff = Fraction(src_g_usd) - frac_g_usd
             n_usd_diff = Fraction(src_n_usd) - frac_n_usd
 
-            false_positive = (src_n_usd > 0) and (frac_n_usd <= 0)
+            false_positive = (src_n_usd > 0) and (frac_n_usd < 0)
+            actual_net_zero = (frac_n_usd == 0)
             false_negative = (src_n_usd <= 0) and (frac_n_usd > 0)
 
             fixture_results["weth_fixtures"].append({
@@ -501,6 +716,7 @@ def run_injected_fixtures() -> Dict[str, Any]:
                 },
                 "verdict": {
                     "false_positive": false_positive,
+                    "actual_net_zero": actual_net_zero,
                     "false_negative": false_negative,
                     "sign_reversal": false_positive or false_negative
                 }
@@ -515,8 +731,9 @@ def run_injected_fixtures() -> Dict[str, Any]:
 def audit_historical_dataset(dataset_path: str) -> Dict[str, Any]:
     """
     审计历史 56354 条原始 tri 决策记录数据集:
-    确认是否存在实际价格快照 (eth_price, USDG_USD, WETH_USD)。
-    若缺失，明确影响计数为 UNKNOWN，严禁伪造价格或估值。
+    确认是否存在实际价格快照。
+    注意: 即使存在价格字段，单纯字段存在无法证明实际影响笔数。
+    历史影响笔数严格判定为 UNKNOWN，严禁捏造价格或估值。
     """
     if not os.path.exists(dataset_path):
         return {
@@ -565,11 +782,12 @@ def audit_historical_dataset(dataset_path: str) -> Dict[str, Any]:
         "records_with_usdg_price_field": records_with_usdg_price_field,
         "records_with_weth_price_field": records_with_weth_price_field,
         "has_price_snapshots": has_price_snapshots,
-        "impact_counts": "UNKNOWN" if not has_price_snapshots else state_complete_count,
+        "impact_counts": "UNKNOWN",  # 严格保持 UNKNOWN，单纯字段存在无法证明影响
         "finding": (
             f"历史 {total_records} 条数据集中，state_complete 记录数为 {state_complete_count}，"
             f"外部价格快照记录数为 {records_with_eth_price_field}。"
-            f"由于完全缺少历史实际价格快照，脱锚对历史决策的真实影响数量判定为 UNKNOWN。"
+            f"由于单纯字段存在无法证明实际影响笔数，且完全缺乏历史实际价格快照与执行记录，"
+            f"脱锚对历史决策的真实影响数量判定为 UNKNOWN。"
         )
     }
 
@@ -585,7 +803,6 @@ def assemble_verdicts(
     根据计算数据与判据变量拼装结论，不使用预先写死的结论句。
     判据退化（分母接近0等）显式标 DEGENERATE 并剔除出总判。
     """
-    # 1. 梯级尺寸畸变判据
     usdg_tiers = fixtures["grid_sizing_distortion"]["usdg"]
     max_grid_distortion = 0.0
     for p_group in usdg_tiers:
@@ -603,11 +820,11 @@ def assemble_verdicts(
         )
     }
 
-    # 2. 估值正负符号反转判据 (USDG)
+    # USDG 判据
     usdg_sign_flips = [f for f in fixtures["usdg_fixtures"] if f["verdict"]["sign_reversal"]]
     usdg_flip_count = len(usdg_sign_flips)
     usdg_tested_count = len(fixtures["usdg_fixtures"])
-    
+
     if usdg_tested_count == 0:
         usdg_verdict_status = "DEGENERATE"
         usdg_verdict_text = "样本数 n=0，判据退化"
@@ -619,11 +836,11 @@ def assemble_verdicts(
             f"({(usdg_flip_count / usdg_tested_count) * 100:.2f}%)"
         )
 
-    # 3. 估值正负符号反转判据 (WETH)
+    # WETH 判据
     weth_sign_flips = [f for f in fixtures["weth_fixtures"] if f["verdict"]["sign_reversal"]]
     weth_flip_count = len(weth_sign_flips)
     weth_tested_count = len(fixtures["weth_fixtures"])
-    
+
     if weth_tested_count == 0:
         weth_verdict_status = "DEGENERATE"
         weth_verdict_text = "样本数 n=0，判据退化"
@@ -635,20 +852,15 @@ def assemble_verdicts(
             f"({(weth_flip_count / weth_tested_count) * 100:.2f}%)"
         )
 
-    # 4. 历史数据集结论拼装
     hist_status = historical_audit["impact_counts"]
-    if hist_status == "UNKNOWN":
-        hist_text = (
-            f"历史数据集 {historical_audit['total_records']} 笔记录中缺乏价格快照 "
-            f"(records_with_eth_price={historical_audit['records_with_eth_price_field']})，"
-            f"脱锚与折价历史实际影响笔数判定为 UNKNOWN，禁止伪造估值"
-        )
-    else:
-        hist_text = f"历史数据集完整，实际受影响笔数为 {hist_status}"
+    hist_text = (
+        f"历史数据集 {historical_audit['total_records']} 笔记录中缺乏价格快照 "
+        f"(records_with_eth_price={historical_audit['records_with_eth_price_field']})，"
+        f"脱锚与折价历史实际影响笔数严格判定为 UNKNOWN，禁止伪造估值"
+    )
 
-    # 5. 总裁决组装
     degraded = (usdg_verdict_status == "DEGENERATE") or (weth_verdict_status == "DEGENERATE")
-    
+
     overall_verdict = {
         "is_degenerate": degraded,
         "grid_distortion": grid_distortion_criteria,
@@ -685,20 +897,25 @@ def assemble_verdicts(
 def main():
     print("[T057] 开始执行引擎基础代币估值与原生 Gas 折算契约审计...")
 
-    # 1. 运行边界注入测试
+    # 1. 运行时机械验证源码锚点
+    print("[T057] 机械校验源码锚点...")
+    verify_source_anchors()
+    print("[T057] 源码锚点校验通过。")
+
+    # 2. 运行边界注入测试
     fixtures = run_injected_fixtures()
     print(f"[T057] 完成注入边界测试: USDG 场景数={len(fixtures['usdg_fixtures'])}, WETH 场景数={len(fixtures['weth_fixtures'])}")
 
-    # 2. 审计历史 56354 原始记录数据集
+    # 3. 审计历史 56354 原始记录数据集
     dataset_path = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/t2/census/T025_run4_tri_decisions.jsonl"
     historical_audit = audit_historical_dataset(dataset_path)
     print(f"[T057] 完成历史数据集审计: 记录总数={historical_audit['total_records']}, 价格快照={historical_audit['records_with_eth_price_field']}")
 
-    # 3. 动态组装结论
+    # 4. 动态组装结论
     verdicts = assemble_verdicts(fixtures, historical_audit)
     print(f"[T057] 结论组装完成: DEGENERATE={verdicts['is_degenerate']}, USDG反转数={verdicts['usdg_valuation']['flip_count']}, 历史影响={verdicts['historical_impact']['impact_counts']}")
 
-    # 4. 生成完整交付 JSON
+    # 5. 生成完整交付 JSON
     deliverable = {
         "source_anchors": SOURCE_ANCHORS,
         "fixtures": fixtures,
@@ -709,13 +926,13 @@ def main():
                 "assumption": "USDG == 1.0 USD",
                 "source_file": "rh_quote/src/prescreen.rs",
                 "line": 39,
-                "detail": "if is_usd_stable { Some(value) } 忽略任何二级市场折溢价"
+                "detail": "if is_usd_stable { Some(value) } 纯属引擎内部硬编码假设，非发行方兑付能力或即时赎回证明 (engine assumption, not source evidence of issuer redemption)"
             },
             {
                 "assumption": "WETH_usd == ETH_usd",
                 "source_file": "tri_runner.rs",
                 "line": 294,
-                "detail": "let f = (t as f64 / eth_price) * 1e18，忽略 WETH/ETH 脱锚与封装摩擦"
+                "detail": "let f = (t as f64 / eth_price) * 1e18，忽略 WETH/ETH 折溢价与封装摩擦"
             },
             {
                 "assumption": "gas_wei 1:1 等同于 WETH base units",
@@ -728,8 +945,8 @@ def main():
             "integer_raw_types": ["U256", "SignedU256", "u64", "u128"],
             "float_type": "f64 (IEEE 754 double precision)",
             "significand_bits": 53,
-            "max_exact_integer": 9007199254740992,
-            "note": "当 raw wei 或 raw base 超过 9.007e15 (约 0.009 ETH) 时，直接转 f64 会丢失最低有效位精度"
+            "max_consecutive_exact_integer": 9007199254740992,
+            "note": "IEEE 754 f64 尾数有效位为 53 位。并非所有大于 2^53 的数值都会丢失精度，2 的幂次或有效数字跨度在 53 位以内的整倍数仍能精确表示；仅当整数的有效二进制位宽超过 53 位时，直接转为 f64 才会丢失最低有效位精度。"
         }
     }
 
