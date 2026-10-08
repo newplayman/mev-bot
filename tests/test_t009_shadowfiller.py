@@ -43,6 +43,8 @@ from tools.chain_census.t009_shadowfiller import (
     assert_no_forbidden_feed,
     UniswapXApiTransport,
     NodeRpcTransport,
+    NodeHeadStream,
+    ApiPollWorker,
     ShadowFillerRuntime,
     CatalogProvider,
     decode_and_verify_api_order,
@@ -707,7 +709,7 @@ def test_real_capture_abi_is_verified_and_tampered_hash_rejected():
         decode_and_verify_api_order(tampered)
 
 
-def test_local_loopback_collector_runtime_integration(tmp_path):
+def test_local_loopback_collector_runtime_integration(tmp_path, monkeypatch):
     """Run a real captured encodedOrder through mock API/RPC and a newHeads stub."""
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -716,6 +718,7 @@ def test_local_loopback_collector_runtime_integration(tmp_path):
     order_data = fixture["raw_order"]
     request_rows = {r["label"]: r for r in fixture["capture"]["requests"]}
     captured_head = request_rows["header"]["response"]["result"]
+    monkeypatch.setattr(shadowfill_module, "MAX_HEAD_CONSUMER_LAG_SECONDS", float("inf"))
     nonce_result = request_rows["nonce_bitmap"]["response"]["result"]
     quoter_selector = request_rows["official_quoter"]["params"][0]["data"][:10]
     quoter_result = request_rows["official_quoter"]["response"]["result"]
@@ -724,6 +727,7 @@ def test_local_loopback_collector_runtime_integration(tmp_path):
         def do_GET(self):
             self.send_response(200); self.end_headers()
             self.wfile.write(json.dumps({"orders": [order_data]}).encode())
+            api_request_seen.set()
         def log_message(self, *args): return
 
     class MockRpcHandler(BaseHTTPRequestHandler):
@@ -743,11 +747,14 @@ def test_local_loopback_collector_runtime_integration(tmp_path):
     class MockHeads:
         def __init__(self): self.sent = False
         def next_head(self, timeout=1.0):
-            if self.sent: return None
-            self.sent = True
-            return captured_head
+                if self.sent: return None
+                if not api_request_seen.wait(timeout): return None
+                time.sleep(0.03)
+                self.sent = True
+                return captured_head
         def close(self): pass
 
+    api_request_seen = threading.Event()
     api_server = HTTPServer(("127.0.0.1", 0), MockApiHandler)
     rpc_server = HTTPServer(("127.0.0.1", 0), MockRpcHandler)
     threading.Thread(target=api_server.serve_forever, daemon=True).start()
@@ -782,6 +789,79 @@ def test_local_loopback_collector_runtime_integration(tmp_path):
         assert evidence_rows[-1]["complete"] is True
     finally:
         api_server.shutdown(); rpc_server.shutdown()
+
+
+def test_fast_loopback_newheads_are_not_blocked_by_slow_api_poll(monkeypatch):
+    """The sequential local newHeads consumer keeps pace while API HTTP is pending."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from websockets.sync.server import serve
+
+    api_request_seen = threading.Event()
+    api_response_sent = threading.Event()
+
+    class SlowApiHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            api_request_seen.set()
+            time.sleep(0.45)
+            payload = json.dumps({"orders": []}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            api_response_sent.set()
+        def log_message(self, *args): return
+
+    api_server = HTTPServer(("127.0.0.1", 0), SlowApiHandler)
+    threading.Thread(target=api_server.serve_forever, daemon=True).start()
+    ws_ready = threading.Event()
+    ws_errors = []
+    ws_port = {}
+
+    def ws_handler(conn):
+        try:
+            subscription = json.loads(conn.recv())
+            conn.send(json.dumps({"jsonrpc": "2.0", "id": subscription["id"], "result": "loopback-sub"}))
+            for number in range(100, 108):
+                head = {"number": hex(number), "hash": "0x" + f"{number:064x}", "timestamp": hex(1000 + number)}
+                conn.send(json.dumps({"params": {"subscription": "loopback-sub", "result": head}}))
+        except Exception as exc:
+            ws_errors.append(f"{type(exc).__name__}:{exc}")
+
+    def ws_serve():
+        try:
+            with serve(ws_handler, "127.0.0.1", 0) as server:
+                ws_port["value"] = server.socket.getsockname()[1]
+                ws_ready.set()
+                server.serve_forever()
+        except Exception as exc:
+            ws_errors.append(f"{type(exc).__name__}:{exc}")
+
+    ws_thread = threading.Thread(target=ws_serve, daemon=True)
+    ws_thread.start()
+    assert ws_ready.wait(2.0)
+    ws_url = f"ws://127.0.0.1:{ws_port['value']}"
+    monkeypatch.setattr(shadowfill_module, "DEFAULT_NODE_WS_URL", ws_url)
+    worker = ApiPollWorker(UniswapXApiTransport(f"http://127.0.0.1:{api_server.server_port}/"))
+    stream = NodeHeadStream(ws_url)
+    try:
+        worker.start()
+        assert api_request_seen.wait(2.0)
+        started = time.monotonic()
+        heads = [stream.next_head(timeout=0.2) for _ in range(8)]
+        elapsed = time.monotonic() - started
+        assert all(head is not None for head in heads)
+        assert [int(head["number"], 16) for head in heads] == list(range(100, 108))
+        assert elapsed < 0.25
+        assert api_response_sent.is_set() is False
+    finally:
+        worker.close()
+        stream.close()
+        api_server.shutdown()
+    results = worker.drain()
+    assert not ws_errors
+    assert results and results[0]["metadata"]["http_status"] == 200
+    assert results[0]["metadata"]["order_count"] == 0
 
 
 def test_tick_bitmap_and_signed_liquidity_net_are_pinned_and_decoded():

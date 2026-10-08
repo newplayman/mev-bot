@@ -1,0 +1,55 @@
+{
+  "mode": "NODE_ONLY_WITH_LOG_GUARD",
+  "timestamp_wall": 1791478521.971964,
+  "timestamp_monotonic": 200637.55494625,
+  "healthy": true,
+  "fail_closed": false,
+  "status": "HEALTHY_NODE_ONLY",
+  "verdict_reason": "arrival_age_mono=0.211s<=limit=1.000s_diff=-0.789s; log_status=LOG_OK_AGE_0.69S; disk_usage=0.675<=0.850",
+  "feed_relative_lag": null,
+  "raw_metrics": {
+    "node_head_number": 3,
+    "node_head_hash": "0x0303030303030303030303030303030303030303030303030303030303030303",
+    "node_parent_hash": "0x0202020202020202020202020202020202020202020202020202020202020202",
+    "node_block_timestamp": 1791478521,
+    "node_receive_wall_ts": 1791478521.761049,
+    "node_receive_mono_ts": 200637.34403525,
+    "node_arrival_age_s": 0.211,
+    "node_freshness_threshold_s": 1.0,
+    "total_headers_received": 3,
+    "invalid_frames_count": 0,
+    "reorg_count": 0,
+    "last_reorg_details": null,
+    "disk_usage_ratio": 0.6748,
+    "disk_avail_ratio": 0.3252
+  },
+  "log_guard": {
+    "configured_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791478516_77746/packaged_supervisor_e2e/node_log_flags.log",
+    "healthy": true,
+    "reason": "LOG_OK_AGE_0.69S",
+    "data": {
+      "age_s": 0.69,
+      "meta": {
+        "status": "OK",
+        "matched_lines": 0,
+        "source_error": false,
+        "source_detail": "OK",
+        "sampled_lines": 1,
+        "observed_epoch": 1791478521.285153,
+        "verdict_reason": "matches=0, sampled_lines=1"
+      }
+    }
+  },
+  "p4_pause_detected": false,
+  "degeneration": {
+    "is_degenerate": false,
+    "reasons": []
+  },
+  "limitations": [
+    "mode=NODE_ONLY_WITH_LOG_GUARD",
+    "official_feed_direct_connection=STRICTLY_BANNED_BY_PROTOCOL_ORDER_20261008",
+    "feed_relative_lag_measured=FALSE_NONE_UNAVAILABLE_WITHOUT_FEED",
+    "node_freshness_enforced_strictly_under=1.00s",
+    "nitro_log_guard_enforced_with_max_age=30.0s"
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "supervisor_pid": 77754,
+  "started_epoch": 1791478519.656929,
+  "finished_epoch": 1791478522.0526989,
+  "elapsed_total_s": 2.4,
+  "prep_duration_s": 2.107,
+  "active_collection_duration_s": 0.29,
+  "duration_measurement_discipline": "PREP_TIME_NEVER_MASQUERADES_AS_COLLECTION_TIME",
+  "deadline_epoch": 1791478549.656929,
+  "hard_ceiling_epoch": 1791505800.0,
+  "reason": "INTERRUPT_SIGNAL_15",
+  "p4_detected": false,
+  "children": {
+    "log_guard": {
+      "pid": 77761,
+      "cmd": [
+        "nice",
+        "-n",
+        "19",
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791478516_77746/packaged_supervisor_e2e/tools/chain_census/nodeonly_log_summary.py",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791478516_77746/packaged_supervisor_e2e/node_log_flags.log",
+        "30",
+        "--p4-path",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791478516_77746/packaged_supervisor_e2e/P4_WINDOW_ABSENT",
+        "--disk-check-path",
+        "/Volumes/My Passport",
+        "--test-mode",
+        "--mock-log-input",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791478516_77746/packaged_supervisor_e2e/mock_nitro.log"
+      ],
+      "exit": 0
+    },
+    "observer": {
+      "pid": 77762,
+      "cmd": [
+        "nice",
+        "-n",
+        "19",
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791478516_77746/packaged_supervisor_e2e/tools/chain_census/nodeonly_health_watch.py",
+        "--node-ws",
+        "ws://127.0.0.1:50246",
+        "--out-file",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791478516_77746/packaged_supervisor_e2e/health.json",
+        "--pause-file",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791478516_77746/packaged_supervisor_e2e/P4_WINDOW_ABSENT",
+        "--node-log-file",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791478516_77746/packaged_supervisor_e2e/node_log_flags.log",
+        "--freshness-threshold-s",
+        "1.0",
+        "--disk-check-path",
+        "/Volumes/My Passport"
+      ],
+      "exit": -15
+    },
+    "gate": {
+      "pid": 77765,
+      "cmd": [
+        "nice",
+        "-n",
+        "19",
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791478516_77746/packaged_supervisor_e2e/tools/chain_census/nodeonly_rpc_gate.py",
+        "--listen",
+        "127.0.0.1:50248",
+        "--upstream",
+        "http://127.0.0.1:50247",
+        "--max-rps",
+        "0",
+        "--health-file",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791478516_77746/packaged_supervisor_e2e/health.json",
+        "--max-health-age-s",
+        "1.0",
+        "--pause-file",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791478516_77746/packaged_supervisor_e2e/P4_WINDOW_ABSENT",
+        "--stats",
+        "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-census-t009-nodeactivate-luna/evidence/test_run_artifacts/run_1791478516_77746/packaged_supervisor_e2e/gate_stats.jsonl",
+        "--disk-check-path",
+        "/Volumes/My Passport"
+      ],
+      "exit": -15
+    }
+  }
+}

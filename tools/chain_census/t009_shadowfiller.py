@@ -27,8 +27,10 @@ import json
 import math
 import os
 from pathlib import Path
+import queue
 import signal
 import sys
+import threading
 import time
 import uuid
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
@@ -78,6 +80,7 @@ MIN_TICK = -887272
 MAX_TICK = 887272
 MIN_SQRT_RATIO = 4295128739
 MAX_SQRT_RATIO = 1461446703485210103287273052203988822378723970342
+MAX_HEAD_CONSUMER_LAG_SECONDS = 2.0
 
 WINDOW_MIN_DURATION_SECONDS = 10800  # >= 3 hours
 WINDOW_TARGET_DURATION_SECONDS = 11100  # 3h plus 5m preparation/measurement margin
@@ -1525,6 +1528,7 @@ class UniswapXApiTransport:
         assert_no_forbidden_feed(api_url)
         self.api_url = api_url
         self.last_poll_epoch = 0.0
+        self.last_response_metadata: Dict[str, Any] = {}
 
     def poll_orders(self, timeout: float = 5.0) -> List[Dict[str, Any]]:
         assert_no_forbidden_feed(self.api_url)
@@ -1537,7 +1541,8 @@ class UniswapXApiTransport:
         req = urllib.request.Request(self.api_url, headers={"User-Agent": "t2-census-paired-research"})
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
-                if getattr(resp, "status", 200) != 200:
+                status = getattr(resp, "status", 200)
+                if status != 200:
                     raise RuntimeError(f"API_HTTP_STATUS:{resp.status}")
                 body = resp.read(3000001)
                 if len(body) > 3000000:
@@ -1548,7 +1553,60 @@ class UniswapXApiTransport:
         orders = data.get("orders", []) if isinstance(data, dict) else (data if isinstance(data, list) else [])
         if not isinstance(orders, list):
             raise RuntimeError("API_ORDERS_NOT_LIST")
+        self.last_response_metadata = {
+            "http_status": status,
+            "body_bytes": len(body),
+            "json_type": type(data).__name__,
+            "top_level_keys": sorted(data.keys()) if isinstance(data, dict) else None,
+            "orders_type": type(orders).__name__,
+            "order_count": len(orders),
+            "order_summaries": [
+                {"order_hash": o.get("orderHash"), "request_id": o.get("requestId"),
+                 "encoded_order_present": isinstance(o.get("encodedOrder"), str),
+                 "nonce_present": o.get("nonce") is not None, "quote_id_present": o.get("quoteId") is not None}
+                for o in orders if isinstance(o, dict)
+            ],
+        }
         return orders
+
+
+class ApiPollWorker:
+    """Keep the <=1 RPS HTTP poll off the sequential newHeads consumer."""
+    def __init__(self, api_transport: UniswapXApiTransport):
+        self.api = api_transport
+        self.results: queue.Queue[Dict[str, Any]] = queue.Queue()
+        self.stop_event = threading.Event()
+        self.thread: Optional[threading.Thread] = None
+
+    def start(self) -> None:
+        if self.thread is not None:
+            raise RuntimeError("API_POLL_WORKER_ALREADY_STARTED")
+        self.thread = threading.Thread(target=self._run, name="t009-api-poller", daemon=True)
+        self.thread.start()
+
+    def _run(self) -> None:
+        while not self.stop_event.is_set():
+            requested_epoch = time.time()
+            try:
+                orders = self.api.poll_orders(timeout=3.0)
+                self.results.put({"requested_epoch": requested_epoch, "received_epoch": time.time(),
+                    "orders": orders, "metadata": dict(getattr(self.api, "last_response_metadata", {}))})
+            except Exception as exc:
+                self.results.put({"requested_epoch": requested_epoch, "received_epoch": time.time(),
+                    "error": f"{type(exc).__name__}:{exc}"})
+
+    def drain(self) -> List[Dict[str, Any]]:
+        items: List[Dict[str, Any]] = []
+        while True:
+            try:
+                items.append(self.results.get_nowait())
+            except queue.Empty:
+                return items
+
+    def close(self, timeout: float = 4.0) -> None:
+        self.stop_event.set()
+        if self.thread is not None:
+            self.thread.join(timeout=timeout)
 
 
 class NodeRpcTransport:
@@ -1604,6 +1662,7 @@ class NodeHeadStream:
         self.ws_url = ws_url
         self.ws = None
         self.subscription_id = None
+        self.last_received_epoch: Optional[float] = None
 
     def connect(self) -> None:
         try:
@@ -1627,6 +1686,7 @@ class NodeHeadStream:
             if "timeout" in type(exc).__name__.lower():
                 return None
             raise RuntimeError(f"NEWHEADS_STREAM_FAILED:{type(exc).__name__}:{exc}") from exc
+        self.last_received_epoch = time.time()
         params = frame.get("params", {})
         if params.get("subscription") != self.subscription_id:
             raise RuntimeError("NEWHEADS_SUBSCRIPTION_ID_MISMATCH")
@@ -1676,9 +1736,13 @@ class ShadowFillerRuntime:
         self.request_id_to_hash: Dict[str, str] = {}
 
     def _pinned_call(self, to: str, data: str, block_hash: str) -> str:
-        response = self.rpc.call("eth_call", [
-            {"to": to, "data": data}, {"blockHash": block_hash, "requireCanonical": True}
-        ])
+        try:
+            response = self.rpc.call("eth_call", [
+                {"to": to, "data": data}, {"blockHash": block_hash, "requireCanonical": True}
+            ])
+        except Exception as exc:
+            raise RuntimeError(f"PINNED_ETH_CALL_FAILED:to={to}:selector={data[:10]}:block_hash={block_hash}:"
+                f"{type(exc).__name__}:{exc}") from exc
         result = response.get("result")
         if not isinstance(result, str) or not result.startswith("0x") or len(result) <= 2:
             raise RuntimeError(f"PINNED_ETH_CALL_MISSING_RESULT:{to}:{data[:10]}:{result!r}")
@@ -1687,7 +1751,11 @@ class ShadowFillerRuntime:
     def _resolve_order(self, raw_order: Dict[str, Any], head: Dict[str, Any]) -> Tuple[OrderMetadata, Dict[str, Any]]:
         order = decode_and_verify_api_order(raw_order)
         block_hash = str(head["hash"]).lower()
-        nonce_bitmap = self.rpc.get_permit2_nonce_bitmap(order.swapper, order.nonce >> 8, block_hash)
+        try:
+            nonce_bitmap = self.rpc.get_permit2_nonce_bitmap(order.swapper, order.nonce >> 8, block_hash)
+        except Exception as exc:
+            raise RuntimeError(f"NONCE_BITMAP_CALL_FAILED:to={PERMIT2_ADDR}:selector={NONCE_BITMAP_SELECTOR}:"
+                f"block_hash={block_hash}:{type(exc).__name__}:{exc}") from exc
         used = bool(nonce_bitmap & (1 << (order.nonce & 255)))
         if used:
             raise ValueError("NONCE_ALREADY_USED")
@@ -1882,10 +1950,14 @@ class ShadowFillerRuntime:
         failure_reason = None
         evidence_path = self.out_dir / "runtime_evidence.jsonl"
         gaps_path = self.out_dir / "sampling_gaps.jsonl"
+        api_evidence_path = self.out_dir / "api_poll_evidence.jsonl"
         current_block_context: Optional[Dict[str, Any]] = None
+        api_worker = ApiPollWorker(self.api)
+        api_worker.start()
         with open(eval_log_path, "a", encoding="utf-8") as f_out, \
              open(evidence_path, "a", encoding="utf-8") as f_evidence, \
-             open(gaps_path, "a", encoding="utf-8") as f_gaps:
+             open(gaps_path, "a", encoding="utf-8") as f_gaps, \
+             open(api_evidence_path, "a", encoding="utf-8") as f_api:
             while self.running:
                 now = time.time()
                 if (valid_window_start_epoch is not None and
@@ -1902,25 +1974,53 @@ class ShadowFillerRuntime:
                     f_gaps.flush()
                     break
                 try:
-                    for raw_o in self.api.poll_orders(timeout=3.0):
-                        h = raw_o.get("orderHash")
-                        if isinstance(h, str) and h.lower() not in self.queue.orders:
-                            request_id = raw_o.get("requestId")
-                            if isinstance(request_id, str):
-                                prior_hash = self.request_id_to_hash.get(request_id)
-                                if prior_hash is not None and prior_hash != h.lower():
-                                    raise RuntimeError(f"API_REQUEST_ID_REUSED:{request_id}")
-                                self.request_id_to_hash[request_id] = h.lower()
-                            pending_api_orders[h.lower()] = raw_o
                     head = self.head_stream.next_head(timeout=1.0)
                     if head is None:
                         continue
-                    now = time.time()
+                    now = getattr(self.head_stream, "last_received_epoch", None) or time.time()
                     b_num = int(head["number"], 16)
                     b_hash = str(head["hash"]).lower()
                     b_ts = int(head["timestamp"], 16)
+                    consumer_lag_s = now - b_ts
                     current_block_context = {"block_number": b_num, "block_hash": b_hash,
-                        "block_timestamp": b_ts, "complete": False}
+                        "block_timestamp": b_ts, "consumer_lag_s": consumer_lag_s, "complete": False}
+                    if consumer_lag_s < 0 or consumer_lag_s > MAX_HEAD_CONSUMER_LAG_SECONDS:
+                        failure_reason = (f"NEWHEAD_CONSUMER_LAG_OUT_OF_RANGE:{consumer_lag_s:.3f}s:"
+                            f"limit={MAX_HEAD_CONSUMER_LAG_SECONDS:.3f}s")
+                        f_gaps.write(json.dumps({"epoch": now, **current_block_context,
+                            "reason": failure_reason}, ensure_ascii=False) + "\n")
+                        f_gaps.flush()
+                        f_evidence.write(json.dumps({"type": "block_footer", **current_block_context,
+                            "status": "SAMPLING_GAP", "reason": failure_reason, "epoch": time.time()},
+                            ensure_ascii=False) + "\n")
+                        f_evidence.flush()
+                        break
+                    # Drain after receiving the head so an API response completed
+                    # before this head can be associated with it without delaying
+                    # the sequential local WS consumer.
+                    for api_result in api_worker.drain():
+                        if "error" in api_result:
+                            failure_reason = f"API_POLL_FAILED:{api_result['error']}"
+                            f_api.write(json.dumps({"type": "api_poll_error", **api_result}, ensure_ascii=False) + "\n")
+                            f_api.flush()
+                            break
+                        f_api.write(json.dumps({"type": "api_response", "requested_epoch": api_result["requested_epoch"],
+                            "received_epoch": api_result["received_epoch"], "metadata": api_result.get("metadata", {})},
+                            ensure_ascii=False) + "\n")
+                        for raw_o in api_result.get("orders", []):
+                            h = raw_o.get("orderHash") if isinstance(raw_o, dict) else None
+                            if isinstance(h, str) and h.lower() not in self.queue.orders:
+                                request_id = raw_o.get("requestId")
+                                if isinstance(request_id, str):
+                                    prior_hash = self.request_id_to_hash.get(request_id)
+                                    if prior_hash is not None and prior_hash != h.lower():
+                                        raise RuntimeError(f"API_REQUEST_ID_REUSED:{request_id}")
+                                    self.request_id_to_hash[request_id] = h.lower()
+                                pending_api_orders.setdefault(h.lower(), {"raw_order": raw_o,
+                                    "api_response_epoch": api_result["received_epoch"]})
+                        f_api.flush()
+                    if failure_reason is not None:
+                        raise RuntimeError(failure_reason)
                     if b_num <= last_block_number:
                         raise RuntimeError(f"NEWHEAD_NOT_MONOTONIC:{b_num}<={last_block_number}")
                     last_block_number = b_num
@@ -1940,7 +2040,10 @@ class ShadowFillerRuntime:
                     f_evidence.write(json.dumps({"type": "head", "number": b_num, "hash": b_hash,
                         "timestamp": b_ts, "received_epoch": now}, ensure_ascii=False) + "\n")
                     # Resolve strict API orders at this exact canonical hash.
-                    for order_hash, raw_order in list(pending_api_orders.items()):
+                    for order_hash, pending_item in list(pending_api_orders.items()):
+                        if pending_item["api_response_epoch"] > now:
+                            continue
+                        raw_order = pending_item["raw_order"]
                         self.total_orders_seen += 1
                         try:
                             metadata, ev = self._resolve_order(raw_order, verified_head)
@@ -1952,10 +2055,13 @@ class ShadowFillerRuntime:
                             if ev.get("resolved_status") == "VERIFIED":
                                 self.resolved_verified_hashes.add(order_hash)
                             f_evidence.write(json.dumps({"type": "order_verified", "order_hash": order_hash,
+                                "api_response_epoch": pending_item["api_response_epoch"],
                                 "block_number": b_num, "block_hash": b_hash, **ev}, ensure_ascii=False) + "\n")
                         except Exception as exc:
                             failure_reason = f"ORDER_VALIDATION_GAP:{type(exc).__name__}:{exc}"
                             f_gaps.write(json.dumps({"epoch": now, "order_hash": order_hash,
+                                "api_response_epoch": pending_item["api_response_epoch"],
+                                "block_number": b_num, "block_hash": b_hash,
                                 "reason": failure_reason, "raw_order": raw_order}, ensure_ascii=False) + "\n")
                             break
                         pending_api_orders.pop(order_hash, None)
@@ -2038,6 +2144,7 @@ class ShadowFillerRuntime:
                             "epoch": time.time()}, ensure_ascii=False) + "\n")
                         f_evidence.flush()
                     break
+        api_worker.close()
         try:
             self.head_stream.close()
         except Exception:
