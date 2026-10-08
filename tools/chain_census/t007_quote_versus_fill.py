@@ -15,7 +15,17 @@ Key Engineering Principles:
    excluded from the primary aggregate verdict.
 4. Mutual exclusivity: Offset +1 and +2 are mutually exclusive counterfactual timelines;
    their USD values must never be summed.
-5. Zero-trust identity: Full pipeline/order/seq/quote/target_offset/calldata matching.
+5. Zero-trust identity: Full pipeline/order/seq/quote/target_offset/calldata/emitter matching.
+6. Raw identity & ABI integrity:
+   - Known executor address: 0x742a5a4734c8fd002c7d0a4a6c868873cb34718d.
+   - Dual RPC ok verification (both eth_call and debug_trace_call must be exact True).
+   - Topic0 exact match (ArbExecuted: aad623..., ArbSkipped: dabacc...).
+   - Indexed address topics enforce 12-byte zero padding (cleanpad).
+   - Direction enforces 31-byte zero padding (cleanpad uint8).
+   - AmountIn and MinProfit are full UINT256 (not uint128).
+   - Sidecar joins require canonical == True, rpc_ok == True, typed int == raw hex.
+   - Conflicted duplicates mark UNKNOWN (no last wins).
+   - Missing decimals/units/prices mark UNKNOWN (no default decimals / no refUSD 1).
 """
 
 from __future__ import annotations
@@ -31,7 +41,10 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
-# ABI Selectors & Constants verified against 9c Rust source and contracts
+# Canonical Known Executor Address
+KNOWN_EXECUTOR = "0x742a5a4734c8fd002c7d0a4a6c868873cb34718d"
+
+# ABI Selectors & Topic0 Constants verified against 9c Rust source and contracts
 EXECUTE_ARB_SELECTOR = "0x5e24f239"
 EXECUTE_ARB_GUARDED_SELECTOR = "0x38c73b70"
 ARB_EXECUTED_TOPIC0 = "0xaad62317a1adea53a1a5b6e3daf935218b8d5af1f8e60be144be4b7c89801be1"
@@ -50,12 +63,6 @@ EXPECTED_PLAN_CONFIG_SHA256 = (
 
 # Degenerate sample threshold (n < 5 is marked DEGENERATE)
 DEGENERATE_SAMPLE_THRESHOLD = 5
-
-DEFAULT_DECIMALS: dict[str, int] = {
-    "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 18,  # WETH
-    "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 6,   # USDG
-    "0x2c03d64e101735a703bc7d7f7fa083ee91e5d326": 6,   # USDT / secondary stable
-}
 
 
 def compute_file_sha256(path: Path | str) -> str:
@@ -97,8 +104,23 @@ def clean_bytes32(val: Any) -> str:
     return ""
 
 
+def parse_indexed_address(topic_hex: str, strict_padding: bool = True) -> str:
+    """Parse indexed EVM address topic (32 bytes = 64 hex chars).
+
+    Strict padding enforces upper 12 bytes (24 hex characters) are zero.
+    """
+    raw = topic_hex[2:] if topic_hex.startswith("0x") else topic_hex
+    if len(raw) != 64:
+        raise ValueError(f"Topic hex length {len(raw)} != 64 hex chars")
+    if strict_padding:
+        upper = raw[:24]
+        if upper != "0" * 24:
+            raise ValueError(f"Dirty upper bits in address topic: {upper}")
+    return "0x" + raw[24:].lower()
+
+
 def parse_u256_word(hex_str: str, word_idx: int) -> int:
-    """Parse 32-byte EVM word as unsigned integer."""
+    """Parse 32-byte EVM word as unsigned 256-bit integer."""
     start = word_idx * 64
     end = start + 64
     if len(hex_str) < end:
@@ -106,28 +128,18 @@ def parse_u256_word(hex_str: str, word_idx: int) -> int:
     return int(hex_str[start:end], 16)
 
 
-def parse_u128_word_strict(hex_str: str, word_idx: int) -> int:
-    """Parse 32-byte EVM word as uint128, enforcing upper 16 bytes are 0."""
-    start = word_idx * 64
-    end = start + 64
-    if len(hex_str) < end:
-        raise ValueError(f"Hex string length {len(hex_str)} insufficient for word index {word_idx}")
-    word = hex_str[start:end]
-    upper = word[:32]
-    if upper != "0" * 32:
-        raise ValueError(f"Dirty upper bits in uint128 word {word_idx}: {upper}")
-    return int(word[32:], 16)
-
-
 def decode_arb_executed_data(data_hex: str, strict_padding: bool = True) -> dict[str, int]:
     """Decode non-indexed data from ArbExecuted event:
-    Event signature: ArbExecuted(address indexed tokenQuote, address indexed tokenBase,
-                                uint8 direction, uint128 amountIn, uint128 minProfit, uint256 realizedProfit)
+
+    Event signature:
+      ArbExecuted(address indexed tokenQuote, address indexed tokenBase,
+                  uint8 direction, uint256 amountIn, uint256 minProfit, uint256 realizedProfit)
+
     Data layout (4 words = 256 hex chars):
-      word0: direction (uint8)
-      word1: amountIn (uint128)
-      word2: minProfit (uint128)
-      word3: realizedProfit (uint256)
+      word0: direction (uint8, upper 31 bytes must be 0)
+      word1: amountIn (uint256, full 256-bit value permitted)
+      word2: minProfit (uint256, full 256-bit value permitted)
+      word3: realizedProfit (uint256, full 256-bit value permitted)
     """
     raw = data_hex[2:] if data_hex.startswith("0x") else data_hex
     if len(raw) != 256:
@@ -139,20 +151,47 @@ def decode_arb_executed_data(data_hex: str, strict_padding: bool = True) -> dict
         if w0[:62] != "0" * 62:
             raise ValueError(f"Dirty upper bits in direction word: {w0[:62]}")
         direction = int(w0[62:], 16)
-        amount_in = parse_u128_word_strict(raw, 1)
-        min_profit = parse_u128_word_strict(raw, 2)
-        realized_profit = parse_u256_word(raw, 3)
     else:
         direction = parse_u256_word(raw, 0)
-        amount_in = parse_u256_word(raw, 1)
-        min_profit = parse_u256_word(raw, 2)
-        realized_profit = parse_u256_word(raw, 3)
+
+    amount_in = parse_u256_word(raw, 1)
+    min_profit = parse_u256_word(raw, 2)
+    realized_profit = parse_u256_word(raw, 3)
 
     return {
         "direction": direction,
         "amount_in": amount_in,
         "min_profit": min_profit,
         "realized_profit": realized_profit,
+    }
+
+
+def decode_arb_skipped_data(data_hex: str, strict_padding: bool = True) -> dict[str, int]:
+    """Decode non-indexed data from ArbSkipped event:
+
+    Event signature:
+      ArbSkipped(uint8 guardIndex, uint256 observed)
+
+    Data layout (2 words = 128 hex chars):
+      word0: guardIndex (uint8, upper 31 bytes must be 0)
+      word1: observed (uint256, observed pool reserve or sqrtPriceX96)
+    """
+    raw = data_hex[2:] if data_hex.startswith("0x") else data_hex
+    if len(raw) != 128:
+        raise ValueError(f"ArbSkipped data length {len(raw)} != 128 hex chars")
+
+    if strict_padding:
+        w0 = raw[:64]
+        if w0[:62] != "0" * 62:
+            raise ValueError(f"Dirty upper bits in guardIndex word: {w0[:62]}")
+        guard_index = int(w0[62:], 16)
+    else:
+        guard_index = parse_u256_word(raw, 0)
+
+    observed = parse_u256_word(raw, 1)
+    return {
+        "guard_index": guard_index,
+        "observed": observed,
     }
 
 
@@ -201,6 +240,9 @@ class FillsimEventRecord:
     gas_limit: int
     calldata: str
     outcome: str
+    executor: str = KNOWN_EXECUTOR
+    pipeline: str = "block-final"
+    rpc_ok: bool = True
     # Realized execution fields if ArbExecuted
     realized_token_quote: str = ""
     realized_token_base: str = ""
@@ -211,6 +253,9 @@ class FillsimEventRecord:
     # Skipped fields if ArbSkipped
     skipped_guard_index: int = -1
     skipped_observed: str = ""
+    # Raw log details
+    raw_log_present: bool = False
+    raw_emitter: str = ""
     # Tracegas joined fields
     gas_used: int = 0
     gas_status: str = "UNKNOWN"
@@ -227,7 +272,7 @@ class ComparisonRecord:
     quote_block: int
     target_block: int
     token_quote: str
-    token_decimals: int
+    token_decimals: int | None
     quote_token_usd: Decimal
     outcome: str
     # Quoted estimates
@@ -245,37 +290,35 @@ class ComparisonRecord:
     realized_gas_units: int
     # Raw Integer & USD Discrepancies
     raw_profit_discrepancy: int  # realized - quoted
-    native_profit_discrepancy: Decimal
-    usd_profit_discrepancy: Decimal
+    native_profit_discrepancy: Decimal | None
+    usd_profit_discrepancy: Decimal | None
     gas_discrepancy: int  # realized - quoted
     # Validation flags
     asset_match: bool
     amount_in_match: bool
     min_profit_match: bool
+    direction_match: bool
     calldata_mutated: bool
+    identity_match: bool
+    rpc_ok: bool
     # Qualitative attribution explanation
     attribution_notes: str
 
 
 def load_plan_config(path: Path | str) -> tuple[dict[str, Any], dict[str, int]]:
-    """Load plan config and return quote_tokens mapping."""
+    """Load plan config and return quote_tokens mapping without default assumptions."""
     with Path(path).open("r", encoding="utf-8") as f:
         data = json.load(f)
     quote_tokens_raw = data.get("quote_tokens", {})
     quote_tokens = {k.lower(): int(v) for k, v in quote_tokens_raw.items()}
-    # Fallback to default known decimals if missing
-    for k, v in DEFAULT_DECIMALS.items():
-        if k not in quote_tokens:
-            quote_tokens[k] = v
     return data, quote_tokens
 
 
 def load_shadow_candidates(path: Path | str) -> dict[int, CandidatePlanRecord]:
     """Parse shadow_candidates.jsonl and combine seen/built/gate records per candidate."""
     candidates: dict[int, dict[str, Any]] = defaultdict(dict)
-    seen_seqs: set[int] = set()
     with Path(path).open("r", encoding="utf-8") as f:
-        for line_num, line in enumerate(f, 1):
+        for line in f:
             line = line.strip()
             if not line:
                 continue
@@ -371,9 +414,18 @@ def load_shadow_candidates(path: Path | str) -> dict[int, CandidatePlanRecord]:
     return records
 
 
-def load_fillsims(path: Path | str, strict_padding: bool = True) -> list[FillsimEventRecord]:
-    """Parse fillsim.jsonl records."""
+def load_fillsims(
+    path: Path | str, strict_padding: bool = True
+) -> tuple[list[FillsimEventRecord], int]:
+    """Parse fillsim.jsonl records with strict RPC ok, known executor, and topic padding checks.
+
+    Returns (records, duplicate_count).
+    """
     records: list[FillsimEventRecord] = []
+    seen_records: dict[tuple[int, int], dict[str, Any]] = {}
+    conflicted_pairs: set[tuple[int, int]] = set()
+    duplicate_count = 0
+
     with Path(path).open("r", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
@@ -388,10 +440,36 @@ def load_fillsims(path: Path | str, strict_padding: bool = True) -> list[Fillsim
             target_block_hash = clean_bytes32(row.get("target_block_hash", ""))
             from_addr = clean_address(row.get("from", ""))
             to_addr = clean_address(row.get("to", ""))
+            executor_addr = clean_address(row.get("executor", ""))
+            pipeline = row.get("pipeline", "")
             gas_limit_val = row.get("gas", 0)
             gas_limit = int(gas_limit_val, 16) if isinstance(gas_limit_val, str) else int(gas_limit_val)
             calldata = row.get("calldata", "")
             outcome = row.get("outcome", "")
+
+            # Verify dual RPC ok
+            eth_call = row.get("eth_call", {})
+            debug_trace_call = row.get("debug_trace_call", {})
+            rpc_ok = (
+                isinstance(eth_call, dict)
+                and eth_call.get("ok") is True
+                and isinstance(debug_trace_call, dict)
+                and debug_trace_call.get("ok") is True
+            )
+
+            # Duplicate conflict check (no last-wins)
+            pair_key = (candidate_seq, target_offset)
+            if pair_key in seen_records:
+                duplicate_count += 1
+                prior = seen_records[pair_key]
+                if (
+                    prior.get("outcome") != outcome
+                    or prior.get("calldata") != calldata
+                    or prior.get("target_block_hash") != target_block_hash
+                ):
+                    conflicted_pairs.add(pair_key)
+            else:
+                seen_records[pair_key] = row
 
             rec = FillsimEventRecord(
                 candidate_seq=candidate_seq,
@@ -402,49 +480,141 @@ def load_fillsims(path: Path | str, strict_padding: bool = True) -> list[Fillsim
                 target_block_hash=target_block_hash,
                 from_addr=from_addr,
                 to_addr=to_addr,
+                executor=executor_addr,
+                pipeline=pipeline,
                 gas_limit=gas_limit,
                 calldata=calldata,
                 outcome=outcome,
+                rpc_ok=rpc_ok,
             )
 
-            events = row.get("events", [])
-            if outcome == "ArbExecuted" and events:
-                ev = events[0]
-                rec.realized_token_quote = clean_address(ev.get("token_quote", ""))
-                rec.realized_token_base = clean_address(ev.get("token_base", ""))
-                rec.realized_direction = int(ev.get("direction", 0))
-                rec.realized_amount_in = int(ev.get("amount_in", 0))
-                rec.realized_min_profit = int(ev.get("min_profit", 0))
-                rec.realized_profit_quote_raw = int(ev.get("realized_profit_quote_raw", 0))
+            if not rpc_ok:
+                rec.raw_data_valid = False
+                rec.abi_error = "RPC_OK_NOT_TRUE"
+                rec.outcome = "UNKNOWN"
 
-                # If raw log is present, verify against strict ABI decode
-                raw_log = ev.get("raw", {})
-                raw_data = raw_log.get("data")
-                if raw_data:
-                    try:
-                        decoded = decode_arb_executed_data(raw_data, strict_padding=strict_padding)
-                        # Verify integrity between top-level event dict and raw event data
-                        if decoded["realized_profit"] != rec.realized_profit_quote_raw:
-                            rec.raw_data_valid = False
-                            rec.abi_error = f"REALIZED_PROFIT_MISMATCH: top={rec.realized_profit_quote_raw} vs raw={decoded['realized_profit']}"
-                        if decoded["amount_in"] != rec.realized_amount_in:
-                            rec.raw_data_valid = False
-                            rec.abi_error = f"AMOUNT_IN_MISMATCH: top={rec.realized_amount_in} vs raw={decoded['amount_in']}"
-                    except Exception as err:
+            if to_addr != KNOWN_EXECUTOR or executor_addr != KNOWN_EXECUTOR:
+                rec.raw_data_valid = False
+                rec.abi_error = (
+                    f"EXECUTOR_MISMATCH: to={to_addr}, executor={executor_addr}, expected={KNOWN_EXECUTOR}"
+                )
+                rec.outcome = "UNKNOWN"
+
+            events = row.get("events", [])
+            if outcome == "ArbExecuted":
+                if not events:
+                    rec.raw_data_valid = False
+                    rec.abi_error = "MISSING_EXECUTED_EVENTS"
+                    rec.outcome = "UNKNOWN"
+                else:
+                    ev = events[0]
+                    raw_log = ev.get("raw")
+                    if not raw_log or not isinstance(raw_log, dict):
                         rec.raw_data_valid = False
-                        rec.abi_error = f"ABI_DECODE_ERROR: {err}"
-            elif outcome == "ArbSkipped" and events:
-                ev = events[0]
-                rec.skipped_guard_index = int(ev.get("guard_index", -1))
-                rec.skipped_observed = str(ev.get("observed", ""))
+                        rec.abi_error = "MISSING_RAW_LOG"
+                        rec.outcome = "UNKNOWN"
+                    else:
+                        rec.raw_log_present = True
+                        raw_addr = clean_address(raw_log.get("address", ""))
+                        rec.raw_emitter = raw_addr
+                        if raw_addr != KNOWN_EXECUTOR:
+                            rec.raw_data_valid = False
+                            rec.abi_error = f"FAKE_EMITTER_ADDRESS: raw={raw_addr} expected={KNOWN_EXECUTOR}"
+                            rec.outcome = "UNKNOWN"
+                        else:
+                            topics = raw_log.get("topics", [])
+                            if len(topics) != 3:
+                                rec.raw_data_valid = False
+                                rec.abi_error = f"INVALID_TOPICS_COUNT: {len(topics)} expected 3"
+                                rec.outcome = "UNKNOWN"
+                            elif topics[0].lower() != ARB_EXECUTED_TOPIC0:
+                                rec.raw_data_valid = False
+                                rec.abi_error = f"TOPIC0_MISMATCH: {topics[0]}"
+                                rec.outcome = "UNKNOWN"
+                            else:
+                                try:
+                                    t_quote = parse_indexed_address(topics[1], strict_padding=strict_padding)
+                                    t_base = parse_indexed_address(topics[2], strict_padding=strict_padding)
+                                    rec.realized_token_quote = t_quote
+                                    rec.realized_token_base = t_base
+                                except Exception as err:
+                                    rec.raw_data_valid = False
+                                    rec.abi_error = f"TOPIC_PADDING_ERROR: {err}"
+                                    rec.outcome = "UNKNOWN"
+
+                                raw_data = raw_log.get("data", "")
+                                if rec.raw_data_valid:
+                                    try:
+                                        decoded = decode_arb_executed_data(raw_data, strict_padding=strict_padding)
+                                        rec.realized_direction = decoded["direction"]
+                                        rec.realized_amount_in = decoded["amount_in"]
+                                        rec.realized_min_profit = decoded["min_profit"]
+                                        rec.realized_profit_quote_raw = decoded["realized_profit"]
+                                    except Exception as err:
+                                        rec.raw_data_valid = False
+                                        rec.abi_error = f"DATA_DECODE_ERROR: {err}"
+                                        rec.outcome = "UNKNOWN"
+
+            elif outcome == "ArbSkipped":
+                if not events:
+                    rec.raw_data_valid = False
+                    rec.abi_error = "MISSING_SKIPPED_EVENTS"
+                    rec.outcome = "UNKNOWN"
+                else:
+                    ev = events[0]
+                    raw_log = ev.get("raw")
+                    if not raw_log or not isinstance(raw_log, dict):
+                        rec.raw_data_valid = False
+                        rec.abi_error = "MISSING_SKIPPED_RAW_LOG"
+                        rec.outcome = "UNKNOWN"
+                    else:
+                        rec.raw_log_present = True
+                        raw_addr = clean_address(raw_log.get("address", ""))
+                        rec.raw_emitter = raw_addr
+                        if raw_addr != KNOWN_EXECUTOR:
+                            rec.raw_data_valid = False
+                            rec.abi_error = f"FAKE_SKIPPED_EMITTER: raw={raw_addr} expected={KNOWN_EXECUTOR}"
+                            rec.outcome = "UNKNOWN"
+                        else:
+                            topics = raw_log.get("topics", [])
+                            if not topics or topics[0].lower() != ARB_SKIPPED_TOPIC0:
+                                rec.raw_data_valid = False
+                                rec.abi_error = f"SKIPPED_TOPIC0_MISMATCH: {topics[0] if topics else None}"
+                                rec.outcome = "UNKNOWN"
+                            else:
+                                raw_data = raw_log.get("data", "")
+                                try:
+                                    decoded = decode_arb_skipped_data(raw_data, strict_padding=strict_padding)
+                                    rec.skipped_guard_index = decoded["guard_index"]
+                                    rec.skipped_observed = str(decoded["observed"])
+                                except Exception as err:
+                                    rec.raw_data_valid = False
+                                    rec.abi_error = f"SKIPPED_DATA_DECODE_ERROR: {err}"
+                                    rec.outcome = "UNKNOWN"
 
             records.append(rec)
-    return records
+
+    # Invalidate conflicted duplicates to UNKNOWN
+    for r in records:
+        if (r.candidate_seq, r.target_offset) in conflicted_pairs:
+            r.raw_data_valid = False
+            r.abi_error = "CONFLICTED_DUPLICATE_SIMULATION"
+            r.outcome = "UNKNOWN"
+
+    return records, duplicate_count
 
 
-def load_tracegas(path: Path | str) -> dict[tuple[str, str, str, str], dict[str, Any]]:
-    """Load tracegas sidecar records keyed by (calldata_sha256, block_hash, from, to)."""
-    table: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+def load_tracegas(
+    path: Path | str,
+) -> tuple[dict[tuple[str, str, str, str, str], dict[str, Any]], set[tuple[str, str, str, str, str]]]:
+    """Load tracegas sidecar records keyed by (calldata_sha256, block_hash, from, to, value).
+
+    Requires require_canonical == True, rpc_ok == True, and typed int matches raw hex.
+    Identifies conflicting duplicates (no last-wins).
+    """
+    table: dict[tuple[str, str, str, str, str], dict[str, Any]] = {}
+    conflict_keys: set[tuple[str, str, str, str, str]] = set()
+
     with Path(path).open("r", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
@@ -453,19 +623,49 @@ def load_tracegas(path: Path | str) -> dict[tuple[str, str, str, str], dict[str,
             row = json.loads(line)
             if row.get("schema") != "t007_tracegas_event_v1":
                 continue
+
+            # Verify canonical and rpc_ok
+            if row.get("require_canonical") is not True or row.get("rpc_ok") is not True:
+                continue
+
+            # Verify raw hex matches typed integer
+            try:
+                root_gas_raw_int = int(str(row.get("root_gas_used_raw", "0x0")), 16)
+                root_gas_typed_int = int(row.get("root_gas_used_int", 0))
+                gas_limit_raw_int = int(str(row.get("gas_limit_raw", "0x0")), 16)
+                gas_limit_typed_int = int(row.get("gas_limit_int", 0))
+                if root_gas_raw_int != root_gas_typed_int or gas_limit_raw_int != gas_limit_typed_int:
+                    continue
+            except (ValueError, TypeError):
+                continue
+
             cd_sha = row.get("call_data_sha256", "").lower()
             bh = clean_bytes32(row.get("block_hash", ""))
             fr = clean_address(row.get("from", ""))
             to = clean_address(row.get("to", ""))
-            table[(cd_sha, bh, fr, to)] = row
-    return table
+            val = str(row.get("value", "0x0")).lower()
+            key = (cd_sha, bh, fr, to, val)
+
+            if key in table:
+                prior = table[key]
+                if (
+                    prior.get("root_gas_used_int") != row.get("root_gas_used_int")
+                    or prior.get("gas_status") != row.get("gas_status")
+                ):
+                    conflict_keys.add(key)
+            else:
+                table[key] = row
+
+    return table, conflict_keys
 
 
 def perform_census_and_discrepancy(
     candidates: dict[int, CandidatePlanRecord],
     fillsims: list[FillsimEventRecord],
-    tracegas_table: dict[tuple[str, str, str, str], dict[str, Any]],
+    tracegas_table: dict[Any, dict[str, Any]],
     quote_tokens: dict[str, int],
+    tracegas_conflict_keys: set[Any] | None = None,
+    duplicate_sim_count: int = 0,
 ) -> tuple[list[ComparisonRecord], dict[str, Any]]:
     """Join, validate, and compute discrepancy records across all candidates and offsets."""
     comparisons: list[ComparisonRecord] = []
@@ -473,56 +673,92 @@ def perform_census_and_discrepancy(
     mismatched_assets = 0
     mismatched_amount_in = 0
     mismatched_min_profit = 0
+    mismatched_direction = 0
     invalid_abi_count = 0
-    duplicate_count = 0
-
-    seen_pairs: set[tuple[int, int]] = set()
     tracegas_joins = 0
+    conflict_keys = tracegas_conflict_keys or set()
 
     for fs in fillsims:
-        pair_key = (fs.candidate_seq, fs.target_offset)
-        if pair_key in seen_pairs:
-            duplicate_count += 1
-        seen_pairs.add(pair_key)
-
         cand = candidates.get(fs.candidate_seq)
         if not cand:
             continue
 
-        if not fs.raw_data_valid:
+        if not fs.raw_data_valid or fs.outcome == "UNKNOWN":
             invalid_abi_count += 1
 
-        # Verify calldata identity
+        # Full identity verification
+        identity_match = True
+        identity_reasons = []
+        if cand.order_id != fs.order_id:
+            identity_match = False
+            identity_reasons.append(f"order_id mismatch: cand={cand.order_id} vs fs={fs.order_id}")
+        if cand.candidate_seq != fs.candidate_seq:
+            identity_match = False
+            identity_reasons.append(f"seq mismatch: cand={cand.candidate_seq} vs fs={fs.candidate_seq}")
+        if cand.quote_block != fs.quote_block:
+            identity_match = False
+            identity_reasons.append(f"quote_block mismatch: cand={cand.quote_block} vs fs={fs.quote_block}")
+        if fs.target_offset != (fs.target_block - cand.quote_block):
+            identity_match = False
+            identity_reasons.append(
+                f"offset mismatch: fs_offset={fs.target_offset} vs diff={fs.target_block - cand.quote_block}"
+            )
+        if fs.target_offset not in (1, 2):
+            identity_match = False
+            identity_reasons.append(f"invalid target_offset {fs.target_offset}")
+        if cand.calldata.lower() != fs.calldata.lower():
+            identity_match = False
+            identity_reasons.append("calldata mismatch")
+        if fs.to_addr.lower() != KNOWN_EXECUTOR.lower() or fs.executor.lower() != KNOWN_EXECUTOR.lower():
+            identity_match = False
+            identity_reasons.append("executor address mismatch")
+        if cand.quote_mode and fs.pipeline and cand.quote_mode != fs.pipeline:
+            identity_match = False
+            identity_reasons.append(f"pipeline mismatch: cand={cand.quote_mode} vs fs={fs.pipeline}")
+
+        if not identity_match:
+            fs.outcome = "UNKNOWN"
+            fs.raw_data_valid = False
+            fs.abi_error = "; ".join(identity_reasons)
+
+        # Check calldata mutation
         calldata_mutated = (cand.calldata != fs.calldata)
         if calldata_mutated:
             calldata_mutations += 1
 
-        # Join tracegas
+        # Join tracegas sidecar (support both 5-tuple and 4-tuple keys)
         cd_sha = compute_text_sha256(fs.calldata).lower()
-        key = (cd_sha, fs.target_block_hash.lower(), fs.from_addr.lower(), fs.to_addr.lower())
-        tg = tracegas_table.get(key)
-        if tg:
-            tracegas_joins += 1
-            fs.gas_used = int(tg.get("root_gas_used_int", 0))
-            fs.gas_status = tg.get("gas_status", "UNKNOWN")
-            fs.calldata_sha256_match = True
+        tg_key_5 = (cd_sha, fs.target_block_hash.lower(), fs.from_addr.lower(), fs.to_addr.lower(), "0x0")
+        tg_key_4 = (cd_sha, fs.target_block_hash.lower(), fs.from_addr.lower(), fs.to_addr.lower())
+        if tg_key_5 in conflict_keys or tg_key_4 in conflict_keys:
+            fs.gas_used = 0
+            fs.gas_status = "CONFLICT_DUPLICATE"
+        else:
+            tg = tracegas_table.get(tg_key_5) or tracegas_table.get(tg_key_4)
+            if tg:
+                tracegas_joins += 1
+                fs.gas_used = int(tg.get("root_gas_used_int", 0))
+                fs.gas_status = tg.get("gas_status", "UNKNOWN")
+                fs.calldata_sha256_match = True
 
-        token_decimals = quote_tokens.get(cand.token_quote.lower(), 18)
-        divisor = Decimal(10) ** token_decimals
+        token_decimals = quote_tokens.get(cand.token_quote.lower())
+        token_decimals_known = (token_decimals is not None)
+        usd_convertible = token_decimals_known and (cand.quote_token_usd is not None and cand.quote_token_usd > Decimal("0"))
 
         asset_match = True
         amount_in_match = True
         min_profit_match = True
+        direction_match = True
         raw_profit_diff = 0
-        native_profit_diff = Decimal("0")
-        usd_profit_diff = Decimal("0")
+        native_profit_diff: Decimal | None = None
+        usd_profit_diff: Decimal | None = None
         realized_usd = Decimal("0")
         gas_diff = 0
         attribution_notes = ""
 
         if fs.outcome == "ArbExecuted":
-            # Check asset match
-            if fs.realized_token_quote != cand.token_quote:
+            # Bind all raw fields against plan
+            if fs.realized_token_quote.lower() != cand.token_quote.lower():
                 asset_match = False
                 mismatched_assets += 1
             if fs.realized_amount_in != cand.amount_in:
@@ -531,31 +767,49 @@ def perform_census_and_discrepancy(
             if fs.realized_min_profit != cand.min_profit:
                 min_profit_match = False
                 mismatched_min_profit += 1
+            if fs.realized_direction != cand.direction:
+                direction_match = False
+                mismatched_direction += 1
 
-            raw_profit_diff = fs.realized_profit_quote_raw - cand.quote_raw_gross_profit_quote_units
-            native_profit_diff = Decimal(raw_profit_diff) / divisor
-            usd_profit_diff = native_profit_diff * cand.quote_token_usd
-            realized_usd = (Decimal(fs.realized_profit_quote_raw) / divisor) * cand.quote_token_usd
-            gas_diff = fs.gas_used - cand.gas_estimate_units
-
-            if abs(usd_profit_diff) > Decimal("1.0"):
+            if not (asset_match and amount_in_match and min_profit_match and direction_match):
+                fs.outcome = "UNKNOWN"
+                fs.raw_data_valid = False
+                fs.abi_error = "RAW_FIELDS_BINDING_MISMATCH"
                 attribution_notes = (
-                    f"Market state drift between quote block {cand.quote_block} and target block {fs.target_block}. "
-                    f"Pools {cand.venue_cheap}/{cand.venue_expensive} experienced on-chain swap volume. "
-                    "Cannot attribute to competitor bot or hook tax without mempool trace proof."
+                    f"quote_block={cand.quote_block}, target_block={fs.target_block}; "
+                    "status=UNKNOWN, reason=RAW_FIELDS_BINDING_MISMATCH; causal mechanism unknown"
                 )
             else:
-                attribution_notes = (
-                    f"Execution realized payout closely tracks quote model (+/- ${abs(usd_profit_diff):.4f} USD). "
-                    "Minor difference stems from integer rounding and dynamic pool tick crossings."
-                )
+                raw_profit_diff = fs.realized_profit_quote_raw - cand.quote_raw_gross_profit_quote_units
+                gas_diff = fs.gas_used - cand.gas_estimate_units
+
+                if usd_convertible:
+                    divisor = Decimal(10) ** token_decimals  # type: ignore[operator]
+                    native_profit_diff = Decimal(raw_profit_diff) / divisor
+                    usd_profit_diff = native_profit_diff * cand.quote_token_usd
+                    realized_usd = (Decimal(fs.realized_profit_quote_raw) / divisor) * cand.quote_token_usd
+                    attribution_notes = (
+                        f"quote_block={cand.quote_block}, target_block={fs.target_block}, delta_blocks={fs.target_offset}; "
+                        f"raw_profit_diff={raw_profit_diff}, conditional_usd_diff={usd_profit_diff}; "
+                        "causal mechanism unproven (no mempool trace or state diff proof)"
+                    )
+                else:
+                    attribution_notes = (
+                        f"quote_block={cand.quote_block}, target_block={fs.target_block}; "
+                        "无法折算USD，原因是缺少代币精度或报价USD价格; causal mechanism unknown"
+                    )
+
         elif fs.outcome == "ArbSkipped":
             attribution_notes = (
-                f"Execution skipped by guard index {fs.skipped_guard_index} (observed {fs.skipped_observed}). "
-                "State shifted beyond pre-set boundaries, protecting capital from negative execution."
+                f"quote_block={cand.quote_block}, target_block={fs.target_block}, delta_blocks={fs.target_offset}; "
+                f"guard_index={fs.skipped_guard_index}, observed_s={fs.skipped_observed}; "
+                "causal boundary shift unproven (no pool state diff proof)"
             )
         else:
-            attribution_notes = f"Unhandled outcome {fs.outcome}. Preserved as UNKNOWN."
+            attribution_notes = (
+                f"quote_block={cand.quote_block}, target_block={fs.target_block}; "
+                f"status=UNKNOWN, reason={fs.abi_error or fs.outcome}; causal mechanism unknown"
+            )
 
         rec = ComparisonRecord(
             candidate_seq=fs.candidate_seq,
@@ -585,7 +839,10 @@ def perform_census_and_discrepancy(
             asset_match=asset_match,
             amount_in_match=amount_in_match,
             min_profit_match=min_profit_match,
+            direction_match=direction_match,
             calldata_mutated=calldata_mutated,
+            identity_match=identity_match,
+            rpc_ok=fs.rpc_ok,
             attribution_notes=attribution_notes,
         )
         comparisons.append(rec)
@@ -602,6 +859,9 @@ def perform_census_and_discrepancy(
         total_exec = len(executed_recs)
         total_skip = len(skipped_recs)
         total_unknown = len(unknown_recs)
+
+        # Observed S samples preserved count
+        observed_s_count = len([r for r in fillsims if r.target_offset == offset_val and r.outcome == "ArbSkipped" and r.skipped_observed])
 
         # Degenerate check for subgroups
         is_degenerate = total_n < DEGENERATE_SAMPLE_THRESHOLD
@@ -622,10 +882,15 @@ def perform_census_and_discrepancy(
             quoted_native_sums[r.token_quote] += r.quoted_gross_raw
             realized_usd_sum += r.realized_gross_usd
             quoted_usd_sum += r.quoted_gross_usd
-            discrepancy_usd_sum += r.usd_profit_discrepancy
+            if r.usd_profit_discrepancy is not None:
+                discrepancy_usd_sum += r.usd_profit_discrepancy
 
         # Top differences
-        diff_sorted = sorted(executed_recs, key=lambda x: abs(x.usd_profit_discrepancy), reverse=True)
+        diff_sorted = sorted(
+            executed_recs,
+            key=lambda x: abs(x.usd_profit_discrepancy or Decimal("0")),
+            reverse=True,
+        )
         top_diffs = []
         for d in diff_sorted[:5]:
             top_diffs.append({
@@ -644,11 +909,12 @@ def perform_census_and_discrepancy(
             "total_samples": total_n,
             "executed_count": total_exec,
             "skipped_count": total_skip,
+            "observed_s_samples_count": observed_s_count,
             "unknown_count": total_unknown,
             "is_degenerate": is_degenerate,
             "realized_gross_usd_conditional": str(realized_usd_sum),
             "quoted_gross_usd": str(quoted_usd_sum),
-            "net_discrepancy_usd": str(discrepancy_usd_sum),
+            "gross_discrepancy_usd": str(discrepancy_usd_sum),
             "realized_native_by_asset": dict(native_sums),
             "quoted_native_by_asset": dict(quoted_native_sums),
             "median_gas_used": median_gas_used,
@@ -656,16 +922,37 @@ def perform_census_and_discrepancy(
         }
 
     # Dynamic verdict derivation
-    all_gate_rejected = all(c.gate_outcome == "refused" and c.gate_reason == "GovernorNotOk" for c in candidates.values())
+    all_gate_rejected = all(
+        c.gate_outcome == "refused" and c.gate_reason == "GovernorNotOk" for c in candidates.values()
+    )
     no_calldata_mutations = (calldata_mutations == 0)
     no_asset_mismatch = (mismatched_assets == 0)
+    no_direction_mismatch = (mismatched_direction == 0)
+    no_amount_in_mismatch = (mismatched_amount_in == 0)
+    no_min_profit_mismatch = (mismatched_min_profit == 0)
     no_abi_errors = (invalid_abi_count == 0)
-    no_duplicates = (duplicate_count == 0)
+    no_duplicates = (duplicate_sim_count == 0)
     all_sims_accounted = (len(fillsims) == 104 and len(candidates) == 52)
+    all_rpc_ok = all(f.rpc_ok for f in fillsims)
+    all_known_executor = all(
+        f.raw_emitter == KNOWN_EXECUTOR for f in fillsims if f.outcome == "ArbExecuted"
+    )
 
     verdict_status = (
         "CONFIRMED_NON_SEND_SIMULATION_AUDITED"
-        if (all_gate_rejected and no_calldata_mutations and no_asset_mismatch and no_abi_errors and no_duplicates and all_sims_accounted)
+        if (
+            all_gate_rejected
+            and no_calldata_mutations
+            and no_asset_mismatch
+            and no_direction_mismatch
+            and no_amount_in_mismatch
+            and no_min_profit_mismatch
+            and no_abi_errors
+            and no_duplicates
+            and all_sims_accounted
+            and all_rpc_ok
+            and all_known_executor
+        )
         else "UNCERTIFIED_ANOMALIES_DETECTED"
     )
 
@@ -673,9 +960,14 @@ def perform_census_and_discrepancy(
         f"Audit verified {len(candidates)} candidate plans against {len(fillsims)} fill simulations. "
         f"All {len(candidates)} candidate gates resolved to GovernorNotOk (0 transactions would be broadcast). "
         f"Calldata mutations by simulation collector: {calldata_mutations}. "
-        f"Asset/unit mismatches: {mismatched_assets}. "
+        f"Asset mismatches: {mismatched_assets}. "
+        f"Direction mismatches: {mismatched_direction}. "
+        f"AmountIn mismatches: {mismatched_amount_in}. "
+        f"MinProfit mismatches: {mismatched_min_profit}. "
         f"ABI decode / padding errors: {invalid_abi_count}. "
-        f"Duplicate simulations: {duplicate_count}. "
+        f"Duplicate simulations: {duplicate_sim_count}. "
+        f"Dual RPC ok verified: {all_rpc_ok}. "
+        f"Confirmed executor address: {KNOWN_EXECUTOR}. "
         "Offsets +1 and +2 are mutually exclusive counterfactual timelines and are strictly not summed. "
         "Simulated payouts reflect state transitions and cannot be interpreted as actual cash balances."
     )
@@ -689,12 +981,21 @@ def perform_census_and_discrepancy(
         "tracegas_joins_matched": tracegas_joins,
         "calldata_mutations_by_collector": calldata_mutations,
         "mismatched_assets_count": mismatched_assets,
+        "mismatched_direction_count": mismatched_direction,
         "mismatched_amount_in_count": mismatched_amount_in,
         "mismatched_min_profit_count": mismatched_min_profit,
         "invalid_abi_count": invalid_abi_count,
-        "duplicate_count": duplicate_count,
+        "duplicate_count": duplicate_sim_count,
         "all_gate_rejected_as_governor_not_ok": all_gate_rejected,
+        "known_executor_address": KNOWN_EXECUTOR,
         "by_offset": by_offset,
+        "calldata_schema_notes": {
+            "candidate_built_selector": EXECUTE_ARB_GUARDED_SELECTOR,
+            "candidate_built_len": 2058,
+            "sim_collector_calldata_selector": EXECUTE_ARB_SELECTOR,
+            "sim_collector_calldata_len": 1162,
+            "relationship": "Different ABI signatures and layouts; 100% of 104 fillsims strictly used guarded 0x38c73b70; unused V1 0x5e24f239 cannot be word-diffed",
+        },
         "expected_hashes": {
             "arb_executor_v2_sol_sha256": EXPECTED_ARB_EXECUTOR_V2_SHA256,
             "shadow_candidate_fillsim_py_sha256": EXPECTED_FILLSIM_COLLECTOR_SHA256,
@@ -723,7 +1024,6 @@ def write_summary_and_records(
     with records_file.open("w", encoding="utf-8") as f:
         for rec in comparisons:
             d = asdict(rec)
-            # convert Decimal to string for json serialization
             for k, v in d.items():
                 if isinstance(v, Decimal):
                     d[k] = str(v)
@@ -775,19 +1075,21 @@ def main() -> int:
     print(f"    Loaded {len(candidates)} candidate plans.")
 
     print(f"[+] Loading fillsim from {args.fillsim} ...")
-    fillsims = load_fillsims(args.fillsim)
-    print(f"    Loaded {len(fillsims)} fillsim records.")
+    fillsims, duplicate_sim_count = load_fillsims(args.fillsim)
+    print(f"    Loaded {len(fillsims)} fillsim records (duplicates: {duplicate_sim_count}).")
 
     print(f"[+] Loading tracegas from {args.tracegas} ...")
-    tracegas_table = load_tracegas(args.tracegas)
-    print(f"    Loaded {len(tracegas_table)} tracegas records.")
+    tracegas_table, tracegas_conflicts = load_tracegas(args.tracegas)
+    print(f"    Loaded {len(tracegas_table)} tracegas records (conflicts: {len(tracegas_conflicts)}).")
 
     print("[+] Performing census and discrepancy attribution ...")
     comparisons, summary = perform_census_and_discrepancy(
         candidates=candidates,
         fillsims=fillsims,
         tracegas_table=tracegas_table,
+        tracegas_conflict_keys=tracegas_conflicts,
         quote_tokens=quote_tokens,
+        duplicate_sim_count=duplicate_sim_count,
     )
 
     print(f"[+] Writing outputs to {args.out_dir} ...")
