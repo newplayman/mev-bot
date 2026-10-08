@@ -69,7 +69,7 @@ fn test_leg_vectors() {
             }
 
             let win = LocalTickWindow {
-                ticks: ticks_map,
+                ticks: ticks_map.into(),
                 min_observed_tick: win_obj["min"].as_i64().unwrap() as i32,
                 max_observed_tick: win_obj["max"].as_i64().unwrap() as i32,
                 tick_spacing: win_obj["ts"].as_i64().unwrap() as i32,

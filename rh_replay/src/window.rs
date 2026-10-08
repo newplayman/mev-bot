@@ -263,10 +263,19 @@ pub fn decode_bytes32_array(result_hex: &str) -> Result<Vec<[u8; 32]>, String> {
 // LocalWindow: holds LocalTickWindow plus mutable event tracking fields
 // ---------------------------------------------------------------------------
 
+/// Ledger event IDs share immutable contents across quote frames; mutation is COW.
+#[derive(Clone,Default)]
+pub struct SharedEventIds(std::sync::Arc<HashSet<(u64,i64)>>);
+impl std::ops::Deref for SharedEventIds {type Target=HashSet<(u64,i64)>;fn deref(&self)->&Self::Target{&self.0}}
+impl std::ops::DerefMut for SharedEventIds {fn deref_mut(&mut self)->&mut Self::Target{std::sync::Arc::make_mut(&mut self.0)}}
+impl std::fmt::Debug for SharedEventIds {fn fmt(&self,f:&mut std::fmt::Formatter<'_>)->std::fmt::Result{self.0.fmt(f)}}
+impl PartialEq for SharedEventIds {fn eq(&self,other:&Self)->bool{std::sync::Arc::ptr_eq(&self.0,&other.0)||self.0==other.0}}
+impl Eq for SharedEventIds {}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct LocalWindow {
     pub window: LocalTickWindow,
-    pub applied_event_ids: HashSet<(u64, i64)>,
+    pub applied_event_ids: SharedEventIds,
     pub refresh_jitter: f64,
     /// Highest canonical block whose complete filtered event set has been applied to this window.
     /// This is runtime proof metadata; a pinned snapshot alone does not establish later coverage.
@@ -282,7 +291,7 @@ impl LocalWindow {
     pub fn new(window: LocalTickWindow) -> Self {
         Self {
             window,
-            applied_event_ids: HashSet::new(),
+            applied_event_ids: SharedEventIds::default(),
             refresh_jitter: 1.0,
             covered_through_block: None,
             coverage_valid: false,
@@ -796,7 +805,7 @@ impl LocalStateStore {
         }
 
         let win = LocalTickWindow {
-            ticks,
+            ticks: ticks.into(),
             min_observed_tick: min_observed,
             max_observed_tick: max_observed,
             tick_spacing: ts,
@@ -971,7 +980,7 @@ impl LocalStateStore {
         };
 
         let win = LocalTickWindow {
-            ticks,
+            ticks: ticks.into(),
             min_observed_tick: min_observed,
             max_observed_tick: max_observed,
             tick_spacing: ts,
@@ -1292,7 +1301,7 @@ impl LocalStateStore {
         }
 
         let win = LocalTickWindow {
-            ticks,
+            ticks: ticks.into(),
             min_observed_tick: min_observed,
             max_observed_tick: max_observed,
             tick_spacing: ts,
@@ -1466,7 +1475,7 @@ impl LocalStateStore {
         };
 
         let win = LocalTickWindow {
-            ticks,
+            ticks: ticks.into(),
             min_observed_tick: min_observed,
             max_observed_tick: max_observed,
             tick_spacing: ts,

@@ -31,7 +31,7 @@ fn parse_window_from_json(val: &serde_json::Value) -> LocalTickWindow {
         U256::from_str_radix(s, 10).unwrap()
     });
     LocalTickWindow {
-        ticks,
+        ticks: ticks.into(),
         min_observed_tick: val["min_observed_tick"].as_i64().unwrap_or(0) as i32,
         max_observed_tick: val["max_observed_tick"].as_i64().unwrap_or(0) as i32,
         tick_spacing: val["tick_spacing"].as_i64().unwrap_or(1) as i32,

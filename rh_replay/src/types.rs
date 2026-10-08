@@ -221,6 +221,7 @@ pub struct ExportedWatchlist {
 pub type PairEntry = (([u8; 20], [u8; 20]), Vec<PoolId>);
 
 /// In-memory runtime watchlist representation for rh_replay.
+#[derive(Clone)]
 pub struct RuntimeWatchlist {
     pub pool_meta: HashMap<PoolId, PoolMeta>,
     pub pool_props: HashMap<PoolId, ExportedPool>,

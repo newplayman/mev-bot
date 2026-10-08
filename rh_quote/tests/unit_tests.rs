@@ -265,7 +265,7 @@ fn test_two_leg_v2_to_v3_ok() {
     );
 
     let window = LocalTickWindow {
-        ticks: BTreeMap::new(),
+        ticks: BTreeMap::new().into(),
         min_observed_tick: tick - 100_000,
         max_observed_tick: tick + 100_000,
         tick_spacing: 60,

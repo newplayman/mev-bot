@@ -103,6 +103,7 @@ fn startup_anchor_is_still_current(
 }
 
 struct BlockFinalTimingWriter {
+    attempted: AtomicU64,
     tx: Option<SyncSender<serde_json::Value>>,
     dropped: Arc<AtomicU64>,
     worker: Option<std::thread::JoinHandle<std::io::Result<u64>>>,
@@ -131,13 +132,19 @@ impl BlockFinalTimingWriter {
             Ok(written)
         })?;
         Ok(Self {
+            attempted: AtomicU64::new(0),
             tx: Some(tx),
             dropped,
             worker: Some(worker),
         })
     }
 
-    fn record(&self, row: serde_json::Value) {
+    fn record(&self, mut row: serde_json::Value) {
+        let sequence=self.attempted.fetch_add(1,Ordering::Relaxed);
+        if let Some(object)=row.as_object_mut(){
+            object.insert("timing_record_sequence".into(),json!(sequence));
+            object.insert("diagnostic_records_dropped".into(),json!(self.dropped.load(Ordering::Acquire)));
+        }
         let Some(tx) = &self.tx else {
             return;
         };
@@ -155,6 +162,30 @@ impl BlockFinalTimingWriter {
             .join()
             .map_err(|_| std::io::Error::other("timing writer panicked"))??;
         Ok((written, self.dropped.load(Ordering::Acquire)))
+    }
+}
+
+#[cfg(test)]
+mod timing_observation_tests {
+    use super::*;
+    #[test]
+    fn bounded_writer_exposes_missing_record_without_requiring_footer() {
+        let (tx,rx)=sync_channel(1);
+        let writer=BlockFinalTimingWriter{attempted:AtomicU64::new(0),tx:Some(tx),
+            dropped:Arc::new(AtomicU64::new(0)),worker:None};
+        writer.record(json!({"record":"t023c_hot_complete","canonical_log_count":0}));
+        writer.record(json!({"record":"t023c_background_result","job_id":7}));
+        let first=rx.try_recv().unwrap();
+        assert_eq!(first["canonical_log_count"],0);
+        assert_eq!(first["timing_record_sequence"],0);
+        assert_eq!(first["diagnostic_records_dropped"],0);
+        writer.record(json!({"record":"t023c_hot_complete","canonical_log_count":0}));
+        let third=rx.try_recv().unwrap();
+        assert_eq!(third["timing_record_sequence"],2);
+        assert_eq!(third["diagnostic_records_dropped"],1);
+        assert_eq!(writer.dropped.load(Ordering::Acquire),1);
+        // No file or footer is needed to see this gap; the trailing in-flight job is
+        // still censored, so this is not a claim of complete experiment coverage.
     }
 }
 
@@ -272,6 +303,10 @@ pub struct RunArgs {
     /// Defaults to the existing per-log path for compatibility.
     #[arg(long, value_enum, default_value = "legacy")]
     pub quote_mode: rh_replay::config::QuoteMode,
+
+    /// Experimental canonical-log hot lane plus detached cold scan; shadow only.
+    #[arg(long)]
+    pub t023c_split_scan: bool,
 
     /// Optional unsigned shadow candidate JSONL output. Refused outside shadow mode.
     #[arg(long)]
@@ -782,6 +817,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         args.shadow_candidates_out.is_none() == args.shadow_owner_address.is_none(),
         "--shadow-candidates-out and --shadow-owner-address must be supplied together"
     );
+    anyhow::ensure!(!args.t023c_split_scan || (mode==EngineMode::Shadow
+        && args.quote_mode==rh_replay::config::QuoteMode::BlockFinal),
+        "--t023c-split-scan requires --mode shadow --quote-mode block-final");
     let max_head_age_ms = required_gate_timing("max-head-age-ms", args.max_head_age_ms, mode)?;
     let head_stale_halt_ms = args
         .head_stale_halt_ms
@@ -1918,8 +1956,24 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
         }
     }
 
+    pl.set_split_scan_enabled(args.t023c_split_scan);
+    if args.t023c_split_scan {
+        if let Some(writer)=&blockfinal_timing_writer {writer.record(pl.background_group_universe());}
+    }
+    let background_scan=if args.t023c_split_scan {
+        let gate_probe=gate.clone();
+        pl.set_gate_in_flight_reader(Arc::new(move ||gate_probe.has_in_flight()));
+        Some(pl.spawn_background_pair_worker()?)
+    }else{None};
+
     // Node Ingest
     let (tx, rx) = crossbeam_channel::bounded::<HotpathEvent>(65536);
+    if args.t023c_split_scan {
+        let authoritative_gate=gate.clone();let pending_source=rx.clone();
+        pl.set_background_admission_reader(Arc::new(move ||pending_source.is_empty()
+            && !authoritative_gate.has_in_flight() && !authoritative_gate.is_outcome_ack_pending()
+            && !authoritative_gate.is_halted() && authoritative_gate.head_is_fresh()));
+    }
     let counters = LiveCounters::default();
     let node_config = NodeIngestConfig {
         node_ws: args.node_ws.clone(),
@@ -2111,6 +2165,14 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                             "rpc-acquisition"
                         };
                         let block = verified.block();
+                        let quote_processing_start_ns = rh_hotpath::clock::mono_ns();
+                        let source_epoch = verified.epoch();
+                        let canonical_touched: Vec<_> = if args.t023c_split_scan {
+                            let pools: std::collections::BTreeSet<_>=verified.logs().iter()
+                                .map(|entry|rh_replay::pipeline::Pipeline::log_pool_id(&entry.log))
+                                .filter(|pool|pl.wl.pool_meta.contains_key(pool)).collect();
+                            pools.into_iter().collect()
+                        }else{Vec::new()};
                         let hash = verified.block_hash();
                         let verification_started_ns = verified.verification_started_ns();
                         let canonical_log_count = verified.logs().len();
@@ -2125,6 +2187,9 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                         };
                         let eval_start_ns = rh_hotpath::clock::mono_ns();
                         let catching_up = !startup_catchup_ready || batch_result.startup_catchup;
+                        let background_anchor=if args.t023c_split_scan && !catching_up {
+                            verified.logs().last().map(|entry|entry.log.clone())
+                        }else{None};
                         let applied = if catching_up {
                             pl.apply_verified_batch_state_only(verified)
                         } else {
@@ -2159,7 +2224,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                 stop_flag.store(true, Ordering::SeqCst);
                                 break;
                             }
-                            Ok(evaluation) => {
+                            Ok(mut evaluation) => {
                                 if let Some(writer) = &blockfinal_timing_writer {
                                     writer.record(json!({
                                         "record":"canonical_batch_eval",
@@ -2260,7 +2325,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                     evaluation.candidate_count
                                 );
                                 let detected_at_utc = receive_wall;
-                                for signal in evaluation.signals {
+                                for signal in std::mem::take(&mut evaluation.signals) {
                                     let ticket = signal.local2_dedup_ticket;
                                     if let Some(order_val) = signal.order {
                                         if rh_hotpath::node::node_source_invalid() {
@@ -2285,6 +2350,52 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
                                             current_head,
                                             ticket,
                                         );
+                                    }
+                                }
+                                // Dispatch hot decisions first. Capture, serialization, failed
+                                // submission destruction and queueing are all charged below.
+                                if let Some(worker)=&background_scan {
+                                    let capture_start=rh_hotpath::clock::mono_ns();
+                                    let observation=pl.background_group_observation(&evaluation);
+                                    let touched_observation=pl.canonical_touched_observation(&canonical_touched);
+                                    let cold_count=observation["cold_eligible_group_count"].as_u64().unwrap_or(0);
+                                    let mut selected_group=None;
+                                    let mut selected_job=None;
+                                    let status=if evaluation.candidate_count>0 {"hot_priority"}
+                                        else if stop_flag.load(Ordering::Acquire) {"stop_requested"}
+                                        else if gate.has_in_flight() || gate.is_outcome_ack_pending() || gate.is_halted(){"gate_blocked"}
+                                        else if let Some(anchor)=background_anchor.as_ref() {
+                                            if let Some(snapshot)=pl.prepare_background_pair(anchor,&evaluation) {
+                                                selected_group=Some(snapshot.group_id);
+                                                selected_job=Some(snapshot.job_id);
+                                                let fence=snapshot.fence();
+                                                match worker.try_submit(fence,snapshot) {
+                                                    Ok(())=>"submitted",
+                                                    Err(rh_replay::background_scan::SubmitError::Full(_))=>"queue_full_dropped",
+                                                    Err(_)=>{pl.revoke_background_frame();"worker_failed"},
+                                                }
+                                            }else if cold_count==0 {"no_coverage_ready_cold_group"}
+                                            else {"capture_authority_rejected"}
+                                        }else{"empty_anchor_or_catchup"};
+                                    let remaining_drop_started=rh_hotpath::clock::mono_ns();
+                                    drop(evaluation);
+                                    drop(canonical_touched);
+                                    drop(background_anchor);
+                                    let finished=rh_hotpath::clock::mono_ns();
+                                    if let Some(writer)=&blockfinal_timing_writer {
+                                        writer.record(json!({"record":"t023c_hot_complete","schema_version":2,
+                                            "block":block,"epoch":source_epoch,
+                                            "block_hash":rh_replay::types::format_b256(&hash),
+                                            "canonical_log_count":canonical_log_count,"touched":touched_observation,
+                                            "group_coverage":observation,"selected_group_id":selected_group,"selected_job_id":selected_job,
+                                            "eval_start_ns":eval_start_ns,"eval_end_ns":eval_end_ns,
+                                            "whole_complete_ns":finished,"capture_observe_submit_drop_ns":finished.saturating_sub(capture_start),
+                                            "remaining_evaluation_drop_ns":finished.saturating_sub(remaining_drop_started),
+                                            "whole_quote_processing_ns":finished.saturating_sub(quote_processing_start_ns),
+                                            "quote_processing_start_ns":quote_processing_start_ns,
+                                            "timing_end":"after-final-evaluation-drop-before-this-row-construction-and-enqueue",
+                                            "background_status":status,"worker_dropped_results":worker.dropped_results(),
+                                            "worker_priority":format!("{:?}",worker.priority_status())}));
                                     }
                                 }
                             }
@@ -2558,6 +2669,79 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             }
         }
 
+        // Independent 10ms loop wake-up: do not wait for the next block to receive results.
+        // Canonical and ingress work above/queued below always outrank cold admission.
+        if rx.is_empty() && !stop_flag.load(Ordering::Acquire) {
+            if let Some(worker)=&background_scan {
+                match worker.try_take() {
+                    Ok(Some(result))=> {
+                        let admission_started=rh_hotpath::clock::mono_ns();
+                        let source_block=result.value.fence.block;
+                        let source_hash=result.value.fence.block_hash;
+                        let source_ready=result.value.source_ready_ns;
+                        let group_id=result.value.group_id;
+                        let job_id=result.value.job_id;
+                        let source_epoch=result.fence.epoch;
+                        let submitted_ns=result.submitted_ns;
+                        let started_ns=result.started_ns;
+                        let worker_finished_ns=result.finished_ns;
+                        let mut dispatched=0usize;
+                        let status=if rh_hotpath::node::node_source_invalid()
+                            || rh_hotpath::node::latest_node_head()>source_block {
+                            pl.revoke_background_frame();
+                            drop(result);
+                            "source_advanced".to_string()
+                        }else {
+                            match pl.admit_background_pair(result.value) {
+                                Err(reason)=>reason.to_string(),
+                                Ok(signals)=>{
+                                    let expected_calls=signals.iter().filter(|signal|signal.order.is_some()).count();
+                                    for signal in signals {
+                                        if let Some(order)=signal.order {
+                                            if !rx.is_empty() || gate.has_in_flight() || gate.is_outcome_ack_pending() || gate.is_halted()
+                                                || rh_hotpath::node::node_source_invalid()
+                                                || rh_hotpath::node::latest_node_head()>source_block {break;}
+                                            let stamps=OrderStamps{t_log_recv:source_ready,
+                                                t_pipeline_done:rh_hotpath::clock::mono_ns(),
+                                                t_order_built:signal.order_built_ns.unwrap_or(admission_started),
+                                                t_feed_arrival:None,detected_at_utc:pl.now_wall};
+                                            if let Some(writer)=&blockfinal_timing_writer {
+                                                writer.record(json!({"record":"t023c_background_plan","schema_version":2,"lane":"background",
+                                                    "group_id":group_id,"job_id":job_id,"epoch":source_epoch,
+                                                    "block":source_block,"block_hash":rh_replay::types::format_b256(&source_hash),
+                                                    "source_ready_ns":source_ready,"emitted_ns":rh_hotpath::clock::mono_ns(),
+                                                    "plan_bytes_hex":hex::encode(serde_json::to_vec(&order).expect("order JSON"))}));
+                                            }
+                                            let _=handle_order_and_commit_sent(&mut order_path,&mut pl,&order,&stamps,current_head,signal.local2_dedup_ticket);
+                                            dispatched+=1;
+                                        }
+                                    }
+                                    if dispatched<expected_calls{"dispatch_preempted".to_string()}
+                                    else if expected_calls==0{"evaluated_no_order".to_string()}
+                                    else{"shadow_order_path_invoked".to_string()}
+                                }
+                            }
+                        };
+                        if let Some(writer)=&blockfinal_timing_writer {
+                            let finished=rh_hotpath::clock::mono_ns();
+                            writer.record(json!({"record":"t023c_background_result","schema_version":2,"block":source_block,
+                                "group_id":group_id,"job_id":job_id,"epoch":source_epoch,"submitted_ns":submitted_ns,
+                                "worker_started_ns":started_ns,"worker_finished_ns":worker_finished_ns,
+                                "worker_compute_ns":worker_finished_ns.saturating_sub(started_ns),
+                                "queue_wait_ns":started_ns.saturating_sub(submitted_ns),
+                                "result_wait_ns":admission_started.saturating_sub(worker_finished_ns),
+                                "block_hash":rh_replay::types::format_b256(&source_hash),
+                                "source_ready_ns":source_ready,"admit_start_ns":admission_started,"admit_done_ns":finished,
+                                "admit_dispatch_drop_ns":finished.saturating_sub(admission_started),"status":status,
+                                "shadow_order_path_calls":dispatched,"worker_dropped_results":worker.dropped_results()}));
+                        }
+                    }
+                    Err(_)=>{pl.revoke_background_frame();gate.halt("T023C_BACKGROUND_FAILED");stop_flag.store(true,Ordering::SeqCst);}
+                    Ok(None)=>{}
+                }
+            }
+        }
+
         let event_wait = if let Some(worker) = &canonical_worker {
             let wake = worker.wake_receiver();
             crossbeam_channel::select! {
@@ -2739,6 +2923,7 @@ pub fn run_engine(args: RunArgs, stop_flag: Arc<AtomicBool>) -> anyhow::Result<s
             },
             Err(crossbeam_channel::RecvTimeoutError::Timeout) => {}
             Err(crossbeam_channel::RecvTimeoutError::Disconnected) => {
+                pl.revoke_background_frame();
                 if canonical_worker.is_some() {
                     gate.halt("BLOCK_FINAL_NODE_DISCONNECTED");
                 }
