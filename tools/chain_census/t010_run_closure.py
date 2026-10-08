@@ -167,6 +167,7 @@ def write_runtime_state(run_dir: Path, identities: Dict[str, Dict[str, Any]], *,
         "sourceSHA": SOURCE_SHA,
         "helperSHA": HELPER_SHA,
         "processes": identities,
+        "launcher_identity": linux_proc_identity(os.getpid()) if Path("/proc/sys/kernel/random/boot_id").exists() else None,
         "health_file": str(run_dir / "health.json"),
         "gate": GATE_URL,
         "head_source": WS_URL,
@@ -253,6 +254,15 @@ def _wait_health(path: Path, deadline: float, p4_path: Path = P4_PATH) -> None:
     raise ClosureError("FRESH_HEALTH_NOT_READY_WITHIN_10S")
 
 
+def _health_is_fresh(path: Path) -> bool:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        age = time.time() - float(payload["timestamp_wall"])
+        return payload.get("healthy") is True and payload.get("fail_closed") is False and 0 <= age <= 1.0
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def run_closure(args: argparse.Namespace) -> int:
     # Execution is deliberately Linux-only and is not exercised by Mac tests.
     if not Path("/proc/sys/kernel/random/boot_id").exists():
@@ -304,6 +314,13 @@ def run_closure(args: argparse.Namespace) -> int:
         while time.monotonic() < arm_deadline:
             if P4_PATH.exists():
                 write_runtime_state(run_dir, identities, phase="STOP_P4_PRESENT")
+                break
+            resources_now = _resource_snapshot()
+            if not all(v["ok"] for v in resources_now.values()):
+                write_runtime_state(run_dir, identities, phase="STOP_ROOT_OR_DATA_OVER_85")
+                break
+            if not _health_is_fresh(run_dir / "health.json"):
+                write_runtime_state(run_dir, identities, phase="STOP_HEALTH_STALE_OR_UNHEALTHY")
                 break
             exited = {name: p.returncode for name, p in children.items() if p.poll() is not None}
             if exited:
