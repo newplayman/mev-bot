@@ -1,0 +1,26 @@
+{
+  "status": "REPLAY_READY",
+  "role": "B-Replay",
+  "timestamp_utc": "2026-10-08T16:55:13Z",
+  "git_commit_sha": "eebdfb71d956d2f5a1b6f977f85e52059506d819",
+  "engine_binary_path": "/Volumes/My Passport/Local-Migrations/codex-t2/target-w3leg-c/release/rh-w3leg-shadow",
+  "engine_binary_sha256": "ff39af88f3d7783d0b03863adf55d7ba05df83e6bcfe5b23476dc5c08212e2cb",
+  "watchlist_1359_expansion_graph_sha256": "70dbce1e735341d51775c1f006286ebafa81e56c5d7862a180255c8d09184da0",
+  "fact_table_csv": "three_leg_fact_table.csv",
+  "fact_table_row_count": 6640,
+  "empirical_anchor_status": "UNKNOWN",
+  "assumed_anchor": {
+    "rule": "block_number - 1",
+    "assumed_block_delta": 1,
+    "is_empirical": false,
+    "status": "ASSUMPTION_ONLY_NOT_EMPIRICAL",
+    "reason": "历史离线语料未录制自身前置评估绝对时刻与块触发log，实测delta无法取证标记为UNKNOWN；delta=1仅为理论分析假设，严禁断言为实测delta1"
+  },
+  "production_resident_coverage_pct": 33.078,
+  "budget_64_conditional_discovery_rate_pct": 16.597,
+  "causal_discovery_rate_status": "UNKNOWN_DEGENERATE",
+  "c2_uncertainty_verdict": "SET_STABLE_ORDER_VARIABLE",
+  "evidence_dir": "cli_evidence",
+  "result_json": "RESULT.json",
+  "report_markdown": "REPORT_T010W_B4_CN.md"
+}

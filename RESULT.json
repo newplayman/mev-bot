@@ -1,5 +1,5 @@
 {
-  "analysis_utc": "2026-10-08T15:52:00Z",
+  "analysis_utc": "2026-10-08T16:55:13Z",
   "tier1_all_3swap": {
     "tier_id": "tier1_all_3swap",
     "name": "全体3-swap总体 (6段)",
@@ -9,7 +9,7 @@
     "verified_profitable_quotes": null,
     "profitable_discovery_rate_pct": null,
     "status": "UNKNOWN",
-    "status_reason": "3-swap总体 n=6640 笔中，严格闭环 n=6411 笔 (占 96.55%)，未闭环 n=229 笔 (占 3.45%)；精确报价发现率无法折算，原因是历史tick/reserve输入缺失"
+    "status_reason": "3-swap总体 n=6640 笔中，严格闭环确认 n=6411 笔 (占 96.55%)，元数据缺失导致闭环状态未知 n=229 笔 (占 3.45%，状态标为 UNKNOWN，不称证明非闭环)；精确报价发现率无法折算，原因是历史tick/reserve输入缺失"
   },
   "tier2_closed_cycle": {
     "tier_id": "tier2_closed_cycle",
@@ -24,14 +24,14 @@
   },
   "tier3_whitelist_supported": {
     "tier_id": "tier3_whitelist_supported",
-    "name": "工程白名单可支持子集 (6段)",
+    "name": "历史已知池扩展图支持子集 (1359池, 6段)",
     "total_count": 4308,
-    "topology_candidate_matches": 2110,
-    "topology_coverage_pct": 48.9786,
+    "topology_candidate_matches": 715,
+    "topology_coverage_pct": 16.597,
     "verified_profitable_quotes": null,
     "profitable_discovery_rate_pct": null,
     "status": "UNKNOWN",
-    "status_reason": "在1359个白名单池完整图上因果touched枚举(budget=64)：真实候选发现率=48.9786% (2110/4308)，预算耗尽率=100.0% (4308/4308)；精确报价发现率无法折算，原因是历史tick/reserve输入缺失"
+    "status_reason": "在1359个历史已知池扩展图上以历史receipt三池触碰条件拓扑实验运行真实Rust CLI (budget=64)：候选发现率=16.597% (715/4308)，预算耗尽率=100.0% (4308/4308)；严禁冒称生产发现率；精确报价发现率无法折算，原因是历史tick/reserve输入缺失"
   },
   "tier4_standard_v3_factory": {
     "tier_id": "tier4_standard_v3_pure",
@@ -42,7 +42,7 @@
     "verified_profitable_quotes": null,
     "profitable_discovery_rate_pct": null,
     "status": "UNKNOWN",
-    "status_reason": "标准V3工厂交易 n=155 笔 (与T010_INTERIM 155笔已知净额一致，净额 $10.86 USD)；精确报价发现率无法折算，原因是历史tick/reserve输入缺失"
+    "status_reason": "标准V3工厂交易 n=155 笔 (与T010_INTERIM 155笔已知净额一致，差值 0，净额 $10.86 USD)；精确报价发现率无法折算，原因是历史tick/reserve输入缺失"
   },
   "tier4_standard_uniswap_clean": {
     "tier_id": "tier4_standard_uniswap_clean",
@@ -66,6 +66,15 @@
     "status": "DEGENERATE",
     "status_reason": "分母为0 (n=0)，判定退化，排除出总裁决，无法计算发现率"
   },
+  "production_resident_coverage": {
+    "graph_name": "生产驻留白名单图 (Uniswap Clean核)",
+    "production_resident_covered_count": 1425,
+    "expansion_whitelist_total_count": 4308,
+    "production_resident_coverage_pct": 33.078,
+    "non_resident_custom_fork_count": 2883,
+    "non_resident_custom_fork_pct": 66.922,
+    "verdict": "生产驻留图仅覆盖白名单交易的 33.078% (1425/4308)，其余 66.92% (2883笔) 依赖历史已知池扩展图，严禁给扩展图冒称生产发现率"
+  },
   "legacy_5seg_comparison": {
     "name": "T-005历史前五段全量对照 (5段)",
     "total_count": 5892,
@@ -76,29 +85,469 @@
     "status_reason": "前五段旧分母 n=5892 笔，较全六段少 748 笔 (seg6增量)；严禁混淆两套分母"
   },
   "adapter_report": {
-    "engine_binary_found": false,
-    "binary_path": null,
-    "mode": "TOPOLOGY_BENCHMARK_FALLBACK",
-    "budget": 64,
-    "whitelist_evaluated_count": 4308,
-    "discovered_count": 2110,
-    "discovery_rate_pct": 48.9786,
-    "budget_exhausted_count": 4308,
-    "budget_exhausted_pct": 100.0,
-    "mac_clock_p50_us": 94.96,
-    "mac_clock_p99_us": 1016.33,
+    "engine_binary_found": true,
+    "binary_path": "/Volumes/My Passport/Local-Migrations/codex-t2/target-w3leg-c/release/rh-w3leg-shadow",
+    "binary_sha256": "ff39af88f3d7783d0b03863adf55d7ba05df83e6bcfe5b23476dc5c08212e2cb",
+    "binary_sha256_verified": true,
+    "source_commit": "7ead458b",
+    "mode": "ACTUAL_RUST_CLI",
+    "c4_source_ready_delivered": false,
+    "watchlist_path": "ops/t2/feed/T010W-logs/b-stage4/w3leg_1359_watchlist.json",
+    "watchlist_sha256": "70dbce1e735341d51775c1f006286ebafa81e56c5d7862a180255c8d09184da0",
+    "watchlist_pool_count": 1359,
+    "graph_type": "HISTORICAL_KNOWN_POOL_EXPANSION_GRAPH",
+    "budget_tiers": [
+      {
+        "budget": 64,
+        "whitelist_evaluated_count": 4308,
+        "discovered_count": 715,
+        "discovery_rate_pct": 16.597,
+        "budget_exhausted_count": 4308,
+        "budget_exhausted_pct": 100.0,
+        "batch_total_wall_sec": 12.15,
+        "cold_startup_timing": {
+          "sample_count": 1752,
+          "p50_ms": 48.01,
+          "p90_ms": 68.56,
+          "p99_ms": 111.46,
+          "min_ms": 23.81,
+          "max_ms": 202.45,
+          "mean_ms": 51.12
+        },
+        "rust_cpu_enum_status": "UNKNOWN",
+        "rust_cpu_enum_reason": "缺少逐candidate全量纳秒时钟样本；进程间分位数严禁合并为全局分位数",
+        "rust_cpu_single_run_p50_median_us": 0.0
+      },
+      {
+        "budget": 128,
+        "whitelist_evaluated_count": 4308,
+        "discovered_count": 1457,
+        "discovery_rate_pct": 33.8208,
+        "budget_exhausted_count": 4308,
+        "budget_exhausted_pct": 100.0,
+        "batch_total_wall_sec": 12.37,
+        "cold_startup_timing": {
+          "sample_count": 1752,
+          "p50_ms": 49.3,
+          "p90_ms": 68.0,
+          "p99_ms": 94.58,
+          "min_ms": 26.33,
+          "max_ms": 144.07,
+          "mean_ms": 51.57
+        },
+        "rust_cpu_enum_status": "UNKNOWN",
+        "rust_cpu_enum_reason": "缺少逐candidate全量纳秒时钟样本；进程间分位数严禁合并为全局分位数",
+        "rust_cpu_single_run_p50_median_us": 0.0
+      },
+      {
+        "budget": 256,
+        "whitelist_evaluated_count": 4308,
+        "discovered_count": 1776,
+        "discovery_rate_pct": 41.2256,
+        "budget_exhausted_count": 4308,
+        "budget_exhausted_pct": 100.0,
+        "batch_total_wall_sec": 14.47,
+        "cold_startup_timing": {
+          "sample_count": 1752,
+          "p50_ms": 53.18,
+          "p90_ms": 74.96,
+          "p99_ms": 118.48,
+          "min_ms": 26.74,
+          "max_ms": 655.03,
+          "mean_ms": 58.18
+        },
+        "rust_cpu_enum_status": "UNKNOWN",
+        "rust_cpu_enum_reason": "缺少逐candidate全量纳秒时钟样本；进程间分位数严禁合并为全局分位数",
+        "rust_cpu_single_run_p50_median_us": 0.0
+      }
+    ],
+    "hypothesis_1_conditional_experiment": {
+      "hypothesis": "CONDITIONAL_RECEIPT_TOUCHED_EXPERIMENT",
+      "description": "历史成交三池被触碰条件拓扑闭包实验 (非真实因果流发现率)",
+      "budget_64_discovered_count": 715,
+      "budget_64_discovery_rate_pct": 16.597,
+      "budget_64_budget_exhausted_pct": 100.0,
+      "status": "EVALUATED_VIA_RUST_CLI"
+    },
+    "hypothesis_2_causal_stream": {
+      "hypothesis": "BLOCK_CAUSAL_LOG_STREAM",
+      "description": "块级前置因果日志流触发拓扑发现与报价 (离线缺失外部日志流)",
+      "evaluated_count": 0,
+      "discovered_count": 0,
+      "discovery_rate_pct": null,
+      "status": "DEGENERATE",
+      "reason": "分母为0 (n=0)，判定退化，排除出总裁决；严禁将对手成交池当作提前已知触发"
+    },
+    "causal_state_status": "DEGENERATE",
+    "causal_state_reason": "离线历史语料无逐块三池动态reserve/tick状态输入，因果分母退化为0 (DEGENERATE)，严禁伪造quote",
     "profitable_quote_status": "UNKNOWN",
-    "profitable_quote_reason": "离线历史语料无逐块三池动态reserve/tick状态输入，因果分母退化为0 (DEGENERATE)，严禁伪造quote",
-    "timestamp_status": "UNKNOWN",
-    "timestamp_reason": "历史语料无区块头精确timestamp，无法折算毫秒时间差，禁止假定100ms"
+    "profitable_quote_reason": "离线历史语料无逐块三池动态reserve/tick状态输入，无法折算精确报价发现率与毛利",
+    "competition_latency_status": "UNKNOWN",
+    "competition_latency_reason": "历史语料无逐块原始接收时钟与我方前置anchor时间戳，无法折算竞争毫秒时间差，禁止假定100ms",
+    "assumed_anchor_metadata": {
+      "assumed_anchor_rule": "block_number - 1",
+      "assumed_anchor_block_delta": 1,
+      "is_empirical": false,
+      "status": "ASSUMPTION_ONLY_NOT_EMPIRICAL",
+      "reason": "历史语料缺乏自身前置评估时钟，实测delta标为UNKNOWN；假设delta=1单独列为分析假设"
+    },
+    "c2_uncertainty_benchmark_summary": {
+      "status": "COMPLETED_EMPIRICAL",
+      "sample_count": 20,
+      "repeats_per_sample": 5,
+      "total_benchmark_invocations": 100,
+      "set_identical_across_all_samples": false,
+      "order_identical_across_all_samples": false,
+      "order_determinism_verdict": "SET_STABLE_ORDER_VARIABLE",
+      "samples": [
+        {
+          "sample_index": 0,
+          "pools": [
+            "0x00131fff4d3e1c2803ddc190264e028e6bbd35df",
+            "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "0x8fb2273e40a44bd4b442bf7f24b953e46a7ecae7384038b266008ae44ebe62be"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 50.4,
+          "wall_clock_std_ms": 24.74,
+          "coefficient_of_variation_pct": 49.08,
+          "wall_clock_min_ms": 27.74,
+          "wall_clock_max_ms": 95.72
+        },
+        {
+          "sample_index": 87,
+          "pools": [
+            "0x05e146f995aa70d0bf8481ee3d27368a537a8e0d",
+            "0x509c6c6826ef06e0e29f24f18d9389533c52358a3b385d99a67a2afbb07f23c6",
+            "0xf2d7b3738515e38d5c7434dc5ccd8aa35610b8b1eae8fa37d815c4a01223802f"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 38.99,
+          "wall_clock_std_ms": 2.92,
+          "coefficient_of_variation_pct": 7.48,
+          "wall_clock_min_ms": 33.85,
+          "wall_clock_max_ms": 42.47
+        },
+        {
+          "sample_index": 174,
+          "pools": [
+            "0x0aeaf55f19965d015811eb8235dd8c5b93541831da5625d96b11156aed26d8f9",
+            "0x3d57273efc366e5bf8373613566a5f338157e6c006c72ec9cbc823de46876df1",
+            "0x4ad1c182c7de2c7a88e25235ce7fba6b07b20081955591a436e980b7117b58fb"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 30.21,
+          "wall_clock_std_ms": 1.49,
+          "coefficient_of_variation_pct": 4.93,
+          "wall_clock_min_ms": 28.64,
+          "wall_clock_max_ms": 32.75
+        },
+        {
+          "sample_index": 261,
+          "pools": [
+            "0x132c9dfa976c67dd1383494d2120ccc2a01a220e6257533c4e22f69367363429",
+            "0x3b0cbf0603ecc67b5fc9bb4fbb6ac9e08d3b2f406b63d1662a36063a7fe5e866",
+            "0xfb0ef81809d9d57e4b1b8fb1b2767c75253a357faa623db0d9e2bfd9711180dd"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 29.05,
+          "wall_clock_std_ms": 2.83,
+          "coefficient_of_variation_pct": 9.73,
+          "wall_clock_min_ms": 24.95,
+          "wall_clock_max_ms": 31.77
+        },
+        {
+          "sample_index": 348,
+          "pools": [
+            "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+            "0x2f393b60ef0cfaf669af63284e5592dc3a657b73",
+            "0xed50bdeea8adc232f159486192a4157281d722ff"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 41.8,
+          "wall_clock_std_ms": 1.47,
+          "coefficient_of_variation_pct": 3.51,
+          "wall_clock_min_ms": 39.43,
+          "wall_clock_max_ms": 44.06
+        },
+        {
+          "sample_index": 435,
+          "pools": [
+            "0x18ab375abb1891f998fb6e342613b339e8752486",
+            "0x223b46bbcb3eeb49e0ab00bfeaf4fb805bbb4ccb7a04cbef4b05716e2a877aa1",
+            "0x7a782f99a849f64e09b87e86f93e539e8a055887376db816953a342258b6e11c"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 30.93,
+          "wall_clock_std_ms": 1.58,
+          "coefficient_of_variation_pct": 5.1,
+          "wall_clock_min_ms": 28.46,
+          "wall_clock_max_ms": 33.12
+        },
+        {
+          "sample_index": 522,
+          "pools": [
+            "0x1f4bb711ab80787ba50f1b6cb26fa9c1cd1cee89fe5630f403cef65fe549ee32",
+            "0x2f509c6e2675a1a7945902c64ba4aefaef32b2fbf34245f12078a1d0573db170",
+            "0xefcec38281d4cccaf9c9d7da02aff071d3b94d54fa50bb14b8e6b8e74529a16b"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 28.55,
+          "wall_clock_std_ms": 3.7,
+          "coefficient_of_variation_pct": 12.97,
+          "wall_clock_min_ms": 24.25,
+          "wall_clock_max_ms": 33.97
+        },
+        {
+          "sample_index": 609,
+          "pools": [
+            "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "0x30de7d284ab2b575b016e44447bc3b68790c2765c8d9576788ba36aae258d5aa",
+            "0x46c24538a851e105a217d2b9b23e2f7f1cb47fbc136572c92d023e36bebd98fe"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 30.27,
+          "wall_clock_std_ms": 4.46,
+          "coefficient_of_variation_pct": 14.73,
+          "wall_clock_min_ms": 26.52,
+          "wall_clock_max_ms": 38.76
+        },
+        {
+          "sample_index": 696,
+          "pools": [
+            "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "0x975edb3d8b61dd32c97fdba47526fb05690de46c63873b4113c61a4b7ef7ca2d",
+            "0x97f48c8d9639b7940874b6c6a43b3d606d070a694920b545acff9c35926593a6"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 31.46,
+          "wall_clock_std_ms": 3.84,
+          "coefficient_of_variation_pct": 12.2,
+          "wall_clock_min_ms": 27.02,
+          "wall_clock_max_ms": 37.06
+        },
+        {
+          "sample_index": 783,
+          "pools": [
+            "0x2f393b60ef0cfaf669af63284e5592dc3a657b73",
+            "0x9990de5a2eadfa50112077dae6630864d29ac309",
+            "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 39.44,
+          "wall_clock_std_ms": 5.58,
+          "coefficient_of_variation_pct": 14.14,
+          "wall_clock_min_ms": 33.72,
+          "wall_clock_max_ms": 49.45
+        },
+        {
+          "sample_index": 870,
+          "pools": [
+            "0x367f70f096068468a0fbceaefa6e892adc5b55cceee9cf4117f938a8d1198b99",
+            "0x432733840e61898919abd6850d94e2a708621d82fa84656cea0db33142f610a3",
+            "0xace7e9e3716679aa566f31c29bff430daf57108c6100807d921f7b60efe846d2"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 33.37,
+          "wall_clock_std_ms": 6.04,
+          "coefficient_of_variation_pct": 18.09,
+          "wall_clock_min_ms": 28.73,
+          "wall_clock_max_ms": 45.26
+        },
+        {
+          "sample_index": 957,
+          "pools": [
+            "0x3b0cbf0603ecc67b5fc9bb4fbb6ac9e08d3b2f406b63d1662a36063a7fe5e866",
+            "0x5766d807d63dba10a0e5e61740e8d46abe5429bd86b7d73d9ad99f41a902fe8b",
+            "0x98af93a1ddc28e293a5d51fd71f8541268d4b1824dd308a29083bee62aacef9a"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 29.12,
+          "wall_clock_std_ms": 1.6,
+          "coefficient_of_variation_pct": 5.5,
+          "wall_clock_min_ms": 26.38,
+          "wall_clock_max_ms": 30.98
+        },
+        {
+          "sample_index": 1044,
+          "pools": [
+            "0x3f82cba4969c75f7b2f0dce9af3ac8a44c107099",
+            "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "0xc1173d3133e0eccd4099b0c98c04b68ef41465a7"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 34.04,
+          "wall_clock_std_ms": 8.03,
+          "coefficient_of_variation_pct": 23.57,
+          "wall_clock_min_ms": 28.69,
+          "wall_clock_max_ms": 49.98
+        },
+        {
+          "sample_index": 1131,
+          "pools": [
+            "0x4787de06472c7e3dced322d4f497091f5cedef81",
+            "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+            "0xd8b750f564321ce68b4b3d8498616da96fad798d"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 32.21,
+          "wall_clock_std_ms": 2.07,
+          "coefficient_of_variation_pct": 6.44,
+          "wall_clock_min_ms": 29.3,
+          "wall_clock_max_ms": 35.02
+        },
+        {
+          "sample_index": 1218,
+          "pools": [
+            "0x508ab5b7a7b447598017eba58530c2a2a5d647b8074a2dc85aa533dfbed4d543",
+            "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6",
+            "0xd78480cafef722d75519e13b9f516e5704d0d659"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 33.7,
+          "wall_clock_std_ms": 1.53,
+          "coefficient_of_variation_pct": 4.55,
+          "wall_clock_min_ms": 31.15,
+          "wall_clock_max_ms": 35.35
+        },
+        {
+          "sample_index": 1305,
+          "pools": [
+            "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "0x8cb787e6c315d464775289bad00fdd67d53ecb3d",
+            "0xca2734c70e3c348edcda36a6478c9275a0ff0c90"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 29.29,
+          "wall_clock_std_ms": 4.77,
+          "coefficient_of_variation_pct": 16.28,
+          "wall_clock_min_ms": 25.47,
+          "wall_clock_max_ms": 38.6
+        },
+        {
+          "sample_index": 1392,
+          "pools": [
+            "0x54f7883914619af9105355bf83ed678bcf9f63560218ac61c9963b9503d0ba32",
+            "0xa32a077a3e9d1ce561ec2a4b136db701a3166195455da4d8d364d6189443afe1",
+            "0xa8b250a0653e7cb2a0ba949842a402c7eb819f3f4164426ba6ee40a24cf6fb84"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 28.92,
+          "wall_clock_std_ms": 2.97,
+          "coefficient_of_variation_pct": 10.26,
+          "wall_clock_min_ms": 26.01,
+          "wall_clock_max_ms": 33.98
+        },
+        {
+          "sample_index": 1479,
+          "pools": [
+            "0x65ce976b6ab72f9533b4daf53c8de15dfecd408b",
+            "0xcc1d4132cee3fd8ed72b98cdd3350a01ecd9c668",
+            "0xe2b46c905e12ab8e2f864e4821a4325884c1b126"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 29.05,
+          "wall_clock_std_ms": 2.4,
+          "coefficient_of_variation_pct": 8.25,
+          "wall_clock_min_ms": 26.0,
+          "wall_clock_max_ms": 31.51
+        },
+        {
+          "sample_index": 1566,
+          "pools": [
+            "0x7a35168956f129c032ec035cc47383a605a71df0",
+            "0x8be28cece17f0a982b8c289d55b84cd476624860",
+            "0xd7291ee5956d53a0318cefcfb0e64d792b106992"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 26.98,
+          "wall_clock_std_ms": 1.66,
+          "coefficient_of_variation_pct": 6.16,
+          "wall_clock_min_ms": 25.5,
+          "wall_clock_max_ms": 30.1
+        },
+        {
+          "sample_index": 1653,
+          "pools": [
+            "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6",
+            "0xd30e44aae604b42a63f6f9a8109fd0408f35b9fb",
+            "0xf50a897ae1b4dfdac5a8d573f0d0f59c75832b7832b7e631e1192d1e64019039"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 36.05,
+          "wall_clock_std_ms": 3.57,
+          "coefficient_of_variation_pct": 9.9,
+          "wall_clock_min_ms": 30.9,
+          "wall_clock_max_ms": 40.61
+        }
+      ]
+    }
   },
   "diagnostics": {
     "total_6seg_distinct": 6640,
     "valid_closed_cycles_6seg": 6411,
-    "unclosed_cycle_count_6seg": 229,
-    "unclosed_reasons": {
-      "MISSING_POOL_DETAILS": 229
-    },
+    "metadata_missing_count_6seg": 229,
+    "missing_metadata_status": "UNKNOWN_NOT_PROVEN_UNCLOSED",
     "whitelist_supported_6seg": 4308,
     "standard_v3_pure_6seg": 155,
     "standard_v3_pure_net_usd": 10.861686491346637,
@@ -106,14 +555,471 @@
     "custom_fork_count_6seg": 4655,
     "causal_state_count": 0,
     "causal_state_status": "DEGENERATE",
-    "adapter_execution_mode": "TOPOLOGY_BENCHMARK_FALLBACK",
-    "adapter_budget": 64,
-    "adapter_discovered_count": 2110,
-    "adapter_discovery_rate_pct": 48.9786,
-    "adapter_budget_exhausted_pct": 100.0,
-    "mac_clock_p50_us": 94.96,
-    "mac_clock_p99_us": 1016.33,
-    "actual_timestamp_status": "UNKNOWN"
+    "adapter_execution_mode": "ACTUAL_RUST_CLI",
+    "c4_source_ready_delivered": false,
+    "c_engine_binary_path": "/Volumes/My Passport/Local-Migrations/codex-t2/target-w3leg-c/release/rh-w3leg-shadow",
+    "c_engine_binary_sha256": "ff39af88f3d7783d0b03863adf55d7ba05df83e6bcfe5b23476dc5c08212e2cb",
+    "c_engine_source_commit": "7ead458b",
+    "watchlist_path": "ops/t2/feed/T010W-logs/b-stage4/w3leg_1359_watchlist.json",
+    "watchlist_sha256": "70dbce1e735341d51775c1f006286ebafa81e56c5d7862a180255c8d09184da0",
+    "watchlist_pool_count": 1359,
+    "graph_type": "HISTORICAL_KNOWN_POOL_EXPANSION_GRAPH",
+    "budget_tiers": [
+      {
+        "budget": 64,
+        "whitelist_evaluated_count": 4308,
+        "discovered_count": 715,
+        "discovery_rate_pct": 16.597,
+        "budget_exhausted_count": 4308,
+        "budget_exhausted_pct": 100.0,
+        "batch_total_wall_sec": 12.15,
+        "cold_startup_timing": {
+          "sample_count": 1752,
+          "p50_ms": 48.01,
+          "p90_ms": 68.56,
+          "p99_ms": 111.46,
+          "min_ms": 23.81,
+          "max_ms": 202.45,
+          "mean_ms": 51.12
+        },
+        "rust_cpu_enum_status": "UNKNOWN",
+        "rust_cpu_enum_reason": "缺少逐candidate全量纳秒时钟样本；进程间分位数严禁合并为全局分位数",
+        "rust_cpu_single_run_p50_median_us": 0.0
+      },
+      {
+        "budget": 128,
+        "whitelist_evaluated_count": 4308,
+        "discovered_count": 1457,
+        "discovery_rate_pct": 33.8208,
+        "budget_exhausted_count": 4308,
+        "budget_exhausted_pct": 100.0,
+        "batch_total_wall_sec": 12.37,
+        "cold_startup_timing": {
+          "sample_count": 1752,
+          "p50_ms": 49.3,
+          "p90_ms": 68.0,
+          "p99_ms": 94.58,
+          "min_ms": 26.33,
+          "max_ms": 144.07,
+          "mean_ms": 51.57
+        },
+        "rust_cpu_enum_status": "UNKNOWN",
+        "rust_cpu_enum_reason": "缺少逐candidate全量纳秒时钟样本；进程间分位数严禁合并为全局分位数",
+        "rust_cpu_single_run_p50_median_us": 0.0
+      },
+      {
+        "budget": 256,
+        "whitelist_evaluated_count": 4308,
+        "discovered_count": 1776,
+        "discovery_rate_pct": 41.2256,
+        "budget_exhausted_count": 4308,
+        "budget_exhausted_pct": 100.0,
+        "batch_total_wall_sec": 14.47,
+        "cold_startup_timing": {
+          "sample_count": 1752,
+          "p50_ms": 53.18,
+          "p90_ms": 74.96,
+          "p99_ms": 118.48,
+          "min_ms": 26.74,
+          "max_ms": 655.03,
+          "mean_ms": 58.18
+        },
+        "rust_cpu_enum_status": "UNKNOWN",
+        "rust_cpu_enum_reason": "缺少逐candidate全量纳秒时钟样本；进程间分位数严禁合并为全局分位数",
+        "rust_cpu_single_run_p50_median_us": 0.0
+      }
+    ],
+    "hypothesis_1_conditional_experiment": {
+      "hypothesis": "CONDITIONAL_RECEIPT_TOUCHED_EXPERIMENT",
+      "description": "历史成交三池被触碰条件拓扑闭包实验 (非真实因果流发现率)",
+      "budget_64_discovered_count": 715,
+      "budget_64_discovery_rate_pct": 16.597,
+      "budget_64_budget_exhausted_pct": 100.0,
+      "status": "EVALUATED_VIA_RUST_CLI"
+    },
+    "hypothesis_2_causal_stream": {
+      "hypothesis": "BLOCK_CAUSAL_LOG_STREAM",
+      "description": "块级前置因果日志流触发拓扑发现与报价 (离线缺失外部日志流)",
+      "evaluated_count": 0,
+      "discovered_count": 0,
+      "discovery_rate_pct": null,
+      "status": "DEGENERATE",
+      "reason": "分母为0 (n=0)，判定退化，排除出总裁决；严禁将对手成交池当作提前已知触发"
+    },
+    "empirical_anchor_status": "UNKNOWN",
+    "competition_latency_status": "UNKNOWN",
+    "c2_uncertainty_benchmark": {
+      "status": "COMPLETED_EMPIRICAL",
+      "sample_count": 20,
+      "repeats_per_sample": 5,
+      "total_benchmark_invocations": 100,
+      "set_identical_across_all_samples": false,
+      "order_identical_across_all_samples": false,
+      "order_determinism_verdict": "SET_STABLE_ORDER_VARIABLE",
+      "samples": [
+        {
+          "sample_index": 0,
+          "pools": [
+            "0x00131fff4d3e1c2803ddc190264e028e6bbd35df",
+            "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "0x8fb2273e40a44bd4b442bf7f24b953e46a7ecae7384038b266008ae44ebe62be"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 50.4,
+          "wall_clock_std_ms": 24.74,
+          "coefficient_of_variation_pct": 49.08,
+          "wall_clock_min_ms": 27.74,
+          "wall_clock_max_ms": 95.72
+        },
+        {
+          "sample_index": 87,
+          "pools": [
+            "0x05e146f995aa70d0bf8481ee3d27368a537a8e0d",
+            "0x509c6c6826ef06e0e29f24f18d9389533c52358a3b385d99a67a2afbb07f23c6",
+            "0xf2d7b3738515e38d5c7434dc5ccd8aa35610b8b1eae8fa37d815c4a01223802f"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 38.99,
+          "wall_clock_std_ms": 2.92,
+          "coefficient_of_variation_pct": 7.48,
+          "wall_clock_min_ms": 33.85,
+          "wall_clock_max_ms": 42.47
+        },
+        {
+          "sample_index": 174,
+          "pools": [
+            "0x0aeaf55f19965d015811eb8235dd8c5b93541831da5625d96b11156aed26d8f9",
+            "0x3d57273efc366e5bf8373613566a5f338157e6c006c72ec9cbc823de46876df1",
+            "0x4ad1c182c7de2c7a88e25235ce7fba6b07b20081955591a436e980b7117b58fb"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 30.21,
+          "wall_clock_std_ms": 1.49,
+          "coefficient_of_variation_pct": 4.93,
+          "wall_clock_min_ms": 28.64,
+          "wall_clock_max_ms": 32.75
+        },
+        {
+          "sample_index": 261,
+          "pools": [
+            "0x132c9dfa976c67dd1383494d2120ccc2a01a220e6257533c4e22f69367363429",
+            "0x3b0cbf0603ecc67b5fc9bb4fbb6ac9e08d3b2f406b63d1662a36063a7fe5e866",
+            "0xfb0ef81809d9d57e4b1b8fb1b2767c75253a357faa623db0d9e2bfd9711180dd"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 29.05,
+          "wall_clock_std_ms": 2.83,
+          "coefficient_of_variation_pct": 9.73,
+          "wall_clock_min_ms": 24.95,
+          "wall_clock_max_ms": 31.77
+        },
+        {
+          "sample_index": 348,
+          "pools": [
+            "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+            "0x2f393b60ef0cfaf669af63284e5592dc3a657b73",
+            "0xed50bdeea8adc232f159486192a4157281d722ff"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 41.8,
+          "wall_clock_std_ms": 1.47,
+          "coefficient_of_variation_pct": 3.51,
+          "wall_clock_min_ms": 39.43,
+          "wall_clock_max_ms": 44.06
+        },
+        {
+          "sample_index": 435,
+          "pools": [
+            "0x18ab375abb1891f998fb6e342613b339e8752486",
+            "0x223b46bbcb3eeb49e0ab00bfeaf4fb805bbb4ccb7a04cbef4b05716e2a877aa1",
+            "0x7a782f99a849f64e09b87e86f93e539e8a055887376db816953a342258b6e11c"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 30.93,
+          "wall_clock_std_ms": 1.58,
+          "coefficient_of_variation_pct": 5.1,
+          "wall_clock_min_ms": 28.46,
+          "wall_clock_max_ms": 33.12
+        },
+        {
+          "sample_index": 522,
+          "pools": [
+            "0x1f4bb711ab80787ba50f1b6cb26fa9c1cd1cee89fe5630f403cef65fe549ee32",
+            "0x2f509c6e2675a1a7945902c64ba4aefaef32b2fbf34245f12078a1d0573db170",
+            "0xefcec38281d4cccaf9c9d7da02aff071d3b94d54fa50bb14b8e6b8e74529a16b"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 28.55,
+          "wall_clock_std_ms": 3.7,
+          "coefficient_of_variation_pct": 12.97,
+          "wall_clock_min_ms": 24.25,
+          "wall_clock_max_ms": 33.97
+        },
+        {
+          "sample_index": 609,
+          "pools": [
+            "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "0x30de7d284ab2b575b016e44447bc3b68790c2765c8d9576788ba36aae258d5aa",
+            "0x46c24538a851e105a217d2b9b23e2f7f1cb47fbc136572c92d023e36bebd98fe"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 30.27,
+          "wall_clock_std_ms": 4.46,
+          "coefficient_of_variation_pct": 14.73,
+          "wall_clock_min_ms": 26.52,
+          "wall_clock_max_ms": 38.76
+        },
+        {
+          "sample_index": 696,
+          "pools": [
+            "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+            "0x975edb3d8b61dd32c97fdba47526fb05690de46c63873b4113c61a4b7ef7ca2d",
+            "0x97f48c8d9639b7940874b6c6a43b3d606d070a694920b545acff9c35926593a6"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 31.46,
+          "wall_clock_std_ms": 3.84,
+          "coefficient_of_variation_pct": 12.2,
+          "wall_clock_min_ms": 27.02,
+          "wall_clock_max_ms": 37.06
+        },
+        {
+          "sample_index": 783,
+          "pools": [
+            "0x2f393b60ef0cfaf669af63284e5592dc3a657b73",
+            "0x9990de5a2eadfa50112077dae6630864d29ac309",
+            "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 39.44,
+          "wall_clock_std_ms": 5.58,
+          "coefficient_of_variation_pct": 14.14,
+          "wall_clock_min_ms": 33.72,
+          "wall_clock_max_ms": 49.45
+        },
+        {
+          "sample_index": 870,
+          "pools": [
+            "0x367f70f096068468a0fbceaefa6e892adc5b55cceee9cf4117f938a8d1198b99",
+            "0x432733840e61898919abd6850d94e2a708621d82fa84656cea0db33142f610a3",
+            "0xace7e9e3716679aa566f31c29bff430daf57108c6100807d921f7b60efe846d2"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 33.37,
+          "wall_clock_std_ms": 6.04,
+          "coefficient_of_variation_pct": 18.09,
+          "wall_clock_min_ms": 28.73,
+          "wall_clock_max_ms": 45.26
+        },
+        {
+          "sample_index": 957,
+          "pools": [
+            "0x3b0cbf0603ecc67b5fc9bb4fbb6ac9e08d3b2f406b63d1662a36063a7fe5e866",
+            "0x5766d807d63dba10a0e5e61740e8d46abe5429bd86b7d73d9ad99f41a902fe8b",
+            "0x98af93a1ddc28e293a5d51fd71f8541268d4b1824dd308a29083bee62aacef9a"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 29.12,
+          "wall_clock_std_ms": 1.6,
+          "coefficient_of_variation_pct": 5.5,
+          "wall_clock_min_ms": 26.38,
+          "wall_clock_max_ms": 30.98
+        },
+        {
+          "sample_index": 1044,
+          "pools": [
+            "0x3f82cba4969c75f7b2f0dce9af3ac8a44c107099",
+            "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "0xc1173d3133e0eccd4099b0c98c04b68ef41465a7"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 34.04,
+          "wall_clock_std_ms": 8.03,
+          "coefficient_of_variation_pct": 23.57,
+          "wall_clock_min_ms": 28.69,
+          "wall_clock_max_ms": 49.98
+        },
+        {
+          "sample_index": 1131,
+          "pools": [
+            "0x4787de06472c7e3dced322d4f497091f5cedef81",
+            "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+            "0xd8b750f564321ce68b4b3d8498616da96fad798d"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 32.21,
+          "wall_clock_std_ms": 2.07,
+          "coefficient_of_variation_pct": 6.44,
+          "wall_clock_min_ms": 29.3,
+          "wall_clock_max_ms": 35.02
+        },
+        {
+          "sample_index": 1218,
+          "pools": [
+            "0x508ab5b7a7b447598017eba58530c2a2a5d647b8074a2dc85aa533dfbed4d543",
+            "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6",
+            "0xd78480cafef722d75519e13b9f516e5704d0d659"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 33.7,
+          "wall_clock_std_ms": 1.53,
+          "coefficient_of_variation_pct": 4.55,
+          "wall_clock_min_ms": 31.15,
+          "wall_clock_max_ms": 35.35
+        },
+        {
+          "sample_index": 1305,
+          "pools": [
+            "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "0x8cb787e6c315d464775289bad00fdd67d53ecb3d",
+            "0xca2734c70e3c348edcda36a6478c9275a0ff0c90"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 29.29,
+          "wall_clock_std_ms": 4.77,
+          "coefficient_of_variation_pct": 16.28,
+          "wall_clock_min_ms": 25.47,
+          "wall_clock_max_ms": 38.6
+        },
+        {
+          "sample_index": 1392,
+          "pools": [
+            "0x54f7883914619af9105355bf83ed678bcf9f63560218ac61c9963b9503d0ba32",
+            "0xa32a077a3e9d1ce561ec2a4b136db701a3166195455da4d8d364d6189443afe1",
+            "0xa8b250a0653e7cb2a0ba949842a402c7eb819f3f4164426ba6ee40a24cf6fb84"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 28.92,
+          "wall_clock_std_ms": 2.97,
+          "coefficient_of_variation_pct": 10.26,
+          "wall_clock_min_ms": 26.01,
+          "wall_clock_max_ms": 33.98
+        },
+        {
+          "sample_index": 1479,
+          "pools": [
+            "0x65ce976b6ab72f9533b4daf53c8de15dfecd408b",
+            "0xcc1d4132cee3fd8ed72b98cdd3350a01ecd9c668",
+            "0xe2b46c905e12ab8e2f864e4821a4325884c1b126"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 29.05,
+          "wall_clock_std_ms": 2.4,
+          "coefficient_of_variation_pct": 8.25,
+          "wall_clock_min_ms": 26.0,
+          "wall_clock_max_ms": 31.51
+        },
+        {
+          "sample_index": 1566,
+          "pools": [
+            "0x7a35168956f129c032ec035cc47383a605a71df0",
+            "0x8be28cece17f0a982b8c289d55b84cd476624860",
+            "0xd7291ee5956d53a0318cefcfb0e64d792b106992"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 26.98,
+          "wall_clock_std_ms": 1.66,
+          "coefficient_of_variation_pct": 6.16,
+          "wall_clock_min_ms": 25.5,
+          "wall_clock_max_ms": 30.1
+        },
+        {
+          "sample_index": 1653,
+          "pools": [
+            "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6",
+            "0xd30e44aae604b42a63f6f9a8109fd0408f35b9fb",
+            "0xf50a897ae1b4dfdac5a8d573f0d0f59c75832b7832b7e631e1192d1e64019039"
+          ],
+          "repeats": 5,
+          "keys_discovered_count": 64,
+          "set_identical": false,
+          "order_identical": false,
+          "wall_clock_mean_ms": 36.05,
+          "wall_clock_std_ms": 3.57,
+          "coefficient_of_variation_pct": 9.9,
+          "wall_clock_min_ms": 30.9,
+          "wall_clock_max_ms": 40.61
+        }
+      ]
+    }
   },
-  "assembled_verdict": "分母四层严格分离: 1) 3-swap总体 n=6640 笔 (已知净额 6610 笔, 净额 $1584.87 USD); 2) 有效3币3池闭环 n=6411 笔 (占总数 96.55%, 排除元数据缺失未闭环 229 笔); 3) 工程白名单子集 n=4308 笔 (占闭环 67.2%); 4) 标准V3工厂子集 n=155 笔 (与T010_INTERIM 155笔完全一致, 净额 $10.86 USD), 标准Uniswap clean无Hook子集 n=1756 笔; 因果状态子分母: n=0 笔 (判定: DEGENERATE, 原因: 分母为0 (n=0)，判定退化，排除出总裁决，无法计算发现率); 真实引擎候选发现: 基于1359白名单池完整图在因果touched输入下(budget=64), 真实候选发现率=48.9786% (2110/4308), 预算耗尽率=100.0%, Mac时钟耗时 P50=94.96 μs, P99=1016.33 μs; 精确报价发现率: UNKNOWN (无法折算，原因是离线环境未导出逐块三池动态reserve/tick状态，禁止伪造quote); 对手成交块时间差: UNKNOWN (无法折算，原因是历史语料缺精确区块头timestamp，禁止假定每块100ms换算);"
+  "assumptions": {
+    "hypothetical_anchor": {
+      "rule": "block_number - 1",
+      "assumed_block_delta": 1,
+      "is_empirical": false,
+      "status": "ASSUMPTION_ONLY_NOT_EMPIRICAL",
+      "reason": "历史离线语料未录制自身前置评估绝对时刻与块触发log，实测delta无法取证标记为UNKNOWN；delta=1仅为理论分析假设，严禁断言为实测delta1"
+    },
+    "conditional_topology_touch": {
+      "rule": "假定对手成交所触及的3个池作为当前块触发池",
+      "is_empirical": true,
+      "status": "CONDITIONAL_EXPERIMENT_ONLY",
+      "reason": "仅为receipt条件拓扑能力测试，不能等同于同块/qb+1真实因果发现率"
+    },
+    "census_causal_join": {
+      "rule": "同窗外部交易触发raw日志因果连接",
+      "is_empirical": false,
+      "status": "UNKNOWN_DEGENERATE",
+      "reason": "离线语料缺失全链同窗原始日志流，分母退化为0 (n=0, DEGENERATE)，因果join无法成立"
+    }
+  },
+  "assembled_verdict": "分母四层严格分离: 1) 3-swap总体 n=6640 笔 (已知净额 6610 笔, 净额 $1584.87 USD); 2) 有效3币3池闭环 n=6411 笔 (占总数 96.55%, 另有元数据缺失交易 229 笔标记为 UNKNOWN 闭环, 严禁称证明非闭环); 3) 历史已知池扩展图支持子集 n=4308 笔 (占闭环 67.2%); 4) 标准V3工厂纯子集 n=155 笔 (与T010_INTERIM 155笔已知净额完全一致, 差值 0, 净额 $10.86 USD), 标准Uniswap clean无Hook子集 n=1756 笔; 生产驻留图核覆盖: 生产驻留图(Uniswap Clean核)覆盖白名单交易 1425/4308 笔 (33.078%), 其余 2883 笔为第三方分叉/定制池, 严禁给1359扩展图冒称生产发现率; 两套假设严格分离: 假设1(历史receipt三池触碰条件拓扑实验)在1359池扩展图上调用真实Rust CLI: budget=64 候选发现率=16.597% (715/4308), 截断率=100.0%; 假设2(块级因果流触发)离线缺少全量事件流, 分母 n=0 (判定: DEGENERATE, 状态: UNKNOWN, 严禁将对手成交池当作提前已知触发); 因果状态子分母: n=0 笔 (判定: DEGENERATE, 原因: 分母为0 (n=0)，判定退化，排除出总裁决，无法计算发现率); 真实Rust CLI 3档预算对照: budget=64 发现率=16.597% (截断率=100.0%, 冷启动Wall P50=48.01 ms, Rust CPU enum=UNKNOWN); budget=128 发现率=33.8208% (截断率=100.0%, 冷启动Wall P50=49.3 ms); budget=256 发现率=41.2256% (截断率=100.0%, 冷启动Wall P50=53.18 ms); 精确报价发现率: UNKNOWN (无法折算，原因是离线环境未导出逐块三池动态reserve/tick状态，禁止伪造quote); 自身评估anchor与块差: 实测块差为 UNKNOWN (无法折算，原因是离线历史语料未录制我方引擎前置评估时钟与真实自身评估anchor，不允许断言实测delta1；假设anchor=block-1单独列为分析假设: assumed_delta=1); 竞争时间差: UNKNOWN (无法折算，原因是历史语料缺逐块原始接收时钟与我方前置anchor时间戳，严禁交易块减segment起点假冒竞争时间差); C2不确定性测量: 重复启动5次测得输出集合确定性状态为 SET_STABLE_ORDER_VARIABLE."
 }

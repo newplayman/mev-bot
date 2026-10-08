@@ -1,0 +1,27 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3
+cachedir: .pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-b
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collecting ... collected 17 items
+
+tests/test_w3leg_replay.py::test_frozen_c_engine_binary_sha256 PASSED    [  5%]
+tests/test_w3leg_replay.py::test_1359_watchlist_hash_and_completeness PASSED [ 11%]
+tests/test_w3leg_replay.py::test_missing_metadata_unknown_closure PASSED [ 17%]
+tests/test_w3leg_replay.py::test_hypotheses_separation PASSED            [ 23%]
+tests/test_w3leg_replay.py::test_rust_cli_real_execution_three_budgets PASSED [ 29%]
+tests/test_w3leg_replay.py::test_rotation_normalization_same_direction PASSED [ 35%]
+tests/test_w3leg_replay.py::test_reverse_cycle_independent_isolation PASSED [ 41%]
+tests/test_w3leg_replay.py::test_three_swap_non_closed_cycle_rejection PASSED [ 47%]
+tests/test_w3leg_replay.py::test_duplicate_pools_rejection PASSED        [ 52%]
+tests/test_w3leg_replay.py::test_duplicate_tokens_rejection PASSED       [ 58%]
+tests/test_w3leg_replay.py::test_anchor_block_delta_provenance_and_assumption_isolation PASSED [ 64%]
+tests/test_w3leg_replay.py::test_causal_state_unknown_degenerate PASSED  [ 70%]
+tests/test_w3leg_replay.py::test_nonce_txhash_single_order_reconciliation PASSED [ 76%]
+tests/test_w3leg_replay.py::test_unbiased_cold_startup_timing_and_unknown_cpu_enum PASSED [ 82%]
+tests/test_w3leg_replay.py::test_production_resident_coverage_isolation PASSED [ 88%]
+tests/test_w3leg_replay.py::test_cli_evidence_retention_completeness PASSED [ 94%]
+tests/test_w3leg_replay.py::test_c2_sample_uncertainty_benchmark_empirics PASSED [100%]
+
+============================== 17 passed in 0.28s ==============================
