@@ -981,10 +981,37 @@ async def test_packaged_supervisor_subprocess_loopback_readiness_rpc_and_stop(pe
             final = json.loads((package_root / "gate_final.json").read_text(encoding="utf-8"))
             assert final["reason"] == "INTERRUPT_SIGNAL_15"
             assert final["children"] and all(child["exit"] is not None for child in final["children"].values())
+
+            # Reuse the unpacked package for a second bounded run; a local test marker must stop only its own tree.
+            p4_run = package_root / "p4_window_case"
+            p4_run.mkdir()
+            p4_marker = p4_run / "P4_WINDOW"
+            p4_proc = subprocess.Popen([
+                sys.executable, str(supervisor), "--work-dir", str(p4_run), "--p4-path", str(p4_marker),
+                "--node-ws", f"ws://127.0.0.1:{ws_port}", "--upstream-rpc", f"http://127.0.0.1:{upstream_port}",
+                "--port", str(gate_port), "--duration-s", "30", "--prep-margin-s", "0", "--test-mode",
+                "--mock-log-file", str(mock_log), "--feed-source-proof", str(proof_path),
+                "--disk-check-path", "/Volumes/My Passport",
+            ], cwd=package_root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            p4_ready = p4_run / "gate_readiness.json"
+            p4_deadline = time.monotonic() + 15
+            while time.monotonic() < p4_deadline and not p4_ready.exists() and p4_proc.poll() is None:
+                await asyncio.sleep(0.1)
+            assert p4_proc.poll() is None and p4_ready.exists()
+            p4_marker.write_text("local test trigger\n", encoding="utf-8")
+            assert p4_proc.wait(timeout=10) == 1
+            p4_final = json.loads((p4_run / "gate_final.json").read_text(encoding="utf-8"))
+            assert p4_final["reason"] == "P4_WINDOW_DETECTED"
+            assert p4_final["p4_detected"] is True
+            assert p4_final["children"] and all(child["exit"] is not None for child in p4_final["children"].values())
+            assert (p4_run / "P4_SEEN").exists()
         finally:
             if proc.poll() is None:
                 proc.send_signal(15)
                 proc.wait(timeout=10)
+            if "p4_proc" in locals() and p4_proc.poll() is None:
+                p4_proc.send_signal(15)
+                p4_proc.wait(timeout=10)
             upstream_srv.shutdown()
 
 
