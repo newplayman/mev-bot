@@ -382,6 +382,7 @@ struct PoolTypeProfile {
     candidate_ns: Vec<u64>,
     judge_ns: Vec<u64>,
     two_leg_estimate_ns: Vec<u64>,
+    quote_window_clone_ns: Vec<u64>,
 }
 
 /// Opt-in, bounded timings. Samples are collected in memory and serialized once after replay;
@@ -423,7 +424,10 @@ impl PipelineProfile {
             ProfileStage::Candidate => bucket.candidate_ns.push(elapsed_ns),
             ProfileStage::Judge => bucket.judge_ns.push(elapsed_ns),
             ProfileStage::TwoLegEstimate => bucket.two_leg_estimate_ns.push(elapsed_ns),
-            ProfileStage::StateApply | ProfileStage::PairClosure | ProfileStage::FingerprintCache => unreachable!("batch stages are recorded separately"),
+            ProfileStage::QuoteWindowClone => bucket.quote_window_clone_ns.push(elapsed_ns),
+            ProfileStage::StateApply | ProfileStage::WorkerResultDrain | ProfileStage::LogStateApply |
+            ProfileStage::MarketRefsRefresh | ProfileStage::PairClosure | ProfileStage::FingerprintCache =>
+                unreachable!("batch stages are recorded separately"),
         }
         self.sample_count += 1;
     }
@@ -445,7 +449,8 @@ impl PipelineProfile {
             buckets.insert(key.clone(), serde_json::json!({
                 "candidate":stats(&samples.candidate_ns),
                 "judge_pair":stats(&samples.judge_ns),
-                "two_leg_estimate":stats(&samples.two_leg_estimate_ns)
+                "two_leg_estimate":stats(&samples.two_leg_estimate_ns),
+                "quote_window_clone":stats(&samples.quote_window_clone_ns)
             }));
         }
         let batch_stages: serde_json::Map<String, serde_json::Value> = self.batch_stages.iter()
@@ -460,6 +465,15 @@ impl PipelineProfile {
             "enabled":self.enabled,
             "sampling":"exact timings until global cap; overflow samples omitted and reported",
             "percentile":"index floor((n-1)*p/100), no interpolation",
+            "timing_scopes":{
+                "state_apply_and_worker_drain":"worker result pump, recorded-job/state application, and market refresh inclusive",
+                "worker_result_drain":"pump_bootstrap_results call only",
+                "apply_log_state_at_including_recorded_jobs":"sum of apply_log_state_at calls; includes recorded jobs where configured",
+                "market_refs_refresh_calls":"sum of maybe_refresh_market_refs calls following applied logs",
+                "quote_window_clone":"quote_windows HashMap construction and to_quote_window conversions; excludes quote-meta conversion",
+                "two_leg_estimate":"local_prescreen_estimate call; both direction/grid work combined, not per-leg timing",
+                "slowest_two_leg_estimates_top20":"top 20 full local_prescreen_estimate durations with pool identities and result grid counts"
+            },
             "max_samples":PIPELINE_PROFILE_MAX_SAMPLES,
             "max_raw_sample_payload_bytes":PIPELINE_PROFILE_MAX_SAMPLES * std::mem::size_of::<u64>(),
             "sample_count":self.sample_count,
@@ -485,12 +499,18 @@ impl PipelineProfile {
 }
 
 #[derive(Clone, Copy)]
-enum ProfileStage { Candidate, Judge, TwoLegEstimate, StateApply, PairClosure, FingerprintCache }
+enum ProfileStage {
+    Candidate, Judge, TwoLegEstimate, QuoteWindowClone,
+    StateApply, WorkerResultDrain, LogStateApply, MarketRefsRefresh, PairClosure, FingerprintCache,
+}
 
 impl ProfileStage {
     fn batch_name(self) -> Option<&'static str> {
         match self {
             Self::StateApply => Some("state_apply_and_worker_drain"),
+            Self::WorkerResultDrain => Some("worker_result_drain"),
+            Self::LogStateApply => Some("apply_log_state_at_including_recorded_jobs"),
+            Self::MarketRefsRefresh => Some("market_refs_refresh_calls"),
             Self::PairClosure => Some("touched_pair_closure"),
             Self::FingerprintCache => Some("fingerprint_cache_build"),
             _ => None,
@@ -2047,9 +2067,13 @@ impl<'w> Pipeline<'w> {
         self.batch_touched_pools = Some(HashSet::new());
         self.batch_market_changed = false;
         let state_apply_started = self.pipeline_profile.enabled.then(std::time::Instant::now);
+        let worker_drain_started = self.pipeline_profile.enabled.then(std::time::Instant::now);
         // Worker completions are part of this batch's state boundary, even for a complete empty
         // canonical response. Legacy still pumps only at its original per-log points.
         self.pump_bootstrap_results();
+        if let Some(started) = worker_drain_started {
+            self.pipeline_profile.record("batch", ProfileStage::WorkerResultDrain, elapsed_ns(started));
+        }
         // Empty canonical responses are valid, but do not fabricate an anchor log/tx identity.
         let Some(anchor) = batch.logs().last().map(|entry| entry.log.clone()) else {
             let touched = self.batch_touched_pools.take().unwrap();
@@ -2063,28 +2087,47 @@ impl<'w> Pipeline<'w> {
             if let Some(started) = state_apply_started {
                 self.pipeline_profile.record("batch", ProfileStage::StateApply, elapsed_ns(started));
             }
+            if self.pipeline_profile.enabled {
+                self.pipeline_profile.record("batch", ProfileStage::LogStateApply, 0);
+                self.pipeline_profile.record("batch", ProfileStage::MarketRefsRefresh, 0);
+            }
             if self.block_final_runtime_enabled {
                 self.advance_window_coverage(batch.block())?;
                 self.last_completed_canonical_block = Some(batch.block());
             }
             return Ok(result);
         };
+        let mut log_state_apply_ns = 0u64;
+        let mut market_refs_refresh_ns = 0u64;
         for entry in batch.logs() {
             if self.scheduled_apply_mode { self.pending_apply_jobs = entry.applied_jobs.clone(); }
             // Preserve raw acquisition stamps while using a separate monotonic application
             // clock: the next block may arrive during the previous block's RPC verification.
             application_ns = application_ns.max(entry.log.recv_ns.unwrap());
             application_wall = application_wall.max(entry.log.recv_wall.unwrap());
-            if let LogOutcome::Applied { pool, .. } = self.apply_log_state_at(&entry.log, Some((application_ns, application_wall))) {
+            let apply_started = self.pipeline_profile.enabled.then(std::time::Instant::now);
+            let apply_outcome = self.apply_log_state_at(&entry.log, Some((application_ns, application_wall)));
+            if let Some(started) = apply_started {
+                log_state_apply_ns = log_state_apply_ns.saturating_add(elapsed_ns(started));
+            }
+            if let LogOutcome::Applied { pool, .. } = apply_outcome {
                 self.batch_touched_pools.as_mut().unwrap().insert(pool);
                 result.applied_logs += 1;
                 // Explicit batch mode advances market scheduling after state application. Legacy
                 // still refreshes only after the original per-log evaluation/early-return rules.
+                let market_refresh_started = self.pipeline_profile.enabled.then(std::time::Instant::now);
                 self.maybe_refresh_market_refs();
+                if let Some(started) = market_refresh_started {
+                    market_refs_refresh_ns = market_refs_refresh_ns.saturating_add(elapsed_ns(started));
+                }
             }
         }
         if let Some(started) = state_apply_started {
             self.pipeline_profile.record("batch", ProfileStage::StateApply, elapsed_ns(started));
+        }
+        if self.pipeline_profile.enabled {
+            self.pipeline_profile.record("batch", ProfileStage::LogStateApply, log_state_apply_ns);
+            self.pipeline_profile.record("batch", ProfileStage::MarketRefsRefresh, market_refs_refresh_ns);
         }
         let mut touched = self.batch_touched_pools.take().unwrap();
         touched.extend(std::mem::take(&mut self.worker_dirty_pools));
@@ -2839,12 +2882,17 @@ impl<'w> Pipeline<'w> {
             .tax_cache
             .lookup(&tok_base, meta_c, meta_e, &cheap_canon, &exp_canon);
 
+        let quote_windows_started = self.pipeline_profile.enabled.then(std::time::Instant::now);
         let mut quote_windows = HashMap::new();
         if let Some(we) = self.lss.windows.get(&cheap_canon) {
             quote_windows.insert(cheap_canon.clone(), we.to_quote_window());
         }
         if let Some(we) = self.lss.windows.get(&exp_canon) {
             quote_windows.insert(exp_canon.clone(), we.to_quote_window());
+        }
+        if let Some(started) = quote_windows_started {
+            let pool_types = self.pool_type_pair(&sig.pool_cheap, &sig.pool_expensive);
+            self.pipeline_profile.record(&pool_types, ProfileStage::QuoteWindowClone, elapsed_ns(started));
         }
         let q_meta_c = to_quote_meta(sig.pool_cheap, meta_c);
         let q_meta_e = to_quote_meta(sig.pool_expensive, meta_e);
@@ -3092,13 +3140,15 @@ mod block_final_tests {
             profile.record("v2+v3", ProfileStage::Candidate, ns);
         }
         profile.record("batch", ProfileStage::PairClosure, 250);
+        profile.record("v2+v3", ProfileStage::QuoteWindowClone, 25);
         let report = profile.report();
-        assert_eq!(report["sample_count"], 102);
+        assert_eq!(report["sample_count"], 103);
         assert_eq!(report["overflow_count"], 0);
         assert_eq!(report["pool_type_pairs"]["v2+v3"]["candidate"]["n"], 101);
         assert_eq!(report["pool_type_pairs"]["v2+v3"]["candidate"]["p50_ns"], 51);
         assert_eq!(report["pool_type_pairs"]["v2+v3"]["candidate"]["p99_ns"], 100);
         assert_eq!(report["pool_type_pairs"]["v2+v3"]["candidate"]["max_ns"], 101);
+        assert_eq!(report["pool_type_pairs"]["v2+v3"]["quote_window_clone"]["p50_ns"], 25);
         assert_eq!(report["batch_stages"]["touched_pair_closure"]["n"], 1);
     }
 
