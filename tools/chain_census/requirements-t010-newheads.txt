@@ -1,0 +1,3 @@
+# Optional runtime dependency for --head-source nitro-ws (default HTTP polling is stdlib-only).
+# This environment's tested implementation is websockets 15.0.1; do not install on a node as part of offline preparation.
+websockets==15.0.1

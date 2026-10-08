@@ -17,12 +17,15 @@ tools/chain_census/t010_tri_observer.py -- T010 真实连续三池只读 Observe
 from __future__ import annotations
 
 import argparse
+import asyncio
 import hashlib
 import json
 import math
 import os
+import queue
 import shutil
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -52,6 +55,8 @@ except ImportError as e:
 Q96 = 1 << 96
 CHAIN_ID_EXPECTED = 4663
 CHAIN_ID_HEX_EXPECTED = "0x1237"
+NITRO_NEWHEADS_WS_URL = "ws://127.0.0.1:8548"
+NEWHEADS_QUEUE_MAXSIZE = 3
 
 # 三池物理环路代币与池子拓扑 (Top-1 Ramses 真实三池)
 TOKEN_A = "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
@@ -359,6 +364,10 @@ class BlockState:
     evaluation_start_time_wall: float = 0.0
     consumer_lag_s: float = 0.0
     capture_latency_ms: Optional[float] = None
+    head_received_time_monotonic: Optional[float] = None
+    evaluation_start_time_monotonic: Optional[float] = None
+    queue_delay_s: Optional[float] = None
+    head_source_evidence: Optional[Dict[str, Any]] = None
     is_synthetic: bool = False
     synthetic_marker: Optional[str] = None
     raw_calls: List[Dict[str, Any]] = field(default_factory=list)
@@ -820,6 +829,254 @@ class ResourceGuardError(Exception):
     pass
 
 
+class NewHeadsStreamError(ResourceGuardError):
+    """A local WS newHeads stream ended or violated the bounded queue contract."""
+
+
+def parse_newheads_notification(raw_message: str, expected_subscription_id: str) -> Dict[str, Any]:
+    """Validate one newHeads notification and preserve its exact frame text."""
+    try:
+        message = json.loads(raw_message)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise NewHeadsStreamError(f"WS_FRAME_JSON_INVALID: {exc}") from exc
+    if not isinstance(message, dict) or message.get("method") != "eth_subscription":
+        raise NewHeadsStreamError("WS_UNEXPECTED_FRAME: expected eth_subscription notification")
+    params = message.get("params")
+    if not isinstance(params, dict) or params.get("subscription") != expected_subscription_id:
+        raise NewHeadsStreamError("WS_SUBSCRIPTION_ID_MISMATCH")
+    header = params.get("result")
+    if not isinstance(header, dict):
+        raise NewHeadsStreamError("WS_NEWHEADS_RESULT_NOT_OBJECT")
+    try:
+        number = int(str(header["number"]), 0)
+        timestamp = int(str(header["timestamp"]), 0)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise NewHeadsStreamError("WS_NEWHEADS_NUMBER_OR_TIMESTAMP_INVALID") from exc
+    block_hash = str(header.get("hash", "")).lower()
+    parent_hash = str(header.get("parentHash", "")).lower()
+    if number <= 0 or timestamp <= 0:
+        raise NewHeadsStreamError("WS_NEWHEADS_NUMBER_OR_TIMESTAMP_NONPOSITIVE")
+    for label, value in (("hash", block_hash), ("parentHash", parent_hash)):
+        if len(value) != 66 or not value.startswith("0x") or any(c not in "0123456789abcdef" for c in value[2:]):
+            raise NewHeadsStreamError(f"WS_NEWHEADS_{label.upper()}_INVALID")
+    return {"header": header, "number": number, "hash": block_hash, "parent_hash": parent_hash,
+            "raw_frame": raw_message}
+
+
+def _newheads_guard_check(
+    gate_path: Path,
+    health_path: Path,
+    p4_path: Path,
+    expected_source_sha: str,
+    expected_owner: str,
+    expected_helper_sha: str,
+    expected_run: str,
+    identity_provider=None,
+) -> Dict[str, Any]:
+    guard = check_gate_and_p4_guards(
+        gate_path=gate_path, health_path=health_path, p4_path=p4_path,
+        expected_source_sha=expected_source_sha, expected_owner=expected_owner,
+        expected_helper_sha=expected_helper_sha, expected_run=expected_run,
+        identity_provider=identity_provider,
+    )
+    if not guard["network_allowed"]:
+        raise NewHeadsStreamError(f"WS_GUARD_FAIL_CLOSED: {guard['reason']}")
+    check_disk_and_resource_guards(strict_node_root85=True)
+    return guard
+
+
+class NitroNewHeadsStream:
+    """Single-connection, local-only WS producer with a strict bounded queue."""
+
+    def __init__(
+        self,
+        *,
+        url: str,
+        deadline_epoch: float,
+        gate_path: Path,
+        health_path: Path,
+        p4_path: Path,
+        expected_source_sha: str,
+        expected_owner: str,
+        expected_helper_sha: str,
+        expected_run: str,
+        identity_provider=None,
+        queue_maxsize: int = NEWHEADS_QUEUE_MAXSIZE,
+        max_notifications: int = 3,
+    ) -> None:
+        if url != NITRO_NEWHEADS_WS_URL:
+            raise ValueError(f"NEWHEADS_URL_MUST_BE_LOCAL_NITRO: expected {NITRO_NEWHEADS_WS_URL}")
+        if type(queue_maxsize) is not int or queue_maxsize <= 0:
+            raise ValueError("NEWHEADS_QUEUE_MAXSIZE_MUST_BE_POSITIVE")
+        if type(max_notifications) is not int or not 1 <= max_notifications <= 3:
+            raise ValueError("NEWHEADS_NOTIFICATION_WINDOW_MUST_BE_IN_[1,3]")
+        if queue_maxsize < max_notifications:
+            raise ValueError("NEWHEADS_QUEUE_MUST_HOLD_COMPLETE_PLANNED_WINDOW")
+        self.url = url
+        self.deadline_epoch = float(deadline_epoch)
+        self.gate_path = Path(gate_path)
+        self.health_path = Path(health_path)
+        self.p4_path = Path(p4_path)
+        self.expected_source_sha = expected_source_sha
+        self.expected_owner = expected_owner
+        self.expected_helper_sha = expected_helper_sha
+        self.expected_run = expected_run
+        self.identity_provider = identity_provider
+        self.queue_maxsize = queue_maxsize
+        self.max_notifications = max_notifications
+        self._queue: queue.Queue[Dict[str, Any]] = queue.Queue(maxsize=queue_maxsize)
+        self._thread: Optional[threading.Thread] = None
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._task: Optional[asyncio.Task] = None
+        self._ready = threading.Event()
+        self._stop = threading.Event()
+        self._failure: Optional[str] = None
+        self._metadata: Dict[str, Any] = {
+            "transport": "websocket", "url": url,
+            "subscription_method": "eth_subscribe", "subscription_params": ["newHeads"],
+            "queue_capacity": queue_maxsize, "queue_max_observed": 0,
+            "planned_notifications": max_notifications,
+            "notifications_received": 0, "failure": None, "queue_overflow_evidence": None,
+            "planned_window_complete": False,
+        }
+
+    def _guard(self) -> Dict[str, Any]:
+        return _newheads_guard_check(
+            self.gate_path, self.health_path, self.p4_path,
+            self.expected_source_sha, self.expected_owner,
+            self.expected_helper_sha, self.expected_run,
+            identity_provider=self.identity_provider,
+        )
+
+    def start(self, ready_timeout_s: float = 4.0) -> None:
+        if self._thread is not None:
+            raise NewHeadsStreamError("WS_STREAM_ALREADY_STARTED")
+        self._thread = threading.Thread(target=self._thread_main, name="t010-newheads-local-ws", daemon=True)
+        self._thread.start()
+        if not self._ready.wait(timeout=ready_timeout_s):
+            self.close()
+            raise NewHeadsStreamError("WS_SUBSCRIBE_ACK_TIMEOUT")
+        if self._failure:
+            raise NewHeadsStreamError(self._failure)
+
+    def _thread_main(self) -> None:
+        try:
+            asyncio.run(self._run())
+        except BaseException as exc:
+            if not isinstance(exc, asyncio.CancelledError):
+                self._set_failure(f"WS_STREAM_EXCEPTION: {type(exc).__name__}: {exc}")
+        finally:
+            self._ready.set()
+
+    def _set_failure(self, reason: str) -> None:
+        if self._failure is None:
+            self._failure = reason
+            self._metadata["failure"] = reason
+
+    async def _run(self) -> None:
+        self._loop = asyncio.get_running_loop()
+        self._task = asyncio.current_task()
+        try:
+            self._guard()  # exact process/health/P4/root check immediately before WS connect
+            import websockets  # optional runtime dependency, loaded only for --head-source nitro-ws
+
+            open_timeout = min(2.0, max(0.1, self.deadline_epoch - time.time()))
+            async with websockets.connect(
+                self.url, open_timeout=open_timeout, close_timeout=1.0,
+                ping_interval=None, max_size=65536, max_queue=1, proxy=None,
+            ) as ws:
+                self._guard()  # recheck immediately before the subscription request
+                subscribe_request = {"jsonrpc": "2.0", "id": 1, "method": "eth_subscribe", "params": ["newHeads"]}
+                self._metadata["subscription_request"] = subscribe_request
+                await ws.send(json.dumps(subscribe_request, separators=(",", ":")))
+                remaining = self.deadline_epoch - time.time()
+                if remaining <= 0:
+                    raise NewHeadsStreamError("WS_DEADLINE_BEFORE_SUBSCRIBE_ACK")
+                ack_raw = await asyncio.wait_for(ws.recv(), timeout=min(2.0, remaining))
+                try:
+                    ack = json.loads(ack_raw)
+                except (TypeError, json.JSONDecodeError) as exc:
+                    raise NewHeadsStreamError(f"WS_SUBSCRIBE_ACK_INVALID_JSON: {exc}") from exc
+                if not isinstance(ack, dict) or ack.get("id") != 1 or not isinstance(ack.get("result"), str):
+                    raise NewHeadsStreamError("WS_SUBSCRIBE_ACK_INVALID")
+                if ack.get("error") is not None:
+                    raise NewHeadsStreamError("WS_SUBSCRIBE_ACK_ERROR")
+                subscription_id = ack["result"]
+                self._metadata["subscription_id"] = subscription_id
+                self._metadata["subscription_ack"] = ack
+                self._ready.set()
+
+                while not self._stop.is_set():
+                    self._guard()  # health/process/P4/root checked before each receive wait
+                    remaining = self.deadline_epoch - time.time()
+                    if remaining <= 0:
+                        raise NewHeadsStreamError("WS_HEAD_STREAM_DEADLINE")
+                    try:
+                        raw_frame = await asyncio.wait_for(ws.recv(), timeout=remaining)
+                    except asyncio.TimeoutError as exc:
+                        raise NewHeadsStreamError("WS_HEAD_STREAM_TIMEOUT") from exc
+                    arrival_wall = time.time()
+                    arrival_monotonic = time.monotonic()
+                    self._guard()  # a received head is not consumed if its guard became stale
+                    if not isinstance(raw_frame, str):
+                        raise NewHeadsStreamError("WS_FRAME_NOT_TEXT")
+                    parsed = parse_newheads_notification(raw_frame, subscription_id)
+                    envelope = {**parsed, "subscription_id": subscription_id,
+                                "arrival_wall": arrival_wall, "arrival_monotonic": arrival_monotonic}
+                    try:
+                        self._queue.put_nowait(envelope)
+                    except queue.Full as exc:
+                        self._metadata["queue_overflow_evidence"] = {
+                            "block_number": parsed["number"], "block_hash": parsed["hash"],
+                            "arrival_wall": arrival_wall, "arrival_monotonic": arrival_monotonic,
+                            "queue_capacity": self.queue_maxsize,
+                        }
+                        raise NewHeadsStreamError("NEWHEADS_QUEUE_OVERFLOW_STOP") from exc
+                    self._metadata["notifications_received"] += 1
+                    self._metadata["queue_max_observed"] = max(
+                        self._metadata["queue_max_observed"], self._queue.qsize())
+                    if self._metadata["notifications_received"] >= self.max_notifications:
+                        self._metadata["planned_window_complete"] = True
+                        return  # first planned N notices only; close without reading later heads
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            self._set_failure(str(exc) if isinstance(exc, NewHeadsStreamError)
+                              else f"WS_DISCONNECTED_OR_ERROR: {type(exc).__name__}: {exc}")
+        finally:
+            self._ready.set()
+
+    def get(self, deadline_epoch: float) -> Dict[str, Any]:
+        while True:
+            if self._failure:
+                raise NewHeadsStreamError(self._failure)
+            remaining = float(deadline_epoch) - time.time()
+            if remaining <= 0:
+                raise NewHeadsStreamError("OBSERVER_DEADLINE_WAITING_FOR_NEWHEADS")
+            try:
+                return self._queue.get(timeout=min(remaining, 0.05))
+            except queue.Empty:
+                if self._thread is not None and not self._thread.is_alive():
+                    if self._failure:
+                        raise NewHeadsStreamError(self._failure)
+                    raise NewHeadsStreamError("WS_STREAM_ENDED_WITHOUT_HEAD")
+
+    def snapshot(self) -> Dict[str, Any]:
+        return {**self._metadata, "queue_depth_at_snapshot": self._queue.qsize(),
+                "failure": self._failure}
+
+    def raise_if_failed(self) -> None:
+        if self._failure:
+            raise NewHeadsStreamError(self._failure)
+
+    def close(self) -> None:
+        self._stop.set()
+        if self._loop is not None and self._task is not None and not self._task.done():
+            self._loop.call_soon_threadsafe(self._task.cancel)
+        if self._thread is not None and self._thread.is_alive():
+            self._thread.join(timeout=2.0)
+
+
 def check_disk_and_resource_guards(
     root_path: str = "/",
     data_path: Optional[str] = "/data",
@@ -1089,6 +1346,7 @@ def make_safe_rpc_call(
     identity_provider=None,
     own_stop_path: Optional[Path] = None,
     request_deadline_epoch: Optional[float] = None,
+    additional_stop_check=None,
 ) -> Tuple[Any, Dict[str, Any]]:
     """
     执行安全只读 JSON-RPC 调用：
@@ -1117,6 +1375,8 @@ def make_safe_rpc_call(
         raise PermissionError(f"RPC_METHOD_DENIED: {method} not in read-only allowlist")
     if not math.isfinite(float(timeout_s)) or not 0.0 < float(timeout_s) <= 2.0:
         raise ValueError("RPC_TIMEOUT_MUST_BE_FINITE_IN_(0,2]")
+    if additional_stop_check is not None:
+        additional_stop_check()
     if own_stop_path is not None and Path(own_stop_path).exists():
         raise ResourceGuardError("OWN_STOP_FILE_PRESENT")
     if request_deadline_epoch is not None:
@@ -1406,6 +1666,7 @@ def sample_three_pools_samehash(
     test_sizes: Optional[List[int]] = None,
     observed_head: Optional[Tuple[Dict[str, Any], Dict[str, Any]]] = None,
     request_deadline_epoch: Optional[float] = None,
+    additional_stop_check=None,
 ) -> Tuple[BlockState, BlockQuoteResult, Dict[str, Any]]:
     """
     真实采样当前最新区块的三池同 hash 状态：
@@ -1446,12 +1707,22 @@ def sample_three_pools_samehash(
         identity_provider=identity_provider,
         own_stop_path=own_stop_path,
         request_deadline_epoch=request_deadline_epoch,
+        additional_stop_check=additional_stop_check,
         )
     else:
         head_block, rec_head = observed_head
-    raw_calls.append(rec_head)
-    # HTTP evidence records when a complete latest-header response arrived; it does not claim WS newHeads delivery.
-    head_received_epoch = float(rec_head["response_completed_wall"])
+    is_ws_head = rec_head.get("head_source") == "WS_NEW_HEADS"
+    if is_ws_head:
+        # Keep fetch timing distinct from the registered evaluation_start clock.
+        # This evidence remains attached to rejected-head output if the lag guard fires.
+        rec_head["samehash_rpc_calls"] = raw_calls
+        rec_head["state_fetch_started_wall"] = time.time()
+        rec_head["state_fetch_started_monotonic"] = time.monotonic()
+    if not is_ws_head:
+        raw_calls.append(rec_head)
+    # WS arrival uses the producer's recv-completion clocks; HTTP retains its explicit response-completion evidence.
+    head_received_epoch = float(rec_head["arrival_wall"] if is_ws_head else rec_head["response_completed_wall"])
+    head_received_monotonic = float(rec_head["arrival_monotonic"]) if is_ws_head else None
 
     if not isinstance(head_block, dict):
         raise RuntimeError("HEAD_BLOCK_RESULT_NOT_OBJECT")
@@ -1477,6 +1748,7 @@ def sample_three_pools_samehash(
         identity_provider=identity_provider,
         own_stop_path=own_stop_path,
         request_deadline_epoch=request_deadline_epoch,
+        additional_stop_check=additional_stop_check,
     )
     raw_calls.append(rec_cid)
     chain_id = int(str(chain_id_hex), 0)
@@ -1501,6 +1773,7 @@ def sample_three_pools_samehash(
                 identity_provider=identity_provider,
                 own_stop_path=own_stop_path,
                 request_deadline_epoch=request_deadline_epoch,
+                additional_stop_check=additional_stop_check,
             )
             pool_raw_map[p_addr][g_name] = raw_hex
             raw_calls.append(rec)
@@ -1515,6 +1788,7 @@ def sample_three_pools_samehash(
         identity_provider=identity_provider,
         own_stop_path=own_stop_path,
         request_deadline_epoch=request_deadline_epoch,
+        additional_stop_check=additional_stop_check,
     )
     raw_calls.append(rec_post)
 
@@ -1526,10 +1800,27 @@ def sample_three_pools_samehash(
     if post_number != head_number:
         raise RuntimeError(f"CROSS_HASH_SPLIT: post_number {post_number} != head_number {head_number}")
 
+    if is_ws_head:
+        rec_head["state_fetch_completed_wall"] = time.time()
+        rec_head["state_fetch_completed_monotonic"] = time.monotonic()
+        rec_head["state_fetch_rpc_count"] = len(raw_calls)
+        rec_head["state_fetch_eth_call_count"] = sum(
+            1 for call in raw_calls if call.get("request", {}).get("method") == "eth_call")
+        rec_head["state_fetch_eth_call_duration_ms"] = sum(
+            float(call.get("duration_ms", 0.0)) for call in raw_calls
+            if call.get("request", {}).get("method") == "eth_call")
+
     # 5. 记录时间与因果 Consumer Lag
     sample_finished_epoch = time.time()
     evaluation_start_epoch = time.time()
-    consumer_lag_s = evaluation_start_epoch - head_received_epoch
+    evaluation_start_monotonic = time.monotonic()
+    consumer_lag_s = (evaluation_start_monotonic - head_received_monotonic
+                      if head_received_monotonic is not None
+                      else evaluation_start_epoch - head_received_epoch)
+    if is_ws_head:
+        rec_head["evaluation_start_wall"] = evaluation_start_epoch
+        rec_head["evaluation_start_monotonic"] = evaluation_start_monotonic
+        rec_head["consumer_lag_s"] = consumer_lag_s
     if not math.isfinite(consumer_lag_s) or consumer_lag_s < 0.0 or consumer_lag_s > 2.0:
         raise ResourceGuardError(f"CONSUMER_LAG_STOP: {consumer_lag_s}; required finite [0,2] seconds")
 
@@ -1589,6 +1880,10 @@ def sample_three_pools_samehash(
         head_received_time_wall=head_received_epoch,
         evaluation_start_time_wall=evaluation_start_epoch,
         consumer_lag_s=consumer_lag_s,
+        head_received_time_monotonic=head_received_monotonic,
+        evaluation_start_time_monotonic=evaluation_start_monotonic,
+        queue_delay_s=(float(rec_head["queue_delay_s"]) if is_ws_head else None),
+        head_source_evidence=(rec_head if is_ws_head else None),
         is_synthetic=False,
         raw_calls=raw_calls,
     )
@@ -1606,6 +1901,9 @@ def sample_three_pools_samehash(
 
     quote_finished_epoch = time.time()
     block_state.sample_finished_time_wall = quote_finished_epoch
+    if is_ws_head:
+        rec_head["quote_completed_wall"] = quote_finished_epoch
+        rec_head["quote_completed_monotonic"] = time.monotonic()
 
     quote_result = BlockQuoteResult(
         block_number=head_number,
@@ -1652,6 +1950,7 @@ def run_observer_loop(
     poll_interval_s: float = 0.05,
     out_dir: Optional[Path] = None,
     allow_loopback_test_port: bool = False,
+    head_provider: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """
     Observer 运行循环：
@@ -1685,8 +1984,10 @@ def run_observer_loop(
     quote_results: List[BlockQuoteResult] = []
     seen_hashes = set()
     sampling_gaps: List[Dict[str, Any]] = []
+    rejected_head_evidence: List[Dict[str, Any]] = []
     exit_reason = "RUNNING"
     stop_halted = False
+    head_provider_started = False
 
     test_sizes = [
         10,
@@ -1737,24 +2038,56 @@ def run_observer_loop(
             stop_halted = True
             break
 
-        # 尝试查询最新 head
+        # 读取已到达的 WS newHeads，或使用旧路径轮询 latest。
         try:
-            head_block, head_record = make_safe_rpc_call(
-                rpc_url, "eth_getBlockByNumber", ["latest", False],
-                gate_path=gate_marker_file,
-                health_path=health_file,
-                p4_path=p4_file,
-                expected_source_sha=expected_source_sha,
-                expected_owner=expected_owner,
-                expected_helper_sha=expected_helper_sha,
-                expected_run=expected_run,
-                identity_provider=identity_provider,
-                own_stop_path=own_stop_path,
-                request_deadline_epoch=deadline_epoch,
-                allow_loopback_test_port=allow_loopback_test_port,
-            )
+            if head_provider is not None:
+                if not head_provider_started:
+                    head_provider.start()
+                    head_provider_started = True
+                envelope = head_provider.get(deadline_epoch)
+                dequeued_wall = time.time()
+                dequeued_monotonic = time.monotonic()
+                queue_delay_s = dequeued_monotonic - float(envelope["arrival_monotonic"])
+                head_block = envelope["header"]
+                head_record = {
+                    "head_source": "WS_NEW_HEADS",
+                    "header": head_block,
+                    "raw_frame": envelope["raw_frame"],
+                    "subscription_id": envelope.get("subscription_id"),
+                    "arrival_wall": float(envelope["arrival_wall"]),
+                    "arrival_monotonic": float(envelope["arrival_monotonic"]),
+                    "dequeued_wall": dequeued_wall,
+                    "dequeued_monotonic": dequeued_monotonic,
+                    "queue_delay_s": queue_delay_s,
+                    "queue_depth_after_dequeue": head_provider.snapshot().get("queue_depth_at_snapshot"),
+                }
+                if not math.isfinite(queue_delay_s) or queue_delay_s < 0.0 or queue_delay_s > 2.0:
+                    rejected_head_evidence.append({**head_record, "status": "QUEUE_DELAY_OVER_2S_STOP"})
+                    exit_reason = f"NEWHEADS_QUEUE_DELAY_STOP: {queue_delay_s:.6f}s outside [0,2]"
+                    stop_halted = True
+                    break
+            else:
+                head_block, head_record = make_safe_rpc_call(
+                    rpc_url, "eth_getBlockByNumber", ["latest", False],
+                    gate_path=gate_marker_file,
+                    health_path=health_file,
+                    p4_path=p4_file,
+                    expected_source_sha=expected_source_sha,
+                    expected_owner=expected_owner,
+                    expected_helper_sha=expected_helper_sha,
+                    expected_run=expected_run,
+                    identity_provider=identity_provider,
+                    own_stop_path=own_stop_path,
+                    request_deadline_epoch=deadline_epoch,
+                    allow_loopback_test_port=allow_loopback_test_port,
+                )
             h_hash = str(head_block.get("hash", "")).lower()
             if h_hash in seen_hashes:
+                if head_provider is not None:
+                    rejected_head_evidence.append({**head_record, "status": "DUPLICATE_HEAD_STOP"})
+                    exit_reason = "NEWHEADS_DUPLICATE_HEAD_STOP"
+                    stop_halted = True
+                    break
                 time.sleep(poll_interval_s)
                 continue
             if sampled_blocks:
@@ -1765,15 +2098,19 @@ def run_observer_loop(
                     observed_number = -1
                 observed_parent = str(head_block.get("parentHash", "")).lower()
                 if observed_number != previous.block_number + 1 or observed_parent != previous.block_hash:
-                    sampling_gaps.append({
+                    gap_record = {
                         "previous_block_number": previous.block_number,
                         "previous_block_hash": previous.block_hash,
                         "observed_block_number": observed_number,
                         "observed_block_hash": h_hash,
                         "observed_parent_hash": observed_parent,
-                        "raw_head_request": head_record,
                         "status": "GAP_RECORDED_NO_INTERPOLATION",
-                    })
+                    }
+                    if head_provider is None:
+                        gap_record["raw_head_request"] = head_record
+                    else:
+                        gap_record["head_notification"] = head_record
+                    sampling_gaps.append(gap_record)
                     exit_reason = (
                         f"CHAIN_GAP_STOP: expected={previous.block_number + 1}/{previous.block_hash}; "
                         f"observed={observed_number}/{observed_parent}"
@@ -1782,26 +2119,37 @@ def run_observer_loop(
                     break
 
             # 发现新块！执行完整采样
-            b_state, q_res, meta = sample_three_pools_samehash(
-                rpc_url=rpc_url,
-                gate_path=gate_marker_file,
-                health_path=health_file,
-                p4_path=p4_file,
-                expected_source_sha=expected_source_sha,
-                expected_owner=expected_owner,
-                expected_helper_sha=expected_helper_sha,
-                expected_run=expected_run,
-                identity_provider=identity_provider,
-                own_stop_path=own_stop_path,
-                request_deadline_epoch=deadline_epoch,
-                allow_loopback_test_port=allow_loopback_test_port,
-                test_sizes=test_sizes,
-                observed_head=(head_block, head_record),
-            )
+            try:
+                b_state, q_res, meta = sample_three_pools_samehash(
+                    rpc_url=rpc_url,
+                    gate_path=gate_marker_file,
+                    health_path=health_file,
+                    p4_path=p4_file,
+                    expected_source_sha=expected_source_sha,
+                    expected_owner=expected_owner,
+                    expected_helper_sha=expected_helper_sha,
+                    expected_run=expected_run,
+                    identity_provider=identity_provider,
+                    own_stop_path=own_stop_path,
+                    request_deadline_epoch=deadline_epoch,
+                    allow_loopback_test_port=allow_loopback_test_port,
+                    test_sizes=test_sizes,
+                    observed_head=(head_block, head_record),
+                    additional_stop_check=(head_provider.raise_if_failed if head_provider is not None else None),
+                )
+            except Exception as exc:
+                if head_provider is not None:
+                    rejected_head_evidence.append({**head_record, "status": "SAMPLE_STOPPED_BEFORE_COMPLETE",
+                                                   "reason": f"{type(exc).__name__}: {exc}"})
+                raise
             seen_hashes.add(h_hash)
             sampled_blocks.append(b_state)
             quote_results.append(q_res)
 
+        except NewHeadsStreamError as e:
+            exit_reason = f"HEAD_SOURCE_STOP: {e}"
+            stop_halted = True
+            break
         except ResourceGuardError as e:
             exit_reason = f"GUARD_HALT_DURING_SAMPLE: {e}"
             stop_halted = True
@@ -1810,7 +2158,11 @@ def run_observer_loop(
             exit_reason = f"SAMPLE_ERROR: {e}"
             break
 
-        time.sleep(poll_interval_s)
+        if head_provider is None:
+            time.sleep(poll_interval_s)
+
+    if head_provider is not None:
+        head_provider.close()
 
     finished_wall = time.time()
     elapsed_s = finished_wall - start_wall
@@ -1869,6 +2221,9 @@ def run_observer_loop(
             "sampling_gaps_count": len(sampling_gaps),
         },
         "sampling_gaps": sampling_gaps,
+        "head_source": (head_provider.snapshot() if head_provider is not None
+                        else {"transport": "http_latest_poll"}),
+        "rejected_head_evidence": rejected_head_evidence,
         "chain_evaluation": consecutive_eval,
         "diagnostic_counts": {"profitable_sizes": profitable_count,
                               "negative_retained_sizes": negative_retained_count,
@@ -1885,6 +2240,7 @@ def run_observer_loop(
                 "block_hash": b.block_hash,
                 "consumer_lag_s": round(b.consumer_lag_s, 4),
                 "consumer_lag_ms": round(b.consumer_lag_ms, 2),
+                "queue_delay_s": b.queue_delay_s,
                 "is_valid_lag_0_to_2s": (0.0 <= b.consumer_lag_s <= 2.0),
             }
             for b in sampled_blocks
@@ -1896,9 +2252,14 @@ def run_observer_loop(
                 "data_origin": "TEST_ONLY_LOOPBACK" if allow_loopback_test_port else "BOUND_LOOPBACK_GATE",
                 "block_hash": b.block_hash,
                 "parent_hash": b.parent_hash,
-                "head_evidence": "HTTP_LATEST_RESPONSE_COMPLETED",
+                "head_evidence": ("WS_NEW_HEADS_NOTIFICATION_RECEIVED" if b.head_source_evidence
+                                  else "HTTP_LATEST_RESPONSE_COMPLETED"),
                 "head_received_time_wall": b.head_received_time_wall,
+                "head_received_time_monotonic": b.head_received_time_monotonic,
                 "evaluation_start_time_wall": b.evaluation_start_time_wall,
+                "evaluation_start_time_monotonic": b.evaluation_start_time_monotonic,
+                "queue_delay_s": b.queue_delay_s,
+                "head_source_evidence": b.head_source_evidence,
                 "sample_finished_time_wall": b.sample_finished_time_wall,
                 "consumer_lag_s": b.consumer_lag_s,
                 "raw_calls": b.raw_calls,
@@ -2235,6 +2596,10 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
     parser.add_argument("--mode", choices=["run", "audit"], default="run", help="Execution mode: run loop or audit")
     parser.add_argument("--audit", action="store_true", help="Shortcut for --mode audit")
     parser.add_argument("--rpc-url", default="http://127.0.0.1:18600", help="RPC URL (default: http://127.0.0.1:18600)")
+    parser.add_argument("--head-source", choices=["http-poll", "nitro-ws"], default="http-poll",
+                        help="Head source: latest HTTP polling or local Nitro WS newHeads")
+    parser.add_argument("--newheads-url", default=NITRO_NEWHEADS_WS_URL,
+                        help="nitro-ws only; restricted to ws://127.0.0.1:8548")
     parser.add_argument("--max-blocks", type=int, default=3, help="Max blocks to sample in run mode")
     parser.add_argument("--max-seconds", type=float, default=10.0, help="Max execution seconds (1..25)")
     parser.add_argument("--deadline-utc", default=None, help="Deadline in ISO UTC (e.g. 2026-10-09T00:30:00Z)")
@@ -2273,6 +2638,30 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
         p4 = Path(args.p4_file) if args.p4_file else None
         out_dir = Path(args.out_dir) if args.out_dir else None
 
+        head_provider = None
+        if args.head_source == "nitro-ws":
+            if args.newheads_url != NITRO_NEWHEADS_WS_URL:
+                parser.error(f"--newheads-url must equal {NITRO_NEWHEADS_WS_URL}; external hosts are forbidden")
+            provider_deadline = min(
+                time.time() + args.max_seconds,
+                datetime(2026, 10, 9, 0, 30, 0, tzinfo=timezone.utc).timestamp(),
+            )
+            if args.deadline_utc:
+                provider_deadline = min(provider_deadline,
+                                        datetime.fromisoformat(args.deadline_utc.replace("Z", "+00:00")).timestamp())
+            head_provider = NitroNewHeadsStream(
+                url=args.newheads_url,
+                deadline_epoch=provider_deadline,
+                gate_path=gate_marker,
+                health_path=health,
+                p4_path=p4,
+                expected_source_sha=args.expected_source_sha,
+                expected_owner=args.expected_owner,
+                expected_helper_sha=args.expected_helper_sha,
+                expected_run=args.expected_run,
+                identity_provider=identity_provider,
+            )
+
         res = run_observer_loop(
             rpc_url=args.rpc_url,
             max_blocks=args.max_blocks,
@@ -2289,6 +2678,7 @@ def main(argv: Optional[List[str]] = None, *, identity_provider=None, allow_loop
             identity_provider=identity_provider,
             allow_loopback_test_port=allow_loopback_test_port,
             out_dir=out_dir,
+            head_provider=head_provider,
         )
 
     out_json = json.dumps(res, indent=2)

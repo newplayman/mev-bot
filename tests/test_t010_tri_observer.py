@@ -16,6 +16,7 @@ tests/test_t010_tri_observer.py -- T010 真实连续三池只读 Observer 独立
 11. 验证连续块状态两方向毛利保留度评估与 n < 5 样本退化判定。
 """
 
+import asyncio
 import json
 import os
 import sys
@@ -152,6 +153,9 @@ class MockRpcHandler(BaseHTTPRequestHandler):
         method = req_data.get("method")
         req_id = req_data.get("id")
         params = req_data.get("params", [])
+        request_delay_s = float(getattr(self.server, "request_delay_s", 0.0))
+        if method == "eth_call" and request_delay_s > 0:
+            time.sleep(request_delay_s)
 
         # 处理 RPC 方法
         result = None
@@ -271,6 +275,7 @@ class MockRpcServer:
         self.server.cross_hash_split_mode = False
         self.server.redirect_url = None
         self.server.response_id_mismatch = False
+        self.server.request_delay_s = 0.0
         self.port = self.server.server_port
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -369,9 +374,417 @@ def binding_kwargs(marker_path, identity_provider):
             "identity_provider": identity_provider}
 
 
+class InjectedHeadProvider:
+    """TEST_ONLY deterministic newHeads source; never opens a socket."""
+
+    def __init__(self, envelopes=None, error=None):
+        self.envelopes = list(envelopes or [])
+        self.error = error
+        self.started = False
+        self.closed = False
+
+    def start(self):
+        self.started = True
+
+    def get(self, deadline_epoch):
+        if self.error:
+            raise observer_module.NewHeadsStreamError(self.error)
+        if not self.envelopes:
+            raise observer_module.NewHeadsStreamError("INJECTED_HEAD_STREAM_ENDED")
+        return self.envelopes.pop(0)
+
+    def snapshot(self):
+        return {"transport": "injected_test_only", "queue_capacity": 3,
+                "queue_depth_at_snapshot": len(self.envelopes), "failure": self.error}
+
+    def raise_if_failed(self):
+        if self.error:
+            raise observer_module.NewHeadsStreamError(self.error)
+
+    def close(self):
+        self.closed = True
+
+
+def make_newhead_envelope(header, *, arrival_wall=None, arrival_monotonic=None, subscription_id="sub-test"):
+    raw = json.dumps({"jsonrpc": "2.0", "method": "eth_subscription",
+                      "params": {"subscription": subscription_id, "result": header}}, separators=(",", ":"))
+    return {"header": header, "number": int(header["number"], 0), "hash": header["hash"],
+            "parent_hash": header["parentHash"], "raw_frame": raw,
+            "arrival_wall": time.time() if arrival_wall is None else arrival_wall,
+            "arrival_monotonic": time.monotonic() if arrival_monotonic is None else arrival_monotonic,
+            "subscription_id": subscription_id}
+
+
 # ---------------------------------------------------------------------------
 # Loopback Tests
 # ---------------------------------------------------------------------------
+
+def test_parse_newheads_notification_checks_subscription_and_header():
+    header = {"number": "0x64", "hash": "0x" + "1" * 64,
+              "parentHash": "0x" + "2" * 64, "timestamp": "0x3e8"}
+    raw = json.dumps({"jsonrpc": "2.0", "method": "eth_subscription",
+                      "params": {"subscription": "s1", "result": header}})
+    parsed = observer_module.parse_newheads_notification(raw, "s1")
+    assert parsed["number"] == 100
+    assert parsed["hash"] == header["hash"]
+    assert parsed["raw_frame"] == raw
+    with pytest.raises(observer_module.NewHeadsStreamError, match="SUBSCRIPTION_ID_MISMATCH"):
+        observer_module.parse_newheads_notification(raw, "other")
+
+
+def test_newheads_url_is_local_nitro_only(tmp_path):
+    kwargs = dict(url="wss://feed.mainnet.chain.robinhood.com", deadline_epoch=time.time() + 1,
+                  gate_path=tmp_path / "gate", health_path=tmp_path / "health",
+                  p4_path=tmp_path / "P4_WINDOW", expected_source_sha="a" * 64,
+                  expected_owner="owner", expected_helper_sha="b" * 64, expected_run="run")
+    with pytest.raises(ValueError, match="MUST_BE_LOCAL_NITRO"):
+        observer_module.NitroNewHeadsStream(**kwargs)
+    with pytest.raises(ValueError, match="QUEUE_MUST_HOLD"):
+        observer_module.NitroNewHeadsStream(**{**kwargs,
+            "url": observer_module.NITRO_NEWHEADS_WS_URL, "queue_maxsize": 2, "max_notifications": 3})
+
+
+@pytest.mark.parametrize("guard_case", ["pid_reuse", "p4", "root85"])
+def test_nitro_ws_guard_failure_happens_before_connect(monkeypatch, tmp_path, valid_gate_and_health, guard_case):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    marker = json.loads(marker_path.read_text())
+    p4_path = marker_path.parent / "P4_WINDOW"
+    if guard_case == "pid_reuse":
+        marker["gate"]["start_ticks"] += 1
+        marker_path.write_text(json.dumps(marker), encoding="utf-8")
+    elif guard_case == "p4":
+        p4_path.write_text("STOP", encoding="utf-8")
+    else:
+        monkeypatch.setattr(observer_module, "check_disk_and_resource_guards",
+                            lambda **_kwargs: (_ for _ in ()).throw(ResourceGuardError("ROOT85_STOP")))
+    connected = []
+    monkeypatch.setitem(sys.modules, "websockets", type("FakeWsModule", (), {
+        "connect": staticmethod(lambda *args, **kwargs: connected.append((args, kwargs)))
+    }))
+    marker = json.loads(marker_path.read_text())
+    provider = observer_module.NitroNewHeadsStream(
+        url=observer_module.NITRO_NEWHEADS_WS_URL, deadline_epoch=time.time() + 1,
+        gate_path=marker_path, health_path=health_path, p4_path=p4_path,
+        expected_source_sha=marker["sourceSHA"], expected_owner="test_owner",
+        expected_helper_sha=marker["helperSHA"], expected_run=marker["run"],
+        identity_provider=identity_provider,
+    )
+    with pytest.raises(observer_module.NewHeadsStreamError):
+        provider.start()
+    assert connected == []
+
+
+def test_ws_injected_real_headers_sample_three_blocks_with_arrival_lag(
+    loopback_rpc_server, valid_gate_and_health, tmp_path
+):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    headers = [{"number": hex(b["number"]), "hash": b["hash"],
+                "parentHash": b["parentHash"], "timestamp": hex(b["timestamp"])}
+               for b in loopback_rpc_server.server.blocks_sequence]
+    provider = InjectedHeadProvider([make_newhead_envelope(h) for h in headers])
+    stop_heartbeat = threading.Event()
+
+    def health_heartbeat():
+        while not stop_heartbeat.wait(0.1):
+            health_path.write_text(json.dumps({
+                "timestamp_wall": time.time(), "timestamp_monotonic": time.monotonic(),
+                "healthy": True, "fail_closed": False, "status": "HEALTHY_NODE_ONLY",
+                "p4_pause_detected": False,
+                "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
+            }), encoding="utf-8")
+
+    heartbeat = threading.Thread(target=health_heartbeat, daemon=True)
+    heartbeat.start()
+    result = run_observer_loop(
+        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=3, max_seconds=5,
+        gate_marker_file=marker_path, health_file=health_path,
+        **binding_kwargs(marker_path, identity_provider), allow_loopback_test_port=True,
+        head_provider=provider,
+    )
+    stop_heartbeat.set()
+    heartbeat.join()
+    assert result["test_only"] is True and result["real_chain_blocks_n"] == 0
+    assert result["test_loopback_blocks_n"] == 3, (result["loop_metrics"], result["head_source"])
+    assert [s["block_number"] for s in result["samples"]] == [100, 101, 102]
+    assert all(s["head_evidence"] == "WS_NEW_HEADS_NOTIFICATION_RECEIVED" for s in result["samples"])
+    assert all(0 <= s["queue_delay_s"] <= 2 for s in result["samples"])
+    assert all(0 <= s["consumer_lag_s"] <= 2 for s in result["samples"])
+    assert all(len(s["raw_calls"]) == 20 for s in result["samples"])
+    assert all("fee_raw" in s["pool_raw_getters"][addr]
+               for s in result["samples"] for addr in RAMSES_TOP1_POOLS)
+    assert provider.closed is True
+
+
+def test_ws_queue_over_two_seconds_stops_before_any_rpc(
+    loopback_rpc_server, valid_gate_and_health
+):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    header = loopback_rpc_server.server.blocks_sequence[0]
+    raw_header = {"number": hex(header["number"]), "hash": header["hash"],
+                  "parentHash": header["parentHash"], "timestamp": hex(header["timestamp"])}
+    provider = InjectedHeadProvider([make_newhead_envelope(
+        raw_header, arrival_monotonic=time.monotonic() - 2.01)])
+    before = loopback_rpc_server.server.request_count
+    result = run_observer_loop(
+        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=3, max_seconds=3,
+        gate_marker_file=marker_path, health_file=health_path,
+        **binding_kwargs(marker_path, identity_provider), allow_loopback_test_port=True,
+        head_provider=provider,
+    )
+    assert result["loop_metrics"]["exit_reason"].startswith("NEWHEADS_QUEUE_DELAY_STOP")
+    assert result["loop_metrics"]["blocks_sampled_count"] == 0
+    assert loopback_rpc_server.server.request_count - before == 0
+    assert result["rejected_head_evidence"][0]["status"] == "QUEUE_DELAY_OVER_2S_STOP"
+
+
+def test_ws_gap_stops_without_sampling_or_interpolating_gap_head(
+    loopback_rpc_server, valid_gate_and_health
+):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    block_zero, _, block_two = loopback_rpc_server.server.blocks_sequence
+    headers = []
+    for b in (block_zero, block_two):
+        headers.append({"number": hex(b["number"]), "hash": b["hash"],
+                        "parentHash": b["parentHash"], "timestamp": hex(b["timestamp"])})
+    provider = InjectedHeadProvider([make_newhead_envelope(h) for h in headers])
+    stop_heartbeat = threading.Event()
+    heartbeat = threading.Thread(target=lambda: _health_heartbeat_until(stop_heartbeat, health_path), daemon=True)
+    heartbeat.start()
+    result = run_observer_loop(
+        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=3, max_seconds=4,
+        gate_marker_file=marker_path, health_file=health_path,
+        **binding_kwargs(marker_path, identity_provider), allow_loopback_test_port=True,
+        head_provider=provider,
+    )
+    stop_heartbeat.set()
+    heartbeat.join()
+    assert result["loop_metrics"]["blocks_sampled_count"] == 1
+    assert result["loop_metrics"]["sampling_gaps_count"] == 1
+    gap = result["sampling_gaps"][0]
+    assert gap["status"] == "GAP_RECORDED_NO_INTERPOLATION"
+    assert gap["head_notification"]["head_source"] == "WS_NEW_HEADS"
+    assert "raw_head_request" not in gap
+    assert result["total_judgment_counts"]["included"] is False
+
+
+def test_ws_no_head_or_disconnect_is_a_stop_not_a_poll_fallback(
+    loopback_rpc_server, valid_gate_and_health
+):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    provider = InjectedHeadProvider(error="WS_HEAD_STREAM_TIMEOUT")
+    before = loopback_rpc_server.server.request_count
+    result = run_observer_loop(
+        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=3, max_seconds=3,
+        gate_marker_file=marker_path, health_file=health_path,
+        **binding_kwargs(marker_path, identity_provider), allow_loopback_test_port=True,
+        head_provider=provider,
+    )
+    assert result["loop_metrics"]["exit_reason"] == "HEAD_SOURCE_STOP: WS_HEAD_STREAM_TIMEOUT"
+    assert result["loop_metrics"]["blocks_sampled_count"] == 0
+    assert loopback_rpc_server.server.request_count - before == 0
+
+
+def test_real_ws_producer_disconnect_and_block_stall_stop_without_http_poll(monkeypatch, tmp_path, valid_gate_and_health):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    marker = json.loads(marker_path.read_text())
+
+    class AckThenDisconnect:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *_args): return False
+        async def send(self, _message): pass
+        async def recv(self):
+            await asyncio.sleep(0.02)
+            if not hasattr(self, "acked"):
+                self.acked = True
+                return json.dumps({"jsonrpc": "2.0", "id": 1, "result": "sub-disconnect"})
+            raise ConnectionError("intentional test disconnect")
+
+    monkeypatch.setitem(sys.modules, "websockets", type("FakeWsModule", (), {
+        "connect": staticmethod(lambda *_args, **_kwargs: AckThenDisconnect())
+    }))
+    provider = observer_module.NitroNewHeadsStream(
+        url=observer_module.NITRO_NEWHEADS_WS_URL, deadline_epoch=time.time() + 1,
+        gate_path=marker_path, health_path=health_path, p4_path=marker_path.parent / "P4_WINDOW",
+        expected_source_sha=marker["sourceSHA"], expected_owner="test_owner",
+        expected_helper_sha=marker["helperSHA"], expected_run=marker["run"],
+        identity_provider=identity_provider,
+    )
+    try:
+        provider.start()
+    except observer_module.NewHeadsStreamError:
+        pass  # async disconnect can win the race against start() returning after the ack
+    with pytest.raises(observer_module.NewHeadsStreamError, match="WS_DISCONNECTED_OR_ERROR"):
+        provider.get(time.time() + 0.3)
+    provider.close()
+
+    class AckThenStall(AckThenDisconnect):
+        async def recv(self):
+            if not hasattr(self, "acked"):
+                self.acked = True
+                return json.dumps({"jsonrpc": "2.0", "id": 1, "result": "sub-stall"})
+            await asyncio.Future()  # held until the source's hard deadline cancels recv
+
+    monkeypatch.setitem(sys.modules, "websockets", type("FakeWsModule", (), {
+        "connect": staticmethod(lambda *_args, **_kwargs: AckThenStall())
+    }))
+    dl = time.time() + 0.25
+    stalled = observer_module.NitroNewHeadsStream(
+        url=observer_module.NITRO_NEWHEADS_WS_URL, deadline_epoch=dl,
+        gate_path=marker_path, health_path=health_path, p4_path=marker_path.parent / "P4_WINDOW",
+        expected_source_sha=marker["sourceSHA"], expected_owner="test_owner",
+        expected_helper_sha=marker["helperSHA"], expected_run=marker["run"],
+        identity_provider=identity_provider,
+    )
+    stalled.start()
+    with pytest.raises(observer_module.NewHeadsStreamError, match="WS_HEAD_STREAM_TIMEOUT"):
+        stalled.get(time.time() + 0.5)
+    stalled.close()
+
+
+@pytest.mark.parametrize(("request_delay_s", "expected"), [(0.018, "three_pass"), (0.025, "lag_stop")])
+def test_nitro_ws_three_head_window_records_10hz_slow_samehash_timing(
+    monkeypatch, loopback_rpc_server, valid_gate_and_health, tmp_path, request_delay_s, expected
+):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    loopback_rpc_server.server.request_delay_s = request_delay_s  # 18 delayed getters per head; no fee/state cache
+    headers = [{"number": hex(b["number"]), "hash": b["hash"],
+                "parentHash": b["parentHash"], "timestamp": hex(b["timestamp"])}
+               for b in loopback_rpc_server.server.blocks_sequence]
+
+    class FakeWebSocket:
+        def __init__(self):
+            self.sent = []
+            self.index = -1
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def send(self, raw):
+            self.sent.append(json.loads(raw))
+
+        async def recv(self):
+            if self.index == -1:
+                self.index = 0
+                return json.dumps({"jsonrpc": "2.0", "id": 1, "result": "sub-live"})
+            idx = self.index
+            await asyncio.sleep(0.1)  # 10Hz newHeads push schedule
+            self.index += 1
+            return json.dumps({"jsonrpc": "2.0", "method": "eth_subscription",
+                               "params": {"subscription": "sub-live", "result": headers[idx]}})
+
+    fake_ws = FakeWebSocket()
+    connect_options = {}
+
+    def fake_connect(url, **kwargs):
+        connect_options.update({"url": url, **kwargs})
+        return fake_ws
+
+    monkeypatch.setitem(sys.modules, "websockets", type("FakeWebsockets", (), {"connect": staticmethod(fake_connect)}))
+    stop_heartbeat = threading.Event()
+    heartbeat = threading.Thread(target=lambda: _health_heartbeat_until(stop_heartbeat, health_path), daemon=True)
+    heartbeat.start()
+    marker = json.loads(marker_path.read_text())
+    # Keep repeated marker self-hash cost out of the synthetic 10Hz wire-time fixture;
+    # run_observer_loop still executes identity, health, P4, method, and root/data guards.
+    monkeypatch.setattr(observer_module, "compute_sha256", lambda _path: marker["sourceSHA"])
+    monkeypatch.setattr(observer_module, "compute_helper_bundle_sha", lambda: marker["helperSHA"])
+    provider = observer_module.NitroNewHeadsStream(
+        url=observer_module.NITRO_NEWHEADS_WS_URL, deadline_epoch=time.time() + 5,
+        gate_path=marker_path, health_path=health_path,
+        p4_path=marker_path.parent / "P4_WINDOW",
+        expected_source_sha=marker["sourceSHA"], expected_owner="test_owner",
+        expected_helper_sha=marker["helperSHA"], expected_run=marker["run"],
+        identity_provider=identity_provider,
+    )
+    result = run_observer_loop(
+        rpc_url=f"http://127.0.0.1:{loopback_rpc_server.port}", max_blocks=3, max_seconds=5,
+        gate_marker_file=marker_path, health_file=health_path,
+        **binding_kwargs(marker_path, identity_provider), allow_loopback_test_port=True,
+        head_provider=provider,
+    )
+    stop_heartbeat.set()
+    heartbeat.join()
+
+    assert result["test_only"] is True and result["real_chain_blocks_n"] == 0
+    assert result["head_source"]["planned_window_complete"] is True, (result["loop_metrics"], result["head_source"])
+    assert result["head_source"]["notifications_received"] == 3
+    assert result["head_source"]["queue_capacity"] == 3
+    assert result["head_source"]["queue_max_observed"] <= 3
+    assert result["head_source"]["failure"] is None
+    assert fake_ws.sent == [{"jsonrpc": "2.0", "id": 1, "method": "eth_subscribe", "params": ["newHeads"]}]
+    assert connect_options["url"] == observer_module.NITRO_NEWHEADS_WS_URL
+    assert connect_options["proxy"] is None and connect_options["max_queue"] == 1
+    assert connect_options["ping_interval"] is None
+    assert all(len(sample["raw_calls"]) == 20 for sample in result["samples"])
+    for sample in result["samples"]:
+        getter_calls = [call for call in sample["raw_calls"] if call["request"]["method"] == "eth_call"]
+        assert len(getter_calls) == 18
+        getter_elapsed = sum(call["duration_ms"] for call in getter_calls) / 1000
+        assert (0.35 if request_delay_s < 0.02 else 0.45) <= getter_elapsed <= 0.9, getter_elapsed
+    assert all(0 <= sample["queue_delay_s"] <= 2 for sample in result["samples"])
+    assert all(0 <= sample["consumer_lag_s"] <= 2 for sample in result["samples"])
+    timing_rows = [{
+        "block_number": sample["block_number"],
+        "arrival_wall": sample["head_source_evidence"]["arrival_wall"],
+        "arrival_monotonic": sample["head_source_evidence"]["arrival_monotonic"],
+        "dequeued_monotonic": sample["head_source_evidence"]["dequeued_monotonic"],
+        "queue_delay_s": sample["queue_delay_s"],
+        "fetch_start_wall": sample["head_source_evidence"]["state_fetch_started_wall"],
+        "fetch_completed_wall": sample["head_source_evidence"]["state_fetch_completed_wall"],
+        "evaluation_start_wall": sample["evaluation_start_time_wall"],
+        "consumer_lag_s": sample["consumer_lag_s"],
+        "quote_completed_wall": sample["head_source_evidence"]["quote_completed_wall"],
+        "eth_call_count": sample["head_source_evidence"]["state_fetch_eth_call_count"],
+        "eth_call_duration_ms": sample["head_source_evidence"]["state_fetch_eth_call_duration_ms"],
+        "fetch_rpc_count": sample["head_source_evidence"]["state_fetch_rpc_count"],
+    } for sample in result["samples"]]
+    if result["rejected_head_evidence"]:
+        rejected = result["rejected_head_evidence"][-1]
+        timing_rows.append({
+            "block_number": rejected["header"]["number"],
+            "arrival_wall": rejected["arrival_wall"],
+            "arrival_monotonic": rejected["arrival_monotonic"],
+            "dequeued_monotonic": rejected["dequeued_monotonic"],
+            "queue_delay_s": rejected["queue_delay_s"],
+            "fetch_start_wall": rejected.get("state_fetch_started_wall"),
+            "fetch_completed_wall": rejected.get("state_fetch_completed_wall"),
+            "evaluation_start_wall": rejected.get("evaluation_start_wall"),
+            "consumer_lag_s": rejected.get("consumer_lag_s"),
+            "quote_completed_wall": rejected.get("quote_completed_wall"),
+            "eth_call_count": rejected.get("state_fetch_eth_call_count"),
+            "eth_call_duration_ms": rejected.get("state_fetch_eth_call_duration_ms"),
+            "fetch_rpc_count": rejected.get("state_fetch_rpc_count"),
+            "status": rejected["status"],
+            "reason": rejected.get("reason"),
+        })
+    (tmp_path / f"timing-{int(request_delay_s * 1000)}ms.json").write_text(
+        json.dumps({"test_only": True, "request_delay_s": request_delay_s,
+                    "loop_metrics": result["loop_metrics"], "head_source": result["head_source"],
+                    "timing_rows": timing_rows}, indent=2), encoding="utf-8")
+
+    if expected == "three_pass":
+        assert result["test_loopback_blocks_n"] == 3
+        assert [sample["block_number"] for sample in result["samples"]] == [100, 101, 102]
+        assert result["samples"][2]["consumer_lag_s"] > result["samples"][0]["consumer_lag_s"]
+        assert result["samples"][2]["sample_finished_time_wall"] >= result["samples"][2]["evaluation_start_time_wall"]
+    else:
+        assert result["loop_metrics"]["exit_reason"].startswith("GUARD_HALT_DURING_SAMPLE: CONSUMER_LAG_STOP")
+        assert result["test_loopback_blocks_n"] == result["loop_metrics"]["blocks_sampled_count"] < 3
+        assert result["rejected_head_evidence"][-1]["status"] == "SAMPLE_STOPPED_BEFORE_COMPLETE"
+        assert result["rejected_head_evidence"][-1]["consumer_lag_s"] > 2.0
+
+
+def _health_heartbeat_until(stop_event, health_path):
+    while not stop_event.wait(0.1):
+        health_path.write_text(json.dumps({
+            "timestamp_wall": time.time(), "timestamp_monotonic": time.monotonic(),
+            "healthy": True, "fail_closed": False, "status": "HEALTHY_NODE_ONLY",
+            "p4_pause_detected": False,
+            "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
+        }), encoding="utf-8")
 
 def test_observer_run_loop_three_blocks(loopback_rpc_server, valid_gate_and_health, tmp_path):
     """
