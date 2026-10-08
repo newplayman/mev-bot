@@ -33,6 +33,41 @@ SCHEMA_FILLSIM_TRACEGAS_JOINED = "t007_fillsim_tracegas_joined_v1"
 SCHEMA_FILLSIM_TRACEGAS_SUMMARY = "t007_fillsim_tracegas_summary_v1"
 
 
+def is_valid_hex_address(addr: Any) -> bool:
+    """Validate 20-byte EVM address formatted as 0x-prefixed 40 hex characters."""
+    if type(addr) is bool or not isinstance(addr, str):
+        return False
+    s = addr.strip().lower()
+    if not (s.startswith("0x") and len(s) == 42):
+        return False
+    hex_body = s[2:]
+    return all(c in "0123456789abcdef" for c in hex_body)
+
+
+def is_valid_32byte_hash(hash_val: Any) -> bool:
+    """Validate 32-byte hash formatted as 0x-prefixed 64 hex characters or 64 hex characters."""
+    if type(hash_val) is bool or not isinstance(hash_val, str):
+        return False
+    s = hash_val.strip().lower()
+    if s.startswith("0x"):
+        s = s[2:]
+    if len(s) != 64:
+        return False
+    return all(c in "0123456789abcdef" for c in s)
+
+
+def is_valid_even_hex(data: Any) -> bool:
+    """Validate calldata is non-empty even-sized hex string."""
+    if type(data) is bool or not isinstance(data, str):
+        return False
+    s = data.strip().lower()
+    if s.startswith("0x"):
+        s = s[2:]
+    if len(s) % 2 != 0:
+        return False
+    return all(c in "0123456789abcdef" for c in s)
+
+
 def compute_file_sha256(path: Path | str) -> str:
     """Compute exact SHA-256 of a file in 64KiB chunks."""
     target = Path(path)
@@ -48,15 +83,17 @@ def compute_file_sha256(path: Path | str) -> str:
 def load_frozen_fillsim(source_path: Path | str | None = None) -> Any:
     """Dynamically verify and load frozen shadow_candidate_fillsim.py.
 
+    Checks adjacent directory first by default, then CWD, env var, and default path.
     Strictly enforces exact hash 0fe077198e1fa9125dc88dd080395c0bcef6ba1453deba7652df10a54cd962f8.
     """
     candidates: list[Path] = []
     if source_path is not None:
         candidates.append(Path(source_path))
+    # ADJACENT first by default
+    candidates.append(Path(__file__).resolve().parent / "shadow_candidate_fillsim.py")
+    candidates.append(Path.cwd() / "shadow_candidate_fillsim.py")
     if env_path := os.environ.get("SHADOW_CANDIDATE_FILLSIM_PATH"):
         candidates.append(Path(env_path))
-    candidates.append(Path(__file__).parent / "shadow_candidate_fillsim.py")
-    candidates.append(Path.cwd() / "shadow_candidate_fillsim.py")
     candidates.append(DEFAULT_FROZEN_PATH)
 
     chosen: Path | None = None
@@ -134,6 +171,7 @@ class TracegasRecorder:
                     f"Pass allow_custom_path=True or set ALLOW_CUSTOM_TRACEGAS_PATH=1 for testing."
                 )
 
+        # Ensure output is confined without path traversal
         self.output_path.parent.mkdir(parents=True, exist_ok=True)
         self.lock = threading.Lock()
         self._file = self.output_path.open("a", encoding="utf-8")
@@ -360,6 +398,81 @@ def install_tracegas_hook(
     return orig_call
 
 
+def decode_raw_hex_gas(raw_gas: Any) -> tuple[int | None, str]:
+    """Decode raw gasUsed string to int.
+
+    Must be non-bool, string starting with 0x/0X, valid hex digits, non-empty, non-negative.
+    """
+    if type(raw_gas) is bool:
+        return None, "INVALID_TYPE_BOOL"
+    if raw_gas is None:
+        return None, "MISSING_GAS"
+    if not isinstance(raw_gas, str):
+        return None, "INVALID_TYPE"
+    clean = raw_gas.strip()
+    if not (clean.startswith("0x") or clean.startswith("0X")):
+        return None, "INVALID_HEX_PREFIX"
+    hex_body = clean[2:]
+    if not hex_body:
+        return None, "EMPTY_HEX_BODY"
+    try:
+        val = int(clean, 16)
+    except ValueError:
+        return None, "INVALID_HEX_STRING"
+    if val < 0:
+        return None, "NEGATIVE_GAS"
+    return val, "VALID"
+
+
+def parse_request_gas_limit(gas_val: Any) -> tuple[int | None, str]:
+    """Parse and validate request gas limit.
+
+    Must be typed non-bool, positive > 0 and <= 2_000_000.
+    """
+    if type(gas_val) is bool:
+        return None, "INVALID_TYPE_BOOL"
+    if gas_val is None:
+        return None, "MISSING_GAS_LIMIT"
+    val: int | None = None
+    if isinstance(gas_val, str):
+        clean = gas_val.strip()
+        if clean.startswith("0x") or clean.startswith("0X"):
+            try:
+                val = int(clean, 16)
+            except ValueError:
+                return None, "INVALID_HEX_STRING"
+        else:
+            try:
+                val = int(clean, 10)
+            except ValueError:
+                return None, "INVALID_INT_STRING"
+    elif type(gas_val) is int:
+        val = gas_val
+    else:
+        return None, "INVALID_TYPE"
+
+    if val is None or val <= 0:
+        return None, "NON_POSITIVE_GAS_LIMIT"
+    if val > 2_000_000:
+        return None, "GAS_LIMIT_EXCEEDS_MAX"
+    return val, "VALID"
+
+
+def validate_block_offset(quote_block: Any, target_block: Any) -> tuple[int | None, str]:
+    """Validate block offset from quote_block and target_block.
+
+    Rejects bool integers. Must be positive/zero/negative typed int.
+    """
+    if type(quote_block) is bool or type(target_block) is bool:
+        return None, "BOOL_BLOCK_REJECTED"
+    if not (isinstance(quote_block, int) and isinstance(target_block, int)):
+        return None, "NON_INT_BLOCK_REJECTED"
+    offset = target_block - quote_block
+    if type(offset) is bool:
+        return None, "BOOL_OFFSET_REJECTED"
+    return offset, "VALID"
+
+
 def uninstall_tracegas_hook(rpc_cls: Any) -> None:
     """Restore original Rpc.call method if hooked."""
     if hasattr(rpc_cls, "_unwrapped_call"):
@@ -380,23 +493,31 @@ def join_fillsim_and_tracegas(
     """Offline join between fillsim results and tracegas sidecar records.
 
     Joining key: calldataSHA + blockhash + from + to.
-    Match request gas identity also.
-    Strictly detects duplicate conflicts (ambiguous UNKNOWN rather than last wins).
-    Explicit UNKNOWN for unavailable gas (never zero substitution).
-    GasUsed means simulated gas under fixedstate only; no receipt/L1fees/actual netcash.
-    L1 fees stored as UNKNOWN.
-    Evaluates independent statistics for offset 1 and offset 2.
+    Strict zero-trust validation:
+      - Validates 20-byte EVM addresses, 32-byte blockhashes, even-sized hex calldata.
+      - Independently decodes raw root_gas_used_raw (typed non-bool) and compares against declared int.
+      - Enforces exact match of request gas limits (both positive <= 2e6, typed non-bool).
+      - Rejects non-canonical sidecar records (require_canonical must be True).
+      - Rejects bool block offsets.
+      - GasCap strictly checked <= 2e6 typed non-bool.
+      - Duplicate calldata collisions mark UNKNOWN_AMBIGUOUS_COLLISION (never last-wins).
+      - Reverted simulations are real EVM gas, but status/cost reason reported separately.
     """
+    if type(gas_cap) is bool or not isinstance(gas_cap, int) or gas_cap <= 0 or gas_cap > 2_000_000:
+        raise ValueError(
+            f"gas_cap must be a positive typed non-bool integer <= 2,000,000, got {gas_cap!r}"
+        )
+
     # 1. Build index from tracegas events
     sidecar_raw_groups: dict[tuple[str, str, str, str], list[dict[str, Any]]] = {}
     for row in tracegas_rows:
         if row.get("schema") != SCHEMA_TRACEGAS_EVENT:
             continue
         key = (
-            str(row.get("call_data_sha256", "")).lower(),
-            str(row.get("block_hash", "")).lower(),
-            str(row.get("from", "")).lower(),
-            str(row.get("to", "")).lower(),
+            str(row.get("call_data_sha256", "")).strip().lower(),
+            str(row.get("block_hash", "")).strip().lower(),
+            str(row.get("from", "")).strip().lower(),
+            str(row.get("to", "")).strip().lower(),
         )
         sidecar_raw_groups.setdefault(key, []).append(row)
 
@@ -405,7 +526,6 @@ def join_fillsim_and_tracegas(
     sidecar_ambiguous_keys: set[tuple[str, str, str, str]] = set()
     for key, items in sidecar_raw_groups.items():
         if len(items) > 1:
-            # Ambiguous collision: never last wins
             sidecar_ambiguous_keys.add(key)
         else:
             sidecar_index[key] = items[0]
@@ -423,9 +543,9 @@ def join_fillsim_and_tracegas(
             if isinstance(calldata, str)
             else ""
         )
-        b_hash = str(row.get("target_block_hash", "")).lower()
-        f_addr = str(row.get("from", "")).lower()
-        t_addr = str(row.get("to", "")).lower()
+        b_hash = str(row.get("target_block_hash", "")).strip().lower()
+        f_addr = str(row.get("from", "")).strip().lower()
+        t_addr = str(row.get("to", "")).strip().lower()
         key = (cd_sha, b_hash, f_addr, t_addr)
         fillsim_raw_groups.setdefault(key, []).append(row)
 
@@ -434,43 +554,54 @@ def join_fillsim_and_tracegas(
     # 4. Perform join
     joined_records: list[dict[str, Any]] = []
     for f_row in valid_fillsim_rows:
-        calldata = f_row.get("calldata")
+        raw_calldata = f_row.get("calldata")
         cd_sha = (
-            hashlib.sha256(calldata.encode("utf-8")).hexdigest()
-            if isinstance(calldata, str)
+            hashlib.sha256(raw_calldata.encode("utf-8")).hexdigest()
+            if isinstance(raw_calldata, str)
             else ""
         )
-        b_hash = str(f_row.get("target_block_hash", "")).lower()
-        f_addr = str(f_row.get("from", "")).lower()
-        t_addr = str(f_row.get("to", "")).lower()
+        b_hash = str(f_row.get("target_block_hash", "")).strip().lower()
+        f_addr = str(f_row.get("from", "")).strip().lower()
+        t_addr = str(f_row.get("to", "")).strip().lower()
         key = (cd_sha, b_hash, f_addr, t_addr)
 
+        # Validate block offset (reject bool)
         quote_block = f_row.get("quote_block")
         target_block = f_row.get("target_block")
-        offset = (
-            target_block - quote_block
-            if (isinstance(quote_block, int) and isinstance(target_block, int))
-            else None
-        )
+        offset, offset_status = validate_block_offset(quote_block, target_block)
 
-        f_gas_str = f_row.get("gas")
-        f_gas_limit: int | None = None
-        if isinstance(f_gas_str, str) and (
-            f_gas_str.startswith("0x") or f_gas_str.startswith("0X")
-        ):
-            try:
-                f_gas_limit = int(f_gas_str, 16)
-            except ValueError:
-                pass
-        elif type(f_gas_str) is int:
-            f_gas_limit = f_gas_str
+        # Validate request gas limits
+        f_gas_limit, f_gas_status = parse_request_gas_limit(f_row.get("gas"))
+
+        # Format checks for fillsim fields
+        is_cd_valid = is_valid_even_hex(raw_calldata)
+        is_bhash_valid = is_valid_32byte_hash(b_hash)
+        is_from_valid = is_valid_hex_address(f_addr)
+        is_to_valid = is_valid_hex_address(t_addr)
 
         join_status: str
         simulated_gas_used: int | str
         raw_gas_evidence: str | None = None
         matched_sidecar: dict[str, Any] | None = None
+        execution_status: str = "UNKNOWN"
+        cost_reason: str = "not_matched"
 
-        if key in fillsim_ambiguous_keys or key in sidecar_ambiguous_keys:
+        if offset_status != "VALID":
+            join_status = f"UNKNOWN_INVALID_BLOCK_OFFSET_{offset_status}"
+            simulated_gas_used = "UNKNOWN"
+        elif not is_cd_valid:
+            join_status = "UNKNOWN_INVALID_CALLDATA_HEX"
+            simulated_gas_used = "UNKNOWN"
+        elif not is_bhash_valid:
+            join_status = "UNKNOWN_INVALID_BLOCK_HASH"
+            simulated_gas_used = "UNKNOWN"
+        elif not (is_from_valid and is_to_valid):
+            join_status = "UNKNOWN_INVALID_ADDRESS"
+            simulated_gas_used = "UNKNOWN"
+        elif f_gas_limit is None:
+            join_status = f"UNKNOWN_INVALID_REQUEST_GAS_{f_gas_status}"
+            simulated_gas_used = "UNKNOWN"
+        elif key in fillsim_ambiguous_keys or key in sidecar_ambiguous_keys:
             join_status = "UNKNOWN_AMBIGUOUS_COLLISION"
             simulated_gas_used = "UNKNOWN"
         elif key not in sidecar_index:
@@ -479,28 +610,80 @@ def join_fillsim_and_tracegas(
         else:
             matched_sidecar = sidecar_index[key]
             raw_gas_evidence = matched_sidecar.get("root_gas_used_raw")
-            s_gas_limit = matched_sidecar.get("gas_limit_int")
 
-            # Match request gas identity
-            if f_gas_limit is not None and s_gas_limit is not None and f_gas_limit != s_gas_limit:
-                join_status = "UNKNOWN_GAS_IDENTITY_MISMATCH"
+            # Check require_canonical
+            if matched_sidecar.get("require_canonical") is not True:
+                join_status = "UNKNOWN_NON_CANONICAL"
                 simulated_gas_used = "UNKNOWN"
             else:
-                s_gas_used = matched_sidecar.get("root_gas_used_int")
-                s_status = matched_sidecar.get("gas_status")
+                s_cd_sha = str(matched_sidecar.get("call_data_sha256", "")).strip().lower()
+                s_b_hash = str(matched_sidecar.get("block_hash", "")).strip().lower()
+                s_from = str(matched_sidecar.get("from", "")).strip().lower()
+                s_to = str(matched_sidecar.get("to", "")).strip().lower()
 
-                if s_status != "VALID" or s_gas_used is None:
-                    join_status = f"UNKNOWN_GAS_INVALID_{s_status}"
+                if not (is_valid_32byte_hash(s_cd_sha) and s_cd_sha == cd_sha):
+                    join_status = "UNKNOWN_CALLDATA_HASH_MISMATCH"
                     simulated_gas_used = "UNKNOWN"
-                elif s_gas_used > gas_cap or (
-                    f_gas_limit is not None and s_gas_used > f_gas_limit
-                ):
-                    # Strict raw gascap >= used validation
-                    join_status = "GAS_EXCEEDS_CAP"
+                elif not (is_valid_32byte_hash(s_b_hash) and s_b_hash == b_hash):
+                    join_status = "UNKNOWN_BLOCK_HASH_MISMATCH"
+                    simulated_gas_used = "UNKNOWN"
+                elif not (is_valid_hex_address(s_from) and is_valid_hex_address(s_to)):
+                    join_status = "UNKNOWN_INVALID_SIDECAR_ADDRESS"
                     simulated_gas_used = "UNKNOWN"
                 else:
-                    join_status = "MATCHED"
-                    simulated_gas_used = s_gas_used
+                    s_gas_limit, s_gas_status = parse_request_gas_limit(matched_sidecar.get("gas_limit_int"))
+                    if s_gas_limit is None:
+                        join_status = f"UNKNOWN_MISSING_SIDECAR_GAS_LIMIT_{s_gas_status}"
+                        simulated_gas_used = "UNKNOWN"
+                    elif s_gas_limit != f_gas_limit:
+                        join_status = "UNKNOWN_GAS_IDENTITY_MISMATCH"
+                        simulated_gas_used = "UNKNOWN"
+                    elif not matched_sidecar.get("rpc_ok", False):
+                        join_status = "UNKNOWN_RPC_ERROR"
+                        simulated_gas_used = "UNKNOWN"
+                    else:
+                        # Independent decode of raw root_gas_used_raw
+                        derived_gas_int, raw_decode_status = decode_raw_hex_gas(raw_gas_evidence)
+                        declared_gas_int = matched_sidecar.get("root_gas_used_int")
+
+                        if raw_decode_status != "VALID" or derived_gas_int is None:
+                            join_status = f"UNKNOWN_RAW_GAS_INVALID_{raw_decode_status}"
+                            simulated_gas_used = "UNKNOWN"
+                        elif declared_gas_int is not None and (
+                            type(declared_gas_int) is bool
+                            or not isinstance(declared_gas_int, int)
+                            or declared_gas_int != derived_gas_int
+                        ):
+                            join_status = "UNKNOWN_DERIVED_GAS_MISMATCH"
+                            simulated_gas_used = "UNKNOWN"
+                        elif derived_gas_int > gas_cap or derived_gas_int > f_gas_limit:
+                            join_status = "GAS_EXCEEDS_CAP"
+                            simulated_gas_used = "UNKNOWN"
+                        else:
+                            join_status = "MATCHED"
+                            simulated_gas_used = derived_gas_int
+
+        # Report status and cost reason separately for matched events
+        top_err = matched_sidecar.get("top_level_error") if matched_sidecar else None
+        top_rev = matched_sidecar.get("top_level_revert_reason") if matched_sidecar else None
+        f_outcome = str(f_row.get("outcome", "")).upper()
+
+        if join_status == "MATCHED":
+            is_revert = bool(
+                top_err or top_rev or ("REVERT" in f_outcome) or ("FAIL" in f_outcome)
+            )
+            if is_revert:
+                execution_status = "REVERTED"
+                cost_reason = (
+                    f"reverted_simulation_consumed_real_gas: err={top_err!r}, "
+                    f"revert={top_rev!r}, outcome={f_row.get('outcome')!r}"
+                )
+            else:
+                execution_status = "SUCCESS"
+                cost_reason = "normal_simulation_consumed_gas"
+        else:
+            execution_status = "UNMATCHED_OR_INVALID"
+            cost_reason = f"unmatched_reason={join_status}"
 
         rec = {
             "schema": SCHEMA_FILLSIM_TRACEGAS_JOINED,
@@ -516,6 +699,10 @@ def join_fillsim_and_tracegas(
             "to": t_addr,
             "fillsim_outcome": f_row.get("outcome"),
             "join_status": join_status,
+            "execution_status": execution_status,
+            "cost_reason": cost_reason,
+            "top_level_error": top_err,
+            "top_level_revert_reason": top_rev,
             "simulated_gas_used": simulated_gas_used,
             "simulated_gas_raw_evidence": raw_gas_evidence,
             "gas_meaning_note": "simulated gas under fixedstate only; no receipt/L1fees/actual netcash",
@@ -531,8 +718,21 @@ def join_fillsim_and_tracegas(
         missing = sum(1 for r in rows if r["join_status"] == "UNKNOWN_MISSING_TRACEGAS")
         ambiguous = sum(1 for r in rows if r["join_status"] == "UNKNOWN_AMBIGUOUS_COLLISION")
         identity_mismatch = sum(1 for r in rows if r["join_status"] == "UNKNOWN_GAS_IDENTITY_MISMATCH")
+        derived_mismatch = sum(1 for r in rows if r["join_status"] == "UNKNOWN_DERIVED_GAS_MISMATCH")
         exceeds_cap = sum(1 for r in rows if r["join_status"] == "GAS_EXCEEDS_CAP")
-        invalid_gas = sum(1 for r in rows if r["join_status"].startswith("UNKNOWN_GAS_INVALID_"))
+        non_canonical = sum(1 for r in rows if r["join_status"] == "UNKNOWN_NON_CANONICAL")
+        invalid_format = sum(
+            1
+            for r in rows
+            if (
+                r["join_status"].startswith("UNKNOWN_INVALID_")
+                or r["join_status"].startswith("UNKNOWN_RAW_GAS_INVALID_")
+                or r["join_status"].startswith("UNKNOWN_MISSING_SIDECAR_")
+                or r["join_status"].startswith("UNKNOWN_BLOCK_HASH_")
+                or r["join_status"].startswith("UNKNOWN_CALLDATA_HASH_")
+                or r["join_status"] == "UNKNOWN_RPC_ERROR"
+            )
+        )
 
         valid_gas_vals = [
             r["simulated_gas_used"]
@@ -544,6 +744,17 @@ def join_fillsim_and_tracegas(
         gas_avg = round(gas_sum / valid_gas_count, 2) if valid_gas_count > 0 else None
         gas_min = min(valid_gas_vals) if valid_gas_count > 0 else None
         gas_max = max(valid_gas_vals) if valid_gas_count > 0 else None
+
+        # Separate reporting for SUCCESS vs REVERTED execution under real gas
+        success_rows = [r for r in rows if r["join_status"] == "MATCHED" and r["execution_status"] == "SUCCESS"]
+        revert_rows = [r for r in rows if r["join_status"] == "MATCHED" and r["execution_status"] == "REVERTED"]
+        success_gas_vals = [r["simulated_gas_used"] for r in success_rows if isinstance(r["simulated_gas_used"], int)]
+        revert_gas_vals = [r["simulated_gas_used"] for r in revert_rows if isinstance(r["simulated_gas_used"], int)]
+
+        success_count = len(success_rows)
+        revert_count = len(revert_rows)
+        success_gas_avg = round(sum(success_gas_vals) / success_count, 2) if success_count > 0 else None
+        revert_gas_avg = round(sum(revert_gas_vals) / revert_count, 2) if revert_count > 0 else None
 
         # Degeneracy detection: denominator near zero or n too small (< 5)
         is_degenerate = False
@@ -566,28 +777,51 @@ def join_fillsim_and_tracegas(
         else:
             coverage_pct = round((valid_gas_count / total) * 100, 2)
             pass_coverage = coverage_pct >= 95.0
+
+            if success_gas_avg is not None and revert_gas_avg is not None:
+                diff_exec_gas = round(abs(success_gas_avg - revert_gas_avg), 2)
+                cost_reason_report = (
+                    f"正常执行n={success_count}(均值={success_gas_avg})，"
+                    f"回退仿真消耗真实Gas n={revert_count}(均值={revert_gas_avg})，"
+                    f"两类均值差值={diff_exec_gas}"
+                )
+            elif success_count > 0:
+                cost_reason_report = f"全部为正常执行n={success_count}(均值={success_gas_avg})，无回退样本"
+            elif revert_count > 0:
+                cost_reason_report = f"全部为回退仿真n={revert_count}(均值={revert_gas_avg})，无成功样本"
+            else:
+                cost_reason_report = "无法折算执行成本差异，原因是无匹配有效样本"
+
             verdict = (
-                f"{label}档位: 总样本量n={total}，有效gas测量数={valid_gas_count} "
-                f"(占比={coverage_pct}%)，模拟Gas均值={gas_avg}，极值区间=[{gas_min}, {gas_max}]，"
+                f"{label}档位: 总样本量n={total}，有效Gas测量数={valid_gas_count} "
+                f"(占比={coverage_pct}%)，整体模拟Gas均值={gas_avg}，极值区间=[{gas_min}, {gas_max}]；"
+                f"成本构成: {cost_reason_report}；"
                 f"缺失数={missing}，冲突歧义数={ambiguous}，身份不符数={identity_mismatch}，"
-                f"超限数={exceeds_cap}，非法Gas数={invalid_gas}。"
-                f"判据结论={'达到完整测量标准' if pass_coverage else '未达覆盖率阈值(95%)，结论为负'}"
+                f"派生不符数={derived_mismatch}，非规范数={non_canonical}，格式非法数={invalid_format}，"
+                f"超限数={exceeds_cap}。"
+                f"判据结论={'达到完整测量标准' if pass_coverage else '未达覆盖率阈值(95%)，结论为负(结论为负是预期可接受结果)'}"
             )
 
         return {
             "label": label,
             "total_candidates": total,
             "matched_count": matched,
+            "success_execution_count": success_count,
+            "reverted_execution_count": revert_count,
             "missing_tracegas_count": missing,
             "ambiguous_collision_count": ambiguous,
             "identity_mismatch_count": identity_mismatch,
+            "derived_gas_mismatch_count": derived_mismatch,
+            "non_canonical_count": non_canonical,
+            "invalid_format_count": invalid_format,
             "gas_exceeds_cap_count": exceeds_cap,
-            "invalid_gas_status_count": invalid_gas,
             "valid_gas_count": valid_gas_count,
             "gas_used_sum": gas_sum,
             "gas_used_avg": gas_avg,
             "gas_used_min": gas_min,
             "gas_used_max": gas_max,
+            "success_gas_avg": success_gas_avg,
+            "reverted_gas_avg": revert_gas_avg,
             "l1_gas_fee": "UNKNOWN",
             "quote_price_conditional_costs": "not_actual_and_l1_unknown",
             "is_degenerate": is_degenerate,
@@ -621,7 +855,7 @@ def join_fillsim_and_tracegas(
         )
     else:
         diff_avg = (
-            abs(stats_offset_1["gas_used_avg"] - stats_offset_2["gas_used_avg"])
+            round(abs(stats_offset_1["gas_used_avg"] - stats_offset_2["gas_used_avg"]), 2)
             if (
                 stats_offset_1["gas_used_avg"] is not None
                 and stats_offset_2["gas_used_avg"] is not None
@@ -703,6 +937,7 @@ def main() -> int:
     tracegas_out: Path | None = None
     source_fillsim: Path | None = None
     allow_custom_path: bool = False
+    saw_allow_custom_path_cli: bool = False
 
     cleaned_argv = [raw_argv[0]]
     idx = 1
@@ -727,11 +962,21 @@ def main() -> int:
             source_fillsim = Path(arg.split("=", 1)[1])
             idx += 1
         elif arg == "--allow-custom-path":
-            allow_custom_path = True
+            saw_allow_custom_path_cli = True
             idx += 1
         else:
             cleaned_argv.append(arg)
             idx += 1
+
+    # In actual runtime production, --allow-custom-path is strictly forbidden.
+    if saw_allow_custom_path_cli:
+        if os.environ.get("ALLOW_CUSTOM_TRACEGAS_PATH") != "1":
+            print(
+                "Error: --allow-custom-path is strictly forbidden in actual runtime production.",
+                file=sys.stderr,
+            )
+            return 2
+        allow_custom_path = True
 
     if tracegas_out is None:
         print("Error: --tracegas-out is required for wrapper", file=sys.stderr)
@@ -773,3 +1018,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
