@@ -510,12 +510,12 @@ def test_ws_injected_real_headers_sample_three_blocks_with_arrival_lag(
 
     def health_heartbeat():
         while not stop_heartbeat.wait(0.1):
-            health_path.write_text(json.dumps({
+            _write_health_atomic(health_path, {
                 "timestamp_wall": time.time(), "timestamp_monotonic": time.monotonic(),
                 "healthy": True, "fail_closed": False, "status": "HEALTHY_NODE_ONLY",
                 "p4_pause_detected": False,
                 "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
-            }), encoding="utf-8")
+            })
 
     heartbeat = threading.Thread(target=health_heartbeat, daemon=True)
     heartbeat.start()
@@ -761,6 +761,16 @@ def test_nitro_ws_six_head_window_records_10hz_slow_samehash_timing(
             assert getter_elapsed <= 0.9, getter_elapsed
         assert all(call["guard_duration_ms"] >= 0 for call in sample["raw_calls"])
         assert all(call["preflight_duration_ms"] >= 0 for call in sample["raw_calls"])
+        for call in sample["raw_calls"]:
+            phase = call["phase_ms"]
+            assert phase["guard_and_disk_ms"] == call["guard_duration_ms"]
+            assert phase["transport_ms"] == call["duration_ms"]
+            assert phase["request_build_ms"] >= 0
+            assert phase["opener_lookup_ms"] >= 0
+            assert phase["response_body_capture_ms"] >= 0
+            assert phase["response_validation_ms"] >= 0
+            assert phase["full_call_ms"] >= call["duration_ms"]
+            assert isinstance(phase["opener_created"], bool)
         request_ids = [call["request"]["id"] for call in sample["raw_calls"]]
         assert len(request_ids) == len(set(request_ids)) == 20
     assert all(0 <= sample["queue_delay_s"] <= 2 for sample in result["samples"])
@@ -1039,7 +1049,7 @@ def test_rpc_deadline_after_response_keeps_attempt_record(monkeypatch, loopback_
 
     clock = AdvancingClock()
     monkeypatch.setattr(observer_module, "time", clock)
-    build_opener = observer_module.urllib.request.build_opener
+    build_opener = observer_module._build_loopback_http_opener
 
     class AdvancingResponse:
         def __init__(self, response):
@@ -1067,8 +1077,8 @@ def test_rpc_deadline_after_response_keeps_attempt_record(monkeypatch, loopback_
         def open(self, request, timeout):
             return AdvancingResponse(self.opener.open(request, timeout=timeout))
 
-    monkeypatch.setattr(observer_module.urllib.request, "build_opener",
-                        lambda *args: AdvancingOpener(build_opener(*args)))
+    monkeypatch.setattr(observer_module, "_thread_loopback_http_opener",
+                        lambda: (AdvancingOpener(build_opener()), False))
     marker = json.loads(marker_path.read_text(encoding="utf-8"))
     with pytest.raises(ResourceGuardError, match="HARD_DEADLINE_REACHED_AFTER_RPC_RESPONSE") as caught:
         observer_module.make_safe_rpc_call(
@@ -1117,12 +1127,18 @@ def test_rpc_timeout_keeps_typed_noresponse_attempt(loopback_rpc_server, valid_g
 
 def _health_heartbeat_until(stop_event, health_path):
     while not stop_event.wait(0.1):
-        health_path.write_text(json.dumps({
+        _write_health_atomic(health_path, {
             "timestamp_wall": time.time(), "timestamp_monotonic": time.monotonic(),
             "healthy": True, "fail_closed": False, "status": "HEALTHY_NODE_ONLY",
             "p4_pause_detected": False,
             "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
-        }), encoding="utf-8")
+        })
+
+
+def _write_health_atomic(health_path, health):
+    temp_path = health_path.with_name(health_path.name + ".heartbeat.tmp")
+    temp_path.write_text(json.dumps(health), encoding="utf-8")
+    temp_path.replace(health_path)
 
 def test_observer_run_loop_three_blocks(loopback_rpc_server, valid_gate_and_health, tmp_path):
     """
@@ -1140,12 +1156,12 @@ def test_observer_run_loop_three_blocks(loopback_rpc_server, valid_gate_and_heal
 
     def health_heartbeat():
         while not stop_heartbeat.wait(0.15):
-            health_path.write_text(json.dumps({
+            _write_health_atomic(health_path, {
                 "timestamp_wall": time.time(), "timestamp_monotonic": time.monotonic(),
                     "healthy": True, "fail_closed": False, "status": "HEALTHY_NODE_ONLY",
                     "p4_pause_detected": False,
                     "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
-            }), encoding="utf-8")
+            })
 
     heartbeat = threading.Thread(target=health_heartbeat, daemon=True)
     heartbeat.start()
@@ -1204,12 +1220,12 @@ def test_actual_cli_entrypoint_three_loopback_blocks(loopback_rpc_server, valid_
 
     def health_heartbeat():
         while not stop_heartbeat.wait(0.15):
-            health_path.write_text(json.dumps({
+            _write_health_atomic(health_path, {
                 "timestamp_wall": time.time(), "timestamp_monotonic": time.monotonic(),
                 "healthy": True, "fail_closed": False, "status": "HEALTHY_NODE_ONLY",
                 "p4_pause_detected": False,
                 "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
-            }), encoding="utf-8")
+            })
 
     heartbeat = threading.Thread(target=health_heartbeat, daemon=True)
     heartbeat.start()
@@ -1245,12 +1261,12 @@ def test_run_loop_records_gap_without_sampling_or_interpolation(loopback_rpc_ser
 
     def health_heartbeat():
         while not stop_heartbeat.wait(0.15):
-            health_path.write_text(json.dumps({
+            _write_health_atomic(health_path, {
                 "timestamp_wall": time.time(), "timestamp_monotonic": time.monotonic(),
                 "healthy": True, "fail_closed": False, "status": "HEALTHY_NODE_ONLY",
                 "p4_pause_detected": False,
                 "raw_metrics": {"disk_usage_ratio": 0.5, "node_arrival_age_s": 0.0},
-            }), encoding="utf-8")
+            })
 
     heartbeat = threading.Thread(target=health_heartbeat, daemon=True)
     heartbeat.start()
@@ -1458,6 +1474,52 @@ def test_nonproduction_loopback_port_denied_by_default(loopback_rpc_server, vali
             **binding_kwargs(marker_path, identity_provider),
         )
     assert loopback_rpc_server.server.request_count == 0
+
+
+def test_nonloopback_rpc_host_denied_before_any_request(valid_gate_and_health):
+    marker_path, health_path, identity_provider = valid_gate_and_health
+    with pytest.raises(PermissionError, match="EXTERNAL_NETWORK_PROHIBITED"):
+        observer_module.make_safe_rpc_call(
+            "http://example.invalid:18600", "eth_chainId", [],
+            gate_path=marker_path, health_path=health_path,
+            **binding_kwargs(marker_path, identity_provider),
+        )
+
+
+def test_http_only_opener_has_no_proxy_or_https_handler():
+    opener = observer_module._build_loopback_http_opener()
+    handlers = opener.handlers
+    # OpenerDirector omits ProxyHandler entirely when its proxy mapping is empty.
+    assert not any(isinstance(h, observer_module.urllib.request.ProxyHandler) for h in handlers)
+    assert any(isinstance(h, observer_module.urllib.request.HTTPHandler) for h in handlers)
+    assert any(isinstance(h, observer_module.urllib.request.HTTPErrorProcessor) for h in handlers)
+    assert any(isinstance(h, observer_module._NoRedirectHTTPHandler) for h in handlers)
+    assert not any(isinstance(h, observer_module.urllib.request.HTTPSHandler) for h in handlers)
+
+
+def test_thread_http_opener_is_reused_without_sharing_between_threads():
+    original = getattr(observer_module._RPC_HTTP_OPENER_LOCAL, "opener", None)
+    if hasattr(observer_module._RPC_HTTP_OPENER_LOCAL, "opener"):
+        del observer_module._RPC_HTTP_OPENER_LOCAL.opener
+    try:
+        first, created_first = observer_module._thread_loopback_http_opener()
+        second, created_second = observer_module._thread_loopback_http_opener()
+        assert created_first is True and created_second is False
+        assert first is second
+
+        seen = []
+        def other_thread():
+            other, created = observer_module._thread_loopback_http_opener()
+            seen.append((other, created))
+        t = threading.Thread(target=other_thread)
+        t.start()
+        t.join()
+        assert len(seen) == 1 and seen[0][1] is True and seen[0][0] is not first
+    finally:
+        if original is not None:
+            observer_module._RPC_HTTP_OPENER_LOCAL.opener = original
+        elif hasattr(observer_module._RPC_HTTP_OPENER_LOCAL, "opener"):
+            del observer_module._RPC_HTTP_OPENER_LOCAL.opener
 
 
 def test_redirect_is_refused_without_follow(loopback_rpc_server, valid_gate_and_health):

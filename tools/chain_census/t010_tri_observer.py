@@ -64,6 +64,7 @@ NEWHEADS_QUEUE_MAXSIZE = NEWHEADS_MAX_PLANNED_NOTIFICATIONS
 SAMEHASH_GETTER_MAX_WORKERS = 3
 _RPC_REQUEST_ID_LOCK = threading.Lock()
 _RPC_REQUEST_ID_COUNTER = itertools.count(time.time_ns() % 2_000_000_000)
+_RPC_HTTP_OPENER_LOCAL = threading.local()
 
 # 三池物理环路代币与池子拓扑 (Top-1 Ramses 真实三池)
 TOKEN_A = "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
@@ -1337,6 +1338,36 @@ def _argv_pair_matches(argv: List[str], key: str, value: str) -> bool:
 # Safe Read-Only JSON-RPC Client
 # ---------------------------------------------------------------------------
 
+class _NoRedirectHTTPHandler(urllib.request.HTTPRedirectHandler):
+    """Keep the existing fail-closed redirect behavior for loopback HTTP."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, "redirect refused", headers, fp)
+
+
+def _build_loopback_http_opener() -> urllib.request.OpenerDirector:
+    """Build only the explicit no-proxy HTTP handler chain used by the RPC allowlist."""
+    opener = urllib.request.OpenerDirector()
+    for handler in (
+        urllib.request.ProxyHandler({}),
+        urllib.request.HTTPHandler(),
+        urllib.request.HTTPDefaultErrorHandler(),
+        _NoRedirectHTTPHandler(),
+        urllib.request.HTTPErrorProcessor(),
+    ):
+        opener.add_handler(handler)
+    return opener
+
+
+def _thread_loopback_http_opener() -> Tuple[urllib.request.OpenerDirector, bool]:
+    """Reuse an immutable HTTP-only handler chain within one worker thread."""
+    opener = getattr(_RPC_HTTP_OPENER_LOCAL, "opener", None)
+    if opener is not None:
+        return opener, False
+    opener = _build_loopback_http_opener()
+    _RPC_HTTP_OPENER_LOCAL.opener = opener
+    return opener, True
+
 def make_safe_rpc_call(
     rpc_url: str,
     method: str,
@@ -1362,6 +1393,8 @@ def make_safe_rpc_call(
     3. 方法白名单：仅限只读方法；
     4. 记录并返回原始请求与响应。
     """
+    call_started_monotonic = time.monotonic()
+    phase_ms: Dict[str, float] = {}
     parsed = urllib.parse.urlparse(rpc_url)
     if parsed.scheme != "http" or parsed.username is not None or parsed.password is not None or parsed.fragment:
         raise PermissionError("RPC_URL_SCHEME_OR_AUTH_REFUSED")
@@ -1410,6 +1443,7 @@ def make_safe_rpc_call(
     # 2. 磁盘守卫重验
     resource_status = check_disk_and_resource_guards(strict_node_root85=True)
     guard_completed_monotonic = time.monotonic()
+    guard_duration_ms = round((guard_completed_monotonic - guard_started_monotonic) * 1000.0, 3)
     if additional_stop_check is not None:
         additional_stop_check()
     if own_stop_path is not None and Path(own_stop_path).exists():
@@ -1423,9 +1457,13 @@ def make_safe_rpc_call(
             raise ResourceGuardError("HARD_DEADLINE_REACHED_BEFORE_REQUEST")
         request_timeout_s = min(request_timeout_s, remaining_s)
 
+    phase_ms["guard_and_disk_ms"] = guard_duration_ms
+    phase_ms["post_guard_checks_ms"] = round((time.monotonic() - guard_completed_monotonic) * 1000.0, 3)
+
     with _RPC_REQUEST_ID_LOCK:
         request_id = next(_RPC_REQUEST_ID_COUNTER)
 
+    request_build_started = time.monotonic()
     req_payload = {
         "jsonrpc": "2.0",
         "id": request_id,
@@ -1440,11 +1478,11 @@ def make_safe_rpc_call(
         method="POST",
     )
 
-    class NoRedirect(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self, req, fp, code, msg, headers, newurl):
-            raise urllib.error.HTTPError(req.full_url, code, "redirect refused", headers, fp)
-
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
+    phase_ms["request_build_ms"] = round((time.monotonic() - request_build_started) * 1000.0, 3)
+    opener_lookup_started = time.monotonic()
+    opener, opener_created = _thread_loopback_http_opener()
+    phase_ms["opener_lookup_ms"] = round((time.monotonic() - opener_lookup_started) * 1000.0, 3)
+    phase_ms["opener_created"] = opener_created
     attempt = {
         "request": req_payload,
         "attempt_id": request_id,
@@ -1457,8 +1495,9 @@ def make_safe_rpc_call(
         "response": None,
         "response_text": None,
         "duration_ms": None,
-        "guard_duration_ms": round((guard_completed_monotonic - guard_started_monotonic) * 1000.0, 3),
+        "guard_duration_ms": guard_duration_ms,
         "preflight_duration_ms": round((guard_started_monotonic - t_preflight_start) * 1000.0, 3),
+        "phase_ms": phase_ms,
         "request_started_wall": None,
         "request_completed_wall": None,
         "response_completed_wall": None,
@@ -1473,6 +1512,8 @@ def make_safe_rpc_call(
     def retain_error(exc: Exception, outcome: str) -> None:
         attempt["transport_outcome"] = outcome
         attempt["error"] = {"type": type(exc).__name__, "message": str(exc)}
+        attempt["phase_ms"]["full_call_ms"] = round(
+            (time.monotonic() - call_started_monotonic) * 1000.0, 3)
         try:
             setattr(exc, "rpc_attempt", attempt)
         except Exception:
@@ -1483,6 +1524,7 @@ def make_safe_rpc_call(
             raise wrapped from exc
 
     def read_response_body(resp) -> bytes:
+        body_read_started = time.monotonic()
         chunks = []
         captured = 0
         while captured <= 2_000_000:
@@ -1500,6 +1542,9 @@ def make_safe_rpc_call(
             attempt["response_text"] = raw.decode("utf-8")
         except UnicodeDecodeError:
             attempt["response_text"] = None
+        finally:
+            attempt["phase_ms"]["response_body_capture_ms"] = round(
+                (time.monotonic() - body_read_started) * 1000.0, 3)
         return raw
 
     t_start = time.time()
@@ -1529,11 +1574,13 @@ def make_safe_rpc_call(
         attempt["response_completed_wall"] = time.time()
         attempt["request_completed_wall"] = attempt["response_completed_wall"]
         attempt["duration_ms"] = round((time.monotonic() - t_start_monotonic) * 1000.0, 3)
+        attempt["phase_ms"]["transport_ms"] = attempt["duration_ms"]
         retain_error(exc, "HTTP_ERROR_RESPONSE_CAPTURED")
         raise
     except Exception as exc:
         attempt["request_completed_wall"] = time.time()
         attempt["duration_ms"] = round((time.monotonic() - t_start_monotonic) * 1000.0, 3)
+        attempt["phase_ms"]["transport_ms"] = attempt["duration_ms"]
         outcome = "RESPONSE_PARTIAL_OR_READ_FAILURE" if attempt["response_received"] else "NO_RESPONSE_OR_TRANSPORT_FAILURE"
         retain_error(exc, outcome)
         raise
@@ -1541,10 +1588,12 @@ def make_safe_rpc_call(
     t_end = time.time()
     attempt["request_completed_wall"] = t_end
     attempt["duration_ms"] = round((time.monotonic() - t_start_monotonic) * 1000.0, 3)
+    attempt["phase_ms"]["transport_ms"] = attempt["duration_ms"]
     if attempt["response_truncated"]:
         exc = RuntimeError("RPC_RESPONSE_TOO_LARGE")
         retain_error(exc, "RESPONSE_CAPTURED_TRUNCATED")
         raise exc
+    validation_started_monotonic = time.monotonic()
     try:
         res_json = json.loads(attempt["response_text"] or "")
         attempt["response"] = res_json
@@ -1557,10 +1606,16 @@ def make_safe_rpc_call(
         if "error" in res_json:
             raise RuntimeError(f"RPC_RESPONSE_ERROR: {res_json['error']}")
     except Exception as exc:
+        attempt["phase_ms"]["response_validation_ms"] = round(
+            (time.monotonic() - validation_started_monotonic) * 1000.0, 3)
         retain_error(exc, "RESPONSE_CAPTURED_VALIDATION_FAILED")
         raise
 
+    attempt["phase_ms"]["response_validation_ms"] = round(
+        (time.monotonic() - validation_started_monotonic) * 1000.0, 3)
     attempt["transport_outcome"] = "RESPONSE_VALIDATED_SUCCESS"
+    attempt["phase_ms"]["full_call_ms"] = round(
+        (time.monotonic() - call_started_monotonic) * 1000.0, 3)
     return res_json.get("result"), attempt
 
 
@@ -1899,9 +1954,11 @@ def sample_three_pools_samehash(
 
     def fetch_one_pool(p_addr: str) -> None:
         try:
+            previous_return_monotonic = None
             for g_name in ["slot0", "liquidity", "fee", "tickSpacing", "token0", "token1"]:
                 if getter_abort.is_set():
                     raise ResourceGuardError("PARALLEL_GETTER_ABORT_AFTER_PEER_FAILURE")
+                loop_start_monotonic = time.monotonic()
                 sel = GETTER_SELECTORS[g_name]
                 call_obj = {"to": p_addr, "data": sel}
                 tag_obj = {"blockHash": head_hash, "requireCanonical": True}
@@ -1916,9 +1973,16 @@ def sample_three_pools_samehash(
                     request_deadline_epoch=request_deadline_epoch,
                     additional_stop_check=getter_stop_check,
                 )
+                rec["worker_intercall_gap_ms"] = round(
+                    (loop_start_monotonic - previous_return_monotonic) * 1000.0, 3
+                ) if previous_return_monotonic is not None else None
                 pool_raw_map[p_addr][g_name] = raw_hex
+                append_lock_started = time.monotonic()
                 with raw_calls_lock:
                     raw_calls.append(rec)
+                rec["evidence_append_lock_ms"] = round(
+                    (time.monotonic() - append_lock_started) * 1000.0, 3)
+                previous_return_monotonic = time.monotonic()
         except BaseException as exc:
             getter_abort.set()
             if is_ws_head:
@@ -1947,10 +2011,14 @@ def sample_three_pools_samehash(
 
     # At most one worker per pool: each state getter keeps its own complete
     # process/health/P4/root guard and same-hash RPC record.
+    thread_pool_started = time.monotonic()
     with concurrent.futures.ThreadPoolExecutor(
         max_workers=min(SAMEHASH_GETTER_MAX_WORKERS, len(target_pool_addrs))
     ) as pool:
+        thread_pool_entered = time.monotonic()
         futures = [pool.submit(fetch_one_pool, p_addr) for p_addr in target_pool_addrs]
+        rec_head["thread_pool_setup_ms"] = round((thread_pool_entered - thread_pool_started) * 1000.0, 3)
+        futures_submitted = time.monotonic()
         try:
             for future in futures:
                 future.result()
@@ -1959,6 +2027,8 @@ def sample_three_pools_samehash(
             for future in futures:
                 future.cancel()
             raise
+        finally:
+            rec_head["thread_pool_wait_ms"] = round((time.monotonic() - futures_submitted) * 1000.0, 3)
 
     # 4. 获取 post header 验证同 hash
     post_block, rec_post = safe_rpc_with_attempt_capture(
