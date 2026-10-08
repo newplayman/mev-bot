@@ -1,6 +1,6 @@
 [BLOCKED] T-004-R015-BASE：30 日历史仍未覆盖；近端前向窗口新增 1 条事件，向更早扩展的 3 个窗口均遇 403。
 精确 30 日窗口为 51059867–52355867；此前历史段触发三次连续 PublicNode 403 后停止，未重试该旧区间。
-成功覆盖并集仍为 52345896–52356189（连续 10,294 块），累计 4 条唯一日志、2 笔交易、4 个 borrower、2 个 market。
+成功覆盖并集仍为 52345896–52356189（连续 10,294 块，并非 30 天），累计 4 条唯一日志、2 笔交易、4 个 borrower、2 个 market。
 前向冻结头扩展在 1 次 412 块查询中成功新增 1 条；后向探测首三个不重叠 5,000 块段均 403 后停止。
 部分样本不能代表完整 30 日分布或净利润；T-004 主分析线已收到新增交易，未动用 Alchemy 或 Blockscout PRO。
 
@@ -22,7 +22,7 @@
 
 相同首段通过另一个公共端点 `base_public` 只试一次，返回 HTTP 429，Request ID `1fee201f82db4680b03558bacd2da176`。扫描 checkpoint 显示 `planned_segments=260`、`completed_segments=3`、`stop_reason=three_consecutive_pool_failures`、失败段原始日志字节 `0`。公共端点近头能力探测的 500、1,000、2,000、5,000 块查询各成功并返回空数组（分别为 0 条），Request ID 依次为 `0348954fca6b43239c3fda7e6f37b493`、`47ed80591fcc423e872bb659d0080ee8`、`e07f262caa9b4b41975dcf60650fdfd9`、`2b0ddb64df6846139abeeb3fc6034e9e`。其中 2,000 与 5,000 块使用仅本次 probe 的本地跨度放宽；这只能说明近头单次响应成功，不能证明历史区间能力或归档能力。
 
-扫描脚本 checkpoint 的实际输出摘要为 `planned=260, completed=3, completed_through_block=51074866, next_block=51074867, stop_reason=three_consecutive_pool_failures, eth_getlogs_call_invocations=3, raw_bytes=0`。失败 request IDs 和 HTTP 分类由同一 canonical ledger 记录；header、健康检查及并行任务也会产生事件，故不把本报告的 logs 请求量冒充共享 ledger 总量。
+扫描脚本 checkpoint 的实际输出摘要为 `planned=260, completed=3, completed_through_block=51074866, next_block=51074867, stop_reason=three_consecutive_pool_failures, eth_getlogs_call_invocations=3, raw_bytes=0`。这里的 `completed_through_block` / `next_block` 仅表示扫描器按顺序尝试推进到的位置；该三段全失败且没有 raw，**不属于成功覆盖区间**。失败 request IDs 和 HTTP 分类由同一 canonical ledger 记录；header、健康检查及并行任务也会产生事件，故不把本报告的 logs 请求量冒充共享 ledger 总量。
 
 ## 可复核的既有覆盖
 
@@ -56,6 +56,19 @@
 | 52330896–52335895 | base_publicnode | HTTP 403 | `8b2a361363774d919a222d23cb9555de` / `bb6cabffc44a46efb83f57dbadbfe4ae` |
 
 达到连续三次请求失败停止条件，没有继续向更小区块查询。失败段没有 raw 响应，成功覆盖并集不变为 52345896–52356189；这次后向尝试不增加任何日志。checkpoint `/Volumes/My Passport/Local-Migrations/base-research-data/T-004/BASE-r015/meta/backward_extension_run.json` 记录具体范围、错误类别和 ledger IDs；未使用 10 MiB raw 预算。该结果说明近头成功段之外的更早 5,000 块查询仍受端点限制，不能将近头跨度能力当作历史能力。
+
+## 当前四条日志的离线集中度
+
+仅对 canonical 去重索引 `.../T-004/BASE-r015/meta/event_index_seed_plus_forward.json` 的 4 条 Liquidate 日志做离线统计（3 条来自同一笔 seed 交易，1 条来自新增交易）。两笔交易对象均已落盘：seed 的 `tx.from` 来自 `.../T-004/R015/block_context/block_full_transactions.json`，新增交易的 `tx.from` 来自 `.../T-004/R015/new_liquidation/transaction.json`。事件 `caller` 和交易发送者分列，caller 不等同于收款人，也不能互相替代。
+
+| 统计口径 | 样本数 | Top 1 | Top 3 | Top 5 |
+|---|---:|---:|---:|---:|
+| 按 Liquidate 事件 caller（每条日志计一次） | 4 events | 75% | 100% | 100% |
+| 按 Liquidate 事件对应 tx.from（每条日志计一次） | 4 events | 75% | 100% | 100% |
+| 独立交易按 caller（每笔交易计一次） | 2 txs | 50% | 100% | 100% |
+| 独立交易按 tx.from（每笔交易计一次） | 2 txs | 50% | 100% | 100% |
+
+按当前可见日志定义 batch 为单笔交易包含多条目标 Liquidate 事件：2 笔交易中 1 笔为 batch（50%），它包含 3/4 条事件（75%）。seed 的 3 条清算事件在同一交易、同一 caller `0xd12810b19b596347a3afac206d3ca65d08594b3f`；其 `tx.from` 是 `0xacb1aa42c2b87398005f130f110fb4a7d47294e0`。新增单事件交易 caller 为 `0xaf1674ef4bb68bc3b6c3f765d9b42bc9a04af182`，`tx.from` 为 `0xac72c49f1e847decfe3715e5e11d062abb75bb7e`。样本仅覆盖 10,294 个连续区块，不能外推到近 30 日，更不能代表全市场集中度。
 
 ## 代码与验证
 
