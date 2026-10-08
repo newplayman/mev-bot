@@ -86,17 +86,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             .collect::<Vec<_>>();
         let all_ok = results.iter().all(|(_, result)| result.ok);
         for (name, result) in results {
-            let name = serde_json::to_string(&name)?;
-            let status = result
-                .http_status
-                .map_or("null".to_string(), |n| n.to_string());
-            let chain = result
-                .chain_id
-                .map_or("null".to_string(), |n| n.to_string());
-            let error = result
-                .error_kind
-                .map_or("null".to_string(), |v| serde_json::to_string(&v).unwrap());
-            println!("{{\"mode\":\"TLS_SMOKE\",\"endpoint\":{name},\"http_status\":{status},\"chain_id\":{chain},\"elapsed_ms\":{},\"ok\":{},\"error_kind\":{error},\"key_read\":false,\"transactions_sent\":0}}", result.elapsed_ms, result.ok);
+            let mut row = serde_json::to_value(result)?;
+            row["mode"] = serde_json::Value::String("TLS_SMOKE".into());
+            row["endpoint"] = serde_json::Value::String(name);
+            row["key_read"] = serde_json::Value::Bool(false);
+            row["transactions_sent"] = serde_json::Value::from(0);
+            println!("{}", serde_json::to_string(&row)?);
         }
         if !all_ok {
             std::process::exit(1);

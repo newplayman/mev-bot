@@ -663,27 +663,11 @@ impl EndpointClient {
         &self.endpoint.name
     }
 
-    /// Bounded, read-only endpoint check using the same resolved URL, auth, timeout,
-    /// redirect policy, and client as live sends. No response text escapes this method.
-    pub fn tls_smoke(&self) -> TlsSmokeResult {
+    fn smoke_post(&self, url: &str, body: Option<serde_json::Value>) -> SmokeHttpResult {
         let start = Instant::now();
-        let blockrazor = is_blockrazor_name(&self.endpoint.name);
-        let url = if blockrazor {
-            let Ok(mut parsed) = reqwest::Url::parse(&self.request_url) else {
-                return TlsSmokeResult::failure("configuration");
-            };
-            let path = format!("{}/health", parsed.path().trim_end_matches('/'));
-            parsed.set_path(&path);
-            parsed.to_string()
-        } else {
-            self.request_url.clone()
-        };
-        let mut request = if blockrazor {
-            self.client.post(url)
-        } else {
-            self.client.post(url).json(
-                &serde_json::json!({"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}),
-            )
+        let mut request = match &body {
+            Some(body) => self.client.post(url).json(body),
+            None => self.client.post(url),
         };
         if let (Some(header), Some(value)) = (&self.auth_header, &self.auth_value) {
             if header == "authorization" {
@@ -691,17 +675,14 @@ impl EndpointClient {
             } else if header == "x-api-key" {
                 request = request.header("X-Api-Key", value);
             } else {
-                return TlsSmokeResult::failure("configuration");
+                return SmokeHttpResult::failure("configuration");
             }
-        } else if blockrazor {
-            let auth_file = self
-                .endpoint
-                .api_key_file
-                .as_ref()
-                .or(self.endpoint.bearer_file.as_ref());
-            let Some(path) = auth_file else {
-                return TlsSmokeResult::failure("auth");
-            };
+        } else if let Some(path) = self
+            .endpoint
+            .api_key_file
+            .as_ref()
+            .or(self.endpoint.bearer_file.as_ref())
+        {
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
@@ -709,26 +690,33 @@ impl EndpointClient {
                     .map(|m| m.permissions().mode() & 0o077 != 0)
                     .unwrap_or(true)
                 {
-                    return TlsSmokeResult::failure("auth");
+                    return SmokeHttpResult::failure("auth");
                 }
             }
             let Ok(token) = fs::read_to_string(path) else {
-                return TlsSmokeResult::failure("auth");
+                return SmokeHttpResult::failure("auth");
             };
-            let token = bearer_token(token.trim());
-            if token.is_empty() {
-                return TlsSmokeResult::failure("auth");
+            let token = token.trim();
+            let header = self
+                .endpoint
+                .api_key_header
+                .as_deref()
+                .unwrap_or("Authorization");
+            if header.eq_ignore_ascii_case("authorization") {
+                request = request.bearer_auth(bearer_token(token));
+            } else if header.eq_ignore_ascii_case("x-api-key") {
+                request = request.header("X-Api-Key", token);
+            } else {
+                return SmokeHttpResult::failure("configuration");
             }
-            request = request.bearer_auth(token);
         }
         let response = match request.send() {
             Ok(response) => response,
             Err(error) => {
-                return TlsSmokeResult {
+                return SmokeHttpResult {
                     http_status: None,
-                    chain_id: None,
+                    body: None,
                     elapsed_ms: start.elapsed().as_millis() as u64,
-                    ok: false,
                     error_kind: Some(
                         if error.is_timeout() {
                             "timeout"
@@ -741,55 +729,139 @@ impl EndpointClient {
             }
         };
         let status = response.status().as_u16();
-        if blockrazor {
-            let _ = response.take(64 * 1024).read_to_end(&mut Vec::new());
-            return TlsSmokeResult {
+        // Health and JSON-RPC response bodies are both bounded. Callers retain only
+        // a structurally redacted representation, never these bytes.
+        let mut response_body = Vec::new();
+        if response
+            .take(64 * 1024)
+            .read_to_end(&mut response_body)
+            .is_err()
+        {
+            return SmokeHttpResult {
                 http_status: Some(status),
-                chain_id: None,
+                body: None,
                 elapsed_ms: start.elapsed().as_millis() as u64,
-                ok: status == 200,
-                error_kind: (status != 200).then(|| "http_status".into()),
-            };
-        }
-        let mut body = Vec::new();
-        if response.take(64 * 1024).read_to_end(&mut body).is_err() {
-            return TlsSmokeResult {
-                http_status: Some(status),
-                chain_id: None,
-                elapsed_ms: start.elapsed().as_millis() as u64,
-                ok: false,
                 error_kind: Some("body".into()),
             };
         }
-        let parsed = serde_json::from_slice::<serde_json::Value>(&body).ok();
-        let valid = parsed.as_ref().is_some_and(|v| {
-            v.get("jsonrpc").and_then(|x| x.as_str()) == Some("2.0")
-                && v.get("id").and_then(|x| x.as_u64()) == Some(1)
-                && v.get("error").is_none()
-        });
-        let chain_id = parsed
-            .as_ref()
-            .and_then(|v| v.get("result"))
+        SmokeHttpResult {
+            http_status: Some(status),
+            body: Some(response_body),
+            elapsed_ms: start.elapsed().as_millis() as u64,
+            error_kind: None,
+        }
+    }
+
+    fn smoke_rpc(&self, method: &str, params: serde_json::Value) -> SmokeRpcResult {
+        let response = self.smoke_post(
+            &self.request_url,
+            Some(serde_json::json!({
+                "jsonrpc":"2.0", "id":1, "method":method, "params":params
+            })),
+        );
+        let Some(body) = response.body.as_deref() else {
+            return SmokeRpcResult::invalid(
+                response.http_status,
+                response.elapsed_ms,
+                response.error_kind.unwrap_or_else(|| "rpc_response".into()),
+            );
+        };
+        let Ok(value) = serde_json::from_slice::<serde_json::Value>(body) else {
+            return SmokeRpcResult::invalid(
+                response.http_status,
+                response.elapsed_ms,
+                "rpc_response".into(),
+            );
+        };
+        let header_valid = value.get("jsonrpc").and_then(|v| v.as_str()) == Some("2.0")
+            && value.get("id").and_then(|v| v.as_u64()) == Some(1);
+        let has_result = value.get("result").is_some();
+        let error = value.get("error");
+        let error_parts =
+            error.and_then(|v| Some((v.get("code")?.as_i64()?, v.get("message")?.as_str()?)));
+        let valid_error = error_parts.is_some() && !has_result;
+        let valid_result = has_result && error.is_none();
+        let valid = header_valid && (valid_error || valid_result);
+        let chain_id = value
+            .get("result")
             .and_then(|v| v.as_str())
             .and_then(|s| u64::from_str_radix(s.strip_prefix("0x")?, 16).ok());
-        let expected = if matches!(self.endpoint.name.as_str(), "SEQUENCER" | "EIRA") {
-            crate::config::FIXED_CHAIN_ID
-        } else {
-            u64::MAX
-        };
-        let ok = status == 200 && valid && chain_id == Some(expected);
-        TlsSmokeResult {
-            http_status: Some(status),
+        let error_code = error_parts.map(|(code, _)| code);
+        let error_kind = error_parts.map(|(code, message)| classify_rpc_error(code, message));
+        let status_ok = response.http_status == Some(200);
+        let raw_response_redacted = Some(redact_rpc_response(&value, method));
+        SmokeRpcResult {
+            http_status: response.http_status,
+            valid: status_ok && valid,
             chain_id,
+            error_code,
+            error_kind,
+            raw_response_redacted,
+        }
+    }
+
+    /// Bounded read-only smoke using the live endpoint client, URL, auth, timeout, and
+    /// redirect policy. Raw provider bodies are parsed and emitted only in a fixed-field redacted form.
+    pub fn tls_smoke(&self) -> TlsSmokeResult {
+        let start = Instant::now();
+        if is_blockrazor_name(&self.endpoint.name) {
+            let Ok(mut parsed) = reqwest::Url::parse(&self.request_url) else {
+                return TlsSmokeResult::failure("configuration");
+            };
+            let path = format!("{}/health", parsed.path().trim_end_matches('/'));
+            parsed.set_path(&path);
+            let health = self.smoke_post(parsed.as_str(), None);
+            let ok = health.http_status == Some(200) && health.error_kind.is_none();
+            return TlsSmokeResult {
+                http_status: health.http_status,
+                chain_id: None,
+                elapsed_ms: start.elapsed().as_millis() as u64,
+                send_probe_http_status: None,
+                send_probe_error_code: None,
+                send_probe_error_kind: None,
+                send_probe_ok: None,
+                raw_response_redacted: serde_json::json!({"health_body":"[REDACTED]"}),
+                ok,
+                error_kind: (!ok)
+                    .then(|| health.error_kind.unwrap_or_else(|| "http_status".into())),
+            };
+        }
+
+        let chain = self.smoke_rpc("eth_chainId", serde_json::json!([]));
+        let chain_ok = if self.endpoint.name == "SEQUENCER" {
+            // SEQ is send-only: any well-formed JSON-RPC success or error is a valid read-path response.
+            chain.valid
+        } else {
+            chain.valid
+                && chain.chain_id == Some(crate::config::FIXED_CHAIN_ID)
+                && chain.error_code.is_none()
+        };
+        let send_probe = self.smoke_rpc("eth_sendRawTransaction", serde_json::json!(["0x"]));
+        let send_probe_ok = send_probe.valid
+            && send_probe.error_code != Some(-32601)
+            && matches!(
+                send_probe.error_kind,
+                Some("invalid_params" | "decode_error")
+            );
+        let ok = chain_ok && send_probe_ok;
+        TlsSmokeResult {
+            http_status: chain.http_status,
+            chain_id: chain.chain_id,
             elapsed_ms: start.elapsed().as_millis() as u64,
+            send_probe_http_status: send_probe.http_status,
+            send_probe_error_code: send_probe.error_code,
+            send_probe_error_kind: send_probe.error_kind.map(str::to_owned),
+            send_probe_ok: Some(send_probe_ok),
+            raw_response_redacted: serde_json::json!({
+                "chain_id":chain.raw_response_redacted,
+                "send_probe":send_probe.raw_response_redacted
+            }),
             ok,
             error_kind: (!ok).then(|| {
-                if status != 200 {
-                    "http_status"
-                } else if !valid {
-                    "rpc_response"
+                if !chain_ok {
+                    "chain_id_or_rpc"
                 } else {
-                    "chain_id"
+                    "send_probe_rejected"
                 }
                 .into()
             }),
@@ -797,11 +869,124 @@ impl EndpointClient {
     }
 }
 
+struct SmokeHttpResult {
+    http_status: Option<u16>,
+    body: Option<Vec<u8>>,
+    elapsed_ms: u64,
+    error_kind: Option<String>,
+}
+impl SmokeHttpResult {
+    fn failure(kind: &str) -> Self {
+        Self {
+            http_status: None,
+            body: None,
+            elapsed_ms: 0,
+            error_kind: Some(kind.into()),
+        }
+    }
+}
+
+struct SmokeRpcResult {
+    http_status: Option<u16>,
+    valid: bool,
+    chain_id: Option<u64>,
+    error_code: Option<i64>,
+    error_kind: Option<&'static str>,
+    raw_response_redacted: Option<serde_json::Value>,
+}
+impl SmokeRpcResult {
+    fn invalid(http_status: Option<u16>, _elapsed_ms: u64, _kind: String) -> Self {
+        Self {
+            http_status,
+            valid: false,
+            chain_id: None,
+            error_code: None,
+            error_kind: Some("rpc_response"),
+            raw_response_redacted: Some(serde_json::json!({"body":"[REDACTED]"})),
+        }
+    }
+}
+
+/// Only classify error messages in memory; never retain a provider-controlled message.
+fn classify_rpc_error(code: i64, message: &str) -> &'static str {
+    if code == -32602 {
+        return "invalid_params";
+    }
+    if code != -32000 {
+        return "server_error";
+    }
+    let message = message.trim().to_ascii_lowercase();
+    if message == "typed transaction too short"
+        || message.starts_with("typed transaction too short:")
+        || message == "transaction too short"
+        || message.starts_with("transaction too short:")
+        || message.starts_with("rlp:")
+        || message.starts_with("failed to decode")
+        || message.starts_with("invalid hex")
+    {
+        "decode_error"
+    } else {
+        "server_error"
+    }
+}
+
+/// Preserve only recognized JSON-RPC core fields. Provider-controlled strings are
+/// redacted unless the full message is an allowlisted decoder response.
+fn redact_rpc_response(value: &serde_json::Value, method: &str) -> serde_json::Value {
+    let mut redacted = serde_json::Map::new();
+    if value.get("jsonrpc").and_then(|v| v.as_str()) == Some("2.0") {
+        redacted.insert("jsonrpc".into(), serde_json::Value::String("2.0".into()));
+    }
+    if value.get("id").and_then(|v| v.as_u64()) == Some(1) {
+        redacted.insert("id".into(), serde_json::Value::from(1));
+    }
+    if let Some(result) = value.get("result") {
+        let safe_result = if method == "eth_chainId" {
+            result
+                .as_str()
+                .and_then(|s| s.strip_prefix("0x"))
+                .and_then(|s| u64::from_str_radix(s, 16).ok())
+                .map(|n| serde_json::Value::String(format!("0x{n:x}")))
+                .unwrap_or_else(|| serde_json::Value::String("[REDACTED]".into()))
+        } else {
+            serde_json::Value::String("[REDACTED]".into())
+        };
+        redacted.insert("result".into(), safe_result);
+    }
+    if let Some(error) = value.get("error") {
+        let mut safe_error = serde_json::Map::new();
+        if let Some(code) = error.get("code").and_then(|v| v.as_i64()) {
+            safe_error.insert("code".into(), serde_json::Value::from(code));
+        }
+        let message = error
+            .get("message")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim();
+        let safe_message = if message.eq_ignore_ascii_case("typed transaction too short") {
+            "typed transaction too short"
+        } else {
+            "[REDACTED]"
+        };
+        safe_error.insert(
+            "message".into(),
+            serde_json::Value::String(safe_message.into()),
+        );
+        redacted.insert("error".into(), serde_json::Value::Object(safe_error));
+    }
+    serde_json::Value::Object(redacted)
+}
+
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct TlsSmokeResult {
     pub http_status: Option<u16>,
     pub chain_id: Option<u64>,
     pub elapsed_ms: u64,
+    pub send_probe_http_status: Option<u16>,
+    pub send_probe_error_code: Option<i64>,
+    pub send_probe_error_kind: Option<String>,
+    pub send_probe_ok: Option<bool>,
+    pub raw_response_redacted: serde_json::Value,
     pub ok: bool,
     pub error_kind: Option<String>,
 }
@@ -811,6 +996,11 @@ impl TlsSmokeResult {
             http_status: None,
             chain_id: None,
             elapsed_ms: 0,
+            send_probe_http_status: None,
+            send_probe_error_code: None,
+            send_probe_error_kind: None,
+            send_probe_ok: None,
+            raw_response_redacted: serde_json::Value::Null,
             ok: false,
             error_kind: Some(kind.into()),
         }
@@ -2435,42 +2625,49 @@ mod tests {
         body: &'static str,
         captured: mpsc::Sender<String>,
     ) -> (String, std::thread::JoinHandle<()>) {
+        smoke_server_sequence(vec![(status, body)], captured)
+    }
+
+    fn smoke_server_sequence<B: Into<String> + Send + 'static>(
+        responses: Vec<(u16, B)>,
+        captured: mpsc::Sender<String>,
+    ) -> (String, std::thread::JoinHandle<()>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/", listener.local_addr().unwrap());
         let handle = std::thread::spawn(move || {
-            let (mut stream, _) = listener.accept().unwrap();
-            let mut request = Vec::new();
-            let mut buf = [0u8; 1024];
-            loop {
-                let n = stream.read(&mut buf).unwrap();
-                if n == 0 {
-                    break;
-                }
-                request.extend_from_slice(&buf[..n]);
-                let text = String::from_utf8_lossy(&request);
-                if let Some(split) = text.find("\r\n\r\n") {
-                    let length = text[..split]
-                        .lines()
-                        .find_map(|line| {
-                            line.to_ascii_lowercase()
-                                .strip_prefix("content-length:")
-                                .and_then(|v| v.trim().parse::<usize>().ok())
-                        })
-                        .unwrap_or(0);
-                    if request.len() >= split + 4 + length {
+            for (status, body) in responses {
+                let body = body.into();
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut request = Vec::new();
+                let mut buf = [0u8; 1024];
+                loop {
+                    let n = stream.read(&mut buf).unwrap();
+                    if n == 0 {
                         break;
                     }
+                    request.extend_from_slice(&buf[..n]);
+                    let text = String::from_utf8_lossy(&request);
+                    if let Some(split) = text.find("\r\n\r\n") {
+                        let length = text[..split]
+                            .lines()
+                            .find_map(|line| {
+                                line.to_ascii_lowercase()
+                                    .strip_prefix("content-length:")
+                                    .and_then(|v| v.trim().parse::<usize>().ok())
+                            })
+                            .unwrap_or(0);
+                        if request.len() >= split + 4 + length {
+                            break;
+                        }
+                    }
                 }
+                captured
+                    .send(String::from_utf8_lossy(&request).to_string())
+                    .unwrap();
+                write!(stream,
+                    "HTTP/1.1 {status} Test\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()).unwrap();
             }
-            captured
-                .send(String::from_utf8_lossy(&request).to_string())
-                .unwrap();
-            write!(
-                stream,
-                "HTTP/1.1 {status} Test\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
-            )
-            .unwrap();
         });
         (url, handle)
     }
@@ -2478,7 +2675,16 @@ mod tests {
     #[test]
     fn tls_smoke_parses_chain_id_and_redacts_rpc_error_body() {
         let (tx, rx) = mpsc::channel();
-        let (url, server) = smoke_server(200, r#"{"jsonrpc":"2.0","id":1,"result":"0x1237"}"#, tx);
+        let (url, server) = smoke_server_sequence(
+            vec![
+                (200, r#"{"jsonrpc":"2.0","id":1,"result":"0x1237"}"#),
+                (
+                    200,
+                    r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"typed transaction too short"}}"#,
+                ),
+            ],
+            tx,
+        );
         let endpoint = Endpoint {
             region: None,
             name: "EIRA".into(),
@@ -2497,15 +2703,33 @@ mod tests {
                 .unwrap();
         let result = client.tls_smoke();
         let request = rx.recv().unwrap();
+        let send_request = rx.recv().unwrap();
         server.join().unwrap();
         assert!(result.ok);
         assert_eq!(result.chain_id, Some(4663));
         assert!(request.contains(r#""method":"eth_chainId","params":[]"#));
+        assert!(send_request.contains(r#""method":"eth_sendRawTransaction","params":["0x"]"#));
+        assert_eq!(result.send_probe_error_code, Some(-32000));
+        assert_eq!(
+            result.send_probe_error_kind.as_deref(),
+            Some("decode_error")
+        );
+        assert!(serde_json::to_string(&result)
+            .unwrap()
+            .contains("typed transaction too short"));
 
-        let (tx, _rx) = mpsc::channel();
-        let (url, server) = smoke_server(
-            200,
-            r#"{"jsonrpc":"2.0","id":1,"error":{"message":"secret-response-body"}}"#,
+        let (tx, rx) = mpsc::channel();
+        let (url, server) = smoke_server_sequence(
+            vec![
+                (
+                    200,
+                    r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"secret-response-body"}}"#,
+                ),
+                (
+                    200,
+                    r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"typed transaction too short"}}"#,
+                ),
+            ],
             tx,
         );
         let endpoint = Endpoint {
@@ -2525,13 +2749,27 @@ mod tests {
             EndpointClient::new_with_env(endpoint, |name| (name == "URL").then(|| url.clone()))
                 .unwrap();
         let failed = client.tls_smoke();
+        let _ = rx.recv().unwrap();
+        let _ = rx.recv().unwrap();
         server.join().unwrap();
         assert!(!failed.ok);
         assert!(!format!("{failed:?}").contains("secret-response-body"));
-        assert_eq!(failed.error_kind.as_deref(), Some("rpc_response"));
+        assert!(!serde_json::to_string(&failed)
+            .unwrap()
+            .contains("secret-response-body"));
+        assert_eq!(failed.error_kind.as_deref(), Some("chain_id_or_rpc"));
 
-        let (tx, _rx) = mpsc::channel();
-        let (url, server) = smoke_server(200, r#"{"jsonrpc":"2.0","id":1,"result":"0x1236"}"#, tx);
+        let (tx, rx) = mpsc::channel();
+        let (url, server) = smoke_server_sequence(
+            vec![
+                (200, r#"{"jsonrpc":"2.0","id":1,"result":"0x1236"}"#),
+                (
+                    200,
+                    r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"typed transaction too short"}}"#,
+                ),
+            ],
+            tx,
+        );
         let endpoint = Endpoint {
             region: None,
             name: "EIRA".into(),
@@ -2549,10 +2787,131 @@ mod tests {
             EndpointClient::new_with_env(endpoint, |name| (name == "URL").then(|| url.clone()))
                 .unwrap();
         let wrong_chain = client.tls_smoke();
+        let _ = rx.recv().unwrap();
+        let _ = rx.recv().unwrap();
         server.join().unwrap();
         assert!(!wrong_chain.ok);
         assert_eq!(wrong_chain.chain_id, Some(4662));
-        assert_eq!(wrong_chain.error_kind.as_deref(), Some("chain_id"));
+        assert_eq!(wrong_chain.error_kind.as_deref(), Some("chain_id_or_rpc"));
+    }
+
+    #[test]
+    fn sequencer_accepts_chain_rpc_error_and_only_known_decode_send_errors() {
+        let cases = [
+            (
+                r#"{"code":-32000,"message":"typed transaction too short"}"#,
+                true,
+                Some("decode_error"),
+                -32000,
+            ),
+            (
+                r#"{"code":-32601,"message":"method not found"}"#,
+                false,
+                Some("server_error"),
+                -32601,
+            ),
+            (
+                r#"{"code":-32000,"message":"backend unavailable"}"#,
+                false,
+                Some("server_error"),
+                -32000,
+            ),
+        ];
+        for (send_error, expected_ok, expected_kind, expected_code) in cases {
+            let (tx, rx) = mpsc::channel();
+            let chain_error = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"typed transaction too short"}}"#;
+            let send_body = format!(r#"{{"jsonrpc":"2.0","id":1,"error":{send_error}}}"#);
+            let (url, server) =
+                smoke_server_sequence(vec![(200, chain_error.to_string()), (200, send_body)], tx);
+            let endpoint = Endpoint {
+                region: None,
+                name: "SEQUENCER".into(),
+                url: String::new(),
+                url_env: Some("URL".into()),
+                bearer_file: None,
+                api_key_header: None,
+                api_key_file: None,
+                api_key_header_env: None,
+                api_key_value_env: None,
+                methods_env: Some("METHODS".into()),
+                notes_env: None,
+            };
+            let client = EndpointClient::new_with_env(endpoint, |name| match name {
+                "URL" => Some(url.clone()),
+                "METHODS" => Some("eth_sendRawTransaction".into()),
+                _ => None,
+            })
+            .unwrap();
+            let result = client.tls_smoke();
+            let chain_request = rx.recv().unwrap();
+            let send_request = rx.recv().unwrap();
+            server.join().unwrap();
+            assert!(chain_request.contains(r#""method":"eth_chainId","params":[]"#));
+            assert!(send_request.contains(r#""method":"eth_sendRawTransaction","params":["0x"]"#));
+            assert_eq!(result.chain_id, None);
+            assert_eq!(result.ok, expected_ok);
+            assert_eq!(result.send_probe_error_kind.as_deref(), expected_kind);
+            assert_eq!(result.send_probe_error_code, Some(expected_code));
+        }
+    }
+
+    #[test]
+    fn redacted_raw_rpc_response_drops_reflected_url_and_header_secrets() {
+        let (tx, rx) = mpsc::channel();
+        let (base_url, server) = smoke_server_sequence(
+            vec![
+                (
+                    200,
+                    r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"url-reflected-secret header-reflected-secret"}}"#,
+                ),
+                (
+                    200,
+                    r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"typed transaction too short: url-reflected-secret header-reflected-secret"},"untrusted":"drop-me"}"#,
+                ),
+            ],
+            tx,
+        );
+        let endpoint = Endpoint {
+            region: None,
+            name: "EIRA".into(),
+            url: String::new(),
+            url_env: Some("URL".into()),
+            bearer_file: None,
+            api_key_header: None,
+            api_key_file: None,
+            api_key_header_env: Some("AUTH_HEADER".into()),
+            api_key_value_env: Some("AUTH_VALUE".into()),
+            methods_env: None,
+            notes_env: None,
+        };
+        let mut env = std::collections::HashMap::new();
+        env.insert(
+            "URL".to_string(),
+            format!("{base_url}?token=url-reflected-secret"),
+        );
+        env.insert("AUTH_HEADER".to_string(), "Authorization".into());
+        env.insert(
+            "AUTH_VALUE".to_string(),
+            "Bearer header-reflected-secret".into(),
+        );
+        let client = EndpointClient::new_with_env(endpoint, |name| env.get(name).cloned()).unwrap();
+        let result = client.tls_smoke();
+        let first = rx.recv().unwrap().to_ascii_lowercase();
+        let second = rx.recv().unwrap().to_ascii_lowercase();
+        server.join().unwrap();
+        assert!(first.contains("url-reflected-secret"));
+        assert!(first.contains("bearer header-reflected-secret"));
+        assert!(second.contains("url-reflected-secret"));
+        assert!(second.contains("bearer header-reflected-secret"));
+        let emitted = serde_json::to_string(&result).unwrap();
+        assert!(!emitted.contains("url-reflected-secret"));
+        assert!(!emitted.contains("header-reflected-secret"));
+        assert!(!emitted.contains("drop-me"));
+        assert!(emitted.contains("[REDACTED]"));
+        assert_eq!(
+            result.send_probe_error_kind.as_deref(),
+            Some("decode_error")
+        );
     }
 
     #[test]

@@ -28,10 +28,16 @@ fn production_binary_tls_smoke_against_real_endpoints() {
         assert!(names.insert(name.to_owned()), "duplicate endpoint row");
         assert!(row["http_status"].as_u64().is_some());
         assert!(row["elapsed_ms"].as_u64().is_some());
-        if matches!(name, "EIRA" | "SEQUENCER") {
+        if name == "EIRA" {
             assert_eq!(row["chain_id"], 4663);
+            assert_eq!(row["send_probe_ok"], true);
+            assert_ne!(row["send_probe_error_code"], -32601);
+        } else if name == "SEQUENCER" {
+            assert_eq!(row["send_probe_ok"], true);
+            assert_ne!(row["send_probe_error_code"], -32601);
         } else {
             assert_eq!(row["http_status"], 200);
+            assert!(row["send_probe_ok"].is_null());
         }
     }
     assert_eq!(
