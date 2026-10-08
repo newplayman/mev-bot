@@ -12,16 +12,48 @@ tests/test_w3leg_state_reader.py -- T010W-E1 同 Hash 池状态与 Rust 报价�
 """
 
 import asyncio
+import json
 import os
-import shutil
+import sys
 import tempfile
+import time
+from pathlib import Path
 import pytest
+
+REPO_ROOT = str(Path(__file__).resolve().parents[1])
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+
+
+def pytest_configure(config):
+    """配置 pytest 历史临时目录留存策略为 all / 高保留，禁止 pytest 自动 prune"""
+    if hasattr(config, "inicfg"):
+        config.inicfg["tmp_path_retention_policy"] = "all"
+        config.inicfg["tmp_path_retention_count"] = "9999"
+
+
+def _resolve_persistent_sample_dir(prefix: str) -> str:
+    """
+    持久化样本目录解析器：
+    1. 优先使用环境变量 TMPDIR（指向外置盘），若不可用回退至 REPO_ROOT/jobs2/samples；
+    2. 创建唯一样本目录，严禁覆盖历史样本、严禁删除已有内容；
+    3. 退出时绝不执行 rmtree/cleanup，仅记录保留路径。
+    """
+    tmp_env = os.environ.get("TMPDIR")
+    if tmp_env and os.path.exists(tmp_env):
+        base_dir = tmp_env
+    else:
+        base_dir = os.path.join(REPO_ROOT, "jobs2", "samples")
+    os.makedirs(base_dir, exist_ok=True)
+    return tempfile.mkdtemp(prefix=prefix, dir=base_dir)
 
 from tools.shadow.w3leg_state_reader import (
     AbiDecodeError,
     AsyncRpcAwaiter,
     DecodedV2Reserves,
     FakeRpcTransport,
+    FixtureContext,
+    KNOWN_V2_FACTORIES,
     PoolStateRecord,
     RustShadowBinaryInvoker,
     SecurityDisciplineViolation,
@@ -182,14 +214,15 @@ async def test_three_pool_same_hash_bundle_success():
     transport = FakeRpcTransport(handler_fn=handle_call)
     awaiter = AsyncRpcAwaiter(transport=transport)
 
+    now_ts = time.time()
     tax_cache = {
         "tax_results": {
-            f"{t0.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK"},
-            f"{t1.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK"},
-            f"{t1.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK"},
-            f"{t2.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK"},
-            f"{t0.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK"},
-            f"{t2.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK"},
+            f"{t0.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
+            f"{t1.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
+            f"{t1.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
+            f"{t2.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
+            f"{t0.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
+            f"{t2.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
         }
     }
 
@@ -247,14 +280,15 @@ async def test_fail_closed_on_unknown_tax_and_fee():
     assert "TOKEN_TAX_UNCERTAIN_OR_NON_ZERO" in str(bundle_tax_fail.disqualification_reason)
 
     # 2. 未知 factory 且缺少有效 fee_bps -> 手续费未闭合 -> 拒绝
+    now_ts = time.time()
     valid_tax = {
         "tax_results": {
-            f"{t0.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK"},
-            f"{t1.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK"},
-            f"{t1.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK"},
-            f"{t2.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK"},
-            f"{t0.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK"},
-            f"{t2.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK"},
+            f"{t0.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
+            f"{t1.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
+            f"{t1.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
+            f"{t2.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
+            f"{t0.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
+            f"{t2.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": now_ts},
         }
     }
     reader_unknown_fee = W3LegStateReader(awaiter=awaiter, tax_cache=valid_tax)
@@ -372,7 +406,7 @@ def test_rust_shadow_binary_exact_quotes():
     bin_path, bin_sha = RustShadowBinaryInvoker.resolve_and_verify_binary()
     assert bin_sha == RustShadowBinaryInvoker.EXPECTED_SHA256
 
-    tmp_dir = tempfile.mkdtemp(prefix="w3leg_test_rust_")
+    tmp_dir = _resolve_persistent_sample_dir(prefix="w3leg_test_rust_")
     try:
         p1 = "0x" + "11" * 20
         p2 = "0x" + "22" * 20
@@ -390,6 +424,24 @@ def test_rust_shadow_binary_exact_quotes():
             PoolStateRecord(pool_id=p2, pool_type="V2", token0=t1, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=2000*e18, reserve1=2000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
             PoolStateRecord(pool_id=p3, pool_type="V2", token0=t0, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=2000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
         ]
+        # --- 构造包含合法时效证据的受控真实结构 tax cache ---
+        now_ts = time.time()
+        test_tax_cache = {
+            "schema_version": "ats-tax-probe-cache/1.0",
+            "meta": {"observed_slot_probe_cu_avg": 599.0, "observed_slot_probe_cu_samples": []},
+            "slots": {},
+            "tax_results": {
+                f"{t0.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": 1, "observed_timestamp": now_ts},
+                f"{t1.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": 1, "observed_timestamp": now_ts},
+                f"{t1.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": 1, "observed_timestamp": now_ts},
+                f"{t2.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": 1, "observed_timestamp": now_ts},
+                f"{t0.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": 1, "observed_timestamp": now_ts},
+                f"{t2.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "rule_version": 1, "observed_timestamp": now_ts},
+            }
+        }
+        test_tax_sha = RustShadowBinaryInvoker.compute_dict_sha256(test_tax_cache)
+        fixture_ctx = FixtureContext(fixture_id="controlled_exact_quote", is_fixture=True)
+
         bundle_pos = ThreeLegStateBundle(
             route_id=f"{p1}_{p2}_{p3}",
             pools=[p1, p2, p3],
@@ -402,12 +454,15 @@ def test_rust_shadow_binary_exact_quotes():
             all_fees_closed=True,
             all_taxes_closed=True,
             is_eligible_for_quote=True,
+            source_tax_cache=test_tax_cache,
+            source_tax_cache_sha256=test_tax_sha,
         )
         res_pos = RustShadowBinaryInvoker.run_rust_quote(
             bundle=bundle_pos,
             amount_in_wei=1 * e18,
             work_dir=os.path.join(tmp_dir, "scenario_pos"),
             binary_path=bin_path,
+            fixture_context=fixture_ctx,
         )
         assert res_pos["exit_code"] == 0
         assert res_pos["records_count"] == 2  # 正反两个方向各 1 条
@@ -437,12 +492,15 @@ def test_rust_shadow_binary_exact_quotes():
             all_fees_closed=True,
             all_taxes_closed=True,
             is_eligible_for_quote=True,
+            source_tax_cache=test_tax_cache,
+            source_tax_cache_sha256=test_tax_sha,
         )
         res_neg = RustShadowBinaryInvoker.run_rust_quote(
             bundle=bundle_neg,
             amount_in_wei=1 * e18,
             work_dir=os.path.join(tmp_dir, "scenario_neg"),
             binary_path=bin_path,
+            fixture_context=fixture_ctx,
         )
         assert res_neg["exit_code"] == 0
         neg_rec = next(r for r in res_neg["records"] if r["is_reverse"] is False)
@@ -450,14 +508,15 @@ def test_rust_shadow_binary_exact_quotes():
         assert neg_rec["qualification_status"] == "UNPROFITABLE"
         assert int(neg_rec["gross_profit"]) < 0
 
-        # --- 场景 C: 缺状态 / 缺税导致拒绝 ---
-        # 故意省略 t1 的 tax 缓存
+        # --- 场景 C: 缺状态 / 缺税由底层 Rust 二进制拒绝 ---
+        # 故意省略 t1 的 tax 缓存，显式标记受控 fixture 测底层
         res_rej = RustShadowBinaryInvoker.run_rust_quote(
             bundle=bundle_pos,
             amount_in_wei=1 * e18,
             work_dir=os.path.join(tmp_dir, "scenario_rej"),
             binary_path=bin_path,
             omit_tax_token=t1,
+            fixture_context=fixture_ctx,
         )
         assert res_rej["exit_code"] == 0
         rej_rec = next(r for r in res_rej["records"] if r["is_reverse"] is False)
@@ -465,7 +524,8 @@ def test_rust_shadow_binary_exact_quotes():
         assert "TAX" in rej_rec.get("reject_reason", "")
 
     finally:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
+        # 严格遵守安全铁律：持久保留外置盘唯一样本，绝不执行 rmtree/cleanup，仅记录保留路径
+        sys.stderr.write(f"[SAFETY_PRESERVE] Retained persistent rust quote sample artifacts at: {tmp_dir}\n")
 
 
 # --------------------------------------------------------------------------------------------------
@@ -484,3 +544,274 @@ def test_degenerate_verdict_reporting():
     # 严守铁律：禁止用形容词替代计算
     msg = format_fact_assessment("reserve_diff", 100, 100, delta=0.0)
     assert "actual=100, expected=100, delta=0.000000" in msg
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 11: Meaningful 反例 1 -- 真实入口缺税 / 未知税直接被 Invoker 拒绝
+# --------------------------------------------------------------------------------------------------
+def test_quote_rejected_on_unknown_tax_bundle():
+    p1 = "0x" + "11" * 20
+    p2 = "0x" + "22" * 20
+    p3 = "0x" + "33" * 20
+    t0 = "0x" + "01" * 20
+    t1 = "0x" + "02" * 20
+    t2 = "0x" + "03" * 20
+    canonical_hash = "0x" + "99" * 32
+    e18 = 10**18
+
+    # 缺税状态 (tax_status="UNKNOWN")
+    st_no_tax = [
+        PoolStateRecord(pool_id=p1, pool_type="V2", token0=t0, token1=t1, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="UNKNOWN", state_valid=False),
+        PoolStateRecord(pool_id=p2, pool_type="V2", token0=t1, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+        PoolStateRecord(pool_id=p3, pool_type="V2", token0=t0, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+    ]
+    bundle_no_tax = ThreeLegStateBundle(
+        route_id="r_no_tax",
+        pools=[p1, p2, p3],
+        tokens=[t0, t1, t2],
+        canonical_block_hash=canonical_hash,
+        block_number=100,
+        states=st_no_tax,
+        all_same_hash=True,
+        all_supported=True,
+        all_fees_closed=True,
+        all_taxes_closed=False,
+        is_eligible_for_quote=False,
+        disqualification_reason="TAX_UNKNOWN_IN_BUNDLE",
+    )
+
+    tmp_dir = _resolve_persistent_sample_dir(prefix="w3leg_test_rej_tax_")
+    # 真实入口调用 (无 fixture_context)
+    res = RustShadowBinaryInvoker.run_rust_quote(
+        bundle=bundle_no_tax,
+        amount_in_wei=1 * e18,
+        work_dir=os.path.join(tmp_dir, "run"),
+    )
+    assert res["qualification_status"] == "REJECTED"
+    assert res["is_eligible"] is False
+    assert res["exit_code"] is None
+    assert "TAX" in res["disqualification_reason"]
+    assert "INVOKER_REJECTED" in res["verdict"]
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 12: Meaningful 反例 2 -- 过期税 / 未来时间戳税进入 Quote 必须拒绝
+# --------------------------------------------------------------------------------------------------
+def test_quote_rejected_on_expired_or_future_tax():
+    p1 = "0x" + "11" * 20
+    p2 = "0x" + "22" * 20
+    p3 = "0x" + "33" * 20
+    t0 = "0x" + "01" * 20
+    t1 = "0x" + "02" * 20
+    t2 = "0x" + "03" * 20
+    canonical_hash = "0x" + "99" * 32
+    e18 = 10**18
+
+    # 过期时间戳 (1000 秒前，TTL 为 300 秒)
+    st_stale = [
+        PoolStateRecord(pool_id=p1, pool_type="V2", token0=t0, token1=t1, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+        PoolStateRecord(pool_id=p2, pool_type="V2", token0=t1, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+        PoolStateRecord(pool_id=p3, pool_type="V2", token0=t0, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+    ]
+    stale_ts = time.time() - 1000.0
+    stale_tax_cache = {
+        "tax_results": {
+            f"{t0.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": stale_ts},
+            f"{t1.lower()}|V2_PAIR|{p1.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": stale_ts},
+            f"{t1.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": stale_ts},
+            f"{t2.lower()}|V2_PAIR|{p2.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": stale_ts},
+            f"{t0.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": stale_ts},
+            f"{t2.lower()}|V2_PAIR|{p3.lower()}": {"deficit_bps": 0.0, "status": "OK", "observed_timestamp": stale_ts},
+        }
+    }
+    bundle_stale = ThreeLegStateBundle(
+        route_id="r_stale",
+        pools=[p1, p2, p3],
+        tokens=[t0, t1, t2],
+        canonical_block_hash=canonical_hash,
+        block_number=100,
+        states=st_stale,
+        all_same_hash=True,
+        all_supported=True,
+        all_fees_closed=True,
+        all_taxes_closed=True,
+        is_eligible_for_quote=True,
+        source_tax_cache=stale_tax_cache,
+    )
+
+    tmp_dir = _resolve_persistent_sample_dir(prefix="w3leg_test_stale_tax_")
+    res = RustShadowBinaryInvoker.run_rust_quote(
+        bundle=bundle_stale,
+        amount_in_wei=1 * e18,
+        work_dir=os.path.join(tmp_dir, "run"),
+    )
+    assert res["qualification_status"] == "REJECTED"
+    assert "TAX_STALE_EXPIRED" in res["disqualification_reason"]
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 13: Meaningful 反例 3 -- 未知 Factory 或非法 Factory 必须拒绝
+# --------------------------------------------------------------------------------------------------
+def test_quote_rejected_on_unknown_factory():
+    p1 = "0x" + "11" * 20
+    p2 = "0x" + "22" * 20
+    p3 = "0x" + "33" * 20
+    t0 = "0x" + "01" * 20
+    t1 = "0x" + "02" * 20
+    t2 = "0x" + "03" * 20
+    canonical_hash = "0x" + "99" * 32
+    e18 = 10**18
+
+    # pool 1 为未知 factory (不在已知白名单)
+    st_bad_fac = [
+        PoolStateRecord(pool_id=p1, pool_type="V2", token0=t0, token1=t1, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x1111222233334444555566667777888899990000", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+        PoolStateRecord(pool_id=p2, pool_type="V2", token0=t1, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+        PoolStateRecord(pool_id=p3, pool_type="V2", token0=t0, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+    ]
+    bundle_bad_fac = ThreeLegStateBundle(
+        route_id="r_bad_fac",
+        pools=[p1, p2, p3],
+        tokens=[t0, t1, t2],
+        canonical_block_hash=canonical_hash,
+        block_number=100,
+        states=st_bad_fac,
+        all_same_hash=True,
+        all_supported=True,
+        all_fees_closed=True,
+        all_taxes_closed=True,
+        is_eligible_for_quote=True,
+    )
+
+    tmp_dir = _resolve_persistent_sample_dir(prefix="w3leg_test_bad_fac_")
+    res = RustShadowBinaryInvoker.run_rust_quote(
+        bundle=bundle_bad_fac,
+        amount_in_wei=1 * e18,
+        work_dir=os.path.join(tmp_dir, "run"),
+    )
+    assert res["qualification_status"] == "REJECTED"
+    assert "ILLEGAL_OR_MISSING_FACTORY" in res["disqualification_reason"]
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 14: Meaningful 反例 4 -- 未知 Fee (fee 未闭合或 fee_bps 缺失) 必须拒绝
+# --------------------------------------------------------------------------------------------------
+def test_quote_rejected_on_unknown_fee():
+    p1 = "0x" + "11" * 20
+    p2 = "0x" + "22" * 20
+    p3 = "0x" + "33" * 20
+    t0 = "0x" + "01" * 20
+    t1 = "0x" + "02" * 20
+    t2 = "0x" + "03" * 20
+    canonical_hash = "0x" + "99" * 32
+    e18 = 10**18
+
+    # pool 1 fee_status="UNKNOWN", fee_bps=None
+    st_bad_fee = [
+        PoolStateRecord(pool_id=p1, pool_type="V2", token0=t0, token1=t1, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=None, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="UNKNOWN", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+        PoolStateRecord(pool_id=p2, pool_type="V2", token0=t1, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+        PoolStateRecord(pool_id=p3, pool_type="V2", token0=t0, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=1000*e18, reserve1=1000*e18, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+    ]
+    bundle_bad_fee = ThreeLegStateBundle(
+        route_id="r_bad_fee",
+        pools=[p1, p2, p3],
+        tokens=[t0, t1, t2],
+        canonical_block_hash=canonical_hash,
+        block_number=100,
+        states=st_bad_fee,
+        all_same_hash=True,
+        all_supported=True,
+        all_fees_closed=False,
+        all_taxes_closed=True,
+        is_eligible_for_quote=True,
+    )
+
+    tmp_dir = _resolve_persistent_sample_dir(prefix="w3leg_test_bad_fee_")
+    res = RustShadowBinaryInvoker.run_rust_quote(
+        bundle=bundle_bad_fee,
+        amount_in_wei=1 * e18,
+        work_dir=os.path.join(tmp_dir, "run"),
+    )
+    assert res["qualification_status"] == "REJECTED"
+    assert "FEE_NOT_CLOSED" in res["disqualification_reason"]
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 15: 构造器拒绝合成证据测试 (create_watchlist 与 create_tax_cache 禁止捏造)
+# --------------------------------------------------------------------------------------------------
+def test_builders_reject_synthetic_fabrication():
+    p1 = "0x" + "11" * 20
+    p2 = "0x" + "22" * 20
+    p3 = "0x" + "33" * 20
+    t0 = "0x" + "01" * 20
+    t1 = "0x" + "02" * 20
+    t2 = "0x" + "03" * 20
+    canonical_hash = "0x" + "99" * 32
+    tmp_dir = _resolve_persistent_sample_dir(prefix="w3leg_test_builders_")
+
+    # 1. 缺少 factory 调用 create_watchlist_from_bundle 必须抛异常拒绝，绝不填固定 factory
+    st_missing_fac = [
+        PoolStateRecord(pool_id=p1, pool_type="V2", token0=t0, token1=t1, block_number=100, block_hash=canonical_hash, reserve0=100, reserve1=100, fee_bps=30.0, factory=None, fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+        PoolStateRecord(pool_id=p2, pool_type="V2", token0=t1, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=100, reserve1=100, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+        PoolStateRecord(pool_id=p3, pool_type="V2", token0=t0, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=100, reserve1=100, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+    ]
+    bundle_missing_fac = ThreeLegStateBundle(
+        route_id="r_miss_fac",
+        pools=[p1, p2, p3],
+        tokens=[t0, t1, t2],
+        canonical_block_hash=canonical_hash,
+        block_number=100,
+        states=st_missing_fac,
+        all_same_hash=True,
+        all_supported=True,
+        all_fees_closed=True,
+        all_taxes_closed=True,
+        is_eligible_for_quote=True,
+    )
+    with pytest.raises(ValueError, match="UNKNOWN_FACTORY"):
+        RustShadowBinaryInvoker.create_watchlist_from_bundle(bundle_missing_fac, os.path.join(tmp_dir, "wl.json"))
+
+    # 2. 缺失真实税条目调用 create_tax_cache_from_bundle 必须抛异常拒绝，绝不合成零税
+    st_valid_fac = [
+        PoolStateRecord(pool_id=p1, pool_type="V2", token0=t0, token1=t1, block_number=100, block_hash=canonical_hash, reserve0=100, reserve1=100, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+        PoolStateRecord(pool_id=p2, pool_type="V2", token0=t1, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=100, reserve1=100, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+        PoolStateRecord(pool_id=p3, pool_type="V2", token0=t0, token1=t2, block_number=100, block_hash=canonical_hash, reserve0=100, reserve1=100, fee_bps=30.0, factory="0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f", fee_status="CLOSED", tax_status="ZERO_TAX_VERIFIED", state_valid=True),
+    ]
+    bundle_empty_tax = ThreeLegStateBundle(
+        route_id="r_empty_tax",
+        pools=[p1, p2, p3],
+        tokens=[t0, t1, t2],
+        canonical_block_hash=canonical_hash,
+        block_number=100,
+        states=st_valid_fac,
+        all_same_hash=True,
+        all_supported=True,
+        all_fees_closed=True,
+        all_taxes_closed=True,
+        is_eligible_for_quote=True,
+        source_tax_cache={},  # 空源缓存
+    )
+    with pytest.raises(ValueError, match="TAX_EVIDENCE_MISSING"):
+        RustShadowBinaryInvoker.create_tax_cache_from_bundle(bundle_empty_tax, os.path.join(tmp_dir, "tax.json"))
+
+
+# --------------------------------------------------------------------------------------------------
+# Test 16: 真实 Assembled 样本元数据结构适配测试
+# --------------------------------------------------------------------------------------------------
+def test_real_metadata_structure_adaptation():
+    # 验证 pool_registry_slice 真实样本解析适配
+    slice_path = os.path.join(REPO_ROOT, "tests", "fixtures", "real_slices", "pool_registry_slice.json")
+    assert os.path.exists(slice_path)
+    with open(slice_path) as f:
+        registry_doc = json.load(f)
+
+    pools = registry_doc.get("pools", {})
+    assert len(pools) > 0
+    # 找到真实 V2 池 (如 0x040585d052d6cb75783fabdfcd09005d7f5436d5)
+    v2_pool_entries = [p for p in pools.values() if not p.get("is_v3")]
+    assert len(v2_pool_entries) == 1
+    v2_entry = v2_pool_entries[0]
+
+    # 验证 factory 为已知白名单 V2 factory
+    fac = v2_entry["factory"].lower()
+    assert fac in KNOWN_V2_FACTORIES
+    assert fac == "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f"
