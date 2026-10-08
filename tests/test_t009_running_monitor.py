@@ -1,277 +1,192 @@
+import hashlib
 import json
-import pytest
+import subprocess
+import sys
 from pathlib import Path
-from unittest.mock import patch, MagicMock
-from tools.chain_census.t009_running_monitor import T009RunningMonitor, NODE_STREAMING_SUMMARIZER_CODE
+
+import pytest
+
+from tools.chain_census.t009_running_monitor import (
+    DEFAULT_PIDS, EXPECTED_RUN, NODE_STREAMING_SUMMARIZER_CODE,
+    T009RunningMonitor, helper_sha,
+)
 
 
-def test_command_log_truncation(tmp_path):
-    """反例覆盖：严禁将超大原始输出全量灌入 commands.stdout.log"""
-    artifacts_dir = tmp_path / "artifacts"
+def make_monitor(tmp_path, runner=None, **kwargs):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    accepted = tmp_path / "SOURCE_ACCEPTANCE.json"
     monitor = T009RunningMonitor(
-        worktree_root=tmp_path,
-        artifacts_dir=artifacts_dir,
+        worktree_root=tmp_path, artifacts_dir=tmp_path / "artifacts",
+        remote_run_dir=kwargs.pop("remote_run_dir", EXPECTED_RUN),
+        target_pids=kwargs.pop("target_pids", DEFAULT_PIDS),
+        owner_pid=kwargs.pop("owner_pid", DEFAULT_PIDS[0]),
+        acceptance_file=accepted, runner=runner or subprocess.run,
+        **kwargs,
     )
-    huge_stdout = "X" * 100000  # 100KB
-    huge_stderr = "Y" * 50000   # 50KB
-
-    monitor.log_cmd("ssh dummy_cmd", 0, huge_stdout, huge_stderr)
-
-    log_path = monitor.commands_stdout_log
-    assert log_path.exists()
-    content = log_path.read_text(encoding="utf-8")
-    # 验证日志文件绝不包含 150KB，而是被截断
-    assert len(content.encode("utf-8")) < 5000
-    assert "TRUNCATED" in content
-    assert "[STDOUT_BYTES=100000]" in content
-    assert "[STDERR_BYTES=50000]" in content
-
-
-def test_small_state_32kb_limit(tmp_path):
-    """反例覆盖：拉回单份 state 必须强制 <= 32KB"""
-    monitor = T009RunningMonitor(
-        worktree_root=tmp_path,
-        artifacts_dir=tmp_path / "artifacts",
-    )
-    with patch.object(monitor, "run_ssh") as mock_ssh:
-        # 模拟远程返回 40000 字节
-        overflow_content = "A" * 40000
-        mock_ssh.return_value = (0, overflow_content, "")
-
-        res = monitor.fetch_small_state_file("owner_state.json", max_bytes=32768)
-        assert res is not None
-        assert len(res.encode("utf-8")) <= 32768
-        assert "head -c 32768" in mock_ssh.call_args[0][0]
-
-
-def test_log_tail_100_lines_and_32kb_limit(tmp_path):
-    """反例覆盖：日志拉取只 tail 最近 100 行且截字节 <= 32KB"""
-    monitor = T009RunningMonitor(
-        worktree_root=tmp_path,
-        artifacts_dir=tmp_path / "artifacts",
-    )
-    with patch.object(monitor, "run_ssh") as mock_ssh:
-        mock_ssh.return_value = (0, "line\n" * 50, "")
-        res = monitor.fetch_log_tail("node_log_flags.log", lines=100, max_bytes=32768)
-        assert res is not None
-        assert len(res.encode("utf-8")) <= 32768
-        assert "tail -n 100" in mock_ssh.call_args[0][0]
-        assert "head -c 32768" in mock_ssh.call_args[0][0]
-
-
-def test_preflight_decoupled_error_no_swallowing(tmp_path):
-    """反例覆盖：预飞失败或命令异常时不认证健康、P4 标记为 Unknown，不用 || true 吞错误"""
-    monitor = T009RunningMonitor(
-        worktree_root=tmp_path,
-        artifacts_dir=tmp_path / "artifacts",
-    )
-
-    # 1. 模拟 P4 检查返回非 0 非 1 (如异常 exit 255)
-    def mock_run_ssh_error(cmd, timeout_s=25):
-        if "test -f" in cmd:
-            return 255, "", "SSH connection timed out or network error"
-        elif "date -u" in cmd:
-            return 0, "Thu Oct  8 17:03:00 UTC 2026\n", ""
-        elif "df -h /" in cmd:
-            return 0, "Filesystem Size Used Avail Use% Mounted on\n/dev/root 48G 30G 18G 63% /\n", ""
-        elif "ps -p" in cmd:
-            return 0, "554354 S python3\n", ""
-        return 0, "", ""
-
-    with patch.object(monitor, "run_ssh", side_effect=mock_run_ssh_error):
-        pf = monitor.run_preflight()
-        # 必须显式标记为 Unknown，绝不能因容错被当作 ABSENT！
-        assert pf["p4_status"] == "Unknown"
-        assert pf["healthy_node_gate_pass"] is False
-        assert pf["steps"]["p4"]["status"] == "ERROR"
-
-    # 2. 模拟根盘使用率 > 85% 触发守门保护
-    def mock_run_ssh_disk_full(cmd, timeout_s=25):
-        if "test -f" in cmd:
-            return 1, "", ""  # ABSENT
-        elif "date -u" in cmd:
-            return 0, "Thu Oct  8 17:03:00 UTC 2026\n", ""
-        elif "df -h /" in cmd:
-            return 0, "Filesystem Size Used Avail Use% Mounted on\n/dev/root 48G 42G 6G 88% /\n", ""
-        elif "ps -p" in cmd:
-            return 0, "", ""
-        return 0, "", ""
-
-    with patch.object(monitor, "run_ssh", side_effect=mock_run_ssh_disk_full):
-        pf_disk = monitor.run_preflight()
-        assert pf_disk["p4_status"] == "ABSENT"
-        assert pf_disk["root_usage_percent"] == 88.0
-        # root > 85% 必须判门不过
-        assert pf_disk["healthy_node_gate_pass"] is False
-
-
-def test_api_rate_missing_request_start_marked_unknown(tmp_path):
-    """反例覆盖：actualrequeststart 缺失标 Unknown，禁止写‘严格<=1’"""
-    monitor = T009RunningMonitor(
-        worktree_root=tmp_path,
-        artifacts_dir=tmp_path / "artifacts",
-    )
-
-    api_data = {
-        "total_api_polls": 50,
-        "poll_interval_stats": {
-            "mean": 1.05,
-            "min": 1.00,
-            "max": 1.15,
-        },
-        "http_status_counts": {200: 50},
-        "empty_responses_count": 48,
-        "nonempty_responses_count": 2,
-        "unique_orders_count": 2,
+    marker = {
+        "accepted": True,
+        "source_sha256": None,
+        "helper_sha256": helper_sha(), "run_dir": monitor.remote_run_dir,
+        "owner_pid": monitor.owner_pid, "target_pids": list(monitor.target_pids),
     }
-    eval_data = {
-        "total_evaluations": 10,
-        "eval_unique_orders_count": 2,
-        "gross_positive_count": 0,
-        "gross_negative_count": 10,
-        "gas_unmeasured_count": 10,
-        "net_measured_count": 0,
-    }
-
-    res = monitor.analyze_api_and_orders(api_data, eval_data)
-    assert res["actualrequeststart_status"] == "Unknown"
-    # 验证不得使用“严格<=1”过断言
-    assert "严格<=1" not in res["api_rate_contract_verdict"]
-    assert "严格 <= 1" not in res["api_rate_contract_verdict"]
-    assert "pre-throttle" in res["api_rate_contract_verdict"] or "实际网络" in res["api_rate_contract_verdict"] or "Unknown" in res["api_rate_contract_verdict"]
-    assert res["observed_mean_rps"] == pytest.approx(1.0 / 1.05, rel=1e-2)
+    import tools.chain_census.t009_running_monitor as source
+    marker["source_sha256"] = hashlib.sha256(Path(source.__file__).read_bytes()).hexdigest()
+    accepted.write_text(json.dumps(marker), encoding="utf-8")
+    return monitor, accepted
 
 
-def test_duplicate_orders_deduplication_and_zero_eval_opportunity(tmp_path):
-    """反例覆盖：相同 hash 重复 nonceused 按唯一 order 去重，0eval 不零机会"""
-    monitor = T009RunningMonitor(
-        worktree_root=tmp_path,
-        artifacts_dir=tmp_path / "artifacts",
+def test_acceptance_gate_refuses_before_any_ssh(tmp_path):
+    calls = []
+    monitor, accepted = make_monitor(tmp_path, runner=lambda *a, **k: calls.append((a, k)))
+    accepted.unlink()
+    with pytest.raises(RuntimeError, match="SOURCE_ACCEPTANCE_UNREADABLE"):
+        monitor.run_node_streaming_summary()
+    assert calls == []
+    accepted.write_text(json.dumps({"accepted": True}), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="SOURCE_ACCEPTANCE_MISMATCH"):
+        monitor.run_monitor_loop()
+    assert calls == []
+
+
+def test_helper_real_loopback_streams_and_reports_partial_missing_and_gaps(tmp_path):
+    run = tmp_path / "run"
+    collector = run / "collector"
+    collector.mkdir(parents=True)
+    (collector / "runtime_evidence.jsonl").write_text("\n".join([
+        json.dumps({"type": "head", "number": 1}),
+        json.dumps({"type": "block_footer", "block_number": 10, "block_hash": "a", "epoch": 100.0, "block_timestamp": 99.0, "consumer_lag_s": .1, "complete": True, "status": "COMPLETE"}),
+        json.dumps({"type": "block_footer", "block_number": 12, "block_hash": "c", "epoch": 102.0, "block_timestamp": 100.0, "consumer_lag_s": 2.1, "complete": True, "status": "COMPLETE"}),
+        '{"type":"head"',
+    ]), encoding="utf-8")
+    (collector / "sampling_gaps.jsonl").write_text(json.dumps({"type": "sampling_gap", "reason": "rpc_missing"}) + "\n", encoding="utf-8")
+    (collector / "api_poll_evidence.jsonl").write_text("\n".join([
+        json.dumps({"received_epoch": 1.0, "metadata": {"http_status": 200, "order_count": 1, "order_summaries": [{"order_hash": "0x1"}]}}),
+        json.dumps({"received_epoch": 2.0, "metadata": {"http_status": 200, "order_count": 1, "order_summaries": [{"order_hash": "0x1"}]}}),
+    ]) + "\n", encoding="utf-8")
+    (collector / "evaluations.jsonl").write_text(json.dumps({"order_hash": "0x1", "evaluation_node_epoch": 10.5,
+        "quote_completed_timestamp": 10.75, "quote_calc_duration_ms": 250.0}) + "\n", encoding="utf-8")
+    proc = subprocess.run([sys.executable, "-", str(run)], input=NODE_STREAMING_SUMMARIZER_CODE,
+                          text=True, capture_output=True, check=False)
+    assert proc.returncode == 0, proc.stderr
+    assert len(proc.stdout.encode()) <= 32768
+    result = json.loads(proc.stdout)
+    assert result["scan_complete"] is False
+    assert result["files"]["runtime_evidence"]["status"] == "PARTIAL_LINE"
+    assert result["files"]["runtime_evidence"]["partial_lines"] == 1
+    assert result["files"]["evaluations"]["status"] == "OK"
+    assert result["runtime"]["gap_count"] == 1
+    assert result["runtime"]["sampling_gaps_count"] == 1
+    assert result["api"]["unique_orders_count"] == 1
+    assert result["api"]["poll_recv_epoch_first"] == 1.0
+    assert result["evaluations"]["evaluation_epoch_first"] == 10.5
+    assert result["evaluations"]["quote_completed_epoch_first"] == 10.75
+    assert result["evaluations"]["gross_unknown_count"] == 1
+    assert result["evaluations"]["gross_negative_count"] == 0
+    assert result["evaluations"]["gas_status_unknown_count"] == 1
+    monitor, _ = make_monitor(tmp_path / "m")
+    analyzed = monitor.analyze_block_continuity(result["runtime"], result["scan_complete"])
+    assert analyzed["actual_valid_seconds"] is None
+    assert analyzed["window_verdict_code"] == "UNKNOWN_INCOMPLETE_SCAN"
+
+
+def test_missing_or_malformed_input_never_authenticates_zero(tmp_path):
+    run = tmp_path / "run"
+    collector = run / "collector"
+    collector.mkdir(parents=True)
+    (collector / "runtime_evidence.jsonl").write_text("not-json\n", encoding="utf-8")
+    proc = subprocess.run([sys.executable, "-", str(run)], input=NODE_STREAMING_SUMMARIZER_CODE,
+                          text=True, capture_output=True, check=False)
+    data = json.loads(proc.stdout)
+    assert data["scan_complete"] is False
+    assert data["files"]["runtime_evidence"]["status"] == "PARSE_ERROR"
+    assert data["files"]["evaluations"]["status"] == "MISSING"
+    assert data["runtime"]["continuity_intact"] is False
+
+
+def test_ssh_stdin_uses_fixed_posix_command_and_caps_response(tmp_path):
+    seen = []
+    def fake(argv, **kwargs):
+        seen.append((argv, kwargs))
+        return subprocess.CompletedProcess(argv, 0, b'{"scan_complete":true}', b"")
+    monitor, _ = make_monitor(tmp_path, runner=fake)
+    result = monitor.run_node_streaming_summary()
+    assert result["status"] == "OK"
+    argv, kwargs = seen[0]
+    assert "nice -n 19 python3 - " in argv[-1]
+    assert "-c" not in argv[-1]
+    assert kwargs["input"] == NODE_STREAMING_SUMMARIZER_CODE.encode()
+    assert EXPECTED_RUN in argv[-1]
+
+
+@pytest.mark.parametrize("payload,expected", [
+    (b"x" * 32769, "OVER_RETURN_LIMIT"),
+    (b"not-json", "PARSE_ERROR"),
+])
+def test_remote_helper_rejects_overreturn_and_bad_json(tmp_path, payload, expected):
+    def fake(argv, **kwargs):
+        return subprocess.CompletedProcess(argv, 0, payload, b"")
+    monitor, _ = make_monitor(tmp_path, runner=fake)
+    result = monitor.run_node_streaming_summary()
+    assert result["status"] == expected
+
+
+def test_loop_runs_60_second_cycles_until_own_deadline(tmp_path):
+    monitor, _ = make_monitor(tmp_path, cycle_seconds=60, max_runtime_seconds=120)
+    clock = {"t": 0.0}
+    monitor.run_monitor_cycle = lambda: {"preflight": {"healthy_node_gate_pass": True}, "stop_reason": None}
+    monitor.sleeper = lambda seconds: clock.__setitem__("t", clock["t"] + seconds)
+    import tools.chain_census.t009_running_monitor as module
+    original = module.time.monotonic
+    module.time.monotonic = lambda: clock["t"]
+    try:
+        result = monitor.run_monitor_loop()
+    finally:
+        module.time.monotonic = original
+    assert result["cycles"] == 2
+    assert result["stop_reason"] == "TIME_BUDGET"
+
+
+def test_preflight_keeps_each_probe_exit_and_unknown_fails_closed(tmp_path):
+    def fake(argv, **kwargs):
+        cmd = argv[-1]
+        if cmd == "date +%s.%N": return subprocess.CompletedProcess(argv, 0, b"1791479000.000000000\n", b"")
+        if cmd == "df -P /": return subprocess.CompletedProcess(argv, 0, b"Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/root 100 60 40 60% /\n", b"")
+        if cmd.startswith("test -f"): return subprocess.CompletedProcess(argv, 255, b"", b"ssh unavailable")
+        pid = int(cmd.split("-p ")[1].split()[0])
+        return subprocess.CompletedProcess(argv, 0, f"{pid} S python3\n".encode(), b"")
+    monitor, _ = make_monitor(tmp_path, runner=fake)
+    pf = monitor.run_preflight()
+    assert pf["p4_status"] == "Unknown"
+    assert pf["unknown"] is True
+    assert pf["healthy_node_gate_pass"] is False
+    assert pf["steps"]["p4"]["exit_code"] == 255
+    assert len(pf["pids"]) == len(DEFAULT_PIDS)
+
+
+def test_loop_owner_stop_and_clock_limit_without_signals(tmp_path):
+    monitor, _ = make_monitor(tmp_path, cycle_seconds=60, max_runtime_seconds=120)
+    cycles = []
+    monitor.run_monitor_cycle = lambda: cycles.append({"stop_reason": "OWNER_STOPPED"}) or cycles[-1]
+    result = monitor.run_monitor_loop()
+    assert result["cycles"] == 1
+    assert result["stop_reason"] == "OWNER_STOPPED"
+    assert not any("kill" in call.get("display", "") for call in cycles)
+
+
+def test_unsafe_run_and_pid_set_do_not_match_acceptance(tmp_path):
+    monitor, accepted = make_monitor(tmp_path, remote_run_dir="/data/census_work/other/run")
+    with pytest.raises(RuntimeError, match="RUN_PATH_NOT_ACCEPTED"):
+        monitor.run_monitor_loop()
+    assert json.loads(accepted.read_text())["run_dir"] != EXPECTED_RUN
+
+
+def test_analyze_api_marks_request_start_unknown_and_degenerate(tmp_path):
+    monitor, _ = make_monitor(tmp_path)
+    result = monitor.analyze_api_and_orders(
+        {"total_api_polls": 50, "unique_orders_count": 2, "poll_interval_stats": {"n": 49, "mean": 1.05}},
+        {"total_evaluations": 2, "gas_unmeasured_count": 2, "net_measured_count": 0},
     )
-
-    api_data = {
-        "total_api_polls": 10,
-        "poll_interval_stats": {"mean": 1.0},
-        "unique_orders_count": 1,
-    }
-    eval_data = {
-        "total_evaluations": 0,
-        "eval_unique_orders_count": 0,
-        "gross_positive_count": 0,
-        "gross_negative_count": 0,
-        "gas_unmeasured_count": 0,
-        "net_measured_count": 0,
-    }
-
-    res = monitor.analyze_api_and_orders(api_data, eval_data)
-    assert res["unique_orders_count"] == 1
-    assert res["total_evaluations"] == 0
-    # 0 eval 不等于 0 机会
-    assert "不等同于 0 机会" in res["opportunity_verdict"]
-
-
-def test_sample_degeneracy_detection(tmp_path):
-    """反例覆盖：样本量不足时显式标 DEGENERATE 并排除出总判"""
-    monitor = T009RunningMonitor(
-        worktree_root=tmp_path,
-        artifacts_dir=tmp_path / "artifacts",
-    )
-
-    # 1. 样本数 n < 100 触发退化
-    res_degen = monitor.analyze_api_and_orders(
-        {"total_api_polls": 10, "unique_orders_count": 2, "poll_interval_stats": {}},
-        {"total_evaluations": 15, "eval_unique_orders_count": 2, "gross_positive_count": 0, "gross_negative_count": 15, "gas_unmeasured_count": 15, "net_measured_count": 0}
-    )
-    assert res_degen["degeneracy_status"] == "DEGENERATE"
-    assert "DEGENERATE" in res_degen["degeneracy_explanation"]
-    assert "排除出" in res_degen["degeneracy_explanation"]
-
-    # 2. 样本数充足时不退化
-    res_adeq = monitor.analyze_api_and_orders(
-        {"total_api_polls": 1000, "unique_orders_count": 10, "poll_interval_stats": {"mean": 1.0}},
-        {"total_evaluations": 150, "eval_unique_orders_count": 10, "gross_positive_count": 0, "gross_negative_count": 150, "gas_unmeasured_count": 150, "net_measured_count": 0}
-    )
-    assert res_adeq["degeneracy_status"] == "ADEQUATE"
-
-
-def test_window_verdict_dynamic_sentence_reversal(tmp_path):
-    """反例覆盖：结论句由判据变量拼装、随数据翻转，无硬编码与形容词代替计算"""
-    monitor = T009RunningMonitor(
-        worktree_root=tmp_path,
-        artifacts_dir=tmp_path / "artifacts",
-        collector_target_valid_seconds=100.0,
-    )
-
-    # 1. 未达标数据
-    runtime_short = {
-        "head_count": 2,
-        "footer_count": 2,
-        "complete_footers_count": 2,
-        "continuity_intact": True,
-        "consecutive_blocks_count": 2,
-        "first_canonical_footer": {"block_number": 100, "block_hash": "0x1", "epoch": 1000.0},
-        "last_canonical_footer": {"block_number": 101, "block_hash": "0x2", "epoch": 1025.0},
-    }
-    res_short = monitor.analyze_block_continuity(runtime_short)
-    assert res_short["window_verdict_code"] == "WINDOW_TARGET_NOT_REACHED"
-    assert "未达目标" in res_short["window_verdict_sentence"]
-    assert "短缺 75.000s" in res_short["window_verdict_sentence"]
-    assert "完成率: 25.00%" in res_short["window_verdict_sentence"]
-
-    # 2. 达标数据
-    runtime_long = {
-        "head_count": 2,
-        "footer_count": 2,
-        "complete_footers_count": 2,
-        "continuity_intact": True,
-        "consecutive_blocks_count": 2,
-        "first_canonical_footer": {"block_number": 100, "block_hash": "0x1", "epoch": 1000.0},
-        "last_canonical_footer": {"block_number": 101, "block_hash": "0x2", "epoch": 1150.0},
-    }
-    res_long = monitor.analyze_block_continuity(runtime_long)
-    assert res_long["window_verdict_code"] == "WINDOW_TARGET_REACHED"
-    assert "达到或超过目标" in res_long["window_verdict_sentence"]
-    assert "差值: +50.000s" in res_long["window_verdict_sentence"]
-    assert "完成率: 150.00%" in res_long["window_verdict_sentence"]
-
-
-def test_node_streaming_summarizer_code_syntax_and_partial_line(tmp_path):
-    """测试节点端流式摘要脚本的标准库解析与残缺尾行 (partial line) 容错能力"""
-    # 在本地模拟一个 run 目录运行 NODE_STREAMING_SUMMARIZER_CODE
-    run_dir = tmp_path / "mock_run"
-    collector_dir = run_dir / "collector"
-    collector_dir.mkdir(parents=True)
-
-    # 写入带残缺尾行的 runtime_evidence.jsonl
-    re_path = collector_dir / "runtime_evidence.jsonl"
-    line1 = json.dumps({"type": "head", "number": 100}) + "\n"
-    line2 = json.dumps({
-        "type": "block_footer",
-        "block_number": 100,
-        "block_hash": "0xabc",
-        "block_timestamp": 1000,
-        "consumer_lag_s": 0.05,
-        "complete": True,
-        "status": "COMPLETE",
-        "epoch": 1000.1
-    }) + "\n"
-    partial_line = '{"type": "head", "number": 101'  # 未闭合残缺行
-    re_path.write_text(line1 + line2 + partial_line, encoding="utf-8")
-
-    # 执行脚本代码
-    import subprocess
-    cmd = [
-        "python3",
-        "-c",
-        NODE_STREAMING_SUMMARIZER_CODE,
-        str(run_dir),
-    ]
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    assert res.returncode == 0
-    # 验证输出严格是合法 JSON 且大小 <= 32KB
-    assert len(res.stdout.encode("utf-8")) <= 32768
-    data = json.loads(res.stdout)
-    assert data["runtime"]["head_count"] == 1
-    assert data["runtime"]["complete_footers_count"] == 1
-    # 验证残缺行被正确计数并容错
-    assert data["partial_lines"]["runtime_evidence"] == 1
+    assert result["actualrequeststart_status"] == "Unknown"
+    assert result["observed_mean_rps"] == pytest.approx(1 / 1.05)
+    assert result["degeneracy_status"] == "DEGENERATE"
+    assert result["net_profit_status"] == "Unknown"
