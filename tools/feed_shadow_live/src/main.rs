@@ -1840,7 +1840,9 @@ mod tests {
 
         let now = 1_140_900_911;
         assert!(state.check_head_lag(now).is_some());
-        assert!(!suppress_head_silence_for_matched_idle(&state, &health, now));
+        assert!(!suppress_head_silence_for_matched_idle(
+            &state, &health, now
+        ));
     }
 
     #[test]
