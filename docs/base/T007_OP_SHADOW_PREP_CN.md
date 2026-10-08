@@ -28,6 +28,7 @@
 1. 先核 T-004 路径/cap 优先项与现有证据文件；不得对同一 block 重取 getter。历史 cap 只用于验证已有历史点。
 2. 任何未来只读shadow须经RpcPool、共享账本、固定低频；建议先做单pair 30分钟试运行，最多20个统一ledger begin（含health/失败）、≤5MB，零Alchemy初始额度。预算不够就停止并留断点，不通过新源或提高频率补洞。
 3. 只有在 `P(t)`、同块 `cap(t)`、可核兑换路径与完整费用全部可量化，且同一lot满足`B-P(t)-path_cost-fee >= X`时才记候选；尚无同路径实际receipt/成功执行证据时仍标静态可达性，不宣称真实可执行。
-4. 出现任一情况即停止该pair：三次连续全池失败、HTTP 403/429进入cooldown、code/factory身份不匹配、`cap<B`、缺前驱状态/同块价格/成本字段、已超过批准预算或时窗。不得报价、模拟提交、填单、签名、部署或发交易。
+4. 路径门槛：先核官方 OP helper 的部署地址、runtime code、ABI及7参数calldata→callback→偿付→receiver闭环；官方部署表未列出OP helper。若考虑其他清算路径，先向一级申请批准，不以自定义竞品`tx.to`代替自己的可行路径证据。实际可达还要求同块`maxAmountOut(t)≥B`、`P(t)`不超过策略允许的`amountInMax`，WETH/WETH再要求`P(t)≤B`；路径每跳真实pool/fee/depth与兑换输出须覆盖偿付，费用应由同路径receipt核对L2 gas、L1数据费、operator fee及收款归属。
+5. 出现任一情况即停止该pair：三次连续全池失败、HTTP 403/429进入cooldown、code/factory身份不匹配、`cap<B`、缺前驱状态/同块价格/成本字段、已超过批准预算或时窗。不得报价、模拟提交、填单、签名、部署或发交易。
 
 现有输入：冻结coverage `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/coverage_summary_checkpoint_20261008T215734922595+0000.json`；同币gross `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/OP-r012/same_asset_weth_gross_summary.json`；公式与T-004 OP cap原始证据见 `docs/base/T003B_SOURCE_AVAILABILITY_CN.md`「OP-R010 单点历史 cap 探测」及其外置 `T-003b/source-availability-r010/probe_summary.json`。跨币近期估值及月度余量尚未在该影子规格内解决。
