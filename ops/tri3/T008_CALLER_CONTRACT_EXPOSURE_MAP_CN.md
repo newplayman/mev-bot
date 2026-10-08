@@ -46,7 +46,7 @@
 
 > **因果与实体界定准则 (Causal & Identity Boundaries)**:
 > 1. **公共入口点关联 (Common Entrypoint Only)**: 拓扑边重合或共享 `to` 合约仅代表不同交易调用了同一个链上合约入口，**绝不构成**同一控制实体（same entity）、同一部署字节码（deployment bytecode）或经济独立控制者（economically independent controller）的证据。
-> 2. **无协同关系假设**: 不同行动者调用同一个公共执行器（如公开的聚合器或通用套利代理）属于非协同的公开市场行为，同一合约在触发前的出现并不构成紧密跟随因果关系。
+> 2. **无协同关系假设**: 共享接收地址无法区分协同、同控制者或非协同行为；本任务未提供触发与回跑的完整因果资料。
 > 3. **样本偏差声明**: 本数据集仅为已确认套利的入选样本（arbitrage-selected population），并非包含全网喷洒尝试（all spray attempts）、出块成功率或全网 Gas 频率的全局全景。
 
 ### 2.2 弱连通分量与资金守恒严格验证 (Conservation Verification)
@@ -302,3 +302,6 @@ OK
 - **候选环路扩展判据**: `CANDIDATE_ROUTE_CONTEXT_EXPANDED (candidates=82, degen=0, context_from_gt20=79/82)`
 - **Worker 交付状态**: `DELIVERED` (见 `worker_delivery.json`)。
 - **写入停机声明 (STOPwrites)**: 所有允许代码、单元测试、交付产物与审查报告均已完成闭环校验，worker 执行完毕并停止一切写入，等待 Primary 独立再评估。
+
+
+二级限定：本任务只核invoker_to接收地址，未查字节码，文内“合约/公共入口/EOA”的名称不证明地址类型。323接收地址与82共享池上下文原始账全部独核相同，不证明实际控制者或触发机制。金额守恒是样本分组守恒，不钱包资金守恒。11pytest主复跑.32s，worker裁决字符串不采，模型身份未独核。
