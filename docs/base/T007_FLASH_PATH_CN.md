@@ -27,3 +27,9 @@ PoolTogether [UniswapFlashLiquidation reference](https://dev.pooltogether.com/pr
 ## 可读证据与复核
 
 本结论只读 PoolTogether 官方文档、固定版本 Solidity 源码、Uniswap v3-core 官方源码和已有 T-003b R010 本地 receipt/metrics；无新 RPC、API、报价或交易。关键源码检查点（GitHub 固定版本源文件的实际 Solidity 行号）：`flashLiquidate` 外层结算约行 83–109；callback 约行 113–130；官方 reference ABI/参数表在 `flashLiquidate` 节。部署表无 helper 名称。R010 Base fixed-lot 时间阈值另见 [REPORT-R012-BASE.md](../../ops/t2/base/REPORT-R012-BASE.md)。
+
+## OP 74 个 PairCreated 的离线 token 映射
+
+复用已有 `OP-r008-history/factory_paircreated_coverage.json` 对 74 个唯一 pair 做逐条映射：3 个 `tokenIn=WETH, tokenOut=WETH`；71 个 `tokenIn=WETH, tokenOut=非 WETH`；没有 `tokenIn` 非 WETH 的条目。这里只按 PairCreated ABI 原始字段分类，不把字段箭头误写成 Uniswap 兑换方向；闪兑回调的 V3 path 方向是 tokenOut→tokenIn。71 个 tokenOut 地址当前没有对应的既有样本 receipt token metadata，故 symbol、decimals、经济资产身份与估值均 unknown；不得直接对不同币种 raw 数相减。
+
+已有 OP-r010 `tx_details_sample50.jsonl` + `tx_details_rest751.jsonl` 里 317 条交易详情只有一个 pair 能与 PairCreated 对应；该 pair 是 WETH/WETH。现有活跃详情不能证明其余 73 个 pair 的路由、池深、费用或流动性，因此应优先为异币对补齐 token 元数据及 tokenOut→WETH 路径成本证据，不从 WETH/WETH 样本外推。完整映射和复核 stdout / SHA256 在外盘 `/Volumes/My Passport/Local-Migrations/base-research-data/T-007/token_pair_inventory.json` 与 `token_pair_inventory_build_evidence.txt`；PairCreated 输入 SHA256 `073abbe17dcec0b369193d17775f4f07579416c51156542d8937f25c98b61a16`，映射文件 SHA256 `a3eca9445306f6c1194cbcd88d2e15745a7e433b7fa11f14211486c3cb89d6c6`。该步骤纯离线，没有查询 74 个 getter。
