@@ -1,0 +1,26 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.2, pytest-8.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
+cachedir: .pytest_cache
+rootdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-feed-w3leg-int
+plugins: respx-0.22.0, anyio-4.9.0, asyncio-0.23.7
+asyncio: mode=Mode.STRICT
+collecting ... collected 16 items
+
+tests/test_w3leg_node_adapter.py::test_host_guardrail_disk_and_p4 PASSED [  6%]
+tests/test_w3leg_node_adapter.py::test_poolgetter_budget_limits PASSED   [ 12%]
+tests/test_w3leg_node_adapter.py::test_dynamic_tick_range_model PASSED   [ 18%]
+tests/test_w3leg_node_adapter.py::test_three_pool_consistency_gate_and_reorg PASSED [ 25%]
+tests/test_w3leg_gate_verdict.py::test_gate_verdict_filters_ineligible_records PASSED [ 31%]
+tests/test_w3leg_gate_verdict.py::test_zero_denominator_degeneracy PASSED [ 37%]
+tests/test_w3leg_gate_verdict.py::test_sufficient_sample_verdict PASSED  [ 43%]
+tests/test_w3leg_replay.py::test_rotation_normalization_same_direction PASSED [ 50%]
+tests/test_w3leg_replay.py::test_reverse_cycle_independent_isolation PASSED [ 56%]
+tests/test_w3leg_replay.py::test_three_swap_non_closed_cycle_rejection PASSED [ 62%]
+tests/test_w3leg_replay.py::test_duplicate_pools_rejection PASSED        [ 68%]
+tests/test_w3leg_replay.py::test_duplicate_tokens_rejection PASSED       [ 75%]
+tests/test_w3leg_replay.py::test_whitelist_omission_detection PASSED     [ 81%]
+tests/test_w3leg_replay.py::test_future_state_and_synthetic_reserve_rejection PASSED [ 87%]
+tests/test_w3leg_replay.py::test_budget_exhaustion_incomplete_coverage PASSED [ 93%]
+tests/test_w3leg_replay.py::test_degenerate_denominator_safeguard PASSED [100%]
+
+============================== 16 passed in 0.05s ==============================

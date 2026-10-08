@@ -1,0 +1,39 @@
+{
+  "raw_counts": {
+    "total_records": 35,
+    "duration_s": 1800.0,
+    "rejected_unknown_tax": 3,
+    "rejected_unknown_gas": 3,
+    "rejected_reorg_fork": 3,
+    "rejected_insufficient_ticks": 3,
+    "rejected_inconsistent_hash": 3,
+    "rejected_other": 0,
+    "eligible_count": 20,
+    "simulated_fills": 7,
+    "total_simulated_gross_profit": 840000000000000
+  },
+  "degeneracy": {
+    "is_time_degenerate": false,
+    "is_denominator_degenerate": true,
+    "is_zero_denominator": false,
+    "sample_threshold": 30
+  },
+  "metrics": {
+    "candidates_per_hour": 40.0,
+    "simulated_fill_rate": 0.35,
+    "simulated_gross_per_hour": 1680000000000000.0,
+    "latency_us": {
+      "p50": 50,
+      "p99": 50,
+      "min": 10,
+      "max": 50,
+      "sample_count": 35
+    }
+  },
+  "verdict_sentences": [
+    "有效候选生成速率：在实测运行 1800.00 秒（0.5000 小时）内，产出有效候选 20 笔，折合速率为 40.00 candidates/h。",
+    "样本量不足退化（DEGENERATE）：合格样本数 n=20 < 统计阈值 30。样本内模拟成交 7 笔，成交比率计算值为 35.00% （高于基准 20.00% 差值 +15.00%），按纪律标记 DEGENERATE 并排除出总判。",
+    "qb+1 模拟每小时总毛利：累计模拟成交毛利为 840000000000000 wei，折合速率为 1680000000000000.00 wei/h（注意：此为基于本地终态重算的模拟值，绝非对手链上实际获利）。",
+    "端到端处理耗时（WS接收至候选发出）：采样数 n=35，p50=50 us，p99=50 us，min=10 us，max=50 us。"
+  ]
+}
